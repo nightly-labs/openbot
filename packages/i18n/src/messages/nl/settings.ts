@@ -862,6 +862,11 @@ export const messages = {
     "Spraakgesprekken met elke agent gebruiken live spraak van OpenAI met je Codex-aanmelding. Je stem, je verzoeken en de antwoorden van de agent gaan naar OpenAI.",
   "settings.voice.speech.codexLive.serverDescription":
     "Spraakgesprekken met elke agent gebruiken live spraak van OpenAI met de Codex-aanmelding van de server. Je stem, je verzoeken en de antwoorden van de agent gaan naar OpenAI.",
+  "settings.voice.geminiLive.title": "Gemini live spraak",
+  "settings.voice.geminiLive.description":
+    "Spraakgesprekken met elke agent gebruiken Gemini 4 Live met je Gemini API-sleutel. Je stem, je verzoeken en de antwoorden van de agent gaan naar Google.",
+  "settings.voice.geminiLive.serverDescription":
+    "Spraakgesprekken met elke agent gebruiken Gemini 4 Live met de Gemini API-sleutel van de server. Je stem, je verzoeken en de antwoorden van de agent gaan naar Google.",
   "settings.voice.speech.speed.title": "Snelheid",
   "settings.voice.speech.voice.title": "Stem",
   "settings.voice.speech.voice.description":
@@ -1086,4 +1091,45 @@ export const messages = {
   "settings.profile.extensionSignIn.snoozedOff": "Verborgen tot je ze weer aanzet.",
   "settings.profile.extensionSignIn.turnOn": "Weer aanzetten",
   "settings.profile.extensionSignIn.failed": "Kan inlogverzoeken niet weer aanzetten.",
+  "settings.googleApps.title": "Google-apps",
+  "settings.googleApps.description": "Aanroepen die agents doen naar Gmail, Google Agenda en Google Drive.",
+  "settings.googleApps.loadFailed": "Kan het gebruik van Google-apps niet laden.",
+  "settings.googleApps.month.title": "Deze maand",
+  "settings.googleApps.month.description":
+    "Alle Google-apps op deze server delen {free} gratis aanroepen per maand. Daarna geldt 1 credit = {perCredit} aanroepen. Een zoekopdracht telt als {search} aanroepen.",
+  "settings.googleApps.month.calls": "Aanroepen in {month}",
+  "settings.googleApps.calls": { one: "{amount} aanroep", other: "{amount} aanroepen" },
+  "settings.googleApps.credits": { one: "{amount} credit", other: "{amount} credits" },
+  "settings.googleApps.bar.pace": "tot nu toe · ongeveer {amount} op {date}",
+  "settings.googleApps.bar.summary": "{used} tot nu toe, ongeveer {paced} op {date}",
+  "settings.googleApps.bar.need": "Ongeveer {credits} voor {month}",
+  "settings.googleApps.bar.freeEnough": "Gratis aanroepen zijn genoeg voor {month}",
+  "settings.googleApps.bar.free": "Gratis",
+  "settings.googleApps.bar.credits": "Credits",
+  "settings.googleApps.bar.expected": "Verwacht",
+  "settings.googleApps.bar.overLimit": "Boven limiet",
+  "settings.googleApps.bar.noCredits": "Geen credits",
+  "settings.googleApps.bar.limit": "Limiet",
+  "settings.googleApps.bar.of": "{used} van {total}",
+  "settings.googleApps.bar.setLimit": "Limiet op {amount} zetten",
+  "settings.googleApps.balance.title": "Servercredits",
+  "settings.googleApps.balance.empty": "Geen credits meer. Aanroepen naar Google-apps zijn gestopt.",
+  "settings.googleApps.balance.enough": "Genoeg voor {month} in dit tempo.",
+  "settings.googleApps.balance.runsOut": "Op rond {date} in dit tempo.",
+  "settings.googleApps.limit.title": "Maandelijkse creditlimiet",
+  "settings.googleApps.limit.description":
+    "Als de server de limiet bereikt, stoppen aanroepen naar Google-apps tot {date}.",
+  "settings.googleApps.limit.value": "Limiet",
+  "settings.googleApps.limit.valueDescription":
+    "1 credit = {perCredit} aanroepen, dus {credits} = {calls} na de gratis aanroepen.",
+  "settings.googleApps.limit.unit": "credits per maand",
+  "settings.googleApps.stopped.limitTitle": "Google-apps gestopt voor deze maand",
+  "settings.googleApps.stopped.limit":
+    "De server heeft zijn limiet van {credits} bereikt. Verhoog de limiet of wacht tot {date}.",
+  "settings.googleApps.stopped.creditsTitle": "Google-apps gestopt",
+  "settings.googleApps.stopped.credits":
+    "De server heeft geen credits meer. Koop credits of wacht tot {date} voor nieuwe gratis aanroepen.",
+  "settings.googleApps.apps.title": "Per app",
+  "settings.googleApps.apps.description": "Alle Google-accounts en leden op deze server.",
+  "settings.googleApps.apps.bar": "{app}: {calls} in {month}",
 } as const satisfies PartialTranslation<typeof source>;

@@ -20,6 +20,10 @@ export const messages = {
   "error.billing.licenseUsersInUse": "許可證的使用者數不能少於目前正在使用的人數。",
   "error.billing.licensePaymentFailed": "新增使用者的付款失敗。請更新付款方式後重試。",
   "error.billing.licenseUnavailable": "許可證暫時不可用。",
+  "error.billing.googleAppsHostRequired": "只有 OpenBot 伺服器可以購買 Google 應用呼叫次數。",
+  "error.billing.googleAppsRequestInvalid": "Google 應用呼叫次數的請求無效。",
+  "error.billing.googleAppsMonthInvalid": "只能購買本月或上個月的 Google 應用呼叫次數。",
+  "error.billing.googleAppsBlockReleased": "此次 Google 應用呼叫次數的購買已停止。請使用新的請求 ID 重新發送。",
   "error.billing.mediaContentRefused":
     "模型的安全檢查拒絕了提示詞或圖片。它常常拒絕真實人物、知名角色、品牌、暴力和成人內容。請修改後重試。未使用任何點數。",
   "error.billing.licenseOneUser": "該許可證只包含 1 位使用者。如需新增使用者，請改為團隊版。",

@@ -113,6 +113,8 @@ export const messages = {
   "error.team.sideQuestionUnsupported": "この接続ではサイド質問を使えません。",
   "error.team.liveVoiceUnsupported":
     "このサーバーは Codex ライブ音声に対応していません。サーバーを実行しているコンピューターの OpenBot を更新してください。",
+  "error.team.geminiLiveVoiceUnsupported":
+    "このサーバーは Gemini ライブ音声に対応していません。サーバーを実行しているコンピューターの OpenBot を更新してください。",
   "error.team.routineFlowsUnsupported":
     "このサーバーはルーティンフローに対応していません。サーバーを実行しているコンピューターの OpenBot を更新してください。",
   "error.team.routineCanvasTooLarge":
@@ -150,6 +152,8 @@ export const messages = {
   "error.team.cacheExpiryCompactionUnsupported": "この接続はキャッシュの期限切れ前の圧縮に対応していません。",
   "error.team.mediaApprovalCreditsUnsupported": "この接続はクレジット確認の上限に対応していません。",
   "error.team.mediaApprovalCreditsInvalid": "0 から 100,000 までの整数でクレジットを入力してください。",
+  "error.team.googleAppsUsageUnsupported": "この接続は Google アプリの利用に対応していません。",
+  "error.team.googleAppsLimitInvalid": "0 から 100,000 までの整数でクレジットを入力するか、上限をオフにしてください。",
   "error.team.providerEnvironmentUnsupported": "この接続はプロバイダーの変数に対応していません。",
   "error.team.modelVisibilityUnsupported": "この接続はモデル一覧に対応していません。",
   "error.team.providerDefaultUnsupported": "この接続はデフォルトのプロバイダーに対応していません。",

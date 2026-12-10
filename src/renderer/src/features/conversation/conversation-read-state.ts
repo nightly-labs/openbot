@@ -1,4 +1,5 @@
 import { itemTypeCountsAsUnread } from "@openbot/contracts/conversation-read";
+import { GOOGLE_APPS_STOP_ITEM_TYPE_PREFIX } from "@openbot/contracts/google-apps-stop-events";
 import type {
   ConversationMessageAuthor,
   ConversationReadState,
@@ -29,6 +30,7 @@ export function isRoutineEventItem(message: { itemType?: string | undefined }): 
     message.itemType?.startsWith(SKILL_EVENT_ITEM_TYPE_PREFIX) === true ||
     message.itemType?.startsWith(MARKETPLACE_SUGGESTION_ITEM_TYPE_PREFIX) === true ||
     message.itemType?.startsWith(SETTING_LINK_ITEM_TYPE_PREFIX) === true ||
+    message.itemType?.startsWith(GOOGLE_APPS_STOP_ITEM_TYPE_PREFIX) === true ||
     message.itemType?.startsWith(MODEL_SWITCH_ITEM_TYPE_PREFIX) === true ||
     message.itemType === CONTEXT_RESET_ITEM_TYPE
   );

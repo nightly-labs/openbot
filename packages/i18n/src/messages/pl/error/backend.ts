@@ -315,6 +315,14 @@ export const messages = {
   "error.backend.googleMcpDailyLimit":
     "{service} osiągnął dzisiejszy limit OpenBot dla tego konta Google. Zadziała ponownie jutro.",
   "error.backend.googleMcpLimited": "Google tymczasowo ograniczył użycie {service}. Spróbuj ponownie później.",
+  "error.backend.googleAppsLimitReached":
+    "{service} zatrzymano: ten serwer wykorzystał miesięczny limit kredytów na aplikacje Google. Właściciel lub administrator może zmienić limit w Ustawieniach serwera > Aplikacje Google.",
+  "error.backend.googleAppsNoCredits":
+    "{service} zatrzymano: ten serwer nie ma wystarczającej liczby kredytów na kolejne wywołania aplikacji Google. Właściciel lub administrator może kupić kredyty w Ustawieniach serwera > Aplikacje Google.",
+  "error.backend.googleAppsCreditsUnavailable":
+    "OpenBot nie może teraz uzyskać kredytów na wywołania {service}. Spróbuj ponownie później.",
+  "error.backend.googleAppsMonthlyLimit":
+    "Ten serwer nie ma już w tym miesiącu opłaconych wywołań aplikacji Google. Dodaj kredyty i spróbuj ponownie.",
   "error.backend.mcpSignInAppRefused":
     "Serwer logowania nie zaakceptował aplikacji logowania tego serwera. Sprawdź identyfikator klienta i sekret klienta aplikacji logowania, a potem zaloguj się ponownie.",
   "error.backend.mcpSignInAppSecretMissing":

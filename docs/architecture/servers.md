@@ -302,6 +302,40 @@ when the host advertises it, the user turned on GPT live voice in Settings → V
 has WebRTC (`react-native-webrtc`); otherwise the phone's own voice conversation runs. The phone sends
 a voice name only when it is one of the contract. The web client does not use it yet.
 
+### Gemini live voice
+
+`gemini-live-voice-v1` (`team-protocol/gemini-live-voice-v1.ts`) lets a member talk to an agent of the
+host by Gemini 4 Live (`gemini-4-live`), with a Gemini API key of the host. An owner or admin saves the
+key in Server Settings → Agent defaults (`/v1/admin/gemini-live-voice/key`); on the host computer it is in
+Settings → Voice. The key is encrypted in `gemini-live-key.json` and never leaves the host.
+`/v1/gemini-live-voice/status` tells each member if the host has a key. When the host has no key, the
+desktop app uses Codex live voice or the normal voice conversation. The web client has no other voice
+kind while Gemini live voice is on (its switch turns Codex live voice off), so the voice pill shows
+`error.voice.geminiLive.serverKeyRequired`, which names the next step.
+
+`POST /v1/gemini-live-voice/start` takes `{ agentId }`. The host asks Google for a one-use ephemeral
+token (`POST /v1beta/auth_tokens`, 1 minute to start, 30 minutes to talk) with the setup locked in it:
+the model, the relay instructions with the agent's name, and the `ask_agent` tool (`NON_BLOCKING`). It
+answers `{ sessionId, token, setup }`. The client opens the Live API WebSocket
+(`BidiGenerateContentConstrained`) with the token, sends the setup, streams 16 kHz PCM from the
+microphone and plays the 24 kHz PCM answer. Audio goes between the client and Google, never through
+the host. The desktop CSP allows only `wss://generativelanguage.googleapis.com` for it. The client
+resumes the session with the resumption handle when Google closes the connection, up to 3 times.
+
+When the model calls `ask_agent`, the client sends `POST /v1/gemini-live-voice/ask` with
+`{ sessionId, callId, request, heard }`, where `heard` holds the transcript lines since the last
+request. The host sends the request to the agent as the member's message, as Codex live voice does.
+When the delivery settles, the host sends the redacted answer in the `gemini-live-voice` event
+(`kind: "answer"`) to that member only, and the client gives it to the model as the tool response
+(`WHEN_IDLE`). A long answer starts with `[long answer]`, and the model says a short summary. The same
+request again while the first waits gets the same answer and is not sent again.
+
+Each member has at most one session; a new start ends the earlier one. The start needs an open event
+connection of the same logical session, or it answers 409. A missing key, a key that Google refuses,
+a rate limit and an unreachable Google answer 409 with a sentence for the member. The host stops the
+session when the member stops it, loses chat access, or closes the last event connection of the
+logical session. The mobile app does not use it.
+
 ### Dictation for a member
 
 `voice-transcription-v1` (`team-protocol/voice-transcription-v1.ts`) lets any member have the host turn
@@ -1290,6 +1324,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `sidebar-pins-v1` | Read, replace and seed the member's own ordered list of pinned agents and channels | none: each member, own pins only |
 | `sidebar-folder-pins-v1` | Read and save `folderItems` with the pins: the member's own list of agents and channels that stay first in their folder. Protocol 10 only | none: each member, own pins only |
 | `live-voice-v1` | Start and stop Codex live voice with an agent, with the host's Codex sign-in; the `live-voice` event goes to the member who started it. Protocol 9 only | none: each member who can chat with the agent |
+| `gemini-live-voice-v1` | Read if the host has a Gemini API key; start, ask and stop Gemini 4 Live voice with an agent; the `gemini-live-voice` event goes to the member who started it. Owner or admin set or remove the key. Protocol 10 only | none: each member who can chat with the agent; the key: owner or admin |
 | `machine-resources-v1` | Read the disk, memory and CPU use of the host machine; read and set the alert levels and the owner or admin who gets the `machine-alert` event | `storage`, `hostAdmin` |
 | `prompt-cache-ttl-v1` | Read and set how long Claude keeps the prompt cache of the host's agents | `hostAdmin` |
 | `claude-compact-window-v1` | Read and set the size at which Claude Code compacts the chats of the host's agents. Protocol 9 only | `hostAdmin` |

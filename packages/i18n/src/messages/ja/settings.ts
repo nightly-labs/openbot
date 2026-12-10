@@ -856,6 +856,11 @@ export const messages = {
     "どのエージェントとの音声会話も、Codex のサインインで OpenAI のライブ音声を使います。音声、依頼、エージェントの返信は OpenAI に送られます。",
   "settings.voice.speech.codexLive.serverDescription":
     "どのエージェントとの音声会話も、サーバーの Codex のサインインで OpenAI のライブ音声を使います。音声、依頼、エージェントの返信は OpenAI に送られます。",
+  "settings.voice.geminiLive.title": "Gemini ライブ音声",
+  "settings.voice.geminiLive.description":
+    "どのエージェントとの音声会話も、Gemini API キーで Gemini 4 Live を使います。音声、依頼、エージェントの返信は Google に送られます。",
+  "settings.voice.geminiLive.serverDescription":
+    "どのエージェントとの音声会話も、サーバーの Gemini API キーで Gemini 4 Live を使います。音声、依頼、エージェントの返信は Google に送られます。",
   "settings.voice.speech.speed.title": "速度",
   "settings.voice.speech.voice.title": "声",
   "settings.voice.speech.voice.description":
@@ -1077,4 +1082,45 @@ export const messages = {
   "settings.profile.extensionSignIn.snoozedOff": "再びオンにするまで非表示です。",
   "settings.profile.extensionSignIn.turnOn": "再びオンにする",
   "settings.profile.extensionSignIn.failed": "サインインリクエストを再びオンにできませんでした。",
+  "settings.googleApps.title": "Google アプリ",
+  "settings.googleApps.description": "エージェントが Gmail、Google カレンダー、Google ドライブに送る呼び出し。",
+  "settings.googleApps.loadFailed": "Google アプリの使用状況を読み込めませんでした。",
+  "settings.googleApps.month.title": "今月",
+  "settings.googleApps.month.description":
+    "このサーバーのすべての Google アプリで、毎月 {free} 回の無料呼び出しを共有します。その後は 1 クレジット = {perCredit} 回です。検索は {search} 回として数えます。",
+  "settings.googleApps.month.calls": "{month} の呼び出し",
+  "settings.googleApps.calls": { other: "{amount} 回" },
+  "settings.googleApps.credits": { other: "{amount} クレジット" },
+  "settings.googleApps.bar.pace": "現在まで · {date} までに約 {amount}",
+  "settings.googleApps.bar.summary": "現在まで {used}、{date} までに約 {paced}",
+  "settings.googleApps.bar.need": "{month} は約 {credits}",
+  "settings.googleApps.bar.freeEnough": "{month} は無料呼び出しで足ります",
+  "settings.googleApps.bar.free": "無料",
+  "settings.googleApps.bar.credits": "クレジット",
+  "settings.googleApps.bar.expected": "予測",
+  "settings.googleApps.bar.overLimit": "上限超過",
+  "settings.googleApps.bar.noCredits": "クレジットなし",
+  "settings.googleApps.bar.limit": "上限",
+  "settings.googleApps.bar.of": "{used} / {total}",
+  "settings.googleApps.bar.setLimit": "上限を {amount} にする",
+  "settings.googleApps.balance.title": "サーバーのクレジット",
+  "settings.googleApps.balance.empty": "クレジットがありません。Google アプリの呼び出しは停止しました。",
+  "settings.googleApps.balance.enough": "このペースで {month} は足ります。",
+  "settings.googleApps.balance.runsOut": "このペースでは {date} ごろになくなります。",
+  "settings.googleApps.limit.title": "月間クレジット上限",
+  "settings.googleApps.limit.description":
+    "サーバーが上限に達すると、Google アプリの呼び出しは {date} まで停止します。",
+  "settings.googleApps.limit.value": "上限",
+  "settings.googleApps.limit.valueDescription":
+    "1 クレジット = {perCredit} 回なので、無料呼び出しの後 {credits} = {calls} です。",
+  "settings.googleApps.limit.unit": "クレジット / 月",
+  "settings.googleApps.stopped.limitTitle": "今月の Google アプリは停止中",
+  "settings.googleApps.stopped.limit":
+    "サーバーが上限の {credits} に達しました。上限を上げるか、{date} までお待ちください。",
+  "settings.googleApps.stopped.creditsTitle": "Google アプリは停止中",
+  "settings.googleApps.stopped.credits":
+    "サーバーのクレジットがなくなりました。クレジットを購入するか、新しい無料呼び出しの {date} までお待ちください。",
+  "settings.googleApps.apps.title": "アプリ別",
+  "settings.googleApps.apps.description": "このサーバーのすべての Google アカウントとメンバー。",
+  "settings.googleApps.apps.bar": "{app}: {month} に {calls}",
 } as const satisfies PartialTranslation<typeof source>;

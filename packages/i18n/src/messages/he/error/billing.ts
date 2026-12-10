@@ -19,6 +19,11 @@ export const messages = {
   "error.billing.licenseUsersInUse": "ברישיון לא יכולים להיות פחות משתמשים מהאנשים שמשתמשים בו כעת.",
   "error.billing.licensePaymentFailed": "התשלום עבור המשתמשים שנוספו נכשל. יש לעדכן את אמצעי התשלום ולנסות שוב.",
   "error.billing.licenseUnavailable": "רישיונות אינם זמינים כעת.",
+  "error.billing.googleAppsHostRequired": "רק שרת OpenBot יכול לקנות קריאות לאפליקציות Google.",
+  "error.billing.googleAppsRequestInvalid": "הבקשה לקריאות לאפליקציות Google אינה תקינה.",
+  "error.billing.googleAppsMonthInvalid": "אפשר לקנות קריאות לאפליקציות Google רק לחודש הזה או לחודש הקודם.",
+  "error.billing.googleAppsBlockReleased":
+    "הרכישה הזו של קריאות לאפליקציות Google נעצרה. שלחו אותה שוב עם מזהה בקשה חדש.",
   "error.billing.mediaContentRefused":
     "בדיקת הבטיחות של המודל דחתה את ההנחיה או את התמונות. היא דוחה לעיתים קרובות אנשים אמיתיים, דמויות מפורסמות, מותגים, אלימות ותוכן למבוגרים. שנה אותם ונסה שוב. לא נוצלו קרדיטים.",
   "error.billing.licenseOneUser": "הרישיון הזה מיועד למשתמש אחד. יש לעבור ל-Team כדי להוסיף משתמשים.",

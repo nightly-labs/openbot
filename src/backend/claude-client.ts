@@ -11,6 +11,7 @@ import {
   type CanUseTool,
   createSdkMcpServer,
   type ElicitationResult,
+  type HookCallbackMatcher,
   type ModelInfo,
   type OnElicitation,
   type Options,
@@ -932,6 +933,34 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
 
   get running(): boolean {
     return this.#running;
+  }
+
+  #contextAfterCompaction(threadId: string): HookCallbackMatcher {
+    return {
+      matcher: "compact",
+      hooks: [
+        async (input) => {
+          if (input.hook_event_name !== "SessionStart" || input.source !== "compact" || input.agent_id) return {};
+          const additionalContext = this.#turnContext.restoreAfterCompaction(threadId);
+          return { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext } };
+        },
+      ],
+    };
+  }
+
+  #queryHooks(config: ThreadConfig, threadId: string): Pick<Options, "hooks"> {
+    const hooks: NonNullable<Options["hooks"]> = {
+      ...(config.workspaceOnly
+        ? claudeWorkspaceHooks(
+            config.cwd,
+            config.additionalDirectories,
+            config.excludedFolders,
+            () => config.writeAreas,
+          )
+        : {}),
+      ...(config.profileGeneration ? {} : { SessionStart: [this.#contextAfterCompaction(threadId)] }),
+    };
+    return Object.keys(hooks).length > 0 ? { hooks } : {};
   }
 
   #claudeProcessSpawner(stderr: ClaudeStderrTail): Pick<ClaudeSdkLaunch, "spawnClaudeCodeProcess"> {
@@ -2081,17 +2110,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
               ? { settings: flagSettings }
               : {}),
           ...(sandbox && !settingsFile ? { sandbox } : {}),
-          ...(config.workspaceOnly
-            ? {
-                hooks: claudeWorkspaceHooks(
-                  config.cwd,
-                  config.additionalDirectories,
-                  config.excludedFolders,
-                  () => config.writeAreas,
-                ),
-                managedSettings: CLAUDE_WORKSPACE_MANAGED_SETTINGS,
-              }
-            : {}),
+          ...this.#queryHooks(config, threadId),
+          ...(config.workspaceOnly ? { managedSettings: CLAUDE_WORKSPACE_MANAGED_SETTINGS } : {}),
           ...(plugins.length ? { plugins } : {}),
           mcpServers,
           env: {

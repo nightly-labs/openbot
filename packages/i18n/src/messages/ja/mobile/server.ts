@@ -1954,4 +1954,42 @@ export const messages = {
   "mobile.server.dashboard.changeFailed": "ダッシュボードの変更は保存されませんでした。",
   "mobile.server.dashboard.tryAgain": "もう一度お試しください。",
   "mobile.server.providers.updateAllFailedTitle": "一部のアップデートを開始できませんでした",
+  "mobile.server.route.googleApps": "Google アプリ",
+  "mobile.server.googleApps.unsupported":
+    "このサーバーは Google アプリの使用量を表示できません。サーバーの OpenBot を更新してください。",
+  "mobile.server.googleApps.loadFailed": "Google アプリの使用量を読み込めませんでした。",
+  "mobile.server.googleApps.loading": "Google アプリの使用量を読み込んでいます…",
+  "mobile.server.googleApps.limitSaveFailed": "月間クレジット上限を保存できませんでした。もう一度お試しください。",
+  "mobile.server.googleApps.calls": { other: "{amount} 回" },
+  "mobile.server.googleApps.credits": { other: "{amount} クレジット" },
+  "mobile.server.googleApps.usedOf": "今月 {allowance} 回中 {used} 回",
+  "mobile.server.googleApps.pace": "このペースでは {date} までに約 {calls}",
+  "mobile.server.googleApps.resets": "新しい無料呼び出しは {date} に始まります。",
+  "mobile.server.googleApps.stoppedLimit":
+    "Google アプリの呼び出しが停止しました。サーバーが月間クレジット上限に達しました。",
+  "mobile.server.googleApps.stoppedCredits":
+    "Google アプリの呼び出しが停止しました。サーバーのクレジットが残っていません。",
+  "mobile.server.googleApps.pricing":
+    "このサーバーのすべての Google アプリで、毎月 {free} 回の無料呼び出しを共有します。その後は 1 クレジット = {perCredit} 回です。検索は {search} 回として数えます。",
+  "mobile.server.googleApps.usageSection": "今月",
+  "mobile.server.googleApps.freeCalls": "無料呼び出し",
+  "mobile.server.googleApps.ofFree": "{free} 回中 {used} 回",
+  "mobile.server.googleApps.paidCredits": "使用したクレジット",
+  "mobile.server.googleApps.creditsSection": "サーバーのクレジット",
+  "mobile.server.googleApps.balance": "残高",
+  "mobile.server.googleApps.addCredits": "クレジットを追加",
+  "mobile.server.googleApps.addCreditsHint": "アカウントのクレジットをこのサーバーに移します。",
+  "mobile.server.googleApps.limitSection": "月間クレジット上限",
+  "mobile.server.googleApps.limit": "月間クレジット上限",
+  "mobile.server.googleApps.limitAmount": "上限",
+  "mobile.server.googleApps.creditsUnit": "クレジット",
+  "mobile.server.googleApps.limitOn":
+    "サーバーが 1 か月に {limit} を使うと、Google アプリの呼び出しは {date} まで停止します。",
+  "mobile.server.googleApps.limitOff":
+    "上限なし。Google アプリの呼び出しは、サーバーのクレジットがなくなるまで使います。",
+  "mobile.server.googleApps.limitInvalid": "0 から {max} までの整数を入力してください。",
+  "mobile.server.googleApps.appsSection": "アプリ別",
+  "mobile.server.googleApps.app.gmail": "Gmail",
+  "mobile.server.googleApps.app.calendar": "Google Calendar",
+  "mobile.server.googleApps.app.drive": "Google Drive",
 } as const satisfies PartialTranslation<typeof source>;

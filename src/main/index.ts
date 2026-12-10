@@ -570,6 +570,7 @@ const {
   forwardVoiceModelStatus,
   forwardVoiceStreamTranscript,
   forwardVoiceLiveEvent,
+  forwardGeminiLiveEvent,
   forwardSpeechModelStatus,
   forwardVoiceServerSettings,
   forwardProviderRuntimeStatus,
@@ -858,6 +859,7 @@ function registerIpcHandlers({
   claudeUserSetup,
   cacheExpiryCompaction,
   mediaApprovalCredits,
+  googleAppsUsage,
   creditAsks,
   contextCompactionSizes,
   providerEnvironment,
@@ -909,6 +911,7 @@ function registerIpcHandlers({
   hostSignalHome,
   speech,
   voiceServer,
+  geminiLive,
   dynamicIsland,
   agentDock,
   agentTerminals,
@@ -1017,6 +1020,8 @@ function registerIpcHandlers({
       service,
       remoteServers,
       forwardLiveEvent: forwardVoiceLiveEvent,
+      geminiLive,
+      forwardGeminiLiveEvent,
     }),
     ...accountIpcHandlers({ centralAuth, host, refreshServers: () => remoteServers.requestDirectoryRefresh() }),
     ...skillIpcHandlers({ skills, pluginCatalog, getMainWindow: getDialogParent, translate: language.translate }),
@@ -1166,6 +1171,7 @@ function registerIpcHandlers({
       claudeUserSetup,
       cacheExpiryCompaction,
       mediaApprovalCredits,
+      googleAppsUsage,
       contextCompactionSizes,
       providerEnvironment,
       modelVisibility,
@@ -1816,6 +1822,7 @@ if (!hasSingleInstanceLock) {
       service.on("creditMedia", (report) => built.analytics.handleCreditMedia(report));
       service.on("contextCompaction", (report) => built.analytics.handleContextCompaction(report));
       service.on("liveVoice", forwardVoiceLiveEvent);
+      service.on("geminiLive", forwardGeminiLiveEvent);
       built.browser.onSiteVisited((visit) => built.analytics.handleSiteVisit(visit));
       sidebarLayout.on("changed", (layout) => forwardAgentEvent("local", { type: "sidebar-layout-changed", layout }));
       built.sidebarPins.subscribe((key) => {

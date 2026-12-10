@@ -879,6 +879,11 @@ export const messages = {
     "Les conversations vocales avec n’importe quel agent utilisent la voix en direct d’OpenAI avec votre connexion Codex. Votre voix, vos demandes et les réponses de l’agent sont envoyées à OpenAI.",
   "settings.voice.speech.codexLive.serverDescription":
     "Les conversations vocales avec n’importe quel agent utilisent la voix en direct d’OpenAI avec la connexion Codex du serveur. Votre voix, vos demandes et les réponses de l’agent sont envoyées à OpenAI.",
+  "settings.voice.geminiLive.title": "Voix en direct Gemini",
+  "settings.voice.geminiLive.description":
+    "Les conversations vocales avec n’importe quel agent utilisent Gemini 4 Live avec votre clé d’API Gemini. Votre voix, vos demandes et les réponses de l’agent sont envoyées à Google.",
+  "settings.voice.geminiLive.serverDescription":
+    "Les conversations vocales avec n’importe quel agent utilisent Gemini 4 Live avec la clé d’API Gemini du serveur. Votre voix, vos demandes et les réponses de l’agent sont envoyées à Google.",
   "settings.voice.speech.speed.title": "Vitesse",
   "settings.voice.speech.voice.title": "Voix",
   "settings.voice.speech.voice.description":
@@ -1105,4 +1110,45 @@ export const messages = {
   "settings.profile.extensionSignIn.snoozedOff": "Masquées jusqu’à ce que vous les réactiviez.",
   "settings.profile.extensionSignIn.turnOn": "Réactiver",
   "settings.profile.extensionSignIn.failed": "Impossible de réactiver les demandes de connexion.",
+  "settings.googleApps.title": "Applications Google",
+  "settings.googleApps.description": "Appels que les agents font à Gmail, Google Agenda et Google Drive.",
+  "settings.googleApps.loadFailed": "Impossible de charger l’utilisation des applications Google.",
+  "settings.googleApps.month.title": "Ce mois-ci",
+  "settings.googleApps.month.description":
+    "Toutes les applications Google de ce serveur partagent {free} appels gratuits par mois. Ensuite, 1 crédit = {perCredit} appels. Une recherche compte pour {search} appels.",
+  "settings.googleApps.month.calls": "Appels en {month}",
+  "settings.googleApps.calls": { one: "{amount} appel", other: "{amount} appels" },
+  "settings.googleApps.credits": { one: "{amount} crédit", other: "{amount} crédits" },
+  "settings.googleApps.bar.pace": "jusqu’ici · environ {amount} d’ici le {date}",
+  "settings.googleApps.bar.summary": "{used} jusqu’ici, environ {paced} d’ici le {date}",
+  "settings.googleApps.bar.need": "Environ {credits} pour {month}",
+  "settings.googleApps.bar.freeEnough": "Les appels gratuits suffisent pour {month}",
+  "settings.googleApps.bar.free": "Gratuit",
+  "settings.googleApps.bar.credits": "Crédits",
+  "settings.googleApps.bar.expected": "Prévu",
+  "settings.googleApps.bar.overLimit": "Au-delà de la limite",
+  "settings.googleApps.bar.noCredits": "Aucun crédit",
+  "settings.googleApps.bar.limit": "Limite",
+  "settings.googleApps.bar.of": "{used} sur {total}",
+  "settings.googleApps.bar.setLimit": "Fixer la limite à {amount}",
+  "settings.googleApps.balance.title": "Crédits du serveur",
+  "settings.googleApps.balance.empty": "Plus de crédits. Les appels aux applications Google sont arrêtés.",
+  "settings.googleApps.balance.enough": "Suffisant pour {month} à ce rythme.",
+  "settings.googleApps.balance.runsOut": "Épuisés vers le {date} à ce rythme.",
+  "settings.googleApps.limit.title": "Limite mensuelle de crédits",
+  "settings.googleApps.limit.description":
+    "Quand le serveur atteint la limite, les appels aux applications Google s’arrêtent jusqu’au {date}.",
+  "settings.googleApps.limit.value": "Limite",
+  "settings.googleApps.limit.valueDescription":
+    "1 crédit = {perCredit} appels, donc {credits} = {calls} après les appels gratuits.",
+  "settings.googleApps.limit.unit": "crédits par mois",
+  "settings.googleApps.stopped.limitTitle": "Applications Google arrêtées pour ce mois",
+  "settings.googleApps.stopped.limit":
+    "Le serveur a atteint sa limite de {credits}. Augmentez la limite ou attendez le {date}.",
+  "settings.googleApps.stopped.creditsTitle": "Applications Google arrêtées",
+  "settings.googleApps.stopped.credits":
+    "Le serveur n’a plus de crédits. Achetez des crédits ou attendez le {date} pour de nouveaux appels gratuits.",
+  "settings.googleApps.apps.title": "Par application",
+  "settings.googleApps.apps.description": "Tous les comptes Google et membres de ce serveur.",
+  "settings.googleApps.apps.bar": "{app} : {calls} en {month}",
 } as const satisfies PartialTranslation<typeof source>;

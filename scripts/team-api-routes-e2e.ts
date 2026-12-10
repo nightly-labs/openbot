@@ -12,7 +12,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { request as httpRequest } from "node:http";
+import { createServer, request as httpRequest } from "node:http";
 import { connect } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { join, parse, resolve } from "node:path";
@@ -63,6 +63,7 @@ import {
   disconnectedPasswordManager,
   EMAIL_PICTURE_ERROR,
   EMAIL_TEMPLATE_LIMITS,
+  type GeminiLiveEvent,
   type HermesImportPreview,
   type HiddenAgentsSnapshot,
   INSTANCE_TRANSFER_LIMITS,
@@ -401,7 +402,19 @@ import {
   FEEDBACK_WITHDRAW_CAPABILITY,
   FEEDBACK_WITHDRAW_ROUTES,
 } from "@openbot/contracts/team-protocol/feedback-withdraw-v1";
+import {
+  GEMINI_LIVE_VOICE_CAPABILITY,
+  GEMINI_LIVE_VOICE_EVENT,
+  GEMINI_LIVE_VOICE_ROUTES,
+  type GeminiLiveVoiceEvent,
+  geminiLiveVoiceEvent,
+} from "@openbot/contracts/team-protocol/gemini-live-voice-v1";
 import { GITHUB_SKILLS_CAPABILITY, GITHUB_SKILLS_ROUTES } from "@openbot/contracts/team-protocol/github-skills-v1";
+import {
+  GOOGLE_APPS_USAGE_CAPABILITY,
+  GOOGLE_APPS_USAGE_CODECS,
+  GOOGLE_APPS_USAGE_ROUTES,
+} from "@openbot/contracts/team-protocol/google-apps-usage-v1";
 import { HERMES_IMPORT_CAPABILITY, HERMES_IMPORT_ROUTES } from "@openbot/contracts/team-protocol/hermes-import-v1";
 import {
   HOST_AGENT_LIMIT_CAPABILITY,
@@ -724,7 +737,9 @@ import { Effect } from "effect";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { runClientBrowserTool, withClientTabs } from "../src/backend/agent/client-browser-tools";
 import { compactsOnRequest } from "../src/backend/agent/context-compaction";
+import { GeminiLiveVoice } from "../src/backend/agent/gemini-live-voice";
 import { ForbiddenAttentionAnswer, InactiveAttentionRequest } from "../src/backend/agent/inactive-attention-request";
+import type { LiveVoiceRelayed, LiveVoiceReply } from "../src/backend/agent/live-voice";
 import { SteerUnsupportedError } from "../src/backend/agent/queue-controls";
 import { fixedContextCompaction } from "../src/backend/agent-client";
 import { AgentLifecycleFailed } from "../src/backend/agent-service";
@@ -794,6 +809,7 @@ import { CustomProviderStore } from "../src/main/custom-provider-store";
 import { DashboardService } from "../src/main/dashboard-service";
 import { createEmailService } from "../src/main/email/email-service";
 import { githubSkillSource } from "../src/main/github-skill-source";
+import { GoogleAppsAllowance } from "../src/main/google-apps-allowance";
 import { HostAgentLimitPreferenceStore, hostAgentLimitSetting } from "../src/main/host-agent-limit-preference-store";
 import type { HostEventsApi } from "../src/main/host-events-api";
 import { HostSignalHomeService, SIGNAL_HOME_PREFERENCE_FILE } from "../src/main/host-signal-home";
@@ -848,6 +864,7 @@ import type {
 } from "../src/main/team-api/dependencies";
 import { isPeerHiddenProvider } from "../src/main/team-api/provider-visibility";
 import { WEBRTC_FRAME_BODY_BUDGET } from "../src/main/team-api/request-helpers";
+import type { TeamApiGeminiLiveVoice } from "../src/main/team-api/route-gemini-live-voice";
 import { peerSidebarPins } from "../src/main/team-api/route-sidebar-pins";
 import { TeamApiServer } from "../src/main/team-api-server";
 import { TeamStore } from "../src/main/team-store";
@@ -3256,6 +3273,82 @@ const liveVoice: TeamApiLiveVoice = {
     return () => liveVoiceListeners.delete(listener);
   },
 };
+const geminiTokenRequests: { path: string | undefined; key: string | undefined; body: Json }[] = [];
+const geminiApi = createServer((request, response) => {
+  const chunks: Buffer[] = [];
+  request.on("data", (chunk: Buffer) => chunks.push(chunk));
+  request.on("end", () => {
+    const key = request.headers["x-goog-api-key"];
+    const body: Json = JSON.parse(Buffer.concat(chunks).toString("utf8") || "null");
+    geminiTokenRequests.push({ path: request.url, key: typeof key === "string" ? key : undefined, body });
+    response.setHeader("content-type", "application/json");
+    if (key === "rejected-key") {
+      response.statusCode = 400;
+      response.end(
+        JSON.stringify({
+          error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT" },
+        }),
+      );
+      return;
+    }
+    response.end(JSON.stringify({ name: `auth_tokens/token-${geminiTokenRequests.length}` }));
+  });
+});
+await new Promise<void>((resolveListen) => geminiApi.listen(0, "127.0.0.1", resolveListen));
+const geminiApiAddress = geminiApi.address();
+assert.ok(geminiApiAddress && typeof geminiApiAddress !== "string", "The fake Gemini API did not listen.");
+let geminiKey: string | null = null;
+let geminiStopped: (() => void) | null = null;
+let geminiSendGate: Promise<void> | null = null;
+let geminiSendsStarted = 0;
+const geminiSends: { agentId: string; relayed: LiveVoiceRelayed; senderId: string | null }[] = [];
+const geminiReplies = new Map<string, LiveVoiceReply>();
+const geminiListeners = new Set<(event: GeminiLiveEvent, memberId: string | null) => void>();
+const geminiVoice = new GeminiLiveVoice({
+  agent: (agentId) => {
+    const found = agents.find((candidate) => candidate.id === agentId);
+    if (!found) throw new Error(sourceText("error.agent.selectedGone"));
+    return found;
+  },
+  apiKey: () => geminiKey,
+  send: (agentId, relayed, sender) =>
+    Effect.sync(() => {
+      geminiSendsStarted += 1;
+    }).pipe(
+      Effect.andThen(Effect.promise(() => geminiSendGate ?? Promise.resolve())),
+      Effect.andThen(
+        Effect.sync(() => {
+          geminiSends.push({ agentId, relayed, senderId: sender?.id ?? null });
+          return `gemini-delivery-${geminiSends.length}`;
+        }),
+      ),
+    ),
+  reply: (_agentId, deliveryId) => geminiReplies.get(deliveryId) ?? null,
+  emit: (event, memberId) => {
+    for (const listener of geminiListeners) listener(event, memberId);
+  },
+  redact: (text) => text.replaceAll("secret-in-answer", "REDACTED"),
+  apiUrl: `http://127.0.0.1:${geminiApiAddress.port}`,
+});
+const geminiLive: TeamApiGeminiLiveVoice = {
+  available: () => geminiVoice.available(),
+  setKey: (key) =>
+    Effect.sync(() => {
+      record("setGeminiLiveKey", key === null ? null : "saved");
+      geminiKey = key;
+    }),
+  start: (agentId, owner) => geminiVoice.start(agentId, owner),
+  ask: (input, memberId) => geminiVoice.ask(input, memberId),
+  stop: (sessionId, memberId) =>
+    Effect.sync(() => {
+      record("stopGeminiLive", sessionId, memberId);
+      geminiStopped?.();
+    }).pipe(Effect.andThen(geminiVoice.stop(sessionId, memberId))),
+  subscribe: (listener) => {
+    geminiListeners.add(listener);
+    return () => geminiListeners.delete(listener);
+  },
+};
 const memoryReviewFile = join(root, "memory-review.json");
 const ROTATED_HOST_KEY = "-----BEGIN PUBLIC KEY-----\nrotated-e2e\n-----END PUBLIC KEY-----\n";
 let refuseHostKeyRotation = false;
@@ -3622,6 +3715,45 @@ try {
     browse: (path) => agentFolders.browse(path),
   });
   emailService.start();
+  const googleAppsRequested: number[] = [];
+  const googleAppsAccount = {
+    paidCredits: 0,
+    spendableCredits: 9,
+    reads: 0,
+    buys: 0,
+    requested: googleAppsRequested,
+    signerDown: false,
+  };
+  const googleAppsReceipt = (paidCredits: number) => (googleAppsAccount.signerDown ? null : `receipt-${paidCredits}`);
+  const googleAppsAllowance = new GoogleAppsAllowance({
+    path: join(root, "google-apps-usage.json"),
+    now: () => new Date("2026-12-10T12:00:00.000Z"),
+    credits: {
+      hostId: () => "host-google-apps",
+      read: (_hostId, month) =>
+        Effect.sync(() => {
+          googleAppsAccount.reads += 1;
+          return {
+            month,
+            paidCredits: googleAppsAccount.paidCredits,
+            receipt: googleAppsReceipt(googleAppsAccount.paidCredits),
+          };
+        }),
+      buy: (_hostId, request) =>
+        Effect.sync(() => {
+          googleAppsAccount.buys += 1;
+          googleAppsAccount.requested.push(request.credits);
+          if (googleAppsAccount.spendableCredits < request.credits) return null;
+          googleAppsAccount.spendableCredits -= request.credits;
+          googleAppsAccount.paidCredits += request.credits;
+          return {
+            month: request.month,
+            paidCredits: googleAppsAccount.paidCredits,
+            receipt: googleAppsReceipt(googleAppsAccount.paidCredits),
+          };
+        }),
+    },
+  });
   server = new TeamApiServer({
     appVersion: APP_VERSION,
     email: hostEmailService,
@@ -3856,6 +3988,7 @@ try {
         createMediaApprovalCreditsPreferenceStore(join(root, "media-approval-credits.json")),
         () => record("mediaApprovalCreditsChanged"),
       ),
+      googleAppsUsage: googleAppsAllowance,
       creditAsks: {
         setMuted: (person, muted) =>
           Effect.sync(() => {
@@ -4058,6 +4191,7 @@ try {
       stop: (id) => Effect.sync(() => record("stopBackgroundProcess", id)),
     },
     liveVoice,
+    geminiLive,
     voiceTranscription,
     clientBrowser,
     storage: {
@@ -13914,6 +14048,166 @@ try {
   }
 
   {
+    const setup = { token: adaToken, protocol: TEAM_PROTOCOL_V10, capabilities: [GOOGLE_APPS_USAGE_CAPABILITY] };
+    const route = GOOGLE_APPS_USAGE_ROUTES;
+    const usageOf = (
+      calls: { gmail: number; calendar: number; drive: number },
+      paidCredits: number,
+      limitCredits: number | null,
+      stopped: string | null,
+    ) => ({
+      month: "2026-12",
+      resetsAt: Date.UTC(2027, 0, 1),
+      freeCalls: 500,
+      callsPerCredit: 50,
+      calls,
+      paidCredits,
+      limitCredits,
+      stopped,
+    });
+    const take = (app: "gmail" | "calendar" | "drive", calls: number) =>
+      Effect.runPromise(googleAppsAllowance.take(app, calls));
+    const newest = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const fresh = await call("POST", route.usage, { ...setup, json: {} });
+    check(
+      "the host advertises google-apps-usage-v1 to a protocol 10 peer only, and an admin reads 500 free calls, 50 calls per credit and the default limit of 500 credits",
+      list(field(newest.body, "capabilities")).includes(GOOGLE_APPS_USAGE_CAPABILITY) &&
+        older.status === 200 &&
+        !list(field(older.body, "capabilities")).includes(GOOGLE_APPS_USAGE_CAPABILITY) &&
+        isDeepStrictEqual(fresh.body, usageOf({ gmail: 0, calendar: 0, drive: 0 }, 0, 500, null)) &&
+        GOOGLE_APPS_USAGE_CODECS.get(route.usage)?.response(200, fresh.body) !== undefined,
+      [summary(newest), summary(older), summary(fresh)],
+    );
+    const freeCalendar = await take("calendar", 490);
+    const freeSearch = await take("gmail", 10);
+    const afterFree = { ...googleAppsAccount };
+    const firstPaid = await take("drive", 1);
+    const secondBlock = await take("gmail", 99);
+    const paid = await call("POST", route.usage, { ...setup, json: {} });
+    check(
+      "the first 500 calls are free, then the host reads the paid credits once, buys 1 credit, and then blocks of 5 credits",
+      freeCalendar === null &&
+        freeSearch === null &&
+        afterFree.reads === 0 &&
+        afterFree.buys === 0 &&
+        firstPaid === null &&
+        secondBlock === null &&
+        googleAppsAccount.reads === 1 &&
+        isDeepStrictEqual(googleAppsAccount.requested, [1, 5]) &&
+        isDeepStrictEqual(paid.body, usageOf({ gmail: 109, calendar: 490, drive: 1 }, 6, 500, null)),
+      [summary(paid), JSON.stringify(googleAppsAccount)],
+    );
+    const fill = await take("calendar", 200);
+    const lowLimit = await call("POST", route.limit, { ...setup, json: { limitCredits: 6 } });
+    const overLimit = await take("drive", 1);
+    const limited = await call("POST", route.usage, { ...setup, json: {} });
+    const highLimit = await call("POST", route.limit, { ...setup, json: { limitCredits: 8 } });
+    googleAppsAccount.signerDown = true;
+    const thirdBlock = await take("drive", 1);
+    const unsigned = parseJson(readFileSync(join(root, "google-apps-usage.json"), "utf8"));
+    googleAppsAccount.signerDown = false;
+    const noLimit = await call("POST", route.limit, { ...setup, json: { limitCredits: null } });
+    const fallback = await take("gmail", 100);
+    const noCredits = await take("gmail", 100);
+    const buysAtNoCredits = googleAppsAccount.buys;
+    const stillNoCredits = await take("gmail", 100);
+    const emptyAccount = await call("POST", route.usage, { ...setup, json: {} });
+    const saved = parseJson(readFileSync(join(root, "google-apps-usage.json"), "utf8"));
+    check(
+      "the host stops at the monthly limit, buys only up to a higher limit, reads a new receipt when a paid block came without one, buys 1 credit when the account has less than a block, stops when the account has no credits, and waits before it asks again",
+      fill === null &&
+        isDeepStrictEqual(lowLimit.body, usageOf({ gmail: 109, calendar: 690, drive: 1 }, 6, 6, null)) &&
+        overLimit === "limit" &&
+        isDeepStrictEqual(limited.body, usageOf({ gmail: 109, calendar: 690, drive: 1 }, 6, 6, "limit")) &&
+        isDeepStrictEqual(highLimit.body, usageOf({ gmail: 109, calendar: 690, drive: 1 }, 6, 8, null)) &&
+        thirdBlock === null &&
+        field(unsigned, "paidCredits") === 8 &&
+        field(unsigned, "receipt") === "receipt-6" &&
+        field(unsigned, "receiptPaid") === 6 &&
+        googleAppsAccount.reads === 2 &&
+        isDeepStrictEqual(noLimit.body, usageOf({ gmail: 109, calendar: 690, drive: 2 }, 8, null, null)) &&
+        fallback === null &&
+        noCredits === "credits" &&
+        isDeepStrictEqual(googleAppsAccount.requested, [1, 5, 2, 5, 1, 5, 1]) &&
+        stillNoCredits === "credits" &&
+        googleAppsAccount.buys === buysAtNoCredits &&
+        isDeepStrictEqual(emptyAccount.body, usageOf({ gmail: 209, calendar: 690, drive: 2 }, 9, null, "credits")) &&
+        isDeepStrictEqual(saved, {
+          version: 1,
+          month: "2026-12",
+          calls: { gmail: 209, calendar: 690, drive: 2 },
+          paidCredits: 9,
+          limitCredits: null,
+          receipt: "receipt-9",
+          receiptPaid: 9,
+        }),
+      [
+        summary(lowLimit),
+        summary(limited),
+        summary(highLimit),
+        summary(noLimit),
+        summary(emptyAccount),
+        JSON.stringify(googleAppsAccount),
+        JSON.stringify(unsigned),
+        JSON.stringify(saved),
+      ],
+    );
+    const negative = await call("POST", route.limit, { ...setup, json: { limitCredits: -1 } });
+    const tooLarge = await call("POST", route.limit, { ...setup, json: { limitCredits: 100_001 } });
+    const fraction = await call("POST", route.limit, { ...setup, json: { limitCredits: 1.5 } });
+    const text = await call("POST", route.limit, { ...setup, json: { limitCredits: "5" } });
+    const missing = await call("POST", route.limit, { ...setup, json: {} });
+    const memberRead = await call("POST", route.usage, { ...setup, token: bobToken, json: {} });
+    const memberSet = await call("POST", route.limit, { ...setup, token: bobToken, json: { limitCredits: 0 } });
+    const noCapability = await call("POST", route.usage, { token: adaToken, protocol: TEAM_PROTOCOL_V10, json: {} });
+    const unchanged = await call("POST", route.usage, { ...setup, json: {} });
+    check(
+      "the host refuses a limit that is not a whole number from 0 to 100,000 or null, a member cannot read or set it (403), and a client without google-apps-usage-v1 gets 400",
+      [negative, tooLarge, fraction, text, missing].every((reply) => reply.status === 400) &&
+        errorIs(memberRead, 403, sourceText("error.team.adminRequired")) &&
+        errorIs(memberSet, 403, sourceText("error.team.adminRequired")) &&
+        errorIs(noCapability, 400, sourceText("error.team.googleAppsUsageUnsupported")) &&
+        field(unchanged.body, "limitCredits") === null,
+      [
+        summary(negative),
+        summary(tooLarge),
+        summary(fraction),
+        summary(text),
+        summary(missing),
+        summary(memberRead),
+        summary(memberSet),
+        summary(noCapability),
+        summary(unchanged),
+      ],
+    );
+    await Effect.runPromise(
+      googleAppsAllowance.receiveTransfer({
+        month: "2026-12",
+        calls: { gmail: 300, calendar: 900, drive: 0 },
+        paidCredits: 4,
+        limitCredits: 300,
+      }),
+    );
+    const sameMonth = await call("POST", route.usage, { ...setup, json: {} });
+    await Effect.runPromise(
+      googleAppsAllowance.receiveTransfer({
+        month: "2026-11",
+        calls: { gmail: 9000, calendar: 9000, drive: 9000 },
+        paidCredits: 99,
+        limitCredits: null,
+      }),
+    );
+    const oldMonth = await call("POST", route.usage, { ...setup, json: {} });
+    check(
+      "an instance transfer sets the limit, moves only the unpaid calls of this month and keeps the paid credits of this server, and ignores the counts of another month",
+      isDeepStrictEqual(sameMonth.body, usageOf({ gmail: 250, calendar: 750, drive: 2 }, 9, 300, null)) &&
+        isDeepStrictEqual(oldMonth.body, usageOf({ gmail: 250, calendar: 750, drive: 2 }, 9, null, null)),
+      [summary(sameMonth), summary(oldMonth)],
+    );
+  }
+
+  {
     const capabilities = [MEDIA_APPROVAL_CHOICE_CAPABILITY];
     const v10 = { capabilities, protocol: TEAM_PROTOCOL_V10 };
     const route = MEDIA_APPROVAL_CHOICE_ROUTES;
@@ -18687,6 +18981,294 @@ try {
         isDeepStrictEqual(callsOf("stopLiveVoice").at(-1), ["voice-3", bobId]),
       [summary(second), callsOf("stopLiveVoice")],
     );
+  }
+
+  {
+    const capabilities = [GEMINI_LIVE_VOICE_CAPABILITY];
+    const v10 = { capabilities, protocol: TEAM_PROTOCOL_V10 };
+    const route = GEMINI_LIVE_VOICE_ROUTES;
+    const disconnected = sourceText("error.voice.live.disconnected");
+    const unsupported = await call("POST", route.status, {
+      token: bobToken,
+      json: {},
+      capabilities: [],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const noKey = await call("POST", route.status, { token: bobToken, json: {}, ...v10 });
+    const memberKey = await call("POST", route.key, { token: bobToken, json: { key: "member-key" }, ...v10 });
+    check(
+      "a client without gemini-live-voice-v1 gets 400, a member reads that the server has no Gemini key, and only an admin can set one",
+      errorIs(unsupported, 400, sourceText("error.team.geminiLiveVoiceUnsupported")) &&
+        noKey.status === 200 &&
+        isDeepStrictEqual(noKey.body, { available: false }) &&
+        errorIs(memberKey, 403, sourceText("error.team.adminRequired")) &&
+        callsOf("setGeminiLiveKey").length === 0,
+      [summary(unsupported), summary(noKey), summary(memberKey)],
+    );
+
+    const openGeminiSocket = async (token: string) => {
+      const socket = new WebSocket(`ws://127.0.0.1:${port}${TEAM_API_ROUTES.events}`, [
+        TEAM_PROTOCOL_V1_WEBSOCKET,
+        `openbot-token.${token}`,
+      ]);
+      const events: GeminiLiveVoiceEvent[] = [];
+      const waiters = new Set<() => void>();
+      let declared = false;
+      socket.addEventListener("message", (message) => {
+        const value = JSON.parse(String(message.data));
+        if (isDynamicRecord(value) && value.type === "chat-colors-changed") declared = true;
+        const event = geminiLiveVoiceEvent(value);
+        if (event) events.push(event);
+        for (const wake of waiters) wake();
+      });
+      await new Promise<void>((resolveOpen, reject) => {
+        socket.addEventListener("open", () => resolveOpen(), { once: true });
+        socket.addEventListener("error", () => reject(new Error("The event socket did not open.")), { once: true });
+      });
+      const until = (ready: () => boolean) =>
+        new Promise<boolean>((resolveReady) => {
+          if (ready()) return resolveReady(true);
+          const timer = setTimeout(() => {
+            waiters.delete(wake);
+            resolveReady(false);
+          }, 5_000);
+          const wake = () => {
+            if (!ready()) return;
+            clearTimeout(timer);
+            waiters.delete(wake);
+            resolveReady(true);
+          };
+          waiters.add(wake);
+        });
+      socket.send(
+        JSON.stringify({
+          type: "agent-event-scope",
+          includeConversations: false,
+          capabilities: [CHAT_COLORS_CAPABILITY, GEMINI_LIVE_VOICE_CAPABILITY],
+        }),
+      );
+      const ready = await until(() => declared);
+      return { socket, events, ready, until };
+    };
+    const start = { agentId: "agent-ada" };
+    const noEvents = await call("POST", route.start, { token: bobToken, ...v10, json: start });
+    const bobSocket = await openGeminiSocket(bobToken);
+    const keyless = await call("POST", route.start, { token: bobToken, ...v10, json: start });
+    check(
+      "a start with no event connection gets 409, a server with no Gemini key answers 409 with the next step, and Google gets no request",
+      bobSocket.ready &&
+        errorIs(noEvents, 409, disconnected) &&
+        errorIs(keyless, 409, sourceText("error.voice.geminiLive.serverKeyRequired")) &&
+        geminiTokenRequests.length === 0,
+      [summary(noEvents), summary(keyless)],
+    );
+    const savedKey = await call("POST", route.key, { token: adaToken, json: { key: "  gemini-test-key  " }, ...v10 });
+    const withKey = await call("POST", route.status, { token: bobToken, json: {}, ...v10 });
+    const blankKey = await call("POST", route.key, { token: adaToken, json: { key: "   " }, ...v10 });
+    check(
+      "a key of only spaces gets 400 and does not remove the saved key",
+      blankKey.status === 400 && geminiKey === "gemini-test-key",
+      summary(blankKey),
+    );
+    check(
+      "an admin saves the Gemini key without its spaces, and members then read that the server has one",
+      savedKey.status === 200 &&
+        isDeepStrictEqual(savedKey.body, { available: true }) &&
+        geminiKey === "gemini-test-key" &&
+        isDeepStrictEqual(withKey.body, { available: true }),
+      [summary(savedKey), summary(withKey)],
+    );
+    const hiddenAgent = await call("POST", route.start, {
+      token: bobToken,
+      ...v10,
+      json: { agentId: "agent-gone" },
+    });
+    accessLevels = { revision: 16, everyone: { "agent-ada": "view" }, roles: [] };
+    const viewer = await call("POST", route.start, { token: bobToken, ...v10, json: start });
+    accessLevels = { revision: 17, everyone: {}, roles: [] };
+    check(
+      "a missing agent or a member who can only view gets no Google token",
+      errorIs(hiddenAgent, 404, sourceText("error.team.agentNotFound")) &&
+        errorIs(viewer, 403, sourceText("error.team.agentViewOnly")) &&
+        geminiTokenRequests.length === 0,
+      [summary(hiddenAgent), summary(viewer)],
+    );
+    const started = await call("POST", route.start, { token: bobToken, ...v10, json: start });
+    const tokenRequest = geminiTokenRequests.at(-1);
+    const lockedSetup = field(tokenRequest?.body, "bidiGenerateContentSetup");
+    const clientSetup: Json = JSON.parse(String(field(started.body, "setup") ?? "null"));
+    const functions = list(field(lockedSetup, "tools", 0, "functionDeclarations"));
+    check(
+      "a member who can chat gets a one-use Google token with the model, prompt and ask_agent tool locked, and the key stays on the host",
+      started.status === 200 &&
+        field(started.body, "token") === "auth_tokens/token-1" &&
+        tokenRequest?.path === "/v1beta/auth_tokens" &&
+        tokenRequest.key === "gemini-test-key" &&
+        field(tokenRequest.body, "uses") === 1 &&
+        field(lockedSetup, "model") === "models/gemini-4-live" &&
+        functions.length === 1 &&
+        field(functions[0], "name") === "ask_agent" &&
+        String(field(lockedSetup, "systemInstruction", "parts", 0, "text")).includes('OpenBot agent "Ada"') &&
+        isDeepStrictEqual(clientSetup, { setup: lockedSetup }) &&
+        !JSON.stringify(started.body).includes("gemini-test-key"),
+      [summary(started), tokenRequest?.path, field(tokenRequest?.body, "uses")],
+    );
+    const sessionId = String(field(started.body, "sessionId"));
+    const heard = [
+      { role: "user", text: "  What is on my list?  " },
+      { role: "assistant", text: "Let me ask." },
+    ];
+    const asked = await call("POST", route.ask, {
+      token: bobToken,
+      ...v10,
+      json: { sessionId, callId: "call-1", request: "What is on my list?", heard },
+    });
+    check(
+      "an ask sends the member's request to the agent as the member, with the lines heard since the last request",
+      asked.status === 200 &&
+        isDeepStrictEqual(geminiSends, [
+          {
+            agentId: "agent-ada",
+            relayed: {
+              shown: "What is on my list?",
+              request: "What is on my list?",
+              heard: [
+                { role: "user", text: "What is on my list?" },
+                { role: "assistant", text: "Let me ask." },
+              ],
+            },
+            senderId: bobId,
+          },
+        ]),
+      [summary(asked), geminiSends],
+    );
+    const repeated = await call("POST", route.ask, {
+      token: bobToken,
+      ...v10,
+      json: { sessionId, callId: "call-1b", request: "what is on my list", heard: [] },
+    });
+    const foreign = await call("POST", route.ask, {
+      token: adaToken,
+      ...v10,
+      json: { sessionId, callId: "call-2", request: "Read my mail", heard: [] },
+    });
+    check(
+      "the same request again while the first waits sends nothing new, and another member cannot ask on this voice",
+      repeated.status === 200 && errorIs(foreign, 409, disconnected) && geminiSends.length === 1,
+      [summary(repeated), summary(foreign), geminiSends.length],
+    );
+    geminiReplies.set("gemini-delivery-1", { success: true, text: "Milk and secret-in-answer." });
+    geminiVoice.observe({ type: "queue-changed", snapshot: queueSnapshot("agent-ada") });
+    const answered = await bobSocket.until(
+      () => bobSocket.events.filter((event) => event.kind === "answer").length >= 2,
+    );
+    check(
+      "when the agent answers, both waiting calls get the redacted answer, only on the member's event connection",
+      answered &&
+        isDeepStrictEqual(
+          bobSocket.events.filter((event) => event.kind === "answer"),
+          ["call-1", "call-1b"].map((callId) => ({
+            type: GEMINI_LIVE_VOICE_EVENT,
+            kind: "answer",
+            sessionId,
+            callId,
+            success: true,
+            text: "Milk and REDACTED.",
+          })),
+        ),
+      bobSocket.events,
+    );
+    const stopped = await call("POST", route.stop, { token: bobToken, ...v10, json: { sessionId } });
+    const afterStop = await call("POST", route.ask, {
+      token: bobToken,
+      ...v10,
+      json: { sessionId, callId: "call-3", request: "Anything new?", heard: [] },
+    });
+    const ended = await bobSocket.until(() => bobSocket.events.some((event) => event.kind === "ended"));
+    check(
+      "a member stops the voice, gets its end, and the host takes no more requests for it",
+      stopped.status === 200 &&
+        isDeepStrictEqual(callsOf("stopGeminiLive").at(-1), [sessionId, bobId]) &&
+        ended &&
+        errorIs(afterStop, 409, disconnected) &&
+        geminiSends.length === 1,
+      [summary(stopped), summary(afterStop), bobSocket.events],
+    );
+    {
+      const raceStart = await call("POST", route.start, { token: bobToken, ...v10, json: start });
+      const raceSessionId = String(field(raceStart.body, "sessionId"));
+      const gate: { open?: () => void } = {};
+      geminiSendGate = new Promise<void>((resolveGate) => {
+        gate.open = resolveGate;
+      });
+      const sendsBefore = geminiSends.length;
+      const startedBefore = geminiSendsStarted;
+      const twin = (callId: string) =>
+        call("POST", route.ask, {
+          token: bobToken,
+          ...v10,
+          json: { sessionId: raceSessionId, callId, request: "Book a table for two", heard: [] },
+        });
+      const firstAsk = twin("call-4");
+      const secondAsk = twin("call-5");
+      const answeredFirst = await Promise.race([firstAsk, secondAsk]);
+      gate.open?.();
+      geminiSendGate = null;
+      const [one, two] = await Promise.all([firstAsk, secondAsk]);
+      geminiReplies.set(`gemini-delivery-${sendsBefore + 1}`, { success: true, text: "Booked." });
+      geminiVoice.observe({ type: "queue-changed", snapshot: queueSnapshot("agent-ada") });
+      const bothAnswered = await bobSocket.until(
+        () => bobSocket.events.filter((event) => event.kind === "answer" && event.text === "Booked.").length >= 2,
+      );
+      check(
+        "two calls with the same request at the same time send it to the agent once, and both get the answer",
+        raceStart.status === 200 &&
+          answeredFirst.status === 200 &&
+          one.status === 200 &&
+          two.status === 200 &&
+          geminiSendsStarted === startedBefore + 1 &&
+          geminiSends.length === sendsBefore + 1 &&
+          bothAnswered,
+        [summary(raceStart), geminiSendsStarted - startedBefore, geminiSends.length - sendsBefore],
+      );
+      await call("POST", route.stop, { token: bobToken, ...v10, json: { sessionId: raceSessionId } });
+    }
+    await call("POST", route.key, { token: adaToken, json: { key: "rejected-key" }, ...v10 });
+    const rejected = await call("POST", route.start, { token: bobToken, ...v10, json: start });
+    check(
+      "a server key that Google refuses answers 409 with the sentence that sends the member to the server owner or admin",
+      errorIs(rejected, 409, sourceText("error.voice.geminiLive.serverKeyRejected")),
+      summary(rejected),
+    );
+    await call("POST", route.key, { token: adaToken, json: { key: "gemini-test-key" }, ...v10 });
+    const second = await call("POST", route.start, { token: bobToken, ...v10, json: start });
+    const foreignStop = await call("POST", route.stop, {
+      token: adaToken,
+      ...v10,
+      json: { sessionId: String(field(second.body, "sessionId")) },
+    });
+    const closedStop = new Promise<boolean>((resolveStop) => {
+      const timer = setTimeout(() => resolveStop(false), 5_000);
+      geminiStopped = () => {
+        clearTimeout(timer);
+        resolveStop(true);
+      };
+    });
+    bobSocket.socket.close();
+    const stoppedOnClose = await closedStop;
+    geminiStopped = null;
+    const removed = await call("POST", route.key, { token: adaToken, json: { key: null }, ...v10 });
+    check(
+      "a stop from another member leaves the voice running, the host stops it when the member's last event connection closes, and an admin removes the key",
+      second.status === 200 &&
+        foreignStop.status === 200 &&
+        stoppedOnClose &&
+        isDeepStrictEqual(callsOf("stopGeminiLive").at(-1), [String(field(second.body, "sessionId")), bobId]) &&
+        isDeepStrictEqual(removed.body, { available: false }) &&
+        geminiKey === null,
+      [summary(second), summary(removed), callsOf("stopGeminiLive")],
+    );
+    geminiApi.close();
   }
 
   {

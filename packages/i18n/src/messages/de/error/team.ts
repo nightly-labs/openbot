@@ -126,6 +126,8 @@ export const messages = {
   "error.team.sideQuestionUnsupported": "Diese Verbindung unterstützt keine Nebenfragen.",
   "error.team.liveVoiceUnsupported":
     "Dieser Server unterstützt keine Codex-Live-Sprache. Aktualisiere OpenBot auf dem Computer, auf dem er läuft.",
+  "error.team.geminiLiveVoiceUnsupported":
+    "Dieser Server unterstützt keine Gemini-Live-Sprache. Aktualisiere OpenBot auf dem Computer, auf dem er läuft.",
   "error.team.routineFlowsUnsupported":
     "Dieser Server unterstützt keine Routinenabläufe. Aktualisiere OpenBot auf dem Computer, auf dem er läuft.",
   "error.team.routineCanvasTooLarge":
@@ -167,6 +169,9 @@ export const messages = {
     "Diese Verbindung unterstützt das Komprimieren vor Ablauf des Caches nicht.",
   "error.team.mediaApprovalCreditsUnsupported": "Diese Verbindung unterstützt die Credit-Freigabegrenze nicht.",
   "error.team.mediaApprovalCreditsInvalid": "Gib eine ganze Zahl an Credits von 0 bis 100.000 ein.",
+  "error.team.googleAppsUsageUnsupported": "Diese Verbindung unterstützt die Nutzung von Google-Apps nicht.",
+  "error.team.googleAppsLimitInvalid":
+    "Gib eine ganze Zahl an Credits von 0 bis 100.000 ein oder schalte das Limit aus.",
   "error.team.providerEnvironmentUnsupported": "Diese Verbindung unterstützt keine Anbietervariablen.",
   "error.team.modelVisibilityUnsupported": "Diese Verbindung unterstützt die Modellliste nicht.",
   "error.team.providerDefaultUnsupported": "Diese Verbindung unterstützt den Standardanbieter nicht.",

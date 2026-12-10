@@ -11,6 +11,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
 import { EMAIL_CAPABILITY } from "@openbot/contracts/team-protocol/email-v1";
+import { GOOGLE_APPS_USAGE_CAPABILITY } from "@openbot/contracts/team-protocol/google-apps-usage-v1";
 import type { AppTextKey } from "@openbot/i18n";
 import { classifyFailure } from "@openbot/telemetry";
 import {
@@ -22,6 +23,7 @@ import {
   AlertTitle,
   AppWindow,
   ArrowLeftRight,
+  Blocks,
   Bot,
   Brain,
   Button,
@@ -88,7 +90,9 @@ import { type CompanySignInCalls, createServerCompanySignInSection } from "./Ser
 import { ServerCrmSetting } from "./ServerCrmSetting";
 import { ServerDesktopPanel } from "./ServerDesktopPanel";
 import { ServerEmailSetting } from "./ServerEmailSetting";
+import type { ServerGeminiLiveKeyOptions } from "./ServerGeminiLiveKeySetting";
 import { createServerGeneralSection } from "./ServerGeneralSection";
+import { type ServerGoogleAppsOptions, ServerGoogleAppsPanel } from "./ServerGoogleAppsPanel";
 import {
   type HermesFolderPlace,
   type ServerImportDetail,
@@ -156,10 +160,12 @@ export interface ServerSettingsModalProps {
   hostUpdate?: ServerUpdateOptions | undefined;
   hostTimezone?: ServerTimezoneOptions | undefined;
   hostVoiceModel?: ServerVoiceModelOptions | undefined;
+  geminiLiveKey?: ServerGeminiLiveKeyOptions | undefined;
   hostSignalHome?: ServerSignalHomeOptions | undefined;
   hostTurnLimits?: ServerTurnLimitsOptions | undefined;
   hostAgentLimit?: ServerAgentLimitOptions | undefined;
   mediaApprovalCredits?: ServerMediaApprovalOptions | undefined;
+  googleApps?: ServerGoogleAppsOptions | undefined;
   hostPersonality?: ServerPersonalityOptions | undefined;
   hostSharedInstructions?: ServerSharedInstructionsOptions | undefined;
   hostMemoryLimit?: ServerMemoryLimitOptions | undefined;
@@ -208,6 +214,7 @@ export type ServerSettingsSection =
   | "audit"
   | "desktop"
   | "storage"
+  | "google-apps"
   | "sites"
   | "providers"
   | "updates"
@@ -229,6 +236,7 @@ const sections = {
   audit: { title: "server.settings.auditTitle", description: "server.settings.auditDescription" },
   desktop: { title: "server.settings.desktopTitle", description: "server.settings.desktopDescription" },
   storage: { title: "server.settings.storageTitle", description: "server.settings.storageDescription" },
+  "google-apps": { title: "settings.googleApps.title", description: "settings.googleApps.description" },
   sites: { title: "server.settings.hostedSitesTitle", description: "server.settings.hostedSitesDescription" },
   providers: { title: "server.settings.providersTitle", description: "server.settings.providersDescription" },
   updates: { title: "server.settings.updatesTitle", description: "server.settings.updatesDescription" },
@@ -279,6 +287,7 @@ const SECTION_ROWS: Partial<Record<Section, readonly AppTextKey[]>> = {
   ],
   providers: ["provider.settings.accounts", "provider.account.add"],
   storage: ["settings.backgroundProcesses.title"],
+  "google-apps": ["settings.googleApps.limit.title", "settings.googleApps.balance.title"],
   experimental: ["server.settings.experimentalCrm", "server.settings.experimentalEmail"],
 };
 
@@ -296,6 +305,7 @@ const NAV_SECTIONS: ReadonlyArray<{ value: Section; icon: typeof Settings; group
   { value: "roles", icon: ShieldCheck, group: "server.settings.group.people" },
   { value: "audit", icon: History, group: "server.settings.group.people" },
   { value: "storage", icon: HardDrive, group: "server.settings.group.server" },
+  { value: "google-apps", icon: Blocks, group: "server.settings.group.server" },
   { value: "updates", icon: RefreshCw, group: "server.settings.group.server" },
   { value: "desktop", icon: Monitor, group: "server.settings.group.server" },
   { value: "import", icon: Download, group: "server.settings.group.server" },
@@ -416,6 +426,12 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
     return props.email;
   }
   const experimentalAvailable = () => Boolean(crmHost() || emailHost());
+  function googleAppsOptions(): ServerGoogleAppsOptions | undefined {
+    const options = props.googleApps;
+    if (!options || !actionsAvailable() || !serverCanAdminister(props.server, GOOGLE_APPS_USAGE_CAPABILITY))
+      return undefined;
+    return options;
+  }
   const availableInitialSection = (): Section | null =>
     props.initialSection === "updates" && !props.hostUpdate ? null : (props.initialSection ?? null);
   const published = () => (local() ? props.hostStatus?.phase === "online" : props.server.state === "online");
@@ -482,6 +498,8 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
         return remoteDesktopSection();
       case "storage":
         return Boolean(props.storage);
+      case "google-apps":
+        return Boolean(googleAppsOptions());
       case "sites":
         return Boolean(props.hostedSites);
       case "providers":
@@ -654,6 +672,13 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
     },
   );
 
+  createEffect(
+    () => section() === "google-apps" && !googleAppsOptions(),
+    (gone) => {
+      if (gone) setSection("general");
+    },
+  );
+
   const requestedSection = createMemo(() => (props.open ? availableInitialSection() : null));
   createEffect(
     () => ({ requested: requestedSection(), request: props.initialSectionRequest }),
@@ -687,6 +712,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
         value === "audit" ||
         value === "desktop" ||
         value === "storage" ||
+        value === "google-apps" ||
         value === "sites" ||
         value === "providers" ||
         value === "updates" ||
@@ -895,6 +921,23 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
                 storageGb={hostedPlanStorageGb(props.server)}
                 members={props.members}
                 {...storage()}
+              />
+            </Tabs.Content>
+          )}
+        </Show>
+        <Show when={googleAppsOptions()}>
+          {(options) => (
+            <Tabs.Content
+              value="google-apps"
+              class="settings-modal-tab-panel server-settings-panel"
+              data-tab="google-apps"
+            >
+              <ServerGoogleAppsPanel
+                {...options()}
+                serverId={props.server.id}
+                active={section() === "google-apps"}
+                disabled={Boolean(busy())}
+                run={run}
               />
             </Tabs.Content>
           )}

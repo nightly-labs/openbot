@@ -118,6 +118,8 @@ export const messages = {
   "error.team.sideQuestionUnsupported": "Deze verbinding ondersteunt geen zijvragen.",
   "error.team.liveVoiceUnsupported":
     "Deze server ondersteunt geen Codex live spraak. Werk OpenBot bij op de computer waarop de server draait.",
+  "error.team.geminiLiveVoiceUnsupported":
+    "Deze server ondersteunt geen Gemini live spraak. Werk OpenBot bij op de computer waarop de server draait.",
   "error.team.routineFlowsUnsupported":
     "Deze server ondersteunt geen routineflows. Werk OpenBot bij op de computer waarop de server draait.",
   "error.team.routineCanvasTooLarge":
@@ -158,6 +160,8 @@ export const messages = {
     "Deze verbinding ondersteunt comprimeren voordat de cache verloopt niet.",
   "error.team.mediaApprovalCreditsUnsupported": "Deze verbinding ondersteunt de creditgoedkeuringsgrens niet.",
   "error.team.mediaApprovalCreditsInvalid": "Voer een geheel aantal credits in van 0 tot 100.000.",
+  "error.team.googleAppsUsageUnsupported": "Deze verbinding ondersteunt het gebruik van Google-apps niet.",
+  "error.team.googleAppsLimitInvalid": "Voer een geheel aantal credits in van 0 tot 100.000, of zet de limiet uit.",
   "error.team.providerEnvironmentUnsupported": "Deze verbinding ondersteunt geen providervariabelen.",
   "error.team.modelVisibilityUnsupported": "Deze verbinding ondersteunt de modellijst niet.",
   "error.team.providerDefaultUnsupported": "Deze verbinding ondersteunt de standaardaanbieder niet.",

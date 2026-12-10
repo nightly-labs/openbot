@@ -30,6 +30,24 @@ export interface GoogleMcpUsageReport {
   units: number;
 }
 
+export const GOOGLE_APPS_RECEIPT_AUDIENCE = "openbot-google-apps-receipt";
+
+export const GOOGLE_APPS_RECEIPT_TTL_SECONDS = 62 * 24 * 60 * 60;
+
+export const GOOGLE_APPS_MAXIMUM_MONTHLY_CALLS = 1_000_000_000;
+
+export interface GoogleAppsReceiptClaims {
+  hid: string;
+  month: string;
+  paid: number;
+}
+
+export interface GoogleAppsUsageReport {
+  month: string;
+  calls: number;
+  receipt?: string;
+}
+
 export type GoogleOAuthTokenRequest =
   | {
       grant: "authorization_code";
@@ -39,6 +57,7 @@ export type GoogleOAuthTokenRequest =
       redirectUri: string;
       resource?: string;
       usage?: GoogleMcpUsageReport;
+      apps?: GoogleAppsUsageReport;
     }
   | {
       grant: "refresh_token";
@@ -46,6 +65,7 @@ export type GoogleOAuthTokenRequest =
       refreshToken: string;
       resource?: string;
       usage?: GoogleMcpUsageReport;
+      apps?: GoogleAppsUsageReport;
     };
 
 export type GoogleOAuthBrokerErrorCode =
@@ -55,6 +75,7 @@ export type GoogleOAuthBrokerErrorCode =
   | "unknown_client"
   | "rate_limited"
   | "daily_limit"
+  | "monthly_limit"
   | "upstream_failed";
 
 export interface GoogleOAuthBrokerErrorBody {

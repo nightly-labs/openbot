@@ -60,6 +60,8 @@ import { DISCORD_ACCESS_ROUTES } from "@openbot/contracts/team-protocol/discord-
 import { EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
 import { EVENTS_ROUTES } from "@openbot/contracts/team-protocol/events-v1";
 import { FOCUS_USE_ROUTES } from "@openbot/contracts/team-protocol/focus-use-v1";
+import { GEMINI_LIVE_VOICE_ROUTES } from "@openbot/contracts/team-protocol/gemini-live-voice-v1";
+import { GOOGLE_APPS_USAGE_ROUTES } from "@openbot/contracts/team-protocol/google-apps-usage-v1";
 import { HOST_AGENT_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/host-agent-limit-v1";
 import { HOST_MEMBER_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/host-member-update-v1";
 import { HOST_PERSONALITY_ROUTES } from "@openbot/contracts/team-protocol/host-personality-v1";
@@ -181,6 +183,7 @@ const PASSIVE_ROUTES: ReadonlySet<string> = new Set([
   CONTEXT_COMPACTION_SIZES_ROUTES.settings,
   CACHE_EXPIRY_COMPACTION_ROUTES.settings,
   MEDIA_APPROVAL_CREDITS_ROUTES.settings,
+  GOOGLE_APPS_USAGE_ROUTES.usage,
   MEDIA_APPROVAL_CHOICE_ROUTES.read,
   MEDIA_APPROVAL_CHOICE_ROUTES.mutedRead,
   PROVIDER_ENVIRONMENT_ROUTES.settings,
@@ -194,6 +197,7 @@ const PASSIVE_ROUTES: ReadonlySet<string> = new Set([
   PROVIDER_ACCOUNT_POOL_ROUTES.list,
   PROVIDER_ACCOUNT_POOL_STRATEGY_ROUTES.list,
   LIVE_VOICE_ACCOUNT_ROUTES.settings,
+  GEMINI_LIVE_VOICE_ROUTES.status,
   PROVIDER_DEFAULT_ROUTES.settings,
   PROVIDER_USE_ROUTES.list,
   LOCAL_SERVERS_ROUTES.list,

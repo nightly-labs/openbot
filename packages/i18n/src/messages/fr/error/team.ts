@@ -134,6 +134,8 @@ export const messages = {
   "error.team.sideQuestionUnsupported": "Les questions annexes ne sont pas prises en charge par cette connexion.",
   "error.team.liveVoiceUnsupported":
     "Ce serveur ne prend pas en charge la voix en direct Codex. Mettez à jour OpenBot sur l’ordinateur qui l’exécute.",
+  "error.team.geminiLiveVoiceUnsupported":
+    "Ce serveur ne prend pas en charge la voix en direct Gemini. Mettez à jour OpenBot sur l’ordinateur qui l’exécute.",
   "error.team.routineFlowsUnsupported":
     "Ce serveur ne prend pas en charge les flux de routines. Mettez à jour OpenBot sur l’ordinateur qui l’exécute.",
   "error.team.routineCanvasTooLarge":
@@ -180,6 +182,9 @@ export const messages = {
   "error.team.mediaApprovalCreditsUnsupported":
     "Cette connexion ne prend pas en charge le seuil d’approbation des crédits.",
   "error.team.mediaApprovalCreditsInvalid": "Saisissez un nombre entier de crédits entre 0 et 100 000.",
+  "error.team.googleAppsUsageUnsupported": "Cette connexion ne prend pas en charge l'utilisation des apps Google.",
+  "error.team.googleAppsLimitInvalid":
+    "Saisissez un nombre entier de crédits entre 0 et 100 000, ou désactivez la limite.",
   "error.team.providerEnvironmentUnsupported": "Cette connexion ne prend pas en charge les variables de fournisseur.",
   "error.team.modelVisibilityUnsupported": "Cette connexion ne prend pas en charge la liste des modèles.",
   "error.team.providerDefaultUnsupported": "Cette connexion ne prend pas en charge le fournisseur par défaut.",

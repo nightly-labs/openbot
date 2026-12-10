@@ -117,6 +117,8 @@ export const messages = {
   "error.team.sideQuestionUnsupported": "Это подключение не поддерживает побочные вопросы.",
   "error.team.liveVoiceUnsupported":
     "Этот сервер не поддерживает живой голос Codex. Обновите OpenBot на компьютере, где он работает.",
+  "error.team.geminiLiveVoiceUnsupported":
+    "Этот сервер не поддерживает живой голос Gemini. Обновите OpenBot на компьютере, где он работает.",
   "error.team.routineFlowsUnsupported":
     "Этот сервер не поддерживает цепочки регулярных задач. Обновите OpenBot на компьютере, где он работает.",
   "error.team.routineCanvasTooLarge":
@@ -154,6 +156,8 @@ export const messages = {
   "error.team.cacheExpiryCompactionUnsupported": "Это подключение не поддерживает сжатие до истечения кэша.",
   "error.team.mediaApprovalCreditsUnsupported": "Это подключение не поддерживает порог подтверждения кредитов.",
   "error.team.mediaApprovalCreditsInvalid": "Введите целое число кредитов от 0 до 100 000.",
+  "error.team.googleAppsUsageUnsupported": "Это подключение не поддерживает использование приложений Google.",
+  "error.team.googleAppsLimitInvalid": "Введите целое число кредитов от 0 до 100 000 или выключите лимит.",
   "error.team.providerEnvironmentUnsupported": "Это подключение не поддерживает переменные провайдера.",
   "error.team.modelVisibilityUnsupported": "Это подключение не поддерживает список моделей.",
   "error.team.providerDefaultUnsupported": "Это подключение не поддерживает провайдера по умолчанию.",

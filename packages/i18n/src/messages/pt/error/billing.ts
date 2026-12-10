@@ -22,6 +22,12 @@ export const messages = {
   "error.billing.licensePaymentFailed":
     "O pagamento dos usuários adicionados falhou. Atualize a forma de pagamento e tente novamente.",
   "error.billing.licenseUnavailable": "As licenças não estão disponíveis agora.",
+  "error.billing.googleAppsHostRequired": "Só um servidor OpenBot pode comprar chamadas de apps do Google.",
+  "error.billing.googleAppsRequestInvalid": "A solicitação de chamadas de apps do Google é inválida.",
+  "error.billing.googleAppsMonthInvalid":
+    "Você só pode comprar chamadas de apps do Google para este mês ou o mês passado.",
+  "error.billing.googleAppsBlockReleased":
+    "Esta compra de chamadas de apps do Google foi interrompida. Envie de novo com um novo ID de solicitação.",
   "error.billing.mediaContentRefused":
     "A verificação de segurança do modelo recusou o prompt ou as imagens. Ela costuma recusar pessoas reais, personagens famosos, marcas, violência e conteúdo adulto. Altere-os e tente de novo. Nenhum crédito foi usado.",
   "error.billing.licenseOneUser": "Esta licença é para 1 usuário. Mude para Team para adicionar usuários.",

@@ -109,6 +109,7 @@ export const messages = {
   "error.team.threadMessageSearchUnsupported": "当前连接不支持搜索支线对话。",
   "error.team.sideQuestionUnsupported": "当前连接不支持旁问。",
   "error.team.liveVoiceUnsupported": "该服务器不支持 Codex 实时语音，请更新运行它的电脑上的 OpenBot。",
+  "error.team.geminiLiveVoiceUnsupported": "该服务器不支持 Gemini 实时语音，请更新运行它的电脑上的 OpenBot。",
   "error.team.routineFlowsUnsupported": "该服务器不支持自动化任务流程，请更新运行它的电脑上的 OpenBot。",
   "error.team.routineCanvasTooLarge":
     "该自动化任务画布过大，无法发送到这台设备。请在运行服务器的电脑上精简自动化任务指令。",
@@ -144,6 +145,8 @@ export const messages = {
   "error.team.cacheExpiryCompactionUnsupported": "此连接不支持在缓存过期前压缩。",
   "error.team.mediaApprovalCreditsUnsupported": "此连接不支持积分审批额度。",
   "error.team.mediaApprovalCreditsInvalid": "请输入 0 到 100,000 之间的整数积分。",
+  "error.team.googleAppsUsageUnsupported": "此连接不支持 Google 应用用量。",
+  "error.team.googleAppsLimitInvalid": "请输入 0 到 100,000 之间的整数积分，或关闭上限。",
   "error.team.providerEnvironmentUnsupported": "此连接不支持提供方变量。",
   "error.team.modelVisibilityUnsupported": "当前连接不支持模型列表。",
   "error.team.providerDefaultUnsupported": "当前连接不支持默认服务商。",

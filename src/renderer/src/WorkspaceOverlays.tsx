@@ -17,6 +17,7 @@ import { VAULT_V3_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v3";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client/remote-directory";
 import { classifyFailure } from "@openbot/telemetry";
 import { isAgentAccount } from "@openbot/ui/components/provider-accounts";
+import { creditsRailWallet } from "@openbot/ui/features/credits/credits-store";
 import type { AcpRegistrySettingsApi } from "@openbot/ui/features/custom-providers/AcpRegistrySettings";
 import type { CustomAgentSettingsApi } from "@openbot/ui/features/custom-providers/CustomAgentSettings";
 import { providerDiagnosticsText } from "@openbot/ui/features/provider-diagnostics/provider-diagnostics";
@@ -58,6 +59,7 @@ import {
 import { InstallServerOverlay } from "./features/servers/InstallServerOverlay";
 import { mcpToolRuntimeNote } from "./features/servers/mcp-servers";
 import { OwnerTransferPrompt } from "./features/servers/OwnerTransferPrompt";
+import type { ServerGoogleAppsOptions } from "./features/servers/ServerGoogleAppsPanel";
 import { ServerPlanReminder } from "./features/servers/ServerPlanReminder";
 import type { ServerCopyOptions } from "./features/servers/ServerTransferPanel";
 import { useServerActions } from "./features/servers/server-actions";
@@ -938,6 +940,20 @@ function ServerSettings() {
       openOnServer(server, agentId, () => selectGlobalSearchMessage(agentId, messageId)),
   });
 
+  function serverCreditWallet(server: ServerSummary) {
+    const menu = windowPage.creditsMenu();
+    const wallet = creditsRailWallet(menu.state, server, menu.localServerId);
+    return wallet?.serverId ? wallet : null;
+  }
+  function googleAppsOptions(server: ServerSummary): ServerGoogleAppsOptions {
+    return {
+      balance: () => serverCreditWallet(server)?.balance ?? null,
+      onBuy: windowPage.creditsAvailable()
+        ? () => windowPage.openCredits(serverCreditWallet(server)?.serverId ?? null)
+        : undefined,
+    };
+  }
+
   return (
     <Show when={serverSettingsTarget()}>
       {(server) => (
@@ -1010,10 +1026,12 @@ function ServerSettings() {
           hostUpdate={{}}
           hostTimezone={{}}
           hostVoiceModel={{}}
+          geminiLiveKey={{}}
           hostSignalHome={{}}
           hostTurnLimits={{}}
           hostAgentLimit={{}}
           mediaApprovalCredits={{}}
+          googleApps={googleAppsOptions(server())}
           hostPersonality={{}}
           hostSharedInstructions={{}}
           hostMemoryLimit={{}}

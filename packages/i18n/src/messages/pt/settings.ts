@@ -866,6 +866,11 @@ export const messages = {
     "As conversas por voz com qualquer agente usam a voz ao vivo da OpenAI com a sua sessão do Codex. A sua voz, os seus pedidos e as respostas do agente vão para a OpenAI.",
   "settings.voice.speech.codexLive.serverDescription":
     "As conversas por voz com qualquer agente usam a voz ao vivo da OpenAI com a sessão do Codex do servidor. A sua voz, os seus pedidos e as respostas do agente vão para a OpenAI.",
+  "settings.voice.geminiLive.title": "Voz ao vivo do Gemini",
+  "settings.voice.geminiLive.description":
+    "As conversas por voz com qualquer agente usam o Gemini 4 Live com a sua chave de API do Gemini. A sua voz, os seus pedidos e as respostas do agente vão para o Google.",
+  "settings.voice.geminiLive.serverDescription":
+    "As conversas por voz com qualquer agente usam o Gemini 4 Live com a chave de API do Gemini do servidor. A sua voz, os seus pedidos e as respostas do agente vão para o Google.",
   "settings.voice.speech.speed.title": "Velocidade",
   "settings.voice.speech.voice.title": "Voz",
   "settings.voice.speech.voice.description":
@@ -1091,4 +1096,45 @@ export const messages = {
   "settings.profile.extensionSignIn.snoozedOff": "Ocultos até você reativá-los.",
   "settings.profile.extensionSignIn.turnOn": "Reativar",
   "settings.profile.extensionSignIn.failed": "Não foi possível reativar os pedidos de entrada.",
+  "settings.googleApps.title": "Apps do Google",
+  "settings.googleApps.description": "Chamadas que os agentes fazem ao Gmail, Google Agenda e Google Drive.",
+  "settings.googleApps.loadFailed": "Não foi possível carregar o uso dos apps do Google.",
+  "settings.googleApps.month.title": "Este mês",
+  "settings.googleApps.month.description":
+    "Todos os apps do Google neste servidor compartilham {free} chamadas grátis por mês. Depois disso, 1 crédito = {perCredit} chamadas. Uma pesquisa conta como {search} chamadas.",
+  "settings.googleApps.month.calls": "Chamadas em {month}",
+  "settings.googleApps.calls": { one: "{amount} chamada", other: "{amount} chamadas" },
+  "settings.googleApps.credits": { one: "{amount} crédito", other: "{amount} créditos" },
+  "settings.googleApps.bar.pace": "até agora · cerca de {amount} até {date}",
+  "settings.googleApps.bar.summary": "{used} até agora, cerca de {paced} até {date}",
+  "settings.googleApps.bar.need": "Cerca de {credits} para {month}",
+  "settings.googleApps.bar.freeEnough": "As chamadas grátis bastam para {month}",
+  "settings.googleApps.bar.free": "Grátis",
+  "settings.googleApps.bar.credits": "Créditos",
+  "settings.googleApps.bar.expected": "Previsto",
+  "settings.googleApps.bar.overLimit": "Acima do limite",
+  "settings.googleApps.bar.noCredits": "Sem créditos",
+  "settings.googleApps.bar.limit": "Limite",
+  "settings.googleApps.bar.of": "{used} de {total}",
+  "settings.googleApps.bar.setLimit": "Definir limite em {amount}",
+  "settings.googleApps.balance.title": "Créditos do servidor",
+  "settings.googleApps.balance.empty": "Sem créditos. As chamadas aos apps do Google pararam.",
+  "settings.googleApps.balance.enough": "Suficiente para {month} neste ritmo.",
+  "settings.googleApps.balance.runsOut": "Acaba por volta de {date} neste ritmo.",
+  "settings.googleApps.limit.title": "Limite mensal de créditos",
+  "settings.googleApps.limit.description":
+    "Quando o servidor atinge o limite, as chamadas aos apps do Google param até {date}.",
+  "settings.googleApps.limit.value": "Limite",
+  "settings.googleApps.limit.valueDescription":
+    "1 crédito = {perCredit} chamadas, então {credits} = {calls} após as chamadas grátis.",
+  "settings.googleApps.limit.unit": "créditos por mês",
+  "settings.googleApps.stopped.limitTitle": "Apps do Google parados neste mês",
+  "settings.googleApps.stopped.limit":
+    "O servidor atingiu o limite de {credits}. Aumente o limite ou espere até {date}.",
+  "settings.googleApps.stopped.creditsTitle": "Apps do Google parados",
+  "settings.googleApps.stopped.credits":
+    "O servidor não tem mais créditos. Compre créditos ou espere até {date} para novas chamadas grátis.",
+  "settings.googleApps.apps.title": "Por app",
+  "settings.googleApps.apps.description": "Todas as contas do Google e membros neste servidor.",
+  "settings.googleApps.apps.bar": "{app}: {calls} em {month}",
 } as const satisfies PartialTranslation<typeof source>;

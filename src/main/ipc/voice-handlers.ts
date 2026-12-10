@@ -1,5 +1,8 @@
 import type {
   DraftAttachment,
+  GeminiLiveEvent,
+  GeminiLiveSession,
+  GeminiLiveStatus,
   SpeechAudio,
   SpeechModelStatus,
   SpeechSettings,
@@ -14,6 +17,12 @@ import type {
   VoiceTranscriptionResult,
 } from "@openbot/contracts/ipc";
 import {
+  decodeGeminiLiveVoiceSession,
+  decodeGeminiLiveVoiceStatus,
+  GEMINI_LIVE_VOICE_CAPABILITY,
+  GEMINI_LIVE_VOICE_ROUTES,
+} from "@openbot/contracts/team-protocol/gemini-live-voice-v1";
+import {
   decodeLiveVoiceSessionResponse,
   isLiveVoiceName,
   LIVE_VOICE_CAPABILITY,
@@ -26,6 +35,7 @@ import { runCauseEffect } from "../../backend/effect-boundary";
 import { liveVoiceOf } from "../live-voice-choice";
 import { acceptEmpty } from "../remote-host-decoding";
 import type { RemoteServerManager } from "../remote-server-manager";
+import { geminiLiveEventFromWire, type TeamApiGeminiLiveVoice } from "../team-api/route-gemini-live-voice";
 import { voiceLiveEventFromWire } from "../team-api/route-live-voice";
 import type { VoiceServerService } from "../voice-server-service";
 import type { VoiceSpeechService } from "../voice-speech-service";
@@ -33,7 +43,12 @@ import type { VoiceTranscriptionService } from "../voice-transcription-service";
 import { agentRequest } from "./agent-inputs";
 import { eventPayloadHandler, handler, type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
 import { routeToServer } from "./route-to-server";
+import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
 import {
+  parseGeminiLiveAsk,
+  parseGeminiLiveKey,
+  parseGeminiLiveStart,
+  parseGeminiLiveStop,
   parseSpeechApiKey,
   parseSpeechInput,
   parseSpeechSettings,
@@ -57,6 +72,36 @@ export interface VoiceIpcDependencies {
   service: Pick<AgentService, "prepareVoiceRecording" | "startLiveVoice" | "stopLiveVoice">;
   remoteServers: Pick<RemoteServerManager, "request" | "supportsCapability" | "on">;
   forwardLiveEvent(event: VoiceLiveEvent): void;
+  geminiLive: TeamApiGeminiLiveVoice;
+  forwardGeminiLiveEvent(event: GeminiLiveEvent): void;
+}
+
+function ownedSessions(stop: (sessionId: string) => Promise<void>) {
+  const owned = new WeakMap<WebContents, Set<string>>();
+  const stopAll = (owner: WebContents) => {
+    const sessions = owned.get(owner);
+    if (!sessions) return;
+    for (const sessionId of sessions) void stop(sessionId).catch(() => undefined);
+    sessions.clear();
+  };
+  return {
+    watch(owner: WebContents, sessionId: string): void {
+      const sessions = owned.get(owner);
+      if (sessions) {
+        sessions.add(sessionId);
+        return;
+      }
+      owned.set(owner, new Set([sessionId]));
+      owner.once("destroyed", () => stopAll(owner));
+      owner.on("render-process-gone", () => stopAll(owner));
+      owner.on("did-start-navigation", (details) => {
+        if (details.isMainFrame && !details.isSameDocument) stopAll(owner);
+      });
+    },
+    forget(owner: WebContents, sessionId: string): void {
+      owned.get(owner)?.delete(sessionId);
+    },
+  };
 }
 
 const REMOTE_LIVE_START_TIMEOUT_MS = 60_000;
@@ -68,8 +113,26 @@ export function voiceIpcHandlers({
   service,
   remoteServers,
   forwardLiveEvent,
+  geminiLive,
+  forwardGeminiLiveEvent,
 }: VoiceIpcDependencies): Pick<IpcGroupHandlers, "voice"> {
-  const liveSessions = new WeakMap<WebContents, Set<string>>();
+  const remoteGeminiSessions = new Map<string, string>();
+  const stopGemini = (sessionId: string): Promise<void> => {
+    const serverId = remoteGeminiSessions.get(sessionId);
+    if (serverId === undefined) return runCauseEffect(geminiLive.stop(sessionId, null));
+    remoteGeminiSessions.delete(sessionId);
+    return runCauseEffect(
+      remoteServers.request(serverId, GEMINI_LIVE_VOICE_ROUTES.stop, acceptEmpty, {
+        method: "POST",
+        body: { sessionId },
+      }),
+    );
+  };
+  const geminiOwners = ownedSessions(stopGemini);
+  remoteServers.on("geminiLive", (_serverId, event) => {
+    if (event.kind === "ended") remoteGeminiSessions.delete(event.sessionId);
+    forwardGeminiLiveEvent(geminiLiveEventFromWire(event));
+  });
   const remoteSessions = new Map<string, string>();
   const stopLive = (sessionId: string): Promise<void> => {
     const serverId = remoteSessions.get(sessionId);
@@ -82,6 +145,7 @@ export function voiceIpcHandlers({
       }),
     );
   };
+  const liveOwners = ownedSessions(stopLive);
   remoteServers.on("liveVoice", (_serverId, event) => {
     if (event.kind === "ended") remoteSessions.delete(event.sessionId);
     forwardLiveEvent(voiceLiveEventFromWire(event));
@@ -93,26 +157,12 @@ export function voiceIpcHandlers({
         void stopLive(sessionId).catch(() => undefined);
         forwardLiveEvent({ type: "ended", sessionId, error: null });
       }
+    for (const [sessionId, serverId] of remoteGeminiSessions)
+      if (!online.has(serverId)) {
+        void stopGemini(sessionId).catch(() => undefined);
+        forwardGeminiLiveEvent({ type: "ended", sessionId, error: null });
+      }
   });
-  const stopLiveSessions = (owner: WebContents) => {
-    const sessions = liveSessions.get(owner);
-    if (!sessions) return;
-    for (const sessionId of sessions) void stopLive(sessionId).catch(() => undefined);
-    sessions.clear();
-  };
-  const watchLiveOwner = (owner: WebContents, sessionId: string) => {
-    const sessions = liveSessions.get(owner);
-    if (sessions) {
-      sessions.add(sessionId);
-      return;
-    }
-    liveSessions.set(owner, new Set([sessionId]));
-    owner.once("destroyed", () => stopLiveSessions(owner));
-    owner.on("render-process-gone", () => stopLiveSessions(owner));
-    owner.on("did-start-navigation", (details) => {
-      if (details.isMainFrame && !details.isSameDocument) stopLiveSessions(owner);
-    });
-  };
   return {
     voice: {
       getModelStatus: handler((): Promise<VoiceModelStatus> => runCauseEffect(voice.getModelStatus())),
@@ -228,13 +278,80 @@ export function voiceIpcHandlers({
             await stopLive(session.sessionId);
             throw new Error(sourceText("error.voice.live.disconnected"));
           }
-          watchLiveOwner(event.sender, session.sessionId);
+          liveOwners.watch(event.sender, session.sessionId);
           return session;
         },
       ),
       stopLive: eventPayloadHandler(parseVoiceLiveStop, ({ sender }, { sessionId }): Promise<void> => {
-        liveSessions.get(sender)?.delete(sessionId);
+        liveOwners.forget(sender, sessionId);
         return stopLive(sessionId);
+      }),
+      getGeminiLiveStatus: scopedQueryHandler<GeminiLiveStatus>({
+        local: () => ({ available: geminiLive.available() }),
+        remote: (serverId) =>
+          remoteServers.supportsCapability(serverId, GEMINI_LIVE_VOICE_CAPABILITY)
+            ? runCauseEffect(
+                remoteServers.request(serverId, GEMINI_LIVE_VOICE_ROUTES.status, decodeGeminiLiveVoiceStatus, {
+                  method: "POST",
+                  body: {},
+                }),
+              )
+            : { available: false },
+      }),
+      setGeminiLiveKey: scopedHandler(parseGeminiLiveKey, {
+        local: async ({ key }): Promise<GeminiLiveStatus> => {
+          await runCauseEffect(geminiLive.setKey(key));
+          return { available: geminiLive.available() };
+        },
+        remote: ({ key }, serverId): Promise<GeminiLiveStatus> => {
+          if (!remoteServers.supportsCapability(serverId, GEMINI_LIVE_VOICE_CAPABILITY))
+            throw new Error(sourceText("error.team.geminiLiveVoiceUnsupported"));
+          return runCauseEffect(
+            remoteServers.request(serverId, GEMINI_LIVE_VOICE_ROUTES.key, decodeGeminiLiveVoiceStatus, {
+              method: "POST",
+              body: { key },
+            }),
+          );
+        },
+      }),
+      startGeminiLive: eventPayloadHandler(
+        agentRequest(parseGeminiLiveStart),
+        async (event, { serverId, payload: { agentId } }): Promise<GeminiLiveSession> => {
+          if (!speech.getSettings().geminiLive) throw new Error(sourceText("error.voice.geminiLive.off"));
+          const session = await routeToServer(serverId, {
+            local: () => runCauseEffect(geminiLive.start(agentId, null)),
+            remote: async (target) => {
+              if (!remoteServers.supportsCapability(target, GEMINI_LIVE_VOICE_CAPABILITY))
+                throw new Error(sourceText("error.team.geminiLiveVoiceUnsupported"));
+              const started = await runCauseEffect(
+                remoteServers.request(target, GEMINI_LIVE_VOICE_ROUTES.start, decodeGeminiLiveVoiceSession, {
+                  method: "POST",
+                  body: { agentId },
+                  timeoutMs: REMOTE_LIVE_START_TIMEOUT_MS,
+                }),
+              );
+              remoteGeminiSessions.set(started.sessionId, target);
+              return started;
+            },
+          });
+          if (event.sender.isDestroyed()) {
+            await stopGemini(session.sessionId);
+            throw new Error(sourceText("error.voice.live.disconnected"));
+          }
+          geminiOwners.watch(event.sender, session.sessionId);
+          return session;
+        },
+      ),
+      askGeminiLive: payloadHandler(parseGeminiLiveAsk, (input): Promise<void> => {
+        const serverId = remoteGeminiSessions.get(input.sessionId);
+        if (serverId === undefined) return runCauseEffect(geminiLive.ask(input, null));
+        return runCauseEffect(
+          remoteServers.request(serverId, GEMINI_LIVE_VOICE_ROUTES.ask, acceptEmpty, { method: "POST", body: input }),
+        );
+      }),
+      stopGeminiLive: eventPayloadHandler(parseGeminiLiveStop, ({ sender }, { sessionId }): Promise<void> => {
+        geminiOwners.forget(sender, sessionId);
+        return stopGemini(sessionId);
       }),
     },
   };

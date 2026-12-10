@@ -863,6 +863,11 @@ export const messages = {
     "Herhangi bir ajanla sesli konuşmalar, Codex oturumunla OpenAI canlı sesini kullanır. Sesin, isteklerin ve ajanın yanıtları OpenAI'ye gider.",
   "settings.voice.speech.codexLive.serverDescription":
     "Herhangi bir ajanla sesli konuşmalar, sunucunun Codex oturumuyla OpenAI canlı sesini kullanır. Sesin, isteklerin ve ajanın yanıtları OpenAI'ye gider.",
+  "settings.voice.geminiLive.title": "Gemini canlı ses",
+  "settings.voice.geminiLive.description":
+    "Herhangi bir ajanla sesli konuşmalar, Gemini API anahtarınla Gemini 4 Live'ı kullanır. Sesin, isteklerin ve ajanın yanıtları Google'a gider.",
+  "settings.voice.geminiLive.serverDescription":
+    "Herhangi bir ajanla sesli konuşmalar, sunucunun Gemini API anahtarıyla Gemini 4 Live'ı kullanır. Sesin, isteklerin ve ajanın yanıtları Google'a gider.",
   "settings.voice.speech.speed.title": "Hız",
   "settings.voice.speech.voice.title": "Ses",
   "settings.voice.speech.voice.description":
@@ -1091,4 +1096,44 @@ export const messages = {
   "settings.profile.extensionSignIn.snoozedOff": "Siz tekrar açana kadar gizli.",
   "settings.profile.extensionSignIn.turnOn": "Tekrar aç",
   "settings.profile.extensionSignIn.failed": "Oturum açma istekleri tekrar açılamadı.",
+  "settings.googleApps.title": "Google uygulamaları",
+  "settings.googleApps.description": "Ajanların Gmail, Google Takvim ve Google Drive'a yaptığı çağrılar.",
+  "settings.googleApps.loadFailed": "Google uygulamaları kullanımı yüklenemedi.",
+  "settings.googleApps.month.title": "Bu ay",
+  "settings.googleApps.month.description":
+    "Bu sunucudaki tüm Google uygulamaları ayda {free} ücretsiz çağrıyı paylaşır. Sonrasında 1 kredi = {perCredit} çağrı. Bir arama {search} çağrı sayılır.",
+  "settings.googleApps.month.calls": "Çağrılar: {month}",
+  "settings.googleApps.calls": { one: "{amount} çağrı", other: "{amount} çağrı" },
+  "settings.googleApps.credits": { one: "{amount} kredi", other: "{amount} kredi" },
+  "settings.googleApps.bar.pace": "şu ana kadar · {date} tarihine kadar yaklaşık {amount}",
+  "settings.googleApps.bar.summary": "Şu ana kadar {used}, {date} tarihine kadar yaklaşık {paced}",
+  "settings.googleApps.bar.need": "{month} için yaklaşık {credits}",
+  "settings.googleApps.bar.freeEnough": "Ücretsiz çağrılar {month} için yeterli",
+  "settings.googleApps.bar.free": "Ücretsiz",
+  "settings.googleApps.bar.credits": "Krediler",
+  "settings.googleApps.bar.expected": "Beklenen",
+  "settings.googleApps.bar.overLimit": "Limit aşıldı",
+  "settings.googleApps.bar.noCredits": "Kredi yok",
+  "settings.googleApps.bar.limit": "Limit",
+  "settings.googleApps.bar.of": "{used} / {total}",
+  "settings.googleApps.bar.setLimit": "Limiti {amount} yap",
+  "settings.googleApps.balance.title": "Sunucu kredileri",
+  "settings.googleApps.balance.empty": "Kredi kalmadı. Google uygulama çağrıları durdu.",
+  "settings.googleApps.balance.enough": "Bu hızla {month} için yeterli.",
+  "settings.googleApps.balance.runsOut": "Bu hızla yaklaşık {date} tarihinde biter.",
+  "settings.googleApps.limit.title": "Aylık kredi limiti",
+  "settings.googleApps.limit.description":
+    "Sunucu limite ulaşınca Google uygulama çağrıları {date} tarihine kadar durur.",
+  "settings.googleApps.limit.value": "Limit",
+  "settings.googleApps.limit.valueDescription":
+    "1 kredi = {perCredit} çağrı, yani ücretsiz çağrılardan sonra {credits} = {calls}.",
+  "settings.googleApps.limit.unit": "kredi / ay",
+  "settings.googleApps.stopped.limitTitle": "Google uygulamaları bu ay için durdu",
+  "settings.googleApps.stopped.limit": "Sunucu {credits} limitine ulaştı. Limiti yükselt veya {date} tarihini bekle.",
+  "settings.googleApps.stopped.creditsTitle": "Google uygulamaları durdu",
+  "settings.googleApps.stopped.credits":
+    "Sunucunun kredisi kalmadı. Kredi satın al veya yeni ücretsiz çağrılar için {date} tarihini bekle.",
+  "settings.googleApps.apps.title": "Uygulamaya göre",
+  "settings.googleApps.apps.description": "Bu sunucudaki tüm Google hesapları ve üyeler.",
+  "settings.googleApps.apps.bar": "{app}: {calls} ({month})",
 } as const satisfies PartialTranslation<typeof source>;
