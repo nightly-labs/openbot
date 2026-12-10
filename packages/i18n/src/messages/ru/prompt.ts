@@ -26,6 +26,17 @@ export const messages = {
   "prompt.approval.allow": "Разрешить",
   "prompt.approval.alwaysAllow": "Всегда разрешать",
   "prompt.approval.deny": "Отклонить",
+  "prompt.inbox.label": "Запросы",
+  "prompt.inbox.title": "{agent} ждёт вас",
+  "prompt.inbox.needsYou": "Ждёт вас",
+  "prompt.inbox.hint.enter": "Нажмите ↑ в пустом сообщении, чтобы ответить клавишами",
+  "prompt.inbox.hint.keys": "1–9 выбрать · Пробел отметить · Enter отправить · Esc назад",
+  "prompt.inbox.count": {
+    one: "{count} запрос",
+    few: "{count} запроса",
+    many: "{count} запросов",
+    other: "{count} запроса",
+  },
   "prompt.approval.cut":
     "На этой карточке только начало запроса, поэтому его можно только отклонить. Если кнопка «Разрешить» скоро не появится, обновите OpenBot на сервере.",
   "prompt.approval.report.bugHeadline": "Нашли ошибку? Давайте исправим.",
@@ -115,6 +126,8 @@ export const messages = {
     "Агенты на этом сервере не могут использовать кредиты. Попросите владельца или администратора сервера включить это.",
   "prompt.creditsHold.dontAsk": "Больше не спрашивать",
   "prompt.creditsHold.skip": "Пропустить",
+  "prompt.creditsHold.ownUse": "Оплатить {cost} своими кредитами ({balance})?",
+  "prompt.creditsHold.useOwn": "Подтвердить",
   "prompt.creditsHold.turnOn": "Включить",
   "prompt.creditsHold.dontAskServer": "Агенты на этом сервере больше не просят кредиты ни у кого из участников.",
   "prompt.creditsHold.dontAskMember":

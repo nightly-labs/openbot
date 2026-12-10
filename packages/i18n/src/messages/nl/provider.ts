@@ -182,6 +182,18 @@ export const messages = {
   "provider.claudeKey.description":
     "Sla een Anthropic-API-sleutel op de host op. Anthropic brengt elk verzoek in rekening op het API-tegoed van de sleutel, niet op je Claude-abonnement. Om hem voor een agent te gebruiken, kies je het API-sleutelaccount in het modelmenu van de agent. Als Claude niet is ingelogd, gebruiken alle agents de sleutel.",
   "provider.claudeKey.label": "Anthropic-API-sleutel",
+  "provider.codexAccountKey.description":
+    "Codex bewaart de sleutel op deze computer, alleen voor dit account. OpenAI rekent elk verzoek af op de sleutel, niet op een ChatGPT-abonnement. Je andere accounts veranderen niet.",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex bewaart de sleutel op de host, alleen voor dit account. OpenAI rekent elk verzoek af op de sleutel, niet op een ChatGPT-abonnement. Je andere accounts veranderen niet.",
+  "provider.claudeAccountKey.description":
+    "Claude bewaart de sleutel op deze computer, alleen voor dit account. Anthropic rekent elk verzoek af op de sleutel, niet op een Claude-abonnement. Je andere accounts veranderen niet.",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude bewaart de sleutel op de host, alleen voor dit account. Anthropic rekent elk verzoek af op de sleutel, niet op een Claude-abonnement. Je andere accounts veranderen niet.",
+  "provider.geminiAccountKey.description":
+    "Gemini bewaart de sleutel op deze computer, alleen voor dit account. Google rekent elk verzoek af op de sleutel, niet op een Google AI-abonnement. Je andere accounts veranderen niet.",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini bewaart de sleutel op de host, alleen voor dit account. Google rekent elk verzoek af op de sleutel, niet op een Google AI-abonnement. Je andere accounts veranderen niet.",
   "provider.cursorKey.title": "Cursor-API-sleutel",
   "provider.cursorKey.description":
     "Elk Cursor-account na het eerste gebruikt een API-sleutel. Maak een sleutel in het Cursor-dashboard, onder Integrations, en plak die hier. De sleutel wordt op deze computer opgeslagen.",
@@ -222,8 +234,10 @@ export const messages = {
   "provider.account.add": "Account toevoegen",
   "provider.account.addLabel": "Nog een {name}-account toevoegen",
   "provider.account.addWithCode": "Account toevoegen met code",
+  "provider.account.addWithKey": "Account toevoegen met API-sleutel",
   "provider.account.count": { one: "{count} account", other: "{count} accounts" },
   "provider.account.numbered": "Account {number}",
+  "provider.account.apiKeyNumbered": "API-sleutel {number}",
   "provider.account.apiKey": "API-sleutel",
   "provider.account.listLabel": "Accounts van {name}",
   "provider.account.usedBy": "Gebruikt door {agents}",
@@ -338,7 +352,7 @@ export const messages = {
   "provider.settings.promptCacheLoadFailed": "Kan de promptcachetijd van deze server niet laden.",
   "provider.settings.cacheExpiryCompaction": "Comprimeren voordat de cache verloopt",
   "provider.settings.cacheExpiryCompactionDescription":
-    "Als een chat met 200K of meer tokens context inactief is met een cache van 1 uur, comprimeert de agent de context voordat de cache verloopt. Dan leest het volgende bericht niet de hele context opnieuw zonder cache.",
+    "Als een chat met 100K of meer tokens context inactief is met een cache van 1 uur, comprimeert de agent de context voordat de cache verloopt. Dan leest het volgende bericht niet de hele context opnieuw zonder cache.",
   "provider.settings.cacheExpiryCompactionLoadFailed":
     "De compressie-instelling van deze server kon niet worden geladen.",
   "provider.settings.claudeSetup": "Claude Code",
@@ -352,7 +366,10 @@ export const messages = {
   "provider.settings.compactWindow": "Chats comprimeren bij",
   "provider.settings.compactWindowDescription":
     "Claude Code vat de oudere beurten van een chat samen wanneer de chat deze grootte bereikt. Lager houdt beurten snel en goedkoop. Hoger bewaart meer details. Een model met een kleiner venster comprimeert bij zijn eigen limiet.",
+  "provider.settings.compactWindowOpenBotDescription":
+    "OpenBot vat de oudere beurten van een chat samen wanneer de chat deze grootte bereikt. Lager houdt beurten snel en goedkoop. Hoger bewaart meer details. Een model met een kleiner venster comprimeert bij zijn eigen limiet.",
   "provider.settings.compactWindowDefault": "Standaard van Claude Code",
+  "provider.settings.compactWindowModelLimit": "Modellimiet",
   "provider.settings.compactWindowTokens": "{size} tokens",
   "provider.settings.compactWindowLoadFailed": "Kan de compressiegrootte van deze server niet laden.",
   "provider.settings.environment": "Omgeving",

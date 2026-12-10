@@ -15,7 +15,10 @@ import type { ReactElement } from "react";
 import type { WidgetAgent, WidgetProps, WidgetRoutine } from "./model/widget-props";
 import { WIDGET_NAMES, type WidgetKit } from "./widget-kit.types";
 
-function openBotWidget(props: WidgetProps, environment: WidgetEnvironment): ReactElement {
+function openBotWidget(
+  props: Exclude<WidgetProps, { kind: "agentActions" }>,
+  environment: WidgetEnvironment,
+): ReactElement {
   "widget";
   const dark = environment.colorScheme === "dark";
   const widthDp = environment.widgetSize?.width ?? 276;
@@ -360,10 +363,10 @@ const routines = createWidget(WIDGET_NAMES.routines, openBotWidget);
 export const nativeWidgets: WidgetKit = {
   dir: widgetsDirectory ?? "",
   update(set) {
-    needsYou.updateSnapshot(set.needsYou);
-    favoriteAgents.updateSnapshot(set.favoriteAgents);
-    recentChats.updateSnapshot(set.recentChats);
-    routines.updateSnapshot(set.routines);
+    if (set.needsYou) needsYou.updateSnapshot(set.needsYou);
+    if (set.favoriteAgents) favoriteAgents.updateSnapshot(set.favoriteAgents);
+    if (set.recentChats) recentChats.updateSnapshot(set.recentChats);
+    if (set.routines) routines.updateSnapshot(set.routines);
   },
   configure() {},
 };

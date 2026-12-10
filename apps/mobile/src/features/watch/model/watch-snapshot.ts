@@ -3,7 +3,6 @@ import { coordinatorText } from "@openbot/contracts/coordinator-text";
 import type { ChannelSummary, ConversationMessage, SidebarLayoutSnapshot, SidebarPin } from "@openbot/contracts/ipc";
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import {
-  WATCH_AGENT_LIMIT,
   WATCH_APPROVAL_LIMIT,
   WATCH_CHANNEL_MEMBERS,
   WATCH_HIDDEN_LIMIT,
@@ -15,6 +14,7 @@ import {
   type WatchQuestion,
   type WatchSnapshot,
   type WatchWait,
+  watchAgentsWithinLimit,
   watchChannelsWithinLimit,
   watchText,
   watchTimestamp,
@@ -149,6 +149,7 @@ export interface WatchSnapshotInput {
   hidden: (serverId: string) => readonly string[];
   hiddenChannels: (serverId: string) => readonly string[];
   pins: (serverId: string) => readonly SidebarPin[];
+  folderPins: (serverId: string) => readonly SidebarPin[];
   layout: (serverId: string) => SidebarLayoutSnapshot | null;
   paused: boolean;
   live: Pick<LiveWorkspaceState, WatchSnapshotLiveKey>;
@@ -302,6 +303,7 @@ function appOrder(
     open.filter((channel) => !pinnedChannels.has(channel.id)),
     undefined,
     input.text.t,
+    { folderPins: input.folderPins(server.id) },
   )) {
     if (item.kind === "section") folder = item.name;
     if (item.kind === "agent") agents.push({ agent: item.agent, folder, position: position++ });
@@ -310,10 +312,15 @@ function appOrder(
   return { agents, channels };
 }
 
-function watchChannel(input: WatchSnapshotInput, server: MobileServer, placed: PlacedChannel): WatchChannel {
+function watchChannel(
+  input: WatchSnapshotInput,
+  server: MobileServer,
+  agentsById: ReadonlyMap<string, MobileAgent>,
+  placed: PlacedChannel,
+): WatchChannel {
   const { channel, folder, position, pinned } = placed;
   const members = channel.members.map((member) => member.agentId);
-  const lead = input.agents.find((agent) => agent.serverId === server.id && agent.id === members[0]);
+  const lead = members[0] === undefined ? undefined : agentsById.get(members[0]);
   const last = channel.lastMessage;
   return {
     serverId: server.id,
@@ -329,55 +336,56 @@ function watchChannel(input: WatchSnapshotInput, server: MobileServer, placed: P
     working: channel.activeTasks > 0,
     updated: formatUpdatedAt(last?.at ?? channel.createdAt, input.text.format) || null,
     author: last?.authorName ?? null,
-    reply: last
-      ? watchText(
-          markdownPreviewText(coordinatorText(last.author, last.text, input.text.sourceText)),
-          WATCH_REPLY_LIMIT,
-        )
-      : null,
+    reply: last ? channelReply(coordinatorText(last.author, last.text, input.text.sourceText)) : null,
   };
 }
 
-function withinLimit(agents: readonly WatchAgent[]): WatchAgent[] {
-  const room = Math.max(0, WATCH_AGENT_LIMIT - agents.filter((agent) => agent.state === "waiting").length);
-  let others = 0;
-  return agents.filter((agent) => {
-    if (agent.state === "waiting") return true;
-    others += 1;
-    return others <= room;
-  });
+const CHANNEL_REPLY_CACHE_LIMIT = 500;
+const channelReplies = new Map<string, string | null>();
+
+function channelReply(text: string): string | null {
+  const known = channelReplies.get(text);
+  if (known !== undefined) return known;
+  if (channelReplies.size >= CHANNEL_REPLY_CACHE_LIMIT) channelReplies.clear();
+  const reply = watchText(markdownPreviewText(text), WATCH_REPLY_LIMIT);
+  channelReplies.set(text, reply);
+  return reply;
 }
 
 export function buildWatchSnapshot(input: WatchSnapshotInput): WatchSnapshot {
   const { servers, live, text } = input;
   const listed: WatchAgent[] = [];
   const channels: WatchChannel[] = [];
+  const sources = new Map<string, MobileAgent>();
+  const unreadIds = new Set(live.unreadAgentIds);
   for (const server of servers) {
     const pinned = new Set(input.pins(server.id).flatMap((pin) => (pin.kind === "agent" ? [pin.id] : [])));
     const approvals = live.approvalRequests[server.id] ?? [];
     const waits = live.threadWaitsByServer[server.id] ?? [];
     const activities = live.activityByServer[server.id] ?? {};
     const placed = appOrder(input, server);
-    channels.push(...watchChannelsWithinLimit(placed.channels.map((item) => watchChannel(input, server, item))));
+    const agentsById = new Map(
+      input.agents.filter((agent) => agent.serverId === server.id).map((agent) => [agent.id, agent]),
+    );
+    channels.push(
+      ...watchChannelsWithinLimit(placed.channels.map((item) => watchChannel(input, server, agentsById, item))),
+    );
     for (const { agent, folder, position } of placed.agents) {
       const conversation = input.conversation(agent.id);
       const activity = activities[agent.id];
       const wait = agentWait(agent, approvals, waits, conversation, text) ?? waitingActivity(activity);
       const state = stateOf(wait, activity);
-      const avatar = input.avatar(agent);
-      const faces = input.faces(agent);
+      sources.set(`${server.id}/${agent.id}`, agent);
       listed.push({
         serverId: server.id,
         id: agent.id,
         name: agent.name,
         server: server.name,
         color: avatarHeadColor(agent.avatarSeed, agent.avatarHue, agent.avatarColor),
-        ...(avatar ? { avatar } : {}),
-        ...(faces ? { faces } : {}),
         pinned: pinned.has(agent.id),
         ...(folder ? { folder } : {}),
         position,
-        unread: live.unreadAgentIds.includes(agent.id) ? Math.max(1, live.unreadCounts[agent.id] ?? 1) : 0,
+        unread: unreadIds.has(agent.id) ? Math.max(1, live.unreadCounts[agent.id] ?? 1) : 0,
         state,
         detail: watchText(state === "working" ? (activity?.detail ?? null) : agent.preview, 160),
         updated: agent.updatedLabel || null,
@@ -388,7 +396,12 @@ export function buildWatchSnapshot(input: WatchSnapshotInput): WatchSnapshot {
       });
     }
   }
-  const shown = withinLimit(listed).slice(0, WATCH_AGENT_LIMIT);
+  const shown = watchAgentsWithinLimit(listed).map((item) => {
+    const agent = sources.get(`${item.serverId}/${item.id}`);
+    const avatar = agent ? input.avatar(agent) : undefined;
+    const faces = agent ? input.faces(agent) : undefined;
+    return avatar || faces ? { ...item, ...(avatar ? { avatar } : {}), ...(faces ? { faces } : {}) } : item;
+  });
   const waiting = shown.filter((agent) => agent.state === "waiting").length;
   return {
     version: WATCH_PROTOCOL_VERSION,

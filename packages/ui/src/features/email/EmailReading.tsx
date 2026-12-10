@@ -17,6 +17,7 @@ import {
   DropdownMenu,
   Ellipsis,
   File,
+  FileNameText,
   FolderInput,
   FolderPlus,
   IconButton,
@@ -37,7 +38,16 @@ import { Composer, composeContent, type EmailDraft, FromMenu } from "./EmailComp
 import { DictationGlow } from "./EmailDictation";
 import { EmailHtmlBody, type EmailHtmlHost } from "./EmailHtmlBody";
 import { moveTo, senderHere, threadHere } from "./EmailList";
-import { FolderMark, MenuMark, openReply, revealSelectedRow, SenderMark, TagMark, useEmailTime } from "./EmailParts";
+import {
+  EmailAddressMenu,
+  FolderMark,
+  MenuMark,
+  openReply,
+  revealSelectedRow,
+  SenderMark,
+  TagMark,
+  useEmailTime,
+} from "./EmailParts";
 import type { EmailReplySuggester } from "./EmailSuggestions";
 import { EmailTemplatePreview } from "./EmailTemplateMenu";
 import { emailTextSegments } from "./email-html";
@@ -102,17 +112,19 @@ function MessageView(props: {
   const [open, setOpen] = createSignal(untrack(() => !props.collapsed));
   return (
     <article class="email-message" data-open={open() ? "" : undefined}>
-      <Button
-        type="button"
-        variant="ghost"
-        class="email-message-head"
-        aria-expanded={open() ? "true" : "false"}
-        onClick={() => setOpen(!open())}
-      >
-        <span class="email-message-from">{senderName(props.message.from)}</span>
-        <span class="email-message-address">{props.message.from.address}</span>
-        <span class="email-message-at">{time.full(props.message.at)}</span>
-      </Button>
+      <EmailAddressMenu address={props.message.from.address}>
+        <Button
+          type="button"
+          variant="ghost"
+          class="email-message-head"
+          aria-expanded={open() ? "true" : "false"}
+          onClick={() => setOpen(!open())}
+        >
+          <span class="email-message-from">{senderName(props.message.from)}</span>
+          <span class="email-message-address">{props.message.from.address}</span>
+          <span class="email-message-at">{time.full(props.message.at)}</span>
+        </Button>
+      </EmailAddressMenu>
       <Show when={open()} fallback={<p class="email-message-snippet">{snippetOf(props.message.text)}</p>}>
         <div class="email-message-body">
           <MessagePeople message={props.message} />
@@ -161,7 +173,9 @@ function PeopleLine(props: { label: string; people: readonly EmailPerson[] }) {
           <For each={props.people}>
             {(person, index) => (
               <>
-                <span title={person.address}>{senderName(person)}</span>
+                <EmailAddressMenu address={person.address}>
+                  <span title={person.address}>{senderName(person)}</span>
+                </EmailAddressMenu>
                 <Show when={index() < props.people.length - 1}>{", "}</Show>
               </>
             )}
@@ -184,6 +198,10 @@ function MessagePeople(props: { message: EmailMessage }) {
 
 const FOLD_KEEPS_LAST = 2;
 const FOLLOW_STOPS = ["pointerdown", "wheel", "touchstart", "keydown"] as const;
+
+function messageKey(message: EmailMessage): string {
+  return `${message.ref.folderPath}\u001f${message.ref.uid}`;
+}
 
 function newestMessageTop(scroller: HTMLElement, list: HTMLElement): number | null {
   const articles = list.querySelectorAll<HTMLElement>(":scope > article");
@@ -241,7 +259,7 @@ function ThreadMessages(props: { messages: EmailMessage[]; pictureUrl: PictureUr
         list = element;
       }}
     >
-      <For each={props.messages}>
+      <For each={props.messages} keyed={messageKey}>
         {(message, index) => (
           <>
             <Show when={folded() && index() === keptFirst()}>
@@ -252,7 +270,7 @@ function ThreadMessages(props: { messages: EmailMessage[]; pictureUrl: PictureUr
             </Show>
             <Show when={shown(index())}>
               <MessageView
-                message={message}
+                message={message()}
                 collapsed={index() < props.messages.length - 1}
                 pictureUrl={props.pictureUrl}
                 rich={props.rich}
@@ -295,7 +313,9 @@ function ThreadFile(props: {
         <Show when={saving()} fallback={<File aria-hidden="true" />}>
           <Spinner size="sm" />
         </Show>
-        <span class="email-file-name">{props.file.name}</span>
+        <span class="email-file-name">
+          <FileNameText name={props.file.name} />
+        </span>
         <span class="email-file-size">{format.fileSize(props.file.size)}</span>
       </Button>
     </li>
@@ -332,19 +352,21 @@ function ThreadHeading(props: { view: EmailViewState; item: EmailListItem }) {
       <div class="email-heading-text">
         <h3>{props.item.subject}</h3>
         <p>
-          <LabelTooltip
-            content={onlySender() ? t("email.action.allSenders") : t("email.action.onlyFrom", { name: name() })}
-          >
-            <LabelTooltipTrigger
-              as="button"
-              type="button"
-              class="email-heading-sender"
-              aria-pressed={onlySender() ? "true" : "false"}
-              onClick={() => view.setSender(onlySender() ? null : props.item.from.address)}
+          <EmailAddressMenu address={props.item.from.address}>
+            <LabelTooltip
+              content={onlySender() ? t("email.action.allSenders") : t("email.action.onlyFrom", { name: name() })}
             >
-              {name()} <span>{props.item.from.address}</span>
-            </LabelTooltipTrigger>
-          </LabelTooltip>
+              <LabelTooltipTrigger
+                as="button"
+                type="button"
+                class="email-heading-sender"
+                aria-pressed={onlySender() ? "true" : "false"}
+                onClick={() => view.setSender(onlySender() ? null : props.item.from.address)}
+              >
+                {name()} <span>{props.item.from.address}</span>
+              </LabelTooltipTrigger>
+            </LabelTooltip>
+          </EmailAddressMenu>
           <Show when={folderName()}>
             {(label) => (
               <LabelTooltip content={label()}>

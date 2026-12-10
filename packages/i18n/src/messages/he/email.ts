@@ -12,6 +12,9 @@ export const messages = {
   "email.side.moveUp": "הזזה למעלה",
   "email.side.moveDown": "הזזה למטה",
   "email.side.moved": "הועבר למיקום {position} מתוך {total}.",
+  "email.accounts.label": "חשבון תיבת הדואר, {account}",
+  "email.accounts.add": "הוספת חשבון",
+  "email.accounts.defaultTag": "ברירת מחדל",
   "email.list.resize": "שינוי גודל רשימת השרשורים",
   "email.list.label": "שרשורים",
   "email.list.empty": "אין דואר",
@@ -29,6 +32,8 @@ export const messages = {
   "email.place.tag": "תגית",
 
   "email.scope.label": "{place}, {scope}",
+  "email.scope.isDefault": "תיבת דואר ברירת מחדל",
+  "email.scope.useDefault": "השתמש ב-{address} כתיבת דואר ברירת מחדל",
   "email.scope.remove": "הסרת {address}",
   "email.scope.removed": "{address} הוסרה",
   "email.scope.removedHint": "הדואר נשאר בשרת הדואר.",
@@ -73,6 +78,7 @@ export const messages = {
   "email.row.count": { one: "הודעה אחת", two: "שתי הודעות", other: "{count} הודעות" },
   "email.row.actions": "פעולות עבור {subject}",
 
+  "email.action.copyAddress": "העתקת כתובת האימייל",
   "email.action.markRead": "סימון כנקרא",
   "email.action.markAllRead": "סימון הכול כנקרא",
   "email.action.markUnread": "סימון כלא נקרא",

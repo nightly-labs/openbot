@@ -76,8 +76,19 @@ export interface MessagingOrigin {
   authorId: string;
   authorName: string;
   platformMessageId: string;
+  mergedMessageIds?: string[];
   mentioned?: boolean;
   replyTo?: { authorName: string; text: string; sentAt: string };
+}
+
+export interface MessagingMergeInput {
+  agentId: string;
+  deliveryId: string;
+  joinText: (current: string) => string;
+  sourcePaths: readonly string[];
+  idempotencyKey: string;
+  platformMessageId: string;
+  mentioned: boolean;
 }
 
 export interface TeammateRequestSender {
@@ -93,6 +104,7 @@ interface StoredMessage {
   messagingReturn?: MessagingOrigin;
   taskId?: string;
   senderTaskId?: string;
+  senderChannelId?: string;
   heldRequestIds?: string[];
   id: string;
   sender:
@@ -262,6 +274,7 @@ interface EnqueueInput {
   messagingReturn?: MessagingOrigin;
   taskId?: string;
   senderTaskId?: string;
+  senderChannelId?: string;
   heldRequestIds?: readonly string[];
   sender: StoredMessage["sender"];
   senderMember?: ConversationMessageSender;
@@ -294,6 +307,7 @@ export interface DeliveryContext {
   planContinuation?: PlanContinuationMarker;
   channelId?: string;
   senderTaskId?: string;
+  senderChannelId?: string;
   restartedResult?: true;
   restartedTurnId?: string;
 }
@@ -357,11 +371,14 @@ export class MailboxStore {
   ) => this.#holdingDrafts(attachmentDraftIds, effect);
   #usesMessagingLane: (agentId: string, linkId: string) => boolean = () => true;
   readonly #editHolds = new Map<string, { editId: string; startedAt: number }>();
+  readonly #reportedMissingMessages = new Set<string>();
   readonly #deliveryGate = new MailboxDeliveryGate();
   readonly #stagedGeneratedAttachments = new Map<string, StoredGeneratedAttachment>();
   #state: StoredState = structuredClone(EMPTY_STATE);
   #taskRunsInProvider: (agentId: string, taskId: string) => boolean = () => false;
   #keptConversationIndex: ConversationIndex | undefined;
+  #stateGeneration = 0;
+  #generationSource: Pick<StoredState, "messages" | "deliveries" | "idempotency"> | undefined;
   #keptTaskRequestDeliveries: KeptTaskRequestDeliveries | undefined;
   #keptConversationStructure: ConversationStructure | undefined;
   #keptRequestHolders: KeptIndex<StoredMessage, Map<string, Set<string>>> | undefined;
@@ -815,6 +832,7 @@ export class MailboxStore {
         ...(input.messagingReturn ? { messagingReturn: input.messagingReturn } : {}),
         ...(input.taskId ? { taskId: input.taskId } : {}),
         ...(input.senderTaskId ? { senderTaskId: input.senderTaskId } : {}),
+        ...(input.senderChannelId ? { senderChannelId: input.senderChannelId } : {}),
         ...((input.taskId || input.senderTaskId) && input.heldRequestIds?.length
           ? { heldRequestIds: [...input.heldRequestIds] }
           : {}),
@@ -988,9 +1006,7 @@ export class MailboxStore {
       deliveries: recipientDeliveries
         .filter((delivery) => !executionMessageIds.has(delivery.messageId))
         .sort(compareQueueOrder)
-        .map((delivery) =>
-          this.#publicDelivery(delivery, positions, this.#requireMessage(delivery.messageId, messages)),
-        ),
+        .flatMap((delivery) => this.#listedDelivery(delivery, positions, messages)),
     };
   }
 
@@ -1019,9 +1035,7 @@ export class MailboxStore {
         ...(welcomes.has(agentId) ? { welcome: true as const } : {}),
         deliveries: deliveries
           .sort(compareQueueOrder)
-          .map((delivery) =>
-            this.#publicDelivery(delivery, positions, this.#requireMessage(delivery.messageId, messages)),
-          ),
+          .flatMap((delivery) => this.#listedDelivery(delivery, positions, messages)),
       };
     });
   }
@@ -1131,6 +1145,25 @@ export class MailboxStore {
     return index;
   }
 
+  savedStateGeneration(): number | null {
+    if (this.#hasUnsavedChanges()) return null;
+    const source = this.#generationSource;
+    const state = this.#state;
+    if (
+      source?.messages !== state.messages ||
+      source.deliveries !== state.deliveries ||
+      source.idempotency !== state.idempotency
+    ) {
+      this.#stateGeneration += 1;
+      this.#generationSource = {
+        messages: state.messages,
+        deliveries: state.deliveries,
+        idempotency: state.idempotency,
+      };
+    }
+    return this.#stateGeneration;
+  }
+
   #hasUnsavedChanges(): boolean {
     return Object.values(this.#changes).some((keys) => keys.size > 0);
   }
@@ -1179,6 +1212,13 @@ export class MailboxStore {
   taskIdForDelivery(deliveryId: string): string | null {
     const delivery = this.#deliveryById(deliveryId);
     return delivery ? this.#taskIdOf(delivery) : null;
+  }
+
+  openWelcomeDelivery(agentId: string): Pick<StoredDelivery, "id" | "status" | "turnId"> | undefined {
+    const messages = this.#messagesById();
+    return this.#deliveriesFor(agentId).find(
+      (delivery) => WELCOME_PENDING_STATUSES.has(delivery.status) && messages.get(delivery.messageId)?.welcome === true,
+    );
   }
 
   isWelcomeDelivery(deliveryId: string): boolean {
@@ -1321,7 +1361,7 @@ export class MailboxStore {
 
   laneActive(agentId: string, taskId: string | null): boolean {
     const messages = this.#messagesById();
-    return this.#deliveriesFor(agentId).some(
+    return this.#openDeliveriesOf(agentId).some(
       (delivery) =>
         (delivery.status === "starting" || delivery.status === "running") &&
         this.#laneOf(delivery, messages) === taskId,
@@ -1330,7 +1370,7 @@ export class MailboxStore {
 
   laneRunningTurnIds(agentId: string, taskId: string | null): string[] {
     const messages = this.#messagesById();
-    const turnIds = this.#deliveriesFor(agentId).flatMap((delivery) =>
+    const turnIds = this.#openDeliveriesOf(agentId).flatMap((delivery) =>
       delivery.status === "running" && delivery.turnId !== null && this.#laneOf(delivery, messages) === taskId
         ? [delivery.turnId]
         : [],
@@ -1347,14 +1387,14 @@ export class MailboxStore {
 
   taskBusy(agentId: string, taskId: string): boolean {
     const messages = this.#messagesById();
-    return this.#deliveriesFor(agentId).some(
+    return this.#openDeliveriesOf(agentId).some(
       (delivery) => isActiveDelivery(delivery) && this.#taskIdOf(delivery, messages) === taskId,
     );
   }
 
   taskAwaitsAgent(agentId: string, taskId: string): boolean {
     const messages = this.#messagesById();
-    return this.#deliveriesFor(agentId).some((delivery) => {
+    return this.#openDeliveriesOf(agentId).some((delivery) => {
       if (!isActiveDelivery(delivery)) return false;
       const message = messages.get(delivery.messageId);
       return message?.taskId === taskId && message.sender.kind === "agent";
@@ -1882,7 +1922,8 @@ export class MailboxStore {
     const workingAgentIds = new Set<string>();
     const failedAgentIds = new Set<string>();
     for (const { delivery, isCurrentFailure } of candidates) {
-      if (messages.get(delivery.messageId)?.welcome) continue;
+      const message = this.#listedMessage(delivery, messages);
+      if (!message || message.welcome) continue;
       const seenAgentIds = isCurrentFailure ? failedAgentIds : workingAgentIds;
       if (seenAgentIds.has(delivery.recipientAgentId)) continue;
       seenAgentIds.add(delivery.recipientAgentId);
@@ -2191,6 +2232,7 @@ export class MailboxStore {
 
   #idempotencyChanged(): void {
     this.#idempotencyRevision += 1;
+    this.#stateGeneration += 1;
     this.#keptConversationIndex = undefined;
   }
 
@@ -2225,8 +2267,8 @@ export class MailboxStore {
     const result = new Set<string>();
     const messages = this.#messagesById();
     for (const delivery of this.#deliveriesFor(agentId)) {
-      const sender = this.#requireMessage(delivery.messageId, messages).sender;
-      if (sender.kind === "agent") result.add(sender.agentId);
+      const sender = this.#listedMessage(delivery, messages)?.sender;
+      if (sender?.kind === "agent") result.add(sender.agentId);
     }
     return [...result];
   }
@@ -2283,6 +2325,47 @@ export class MailboxStore {
       run.push(candidate);
     }
     return this.#contexts(run);
+  }
+
+  ownTaskReportsToStartWith(deliveryId: string): DeliveryContext[] {
+    const next = this.#deliveryById(deliveryId);
+    if (!next) return [];
+    const messages = this.#messagesById();
+    if (!this.#plainOwnTaskReport(next, messages)) return [];
+    const lane = this.#laneOf(next, messages);
+    const queued = this.#queuedFor(next.recipientAgentId).filter(
+      (candidate) => this.#laneOf(candidate, messages) === lane && !this.#isHeldReply(candidate, messages),
+    );
+    const start = queued.findIndex((candidate) => candidate.id === next.id);
+    if (start < 0) return [];
+    const run: StoredDelivery[] = [];
+    for (const candidate of queued.slice(start + 1)) {
+      if (
+        !this.#mayStart(candidate) ||
+        candidate.resumeAfterUsageLimit?.turnId !== next.resumeAfterUsageLimit?.turnId ||
+        !this.#plainOwnTaskReport(candidate, messages)
+      )
+        break;
+      run.push(candidate);
+    }
+    return this.#contexts(run);
+  }
+
+  #plainOwnTaskReport(delivery: StoredDelivery, messages: ReadonlyMap<string, StoredMessage>): boolean {
+    const message = this.#requireMessage(delivery.messageId, messages);
+    return (
+      message.senderTaskId !== undefined &&
+      message.sender.kind === "agent" &&
+      message.sender.agentId === delivery.recipientAgentId &&
+      message.channelId === undefined &&
+      message.messaging === undefined &&
+      message.expectsReply === false &&
+      message.replyToMessageId === null &&
+      (message.heldRequestIds?.length ?? 0) === 0 &&
+      (message.requesterIds?.length ?? 0) === 0 &&
+      delivery.planContinuation === undefined &&
+      this.#state.idempotency[`${RESTARTED_RESULT_KEY_PREFIX}${delivery.id}`] === undefined
+    );
   }
 
   planContinuationsToStartWith(deliveryId: string): DeliveryContext[] {
@@ -2566,11 +2649,17 @@ export class MailboxStore {
 
   findDeliveriesByTurn(agentId: string, turnId: string): DeliveryContext[] {
     return this.#contexts(
+      this.#openDeliveriesOf(agentId).filter(
+        (delivery) => delivery.turnId === turnId && (delivery.status === "starting" || delivery.status === "running"),
+      ),
+    );
+  }
+
+  failedDeliveriesOfTurn(agentId: string, turnId: string): DeliveryContext[] {
+    return this.#contexts(
       this.#state.deliveries.filter(
         (delivery) =>
-          delivery.recipientAgentId === agentId &&
-          delivery.turnId === turnId &&
-          (delivery.status === "starting" || delivery.status === "running"),
+          delivery.recipientAgentId === agentId && delivery.turnId === turnId && delivery.status === "failed",
       ),
     );
   }
@@ -3206,6 +3295,7 @@ export class MailboxStore {
 
   restorePersistedState(): void {
     this.#state = normalizeStoredState(readStoredMailboxState(this.#database.readMailboxState()).state);
+    this.#stateGeneration += 1;
     this.#keptConversationIndex = undefined;
     if (!this.#database.connection.isTransaction) this.#clearChanges();
   }
@@ -3502,6 +3592,70 @@ export class MailboxStore {
     }
   }, this.#holdQueueEditDrafts);
 
+  mergeIntoQueuedMessaging(input: MessagingMergeInput): Effect.Effect<boolean, StoredStateFailure> {
+    return Effect.gen({ self: this }, function* () {
+      const delivery = this.#agentDelivery(input.agentId, input.deliveryId);
+      if (delivery?.status !== "queued" || delivery.editId || this.#queueUpdates.has(delivery.id)) return false;
+      const message = this.#messageById(delivery.messageId);
+      const origin = message?.messaging;
+      const text = message ? input.joinText(message.text) : "";
+      if (
+        !message ||
+        !origin ||
+        message.attachments.length + input.sourcePaths.length > MAX_ATTACHMENTS ||
+        text.length > INPUT_LIMITS.messageText ||
+        input.idempotencyKey.length > INPUT_LIMITS.identifier
+      )
+        return false;
+      this.#queueUpdates.add(delivery.id);
+      return yield* this.#mergeIntoQueuedMessaging(input, text, delivery, message, origin).pipe(
+        Effect.ensuring(Effect.sync(() => this.#queueUpdates.delete(delivery.id))),
+      );
+    }).pipe(Effect.uninterruptible);
+  }
+
+  #mergeIntoQueuedMessaging = Effect.fn("MailboxStore.mergeIntoQueuedMessaging")(function* (
+    this: MailboxStore,
+    input: MessagingMergeInput,
+    text: string,
+    delivery: StoredDelivery,
+    message: StoredMessage,
+    origin: MessagingOrigin,
+  ): Effect.fn.Return<boolean, StoredStateFailure> {
+    const added = yield* this.#files
+      .commitMessageTransfer(
+        `${message.id}-merge-${randomUUID()}`,
+        message.sender,
+        this.#deliveriesOfMessage(message.id).map((candidate) => candidate.recipientAgentId),
+        message.id,
+        new Date().toISOString(),
+        [...input.sourcePaths],
+      )
+      .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+    const previous = { text: message.text, attachments: message.attachments, messaging: message.messaging };
+    message.text = text;
+    message.attachments = [...message.attachments, ...added];
+    message.messaging = {
+      ...origin,
+      mergedMessageIds: [...(origin.mergedMessageIds ?? []), input.platformMessageId],
+      ...(input.mentioned || origin.mentioned ? { mentioned: true } : {}),
+    };
+    this.#rememberIdempotencyKey(input.idempotencyKey, message.id);
+    this.#changes.messageIds.add(message.id);
+    this.#changes.deliveryIds.add(delivery.id);
+    try {
+      this.#persist("message.updated", `mailbox:message-merged:${delivery.id}:${randomUUID()}`);
+    } catch (cause) {
+      message.text = previous.text;
+      message.attachments = previous.attachments;
+      if (previous.messaging) message.messaging = previous.messaging;
+      this.forgetIdempotencyKey(input.idempotencyKey);
+      yield* this.#files.removeAttachmentDirectories(added.map((attachment) => attachment.path)).pipe(Effect.ignore);
+      return yield* new StoredStateFailure({ cause });
+    }
+    return true;
+  });
+
   reorderQueue = Effect.fn("MailboxStore.reorderQueue")(function* (
     this: MailboxStore,
     agentId: string,
@@ -3652,6 +3806,13 @@ export class MailboxStore {
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
     }
+  }, Effect.uninterruptible).bind(this);
+
+  requeueFailed = Effect.fn("MailboxStore.requeueFailed")(function* (
+    this: MailboxStore,
+    deliveryId: string,
+  ): Effect.fn.Return<void, StoredStateFailure> {
+    yield* this.#updateDeliveryEffect(deliveryId, ["failed"], { status: "queued", turnId: null, error: null });
   }, Effect.uninterruptible).bind(this);
 
   requeueRefused = Effect.fn("MailboxStore.requeueRefused")(function* (
@@ -3827,6 +3988,14 @@ export class MailboxStore {
   hasStartedDelivery(agentId: string): boolean {
     return this.#openDeliveriesOf(agentId).some(
       (delivery) => delivery.status === "starting" || delivery.status === "running",
+    );
+  }
+
+  unresolvedAgentIds(): Set<string> {
+    return new Set(
+      this.#openDeliveries()
+        .filter((delivery) => delivery.status === "starting" || delivery.status === "running")
+        .map((delivery) => delivery.recipientAgentId),
     );
   }
 
@@ -4243,6 +4412,7 @@ export class MailboxStore {
       ...(delivery.planContinuation ? { planContinuation: delivery.planContinuation } : {}),
       ...(message.channelId ? { channelId: message.channelId } : {}),
       ...(message.senderTaskId ? { senderTaskId: message.senderTaskId } : {}),
+      ...(message.senderChannelId ? { senderChannelId: message.senderChannelId } : {}),
       ...(restarted ? { restartedResult: true as const } : {}),
       ...(restartedTurnId ? { restartedTurnId } : {}),
       managedAttachments: message.attachments.map((attachment) => ({
@@ -4371,6 +4541,27 @@ export class MailboxStore {
     this.#changes.deliveryIds.add(delivery.id);
   }
 
+  #listedDelivery(
+    delivery: StoredDelivery,
+    positions: ReadonlyMap<string, number>,
+    messages: ReadonlyMap<string, StoredMessage>,
+  ): QueueDelivery[] {
+    const message = this.#listedMessage(delivery, messages);
+    return message ? [this.#publicDelivery(delivery, positions, message)] : [];
+  }
+
+  #listedMessage(delivery: StoredDelivery, messages: ReadonlyMap<string, StoredMessage>): StoredMessage | undefined {
+    const message = messages.get(delivery.messageId);
+    if (!message && !this.#reportedMissingMessages.has(delivery.id)) {
+      this.#reportedMissingMessages.add(delivery.id);
+      logger.warn("A mailbox delivery whose message is missing was left out of a list.", {
+        deliveryId: delivery.id,
+        messageId: delivery.messageId,
+      });
+    }
+    return message;
+  }
+
   #requireMessage(id: string, messages?: ReadonlyMap<string, StoredMessage>): StoredMessage {
     const message = messages ? messages.get(id) : this.#messageById(id);
     if (!message) throw new Error(`Mailbox message is missing: ${id}`);
@@ -4401,6 +4592,7 @@ export class MailboxStore {
     replaceAll = false,
   ): void {
     this.#keptConversationIndex = undefined;
+    this.#stateGeneration += 1;
     const ownsTransaction = !this.#database.connection.isTransaction;
     const wrote = replaceAll
       ? this.#database.replaceMailboxState(commandId, this.#state, eventType, fileDeletions, true)
@@ -4421,6 +4613,7 @@ export class MailboxStore {
   };
 
   #clearChanges(): void {
+    this.#stateGeneration += 1;
     if (this.#keptOpenDeliveries?.source === this.#state.deliveries) this.#openDeliveryIndex();
     else this.#keptOpenDeliveries = undefined;
     for (const keys of Object.values(this.#changes)) keys.clear();
@@ -4596,7 +4789,7 @@ function conversationEntry(
   const deliveries = deliveriesByMessage.get(message.id) ?? [];
   if (message.taskId && (!ownMessage || !deliveries.some((delivery) => delivery.recipientAgentId !== agentId)))
     return undefined;
-  if ((message.messagingReturn || message.senderTaskId) && ownMessage) return undefined;
+  if ((message.messagingReturn || message.senderTaskId || message.senderChannelId) && ownMessage) return undefined;
   const counted = ownMessage ? deliveries : deliveries.filter((delivery) => delivery.recipientAgentId === agentId);
   if (!ownMessage && counted.length === 0) return undefined;
   return { message, ownMessage, counted };
@@ -4714,6 +4907,7 @@ function readStoredMailboxState(stored: unknown): { state: StoredState; skippedR
     });
   const keptMessages = keepReadable("message", messages, isStoredMessage);
   const skippedMessageIds = new Set(skippedRows.map((row) => row.id));
+  const keptMessageIds = new Set(keptMessages.map((message) => message.id));
   return {
     state: {
       ...value,
@@ -4722,7 +4916,8 @@ function readStoredMailboxState(stored: unknown): { state: StoredState; skippedR
       deliveries: keepReadable(
         "delivery",
         deliveries,
-        (row): row is StoredDelivery => isStoredDelivery(row) && !skippedMessageIds.has(row.messageId),
+        (row): row is StoredDelivery =>
+          isStoredDelivery(row) && !skippedMessageIds.has(row.messageId) && keptMessageIds.has(row.messageId),
       ),
       drafts: keepReadable("draft", drafts, isStoredDraft),
       generatedAttachments: keepReadable(
@@ -4817,6 +5012,8 @@ function isMessagingOrigin(value: unknown): value is MessagingOrigin {
     isString(value.authorId) &&
     isString(value.authorName) &&
     isString(value.platformMessageId) &&
+    (value.mergedMessageIds === undefined ||
+      (Array.isArray(value.mergedMessageIds) && value.mergedMessageIds.every(isString))) &&
     (value.mentioned === undefined || typeof value.mentioned === "boolean") &&
     (value.replyTo === undefined ||
       (isRecord(value.replyTo) &&
@@ -4863,6 +5060,7 @@ function isStoredMessage(value: unknown): value is StoredMessage {
     (value.messagingReturn === undefined || isMessagingOrigin(value.messagingReturn)) &&
     (value.taskId === undefined || isString(value.taskId)) &&
     (value.senderTaskId === undefined || isString(value.senderTaskId)) &&
+    (value.senderChannelId === undefined || isString(value.senderChannelId)) &&
     (value.heldRequestIds === undefined ||
       (Array.isArray(value.heldRequestIds) && value.heldRequestIds.every(isString))) &&
     isString(value.id) &&

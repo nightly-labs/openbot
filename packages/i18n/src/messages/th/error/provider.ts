@@ -356,6 +356,7 @@ export const messages = {
   "error.provider.antigravityConnectionLost": "Gemini ขาดการเชื่อมต่อกับเอเจนต์และหยุดทำงาน ส่งข้อความเพื่อดำเนินการต่อ",
   "error.provider.grokServiceFailure": "บริการ Grok ไม่ว่างหรือเกิดข้อผิดพลาด ลองอีกครั้งในอีกสักครู่ หรือเลือกโมเดลอื่น",
   "error.provider.grokConnectionFailed": "Grok เชื่อมต่อบริการไม่ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต แล้วส่งข้อความอีกครั้ง",
+  "error.provider.grokRefused": "โมเดล Grok ปฏิเสธคำขอนี้ เปลี่ยนคำขอ หรือเลือกโมเดลอื่นให้เอเจนต์นี้ แล้วลองอีกครั้ง\n{detail}",
   "error.provider.antigravityRemoteWindowsSignIn":
     "บนโฮสต์ Windows นั้น Gemini จะเปิดหน้า Google บนโฮสต์เอง เชื่อมต่อ Gemini บนคอมพิวเตอร์โฮสต์",
   "error.provider.cursorArchivePath": "ไฟล์บีบอัดของ Cursor มีไฟล์ที่ไม่คาดคิด",
@@ -367,6 +368,8 @@ export const messages = {
   "error.provider.cursorSignIn": "ลงชื่อเข้าใช้ด้วย Cursor หรือตั้งค่า CURSOR_API_KEY เพื่อใช้ Cursor",
   "error.provider.cursorSignInUnusable":
     "Cursor เชื่อมต่อเซิร์ฟเวอร์ด้วยการลงชื่อเข้าใช้ของคุณไม่ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต แล้วลงชื่อเข้าใช้ Cursor อีกครั้ง",
+  "error.provider.copilotAccountRefused":
+    "GitHub ไม่อนุญาตให้บัญชีนี้ใช้ Copilot CLI การลงชื่อเข้าใช้อีกครั้งไม่ช่วยแก้ปัญหา ขอให้ผู้ดูแลระบบองค์กร GitHub ของคุณเปิดนโยบาย Copilot CLI หรือตรวจสอบแผน Copilot ของคุณ",
   "error.provider.cursorNoModels":
     "Cursor ไม่ได้ส่งรายการโมเดลมา เลือก “เชื่อมต่อ” เพื่อลงชื่อเข้าใช้ Cursor อีกครั้ง หากข้อความนี้ยังอยู่ ให้ตรวจสอบว่าแพ็กเกจ Cursor ของคุณมีโมเดล",
   "error.provider.geminiNoModels":
@@ -403,11 +406,17 @@ export const messages = {
     "Hermes ปฏิเสธข้อความนี้ก่อนเริ่มทำงาน ส่งอีกครั้ง หาก Hermes ปฏิเสธทุกข้อความ ให้รีสตาร์ต OpenBot บนคอมพิวเตอร์ที่รันเอเจนต์นี้",
   "error.provider.hermesConnectionLost":
     "Hermes ขาดการเชื่อมต่อระหว่างข้อความนี้ จึงไม่ทราบว่างานเสร็จหรือไม่ ตรวจสอบว่าเอเจนต์ทำอะไรไปแล้วก่อนส่งข้อความอีกครั้ง",
+  "error.provider.hermesModelSwitchFailed":
+    "Hermes เปลี่ยนไปใช้โมเดลนั้นไม่ได้ ตรวจสอบชื่อโมเดลและชื่อผู้ให้บริการในข้อความ หรือเลือกโมเดลสำหรับเอเจนต์นี้ในตัวเลือกโมเดล",
   "error.provider.copilotThinkingRejected":
     "GitHub Copilot ใช้โมเดลนี้ไม่ได้: โมเดลไม่ยอมรับการตั้งค่าการคิด เลือกโมเดลอื่นให้เอเจนต์นี้ แล้วส่งข้อความอีกครั้ง",
   "error.provider.copilotAnswerIncomplete": "โมเดลหยุดก่อนตอบเสร็จ ส่งข้อความอีกครั้ง หรือเลือกโมเดลอื่นให้เอเจนต์นี้",
   "error.provider.usageLimitReached": "บัญชีถึงขีดจำกัดการใช้งานแล้ว",
   "error.provider.claudeContextFull": "แชทนี้ยาวเกินไปสำหรับ Claude OpenBot เริ่มเซสชัน Claude Code ใหม่พร้อมประวัติแชท ลองอีกครั้ง",
+  "error.provider.codexContextFull":
+    "แชทนี้ยาวเกินไปสำหรับ {provider} OpenBot เริ่มเซสชัน {provider} ใหม่พร้อมประวัติแชทล่าสุดแล้ว ส่งข้อความของคุณอีกครั้ง หากข้อความนี้ปรากฏอีก ให้เปิดการตั้งค่าของเอเจนต์และเริ่มแชทใหม่",
+  "error.provider.codexContextRestarted":
+    "แชทนี้ยาวเกินไปสำหรับ {provider} OpenBot เริ่มเซสชัน {provider} ใหม่พร้อมประวัติแชทล่าสุดและส่งข้อความของคุณอีกครั้งแล้ว",
   "error.provider.claudeApiKeyNoCredit":
     "ยอดเครดิตของ Anthropic API key ต่ำเกินไป แพ็กเกจ Claude ไม่ได้จ่ายค่าคำขอที่ใช้ API key เพิ่มเครดิตใน Anthropic Console หรือลงชื่อเข้าใช้ Claude ในการตั้งค่าแล้วเลือกบัญชี Claude ในเมนูโมเดลของเอเจนต์",
   "error.provider.claudeAccountNoCredit":
@@ -460,6 +469,8 @@ export const messages = {
     "Muse เริ่มเซิร์ฟเวอร์ MCP ไม่ได้และบล็อก MCP ในเซสชันนี้ OpenBot เริ่มเซสชัน Muse ใหม่พร้อมประวัติแชท ลองอีกครั้ง หากข้อผิดพลาดยังเกิดอยู่ ให้ปิดควบคุมคอมพิวเตอร์หรือเซิร์ฟเวอร์ MCP ที่ล้มเหลวสำหรับเอเจนต์นี้",
   "error.provider.claudeSessionMissing":
     "Claude Code ไม่พบเซสชันที่บันทึกไว้ของแชทนี้ OpenBot เริ่มเซสชัน Claude Code ใหม่พร้อมประวัติแชท ลองอีกครั้ง",
+  "error.provider.claudeMcpHistoryRefused":
+    "โมเดลอ่านการเรียกใช้เครื่องมือก่อนหน้าในแชทนี้ไม่ได้ OpenBot เริ่มเซสชัน Claude Code ใหม่พร้อมประวัติแชทแล้ว ลองอีกครั้ง หากยังเกิดข้อผิดพลาด ให้เลือกโมเดลอื่น",
   "error.provider.opencodeSessionMissing":
     "OpenCode ไม่พบเซสชันที่บันทึกไว้ของแชทนี้ OpenBot เริ่มเซสชัน OpenCode ใหม่พร้อมประวัติแชท ลองอีกครั้ง",
   "error.provider.sessionTurnLimit":

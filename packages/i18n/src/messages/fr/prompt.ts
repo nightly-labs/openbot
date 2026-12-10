@@ -26,6 +26,12 @@ export const messages = {
   "prompt.approval.allow": "Autoriser",
   "prompt.approval.alwaysAllow": "Toujours autoriser",
   "prompt.approval.deny": "Refuser",
+  "prompt.inbox.label": "Demandes",
+  "prompt.inbox.title": "{agent} a besoin de toi",
+  "prompt.inbox.needsYou": "A besoin de toi",
+  "prompt.inbox.hint.enter": "Appuie sur ↑ dans un message vide pour répondre au clavier",
+  "prompt.inbox.hint.keys": "1–9 choisir · Espace cocher · Entrée envoyer · Échap retour",
+  "prompt.inbox.count": { one: "{count} demande", other: "{count} demandes" },
   "prompt.approval.cut":
     "Cette carte n’affiche que le début de la demande : elle propose donc seulement Refuser. Si Autoriser n’apparaît pas bientôt, mettez à jour OpenBot sur le serveur.",
   "prompt.approval.report.bugHeadline": "Un bug ? Corrigeons-le.",
@@ -111,6 +117,8 @@ export const messages = {
     "Les agents de ce serveur ne peuvent pas utiliser de crédits. Demandez à un propriétaire ou à un administrateur du serveur de l'activer.",
   "prompt.creditsHold.dontAsk": "Ne plus demander",
   "prompt.creditsHold.skip": "Ignorer",
+  "prompt.creditsHold.ownUse": "Payer {cost} avec vos propres crédits ({balance}) ?",
+  "prompt.creditsHold.useOwn": "Confirmer",
   "prompt.creditsHold.turnOn": "Activer",
   "prompt.creditsHold.dontAskServer": "Les agents de ce serveur ne demandent plus de crédits à aucun membre.",
   "prompt.creditsHold.dontAskMember":

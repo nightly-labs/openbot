@@ -1,4 +1,10 @@
-import type { RemoteAuthEvent } from "@openbot/contracts/signal-protocol/auth-events";
+import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import {
+  AUTH_EVENT_STORE_HEADER,
+  AUTH_EVENT_STORE_VERSION,
+  AUTH_EVENT_STORED_HEADER,
+  type RemoteAuthEvent,
+} from "@openbot/contracts/signal-protocol/auth-events";
 import {
   DISCORD_UPLOAD_BYTES_LIMIT,
   type DiscordApiErrorBody,
@@ -16,6 +22,11 @@ import {
   GITHUB_SIGNATURE_HEADER,
   GITHUB_SIGNATURE_PATTERN,
 } from "@openbot/contracts/signal-protocol/github-route";
+import {
+  GOOGLE_MCP_DAILY_UNITS_HEADER,
+  GOOGLE_MCP_UNITS_TODAY_HEADER,
+  GOOGLE_OAUTH_TOKEN_PATH,
+} from "@openbot/contracts/signal-protocol/google-oauth";
 import type { IngressRoute } from "@openbot/contracts/signal-protocol/ingress-queue";
 import {
   WEBHOOK_DELIVERY_BODY_BYTES_LIMIT,
@@ -60,6 +71,12 @@ import { z } from "zod";
 import type { RemoteApiConfig } from "./config";
 import { type DiscordApi, type DiscordUpload, decodeDiscordApiRequest } from "./discord-api";
 import type { SignalEntry } from "./entry";
+import {
+  decodeGoogleOAuthTokenRequest,
+  exchangeGoogleToken,
+  GOOGLE_OAUTH_REQUEST_BYTES_LIMIT,
+  googleOAuthError,
+} from "./google-oauth";
 import { type ForwardCheck, forwardRefusedResponse, type IngressForward } from "./ingress-forward";
 import type { IngressHome } from "./ingress-queue";
 import { SLACK_DELIVERY_BODY_BYTES_LIMIT, type SlackDeliveryKind } from "./protocol";
@@ -68,7 +85,7 @@ import {
   AUTHENTICATION_UNAVAILABLE_REASONS,
   type SignalService,
   type SignalSocket,
-  type SignalTokens,
+  SignalTokens,
   type SlackDeliveryResponse,
   type TelegramLinkFailure,
   type WatchRelayAnswer,
@@ -82,8 +99,11 @@ import { verifyGitHubSignature, verifySlackSignature, verifyWebhookSignature } f
 import type { TurnRelays } from "./turn-relays";
 
 const SLACK_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/u;
+const SLACK_BOT_ID_PATTERN = /^B[A-Z0-9]{1,127}$/u;
+const SLACK_BLOCK_DEPTH_LIMIT = 4;
 const SLACK_RETRY_REASON_PATTERN = /^[a-z0-9_]{1,64}$/u;
 const DISCORD_SESSION_PATTERN = /^Bearer ([A-Za-z0-9_-]{43})$/u;
+const TICKET_BEARER_PATTERN = /^Bearer ([A-Za-z0-9_-]{1,2048}\.[A-Za-z0-9_-]{1,2048}\.[A-Za-z0-9_-]{1,512})$/u;
 const DISCORD_JSON_BODY_BYTES_LIMIT = 512 * 1024;
 const DISCORD_UPLOAD_BODY_BYTES_LIMIT = DISCORD_UPLOAD_BYTES_LIMIT + 64 * 1024;
 const AUTH_EVENT_BODY_BYTES_LIMIT = 64 * 1024;
@@ -102,6 +122,7 @@ const slackRequestSchema = z.object({
   team_id: z.string().optional(),
   team: z.object({ id: z.string() }).nullish(),
   authorizations: z.array(z.object({ team_id: z.string() })).optional(),
+  event_time: z.int().positive().optional().catch(undefined),
   event: z
     .object({
       type: z.string().optional(),
@@ -109,6 +130,7 @@ const slackRequestSchema = z.object({
       thread_ts: z.string().optional(),
       bot_id: z.string().optional(),
       subtype: z.string().optional(),
+      blocks: z.unknown().optional(),
     })
     .optional()
     .catch(undefined),
@@ -202,6 +224,18 @@ export interface RemoteApiAppOptions {
   handoff?: AppHandoff | null;
   ingressForward?: IngressForward | null;
   authEventApplied?: () => void;
+  slackWorkspaceRemoved?: (removal: SlackWorkspaceRemoval) => Effect.Effect<void, { readonly message: string }>;
+  authEventStore?: AuthEventStore | null;
+}
+
+export interface SlackWorkspaceRemoval {
+  appId: string;
+  teamId: string;
+  removedAt: number;
+}
+
+export interface AuthEventStore {
+  append(body: string): Effect.Effect<boolean>;
 }
 
 export function applyAuthEvent(signal: SignalService, event: RemoteAuthEvent): void {
@@ -281,6 +315,16 @@ export function createRemoteApiApp(
     if (!resent) signal.retryIngressHomeSoon(route);
     return resent;
   };
+  const releaseSlackWorkspace = (workspace: { appId: string; teamId: string }, removedAt: number): Promise<boolean> => {
+    const removed = options.slackWorkspaceRemoved;
+    if (!removed) return Promise.resolve(true);
+    return runtime.runPromise(
+      removed({ appId: workspace.appId, teamId: workspace.teamId, removedAt }).pipe(
+        Effect.as(true),
+        Effect.catch(() => Effect.succeed(false)),
+      ),
+    );
+  };
   const keepLocally = (forward: ForwardCheck): "keep" | "refuse" | "unavailable" => {
     if (forward.kind === "forwarded") return isThisHome(forward.home) ? "keep" : "refuse";
     return entry.isEntry ? "keep" : "unavailable";
@@ -314,13 +358,20 @@ export function createRemoteApiApp(
         set.status = 400;
         return { error: { code: "invalid_event", message: "The auth event is invalid." } };
       }
+      const stored =
+        options.authEventStore && request.headers.get(AUTH_EVENT_STORE_HEADER) === AUTH_EVENT_STORE_VERSION
+          ? await runtime.runPromise(options.authEventStore.append(body))
+          : false;
       applyAuthEvent(signal, event);
       options.authEventApplied?.();
       if (handoff?.linked() && !(await handoff.authEvent(body))) {
         set.status = 503;
         return { error: { code: "handoff_unavailable", message: "The other Signal process did not take the event." } };
       }
-      return new Response(null, { status: 204 });
+      return new Response(null, {
+        status: 204,
+        ...(stored ? { headers: { [AUTH_EVENT_STORED_HEADER]: AUTH_EVENT_STORE_VERSION } } : {}),
+      });
     })
     .post(
       SLACK_EVENTS_PATH,
@@ -352,32 +403,37 @@ export function createRemoteApiApp(
           return slackResponse({ status: 200, contentType: "text/plain", body: slack.challenge });
         }
         if (slack.appId !== signer.appId) return slackResponse({ status: 401 });
-        if (!signal.holdsSlackRoute(slack.appId, slack.teamId)) {
-          const moved = await handOff(request, body, remoteAddress);
-          if (moved) return moved;
-          const route: IngressRoute = { platform: "slack", appId: slack.appId, teamId: slack.teamId };
-          const forwarded = await forwardToHome(route, request, body, address, forward);
-          if (forwarded) return forwarded;
-          const kept = keepLocally(forward);
-          if (kept === "refuse") return forwardRefusedResponse();
-          if (kept === "unavailable") return slackResponse({ status: 503 });
-        }
-        if (!signal.acceptSlackRequest(`team:${slack.teamId}`)) return slackResponse({ status: 429 });
-        const retryNum = Number(request.headers.get("x-slack-retry-num") ?? "");
-        const retryReason = request.headers.get("x-slack-retry-reason");
-        return slackResponse(
-          await runtime.runPromise(
-            signal.deliverSlack(slack.appId, slack.teamId, {
-              kind,
-              retryNum: Number.isInteger(retryNum) && retryNum >= 0 && retryNum < 100 ? retryNum : null,
-              retryReason: retryReason && SLACK_RETRY_REASON_PATTERN.test(retryReason) ? retryReason : null,
-              body,
-              wakes: slack.wakes,
-              chatter: slack.chatter,
-            }),
-            { signal: request.signal },
-          ),
-        );
+        const deliver = async (): Promise<Response> => {
+          if (!signal.holdsSlackRoute(slack.appId, slack.teamId)) {
+            const moved = await handOff(request, body, remoteAddress);
+            if (moved) return moved;
+            const route: IngressRoute = { platform: "slack", appId: slack.appId, teamId: slack.teamId };
+            const forwarded = await forwardToHome(route, request, body, address, forward);
+            if (forwarded) return forwarded;
+            const kept = keepLocally(forward);
+            if (kept === "refuse") return forwardRefusedResponse();
+            if (kept === "unavailable") return slackResponse({ status: 503 });
+          }
+          if (!signal.acceptSlackRequest(`team:${slack.teamId}`)) return slackResponse({ status: 429 });
+          const retryNum = Number(request.headers.get("x-slack-retry-num") ?? "");
+          const retryReason = request.headers.get("x-slack-retry-reason");
+          return slackResponse(
+            await runtime.runPromise(
+              signal.deliverSlack(slack.appId, slack.teamId, {
+                kind,
+                retryNum: Number.isInteger(retryNum) && retryNum >= 0 && retryNum < 100 ? retryNum : null,
+                retryReason: retryReason && SLACK_RETRY_REASON_PATTERN.test(retryReason) ? retryReason : null,
+                body,
+                wakes: slack.wakes,
+                chatter: slack.chatter,
+              }),
+              { signal: request.signal },
+            ),
+          );
+        };
+        const delivered = await deliver();
+        if (slack.removedAt === null) return delivered;
+        return (await releaseSlackWorkspace(slack, slack.removedAt)) ? delivered : slackResponse({ status: 503 });
       },
       { parse: "none" },
     )
@@ -530,6 +586,46 @@ export function createRemoteApiApp(
         if (!discord)
           return (await handoff?.discordCall(raw.contentType, raw.body)) ?? discordError(503, "unavailable");
         return discordCallResponse(signal, runtime, discord, input, request.signal);
+      },
+      { parse: "none" },
+    )
+    .post(
+      GOOGLE_OAUTH_TOKEN_PATH,
+      async ({ request }) => {
+        const ticket = TICKET_BEARER_PATTERN.exec(request.headers.get("authorization") ?? "")?.[1];
+        const verified = ticket
+          ? await runtime.runPromise(
+              Effect.gen(function* () {
+                const tokens = yield* SignalTokens;
+                return yield* tokens.verifyTicket(ticket);
+              }).pipe(Effect.result),
+            )
+          : null;
+        const claims = verified && Result.isSuccess(verified) ? verified.success : null;
+        const caller = claims ? signal.acceptGoogleTokenRequest(claims) : "unauthorized";
+        if (!claims || caller !== "ok") {
+          await request.body?.cancel();
+          return caller === "rate_limited" ? googleOAuthError(429, caller) : googleOAuthError(401, "unauthorized");
+        }
+        const google = config.google;
+        if (!google) {
+          await request.body?.cancel();
+          return googleOAuthError(503, "unavailable");
+        }
+        if ((request.headers.get("content-type") ?? "").split(";", 1)[0]?.trim().toLowerCase() !== "application/json") {
+          await request.body?.cancel();
+          return googleOAuthError(400, "invalid_request");
+        }
+        const body = await readBody(request, GOOGLE_OAUTH_REQUEST_BYTES_LIMIT);
+        const input = body ? decodeGoogleOAuthTokenRequest(body) : null;
+        if (!input) return googleOAuthError(400, "invalid_request");
+        const quota = signal.googleMcpQuota(claims, input.usage);
+        const answer = quota.overLimit
+          ? googleOAuthError(429, "daily_limit")
+          : await exchangeGoogleToken(google, input, request.signal);
+        answer.headers.set(GOOGLE_MCP_DAILY_UNITS_HEADER, String(quota.dailyUnits));
+        if (quota.unitsToday !== null) answer.headers.set(GOOGLE_MCP_UNITS_TODAY_HEADER, String(quota.unitsToday));
+        return answer;
       },
       { parse: "none" },
     )
@@ -705,7 +801,10 @@ function slackDeliveryKind(contentType: string | null): SlackDeliveryKind | null
 function slackRequest(
   kind: SlackDeliveryKind,
   body: Uint8Array,
-): { challenge: string } | { appId: string; teamId: string; wakes: boolean; chatter: boolean } | null {
+):
+  | { challenge: string }
+  | { appId: string; teamId: string; wakes: boolean; chatter: boolean; removedAt: number | null }
+  | null {
   let value: unknown;
   try {
     const text = new TextDecoder().decode(body);
@@ -728,10 +827,28 @@ function slackRequest(
       !event.bot_id &&
       event.subtype !== "message_changed" &&
       event.subtype !== "message_deleted" &&
-      (event.channel_type === "im" || event.thread_ts !== undefined));
+      (event.channel_type === "im" || event.thread_ts !== undefined || mentionsAppBotId(event.blocks)));
+  const removed = kind === "events" && event?.type === "app_uninstalled";
+  const eventTime = parsed.data.event_time;
   return teamId && appId && SLACK_ID_PATTERN.test(teamId) && SLACK_ID_PATTERN.test(appId)
-    ? { appId, teamId, wakes, chatter: kind === "events" && event?.type === "message" && !wakes }
+    ? {
+        appId,
+        teamId,
+        wakes,
+        chatter: kind === "events" && event?.type === "message" && !wakes,
+        removedAt: removed && eventTime !== undefined ? eventTime * 1_000 : null,
+      }
     : null;
+}
+
+function mentionsAppBotId(elements: unknown, depth = 0): boolean {
+  if (depth > SLACK_BLOCK_DEPTH_LIMIT || !Array.isArray(elements)) return false;
+  return elements.some(
+    (element: unknown) =>
+      isDynamicRecord(element) &&
+      ((element.type === "user" && isString(element.user_id) && SLACK_BOT_ID_PATTERN.test(element.user_id)) ||
+        mentionsAppBotId(element.elements, depth + 1)),
+  );
 }
 
 function githubRequest(body: Uint8Array): { installationId: number; repositoryId: number } | null {
@@ -1016,6 +1133,7 @@ export function prometheusMetrics(
   turnRelays: TurnRelays,
   entry: SignalEntry,
   ingressForward: IngressForward | null = null,
+  processLines: readonly string[] = [],
 ): string {
   const metrics = signal.metrics();
   const relays = turnRelays.states().filter((relay) => relay.available !== null);
@@ -1099,6 +1217,7 @@ export function prometheusMetrics(
           `openbot_remote_ingress_forwards_received_total{result="refused"} ${ingressForward.metrics.refused}`,
         ]
       : []),
+    ...processLines,
     "",
   ].join("\n");
 }

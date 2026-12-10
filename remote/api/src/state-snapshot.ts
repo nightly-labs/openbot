@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { type FileHandle, mkdir, open, readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { Effect, Schema } from "effect";
+import { Effect, Option, Schema, Struct } from "effect";
 
 const SNAPSHOT_MAXIMUM_AGE_MILLISECONDS = 10 * 60_000;
 const SNAPSHOT_FUTURE_SKEW_MILLISECONDS = 30_000;
@@ -46,11 +46,37 @@ const SignalStatePayload = Schema.Struct({
 });
 export type SignalStatePayload = typeof SignalStatePayload.Type;
 
+const UnknownList = Schema.Array(Schema.Unknown);
+const RefusalLists = Schema.Struct({
+  usedTicketIds: UnknownList,
+  revokedEpochs: UnknownList,
+  revokedSessions: UnknownList,
+  revokedMemberships: Schema.optional(UnknownList),
+  endedHostSessions: UnknownList,
+  slackRouteFloors: UnknownList,
+  telegramRouteFloors: UnknownList,
+  discordRouteFloors: UnknownList,
+  webhookRouteFloors: UnknownList,
+} satisfies { readonly [Key in keyof typeof SignalRefusals.fields]: Schema.Top });
+type RefusalLists = typeof RefusalLists.Type;
+const SnapshotHead = SignalStatePayload.mapFields(Struct.omit(["trusted", "refusals"]));
+type SnapshotHead = typeof SnapshotHead.Type;
+const SnapshotLists = Schema.Struct({ trusted: UnknownList, refusals: RefusalLists });
+export interface SnapshotPart {
+  readonly trusted: readonly TrustedResumeTokenEntry[];
+  readonly refusals: SignalRefusals;
+}
+
 const SealedSnapshot = Schema.Struct({ payload: Schema.String, signature: Schema.String });
-const decodePayload = Schema.decodeUnknownOption(Schema.fromJsonString(SignalStatePayload));
+const parseJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
+const decodeHead = Schema.decodeUnknownOption(SnapshotHead);
+const decodeLists = Schema.decodeUnknownOption(SnapshotLists);
+const decodeRefusalLists = Schema.decodeUnknownOption(RefusalLists);
+const decodeTrusted = Schema.decodeUnknownOption(SignalStatePayload.fields.trusted);
+const decodeRefusals = Schema.decodeUnknownOption(SignalRefusals);
 const decodeSealed = Schema.decodeUnknownOption(Schema.fromJsonString(SealedSnapshot));
 
-export type SnapshotRefusal = "format" | "signature" | "signal" | "old" | "future";
+type SnapshotRefusal = "format" | "signature" | "signal" | "old" | "future";
 
 class SnapshotFileError extends Schema.TaggedError<SnapshotFileError>()("SnapshotFileError", {
   message: Schema.String,
@@ -62,6 +88,7 @@ function sign(payload: string, secret: string): Buffer {
 
 const TURN_MILLISECONDS = 8;
 const CHUNK_CHARACTERS = 64 * 1024;
+const LIST_SLICE_LENGTH = 1_000;
 
 const nextTurn = () => new Promise<void>((resolve) => setImmediate(resolve));
 
@@ -89,7 +116,7 @@ function* jsonPieces(value: unknown): Generator<string> {
   yield first ? "{}" : "}";
 }
 
-async function eachInTurns<T>(items: Iterable<T>, work: (item: T) => void): Promise<void> {
+export async function eachInTurns<T>(items: Iterable<T>, work: (item: T) => void): Promise<void> {
   await nextTurn();
   let turnStarted = performance.now();
   for (const item of items) {
@@ -142,24 +169,77 @@ export function jsonStringStream(
   });
 }
 
-export function openSnapshot(
+const sliceEnd = (start: number) => start + LIST_SLICE_LENGTH;
+
+const sliceRefusalLists = (lists: RefusalLists, start: number) =>
+  Object.fromEntries(Object.entries(lists).map(([key, list]) => [key, list?.slice(start, sliceEnd(start))]));
+
+const refusalListsLength = (lists: RefusalLists) =>
+  Math.max(0, ...Object.values(lists).map((list) => list?.length ?? 0));
+
+async function decodeInSlices<T>(
+  length: number,
+  decodeSlice: (start: number) => Option.Option<T>,
+): Promise<T[] | null> {
+  const starts = Array.from(
+    { length: Math.max(1, Math.ceil(length / LIST_SLICE_LENGTH)) },
+    (_, index) => index * LIST_SLICE_LENGTH,
+  );
+  const parts: T[] = [];
+  let refused = false;
+  await eachInTurns(starts, (start) => {
+    if (refused) return;
+    const part = decodeSlice(start);
+    if (Option.isNone(part)) refused = true;
+    else parts.push(part.value);
+  });
+  return refused ? null : parts;
+}
+
+const decodeRefusalSlices = (lists: RefusalLists) =>
+  decodeInSlices(refusalListsLength(lists), (start) => decodeRefusals(sliceRefusalLists(lists, start)));
+
+export async function decodeRefusalsInTurns(text: string): Promise<SignalRefusals[] | null> {
+  const lists = Option.flatMap(parseJson(text), decodeRefusalLists);
+  return Option.isSome(lists) ? decodeRefusalSlices(lists.value) : null;
+}
+
+const decodeSnapshotParts = (lists: typeof SnapshotLists.Type) =>
+  decodeInSlices(Math.max(lists.trusted.length, refusalListsLength(lists.refusals)), (start) =>
+    Option.all({
+      trusted: decodeTrusted(lists.trusted.slice(start, sliceEnd(start))),
+      refusals: decodeRefusals(sliceRefusalLists(lists.refusals, start)),
+    }),
+  );
+
+export type OpenedSnapshot =
+  | { ok: true; head: SnapshotHead; parts: readonly SnapshotPart[] }
+  | { ok: false; reason: SnapshotRefusal };
+
+export async function openSnapshotInTurns(
   sealed: string,
   secret: string,
   signalId: string,
   now: number,
-): { ok: true; payload: SignalStatePayload } | { ok: false; reason: SnapshotRefusal } {
+): Promise<OpenedSnapshot> {
   const envelope = decodeSealed(sealed);
   if (envelope._tag === "None") return { ok: false, reason: "format" };
+  await nextTurn();
   const expected = sign(envelope.value.payload, secret);
   const actual = Buffer.from(envelope.value.signature, "base64url");
   if (actual.length !== expected.length || !timingSafeEqual(actual, expected))
     return { ok: false, reason: "signature" };
-  const payload = decodePayload(envelope.value.payload);
-  if (payload._tag === "None") return { ok: false, reason: "format" };
-  if (payload.value.signalId !== signalId) return { ok: false, reason: "signal" };
-  if (payload.value.writtenAt > now + SNAPSHOT_FUTURE_SKEW_MILLISECONDS) return { ok: false, reason: "future" };
-  if (now - payload.value.writtenAt > SNAPSHOT_MAXIMUM_AGE_MILLISECONDS) return { ok: false, reason: "old" };
-  return { ok: true, payload: payload.value };
+  await nextTurn();
+  const parsed = parseJson(envelope.value.payload);
+  const head = Option.flatMap(parsed, decodeHead);
+  const lists = Option.flatMap(parsed, decodeLists);
+  if (Option.isNone(head) || Option.isNone(lists)) return { ok: false, reason: "format" };
+  if (head.value.signalId !== signalId) return { ok: false, reason: "signal" };
+  if (head.value.writtenAt > now + SNAPSHOT_FUTURE_SKEW_MILLISECONDS) return { ok: false, reason: "future" };
+  if (now - head.value.writtenAt > SNAPSHOT_MAXIMUM_AGE_MILLISECONDS) return { ok: false, reason: "old" };
+  const parts = await decodeSnapshotParts(lists.value);
+  if (!parts) return { ok: false, reason: "format" };
+  return { ok: true, head: head.value, parts };
 }
 
 async function writeAll(file: FileHandle, bytes: Buffer): Promise<void> {

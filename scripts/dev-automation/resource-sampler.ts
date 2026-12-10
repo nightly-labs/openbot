@@ -26,7 +26,7 @@ export interface ResourceSample {
   values: MetricValues;
 }
 
-async function readProcessTree(rootPid: number): Promise<ProcessTableRow[]> {
+export async function readProcessTree(rootPid: number): Promise<ProcessTableRow[]> {
   const { stdout } = await run("ps", PROCESS_TABLE_PS_ARGS, { maxBuffer: 16 * 1_024 * 1_024 });
   return collectDescendants(parseProcessTable(stdout), rootPid);
 }

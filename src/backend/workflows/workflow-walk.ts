@@ -85,19 +85,65 @@ export function runScope(
   return { nodes, reused: new Set(graphOrder(graph.nodes, forward, reused)) };
 }
 
+export type AnswerBasis =
+  | { kind: "run"; graph: WorkflowGraph }
+  | { kind: "retry"; graph: WorkflowGraph }
+  | { kind: "alone" };
+
+const RESOLVED_SETTINGS: ReadonlySet<string> = new Set([
+  "provider",
+  "model",
+  "effort",
+  "aspect",
+  "background",
+  "resolution",
+  "duration",
+]);
+
 export function currentAnswers(
   graph: WorkflowGraph,
   answered: ReadonlyMap<string, StoredWorkflowStep>,
-  ranWith: (step: StoredWorkflowStep) => WorkflowGraph | undefined,
+  basisOf: (step: StoredWorkflowStep) => AnswerBasis | undefined,
+  readStep: (stepId: string) => StoredWorkflowStep | undefined,
 ): Map<string, StoredWorkflowStep> {
-  const changed = [...answered.values()].flatMap((step) => {
-    const earlier = ranWith(step);
-    return earlier && nodeChanged(step.nodeId, earlier, graph) ? [step.nodeId] : [];
-  });
   const loops = workflowLoopEdges(graph.nodes, graph.edges);
+  const readOlderInput = (step: StoredWorkflowStep) =>
+    (step.sources ?? []).some((source) => {
+      const newest = answered.get(source.from);
+      if (source.stepId === null || !newest || newest.id === source.stepId) return false;
+      const forward = graph.edges.some(
+        (edge) => edge.from === source.from && edge.to === step.nodeId && !loops.has(edge.id),
+      );
+      const read = forward ? readStep(source.stepId) : undefined;
+      return read !== undefined && (read.output !== newest.output || read.branch !== newest.branch);
+    });
+  const changed = [...answered.values()].flatMap((step) => {
+    const basis = basisOf(step);
+    return (basis && answerChanged(step, basis, graph)) || readOlderInput(step) ? [step.nodeId] : [];
+  });
   const next = outgoing(graph.edges.filter((edge) => !loops.has(edge.id)));
   const stale = new Set(changed.flatMap((id) => [...reach(id, next)]));
   return new Map([...answered].filter(([id]) => !stale.has(id)));
+}
+
+function answerChanged(step: StoredWorkflowStep, basis: AnswerBasis, current: WorkflowGraph): boolean {
+  if (basis.kind === "run") return nodeChanged(step.nodeId, basis.graph, current);
+  if (step.settings === null) return false;
+  const now = current.nodes.find((node) => node.id === step.nodeId);
+  if (!now || now.kind !== step.kind) return true;
+  if (now.kind === "trigger") return false;
+  const settings = step.settings;
+  const fields = runtimeFields(now);
+  const names = new Set([...Object.keys(settings), ...Object.keys(fields)]);
+  const fieldChanged = [...names].some(
+    (name) => !RESOLVED_SETTINGS.has(name) && JSON.stringify(settings[name]) !== JSON.stringify(fields[name]),
+  );
+  if (fieldChanged) return true;
+  if (basis.kind === "retry") return inputsOf(step.nodeId, basis.graph) !== inputsOf(step.nodeId, current);
+  const edges = current.edges.filter((edge) => edge.to === step.nodeId);
+  return (step.sources ?? []).some(
+    (source) => !edges.some((edge) => edge.from === source.from && edge.type === source.type),
+  );
 }
 
 function nodeChanged(id: string, earlier: WorkflowGraph, current: WorkflowGraph): boolean {
@@ -107,11 +153,14 @@ function nodeChanged(id: string, earlier: WorkflowGraph, current: WorkflowGraph)
   return now.kind !== "trigger" && readsOf(before, earlier) !== readsOf(now, current);
 }
 
+function inputsOf(id: string, graph: WorkflowGraph): string {
+  return JSON.stringify(
+    graph.edges.filter((edge) => edge.to === id).map((edge) => [edge.from, edge.type, edge.branch ?? null]),
+  );
+}
+
 function readsOf(node: WorkflowNode, graph: WorkflowGraph): string {
-  const inputs = graph.edges
-    .filter((edge) => edge.to === node.id)
-    .map((edge) => [edge.from, edge.type, edge.branch ?? null]);
-  return JSON.stringify([runtimeFields(node), inputs]);
+  return JSON.stringify([runtimeFields(node), inputsOf(node.id, graph)]);
 }
 
 export type WalkAction = { nodeId: string; action: "run"; inputs: string[] } | { nodeId: string; action: "skip" };

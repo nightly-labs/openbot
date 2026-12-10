@@ -44,6 +44,7 @@ import {
   parseEmailThread,
 } from "../ipc/email-inputs";
 import type { TeamApiEmail } from "./dependencies";
+import { seesEveryMailbox, singleMailboxOverview, singleMailboxTemplates } from "./email-single-mailbox";
 import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
 import { readJson, requireAdmin, WEBRTC_FRAME_BODY_BUDGET } from "./request-helpers";
@@ -63,6 +64,7 @@ const EMAIL_ERROR_STATUS: Record<EmailErrorCode, number> = {
   server: 502,
   keywords: 400,
   duplicate: 400,
+  limit: 400,
   missing: 404,
   "too-large": 413,
   "files-gone": 409,
@@ -177,13 +179,16 @@ export async function routeEmail(
     throw new HttpError(400, sourceText("error.email.serverTooOld"));
   if (EMAIL_ADMIN_ROUTES.has(path)) requireAdmin(member);
   const body = await readJson(request);
+  if (path === EMAIL_ROUTES.apply && body.kind === "default-account") requireAdmin(member);
   switch (path) {
     case EMAIL_ROUTES.settings:
       return json(200, await run(email.settings()));
     case EMAIL_ROUTES.setSettings:
       return json(200, await run(email.setSettings(parse(parseEmailSettings, body))));
-    case EMAIL_ROUTES.overview:
-      return json(200, fitted(await run(email.overview())));
+    case EMAIL_ROUTES.overview: {
+      const overview = await run(email.overview());
+      return json(200, fitted(seesEveryMailbox(capabilities) ? overview : singleMailboxOverview(overview)));
+    }
     case EMAIL_ROUTES.detect:
       return json(200, await run(email.detect(parse(parseEmailDetect, body))));
     case EMAIL_ROUTES.addAccount:
@@ -208,8 +213,13 @@ export async function routeEmail(
       return json(200, await run(email.deleteDraft(parse(parseEmailDraftRef, body))));
     case EMAIL_ROUTES.enhance:
       return json(200, await run(email.enhance(parse(parseEmailEnhance, body))));
-    case EMAIL_TEMPLATE_ROUTES.templates:
-      return json(200, fitted(await run(email.templates())));
+    case EMAIL_TEMPLATE_ROUTES.templates: {
+      const library = await run(email.templates());
+      return json(
+        200,
+        fitted(seesEveryMailbox(capabilities) ? library : singleMailboxTemplates(library, email.defaultAccountId())),
+      );
+    }
     case EMAIL_TEMPLATE_ROUTES.saveTemplate:
       return json(200, await run(email.saveTemplate(parse(parseEmailTemplateInput, body))));
     case EMAIL_TEMPLATE_ROUTES.removeTemplate:

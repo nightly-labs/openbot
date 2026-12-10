@@ -82,7 +82,7 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.backupModels.intro":
     "When {model} reaches its usage limit before {name} starts to write, {name} asks you which model to use.",
   "agentSettings.backupModels.introAutomatic":
-    "When {model} reaches its usage limit, {name} switches to the first available model in the order. {name} also switches when {model} fails with a provider error before {name} starts to write.",
+    "When {model} reaches its usage limit or spending limit, {name} switches to the first available model in the order. {name} also switches when {model} fails with a provider error before {name} starts to write.",
   "agentSettings.backupModels.ask": "Ask before switching",
   "agentSettings.backupModels.order": "Order",
   "agentSettings.backupModels.listLabel": "Backup models, in order",
@@ -254,6 +254,17 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.builtinMemory.title": "OpenBot memory",
   "agentSettings.builtinMemory.description":
     "The agent saves and reads its own memories. Turn off to use only a memory app, such as Mem0. Saved memories stay.",
+  "agentSettings.memorySource.title": "Memory",
+  "agentSettings.memorySource.openbot": "OpenBot",
+  "agentSettings.memorySource.off": "Off",
+  "agentSettings.memorySource.account": "{name} account",
+  "agentSettings.memorySource.signedIn": "Signed in",
+  "agentSettings.memorySource.signIn": "Sign in",
+  "agentSettings.memorySource.signingIn": "Signing in",
+  "agentSettings.memorySource.signInTitle": "Sign in to {name} for {agent}",
+  "agentSettings.memorySource.signInDescription":
+    "{agent} saves and finds its memories in your {name} account. Each agent uses its own sign-in. Memories that OpenBot saved stay.",
+  "agentSettings.memorySource.readFailed": "Could not read the memory setting.",
   "agentSettings.browserProfile.label": "Browser profile",
   "agentSettings.browserProfile.shared": "Shared",
   "agentSettings.browserProfile.agent": "Only this agent",

@@ -398,7 +398,11 @@ function toSamples(pcm: Uint8Array, leadingSilence: number): Float32Array {
 
 async function transcribe(request: VoiceTranscriptionRequest): Promise<string> {
   const recording = toSamples(request.pcm, request.leadingSilenceSamples);
-  if (SPEECH_GATED_ENGINES.includes(request.engine) && !hasSpeech(request.addonPath, request.speechDetector, recording))
+  if (
+    request.pcm.byteLength >= 2 &&
+    SPEECH_GATED_ENGINES.includes(request.engine) &&
+    !hasSpeech(request.addonPath, request.speechDetector, recording)
+  )
     return "";
   const loaded = await recognizerFor(request);
   useLanguage(loaded, request.language);

@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { type AccountDeletionStatus, parseAccountDeletionStatus } from "@openbot/contracts/account-deletion";
 import { ACCOUNT_LIVE_PATH } from "@openbot/contracts/account-live";
 import { companySignInErrorKey } from "@openbot/contracts/company-sign-in";
 import { CREDIT_MEDIA_HOST_HEADER, CREDIT_MEDIA_HOST_TOKEN_HEADER } from "@openbot/contracts/credit-media";
@@ -56,12 +57,12 @@ import {
 } from "@openbot/contracts/owner-transfer";
 import {
   decodeIngressTickets,
-  decodeRemoteSession,
+  decodeRemoteSessionStart,
   decodeRemoteSessionTicket,
   type IngressHomeRequest,
   type IngressTicketRoute,
   type IngressTickets,
-  type RemoteSession,
+  type RemoteSessionStart,
   type RemoteSessionTicket,
 } from "@openbot/contracts/remote-control-plane";
 import { isBoolean, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
@@ -77,6 +78,7 @@ import {
 } from "@openbot/contracts/signal-protocol/ticket";
 import { WATCH_TICKET_AUDIENCE, type WatchTicketClaims } from "@openbot/contracts/signal-protocol/watch-relay";
 import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
+import { normalizeEmailAddress } from "@openbot/contracts/validation";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { AccountAccessTokens, isAccountAccessTokenExpired } from "@openbot/team-client/account-access-token";
@@ -186,6 +188,7 @@ const RESEND_FALLBACK_DELAY_MS = 60_000;
 const DEFINITIVE_EMAIL_CODE_REQUEST_FAILURES = new Set([
   "email_delivery_failed",
   "email_delivery_rate_limited",
+  "email_undeliverable",
   "idempotency_conflict",
   "idempotency_key_completed",
   "invalid_email",
@@ -215,6 +218,12 @@ export interface RemoteSignalHomeEntry {
   readonly url: string;
 }
 
+function decodeAccountDeletionStatus(value: unknown): AccountDeletionStatus {
+  const status = parseAccountDeletionStatus(value);
+  if (!status) throw new Error(sourceText("error.auth.invalidAccountDeletion"));
+  return status;
+}
+
 function decodeRemoteSignalHomes(value: unknown): RemoteSignalHomeEntry[] {
   const homes = decodeRecord(value, "Signal homes").homes;
   if (!Array.isArray(homes)) throw new Error("Invalid Signal homes.");
@@ -235,6 +244,18 @@ export type VerifiedRemoteSessionTicket = Pick<
   clientPublicKey: string;
 };
 
+function hostListing(value: unknown) {
+  return { hosts: decodeRemoteHosts(value), transfers: decodeListedOwnerTransfers(value) };
+}
+
+function liveHostListing(value: unknown): ReturnType<typeof hostListing> | null {
+  try {
+    return hostListing(value);
+  } catch {
+    return null;
+  }
+}
+
 export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
   readonly #options: Required<CentralAuthManagerOptions>;
   readonly #transport: Layer.Layer<CentralAuthTransport>;
@@ -247,6 +268,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
   readonly #accessTokens = new AccountAccessTokens();
   readonly #listedTransfers = new ListedOwnerTransfers();
   #listedTransfersToken: string | null = null;
+  #liveHostList: (() => Effect.Effect<unknown>) | null = null;
   #mobileConnectLink: StoredMobileConnectLink | null = null;
   #sessionWrites = Semaphore.makeUnsafe(1);
   #sessionAccountId: string | null = null;
@@ -624,6 +646,16 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
         { method: "DELETE" },
         () => undefined,
       );
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  readonly accountDeletion = Effect.fn("CentralAuth.accountDeletion")(
+    function* (
+      this: CentralAuthManager,
+      method: "GET" | "POST" | "DELETE",
+    ): Effect.fn.Return<AccountDeletionStatus, CentralAuthOperationError, CentralAuthTransport> {
+      return yield* this.#authorizedRequestEffect("/v1/me/deletion", { method }, decodeAccountDeletionStatus);
     },
     (operation) => this.#owned(operation),
   ).bind(this);
@@ -1229,11 +1261,16 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     function* (
       this: CentralAuthManager,
       hostId: string,
-    ): Effect.fn.Return<RemoteSession, CentralAuthOperationError, CentralAuthTransport> {
+      clientPublicKey: string | null = null,
+    ): Effect.fn.Return<RemoteSessionStart, CentralAuthOperationError, CentralAuthTransport> {
       return yield* this.#authorizedRequestEffect(
         "/v2/remote/sessions/",
-        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hostId }) },
-        decodeRemoteSession,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(clientPublicKey === null ? { hostId } : { hostId, clientPublicKey }),
+        },
+        decodeRemoteSessionStart,
       );
     },
     (operation) => this.#owned(operation),
@@ -1248,14 +1285,19 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     (operation) => this.#owned(operation),
   ).bind(this);
 
+  useLiveHostList(source: (() => Effect.Effect<unknown>) | null): void {
+    this.#liveHostList = source;
+  }
+
   readonly #listHostsEffect = Effect.fn("CentralAuth.listHosts")(function* (
     this: CentralAuthManager,
   ): Effect.fn.Return<RemoteHostSummary[], CentralAuthOperationError, CentralAuthTransport> {
     const sessionToken = this.#sessionToken;
-    const listed = yield* this.#authorizedRequestEffect("/v2/remote/hosts/", { method: "GET" }, (value) => ({
-      hosts: decodeRemoteHosts(value),
-      transfers: decodeListedOwnerTransfers(value),
-    }));
+    const liveHostList = this.#liveHostList;
+    const live = liveHostList ? yield* liveHostList() : null;
+    const listed =
+      (live === null ? null : liveHostListing(live)) ??
+      (yield* this.#authorizedRequestEffect("/v2/remote/hosts/", { method: "GET" }, hostListing));
     if (sessionToken !== null && sessionToken === this.#sessionToken) {
       this.#listedTransfersToken = sessionToken;
       if (this.#listedTransfers.record(listed.transfers)) this.emit("ownerTransfersListed");
@@ -3064,9 +3106,17 @@ class AuthApiError extends Schema.TaggedError<AuthApiError>()("AuthApiError", {
   message: Schema.String,
   retryAfterSeconds: Schema.optional(Schema.Number),
   reference: Schema.NullOr(Schema.String),
+  suggestion: Schema.optional(Schema.String),
 }) {
-  constructor(status: number, code: string, message: string, retryAfterSeconds?: number, reference?: string | null) {
-    super({ status, code, message, retryAfterSeconds, reference: reference ?? null });
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    retryAfterSeconds?: number,
+    reference?: string | null,
+    suggestion?: string,
+  ) {
+    super({ status, code, message, retryAfterSeconds, reference: reference ?? null, suggestion });
   }
 
   static readonly fromResponseEffect = Effect.fn("CentralAuth.decodeError")(function* (response: Response) {
@@ -3084,6 +3134,7 @@ class AuthApiError extends Schema.TaggedError<AuthApiError>()("AuthApiError", {
         value.error.message,
         retryAfterSeconds,
         safeReference(value.error.reference),
+        safeEmailSuggestion(value.error.suggestion),
       );
     }
     return new AuthApiError(
@@ -3141,11 +3192,16 @@ function centralAuthIssue(error: unknown, fallbackCode: string, fallbackMessage:
   return { code: fallbackCode, message: errorMessage(error, fallbackMessage) };
 }
 
+function safeEmailSuggestion(value: unknown): string | undefined {
+  return isString(value) ? (normalizeEmailAddress(value) ?? undefined) : undefined;
+}
+
 function authApiIssue(error: AuthApiError): CentralAuthIssue {
   const reference = error.reference ?? referenceFrom("auth", "http", error.status, error.code);
   return {
     code: error.code,
     message: error.message,
+    ...(error.suggestion === undefined ? {} : { suggestion: error.suggestion }),
     ...(error.retryAfterSeconds === undefined ? {} : { retryAfterSeconds: error.retryAfterSeconds }),
     ...(reference === null ? {} : { reference }),
   };

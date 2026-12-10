@@ -2,6 +2,7 @@ import type { AppTextKey } from "@openbot/i18n";
 
 const RESTART_REASON_LABELS: Record<string, AppTextKey> = {
   "agent-turn": "server.update.reason.agentTurn",
+  "background-work": "server.update.reason.agentTurn",
   "queued-delivery": "server.update.reason.queuedDelivery",
   "drain-task": "server.update.reason.drainTask",
   "routine-run": "server.update.reason.routineRun",

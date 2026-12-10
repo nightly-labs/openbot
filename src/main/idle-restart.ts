@@ -63,7 +63,6 @@ export class IdleRestart {
       if (status.phase !== "ready") throw new Error(sourceText("error.update.notReady"));
     }
     this.#ignoresOpenQuestions = options.ignoreOpenQuestions === true;
-    this.#hold();
     this.#log(`The user asked for a restart when idle (${target}).`);
     this.#publish({ target, waitingFor: [] });
     this.#schedule(0);
@@ -125,8 +124,6 @@ export class IdleRestart {
     const readiness = this.#describeReadiness();
     const { safeToRestart, reasons } = this.#ignoresOpenQuestions ? withoutOpenQuestions(readiness) : readiness;
     if (safeToRestart) return false;
-    if (reasons.every((reason) => reason === "open-question")) this.#release();
-    else this.#hold();
     const waitingFor = [...new Set(reasons)];
     if (waitingFor.join() !== status.waitingFor.join()) this.#publish({ ...status, waitingFor });
     this.#schedule(this.#pollMs);
@@ -185,7 +182,8 @@ export class IdleRestart {
   }
 
   #keepHold(): void {
-    if (this.#heldSince) this.#recordHold({ since: this.#heldSince, until: new Date() });
+    if (!this.#heldSince) return;
+    this.#recordHold({ since: this.#heldSince, until: new Date(), restart: this.#restarting || this.#handedOff });
   }
 
   #publish(status: IdleRestartStatus | null): void {

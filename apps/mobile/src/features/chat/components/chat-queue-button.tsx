@@ -11,13 +11,14 @@ import GitBranch from "lucide-react-native/icons/git-branch";
 import Pencil from "lucide-react-native/icons/pencil";
 import Trash2 from "lucide-react-native/icons/trash";
 import { memo, type ReactNode, useState } from "react";
-import { Alert, Pressable, View, type ViewStyle } from "react-native";
+import { Pressable, View, type ViewStyle } from "react-native";
 import Animated, { cubicBezier } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCSSVariable } from "uniwind";
 import { PLAN_LIMIT_RESET_FORMAT, planLimitResetDate } from "@/features/servers/model/plan-limits";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { type MobileText, useText } from "@/shared/lib/text";
 import { lineDirectionStyle, MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import type { QueuedUpload } from "../context/queued-messages-context";
@@ -130,9 +131,11 @@ function ChatQueueCard({
     ? t("mobile.chat.queue.providerRestart", { provider: providerDisplayName(queue.restartingProvider) })
     : queue.signInProvider
       ? t("mobile.chat.queue.signIn", { provider: providerDisplayName(queue.signInProvider) })
-      : queue.usageLimit
-        ? usageLimitLabel(queue.usageLimit, text)
-        : null;
+      : queue.compacting
+        ? t("mobile.chat.context.labelCompacting")
+        : queue.usageLimit
+          ? usageLimitLabel(queue.usageLimit, text)
+          : null;
   const more = rest > 0 || waiting || holdLabel !== null;
   const moreLabel =
     holdLabel ??
@@ -241,7 +244,7 @@ function ChatQueueCard({
             accessibilityLabel={t("mobile.chat.queue.deleteNext")}
             disabled={locked}
             onPress={() =>
-              Alert.alert(t("mobile.chat.queue.deleteTitle"), t("mobile.chat.queue.deleteMessage"), [
+              showConfirmSheet(t("mobile.chat.queue.deleteTitle"), t("mobile.chat.queue.deleteMessage"), [
                 { text: t("mobile.chat.queue.keep"), style: "cancel" },
                 { text: t("common.delete"), style: "destructive", onPress: () => next && finish(queue.remove(next)) },
               ])

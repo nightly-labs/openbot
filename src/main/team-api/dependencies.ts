@@ -65,6 +65,7 @@ import type { ChannelFolders } from "../channel-folders";
 import type { ClaudeCompactWindowControl } from "../claude-compact-window-preference-store";
 import type { ClaudeUserSetupControl } from "../claude-user-setup-preference-store";
 import type { ClientBrowserHub } from "../client-browser-hub";
+import type { ContextCompactionSizesControl } from "../context-compaction-sizes-preference-store";
 import type { CustomAgentChanges } from "../custom-agent-changes";
 import type { PeerCustomProviderChanges } from "../custom-provider-changes";
 import type { DashboardService } from "../dashboard-service";
@@ -111,6 +112,7 @@ import type { RemoteWorkflowError } from "../remote-service-effects";
 import type { RequestedUpdate } from "../requested-update";
 import type { ServerAuditStore } from "../server-audit-store";
 import type { ServerPersonalityPreferenceStore } from "../server-personality-preference-store";
+import type { ServerSharedInstructionsPreferenceStore } from "../server-shared-instructions-preference-store";
 import type { ServerTimezonePreferenceStore } from "../server-timezone-preference-store";
 import type { SignInRelayHost } from "../sign-in-relay-host";
 import type { SkillLearningPreferenceStore } from "../skill-learning-preference-store";
@@ -130,6 +132,7 @@ type TeamApiAgentMethods = Pick<
   | "getUsage"
   | "getAnalytics"
   | "getHostAnalytics"
+  | "getServerRecap"
   | "listModels"
   | "listAgents"
   | "sidebarChatIds"
@@ -200,6 +203,7 @@ type TeamApiAgentMethods = Pick<
   | "editQueuedMessage"
   | "reorderQueue"
   | "interrupt"
+  | "retryTurn"
   | "clearAgentContext"
   | "deleteAgentHistory"
   | "clearChannelContext"
@@ -284,6 +288,10 @@ export interface TeamApiConnectors {
     | "setWhatsAppWorkingMessage"
     | "setWhatsAppStatusReactions"
     | "setWhatsAppSenderReadOnly"
+    | "setWhatsAppGroupEveryMessage"
+    | "whatsappAgentOverview"
+    | "connectWhatsAppAgent"
+    | "disconnectWhatsAppAgent"
   >;
 }
 
@@ -373,11 +381,13 @@ export interface TeamApiSidebarPins {
     memberId: string,
     items: SidebarPin[],
     hidden: ReadonlySet<string>,
+    folderItems?: SidebarPin[],
   ): Effect.Effect<SidebarPinsSnapshot, PreferenceFileFailure>;
   seed(
     memberId: string,
     items: SidebarPin[],
     hidden: ReadonlySet<string>,
+    folderItems?: SidebarPin[],
   ): Effect.Effect<SidebarPinsSnapshot, PreferenceFileFailure>;
   subscribe(listener: (memberId: string) => void): () => void;
 }
@@ -538,6 +548,7 @@ export interface TeamApiAdmin {
   turnLimits?: Pick<HostTurnLimitsPreferenceStore, "get" | "set">;
   agentLimit?: Pick<HostAgentLimitSetting, "get" | "set">;
   personality?: Pick<ServerPersonalityPreferenceStore, "get" | "set">;
+  sharedInstructions?: Pick<ServerSharedInstructionsPreferenceStore, "get" | "set">;
   hostKey?: { rotate(): Effect.Effect<{ publicKey: string }, RemoteWorkflowError> };
   localServers?: {
     list(): Effect.Effect<TeamApiLocalServerList, RemoteWorkflowError>;
@@ -555,6 +566,7 @@ export interface TeamApiAdmin {
   mediaApprovalCredits?: MediaApprovalCreditsControl;
   creditAsks?: Pick<CreditAsksControl, "setMuted" | "mutedFor">;
   claudeCompactWindow?: ClaudeCompactWindowControl;
+  contextCompactionSizes?: Pick<ContextCompactionSizesControl, "get" | "set">;
   providerEnvironment?: Pick<ProviderEnvironmentControl, "get" | "set">;
   providerDetection?: {
     detection: Pick<ProviderDetection, "scanModelServers" | "scanAgents" | "discoverModels">;
@@ -716,7 +728,7 @@ export interface TeamApiVoiceTranscription {
 
 export type TeamApiClientBrowser = Pick<
   ClientBrowserHub,
-  "setPresence" | "resolve" | "sessionEnded" | "subscribe" | "shares"
+  "setPresence" | "resolve" | "sessionEnded" | "connectionLost" | "connectionBack" | "subscribe" | "shares"
 >;
 
 export interface TeamApiWatchRelay {
@@ -788,6 +800,7 @@ export interface TeamApiOptions {
   browserView?: TeamApiBrowserView | undefined;
   remoteScreen?: TeamApiRemoteScreen | undefined;
   remoteControlAccess?: (() => RemoteControlAccess) | undefined;
+  localReaderId?: (() => string) | undefined;
   redeemCentralTicket?: (
     ticket: string,
     serverId: string,
