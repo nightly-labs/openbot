@@ -125,6 +125,7 @@ export const messages = {
   "error.backend.channelLeadBlocked": "ผู้ให้บริการของหัวหน้าช่องบล็อกคำขอนี้ เปลี่ยนคำขอ หรือเลือกสมาชิก",
   "error.backend.channelLeadNoAnswer": "โมเดลของหัวหน้าช่องไม่ได้ให้คำตอบ ลองอีกครั้ง หรือเลือกสมาชิก",
   "error.backend.channelLeadProviderError": "ผู้ให้บริการของหัวหน้าช่องเกิดข้อผิดพลาด ลองอีกครั้งในอีกไม่กี่นาที หรือเลือกสมาชิก",
+  "error.backend.channelLeadNotStarted": "โมเดลของหัวหน้าช่องไม่เริ่มทำงานทันเวลา ลองอีกครั้ง หรือเลือกสมาชิก",
   "error.backend.channelLeadStopped": "โมเดลของหัวหน้าช่องหยุดก่อนตอบ ลองอีกครั้ง หรือเลือกสมาชิก",
   "error.backend.channelRequestMemberRequired": "เลือกสมาชิกสำหรับคำขอนี้",
   "error.backend.channelDeliveryNotCreated": "ไม่ได้สร้างการส่งในช่อง",

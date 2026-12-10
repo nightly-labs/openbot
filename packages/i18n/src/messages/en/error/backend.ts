@@ -145,6 +145,7 @@ export const messages = defineMessages("error.backend", {
   "error.backend.channelLeadNoAnswer": "The lead's model gave no answer. Try again, or choose a member.",
   "error.backend.channelLeadProviderError":
     "The lead's provider had an error. Try again in a few minutes, or choose a member.",
+  "error.backend.channelLeadNotStarted": "The lead's model did not start in time. Try again, or choose a member.",
   "error.backend.channelLeadStopped": "The lead's model stopped before it answered. Try again, or choose a member.",
   "error.backend.channelRequestMemberRequired": "Choose a member for this request.",
   "error.backend.channelDeliveryNotCreated": "Channel delivery was not created.",

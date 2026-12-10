@@ -160,6 +160,8 @@ export const messages = {
     "El modelo del coordinador no dio ninguna respuesta. Inténtalo de nuevo o elige un miembro.",
   "error.backend.channelLeadProviderError":
     "El proveedor del coordinador tuvo un error. Inténtalo de nuevo en unos minutos o elige un miembro.",
+  "error.backend.channelLeadNotStarted":
+    "El modelo del coordinador no se inició a tiempo. Inténtalo de nuevo o elige un miembro.",
   "error.backend.channelLeadStopped":
     "El modelo del coordinador se detuvo antes de responder. Inténtalo de nuevo o elige un miembro.",
   "error.backend.channelRequestMemberRequired": "Elige un miembro para esta solicitud.",

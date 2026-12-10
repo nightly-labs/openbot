@@ -160,6 +160,8 @@ export const messages = {
     "チャンネルリードのモデルから回答がありませんでした。もう一度お試しいただくか、メンバーを選択してください。",
   "error.backend.channelLeadProviderError":
     "チャンネルリードのプロバイダーでエラーが発生しました。数分後にもう一度お試しいただくか、メンバーを選択してください。",
+  "error.backend.channelLeadNotStarted":
+    "チャンネルリードのモデルが時間内に起動しませんでした。もう一度お試しいただくか、メンバーを選択してください。",
   "error.backend.channelLeadStopped":
     "チャンネルリードのモデルが回答する前に停止しました。もう一度お試しいただくか、メンバーを選択してください。",
   "error.backend.channelRequestMemberRequired": "この依頼のメンバーを選択してください。",

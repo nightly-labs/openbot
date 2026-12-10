@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -31,6 +31,17 @@ if (process.argv.includes("--version")) {
   process.stdout.write("codex-cli 0.160.1\\n");
   process.exit(0);
 }
+const fs = require("node:fs");
+const path = require("node:path");
+const modelsFile = path.join(__dirname, "started-models");
+let profileClient = false;
+const hangs = (name) => {
+  const file = path.join(__dirname, name);
+  const left = fs.existsSync(file) ? Number(fs.readFileSync(file, "utf8")) : 0;
+  if (left <= 0) return false;
+  fs.writeFileSync(file, String(left - 1));
+  return true;
+};
 const config = { config: { mcp_servers: {} }, layers: [] };
 let buffer = "";
 let threads = 0;
@@ -67,14 +78,21 @@ const turnStart = (message) => {
 const answer = (message) => {
   const params = message.params || {};
   switch (message.method) {
-    case "initialize": return write({ id: message.id, result: {} });
+    case "initialize":
+      profileClient = (params.clientInfo || {}).name === "openbot-profile";
+      if (profileClient && hangs("hang-profile-starts")) return;
+      return write({ id: message.id, result: {} });
     case "account/read": return write({ id: message.id, result: { account: { type: "chatgpt", email: "codex@example.com" } } });
     case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null } });
-    case "model/list": return write({ id: message.id, result: { data: [{ model: "gpt-5.5", displayName: "Primary" }] } });
+    case "model/list": return write({ id: message.id, result: { data: [{ model: "gpt-5.5", displayName: "Primary" }, { model: "gpt-5.4", displayName: "Backup" }] } });
     case "plugin/list": return write({ id: message.id, result: { marketplaces: [] } });
-    case "config/read": return write({ id: message.id, result: config });
+    case "config/read":
+      if (profileClient && hangs("hang-profile-config")) return;
+      return write({ id: message.id, result: config });
     case "config/batchWrite": return write({ id: message.id, result: {} });
-    case "thread/start": return write({ id: message.id, result: { thread: { id: "thread-" + process.pid + "-" + (++threads), turns: [] } } });
+    case "thread/start":
+      fs.appendFileSync(modelsFile, String(params.model) + "\\n");
+      return write({ id: message.id, result: { thread: { id: "thread-" + process.pid + "-" + (++threads), turns: [] } } });
     case "thread/resume": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "thread/unsubscribe": return write({ id: message.id, result: { status: "Unsubscribed" } });
     case "thread/turns/list":
@@ -163,6 +181,7 @@ const agents = new AgentService({
   browser,
   preferredProvider: "codex",
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
+  requestTimeoutMs: 5_000,
 });
 
 async function createAgent(name: string) {
@@ -182,7 +201,13 @@ async function createAgent(name: string) {
   return agent;
 }
 
-async function route(name: string, text: string, leadId: string, memberId: string): Promise<CaseResult> {
+async function route(
+  name: string,
+  text: string,
+  leadId: string,
+  memberId: string,
+  until: (task: { state: string; ownerAgentId: string | null }) => boolean = (task) => task.state === "paused",
+): Promise<CaseResult> {
   const person = { id: "local", name: "Alex" };
   const channelId = randomUUID();
   await runCauseEffect(
@@ -216,8 +241,8 @@ async function route(name: string, text: string, leadId: string, memberId: strin
       person,
     ),
   );
-  const task = await waitFor(`the ${name} request to stop`, () =>
-    agents.channels.store.tasks(channelId).find((item) => item.parentTaskId === null && item.state === "paused"),
+  const task = await waitFor(`the ${name} request to settle`, () =>
+    agents.channels.store.tasks(channelId).find((item) => item.parentTaskId === null && until(item)),
   );
   const result: CaseResult = {
     name,
@@ -279,6 +304,15 @@ const CASES = [
   { name: "unknown cause", text: "ROUTE-FAIL cause:unknown", shown: sourceText("error.backend.channelLeadFailed") },
 ] as const;
 
+const START_CASES = [
+  { name: "start timeout, no backup", step: "starts", hangs: 1, backup: false, routed: false },
+  { name: "start timeout, backup starts", step: "starts", hangs: 1, backup: true, routed: true },
+  { name: "start timeout, backup times out too", step: "starts", hangs: 2, backup: true, routed: false },
+  { name: "config read timeout, backup starts", step: "config", hangs: 1, backup: true, routed: true },
+] as const;
+
+const startedModels = () => readFileSync(join(root, "started-models"), "utf8").split("\n").filter(Boolean);
+
 try {
   await runCauseEffect(agents.initialize());
   const lead = await createAgent("Lead");
@@ -288,6 +322,39 @@ try {
     assert.equal(result.ownerAgentId, null, `${item.name}: the request has no owner.`);
     assert.equal(result.error, item.shown, `${item.name}: the stopped request shows its reason.`);
     assert.deepEqual(result.coordinatorMessages, [item.shown], `${item.name}: the Coordinator posts the reason.`);
+  }
+  const notStarted = sourceText("error.backend.channelLeadNotStarted");
+  const leadModel = store.get(lead.id)?.model;
+  for (const item of START_CASES) {
+    if (item.backup)
+      await runCauseEffect(
+        agents.updateAgent({
+          agentId: lead.id,
+          backupModels: { automatic: true, order: [{ provider: "codex", model: "gpt-5.4" }] },
+        }),
+      );
+    const hangFile = join(root, `hang-profile-${item.step}`);
+    writeFileSync(hangFile, String(item.hangs));
+    const modelsBefore = startedModels().length;
+    const result = await route(
+      item.name,
+      "Please check the plan.",
+      lead.id,
+      writer.id,
+      item.routed ? (task) => task.ownerAgentId !== null : undefined,
+    );
+    assert.equal(readFileSync(hangFile, "utf8"), "0", `${item.name}: each routing start timed out as planned.`);
+    assert.equal(store.get(lead.id)?.model, leadModel, `${item.name}: the lead keeps its own model.`);
+    const backupStarted = startedModels().slice(modelsBefore).includes("gpt-5.4");
+    assert.equal(backupStarted, item.routed, `${item.name}: the backup model ran the routing turn.`);
+    if (item.routed) {
+      assert.equal(result.ownerAgentId, lead.id, `${item.name}: the request is routed.`);
+      assert.deepEqual(result.coordinatorMessages, [], `${item.name}: the Coordinator posts no error.`);
+    } else {
+      assert.equal(result.ownerAgentId, null, `${item.name}: the request has no owner.`);
+      assert.equal(result.error, notStarted, `${item.name}: the stopped request says that the model did not start.`);
+      assert.deepEqual(result.coordinatorMessages, [notStarted], `${item.name}: the Coordinator posts the reason.`);
+    }
   }
   report.passed = true;
 } catch (error) {

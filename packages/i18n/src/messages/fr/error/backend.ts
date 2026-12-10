@@ -161,6 +161,8 @@ export const messages = {
     "Le modèle du responsable n'a donné aucune réponse. Réessayez ou choisissez un membre.",
   "error.backend.channelLeadProviderError":
     "Le fournisseur du responsable a rencontré une erreur. Réessayez dans quelques minutes ou choisissez un membre.",
+  "error.backend.channelLeadNotStarted":
+    "Le modèle du responsable n'a pas démarré à temps. Réessayez ou choisissez un membre.",
   "error.backend.channelLeadStopped":
     "Le modèle du responsable s'est arrêté avant de répondre. Réessayez ou choisissez un membre.",
   "error.backend.channelRequestMemberRequired": "Choisissez un membre pour cette demande.",

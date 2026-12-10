@@ -135,6 +135,7 @@ export const messages = {
   "error.backend.channelLeadNoAnswer": "המודל של מוביל הערוץ לא נתן תשובה. יש לנסות שוב, או לבחור חבר.",
   "error.backend.channelLeadProviderError":
     "אירעה שגיאה אצל הספק של מוביל הערוץ. יש לנסות שוב בעוד כמה דקות, או לבחור חבר.",
+  "error.backend.channelLeadNotStarted": "המודל של מוביל הערוץ לא התחיל בזמן. יש לנסות שוב, או לבחור חבר.",
   "error.backend.channelLeadStopped": "המודל של מוביל הערוץ נעצר לפני שענה. יש לנסות שוב, או לבחור חבר.",
   "error.backend.channelRequestMemberRequired": "יש לבחור חבר לבקשה הזו.",
   "error.backend.channelDeliveryNotCreated": "מסירת הערוץ לא נוצרה.",

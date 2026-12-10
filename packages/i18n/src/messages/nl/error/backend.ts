@@ -158,6 +158,8 @@ export const messages = {
     "Het model van de kanaalleider gaf geen antwoord. Probeer het opnieuw, of kies een lid.",
   "error.backend.channelLeadProviderError":
     "De provider van de kanaalleider had een fout. Probeer het over een paar minuten opnieuw, of kies een lid.",
+  "error.backend.channelLeadNotStarted":
+    "Het model van de kanaalleider startte niet op tijd. Probeer het opnieuw, of kies een lid.",
   "error.backend.channelLeadStopped":
     "Het model van de kanaalleider stopte voordat het antwoordde. Probeer het opnieuw, of kies een lid.",
   "error.backend.channelRequestMemberRequired": "Kies een lid voor dit verzoek.",

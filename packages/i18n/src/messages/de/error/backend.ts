@@ -163,6 +163,8 @@ export const messages = {
     "Das Modell der Kanalleitung hat keine Antwort gegeben. Versuche es erneut, oder wähle ein Mitglied.",
   "error.backend.channelLeadProviderError":
     "Beim Anbieter der Kanalleitung ist ein Fehler aufgetreten. Versuche es in ein paar Minuten erneut, oder wähle ein Mitglied.",
+  "error.backend.channelLeadNotStarted":
+    "Das Modell der Kanalleitung ist nicht rechtzeitig gestartet. Versuche es erneut, oder wähle ein Mitglied.",
   "error.backend.channelLeadStopped":
     "Das Modell der Kanalleitung wurde vor seiner Antwort beendet. Versuche es erneut, oder wähle ein Mitglied.",
   "error.backend.channelRequestMemberRequired": "Wähle ein Mitglied für diese Anfrage.",
