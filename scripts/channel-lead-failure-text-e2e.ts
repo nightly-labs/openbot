@@ -33,12 +33,13 @@ if (process.argv.includes("--version")) {
 }
 const fs = require("node:fs");
 const path = require("node:path");
-const hangFile = path.join(__dirname, "hang-profile-starts");
 const modelsFile = path.join(__dirname, "started-models");
-const hangsProfileStart = () => {
-  const left = fs.existsSync(hangFile) ? Number(fs.readFileSync(hangFile, "utf8")) : 0;
+let profileClient = false;
+const hangs = (name) => {
+  const file = path.join(__dirname, name);
+  const left = fs.existsSync(file) ? Number(fs.readFileSync(file, "utf8")) : 0;
   if (left <= 0) return false;
-  fs.writeFileSync(hangFile, String(left - 1));
+  fs.writeFileSync(file, String(left - 1));
   return true;
 };
 const config = { config: { mcp_servers: {} }, layers: [] };
@@ -78,13 +79,16 @@ const answer = (message) => {
   const params = message.params || {};
   switch (message.method) {
     case "initialize":
-      if ((params.clientInfo || {}).name === "openbot-profile" && hangsProfileStart()) return;
+      profileClient = (params.clientInfo || {}).name === "openbot-profile";
+      if (profileClient && hangs("hang-profile-starts")) return;
       return write({ id: message.id, result: {} });
     case "account/read": return write({ id: message.id, result: { account: { type: "chatgpt", email: "codex@example.com" } } });
     case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null } });
     case "model/list": return write({ id: message.id, result: { data: [{ model: "gpt-5.5", displayName: "Primary" }, { model: "gpt-5.4", displayName: "Backup" }] } });
     case "plugin/list": return write({ id: message.id, result: { marketplaces: [] } });
-    case "config/read": return write({ id: message.id, result: config });
+    case "config/read":
+      if (profileClient && hangs("hang-profile-config")) return;
+      return write({ id: message.id, result: config });
     case "config/batchWrite": return write({ id: message.id, result: {} });
     case "thread/start":
       fs.appendFileSync(modelsFile, String(params.model) + "\\n");
@@ -301,12 +305,12 @@ const CASES = [
 ] as const;
 
 const START_CASES = [
-  { name: "start timeout, no backup", hangs: 1, backup: false, routed: false },
-  { name: "start timeout, backup starts", hangs: 1, backup: true, routed: true },
-  { name: "start timeout, backup times out too", hangs: 2, backup: true, routed: false },
+  { name: "start timeout, no backup", step: "starts", hangs: 1, backup: false, routed: false },
+  { name: "start timeout, backup starts", step: "starts", hangs: 1, backup: true, routed: true },
+  { name: "start timeout, backup times out too", step: "starts", hangs: 2, backup: true, routed: false },
+  { name: "config read timeout, backup starts", step: "config", hangs: 1, backup: true, routed: true },
 ] as const;
 
-const hangFile = join(root, "hang-profile-starts");
 const startedModels = () => readFileSync(join(root, "started-models"), "utf8").split("\n").filter(Boolean);
 
 try {
@@ -329,6 +333,7 @@ try {
           backupModels: { automatic: true, order: [{ provider: "codex", model: "gpt-5.4" }] },
         }),
       );
+    const hangFile = join(root, `hang-profile-${item.step}`);
     writeFileSync(hangFile, String(item.hangs));
     const modelsBefore = startedModels().length;
     const result = await route(
