@@ -26,6 +26,8 @@ const PROMPTED = "prompted@example.com";
 const CLAUDE_ONLY = "claude-only@example.com";
 const ARGON_ONLY = "argon-only@example.com";
 const UNVERIFIED = "unverified@example.com";
+const LOCATION = "location@example.com";
+const QUOTA_DOWN = "quota-down@example.com";
 const VERIFY_LINK_TOKEN = "fake-one-time-token";
 const USAGE_COMMAND = "usage-command@example.com";
 const SAVED_KEY = "fake-gemini-key";
@@ -200,6 +202,12 @@ if (process.argv[2] === "-p" || process.argv[2] === "usage") {
     process.stderr.write("https://accounts.google.com/v3/signin/continue?plt=${VERIFY_LINK_TOKEN}" + NL);
     if (command) process.exit(1);
     setInterval(() => {}, 1000);
+  } else if (answer === "location") {
+    process.stderr.write(
+      "Error: Eligibility check failed: Your current account is not eligible for Antigravity, " +
+        "because it is not currently available in your location." + NL,
+    );
+    process.exit(1);
   } else if (command && (answer === undefined || answer === "signin")) {
     process.stderr.write("Error: Please sign in to view account usage. Launch the CLI without arguments to sign in." + NL);
     process.exit(1);
@@ -292,6 +300,8 @@ interface Report {
   prompted?: UsageCase & { later: UsageCase };
   unverified?: UsageCase & { logged: boolean };
   unverifiedOldCli?: UsageCase;
+  locationRefusal?: UsageCase;
+  quotaSummaryDown?: UsageCase;
   signedOutCommand?: UsageCase;
 }
 
@@ -315,6 +325,8 @@ await writeFile(
     [SIGNED_OUT]: "signin",
     [PROMPTED]: "prompt",
     [UNVERIFIED]: "verify",
+    [LOCATION]: "location",
+    [QUOTA_DOWN]: "location",
     [USAGE_COMMAND]: RECORDED_USAGE_COMMAND_1_5_22,
   }),
 );
@@ -629,6 +641,63 @@ try {
   assertNoReading(report.unverifiedOldCli, 1);
   assert.equal(report.unverifiedOldCli.readings[0]?.failedReason, "accountVerification");
   assert.ok(report.unverifiedOldCli.elapsedMs < 10_000, "a verification prompt stops /usage at once");
+
+  const originalFetch = globalThis.fetch;
+  const quotaSummary = JSON.stringify({
+    groups: [
+      {
+        displayName: "Gemini Models",
+        buckets: [
+          { bucketId: "gemini-weekly", remainingFraction: 0.25, resetTime: WEEK_RESET },
+          { bucketId: "gemini-5h", remainingFraction: 1, resetTime: FIVE_HOUR_RESET },
+        ],
+      },
+    ],
+  });
+  const quotaFetch = (status: number) => {
+    let requests = 0;
+    const mocked = async (input: string | URL | Request, init?: Parameters<typeof originalFetch>[1]) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (!url.includes("retrieveUserQuotaSummary")) return originalFetch(input, init);
+      requests += 1;
+      const headers = new Headers(init?.headers);
+      assert.equal(headers.get("authorization"), "Bearer fake");
+      assert.equal(init?.method, "POST");
+      assert.equal(init?.body, "{}");
+      return new Response(status === 200 ? quotaSummary : "", { status });
+    };
+    globalThis.fetch = Object.assign(mocked, { preconnect: originalFetch.preconnect });
+    return () => requests;
+  };
+  process.env.GEMINI_HOME = (await signedInHome("location-gemini", LOCATION)).home;
+  const locationRequests = quotaFetch(200);
+  try {
+    report.locationRefusal = await readUsage(commandCli, "eligibility refusal still has a quota summary", [null]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(locationRequests(), 1, "an eligibility refusal reads the quota summary once");
+  assert.equal(report.locationRefusal.readings[0]?.failed, undefined, "the quota summary is a successful read");
+  assert.deepEqual(
+    report.locationRefusal.readings[0]?.rateLimits,
+    {
+      limitId: "antigravity",
+      primary: { usedPercent: 0, windowDurationMins: 300, resetsAt: at(FIVE_HOUR_RESET) },
+      secondary: { usedPercent: 75, windowDurationMins: 10_080, resetsAt: at(WEEK_RESET) },
+    },
+    "the quota summary keeps the 5-hour and weekly Gemini rings",
+  );
+
+  process.env.GEMINI_HOME = (await signedInHome("quota-down-gemini", QUOTA_DOWN)).home;
+  const downRequests = quotaFetch(401);
+  try {
+    report.quotaSummaryDown = await readUsage(commandCli, "eligibility refusal with no quota summary", [null]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(downRequests(), 1, "a refused quota summary is still attempted once");
+  assert.equal(report.quotaSummaryDown.readings[0]?.failedReason, "other");
+  assert.notEqual(report.quotaSummaryDown.readings[0]?.failedReason, "accountVerification");
 
   process.env.GEMINI_HOME = (await signedInHome("signed-out-command-gemini", SIGNED_OUT)).home;
   report.signedOutCommand = await readUsage(commandCli, "signed out, CLI 1.5.22", [null]);
