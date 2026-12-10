@@ -311,6 +311,8 @@ export const messages = {
     "OpenBot ไม่สามารถเริ่มเซิร์ฟเวอร์ MCP {name} ได้ เพราะไม่ได้ติดตั้งโปรแกรมของเซิร์ฟเวอร์บนคอมพิวเตอร์ที่รัน OpenBot ติดตั้งแอปที่ให้ {name} บนคอมพิวเตอร์เครื่องนั้น หรือปิด {name} ใน มาร์เก็ตเพลส, แอป",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} ใช้เซิร์ฟเวอร์ MCP {name} ไม่ได้ เพราะเครื่องมือ {tool} มีรูปแบบอินพุตที่ {provider} ไม่รองรับ เอเจนต์ {provider} ทำงานโดยไม่มี {name} เอเจนต์ที่ใช้ผู้ให้บริการอื่นยังใช้ได้",
+  "error.backend.mcpServerToolCheckPending":
+    "เอเจนต์ของ {provider} ไม่ใช้เซิร์ฟเวอร์ MCP {name} ในแชทนี้ เพราะ {name} ไม่ได้ส่งรายการเครื่องมือมาทันเวลา แชทถัดไปใช้ {name} ได้เมื่อ OpenBot ตรวจเครื่องมือของมันแล้ว",
   "error.backend.mcpServerStartAbandoned":
     "{provider} หยุดรอก่อนที่เซิร์ฟเวอร์จะเริ่ม เอเจนต์ของผู้ให้บริการนี้จึงไม่ได้รับเครื่องมือของเซิร์ฟเวอร์นี้",
   "error.backend.mcpServerStoppedDuringCall": "เซิร์ฟเวอร์ MCP หยุดก่อนตอบการเรียกนี้",
