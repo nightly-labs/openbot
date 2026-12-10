@@ -204,6 +204,7 @@ let level: HostMemoryLevel = "ok";
 const listeners = new Set<() => void>();
 const memory: HostMemory = {
   level: () => level,
+  recentShortage: () => false,
   turnLimit: () => 8,
   reserveTurn: () => () => {},
   subscribe: (listener) => {
