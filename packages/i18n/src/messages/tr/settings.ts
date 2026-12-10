@@ -863,6 +863,11 @@ export const messages = {
     "Herhangi bir ajanla sesli konuşmalar, Codex oturumunla OpenAI canlı sesini kullanır. Sesin, isteklerin ve ajanın yanıtları OpenAI'ye gider.",
   "settings.voice.speech.codexLive.serverDescription":
     "Herhangi bir ajanla sesli konuşmalar, sunucunun Codex oturumuyla OpenAI canlı sesini kullanır. Sesin, isteklerin ve ajanın yanıtları OpenAI'ye gider.",
+  "settings.voice.geminiLive.title": "Gemini canlı ses",
+  "settings.voice.geminiLive.description":
+    "Herhangi bir ajanla sesli konuşmalar, Gemini API anahtarınla Gemini 4 Live'ı kullanır. Sesin, isteklerin ve ajanın yanıtları Google'a gider.",
+  "settings.voice.geminiLive.serverDescription":
+    "Herhangi bir ajanla sesli konuşmalar, sunucunun Gemini API anahtarıyla Gemini 4 Live'ı kullanır. Sesin, isteklerin ve ajanın yanıtları Google'a gider.",
   "settings.voice.speech.speed.title": "Hız",
   "settings.voice.speech.voice.title": "Ses",
   "settings.voice.speech.voice.description":

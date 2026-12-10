@@ -116,6 +116,7 @@ import {
 import { TEAM_MEMBER_LEAVE_CAPABILITY, type TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
 import { EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
 import { FOCUS_USE_CAPABILITY, FOCUS_USE_ROUTES } from "@openbot/contracts/team-protocol/focus-use-v1";
+import type { GeminiLiveVoiceEvent } from "@openbot/contracts/team-protocol/gemini-live-voice-v1";
 import type { HostAppearanceEvent, ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import type { HostRestartEvent } from "@openbot/contracts/team-protocol/host-update-v1";
 import { INSTANCE_TRANSFER_CHUNKS_ROUTES } from "@openbot/contracts/team-protocol/instance-transfer-chunks-v1";
@@ -250,6 +251,7 @@ interface RemoteServerEvents {
   directTyping: [serverId: string, event: DirectTypingRealtimeEvent];
   machineAlert: [serverId: string, event: MachineAlertEvent];
   liveVoice: [serverId: string, event: LiveVoiceEvent];
+  geminiLive: [serverId: string, event: GeminiLiveVoiceEvent];
   syncChanged: [serverId: string, name: string];
   remoteChatContent: [serverId: string, enabled: boolean];
   attachmentDownload: [progress: AttachmentDownloadProgress];
@@ -537,6 +539,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       onRemoteChatContent: (serverId, enabled) => this.emit("remoteChatContent", serverId, enabled),
       onMachineAlert: (serverId, event) => this.emit("machineAlert", serverId, event),
       onLiveVoice: (serverId, event) => this.emit("liveVoice", serverId, event),
+      onGeminiLive: (serverId, event) => this.emit("geminiLive", serverId, event),
       onOffline: (serverId) => this.#presence.markOffline(serverId),
       onChanged: () => this.#emitChanged(),
       onEventsOpen: (serverId) => this.#syncOnline(serverId),
@@ -3109,6 +3112,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     else if (event.type === "remote-chat-content") this.emit("remoteChatContent", serverId, event.enabled);
     else if (event.type === "machine-alert") this.emit("machineAlert", serverId, event);
     else if (event.type === "live-voice") this.emit("liveVoice", serverId, event);
+    else if (event.type === "gemini-live-voice") this.emit("geminiLive", serverId, event);
     else if (event.type === "client-browser-command") return;
     else this.#background(this.#owned(this.#refresh.forward(serverId, event)));
   }

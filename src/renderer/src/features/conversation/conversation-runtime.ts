@@ -28,6 +28,7 @@ import type { AgentMemoriesApi } from "./memories-port";
 import type { EventRoutinesApi } from "./routine-webhooks-api";
 import type { AgentRoutinesApi, RoutineResultsCalls } from "./routines-port";
 import type { CodexLivePort } from "./stores/codex-live-conversation-store";
+import type { GeminiLivePort } from "./stores/gemini-live-conversation-store";
 
 export interface ConversationRuntime {
   agent: Pick<
@@ -97,6 +98,7 @@ export interface ConversationRuntime {
   sideQuestionThreads?: boolean | undefined;
   dictation?: boolean | undefined;
   liveVoice?: CodexLivePort | undefined;
+  geminiLive?: GeminiLivePort | undefined;
   skillCatalog?: SkillCatalogCalls | undefined;
   withdrawFeedback?: ((input: { agentId: string; messageId: string }) => Promise<WithdrawFeedbackResult>) | undefined;
   nearWallet?: NearWalletDesktopApi | undefined;

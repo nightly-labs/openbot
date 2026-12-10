@@ -1026,6 +1026,7 @@ function ServerSettings() {
           hostUpdate={{}}
           hostTimezone={{}}
           hostVoiceModel={{}}
+          geminiLiveKey={{}}
           hostSignalHome={{}}
           hostTurnLimits={{}}
           hostAgentLimit={{}}

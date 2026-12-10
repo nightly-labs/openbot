@@ -801,6 +801,11 @@ export const messages = {
     "與任何智慧體的語音對話都會透過你的 Codex 登入使用 OpenAI 即時語音。你的語音、你的請求和智慧體的回覆會發送給 OpenAI。",
   "settings.voice.speech.codexLive.serverDescription":
     "與任何智慧體的語音對話都會透過伺服器的 Codex 登入使用 OpenAI 即時語音。你的語音、你的請求和智慧體的回覆會發送給 OpenAI。",
+  "settings.voice.geminiLive.title": "Gemini 即時語音",
+  "settings.voice.geminiLive.description":
+    "與任何助手的語音對話都會透過你的 Gemini API 金鑰使用 Gemini 4 Live。你的語音、你的請求和助手的回覆會發送給 Google。",
+  "settings.voice.geminiLive.serverDescription":
+    "與任何助手的語音對話都會透過伺服器的 Gemini API 金鑰使用 Gemini 4 Live。你的語音、你的請求和助手的回覆會發送給 Google。",
   "settings.voice.speech.speed.title": "語速",
   "settings.voice.speech.voice.title": "聲音",
   "settings.voice.speech.voice.description": "從下一次語音對話開始生效。有自己聲音的智慧體保留其聲音。",
