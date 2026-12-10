@@ -540,6 +540,11 @@ export class MessagingService {
     return this.#whatsapp?.postsStatus(connectionId, target.platformChannelId) === false;
   }
 
+  #withoutNotice(connectionId: string, target: MessageTarget): boolean {
+    if (this.#threads.store.connection(connectionId)?.platform === "whatsapp-agent") return true;
+    return this.#whatsapp?.postsNotices(connectionId, target.platformChannelId) === false;
+  }
+
   whatsappAgentOverview(): WhatsAppAgentOverview {
     return this.#overview("whatsapp-agent");
   }
@@ -1679,7 +1684,7 @@ export class MessagingService {
             if (
               !this.#quietEnd(live.record.connectionId, message.target) &&
               (live.record.platform === "whatsapp-agent" ||
-                !this.#withoutStatusPost(live.record.connectionId, message.target))
+                !this.#withoutNotice(live.record.connectionId, message.target))
             )
               yield* adapter
                 .post(message.target, { text: sourceText("status.messaging.busy") })
@@ -2185,8 +2190,9 @@ export class MessagingService {
       activity,
       () => this.#delegatedStatus(activity.link.linkId, activity.origin?.platformMessageId ?? null),
       this.#quietEnd(activity.link.connectionId, target),
-      this.#withoutStatusPost(activity.link.connectionId, target),
+      this.#withoutNotice(activity.link.connectionId, target),
       live !== undefined,
+      this.#threads.store.connection(activity.link.connectionId)?.platform === "whatsapp",
     );
     if (final.answer && live?.record.platform === "slack") {
       const botUserId = live.identity?.botUserId;
@@ -2239,10 +2245,11 @@ export class MessagingService {
     const { adapter } = live;
     const placeholder = (this.#finalFailures.get(key) ?? 0) + 1 >= FINAL_POST_ATTEMPTS ? null : post.messageId;
     yield* Effect.gen({ self: this }, function* () {
-      if (final.reaction)
+      const reaction = final.reaction;
+      if (reaction || final.clearsReceived)
         for (const platformMessageId of [key.slice(key.indexOf(":") + 1), ...(post.mergedMessageIds ?? [])]) {
           yield* this.#react(live, post.target, platformMessageId, "received", false);
-          yield* this.#react(live, post.target, platformMessageId, final.reaction, true);
+          if (reaction) yield* this.#react(live, post.target, platformMessageId, reaction, true);
         }
       if (final.answer) {
         const messageId = yield* adapter
@@ -2324,7 +2331,7 @@ export class MessagingService {
         if (!this.#status.restored.has(key)) continue;
         if (this.#threads.isPending(linkId, key.slice(linkId.length + 1))) continue;
         this.#status.restored.delete(key);
-        const quiet = this.#withoutStatusPost(connectionId, post.target) || this.#quietEnd(connectionId, post.target);
+        const quiet = this.#withoutNotice(connectionId, post.target) || this.#quietEnd(connectionId, post.target);
         const text = quiet ? "" : sourceText("status.messaging.stopped");
         post = { ...post, final: { answer: false, text, reaction: "stopped" } };
         this.#posts.set(key, post);
@@ -2800,6 +2807,7 @@ function finalPost(
   quiet: boolean,
   answerOnly: boolean,
   sendsFiles: boolean,
+  quietClearsReaction: boolean,
 ): PendingFinal {
   const reacts = activity.type === "cancelled" || !activity.followUp;
   if (activity.type === "cancelled" || activity.status === "interrupted")
@@ -2815,6 +2823,8 @@ function finalPost(
       reaction: reacts ? "failed" : null,
     };
   const reaction = reacts ? "done" : null;
+  if (activity.answer && isQuietAnswer(activity.answer) && quietClearsReaction)
+    return { answer: false, text: "", reaction: null, ...(reacts ? { clearsReceived: true } : {}) };
   if (
     activity.answer &&
     (isQuietAnswer(activity.answer) || (activity.teammateRequest && RESULT_REPORT.test(activity.answer)))

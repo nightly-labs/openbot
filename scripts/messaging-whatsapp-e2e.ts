@@ -1173,13 +1173,20 @@ try {
         () =>
           phone.sent.some(
             (sent) =>
-              "react" in sent.content && sent.content.react.key?.id === requestId && sent.content.react.text === "✅",
+              "react" in sent.content && sent.content.react.key?.id === requestId && sent.content.react.text === "",
           ),
-        "the done reaction of the quiet turn",
+        "the removed 👀 of the quiet turn",
       );
       const marker = message({ chat: OWNER_JID, fromMe: true, text: "quiet marker" });
       phone.current().receive([marker]);
       await until(() => phone.reactedTo(marker.key.id), "the marker after the quiet turn");
+      assert.ok(
+        !phone.sent.some(
+          (sent) =>
+            "react" in sent.content && sent.content.react.key?.id === requestId && sent.content.react.text === "✅",
+        ),
+        "A quiet turn got the done reaction.",
+      );
       const sentTexts = phone.sent.flatMap((sent) =>
         "text" in sent.content && typeof sent.content.text === "string" ? [sent.content.text] : [],
       );
@@ -1399,9 +1406,9 @@ try {
         () =>
           phone.sent.some(
             (sent) =>
-              "react" in sent.content && sent.content.react.key?.id === requestId && sent.content.react.text === "✅",
+              "react" in sent.content && sent.content.react.key?.id === requestId && sent.content.react.text === "",
           ),
-        "the done reaction of the quiet group turn",
+        "the removed 👀 of the quiet group turn",
       );
       const toGroup = phone.sent.slice(sentBefore).filter((sent) => sent.jid === GROUP);
       assert.ok(
@@ -1409,8 +1416,81 @@ try {
         "The group got a text post for a turn with no answer.",
       );
       assert.ok(!toGroup.some((sent) => "delete" in sent.content), "OpenBot deleted a message in the group.");
+      assert.ok(
+        !toGroup.some((sent) => "react" in sent.content && sent.content.react.text === "✅"),
+        "A quiet group turn got the done reaction.",
+      );
       return { groupSends: toGroup.length };
     });
+
+    await step(
+      "direct quiet turn: a contact of a dedicated number gets no status post, no deleted message and no ✅ (#26493)",
+      async () => {
+        const contact = "48600100888";
+        const chat = `${contact}@s.whatsapp.net`;
+        await runCauseEffect(messaging.addWhatsAppSender(OWNER, { id: contact, kind: "contact", name: "Rafa" }));
+        const finish = async (messageId: string, turnId: string, answer: string) => {
+          await until(() => received(agents, chat, messageId), `the direct message ${messageId}`);
+          const link = agents.messaging.store.linkByKey(connectionId(agents), chat, "dm");
+          assert.ok(link, "No conversation for the direct chat.");
+          const request = mailbox
+            .unresolvedMessagingDeliveries(link.linkId)
+            .find((entry) => mailbox.messagingOrigin(entry.delivery.id)?.platformMessageId === messageId);
+          assert.ok(request, "No request waits in the direct chat.");
+          await runCauseEffect(mailbox.markStarting(request.delivery.id));
+          const scope = Effect.runSync(Scope.make());
+          const turn = { agentId: link.agentId, threadId: link.threadId, turnId };
+          agents.messaging.event({ type: "turn-started", ...turn }, scope);
+          const snapshot = database.readConversation(link.agentId, link.threadId);
+          snapshot.messages.push({
+            id: `${turnId}:answer`,
+            turnId,
+            author: "assistant",
+            text: answer,
+            createdAt: new Date().toISOString(),
+            status: "completed",
+          });
+          database.persistStreamingMessage({ snapshot, messageId: `${turnId}:answer`, eventType: "item.completed" });
+          await runCauseEffect(mailbox.markTerminal(request.delivery.id, "completed", null));
+          agents.messaging.event({ type: "turn-completed", ...turn, status: "completed" }, scope);
+        };
+        const reacted = (messageId: string, text: string) =>
+          phone.sent.some(
+            (sent) =>
+              sent.jid === chat &&
+              "react" in sent.content &&
+              sent.content.react.key?.id === messageId &&
+              sent.content.react.text === text,
+          );
+        const sentBefore = phone.sent.length;
+        const quiet = message({ chat, text: "just chatting, nothing for you" });
+        phone.current().receive([quiet]);
+        const quietId = quiet.key.id ?? "";
+        await finish(quietId, "turn-direct-no-reply", "NO_REPLY");
+        await until(() => reacted(quietId, ""), "the removed 👀 of the quiet direct turn");
+        const asked = message({ chat, text: "what time is it?" });
+        phone.current().receive([asked]);
+        const askedId = asked.key.id ?? "";
+        await finish(askedId, "turn-direct-answer", "It is noon.");
+        await until(() => reacted(askedId, "✅"), "the done reaction of the answered direct turn");
+        await until(
+          () =>
+            phone.sent.some(
+              (sent) => sent.jid === chat && "text" in sent.content && sent.content.text === "It is noon.",
+            ),
+          "the answer in the direct chat",
+        );
+        const toChat = phone.sent.slice(sentBefore).filter((sent) => sent.jid === chat);
+        const texts = toChat.flatMap((sent) =>
+          "text" in sent.content && typeof sent.content.text === "string" ? [sent.content.text] : [],
+        );
+        assert.deepEqual(texts, ["It is noon."], "The direct chat got a status, waiting or notice post.");
+        assert.ok(!toChat.some((sent) => "delete" in sent.content), "OpenBot deleted a message in the direct chat.");
+        assert.ok(!reacted(quietId, "✅"), "A quiet direct turn got the done reaction.");
+        assert.ok(reacted(quietId, "👀") && reacted(askedId, "👀"), "A direct message did not get 👀.");
+        return { directSends: toChat.length };
+      },
+    );
 
     await step(
       "posts: one file takes the text as its caption, and a post lost with its socket goes again (#12211)",

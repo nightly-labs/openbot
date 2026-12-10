@@ -337,7 +337,7 @@ export const messages = {
     "只有你的「給自己發訊息」聊天和你允許的人可以發訊息。其他人不會收到回覆。關閉後，OpenBot 會給陌生人回覆一個程式碼。",
   "connector.whatsapp.workingMessage": "「正在處理…」訊息",
   "connector.whatsapp.workingMessageDescription":
-    "代理工作時，OpenBot 會發送這條訊息，隨後用回答替換它。等待之前請求的新請求也會收到一條等待訊息。使用個人號碼時，只有你的「給自己發訊息」聊天會收到這些訊息。關閉後只發送回答。",
+    "代理工作時，OpenBot 會發送這條訊息，隨後用回答替換它。等待之前請求的新請求也會收到一條等待訊息。只有你的「給自己發訊息」聊天會收到這些訊息，其他聊天和群組不會收到。關閉後只發送回答。",
   "connector.whatsapp.statusReactions": "狀態表情回應",
   "connector.whatsapp.statusReactionsDescription":
     "訊息到達時，OpenBot 會用 👀 回應；回答準備好後用 ✅ 回應。關閉後不傳送任何表情回應。",
