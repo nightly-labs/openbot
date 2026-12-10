@@ -95,24 +95,6 @@ export function withoutApprovedAnswers(
   return new Map([...answered].filter(([id]) => !approved.has(id)));
 }
 
-export function readsApproval(graph: WorkflowGraph, nodeId: string): boolean {
-  const kinds = new Map(graph.nodes.map((node) => [node.id, node.kind]));
-  const before = incoming(graph.edges);
-  const seen = new Set([nodeId]);
-  const pending = [nodeId];
-  while (pending.length > 0) {
-    const id = pending.pop();
-    if (id === undefined) break;
-    for (const edge of before.get(id) ?? []) {
-      if (seen.has(edge.from)) continue;
-      if (kinds.get(edge.from) === "approval") return true;
-      seen.add(edge.from);
-      pending.push(edge.from);
-    }
-  }
-  return false;
-}
-
 export type AnswerBasis =
   | { kind: "run"; graph: WorkflowGraph }
   | { kind: "retry"; graph: WorkflowGraph }

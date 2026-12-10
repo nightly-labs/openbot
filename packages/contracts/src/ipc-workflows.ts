@@ -516,6 +516,26 @@ export function workflowLoopEdges(nodes: readonly LoopNode[], edges: readonly Lo
   return loops;
 }
 
+export function workflowReadsApproval(graph: Pick<WorkflowGraph, "nodes" | "edges">, nodeId: string): boolean {
+  const loops = workflowLoopEdges(graph.nodes, graph.edges);
+  const kinds = new Map(graph.nodes.map((node) => [node.id, node.kind]));
+  const into = loopEdgesBy(
+    graph.edges.filter((edge) => !loops.has(edge.id)),
+    "to",
+  );
+  const seen = new Set([nodeId]);
+  const pending = [nodeId];
+  for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
+    for (const edge of into.get(id) ?? []) {
+      if (seen.has(edge.from)) continue;
+      if (kinds.get(edge.from) === "approval") return true;
+      seen.add(edge.from);
+      pending.push(edge.from);
+    }
+  }
+  return false;
+}
+
 function topLeft(ids: readonly string[], place: ReadonlyMap<string, { x: number; y: number } | undefined>): string[] {
   const placed = ids.filter((id) => place.get(id));
   if (placed.length < ids.length) return [...ids];
