@@ -43,6 +43,8 @@ export const messages = {
   "error.workflow.modelImageType":
     "모델 단계는 PNG, JPEG, GIF, WebP 이미지만 읽을 수 있습니다. 이 형식 중 하나의 이미지를 연결하세요.",
   "error.workflow.modelUnavailable": "이 단계의 모델을 사용할 수 없어요. 이 단계에 다른 모델을 골라 주세요.",
+  "error.workflow.providerNoSteps":
+    "{provider}은(는) 워크플로 단계를 실행할 수 없습니다. 이 단계에 다른 제공업체의 모델을 선택하세요.",
   "error.workflow.providerBusy": "제공자가 바빠요. 몇 분 기다린 다음 단계를 다시 실행해 주세요.",
   "error.workflow.providerOffline":
     "OpenBot이 제공자에 연결할 수 없었어요. 인터넷 연결을 확인한 다음 단계를 다시 실행해 주세요.",

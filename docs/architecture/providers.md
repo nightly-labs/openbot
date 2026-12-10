@@ -2205,7 +2205,10 @@ variants. A Muse CLI without `account/read` stays "not verified" and keeps runni
 Muse profile generation fails before the CLI starts. The pinned native host still starts inherited
 MCP servers with `--disable-shell`, `--disable-write`, empty hooks, and session `mcpServers: {}`.
 It cannot meet the tool-free profile requirement. Generate the profile with another provider,
-then select Muse for the agent. The local echo test and synthetic MCP marker record this limit in
+then select Muse for the agent. For the same reason, workflow model steps and AI conditions do not
+offer Muse models (`providerRunsToolless` in `packages/contracts/src/agent-providers.ts`), and a
+saved step that names Muse fails with `error.workflow.providerNoSteps` before a client starts. The
+local echo test and synthetic MCP marker record this limit in
 `.openbot-build/muse-check/profile-mcp.mjs` and `profile-mcp-report.json`; this is not a live model
 authentication test.
 

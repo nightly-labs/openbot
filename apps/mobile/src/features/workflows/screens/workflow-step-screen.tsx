@@ -1,3 +1,4 @@
+import { providerRunsToolless } from "@openbot/contracts/agent-providers";
 import { type AgentReasoningEffort, canAdministerServer, type WorkflowNode } from "@openbot/contracts/ipc";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { useQuery } from "@tanstack/react-query";
@@ -140,8 +141,9 @@ function ModelChoice({ node, serverId }: { node: WorkflowNode; serverId: string 
   const provider = fieldText(node, "provider");
   const model = fieldText(node, "model");
   const value = provider && model ? `${provider}:${model}` : "";
-  const options = models.data ?? [];
-  const current = options.find((option) => option.provider === provider && option.id === model);
+  const all = models.data ?? [];
+  const current = all.find((option) => option.provider === provider && option.id === model);
+  const options = all.filter((option) => option === current || providerRunsToolless(option.provider));
   const efforts = current && current.reasoningEffortConfigurable !== false ? current.supportedReasoningEfforts : [];
   const effort = fieldText(node, "effort") || current?.defaultReasoningEffort || "";
   return (

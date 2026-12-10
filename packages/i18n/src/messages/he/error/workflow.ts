@@ -38,6 +38,7 @@ export const messages = {
     "המודל של השלב הזה לא יכול לקרוא תמונות. בחר מודל שיכול, או הסר את חיבור התמונה.",
   "error.workflow.modelImageType": "שלב מודל יכול לקרוא רק תמונות PNG,‏ JPEG,‏ GIF ו-WebP. חבר תמונה מאחד הסוגים האלה.",
   "error.workflow.modelUnavailable": "המודל של השלב הזה לא זמין. יש לבחור מודל אחר לשלב הזה.",
+  "error.workflow.providerNoSteps": "{provider} לא יכול להריץ שלבים של תהליך עבודה. יש לבחור מודל של ספק אחר לשלב הזה.",
   "error.workflow.providerBusy": "הספק עמוס. יש להמתין כמה דקות ואז להריץ את השלב שוב.",
   "error.workflow.providerOffline": "ל-OpenBot אין גישה לספק. יש לבדוק את החיבור לאינטרנט ואז להריץ את השלב שוב.",
   "error.workflow.providerBilling":

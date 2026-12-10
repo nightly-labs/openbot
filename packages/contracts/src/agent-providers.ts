@@ -606,6 +606,12 @@ export function poolsProviderAccounts(provider: AgentProviderRef): boolean {
   return !isOneOf(UNPOOLED_ACCOUNT_PROVIDERS, provider);
 }
 
+export const TOOLLESS_REFUSED_PROVIDERS = ["muse"] as const satisfies readonly AgentProviderId[];
+
+export function providerRunsToolless(provider: AgentProviderRef): boolean {
+  return !isOneOf(TOOLLESS_REFUSED_PROVIDERS, provider);
+}
+
 export const KEY_ONLY_PROVIDERS = ["inception", "deepseek", "openrouter"] as const satisfies readonly AgentProviderId[];
 export type KeyOnlyProviderId = (typeof KEY_ONLY_PROVIDERS)[number];
 

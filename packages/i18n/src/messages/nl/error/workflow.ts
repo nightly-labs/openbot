@@ -48,6 +48,8 @@ export const messages = {
     "Een modelstap kan alleen PNG-, JPEG-, GIF- en WebP-afbeeldingen lezen. Verbind een afbeelding van een van deze typen.",
   "error.workflow.modelUnavailable":
     "Het model van deze stap is niet beschikbaar. Kies een ander model voor deze stap.",
+  "error.workflow.providerNoSteps":
+    "{provider} kan geen workflowstappen uitvoeren. Kies voor deze stap een model van een andere provider.",
   "error.workflow.providerBusy": "De provider is bezet. Wacht een paar minuten en voer de stap dan opnieuw uit.",
   "error.workflow.providerOffline":
     "OpenBot kon de provider niet bereiken. Controleer de internetverbinding en voer de stap dan opnieuw uit.",

@@ -44,6 +44,8 @@ export const messages = {
   "error.workflow.modelImageType":
     "Krok modelu może czytać tylko obrazy PNG, JPEG, GIF i WebP. Połącz obraz jednego z tych typów.",
   "error.workflow.modelUnavailable": "Model tego kroku jest niedostępny. Wybierz inny model dla tego kroku.",
+  "error.workflow.providerNoSteps":
+    "{provider} nie może uruchamiać kroków przepływu pracy. Wybierz dla tego kroku model innego dostawcy.",
   "error.workflow.providerBusy": "Dostawca jest zajęty. Poczekaj kilka minut, a potem uruchom krok ponownie.",
   "error.workflow.providerOffline":
     "OpenBot nie mógł połączyć się z dostawcą. Sprawdź połączenie z internetem, a potem uruchom krok ponownie.",
