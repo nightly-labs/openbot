@@ -597,7 +597,11 @@ export interface AgentServiceOptions {
   nearWallet?: NearWallet | null;
   agentApiKeys?: AgentApiKeys | null;
   hostMemory?: HostMemory | null;
-  hostTurnLimits?: { turnLimit(): number | "unlimited" | null; agentTaskLimit(): number };
+  hostTurnLimits?: {
+    turnLimit(): number | "unlimited" | null;
+    automaticTurnLimit?(): number | null;
+    agentTaskLimit(): number;
+  };
   hostedStorageGb?: () => number | null;
   agentCursorDrawn?: boolean;
   computerUseOnWayland?: boolean;
@@ -2029,6 +2033,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#memoryHold = new MemoryHold({
       memory: hostMemory,
       chosenTurnLimit: () => hostTurnLimits?.turnLimit() ?? null,
+      automaticTurnLimit: () => hostTurnLimits?.automaticTurnLimit?.() ?? hostMemory?.turnLimit() ?? null,
       hooks: {
         scheduleAll: () => this.#drain.scheduleDrains(this.#store.list().map((agent) => agent.id)),
         retryWaiting: () => this.#drain.retrySlotWaiters(),

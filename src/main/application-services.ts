@@ -318,7 +318,7 @@ import { HostLiveConnection, sendLiveActivityWithFallback } from "./host-live-co
 import { HostReleaseService, readInstallationMode } from "./host-release-service";
 import { HostService, isHostRemovedRefusal } from "./host-service";
 import { HostSignalHomeService, SIGNAL_HOME_PREFERENCE_FILE } from "./host-signal-home";
-import { HostTurnLimitsPreferenceStore } from "./host-turn-limits-preference-store";
+import { DESKTOP_AUTOMATIC_TURN_LIMIT, HostTurnLimitsPreferenceStore } from "./host-turn-limits-preference-store";
 import { HostUpdateCoordinator } from "./host-update-coordinator";
 import { HostVoiceModelService } from "./host-voice-model";
 import { CLIENT_USE_WINDOW_MS, HostedServerActivity } from "./hosted-server-activity";
@@ -1732,7 +1732,7 @@ export async function createApplicationServices({
   });
   const hostTurnLimits = new HostTurnLimitsPreferenceStore(
     join(app.getPath("userData"), HOST_TURN_LIMITS_PREFERENCE_FILE),
-    () => hostMemory?.turnLimit() ?? null,
+    () => hostMemory?.turnLimit() ?? DESKTOP_AUTOMATIC_TURN_LIMIT,
   );
   const serverPersonality = new ServerPersonalityPreferenceStore(
     join(app.getPath("userData"), SERVER_PERSONALITY_PREFERENCE_FILE),
