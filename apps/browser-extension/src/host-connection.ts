@@ -176,10 +176,7 @@ export async function createHostConnection(
       hostPublicKey: host.devicePublicKey,
     });
     if (!result.ok && result.reference === SERVER_OFF_REFERENCE)
-      throw new HostConnectionError(
-        "server_off",
-        currentText().t("extension.connection.offline", { server: host.name }),
-      );
+      throw new HostConnectionError("server_off", serverOffText(host));
     if (!result.ok)
       throw new HostConnectionError(
         "unavailable",
@@ -245,6 +242,13 @@ export async function createHostConnection(
       await dispose();
     },
   };
+}
+
+function serverOffText(host: RemoteTeamHost): string {
+  const { t } = currentText();
+  return host.hosted === true
+    ? t("extension.connection.offline", { server: host.name })
+    : t("server.connection.computerOffline", { name: host.name });
 }
 
 export function canRetryConnection(error: unknown): boolean {
