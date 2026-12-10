@@ -235,8 +235,9 @@ agent can give to the user. With no key it answers 503, and the desktop keeps th
   token. A write tool (a tool whose listed annotations do not have `readOnlyHint: true`) with no
   valid bot token waits up to 10 seconds for one shared renewal when the renewal is due or running.
   For a repository that had a bot token in the last successful renewal, it also renews inside the
-  15-minute retry interval, at most once a minute, and a failed renewal of this kind keeps the
-  planned retry time. When the write still runs with the user token on such a repository, the
+  15-minute retry interval, at most once a minute. A failed renewal of this kind keeps the planned
+  retry time and the bot tokens that have not expired. A tool that is not in the cached list makes
+  the proxy read the tool list once; when that read fails, the tool counts as a write. When the write still runs with the user token on such a repository, the
   result tells the agent that GitHub shows the user as the author, so the agent tells the user. A
   write is never sent again under another token. The port and the secret stay in the encrypted
   record, so a resumed Codex session keeps its URL and header.

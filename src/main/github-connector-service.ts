@@ -796,7 +796,10 @@ export class GitHubConnectorService {
     const renew =
       this.#renewingBotTokens !== null || this.#botTokens.due() || this.#botTokens.claimAppRepositoryRetry(owner, name);
     if (!renew) return null;
-    const renewal = yield* Effect.forkIn(this.#owned(this.#renewBotTokens()), this.#scope);
+    const renewal = yield* Effect.forkIn(
+      this.#owned(this.#renewBotTokens()).pipe(Effect.catch(() => Effect.void)),
+      this.#scope,
+    );
     yield* Fiber.await(renewal).pipe(Effect.timeout(WRITE_BOT_TOKEN_WAIT_MS), Effect.ignore);
     return this.#botTokens.forRepository(owner, name);
   });

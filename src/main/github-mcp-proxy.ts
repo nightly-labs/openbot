@@ -331,7 +331,12 @@ export class GitHubMcpProxy {
     signal: AbortSignal,
   ): Effect.fn.Return<boolean> {
     if (!this.#readOnlyTools.has(tool)) {
-      yield* this.#listToolAnnotations(userToken, signal).pipe(Effect.catch(() => Effect.void));
+      const listed = yield* this.#listToolAnnotations(userToken, signal).pipe(
+        Effect.as(true),
+        Effect.catch(() => Effect.succeed(false)),
+      );
+      if (!listed) return true;
+      if (!this.#readOnlyTools.has(tool)) this.#readOnlyTools.set(tool, true);
     }
     return this.#readOnlyTools.get(tool) === false;
   });
