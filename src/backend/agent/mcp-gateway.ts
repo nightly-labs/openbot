@@ -760,6 +760,11 @@ function dropText(provider: AgentProvider, drop: McpServerDrop): string {
       name: drop.name,
       tool: drop.detail,
     });
+  if (drop.reason === "schema_check_pending")
+    return sourceText("error.backend.mcpServerToolCheckPending", {
+      provider: providerLabel(provider),
+      name: drop.name,
+    });
   if (drop.reason === "command_not_found" && isProgramPath(drop.detail))
     return sourceText("error.backend.mcpServerProgramMissing", { name: drop.name });
   return `${providerLabel(provider)} did not get the MCP server "${drop.name}". ${drop.detail}`;
