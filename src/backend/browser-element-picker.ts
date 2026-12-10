@@ -123,6 +123,15 @@ export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly 
   let pins = initialPins;
   const pinned = new Map();
   const controls = new WeakMap();
+  let pressedControl = null;
+  const control = (element, key, run) => {
+    controls.set(element, { key, run });
+    element.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      run();
+    });
+  };
   let frame = 0;
   const PRESS_EVENT_TYPES = new Set(["pointerdown", "pointerup", "mousedown", "mouseup"]);
   const TEXT_EVENT_TYPES = [
@@ -364,7 +373,7 @@ export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly 
       button.setAttribute("aria-label", labels.openNote + " " + pin.number);
       button.style.setProperty("left", rect.left + "px");
       button.style.setProperty("top", rect.top + "px");
-      controls.set(button, () => open(pin.id));
+      control(button, "pin:" + pin.id, () => open(pin.id));
       shown.push(button);
     }
     pinLayer.replaceChildren(...shown);
@@ -461,7 +470,7 @@ export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly 
     if (event.type === "keydown") onFieldKey(event);
     else if (event.type === "input") fit();
   };
-  controls.set(parentButton, () => {
+  control(parentButton, "parent", () => {
     const parent = selected && selected.parentElement;
     if (!parent || parent === document.documentElement) return;
     const draft = field.value;
@@ -477,28 +486,31 @@ export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly 
     previewParent = null;
     schedule();
   });
-  controls.set(removeButton, remove);
-  controls.set(closeButton, closeCard);
+  control(removeButton, "remove", remove);
+  control(closeButton, "close", closeCard);
 
-  const controlOf = (event) => {
-    const start = event.detail === 0 ? root.activeElement : root.elementFromPoint(event.clientX, event.clientY);
-    for (let node = start; node && node !== root; node = node.parentNode) {
-      const control = controls.get(node);
-      if (control) return control;
+  const controlAt = (event) => {
+    for (let node = root.elementFromPoint(event.clientX, event.clientY); node && node !== root; node = node.parentNode) {
+      const found = controls.get(node);
+      if (found) return found;
     }
     return null;
   };
-  const runControl = (event) => {
-    const control = controlOf(event);
-    if (!control) return;
+  const runPressedControl = (event) => {
+    const pressed = pressedControl;
+    pressedControl = null;
+    if (event.detail === 0 || !pressed) return;
+    const released = controlAt(event);
+    if (!released || released.key !== pressed.key) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    control();
+    released.run();
   };
 
   const swallow = (event) => {
     if (!picking) return;
     if (isOurs(event)) {
+      if (event.type === "pointerdown") pressedControl = controlAt(event);
       if (PRESS_EVENT_TYPES.has(event.type)) event.stopImmediatePropagation();
       return;
     }
@@ -515,7 +527,7 @@ export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly 
   const onClick = (event) => {
     if (!picking) return;
     if (isOurs(event)) {
-      runControl(event);
+      runPressedControl(event);
       return;
     }
     event.preventDefault();
