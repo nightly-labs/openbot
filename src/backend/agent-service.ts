@@ -2201,6 +2201,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           false,
           false,
           relayed,
+          false,
+          true,
         ).pipe(
           Effect.flatMap((receipt) => {
             const deliveryId = receipt.deliveries[0]?.id;
