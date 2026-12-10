@@ -465,6 +465,8 @@ export const messages = {
     "Muse เริ่มเซิร์ฟเวอร์ MCP ไม่ได้และบล็อก MCP ในเซสชันนี้ OpenBot เริ่มเซสชัน Muse ใหม่พร้อมประวัติแชท ลองอีกครั้ง หากข้อผิดพลาดยังเกิดอยู่ ให้ปิดควบคุมคอมพิวเตอร์หรือเซิร์ฟเวอร์ MCP ที่ล้มเหลวสำหรับเอเจนต์นี้",
   "error.provider.claudeSessionMissing":
     "Claude Code ไม่พบเซสชันที่บันทึกไว้ของแชทนี้ OpenBot เริ่มเซสชัน Claude Code ใหม่พร้อมประวัติแชท ลองอีกครั้ง",
+  "error.provider.claudeMcpHistoryRefused":
+    "โมเดลอ่านการเรียกใช้เครื่องมือก่อนหน้าในแชทนี้ไม่ได้ OpenBot เริ่มเซสชัน Claude Code ใหม่พร้อมประวัติแชทแล้ว ลองอีกครั้ง หากยังเกิดข้อผิดพลาด ให้เลือกโมเดลอื่น",
   "error.provider.opencodeSessionMissing":
     "OpenCode ไม่พบเซสชันที่บันทึกไว้ของแชทนี้ OpenBot เริ่มเซสชัน OpenCode ใหม่พร้อมประวัติแชท ลองอีกครั้ง",
   "error.provider.sessionTurnLimit":
