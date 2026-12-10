@@ -118,7 +118,13 @@ import {
 import { captureBrowser, signInPageByOpenBot } from "./browser-capture";
 import { CliCodeLoginFailed, type CliCodePrompt, PROMPT_TIMEOUT_MS, startCliCodeLogin } from "./cli-code-login";
 import { CliLoginFailed, CliLoginFlow, type CliLoginProcess, toCliLoginFailed } from "./cli-login-flow";
-import { CodexLoginFlow, codexWorkspaceMissing, isCodexServiceUnreachable, toCodexLoginFailed } from "./codex-login";
+import {
+  CodexLoginFlow,
+  codexServiceUnreachableError,
+  codexWorkspaceMissing,
+  isCodexServiceUnreachable,
+  toCodexLoginFailed,
+} from "./codex-login";
 import { readCodexRoutesToOpenai } from "./codex-model-source";
 import type { ConversationRuntime } from "./conversation-runtime";
 import type { FailureContext } from "./failure-signal";
@@ -260,11 +266,7 @@ function codexServiceUnreachableFailure(failure: ProviderOperationFailed): Provi
     provider: "codex",
     message: failure.cause instanceof Error ? failure.cause.message : null,
   });
-  return new ProviderOperationFailed({
-    cause: new Error(sourceText("error.provider.serviceUnreachableTryAgain", { provider: providerLabel("codex") }), {
-      cause: failure.cause,
-    }),
-  });
+  return new ProviderOperationFailed({ cause: codexServiceUnreachableError(failure.cause) });
 }
 
 function withLowMemoryStop(error: Error, text: string): Error {

@@ -51,8 +51,12 @@ export function isCodexServiceUnreachable(cause: unknown): boolean {
   return cause instanceof AppServerError && CODEX_SERVICE_UNREACHABLE.has(cause.message);
 }
 
-function codexServiceUnreachableText(): string {
-  return sourceText("error.provider.serviceUnreachableTryAgain", { provider: "ChatGPT" });
+export function codexServiceUnreachableError(cause: unknown): Error {
+  return new Error(sourceText("error.provider.serviceUnreachableTryAgain", { provider: "ChatGPT" }), { cause });
+}
+
+function readAccountAgainWhenUnreachable<A, R>(read: Effect.Effect<A, CodexLoginFailed, R>) {
+  return Effect.retry(read, { times: 1, while: (failure) => isCodexServiceUnreachable(failure.cause) });
 }
 
 function signInServiceUnreachable(failure: CodexLoginFailed): CodexLoginFailed {
@@ -61,7 +65,7 @@ function signInServiceUnreachable(failure: CodexLoginFailed): CodexLoginFailed {
     provider: "codex",
     message: failure.cause instanceof Error ? failure.cause.message : null,
   });
-  return new CodexLoginFailed({ cause: new Error(codexServiceUnreachableText(), { cause: failure.cause }) });
+  return new CodexLoginFailed({ cause: codexServiceUnreachableError(failure.cause) });
 }
 
 interface PendingCodexLogin {
@@ -210,7 +214,7 @@ export class CodexLoginFlow {
     yield* Effect.gen({ self: this }, function* () {
       const account = yield* pending.client
         .request("account/read", { refreshToken: false }, decodeCodexAccountReadResult)
-        .pipe(toCodexLoginFailed);
+        .pipe(toCodexLoginFailed, readAccountAgainWhenUnreachable);
       if (account.account?.type === CODEX_MODEL_PROVIDER_ACCOUNT_TYPE) {
         return yield* this.#fail(
           pending,
@@ -236,7 +240,9 @@ export class CodexLoginFlow {
         this.#fail(
           pending,
           codexWorkspaceMissing(failure.cause) ??
-            (isCodexServiceUnreachable(failure.cause) ? codexServiceUnreachableText() : UNVERIFIED_MESSAGE),
+            (isCodexServiceUnreachable(failure.cause)
+              ? codexServiceUnreachableError(failure.cause).message
+              : UNVERIFIED_MESSAGE),
         ),
       ),
     );
@@ -326,7 +332,7 @@ export class CodexLoginFlow {
                 .request("account/read", { refreshToken: false }, decodeCodexAccountReadResult)
                 .pipe(
                   toCodexLoginFailed,
-                  Effect.retry({ times: 1, while: (failure) => isCodexServiceUnreachable(failure.cause) }),
+                  readAccountAgainWhenUnreachable,
                   Effect.catchIf(
                     (failure) => classifyUserError(failure.cause) === "auth" || isCodexWorkspaceMissing(failure.cause),
                     () => Effect.succeed({ account: null }),
