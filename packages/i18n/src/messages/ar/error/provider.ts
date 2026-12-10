@@ -487,6 +487,8 @@ export const messages = {
     "تعذّر على Muse تشغيل خادم MCP فحظر MCP في هذه الجلسة. بدأ OpenBot جلسة Muse جديدة بسجل الدردشة. أعد المحاولة. إذا استمر الخطأ، أوقف التحكم في الحاسوب أو خادم MCP الفاشل لهذا الوكيل.",
   "error.provider.claudeSessionMissing":
     "لم يعثر Claude Code على الجلسة المحفوظة لهذه الدردشة. بدأ OpenBot جلسة Claude Code جديدة بسجل الدردشة. أعد المحاولة.",
+  "error.provider.claudeMcpHistoryRefused":
+    "تعذّر على النموذج قراءة استدعاء أداة سابق في هذه الدردشة. بدأ OpenBot جلسة Claude Code جديدة مع سجل الدردشة. حاول مرة أخرى. إذا استمر الخطأ، فاختر نموذجًا آخر.",
   "error.provider.opencodeSessionMissing":
     "لم يعثر OpenCode على الجلسة المحفوظة لهذه الدردشة. بدأ OpenBot جلسة OpenCode جديدة بسجل الدردشة. أعد المحاولة.",
   "error.provider.sessionTurnLimit":

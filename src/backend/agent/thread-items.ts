@@ -219,6 +219,13 @@ function isMissingClaudeSession(provider: AgentProvider, message: string): boole
   return provider === "claude" && reportsMissingClaudeSession(message);
 }
 
+function isRefusedClaudeMcpHistory(provider: AgentProvider, message: string): boolean {
+  return (
+    provider === "claude" &&
+    /\bmessages\.\d+\.content\.\d+:\s*unsupported content type '?mcp_tool_(?:use|result)\b/u.test(message)
+  );
+}
+
 function isMissingOpenCodeSession(provider: AgentProvider, message: string): boolean {
   return provider === "opencode" && /\bInvalid params: session not found: \S/.test(message);
 }
@@ -314,6 +321,7 @@ export function refusedSessionFailure(
   if (isFailedOpenCodeCompaction(provider, message)) return openCodeCompactionFailure(modelWindow);
   if (isMuseMcpStartupFault(provider, message)) return sourceText("error.provider.museMcpStartupFault");
   if (isMissingClaudeSession(provider, message)) return sourceText("error.provider.claudeSessionMissing");
+  if (isRefusedClaudeMcpHistory(provider, message)) return sourceText("error.provider.claudeMcpHistoryRefused");
   if (isMissingOpenCodeSession(provider, message)) return sourceText("error.provider.opencodeSessionMissing");
   if (isClaudeContextOverflow(provider, message)) return sourceText("error.provider.claudeContextFull");
   if (isPiContextOverflow(provider, message))
