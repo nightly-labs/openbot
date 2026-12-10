@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import { BROWSER_ELEMENT_NOTE_LIMITS, type BrowserDockPresentation } from "@openbot/contracts/ipc";
+import { BROWSER_DOCK_LIMITS, BROWSER_ELEMENT_NOTE_LIMITS, type BrowserDockPresentation } from "@openbot/contracts/ipc";
 import { describe, expect, it } from "vitest";
 import {
   decodeBrowserDockAction,
@@ -38,6 +38,7 @@ const PRESENTATION: BrowserDockPresentation = {
   handoffPending: false,
   canHandoff: true,
   notes: [{ id: "note-1", text: "Make this button larger" }],
+  error: null,
 };
 
 const QUESTION = {
@@ -87,6 +88,16 @@ describe("browser dock decoding", () => {
     ];
     for (const island of invalid) {
       expect(() => decodeBrowserDockPresentation({ ...PRESENTATION, island })).toThrow(
+        "Invalid browser dock presentation.",
+      );
+    }
+  });
+
+  it("accepts an error line within its limit and rejects one that is empty, too long or missing", () => {
+    const shown = { ...PRESENTATION, error: "Answer the question first. Then send the notes." };
+    expect(decodeBrowserDockPresentation(shown)).toEqual(shown);
+    for (const error of ["", "x".repeat(BROWSER_DOCK_LIMITS.error + 1), 7, undefined]) {
+      expect(() => decodeBrowserDockPresentation({ ...PRESENTATION, error })).toThrow(
         "Invalid browser dock presentation.",
       );
     }
