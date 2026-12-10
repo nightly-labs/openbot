@@ -56,14 +56,9 @@ export const messages = {
   "prompt.approval.network": "Доступ к сети",
   "prompt.approval.read": "Чтение: {path}",
   "prompt.approval.write": "Запись: {path}",
-  "prompt.browser.title.complete": "Шаг выполнен на {host}",
-  "prompt.browser.title.cancelled": "Шаг отменён на {host}",
   "prompt.browser.title.pending": "Выполните шаг на {host}",
-  "prompt.browser.cancelled": "Отменено",
   "prompt.browser.reload":
     "OpenBot не смог до конца ввести пароль или код. Поля могут снова оказаться пустыми. Введите все значения ещё раз и пройдите проверку на странице, если она есть. Завершите вход, затем перезагрузите страницу в браузере, прежде чем нажимать «Готово». Пока страница не перезагружена, её проверка заблокирована.",
-  "prompt.browser.continuing": "{name} продолжает работу.",
-  "prompt.browser.cancelledBody": "Шаг в браузере отменён.",
   "prompt.browser.pendingBody":
     "Откройте страницу, чтобы завершить вход, проверку или подтвердить согласие. Затем позвольте {name} продолжить.",
   "prompt.browser.openPage": "Открыть {title}",
@@ -72,12 +67,10 @@ export const messages = {
   "prompt.browser.pageFallback": "Страница браузера",
   "prompt.browser.hostFallback": "странице браузера",
   "prompt.browser.signInBlocked.title": "{host} заблокировал вход с {server}",
-  "prompt.browser.signInBlocked.cancelledTitle": "Вход в {host} отменён",
   "prompt.browser.signInBlocked.body":
     "Войдите на этом компьютере. OpenBot отправит на {server} только вход в {host}, и {name} продолжит работу.",
   "prompt.browser.signInBlocked.desktopBody":
     "{host} не принимает вход с сервера. Откройте этот чат в приложении OpenBot для компьютера и войдите там. Затем {name} продолжит работу.",
-  "prompt.browser.signInBlocked.cancelledBody": "Вход отменён.",
   "prompt.browser.signInBlocked.waiting": "Ожидание входа",
   "prompt.browser.signInBlocked.waitingButton": "Ожидание входа…",
   "prompt.browser.signInBlocked.page": "{host} на {server}",

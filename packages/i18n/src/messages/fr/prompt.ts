@@ -51,14 +51,9 @@ export const messages = {
   "prompt.approval.network": "Accès au réseau",
   "prompt.approval.read": "Lire {path}",
   "prompt.approval.write": "Écrire {path}",
-  "prompt.browser.title.complete": "Étape terminée sur {host}",
-  "prompt.browser.title.cancelled": "Étape annulée sur {host}",
   "prompt.browser.title.pending": "Terminez l’étape sur {host}",
-  "prompt.browser.cancelled": "Annulée",
   "prompt.browser.reload":
     "OpenBot n’a pas pu finir de saisir le mot de passe ou le code. Les champs peuvent être vides de nouveau. Saisissez à nouveau toutes les valeurs et effectuez toute vérification demandée par la page. Terminez la connexion, puis rechargez la page du navigateur avant de choisir « J’ai terminé ». L’inspection de la page reste bloquée jusqu’au rechargement.",
-  "prompt.browser.continuing": "{name} continue.",
-  "prompt.browser.cancelledBody": "L’étape du navigateur a été annulée.",
   "prompt.browser.pendingBody":
     "Ouvrez la page pour terminer la connexion, la vérification ou le consentement. Laissez ensuite {name} continuer.",
   "prompt.browser.openPage": "Ouvrir {title}",
@@ -67,12 +62,10 @@ export const messages = {
   "prompt.browser.pageFallback": "Page du navigateur",
   "prompt.browser.hostFallback": "le navigateur",
   "prompt.browser.signInBlocked.title": "{host} a bloqué la connexion depuis {server}",
-  "prompt.browser.signInBlocked.cancelledTitle": "Connexion à {host} annulée",
   "prompt.browser.signInBlocked.body":
     "Connectez-vous sur cet ordinateur. OpenBot envoie uniquement la connexion à {host} vers {server}, et {name} continue.",
   "prompt.browser.signInBlocked.desktopBody":
     "{host} n’accepte pas de connexion depuis le serveur. Ouvrez ce chat dans l’application de bureau OpenBot sur votre ordinateur, et connectez-vous là. Ensuite, {name} continue.",
-  "prompt.browser.signInBlocked.cancelledBody": "La connexion a été annulée.",
   "prompt.browser.signInBlocked.waiting": "En attente de la connexion",
   "prompt.browser.signInBlocked.waitingButton": "En attente de la connexion…",
   "prompt.browser.signInBlocked.page": "{host} sur {server}",

@@ -51,14 +51,9 @@ export const messages = {
   "prompt.approval.network": "Netwerktoegang",
   "prompt.approval.read": "{path} lezen",
   "prompt.approval.write": "{path} schrijven",
-  "prompt.browser.title.complete": "Stap voltooid op {host}",
-  "prompt.browser.title.cancelled": "Stap geannuleerd op {host}",
   "prompt.browser.title.pending": "Voltooi de stap op {host}",
-  "prompt.browser.cancelled": "Geannuleerd",
   "prompt.browser.reload":
     "OpenBot kon het wachtwoord of de code niet helemaal invullen. De velden kunnen weer leeg zijn. Vul alle waarden opnieuw in en rond elke controle op de pagina af. Rond het inloggen af en laad daarna de browserpagina opnieuw voordat je “Ik ben klaar” kiest. De pagina kan pas weer worden geïnspecteerd nadat ze opnieuw is geladen.",
-  "prompt.browser.continuing": "{name} gaat verder.",
-  "prompt.browser.cancelledBody": "De browserstap is geannuleerd.",
   "prompt.browser.pendingBody":
     "Open de pagina om het inloggen, de verificatie of de toestemming af te ronden. Laat {name} daarna verdergaan.",
   "prompt.browser.openPage": "{title} openen",
@@ -67,12 +62,10 @@ export const messages = {
   "prompt.browser.pageFallback": "Browserpagina",
   "prompt.browser.hostFallback": "de browser",
   "prompt.browser.signInBlocked.title": "{host} heeft het inloggen vanaf {server} geblokkeerd",
-  "prompt.browser.signInBlocked.cancelledTitle": "Inloggen bij {host} geannuleerd",
   "prompt.browser.signInBlocked.body":
     "Log in op deze computer. OpenBot stuurt alleen de inloggegevens van {host} naar {server}, en {name} gaat verder.",
   "prompt.browser.signInBlocked.desktopBody":
     "{host} accepteert geen aanmelding vanaf de server. Open deze chat in de OpenBot-desktopapp op je computer en log daar in. Daarna gaat {name} verder.",
-  "prompt.browser.signInBlocked.cancelledBody": "Het inloggen is geannuleerd.",
   "prompt.browser.signInBlocked.waiting": "Wachten op inloggen",
   "prompt.browser.signInBlocked.waitingButton": "Wachten op inloggen…",
   "prompt.browser.signInBlocked.page": "{host} op {server}",

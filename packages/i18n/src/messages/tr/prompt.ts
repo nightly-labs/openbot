@@ -51,14 +51,9 @@ export const messages = {
   "prompt.approval.network": "Ağ erişimi",
   "prompt.approval.read": "Okuma: {path}",
   "prompt.approval.write": "Yazma: {path}",
-  "prompt.browser.title.complete": "{host} üzerinde adım tamamlandı",
-  "prompt.browser.title.cancelled": "{host} üzerinde adım iptal edildi",
   "prompt.browser.title.pending": "{host} üzerinde adımı tamamlayın",
-  "prompt.browser.cancelled": "İptal edildi",
   "prompt.browser.reload":
     "OpenBot parolayı veya kodu girmeyi tamamlayamadı. Alanlar yeniden boş olabilir. Tüm değerleri yeniden girin ve sayfadaki doğrulamaları tamamlayın. Oturum açma işlemini tamamlayın, ardından “Tamamladım” seçeneğini seçmeden önce tarayıcı sayfasını yenileyin. Sayfa incelemesi, sayfa yeniden yüklenene kadar engellenir.",
-  "prompt.browser.continuing": "{name} devam ediyor.",
-  "prompt.browser.cancelledBody": "Tarayıcı adımı iptal edildi.",
   "prompt.browser.pendingBody":
     "Oturum açma, doğrulama veya onayı tamamlamak için sayfayı açın. Ardından {name} ajanının devam etmesine izin verin.",
   "prompt.browser.openPage": "{title} sayfasını aç",
@@ -67,12 +62,10 @@ export const messages = {
   "prompt.browser.pageFallback": "Tarayıcı sayfası",
   "prompt.browser.hostFallback": "tarayıcı",
   "prompt.browser.signInBlocked.title": "{host}, {server} üzerinden oturum açmayı engelledi",
-  "prompt.browser.signInBlocked.cancelledTitle": "{host} oturum açma işlemi iptal edildi",
   "prompt.browser.signInBlocked.body":
     "Bu bilgisayarda oturum açın. OpenBot {server} sunucusuna yalnızca {host} oturumunu gönderir ve {name} devam eder.",
   "prompt.browser.signInBlocked.desktopBody":
     "{host} sunucudan oturum açmayı kabul etmiyor. Bu sohbeti bilgisayarınızdaki OpenBot masaüstü uygulamasında açın ve orada oturum açın. Ardından {name} devam eder.",
-  "prompt.browser.signInBlocked.cancelledBody": "Oturum açma iptal edildi.",
   "prompt.browser.signInBlocked.waiting": "Oturum açma bekleniyor",
   "prompt.browser.signInBlocked.waitingButton": "Oturum açma bekleniyor…",
   "prompt.browser.signInBlocked.page": "{server} üzerinde {host}",

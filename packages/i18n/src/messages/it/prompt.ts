@@ -51,14 +51,9 @@ export const messages = {
   "prompt.approval.network": "Accesso alla rete",
   "prompt.approval.read": "Leggi {path}",
   "prompt.approval.write": "Scrivi {path}",
-  "prompt.browser.title.complete": "Passaggio completato su {host}",
-  "prompt.browser.title.cancelled": "Passaggio annullato su {host}",
   "prompt.browser.title.pending": "Completa il passaggio su {host}",
-  "prompt.browser.cancelled": "Annullato",
   "prompt.browser.reload":
     "OpenBot non è riuscito a finire di inserire la password o il codice. I campi possono essere di nuovo vuoti. Inserisci di nuovo tutti i valori e completa qualsiasi verifica richiesta dalla pagina. Completa l'accesso, poi ricarica la pagina del browser prima di scegliere «Ho finito». L'ispezione della pagina resta bloccata finché non viene ricaricata.",
-  "prompt.browser.continuing": "{name} sta continuando.",
-  "prompt.browser.cancelledBody": "Il passaggio nel browser è stato annullato.",
   "prompt.browser.pendingBody":
     "Apri la pagina per completare l'accesso, la verifica o il consenso. Poi lascia continuare {name}.",
   "prompt.browser.openPage": "Apri {title}",
@@ -67,12 +62,10 @@ export const messages = {
   "prompt.browser.pageFallback": "Pagina del browser",
   "prompt.browser.hostFallback": "il browser",
   "prompt.browser.signInBlocked.title": "{host} ha bloccato l’accesso da {server}",
-  "prompt.browser.signInBlocked.cancelledTitle": "Accesso a {host} annullato",
   "prompt.browser.signInBlocked.body":
     "Accedi su questo computer. OpenBot invia solo l’accesso a {host} a {server}, e {name} continua.",
   "prompt.browser.signInBlocked.desktopBody":
     "{host} non accetta un accesso dal server. Apri questa chat nell’app desktop di OpenBot sul tuo computer e accedi da lì. Poi {name} continua.",
-  "prompt.browser.signInBlocked.cancelledBody": "L’accesso è stato annullato.",
   "prompt.browser.signInBlocked.waiting": "In attesa dell’accesso",
   "prompt.browser.signInBlocked.waitingButton": "In attesa dell’accesso…",
   "prompt.browser.signInBlocked.page": "{host} su {server}",

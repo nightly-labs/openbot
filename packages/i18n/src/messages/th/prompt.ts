@@ -51,14 +51,9 @@ export const messages = {
   "prompt.approval.network": "การเข้าถึงเครือข่าย",
   "prompt.approval.read": "อ่าน {path}",
   "prompt.approval.write": "เขียน {path}",
-  "prompt.browser.title.complete": "ทำขั้นตอนบน {host} เสร็จแล้ว",
-  "prompt.browser.title.cancelled": "ยกเลิกขั้นตอนบน {host} แล้ว",
   "prompt.browser.title.pending": "ทำขั้นตอนบน {host} ให้เสร็จ",
-  "prompt.browser.cancelled": "ยกเลิกแล้ว",
   "prompt.browser.reload":
     "OpenBot ป้อนรหัสผ่านหรือรหัสไม่เสร็จ ช่องต่าง ๆ อาจว่างอีกครั้ง พิมพ์ค่าทั้งหมดอีกครั้งและทำการตรวจสอบบนหน้าเว็บให้เสร็จ ลงชื่อเข้าใช้ให้เสร็จ แล้วโหลดหน้าเบราว์เซอร์ใหม่ก่อนเลือก “เสร็จแล้ว” การตรวจดูหน้าเว็บจะถูกบล็อกจนกว่าหน้าจะโหลดใหม่",
-  "prompt.browser.continuing": "{name} กำลังทำงานต่อ",
-  "prompt.browser.cancelledBody": "ขั้นตอนในเบราว์เซอร์ถูกยกเลิกแล้ว",
   "prompt.browser.pendingBody": "เปิดหน้าเว็บเพื่อลงชื่อเข้าใช้ ยืนยันตัวตน หรือให้ความยินยอมให้เสร็จ จากนั้นให้ {name} ทำงานต่อ",
   "prompt.browser.openPage": "เปิด {title}",
   "prompt.browser.openFailed": "เปิดหน้าเว็บในหน้าต่างหลักไม่สำเร็จ ลองอีกครั้ง",
@@ -66,12 +61,10 @@ export const messages = {
   "prompt.browser.pageFallback": "หน้าเบราว์เซอร์",
   "prompt.browser.hostFallback": "เบราว์เซอร์",
   "prompt.browser.signInBlocked.title": "{host} บล็อกการลงชื่อเข้าใช้จาก {server}",
-  "prompt.browser.signInBlocked.cancelledTitle": "ยกเลิกการลงชื่อเข้าใช้ {host} แล้ว",
   "prompt.browser.signInBlocked.body":
     "ลงชื่อเข้าใช้บนคอมพิวเตอร์เครื่องนี้ OpenBot จะส่งเฉพาะการลงชื่อเข้าใช้ {host} ไปยัง {server} แล้ว {name} จะทำงานต่อ",
   "prompt.browser.signInBlocked.desktopBody":
     "{host} ไม่ยอมรับการลงชื่อเข้าใช้จากเซิร์ฟเวอร์ เปิดแชทนี้ในแอปเดสก์ท็อป OpenBot บนคอมพิวเตอร์ของคุณ แล้วลงชื่อเข้าใช้ที่นั่น จากนั้น {name} จะทำงานต่อ",
-  "prompt.browser.signInBlocked.cancelledBody": "การลงชื่อเข้าใช้ถูกยกเลิกแล้ว",
   "prompt.browser.signInBlocked.waiting": "กำลังรอการลงชื่อเข้าใช้",
   "prompt.browser.signInBlocked.waitingButton": "กำลังรอการลงชื่อเข้าใช้…",
   "prompt.browser.signInBlocked.page": "{host} บน {server}",
