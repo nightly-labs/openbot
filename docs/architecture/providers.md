@@ -1864,6 +1864,8 @@ Checked with Claude Code 2.1.325, Codex 0.167.2 and Antigravity CLI 1.5.9 agains
 logged each request. Grok is not in the list: with a Grok sign-in, Grok CLI 1.0.52 sends the Grok token
 to `GROK_XAI_API_BASE_URL` and ignores `XAI_API_KEY`.
 
+OpenBot starts Codex with the environment it inherits, but it makes the `openbot_environment` provider only from `OPENAI_BASE_URL` set in Settings → Providers → ChatGPT → Environment. An inherited `OPENAI_BASE_URL` has no effect while Codex has a ChatGPT sign-in.
+
 The user's own Codex settings can also give Codex another model provider (`model_provider`, such as
 Ollama) or a model list file (`model_catalog_json`). Codex then lists those models in `model/list`, and
 OpenBot shows them on the ChatGPT tab (#9956). With each good model list, `readCodexModelSource` reads
