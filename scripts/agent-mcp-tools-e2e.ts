@@ -223,7 +223,14 @@ try {
   });
   const tools = mcpServersFromGateway(gateway);
 
-  const call = async (name: string, tool: McpServerToolName, args: unknown, approved = true, using = tools) => {
+  const call = async (
+    name: string,
+    tool: McpServerToolName,
+    args: unknown,
+    approved = true,
+    using = tools,
+    startedBeforeSignIn = false,
+  ) => {
     const approvals: string[] = [];
     const signInCards: string[] = [];
     const added: string[] = [];
@@ -243,6 +250,7 @@ try {
           Effect.sync(() => {
             signInCards.push(config.id);
           }),
+        startedBeforeSignIn: () => startedBeforeSignIn,
         added: (config) =>
           Effect.sync(() => {
             added.push(config.id);
@@ -269,13 +277,17 @@ try {
     calls.push(entry);
     return entry;
   };
-  const appStatus = async (name: string, appId: string, app: MarketplaceAppServer) => {
+  const appStatus = async (name: string, appId: string, app: MarketplaceAppServer, startedBeforeSignIn = false) => {
     const signInCards: string[] = [];
     const response = await runCauseEffect(
-      marketplaceAppStatus(tools, app, (config) =>
-        Effect.sync(() => {
-          signInCards.push(config.id);
-        }),
+      marketplaceAppStatus(
+        tools,
+        app,
+        (config) =>
+          Effect.sync(() => {
+            signInCards.push(config.id);
+          }),
+        () => startedBeforeSignIn,
       ),
     );
     const text = response.contentItems[0]?.type === "inputText" ? response.contentItems[0].text : "{}";
@@ -470,6 +482,18 @@ try {
   const tested = await call("test a saved server", "test_mcp_server", { name: "docs" });
   assert.equal(tested.result.status, "ready");
   assert.equal(tested.approvals.length, 0);
+  assert.equal(tested.result.next, undefined);
+
+  const testedBeforeSignIn = await call(
+    "a session that started before the sign-in uses it from its next turn",
+    "test_mcp_server",
+    { name: "docs" },
+    true,
+    tools,
+    true,
+  );
+  assert.equal(testedBeforeSignIn.result.status, "ready");
+  assert.match(String(testedBeforeSignIn.result.next), /from your next turn/);
 
   const setupSteps = ["Open the desktop app.", "Turn on its MCP server."];
   const disabledApp = row("docs");
@@ -501,6 +525,16 @@ try {
   assert.equal(ready.result.status, "ready");
   assert.deepEqual(ready.result.tools, ["search", "read_page", "create_page"]);
   assert.equal(ready.result.setupSteps, undefined);
+  assert.doesNotMatch(String(ready.result.next), /sign-in is done/);
+
+  const readyBeforeSignIn = await appStatus(
+    "an installed app signed in after the session started",
+    "linear",
+    { config: readyApp, setupSteps },
+    true,
+  );
+  assert.equal(readyBeforeSignIn.result.status, "ready");
+  assert.match(String(readyBeforeSignIn.result.next), /from your next turn/);
 
   const unknown = await call("an unknown name", "test_mcp_server", { name: "nothing" });
   assert.equal(unknown.success, false);

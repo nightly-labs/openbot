@@ -231,6 +231,7 @@ export interface McpServerToolCall {
   approve(reason: string, cwd?: string | null): Effect.Effect<boolean, ToolOperationFailed>;
   keysFromPerson(values: readonly string[]): Effect.Effect<boolean>;
   requestSignIn(config: McpServerConfig): Effect.Effect<void, ToolOperationFailed>;
+  startedBeforeSignIn(config: McpServerConfig): boolean;
   added(config: McpServerConfig): Effect.Effect<void>;
   removed(mcpServerId: string): Effect.Effect<void>;
 }
@@ -247,12 +248,14 @@ export const marketplaceAppStatus = (
   servers: AgentMcpServers,
   app: MarketplaceAppServer,
   requestSignIn: McpServerToolCall["requestSignIn"],
-) => asToolResult(servers, runMarketplaceAppStatus(servers, app, requestSignIn));
+  startedBeforeSignIn: McpServerToolCall["startedBeforeSignIn"],
+) => asToolResult(servers, runMarketplaceAppStatus(servers, app, requestSignIn, startedBeforeSignIn));
 
 const runMarketplaceAppStatus = Effect.fn("McpServerTools.marketplaceAppStatus")(function* (
   servers: AgentMcpServers,
   { config, setupSteps }: MarketplaceAppServer,
   requestSignIn: McpServerToolCall["requestSignIn"],
+  startedBeforeSignIn: McpServerToolCall["startedBeforeSignIn"],
 ) {
   const server = describeServer(config, servers.signIns());
   if (!config.enabled)
@@ -271,7 +274,9 @@ const runMarketplaceAppStatus = Effect.fn("McpServerTools.marketplaceAppStatus")
       next:
         outcome.toolCount === 0
           ? NO_TOOLS_NEXT
-          : "The app answers. Use these tools when your tool search finds them. Otherwise they reach you from your next turn: ask the user to send the request again.",
+          : startedBeforeSignIn(config)
+            ? SIGNED_IN_NEXT_TURN
+            : "The app answers. Use these tools when your tool search finds them. Otherwise they reach you from your next turn: ask the user to send the request again.",
     });
   if (outcome.error !== null && outcome.needs === null && setupSteps.length > 0)
     return openBotToolResult({
@@ -281,7 +286,7 @@ const runMarketplaceAppStatus = Effect.fn("McpServerTools.marketplaceAppStatus")
       setupSteps,
       next: "Give the user these steps, end your turn, and call openbot.test_mcp_server when the user says it is done.",
     });
-  return yield* report(servers, { requestSignIn }, config, outcome, false);
+  return yield* report(servers, { requestSignIn, startedBeforeSignIn }, config, outcome, false);
 });
 
 function asToolResult(
@@ -426,6 +431,9 @@ const findServer = (servers: AgentMcpServers, name: string) => {
 const SIGN_IN_NEXT =
   "A Sign in card is in this conversation. Only the user sees it: do not check it, and do not test again in this turn. Tell the user to press Sign in on it, end your turn, and test again when the user says it is done. Another needs_sign_in means only that the sign-in is not done; it is not an OpenBot fault. If the user sees no card, tell them to sign in from Marketplace, Apps, the server's page, and end your turn. Do not send openbot.send_feedback about the card unless the user asks for it, or says that the sign-in there failed too.";
 
+const SIGNED_IN_NEXT_TURN =
+  "The sign-in is done, but your current session started before it, so in this turn the tools of this server still fail with an authentication error. They work from your next turn. Do not call them again in this turn: end your answer, tell the one who sent this request, in one sentence, that the sign-in is done, and ask them to send the request again.";
+
 const NO_TOOLS_NEXT =
   "The server answers, but it lists no tools. Tell the user this in plain words: check which tools are turned on for this connection in the service's own settings, then test it again. It is not an OpenBot fault.";
 
@@ -493,7 +501,7 @@ export const searchSignIns = Effect.fn("McpServerTools.searchSignIns")(function*
 
 const report = Effect.fnUntraced(function* (
   servers: AgentMcpServers,
-  call: Pick<McpServerToolCall, "requestSignIn">,
+  call: Pick<McpServerToolCall, "requestSignIn" | "startedBeforeSignIn">,
   config: McpServerConfig,
   outcome: McpProbeOutcome,
   justSaved: boolean,
@@ -507,7 +515,11 @@ const report = Effect.fnUntraced(function* (
       toolCount: outcome.toolCount,
       tools: outcome.tools,
       ...(justSaved ? { appliesFrom: "the next turn of each agent" } : {}),
-      ...(outcome.toolCount === 0 ? { next: NO_TOOLS_NEXT } : {}),
+      ...(outcome.toolCount === 0
+        ? { next: NO_TOOLS_NEXT }
+        : call.startedBeforeSignIn(saved)
+          ? { next: SIGNED_IN_NEXT_TURN }
+          : {}),
     });
   if (outcome.error === null || outcome.needs === "sign_in") {
     const appNeeded = yield* signInAppNeeded(servers, saved, outcome);

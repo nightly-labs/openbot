@@ -577,6 +577,7 @@ export interface OpenBotToolRouterOptions {
   listedMarketplaceApps?: (() => readonly string[]) | undefined;
   githubConnected?: (() => boolean) | undefined;
   threadMissesGitHub?: ((threadId: string) => boolean) | undefined;
+  threadMissesMcpSignIn?: ((threadId: string, mcpServerId: string) => boolean) | undefined;
   remoteChatContent?: (() => boolean) | undefined;
   passwordManagerConnected?: ((manager: PasswordManagerId) => boolean) | undefined;
   feedbackFacts?: FeedbackFacts | null | undefined;
@@ -695,6 +696,7 @@ export class OpenBotToolRouter {
   readonly #listedMarketplaceApps: () => readonly string[];
   readonly #githubConnected: () => boolean;
   readonly #threadMissesGitHub: (threadId: string) => boolean;
+  readonly #threadMissesMcpSignIn: (threadId: string, mcpServerId: string) => boolean;
   readonly #remoteChatContent: () => boolean;
   readonly #passwordManagerConnected: (manager: PasswordManagerId) => boolean;
   readonly #feedbackFacts: FeedbackFacts | null;
@@ -774,6 +776,7 @@ export class OpenBotToolRouter {
     this.#listedMarketplaceApps = options.listedMarketplaceApps ?? (() => []);
     this.#githubConnected = options.githubConnected ?? (() => false);
     this.#threadMissesGitHub = options.threadMissesGitHub ?? (() => false);
+    this.#threadMissesMcpSignIn = options.threadMissesMcpSignIn ?? (() => false);
     this.#remoteChatContent = options.remoteChatContent ?? (() => true);
     this.#passwordManagerConnected = options.passwordManagerConnected ?? (() => false);
     this.#feedbackFacts = options.feedbackFacts ?? null;
@@ -2892,15 +2895,25 @@ export class OpenBotToolRouter {
       }
       const installed = this.#marketplaceAppServer(args.app);
       if (installed && this.#mcpServers) {
+        const startedBeforeSignIn = (config: McpServerConfig) =>
+          this.#threadMissesMcpSignIn(executionThreadId, config.id);
         if (!inAgentTask)
-          return yield* marketplaceAppStatus(this.#mcpServers, installed, (config) =>
-            toolStep(() => this.#postMcpSignInCard(senderAgentId, executionThreadId, params.turnId, config)),
+          return yield* marketplaceAppStatus(
+            this.#mcpServers,
+            installed,
+            (config) =>
+              toolStep(() => this.#postMcpSignInCard(senderAgentId, executionThreadId, params.turnId, config)),
+            startedBeforeSignIn,
           );
         let needsSignIn = false;
-        const status = yield* marketplaceAppStatus(this.#mcpServers, installed, () =>
-          Effect.sync(() => {
-            needsSignIn = true;
-          }),
+        const status = yield* marketplaceAppStatus(
+          this.#mcpServers,
+          installed,
+          () =>
+            Effect.sync(() => {
+              needsSignIn = true;
+            }),
+          startedBeforeSignIn,
         );
         return needsSignIn ? askMainChat() : status;
       }
@@ -3485,6 +3498,7 @@ export class OpenBotToolRouter {
           ),
       keysFromPerson: (values) => this.#keysFromPerson(agentId, params.turnId, threadId, values),
       requestSignIn: (config) => toolStep(() => this.#postMcpSignInCard(agentId, threadId, params.turnId, config)),
+      startedBeforeSignIn: (config) => this.#threadMissesMcpSignIn(threadId, config.id),
       added: (config) => this.#recordMcpServerAdder(agentId, params.turnId, config),
       removed: (mcpServerId) => this.#keepMcpServerOwners(this.#mcpServerOwners?.removed(mcpServerId)),
     });
