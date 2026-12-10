@@ -105,6 +105,7 @@ interface Report {
   snapshotAfterDone?: Step;
   agentClick?: Step;
   islandAfterAgentClick?: string;
+  islandAfterScriptClick?: string;
   takeOverIsland?: string;
   islandAfterNavigation?: string;
   heldTooLong?: Step;
@@ -235,6 +236,13 @@ try {
   assert.equal(report.sentCount, "1", "The agent click reached the page.");
   report.islandAfterAgentClick = await island(page);
   assert.equal(report.islandAfterAgentClick, AGENT, "The click of the agent does not take control from it.");
+
+  await page.evaluate(() =>
+    document.querySelector("openbot-agent-overlay")?.shadowRoot?.getElementById("handoff")?.click(),
+  );
+  await command({ kind: "snapshot", tabId });
+  report.islandAfterScriptClick = await island(page);
+  assert.equal(report.islandAfterScriptClick, AGENT, "A page script cannot press Take over.");
 
   await page.locator("openbot-agent-overlay").locator("#handoff").click();
   report.takeOverIsland = await waitForIsland(page, USER);

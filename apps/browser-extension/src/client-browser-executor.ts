@@ -1517,7 +1517,9 @@ function pageOverlay(input: {
       Object.assign(handoff.style, { background: "rgb(255 255 255 / 0.12)", color: "#ffffff" }),
     );
     handoff.addEventListener("pointerleave", () => Object.assign(handoff.style, rest));
-    handoff.addEventListener("click", () => ask(created.dataset.control === "user" ? "release" : "take"));
+    handoff.addEventListener("click", (event) => {
+      if (event.isTrusted) ask(created.dataset.control === "user" ? "release" : "take");
+    });
     island.append(status, handoff);
     const cursor = document.createElementNS(svg, "svg");
     cursor.id = "cursor";

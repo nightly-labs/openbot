@@ -1023,12 +1023,15 @@ window.
   only connects to.
 
 While an agent works in a tab, the executor draws an overlay in the page (`pageOverlay`): a glow
-around the page with "<agent> is using this tab", and a cursor that glides to each click or field
-(350 ms) with a ripple on the click. It is a shadow root on `<html>` with `pointer-events: none`, so
-snapshots (which read `document.body`) and clicks do not see it, and it is hidden while the agent takes
-a screenshot. Styles go through the CSSOM and motion through the Web Animations API, which a page's
-CSP and Trusted Types allow. It is removed when the debugger detaches, and fades out by itself 36 s
-after the last command, also when Chrome's Cancel bar detached the debugger first.
+around the page, a bar at the bottom with "<agent> is using this tab" and "Take over", and a cursor
+that glides to each click or field (350 ms) with a ripple on the click. It is a shadow root on
+`<html>`. Snapshots (which read `document.body`) do not see it, and it is hidden while the agent takes
+a screenshot. The host has `pointer-events: none`; only the bar catches clicks, and only a trusted
+click on its button counts. The bar hides while the agent clicks a point under it, and an x,y target
+skips the overlay. Styles go through the CSSOM and motion through the Web Animations API, which a
+page's CSP and Trusted Types allow. It is removed when the debugger detaches, and fades out by itself
+36 s after the last command (2 minutes while the person controls the tab), also when Chrome's Cancel
+bar detached the debugger first.
 
 The extension E2E (`scripts/browser-extension-e2e.ts`, step 6b) shares a local page and lets the agent
 click its button through the card.
