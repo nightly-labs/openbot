@@ -3,6 +3,7 @@ import type { MarketplaceListingLink } from "@openbot/contracts/marketplace-link
 import { MAC_APPS_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/mac-apps-limit-v1";
 import type { BrowserViewRuntime } from "@openbot/ui/features/browser/BrowserLiveView";
 import type { MarketplaceAppsBlock } from "@openbot/ui/features/marketplace/marketplace-model";
+import type { SettingsPageBack } from "@openbot/ui/features/settings/SettingsDialogShell";
 import type { ComponentProps } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, Loading, omit, Show } from "solid-js";
 import type { AgentTemplateInstallCalls } from "./features/agent-templates/agent-templates-port";
@@ -53,6 +54,7 @@ export function JoinServerOverlay(props: { open: boolean } & ComponentProps<type
 export function MarketplaceOverlay(props: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onBack?: ((back: SettingsPageBack | null) => void) | undefined;
   server: ServerSummary | undefined;
   agents: readonly MarketplaceAgentRow[];
   activeAgentId: string;
@@ -161,6 +163,7 @@ export function MarketplaceOverlay(props: {
             }
             props.onOpenChange(open);
           }}
+          onBack={props.onBack}
           onTrySkill={
             composerFree()
               ? (agentId, skill) => appendExample(agentId, (target) => controller.appendSkillExample(target, skill))
