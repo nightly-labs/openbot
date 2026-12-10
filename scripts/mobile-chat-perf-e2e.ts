@@ -8,7 +8,6 @@ import { ControlChannel } from "./mobile-probe-control";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build", "mobile-chat-perf");
-const SETTLE_MS = 4_000;
 const MEDIA_NAMES = ["perf-small.png", "perf-medium.png", "perf-large.mp4"];
 
 const logger = createOpenBotLogger("mobile-chat-perf-e2e");
@@ -73,12 +72,13 @@ async function main() {
   logger.info(`Listed: ${JSON.stringify({ bootToListMs: info.bootToListMs, listedAfterLaunchMs })}`);
   const targets = await channel.call("chat.targets");
   const serverId = isString(targets.serverId) ? targets.serverId : "";
-  const agents = (
-    option("agents")?.split(",") ?? strings(targets.agents).filter((id) => id.startsWith("scale-"))
-  ).slice(0, 4);
+  const listedAgents = strings(targets.agents);
+  const agents = option("agents")?.split(",") ?? [
+    ...listedAgents.filter((id) => id.startsWith("scale-")).slice(0, 3),
+    ...listedAgents.filter((id) => !id.startsWith("scale-")).slice(0, 2),
+  ];
   const channels = (option("channels")?.split(",") ?? strings(targets.channels)).slice(0, 3);
   logger.info(`Targets on ${serverId}: agents ${agents.join(", ")}; channels ${channels.join(", ")}`);
-  await new Promise((done) => setTimeout(done, offline ? 0 : SETTLE_MS));
   const firstOpens = await openAll(channel, serverId, agents, channels);
   const againOpens = await openAll(channel, serverId, agents, channels);
   const downloads: DynamicRecord[] = [];
@@ -86,12 +86,12 @@ async function main() {
   if (!offline) {
     const mediaAgent = option("media-agent") ?? "scale-001";
     await channel.call("chat.open", "agent", mediaAgent, serverId);
-    const listed = await channel.call("chat.attachments", mediaAgent);
+    const listed = await channel.call("chat.attachments", mediaAgent, serverId);
     const items = Array.isArray(listed.items) ? listed.items.filter(isDynamicRecord) : [];
     for (const name of MEDIA_NAMES) {
       const item = items.find((candidate) => candidate.name === name);
       if (!item || !isString(item.id)) {
-        logger.warn(`No attachment named ${name}.`);
+        logger.warn(`No attachment named ${name}: ${JSON.stringify(await channel.call("chat.messages", mediaAgent))}`);
         continue;
       }
       const result = await channel.call("chat.download", serverId, item.id);
@@ -99,11 +99,12 @@ async function main() {
       downloads.push(result);
     }
     await channel.call("chat.home");
-    const streamAgent = option("stream-agent") ?? agents[1] ?? agents[0] ?? "";
+    const streamAgent = option("stream-agent") ?? "scale-002";
     stream = await channel.call("chat.stream", streamAgent, serverId, 300, 50);
     logger.info(`stream: ${JSON.stringify(stream)}`);
     await channel.call("chat.home");
   }
+  const finalTargets = await channel.call("chat.targets");
   channel.close();
   const commit = await run("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT }).catch(() => null);
   const report = {
@@ -112,6 +113,7 @@ async function main() {
     createdAt: new Date().toISOString(),
     commit: commit?.stdout.trim() ?? null,
     bootToListMs: info.bootToListMs ?? null,
+    onlineAfterBootMs: finalTargets.onlineAfterBootMs ?? null,
     listedAfterLaunchMs,
     first: { summary: summarize(firstOpens), opens: firstOpens },
     again: { summary: summarize(againOpens), opens: againOpens },

@@ -50,6 +50,14 @@ function createChatPerfProbe() {
   const shownListeners = new Set<(at: number) => void>();
   const freshListeners = new Set<(kind: ChatKind, id: string, at: number) => void>();
   const replyListeners = new Set<(report: ReplyReport) => void>();
+  const bootAt = Date.now();
+  let onlineAt: number | null = null;
+  const watchOnline = setInterval(() => {
+    if (workspace?.().activeServer.state !== "online") return;
+    onlineAt = Date.now();
+    clearInterval(watchOnline);
+  }, 25);
+  const replyIds = new Map<string, number>();
 
   const read = () => {
     const current = workspace?.();
@@ -157,6 +165,7 @@ function createChatPerfProbe() {
 
   const stream = async (agentId: string, serverId: string, words: number, wordsPerSecond: number) => {
     const opened = await open("agent", agentId, serverId);
+    await read().loadLatestMessages(agentId, serverId);
     const conversation = read().conversationStore.get(agentId);
     if (!conversation?.threadId) throw new Error("The chat has no thread.");
     await afterFrames(SETTLE_FRAMES);
@@ -166,6 +175,7 @@ function createChatPerfProbe() {
     const createdAt = new Date().toISOString();
     let revision = conversation.revision;
     const perStep = Math.max(1, Math.round((wordsPerSecond * STREAM_STEP_MS) / 1000));
+    replyIds.clear();
     const firstWord = nextReply((report) => report.id === messageId && report.visible > 0);
     workloadProbe?.dispatch(serverId, { type: "turn-started", agentId, threadId, turnId, origin: "user" });
     const firstAt = performance.now();
@@ -202,7 +212,12 @@ function createChatPerfProbe() {
       turnId,
       status: "completed",
     });
+    const stored = read()
+      .conversationStore.get(agentId)
+      ?.messages.find((message) => message.id === messageId);
     return {
+      stored: stored ? { length: stored.text.length, status: stored.status } : null,
+      reports: [...replyIds].slice(-5),
       openShownMs: opened.shownMs,
       words,
       wordsPerSecond,
@@ -221,6 +236,7 @@ function createChatPerfProbe() {
       const serverId = current.activeServer.id;
       return JSON.stringify({
         serverId,
+        onlineAfterBootMs: onlineAt === null ? null : onlineAt - bootAt,
         agents: current.agents.filter((agent) => agent.serverId === serverId).map((agent) => agent.id),
         channels: (current.channelStore.peek(serverId)?.channels ?? []).map((channel) => channel.id),
       });
@@ -231,7 +247,18 @@ function createChatPerfProbe() {
       await home();
       return "{}";
     },
-    "chat.attachments": async (args) => JSON.stringify({ items: attachments(text(args[0])) }),
+    "chat.messages": async (args) =>
+      JSON.stringify({
+        items: (read().conversationStore.get(text(args[0]))?.messages ?? []).slice(-6).map((message) => ({
+          id: message.id,
+          createdAt: message.createdAt,
+          attachments: message.attachments?.length ?? 0,
+        })),
+      }),
+    "chat.attachments": async (args) => {
+      await read().loadLatestMessages(text(args[0]), text(args[1]));
+      return JSON.stringify({ items: attachments(text(args[0])) });
+    },
     "chat.download": async (args) => JSON.stringify(await download(text(args[0]), text(args[1]))),
     "chat.stream": async (args) =>
       JSON.stringify(await stream(text(args[0]), text(args[1]), number(args[2], 300), number(args[3], 50))),
@@ -249,6 +276,7 @@ function createChatPerfProbe() {
     },
     replyVisible: (id, visible, total) => {
       if (replyListeners.size === 0) return;
+      replyIds.set(id, visible);
       const report = { id, visible, total, at: performance.now() };
       for (const listener of [...replyListeners]) listener(report);
     },
