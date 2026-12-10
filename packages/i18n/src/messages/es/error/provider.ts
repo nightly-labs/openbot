@@ -279,6 +279,8 @@ export const messages = {
     "OpenCode Go rechazó la solicitud. Una clave de API nueva no lo soluciona. Puede que tu plan de OpenCode Go no esté activo, o que OpenCode Go bloquee tu red: algunos servicios bloquean VPN, proxies o algunos países. Comprueba que tu plan esté activo en OpenCode Console o desactiva la VPN, y luego inténtalo de nuevo. También puedes elegir otro modelo.",
   "error.provider.opencodeServiceFailure":
     "OpenCode no pudo completar este turno porque falló su servicio local. Inténtalo de nuevo. Si el error continúa, vuelve a conectar OpenCode en Ajustes.",
+  "error.provider.opencodeStorageFailure":
+    "OpenCode no pudo guardar este turno en su propio almacenamiento, así que el turno se detuvo. Envía tu mensaje de nuevo. Si ocurre a menudo, deja que menos agentes de OpenCode trabajen a la vez y comprueba que el disco tenga espacio libre.",
   "error.provider.opencodeEventTooLarge":
     "OpenCode se detuvo porque un agente abrió un archivo demasiado grande para él. Esto detuvo el trabajo de todos los agentes de OpenCode a la vez. Envía tu mensaje de nuevo. Pide a tus agentes que no abran archivos de más de unos 7 MB.",
   "error.provider.opencodeStillStarting": "OpenCode no terminó de cargarse a tiempo. OpenBot lo intentará de nuevo.",

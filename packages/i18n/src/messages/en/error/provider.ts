@@ -262,6 +262,8 @@ export const messages = defineMessages("error.provider", {
     "OpenCode Go refused the request. A new API key does not fix this. Your OpenCode Go plan may not be active, or OpenCode Go may block your network: some services block VPNs, proxies or some countries. Make sure that your plan is active in OpenCode Console, or turn off the VPN, then try again. You can also choose a different model.",
   "error.provider.opencodeServiceFailure":
     "OpenCode could not complete this turn because its local service failed. Try again. If the error continues, reconnect OpenCode in Settings.",
+  "error.provider.opencodeStorageFailure":
+    "OpenCode could not save this turn in its own storage, so the turn stopped. Send your message again. If this occurs frequently, let fewer OpenCode agents work at the same time, and make sure that the disk has free space.",
   "error.provider.opencodeEventTooLarge":
     "OpenCode stopped because an agent opened a file that is too large for it. This stopped the work of all OpenCode agents at the same time. Send your message again. Tell your agents not to open files that are larger than about 7 MB.",
   "error.provider.opencodeStillStarting": "OpenCode did not finish loading in time. OpenBot will try again.",
