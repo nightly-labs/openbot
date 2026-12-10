@@ -1,0 +1,16 @@
+[Unit]
+Description=OpenBot local user daemon
+Wants=network-online.target
+After=network-online.target graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/libexec/openbot-user-daemon
+ExecStop=%h/.local/libexec/openbot-user-daemon --stop
+Restart=always
+RestartSec=5
+RestartPreventExitStatus=78
+TimeoutStopSec=60
+
+[Install]
+WantedBy=default.target
