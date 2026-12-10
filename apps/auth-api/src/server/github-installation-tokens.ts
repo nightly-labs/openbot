@@ -690,10 +690,9 @@ export class GitHubInstallationTokens {
     const route = path.split("?")[0];
     const invalidResponse = () =>
       new GitHubInstallationTokensError(502, "github_failed", `GitHub sent an unexpected answer for ${route}.`);
-    const cache =
-      revalidate && credential.kind === "user" && init.method === "GET" ? this.#options.responseCache : undefined;
+    const cache = credential.kind === "user" && init.method === "GET" ? this.#options.responseCache : undefined;
     const cacheKey = credential.kind === "user" ? `${credential.token}\u0000${path}` : "";
-    const cached = cache ? yield* cache.get(cacheKey) : null;
+    const cached = cache && revalidate ? yield* cache.get(cacheKey) : null;
     const authorization = credential.kind === "app" ? `Bearer ${yield* this.#appJwt()}` : `token ${credential.token}`;
     const response = yield* Effect.tryPromise({
       try: (signal) =>
