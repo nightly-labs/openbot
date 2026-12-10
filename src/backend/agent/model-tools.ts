@@ -185,6 +185,7 @@ export interface ListedCustomEndpoint {
   name: string;
   provider: CustomProviderHarness;
   loading: boolean;
+  waitsForAgents?: readonly string[];
 }
 
 const CUSTOM_PROVIDER_SETTINGS = `${FIX_IN} > Custom provider`;
@@ -197,6 +198,11 @@ interface CustomEndpointModels {
   omittedModels?: number;
   turnedOffModels?: TurnedOffModels;
   message?: string;
+}
+
+function endpointWaitMessage(runner: string, agents: readonly string[]): string {
+  const owners = agents.length > 0 ? `the chats of ${agents.join(", ")}` : "its chats";
+  return `${runner} still has background work (a background command or subagent) in ${owners}. ${runner} reads the last change of this endpoint when that work stops, up to 30 minutes after it goes quiet. A restart of ${runner} in ${FIX_IN} reads it now and stops that work.`;
 }
 
 function customEndpointModels(
@@ -218,6 +224,8 @@ function customEndpointModels(
     const listed = matching.slice(0, SHORT_LIST_LENGTH).map((model) => model.id);
     let message: string | undefined;
     if (!canRun) message = `${runner} runs this endpoint and cannot run now. The user fixes it in ${FIX_IN}.`;
+    else if (endpoint.loading && endpoint.waitsForAgents)
+      message = endpointWaitMessage(runner, endpoint.waitsForAgents);
     else if (endpoint.loading)
       message = `${runner} reads the last change of this endpoint after its current task stops.`;
     else if (all.length === 0)
