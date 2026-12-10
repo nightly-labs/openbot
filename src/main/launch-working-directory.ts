@@ -1,23 +1,29 @@
 import { accessSync, constants } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, tmpdir, userInfo } from "node:os";
 
-export type LaunchWorkingDirectory = "kept" | "moved-home" | "unusable";
+export type LaunchWorkingDirectory = "kept" | "moved" | "unusable";
 
-function canOpenWorkingDirectory(): boolean {
+const FALLBACK_DIRECTORIES: readonly (() => string)[] = [homedir, () => userInfo().homedir, tmpdir];
+
+function canEnterWorkingDirectory(): boolean {
   try {
-    accessSync(process.cwd(), constants.R_OK | constants.X_OK);
+    accessSync(process.cwd(), constants.X_OK);
     return true;
   } catch {
     return false;
   }
 }
 
-export function leaveUnusableWorkingDirectory(): LaunchWorkingDirectory {
-  if (canOpenWorkingDirectory()) return "kept";
+function moveTo(directory: () => string): boolean {
   try {
-    process.chdir(homedir());
-    return "moved-home";
+    process.chdir(directory());
   } catch {
-    return "unusable";
+    return false;
   }
+  return canEnterWorkingDirectory();
+}
+
+export function leaveUnusableWorkingDirectory(): LaunchWorkingDirectory {
+  if (canEnterWorkingDirectory()) return "kept";
+  return FALLBACK_DIRECTORIES.some(moveTo) ? "moved" : "unusable";
 }

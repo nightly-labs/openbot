@@ -350,10 +350,10 @@ if (commandLineUserDataDirectory) {
   );
 }
 const launchWorkingDirectory = leaveUnusableWorkingDirectory();
-if (launchWorkingDirectory === "moved-home")
-  logger.warn("OpenBot could not open its start folder, so it runs in the home folder.");
+if (launchWorkingDirectory === "moved")
+  logger.warn("OpenBot could not open its start folder, so it runs in the home folder or the temporary folder.");
 if (launchWorkingDirectory === "unusable")
-  logger.warn("OpenBot could not open its start folder or the home folder. Provider CLIs can fail to start.");
+  logger.warn("OpenBot could not open its start folder, the home folder or the temporary folder.");
 app.setName("OpenBot");
 const systemTimezone =
   serverMode || hostedServer || localServerChild
