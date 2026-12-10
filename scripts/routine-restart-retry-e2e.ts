@@ -130,6 +130,17 @@ interface SecondRestart {
   onceTurns: number;
 }
 
+interface ProviderExit {
+  stopRunStatus: string;
+  stopRunTurns: number;
+  stopRetryHasNote: boolean;
+  liveRunStatus: string;
+  liveRunTurns: number;
+  liveRetryHasNote: boolean;
+  skipRunStatus: string;
+  skipTurns: number;
+}
+
 interface NewerSlotRestart {
   cutRunStatus: string;
   newerRunStatus: string;
@@ -141,6 +152,7 @@ const report: {
   firstRestart?: FirstRestart;
   secondRestart?: SecondRestart;
   newerSlotRestart?: NewerSlotRestart;
+  providerExit?: ProviderExit;
   checks: { name: string; passed: boolean; detail?: string }[];
   passed: boolean;
   error?: string;
@@ -185,6 +197,34 @@ function turns(instruction: string): TurnEntry[] {
     .filter(Boolean)
     .map((line): unknown => JSON.parse(line))
     .filter((entry): entry is TurnEntry => isTurnStart(entry) && entry.text.includes(instruction));
+}
+
+function codexPidOf(instruction: string): number {
+  const started = completeLines(readFileSync(fakeLog, "utf8"))
+    .filter(Boolean)
+    .map((line): unknown => JSON.parse(line))
+    .filter(
+      (entry): entry is TurnEntry & { turnId: string } =>
+        isTurnStart(entry) && entry.text.includes(instruction) && "turnId" in entry && typeof entry.turnId === "string",
+    )
+    .at(-1);
+  const pid = Number(started?.turnId.split("-")[0]);
+  assert.ok(Number.isInteger(pid) && pid > 0, `No Codex process for ${instruction}`);
+  return pid;
+}
+
+function codexAvailable(service: Service): boolean {
+  return (
+    service.agents
+      .getStatus()
+      .providers?.some((provider) => provider.id === "codex" && provider.state === "available") ?? false
+  );
+}
+
+async function stopCodexDuringTurn(service: Service, instruction: string) {
+  await rm(fakeHold, { force: true });
+  process.kill(codexPidOf(instruction), "SIGTERM");
+  await waitFor("Codex to be reported as stopped", () => !codexAvailable(service), 10_000);
 }
 
 function isTurnStart(value: unknown): value is TurnEntry {
@@ -241,6 +281,10 @@ function idle(service: Service, agentId: string): boolean {
   return service.agents
     .listQueue(agentId)
     .deliveries.every((delivery) => !["queued", "starting", "running"].includes(delivery.status));
+}
+
+function runEnded(run: RoutineRun): boolean {
+  return !["queued", "running", "needs-attention"].includes(run.status);
 }
 
 function deliveryStatus(service: Service, deliveryId: string | null): string {
@@ -461,6 +505,107 @@ try {
     "Only the newer slot runs, one time and as a normal run",
     turns(ONCE_INSTRUCTION).length === 6 && newerTurn?.text.includes(RESTART_NOTE) === false,
     String(turns(ONCE_INSTRUCTION).length),
+  );
+
+  await writeFile(fakeHold, "");
+  makeDue(service, [once.id]);
+  const knownRuns = new Set(runs(service, orders.id, once.id).map((run) => run.id));
+  const stopRun = await waitFor(
+    "a run-once routine run to run before the provider exits",
+    () => runs(service, orders.id, once.id).find((run) => !knownRuns.has(run.id) && run.status === "running"),
+    90_000,
+  );
+  await waitFor(
+    "the routine turn to hold before the provider exits",
+    () => turns(ONCE_INSTRUCTION).length === 7,
+    30_000,
+  );
+  await stopCodexDuringTurn(service, ONCE_INSTRUCTION);
+  await close(service);
+  service = open();
+  await runCauseEffect(service.agents.initialize());
+  const stopRetried = await waitFor(
+    "the run that its provider lost before the stop to finish after the restart",
+    () => runs(service, orders.id, once.id).find((run) => run.id === stopRun.id && runEnded(run)),
+    60_000,
+  );
+  await waitFor("the agent queue to be idle after the provider exit", () => idle(service, orders.id), 30_000);
+  const stopTurns = turns(ONCE_INSTRUCTION);
+  pass(
+    "A run-once run whose provider exits just before a stop finishes after the restart",
+    stopRetried.status === "succeeded",
+    stopRetried.status,
+  );
+  pass(
+    "That run runs one more time, with the note",
+    stopTurns.length === 8 && stopTurns[7]?.text.includes(RESTART_NOTE) === true,
+    String(stopTurns.length),
+  );
+
+  await writeFile(fakeHold, "");
+  makeDue(service, [once.id]);
+  knownRuns.add(stopRun.id);
+  const liveRun = await waitFor(
+    "a run-once routine run to run before a provider crash",
+    () => runs(service, orders.id, once.id).find((run) => !knownRuns.has(run.id) && run.status === "running"),
+    90_000,
+  );
+  await waitFor("the routine turn to hold before the crash", () => turns(ONCE_INSTRUCTION).length === 9, 30_000);
+  await stopCodexDuringTurn(service, ONCE_INSTRUCTION);
+  const liveRetried = await waitFor(
+    "the run that its provider lost to finish after the provider starts again",
+    () => runs(service, orders.id, once.id).find((run) => run.id === liveRun.id && runEnded(run)),
+    60_000,
+  );
+  await waitFor("the agent queue to be idle after the crash", () => idle(service, orders.id), 30_000);
+  const liveTurns = turns(ONCE_INSTRUCTION);
+
+  await writeFile(fakeHold, "");
+  makeDue(service, [skip.id]);
+  const skipTurnsBefore = turns(SKIP_INSTRUCTION).length;
+  const lostSkipRun = await waitFor(
+    "a skip routine run to run before a provider crash",
+    () => runs(service, mail.id, skip.id).find((run) => run.id !== skipRun.id && run.status === "running"),
+    90_000,
+  );
+  await waitFor("the skip routine turn to hold", () => turns(SKIP_INSTRUCTION).length === skipTurnsBefore + 1, 30_000);
+  await stopCodexDuringTurn(service, SKIP_INSTRUCTION);
+  const lostSkipEnded = await waitFor(
+    "the skip routine run to end when its provider exits",
+    () => runs(service, mail.id, skip.id).find((run) => run.id === lostSkipRun.id && runEnded(run)),
+    30_000,
+  );
+  await waitFor("Codex to start again", () => codexAvailable(service), 30_000);
+  await waitFor("the skip agent queue to be idle", () => idle(service, mail.id), 30_000);
+  report.providerExit = {
+    stopRunStatus: stopRetried.status,
+    stopRunTurns: stopTurns.length,
+    stopRetryHasNote: stopTurns[7]?.text.includes(RESTART_NOTE) ?? false,
+    liveRunStatus: liveRetried.status,
+    liveRunTurns: liveTurns.length,
+    liveRetryHasNote: liveTurns[9]?.text.includes(RESTART_NOTE) ?? false,
+    skipRunStatus: lostSkipEnded.status,
+    skipTurns: turns(SKIP_INSTRUCTION).length - skipTurnsBefore,
+  };
+  pass(
+    "A run-once run whose provider crashes finishes when the provider starts again",
+    liveRetried.status === "succeeded",
+    liveRetried.status,
+  );
+  pass(
+    "That run runs one more time, with the note",
+    liveTurns.length === 10 && report.providerExit.liveRetryHasNote,
+    String(liveTurns.length),
+  );
+  pass(
+    "A skip routine run whose provider exits ends as interrupted",
+    lostSkipEnded.status === "interrupted",
+    lostSkipEnded.status,
+  );
+  pass(
+    "The skip routine run is not retried",
+    report.providerExit.skipTurns === 1,
+    String(report.providerExit.skipTurns),
   );
   report.passed = true;
 } catch (error) {
