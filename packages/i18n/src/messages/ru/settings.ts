@@ -900,6 +900,8 @@ export const messages = {
     "Голосовые разговоры с любым агентом используют живой голос OpenAI со входом в Codex на сервере. Ваш голос, ваши запросы и ответы агента передаются в OpenAI.",
   "settings.voice.speech.speed.title": "Скорость",
   "settings.voice.speech.voice.title": "Голос",
+  "settings.voice.speech.voice.description":
+    "Действует со следующего голосового разговора. Агент со своим голосом сохраняет его.",
   "settings.voice.speech.voice.female": "Женский голос {number}",
   "settings.voice.speech.voice.male": "Мужской голос {number}",
   "settings.voice.speech.voice.listen": "Прослушать",
