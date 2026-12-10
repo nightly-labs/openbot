@@ -126,6 +126,8 @@ export const messages = {
   "error.team.sideQuestionUnsupported": "Diese Verbindung unterstützt keine Nebenfragen.",
   "error.team.liveVoiceUnsupported":
     "Dieser Server unterstützt keine Codex-Live-Sprache. Aktualisiere OpenBot auf dem Computer, auf dem er läuft.",
+  "error.team.geminiLiveVoiceUnsupported":
+    "Dieser Server unterstützt keine Gemini-Live-Sprache. Aktualisiere OpenBot auf dem Computer, auf dem er läuft.",
   "error.team.routineFlowsUnsupported":
     "Dieser Server unterstützt keine Routinenabläufe. Aktualisiere OpenBot auf dem Computer, auf dem er läuft.",
   "error.team.routineCanvasTooLarge":

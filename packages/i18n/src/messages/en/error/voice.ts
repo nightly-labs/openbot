@@ -52,6 +52,16 @@ export const messages = defineMessages("error.voice", {
   "error.voice.live.refused":
     "OpenAI refused to start live voice. Try again later, or turn off live voice in Settings to talk by voice.",
   "error.voice.live.off": "Codex live voice is off. Turn it on in Settings → Voice.",
+  "error.voice.geminiLive.off": "Gemini live voice is off. Turn it on in Settings → Voice.",
+  "error.voice.geminiLive.serverKeyRequired":
+    "This server has no Gemini API key. An owner or admin adds it in Server settings → Agent defaults.",
+  "error.voice.geminiLive.serverKeyRejected":
+    "Google did not accept the Gemini API key of this server. An owner or admin changes it in Server settings → Agent defaults.",
+  "error.voice.geminiLive.unavailable": "This Gemini API key cannot use Gemini 4 Live.",
+  "error.voice.geminiLive.failed": "Gemini live voice could not start: {reason}",
+  "error.voice.geminiLive.badAnswer": "Google sent an answer that OpenBot cannot read. Try again.",
+  "error.voice.geminiLive.connectionLost":
+    "Gemini live voice lost its connection. Unmute the microphone to start it again.",
   "error.voice.server.routeOff": "The voice server is not set up for this. Check Settings → Voice.",
   "error.voice.server.keyRefused": "{host} refused the API key.",
   "error.voice.server.invalidAnswer": "{host} did not send an OpenAI-compatible answer.",

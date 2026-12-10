@@ -856,6 +856,11 @@ export const messages = {
     "どのエージェントとの音声会話も、Codex のサインインで OpenAI のライブ音声を使います。音声、依頼、エージェントの返信は OpenAI に送られます。",
   "settings.voice.speech.codexLive.serverDescription":
     "どのエージェントとの音声会話も、サーバーの Codex のサインインで OpenAI のライブ音声を使います。音声、依頼、エージェントの返信は OpenAI に送られます。",
+  "settings.voice.geminiLive.title": "Gemini ライブ音声",
+  "settings.voice.geminiLive.description":
+    "どのエージェントとの音声会話も、Gemini API キーで Gemini 4 Live を使います。音声、依頼、エージェントの返信は Google に送られます。",
+  "settings.voice.geminiLive.serverDescription":
+    "どのエージェントとの音声会話も、サーバーの Gemini API キーで Gemini 4 Live を使います。音声、依頼、エージェントの返信は Google に送られます。",
   "settings.voice.speech.speed.title": "速度",
   "settings.voice.speech.voice.title": "声",
   "settings.voice.speech.voice.description":

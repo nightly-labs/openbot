@@ -116,6 +116,14 @@ import { BROWSER_SECRET_VAULT_ROUTES } from "@openbot/contracts/team-protocol/br
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { CONTEXT_RESET_ROUTES } from "@openbot/contracts/team-protocol/context-reset-v1";
 import {
+  decodeGeminiLiveVoiceSession,
+  decodeGeminiLiveVoiceStatus,
+  GEMINI_LIVE_VOICE_ROUTES,
+  type GeminiLiveVoiceAskRequest,
+  type GeminiLiveVoiceSessionResponse,
+  type GeminiLiveVoiceStatus,
+} from "@openbot/contracts/team-protocol/gemini-live-voice-v1";
+import {
   INSTANCE_TRANSFER_CHUNK_BYTES,
   INSTANCE_TRANSFER_CHUNKS_ROUTES,
 } from "@openbot/contracts/team-protocol/instance-transfer-chunks-v1";
@@ -292,6 +300,49 @@ export const stopLiveVoice = Effect.fn("TeamClient.stopLiveVoice")(function* (
   sessionId: string,
 ): Effect.fn.Return<void, TeamRequestError> {
   return yield* teamCall(() => request("POST", LIVE_VOICE_ROUTES.stop, ignoreResponse, { sessionId }));
+});
+
+export const getGeminiLiveVoiceStatus = Effect.fn("TeamClient.getGeminiLiveVoiceStatus")(function* (
+  request: TeamApiRequest,
+): Effect.fn.Return<GeminiLiveVoiceStatus, TeamRequestError> {
+  return yield* teamCall(() => request("POST", GEMINI_LIVE_VOICE_ROUTES.status, decodeGeminiLiveVoiceStatus, {}));
+});
+
+export const setGeminiLiveVoiceKey = Effect.fn("TeamClient.setGeminiLiveVoiceKey")(function* (
+  request: TeamApiRequest,
+  key: string | null,
+): Effect.fn.Return<GeminiLiveVoiceStatus, TeamRequestError> {
+  return yield* teamCall(() => request("POST", GEMINI_LIVE_VOICE_ROUTES.key, decodeGeminiLiveVoiceStatus, { key }));
+});
+
+export const startGeminiLiveVoice = Effect.fn("TeamClient.startGeminiLiveVoice")(function* (
+  request: TeamApiRequest,
+  agentId: string,
+): Effect.fn.Return<GeminiLiveVoiceSessionResponse, TeamRequestError> {
+  return yield* teamCall(() =>
+    request("POST", GEMINI_LIVE_VOICE_ROUTES.start, decodeGeminiLiveVoiceSession, { agentId }),
+  );
+});
+
+export const askGeminiLiveVoice = Effect.fn("TeamClient.askGeminiLiveVoice")(function* (
+  request: TeamApiRequest,
+  input: GeminiLiveVoiceAskRequest,
+): Effect.fn.Return<void, TeamRequestError> {
+  return yield* teamCall(() =>
+    request("POST", GEMINI_LIVE_VOICE_ROUTES.ask, ignoreResponse, {
+      sessionId: input.sessionId,
+      callId: input.callId,
+      request: input.request,
+      heard: input.heard.map((line) => ({ role: line.role, text: line.text })),
+    }),
+  );
+});
+
+export const stopGeminiLiveVoice = Effect.fn("TeamClient.stopGeminiLiveVoice")(function* (
+  request: TeamApiRequest,
+  sessionId: string,
+): Effect.fn.Return<void, TeamRequestError> {
+  return yield* teamCall(() => request("POST", GEMINI_LIVE_VOICE_ROUTES.stop, ignoreResponse, { sessionId }));
 });
 
 const decodeAgentTasks = guardedDecoder(isAgentTasksSnapshot, "agent tasks response");
