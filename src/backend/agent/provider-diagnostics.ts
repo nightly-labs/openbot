@@ -173,13 +173,14 @@ export const LOG_TIMESTAMP_PREFIX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d
 export function isUsageLimitDiagnostic(message: string): boolean {
   return (
     /\binsufficient[_ -]?(?:quota|credits?)\b/iu.test(message) ||
-    /\b(?:quota|credits?|credit balance|usage balance|usage limits?)\b.{0,80}\b(?:exhausted|depleted|exceeded|insufficient|reached|too low)\b/iu.test(
+    /\b(?:quota|credits?|credit balance|usage balance|usage limits?)\b.{0,80}\b(?:exhausted|depleted|exceeded|insufficient|reached|too low|used up)\b/iu.test(
       message,
     ) ||
-    /\b(?:exhausted|depleted|exceeded|insufficient|reached)\b.{0,80}\b(?:quota|credits?|credit balance|usage balance|usage limits?)\b/iu.test(
+    /\b(?:exhausted|depleted|exceeded|insufficient|reached|used up(?! to\b))\b.{0,80}\b(?:quota|credits?|credit balance|usage balance|usage limits?)\b/iu.test(
       message,
     ) ||
     /\bbilling hard limit (?:has been )?reached\b/iu.test(message) ||
+    /余额不足|无可用资源包|(?:额度|配额)(?:已)?(?:用完|用尽|耗尽)/u.test(message) ||
     isPlanLimitDiagnostic(message)
   );
 }
