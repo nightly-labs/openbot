@@ -89,6 +89,7 @@ import {
   isMessageReaction,
   isPasswordManagerId,
   isSettingLinkId,
+  isWorkflowBuilderAgentId,
   type MacPermissionId,
   marketplaceSuggestionItemType,
   mcpSignInItemType,
@@ -98,6 +99,7 @@ import {
   settingLinkItemType,
   skillConversationEventItemType,
   VAULT_CHANGE_ITEM_TYPE,
+  withoutWorkflowBuilder,
   workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
 import { isOneOf, isString } from "@openbot/contracts/runtime-values";
@@ -805,7 +807,7 @@ export class OpenBotToolRouter {
       channels: options.channels,
       drain: options.drain,
       hooks: {
-        listAgents: () => options.hooks.listAgents(),
+        listAgents: () => withoutWorkflowBuilder(options.hooks.listAgents()),
         interrupt: (agentId, turnId, mayStop) => options.hooks.interrupt(agentId, turnId, mayStop),
       },
     });
@@ -2086,15 +2088,25 @@ export class OpenBotToolRouter {
     return agentAccessSummary(summary, agentPermissionLevels(caller.provider, this.#permissionLevel(caller)));
   }
 
-  #requireAgent(agentId: string): AgentSummary {
-    const agents = this.#hooks.listAgents();
+  #requireAgent(agentId: string, senderAgentId: string = agentId): AgentSummary {
+    const agents = this.#peerAgents(senderAgentId);
     const agent = agents.find((candidate) => candidate.id === agentId);
     if (!agent) throw new Error(unknownAgentMessage(agentId, agents));
     return agent;
   }
 
-  readonly #readAgent = Effect.fn("OpenBotToolRouter.readAgent")(function* (this: OpenBotToolRouter, agentId: string) {
-    const agent = yield* toolStep(() => this.#requireAgent(agentId));
+  #peerAgents(senderAgentId: string): AgentSummary[] {
+    return this.#hooks
+      .listAgents()
+      .filter((agent) => agent.id === senderAgentId || !isWorkflowBuilderAgentId(agent.id));
+  }
+
+  readonly #readAgent = Effect.fn("OpenBotToolRouter.readAgent")(function* (
+    this: OpenBotToolRouter,
+    agentId: string,
+    senderAgentId: string,
+  ) {
+    const agent = yield* toolStep(() => this.#requireAgent(agentId, senderAgentId));
     const computerUse = agentComputerUseEnabled(agent);
     const mcpServers = agentMcpServers(this.#hooks.enabledMcpServers(agentId), computerUse);
     const computerUseReady = mcpServers.some((server) => server.id === COMPUTER_USE_MCP_SERVER_ID);
@@ -2192,7 +2204,7 @@ export class OpenBotToolRouter {
             senderAgentId,
             params.tool,
             params.arguments,
-            (agentId) => this.#requireAgent(agentId ?? senderAgentId).id,
+            (agentId) => this.#requireAgent(agentId ?? senderAgentId, senderAgentId).id,
             (event) => {
               const executionThreadId = this.#conversation.publicThreadId(senderAgentId, params.threadId);
               const snapshot = structuredClone(this.#conversation.ensureSnapshot(senderAgentId, executionThreadId));
@@ -2317,7 +2329,7 @@ export class OpenBotToolRouter {
         );
       return yield* handleChannelAgentTool(params, senderAgentId, {
         channels: this.#channels,
-        listAgents: () => this.#hooks.listAgents(),
+        listAgents: () => withoutWorkflowBuilder(this.#hooks.listAgents()),
         decodeAvatar: this.#avatarDecoder,
         taskChannelId: channelId,
       });
@@ -2502,7 +2514,7 @@ export class OpenBotToolRouter {
 
     if (params.tool === "read_agent") {
       const args = readAgentToolSchema.parse(params.arguments ?? {});
-      const payload = yield* this.#readAgent(args.agentId ?? senderAgentId);
+      const payload = yield* this.#readAgent(args.agentId ?? senderAgentId, senderAgentId);
       return { success: true, contentItems: [{ type: "inputText", text: redactText(JSON.stringify(payload)) }] };
     }
 
@@ -2614,7 +2626,7 @@ export class OpenBotToolRouter {
       params.tool,
       params.arguments,
       this.#sidebarLayout,
-      () => new Set(this.#hooks.listAgents().map((agent) => agent.id)),
+      () => new Set(withoutWorkflowBuilder(this.#hooks.listAgents()).map((agent) => agent.id)),
       () => new Set(this.#channels.store.ids()),
     );
     if (sidebarResult) return sidebarResult;
@@ -2649,7 +2661,7 @@ export class OpenBotToolRouter {
       params.arguments,
       senderAgentId,
       this.#routineFlowTools?.() ?? null,
-      new Set(this.#hooks.listAgents().map((agent) => agent.id)),
+      new Set(withoutWorkflowBuilder(this.#hooks.listAgents()).map((agent) => agent.id)),
     );
     if (flowResult) return flowResult;
 
@@ -2699,7 +2711,7 @@ export class OpenBotToolRouter {
         this.#workflowTools?.() ?? null,
         senderAgentId,
         `${params.threadId}:${params.turnId}:${params.callId}`,
-        new Set(this.#hooks.listAgents().map((agent) => agent.id)),
+        new Set(withoutWorkflowBuilder(this.#hooks.listAgents()).map((agent) => agent.id)),
         this.#chosenTimezone?.() ?? this.#routines.turnSenderTimezone(senderAgentId, params.turnId),
         (title) =>
           this.#attention
@@ -2993,7 +3005,7 @@ export class OpenBotToolRouter {
 
     if (params.tool === "set_browser_profile")
       return yield* handleSetBrowserProfileTool(params, {
-        listAgents: () => this.#hooks.listAgents(),
+        listAgents: () => this.#peerAgents(senderAgentId),
         profiles: this.#browserProfiles(),
         requestedByPerson: this.#requestedByPerson(senderAgentId, params.turnId, params.threadId),
         requestersCanAdminister: this.#turnRequesters(senderAgentId, params.turnId).every((personId) =>
@@ -3005,7 +3017,7 @@ export class OpenBotToolRouter {
 
     if (params.tool === "add_agent_folders")
       return yield* handleAddAgentFoldersTool(params, senderAgentId, {
-        listAgents: () => this.#hooks.listAgents(),
+        listAgents: () => this.#peerAgents(senderAgentId),
         ...this.#folderToolRequest(client, request, params, senderAgentId),
       });
 
@@ -3022,7 +3034,7 @@ export class OpenBotToolRouter {
 
     if (params.tool === "delete_agent")
       return yield* handleDeleteAgentTool(params, senderAgentId, {
-        listAgents: () => this.#hooks.listAgents(),
+        listAgents: () => this.#peerAgents(senderAgentId),
         ensureDeletable: (agentId) => this.#hooks.ensureAgentDeletable(agentId),
         deleteAgent: (agentId) => this.#hooks.deleteAgent(agentId),
         requestedByPerson: this.#requestedByPerson(senderAgentId, params.turnId, params.threadId),
@@ -3748,17 +3760,15 @@ export class OpenBotToolRouter {
   }
 
   #reachableAgents(senderAgentId: string, requesterIds: readonly string[]): AgentSummary[] {
-    return this.#hooks
-      .listAgents()
-      .filter(
-        (agent) =>
-          agent.id === senderAgentId ||
-          requesterIds.every(
-            (personId) =>
-              agentAccessRank(this.#channels.hooks.personAgentLevel?.(personId, agent.id) ?? "manage") >=
-              agentAccessRank("chat"),
-          ),
-      );
+    return this.#peerAgents(senderAgentId).filter(
+      (agent) =>
+        agent.id === senderAgentId ||
+        requesterIds.every(
+          (personId) =>
+            agentAccessRank(this.#channels.hooks.personAgentLevel?.(personId, agent.id) ?? "manage") >=
+            agentAccessRank("chat"),
+        ),
+    );
   }
 
   #workflowMemberAccess(agentId: string, turnId: string): WorkflowMemberAccess | null {
@@ -4093,7 +4103,7 @@ export class OpenBotToolRouter {
       }
       const sender = this.#hooks.listAgents().find((agent) => agent.id === senderAgentId);
       if (!sender) throw new Error("The calling agent no longer exists.");
-      const target = this.#requireAgent(agentId);
+      const target = this.#requireAgent(agentId, senderAgentId);
       if (widensAgentSettings(target, access, computerUse)) {
         return openBotToolFailure(sourceText("error.agent.onlyUserWidensSettings"));
       }

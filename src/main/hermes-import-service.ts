@@ -15,6 +15,7 @@ import {
   type HermesImportProfile,
   type McpServerConfig,
   type UpdateAgentInput,
+  withoutWorkflowBuilder,
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
@@ -125,7 +126,7 @@ export class HermesImportService {
       return yield* archiveFailure(new Error(sourceText("error.import.hermesProfileMissing")));
 
     const links = yield* this.#readLinks();
-    const existing = new Map(this.agents.listAgents().map((agent) => [agent.id, agent]));
+    const existing = new Map(withoutWorkflowBuilder(this.agents.listAgents()).map((agent) => [agent.id, agent]));
     const creates = selected.filter(({ profile }) => !existing.has(links[profile.directory] ?? "")).length;
     const agentLimit = this.agents.agentLimit();
     if (existing.size + creates > agentLimit)

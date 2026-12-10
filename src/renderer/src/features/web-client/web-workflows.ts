@@ -3,6 +3,8 @@ import {
   type AttachmentSummary,
   decodeWorkflowFoldersSnapshot,
   fillWorkflowFileExport,
+  isAgentTask,
+  isWorkflowBuilderSession,
   STORAGE_CAPABILITY,
   type TeamRealtimeEvent,
   WORKFLOW_MEDIA_CATALOG_MAX,
@@ -15,6 +17,10 @@ import { AGENT_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-
 import { ATTACHMENT_PREVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import { ROUTINE_RESULTS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-results-v1";
 import { decodeTeamProtocolV2Json, TEAM_PROTOCOL_V2_MAX_FILE_BYTES } from "@openbot/contracts/team-protocol/v2";
+import {
+  WORKFLOW_BUILDER_CAPABILITY,
+  WORKFLOW_BUILDER_ROUTES,
+} from "@openbot/contracts/team-protocol/workflow-builder-v1";
 import {
   WORKFLOW_FOLDERS_CAPABILITY,
   WORKFLOW_FOLDERS_ROUTES,
@@ -90,7 +96,9 @@ import {
   type TeamAdminRequestError,
 } from "@openbot/team-client/team-admin-requests";
 import {
+  agentTaskControl,
   discardAttachmentDraft,
+  readAgentTask,
   type TeamApiRequest,
   teamChannelsApi,
   uploadAttachmentDraft,
@@ -130,7 +138,9 @@ import { currentText } from "@openbot/ui/text";
 import { Effect } from "effect";
 import { createSignal } from "solid-js";
 import type { GitHubConnectorPort } from "../connectors/github-connector-port";
+import { isTaskEvent } from "../tasks/tasks-port";
 import { checkPicture, keptPicture, libraryPictures, type WorkflowHost } from "../workflows/workflows-port";
+import { withoutPreviewUrls } from "./web-agent-threads";
 import { openWebLink } from "./web-attachments";
 
 export interface WebWorkflowHostOptions {
@@ -231,6 +241,17 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
     return { saved: true, problem: null };
   };
   const folderAction = (action: WorkflowFolderAction) => postFolders(WORKFLOW_FOLDERS_ROUTES.actions, action);
+  const builderSupported = () => has(WORKFLOW_BUILDER_CAPABILITY);
+  const postBuilder = async <T>(path: string, decode: (value: unknown) => T, body: unknown): Promise<T> => {
+    if (!builderSupported()) throw tooOld();
+    return options.request()("POST", path, decode, decodeTeamProtocolV2Json(body));
+  };
+  const decoded =
+    <T>(guard: (value: unknown) => value is T) =>
+    (value: unknown): T => {
+      if (!guard(value)) throw tooOld();
+      return value;
+    };
   const empty = () => undefined;
   const run = <T>(effect: (request: TeamApiRequest) => Effect.Effect<T, TeamAdminRequestError>) =>
     runTeamEffect(Effect.suspend(() => effect(options.request())).pipe(Effect.mapError((error) => error.cause)));
@@ -362,10 +383,57 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
       folders,
       folderAction,
       setSpot: async (input) => setSpot(input),
+      builderOpen: (input) => postBuilder(WORKFLOW_BUILDER_ROUTES.open, decoded(isWorkflowBuilderSession), input),
+      builderSend: (input) => postBuilder(WORKFLOW_BUILDER_ROUTES.send, decoded(isAgentTask), input),
+      builderRuntime: (input) => postBuilder(WORKFLOW_BUILDER_ROUTES.runtime, decoded(isWorkflowBuilderSession), input),
+    },
+    builderSupported,
+    builder: {
+      read: (input) =>
+        runTeamEffect(
+          readAgentTask(options.request(), input).pipe(
+            Effect.map(withoutPreviewUrls),
+            Effect.mapError((error) => error.cause),
+          ),
+        ),
+      stop: (input) =>
+        runTeamEffect(agentTaskControl(options.request(), "stop", input).pipe(Effect.mapError((error) => error.cause))),
+      onEvent(apply, reload) {
+        const events = options.onHostEvent((event) => {
+          if (event.type === "agent-task-conversation")
+            apply({ ...event, snapshot: withoutPreviewUrls(event.snapshot) });
+          else if (isTaskEvent(event)) apply(event);
+        });
+        const reconnect = options.onReconnect(reload);
+        return () => {
+          events();
+          reconnect();
+        };
+      },
+      async importFiles(files) {
+        const request = options.request();
+        return Promise.all(
+          files.map(async (file) =>
+            runTeamEffect(
+              uploadAttachmentDraft(request, {
+                name: file.name,
+                mimeType: file.type || "application/octet-stream",
+                base64: bytesToBase64(new Uint8Array(await file.arrayBuffer())),
+                maxBytes: TEAM_PROTOCOL_V2_MAX_FILE_BYTES,
+              }).pipe(Effect.mapError((error) => error.cause)),
+            ),
+          ),
+        );
+      },
+      discardFile: (attachmentId) =>
+        runTeamEffect(
+          discardAttachmentDraft(options.request(), attachmentId).pipe(Effect.mapError((error) => error.cause)),
+        ),
     },
     onChanged(changed) {
       const events = options.onHostEvent((event) => {
-        if (event.type === "workflows-changed") changed(event.workflowId);
+        if (event.type === "workflows-changed")
+          changed(event.workflowId, event.agentId, "fromSync" in event && event.fromSync === true);
         else if (event.type === "agent-access-changed") changed(null);
       });
       const reconnect = options.onReconnect(() => changed(null));
