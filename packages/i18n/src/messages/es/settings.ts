@@ -720,9 +720,9 @@ export const messages = {
     "OpenBot se reinicia con la actualización descargada cuando los agentes están inactivos. Los miembros de tus servidores se desconectan brevemente.",
   "settings.updates.idleRestart.title": "Reiniciar OpenBot",
   "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot se reinicia cuando ningún agente está trabajando. Las nuevas ejecuciones de rutinas esperan hasta entonces.",
+    "OpenBot se reinicia cuando ningún agente está trabajando. Las rutinas siguen ejecutándose hasta entonces.",
   "settings.updates.idleRestart.updateDescription":
-    "OpenBot instala {target} cuando ningún agente está trabajando. Las nuevas ejecuciones de rutinas esperan hasta entonces.",
+    "OpenBot instala {target} cuando ningún agente está trabajando. Las rutinas siguen ejecutándose hasta entonces.",
   "settings.updates.idleRestart.relaunch": "Reiniciar sin actividad",
   "settings.updates.idleRestart.update": "Instalar sin actividad",
   "settings.updates.allowRemote.title": "Permitir actualizaciones de los miembros del servidor",

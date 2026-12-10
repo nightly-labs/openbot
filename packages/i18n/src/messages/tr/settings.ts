@@ -707,9 +707,9 @@ export const messages = {
     "Ajanlar boştayken OpenBot yeniden başlar ve indirilen güncellemeyi yükler. Sunucularınızın üyelerinin bağlantısı kısa bir süre kesilir.",
   "settings.updates.idleRestart.title": "OpenBot'u yeniden başlat",
   "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot hiçbir ajan çalışmadığında yeniden başlatılır. Yeni rutin çalıştırmaları o zamana kadar bekler.",
+    "OpenBot hiçbir ajan çalışmadığında yeniden başlatılır. Rutinler o zamana kadar çalışmaya devam eder.",
   "settings.updates.idleRestart.updateDescription":
-    "OpenBot hiçbir ajan çalışmadığında {target} sürümünü yükler. Yeni rutin çalıştırmaları o zamana kadar bekler.",
+    "OpenBot hiçbir ajan çalışmadığında {target} sürümünü yükler. Rutinler o zamana kadar çalışmaya devam eder.",
   "settings.updates.idleRestart.relaunch": "Boştayken yeniden başlat",
   "settings.updates.idleRestart.update": "Boştayken yükle",
   "settings.updates.allowRemote.title": "Sunucu üyelerinin güncelleme yapmasına izin ver",
