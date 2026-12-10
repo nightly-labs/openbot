@@ -9,12 +9,14 @@ import {
   CancelledNotificationSchema,
   type JSONRPCMessage,
   JSONRPCMessageSchema,
+  LATEST_PROTOCOL_VERSION,
   ListToolsRequestSchema,
   type RequestId,
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 import { isString } from "@openbot/contracts/runtime-values";
 import { Deferred, Effect, Exit } from "effect";
+import { z } from "zod";
 import { runCauseEffect } from "./effect-boundary";
 import { type McpOperationError, mcpCall, mcpFailure, mcpResult, mcpSync } from "./mcp-effects";
 import { type DynamicToolResult, PROVIDER_STOPPED_WAITING } from "./protocol";
@@ -90,6 +92,20 @@ const EXCHANGES_KEPT = 12;
 const TRAFFIC_EVENTS_KEPT = 64;
 
 const RPC_METHOD_PATTERN = /^[a-z][a-z/_]{0,63}$/i;
+
+// MCP 2026-07-28 clients, such as Gemini's Antigravity, open with a stateless `server/discover`
+// that carries this version in the MCP-Protocol-Version header. The SDK refuses a version it does
+// not know with 400, and Antigravity then waits about 100 seconds before it tries `initialize`,
+// so its turn starts without OpenBot's tools. The bridge already serves every request without a
+// session, so it answers these clients itself and lets the SDK serve them as the latest version.
+const MODERN_PROTOCOL_VERSIONS: readonly string[] = ["2026-07-28"];
+
+const PROTOCOL_VERSION_HEADER = "mcp-protocol-version";
+
+const DiscoverRequestSchema = z.object({
+  method: z.literal("server/discover"),
+  params: z.optional(z.looseObject({})),
+});
 
 function keepIdleConnections(server: HttpServer): HttpServer {
   server.keepAliveTimeout = LOCAL_MCP_KEEP_ALIVE_MS;
@@ -386,6 +402,7 @@ export class LocalMcpBridge {
       response.end();
       return;
     }
+    const complete = serveModernAsLatest(request) ? { resultType: "complete" as const } : {};
 
     const mcp = new Server(
       { name: route.namespace.name, version: "0.1.0" },
@@ -394,6 +411,13 @@ export class LocalMcpBridge {
         ...(route.namespace.description === undefined ? {} : { instructions: route.namespace.description }),
       },
     );
+    mcp.setRequestHandler(DiscoverRequestSchema, () => ({
+      resultType: "complete" as const,
+      supportedVersions: [...MODERN_PROTOCOL_VERSIONS],
+      capabilities: { tools: {} },
+      _meta: { "io.modelcontextprotocol/serverInfo": { name: route.namespace.name, version: "0.1.0" } },
+      ...(route.namespace.description === undefined ? {} : { instructions: route.namespace.description }),
+    }));
     mcp.setRequestHandler(ListToolsRequestSchema, async () => {
       if (token === route.tokens.at(-1)) {
         const now = Date.now();
@@ -401,6 +425,7 @@ export class LocalMcpBridge {
         route.listedTimes = [...route.listedTimes, now].slice(-LISTED_TIMES_KEPT);
       }
       return {
+        ...complete,
         tools: listedTools(route).map((tool) => ({
           name: tool.name,
           description: tool.description,
@@ -475,6 +500,7 @@ export class LocalMcpBridge {
             if (mimeType !== undefined && data !== undefined) content.push({ type: "image", mimeType, data });
           }
           return {
+            ...complete,
             isError: !result.success,
             content,
           };
@@ -586,6 +612,17 @@ export const readJsonBody = Effect.fn("LocalMcpBridge.readJsonBody")(function* (
     return Array.isArray(value) ? value.map(decode) : decode(value);
   });
 });
+
+function serveModernAsLatest(request: IncomingMessage): boolean {
+  const version = request.headers[PROTOCOL_VERSION_HEADER];
+  if (!isString(version) || !MODERN_PROTOCOL_VERSIONS.includes(version)) return false;
+  request.headers[PROTOCOL_VERSION_HEADER] = LATEST_PROTOCOL_VERSION;
+  // The SDK transport reads the raw header list, not `headers`.
+  for (let index = 0; index < request.rawHeaders.length; index += 2)
+    if (request.rawHeaders[index]?.toLowerCase() === PROTOCOL_VERSION_HEADER)
+      request.rawHeaders[index + 1] = LATEST_PROTOCOL_VERSION;
+  return true;
+}
 
 function listedTools(route: BridgeRoute): DynamicToolNamespace["tools"] {
   const tools = new Map<string, DynamicToolNamespace["tools"][number]>();
