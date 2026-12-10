@@ -1,12 +1,12 @@
-import type { ChannelMessage, ChannelTask, ChannelTaskState } from "@openbot/contracts/ipc";
+import {
+  type ChannelMessage,
+  type ChannelTask,
+  type ChannelTaskState,
+  channelHandoffSenderAgentId,
+} from "@openbot/contracts/ipc";
 import { Cause, Effect } from "effect";
 import { isTaskAnswer } from "./channel-history";
-import {
-  type ChannelService,
-  channelHandoffSenderAgentId,
-  channelHandoffSenderTaskId,
-  channelResultId,
-} from "./channel-service";
+import { type ChannelService, channelHandoffSenderTaskId, channelResultId } from "./channel-service";
 import type { MailboxStore } from "./mailbox-store";
 
 const RETURN_KEY_PREFIX = "channel-request-result:";

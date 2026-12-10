@@ -8,6 +8,7 @@ import {
   type ChannelTaskWait,
   type ChannelThread,
   type ConversationQuestionPrompt,
+  channelHandoffSenderAgentId,
   channelRoutineRequest,
   channelRoutingConversationEvent,
 } from "@openbot/contracts/ipc";
@@ -20,8 +21,8 @@ export function channelMessageHasContent(entry: ChannelMessage): boolean {
 }
 
 function channelConversationMessage(entry: ChannelMessage): AgentMessage {
-  const member = entry.author.kind === "member";
-  const row = toAgentMessage(entry.message, member ? undefined : entry.author.id);
+  const agentId = channelHandoffSenderAgentId(entry) ?? (entry.author.kind === "member" ? undefined : entry.author.id);
+  const row = toAgentMessage(entry.message, agentId);
   const routing = channelRoutingConversationEvent(entry.message);
   if (routing)
     return {
@@ -35,9 +36,8 @@ function channelConversationMessage(entry: ChannelMessage): AgentMessage {
         timestamp: entry.message.createdAt,
       },
     };
-  if (member)
-    return { ...row, id: entry.id, author: "you", senderMember: { id: entry.author.id, name: entry.author.name } };
-  return { ...row, id: entry.id, author: "agent", senderAgentId: entry.author.id };
+  if (agentId !== undefined) return { ...row, id: entry.id, author: "agent", senderAgentId: agentId };
+  return { ...row, id: entry.id, author: "you", senderMember: { id: entry.author.id, name: entry.author.name } };
 }
 
 function foldedEntry(entry: ChannelMessage): boolean {
