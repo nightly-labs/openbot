@@ -19,7 +19,7 @@ import FileText from "lucide-react-native/icons/file-text";
 import Globe from "lucide-react-native/icons/globe";
 import Sparkles from "lucide-react-native/icons/sparkles";
 import type { Token, Tokens } from "marked";
-import { Fragment, memo, type ReactNode, useEffect, useMemo, useState } from "react";
+import { Fragment, memo, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   type ColorValue,
   Platform,
@@ -724,11 +724,26 @@ function ListParagraph({ tokens, presentation }: { tokens: Token[]; presentation
   );
 }
 
+// More new words than this in one render count as a burst, not as word-by-word playback.
+const FLUSH_BURST_WORDS = 24;
 const TABLE_COLUMN_MIN_WIDTH = 56;
 const TABLE_COLUMN_MAX_WIDTH = 240;
 const TABLE_CELL_PADDING = 24;
 const TABLE_CHARACTER_WIDTH = 0.55;
 const TABLE_INSET = 3;
+
+// Generous glyph widths, in font sizes, so that a column is never narrower than its longest word.
+function wordWidth(word: string): number {
+  let width = 0;
+  for (const glyph of graphemes(word)) {
+    if (/[\u1100-\u11ff\u2e80-\ua4cf\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]|\p{Extended_Pictographic}/u.test(glyph))
+      width += 1;
+    else if (/[A-Z0-9mw@%&#]/u.test(glyph)) width += 0.82;
+    else if (/[ijlt.,:;'!|]/u.test(glyph)) width += 0.4;
+    else width += 0.66;
+  }
+  return width + 0.3;
+}
 
 function withAlpha(color: string, alpha: string): string {
   return /^#[0-9a-f]{6}$/iu.test(color) ? `${color}${alpha}` : color;
@@ -753,19 +768,26 @@ function MarkdownTable({ token, presentation }: { token: Tokens.Table; presentat
   const rowLine = tone?.line ?? card;
   const [frameWidth, setFrameWidth] = useState(0);
   const [headerHeight, setHeaderHeight] = useState(0);
-  const characterWidth = CHAT_TEXT_STYLES[presentation.type].fontSize * presentation.fontScale * TABLE_CHARACTER_WIDTH;
+  const fontSize = CHAT_TEXT_STYLES[presentation.type].fontSize * presentation.fontScale;
+  const characterWidth = fontSize * TABLE_CHARACTER_WIDTH;
+  // While a reply is revealed, size the columns from the complete table, not from the rows shown so far.
+  const sizing = token.sizing ?? token;
   const contentWidths = useMemo(
     () =>
-      token.header.map((_, column) => {
-        const longest = Math.max(
-          ...[token.header, ...token.rows].map((row) => graphemes(decodeHtmlEntities(row[column]?.text ?? "")).length),
-        );
+      sizing.header.map((_, column) => {
+        const texts = [sizing.header, ...sizing.rows].map((row) => decodeHtmlEntities(row[column]?.text ?? ""));
+        const longest = Math.max(...texts.map((text) => graphemes(text).length));
+        const longestWord = Math.max(0, ...texts.flatMap((text) => text.split(/\s+/u).map(wordWidth))) * fontSize;
         return Math.min(
           TABLE_COLUMN_MAX_WIDTH,
-          Math.max(TABLE_COLUMN_MIN_WIDTH, longest * characterWidth + TABLE_CELL_PADDING),
+          Math.max(
+            TABLE_COLUMN_MIN_WIDTH,
+            longest * characterWidth + TABLE_CELL_PADDING,
+            longestWord + TABLE_CELL_PADDING,
+          ),
         );
       }),
-    [token, characterWidth],
+    [sizing, characterWidth, fontSize],
   );
   const contentTotal = contentWidths.reduce((total, width) => total + width, 0);
   const grow = Math.max(1, (frameWidth - TABLE_INSET * 2) / Math.max(1, contentTotal));
@@ -781,6 +803,7 @@ function MarkdownTable({ token, presentation }: { token: Tokens.Table; presentat
     >
       <Text
         selectable={presentation.selectable}
+        lineBreakStrategyIOS="hangul-word"
         style={[
           CHAT_TEXT_STYLES[presentation.type],
           textContainerStyle(item.text, rowPresentation),
@@ -1238,12 +1261,23 @@ export const ChatMarkdown = memo(function ChatMarkdown({
     () => (finished ? finishedReplyReveal(tokens) : createReplyReveal(tokens)),
     [tokens, finished],
   );
-  const { tokens: visibleTokens, playing } = useReplyPlayback(reveal, playback);
+  const { tokens: visibleTokens, playing, flushing, shown: shownWords } = useReplyPlayback(reveal, playback);
+  // A flush or an instant finish adds many words at once. Fading each of them in leaves list numbers next to blank
+  // lines for a moment. Once a reply took this path, its fade stays off until the reply ends: turning it back on
+  // would remount the tail and fade the visible text in again from blank.
+  const lastShownWords = useRef(shownWords);
+  const burstSeen = useRef(false);
+  if (!(streaming || playing)) burstSeen.current = false;
+  else if (flushing || shownWords - lastShownWords.current > FLUSH_BURST_WORDS) burstSeen.current = true;
+  const burst = burstSeen.current;
+  useLayoutEffect(() => {
+    lastShownWords.current = shownWords;
+  });
   const themeForeground = useThemeColor("foreground");
   const textColor = String(useCSSVariable("--openbot-text-primary"));
   const chipBackground = tone?.chip ?? withAlpha(textColor, "14");
   const codeColor = tone?.foreground ?? themeForeground;
-  const animateTail = (streaming || playing) && animationEnabled && textReveal;
+  const animateTail = (streaming || playing) && animationEnabled && textReveal && !burst;
   const presentation = useMemo<TextPresentation>(
     () => ({
       selectable,
