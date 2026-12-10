@@ -122,6 +122,7 @@ export * from "./ipc-vault";
 export * from "./ipc-voice";
 export * from "./ipc-workflow-answer-paths";
 export * from "./ipc-workflow-answers";
+export * from "./ipc-workflow-builder";
 export * from "./ipc-workflow-discord";
 export * from "./ipc-workflow-file";
 export * from "./ipc-workflow-folders";

@@ -245,6 +245,54 @@ export class AgentTasks implements TaskLanes {
     return task;
   }
 
+  workflowThreadOf(agentId: string, workflowId: string): AgentThreadRecord | null {
+    return this.#store.threadForWorkflow(agentId, workflowId);
+  }
+
+  readonly workflowThread = Effect.fn("AgentTasks.workflowThread")(function* (
+    this: AgentTasks,
+    agentId: string,
+    workflowId: string,
+    workflowTitle: string,
+  ): Effect.fn.Return<AgentThreadRecord, AgentThreadLimitError> {
+    const title = taskTitle(workflowTitle) || workflowId;
+    const existing = this.#store.threadForWorkflow(agentId, workflowId);
+    if (existing && existing.closedAt === null) {
+      this.#conversation.registerTaskThread(agentId, existing.threadId);
+      return this.#followRoutineName(existing, title);
+    }
+    const archived = this.#idleWorkflowThreadsToFreeAPlace(agentId);
+    if (this.#store.openTaskIds(agentId).length - archived.length >= INPUT_LIMITS.agentTasks)
+      return yield* Effect.fail(new AgentThreadLimitError());
+    for (const task of archived) this.#closeQuietly(task);
+    if (archived.length > 0) yield* this.#hooks.archived(agentId, archived);
+    const current = this.#store.threadForWorkflow(agentId, workflowId);
+    if (current) {
+      if (current.closedAt === null) this.#conversation.registerTaskThread(agentId, current.threadId);
+      else this.reopen(current);
+      return this.#followRoutineName(this.#store.task(current.taskId) ?? current, title);
+    }
+    const task = this.#store.create({ agentId, origin: "user", title, titleSource: "agent", workflowId });
+    this.#conversation.registerTaskThread(agentId, task.threadId);
+    this.changed(agentId);
+    return task;
+  });
+
+  #idleWorkflowThreadsToFreeAPlace(agentId: string): AgentThreadRecord[] {
+    const open = this.#store.openTaskIds(agentId).flatMap((taskId) => this.#store.task(taskId) ?? []);
+    const placesToFree = open.length + 1 - INPUT_LIMITS.agentTasks;
+    if (placesToFree <= 0) return [];
+    return open
+      .filter(
+        (task) =>
+          task.workflowId !== null &&
+          this.#finished(task) &&
+          this.#mailbox.openRequestsHeldByTask(task.agentId, task.taskId).length === 0,
+      )
+      .sort((left, right) => left.updatedAt.localeCompare(right.updatedAt))
+      .slice(0, placesToFree);
+  }
+
   isSideThread(agentId: string, taskId: string): boolean {
     const task = this.#store.task(taskId);
     return task?.agentId === agentId && task.origin === "user" && task.routineId === null;

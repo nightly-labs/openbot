@@ -60,6 +60,7 @@
 @import "@openbot/ui/features/channels/channel-context-actions.css";
 @import "@openbot/ui/features/workflows/workflow-nodes.css";
 @import "@openbot/ui/features/workflows/workflows.css";
+@import "./features/workflows/workflow-builder.css";
 @import "@openbot/ui/features/usage/agent-usage-report.css";
 @import "@openbot/ui/features/usage/usage-machine-meter.css";
 @import "@openbot/ui/features/usage/usage-savings.css";

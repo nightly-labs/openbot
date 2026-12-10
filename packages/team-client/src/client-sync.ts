@@ -165,8 +165,6 @@ function signalKey(event: RemoteTeamEvent): string | null {
   switch (event.type) {
     case "routines-changed":
       return `${event.type}:${event.agentId}`;
-    case "workflows-changed":
-      return `${event.type}:${event.workflowId}`;
     case "crm-changed":
       return event.type;
     case "queue-invalidated":
@@ -551,7 +549,7 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
       if (disposed || !has(WORKFLOWS_CAPABILITY)) return null;
       if (!workflows) {
         workflows = watch(WORKFLOWS_SYNC_COLLECTION, null, (keys) => {
-          for (const workflowId of keys) emit({ type: "workflows-changed", workflowId });
+          for (const workflowId of keys) emit({ type: "workflows-changed", workflowId, fromSync: true });
         });
         return null;
       }

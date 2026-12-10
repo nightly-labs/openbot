@@ -1,5 +1,6 @@
 import {
   decodeWorkflowFoldersSnapshot,
+  isWorkflowBuilderSession,
   isWorkflowDetail,
   isWorkflowFileSaveResult,
   isWorkflowGitHubCatalog,
@@ -24,6 +25,7 @@ import { guardedDecoder, guardedListDecoder } from "@openbot/contracts/ipc-decod
 
 export const decodeWorkflowSummaries = guardedListDecoder(isWorkflowSummary, "workflow list response");
 export const decodeWorkflowSummary = guardedDecoder(isWorkflowSummary, "workflow summary response");
+export const decodeWorkflowBuilderSession = guardedDecoder(isWorkflowBuilderSession, "workflow builder response");
 export const decodeWorkflowDetail = guardedDecoder(isWorkflowDetail, "workflow response");
 export const decodeWorkflowGraph = guardedDecoder(isWorkflowGraph, "workflow version response");
 export const decodeWorkflowSaveResult = guardedDecoder(isWorkflowSaveResult, "workflow save response");

@@ -116,6 +116,7 @@ import {
   type WhatsAppReadOnlyList,
   type WhatsAppStatusReactionsList,
   type WhatsAppWorkingMessageList,
+  WORKFLOW_BUILDER_AGENT_ID,
   withHostProviderAccountModels,
   withWhatsAppEveryMessage,
   withWhatsAppReadOnly,
@@ -7924,7 +7925,7 @@ try {
     check(
       "the host reads the recap without the agents that the client protocol does not show",
       v6.status === 200 &&
-        isDeepStrictEqual(v6Read?.[2], ["agent-pi"]) &&
+        isDeepStrictEqual(v6Read?.[2], ["agent-pi", WORKFLOW_BUILDER_AGENT_ID]) &&
         isDeepStrictEqual(
           list(field(v6.body, "agents")).map((agent) => field(agent, "id")),
           ["agent-ada"],
