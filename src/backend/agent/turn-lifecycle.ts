@@ -248,6 +248,10 @@ function safetyBlockText(providerId: AgentProviderId, reason: string, dropped: b
     : sourceText("error.provider.codexSafetyBlockedKept", { provider, reason });
 }
 
+function usageLimitCause(cause: CauseCode, message: string): CauseCode {
+  return cause === "unknown" && isUsageLimitDiagnostic(message) ? "usage_limit" : cause;
+}
+
 function isRefusedGeminiToken(provider: string | undefined, message: string): boolean {
   return provider === "antigravity" && GEMINI_INVALID_CREDENTIALS.test(message);
 }
@@ -2452,7 +2456,7 @@ export class TurnLifecycle {
         const error = getRecord(params, "error");
         const message = getString(params, "message") ?? getString(error, "message") ?? "";
         const reportedCause = isRecord(params) && isCauseCode(params.causeCode) ? params.causeCode : null;
-        const causeCode = reportedCause ?? classifyFailure(error ?? message);
+        const causeCode = usageLimitCause(reportedCause ?? classifyFailure(error ?? message), message);
         if (
           notification.method === "warning" &&
           (isNonActionableCodexWarning(message) || (source.provider === "codex" && isCodexLiveSearchFallback(message)))
