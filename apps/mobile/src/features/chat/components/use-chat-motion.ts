@@ -22,6 +22,11 @@ const FOCUS_GAP = 12;
 const FOCUS_PLACE_ATTEMPTS = 6;
 const FOCUS_PLACE_TOLERANCE = 1;
 
+function keyboardObstruction(dismissed: boolean, height: number, keyboardOffset: number): number {
+  "worklet";
+  return dismissed ? 0 : Math.max(0, height - keyboardOffset);
+}
+
 function afterLayout(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 }
@@ -29,9 +34,7 @@ const ANDROID_PLACE_FRAMES = 2;
 const ANDROID_PLACE_TIMEOUT_MS = 250;
 const OPENING_FOLLOW_MS = 600;
 const LANDED_DISTANCE = 2;
-// Growing replies briefly push the end below the composer before the list follows; ignore those blips.
 const LEAVE_END_DELAY_MS = 250;
-// After the keyboard closes the composer can shrink by a few px, which leaves the list a few px above the end.
 const AT_END_SLACK = 16;
 const LANDING_FALLBACK_MS = 1000;
 const SEND_SETTLE_FALLBACK_MS = 1000;
@@ -111,14 +114,6 @@ export function useChatMotion(
     transform: [{ translateY: -Math.max(0, keyboardHeight.get() - keyboardOffset) }],
   }));
   const composerHeight = useSharedValue(0);
-  // When the keyboard starts to close, the list goes back to its keyboard-free offset at once, but keyboardHeight
-  // eases down to 0 over the animation. Measuring "at the end" with that lagging value says the end is still covered.
-  // Callers read the shared values themselves: a reaction only tracks values read directly in its prepare function,
-  // not ones read inside a worklet it calls, so reading them in here would miss keyboardDismissed changes.
-  const keyboardObstruction = (dismissed: boolean, height: number) => {
-    "worklet";
-    return dismissed ? 0 : Math.max(0, height - keyboardOffset);
-  };
   const viewport = useSharedValue(0);
   const content = useSharedValue(0);
   const scrollOffset = useSharedValue(0);
@@ -367,7 +362,7 @@ export function useChatMotion(
         content.get(),
         viewport.get(),
         scrollOffset.get(),
-        composerHeight.get() + keyboardObstruction(keyboardDismissed.get(), keyboardHeight.get()),
+        composerHeight.get() + keyboardObstruction(keyboardDismissed.get(), keyboardHeight.get(), keyboardOffset),
       ),
     (visible, previous) => {
       if (visible !== previous) scheduleOnRN(updateAtLatest, visible);
@@ -380,7 +375,10 @@ export function useChatMotion(
         content.get(),
         viewport.get(),
         scrollOffset.get(),
-        Math.max(endSpace.get(), composerHeight.get() + keyboardObstruction(keyboardDismissed.get(), keyboardHeight.get())),
+        Math.max(
+          endSpace.get(),
+          composerHeight.get() + keyboardObstruction(keyboardDismissed.get(), keyboardHeight.get(), keyboardOffset),
+        ),
         AT_END_SLACK,
       ),
     (atEnd, previous) => {
