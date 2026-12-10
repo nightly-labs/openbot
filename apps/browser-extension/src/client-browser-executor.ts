@@ -933,21 +933,25 @@ interface Located {
   download: boolean;
   password: boolean;
   payment: boolean;
+  focused: boolean;
 }
 
-async function locate(id: number, target: ClientBrowserTarget, focus: boolean): Promise<Located> {
+async function locate(id: number, target: ClientBrowserTarget, focus: boolean, text: boolean): Promise<Located> {
   const frame = frameOf(id, target);
   const gone = `No element matches ${targetWords(target)}. Take a new snapshot.`;
-  const value: DynamicRecord = await inPage(id, pageLocate, { target, focus, interactive: INTERACTIVE }, frame).catch(
-    (error: unknown) => {
-      if (!frame || endsCommand(error)) throw error;
-      return { found: false, reason: gone };
-    },
-  );
+  const value: DynamicRecord = await inPage(
+    id,
+    pageLocate,
+    { target, focus, text, interactive: INTERACTIVE },
+    frame,
+  ).catch((error: unknown) => {
+    if (!frame || endsCommand(error)) throw error;
+    return { found: false, reason: gone };
+  });
   if (value.found !== true) throw new BrowserCommandError("failed", isString(value.reason) ? value.reason : gone);
   const box = frame ? await frameBox(id, frame, await listFrames(id)).catch(quiet) : null;
   if (frame && !box) throw new BrowserCommandError("failed", gone);
-  const { x, y, label, href, download, password, payment } = value;
+  const { x, y, label, href, download, password, payment, focused } = value;
   if (
     !isNumber(x) ||
     !isNumber(y) ||
@@ -955,10 +959,11 @@ async function locate(id: number, target: ClientBrowserTarget, focus: boolean): 
     !isString(href) ||
     !isBoolean(download) ||
     !isBoolean(password) ||
-    !isBoolean(payment)
+    !isBoolean(payment) ||
+    !isBoolean(focused)
   )
     throw new BrowserCommandError("failed", "The page did not answer.");
-  return { x: x + (box?.x ?? 0), y: y + (box?.y ?? 0), label, href, download, password, payment };
+  return { x: x + (box?.x ?? 0), y: y + (box?.y ?? 0), label, href, download, password, payment, focused };
 }
 
 async function mouseClick(id: number, x: number, y: number): Promise<void> {
@@ -983,7 +988,7 @@ async function click(
   await context.allow("site", url, targetWords(target));
   await allowFrame(url, frameOf(id, target), targetWords(target), context);
   await attachForInput(id);
-  const found = await locate(id, target, false);
+  const found = await locate(id, target, false, false);
   if (looksLikeGrant(url) || looksLikeGrant(found.href)) await context.allow("sign-in", url, found.label);
   if (found.download) await context.allow("download", url, found.href || found.label);
   await overlay(id, { step: "click", label: workingLabel, x: found.x, y: found.y });
@@ -1006,15 +1011,29 @@ async function typeText(
   await context.allow("site", url, targetWords(command.target));
   await allowFrame(url, frame, targetWords(command.target), context);
   await attachForInput(id);
-  const found = await locate(id, command.target, false);
+  const found = await locate(id, command.target, false, true);
   const site = frameSite(frame, url);
   if (found.password) await context.allow("password", site, found.label);
   else if (found.payment) await context.allow("payment", site, found.label);
   if (looksLikeGrant(url)) await context.allow("sign-in", url, found.label);
   await overlay(id, { step: "point", label: workingLabel, x: found.x, y: found.y });
-  await locate(id, command.target, true);
+  const typing = await locate(id, command.target, true, true);
+  if (!typing.focused)
+    throw new BrowserCommandError(
+      "failed",
+      `${found.label} did not take the focus, so nothing was typed. Read the page, then type into the text field itself.`,
+    );
   if (command.text) await send(id, "Input.insertText", { text: command.text });
   else await pressKey(id, "Backspace");
+  const typed = await inPage(id, pageTyped, { text: command.text }, frame).catch((error: unknown) => {
+    if (endsCommand(error)) throw error;
+    return { reached: true };
+  });
+  if (typed.reached === false)
+    throw new BrowserCommandError(
+      "failed",
+      `The text did not reach ${found.label}. Read the page before you type again.`,
+    );
   const tab = command.submit ? (await afterAction(id, () => pressKey(id, "Enter"))).tab : await chrome.tabs.get(id);
   return result(
     `Typed ${command.text.length} characters into ${found.label}${command.submit ? " and pressed Enter" : ""}.`,
@@ -1385,7 +1404,7 @@ function pageHasText(text: string) {
   return { found: (document.body?.innerText ?? "").toLowerCase().includes(text.toLowerCase()) };
 }
 
-function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; interactive: string }) {
+function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; text: boolean; interactive: string }) {
   const { target } = input;
   const visible = (element: Element) => {
     const box = element.getBoundingClientRect();
@@ -1445,17 +1464,35 @@ function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; intera
   }
   if (!element) return { found: false };
   const fields = "input, textarea, select, [contenteditable=''], [contenteditable=true]";
-  let field = element.matches(fields) ? element : (element.querySelector(fields) ?? element.closest(fields) ?? element);
+  const notText = ["hidden", "button", "submit", "reset", "checkbox", "radio", "file", "image", "range", "color"];
+  const takesText = (node: Element) =>
+    node instanceof HTMLTextAreaElement
+      ? !node.disabled && !node.readOnly
+      : node instanceof HTMLInputElement
+        ? !notText.includes(node.type) && !node.disabled && !node.readOnly
+        : node instanceof HTMLElement && node.isContentEditable;
+  const usable = (node: Element | null | undefined) => (node && takesText(node) && visible(node) ? node : null);
+  const closedHost = (node: Element) => node.tagName.includes("-") && !node.shadowRoot;
+  const embedded = (node: Element) =>
+    node instanceof HTMLIFrameElement || node instanceof HTMLFrameElement || node instanceof HTMLObjectElement;
+  const inner = (root: Element | ShadowRoot) => {
+    if (!input.text) return root.querySelector(fields);
+    const found = [...root.querySelectorAll(fields)];
+    return found.find(usable) ?? found.find(takesText) ?? null;
+  };
+  let field = element.matches(fields) ? element : (inner(element) ?? element.closest(fields) ?? element);
   while (!field.matches(fields) && field.shadowRoot) {
-    const inner = field.shadowRoot.querySelector(fields);
-    if (!inner) break;
-    field = inner;
+    const nested = inner(field.shadowRoot);
+    if (!nested) break;
+    field = nested;
   }
-  const opaque = (node: Element) =>
-    node instanceof HTMLIFrameElement ||
-    node instanceof HTMLFrameElement ||
-    node instanceof HTMLObjectElement ||
-    (!field.matches(fields) && node.tagName.includes("-") && !node.shadowRoot);
+  if (input.text && !takesText(field)) field = usable(element.closest("label")?.control) ?? field;
+  const role = element.getAttribute("role") ?? element.tagName.toLowerCase();
+  const name = nameOf(element).slice(0, 80);
+  const label = name ? `${role} "${name}"` : role;
+  if (input.text && !takesText(field) && !closedHost(field) && !embedded(field))
+    return { found: false, reason: `${label} does not take text. Type into the text field itself.` };
+  const opaque = (node: Element) => embedded(node) || (!field.matches(fields) && closedHost(node));
   const tokens = (field.getAttribute("autocomplete") ?? "").split(/\s+/);
   const link = element.closest("a[href]");
   let x = 0;
@@ -1469,8 +1506,11 @@ function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; intera
     x = box.left + box.width / 2;
     y = box.top + box.height / 2;
   }
-  if (input.focus && field instanceof HTMLElement) {
-    field.focus();
+  let focusTarget = field;
+  while (field instanceof HTMLElement && field.isContentEditable && focusTarget.parentElement?.isContentEditable)
+    focusTarget = focusTarget.parentElement;
+  if (input.focus && field instanceof HTMLElement && focusTarget instanceof HTMLElement) {
+    focusTarget.focus();
     if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.select();
     else if (field.isContentEditable) {
       const range = document.createRange();
@@ -1480,16 +1520,69 @@ function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; intera
       selection?.addRange(range);
     }
   }
-  const role = element.getAttribute("role") ?? element.tagName.toLowerCase();
-  const name = nameOf(element).slice(0, 80);
+  const holdsFocus = (node: Element) => {
+    for (let current = node; ; ) {
+      const root = current.getRootNode();
+      if (!(root instanceof Document) && !(root instanceof ShadowRoot)) return false;
+      const active = root.activeElement;
+      const inside =
+        active === current ||
+        (active !== null && current.contains(active)) ||
+        (active instanceof HTMLElement && active.isContentEditable && active.contains(current));
+      if (!inside) return false;
+      if (root instanceof Document) return true;
+      current = root.host;
+    }
+  };
+  const textOf = (node: Element) => {
+    if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) return node.value;
+    if (!(node instanceof HTMLElement) || !node.isContentEditable) return null;
+    let host = node;
+    while (host.parentElement?.isContentEditable) host = host.parentElement;
+    return host.innerText;
+  };
+  const focused = input.focus && holdsFocus(field);
+  const typed = new WeakRef(field);
+  let received = false;
+  if (input.text && focused)
+    focusTarget.addEventListener(
+      "input",
+      () => {
+        received = true;
+      },
+      { capture: true, once: true },
+    );
+  if (input.text && input.focus)
+    globalThis.openbotTyping = focused
+      ? {
+          before: textOf(field),
+          received: () => received,
+          read: () => {
+            const node = typed.deref();
+            return node?.isConnected ? textOf(node) : null;
+          },
+        }
+      : undefined;
   return {
     found: true,
+    focused,
     x: Math.round(x),
     y: Math.round(y),
-    label: name ? `${role} "${name}"` : role,
+    label,
     href: link instanceof HTMLAnchorElement ? link.href : "",
     download: link instanceof HTMLAnchorElement && link.hasAttribute("download"),
     password: field instanceof HTMLInputElement && field.type === "password",
     payment: [element, field].some(opaque) || tokens.some((token) => token.startsWith("cc-")),
   };
+}
+
+function pageTyped(input: { text: string }) {
+  const state = globalThis.openbotTyping;
+  globalThis.openbotTyping = undefined;
+  if (!state || state.received()) return { reached: true };
+  const after = state.read();
+  if (state.before === null || after === null) return { reached: true };
+  const flat = (value: string) => value.replace(/\s+/g, " ").trim();
+  if (!input.text) return { reached: flat(after) === "" || after !== state.before };
+  return { reached: after !== state.before || flat(after).includes(flat(input.text)) };
 }

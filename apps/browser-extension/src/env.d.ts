@@ -8,3 +8,4 @@ interface ImportMetaEnv {
 declare const __OPENBOT_X_NOTES__: boolean;
 
 declare var openbotRefs: Map<string, WeakRef<Element>> | undefined;
+declare var openbotTyping: { before: string | null; received: () => boolean; read: () => string | null } | undefined;
