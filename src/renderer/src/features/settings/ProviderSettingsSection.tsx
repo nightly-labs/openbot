@@ -53,6 +53,7 @@ import {
 } from "@openbot/ui/features/settings/OpenCodeKeyDialog";
 import {
   type ProviderClaudeUserSetup,
+  type ProviderCommandCodeTasteLearning,
   type ProviderCompactionSize,
   type ProviderDefaultChoice,
   type ProviderEnvironmentControl,
@@ -69,6 +70,10 @@ import type { ProviderConnectionApi } from "../../components/provider-connection
 import { useLayout } from "../../layout";
 import { createCustomProviderHostState } from "../custom-providers/custom-provider-host-state";
 import { createProviderClaudeUserSetup, type ProviderClaudeUserSetupSource } from "./provider-claude-user-setup";
+import {
+  createProviderCommandCodeTasteLearning,
+  type ProviderCommandCodeTasteLearningSource,
+} from "./provider-command-code-taste";
 import {
   createProviderContextCompactionSizes,
   type ProviderContextCompactionSizesSource,
@@ -118,6 +123,7 @@ interface ProviderSettingsSectionProps {
   onDetailChange?: ((detail: ProviderSettingsDetail | null) => void) | undefined;
   promptCache?: ProviderPromptCache | undefined;
   claudeUserSetup?: ProviderClaudeUserSetup | undefined;
+  commandCodeTasteLearning?: ProviderCommandCodeTasteLearning | undefined;
   compactionSize?: ((provider: AgentProviderId) => ProviderCompactionSize | undefined) | undefined;
   environment?: ((provider: AgentProviderId) => ProviderEnvironmentControl | undefined) | undefined;
   modelVisibility?: ((provider: AgentProviderId) => ProviderModelVisibilityControl) | undefined;
@@ -296,6 +302,7 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
         onDetailChange={props.onDetailChange}
         promptCache={props.promptCache}
         claudeUserSetup={props.claudeUserSetup}
+        commandCodeTasteLearning={props.commandCodeTasteLearning}
         compactionSize={props.compactionSize}
         environment={props.environment}
         modelVisibility={props.modelVisibility}
@@ -547,6 +554,7 @@ export function HostProviderSettingsPanel(
     onDetailChange?: ((detail: ProviderSettingsDetail | null) => void) | undefined;
     promptCache?: ProviderPromptCacheSource | undefined;
     claudeUserSetup?: ProviderClaudeUserSetupSource | undefined;
+    commandCodeTasteLearning?: ProviderCommandCodeTasteLearningSource | undefined;
     compactionSizes?: ProviderContextCompactionSizesSource | undefined;
     providerEnvironment?: ProviderEnvironmentSource | undefined;
     modelVisibility?: ProviderModelVisibilitySource | undefined;
@@ -564,6 +572,10 @@ export function HostProviderSettingsPanel(
   );
   const claudeUserSetup = createProviderClaudeUserSetup(
     () => props.claudeUserSetup,
+    () => props.agentStatus,
+  );
+  const commandCodeTasteLearning = createProviderCommandCodeTasteLearning(
+    () => props.commandCodeTasteLearning,
     () => props.agentStatus,
   );
   const compactionSize = createProviderContextCompactionSizes(
@@ -648,6 +660,7 @@ export function HostProviderSettingsPanel(
         onDetailChange={props.onDetailChange}
         promptCache={promptCache()}
         claudeUserSetup={claudeUserSetup()}
+        commandCodeTasteLearning={commandCodeTasteLearning()}
         compactionSize={compactionSize()}
         environment={environment()}
         modelVisibility={modelVisibility()}

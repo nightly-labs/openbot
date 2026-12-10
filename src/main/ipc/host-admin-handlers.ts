@@ -184,6 +184,7 @@ import type { AgentMemoryLimitSetting } from "../agent-memory-limit-preference-s
 import type { BrowsingMemoryPreferenceStore } from "../browsing-memory-preference-store";
 import type { CacheExpiryCompactionControl } from "../cache-expiry-compaction-preference-store";
 import type { ClaudeUserSetupControl } from "../claude-user-setup-preference-store";
+import type { CommandCodeTasteLearningControl } from "../command-code-taste-learning";
 import type { ContextCompactionSizesControl } from "../context-compaction-sizes-preference-store";
 import type { GoogleAppsUsageControl } from "../google-apps-allowance";
 import type { HostAgentLimitSetting } from "../host-agent-limit-preference-store";
@@ -251,6 +252,7 @@ interface HostAdminIpcDependencies {
   machineAlerts: Pick<MachineAlertMonitor, "alerts" | "setAlerts" | "canBeResponsible">;
   promptCacheTtl: Pick<PromptCacheTtlPreferenceStore, "get" | "set">;
   claudeUserSetup: ClaudeUserSetupControl;
+  commandCodeTasteLearning: CommandCodeTasteLearningControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
   mediaApprovalCredits: MediaApprovalCreditsControl;
   googleAppsUsage: GoogleAppsUsageControl;
@@ -286,6 +288,7 @@ export function hostAdminIpcHandlers({
   machineAlerts,
   promptCacheTtl,
   claudeUserSetup,
+  commandCodeTasteLearning,
   cacheExpiryCompaction,
   mediaApprovalCredits,
   googleAppsUsage,
@@ -752,6 +755,18 @@ export function hostAdminIpcHandlers({
         local: (enabled) => runCauseEffect(claudeUserSetup.set(enabled)),
         remote: (enabled, serverId) => remoteClaudeUserSetup(serverId, CLAUDE_USER_SETUP_ROUTES.update, { enabled }),
       }),
+      getCommandCodeTasteLearning: scopedQueryHandler({
+        local: () => runCauseEffect(commandCodeTasteLearning.get()),
+        remote: () => {
+          throw new Error(sourceText("error.provider.commandCodeTasteLearningLocalOnly"));
+        },
+      }),
+      setCommandCodeTasteLearning: scopedHandler(parseCommandCodeTasteLearning, {
+        local: (enabled) => runCauseEffect(commandCodeTasteLearning.set(enabled)),
+        remote: () => {
+          throw new Error(sourceText("error.provider.commandCodeTasteLearningLocalOnly"));
+        },
+      }),
       getCacheExpiryCompaction: scopedQueryHandler({
         local: () => cacheExpiryCompaction.get(),
         remote: (serverId) => remoteCacheExpiryCompaction(serverId, CACHE_EXPIRY_COMPACTION_ROUTES.settings, {}),
@@ -860,6 +875,11 @@ function wireIdentity(input: UpdateHostIdentityInput) {
 
 function parseClaudeUserSetup(value: unknown): boolean {
   if (typeof value !== "boolean") throw new Error("Invalid Claude setup setting.");
+  return value;
+}
+
+function parseCommandCodeTasteLearning(value: unknown): boolean {
+  if (typeof value !== "boolean") throw new Error("Invalid Command Code taste learning setting.");
   return value;
 }
 

@@ -354,6 +354,12 @@ export const messages = {
   "provider.settings.claudeUserSetupServerDescription":
     "Agenci wczytują CLAUDE.md, umiejętności, agentów, hooki i wtyczki z ~/.claude na serwerze. Po wyłączeniu każda tura wysyła krótszy prompt. Pliki obszaru roboczego nadal się wczytują.",
   "provider.settings.claudeUserSetupLoadFailed": "Nie udało się wczytać ustawienia Claude Code.",
+  "provider.settings.commandCodeSetup": "Command Code",
+  "provider.settings.commandCodeTasteLearning": "Uczenie preferencji",
+  "provider.settings.commandCodeTasteLearningDescription":
+    "Model taste-1 w Command Code uczy się Twoich preferencji z czatów i stosuje je w późniejszych odpowiedziach. To ustawienie zapisuje CLI Command Code.",
+  "provider.settings.commandCodeTasteLearningLoadFailed":
+    "Nie udało się wczytać ustawienia uczenia preferencji Command Code.",
   "provider.settings.context": "Kontekst",
   "provider.settings.compactWindow": "Kompaktuj czaty przy",
   "provider.settings.compactWindowDescription":

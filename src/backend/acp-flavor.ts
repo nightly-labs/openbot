@@ -692,13 +692,46 @@ export const MISTRAL_ACP_FLAVOR: AcpFlavor = {
   openToolStallMs: 30 * 60_000,
 };
 
+// The CLI's run-error payload always carries `kind:"usage_limit"` (with the window as a sibling field),
+// so the data matcher does not need to read `window` on its own; doing that would classify an error
+// that merely mentions a window.
+const COMMAND_CODE_LIMIT_DATA = /"kind"\s*:\s*"usage_limit"|"code"\s*:\s*"RATE_LIMITED"/u;
+const COMMAND_CODE_LIMIT_PHRASE =
+  /\bYou've reached (?:your (?:5-?hour|weekly|daily) usage limit|today's limit on )|\bYou have hit a usage window limit\b/iu;
+// A plain-status form of the same limit, for surfaces that print status text instead of the CLI's
+// "You've reached ..." sentence. Keep it anchored to a completed limit: a bare mention of "usage
+// limit" or "5-hour" also appears in recoverable text such as "usage limit not configured",
+// "Usage window is unavailable", "The 5-hour window expired" or a failed read of the /alpha usage
+// endpoint, and none of those mean the account is out of quota.
+// The window noun must be a quota window. A bare "window limit reached" also describes a full
+// context, as in "Context window limit reached" or "The model's context window limit has been
+// reached", which the telemetry dictionary classifies as `context_too_long`, not `usage_limit`.
+const COMMAND_CODE_WINDOW_LIMIT =
+  /\b(?:5[-\s]?hour|weekly|daily|usage)\s+(?:usage\s+)?(?:limit|window)\b[^.\n]{0,24}(?:reached|exhausted|exceeded)\b|\bwindow_limit_?(?:reached|exceeded)\b/iu;
+
+function commandCodeFailureCause(error: unknown): CauseCode | null {
+  const text = errorText(error);
+  return COMMAND_CODE_LIMIT_DATA.test(text) ||
+    COMMAND_CODE_LIMIT_PHRASE.test(text) ||
+    COMMAND_CODE_WINDOW_LIMIT.test(text)
+    ? "usage_limit"
+    : null;
+}
+
+export const COMMAND_CODE_ACP_FLAVOR: AcpFlavor = {
+  effortCategories: ["thought_level"],
+  authRequiredSignsOut: true,
+  sessionProcesses: true,
+  planUsedUpChunk: COMMAND_CODE_LIMIT_PHRASE,
+  failureCause: commandCodeFailureCause,
+};
+
 function vibeRetryNotice(method: string, params: DynamicRecord): AcpRetryNotice | null {
   if (method.replace(/^_/u, "") !== "session/retrying") return null;
   const { sessionId, category } = params;
   if (typeof sessionId !== "string") return null;
   return { sessionId, attempts: null, unreachable: category === "connection" };
 }
-
 function ompSessionNotFound(error: RequestError, sessionId: string): boolean | null {
   if (error.code !== -32603) return null;
   const details = isRecord(error.data) ? error.data.details : undefined;

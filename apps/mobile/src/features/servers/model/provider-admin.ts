@@ -234,6 +234,7 @@ const SIGN_OUT_PROVIDERS: readonly AgentProviderId[] = [
   "devin",
   "copilot",
   "mistral",
+  "commandcode",
   "antigravity",
 ];
 

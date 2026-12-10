@@ -667,6 +667,10 @@ export const messages = {
   "error.provider.openrouterSignIn": "أضف مفتاح OpenRouter API للمتابعة.",
   "error.provider.terminalLoginFailed":
     "تعذّر فتح نافذة طرفية لتسجيل الدخول. افتح واجهة CLI للمزوّد على هذا المضيف وسجّل الدخول فيها، ثم حدّث المزوّدين.",
+  "error.provider.terminalLoginCancelled": "أُلغي تسجيل الدخول قبل اكتماله. لم يتغير شيء.",
+  "error.provider.terminalLoginTimedOut":
+    "انتهت مهلة تسجيل الدخول قبل اكتماله. حاول مرة أخرى وأكمل الصفحة التي يفتحها CLI المزوّد في المتصفح.",
+  "error.provider.terminalLoginStopped": "توقف تسجيل الدخول: {reason}. حاول مرة أخرى.",
   "error.provider.nativeArchiveInvalid": "لا يحتوي تنزيل المزوّد على تثبيت صالح.",
   "error.provider.nativeChecksum": "لم يجتز تثبيت المزوّد فحص السلامة.",
   "error.provider.registryUnavailable": "سجل ACP غير متاح. أعد المحاولة.",

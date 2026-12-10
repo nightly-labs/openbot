@@ -163,6 +163,13 @@ export interface ProviderClaudeUserSetup {
   onChange: (enabled: boolean) => void;
 }
 
+export interface ProviderCommandCodeTasteLearning {
+  value: boolean | null;
+  pending: boolean;
+  error: string | null;
+  onChange: (enabled: boolean) => void;
+}
+
 export interface ProviderModelVisibilityControl {
   list: ProviderModelVisibility | null;
   error: string | null;
@@ -197,6 +204,7 @@ export interface ProviderSettingsPageProps extends ProviderRowHost {
   onDetailChange?: ((detail: ProviderSettingsDetail | null) => void) | undefined;
   promptCache?: ProviderPromptCache | undefined;
   claudeUserSetup?: ProviderClaudeUserSetup | undefined;
+  commandCodeTasteLearning?: ProviderCommandCodeTasteLearning | undefined;
   compactionSize?: ((provider: AgentProviderId) => ProviderCompactionSize | undefined) | undefined;
   environment?: ((provider: AgentProviderId) => ProviderEnvironmentControl | undefined) | undefined;
   modelVisibility?: ((provider: AgentProviderId) => ProviderModelVisibilityControl) | undefined;
@@ -651,6 +659,9 @@ function ProviderPage(props: PageProps) {
         <Show when={props.option.id === "claude" && props.claudeUserSetup}>
           {(setup) => <ClaudeUserSetupSection setup={setup()} disabled={props.disabled} />}
         </Show>
+        <Show when={props.option.id === "commandcode" && props.commandCodeTasteLearning}>
+          {(taste) => <CommandCodeTasteLearningSection taste={taste()} disabled={props.disabled} />}
+        </Show>
         <Show when={models()}>{(control) => <ModelsSection control={control()} />}</Show>
         <Show when={isProviderEnvironmentProvider(props.option.id) && environment()}>
           {(control) => (
@@ -720,6 +731,7 @@ const SIGN_OUT_PROVIDERS: ReadonlySet<AgentProviderId> = new Set([
   "devin",
   "copilot",
   "mistral",
+  "commandcode",
   "antigravity",
 ]);
 
@@ -2151,6 +2163,47 @@ function ClaudeUserSetupSection(props: { setup: ProviderClaudeUserSetup; disable
                 aria-busy={props.setup.pending ? "true" : "false"}
                 aria-labelledby="provider-settings-claude-setup-label"
                 onChange={(enabled: boolean) => props.setup.onChange(enabled)}
+              />
+            </ItemActions>
+          </Show>
+        </Item>
+      </ItemGroup>
+    </SettingsSection>
+  );
+}
+
+function CommandCodeTasteLearningSection(props: {
+  taste: ProviderCommandCodeTasteLearning;
+  disabled: boolean | undefined;
+}) {
+  const { t } = useText();
+  return (
+    <SettingsSection title={t("provider.settings.commandCodeSetup")}>
+      <ItemGroup class="settings-modal-card">
+        <Item class="settings-modal-row">
+          <ItemContent>
+            <ItemTitle id="provider-settings-command-code-taste-label">
+              {t("provider.settings.commandCodeTasteLearning")}
+            </ItemTitle>
+            <Show
+              when={props.taste.error}
+              fallback={<ItemDescription>{t("provider.settings.commandCodeTasteLearningDescription")}</ItemDescription>}
+            >
+              {(message) => (
+                <ItemDescription class="provider-settings-error" role="alert">
+                  {message()}
+                </ItemDescription>
+              )}
+            </Show>
+          </ItemContent>
+          <Show when={props.taste.value !== null}>
+            <ItemActions>
+              <Switch
+                checked={props.taste.value === true}
+                disabled={Boolean(props.disabled || props.taste.pending)}
+                aria-busy={props.taste.pending ? "true" : "false"}
+                aria-labelledby="provider-settings-command-code-taste-label"
+                onChange={(enabled: boolean) => props.taste.onChange(enabled)}
               />
             </ItemActions>
           </Show>

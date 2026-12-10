@@ -719,6 +719,10 @@ export const messages = {
   "error.provider.openrouterSignIn": "Aggiungi una chiave API di OpenRouter per continuare.",
   "error.provider.terminalLoginFailed":
     "Impossibile aprire il terminale di accesso. Apri la CLI del provider su questo host e accedi da lì, poi aggiorna i provider.",
+  "error.provider.terminalLoginCancelled": "L'accesso è stato annullato prima di concludersi. Non è cambiato nulla.",
+  "error.provider.terminalLoginTimedOut":
+    "L'accesso è scaduto prima di concludersi. Riprova e completa la pagina che la CLI del provider apre nel browser.",
+  "error.provider.terminalLoginStopped": "L'accesso si è interrotto: {reason}. Riprova.",
   "error.provider.nativeArchiveInvalid": "Il download del provider non contiene un'installazione valida.",
   "error.provider.nativeChecksum": "L'installazione del provider non ha superato il controllo di integrità.",
   "error.provider.registryUnavailable": "Il registro ACP non è disponibile. Riprova.",

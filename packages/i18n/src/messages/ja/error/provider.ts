@@ -737,6 +737,10 @@ export const messages = {
   "error.provider.openrouterSignIn": "続けるには OpenRouter API キーを追加してください。",
   "error.provider.terminalLoginFailed":
     "サインイン用のターミナルを開けませんでした。このホストでプロバイダーの CLI を開いてサインインしてから、プロバイダーを更新してください。",
+  "error.provider.terminalLoginCancelled": "サインインは完了前にキャンセルされました。変更はありません。",
+  "error.provider.terminalLoginTimedOut":
+    "サインインがタイムアウトしました。もう一度試し、プロバイダーの CLI がブラウザーで開くページを完了してください。",
+  "error.provider.terminalLoginStopped": "サインインが停止しました: {reason}。もう一度お試しください。",
   "error.provider.nativeArchiveInvalid": "プロバイダーのダウンロードに有効なインストールが含まれていません。",
   "error.provider.nativeChecksum": "プロバイダーのインストールが整合性チェックに合格しませんでした。",
   "error.provider.registryUnavailable": "ACP レジストリを利用できません。もう一度お試しください。",

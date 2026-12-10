@@ -383,6 +383,11 @@ export const messages = defineMessages("provider", {
   "provider.settings.claudeUserSetupServerDescription":
     "Agents load the CLAUDE.md, skills, agents, hooks and plugins from ~/.claude on the server. Off, each turn sends a shorter prompt. Workspace files still load.",
   "provider.settings.claudeUserSetupLoadFailed": "Could not load the Claude Code setting.",
+  "provider.settings.commandCodeSetup": "Command Code",
+  "provider.settings.commandCodeTasteLearning": "Taste learning",
+  "provider.settings.commandCodeTasteLearningDescription":
+    "The taste-1 model in Command Code learns your preferences from chats and applies them to later answers. The Command Code CLI stores this setting.",
+  "provider.settings.commandCodeTasteLearningLoadFailed": "Could not load the Command Code taste learning setting.",
   "provider.settings.context": "Context",
   "provider.settings.compactWindow": "Compact chats at",
   "provider.settings.compactWindowDescription":

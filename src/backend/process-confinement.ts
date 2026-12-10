@@ -16,6 +16,12 @@ export interface ProviderStatePaths {
   readonly protected: readonly string[];
   readonly protectedInProjects?: { readonly folders: readonly string[]; readonly names: readonly string[] };
   readonly writableContents?: readonly string[];
+  /**
+   * Individual files the provider may create and rewrite but never delete, such as its prompt history.
+   * They get a whole-path write rule plus a `file-write-unlink` denial, so the record they hold
+   * survives the run. Grant only a file the provider actually writes during a confined session.
+   */
+  readonly writableFiles?: readonly string[];
   readonly lockFolders?: readonly string[];
   readonly lockFilesIn?: readonly string[];
 }
@@ -280,6 +286,98 @@ export function mistralHomeDirectory(env: NodeJS.ProcessEnv = process.env, home 
   return env.VIBE_HOME?.trim() || join(home, ".vibe");
 }
 
+export function commandCodeHomeDirectory(env: NodeJS.ProcessEnv = process.env, home = homedir()): string {
+  // The CLI resolves its home as HOME ?? USERPROFILE (on every platform, Windows included). Matching
+  // that order keeps the allowlist on the same `~/.commandcode` the CLI writes; preferring
+  // USERPROFILE here would point the profile somewhere the CLI never touches when HOME is set.
+  const configured =
+    env.HOME?.trim() ||
+    env.USERPROFILE?.trim() ||
+    (env.HOMEDRIVE?.trim() && env.HOMEPATH?.trim() ? `${env.HOMEDRIVE}${env.HOMEPATH}` : undefined);
+  return join(configured || home, ".commandcode");
+}
+
+// Command Code keeps one credential file per API environment, so the sign-in watcher has to follow
+// `COMMANDCODE_API_ENV` the same way the CLI and the usage reader do; watching only `auth.json` would
+// never notice a successful `cmd login --staging` or `--local`.
+export function commandCodeAuthFile(env: NodeJS.ProcessEnv = process.env, home = homedir()): string {
+  const selected = env.COMMANDCODE_API_ENV?.trim();
+  const name = selected === "local" ? "auth.local.json" : selected === "staging" ? "auth.staging.json" : "auth.json";
+  return join(commandCodeHomeDirectory(env, home), name);
+}
+
+export function commandCodeStatePaths(env: NodeJS.ProcessEnv = process.env, home = homedir()): ProviderStatePaths {
+  const commandCodeHome = commandCodeHomeDirectory(env, home);
+  const path = (name: string) => join(commandCodeHome, name);
+  return {
+    // Command Code 1.94 writes session transcripts (`projects`), file snapshots, plan files, and the
+    // hook audit log (`sessions`), and caches the model catalog. Only those data folders are writable;
+    // `peers`/`inbox` are not, because they are a delivery channel into other sessions, which a
+    // confined run must not have.
+    writable: [
+      path("projects"),
+      join(commandCodeHome, "cache", "model-catalog"),
+      path("file-history"),
+      path("plans"),
+      path("sessions"),
+    ],
+    // Prompt history is rewritten from the in-memory tail on every turn, so it needs a whole-path rule:
+    // `writeFile` opens with `O_CREAT | O_TRUNC`, and a data-only rule would hinge on Seatbelt accepting
+    // that for an existing file, which is not measurable here. It loses only the unlink right, so the
+    // history stays behind as evidence. `auth.json` is deliberately absent: in 1.94 it is written by the
+    // `cmd login` flow and by the remote-control document commands (`/rc`), neither of which `cmd acp`
+    // exposes, so a confined ACP session only reads it. Granting write would extend the attack surface
+    // for a write that never happens on that surface.
+    writableFiles: [path("history.jsonl")],
+    protectedInProjects: {
+      folders: [path("projects")],
+      names: ["mcp.json", "settings.json", "settings.local.json"],
+    },
+    protected: [
+      // Provider, MCP, skill, and update configuration: a confined run must not redefine what a
+      // later session loads or which endpoints and updates it uses.
+      "config.json",
+      "config.local.json",
+      "config.staging.json",
+      "providers.json",
+      "settings.json",
+      "mcp.json",
+      "skills",
+      "commands",
+      "agents",
+      "hooks",
+      "taste",
+      "mods",
+      "keybindings.json",
+      "trusted-projects.json",
+      "trusted-hooks.json",
+      "remote-host.json",
+      "updates.json",
+      "update.lock",
+      "telemetry-install-id",
+      // Credential and scheduler stores, plus per-environment auth variants. The auth files are here
+      // because an ACP session only reads them; their writers (`cmd login`, `/rc`) sit outside it.
+      "mcp-tokens.json",
+      "credentials.json",
+      "auth.json",
+      "cron",
+      "auth.local.json",
+      "auth.staging.json",
+      // Hook audit log lives in `sessions/`, which is writable above; the worktree binder is not.
+      "worktrees",
+      // The CLI fetches the notice body from the network and prints it, so the cached copy and its
+      // seen state stay read-only: writing them would feed sandbox text to the next session.
+      "notices",
+      join("cache", "notices"),
+      // The plugin cache and the document converter hold JavaScript that the CLI `import()`s.
+      // They must stay read-only: a sandboxed agent that could replace a module would execute code
+      // in a later, unconfined CLI run (`cmd login`) and escape this confinement.
+      join("cache", "providers"),
+      join("cache", "tools"),
+    ].map((name) => (name.startsWith(commandCodeHome) ? name : path(name))),
+  };
+}
+
 export function mistralStatePaths(env: NodeJS.ProcessEnv = process.env, home = homedir()): ProviderStatePaths {
   const vibeHome = mistralHomeDirectory(env, home);
   makeMistralTrustedFolders(vibeHome);
@@ -430,11 +528,12 @@ export const OPENCODE_CONFINED_ENV: Readonly<Record<string, string>> = {
   NPM_CONFIG_CACHE: join(OPENCODE_CONFINED_CACHE, "npm-cache"),
 };
 
-const PROJECT_SETTINGS = [
+export const PROTECTED_PROJECT_SETTINGS = [
   ".claude",
   ".codex",
   ".grok",
   ".opencode",
+  ".commandcode",
   "opencode.json",
   "opencode.jsonc",
   ".cursor",
@@ -466,71 +565,59 @@ export function confineSpawnTarget(
   state: ProviderStatePaths,
   platform: NodeJS.Platform = process.platform,
 ): SpawnTarget {
-  const writable = [...confinement.writableRoots, ...state.writable, ...workspaceTemporaryPaths(platform)];
-  const excluded = confinement.excludedFolders ?? [];
-  const protectedPaths = [
-    ...state.protected,
-    ...excluded,
-    ...confinement.writableRoots.flatMap((root) => PROJECT_SETTINGS.map((name) => join(root, name))),
-  ];
-  const held = [
-    ...excluded,
-    ...confinement.writableRoots.flatMap((root) =>
-      PROJECT_SETTINGS.filter((name) => name.includes("/")).map((name) => join(root, name)),
-    ),
-  ];
   if (canConfineProcesses(platform)) {
     if (!existsSync(SANDBOX_EXEC)) throw new ProcessConfinementUnavailableError(unavailable("macOS sandbox-exec"));
     return {
       command: SANDBOX_EXEC,
-      args: [
-        "-p",
-        seatbeltProfile(
-          writable,
-          protectedPaths,
-          state.protectedInProjects,
-          state.writableContents ?? [],
-          state.lockFolders ?? [],
-          state.lockFilesIn ?? [],
-          held,
-        ),
-        target.command,
-        ...target.args,
-      ],
+      args: ["-p", seatbeltProfile(confinement, state, platform), target.command, ...target.args],
       windowsVerbatimArguments: false,
     };
   }
   throw new ProcessConfinementUnavailableError(sourceText("error.agent.workspaceOnlyMacOnly"));
 }
 
-export function canConfineProcesses(platform: NodeJS.Platform = process.platform): boolean {
-  return platform === "darwin";
-}
-
-function unavailable(tool: string): string {
-  return sourceText("error.agent.workspaceOnlyToolMissing", { tool });
-}
-
-function seatbeltProfile(
-  writable: readonly string[],
-  protectedPaths: readonly string[],
-  inProjects: ProviderStatePaths["protectedInProjects"],
-  contents: readonly string[],
-  lockFolders: readonly string[],
-  lockFilesIn: readonly string[],
-  held: readonly string[],
+/**
+ * The SBPL text `sandbox-exec` runs. Exported so a test can assert every allow and deny rule on a
+ * machine that cannot run Seatbelt; nothing else in the app reads it.
+ */
+export function seatbeltProfile(
+  confinement: ProcessConfinement,
+  state: ProviderStatePaths,
+  platform: NodeJS.Platform = process.platform,
 ): string {
+  const writable = [...confinement.writableRoots, ...state.writable, ...workspaceTemporaryPaths(platform)];
+  const excluded = confinement.excludedFolders ?? [];
+  const protectedPaths = [
+    ...state.protected,
+    ...excluded,
+    ...confinement.writableRoots.flatMap((root) => PROTECTED_PROJECT_SETTINGS.map((name) => join(root, name))),
+  ];
+  // A held folder cannot be renamed or created, so a path the profile protects cannot be swapped
+  // out from under the rule. `writableFiles` is the opposite case: those files must stay writable so
+  // the CLI can rewrite them, but they lose the right to unlink so their contents survive the run.
+  const held = [
+    ...excluded,
+    ...confinement.writableRoots.flatMap((root) =>
+      PROTECTED_PROJECT_SETTINGS.filter((name) => name.includes("/")).map((name) => join(root, name)),
+    ),
+  ];
   const writableReal = unique(writable.flatMap(realPaths));
   const allowed = writableReal.map((path) => `(subpath ${sbplString(path)})`);
   const holders = unique(
     held.flatMap(realPaths).flatMap((folder) => writableReal.flatMap((root) => holderFolders(root, folder))),
   ).map((path) => `(literal ${sbplString(path)})`);
-  const files = unique(contents.flatMap(realPaths)).map((path) => `(literal ${sbplString(path)})`);
-  const locks = unique(lockFolders.flatMap(realPaths)).map((path) => `(literal ${sbplString(path)})`);
-  const lockFiles = unique(lockFilesIn.flatMap(realPaths)).flatMap((folder) => [
+  const files = unique((state.writableContents ?? []).flatMap(realPaths)).map(
+    (path) => `(literal ${sbplString(path)})`,
+  );
+  const keptFiles = unique((state.writableFiles ?? []).flatMap(realPaths)).map(
+    (path) => `(literal ${sbplString(path)})`,
+  );
+  const locks = unique((state.lockFolders ?? []).flatMap(realPaths)).map((path) => `(literal ${sbplString(path)})`);
+  const lockFiles = unique((state.lockFilesIn ?? []).flatMap(realPaths)).flatMap((folder) => [
     `(regex ${sbplString(`^${regexText(folder)}/(.+/)?\\.(-|[A-Za-z0-9_])+\\.lock$`)})`,
     `(regex ${sbplString(`^${regexText(folder)}/(.+/)?\\.leases(/[^/]+)?$`)})`,
   ]);
+  const inProjects = state.protectedInProjects;
   const names = inProjects?.names.map(regexText).join("|");
   const denied = [
     ...unique(protectedPaths.flatMap(realPaths)).map(
@@ -548,6 +635,7 @@ function seatbeltProfile(
     "(deny file-write*)",
     `(allow file-write* ${allowed.join(" ")})`,
     ...(files.length > 0 ? [`(allow file-write-data ${files.join(" ")})`] : []),
+    ...(keptFiles.length > 0 ? [`(allow file-write* ${keptFiles.join(" ")})`] : []),
     ...(locks.length > 0
       ? [
           `(allow file-write* ${locks.join(" ")})`,
@@ -558,8 +646,17 @@ function seatbeltProfile(
     ...(denied.length > 0 ? [`(deny file-write* ${denied.join(" ")})`] : []),
     ...(lockFiles.length > 0 ? [`(allow file-write* ${lockFiles.join(" ")})`] : []),
     ...(holders.length > 0 ? [`(deny file-write-unlink file-write-create ${holders.join(" ")})`] : []),
+    ...(keptFiles.length > 0 ? [`(deny file-write-unlink ${keptFiles.join(" ")})`] : []),
     "",
   ].join("\n");
+}
+
+export function canConfineProcesses(platform: NodeJS.Platform = process.platform): boolean {
+  return platform === "darwin";
+}
+
+function unavailable(tool: string): string {
+  return sourceText("error.agent.workspaceOnlyToolMissing", { tool });
 }
 
 function holderFolders(root: string, folder: string): string[] {

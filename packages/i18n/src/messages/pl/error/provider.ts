@@ -439,6 +439,9 @@ export const messages = {
   "error.provider.devinSignIn": "Zaloguj się do Devin, aby z niego korzystać.",
   "error.provider.copilotSignIn": "Zaloguj się przez GitHub lub ustaw COPILOT_GITHUB_TOKEN, aby używać GitHub Copilot.",
   "error.provider.mistralSignIn": "Zaloguj się przez Mistral lub ustaw MISTRAL_API_KEY, aby używać Mistral.",
+  "error.provider.commandCodeSignIn": "Zaloguj się przez Command Code, aby używać Command Code.",
+  "error.provider.commandCodeTasteLearningLocalOnly":
+    "Ustawienia Command Code są dostępne tylko na komputerze, na którym działa Command Code.",
   "error.provider.hermesMissing": "Hermes Agent nie jest zainstalowany. Zainstaluj go i spróbuj ponownie.",
   "error.provider.hermesNotStarted": "Nie udało się uruchomić Hermes Agent. Uruchom `hermes --version` w terminalu.",
   "error.provider.hermesVersionUnreadable": "Nie można odczytać wersji Hermes Agent.",
@@ -706,6 +709,10 @@ export const messages = {
   "error.provider.openrouterSignIn": "Dodaj klucz API OpenRouter, aby kontynuować.",
   "error.provider.terminalLoginFailed":
     "Nie można otworzyć terminala logowania. Otwórz CLI dostawcy na tym hoście, zaloguj się tam, a potem odśwież dostawców.",
+  "error.provider.terminalLoginCancelled": "Logowanie zostało anulowane przed zakończeniem. Nic się nie zmieniło.",
+  "error.provider.terminalLoginTimedOut":
+    "Logowanie przekroczyło limit czasu. Spróbuj ponownie i dokończ stronę, którą otworzy CLI dostawcy w przeglądarce.",
+  "error.provider.terminalLoginStopped": "Logowanie zatrzymało się z powodem: {reason}. Spróbuj ponownie.",
   "error.provider.nativeArchiveInvalid": "Pobrany plik dostawcy nie zawiera prawidłowej instalacji.",
   "error.provider.nativeChecksum": "Instalacja dostawcy nie przeszła kontroli integralności.",
   "error.provider.registryUnavailable": "Rejestr ACP nie jest dostępny. Spróbuj ponownie.",

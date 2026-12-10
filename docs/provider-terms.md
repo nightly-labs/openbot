@@ -8,6 +8,13 @@ breaks them.
 This page is not legal advice. It tells how OpenBot starts a provider and what the provider
 publishes.
 
+## Command Code
+
+OpenBot starts the Command Code CLI installed by the user (`cmd acp` or `cmdc acp`) and uses its
+local `cmd login` authentication. OpenBot does not install the CLI or handle its credentials. The
+user's Command Code account and plan determine available models and usage; consult Command Code's
+current terms for permitted use.
+
 ## Claude
 
 ### How OpenBot runs Claude

@@ -74,6 +74,10 @@ import { hostedPlanStorageGb } from "../files/storage-usage";
 import { type HostProviderSettings, HostProviderSettingsPanel } from "../settings/ProviderSettingsSection";
 import type { HostClaudeUserSetupOptions, ProviderClaudeUserSetupSource } from "../settings/provider-claude-user-setup";
 import type {
+  HostCommandCodeTasteLearningOptions,
+  ProviderCommandCodeTasteLearningSource,
+} from "../settings/provider-command-code-taste";
+import type {
   HostContextCompactionSizesOptions,
   ProviderContextCompactionSizesSource,
 } from "../settings/provider-context-compaction-sizes";
@@ -174,6 +178,7 @@ export interface ServerSettingsModalProps {
   browsingMemory?: ServerBrowsingMemoryOptions | undefined;
   hostPromptCacheTtl?: HostPromptCacheTtlOptions | undefined;
   claudeUserSetup?: HostClaudeUserSetupOptions | undefined;
+  commandCodeTasteLearning?: HostCommandCodeTasteLearningOptions | undefined;
   compactionSizes?: HostContextCompactionSizesOptions | undefined;
   providerEnvironment?: HostProviderEnvironmentOptions | undefined;
   hostModelVisibility?: HostModelVisibilityOptions | undefined;
@@ -360,6 +365,11 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
     const options = props.claudeUserSetup;
     if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "claude-user-setup-v1")) return undefined;
     return { ...options, serverId: props.server.id, remote: !local() };
+  }
+  function commandCodeTasteLearningSource(): ProviderCommandCodeTasteLearningSource | undefined {
+    const options = props.commandCodeTasteLearning;
+    if (!options || !local() || !actionsAvailable()) return undefined;
+    return { ...options, serverId: props.server.id };
   }
   function compactionSizesSource(): ProviderContextCompactionSizesSource | undefined {
     const options = props.compactionSizes;
@@ -985,6 +995,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
                   onDetailChange={setProviderDetail}
                   promptCache={promptCacheSource()}
                   claudeUserSetup={claudeUserSetupSource()}
+                  commandCodeTasteLearning={commandCodeTasteLearningSource()}
                   compactionSizes={compactionSizesSource()}
                   providerEnvironment={providerEnvironmentSource()}
                   modelVisibility={modelVisibilitySource()}

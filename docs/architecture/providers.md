@@ -1561,6 +1561,114 @@ new Vibe session with the history handoff, as for a damaged session database (#1
 No frozen Team API protocol knows `mistral`. The host hides Mistral agents, models, status, and
 sign-in state from peers below protocol 8, and `providers-v8` carries it.
 
+### Command Code
+
+The built-in Command Code provider (id `commandcode`) starts the user's Command Code CLI in ACP
+mode (`cmd acp` on macOS and Linux, `cmdc acp` on Windows). OpenBot does not install or manage this
+CLI. Connect runs `cmd login` (`cmdc login` on Windows), because the CLI's own sign-in is an
+interactive TUI that exits at once without a real console; disconnect runs `cmd logout`
+(`cmdc logout`). On Windows that console is created hidden: `Start-Process -WindowStyle Hidden` hides
+the window but still gives the CLI a real console, so Ink keeps its TTY and raw mode, and the browser
+page the CLI opens is the visible surface. The helper waits on that one CLI process
+(`Start-Process -PassThru` plus `WaitForExit()`, with `ExitCode` read afterwards) instead of `-Wait`,
+because `-Wait` follows the whole process tree: a CLI that leaves an npm update-check child alive
+would keep the login helper running after the CLI itself exited. The terminal on macOS receives the
+same `COMMANDCODE_ENV` as the ACP process, passed through `/usr/bin/env`, so the CLI's update check
+stays off there too.
+
+On Linux OpenBot does not look for a terminal emulator at all. It runs the CLI in a pseudo-terminal
+of its own ([`provider-pty-login.ts`](../../src/backend/provider-pty-login.ts)) with the
+`@lydell/node-pty` module that already backs the agent terminal and is already unpacked from the
+asar by `electron-builder.yml`, so a stock GNOME or KDE host needs no `xterm`, `gnome-terminal`,
+`konsole` or `xfce4-terminal`. The spawned CLI is the leader of the pseudo-terminal's session, so
+Cancel and the login timeout first signal the whole group with `SIGTERM`, wait two seconds, and then
+send `SIGKILL`, because the CLI's own signal handler can ignore or delay a polite stop. OpenBot
+always drains the output, because a pseudo-terminal blocks a chatty CLI once the buffer fills; it
+does not display or parse the TUI. The sign-in still needs the CLI to open its authorization page in
+the host's browser. On a host with no browser or no desktop session the CLI cannot finish the login,
+so Settings shows the timeout and the user runs `cmd login` in a terminal of their own instead;
+OpenBot does not claim to complete a headless sign-in. Cancel and a timeout set a specific status in
+Settings ("The sign-in was cancelled…" or "The sign-in timed out…"), not the generic "could not
+connect" message, so the user knows the attempt ended rather than failed to start.
+
+A CLI that falls back to asking for a pasted key cannot read that key from the hidden console on
+Windows: OpenBot does not read the Windows console's output, because a pipe would cost Ink its TTY.
+On Linux the same fallback stays invisible inside the pseudo-terminal, and OpenBot does not write
+into it, so the user runs the CLI directly in that case. The CLI owns its authentication in
+`~/.commandcode/auth.json`; OpenBot reads it to refresh provider state, but it contains `userName`
+rather than an email address. A signed-out ACP session reports authentication required, so OpenBot
+does not offer models until the user signs in. Each agent session gets its own CLI process because
+Command Code binds a process to one working directory. On macOS a profile-generation session, which
+only answers with text, starts with no workspace write access at all.
+
+The process may write only its own runtime data under `~/.commandcode`: `projects/` (session
+transcripts), `file-history/`, `plans/`, `sessions/` (the hook audit log) and
+`cache/model-catalog/`. `history.jsonl` is a single file rather than a folder, and it gets a whole-path
+file rule with the unlink right removed: the CLI rewrites prompt history from its in-memory tail on
+every turn, and `writeFile` uses the default `w` flag, which is `O_CREAT | O_TRUNC`. The cost of that
+rule is recorded here on purpose: a confined run can create or replace `history.jsonl`, though not
+delete it, and it cannot create any neighbour in `~/.commandcode`, because only that exact path is
+allowed and the folder itself stays read-only. `auth.json` is different and stays read-only. Its
+writers are the `cmd login` flow (`storeCommandAuthCredentials`) and the remote-control document
+commands (`/rc`, `writeAuthDocument`, `migrateRemoteConfig`). The ACP surface reaches neither:
+`resolveCommand` in `cmd acp` accepts only `compact`, the terminal-only commands, modes, custom
+commands and skills, so it does not expose `/rc`, and a session only reads the credential and never
+refreshes or rewrites it. Granting write would extend what a confined run can do for a write that
+does not happen on that surface, so `auth.json` sits with the credential stores below. The file name
+follows the API environment as well: prod uses `auth.json`, `staging` and `local` use
+`auth.staging.json` and `auth.local.json`. OpenBot follows the same environment when it watches for a
+completed sign-in and when it reads usage, because watching only `auth.json` would never notice
+`cmd login --staging` or `--local`.
+Everything else stays read-only for the confined process, notably `config.json`, `providers.json`,
+`settings.json`, `mcp.json`, `skills`, `commands`, `agents`, `hooks`, `mods`, `mcp-tokens.json`,
+`credentials.json`, `auth.json`, `cron`, `worktrees/`, and the `cache/providers` and `cache/tools`
+folders. Those last two hold JavaScript that the CLI `import()`s, so a confined run that could write
+them would plant code for a later, unconfined `cmd login`. The `peers/` and `inbox/` mailboxes stay
+unwritable too: they deliver prompts into other sessions. `notices/` and `cache/notices/` are read-only
+as well, because the CLI fetches the notice body from the network, so a run that could write the cached
+copy or its seen state would feed text from the sandbox to the terminal of the next session. Three
+features degrade as a direct consequence: the CLI cannot record a trusted project in
+`trusted-projects.json`, it cannot auto-install provider or converter packages into
+`cache/providers` and `cache/tools`, and the best-effort import report at `.commandcode/import-report.md`
+inside a workspace is not written. The CLI has no switch for any of them, `cmd acp` accepts no `--trust`
+flag (the one it documents belongs to the interactive and print surfaces), and the import report is
+already wrapped in a `try`/`catch` with no fallback, so the run continues without it instead of
+failing. So there is no argv or environment change that would let any of them work without handing a
+confined run write access to code or trust it must never control. Otherwise the confined process can
+write the state it needs and nothing that a later run loads or trusts. The CLI gets `COMMANDCODE_SKIP_UPDATES=1` and
+`DO_NOT_TRACK=1`. The executable is resolved from `cmdc` on Windows and `cmd` on POSIX, with the npm
+aliases `command-code` and `commandcode` as fallbacks. The CLI picks its home directory as
+`HOME` and then `USERPROFILE`, on Windows as well, and `commandCodeHomeDirectory` follows that order
+so the allowlist and the CLI never disagree about `~/.commandcode`.
+
+The CLI can also point at a staging or local backend: `--local`/`--staging` on argv, or
+`COMMANDCODE_API_ENV=local|staging|prod` in the environment, and, under
+`COMMANDCODE_SANDBOX=true`, a custom host in `COMMANDCODE_API_URL`. ACP is started without argv flags,
+so only the environment can move it, and OpenBot passes the environment through untouched. The usage
+reader follows the same precedence as the CLI and keeps production as the default for an unset or
+unknown value, so a staging or local account gets its usage instead of a silent empty answer.
+`COMMANDCODE_API_URL` is honoured only under `COMMANDCODE_SANDBOX=true`, as in the CLI, and only when it
+parses as an `http:` or `https:` URL; anything else counts as absent and the environment default
+applies, so a typo cannot break the usage read or the usage panel of the other providers. That host
+receives the stored `Bearer` key, exactly as the CLI sends it, so under `local` the key travels in
+plaintext over loopback. Two limits are deliberate: the local backend's `dev-ports.json` port offset is
+not read, because that file is not part of the provider state, and the usage reader stays on the default
+local port.
+
+Taste learning (`taste-1`) is the CLI's own setting: the user and the project each have a switch
+(`cmdc taste enable|disable`, `/taste` in a session, or
+`cmdc config set taste-learning true|false` plus `taste-learning-project`). OpenBot's provider page
+shows one host-level switch under "Command Code" -> "Uczenie preferencji" that reads
+`cmdc config get taste-learning --scope user --json` and writes
+`cmdc config set taste-learning true|false --scope user --json`, so the value a session sees is the
+one the user set here or in the CLI. Only the global user scope is exposed: the host settings modal
+has no project context, so the project override is left to the CLI. The setting is local-only, like
+the provider itself, and a remote server rejects it with
+`error.provider.commandCodeTasteLearningLocalOnly`. Every probe sets
+`COMMANDCODE_SKIP_UPDATES=1` and `DO_NOT_TRACK=1` so reading the setting never updates or reports.
+Confinement keeps `~/.commandcode/taste` read-only, so an agent turn cannot flip the setting for a
+later session either.
+
 ### Kimi
 
 The Kimi provider (id `kimi`) starts the Kimi Code CLI with `kimi acp`. The runtime manager

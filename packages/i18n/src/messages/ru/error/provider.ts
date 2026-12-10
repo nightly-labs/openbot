@@ -705,6 +705,10 @@ export const messages = {
   "error.provider.openrouterSignIn": "Добавьте ключ API OpenRouter, чтобы продолжить.",
   "error.provider.terminalLoginFailed":
     "Не удалось открыть терминал для входа. Откройте CLI провайдера на этом хосте, войдите там, затем обновите список провайдеров.",
+  "error.provider.terminalLoginCancelled": "Вход был отменён до завершения. Ничего не изменилось.",
+  "error.provider.terminalLoginTimedOut":
+    "Вход превысил время ожидания. Повторите попытку и завершите страницу, которую CLI провайдера откроет в браузере.",
+  "error.provider.terminalLoginStopped": "Вход остановился: {reason}. Повторите попытку.",
   "error.provider.nativeArchiveInvalid": "Загруженный файл провайдера не содержит корректной установки.",
   "error.provider.nativeChecksum": "Установка провайдера не прошла проверку целостности.",
   "error.provider.registryUnavailable": "Реестр ACP недоступен. Повторите попытку.",

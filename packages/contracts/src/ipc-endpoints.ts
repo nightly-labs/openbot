@@ -323,6 +323,7 @@ import type {
   SetChannelImageInput,
 } from "./ipc-chat-channels";
 import type { ClaudeUserSetupSetting } from "./ipc-claude-user-setup";
+import type { CommandCodeTasteLearningSetting } from "./ipc-command-code-taste";
 import type { ContextCompactionSizes, ContextCompactionSizeUpdate } from "./ipc-context-compaction-sizes";
 import type {
   CancelMessageLinkInput,
@@ -1471,6 +1472,12 @@ export const IPC_ENDPOINTS = {
     ),
     setContextCompactionSize: scopedRequest<ContextCompactionSizeUpdate, ContextCompactionSizes, "required">()(
       "host-admin:set-context-compaction-size",
+    ),
+    getCommandCodeTasteLearning: scopedQuery<CommandCodeTasteLearningSetting, "required">()(
+      "host-admin:get-command-code-taste-learning",
+    ),
+    setCommandCodeTasteLearning: scopedRequest<boolean, CommandCodeTasteLearningSetting, "required">()(
+      "host-admin:set-command-code-taste-learning",
     ),
     getProviderEnvironment: scopedRequest<ProviderEnvironmentProvider, ProviderEnvironment, "required">()(
       "host-admin:get-provider-environment",

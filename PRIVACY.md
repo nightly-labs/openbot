@@ -2561,6 +2561,23 @@ that you use, to see that you signed in. Hermes can also use the network
 for its own tools and plugins, as you set them up in Hermes. Nous Research's terms apply. Team
 members see the host's Hermes agents, as for the other providers, when their app supports Hermes.
 
+### Command Code
+
+OpenBot does not download Command Code. It starts the CLI that you installed, with `cmd acp`
+(`cmdc acp` on Windows), as a local process. Prompts, attachments, and tool results go to that
+process, and the CLI sends them to Command Code (`api.commandcode.ai`). Sign in runs `cmd login`
+(`cmdc login` on Windows) in a terminal window, which opens Command Code's sign-in page in your
+browser. The CLI keeps its login and session files in `~/.commandcode`, or in the `HOME` or
+`USERPROFILE` folder that you set. OpenBot does not read, copy, or upload these files. It reads only
+the change time of `auth.json` to see a sign-in, and the `apiKey` in that file, to ask Command Code
+for the usage limits of your plan: `GET https://api.commandcode.ai/alpha/whoami?limits=1` and
+`GET https://api.commandcode.ai/alpha/billing/credits`, with that key in the `Authorization` header
+and no prompt or message in the request. A staging or local account asks `staging-api.commandcode.ai`
+or the local host instead, following `COMMANDCODE_API_ENV`, as the CLI does. OpenBot starts the CLI
+with `COMMANDCODE_SKIP_UPDATES=1` and `DO_NOT_TRACK=1`, so its update check and usage reporting stay
+off. Command Code's terms apply. Team members see the host's Command Code agents when their app
+supports Command Code.
+
 ### Inception
 
 Inception agents run in the Pi CLI that OpenBot downloads for Pi. On this computer, Sign in on the

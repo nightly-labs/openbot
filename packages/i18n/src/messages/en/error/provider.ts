@@ -433,6 +433,9 @@ export const messages = defineMessages("error.provider", {
   "error.provider.devinSignIn": "Sign in with Devin to use Devin.",
   "error.provider.copilotSignIn": "Sign in with GitHub or set COPILOT_GITHUB_TOKEN to use GitHub Copilot.",
   "error.provider.mistralSignIn": "Sign in with Mistral or set MISTRAL_API_KEY to use Mistral.",
+  "error.provider.commandCodeSignIn": "Sign in with Command Code to use Command Code.",
+  "error.provider.commandCodeTasteLearningLocalOnly":
+    "Command Code settings are available only on the computer that runs Command Code.",
   "error.provider.hermesMissing": "Hermes Agent is not installed. Install it, then try again.",
   "error.provider.hermesNotStarted": "Hermes Agent could not start. Run `hermes --version` in a terminal.",
   "error.provider.hermesVersionUnreadable": "Unable to read the Hermes Agent version.",
@@ -691,6 +694,10 @@ export const messages = defineMessages("error.provider", {
   "error.provider.openrouterSignIn": "Add an OpenRouter API key to continue.",
   "error.provider.terminalLoginFailed":
     "The sign-in terminal could not open. Open the provider CLI on this host and sign in there, then refresh providers.",
+  "error.provider.terminalLoginCancelled": "The sign-in was cancelled before it finished. Nothing changed.",
+  "error.provider.terminalLoginTimedOut":
+    "The sign-in timed out before it finished. Try again, and finish the page the provider CLI opens in your browser.",
+  "error.provider.terminalLoginStopped": "The sign-in stopped with {reason}. Try again.",
   "error.provider.nativeArchiveInvalid": "The provider download does not contain a valid installation.",
   "error.provider.nativeChecksum": "The provider installation did not pass its integrity check.",
   "error.provider.registryUnavailable": "The ACP registry is not available. Try again.",

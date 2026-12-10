@@ -732,6 +732,10 @@ export const messages = {
   "error.provider.openrouterSignIn": "Ajoutez une clé d’API OpenRouter pour continuer.",
   "error.provider.terminalLoginFailed":
     "Le terminal de connexion n’a pas pu s’ouvrir. Ouvrez la CLI du fournisseur sur cet hôte et connectez-vous-y, puis actualisez les fournisseurs.",
+  "error.provider.terminalLoginCancelled": "La connexion a été annulée avant la fin. Rien n'a changé.",
+  "error.provider.terminalLoginTimedOut":
+    "La connexion a expiré avant la fin. Réessayez et terminez la page que la CLI du fournisseur ouvre dans le navigateur.",
+  "error.provider.terminalLoginStopped": "La connexion s'est arrêtée : {reason}. Réessayez.",
   "error.provider.nativeArchiveInvalid": "Le téléchargement du fournisseur ne contient pas d’installation valide.",
   "error.provider.nativeChecksum": "L’installation du fournisseur a échoué au contrôle d’intégrité.",
   "error.provider.registryUnavailable": "Le registre ACP n’est pas disponible. Réessayez.",

@@ -888,6 +888,8 @@ export const resolveDevinCli = (input?: CliResolveInput) => resolveNativeCli("de
 export const resolveCopilotCli = (input?: CliResolveInput) => resolveNativeCli("copilot", input);
 export const resolveMistralCli = (input?: CliResolveInput) => resolveNativeCli("mistral", input);
 
+export const resolveCommandCodeCli = (input?: CliResolveInput) => resolveNativeCli("commandcode", input);
+
 function parsePiVersion(output: string): string {
   const match = output.trim().match(/(?:^|\s)v?(\d+\.\d+\.\d+)(?:[-+][\w.-]+)?(?:\s|$)/u);
   if (!match?.[1])
@@ -932,12 +934,18 @@ export const COPILOT_ENV: Readonly<Record<string, string>> = { COPILOT_AUTO_UPDA
 
 export const ANTIGRAVITY_UPDATE_ENV: Readonly<Record<string, string>> = { AGY_CLI_DISABLE_AUTO_UPDATE: "true" };
 
+export const COMMANDCODE_ENV: Readonly<Record<string, string>> = {
+  COMMANDCODE_SKIP_UPDATES: "1",
+  DO_NOT_TRACK: "1",
+};
+
 const VERSION_READ_ENV: Partial<Record<AgentProviderId, Readonly<Record<string, string>>>> = {
   copilot: COPILOT_ENV,
   antigravity: ANTIGRAVITY_UPDATE_ENV,
+  commandcode: COMMANDCODE_ENV,
 };
 
-type NativeCliProvider = "pi" | "muse" | "devin" | "copilot" | "mistral" | "antigravity";
+type NativeCliProvider = "pi" | "muse" | "devin" | "copilot" | "mistral" | "antigravity" | "commandcode";
 
 export const NATIVE_VERSION_PARSERS: Readonly<Record<NativeCliProvider, (output: string) => string>> = {
   pi: parsePiVersion,
@@ -946,6 +954,15 @@ export const NATIVE_VERSION_PARSERS: Readonly<Record<NativeCliProvider, (output:
   copilot: parseCopilotVersion,
   mistral: parseMistralVersion,
   antigravity: parseAntigravityVersion,
+  commandcode: (output) => {
+    const match = output.match(/\b(\d+\.\d+\.\d+)\b/u);
+    if (!match?.[1])
+      throw new CodexCliError(
+        sourceText("error.provider.nativeVersionUnreadable", { provider: "Command Code CLI" }),
+        "invalid",
+      );
+    return match[1];
+  },
 };
 
 export function resolveInstalledFirst<Cli extends AgentCliInfo, E>(
@@ -1070,8 +1087,31 @@ export function chooseInstalledFirst<Cli extends AgentCliInfo, E>(
   });
 }
 
-function cliCommandName(provider: AgentProviderId): string {
-  return provider === "cursor" ? "cursor-agent" : provider === "mistral" ? "vibe-acp" : provider;
+function cliCommandName(provider: AgentProviderId, platform: NodeJS.Platform = process.platform): string {
+  if (provider === "cursor") return "cursor-agent";
+  if (provider === "mistral") return "vibe-acp";
+  if (provider === "commandcode") return platform === "win32" ? "cmdc" : "cmd";
+  return provider;
+}
+
+/** The sign-in command as the user must type it on this platform, for hints built from CLI text. */
+export function providerLoginCommand(provider: AgentProviderId, platform: NodeJS.Platform = process.platform): string {
+  return `${cliCommandName(provider, platform)} login`;
+}
+
+const LOGIN_HINT = /`\s*(?:cmd|cmdc|command-code|commandcode)\s+login([^`]*)`/gu;
+
+/**
+ * Command Code's own text says "Run `cmd login` in a terminal", which on Windows names the shell's
+ * `cmd.exe` rather than the `cmdc` CLI. Rewrite the hint to the command that actually works here.
+ */
+export function rewriteLoginHint(
+  text: string,
+  provider: AgentProviderId,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  if (provider !== "commandcode") return text;
+  return text.replace(LOGIN_HINT, (_hint, rest: string) => `\`${providerLoginCommand(provider, platform)}${rest}\``);
 }
 
 export function configuredCliPath(provider: AgentProviderId): string | null {
@@ -1108,24 +1148,37 @@ const collectCandidates = Effect.fn("Cli.collectCandidates")(function* (
   const command = cliCommandName(provider);
   if (process.platform === "win32") {
     const searchPath = windowsPathWithRegistry(process.env, yield* windowsRegistryPathFolders());
-    const stdout = yield* providerCall(() => windowsWhere(command, searchPath, launchProcess)).pipe(
-      Effect.catch(() => Effect.succeed("")),
-    );
-    candidates.push(
-      ...stdout
-        .split(/\r?\n/u)
-        .map((path) => path.trim())
-        .filter((path) => isWindowsRunnable(path, process.env.PATHEXT)),
-    );
+    const commands = provider === "commandcode" ? commandCodePathCommands("win32") : [command];
+    for (const candidateCommand of commands) {
+      const stdout = yield* providerCall(() => windowsWhere(candidateCommand, searchPath, launchProcess)).pipe(
+        Effect.catch(() => Effect.succeed("")),
+      );
+      candidates.push(
+        ...stdout
+          .split(/\r?\n/u)
+          .map((path) => path.trim())
+          .filter((path) => isWindowsRunnable(path, process.env.PATHEXT)),
+      );
+    }
     candidates.push(...windowsFallbackPaths(provider));
   } else {
-    for (const folder of yield* loginSearchPath()) {
-      if (isAbsolute(folder)) candidates.push(join(folder, command));
+    const folders = yield* loginSearchPath();
+    const commands = provider === "commandcode" ? commandCodePathCommands(process.platform) : [command];
+    for (const candidateCommand of commands) {
+      for (const folder of folders) {
+        if (isAbsolute(folder)) candidates.push(join(folder, candidateCommand));
+      }
     }
     candidates.push(...posixFallbackPaths(provider));
   }
   return [...new Set(candidates)];
 });
+
+export function commandCodePathCommands(platform: NodeJS.Platform = process.platform): string[] {
+  return platform === "win32"
+    ? ["cmdc", "command-code.cmd", "commandcode.cmd", "command-code", "commandcode"]
+    : ["cmd", "command-code", "commandcode"];
+}
 
 const WINDOWS_PATH_KEYS = [
   "HKCU\\Environment",
@@ -1340,6 +1393,12 @@ function windowsFallbackPaths(
     }
   }
   if (appData) paths.push(win32.join(appData, "npm", `${command}.cmd`));
+  if (provider === "commandcode") {
+    if (appData)
+      paths.push(win32.join(appData, "npm", "command-code.cmd"), win32.join(appData, "npm", "commandcode.cmd"));
+    paths.push(win32.join(userHome, ".npm-global", "bin", "command-code.cmd"));
+    paths.push(win32.join(userHome, ".npm-global", "bin", "commandcode.cmd"));
+  }
   paths.push(
     win32.join(userHome, ".local", "bin", `${command}.exe`),
     win32.join(userHome, ".bun", "bin", `${command}.exe`),
@@ -1477,6 +1536,12 @@ function posixFallbackPaths(
 ): string[] {
   const command = cliCommandName(provider);
   const paths = [posix.join(userHome, ".local", "bin", command)];
+  if (provider === "commandcode") {
+    paths.push(posix.join(userHome, ".local", "bin", "command-code"));
+    paths.push(posix.join(userHome, ".local", "bin", "commandcode"));
+    paths.push(posix.join(userHome, ".npm-global", "bin", "command-code"));
+    paths.push(posix.join(userHome, ".npm-global", "bin", "commandcode"));
+  }
   if (command === "claude") paths.push(posix.join(userHome, ".claude", "local", "claude"));
   if (command === "opencode") paths.push(posix.join(userHome, ".opencode", "bin", "opencode"));
   if (command === "grok") paths.push(posix.join(userHome, ".grok", "bin", "grok"));
@@ -1495,7 +1560,11 @@ function posixFallbackPaths(
   return paths;
 }
 
-function batchArgument(argument: string): string {
+/**
+ * Quotes one argument for a `.cmd`/`.bat` shim, which Windows runs through `cmd.exe`. The shim then
+ * expands `%NAME%`, so `%` becomes an empty expansion instead of an environment variable.
+ */
+export function batchArgument(argument: string): string {
   if (/^[\w\-.,/:=@+\\]+$/.test(argument)) return argument;
   let quoted = '"';
   let backslashes = 0;
@@ -1511,7 +1580,7 @@ function batchArgument(argument: string): string {
   return `${quoted}${"\\".repeat(backslashes)}"`;
 }
 
-function isWindowsLauncherScript(executable: string, platform: NodeJS.Platform = process.platform): boolean {
+export function isWindowsLauncherScript(executable: string, platform: NodeJS.Platform = process.platform): boolean {
   return platform === "win32" && [".bat", ".cmd"].includes(extname(executable).toLowerCase());
 }
 
