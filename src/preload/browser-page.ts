@@ -1,6 +1,8 @@
 import { contextBridge } from "electron";
 
-function matchChromePageValues(hostArch: string): void {
+const PAGE_PROMPT_REFUSED_MARKER = "openbot:page-prompt-refused";
+
+function matchChromePageValues(hostArch: string, promptRefusedMarker: string): void {
   const nativesRequest = "matchChromePageValues:natives";
   const onWindows = navigator.userAgent.includes("Windows");
   const onMac = navigator.userAgent.includes("Macintosh");
@@ -144,6 +146,18 @@ function matchChromePageValues(hostArch: string): void {
     Object.defineProperty(target, "print", { ...descriptor, value: print });
   };
 
+  const refusePromptDialogs = (target: typeof globalThis): void => {
+    const descriptor = Object.getOwnPropertyDescriptor(target, "prompt");
+    if (!descriptor || typeof descriptor.value !== "function") return;
+    const warn = target.console.warn.bind(target.console);
+    const prompt = nativeProxy(target, descriptor.value, () => {
+      warn(promptRefusedMarker);
+      return null;
+    });
+    natives.set(prompt, "prompt");
+    Object.defineProperty(target, "prompt", { ...descriptor, value: prompt });
+  };
+
   const debugVendor = 0x9245; // WEBGL_debug_renderer_info.UNMASKED_VENDOR_WEBGL
   const debugRenderer = 0x9246; // WEBGL_debug_renderer_info.UNMASKED_RENDERER_WEBGL
   const laptopGpu = {
@@ -267,6 +281,7 @@ function matchChromePageValues(hostArch: string): void {
     Object.defineProperty(functionPrototype, "toString", { value: maskedToString });
     if (onMac || onLinux) refusePasskeyDialogs(target);
     refusePrintDialogs(target);
+    refusePromptDialogs(target);
     if (onLinux) replaceSoftwareGpuName(target);
 
     const chrome = existing ?? {};
@@ -315,4 +330,4 @@ function matchChromePageValues(hostArch: string): void {
   install(globalThis);
 }
 
-contextBridge.executeInMainWorld({ func: matchChromePageValues, args: [process.arch] });
+contextBridge.executeInMainWorld({ func: matchChromePageValues, args: [process.arch, PAGE_PROMPT_REFUSED_MARKER] });
