@@ -334,6 +334,7 @@ interface AcpTurn {
   signInLost: boolean;
   failureCause: CauseCode | null;
   stoppedByOpenBot: boolean;
+  quietStop: boolean;
   refusedTool: boolean;
   needsFreshSession: boolean;
   accountLink: string | null;
@@ -2908,6 +2909,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       signInLost: false,
       failureCause: null,
       stoppedByOpenBot: false,
+      quietStop: false,
       refusedTool: false,
       needsFreshSession: false,
       accountLink: null,
@@ -4506,14 +4508,14 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   #stopRepeatingTurn(thread: AcpThread, turn: AcpTurn, reason: RepeatedStepStop): void {
     if (turn.stopped || turn.stoppedByOpenBot) return;
-    const endsQuietly = turn.quietNoUpdate;
-    if (!endsQuietly) turn.failureCause = "turn_limit";
+    turn.quietStop = turn.quietNoUpdate;
+    if (!turn.quietStop) turn.failureCause = "turn_limit";
     turn.stoppedByOpenBot = true;
     Effect.runFork(
       Effect.gen({ self: this }, function* () {
         yield* providerCall(() => this.#sessionConnection(thread).cancel({ sessionId: thread.id })).pipe(Effect.ignore);
-        if (endsQuietly) {
-          yield* this.#abandonTurn(thread, turn, "completed", null);
+        if (turn.quietStop) {
+          yield* this.#abandonTurn(thread, turn, "interrupted", null);
           return;
         }
         yield* this.#abandonTurn(
@@ -4532,7 +4534,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     this: AcpAgentClient,
     thread: AcpThread,
     turn: AcpTurn,
-    status: "interrupted" | "failed" | "completed",
+    status: "interrupted" | "failed",
     error: string | null,
   ) {
     if (thread.activeTurn !== turn || turn.completing) return;
@@ -5174,6 +5176,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const completedTurnFields = {
       ...(unreadSteers.length > 0 ? { unreadSteers } : {}),
       ...(turn.refusedTool ? { refusedTool: true } : {}),
+      ...(turn.quietStop ? { quietStop: true } : {}),
     };
     const append = thread.keepsHistory ? this.options.history?.append : undefined;
     if (append) {

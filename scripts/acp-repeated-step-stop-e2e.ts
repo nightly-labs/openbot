@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
+import { AGENT_PROVIDERS, latestTurnAnswer } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 
@@ -169,7 +169,13 @@ const cases = [
 
 const report: {
   cases: { mode: string; stopped: boolean; finished: boolean; nextMessageCompleted: boolean }[];
-  routineRuns: { mode: string; status: string; error: string | null; noUpdateAnswer: string | null }[];
+  routineRuns: {
+    mode: string;
+    status: string;
+    error: string | null;
+    noUpdateAnswer: string | null;
+    shownAnswer: string | null;
+  }[];
   passed: boolean;
   error?: string;
 } = { cases: [], routineRuns: [], passed: false };
@@ -269,11 +275,23 @@ try {
       item.mode === "QUIET-LOOP"
         ? (await readFile(noUpdateLog, "utf8").catch(() => "")).trim().split("\n").at(-1) || null
         : null;
-    report.routineRuns.push({ mode: item.mode, status: run.status, error: run.error ?? null, noUpdateAnswer });
+    const turnId = run.deliveryId ? (mailbox.getDelivery(run.deliveryId)?.delivery.turnId ?? null) : null;
+    const shownAnswer = turnId
+      ? (latestTurnAnswer(store.database.readTurnAssistantMessages(patrol.id, turnId), turnId)?.text ?? null)
+      : null;
+    report.routineRuns.push({
+      mode: item.mode,
+      status: run.status,
+      error: run.error ?? null,
+      noUpdateAnswer,
+      shownAnswer,
+    });
     assert.equal(run.status, item.status, `${item.mode}: the routine run ends as ${item.status}.`);
     if (item.stop === null) {
       assert.equal(run.error ?? null, null, `${item.mode}: a quiet routine run shows no error.`);
       assert.match(noUpdateAnswer ?? "", /quiet/, `${item.mode}: routine_no_update answered quiet.`);
+      assert.ok(turnId, `${item.mode}: the routine run has a turn.`);
+      assert.equal(shownAnswer, null, `${item.mode}: a quiet routine run shows no answer in the chat.`);
     } else assert.ok(run.error?.includes(item.stop), `${item.mode}: a loop before routine_no_update still stops.`);
   }
   report.passed = true;
