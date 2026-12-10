@@ -1,5 +1,5 @@
 import { Effect, Schema } from "effect";
-import { EnvHttpProxyAgent, fetch as proxiedFetch } from "undici";
+import { type Dispatcher, EnvHttpProxyAgent, errors, Pool, fetch as proxiedFetch } from "undici";
 
 const KEY_CHECK_TIMEOUT_MS = 15_000;
 const ANTHROPIC_API_URL = "https://api.anthropic.com";
@@ -12,6 +12,20 @@ class ProviderKeyCheckFailed extends Schema.TaggedError<ProviderKeyCheckFailed>(
 type ProviderVariables = Readonly<Record<string, string>>;
 
 const LOOPBACK_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
+
+type ProxyTunnelOptions = Omit<Dispatcher.ConnectOptions, "origin">;
+type ProxyTunnelCallback = (err: Error | null, data: Dispatcher.ConnectData) => void;
+
+class SingleTryProxyTunnel extends Pool {
+  override connect(options: ProxyTunnelOptions): Promise<Dispatcher.ConnectData>;
+  override connect(options: ProxyTunnelOptions, callback: ProxyTunnelCallback): void;
+  override connect(options: ProxyTunnelOptions, callback?: ProxyTunnelCallback) {
+    if (callback) return super.connect(options, callback);
+    return super.connect(options).catch(() => {
+      throw new errors.RequestAbortedError("The proxy closed the tunnel.");
+    });
+  }
+}
 
 function proxyVariable(variables: ProviderVariables, name: string): string {
   return (
@@ -46,6 +60,7 @@ function proxyDispatcher(url: string, variables: ProviderVariables): EnvHttpProx
     httpProxy: protocol === "http:" ? proxy : "",
     httpsProxy: protocol === "https:" ? proxy : "",
     noProxy: [noProxy, ...LOOPBACK_HOSTS].filter(Boolean).join(","),
+    clientFactory: (origin, options) => new SingleTryProxyTunnel(origin, options),
   });
 }
 
