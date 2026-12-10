@@ -151,11 +151,57 @@
     > .sidebar-section-body {
     animation-timeline: view(block 96px 0px);
   }
+
+  :root[data-openbot-window-glass] .app-window .marketplace-skill-group-bar {
+    background: transparent;
+  }
+
+  :root[data-openbot-window-glass] .app-window .marketplace-skill-group-page > .marketplace-skill-group-bar ~ * {
+    animation-name: marketplace-group-body-under-bar;
+    animation-fill-mode: forwards;
+    animation-timing-function: linear;
+    animation-timeline: view(block calc(var(--openbot-control-md) + var(--openbot-space-3) * 2 + 1px) 0px);
+    animation-range: exit-crossing;
+  }
+
+  :root[data-openbot-window-glass]
+    .app-window
+    .skills-marketplace-body.scroll-fade-top:has(.marketplace-skill-group-bar) {
+    --marketplace-group-fade-end: 100%;
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      var(--openbot-text-primary) var(--openbot-space-3),
+      var(--openbot-text-primary) var(--marketplace-group-fade-end),
+      var(--marketplace-group-fade-color, var(--openbot-text-primary)) 100%
+    );
+  }
+
+  :root[data-openbot-window-glass]
+    .app-window
+    .skills-marketplace-body.scroll-fade-top.scroll-fade-bottom:has(.marketplace-skill-group-bar) {
+    --marketplace-group-fade-end: calc(100% - 18px);
+    --marketplace-group-fade-color: transparent;
+  }
 }
 
 @supports not (animation-timeline: view()) {
   :root[data-openbot-window-glass] .app-window .sidebar:not(.sidebar-compact) .sidebar-folder > header {
     --openbot-bg-sidebar: var(--window-solid-sidebar);
+  }
+
+  :root[data-openbot-window-glass] .app-window .marketplace-skill-group-bar {
+    background: var(--window-solid-canvas);
+  }
+}
+
+@keyframes marketplace-group-body-under-bar {
+  from {
+    clip-path: inset(0 0 0 0);
+  }
+
+  to {
+    clip-path: inset(100% 0 0 0);
   }
 }
 
@@ -271,7 +317,6 @@
 :root[data-openbot-window-glass]
   .app-window
   :is(
-    .marketplace-skill-group-bar,
     .agent-instructions-bar,
     .tasks-page:not([data-empty]) > .tasks-page-scroll[data-composer-stuck] .tasks-page-composer.composer-wrap,
     .trace-row[data-parent],
