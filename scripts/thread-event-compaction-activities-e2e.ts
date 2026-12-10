@@ -40,6 +40,12 @@ interface Run {
   threadActivitiesBefore: number;
   threadActivitiesAfter: number;
   keyedActivitiesBefore: number;
+  staleKeySequence: number;
+  firstWriteSequence: number;
+  staleKeyKept: boolean;
+  supersededEvents: number;
+  supersededActivities: number;
+  activitiesWithoutEventAfterSupersede: number;
   activitiesWithoutEvent: number;
   eventsBefore: number;
   eventsAfter: number;
@@ -59,6 +65,10 @@ function count(database: OpenBotDatabase, sql: string, ...parameters: string[]):
 function messagesHash(database: OpenBotDatabase, threadId: string): string {
   const conversation = database.rebuildThreadProjection(threadId);
   return createHash("sha256").update(JSON.stringify(conversation.messages)).digest("hex");
+}
+
+function lastSequence(database: OpenBotDatabase): number {
+  return count(database, "SELECT COALESCE(MAX(sequence), 0) AS n FROM orchestration_events");
 }
 
 function queryPlan(database: OpenBotDatabase, sql: string): string {
@@ -115,10 +125,27 @@ async function run(index: boolean): Promise<Run> {
         write([message("b", 2, `b${step}`)]);
       }
     };
-    write([message("a", 1, "a0"), message("b", 2, "b0")]);
+    const staleKeySequence =
+      count(database, "SELECT COALESCE(MAX(seq), 0) AS n FROM sqlite_sequence WHERE name = 'orchestration_events'") + 1;
+    const staleKey = `${UPDATED}:${staleKeySequence}`;
+    database.connection
+      .prepare(
+        `INSERT INTO projection_thread_activities
+           (activity_id, thread_id, turn_id, activity_type, payload_json, created_at, last_event_sequence)
+         VALUES (?, 'other-0000', NULL, ?, '{}', ?, 1)`,
+      )
+      .run(staleKey, UPDATED, new Date(BASE).toISOString());
+    const firstWriteSequence = write([message("a", 1, "a0"), message("b", 2, "b0")]);
     writePairs(1, UPDATE_PAIRS_BEFORE_REPLAY);
     database.rebuildThreadProjection(threadId);
+    const replayedThrough = lastSequence(database);
     writePairs(UPDATE_PAIRS_BEFORE_REPLAY + 1, UPDATE_PAIRS_BEFORE_REPLAY + UPDATE_PAIRS_AFTER_REPLAY);
+    database.connection
+      .prepare(
+        `UPDATE projection_thread_activities SET activity_id = '${UPDATED}:' || last_event_sequence
+         WHERE thread_id = ? AND last_event_sequence > ?`,
+      )
+      .run(threadId, replayedThrough);
 
     const otherActivities = "SELECT COUNT(*) AS n FROM projection_thread_activities WHERE thread_id LIKE 'other-%'";
     const threadActivities = "SELECT COUNT(*) AS n FROM projection_thread_activities WHERE thread_id = ?";
@@ -155,24 +182,46 @@ async function run(index: boolean): Promise<Run> {
        WHERE a.thread_id = ? AND NOT EXISTS (SELECT 1 FROM orchestration_events e WHERE e.sequence = a.last_event_sequence)`,
       threadId,
     );
+    const threadActivitiesAfter = count(database, threadActivities, threadId);
+    const eventsAfter = count(database, threadEvents, threadId);
+    const messagesAfter = messagesHash(database, threadId);
+    const staleKeyKept =
+      count(
+        database,
+        "SELECT COUNT(*) AS n FROM projection_thread_activities WHERE activity_id = ? AND thread_id = 'other-0000'",
+        staleKey,
+      ) === 1;
+    write([message("a", 1, "final1")]);
+    write([message("a", 1, "final2")]);
     return {
       index,
       activitiesBefore: before.activities,
       otherActivitiesBefore: before.other,
       otherActivitiesAfter: count(database, otherActivities),
       threadActivitiesBefore: before.thread,
-      threadActivitiesAfter: count(database, threadActivities, threadId),
+      threadActivitiesAfter,
       keyedActivitiesBefore: before.keyed,
+      staleKeySequence,
+      firstWriteSequence,
+      staleKeyKept,
+      supersededEvents: eventsAfter + 2 - count(database, threadEvents, threadId),
+      supersededActivities: threadActivitiesAfter + 2 - count(database, threadActivities, threadId),
+      activitiesWithoutEventAfterSupersede: count(
+        database,
+        `SELECT COUNT(*) AS n FROM projection_thread_activities a
+         WHERE a.thread_id = ? AND NOT EXISTS (SELECT 1 FROM orchestration_events e WHERE e.sequence = a.last_event_sequence)`,
+        threadId,
+      ),
       activitiesWithoutEvent,
       eventsBefore: before.events,
-      eventsAfter: count(database, threadEvents, threadId),
+      eventsAfter,
       deleted,
       batches: times.length,
       batchMs: { p50: at(0.5), p99: at(0.99), max: sorted.at(-1) ?? 0 },
       totalMs,
       deletePlan: queryPlan(database, COMPACTION_ACTIVITY_DELETE),
       messagesBefore: before.messages,
-      messagesAfter: messagesHash(database, threadId),
+      messagesAfter,
     };
   } finally {
     database.close();
@@ -196,6 +245,11 @@ try {
     replayedAndKeyedActivities:
       indexed.keyedActivitiesBefore > 0 && indexed.keyedActivitiesBefore < indexed.threadActivitiesBefore,
     keepsOtherThreads: indexed.otherActivitiesAfter === indexed.otherActivitiesBefore,
+    writesPastAStaleKeyedActivity: indexed.firstWriteSequence === indexed.staleKeySequence && indexed.staleKeyKept,
+    supersedeDeletesTheRandomKeyedActivity:
+      indexed.supersededEvents === 1 &&
+      indexed.supersededActivities === 1 &&
+      indexed.activitiesWithoutEventAfterSupersede === 0,
     keepsTheChat: indexed.messagesAfter === indexed.messagesBefore,
     sameResultWithoutIndex:
       withoutIndex.deleted === indexed.deleted && withoutIndex.threadActivitiesAfter === indexed.threadActivitiesAfter,
