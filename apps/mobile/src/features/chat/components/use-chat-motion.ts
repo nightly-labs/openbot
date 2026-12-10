@@ -113,9 +113,11 @@ export function useChatMotion(
   const composerHeight = useSharedValue(0);
   // When the keyboard starts to close, the list goes back to its keyboard-free offset at once, but keyboardHeight
   // eases down to 0 over the animation. Measuring "at the end" with that lagging value says the end is still covered.
-  const keyboardObstruction = () => {
+  // Callers read the shared values themselves: a reaction only tracks values read directly in its prepare function,
+  // not ones read inside a worklet it calls, so reading them in here would miss keyboardDismissed changes.
+  const keyboardObstruction = (dismissed: boolean, height: number) => {
     "worklet";
-    return keyboardDismissed.get() ? 0 : Math.max(0, keyboardHeight.get() - keyboardOffset);
+    return dismissed ? 0 : Math.max(0, height - keyboardOffset);
   };
   const viewport = useSharedValue(0);
   const content = useSharedValue(0);
@@ -365,7 +367,7 @@ export function useChatMotion(
         content.get(),
         viewport.get(),
         scrollOffset.get(),
-        composerHeight.get() + keyboardObstruction(),
+        composerHeight.get() + keyboardObstruction(keyboardDismissed.get(), keyboardHeight.get()),
       ),
     (visible, previous) => {
       if (visible !== previous) scheduleOnRN(updateAtLatest, visible);
@@ -378,7 +380,7 @@ export function useChatMotion(
         content.get(),
         viewport.get(),
         scrollOffset.get(),
-        Math.max(endSpace.get(), composerHeight.get() + keyboardObstruction()),
+        Math.max(endSpace.get(), composerHeight.get() + keyboardObstruction(keyboardDismissed.get(), keyboardHeight.get())),
         AT_END_SLACK,
       ),
     (atEnd, previous) => {
