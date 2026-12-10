@@ -226,6 +226,7 @@ export const messages = {
   "error.team.signInRelayUsed": "Questo accesso è già stato inviato.",
   "error.team.signInRelayMismatch": "Questo indirizzo non appartiene a questo accesso.",
   "error.team.signInRelayLinkUnknown": "Nessun agente su questo server ha mostrato questo link di accesso.",
+  "error.team.hostSharedInstructionsUnsupported": "Questa connessione non supporta Su di me e le regole.",
   "error.team.hostPersonalityUnsupported": "Questa connessione non supporta la personalità del server.",
   "error.team.agentWaitsUnsupported": "Questa connessione non supporta le attese aperte.",
   "error.team.pendingApprovalUnsupported": "Questa connessione non permette di leggere un'approvazione completa.",

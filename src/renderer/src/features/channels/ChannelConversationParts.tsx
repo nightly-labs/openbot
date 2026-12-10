@@ -32,6 +32,7 @@ export interface ChannelRoutineHost {
   routineRecovery: () => boolean;
   webhookTests: () => boolean;
   webhookSenderSecret: () => boolean;
+  webhookDomain: () => boolean;
 }
 
 function useOpenChannel(channelId: string) {
@@ -395,6 +396,8 @@ export function ChannelSettingsPane(
             props.routines.routineRecovery(),
             props.routines.webhookTests(),
             props.routines.webhookSenderSecret(),
+            false,
+            props.routines.webhookDomain(),
           )
         : undefined);
     return eventApi ? eventRoutinesPort({ kind: "channel", id: props.channelId }, eventApi, legacy) : legacy;

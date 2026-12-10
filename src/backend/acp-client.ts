@@ -99,6 +99,7 @@ import {
   type AgentProvider,
   type DiagnosticOrigin,
   ProviderSessionBusyError,
+  ProviderStoppedError,
   ProviderTurnActiveError,
 } from "./agent-client";
 import { type AgentCliInfo, cliPathEnvironment, compareReleases, isVersion, olderVersion } from "./cli";
@@ -110,6 +111,7 @@ import {
   providerModelValueAfterProvider,
 } from "./encoded-model-id";
 import { IdleThreadPool } from "./idle-thread-pool";
+import { imageMimeTypeOfBytes } from "./image-size";
 import { LeadingThoughtSplitter, splitLeadingThought } from "./leading-thought";
 import { type DynamicToolNamespace, LocalMcpBridge, type LocalMcpSession } from "./local-mcp-bridge";
 import type { McpToolArguments } from "./mcp-probe";
@@ -253,7 +255,7 @@ const OWN_REPLY_UPDATES: ReadonlySet<string> = new Set([...STEER_READ_UPDATES, "
 
 const ACP_MCP_LIST_MARGIN_MS = 1_000;
 
-const ACP_THROWAWAY_DELETE_MS = 3_000;
+const ACP_SESSION_DELETE_MS = 3_000;
 
 const ACP_BACKGROUND_POLL_MS = 2_000;
 
@@ -957,6 +959,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return this.#transport.running;
   }
 
+  #notRunning(): ProviderStoppedError {
+    return new ProviderStoppedError(this.#label, "ACP client is not running.");
+  }
+
   start(): void {
     if (this.running) return;
     this.#scope = Scope.makeUnsafe();
@@ -1035,18 +1041,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       const thread = this.#threads.get(id);
       return thread?.throwaway ? [thread] : [];
     });
-    yield* Effect.forEach(
-      throwaway,
-      (thread) => {
-        const connection = thread.transport ? thread.transport.connection : this.#transport.connection;
-        if (!connection) return Effect.void;
-        return providerCall(() => connection.deleteSession({ sessionId: thread.id })).pipe(
-          Effect.timeout(ACP_THROWAWAY_DELETE_MS),
-          Effect.ignore,
-        );
-      },
-      { concurrency: "unbounded", discard: true },
-    );
+    yield* Effect.forEach(throwaway, (thread) => this.deleteThread(thread.id).pipe(Effect.ignore), {
+      concurrency: "unbounded",
+      discard: true,
+    });
   });
 
   readonly readSessionSettings = Effect.fn("AcpAgentClient.readSessionSettings")(function* (
@@ -1189,6 +1187,20 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     idleStoppedSessions.delete(sessionId);
   });
 
+  readonly deleteThread = Effect.fn("AcpAgentClient.deleteThread")(function* (
+    this: AcpAgentClient,
+    sessionId: string,
+  ): Effect.fn.Return<void, ProviderClientOperationError> {
+    if (!this.#deletesSessions) return;
+    const thread = this.#threads.get(sessionId);
+    const connection = thread?.transport ? thread.transport.connection : this.#transport.connection;
+    if (!connection) return;
+    yield* providerCall(() => connection.deleteSession({ sessionId })).pipe(
+      Effect.timeout(ACP_SESSION_DELETE_MS),
+      Effect.mapError(providerFailure),
+    );
+  });
+
   #forgetMissingSession(sessionId: string): void {
     this.#threads.forget(sessionId);
     this.#turnContext.forget(sessionId);
@@ -1265,7 +1277,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     _model: string,
     prompt: string,
   ): Effect.fn.Return<string | null, ProviderClientOperationError> {
-    if (!this.running) return yield* providerFailure(new Error("ACP client is not running."));
+    if (!this.running) return yield* providerFailure(this.#notRunning());
     yield* this.#ensureInitializedEffect();
     if (!this.#signedIn) return null;
     const answer = yield* this.#privatePromptLock.withPermit(
@@ -1384,7 +1396,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     decoder: ResponseDecoder<T>,
     timeoutMs?: number,
   ): Effect.fn.Return<T, ProviderClientOperationError> {
-    if (!this.running) return yield* providerFailure(new Error("ACP client is not running."));
+    if (!this.running) return yield* providerFailure(this.#notRunning());
     switch (method) {
       case "initialize":
         yield* this.#ensureInitializedEffect(timeoutMs);
@@ -1704,6 +1716,14 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         });
         return yield* providerFailure(new ProviderSignInError({ message: unusable }));
       }
+      const unreachable = error instanceof RequestError ? this.#flavor.startUnreachable?.(error) : null;
+      if (unreachable) {
+        logger.warn("An ACP agent could not reach its service.", {
+          provider: this.provider,
+          message: this.#redact(failureText(error)),
+        });
+        return yield* providerFailure(new Error(unreachable, { cause: error }));
+      }
       return yield* providerFailure(this.#withFailureDetail(error));
     }
   });
@@ -1761,7 +1781,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     );
     yield* Effect.gen({ self: this }, function* () {
       yield* providerSync(() => {
-        if (!this.running) throw new Error("ACP client is not running.");
+        if (!this.running) throw this.#notRunning();
         transport.start();
       });
       const connection = yield* providerSync(() => transport.requireConnection());
@@ -2282,7 +2302,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
                 ),
               ),
             );
-            if (sessionTransport && !this.running) throw new Error("ACP client is not running.");
+            if (sessionTransport && !this.running) throw this.#notRunning();
             this.#threads.add(thread);
             retained = true;
             const early = this.#unclaimedMcpFailures.filter((failure) => failure.sessionId === id);
@@ -3424,7 +3444,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         attempt === 1
           ? yield* Effect.result(
               this.#resumeWithTurnSettings(thread, thread.restore, params).pipe(
-                this.#backgroundTimeout("session/resume"),
+                this.#backgroundTimeout("session/resume", Math.max(this.#requestTimeoutMs, limit)),
               ),
             )
           : Result.fail(providerFailure(new Error("The prompt got no update after it was sent again.")));
@@ -4571,6 +4591,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const transport = thread?.transport ?? this.#transport;
     if (!this.#flavor.promptOpenForBackgroundTasks || this.#probing || !transport.running) return false;
     this.#probing = true;
+    const probedAt = Date.now();
     const hung = yield* Effect.gen({ self: this }, function* () {
       const connection = yield* providerSync(() => transport.requireConnection());
       yield* providerCall(() => connection.listSessions({ cwd: this.options.discoveryCwd?.() ?? process.cwd() })).pipe(
@@ -4586,7 +4607,14 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       ),
     );
     if (!hung || !transport.running) return false;
-    this.emit("diagnostic", `${this.#label} did not answer session/list in time.`);
+    if (transport.lastStdoutAt >= probedAt) {
+      this.emit(
+        "diagnostic",
+        `${this.#label} did not answer session/list in ${Date.now() - probedAt} ms but still sends ACP messages; keeping its process.`,
+      );
+      return false;
+    }
+    this.emit("diagnostic", `${this.#label} did not answer session/list in ${Date.now() - probedAt} ms.`);
     if (thread && transport !== this.#transport) {
       const turn = thread.activeTurn;
       const message = sourceText("error.provider.acpUnresponsive", { provider: this.#label });
@@ -4800,11 +4828,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return true;
   });
 
-  #backgroundTimeout(method: string) {
+  #backgroundTimeout(method: string, duration = this.#requestTimeoutMs) {
     return <A>(request: Effect.Effect<A, ProviderClientOperationError>) =>
       request.pipe(
         Effect.timeoutOrElse({
-          duration: this.#requestTimeoutMs,
+          duration,
           orElse: () => Effect.fail(providerFailure(new TimeoutError(`${this.#label} request timed out: ${method}`))),
         }),
       );
@@ -5707,7 +5735,7 @@ function promptImage(
   const fitted = fitImage && bytes.length > ACP_PROMPT_IMAGE_FIT_BYTES ? fitImage(bytes) : null;
   const dataUrl = fitted && typeof fitted === "object" ? /^data:([^;,]+);base64,(.*)$/su.exec(fitted.dataUrl) : null;
   if (dataUrl?.[1] && dataUrl[2]) return { mimeType: dataUrl[1], data: dataUrl[2] };
-  return { data: bytes.toString("base64"), mimeType: attachmentMimeTypeForName(path) };
+  return { data: bytes.toString("base64"), mimeType: imageMimeTypeOfBytes(bytes) ?? attachmentMimeTypeForName(path) };
 }
 
 function permissionFilePaths(toolCall: RequestPermissionRequest["toolCall"], cwd: string | undefined): string[] {

@@ -678,6 +678,18 @@ export const messages = {
     "طبيعي: يرسل الوكلاء تحديثات قصيرة أثناء العمل وتعرضها الدردشة. كلاسيكي: يرد الوكلاء مرة واحدة عند الانتهاء.",
   "mobile.server.settings.responseStyleNatural": "طبيعي",
   "mobile.server.settings.responseStyleClassic": "كلاسيكي",
+  "mobile.server.settings.customBehavior": "سلوك مخصص",
+  "mobile.server.settings.sharedInstructions": "نبذة عني والقواعد",
+  "mobile.server.settings.sharedInstructionsDescription":
+    "يقرأ كل وكيل على هذا الخادم هذه النصوص. وحيث تختلف تعليمات الوكيل الخاصة، تكون الأولوية لتعليماته. يستخدمها الوكلاء أيضًا في محادثات كل عضو في هذا الخادم.",
+  "mobile.server.settings.aboutUser": "نبذة عني",
+  "mobile.server.settings.aboutUserPlaceholder": "اسمك وعملك وما يجب أن يعرفه الوكلاء عنك.",
+  "mobile.server.settings.sharedRules": "قواعد لكل وكيل",
+  "mobile.server.settings.sharedRulesPlaceholder":
+    "مثال: اكتب بالإنجليزية البريطانية. اسأل قبل أن ترسل بريدًا إلكترونيًا.",
+  "mobile.server.settings.sharedInstructionsLoadFailed": "تعذّر تحميل نبذة عني والقواعد.",
+  "mobile.server.settings.sharedInstructionsSaveFailed": "تعذّر حفظ النص. أعد المحاولة.",
+  "mobile.server.settings.sharedInstructionsUnsupported": "حدّث OpenBot على هذا الخادم لتغيير نبذة عني والقواعد من هنا.",
   "mobile.server.settings.personalityLoadFailed": "تعذّر تحميل شخصية الخادم.",
   "mobile.server.settings.personalitySaveFailed": "تعذّر حفظ نمط الرد. أعد المحاولة.",
   "mobile.server.settings.personalityUnsupported": "حدّث OpenBot على هذا الخادم لتغيير نمط الرد من هنا.",
@@ -1299,7 +1311,7 @@ export const messages = {
     "يمكن فقط لدردشة «مراسلة نفسك» والأشخاص الذين تسمح لهم المراسلة. لا يتلقى الآخرون أي رد. عند إيقافه، يرد OpenBot على الأشخاص غير المعروفين برمز.",
   "mobile.server.connectors.whatsapp.workingMessage": "رسالة «جارٍ العمل على ذلك…»",
   "mobile.server.connectors.whatsapp.workingMessageDescription":
-    "يرسلها OpenBot أثناء عمل الوكيل، ثم يستبدلها بالإجابة. ويرسل أيضًا رسالة انتظار عندما ينتظر طلبٌ طلبًا سابقًا. على الرقم الشخصي، تصل هذه الرسائل إلى دردشة «مراسلة نفسك» فقط. أوقفها لإرسال الإجابة فقط.",
+    "يرسلها OpenBot أثناء عمل الوكيل، ثم يستبدلها بالإجابة. ويرسل أيضًا رسالة انتظار عندما ينتظر طلبٌ طلبًا سابقًا. تصل هذه الرسائل إلى دردشة «مراسلة نفسك» فقط، ولا تصل إلى الدردشات والمجموعات الأخرى. أوقفها لإرسال الإجابة فقط.",
   "mobile.server.connectors.whatsapp.statusReactions": "تفاعلات الحالة",
   "mobile.server.connectors.whatsapp.statusReactionsDescription":
     "يتفاعل OpenBot بـ 👀 عند وصول رسالة، وبـ ✅ عندما تصبح الإجابة جاهزة. أوقفها لعدم إرسال أي تفاعلات.",

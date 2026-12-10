@@ -555,6 +555,17 @@ export const messages = {
     "自然：助手在工作时发送简短进度，并显示在聊天中。经典：助手完成后只回复一次。",
   "mobile.server.settings.responseStyleNatural": "自然",
   "mobile.server.settings.responseStyleClassic": "经典",
+  "mobile.server.settings.customBehavior": "自定义行为",
+  "mobile.server.settings.sharedInstructions": "关于我和规则",
+  "mobile.server.settings.sharedInstructionsDescription":
+    "此服务器上的每个智能体都会读取这些内容。如果智能体自己的指令与之不同，则以其自己的指令为准。智能体也会在此服务器每位成员的聊天中使用它们。",
+  "mobile.server.settings.aboutUser": "关于我",
+  "mobile.server.settings.aboutUserPlaceholder": "你的名字、你的工作，以及智能体需要了解的关于你的信息。",
+  "mobile.server.settings.sharedRules": "所有智能体的规则",
+  "mobile.server.settings.sharedRulesPlaceholder": "例如：使用英式英语写作。发送邮件前先询问。",
+  "mobile.server.settings.sharedInstructionsLoadFailed": "无法加载“关于我”和规则。",
+  "mobile.server.settings.sharedInstructionsSaveFailed": "无法保存文本，请重试。",
+  "mobile.server.settings.sharedInstructionsUnsupported": "请更新该服务器上的 OpenBot，才能在此更改“关于我”和规则。",
   "mobile.server.settings.personalityLoadFailed": "无法加载服务器个性。",
   "mobile.server.settings.personalitySaveFailed": "无法保存回复风格，请重试。",
   "mobile.server.settings.personalityUnsupported": "请更新该服务器上的 OpenBot，才能在此更改其回复风格。",
@@ -898,7 +909,7 @@ export const messages = {
     "只有你的“给自己发消息”聊天和你允许的人可以发消息。其他人不会收到回复。关闭后，OpenBot 会给陌生人回复一个代码。",
   "mobile.server.connectors.whatsapp.workingMessage": "“正在处理…”消息",
   "mobile.server.connectors.whatsapp.workingMessageDescription":
-    "代理工作时，OpenBot 会发送这条消息，随后用回答替换它。等待之前请求的新请求也会收到一条等待消息。使用个人号码时，只有你的“给自己发消息”聊天会收到这些消息。关闭后只发送回答。",
+    "代理工作时，OpenBot 会发送这条消息，随后用回答替换它。等待之前请求的新请求也会收到一条等待消息。只有你的“给自己发消息”聊天会收到这些消息，其他聊天和群组不会收到。关闭后只发送回答。",
   "mobile.server.connectors.whatsapp.statusReactions": "状态表情回应",
   "mobile.server.connectors.whatsapp.statusReactionsDescription":
     "消息到达时，OpenBot 会用 👀 回应；回答准备好后用 ✅ 回应。关闭后不发送任何表情回应。",

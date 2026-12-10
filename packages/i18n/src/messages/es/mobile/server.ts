@@ -600,6 +600,19 @@ export const messages = {
     "Natural: los agentes envían actualizaciones breves mientras trabajan y el chat las muestra. Clásico: los agentes responden una vez, al terminar.",
   "mobile.server.settings.responseStyleNatural": "Natural",
   "mobile.server.settings.responseStyleClassic": "Clásico",
+  "mobile.server.settings.customBehavior": "Comportamiento personalizado",
+  "mobile.server.settings.sharedInstructions": "Sobre mí y reglas",
+  "mobile.server.settings.sharedInstructionsDescription":
+    "Todos los agentes de este servidor leen esto. Donde las instrucciones propias de un agente sean distintas, prevalecen sus instrucciones. Los agentes también los usan en los chats de cada miembro de este servidor.",
+  "mobile.server.settings.aboutUser": "Sobre mí",
+  "mobile.server.settings.aboutUserPlaceholder": "Tu nombre, tu trabajo y lo que los agentes deben saber de ti.",
+  "mobile.server.settings.sharedRules": "Reglas para todos los agentes",
+  "mobile.server.settings.sharedRulesPlaceholder":
+    "Por ejemplo: escribe en inglés británico. Pregunta antes de enviar un correo.",
+  "mobile.server.settings.sharedInstructionsLoadFailed": "No se pudieron cargar Sobre mí y las reglas.",
+  "mobile.server.settings.sharedInstructionsSaveFailed": "No se pudo guardar el texto. Inténtalo de nuevo.",
+  "mobile.server.settings.sharedInstructionsUnsupported":
+    "Actualiza OpenBot en este servidor para cambiar aquí Sobre mí y las reglas.",
   "mobile.server.settings.personalityLoadFailed": "No se pudo cargar la personalidad del servidor.",
   "mobile.server.settings.personalitySaveFailed": "No se pudo guardar el estilo de respuesta. Inténtalo de nuevo.",
   "mobile.server.settings.personalityUnsupported":
@@ -1017,7 +1030,7 @@ export const messages = {
     "Solo pueden escribir tu chat «Envíate un mensaje» y las personas que permitas. Las demás no reciben respuesta. Si está desactivado, OpenBot responde a las personas desconocidas con un código.",
   "mobile.server.connectors.whatsapp.workingMessage": "Mensaje «Trabajando en ello…»",
   "mobile.server.connectors.whatsapp.workingMessageDescription":
-    "OpenBot lo envía mientras el agente trabaja y luego lo sustituye por la respuesta. Una solicitud que espera a otra anterior también recibe un mensaje de espera. Con un número personal, solo tu chat «Envíate un mensaje» recibe estos mensajes. Desactívalo para enviar solo la respuesta.",
+    "OpenBot lo envía mientras el agente trabaja y luego lo sustituye por la respuesta. Una solicitud que espera a otra anterior también recibe un mensaje de espera. Solo tu chat «Envíate un mensaje» recibe estos mensajes; los demás chats y grupos no. Desactívalo para enviar solo la respuesta.",
   "mobile.server.connectors.whatsapp.statusReactions": "Reacciones de estado",
   "mobile.server.connectors.whatsapp.statusReactionsDescription":
     "OpenBot reacciona con 👀 cuando llega un mensaje y con ✅ cuando la respuesta está lista. Desactívalas para no enviar reacciones.",

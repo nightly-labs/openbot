@@ -89,6 +89,7 @@ import {
   EMAIL_CAPABILITY,
   EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
+  EMAIL_MULTI_ACCOUNT_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
   EMAIL_SIGNATURE_CARDS_CAPABILITY,
   EMAIL_SUGGEST_CAPABILITY,
@@ -130,6 +131,7 @@ import { VAULT_V3_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v3";
 import { VAULT_V4_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v4";
 import { VOICE_TRANSCRIPTION_CAPABILITY } from "@openbot/contracts/team-protocol/voice-transcription-v1";
 import { WEBHOOK_AGENT_SECRET_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-agent-secret-v1";
+import { WEBHOOK_DOMAIN_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-domain-v1";
 import { WEBHOOK_SENDER_SECRET_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-sender-secret-v1";
 import { WEBHOOK_TESTS_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-tests-v1";
 import { WHATSAPP_AGENT_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-agent-connector-v1";
@@ -160,6 +162,7 @@ import {
   getHostProviderEnvironment,
   getHostReleaseStatus,
   getHostRemoteChatContent,
+  getHostSharedInstructions,
   getHostSkillLearning,
   getHostTimezone,
   getHostUpdateEarlyAccess,
@@ -180,6 +183,7 @@ import {
   setHostPromptCacheTtl,
   setHostProviderEnvironment,
   setHostRemoteChatContent,
+  setHostSharedInstructions,
   setHostSkillLearning,
   setHostTimezone,
   setHostUpdateEarlyAccess,
@@ -373,6 +377,7 @@ import type { OwnerTransferCalls } from "../servers/ServerOwnerTransferSection";
 import { ServerPlanReminder } from "../servers/ServerPlanReminder";
 import type { HostAgentAccessCalls } from "../servers/ServerRolesSection";
 import type { ServerHostedSitesOptions, ServerSettingsSection } from "../servers/ServerSettingsModal";
+import type { HostSharedInstructionsCalls } from "../servers/ServerSharedInstructionsSetting";
 import type { HostSignalHomeCalls } from "../servers/ServerSignalHomeSetting";
 import type { HostSkillLearningCalls } from "../servers/ServerSkillLearningSetting";
 import type { HostTimezoneCalls } from "../servers/ServerTimezoneSetting";
@@ -976,6 +981,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     workspace,
     notifications,
     t,
+    format: text.format,
     onOpen: (hostId, agentId) => void openNotified(hostId, agentId),
     onOpenChannel: (hostId, channelId) => void openNotifiedChannel(hostId, channelId),
     channelForThread: (hostId, threadId) =>
@@ -1142,6 +1148,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     eventsEnabled() && workspace.state.capabilities.includes(WEBHOOK_SENDER_SECRET_CAPABILITY);
   const webhookAgentSecretEnabled = () =>
     eventsEnabled() && workspace.state.capabilities.includes(WEBHOOK_AGENT_SECRET_CAPABILITY);
+  const webhookDomainEnabled = () =>
+    eventsEnabled() && workspace.state.capabilities.includes(WEBHOOK_DOMAIN_CAPABILITY);
   const routinesOnceEnabled = () => workspace.state.capabilities.includes(ROUTINES_ONCE_CAPABILITY);
   const providerAdmin = createWebProviderSettings({
     server: () => (workspace.runtime.admin ? server() : undefined),
@@ -2011,6 +2019,14 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         setHostPersonality(hostRequest(serverId), personality).pipe(Effect.mapError((error) => error.cause)),
       ),
   };
+  const hostSharedInstructionsCalls: HostSharedInstructionsCalls = {
+    getSharedInstructions: async (serverId) =>
+      runTeamEffect(getHostSharedInstructions(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
+    setSharedInstructions: async (instructions, serverId) =>
+      runTeamEffect(
+        setHostSharedInstructions(hostRequest(serverId), instructions).pipe(Effect.mapError((error) => error.cause)),
+      ),
+  };
   createEffect(
     () => (workspace.state.status === "online" ? server()?.id : undefined),
     (serverId) => {
@@ -2309,6 +2325,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     webhookTestsEnabled,
     webhookSenderSecretEnabled,
     routinesOnceEnabled,
+    webhookDomainEnabled,
   );
   const channelsSupported = () =>
     workspace.state.status === "online" &&
@@ -3732,6 +3749,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                             <EmailScreen
                               host={emailHost}
                               canManage={() => canAdministerServer(workspace.state.host?.role)}
+                              multiAccount={() => workspace.state.capabilities.includes(EMAIL_MULTI_ACCOUNT_CAPABILITY)}
                               canReorder={() => workspace.state.capabilities.includes(EMAIL_ORDER_CAPABILITY)}
                               features={() => ({
                                 suggest: workspace.state.capabilities.includes(EMAIL_SUGGEST_CAPABILITY),
@@ -4211,6 +4229,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         hostAgentLimit={{ calls: hostAgentLimitCalls }}
                         mediaApprovalCredits={{ calls: hostMediaApprovalCreditsCalls }}
                         hostPersonality={{ calls: hostPersonalityCalls }}
+                        hostSharedInstructions={{ calls: hostSharedInstructionsCalls }}
                         hostMemoryLimit={{ calls: hostMemoryLimitCalls }}
                         memoryReview={{ calls: hostMemoryReviewCalls }}
                         skillLearning={{ calls: hostSkillLearningCalls }}
@@ -4449,6 +4468,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         routineRecovery: () => false,
                         webhookTests: () => false,
                         webhookSenderSecret: () => false,
+                        webhookDomain: () => false,
                       },
                       approvals: () => workspace.state.approvals,
                       takeovers: () => workspace.state.takeovers,

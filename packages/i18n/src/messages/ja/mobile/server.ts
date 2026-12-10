@@ -590,6 +590,18 @@ export const messages = {
     "ナチュラル: エージェントは作業中に短い進捗を送り、チャットに表示されます。クラシック: エージェントは完了時に一度だけ答えます。",
   "mobile.server.settings.responseStyleNatural": "ナチュラル",
   "mobile.server.settings.responseStyleClassic": "クラシック",
+  "mobile.server.settings.customBehavior": "カスタムの振る舞い",
+  "mobile.server.settings.sharedInstructions": "自分についてとルール",
+  "mobile.server.settings.sharedInstructionsDescription":
+    "このサーバーのすべてのエージェントがこれを読みます。エージェント自身の指示と異なる場合は、その指示が優先されます。このサーバーのすべてのメンバーのチャットでも、エージェントはこれを使います。",
+  "mobile.server.settings.aboutUser": "自分について",
+  "mobile.server.settings.aboutUserPlaceholder": "あなたの名前、仕事、エージェントが知っておくべきこと。",
+  "mobile.server.settings.sharedRules": "すべてのエージェントのルール",
+  "mobile.server.settings.sharedRulesPlaceholder": "例: イギリス英語で書く。メールを送る前に確認する。",
+  "mobile.server.settings.sharedInstructionsLoadFailed": "「自分について」とルールを読み込めませんでした。",
+  "mobile.server.settings.sharedInstructionsSaveFailed": "テキストを保存できませんでした。もう一度お試しください。",
+  "mobile.server.settings.sharedInstructionsUnsupported":
+    "ここで「自分について」とルールを変更するには、このサーバーの OpenBot を更新してください。",
   "mobile.server.settings.personalityLoadFailed": "サーバーのパーソナリティを読み込めませんでした。",
   "mobile.server.settings.personalitySaveFailed": "応答スタイルを保存できませんでした。もう一度お試しください。",
   "mobile.server.settings.personalityUnsupported":
@@ -973,7 +985,7 @@ export const messages = {
     "あなたの「自分にメッセージ」チャットと、許可した人だけが書き込めます。それ以外の人には返信しません。オフにすると、OpenBot は知らない人にコードを返信します。",
   "mobile.server.connectors.whatsapp.workingMessage": "「対応しています…」メッセージ",
   "mobile.server.connectors.whatsapp.workingMessageDescription":
-    "エージェントの作業中に OpenBot が送信し、その後、回答に置き換えます。前のリクエストを待っているリクエストには、待機中のメッセージも送信します。個人の番号では、あなたの「自分にメッセージ」チャットだけがこれらのメッセージを受け取ります。回答だけを送信するにはオフにしてください。",
+    "エージェントの作業中に OpenBot が送信し、その後、回答に置き換えます。前のリクエストを待っているリクエストには、待機中のメッセージも送信します。これらのメッセージを受け取るのは、あなたの「自分にメッセージ」チャットだけです。ほかのチャットやグループには送信しません。回答だけを送信するにはオフにしてください。",
   "mobile.server.connectors.whatsapp.statusReactions": "ステータスのリアクション",
   "mobile.server.connectors.whatsapp.statusReactionsDescription":
     "メッセージが届くと OpenBot が 👀 で、回答の準備ができると ✅ でリアクションします。リアクションを送信しないにはオフにしてください。",

@@ -499,6 +499,11 @@ export const messages = {
   "mobile.chat.exchange.updateFrom": "업데이트 보낸 사람",
   "mobile.chat.exchange.messaged": "메시지 보냄",
   "mobile.chat.exchange.messageFrom": "메시지 보낸 사람",
+  "mobile.chat.activityGroup.runs": { other: "루틴 실행 {count}회" },
+  "mobile.chat.activityGroup.messages": { other: "메시지 {count}개" },
+  "mobile.chat.activityGroup.group": "{items}:",
+  "mobile.chat.activityGroup.show": "{agents}과(와)의 {items} 보기",
+  "mobile.chat.activityGroup.hide": "{agents}과(와)의 {items} 숨기기",
   "mobile.chat.exchange.agentCount": { other: "에이전트 {count}개" },
   "mobile.chat.exchange.group": { other: "메시지 {count}개:" },
   "mobile.chat.exchange.showMessages": {

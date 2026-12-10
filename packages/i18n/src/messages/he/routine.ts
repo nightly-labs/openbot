@@ -388,4 +388,12 @@ export const messages = {
   "routine.settings.discardDescription": "השינויים שלא נשמרו בשגרה הזו יאבדו.",
   "routine.settings.discardConfirm": "ביטול שינויים",
   "routine.settings.keepEditing": "המשך עריכה",
+  "routine.webhook.domainUse": "שימוש בדומיין משלך",
+  "routine.webhook.domainChange": "שינוי דומיין",
+  "routine.webhook.domainLabel": "דומיין ה-Webhook",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "פרוקסי בדומיין הזה חייב לשלוח כל בקשה ללא שינוי אל hooks.openbot.run. כל נקודות הקצה של Webhook בשרת הזה משתמשות בו. השאר ריק כדי להשתמש בברירת המחדל.",
+  "routine.webhook.domainChecking": "בודק את הדומיין…",
+  "routine.webhook.domainFailed": "לא ניתן לשמור את הדומיין.",
 } as const satisfies PartialTranslation<typeof source>;

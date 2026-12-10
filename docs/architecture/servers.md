@@ -1274,6 +1274,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `host-agent-limit-v1` | Read and set the most agents on the host (1 to 500, or the default 100). Owner or admin. Protocol 10 | `hostAdmin` |
 | `large-agent-lists-v1` | The client decodes agent lists of up to 500 agents. Above 100 agents, the host refuses a client without it. Protocol 10 | none |
 | `host-personality-v1` | Read (any member) and set (owner or admin) the response style of the agents | `hostAdmin` |
+| `host-shared-instructions-v1` | Read and set Custom behavior: a switch, About me and the rules for every agent. Owner or admin. Protocol 10 | `hostAdmin` |
 | `host-key-rotation-v1` | Change the host's key. Owner only: an admin gets 403 | none: only the mobile app sends it |
 | `host-restart-v1` | Restart a self-hosted or hosted server now. Owner or admin. Only a host in server mode or a hosted server advertises it. Protocol 9 only | `hostAdmin` |
 | `owner-transfer-v1` | No routes. The host can take a new owner: the owner gives the server to another account through the account service, and the host applies the change. Only a host in server mode that OpenBot does not host advertises it | none: the client calls the account service |
@@ -1294,6 +1295,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `claude-compact-window-v1` | Read and set the size at which Claude Code compacts the chats of the host's agents. Protocol 9 only | `hostAdmin` |
 | `media-approval-credits-v1` | Read and set the OpenBot credits that one `generate_image` or `generate_video` call of the host's agents can spend before the user must approve it, and the default image and video model. Protocol 10 only | `hostAdmin` |
 | `media-approval-choice-v1` | Read the model offer of a pending media approval and allow it with another model, aspect, resolution, duration or sound. Protocol 10 only | `agent` |
+| `credits-hold-own-v1` | Let the server owner pay a credits hold with the owner's own credits, on a desktop host. Protocol 10 only | `agent` |
 | `openbot-credits-events-v1` | The event `openbot-credits-changed`, with no data. The host sends it when a credits image or video job of an agent or a workflow ends, so the desktop and the web client read the Credits rail balance again. No route and no balance travel. Protocol 10 only | none: an event only |
 | `provider-environment-v1` | Read and set the environment variables that each process of the host's Claude, Codex and Gemini starts with. Protocol 9 only | `hostAdmin` |
 | `provider-account-models-v1` | Read the models that each account after the first of the host's providers serves and the provider's own sign-in does not, for the model picker of that account. Protocol 9 only | `hostAdmin` |
@@ -1410,7 +1412,9 @@ Releases before `large-agent-lists-v1` decode at most 100 agents in a list. Whil
 with 426 `client_update_required`, and closes its event socket with 1008: at the capability
 declaration, or at the next event for a socket that was open before. `/v1/compatibility`, an attachment
 upload (`POST /v1/attachments`), an attachment delete and a message to an agent stay open: their answers
-have no agent list, and the mobile share extension (protocol 9) uses only these. The
+have no agent list, and the mobile share extension (protocol 9) uses only these to send to an agent.
+A share to a channel uses `/v1/channels/commands`, so such a host refuses it; the extension then offers
+to open the app, which sends it. The
 desktop shows its compatibility screen; the web client, mobile and the browser extension show the error
 text. The developer decided on 2026-11-30 to refuse these clients only on a host with more than 100
 agents; a host with 100 or fewer agents serves them as before.
@@ -1422,6 +1426,22 @@ the agents to send short updates between their steps, and the chat shows them as
 the style, so each client knows what to show; only an owner or admin changes it. A change unloads the
 agents' threads, so the next turn uses the new prompt. A host without the capability reads as
 `classic`. Other clients see a change when they open the server again.
+
+`host-shared-instructions-v1` reads and sets the custom behavior of all agents of a server
+(`openbot-server-shared-instructions-v1.json`): an `enabled` switch and two texts, **About me**, what
+the owner or an admin tells the agents about themselves, and **Rules for every agent**. The **Custom behavior**
+switch is in Server settings → Personality → Agents. While it is on, the two text fields open under
+it in the same card, and each text saves when its field loses focus. While it is off, the fields are
+hidden, the agents get no shared texts, and the texts stay saved for the next time. Each
+text has a limit of 8,000 characters. Only an owner or admin reads or changes them in Server settings.
+The agents use them in the chats of every member, so a member can learn About me through an agent; the
+switch description says this. `developerInstructionParts` adds them after the agent profile, with
+`redactPostText`, and tells the agent that its profile and its instruction file win where they differ.
+The prompt names the author of About me as the owner or an admin of the server, so the agent does not
+take each member who writes to it for that person.
+The side question prompt adds them too. A change of the text that agents get unloads the agents'
+threads, so the next turn uses the new texts. Instance transfer copies
+them. A host without the capability shows no switch, and its agents get no shared texts.
 
 `host-restart-v1` lets an owner or admin restart a self-hosted server from Restart server in the
 server menu (desktop and web client) or in Server settings (mobile). Only a host in server mode

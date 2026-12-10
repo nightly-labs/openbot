@@ -658,6 +658,18 @@ export const messages = {
     "Naturalny: agenci wysyłają krótkie aktualizacje podczas pracy, a czat je pokazuje. Klasyczny: agenci odpowiadają raz, gdy skończą.",
   "mobile.server.settings.responseStyleNatural": "Naturalny",
   "mobile.server.settings.responseStyleClassic": "Klasyczny",
+  "mobile.server.settings.customBehavior": "Własne zachowanie",
+  "mobile.server.settings.sharedInstructions": "O mnie i zasady",
+  "mobile.server.settings.sharedInstructionsDescription":
+    "Każdy agent na tym serwerze czyta te teksty. Gdy własne instrukcje agenta są inne, obowiązują jego instrukcje. Agenci używają ich też w czatach każdego członka tego serwera.",
+  "mobile.server.settings.aboutUser": "O mnie",
+  "mobile.server.settings.aboutUserPlaceholder": "Twoje imię, praca i to, co agenci muszą o Tobie wiedzieć.",
+  "mobile.server.settings.sharedRules": "Zasady dla każdego agenta",
+  "mobile.server.settings.sharedRulesPlaceholder": "Na przykład: pisz po brytyjsku. Zapytaj, zanim wyślesz e-mail.",
+  "mobile.server.settings.sharedInstructionsLoadFailed": "Nie udało się wczytać pola O mnie i zasad.",
+  "mobile.server.settings.sharedInstructionsSaveFailed": "Nie udało się zapisać tekstu. Spróbuj ponownie.",
+  "mobile.server.settings.sharedInstructionsUnsupported":
+    "Zaktualizuj OpenBot na tym serwerze, aby zmienić tu pole O mnie i zasady.",
   "mobile.server.settings.personalityLoadFailed": "Nie udało się wczytać osobowości serwera.",
   "mobile.server.settings.personalitySaveFailed": "Nie udało się zapisać stylu odpowiedzi. Spróbuj ponownie.",
   "mobile.server.settings.personalityUnsupported":
@@ -1110,7 +1122,7 @@ export const messages = {
     "Pisać mogą tylko twój czat „Wiadomość do siebie” i osoby, którym pozwolisz. Inne osoby nie dostają odpowiedzi. Gdy jest wyłączone, OpenBot odpowiada nieznanym osobom kodem.",
   "mobile.server.connectors.whatsapp.workingMessage": "Wiadomość „Pracuję nad tym…”",
   "mobile.server.connectors.whatsapp.workingMessageDescription":
-    "OpenBot wysyła ją, gdy agent pracuje, a potem zastępuje odpowiedzią. Żądanie, które czeka na wcześniejsze, też dostaje wiadomość o oczekiwaniu. Przy numerze prywatnym te wiadomości dostaje tylko twój czat „Wiadomość do siebie”. Wyłącz, aby wysyłać tylko odpowiedź.",
+    "OpenBot wysyła ją, gdy agent pracuje, a potem zastępuje odpowiedzią. Żądanie, które czeka na wcześniejsze, też dostaje wiadomość o oczekiwaniu. Te wiadomości dostaje tylko twój czat „Wiadomość do siebie”, a nie inne czaty i grupy. Wyłącz, aby wysyłać tylko odpowiedź.",
   "mobile.server.connectors.whatsapp.statusReactions": "Reakcje stanu",
   "mobile.server.connectors.whatsapp.statusReactionsDescription":
     "OpenBot reaguje 👀, gdy przychodzi wiadomość, i ✅, gdy odpowiedź jest gotowa. Wyłącz, aby nie wysyłać reakcji.",

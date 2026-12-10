@@ -602,6 +602,20 @@ export const messages = {
     "Naturel : les agents envoient de courtes mises à jour pendant leur travail, et le chat les affiche. Classique : les agents répondent une seule fois, à la fin.",
   "mobile.server.settings.responseStyleNatural": "Naturel",
   "mobile.server.settings.responseStyleClassic": "Classique",
+  "mobile.server.settings.customBehavior": "Comportement personnalisé",
+  "mobile.server.settings.sharedInstructions": "À propos de moi et règles",
+  "mobile.server.settings.sharedInstructionsDescription":
+    "Chaque agent de ce serveur lit ces textes. Là où les instructions propres d’un agent diffèrent, ses instructions l’emportent. Les agents les utilisent aussi dans les discussions de chaque membre de ce serveur.",
+  "mobile.server.settings.aboutUser": "À propos de moi",
+  "mobile.server.settings.aboutUserPlaceholder":
+    "Votre nom, votre travail et ce que les agents doivent savoir de vous.",
+  "mobile.server.settings.sharedRules": "Règles pour chaque agent",
+  "mobile.server.settings.sharedRulesPlaceholder":
+    "Par exemple : écrivez en anglais britannique. Demandez avant d’envoyer un e-mail.",
+  "mobile.server.settings.sharedInstructionsLoadFailed": "Impossible de charger À propos de moi et les règles.",
+  "mobile.server.settings.sharedInstructionsSaveFailed": "Impossible d’enregistrer le texte. Réessayez.",
+  "mobile.server.settings.sharedInstructionsUnsupported":
+    "Mettez à jour OpenBot sur ce serveur pour changer À propos de moi et les règles ici.",
   "mobile.server.settings.personalityLoadFailed": "Impossible de charger la personnalité du serveur.",
   "mobile.server.settings.personalitySaveFailed": "Impossible d’enregistrer le style de réponse. Réessayez.",
   "mobile.server.settings.personalityUnsupported":
@@ -1011,7 +1025,7 @@ export const messages = {
     "Seules votre discussion « Message à vous-même » et les personnes que vous autorisez peuvent écrire. Les autres ne reçoivent pas de réponse. Désactivé, OpenBot répond aux inconnus avec un code.",
   "mobile.server.connectors.whatsapp.workingMessage": "Message « En cours… »",
   "mobile.server.connectors.whatsapp.workingMessageDescription":
-    "OpenBot l’envoie pendant que l’agent travaille, puis le remplace par la réponse. Une demande qui attend une demande précédente reçoit aussi un message d’attente. Avec un numéro personnel, seule votre discussion « Message à vous-même » reçoit ces messages. Désactivez pour n’envoyer que la réponse.",
+    "OpenBot l’envoie pendant que l’agent travaille, puis le remplace par la réponse. Une demande qui attend une demande précédente reçoit aussi un message d’attente. Seule votre discussion « Message à vous-même » reçoit ces messages, pas les autres discussions ni les groupes. Désactivez pour n’envoyer que la réponse.",
   "mobile.server.connectors.whatsapp.statusReactions": "Réactions d’état",
   "mobile.server.connectors.whatsapp.statusReactionsDescription":
     "OpenBot réagit avec 👀 quand un message arrive et avec ✅ quand la réponse est prête. Désactivez pour n’envoyer aucune réaction.",

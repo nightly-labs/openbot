@@ -69,6 +69,7 @@ import { voiceAccent, voicePalette } from "@/features/chat/model/voice-palette";
 import { agentTaskHoldText } from "@/features/servers/model/agent-task-text";
 import { taskStartId } from "@/features/servers/model/task-start-id";
 import { useThreadActions } from "@/features/servers/model/use-thread-actions";
+import { useThreadOlderMessages } from "@/features/servers/model/use-thread-older-messages";
 import { useChatRowShown, useThinkingDisplayPreference } from "@/features/settings/model/chat-details";
 import { useChatPullPreference } from "@/features/settings/model/chat-swipe";
 import { ConnectionStatus } from "@/features/workspace/components/connection-status";
@@ -102,7 +103,6 @@ const NO_MESSAGES: never[] = [];
 const PINS_ACTION = "pinned-messages";
 const BROWSER_ACTION = "open-browser";
 const NO_ALIASES: ReadonlyMap<string, string> = new Map();
-const NO_OLDER = () => {};
 const AWAIT_TURN_MS = 10_000;
 const taskMessageId = retryOperationIds(() => Crypto.randomUUID());
 
@@ -248,31 +248,39 @@ function AgentTaskChat({
       ),
   });
   const task = list.data?.tasks.find((item) => item.id === taskId);
+  const older = useThreadOlderMessages({
+    serverId,
+    agentId,
+    taskId,
+    snapshot: conversation.data,
+    enabled: enabled && !isDraft,
+  });
+  const threadMessages = older.messages;
   const memberId = server?.membershipId ?? null;
   const accountUserId = useMobileSession().session?.user.id ?? null;
   const progressUpdates = useProgressUpdates(serverId, serverAgents, agentId);
   const activeTurnId = task?.activeTurnId ?? null;
   const messages = useMemo(
     () =>
-      conversation.data
+      threadMessages
         ? withQuestionContext(
-            projectChatMessages(conversation.data.messages, memberId, accountUserId, progressUpdates),
+            projectChatMessages(threadMessages, memberId, accountUserId, progressUpdates),
             activeTurnId,
           )
         : NO_MESSAGES,
-    [conversation.data, memberId, accountUserId, progressUpdates, activeTurnId],
+    [threadMessages, memberId, accountUserId, progressUpdates, activeTurnId],
   );
   const branching = useBranchThread({
     serverId,
     agentId,
     sourceTaskId: taskId,
-    messages: task ? conversation.data?.messages : undefined,
+    messages: task ? threadMessages : undefined,
     activeTurnId,
   });
   const branch = branching.branch;
   const link = task?.branch ?? null;
   const dividerAfterId =
-    link && conversation.data ? branchDividerRowId(conversation.data.messages, messages, link.throughMessageId) : null;
+    link && threadMessages ? branchDividerRowId(threadMessages, messages, link.throughMessageId) : null;
   const sourceTitle =
     link === null
       ? null
@@ -306,7 +314,7 @@ function AgentTaskChat({
   const unreadLineMessageId = unreadLine?.messageId ?? null;
   const lastUnreadLineIds = useRef<ReadonlySet<string> | null>(null);
   const unreadLineMessageIds = useMemo(() => {
-    const entries = conversation.data?.messages ?? [];
+    const entries = threadMessages ?? [];
     const start = unreadLineMessageId ? entries.findIndex((message) => message.id === unreadLineMessageId) : -1;
     lastUnreadLineIds.current =
       start < 0
@@ -316,7 +324,7 @@ function AgentTaskChat({
             entries.slice(start).map((message) => message.id),
           );
     return lastUnreadLineIds.current;
-  }, [unreadLineMessageId, conversation.data?.messages]);
+  }, [unreadLineMessageId, threadMessages]);
   const [unreadOpening, setUnreadOpening] = useState<"pending" | "done">("pending");
   const opensAtUnread =
     focus === null &&
@@ -331,11 +339,11 @@ function AgentTaskChat({
   const lastTurnSummaries = useRef<ReadonlyMap<string, TurnStepsSummary> | undefined>(undefined);
   const showThinking = useThinkingDisplayPreference((state) => state.enabled);
   const allTurnSummaries = useMemo(() => {
-    lastTurnSummaries.current = conversation.data
-      ? finishedTurnSummaries(conversation.data.messages, activeTurnId, turnLines, lastTurnSummaries.current)
+    lastTurnSummaries.current = threadMessages
+      ? finishedTurnSummaries(threadMessages, activeTurnId, turnLines, lastTurnSummaries.current)
       : undefined;
     return lastTurnSummaries.current;
-  }, [conversation.data, activeTurnId, turnLines]);
+  }, [threadMessages, activeTurnId, turnLines]);
   const answerlessSummaries = useMemo(() => answerlessTurnSummaries(allTurnSummaries), [allTurnSummaries]);
   const turnSummaries = showThinking ? allTurnSummaries : answerlessSummaries;
   const rowShown = useChatRowShown(turnSummaries);
@@ -454,12 +462,14 @@ function AgentTaskChat({
   const canSend = online && !closed && (!isDraft || enabled);
   const messageDelete = useMessageDelete(serverId, { kind: "agent", agentId, taskId });
   const removeMessage = messageDelete.deleteMessage;
+  const forgetOlderMessage = older.forget;
   const deleteTaskMessage = useCallback(
     async (message: ChatBubbleMessage) => {
       await removeMessage?.(message.id);
+      forgetOlderMessage(message.id);
       await queryClient.invalidateQueries({ queryKey: queryKeys.agentTaskConversation(queryScope, serverId, taskId) });
     },
-    [removeMessage, queryClient, queryScope, serverId, taskId],
+    [removeMessage, forgetOlderMessage, queryClient, queryScope, serverId, taskId],
   );
   const deleteMessage = removeMessage && !isDraft && !closed ? deleteTaskMessage : undefined;
   const dictation = useComposerDictation({
@@ -744,11 +754,11 @@ function AgentTaskChat({
           onOpenTurn={isDraft ? undefined : openTurn}
           messageAliases={NO_ALIASES}
           referenceMessages={NO_MESSAGES}
-          hasOlder={false}
-          olderCursor={null}
-          olderLoading={false}
-          olderError={false}
-          onLoadOlder={NO_OLDER}
+          hasOlder={older.hasOlder}
+          olderCursor={older.olderCursor}
+          olderLoading={older.olderLoading}
+          olderError={older.olderError}
+          onLoadOlder={older.loadOlder}
           onBranch={branchMessage}
           onDeleteMessage={deleteMessage}
           deletesAnyMessage={messageDelete.deletesAny}

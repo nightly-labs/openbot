@@ -132,9 +132,15 @@ logo, failed Signal home) come from one replica read of `HOST_COPY_CREDENTIALS_S
    timeout (`slow`) and an object error (`failed`). A wrong token reads no replica row.
 
 Revocations: token rotation, `revokeHostCredential`, a membership change, an `auth_epoch` increase
-(owner transfer, host key handover) and a host delete call `#hostChanged`. In `read` this syncs the
-copy inline (limit 1 s) before the HostState invalidation and before the response. If the sync fails,
-the stale mark makes the next read go to D1. The session ticket and the session start use the copy
+(owner transfer, host key handover) and a host delete call `#hostChanged`. A Signal home change also
+calls it. In `compare` and `read` this syncs the copy inline (limit 1 s) before the HostState
+invalidation and before the response. If the sync fails, the stale mark makes the next read go to D1.
+
+Before 2026-12-10, `compare` sent these syncs to the background lane. The lane lost about 3% of
+them, and the sweep then counted `repair.host.signal_home` (about 1,500 a day from 2026-12-08). A
+lost sync does not occur in `read`, so that count did not show the risk of `read`. Now `compare`
+syncs as `read` does, and `repair.*` counts only the differences that `read` can also have. The
+session start does not revoke, so its sync stays in the lane in both modes. The session ticket and the session start use the copy
 only through `TICKET_TRUTH_MODE`; see [Ticket truth](#ticket-truth).
 
 Sampling: 1 in `HOST_TRUTH_SAMPLE` `valid` answers reads the same 5 fields from the D1 primary in the
@@ -184,7 +190,7 @@ write the read counters less often and find the cause of the slow reads.
 
 `TRUTH_LOCAL_CACHE` `on` puts a cache of the Workers Cache API (`truth-answers`) in front of two
 object reads in `read` mode: the session read of `SESSION_TRUTH_MODE` and the host credential read
-of `HOST_TRUTH_MODE`. Production and the test environment use `off`. `TRUTH_LOCAL_CACHE_TTL_S` sets
+of `HOST_TRUTH_MODE`. Production uses `on` (from 2026-12-08). The test environment uses `off`. `TRUTH_LOCAL_CACHE_TTL_S` sets
 the life of an entry (default 30 s, at most 60 s). The 2026-11-28 decision permits a revoke delay of
 at most 60 s.
 
@@ -212,7 +218,7 @@ Counters (same path as the other read counters): `cache.hit` (the entry answered
 call) and `cache.miss` (no usable entry, the read asked the object). `off` writes neither.
 
 The session read seldom gets a hit today, because the 10 min session cache in each isolate answers
-first. The host read had no shared cache before. The effect on `read.slow` is not measured yet.
+first. The host read had no shared cache before. Before the switch (2026-12-08), 58% of the session reads were `read.slow`: about 30% of the requests come from Brazil, and their objects run in US East locations, about 110 ms away.
 
 ## Backfill
 

@@ -595,6 +595,19 @@ export const messages = {
     "Natuurlijk: agents sturen korte updates terwijl ze werken, en de chat toont ze. Klassiek: agents antwoorden één keer, als ze klaar zijn.",
   "mobile.server.settings.responseStyleNatural": "Natuurlijk",
   "mobile.server.settings.responseStyleClassic": "Klassiek",
+  "mobile.server.settings.customBehavior": "Eigen gedrag",
+  "mobile.server.settings.sharedInstructions": "Over mij en regels",
+  "mobile.server.settings.sharedInstructionsDescription":
+    "Elke agent op deze server leest dit. Waar de eigen instructies van een agent verschillen, gaan die instructies voor. Agents gebruiken ze ook in de chats van elk lid van deze server.",
+  "mobile.server.settings.aboutUser": "Over mij",
+  "mobile.server.settings.aboutUserPlaceholder": "Je naam, je werk en wat de agents over je moeten weten.",
+  "mobile.server.settings.sharedRules": "Regels voor elke agent",
+  "mobile.server.settings.sharedRulesPlaceholder":
+    "Bijvoorbeeld: schrijf in Brits Engels. Vraag het voordat je een e-mail verstuurt.",
+  "mobile.server.settings.sharedInstructionsLoadFailed": "Kan Over mij en de regels niet laden.",
+  "mobile.server.settings.sharedInstructionsSaveFailed": "Kan de tekst niet opslaan. Probeer het opnieuw.",
+  "mobile.server.settings.sharedInstructionsUnsupported":
+    "Werk OpenBot bij op deze server om Over mij en de regels hier te wijzigen.",
   "mobile.server.settings.personalityLoadFailed": "Kan de persoonlijkheid van de server niet laden.",
   "mobile.server.settings.personalitySaveFailed": "Kan de antwoordstijl niet opslaan. Probeer het opnieuw.",
   "mobile.server.settings.personalityUnsupported":
@@ -975,7 +988,7 @@ export const messages = {
     "Alleen je chat “Bericht aan jezelf” en de mensen die je toestaat kunnen schrijven. Andere mensen krijgen geen antwoord. Als dit uit staat, antwoordt OpenBot onbekende mensen met een code.",
   "mobile.server.connectors.whatsapp.workingMessage": "Bericht “Mee bezig…”",
   "mobile.server.connectors.whatsapp.workingMessageDescription":
-    "OpenBot stuurt het terwijl de agent werkt en vervangt het daarna door het antwoord. Een verzoek dat op een eerder verzoek wacht, krijgt ook een wachtbericht. Bij een persoonlijk nummer krijgt alleen je chat “Bericht aan jezelf” deze berichten. Zet dit uit om alleen het antwoord te sturen.",
+    "OpenBot stuurt het terwijl de agent werkt en vervangt het daarna door het antwoord. Een verzoek dat op een eerder verzoek wacht, krijgt ook een wachtbericht. Alleen je chat “Bericht aan jezelf” krijgt deze berichten, andere chats en groepen niet. Zet dit uit om alleen het antwoord te sturen.",
   "mobile.server.connectors.whatsapp.statusReactions": "Statusreacties",
   "mobile.server.connectors.whatsapp.statusReactionsDescription":
     "OpenBot reageert met 👀 als er een bericht binnenkomt en met ✅ als het antwoord klaar is. Zet dit uit om geen reacties te sturen.",

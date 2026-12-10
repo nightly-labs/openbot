@@ -109,6 +109,7 @@ import {
   decodeHostProviderAccountUsage,
   decodeHostReleaseStatus,
   decodeHostRemoteChatContent,
+  decodeHostSharedInstructions,
   decodeHostSignalHomeSettings,
   decodeHostSkillLearning,
   decodeHostTimezoneSettings,
@@ -170,6 +171,7 @@ import {
   type HostRemoteChatContent,
   type HostSetDiscordAccessInput,
   type HostSetMessagingEnabledInput,
+  type HostSharedInstructions,
   type HostSignalHomeSettings,
   type HostSkillLearning,
   type HostTimezoneSettings,
@@ -322,6 +324,7 @@ import {
   decodeEventRoutines,
   decodeEventStatus,
   decodeSaveEventRoutineResult,
+  decodeWebhookDomainSettings,
   decodeWebhookSecret,
   decodeWebhookTestResult,
   type EventActivity,
@@ -335,6 +338,7 @@ import {
   type SaveEventRoutineInput,
   type SaveEventRoutineResult,
   type SetWebhookSecretInput,
+  type WebhookDomainSettings,
   type WebhookSecret,
   type WebhookTestResult,
 } from "@openbot/contracts/ipc-events";
@@ -387,6 +391,7 @@ import { HOST_MEMBER_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/host
 import { HOST_PERSONALITY_ROUTES } from "@openbot/contracts/team-protocol/host-personality-v1";
 import { HOST_RELEASE_ROUTES } from "@openbot/contracts/team-protocol/host-release-v1";
 import { HOST_RESTART_ROUTES } from "@openbot/contracts/team-protocol/host-restart-v1";
+import { HOST_SHARED_INSTRUCTIONS_ROUTES } from "@openbot/contracts/team-protocol/host-shared-instructions-v1";
 import { HOST_SIGNAL_HOME_ROUTES } from "@openbot/contracts/team-protocol/host-signal-home-v1";
 import { HOST_TIMEZONE_ROUTES } from "@openbot/contracts/team-protocol/host-timezone-v1";
 import { HOST_TURN_LIMITS_ROUTES } from "@openbot/contracts/team-protocol/host-turn-limits-v1";
@@ -476,6 +481,7 @@ import { VAULT_V2_ROUTES } from "@openbot/contracts/team-protocol/vault-v2";
 import { VAULT_V3_ROUTES } from "@openbot/contracts/team-protocol/vault-v3";
 import { VAULT_V4_ROUTES } from "@openbot/contracts/team-protocol/vault-v4";
 import { WEBHOOK_AGENT_SECRET_ROUTES } from "@openbot/contracts/team-protocol/webhook-agent-secret-v1";
+import { WEBHOOK_DOMAIN_ROUTES } from "@openbot/contracts/team-protocol/webhook-domain-v1";
 import { WEBHOOK_SENDER_SECRET_ROUTES } from "@openbot/contracts/team-protocol/webhook-sender-secret-v1";
 import { WEBHOOK_TESTS_ROUTES } from "@openbot/contracts/team-protocol/webhook-tests-v1";
 import { WHATSAPP_AGENT_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-agent-connector-v1";
@@ -802,6 +808,19 @@ export function giveEventRoutineSecretToAgent(
   return adminCall(() => request("POST", WEBHOOK_AGENT_SECRET_ROUTES.give, decodeAgentWebhookSecret, eventBody(input)));
 }
 
+export function getWebhookDomain(request: TeamApiRequest): Effect.Effect<WebhookDomainSettings, TeamAdminRequestError> {
+  return adminCall(() => request("POST", WEBHOOK_DOMAIN_ROUTES.settings, decodeWebhookDomainSettings, {}));
+}
+
+export function setWebhookDomain(
+  request: TeamApiRequest,
+  input: WebhookDomainSettings,
+): Effect.Effect<WebhookDomainSettings, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", WEBHOOK_DOMAIN_ROUTES.update, decodeWebhookDomainSettings, { domain: input.domain }),
+  );
+}
+
 export function sendEventRoutineTestEvent(
   request: TeamApiRequest,
   input: EventRoutineRef,
@@ -981,6 +1000,25 @@ export function setHostPersonality(
   return adminCall(() =>
     request("POST", HOST_PERSONALITY_ROUTES.update, decodeHostPersonality, {
       responseStyle: personality.responseStyle,
+    }),
+  );
+}
+
+export function getHostSharedInstructions(
+  request: TeamApiRequest,
+): Effect.Effect<HostSharedInstructions, TeamAdminRequestError> {
+  return adminCall(() => request("POST", HOST_SHARED_INSTRUCTIONS_ROUTES.settings, decodeHostSharedInstructions, {}));
+}
+
+export function setHostSharedInstructions(
+  request: TeamApiRequest,
+  instructions: HostSharedInstructions,
+): Effect.Effect<HostSharedInstructions, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", HOST_SHARED_INSTRUCTIONS_ROUTES.update, decodeHostSharedInstructions, {
+      enabled: instructions.enabled,
+      aboutUser: instructions.aboutUser,
+      rules: instructions.rules,
     }),
   );
 }

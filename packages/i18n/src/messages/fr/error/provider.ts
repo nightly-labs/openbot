@@ -470,6 +470,8 @@ export const messages = {
     "Hermes a refusé ce message avant de commencer. Renvoyez-le. Si Hermes refuse chaque message, redémarrez OpenBot sur l’ordinateur qui exécute cet agent.",
   "error.provider.hermesConnectionLost":
     "Hermes a perdu sa connexion pendant ce message, il ne sait donc pas si le travail est terminé. Vérifiez ce que l’agent a fait avant de renvoyer le message.",
+  "error.provider.hermesModelSwitchFailed":
+    "Hermes n'a pas pu passer à ce modèle. Vérifiez les noms du modèle et du fournisseur dans votre message, ou choisissez un modèle pour cet agent dans le sélecteur de modèle.",
   "error.provider.copilotThinkingRejected":
     "GitHub Copilot n’a pas pu utiliser ce modèle : le modèle n’a pas accepté son réglage de réflexion. Sélectionnez un autre modèle pour cet agent, puis renvoyez votre message.",
   "error.provider.copilotAnswerIncomplete":
@@ -533,6 +535,8 @@ export const messages = {
     "Muse n’a pas pu démarrer un serveur MCP et a bloqué MCP dans cette session. OpenBot a démarré une nouvelle session Muse avec l’historique de la conversation. Réessayez. Si l’erreur persiste, désactivez Computer Use ou le serveur MCP en échec pour cet agent.",
   "error.provider.claudeSessionMissing":
     "Claude Code n’a pas trouvé la session enregistrée de cette conversation. OpenBot a ouvert une nouvelle session Claude Code avec l’historique de la conversation. Réessayez.",
+  "error.provider.claudeMcpHistoryRefused":
+    "Le modèle n’a pas pu lire un appel d’outil précédent de cette conversation. OpenBot a ouvert une nouvelle session Claude Code avec l’historique de la conversation. Réessayez. Si l’erreur continue, sélectionnez un autre modèle.",
   "error.provider.opencodeSessionMissing":
     "OpenCode n’a pas trouvé la session enregistrée de cette conversation. OpenBot a ouvert une nouvelle session OpenCode avec l’historique de la conversation. Réessayez.",
   "error.provider.sessionTurnLimit":

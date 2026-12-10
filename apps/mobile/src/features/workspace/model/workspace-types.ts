@@ -36,6 +36,7 @@ import type {
   AgentTask,
   AgentTaskInput,
   AgentTaskLimitSettings,
+  AgentTaskPage,
   AgentTaskReadState,
   AgentTasksSnapshot,
   AgentTemplatePreview,
@@ -95,6 +96,7 @@ import type {
   HostReleaseStatus,
   HostRemoteChatContent,
   HostSetMessagingEnabledInput,
+  HostSharedInstructions,
   HostSignalHomeSettings,
   HostSkillLearning,
   HostTimezoneSettings,
@@ -131,6 +133,7 @@ import type {
   PinnedMessagesSnapshot,
   QueuedMessageReceipt,
   QueueSnapshot,
+  ReadAgentTaskPageInput,
   RemoteAgentImportResult,
   RemoteInstanceTransferResult,
   RemoveNotificationExceptionInput,
@@ -247,7 +250,7 @@ import type {
   HostLocalServerList,
   MessagingConnectorPage,
 } from "@openbot/team-client/team-admin-requests";
-import type { AgentExportParts } from "@openbot/team-client/team-api-requests";
+import type { AgentExportParts, AgentThreadUnread, TransferFileParts } from "@openbot/team-client/team-api-requests";
 import type { NewAgentInput } from "@/features/agents/model/agent-initial-message";
 import type { MobileBrowserTab } from "@/features/browser/model/browser-tabs";
 import type { BrowserViewBridgeEvent, RemoteBrowserViewSession } from "@/features/browser/model/browser-view-bridge";
@@ -256,6 +259,7 @@ import type { MessageFileTarget } from "@/features/chat/model/message-file-targe
 import type { ProviderAdmin } from "@/features/servers/model/provider-admin";
 import type { RemoteDesktopConnection } from "@/features/workspace/components/remote-team-transport";
 import type { WorkspaceSyncCollections } from "@/features/workspace/sync/workspace-sync";
+import type { AgentRecordStore } from "./agent-records";
 import type { MobileConversationStore } from "./conversation-store";
 import type { LiveWorkspaceStore } from "./live-workspace-store";
 import type { PendingApproval } from "./pending-approvals";
@@ -267,6 +271,10 @@ export interface WorkflowMediaModels {
 }
 
 export interface AgentExportFile extends AgentExportParts {
+  readAll: () => Promise<string>;
+}
+
+interface TransferZipFile extends TransferFileParts {
   readAll: () => Promise<string>;
 }
 
@@ -426,6 +434,7 @@ export interface MobileWorkspaceContextValue {
   toggleSectionCollapsed: (serverId: string, sectionId: string, sectionIds: readonly string[]) => void;
   conversationStore: MobileConversationStore;
   liveState: LiveWorkspaceStore;
+  agentRecords: AgentRecordStore<MobileAgent>;
   selectServer: (serverId: string) => void;
   leaveServer: (serverId: string) => Promise<void>;
   removeServer: (serverId: string) => Promise<void>;
@@ -520,6 +529,12 @@ export interface MobileWorkspaceContextValue {
   servesServerPersonality: (serverId: string) => boolean;
   loadServerPersonality: (serverId: string) => Promise<HostPersonality>;
   setServerPersonality: (personality: HostPersonality, serverId: string) => Promise<HostPersonality>;
+  canManageServerSharedInstructions: (serverId: string) => boolean;
+  loadServerSharedInstructions: (serverId: string) => Promise<HostSharedInstructions>;
+  setServerSharedInstructions: (
+    instructions: HostSharedInstructions,
+    serverId: string,
+  ) => Promise<HostSharedInstructions>;
   canManageServerRoles: (serverId: string) => boolean;
   hasAgentAccessLimits: (serverId: string) => boolean;
   loadServerRoles: (serverId: string) => Promise<AgentAccessSnapshot>;
@@ -569,6 +584,11 @@ export interface MobileWorkspaceContextValue {
   downloadInstanceTransfer: (input: ExportInstanceInput, serverId: string) => Promise<RemoteFileUpload>;
   stageInstanceTransfer: (
     upload: RemoteFileUpload,
+    serverId: string,
+    onProgress?: (fraction: number) => void,
+  ) => Promise<InstanceTransferPreview>;
+  stageInstanceTransferFile: (
+    file: TransferZipFile,
     serverId: string,
     onProgress?: (fraction: number) => void,
   ) => Promise<InstanceTransferPreview>;
@@ -823,10 +843,12 @@ export interface MobileWorkspaceContextValue {
   canRunQueuedMessageAsTask: (serverId: string) => boolean;
   canEditThreads: (serverId: string) => boolean;
   canReadThreads: (serverId: string) => boolean;
+  canReadThreadUnread: (serverId: string) => boolean;
   canAttachThreadFiles: (serverId: string) => boolean;
   canPinMessages: (serverId: string) => boolean;
   canAskSideQuestion: (serverId: string) => boolean;
   canBranchThreads: (serverId: string) => boolean;
+  canPageThreads: (serverId: string) => boolean;
   canUseWorkflows: (serverId: string) => boolean;
   listWorkflows: (serverId: string) => Promise<WorkflowSummary[]>;
   loadWorkflow: (workflowId: string, serverId: string) => Promise<WorkflowDetail>;
@@ -864,6 +886,7 @@ export interface MobileWorkspaceContextValue {
   loadAgentTasks: (agentId: string, serverId: string) => Promise<AgentTasksSnapshot>;
   loadAttentionQueue: (serverId: string) => Promise<AttentionQueueSnapshot>;
   loadAgentTaskConversation: (input: AgentTaskInput, serverId: string) => Promise<ConversationSnapshot>;
+  loadOlderAgentTaskMessages: (input: ReadAgentTaskPageInput, serverId: string) => Promise<AgentTaskPage>;
   startAgentTask: (
     input: { agentId: string; text: string; attachmentDraftIds?: string[]; clientMessageId: string },
     serverId: string,
@@ -878,6 +901,7 @@ export interface MobileWorkspaceContextValue {
   deleteAgentThread: (input: AgentTaskInput, serverId: string) => Promise<void>;
   branchAgentThread: (input: BranchAgentTaskInput, serverId: string) => Promise<AgentTask>;
   loadAgentThreadReads: (agentId: string, serverId: string) => Promise<AgentTaskReadState[]>;
+  loadAgentThreadUnread: (serverId: string) => Promise<AgentThreadUnread[]>;
   markAgentThreadRead: (input: MarkAgentTaskReadInput, serverId: string) => Promise<AgentTaskReadState>;
   loadMessagePins: (agentId: string, serverId: string) => Promise<PinnedMessagesSnapshot>;
   setMessagePinned: (input: SetMessagePinnedInput, serverId: string) => Promise<PinnedMessagesSnapshot>;
@@ -965,10 +989,12 @@ export type MobileWorkspaceCapabilityCheck =
   | "canRunQueuedMessageAsTask"
   | "canEditThreads"
   | "canReadThreads"
+  | "canReadThreadUnread"
   | "canAttachThreadFiles"
   | "canPinMessages"
   | "canAskSideQuestion"
   | "canBranchThreads"
+  | "canPageThreads"
   | "canUseWorkflows"
   | "canUseWorkflowGitHub"
   | "canUseWorkflowChats"
@@ -1011,6 +1037,7 @@ type ServerCheckKey =
   | "predatesRemoteChatContent"
   | "canManageServerPersonality"
   | "servesServerPersonality"
+  | "canManageServerSharedInstructions"
   | "canManageServerRoles"
   | "canReadServerAudit"
   | "hasAgentAccessLimits"

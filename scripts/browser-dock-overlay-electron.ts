@@ -61,6 +61,7 @@ function presentation(notes: string[]): BrowserDockPresentation {
     handoffPending: false,
     canHandoff: false,
     notes: notes.map((text, index) => ({ id: `note-${index}`, text })),
+    error: null,
   };
 }
 

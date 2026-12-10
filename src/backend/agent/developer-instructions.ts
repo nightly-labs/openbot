@@ -20,6 +20,7 @@ import {
   COMPUTER_USE_MCP_SERVER_NAME,
   DEFAULT_AGENT_MEMORY_LIMIT,
   DEFAULT_RESPONSE_STYLE,
+  type HostSharedInstructions,
   OPENBOT_COMMIT_TRAILER,
   type ResponseStyle,
   workspaceAccessEnforced,
@@ -162,6 +163,7 @@ export interface DeveloperInstructionOptions {
   instructionsFileInTurns?: boolean;
   agentContextInTurns?: boolean;
   responseStyle?: ResponseStyle;
+  sharedInstructions?: HostSharedInstructions;
   memoryReview?: boolean;
   skillRevision?: boolean;
 }
@@ -184,6 +186,40 @@ export function instructionsFileSection(file: PromptInstructionsFile | null | un
 }
 
 const INSTRUCTIONS_FILE_BLOCK_START = "<openbot_agent_instructions>";
+
+function sharedInstructionText(text: string): string {
+  return redactPostText(text.trim()).replace(
+    /<(\/?(?:openbot_agent_context|agent_profile|(?:openbot_)?(?:agent_instructions|about_user|rules_for_every_agent)))/giu,
+    "&lt;$1",
+  );
+}
+
+export function sharedInstructionsSection(
+  shared: HostSharedInstructions | undefined,
+  instructionsFileName: AgentInstructionFileName,
+): string[] {
+  if (!shared?.enabled) return [];
+  const aboutUser = shared.aboutUser.trim() ? sharedInstructionText(shared.aboutUser) : "";
+  const rules = shared.rules.trim() ? sharedInstructionText(shared.rules) : "";
+  return [
+    ...(aboutUser
+      ? [
+          "What the owner or an admin of this OpenBot server wrote about themselves. It is about that person: other members of the server can also write to you, so do not take each person who writes to you for that person. Use it when it helps; do not repeat it back:",
+          "<about_user>",
+          aboutUser,
+          "</about_user>",
+        ]
+      : []),
+    ...(rules
+      ? [
+          `The rules for every agent on this OpenBot server. Follow them; where your profile or ${instructionsFileName} differs, your profile and ${instructionsFileName} win:`,
+          "<rules_for_every_agent>",
+          rules,
+          "</rules_for_every_agent>",
+        ]
+      : []),
+  ];
+}
 
 function sameInstructionsFile(a: InstructionsFileText | null, b: InstructionsFileText | null): boolean {
   if (!a || !b) return a === b;
@@ -553,7 +589,7 @@ export function developerInstructionParts(
             agent.provider === "opencode"
               ? `Your MCP servers: ${options.deferredMcpServers.join(", ")}. Their tools are only in execute, and openbot.tool_search does not find them. When a tool of one is not listed there, find it with search(...) inside execute and call the path that it returns.`
               : options.mcpToolsByToolCall
-                ? `Your MCP servers: ${options.deferredMcpServers.join(", ")}. Some of their tools can be missing from your tool list and from <mcp_servers>. Each tool has its schema in <appDataDir>/mcp/<server>/<tool>.json. When a tool of one is missing, or a call such as call_mcp_tool says that it is not enabled, run it with openbot.tool_call: {"name":"<server>.<tool>","arguments":{...}}; never say that it is missing before you try. When a key in the arguments has a space, colon or parenthesis, such as a Notion property, run the tool with openbot.tool_call and send arguments as a JSON string, not an object.`
+                ? `Your MCP servers: ${options.deferredMcpServers.join(", ")}. Some of their tools can be missing from your tool list and from <mcp_servers>. Each tool has its schema in <appDataDir>/mcp/<server>/<tool>.json. When a tool of one is missing, or a call such as call_mcp_tool says that it is not enabled, run it with openbot.tool_call: {"name":"<server>.<tool>","arguments":{...}}; never say that it is missing before you try. When the arguments have a list of objects or a key with a space, colon or parenthesis, as in many Notion calls, run the tool with openbot.tool_call and send arguments as a JSON string, not an object.`
                 : `Your MCP servers: ${options.deferredMcpServers.join(", ")}. When a tool of one is not in your tool list, find it with tool_search. When you have exec instead, read ALL_TOOLS in an exec cell, where MCP tool names start with mcp__, and call the tool on tools.`,
           ]
         : []),
@@ -581,6 +617,7 @@ export function developerInstructionParts(
       "<agent_profile>",
       profile,
       "</agent_profile>",
+      ...sharedInstructionsSection(options.sharedInstructions, instructionsFileName),
     ]),
     ...(options.instructionsFileInTurns ? [] : instructionsFileSection(options.instructionsFile)),
     ...(options.teammatesInTurns

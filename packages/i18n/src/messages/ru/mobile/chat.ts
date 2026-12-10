@@ -579,6 +579,21 @@ export const messages = {
   "mobile.chat.exchange.updateFrom": "Обновление от",
   "mobile.chat.exchange.messaged": "Написал",
   "mobile.chat.exchange.messageFrom": "Сообщение от",
+  "mobile.chat.activityGroup.runs": {
+    one: "{count} запуск задачи",
+    few: "{count} запуска задач",
+    many: "{count} запусков задач",
+    other: "{count} запуска задач",
+  },
+  "mobile.chat.activityGroup.messages": {
+    one: "{count} сообщение",
+    few: "{count} сообщения",
+    many: "{count} сообщений",
+    other: "{count} сообщения",
+  },
+  "mobile.chat.activityGroup.group": "{items}, участники:",
+  "mobile.chat.activityGroup.show": "Показать {items} (участники: {agents})",
+  "mobile.chat.activityGroup.hide": "Скрыть {items} (участники: {agents})",
   "mobile.chat.exchange.agentCount": {
     one: "{count} агент",
     few: "{count} агента",

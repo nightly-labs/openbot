@@ -1009,6 +1009,7 @@ function ServerSettings() {
           hostAgentLimit={{}}
           mediaApprovalCredits={{}}
           hostPersonality={{}}
+          hostSharedInstructions={{}}
           hostMemoryLimit={{}}
           memoryReview={{}}
           skillLearning={{}}
@@ -1086,6 +1087,11 @@ function AppSettings(props: AccountProps) {
   const windowPage = useWindowPage();
   const platform = usePlatform();
   const auth = useAuth();
+  const accountDeletion = {
+    status: auth.getAccountDeletion,
+    schedule: auth.scheduleAccountDeletion,
+    cancel: auth.cancelAccountDeletion,
+  };
   const updates = useUpdates();
   const whatsNew = useWhatsNew();
   const { servers, activeServer, setAddServerOpen, setServerMuted, setServerNotificationLevel } = useServers();
@@ -1182,6 +1188,7 @@ function AppSettings(props: AccountProps) {
         onSetRemoteNetworkRoute={(route) => settingsPort().setRemoteNetworkRoute({ route })}
         onListAccountSessions={auth.listAccountSessions}
         onRevokeAccountSession={auth.revokeAccountSession}
+        accountDeletion={platform.landingPreview ? undefined : accountDeletion}
         onSignOut={platform.landingPreview ? undefined : auth.logoutCentralAccount}
         extensionSignIn={EXTENSION_SIGN_IN_SNOOZE_CALLS}
         extensionSignInReloadKey={extensionSignInChanges()}

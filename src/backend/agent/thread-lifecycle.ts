@@ -14,7 +14,9 @@ import {
   agentQuickAcknowledgementEnabled,
   COMPUTER_USE_MCP_SERVER_ID,
   DEFAULT_RESPONSE_STYLE,
+  EMPTY_HOST_SHARED_INSTRUCTIONS,
   GITHUB_CONNECTOR_MCP_SERVER_ID,
+  type HostSharedInstructions,
   type McpServerConfig,
   type ResponseStyle,
   workspaceAccessEnforced,
@@ -218,6 +220,7 @@ export interface ThreadLifecycleOptions {
   computerUseInputRefused?: () => boolean;
   computerUseForegroundInput?: boolean;
   responseStyle?: () => ResponseStyle;
+  sharedInstructions?: () => HostSharedInstructions;
   memoryReview?: () => boolean;
   skillRevision?: () => boolean;
   sectionTeammates?: (agentId: string) => SectionTeammates | null;
@@ -254,6 +257,7 @@ export class ThreadLifecycle {
   readonly #computerUseInputRefused: () => boolean;
   readonly #computerUseForegroundInput: boolean;
   readonly #responseStyle: () => ResponseStyle;
+  readonly #sharedInstructions: () => HostSharedInstructions;
   readonly #memoryReview: () => boolean;
   readonly #skillRevision: () => boolean;
   readonly #sectionTeammates: (agentId: string) => SectionTeammates | null;
@@ -301,6 +305,7 @@ export class ThreadLifecycle {
     this.#computerUseInputRefused = options.computerUseInputRefused ?? (() => false);
     this.#computerUseForegroundInput = options.computerUseForegroundInput ?? false;
     this.#responseStyle = options.responseStyle ?? (() => DEFAULT_RESPONSE_STYLE);
+    this.#sharedInstructions = options.sharedInstructions ?? (() => EMPTY_HOST_SHARED_INSTRUCTIONS);
     this.#memoryReview = options.memoryReview ?? (() => false);
     this.#skillRevision = options.skillRevision ?? (() => false);
     this.#sectionTeammates = options.sectionTeammates ?? (() => null);
@@ -714,6 +719,7 @@ export class ThreadLifecycle {
     if (!this.#conversation.isRoutineSession(externalThreadId)) return;
     this.#conversation.forgetRoutineSession(externalThreadId);
     const client = this.#conversation.openClientFor(externalThreadId);
+    if (archive && client) yield* this.#deleteRoutineSession(client, externalThreadId);
     yield* this.#releaseProviderSession(externalThreadId, client);
     if (archive && client) yield* this.#archiveSession(client, externalThreadId);
     this.#hooks.endThreadWork(externalThreadId);
@@ -923,6 +929,24 @@ export class ThreadLifecycle {
     externalThreadId: string,
   ) {
     yield* this.#archiveRetries.archive(client, externalThreadId);
+  }, Effect.uninterruptible);
+
+  readonly #deleteRoutineSession = Effect.fn("ThreadLifecycle.deleteRoutineSession")(function* (
+    this: ThreadLifecycle,
+    client: AgentClient,
+    externalThreadId: string,
+  ) {
+    if (!client.deleteThread) return;
+    yield* client.deleteThread(externalThreadId).pipe(
+      Effect.catch((failure) =>
+        Effect.sync(() =>
+          logger.warn("Could not delete a routine provider session.", {
+            provider: client.provider,
+            error: failure.cause,
+          }),
+        ),
+      ),
+    );
   }, Effect.uninterruptible);
 
   readonly #nameSession = Effect.fn("ThreadLifecycle.nameSession")(function* (
@@ -1386,6 +1410,7 @@ export class ThreadLifecycle {
       computerUseInputRefused: this.#computerUseInputRefused(),
       computerUseForegroundInput: this.#computerUseForegroundInput,
       responseStyle: this.#responseStyle(),
+      sharedInstructions: this.#sharedInstructions(),
       memoryReview: this.#memoryReview(),
       skillRevision: this.#skillRevision(),
       memoryLimit: this.#memories.limit(),
@@ -1713,10 +1738,14 @@ export class ThreadLifecycle {
     }
   }, Effect.uninterruptible).bind(this);
 
-  mainRunsBackgroundWork(agent: AgentSummary): Effect.Effect<boolean> {
-    if (agent.threadId === null) return Effect.succeed(false);
-    return this.#runsBackgroundWork(agent.threadId, RUNTIME_RELOADED_ON_RESUME);
-  }
+  readonly runsBackgroundWorkIn = Effect.fn("ThreadLifecycle.runsBackgroundWorkIn")(function* (
+    this: ThreadLifecycle,
+    threadIds: readonly string[],
+  ) {
+    for (const threadId of threadIds)
+      if (yield* this.#runsBackgroundWork(threadId, RUNTIME_RELOADED_ON_RESUME)) return true;
+    return false;
+  }).bind(this);
 
   readonly #runsBackgroundWork = Effect.fn("ThreadLifecycle.runsBackgroundWork")(function* (
     this: ThreadLifecycle,

@@ -28,7 +28,8 @@ import type { ConversationRuntime } from "./conversation-runtime";
 import { type ProviderPreference, startingModel } from "./model-choice";
 import { newestOfFamily } from "./provider-models";
 import type { ProviderRuntime } from "./provider-runtime";
-import { providerForAgent } from "./thread-items";
+import { agentProviderAccount, providerForAgent } from "./thread-items";
+import type { UsageLimitKey } from "./usage-limit-gate";
 
 export interface CustomEndpointsHooks {
   applyAgentUpdate(input: UpdateAgentInput): Effect.Effect<AgentSummary, EndpointChangeFailed>;
@@ -46,6 +47,7 @@ export interface CustomEndpointsHooks {
   noteModelRemoved(agent: AgentSummary, removed: AgentModelChoice): void;
   providerAvailable(provider: AgentProvider): boolean;
   preference(): ProviderPreference;
+  offersNoMore(limit: UsageLimitKey): boolean;
 }
 
 export const MODEL_REMOVED_RETURN_CAUSE = "model-removed";
@@ -520,10 +522,35 @@ export class CustomEndpoints {
     agent: AgentSummary,
     models: readonly AgentModelOption[],
   ): readonly AgentModelOption[] | null {
-    if (!this.#providers.hasProviderAccount(provider, agent.providerAccountId ?? "")) return models;
+    const offered = (list: readonly AgentModelOption[]) =>
+      list.filter((model) => this.#offered(provider, agent, model));
+    if (!this.#providers.hasProviderAccount(provider, agent.providerAccountId ?? "")) return offered(models);
     const own = this.#providers.listedAccountModels(provider, agent.providerAccountId);
     if (!own?.length) return null;
-    return [...models, ...own.filter((model) => !models.some((listed) => listed.id === model.id))];
+    return offered([...models, ...own.filter((model) => !models.some((listed) => listed.id === model.id))]);
+  }
+
+  #offered(provider: AgentProvider, agent: AgentSummary, model: AgentModelOption): boolean {
+    return !this.#hooks.offersNoMore({ provider, accountId: agentProviderAccount(agent), model: model.id });
+  }
+
+  moveAgentsOffRefusedModel(limit: UsageLimitKey): Effect.Effect<void> {
+    return this.runExclusive(() =>
+      Effect.suspend(() => {
+        const agentIds = new Set(
+          this.#store
+            .list()
+            .filter(
+              (agent) =>
+                providerForAgent(agent) === limit.provider &&
+                agentProviderAccount(agent) === limit.accountId &&
+                agent.model === limit.model,
+            )
+            .map((agent) => agent.id),
+        );
+        return agentIds.size ? this.moveAgentsOffUnlistedModels(limit.provider, agentIds, true) : Effect.void;
+      }),
+    );
   }
 
   moveAccountAgentsOffUnlistedModels(provider: AgentProvider, accountId: string): Effect.Effect<void> {
@@ -566,10 +593,11 @@ export class CustomEndpoints {
     returnWhenListed = false,
   ) {
     const models = this.available().filter((model) => model.provider === provider);
-    const providerFallback = models.find((model) => model.id === defaultProviderModel(provider)) ?? models[0];
-    if (!providerFallback) return;
+    if (models.length === 0) return;
     for (const agent of this.#agentsOffList(provider, models, agentIds)) {
-      const listed = this.#agentModels(provider, agent, models) ?? models;
+      const offered = models.filter((model) => this.#offered(provider, agent, model));
+      const providerFallback = offered.find((model) => model.id === defaultProviderModel(provider)) ?? offered[0];
+      const listed = this.#agentModels(provider, agent, models) ?? offered;
       const variant = provider === "acp" ? null : effortVariant(listed, agent.model);
       const family = provider === "acp" || variant ? null : newestOfFamily(listed, agent.model);
       const nearest =

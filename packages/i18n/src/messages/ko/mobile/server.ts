@@ -574,6 +574,18 @@ export const messages = {
     "자연형: 에이전트가 작업 중에 짧은 업데이트를 보내고 채팅에 표시돼요. 클래식: 에이전트가 끝나면 한 번만 답해요.",
   "mobile.server.settings.responseStyleNatural": "자연형",
   "mobile.server.settings.responseStyleClassic": "클래식",
+  "mobile.server.settings.customBehavior": "맞춤 행동",
+  "mobile.server.settings.sharedInstructions": "내 소개와 규칙",
+  "mobile.server.settings.sharedInstructionsDescription":
+    "이 서버의 모든 에이전트가 이 내용을 읽어요. 에이전트의 자체 지침과 다르면 그 지침이 우선해요. 에이전트는 이 서버의 모든 멤버 채팅에서도 이 내용을 사용합니다.",
+  "mobile.server.settings.aboutUser": "내 소개",
+  "mobile.server.settings.aboutUserPlaceholder": "이름, 하는 일, 에이전트가 알아야 할 내용을 적어 주세요.",
+  "mobile.server.settings.sharedRules": "모든 에이전트의 규칙",
+  "mobile.server.settings.sharedRulesPlaceholder": "예: 영국식 영어로 쓰기. 이메일을 보내기 전에 물어보기.",
+  "mobile.server.settings.sharedInstructionsLoadFailed": "내 소개와 규칙을 불러오지 못했어요.",
+  "mobile.server.settings.sharedInstructionsSaveFailed": "텍스트를 저장하지 못했어요. 다시 시도해 주세요.",
+  "mobile.server.settings.sharedInstructionsUnsupported":
+    "여기에서 내 소개와 규칙을 변경하려면 이 서버의 OpenBot을 업데이트해 주세요.",
   "mobile.server.settings.personalityLoadFailed": "서버 성격을 불러올 수 없었어요.",
   "mobile.server.settings.personalitySaveFailed": "응답 스타일을 저장하지 못했어요. 다시 시도해 주세요.",
   "mobile.server.settings.personalityUnsupported":
@@ -956,7 +968,7 @@ export const messages = {
     "“나에게 메시지 보내기” 채팅과 허용한 사람들만 메시지를 보낼 수 있어요. 다른 사람에게는 답장하지 않아요. 끄면 OpenBot이 모르는 사람에게 코드를 답장해요.",
   "mobile.server.connectors.whatsapp.workingMessage": "“작업 중이에요…” 메시지",
   "mobile.server.connectors.whatsapp.workingMessageDescription":
-    "에이전트가 작업하는 동안 OpenBot이 보내고, 이후 답변으로 바꿔요. 이전 요청을 기다리는 요청에는 대기 메시지도 보내요. 개인 번호에서는 “나에게 메시지 보내기” 채팅에만 이 메시지를 보내요. 답변만 보내려면 끄세요.",
+    "에이전트가 작업하는 동안 OpenBot이 보내고, 이후 답변으로 바꿔요. 이전 요청을 기다리는 요청에는 대기 메시지도 보내요. 이 메시지는 “나에게 메시지 보내기” 채팅에만 보내고, 다른 채팅과 그룹에는 보내지 않아요. 답변만 보내려면 끄세요.",
   "mobile.server.connectors.whatsapp.statusReactions": "상태 반응",
   "mobile.server.connectors.whatsapp.statusReactionsDescription":
     "메시지가 도착하면 OpenBot이 👀로, 답변이 준비되면 ✅로 반응해요. 반응을 보내지 않으려면 끄세요.",

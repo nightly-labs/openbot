@@ -130,6 +130,12 @@ the billing period, the currency, the amount and its USD amount, the subscriptio
 the paid period, whether the renewal is cancelled, and the reason that a payment failed or a plan
 ended. It has no email, name, card data or server ID.
 An account deletion clears its profile reference and stops pending account event delivery.
+You can delete your account in Settings > Profile when it pays for no plan, license or hosted server
+and owns no server that has other members. The deletion happens 30 days later, and you can cancel it
+until then. Then the account service deletes your name, picture, chat color, sign-ins, server
+memberships and the servers that you own, and replaces your email with a placeholder. It keeps an
+empty account record with its ID, and your billing records and invoices, because the law requires
+them. Data on your computers and servers stays there.
 Once a day, the account service sends OpenPanel the number of accounts that were active on the
 day before, with no account ID. It counts each account once, on all its computers, phones and
 servers. It does not count an account whose analytics answer is off, an account whose computer has
@@ -208,6 +214,11 @@ tab stays on the same site. **Allow always** holds for that site in all agent ta
 server restarts. On a joined server, it holds only in the tabs of the same agent, and the server keeps the
 location that the member sent in memory for that time and gives it to the site again in those tabs. OpenBot does not store the location or the answer in the SQLite database,
 and does not send it to the account service or analytics.
+An owner or admin can write About me and Rules for every agent in Server settings. The server keeps
+them in a file on that computer. While Custom behavior is on, it sends them, with known secrets
+masked, to the provider of each agent on that server as part of the agent instructions. The agents use them in the
+chats of every member of that server, so a member can learn About me through an agent. They are not sent to the account service or
+analytics. An instance transfer copies them to the new server.
 Channel history keeps its existing membership and task checks. Messaging history stays within its
 current link. The full conversation stays in local SQLite storage. No history text is sent to the
 account service or analytics by these tools.
@@ -911,7 +922,7 @@ of each file in its app cache until the chat that you choose has read it, or unt
 share sheet. Nothing is sent until you send the message. On iPhone, the OpenBot share extension can
 send the message itself, without the app. It uses the same encrypted connection to the host and the
 same account service as the app. For this, the app gives the extension its session in a keychain
-item that only the app and the extension can read, and writes the names of your servers and agents,
+item that only the app and the extension can read, and writes the names of your servers, agents and channels,
 the agents' pictures and the servers' public keys to storage that only the app and its extensions share. These stay on
 the phone, and sign-out removes them. The app tells iOS which agents you send messages to, so the
 iOS share sheet can offer those agents first. iOS keeps this on the phone, and sign-out removes it. To find out whether a shared link points to
@@ -1047,6 +1058,24 @@ code less than 10 minutes after the last one, Cloudflare Email Service sends the
 the SMTP provider sends it only when Cloudflare surely did not send it. Cloudflare then receives the same
 recipient address and message content as the SMTP provider. OpenBot does not use the other service
 after an unconfirmed send, so you do not get the same message twice.
+
+Before it sends a sign-in code or a team invitation, the account service
+checks that the domain of the recipient address can receive mail. For a domain that is not a common
+mail provider, it asks Cloudflare DNS over HTTPS (`cloudflare-dns.com`) for the MX, A and AAAA
+records of the domain. The query has only the domain, not the address. The service keeps the result
+(the domain and whether it can receive mail) in memory and in the Cloudflare cache of the data center
+for up to one hour, and for 5 minutes when the domain cannot receive mail. It does not store it in a
+database.
+
+The SMTP provider (Resend) tells the account service, through a signed webhook, when a message was
+sent, when it bounced and when the recipient marked it as spam. The account service keeps the event
+ID, the kind of event and its time for 8 days, to count the bounce and spam rates of the last 24
+hours. When a message bounced for good or was marked as spam, the service keeps a keyed hash (HMAC)
+of the recipient address, the reason and the time. It then does not send a sign-in code or an
+invitation to that address: for 30 days after a bounce, and with no end after a spam report. To
+limit sign-in codes to 10 for each address in each UTC day, it also keeps a keyed hash of the
+address, the day and the number of codes, and deletes them after 2 days. These records do not
+contain the address itself, and they are not linked to an account.
 
 The contact form on `openbot.run/contact` sends your message to the OpenBot mailbox through the same
 SMTP provider. The message contains the email address, topic and text that you enter, and the name and
@@ -1397,7 +1426,7 @@ that they can see. Cookies and site data of a profile do not leave the host. Cle
 remove the cookies and site data of a profile.
 Websites receive the browser's Chromium user agent. HTTPS sites and local loopback HTTP sites also
 receive basic client hints with the Chromium major version, operating-system name, and desktop flag.
-Google account requests retain the Electron version token for sign-in compatibility.
+Google account requests also receive the OpenBot version for sign-in compatibility.
 
 ## Remote Team API
 
@@ -1561,7 +1590,10 @@ Network traffic can also occur when:
   the renewal of the token, go through OpenBot's Signal service (`signal.openbot.run`) with a ticket
   of the computer, because only Signal holds the app's client secret. Signal passes the grant, the
   PKCE verifier or the refresh token to Google, and returns Google's answer with the new tokens to the
-  computer. It does not store or log them. The tokens stay on the computer, and the emails, files and
+  computer. It does not store or log them. With each of these requests the computer also sends, for
+  the daily OpenBot limit of that Google app, a hash of the app and the account (not the email address),
+  the day and the number of calls on that day. Signal keeps the highest number for each computer and
+  account in memory until the end of the day, Pacific time. The tokens stay on the computer, and the emails, files and
   events that an agent reads or changes go between the computer and Google directly, not through
   Signal. When an agent asks to send a Gmail draft, the computer reads the draft from the Gmail API
   (`gmail.googleapis.com`) with the token of that Gmail sign-in and shows its sender, recipients,
@@ -1811,6 +1843,12 @@ routine's model provider, as other routine input does.
 
 Change a routine to a schedule, or delete it, to stop its URL. Deleting a routine deletes its
 receipts.
+
+An administrator can set a custom webhook domain. The host keeps the domain in a local preference
+file and puts it in each webhook URL; it does not send it to OpenBot's cloud services. To check the
+domain, the host sends two requests with the body `{}` to `https://<domain>/v1/webhooks/openbot-domain-check`
+and reads only the status codes. Requests to a custom domain pass through the user's own proxy before
+they reach Signal.
 
 ## Workflows
 

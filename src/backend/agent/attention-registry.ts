@@ -251,6 +251,7 @@ export interface CreditsHoldWallet {
   agentsAllowed: () => boolean;
   enableAgents: () => Effect.Effect<void, unknown>;
   balance: () => Effect.Effect<number | null>;
+  own: () => Effect.Effect<number | null>;
 }
 
 export type CreditAnswerVia = "local" | "remote" | "automatic";
@@ -293,12 +294,14 @@ export interface CreditsHoldAnswer {
   responder?: ApprovalResponder;
   via?: CreditAnswerVia;
   enabled?: boolean;
+  own?: boolean;
   stopped?: boolean;
 }
 
 interface PendingCreditsHold {
   call: CreditsHoldCall;
   balance: number | null;
+  own: number | null;
   wallet: CreditsHoldWallet;
   answer: (answer: CreditsHoldAnswer) => void;
 }
@@ -306,6 +309,10 @@ interface PendingCreditsHold {
 function respondsAsAdmin(responder: ApprovalResponder | undefined): boolean {
   if (!responder) return true;
   return responder.person?.canAdminister ?? responder.owner;
+}
+
+function respondsAsOwner(responder: ApprovalResponder | undefined): boolean {
+  return responder?.owner ?? true;
 }
 
 function creditsSum(values: readonly number[]): number {
@@ -813,10 +820,15 @@ export class AttentionRegistry {
     return structuredClone(pending.media);
   }
 
-  pendingCreditsHold(agentId: string, requestId: RequestId, canEnable: boolean): CreditsHold | undefined {
+  pendingCreditsHold(
+    agentId: string,
+    requestId: RequestId,
+    canEnable: boolean,
+    owner: boolean,
+  ): CreditsHold | undefined {
     const pending = this.#approvals.get(requestId);
     if (!pending?.creditsHold || pending.approval.agentId !== agentId) return undefined;
-    return this.#creditsHoldSummary(pending, pending.creditsHold, canEnable);
+    return this.#creditsHoldSummary(pending, pending.creditsHold, canEnable, owner);
   }
 
   #creditsHoldGroup(pending: PendingApproval): PendingApproval[] {
@@ -830,17 +842,26 @@ export class AttentionRegistry {
     );
   }
 
-  #creditsHoldSummary(pending: PendingApproval, hold: PendingCreditsHold, canEnable: boolean): CreditsHold {
+  #creditsHoldSummary(
+    pending: PendingApproval,
+    hold: PendingCreditsHold,
+    canEnable: boolean,
+    owner: boolean,
+  ): CreditsHold {
     const calls = this.#creditsHoldGroup(pending).flatMap((other) =>
       other.creditsHold ? [other.creditsHold.call] : [],
     );
+    const reason = hold.wallet.agentsAllowed() ? "balance" : "agentsOff";
+    const cost = creditsSum(calls.map((call) => call.cost));
+    const own = owner && reason === "balance" && hold.own !== null && hold.own >= cost ? hold.own : null;
     return {
-      reason: hold.wallet.agentsAllowed() ? "balance" : "agentsOff",
+      reason,
       images: calls.filter((call) => call.kind === "image").length,
       videos: calls.filter((call) => call.kind === "video").length,
-      cost: creditsSum(calls.map((call) => call.cost)),
+      cost,
       balance: hold.balance,
       canEnable,
+      ...(own === null ? {} : { own }),
     };
   }
 
@@ -867,9 +888,12 @@ export class AttentionRegistry {
         throw new InactiveAttentionRequest(sourceText("error.backend.approvalInactive"));
       if (input.action === "enable" && !respondsAsAdmin(responder))
         throw new ForbiddenAttentionAnswer(sourceText("error.backend.creditsHoldAdminOnly"));
+      if (input.action === "own" && !respondsAsOwner(responder))
+        throw new ForbiddenAttentionAnswer(sourceText("error.backend.approvalOwnerOnly"));
       return { pending: value, hold: value.creditsHold };
     });
     const canEnable = respondsAsAdmin(responder);
+    const owner = respondsAsOwner(responder);
     const via = automatic ? "automatic" : answerVia(responder);
     if (input.action === "skip" || input.action === "mute") {
       this.#resolveCreditsHolds(this.#creditsHoldGroup(pending), {
@@ -881,18 +905,20 @@ export class AttentionRegistry {
     }
     if (input.action === "enable" && !hold.wallet.agentsAllowed())
       yield* hold.wallet.enableAgents().pipe(Effect.mapError((cause) => new AttentionOperationFailed({ cause })));
-    if (!hold.wallet.agentsAllowed()) return this.#creditsHoldSummary(pending, hold, canEnable);
-    const balance = yield* hold.wallet.balance();
+    if (!hold.wallet.agentsAllowed()) return this.#creditsHoldSummary(pending, hold, canEnable, owner);
     const group = this.#creditsHoldGroup(pending);
     const cost = creditsSum(group.flatMap((other) => (other.creditsHold ? [other.creditsHold.call.cost] : [])));
-    if (balance !== null && balance < cost) {
-      for (const other of group) if (other.creditsHold) other.creditsHold.balance = balance;
-      return this.#creditsHoldSummary(pending, hold, canEnable);
+    const paying = input.action === "own" ? "own" : "balance";
+    const balance = yield* hold.wallet[paying]();
+    if ((paying === "own" && balance === null) || (balance !== null && balance < cost)) {
+      for (const other of group) if (other.creditsHold) other.creditsHold[paying] = balance;
+      return this.#creditsHoldSummary(pending, hold, canEnable, owner);
     }
     this.#resolveCreditsHolds(group, {
       action: "continue",
       via,
       ...(input.action === "enable" ? { enabled: true } : {}),
+      ...(paying === "own" ? { own: true } : {}),
       ...(responder ? { responder } : {}),
     });
     return null;
@@ -1644,7 +1670,7 @@ export class AttentionRegistry {
     client: AgentClient,
     request: AppServerRequest,
     approval: AgentApproval,
-    hold: { call: CreditsHoldCall; balance: number | null; wallet: CreditsHoldWallet },
+    hold: { call: CreditsHoldCall; balance: number | null; own: number | null; wallet: CreditsHoldWallet },
   ) {
     if (request.signal?.aborted) return { action: "skip" } satisfies CreditsHoldAnswer;
     const answer = Deferred.makeUnsafe<CreditsHoldAnswer>();
@@ -2967,8 +2993,8 @@ export class AttentionRegistry {
   }
 
   #detachForLateAnswer(requestId: RequestId, pending: PendingPrompt): boolean {
-    if (pending.saving || (!pending.uiBlock?.apiKey && pending.questions.some((question) => question.isSecret)))
-      return false;
+    const savesOnlyOnHost = pending.uiBlock?.apiKey !== undefined || pending.uiBlock?.vault !== undefined;
+    if (pending.saving || (!savesOnlyOnHost && pending.questions.some((question) => question.isSecret))) return false;
     const target = this.#lateAnswerTarget(pending.agentId, pending.publicThreadId);
     return target !== null && this.#detachPrompt(requestId, pending, target);
   }

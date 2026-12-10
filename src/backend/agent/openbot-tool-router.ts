@@ -9,7 +9,7 @@ import {
   withChatBackdropRequesters,
 } from "@openbot/contracts/chat-visual";
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
-import { CREDIT_MEDIA_INPUT_LIMIT_BYTES, CREDIT_MEDIA_INPUT_TYPES } from "@openbot/contracts/credit-media";
+import { CREDIT_MEDIA_INPUT_LIMIT_BYTES, creditMediaInputType } from "@openbot/contracts/credit-media";
 import {
   BUG_REPORT_AREAS,
   BUG_REPORT_SEVERITIES,
@@ -253,9 +253,11 @@ import {
   modelList,
   type ProviderAccountRows,
   type ProviderStatusRow,
+  requestedAccount,
   requestedBackupModels,
   requestedRuntime,
   requestedToolModel,
+  requestModels,
   requireReasoningEffort,
   requireRunnableChange,
   requireRunnableProvider,
@@ -572,6 +574,7 @@ export interface OpenBotToolRouterOptions {
   avatarDecoder?: AvatarImageDecoder | null | undefined;
   mcpServers?: AgentMcpServers | null | undefined;
   marketplaceAppServer?: ((appId: string) => MarketplaceAppServer | null) | undefined;
+  listedMarketplaceApps?: (() => readonly string[]) | undefined;
   githubConnected?: (() => boolean) | undefined;
   threadMissesGitHub?: ((threadId: string) => boolean) | undefined;
   remoteChatContent?: (() => boolean) | undefined;
@@ -689,6 +692,7 @@ export class OpenBotToolRouter {
   readonly #avatarDecoder: AvatarImageDecoder | null;
   readonly #mcpServers: AgentMcpServers | null;
   readonly #marketplaceAppServer: (appId: string) => MarketplaceAppServer | null;
+  readonly #listedMarketplaceApps: () => readonly string[];
   readonly #githubConnected: () => boolean;
   readonly #threadMissesGitHub: (threadId: string) => boolean;
   readonly #remoteChatContent: () => boolean;
@@ -767,6 +771,7 @@ export class OpenBotToolRouter {
     this.#avatarDecoder = options.avatarDecoder ?? null;
     this.#mcpServers = options.mcpServers ?? null;
     this.#marketplaceAppServer = options.marketplaceAppServer ?? (() => null);
+    this.#listedMarketplaceApps = options.listedMarketplaceApps ?? (() => []);
     this.#githubConnected = options.githubConnected ?? (() => false);
     this.#threadMissesGitHub = options.threadMissesGitHub ?? (() => false);
     this.#remoteChatContent = options.remoteChatContent ?? (() => true);
@@ -2330,6 +2335,7 @@ export class OpenBotToolRouter {
         text: args.text,
         recipientAgentIds: args.recipientAgentIds ?? [],
         sourcePaths: args.paths ?? [],
+        ...(args.historyScope ? { historyScope: args.historyScope } : {}),
       });
       return openBotToolResult({
         status: "posted",
@@ -2795,11 +2801,12 @@ export class OpenBotToolRouter {
     if (params.tool === "suggest_marketplace_app") {
       const args = params.arguments;
       if (!isRecord(args) || !isString(args.app)) throw new Error("app must be a Marketplace app slug.");
-      if (!MARKETPLACE_APP_IDS.includes(args.app)) {
+      const appIds = [...new Set([...this.#listedMarketplaceApps(), ...MARKETPLACE_APP_IDS])];
+      if (!appIds.includes(args.app)) {
         return openBotToolResult({
           status: "not_found",
           app: args.app,
-          apps: MARKETPLACE_APP_IDS,
+          apps: appIds,
           next: "Marketplace has no app with this name. Call this again only with a listed name for the same service, such as brave-search for Brave. Otherwise say that Marketplace has no app for it, and do not mention a card or an install.",
         });
       }
@@ -3415,12 +3422,12 @@ export class OpenBotToolRouter {
                   throw new CreditMediaToolInputFailed(
                     `${path} is larger than ${CREDIT_MEDIA_INPUT_LIMIT_BYTES / 1024 / 1024} MB. Make a smaller copy first.`,
                   );
-                const mimeType = attachmentMimeTypeForName(path);
-                if (!CREDIT_MEDIA_INPUT_TYPES.some((type) => type === mimeType))
-                  throw new CreditMediaToolInputFailed(`${path} is not a PNG, JPEG or WebP picture.`);
                 const bytes = Buffer.alloc(size);
                 const { bytesRead } = await source.handle.read(bytes, 0, size, 0);
-                return new Uint8Array(bytes.subarray(0, bytesRead));
+                const picture = new Uint8Array(bytes.subarray(0, bytesRead));
+                if (creditMediaInputType(picture) === null)
+                  throw new CreditMediaToolInputFailed(`${path} is not a PNG, JPEG or WebP picture.`);
+                return picture;
               }),
             ),
           catch: (error) =>
@@ -4064,24 +4071,12 @@ export class OpenBotToolRouter {
       if (widensAgentSettings(target, access, computerUse)) {
         return openBotToolFailure(sourceText("error.agent.onlyUserWidensSettings"));
       }
-      const accountFor = (ownProvider: AgentProvider) =>
-        providerAccountId !== undefined
-          ? (providerAccountId ?? undefined)
-          : ownProvider === target.provider
-            ? target.providerAccountId
-            : undefined;
-      const requestedProvider = provider ?? target.provider;
-      const accountModels = this.#hooks.agentModels({
-        provider: requestedProvider,
-        providerAccountId: accountFor(requestedProvider),
-      });
-      const poolModel =
-        !providerAccountId && model !== undefined ? this.#hooks.poolModel?.(requestedProvider, model) : undefined;
+      const accountFor = (ownProvider: AgentProvider) => requestedAccount(target, ownProvider, providerAccountId);
       const statuses = this.#hooks.providerStatuses();
       const runtime = requestedRuntime(
         target,
         runtimeRequest,
-        poolModel ? [...accountModels, poolModel] : accountModels,
+        requestModels(target, { provider, model, providerAccountId }, this.#hooks),
         statuses,
       );
       requireRunnableChange(target, runtime, statuses);

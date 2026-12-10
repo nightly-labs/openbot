@@ -12,6 +12,9 @@ export const messages = {
   "email.side.moveUp": "Omhoog",
   "email.side.moveDown": "Omlaag",
   "email.side.moved": "Verplaatst naar positie {position} van {total}.",
+  "email.accounts.label": "Mailboxaccount, {account}",
+  "email.accounts.add": "Account toevoegen",
+  "email.accounts.defaultTag": "Standaard",
   "email.list.resize": "Formaat van gesprekslijst wijzigen",
   "email.list.label": "Gesprekken",
   "email.list.empty": "Geen e-mail",
@@ -29,6 +32,8 @@ export const messages = {
   "email.place.tag": "Tag",
 
   "email.scope.label": "{place}, {scope}",
+  "email.scope.isDefault": "Standaardmailbox",
+  "email.scope.useDefault": "{address} als standaardmailbox gebruiken",
   "email.scope.remove": "{address} verwijderen",
   "email.scope.removed": "{address} verwijderd",
   "email.scope.removedHint": "De e-mail blijft op de mailserver.",

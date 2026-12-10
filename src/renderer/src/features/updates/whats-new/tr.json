@@ -1,5 +1,34 @@
 [
   {
+    "version": "0.87.0",
+    "date": "2026-12-08",
+    "notices": ["Yeni sunucu özelliklerini kullanmak için katıldığınız sunucuyu 0.87.0 sürümüne güncelleyin."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Pazaryeri'nden Gmail, Google Drive, Docs, Sheets, Slides ve Calendar ekleyin. Google hesabınızla oturum açın; Google Cloud kurmanız gerekmez.",
+          "Kenar çubuğundaki karttan Your Year with OpenBot'u açın; sunucudaki yılınızın kısa bir özetini görün ve bunu resim veya video olarak paylaşın.",
+          "Yeni bir mesaj dizisi artık ajanın modelinden kısa bir başlık alır."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Ajanlar, sizden tarayıcıyı devralmanızı istemeden önce CAPTCHA'yı kendileri çözmeyi dener.",
+          "Uzun dosya adları artık ortasından kesilir; böylece dosya türünü yine de görebilirsiniz."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Meşgul bir Claude ajanına gönderdiğiniz mesaj artık onun görevini durdurmaz.",
+          "Bir ajanın soru kartı artık 10 dakika sonra kendiliğinden kapanmaz."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.86.1",
     "date": "2026-12-08",
     "notices": ["WhatsApp ajanlarını orada bağlamak için katıldığınız sunucuyu 0.86.1 sürümüne güncelleyin."],

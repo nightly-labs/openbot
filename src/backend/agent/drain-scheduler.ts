@@ -66,7 +66,7 @@ import {
 import type { ThreadLifecycle } from "./thread-lifecycle";
 import type { DeliveryStart } from "./turn-lifecycle";
 import { TurnSlots } from "./turn-slots";
-import type { UsageLimitGate } from "./usage-limit-gate";
+import { type RunAccount, runAccountOf, type UsageLimitGate } from "./usage-limit-gate";
 import { checkAgentFolders, codexSandboxPolicy, providerWorkspace } from "./workspace-sandbox";
 
 export const REMOVED_ENDPOINT_MESSAGE = sourceText("error.agent.endpointRemoved");
@@ -232,7 +232,7 @@ export class DrainScheduler {
   readonly #stoppedTurnRechecks = new Map<string, object>();
   readonly #drainCalls = new Map<string, number>();
   readonly #reportedHolds = new Map<string, string>();
-  readonly #turnModels = new Map<string, { turnId: string; model: string }>();
+  readonly #turnModels = new Map<string, { turnId: string; model: string; run: RunAccount }>();
   readonly #startingDeliveries = new Map<AgentProvider, number>();
   readonly #scheduledDrains = new Set<string>();
   readonly #settlingTurns = new Set<string>();
@@ -904,6 +904,7 @@ export class DrainScheduler {
     let turnMayRun = false;
     let providerStartFailed = false;
     let requestedModel: string | null = null;
+    let requestedRun: RunAccount | undefined;
     const pickedAt = Date.now();
     const attempt: StartAttempt = { startedAt: pickedAt };
     yield* Effect.gen({ self: this }, function* () {
@@ -932,6 +933,7 @@ export class DrainScheduler {
       const agent = yield* this.#store.getOrCreate(delivery.recipientAgentId).pipe(toDeliveryStartFailed);
       yield* checkAgentFolders(agent);
       requestedModel = agent.model;
+      requestedRun = runAccountOf(agent);
       const requireServedModel = (configRevision: number | null) => () => {
         if (!this.#hooks.servesModel(agent.model, providerForAgent(agent), configRevision))
           throw new Error(REMOVED_ENDPOINT_MESSAGE);
@@ -1259,6 +1261,7 @@ export class DrainScheduler {
       this.#turnModels.set(laneKey({ agentId: agent.id, taskId: laneId }), {
         turnId: response.turn.id,
         model: agent.model,
+        run: runAccountOf(agent),
       });
       for (const item of batch)
         yield* this.#mailbox.markRunning(item.delivery.id, response.turn.id).pipe(toDeliveryStartFailed);
@@ -1357,12 +1360,15 @@ export class DrainScheduler {
             return;
           }
           const modelLimited = error instanceof ProviderModelLimitedError;
-          if (
-            (error instanceof ProviderModelNotOfferedError || modelLimited) &&
+          const modelNotOffered = error instanceof ProviderModelNotOfferedError;
+          const failsOver =
+            (modelNotOffered || modelLimited) &&
             !channelDelivery &&
             !messagingDelivery &&
-            this.#hooks.mayFailOver(delivery.recipientAgentId)
-          ) {
+            this.#hooks.mayFailOver(delivery.recipientAgentId);
+          if (modelNotOffered)
+            this.#usageLimits.notOffered(delivery.recipientAgentId, requestedModel, error.message, requestedRun);
+          if (failsOver) {
             if (modelLimited) {
               logger.warn("The provider refused the agent's model at a limit. The agent moves to its backup model.", {
                 agentId: delivery.recipientAgentId,
@@ -1379,13 +1385,13 @@ export class DrainScheduler {
                 error.message,
                 false,
                 classifyFailure(error.message) === "usage_limit",
+                requestedRun,
               );
             } else {
               logger.warn("A session does not offer the agent's model. The agent moves to its backup model.", {
                 agentId: delivery.recipientAgentId,
                 model: requestedModel,
               });
-              this.#usageLimits.notOffered(delivery.recipientAgentId, requestedModel, error.message);
             }
             for (const item of batch) yield* this.#mailbox.restoreQueued(item.delivery.id).pipe(toDeliveryStartFailed);
             this.#mailboxSync.emitQueue(delivery.recipientAgentId);
@@ -1466,10 +1472,10 @@ export class DrainScheduler {
               for (const item of batch)
                 yield* this.#mailbox.restoreQueued(item.delivery.id).pipe(toDeliveryStartFailed);
               this.#mailboxSync.emitQueue(delivery.recipientAgentId);
-              yield* this.#usageLimits.reached(delivery.recipientAgentId, null, requestedModel);
+              yield* this.#usageLimits.reached(delivery.recipientAgentId, null, requestedModel, requestedRun);
               return;
             }
-            yield* this.#usageLimits.reached(delivery.recipientAgentId, null, requestedModel);
+            yield* this.#usageLimits.reached(delivery.recipientAgentId, null, requestedModel, requestedRun);
             if (context.resumeAfterUsageLimit && (yield* this.#hooks.requeueChannelDelivery(delivery.id, true))) {
               yield* this.#mailbox.restoreQueued(delivery.id).pipe(toDeliveryStartFailed);
               this.#mailboxSync.emitQueue(delivery.recipientAgentId);
@@ -1775,9 +1781,17 @@ export class DrainScheduler {
   }
 
   modelForTurn(agentId: string, turnId: string): string | null {
+    return this.#turnRun(agentId, turnId)?.model ?? null;
+  }
+
+  accountForTurn(agentId: string, turnId: string): RunAccount | undefined {
+    return this.#turnRun(agentId, turnId)?.run;
+  }
+
+  #turnRun(agentId: string, turnId: string) {
     for (const [key, running] of this.#turnModels)
-      if (running.turnId === turnId && laneOf(key).agentId === agentId) return running.model;
-    return null;
+      if (running.turnId === turnId && laneOf(key).agentId === agentId) return running;
+    return undefined;
   }
 
   hasStartingDeliveries(provider: AgentProvider): boolean {

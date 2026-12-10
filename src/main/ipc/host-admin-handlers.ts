@@ -13,6 +13,7 @@ import {
   decodeHostMemoryReview,
   decodeHostPersonality,
   decodeHostRemoteChatContent,
+  decodeHostSharedInstructions,
   decodeHostSignalHomeSettings,
   decodeHostSkillLearning,
   decodeHostTimezoneSettings,
@@ -26,6 +27,7 @@ import {
   decodeServerAuditLog,
   type HostAgentLimitInput,
   type HostPersonality,
+  type HostSharedInstructions,
   type HostTurnLimitsInput,
   type HostUpdateSettingsChange,
   type HostUpdateStatus,
@@ -118,6 +120,10 @@ import {
 import { HOST_RELEASE_CAPABILITY, HOST_RELEASE_ROUTES } from "@openbot/contracts/team-protocol/host-release-v1";
 import { HOST_RESTART_CAPABILITY, HOST_RESTART_ROUTES } from "@openbot/contracts/team-protocol/host-restart-v1";
 import {
+  HOST_SHARED_INSTRUCTIONS_CAPABILITY,
+  HOST_SHARED_INSTRUCTIONS_ROUTES,
+} from "@openbot/contracts/team-protocol/host-shared-instructions-v1";
+import {
   HOST_SIGNAL_HOME_CAPABILITY,
   HOST_SIGNAL_HOME_ROUTES,
 } from "@openbot/contracts/team-protocol/host-signal-home-v1";
@@ -191,6 +197,10 @@ import { predatesRemoteChatContent } from "../remote-server-summaries";
 import type { RemoteWorkflowError } from "../remote-service-effects";
 import type { ServerAuditStore } from "../server-audit-store";
 import { parseServerPersonality, type ServerPersonalityPreferenceStore } from "../server-personality-preference-store";
+import {
+  parseServerSharedInstructions,
+  type ServerSharedInstructionsPreferenceStore,
+} from "../server-shared-instructions-preference-store";
 import { parseServerTimezone, type ServerTimezonePreferenceStore } from "../server-timezone-preference-store";
 import type { SkillLearningPreferenceStore } from "../skill-learning-preference-store";
 import { parseAgentMemoryLimitPreference, parseHostUpdateSettings, parseMemoryReviewPreference } from "./app-inputs";
@@ -225,6 +235,7 @@ interface HostAdminIpcDependencies {
   hostTurnLimits: Pick<HostTurnLimitsPreferenceStore, "get" | "set">;
   hostAgentLimit: Pick<HostAgentLimitSetting, "get" | "set">;
   serverPersonality: Pick<ServerPersonalityPreferenceStore, "get" | "set">;
+  serverSharedInstructions: Pick<ServerSharedInstructionsPreferenceStore, "get" | "set">;
   agentMemoryLimit: AgentMemoryLimitSetting;
   memoryReview: MemoryReviewPreferenceStore;
   skillLearning: SkillLearningPreferenceStore;
@@ -258,6 +269,7 @@ export function hostAdminIpcHandlers({
   hostTurnLimits,
   hostAgentLimit,
   serverPersonality,
+  serverSharedInstructions,
   agentMemoryLimit,
   memoryReview,
   skillLearning,
@@ -325,6 +337,17 @@ export function hostAdminIpcHandlers({
   }
   function remotePersonality(serverId: string, route: string, body: Record<string, never> | HostPersonality) {
     return runCauseEffect(remoteServers.request(serverId, route, decodeHostPersonality, { method: "POST", body }));
+  }
+  function remoteSharedInstructions(
+    serverId: string,
+    route: string,
+    body: Record<string, never> | HostSharedInstructions,
+  ) {
+    if (!remoteServers.supportsCapability(serverId, HOST_SHARED_INSTRUCTIONS_CAPABILITY))
+      throw new Error(sourceText("error.team.hostSharedInstructionsUnsupported"));
+    return runCauseEffect(
+      remoteServers.request(serverId, route, decodeHostSharedInstructions, { method: "POST", body }),
+    );
   }
   function remoteMemoryLimit(serverId: string, route: string, body: { limit?: number }) {
     if (!remoteServers.supportsCapability(serverId, AGENT_MEMORY_LIMIT_CAPABILITY))
@@ -626,6 +649,15 @@ export function hostAdminIpcHandlers({
             throw new Error(sourceText("error.team.hostPersonalityUnsupported"));
           return remotePersonality(serverId, HOST_PERSONALITY_ROUTES.update, personality);
         },
+      }),
+      getSharedInstructions: scopedQueryHandler({
+        local: () => serverSharedInstructions.get(),
+        remote: (serverId) => remoteSharedInstructions(serverId, HOST_SHARED_INSTRUCTIONS_ROUTES.settings, {}),
+      }),
+      setSharedInstructions: scopedHandler(parseServerSharedInstructions, {
+        local: (instructions) => runCauseEffect(serverSharedInstructions.set(instructions)),
+        remote: (instructions, serverId) =>
+          remoteSharedInstructions(serverId, HOST_SHARED_INSTRUCTIONS_ROUTES.update, instructions),
       }),
       getAgentMemoryLimit: scopedQueryHandler({
         local: () => hostAgentMemoryLimit(agentMemoryLimit.get()),

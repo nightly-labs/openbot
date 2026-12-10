@@ -29,9 +29,28 @@ stop the poll.
 
 `SESSION_TRUTH_SWEEP_USERS` (default 100) sets the number of users in one sweep run.
 `SESSION_TRUTH_READ_WAIT_MS` (default 150) sets the time that a read waits for the object before it
-also starts the D1 read. Production sets 50: with 150, 41 % of the reads on 2026-12-04 waited
-the full 150 ms (`read.slow`), and a D1 replica read is faster for these users. The mode needs
-the `ACCOUNT_LIVE` binding. `env.preview` has no binding, so the copy is off there in all modes.
+also starts the D1 read. Production set 50 on 2026-12-04: with 150, 41 % of the reads waited the
+full 150 ms (`read.slow`). With 50, 58 % of the reads on 2026-12-08 also started the D1 read. About
+30 % of the requests come from São Paulo and Rio de Janeiro. Their objects run in US East and answer
+in 113-133 ms (p50), and a D1 read from there also takes about 120 ms. So production sets 150 again
+since 2026-12-09.
+
+Production sets 400 since 2026-12-10. With 150, 33 % of the reads from EU, NA, AS and OC were slow
+on 2026-12-09 (20:22-21:15Z). The object started cold for 73 % of these reads (`read.cold`): the
+reads of one user are far apart, so the object stops between them. 47 % of the object answers took
+100-250 ms, 11 % took 250-500 ms and 1.4 % took 500 ms or more (`read.ms`). A read that the object
+answers in 150-400 ms now does not start the D1 read. A read that the object does not answer in
+400 ms waits at most 250 ms more than with 150.
+
+`SESSION_TRUTH_FAR_READ_WAIT_MS` (default 400) is the read wait for a request from South America
+(`SA`) or Africa (`AF`), from `request.cf.continent`. Cloudflare does not start Durable Objects on
+these continents: it starts them in the nearest other region, and an object never moves. So each
+object of a user there runs far away. On 2026-12-09 (07:30-08:30Z), the object calls of US East
+objects took 129 ms (p50) and 325 ms (p90), and the socket messages of the same objects took 3 ms
+(p50): the time is the distance, not the object. A D1 read from there is also far away, so a longer
+wait costs little. Production uses the default.
+
+`SESSION_TRUTH_MODE` needs the `ACCOUNT_LIVE` binding. `env.preview` has no binding, so the copy is off there in all modes.
 
 Production sets `SESSION_TRUTH_COMPARE_SAMPLE` to 100 since 2026-12-08 (10 during the backfill). Each
 sampled compare and each sampled read check reads the D1 primary. With 10, these checks made about
@@ -163,7 +182,8 @@ session ticket and the session start use the object only through `TICKET_TRUTH_M
 
 1. The Worker calls `sessionTruthRead(sessionId, now)` on the object of the user in the token.
 2. When no answer comes in `SESSION_TRUTH_READ_WAIT_MS`, the Worker also starts the D1 read and
-   uses the first usable answer (`read.slow`).
+   uses the first usable answer (`read.slow`). A request from South America or Africa waits
+   `SESSION_TRUTH_FAR_READ_WAIT_MS` (`read.far`).
 3. The Worker uses the object answer only when the state is `valid` and the change guard is false.
    The guard is true when the change list is not loaded, or when the list or a local write of this
    isolate shows a change of the session or the user at or after `syncedAt - 2 s`.
@@ -352,7 +372,13 @@ made or revoked in the last 60 s are skipped. The object counts each difference 
 | `read.fallback.unsynced`, `read.fallback.stale`, `read.fallback.changed`, `read.fallback.<state>` | D1 answered the read; the reason. A session that is not in the object counts as `missing` (before B2a, `invalid`). |
 | `read.failed.<reason>` | the object call failed; D1 answered |
 | `read.slow` | the object did not answer in the read wait |
+| `read.far` | the read used the far wait (a request from South America or Africa) |
+| `read.slow.far` | a `read.far` read that was also `read.slow` (also counted in `read.slow`) |
+| `read.at.<continent>`, `read.slow.at.<continent>` | reads, and `read.slow` reads, by the continent of the request (`AF`, `AN`, `AS`, `EU`, `NA`, `OC`, `SA` or `other`) |
+| `read.ms.<continent>.<bucket>` | the time of each object answer: `lt100`, `lt250`, `lt500`, `lt1000`, `lt2000` or `ge2000` ms. A slow answer is also counted when D1 answered first, if the request is still open. |
+| `read.cold.<continent>` | an object answer that came from an object that started for this read |
 | `cache.hit`, `cache.miss` | with `TRUTH_LOCAL_CACHE` `on`: the local answer cache answered, or the read asked the object |
+| `cache.ms.<bucket>` | the time of each local answer cache lookup, with the same buckets as `read.ms` |
 | `read.verified` | object answers checked against the D1 primary |
 | `diff.read.missing`, `diff.read.revoked`, `diff.read.expired`, `diff.read.user`, `diff.read.mobile` | an object answer that the D1 primary does not agree with |
 | `stale.marked`, `stale.failed` | stale marks set, and stale marks that failed |

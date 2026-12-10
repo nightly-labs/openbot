@@ -98,6 +98,10 @@ export interface AgentWebhookSecret {
   name: string;
 }
 
+export interface WebhookDomainSettings {
+  domain: string | null;
+}
+
 export interface SetWebhookSecretInput extends EventRoutineRef {
   secret: string;
 }
@@ -273,6 +277,10 @@ function isAgentWebhookSecret(value: unknown): value is AgentWebhookSecret {
   return isDynamicRecord(value) && isString(value.name) && API_KEY_NAME_PATTERN.test(value.name);
 }
 
+function isWebhookDomainSettings(value: unknown): value is WebhookDomainSettings {
+  return isDynamicRecord(value) && isNullableString(value.domain);
+}
+
 function isDeliveryId(value: unknown): value is string {
   return isString(value) && value.length > 0 && value.length <= EVENT_DELIVERY_ID_MAX_LENGTH;
 }
@@ -326,6 +334,7 @@ export const decodeSaveEventRoutineResult = decodeOne(isSaveEventRoutineResult, 
 export const decodeWebhookSecret = decodeOne(isWebhookSecret, "Invalid webhook secret response.");
 export const decodeAgentWebhookSecret = decodeOne(isAgentWebhookSecret, "Invalid webhook secret response.");
 export const decodeWebhookTestResult = decodeOne(isWebhookTestResult, "Invalid webhook test response.");
+export const decodeWebhookDomainSettings = decodeOne(isWebhookDomainSettings, "Invalid webhook domain response.");
 function isEventRoutineRun(value: unknown): value is EventRoutineRun {
   return (
     isRoutineRunFields(value) &&

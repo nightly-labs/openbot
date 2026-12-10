@@ -12,6 +12,7 @@ import { AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
+import { messagingIdempotencyKey } from "../src/backend/messaging/messaging-idempotency";
 import { type MessagingCredentials, MessagingService } from "../src/backend/messaging/messaging-service";
 import { WHATSAPP_AGENT_LIMITS } from "../src/backend/messaging/whatsapp-agent/whatsapp-agent-api";
 import {
@@ -34,6 +35,7 @@ const TOKEN = "EAAG-fake-agent-token-0123456789abcdef";
 const ROTATED = "EAAG-rotated-token-0123456789abcdef";
 const OWNER = "user:50972923564215";
 const AGENT_ENTRY = "123456789";
+const OWNER_MESSAGE_ID = "wamid.HBgOdXNlcjo1MDk3MjkyMzU2NDIxNRUCABIYFDNFQjBEOUEyN0IxOEY2QTJBNEM3AA==";
 const PNG = Buffer.from(
   "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000100e221bc330000000049454e44ae426082",
   "hex",
@@ -380,7 +382,7 @@ function connectionId(agents: AgentService): string {
 }
 
 function received(agents: AgentService, id: string): boolean {
-  return agents.messaging.received(`messaging:${connectionId(agents)}:${OWNER}:${id}`);
+  return agents.messaging.received(messagingIdempotencyKey(connectionId(agents), `${OWNER}:${id}`));
 }
 
 async function failureText(operation: Effect.Effect<unknown, { readonly cause: unknown }>): Promise<string> {
@@ -484,8 +486,8 @@ try {
     });
 
     await step("receive: the owner's message reaches the picked agent, gets a read mark and typing", async () => {
-      platform.text("wamid.in-1", "What is on my calendar today?");
-      await until(() => received(agents, "wamid.in-1"), "the owner's message in the mailbox");
+      platform.text(OWNER_MESSAGE_ID, "What is on my calendar today?");
+      await until(() => received(agents, OWNER_MESSAGE_ID), "the owner's message in the mailbox");
       const link = agents.messaging.store.linkByKey(connectionId(agents), OWNER, "dm");
       assert.ok(link, "No conversation for the owner's chat.");
       assert.equal(link.agentId, muse, "The message did not reach the picked agent.");
@@ -493,7 +495,7 @@ try {
         () =>
           platform.statuses.find(
             (status) =>
-              status.message_id === "wamid.in-1" &&
+              status.message_id === OWNER_MESSAGE_ID &&
               status.status === "read" &&
               status.typing_indicator?.type === "text",
           ),
@@ -576,9 +578,8 @@ try {
       return { skipped: "wamid.old" };
     });
 
-    await step("busy: a third message while two wait gets the busy text, not silence", async () => {
+    await step("burst: a third message while two wait joins the waiting request, not silence (#26353)", async () => {
       clearQueue(agents, mailbox);
-      const busy = sourceText("status.messaging.busy");
       const sent = platform.sent.length;
       platform.text("wamid.busy-1", "first quick message");
       platform.text("wamid.busy-2", "second quick message");
@@ -587,15 +588,45 @@ try {
         "the first two messages in the mailbox",
       );
       platform.text("wamid.busy-3", "third quick message");
+      await until(() => received(agents, "wamid.busy-3"), "the third message in the waiting request");
+      const link = agents.messaging.store.linkByKey(connectionId(agents), OWNER, "dm");
+      assert.ok(link, "No conversation for the owner's chat.");
+      const open = mailbox.unresolvedMessagingDeliveries(link.linkId);
+      assert.equal(open.length, 2, "The third message made a third request.");
+      assert.equal(open[1]?.delivery.text, "second quick message\n\nthird quick message");
+      await until(
+        () => platform.statuses.find((status) => status.message_id === "wamid.busy-3" && status.status === "read"),
+        "a read mark on the joined message",
+      );
+      assert.deepEqual(platform.textsToOwner().slice(sent), [], "OpenBot posted a status message.");
+      clearQueue(agents, mailbox);
+      return { requests: open.length };
+    });
+
+    await step("busy: a message with nothing to join, while two wait, gets the busy text, not silence", async () => {
+      clearQueue(agents, mailbox);
+      const busy = sourceText("status.messaging.busy");
+      const sent = platform.sent.length;
+      platform.text("wamid.edit-1", "first quick message");
+      platform.text("wamid.edit-2", "second quick message");
+      await until(
+        () => received(agents, "wamid.edit-1") && received(agents, "wamid.edit-2"),
+        "the first two messages in the mailbox",
+      );
+      const link = agents.messaging.store.linkByKey(connectionId(agents), OWNER, "dm");
+      assert.ok(link, "No conversation for the owner's chat.");
+      for (const context of mailbox.unresolvedMessagingDeliveries(link.linkId))
+        mailbox.beginQueueEdit(link.agentId, context.delivery.id, `edit-${context.delivery.id}`);
+      platform.text("wamid.edit-3", "third quick message");
       await until(
         () => platform.sent.slice(sent).some((entry) => entry.text?.body === busy),
         "the busy text to the owner",
       );
       const texts = platform.sent.slice(sent).map((entry) => entry.text?.body ?? "");
-      assert.equal(received(agents, "wamid.busy-3"), false, "The third message reached the agent.");
+      assert.equal(received(agents, "wamid.edit-3"), false, "The third message reached the agent.");
       assert.deepEqual(texts, [busy], "OpenBot posted a different status message.");
       assert.ok(
-        !platform.statuses.some((status) => status.message_id === "wamid.busy-3"),
+        !platform.statuses.some((status) => status.message_id === "wamid.edit-3"),
         "The refused message got a read mark.",
       );
       clearQueue(agents, mailbox);

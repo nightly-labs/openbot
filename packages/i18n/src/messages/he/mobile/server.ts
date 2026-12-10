@@ -698,6 +698,18 @@ export const messages = {
     "טבעי: הסוכנים שולחים עדכונים קצרים בזמן העבודה, והצ'אט מציג אותם. קלאסי: הסוכנים עונים פעם אחת, כשהם מסיימים.",
   "mobile.server.settings.responseStyleNatural": "טבעי",
   "mobile.server.settings.responseStyleClassic": "קלאסי",
+  "mobile.server.settings.customBehavior": "התנהגות מותאמת",
+  "mobile.server.settings.sharedInstructions": "עליי וכללים",
+  "mobile.server.settings.sharedInstructionsDescription":
+    "כל סוכן בשרת הזה קורא את הטקסטים האלה. כשההוראות של הסוכן עצמו שונות, ההוראות שלו קובעות. הסוכנים משתמשים בהם גם בצ׳אטים של כל חבר בשרת הזה.",
+  "mobile.server.settings.aboutUser": "עליי",
+  "mobile.server.settings.aboutUserPlaceholder": "השם שלך, העבודה שלך ומה שהסוכנים צריכים לדעת עליך.",
+  "mobile.server.settings.sharedRules": "כללים לכל סוכן",
+  "mobile.server.settings.sharedRulesPlaceholder": "לדוגמה: לכתוב באנגלית בריטית. לשאול לפני שליחת אימייל.",
+  "mobile.server.settings.sharedInstructionsLoadFailed": "לא ניתן לטעון את עליי ואת הכללים.",
+  "mobile.server.settings.sharedInstructionsSaveFailed": "לא ניתן לשמור את הטקסט. אפשר לנסות שוב.",
+  "mobile.server.settings.sharedInstructionsUnsupported":
+    "יש לעדכן את OpenBot בשרת הזה כדי לשנות כאן את עליי ואת הכללים.",
   "mobile.server.settings.personalityLoadFailed": "לא ניתן לטעון את אישיות השרת.",
   "mobile.server.settings.personalitySaveFailed": "לא ניתן לשמור את סגנון התגובה. אפשר לנסות שוב.",
   "mobile.server.settings.personalityUnsupported": "יש לעדכן את OpenBot בשרת הזה כדי לשנות כאן את סגנון התגובה שלו.",
@@ -1260,7 +1272,7 @@ export const messages = {
     "רק הצ'אט ״הודעה לעצמך״ שלך והאנשים שאישרת יכולים לכתוב. אנשים אחרים לא מקבלים תשובה. כשהאפשרות כבויה, OpenBot משיב לאנשים לא מוכרים עם קוד.",
   "mobile.server.connectors.whatsapp.workingMessage": "הודעת ״עובד על זה…״",
   "mobile.server.connectors.whatsapp.workingMessageDescription":
-    "OpenBot שולח אותה בזמן שהסוכן עובד, ואז מחליף אותה בתשובה. בקשה שממתינה לבקשה קודמת מקבלת גם הודעת המתנה. במספר אישי, רק הצ'אט ״הודעה לעצמך״ מקבל את ההודעות האלה. יש לכבות כדי לשלוח רק את התשובה.",
+    "OpenBot שולח אותה בזמן שהסוכן עובד, ואז מחליף אותה בתשובה. בקשה שממתינה לבקשה קודמת מקבלת גם הודעת המתנה. רק הצ'אט ״הודעה לעצמך״ מקבל את ההודעות האלה, ולא צ'אטים וקבוצות אחרים. יש לכבות כדי לשלוח רק את התשובה.",
   "mobile.server.connectors.whatsapp.statusReactions": "תגובות סטטוס",
   "mobile.server.connectors.whatsapp.statusReactionsDescription":
     "OpenBot מגיב עם 👀 כשהודעה מגיעה ועם ✅ כשהתשובה מוכנה. יש לכבות כדי לא לשלוח תגובות.",

@@ -323,6 +323,9 @@ export const messages = {
     "Primeiro, entre na sua conta OpenBot. O OpenBot precisa dela para concluir um login no Google.",
   "error.backend.googleSignInUnavailable":
     "O OpenBot não conseguiu concluir o login no Google. Tente de novo mais tarde.",
+  "error.backend.googleMcpDailyLimit":
+    "{service} atingiu o limite de hoje do OpenBot para esta conta Google. Volta a funcionar amanhã.",
+  "error.backend.googleMcpLimited": "O Google limitou o uso de {service} por enquanto. Tente de novo mais tarde.",
   "error.backend.mcpSignInAppRefused":
     "O servidor de login não aceitou o app de login deste servidor. Confira o ID do cliente e o segredo do cliente do app de login e entre de novo.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -600,4 +603,9 @@ export const messages = {
   "error.backend.gmailSendFailed": "O Gmail não enviou o rascunho: {reason}",
   "error.backend.memorySourceSignedOut":
     "O {name} não está conectado para este agente. Peça ao usuário para entrar de novo nas suas configurações.",
+  "error.backend.webhookDomainInvalid": "Digite um nome de domínio, por exemplo hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "O OpenBot não conseguiu acessar https://{domain}. Verifique o registro DNS e o certificado TLS e tente novamente.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} não envia as solicitações de webhook sem alterações para hooks.openbot.run. Verifique o proxy e tente novamente.",
 } as const satisfies PartialTranslation<typeof source>;
