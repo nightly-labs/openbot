@@ -150,6 +150,7 @@ function MessageView(props: {
                 subject={props.message.subject}
                 text={props.message.text}
                 pictureUrl={design().pictureUrl}
+                onReaderInput={props.onReaderInput}
               />
             )}
           </Show>
