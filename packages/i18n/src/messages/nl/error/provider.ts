@@ -516,6 +516,8 @@ export const messages = {
     "Muse kon een MCP-server niet starten en heeft MCP in deze sessie geblokkeerd. OpenBot heeft een nieuwe Muse-sessie gestart met de chatgeschiedenis. Probeer het opnieuw. Blijft de fout, zet dan Computerbesturing of de mislukte MCP-server uit voor deze agent.",
   "error.provider.claudeSessionMissing":
     "Claude Code heeft de opgeslagen sessie van deze chat niet gevonden. OpenBot heeft een nieuwe Claude Code-sessie gestart met de chatgeschiedenis. Probeer het opnieuw.",
+  "error.provider.claudeMcpHistoryRefused":
+    "Het model kon een eerdere toolaanroep in deze chat niet lezen. OpenBot heeft een nieuwe Claude Code-sessie met de chatgeschiedenis gestart. Probeer het opnieuw. Als de fout blijft, kies dan een ander model.",
   "error.provider.opencodeSessionMissing":
     "OpenCode heeft de opgeslagen sessie van deze chat niet gevonden. OpenBot heeft een nieuwe OpenCode-sessie gestart met de chatgeschiedenis. Probeer het opnieuw.",
   "error.provider.sessionTurnLimit":
