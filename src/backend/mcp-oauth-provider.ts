@@ -788,6 +788,7 @@ export class McpOAuth implements McpOAuthAuthority {
       legacyIssuer: legacyIssuer(stored),
       hasUnboundCredentials: hasUnboundCredentials(stored),
       unansweredRedirectUrl,
+      googleSignIn: this.#options.googleSignIn,
     });
   }
 }
@@ -815,6 +816,7 @@ interface ClientProviderOptions {
   legacyIssuer: string | undefined;
   hasUnboundCredentials: boolean;
   unansweredRedirectUrl?: string | undefined;
+  googleSignIn?: GoogleSignIn | undefined;
 }
 
 class McpOAuthClientProvider implements OAuthClientProvider {
@@ -1302,6 +1304,11 @@ class McpOAuthClientProvider implements OAuthClientProvider {
           ),
         );
         const clientId = url.searchParams.get("client_id");
+        const google = this.#options.googleSignIn;
+        if (google && clientId === google.clientId) {
+          yield* google.prepare().pipe(Effect.mapError(mcpFailure));
+          if (this.#options.isAbandoned() || this.#options.isSettled()) return;
+        }
         this.#authorizedClient = app
           ? undefined
           : [this.#registeredClient, this.#record().client].find((client) => client?.client_id === clientId);

@@ -62,7 +62,7 @@ import { ANALYTICS_GENERATIONS, openPanelTransport, ReportQueue } from "@openbot
 import { fileReportStorage } from "@openbot/telemetry/node";
 import { makeWASocket } from "@openbot/whatsapp/baileys";
 import { makeOpenBotSignalRepository } from "@openbot/whatsapp/signal-repository";
-import { Effect, Fiber, ManagedRuntime, Schema } from "effect";
+import { Effect, Fiber, ManagedRuntime, Schema, Semaphore } from "effect";
 import {
   app,
   autoUpdater,
@@ -2033,12 +2033,44 @@ export async function createApplicationServices({
   if (mcpOAuthRedirect) {
     teardown.push(TEARDOWN_ORDER.mcpOAuthRedirect, "the MCP sign-in listener", () => mcpOAuthRedirect.close());
   }
+  const googleHostReady = (): boolean => {
+    const hostId = ingressHostId();
+    return hostId !== null && centralAuth.hostSiteCredential(hostId) !== null;
+  };
+  const googleHostLock = Semaphore.makeUnsafe(1);
+  const setUpGoogleHost = Effect.fn("GoogleSignIn.setUpHost")(function* () {
+    if (googleHostReady()) return "ready" as const;
+    if (centralAuth.getState().status !== "signed_in") return "needs-account" as const;
+    yield* host
+      .register()
+      .pipe(
+        Effect.catch((failure) =>
+          Effect.sync(() =>
+            logger.warn("This host could not be registered for the Google sign-in.", toLogValue(failure.cause)),
+          ),
+        ),
+      );
+    return googleHostReady() ? ("ready" as const) : ("unavailable" as const);
+  });
+  const prepareGoogleHost = () => googleHostLock.withPermit(setUpGoogleHost());
+  const googleHostTicket = Effect.fn("GoogleSignIn.hostTicket")(function* () {
+    const state = yield* prepareGoogleHost();
+    if (state !== "ready") return state;
+    const hostId = ingressHostId();
+    if (hostId === null) return "unavailable" as const;
+    return yield* centralAuth.issueRemoteHostTicket(hostId).pipe(
+      Effect.catch((failure) =>
+        Effect.sync(() => {
+          logger.warn("OpenBot could not get a host ticket for the Google sign-in.", toLogValue(failure.cause));
+          return "unavailable" as const;
+        }),
+      ),
+    );
+  });
   const mcpGoogleSignIn = googleSignIn({
-    available: () => ingressHostId() !== null,
-    ticket: async (signal) => {
-      const hostId = ingressHostId();
-      return hostId ? Effect.runPromise(centralAuth.issueRemoteHostTicket(hostId), { signal }) : null;
-    },
+    available: () => ingressHostId() !== null || centralAuth.getState().status === "signed_in",
+    prepare: prepareGoogleHost,
+    ticket: (signal) => Effect.runPromise(googleHostTicket(), { signal }),
   });
   const mcpOAuth = new McpOAuth({
     storage: mcpOAuthStore,

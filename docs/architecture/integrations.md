@@ -459,7 +459,12 @@ client ID is public ([`google-token-broker.ts`](../../src/main/google-token-brok
 secret is only in Signal. So the code exchange and the refresh go to Signal
 (`POST /v1/google/oauth/token`, with the host's remote ticket), which adds the secret and returns
 Google's answer. The tokens stay on the host, and the MCP traffic goes to Google directly. A host
-with no OpenBot account cannot use the OpenBot app; it can still save its own sign-in app. To add a
+with no OpenBot account cannot use the OpenBot app; it can still save its own sign-in app. Before the
+Google page opens, and before each code exchange or refresh, a signed-in desktop with no host
+identity or no machine credential (for example after a sign-out) registers this computer as a host
+again, as the webhook relay does; it is not published and does not start. Only a host that is signed
+out gets "Sign in to your OpenBot account first"; a failed registration or ticket gets "Try again
+later", and the log has the cause. To add a
 Google server, add its URL and scopes to `GOOGLE_MCP_SCOPES` and its scopes to the OAuth consent
 screen of the OpenBot Google Cloud project. `bun run test:mcp-google-broker` checks the sign-in.
 
