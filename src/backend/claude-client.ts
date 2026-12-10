@@ -109,6 +109,7 @@ import {
   isClaudeNoResponsePlaceholder,
 } from "./claude-history";
 import { readClaudeStoredSignIn } from "./claude-stored-sign-in";
+import { claudeTeammateSendHook, type OpenBotAgentNames } from "./claude-teammate-send";
 import {
   CLAUDE_WORKSPACE_MANAGED_SETTINGS,
   claudeExcludedWriteMessage,
@@ -854,6 +855,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   readonly #userSetupDirectory: (() => string | null) | undefined;
   readonly #launchProcess: ProcessLaunch | undefined;
   readonly #waitsForPerson: (threadId: string, turnId: string) => boolean;
+  readonly #openBotAgents: OpenBotAgentNames;
   #onApiKey = false;
   #cliApiKey = false;
   #accountRead = false;
@@ -896,6 +898,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     launchProcess?: ProcessLaunch,
     waitsForPerson: (threadId: string, turnId: string) => boolean = () => false,
     userSetupDirectory?: () => string | null,
+    openBotAgents: OpenBotAgentNames = () => [],
   ) {
     super();
     this.#cli = cli;
@@ -914,6 +917,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     this.#userSetupDirectory = userSetupDirectory;
     this.#launchProcess = launchProcess;
     this.#waitsForPerson = waitsForPerson;
+    this.#openBotAgents = openBotAgents;
     const historyEnvironment = agentEnvironment?.();
     const resolvedHistoryIndexDirectory = historyIndexDirectory ?? stateDirectory;
     const historyOptions: ClaudeHistoryOptions = {
@@ -949,15 +953,18 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   }
 
   #queryHooks(config: ThreadConfig, threadId: string): Pick<Options, "hooks"> {
+    const workspace = config.workspaceOnly
+      ? claudeWorkspaceHooks(config.cwd, config.additionalDirectories, config.excludedFolders, () => config.writeAreas)
+      : {};
+    const preToolUse = [
+      ...(workspace.PreToolUse ?? []),
+      ...(config.profileGeneration || config.agentId === null
+        ? []
+        : [claudeTeammateSendHook(config.agentId, this.#openBotAgents)]),
+    ];
     const hooks: NonNullable<Options["hooks"]> = {
-      ...(config.workspaceOnly
-        ? claudeWorkspaceHooks(
-            config.cwd,
-            config.additionalDirectories,
-            config.excludedFolders,
-            () => config.writeAreas,
-          )
-        : {}),
+      ...workspace,
+      ...(preToolUse.length > 0 ? { PreToolUse: preToolUse } : {}),
       ...(config.profileGeneration ? {} : { SessionStart: [this.#contextAfterCompaction(threadId)] }),
     };
     return Object.keys(hooks).length > 0 ? { hooks } : {};

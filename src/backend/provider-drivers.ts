@@ -56,6 +56,7 @@ import { ANTIGRAVITY_TOKEN_FILE, importAntigravityToken, readAntigravityEmail } 
 import { readAntigravityUsage } from "./antigravity-usage";
 import { CodexAppServerClient } from "./app-server-client";
 import { ClaudeAgentClient } from "./claude-client";
+import type { OpenBotAgentNames } from "./claude-teammate-send";
 import { claudeUserConfigDirectory } from "./claude-user-config";
 import {
   type AgentCliInfo,
@@ -551,6 +552,7 @@ export interface ProviderClientContext {
   readonly claudeUserSetup?: () => boolean;
   readonly launchProcess?: ProcessLaunch;
   readonly waitsForPerson?: (threadId: string, turnId: string) => boolean;
+  readonly openBotAgents?: OpenBotAgentNames;
   readonly claudeCompactWindow?: () => number | null;
   readonly codexTurnContext?: TurnContext;
   readonly providerEnvironment?: (provider: ProviderEnvironmentProvider) => Readonly<Record<string, string>>;
@@ -930,6 +932,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         context.launchProcess,
         context.waitsForPerson,
         claudeUserSetupDirectory(context),
+        context.openBotAgents,
       ),
     authState: (account) => ({ kind: "claude", email: account?.email ?? null }),
     validateAccount: () => undefined,

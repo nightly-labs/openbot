@@ -234,6 +234,8 @@ export const messages = {
     "ID {id} のエージェントはありません。openbot.list_agents で ID を取得してから、もう一度お試しください。",
   "error.backend.agentIdNear":
     "ID {id} のエージェントはありません。エージェント {name} の ID {nearId} がほぼ同じです。このエージェントのことなら、その ID でもう一度お試しください。",
+  "error.backend.claudeSendMessageTeammate":
+    'SendMessage が届くのは、あなたが起動したサブエージェントだけです。{name} は OpenBot のエージェントです。openbot.send_message で recipientAgentIds ["{id}"] を指定して送ってください。その依頼に答えるときは、Message ID も replyToMessageId に指定してください。',
   "error.backend.attachBetween": "1 〜 {limit} 個のファイルを添付してください。",
   "error.backend.attachmentNotFile": "添付ファイルがファイルではありません: {path}",
   "error.backend.generatedImageTooLarge": "生成された画像が 100 MB の上限を超えています。",

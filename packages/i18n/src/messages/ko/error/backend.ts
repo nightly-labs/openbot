@@ -214,6 +214,8 @@ export const messages = {
     "ID가 {id}인 에이전트가 없어요. openbot.list_agents에서 ID를 가져온 후 다시 시도해 주세요.",
   "error.backend.agentIdNear":
     "ID가 {id}인 에이전트가 없어요. 에이전트 {name}의 ID {nearId}가 거의 같아요. 이 에이전트를 말한 거라면 해당 ID로 다시 시도해 주세요.",
+  "error.backend.claudeSendMessageTeammate":
+    'SendMessage는 직접 시작한 하위 에이전트에게만 전달됩니다. {name}은(는) OpenBot 에이전트입니다. openbot.send_message로 recipientAgentIds ["{id}"]를 지정해 보내세요. 그 요청에 답할 때는 Message ID도 replyToMessageId로 지정하세요.',
   "error.backend.attachBetween": "파일을 1개에서 {limit}개 사이로 첨부하세요.",
   "error.backend.attachmentNotFile": "첨부 파일이 파일이 아니에요: {path}",
   "error.backend.generatedImageTooLarge": "생성된 이미지가 100MB 한도를 넘었어요.",
