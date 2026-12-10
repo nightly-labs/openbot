@@ -84,7 +84,7 @@ async function main() {
   const settleMs = Number(option("settle-ms") ?? "0");
   if (settleMs > 0) await new Promise((done) => setTimeout(done, settleMs));
   const firstOpens = await openAll(channel, serverId, agents, channels);
-  const againOpens = await openAll(channel, serverId, agents, channels);
+  const againOpens = process.argv.includes("--once") ? [] : await openAll(channel, serverId, agents, channels);
   const downloads: DynamicRecord[] = [];
   const modelDownloads: DynamicRecord[] = [];
   let stream: DynamicRecord | null = null;

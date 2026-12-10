@@ -785,6 +785,8 @@ type HostRequestActions = Pick<
   | "downloadMessageFile"
 >;
 
+const savedDownloads = new Map<string, Promise<RemoteFileUpload>>();
+
 function decodeHostFile(value: unknown, savedFile?: string): RemoteFileUpload {
   if (!isDynamicRecord(value) || !isString(value.name) || !isString(value.mimeType) || !isString(value.base64))
     throw new Error("The host returned an invalid file.");
@@ -2144,7 +2146,18 @@ export function createHostRequestActions({
         largeDownload && largeDownload.maxBytes > MOBILE_ATTACHMENT_BYTES
           ? largeAttachmentDownloads
           : attachmentDownloads;
-      return queue.run(attachmentDownloadKey(serverId, attachmentId), download, tapped);
+      const key = attachmentDownloadKey(serverId, attachmentId);
+      const file = largeDownload?.file;
+      if (!file) return queue.run(key, download, tapped);
+      const savedKey = `${key}\n${file}`;
+      const running = savedDownloads.get(savedKey);
+      if (running) {
+        if (tapped) queue.prioritize(key);
+        return running;
+      }
+      const started = queue.run(key, download, tapped).finally(() => savedDownloads.delete(savedKey));
+      savedDownloads.set(savedKey, started);
+      return started;
     },
     hasAttachmentCopies: (serverId) => has(serverId, ATTACHMENT_PREVIEW_CAPABILITY),
     downloadAttachmentCopy: (serverId, attachmentId, wanted) =>
