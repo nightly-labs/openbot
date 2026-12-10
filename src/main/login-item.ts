@@ -6,7 +6,6 @@ import { Effect, Schema } from "effect";
 import { app } from "electron";
 import { writeFileAtomically } from "../backend/atomic-json-file";
 import { isMissingFileError } from "../backend/file-errors";
-import { appImageLauncherFor } from "./linux-appimage-launcher";
 
 export class LoginItemFailure extends Schema.TaggedError<LoginItemFailure>()("LoginItemFailure", {
   cause: Schema.Defect(),
@@ -25,7 +24,7 @@ export function createLoginItem(options: { appVariant: AppVariant; server: boole
   return linuxAutostartLoginItem({
     configHome: configHome && isAbsolute(configHome) ? configHome : join(homedir(), ".config"),
     fileName: options.appVariant === "production" ? "openbot.desktop" : `openbot-${options.appVariant}.desktop`,
-    executablePath: appImageLauncherFor(process.env) ?? (process.env.APPIMAGE || process.execPath),
+    executablePath: process.env.APPIMAGE || process.execPath,
   });
 }
 

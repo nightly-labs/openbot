@@ -96,7 +96,9 @@ export async function loadElectronUpdater(): Promise<UpdateAdapter | null> {
       if (!appImageUpdater) {
         const Updater = startingOutsideOwnMount(AppImageUpdaterClass);
         appImageUpdater = new Updater();
-        appImageUpdater.on("appimage-filename-updated", (path) => retargetAppImageLauncher(path, process.env));
+        appImageUpdater.on("appimage-filename-updated", (path) =>
+          Effect.runSync(retargetAppImageLauncher(path, process.env)),
+        );
       }
       return appImageUpdater;
     }

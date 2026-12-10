@@ -1,7 +1,8 @@
-import { lstatSync, realpathSync, renameSync, rmSync, symlinkSync } from "node:fs";
+import { lstatSync, readlinkSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
+import { Effect } from "effect";
 
 const logger = createOpenBotLogger("linux-appimage-launcher");
 
@@ -20,7 +21,12 @@ export function pointLauncherAt(launcher: string, target: string): void {
   const staging = `${launcher}.${process.pid}.tmp`;
   rmSync(staging, { force: true });
   symlinkSync(target, staging);
-  renameSync(staging, launcher);
+  try {
+    renameSync(staging, launcher);
+  } catch (error) {
+    rmSync(staging, { force: true });
+    throw error;
+  }
 }
 
 export function launcherState(launcher: string): "missing" | "link" | "other" {
@@ -31,25 +37,16 @@ export function launcherState(launcher: string): "missing" | "link" | "other" {
   }
 }
 
-export function retargetAppImageLauncher(target: string, environment: NodeJS.ProcessEnv): void {
+export function retargetAppImageLauncher(target: string, environment: NodeJS.ProcessEnv): Effect.Effect<void> {
   const launcher = appImageLauncherPath(dataDirectoryOf(environment));
-  if (launcherState(launcher) !== "link") return;
-  try {
+  const updatedAppImage = environment.APPIMAGE?.trim();
+  return Effect.try(() => {
+    if (!updatedAppImage || launcherState(launcher) !== "link" || readlinkSync(launcher) !== updatedAppImage) return;
     pointLauncherAt(launcher, target);
     logger.info(`Pointed the launcher at ${launcher} to the updated AppImage.`);
-  } catch (error) {
-    logger.warn("Unable to point the launcher to the updated AppImage.", toLogValue(error));
-  }
-}
-
-export function appImageLauncherFor(environment: NodeJS.ProcessEnv): string | null {
-  const appImagePath = environment.APPIMAGE?.trim();
-  if (!appImagePath) return null;
-  const launcher = appImageLauncherPath(dataDirectoryOf(environment));
-  if (launcherState(launcher) !== "link") return null;
-  try {
-    return realpathSync(launcher) === realpathSync(appImagePath) ? launcher : null;
-  } catch {
-    return null;
-  }
+  }).pipe(
+    Effect.catch((failure) =>
+      Effect.sync(() => logger.warn("Unable to point the launcher to the updated AppImage.", toLogValue(failure))),
+    ),
+  );
 }

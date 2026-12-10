@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -18,8 +18,6 @@ if (process.platform !== "linux") {
 const childRoot = process.env[CHILD_ROOT];
 if (childRoot === undefined) {
   const root = await mkdtemp(join(tmpdir(), "openbot-launcher-e2e-"));
-  const emptyPath = join(root, "no-tools");
-  mkdirSync(emptyPath, { recursive: true });
   const child = spawnSync(process.execPath, [import.meta.path], {
     stdio: "inherit",
     env: {
@@ -27,7 +25,7 @@ if (childRoot === undefined) {
       HOME: root,
       XDG_CONFIG_HOME: join(root, "config"),
       XDG_DATA_HOME: join(root, "share"),
-      PATH: emptyPath,
+      PATH: "/usr/bin:/bin",
     },
   });
   await rm(root, { recursive: true, force: true });
@@ -39,23 +37,41 @@ plugin({
   setup(build) {
     build.module("electron", () => ({
       loader: "object",
-      exports: { nativeImage: { createFromPath: () => ({ isEmpty: () => true }) } },
+      exports: {
+        nativeImage: { createFromPath: () => ({ isEmpty: () => true }) },
+        app: {
+          getVersion: () => "1.0.0",
+          getName: () => "OpenBot",
+          isPackaged: true,
+          getAppPath: () => process.env[CHILD_ROOT],
+          getPath: () => process.env[CHILD_ROOT],
+          whenReady: () => Promise.resolve(),
+          on: () => undefined,
+          once: () => undefined,
+          quit: () => undefined,
+          relaunch: () => undefined,
+        },
+        autoUpdater: { emit: () => true },
+      },
     }));
   },
 });
 
 const { installLinuxDesktopEntry } = await import("../src/main/linux-desktop-entry");
-const { appImageLauncherFor, retargetAppImageLauncher } = await import("../src/main/linux-appimage-launcher");
+const { retargetAppImageLauncher } = await import("../src/main/linux-appimage-launcher");
+const { loadElectronUpdater } = await import("../src/main/update-service");
 
 const root = childRoot;
 const dataDirectory = join(root, "share");
 const applications = join(root, "Applications");
+const downloads = join(root, "updater-cache");
 const entryPath = join(dataDirectory, "applications", "openbot.desktop");
 const launcher = join(dataDirectory, "openbot", "OpenBot.AppImage");
 mkdirSync(applications, { recursive: true });
+mkdirSync(downloads, { recursive: true });
 
-function fakeAppImage(version: string): string {
-  const path = join(applications, `OpenBot-${version}-x86_64.AppImage`);
+function fakeAppImage(folder: string, version: string): string {
+  const path = join(folder, `OpenBot-${version}-x86_64.AppImage`);
   writeFileSync(path, `#!/bin/sh\necho ${version}\n`);
   chmodSync(path, 0o755);
   return path;
@@ -91,15 +107,30 @@ function launch(program: string): string {
   return result.stdout.trim();
 }
 
-const first = fakeAppImage("1.0.0");
+async function installUpdateWithTheRealUpdater(running: string, download: string): Promise<void> {
+  process.env.APPIMAGE = running;
+  const updater = await loadElectronUpdater();
+  assert.ok(updater, "electron-updater did not load.");
+  Object.defineProperty(updater, "downloadedUpdateHelper", {
+    value: { file: download, downloadedFileInfo: { isAdminRightsRequired: false } },
+    configurable: true,
+  });
+  updater.quitAndInstall(true, false);
+}
+
+const first = fakeAppImage(applications, "1.0.0");
 const firstEntry = await install(first);
 assert.equal(execProgram(firstEntry), launcher);
 assert.equal(launch(execProgram(firstEntry)), "1.0.0");
-assert.equal(appImageLauncherFor(environmentFor(first)), launcher);
 
-unlinkSync(first);
-const second = fakeAppImage("2.0.0");
-retargetAppImageLauncher(second, environmentFor(first));
+const otherCopy = join(root, "other-copy.AppImage");
+Effect.runSync(retargetAppImageLauncher(otherCopy, environmentFor(join(root, "OpenBot-9.9.9-x86_64.AppImage"))));
+assert.equal(launch(execProgram(firstEntry)), "1.0.0");
+
+await installUpdateWithTheRealUpdater(first, fakeAppImage(downloads, "2.0.0"));
+const second = join(applications, "OpenBot-2.0.0-x86_64.AppImage");
+assert.equal(existsSync(first), false);
+assert.equal(existsSync(second), true);
 const launchedAfterUpdate = launch(execProgram(firstEntry));
 assert.equal(launchedAfterUpdate, "2.0.0");
 
@@ -112,13 +143,13 @@ writeFileSync(launcher, "not a link\n");
 const fallbackEntry = await install(second);
 assert.equal(execProgram(fallbackEntry), second);
 assert.equal(readFileSync(launcher, "utf8"), "not a link\n");
-assert.equal(appImageLauncherFor(environmentFor(second)), null);
 
 mkdirSync(OUT, { recursive: true });
 const report = {
   launcher,
   execBeforeUpdate: execProgram(firstEntry),
   execAfterRestart: execProgram(secondEntry),
+  oldAppImageRemovedByUpdater: !existsSync(first),
   launchedAfterUpdate,
   entryUnchangedAcrossUpdate: secondEntry === firstEntry,
   fallbackExecWhenLauncherIsNotALink: execProgram(fallbackEntry),
