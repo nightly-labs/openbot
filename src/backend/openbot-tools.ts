@@ -78,6 +78,7 @@ import {
   LIST_WAITS_TOOL,
   listWaitsToolSchema,
 } from "./agent-waits/agent-waits";
+import { channelHistoryScopeSchema } from "./channel-history-scope";
 import { CHANNEL_TOOL_DEFINITIONS } from "./channel-tools";
 import { MESSAGING_TOOL_DEFINITIONS } from "./messaging/messaging-tools";
 import { ROUTINE_FLOW_TOOL_DEFINITIONS } from "./routine-flows/routine-flow-tools";
@@ -321,6 +322,11 @@ export const sendToChannelToolSchema = z.strictObject({
   text: z.string().trim().min(1).max(INPUT_LIMITS.messageText),
   recipientAgentIds: z.array(z.string().min(1).max(INPUT_LIMITS.identifier)).max(INPUT_LIMITS.hostAgents).optional(),
   paths: z.array(z.string().min(1).max(INPUT_LIMITS.path)).max(INPUT_LIMITS.attachments).optional(),
+  historyScope: channelHistoryScopeSchema
+    .describe(
+      "Limit the earlier channel messages that the members get with this request, and that they can read with channel_history in it, to a time window and to some runs. Messages of this request stay visible.",
+    )
+    .optional(),
 });
 
 export const MARKETPLACE_APP_IDS: readonly string[] = [
@@ -488,7 +494,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "send_to_channel",
     description:
-      "Post a request into a channel when the user gives it work. Members do not see this conversation: write the whole brief. paths attaches local files. recipientAgentIds names members; without it, the lead chooses. Results come back here. In a channel task, use channel_assign or channel_transfer.",
+      "Post a request into a channel when the user gives it work. Members do not see this conversation: write the whole brief. paths attaches local files. recipientAgentIds names members; without it, the lead chooses. historyScope limits the earlier channel messages that the members get, such as a UTC day for an audit. Results come back here. In a channel task, use channel_assign or channel_transfer.",
     shape: sendToChannelToolSchema.shape,
   },
   {
