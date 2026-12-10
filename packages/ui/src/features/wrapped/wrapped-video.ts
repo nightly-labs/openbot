@@ -1,3 +1,5 @@
+import { type Mp4Sample, writeMp4 } from "./wrapped-mp4";
+
 export interface WrappedVideoText {
   kicker: string;
   messagesLabel: string;
@@ -37,6 +39,11 @@ interface Scene {
   end: number;
 }
 
+interface RecordOptions {
+  onProgress: (progress: number) => void;
+  signal: AbortSignal;
+}
+
 const WIDTH = 1080;
 const HEIGHT = 1920;
 const CENTER = WIDTH / 2;
@@ -44,6 +51,10 @@ const TEXT_WIDTH = 900;
 const FRAMES_PER_SECOND = 30;
 const BITS_PER_SECOND = 10_000_000;
 const DURATION = 15;
+const FRAME_COUNT = DURATION * FRAMES_PER_SECOND;
+const KEY_FRAME_INTERVAL = FRAMES_PER_SECOND * 2;
+const ENCODER_QUEUE = 2;
+const ENCODER_CODECS = ["avc1.640028", "avc1.4d0028", "avc1.420028"];
 const FADE_IN = 0.45;
 const FADE_OUT = 0.35;
 
@@ -334,11 +345,102 @@ function drawWrappedVideoFrame(context: CanvasRenderingContext2D, input: Wrapped
   context.restore();
 }
 
-export function recordWrappedVideo(
+async function supportedEncoderConfig(): Promise<VideoEncoderConfig | null> {
+  if (typeof VideoEncoder === "undefined" || typeof VideoFrame === "undefined") return null;
+  for (const codec of ENCODER_CODECS) {
+    const config: VideoEncoderConfig = {
+      codec,
+      width: WIDTH,
+      height: HEIGHT,
+      bitrate: BITS_PER_SECOND,
+      framerate: FRAMES_PER_SECOND,
+      avc: { format: "avc" },
+    };
+    const support = await VideoEncoder.isConfigSupported(config).catch(() => null);
+    if (support?.supported) return config;
+  }
+  return null;
+}
+
+function copyBytes(source: AllowSharedBufferSource): Uint8Array<ArrayBuffer> {
+  if (ArrayBuffer.isView(source)) return new Uint8Array(source.buffer, source.byteOffset, source.byteLength).slice();
+  return new Uint8Array(source).slice();
+}
+
+async function encodeWrappedVideo(input: WrappedVideoInput, options: RecordOptions): Promise<Blob | null> {
+  const config = await supportedEncoderConfig();
+  if (!config) return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = WIDTH;
+  canvas.height = HEIGHT;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  const samples: Mp4Sample[] = [];
+  let decoderConfig: Uint8Array<ArrayBuffer> | null = null;
+  let lastTimestamp = -1;
+  let failure: unknown = null;
+  let wake = () => {};
+  const encoder = new VideoEncoder({
+    output: (chunk, metadata) => {
+      const description = metadata?.decoderConfig?.description;
+      if (description && !decoderConfig) decoderConfig = copyBytes(description);
+      if (chunk.timestamp <= lastTimestamp) failure ??= new Error("Video frames are out of order");
+      lastTimestamp = chunk.timestamp;
+      const data = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(data);
+      samples.push({ data, key: chunk.type === "key" });
+    },
+    error: (error) => {
+      failure ??= error;
+      wake();
+    },
+  });
+  encoder.addEventListener("dequeue", () => wake());
+  options.signal.addEventListener("abort", () => wake(), { once: true });
+  try {
+    encoder.configure(config);
+    for (let frame = 0; frame < FRAME_COUNT; frame++) {
+      options.signal.throwIfAborted();
+      if (failure) throw failure;
+      drawWrappedVideoFrame(context, input, frame / FRAMES_PER_SECOND);
+      const videoFrame = new VideoFrame(canvas, {
+        timestamp: Math.round((frame * 1_000_000) / FRAMES_PER_SECOND),
+        duration: Math.round(1_000_000 / FRAMES_PER_SECOND),
+      });
+      encoder.encode(videoFrame, { keyFrame: frame % KEY_FRAME_INTERVAL === 0 });
+      videoFrame.close();
+      options.onProgress((frame + 1) / FRAME_COUNT);
+      while (encoder.state === "configured" && encoder.encodeQueueSize > ENCODER_QUEUE && !options.signal.aborted) {
+        await new Promise<void>((resolve) => {
+          wake = resolve;
+        });
+      }
+    }
+    await encoder.flush();
+    if (failure) throw failure;
+    if (!decoderConfig || samples.length !== FRAME_COUNT) throw new Error("Video encoding failed");
+    return writeMp4({ width: WIDTH, height: HEIGHT, framesPerSecond: FRAMES_PER_SECOND, decoderConfig, samples });
+  } finally {
+    if (encoder.state !== "closed") encoder.close();
+  }
+}
+
+export async function recordWrappedVideo(
   input: WrappedVideoInput,
   format: WrappedVideoFormat,
-  options: { onProgress: (progress: number) => void; signal: AbortSignal },
+  options: RecordOptions,
 ): Promise<Blob> {
+  if (format.extension === "mp4") {
+    const encoded = await encodeWrappedVideo(input, options).catch((error: unknown) => {
+      if (options.signal.aborted) throw error;
+      return null;
+    });
+    if (encoded) return encoded;
+  }
+  return recordInRealTime(input, format, options);
+}
+
+function recordInRealTime(input: WrappedVideoInput, format: WrappedVideoFormat, options: RecordOptions): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const canvas = document.createElement("canvas");
     canvas.width = WIDTH;
