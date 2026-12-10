@@ -846,7 +846,7 @@ export const messages = {
   "settings.voice.speech.speed.title": "Скорость",
   "settings.voice.speech.voice.title": "Голос",
   "settings.voice.speech.voice.description":
-    "OpenAI говорит этим голосом в следующем голосовом разговоре. Агент со своим голосом в «Голосовом разговоре» использует этот голос.",
+    "Действует со следующего голосового разговора. Агент со своим голосом сохраняет его.",
   "settings.voice.speech.voice.female": "Женский голос {number}",
   "settings.voice.speech.voice.male": "Мужской голос {number}",
   "settings.voice.speech.voice.listen": "Прослушать",

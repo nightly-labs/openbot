@@ -114,8 +114,7 @@ export const messages = {
   "agentSettings.voice.other": "Otras",
   "agentSettings.voice.liveFor": "Conversación por voz de {name}",
   "agentSettings.voice.spokenFor": "Respuestas habladas de {name}",
-  "agentSettings.voice.liveNote":
-    "Un cambio en Conversación por voz se aplica a la próxima conversación por voz, no a una que está abierta.",
+  "agentSettings.voice.liveNote": "Los cambios en Conversación por voz se aplican en la próxima conversación.",
   "agentSettings.voice.list.title": "Voces de los agentes",
   "agentSettings.voice.list.search": "Buscar agentes",
   "agentSettings.voice.list.distinct": "Dar a cada agente su propia voz",

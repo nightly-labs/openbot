@@ -792,8 +792,7 @@ export const messages = {
     "บทสนทนาด้วยเสียงกับเอเจนต์ใดก็ได้จะใช้เสียงสดของ OpenAI ผ่านการลงชื่อเข้าใช้ Codex ของเซิร์ฟเวอร์ เสียง คำขอ และคำตอบของเอเจนต์จะส่งไปยัง OpenAI",
   "settings.voice.speech.speed.title": "ความเร็ว",
   "settings.voice.speech.voice.title": "เสียง",
-  "settings.voice.speech.voice.description":
-    "OpenAI จะพูดด้วยเสียงนี้ในบทสนทนาด้วยเสียงครั้งถัดไป เอเจนต์ที่มีเสียงของตนเองใน บทสนทนาด้วยเสียง จะใช้เสียงนั้น",
+  "settings.voice.speech.voice.description": "มีผลในบทสนทนาด้วยเสียงครั้งถัดไป เอเจนต์ที่มีเสียงของตนเองจะใช้เสียงนั้นต่อ",
   "settings.voice.speech.voice.female": "เสียงผู้หญิง {number}",
   "settings.voice.speech.voice.male": "เสียงผู้ชาย {number}",
   "settings.voice.speech.voice.listen": "ฟัง",

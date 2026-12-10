@@ -835,7 +835,7 @@ export const messages = {
   "settings.voice.speech.speed.title": "Vitesse",
   "settings.voice.speech.voice.title": "Voix",
   "settings.voice.speech.voice.description":
-    "OpenAI parle avec cette voix lors de votre prochaine conversation vocale. Un agent qui a sa propre voix dans Conversation vocale utilise cette voix.",
+    "S’applique à votre prochaine conversation vocale. Un agent avec sa propre voix la garde.",
   "settings.voice.speech.voice.female": "Voix féminine {number}",
   "settings.voice.speech.voice.male": "Voix masculine {number}",
   "settings.voice.speech.voice.listen": "Écouter",

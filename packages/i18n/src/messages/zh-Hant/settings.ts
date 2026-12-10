@@ -765,8 +765,7 @@ export const messages = {
     "與任何智慧體的語音對話都會透過伺服器的 Codex 登入使用 OpenAI 即時語音。你的語音、你的請求和智慧體的回覆會發送給 OpenAI。",
   "settings.voice.speech.speed.title": "語速",
   "settings.voice.speech.voice.title": "聲音",
-  "settings.voice.speech.voice.description":
-    "OpenAI 會在你的下一次語音對話中使用此聲音。在「語音對話」中有自己聲音的智慧體會使用該聲音。",
+  "settings.voice.speech.voice.description": "從下一次語音對話開始生效。有自己聲音的智慧體保留其聲音。",
   "settings.voice.speech.voice.female": "女聲 {number}",
   "settings.voice.speech.voice.male": "男聲 {number}",
   "settings.voice.speech.voice.listen": "試聽",

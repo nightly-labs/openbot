@@ -827,7 +827,7 @@ export const messages = defineMessages("settings", {
   "settings.voice.speech.speed.title": "Speed",
   "settings.voice.speech.voice.title": "Voice",
   "settings.voice.speech.voice.description":
-    "OpenAI speaks with this voice in your next voice conversation. An agent that has its own voice in Voice conversation uses that voice.",
+    "Applies to your next voice conversation. An agent with its own voice keeps it.",
   "settings.voice.speech.voice.female": "Female voice {number}",
   "settings.voice.speech.voice.male": "Male voice {number}",
   "settings.voice.speech.voice.listen": "Listen",

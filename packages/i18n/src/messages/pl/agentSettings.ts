@@ -135,8 +135,7 @@ export const messages = {
   "agentSettings.voice.other": "Inne",
   "agentSettings.voice.liveFor": "Rozmowa głosowa: {name}",
   "agentSettings.voice.spokenFor": "Odpowiedzi czytane na głos: {name}",
-  "agentSettings.voice.liveNote":
-    "Zmiana w Rozmowie głosowej działa od następnej rozmowy głosowej, a nie w otwartej rozmowie.",
+  "agentSettings.voice.liveNote": "Zmiany w Rozmowie głosowej działają od następnej rozmowy.",
   "agentSettings.voice.list.title": "Głosy agentów",
   "agentSettings.voice.list.search": "Szukaj agentów",
   "agentSettings.voice.list.distinct": "Daj każdemu agentowi inny głos",

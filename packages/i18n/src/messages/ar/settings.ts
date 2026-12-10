@@ -842,8 +842,7 @@ export const messages = {
     "تستخدم المحادثات الصوتية مع أي وكيل الصوت المباشر من OpenAI بتسجيل دخول الخادم إلى Codex. يُرسَل صوتك وطلباتك وردود الوكيل إلى OpenAI.",
   "settings.voice.speech.speed.title": "السرعة",
   "settings.voice.speech.voice.title": "الصوت",
-  "settings.voice.speech.voice.description":
-    "تتحدث OpenAI بهذا الصوت في محادثتك الصوتية التالية. الوكيل الذي له صوت خاص في «المحادثة الصوتية» يستخدم ذلك الصوت.",
+  "settings.voice.speech.voice.description": "يُطبَّق في محادثتك الصوتية التالية. الوكيل الذي له صوت خاص يحتفظ به.",
   "settings.voice.speech.voice.female": "صوت أنثوي {number}",
   "settings.voice.speech.voice.male": "صوت ذكوري {number}",
   "settings.voice.speech.voice.listen": "استماع",

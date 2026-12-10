@@ -849,7 +849,7 @@ export const messages = {
   "settings.voice.speech.speed.title": "Szybkość",
   "settings.voice.speech.voice.title": "Głos",
   "settings.voice.speech.voice.description":
-    "OpenAI mówi tym głosem w następnej rozmowie głosowej. Agent z własnym głosem w Rozmowie głosowej używa tego głosu.",
+    "Działa od następnej rozmowy głosowej. Agent z własnym głosem go zachowuje.",
   "settings.voice.speech.voice.female": "Głos żeński {number}",
   "settings.voice.speech.voice.male": "Głos męski {number}",
   "settings.voice.speech.voice.listen": "Odsłuchaj",

@@ -802,7 +802,7 @@ export const messages = {
   "settings.voice.speech.speed.title": "속도",
   "settings.voice.speech.voice.title": "음성",
   "settings.voice.speech.voice.description":
-    "다음 음성 대화에서 OpenAI가 이 음성으로 말합니다. 음성 대화에 자기 음성이 있는 에이전트는 그 음성을 씁니다.",
+    "다음 음성 대화부터 적용됩니다. 자기 음성이 있는 에이전트는 그 음성을 유지합니다.",
   "settings.voice.speech.voice.female": "여성 음성 {number}",
   "settings.voice.speech.voice.male": "남성 음성 {number}",
   "settings.voice.speech.voice.listen": "듣기",

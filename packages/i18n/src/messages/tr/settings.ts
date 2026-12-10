@@ -819,7 +819,7 @@ export const messages = {
   "settings.voice.speech.speed.title": "Hız",
   "settings.voice.speech.voice.title": "Ses",
   "settings.voice.speech.voice.description":
-    "OpenAI bir sonraki sesli konuşmanızda bu sesle konuşur. Sesli konuşma ayarında kendi sesi olan bir ajan o sesi kullanır.",
+    "Bir sonraki sesli konuşmanızda geçerli olur. Kendi sesi olan bir ajan onu korur.",
   "settings.voice.speech.voice.female": "Kadın sesi {number}",
   "settings.voice.speech.voice.male": "Erkek sesi {number}",
   "settings.voice.speech.voice.listen": "Dinle",

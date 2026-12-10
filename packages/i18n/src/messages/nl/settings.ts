@@ -818,7 +818,7 @@ export const messages = {
   "settings.voice.speech.speed.title": "Snelheid",
   "settings.voice.speech.voice.title": "Stem",
   "settings.voice.speech.voice.description":
-    "OpenAI spreekt met deze stem in je volgende spraakgesprek. Een agent met een eigen stem bij Spraakgesprek gebruikt die stem.",
+    "Geldt vanaf je volgende spraakgesprek. Een agent met een eigen stem houdt die.",
   "settings.voice.speech.voice.female": "Vrouwenstem {number}",
   "settings.voice.speech.voice.male": "Mannenstem {number}",
   "settings.voice.speech.voice.listen": "Luisteren",
