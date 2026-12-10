@@ -1,6 +1,11 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import {
+  browserSignInCookieFitsHost,
+  isBrowserSignInCookieDomain,
+} from "@openbot/contracts/team-protocol/browser-sign-in-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { app } from "electron";
+import { getDomain } from "tldts";
 import { browserClientHints, browserHighEntropyClientHints, browserRequestUserAgent } from "./browser-identity";
 import { isPersistableBrowserUrl } from "./browser-state";
 
@@ -128,4 +133,11 @@ export function diagnosticUrl(value: string): string | undefined {
 export function withoutFragment(url: string): string {
   const fragment = url.indexOf("#");
   return fragment === -1 ? url : url.slice(0, fragment);
+}
+
+export function browserSignInCookieFitsSite(cookieDomain: string, host: string): boolean {
+  if (browserSignInCookieFitsHost(cookieDomain, host)) return true;
+  if (!isBrowserSignInCookieDomain(cookieDomain)) return false;
+  const site = getDomain(host, { allowPrivateDomains: true });
+  return site !== null && getDomain(cookieDomain.replace(/^\./u, ""), { allowPrivateDomains: true }) === site;
 }

@@ -374,7 +374,7 @@ interface BrowserTakeoverCardProps {
   onComplete?: (() => Promise<boolean>) | undefined;
   onCancel: () => Promise<boolean>;
   onSignInLocally?: (() => void) | undefined;
-  signInBlocked?: { server: string; signingIn: boolean } | undefined;
+  signInBlocked?: { server: string; signingIn: boolean; site?: string | undefined } | undefined;
   signInOnDesktop?: boolean | undefined;
   browserSecret?: {
     loadPreview?: (tabId: string) => Promise<BrowserPreview>;
@@ -439,7 +439,7 @@ function BrowserManualTakeoverCard(props: BrowserTakeoverCardProps) {
             : "prompt.browser.title.pending",
         { host },
       );
-    if (completed()) return t("browser.signIn.sent", { site: host, server: blocked.server });
+    if (completed()) return t("browser.signIn.sent", { site: blocked.site ?? host, server: blocked.server });
     if (cancelled()) return t("prompt.browser.signInBlocked.cancelledTitle", { host });
     return t("prompt.browser.signInBlocked.title", { host, server: blocked.server });
   };
@@ -449,7 +449,7 @@ function BrowserManualTakeoverCard(props: BrowserTakeoverCardProps) {
     if (cancelled()) return t(blocked ? "prompt.browser.signInBlocked.cancelledBody" : "prompt.browser.cancelledBody");
     if (blocked)
       return t("prompt.browser.signInBlocked.body", {
-        host: pageDetails().host,
+        host: blocked.site ?? pageDetails().host,
         server: blocked.server,
         name: props.agentName,
       });

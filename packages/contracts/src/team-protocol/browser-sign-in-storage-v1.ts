@@ -48,8 +48,10 @@ const importRequest: AdminDecoder = (input) => {
 };
 const importResponse = fields({ cookies: count, storage: count });
 
+export const BROWSER_SIGN_IN_STORAGE_IMPORT_CODEC: OptionalRouteCodec = adminRoute(importRequest, importResponse);
+
 export const BROWSER_SIGN_IN_STORAGE_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
-  [BROWSER_SIGN_IN_STORAGE_ROUTES.import, adminRoute(importRequest, importResponse)],
+  [BROWSER_SIGN_IN_STORAGE_ROUTES.import, BROWSER_SIGN_IN_STORAGE_IMPORT_CODEC],
 ]);
 
 export type BrowserSignInStorage = { origin: string; entries: { name: string; value: string }[] };

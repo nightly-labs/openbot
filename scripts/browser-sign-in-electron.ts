@@ -160,7 +160,7 @@ async function main(): Promise<void> {
       ["other"],
       "No other-site cookie.",
     );
-    const collected = await runCauseEffect(signIns.collect());
+    const collected = await runCauseEffect(signIns.collect(false));
     assert.deepEqual(names(collected), ["js", "pref", "session"]);
     const byName = new Map(collected.map((cookie) => [cookie.name, cookie]));
     assert.equal(byName.get("session")?.domain, "127.0.0.1", "A host-only cookie got a domain.");
@@ -182,7 +182,7 @@ async function main(): Promise<void> {
     signInWindow.close();
     await windowClosed;
     await opened;
-    assert.deepEqual(names(await runCauseEffect(signIns.collect())), ["js", "pref", "session"]);
+    assert.deepEqual(names(await runCauseEffect(signIns.collect(false))), ["js", "pref", "session"]);
     assert.deepEqual(await runCauseEffect(signIns.collectStorage()), storage, "A closed window lost the storage.");
     const reopenedCreated = nextWindow();
     const reopened = runCauseEffect(signIns.open(target, `${origin}/home`));
@@ -245,7 +245,7 @@ async function main(): Promise<void> {
     assert.equal(reopenedWindow.isDestroyed(), true);
     assert.equal(signIns.target(), null);
     assert.deepEqual(await signInSession.cookies.get({}).then(names), []);
-    assert.deepEqual(await runCauseEffect(signIns.collect()), []);
+    assert.deepEqual(await runCauseEffect(signIns.collect(false)), []);
     recordCases("discard-closes-window", "discard-clears-session");
 
     const firstCreated = nextWindow();
@@ -293,9 +293,51 @@ async function main(): Promise<void> {
     await waitClosed;
     await waitOpened;
     assert.equal(waitEnded, true);
-    assert.deepEqual(names(await runCauseEffect(signIns.collect())), ["session", "step"]);
+    assert.deepEqual(names(await runCauseEffect(signIns.collect(false))), ["session", "step"]);
     await runCauseEffect(signIns.discard());
     recordCases("close-ends-wait", "close-keeps-session-for-done");
+
+    const siteOrigin = `http://account.shop.localhost:${address.port}`;
+    const siteTab = await runCauseEffect(host.open(`${siteOrigin}/home`, "site-thread", "fixture-agent"));
+    const siteCreated = nextWindow();
+    const siteOpened = runCauseEffect(signIns.open({ ...target, tabId: siteTab.id }, `${siteOrigin}/home`));
+    const siteWindow = await siteCreated;
+    const siteSession = siteWindow.webContents.session;
+    await siteSession.cookies.set({
+      url: `http://manager.shop.localhost:${address.port}/`,
+      name: "manager",
+      value: "fixture",
+    });
+    await siteSession.cookies.set({
+      url: `http://other.localhost:${address.port}/`,
+      name: "elsewhere",
+      value: "fixture",
+    });
+    assert.deepEqual(names(await runCauseEffect(signIns.collect(false))), []);
+    const siteCookies = await runCauseEffect(signIns.collect(true));
+    assert.deepEqual(names(siteCookies), ["manager"]);
+    assert.equal(siteCookies[0]?.domain, "manager.shop.localhost", "The sibling cookie got a domain.");
+    recordCases("collect-host-scope-drops-sibling", "collect-site-scope-keeps-sibling-only");
+    assert.deepEqual(await runCauseEffect(host.importSignIn(siteTab.id, siteCookies)), none);
+    const malformed = { ...foreign, name: "malformed", domain: "manager.shop.localhost/x" };
+    assert.deepEqual(await runCauseEffect(host.importSignIn(siteTab.id, [malformed], null, true)), none);
+    const elsewhere = { ...foreign, name: "elsewhere", domain: "other.localhost" };
+    assert.deepEqual(await runCauseEffect(host.importSignIn(siteTab.id, [elsewhere], null, true)), none);
+    assert.deepEqual(await runCauseEffect(host.importSignIn(siteTab.id, siteCookies, null, true)), {
+      cookies: 1,
+      storage: 0,
+    });
+    assert.deepEqual(await tabContents.session.cookies.get({ name: "manager" }).then(names), ["manager"]);
+    assert.deepEqual(await tabContents.session.cookies.get({ name: "elsewhere" }).then(names), []);
+    await runCauseEffect(signIns.discard());
+    await siteOpened;
+    await runCauseEffect(host.close(siteTab.id));
+    recordCases(
+      "import-host-scope-refuses-sibling",
+      "import-site-scope-refuses-other-site",
+      "import-site-scope-refuses-malformed-domain",
+      "import-site-scope-sets-sibling",
+    );
 
     const report = {
       status: "passed",
