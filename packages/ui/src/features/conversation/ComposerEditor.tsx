@@ -46,6 +46,7 @@ import {
   insertPlainText,
   isEditCommandRunning,
   mentionTokenAtCaretBoundary,
+  moveRangeOutOfText,
   placeCaretAtChildOffset,
   placeCaretAtEnd,
   placeSerializedCaret,
@@ -803,12 +804,13 @@ export function ComposerEditor(props: ComposerEditorProps) {
     const offset = savedCaret !== null && savedCaret <= value.length ? savedCaret : value.length;
     const range = rangeFromTextOffsets(editor, offset, offset);
     if (!range) return;
+    moveRangeOutOfText(range);
     const trailingSpace = document.createTextNode(" ");
     range.insertNode(trailingSpace);
     range.insertNode(createQuoteToken(messageId, text));
     const beforeCaret = value.slice(0, offset);
     if (beforeCaret && !/\s$/u.test(beforeCaret)) range.insertNode(document.createTextNode(" "));
-    range.setStartAfter(trailingSpace);
+    range.setStart(trailingSpace, trailingSpace.length);
     range.collapse(true);
     const selection = window.getSelection();
     selection?.removeAllRanges();
