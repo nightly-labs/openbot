@@ -38,6 +38,7 @@ export const messages = {
   "mobile.app.route.routine": "自動化任務",
   "mobile.app.route.threads": "討論串",
   "mobile.app.route.usage": "用量",
+  "mobile.app.route.remoteDesktop": "控制電腦",
   "mobile.app.route.marketplace": "市場",
   "mobile.app.route.library": "檔案庫",
   "mobile.app.route.dashboard": "儀表板",
