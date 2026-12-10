@@ -90,7 +90,8 @@ export type WebHostNotice = Extract<
       | "error"
       | "agent-input-resolved"
       | "browser-takeover-resolved"
-      | "runtime-snapshot";
+      | "runtime-snapshot"
+      | "usage-limit-reached";
   }
 >;
 
@@ -99,7 +100,8 @@ function isWebHostNotice(event: AgentEvent | TeamRealtimeEvent): event is WebHos
     agentEventCanNotify(event) ||
     event.type === "agent-input-resolved" ||
     event.type === "browser-takeover-resolved" ||
-    event.type === "runtime-snapshot"
+    event.type === "runtime-snapshot" ||
+    event.type === "usage-limit-reached"
   );
 }
 

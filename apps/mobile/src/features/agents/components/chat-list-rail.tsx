@@ -14,9 +14,9 @@ import { agentOpenHref, useAgentOpenThread } from "@/features/agents/components/
 import { ChannelAvatar } from "@/features/channels/components/channel-avatar";
 import {
   agentListWaitReason,
-  useAgentListActivity,
   useAgentListUnreadCount,
   useAgentListUnreadThreadCount,
+  useAgentRowActivity,
 } from "@/features/workspace/components/use-agent-activity";
 import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-context";
 import { agentActivityMood } from "@/features/workspace/model/agent-activity";
@@ -87,7 +87,7 @@ const RailAgent = memo(function RailAgent({ agent }: { agent: MobileAgent }) {
   const unreadThreads = useAgentListUnreadThreadCount(agent.id);
   const unreadTotal = unreadCount + unreadThreads;
   const openLabel = t("mobile.agent.list.open", { name: agent.name });
-  const activity = useAgentListActivity(agent.id);
+  const activity = useAgentRowActivity(agent.id);
   const waitReason = agentListWaitReason(activity);
   const mood = agentActivityMood(activity);
   const { taskId: openThreadTaskId, unreadInThreads } = useAgentOpenThread(agent, activity, unreadCount, unreadThreads);
@@ -217,6 +217,7 @@ export function ChatListRail({
         data={entries}
         keyExtractor={railEntryKey}
         renderItem={renderItem}
+        strictMode
         initialNumToRender={RAIL_BATCH}
         maxToRenderPerBatch={RAIL_BATCH}
         windowSize={RAIL_WINDOW_SIZE}

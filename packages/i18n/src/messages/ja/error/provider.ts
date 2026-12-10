@@ -280,6 +280,8 @@ export const messages = {
     "OpenCode Go がリクエストを拒否しました。新しい API キーでは解決しません。OpenCode Go のプランが有効でないか、OpenCode Go がお使いのネットワークをブロックしている可能性があります。一部のサービスは VPN、プロキシ、または一部の国をブロックします。OpenCode Console でプランが有効か確認するか、VPN をオフにしてから、もう一度お試しください。別のモデルを選ぶこともできます。",
   "error.provider.opencodeServiceFailure":
     "OpenCode のローカルサービスが失敗したため、このターンを完了できませんでした。もう一度お試しください。エラーが続く場合は、設定で OpenCode を再接続してください。",
+  "error.provider.opencodeStorageFailure":
+    "OpenCode がこのターンを自身のストレージに保存できなかったため、ターンが停止しました。メッセージをもう一度送信してください。頻繁に起きる場合は、同時に動かす OpenCode エージェントを減らし、ディスクに空き容量があることを確認してください。",
   "error.provider.opencodeEventTooLarge":
     "エージェントが OpenCode には大きすぎるファイルを開いたため、OpenCode が停止しました。このため、すべての OpenCode エージェントの作業が同時に止まりました。メッセージをもう一度送信してください。約 7 MB を超えるファイルを開かないようエージェントに伝えてください。",
   "error.provider.opencodeStillStarting":
@@ -354,6 +356,10 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} が回答なしでターンを終了しました。チャンネルで「続行」をクリックするとタスクをもう一度実行し、「再割り当て」をクリックすると別のメンバーに渡します。",
   "error.provider.acpProcessStopped": "{provider} が回答する前に停止しました。メッセージをもう一度送信してください。",
+  "error.provider.lowMemoryStopped":
+    "このサーバーのメモリーが不足している間に {provider} が停止しました。同時に動かすエージェントを減らしてから、メッセージをもう一度送信してください。",
+  "error.provider.lowMemoryStoppedHosted":
+    "このサーバーのメモリーが不足している間に {provider} が停止しました。同時に動かすエージェントを減らしてから、メッセージをもう一度送信してください。より大きいプランにすると、サーバーのメモリーが増えます。",
   "error.provider.chatgptPageFailed": "OpenBot は ChatGPT の接続ページを開けませんでした。",
   "error.provider.noneReady": "準備ができているエージェントのプロバイダーがありません。",
   "error.provider.claudeTurnActive": "コンテキストを更新する前に、実行中の Claude のターンが終わるまでお待ちください。",
@@ -531,6 +537,8 @@ export const messages = {
     "Muse が MCP サーバーを起動できず、このセッションで MCP をブロックしました。OpenBot はチャット履歴を引き継いだ新しい Muse セッションを開始しました。もう一度お試しください。エラーが続く場合は、このエージェントの Computer Use または失敗した MCP サーバーをオフにしてください。",
   "error.provider.claudeSessionMissing":
     "Claude Code はこのチャットの保存済みセッションを見つけられませんでした。OpenBot はチャット履歴を引き継いだ新しい Claude Code セッションを開始しました。もう一度お試しください。",
+  "error.provider.claudeMcpHistoryRefused":
+    "モデルはこのチャットの以前のツール呼び出しを読み取れませんでした。OpenBot はチャット履歴を引き継いだ新しい Claude Code セッションを開始しました。もう一度お試しください。エラーが続く場合は、別のモデルを選択してください。",
   "error.provider.opencodeSessionMissing":
     "OpenCode はこのチャットの保存済みセッションを見つけられませんでした。OpenBot はチャット履歴を引き継いだ新しい OpenCode セッションを開始しました。もう一度お試しください。",
   "error.provider.sessionTurnLimit":

@@ -4308,9 +4308,10 @@ function claudeRateLimits(value: unknown, model: string | null): AccountRateLimi
   }
   const rateLimits = value.rate_limits;
   const primary = claudeUsageWindow(rateLimits.five_hour, 300);
-  const secondary = claudeBlockingWindow(
-    claudeWeeklyKeys(model).map((key) => claudeUsageWindow(rateLimits[key], CLAUDE_WEEK_MINS)),
-  );
+  const secondary = claudeBlockingWindow([
+    ...claudeWeeklyKeys(model).map((key) => claudeUsageWindow(rateLimits[key], CLAUDE_WEEK_MINS)),
+    ...claudeModelScopedWindows(rateLimits.model_scoped, model),
+  ]);
   if (!primary && !secondary) return { rateLimits: null, rateLimitsByLimitId: null };
   return {
     rateLimits: { limitId: "claude", primary, secondary },
@@ -4323,6 +4324,25 @@ const CLAUDE_WEEK_MINS = 10_080;
 function claudeWeeklyKeys(model: string | null): string[] {
   const name = model?.toLowerCase() ?? "";
   return name.includes("sonnet") ? ["seven_day_sonnet", "seven_day"] : ["seven_day"];
+}
+
+function claudeModelScopedWindows(value: unknown, model: string | null): ClaudeUsageWindow[] {
+  const modelWords = claudeNameWords(model ?? "");
+  if (!Array.isArray(value) || modelWords.length === 0) return [];
+  return value.flatMap((bucket) => {
+    if (!isDynamicRecord(bucket) || !isString(bucket.display_name)) return [];
+    const bucketWords = claudeNameWords(bucket.display_name);
+    if (bucketWords.length === 0 || !bucketWords.every((word) => modelWords.includes(word))) return [];
+    const window = claudeUsageWindow(bucket, CLAUDE_WEEK_MINS);
+    return window ? [window] : [];
+  });
+}
+
+function claudeNameWords(name: string): string[] {
+  return name
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length > 0 && word !== "claude");
 }
 
 type ClaudeUsageWindow = AccountRateLimitWindowResult & { usedPercent: number; resetsAt: number | null };

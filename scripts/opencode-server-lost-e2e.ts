@@ -2,12 +2,16 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
+import { AGENT_PROVIDERS, COMPUTER_USE_MCP_SERVER_ID, COMPUTER_USE_MCP_SERVER_NAME } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { completeLines } from "./complete-lines";
 
-const OUT = resolve(import.meta.dirname, "../.openbot-build/opencode-server-lost-e2e");
+const COMPUTER_USE = process.argv.includes("--computer-use");
+const OUT = resolve(
+  import.meta.dirname,
+  `../.openbot-build/opencode-server-lost-e2e${COMPUTER_USE ? "-computer-use" : ""}`,
+);
 const root = await mkdtemp(join(tmpdir(), "openbot-opencode-server-lost-"));
 const userData = join(root, "user-data");
 const home = join(root, "home");
@@ -25,6 +29,7 @@ const { AgentStore } = await import("../src/backend/agent-store");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
+const { NO_PROVIDER_CREDENTIALS } = await import("../src/backend/provider-drivers");
 
 const FAKE_OPENCODE = `#!/usr/bin/env node
 const fs = require("node:fs");
@@ -39,7 +44,7 @@ const chunk = (sessionId, text) => write({ method: "session/update", params: { s
 function handle(message) {
   const params = message.params ?? {};
   const text = (params.prompt ?? []).map((part) => part.text ?? "").join(" ");
-  log({ method: message.method ?? null, sessionId: params.sessionId ?? null, text: text.slice(-300) });
+  log({ method: message.method ?? null, sessionId: params.sessionId ?? null, text: text.slice(-300), mcpServers: (params.mcpServers ?? []).map((server) => server.name) });
   if (message.id === undefined) return;
   if (message.method === "initialize")
     return write({ id: message.id, result: { protocolVersion: 1, authMethods: [], agentCapabilities: { loadSession: true, sessionCapabilities: { list: {}, resume: {} } } } });
@@ -83,10 +88,12 @@ interface ProtocolLine {
   method?: string | null;
   sessionId?: string | null;
   text?: string;
+  mcpServers?: string[];
 }
 
 interface Report {
   passed: boolean;
+  computerUseOwnProcess?: boolean;
   lostPid?: number;
   restartedPid?: number;
   continuationPrompt?: string | null;
@@ -147,6 +154,28 @@ const agents = new AgentService({
   mailbox,
   browser,
   preferredProvider: "opencode",
+  ...(COMPUTER_USE
+    ? {
+        credentials: {
+          ...NO_PROVIDER_CREDENTIALS,
+          mcpServers: () => [
+            {
+              id: COMPUTER_USE_MCP_SERVER_ID,
+              name: COMPUTER_USE_MCP_SERVER_NAME,
+              transport: "stdio" as const,
+              enabled: true,
+              command: process.execPath,
+              args: [resolve(import.meta.dirname, "provider-fakes/stdio-mcp-server.ts")],
+              env: [],
+              envPassthrough: [],
+              workingDirectory: "",
+              url: "",
+              headers: [],
+            },
+          ],
+        },
+      }
+    : {}),
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "opencode"),
 });
 
@@ -184,17 +213,18 @@ try {
     protocol().find((line) => line.start && line.pid !== lost.pid && line.pid !== firstPid),
   );
   report.restartedPid = restarted.pid;
+  const continuing = (line: ProtocolLine) =>
+    line.method === "session/prompt" && line.pid !== lost.pid && line.pid !== firstPid;
   await waitFor(
     "the second message to settle",
     () =>
       idle(agent.id) &&
-      (protocol().some((line) => line.pid === restarted.pid && line.method === "session/prompt") ||
+      (protocol().some(continuing) ||
         agents.listQueue(agent.id).deliveries.some((delivery) => delivery.status === "failed")),
     30_000,
   );
   await waitFor("the agent to be idle", () => idle(agent.id), 30_000);
-  report.continuationPrompt =
-    protocol().find((line) => line.pid === restarted.pid && line.method === "session/prompt")?.text ?? null;
+  report.continuationPrompt = protocol().find(continuing)?.text ?? null;
   const second = agents.listQueue(agent.id).deliveries.find((delivery) => delivery.text === "Second message.");
   report.secondDelivery = second ? { status: second.status, error: second.error ?? null } : null;
 
@@ -214,7 +244,15 @@ try {
     shownError: errors.slice(errorsBefore).find((message) => message.includes("OpenCode")) ?? null,
     startsAfter: protocol().filter((line) => line.start).length - starts,
   };
+  const firstStart = protocol().find((line) => line.start)?.pid;
+  report.computerUseOwnProcess = protocol().some(
+    (line) =>
+      line.pid === lost.pid &&
+      line.pid !== firstStart &&
+      line.mcpServers?.includes(COMPUTER_USE_MCP_SERVER_NAME) === true,
+  );
   report.passed =
+    report.computerUseOwnProcess === COMPUTER_USE &&
     report.continuationPrompt !== null &&
     report.secondDelivery?.status === "completed" &&
     report.thirdDelivery.startsAfter === 0 &&

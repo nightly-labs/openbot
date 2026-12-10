@@ -99,6 +99,24 @@ function unreadKey(snapshot: AgentTasksSnapshot): string {
   return snapshot.tasks.map((task) => `${task.id}:${task.state}:${task.outcome}:${task.updatedAt}`).join("|");
 }
 
+const THREAD_UNREAD_REFRESH_MS = 1_500;
+const threadUnreadRefreshes = new Map<string, ReturnType<typeof setTimeout>>();
+
+export function refreshThreadUnread(queryClient: QueryClient, scope: QueryScope, serverId: string): void {
+  const queryKey = queryKeys.agentThreadUnread(scope, serverId);
+  const id = JSON.stringify(queryKey);
+  if (threadUnreadRefreshes.has(id)) return;
+  const refresh = () => {
+    if (queryClient.isFetching({ queryKey, exact: true }) > 0) {
+      threadUnreadRefreshes.set(id, setTimeout(refresh, THREAD_UNREAD_REFRESH_MS));
+      return;
+    }
+    threadUnreadRefreshes.delete(id);
+    void queryClient.invalidateQueries({ queryKey, exact: true });
+  };
+  threadUnreadRefreshes.set(id, setTimeout(refresh, THREAD_UNREAD_REFRESH_MS));
+}
+
 export function applyTaskEvent(
   queryClient: QueryClient,
   scope: QueryScope,
@@ -107,6 +125,7 @@ export function applyTaskEvent(
 ): void {
   if (event.type === "agent-thread-reads-changed") {
     void queryClient.invalidateQueries({ queryKey: queryKeys.agentThreadReads(scope, serverId, event.agentId) });
+    refreshThreadUnread(queryClient, scope, serverId);
     void queryClient.invalidateQueries({ queryKey: queryKeys.attentionQueue(scope, serverId), exact: true });
     return;
   }
@@ -122,10 +141,12 @@ export function applyTaskEvent(
       void queryClient.invalidateQueries({ queryKey: queryKeys.attentionQueue(scope, serverId), exact: true });
     if (stored && event.snapshot.tasks.some((task) => !stored.tasks.some((entry) => entry.id === task.id)))
       void queryClient.invalidateQueries({ queryKey: key, exact: true });
-    if (!stored || unreadKey(stored) !== unreadKey(event.snapshot))
+    if (!stored || unreadKey(stored) !== unreadKey(event.snapshot)) {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.agentThreadReads(scope, serverId, event.snapshot.agentId),
       });
+      refreshThreadUnread(queryClient, scope, serverId);
+    }
   } else if (event.type === "agent-task-conversation") {
     if (pendingTaskDeltas.size) flushTaskDeltas();
     queryClient.setQueryData<ConversationSnapshot>(

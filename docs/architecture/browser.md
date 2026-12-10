@@ -144,8 +144,10 @@ When the system list has such a value, the main process sets `LANGUAGE` at `read
 first window, to the valid languages of the list, or to the app locale (`en_US`) when none is valid.
 A `C.UTF-8` server then gives pages `["en-US","en"]`. A list with only valid languages stays as it
 is. Child processes inherit the new `LANGUAGE`. Requests to `accounts.google.com`
-keep the `Electron/` token because Google rejects the account identifier step without it. This
-exception does not change the page identity or the identity sent to other sites.
+add an `OpenBot/<app version>` token: Google rejects the account identifier step with no added
+token, and it treats an `Electron/` token as an old browser and refuses the Gemini sign-in (#12477).
+`bun run test:browser --scenario=identity --google-live` checks both. This exception does not change
+the page identity or the identity sent to other sites.
 Electron provides native `navigator.userAgentData` but no client-hint request headers. On HTTPS and
 loopback HTTP, the host supplies the brand list, desktop flag, and platform hints. The brand list must
 be the same as `navigator.userAgentData.brands`, with the GREASE brand and its order (Chromium

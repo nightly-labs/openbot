@@ -417,7 +417,7 @@ only when the smoke passes for it:
 | `auth` | The server must |
 | --- | --- |
 | None | Answer `initialize` with no credential. |
-| `link` | Refuse `initialize` with a 401 and a `Bearer` challenge. Publish protected-resource metadata that names an authorization server. That server's metadata lists a `registration_endpoint` or sets `client_id_metadata_document_supported`, and lists `S256` in `code_challenge_methods_supported` and the `code` response type. Its endpoints use https and public addresses. |
+| `link` | Refuse `initialize` with a 401 and a `Bearer` challenge, or answer it with no credential and publish the protected-resource metadata at its well-known address (Affinity, Clerk and Outer do this: OpenBot reads that metadata before it signs in). Publish protected-resource metadata that names an authorization server. That server's metadata lists a `registration_endpoint` or sets `client_id_metadata_document_supported`, and lists `S256` in `code_challenge_methods_supported` and the `code` response type. Its endpoints use https and public addresses. |
 
 A `link` server with neither fails: each user would have to register a sign-in app first. Use a `key`
 flow for it, or leave it out. The smoke reads metadata only. It never registers a client and never
@@ -458,10 +458,39 @@ for these URLs. A Google server with no sign-in app that the user saved gets the
 client ID is public ([`google-token-broker.ts`](../../src/main/google-token-broker.ts)); the client
 secret is only in Signal. So the code exchange and the refresh go to Signal
 (`POST /v1/google/oauth/token`, with the host's remote ticket), which adds the secret and returns
-Google's answer. The tokens stay on the host, and the MCP traffic goes to Google directly. A host
-with no OpenBot account cannot use the OpenBot app; it can still save its own sign-in app. To add a
+Google's answer. The tokens stay on the host, and the MCP traffic goes to Google directly. Before
+the Google page opens, the host must have a registered host identity. A desktop that is signed in to
+an OpenBot account but was never published gets one then, through `host.register()`, as for
+webhooks. A host with no OpenBot account gets the "sign in to your OpenBot account" text and no
+Google page; it can still save its own sign-in app. To add a
 Google server, add its URL and scopes to `GOOGLE_MCP_SCOPES` and its scopes to the OAuth consent
 screen of the OpenBot Google Cloud project. `bun run test:mcp-google-broker` checks the sign-in.
+
+All accounts that use the OpenBot app share the daily quota of that project, and Google bills each
+call of the Scaled Tier. So [`google-mcp-usage.ts`](../../src/backend/google-mcp-usage.ts) gives each
+account with the OpenBot app a number of units a day for each Google server, counted on the host and
+reset at midnight Pacific time, as Google does. Gmail `search_threads` and `list_drafts` count 10,
+as at Google; other tools count 1. The sign-in proxy and `McpGateway.callTool` answer a call over
+the limit with a plain tool error, and do not send it to Google. They also replace Google's HTTP 429
+answer with a plain message and give back the units of that call (also of a call that fails before
+Google answers), also for an account with its own sign-in app, which has no OpenBot
+limit. `bun run test:mcp-google-usage-limit` checks it.
+
+The limit comes from the account service, so the user cannot change it on the host. When it issues a
+host ticket, the account service reads the server plan and puts `googleMcpDailyUnits` in the ticket
+when that plan has a limit other than `GOOGLE_MCP_FREE_DAILY_UNITS` (500). The units of each plan
+are in `GOOGLE_MCP_PLAN_DAILY_UNITS` (`packages/contracts/src/billing.ts`); all plans have 500 now,
+so the account service does not read the plan, and no screen shows the limit. Each token request
+of the host sends `usage`: a 32-character SHA-256 prefix of the account key (never the address), the
+Pacific day and the units used. Signal keeps the highest count of each host and account for the
+day, in memory, and answers with the `OpenBot-Google-Daily-Units` and `OpenBot-Google-Units-Today`
+headers. The host takes the limit from the first header and keeps the higher of the two counts, so a
+restart of the host gets the count back at its next token request (at the latest when the access
+token ends, within an hour). Signal refuses a token request with `429 daily_limit` only when a count
+that is already at or over the limit grows, which an unchanged host never sends. So a user at the
+limit keeps the sign-in, also when a lower plan limit comes after more use on that day. A Signal that does not know `usage` refuses it as `invalid_request`; the host then sends the
+request again without it. A plan change takes effect with the next host ticket (3 minutes) and the
+next token request. `bun run test:mcp-google-broker` checks this with a real Signal.
 
 A server that does not register OpenBot by itself needs a **sign-in app**: an OAuth app that the
 admin registers with the provider. The user enters its client ID in the "Sign-in app" section of the

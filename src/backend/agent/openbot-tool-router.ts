@@ -2335,6 +2335,7 @@ export class OpenBotToolRouter {
         text: args.text,
         recipientAgentIds: args.recipientAgentIds ?? [],
         sourcePaths: args.paths ?? [],
+        ...(args.historyScope ? { historyScope: args.historyScope } : {}),
       });
       return openBotToolResult({
         status: "posted",

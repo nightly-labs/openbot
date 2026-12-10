@@ -39,7 +39,7 @@ export const messages = {
   "update.scheduled.cancelFailed": "Nie udało się anulować aktualizacji.",
   "update.idleRestart.relaunchTitle": "OpenBot uruchomi się ponownie, gdy agenci będą bezczynni",
   "update.idleRestart.updateTitle": "OpenBot zainstaluje aktualizację, gdy agenci będą bezczynni",
-  "update.idleRestart.description": "Nowe uruchomienia rutyn czekają do ponownego uruchomienia.",
+  "update.idleRestart.description": "Rutyny nadal działają do tego czasu.",
   "update.idleRestart.waitingFor": "Oczekiwanie na: {reasons}.",
   "update.idleRestart.cancel": "Anuluj restart",
   "update.idleRestart.openSettings": "Ustawienia aktualizacji",

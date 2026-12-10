@@ -256,6 +256,7 @@ export const queryKeys = {
     "agent",
     agentId,
   ],
+  agentThreadUnread: (scope: QueryScope, serverId: string) => [...queryKeys.serverTasks(scope, serverId), "unread"],
   agentThreadReads: (scope: QueryScope, serverId: string, agentId: string) => [
     ...queryKeys.serverTasks(scope, serverId),
     "reads",

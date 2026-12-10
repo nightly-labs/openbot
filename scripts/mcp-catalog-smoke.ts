@@ -39,7 +39,8 @@ interface OpenDetails {
 }
 
 interface LinkDetails {
-  challenge: string;
+  publicInitialize: boolean;
+  challenge: string | null;
   resourceMetadataUrl: string | null;
   issuer: string;
   registrationEndpoint: string | null;
@@ -146,12 +147,16 @@ async function checkLink(url: string, requests: string[]): Promise<LinkDetails> 
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   await answer.body?.cancel();
-  check(answer.status === 401, `initialize with no sign-in answered ${answer.status}, not 401`);
-  const challenge = answer.headers.get("www-authenticate") ?? "";
-  check(/^bearer\b/i.test(challenge), "the 401 has no Bearer challenge");
+  const publicInitialize = answer.ok;
+  check(
+    publicInitialize || answer.status === 401,
+    `initialize with no sign-in answered ${answer.status}, not 401 or 200`,
+  );
+  const challenge = publicInitialize ? null : (answer.headers.get("www-authenticate") ?? "");
+  check(challenge === null || /^bearer\b/i.test(challenge), "the 401 has no Bearer challenge");
 
   const oauthFetch = recording(secureOAuthFetch({ resource: url }), url, requests);
-  const resourceMetadataUrl = extractResourceMetadataUrl(answer);
+  const resourceMetadataUrl = publicInitialize ? undefined : extractResourceMetadataUrl(answer);
   const resource = await discoverOAuthProtectedResourceMetadata(
     url,
     resourceMetadataUrl ? { resourceMetadataUrl } : undefined,
@@ -188,6 +193,7 @@ async function checkLink(url: string, requests: string[]): Promise<LinkDetails> 
     check(addresses.length > 0 && addresses.every(isPublicAddress), `${target.origin} is on a private network`);
   }
   return {
+    publicInitialize,
     challenge,
     resourceMetadataUrl: resourceMetadataUrl?.toString() ?? null,
     issuer,
