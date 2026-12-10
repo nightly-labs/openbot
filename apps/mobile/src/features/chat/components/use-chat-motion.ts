@@ -210,6 +210,7 @@ export function useChatMotion(
     const held = heldOpening.current;
     heldOpening.current = false;
     if (held) {
+      setOpeningFollow(true);
       void (listRef.current?.scrollToEnd({ animated: false }) ?? Promise.resolve()).then(reveal, reveal);
       return;
     }
