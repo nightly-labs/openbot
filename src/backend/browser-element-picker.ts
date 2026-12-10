@@ -122,7 +122,9 @@ export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly 
   let editingId = null;
   let pins = initialPins;
   const pinned = new Map();
+  const controls = new WeakMap();
   let frame = 0;
+  const PRESS_EVENT_TYPES = new Set(["pointerdown", "pointerup", "mousedown", "mouseup"]);
   const TEXT_EVENT_TYPES = [
     "keydown",
     "keyup",
@@ -362,11 +364,7 @@ export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly 
       button.setAttribute("aria-label", labels.openNote + " " + pin.number);
       button.style.setProperty("left", rect.left + "px");
       button.style.setProperty("top", rect.top + "px");
-      button.addEventListener("click", (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        open(pin.id);
-      });
+      controls.set(button, () => open(pin.id));
       shown.push(button);
     }
     pinLayer.replaceChildren(...shown);
@@ -463,7 +461,7 @@ export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly 
     if (event.type === "keydown") onFieldKey(event);
     else if (event.type === "input") fit();
   };
-  parentButton.addEventListener("click", () => {
+  controls.set(parentButton, () => {
     const parent = selected && selected.parentElement;
     if (!parent || parent === document.documentElement) return;
     const draft = field.value;
@@ -479,11 +477,31 @@ export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly 
     previewParent = null;
     schedule();
   });
-  removeButton.addEventListener("click", remove);
-  closeButton.addEventListener("click", closeCard);
+  controls.set(removeButton, remove);
+  controls.set(closeButton, closeCard);
+
+  const controlOf = (event) => {
+    const start = event.detail === 0 ? root.activeElement : root.elementFromPoint(event.clientX, event.clientY);
+    for (let node = start; node && node !== root; node = node.parentNode) {
+      const control = controls.get(node);
+      if (control) return control;
+    }
+    return null;
+  };
+  const runControl = (event) => {
+    const control = controlOf(event);
+    if (!control) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    control();
+  };
 
   const swallow = (event) => {
-    if (!picking || isOurs(event)) return;
+    if (!picking) return;
+    if (isOurs(event)) {
+      if (PRESS_EVENT_TYPES.has(event.type)) event.stopImmediatePropagation();
+      return;
+    }
     event.preventDefault();
     event.stopImmediatePropagation();
   };
@@ -495,7 +513,11 @@ export function pickerScript(labels: BrowserElementPickerLabels, pins: readonly 
     schedule();
   };
   const onClick = (event) => {
-    if (!picking || isOurs(event)) return;
+    if (!picking) return;
+    if (isOurs(event)) {
+      runControl(event);
+      return;
+    }
     event.preventDefault();
     event.stopImmediatePropagation();
     const element = targetOf(event);
