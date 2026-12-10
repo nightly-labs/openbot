@@ -196,8 +196,8 @@ export function SignInScreen(props: SignInScreenProps) {
       });
       setStep(end.status);
     } catch (error) {
-      setBusy(null);
       if (current.signal.aborted) return;
+      setBusy(null);
       void track("account_sign_in_completed", { method: "app", ...signInOutcome(error) });
       showFailure(error, sendToApps);
       setStep("start");
