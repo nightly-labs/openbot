@@ -40,6 +40,7 @@ import {
   isCustomProviderHarness,
   isKeyOnlyProvider,
   isProviderEnvironmentProvider,
+  MAX_ENDPOINT_WAIT_AGENTS,
   usageQuotaForModel,
   workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
@@ -456,6 +457,7 @@ export class ProviderRuntime implements ProviderPort {
   #customAgentsReloadPending = false;
   readonly #environmentReloadPending = new Set<AgentProvider>();
   readonly #environmentReloadWaitsSince = new Map<AgentProvider, number>();
+  readonly #endpointWaitShown = new Map<AgentProvider, string>();
   readonly #lastUsed = new Map<AgentProvider, number>();
   readonly #compactionModes = new Map<AgentProvider, NonNullable<AgentClient["contextCompaction"]>>();
   readonly #lastErrors = new Map<AgentProvider, { message: string; at: number; serial: number }>();
@@ -776,9 +778,11 @@ export class ProviderRuntime implements ProviderPort {
               ...(liveVoiceAccount ? { liveVoiceAccount } : {}),
             }
           : withSource;
+        const pending = isCustomProviderHarness(row.id) && this.#hooks.endpointsPending?.(row.id);
+        const waitFor = pending ? this.#endpointsWaitFor(row.id) : null;
         const endpointsPending =
           isCustomProviderHarness(row.id) && this.#hooks.endpointsPending
-            ? { endpointsPending: this.#hooks.endpointsPending(row.id) }
+            ? { endpointsPending: pending === true, ...(waitFor ? { endpointsWaitFor: waitFor } : {}) }
             : {};
         return this.#restartsWhenIdle.has(row.id)
           ? { ...withAccounts, ...endpointsPending, restartPending: true }
@@ -980,7 +984,8 @@ export class ProviderRuntime implements ProviderPort {
     if (this.#hooks.isStopping() || this.#status.phase !== "ready") return;
     if (this.#customAgentsReloadPending && !this.#hooks.isProviderBusy("acp")) yield* this.reloadCustomAgents();
     for (const provider of [...this.#environmentReloadPending]) {
-      if (!this.#hooks.isProviderBusy(provider)) yield* this.#reloadAgentEnvironment(provider);
+      if (this.#hooks.isProviderBusy(provider)) this.#showEndpointWait(provider);
+      else yield* this.#reloadAgentEnvironment(provider);
     }
     const now = Date.now();
     for (const [provider, client] of this.#clients) {
@@ -1088,6 +1093,23 @@ export class ProviderRuntime implements ProviderPort {
   keepsSharedProcess(provider: AgentProvider): boolean {
     const client = this.#clients.get(provider);
     return client !== undefined && (client.canReleaseProcess?.() === false || this.#providerInUse(provider));
+  }
+
+  #endpointsWaitFor(provider: AgentProvider): string[] | null {
+    if (!this.#environmentReloadPending.has(provider)) return null;
+    if (!this.#holdsBackgroundWork(provider, this.#environmentReloadWaitsSince.get(provider) ?? Date.now()))
+      return null;
+    const threads = this.#clients.get(provider)?.backgroundWorkThreads?.() ?? [];
+    const agentIds = threads.flatMap((threadId) => this.#conversation.agentForThread(threadId) ?? []);
+    return [...new Set(agentIds)].slice(0, MAX_ENDPOINT_WAIT_AGENTS);
+  }
+
+  #showEndpointWait(provider: AgentProvider): void {
+    if (!isCustomProviderHarness(provider)) return;
+    const shown = JSON.stringify(this.#endpointsWaitFor(provider));
+    if (this.#endpointWaitShown.get(provider) === shown) return;
+    this.#endpointWaitShown.set(provider, shown);
+    this.#setStatus({});
   }
 
   #holdsBackgroundWork(provider: AgentProvider, waitingSince: number): boolean {
@@ -2423,6 +2445,7 @@ export class ProviderRuntime implements ProviderPort {
   ): Effect.fn.Return<CustomProviderRestart> {
     this.#environmentReloadPending.delete(harness);
     this.#environmentReloadWaitsSince.delete(harness);
+    this.#endpointWaitShown.delete(harness);
     if (!this.#clients.has(harness)) {
       if (this.#released.has(harness))
         yield* this.ensureProvider(harness).pipe(Effect.ignore, Effect.forkIn(this.#scope));
@@ -2497,8 +2520,10 @@ export class ProviderRuntime implements ProviderPort {
     if (this.#hooks.isProviderBusy(provider) || this.#holdsBackgroundWork(provider, waitingSince)) {
       this.#environmentReloadPending.add(provider);
       this.#environmentReloadWaitsSince.set(provider, waitingSince);
+      this.#showEndpointWait(provider);
       return;
     }
+    this.#endpointWaitShown.delete(provider);
     const endpointHarness = isCustomProviderHarness(provider);
     const result = yield* Effect.result(
       this.#runProviderConnectionCommand(provider, () =>
@@ -2747,6 +2772,7 @@ export class ProviderRuntime implements ProviderPort {
           this.cancelProviderRestart(provider);
           this.#environmentReloadPending.delete(provider);
           this.#environmentReloadWaitsSince.delete(provider);
+          this.#endpointWaitShown.delete(provider);
           this.#installedFallback.delete(provider);
           if (this.#installedChosen.delete(provider))
             yield* this.#saveInstalledChoice(provider, false).pipe(
