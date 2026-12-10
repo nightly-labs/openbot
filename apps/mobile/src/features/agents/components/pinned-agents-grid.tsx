@@ -31,6 +31,7 @@ import {
   useAgentListUnreadThreadCount,
   useAgentRowActivity,
 } from "@/features/workspace/components/use-agent-activity";
+import { useAgentRecord } from "@/features/workspace/components/use-agent-record";
 import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-context";
 import { agentActivityMood } from "@/features/workspace/model/agent-activity";
 import { isAndroid, longPressDelay } from "@/shared/lib/platform";
@@ -125,7 +126,8 @@ function PinDropZone({ dropTarget }: { dropTarget: ReturnType<typeof useChatDrop
   );
 }
 
-const PinnedAgentItem = memo(function PinnedAgentItem({ agent }: { agent: MobileAgent }) {
+const PinnedAgentItem = memo(function PinnedAgentItem({ agent: listed }: { agent: MobileAgent }) {
+  const agent = useAgentRecord(listed);
   const { t } = useText();
   const agentChatPreview = useAgentChatPreview(agent);
   const [menuKey, setMenuKey] = useState(0);

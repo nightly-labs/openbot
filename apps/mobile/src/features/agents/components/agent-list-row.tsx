@@ -137,6 +137,12 @@ const AgentRowBody = memo(function AgentRowBody({
   const opensMainChat = !waitingChannel && !openThreadTaskId;
   const openHref = agentRowHref(agent, waitingChannel?.id, openThreadTaskId, activity);
   const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, opensMainChat);
+  const [menuArmed, setMenuArmed] = useState(false);
+  const previewPressIn = opensMainChat ? agentChatPreview.onPressIn : undefined;
+  const armMenu = useCallback(() => {
+    setMenuArmed(true);
+    previewPressIn?.();
+  }, [previewPressIn]);
   const bloub = (
     <BloubAvatar
       agentId={agent.id}
@@ -184,7 +190,7 @@ const AgentRowBody = memo(function AgentRowBody({
         if (event.nativeEvent.actionName === "pin") onPin();
       }}
       className="w-full"
-      onPressIn={opensMainChat ? agentChatPreview.onPressIn : undefined}
+      onPressIn={isAndroid ? previewPressIn : armMenu}
       onOpen={prefetchChat}
       delayLongPress={longPressDelay}
       onLongPress={onLongPress}
@@ -234,6 +240,7 @@ const AgentRowBody = memo(function AgentRowBody({
       href={openHref}
       preview={opensMainChat ? agentChatPreview.preview : null}
       dormant={dormant}
+      menuArmed={menuArmed}
     >
       {row}
     </AgentContextMenuLink>

@@ -123,6 +123,7 @@ import {
 } from "@/features/workspace/context/mobile-workspace-context";
 import { canAddChatPin } from "@/features/workspace/model/agent-pins";
 import type { DropChange } from "@/features/workspace/model/chat-drag";
+import { sameAgentsApartFromMessage } from "@/features/workspace/model/directory-agents";
 import { showsOnline } from "@/features/workspace/model/server-status";
 import {
   MOBILE_CHAT_ORDERS,
@@ -431,10 +432,10 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   const { openDrawer } = useAppDrawer();
   const workspace = useMobileWorkspaceReader();
   const sidebarByServer = useMobileWorkspaceSelector((current) => current.sidebarByServer);
-  const agents = useMobileWorkspaceSelector((current) => current.agents);
-  const activeAgents = useMobileWorkspaceSelector((current) => current.activeAgents);
+  const agents = useMobileWorkspaceSelector((current) => current.agents, sameAgentsApartFromMessage);
+  const activeAgents = useMobileWorkspaceSelector((current) => current.activeAgents, sameAgentsApartFromMessage);
   const activeServer = useMobileWorkspaceSelector((current) => current.activeServer);
-  const hiddenAgents = useMobileWorkspaceSelector((current) => current.hiddenAgents);
+  const hiddenAgents = useMobileWorkspaceSelector((current) => current.hiddenAgents, sameAgentsApartFromMessage);
   const markAllRead = useMobileWorkspaceSelector((current) => current.markAllRead);
   const applyThreadRead = useApplyThreadRead();
   const pinnedAgentIds = useMobileWorkspaceSelector((current) => current.pinnedAgentIds);
