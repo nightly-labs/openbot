@@ -138,16 +138,29 @@ const readLimited = Effect.fn("ModelServerProbe.readLimited")(function* (respons
 
 function parseModelList(entries: readonly unknown[]): DetectedModel[] {
   const seen = new Set<string>();
-  const models: DetectedModel[] = [];
+  const chat: DetectedModel[] = [];
+  const other: DetectedModel[] = [];
   for (const entry of entries) {
-    if (models.length >= PROVIDER_DETECTION_LIMITS.models) break;
+    if (chat.length + other.length >= PROVIDER_DETECTION_LIMITS.models) break;
     if (!isDynamicRecord(entry) || !isString(entry.id)) continue;
     const id = entry.id.trim();
     if (!id || id.length > INPUT_LIMITS.identifier || seen.has(id)) continue;
     seen.add(id);
-    models.push({ id, ...modelDetails(entry) });
+    (answersWithText(entry) ? chat : other).push({ id, ...modelDetails(entry) });
   }
-  return models;
+  return [...chat, ...other];
+}
+
+function answersWithText(entry: DynamicRecord): boolean {
+  const listed = [
+    isDynamicRecord(entry.modalities) ? entry.modalities.output : undefined,
+    isDynamicRecord(entry.architecture) ? entry.architecture.output_modalities : undefined,
+  ].find(Array.isArray);
+  return (
+    !Array.isArray(listed) ||
+    listed.length === 0 ||
+    listed.some((kind) => isString(kind) && kind.toLowerCase() === "text")
+  );
 }
 
 const LISTED_INPUT_KINDS: ReadonlyMap<string, CustomProviderInputKind> = new Map([
