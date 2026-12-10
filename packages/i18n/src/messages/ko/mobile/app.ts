@@ -37,6 +37,7 @@ export const messages = {
   "mobile.app.route.routine": "루틴",
   "mobile.app.route.threads": "스레드",
   "mobile.app.route.usage": "사용량",
+  "mobile.app.route.remoteDesktop": "컴퓨터 제어",
   "mobile.app.route.marketplace": "마켓플레이스",
   "mobile.app.route.library": "라이브러리",
   "mobile.app.route.dashboard": "대시보드",

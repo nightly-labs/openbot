@@ -37,6 +37,7 @@ export const messages = {
   "mobile.app.route.routine": "Rutina",
   "mobile.app.route.threads": "Hilos",
   "mobile.app.route.usage": "Uso",
+  "mobile.app.route.remoteDesktop": "Controlar ordenador",
   "mobile.app.route.marketplace": "Marketplace",
   "mobile.app.route.library": "Biblioteca",
   "mobile.app.route.dashboard": "Panel",
