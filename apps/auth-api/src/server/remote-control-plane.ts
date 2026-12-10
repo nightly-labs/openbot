@@ -439,6 +439,22 @@ function remoteCall<A>(operation: () => Promise<A>): Effect.Effect<A, RemoteFail
     catch: (error) => (error instanceof RemoteControlPlaneError ? error : new RemoteOperationError({})),
   });
 }
+const OWNER_MEMBERSHIP_CONFLICT = "owner_membership_conflict";
+function ownerMembershipWrite<A>(operation: () => Promise<A>): Effect.Effect<A, RemoteFailure> {
+  return Effect.tryPromise({
+    try: operation,
+    catch: (error) => {
+      if (error instanceof RemoteControlPlaneError) return error;
+      if (String(error).includes("UNIQUE constraint failed: remote_memberships.membership_id"))
+        return new RemoteControlPlaneError(
+          409,
+          OWNER_MEMBERSHIP_CONFLICT,
+          "Another server already uses the owner membership ID of this server.",
+        );
+      return new RemoteOperationError({});
+    },
+  });
+}
 
 type RemoteReads = "request" | "replica" | "primary";
 
@@ -1833,7 +1849,9 @@ export class RemoteControlPlane {
             machineToken: null,
           };
         }
-        const metadata = yield* remoteCall(() => dependencies.database.batch(writes));
+        const metadata = yield* ownerMembershipWrite(() => dependencies.database.batch(writes)).pipe(
+          Effect.tapError((error) => this.#countOwnerMembershipConflict(error, ownerMembershipId, user.id, now)),
+        );
         yield* this.#hostChanged(hostId);
         if (metadata.some((result) => (result.meta.changes ?? 0) !== 1)) {
           return yield* new RemoteControlPlaneError(
@@ -1856,7 +1874,7 @@ export class RemoteControlPlane {
         Effect.mapError((error) => (error instanceof RemoteControlPlaneError ? error : new RemoteOperationError({}))),
       );
       const membershipId = ownerMembershipId;
-      const [, hostWrite, , ...events] = yield* remoteCall(() =>
+      const [, hostWrite, , ...events] = yield* ownerMembershipWrite(() =>
         dependencies.database.batch([
           dependencies.database
             .prepare(
@@ -1897,7 +1915,7 @@ export class RemoteControlPlane {
             ? []
             : [this.#authEventStatement({ type: "account-servers-changed", userId: user.id }, now)]),
         ]),
-      );
+      ).pipe(Effect.tapError((error) => this.#countOwnerMembershipConflict(error, membershipId, user.id, now)));
       this.#hostCredentials.forget(hostId);
       yield* this.#hostChanged(hostId);
       yield* this.#closeHostSockets(hostId, machineTokenHash);
@@ -2098,6 +2116,32 @@ export class RemoteControlPlane {
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
+
+  readonly #countOwnerMembershipConflict = Effect.fn("RemoteControlPlane.countOwnerMembershipConflict")(function* (
+    this: RemoteControlPlane,
+    error: RemoteFailure,
+    membershipId: string,
+    userId: string,
+    now: number,
+  ): Effect.fn.Return<void, never, RemoteDependencies> {
+    if (!(error instanceof RemoteControlPlaneError) || error.code !== OWNER_MEMBERSHIP_CONFLICT) return;
+    const dependencies = yield* RemoteDependencies;
+    const holder = yield* remoteCall(() =>
+      dependencies.database
+        .prepare("SELECT user_id FROM remote_memberships WHERE membership_id = ?")
+        .bind(membershipId)
+        .first<{ user_id: string }>(),
+    ).pipe(Effect.catch(() => Effect.succeed(undefined)));
+    const kind =
+      holder === undefined
+        ? "failed"
+        : holder === null
+          ? "gone"
+          : holder.user_id === userId
+            ? "same_user"
+            : "other_user";
+    dependencies.ticketTruth?.count(`register.membership_conflict.${kind}`, now);
+  });
 
   readonly #copiedHostList = Effect.fn("RemoteControlPlane.copiedHostList")(function* (
     this: RemoteControlPlane,
