@@ -1360,12 +1360,15 @@ export class DrainScheduler {
             return;
           }
           const modelLimited = error instanceof ProviderModelLimitedError;
-          if (
-            (error instanceof ProviderModelNotOfferedError || modelLimited) &&
+          const modelNotOffered = error instanceof ProviderModelNotOfferedError;
+          const failsOver =
+            (modelNotOffered || modelLimited) &&
             !channelDelivery &&
             !messagingDelivery &&
-            this.#hooks.mayFailOver(delivery.recipientAgentId)
-          ) {
+            this.#hooks.mayFailOver(delivery.recipientAgentId);
+          if (modelNotOffered)
+            this.#usageLimits.notOffered(delivery.recipientAgentId, requestedModel, error.message, requestedRun);
+          if (failsOver) {
             if (modelLimited) {
               logger.warn("The provider refused the agent's model at a limit. The agent moves to its backup model.", {
                 agentId: delivery.recipientAgentId,
@@ -1389,7 +1392,6 @@ export class DrainScheduler {
                 agentId: delivery.recipientAgentId,
                 model: requestedModel,
               });
-              this.#usageLimits.notOffered(delivery.recipientAgentId, requestedModel, error.message, requestedRun);
             }
             for (const item of batch) yield* this.#mailbox.restoreQueued(item.delivery.id).pipe(toDeliveryStartFailed);
             this.#mailboxSync.emitQueue(delivery.recipientAgentId);
