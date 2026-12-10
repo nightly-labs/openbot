@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { createServer as createNetServer } from "node:net";
 import { resolve } from "node:path";
-import { GOOGLE_APPS_CHARGED_FROM, googleAppsCharged } from "@openbot/contracts/google-apps-usage";
+import { googleAppsCharged, googleAppsMonth } from "@openbot/contracts/google-apps-usage";
 import {
   GOOGLE_APPS_RECEIPT_AUDIENCE,
   GOOGLE_MCP_DAILY_UNITS_HEADER,
@@ -146,7 +146,7 @@ async function appsReceipt(
   const now = Math.floor(Date.now() / 1_000);
   return new SignJWT({
     hid: claims.hid ?? HOST_ID,
-    month: claims.month ?? GOOGLE_APPS_CHARGED_FROM,
+    month: claims.month ?? googleAppsMonth(new Date()),
     paid: claims.paid,
   })
     .setProtectedHeader({ alg: "ES256", kid: "e2e-1" })
@@ -416,10 +416,12 @@ try {
     });
 
     await check(
-      "Signal refuses a token when the month count is past the free calls and the paid calls of the receipt, from April 2027",
+      "Signal refuses a token when the month count is past the free calls and the paid calls of the receipt, from April 2027 on its own clock",
       async () => {
         const calls = googleCalls.length;
-        const month = GOOGLE_APPS_CHARGED_FROM;
+        const month = googleAppsMonth(new Date());
+        const charged = googleAppsCharged(month);
+        const refusal = charged ? "429 monthly_limit" : "200";
         const post = async (apps: unknown) =>
           fetch(`http://127.0.0.1:${signalPort}${GOOGLE_OAUTH_TOKEN_PATH}`, {
             method: "POST",
@@ -433,7 +435,7 @@ try {
         };
         const paidTwo = await appsReceipt({ paid: 2 });
         const results = {
-          beforeCharges: await outcome({ month: "2027-03", calls: 100_000 }),
+          earlierMonth: await outcome({ month: "2027-03", calls: 100_000 }),
           free: await outcome({ month, calls: 500 }),
           overFree: await outcome({ month, calls: 501 }),
           paid: await outcome({ month, calls: 600, receipt: paidTwo }),
@@ -450,26 +452,31 @@ try {
           extraKey: await outcome({ month, calls: 1, account: "someone@gmail.com" }),
         };
         const expected = {
-          beforeCharges: "200",
+          earlierMonth: refusal,
           free: "200",
-          overFree: "429 monthly_limit",
+          overFree: refusal,
           paid: "200",
-          overPaid: "429 monthly_limit",
-          otherHost: "429 monthly_limit",
-          otherMonth: "429 monthly_limit",
-          ticketAudience: "429 monthly_limit",
-          expired: "429 monthly_limit",
+          overPaid: refusal,
+          otherHost: refusal,
+          otherMonth: refusal,
+          ticketAudience: refusal,
+          expired: refusal,
           badMonth: "400 invalid_request",
           extraKey: "400 invalid_request",
         };
         expect(JSON.stringify(results) === JSON.stringify(expected), `results: ${JSON.stringify(results)}`);
-        expect(googleCalls.length === calls + 3, `Google got ${googleCalls.length - calls} requests, not 3.`);
-        return JSON.stringify(results);
+        const reached = Object.values(expected).filter((answer) => answer === "200").length;
+        expect(
+          googleCalls.length === calls + reached,
+          `Google got ${googleCalls.length - calls} requests, not ${reached}.`,
+        );
+        return `${month}: ${JSON.stringify(results)}`;
       },
     );
 
     await check("The host sends the month count and the receipt, and a refusal gets the monthly sentence", async () => {
-      const month = GOOGLE_APPS_CHARGED_FROM;
+      const month = googleAppsMonth(new Date());
+      const charged = googleAppsCharged(month);
       const refresh = async (report: ReturnType<GoogleAppsMeter["report"]>) => {
         const pages: string[] = [];
         const metered = oauthWith(new Map(), withTicket, pages);
@@ -490,9 +497,15 @@ try {
       expect(paid === "token", `with a receipt: ${paid}`);
       expect(googleCalls.length === calls + 1, "Google got no code exchange with a receipt.");
       const refused = await refresh({ month, calls: 501 });
-      expect(refused.includes(sourceText("error.backend.googleAppsMonthlyLimit")), `over the free calls: ${refused}`);
-      expect(googleCalls.length === calls + 1, "Google got a code exchange over the free calls.");
-      return `550 calls with 1 paid credit: ${paid}; 501 calls with no receipt: ${refused}`;
+      expect(
+        charged ? refused.includes(sourceText("error.backend.googleAppsMonthlyLimit")) : refused === "token",
+        `over the free calls in ${month}: ${refused}`,
+      );
+      expect(
+        googleCalls.length === calls + (charged ? 1 : 2),
+        "Google got a code exchange over the free calls, or none in a free month.",
+      );
+      return `${month}: 550 calls with 1 paid credit: ${paid}; 501 calls with no receipt: ${refused}`;
     });
 
     await check("A Signal that does not know the use report still gives tokens", async () => {

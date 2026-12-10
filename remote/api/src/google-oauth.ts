@@ -4,6 +4,7 @@ import {
   GOOGLE_APPS_MONTH_PATTERN,
   GOOGLE_APPS_RECEIPT_MAX_LENGTH,
   googleAppsCharged,
+  googleAppsMonth,
 } from "@openbot/contracts/google-apps-usage";
 import {
   GOOGLE_APPS_MAXIMUM_MONTHLY_CALLS,
@@ -71,8 +72,11 @@ export function decodeGoogleOAuthTokenRequest(body: Uint8Array): GoogleOAuthToke
   }
 }
 
-export function googleAppsOverLimit(month: string, calls: number, paidCredits: number): boolean {
-  return googleAppsCharged(month) && calls > GOOGLE_APPS_FREE_CALLS + paidCredits * GOOGLE_APPS_CALLS_PER_CREDIT;
+export function googleAppsOverLimit(calls: number, paidCredits: number, now = new Date()): boolean {
+  return (
+    googleAppsCharged(googleAppsMonth(now)) &&
+    calls > GOOGLE_APPS_FREE_CALLS + paidCredits * GOOGLE_APPS_CALLS_PER_CREDIT
+  );
 }
 
 export function googleOAuthError(status: number, code: GoogleOAuthBrokerErrorCode): Response {
