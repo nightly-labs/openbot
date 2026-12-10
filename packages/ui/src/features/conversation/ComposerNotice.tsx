@@ -241,7 +241,7 @@ export function ComposerUsageLimitNotice(props: {
         ? t("composer.usageLimit.creditsResets", { provider, reset })
         : t("composer.usageLimit.credits", { provider });
     const group = props.group?.trim();
-    if (group && group.toLowerCase() !== provider.toLowerCase())
+    if (group)
       return reset
         ? t("composer.usageLimit.groupResets", { provider, group, reset })
         : t("composer.usageLimit.groupSelectModel", { provider, group });
