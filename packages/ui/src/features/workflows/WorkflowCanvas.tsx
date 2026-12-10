@@ -533,6 +533,51 @@ const NO_DRAG = [
   ".ui-seek-slider",
 ].join(", ");
 
+const SCROLL_OVERFLOW = new Set(["auto", "scroll"]);
+
+function scrollsToward(element: HTMLElement, dx: number, dy: number) {
+  const roomY = element.scrollHeight - element.clientHeight;
+  const roomX = element.scrollWidth - element.clientWidth;
+  const alongY = dy !== 0 && roomY > 1;
+  const alongX = dx !== 0 && roomX > 1;
+  if (!alongY && !alongX) return false;
+  const style = getComputedStyle(element);
+  if (
+    alongY &&
+    SCROLL_OVERFLOW.has(style.overflowY) &&
+    (dy > 0 ? element.scrollTop < roomY - 1 : element.scrollTop > 1)
+  )
+    return true;
+  if (!alongX || !SCROLL_OVERFLOW.has(style.overflowX)) return false;
+  const [min, max] = style.direction === "rtl" ? [-roomX, 0] : [0, roomX];
+  return dx > 0 ? element.scrollLeft < max - 1 : element.scrollLeft > min + 1;
+}
+
+function scrollsInNode(target: EventTarget | null, dx: number, dy: number) {
+  if (!(target instanceof Element)) return false;
+  const node = target.closest("[data-node-id]");
+  for (
+    let element: Element | null = target;
+    node && element && node.contains(element);
+    element = element.parentElement
+  ) {
+    if (element instanceof HTMLElement && scrollsToward(element, dx, dy)) return true;
+  }
+  return false;
+}
+
+function pressesScrollbar(target: Element, event: PointerEvent) {
+  if (!(target instanceof HTMLElement) || !target.closest("[data-node-id]")) return false;
+  if (target.scrollHeight <= target.clientHeight && target.scrollWidth <= target.clientWidth) return false;
+  const style = getComputedStyle(target);
+  if (!SCROLL_OVERFLOW.has(style.overflowY) && !SCROLL_OVERFLOW.has(style.overflowX)) return false;
+  const box = target.getBoundingClientRect();
+  const scale = target.offsetWidth > 0 ? box.width / target.offsetWidth : 1;
+  const x = (event.clientX - box.left) / scale - target.clientLeft;
+  const y = (event.clientY - box.top) / scale - target.clientTop;
+  return x < 0 || x > target.clientWidth || y > target.clientHeight;
+}
+
 function CanvasNodeView(props: { node: CanvasItem; trigger: WorkflowTriggerState | undefined }) {
   const node = untrack(() => props.node);
   switch (node.kind) {
@@ -2987,6 +3032,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
         event.target.closest(event.ctrlKey ? "[data-wfn-portal]" : "textarea, .wfn-name-field, [data-wfn-portal]")
       )
         return;
+      if (!event.ctrlKey && !event.metaKey && scrollsInNode(event.target, event.deltaX, event.deltaY)) return;
       event.preventDefault();
       const unit =
         event.deltaMode === WheelEvent.DOM_DELTA_LINE
@@ -3330,7 +3376,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
         window.addEventListener("pointercancel", onUp);
         return;
       }
-      if (target.closest(NO_DRAG) || target.closest(".wfn-edge-hit")) return;
+      if (target.closest(NO_DRAG) || target.closest(".wfn-edge-hit") || pressesScrollbar(target, event)) return;
       const frame = target.closest<HTMLElement>("[data-wfn-group]")?.dataset.wfnGroup;
       const pressed = frame === undefined ? undefined : nodeGroups().find((entry) => entry.id === frame);
       if (pressed) {
