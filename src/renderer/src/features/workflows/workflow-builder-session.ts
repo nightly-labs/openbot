@@ -225,10 +225,21 @@ export function createWorkflowBuilderSession(options: {
 
   const ownTask = (taskId: string) => untrack(() => state.task?.id) === taskId;
 
+  const checkedThreadIds = new Set<string>();
+  const lookForOtherClientThread = (tasks: readonly AgentTask[]) => {
+    const unchecked = tasks.filter((task) => !checkedThreadIds.has(task.id));
+    for (const task of unchecked) checkedThreadIds.add(task.id);
+    if (unchecked.length > 0 && !untrack(() => state.sending)) open();
+  };
+
   const applyEvent = (event: TaskEvent) => {
     if (event.type === "agent-tasks-changed") {
       if (event.snapshot.agentId !== WORKFLOW_BUILDER_AGENT_ID) return;
       const id = untrack(() => state.task?.id);
+      if (!id) {
+        lookForOtherClientThread(event.snapshot.tasks);
+        return;
+      }
       const task = event.snapshot.tasks.find((entry) => entry.id === id);
       if (task) applyTask(task);
       return;
@@ -574,8 +585,8 @@ export function createWorkflowBuilderSession(options: {
       setState((draft) => {
         draft.task = task;
         draft.sending = false;
-        draft.draft = "";
-        draft.attachments = [];
+        if (draft.draft === text) draft.draft = "";
+        draft.attachments = draft.attachments.filter((file) => !files.includes(file.id));
       });
       if (known !== task.id) readConversation(task);
     } catch (error) {

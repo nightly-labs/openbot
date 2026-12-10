@@ -266,9 +266,11 @@ export class AgentTasks implements TaskLanes {
       return yield* Effect.fail(new AgentThreadLimitError());
     for (const task of archived) this.#closeQuietly(task);
     if (archived.length > 0) yield* this.#hooks.archived(agentId, archived);
-    if (existing) {
-      this.reopen(existing);
-      return this.#followRoutineName(this.#store.task(existing.taskId) ?? existing, title);
+    const current = this.#store.threadForWorkflow(agentId, workflowId);
+    if (current) {
+      if (current.closedAt === null) this.#conversation.registerTaskThread(agentId, current.threadId);
+      else this.reopen(current);
+      return this.#followRoutineName(this.#store.task(current.taskId) ?? current, title);
     }
     const task = this.#store.create({ agentId, origin: "user", title, titleSource: "agent", workflowId });
     this.#conversation.registerTaskThread(agentId, task.threadId);

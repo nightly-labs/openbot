@@ -320,7 +320,7 @@ export function WorkflowsCanvas(props: {
       presence: presenceShown(),
     };
   });
-  const builderShown = () => props.host.builderSupported() && !workflows.readOnly();
+  const builderShown = () => props.admin && props.host.builderSupported() && !workflows.readOnly();
   const [builderCover, setBuilderCover] = createSignal(0);
   return (
     <Show
