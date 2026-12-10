@@ -35,6 +35,36 @@ import { useText } from "@/shared/lib/text";
 import { lineDirectionStyle } from "@/shared/lib/text-direction";
 import { typeScale } from "@/shared/lib/type-scale";
 
+const ROWS_ARMED_PER_IDLE = 2;
+const rowsWaitingToArm = new Set<() => void>();
+let armingScheduled = false;
+
+function armNextRows() {
+  armingScheduled = false;
+  let armed = 0;
+  for (const arm of rowsWaitingToArm) {
+    rowsWaitingToArm.delete(arm);
+    arm();
+    armed += 1;
+    if (armed >= ROWS_ARMED_PER_IDLE) break;
+  }
+  scheduleArming();
+}
+
+function scheduleArming() {
+  if (armingScheduled || rowsWaitingToArm.size === 0) return;
+  armingScheduled = true;
+  requestIdleCallback(armNextRows);
+}
+
+function armWhenIdle(arm: () => void): () => void {
+  rowsWaitingToArm.add(arm);
+  scheduleArming();
+  return () => {
+    rowsWaitingToArm.delete(arm);
+  };
+}
+
 function agentRowHref(
   agent: MobileAgent,
   waitingChannelId: string | undefined,
@@ -139,9 +169,8 @@ const AgentRowBody = memo(function AgentRowBody({
   const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, opensMainChat);
   const [menuArmed, setMenuArmed] = useState(false);
   useEffect(() => {
-    if (menuArmed) return;
-    const idle = requestIdleCallback(() => setMenuArmed(true));
-    return () => cancelIdleCallback(idle);
+    if (menuArmed || isAndroid) return;
+    return armWhenIdle(() => setMenuArmed(true));
   }, [menuArmed]);
   const previewPressIn = opensMainChat ? agentChatPreview.onPressIn : undefined;
   const armMenu = useCallback(() => {
