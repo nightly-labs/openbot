@@ -261,6 +261,9 @@ export const messages = {
   "billing.details.businessMissing": "会社名と住所を入力してください。",
   "billing.details.countryMissing": "請求先の国を選択してください。",
   "billing.details.saveFailed": "請求先情報を保存できませんでした",
+  "billing.countryPrompt.title": "お支払いの前に",
+  "billing.countryPrompt.description":
+    "請求先の国を選択してください。OpenBot はこの支払いの付加価値税を計算するためにこれを使います。",
   "billing.credits.explainer.title": "クレジットとは？",
   "billing.credits.explainer.page": "{page} / {total}",
   "billing.credits.explainer.pages": "ページ",
