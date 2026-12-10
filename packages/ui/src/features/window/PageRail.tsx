@@ -877,7 +877,7 @@ export function PageRail(props: PageRailProps) {
                 onClick={page().open}
                 onPreload={page().preload}
               >
-                <Dynamic component={page().icon} class={page().iconClass} aria-hidden="true" />
+                <Dynamic component={page().icon} class={page().iconClass ?? ""} aria-hidden="true" />
               </RailButton>
             )}
           </For>
