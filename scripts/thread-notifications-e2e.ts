@@ -177,6 +177,7 @@ function readTask(agentId: string, taskId: string): ConversationSnapshot {
 }
 
 let mainMessages: ConversationPage["messages"] = [];
+let channelTurnMessages: ConversationPage["messages"] = [];
 
 function mainPage(): ConversationPage {
   return {
@@ -244,6 +245,8 @@ function notificationService(from: PushNotificationStore): PushNotificationServi
     atHostComputer: () => false,
     liveActivityShows: (sessionId, subject, alert, startedAt) =>
       liveActivity.showsEvent(sessionId, subject, alert, startedAt),
+    channelForThread: (threadId) => (threadId === CHANNEL_THREAD ? { id: CHANNEL, name: "Operations" } : null),
+    channelMessages: (channelId) => (channelId === CHANNEL ? channelTurnMessages : null),
     randomBytes: (size) => new Uint8Array(randomBytes(size)),
     logger,
   });
@@ -889,6 +892,34 @@ try {
       const ellipsisOpened = opened(ellipsisIos);
       assert.equal(ellipsisOpened.previewText, "Wait for it…");
       assert.equal(ellipsisOpened.previewTruncated, undefined);
+
+      channelTurnMessages = [
+        {
+          id: "channel-msg-1",
+          turnId: "preview-turn-channel",
+          author: "assistant",
+          text: "Channel status is green.",
+          createdAt,
+          status: "completed",
+        },
+      ];
+      const fromChannel = sent.length;
+      events.emit("event", turn(CHANNEL_THREAD, "preview-turn-channel"));
+      await waitFor("channel reply pushes", () => (sent.length >= fromChannel + 2 ? true : null));
+      const channelIos = sent.slice(fromChannel).find((request) => request.push.sessionId === IPHONE);
+      const channelAndroid = sent.slice(fromChannel).find((request) => request.push.sessionId === NEW_PHONE);
+      assert.ok(channelIos);
+      assert.ok(channelAndroid);
+      const channelIosOpened = opened(channelIos);
+      assert.equal(channelIosOpened.channelId, CHANNEL);
+      assert.equal(channelIosOpened.messageId, "channel-msg-1");
+      assert.equal(channelIosOpened.createdAt, createdAt);
+      assert.equal(channelIosOpened.previewText, "Channel status is green.");
+      assert.equal(channelIosOpened.previewTruncated, undefined);
+      const channelAndroidOpened = opened(channelAndroid);
+      assert.equal(channelAndroidOpened.channelId, undefined);
+      assert.equal(channelAndroidOpened.previewText, undefined);
+      channelTurnMessages = [];
 
       const originalName = agent.name;
       agent.name = "A".repeat(2_500);
