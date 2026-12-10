@@ -28,7 +28,7 @@ interface WarmClient {
 
 export interface WarmGenerationsOptions {
   readonly ownerFor: (provider: AgentProvider) => AgentClient | null;
-  readonly createClient: (provider: AgentProvider) => AgentClient;
+  readonly createClient: (provider: AgentProvider, accountId?: string) => AgentClient;
   readonly profileClients: ProfileClients;
 }
 
@@ -49,6 +49,7 @@ export class WarmGenerations {
     observe?: GenerationObserver,
     images: readonly string[] = [],
     outputSchema: DynamicRecord | null = null,
+    accountId?: string,
   ) {
     const owner = this.#options.ownerFor(provider);
     let warm = this.#warm.get(provider);
@@ -56,8 +57,8 @@ export class WarmGenerations {
       yield* this.#drop(provider, warm);
       warm = undefined;
     }
-    if (!owner || warm?.busy) {
-      const client = this.#options.createClient(provider);
+    if (accountId !== undefined || !owner || warm?.busy) {
+      const client = this.#options.createClient(provider, accountId);
       return yield* this.#options.profileClients.run(client, (cancelled) =>
         generateTextWithoutTools(client, model, prompt, cancelled, observe, "text", images, outputSchema),
       );
