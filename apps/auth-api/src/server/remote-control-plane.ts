@@ -36,7 +36,12 @@ import {
   GITHUB_ROUTE_TTL_SECONDS,
   type GitHubRouteRepository,
 } from "@openbot/contracts/signal-protocol/github-route";
-import { GOOGLE_MCP_FREE_DAILY_UNITS } from "@openbot/contracts/signal-protocol/google-oauth";
+import {
+  GOOGLE_APPS_RECEIPT_AUDIENCE,
+  GOOGLE_APPS_RECEIPT_TTL_SECONDS,
+  GOOGLE_MCP_FREE_DAILY_UNITS,
+  type GoogleAppsReceiptClaims,
+} from "@openbot/contracts/signal-protocol/google-oauth";
 import type { IngressRoute } from "@openbot/contracts/signal-protocol/ingress-queue";
 import {
   SLACK_ROUTE_AUDIENCE,
@@ -1364,6 +1369,23 @@ export class RemoteTicketSigner {
     );
   }).bind(this);
 
+  readonly issueGoogleAppsReceipt = Effect.fn("RemoteTicketSigner.issueGoogleAppsReceipt")(function* (
+    this: RemoteTicketSigner,
+    input: { hostId: string; month: string; paid: number; now: number },
+  ) {
+    const signingKey = yield* this.#signingKey();
+    const issuedAt = Math.floor(input.now / 1_000);
+    const claims: GoogleAppsReceiptClaims = { hid: input.hostId, month: input.month, paid: input.paid };
+    return yield* remoteCall(() =>
+      new SignJWT({ ...claims })
+        .setProtectedHeader({ alg: "ES256", typ: "JWT", kid: this.#keyId })
+        .setIssuedAt(issuedAt)
+        .setExpirationTime(issuedAt + GOOGLE_APPS_RECEIPT_TTL_SECONDS)
+        .setAudience(GOOGLE_APPS_RECEIPT_AUDIENCE)
+        .sign(signingKey),
+    );
+  }).bind(this);
+
   readonly issueGitHubRoute = Effect.fn("RemoteTicketSigner.issueGitHubRoute")(function* (
     this: RemoteTicketSigner,
     input: { hostId: string; repositories: GitHubRouteRepository[]; now: number },
@@ -1750,6 +1772,10 @@ export class RemoteControlPlane {
 
   publicJwks(): RemotePublicJwks {
     return this.#signer.publicJwks();
+  }
+
+  issueGoogleAppsReceipt(input: { hostId: string; month: string; paid: number; now: number }) {
+    return this.#signer.issueGoogleAppsReceipt(input);
   }
 
   readonly registerHost = Effect.fn("RemoteControlPlane.registerHost")(

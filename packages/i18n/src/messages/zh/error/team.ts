@@ -144,6 +144,8 @@ export const messages = {
   "error.team.cacheExpiryCompactionUnsupported": "此连接不支持在缓存过期前压缩。",
   "error.team.mediaApprovalCreditsUnsupported": "此连接不支持积分审批额度。",
   "error.team.mediaApprovalCreditsInvalid": "请输入 0 到 100,000 之间的整数积分。",
+  "error.team.googleAppsUsageUnsupported": "此连接不支持 Google 应用用量。",
+  "error.team.googleAppsLimitInvalid": "请输入 0 到 100,000 之间的整数积分，或关闭上限。",
   "error.team.providerEnvironmentUnsupported": "此连接不支持提供方变量。",
   "error.team.modelVisibilityUnsupported": "当前连接不支持模型列表。",
   "error.team.providerDefaultUnsupported": "当前连接不支持默认服务商。",

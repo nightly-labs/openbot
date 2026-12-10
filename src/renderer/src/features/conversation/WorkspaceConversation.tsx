@@ -530,6 +530,8 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
           onOpenServer: selectServer,
         }}
         onOpenUsage={(trigger) => usage.openUsage(activeServer()?.id ?? "local", trigger, activeAgent()?.id)}
+        onOpenGoogleAppsSettings={() => openServerSettings(activeServer()?.id ?? "local", null, "google-apps")}
+        googleAppsUsageCalls={window.openbot.hostAdmin}
         agentStatus={panelAgentStatus()}
         agentsConnecting={agentListConnecting() || (remoteLoading() && activeServer()?.state === "online")}
         accountUsage={withHostAccountUsage(auth.accountUsage(), hostAccountLimits())}

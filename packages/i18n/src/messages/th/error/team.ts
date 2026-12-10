@@ -149,6 +149,8 @@ export const messages = {
   "error.team.cacheExpiryCompactionUnsupported": "การเชื่อมต่อนี้ไม่รองรับการบีบอัดก่อนแคชหมดอายุ",
   "error.team.mediaApprovalCreditsUnsupported": "การเชื่อมต่อนี้ไม่รองรับขีดจำกัดการอนุมัติเครดิต",
   "error.team.mediaApprovalCreditsInvalid": "ป้อนจำนวนเครดิตเป็นจำนวนเต็มตั้งแต่ 0 ถึง 100,000",
+  "error.team.googleAppsUsageUnsupported": "การเชื่อมต่อนี้ไม่รองรับการใช้งานแอป Google",
+  "error.team.googleAppsLimitInvalid": "ป้อนจำนวนเครดิตเป็นจำนวนเต็มตั้งแต่ 0 ถึง 100,000 หรือปิดขีดจำกัด",
   "error.team.providerEnvironmentUnsupported": "การเชื่อมต่อนี้ไม่รองรับตัวแปรของผู้ให้บริการ",
   "error.team.modelVisibilityUnsupported": "การเชื่อมต่อนี้ไม่รองรับรายการโมเดล",
   "error.team.providerDefaultUnsupported": "การเชื่อมต่อนี้ไม่รองรับผู้ให้บริการเริ่มต้น",

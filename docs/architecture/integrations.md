@@ -492,6 +492,56 @@ limit keeps the sign-in, also when a lower plan limit comes after more use on th
 request again without it. A plan change takes effect with the next host ticket (3 minutes) and the
 next token request. `bun run test:mcp-google-broker` checks this with a real Signal.
 
+Gmail, Calendar and Drive are the Google servers that Google bills. For them, a host that has
+[`google-apps-allowance.ts`](../../src/main/google-apps-allowance.ts) uses a monthly meter in place of
+the daily one: `GoogleMcpUsage.useAppsMeter`. The counts use the same rule (a Gmail search counts 10).
+Each server gets `GOOGLE_APPS_FREE_CALLS` (500) calls each UTC month, then 1 credit for each
+`GOOGLE_APPS_CALLS_PER_CREDIT` (50) calls (`packages/contracts/src/google-apps-usage.ts`). The host
+keeps the count of each app, the paid credits and the monthly credit limit
+(`GOOGLE_APPS_DEFAULT_LIMIT`, 500 credits at the start) in
+`openbot-google-apps-usage-v1.json`. When a call does not fit, the host buys a block of credits at
+`/v1/google-apps/credits` of the account service, as the host, with the month, a random request ID
+and the block size (`credits`, 1 to `GOOGLE_APPS_BULK_CREDITS`; 1 when it is missing). The account service charges the server credits with a hold and a charge of model `google-apps`
+and job ID `google-apps:<serverId>:<month>:<requestId>`, and answers with the credits paid this
+month and a receipt: an ES256 JWT of the remote ticket key with the claims `hid`, `month` and `paid`,
+the audience `GOOGLE_APPS_RECEIPT_AUDIENCE` and an expiry of 62 days. When the signer fails, the
+receipt is `null` and the answer stays valid. The host keeps the paid credits that its receipt covers
+(`receiptPaid`). When the paid credits are more, it reads them again before a count, at most once
+each minute, so a receipt that the signer missed does not stop the month. The first buy of each month reads that number first, so
+a reinstalled host does not pay again for the same calls. An instance transfer moves the limit and
+only the calls of the month that are not paid (`googleAppsUsage` in the server preferences), spread
+over the apps; the target keeps the higher count of each app, so a second import does not add them
+again. Paid credits and the receipt do not move: they belong to the source host.
+The first block of each month is 1 credit, so a server that just passes the free calls pays 1 credit.
+The next blocks are `GOOGLE_APPS_BULK_CREDITS` (5) credits, or fewer when the limit is nearer. This
+makes one account service request and one `credit_holds` row for each 250 calls in place of each 50.
+The calls of a block that are not used at the end of the month are lost (at most 4 credits). When
+the server has fewer credits than the block, the host buys 1 credit. It does not buy over the limit.
+When the server has not enough credits, it waits 30 seconds before it asks again. A refused call gets a plain
+tool error and does not go to Google. An owner or admin reads the counts and sets the limit through
+`google-apps-usage-v1` (`/v1/admin/host/google-apps-usage`). With each Google token request for
+Gmail, Calendar or Drive, the host also sends `apps`: the month, its call count and its last receipt.
+Signal verifies the receipt with the account service JWKS, the ticket host ID and the month; a
+receipt that is not valid counts as 0 paid credits. When the count is more than 500 + 50 × paid
+credits, Signal answers 429 `monthly_limit`, and the host shows
+`error.backend.googleAppsMonthlyLimit`. This stops a changed usage file or transfer file, but not a
+changed host that sends a false count. A Signal that does not know `apps` refuses it as
+`invalid_request`; the host then sends the request again without `usage` and `apps`. A host without this meter keeps the daily limit for these servers. Docs, Sheets and Slides
+keep the daily limit. `bun run test:team-api-routes` and `bun run test:mcp-google-usage-limit` check
+it.
+
+When the meter refuses an agent's call with `limit` or `credits`, the host also posts one system
+message in the agent's main chat for each turn (`OpenBotToolRouter.postGoogleAppsStop`). Its
+`itemType` is `google-apps-stop:<stop>:<app>` (`packages/contracts/src/google-apps-stop-events.ts`)
+and its text is the refusal message, so a client that does not know the item type shows the text.
+The item type does not count as unread and search skips it. The desktop and the web client show
+the newest one as a card (`GoogleAppsStopChatCard.tsx`) until the user sends a message, the month
+ends, or the user closes it (a per-viewer list in `localStorage`). An owner or admin gets Buy for
+`credits` and Raise limit (Server Settings > Google apps) for `limit`; a member gets the text only.
+When the balance or the usage store shows that the stop no longer applies, the card says thank you
+and Try again sends a message to the agent. The mobile app hides the system message; the agent's
+reply carries the refusal there.
+
 A server that does not register OpenBot by itself needs a **sign-in app**: an OAuth app that the
 admin registers with the provider. The user enters its client ID in the "Sign-in app" section of the
 MCP server ([`McpSignInAppSection.tsx`](../../src/renderer/src/features/servers/McpSignInAppSection.tsx)).
