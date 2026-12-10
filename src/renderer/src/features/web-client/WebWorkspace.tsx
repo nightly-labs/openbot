@@ -1,4 +1,8 @@
-import { isKnownAgentProvider, providerDisplayName } from "@openbot/contracts/agent-providers";
+import {
+  GEMINI_ACCOUNT_VERIFICATION_URL,
+  isKnownAgentProvider,
+  providerDisplayName,
+} from "@openbot/contracts/agent-providers";
 import type { AppAppearance } from "@openbot/contracts/app-appearance";
 import type { AppLanguage } from "@openbot/contracts/app-language";
 import type { CreditMediaGenerationKind } from "@openbot/contracts/credit-media";
@@ -3403,6 +3407,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               creditModels={creditModels()}
               usageRows={usageRows()}
               usagePace={{ shown: layout.usagePaceShown(), onChange: layout.setUsagePaceShown }}
+              onVerifyAccount={() => window.open(GEMINI_ACCOUNT_VERIFICATION_URL, "_blank", "noopener")}
               onAgents={showAgentsPage}
               onTasks={
                 tasksSupported()

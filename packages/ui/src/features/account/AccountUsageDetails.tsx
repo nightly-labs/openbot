@@ -25,6 +25,7 @@ export function AccountUsageDetails(props: {
   onRefresh: () => void;
   title: JSX.Element;
   pace?: AccountUsagePaceChoice | undefined;
+  onVerifyAccount?: (() => void) | undefined;
 }) {
   const text = useText();
   const { t } = text;
@@ -110,6 +111,25 @@ export function AccountUsageDetails(props: {
                                   ? t("account.usage.readFailed")
                                   : t("account.usage.notReported")}
                         </span>
+                        <Show
+                          when={
+                            row().reportsUsage && !props.loading && row().verifyAccount
+                              ? props.onVerifyAccount
+                              : undefined
+                          }
+                        >
+                          {(verify) => (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              type="button"
+                              class="account-usage-provider-verify"
+                              onClick={() => verify()()}
+                            >
+                              {t("composer.verifyAccount.action")}
+                            </Button>
+                          )}
+                        </Show>
                       </span>
                       <strong class="account-usage-provider-remaining">
                         {!row().reportsUsage

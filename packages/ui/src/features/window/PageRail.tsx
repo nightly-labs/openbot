@@ -150,7 +150,11 @@ function RailButton(props: {
   );
 }
 
-function UsageCard(props: { rows: AccountUsageProviderRow[]; pace: AccountUsagePaceChoice | undefined }) {
+function UsageCard(props: {
+  rows: AccountUsageProviderRow[];
+  pace: AccountUsagePaceChoice | undefined;
+  onVerifyAccount: (() => void) | undefined;
+}) {
   const { t } = useText();
   return (
     <AccountUsageDetails
@@ -162,6 +166,7 @@ function UsageCard(props: { rows: AccountUsageProviderRow[]; pace: AccountUsageP
       onRefresh={() => undefined}
       title={<h2 class="account-usage-popover-title">{t("account.usage.title")}</h2>}
       pace={props.pace}
+      onVerifyAccount={props.onVerifyAccount}
     />
   );
 }
@@ -184,6 +189,7 @@ function UsageRings(props: {
   shared: readonly AccountUsageProviderRow[];
   accounts: readonly AccountUsageProviderRow[];
   pace: AccountUsagePaceChoice | undefined;
+  onVerifyAccount: (() => void) | undefined;
   onOpen: (button: HTMLElement) => void;
 }) {
   const { t, format } = useText();
@@ -218,7 +224,7 @@ function UsageRings(props: {
   return (
     <RailButton
       label={label()}
-      card={() => <UsageCard rows={rows()} pace={props.pace} />}
+      card={() => <UsageCard rows={rows()} pace={props.pace} onVerifyAccount={props.onVerifyAccount} />}
       class="window-rail-usage"
       onClick={props.onOpen}
     >
@@ -312,6 +318,7 @@ function providerRings(rings: readonly UsageRing[]): UsageRing[] {
 function MoreUsageRings(props: {
   rings: readonly UsageRing[];
   pace: AccountUsagePaceChoice | undefined;
+  onVerifyAccount: (() => void) | undefined;
   onOpen: (button: HTMLElement) => void;
 }) {
   const { t } = useText();
@@ -319,7 +326,7 @@ function MoreUsageRings(props: {
   return (
     <RailButton
       label={t("app.rail.moreUsage", { count: rows().length })}
-      card={() => <UsageCard rows={rows()} pace={props.pace} />}
+      card={() => <UsageCard rows={rows()} pace={props.pace} onVerifyAccount={props.onVerifyAccount} />}
       class="window-rail-usage window-rail-usage-more"
       onClick={props.onOpen}
     >
@@ -536,6 +543,7 @@ export interface PageRailProps {
   onPinChange: (page: PageRailPinnablePage, pinned: boolean) => void;
   usageRows: readonly AccountUsageProviderRow[];
   usagePace?: AccountUsagePaceChoice | undefined;
+  onVerifyAccount?: (() => void) | undefined;
   customAgentUsage?: readonly CustomAgentUsageRailRow[] | undefined;
   mediaCredits?: readonly MediaCreditsRailRow[] | undefined;
   onMediaCredits?: ((provider: MediaCreditsRailRow["provider"]) => void) | undefined;
@@ -895,12 +903,18 @@ export function PageRail(props: PageRailProps) {
                   shared={ring().shared}
                   accounts={ring().accounts}
                   pace={props.usagePace}
+                  onVerifyAccount={props.onVerifyAccount}
                   onOpen={props.onUsage}
                 />
               )}
             </For>
             <Show when={ringLayout().more.length > 0}>
-              <MoreUsageRings rings={ringLayout().more} pace={props.usagePace} onOpen={props.onUsage} />
+              <MoreUsageRings
+                rings={ringLayout().more}
+                pace={props.usagePace}
+                onVerifyAccount={props.onVerifyAccount}
+                onOpen={props.onUsage}
+              />
             </Show>
             <For each={props.customAgentUsage ?? []} keyed={(row) => row.id}>
               {(row) => <CustomAgentUsageButton row={row()} onOpen={props.onUsage} />}

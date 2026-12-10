@@ -26,6 +26,7 @@ const PROMPTED = "prompted@example.com";
 const CLAUDE_ONLY = "claude-only@example.com";
 const ARGON_ONLY = "argon-only@example.com";
 const UNVERIFIED = "unverified@example.com";
+const INELIGIBLE = "ineligible@example.com";
 const VERIFY_LINK_TOKEN = "fake-one-time-token";
 const USAGE_COMMAND = "usage-command@example.com";
 const SAVED_KEY = "fake-gemini-key";
@@ -200,6 +201,10 @@ if (process.argv[2] === "-p" || process.argv[2] === "usage") {
     process.stderr.write("https://accounts.google.com/v3/signin/continue?plt=${VERIFY_LINK_TOKEN}" + NL);
     if (command) process.exit(1);
     setInterval(() => {}, 1000);
+  } else if (answer === "ineligible") {
+    process.stderr.write("Error: Eligibility check failed: Your current account is not eligible for Antigravity, because it is not currently available in your location." + NL);
+    if (command) process.exit(1);
+    setInterval(() => {}, 1000);
   } else if (command && (answer === undefined || answer === "signin")) {
     process.stderr.write("Error: Please sign in to view account usage. Launch the CLI without arguments to sign in." + NL);
     process.exit(1);
@@ -292,6 +297,8 @@ interface Report {
   prompted?: UsageCase & { later: UsageCase };
   unverified?: UsageCase & { logged: boolean };
   unverifiedOldCli?: UsageCase;
+  ineligible?: UsageCase;
+  ineligibleOldCli?: UsageCase;
   signedOutCommand?: UsageCase;
 }
 
@@ -315,6 +322,7 @@ await writeFile(
     [SIGNED_OUT]: "signin",
     [PROMPTED]: "prompt",
     [UNVERIFIED]: "verify",
+    [INELIGIBLE]: "ineligible",
     [USAGE_COMMAND]: RECORDED_USAGE_COMMAND_1_5_22,
   }),
 );
@@ -629,6 +637,17 @@ try {
   assertNoReading(report.unverifiedOldCli, 1);
   assert.equal(report.unverifiedOldCli.readings[0]?.failedReason, "accountVerification");
   assert.ok(report.unverifiedOldCli.elapsedMs < 10_000, "a verification prompt stops /usage at once");
+
+  process.env.GEMINI_HOME = (await signedInHome("ineligible-gemini", INELIGIBLE)).home;
+  report.ineligible = await readUsage(commandCli, "account that is not eligible, with no verify request", [null]);
+  assertNoReading(report.ineligible, 1);
+  assert.equal(report.ineligible.readings[0]?.failedReason, "other", "an eligibility failure is not a verification");
+
+  process.env.GEMINI_HOME = (await signedInHome("ineligible-old-gemini", INELIGIBLE)).home;
+  report.ineligibleOldCli = await readUsage(cli, "account that is not eligible, CLI 1.5.20", [null]);
+  assertNoReading(report.ineligibleOldCli, 1);
+  assert.equal(report.ineligibleOldCli.readings[0]?.failedReason, "other");
+  assert.ok(report.ineligibleOldCli.elapsedMs < 10_000, "an eligibility failure stops /usage at once");
 
   process.env.GEMINI_HOME = (await signedInHome("signed-out-command-gemini", SIGNED_OUT)).home;
   report.signedOutCommand = await readUsage(commandCli, "signed out, CLI 1.5.22", [null]);

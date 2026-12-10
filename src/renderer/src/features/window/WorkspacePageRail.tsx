@@ -1,3 +1,4 @@
+import { GEMINI_ACCOUNT_VERIFICATION_URL } from "@openbot/contracts/agent-providers";
 import { isUpdateActivePhase } from "@openbot/contracts/ipc";
 import { AGENT_TASKS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
@@ -147,6 +148,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
       onPinChange={layout.setRailPinned}
       usageRows={usageRows()}
       usagePace={{ shown: layout.usagePaceShown(), onChange: layout.setUsagePaceShown }}
+      onVerifyAccount={() => void appPort().openUrl(GEMINI_ACCOUNT_VERIFICATION_URL)}
       customAgentUsage={localAgentUsage()}
       mediaCredits={mediaCredits()}
       creditModels={creditModels()}
