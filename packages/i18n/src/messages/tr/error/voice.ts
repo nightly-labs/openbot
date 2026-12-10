@@ -57,6 +57,7 @@ export const messages = {
     "Google bu sunucunun Gemini API anahtarını kabul etmedi. Sahibi veya bir yönetici, Sunucu ayarları → Ajan varsayılanları bölümünden değiştirir.",
   "error.voice.geminiLive.unavailable": "Bu Gemini API anahtarı Gemini 4 Live'ı kullanamıyor.",
   "error.voice.geminiLive.failed": "Gemini canlı ses başlatılamadı: {reason}",
+  "error.voice.geminiLive.badAnswer": "Google, OpenBot'un okuyamadığı bir yanıt gönderdi. Tekrar deneyin.",
   "error.voice.geminiLive.connectionLost":
     "Gemini canlı ses bağlantısı koptu. Yeniden başlatmak için mikrofonun sesini açın.",
   "error.voice.server.modelUnsupported":

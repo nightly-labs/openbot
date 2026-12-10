@@ -59,6 +59,7 @@ export const messages = defineMessages("error.voice", {
     "Google did not accept the Gemini API key of this server. An owner or admin changes it in Server settings → Agent defaults.",
   "error.voice.geminiLive.unavailable": "This Gemini API key cannot use Gemini 4 Live.",
   "error.voice.geminiLive.failed": "Gemini live voice could not start: {reason}",
+  "error.voice.geminiLive.badAnswer": "Google sent an answer that OpenBot cannot read. Try again.",
   "error.voice.geminiLive.connectionLost":
     "Gemini live voice lost its connection. Unmute the microphone to start it again.",
   "error.voice.server.routeOff": "The voice server is not set up for this. Check Settings → Voice.",

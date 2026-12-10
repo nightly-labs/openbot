@@ -143,9 +143,12 @@ export function decodeGeminiLiveVoiceStop(value: unknown): string {
 }
 
 export function decodeGeminiLiveVoiceKey(value: unknown): string | null {
-  if (!isDynamicRecord(value) || (value.key !== null && !isText(value.key, GEMINI_LIVE_VOICE_LIMITS.key)))
+  if (
+    !isDynamicRecord(value) ||
+    (value.key !== null && (!isText(value.key, GEMINI_LIVE_VOICE_LIMITS.key) || !value.key.trim()))
+  )
     throw new Error("Invalid Gemini API key.");
-  return value.key === null ? null : value.key.trim() || null;
+  return value.key === null ? null : value.key.trim();
 }
 
 export type GeminiLiveVoiceEvent =

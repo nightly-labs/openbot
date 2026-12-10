@@ -55,6 +55,7 @@ export const messages = {
     "Google לא קיבל את מפתח Gemini API של השרת הזה. הבעלים או מנהל יכולים לשנות אותו בהגדרות השרת ← ברירות מחדל של סוכנים.",
   "error.voice.geminiLive.unavailable": "מפתח Gemini API הזה לא יכול להשתמש ב-Gemini 4 Live.",
   "error.voice.geminiLive.failed": "לא ניתן היה להפעיל את הקול החי של Gemini: {reason}",
+  "error.voice.geminiLive.badAnswer": "Google שלחה תשובה ש-OpenBot לא יכול לקרוא. אפשר לנסות שוב.",
   "error.voice.geminiLive.connectionLost":
     "הקול החי של Gemini איבד את החיבור. יש לבטל את השתקת המיקרופון כדי להפעיל אותו שוב.",
   "error.voice.server.routeOff": "שרת הקול לא הוגדר לכך. יש לבדוק את הגדרות ← קול.",

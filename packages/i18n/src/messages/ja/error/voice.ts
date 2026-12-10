@@ -60,6 +60,7 @@ export const messages = {
     "Google はこのサーバーの Gemini API キーを受け付けませんでした。オーナーまたは管理者が、サーバーの設定 → エージェントのデフォルト で変更します。",
   "error.voice.geminiLive.unavailable": "この Gemini API キーでは Gemini 4 Live を使えません。",
   "error.voice.geminiLive.failed": "Gemini ライブ音声を開始できませんでした: {reason}",
+  "error.voice.geminiLive.badAnswer": "Google から OpenBot が読み取れない応答が届きました。もう一度お試しください。",
   "error.voice.geminiLive.connectionLost":
     "Gemini ライブ音声の接続が切れました。マイクのミュートを解除すると再開します。",
   "error.voice.server.modelUnsupported":

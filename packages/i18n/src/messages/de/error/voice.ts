@@ -63,6 +63,8 @@ export const messages = {
     "Google hat den Gemini-API-Schlüssel dieses Servers nicht akzeptiert. Der Eigentümer oder ein Admin ändert ihn unter Servereinstellungen → Standardwerte für Agenten.",
   "error.voice.geminiLive.unavailable": "Dieser Gemini-API-Schlüssel kann Gemini 4 Live nicht nutzen.",
   "error.voice.geminiLive.failed": "Gemini-Live-Sprache konnte nicht starten: {reason}",
+  "error.voice.geminiLive.badAnswer":
+    "Google hat eine Antwort gesendet, die OpenBot nicht lesen kann. Versuche es erneut.",
   "error.voice.geminiLive.connectionLost":
     "Gemini-Live-Sprache hat die Verbindung verloren. Hebe die Stummschaltung des Mikrofons auf, um sie neu zu starten.",
   "error.voice.server.modelUnsupported":

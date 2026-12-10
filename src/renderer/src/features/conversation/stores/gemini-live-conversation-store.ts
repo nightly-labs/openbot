@@ -20,6 +20,7 @@ const HEARD_LIMIT = 40;
 const HEARD_LINE_LIMIT = 4_000;
 const REQUEST_LIMIT = 20_000;
 const RECONNECT_LIMIT = 3;
+const REFUSED_CLOSE_CODES: ReadonlySet<number> = new Set([1007, 1008]);
 
 export type GeminiLivePort = Pick<
   OpenBotDesktopApi["voice"],
@@ -162,6 +163,7 @@ export function createGeminiLiveConversation(deps: { agentId: string; serverId: 
   let turnDone = true;
   let silenced = false;
   const asking = new Set<string>();
+  const heldResponses: unknown[] = [];
   let heard: GeminiLiveLine[] = [];
   let userLine = "";
   let assistantLine = "";
@@ -216,18 +218,22 @@ export function createGeminiLiveConversation(deps: { agentId: string; serverId: 
       return;
     }
     if (!asking.delete(event.callId)) return;
-    send({
-      toolResponse: {
-        functionResponses: [
-          { id: event.callId, name: ASK_TOOL, response: { result: event.text, scheduling: "WHEN_IDLE" } },
-        ],
-      },
-    });
+    respond({ id: event.callId, name: ASK_TOOL, response: { result: event.text, scheduling: "WHEN_IDLE" } });
     if (asking.size === 0 && step === "thinking") setStep("listening");
   });
 
   function send(message: unknown): void {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+  }
+
+  function respond(response: unknown): void {
+    if (ready && socket?.readyState === WebSocket.OPEN) send({ toolResponse: { functionResponses: [response] } });
+    else heldResponses.push(response);
+  }
+
+  function sendHeldResponses(): void {
+    const responses = heldResponses.splice(0);
+    if (responses.length > 0) send({ toolResponse: { functionResponses: responses } });
   }
 
   function flushLines(): void {
@@ -256,16 +262,10 @@ export function createGeminiLiveConversation(deps: { agentId: string; serverId: 
       .catch((error: unknown) => {
         if (!asking.delete(callId)) return;
         const { t, errorMessage } = currentText();
-        send({
-          toolResponse: {
-            functionResponses: [
-              {
-                id: callId,
-                name: ASK_TOOL,
-                response: { error: errorMessage(error, t("error.voice.live.disconnected")) },
-              },
-            ],
-          },
+        respond({
+          id: callId,
+          name: ASK_TOOL,
+          response: { error: errorMessage(error, t("error.voice.live.disconnected")) },
         });
       });
   }
@@ -275,13 +275,7 @@ export function createGeminiLiveConversation(deps: { agentId: string; serverId: 
       if (!call.id) continue;
       const request = call.args?.request;
       if (call.name !== ASK_TOOL || typeof request !== "string") {
-        send({
-          toolResponse: {
-            functionResponses: [
-              { id: call.id, name: call.name ?? ASK_TOOL, response: { error: "Only ask_agent is available." } },
-            ],
-          },
-        });
+        respond({ id: call.id, name: call.name ?? ASK_TOOL, response: { error: "Only ask_agent is available." } });
         continue;
       }
       ask(call.id, request);
@@ -357,6 +351,7 @@ export function createGeminiLiveConversation(deps: { agentId: string; serverId: 
       ready = true;
       reconnects = 0;
       startCapture();
+      sendHeldResponses();
       if (step === "starting") setStep("listening");
     }
     const update = message.sessionResumptionUpdate;
@@ -385,7 +380,7 @@ export function createGeminiLiveConversation(deps: { agentId: string; serverId: 
       socket = null;
       ready = false;
       if (disposed || failed) return;
-      if (resumeHandle && reconnects < RECONNECT_LIMIT) {
+      if (resumeHandle && reconnects < RECONNECT_LIMIT && !REFUSED_CLOSE_CODES.has(event.code)) {
         reconnects += 1;
         connect();
         return;
@@ -516,6 +511,7 @@ export function createGeminiLiveConversation(deps: { agentId: string; serverId: 
     void context?.close().catch(() => undefined);
     context = undefined;
     asking.clear();
+    heldResponses.length = 0;
   }
 
   function applyMute(next: boolean): void {

@@ -60,6 +60,7 @@ export const messages = {
     "Google не принял ключ Gemini API этого сервера. Владелец или администратор меняет его в разделе Настройки сервера → Настройки агентов по умолчанию.",
   "error.voice.geminiLive.unavailable": "Этот ключ Gemini API не может использовать Gemini 4 Live.",
   "error.voice.geminiLive.failed": "Не удалось запустить живой голос Gemini: {reason}",
+  "error.voice.geminiLive.badAnswer": "Google прислал ответ, который OpenBot не может прочитать. Попробуйте ещё раз.",
   "error.voice.geminiLive.connectionLost":
     "Живой голос Gemini потерял соединение. Включите микрофон, чтобы запустить его снова.",
   "error.voice.server.modelUnsupported":

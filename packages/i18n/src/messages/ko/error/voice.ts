@@ -57,6 +57,7 @@ export const messages = {
     "Google이 이 서버의 Gemini API 키를 받아들이지 않았어요. 소유자나 관리자가 서버 설정 → 에이전트 기본값에서 변경할 수 있어요.",
   "error.voice.geminiLive.unavailable": "이 Gemini API 키로는 Gemini 4 Live를 사용할 수 없어요.",
   "error.voice.geminiLive.failed": "Gemini 라이브 음성을 시작하지 못했어요: {reason}",
+  "error.voice.geminiLive.badAnswer": "Google이 OpenBot이 읽을 수 없는 응답을 보냈어요. 다시 시도하세요.",
   "error.voice.geminiLive.connectionLost":
     "Gemini 라이브 음성 연결이 끊어졌어요. 마이크 음소거를 해제하면 다시 시작해요.",
   "error.voice.server.modelUnsupported":

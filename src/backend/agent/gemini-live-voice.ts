@@ -92,7 +92,7 @@ interface GeminiSession {
 interface PendingAsk {
   readonly session: GeminiSession;
   readonly callIds: string[];
-  readonly deliveryId: string;
+  deliveryId: string | null;
   readonly words: string;
 }
 
@@ -198,21 +198,24 @@ export class GeminiLiveVoice {
       same.callIds.push(input.callId);
       return;
     }
+    const pending: PendingAsk = { session, callIds: [input.callId], deliveryId: null, words };
+    this.#asks.add(pending);
     const heard = heardLines(input.heard);
     const said = heard.flatMap((line) => (line.role === "user" ? [line.text] : [])).join("\n");
     const sent = yield* this.#hooks
       .send(session.agentId, { shown: said || request, request, heard }, session.owner?.sender)
       .pipe(Effect.result);
-    if (!this.#sessions.has(session.id)) return;
+    if (!this.#asks.has(pending)) return;
     if (Result.isFailure(sent)) {
+      this.#asks.delete(pending);
       const cause = sent.failure.cause;
-      this.#answer(session, [input.callId], {
+      this.#answer(session, pending.callIds, {
         success: false,
         text: cause instanceof Error ? cause.message : String(cause),
       });
       return;
     }
-    this.#asks.add({ session, callIds: [input.callId], deliveryId: sent.success, words });
+    pending.deliveryId = sent.success;
     this.#settle();
   });
 
@@ -234,6 +237,7 @@ export class GeminiLiveVoice {
 
   #settle(): void {
     for (const ask of [...this.#asks]) {
+      if (ask.deliveryId === null) continue;
       const reply = this.#hooks.reply(ask.session.agentId, ask.deliveryId);
       if (!reply) continue;
       this.#asks.delete(ask);
@@ -271,7 +275,7 @@ export class GeminiLiveVoice {
       newSessionExpireTime: new Date(now + NEW_SESSION_TOKEN_MS).toISOString(),
       bidiGenerateContentSetup: setup,
     });
-    const unreadable = () => failure(sourceText("error.voice.geminiLive.failed", { reason: "unreadable answer" }));
+    const unreadable = () => failure(sourceText("error.voice.geminiLive.badAnswer"));
     return Effect.acquireUseRelease(
       Effect.sync(() => new AbortController()),
       (controller) =>

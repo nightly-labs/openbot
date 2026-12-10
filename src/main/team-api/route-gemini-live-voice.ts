@@ -103,7 +103,6 @@ export async function routeGeminiLiveVoice(
     }
     case GEMINI_LIVE_VOICE_ROUTES.stop: {
       const voiceSessionId = decoded(() => decodeGeminiLiveVoiceStop(body));
-      options.sessions.remove(voiceSessionId);
       await runCauseEffect(geminiLive.stop(voiceSessionId, member.id));
       return json(200, {});
     }

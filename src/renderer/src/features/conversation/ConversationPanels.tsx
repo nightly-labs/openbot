@@ -143,10 +143,8 @@ async function chooseVoiceKind(
   ports: LivePorts,
 ): Promise<VoiceConversationKind> {
   const serverId = server?.id ?? LOCAL_SERVER_ID;
-  if (ports.gemini || ports.codex) {
-    if (ports.gemini && (await ports.gemini.getGeminiLiveStatus(serverId)).available) return "gemini-live";
-    return ports.codex ? "codex-live" : "transcribed";
-  }
+  if (ports.gemini) return "gemini-live";
+  if (ports.codex) return "codex-live";
   const remote = server?.kind === "remote";
   const codex = (!remote || serverSupportsCapability(server, "live-voice-v1")) && codexSignedIn;
   const gemini = !remote || serverSupportsCapability(server, "gemini-live-voice-v1");

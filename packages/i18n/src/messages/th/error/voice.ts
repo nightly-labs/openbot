@@ -54,6 +54,7 @@ export const messages = {
     "Google ไม่ยอมรับ Gemini API key ของเซิร์ฟเวอร์นี้ เจ้าของหรือผู้ดูแลเปลี่ยนได้ใน การตั้งค่าเซิร์ฟเวอร์ → ค่าเริ่มต้นของเอเจนต์",
   "error.voice.geminiLive.unavailable": "Gemini API key นี้ใช้ Gemini 4 Live ไม่ได้",
   "error.voice.geminiLive.failed": "เริ่มเสียงสดของ Gemini ไม่สำเร็จ: {reason}",
+  "error.voice.geminiLive.badAnswer": "Google ส่งคำตอบที่ OpenBot อ่านไม่ได้ ลองอีกครั้ง",
   "error.voice.geminiLive.connectionLost": "เสียงสดของ Gemini ขาดการเชื่อมต่อ เปิดไมโครโฟนเพื่อเริ่มใหม่",
   "error.voice.server.routeOff": "เซิร์ฟเวอร์เสียงยังไม่ได้ตั้งค่าสำหรับการใช้งานนี้ ตรวจสอบ การตั้งค่า → เสียง",
   "error.voice.server.keyRefused": "{host} ปฏิเสธคีย์ API",

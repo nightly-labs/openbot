@@ -53,6 +53,7 @@ export const messages = {
     "Google 未接受該伺服器的 Gemini API 金鑰。伺服器所有者或管理員可以在 伺服器設定 → 助手預設值 中更改。",
   "error.voice.geminiLive.unavailable": "該 Gemini API 金鑰無法使用 Gemini 4 Live。",
   "error.voice.geminiLive.failed": "無法啟動 Gemini 即時語音：{reason}",
+  "error.voice.geminiLive.badAnswer": "Google 傳送了 OpenBot 無法讀取的回覆。請重試。",
   "error.voice.geminiLive.connectionLost": "Gemini 即時語音連線已中斷。取消麥克風靜音以重新開始。",
   "error.voice.server.modelUnsupported":
     "{host} 無法使用 {model} 轉寫。請在 設定 → 語音 中為語音伺服器選擇其他聽寫模型。",

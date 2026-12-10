@@ -3293,6 +3293,8 @@ const geminiApiAddress = geminiApi.address();
 assert.ok(geminiApiAddress && typeof geminiApiAddress !== "string", "The fake Gemini API did not listen.");
 let geminiKey: string | null = null;
 let geminiStopped: (() => void) | null = null;
+let geminiSendGate: Promise<void> | null = null;
+let geminiSendsStarted = 0;
 const geminiSends: { agentId: string; relayed: LiveVoiceRelayed; senderId: string | null }[] = [];
 const geminiReplies = new Map<string, LiveVoiceReply>();
 const geminiListeners = new Set<(event: GeminiLiveEvent, memberId: string | null) => void>();
@@ -3305,9 +3307,16 @@ const geminiVoice = new GeminiLiveVoice({
   apiKey: () => geminiKey,
   send: (agentId, relayed, sender) =>
     Effect.sync(() => {
-      geminiSends.push({ agentId, relayed, senderId: sender?.id ?? null });
-      return `gemini-delivery-${geminiSends.length}`;
-    }),
+      geminiSendsStarted += 1;
+    }).pipe(
+      Effect.andThen(Effect.promise(() => geminiSendGate ?? Promise.resolve())),
+      Effect.andThen(
+        Effect.sync(() => {
+          geminiSends.push({ agentId, relayed, senderId: sender?.id ?? null });
+          return `gemini-delivery-${geminiSends.length}`;
+        }),
+      ),
+    ),
   reply: (_agentId, deliveryId) => geminiReplies.get(deliveryId) ?? null,
   emit: (event, memberId) => {
     for (const listener of geminiListeners) listener(event, memberId);
@@ -18849,6 +18858,12 @@ try {
     );
     const savedKey = await call("POST", route.key, { token: adaToken, json: { key: "  gemini-test-key  " }, ...v10 });
     const withKey = await call("POST", route.status, { token: bobToken, json: {}, ...v10 });
+    const blankKey = await call("POST", route.key, { token: adaToken, json: { key: "   " }, ...v10 });
+    check(
+      "a key of only spaces gets 400 and does not remove the saved key",
+      blankKey.status === 400 && geminiKey === "gemini-test-key",
+      summary(blankKey),
+    );
     check(
       "an admin saves the Gemini key without its spaces, and members then read that the server has one",
       savedKey.status === 200 &&
@@ -18973,6 +18988,45 @@ try {
         geminiSends.length === 1,
       [summary(stopped), summary(afterStop), bobSocket.events],
     );
+    {
+      const raceStart = await call("POST", route.start, { token: bobToken, ...v10, json: start });
+      const raceSessionId = String(field(raceStart.body, "sessionId"));
+      const gate: { open?: () => void } = {};
+      geminiSendGate = new Promise<void>((resolveGate) => {
+        gate.open = resolveGate;
+      });
+      const sendsBefore = geminiSends.length;
+      const startedBefore = geminiSendsStarted;
+      const twin = (callId: string) =>
+        call("POST", route.ask, {
+          token: bobToken,
+          ...v10,
+          json: { sessionId: raceSessionId, callId, request: "Book a table for two", heard: [] },
+        });
+      const firstAsk = twin("call-4");
+      const secondAsk = twin("call-5");
+      const answeredFirst = await Promise.race([firstAsk, secondAsk]);
+      gate.open?.();
+      geminiSendGate = null;
+      const [one, two] = await Promise.all([firstAsk, secondAsk]);
+      geminiReplies.set(`gemini-delivery-${sendsBefore + 1}`, { success: true, text: "Booked." });
+      geminiVoice.observe({ type: "queue-changed", snapshot: queueSnapshot("agent-ada") });
+      const bothAnswered = await bobSocket.until(
+        () => bobSocket.events.filter((event) => event.kind === "answer" && event.text === "Booked.").length >= 2,
+      );
+      check(
+        "two calls with the same request at the same time send it to the agent once, and both get the answer",
+        raceStart.status === 200 &&
+          answeredFirst.status === 200 &&
+          one.status === 200 &&
+          two.status === 200 &&
+          geminiSendsStarted === startedBefore + 1 &&
+          geminiSends.length === sendsBefore + 1 &&
+          bothAnswered,
+        [summary(raceStart), geminiSendsStarted - startedBefore, geminiSends.length - sendsBefore],
+      );
+      await call("POST", route.stop, { token: bobToken, ...v10, json: { sessionId: raceSessionId } });
+    }
     await call("POST", route.key, { token: adaToken, json: { key: "rejected-key" }, ...v10 });
     const rejected = await call("POST", route.start, { token: bobToken, ...v10, json: start });
     check(
@@ -18982,6 +19036,11 @@ try {
     );
     await call("POST", route.key, { token: adaToken, json: { key: "gemini-test-key" }, ...v10 });
     const second = await call("POST", route.start, { token: bobToken, ...v10, json: start });
+    const foreignStop = await call("POST", route.stop, {
+      token: adaToken,
+      ...v10,
+      json: { sessionId: String(field(second.body, "sessionId")) },
+    });
     const closedStop = new Promise<boolean>((resolveStop) => {
       const timer = setTimeout(() => resolveStop(false), 5_000);
       geminiStopped = () => {
@@ -18994,8 +19053,9 @@ try {
     geminiStopped = null;
     const removed = await call("POST", route.key, { token: adaToken, json: { key: null }, ...v10 });
     check(
-      "the host stops the voice when the member's last event connection closes, and an admin removes the key",
+      "a stop from another member leaves the voice running, the host stops it when the member's last event connection closes, and an admin removes the key",
       second.status === 200 &&
+        foreignStop.status === 200 &&
         stoppedOnClose &&
         isDeepStrictEqual(callsOf("stopGeminiLive").at(-1), [String(field(second.body, "sessionId")), bobId]) &&
         isDeepStrictEqual(removed.body, { available: false }) &&
