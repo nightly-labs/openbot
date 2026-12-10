@@ -1,5 +1,6 @@
 import { AAVE_PLUGIN_GUIDE } from "./aave";
 import { AIRTABLE_PLUGIN_GUIDE } from "./airtable";
+import { ANTWORK_PLUGIN_GUIDE } from "./antwork";
 import { ATLASSIAN_PLUGIN_GUIDE } from "./atlassian";
 import { BRAVE_SEARCH_PLUGIN_GUIDE } from "./brave-search";
 import { BULKPUBLISH_PLUGIN_GUIDE } from "./bulkpublish";
@@ -71,6 +72,7 @@ const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   postiz: POSTIZ_PLUGIN_GUIDE,
   trypost: TRYPOST_PLUGIN_GUIDE,
   bulkpublish: BULKPUBLISH_PLUGIN_GUIDE,
+  antwork: ANTWORK_PLUGIN_GUIDE,
   sentry: SENTRY_PLUGIN_GUIDE,
   gitlab: GITLAB_PLUGIN_GUIDE,
   stripe: STRIPE_PLUGIN_GUIDE,

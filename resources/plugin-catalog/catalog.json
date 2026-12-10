@@ -315,6 +315,12 @@
       "detailSha256": "36585a592a36d0cf39eaad48eb5f297dbaed2d54cfa62e08af0c47e998dafb54"
     },
     {
+      "slug": "antwork",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "992655f628916a44d33a9edec81fd9b395eb5e002c26f1fbc47ccc91479cea84"
+    },
+    {
       "slug": "composio",
       "version": "1.2.1",
       "featured": false,
