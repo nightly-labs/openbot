@@ -46,6 +46,7 @@ export function useReplyPlayback(plan: ReturnType<typeof createReplyReveal>, pla
   const [visible, setVisible] = useState(() =>
     playback && (enabled || held) ? (playback.progress.get(playback.id) ?? 0) : plan.words.length,
   );
+  const [flushing, setFlushing] = useState(false);
   const callbacks = useRef(playback);
   const currentPlan = useRef(plan);
   useEffect(() => {
@@ -87,6 +88,7 @@ export function useReplyPlayback(plan: ReturnType<typeof createReplyReveal>, pla
       ) {
         catchUp = replyCatchUpStep(words.length - position);
         callbacks.current.onFlush();
+        setFlushing(true);
       }
       if (catchUp) {
         show(Math.min(words.length, position + catchUp));
@@ -111,7 +113,11 @@ export function useReplyPlayback(plan: ReturnType<typeof createReplyReveal>, pla
       timer = setTimeout(tick, position < words.length ? step.delay : 180);
     };
     timer = setTimeout(tick, 32);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      setFlushing(false);
+    };
   }, [enabled, id, progress]);
-  return { tokens: enabled || held ? plan.at(visible) : plan.at(plan.words.length), playing: enabled };
+  const shown = enabled || held ? visible : plan.words.length;
+  return { tokens: plan.at(shown), playing: enabled, flushing, shown };
 }

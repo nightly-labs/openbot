@@ -1,6 +1,15 @@
 import type { Token, Tokens } from "marked";
 import type { ChatMessage } from "./chat-messages";
 
+declare module "marked" {
+  namespace Tokens {
+    interface Table {
+      // The complete table, kept on a partly revealed table so column widths do not change while rows arrive.
+      sizing?: Tokens.Table;
+    }
+  }
+}
+
 export function isStreamingReply(message: ChatMessage): boolean {
   return message.kind === "message" && message.author === "agent" && message.streaming;
 }
@@ -131,7 +140,7 @@ export function createReplyReveal(tokens: Token[]) {
             if (remaining <= 0) break;
             rows.push(cells(row));
           }
-          result.push({ ...token, header, rows });
+          result.push({ ...token, header, rows, sizing: token.sizing ?? token });
         } else if (isWholeWord(token)) {
           remaining -= 1;
           result.push(token);
