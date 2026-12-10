@@ -28,7 +28,27 @@ Editors still use the catalog `typescript`. The script calls
 links that package's `tsc` into `node_modules/.bin` in place of the TypeScript 7 one. A bare `tsc`
 therefore checks with TypeScript 6 without a warning.
 
+`patches/storybook-solidjs-vite@10.7.1.patch` adds only a `flush()` before a story renders, so a
+story with `component` and `args` gets its args in its first render with Solid 2. A newer release
+has the same fix, but its prop docgen can stop the Storybook dev server for many minutes. Before
+you upgrade, start Storybook cold and time the load of a story page; remove the patch only when it
+loads quickly. `OPENBOT_STORYBOOK_CHECK=true` turns docgen off.
+
 The `tsrs` version is exact and must be older than `minimumReleaseAge` in `bunfig.toml` (3 days).
+
+`minimumReleaseAgeExcludes` does not include the optional platform packages of an excluded package,
+such as `<pkg>-darwin-arm64`. When they are newer than 3 days, Bun skips them with no error, writes
+a lockfile without them, and the package fails at run time. A later install sees a complete lockfile
+and does not fix it. Add each `<pkg>-<platform>` package to the exclusions too, then run
+`git checkout HEAD -- bun.lock` and `bun install` again. Do not delete a top-level entry from
+`bun.lock` by hand: Bun then resolves the whole lockfile again.
+
+`tsconfig.base.json` sets `incremental: true`, so each project keeps a git-ignored `*.tsbuildinfo`.
+A typecheck that runs before `bun install` adds a new package keeps the missing-module types in that
+cache. After the install, values from the package stay `unknown` in files that did not change, and
+the pre-commit hook still fails. After a merge that changes `bun.lock`, run
+`bun install --frozen-lockfile` before you commit. If the hook already failed this way, delete the
+worktree's caches with `find . -name "*.tsbuildinfo" -not -path "*/node_modules/*" -delete`.
 
 Signal had a similar gap: `remote:check` was its only entry point and also required Compose
 validation. `typecheck:remote` now runs in CI. `remote:check:compose` validates both
@@ -276,6 +296,10 @@ a change, run the test files that it can affect with
 A shared module can have many dependents. Do a list first to see the set without a run:
 `bun x vitest list --filesOnly --changed origin/main`.
 
+Run a new test or E2E check once on the code before the fix, and see it fail. A check that passes
+on the broken code proves nothing. For example, Chrome's `--disable-smooth-scrolling` also makes
+`scrollTo({ behavior: "smooth" })` instant, so a check with that switch passes on a smooth-scroll bug.
+
 ## Test environment guard
 
 `tools/vitest/hermetic-setup.ts` is the first setup file of the `node` and `renderer` projects, so it
@@ -406,6 +430,12 @@ is a hand edit that a reviewer sees. `--add=<option>` starts an option at its cu
 baseline. Do not name the script `typecheck:*`:
 `bun run typecheck` runs every script that matches that pattern.
 
+The pre-commit hook and the `typecheck:*` scripts do not run the ratchet, so a change can pass them
+and fail the CI `Check` job. Run `bun run types:ratchet` before you push a change that adds an
+optional prop, moves code to another file, or adds a file (a new file has a baseline of 0). When
+`undefined` is a valid value, type the prop as `prop?: T | undefined`; otherwise leave out the key
+or forward a function such as `() => props.onSelect?.()`. Do not raise the baseline.
+
 ### Agent context budget
 
 `bun run check:agent-context` holds the text that OpenBot adds to an agent's context to the byte
@@ -425,6 +455,9 @@ skills, or connected vault, so the counts measure only OpenBot's own text:
 The script writes the counts to `.openbot-build/agent-context-budget/report.json`. It does not
 measure the schemas that the Claude Agent SDK makes from the Zod shapes of Claude's visible tools.
 CI runs it in the `check` job.
+
+`developerInstructions()` adds some rules only on macOS or Windows. The script sets the `platform`
+option to `linux`, so it measures the same sizes as CI on each computer.
 
 ### Frozen migrations
 

@@ -13,6 +13,10 @@ export const MOBILE_FEATURE_CONFIG: MobileFeatureConfig = {
     ios: { upTo: "1.4.16" },
     android: { upTo: "1.4.15" },
   },
+  webViewTeamTransport: {
+    ios: { upTo: "0" },
+    android: { upTo: "0" },
+  },
 };
 
 export const MOBILE_LATEST_VERSIONS: MobileLatestVersions = {

@@ -231,7 +231,7 @@ function rendererRole(contents: WebContents): string {
     const page = url.pathname.slice(url.pathname.lastIndexOf("/") + 1).replace(/\.html$/u, "");
     if (url.protocol === "openbot-app:" || url.hostname === "localhost") {
       const secondary = url.searchParams.get("window");
-      role = secondary === "chat" || secondary === "email" ? secondary : page || "app";
+      role = secondary === "chat" || secondary === "email" || secondary === "dashboard" ? secondary : page || "app";
       if (role === "index") role = "app";
     } else {
       role = "tab";

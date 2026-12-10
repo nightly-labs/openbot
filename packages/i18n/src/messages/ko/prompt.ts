@@ -26,6 +26,12 @@ export const messages = {
   "prompt.approval.allow": "허용",
   "prompt.approval.alwaysAllow": "항상 허용",
   "prompt.approval.deny": "거부",
+  "prompt.inbox.label": "요청",
+  "prompt.inbox.title": "{agent}이(가) 기다리고 있어요",
+  "prompt.inbox.needsYou": "응답 필요",
+  "prompt.inbox.hint.enter": "빈 메시지에서 ↑ 키를 누르면 키로 답할 수 있어요",
+  "prompt.inbox.hint.keys": "1–9 선택 · Space 표시 · Enter 보내기 · Esc 돌아가기",
+  "prompt.inbox.count": { other: "요청 {count}개" },
   "prompt.approval.cut":
     "이 카드에는 요청의 앞부분만 표시되어 거부만 할 수 있어요. 허용 버튼이 곧 나타나지 않으면 서버의 OpenBot을 업데이트해 주세요.",
   "prompt.approval.report.bugHeadline": "버그를 찾으셨나요? 고쳐 봅시다.",
@@ -108,6 +114,8 @@ export const messages = {
     "이 서버의 에이전트는 크레딧을 사용할 수 없습니다. 서버의 소유자나 관리자에게 켜 달라고 요청하세요.",
   "prompt.creditsHold.dontAsk": "다시 묻지 않기",
   "prompt.creditsHold.skip": "건너뛰기",
+  "prompt.creditsHold.ownUse": "내 크레딧({balance})으로 {cost}을(를) 낼까요?",
+  "prompt.creditsHold.useOwn": "확인",
   "prompt.creditsHold.turnOn": "켜기",
   "prompt.creditsHold.dontAskServer": "이 서버의 에이전트가 모든 멤버에게 크레딧을 요청하지 않습니다.",
   "prompt.creditsHold.dontAskMember":

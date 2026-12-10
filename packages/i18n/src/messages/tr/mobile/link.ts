@@ -20,6 +20,7 @@ export const messages = {
   "mobile.link.plugin.view": "Eklentiyi görüntüle",
   "mobile.link.unavailable.title": "Bağlantı kullanılamıyor",
   "mobile.link.unavailable.description": "Bu bağlantı geçersiz, artık kullanılamıyor veya mobilde desteklenmiyor.",
+  "mobile.link.unavailable.home": "Ana sayfaya git",
   "mobile.link.template.signInTitle": "Bu ajanı eklemek için oturum açın",
   "mobile.link.template.signInDescription":
     "Bilgisayarınızdaki OpenBot'ta QR kodunu tarayın. Ardından ajanı eklemeden önce inceleyebilirsiniz.",

@@ -64,6 +64,7 @@ export const messages = {
   "error.team.channelContextUnsupported": "この接続はチャンネルでの新しい会話と圧縮に対応していません。",
   "error.team.channelPictureUnsupported": "この接続ではチャンネル画像を使用できません。",
   "error.team.channelDeleteUnsupported": "この接続ではチャンネルを削除できません。",
+  "error.team.routineCheckScriptsUnsupported": "この接続はルーティンのチェックスクリプトに対応していません。",
   "error.team.historyDeleteUnsupported": "この接続では履歴を削除できません。",
   "error.team.channelTaskCancelUnsupported": "この接続ではチャンネルのタスクを中止できません。",
   "error.team.membersCannotDeleteChannels": "メンバーはチャンネルを削除できません。",
@@ -92,9 +93,12 @@ export const messages = {
   "error.team.routineFlowStopUnsupported": "この接続ではルーティンの実行を停止できません。",
   "error.team.sidebarFoldersUnsupported": "この接続ではフォルダー内のフォルダーを使用できません。",
   "error.team.libraryFoldersUnsupported": "この接続ではライブラリのフォルダーを使用できません。",
+  "error.team.dashboardUnsupported": "この接続ではダッシュボードを使用できません。",
   "error.team.workflowFoldersUnsupported": "この接続はワークフローのフォルダーに対応していません。",
   "error.team.agentNotificationLevelsUnsupported":
     "このサーバーはエージェントごとの通知レベルを保存できません。サーバーを実行しているコンピューターで OpenBot を更新してください。",
+  "error.team.notificationRulesUnsupported":
+    "このサーバーは通知ルールを保存できません。サーバーを実行しているコンピューターで OpenBot を更新してください。",
   "error.team.sidebarPinsUnsupported":
     "このサーバーは、ピン留めしたチャットをすべてのデバイスで共有できません。サーバーを実行しているコンピューターの OpenBot を更新してください。",
   "error.team.agentInstructionsUnsupported": "この接続ではエージェントの指示を編集できません。",
@@ -142,6 +146,7 @@ export const messages = {
   "error.team.promptCacheTtlUnsupported": "この接続はプロンプトキャッシュ時間に対応していません。",
   "error.team.claudeUserSetupUnsupported": "この接続は Claude Code 設定のスイッチに対応していません。",
   "error.team.claudeCompactWindowUnsupported": "この接続は Claude の圧縮サイズに対応していません。",
+  "error.team.contextCompactionSizesUnsupported": "この接続はこのプロバイダーの圧縮サイズに対応していません。",
   "error.team.cacheExpiryCompactionUnsupported": "この接続はキャッシュの期限切れ前の圧縮に対応していません。",
   "error.team.mediaApprovalCreditsUnsupported": "この接続はクレジット確認の上限に対応していません。",
   "error.team.mediaApprovalCreditsInvalid": "0 から 100,000 までの整数でクレジットを入力してください。",
@@ -199,10 +204,12 @@ export const messages = {
   "error.team.signInRelayUsed": "このサインインはすでに送信されています。",
   "error.team.signInRelayMismatch": "このアドレスはこのサインインのものではありません。",
   "error.team.signInRelayLinkUnknown": "このサーバーのエージェントはこのサインインリンクを表示していません。",
+  "error.team.hostSharedInstructionsUnsupported": "この接続は「自分について」とルールに対応していません。",
   "error.team.hostPersonalityUnsupported": "この接続はサーバーのパーソナリティに対応していません。",
   "error.team.agentWaitsUnsupported": "この接続では未完了の待機を使用できません。",
   "error.team.pendingApprovalUnsupported": "この接続では承認リクエスト全体を読み込めません。",
   "error.team.pendingPromptsUnsupported": "この接続では未回答の質問を読み込めません。",
+  "error.team.attentionQueueUnsupported": "この接続では対応が必要な項目の一覧を読み込めません。",
   "error.team.phoneFeedbackUnsupported": "この接続ではスマートフォンアプリからレポートを送信できません。",
   "error.team.messagePinsUnsupported": "この接続はピン留めしたメッセージに対応していません。",
   "error.team.queuedMessageThreadUnsupported":
@@ -216,4 +223,6 @@ export const messages = {
   "error.team.remoteChatContentUnsupported":
     "この接続はリモートコンテンツの設定に対応していません。サーバーの OpenBot を更新してください。",
   "error.team.remoteChatContentRequired": "リモートコンテンツの設定はオンかオフである必要があります。",
+  "error.team.turnRetryUnsupported": "このサーバーはターンを再試行できません。サーバーの OpenBot を更新してください。",
+  "error.team.retryModelInvalid": "再試行のモデルが無効です。",
 } as const satisfies PartialTranslation<typeof source>;

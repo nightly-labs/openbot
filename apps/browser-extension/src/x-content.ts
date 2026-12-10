@@ -9,7 +9,6 @@ import {
 import { decodeXRules, decodeXStatus, X_MESSAGE, type XRequest, type XStatus } from "./x-messages";
 
 const STATE = "data-openbot-x-reply";
-const PASS = "data-openbot-x-reply-pass";
 const OWNER = "data-openbot-x-reply-owner";
 const PRESENCE_EVENT = "openbot-x-reply-copy";
 const READY_MS = 30_000;
@@ -258,48 +257,43 @@ function readPayload(composer: Element): XReplyPayload | null {
   };
 }
 
+const REPEAT_MS = 5 * 60 * 1_000;
+let lastSend = { key: "", at: 0 };
+
+function repeated(payload: XReplyPayload): boolean {
+  const key = JSON.stringify([payload.message, payload.pageUrl, payload.posts[payload.replyTo] ?? null]);
+  const now = Date.now();
+  const same = key === lastSend.key && now - lastSend.at < REPEAT_MS;
+  lastSend = { key, at: now };
+  return same;
+}
+
 function sendFrom(button: HTMLElement) {
   const composer = composers.get(button);
   const payload = composer ? readPayload(composer) : null;
-  if (payload) void ask({ kind: X_MESSAGE, action: "send", payload }, () => null);
-  else note("The post that the reply answers was not found; X posts the reply alone.");
-  post(button);
-}
-
-function post(button: HTMLElement) {
   reset(button);
-  button.setAttribute(PASS, "");
-  button.click();
-  button.removeAttribute(PASS);
+  if (!payload) note("The post that the reply answers was not found; X posts the reply alone.");
+  else if (repeated(payload)) note("The X agent already has this request for this post.");
+  else void ask({ kind: X_MESSAGE, action: "send", payload }, () => null);
 }
 
 function armedButtonFrom(target: EventTarget | null): HTMLElement | null {
-  const button = target instanceof Element ? target.closest(`[${STATE}]`) : null;
-  return button instanceof HTMLElement &&
-    mine(button) &&
-    button.getAttribute(STATE) !== "blocked" &&
-    !button.hasAttribute(PASS)
-    ? button
-    : null;
+  const button = target instanceof Element ? target.closest(`[${STATE}="armed"]`) : null;
+  return button instanceof HTMLElement && mine(button) ? button : null;
 }
 
 function onClick(event: MouseEvent) {
   if (extensionGone()) return stop();
   const button = armedButtonFrom(event.target);
-  if (!button) return;
-  event.preventDefault();
-  event.stopImmediatePropagation();
-  if (button.getAttribute(STATE) === "armed") sendFrom(button);
+  if (button) sendFrom(button);
 }
 
 function onKeyDown(event: KeyboardEvent) {
   if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || !(event.target instanceof Element)) return;
   if (extensionGone()) return stop();
   for (const button of owned) {
-    if (button.getAttribute(STATE) === "blocked" || !composers.get(button)?.contains(event.target)) continue;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    if (button.getAttribute(STATE) === "armed") sendFrom(button);
+    if (button.getAttribute(STATE) !== "armed" || !composers.get(button)?.contains(event.target)) continue;
+    sendFrom(button);
     return;
   }
 }

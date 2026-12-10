@@ -29,9 +29,10 @@ import { useThreadMarketplaceSuggestionCard } from "./MarketplaceSuggestionChatC
 import { useThreadMcpSignInCard } from "./McpSignInChatCard";
 import { useMessageBackdropAction } from "./message-backdrop";
 import { useThreadNearPaymentCard } from "./NearPaymentThreadCard";
-import { naturalThreadRows } from "./narration-rows";
+import { classicThreadRows, naturalThreadRows } from "./narration-rows";
 import { nearWalletApi, useNearPaymentApproval } from "./near-payment-approval";
 import { useThreadSettingLinkCard } from "./SettingLinkChatCard";
+import { createThreadQuestionCard } from "./ThreadQuestionCard";
 import { createTurnSteps } from "./turn-steps";
 import { createTurnStreamHold } from "./turn-stream-hold";
 import { useTurnTrace } from "./turn-trace";
@@ -94,7 +95,9 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
   );
   const streamHeld = createTurnStreamHold(() => thread()?.task.activeTurnId);
   const shownMessages = createMemo(() =>
-    view.responseStyle === "natural" ? naturalThreadRows(messages, view.agent?.provider, streamHeld) : messages,
+    view.responseStyle === "natural"
+      ? naturalThreadRows(messages, view.agent?.provider, streamHeld)
+      : classicThreadRows(messages, view.agent?.provider),
   );
   const turnSteps = createTurnSteps({
     messages: () => messages,
@@ -184,6 +187,11 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
   const settingLinkCard = useThreadSettingLinkCard();
   const paymentRecordCard = useThreadNearPaymentCard();
   const visualReplyCard = useThreadVisualReplyCard(draftKey, undefined, props.threadId);
+  const questionCard = createThreadQuestionCard({
+    agents: () => view.agents,
+    onSelectAgent: (agentId) => view.onSelectAgent(agentId),
+    onOpenLink: (url) => void openExternalMessageUrl(url),
+  });
   const branch = () => {
     if (!view.threads?.onBranch) return undefined;
     return (messageId: string) => void branchThread(props.threadId, messageId);
@@ -312,7 +320,8 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
               mcpSignInCard(message) ??
               marketplaceCard(message) ??
               settingLinkCard(message) ??
-              paymentRecordCard(message)
+              paymentRecordCard(message) ??
+              questionCard(message)
             }
             olderMessages={current().thread.olderMessages}
             newerMessages={current().thread.newerMessages}

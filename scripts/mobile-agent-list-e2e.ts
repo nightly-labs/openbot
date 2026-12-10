@@ -11,9 +11,10 @@ import {
   chatListSectionIds,
 } from "../apps/mobile/src/features/agents/model/chat-list-rows";
 import { reduceAgentActivity } from "../apps/mobile/src/features/workspace/model/agent-activity";
+import { AgentRecordStore } from "../apps/mobile/src/features/workspace/model/agent-records";
 import { NO_CONTEXT_STATES, reduceContextStates } from "../apps/mobile/src/features/workspace/model/context-states";
 import { LiveWorkspaceStore } from "../apps/mobile/src/features/workspace/model/live-workspace-store";
-import { agentThreadWaitReason, reduceThreadWaits } from "../apps/mobile/src/features/workspace/model/thread-waits";
+import { agentThreadWait, reduceThreadWaits } from "../apps/mobile/src/features/workspace/model/thread-waits";
 import { appendTurnStepLine } from "../apps/mobile/src/features/workspace/model/turn-step-lines";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -170,6 +171,8 @@ interface Counters {
   screenSelectorRuns: number;
   rowRerenders: number;
   rowItemIdentityChanges: number;
+  recordNotifications: number;
+  recordNotificationsForOthers: number;
   listRenderItemChanges: number;
   channelLookupChanges: number;
 }
@@ -177,7 +180,7 @@ interface Counters {
 function rowSelectors(store: Store, agentId: string) {
   return [
     () => store.get().activityByServer[SERVER_ID]?.[agentId],
-    () => agentThreadWaitReason(store.get().threadWaitsByServer[SERVER_ID] ?? [], agentId),
+    () => agentThreadWait(store.get().threadWaitsByServer[SERVER_ID] ?? [], agentId),
     () => store.get().unreadAgentIds.includes(agentId),
     () => store.get().unreadCounts[agentId] ?? 0,
   ] as const;
@@ -230,6 +233,8 @@ function noCounts(): Counters {
     screenSelectorRuns: 0,
     rowRerenders: 0,
     rowItemIdentityChanges: 0,
+    recordNotifications: 0,
+    recordNotificationsForOthers: 0,
     listRenderItemChanges: 0,
     channelLookupChanges: 0,
   };
@@ -249,6 +254,13 @@ function run(mode: "before" | "after") {
   let previousItems: readonly Item[] = [];
   let previousDeps: readonly unknown[] = [];
   let previousRows: readonly Row[] = [];
+  const records = new AgentRecordStore<Agent>();
+  if (mode === "after")
+    for (const agent of agents)
+      records.subscribe(agent.serverId, agent.id, () => {
+        counters.recordNotifications += 1;
+        if (agent.id !== AGENT_ID) counters.recordNotificationsForOthers += 1;
+      });
   const derive = () => {
     const items = sidebarItems(agents, channels);
     if (mode === "before") {
@@ -263,6 +275,7 @@ function run(mode: "before" | "after") {
       previousItems = items;
       return;
     }
+    records.replace(agents);
     const lookup = channelAgentLookup(keptLookup, agents, SERVER_ID);
     if (lookup !== keptLookup) counters.channelLookupChanges += 1;
     keptLookup = lookup;
@@ -311,10 +324,14 @@ check(
   { after: after.events.rowSelectorRuns, limit: EVENT_COUNT * ROW_SELECTORS, subscribedSelectors },
 );
 check(
-  "only the changed agent row changes identity",
-  after.events.rowItemIdentityChanges === EVENT_COUNT / PREVIEW_EVERY,
+  "a preview change keeps every list row and reaches only the changed agent's record",
+  after.events.rowItemIdentityChanges === 0 &&
+    after.events.recordNotifications === EVENT_COUNT / PREVIEW_EVERY &&
+    after.events.recordNotificationsForOthers === 0,
   {
-    after: after.events.rowItemIdentityChanges,
+    rowItemIdentityChanges: after.events.rowItemIdentityChanges,
+    recordNotifications: after.events.recordNotifications,
+    recordNotificationsForOthers: after.events.recordNotificationsForOthers,
     previewChanges: EVENT_COUNT / PREVIEW_EVERY,
   },
 );

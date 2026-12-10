@@ -202,10 +202,15 @@ async function checkBoundedRuns() {
   database.exec("COMMIT");
   const d1 = sqliteD1(database);
   const statements: string[] = [];
+  const batches: string[][] = [];
   const counted = sqliteD1(database);
   counted.prepare = (query: string) => {
     statements.push(query);
     return d1.prepare(query);
+  };
+  counted.batch = (batch) => {
+    batches.push(statements.slice(-batch.length));
+    return d1.batch(batch);
   };
   const first: AuthRetentionResult = await Effect.runPromise(pruneExpiredAuthData(counted, NOW));
   const afterFirst = rowCount(database, "auth_session_changes");
@@ -218,11 +223,65 @@ async function checkBoundedRuns() {
       rowCount(database, "auth_session_changes") === 50,
     { first: first.sessionChanges, afterFirst, second: second.sessionChanges },
   );
+  const operations = authRetentionOperations(NOW);
+  const batched = new Set(batches.flat());
+  const single = statements.filter((query) => !batched.has(query));
+  const sessionOperations = operations.filter(
+    (operation) => operation.table === "auth_sessions" || operation.table === "watch_sessions",
+  );
   check(
     "each delete statement names one table and a row limit, with no batch",
-    statements.length === authRetentionOperations(NOW).length &&
-      statements.every((query) => query.startsWith("DELETE FROM ") && query.endsWith("LIMIT ?)")),
-    { statements: statements.length },
+    single.length === operations.length &&
+      single.every((query) => query.startsWith("DELETE FROM ") && query.endsWith("LIMIT ?)")),
+    { statements: single.length },
+  );
+  check(
+    "a session chunk deletes its token directory rows and its session rows in one batch, each with the row limit",
+    batches.length === sessionOperations.length &&
+      batches.every((batch) => {
+        const last = batch.at(-1) ?? "";
+        return (
+          /^DELETE FROM (auth_sessions|watch_sessions) /u.test(last) &&
+          last.endsWith("LIMIT ?) RETURNING user_id") &&
+          batch.slice(0, -1).every((query) => query.startsWith("DELETE FROM session_token_directory ")) &&
+          batch.every((query) => query.includes("LIMIT ?)"))
+        );
+      }),
+    { batches: batches.map((batch) => batch.length) },
+  );
+}
+
+async function checkTokenDirectoryRows() {
+  const database = await migratedDatabase();
+  const signIn = database.prepare(
+    "INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at) VALUES (?, 'user', ?, ?, 0, 0)",
+  );
+  const watch = database.prepare(
+    "INSERT INTO watch_sessions(watch_session_id, user_id, auth_session_hash, token_hash, public_key, created_at, expires_at, last_used_at) VALUES (?, 'user', ?, ?, 'B' || printf('%086d', 0), 0, ?, 0)",
+  );
+  const entry = database.prepare(
+    "INSERT INTO session_token_directory(token_hash, user_id, kind, session_id, created_at) VALUES (?, 'user', ?, ?, 0)",
+  );
+  signIn.run("expired", "expired-hash", NOW - HOUR);
+  signIn.run("live", "live-hash", NOW + HOUR);
+  watch.run("watch-of-expired", "expired-hash", "watch-expired-hash", NOW + HOUR);
+  watch.run("watch-of-live", "live-hash", "watch-live-hash", NOW + HOUR);
+  watch.run("watch-expired", "live-hash", "watch-own-expired-hash", NOW - HOUR);
+  entry.run("expired-hash", "auth", "expired");
+  entry.run("live-hash", "auth", "live");
+  entry.run("watch-expired-hash", "watch", "watch-of-expired");
+  entry.run("watch-live-hash", "watch", "watch-of-live");
+  entry.run("watch-own-expired-hash", "watch", "watch-expired");
+  entry.run("other-hash", "auth", "other");
+  await Effect.runPromise(pruneExpiredAuthData(sqliteD1(database), NOW));
+  const left = database
+    .prepare("SELECT token_hash FROM session_token_directory ORDER BY token_hash")
+    .all()
+    .map((row) => String(row.token_hash));
+  check(
+    "the retention deletes the token directory rows of each deleted sign-in and watch session, and of the watch sessions of a deleted sign-in, and keeps the others",
+    JSON.stringify(left) === JSON.stringify(["live-hash", "other-hash", "watch-live-hash"]),
+    { left },
   );
 }
 
@@ -251,10 +310,69 @@ async function checkHourlySchedule() {
   );
 }
 
+async function checkRemoteSessionsEachTick() {
+  const database = await migratedDatabase();
+  const tick = Date.UTC(2026, 10, 28, 1, 5);
+  const insert = database.prepare(
+    "INSERT INTO remote_sessions(session_id, host_id, user_id, membership_id, started_at, ended_at, expires_at) VALUES (?1, 'host', ?1, 'membership', ?2, ?3, ?4)",
+  );
+  const ended = 1_200;
+  database.exec("BEGIN");
+  for (let index = 0; index < ended; index += 1)
+    insert.run(`ended-${index}`, tick - HOUR, tick - 20 * 60_000, tick + HOUR);
+  for (let index = 0; index < 30; index += 1) insert.run(`expired-${index}`, tick - HOUR, null, tick - 20 * 60_000);
+  for (let index = 0; index < 20; index += 1)
+    insert.run(`recent-${index}`, tick - HOUR, tick - 5 * 60_000, tick + HOUR);
+  for (let index = 0; index < 20; index += 1) insert.run(`active-${index}`, tick - HOUR, null, tick + HOUR);
+  database.exec("COMMIT");
+  database.exec("INSERT INTO auth_session_changes(kind, subject_id, changed_at) VALUES ('session', 'old', 0)");
+  const d1 = sqliteD1(database);
+  const tables: string[] = [];
+  const counted = sqliteD1(database);
+  counted.prepare = (query: string) => {
+    const match = /^DELETE FROM (\w+)/u.exec(query);
+    if (match?.[1]) tables.push(match[1]);
+    return d1.prepare(query);
+  };
+  const runs: number[] = [];
+  const handler = createWorkerHandler(
+    () => new Response(null, { status: 404 }),
+    (db, now) => {
+      runs.push(now);
+      return pruneExpiredAuthData(db, now);
+    },
+    () => undefined,
+  );
+  await handler.scheduled({ scheduledTime: tick }, { DB: counted });
+  const left = database
+    .prepare("SELECT session_id FROM remote_sessions ORDER BY session_id")
+    .all()
+    .map((row) => String(row.session_id));
+  check(
+    "a five-minute tick that is not at minute 35 deletes the due remote sessions and keeps the others",
+    runs.length === 0 && left.length === 40 && left.every((id) => id.startsWith("recent-") || id.startsWith("active-")),
+    { runs: runs.length, left: left.length },
+  );
+  const hourlyTables = new Set(
+    authRetentionOperations(tick)
+      .map((operation) => operation.table)
+      .filter((table) => table !== "remote_sessions"),
+  );
+  check(
+    "the five-minute tick leaves the other hourly retention tables to minute 35",
+    tables.includes("remote_sessions") &&
+      !tables.some((table) => hourlyTables.has(table)) &&
+      rowCount(database, "auth_session_changes") === 1,
+    { tables: [...new Set(tables)] },
+  );
+}
+
 await checkSameRowsAsReleasedRules();
 await checkIndexedPlans();
 await checkBoundedRuns();
+await checkTokenDirectoryRows();
 await checkHourlySchedule();
+await checkRemoteSessionsEachTick();
 
 await mkdir(OUT, { recursive: true });
 const failed = checks.filter((item) => !item.passed);

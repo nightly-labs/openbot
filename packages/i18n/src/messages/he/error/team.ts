@@ -64,6 +64,7 @@ export const messages = {
   "error.team.channelContextUnsupported": "החיבור הזה אינו תומך בשיחה חדשה או בדחיסה בערוץ.",
   "error.team.channelPictureUnsupported": "תמונות ערוץ אינן נתמכות בחיבור הזה.",
   "error.team.channelDeleteUnsupported": "מחיקת ערוצים אינה נתמכת בחיבור הזה.",
+  "error.team.routineCheckScriptsUnsupported": "החיבור הזה לא תומך בסקריפטי בדיקה של שגרות.",
   "error.team.historyDeleteUnsupported": "מחיקת היסטוריה אינה נתמכת בחיבור הזה.",
   "error.team.channelTaskCancelUnsupported": "ביטול משימות ערוץ אינו נתמך בחיבור הזה.",
   "error.team.membersCannotDeleteChannels": "חברים אינם יכולים למחוק ערוצים.",
@@ -92,9 +93,12 @@ export const messages = {
   "error.team.routineFlowStopUnsupported": "החיבור הזה לא יכול לעצור הרצה של שגרה.",
   "error.team.sidebarFoldersUnsupported": "תיקיות בתוך תיקיות אינן נתמכות בחיבור הזה.",
   "error.team.libraryFoldersUnsupported": "תיקיות הספרייה אינן נתמכות בחיבור הזה.",
+  "error.team.dashboardUnsupported": "לוח המחוונים אינו נתמך בחיבור הזה.",
   "error.team.workflowFoldersUnsupported": "החיבור הזה אינו תומך בתיקיות של תהליכי עבודה.",
   "error.team.agentNotificationLevelsUnsupported":
     "השרת הזה אינו יכול לשמור רמת התראות אישית לכל סוכן. יש לעדכן את OpenBot במחשב שמריץ אותו.",
+  "error.team.notificationRulesUnsupported":
+    "השרת הזה אינו יכול לשמור את כללי ההתראות שלך. יש לעדכן את OpenBot במחשב שמריץ אותו.",
   "error.team.sidebarPinsUnsupported":
     "השרת הזה אינו יכול לשמור את הצ'אטים המוצמדים שלך בכל המכשירים. יש לעדכן את OpenBot במחשב שמריץ אותו.",
   "error.team.agentInstructionsUnsupported": "עריכת הוראות סוכן אינה נתמכת בחיבור הזה.",
@@ -140,6 +144,7 @@ export const messages = {
   "error.team.promptCacheTtlUnsupported": "זמן מטמון ההנחיות אינו נתמך בחיבור הזה.",
   "error.team.claudeUserSetupUnsupported": "החיבור הזה לא תומך במתג ההגדרות של Claude Code.",
   "error.team.claudeCompactWindowUnsupported": "החיבור הזה לא תומך בגודל הכיווץ של Claude.",
+  "error.team.contextCompactionSizesUnsupported": "החיבור הזה לא תומך בגודל הכיווץ של הספק הזה.",
   "error.team.cacheExpiryCompactionUnsupported": "החיבור הזה לא תומך בכיווץ לפני שהמטמון פג.",
   "error.team.mediaApprovalCreditsUnsupported": "החיבור הזה לא תומך בסף אישור הקרדיטים.",
   "error.team.mediaApprovalCreditsInvalid": "יש להזין מספר שלם של קרדיטים בין 0 ל־100,000.",
@@ -199,10 +204,12 @@ export const messages = {
   "error.team.signInRelayUsed": "ההתחברות הזו כבר נשלחה.",
   "error.team.signInRelayMismatch": "הכתובת הזו אינה מההתחברות הזו.",
   "error.team.signInRelayLinkUnknown": "אף סוכן בשרת הזה לא הציג את קישור ההתחברות הזה.",
+  "error.team.hostSharedInstructionsUnsupported": "החיבור הזה לא תומך בעליי ובכללים.",
   "error.team.hostPersonalityUnsupported": "אישיות השרת אינה נתמכת בחיבור הזה.",
   "error.team.agentWaitsUnsupported": "החיבור הזה לא תומך בהמתנות פתוחות.",
   "error.team.pendingApprovalUnsupported": "החיבור הזה לא תומך בקריאת בקשת אישור מלאה.",
   "error.team.pendingPromptsUnsupported": "חיבור זה אינו תומך בקריאת השאלות הפתוחות.",
+  "error.team.attentionQueueUnsupported": "חיבור זה אינו תומך בקריאת רשימת הדברים שזקוקים לך.",
   "error.team.phoneFeedbackUnsupported": "החיבור הזה לא תומך בשליחת דיווח מאפליקציית הטלפון.",
   "error.team.messagePinsUnsupported": "החיבור הזה אינו תומך בהודעות מוצמדות.",
   "error.team.queuedMessageThreadUnsupported": "החיבור הזה לא תומך בהרצת הודעה מהתור כשרשור חדש.",
@@ -213,4 +220,6 @@ export const messages = {
   "error.team.mediaApprovalChoiceInvalid": "הבחירה באישור המדיה אינה תקינה.",
   "error.team.remoteChatContentUnsupported": "החיבור הזה לא תומך בהגדרת התוכן המרוחק. עדכן את OpenBot בשרת.",
   "error.team.remoteChatContentRequired": "הגדרת התוכן המרוחק חייבת להיות פועלת או כבויה.",
+  "error.team.turnRetryUnsupported": "השרת הזה לא יכול לנסות שוב תור. עדכן את OpenBot בשרת.",
+  "error.team.retryModelInvalid": "מודל הניסיון החוזר לא תקין.",
 } as const satisfies PartialTranslation<typeof source>;

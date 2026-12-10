@@ -272,6 +272,15 @@ export const dispatchText = Effect.fn("Browser.dispatchText")(function* (
     yield* send("Input.insertText", { text }, sessionId);
     return;
   }
+  yield* dispatchKeyedText(send, text, sessionId, checks);
+});
+
+export const dispatchKeyedText = Effect.fn("Browser.dispatchKeyedText")(function* (
+  send: SendCommand,
+  text: string,
+  sessionId?: string,
+  checks: TextChecks = {},
+) {
   const characters = [...text];
   let typed = 0;
   const beforePiece = Effect.suspend(() =>

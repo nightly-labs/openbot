@@ -105,6 +105,7 @@ export interface ConnectionIdentity {
   workspaceId: string;
   workspaceName: string;
   botUserId: string;
+  botId?: string;
   appId: string;
   missingScopes: string[];
 }
@@ -194,6 +195,7 @@ export interface MessagingAdapter {
   authorName(userId: string): Effect.Effect<string, MessagingAdapterError>;
   placeName(platformChannelId: string): Effect.Effect<string, MessagingAdapterError>;
   places(): Effect.Effect<MessagingPlaces, MessagingAdapterError>;
+  place?(placeId: string): Effect.Effect<MessagingPlace | null, MessagingAdapterError>;
   placeId?(placeId: string): string;
   directChat?(target: MessageTarget): { userId: string; threadKey: string } | null;
   roles?(): Effect.Effect<Array<{ id: string; name: string }>, MessagingAdapterError>;

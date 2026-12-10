@@ -6,13 +6,16 @@ import { RailMoveCreditsDialog } from "@openbot/ui/features/credits/MoveCreditsD
 import { ServerMenu } from "@openbot/ui/features/servers/ServerMenu";
 import { PageRail, type PageRailPage } from "@openbot/ui/features/window/PageRail";
 import { useText } from "@openbot/ui/text";
-import { createSignal, Show } from "solid-js";
+import { createMemo, createSignal, Show } from "solid-js";
 import { appPort } from "../../app-port";
 import { useLayout } from "../../layout";
 import { WorkflowsPage } from "../../lazy-views";
 import { usePlatform } from "../../platform";
 import { useCreditModels } from "../credits/credits-context";
 import { useCustomAgents } from "../custom-agents/custom-agents-context";
+import { serverHasDashboard } from "../dashboard/dashboard-access";
+import { createDashboardCardCount } from "../dashboard/dashboard-card-count";
+import { dashboardPort } from "../dashboard/dashboard-port";
 import { serverHasEmail } from "../email/email-access";
 import { serverHasStorage } from "../files/storage-usage";
 import { createCreditAgentsRail } from "../servers/credit-agents-rail";
@@ -32,12 +35,14 @@ import { usePlanLimitRows } from "../usage/plan-limit-rows";
 import { useUsage } from "../usage/usage-context";
 import { createWorkflowMediaCredits } from "../workflows/workflow-media-credits";
 import { desktopMediaCredits } from "../workflows/workflows-port";
+import { useWrapped } from "../wrapped/wrapped-context";
 import { RailHelpMenu } from "./RailHelpMenu";
 import { useWindowPage } from "./window-page-context";
 
 export function WorkspacePageRail(props: { hidden: boolean }) {
   const text = useText();
   const windowPage = useWindowPage();
+  const wrapped = useWrapped();
   const { openAppSettings, setSkillsMarketplaceOpen, setPendingPluginSlug, setPendingPluginConnect } = useSettings();
   const usage = useUsage();
   const creditModels = useCreditModels();
@@ -85,6 +90,18 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
     if (!server || !emailRailAction() || !platform.appInfo() || platform.secondaryWindow) return undefined;
     return () => void appPort().openEmailWindow({ serverId: server.id });
   }
+  function dashboardRailAction(): ((button: HTMLElement) => void) | undefined {
+    return serverHasDashboard(activeServer()) ? windowPage.openDashboard : undefined;
+  }
+  function dashboardWindowAction(): (() => void) | undefined {
+    const server = activeServer();
+    if (!server || !dashboardRailAction() || !platform.appInfo() || platform.secondaryWindow) return undefined;
+    return () => void appPort().openDashboardWindow({ serverId: server.id });
+  }
+  const dashboardCards = createDashboardCardCount(() => {
+    const server = activeServer();
+    return serverHasDashboard(server) ? server.id : null;
+  }, dashboardPort);
   const creditWallet = () => {
     const menu = windowPage.creditsMenu();
     return creditsRailWallet(menu.state, activeServer() ?? null, menu.localServerId);
@@ -119,11 +136,14 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
     }
     return page === "pricing" ? null : page;
   };
+  const railPinned = createMemo(() =>
+    layout.railPinnedWithContent(dashboardCards() > 0 || current() === "dashboard" ? ["dashboard"] : []),
+  );
   return (
     <PageRail
       hidden={props.hidden}
       current={current()}
-      pinned={layout.railPinned()}
+      pinned={railPinned()}
       onPinChange={layout.setRailPinned}
       usageRows={usageRows()}
       usagePace={{ shown: layout.usagePaceShown(), onChange: layout.setUsagePaceShown }}
@@ -140,6 +160,8 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
         windowPage.showAgents();
         if (layout.sidebarClosed()) layout.setSidebarClosed(false);
       }}
+      onDashboard={dashboardRailAction()}
+      onDashboardWindow={dashboardWindowAction()}
       onWorkflows={() => windowPage.openWorkflows(null)}
       onPreloadWorkflows={() => void WorkflowsPage.preload()}
       onSchedule={windowPage.openSchedule}
@@ -186,6 +208,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
               addCreatesServer={serverActions.addCreatesServer()}
               hiddenServers={serverActions.hiddenServers()}
               credits={windowPage.creditsMenu()}
+              wrapped={wrapped.entry()}
               {...serverActions.callbacks}
             />
           </Show>

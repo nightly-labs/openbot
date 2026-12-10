@@ -4,6 +4,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createOpenBotLogger } from "@openbot/logging";
 import electronPath from "electron";
+import { completeLines } from "./complete-lines";
 
 const NAME = "main-stall-stack-e2e";
 const logger = createOpenBotLogger(NAME);
@@ -94,8 +95,7 @@ async function readRecords(logsDirectory: string): Promise<{ text: string; recor
   const text = await readFile(join(logsDirectory, "main-stall-stacks.ndjson"), "utf8").catch(() => "");
   return {
     text,
-    records: text
-      .split("\n")
+    records: completeLines(text)
       .filter(Boolean)
       .map((line) => JSON.parse(line)),
   };

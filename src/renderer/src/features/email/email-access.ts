@@ -2,8 +2,11 @@ import type { ServerSummary } from "@openbot/contracts/ipc";
 import { EMAIL_DRAFTS_CAPABILITY } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_CAPABILITY,
+  EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
+  EMAIL_MULTI_ACCOUNT_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
+  EMAIL_SIGNATURE_CARDS_CAPABILITY,
   EMAIL_SUGGEST_CAPABILITY,
   EMAIL_TEMPLATES_CAPABILITY,
 } from "@openbot/contracts/team-protocol/email-v1";
@@ -22,10 +25,16 @@ export function serverHasEmailTemplates(server: ServerSummary | undefined): bool
   return serverHasEmail(server) && serverSupportsCapability(server, EMAIL_TEMPLATES_CAPABILITY);
 }
 
+export function serverHasEmailMultiAccount(server: ServerSummary | undefined): boolean {
+  return serverHasEmail(server) && serverSupportsCapability(server, EMAIL_MULTI_ACCOUNT_CAPABILITY);
+}
+
 export function serverEmailFeatures(server: ServerSummary | undefined): EmailFeatures {
   return {
     suggest: serverSupportsCapability(server, EMAIL_SUGGEST_CAPABILITY),
     files: serverSupportsCapability(server, EMAIL_FILES_CAPABILITY),
+    signatureCards: serverSupportsCapability(server, EMAIL_SIGNATURE_CARDS_CAPABILITY),
+    domainRules: serverSupportsCapability(server, EMAIL_DOMAIN_RULES_CAPABILITY),
   };
 }
 

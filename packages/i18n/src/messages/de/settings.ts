@@ -115,6 +115,13 @@ export const messages = {
   "settings.quitGuard.working": "Wenn Agenten arbeiten",
   "settings.quitGuard.always": "Immer",
   "settings.quitGuard.never": "Nie",
+  "settings.useGpu.title": "Grafikkarte verwenden",
+  "settings.useGpu.description":
+    "Schalte das aus, wenn die Dynamic Island oder das Agenten-Dock schwarze Flecken zeigt. Animationen laufen dann weniger flüssig.",
+  "settings.useGpu.restartTitle": "Neustart erforderlich",
+  "settings.useGpu.restartDescription":
+    "OpenBot nutzt diese Wahl nach einem Neustart. Es startet neu, wenn die Agenten nichts tun.",
+  "settings.useGpu.restart": "OpenBot neu starten",
   "settings.externalLinks.title": "Externe Links öffnen in",
   "settings.externalLinks.description":
     "Links in Chats, Anmeldeseiten und Abrechnungsseiten öffnen sich hier. Mit OpenBot öffnen sich nur Links aus Chats im Hauptfenster mit Agenten auf diesem Computer in OpenBot. Andere Links öffnen sich im Standardbrowser.",
@@ -219,6 +226,86 @@ export const messages = {
   "settings.notificationMatrix.updateServer": "Aktualisiere OpenBot auf diesem Server, um Agenten zu wählen",
   "settings.notificationMatrix.loading": "Agenten werden geladen…",
   "settings.notificationMatrix.loadFailed": "Die Agenten dieses Servers konnten nicht geladen werden.",
+  "settings.notificationRules.defaultsDescription":
+    "Schalte jede Art von Mitteilung ein, die du möchtest. Das gilt als Standard für alle Server, Agenten und Kanäle.",
+  "settings.notificationRules.groupNeedsMe": "Wenn ein Agent mich braucht",
+  "settings.notificationRules.groupUpdates": "Neuigkeiten",
+  "settings.notificationRules.kindInput": "Fragen",
+  "settings.notificationRules.kindInputDetail": "Ein Agent fragt dich etwas und wartet.",
+  "settings.notificationRules.kindApproval": "Freigaben",
+  "settings.notificationRules.kindApprovalDetail": "Ein Agent wartet, bis du einen Befehl erlaubst.",
+  "settings.notificationRules.kindSignIn": "Anmeldungen",
+  "settings.notificationRules.kindSignInDetail": "Ein Anbieter oder eine Website braucht deine Anmeldung.",
+  "settings.notificationRules.kindBrowser": "Browser-Übergaben",
+  "settings.notificationRules.kindBrowserDetail": "Ein Agent gibt dir den Browser für einen Schritt.",
+  "settings.notificationRules.kindReply": "Antworten auf Aufgaben",
+  "settings.notificationRules.kindReplyDetail": "Ein Agent beendet eine Aufgabe und antwortet.",
+  "settings.notificationRules.kindFailed": "Fehler",
+  "settings.notificationRules.kindFailedDetail": "Eine Aufgabe stoppt wegen eines Fehlers.",
+  "settings.notificationRules.kindWorkflow": "Routine-Ergebnisse",
+  "settings.notificationRules.kindWorkflowDetail": "Eine Routine oder ein Workflow ist fertig.",
+  "settings.notificationRules.kindChannel": "Kanalnachrichten",
+  "settings.notificationRules.kindChannelDetail": "Eine neue Nachricht in einem Kanal, dem du beigetreten bist.",
+  "settings.notificationRules.kindThread": "Thread-Antworten",
+  "settings.notificationRules.kindThreadDetail": "Eine Antwort in einem Neben-Thread, dem du folgst.",
+  "settings.notificationRules.exceptions": "Ausnahmen",
+  "settings.notificationRules.exceptionsDescription":
+    "Server, Agenten und Kanäle mit eigenen Mitteilungen, Geräten oder Stummschaltung.",
+  "settings.notificationRules.editFor": "Mitteilungen für {name} bearbeiten",
+  "settings.notificationRules.addException": "Ausnahme hinzufügen",
+  "settings.notificationRules.wholeServer": "Ganzer Server",
+  "settings.notificationRules.offline": "Offline. Du kannst es ändern, wenn der Server wieder da ist.",
+  "settings.notificationRules.loadFailed": "Die Mitteilungen dieses Servers konnten nicht geladen werden.",
+  "settings.notificationRules.unknownAgent": "Entfernter Agent",
+  "settings.notificationRules.unknownChannel": "Entfernter Kanal",
+  "settings.notificationRules.usesServer": "Nutzt {server}: {summary}",
+  "settings.notificationRules.deviceOnly": "Nur {device}",
+  "settings.notificationRules.noDevices": "Keine Geräte",
+  "settings.notificationRules.betweenDevices": "Zwischen Geräten",
+  "settings.notificationRules.phoneWhenAway": "Nur an mein Telefon senden, wenn ich weg bin",
+  "settings.notificationRules.phoneWhenAwayDetail":
+    "Solange du OpenBot an einem Computer nutzt, bleiben Telefon und Uhr still. Sie bekommen die Mitteilung, wenn du weg bist.",
+  "settings.notificationRules.awayAfter": "Weg nach",
+  "settings.notificationRules.awayAfterDetail": "Zeit ohne Tastatur- oder Mauseingabe am Computer.",
+  "settings.notificationRules.awaySeconds": "{seconds} s",
+  "settings.notificationRules.awayMinutes": "{minutes} Min.",
+  "settings.notificationRules.kindServer": "Server",
+  "settings.notificationRules.kindAgentOn": "Agent auf {server}",
+  "settings.notificationRules.kindChannelOn": "Kanal auf {server}",
+  "settings.notificationRules.notifications": "Mitteilungen",
+  "settings.notificationRules.levelsOf": "Mitteilungen von {name}",
+  "settings.notificationRules.defaultFollows": "Der Standard folgt „Worüber du informiert wirst“.",
+  "settings.notificationRules.defaultUses": "Standard: nutzt {server}: {summary}.",
+  "settings.notificationRules.useDefault": "Standard nutzen",
+  "settings.notificationRules.levelDefault": "Standard",
+  "settings.notificationRules.levelAll": "Alle",
+  "settings.notificationRules.levelNeedsMe": "Braucht mich",
+  "settings.notificationRules.levelNeedsMeDetail": "Fragen, Freigaben, Anmeldungen und Browser-Übergaben",
+  "settings.notificationRules.levelNothing": "Nichts",
+  "settings.notificationRules.levelCustom": "Eigene",
+  "settings.notificationRules.levelCustomDetail": "Jede Art einzeln wählen",
+  "settings.notificationRules.sendTo": "Senden an",
+  "settings.notificationRules.sendToServer": "Die Geräte, die Mitteilungen von diesem Server bekommen.",
+  "settings.notificationRules.sendToAgent": "Die Geräte, die Mitteilungen von diesem Agenten bekommen.",
+  "settings.notificationRules.sendToChannel": "Die Geräte, die Mitteilungen aus diesem Kanal bekommen.",
+  "settings.notificationRules.deviceComputer": "Computer",
+  "settings.notificationRules.deviceComputerDetail": "Die Desktop-App und der Browser",
+  "settings.notificationRules.devicePhone": "Telefon",
+  "settings.notificationRules.devicePhoneDetail": "Die Telefon-App und die Uhr",
+  "settings.notificationRules.mute": "Stumm",
+  "settings.notificationRules.muteFor": "{name} stummschalten",
+  "settings.notificationRules.muteServer":
+    "Stumm stoppt andere Mitteilungen von diesem Server auf allen Geräten für eine Zeit. Fragen und Freigaben erreichen dich weiter.",
+  "settings.notificationRules.muteAgent":
+    "Stumm stoppt andere Mitteilungen von diesem Agenten auf allen Geräten für eine Zeit. Fragen und Freigaben erreichen dich weiter.",
+  "settings.notificationRules.muteChannel":
+    "Stumm stoppt andere Mitteilungen aus diesem Kanal auf allen Geräten für eine Zeit. Fragen und Freigaben erreichen dich weiter.",
+  "settings.notificationRules.muteOff": "Aus",
+  "settings.notificationRules.muteUntilTomorrow": "Bis morgen",
+  "settings.notificationRules.noteServer": "Agenten auf diesem Server nutzen diese Wahl, wenn sie keine eigene haben.",
+  "settings.notificationRules.noteAgent": "Auch in den Einstellungen des Agenten.",
+  "settings.notificationRules.removeException": "Ausnahme entfernen",
+  "settings.notificationRules.olderServers": "Diese Server brauchen ein OpenBot-Update für die Auswahl oben.",
   "settings.desktopNotifications.title": "Desktop-Benachrichtigungen",
   "settings.desktopNotifications.description":
     "Eine Benachrichtigung anzeigen, wenn ein Agent Aufmerksamkeit benötigt.",
@@ -489,6 +576,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "Meine letzten sechs Monate mit OpenBot",
   "settings.profile.activity.title": "Aktivität auf diesem Computer",
+  "settings.profile.activity.serverTitle": "Aktivität auf {server}",
   "settings.profile.activity.activeDays": {
     one: "{count} aktiver Tag im letzten Jahr",
     other: "{count} aktive Tage im letzten Jahr",
@@ -526,6 +614,54 @@ export const messages = {
   "settings.profile.account.title": "Konto",
   "settings.profile.email.title": "E-Mail",
   "settings.profile.email.description": "Wird zur Anmeldung bei OpenBot verwendet.",
+  "settings.profile.deletion.title": "Konto löschen",
+  "settings.profile.deletion.description":
+    "OpenBot löscht dein Konto {days} Tage nach deiner Bestätigung. Bis dahin kannst du die Löschung abbrechen.",
+  "settings.profile.deletion.paidPlans": {
+    one: "Du zahlst für {count} Tarif. Kündige ihn unter „Abrechnung“ und warte, bis seine bezahlte Zeit endet.",
+    other: "Du zahlst für {count} Tarife. Kündige sie unter „Abrechnung“ und warte, bis ihre bezahlte Zeit endet.",
+  },
+  "settings.profile.deletion.sharedServers": {
+    one: "Dir gehört {count} Server, den andere Personen nutzen. Entferne die anderen Personen oder übergib den Server an einen neuen Eigentümer.",
+    other:
+      "Dir gehören {count} Server, die andere Personen nutzen. Entferne die anderen Personen oder übergib die Server an neue Eigentümer.",
+  },
+  "settings.profile.deletion.openBilling": "Abrechnung öffnen",
+  "settings.profile.deletion.action": "Konto löschen",
+  "settings.profile.deletion.scheduledTitle": "Löschung geplant",
+  "settings.profile.deletion.daysLeft": { one: "In {count} Tag", other: "In {count} Tagen" },
+  "settings.profile.deletion.scheduledDescription": "OpenBot löscht dein Konto am {date}.",
+  "settings.profile.deletion.scheduledBlocked":
+    "Wenn du an diesem Datum noch für einen Tarif zahlst oder einen Server besitzt, den andere Personen nutzen, bricht OpenBot die Löschung ab.",
+  "settings.profile.deletion.cancel": "Löschung abbrechen",
+  "settings.profile.deletion.cancelled": "Die Kontolöschung wurde abgebrochen. Dein Konto bleibt bestehen.",
+  "settings.profile.deletion.loadFailed": "Der Status der Kontolöschung konnte nicht geladen werden.",
+  "settings.profile.deletion.scheduleFailed":
+    "Die Kontolöschung konnte nicht geplant werden. Bitte versuche es erneut.",
+  "settings.profile.deletion.scheduleBlocked":
+    "Du kannst das Konto jetzt nicht löschen. Du zahlst für einen Tarif oder besitzt einen Server, den andere Personen nutzen.",
+  "settings.profile.deletion.cancelFailed":
+    "Die Kontolöschung konnte nicht abgebrochen werden. Bitte versuche es erneut.",
+  "settings.profile.deletion.dialog.title": "Dein Konto löschen?",
+  "settings.profile.deletion.dialog.description":
+    "OpenBot löscht dein Konto {days} Tage nach deiner Bestätigung. Bis dahin kannst du die Löschung abbrechen.",
+  "settings.profile.deletion.dialog.timeline": "Was passiert",
+  "settings.profile.deletion.dialog.today": "Heute",
+  "settings.profile.deletion.dialog.todayDetail":
+    "Die Löschung wird geplant. Du bleibst angemeldet und kannst sie in den Einstellungen abbrechen.",
+  "settings.profile.deletion.dialog.endDetail":
+    "OpenBot löscht das Konto. Nach diesem Datum kannst du es nicht wiederherstellen.",
+  "settings.profile.deletion.dialog.deleted": "Wird gelöscht",
+  "settings.profile.deletion.dialog.deletedProfile": "Dein Profil, dein Name und dein Bild",
+  "settings.profile.deletion.dialog.deletedSessions": "Deine Anmeldungen auf allen Computern und Telefonen",
+  "settings.profile.deletion.dialog.deletedServers":
+    "Die Verbindung deiner Server zu OpenBot, deine Mitgliedschaften und deine offenen Einladungen",
+  "settings.profile.deletion.dialog.kept": "Bleibt erhalten",
+  "settings.profile.deletion.dialog.keptLocal":
+    "Agenten, Chats und Dateien auf deinen Computern und Servern. Sie haben diese nie verlassen.",
+  "settings.profile.deletion.dialog.keptInvoices": "Rechnungen, weil das Gesetz sie vorschreibt.",
+  "settings.profile.deletion.dialog.hold": "Halten, um das Konto zu löschen",
+  "settings.profile.deletion.dialog.holdHint": "Halte die Taste 2 Sekunden lang gedrückt.",
   "settings.profile.sessions.title": "Kontositzungen",
   "settings.profile.sessions.description":
     "Sitzungen bleiben angemeldet, bis du dich abmeldest oder sie trennst. Das Trennen beendet auch die aktiven Remote-Verbindungen dieses Kontos.",
@@ -545,12 +681,14 @@ export const messages = {
   "settings.profile.sessions.disconnectConfirm.description":
     "Dieses Gerät wird von deinem Konto abgemeldet. Es muss sich erneut anmelden, um sich zu verbinden.",
   "settings.updates.title": "OpenBot-Updates",
-  "settings.updates.track.title": "Update-Kanal",
-  "settings.updates.track.description": "Der stabile Kanal erhält getestete OpenBot-Versionen.",
-  "settings.updates.track.stable": "Stabil",
+  "settings.updates.earlyAccess.title": "Früher Zugang",
+  "settings.updates.earlyAccess.description":
+    "OpenBot erhält jede Version, während sie verteilt wird, vor den meisten Computern.",
   "settings.updates.version": "Version {version}",
   "settings.updates.versionUnknown": "Unbekannt",
+  "settings.updates.earlyAccess.unstable": "Möglicherweise instabil",
   "settings.updates.followsStable": "Updates folgen dem stabilen Kanal.",
+  "settings.updates.followsEarlyAccess": "Updates folgen dem Kanal Früher Zugang.",
   "settings.updates.unavailable": "Updates nicht verfügbar",
   "settings.updates.autoDownload.title": "Updates automatisch herunterladen",
   "settings.updates.autoDownload.description": "Neue Versionen herunterladen, sobald sie verfügbar sind.",
@@ -566,12 +704,16 @@ export const messages = {
     "Das verwaltete Update ist fehlgeschlagen. Wende dich an den Administrator dieses Macs.",
   "settings.updates.status.idle": "Suche nach Updates, um die neueste stabile Version zu finden.",
   "settings.updates.status.checking": "Im stabilen Kanal wird nach Updates gesucht…",
+  "settings.updates.status.idleEarlyAccess":
+    "Suche nach Updates, um die neueste Version im Kanal Früher Zugang zu finden.",
+  "settings.updates.status.checkingEarlyAccess": "Im Kanal Früher Zugang wird nach Updates gesucht…",
   "settings.updates.status.available": "{target} steht zum Download bereit.",
   "settings.updates.status.downloading": "{target} wird heruntergeladen…",
   "settings.updates.status.downloadingProgress": "{target} wird heruntergeladen · {progress}",
   "settings.updates.status.ready": "{target} ist bereit. Zum Anwenden neu starten.",
   "settings.updates.status.installing": "Neustart zum Anwenden von {target}…",
   "settings.updates.status.upToDate": "OpenBot ist im stabilen Kanal auf dem neuesten Stand.",
+  "settings.updates.status.upToDateEarlyAccess": "OpenBot ist im Kanal Früher Zugang auf dem neuesten Stand.",
   "settings.updates.status.staged": "{target} wird schrittweise verteilt. Suche nach Updates, um es jetzt zu erhalten.",
   "settings.updates.status.checkFailed": "OpenBot konnte nicht nach Updates suchen. Versuche es erneut.",
   "settings.updates.status.unsupported": "Updates sind in dieser Version nicht verfügbar.",
@@ -581,9 +723,9 @@ export const messages = {
     "OpenBot startet mit einem heruntergeladenen Update neu, wenn die Agenten inaktiv sind. Die Verbindungen der Servermitglieder werden kurz getrennt.",
   "settings.updates.idleRestart.title": "OpenBot neu starten",
   "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot startet neu, wenn kein Agent arbeitet. Neue Ausführungen von Routinen warten bis dahin.",
+    "OpenBot startet neu, wenn kein Agent arbeitet. Routinen laufen bis dahin weiter.",
   "settings.updates.idleRestart.updateDescription":
-    "OpenBot installiert {target}, wenn kein Agent arbeitet. Neue Ausführungen von Routinen warten bis dahin.",
+    "OpenBot installiert {target}, wenn kein Agent arbeitet. Routinen laufen bis dahin weiter.",
   "settings.updates.idleRestart.relaunch": "Im Leerlauf neu starten",
   "settings.updates.idleRestart.update": "Im Leerlauf installieren",
   "settings.updates.allowRemote.title": "Updates durch Servermitglieder erlauben",
@@ -705,8 +847,8 @@ export const messages = {
   "settings.voice.language.description": "Die Sprache, die du sprichst. Automatisch erkennt sie aus der Aufnahme.",
   "settings.voice.language.modelLanguages":
     "Die Sprache, die du sprichst. Dieses Modell kennt nur diese Sprachen und erkennt die Sprache nicht selbst.",
-  "settings.voice.language.modelDetects":
-    "Parakeet erkennt die gesprochene Sprache selbst. Um eine Sprache festzulegen, verwende Whisper, Cohere oder ElevenLabs.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet erkennt die gesprochene Sprache selbst. Wenn es die falsche Sprache schreibt, wähle hier deine Sprache. Das Diktat verwendet dann Whisper large-v3 turbo ({size}), und der Text erscheint erst nach dem Stoppen.",
   "settings.voice.language.englishOnly":
     "Bark erkennt nur Englisch. Um eine Sprache festzulegen, verwende Whisper, Cohere oder ElevenLabs.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -952,6 +1094,8 @@ export const messages = {
   "settings.transfer.copy.new": "Neu",
   "settings.transfer.copy.notCopied":
     "Ihre Kanäle, Routinenabläufe, Workflows und der gemeinsame Ordner werden ebenfalls kopiert. API-Schlüssel, Anmeldungen, Connectors und der Chatverlauf werden nicht kopiert. Richte sie auf dem anderen Server neu ein.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "Ihre Kanäle, Routinenabläufe und Workflows werden ebenfalls kopiert. API-Schlüssel, Anmeldungen, Connectors und der Chatverlauf werden nicht kopiert. Richte sie auf dem anderen Server neu ein.",
   "settings.transfer.copy.submit": { one: "{count} Agenten kopieren", other: "{count} Agenten kopieren" },
   "settings.transfer.copy.duplicatesTitle": "Doppelte Agenten kopieren?",
   "settings.transfer.copy.duplicatesDescription":

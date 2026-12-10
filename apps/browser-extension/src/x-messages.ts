@@ -23,7 +23,7 @@ export type StorageRequest =
 const isKeys = (value: unknown): value is string | string[] =>
   isString(value) || (Array.isArray(value) && value.every(isString));
 
-function isStoredValue(value: unknown): value is chrome.storage.StoredValue {
+export function isStoredValue(value: unknown): value is chrome.storage.StoredValue {
   if (value === null || isString(value) || typeof value === "number" || typeof value === "boolean") return true;
   if (Array.isArray(value)) return value.every(isStoredValue);
   return isDynamicRecord(value) && Object.values(value).every(isStoredValue);

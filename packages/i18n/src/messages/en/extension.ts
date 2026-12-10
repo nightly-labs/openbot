@@ -8,6 +8,16 @@ export const messages = defineMessages("extension", {
   "extension.signIn.cancelled": "The sign-in was cancelled.",
   "extension.signIn.failed": "Sign-in failed.",
   "extension.signIn.sessionFailed": "Could not check this session.",
+  "extension.signIn.unreachable":
+    "OpenBot cannot connect to {host} from this browser. Make sure that the extension can access {host} in its Site access settings, and that no firewall, VPN or company policy blocks it. Then try again.",
+  "extension.signIn.accessOff": "Chrome blocks OpenBot",
+  "extension.signIn.accessOffDetail": "Access to {host} is off.",
+  "extension.signIn.allow": "Allow",
+  "extension.signIn.cannotReach": "Cannot reach OpenBot",
+  "extension.signIn.tipVpn": "Turn off your VPN or proxy.",
+  "extension.signIn.tipIt": "Ask IT to allow {host}.",
+  "extension.signIn.tipFirewall": "Let Chrome through your firewall.",
+  "extension.signIn.connected": "Connected to OpenBot",
   "extension.signIn.companyUnsupported":
     "This email signs in through your company. Go back and use Sign in with openbot.run.",
   "extension.connection.connecting": "Connecting to {server}…",

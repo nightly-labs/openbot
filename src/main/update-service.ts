@@ -1,3 +1,4 @@
+import type { StdioOptions } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { constants } from "node:fs";
 import { access, appendFile, mkdir, readdir, readFile, realpath, rename, rm, stat } from "node:fs/promises";
@@ -15,9 +16,10 @@ import { isNewerRelease } from "@openbot/contracts/release-version";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Cause, Deferred, Effect, Exit, Fiber, Result, Schema, Scope, Semaphore } from "effect";
-import type { ProgressInfo, UpdateInfo } from "electron-updater";
+import type { AppImageUpdater, ProgressInfo, UpdateInfo } from "electron-updater";
 import type { HostUpdateState } from "../../packages/contracts/src/host-manager";
 import { causeHelpers } from "../backend/effect-boundary";
+import { startOutsideOwnMount } from "./linux-appimage-relaunch";
 import { type NotInstalledUpdate, writeUpdateHandover, writeUpdateInstallRecord } from "./update-install-guard";
 import type { OpenBotSiblingInstance, SiblingScanFailed } from "./update-sibling-instances";
 import { verifyWindowsUpdateSignature } from "./windows-update-signature";
@@ -63,6 +65,22 @@ export function createDisabledUpdateAdapter(): UpdateAdapter {
   };
 }
 
+function startingOutsideOwnMount(Updater: typeof AppImageUpdater): typeof AppImageUpdater {
+  return class extends Updater {
+    protected override spawnLog(
+      cmd: string,
+      args: string[] = [],
+      env?: NodeJS.ProcessEnv,
+      stdio?: StdioOptions,
+    ): Promise<boolean> {
+      const start = startOutsideOwnMount(cmd, args, env);
+      return super.spawnLog(start.command, start.args, start.env, stdio);
+    }
+  };
+}
+
+let appImageUpdater: AppImageUpdater | null = null;
+
 export async function loadElectronUpdater(): Promise<UpdateAdapter | null> {
   try {
     const updaterModule = await import("electron-updater");
@@ -71,6 +89,14 @@ export async function loadElectronUpdater(): Promise<UpdateAdapter | null> {
     if (NsisUpdater && adapter instanceof NsisUpdater) {
       adapter.verifyUpdateCodeSignature = (publisherNames, file) =>
         Effect.runPromise(verifyWindowsUpdateSignature(publisherNames, file));
+    }
+    const AppImageUpdaterClass = updaterModule.AppImageUpdater ?? updaterModule.default?.AppImageUpdater;
+    if (AppImageUpdaterClass && adapter?.constructor === AppImageUpdaterClass) {
+      if (!appImageUpdater) {
+        const Updater = startingOutsideOwnMount(AppImageUpdaterClass);
+        appImageUpdater = new Updater();
+      }
+      return appImageUpdater;
     }
     if (adapter) return adapter;
     logger.warn("OpenBot updates are disabled: electron-updater did not export autoUpdater");
@@ -105,6 +131,7 @@ interface UpdateServiceOptions {
   currentVersion: string;
   enabled: boolean;
   autoDownload: boolean;
+  earlyAccess?: boolean;
   beforeInstall: (install: UpdateInstallPreparation) => Promise<void>;
   stageInstall?: (() => Effect.Effect<void, UpdateOperationFailure>) | undefined;
   checkSiblingInstances?: (() => Effect.Effect<readonly OpenBotSiblingInstance[], SiblingScanFailed>) | undefined;
@@ -205,6 +232,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   readonly #logWrites = new Set<Fiber.Fiber<void, UpdateOperationFailure>>();
   readonly #workScope = Scope.makeUnsafe();
   #autoDownload: boolean;
+  #earlyAccess: boolean;
   #downloadedVersion: string | null = null;
   #managedByHost = false;
   #scheduledRestart: ScheduledUpdateRestart | null = null;
@@ -229,6 +257,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     super();
     this.#updater = updater;
     this.#autoDownload = options.autoDownload;
+    this.#earlyAccess = options.earlyAccess ?? false;
     this.#options = {
       ...options,
       platform: options.platform ?? process.platform,
@@ -278,6 +307,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       this.#updater.isUserWithinRollout = async (info) => {
         const percentage = stagingPercentage(info.stagingPercentage);
         if (percentage !== 0 && info.version === this.#requestedVersion) return true;
+        if (this.#earlyAccess && percentage !== null && percentage > 0) return true;
         const within = await stagedRollout(info);
         if (!within && percentage !== null && percentage > 0) this.#rolloutMiss = info.version;
         return within;
@@ -365,6 +395,25 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   getAutoDownload(): boolean {
     return this.#autoDownload;
   }
+
+  getEarlyAccess(): boolean {
+    return this.#earlyAccess;
+  }
+
+  followsStagedRollout(): boolean {
+    return this.#options.enabled && this.#updater.isUserWithinRollout !== undefined;
+  }
+
+  readonly setEarlyAccess = Effect.fn("UpdateService.setEarlyAccess")(function* (
+    this: UpdateService,
+    enabled: boolean,
+  ) {
+    if (this.#earlyAccess === enabled) return;
+    this.#earlyAccess = enabled;
+    if (!enabled || this.#managedByHost || !this.#options.enabled) return;
+    if (this.#status.phase !== "up-to-date" || !this.#stagedVersion) return;
+    yield* Effect.forkIn(this.checkForUpdates(), this.#workScope, { startImmediately: true });
+  });
 
   readonly setAutoDownload = Effect.fn("UpdateService.setAutoDownload")(function* (
     this: UpdateService,
@@ -979,7 +1028,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       this.#activeDownload = null;
       this.#cancellationToken?.cancel();
       this.#cancellationToken = null;
-      this.#setError("download_failed", sourceText("error.update.downloadStalled"));
+      this.#setError("download_failed", sourceText("error.update.downloadStopped"));
       return;
     }
     if (this.#status.phase === "installing") {

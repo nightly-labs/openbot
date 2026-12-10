@@ -3,7 +3,6 @@ import {
   fileReferenceBadge,
   fileReferenceName,
   fileReferenceTone,
-  isFileReference,
 } from "@openbot/brand/file-reference";
 import { chatMathStart } from "@openbot/contracts/chat-math";
 import { chatPreviewKind } from "@openbot/contracts/chat-preview";
@@ -41,6 +40,7 @@ import {
   StreamingTailText,
   StreamRevealProvider,
 } from "@/features/chat/components/streaming-tail-text";
+import { decodeHtmlEntities } from "@/features/chat/model/html-entities";
 import { PLAIN_BUBBLE_SHARE } from "@/features/settings/model/message-color";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { useFontScale } from "@/shared/lib/font-scale";
@@ -66,7 +66,7 @@ import {
   parseStreamingChatMarkdown,
 } from "../model/chat-markdown-parser";
 import { plainMentionParts } from "../model/chat-mentions";
-import { isMessageFileLink, messageLinkFilePath, webLink } from "../model/message-file-target";
+import { isMessageFileLink, isMessageFileReference, messageLinkFilePath, webLink } from "../model/message-file-target";
 import { createReplyReveal, finishedReplyReveal } from "../model/reply-reveal";
 import { tableCsv } from "../model/table-copy";
 import { useSolidChatFill } from "./chat-bubble-fill";
@@ -195,6 +195,15 @@ const WORD_JOINER = "\u2060";
 const LEFT_TO_RIGHT_ISOLATE = "\u2066";
 const POP_DIRECTIONAL_ISOLATE = "\u2069";
 
+const CHILD_GROUP_SIZE = 32;
+
+function childGroups<T>(values: T[]): T[][] {
+  const groups: T[][] = [];
+  for (let start = 0; start < values.length; start += CHILD_GROUP_SIZE)
+    groups.push(values.slice(start, start + CHILD_GROUP_SIZE));
+  return groups;
+}
+
 function sourceEntries<T>(values: T[], source: (value: T) => string) {
   let offset = 0;
   return values.map((value) => {
@@ -259,7 +268,7 @@ function LinkFileReference({
       text
     );
   }
-  const label = markdownInlinePlainText(token.text) || token.href;
+  const label = decodeHtmlEntities(markdownInlinePlainText(token.text)) || token.href;
   return (
     <FileReference
       name={fileReferenceName(messageLinkFilePath(href))}
@@ -367,7 +376,7 @@ function codePieces(text: string): string[] {
 
 function CodeSpan({ text, presentation, row }: { text: string; presentation: TextPresentation; row?: TextDirection }) {
   const inRow = row !== undefined;
-  if (isFileReference(text.trim())) return <CodeFileReference text={text} presentation={presentation} inRow={inRow} />;
+  if (isMessageFileReference(text)) return <CodeFileReference text={text} presentation={presentation} inRow={inRow} />;
   const pieces = codePieces(text);
   const chipStyle = inlineChipStyle(presentation, codeChipHeight(presentation), inRow);
   const chips = sourceEntries(pieces, (piece) => piece).map(({ value: piece, offset }, index) => (
@@ -493,10 +502,13 @@ function TabMention({ id, name, presentation }: { id: string; name: string; pres
   );
 }
 
-function openMessageLink(url: string): void {
+export function openMessageLink(url: string): void {
   void haptics.impact("soft");
+  openLinkUrl(url);
+}
+
+export function openLinkUrl(url: string): void {
   void Linking.openURL(url).catch((error: unknown) => {
-    void haptics.notification("error");
     const { t } = currentText();
     showFailureAlert(
       error,
@@ -565,9 +577,10 @@ function inline(tokens: Token[], parentPresentation: TextPresentation): ReactNod
     }
     if (tokenIs(token, "text")) {
       if (token.tokens) return inline(token.tokens, presentation);
+      const text = decodeHtmlEntities(token.text);
       return (
         <Fragment key={offset}>
-          {sourceEntries(plainMentionParts(token.text, presentation.agents), (part) => part.text).map(
+          {sourceEntries(plainMentionParts(text, presentation.agents), (part) => part.text).map(
             ({ value: part, offset: partOffset }) =>
               part.agent ? (
                 <AgentMention key={partOffset} agent={part.agent} presentation={presentation} />
@@ -608,7 +621,7 @@ function inline(tokens: Token[], parentPresentation: TextPresentation): ReactNod
     if (tokenIs(token, "link") || tokenIs(token, "image")) {
       const url = webLink(token.href);
       const label = tokenIs(token, "image")
-        ? token.text || presentation.t("mobile.chat.markdown.image")
+        ? decodeHtmlEntities(token.text) || presentation.t("mobile.chat.markdown.image")
         : inline(token.tokens, { ...presentation, agents: [] });
       if (!url) {
         if (isFileLink(token))
@@ -745,7 +758,7 @@ function MarkdownTable({ token, presentation }: { token: Tokens.Table; presentat
     () =>
       token.header.map((_, column) => {
         const longest = Math.max(
-          ...[token.header, ...token.rows].map((row) => graphemes(row[column]?.text ?? "").length),
+          ...[token.header, ...token.rows].map((row) => graphemes(decodeHtmlEntities(row[column]?.text ?? "")).length),
         );
         return Math.min(
           TABLE_COLUMN_MAX_WIDTH,
@@ -826,22 +839,29 @@ function MarkdownTable({ token, presentation }: { token: Tokens.Table; presentat
               cell(item, offset, column, header),
             )}
           </View>
-          {sourceEntries(token.rows, (row) => row.map((item) => item.text).join("|")).map(
-            ({ value: row, offset: rowOffset }, rowIndex) => (
-              <View
-                key={rowOffset}
-                className="flex-row"
-                style={{
-                  borderBottomWidth: rowIndex < token.rows.length - 1 ? 1 : 0,
-                  borderColor: rowLine,
-                }}
-              >
-                {sourceEntries(row, (item) => item.text).map(({ value: item, offset }, column) =>
-                  cell(item, offset, column, body),
-                )}
-              </View>
-            ),
-          )}
+          {childGroups(
+            sourceEntries(token.rows, (row) => row.map((item) => item.text).join("|")).map((entry, rowIndex) => ({
+              ...entry,
+              rowIndex,
+            })),
+          ).map((group) => (
+            <View key={group[0]?.offset} collapsable={false}>
+              {group.map(({ value: row, offset: rowOffset, rowIndex }) => (
+                <View
+                  key={rowOffset}
+                  className="flex-row"
+                  style={{
+                    borderBottomWidth: rowIndex < token.rows.length - 1 ? 1 : 0,
+                    borderColor: rowLine,
+                  }}
+                >
+                  {sourceEntries(row, (item) => item.text).map(({ value: item, offset }, column) =>
+                    cell(item, offset, column, body),
+                  )}
+                </View>
+              ))}
+            </View>
+          ))}
         </View>
       </ChatHorizontalScrollView>
     </View>
@@ -971,10 +991,19 @@ function MarkdownBlocks({
   inList?: boolean;
 }) {
   const blocks = useMemo(() => withDisplayMathBlocks(tokens), [tokens]);
+  const className = inList ? "min-w-0 gap-1.5" : "min-w-0 gap-2.5";
+  const entries = sourceEntries(blocks, (token) => token.raw);
+  const blockViews = (group: typeof entries) =>
+    group.map(({ value: token, offset }) => (
+      <MarkdownBlock key={offset} token={token} presentation={presentation} inList={inList} />
+    ));
   return (
-    <View className={inList ? "min-w-0 gap-1.5" : "min-w-0 gap-2.5"}>
-      {sourceEntries(blocks, (token) => token.raw).map(({ value: token, offset }) => (
-        <MarkdownBlock key={offset} token={token} presentation={presentation} inList={inList} />
+    <View className={className}>
+      {blockViews(entries.slice(0, CHILD_GROUP_SIZE))}
+      {childGroups(entries.slice(CHILD_GROUP_SIZE)).map((group) => (
+        <View key={group[0]?.offset} collapsable={false} className={className}>
+          {blockViews(group)}
+        </View>
       ))}
     </View>
   );
@@ -1008,7 +1037,7 @@ const MarkdownBlock = memo(function MarkdownBlock({
         ]}
       >
         {blockDirectionMark(token.raw, presentation)}
-        {token.tokens ? inline(token.tokens, presentation) : token.text}
+        {token.tokens ? inline(token.tokens, presentation) : decodeHtmlEntities(token.text)}
       </Text>
     );
   }

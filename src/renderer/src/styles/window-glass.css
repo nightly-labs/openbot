@@ -30,6 +30,7 @@
   --window-solid-tabs-bar: var(--openbot-tabs-bar-bg);
   --window-solid-tabs-pill: var(--openbot-tabs-pill-bg);
   --ui-popover-frost: 100%;
+  --ui-popover-frost-filter: none;
 }
 
 :root[data-openbot-window-glass] .app-window {
@@ -288,6 +289,11 @@
   --wfn-card: var(--window-solid-canvas);
   --wfn-field: var(--window-solid-surface-raised);
   --wfn-port: color-mix(in srgb, var(--openbot-text-primary) 10%, var(--window-solid-canvas));
+}
+
+:root[data-openbot-window-glass] .app-window .wfn-composer {
+  --wfn-composer-surface: var(--wfn-glass);
+  backdrop-filter: var(--wfn-glass-blur);
 }
 
 :root[data-openbot-window-glass][data-openbot-color-scheme="light"] .app-window .wfn-stage {

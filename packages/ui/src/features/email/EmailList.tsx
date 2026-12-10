@@ -359,7 +359,8 @@ export function threadHere(view: EmailViewState, item: EmailListItem) {
 export function senderHere(view: EmailViewState, item: EmailListItem) {
   return (path: string | null) => {
     const rule = view.ruleOf(item.accountId, item.from.address);
-    return path === null ? rule === undefined : rule?.folderPath === path;
+    if (path !== null) return rule?.folderPath === path;
+    return rule === undefined || rule.folderPath === view.inboxOf(item.accountId)?.path;
   };
 }
 
@@ -511,16 +512,20 @@ function ThreadRow(props: { view: EmailViewState; item: EmailListItem }) {
           }}
           onDragEnd={() => view.endDrag()}
         >
-          <SenderMark person={props.item.from} />
+          <span class="email-row-avatar">
+            <SenderMark person={props.item.from} />
+            <Show when={props.item.count > 1}>
+              <span class="email-row-count" aria-hidden="true">
+                {props.item.count}
+              </span>
+            </Show>
+          </span>
           <span class="email-row-main">
             <span class="email-row-top">
               <span class="email-row-from">{senderName(props.item.from)}</span>
-              <span class="email-row-count">
-                <Show when={props.item.count > 1}>
-                  <span aria-hidden="true">{props.item.count}</span>
-                  <span class="sr-only">{t("email.row.count", { count: props.item.count })}</span>
-                </Show>
-              </span>
+              <Show when={props.item.count > 1}>
+                <span class="sr-only">{t("email.row.count", { count: props.item.count })}</span>
+              </Show>
               <span class="email-row-when">
                 <Show when={props.item.starred}>
                   <Star class="email-row-star" aria-hidden="true" />
@@ -633,7 +638,7 @@ export function ScopeMenu(props: { view: EmailViewState }) {
   const [aliasesOpen, setAliasesOpen] = createSignal(false);
   const [renameOpen, setRenameOpen] = createSignal(false);
   const [removeOpen, setRemoveOpen] = createSignal(false);
-  const account = () => view.accounts()[0];
+  const account = () => view.scopeAccount();
   const place = () => (view.data.query === "" ? view.placeName(view.data.place) : t("email.search.label"));
   return (
     <h2 class="email-title">
@@ -661,6 +666,22 @@ export function ScopeMenu(props: { view: EmailViewState }) {
                     <AtSign aria-hidden="true" />
                     {t("email.aliases.menu")}
                   </DropdownMenu.Item>
+                  <Show when={view.model.multiAccount}>
+                    <DropdownMenu.Item
+                      disabled={view.data.overview?.defaultAccountId === mailbox().id}
+                      onSelect={() => void view.model.setDefaultAccount(mailbox().id)}
+                    >
+                      <Show
+                        when={view.data.overview?.defaultAccountId === mailbox().id}
+                        fallback={<Star aria-hidden="true" />}
+                      >
+                        <Check aria-hidden="true" />
+                      </Show>
+                      {view.data.overview?.defaultAccountId === mailbox().id
+                        ? t("email.scope.isDefault")
+                        : t("email.scope.useDefault", { address: mailbox().address })}
+                    </DropdownMenu.Item>
+                  </Show>
                   <DropdownMenu.Separator />
                   <DropdownMenu.Item class="ui-action-menu-danger" onSelect={() => setRemoveOpen(true)}>
                     <Trash2 aria-hidden="true" />

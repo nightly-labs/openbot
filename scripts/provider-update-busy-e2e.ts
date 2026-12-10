@@ -78,6 +78,7 @@ interface Report {
     restartHoldsNewTurns: boolean;
     restartedAfterWork: boolean;
   };
+  stuckOldStop?: { updateEnded: boolean; newVersionRuns: boolean; holdsNewTurns: boolean };
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-provider-update-busy-e2e-"));
@@ -353,6 +354,39 @@ try {
     restartedAfterWork,
   };
   assert.equal(row()?.state, "available");
+
+  const replacedClient = providers.currentClient("antigravity");
+  assert.ok(replacedClient, "the provider runs");
+  const replacedStop = replacedClient.stop.bind(replacedClient);
+  let releaseReplacedStop: () => void = () => undefined;
+  Object.defineProperty(replacedClient, "stop", {
+    configurable: true,
+    value: () =>
+      Effect.promise(() => new Promise<void>((resume) => (releaseReplacedStop = resume))).pipe(
+        Effect.andThen(replacedStop()),
+      ),
+  });
+  let stuckStopUpdateEnded = false;
+  const stuckStopUpdate = runCauseEffect(
+    providers
+      .updateProviderCli("antigravity", install(newerExecutable), new AbortController().signal, () => undefined)
+      .pipe(Effect.result),
+  ).finally(() => {
+    stuckStopUpdateEnded = true;
+  });
+  try {
+    await waitFor("the update to end while the old process still stops", () => stuckStopUpdateEnded);
+    report.stuckOldStop = {
+      updateEnded: Result.isSuccess(await stuckStopUpdate),
+      newVersionRuns: providers.currentClient("antigravity") !== replacedClient && row()?.state === "available",
+      holdsNewTurns: providers.isReplacingCli("antigravity"),
+    };
+  } finally {
+    releaseReplacedStop();
+  }
+  assert.ok(report.stuckOldStop.updateEnded, "the update ends before the old process stops");
+  assert.ok(report.stuckOldStop.newVersionRuns);
+  assert.equal(report.stuckOldStop.holdsNewTurns, false, "an old process that does not stop does not hold new turns");
 
   await checkProviderAccountReload();
   report.passed = true;

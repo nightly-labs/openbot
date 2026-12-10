@@ -1,4 +1,9 @@
-import { type ChatWindowTarget, type EmailWindowTarget, LOCAL_SERVER_ID } from "@openbot/contracts/ipc";
+import {
+  type ChatWindowTarget,
+  type DashboardWindowTarget,
+  type EmailWindowTarget,
+  LOCAL_SERVER_ID,
+} from "@openbot/contracts/ipc";
 import type { JSX } from "@solidjs/web";
 import { type ParentProps, Show, untrack } from "solid-js";
 import { AnsweredPromptsProvider } from "./answered-prompts";
@@ -46,6 +51,7 @@ import { UpdatesProvider } from "./features/updates/updates-context";
 import { WhatsNewProvider } from "./features/updates/whats-new-context";
 import { UsageProvider } from "./features/usage/usage-context";
 import { WindowPageProvider } from "./features/window/window-page-context";
+import { WrappedProvider } from "./features/wrapped/wrapped-context";
 import { I18nProvider } from "./i18n-context";
 import { LayoutProvider } from "./layout";
 import { NavigationProvider } from "./navigation";
@@ -59,10 +65,11 @@ export interface AppProps {
   peopleEnabled?: boolean | undefined;
   chatWindow?: ChatWindowTarget | null | undefined;
   emailWindow?: EmailWindowTarget | null | undefined;
+  dashboardWindow?: DashboardWindowTarget | null | undefined;
 }
 
 export function AppProviders(props: ParentProps<AppProps>): JSX.Element {
-  const secondaryWindow = Boolean(props.chatWindow || props.emailWindow);
+  const secondaryWindow = Boolean(props.chatWindow || props.emailWindow || props.dashboardWindow);
   const stableConversation = createStableConversationState(
     { onTypingChange: secondaryWindow ? () => undefined : notifyTeamTyping },
     !secondaryWindow,
@@ -76,6 +83,7 @@ export function AppProviders(props: ParentProps<AppProps>): JSX.Element {
       peopleEnabled={props.peopleEnabled}
       chatWindow={props.chatWindow}
       emailWindow={props.emailWindow}
+      dashboardWindow={props.dashboardWindow}
     >
       <I18nProvider>
         <AuthProvider>
@@ -175,7 +183,7 @@ function ScopedProviders(props: ParentProps<ScopedConversationProps>): JSX.Eleme
                                       <DynamicIslandBridge />
                                       <ServerBrowserWindowBridge />
                                     </Show>
-                                    {props.children}
+                                    <WrappedProvider>{props.children}</WrappedProvider>
                                   </ServerScopeProvider>
                                 </AgentActionsProvider>
                               </ServerSelectionProvider>

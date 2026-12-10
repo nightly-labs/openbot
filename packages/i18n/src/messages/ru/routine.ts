@@ -329,6 +329,10 @@ export const messages = {
   "routine.webhook.urlPending": "Создаём эндпоинт…",
   "routine.webhook.urlPendingOffline": "Появится, когда хост подключится к ретранслятору.",
   "routine.webhook.relayOffline": "Хост не в сети. Запросы к этому эндпоинту не проходят, пока он не подключится.",
+  "routine.webhook.hostRemoved":
+    "Этот OpenBot удалён из вашего аккаунта, поэтому этот эндпоинт больше не работает. Подключите его снова, чтобы получить новый эндпоинт, и передайте его отправителю.",
+  "routine.webhook.connectAgain": "Подключить снова",
+  "routine.webhook.connectAgainFailed": "Не удалось снова подключить этот OpenBot. Попробуйте ещё раз.",
   "routine.webhook.events": "События",
   "routine.webhook.filterEvents": "Фильтр событий",
   "routine.webhook.eventsAll": "Все события",
@@ -388,6 +392,11 @@ export const messages = {
   "routine.settings.runInThread": "Запускать в отдельной ветке",
   "routine.settings.runInSaveFailed":
     "Регулярная задача сохранена, но настройка отдельной ветки — нет. Повторите попытку.",
+  "routine.settings.checkScript.label": "Скрипт проверки",
+  "routine.settings.checkScript.help":
+    "Перед каждым запуском по расписанию OpenBot выполняет этот скрипт из папки скриптов агента. Если скрипт не находит ничего нового, запуск завершается без модели.",
+  "routine.settings.checkScript.remove": "Удалить скрипт",
+  "routine.settings.checkScript.removeFailed": "Скрипт проверки не удален. Повторите попытку.",
   "routine.settings.resultDestination": "Отправлять ответы в",
   "routine.settings.resultDestination.none": "Только этот чат",
   "routine.settings.resultDestination.place": "{connection} · {place}",
@@ -400,4 +409,12 @@ export const messages = {
   "routine.settings.discardDescription": "Несохранённые изменения этой регулярной задачи будут потеряны.",
   "routine.settings.discardConfirm": "Отменить изменения",
   "routine.settings.keepEditing": "Продолжить правку",
+  "routine.webhook.domainUse": "Использовать свой домен",
+  "routine.webhook.domainChange": "Изменить домен",
+  "routine.webhook.domainLabel": "Домен вебхука",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "Прокси на этом домене должен отправлять каждый запрос без изменений на hooks.openbot.run. Все конечные точки вебхуков этого сервера используют его. Оставьте пустым, чтобы использовать домен по умолчанию.",
+  "routine.webhook.domainChecking": "Проверка домена…",
+  "routine.webhook.domainFailed": "Не удалось сохранить домен.",
 } as const satisfies PartialTranslation<typeof source>;
