@@ -212,4 +212,5 @@ export const messages = {
   "error.agent.terminalFailed": "เริ่มเทอร์มินัลไม่สำเร็จ",
   "error.agent.retryUnavailable": "ลองเทิร์นนี้ใหม่ตอนนี้ไม่ได้",
   "error.agent.retryModelUnavailable": "โมเดลนี้ใช้กับเอเจนต์นี้ไม่ได้ในตอนนี้",
+  "error.agent.memorySourceAccount": "ลงชื่อเข้าใช้แอปความจำสำหรับเอเจนต์นี้ก่อน",
 } as const satisfies PartialTranslation<typeof source>;

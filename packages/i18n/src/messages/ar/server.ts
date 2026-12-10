@@ -397,6 +397,10 @@ export const messages = {
   "server.settings.experimentalEmail": "البريد",
   "server.settings.experimentalEmailDescription":
     "اعرض صفحة البريد لكل الأعضاء، وافحص صناديق البريد بحثًا عن رسائل جديدة. عند إيقافه تبقى الحسابات.",
+  "server.settings.experimentalEmailDefault": "صندوق البريد الافتراضي",
+  "server.settings.experimentalEmailDefaultDescription":
+    "تفتح صفحة البريد على صندوق البريد هذا. تعرض التطبيقات من إصدار سابق صندوق البريد هذا فقط.",
+  "server.settings.experimentalMailboxEmpty": "اربط صندوق بريد أولاً.",
   "server.settings.agentDefaultsTitle": "الإعدادات الافتراضية للوكلاء",
   "server.settings.threadsCard": "السلاسل والمنطقة الزمنية",
   "server.settings.creditsCard": "الأرصدة",
@@ -497,6 +501,7 @@ export const messages = {
   "server.settings.signalHomePlaceSydney": "سيدني",
   "server.settings.signalHomePlaceSingapore": "سنغافورة",
   "server.settings.signalHomePlaceTokyo": "طوكيو",
+  "server.settings.signalHomePlaceSaoPaulo": "ساو باولو",
   "server.settings.voiceModel.section": "التعرّف على الكلام",
   "server.settings.voiceModel.description":
     "يستخدم الوكلاء على هذا الخادم هذا النموذج لتفريغ صوت مقاطع الفيديو التي لا تحتوي على ترجمة نصية.",
@@ -929,6 +934,16 @@ export const messages = {
     "طبيعي: يرسل الوكلاء تحديثات قصيرة أثناء العمل وتعرضها الدردشة. كلاسيكي: يرد الوكلاء مرة واحدة عند الانتهاء.",
   "server.settings.responseStyleNatural": "طبيعي",
   "server.settings.responseStyleClassic": "كلاسيكي",
+  "server.settings.customBehavior": "سلوك مخصص",
+  "server.settings.customBehaviorDescription":
+    "أخبر كل وكيل عنك وكيف يتصرف. يستخدم الوكلاء هذه النصوص أيضًا في محادثات كل عضو في هذا الخادم.",
+  "server.settings.aboutUser": "نبذة عني",
+  "server.settings.aboutUserResize": "تغيير حجم نبذة عني",
+  "server.settings.aboutUserPlaceholder": "اسمك وعملك وما يجب أن يعرفه الوكلاء عنك.",
+  "server.settings.sharedRules": "قواعد لكل وكيل",
+  "server.settings.sharedRulesResize": "تغيير حجم القواعد",
+  "server.settings.sharedRulesPlaceholder": "مثال: اكتب بالإنجليزية البريطانية. اسأل قبل أن ترسل بريدًا إلكترونيًا.",
+  "server.settings.sharedInstructionsLoadFailed": "تعذّر تحميل نبذة عني والقواعد.",
   "server.settings.personalityLoadFailed": "تعذّر تحميل شخصية الخادم.",
   "server.ownerTransfer.title": "الملكية",
   "server.ownerTransfer.ownerTitle": "أنت مالك هذا الخادم",

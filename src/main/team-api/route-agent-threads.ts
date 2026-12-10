@@ -1,5 +1,5 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import { agentThreadTitle } from "@openbot/contracts/ipc";
+import { agentAccessRank, agentThreadTitle } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import {
   AGENT_ARCHIVED_THREADS_CAPABILITY,
@@ -26,6 +26,11 @@ import {
   AGENT_THREAD_REPLIES_CAPABILITY,
   AGENT_THREAD_REPLIES_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-thread-replies-v1";
+import {
+  AGENT_THREAD_UNREAD_AGENT_LIMIT,
+  AGENT_THREAD_UNREAD_CAPABILITY,
+  AGENT_THREAD_UNREAD_ROUTE,
+} from "@openbot/contracts/team-protocol/agent-thread-unread-v1";
 import { AGENT_THREADS_CAPABILITY, AGENT_THREADS_ROUTES } from "@openbot/contracts/team-protocol/agent-threads-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result } from "effect";
@@ -96,6 +101,31 @@ export async function routeAgentThreadReads(
     throughMessageId: stringField(body, "throughMessageId"),
   };
   return json(200, tasks.markTaskRead(input, member.id, exclusions));
+}
+
+export async function routeAgentThreadUnread(
+  context: TeamApiRequestContext,
+  tasks: TeamApiAgentTasks | undefined,
+  hiddenAgentIds: ReadonlySet<string>,
+): Promise<RouteOutcome> {
+  const { method, url, capabilities, request, member, json } = context;
+  if (method !== "POST" || url.pathname !== AGENT_THREAD_UNREAD_ROUTE) return "unmatched";
+  if (!tasks || !capabilities.has(AGENT_THREAD_UNREAD_CAPABILITY))
+    throw new HttpError(400, sourceText("error.backend.threadRemoteUnsupported"));
+  await readJson(request);
+  const exclusions = markerExclusionsForCapabilities(capabilities);
+  const agents = tasks
+    .listAgents()
+    .filter(
+      (agent) =>
+        !hiddenAgentIds.has(agent.id) && agentAccessRank(context.agentLevel(agent.id)) >= agentAccessRank("chat"),
+    )
+    .flatMap((agent) => {
+      const reads = tasks.listTaskReads(agent.id, member.id, exclusions).filter((read) => read.unreadCount > 0);
+      return reads.length > 0 ? [{ agentId: agent.id, reads }] : [];
+    })
+    .slice(0, AGENT_THREAD_UNREAD_AGENT_LIMIT);
+  return json(200, { agents });
 }
 
 export async function routeAgentThreadFiles(

@@ -373,6 +373,10 @@ export const messages = {
   "server.settings.experimentalEmail": "Poczta",
   "server.settings.experimentalEmailDescription":
     "Pokaż stronę Poczta wszystkim członkom i sprawdzaj nowe wiadomości w skrzynkach. Po wyłączeniu konta zostają.",
+  "server.settings.experimentalEmailDefault": "Domyślna skrzynka",
+  "server.settings.experimentalEmailDefaultDescription":
+    "Strona poczty otwiera się na tej skrzynce. Aplikacje z wcześniejszej wersji pokazują tylko tę skrzynkę.",
+  "server.settings.experimentalMailboxEmpty": "Najpierw połącz skrzynkę.",
   "server.settings.agentDefaultsTitle": "Ustawienia domyślne agentów",
   "server.settings.threadsCard": "Wątki i strefa czasowa",
   "server.settings.creditsCard": "Kredyty",
@@ -435,6 +439,7 @@ export const messages = {
   "server.settings.signalHomePlaceSydney": "Sydney",
   "server.settings.signalHomePlaceSingapore": "Singapur",
   "server.settings.signalHomePlaceTokyo": "Tokio",
+  "server.settings.signalHomePlaceSaoPaulo": "São Paulo",
   "server.settings.voiceModel.section": "Rozpoznawanie mowy",
   "server.settings.voiceModel.description":
     "Agenci na tym serwerze używają tego modelu, aby transkrybować dźwięk filmów bez napisów.",
@@ -831,6 +836,16 @@ export const messages = {
     "Naturalny: agenci wysyłają krótkie aktualizacje podczas pracy, a czat je pokazuje. Klasyczny: agenci odpowiadają raz, gdy skończą.",
   "server.settings.responseStyleNatural": "Naturalny",
   "server.settings.responseStyleClassic": "Klasyczny",
+  "server.settings.customBehavior": "Własne zachowanie",
+  "server.settings.customBehaviorDescription":
+    "Powiedz każdemu agentowi o sobie i o tym, jak ma się zachowywać. Agenci używają tych tekstów też w czatach każdego członka tego serwera.",
+  "server.settings.aboutUser": "O mnie",
+  "server.settings.aboutUserResize": "Zmień rozmiar pola O mnie",
+  "server.settings.aboutUserPlaceholder": "Twoje imię, praca i to, co agenci muszą o Tobie wiedzieć.",
+  "server.settings.sharedRules": "Zasady dla każdego agenta",
+  "server.settings.sharedRulesResize": "Zmień rozmiar zasad",
+  "server.settings.sharedRulesPlaceholder": "Na przykład: pisz po brytyjsku. Zapytaj, zanim wyślesz e-mail.",
+  "server.settings.sharedInstructionsLoadFailed": "Nie udało się wczytać pola O mnie i zasad.",
   "server.settings.personalityLoadFailed": "Nie udało się wczytać osobowości serwera.",
   "server.ownerTransfer.title": "Własność",
   "server.ownerTransfer.ownerTitle": "Jesteś właścicielem tego serwera",

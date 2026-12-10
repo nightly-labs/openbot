@@ -356,6 +356,10 @@ export const messages = {
   "server.settings.experimentalEmail": "メール",
   "server.settings.experimentalEmailDescription":
     "すべてのメンバーにメールページを表示し、メールボックスの新着メールを確認します。オフにしてもアカウントは残ります。",
+  "server.settings.experimentalEmailDefault": "既定のメールボックス",
+  "server.settings.experimentalEmailDefaultDescription":
+    "メールページはこのメールボックスで開きます。以前のリリースのアプリにはこのメールボックスだけが表示されます。",
+  "server.settings.experimentalMailboxEmpty": "先にメールボックスを接続してください。",
   "server.settings.agentDefaultsTitle": "エージェントのデフォルト",
   "server.settings.threadsCard": "スレッドとタイムゾーン",
   "server.settings.creditsCard": "クレジット",
@@ -418,6 +422,7 @@ export const messages = {
   "server.settings.signalHomePlaceSydney": "シドニー",
   "server.settings.signalHomePlaceSingapore": "シンガポール",
   "server.settings.signalHomePlaceTokyo": "東京",
+  "server.settings.signalHomePlaceSaoPaulo": "サンパウロ",
   "server.settings.voiceModel.section": "音声認識",
   "server.settings.voiceModel.description":
     "このサーバーのエージェントは、字幕のない動画の音声をこのモデルで文字起こしします。",
@@ -754,6 +759,16 @@ export const messages = {
     "ナチュラル: エージェントは作業中に短い進捗を送り、チャットに表示されます。クラシック: エージェントは完了時に一度だけ答えます。",
   "server.settings.responseStyleNatural": "ナチュラル",
   "server.settings.responseStyleClassic": "クラシック",
+  "server.settings.customBehavior": "カスタムの振る舞い",
+  "server.settings.customBehaviorDescription":
+    "すべてのエージェントに、あなたのことと振る舞い方を伝えます。このサーバーのすべてのメンバーのチャットでも、エージェントはこのテキストを使います。",
+  "server.settings.aboutUser": "自分について",
+  "server.settings.aboutUserResize": "「自分について」のサイズを変更",
+  "server.settings.aboutUserPlaceholder": "あなたの名前、仕事、エージェントが知っておくべきこと。",
+  "server.settings.sharedRules": "すべてのエージェントのルール",
+  "server.settings.sharedRulesResize": "ルールのサイズを変更",
+  "server.settings.sharedRulesPlaceholder": "例: イギリス英語で書く。メールを送る前に確認する。",
+  "server.settings.sharedInstructionsLoadFailed": "「自分について」とルールを読み込めませんでした。",
   "server.settings.personalityLoadFailed": "サーバーのパーソナリティを読み込めませんでした。",
   "server.ownerTransfer.title": "所有権",
   "server.ownerTransfer.ownerTitle": "あなたはこのサーバーの所有者です",

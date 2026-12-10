@@ -19,6 +19,7 @@ import { type Logger, redactSecrets, toLogValue } from "@openbot/logging";
 import { Effect, Exit, Result, Schema, Scope } from "effect";
 import type { AgentProvider } from "../agent-client";
 import { causeHelpers } from "../effect-boundary";
+import { GoogleMcpUsage, type McpToolMeter } from "../google-mcp-usage";
 import type { McpOperationError } from "../mcp-effects";
 import { McpHandoffLog } from "../mcp-handoff-log";
 import {
@@ -27,6 +28,7 @@ import {
   type McpSignInOffer,
   type McpSignInOpener,
   mcpOAuthAccountKey,
+  normalizeResource,
 } from "../mcp-oauth-provider";
 import { McpOAuthProxy, type McpOAuthProxyTarget, mcpOAuthProxyAgentKey, mcpOAuthProxyRoute } from "../mcp-oauth-proxy";
 import {
@@ -111,6 +113,7 @@ export class McpGateway {
   #reconnectSequence = 0;
   readonly #signInFailures = new Map<string, string>();
   readonly #proxy: McpOAuthProxy;
+  readonly #googleUsage = new GoogleMcpUsage();
   readonly #logger: Logger;
   readonly #hooks: McpGatewayHooks;
   readonly #scope = Scope.makeUnsafe();
@@ -227,10 +230,37 @@ export class McpGateway {
       .listEnabled()
       .find((row) => this.#proxied(row) && mcpOAuthProxyRoute(row.id, row.url) === route);
     if (!config || !oauth) return Effect.succeed(null);
+    const meter = this.#googleMeter(config);
     return oauth
       .accessToken(config.url)
-      .pipe(Effect.map((token) => (token ? { url: config.url, headers: config.headers, token } : null)));
+      .pipe(
+        Effect.map((token) =>
+          token ? { url: config.url, headers: config.headers, token, ...(meter ? { meter } : {}) } : null,
+        ),
+      );
   }
+
+  #googleMeter(config: McpServerConfig): McpToolMeter | null {
+    if (config.transport !== "http" || !this.#proxied(config)) return null;
+    const usage = this.#oauth?.googleMcpUsage ?? this.#googleUsage;
+    const account = mcpOAuthAccountKey(config.url) ?? config.url;
+    return usage.meter(config.url, account, this.#oauth?.signInApp(config.url) === null);
+  }
+
+  readonly accountTokens = Effect.fn("McpGateway.accountTokens")(function* (this: McpGateway, url: string) {
+    const oauth = this.#oauth;
+    const server = normalizeResource(url);
+    if (!oauth || !server) return [];
+    const rows = this.#servers
+      .listEnabled()
+      .filter((row) => this.#proxied(row) && normalizeResource(withoutMcpAccountFragment(row.url)) === server);
+    const tokens: { name: string; token: string }[] = [];
+    for (const row of rows) {
+      const token = yield* oauth.accessToken(row.url);
+      if (token) tokens.push({ name: row.name, token });
+    }
+    return tokens;
+  });
 
   record(configs: readonly McpServerConfig[]): McpServerConfig[] {
     return this.#handoff.record(configs);
@@ -431,6 +461,12 @@ export class McpGateway {
     name: string,
     args: McpToolArguments,
   ) {
+    const meter = this.#googleMeter(config);
+    const overLimit = meter?.take([name]) ?? null;
+    if (overLimit) {
+      this.#logger.warn("An MCP server reached the daily tool call limit of this account.");
+      return { error: overLimit };
+    }
     const github = config.id === GITHUB_CONNECTOR_MCP_SERVER_ID ? yield* this.#githubAuthorization() : null;
     const stored = this.#oauth;
     const sent: { token: string | null } = { token: null };
@@ -453,7 +489,15 @@ export class McpGateway {
                 ),
             }
           : undefined,
-    ).pipe(toMcpGatewayFailed);
+    ).pipe(
+      Effect.tapError(() => Effect.sync(() => meter?.give([name]))),
+      toMcpGatewayFailed,
+    );
+    if (meter && "error" in outcome && (outcome.status === 429 || outcome.answered !== true)) meter.give([name]);
+    if (meter && "status" in outcome && outcome.status === 429) {
+      this.#logger.warn("Google limited the tool calls of an MCP server.");
+      return { error: meter.limitedMessage };
+    }
     const refusedScope = "refusedScope" in outcome ? outcome.refusedScope : undefined;
     if (refusedScope === undefined || !stored || sent.token === null) return outcome;
     yield* stored.recordScopeRefusal(config.url, sent.token, refusedScope).pipe(toMcpGatewayFailed);

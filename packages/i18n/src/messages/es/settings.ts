@@ -575,6 +575,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "Mis últimos seis meses con OpenBot",
   "settings.profile.activity.title": "Actividad en este equipo",
+  "settings.profile.activity.serverTitle": "Actividad en {server}",
   "settings.profile.activity.activeDays": {
     one: "{count} día activo en el último año",
     other: "{count} días activos en el último año",
@@ -612,6 +613,52 @@ export const messages = {
   "settings.profile.account.title": "Cuenta",
   "settings.profile.email.title": "Correo electrónico",
   "settings.profile.email.description": "Se usa para iniciar sesión en OpenBot.",
+  "settings.profile.deletion.title": "Eliminar cuenta",
+  "settings.profile.deletion.description":
+    "OpenBot elimina tu cuenta {days} días después de que la confirmes. Hasta entonces, puedes cancelar la eliminación.",
+  "settings.profile.deletion.paidPlans": {
+    one: "Pagas {count} plan. Cancélalo en Facturación y espera a que termine su periodo pagado.",
+    other: "Pagas {count} planes. Cancélalos en Facturación y espera a que termine su periodo pagado.",
+  },
+  "settings.profile.deletion.sharedServers": {
+    one: "Tienes {count} servidor que usan otras personas. Quita a las otras personas o transfiere el servidor a un nuevo propietario.",
+    other:
+      "Tienes {count} servidores que usan otras personas. Quita a las otras personas o transfiere los servidores a nuevos propietarios.",
+  },
+  "settings.profile.deletion.openBilling": "Abrir Facturación",
+  "settings.profile.deletion.action": "Eliminar cuenta",
+  "settings.profile.deletion.scheduledTitle": "Eliminación programada",
+  "settings.profile.deletion.daysLeft": { one: "En {count} día", other: "En {count} días" },
+  "settings.profile.deletion.scheduledDescription": "OpenBot eliminará tu cuenta el {date}.",
+  "settings.profile.deletion.scheduledBlocked":
+    "Si en esa fecha todavía pagas un plan o tienes un servidor que usan otras personas, OpenBot cancela la eliminación.",
+  "settings.profile.deletion.cancel": "Cancelar eliminación",
+  "settings.profile.deletion.cancelled": "Se canceló la eliminación de la cuenta. Tu cuenta se mantiene.",
+  "settings.profile.deletion.loadFailed": "No se pudo cargar el estado de la eliminación de la cuenta.",
+  "settings.profile.deletion.scheduleFailed": "No se pudo programar la eliminación de la cuenta. Inténtalo de nuevo.",
+  "settings.profile.deletion.scheduleBlocked":
+    "No puedes eliminar la cuenta ahora. Pagas un plan o tienes un servidor que usan otras personas.",
+  "settings.profile.deletion.cancelFailed": "No se pudo cancelar la eliminación de la cuenta. Inténtalo de nuevo.",
+  "settings.profile.deletion.dialog.title": "¿Eliminar tu cuenta?",
+  "settings.profile.deletion.dialog.description":
+    "OpenBot elimina tu cuenta {days} días después de que la confirmes. Hasta entonces, puedes cancelar la eliminación.",
+  "settings.profile.deletion.dialog.timeline": "Qué ocurre",
+  "settings.profile.deletion.dialog.today": "Hoy",
+  "settings.profile.deletion.dialog.todayDetail":
+    "Se programa la eliminación. Mantienes la sesión iniciada y puedes cancelarla en Ajustes.",
+  "settings.profile.deletion.dialog.endDetail":
+    "OpenBot elimina la cuenta. Después de esta fecha no podrás recuperarla.",
+  "settings.profile.deletion.dialog.deleted": "Se elimina",
+  "settings.profile.deletion.dialog.deletedProfile": "Tu perfil, tu nombre y tu foto",
+  "settings.profile.deletion.dialog.deletedSessions": "Tus inicios de sesión en todos los ordenadores y teléfonos",
+  "settings.profile.deletion.dialog.deletedServers":
+    "La conexión de tus servidores con OpenBot, tus membresías y tus invitaciones pendientes",
+  "settings.profile.deletion.dialog.kept": "Se conserva",
+  "settings.profile.deletion.dialog.keptLocal":
+    "Agentes, chats y archivos en tus ordenadores y servidores. Nunca salieron de ellos.",
+  "settings.profile.deletion.dialog.keptInvoices": "Las facturas, porque la ley las exige.",
+  "settings.profile.deletion.dialog.hold": "Mantén pulsado para eliminar la cuenta",
+  "settings.profile.deletion.dialog.holdHint": "Mantén pulsado el botón durante 2 segundos.",
   "settings.profile.sessions.title": "Sesiones de la cuenta",
   "settings.profile.sessions.description":
     "Las sesiones permanecen abiertas hasta que cierres sesión o las desconectes. Desconectarlas también termina las conexiones remotas activas de esta cuenta.",
@@ -793,8 +840,8 @@ export const messages = {
   "settings.voice.language.description": "El idioma que hablas. Automático lo detecta a partir de la grabación.",
   "settings.voice.language.modelLanguages":
     "El idioma que hablas. Este modelo solo conoce estos idiomas y no detecta el idioma por sí mismo.",
-  "settings.voice.language.modelDetects":
-    "Parakeet detecta el idioma hablado por sí mismo. Para fijar un idioma, usa Whisper, Cohere o ElevenLabs.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet detecta el idioma hablado por sí mismo. Si escribe en el idioma equivocado, elige aquí tu idioma. El dictado usa entonces Whisper large-v3 turbo ({size}), y el texto solo aparece cuando te detienes.",
   "settings.voice.language.englishOnly":
     "Bark solo reconoce inglés. Para fijar un idioma, usa Whisper, Cohere o ElevenLabs.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -1032,6 +1079,8 @@ export const messages = {
   "settings.transfer.copy.new": "Nuevo",
   "settings.transfer.copy.notCopied":
     "Sus canales, flujos de rutinas, flujos de trabajo y la carpeta compartida también se copian. Las claves de API, los inicios de sesión, los conectores y el historial de chats no se copian. Configúralos de nuevo en el otro servidor.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "Sus canales, flujos de rutinas y flujos de trabajo también se copian. Las claves de API, los inicios de sesión, los conectores y el historial de chats no se copian. Configúralos de nuevo en el otro servidor.",
   "settings.transfer.copy.submit": { one: "Copiar {count} agente", other: "Copiar {count} agentes" },
   "settings.transfer.copy.duplicatesTitle": "¿Copiar agentes duplicados?",
   "settings.transfer.copy.duplicatesDescription":

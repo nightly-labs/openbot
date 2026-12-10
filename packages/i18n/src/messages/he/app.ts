@@ -104,6 +104,7 @@ export const messages = {
   "app.socialFollow.redditTitle": "איך אני משתמש ב-OpenBot",
   "app.rail.usageRings": "שימוש ב-{name}: {windows}. פתיחת השימוש",
   "app.rail.usageUnavailable": "השימוש ב-{name} לא זמין. פתיחת השימוש",
+  "app.rail.usageVerifyAccount": "נדרש אימות של {name} ב-Google. פתיחת השימוש",
   "app.rail.customAgentUsage": "שימוש ב-{name}. פתיחת השימוש",
   "app.rail.moreUsage": {
     one: "חשבון נוסף אחד. פתיחת השימוש",

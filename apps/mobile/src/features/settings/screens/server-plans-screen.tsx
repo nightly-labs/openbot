@@ -1,6 +1,6 @@
 import { BILLING_PLANS, type BillingCurrency, type BillingInterval } from "@openbot/contracts/billing";
 import type { HostedServerCatalogPlan } from "@openbot/contracts/hosted-servers";
-import { Button, Skeleton, Typography } from "heroui-native";
+import { Skeleton, Typography } from "heroui-native";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { CloudServerBackdrop } from "@/features/servers/components/cloud-server-hero";
@@ -26,6 +26,8 @@ import {
   useHostedServerCatalog,
   yearlySaving,
 } from "@/features/settings/model/server-checkout";
+import { LoadFailedView } from "@/shared/components/states/state-views";
+import { distinctDetail } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 export function ServerPlansScreen() {
@@ -49,14 +51,16 @@ export function ServerPlansScreen() {
   if (catalog.isError && !catalog.data) {
     return (
       <SettingsContent androidHeaderClearAtTop>
-        <View className="items-center gap-4 px-4 pt-10">
-          <Typography.Paragraph accessibilityRole="alert" align="center" className="text-danger-text">
-            {errorMessage(catalog.error, t("mobile.server.hosted.loadFailed"))}
-          </Typography.Paragraph>
-          <Button size="lg" isDisabled={catalog.isFetching} onPress={() => void catalog.refetch()}>
-            <Button.Label className="font-sans font-semibold">{t("common.tryAgain")}</Button.Label>
-          </Button>
-        </View>
+        <LoadFailedView
+          title={t("mobile.server.hosted.loadFailed")}
+          message={distinctDetail(
+            errorMessage(catalog.error, t("mobile.server.hosted.loadFailed")),
+            t("mobile.server.hosted.loadFailed"),
+          )}
+          error={catalog.error}
+          retrying={catalog.isFetching}
+          onRetry={() => void catalog.refetch()}
+        />
       </SettingsContent>
     );
   }

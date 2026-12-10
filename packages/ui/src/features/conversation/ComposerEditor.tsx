@@ -22,6 +22,7 @@ import {
   untrack,
 } from "solid-js";
 import { normalizedSearchText, snippetAround } from "../../components/global-search-text";
+import { plainTextDirectionOverride } from "../../content-direction";
 import type {
   ComposerAgent,
   ComposerBrowserTab,
@@ -142,6 +143,7 @@ interface ComposerEditorProps {
 }
 
 export type { ComposerPasteResult, ComposerSelection } from "./composer-dom";
+export { insertAtSelection, insertPastedText } from "./composer-dom";
 
 export interface QuoteRequest {
   id: number;
@@ -1116,6 +1118,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
       <div
         ref={(element) => (editor = element)}
         class="composer-editor-surface"
+        dir={plainTextDirectionOverride(props.value)}
         contenteditable={props.disabled ? "false" : "true"}
         role="textbox"
         tabindex={props.disabled ? -1 : 0}

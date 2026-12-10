@@ -76,8 +76,19 @@ export interface MessagingOrigin {
   authorId: string;
   authorName: string;
   platformMessageId: string;
+  mergedMessageIds?: string[];
   mentioned?: boolean;
   replyTo?: { authorName: string; text: string; sentAt: string };
+}
+
+export interface MessagingMergeInput {
+  agentId: string;
+  deliveryId: string;
+  joinText: (current: string) => string;
+  sourcePaths: readonly string[];
+  idempotencyKey: string;
+  platformMessageId: string;
+  mentioned: boolean;
 }
 
 export interface TeammateRequestSender {
@@ -93,6 +104,7 @@ interface StoredMessage {
   messagingReturn?: MessagingOrigin;
   taskId?: string;
   senderTaskId?: string;
+  senderChannelId?: string;
   heldRequestIds?: string[];
   id: string;
   sender:
@@ -262,6 +274,7 @@ interface EnqueueInput {
   messagingReturn?: MessagingOrigin;
   taskId?: string;
   senderTaskId?: string;
+  senderChannelId?: string;
   heldRequestIds?: readonly string[];
   sender: StoredMessage["sender"];
   senderMember?: ConversationMessageSender;
@@ -294,6 +307,7 @@ export interface DeliveryContext {
   planContinuation?: PlanContinuationMarker;
   channelId?: string;
   senderTaskId?: string;
+  senderChannelId?: string;
   restartedResult?: true;
   restartedTurnId?: string;
 }
@@ -357,6 +371,7 @@ export class MailboxStore {
   ) => this.#holdingDrafts(attachmentDraftIds, effect);
   #usesMessagingLane: (agentId: string, linkId: string) => boolean = () => true;
   readonly #editHolds = new Map<string, { editId: string; startedAt: number }>();
+  readonly #reportedMissingMessages = new Set<string>();
   readonly #deliveryGate = new MailboxDeliveryGate();
   readonly #stagedGeneratedAttachments = new Map<string, StoredGeneratedAttachment>();
   #state: StoredState = structuredClone(EMPTY_STATE);
@@ -817,6 +832,7 @@ export class MailboxStore {
         ...(input.messagingReturn ? { messagingReturn: input.messagingReturn } : {}),
         ...(input.taskId ? { taskId: input.taskId } : {}),
         ...(input.senderTaskId ? { senderTaskId: input.senderTaskId } : {}),
+        ...(input.senderChannelId ? { senderChannelId: input.senderChannelId } : {}),
         ...((input.taskId || input.senderTaskId) && input.heldRequestIds?.length
           ? { heldRequestIds: [...input.heldRequestIds] }
           : {}),
@@ -990,9 +1006,7 @@ export class MailboxStore {
       deliveries: recipientDeliveries
         .filter((delivery) => !executionMessageIds.has(delivery.messageId))
         .sort(compareQueueOrder)
-        .map((delivery) =>
-          this.#publicDelivery(delivery, positions, this.#requireMessage(delivery.messageId, messages)),
-        ),
+        .flatMap((delivery) => this.#listedDelivery(delivery, positions, messages)),
     };
   }
 
@@ -1021,9 +1035,7 @@ export class MailboxStore {
         ...(welcomes.has(agentId) ? { welcome: true as const } : {}),
         deliveries: deliveries
           .sort(compareQueueOrder)
-          .map((delivery) =>
-            this.#publicDelivery(delivery, positions, this.#requireMessage(delivery.messageId, messages)),
-          ),
+          .flatMap((delivery) => this.#listedDelivery(delivery, positions, messages)),
       };
     });
   }
@@ -1910,7 +1922,8 @@ export class MailboxStore {
     const workingAgentIds = new Set<string>();
     const failedAgentIds = new Set<string>();
     for (const { delivery, isCurrentFailure } of candidates) {
-      if (messages.get(delivery.messageId)?.welcome) continue;
+      const message = this.#listedMessage(delivery, messages);
+      if (!message || message.welcome) continue;
       const seenAgentIds = isCurrentFailure ? failedAgentIds : workingAgentIds;
       if (seenAgentIds.has(delivery.recipientAgentId)) continue;
       seenAgentIds.add(delivery.recipientAgentId);
@@ -2254,8 +2267,8 @@ export class MailboxStore {
     const result = new Set<string>();
     const messages = this.#messagesById();
     for (const delivery of this.#deliveriesFor(agentId)) {
-      const sender = this.#requireMessage(delivery.messageId, messages).sender;
-      if (sender.kind === "agent") result.add(sender.agentId);
+      const sender = this.#listedMessage(delivery, messages)?.sender;
+      if (sender?.kind === "agent") result.add(sender.agentId);
     }
     return [...result];
   }
@@ -3579,6 +3592,70 @@ export class MailboxStore {
     }
   }, this.#holdQueueEditDrafts);
 
+  mergeIntoQueuedMessaging(input: MessagingMergeInput): Effect.Effect<boolean, StoredStateFailure> {
+    return Effect.gen({ self: this }, function* () {
+      const delivery = this.#agentDelivery(input.agentId, input.deliveryId);
+      if (delivery?.status !== "queued" || delivery.editId || this.#queueUpdates.has(delivery.id)) return false;
+      const message = this.#messageById(delivery.messageId);
+      const origin = message?.messaging;
+      const text = message ? input.joinText(message.text) : "";
+      if (
+        !message ||
+        !origin ||
+        message.attachments.length + input.sourcePaths.length > MAX_ATTACHMENTS ||
+        text.length > INPUT_LIMITS.messageText ||
+        input.idempotencyKey.length > INPUT_LIMITS.identifier
+      )
+        return false;
+      this.#queueUpdates.add(delivery.id);
+      return yield* this.#mergeIntoQueuedMessaging(input, text, delivery, message, origin).pipe(
+        Effect.ensuring(Effect.sync(() => this.#queueUpdates.delete(delivery.id))),
+      );
+    }).pipe(Effect.uninterruptible);
+  }
+
+  #mergeIntoQueuedMessaging = Effect.fn("MailboxStore.mergeIntoQueuedMessaging")(function* (
+    this: MailboxStore,
+    input: MessagingMergeInput,
+    text: string,
+    delivery: StoredDelivery,
+    message: StoredMessage,
+    origin: MessagingOrigin,
+  ): Effect.fn.Return<boolean, StoredStateFailure> {
+    const added = yield* this.#files
+      .commitMessageTransfer(
+        `${message.id}-merge-${randomUUID()}`,
+        message.sender,
+        this.#deliveriesOfMessage(message.id).map((candidate) => candidate.recipientAgentId),
+        message.id,
+        new Date().toISOString(),
+        [...input.sourcePaths],
+      )
+      .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+    const previous = { text: message.text, attachments: message.attachments, messaging: message.messaging };
+    message.text = text;
+    message.attachments = [...message.attachments, ...added];
+    message.messaging = {
+      ...origin,
+      mergedMessageIds: [...(origin.mergedMessageIds ?? []), input.platformMessageId],
+      ...(input.mentioned || origin.mentioned ? { mentioned: true } : {}),
+    };
+    this.#rememberIdempotencyKey(input.idempotencyKey, message.id);
+    this.#changes.messageIds.add(message.id);
+    this.#changes.deliveryIds.add(delivery.id);
+    try {
+      this.#persist("message.updated", `mailbox:message-merged:${delivery.id}:${randomUUID()}`);
+    } catch (cause) {
+      message.text = previous.text;
+      message.attachments = previous.attachments;
+      if (previous.messaging) message.messaging = previous.messaging;
+      this.forgetIdempotencyKey(input.idempotencyKey);
+      yield* this.#files.removeAttachmentDirectories(added.map((attachment) => attachment.path)).pipe(Effect.ignore);
+      return yield* new StoredStateFailure({ cause });
+    }
+    return true;
+  });
+
   reorderQueue = Effect.fn("MailboxStore.reorderQueue")(function* (
     this: MailboxStore,
     agentId: string,
@@ -3911,6 +3988,14 @@ export class MailboxStore {
   hasStartedDelivery(agentId: string): boolean {
     return this.#openDeliveriesOf(agentId).some(
       (delivery) => delivery.status === "starting" || delivery.status === "running",
+    );
+  }
+
+  unresolvedAgentIds(): Set<string> {
+    return new Set(
+      this.#openDeliveries()
+        .filter((delivery) => delivery.status === "starting" || delivery.status === "running")
+        .map((delivery) => delivery.recipientAgentId),
     );
   }
 
@@ -4327,6 +4412,7 @@ export class MailboxStore {
       ...(delivery.planContinuation ? { planContinuation: delivery.planContinuation } : {}),
       ...(message.channelId ? { channelId: message.channelId } : {}),
       ...(message.senderTaskId ? { senderTaskId: message.senderTaskId } : {}),
+      ...(message.senderChannelId ? { senderChannelId: message.senderChannelId } : {}),
       ...(restarted ? { restartedResult: true as const } : {}),
       ...(restartedTurnId ? { restartedTurnId } : {}),
       managedAttachments: message.attachments.map((attachment) => ({
@@ -4453,6 +4539,27 @@ export class MailboxStore {
     if (delivery?.status !== "queued") return;
     delete delivery.steerFallback;
     this.#changes.deliveryIds.add(delivery.id);
+  }
+
+  #listedDelivery(
+    delivery: StoredDelivery,
+    positions: ReadonlyMap<string, number>,
+    messages: ReadonlyMap<string, StoredMessage>,
+  ): QueueDelivery[] {
+    const message = this.#listedMessage(delivery, messages);
+    return message ? [this.#publicDelivery(delivery, positions, message)] : [];
+  }
+
+  #listedMessage(delivery: StoredDelivery, messages: ReadonlyMap<string, StoredMessage>): StoredMessage | undefined {
+    const message = messages.get(delivery.messageId);
+    if (!message && !this.#reportedMissingMessages.has(delivery.id)) {
+      this.#reportedMissingMessages.add(delivery.id);
+      logger.warn("A mailbox delivery whose message is missing was left out of a list.", {
+        deliveryId: delivery.id,
+        messageId: delivery.messageId,
+      });
+    }
+    return message;
   }
 
   #requireMessage(id: string, messages?: ReadonlyMap<string, StoredMessage>): StoredMessage {
@@ -4682,7 +4789,7 @@ function conversationEntry(
   const deliveries = deliveriesByMessage.get(message.id) ?? [];
   if (message.taskId && (!ownMessage || !deliveries.some((delivery) => delivery.recipientAgentId !== agentId)))
     return undefined;
-  if ((message.messagingReturn || message.senderTaskId) && ownMessage) return undefined;
+  if ((message.messagingReturn || message.senderTaskId || message.senderChannelId) && ownMessage) return undefined;
   const counted = ownMessage ? deliveries : deliveries.filter((delivery) => delivery.recipientAgentId === agentId);
   if (!ownMessage && counted.length === 0) return undefined;
   return { message, ownMessage, counted };
@@ -4800,6 +4907,7 @@ function readStoredMailboxState(stored: unknown): { state: StoredState; skippedR
     });
   const keptMessages = keepReadable("message", messages, isStoredMessage);
   const skippedMessageIds = new Set(skippedRows.map((row) => row.id));
+  const keptMessageIds = new Set(keptMessages.map((message) => message.id));
   return {
     state: {
       ...value,
@@ -4808,7 +4916,8 @@ function readStoredMailboxState(stored: unknown): { state: StoredState; skippedR
       deliveries: keepReadable(
         "delivery",
         deliveries,
-        (row): row is StoredDelivery => isStoredDelivery(row) && !skippedMessageIds.has(row.messageId),
+        (row): row is StoredDelivery =>
+          isStoredDelivery(row) && !skippedMessageIds.has(row.messageId) && keptMessageIds.has(row.messageId),
       ),
       drafts: keepReadable("draft", drafts, isStoredDraft),
       generatedAttachments: keepReadable(
@@ -4903,6 +5012,8 @@ function isMessagingOrigin(value: unknown): value is MessagingOrigin {
     isString(value.authorId) &&
     isString(value.authorName) &&
     isString(value.platformMessageId) &&
+    (value.mergedMessageIds === undefined ||
+      (Array.isArray(value.mergedMessageIds) && value.mergedMessageIds.every(isString))) &&
     (value.mentioned === undefined || typeof value.mentioned === "boolean") &&
     (value.replyTo === undefined ||
       (isRecord(value.replyTo) &&
@@ -4949,6 +5060,7 @@ function isStoredMessage(value: unknown): value is StoredMessage {
     (value.messagingReturn === undefined || isMessagingOrigin(value.messagingReturn)) &&
     (value.taskId === undefined || isString(value.taskId)) &&
     (value.senderTaskId === undefined || isString(value.senderTaskId)) &&
+    (value.senderChannelId === undefined || isString(value.senderChannelId)) &&
     (value.heldRequestIds === undefined ||
       (Array.isArray(value.heldRequestIds) && value.heldRequestIds.every(isString))) &&
     isString(value.id) &&

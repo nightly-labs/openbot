@@ -84,7 +84,7 @@ export const messages = {
   "agentSettings.backupModels.intro":
     "Quando {model} raggiunge il limite di utilizzo prima che {name} inizi a scrivere, {name} ti chiede quale modello usare.",
   "agentSettings.backupModels.introAutomatic":
-    "Quando {model} raggiunge il limite di utilizzo, {name} passa al primo modello disponibile nell'ordine. {name} cambia modello anche quando {model} fallisce per un errore del provider prima che {name} inizi a scrivere.",
+    "Quando {model} raggiunge il limite di utilizzo o di spesa, {name} passa al primo modello disponibile nell'ordine. {name} cambia modello anche quando {model} fallisce per un errore del provider prima che {name} inizi a scrivere.",
   "agentSettings.backupModels.ask": "Chiedi prima di cambiare",
   "agentSettings.backupModels.order": "Ordine",
   "agentSettings.backupModels.listLabel": "Modelli di riserva, in ordine",
@@ -257,6 +257,17 @@ export const messages = {
   "agentSettings.builtinMemory.title": "Memoria di OpenBot",
   "agentSettings.builtinMemory.description":
     "L'agente salva e legge le proprie memorie. Disattiva per usare solo un'app di memoria, come Mem0. Le memorie salvate restano.",
+  "agentSettings.memorySource.title": "Memoria",
+  "agentSettings.memorySource.openbot": "OpenBot",
+  "agentSettings.memorySource.off": "Disattivata",
+  "agentSettings.memorySource.account": "Account {name}",
+  "agentSettings.memorySource.signedIn": "Autenticato",
+  "agentSettings.memorySource.signIn": "Accedi",
+  "agentSettings.memorySource.signingIn": "Accesso in corso",
+  "agentSettings.memorySource.signInTitle": "Accedi a {name} per {agent}",
+  "agentSettings.memorySource.signInDescription":
+    "{agent} salva e trova le sue memorie nel tuo account {name}. Ogni agente usa il proprio accesso. Le memorie salvate da OpenBot restano.",
+  "agentSettings.memorySource.readFailed": "Impossibile leggere l'impostazione della memoria.",
   "agentSettings.browserProfile.label": "Profilo del browser",
   "agentSettings.browserProfile.shared": "Condiviso",
   "agentSettings.browserProfile.agent": "Solo questo agente",

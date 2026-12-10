@@ -105,10 +105,8 @@ export interface WorkerBindings {
   HOST_TRUTH_SWEEP?: string;
   HOST_TRUTH_READ_WAIT_MS?: string;
   HOST_TRUTH_SOURCE?: string;
-  HOST_LIVE_MODE?: string;
   HOST_LIVE_PUSH?: string;
   ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
-  ACCOUNT_LIVE_MODE?: string;
   ACCOUNT_LIVE_TICKETS?: string;
   ACCOUNT_LIVE_HOSTS?: string;
   HOST_LIST_COPY_MODE?: string;
@@ -122,6 +120,7 @@ export interface WorkerBindings {
   SESSION_TRUTH_COMPARE_SAMPLE?: string;
   SESSION_TRUTH_SWEEP_USERS?: string;
   SESSION_TRUTH_READ_WAIT_MS?: string;
+  SESSION_TRUTH_FAR_READ_WAIT_MS?: string;
   ACTIVITY_TRUTH_MODE?: string;
   TICKET_TRUTH_MODE?: string;
   MEMBERSHIP_TRUTH_MODE?: string;
@@ -143,7 +142,6 @@ export interface WorkerBindings {
   TRUTH_ADD_BACK_CUTS?: string;
   SESSION_FEED_SHARED?: string;
   TRUTH_OBJECT_RESTORE?: string;
-  SIGNAL_INGRESS_HOME_MODE?: string;
   SIGNAL_ENTRY_ZONE_ID?: string;
   SIGNAL_ENTRY_DNS_TOKEN?: string;
   SLACK_ROUTE_PRIVATE_JWK?: string;
@@ -162,6 +160,7 @@ export interface WorkerBindings {
   TELEGRAM_BOT_USERNAME?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
+  RESEND_WEBHOOK_SECRET?: string;
   VIES_REQUESTER_VAT_ID?: string;
   LICENSE_TRIAL_END?: string;
   BILLING_COUNTRY_REQUIRED?: string;
@@ -276,11 +275,14 @@ export interface MobileAuthDeviceIdentity {
 }
 
 export interface EmailCodeDelivery {
-  send(message: {
-    email: string;
-    code: string;
-    expiresAt: number;
-  }): Effect.Effect<void, EmailDeliveryError | SmtpFailure>;
+  send(
+    message: {
+      email: string;
+      code: string;
+      expiresAt: number;
+    },
+    options?: { resend: boolean },
+  ): Effect.Effect<void, EmailDeliveryError | SmtpFailure>;
 }
 
 export interface OwnerTransferEmailDelivery {

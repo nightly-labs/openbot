@@ -574,6 +574,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "Meus últimos seis meses com o OpenBot",
   "settings.profile.activity.title": "Atividade neste computador",
+  "settings.profile.activity.serverTitle": "Atividade em {server}",
   "settings.profile.activity.activeDays": {
     one: "{count} dia ativo no último ano",
     other: "{count} dias ativos no último ano",
@@ -611,6 +612,52 @@ export const messages = {
   "settings.profile.account.title": "Conta",
   "settings.profile.email.title": "E-mail",
   "settings.profile.email.description": "Usado para entrar no OpenBot.",
+  "settings.profile.deletion.title": "Excluir conta",
+  "settings.profile.deletion.description":
+    "O OpenBot exclui sua conta {days} dias depois que você confirmar. Você pode cancelar até lá.",
+  "settings.profile.deletion.paidPlans": {
+    one: "Você paga por {count} plano. Cancele-o em Cobrança e aguarde o fim do período pago.",
+    other: "Você paga por {count} planos. Cancele-os em Cobrança e aguarde o fim dos períodos pagos.",
+  },
+  "settings.profile.deletion.sharedServers": {
+    one: "Você é dono de {count} servidor que outras pessoas usam. Remova as outras pessoas ou passe o servidor para um novo dono.",
+    other:
+      "Você é dono de {count} servidores que outras pessoas usam. Remova as outras pessoas ou passe os servidores para novos donos.",
+  },
+  "settings.profile.deletion.openBilling": "Abrir Cobrança",
+  "settings.profile.deletion.action": "Excluir conta",
+  "settings.profile.deletion.scheduledTitle": "Exclusão agendada",
+  "settings.profile.deletion.daysLeft": { one: "Em {count} dia", other: "Em {count} dias" },
+  "settings.profile.deletion.scheduledDescription": "O OpenBot exclui sua conta em {date}.",
+  "settings.profile.deletion.scheduledBlocked":
+    "Se nessa data você ainda pagar por um plano ou for dono de um servidor que outras pessoas usam, o OpenBot cancela a exclusão.",
+  "settings.profile.deletion.cancel": "Cancelar exclusão",
+  "settings.profile.deletion.cancelled": "A exclusão da conta foi cancelada. Sua conta continua ativa.",
+  "settings.profile.deletion.loadFailed": "Não foi possível carregar o status da exclusão da conta.",
+  "settings.profile.deletion.scheduleFailed": "Não foi possível agendar a exclusão da conta. Tente novamente.",
+  "settings.profile.deletion.scheduleBlocked":
+    "Não é possível excluir a conta agora. Você paga por um plano ou é dono de um servidor que outras pessoas usam.",
+  "settings.profile.deletion.cancelFailed": "Não foi possível cancelar a exclusão da conta. Tente novamente.",
+  "settings.profile.deletion.dialog.title": "Excluir sua conta?",
+  "settings.profile.deletion.dialog.description":
+    "O OpenBot exclui sua conta {days} dias depois que você confirmar. Até lá, você pode cancelar.",
+  "settings.profile.deletion.dialog.timeline": "O que acontece",
+  "settings.profile.deletion.dialog.today": "Hoje",
+  "settings.profile.deletion.dialog.todayDetail":
+    "A exclusão fica agendada. Você continua conectado e pode cancelá-la em Configurações.",
+  "settings.profile.deletion.dialog.endDetail":
+    "O OpenBot exclui a conta. Depois dessa data, não é possível recuperá-la.",
+  "settings.profile.deletion.dialog.deleted": "Excluído",
+  "settings.profile.deletion.dialog.deletedProfile": "Seu perfil, nome e foto",
+  "settings.profile.deletion.dialog.deletedSessions": "Seus acessos em todos os computadores e celulares",
+  "settings.profile.deletion.dialog.deletedServers":
+    "A conexão dos seus servidores com o OpenBot, suas participações e seus convites pendentes",
+  "settings.profile.deletion.dialog.kept": "Mantido",
+  "settings.profile.deletion.dialog.keptLocal":
+    "Agentes, chats e arquivos nos seus computadores e servidores. Eles nunca saíram de lá.",
+  "settings.profile.deletion.dialog.keptInvoices": "Faturas, porque a lei exige que sejam guardadas.",
+  "settings.profile.deletion.dialog.hold": "Segure para excluir a conta",
+  "settings.profile.deletion.dialog.holdHint": "Mantenha o botão pressionado por 2 segundos.",
   "settings.profile.sessions.title": "Sessões da conta",
   "settings.profile.sessions.description":
     "As sessões permanecem conectadas até você sair ou desconectá-las. Desconectar também encerra as conexões remotas ativas desta conta.",
@@ -782,8 +829,8 @@ export const messages = {
   "settings.voice.language.description": "O idioma que você fala. Automático o detecta a partir da gravação.",
   "settings.voice.language.modelLanguages":
     "O idioma que você fala. Este modelo conhece só estes idiomas e não detecta o idioma sozinho.",
-  "settings.voice.language.modelDetects":
-    "O Parakeet detecta sozinho o idioma falado. Para definir um idioma, use o Whisper, o Cohere ou o ElevenLabs.",
+  "settings.voice.language.parakeetChoose":
+    "O Parakeet detecta sozinho o idioma falado. Se ele escrever no idioma errado, escolha seu idioma aqui. O ditado passa a usar o Whisper large-v3 turbo ({size}), e o texto só aparece depois que você para.",
   "settings.voice.language.englishOnly":
     "O Bark reconhece só inglês. Para definir um idioma, use o Whisper, o Cohere ou o ElevenLabs.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -1022,6 +1069,8 @@ export const messages = {
   "settings.transfer.copy.new": "Novo",
   "settings.transfer.copy.notCopied":
     "Os canais deles, os fluxos de rotinas, os fluxos de trabalho e a pasta Shared também são copiados. Chaves de API, logins, conectores e o histórico de chats não são copiados. Configure-os de novo no outro servidor.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "Os canais deles, os fluxos de rotinas e os fluxos de trabalho também são copiados. Chaves de API, logins, conectores e o histórico de chats não são copiados. Configure-os de novo no outro servidor.",
   "settings.transfer.copy.submit": { one: "Copiar {count} agente", other: "Copiar {count} agentes" },
   "settings.transfer.copy.duplicatesTitle": "Copiar agentes duplicados?",
   "settings.transfer.copy.duplicatesDescription":

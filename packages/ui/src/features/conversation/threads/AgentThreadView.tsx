@@ -934,23 +934,19 @@ export function AgentThreadView(props: AgentThreadViewProps) {
               const card = createMemo(() => props.messageCard?.(message(), quoteSelection));
               const subagentGroup = () =>
                 props.subagents && message().kind === "subagents" ? message().subagents : undefined;
-              const stepsInRow = () =>
-                props.traceAbove !== undefined &&
-                !props.stepsOpenByDefault &&
-                message().kind !== "thinking" &&
-                message().questionPrompt === undefined &&
-                !agentMessageMarker(message()) &&
-                !changeMarker(message()) &&
-                !card() &&
-                !subagentGroup() &&
-                author(message()).kind === "agent";
+              const actionsBeside = () =>
+                author(message()).kind === "you" ||
+                (props.traceAbove !== undefined &&
+                  !props.stepsOpenByDefault &&
+                  message().questionPrompt === undefined &&
+                  author(message()).kind === "agent");
               const stepsDisclosure = () => (
                 <Show when={props.stepsAbove?.(message().id)}>
                   {(steps) => (
                     <AgentStepsDisclosure
                       steps={steps()}
                       defaultOpen={props.stepsOpenByDefault ?? false}
-                      list={!stepsInRow()}
+                      list
                       trace={message().kind === "thinking" ? undefined : props.traceAbove?.(message().id)}
                       facts={props.factsAbove?.(message().id)}
                     />
@@ -960,7 +956,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
               const opensRun = createMemo((): "agent" | "user" | undefined => {
                 const current = message();
                 if (card() || !continuesRunIds().has(current.id)) return undefined;
-                if (!stepsInRow() && props.stepsAbove?.(current.id)) return undefined;
+                if (props.stepsAbove?.(current.id)) return undefined;
                 return author(current).kind === "agent" ? "agent" : "user";
               });
               createEffect(
@@ -993,7 +989,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                       </div>
                     )}
                   </Show>
-                  <Show when={!stepsInRow()}>{stepsDisclosure()}</Show>
+                  {stepsDisclosure()}
                   <Show when={message().kind !== "thinking" && agentMessageMarker(message())}>
                     {(marker) => (
                       <article data-chat-search-message={message().id}>
@@ -1079,9 +1075,8 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                           }}
                           actions={messageActions(message())}
                           pinned={pinAction(message())?.pinned}
-                          steps={stepsInRow() ? stepsDisclosure() : undefined}
                           actionTime={props.compactMessageActions === false}
-                          actionsBeside={stepsInRow() || author(message()).kind === "you"}
+                          actionsBeside={actionsBeside()}
                           menu={messageMenu(message())}
                           textAtOnce={plainActivity()}
                           data-chat-search-message={message().id}

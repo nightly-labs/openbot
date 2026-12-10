@@ -1,5 +1,81 @@
 [
   {
+    "version": "0.87.0",
+    "date": "2026-12-08",
+    "notices": ["Aktualisiere deinen verbundenen Server auf 0.87.0, um die neuen Serverfunktionen zu nutzen."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Füge Gmail, Google Drive, Docs, Sheets, Slides und Calendar aus dem Marketplace hinzu. Melde dich mit deinem Google-Konto an; du musst Google Cloud nicht einrichten.",
+          "Öffne Your Year with OpenBot über die Karte in der Seitenleiste, um eine kurze Übersicht deines Jahres auf einem Server zu sehen, und teile sie als Bild oder Video.",
+          "Ein neuer Thread bekommt jetzt einen kurzen Titel vom Modell des Agenten."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agenten versuchen jetzt zuerst selbst, ein CAPTCHA zu lösen, bevor sie dich bitten, den Browser zu übernehmen.",
+          "Lange Dateinamen werden jetzt in der Mitte gekürzt, damit du weiterhin den Dateityp siehst."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Eine Nachricht, die du an einen beschäftigten Claude-Agenten sendest, bringt ihn nicht mehr dazu, seine Aufgabe zu stoppen.",
+          "Die Fragekarte eines Agenten schließt sich nach 10 Minuten nicht mehr von selbst."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.86.1",
+    "date": "2026-12-08",
+    "notices": ["Aktualisiere deinen verbundenen Server auf 0.86.1, um dort WhatsApp-Agenten zu verbinden."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Verbinde bis zu 5 WhatsApp-Agenten mit ihren API-Schlüsseln unter Marketplace › Apps › WhatsApp und wähle den OpenBot-Agenten, der jeden davon beantwortet."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Eine WhatsApp-Nummer als Gerät zu verknüpfen ist jetzt die veraltete Methode. Eine bereits verknüpfte Nummer funktioniert weiter."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Ein Agent kann den Status seiner Teammitglieder wieder prüfen, wenn eine Nachricht in der Warteschlange beschädigt ist."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.86.0",
+    "date": "2026-12-07",
+    "notices": ["Aktualisiere deinen verbundenen Server auf 0.86.0, um die neuen Serverfunktionen zu nutzen."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Füge in den Einstellungen ein Codex-, Claude- oder Gemini-Konto mit einem API-Schlüssel hinzu.",
+          "Hefte einen Agenten oder Kanal oben im jeweiligen Ordner der Seitenleiste an.",
+          "Eine geplante Routine kann ein Prüfskript ausführen und den Modellaufruf überspringen, wenn es nichts zu tun gibt."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Eine Routine, die während des Neustarts von OpenBot für ein Update fällig war, läuft jetzt nach dem Neustart.",
+          "Bei der Serverübertragung bleiben Unterordner und die darin enthaltenen Kanäle jetzt erhalten."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.85.0",
     "date": "2026-12-05",
     "notices": [

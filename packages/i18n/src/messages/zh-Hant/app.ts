@@ -105,6 +105,7 @@ export const messages = {
   "app.socialFollow.redditTitle": "我如何使用 OpenBot",
   "app.rail.usageRings": "{name} 用量：{windows}。開啟用量",
   "app.rail.usageUnavailable": "{name} 用量不可用。開啟用量",
+  "app.rail.usageVerifyAccount": "Google 需要驗證 {name}。開啟用量",
   "app.rail.customAgentUsage": "{name} 用量。開啟用量",
   "app.rail.moreUsage": { one: "另外 {count} 個帳號。開啟用量", other: "另外 {count} 個帳號。開啟用量" },
   "app.rail.moreUsageCount": "+{count}",

@@ -86,7 +86,7 @@ export const messages = {
   "agentSettings.backupModels.intro":
     "Als {model} de gebruikslimiet bereikt voordat {name} begint te schrijven, vraagt {name} je welk model het moet gebruiken.",
   "agentSettings.backupModels.introAutomatic":
-    "Als {model} de gebruikslimiet bereikt, schakelt {name} over op het eerste beschikbare model in de volgorde. {name} schakelt ook over als {model} een fout van de aanbieder geeft voordat {name} begint te schrijven.",
+    "Als {model} de gebruiks- of uitgavenlimiet bereikt, schakelt {name} over op het eerste beschikbare model in de volgorde. {name} schakelt ook over als {model} een fout van de aanbieder geeft voordat {name} begint te schrijven.",
   "agentSettings.backupModels.ask": "Vragen voor overschakelen",
   "agentSettings.backupModels.order": "Volgorde",
   "agentSettings.backupModels.listLabel": "Reservemodellen, op volgorde",
@@ -251,6 +251,17 @@ export const messages = {
   "agentSettings.builtinMemory.title": "OpenBot-geheugen",
   "agentSettings.builtinMemory.description":
     "De agent bewaart en leest zijn eigen herinneringen. Zet dit uit om alleen een geheugen-app zoals Mem0 te gebruiken. Bewaarde herinneringen blijven.",
+  "agentSettings.memorySource.title": "Geheugen",
+  "agentSettings.memorySource.openbot": "OpenBot",
+  "agentSettings.memorySource.off": "Uit",
+  "agentSettings.memorySource.account": "{name}-account",
+  "agentSettings.memorySource.signedIn": "Ingelogd",
+  "agentSettings.memorySource.signIn": "Inloggen",
+  "agentSettings.memorySource.signingIn": "Inloggen…",
+  "agentSettings.memorySource.signInTitle": "Inloggen bij {name} voor {agent}",
+  "agentSettings.memorySource.signInDescription":
+    "{agent} bewaart en vindt zijn herinneringen in je {name}-account. Elke agent gebruikt een eigen login. Herinneringen die OpenBot bewaarde, blijven.",
+  "agentSettings.memorySource.readFailed": "Kan de geheugeninstelling niet lezen.",
   "agentSettings.browserProfile.label": "Browserprofiel",
   "agentSettings.browserProfile.shared": "Gedeeld",
   "agentSettings.browserProfile.agent": "Alleen deze agent",

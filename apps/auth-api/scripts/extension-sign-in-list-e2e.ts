@@ -74,7 +74,6 @@ async function startProbe(): Promise<Unstable_DevWorker> {
         namespace_id: String(9_400 + index),
         simple: { limit: 100_000, period: 60 },
       })),
-      vars: { ACCOUNT_LIVE_MODE: "on" },
     }),
   );
   const env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };

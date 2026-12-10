@@ -187,6 +187,14 @@ declare namespace chrome {
       removeListener(listener: (item: DownloadItem, suggest: () => void) => boolean | undefined): void;
     };
   }
+  export namespace permissions {
+    interface Permissions {
+      origins?: string[];
+      permissions?: string[];
+    }
+    function contains(permissions: Permissions): Promise<boolean>;
+    function request(permissions: Permissions): Promise<boolean>;
+  }
   export namespace identity {
     function launchWebAuthFlow(details: {
       url: string;

@@ -86,7 +86,7 @@ export const messages = {
   "agentSettings.backupModels.intro":
     "{model}, {name} yazmaya başlamadan önce kullanım sınırına ulaşırsa {name} hangi modelin kullanılacağını size sorar.",
   "agentSettings.backupModels.introAutomatic":
-    "{model} kullanım sınırına ulaşırsa {name} sıradaki ilk uygun modele geçer. {name} yazmaya başlamadan önce {model} bir sağlayıcı hatasıyla başarısız olursa da {name} geçiş yapar.",
+    "{model} kullanım veya harcama sınırına ulaşırsa {name} sıradaki ilk uygun modele geçer. {name} yazmaya başlamadan önce {model} bir sağlayıcı hatasıyla başarısız olursa da {name} geçiş yapar.",
   "agentSettings.backupModels.ask": "Değiştirmeden önce sor",
   "agentSettings.backupModels.order": "Sıra",
   "agentSettings.backupModels.listLabel": "Yedek modeller, sırayla",
@@ -250,6 +250,17 @@ export const messages = {
   "agentSettings.builtinMemory.title": "OpenBot belleği",
   "agentSettings.builtinMemory.description":
     "Ajan kendi belleklerini kaydeder ve okur. Yalnızca Mem0 gibi bir bellek uygulaması kullanmak için kapatın. Kayıtlı bellekler kalır.",
+  "agentSettings.memorySource.title": "Bellek",
+  "agentSettings.memorySource.openbot": "OpenBot",
+  "agentSettings.memorySource.off": "Kapalı",
+  "agentSettings.memorySource.account": "{name} hesabı",
+  "agentSettings.memorySource.signedIn": "Oturum açık",
+  "agentSettings.memorySource.signIn": "Oturum aç",
+  "agentSettings.memorySource.signingIn": "Oturum açılıyor",
+  "agentSettings.memorySource.signInTitle": "{agent} için {name} oturumu aç",
+  "agentSettings.memorySource.signInDescription":
+    "{agent}, belleklerini {name} hesabınıza kaydeder ve orada bulur. Her ajan kendi oturumunu kullanır. OpenBot'un kaydettiği bellekler kalır.",
+  "agentSettings.memorySource.readFailed": "Bellek ayarı okunamadı.",
   "agentSettings.browserProfile.label": "Tarayıcı profili",
   "agentSettings.browserProfile.shared": "Paylaşılan",
   "agentSettings.browserProfile.agent": "Yalnızca bu ajan",

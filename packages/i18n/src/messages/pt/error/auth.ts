@@ -23,7 +23,10 @@ export const messages = {
   "error.auth.serviceStatus": "O serviço de contas retornou um erro ({status}). Tente novamente mais tarde.",
   "error.auth.invalidHostedServer": "O serviço de contas retornou um servidor hospedado inválido.",
   "error.auth.invalidServerClaim": "O serviço de contas retornou um código de servidor inválido.",
+  "error.auth.invalidAccountDeletion": "O serviço de contas retornou um status de exclusão de conta inválido.",
   "error.auth.codeNotSent": "O OpenBot não conseguiu enviar o código de login.",
+  "error.auth.emailUndeliverable":
+    "O e-mail para este endereço foi devolvido. Verifique o endereço ou use outro e-mail.",
   "error.auth.deliveryTimeout":
     "O OpenBot não conseguiu confirmar a entrega a tempo. O código ainda pode chegar; verifique a entrega antes de enviar novamente.",
   "error.auth.deliveryInterrupted":

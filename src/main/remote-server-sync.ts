@@ -31,6 +31,7 @@ import {
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { CRM_CAPABILITY, CRM_ROUTES } from "@openbot/contracts/team-protocol/crm-v1";
 import { type TeamCurrentCapability, teamCapabilitiesForProtocol } from "@openbot/contracts/team-protocol/current";
+import { QUEUE_WELCOME_CAPABILITY } from "@openbot/contracts/team-protocol/queue-welcome-v1";
 import {
   SIDEBAR_FOLDERS_CAPABILITY,
   SIDEBAR_FOLDERS_ROUTES,
@@ -132,8 +133,17 @@ interface HttpRow {
   readonly body: unknown;
 }
 
-function decodeAsHttp<Body>(row: HttpRow, decode: (value: unknown) => Body): Body {
-  return decodeRemoteBody(row.method, row.path, 200, row.body, SYNC_HOST_PROTOCOL, SYNC_HOST_CAPABILITIES, decode);
+function decodeAsHttp<Body>(row: HttpRow, decode: (value: unknown) => Body, queueWelcome = false): Body {
+  return decodeRemoteBody(
+    row.method,
+    row.path,
+    200,
+    row.body,
+    SYNC_HOST_PROTOCOL,
+    SYNC_HOST_CAPABILITIES,
+    decode,
+    queueWelcome,
+  );
 }
 
 function withRemotePreviewUrls<Entity>(spec: SyncCollectionSpec<Entity>, serverId: string): SyncCollectionSpec<Entity> {
@@ -615,9 +625,13 @@ export class RemoteServerSync {
   );
 
   readonly queues = this.#list(
-    new RemoteSyncedScopes<QueueSnapshot>(QUEUE_SYNC_COLLECTION.name, SYNC_CAPABILITY, (_serverId, agentId) =>
+    new RemoteSyncedScopes<QueueSnapshot>(QUEUE_SYNC_COLLECTION.name, SYNC_CAPABILITY, (serverId, agentId) =>
       snapshotSpec(QUEUE_SYNC_COLLECTION, (row) =>
-        decodeAsHttp({ method: "GET", path: TEAM_API_ROUTES.agent.queue(agentId), body: row }, decodeQueueSnapshot),
+        decodeAsHttp(
+          { method: "GET", path: TEAM_API_ROUTES.agent.queue(agentId), body: row },
+          decodeQueueSnapshot,
+          this.#options.supports(serverId, QUEUE_WELCOME_CAPABILITY),
+        ),
       ),
     ),
   );

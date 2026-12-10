@@ -177,7 +177,12 @@ function isAgentWorking(agentId: string, input: DynamicIslandPresentationInput):
 }
 
 function currentTask(agentId: string, queues: Record<string, QueueSnapshot>, text: DynamicIslandText): string {
-  return truncate(runningDelivery(queues[agentId])?.text.trim() || text.taskWorking, 240);
+  const task = runningDelivery(queues[agentId])?.text.trim() ?? "";
+  return truncate(task && !startsWithQuote(task) ? task : text.taskWorking, 240);
+}
+
+function startsWithQuote(task: string): boolean {
+  return task.startsWith("> ");
 }
 
 function runningDelivery(snapshot: QueueSnapshot | undefined) {

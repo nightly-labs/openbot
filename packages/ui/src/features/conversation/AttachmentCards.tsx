@@ -5,6 +5,7 @@ import {
   Button,
   Download,
   ExternalLink,
+  FileNameText,
   Film,
   LabelTooltip,
   LabelTooltipTrigger,
@@ -220,7 +221,9 @@ export function AttachmentCards(props: {
                   </span>
                 </Show>
                 <span class="attachment-file-copy">
-                  <strong title={attachment.name}>{attachment.name}</strong>
+                  <strong title={attachment.name}>
+                    <FileNameText name={attachment.name} />
+                  </strong>
                   <small>{status(attachment)}</small>
                 </span>
               </Button>

@@ -24,6 +24,7 @@ export interface PendingDeltaInput {
   messageId: string;
   text: string;
   createdAt: string;
+  itemType?: string;
 }
 
 interface StreamingMessage extends PendingDeltaInput {
@@ -61,6 +62,26 @@ export class DeltaBuffer {
     this.#conversation = options.conversation;
     this.#database = options.database;
     this.#hooks = options.hooks;
+    options.conversation.onBeforePublish((snapshot) => this.#saveBeforePublish(snapshot));
+  }
+
+  #saveBeforePublish(snapshot: ConversationSnapshot): void {
+    if (this.#saveFailing || this.#messages.size === 0) return;
+    const shownIds = new Set(snapshot.messages.map((message) => message.id));
+    let saved = false;
+    for (const [key, message] of [...this.#messages]) {
+      if (!message.unsent || message.agentId !== snapshot.agentId || !shownIds.has(message.messageId)) continue;
+      this.#flush(key, true);
+      if (this.#saveFailing) return;
+      saved = true;
+    }
+    if (!saved) return;
+    try {
+      snapshot.revision = this.#database.reserveConversationRevision();
+    } catch (error) {
+      if (!isStorageFailure(error)) throw error;
+      this.#saveFailed(error);
+    }
   }
 
   buffer(delta: PendingDeltaInput): void {
@@ -72,6 +93,7 @@ export class DeltaBuffer {
     message.bytes += bytes;
     message.unsavedBytes += bytes;
     message.unsent = true;
+    if (delta.itemType !== undefined) message.itemType = delta.itemType;
     this.#messages.set(key, message);
     if (!this.#saveFailing && message.bytes >= SEND_AT_ONCE_BYTES) this.#sendLive(message);
     this.#scheduleSend();
@@ -215,6 +237,8 @@ export class DeltaBuffer {
   #send(snapshot: ConversationSnapshot, message: StreamingMessage, revision: number): void {
     snapshot.revision = revision;
     message.unsent = false;
+    const stored = snapshot.messages.find((item) => item.id === message.messageId);
+    const itemType = stored?.itemType ?? message.itemType;
     this.#hooks.emit({
       type: "conversation-delta",
       agentId: message.agentId,
@@ -222,8 +246,9 @@ export class DeltaBuffer {
       turnId: message.turnId,
       messageId: message.messageId,
       delta: message.text,
-      createdAt: snapshot.messages.find((item) => item.id === message.messageId)?.createdAt ?? message.createdAt,
+      createdAt: stored?.createdAt ?? message.createdAt,
       revision,
+      ...(itemType === undefined ? {} : { itemType }),
     });
   }
 

@@ -5,6 +5,7 @@ import type { RemoteControlPlane } from "../../../server/remote-control-plane";
 import {
   hostedServerErrorResponse,
   requestAccountAttribution,
+  requestAccountDeletion,
   requestAuthService,
   requestAvatarBucket,
   requestBillingService,
@@ -42,6 +43,7 @@ function handle({ request }: { request: Request }) {
     attribution: requestAccountAttribution,
     billing: requestBillingService,
     referrals: requestReferrals,
+    accountDeletion: requestAccountDeletion,
     avatarBucket: requestAvatarBucket,
     hostedSites: requestHostedSiteService,
     sourceIp: requestSourceIp,

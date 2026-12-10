@@ -26,6 +26,7 @@ import {
   TEAM_PROTOCOL_VERSION_HEADER,
   teamCapabilitiesForProtocol,
 } from "@openbot/contracts/team-protocol";
+import { CHANNEL_TASK_STARTS_CAPABILITY } from "@openbot/contracts/team-protocol/channel-task-starts-v1";
 import { CHANNEL_ROUTES, channelResponse } from "@openbot/contracts/team-protocol/channels-v1";
 import { CHAT_HISTORY_CAPABILITY, CHAT_HISTORY_ROUTES } from "@openbot/contracts/team-protocol/chat-history-v1";
 import {
@@ -36,7 +37,7 @@ import {
   TEAM_CHANNEL_ATTENTION_CAPABILITY,
   teamCapabilityHeaders,
 } from "@openbot/contracts/team-protocol/current";
-import { teamSideRouteCodec } from "@openbot/contracts/team-protocol/side-routes";
+import { type TeamSideRouteOptions, teamSideRouteCodec } from "@openbot/contracts/team-protocol/side-routes";
 import {
   STORAGE_CHANNEL_CAPABILITY,
   STORAGE_CHANNEL_ROUTES,
@@ -1250,6 +1251,119 @@ try {
     );
     return { ...busy, here, full, after, fullNamed, folderWaits, folderFreed };
   });
+
+  await step(
+    "A routed request shows its owner at work while the turn starts, only with channel-task-starts-v1 (#19037)",
+    async () => {
+      const current = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10);
+      assert.ok(current.includes(CHANNEL_TASK_STARTS_CAPABILITY), "A protocol 10 peer lacks it.");
+      const id = randomUUID();
+      const task: ChannelTask = {
+        id,
+        channelId: channel.id,
+        parentTaskId: null,
+        rootTaskId: id,
+        ownerAgentId: agent.id,
+        requestMessageId: randomUUID(),
+        instruction: "Check the launch notes",
+        attachmentDraftIds: [],
+        expectedResult: "",
+        sourceMessageIds: [],
+        dependencies: [],
+        resources: [],
+        state: "queued",
+        revision: 1,
+        assignmentCount: 1,
+        error: null,
+      };
+      const assignment: ChannelAssignment = {
+        id: randomUUID(),
+        channelId: channel.id,
+        taskId: id,
+        agentId: agent.id,
+        taskRevision: 1,
+        requestMessageId: task.requestMessageId,
+        resources: [],
+        deliveryId: null,
+        turnId: null,
+        state: "starting",
+        throughSequence: 0,
+        summaryVersion: 0,
+        awaitedTaskIds: [],
+        pendingRevision: null,
+        pendingOutcome: null,
+      };
+      const read = async (capabilities: readonly string[], protocol: number) => {
+        const response = await wire(port, {
+          method: "POST",
+          path: CHANNEL_ROUTES.read,
+          capabilities,
+          token,
+          protocol,
+          body: { channelId: channel.id },
+        });
+        assert.equal(response.status, 200, `The page failed: ${JSON.stringify(response.body)}`);
+        return response.body;
+      };
+      const options = { channelAttention: true, channelTaskWaits: true, channelTaskStarts: true };
+      const startsOf = (body: unknown) =>
+        decodeChannelPage(codec.response(CHANNEL_ROUTES.read, 200, body, options)).startingTaskIds ?? null;
+      const released = current.filter((item) => item !== CHANNEL_TASK_STARTS_CAPABILITY);
+
+      channels.store.update(channels.store.get(channel.id), { tasks: [task], assignments: [assignment] });
+      const starting = {
+        local: channels.page(channel.id).startingTaskIds ?? null,
+        current: startsOf(await read(current, TEAM_PROTOCOL_V10)),
+        released: startsOf(await read(released, TEAM_PROTOCOL_V10)),
+        protocol9: startsOf(await read(V9_PEER_CAPABILITIES, TEAM_PROTOCOL_V9)),
+      };
+      channels.store.update(channels.store.get(channel.id), {
+        tasks: [{ ...task, state: "running" }],
+        assignments: [{ ...assignment, state: "running" }],
+      });
+      const running = startsOf(await read(current, TEAM_PROTOCOL_V10));
+      channels.store.update(channels.store.get(channel.id), {
+        tasks: [{ ...task, state: "completed" }],
+        assignments: [{ ...assignment, state: "completed" }],
+      });
+
+      const working = {
+        ...channels.page(channel.id),
+        tasks: [{ ...task, state: "queued" as const }],
+        waits: [{ taskId: id, agentId: agent.id, reason: "agent-working" as const }],
+      };
+      const readsWorking = decodeChannelPage(codec.response(CHANNEL_ROUTES.read, 200, working, options)).waits ?? null;
+      const readsWorkingV2 =
+        decodeChannelPage(codec.response(CHANNEL_ROUTES.read, 200, working, { ...options, channelTaskWaitsV2: true }))
+          .waits ?? null;
+      const refuses = (codecOptions: TeamSideRouteOptions) => {
+        try {
+          codec.response(CHANNEL_ROUTES.read, 200, working, codecOptions);
+          return false;
+        } catch {
+          return true;
+        }
+      };
+      const releasedCodecRefuses = refuses({ channelTaskWaits: true });
+      const releasedV2CodecRefuses = refuses({ channelTaskWaits: true, channelTaskWaitsV2: true });
+
+      assert.deepEqual(
+        { ...starting, running, readsWorking, readsWorkingV2, releasedCodecRefuses, releasedV2CodecRefuses },
+        {
+          local: [id],
+          current: [id],
+          released: null,
+          protocol9: null,
+          running: null,
+          readsWorking: working.waits,
+          readsWorkingV2: working.waits,
+          releasedCodecRefuses: true,
+          releasedV2CodecRefuses: true,
+        },
+      );
+      return { ...starting, running, readsWorking, readsWorkingV2, releasedCodecRefuses, releasedV2CodecRefuses };
+    },
+  );
 
   const withoutChannelFiles = V9_PEER_CAPABILITIES.filter((capability) => capability !== STORAGE_CHANNEL_CAPABILITY);
   const channelFiles = (channelId: string, capabilities: readonly string[] = V9_PEER_CAPABILITIES) =>

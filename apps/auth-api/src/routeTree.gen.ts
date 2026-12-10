@@ -157,6 +157,7 @@ import { Route as V1MeActivityRouteImport } from './routes/v1/me/activity'
 import { Route as V1MeAnalyticsRouteImport } from './routes/v1/me/analytics'
 import { Route as V1MeAvatarRouteImport } from './routes/v1/me/avatar'
 import { Route as V1MeChatColorRouteImport } from './routes/v1/me/chat-color'
+import { Route as V1MeDeletionRouteImport } from './routes/v1/me/deletion'
 import { Route as V1MeProfileRouteImport } from './routes/v1/me/profile'
 import { Route as V1MeReferralsRouteImport } from './routes/v1/me/referrals'
 import { Route as V1MeServerUsageRouteImport } from './routes/v1/me/server-usage'
@@ -204,6 +205,7 @@ import { Route as V1AuthCompanyExchangeRouteImport } from './routes/v1/auth/comp
 import { Route as V1AuthCompanyStartRouteImport } from './routes/v1/auth/company/start'
 import { Route as V1AuthEmailStartRouteImport } from './routes/v1/auth/email/start'
 import { Route as V1AuthEmailVerifyRouteImport } from './routes/v1/auth/email/verify'
+import { Route as V1EmailResendWebhookRouteImport } from './routes/v1/email/resend/webhook'
 import { Route as V1ExtensionSignInRequestsIndexRouteImport } from './routes/v1/extension-sign-in/requests/index'
 import { Route as V1MarketplaceAgentsIndexRouteImport } from './routes/v1/marketplace/agents/index'
 import { Route as V1MarketplaceAgentsAgentIdRouteImport } from './routes/v1/marketplace/agents/$agentId'
@@ -249,6 +251,7 @@ import { Route as V2RemoteResumeValidateRouteImport } from './routes/v2/remote/r
 import { Route as V2RemoteResumeValidateBatchRouteImport } from './routes/v2/remote/resume/validate-batch'
 import { Route as V2RemoteSessionsIndexRouteImport } from './routes/v2/remote/sessions/index'
 import { Route as V2RemoteSignalHostsHomedElsewhereRouteImport } from './routes/v2/remote/signal-hosts/homed-elsewhere'
+import { Route as V2RemoteSlackRouteRemovedRouteImport } from './routes/v2/remote/slack-route/removed'
 import { Route as V2RemoteSlackRouteValidateRouteImport } from './routes/v2/remote/slack-route/validate'
 import { Route as V2RemoteTelegramRouteLinkRouteImport } from './routes/v2/remote/telegram-route/link'
 import { Route as V2RemoteTelegramRouteValidateRouteImport } from './routes/v2/remote/telegram-route/validate'
@@ -1070,6 +1073,11 @@ const V1MeChatColorRoute = V1MeChatColorRouteImport.update({
   path: '/chat-color',
   getParentRoute: () => V1MeRoute,
 } as any)
+const V1MeDeletionRoute = V1MeDeletionRouteImport.update({
+  id: '/deletion',
+  path: '/deletion',
+  getParentRoute: () => V1MeRoute,
+} as any)
 const V1MeProfileRoute = V1MeProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -1307,6 +1315,11 @@ const V1AuthEmailVerifyRoute = V1AuthEmailVerifyRouteImport.update({
   path: '/v1/auth/email/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
+const V1EmailResendWebhookRoute = V1EmailResendWebhookRouteImport.update({
+  id: '/v1/email/resend/webhook',
+  path: '/v1/email/resend/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const V1ExtensionSignInRequestsIndexRoute =
   V1ExtensionSignInRequestsIndexRouteImport.update({
     id: '/v1/extension-sign-in/requests/',
@@ -1542,6 +1555,12 @@ const V2RemoteSignalHostsHomedElsewhereRoute =
   V2RemoteSignalHostsHomedElsewhereRouteImport.update({
     id: '/v2/remote/signal-hosts/homed-elsewhere',
     path: '/v2/remote/signal-hosts/homed-elsewhere',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const V2RemoteSlackRouteRemovedRoute =
+  V2RemoteSlackRouteRemovedRouteImport.update({
+    id: '/v2/remote/slack-route/removed',
+    path: '/v2/remote/slack-route/removed',
     getParentRoute: () => rootRouteImport,
   } as any)
 const V2RemoteSlackRouteValidateRoute =
@@ -2143,6 +2162,7 @@ export interface FileRoutesByFullPath {
   '/v1/me/analytics': typeof V1MeAnalyticsRoute
   '/v1/me/avatar': typeof V1MeAvatarRoute
   '/v1/me/chat-color': typeof V1MeChatColorRoute
+  '/v1/me/deletion': typeof V1MeDeletionRoute
   '/v1/me/profile': typeof V1MeProfileRoute
   '/v1/me/referrals': typeof V1MeReferralsRoute
   '/v1/me/server-usage': typeof V1MeServerUsageRoute
@@ -2191,6 +2211,7 @@ export interface FileRoutesByFullPath {
   '/v1/auth/company/start': typeof V1AuthCompanyStartRoute
   '/v1/auth/email/start': typeof V1AuthEmailStartRoute
   '/v1/auth/email/verify': typeof V1AuthEmailVerifyRoute
+  '/v1/email/resend/webhook': typeof V1EmailResendWebhookRoute
   '/v1/marketplace/agents/$agentId': typeof V1MarketplaceAgentsAgentIdRouteWithChildren
   '/v1/marketplace/agents/mine': typeof V1MarketplaceAgentsMineRoute
   '/v1/me/billing/details': typeof V1MeBillingDetailsRoute
@@ -2226,6 +2247,7 @@ export interface FileRoutesByFullPath {
   '/v2/remote/resume/validate': typeof V2RemoteResumeValidateRoute
   '/v2/remote/resume/validate-batch': typeof V2RemoteResumeValidateBatchRoute
   '/v2/remote/signal-hosts/homed-elsewhere': typeof V2RemoteSignalHostsHomedElsewhereRoute
+  '/v2/remote/slack-route/removed': typeof V2RemoteSlackRouteRemovedRoute
   '/v2/remote/slack-route/validate': typeof V2RemoteSlackRouteValidateRoute
   '/v2/remote/telegram-route/link': typeof V2RemoteTelegramRouteLinkRoute
   '/v2/remote/telegram-route/validate': typeof V2RemoteTelegramRouteValidateRoute
@@ -2458,6 +2480,7 @@ export interface FileRoutesByTo {
   '/v1/me/analytics': typeof V1MeAnalyticsRoute
   '/v1/me/avatar': typeof V1MeAvatarRoute
   '/v1/me/chat-color': typeof V1MeChatColorRoute
+  '/v1/me/deletion': typeof V1MeDeletionRoute
   '/v1/me/profile': typeof V1MeProfileRoute
   '/v1/me/referrals': typeof V1MeReferralsRoute
   '/v1/me/server-usage': typeof V1MeServerUsageRoute
@@ -2506,6 +2529,7 @@ export interface FileRoutesByTo {
   '/v1/auth/company/start': typeof V1AuthCompanyStartRoute
   '/v1/auth/email/start': typeof V1AuthEmailStartRoute
   '/v1/auth/email/verify': typeof V1AuthEmailVerifyRoute
+  '/v1/email/resend/webhook': typeof V1EmailResendWebhookRoute
   '/v1/marketplace/agents/$agentId': typeof V1MarketplaceAgentsAgentIdRouteWithChildren
   '/v1/marketplace/agents/mine': typeof V1MarketplaceAgentsMineRoute
   '/v1/me/billing/details': typeof V1MeBillingDetailsRoute
@@ -2541,6 +2565,7 @@ export interface FileRoutesByTo {
   '/v2/remote/resume/validate': typeof V2RemoteResumeValidateRoute
   '/v2/remote/resume/validate-batch': typeof V2RemoteResumeValidateBatchRoute
   '/v2/remote/signal-hosts/homed-elsewhere': typeof V2RemoteSignalHostsHomedElsewhereRoute
+  '/v2/remote/slack-route/removed': typeof V2RemoteSlackRouteRemovedRoute
   '/v2/remote/slack-route/validate': typeof V2RemoteSlackRouteValidateRoute
   '/v2/remote/telegram-route/link': typeof V2RemoteTelegramRouteLinkRoute
   '/v2/remote/telegram-route/validate': typeof V2RemoteTelegramRouteValidateRoute
@@ -2778,6 +2803,7 @@ export interface FileRoutesById {
   '/v1/me/analytics': typeof V1MeAnalyticsRoute
   '/v1/me/avatar': typeof V1MeAvatarRoute
   '/v1/me/chat-color': typeof V1MeChatColorRoute
+  '/v1/me/deletion': typeof V1MeDeletionRoute
   '/v1/me/profile': typeof V1MeProfileRoute
   '/v1/me/referrals': typeof V1MeReferralsRoute
   '/v1/me/server-usage': typeof V1MeServerUsageRoute
@@ -2826,6 +2852,7 @@ export interface FileRoutesById {
   '/v1/auth/company/start': typeof V1AuthCompanyStartRoute
   '/v1/auth/email/start': typeof V1AuthEmailStartRoute
   '/v1/auth/email/verify': typeof V1AuthEmailVerifyRoute
+  '/v1/email/resend/webhook': typeof V1EmailResendWebhookRoute
   '/v1/marketplace/agents/$agentId': typeof V1MarketplaceAgentsAgentIdRouteWithChildren
   '/v1/marketplace/agents/mine': typeof V1MarketplaceAgentsMineRoute
   '/v1/me/billing/details': typeof V1MeBillingDetailsRoute
@@ -2861,6 +2888,7 @@ export interface FileRoutesById {
   '/v2/remote/resume/validate': typeof V2RemoteResumeValidateRoute
   '/v2/remote/resume/validate-batch': typeof V2RemoteResumeValidateBatchRoute
   '/v2/remote/signal-hosts/homed-elsewhere': typeof V2RemoteSignalHostsHomedElsewhereRoute
+  '/v2/remote/slack-route/removed': typeof V2RemoteSlackRouteRemovedRoute
   '/v2/remote/slack-route/validate': typeof V2RemoteSlackRouteValidateRoute
   '/v2/remote/telegram-route/link': typeof V2RemoteTelegramRouteLinkRoute
   '/v2/remote/telegram-route/validate': typeof V2RemoteTelegramRouteValidateRoute
@@ -3095,6 +3123,7 @@ export interface FileRouteTypes {
     | '/v1/me/analytics'
     | '/v1/me/avatar'
     | '/v1/me/chat-color'
+    | '/v1/me/deletion'
     | '/v1/me/profile'
     | '/v1/me/referrals'
     | '/v1/me/server-usage'
@@ -3143,6 +3172,7 @@ export interface FileRouteTypes {
     | '/v1/auth/company/start'
     | '/v1/auth/email/start'
     | '/v1/auth/email/verify'
+    | '/v1/email/resend/webhook'
     | '/v1/marketplace/agents/$agentId'
     | '/v1/marketplace/agents/mine'
     | '/v1/me/billing/details'
@@ -3178,6 +3208,7 @@ export interface FileRouteTypes {
     | '/v2/remote/resume/validate'
     | '/v2/remote/resume/validate-batch'
     | '/v2/remote/signal-hosts/homed-elsewhere'
+    | '/v2/remote/slack-route/removed'
     | '/v2/remote/slack-route/validate'
     | '/v2/remote/telegram-route/link'
     | '/v2/remote/telegram-route/validate'
@@ -3410,6 +3441,7 @@ export interface FileRouteTypes {
     | '/v1/me/analytics'
     | '/v1/me/avatar'
     | '/v1/me/chat-color'
+    | '/v1/me/deletion'
     | '/v1/me/profile'
     | '/v1/me/referrals'
     | '/v1/me/server-usage'
@@ -3458,6 +3490,7 @@ export interface FileRouteTypes {
     | '/v1/auth/company/start'
     | '/v1/auth/email/start'
     | '/v1/auth/email/verify'
+    | '/v1/email/resend/webhook'
     | '/v1/marketplace/agents/$agentId'
     | '/v1/marketplace/agents/mine'
     | '/v1/me/billing/details'
@@ -3493,6 +3526,7 @@ export interface FileRouteTypes {
     | '/v2/remote/resume/validate'
     | '/v2/remote/resume/validate-batch'
     | '/v2/remote/signal-hosts/homed-elsewhere'
+    | '/v2/remote/slack-route/removed'
     | '/v2/remote/slack-route/validate'
     | '/v2/remote/telegram-route/link'
     | '/v2/remote/telegram-route/validate'
@@ -3729,6 +3763,7 @@ export interface FileRouteTypes {
     | '/v1/me/analytics'
     | '/v1/me/avatar'
     | '/v1/me/chat-color'
+    | '/v1/me/deletion'
     | '/v1/me/profile'
     | '/v1/me/referrals'
     | '/v1/me/server-usage'
@@ -3777,6 +3812,7 @@ export interface FileRouteTypes {
     | '/v1/auth/company/start'
     | '/v1/auth/email/start'
     | '/v1/auth/email/verify'
+    | '/v1/email/resend/webhook'
     | '/v1/marketplace/agents/$agentId'
     | '/v1/marketplace/agents/mine'
     | '/v1/me/billing/details'
@@ -3812,6 +3848,7 @@ export interface FileRouteTypes {
     | '/v2/remote/resume/validate'
     | '/v2/remote/resume/validate-batch'
     | '/v2/remote/signal-hosts/homed-elsewhere'
+    | '/v2/remote/slack-route/removed'
     | '/v2/remote/slack-route/validate'
     | '/v2/remote/telegram-route/link'
     | '/v2/remote/telegram-route/validate'
@@ -4022,6 +4059,7 @@ export interface RootRouteChildren {
   V1AuthCompanyStartRoute: typeof V1AuthCompanyStartRoute
   V1AuthEmailStartRoute: typeof V1AuthEmailStartRoute
   V1AuthEmailVerifyRoute: typeof V1AuthEmailVerifyRoute
+  V1EmailResendWebhookRoute: typeof V1EmailResendWebhookRoute
   V1MarketplaceAgentsAgentIdRoute: typeof V1MarketplaceAgentsAgentIdRouteWithChildren
   V1MarketplaceAgentsMineRoute: typeof V1MarketplaceAgentsMineRoute
   V1MobileAuthCompanyExchangeRoute: typeof V1MobileAuthCompanyExchangeRoute
@@ -4041,6 +4079,7 @@ export interface RootRouteChildren {
   V2RemoteResumeValidateRoute: typeof V2RemoteResumeValidateRoute
   V2RemoteResumeValidateBatchRoute: typeof V2RemoteResumeValidateBatchRoute
   V2RemoteSignalHostsHomedElsewhereRoute: typeof V2RemoteSignalHostsHomedElsewhereRoute
+  V2RemoteSlackRouteRemovedRoute: typeof V2RemoteSlackRouteRemovedRoute
   V2RemoteSlackRouteValidateRoute: typeof V2RemoteSlackRouteValidateRoute
   V2RemoteTelegramRouteLinkRoute: typeof V2RemoteTelegramRouteLinkRoute
   V2RemoteTelegramRouteValidateRoute: typeof V2RemoteTelegramRouteValidateRoute
@@ -5155,6 +5194,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof V1MeChatColorRouteImport
       parentRoute: typeof V1MeRoute
     }
+    '/v1/me/deletion': {
+      id: '/v1/me/deletion'
+      path: '/deletion'
+      fullPath: '/v1/me/deletion'
+      preLoaderRoute: typeof V1MeDeletionRouteImport
+      parentRoute: typeof V1MeRoute
+    }
     '/v1/me/profile': {
       id: '/v1/me/profile'
       path: '/profile'
@@ -5484,6 +5530,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof V1AuthEmailVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/v1/email/resend/webhook': {
+      id: '/v1/email/resend/webhook'
+      path: '/v1/email/resend/webhook'
+      fullPath: '/v1/email/resend/webhook'
+      preLoaderRoute: typeof V1EmailResendWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/v1/extension-sign-in/requests/': {
       id: '/v1/extension-sign-in/requests/'
       path: '/v1/extension-sign-in/requests'
@@ -5797,6 +5850,13 @@ declare module '@tanstack/solid-router' {
       path: '/v2/remote/signal-hosts/homed-elsewhere'
       fullPath: '/v2/remote/signal-hosts/homed-elsewhere'
       preLoaderRoute: typeof V2RemoteSignalHostsHomedElsewhereRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/v2/remote/slack-route/removed': {
+      id: '/v2/remote/slack-route/removed'
+      path: '/v2/remote/slack-route/removed'
+      fullPath: '/v2/remote/slack-route/removed'
+      preLoaderRoute: typeof V2RemoteSlackRouteRemovedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/v2/remote/slack-route/validate': {
@@ -6522,6 +6582,7 @@ interface V1MeRouteChildren {
   V1MeAnalyticsRoute: typeof V1MeAnalyticsRoute
   V1MeAvatarRoute: typeof V1MeAvatarRoute
   V1MeChatColorRoute: typeof V1MeChatColorRoute
+  V1MeDeletionRoute: typeof V1MeDeletionRoute
   V1MeProfileRoute: typeof V1MeProfileRoute
   V1MeReferralsRoute: typeof V1MeReferralsRoute
   V1MeServerUsageRoute: typeof V1MeServerUsageRoute
@@ -6549,6 +6610,7 @@ const V1MeRouteChildren: V1MeRouteChildren = {
   V1MeAnalyticsRoute: V1MeAnalyticsRoute,
   V1MeAvatarRoute: V1MeAvatarRoute,
   V1MeChatColorRoute: V1MeChatColorRoute,
+  V1MeDeletionRoute: V1MeDeletionRoute,
   V1MeProfileRoute: V1MeProfileRoute,
   V1MeReferralsRoute: V1MeReferralsRoute,
   V1MeServerUsageRoute: V1MeServerUsageRoute,
@@ -6811,6 +6873,7 @@ const rootRouteChildren: RootRouteChildren = {
   V1AuthCompanyStartRoute: V1AuthCompanyStartRoute,
   V1AuthEmailStartRoute: V1AuthEmailStartRoute,
   V1AuthEmailVerifyRoute: V1AuthEmailVerifyRoute,
+  V1EmailResendWebhookRoute: V1EmailResendWebhookRoute,
   V1MarketplaceAgentsAgentIdRoute: V1MarketplaceAgentsAgentIdRouteWithChildren,
   V1MarketplaceAgentsMineRoute: V1MarketplaceAgentsMineRoute,
   V1MobileAuthCompanyExchangeRoute: V1MobileAuthCompanyExchangeRoute,
@@ -6831,6 +6894,7 @@ const rootRouteChildren: RootRouteChildren = {
   V2RemoteResumeValidateBatchRoute: V2RemoteResumeValidateBatchRoute,
   V2RemoteSignalHostsHomedElsewhereRoute:
     V2RemoteSignalHostsHomedElsewhereRoute,
+  V2RemoteSlackRouteRemovedRoute: V2RemoteSlackRouteRemovedRoute,
   V2RemoteSlackRouteValidateRoute: V2RemoteSlackRouteValidateRoute,
   V2RemoteTelegramRouteLinkRoute: V2RemoteTelegramRouteLinkRoute,
   V2RemoteTelegramRouteValidateRoute: V2RemoteTelegramRouteValidateRoute,

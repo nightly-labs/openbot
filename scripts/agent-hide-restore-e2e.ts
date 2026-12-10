@@ -28,6 +28,7 @@ import type { AgentService as AgentServiceType } from "../src/backend/agent-serv
 import type { MailboxStore as MailboxStoreType } from "../src/backend/mailbox-store";
 import type { OpenBotDatabase as OpenBotDatabaseType } from "../src/backend/openbot-database";
 import type { TeamApiBrowser } from "../src/main/team-api/dependencies";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-hide-restore-e2e");
 const HOST_VERSION = "0.0.0-e2e";
@@ -426,8 +427,7 @@ function turns(): { turnId: string; text: string }[] {
   } catch {
     return [];
   }
-  return log
-    .split("\n")
+  return completeLines(log)
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 }

@@ -39,7 +39,7 @@ import {
 import type { HostedPoolGroup } from "./hosted-pool-snapshot";
 
 const OPENPANEL_API_URL = "https://analytics.openbot.run/api";
-export const ACCOUNT_ANALYTICS_SCHEMA_VERSION = 26;
+export const ACCOUNT_ANALYTICS_SCHEMA_VERSION = 28;
 const SEND_TIMEOUT_MS = 5_000;
 const ACCOUNT_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/u;
 const ACTIVITY_DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
@@ -116,6 +116,8 @@ const EMAIL_RESULTS = ["accepted", "rate_limited", "unknown", "failed"] as const
 export type EmailResult = (typeof EMAIL_RESULTS)[number];
 const EMAIL_MAILBOXES = ["primary", "overflow", "overflow_2", "overflow_3"] as const;
 export type EmailMailbox = (typeof EMAIL_MAILBOXES)[number];
+const EMAIL_FALLBACK_REASONS = ["smtp_refused", "resend"] as const;
+export type EmailFallbackReason = (typeof EMAIL_FALLBACK_REASONS)[number];
 
 const CREDIT_ACTIONS = [
   "checkout_started",
@@ -203,7 +205,7 @@ export type AccountAnalyticsEvent =
       machine?: (typeof HOSTED_MACHINES)[number];
     }
   | { name: "email_sent"; kind: EmailKind; result: EmailResult; mailbox: EmailMailbox }
-  | { name: "email_fallback_sent"; kind: EmailKind; result: EmailResult }
+  | { name: "email_fallback_sent"; kind: EmailKind; result: EmailResult; reason: EmailFallbackReason }
   | { name: "hosted_pool_snapshot"; group: HostedPoolGroup }
   | { name: "account_activity_snapshot"; day: string; activeAccounts: number }
   | {
@@ -378,7 +380,15 @@ function accountEventProperties(event: AccountAnalyticsEvent): AnalyticsProperti
   if (event.name === "email_sent" || event.name === "email_fallback_sent") {
     if (!isOneOf(EMAIL_KINDS, event.kind) || !isOneOf(EMAIL_RESULTS, event.result)) return null;
     const mailbox = event.name === "email_sent" && isOneOf(EMAIL_MAILBOXES, event.mailbox) ? event.mailbox : null;
-    return { ...properties, kind: event.kind, result: event.result, ...(mailbox ? { mailbox } : {}) };
+    const reason =
+      event.name === "email_fallback_sent" && isOneOf(EMAIL_FALLBACK_REASONS, event.reason) ? event.reason : null;
+    return {
+      ...properties,
+      kind: event.kind,
+      result: event.result,
+      ...(mailbox ? { mailbox } : {}),
+      ...(reason ? { reason } : {}),
+    };
   }
   if (event.name === "hosted_pool_snapshot") return hostedPoolProperties(properties, event.group);
   if (event.name === "account_activity_snapshot")

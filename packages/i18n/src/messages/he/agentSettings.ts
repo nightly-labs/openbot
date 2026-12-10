@@ -90,7 +90,7 @@ export const messages = {
   "agentSettings.backupModels.intro":
     "כש-{model} מגיע למגבלת השימוש שלו לפני ש-{name} מתחיל לכתוב, {name} שואל אותך באיזה מודל להשתמש.",
   "agentSettings.backupModels.introAutomatic":
-    "כש-{model} מגיע למגבלת השימוש שלו, {name} עובר למודל הזמין הראשון לפי הסדר. {name} עובר גם כש-{model} נכשל בשגיאת ספק לפני ש-{name} מתחיל לכתוב.",
+    "כש-{model} מגיע למגבלת השימוש או ההוצאות שלו, {name} עובר למודל הזמין הראשון לפי הסדר. {name} עובר גם כש-{model} נכשל בשגיאת ספק לפני ש-{name} מתחיל לכתוב.",
   "agentSettings.backupModels.ask": "לשאול לפני המעבר",
   "agentSettings.backupModels.order": "סדר",
   "agentSettings.backupModels.listLabel": "מודלי גיבוי, לפי הסדר",
@@ -257,6 +257,17 @@ export const messages = {
   "agentSettings.builtinMemory.title": "הזיכרון של OpenBot",
   "agentSettings.builtinMemory.description":
     "הסוכן שומר וקורא את הזיכרונות שלו. כבו כדי להשתמש רק באפליקציית זיכרון, כמו Mem0. הזיכרונות השמורים נשארים.",
+  "agentSettings.memorySource.title": "זיכרון",
+  "agentSettings.memorySource.openbot": "OpenBot",
+  "agentSettings.memorySource.off": "כבוי",
+  "agentSettings.memorySource.account": "חשבון {name}",
+  "agentSettings.memorySource.signedIn": "מחובר",
+  "agentSettings.memorySource.signIn": "התחברות",
+  "agentSettings.memorySource.signingIn": "מתחבר",
+  "agentSettings.memorySource.signInTitle": "התחברות אל {name} עבור {agent}",
+  "agentSettings.memorySource.signInDescription":
+    "{agent} שומר ומוצא את הזיכרונות שלו בחשבון {name} שלך. כל סוכן משתמש בהתחברות משלו. הזיכרונות ש-OpenBot שמר נשארים.",
+  "agentSettings.memorySource.readFailed": "לא ניתן לקרוא את הגדרת הזיכרון.",
   "agentSettings.browserProfile.label": "פרופיל דפדפן",
   "agentSettings.browserProfile.shared": "משותף",
   "agentSettings.browserProfile.agent": "רק הסוכן הזה",

@@ -593,7 +593,7 @@ export default {
       ...(body.options.sessions ? { SESSION_TRUTH_SOURCE: body.options.sessions } : {}),
       ...(body.options.authEventPush ? { AUTH_EVENT_PUSH: body.options.authEventPush } : {}),
       ...(body.options.memberships ? { MEMBERSHIP_TRUTH_MODE: body.options.memberships } : {}),
-      ...(body.options.hostListCopy ? { HOST_LIST_COPY_MODE: body.options.hostListCopy, ACCOUNT_LIVE_MODE: "on" } : {}),
+      ...(body.options.hostListCopy ? { HOST_LIST_COPY_MODE: body.options.hostListCopy } : {}),
       ...webhook,
     };
     const plane = new RemoteControlPlane(bindings, {

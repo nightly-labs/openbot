@@ -1,6 +1,6 @@
 # Billing D1
 
-Status: `read` in production since 2026-12-06 (`BILLING_D1_MODE`, sample 4, backfill 2000 rows). `off` in
+Status: `write` in production since 2026-12-08 (`BILLING_D1_MODE`; `read` from 2026-12-06, sample 4, backfill 2000 rows). `off` in
 `env.test` and `env.preview`. The main D1 (`openbot-auth`, binding `DB`) is the source of truth for
 the billing tables in every mode except `write`. In `write`, `BILLING_DB` is the truth after the
 cutover.
@@ -279,6 +279,8 @@ delete on the main D1 fails with `billing_d1_moved`.
 
    Then make sure that `SELECT bypass FROM billing_d1_capture WHERE id = 1` gives 0. While `bypass`
    is 1, the main fence does not refuse a billing write.
+   Do the same for `apps_d1_capture` when the apps truth is also `APPS_DB`
+   ([Apps D1](apps-d1.md#manual-user-delete-after-the-cutover)).
 
 ### Cost and risk
 

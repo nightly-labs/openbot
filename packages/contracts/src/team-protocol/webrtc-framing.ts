@@ -2,6 +2,8 @@ import { type DynamicRecord, isBoolean, isDynamicRecord, isNumber, isString } fr
 import { decodeSyncClientMessage, type SyncClientMessage } from "./sync-v1";
 import { type WorkflowSpotControl, workflowSpotControl } from "./workflow-presence-v1";
 
+export const FILE_REQUEST_ID_CAPABILITY = "file-request-id-v1";
+
 export const TEAM_PROTOCOL_V2 = 2 as const;
 export const TEAM_PROTOCOL_V2_CHANNELS = {
   rpc: "openbot-team-v2-rpc",
@@ -216,7 +218,10 @@ function syncControl(control: DynamicRecord): SyncClientMessage | null {
   }
 }
 
-export function decodeTeamProtocolV2FileControlFrame(value: string | unknown): TeamProtocolV2FileControlFrame {
+export function decodeTeamProtocolV2FileControlFrame(
+  value: string | unknown,
+  fileRequestId = false,
+): TeamProtocolV2FileControlFrame {
   const frame = decodeJsonFrame(value);
   if (!isDynamicRecord(frame) || frame.version !== 2 || !isString(frame.type) || !identifier(frame.transferId)) {
     throw invalid("file frame");
@@ -230,9 +235,10 @@ export function decodeTeamProtocolV2FileControlFrame(value: string | unknown): T
     frame.size <= TEAM_PROTOCOL_V2_MAX_FILE_BYTES &&
     text(frame.mimeType, 255) &&
     isString(frame.sha256) &&
-    /^[a-f0-9]{64}$/u.test(frame.sha256) &&
-    (frame.requestId === undefined || identifier(frame.requestId))
+    /^[a-f0-9]{64}$/u.test(frame.sha256)
   ) {
+    const requestId = fileRequestId ? frame.requestId : undefined;
+    if (requestId !== undefined && !identifier(requestId)) throw invalid("file frame");
     return {
       version: 2,
       type: "file-open",
@@ -241,7 +247,7 @@ export function decodeTeamProtocolV2FileControlFrame(value: string | unknown): T
       size: frame.size,
       mimeType: frame.mimeType,
       sha256: frame.sha256,
-      ...(frame.requestId === undefined ? {} : { requestId: frame.requestId }),
+      ...(requestId === undefined ? {} : { requestId }),
     };
   }
   if (frame.type === "file-ack" && offset(frame.receivedThrough)) {
@@ -256,6 +262,7 @@ export function decodeTeamProtocolV2FileControlFrame(value: string | unknown): T
 
 export function encodeTeamProtocolV2Frame(
   frame: TeamProtocolV2RpcFrame | TeamProtocolV2AuthFrame | TeamProtocolV2EventFrame | TeamProtocolV2FileControlFrame,
+  fileRequestId = false,
 ): string {
   let encoded: string;
   if (
@@ -274,7 +281,7 @@ export function encodeTeamProtocolV2Frame(
     frame.type === "event-control"
   )
     encoded = JSON.stringify(decodeTeamProtocolV2EventFrame(frame));
-  else encoded = JSON.stringify(decodeTeamProtocolV2FileControlFrame(frame));
+  else encoded = JSON.stringify(decodeTeamProtocolV2FileControlFrame(frame, fileRequestId));
   if (byteLength(encoded) > TEAM_PROTOCOL_V2_MAX_JSON_FRAME_BYTES) throw invalid("JSON frame size");
   return encoded;
 }

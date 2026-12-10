@@ -167,7 +167,10 @@ export function createRemoteFileReceiver<E, R>(
     remove(id);
     return receivedFile(entry);
   });
-  const receive = Effect.fn("RemoteFileReceiver.receive")(function* (data: string | ArrayBuffer) {
+  const receive = Effect.fn("RemoteFileReceiver.receive")(function* (
+    data: string | ArrayBuffer,
+    fileRequestId = false,
+  ) {
     if (typeof data !== "string") {
       const chunk = yield* Effect.try({ try: () => decodeTeamProtocolV2FileChunk(data), catch: fileTransferError });
       const entry = downloads.get(chunk.transferId);
@@ -210,7 +213,7 @@ export function createRemoteFileReceiver<E, R>(
       return true;
     }
     const frame = yield* Effect.try({
-      try: () => decodeTeamProtocolV2FileControlFrame(data),
+      try: () => decodeTeamProtocolV2FileControlFrame(data, fileRequestId),
       catch: fileTransferError,
     });
     if (frame.type === "file-open") {

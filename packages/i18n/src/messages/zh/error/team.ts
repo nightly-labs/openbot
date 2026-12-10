@@ -199,6 +199,7 @@ export const messages = {
   "error.team.signInRelayUsed": "该登录已发送过。",
   "error.team.signInRelayMismatch": "该地址不属于本次登录。",
   "error.team.signInRelayLinkUnknown": "该服务器上没有任何助手展示过该登录链接。",
+  "error.team.hostSharedInstructionsUnsupported": "此连接不支持“关于我”和规则。",
   "error.team.hostPersonalityUnsupported": "此连接不支持服务器个性。",
   "error.team.agentWaitsUnsupported": "此连接不支持未关闭的等待。",
   "error.team.pendingApprovalUnsupported": "此连接不支持读取完整的批准请求。",
