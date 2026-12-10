@@ -357,8 +357,7 @@ export class ContextCompaction {
     if (status === "completed" && previous?.status === "running")
       this.#durations.set(threadId, Math.max(1, Date.now() - startedAt));
     if (status !== "running") this.#finishReport(threadId, compaction, display.usage?.windowTokens ?? null);
-    if (status === "completed" && this.#unknownAfterCompaction.has(threadId)) display.usage = null;
-    if (status !== "running") this.#unknownAfterCompaction.delete(threadId);
+    if (status !== "running" && this.#unknownAfterCompaction.delete(threadId)) display.usage = null;
     this.#display.set(threadId, display);
     this.#emitChanged();
     if (status === "completed") this.#compacted(threadId);

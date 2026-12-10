@@ -17,9 +17,10 @@ export function contextUsageView(state: AgentContextState | undefined): ContextU
   if (!state) return undefined;
   const { usage, compaction } = state;
   if (!usage)
-    return compaction?.status === "failed"
-      ? undefined
-      : {
+    return compaction === null ||
+      compaction.status === "running" ||
+      (compaction.status === "completed" && compaction.beforeTokens !== undefined)
+      ? {
           usedTokens: 0,
           windowTokens: 0,
           autoCompactAt: null,
@@ -29,7 +30,8 @@ export function contextUsageView(state: AgentContextState | undefined): ContextU
           compacting: compaction?.status === "running",
           lastCompaction: null,
           categories: [],
-        };
+        }
+      : undefined;
   return {
     usedTokens: usage.usedTokens,
     windowTokens: usage.windowTokens,
