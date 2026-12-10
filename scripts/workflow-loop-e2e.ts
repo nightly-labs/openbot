@@ -247,12 +247,8 @@ try {
   step = await waiting(workflows, from.id);
   const answer = (await runCauseEffect(workflows.run(from.id))).steps.find((each) => each.id === checked.id)?.output;
   check(
-    "its loop goes back to the node before it, with the loop's answer",
-    step.nodeId === "review" &&
-      step.attempt === 2 &&
-      answer !== undefined &&
-      answer !== null &&
-      (inputOf(step) ?? "").includes(answer.trim()),
+    "its loop goes back to the node before it, with only the loop's answer",
+    step.nodeId === "review" && step.attempt === 2 && answer !== undefined && inputOf(step) === answer?.trim(),
     { step, answer, input: inputOf(step) },
   );
   await runCauseEffect(workflows.stopRun(from.id));

@@ -3,7 +3,12 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { WorkflowGraph, WorkflowStep } from "@openbot/contracts/ipc";
+import {
+  type WorkflowGraph,
+  type WorkflowStep,
+  workflowLoopEdges,
+  workflowReadsApproval,
+} from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -296,6 +301,21 @@ try {
     report.outputs,
   );
   await runCauseEffect(workflows.stopRun(waitingRun.id));
+  const loopBack: WorkflowGraph = {
+    ...GATE_GRAPH,
+    nodes: [...GATE_GRAPH.nodes, { id: "draft", kind: "prompt", at: { x: 150, y: 200 }, fields: { text: "Draft" } }],
+    edges: [
+      { id: "start>draft", from: "start", to: "draft", type: "text" },
+      { id: "draft>gate", from: "draft", to: "gate", type: "text" },
+      { id: "gate>send", from: "gate", to: "send", type: "text" },
+      { id: "send>draft", from: "send", to: "draft", type: "text" },
+    ],
+  };
+  check(
+    "a step before the approval in a loop still runs alone; the step after it does not",
+    !workflowReadsApproval(loopBack, "draft") && workflowReadsApproval(loopBack, "send"),
+    [...workflowLoopEdges(loopBack.nodes, loopBack.edges)],
+  );
 
   report.passed = true;
 } catch (error) {

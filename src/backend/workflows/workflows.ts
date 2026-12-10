@@ -57,6 +57,7 @@ import {
   workflowMediaKind,
   workflowMediaModel,
   workflowMediaSpecs,
+  workflowReadsApproval,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isOneOf } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
@@ -191,7 +192,6 @@ import {
   mediaVoice,
   modelStepPrompt,
   nextActions,
-  readsApproval,
   runScope,
   soloInputs,
   stepRecord,
@@ -2173,7 +2173,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
               if (!node) return yield* refuse("missing", sourceText("error.workflow.nodeMissing"));
               if (unsupportedNode(node)) return yield* refuse("refused", sourceText("error.workflow.nodeUnsupported"));
               if (node.kind === "approval") return yield* refuse("refused", sourceText("error.workflow.approvalAlone"));
-              if (readsApproval(detail.graph, node.id))
+              if (workflowReadsApproval(detail.graph, node.id))
                 return yield* refuse("refused", sourceText("error.workflow.afterApproval"));
               const settled = runs.latestSettled(input.workflowId);
               const sourceIds = [
@@ -2282,7 +2282,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                 return yield* retryInNewRun(detail, currentNode, run, input.requestId);
               const node = currentNode ? withRunAnswerSpec(currentNode, ranNode) : ranNode;
               if (!node) return yield* refuse("missing", sourceText("error.workflow.nodeMissing"));
-              if (!run && readsApproval(current, node.id))
+              if (!run && workflowReadsApproval(current, node.id))
                 return yield* refuse("refused", sourceText("error.workflow.afterApproval"));
               if (run && runs.reopenRun(run.id, now())) changed(run.workflowId);
               const graph = run?.graph ?? current;
