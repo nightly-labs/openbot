@@ -550,7 +550,7 @@ try {
   );
   check(
     "the cache keeps no readable repository name, account name or token",
-    stored.length > 0 && stored.every((entry) => !/repo-|org\d|ghu_|ghs_|push|W\//.test(entry)),
+    stored.length > 0 && stored.every((entry) => /^[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]+$/.test(entry)),
     { entries: stored.length },
   );
   fake.etagByPath = true;
