@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "7ad56fa63c9850bac7797e6d5093d0538a3a06f6d1e77794214680af7934ff65",
+  catalogSha256: "25a21ec01cfd4d653e9c1e9af6a4c60f2d141b3f35ae5c657f41b8460fc73193",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -319,6 +319,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "7a0d7ffb21a2bffd98f2b8e08e7dd9e778ee5054a96cfd69d791d77233aafd12",
+    },
+    {
+      slug: "postzen",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "630a373bd1379d7d6483f366099fe182e2f4b05d6eb4ecb57c00f1448680e02d",
     },
     {
       slug: "trypost",
@@ -3626,6 +3632,58 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://postiz.com",
     privacyPolicyUrl: "https://postiz.com/privacy",
     termsUrl: "https://postiz.com/terms",
+    skills: [],
+  },
+  postzen: {
+    slug: "postzen",
+    name: "PostZen",
+    tagline: "Social media posting and inbox",
+    description:
+      "PostZen lets agents draft, schedule and publish posts, answer comments and direct messages, and read analytics on Instagram, X, LinkedIn, Facebook, Threads, YouTube, TikTok, Pinterest, Bluesky and Telegram. Sign in to your PostZen account through the browser, or paste an API key. The Free plan works. Agents can publish a post immediately, so review each post before you approve it.",
+    category: "automation",
+    creatorName: "PostZen",
+    iconUrl: "https://www.postzen.dev/brand/postzen-mark.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-accounts", text: "Which social accounts are connected to PostZen?" },
+      { id: "prompt-best", text: "Which of my posts did best this month?" },
+      { id: "prompt-draft", text: "Draft a LinkedIn post about our new release, but do not schedule it." },
+    ],
+    apps: [
+      {
+        id: "app-postzen-mcp",
+        name: "PostZen",
+        description: "Posts, inbox and analytics, over PostZen's MCP server with browser sign-in or an API key.",
+        iconUrl: "https://www.postzen.dev/brand/postzen-mark.png",
+        server: {
+          name: "postzen",
+          transport: "http",
+          url: "https://mcp.postzen.dev/mcp",
+          auth: [
+            { id: "postzen-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "postzen-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "PostZen › API Keys",
+                },
+              ],
+              docsUrl: "https://docs.postzen.dev/mcp",
+              docsLabel: "Get a key",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://www.postzen.dev",
+    privacyPolicyUrl: "https://www.postzen.dev/privacy",
+    termsUrl: "https://www.postzen.dev/terms",
     skills: [],
   },
   trypost: {
