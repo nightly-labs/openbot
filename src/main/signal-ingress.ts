@@ -1062,6 +1062,10 @@ export class SignalIngress implements MessagingIngress {
           botId: message.botId,
           body: Buffer.from(message.bodyBase64, "base64"),
           linked: message.linked === true,
+          ...(message.business === true ? { business: true as const } : {}),
+          ...(typeof message.businessConnectionId === "string"
+            ? { businessConnectionId: message.businessConnectionId }
+            : {}),
           queued,
         }).pipe(Effect.catch(() => Effect.void));
       return;

@@ -14,6 +14,8 @@ import type { MessagingAnswerFile } from "./messaging-threads";
 export interface MessageTarget {
   platformChannelId: string;
   replyThreadId: string | null;
+  /** Telegram Business Chat Automation connection id (secretary outbound). */
+  businessConnectionId?: string | null;
 }
 
 export interface MessagingPlace {
@@ -222,7 +224,14 @@ export interface MessagingTransport {
 export type IngressDelivery = (
   | { platform: "slack"; kind: "events" | "interactivity"; retryNum: number | null; body: Uint8Array }
   | { platform: "discord"; delivery: DiscordDelivery }
-  | { platform: "telegram"; botId: string; body: Uint8Array; linked: boolean }
+  | {
+      platform: "telegram";
+      botId: string;
+      body: Uint8Array;
+      linked: boolean;
+      business?: boolean;
+      businessConnectionId?: string;
+    }
 ) & {
   queued?: boolean;
 };

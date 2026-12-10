@@ -1682,6 +1682,53 @@ export class SignalService {
     return this.#acceptRateKey(`telegram-${key}`, Date.now());
   }
 
+  #telegramBotHome(botId: string): AuthenticatedPeer | undefined {
+    const prefix = `${botId}:`;
+    for (const [route, socketId] of this.#telegramChats) {
+      if (!route.startsWith(prefix)) continue;
+      const peer = this.#peers.get(socketId);
+      if (peer) return peer;
+    }
+    return undefined;
+  }
+
+  deliverTelegramBusiness(
+    botId: string,
+    chatId: string,
+    body: Uint8Array,
+    businessConnectionId: string | null,
+    wakes = true,
+  ): boolean {
+    const route = telegramRouteKey(botId, chatId);
+    let socketId = this.#telegramChats.get(route);
+    let ingress = socketId ? this.#peers.get(socketId) : undefined;
+    if (!ingress) {
+      ingress = this.#telegramBotHome(botId);
+      socketId = ingress?.socket.id;
+      if (ingress && socketId) {
+        this.#telegramChats.set(route, socketId);
+        if (!ingress.telegramChats.includes(route)) ingress.telegramChats.push(route);
+      }
+    }
+    const frame: TelegramDeliveryMessage = {
+      type: "telegram-delivery",
+      version: 1,
+      botId,
+      chatId,
+      bodyBase64: Buffer.from(body).toString("base64"),
+      business: true,
+      ...(businessConnectionId ? { businessConnectionId } : {}),
+    };
+    if (!ingress) {
+      this.#metrics.telegramDeliveriesUnrouted += 1;
+      this.#fork(this.#keep({ platform: "telegram", botId, chatId }, route, wakes, frame, null));
+      return false;
+    }
+    this.#metrics.telegramDeliveries += 1;
+    this.#send(ingress.socket, frame);
+    return true;
+  }
+
   deliverTelegram(
     botId: string,
     chatId: string,
@@ -1866,7 +1913,18 @@ export class SignalService {
       const callback = this.#telegramCallbacks.get(telegramRouteKey(call.botId, call.params.callback_query_id));
       return Boolean(callback && callback.socketId === peer.socket.id && callback.expiresAt > Date.now());
     }
-    return this.#telegramChats.get(telegramRouteKey(call.botId, String(call.params.chat_id))) === peer.socket.id;
+    const chatId = "chat_id" in call.params && call.params.chat_id !== undefined ? String(call.params.chat_id) : null;
+    if (chatId && this.#telegramChats.get(telegramRouteKey(call.botId, chatId)) === peer.socket.id) return true;
+    // Business replies: host may send with business_connection_id to a peer chat it archives.
+    if (
+      (call.method === "sendMessage" || call.method === "sendDocument") &&
+      "business_connection_id" in call.params &&
+      typeof call.params.business_connection_id === "string" &&
+      call.params.business_connection_id.length > 0
+    ) {
+      return peer.telegramChats.some((route) => route.startsWith(`${call.botId}:`));
+    }
+    return false;
   }
 
   readonly #startTelegramCall = Effect.fn("Signal.startTelegramCall")((peer: AuthenticatedPeer, call: TelegramCall) =>

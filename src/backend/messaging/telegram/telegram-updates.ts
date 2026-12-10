@@ -147,17 +147,22 @@ function messageEvent(
     ...(files.length ? { files } : {}),
   });
   const inChain = reply !== null || message.message_thread_id !== undefined;
-  if (!isDirect && !mentioned && !replyToBot && !inChain) return null;
+  const secretarySummon = textHasGroupSummon(rawText);
+  if (!isDirect && !mentioned && !replyToBot && !inChain && !secretarySummon) return null;
   return {
     type: "message",
     message: {
       dedupKey: `${chatId}:${messageId}`,
       platformChannelId: chatId,
       threadKey,
-      target: { platformChannelId: chatId, replyThreadId: `${threadKey}:${messageId}` },
+      target: {
+        platformChannelId: chatId,
+        replyThreadId: `${threadKey}:${messageId}`,
+        ...(state.businessConnectionId ? { businessConnectionId: state.businessConnectionId } : {}),
+      },
       platformMessageId: String(messageId),
       isDirect,
-      requiresLink: !isDirect && !mentioned && !replyToBot,
+      requiresLink: !isDirect && !mentioned && !replyToBot && !secretarySummon,
       authorId,
       text,
       mentionedUserIds: [],
@@ -165,6 +170,19 @@ function messageEvent(
       replyTo,
     },
   };
+}
+
+function textHasGroupSummon(text: string): boolean {
+  const words = (process.env.OPENBOT_SECRETARY_TRIGGER_WORDS ?? "")
+    .split(",")
+    .map((word) => word.trim())
+    .filter(Boolean);
+  if (words.length === 0) return false;
+  for (const word of words) {
+    const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (new RegExp(`(?<!\\p{L})${escaped}(?!\\p{L})`, "iu").test(text)) return true;
+  }
+  return false;
 }
 
 function callbackEvent(query: DynamicRecord, chatId: string, state: TelegramChatState): TelegramUpdateEvent | null {

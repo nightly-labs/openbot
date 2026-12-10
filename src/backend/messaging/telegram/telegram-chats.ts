@@ -22,6 +22,8 @@ export interface TelegramArchive {
 export class TelegramChatState {
   title: string;
   botUsername: string;
+  businessConnectionId: string | null = null;
+  readonly secretaryOutboundIds = new Set<number>();
   readonly #names = new Map<string, string>();
   readonly #threads = new Map<number, string>();
   readonly #recent: ThreadedEntry[] = [];
@@ -30,6 +32,14 @@ export class TelegramChatState {
   constructor(title: string, botUsername: string) {
     this.title = title;
     this.botUsername = botUsername;
+  }
+
+  rememberSecretaryOutbound(messageId: number): void {
+    this.secretaryOutboundIds.add(messageId);
+    if (this.secretaryOutboundIds.size > 500) {
+      const oldest = this.secretaryOutboundIds.values().next().value;
+      if (oldest !== undefined) this.secretaryOutboundIds.delete(oldest);
+    }
   }
 
   name(userId: string): string | null {

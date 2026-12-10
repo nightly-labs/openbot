@@ -55,6 +55,7 @@ interface TelegramCredentials {
   chatId: string;
   botUsername?: string;
   chatTitle?: string;
+  businessConnectionId?: string;
 }
 
 class TelegramAdapter implements MessagingAdapter {
@@ -105,6 +106,11 @@ class TelegramAdapter implements MessagingAdapter {
       chat_id: this.#chatNumber(target),
       ...this.#content(body),
       ...telegramPlacement(target),
+      ...(target.businessConnectionId
+        ? { business_connection_id: target.businessConnectionId }
+        : this.#state.businessConnectionId
+          ? { business_connection_id: this.#state.businessConnectionId }
+          : {}),
     });
     return yield* this.#posted(target, result.messageId);
   });
@@ -339,13 +345,17 @@ class TelegramAdapter implements MessagingAdapter {
     target: MessageTarget,
     text: { text: string; html: boolean },
   ) {
+    const businessConnectionId = target.businessConnectionId ?? this.#state.businessConnectionId;
     const result = yield* this.#call("sendMessage", {
       chat_id: this.#chatNumber(target),
       text: text.text,
       ...(text.html ? { parse_mode: "HTML" as const } : {}),
       link_preview_options: { is_disabled: true },
       ...telegramPlacement(target),
+      ...(businessConnectionId ? { business_connection_id: businessConnectionId } : {}),
     });
+    if (typeof result.messageId === "number" && businessConnectionId)
+      this.#state.rememberSecretaryOutbound(result.messageId);
     return yield* this.#posted(target, result.messageId);
   });
 
@@ -406,11 +416,20 @@ export interface TelegramDriverOptions {
   history?: MessagingHistoryStore;
 }
 
+const telegramChats = new TelegramChats();
+
+/** Shared chat state for Business secretary summon / outbound tracking. */
+export function telegramChatState(botId: string, chatId: string, title = "", botUsername = ""): TelegramChatState {
+  return telegramChats.get(botId, chatId, title, botUsername);
+}
+
 export function telegramDriver(options: TelegramDriverOptions = {}): MessagingDriver {
-  const chats = new TelegramChats();
   const state = (credentials: Record<string, string>) => {
     const values = telegramCredentials(credentials);
-    return { values, state: chats.get(values.botId, values.chatId, values.chatTitle ?? "", values.botUsername ?? "") };
+    return {
+      values,
+      state: telegramChats.get(values.botId, values.chatId, values.chatTitle ?? "", values.botUsername ?? ""),
+    };
   };
   return {
     platform: "telegram",
@@ -418,6 +437,7 @@ export function telegramDriver(options: TelegramDriverOptions = {}): MessagingDr
     createAdapter(credentials, driverOptions) {
       if (!options.ingress) throw new Error(sourceText("error.messaging.telegramUnsupported"));
       const chat = state(credentials);
+      if (chat.values.businessConnectionId) chat.state.businessConnectionId = chat.values.businessConnectionId;
       if (options.history)
         chat.state.attach({
           connectionId: driverOptions.connectionId,
@@ -429,6 +449,7 @@ export function telegramDriver(options: TelegramDriverOptions = {}): MessagingDr
     createTransport(credentials, identity) {
       if (!options.ingress) throw new Error(sourceText("error.messaging.telegramUnsupported"));
       const chat = state(credentials);
+      if (chat.values.businessConnectionId) chat.state.businessConnectionId = chat.values.businessConnectionId;
       return new TelegramTransport({
         identity,
         ingress: options.ingress,
@@ -445,5 +466,6 @@ function telegramCredentials(values: Record<string, string>): TelegramCredential
     chatId: values.chatId ?? "",
     ...(values.botUsername ? { botUsername: values.botUsername } : {}),
     ...(values.chatTitle ? { chatTitle: values.chatTitle } : {}),
+    ...(values.businessConnectionId ? { businessConnectionId: values.businessConnectionId } : {}),
   };
 }

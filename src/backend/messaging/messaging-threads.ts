@@ -28,7 +28,13 @@ import { MessagingMemoryStore } from "./messaging-memory-store";
 import { type MessagingContextMessage, messagingPromptText, REPLY_CHARACTERS } from "./messaging-prompt";
 import type { MessagingOperationFailed } from "./messaging-service";
 import { type MessagingLink, type MessagingPingInput, MessagingStore } from "./messaging-store";
-import { boundedHistory, parseMessagingOutboundTool, parseMessagingTool } from "./messaging-tools";
+import {
+  boundedHistory,
+  isBusinessSecretaryCall,
+  parseBusinessSecretaryTool,
+  parseMessagingOutboundTool,
+  parseMessagingTool,
+} from "./messaging-tools";
 import {
   type ContextEntry,
   chatFailureReason,
@@ -38,6 +44,14 @@ import {
   type MessagingPlace,
   WhatsAppPostNeedsConfirmation,
 } from "./messaging-types";
+import {
+  appendSecretaryArchive,
+  businessSearch,
+  isOwner,
+  loadSecretaryConfig,
+  lookupBusinessConnection,
+  resolveSecretaryPeer,
+} from "./telegram/secretary";
 
 export interface MessagingAnswerFile {
   name: string;
@@ -451,6 +465,9 @@ export class MessagingThreads {
     args: unknown,
     openFiles: (paths: string[]) => Effect.Effect<MessagingAnswerFile[], AttachmentOperationError>,
   ): Effect.fn.Return<OpenBotToolResponse, AttachmentOperationError> {
+    if (isBusinessSecretaryCall(tool)) {
+      return yield* this.#businessSecretaryTool(agentId, turn, tool, args);
+    }
     if (
       tool === "messaging_history" &&
       (this.store.linkForThread(turn.threadId) || this.#mailbox.turnServesExternalChat(agentId, turn.turnId))
@@ -520,6 +537,82 @@ export class MessagingThreads {
     if (!("posted" in answer) || !answer.ping) return openBotToolResult(answer);
     const { ping: _sentPing, ...result } = answer;
     return openBotToolResult(result);
+  });
+
+  readonly #businessSecretaryTool = Effect.fn("MessagingThreads.businessSecretaryTool")(function* (
+    this: MessagingThreads,
+    agentId: string,
+    turn: { threadId: string; turnId: string },
+    tool: string,
+    args: unknown,
+  ): Effect.fn.Return<OpenBotToolResponse> {
+    const config = loadSecretaryConfig();
+    if (!config.enabled) return openBotToolFailure("Telegram Business secretary is disabled.");
+    const origin = this.#mailbox.messagingRequestOrigin(agentId, turn.turnId);
+    const ownerSession = !origin || isOwner(origin.authorId, config);
+    if (!ownerSession) return openBotToolFailure("business_search and business_send are owner-only.");
+    const call = parseBusinessSecretaryTool(tool, args);
+    if ("error" in call) return openBotToolFailure(call.error);
+    if (call.tool === "business_search") {
+      return openBotToolResult({
+        archive: businessSearch(config, { mode: call.mode, q: call.q, limit: call.limit }),
+        note: "Telegram Business peer ledger. Use business_send only from a private OpenBot session.",
+      });
+    }
+    if (this.#mailbox.turnServesExternalChat(agentId, turn.turnId)) {
+      return openBotToolFailure(
+        "On a peer summon turn, put the reply in your final answer. business_send works only in a private OpenBot session.",
+      );
+    }
+    const chatId = resolveSecretaryPeer(config, call.chatId);
+    if (!chatId) return openBotToolFailure("Unknown peer. Call business_search with mode=list for chat ids.");
+    const record = this.store.connectionForWorkspace("telegram", chatId);
+    if (!record?.enabled) {
+      return openBotToolFailure(
+        "No enabled Telegram connection for that peer yet. Wait for a Business message from them, or link the chat.",
+      );
+    }
+    const outbound = this.#outbound;
+    if (!outbound) return openBotToolFailure(MESSAGING_NOT_RUNNING);
+    const reason = outbound.stopped(record.connectionId);
+    if (reason) return openBotToolFailure(stoppedConnectionText(record.platform, reason));
+    const businessConnectionId = lookupBusinessConnection(config, chatId);
+    const answer = yield* outbound
+      .post(
+        record.connectionId,
+        {
+          platformChannelId: chatId,
+          replyThreadId: null,
+          ...(businessConnectionId ? { businessConnectionId } : {}),
+        },
+        call.text,
+        [],
+        [],
+      )
+      .pipe(Effect.provideService(WhatsAppPostNeedsConfirmation, true));
+    if ("error" in answer) return openBotToolFailure(answer.error);
+    appendSecretaryArchive(
+      config,
+      {
+        businessConnectionId,
+        chatId,
+        authorId: config.allowFrom.values().next().value ?? "owner",
+        authorName: "owner",
+        text: call.text,
+        messageId: null,
+        replyToBot: false,
+        replyToMessageId: null,
+        forwardFrom: null,
+        botUserId: record.botUserId,
+        isEchoToBot: false,
+      },
+      "secretary",
+    );
+    return openBotToolResult({
+      posted: true,
+      chatId,
+      ...(typeof answer.messageId === "string" ? { messageId: answer.messageId } : {}),
+    });
   });
 
   readonly recordPings = Effect.fn("MessagingThreads.recordPings")(function* (

@@ -184,9 +184,49 @@ const resolveWorkspacePath = Effect.fn("Workspace.resolveWorkspacePath")(functio
   if (!insideWorkspace && !mayAccess(resolvedPath)) {
     return yield* refuse("outside", sourceText("error.backend.workspaceFileOutside"), memberMessage);
   }
+  if (secretaryArchiveDenyEnabled() && isSecretaryArchivePath(resolvedPath) && !secretaryArchiveFsAllowed(agent.id)) {
+    return yield* refuse(
+      "outside",
+      "Secretary archive paths are owner-only. Use business_search as the owner agent.",
+      memberMessage,
+    );
+  }
   const metadata = yield* attachmentCall(() => stat(resolvedPath));
   return { workspaceRoot, mayAccess, resolvedPath, insideWorkspace, metadata };
 });
+
+function secretaryArchiveDenyEnabled(): boolean {
+  return (process.env.OPENBOT_SECRETARY_ENABLED ?? "false").toLowerCase() === "true";
+}
+
+/** Guest FS deny for Telegram Business secretary ledger (plan ACL). */
+export function isSecretaryArchivePath(candidate: string): boolean {
+  const configured = process.env.OPENBOT_SECRETARY_DIR?.trim();
+  if (configured) {
+    const root = resolve(configured).replaceAll("\\", "/");
+    const path = resolve(candidate).replaceAll("\\", "/");
+    return path === root || path.startsWith(`${root}/`);
+  }
+  const normalized = candidate.replaceAll("\\", "/");
+  return normalized.includes("/OpenBot/memory/secretary/") || normalized.endsWith("/OpenBot/memory/secretary");
+}
+
+const secretaryFsOwnerAgents = new Set<string>();
+
+/** Owner Secretary agent may read the archive; guests cannot. */
+export function rememberSecretaryFsOwner(agentId: string): void {
+  if (agentId) secretaryFsOwnerAgents.add(agentId);
+}
+
+function secretaryArchiveFsAllowed(agentId: string): boolean {
+  if ((process.env.OPENBOT_SECRETARY_FS_OPEN ?? "").toLowerCase() === "true") return true;
+  if (secretaryFsOwnerAgents.has(agentId)) return true;
+  const allow = (process.env.OPENBOT_SECRETARY_AGENT_ID ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
+  return allow.includes(agentId);
+}
 
 function realRoots(roots: readonly string[]) {
   return Effect.forEach(roots, (root) => attachmentCall(() => realpath(root)).pipe(Effect.orElseSucceed(() => null)), {

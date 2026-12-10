@@ -101,6 +101,7 @@ const telegramCallParamsSchemas = {
     reply_parameters: telegramReplyParametersSchema.optional(),
     reply_markup: telegramKeyboardSchema.optional(),
     link_preview_options: telegramLinkPreviewSchema.optional(),
+    business_connection_id: z.string().min(1).max(128).optional(),
   }),
   editMessageText: z.strictObject({
     chat_id: telegramChatIdSchema,
@@ -128,6 +129,7 @@ const telegramCallParamsSchemas = {
     file_name: z.string().min(1).max(255),
     message_thread_id: telegramMessageIdSchema.optional(),
     reply_parameters: telegramReplyParametersSchema.optional(),
+    business_connection_id: z.string().min(1).max(128).optional(),
   }),
 } satisfies { [Method in TelegramCallMethod]: z.ZodType<TelegramCallParams[Method]> };
 const telegramCall = <Method extends TelegramCallMethod>(method: Method) =>

@@ -68,6 +68,7 @@ export interface TelegramCallParams {
     reply_parameters?: TelegramReplyParameters;
     reply_markup?: TelegramInlineKeyboard;
     link_preview_options?: { is_disabled: true };
+    business_connection_id?: string;
   };
   editMessageText: {
     chat_id: number;
@@ -91,6 +92,7 @@ export interface TelegramCallParams {
     file_name: string;
     message_thread_id?: number;
     reply_parameters?: TelegramReplyParameters;
+    business_connection_id?: string;
   };
 }
 

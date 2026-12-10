@@ -42,8 +42,10 @@ export class TelegramTransport implements MessagingTransport {
 
   start(sink: TransportSink): void {
     this.#sink = sink;
+    // Business Chat Automation peers are not Marketplace-linked on Signal; they still run.
+    if (this.#state.businessConnectionId) this.#linked = true;
     this.#unsubscribeRoutes ??= this.#ingress.onLinkedRoutes("telegram", (ids) => {
-      this.#linked = ids === null || ids.has(this.#chatId);
+      this.#linked = this.#state.businessConnectionId ? true : ids === null || ids.has(this.#chatId);
       this.#report(this.#ingress.state());
     });
     this.#release ??= this.#ingress.acquire("telegram");
