@@ -1789,7 +1789,8 @@ still uses the sandbox. The downtime is the export, the copy, the import and the
    (`/srv/vaults`) or two in `/var` (`/var/lib/syncthing`), that has a file of `user` outside the paths
    above, `/usr`, `/tmp`, `/var/log`, `/var/cache`, `/var/crash`, `/var/lib/docker` and
    `/var/lib/containerd`, also on another mount. The two Docker folders hold images and containers,
-   which the move does not copy (see below).
+   which the move does not copy (see below). `/etc/ascii` is of the boat desktop, not of the
+   customer: boat writes its identity keys there as `user` (seen on 2026-12-10). The move does not copy it.
    `leaseweb-pool.ts move` then stops before the downtime, and the server stays on boat. It also stops
    when the search fails. With `--folders=<folder>,...`, the move copies these folders too: `export`
    archives them, and `import` makes each one as a new folder of `user` and restores it as `user`, as it
@@ -1818,7 +1819,13 @@ still uses the sandbox. The downtime is the export, the copy, the import and the
    has an AppArmor profile for `/usr/bin/rootlesskit`, and `user` has a `/etc/subuid` range. Pull each
    image by the digest of the sandbox and tag it again. Make each volume and extract its archive with
    `tar --numeric-owner -xpf` in a container. Then start the projects of the customer, for example
-   with `docker compose up -d`. The containers connect through a process of `user`, so the egress rules
+   with `docker compose up -d`. Rootless Docker maps container UID 0 to `user` and container UID `n` to
+   the start of the `/etc/subuid` range of `user` plus `n - 1`: 100999 for UID 1000 with the range
+   100000. A container that runs as another user, for example `www-data` (UID 1000), then cannot read a
+   bind mount of files of `user` with mode 700 or 600, and it stops with "Permission denied". Give that
+   UID access with ACLs, for example `setfacl -R -m u:100999:rwX,d:u:100999:rwX,d:u:1000:rwX <project>`
+   (done on 2026-12-10). This does not change the files or the compose files of the customer.
+   The containers connect through a process of `user`, so the egress rules
    also apply to them: they cannot connect to the router or to the metadata address.
    It refuses, before it changes anything, a sandbox whose stop at boat is failing
    (`stop.status: "failing"`): each new try of boat stops OpenBot, and a try during the downtime looks
