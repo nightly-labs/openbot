@@ -99,6 +99,7 @@ import {
   earlierPlanOf,
   type FinishCheckMode,
   leavesWorkUndone,
+  type PlanCheckOutcome,
   type PlanContinuation,
   type TurnPlanMark,
   waitsForUser,
@@ -409,6 +410,19 @@ function keepBounded<V>(map: Map<string, V>, key: string, value: V): void {
     if (map.size <= TURN_TIMING_LIMIT) break;
     map.delete(oldest);
   }
+}
+
+type FinishCheckOutcome =
+  | { kind: "verdict"; gap: string | null; needsUser: boolean }
+  | { kind: "aborted" }
+  | { kind: "unavailable" };
+
+const CHECK_ABORTED: FinishCheckOutcome = { kind: "aborted" };
+const CHECK_UNAVAILABLE: FinishCheckOutcome = { kind: "unavailable" };
+
+function planCheckOutcome(checked: FinishCheckOutcome): PlanCheckOutcome {
+  if (checked.kind === "aborted") return "aborted";
+  return checked.kind === "verdict" && checked.needsUser ? "pause" : "continue";
 }
 
 interface HeldNoAnswerNotice {
@@ -1124,16 +1138,16 @@ export class TurnLifecycle {
     earlierGaps: readonly string[],
     awaitsTeammate: boolean,
     origin: DeliveryContext | null,
-  ): Effect.Effect<string | null> {
+  ): Effect.Effect<FinishCheckOutcome> {
     const check = this.#hooks.checkFinish;
-    if (!check) return Effect.succeed(null);
+    if (!check) return Effect.succeed(CHECK_UNAVAILABLE);
     const redact = (text: string) => redactText(this.#hooks.redactMcp(text));
     const texts = (contexts: readonly DeliveryContext[]) =>
       contexts.map(({ delivery }) => redact(delivery.text)).filter((text) => text.trim().length > 0);
     const originRequest = origin ? texts([origin]) : [];
     const linked = originRequest.length > 0;
     const request = linked ? originRequest : texts(deliveries);
-    if (request.length === 0) return Effect.succeed(null);
+    if (request.length === 0) return Effect.succeed(CHECK_UNAVAILABLE);
     const requestFromUser = (linked && origin ? [origin] : deliveries).every(
       ({ delivery }) => delivery.sender.kind === "user",
     );
@@ -1217,20 +1231,22 @@ export class TurnLifecycle {
       ),
       aborted,
     ).pipe(
-      Effect.map((result) => {
-        if (result === null || !mayContinue()) return null;
+      Effect.map((result): FinishCheckOutcome => {
+        if (!mayContinue()) return CHECK_ABORTED;
+        if (result === null) return CHECK_UNAVAILABLE;
         const gap = finishCheckGap(result);
-        if (gap === null || !userTurn || !namesRoutineOnlyTool(gap)) return gap;
+        const needsUser = result.verdict === "user" || result.verdict === "blocked";
+        if (gap === null || !userTurn || !namesRoutineOnlyTool(gap)) return { kind: "verdict", gap, needsUser };
         logger.info("A finish check asked for a routine-only tool in a user's request, so the request ends.", {
           agentId,
           turnId,
         });
-        return null;
+        return { kind: "verdict", gap: null, needsUser };
       }),
       Effect.catchCause((cause) =>
         Effect.sync(() => {
           logger.warn("The finish check of a turn failed.", { error: Cause.squash(cause) });
-          return null;
+          return CHECK_UNAVAILABLE;
         }),
       ),
     );
@@ -3702,6 +3718,8 @@ export class TurnLifecycle {
               earlierPlan: earlierPlanOf(snapshot.messages, turnId),
               answer: latestAssistant?.text,
               finishCheck,
+              planCheck:
+                continueMode === "allowed" && checkedAnswer !== undefined && this.#hooks.checkFinish !== undefined,
               nextStep: !awaitsEarlierRequest,
               origin: origin?.delivery.id,
               worked: toolSteps.length > 0,
@@ -3709,7 +3727,7 @@ export class TurnLifecycle {
                 step.endedAt === null ? null : (toolOutcomes.get(step.id)?.evidence ?? null),
               ),
             });
-      const gap =
+      const checked =
         proposed?.kind === "check" && checkedAnswer !== undefined
           ? yield* this.#checkFinish(
               agentId,
@@ -3726,13 +3744,16 @@ export class TurnLifecycle {
               awaitsEarlierRequest,
               origin,
             )
-          : null;
+          : CHECK_UNAVAILABLE;
+      const gap = checked.kind === "verdict" ? checked.gap : null;
       const considered =
         proposed?.kind !== "check"
           ? proposed
-          : gap === null
-            ? null
-            : this.#planContinuation.afterFinishCheck(agentId, laneTaskId, gap);
+          : proposed.openPlan
+            ? this.#planContinuation.afterPlanCheck(agentId, laneTaskId, planCheckOutcome(checked))
+            : gap === null
+              ? null
+              : this.#planContinuation.afterFinishCheck(agentId, laneTaskId, gap);
       const continuation =
         compactionContinuation ??
         (considered && considered.kind !== "stopped" && considered.kind !== "limitReached" ? considered : null);

@@ -25,7 +25,10 @@ export interface FinishCheckPending {
   kind: "check";
   continuations: number;
   earlierGaps: readonly string[];
+  openPlan?: true;
 }
+
+export type PlanCheckOutcome = "continue" | "pause" | "aborted";
 
 const STOPPED = { kind: "stopped" } as const;
 
@@ -244,7 +247,7 @@ interface ContinuationCount {
 interface Chain {
   deliveryIds: ReadonlySet<string>;
   count: number;
-  kind: ContinuationKind;
+  kind: ContinuationKind | "planCheck";
   shown: ContinuationCount;
   idleTurns: number;
   answer: string;
@@ -311,6 +314,7 @@ export class PlanContinuation {
     earlierPlan: ConversationPlan | null;
     answer: string | undefined;
     finishCheck?: FinishCheckMode;
+    planCheck?: boolean;
     nextStep?: boolean;
     origin?: string | undefined;
     worked: boolean;
@@ -382,6 +386,30 @@ export class PlanContinuation {
     let kind: ContinuationKind;
     if (open.length > 0 && mode !== "only") {
       if (chained && previous.kind !== "nextStep" && previous.kind !== "finishCheck" && !progressed) return STOPPED;
+      if (
+        input.planCheck === true &&
+        answer.length > 0 &&
+        !stoppedBeforeNextStep(input.answer) &&
+        !leavesWorkUndone(input.answer)
+      ) {
+        this.#keep(key, {
+          deliveryIds: new Set(input.deliveryIds),
+          count,
+          kind: "planCheck",
+          shown: this.#shown(count, 0),
+          idleTurns,
+          answer,
+          gap: null,
+          earlierGaps,
+          failureContinued: chained ? previous.failureContinued : false,
+          plan,
+          openSteps: openSignature,
+          earlierSteps,
+          evidence,
+          origin: input.origin,
+        });
+        return { kind: "check", continuations: count, earlierGaps, openPlan: true };
+      }
       kind = "plan";
     } else if (mode !== "only" && input.nextStep !== false && mayRepeat && stoppedBeforeNextStep(input.answer))
       kind = "nextStep";
@@ -460,9 +488,25 @@ export class PlanContinuation {
     return { kind: "finishCheck", ...shown };
   }
 
+  afterPlanCheck(
+    agentId: string,
+    taskId: string | null,
+    outcome: PlanCheckOutcome,
+  ): ({ kind: ContinuationKind } & ContinuationCount) | typeof STOPPED | null {
+    const key = laneKey(agentId, taskId);
+    const chain = this.#chains.get(key);
+    if (chain?.kind !== "planCheck" || outcome !== "continue") {
+      this.#chains.delete(key);
+      return chain?.kind === "planCheck" && outcome === "pause" ? STOPPED : null;
+    }
+    const shown = this.#shown(chain.count, 0);
+    this.#keep(key, { ...chain, kind: "plan", count: chain.count + 1, shown });
+    return { kind: "plan", ...shown };
+  }
+
   waitsForCheck(agentId: string, taskId: string | null): boolean {
     const chain = this.#chains.get(laneKey(agentId, taskId));
-    return chain?.kind === "finishCheck" && chain.gap === null;
+    return (chain?.kind === "finishCheck" || chain?.kind === "planCheck") && chain.gap === null;
   }
 
   afterFailedCompaction(input: {
