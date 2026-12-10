@@ -2291,6 +2291,23 @@
   ],
   "error.team.vaultResetReadable": ["de", "es", "fr", "it", "ja", "ko", "pl", "pt", "ru", "tr"],
   "error.team.vaultUnsupported": ["de", "es", "fr", "it", "ja", "ko", "pl", "pt", "ru", "tr"],
+  "error.team.voiceSpeechUnsupported": [
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "he",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "ru",
+    "th",
+    "tr",
+    "zh"
+  ],
   "error.team.voiceTranscriptionUnsupported": [
     "ar",
     "de",

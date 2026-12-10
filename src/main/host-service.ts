@@ -171,6 +171,7 @@ interface HostServiceOptions {
   liveVoice?: ForwardedApiOptions["liveVoice"];
   geminiLive?: ForwardedApiOptions["geminiLive"];
   voiceTranscription?: ForwardedApiOptions["voiceTranscription"];
+  voiceSpeech?: ForwardedApiOptions["voiceSpeech"];
   clientBrowser?: ForwardedApiOptions["clientBrowser"];
   hostedSites?: ForwardedApiOptions["hostedSites"];
   events?: ForwardedApiOptions["events"];
@@ -550,6 +551,7 @@ export class HostService extends EventEmitter<HostEvents> {
       ...(options.liveVoice === undefined ? {} : { liveVoice: options.liveVoice }),
       ...(options.geminiLive === undefined ? {} : { geminiLive: options.geminiLive }),
       ...(options.voiceTranscription === undefined ? {} : { voiceTranscription: options.voiceTranscription }),
+      ...(options.voiceSpeech === undefined ? {} : { voiceSpeech: options.voiceSpeech }),
       ...(options.clientBrowser === undefined ? {} : { clientBrowser: options.clientBrowser }),
       ...(options.hostedSites === undefined ? {} : { hostedSites: options.hostedSites }),
       ...(options.events === undefined ? {} : { events: options.events }),
