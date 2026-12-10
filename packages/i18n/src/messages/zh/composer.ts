@@ -108,7 +108,7 @@ export const messages = {
   "composer.voice.limitReached": "录音已在 10 分钟上限处停止，你说的内容已放入消息。",
   "composer.voice.microphoneStopped": "麦克风已停止。你在此之前说的内容已放入消息。",
   "composer.voice.languageNotice":
-    "听写会在英语等 25 种欧洲语言中自动识别语言。如果你说其他语言，或者文字变成了错误的语言，请使用更大的模型（{size}）。文字随后会在你停止后显示。",
+    "听写会在英语等 25 种欧洲语言中自动识别语言。如果你说其他语言，或者文字变成了错误的语言，请选择你的语言。听写随后会使用更大的模型（{size}），文字会在你停止后显示。",
   "composer.voice.languageNotice.action": "我说其他语言",
   "composer.send.saveQueued": "保存排队消息",
   "composer.send.voice": "发送语音消息",

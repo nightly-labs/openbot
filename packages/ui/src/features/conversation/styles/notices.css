@@ -43,14 +43,21 @@
   color: var(--notice-accent);
 }
 
-.composer-notice .ui-button {
+.composer-notice .ui-select {
+  width: auto;
+  flex: none;
+}
+
+.composer-notice .ui-button,
+.composer-notice .ui-select-trigger {
   border-color: transparent;
   background: color-mix(in srgb, var(--notice-accent) 14%, transparent);
   color: var(--notice-accent);
 }
 
 @media (hover: hover) {
-  .composer-notice .ui-button:hover:not(:disabled):not([data-disabled]) {
+  .composer-notice .ui-button:hover:not(:disabled):not([data-disabled]),
+  .composer-notice .ui-select-trigger:hover:not(:disabled) {
     background: color-mix(in srgb, var(--notice-accent) 24%, transparent);
     color: var(--notice-accent);
   }

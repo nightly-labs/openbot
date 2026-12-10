@@ -9,13 +9,13 @@ import {
 import { isProgressBubbleItemId } from "@openbot/contracts/conversation-narration";
 import {
   type AgentModelChoice,
-  AUTOMATIC_VOICE_LANGUAGE,
   customProviderOfModel,
   isCustomProviderHarness,
   type McpSignInRelayPage,
   type RetryTurnInput,
   relayableSignInLink,
   type UpdateAgentInput,
+  type VoiceLanguage,
 } from "@openbot/contracts/ipc";
 import { AGENT_FAST_MODE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-fast-mode-v1";
 import { AGENT_SPEED_CAPABILITY } from "@openbot/contracts/team-protocol/agent-speed-v1";
@@ -1324,7 +1324,7 @@ export function createConversationViewScope(props: ConversationProps) {
     );
   };
   const dismissVoiceLanguageNotice = () => setVoiceLanguageChoice(null);
-  const chooseOtherVoiceLanguage = async () => {
+  const chooseOtherVoiceLanguage = async (language: VoiceLanguage) => {
     const target = voiceLanguageChoice();
     setVoiceLanguageChoice(null);
     if (!target) return;
@@ -1332,7 +1332,7 @@ export function createConversationViewScope(props: ConversationProps) {
     const { t, errorMessage } = currentText();
     try {
       const { preferredLanguages } = await voice.getSettings();
-      await voice.setSettings({ modelId: "whisper-turbo", language: AUTOMATIC_VOICE_LANGUAGE, preferredLanguages });
+      await voice.setSettings({ modelId: "whisper-turbo", language, preferredLanguages });
     } catch (error) {
       setConversationError(target, errorMessage(error, t("settings.voice.saveFailed")));
       return;
