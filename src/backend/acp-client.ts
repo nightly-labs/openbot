@@ -3804,6 +3804,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (this.#isEventReply(thread, turn, update)) return;
     if (!turn.stopped && this.#flavor.attemptRetry?.(update)) this.#closeRetriedAttempt(thread, turn);
     const retry = turn.stopped ? null : this.#flavor.retryUpdate?.(update);
+    if (retry?.cause === "outOfMemory" && this.options.localModel?.(thread.currentModelId) === true) {
+      if (turn.failureCause !== "provider_unavailable")
+        this.#failTurn(thread, turn, "provider_unavailable", sourceText("error.provider.opencodeOutOfMemory"));
+      return;
+    }
     if (retry) {
       turn.retrying = "model";
       this.#emitTurnProgress(thread, turn, this.#modelRetryStatus(thread, retry));
@@ -4461,19 +4466,23 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   #stopRepeatingTurn(thread: AcpThread, turn: AcpTurn, reason: RepeatedStepStop): void {
     if (turn.stopped || turn.stoppedByOpenBot) return;
-    turn.failureCause = "turn_limit";
     turn.stoppedByOpenBot = true;
+    this.#failTurn(
+      thread,
+      turn,
+      "turn_limit",
+      sourceText(reason, {
+        provider: this.options.customEndpoint?.(thread.currentModelId)?.name ?? this.#label,
+      }),
+    );
+  }
+
+  #failTurn(thread: AcpThread, turn: AcpTurn, cause: CauseCode, failure: string): void {
+    turn.failureCause = cause;
     Effect.runFork(
       Effect.gen({ self: this }, function* () {
         yield* providerCall(() => this.#sessionConnection(thread).cancel({ sessionId: thread.id })).pipe(Effect.ignore);
-        yield* this.#abandonTurn(
-          thread,
-          turn,
-          "failed",
-          sourceText(reason, {
-            provider: this.options.customEndpoint?.(thread.currentModelId)?.name ?? this.#label,
-          }),
-        );
+        yield* this.#abandonTurn(thread, turn, "failed", failure);
       }).pipe(Effect.forkIn(this.#scope)),
     );
   }

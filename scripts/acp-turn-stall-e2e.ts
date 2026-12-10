@@ -43,6 +43,13 @@ interface Report {
   toolAfterCancel?: { status: string | null; error: string | null };
   retry?: { status: string | null; reply: string; elapsedMs: number };
   retryForever?: { status: string | null; error: string | null; elapsedMs: number };
+  localOutOfMemory?: {
+    status: string | null;
+    error: string | null;
+    elapsedMs: number;
+    causes: string[];
+    cancelSent: boolean;
+  };
   rateLimitRetry?: { status: string | null; reply: string; elapsedMs: number; progress: string[] };
   vibeRetry?: { status: string | null; reply: string; elapsedMs: number; progress: string[] };
   endpointStall?: { status: string | null; error: string | null };
@@ -113,6 +120,7 @@ async function open(
   turnStallMs: number | null = STALL_MS,
   argv: readonly string[] = ["acp"],
   requestTimeoutMs = 20_000,
+  localModel = false,
 ): Promise<AgentClient> {
   const executable = join(root, provider, "bin", provider);
   await installFakeAgent(executable, "stall", {
@@ -130,6 +138,7 @@ async function open(
     ...(turnStallMs !== null ? { turnStallMs } : {}),
     ...(customEndpoint ? { customEndpoint } : {}),
     ...(firstUpdateMs ? { firstUpdateMs } : {}),
+    ...(localModel ? { localModel: () => true } : {}),
   });
   clients.push(client);
   client.start();
@@ -284,6 +293,54 @@ try {
   );
   assert.ok(forever.elapsedMs >= RETRY_MS * 2, "The first retry got the whole limit.");
   assert.ok(forever.elapsedMs < RETRY_MS * 4, "Later retries did not keep the turn open.");
+
+  const outOfMemoryLog = join(root, "local-out-of-memory.jsonl");
+  const localServer = await open(
+    "opencode",
+    OPENCODE_ACP_FLAVOR,
+    outOfMemoryLog,
+    { FAKE_RATE_RETRY_MS: String(RATE_RETRY_MS) },
+    undefined,
+    undefined,
+    RETRY_STALL_MS,
+    undefined,
+    undefined,
+    true,
+  );
+  const outOfMemoryThread = await startThread(localServer, { cwd: workspace });
+  const outOfMemoryCauses: string[] = [];
+  const noteOutOfMemoryCause = (notification: AppServerNotification) => {
+    if (notification.method !== "error" || getString(notification.params, "threadId") !== outOfMemoryThread) return;
+    outOfMemoryCauses.push(
+      `${getString(notification.params, "causeCode") ?? ""} ${getString(notification.params, "stoppedBy") ?? "no stop note"}`,
+    );
+  };
+  localServer.on("notification", noteOutOfMemoryCause);
+  const outOfMemory = await timed(() =>
+    runTurn(localServer, outOfMemoryThread, { text: "retry-out-of-memory", timeoutMs: RETRY_STALL_MS * 10 }),
+  );
+  localServer.off("notification", noteOutOfMemoryCause);
+  const outOfMemoryCancels = (await readJsonl<LogEntry>(outOfMemoryLog)).filter((entry) => entry.event === "cancel");
+  report.localOutOfMemory = {
+    status: outOfMemory.value.status,
+    error: outOfMemory.value.error,
+    elapsedMs: outOfMemory.elapsedMs,
+    causes: outOfMemoryCauses,
+    cancelSent: outOfMemoryCancels.length > 0,
+  };
+  assert.equal(outOfMemory.value.status, "failed", "A local model server out of memory fails the turn.");
+  assert.equal(
+    outOfMemory.value.error,
+    sourceText("error.provider.opencodeOutOfMemory"),
+    "A local model server out of memory tells the user what to do.",
+  );
+  assert.deepEqual(
+    outOfMemoryCauses,
+    ["provider_unavailable no stop note"],
+    "The failure lets a backup model take over, and it is a provider failure, not an OpenBot stop.",
+  );
+  assert.ok(outOfMemoryCancels.length > 0, "OpenBot stops the OpenCode retries.");
+  assert.ok(outOfMemory.elapsedMs < RATE_RETRY_MS * 2, "The turn ends at the first out-of-memory retry.");
 
   const rateThread = await startThread(retrying, { cwd: workspace });
   const rateProgress: string[] = [];
