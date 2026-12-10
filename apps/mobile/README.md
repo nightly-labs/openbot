@@ -636,6 +636,12 @@ Metro inspector. The probe has the same switch as the screen open probe and send
 
 It writes `.openbot-build/mobile-agent-load-perf/<label>.json` and one `.cpuprofile` file for each
 step. Use `--metro=<url>`, `--device=<inspector device name>` and `--baseline=<earlier report>`.
+
+A Release build has no inspector. Build it with `EXPO_PUBLIC_OPENBOT_SCREEN_METRICS=1` and
+`EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL=http://127.0.0.1:<port>`, and run the script with
+`--control=<port>`. The app then asks the script for the next step over HTTP after it shows the agent
+list. On Android, run `adb reverse tcp:<port> tcp:<port>` first. This mode records the blocked frame
+time and the wall time, but no CPU profile. `--startups-only` skips the event storms.
 For a host with many agents, seed the development profile with `bun run dev:seed --scale=agents:96`.
 
 ## EAS

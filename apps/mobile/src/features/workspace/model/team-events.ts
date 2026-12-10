@@ -175,7 +175,22 @@ export function syncEventQueries(
     void queryClient.invalidateQueries({ queryKey: queryKeys.workflowList(scope, serverId) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.workflow(scope, serverId, event.workflowId) });
   }
-  if (event.type === "agents-changed") invalidateAgentsChangedQueries(queryClient, scope, serverId);
+  if (event.type === "agents-changed") scheduleAgentsChangedQueries(queryClient, scope, serverId);
+}
+
+const AGENTS_CHANGED_QUERIES_MS = 250;
+const scheduledAgentsChanged = new WeakMap<QueryClient, Set<string>>();
+
+function scheduleAgentsChangedQueries(queryClient: QueryClient, scope: QueryScope, serverId: string): void {
+  const scheduled = scheduledAgentsChanged.get(queryClient) ?? new Set<string>();
+  scheduledAgentsChanged.set(queryClient, scheduled);
+  const id = JSON.stringify([...scope, serverId]);
+  if (scheduled.has(id)) return;
+  scheduled.add(id);
+  setTimeout(() => {
+    scheduled.delete(id);
+    invalidateAgentsChangedQueries(queryClient, scope, serverId);
+  }, AGENTS_CHANGED_QUERIES_MS);
 }
 
 export function invalidateAgentsChangedQueries(queryClient: QueryClient, scope: QueryScope, serverId: string): void {

@@ -20,6 +20,7 @@ import { isBoolean, isDynamicRecord, isNumber, isString } from "@openbot/contrac
 import type { TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { formatUpdatedAt } from "@/shared/lib/format-updated-at";
+import { currentText } from "@/shared/lib/text";
 
 export type RemoteAgent = Pick<
   AgentSummary,
@@ -64,6 +65,48 @@ export function projectAgent(serverId: string, agent: RemoteAgent, avatarColor: 
       ? { listingId: agent.marketplaceSource.listingId, version: agent.marketplaceSource.version }
       : undefined,
   };
+}
+
+interface KeptProjection {
+  serverId: string;
+  avatarColor: AvatarColor | null;
+  day: string;
+  format: object;
+  agent: MobileAgent;
+}
+
+export function createAgentProjections() {
+  const kept = new WeakMap<RemoteAgent, KeptProjection>();
+  return {
+    project(serverId: string, agent: RemoteAgent, avatarColor: AvatarColor | null): MobileAgent {
+      const day = new Date().toDateString();
+      const format = currentText().format;
+      const found = kept.get(agent);
+      if (
+        found?.serverId === serverId &&
+        found.avatarColor === avatarColor &&
+        found.day === day &&
+        found.format === format
+      ) {
+        return found.agent;
+      }
+      const projected = projectAgent(serverId, agent, avatarColor);
+      kept.set(agent, { serverId, avatarColor, day, format, agent: projected });
+      return projected;
+    },
+  };
+}
+
+export function withServerAgents(
+  current: MobileAgent[],
+  serverId: string,
+  projected: readonly MobileAgent[],
+): MobileAgent[] {
+  const start = current.findIndex((agent) => agent.serverId === serverId);
+  const others = current.filter((agent) => agent.serverId !== serverId);
+  const at = start < 0 ? others.length : current.slice(0, start).filter((agent) => agent.serverId !== serverId).length;
+  const next = [...others.slice(0, at), ...projected, ...others.slice(at)];
+  return next.length === current.length && next.every((agent, index) => agent === current[index]) ? current : next;
 }
 
 export function remoteAgentOf(agent: ClientAgentSummary): RemoteAgent {

@@ -123,6 +123,7 @@ import {
 } from "@/features/workspace/context/mobile-workspace-context";
 import { canAddChatPin } from "@/features/workspace/model/agent-pins";
 import type { DropChange } from "@/features/workspace/model/chat-drag";
+import { sameAgentsApartFromMessage, sameAgentsApartFromPreview } from "@/features/workspace/model/directory-agents";
 import { showsOnline } from "@/features/workspace/model/server-status";
 import {
   MOBILE_CHAT_ORDERS,
@@ -430,11 +431,13 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   const { isLoaderPresent } = useAppLoadingOverlay();
   const { openDrawer } = useAppDrawer();
   const workspace = useMobileWorkspaceReader();
+  const chatOrder = useChatOrderPreference((state) => state.order);
+  const sameListedAgents = chatOrder === "manual" ? sameAgentsApartFromMessage : sameAgentsApartFromPreview;
   const sidebarByServer = useMobileWorkspaceSelector((current) => current.sidebarByServer);
-  const agents = useMobileWorkspaceSelector((current) => current.agents);
-  const activeAgents = useMobileWorkspaceSelector((current) => current.activeAgents);
+  const agents = useMobileWorkspaceSelector((current) => current.agents, sameListedAgents);
+  const activeAgents = useMobileWorkspaceSelector((current) => current.activeAgents, sameListedAgents);
   const activeServer = useMobileWorkspaceSelector((current) => current.activeServer);
-  const hiddenAgents = useMobileWorkspaceSelector((current) => current.hiddenAgents);
+  const hiddenAgents = useMobileWorkspaceSelector((current) => current.hiddenAgents, sameListedAgents);
   const markAllRead = useMobileWorkspaceSelector((current) => current.markAllRead);
   const applyThreadRead = useApplyThreadRead();
   const pinnedAgentIds = useMobileWorkspaceSelector((current) => current.pinnedAgentIds);
@@ -572,7 +575,6 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     (attentionQueue.online || attentionQueue.data !== undefined);
   const waitingAgentIds = queueShown ? NO_WAITING_AGENT_IDS : listedWaitingAgentIds;
   const agentIdsOutOfList = queueShown ? queueAgentIds : listedWaitingAgentIds;
-  const chatOrder = useChatOrderPreference((state) => state.order);
   const unreadChatIds = useMemo(
     () =>
       chatOrder === "manual" || chatOrder === "recent"

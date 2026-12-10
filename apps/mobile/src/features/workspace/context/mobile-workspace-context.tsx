@@ -378,6 +378,7 @@ import { trustedHostKeys } from "@/features/workspace/model/trusted-host-keys";
 import { appendTurnStepLine, latestThoughtId } from "@/features/workspace/model/turn-step-lines";
 import { type CachedPages, createWorkspaceCache } from "@/features/workspace/model/workspace-cache";
 import {
+  createAgentProjections,
   decodeAgent,
   decodeAgentSummaries,
   decodeConversationReads,
@@ -388,6 +389,7 @@ import {
   type RemoteAgent,
   remoteAgentOf,
   updateAgentPayload,
+  withServerAgents,
 } from "@/features/workspace/model/workspace-records";
 import type {
   MobileAgent,
@@ -682,6 +684,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     return () => startDrawerSnapshots(null);
   }, [session.apiUrl, session.user.id]);
   const cachedSummaries = useRef(new Map<string, RemoteAgent[]>());
+  const [agentProjections] = useState(createAgentProjections);
   const restoredServers = useRef(new Set<string>());
   const pageRestores = useRef(new Map<string, { persistLater: boolean }>());
   const persistedInputs = useRef(new Map<string, readonly unknown[]>());
@@ -1230,26 +1233,23 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       const knownIds = serverAgentIds.current.get(serverId) ?? new Set<string>();
       for (const agent of summaries) knownIds.add(agent.id);
       serverAgentIds.current.set(serverId, knownIds);
-      cachedSummaries.current.set(serverId, replaceEqualDeep(cachedSummaries.current.get(serverId), summaries));
+      const keptSummaries = replaceEqualDeep(cachedSummaries.current.get(serverId), summaries);
+      cachedSummaries.current.set(serverId, keptSummaries);
       setAgents((current) => {
         const previous = new Map(
           current.filter((agent) => agent.serverId === serverId).map((agent) => [agent.id, agent]),
         );
-        const next = [
-          ...current.filter((agent) => agent.serverId !== serverId),
-          ...summaries.map((agent) =>
-            replaceEqualDeep(
-              previous.get(agent.id),
-              projectAgent(serverId, agent, hostColors.current[serverId]?.[agent.id] ?? null),
-            ),
+        const colors = hostColors.current[serverId];
+        const projected = keptSummaries.map((agent) =>
+          replaceEqualDeep(
+            previous.get(agent.id),
+            agentProjections.project(serverId, agent, colors?.[agent.id] ?? null),
           ),
-        ];
-        return next.length === current.length && next.every((agent, index) => agent === current[index])
-          ? current
-          : next;
+        );
+        return withServerAgents(current, serverId, projected);
       });
     },
-    [preferenceStore],
+    [preferenceStore, agentProjections],
   );
 
   const pinChanges = useRef(new Map<string, number>());
@@ -3337,10 +3337,11 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         : NO_AGENTS,
     [activeServerHasPreferences, agents, activeServer.id, hiddenAgentIds],
   );
-  const hiddenAgents = useMemo(
-    () => agents.filter((agent) => agent.serverId === activeServer.id && hiddenAgentIds.includes(agent.id)),
-    [agents, activeServer.id, hiddenAgentIds],
-  );
+  const hiddenAgents = useMemo(() => {
+    if (hiddenAgentIds.length === 0) return NO_AGENTS;
+    const hidden = agents.filter((agent) => agent.serverId === activeServer.id && hiddenAgentIds.includes(agent.id));
+    return hidden.length === 0 ? NO_AGENTS : hidden;
+  }, [agents, activeServer.id, hiddenAgentIds]);
   const localServerKind = useCallback(
     (serverId: string) =>
       localServerLinks.computers.has(serverId)
