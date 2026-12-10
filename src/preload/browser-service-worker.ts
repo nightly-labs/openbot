@@ -1,7 +1,8 @@
 import { contextBridge } from "electron";
 
 function silenceWorkerAppBadge(): void {
-  const prototype = Object.getPrototypeOf(navigator);
+  const prototype = Reflect.getPrototypeOf(navigator);
+  if (prototype === null) return;
   for (const name of ["setAppBadge", "clearAppBadge"]) {
     const descriptor = Object.getOwnPropertyDescriptor(prototype, name);
     if (!descriptor || typeof descriptor.value !== "function") continue;
