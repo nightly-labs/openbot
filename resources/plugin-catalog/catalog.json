@@ -537,6 +537,12 @@
       "detailSha256": "84efd04d92c98d977fa3edc69518b284ebf53dc0a2cd465acad69a1b07c7a8d2"
     },
     {
+      "slug": "bugotter",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "5f99df992de53b08b845a88d7acf095485d798d39f920adb5a1baaac1671e5c2"
+    },
+    {
       "slug": "buildkite",
       "version": "1.0.0",
       "featured": false,
