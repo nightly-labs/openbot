@@ -124,7 +124,7 @@ const ACTIVITY_SQL = `
    ORDER BY e.at DESC, e.id DESC
    LIMIT ?2`;
 
-export const GOOGLE_APPS_ACTIVITY_NAME = "Google apps";
+const GOOGLE_APPS_ACTIVITY_NAME = "Google apps";
 const GOOGLE_APPS_ACTIVITY_MAKER = "Google";
 
 const OPENBOT_KINDS: readonly CreditActivityKind[] = ["free", "expired", "refund"];

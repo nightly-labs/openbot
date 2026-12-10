@@ -25,7 +25,7 @@ const REQUEST_BODY_LIMIT = 1024;
 export const GOOGLE_APPS_PAID_SQL = `SELECT COALESCE(SUM(charged_tenths), 0) AS tenths FROM credit_holds
   WHERE job_id >= ?1 AND job_id < ?2 AND +server_id = ?3 AND status = 'charged'`;
 
-export interface GoogleAppsReceiptInput {
+interface GoogleAppsReceiptInput {
   hostId: string;
   month: string;
   paid: number;
@@ -50,7 +50,7 @@ export function googleAppsJobRange(serverId: string, month: string): { from: str
   return { from, to: `${from.slice(0, -1)}${String.fromCharCode(last + 1)}` };
 }
 
-export function googleAppsOpenMonths(now: number): readonly string[] {
+function googleAppsOpenMonths(now: number): readonly string[] {
   const today = new Date(now);
   const previous = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 0));
   return [googleAppsMonth(today), googleAppsMonth(previous)];

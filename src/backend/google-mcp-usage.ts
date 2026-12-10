@@ -32,7 +32,7 @@ const GOOGLE_MCP_SERVICES: Readonly<Record<string, GoogleMcpService>> = {
   "https://calendarmcp.googleapis.com/mcp/v1": { name: "Google Calendar", tenUnitTools: [], app: "calendar" },
 };
 
-export interface McpToolRefusal {
+interface McpToolRefusal {
   message: string;
   stop: GoogleAppsStopEvent | null;
 }

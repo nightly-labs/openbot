@@ -27,12 +27,6 @@ export function googleAppsUsage(serverId: string): GoogleAppsUsage | undefined {
   return usages[serverId];
 }
 
-export function forgetGoogleAppsUsage(serverId: string): void {
-  setUsages((draft) => {
-    delete draft[serverId];
-  });
-}
-
 export async function loadGoogleAppsUsage(serverId: string, calls: HostGoogleAppsUsageCalls): Promise<GoogleAppsUsage> {
   return keep(serverId, await calls.getGoogleAppsUsage(serverId));
 }
