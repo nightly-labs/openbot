@@ -18,5 +18,5 @@ export function messageSendIdempotencyKey(
   const digest = createHash("sha256")
     .update(JSON.stringify([params.threadId, params.turnId, params.tool, senderAgentId, content]))
     .digest("hex");
-  return `message-send:${digest}`;
+  return `${digest}:${params.turnId}:message-send`;
 }
