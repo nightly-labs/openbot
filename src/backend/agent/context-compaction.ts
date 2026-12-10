@@ -667,8 +667,10 @@ export class ContextCompaction {
         Effect.catch((failure) =>
           Effect.sync(() => {
             if (budget.phase === "running" || budget.phase === "stopping") return;
-            const current = this.#compacting.get(threadId);
-            if (current && current !== hold) return;
+            if (this.#compacting.get(threadId) !== hold) {
+              logger.info("A compaction failed after OpenBot stopped it.", { provider: client.provider });
+              return;
+            }
             budget.lastCompactedTokens = budget.usedTokens;
             this.#emitError("context_compaction_failed", failure.cause, agentId);
             if (budget.phase === "requested") this.#countFailure(threadId, agentId);
@@ -910,8 +912,12 @@ export class ContextCompaction {
       const budget = this.#budgets.get(threadId);
       if (budget) budget.lastCompactedTokens = budget.usedTokens;
       const turnId = budget?.compactionTurnId;
-      if (budget?.phase === "running" && turnId) this.#stop(agentId, threadId, client, turnId);
-      else this.#abandon(agentId, threadId);
+      if (budget?.phase === "running" && turnId) {
+        this.#stop(agentId, threadId, client, turnId);
+        return;
+      }
+      if (client.cancelCompaction) Effect.runFork(client.cancelCompaction(threadId));
+      this.#abandon(agentId, threadId);
     }, ms);
     timer.unref?.();
     this.#timers.set(threadId, timer);

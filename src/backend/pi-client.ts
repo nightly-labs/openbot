@@ -90,6 +90,7 @@ function piModelSelection(provider: string, model: string) {
 }
 
 const PI_TURN_STALL_MS = 10 * 60_000;
+const PI_COMPACTION_CANCEL_TIMEOUT_MS = 5_000;
 
 const PI_THREAD_IDLE_RELEASE_MS = 5 * 60_000;
 
@@ -159,6 +160,7 @@ export interface PiProviderOptions {
   extraEnv?: () => Record<string, string>;
   keyProvider?: { id: KeyOnlyProviderId; apiKey: () => string | null };
   customEndpoints?: CustomProviderSource;
+  hostedEndpoint?: (providerId: string) => boolean;
   providerStateDirectory?: string;
   profileGeneration?: boolean;
   mcpServers?: McpServerSource;
@@ -198,6 +200,7 @@ interface PiThread {
   keyExtension: PiMcpExtension | null;
   deferredMcp: boolean;
   turn: PiTurn | null;
+  modelProvider: string | null;
   closed: boolean;
   gate: Semaphore.Semaphore;
   configured: boolean;
@@ -257,7 +260,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
 
   #redact = (text: string): string => redactMcpValues(redactText(text), this.#secretValues());
 
-  #failureText(message: string | null): string {
+  #failureText(thread: PiThread, message: string | null): string {
     if (message && this.provider !== "pi") {
       const provider = agentProviderName(this.provider);
       if (/^401\b/u.test(message)) return sourceText("error.provider.keyProviderRefused", { provider });
@@ -273,7 +276,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         ? sourceText("error.provider.modelServiceRefusedReason", { reason })
         : sourceText("error.provider.modelServiceRefused");
     }
-    if (message && isContextTooSmallFailure(message)) return this.#contextTooSmall(message);
+    if (message && isContextTooSmallFailure(message)) return this.#contextTooSmall(thread, message);
     return this.#redact(message ?? "Pi model request failed.");
   }
 
@@ -296,18 +299,30 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       Effect.orElseSucceed(() => Option.none<number>()),
     );
     const full = Option.exists(usedShare, (share) => share >= CONTEXT_COMPACTION_THRESHOLD);
-    if (full && tooSmall) return yield* providerFailure(new Error(this.#contextTooSmall(message)));
+    if (full && tooSmall) return yield* providerFailure(new Error(this.#contextTooSmall(thread, message)));
     if (!noOp || full || Option.isNone(usedShare)) return yield* failure;
     logger.info("Pi has nothing to compact, so the session is already compact.", { provider: this.provider });
   });
 
-  #contextTooSmall(reason: string): string {
+  #contextTooSmall(thread: PiThread, reason: string): string {
     logger.warn("A Pi request does not fit the model's context window.", {
       provider: this.provider,
       reason: this.#redact(reason),
     });
-    return sourceText("error.provider.opencodeContextTooSmall");
+    const hosted = thread.modelProvider !== null && this.options.hostedEndpoint?.(thread.modelProvider) === true;
+    return hosted
+      ? sourceText("error.provider.customEndpointContextTooSmall")
+      : sourceText("error.provider.opencodeContextTooSmall");
   }
+
+  readonly cancelCompaction = Effect.fn("PiAgentClient.cancelCompaction")(function* (
+    this: PiAgentClient,
+    externalThreadId: string,
+  ) {
+    const thread = this.#threads.get(externalThreadId);
+    if (!thread || thread.turn) return;
+    yield* thread.rpc.request({ type: "abort" }, PI_COMPACTION_CANCEL_TIMEOUT_MS).pipe(Effect.ignore);
+  });
 
   #secretValues(): string[] {
     const values = [...this.#secrets, ...mcpSecretValues(this.options.mcpServers?.() ?? [])];
@@ -791,6 +806,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         keyExtension,
         deferredMcp: !this.options.profileGeneration && Object.keys(handoff.servers).length > 0,
         turn: null,
+        modelProvider: null,
         closed: false,
         gate: Semaphore.makeUnsafe(1),
         configured,
@@ -867,6 +883,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       const selection = piModelSelection(this.provider, model);
       if (!selection) return yield* providerFailure(new Error(sourceText("error.provider.piModelInvalid")));
       yield* thread.rpc.request({ type: "set_model", ...selection });
+      thread.modelProvider = selection.provider;
     }
     const effort = getString(params, "effort") ?? getString(params, "reasoningEffort");
     if (effort) yield* thread.rpc.request({ type: "set_thinking_level", level: effort === "none" ? "off" : effort });
@@ -1183,7 +1200,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         if (toolsWillRun && item.type === "dynamicToolCall") continue;
         this.#notify("item/completed", thread, { item });
       }
-      turn.failure = stop === "error" ? this.#failureText(getString(message, "errorMessage")) : null;
+      turn.failure = stop === "error" ? this.#failureText(thread, getString(message, "errorMessage")) : null;
       turn.failureCause = stop === "error" ? piFailureCause(getString(message, "errorMessage")) : null;
       if (stop === "aborted") turn.stopped = true;
     } else if (record.type === "tool_execution_start" || record.type === "tool_execution_end") {
