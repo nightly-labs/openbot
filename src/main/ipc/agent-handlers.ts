@@ -57,6 +57,7 @@ import {
   withKeptModels,
   withModelInputs,
   withModelListings,
+  withoutWorkflowBuilder,
   withSteeringModels,
   withUsageCredits,
   withWorkspaceOnlyLimit,
@@ -748,7 +749,7 @@ export function agentIpcHandlers({
         remote: (input, serverId) => runCauseEffect(remoteServers.removeNotificationException(serverId, input)),
       }),
       listAgents: scopedQueryHandler({
-        local: () => service.listAgents(),
+        local: () => withoutWorkflowBuilder(service.listAgents()),
         remote: (serverId) =>
           runCauseEffect(
             Effect.all(
