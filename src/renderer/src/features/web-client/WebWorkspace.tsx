@@ -3407,7 +3407,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               creditModels={creditModels()}
               usageRows={usageRows()}
               usagePace={{ shown: layout.usagePaceShown(), onChange: layout.setUsagePaceShown }}
-              onVerifyAccount={() => window.open(GEMINI_ACCOUNT_VERIFICATION_URL, "_blank", "noopener")}
+              onVerifyAccount={() => void openWebLink(GEMINI_ACCOUNT_VERIFICATION_URL)}
               onAgents={showAgentsPage}
               onTasks={
                 tasksSupported()
