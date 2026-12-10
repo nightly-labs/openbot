@@ -495,6 +495,12 @@
       "detailSha256": "95cb511a95a41f54145fc4bce4bb10a50131a9b1fbc9816d735457a74eda6296"
     },
     {
+      "slug": "better-design",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "5874931a9925a4e053794ff997905dd89d17f014b116a96a991938748322b72b"
+    },
+    {
       "slug": "betterstack",
       "version": "1.0.0",
       "featured": false,

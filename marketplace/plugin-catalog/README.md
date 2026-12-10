@@ -525,3 +525,13 @@ The agent works only on the apps of the signed-in Outer account, with the same r
 account. It can also delete apps, restore a database from a backup, set app secrets and custom
 domains, and add collaborators by email. Outer marks logs, database rows and diffs that can hold
 visitor text as untrusted.
+
+## Better Design
+
+The listing connects to Better Design's own MCP server at `https://better-design.com/api/mcp`.
+`initialize` with no credential answers 401 with a `Bearer` challenge that points to the
+protected-resource metadata, which names `https://better-design.com`. That server has dynamic
+client registration with S256, so the user signs in through the browser and types no key.
+
+The agent works only on the projects of the signed-in account. It can create design systems and
+change the project's design settings, which spends the account's generation credits.
