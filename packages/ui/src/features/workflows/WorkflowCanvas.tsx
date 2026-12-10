@@ -706,6 +706,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     },
     error: (id) => runStateOf(id)?.error,
     resultsOf: (id) => runStateOf(id)?.results ?? [],
+    listsResults: (id) => kindOf(id) !== "approval",
     pendingOf: (id) => (kindOf(id) === "image" ? (runStateOf(id)?.pending ?? []) : []),
     duplicate: (id) => duplicateNodes([id]),
     resetSize: (id) => resetSize(id),
