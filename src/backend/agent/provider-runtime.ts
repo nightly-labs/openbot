@@ -40,6 +40,7 @@ import {
   isCustomProviderHarness,
   isKeyOnlyProvider,
   isProviderEnvironmentProvider,
+  providerExtraAccountsWait,
   usageQuotaForModel,
   workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
@@ -1394,7 +1395,7 @@ export class ProviderRuntime implements ProviderPort {
 
   readonly accountUsage = Effect.fn("ProviderRuntime.accountUsage")(function* (this: ProviderRuntime) {
     const providers = (this.status().providers ?? [])
-      .filter((item) => !item.off && item.connectionState !== "connecting")
+      .filter((item) => !item.off && item.connectionState !== "connecting" && !providerExtraAccountsWait(item.state))
       .map((item) => item.id)
       .filter(isAgentProvider)
       .sort((left, right) => agentProviderDescriptor(left).pickerOrder - agentProviderDescriptor(right).pickerOrder);
