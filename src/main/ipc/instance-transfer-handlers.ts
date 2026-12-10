@@ -33,6 +33,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { app, type BrowserWindow, dialog, type OpenDialogOptions, type SaveDialogOptions, shell } from "electron";
 import { runCauseEffect } from "../../backend/effect-boundary";
+import { downloadsSaveDialogPath } from "../downloads-folder";
 import type { InstanceTransferService } from "../instance-transfer-service";
 import { decodeAgentSummaries } from "../remote-agent-decoding";
 import { downloadTransferInParts, uploadTransferInParts } from "../remote-instance-transfer-chunks";
@@ -74,7 +75,7 @@ export function instanceTransferIpcHandlers({
     const date = new Date().toISOString().slice(0, 10);
     const options: SaveDialogOptions = {
       title: translate("dialog.saveTransfer"),
-      defaultPath: join(app.getPath("downloads"), `openbot-transfer-${date}.zip`),
+      defaultPath: await downloadsSaveDialogPath(`openbot-transfer-${date}.zip`),
       filters,
       showsTagField: false,
     };

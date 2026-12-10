@@ -11,6 +11,8 @@ export const messages = {
   "error.attachment.unavailable": "Este archivo ya no está disponible.",
   "error.attachment.noApp":
     "Ninguna app de este ordenador abrió este archivo. Descárgalo y ábrelo desde tu gestor de archivos.",
+  "error.attachment.downloadsUnavailable":
+    "OpenBot no puede encontrar ni crear tu carpeta Descargas. Revisa la carpeta y vuelve a intentarlo.",
   "error.attachment.tooMany": "Elige un máximo de {limit} archivos.",
   "error.attachment.mediaUnsupported":
     "Este servidor no admite archivos adjuntos MP3 o MOV. Actualiza OpenBot en el host e inténtalo de nuevo.",

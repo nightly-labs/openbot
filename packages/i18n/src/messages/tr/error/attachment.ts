@@ -11,6 +11,8 @@ export const messages = {
   "error.attachment.unavailable": "Bu dosya artık kullanılamıyor.",
   "error.attachment.noApp":
     "Bu bilgisayardaki hiçbir uygulama bu dosyayı açmadı. Dosyayı indirin, ardından dosya yöneticinizden açın.",
+  "error.attachment.downloadsUnavailable":
+    "OpenBot, İndirilenler klasörünüzü bulamıyor veya oluşturamıyor. Klasörü kontrol edin, ardından tekrar deneyin.",
   "error.attachment.tooMany": "En fazla {limit} dosya seçin.",
   "error.attachment.mediaUnsupported":
     "Bu sunucu MP3 veya MOV eklerini desteklemiyor. Ana makinedeki OpenBot'u güncelleyin ve tekrar deneyin.",
