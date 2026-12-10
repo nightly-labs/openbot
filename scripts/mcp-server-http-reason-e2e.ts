@@ -62,6 +62,33 @@ const cases: Array<{ name: string; answer: Answer; error: string }> = [
     error: withReason("invalid_auth"),
   },
   {
+    name: "OAuth error code with an empty description",
+    answer: {
+      status: 400,
+      type: "application/json",
+      body: JSON.stringify({ error: "invalid_client", error_description: "" }),
+    },
+    error: withReason("invalid_client"),
+  },
+  {
+    name: "OAuth error code with a null description",
+    answer: {
+      status: 400,
+      type: "application/json",
+      body: JSON.stringify({ error: "invalid_request", error_description: null }),
+    },
+    error: withReason("invalid_request"),
+  },
+  {
+    name: "error object with no message",
+    answer: {
+      status: 400,
+      type: "application/json",
+      body: JSON.stringify({ error: { code: 7 }, error_description: "Scope missing" }),
+    },
+    error: withReason("Scope missing"),
+  },
+  {
     name: "JSON-RPC error",
     answer: {
       status: 400,
