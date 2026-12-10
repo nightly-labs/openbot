@@ -3,6 +3,8 @@ import type { RemoteTeamEvent } from "@openbot/team-client/remote-peer";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 
 const PROBE_GLOBAL = "__openbotWorkload";
+const CONTROL_URL = process.env.EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL ?? "";
+const CONTROL_RETRY_MS = 1_000;
 const SETTLE_FRAMES = 2;
 const FRAME_BUDGET_MS = 1000 / 60;
 
@@ -60,6 +62,26 @@ function watchStartupFrames() {
     else startup.done = true;
   };
   requestAnimationFrame(tick);
+}
+
+function watchFrames(): () => FrameWindow {
+  const window: FrameWindow = { frames: 0, blockedMs: 0, longestMs: 0 };
+  let last = performance.now();
+  let watching = true;
+  const tick = (now: number) => {
+    if (!watching) return;
+    const gap = now - last;
+    last = now;
+    window.frames += 1;
+    window.blockedMs += Math.max(0, gap - FRAME_BUDGET_MS * 1.5);
+    window.longestMs = Math.max(window.longestMs, gap);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  return () => {
+    watching = false;
+    return { frames: window.frames, blockedMs: round(window.blockedMs), longestMs: round(window.longestMs) };
+  };
 }
 
 function afterFrames(count: number): Promise<number> {
@@ -185,6 +207,7 @@ function createWorkloadProbe() {
         agentsChanged(readAgents(), target.serverId, agentId, preview, new Date().toISOString()),
       );
       const batches: number[] = [];
+      const stopFrames = watchFrames();
       const startedAt = performance.now();
       for (let index = 0; index < events.length; index += options.batch) {
         const batchStart = performance.now();
@@ -194,6 +217,7 @@ function createWorkloadProbe() {
         batches.push(settledAt - batchStart);
       }
       const totalMs = performance.now() - startedAt;
+      const frames = stopFrames();
       const sorted = [...batches].sort((a, b) => a - b);
       return JSON.stringify({
         events: events.length,
@@ -203,37 +227,25 @@ function createWorkloadProbe() {
         batchP50Ms: round(percentile(sorted, 0.5)),
         batchP90Ms: round(percentile(sorted, 0.9)),
         batchMaxMs: round(sorted[sorted.length - 1] ?? 0),
+        batchMaxIndex: batches.indexOf(sorted[sorted.length - 1] ?? 0),
+        frames: frames.frames,
+        blockedMs: frames.blockedMs,
+        longestFrameMs: frames.longestMs,
       });
     },
     frames: (windowMs: number) =>
       new Promise<string>((resolve) => {
-        const window: FrameWindow = { frames: 0, blockedMs: 0, longestMs: 0 };
-        const startedAt = performance.now();
-        let last = startedAt;
-        const tick = (now: number) => {
-          const gap = now - last;
-          last = now;
-          window.frames += 1;
-          window.blockedMs += Math.max(0, gap - FRAME_BUDGET_MS * 1.5);
-          window.longestMs = Math.max(window.longestMs, gap);
-          if (now - startedAt < windowMs) requestAnimationFrame(tick);
-          else
-            resolve(
-              JSON.stringify({
-                frames: window.frames,
-                blockedMs: round(window.blockedMs),
-                longestMs: round(window.longestMs),
-              }),
-            );
-        };
-        requestAnimationFrame(tick);
+        const stopFrames = watchFrames();
+        setTimeout(() => resolve(JSON.stringify(stopFrames())), windowMs);
       }),
   };
   Object.assign(globalThis, { [PROBE_GLOBAL]: probe });
 
   return {
     listShown: () => {
-      firstListAt ??= Date.now();
+      if (firstListAt !== null) return;
+      firstListAt = Date.now();
+      if (CONTROL_URL) void followControl(CONTROL_URL, probe, probe.info);
     },
     receiveTeamEvents: (sink: TeamEventSink, agents: AgentReader) => {
       sinks.add(sink);
@@ -243,6 +255,78 @@ function createWorkloadProbe() {
       };
     },
   };
+}
+
+interface WorkloadProbe {
+  info: () => string;
+  storm: (options: StormOptions) => Promise<string>;
+  frames: (windowMs: number) => Promise<string>;
+}
+
+type ControlCall =
+  | { method: "info" }
+  | { method: "frames"; windowMs: number }
+  | { method: "storm"; options: StormOptions };
+
+interface ControlCommand {
+  id: number;
+  call: ControlCall;
+}
+
+function isStormOptions(value: unknown): value is StormOptions {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "agents" in value &&
+    typeof value.agents === "number" &&
+    "events" in value &&
+    typeof value.events === "number" &&
+    "batch" in value &&
+    typeof value.batch === "number"
+  );
+}
+
+function controlCall(method: unknown, args: unknown): ControlCall | null {
+  const [first] = Array.isArray(args) ? args : [];
+  if (method === "info") return { method };
+  if (method === "frames" && typeof first === "number") return { method, windowMs: first };
+  if (method === "storm" && isStormOptions(first)) return { method, options: first };
+  return null;
+}
+
+function controlCommand(value: unknown): ControlCommand | null {
+  if (typeof value !== "object" || value === null || !("id" in value) || typeof value.id !== "number") return null;
+  const call = controlCall("method" in value ? value.method : null, "args" in value ? value.args : null);
+  return call ? { id: value.id, call } : null;
+}
+
+async function nextControlCommand(url: string): Promise<ControlCommand | null> {
+  const response = await fetch(`${url}/command?bootAt=${bootAt}`).catch(() => null);
+  if (!response?.ok) return null;
+  return controlCommand(await response.json().catch(() => null));
+}
+
+async function runControlCall(probe: WorkloadProbe, call: ControlCall): Promise<string> {
+  try {
+    if (call.method === "info") return probe.info();
+    if (call.method === "frames") return await probe.frames(call.windowMs);
+    return await probe.storm(call.options);
+  } catch (error) {
+    return JSON.stringify({ error: String(error) });
+  }
+}
+
+async function followControl(url: string, probe: WorkloadProbe, info: () => string): Promise<void> {
+  await fetch(`${url}/listed`, { method: "POST", body: info() }).catch(() => null);
+  for (;;) {
+    const command = await nextControlCommand(url);
+    if (!command) {
+      await new Promise((resolve) => setTimeout(resolve, CONTROL_RETRY_MS));
+      continue;
+    }
+    const result = await runControlCall(probe, command.call);
+    await fetch(`${url}/result?id=${command.id}&bootAt=${bootAt}`, { method: "POST", body: result }).catch(() => null);
+  }
 }
 
 const workloadMetricsEnabled = __DEV__ || process.env.EXPO_PUBLIC_OPENBOT_SCREEN_METRICS === "1";
