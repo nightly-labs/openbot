@@ -111,6 +111,7 @@ import {
   providerModelValueAfterProvider,
 } from "./encoded-model-id";
 import { IdleThreadPool } from "./idle-thread-pool";
+import { imageMimeTypeOfBytes } from "./image-size";
 import { LeadingThoughtSplitter, splitLeadingThought } from "./leading-thought";
 import { type DynamicToolNamespace, LocalMcpBridge, type LocalMcpSession } from "./local-mcp-bridge";
 import type { McpToolArguments } from "./mcp-probe";
@@ -5728,7 +5729,7 @@ function promptImage(
   const fitted = fitImage && bytes.length > ACP_PROMPT_IMAGE_FIT_BYTES ? fitImage(bytes) : null;
   const dataUrl = fitted && typeof fitted === "object" ? /^data:([^;,]+);base64,(.*)$/su.exec(fitted.dataUrl) : null;
   if (dataUrl?.[1] && dataUrl[2]) return { mimeType: dataUrl[1], data: dataUrl[2] };
-  return { data: bytes.toString("base64"), mimeType: attachmentMimeTypeForName(path) };
+  return { data: bytes.toString("base64"), mimeType: imageMimeTypeOfBytes(bytes) ?? attachmentMimeTypeForName(path) };
 }
 
 function permissionFilePaths(toolCall: RequestPermissionRequest["toolCall"], cwd: string | undefined): string[] {
