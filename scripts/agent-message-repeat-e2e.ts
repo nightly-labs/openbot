@@ -55,6 +55,12 @@ const finish = (threadId, turnId) => {
 const sendBatch = (run) => {
   const batch = run.batches[run.batch];
   if (!batch) return finish(run.threadId, run.turnId);
+  if (batch === "steer") {
+    if (!run.steered) return (run.waitingSteer = true);
+    run.steered = false;
+    run.batch += 1;
+    return sendBatch(run);
+  }
   run.open = batch.length;
   batch.forEach((call, index) => {
     const suffix = run.turnId + "-" + run.batch + "-" + index;
@@ -100,6 +106,17 @@ const answer = (message) => {
       const run = { step, threadId: params.threadId, turnId, batches, batch: 0, open: 0 };
       runs.set(turnId, run);
       return sendBatch(run);
+    }
+    case "turn/steer": {
+      const run = runs.get(params.expectedTurnId);
+      if (!run) return write({ id: message.id, error: { code: -32600, message: "no active turn to steer" } });
+      write({ id: message.id, result: { turnId: run.turnId } });
+      run.steered = true;
+      if (run.waitingSteer) {
+        run.waitingSteer = false;
+        sendBatch(run);
+      }
+      return;
     }
     case "turn/interrupt": {
       write({ id: message.id, result: {} });
@@ -268,6 +285,7 @@ try {
   const lead = await create("Lead");
   const helper = await create("Helper");
   const status = { tool: "send_message", args: { recipientAgentIds: [helper.id], text: "Status: ready." } };
+  const proceed = { tool: "send_message", args: { recipientAgentIds: [helper.id], text: "Continue." } };
   const changed = { tool: "send_message", args: { recipientAgentIds: [helper.id], text: "Status: changed." } };
 
   writeFileSync(
@@ -275,6 +293,7 @@ try {
     JSON.stringify({
       burst: [[status, status, status, status, status], [status], [changed]],
       again: [[status]],
+      steered: [[proceed], "steer", [proceed]],
     }),
   );
 
@@ -315,6 +334,22 @@ try {
     JSON.stringify(again),
   );
   pass("The recipient gets the message from the new turn", agentDeliveries(helper.id).length === 3);
+
+  await runCauseEffect(agents.sendMessage({ agentId: lead.id, text: "STEP:steered" }));
+  await stepResults("steered", 1);
+  await runCauseEffect(agents.sendMessage({ agentId: lead.id, text: "Helper answered. Ask once more." }));
+  const steered = await stepResults("steered", 2);
+  await idle(lead.id);
+  await idle(helper.id);
+  pass(
+    "The same send_message call after a new message joins the turn sends a new message",
+    steered.every((call) => call.success) &&
+      steered[0]?.messageId !== null &&
+      steered[1]?.messageId !== null &&
+      steered[0]?.messageId !== steered[1]?.messageId,
+    JSON.stringify(steered),
+  );
+  pass("The recipient gets both messages around the new message", agentDeliveries(helper.id).length === 5);
 
   report.passed = true;
 } catch (error) {
