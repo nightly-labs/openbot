@@ -47,6 +47,7 @@ import { readFailedUsageLimit, UsageReadFailed, usageWindowResetSince } from "./
 import { captureBrowser, signInPageByOpenBot } from "./browser-capture";
 import { type CliCodeLogin, type CliCodePrompt, pasteCodeLoginSupported, startCliCodeLogin } from "./cli-code-login";
 import { signInCodexAccountWithAppServer } from "./codex-account-login";
+import { initializeLoginClient } from "./codex-login";
 import type { ProviderAccountStore, StoredProviderAccount, StoredProviderAccountPool } from "./provider-account-store";
 import { ProviderProcessFailed, waitForSignInProcess, waitForSuccessfulProcess } from "./provider-status";
 import { providerLabel } from "./thread-items";
@@ -318,6 +319,14 @@ export class ProviderAccounts {
     this.#setState(account.id, { state: "connecting", message: null });
     const signIn = Effect.scoped(
       Effect.gen({ self: this }, function* () {
+        const loginClient = this.#host.loginClient?.bind(this.#host);
+        if (!code && loginClient && !("kind" in command) && command.pageFromAppServerOn?.includes(process.platform))
+          return yield* signInCodexAccountWithAppServer(
+            () => loginClient(provider, cli, this.environment(account)),
+            openExternal,
+            command.timeoutMs,
+          ).pipe(Effect.mapError((error) => signInCause(error) ?? new ProviderAccountFailed({ cause: error.cause })));
+        yield* this.#verifyCodexAccountHome(account, cli);
         if (code && codeSignIn) {
           const { argv, closeInput, pipedInput } = codeSignIn.command;
           const env = {
@@ -364,13 +373,6 @@ export class ProviderAccounts {
           });
           return yield* login.done;
         }
-        const loginClient = this.#host.loginClient?.bind(this.#host);
-        if (loginClient && command.pageFromAppServerOn?.includes(process.platform))
-          return yield* signInCodexAccountWithAppServer(
-            () => loginClient(provider, cli, this.environment(account)),
-            openExternal,
-            command.timeoutMs,
-          ).pipe(Effect.mapError((error) => signInCause(error) ?? new ProviderAccountFailed({ cause: error.cause })));
         const browser = signInPageByOpenBot(onHost, command) ? yield* captureBrowser(openExternal) : {};
         const target = cliSpawnTarget(cli.executable, command.argv);
         const child = yield* Effect.acquireRelease(
@@ -504,8 +506,8 @@ export class ProviderAccounts {
     const keySignIn = isKeyAccountSupport(support) || keyAccount ? undefined : support?.keySignIn;
     if (!isKeyAccountSupport(support) && !keySignIn && !keyAccount)
       return yield* accountFailure(sourceText("error.provider.accountsUnsupported", { provider: name }));
-    if (!this.#host.cli(provider))
-      return yield* accountFailure(sourceText("error.provider.accountNeedsConnection", { provider: name }));
+    const cli = this.#host.cli(provider);
+    if (!cli) return yield* accountFailure(sourceText("error.provider.accountNeedsConnection", { provider: name }));
     const added = accountId === null;
     const stored = added
       ? yield* this.#store
@@ -538,7 +540,8 @@ export class ProviderAccounts {
     this.#forgetUsage(account.id);
     this.#setState(account.id, { state: "connecting", message: null });
     const saved = keySignIn
-      ? this.#runKeySignIn(account, keySignIn.command, key).pipe(
+      ? this.#verifyCodexAccountHome(account, cli).pipe(
+          Effect.andThen(this.#runKeySignIn(account, keySignIn.command, key)),
           Effect.mapError((error) => accountFailure(this.#message(provider, error))),
         )
       : this.#host.saveAccountKey(provider, account.id, key);
@@ -1099,7 +1102,8 @@ export class ProviderAccounts {
     const command = homeSupport(account.provider)?.signOut;
     const cli = this.#host.cli(account.provider);
     if (!command || !cli || isKeyAccount(account) || this.#ownKey(account)) return;
-    yield* this.#runSignOut(account.provider, cli, command, this.environment(account)).pipe(
+    yield* this.#verifyCodexAccountHome(account, cli).pipe(
+      Effect.andThen(this.#runSignOut(account.provider, cli, command, this.environment(account))),
       Effect.catch((error) =>
         Effect.sync(() =>
           logger.warn("A provider account did not sign out.", {
@@ -1113,6 +1117,20 @@ export class ProviderAccounts {
 
   #usesKey(account: StoredProviderAccount): boolean {
     return isKeyAccount(account) || this.#usesKeyLogin(account);
+  }
+
+  #verifyCodexAccountHome(
+    account: StoredProviderAccount,
+    cli: AgentCliInfo,
+  ): Effect.Effect<void, ProviderAccountFailed> {
+    const createClient = this.#host.loginClient?.bind(this.#host);
+    if (account.provider !== "codex" || !createClient) return Effect.void;
+    return Effect.acquireUseRelease(
+      Effect.sync(() => createClient(account.provider, cli, this.environment(account))),
+      (client) =>
+        initializeLoginClient(client).pipe(Effect.mapError(({ cause }) => new ProviderAccountFailed({ cause }))),
+      (client) => this.#host.stopClient(client),
+    );
   }
 
   #signedOutMessage(account: StoredProviderAccount): string {

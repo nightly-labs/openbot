@@ -58,7 +58,7 @@ const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n")
 const answer = (message) => {
   const params = message.params || {};
   switch (message.method) {
-    case "initialize": return write({ id: message.id, result: {} });
+    case "initialize": return write({ id: message.id, result: { codexHome: process.env.CODEX_HOME } });
     case "account/read": return write({ id: message.id, result: { account: { type: "chatgpt", email: "codex@example.com" } } });
     case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null } });
     case "model/list": return write({ id: message.id, result: { data: [{ model: "gpt-5.5", displayName: "GPT-5.5" }] } });

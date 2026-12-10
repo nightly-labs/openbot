@@ -1,6 +1,8 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
+import { realpathSync } from "node:fs";
+import { isAbsolute, resolve } from "node:path";
 import { agentProviderName } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
@@ -187,6 +189,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     modelAddressVariable?: string,
     launchProcess?: ProcessLaunch,
     cliVersion?: string,
+    private readonly expectedAccountHome?: string,
   ) {
     super();
     this.#launchProcess = launchProcess;
@@ -522,7 +525,15 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
           if (steer) this.#acceptSteer(steer);
           resume(
             Effect.try({
-              try: () => decoder(method === "model/list" && isRecord(value) ? withListedModelIds(value) : value),
+              try: () => {
+                if (
+                  method === "initialize" &&
+                  this.expectedAccountHome &&
+                  !sameCodexHome(this.expectedAccountHome, getString(value, "codexHome"))
+                )
+                  throw new Error(sourceText("error.provider.codexAccountHomeMismatch"));
+                return decoder(method === "model/list" && isRecord(value) ? withListedModelIds(value) : value);
+              },
               catch: (cause) => new ProviderClientOperationError({ cause }),
             }),
           );
@@ -1164,6 +1175,16 @@ function codexEnvironment(extraEnv: Readonly<Record<string, string>> | undefined
   const env: NodeJS.ProcessEnv = { ...process.env, ...extraEnv };
   for (const key of Object.keys(env)) if (key.toUpperCase() === CODEX_APP_SANDBOX_ENV) delete env[key];
   return env;
+}
+
+function sameCodexHome(expected: string, reported: string | null): boolean {
+  if (!reported || !isAbsolute(reported)) return false;
+  if (resolve(expected) === resolve(reported)) return true;
+  try {
+    return realpathSync.native(expected) === realpathSync.native(reported);
+  } catch {
+    return false;
+  }
 }
 
 const linuxSandboxFailure = Effect.fn("CodexAppServer.linuxSandboxFailure")(function* (
