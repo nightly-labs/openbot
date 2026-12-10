@@ -25,7 +25,10 @@ Object.assign(globalThis, {
   run: (command) =>
     runCommand(command, {
       groupId: null,
-      allow: async (kind, url, detail) => { asks.push({ kind, url, detail, action: command.kind }); },
+      allow: async (kind, url, detail) => {
+        asks.push({ kind, url, detail, action: command.kind });
+        if (kind === "site" && globalThis.deny && url.startsWith(globalThis.deny)) throw new Error("Denied in the test.");
+      },
       addToGroup: async () => undefined,
       watchDownloads: async (_url, _allowed, action) => ({ value: await action(), downloads: [] }),
       workingLabel: "Frames test",
@@ -64,7 +67,7 @@ const top = Bun.serve({
   port: 0,
   hostname: "127.0.0.1",
   fetch: () =>
-    html(`<title>Outer ${run}</title><h1>Outer page</h1>
+    html(`<title>Outer ${run}</title><h1>Outer page</h1><p>Export notes are below.</p>
 <iframe src="${framedOrigin}/report" style="width:600px;height:240px;border:4px solid #888"></iframe>
 <iframe title="Text editor area" srcdoc="${editor}" style="width:600px;height:120px"></iframe>`),
 });
@@ -94,6 +97,10 @@ interface Report {
   comment?: string;
   commentPress?: string;
   inner?: string;
+  textClick?: string;
+  cssType?: string;
+  ambiguous?: string;
+  denied?: string;
   asks?: Ask[];
   passed: boolean;
 }
@@ -111,6 +118,14 @@ try {
     const answer = await worker.evaluate<unknown>(`globalThis.run(${JSON.stringify(value)})`);
     assert.ok(isDynamicRecord(answer) && isString(answer.text), `The ${value.kind} command gave no text.`);
     return answer.text;
+  };
+  const failure = async (value: ClientBrowserCommand): Promise<string> => {
+    const answer = await worker.evaluate<unknown>(`globalThis.run(${JSON.stringify(value)})`).then(
+      () => null,
+      (error: unknown) => String(error),
+    );
+    assert.ok(isString(answer), `The ${value.kind} command did not fail.`);
+    return answer;
   };
   const asks = async (): Promise<Ask[]> => {
     const answer = await worker.evaluate<unknown>("globalThis.asks");
@@ -193,6 +208,38 @@ try {
   );
   const innerFrame = reportFrame.childFrames()[0];
   assert.equal(await innerFrame?.evaluate(() => document.body.innerText.trim()), "Inner text");
+
+  await reportFrame.evaluate(() => {
+    document.body.dataset.clicked = "";
+  });
+  report.textClick = await command({ kind: "click", tabId, target: { text: "Export" } });
+  assert.equal(
+    await reportFrame.evaluate(() => document.body.dataset.clicked),
+    "yes",
+    "A click by text reached the button in the cross-origin frame.",
+  );
+  const commentCss = 'div[aria-label="Comment"]';
+  const cssText = `Css ${run}`;
+  report.cssType = await command({ kind: "type", tabId, target: { css: commentCss }, text: cssText, submit: false });
+  const commentText = () =>
+    reportFrame.evaluate(() => document.querySelector("[contenteditable]")?.textContent?.trim());
+  assert.equal(await commentText(), cssText, "Typing by CSS reached the editor in the cross-origin frame.");
+  const frameAsks = (await asks()).filter((ask) => ask.kind === "site" && ask.url.startsWith(framedOrigin));
+  assert.ok(
+    frameAsks.some((ask) => ask.detail === '"Export"' && ask.action === "click") &&
+      frameAsks.some((ask) => ask.detail === commentCss && ask.action === "type"),
+    "A text or CSS target in the cross-origin frame asks the site approval for the frame origin.",
+  );
+
+  report.ambiguous = await failure({ kind: "click", tabId, target: { css: "[contenteditable]" } });
+  assert.match(report.ambiguous, /embedded frames\. Use the ref/, "A target in more than one frame asks for a ref.");
+
+  await worker.evaluate(`globalThis.deny = ${JSON.stringify(framedOrigin)}`);
+  report.denied = await failure({ kind: "type", tabId, target: { css: commentCss }, text: "Denied", submit: false });
+  await worker.evaluate("globalThis.deny = undefined");
+  assert.match(report.denied, /Denied in the test/);
+  assert.equal(await commentText(), cssText, "A denied frame approval stops the typing.");
+  report.asks = await asks();
   report.passed = true;
 } finally {
   writeFileSync(resolve(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
