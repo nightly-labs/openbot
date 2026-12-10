@@ -2104,7 +2104,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
                   () => config.writeAreas,
                 )
               : {}),
-            SessionStart: [this.#contextAfterCompaction(threadId)],
+            ...(config.profileGeneration ? {} : { SessionStart: [this.#contextAfterCompaction(threadId)] }),
           },
           ...(config.workspaceOnly ? { managedSettings: CLAUDE_WORKSPACE_MANAGED_SETTINGS } : {}),
           ...(plugins.length ? { plugins } : {}),
