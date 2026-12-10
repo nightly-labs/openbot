@@ -1166,13 +1166,29 @@ export class TurnLifecycle {
     const earlierTurnIds = new Set(
       deliveries.flatMap(({ planContinuation }) => planContinuation?.turnIds ?? []).filter((id) => id !== turnId),
     );
+    const inChatOrder = (first: ConversationMessage, second: ConversationMessage) =>
+      snapshot.messages.indexOf(first) - snapshot.messages.indexOf(second);
     const earlierAnswers = [...earlierTurnIds]
       .flatMap((id) => {
         const message = latestTurnAnswer(snapshot.messages, id);
         return message && message.text.trim().length > 0 ? [message] : [];
       })
-      .sort((first, second) => snapshot.messages.indexOf(first) - snapshot.messages.indexOf(second))
+      .sort(inChatOrder)
       .map((message) => redact(message.text));
+    const redactStep = (step: ConversationTraceStep) => ({
+      ...step,
+      ...(step.text === undefined ? {} : { text: redact(step.text) }),
+      ...(step.command === undefined ? {} : { command: redact(step.command) }),
+      ...(step.error === undefined ? {} : { error: redact(step.error) }),
+    });
+    const earlierSteps = [...earlierTurnIds]
+      .flatMap((id) => {
+        const message = traceMessage(snapshot.messages, id);
+        return message?.trace ? [message] : [];
+      })
+      .sort(inChatOrder)
+      .flatMap((message) => message.trace?.steps.filter((step) => step.kind === "tool") ?? [])
+      .map(redactStep);
     const requestTurnIds = new Set([...earlierTurnIds, turnId]);
     const completedForms = snapshot.messages.flatMap((message) => {
       const line =
@@ -1188,10 +1204,7 @@ export class TurnLifecycle {
       steps: steps.map((step) => {
         const outcome = outcomes.get(step.id);
         return {
-          ...step,
-          ...(step.text === undefined ? {} : { text: redact(step.text) }),
-          ...(step.command === undefined ? {} : { command: redact(step.command) }),
-          ...(step.error === undefined ? {} : { error: redact(step.error) }),
+          ...redactStep(step),
           ...(outcome?.tool ? { tool: outcome.tool } : {}),
           ...(outcome?.result ? { result: redact(outcome.result) } : {}),
         };
@@ -1199,6 +1212,7 @@ export class TurnLifecycle {
       plan: plan && { ...plan, steps: plan.steps.map((step) => ({ ...step, text: redact(step.text) })) },
       answer: redact(answer),
       ...(earlierAnswers.length > 0 ? { earlierAnswers } : {}),
+      ...(earlierSteps.length > 0 ? { earlierSteps } : {}),
       ...(earlierGaps.length > 0 ? { earlierGaps } : {}),
       ...(completedForms.length > 0 ? { completedForms } : {}),
       continuations,
