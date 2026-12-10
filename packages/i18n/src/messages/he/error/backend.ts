@@ -498,6 +498,10 @@ export const messages = {
     "הדף העביר את המוקד לפני שכל הטקסט הוקלד. רק החלק הראשון של הטקסט נמצא בשדה. יש לצלם snapshot חדש ולבדוק את השדה לפני הקלדה נוספת.",
   "error.backend.browserTypingSubmitSkipped":
     "הטקסט נמצא בשדה, אבל הדף העביר את המוקד, ולכן Enter לא נשלח. אין להקליד את הטקסט שוב. יש לצלם snapshot חדש.",
+  "error.backend.browserTypingSelectAllOutside":
+    "לא הוקלד דבר. בחירת הכול בעורך הזה בחרה גם תוכן מחוץ ליעד, ולכן הקלדה עלולה להחליף אותו. יש לצלם snapshot חדש ולהקליד בחלק קטן יותר של העורך.",
+  "error.backend.browserTypingKeptOldText":
+    "העורך שמר את הטקסט הישן, ולכן בשדה יש עכשיו את הטקסט הישן ואת הטקסט החדש. Enter לא נשלח. יש לצלם snapshot חדש, ואז ללחוץ Control+A (או Meta+A ב-macOS) ו-Backspace בשדה לפני שמקלידים שוב.",
   "error.backend.mcpServerHttpCredentials": "השרת ענה {status}. יש לבדוק את מפתח ה-API או פרטי גישה אחרים.",
   "error.backend.mcpServerHttpUrl": "השרת ענה {status}. יש לבדוק את ה-URL. ייתכן שהקישור שגוי, פג תוקפו או נמחק.",
   "error.backend.mcpServerTemporaryFailure": "ל-{host} יש בעיה כרגע. יש לנסות שוב בעוד כמה דקות.",

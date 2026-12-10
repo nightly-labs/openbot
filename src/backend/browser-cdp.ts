@@ -261,6 +261,26 @@ const TYPED_KEY_ARRIVED_FUNCTION = `function(expected) {
 const SAVE_TYPED_TEXT_FUNCTION = `function() {
   if (globalThis.openbotTypedKeys) globalThis.openbotTypedKeys.text = 'value' in this ? String(this.value) : this.textContent;
 }`;
+const SELECT_ALL_SHORTCUT = process.platform === "darwin" ? "Meta+a" : "Control+a";
+const FLAT_TEXT = "(text) => String(text).replace(/[\\s\\u200b-\\u200d\\u2060\\ufeff]/g, '')";
+const EDITING_HOST_TEXT_FUNCTION = `function() {
+  if ('value' in this || !this.isContentEditable || this.parentElement?.isContentEditable) return null;
+  return this.textContent;
+}`;
+const SELECT_ALL_SCOPE_FUNCTION = `function() {
+  const flat = ${FLAT_TEXT};
+  const root = this.getRootNode();
+  const selection = typeof root.getSelection === 'function' ? root.getSelection() : this.ownerDocument.getSelection();
+  if (!selection || selection.rangeCount === 0) return 'partial';
+  const range = selection.getRangeAt(0);
+  if (!this.contains(range.commonAncestorContainer)) return range.collapsed ? 'partial' : 'outside';
+  return flat(selection.toString()) === flat(this.textContent) ? 'covered' : 'partial';
+}`;
+const KEPT_OLD_TEXT_FUNCTION = `function(before, typed) {
+  const flat = ${FLAT_TEXT};
+  const old = flat(before); const added = flat(typed); const now = flat(this.textContent);
+  return old !== '' && added !== '' && (now === old + added || now === added + old);
+}`;
 const PASTE_APPLY_WAIT_MS = 1000;
 const PASTE_HANDLER_WAIT_MS = 50;
 const PASTE_TEXT_FUNCTION = `function(text) {
@@ -1303,12 +1323,34 @@ export class BrowserCdpEngine {
         yield* browserSync(() => assertBeforeDeadline(deadline));
         onDispatch?.();
         yield* send("DOM.focus", { backendNodeId: resolved.backendNodeId }, resolved.sessionId);
+        const hostText =
+          mode === "replace"
+            ? yield* this.#callOnNode(send, resolved.backendNodeId, EDITING_HOST_TEXT_FUNCTION, [], resolved.sessionId)
+            : null;
+        const editingHost = typeof hostText === "string";
+        let selected = false;
+        if (editingHost) {
+          yield* checkFocus("error.backend.browserTypingFocusMoved");
+          yield* browserSync(() => assertBeforeDeadline(deadline));
+          yield* dispatchShortcut(send, SELECT_ALL_SHORTCUT, resolved.sessionId, ["selectAll"]);
+          const scope = yield* this.#callOnNode(
+            send,
+            resolved.backendNodeId,
+            SELECT_ALL_SCOPE_FUNCTION,
+            [],
+            resolved.sessionId,
+          );
+          if (scope === "outside")
+            return yield* browserFailure(new Error(sourceText("error.backend.browserTypingSelectAllOutside")));
+          selected = scope === "covered";
+        }
         const useEndKey = yield* this.#callOnNode(
           send,
           resolved.backendNodeId,
-          `function(mode) {
+          `function(mode, selected) {
           if (!('value' in this) && !this.isContentEditable) throw new Error('Target does not accept text.');
           ${COUNT_TYPED_KEYS}
+          if (mode === 'replace' && selected) return false;
           if (mode === 'replace') {
             if ('select' in this && typeof this.select === 'function') this.select();
             else {
@@ -1327,7 +1369,7 @@ export class BrowserCdpEngine {
           }
           return false;
         }`,
-          [mode],
+          [mode, selected],
           resolved.sessionId,
         );
         if (useEndKey === true) {
@@ -1359,6 +1401,16 @@ export class BrowserCdpEngine {
                 Effect.andThen(checkFocus("error.backend.browserTypingFocusMovedWhileTyping")),
               ),
           });
+        const keptOldText =
+          editingHost &&
+          (yield* this.#callOnNode(
+            send,
+            resolved.backendNodeId,
+            KEPT_OLD_TEXT_FUNCTION,
+            [hostText, text],
+            resolved.sessionId,
+          ).pipe(Effect.catch(() => Effect.succeed(false)))) === true;
+        if (keptOldText) return yield* browserFailure(new Error(sourceText("error.backend.browserTypingKeptOldText")));
         if (options.submit === true) {
           yield* checkFocus("error.backend.browserTypingSubmitSkipped");
           const total = [...text].length;
