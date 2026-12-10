@@ -28,7 +28,8 @@ Object.assign(globalThis, {
       allow: async () => undefined,
       addToGroup: async () => undefined,
       watchDownloads: async (_url, _allowed, action) => ({ value: await action(), downloads: [] }),
-      workingLabel: "Dialog test",
+      labels: { working: "Dialog test", takeOver: "Take over", userControl: "You control this page", done: "Done" },
+      deadline: Date.now() + 100_000,
     }).then(
       (result) => ({ ok: true, text: result.text }),
       (error) => ({ ok: false, code: error.code ?? "failed", text: String(error.message ?? error) }),

@@ -376,7 +376,8 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
           await addToGroup(tabId);
         },
         watchDownloads: (url, allowed, action) => watchDownloads(event, labels, url, allowed, action),
-        workingLabel: labels.working,
+        labels,
+        deadline: deadlines.get(event.id) ?? Date.now(),
       });
       return { id: event.id, ok: true, result };
     } catch (error) {
