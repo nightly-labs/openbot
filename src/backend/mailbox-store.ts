@@ -2996,37 +2996,41 @@ export class MailboxStore {
     const teammateId = delivery.recipientAgentId;
     const requesterId = request.sender.agentId;
     const originAgentId = this.chainOriginAgentId(request.id);
+    const failedHandoff = outcome === "failed" && isPlainHandoff(request);
     if (
       requesterId === teammateId ||
       !agentExists(requesterId) ||
       !originAgentId ||
       originAgentId === teammateId ||
-      request.expectsReply === false ||
+      (request.expectsReply === false && !failedHandoff) ||
       this.hasReplyFrom(teammateId, request.id)
     )
       return null;
     const answerTaskId = this.answerTaskId(teammateId, request.id, [requesterId]);
     const taskId = answerTaskId && taskOpen(answerTaskId) ? answerTaskId : undefined;
+    const reason = (delivery.error ?? "The provider gave no reason.").slice(0, FAILED_REQUEST_REASON_LIMIT);
     yield* this.enqueue({
       sender: { kind: "agent", agentId: teammateId },
       ...(request.requesterIds ? { requesterIds: request.requesterIds } : {}),
       recipientAgentIds: [requesterId],
-      text: [
-        "Status: blocked",
-        outcome === "failed"
-          ? `Result: OpenBot note, not written by this teammate: the request failed before the teammate answered. ${(delivery.error ?? "The provider gave no reason.").slice(0, FAILED_REQUEST_REASON_LIMIT)}`
-          : steered
-            ? "Result: OpenBot note, not written by this teammate: the request went into a running turn of the teammate, and that turn ended before the teammate answered."
-            : "Result: OpenBot note, not written by this teammate: the teammate's turn stopped when OpenBot or its provider restarted, before the teammate answered. Part of the work can be done.",
-        "Evidence: none",
-        outcome === "failed" && temporary
-          ? "Unblock: The failure can be temporary. Send the request again one time if you still need the result. If it fails again, tell the user."
-          : outcome === "failed"
-            ? "Unblock: The user must fix the cause, then ask for the request again."
-            : steered
-              ? "Unblock: Send the request again if you still need the result."
-              : "Unblock: Check what the teammate already did, then send the request again if you still need the result.",
-      ].join("\n"),
+      text: failedHandoff
+        ? failedHandoffNote(reason, temporary, delivery.turnId !== null)
+        : [
+            "Status: blocked",
+            outcome === "failed"
+              ? `Result: OpenBot note, not written by this teammate: the request failed before the teammate answered. ${reason}`
+              : steered
+                ? "Result: OpenBot note, not written by this teammate: the request went into a running turn of the teammate, and that turn ended before the teammate answered."
+                : "Result: OpenBot note, not written by this teammate: the teammate's turn stopped when OpenBot or its provider restarted, before the teammate answered. Part of the work can be done.",
+            "Evidence: none",
+            outcome === "failed" && temporary
+              ? "Unblock: The failure can be temporary. Send the request again one time if you still need the result. If it fails again, tell the user."
+              : outcome === "failed"
+                ? "Unblock: The user must fix the cause, then ask for the request again."
+                : steered
+                  ? "Unblock: Send the request again if you still need the result."
+                  : "Unblock: Check what the teammate already did, then send the request again if you still need the result.",
+          ].join("\n"),
       replyToMessageId: request.id,
       ...(taskId ? { taskId } : {}),
       expectsReply: false,
@@ -3270,7 +3274,19 @@ export class MailboxStore {
     if (!delivery) return false;
     const request = this.#messagesById().get(delivery.messageId);
     if (request?.sender.kind !== "agent" || request.channelId) return false;
-    return this.#answeredKeys().has(`${request.id}:${delivery.recipientAgentId}`);
+    if (!this.#answeredKeys().has(`${request.id}:${delivery.recipientAgentId}`)) return false;
+    return !isPlainHandoff(request) || this.#answeredBesideFailedNote(request.id, delivery.recipientAgentId);
+  }
+
+  #answeredBesideFailedNote(requestId: string, teammateId: string): boolean {
+    const failedNotes = this.#failedRequestNoteIds();
+    return this.#state.messages.some(
+      (message) =>
+        isAnswer(message) &&
+        message.replyToMessageId === requestId &&
+        message.sender.agentId === teammateId &&
+        !failedNotes.has(message.id),
+    );
   }
 
   cancel = Effect.fn("MailboxStore.cancel")(function* (
@@ -5181,6 +5197,30 @@ function isChatMessageFromPerson(message: StoredMessage): boolean {
     message.messaging === undefined &&
     message.messagingReturn === undefined
   );
+}
+
+function isPlainHandoff(message: StoredMessage): boolean {
+  return (
+    message.expectsReply === false &&
+    message.replyToMessageId === null &&
+    message.senderTaskId === undefined &&
+    message.messaging === undefined &&
+    message.messagingReturn === undefined
+  );
+}
+
+function failedHandoffNote(reason: string, temporary: boolean, started: boolean): string {
+  const check = started ? "Check what the teammate already did, then send" : "Send";
+  return [
+    "Status: blocked",
+    started
+      ? `Result: OpenBot note, not written by this teammate: the teammate's turn for your message failed before it finished. Part of the work can be done. ${reason}`
+      : `Result: OpenBot note, not written by this teammate: your message did not run, so the teammate did not act on it. ${reason}`,
+    "Evidence: none",
+    temporary
+      ? `Unblock: The failure can be temporary. ${check} the message again one time if the work is still needed. If it fails again, tell the user.`
+      : `Unblock: Tell the user. The user must fix the cause. ${check} the message again after that.`,
+  ].join("\n");
 }
 
 function isAnswer(
