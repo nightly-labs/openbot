@@ -2525,11 +2525,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         customEndpoints: () =>
           credentials.customProviders().map((endpoint) => {
             const provider = endpoint.harness ?? DEFAULT_CUSTOM_PROVIDER_HARNESS;
+            const waitFor = this.getStatus().providers?.find((row) => row.id === provider)?.endpointsWaitFor;
             return {
               id: endpoint.id,
               name: endpoint.name,
               provider,
               loading: this.#endpoints.waits(provider, endpoint.id),
+              ...(waitFor
+                ? { waitsForAgents: waitFor.flatMap((agentId) => this.#store.get(agentId)?.name ?? []) }
+                : {}),
             };
           }),
         preferredProvider: () => this.preferredProvider(),
