@@ -10,19 +10,29 @@ async function play(feedback: () => Promise<void>): Promise<void> {
   } catch {}
 }
 
+const IMPACT_STYLE = {
+  light: ExpoHaptics.ImpactFeedbackStyle.Light,
+  medium: ExpoHaptics.ImpactFeedbackStyle.Medium,
+  heavy: ExpoHaptics.ImpactFeedbackStyle.Heavy,
+  soft: ExpoHaptics.ImpactFeedbackStyle.Soft,
+  rigid: ExpoHaptics.ImpactFeedbackStyle.Rigid,
+} as const;
+
+export type HoldTickStrength = "soft" | "light" | "medium" | "rigid";
+
 export const haptics = {
   selection: (): Promise<void> => play(() => ExpoHaptics.selectionAsync()),
-  impact: (style: "light" | "medium" | "heavy" | "soft" | "rigid" = "light"): Promise<void> =>
+  impact: (style: keyof typeof IMPACT_STYLE = "light"): Promise<void> =>
+    play(() => ExpoHaptics.impactAsync(IMPACT_STYLE[style])),
+  holdTick: (strength: HoldTickStrength): Promise<void> =>
     play(() =>
-      ExpoHaptics.impactAsync(
-        {
-          light: ExpoHaptics.ImpactFeedbackStyle.Light,
-          medium: ExpoHaptics.ImpactFeedbackStyle.Medium,
-          heavy: ExpoHaptics.ImpactFeedbackStyle.Heavy,
-          soft: ExpoHaptics.ImpactFeedbackStyle.Soft,
-          rigid: ExpoHaptics.ImpactFeedbackStyle.Rigid,
-        }[style],
-      ),
+      isAndroid
+        ? ExpoHaptics.performAndroidHapticsAsync(
+            strength === "soft" || strength === "light"
+              ? ExpoHaptics.AndroidHaptics.Segment_Frequent_Tick
+              : ExpoHaptics.AndroidHaptics.Segment_Tick,
+          )
+        : ExpoHaptics.impactAsync(IMPACT_STYLE[strength]),
     ),
   longPress: (): Promise<void> =>
     play(() =>
