@@ -217,6 +217,11 @@ textarea:focus-visible {
   text-wrap: balance;
 }
 
+.ext-app-signin-hint {
+  margin: 0;
+  font-size: var(--openbot-text-sm);
+}
+
 .ext-app-signin-account {
   display: inline-flex;
   min-width: 0;

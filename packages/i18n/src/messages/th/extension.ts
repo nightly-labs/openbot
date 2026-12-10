@@ -151,4 +151,6 @@ export const messages = {
   "extension.signIn.expiredTitle": "คำขอหมดอายุ",
   "extension.signIn.expiredBody": "ไม่มีใครตอบภายใน 5 นาที ไม่มีใครลงชื่อเข้าใช้",
   "extension.signIn.rateLimited": "คำขอลงชื่อเข้าใช้มากเกินไป ลองอีกครั้งใน {minutes} นาที",
+  "extension.signIn.appHint":
+    "เฉพาะแอป OpenBot ที่ใช้อีเมลที่คุณพิมพ์เท่านั้นที่จะได้รับคำขอ ใน OpenBot ให้ตรวจสอบอีเมลที่ การตั้งค่า → โปรไฟล์ หากคำขอลงชื่อเข้าใช้ถูกหยุดชั่วคราวไว้ที่นั่น ให้คลิก เปิดอีกครั้ง",
 } as const satisfies PartialTranslation<typeof source>;

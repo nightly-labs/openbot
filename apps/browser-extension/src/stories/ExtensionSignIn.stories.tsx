@@ -1,7 +1,7 @@
 import type { CentralAuthState } from "@openbot/contracts/ipc";
 import type { JSX } from "@solidjs/web";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { AppSignInFailed, type AppSignInResult, AppSignInWaiting } from "../AppSignInCard";
+import { AppSignInFailed, type AppSignInResult, AppSignInWaiting, type OtherSignInWays } from "../AppSignInCard";
 import type { ConnectionBlock } from "../account";
 import { MicrophonePage } from "../MicrophonePage";
 import { SignInScreen } from "../SignInScreen";
@@ -92,6 +92,8 @@ export const AccountServiceAccessOff: Story = { render: () => <ConnectionBlocked
 
 export const AccountServiceBlockedByNetwork: Story = { render: () => <ConnectionBlocked block="network" /> };
 
+const STORY_WAYS: OtherSignInWays = { onWeb: () => undefined, onEmailCode: () => undefined };
+
 function AppSignInPanel(props: { children: JSX.Element }) {
   return (
     <PanelFrame>
@@ -107,7 +109,7 @@ function AppSignInPanel(props: { children: JSX.Element }) {
 export const AppApprovalWaiting: Story = {
   render: () => (
     <AppSignInPanel>
-      <AppSignInWaiting email="person@example.com" number={47} onCancel={() => undefined} />
+      <AppSignInWaiting email="person@example.com" number={47} ways={STORY_WAYS} onCancel={() => undefined} />
     </AppSignInPanel>
   ),
 };
@@ -115,7 +117,7 @@ export const AppApprovalWaiting: Story = {
 function AppResult(props: { result: AppSignInResult }) {
   return (
     <AppSignInPanel>
-      <AppSignInFailed result={props.result} onRetry={() => undefined} />
+      <AppSignInFailed result={props.result} ways={STORY_WAYS} onRetry={() => undefined} />
     </AppSignInPanel>
   );
 }

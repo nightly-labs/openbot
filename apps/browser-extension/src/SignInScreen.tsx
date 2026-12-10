@@ -8,7 +8,13 @@ import { FAILED, type ResultWaveTransition, SUCCEEDED } from "@openbot/ui/featur
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createSignal, Match, onCleanup, Show, Switch } from "solid-js";
-import { APP_SIGN_IN_NUMBER, AppSignInFailed, type AppSignInResult, AppSignInWaiting } from "./AppSignInCard";
+import {
+  APP_SIGN_IN_NUMBER,
+  AppSignInFailed,
+  type AppSignInResult,
+  AppSignInWaiting,
+  type OtherSignInWays,
+} from "./AppSignInCard";
 import {
   type ConnectionBlock,
   endSession,
@@ -205,6 +211,22 @@ export function SignInScreen(props: SignInScreenProps) {
     setStep("start");
   }
 
+  function leaveAppSignIn() {
+    if (step() === "waiting") cancel();
+    else setStep("start");
+  }
+
+  const otherWays: OtherSignInWays = {
+    onWeb: () => {
+      leaveAppSignIn();
+      void signIn();
+    },
+    onEmailCode: () => {
+      leaveAppSignIn();
+      setWithCode(true);
+    },
+  };
+
   async function finish(session: ExtensionSession) {
     try {
       await props.onSignedIn(session, "app");
@@ -307,14 +329,14 @@ export function SignInScreen(props: SignInScreenProps) {
         <Match when={shown() === "waiting" && sent()}>
           {(request) => (
             <SignInPanel compact>
-              <AppSignInWaiting email={request().email} number={request().number} onCancel={cancel} />
+              <AppSignInWaiting email={request().email} number={request().number} ways={otherWays} onCancel={cancel} />
             </SignInPanel>
           )}
         </Match>
         <Match when={failedResult(shown())}>
           {(result) => (
             <SignInPanel compact>
-              <AppSignInFailed result={result()} onRetry={() => setStep("start")} />
+              <AppSignInFailed result={result()} ways={otherWays} onRetry={() => setStep("start")} />
             </SignInPanel>
           )}
         </Match>
