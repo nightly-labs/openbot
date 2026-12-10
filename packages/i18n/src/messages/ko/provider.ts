@@ -45,6 +45,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "진단 정보 복사",
   "provider.action.cancelRestart": "다시 시작 취소",
   "provider.restartPending": "현재 작업이 끝나면 다시 시작돼요",
+  "provider.endpointWait.title": "엔드포인트 변경 대기 중",
+  "provider.endpointWait.agents":
+    "{name}은(는) {agents}의 백그라운드 작업이 멈추면 엔드포인트 변경 사항을 읽어요. 작업이 조용해진 뒤 최대 30분이 걸려요.",
+  "provider.endpointWait.background":
+    "{name}은(는) 에이전트의 백그라운드 작업이 멈추면 엔드포인트 변경 사항을 읽어요. 작업이 조용해진 뒤 최대 30분이 걸려요.",
+  "provider.endpointWait.restart": "다시 시작하면 지금 읽고 그 작업을 멈춰요.",
+  "provider.picker.customPendingBackground":
+    "엔드포인트의 모델을 아직 불러오지 않았어요. 제공자는 에이전트의 백그라운드 작업이 멈추면 모델을 읽어요. 어떤 에이전트인지는 서버 설정 > 제공자에서 볼 수 있어요.",
   "provider.action.install": "설치",
   "provider.action.signIn": "로그인",
   "provider.action.apiKey": "API 키",
