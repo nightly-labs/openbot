@@ -762,7 +762,6 @@ export async function runCommand(command: ClientBrowserCommand, context: Command
         await context.allow("site", url, command.key);
         if (looksLikeGrant(url)) await context.allow("sign-in", url, command.key);
         await attachForInput(id);
-        agentControls(id);
         if (typesText(command.key)) {
           const { field, frame } = await focusedIn(id);
           await allowFrame(url, frame, command.key, context);
@@ -771,6 +770,7 @@ export async function runCommand(command: ClientBrowserCommand, context: Command
           else if (field.payment === true || (await focusInClosedShadow(id, frame)))
             await context.allow("payment", site, command.key);
         }
+        agentControls(id);
         return result(`Pressed ${command.key}.`, (await afterAction(id, () => pressKey(id, command.key))).tab);
       case "scroll":
         await context.allow("site", url, "");
