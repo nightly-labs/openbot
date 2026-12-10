@@ -186,17 +186,38 @@ export class BootRecovery {
     return delivery.recipientAgentId === agentId && this.#mailbox.laneIdForDelivery(delivery.id) === null;
   }
 
-  #restartStopLine(
+  #personMessageInOwnChat(
+    delivery: UnresolvedDelivery,
+    agent: Pick<AgentSummary, "id" | "threadId">,
+    threadId: string,
+  ): boolean {
+    return threadId === agent.threadId && this.#inOwnChatOf(delivery, agent.id) && delivery.sender.kind === "user";
+  }
+
+  #continuesAfterRestart(
+    delivery: UnresolvedDelivery,
+    agent: Pick<AgentSummary, "id" | "threadId">,
+    threadId: string,
+    turnId: string | null,
+  ): boolean {
+    return (
+      this.#personMessageInOwnChat(delivery, agent, threadId) &&
+      !this.#conversation
+        .ensureSnapshot(agent.id, threadId)
+        .messages.some((message) => turnId !== null && message.turnId === turnId && isAgentAnswer(message))
+    );
+  }
+
+  #restartLine(
     delivery: UnresolvedDelivery,
     agent: Pick<AgentSummary, "id" | "threadId">,
     threadId: string,
     stoppedWorkId: string,
+    continues: boolean,
   ): ConversationMessage | null {
-    const id = `${stoppedWorkId}:stopped`;
+    const id = `${stoppedWorkId}:${continues ? "restart-continues" : "stopped"}`;
     if (
-      threadId !== agent.threadId ||
-      !this.#inOwnChatOf(delivery, agent.id) ||
-      delivery.sender.kind !== "user" ||
+      !this.#personMessageInOwnChat(delivery, agent, threadId) ||
       this.#restartNoticeThreads.has(threadId) ||
       this.#conversation.ensureSnapshot(agent.id, threadId).messages.some((message) => message.id === id)
     )
@@ -208,7 +229,7 @@ export class BootRecovery {
       status: "completed",
       createdAt: new Date().toISOString(),
       itemType: NO_ANSWER_NOTICE_ITEM_TYPE,
-      text: sourceText("status.agent.restartStopped"),
+      text: sourceText(continues ? "status.agent.restartContinues" : "status.agent.restartStopped"),
     };
   }
 
@@ -382,6 +403,20 @@ export class BootRecovery {
       () => new Set(deliveryIds.filter((id) => this.#hooks.retriesAfterRestart?.(id) === true)),
     );
     const stoppedByProviderExit = this.#lostToProviderExit.has(delivery.id);
+    const personRetries = yield* recoveryStep(
+      () =>
+        new Set(
+          target && !stoppedByProviderExit
+            ? deliveryIds.filter((id) => {
+                const context = this.#mailbox.getDelivery(id);
+                return (
+                  context !== null &&
+                  this.#continuesAfterRestart(context.delivery, target.agent, target.threadId, target.turnId ?? null)
+                );
+              })
+            : [],
+        ),
+    );
     const requeued = new Set<string>();
     for (const id of deliveryIds) {
       if (continuation && ownChat?.turnId)
@@ -389,7 +424,9 @@ export class BootRecovery {
       else if (
         terminal === "interrupted" &&
         target !== null &&
-        (yield* this.#mailbox.requeueAfterRestart(id, routineRetries.has(id)).pipe(toBootRecoveryFailed))
+        (yield* this.#mailbox
+          .requeueAfterRestart(id, routineRetries.has(id), personRetries.has(id))
+          .pipe(toBootRecoveryFailed))
       )
         requeued.add(id);
       else yield* this.#mailbox.markTerminal(id, terminal, reason).pipe(toBootRecoveryFailed);
@@ -443,8 +480,14 @@ export class BootRecovery {
           : null;
         if (continuationLine) changedMessages.push(continuationLine);
         const restartLine =
-          !continuation && terminal === "interrupted" && !stoppedByProviderExit && !requeued.has(delivery.id)
-            ? this.#restartStopLine(delivery, agent, threadId, target.turnId ?? firstDeliveryId(delivery.id, batchIds))
+          !continuation && terminal === "interrupted" && !stoppedByProviderExit
+            ? this.#restartLine(
+                delivery,
+                agent,
+                threadId,
+                target.turnId ?? firstDeliveryId(delivery.id, batchIds),
+                requeued.has(delivery.id),
+              )
             : null;
         if (restartLine) changedMessages.push(restartLine);
         const revision = this.#store.database.persistConversationChanges({

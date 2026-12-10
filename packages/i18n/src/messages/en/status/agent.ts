@@ -197,6 +197,7 @@ export const messages = defineMessages("status.agent", {
   "status.agent.planStopped": "The agent stopped with open steps in its plan. Send a message to continue.",
   "status.agent.turnStopped": "The agent stopped.",
   "status.agent.restartStopped": "OpenBot restarted before the agent finished. Send a message to continue.",
+  "status.agent.restartContinues": "OpenBot restarted before the agent finished. The agent continues.",
   "status.agent.continuationLimitReached":
     "The agent stopped before the request was done. It cannot continue by itself again. Send a message to continue.",
   "status.agent.compactionContinues":

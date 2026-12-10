@@ -160,6 +160,7 @@ export const messages = {
   "status.agent.turnStopped": "L'agente si è fermato.",
   "status.agent.restartStopped":
     "OpenBot si è riavviato prima che l'agente finisse. Invia un messaggio per continuare.",
+  "status.agent.restartContinues": "OpenBot si è riavviato prima che l'agente finisse. L'agente continua.",
   "status.agent.continuationLimitReached":
     "L'agente si è fermato prima di finire la richiesta. Non può più continuare da solo. Invia un messaggio per continuare.",
   "status.agent.compactionContinues":

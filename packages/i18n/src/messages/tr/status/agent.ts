@@ -153,6 +153,7 @@ export const messages = {
   "status.agent.turnStopped": "Ajan durdu.",
   "status.agent.restartStopped":
     "OpenBot, ajan işini bitirmeden yeniden başladı. Devam etmesi için bir mesaj gönderin.",
+  "status.agent.restartContinues": "OpenBot, ajan işini bitirmeden yeniden başladı. Ajan devam ediyor.",
   "status.agent.continuationLimitReached":
     "Ajan, istek bitmeden durdu. Kendi başına tekrar devam edemez. Devam etmesi için bir mesaj gönderin.",
   "status.agent.compactionContinues": "Ajan bağlamını sıkıştırırken bağlantı kesildi. Ajan devam ediyor.",

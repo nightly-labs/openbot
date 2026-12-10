@@ -157,6 +157,7 @@ export const messages = {
   "status.agent.turnStopped": "Агент остановился.",
   "status.agent.restartStopped":
     "OpenBot перезапустился до того, как агент закончил. Отправьте сообщение, чтобы продолжить.",
+  "status.agent.restartContinues": "OpenBot перезапустился до того, как агент закончил. Агент продолжает.",
   "status.agent.continuationLimitReached":
     "Агент остановился, не завершив запрос. Он больше не может продолжить сам. Отправьте сообщение, чтобы продолжить.",
   "status.agent.compactionContinues": "Соединение прервалось, пока агент сжимал контекст. Агент продолжает.",

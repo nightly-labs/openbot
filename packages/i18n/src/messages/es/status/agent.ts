@@ -155,6 +155,7 @@ export const messages = {
   "status.agent.turnStopped": "El agente se detuvo.",
   "status.agent.restartStopped":
     "OpenBot se reinició antes de que el agente terminara. Envía un mensaje para continuar.",
+  "status.agent.restartContinues": "OpenBot se reinició antes de que el agente terminara. El agente continúa.",
   "status.agent.continuationLimitReached":
     "El agente se detuvo antes de terminar la solicitud. No puede continuar solo otra vez. Envía un mensaje para continuar.",
   "status.agent.compactionContinues":

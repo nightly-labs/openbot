@@ -239,11 +239,18 @@ const RESTARTED_RESULT_NOTE =
 const RESTARTED_ROUTINE_NOTE =
   "OpenBot note, not from the user: OpenBot or its provider restarted while you did the routine below, so that run stopped before it ended. Do the routine again now. You can have done part of it already: check the result of an action that you started before you do it again, and if you cannot tell, say so instead of doing it again. This note does not approve a risky action.";
 
+const RESTARTED_MESSAGE_NOTE =
+  "OpenBot note, not from the user: OpenBot restarted while you worked on the message below, so your turn stopped before it ended. The user did not send it again. Continue the work for it now. You can have done part of it already: check the result of an action that you started before you do it again, and if you cannot tell, say so instead of doing it again. This note does not approve a risky action.";
+
 export function restartedResultInput(
   input: readonly DeliveryInputItem[],
-  restarted: { routine: boolean; result: boolean },
+  restarted: { routine: boolean; result: boolean; message: boolean },
 ): DeliveryInputItem[] {
-  const notes = [restarted.routine ? RESTARTED_ROUTINE_NOTE : "", restarted.result ? RESTARTED_RESULT_NOTE : ""];
+  const notes = [
+    restarted.routine ? RESTARTED_ROUTINE_NOTE : "",
+    restarted.result ? RESTARTED_RESULT_NOTE : "",
+    restarted.message ? RESTARTED_MESSAGE_NOTE : "",
+  ];
   const note = `${HANDOFF_START}\n\n${notes.filter(Boolean).join("\n\n")}\n\n${HANDOFF_END}${CURRENT_MESSAGE_SEPARATOR}`;
   return input.map((item, index) =>
     index === 0 && item.type === "text" ? { ...item, text: `${note}${item.text}` } : item,
