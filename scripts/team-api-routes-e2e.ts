@@ -3725,9 +3725,10 @@ try {
     signerDown: false,
   };
   const googleAppsReceipt = (paidCredits: number) => (googleAppsAccount.signerDown ? null : `receipt-${paidCredits}`);
+  let googleAppsNow = new Date("2026-12-10T12:00:00.000Z");
   const googleAppsAllowance = new GoogleAppsAllowance({
     path: join(root, "google-apps-usage.json"),
-    now: () => new Date("2026-12-10T12:00:00.000Z"),
+    now: () => googleAppsNow,
     credits: {
       hostId: () => "host-google-apps",
       read: (_hostId, month) =>
@@ -14050,14 +14051,16 @@ try {
   {
     const setup = { token: adaToken, protocol: TEAM_PROTOCOL_V10, capabilities: [GOOGLE_APPS_USAGE_CAPABILITY] };
     const route = GOOGLE_APPS_USAGE_ROUTES;
+    let usageMonth = "2026-12";
+    let usageResetsAt = Date.UTC(2027, 0, 1);
     const usageOf = (
       calls: { gmail: number; calendar: number; drive: number },
       paidCredits: number,
       limitCredits: number | null,
       stopped: string | null,
     ) => ({
-      month: "2026-12",
-      resetsAt: Date.UTC(2027, 0, 1),
+      month: usageMonth,
+      resetsAt: usageResetsAt,
       freeCalls: 500,
       callsPerCredit: 50,
       calls,
@@ -14079,6 +14082,19 @@ try {
         GOOGLE_APPS_USAGE_CODECS.get(route.usage)?.response(200, fresh.body) !== undefined,
       [summary(newest), summary(older), summary(fresh)],
     );
+    const beforeCharges = await take("gmail", 600);
+    const uncharged = await call("POST", route.usage, { ...setup, json: {} });
+    check(
+      "before April 2027 the host counts the calls past the 500 free calls, but does not stop them or buy credits",
+      beforeCharges === null &&
+        googleAppsAccount.reads === 0 &&
+        googleAppsAccount.buys === 0 &&
+        isDeepStrictEqual(uncharged.body, usageOf({ gmail: 600, calendar: 0, drive: 0 }, 0, 500, null)),
+      [summary(uncharged), JSON.stringify(googleAppsAccount)],
+    );
+    googleAppsNow = new Date("2027-04-10T12:00:00.000Z");
+    usageMonth = "2027-04";
+    usageResetsAt = Date.UTC(2027, 4, 1);
     const freeCalendar = await take("calendar", 490);
     const freeSearch = await take("gmail", 10);
     const afterFree = { ...googleAppsAccount };
@@ -14135,7 +14151,7 @@ try {
         isDeepStrictEqual(emptyAccount.body, usageOf({ gmail: 209, calendar: 690, drive: 2 }, 9, null, "credits")) &&
         isDeepStrictEqual(saved, {
           version: 1,
-          month: "2026-12",
+          month: "2027-04",
           calls: { gmail: 209, calendar: 690, drive: 2 },
           paidCredits: 9,
           limitCredits: null,
@@ -14183,7 +14199,7 @@ try {
     );
     await Effect.runPromise(
       googleAppsAllowance.receiveTransfer({
-        month: "2026-12",
+        month: "2027-04",
         calls: { gmail: 300, calendar: 900, drive: 0 },
         paidCredits: 4,
         limitCredits: 300,
@@ -14192,7 +14208,7 @@ try {
     const sameMonth = await call("POST", route.usage, { ...setup, json: {} });
     await Effect.runPromise(
       googleAppsAllowance.receiveTransfer({
-        month: "2026-11",
+        month: "2027-03",
         calls: { gmail: 9000, calendar: 9000, drive: 9000 },
         paidCredits: 99,
         limitCredits: null,

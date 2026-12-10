@@ -635,7 +635,7 @@ export function createRemoteApiApp(
             : 0;
         const answer = quota.overLimit
           ? googleOAuthError(429, "daily_limit")
-          : apps && googleAppsOverLimit(apps.calls, paidCredits)
+          : apps && googleAppsOverLimit(apps.month, apps.calls, paidCredits)
             ? googleOAuthError(429, "monthly_limit")
             : await exchangeGoogleToken(google, input, request.signal);
         answer.headers.set(GOOGLE_MCP_DAILY_UNITS_HEADER, String(quota.dailyUnits));
