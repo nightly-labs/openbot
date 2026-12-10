@@ -424,7 +424,7 @@ export const messages = {
   "mobile.agent.voice.title": "語音對話",
   "mobile.agent.voice.default": "預設",
   "mobile.agent.voice.footer":
-    "與 {name} 進行語音對話的每個人都會聽到此聲音。選擇「預設」時，每個人聽到自己在設定中選擇的 GPT Live Voice。",
+    "與 {name} 進行語音對話的每個人都會聽到此聲音。選擇「預設」時，每個人聽到自己在設定中選擇的 GPT Live Voice。更改從下一次語音對話開始生效。",
   "mobile.agent.voice.footerReadOnly":
     "與 {name} 進行語音對話的每個人都會聽到此聲音。選擇「預設」時，每個人聽到自己在設定中選擇的 GPT Live Voice。只有可以管理 {name} 的人才能更改。",
   "mobile.agent.voice.loadFailed": "無法載入聲音。",

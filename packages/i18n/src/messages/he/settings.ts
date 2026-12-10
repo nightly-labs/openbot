@@ -847,6 +847,7 @@ export const messages = {
     "שיחות קוליות עם כל סוכן משתמשות בקול החי של OpenAI עם ההתחברות של השרת ל-Codex. הקול שלך, הבקשות שלך והתשובות של הסוכן נשלחים ל-OpenAI.",
   "settings.voice.speech.speed.title": "מהירות",
   "settings.voice.speech.voice.title": "קול",
+  "settings.voice.speech.voice.description": "חל מהשיחה הקולית הבאה שלכם. סוכן עם קול משלו שומר עליו.",
   "settings.voice.speech.voice.female": "קול נשי {number}",
   "settings.voice.speech.voice.male": "קול גברי {number}",
   "settings.voice.speech.voice.listen": "האזנה",

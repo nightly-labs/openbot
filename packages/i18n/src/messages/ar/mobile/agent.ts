@@ -473,7 +473,7 @@ export const messages = {
   "mobile.agent.voice.title": "المحادثة الصوتية",
   "mobile.agent.voice.default": "افتراضي",
   "mobile.agent.voice.footer":
-    "كل من يجري محادثة صوتية مع {name} يسمع هذا الصوت. مع «افتراضي» يسمع كل شخص صوت GPT Live Voice الذي اختاره في إعداداته.",
+    "كل من يجري محادثة صوتية مع {name} يسمع هذا الصوت. مع «افتراضي» يسمع كل شخص صوت GPT Live Voice الذي اختاره في إعداداته. تُطبَّق التغييرات في المحادثة الصوتية التالية.",
   "mobile.agent.voice.footerReadOnly":
     "كل من يجري محادثة صوتية مع {name} يسمع هذا الصوت. مع «افتراضي» يسمع كل شخص صوت GPT Live Voice الذي اختاره في إعداداته. يمكن فقط لمن يستطيع إدارة {name} تغييره.",
   "mobile.agent.voice.loadFailed": "تعذر تحميل الصوت.",

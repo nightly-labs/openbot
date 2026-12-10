@@ -435,7 +435,7 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.voice.title": "Voice conversation",
   "mobile.agent.voice.default": "Default",
   "mobile.agent.voice.footer":
-    "Everyone who has a voice conversation with {name} hears this voice. With Default, each person hears the GPT Live Voice that they chose in their own settings.",
+    "Everyone who has a voice conversation with {name} hears this voice. With Default, each person hears the GPT Live Voice that they chose in their own settings. Changes apply to the next voice conversation.",
   "mobile.agent.voice.footerReadOnly":
     "Everyone who has a voice conversation with {name} hears this voice. With Default, each person hears the GPT Live Voice that they chose in their own settings. Only a person who can manage {name} can change it.",
   "mobile.agent.voice.loadFailed": "Could not load the voice.",

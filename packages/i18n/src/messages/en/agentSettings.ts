@@ -111,6 +111,7 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.voice.other": "Other",
   "agentSettings.voice.liveFor": "Voice conversation for {name}",
   "agentSettings.voice.spokenFor": "Spoken replies for {name}",
+  "agentSettings.voice.liveNote": "Voice conversation changes apply to the next voice conversation.",
   "agentSettings.voice.list.title": "Agent voices",
   "agentSettings.voice.list.search": "Search agents",
   "agentSettings.voice.list.distinct": "Give each agent its own voice",

@@ -871,6 +871,8 @@ export const messages = defineMessages("settings", {
     "Voice conversations with any agent use OpenAI live voice with the Codex sign-in of the server. Your voice, your requests and the agent's replies go to OpenAI.",
   "settings.voice.speech.speed.title": "Speed",
   "settings.voice.speech.voice.title": "Voice",
+  "settings.voice.speech.voice.description":
+    "Applies to your next voice conversation. An agent with its own voice keeps it.",
   "settings.voice.speech.voice.female": "Female voice {number}",
   "settings.voice.speech.voice.male": "Male voice {number}",
   "settings.voice.speech.voice.listen": "Listen",
