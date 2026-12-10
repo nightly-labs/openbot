@@ -183,6 +183,8 @@ export const messages = {
   "browser.signIn.failed": "OpenBot이 로그인 정보를 보내지 못했어요.",
   "browser.httpSignIn.title": "{site}에 로그인",
   "browser.httpSignIn.description": "이 사이트는 자체 사용자 이름과 비밀번호를 요구해요.",
+  "browser.httpSignIn.notSecure":
+    "이 사이트는 안전하지 않은 연결로 자체 사용자 이름과 비밀번호를 요구해요. 내 네트워크에 있는 기기에만 로그인하세요.",
   "browser.httpSignIn.refused": "사이트가 이 사용자 이름이나 비밀번호를 받아들이지 않았어요.",
   "browser.httpSignIn.username": "사용자 이름",
   "browser.httpSignIn.password": "비밀번호",

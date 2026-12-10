@@ -127,10 +127,16 @@ export function parseHttpSignInAnswer(value: unknown): BrowserHttpSignInInput {
     !isString(value.username) ||
     value.username.length > BROWSER_HTTP_SIGN_IN_USERNAME_LIMIT ||
     !isString(value.password) ||
-    value.password.length > BROWSER_HTTP_SIGN_IN_PASSWORD_LIMIT
+    value.password.length > BROWSER_HTTP_SIGN_IN_PASSWORD_LIMIT ||
+    (value.origin !== undefined && (!isString(value.origin) || value.origin.length > 2048))
   )
     throw new Error("Invalid browser sign-in answer.");
-  return { tabId, username: value.username, password: value.password };
+  return {
+    tabId,
+    username: value.username,
+    password: value.password,
+    ...(value.origin === undefined ? {} : { origin: value.origin }),
+  };
 }
 
 const BROWSER_WINDOW_LIST_LIMIT = 1_000;

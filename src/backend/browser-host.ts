@@ -27,6 +27,7 @@ import type {
   BrowserViewTarget,
   BrowserVisibilityInput,
 } from "@openbot/contracts/ipc";
+import { isHttpSignInOrigin } from "@openbot/contracts/local-network-host";
 import { isNumber, isString } from "@openbot/contracts/runtime-values";
 import type { BrowserSignInStorage } from "@openbot/contracts/team-protocol/browser-sign-in-storage-v1";
 import {
@@ -1431,7 +1432,8 @@ export class BrowserHost {
   ): Effect.fn.Return<void, BrowserOperationError> {
     const tab = yield* this.#requireTab(input.tabId);
     const prompt = tab.httpSignIn;
-    if (!prompt) return yield* browserFailure(new Error(sourceText("error.backend.browserHttpSignInInactive")));
+    if (!prompt || ("origin" in input && input.origin !== undefined && input.origin !== prompt.origin))
+      return yield* browserFailure(new Error(sourceText("error.backend.browserHttpSignInInactive")));
     delete tab.httpSignIn;
     this.#emitChanged();
     if ("cancel" in input) return;
@@ -4226,11 +4228,15 @@ export class BrowserHost {
     if (
       !details.isRequestForNavigation ||
       (scheme !== "basic" && scheme !== "digest") ||
-      url?.protocol !== "https:" ||
+      url === null ||
       details.url !== tab.mainFrameRequestUrl ||
       tab.secret
     )
       return;
+    if (!isHttpSignInOrigin(url) || (url.protocol === "http:" && this.#tabProxy(tab) !== null)) {
+      if (url.protocol === "http:") tab.insecureHttpSignIn = true;
+      return;
+    }
     const answer = tab.httpSignInAnswer;
     delete tab.httpSignInAnswer;
     if (answer && answer.origin === url.origin && answer.realm === authInfo.realm) {
@@ -4280,6 +4286,7 @@ export class BrowserHost {
     contents.on("did-start-navigation", (details) => {
       if (!details.isMainFrame || details.isSameDocument) return;
       tab.mainFrameRequestUrl = withoutFragment(details.url);
+      delete tab.insecureHttpSignIn;
       if (!tab.httpSignIn) return;
       delete tab.httpSignIn;
       changed();

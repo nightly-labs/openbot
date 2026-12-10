@@ -92,6 +92,8 @@ export const messages = {
   "mobile.browser.location.answerFailed": "無法回應位置請求。",
   "mobile.browser.httpSignIn.title": "登入 {site}",
   "mobile.browser.httpSignIn.description": "此網站要求輸入它自己的使用者名稱和密碼。",
+  "mobile.browser.httpSignIn.notSecure":
+    "此網站透過不安全的連線要求輸入它自己的使用者名稱和密碼。只登入你自己網路中的裝置。",
   "mobile.browser.httpSignIn.refused": "網站不接受此使用者名稱或密碼。",
   "mobile.browser.httpSignIn.username": "使用者名稱",
   "mobile.browser.httpSignIn.password": "密碼",

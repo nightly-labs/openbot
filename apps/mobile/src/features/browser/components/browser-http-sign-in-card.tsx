@@ -13,12 +13,14 @@ import { useText } from "@/shared/lib/text";
 
 export function BrowserHttpSignInCard({
   site,
+  insecure,
   refused,
   initialUsername,
   onUsernameChange,
   answer,
 }: {
   site: string;
+  insecure: boolean;
   refused: boolean;
   initialUsername: string;
   onUsernameChange: (username: string) => void;
@@ -53,7 +55,9 @@ export function BrowserHttpSignInCard({
     ? t("mobile.browser.httpSignIn.failed")
     : refused
       ? t("mobile.browser.httpSignIn.refused")
-      : t("mobile.browser.httpSignIn.description");
+      : insecure
+        ? t("mobile.browser.httpSignIn.notSecure")
+        : t("mobile.browser.httpSignIn.description");
   const field = "min-h-11 rounded-2xl bg-background px-3 font-sans text-foreground";
   return (
     <View

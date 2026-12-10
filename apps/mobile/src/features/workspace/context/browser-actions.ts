@@ -1,7 +1,9 @@
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import {
+  answerWithoutOrigin,
   BROWSER_HTTP_SIGN_IN_CAPABILITY,
   BROWSER_HTTP_SIGN_IN_ROUTES,
+  BROWSER_LOCAL_HTTP_SIGN_IN_CAPABILITY,
   decodeBrowserHttpSignInSnapshot,
 } from "@openbot/contracts/team-protocol/browser-http-sign-in-v1";
 import {
@@ -63,11 +65,12 @@ export function createBrowserActions({
       };
     },
     answerBrowserHttpSignIn: async (serverId, input) => {
+      const local = (capabilities.get(serverId) ?? []).includes(BROWSER_LOCAL_HTTP_SIGN_IN_CAPABILITY);
       const snapshot = await request(
         "POST",
         BROWSER_HTTP_SIGN_IN_ROUTES.answer,
         decodeBrowserHttpSignInSnapshot,
-        { ...input },
+        { ...(local ? input : answerWithoutOrigin(input)) },
         serverId,
       );
       liveState.update("browserHttpSignIns", (current) => ({

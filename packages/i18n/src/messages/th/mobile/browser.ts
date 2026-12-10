@@ -91,6 +91,8 @@ export const messages = {
   "mobile.browser.location.answerFailed": "ตอบคำขอตำแหน่งไม่สำเร็จ",
   "mobile.browser.httpSignIn.title": "ลงชื่อเข้าใช้ {site}",
   "mobile.browser.httpSignIn.description": "เว็บไซต์นี้ขอชื่อผู้ใช้และรหัสผ่านของเว็บไซต์เอง",
+  "mobile.browser.httpSignIn.notSecure":
+    "เว็บไซต์นี้ขอชื่อผู้ใช้และรหัสผ่านของเว็บไซต์เองผ่านการเชื่อมต่อที่ไม่ปลอดภัย ลงชื่อเข้าใช้เฉพาะอุปกรณ์ในเครือข่ายของคุณเองเท่านั้น",
   "mobile.browser.httpSignIn.refused": "เว็บไซต์ไม่ยอมรับชื่อผู้ใช้หรือรหัสผ่านนี้",
   "mobile.browser.httpSignIn.username": "ชื่อผู้ใช้",
   "mobile.browser.httpSignIn.password": "รหัสผ่าน",

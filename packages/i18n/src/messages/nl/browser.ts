@@ -202,6 +202,8 @@ export const messages = {
   "browser.signIn.failed": "OpenBot kon de login niet versturen.",
   "browser.httpSignIn.title": "Inloggen bij {site}",
   "browser.httpSignIn.description": "Deze site vraagt om een eigen gebruikersnaam en wachtwoord.",
+  "browser.httpSignIn.notSecure":
+    "Deze site vraagt via een onbeveiligde verbinding om een eigen gebruikersnaam en wachtwoord. Meld je alleen aan bij een apparaat in je eigen netwerk.",
   "browser.httpSignIn.refused": "De site heeft deze gebruikersnaam of dit wachtwoord niet geaccepteerd.",
   "browser.httpSignIn.username": "Gebruikersnaam",
   "browser.httpSignIn.password": "Wachtwoord",

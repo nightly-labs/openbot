@@ -137,6 +137,14 @@ describe("browser decoders", () => {
     ["browser tab with every optional field", decodeBrowserTab, fullTab],
     ["browser tab list", decodeBrowserTabs, [tab, fullTab]],
     [
+      "browser tab with a site sign-in over HTTP on the local network",
+      decodeBrowserTab,
+      {
+        ...tab,
+        httpSignIn: { origin: "http://192.168.1.20" },
+      },
+    ],
+    [
       "browser display state",
       decodeBrowserDisplayState,
       { tabs: [tab], activeTabId: "tab-1" } satisfies BrowserDisplayState,
@@ -217,9 +225,14 @@ describe("browser decoders", () => {
       { ...tab, permissionRequest: { id: "request-1", permission: "geolocation" } },
     ],
     [
-      "browser tab with a site sign-in over HTTP",
+      "browser tab with a site sign-in over HTTP on a public address",
       decodeBrowserTab,
       { ...tab, httpSignIn: { origin: "http://files.example.com" } },
+    ],
+    [
+      "browser tab with a site sign-in on a local address that is not HTTP",
+      decodeBrowserTab,
+      { ...tab, httpSignIn: { origin: "ftp://192.168.1.20" } },
     ],
     [
       "browser tab with a site sign-in path",

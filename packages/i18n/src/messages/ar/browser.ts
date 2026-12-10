@@ -206,6 +206,8 @@ export const messages = {
   "browser.signIn.failed": "تعذّر على OpenBot إرسال تسجيل الدخول.",
   "browser.httpSignIn.title": "تسجيل الدخول إلى {site}",
   "browser.httpSignIn.description": "يطلب هذا الموقع اسم المستخدم وكلمة المرور الخاصين به.",
+  "browser.httpSignIn.notSecure":
+    "يطلب هذا الموقع اسم المستخدم وكلمة المرور الخاصين به عبر اتصال غير آمن. سجّل الدخول فقط إلى جهاز على شبكتك الخاصة.",
   "browser.httpSignIn.refused": "لم يقبل الموقع اسم المستخدم أو كلمة المرور هذه.",
   "browser.httpSignIn.username": "اسم المستخدم",
   "browser.httpSignIn.password": "كلمة المرور",

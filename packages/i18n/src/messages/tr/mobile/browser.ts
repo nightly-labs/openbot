@@ -96,6 +96,8 @@ export const messages = {
   "mobile.browser.location.answerFailed": "Konum isteği yanıtlanamadı.",
   "mobile.browser.httpSignIn.title": "{site} sitesinde oturum aç",
   "mobile.browser.httpSignIn.description": "Bu site kendi kullanıcı adını ve şifresini istiyor.",
+  "mobile.browser.httpSignIn.notSecure":
+    "Bu site kendi kullanıcı adını ve şifresini güvenli olmayan bir bağlantı üzerinden istiyor. Yalnızca kendi ağınızdaki bir cihazda oturum açın.",
   "mobile.browser.httpSignIn.refused": "Site bu kullanıcı adını veya şifreyi kabul etmedi.",
   "mobile.browser.httpSignIn.username": "Kullanıcı adı",
   "mobile.browser.httpSignIn.password": "Şifre",
