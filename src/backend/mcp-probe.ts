@@ -890,8 +890,10 @@ const SERVER_REASON_LIMIT = 200;
 const decodeServerErrorBody = Schema.decodeUnknownOption(
   Schema.fromJsonString(
     Schema.Struct({
-      error: Schema.optional(Schema.Union([Schema.String, Schema.Struct({ message: Schema.String })])),
-      error_description: Schema.optional(Schema.String),
+      error: Schema.optional(
+        Schema.NullOr(Schema.Union([Schema.String, Schema.Struct({ message: Schema.optional(Schema.String) })])),
+      ),
+      error_description: Schema.optional(Schema.NullOr(Schema.String)),
     }),
   ),
 );
@@ -914,7 +916,8 @@ function structuredReason(body: string): string | null {
   const decoded = decodeServerErrorBody(body);
   if (Option.isNone(decoded)) return null;
   const { error, error_description: description } = decoded.value;
-  return typeof error === "object" ? error.message : (description ?? error ?? null);
+  if (typeof error === "string") return description || error;
+  return error?.message || description || null;
 }
 
 function firstLine(text: string): string {
