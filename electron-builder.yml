@@ -6,6 +6,7 @@ protocols:
     schemes:
       - openbot
 asar: true
+npmRebuild: false
 artifactName: ${productName}-${version}-${arch}.${ext}
 electronUpdaterCompatibility: ">=2.16"
 electronFuses:
@@ -18,10 +19,7 @@ electronFuses:
   onlyLoadAppFromAsar: true
   loadBrowserProcessSpecificV8Snapshot: false
   grantFileProtocolExtraPrivileges: false
-publish:
-  provider: github
-  owner: nightly-labs
-  repo: openbot
+publish: null
 files:
   - out/**/*
   - package.json
@@ -30,6 +28,7 @@ files:
   - "!node_modules/@anthropic-ai/claude-agent-sdk-darwin-*/**/*"
   - "!node_modules/@anthropic-ai/claude-agent-sdk-linux-*/**/*"
   - "!node_modules/@anthropic-ai/claude-agent-sdk-win32-*/**/*"
+  - "!node_modules/@indutny/simple-windows-notifications/prebuilds/win32-x64/**/*"
   - "!node_modules/effect/src/**/*"
   - "!node_modules/**/*.map"
 asarUnpack:
@@ -136,14 +135,13 @@ win:
   extraResources:
     - from: .openbot-build/voice/runtime
       to: voice/runtime
-    - from: build/remote-desktop-runtime
-      to: remote-desktop-runtime
-    - from: build/cua-driver/win32/x64
-      to: cua-driver/win32/x64
+    - from: build/cua-driver/win32/${arch}
+      to: cua-driver/win32/${arch}
   target:
     - target: nsis
       arch:
         - x64
+        - arm64
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
