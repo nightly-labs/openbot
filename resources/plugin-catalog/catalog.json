@@ -1347,6 +1347,12 @@
       "detailSha256": "affeecb3a77e77f35484c18aa1f248c490e3064480251357574c3be811e31c45"
     },
     {
+      "slug": "serpkin",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "c877dedcbdefdcf6228d6fd5fbf6730dc44de18b0651a4bec920b7912a4bbfb7"
+    },
+    {
       "slug": "servicem8",
       "version": "1.0.0",
       "featured": false,
