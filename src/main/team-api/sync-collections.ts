@@ -1,4 +1,11 @@
-import { CHANNEL_CHATS_CAPABILITY, type CrmCustomer, canAdministerServer, type TeamRole } from "@openbot/contracts/ipc";
+import {
+  CHANNEL_CHATS_CAPABILITY,
+  type CrmCustomer,
+  canAdministerServer,
+  isWorkflowBuilderAgentId,
+  type TeamRole,
+  withoutWorkflowBuilder,
+} from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { AGENT_HIDDEN_CAPABILITY, AGENT_HIDDEN_ROUTES } from "@openbot/contracts/team-protocol/agent-hidden-v1";
@@ -155,7 +162,10 @@ export function teamSyncCollections(sources: TeamSyncSources): SyncHostCollectio
         const rows = () =>
           listRows(
             AGENTS_SYNC_COLLECTION,
-            encodedList(encode(viewer, "GET", TEAM_API_ROUTES.agents.all, sources.agents().listAgents()), null),
+            encodedList(
+              encode(viewer, "GET", TEAM_API_ROUTES.agents.all, withoutWorkflowBuilder(sources.agents().listAgents())),
+              null,
+            ),
           );
         const ready = sources.agentsReady();
         return ready ? ready.then(rows) : rows();
@@ -166,7 +176,7 @@ export function teamSyncCollections(sources: TeamSyncSources): SyncHostCollectio
           const agents = sources
             .agents()
             .listAgents()
-            .filter((agent) => wanted.has(agent.id));
+            .filter((agent) => wanted.has(agent.id) && !isWorkflowBuilderAgentId(agent.id));
           return listRows(
             AGENTS_SYNC_COLLECTION,
             encodedList(encode(viewer, "GET", TEAM_API_ROUTES.agents.all, agents), null),

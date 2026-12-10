@@ -7,6 +7,7 @@ import {
   agentProviderDescriptor,
   agentSteersTurns,
   customAgentIdOfModel,
+  isKnownAgentProvider,
 } from "@openbot/contracts/agent-providers";
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import { CREDIT_MEDIA_PREFERRED_MODELS } from "@openbot/contracts/credit-media";
@@ -90,6 +91,7 @@ import type {
   McpSignInState,
   McpTestResult,
   MessagePinner,
+  OpenWorkflowBuilderInput,
   PasswordManagerId,
   PinnedMessagesSnapshot,
   ProviderAccountCodeLoginStart,
@@ -117,6 +119,7 @@ import type {
   SaveMcpSignInAppInput,
   SaveSkillSuggestionInput,
   SendMessageInput,
+  SendWorkflowBuilderInput,
   SentMessageStats,
   SetAgentHiddenInput,
   SetAgentMemoryInclusionInput,
@@ -124,6 +127,7 @@ import type {
   SetMcpServerEnabledInput,
   SetMessagePinnedInput,
   SetMessageReactionInput,
+  SetWorkflowBuilderRuntimeInput,
   SharedTable,
   SidebarLayoutSnapshot,
   SidebarSection,
@@ -144,6 +148,7 @@ import type {
   VoiceLiveStart,
   WithdrawFeedbackInput,
   WithdrawFeedbackResult,
+  WorkflowBuilderSession,
 } from "@openbot/contracts/ipc";
 import {
   AGENT_MEMORY_APPS,
@@ -187,6 +192,7 @@ import {
   sameAgentModelChoice,
   TURN_RETRY_MODEL_LIMIT,
   type TurnRetryOffer,
+  WORKFLOW_BUILDER_AGENT_ID,
   WORKFLOW_CATALOG_PROVIDERS,
   WORKFLOW_MEDIA_CATALOG_MAX,
   WORKFLOW_MEDIA_SERVICE_ACCOUNT_MAX,
@@ -201,6 +207,8 @@ import {
   type WorkflowMediaProvider,
   type WorkflowMediaProviders,
   type WorkflowMediaSpecs,
+  withoutWorkflowBuilder,
+  workflowBuilderText,
   workflowCatalogSource,
   workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
@@ -386,7 +394,11 @@ import {
   workflowMediaAnswerError,
   workflowMediaError,
 } from "./agent/workflow-generation-error";
-import { promptInstructionsFile } from "./agent/workspace-instructions";
+import {
+  promptInstructionsFile,
+  readAgentInstructionsFile,
+  saveAgentInstructionsFile,
+} from "./agent/workspace-instructions";
 import { confinedWritesAllowed, effectiveAgentFolders } from "./agent/workspace-sandbox";
 import type { AgentApiKeys } from "./agent-api-keys";
 import { type AgentClient, type AgentProvider, fixedContextCompaction } from "./agent-client";
@@ -476,6 +488,17 @@ import {
 } from "./workspace-paths";
 
 const logger = createOpenBotLogger("agent-service");
+const WORKFLOW_BUILDER_NAME = "Workflow builder";
+const WORKFLOW_BUILDER_INSTRUCTIONS = `# Workflow builder
+
+You are the workflow builder of this OpenBot server. Your only job is to read and change the workflow that the person has open on the workflow canvas.
+
+- Each message starts with a tag such as <workflow id="..." steps="..." />. The id is the workflow that is open. The steps are the ids of the steps that the person selected. When the tag has no steps, the person selected no step.
+- Before you change the workflow, read it with openbot.read_workflow and that id. Change it only with openbot.edit_workflow and that id.
+- The name of a step on the canvas is its stepName field. To rename a step, set fields.stepName in an update op.
+- Do not read, change, run or delete other workflows. Do not do other work. When the person asks for other work, tell them to ask one of their agents.
+- Keep your replies short: one or two sentences that say what you changed or what you need to know. Do not repeat the workflow.
+`;
 
 const routingLogger = createOpenBotLogger("channel-routing");
 const errorLogger = createOpenBotLogger("agent-error");
@@ -1731,7 +1754,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       },
     });
     this.channels = new ChannelService(store.database, mailbox, new ChannelImages(store.channelImagesRoot), {
-      agents: () => this.listAgents(),
+      agents: () => withoutWorkflowBuilder(this.listAgents()),
       generate: (lead, prompt, fallbacks = [], background = false) =>
         Effect.gen({ self: this }, function* () {
           const modelOf = (agent: AgentSummary) =>
@@ -2771,7 +2794,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   sidebarChatIds(): Set<string> {
     const ids = new Set(this.channels.store.ids());
-    for (const agent of this.listAgents()) ids.add(agent.id);
+    for (const agent of withoutWorkflowBuilder(this.listAgents())) ids.add(agent.id);
     return ids;
   }
 
@@ -7737,6 +7760,118 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return this.#tasks.publicTask(task);
   }).bind(this);
 
+  readonly openWorkflowBuilder = Effect.fn("AgentService.openWorkflowBuilder")(function* (
+    this: AgentService,
+    input: OpenWorkflowBuilderInput,
+  ): Effect.fn.Return<WorkflowBuilderSession, AgentLifecycleFailed> {
+    yield* this.#builderWorkflowTitle(input.workflowId);
+    const agent = yield* this.#workflowBuilder();
+    return this.#workflowBuilderSession(agent, input.workflowId);
+  }).bind(this);
+
+  readonly sendWorkflowBuilder = Effect.fn("AgentService.sendWorkflowBuilder")(function* (
+    this: AgentService,
+    input: SendWorkflowBuilderInput,
+    sender?: ConversationMessageSender,
+    timezone?: string,
+  ): Effect.fn.Return<AgentTask, AgentLifecycleFailed> {
+    const title = yield* this.#builderWorkflowTitle(input.workflowId);
+    const agent = yield* this.#workflowBuilder();
+    const task = yield* this.#tasks
+      .workflowThread(agent.id, input.workflowId, title)
+      .pipe(Effect.mapError((cause) => new AgentLifecycleFailed({ operation: "open workflow builder thread", cause })));
+    yield* this.sendMessage(
+      {
+        agentId: agent.id,
+        taskId: task.taskId,
+        text: workflowBuilderText(input),
+        ...(input.attachmentDraftIds ? { attachmentDraftIds: input.attachmentDraftIds } : {}),
+        ...(input.clientMessageId ? { clientMessageId: input.clientMessageId } : {}),
+      },
+      sender,
+      timezone,
+    );
+    return yield* lifecycleStep("read workflow builder thread", () =>
+      this.#tasks.publicTask(this.#tasks.require(agent.id, task.taskId)),
+    );
+  }).bind(this);
+
+  readonly setWorkflowBuilderRuntime = Effect.fn("AgentService.setWorkflowBuilderRuntime")(function* (
+    this: AgentService,
+    input: SetWorkflowBuilderRuntimeInput,
+  ): Effect.fn.Return<WorkflowBuilderSession, AgentLifecycleFailed> {
+    const { provider } = input;
+    if (!isKnownAgentProvider(provider))
+      return yield* new AgentLifecycleFailed({
+        operation: "set workflow builder model",
+        cause: new Error(sourceText("error.agent.modelProviderMismatch")),
+      });
+    yield* this.#builderWorkflowTitle(input.workflowId);
+    yield* this.#workflowBuilder();
+    const agent = yield* this.updateAgent({
+      agentId: WORKFLOW_BUILDER_AGENT_ID,
+      provider,
+      model: input.model,
+      reasoningEffort: input.reasoningEffort,
+    });
+    return this.#workflowBuilderSession(agent, input.workflowId);
+  }).bind(this);
+
+  readonly #builderWorkflowTitle = Effect.fn("AgentService.builderWorkflowTitle")(function* (
+    this: AgentService,
+    workflowId: string,
+  ): Effect.fn.Return<string, AgentLifecycleFailed> {
+    const workflows = this.#workflowTools?.();
+    if (!workflows)
+      return yield* new AgentLifecycleFailed({
+        operation: "find workflow",
+        cause: new Error(sourceText("error.workflow.missing")),
+      });
+    const detail = yield* workflows
+      .get(workflowId)
+      .pipe(
+        Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "find workflow", cause: failure.cause })),
+      );
+    return detail.summary.title;
+  }).bind(this);
+
+  readonly #workflowBuilder = Effect.fn("AgentService.workflowBuilder")(function* (
+    this: AgentService,
+  ): Effect.fn.Return<AgentSummary, AgentLifecycleFailed> {
+    const existing = this.#store.get(WORKFLOW_BUILDER_AGENT_ID);
+    if (existing) return existing;
+    const created = yield* this.#store
+      .getOrCreate(WORKFLOW_BUILDER_AGENT_ID, WORKFLOW_BUILDER_NAME, WORKFLOW_BUILDER_NAME)
+      .pipe(
+        Effect.flatMap((agent) =>
+          this.#store.updateAgent({ agentId: agent.id, computerUse: false, memory: false, notifications: false }),
+        ),
+        Effect.mapError(
+          (failure) => new AgentLifecycleFailed({ operation: "create workflow builder", cause: failure.cause }),
+        ),
+      );
+    const instructions = yield* readAgentInstructionsFile(created.workspacePath).pipe(Effect.option);
+    if (Option.isSome(instructions) && !instructions.value.exists)
+      yield* saveAgentInstructionsFile(created.workspacePath, WORKFLOW_BUILDER_INSTRUCTIONS, "").pipe(
+        Effect.catch((failure) =>
+          Effect.sync(() => logger.warn("Could not write the workflow builder instructions.", toLogValue(failure))),
+        ),
+      );
+    return created;
+  }).bind(this);
+
+  #workflowBuilderSession(agent: AgentSummary, workflowId: string): WorkflowBuilderSession {
+    const runtime = agent.pendingRuntime ?? agent;
+    const task = this.#tasks.workflowThreadOf(agent.id, workflowId);
+    return {
+      agentId: agent.id,
+      provider: runtime.provider,
+      model: runtime.model,
+      reasoningEffort: runtime.reasoningEffort,
+      task: task ? this.#tasks.publicTask(task) : null,
+    };
+  }
+
   readonly runQueuedMessageAsTask = Effect.fn("AgentService.runQueuedMessageAsTask")(function* (
     this: AgentService,
     input: RunQueuedMessageAsTaskInput,
@@ -9077,6 +9212,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   });
 
   #emit(event: AgentEvent, memberId?: string): void {
+    if (event.type === "agents-changed") event = { ...event, agents: withoutWorkflowBuilder(event.agents) };
     recordAgentRestartActivity(event);
     if (event.type === "usage-changed") for (const provider of AGENT_PROVIDERS) this.#refreshPoolInUse(provider);
     this.#liveVoice?.observe(event);

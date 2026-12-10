@@ -71,6 +71,7 @@ import {
   sidebarFolderTreeOrder,
   type UpdateAgentInput,
   type UpdateHostIdentityInput,
+  withoutWorkflowBuilder,
 } from "@openbot/contracts/ipc";
 import {
   type EventRoutine,
@@ -346,7 +347,7 @@ export class InstanceTransferService {
     this: InstanceTransferService,
   ): Effect.fn.Return<InstanceTransferSummary, ArchiveOperationError> {
     const agents: InstanceTransferAgent[] = [];
-    for (const agent of this.options.agents.listAgents()) {
+    for (const agent of withoutWorkflowBuilder(this.options.agents.listAgents())) {
       const files = yield* workspaceFiles(agent.workspacePath).pipe(Effect.orElseSucceed(() => []));
       const skills = yield* skillFolders(agent.workspacePath).pipe(Effect.orElseSucceed(() => []));
       agents.push({
@@ -383,7 +384,7 @@ export class InstanceTransferService {
     exporter?: string,
     options: { sharedSkills?: boolean } = {},
   ): Effect.fn.Return<PreparedExport, ArchiveOperationError> {
-    const all = this.options.agents.listAgents();
+    const all = withoutWorkflowBuilder(this.options.agents.listAgents());
     const selected = input.agentIds.map((id) => all.find((agent) => agent.id === id));
     if (selected.some((agent) => !agent))
       return yield* archiveFailure(new Error(sourceText("error.import.agentNotInExport")));
@@ -1185,7 +1186,7 @@ export class InstanceTransferService {
     if (selected.length !== input.keys.length)
       return yield* archiveFailure(new Error(sourceText("error.import.agentNotInExport")));
     const agentLimit = this.options.agents.agentLimit();
-    if (this.options.agents.listAgents().length + selected.length > agentLimit)
+    if (withoutWorkflowBuilder(this.options.agents.listAgents()).length + selected.length > agentLimit)
       return yield* archiveFailure(new Error(sourceText("error.import.serverAgentLimit", { limit: agentLimit })));
     const archive = yield* readArchiveEffect(staged.path, staged.limits);
     if (archive.fingerprint !== staged.fingerprint)

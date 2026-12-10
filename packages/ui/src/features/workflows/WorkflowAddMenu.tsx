@@ -148,9 +148,12 @@ export function WorkflowAddMenu(props: {
     }));
   return (
     <DropdownMenu.Root placement="top" gutter={8} getAnchorRect={props.getAnchorRect} modal={false}>
-      <DropdownMenu.Trigger class={`${buttonVariants({ size: "sm" })} wfn-hud-button wfn-hud-add-button`}>
+      <DropdownMenu.Trigger
+        class={`${buttonVariants({ size: "sm" })} wfn-hud-button wfn-hud-add-button`}
+        aria-label={t("workflow.canvas.add.node")}
+      >
         <Plus aria-hidden="true" />
-        {t("workflow.canvas.add.node")}
+        <span class="wfn-hud-add-label">{t("workflow.canvas.add.node")}</span>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <PickerActions
