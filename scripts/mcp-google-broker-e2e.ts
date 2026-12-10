@@ -224,7 +224,7 @@ child.stdout?.on("data", (chunk: Buffer) => serviceOutput.push(chunk.toString())
 child.stderr?.on("data", (chunk: Buffer) => serviceOutput.push(chunk.toString()));
 const signalUrl = `ws://127.0.0.1:${signalPort}/v1/signal`;
 const withTicket: GoogleHost = {
-  available: () => true,
+  prepare: () => Effect.void,
   ticket: async () => ({ ticket: await hostTicket(), signalUrl }),
 };
 
@@ -304,7 +304,7 @@ try {
     await check("A plan limit in the host ticket becomes the host's limit", async () => {
       const planned = new Map(records);
       const host: GoogleHost = {
-        available: () => true,
+        prepare: () => Effect.void,
         ticket: async () => ({ ticket: await hostTicket(5_000), signalUrl }),
       };
       const oauthOnPlan = oauthWith(planned, host, []);
@@ -380,7 +380,7 @@ try {
       const bodies: string[] = [];
       const old = await startOldSignal(oldSignalPort, bodies);
       const host: GoogleHost = {
-        available: () => true,
+        prepare: () => Effect.void,
         ticket: async () => ({ ticket: await hostTicket(), signalUrl: `ws://127.0.0.1:${oldSignalPort}/v1/signal` }),
       };
       const oldRecords = new Map(records);
@@ -472,17 +472,58 @@ try {
     }
   });
 
-  await check("A host with no OpenBot account does not get the OpenBot app", async () => {
+  await check("A host with no OpenBot account gets the account sentence before any page opens", async () => {
     const pages: string[] = [];
-    const oauth = oauthWith(new Map(), { available: () => false, ticket: async () => null }, pages);
+    const needsAccount = sourceText("error.backend.googleSignInNeedsAccount");
+    const oauth = oauthWith(
+      new Map(),
+      {
+        prepare: () => Effect.fail(new Error(needsAccount)),
+        ticket: async () => null,
+      },
+      pages,
+    );
     try {
       const attempt = oauth.signIn(SERVER_URL);
       expect(attempt !== null, "No sign-in.");
-      await runCauseEffect(attempt.begin()).catch(() => false);
+      const failure = await runCauseEffect(attempt.begin()).then(
+        () => null,
+        (error: unknown) => (error instanceof Error ? error.message : String(error)),
+      );
       attempt.abandon();
-      const named = pages.some((page) => new URL(page).searchParams.get("client_id") === CLIENT_ID);
-      expect(!named, "A page opened for the OpenBot app.");
-      return `${pages.length} pages opened, none for the OpenBot app`;
+      expect(failure?.includes(needsAccount) === true, `error: ${failure}`);
+      expect(!attempt.registrationUnsupported(), "The sign-in fell back to app registration.");
+      expect(pages.length === 0, `${pages.length} pages opened.`);
+      return failure;
+    } finally {
+      await runCauseEffect(oauth.close());
+    }
+  });
+
+  await check("A host that is set up during the sign-in opens Google's page after the setup", async () => {
+    const pages: string[] = [];
+    let setUp = false;
+    const oauth = oauthWith(
+      new Map(),
+      {
+        prepare: () =>
+          Effect.promise(() => Promise.resolve()).pipe(
+            Effect.tap(() =>
+              Effect.sync(() => {
+                setUp = true;
+              }),
+            ),
+          ),
+        ticket: async () => (setUp ? { ticket: await hostTicket(), signalUrl } : null),
+      },
+      pages,
+    );
+    try {
+      const { attempt, page } = await openPage(oauth, pages);
+      attempt.abandon();
+      expect(setUp, "The page opened before the host was set up.");
+      expect(page.searchParams.get("client_id") === CLIENT_ID, "The page does not name the OpenBot app.");
+      return "the setup ran, then the OpenBot app page opened";
     } finally {
       await runCauseEffect(oauth.close());
     }
@@ -527,7 +568,7 @@ try {
   await check("A host with no ticket gets the account sentence", async () => {
     const pages: string[] = [];
     const calls = googleCalls.length;
-    const none = oauthWith(new Map(), { available: () => true, ticket: async () => null }, pages);
+    const none = oauthWith(new Map(), { prepare: () => Effect.void, ticket: async () => null }, pages);
     try {
       const { attempt, page } = await openPage(none, pages);
       expect(none.receiveAuthorizationCode(page.searchParams.get("state") ?? "", CODE), "No sign-in waited.");
