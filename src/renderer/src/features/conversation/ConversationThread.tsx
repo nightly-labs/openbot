@@ -50,7 +50,6 @@ export function ConversationThread() {
     attachmentDownloads,
     imageCopies,
     openThreadFile,
-    browserTakeoverResolution,
     installedSkills,
     installedSkillsLoadFailed,
     mcpServers,
@@ -95,7 +94,7 @@ export function ConversationThread() {
       });
     },
   });
-  const takeoverShown = () => props.browserTakeover !== undefined || browserTakeoverResolution() !== null;
+  const takeoverShown = () => props.browserTakeover !== undefined;
   const locationAsked = () => browserTabs().some((tab) => tab.permissionRequest !== undefined);
   const hasAttention = createMemo(() => takeoverShown() || locationAsked() || props.prompt !== undefined);
   const messages = createProjection<AgentMessage[]>(

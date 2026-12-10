@@ -62,16 +62,8 @@ export const Narrow: Story = {
   ),
 };
 
-export const Completed: Story = {
-  args: { decision: "complete" },
-};
-
 export const NotOpenable: Story = {
   args: { onOpen: undefined },
-};
-
-export const Cancelled: Story = {
-  args: { decision: "cancel" },
 };
 
 export const TabUnavailable: Story = {
@@ -93,12 +85,4 @@ export const SignInBlocked: Story = {
 
 export const SignInBlockedWaiting: Story = {
   args: { tab: blockedTab, onSignInLocally: fn(), signInBlocked: { server: "Hello", signingIn: true } },
-};
-
-export const SignInBlockedCompleted: Story = {
-  args: { tab: blockedTab, decision: "complete", signInBlocked: { server: "Hello", signingIn: false } },
-};
-
-export const SignInBlockedCancelled: Story = {
-  args: { tab: blockedTab, decision: "cancel", signInBlocked: { server: "Hello", signingIn: false } },
 };

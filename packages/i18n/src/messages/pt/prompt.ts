@@ -51,14 +51,9 @@ export const messages = {
   "prompt.approval.network": "Acesso à rede",
   "prompt.approval.read": "Ler {path}",
   "prompt.approval.write": "Gravar {path}",
-  "prompt.browser.title.complete": "Etapa concluída ({host})",
-  "prompt.browser.title.cancelled": "Etapa cancelada ({host})",
   "prompt.browser.title.pending": "Conclua a etapa ({host})",
-  "prompt.browser.cancelled": "Cancelado",
   "prompt.browser.reload":
     "O OpenBot não conseguiu terminar de inserir a senha ou o código. Os campos podem estar vazios de novo. Insira todos os valores outra vez e conclua qualquer verificação da página. Conclua o login e recarregue a página do navegador antes de escolher “Terminei”. A inspeção da página continua bloqueada até que a página seja recarregada.",
-  "prompt.browser.continuing": "{name} está continuando.",
-  "prompt.browser.cancelledBody": "A etapa no navegador foi cancelada.",
   "prompt.browser.pendingBody":
     "Abra a página para concluir o login, a verificação ou o consentimento. Depois, deixe {name} continuar.",
   "prompt.browser.openPage": "Abrir {title}",
@@ -67,12 +62,10 @@ export const messages = {
   "prompt.browser.pageFallback": "Página do navegador",
   "prompt.browser.hostFallback": "o navegador",
   "prompt.browser.signInBlocked.title": "{host} bloqueou o login a partir de {server}",
-  "prompt.browser.signInBlocked.cancelledTitle": "Login em {host} cancelado",
   "prompt.browser.signInBlocked.body":
     "Entre neste computador. O OpenBot envia apenas o login de {host} para {server}, e {name} continua.",
   "prompt.browser.signInBlocked.desktopBody":
     "{host} não aceita um login a partir do servidor. Abra este chat no app OpenBot para computador e entre por lá. Depois, {name} continua.",
-  "prompt.browser.signInBlocked.cancelledBody": "O login foi cancelado.",
   "prompt.browser.signInBlocked.waiting": "Aguardando o login",
   "prompt.browser.signInBlocked.waitingButton": "Aguardando o login…",
   "prompt.browser.signInBlocked.page": "{host} em {server}",

@@ -58,14 +58,9 @@ export const messages = {
   "prompt.approval.network": "الوصول إلى الشبكة",
   "prompt.approval.read": "قراءة {path}",
   "prompt.approval.write": "كتابة {path}",
-  "prompt.browser.title.complete": "اكتملت الخطوة على {host}",
-  "prompt.browser.title.cancelled": "أُلغيت الخطوة على {host}",
   "prompt.browser.title.pending": "أكمل الخطوة على {host}",
-  "prompt.browser.cancelled": "أُلغي",
   "prompt.browser.reload":
     "تعذّر على OpenBot إكمال إدخال كلمة المرور أو الرمز. قد تكون الحقول فارغة مرة أخرى. أدخل كل القيم مرة أخرى وأكمل أي تحقق في الصفحة. أكمل تسجيل الدخول، ثم أعد تحميل صفحة المتصفح قبل اختيار «انتهيت». يبقى فحص الصفحة محظورًا حتى تُعاد تحميلها.",
-  "prompt.browser.continuing": "يتابع {name}.",
-  "prompt.browser.cancelledBody": "أُلغيت خطوة المتصفح.",
   "prompt.browser.pendingBody": "افتح الصفحة لإكمال تسجيل الدخول أو التحقق أو الموافقة. ثم دع {name} يتابع.",
   "prompt.browser.openPage": "فتح {title}",
   "prompt.browser.openFailed": "تعذّر فتح الصفحة في النافذة الرئيسية. حاول مرة أخرى.",
@@ -73,12 +68,10 @@ export const messages = {
   "prompt.browser.pageFallback": "صفحة المتصفح",
   "prompt.browser.hostFallback": "المتصفح",
   "prompt.browser.signInBlocked.title": "حظر {host} تسجيل الدخول من {server}",
-  "prompt.browser.signInBlocked.cancelledTitle": "أُلغي تسجيل الدخول إلى {host}",
   "prompt.browser.signInBlocked.body":
     "سجّل الدخول على هذا الحاسوب. يرسل OpenBot تسجيل الدخول إلى {host} فقط إلى {server}، ويتابع {name}.",
   "prompt.browser.signInBlocked.desktopBody":
     "لا يقبل {host} تسجيل الدخول من الخادم. افتح هذه المحادثة في تطبيق OpenBot لسطح المكتب على حاسوبك، وسجّل الدخول هناك. بعد ذلك يتابع {name}.",
-  "prompt.browser.signInBlocked.cancelledBody": "أُلغي تسجيل الدخول.",
   "prompt.browser.signInBlocked.waiting": "جارٍ انتظار تسجيل الدخول",
   "prompt.browser.signInBlocked.waitingButton": "جارٍ انتظار تسجيل الدخول…",
   "prompt.browser.signInBlocked.page": "{host} على {server}",

@@ -51,14 +51,9 @@ export const messages = {
   "prompt.approval.network": "ネットワークアクセス",
   "prompt.approval.read": "{path} を読み取る",
   "prompt.approval.write": "{path} に書き込む",
-  "prompt.browser.title.complete": "{host} での手順が完了しました",
-  "prompt.browser.title.cancelled": "{host} での手順はキャンセルされました",
   "prompt.browser.title.pending": "{host} で手順を完了してください",
-  "prompt.browser.cancelled": "キャンセル済み",
   "prompt.browser.reload":
     "OpenBot はパスワードまたはコードの入力を完了できませんでした。入力欄が空に戻っている場合があります。すべての値をもう一度入力し、ページの確認があれば完了してください。サインインを完了し、ブラウザーのページを再読み込みしてから「完了しました」を選んでください。ページが再読み込みされるまで、ページの検査はブロックされます。",
-  "prompt.browser.continuing": "{name} が続行しています。",
-  "prompt.browser.cancelledBody": "ブラウザーの手順はキャンセルされました。",
   "prompt.browser.pendingBody":
     "ページを開いて、サインイン、確認、または同意を完了してください。その後、{name} に続行させてください。",
   "prompt.browser.openPage": "{title} を開く",
@@ -67,12 +62,10 @@ export const messages = {
   "prompt.browser.pageFallback": "ブラウザーのページ",
   "prompt.browser.hostFallback": "ブラウザー",
   "prompt.browser.signInBlocked.title": "{host} が {server} からのサインインをブロックしました",
-  "prompt.browser.signInBlocked.cancelledTitle": "{host} へのサインインはキャンセルされました",
   "prompt.browser.signInBlocked.body":
     "このコンピュータでサインインしてください。OpenBot は {host} のサインインだけを {server} に送信し、{name} が続行します。",
   "prompt.browser.signInBlocked.desktopBody":
     "{host} はサーバーからのサインインを受け付けません。お使いのコンピューターの OpenBot デスクトップアプリでこのチャットを開き、そこでサインインしてください。その後、{name} が続行します。",
-  "prompt.browser.signInBlocked.cancelledBody": "サインインはキャンセルされました。",
   "prompt.browser.signInBlocked.waiting": "サインインを待っています",
   "prompt.browser.signInBlocked.waitingButton": "サインインを待っています…",
   "prompt.browser.signInBlocked.page": "{server} の {host}",

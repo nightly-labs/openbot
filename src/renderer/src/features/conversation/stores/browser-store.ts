@@ -27,15 +27,6 @@ export interface BrowserTakeoverPreviewState {
   preview: BrowserPreview | null;
 }
 
-export interface BrowserTakeoverResolutionState {
-  decision: "complete" | "cancel";
-  tab: BrowserTab | undefined;
-  preview: BrowserPreview | null;
-  previewStatus: BrowserTakeoverPreviewState["status"];
-  messageMarker: string | null;
-  signInBlocked?: { server: string; signingIn: boolean } | undefined;
-}
-
 export interface LocalSignIn {
   tabId: string;
   url: string;
@@ -240,28 +231,6 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
       captureBrowserTakeoverPreview(request.tabId, generation);
     },
   );
-  const latestMessageMarker = createMemo(() => {
-    const threads = deps.props.threads;
-    if (threads?.open !== undefined)
-      return `thread:${threads.open?.id ?? "new"}:${threads.conversation?.revision ?? 0}`;
-    const message = deps.props.messages.at(-1);
-    return message
-      ? `${message.id}:${message.body.length}:${message.streaming === true ? "streaming" : "settled"}`
-      : null;
-  });
-  const [browserTakeoverResolution, setBrowserTakeoverResolution] = createSignal<BrowserTakeoverResolutionState | null>(
-    null,
-  );
-  createEffect(
-    () => deps.props.browserTakeover?.requestId,
-    (requestId) => {
-      if (requestId !== undefined) setBrowserTakeoverResolution(null);
-    },
-  );
-  createEffect(latestMessageMarker, (messageMarker) => {
-    const resolution = untrack(browserTakeoverResolution);
-    if (resolution && resolution.messageMarker !== messageMarker) setBrowserTakeoverResolution(null);
-  });
   let takeoverFullViewTabId: string | null = null;
   createEffect(
     () => deps.panels.activeRightPanel() === "browser-expanded",
@@ -272,14 +241,6 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
   const respondToBrowserTakeover = async (decision: "complete" | "cancel") => {
     const request = deps.props.browserTakeover;
     if (!request) return false;
-    const resolution = {
-      decision,
-      tab: browserTakeoverTab(),
-      preview: browserTakeoverPreview().preview,
-      previewStatus: browserTakeoverPreview().status,
-      messageMarker: latestMessageMarker(),
-      signInBlocked: blockedTakeoverSignIn(),
-    } satisfies BrowserTakeoverResolutionState;
     const sideThread = request.threadId === deps.props.threads?.open?.threadId;
     const completed = await deps.props.onRespondToBrowserTakeover(
       decision,
@@ -294,7 +255,6 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
           }
         : undefined,
     );
-    if (completed && latestMessageMarker() === resolution.messageMarker) setBrowserTakeoverResolution(resolution);
     if (
       completed &&
       takeoverFullViewTabId === request.tabId &&
@@ -944,7 +904,6 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     activeBrowserTab,
     browserTakeoverTab,
     browserTakeoverPreview,
-    browserTakeoverResolution,
     respondToBrowserTakeover,
     openBrowserTakeoverTab,
     openWaitingAgent,

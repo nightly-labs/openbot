@@ -50,14 +50,9 @@ export const messages = {
   "prompt.approval.network": "网络访问",
   "prompt.approval.read": "读取 {path}",
   "prompt.approval.write": "写入 {path}",
-  "prompt.browser.title.complete": "已在 {host} 上完成该步骤",
-  "prompt.browser.title.cancelled": "已在 {host} 上取消该步骤",
   "prompt.browser.title.pending": "请在 {host} 上完成该步骤",
-  "prompt.browser.cancelled": "已取消",
   "prompt.browser.reload":
     "OpenBot 未能完成输入密码或验证码。输入框可能已再次变空。请重新输入所有内容，并完成页面上的验证。完成登录后，先刷新浏览器页面，再选择“我已完成”。在页面刷新之前，页面检查会一直处于阻断状态。",
-  "prompt.browser.continuing": "{name} 正在继续。",
-  "prompt.browser.cancelledBody": "浏览器步骤已取消。",
   "prompt.browser.pendingBody": "请打开页面完成登录、验证或授权，然后让 {name} 继续。",
   "prompt.browser.openPage": "打开 {title}",
   "prompt.browser.openFailed": "无法在主窗口中打开页面，请重试。",
@@ -65,12 +60,10 @@ export const messages = {
   "prompt.browser.pageFallback": "浏览器页面",
   "prompt.browser.hostFallback": "浏览器",
   "prompt.browser.signInBlocked.title": "{host} 拦截了来自 {server} 的登录",
-  "prompt.browser.signInBlocked.cancelledTitle": "已取消登录 {host}",
   "prompt.browser.signInBlocked.body":
     "请在这台电脑上登录。OpenBot 只会把 {host} 的登录状态发送给 {server}，{name} 随后继续工作。",
   "prompt.browser.signInBlocked.desktopBody":
     "{host} 不接受来自服务器的登录。请在你电脑上的 OpenBot 桌面应用中打开此聊天，并在那里登录。之后 {name} 会继续。",
-  "prompt.browser.signInBlocked.cancelledBody": "登录已取消。",
   "prompt.browser.signInBlocked.waiting": "正在等待登录",
   "prompt.browser.signInBlocked.waitingButton": "正在等待登录…",
   "prompt.browser.signInBlocked.page": "{server} 上的 {host}",

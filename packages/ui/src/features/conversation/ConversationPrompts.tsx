@@ -369,7 +369,6 @@ interface BrowserTakeoverCardProps {
   tab: BrowserTab | undefined;
   preview: BrowserPreview | null;
   previewStatus: "idle" | "loading" | "ready" | "failed";
-  decision?: "complete" | "cancel" | null;
   onOpen?: (() => void) | undefined;
   onComplete?: (() => Promise<boolean>) | undefined;
   onCancel: () => Promise<boolean>;
@@ -425,28 +424,14 @@ function BrowserManualTakeoverCard(props: BrowserTakeoverCardProps) {
     props.onOpen?.();
   };
   const pageDetails = createMemo(() => browserPageDetails(props.tab, t));
-  const completed = () => props.decision === "complete";
-  const cancelled = () => props.decision === "cancel";
   const title = () => {
     const host = pageDetails().host;
     const blocked = props.signInBlocked;
-    if (!blocked)
-      return t(
-        completed()
-          ? "prompt.browser.title.complete"
-          : cancelled()
-            ? "prompt.browser.title.cancelled"
-            : "prompt.browser.title.pending",
-        { host },
-      );
-    if (completed()) return t("browser.signIn.sent", { site: host, server: blocked.server });
-    if (cancelled()) return t("prompt.browser.signInBlocked.cancelledTitle", { host });
+    if (!blocked) return t("prompt.browser.title.pending", { host });
     return t("prompt.browser.signInBlocked.title", { host, server: blocked.server });
   };
   const body = () => {
     const blocked = props.signInBlocked;
-    if (completed()) return t("prompt.browser.continuing", { name: props.agentName });
-    if (cancelled()) return t(blocked ? "prompt.browser.signInBlocked.cancelledBody" : "prompt.browser.cancelledBody");
     if (blocked)
       return t("prompt.browser.signInBlocked.body", {
         host: pageDetails().host,
@@ -465,7 +450,7 @@ function BrowserManualTakeoverCard(props: BrowserTakeoverCardProps) {
   };
   const submit = async (decision: "complete" | "cancel") => {
     const respond = decision === "complete" ? props.onComplete : props.onCancel;
-    if (submitting() || props.decision || !respond) return;
+    if (submitting() || !respond) return;
     setSubmitting(decision);
     const completed = await respond();
     if (!completed) setSubmitting(null);
@@ -474,11 +459,9 @@ function BrowserManualTakeoverCard(props: BrowserTakeoverCardProps) {
   return (
     <UiBlockCard
       class="browser-takeover-card"
-      status={completed() ? "answered" : cancelled() ? "closed" : "pending"}
-      outcome={completed() ? t("common.done") : cancelled() ? t("prompt.browser.cancelled") : undefined}
+      status="pending"
       title={title()}
       subtitle={body()}
-      outcomeBadge
       busy={Boolean(submitting())}
       waiting
       waitingLabel={props.signInBlocked?.signingIn ? t("prompt.browser.signInBlocked.waiting") : undefined}

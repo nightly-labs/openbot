@@ -13,7 +13,6 @@ export function ConversationBrowserTakeover() {
     props,
     channel,
     browserTakeoverPreview,
-    browserTakeoverResolution,
     browserTakeoverTab,
     openBrowserTakeoverTab,
     canOpenBrowserTakeoverTab,
@@ -49,43 +48,27 @@ export function ConversationBrowserTakeover() {
   const agentName = () =>
     (channel ? channel.interactionAgentName() : props.agent?.name) ?? t("chat.message.agentFallback");
   return (
-    <>
-      <Show when={props.browserTakeover}>
-        <Loading>
-          <BrowserTakeoverCard
-            request={props.browserTakeover}
-            agentName={agentName()}
-            tab={browserTakeoverTab()}
-            preview={browserTakeoverPreview().preview}
-            previewStatus={browserTakeoverPreview().status}
-            onOpen={openPage()}
-            onComplete={completeHere() ? () => respondToBrowserTakeover("complete") : undefined}
-            onCancel={() => respondToBrowserTakeover("cancel")}
-            onSignInLocally={localSignIn.canStartForTakeover() ? localSignIn.startForTakeover : undefined}
-            signInBlocked={localSignIn.blockedTakeover()}
-            signInOnDesktop={localSignIn.needsDesktopForTakeover()}
-            browserSecret={{
-              loadPreview: runtime.browser.capturePreview,
-              vault: browserSecretVault(props.server),
-              onRespond: runtime.agent.respondToBrowserSecret,
-            }}
-          />
-        </Loading>
-      </Show>
-      <Show when={!props.browserTakeover && browserTakeoverResolution()}>
-        {(resolution) => (
-          <BrowserTakeoverCard
-            agentName={agentName()}
-            tab={resolution().tab}
-            preview={resolution().preview}
-            previewStatus={resolution().previewStatus}
-            decision={resolution().decision}
-            signInBlocked={resolution().signInBlocked}
-            onComplete={async () => false}
-            onCancel={async () => false}
-          />
-        )}
-      </Show>
-    </>
+    <Show when={props.browserTakeover}>
+      <Loading>
+        <BrowserTakeoverCard
+          request={props.browserTakeover}
+          agentName={agentName()}
+          tab={browserTakeoverTab()}
+          preview={browserTakeoverPreview().preview}
+          previewStatus={browserTakeoverPreview().status}
+          onOpen={openPage()}
+          onComplete={completeHere() ? () => respondToBrowserTakeover("complete") : undefined}
+          onCancel={() => respondToBrowserTakeover("cancel")}
+          onSignInLocally={localSignIn.canStartForTakeover() ? localSignIn.startForTakeover : undefined}
+          signInBlocked={localSignIn.blockedTakeover()}
+          signInOnDesktop={localSignIn.needsDesktopForTakeover()}
+          browserSecret={{
+            loadPreview: runtime.browser.capturePreview,
+            vault: browserSecretVault(props.server),
+            onRespond: runtime.agent.respondToBrowserSecret,
+          }}
+        />
+      </Loading>
+    </Show>
   );
 }
