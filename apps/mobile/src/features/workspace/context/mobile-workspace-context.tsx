@@ -446,7 +446,7 @@ const UNMETERED_WARM_CHATS = { agents: 30, channels: 12 };
 const METERED_WARM_CHATS = { agents: 10, channels: 4 };
 const WARM_GAP_MS = 150;
 
-const afterWarmGap = () => new Promise<void>((resolve) => setTimeout(resolve, WARM_GAP_MS));
+const WARM_WAIT_STEPS = 20;
 interface DelayedCacheWrite {
   firstAt: number;
   timer: ReturnType<typeof setTimeout>;
@@ -1653,6 +1653,12 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         const unmetered =
           network?.type === Network.NetworkStateType.WIFI || network?.type === Network.NetworkStateType.ETHERNET;
         const warmLimits = unmetered ? UNMETERED_WARM_CHATS : METERED_WARM_CHATS;
+        const afterWarmGap = async () => {
+          for (let step = 0; step < WARM_WAIT_STEPS; step += 1) {
+            await new Promise<void>((resolve) => setTimeout(resolve, WARM_GAP_MS));
+            if (!conversationStore.hasObserved() && !channelStore.hasObserved(serverId)) return;
+          }
+        };
         let warmed = false;
         const channelState = await channelStore.whenListed(serverId, 5_000);
         if (context.isCurrent() && foregroundRef.current && channelState.supported) {

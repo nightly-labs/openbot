@@ -411,6 +411,9 @@ export class MobileChannelStore {
     this.publish(entry, { pages: nextPages });
     return true;
   }
+  hasObserved(serverId: string): boolean {
+    return (this.entries.get(serverId)?.observed.size ?? 0) > 0;
+  }
   warmedChannelIds(serverId: string): ReadonlySet<string> {
     return this.entries.get(serverId)?.warmed ?? EMPTY_WARMED_CHANNELS;
   }

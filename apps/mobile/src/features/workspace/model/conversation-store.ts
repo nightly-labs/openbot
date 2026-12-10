@@ -62,6 +62,10 @@ export class MobileConversationStore {
     return this.#entries.has(agentId);
   }
 
+  hasObserved() {
+    return this.#listeners.size > 0;
+  }
+
   isObserved(agentId: string) {
     return Boolean(this.#listeners.get(agentId)?.size);
   }
