@@ -7,7 +7,7 @@ export interface OpenBotAgentName {
   readonly name: string;
 }
 
-export type OpenBotAgentNames = () => readonly OpenBotAgentName[];
+export type OpenBotAgentNames = (agentId: string) => readonly OpenBotAgentName[];
 
 export interface ClaudeTeammateSendHooks {
   readonly PreToolUse: HookCallbackMatcher;
@@ -43,7 +43,7 @@ export function claudeTeammateSendHooks(selfAgentId: string, agents: OpenBotAgen
     if (!isDynamicRecord(input.tool_input) || !isString(input.tool_input.to)) return {};
     const target = targetKey(input.tool_input.to);
     if (target === CLAUDE_PARENT_TARGET || subagentNames.has(target)) return {};
-    const teammates = agents().filter(
+    const teammates = agents(selfAgentId).filter(
       (agent) => agent.id !== selfAgentId && (targetKey(agent.id) === target || targetKey(agent.name) === target),
     );
     if (teammates.length === 0) return {};
