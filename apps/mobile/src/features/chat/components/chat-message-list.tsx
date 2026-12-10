@@ -2394,6 +2394,7 @@ export const ChatMessageList = memo(function ChatMessageList({
     startsAtEnd: listStartsAtEnd,
     followsEnd,
     composerHeight,
+    keyboardFreeze,
     keyboardLiftBehavior,
     onContentSizeChange,
     onViewportLayout,
@@ -2434,6 +2435,7 @@ export const ChatMessageList = memo(function ChatMessageList({
         contentInsetEndAdjustment={composerHeight}
         keyboardOffset={keyboardOffset}
         keyboardLiftBehavior={keyboardLiftBehavior}
+        freeze={keyboardFreeze}
         applyWorkaroundForContentInsetHitTestBug
         automaticallyAdjustKeyboardInsets={false}
         onReady={onReady}
@@ -2469,6 +2471,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       sharedValues,
       composerHeight,
       keyboardOffset,
+      keyboardFreeze,
       keyboardLiftBehavior,
       onReady,
       onStartReached,
