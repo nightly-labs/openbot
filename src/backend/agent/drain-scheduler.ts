@@ -51,7 +51,7 @@ import type { MailboxSync } from "./mailbox-sync";
 import type { MemoryHold } from "./memory-hold";
 import type { PlanContinuation } from "./plan-continuation";
 import type { ProfileSave } from "./profile-save";
-import { isPlanLimitDiagnostic, providerResetDelayMs } from "./provider-diagnostics";
+import { isPlanLimitDiagnostic, providerResetDelayMs, usageLimitCause } from "./provider-diagnostics";
 import type { ProviderRuntime } from "./provider-runtime";
 import type { RoutineScheduler } from "./routine-scheduler";
 import { RoutineStartRetry } from "./routine-start-retry";
@@ -1387,7 +1387,7 @@ export class DrainScheduler {
                 false,
                 error.message,
                 false,
-                classifyFailure(error.message) === "usage_limit",
+                usageLimitCause(classifyFailure(error.message), error.message) === "usage_limit",
                 requestedRun,
               );
             } else {

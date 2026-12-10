@@ -1,4 +1,5 @@
 import { sourceText } from "@openbot/i18n/source";
+import type { CauseCode } from "@openbot/telemetry";
 
 export function isMcpSubsystemDiagnostic(message: string): boolean {
   if (/openbot/i.test(message)) return false;
@@ -173,16 +174,26 @@ export const LOG_TIMESTAMP_PREFIX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d
 export function isUsageLimitDiagnostic(message: string): boolean {
   return (
     /\binsufficient[_ -]?(?:quota|credits?)\b/iu.test(message) ||
-    /\b(?:quota|credits?|credit balance|usage balance|usage limits?)\b.{0,80}\b(?:exhausted|depleted|exceeded|insufficient|reached|too low|used up)\b/iu.test(
+    /\b(?:quota|credits?|credit balance|usage balance|usage limits?)\b.{0,80}\b(?:exhausted|depleted|exceeded|insufficient|reached|too low)\b/iu.test(
       message,
     ) ||
-    /\b(?:exhausted|depleted|exceeded|insufficient|reached|used up(?! to\b))\b.{0,80}\b(?:quota|credits?|credit balance|usage balance|usage limits?)\b/iu.test(
+    /\b(?:exhausted|depleted|exceeded|insufficient|reached)\b.{0,80}\b(?:quota|credits?|credit balance|usage balance|usage limits?)\b/iu.test(
+      message,
+    ) ||
+    /\b(?:quota|credits?|credit balance|usage balance)\b(?: (?:is|are|was|were|has been|have been))? (?:all )?used up\b(?! to\b)/iu.test(
+      message,
+    ) ||
+    /\bused up (?:all (?:of )?)?(?:your|the) (?:[a-z]+ )?(?:quota|credits?|credit balance|usage balance)\b/iu.test(
       message,
     ) ||
     /\bbilling hard limit (?:has been )?reached\b/iu.test(message) ||
-    /余额不足|无可用资源包|(?:额度|配额)(?:已)?(?:用完|用尽|耗尽)/u.test(message) ||
+    /余额不足(?!\s*\d)|无可用资源包|(?:额度|配额)已?(?:用完|用尽|耗尽)/u.test(message) ||
     isPlanLimitDiagnostic(message)
   );
+}
+
+export function usageLimitCause(cause: CauseCode, message: string): CauseCode {
+  return cause === "unknown" && isUsageLimitDiagnostic(message) ? "usage_limit" : cause;
 }
 
 export const GOOGLE_TIMED_QUOTA = /\b(?:individual|third-party) quota reached\b[\s\S]{0,200}?\bresets? in \d/iu;

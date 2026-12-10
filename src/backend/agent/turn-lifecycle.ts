@@ -118,6 +118,7 @@ import {
   isUsageLimitDiagnostic,
   isWorkspaceCreditsDiagnostic,
   providerResetDelayMs,
+  usageLimitCause,
 } from "./provider-diagnostics";
 import { PROVIDER_BACKGROUND_WORK_WAIT_MS, type ProviderRuntime } from "./provider-runtime";
 import { type FinishedReply, ReplyMask } from "./reply-mask";
@@ -246,10 +247,6 @@ function safetyBlockText(providerId: AgentProviderId, reason: string, dropped: b
   return dropped
     ? sourceText("error.provider.codexSafetyBlocked", { provider, reason })
     : sourceText("error.provider.codexSafetyBlockedKept", { provider, reason });
-}
-
-function usageLimitCause(cause: CauseCode, message: string): CauseCode {
-  return cause === "unknown" && isUsageLimitDiagnostic(message) ? "usage_limit" : cause;
 }
 
 function isRefusedGeminiToken(provider: string | undefined, message: string): boolean {
