@@ -45,7 +45,10 @@ export function readOpenCodeDatabase<A>(databasePath: string, read: (database: D
   }
 }
 
-const AuthFileKey = Schema.Struct({ type: Schema.Literal("api"), key: Schema.String });
+const AuthFileKey = Schema.Union([
+  Schema.Struct({ type: Schema.Literals(["api", "key"]), key: Schema.String }),
+  Schema.Struct({ type: Schema.Literal("oauth"), access: Schema.String }),
+]);
 const AuthFile = Schema.Struct({
   "opencode-go": Schema.optionalKey(Schema.Unknown),
   opencode: Schema.optionalKey(Schema.Unknown),
@@ -293,7 +296,7 @@ function authFileApiKey(
   const decoded = Schema.decodeUnknownOption(AuthFileKey)(entry);
   if (Option.isNone(decoded)) return undefined;
   return {
-    key: decoded.value.key,
+    key: decoded.value.type === "oauth" ? decoded.value.access : decoded.value.key,
     servedByConsole: servedByOpenCodeConsole(getRecord(entry, "metadata")?.server),
   };
 }
@@ -372,7 +375,7 @@ const readGoUsage = Effect.fn("OpenCode.readGoUsageWithKey")(function* (credenti
         const response = yield* Effect.tryPromise({
           try: () =>
             fetch(OPENCODE_GO_USAGE_URL, {
-              headers: goUsageHeaders(credential),
+              headers: { ...goUsageHeaders(credential), "User-Agent": "OpenBot" },
               signal: AbortSignal.any([controller.signal, AbortSignal.timeout(OPENCODE_GO_USAGE_TIMEOUT_MS)]),
             }),
           catch: (cause) => new OpenCodeUsageFailed({ cause }),
