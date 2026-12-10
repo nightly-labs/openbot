@@ -1743,6 +1743,7 @@ if (!hasSingleInstanceLock) {
         updater,
         dynamicIsland,
         agentDock,
+        hyprlandWorkAreas,
         teamStore,
         language,
         logoColor,
@@ -2048,6 +2049,14 @@ if (!hasSingleInstanceLock) {
       screen.on("display-added", reconcileAgentDock);
       screen.on("display-removed", reconcileAgentDock);
       screen.on("display-metrics-changed", reconcileAgentDock);
+      hyprlandWorkAreas?.onChange(reconcileDynamicIsland);
+      hyprlandWorkAreas?.onChange(reconcileAgentDock);
+      if (hyprlandWorkAreas) {
+        const refreshWorkAreas = () => hyprlandWorkAreas.refresh();
+        screen.on("display-added", refreshWorkAreas);
+        screen.on("display-removed", refreshWorkAreas);
+        screen.on("display-metrics-changed", refreshWorkAreas);
+      }
       powerMonitor.on("resume", reconcileAgentDock);
       powerMonitor.on("resume", () => void Effect.runPromise(remoteServers.wake()));
       powerMonitor.on("resume", () => built.messaging.resume());
