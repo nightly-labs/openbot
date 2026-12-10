@@ -358,6 +358,7 @@ const WHEEL_PAN_SPEED = 0.5;
 const PINCH_ZOOM_RATE = 0.007;
 const WHEEL_ZOOM_RATE = 0.002;
 const WHEEL_ZOOM_MAX = Math.log(ZOOM_STEP);
+const WHEEL_GESTURE_GAP = 150;
 const FOLLOW_ZONE = 0.25;
 const FOLLOW_EASE = 180;
 const BUILD_START = 240;
@@ -564,18 +565,6 @@ function scrollsInNode(target: EventTarget | null, dx: number, dy: number) {
     if (element instanceof HTMLElement && scrollsToward(element, dx, dy)) return true;
   }
   return false;
-}
-
-function pressesScrollbar(target: Element, event: PointerEvent) {
-  if (!(target instanceof HTMLElement) || !target.closest("[data-node-id]")) return false;
-  if (target.scrollHeight <= target.clientHeight && target.scrollWidth <= target.clientWidth) return false;
-  const style = getComputedStyle(target);
-  if (!SCROLL_OVERFLOW.has(style.overflowY) && !SCROLL_OVERFLOW.has(style.overflowX)) return false;
-  const box = target.getBoundingClientRect();
-  const scale = target.offsetWidth > 0 ? box.width / target.offsetWidth : 1;
-  const x = (event.clientX - box.left) / scale - target.clientLeft;
-  const y = (event.clientY - box.top) / scale - target.clientTop;
-  return x < 0 || x > target.clientWidth || y > target.clientHeight;
 }
 
 function CanvasNodeView(props: { node: CanvasItem; trigger: WorkflowTriggerState | undefined }) {
@@ -3017,6 +3006,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       | undefined;
     let space = false;
     let typeInto: (TypingField & { id: string }) | undefined;
+    let wheelGesture = { scrolls: false, until: 0 };
     const onResize = new ResizeObserver(() => {
       setViewSize(view());
       if (!cameraMoved) fitView(false);
@@ -3032,7 +3022,14 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
         event.target.closest(event.ctrlKey ? "[data-wfn-portal]" : "textarea, .wfn-name-field, [data-wfn-portal]")
       )
         return;
-      if (!event.ctrlKey && !event.metaKey && scrollsInNode(event.target, event.deltaX, event.deltaY)) return;
+      if (!event.ctrlKey && !event.metaKey) {
+        const scrolls =
+          event.timeStamp < wheelGesture.until
+            ? wheelGesture.scrolls
+            : scrollsInNode(event.target, event.deltaX, event.deltaY);
+        wheelGesture = { scrolls, until: event.timeStamp + WHEEL_GESTURE_GAP };
+        if (scrolls) return;
+      }
       event.preventDefault();
       const unit =
         event.deltaMode === WheelEvent.DOM_DELTA_LINE
@@ -3376,7 +3373,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
         window.addEventListener("pointercancel", onUp);
         return;
       }
-      if (target.closest(NO_DRAG) || target.closest(".wfn-edge-hit") || pressesScrollbar(target, event)) return;
+      if (target.closest(NO_DRAG) || target.closest(".wfn-edge-hit")) return;
       const frame = target.closest<HTMLElement>("[data-wfn-group]")?.dataset.wfnGroup;
       const pressed = frame === undefined ? undefined : nodeGroups().find((entry) => entry.id === frame);
       if (pressed) {
