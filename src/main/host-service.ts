@@ -242,6 +242,7 @@ interface HostServiceOptions {
   privateNetwork?: () => boolean;
   preferredSignalHome?: () => string | null;
   signalHomeAnswers?: (home: string) => Effect.Effect<boolean>;
+  signalUrlAnswers?: (signalUrl: string) => Effect.Effect<boolean>;
   registerRemoteHost?: (input: {
     hostId: string;
     name: string;
@@ -585,6 +586,7 @@ export class HostService extends EventEmitter<HostEvents> {
       browserView: this.#browserView,
       remoteScreen: this.#remoteScreen,
       remoteControlAccess: () => this.remoteControlAccess(),
+      localReaderId: () => this.channelActor().id,
       redeemCentralTicket: options.redeemCentralTicket,
       ...(options.chat === undefined ? {} : { chat: options.chat }),
       onPresence: (snapshot) => this.emit("presence", snapshot),
@@ -664,6 +666,7 @@ export class HostService extends EventEmitter<HostEvents> {
           ...(options.privateNetwork ? { privateNetwork: options.privateNetwork } : {}),
           ...(options.preferredSignalHome ? { preferredSignalHome: options.preferredSignalHome } : {}),
           ...(options.signalHomeAnswers ? { signalHomeAnswers: options.signalHomeAnswers } : {}),
+          ...(options.signalUrlAnswers ? { signalUrlAnswers: options.signalUrlAnswers } : {}),
         })
       : null;
   }
@@ -1395,6 +1398,10 @@ export class HostService extends EventEmitter<HostEvents> {
     return this.#api.connectedClientCount();
   }
 
+  providerAccountsListening(): boolean {
+    return this.#api.providerAccountsListening();
+  }
+
   lastClientUseAt(): number | null {
     const request = this.#api.lastClientUseAt();
     const view = this.#lastBrowserViewInputAt;
@@ -1709,8 +1716,10 @@ export class HostService extends EventEmitter<HostEvents> {
   #sidebarPins(store: SidebarPinStore): TeamApiSidebarPins {
     return {
       snapshot: (memberId, hidden) => store.snapshot(this.#sidebarPinKey(memberId), hidden),
-      set: (memberId, items, hidden) => store.set(this.#sidebarPinKey(memberId), items, hidden),
-      seed: (memberId, items, hidden) => store.seed(this.#sidebarPinKey(memberId), items, hidden),
+      set: (memberId, items, hidden, folderItems) =>
+        store.set(this.#sidebarPinKey(memberId), items, hidden, folderItems),
+      seed: (memberId, items, hidden, folderItems) =>
+        store.seed(this.#sidebarPinKey(memberId), items, hidden, folderItems),
       subscribe: (listener) =>
         store.subscribe((key) => {
           const memberId = key === OWNER_PIN_KEY ? this.#options.store.getOwnerMemberId() : key;
@@ -2271,6 +2280,6 @@ function ticketUserId(ticket: string): string | null {
   return Option.getOrNull(decodeTicketClaims(Buffer.from(payload, "base64url").toString("utf8")))?.userId ?? null;
 }
 
-function isHostRemovedRefusal(error: unknown): boolean {
+export function isHostRemovedRefusal(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error && error.code === "host_removed";
 }

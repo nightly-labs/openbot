@@ -1,5 +1,122 @@
 [
   {
+    "version": "0.87.0",
+    "date": "2026-12-08",
+    "notices": ["Actualiza a 0.87.0 el servidor al que te has unido para usar las nuevas funciones del servidor."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Añade Gmail, Google Drive, Docs, Sheets, Slides y Calendar desde Marketplace. Inicia sesión con tu cuenta de Google; no necesitas configurar Google Cloud.",
+          "Abre Your Year with OpenBot desde la tarjeta de la barra lateral para ver un resumen breve de tu año en un servidor, y compártelo como imagen o vídeo.",
+          "Un hilo nuevo ahora recibe un título corto del modelo del agente."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Los agentes ahora intentan resolver un CAPTCHA por sí mismos antes de pedirte que intervengas en el navegador.",
+          "Los nombres de archivo largos ahora se acortan por el medio, para que sigas viendo el tipo de archivo."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un mensaje que envías a un agente de Claude ocupado ya no hace que detenga su tarea.",
+          "La tarjeta de preguntas de un agente ya no se cierra sola después de 10 minutos."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.86.1",
+    "date": "2026-12-08",
+    "notices": ["Actualiza a 0.86.1 el servidor al que te has unido para conectar allí agentes de WhatsApp."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Conecta hasta 5 agentes de WhatsApp con sus claves de API en Marketplace › Apps › WhatsApp, y elige el agente de OpenBot que responde a cada uno."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Vincular un número de WhatsApp como dispositivo ahora es la forma heredada. Un número que ya está vinculado sigue funcionando."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un agente puede volver a consultar el estado de sus compañeros cuando un mensaje en cola está dañado."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.86.0",
+    "date": "2026-12-07",
+    "notices": ["Actualiza a 0.86.0 el servidor al que te has unido para usar las nuevas funciones del servidor."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Añade en Ajustes una cuenta de Codex, Claude o Gemini con una clave de API.",
+          "Fija un agente o un canal en la parte superior de su carpeta en la barra lateral.",
+          "Una rutina programada puede ejecutar un script de comprobación y omitir la llamada al modelo cuando no hay nada que hacer."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Si una rutina estaba programada para ejecutarse mientras OpenBot se reiniciaba para aplicar una actualización, ahora se ejecuta después del reinicio.",
+          "Al transferir un servidor, ahora se conservan las subcarpetas y los canales que contienen."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.85.0",
+    "date": "2026-12-05",
+    "notices": [
+      "Actualiza también a esta versión cada servidor al que te has unido. La tarjeta de solicitudes, la tarjeta de reintento para un proveedor de Claude ocupado, los vídeos más rápidos en los chats y muchas de las correcciones de abajo solo funcionan en un servidor que tenga esta versión."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Mientras un proveedor de Claude está ocupado, el chat muestra cuándo OpenBot vuelve a intentarlo. Cuando OpenBot deja de intentarlo, una tarjeta te permite reintentar el mismo turno o hacerlo con otro modelo del agente.",
+          "El menú de la bandeja del sistema o de la barra de menús muestra cada agente que usa Uso del equipo, con un elemento que lo detiene. Solo se detiene Uso del equipo: el agente, su turno y su chat se mantienen.",
+          "El visor de imágenes tiene un nuevo diseño. Desliza el dedo hacia los lados en el trackpad para cambiar de foto, arrastra hacia abajo para cerrar el visor y haz doble clic en una foto para acercarla.",
+          "El informe de uso muestra la tasa de aciertos de la caché de prompts, para todo el uso y para cada modelo y agente.",
+          "En Windows, Ajustes › Comportamiento de la aplicación tiene un interruptor «Usar la tarjeta gráfica». Desactívalo si la Dynamic Island o el dock de agentes muestra manchas negras, y luego reinicia OpenBot."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Cuando un agente hace una pregunta, pide aprobación o necesita que actúes en su navegador, la solicitud aparece ahora en una sola tarjeta encima del cuadro de mensaje. Pulsa 1–9 para elegir una respuesta y Enter para enviar.",
+          "Los agentes hacen clic, escriben y abren páginas más rápido en el navegador de OpenBot y en tu Chrome. Cuando un agente vuelve a leer la misma página, recibe solo las partes que cambiaron, así que usa menos tokens.",
+          "En un servidor al que te has unido, un vídeo del chat empieza a reproducirse antes de que termine de descargarse el archivo completo.",
+          "Cada agente que usa Uso del equipo al mismo tiempo tiene su propio borde de ventana y su propio cursor."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Cuando el turno de un agente falla antes de escribir una respuesta, el chat ahora mantiene una fila que indica el motivo.",
+          "Un servidor con muchos agentes ya no deja de responder durante unos segundos al abrir chats, enviar actualizaciones del chat o elegir el siguiente turno. Una búsqueda larga de mensajes ya no detiene la app.",
+          "Un mensaje que envías mientras un agente trabaja en una solicitud de otro agente ahora espera en la cola y recibe su propia respuesta.",
+          "Un agente de OpenCode, u otro agente que funcione con ACP, ya no repite el mismo paso cientos de veces. OpenBot detiene el turno después de 8 pasos idénticos.",
+          "En un servidor al que te has unido, los archivos que adjuntas a un mensaje siguen adjuntos cuando el servidor se reinicia.",
+          "En Windows, el ratón ya no se retrasa mientras un agente usa una app de tu equipo.",
+          "Una respuesta larga de Claude se muestra ahora como una única respuesta completa. Antes, podía dividirse en dos partes a mitad de una palabra.",
+          "Los comandos de un agente de ChatGPT (Codex) vuelven a confiar en los certificados raíz de tu equipo, por ejemplo detrás de una red corporativa."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.84.0",
     "date": "2026-12-04",
     "notices": [

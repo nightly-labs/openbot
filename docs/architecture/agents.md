@@ -194,6 +194,39 @@ not put the marker in the preview either. The provider history import
 routine delivery started, it skips each answer that is only the marker, and when every answer is
 the marker it skips the turn's thinking too, so a later import does not bring a quiet turn back.
 
+## Routine check scripts
+
+A scheduled run of an agent routine can start with a check script, as Hermes cron jobs do
+(`cron/scheduler_prompt.py`). A routine that usually finds nothing new still pays for a full turn with
+the whole prompt prefix. The routine's
+`checkScript` (migration 75, column `check_script` of `projection_agent_routines`; channel routines do
+not have it) is a file name with no folder part (`isRoutineCheckScriptName`). It is never a command
+line. `runRoutineCheckScript` (`src/backend/agent/routine-check-script.ts`) resolves it in the agent's
+`scripts` folder, follows symbolic links, and refuses a file outside that folder. It runs the file with
+`execFile` and no shell, in the workspace, with a 60 second limit, 64 KB of output, and a small
+environment: `PATH`, `HOME`, `LANG` and a few others, with `OPENBOT_AGENT_ID`, `OPENBOT_ROUTINE_ID` and
+`OPENBOT_ROUTINE_SCHEDULED_FOR`. A workspace-only agent's script runs in the same macOS sandbox as its
+provider (`confineSpawnTarget`), so the script has the agent's access, not the host's. When the last
+non-empty output line is the JSON object `{"wakeAgent": false}`, `RoutineScheduler` marks the run
+`succeeded` with no delivery, no model turn and no chat message. Any other output, an exit code other
+than 0, a time-out, a missing file, or an agent that cannot be confined wakes the agent as before.
+Manual, Test, script and webhook runs never run the check script. OpenBot does not put the script output
+in the prompt. The due pass does not wait for a script: `RoutineScheduler` gives the run to the
+`forkRun` hook, which `AgentService` forks into its scope, so a slow script does not delay other
+routines, and stop interrupts the script. While the script runs, the routine counts as live, so the next
+occurrence does not overlap it. A run that stop interrupts stays queued and runs again at the next start. When the script ends, a run that a person stopped stays cancelled, and a run whose agent is gone or is being deleted ends as cancelled with no delivery.
+
+Only the agent sets the script, with the `checkScript` argument of `create_routine` and
+`update_routine` (null or an empty value removes it). The tools refuse a script on another agent's
+routine, because the script runs with the access of the routine's agent. The routine settings IPC accepts only the removal,
+so a person cannot make the host run a file from the desktop or a joined client. Owners and admins see
+the script in the routine editor and can remove it; other members do not ask for the list, on this computer and on a joined host with the
+optional `routine-check-scripts-v1` capability (`packages/contracts/src/team-protocol/routine-check-scripts-v1.ts`,
+host route `routeRoutineCheckScripts` in `src/main/team-api/route-routine-check-scripts.ts`). The
+released routine routes and the once routes do not carry the field, so the remote adapters merge the
+scripts from the capability's list route and send a removal to its remove route. Instance transfer
+keeps the script name.
+
 ## Routine sessions
 
 An agent routine runs in the agent's own chat, unless its `runIn` is `thread` (migration 57; existing
@@ -1100,9 +1133,10 @@ Before, the task stopped until the person clicked Continue (#11425). The turn di
 repeats nothing. A second empty run, or an empty turn from the person outside a channel, shows the
 error. A Codex channel task shows `error.provider.channelNoAnswer`, which names Continue and Reassign
 on its card.
-A turn that a failed sign-in, a rate limit, a provider that does not answer, a dropped connection or
-a timeout ended after work started continues on the backup model, with the work steps of the turn,
-as after a usage limit, when the agent is set to switch without asking (#8406, #14512).
+A turn that a failed sign-in, a rate limit, a payment error (`billing`, such as a spending limit), a
+provider that does not answer, a dropped connection or a timeout ended after work started continues
+on the backup model, with the work steps of the turn, as after a usage limit, when the agent is set
+to switch without asking (#8406, #14512, #22000).
 A failed sign-in (`authentication`) holds the whole provider account, not only the model that failed,
 when one sign-in covers the account (a provider with `ProviderAccounts.support`: ChatGPT, Claude,
 Grok, Antigravity and Cursor). `UsageLimitGate.isFailed` is then true for each model of that account
@@ -1221,25 +1255,38 @@ ID, so the history import finds the delivery without `teammatePrompts`. A routin
 start of a turn, so the command stays at the start of the input. `scripts/pi-steer-e2e.ts` checks the
 block.
 
-Claude Code holds a plain steer until the running tool call ends, and a subagent is one tool call. An
-agent that gave its work to a subagent therefore read the steer only after the subagent was done, and
-answered that it was too late. While a main-thread tool call is open, `ClaudeAgentClient` sends the
-steer with `priority: "now"`. Claude Code then stops the turn (`terminal_reason` `aborted_tools`):
-it moves a running shell command to the background and stops other tools, a subagent included, and
-starts a new turn with the steer. The aborted result does not list the steer's uuid
-(`untakenSteerIds`), so the client closes the open tool calls, aborts its open host tool calls
-(`hostToolCalls`, so the host removes their approval cards), and keeps the OpenBot turn open. The
-result of the steer's turn completes it. A stop from the person (`stopRequested`) still ends the turn
-as interrupted. While a question, an elicitation, a write approval, or a browser sign-in or secret card
-(`request_takeover`, `submit_secret`) waits for the person (`personRequests`), the steer has no
-priority: the open card stays the one that Claude waits for, and the steer arrives after the answer.
-Before, a message during a sign-in card stopped the call and cancelled the card (#15776). A message
-from another agent or a routine that the busy-message mode steers has no priority either
-(`waitsForRunningTools`, #15730): it waits until the running tool call ends, and does not stop the
-tools or subagents. A message that the person sends or steers from the queue still stops them. A shell
-command that runs one script cannot change its plan: the steer reaches the model when the script is
-done. `scripts/claude-steer-now-e2e.ts` checks the turn with a stand-in CLI, and with
-`--held=takeover` it checks that a sign-in card stays open, `scripts/question-steer-order-e2e.ts` checks the order during a question, and
+Claude Code holds a steer with no priority (it reads it as `"next"`) until the running tool call ends,
+and a subagent is one tool call. An agent that gave its work to a subagent therefore read the steer only
+after the subagent was done, and answered that it was too late. Before the steer, `ClaudeAgentClient`
+moves each running foreground subagent of the main thread to the background with the SDK's
+`backgroundTasks(toolUseId)` and waits at most 5 s (`CLAUDE_STEER_BACKGROUND_WAIT_MS`). The steers of
+one session go one at a time (`steers`), so they reach Claude in the order that they came. The subagent
+keeps running, its tool call returns `async_launched`, and its result reaches the agent later, as for a
+subagent that Claude started in the background. The steer then goes with no priority and reaches the
+model at its next step. When the moves fail or do not answer in time, the steer still goes, and waits
+for the running tool call. If the turn ended during the wait, the steer fails as a steer to a changed
+turn, and the queue runs it as a turn of its own. While a tool call runs, OpenBot never sends a steer
+with `priority: "now"`: Claude Code then stops the running tools and gives each one its refusal text
+("The user doesn't want to take this action right now. STOP what you are doing..."), and the agent read
+that as an order from the person to drop its task (#25605). While no tool call runs and Claude thinks
+or writes a tool call (`modelStep`, from the stream events), the steer goes with `priority: "now"`:
+Claude Code stops only the model step (`aborted_streaming`), gives no refusal text, and starts the
+request again with the steer. The aborted result does not list the steer's uuid (`untakenSteerIds`),
+so the client keeps the OpenBot turn open, and the result of the steer's turn completes it. Before,
+the steer waited until the step and the tool that it started were done (#23815). While Claude writes a
+visible reply, the client holds the steer (`heldSteers`), so the reply is not cut. It sends the steer
+with `priority: "now"` when Claude starts a thinking block or a tool call after the text, and with no
+priority when the step ends. A reply that continues after the output limit stays protected until its
+text continues or it starts a tool call. When the person stops the turn, the client drops a held steer,
+as it does with an unread steer, so Claude does not start a new turn after the stop. While a question, an elicitation, a write approval, or a browser
+sign-in or secret card (`request_takeover`, `submit_secret`) waits for the person (`personRequests`),
+the client moves nothing: the open card stays the one that Claude waits for, and the steer arrives
+after the answer (#15776). A message from another agent or a routine that the busy-message mode steers
+moves nothing either (`waitsForRunningTools`, #15730): it waits until the running tool call ends. A
+shell command that runs one script cannot change its plan: the steer reaches the model when the script
+is done. `scripts/claude-steer-now-e2e.ts` checks the move with a stand-in CLI, and with
+`--held=takeover` it checks that a sign-in card stays open, with `--held=thinking` and `--held=reply` it
+checks a steer during a model step, `scripts/question-steer-order-e2e.ts` checks the order during a question, and
 `scripts/steer-framing-bench.ts` measures the real CLIs.
 
 A message from another agent follows the recipient's busy-message mode, as a message from the person
@@ -1546,6 +1593,23 @@ for teammates and the Team API; it keeps its meaning and its 2,000-character lim
   `AGENTS.md` that it read when the session started. The Codex tool fingerprint therefore includes
   the file name when it is not `AGENTS.md`, and the file text. A change to the file starts a new
   Codex session. Other providers read the file again when they start or resume a session.
+
+## Claude agent context in turns
+
+Claude puts the developer instructions in the system prompt (`systemPrompt.append`). The prompt
+cache holds the system prompt before the chat history, so one changed byte in it makes the next
+request write the whole history to the cache again (#20432). So for Claude, `ThreadLifecycle` sets
+`agentContextInTurns`, and `developerInstructionParts` takes the lines that depend on the agent's
+state out of the system prompt: the profile, About me and the rules for every agent, the folders and access, the MCP app lines, the Vault,
+the hosted disk, home skills, Computer Use, automation, quick acknowledgement and the co-author
+trailer. They go in the `agentContext` thread parameter. `TurnContext` sends them in an
+`<openbot_agent_context>` block with the next user message when the text is new or changed, and
+again after a compaction or a new process that lost the turn state. The history readers remove the
+block (`isTurnContextBlock`). The fixed rules, the response style and the memory rules stay in the
+system prompt. Other providers keep all lines in their instructions.
+
+`bun run test:claude-cache` changes each of these inputs and fails when the next turn does not read
+the earlier prompt from the cache.
 
 ## Agent import
 

@@ -59,6 +59,7 @@ async function startAuthorizationServer() {
   let tokenMode: TokenMode = "rotate";
   let revokeStatus = 200;
   let beforeToken: () => void = () => undefined;
+  let tokenGate: Promise<void> = Promise.resolve();
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", base);
     const body = Object.fromEntries(new URLSearchParams(await readBody(request)));
@@ -66,6 +67,7 @@ async function startAuthorizationServer() {
     for (const waiter of waiters.splice(0))
       if (waiter.done()) waiter.resolve();
       else waiters.push(waiter);
+    if (url.pathname === "/token") await tokenGate;
     answer(url.pathname, request, response);
   });
   function answer(path: string, request: IncomingMessage, response: ServerResponse) {
@@ -126,6 +128,14 @@ async function startAuthorizationServer() {
     setBeforeToken: (run: () => void) => {
       beforeToken = run;
     },
+    holdToken: () => {
+      const gate = Promise.withResolvers<void>();
+      tokenGate = gate.promise;
+      return () => {
+        tokenGate = Promise.resolve();
+        gate.resolve();
+      };
+    },
     reset: () => {
       hits.splice(0);
       beforeToken = () => undefined;
@@ -164,19 +174,50 @@ function json(response: ServerResponse, status: number, value: unknown) {
 
 function memoryStorage() {
   const records = new Map<string, McpOAuthRecord>();
+  const watchers = new Set<() => void>();
+  const written = (done: () => boolean) =>
+    new Promise<void>((resolveWait, reject) => {
+      const timer = setTimeout(() => {
+        watchers.delete(check);
+        reject(new Error("The sign-in record was not written."));
+      }, DEADLINE_MS);
+      function check() {
+        if (!done()) return;
+        clearTimeout(timer);
+        watchers.delete(check);
+        resolveWait();
+      }
+      watchers.add(check);
+    });
   return {
     records,
+    written,
     storage: {
       read: (resource: string) => records.get(resource) ?? null,
       write: (resource: string, record: McpOAuthRecord) =>
         Effect.sync(() => {
           records.set(resource, mcpOAuthRecordSchema.parse(record));
+          for (const check of [...watchers]) check();
         }),
       clear: (resource: string) =>
         Effect.sync(() => {
           records.delete(resource);
         }),
     },
+  };
+}
+
+function signedInAgain(base: string): McpOAuthRecord {
+  return {
+    ...expiredRecord(base),
+    tokens: {
+      access_token: "access-new",
+      token_type: "Bearer",
+      expires_in: 3600,
+      refresh_token: "refresh-new",
+      issuer: base,
+    },
+    obtainedAt: Date.now(),
   };
 }
 
@@ -224,11 +265,17 @@ async function main() {
 
   async function withOAuth<T>(
     record: McpOAuthRecord,
-    run: (oauth: McpOAuth, records: Map<string, McpOAuthRecord>) => Promise<T>,
+    run: (
+      oauth: McpOAuth,
+      records: Map<string, McpOAuthRecord>,
+      written: (done: () => boolean) => Promise<void>,
+    ) => Promise<T>,
+    refreshTimeoutMs?: number,
   ) {
-    const { records, storage } = memoryStorage();
+    const { records, written, storage } = memoryStorage();
     records.set(mcpUrl, record);
     const oauth = new McpOAuth({
+      ...(refreshTimeoutMs === undefined ? {} : { refreshTimeoutMs }),
       storage,
       openExternal: async () => {
         throw new Error("A silent path opened the browser.");
@@ -241,7 +288,7 @@ async function main() {
     });
     auth.reset();
     try {
-      return await run(oauth, records);
+      return await run(oauth, records, written);
     } finally {
       await runCauseEffect(oauth.close());
     }
@@ -276,20 +323,7 @@ async function main() {
 
   auth.setTokenMode("invalid_grant");
   const signInDuringRefresh = await withOAuth(expiredRecord(auth.base), async (oauth, records) => {
-    const fresh = expiredRecord(auth.base);
-    auth.setBeforeToken(() =>
-      records.set(mcpUrl, {
-        ...fresh,
-        tokens: {
-          access_token: "access-new",
-          token_type: "Bearer",
-          expires_in: 3600,
-          refresh_token: "refresh-new",
-          issuer: auth.base,
-        },
-        obtainedAt: Date.now(),
-      }),
-    );
+    auth.setBeforeToken(() => records.set(mcpUrl, signedInAgain(auth.base)));
     await runCauseEffect(oauth.accessToken(mcpUrl));
     const stored = records.get(mcpUrl);
     assert.ok(auth.hits.some((hit) => hit.path === "/token"));
@@ -356,6 +390,62 @@ async function main() {
     return { token, tokensKept: true, needsSignIn: true, recoveredAfterRenewal: true };
   });
 
+  auth.setTokenMode("rotate");
+  const lateRenewal = await withOAuth(
+    expiredRecord(auth.base),
+    async (oauth, records, written) => {
+      const release = auth.holdToken();
+      assert.equal(await runCauseEffect(oauth.refreshAccessToken(mcpUrl, "access-on-file")), null);
+      assert.equal(oauth.needsSignIn(mcpUrl), true);
+      const saved = written(() => records.get(mcpUrl)?.tokens?.access_token === "access-rotated");
+      release();
+      await saved;
+      assert.equal(records.get(mcpUrl)?.tokens?.refresh_token, "refresh-rotated");
+      assert.equal(records.get(mcpUrl)?.renewalFailedAt, undefined);
+      assert.equal(oauth.needsSignIn(mcpUrl), false);
+      assert.equal(auth.hits.filter((hit) => hit.path === "/token").length, 1);
+      return { lateTokensSaved: true, needsSignIn: false, tokenRequests: 1 };
+    },
+    200,
+  );
+
+  auth.setTokenMode("rotate");
+  const signInDuringSlowRenewal = await withOAuth(
+    expiredRecord(auth.base),
+    async (oauth, records, written) => {
+      const release = auth.holdToken();
+      const tokenHits = () => auth.hits.filter((hit) => hit.path === "/token");
+      assert.equal(await runCauseEffect(oauth.refreshAccessToken(mcpUrl, "access-on-file")), null);
+      records.set(mcpUrl, signedInAgain(auth.base));
+      assert.equal(await runCauseEffect(oauth.refreshAccessToken(mcpUrl, "access-new")), null);
+      await auth.waitFor(() => tokenHits().length === 2);
+      assert.deepEqual(
+        tokenHits().map((hit) => hit.body.refresh_token),
+        ["refresh-on-file", "refresh-new"],
+      );
+      const saved = written(
+        () =>
+          records.get(mcpUrl)?.tokens?.access_token === "access-rotated" &&
+          records.get(mcpUrl)?.renewalFailedAt === undefined,
+      );
+      release();
+      await saved;
+      assert.equal(oauth.needsSignIn(mcpUrl), false);
+      return { newRenewalStarted: true, needsSignIn: false };
+    },
+    200,
+  );
+
+  auth.setTokenMode("rotate");
+  const signInDuringRenewal = await withOAuth(expiredRecord(auth.base), async (oauth, records) => {
+    auth.setBeforeToken(() => records.set(mcpUrl, signedInAgain(auth.base)));
+    assert.equal(await runCauseEffect(oauth.accessToken(mcpUrl)), "access-new");
+    assert.ok(auth.hits.some((hit) => hit.path === "/token"));
+    assert.equal(records.get(mcpUrl)?.tokens?.refresh_token, "refresh-new");
+    assert.equal(oauth.needsSignIn(mcpUrl), false);
+    return { newGrantKept: true, renewedTokensDropped: true };
+  });
+
   auth.setRevokeStatus(200);
   const signOut = await withOAuth(expiredRecord(auth.base), async (oauth, records) => {
     await runCauseEffect(oauth.signOut(mcpUrl));
@@ -398,6 +488,9 @@ async function main() {
     networkError,
     refusedForGood,
     unavailable,
+    lateRenewal,
+    signInDuringSlowRenewal,
+    signInDuringRenewal,
     signOut,
     revokeRefused,
     ...proxy,

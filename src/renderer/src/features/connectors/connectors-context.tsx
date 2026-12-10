@@ -2,6 +2,7 @@ import type { ServerSummary } from "@openbot/contracts/ipc";
 import { BITWARDEN_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/bitwarden-connector-v1";
 import { ONEPASSWORD_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/onepassword-connector-v1";
 import { PASSWORD_MANAGERS_CAPABILITY } from "@openbot/contracts/team-protocol/password-managers-v1";
+import { WHATSAPP_AGENT_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-agent-connector-v1";
 import { WHATSAPP_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-connector-v1";
 import { resolveCreationModel } from "@openbot/ui/features/agents/agent-creation-model";
 import { createMemo } from "solid-js";
@@ -26,7 +27,7 @@ import { hostMessagingApi } from "./host-messaging-port";
 import { localMessagingApi, type MessagingApi, type MessagingConnectorOptions } from "./messaging-connector";
 import { hostOnePasswordConnectorPort } from "./onepassword-connector-port";
 import { hostPasswordManagerPort } from "./password-manager-port";
-import { hostWhatsAppPort, whatsappPort } from "./whatsapp-connector";
+import { hostWhatsAppAgentPort, hostWhatsAppPort, whatsappAgentPort, whatsappPort } from "./whatsapp-connector";
 
 const context = createSimpleContext({
   name: "ConnectorsProvider",
@@ -74,7 +75,13 @@ const context = createSimpleContext({
       },
     };
     const computer = createConnectorSet(
-      { github: githubConnectorPort, ...LOCAL_CONNECTOR_TRANSPORTS, messaging, whatsapp: whatsappPort },
+      {
+        github: githubConnectorPort,
+        ...LOCAL_CONNECTOR_TRANSPORTS,
+        messaging,
+        whatsapp: whatsappPort,
+        whatsappAgent: whatsappAgentPort,
+      },
       {
         agents: agentList,
         models,
@@ -99,6 +106,9 @@ const context = createSimpleContext({
       const onePassword = hostOnePasswordConnectorPort(() => onePasswordTarget()?.id);
       const bitwarden = hostBitwardenConnectorPort(() => bitwardenTarget()?.id);
       const whatsapp = hostWhatsAppPort(() => whatsappTarget()?.id);
+      const whatsappAgent = hostWhatsAppAgentPort(
+        () => remoteAdminServer(server(), WHATSAPP_AGENT_CONNECTOR_CAPABILITY)?.id,
+      );
       const passwordManagers = hostPasswordManagerPort(() => passwordManagersTarget()?.id);
       const host = createConnectorSet(
         {
@@ -108,6 +118,7 @@ const context = createSimpleContext({
           passwordManagers: () => passwordManagers,
           messaging: hostMessagingApi(() => target()?.id),
           whatsapp: () => whatsapp,
+          whatsappAgent,
         },
         options,
       );

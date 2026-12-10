@@ -86,6 +86,11 @@ change processors, routes and welcome routes there, then deploy that Worker. Wit
 binding, as in local development, every credits model is unavailable. `bun run test:credit-media`
 checks the service against a fake gateway.
 
+When the server wallet does not have enough credits for a model with a welcome route, the hold uses
+the welcome credits of the server owner (`credit_holds.via_server_id`). The host does not send the
+member who asked, so each active member can use them. A user who is not an active member gets
+`credits_spend_member`.
+
 The optional Worker variable `VIES_REQUESTER_VAT_ID` is the seller's EU VAT ID (for example
 `PL1234567890`). With it, the EU VIES check of a buyer's VAT ID returns a consultation number, which the
 Stripe customer keeps as proof of the check. Without it, the check works and has no number.
@@ -225,8 +230,11 @@ before any change when the port is missing. Never copy the file into this reposi
 
 ## Email delivery
 
-Private Email SMTP is the primary delivery method. Use a separate app password.
-Do not use the mailbox password.
+Resend SMTP (`smtp.resend.com`, user name `resend`, an API key as the password) is the primary
+delivery method in production, with the `openbot.run` domain verified in Resend. It replaced Private
+Email SMTP on 2026-12-08, when Private Email refused SMTP sign-in for all four mailboxes while IMAP
+still worked. The SMTP user name does not have to be an email address. The overflow mailboxes are off
+(empty user names): they use the primary host.
 
 Local development sends no email at all. Generated local defaults blank all five SMTP
 variables, which is what turns delivery off - `wrangler.jsonc` sets four of them
@@ -237,10 +245,10 @@ because `AUTH_EXPOSE_DEVELOPMENT_CODE` returns its code in the API response. To
 exercise real delivery locally, put a full set in the ignored `.dev.vars` file:
 
 ```dotenv
-EMAIL_SMTP_HOST=mail.privateemail.com
+EMAIL_SMTP_HOST=smtp.resend.com
 EMAIL_SMTP_PORT=465
-EMAIL_SMTP_USERNAME=no_reply@openbot.run
-EMAIL_SMTP_PASSWORD=<PRIVATE_EMAIL_APP_PASSWORD>
+EMAIL_SMTP_USERNAME=resend
+EMAIL_SMTP_PASSWORD=<RESEND_API_KEY>
 EMAIL_FROM=no_reply@openbot.run
 EMAIL_REPLY_TO=hello@openbot.run
 EMAIL_LICENSE_REPLY_TO=licenses@openbot.run
@@ -249,7 +257,7 @@ EMAIL_LICENSE_REPLY_TO=licenses@openbot.run
 Sign-in codes, invitations and welcome emails go from `EMAIL_FROM`, the `no_reply@openbot.run`
 mailbox, with `EMAIL_REPLY_TO` in `Reply-To`, so a reply goes to the team's inbox. An empty
 `EMAIL_REPLY_TO` uses `EMAIL_FROM` and adds no `Reply-To`. `EMAIL_SMTP_PASSWORD` is the password of
-the `EMAIL_SMTP_USERNAME` mailbox. The CI deploy reads it from the `EMAIL_SMTP_PASSWORD` secret of the
+the `EMAIL_SMTP_USERNAME` account (the Resend API key). The CI deploy reads it from the `EMAIL_SMTP_PASSWORD` secret of the
 `cloudflare-production` GitHub Environment, not from `.env.production`: when the mailbox changes,
 change both, at the time of the merge.
 
@@ -272,6 +280,30 @@ When that mailbox also reaches its limit, the email goes from the overflow mailb
 `E_DAILY_LIMIT_EXCEEDED`.
 
 `bun run env:set:smtp` encrypts the app password into `.env.production` only.
+
+### Bounces and spam reports
+
+Resend sends `email.sent`, `email.bounced` and `email.complained` events to
+`/v1/email/resend/webhook`. The route checks the Svix signature with the `RESEND_WEBHOOK_SECRET`
+secret (`whsec_...`, from the webhook page in Resend) and refuses an event older than 5 minutes. It
+stores each event ID once. Without the secret, the route refuses all events, and sign-in works as
+before.
+
+- A permanent bounce suppresses the address for 30 days. A spam report suppresses it with no end.
+  `mail_suppressions` keeps an HMAC of the address (key from `SITE_REPORT_HASH_SECRET`), not the
+  address.
+- Sign-in and invitations refuse a suppressed address with `422 email_undeliverable`. A mistyped
+  domain gets `400 invalid_email` with a `suggestion`. An address gets at most 10 sign-in codes in
+  one UTC day (`mail_recipient_days`).
+- The cron at minute 5 counts the events of the last 24 hours. With 50 sends or more, it posts to
+  `HOSTED_POOL_ALERT_WEBHOOK_URL` at 2.4% bounces (near), 3% (warning) and 5% (critical), and at
+  0.1% and 0.3% spam reports. It repeats a warning after 6 hours, and posts again when the rate goes
+  below the warning level. It does not stop the sending.
+- A D1 error in these checks lets the email go.
+
+To add the webhook, create it in Resend with the three events, then set the secret with
+`bunx wrangler secret put RESEND_WEBHOOK_SECRET` and encrypt it into `.env.production`. The CI
+deploy keeps the current value when the GitHub secret is not set.
 
 Production does not open the SMTP socket itself. From some Cloudflare locations, such as FSD, a
 socket to the mail host fails at once (#4578). The production Worker sends each email through the
@@ -323,7 +355,9 @@ set, an admin request needs a valid `Cf-Access-Jwt-Assertion` as well as the adm
 one of them set, every admin request is refused. They are not secrets: set them in `wrangler.jsonc`
 `vars` only after the Access application exists. Development keeps them empty. The Access policy
 allows only the operator emails, after an email code and a Cloudflare MFA step (TOTP, biometrics or a
-security key). No policy accepts a service token. Before a script calls an admin route of
+security key). Use the independent MFA setting of Access for that step. Do not write a policy rule
+that needs the `amr` claim: a sign-in with an email code has no such claim, so the rule refuses
+everyone. No policy accepts a service token. Before a script calls an admin route of
 `api.openbot.run`, sign in once with `cloudflared access login https://api.openbot.run/v2/admin/`.
 The scripts then send the short-lived token of `cloudflared access token` in `cf-access-token`
 (`scripts/cloudflare-access-headers.ts`), or the value of `CF_ACCESS_TOKEN` when it is set.
@@ -403,7 +437,15 @@ does not fall back after `smtp_delivery_unknown`, an invalid input or configurat
 recipient. The fallback uses only the time left in the 25-second delivery budget of a sign-in code,
 and it does not start with less than 2 seconds left, as after three SMTP timeouts. When
 Cloudflare also fails, the answer stays the SMTP failure, so a sender limit keeps its 429. Each
-fallback sends an `email_fallback_sent` analytics event. Before the first deploy with the binding,
+fallback sends an `email_fallback_sent` analytics event with `reason` `smtp_refused`.
+
+A new sign-in code for an email that got a code less than 10 minutes before goes the other way, so
+that a code that one mail service lost goes through the other one. The Worker sends it through
+Cloudflare first (`email_fallback_sent` with `reason` `resend`). When Cloudflare refuses or fails,
+for example with `E_DAILY_LIMIT_EXCEEDED`, the Worker sends it through the SMTP mailboxes, in the
+time left in the same 25-second budget. It does not use SMTP after a Cloudflare timeout, because
+Cloudflare can already have sent the message. Without the binding, a new code goes through SMTP as
+the first one. Before the first deploy with the binding,
 onboard `openbot.run` in the Cloudflare dashboard under Email Sending, and keep
 `allowed_sender_addresses` equal to `EMAIL_FROM` and `EMAIL_LICENSE_FROM`. The preview and test
 Workers have no fallback.
@@ -497,6 +539,11 @@ ticket names `REMOTE_SIGNAL_URL`, as before.
   places, a host gets one of the homes at most 1000 km farther from it than the nearest home, from the
   Cloudflare request location. A host keeps its home while that home is near; otherwise it moves at its
   next ticket. The variable has no effect when `REMOTE_SIGNAL_HOMES` is empty.
+- `REMOTE_SIGNAL_REBALANCE_HOMES`: home IDs, as `id,id`. When a host sends a listed home as
+  `failedSignalUrl` and that home answers `/health/ready` in 2 seconds, the ticket ignores the failure
+  and the normal rules choose the home. Use it with a go-away drain to move hosts to a new near home
+  and keep the others. Empty means each `failedSignalUrl` is a failure, as before. An unknown ID is
+  ignored.
 - `REMOTE_SIGNAL_HOME_COUNTRIES`: the homes of the hosts in a country, as `CC=id+id,...` with the
   Cloudflare country code (`request.cf.country`), for example `CN=us+au`. A host in a listed country
   gets one of its homes by the same hash, and the distance rule does not apply to it. When its home
@@ -506,13 +553,6 @@ ticket names `REMOTE_SIGNAL_URL`, as before.
   country. Each ID must be a home of `REMOTE_SIGNAL_HOMES`, or each ticket request fails with
   `503 remote_not_configured`, so remove a home from this list in the same deploy. Use it where the
   network routes do not follow the map. The variable has no effect when `REMOTE_SIGNAL_HOMES` is empty.
-- `SIGNAL_INGRESS_HOME_MODE`: where the desktop ingress socket connects. Absent, empty or an unknown
-  value means `off`: each ingress ticket names `REMOTE_SIGNAL_URL`, as before. `on` gives a host
-  with a home a ticket for that home with the `signal` claim, keeps the home in
-  `remote_hosts.ingress_signal_home`, and makes `/v2/remote/route-wake` answer it. A desktop that asks
-  for `entry`, and a released desktop, get the entry. `drain` gives new tickets the entry and clears
-  the stored home, but route-wake still answers a stored home. Deploy Signal on each home before `on`
-  ([Ingress socket on the host home](../../docs/remote-session-deployment.md#ingress-socket-on-the-host-home)).
 - `REMOTE_AUTH_WEBHOOK_URLS`: each Signal that gets the auth events, as `url,url`. Empty means
   `REMOTE_AUTH_WEBHOOK_URL` only. The outbox deletes an event when each URL accepted it, and sends it
   again only to the URLs that failed.

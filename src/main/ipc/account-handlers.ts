@@ -68,6 +68,9 @@ export function accountIpcHandlers({
       revokeAccountSession: payloadHandler(stringPayload("sessionId", INPUT_LIMITS.identifier), (sessionId) =>
         runCauseEffect(centralAuth.revokeAccountSession(sessionId)),
       ),
+      getAccountDeletion: handler(() => runCauseEffect(centralAuth.accountDeletion("GET"))),
+      scheduleAccountDeletion: handler(() => runCauseEffect(centralAuth.accountDeletion("POST"))),
+      cancelAccountDeletion: handler(() => runCauseEffect(centralAuth.accountDeletion("DELETE"))),
       revokeMobileConnectedDevice: payloadHandler(stringPayload("sessionId", INPUT_LIMITS.identifier), (sessionId) =>
         runCauseEffect(centralAuth.revokeMobileConnectedDevice(sessionId)),
       ),

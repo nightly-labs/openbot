@@ -325,27 +325,24 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
     }
   }
 
-  async function watchDownloads(
+  async function watchDownloads<T>(
     event: ClientBrowserCommandEvent,
     labels: AskLabels,
     url: string,
     allowed: boolean,
-    action: () => Promise<void>,
-  ): Promise<string[]> {
+    action: () => Promise<T>,
+  ): Promise<{ value: T; downloads: string[] }> {
     const site = siteOf(url);
-    if (!site) {
-      await action();
-      return [];
-    }
+    if (!site) return { value: await action(), downloads: [] };
     const guard = guardSite(site, event, labels);
     const outcomes: Promise<string>[] = [];
     guard.allowed = allowed ? 1 : 0;
     guard.outcomes = outcomes;
     try {
-      await action();
       const deadline = Date.now() + (allowed ? DOWNLOAD_LINK_START_MS : DOWNLOAD_START_MS);
+      const value = await action();
       while (!outcomes.length && Date.now() < deadline) await sleep(100);
-      return await Promise.all(outcomes);
+      return { value, downloads: await Promise.all(outcomes) };
     } finally {
       if (guard.outcomes === outcomes) guard.outcomes = null;
       guard.allowed = 0;

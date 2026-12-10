@@ -35,6 +35,7 @@ export interface ChatVirtualizer<TItemElement extends Element> {
   scrollToOffset: (offset: number) => void;
   firstDrawnIndex: () => number;
   drawAllRows: () => void;
+  noteOpeningScrollWrite: () => void;
 }
 
 const STATIC_CHAT_LIMIT = 100;
@@ -69,13 +70,31 @@ export function createChatVirtualizer<TScrollElement extends Element, TItemEleme
   };
   let itemKeys = "";
   let itemKey = options.getItemKey;
+  let reportScrollOffset: ((offset: number, isScrolling: boolean) => void) | undefined;
+  let virtualizerWriteUnread = false;
+  const writeScroll = (
+    offset: number,
+    scroll: Parameters<typeof elementScroll>[1],
+    instance: Virtualizer<TScrollElement, TItemElement>,
+  ): void => {
+    const element = instance.scrollElement;
+    const scrollTopBefore = element?.scrollTop;
+    elementScroll(offset, scroll, instance);
+    if (element && element.scrollTop !== scrollTopBefore) virtualizerWriteUnread = true;
+  };
   const virtualizer = new Virtualizer<TScrollElement, TItemElement>({
     count: 0,
     getScrollElement: options.getScrollElement,
     estimateSize: options.estimateSize,
     getItemKey: itemKey,
     observeElementRect,
-    observeElementOffset,
+    observeElementOffset: (instance, report) => {
+      reportScrollOffset = report;
+      return observeElementOffset(instance, (offset, isScrolling) => {
+        virtualizerWriteUnread = false;
+        report(offset, isScrolling);
+      });
+    },
     measureElement: (element, entry, instance) => {
       syncScrollEndThreshold(instance);
       if (!entry) {
@@ -95,10 +114,10 @@ export function createChatVirtualizer<TScrollElement extends Element, TItemEleme
           options.followLatest(element);
           return;
         }
-        elementScroll(element.scrollHeight - element.clientHeight, { ...scroll, adjustments: 0 }, instance);
+        writeScroll(element.scrollHeight - element.clientHeight, { ...scroll, adjustments: 0 }, instance);
         return;
       }
-      elementScroll(offset, scroll, instance);
+      writeScroll(offset, scroll, instance);
     },
     overscan: 5,
     anchorTo: "end",
@@ -116,6 +135,10 @@ export function createChatVirtualizer<TScrollElement extends Element, TItemEleme
     if (drawFrame !== undefined) cancelAnimationFrame(drawFrame);
     drawFrame = undefined;
     drawFrom = 0;
+  };
+
+  const reportLiveScrollOffset = (element: TScrollElement): void => {
+    if (!virtualizerWriteUnread) reportScrollOffset?.(element.scrollTop, virtualizer.isScrolling);
   };
 
   const unmeasuredRows = new Set<TItemElement>();
@@ -139,6 +162,7 @@ export function createChatVirtualizer<TScrollElement extends Element, TItemEleme
         virtualizer.resizeItem(virtualizer.indexFromElement(row), Math.round(row.getBoundingClientRect().height));
     if (element && distanceFromEnd !== undefined) {
       element.scrollTop = element.scrollHeight - distanceFromEnd;
+      reportLiveScrollOffset(element);
       untrack(() => options.onRowsDrawn?.(element));
     }
     untrack(() => options.onChange?.(virtualizer));
@@ -171,6 +195,12 @@ export function createChatVirtualizer<TScrollElement extends Element, TItemEleme
       stableItems.has(key),
     );
   };
+
+  const keepsDrawnLatestRows = (previousKeys: string, keys: string, count: number): boolean =>
+    count > 0 &&
+    keys.length < previousKeys.length &&
+    previousKeys.endsWith(`\n${keys}`) &&
+    stableItems.has(options.getItemKey(count - 1));
 
   const drawLatestRowsFirst = (count: number): void => {
     stopDrawingEarlierRows();
@@ -290,12 +320,18 @@ export function createChatVirtualizer<TScrollElement extends Element, TItemEleme
     ({ count, keys, scrollMargin, kept }) => {
       untrack(() => {
         keptPageIndexes = kept;
+        const previousKeys = itemKeys;
         if (keys !== itemKeys) {
           itemKeys = keys;
           itemKey = (index) => options.getItemKey(index);
         }
         const rowsVersion = `${count}:${keys}`;
-        if (rowsVersion !== drawnRowsVersion && opensOtherRows(count)) drawLatestRowsFirst(count);
+        if (
+          rowsVersion !== drawnRowsVersion &&
+          !keepsDrawnLatestRows(previousKeys, keys, count) &&
+          opensOtherRows(count)
+        )
+          drawLatestRowsFirst(count);
         drawnRowsVersion = rowsVersion;
         if (keptKeys) keepRows(rowsWithKeys(keptKeys, count));
         syncScrollEndThreshold(virtualizer);
@@ -358,6 +394,10 @@ export function createChatVirtualizer<TScrollElement extends Element, TItemEleme
     scrollToOffset: (offset) => virtualizer.scrollToOffset(offset, { align: "start", behavior: "auto" }),
     firstDrawnIndex: () => drawFrom,
     drawAllRows: () => drawAllRows(),
+    noteOpeningScrollWrite: () => {
+      const element = options.getScrollElement();
+      if (element && drawFrom > 0) reportLiveScrollOffset(element);
+    },
   };
 }
 

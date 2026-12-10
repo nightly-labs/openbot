@@ -13,6 +13,7 @@ import type { ClaudeCliInfo } from "../src/backend/cli";
 import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-turn-context-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-claude-turn-context-"));
@@ -221,8 +222,7 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 
 function logged(): LoggedMessage[] {
   try {
-    return readFileSync(messageLog, "utf8")
-      .split("\n")
+    return completeLines(readFileSync(messageLog, "utf8"))
       .filter(Boolean)
       .map((line) => JSON.parse(line));
   } catch {

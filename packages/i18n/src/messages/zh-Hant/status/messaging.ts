@@ -6,6 +6,8 @@ export const messages = {
   "status.messaging.working": "正在處理…",
   "status.messaging.queued": "等待中：之前的請求尚未完成，回答會發到這裡。",
   "status.messaging.busy": "等待中的請求太多，請稍後再試。",
+  "status.messaging.requestRefused":
+    "來自 {name} 的一條訊息沒有送達智慧體，因為等待中的請求太多。請在智慧體空閒時重新發送。",
   "status.messaging.failed": "OpenBot 未能完成該請求，詳情請見 OpenBot 主機。",
   "status.messaging.noAnswer": "OpenBot 已完成，但沒有書面回答。",
   "status.messaging.noAgent": "這裡還沒有助手能回答。請在 OpenBot 中新增 Slack 排程助手。",

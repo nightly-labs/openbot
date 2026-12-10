@@ -19,7 +19,9 @@ export const messages = {
   "error.auth.serviceStatus": "أعادت خدمة الحساب خطأً ({status}). أعد المحاولة لاحقًا.",
   "error.auth.invalidHostedServer": "أعادت خدمة الحساب خادمًا مستضافًا غير صالح.",
   "error.auth.invalidServerClaim": "أعادت خدمة الحساب رمز خادم غير صالح.",
+  "error.auth.invalidAccountDeletion": "أعادت خدمة الحساب حالة حذف حساب غير صالحة.",
   "error.auth.codeNotSent": "تعذّر على OpenBot إرسال رمز تسجيل الدخول.",
+  "error.auth.emailUndeliverable": "ارتدّ البريد المرسل إلى هذا العنوان. تحقّق من العنوان أو استخدم بريدًا إلكترونيًا آخر.",
   "error.auth.deliveryTimeout":
     "تعذّر على OpenBot تأكيد التسليم في الوقت المحدد. قد يصل الرمز رغم ذلك؛ تحقّق من التسليم قبل الإرسال مرة أخرى.",
   "error.auth.deliveryInterrupted": "انقطع الاتصال قبل أن يؤكد OpenBot التسليم. تحقّق من التسليم لتجنّب إرسال رمز آخر.",

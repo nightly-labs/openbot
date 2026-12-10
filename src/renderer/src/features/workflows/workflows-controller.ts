@@ -43,7 +43,11 @@ import type {
   WorkflowTelegramChat,
 } from "@openbot/ui/features/workflows/workflow-model";
 import type { WorkflowOwnSpot } from "@openbot/ui/features/workflows/workflow-presence";
-import { EMPTY_WORKFLOW_RUN_VIEW, sameWorkflowStep } from "@openbot/ui/features/workflows/workflow-run-view";
+import {
+  EMPTY_WORKFLOW_RUN_VIEW,
+  WORKFLOW_RUN_PAGE as RUN_PAGE,
+  sameWorkflowStep,
+} from "@openbot/ui/features/workflows/workflow-run-view";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, onSettled, untrack } from "solid-js";
 import { agentAskedHere } from "../../agent-requests";
@@ -53,7 +57,6 @@ import { createGitHubConnector } from "../connectors/github-connector";
 import { workflowCache as cache, type StoredWorkflow } from "./workflow-cache";
 import type { WorkflowHost } from "./workflows-port";
 
-const RUN_PAGE = 20;
 const CACHED_WORKFLOWS = 20;
 const SAVE_DELAY_MS = 400;
 const REFRESH_DELAY_MS = 50;

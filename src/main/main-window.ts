@@ -131,6 +131,7 @@ export interface MainWindowContext {
   developmentProfile: string | null;
   developmentRemoteRole: "host" | "client" | null;
   developmentTestClientEnabled: boolean;
+  server: boolean;
   stopsFirstRenderer: boolean;
   isQuitting: () => boolean;
   keepRunningInBackground: () => boolean;
@@ -172,6 +173,7 @@ export function createMainWindowController({
   developmentProfile,
   developmentRemoteRole,
   developmentTestClientEnabled,
+  server,
   stopsFirstRenderer,
   isQuitting,
   keepRunningInBackground,
@@ -330,13 +332,7 @@ export function createMainWindowController({
 
     window.once("ready-to-show", () => {
       performance.mark("openbot:window-ready");
-      if (
-        !windowsKeptHidden &&
-        shouldShowDevelopmentWindow({
-          remoteRole: developmentRemoteRole,
-          testClientEnabled: developmentTestClientEnabled,
-        })
-      ) {
+      if (startWindowsShow(developmentRemoteRole, developmentTestClientEnabled)) {
         if (backgroundWindows) window.showInactive();
         else window.show();
       }
@@ -577,6 +573,7 @@ export function createMainWindowController({
   }
 
   async function loadRenderer(window: BrowserWindow, options: { restarted?: boolean } = {}): Promise<void> {
+    if (server) return;
     if (options.restarted) return loadRendererOnce(window, options);
     firstLoadPending = true;
     firstLoadRendererExits = [];
@@ -747,6 +744,11 @@ function attachAppInput(
     Menu.buildFromTemplate(
       items.map((item) => {
         if (item.kind === "separator") return { type: "separator" } as const;
+        if (item.kind === "copy-email")
+          return {
+            label: t("menu.copyEmailAddress"),
+            click: () => clipboard.writeText(item.address),
+          };
         if (item.kind === "copy-link")
           return {
             label: t("menu.copyLink"),
@@ -1053,9 +1055,9 @@ export function computerUseDesktopPoint(point: Point): Point {
 
 export function sendComputerUseHighlightPlacement(
   window: BrowserWindow,
-  placement: ComputerUseHighlightPlacement,
+  placements: readonly ComputerUseHighlightPlacement[],
 ): void {
-  sendToRenderer(window, IPC_ENDPOINTS.computerUse.highlightPlacement, placement);
+  sendToRenderer(window, IPC_ENDPOINTS.computerUse.highlightPlacement, placements);
 }
 
 let windowsKeptHidden = false;
@@ -1067,6 +1069,13 @@ export function openWindowsInBackground(): void {
 
 export function windowsOpenInBackground(): boolean {
   return backgroundWindows;
+}
+
+export function startWindowsShow(
+  remoteRole: Parameters<typeof shouldShowDevelopmentWindow>[0]["remoteRole"],
+  testClientEnabled: boolean,
+): boolean {
+  return !windowsKeptHidden && shouldShowDevelopmentWindow({ remoteRole, testClientEnabled });
 }
 
 export function keepWindowsHidden(): void {

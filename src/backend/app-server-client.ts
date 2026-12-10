@@ -17,8 +17,9 @@ import {
   RequestTimeoutError,
 } from "./agent-client";
 import { cliSpawnTarget } from "./cli";
+import { encodedAfterProvider, listedModelValue } from "./encoded-model-id";
 import { JsonLineDecoder, LineTooLongError } from "./jsonl";
-import type { SpawnTarget } from "./process-confinement";
+import { codexHomeDirectory, type SpawnTarget } from "./process-confinement";
 import { type ProcessLaunch, type StreamedProcess, stopUnspawned } from "./process-launch";
 import {
   type AppServerNotification,
@@ -202,6 +203,10 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     return this.#process !== null && this.#process.exitCode === null;
   }
 
+  homeDirectory(): string {
+    return codexHomeDirectory(codexEnvironment(this.#extraEnv));
+  }
+
   start(): void {
     if (this.running) return;
 
@@ -337,6 +342,10 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     if (checks.some((background) => Result.isFailure(background) || background.success)) return false;
     return this.#holdsOnlyAbandonedTurns();
   });
+
+  blockedThreads(): ReadonlySet<string> {
+    return this.#abandonedThreads();
+  }
 
   #abandonedThreads(): ReadonlySet<string> {
     return new Set([...this.#abandonedTurns.values()].map(({ threadId }) => threadId));
@@ -513,7 +522,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
           if (steer) this.#acceptSteer(steer);
           resume(
             Effect.try({
-              try: () => decoder(value),
+              try: () => decoder(method === "model/list" && isRecord(value) ? withListedModelIds(value) : value),
               catch: (cause) => new ProviderClientOperationError({ cause }),
             }),
           );
@@ -521,7 +530,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
         reject: (cause) => resume(Effect.fail(new ProviderClientOperationError({ cause }))),
       });
       try {
-        this.#write({ method, id, params: this.#wireParams(method, params) });
+        const wireParams = this.#wireParams(method, params);
+        this.#write({ method, id, params: isRecord(wireParams) ? withProviderModel(wireParams) : wireParams });
         if (method === "turn/interrupt" && isRecord(params) && isString(params.threadId) && isString(params.turnId)) {
           this.#interruptedTurns.add(JSON.stringify([params.threadId, params.turnId]));
           this.#cancelToolRequests(params.threadId, params.turnId);
@@ -1197,6 +1207,26 @@ function withoutTurnContextParams(params: unknown): DynamicRecord {
     ...rest
   } = params;
   return rest;
+}
+
+function withProviderModel(params: DynamicRecord): DynamicRecord {
+  return isString(params.model) ? { ...params, model: listedModelValue(params.model) } : params;
+}
+
+function withListedModelIds(response: DynamicRecord): DynamicRecord {
+  if (!Array.isArray(response.data)) return response;
+  return { ...response, data: response.data.map((item) => (isRecord(item) ? withListedModelId(item) : item)) };
+}
+
+function withListedModelId(item: DynamicRecord): DynamicRecord {
+  const model = isString(item.model) ? item.model.trim() : "";
+  const listed = model && encodedAfterProvider(model);
+  const named = isString(item.displayName) && item.displayName.trim() !== "";
+  return {
+    ...item,
+    ...(listed === model ? {} : { model: listed, ...(named ? {} : { displayName: model }) }),
+    ...(isString(item.upgrade) && item.upgrade ? { upgrade: encodedAfterProvider(item.upgrade) } : {}),
+  };
 }
 
 function decodeTurnHistoryPage(value: unknown): HistoryTurnPage {

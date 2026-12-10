@@ -1,5 +1,6 @@
 import { isDynamicRecord, isNumber, isString } from "../runtime-values";
 import { CHANNEL_ROUTES } from "./channels-v1";
+import { teamRoutePathname } from "./route-pathname";
 import type { TeamProtocolV2Json } from "./webrtc-framing";
 
 export const TEAM_HISTORY_EXTENT_CAPABILITY = "history-extent-v1";
@@ -8,7 +9,7 @@ const OLDEST_AT_LIMIT = 64;
 
 export function isHistoryExtentRoute(method: string, path: string): boolean {
   if (method !== "GET") return false;
-  const pathname = new URL(path, "http://openbot.invalid").pathname;
+  const pathname = teamRoutePathname(path);
   return (
     /^\/v1\/agents\/[^/]+\/conversation-page$/u.test(pathname) ||
     /^\/v1\/direct\/conversations\/[^/]+\/page$/u.test(pathname)
@@ -16,7 +17,7 @@ export function isHistoryExtentRoute(method: string, path: string): boolean {
 }
 
 export function isChannelHistoryExtentRoute(path: string): boolean {
-  return new URL(path, "http://openbot.invalid").pathname === CHANNEL_ROUTES.read;
+  return teamRoutePathname(path) === CHANNEL_ROUTES.read;
 }
 
 function historyExtent(source: unknown): { olderCount?: number; oldestAt?: string } {

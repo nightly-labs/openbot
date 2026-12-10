@@ -17,6 +17,7 @@ export const messages = {
   "status.agent.modelSwitchedForNoLicense":
     "Google indique que votre compte ne peut pas utiliser {previous}. Passage à {model}. Pour réessayer, sélectionnez-le.",
   "status.agent.modelReturnedAfterError": "Retour à {model} après l’erreur du fournisseur.",
+  "status.agent.modelReturnedWhenListed": "{model} est de nouveau disponible. Retour à ce modèle.",
   "status.agent.modelSwitchedForRemovedModel": "{previous} n'est plus disponible. Passage à {model}.",
   "status.agent.marketplaceSuggested": "Application de la Marketplace suggérée : {app}.",
   "status.agent.settingShown": "Réglage montré : {setting}.",
@@ -153,6 +154,12 @@ export const messages = {
   "status.agent.location.placeholder": "Ville, adresse ou lieu",
   "status.agent.location.submit": "Partager",
   "status.agent.location.shared": "Position partagée",
+  "status.agent.health.field": "Santé",
+  "status.agent.health.readPlaceholder": "Ouvrez cette discussion sur votre iPhone pour partager",
+  "status.agent.health.writePlaceholder": "Ouvrez cette discussion sur votre iPhone pour enregistrer",
+  "status.agent.health.submit": "Envoyer",
+  "status.agent.health.shared": "Données de santé partagées",
+  "status.agent.health.saved": "Enregistré dans Santé",
   "status.agent.nextStepContinues": "L’agent s’est arrêté avant l’étape suivante. Il continue ({current} sur {limit}).",
   "status.agent.planContinues": "Le plan a des étapes en cours. L’agent continue ({current} sur {limit}).",
   "status.agent.planStopped":
@@ -164,4 +171,17 @@ export const messages = {
     "La connexion s’est interrompue pendant que l’agent compactait son contexte. L’agent continue.",
   "status.agent.providerExitContinues": "L’agent s’est arrêté avant de finir sa réponse. L’agent continue.",
   "status.agent.branchTitle": "Chat dérivé",
+  "status.agent.gmailSend.title": "Envoyer cet e-mail ?",
+  "status.agent.gmailSend.from": "De",
+  "status.agent.gmailSend.to": "À",
+  "status.agent.gmailSend.cc": "Cc",
+  "status.agent.gmailSend.bcc": "Cci",
+  "status.agent.gmailSend.subject": "Objet",
+  "status.agent.gmailSend.attachments": "Pièces jointes",
+  "status.agent.gmailSend.noSubject": "(sans objet)",
+  "status.agent.gmailSend.bodyCut": "L'e-mail est plus long. Ouvre le brouillon dans Gmail pour tout lire.",
+  "status.agent.gmailSend.textVersion":
+    "Les applications de messagerie qui n'affichent que du texte brut affichent cette version :",
+  "status.agent.gmailSend.send": "Envoyer l'e-mail",
+  "status.agent.gmailSend.cancel": "Ne pas envoyer",
 } as const satisfies PartialTranslation<typeof source>;

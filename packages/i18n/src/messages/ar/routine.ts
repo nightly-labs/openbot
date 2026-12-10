@@ -353,6 +353,10 @@ export const messages = {
   "routine.webhook.urlPending": "جارٍ إنشاء نقطة النهاية…",
   "routine.webhook.urlPendingOffline": "تظهر عندما يتصل المضيف بالمرحّل.",
   "routine.webhook.relayOffline": "المضيف غير متصل. تفشل الطلبات إلى نقطة النهاية هذه حتى يتصل.",
+  "routine.webhook.hostRemoved":
+    "أُزيل OpenBot هذا من حسابك، لذا توقفت نقطة النهاية هذه عن العمل. أعد توصيله للحصول على نقطة نهاية جديدة، ثم أعطها للمرسِل.",
+  "routine.webhook.connectAgain": "إعادة التوصيل",
+  "routine.webhook.connectAgainFailed": "تعذّرت إعادة توصيل OpenBot هذا. حاول مرة أخرى.",
   "routine.webhook.events": "الأحداث",
   "routine.webhook.filterEvents": "تصفية الأحداث",
   "routine.webhook.eventsAll": "كل الأحداث",
@@ -432,6 +436,11 @@ export const messages = {
   "routine.settings.missedPolicy.runOnce": "التشغيل مرة واحدة عند فتح OpenBot",
   "routine.settings.runInThread": "التشغيل في سلسلة منفصلة",
   "routine.settings.runInSaveFailed": "حُفظت المهمة الدورية، لكن إعداد السلسلة المنفصلة لم يُحفظ. أعد المحاولة.",
+  "routine.settings.checkScript.label": "نص الفحص",
+  "routine.settings.checkScript.help":
+    "قبل كل تشغيل مجدول، يشغّل OpenBot هذا النص من مجلد السكربتات الخاص بالوكيل. إذا لم يجد النص شيئًا جديدًا، ينتهي التشغيل دون النموذج.",
+  "routine.settings.checkScript.remove": "إزالة النص",
+  "routine.settings.checkScript.removeFailed": "لم تتم إزالة نص الفحص. أعد المحاولة.",
   "routine.settings.resultDestination": "إرسال الإجابات إلى",
   "routine.settings.resultDestination.none": "هذه الدردشة فقط",
   "routine.settings.resultDestination.place": "{connection} · {place}",
@@ -443,4 +452,12 @@ export const messages = {
   "routine.settings.discardDescription": "ستفقد تغييراتك غير المحفوظة على هذه المهمة الدورية.",
   "routine.settings.discardConfirm": "تجاهل التغييرات",
   "routine.settings.keepEditing": "متابعة التعديل",
+  "routine.webhook.domainUse": "استخدام نطاقك الخاص",
+  "routine.webhook.domainChange": "تغيير النطاق",
+  "routine.webhook.domainLabel": "نطاق الويب هوك",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "يجب أن يرسل الوكيل على هذا النطاق كل طلب دون تغيير إلى hooks.openbot.run. تستخدمه جميع نقاط نهاية الويب هوك على هذا الخادم. اتركه فارغًا لاستخدام النطاق الافتراضي.",
+  "routine.webhook.domainChecking": "جارٍ التحقق من النطاق…",
+  "routine.webhook.domainFailed": "تعذّر حفظ النطاق.",
 } as const satisfies PartialTranslation<typeof source>;

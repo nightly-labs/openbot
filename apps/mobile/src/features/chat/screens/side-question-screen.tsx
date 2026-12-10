@@ -4,11 +4,13 @@ import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { useIsFocused, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
+import MessageCircleX from "lucide-react-native/icons/message-circle-x";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Keyboard, useColorScheme, View } from "react-native";
+import { Keyboard, useColorScheme, View } from "react-native";
 import { KeyboardGestureArea } from "react-native-keyboard-controller";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ChatAgentNotice } from "@/features/chat/components/chat-agent-notice";
 import { ChatComposer } from "@/features/chat/components/chat-composer";
 import { ChatHeader } from "@/features/chat/components/chat-header";
 import { ChatMessageList } from "@/features/chat/components/chat-message-list";
@@ -38,6 +40,7 @@ import { sameAgentApartFromMessage, sameAgentsApartFromMessage } from "@/feature
 import { showsOnline } from "@/features/workspace/model/server-status";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 import { useAppActive } from "@/shared/lib/use-app-active";
 import { useReducedTransparency } from "@/shared/lib/use-reduced-transparency";
@@ -180,8 +183,7 @@ function SideQuestionChat({ target }: { target: AgentChatTarget }) {
   };
 
   const remove = () => {
-    void haptics.impact("soft");
-    Alert.alert(t("mobile.chat.sideQuestion.deleteTitle"), t("mobile.chat.sideQuestion.deleteBody"), [
+    showConfirmSheet(t("mobile.chat.sideQuestion.deleteTitle"), t("mobile.chat.sideQuestion.deleteBody"), [
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("common.delete"),
@@ -240,13 +242,21 @@ function SideQuestionChat({ target }: { target: AgentChatTarget }) {
           online={online}
           appActive={appActive}
           activeTurnId={null}
-          activityAccessory={emptyNote}
+          activityAccessory={
+            <>
+              {emptyNote}
+              {sideQuestion?.error ? (
+                <ChatAgentNotice icon={MessageCircleX} tone="danger" text={sideQuestion.error} alert />
+              ) : null}
+            </>
+          }
           foreground={foreground}
           historyState="ready"
           messages={messages}
           messageAliases={NO_ALIASES}
           referenceMessages={NO_MESSAGES}
           hasOlder={false}
+          olderCursor={null}
           olderLoading={false}
           olderError={false}
           onLoadOlder={() => {}}
@@ -263,15 +273,6 @@ function SideQuestionChat({ target }: { target: AgentChatTarget }) {
           <View style={{ paddingLeft: insets.left, paddingRight: insets.right }}>
             <ConnectionStatus server={server} />
           </View>
-          {sideQuestion?.error ? (
-            <Typography.Paragraph
-              accessibilityRole="alert"
-              className="bg-background py-2 text-danger-text"
-              style={{ paddingLeft: insets.left + 16, paddingRight: insets.right + 16 }}
-            >
-              {sideQuestion.error}
-            </Typography.Paragraph>
-          ) : null}
           <ChatComposer
             sendRetryVersion={failures + ignoredSends}
             replyTarget={null}

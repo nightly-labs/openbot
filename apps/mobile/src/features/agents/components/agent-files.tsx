@@ -4,13 +4,14 @@ import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import Trash2 from "lucide-react-native/icons/trash";
 import { useState } from "react";
-import { Alert, Pressable } from "react-native";
+import { Pressable } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { AttachmentThumbnail, showsAsImage, useAttachmentFile } from "@/features/chat/components/attachment-preview";
 import { useAttachmentPreview } from "@/features/chat/components/use-attachment-preview";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { type MobileAgent, useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 
 const CATEGORIES: { category: StorageCategory; label: MobileTextKey }[] = [
@@ -155,7 +156,9 @@ export function StoredFile({
       }
       onPress={missing ? undefined : preview.kind ? preview.open : attachment.share}
     >
-      <Typography numberOfLines={1}>{file.name}</Typography>
+      <Typography numberOfLines={1} ellipsizeMode="middle">
+        {file.name}
+      </Typography>
     </SettingsRow>
   );
 }
@@ -167,7 +170,7 @@ export function useStoredFileDelete(serverId: string, file: StoredFileRow, onCha
   const missing = file.status === "missing";
 
   function confirmDelete() {
-    Alert.alert(
+    showConfirmSheet(
       t(missing ? "mobile.agent.files.removeTitle" : "mobile.agent.files.deleteTitle"),
       missing
         ? t("mobile.agent.files.removeBody", { name: file.name })
@@ -184,7 +187,6 @@ export function useStoredFileDelete(serverId: string, file: StoredFileRow, onCha
                 void haptics.notification("success");
               })
               .catch((cause: unknown) => {
-                void haptics.notification("error");
                 const text = currentText();
                 showFailureAlert(
                   cause,

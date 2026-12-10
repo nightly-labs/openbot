@@ -37,7 +37,7 @@ function ThreadsPaneRow(props: {
         onClick={() => props.onOpen()}
       >
         <Show when={props.thread.stem}>{(stem) => <ThreadStemMark stem={stem()} />}</Show>
-        <ThreadTitle class="threads-pane-title" title={props.thread.title} />
+        <ThreadTitle class="threads-pane-title" title={props.thread.title} naming={props.thread.naming} />
         <ThreadStatusMark status={props.thread.status} unread={props.thread.unread} />
         <Show when={!draft()}>
           <span class="threads-pane-time">{sidebarMessageTime(props.thread.updatedAt, format)}</span>

@@ -30,7 +30,7 @@ type RoutingMarker = Extract<ChatMessage, { kind: "channel-routing" }>;
 
 const AVATAR_SIZE = 16;
 
-interface MarkerContext {
+export interface MarkerContext {
   agents: MobileAgent[];
   agentsById: ReadonlyMap<string, MobileAgent>;
 }
@@ -50,6 +50,20 @@ function exchangeIcon(exchange: AgentExchangeSummary): LucideIcon {
 
 function exchangeAgentIds(exchange: AgentExchangeSummary) {
   return exchange.direction === "incoming" ? [exchange.senderAgentId] : exchange.recipientAgentIds;
+}
+
+export function exchangeParticipants(
+  exchanges: readonly ExchangeMarker[],
+  agentsById: ReadonlyMap<string, MobileAgent>,
+  t: MobileTranslate,
+) {
+  const ids = [...new Set(exchanges.flatMap(({ exchange }) => exchangeAgentIds(exchange)))];
+  const agents = ids.map((id) => agentsById.get(id));
+  const label =
+    ids.length === 1
+      ? (agents[0]?.name ?? t("mobile.chat.exchange.unknownAgent"))
+      : t("mobile.chat.exchange.agentCount", { count: ids.length });
+  return { count: ids.length, agents, label };
 }
 
 export function ChatExchangeMarker({
@@ -125,14 +139,9 @@ export function ChatExchangeGroup({ group, agents, agentsById }: MarkerContext &
   const { t } = useText();
   const colors = useActivityColors();
   const [open, setOpen] = useKeptOpen(`group:${group.id}`, false);
-  const ids = [...new Set(group.exchanges.flatMap(({ exchange }) => exchangeAgentIds(exchange)))];
-  const participants = ids.map((id) => agentsById.get(id));
+  const { agents: participants, label: agentsLabel } = exchangeParticipants(group.exchanges, agentsById, t);
   const count = group.exchanges.length;
   const label = t("mobile.chat.exchange.group", { count });
-  const agentsLabel =
-    ids.length === 1
-      ? (participants[0]?.name ?? t("mobile.chat.exchange.unknownAgent"))
-      : t("mobile.chat.exchange.agentCount", { count: ids.length });
   return (
     <View>
       <ChatActivityLine
@@ -223,7 +232,7 @@ function AgentThumbnail({ agent }: { agent: MobileAgent }) {
   );
 }
 
-function AgentStack({ agents }: { agents: (MobileAgent | undefined)[] }) {
+export function AgentStack({ agents }: { agents: (MobileAgent | undefined)[] }) {
   const shown = agents.filter((agent) => agent !== undefined).slice(0, 3);
   if (!shown.length) return null;
   return (

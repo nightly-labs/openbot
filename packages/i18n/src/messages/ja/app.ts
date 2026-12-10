@@ -104,6 +104,7 @@ export const messages = {
   "app.socialFollow.redditTitle": "OpenBot の使い方",
   "app.rail.usageRings": "{name} の使用量: {windows}。使用量を開く",
   "app.rail.usageUnavailable": "{name} の使用量は表示できません。使用量を開く",
+  "app.rail.usageVerifyAccount": "Google による {name} の確認が必要です。使用量を開く",
   "app.rail.customAgentUsage": "{name} の使用量。使用量を開く",
   "app.rail.moreUsage": { other: "ほかのアカウント {count} 件。使用量を開く" },
   "app.rail.moreUsageCount": "+{count}",

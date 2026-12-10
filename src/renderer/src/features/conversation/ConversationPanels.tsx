@@ -211,6 +211,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     browserCanDetach,
     openBrowserWindow,
     browserTabs,
+    attachmentDownloads,
     closeShownSidePanelFile,
     closeBrowserTab,
     downloadSidebarFile,
@@ -341,6 +342,10 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     return props.server?.kind === "remote" && serverCanAdminister(props.server, "agent-folders-v1")
       ? props.server.id
       : undefined;
+  });
+  const memorySourceEditable = createMemo(() => {
+    if (!serverCanAdminister(props.server, "agent-memory-source-v1")) return false;
+    return props.runtime ? props.runtime.admin?.memorySource !== undefined : true;
   });
   const folderCalls = createMemo(() => {
     if (!props.runtime && props.server?.kind === "local") return localFolderCalls;
@@ -584,7 +589,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     selectedId: browserSelected() ? (activeBrowserTab()?.id ?? null) : null,
     onSelect: (tabId) => {
       openSidePanelPane("browser");
-      if (activeBrowserTab()?.id !== tabId) activateBrowserTab(tabId);
+      if (props.activeBrowserTabId !== tabId) activateBrowserTab(tabId);
     },
     onClose: (tabId) => {
       if (pageTabs().every((tab) => tab.id === tabId)) closeSidePanelPane("browser");
@@ -832,7 +837,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
       capturePreview={props.runtime?.browser.capturePreview}
       onOpenTab={(tabId, trigger) => {
         browserPreviewTrigger = trigger;
-        if (activeBrowserTab()?.id !== tabId) activateBrowserTab(tabId);
+        if (props.activeBrowserTabId !== tabId) activateBrowserTab(tabId);
         setActiveRightPanel("browser-expanded");
       }}
       onCloseTab={(tabId) => void closeBrowserTab(tabId)}
@@ -872,11 +877,16 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
               routinesOnce={
                 props.server?.kind === "remote" && serverSupportsCapability(props.server, "routines-once-v1")
               }
+              routineCheckScripts={
+                props.server?.kind === "remote" && serverSupportsCapability(props.server, "routine-check-scripts-v1")
+              }
               routineResultsServerId={routineResultsServerId()}
               routineRunCommand={routineRunCommand()}
               folders={folderCalls()}
               instructionsFile={instructionsCalls()}
               sessionSettingsEditable={serverCanAdminister(props.server, "agent-session-settings-v1")}
+              memorySourceEditable={memorySourceEditable()}
+              serverName={props.server?.name}
               adminCalls={props.runtime?.admin}
               skillCatalog={props.runtime?.skillCatalog}
               skillsMarketplaceOpen={props.skillsMarketplaceOpen}
@@ -904,7 +914,9 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
               busyMessageDefaultIsHost={props.server?.kind === "remote"}
               newChatEditable={props.server?.kind === "local" || props.remoteNewChatLoaded === true}
               quickAcknowledgementEditable={props.server?.kind === "local" || props.remotePlanCardLoaded === true}
-              builtinMemoryEditable={props.server?.kind === "local" || props.remoteBuiltinMemoryLoaded === true}
+              builtinMemoryEditable={
+                !memorySourceEditable() && (props.server?.kind === "local" || props.remoteBuiltinMemoryLoaded === true)
+              }
               voiceEditable={
                 props.server?.kind === "local" || serverSupportsCapability(props.server, "agent-voices-v1")
               }
@@ -1093,6 +1105,11 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
             const source = file().source;
             return source.kind === "attachment" ? source.attachment : null;
           };
+          const transfer = () => {
+            const attachment = attached();
+            const state = attachment ? attachmentDownloads.state(attachment.id) : undefined;
+            return state?.phase === "downloading" ? state : undefined;
+          };
           return (
             <Loading>
               <FilePreviewPanel
@@ -1129,6 +1146,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
                 onOpenExternally={openSidebarFileExternally}
                 onDownload={downloadSidebarFile}
                 onReveal={props.runtime ? undefined : revealSidebarFile}
+                transfer={transfer()}
                 onClose={closeShownSidePanelFile}
               />
             </Loading>
