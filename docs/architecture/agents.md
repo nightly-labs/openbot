@@ -860,7 +860,9 @@ idle tasks that the agent started, that hold no teammate request and that have n
 to keep one place free for a new thread of the user, a branch or a routine (#20815). When no task
 qualifies, the new task can take the last place, and at the limit `start_task` fails. A message to a
 running task waits in the task, or steers the turn when the agent's busy-message mode is "steer"
-and the provider steers natively, as in the main chat. Stop interrupts the task turn; close moves
+and the provider steers natively, as in the main chat. A task reports a result, a blocker or a
+question to its own chat with the `report_to_agent` OpenBot tool: the report is a message from the
+task that opens a new turn of the chat, and the end report of that turn is then left out. Stop interrupts the task turn; close moves
 the task to "Closed" on the phone and to "Archived" on desktop and the web when no message of it waits, starts or runs, and reopen moves it back. Boot recovery registers the task threads and
 starts queued tasks again. When a task's provider session ends, the next session gets a handoff of
 that task's own transcript, as the main chat does; channel threads still get none.
