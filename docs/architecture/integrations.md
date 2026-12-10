@@ -502,7 +502,9 @@ and the block size (`credits`, 1 to `GOOGLE_APPS_BULK_CREDITS`; 1 when it is mis
 and job ID `google-apps:<serverId>:<month>:<requestId>`, and answers with the credits paid this
 month and a receipt: an ES256 JWT of the remote ticket key with the claims `hid`, `month` and `paid`,
 the audience `GOOGLE_APPS_RECEIPT_AUDIENCE` and an expiry of 62 days. When the signer fails, the
-receipt is `null` and the answer stays valid. The first buy of each month reads that number first, so
+receipt is `null` and the answer stays valid. The host keeps the paid credits that its receipt covers
+(`receiptPaid`). When the paid credits are more, it reads them again before a count, at most once
+each minute, so a receipt that the signer missed does not stop the month. The first buy of each month reads that number first, so
 a reinstalled host does not pay again for the same calls. An instance transfer moves the limit and
 only the calls of the month that are not paid (`googleAppsUsage` in the server preferences), spread
 over the apps; the target keeps the higher count of each app, so a second import does not add them
