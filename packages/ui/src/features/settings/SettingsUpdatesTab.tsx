@@ -89,7 +89,7 @@ export function SettingsUpdatesTab(props: SettingsUpdatesTabProps) {
                 <AlertDescription>
                   {restart().error !== undefined
                     ? errorMessage(restart().error, t("update.idleRestart.failedTitle"))
-                    : t("update.idleRestart.description")}
+                    : t("update.idleRestart.routineLimit")}
                 </AlertDescription>
                 <Show when={restart().error === undefined && restart().waitingFor.length > 0}>
                   <AlertDescription>{idleRestartWaitingFor(restart().waitingFor)}</AlertDescription>

@@ -22,9 +22,11 @@ export interface IdleRestartOptions {
   relaunch: () => void;
   log: (message: string) => void;
   pollMs?: number;
+  maxRoutineHoldMs?: number;
 }
 
 const DEFAULT_POLL_MS = 5_000;
+const DEFAULT_MAX_ROUTINE_HOLD_MS = 30 * 60_000;
 const REASONS_THAT_LET_ROUTINES_RUN: ReadonlySet<string> = new Set(["open-question", "background-work"]);
 
 export class IdleRestart {
@@ -36,8 +38,10 @@ export class IdleRestart {
   readonly #relaunch: () => void;
   readonly #log: (message: string) => void;
   readonly #pollMs: number;
+  readonly #maxRoutineHoldMs: number;
   #status: IdleRestartStatus | null = null;
   #heldSince: Date | null = null;
+  #requestedAt: number | null = null;
   #timer: ReturnType<typeof setTimeout> | null = null;
   #restarting = false;
   #handedOff = false;
@@ -52,6 +56,7 @@ export class IdleRestart {
     this.#relaunch = options.relaunch;
     this.#log = options.log;
     this.#pollMs = options.pollMs ?? DEFAULT_POLL_MS;
+    this.#maxRoutineHoldMs = options.maxRoutineHoldMs ?? DEFAULT_MAX_ROUTINE_HOLD_MS;
   }
 
   request(target: IdleRestartTarget, options: { ignoreOpenQuestions?: boolean } = {}): UpdateStatus {
@@ -64,6 +69,7 @@ export class IdleRestart {
       if (status.phase !== "ready") throw new Error(sourceText("error.update.notReady"));
     }
     this.#ignoresOpenQuestions = options.ignoreOpenQuestions === true;
+    this.#requestedAt = Date.now();
     this.#hold();
     this.#log(`The user asked for a restart when idle (${target}).`);
     this.#publish({ target, waitingFor: [] });
@@ -126,12 +132,17 @@ export class IdleRestart {
     const readiness = this.#describeReadiness();
     const { safeToRestart, reasons } = this.#ignoresOpenQuestions ? withoutOpenQuestions(readiness) : readiness;
     if (safeToRestart) return false;
-    if (reasons.every((reason) => REASONS_THAT_LET_ROUTINES_RUN.has(reason))) this.#release();
+    if (this.#routineHoldExpired() || reasons.every((reason) => REASONS_THAT_LET_ROUTINES_RUN.has(reason)))
+      this.#release();
     else this.#hold();
     const waitingFor = [...new Set(reasons)];
     if (waitingFor.join() !== status.waitingFor.join()) this.#publish({ ...status, waitingFor });
     this.#schedule(this.#pollMs);
     return true;
+  }
+
+  #routineHoldExpired(): boolean {
+    return this.#requestedAt !== null && Date.now() - this.#requestedAt >= this.#maxRoutineHoldMs;
   }
 
   #startRestart(status: IdleRestartStatus): void {
@@ -168,6 +179,7 @@ export class IdleRestart {
 
   #end(status: IdleRestartStatus | null): void {
     this.#clearTimer();
+    this.#requestedAt = null;
     this.#publish(status);
     this.#release();
   }

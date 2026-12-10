@@ -39,7 +39,7 @@ export function createIdleRestartToast(options: {
         wait: restart.target,
         title:
           restart.target === "update" ? t("update.idleRestart.updateTitle") : t("update.idleRestart.relaunchTitle"),
-        description: `${t("update.idleRestart.description")}${waiting}`,
+        description: `${t("update.idleRestart.routineLimit")}${waiting}`,
         action: t("update.idleRestart.openSettings"),
       };
     },

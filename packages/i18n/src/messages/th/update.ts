@@ -39,7 +39,7 @@ export const messages = {
   "update.scheduled.cancelFailed": "ยกเลิกการอัปเดตไม่สำเร็จ",
   "update.idleRestart.relaunchTitle": "OpenBot จะรีสตาร์ตเมื่อเอเจนต์ว่าง",
   "update.idleRestart.updateTitle": "OpenBot จะติดตั้งอัปเดตเมื่อเอเจนต์ว่าง",
-  "update.idleRestart.description": "การทำงานรอบใหม่ของงานประจำจะรอจนกว่าจะรีสตาร์ต",
+  "update.idleRestart.routineLimit": "การทำงานรอบใหม่ของงานประจำจะรอได้สูงสุด 30 นาที แล้วจึงทำงานตามปกติจนกว่าจะรีสตาร์ต",
   "update.idleRestart.waitingFor": "กำลังรอ {reasons}",
   "update.idleRestart.cancel": "ยกเลิกการรีสตาร์ต",
   "update.idleRestart.openSettings": "เปิดการตั้งค่าอัปเดต",

@@ -42,7 +42,8 @@ export const messages = {
 
   "update.idleRestart.relaunchTitle": "OpenBot перезапустится, когда агенты освободятся",
   "update.idleRestart.updateTitle": "OpenBot установит обновление, когда агенты освободятся",
-  "update.idleRestart.description": "Новые запуски регулярных задач ждут перезапуска.",
+  "update.idleRestart.routineLimit":
+    "Новые запуски регулярных задач ждут до 30 минут, а затем выполняются как обычно до перезапуска.",
   "update.idleRestart.waitingFor": "Ожидание: {reasons}.",
   "update.idleRestart.cancel": "Отменить перезапуск",
   "update.idleRestart.openSettings": "Настройки обновлений",
