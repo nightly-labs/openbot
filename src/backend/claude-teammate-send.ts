@@ -2,7 +2,7 @@ import type { HookCallbackMatcher, HookInput } from "@anthropic-ai/claude-agent-
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 
-export interface OpenBotAgentName {
+interface OpenBotAgentName {
   readonly id: string;
   readonly name: string;
 }
