@@ -896,7 +896,10 @@ export class TurnLifecycle {
       if (
         options.keepRecoverable &&
         unresolved.length > 0 &&
-        (!routineSession || unresolved.every(({ delivery }) => this.#hooks.retriesAfterRestart(delivery.id)))
+        (!routineSession ||
+          unresolved.every(
+            (context) => context.restartedResult !== true && this.#hooks.retriesAfterRestart(context.delivery.id),
+          ))
       ) {
         this.#traces.drop(turnId);
         this.#showFinishedReplies(this.#replyMask.finishTurn(turnId));
@@ -909,7 +912,14 @@ export class TurnLifecycle {
         if (failover) this.#showFailoverError(turn.agentId, turn.threadId, failover);
         else if (compactionFailure) this.#showFailoverError(turn.agentId, turn.threadId, compactionFailure);
         this.#showKeptSafetyBlock(turn.agentId, turnId);
-        if (routineSession) yield* this.#closeRoutineSession(turn.threadId, false);
+        if (routineSession)
+          yield* this.#closeRoutineSession(turn.threadId, false).pipe(
+            Effect.catchCause((cause) =>
+              reportOriginalFailure(cause, (failure) =>
+                this.#hooks.emitError("turn_completion_failed", failure, turn.agentId),
+              ),
+            ),
+          );
         continue;
       }
       this.#attention.clearForTurn(turn.threadId, turnId, false);

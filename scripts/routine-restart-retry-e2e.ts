@@ -16,6 +16,7 @@ const home = join(root, "home");
 const fakeCodex = join(root, "codex");
 const fakeLog = join(root, "codex.jsonl");
 const fakeHold = join(root, "hold");
+const fakeStream = join(root, "stream");
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -36,6 +37,7 @@ if (process.argv.includes("--version")) {
 }
 const LOG = ${JSON.stringify(fakeLog)};
 const HOLD = ${JSON.stringify(fakeHold)};
+const STREAM = ${JSON.stringify(fakeStream)};
 const config = { config: { mcp_servers: {} }, layers: [] };
 let buffer = "";
 let threads = 0;
@@ -71,6 +73,11 @@ const answer = (message) => {
       log({ method: "turn/start", turnId, held: hold, text: inputText(params.input) });
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
+      if (hold && existsSync(STREAM)) {
+        const note = { type: "agentMessage", id: "note-" + turnId, text: "", phase: "commentary" };
+        write({ method: "item/started", params: { threadId: params.threadId, turnId, item: note } });
+        write({ method: "item/agentMessage/delta", params: { threadId: params.threadId, turnId, itemId: note.id, delta: "Checking the orders." } });
+      }
       if (hold) return held.add(turnId);
       const item = { type: "agentMessage", id: "message-" + turnId, text: "Report: all good.", phase: "final_answer" };
       write({ method: "item/completed", params: { threadId: params.threadId, turnId, item } });
@@ -543,6 +550,7 @@ try {
   );
 
   await writeFile(fakeHold, "");
+  await writeFile(fakeStream, "");
   makeDue(service, [once.id]);
   knownRuns.add(stopRun.id);
   const liveRun = await waitFor(
@@ -551,6 +559,7 @@ try {
     90_000,
   );
   await waitFor("the routine turn to hold before the crash", () => turns(ONCE_INSTRUCTION).length === 9, 30_000);
+  await rm(fakeStream);
   await stopCodexDuringTurn(service, ONCE_INSTRUCTION);
   const liveRetried = await waitFor(
     "the run that its provider lost to finish after the provider starts again",
