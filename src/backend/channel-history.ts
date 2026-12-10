@@ -509,7 +509,7 @@ export class ChannelHistory {
         throughSequence: number;
         summaryVersion: number;
         channelFacts: string;
-        channelMemories: string;
+        channelMemories: string | null;
       },
       ChannelOperationError,
       ChannelHistoryDependencies
@@ -530,6 +530,7 @@ export class ChannelHistory {
       const tasks = yield* channelSync(() => dependencies.store.tasks(channel.id));
       const historyScope = runHistoryScope(tasks, task);
       const inScope = runHistoryFilter(tasks, task, channelRuns(tasks));
+      const memoriesShown = inScope === null;
       let scopedOlderCursor: number | null = null;
       if (inScope) {
         const scanned = yield* channelSync(() =>
@@ -653,7 +654,7 @@ export class ChannelHistory {
       const packet = (seen: number | null) => {
         const update = seen !== null;
         const factsChanged = !update || delivered?.channelFacts !== channelFacts;
-        const memoriesChanged = !update || delivered?.channelMemories !== channelMemories;
+        const memoriesChanged = memoriesShown && (!update || delivered?.channelMemories !== channelMemories);
         const wasIsolated = update && delivered?.channelFacts?.endsWith(',"isolated":true}') === true;
         const hadBrowserRule = update && delivered?.channelFacts?.includes('"browser":{') === true;
         const hadFolders = update && delivered?.channelFacts?.includes('"folders":[') === true;
@@ -722,7 +723,7 @@ export class ChannelHistory {
                     channelMemories,
                     "</channel_memories>",
                   ]
-                : memories.length > 0
+                : memoriesShown && memories.length > 0
                   ? [UNCHANGED_MEMORIES_RULE]
                   : []),
             ].join("\n"),
@@ -735,7 +736,7 @@ export class ChannelHistory {
           `Referenced messages:\n${render(referenced)}`,
           ...(historyScope
             ? [
-                `This request limits the channel history to this scope: ${JSON.stringify(historyScope)}. after and before are UTC times, and the request ids name runs. You get only the messages of this request and the messages in that scope, also from channel_history.`,
+                `This request limits the channel history to this scope: ${JSON.stringify(historyScope)}. after and before are UTC times, and the task ids name runs. You get only the messages of this request and the messages in that scope, also from channel_history. This request leaves out the saved channel memories.`,
               ]
             : []),
           ...(first && last
@@ -793,7 +794,7 @@ export class ChannelHistory {
         throughSequence: inScope ? (delivered?.throughSequence ?? 0) : throughSequence,
         summaryVersion: summary.version,
         channelFacts,
-        channelMemories,
+        channelMemories: memoriesShown ? channelMemories : (delivered?.channelMemories ?? null),
       };
     },
     (operation, _task, _agent, _delivered, _peers, _requestedBudget?: number, _resumed?: boolean) =>

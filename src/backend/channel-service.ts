@@ -65,6 +65,7 @@ import {
   historyVisibility,
   isEmptyHistoryScope,
   resolveHistoryScope,
+  runHistoryFilter,
   scanHistory,
 } from "./channel-history-scope";
 import type { ChannelImages } from "./channel-images";
@@ -1149,7 +1150,10 @@ export class ChannelService {
   ) {
     if (!input) return undefined;
     const tasks = yield* channelSync(() => this.store.tasks(channelId));
-    const resolved = resolveHistoryScope(input, channelRuns(tasks));
+    const resolved = resolveHistoryScope(
+      input,
+      channelRuns(tasks, (messageId) => this.store.message(channelId, messageId)),
+    );
     if ("error" in resolved) return yield* channelFailure(new Error(resolved.error));
     return isEmptyHistoryScope(resolved.scope) ? undefined : resolved.scope;
   });
@@ -1478,6 +1482,8 @@ export class ChannelService {
           }
           const keyOf = (agentId: string) => memberKeys.get(agentId) ?? agentId;
           const agentOf = (id: string) => agentOfKey.get(id) ?? id;
+          const channelTasks = channelResult(yield* Effect.result(channelSync(() => this.store.tasks(channelId))));
+          const inScope = runHistoryFilter(channelTasks, task, channelRuns(channelTasks));
           const recent = channelResult(
             yield* Effect.result(
               channelSync(() => this.store.messages(channelId, undefined, ROUTING_RECENT_MESSAGES + 1)),
@@ -1486,6 +1492,7 @@ export class ChannelService {
             .filter(
               (item) =>
                 item.id !== task?.requestMessageId &&
+                (inScope === null || inScope(item)) &&
                 item.sequence > Math.max(summary.throughSequence, reset) &&
                 !isMemberThinking(item),
             )
@@ -1496,7 +1503,7 @@ export class ChannelService {
               taskId: item.taskId,
               text: item.message.text.slice(-ROUTING_TEXT_CHARACTERS),
             }));
-          const tasks = channelResult(yield* Effect.result(channelSync(() => this.store.tasks(channelId))))
+          const tasks = (inScope === null ? channelTasks : [])
             .filter((item) => item.id !== task.id && !terminal(item))
             .map((item) => ({
               id: item.id,
@@ -1519,7 +1526,7 @@ export class ChannelService {
                   description: description.slice(0, descriptionCharacters),
                 })),
                 task: { ...task, instruction: routingRequest(task.instruction) },
-                summary: summary.text || undefined,
+                summary: (inScope === null && summary.text) || undefined,
                 recent,
                 tasks,
               }),
@@ -3385,7 +3392,9 @@ export class ChannelService {
     }
     if (tool === "channel_history") {
       const reset = yield* channelSync(() => this.store.contextResetSequence(channelId));
-      const visible = historyVisibility(tasks, task, args);
+      const visible = yield* channelSync(() =>
+        historyVisibility(tasks, task, args, (messageId) => this.store.message(channelId, messageId)),
+      );
       if ("error" in visible) return yield* channelFailure(new Error(visible.error));
       if (isString(args.attachmentId)) {
         const attachmentId = args.attachmentId;

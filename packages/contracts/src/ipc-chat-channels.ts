@@ -107,8 +107,8 @@ export const CHANNEL_HISTORY_SCOPE_RUN_LIMIT = 50;
 export interface ChannelHistoryScope {
   after?: string;
   before?: string;
-  requestIds?: string[];
-  excludedRequestIds?: string[];
+  taskIds?: string[];
+  excludedTaskIds?: string[];
 }
 
 export type ChannelTaskState = "queued" | "running" | "waiting" | "paused" | "completed" | "failed" | "cancelled";
@@ -389,7 +389,7 @@ function scopeTime(value: unknown): boolean {
   return value === undefined || (isBoundedString(value, 80) && Number.isFinite(Date.parse(value)));
 }
 
-function scopeRequests(value: unknown): boolean {
+function scopeRuns(value: unknown): boolean {
   return (
     value === undefined ||
     (Array.isArray(value) &&
@@ -404,8 +404,8 @@ export function isChannelHistoryScope(value: unknown): value is ChannelHistorySc
     isDynamicRecord(value) &&
     scopeTime(value.after) &&
     scopeTime(value.before) &&
-    scopeRequests(value.requestIds) &&
-    scopeRequests(value.excludedRequestIds)
+    scopeRuns(value.taskIds) &&
+    scopeRuns(value.excludedTaskIds)
   );
 }
 

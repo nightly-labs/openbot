@@ -13,7 +13,7 @@ const SCAN_PAGE = 200;
 export const CHANNEL_HISTORY_SCAN_LIMIT = 2_000;
 export const CHANNEL_HISTORY_PAGE_LIMIT = 100;
 
-const runIds = z.array(z.string().min(1).max(INPUT_LIMITS.identifier)).min(1).max(CHANNEL_HISTORY_SCOPE_RUN_LIMIT);
+const runIds = z.array(z.string().min(1).max(INPUT_LIMITS.identifier)).max(CHANNEL_HISTORY_SCOPE_RUN_LIMIT);
 
 export const channelHistoryScopeShape = {
   after: z.iso
@@ -39,21 +39,36 @@ export type ChannelHistoryScopeInput = z.infer<typeof channelHistoryScopeSchema>
 
 export interface ChannelRuns {
   ofMessage: (message: ChannelMessage) => string | null;
-  resolve: (id: string) => string | null;
+  resolve: (id: string) => string[] | null;
 }
 
-export function channelRuns(tasks: readonly ChannelTask[]): ChannelRuns {
+type ChannelMessageLookup = (messageId: string) => ChannelMessage | null;
+
+export function channelRuns(tasks: readonly ChannelTask[], messageOf: ChannelMessageLookup = () => null): ChannelRuns {
   const byId = new Map(tasks.map((task) => [task.id, task]));
-  const requests = new Set(tasks.flatMap((task) => (task.parentTaskId === null ? [task.requestMessageId] : [])));
-  const ofTask = (taskId: string) => {
-    const task = byId.get(taskId);
-    if (!task) return null;
-    return (byId.get(task.rootTaskId) ?? task).requestMessageId;
+  const rootsOfRequest = new Map<string, string[]>();
+  for (const task of tasks)
+    if (task.parentTaskId === null)
+      rootsOfRequest.set(task.requestMessageId, [...(rootsOfRequest.get(task.requestMessageId) ?? []), task.id]);
+  const rootOf = (taskId: string) => byId.get(taskId)?.rootTaskId ?? null;
+  const withSiblings = (root: string) => {
+    const request = byId.get(root)?.requestMessageId;
+    return [root, ...((request === undefined ? undefined : rootsOfRequest.get(request)) ?? [])];
   };
-  const ofRequest = (id: string) => (requests.has(id) ? id : null);
+  const rootsOf = (id: string) => {
+    const task = rootOf(id);
+    if (task !== null) return [task];
+    const taskId = messageOf(id)?.taskId;
+    const owner = taskId ? rootOf(taskId) : null;
+    return [...(owner === null ? [] : [owner]), ...(rootsOfRequest.get(id) ?? [])];
+  };
   return {
-    ofMessage: (message) => (message.taskId ? ofTask(message.taskId) : null) ?? ofRequest(message.id),
-    resolve: (id) => ofTask(id) ?? ofRequest(id),
+    ofMessage: (message) =>
+      (message.taskId ? rootOf(message.taskId) : null) ?? rootsOfRequest.get(message.id)?.[0] ?? null,
+    resolve: (id) => {
+      const roots = [...new Set(rootsOf(id).flatMap(withSiblings))];
+      return roots.length ? roots : null;
+    },
   };
 }
 
@@ -66,7 +81,7 @@ export function resolveHistoryScope(
   if (after !== undefined && before !== undefined && Date.parse(after) >= Date.parse(before))
     return { error: "after must be earlier than before." };
   const resolveAll = (ids: readonly string[] | undefined): { ids: string[] | undefined; unknown: string[] } => {
-    if (ids === undefined) return { ids: undefined, unknown: [] };
+    if (ids === undefined || ids.length === 0) return { ids: undefined, unknown: [] };
     const unknown = ids.filter((id) => runs.resolve(id) === null);
     return { ids: [...new Set(ids.flatMap((id) => runs.resolve(id) ?? []))], unknown };
   };
@@ -74,12 +89,17 @@ export function resolveHistoryScope(
   const excluded = resolveAll(input.excludeTaskIds);
   const unknown = [...only.unknown, ...excluded.unknown];
   if (unknown.length) return { error: `These ids are not tasks or requests of this channel: ${unknown.join(", ")}.` };
+  if (
+    (only.ids?.length ?? 0) > CHANNEL_HISTORY_SCOPE_RUN_LIMIT ||
+    (excluded.ids?.length ?? 0) > CHANNEL_HISTORY_SCOPE_RUN_LIMIT
+  )
+    return { error: `These ids name more than ${CHANNEL_HISTORY_SCOPE_RUN_LIMIT} runs. Name fewer requests.` };
   return {
     scope: {
       ...(after === undefined ? {} : { after }),
       ...(before === undefined ? {} : { before }),
-      ...(only.ids === undefined ? {} : { requestIds: only.ids }),
-      ...(excluded.ids === undefined ? {} : { excludedRequestIds: excluded.ids }),
+      ...(only.ids === undefined ? {} : { taskIds: only.ids }),
+      ...(excluded.ids === undefined ? {} : { excludedTaskIds: excluded.ids }),
     },
   };
 }
@@ -88,8 +108,8 @@ export function isEmptyHistoryScope(scope: ChannelHistoryScope): boolean {
   return (
     scope.after === undefined &&
     scope.before === undefined &&
-    scope.requestIds === undefined &&
-    scope.excludedRequestIds === undefined
+    scope.taskIds === undefined &&
+    scope.excludedTaskIds === undefined
   );
 }
 
@@ -99,8 +119,8 @@ export function historyScopeFilter(
 ): (message: ChannelMessage) => boolean {
   const after = scope.after === undefined ? undefined : Date.parse(scope.after);
   const before = scope.before === undefined ? undefined : Date.parse(scope.before);
-  const only = scope.requestIds === undefined ? undefined : new Set(scope.requestIds);
-  const excluded = new Set(scope.excludedRequestIds ?? []);
+  const only = scope.taskIds === undefined ? undefined : new Set(scope.taskIds);
+  const excluded = new Set(scope.excludedTaskIds ?? []);
   return (message) => {
     const createdAt = Date.parse(message.message.createdAt);
     if (after !== undefined && !(createdAt >= after)) return false;
@@ -118,9 +138,12 @@ export function runHistoryFilter(
 ): ((message: ChannelMessage) => boolean) | null {
   const scope = runHistoryScope(tasks, task);
   if (!scope) return null;
-  const ownRun = runs.resolve(task.id);
+  const ownRuns = new Set(runs.resolve(task.rootTaskId) ?? [task.rootTaskId]);
   const inScope = historyScopeFilter(scope, runs);
-  return (message) => (ownRun !== null && runs.ofMessage(message) === ownRun) || inScope(message);
+  return (message) => {
+    const run = runs.ofMessage(message);
+    return (run !== null && ownRuns.has(run)) || inScope(message);
+  };
 }
 
 export function runHistoryScope(tasks: readonly ChannelTask[], task: ChannelTask): ChannelHistoryScope | undefined {
@@ -160,6 +183,7 @@ export function historyVisibility(
   tasks: readonly ChannelTask[],
   task: ChannelTask,
   args: DynamicRecord,
+  messageOf: ChannelMessageLookup,
 ): { error: string } | { filtered: boolean; accept: (message: ChannelMessage) => boolean } {
   const input = channelHistoryScopeSchema.safeParse({
     after: args.after,
@@ -168,7 +192,7 @@ export function historyVisibility(
     excludeTaskIds: args.excludeTaskIds,
   });
   if (!input.success) return { error: SCOPE_ARGUMENTS_ERROR };
-  const runs = channelRuns(tasks);
+  const runs = channelRuns(tasks, messageOf);
   const resolved = resolveHistoryScope(input.data, runs);
   if ("error" in resolved) return resolved;
   const run = runHistoryFilter(tasks, task, runs);

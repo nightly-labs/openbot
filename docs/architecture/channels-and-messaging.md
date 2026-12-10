@@ -401,14 +401,17 @@ not to the external chat, so the person would get no answer (#6160).
 `send_to_channel` takes an optional `historyScope` (#26050): `after` and `before` (UTC times, `after`
 included, `before` not), `taskIds` and `excludeTaskIds` (task ids or request message ids, at most
 `CHANNEL_HISTORY_SCOPE_RUN_LIMIT`). A run is a root request with its subtasks, results and replies.
-`#handoffHistoryScope` resolves each id to the request message id of its run, refuses an unknown id
-and an empty window, and stores the scope as `historyScope` on each root task of the request. Routed
-sibling tasks copy it. The field is host data: the Team API task decoder does not send it.
+`#handoffHistoryScope` resolves each id to the root task ids of its run (the root tasks of one request
+are one run), refuses an unknown id and an empty window, and stores the scope as `historyScope` on each
+root task of the request. A root task id stays the same when a person continues the run, but its
+`requestMessageId` changes. Routed sibling tasks copy the scope. The lead routing call of a scoped
+request gets only the messages in the scope, and no summary or other open tasks. The field is host data: the Team API task decoder does not send it.
 In each task of that request, `ChannelHistory.prepare` keeps only the messages of the request's own
-run and the messages in the scope (`runHistoryFilter`), leaves out the summary, and says the scope in
-the packet. `channel_history` in that task gives only the same messages, also for `messageId` and
+run and the messages in the scope (`runHistoryFilter`), leaves out the summary and the saved channel
+memories (they have no run), and says the scope in the packet. `channel_history` in that task gives only the same messages, also for `messageId` and
 `attachmentId`. A scoped packet does not move the delivered context cursor, so the next unscoped
-packet still gives the messages that the scope left out. Limit: a continued provider session still
+packet still gives the messages that the scope left out. Each later turn of the same scoped task gets
+the scoped messages again for the same reason. Limit: a continued provider session still
 holds the text of earlier requests that it got. For an audit that must not see a thread at all, use a
 member that has not worked in the channel, or start a new channel conversation first.
 

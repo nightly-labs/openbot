@@ -1004,6 +1004,18 @@ try {
     const privateRequest = requestOf("PRIVATE: the hiring notes.");
     const privateRun = runOf(privateRequest.id);
     const hidden = new Set([...secretRun, ...privateRun]);
+    const privateRoots = new Set(
+      channels()
+        .store.tasks(channelId)
+        .filter((task) => task.parentTaskId === null && task.requestMessageId === privateRequest.id)
+        .map((task) => task.id),
+    );
+    const scopedMemory = channels().memories.saveFromTool(
+      channelId,
+      "SCOPED-MEMORY: the hiring budget.",
+      randomUUID(),
+      randomUUID(),
+    );
     await rm(release, { force: true });
     const beforeScoped = packets().length;
     await runCauseEffect(
@@ -1030,7 +1042,9 @@ try {
       .find((task) => task.requestMessageId === scopedRequest.id)?.historyScope;
     pass(
       "send_to_channel stores the history scope on the request task",
-      storedScope?.after === windowStart && storedScope.excludedRequestIds?.[0] === privateRequest.id,
+      storedScope?.after === windowStart &&
+        storedScope.excludedTaskIds?.length === privateRoots.size &&
+        storedScope.excludedTaskIds.every((id) => privateRoots.has(id)),
       JSON.stringify(storedScope),
     );
     pass(
@@ -1043,6 +1057,8 @@ try {
       !scopedPacket.includes("SECRET:") &&
         !scopedPacket.includes("PRIVATE:") &&
         !scopedPacket.includes(SUMMARY_TEXT) &&
+        !scopedPacket.includes("SCOPED-MEMORY:") &&
+        scopedPacket.includes("This request leaves out the saved channel memories.") &&
         rows(transcript(scopedPacket)).every((row) => !hidden.has(row.id)),
     );
     const scopedAssignment = await waitFor("the open scoped turn", () =>
@@ -1104,6 +1120,47 @@ try {
         ),
       beforeRequest.messages.map((message) => message.message.text.slice(0, 40)).join(" | "),
     );
+    await send(channelId, lead.id, "PRIVATE: more hiring notes.", privateRequest.id, true);
+    const continuedPrivate = requestOf("PRIVATE: more hiring notes.");
+    await waitFor("the continued private run to end", () =>
+      channels()
+        .store.tasks(channelId)
+        .some(
+          (task) =>
+            privateRoots.has(task.id) &&
+            task.requestMessageId === continuedPrivate.id &&
+            ["completed", "failed", "cancelled"].includes(task.state),
+        ),
+    );
+    const privateIds = new Set(
+      channels()
+        .store.tasks(channelId)
+        .filter((task) => privateRoots.has(task.rootTaskId))
+        .map((task) => task.id),
+    );
+    const privateMessages = new Set(
+      messages(channelId)
+        .filter((message) => message.taskId !== null && privateIds.has(message.taskId))
+        .map((message) => message.id),
+    );
+    const afterContinue = await scopedHistory({});
+    const stillExcluded = await scopedHistory({ excludeTaskIds: [privateRequest.id] });
+    assert.ok(
+      isPage(afterContinue) && isPage(stillExcluded),
+      "channel_history gave no page after the private run continued.",
+    );
+    pass(
+      "A person who continues an excluded run does not bring it into the scope",
+      privateMessages.has(continuedPrivate.id) &&
+        [...afterContinue.messages, ...stillExcluded.messages].every((message) => !privateMessages.has(message.id)),
+      afterContinue.messages.map((message) => message.message.text.slice(0, 40)).join(" | "),
+    );
+    const emptyLists = await scopedHistory({ taskIds: [], excludeTaskIds: [] });
+    assert.ok(isPage(emptyLists), "channel_history gave no page for empty lists.");
+    pass(
+      "channel_history accepts empty taskIds and excludeTaskIds",
+      emptyLists.messages.length === afterContinue.messages.length,
+    );
     pass(
       "channel_history refuses a bad time, a reversed window and an unknown run",
       (await refusal({ after: "yesterday" })) !== null &&
@@ -1112,6 +1169,7 @@ try {
     );
     writeFileSync(release, "");
     await settled(channelId);
+    channels().memories.deleteByText(channelId, scopedMemory.text);
   }
   report.passed = true;
 } catch (error) {
