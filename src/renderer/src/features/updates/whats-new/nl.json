@@ -1,5 +1,34 @@
 [
   {
+    "version": "0.88.0",
+    "date": "2026-12-10",
+    "notices": ["Werk je aangesloten server bij naar 0.88.0 om de nieuwe serverfuncties te gebruiken."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Chat met de workflowbouwer naast het workflowcanvas. Hij weet welke stappen je hebt geselecteerd en toont elke stap die hij wijzigt.",
+          "Praat met elke agent met Gemini Live-spraak. Zet het aan in Instellingen › Spraak en voeg je Gemini-API-sleutel toe.",
+          "Op de pagina Gebruik zie je hoeveel je ChatGPT-, Claude-, Gemini- en Grok-abonnementen besparen vergeleken met API-prijzen.",
+          "Verwijder je account in Instellingen › Profiel. Je kunt de verwijdering binnen 30 dagen annuleren."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Als je e-mailadres een verkeerd geschreven domein heeft, toont het inlogformulier het gecorrigeerde adres."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Een lange chat wordt niet meer traag nadat je ver omhoog en weer omlaag scrolt.",
+          "Wanneer OpenBot opnieuw opstart of crasht terwijl een agent aan je bericht werkt, gaat de agent nu verder."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.87.0",
     "date": "2026-12-08",
     "notices": ["Werk je aangesloten server bij naar 0.87.0 om de nieuwe serverfuncties te gebruiken."],
