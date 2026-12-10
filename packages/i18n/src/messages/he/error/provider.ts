@@ -489,6 +489,8 @@ export const messages = {
     "Muse לא הצליח להפעיל שרת MCP וחסם MCP בסשן הזה. OpenBot התחיל סשן חדש של Muse עם היסטוריית הצ'אט. יש לנסות שוב. אם השגיאה נמשכת, יש לכבות את שליטה במחשב או את שרת ה-MCP שנכשל עבור הסוכן הזה.",
   "error.provider.claudeSessionMissing":
     "Claude Code לא מצא את הסשן השמור של הצ'אט הזה. OpenBot התחיל סשן חדש של Claude Code עם היסטוריית הצ'אט. יש לנסות שוב.",
+  "error.provider.claudeMcpHistoryRefused":
+    "המודל לא הצליח לקרוא קריאה קודמת לכלי בצ'אט הזה. OpenBot התחיל סשן Claude Code חדש עם היסטוריית הצ'אט. נסה שוב. אם השגיאה ממשיכה, בחר מודל אחר.",
   "error.provider.opencodeSessionMissing":
     "OpenCode לא מצא את הסשן השמור של הצ'אט הזה. OpenBot התחיל סשן חדש של OpenCode עם היסטוריית הצ'אט. יש לנסות שוב.",
   "error.provider.sessionTurnLimit":
