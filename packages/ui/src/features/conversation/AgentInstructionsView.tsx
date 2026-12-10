@@ -3,7 +3,7 @@ import type { AgentInstructionsFile } from "@openbot/contracts/ipc";
 import { Button, FileText, FolderOpen, IconButton, Textarea } from "@openbot/ui";
 import { SettingsPanelContent, SettingsPanelHeader } from "@openbot/ui/components/SettingsPanel";
 import type { JSX } from "@solidjs/web";
-import { createEffect, createSignal, onSettled, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, onSettled, Show, untrack } from "solid-js";
 import { useText } from "../../text";
 import { InstructionsLimit, instructionsTooLong } from "../agents/InstructionsLimit";
 import { breakablePath } from "./AgentSettingsPanel";
@@ -53,16 +53,15 @@ export function AgentInstructionsView(props: {
     }
   }
 
-  createEffect(
-    () => props.agentId,
-    (agentId) => {
-      shown = agentId;
-      setEditing(false);
-      setFile(null);
-      setError(null);
-      void load(agentId);
-    },
-  );
+  const currentAgentId = createMemo(() => props.agentId);
+
+  createEffect(currentAgentId, (agentId) => {
+    shown = agentId;
+    setEditing(false);
+    setFile(null);
+    setError(null);
+    void load(agentId);
+  });
 
   createEffect(
     () => props.working,
