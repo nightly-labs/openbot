@@ -132,6 +132,7 @@ export const messages = {
   "composer.error.editEnded": "대기열 수정이 끝났어요.",
   "composer.error.keepAttachments": "수정 내용과 함께 이 첨부 파일을 유지할 수 없었어요.",
   "composer.error.attachmentLimit": "파일은 최대 {limit}개까지 첨부할 수 있어요.",
+  "composer.error.folderNotAttached": "폴더는 첨부할 수 없어요: {name}. 폴더 안의 파일을 첨부하세요.",
   "composer.error.queuedUnavailable": "이 대기열 메시지는 더 이상 사용할 수 없어요.",
   "composer.error.holdQueued": "수정을 위해 대기열 메시지를 보류할 수 없었어요.",
   "composer.error.cancelEdit": "대기열 수정을 취소할 수 없었어요. 다시 시도해 주세요.",

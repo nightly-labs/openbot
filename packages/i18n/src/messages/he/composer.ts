@@ -136,6 +136,7 @@ export const messages = {
   "composer.error.editEnded": "עריכת התור הסתיימה.",
   "composer.error.keepAttachments": "לא ניתן לשמור את הקבצים המצורפים האלה עם העריכה.",
   "composer.error.attachmentLimit": "אפשר לצרף עד {limit} קבצים.",
+  "composer.error.folderNotAttached": "אי אפשר לצרף תיקיות: {name}. צריך לצרף את הקבצים שבתיקייה.",
   "composer.error.queuedUnavailable": "ההודעה הזו בתור כבר אינה זמינה.",
   "composer.error.holdQueued": "לא ניתן להשהות את ההודעה בתור לעריכה.",
   "composer.error.cancelEdit": "לא ניתן לבטל את עריכת התור. יש לנסות שוב.",
