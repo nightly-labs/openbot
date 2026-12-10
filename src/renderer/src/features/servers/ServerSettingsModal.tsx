@@ -1,3 +1,4 @@
+import { googleAppsCharged, googleAppsMonth } from "@openbot/contracts/google-apps-usage";
 import type {
   AvatarImageInput,
   HostedSitesDesktopApi,
@@ -428,7 +429,12 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
   const experimentalAvailable = () => Boolean(crmHost() || emailHost());
   function googleAppsOptions(): ServerGoogleAppsOptions | undefined {
     const options = props.googleApps;
-    if (!options || !actionsAvailable() || !serverCanAdminister(props.server, GOOGLE_APPS_USAGE_CAPABILITY))
+    if (
+      !options ||
+      !googleAppsCharged(googleAppsMonth(new Date())) ||
+      !actionsAvailable() ||
+      !serverCanAdminister(props.server, GOOGLE_APPS_USAGE_CAPABILITY)
+    )
       return undefined;
     return options;
   }

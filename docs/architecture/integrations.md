@@ -528,7 +528,12 @@ credits, Signal answers 429 `monthly_limit`, and the host shows
 changed host that sends a false count. A Signal that does not know `apps` refuses it as
 `invalid_request`; the host then sends the request again without `usage` and `apps`. A host without this meter keeps the daily limit for these servers. Docs, Sheets and Slides
 keep the daily limit. `bun run test:team-api-routes` and `bun run test:mcp-google-usage-limit` check
-it.
+it. Charges start in the month `GOOGLE_APPS_CHARGED_FROM` (`2027-04`), when Google starts to bill
+the Scaled Tier. Before that month (`googleAppsCharged`), the host counts each call but never stops
+it or buys credits, Signal never answers `monthly_limit`, and the desktop, web and mobile clients hide
+Server Settings > Google apps. The daily units of each account also stop no call before that month: the
+host keeps counting and reporting them, but neither the host nor Signal (`daily_limit`) refuses a call
+or a token while the Pacific day is before `GOOGLE_APPS_CHARGED_FROM`.
 
 When the meter refuses an agent's call with `limit` or `credits`, the host also posts one system
 message in the agent's main chat for each turn (`OpenBotToolRouter.postGoogleAppsStop`). Its
