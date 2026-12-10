@@ -1,0 +1,48 @@
+{
+  "slug": "taptax",
+  "name": "TapTax",
+  "tagline": "UK tax and Making Tax Digital",
+  "description": "TapTax lets agents answer UK tax questions and keep a sole trader's or landlord's books. Without an account: a self-employed tax estimate, a PAYE tax code check, Making Tax Digital eligibility and deadlines, and UK calculators for take-home pay, VAT, CIS, IR35, Stamp Duty and Capital Gains Tax. Sign in to your TapTax account through the browser to let agents read your tax position, record income and expenses, log mileage, create invoices and prepare your quarterly update. Filing to HMRC always happens in the TapTax app, and an invoice is emailed only when you press Send on its card.",
+  "category": "productivity",
+  "creatorName": "TapTax",
+  "iconUrl": "https://taptax.co.uk/apple-icon",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "prompt-owe",
+      "text": "How much tax do I owe so far this tax year?"
+    },
+    {
+      "id": "prompt-deadline",
+      "text": "When is my next Making Tax Digital deadline?"
+    },
+    {
+      "id": "prompt-tax-code",
+      "text": "Is tax code 1257L right if I have two jobs?"
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-taptax-mcp",
+      "name": "TapTax",
+      "description": "Tax estimates, tax codes, MTD deadlines and UK calculators, plus your own transactions, mileage, invoices and quarterly update after sign-in, over TapTax's MCP server.",
+      "iconUrl": "https://taptax.co.uk/apple-icon",
+      "server": {
+        "name": "taptax",
+        "transport": "http",
+        "url": "https://api.taptax.co.uk/mcp",
+        "auth": [
+          {
+            "id": "taptax-oauth",
+            "kind": "link",
+            "label": "Sign in"
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://taptax.co.uk",
+  "privacyPolicyUrl": "https://taptax.co.uk/privacy",
+  "termsUrl": "https://taptax.co.uk/terms"
+}
