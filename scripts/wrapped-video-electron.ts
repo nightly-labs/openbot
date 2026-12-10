@@ -110,6 +110,7 @@ async function main(): Promise<void> {
       if (result.width !== 1080 || result.height !== 1920)
         throw new Error(`${name}: size ${result.width}x${result.height}`);
       if (result.distinctFrames !== 6) throw new Error(`${name}: ${result.distinctFrames} distinct frames`);
+      if (result.seconds >= 14.5) throw new Error(`${name}: took ${result.seconds} s, so it was not encoded offline`);
     }
     const hiddenVisibility = cases.hidden?.visibility ?? [];
     if (!hiddenVisibility.some((item) => item.startsWith("hidden@")))

@@ -389,6 +389,7 @@ async function encodeWrappedVideo(input: WrappedVideoInput, options: RecordOptio
       const data = new Uint8Array(chunk.byteLength);
       chunk.copyTo(data);
       samples.push({ data, key: chunk.type === "key" });
+      wake();
     },
     error: (error) => {
       failure ??= error;
@@ -417,6 +418,7 @@ async function encodeWrappedVideo(input: WrappedVideoInput, options: RecordOptio
       }
     }
     await encoder.flush();
+    options.signal.throwIfAborted();
     if (failure) throw failure;
     if (!decoderConfig || samples.length !== FRAME_COUNT) throw new Error("Video encoding failed");
     return writeMp4({ width: WIDTH, height: HEIGHT, framesPerSecond: FRAMES_PER_SECOND, decoderConfig, samples });
@@ -437,6 +439,7 @@ export async function recordWrappedVideo(
     });
     if (encoded) return encoded;
   }
+  options.signal.throwIfAborted();
   return recordInRealTime(input, format, options);
 }
 
