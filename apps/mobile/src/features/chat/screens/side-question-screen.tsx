@@ -170,9 +170,9 @@ function SideQuestionChat({ target }: { target: AgentChatTarget }) {
       setIgnoredSends((count) => count + 1);
       return;
     }
+    motion.beginSend();
     Keyboard.dismiss();
     void haptics.impact();
-    motion.beginSend();
     askSideQuestion(
       serverId,
       agentId,
