@@ -6,6 +6,8 @@ const NARRATION_ITEM_ID = /:(?:narration:\d+|assistant(?::\d+)?|text:\d+)$/u;
 
 const CODEX_MESSAGE_ITEM_ID = /^msg_[0-9a-f]+$/u;
 
+const CLAUDE_ASIDE_ITEM_ID = /:narration:\d+:aside$/u;
+
 export function isNarrationItemId(id: string | undefined, provider: AgentProviderRef | undefined): boolean {
   if (id === undefined) return false;
   if (NARRATION_ITEM_ID.test(id)) return true;
@@ -66,7 +68,8 @@ function visualBlocks(text: string): string[] {
 
 export function liftsVisualBlock(item: NarrationItem, shown: ReadonlySet<string>): boolean {
   if (item.streaming || !item.text.includes("```")) return false;
-  if (!(NARRATION_ITEM_ID.test(item.id) || CODEX_MESSAGE_ITEM_ID.test(item.id))) return false;
+  if (![NARRATION_ITEM_ID, CODEX_MESSAGE_ITEM_ID, CLAUDE_ASIDE_ITEM_ID].some((pattern) => pattern.test(item.id)))
+    return false;
   const known = [...shown];
   return visualBlocks(item.text).some((code) => {
     const key = narrationKey(code);
