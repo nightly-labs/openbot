@@ -1735,10 +1735,15 @@ export class TurnLifecycle {
     );
   }
 
-  #channelsKeepDeliveries(deliveries: readonly DeliveryContext[]): Effect.Effect<boolean> {
+  #channelsKeepDeliveries(deliveries: readonly DeliveryContext[], atLimit = true): Effect.Effect<boolean> {
     return Effect.gen({ self: this }, function* () {
-      for (const { delivery, channelId } of deliveries)
-        if (channelId && !(yield* this.#hooks.requeueChannelDelivery(delivery.id, true))) return false;
+      for (const { delivery, channelId } of deliveries) {
+        if (!channelId) continue;
+        const kept = atLimit
+          ? yield* this.#hooks.requeueChannelDelivery(delivery.id, true)
+          : yield* this.#hooks.keepChannelDelivery(delivery.id);
+        if (!kept) return false;
+      }
       return true;
     });
   }
@@ -2879,7 +2884,6 @@ export class TurnLifecycle {
       this.#failoverTurns.has(turnId) ||
       this.#observedCompactions.get(threadId) === turnId ||
       this.#compaction.isCompactionTurn(threadId, turnId) ||
-      this.#channelTask(this.#conversation.publicThreadId(agentId, threadId), deliveries) ||
       deliveries.some(({ delivery }) => this.#failoverRetries.get(delivery.id)?.has(failedKey)) ||
       this.#hooks.turnStopped(agentId, this.#taskForThread(agentId, threadId), turnId) ||
       !this.#hooks.mayFailOver(agentId)
@@ -3411,9 +3415,10 @@ export class TurnLifecycle {
         (mayRunAgain || mayContinue) &&
         failedKey !== null &&
         deliveries.length > 0 &&
-        !channelTask &&
+        (!channelTask || failover?.movesToBackup === true) &&
         deliveries.every(({ delivery }) => !this.#failoverRetries.get(delivery.id)?.has(failedKey)) &&
-        backupTakes();
+        backupTakes() &&
+        (!channelTask || (yield* this.#channelsKeepDeliveries(deliveries, false)));
       const answeredDeliveries = movesToBackup
         ? deliveries.filter(({ delivery }) => this.#answeredInTurn(agentId, turnId, delivery))
         : [];
