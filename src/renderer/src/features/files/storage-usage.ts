@@ -14,7 +14,7 @@ import type { AgentProfile } from "@openbot/ui/data";
 import type { FileTransferProgress } from "@openbot/ui/features/conversation/FileTransferTooltip";
 import type { StoredFileAction, StoredFileRow } from "@openbot/ui/features/files/files-view";
 import { currentText } from "@openbot/ui/text";
-import { type Accessor, createEffect, createSignal, createStore, onCleanup, untrack } from "solid-js";
+import { type Accessor, createEffect, createSignal, createStore, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { toAgentProfile } from "../../app-message-projection";
 import { serverRoleCanAdminister, serverSupportsCapability } from "../servers/server-capabilities";
@@ -83,8 +83,12 @@ export function clearStorageUsageCache(): void {
   usageCache.clear();
 }
 
+function transferKey(serverId: string, fileId: string): string {
+  return JSON.stringify([serverId, fileId]);
+}
+
 function fileActionKey(serverId: string, fileId: string, action: string): string {
-  return `${JSON.stringify([serverId, fileId])}${action}`;
+  return `${transferKey(serverId, fileId)}${action}`;
 }
 
 export interface StorageFileHandlers {
@@ -107,18 +111,24 @@ export function createStorageUsage(target: () => StorageTarget | null, calls: ()
   let request = 0;
   const [transfers, setTransfers] = createStore<Record<string, FileTransferProgress>>({});
   const runningFileActions = new Map<string, Promise<void>>();
-  const stopTransfers = untrack(() =>
-    calls().onFileTransfer?.((progress) => {
-      if (progress.serverId !== untrack(target)?.serverId) return;
-      setTransfers((draft) => {
-        const entry = draft[progress.attachmentId];
-        if (!entry) return;
-        entry.received = progress.received;
-        entry.total = progress.total;
+  createEffect(
+    () => {
+      const current = target();
+      return current ? { serverId: current.serverId, subscribe: calls().onFileTransfer } : null;
+    },
+    (watch) => {
+      if (!watch?.subscribe) return;
+      return watch.subscribe((progress) => {
+        if (progress.serverId !== watch.serverId) return;
+        setTransfers((draft) => {
+          const entry = draft[transferKey(progress.serverId, progress.attachmentId)];
+          if (!entry) return;
+          entry.received = progress.received;
+          entry.total = progress.total;
+        });
       });
-    }),
+    },
   );
-  onCleanup(() => stopTransfers?.());
 
   async function refresh(force = false): Promise<void> {
     const current = target();
@@ -212,9 +222,10 @@ export function createStorageUsage(target: () => StorageTarget | null, calls: ()
     const running = runningFileActions.get(key);
     if (running) return running;
     const shows = current.serverId !== LOCAL_SERVER_ID && calls().onFileTransfer !== undefined;
-    if (shows && !transfers[file.id])
+    const transfer = transferKey(current.serverId, file.id);
+    if (shows && !transfers[transfer])
       setTransfers((draft) => {
-        draft[file.id] = { received: 0, total: file.size };
+        draft[transfer] = { received: 0, total: file.size };
       });
     const pending = openStoredFile(current.serverId, file, action);
     runningFileActions.set(key, pending);
@@ -224,7 +235,7 @@ export function createStorageUsage(target: () => StorageTarget | null, calls: ()
       runningFileActions.delete(key);
       if (shows && !hasRunningFileAction(current.serverId, file.id))
         setTransfers((draft) => {
-          delete draft[file.id];
+          delete draft[transfer];
         });
     }
   }
@@ -248,13 +259,14 @@ export function createStorageUsage(target: () => StorageTarget | null, calls: ()
   }
 
   function hasRunningFileAction(serverId: string, fileId: string): boolean {
-    const prefix = fileActionKey(serverId, fileId, "");
+    const prefix = transferKey(serverId, fileId);
     for (const key of runningFileActions.keys()) if (key.startsWith(prefix)) return true;
     return false;
   }
 
   function fileTransfer(file: StoredFileRow): FileTransferProgress | undefined {
-    return transfers[file.id];
+    const current = target();
+    return current ? transfers[transferKey(current.serverId, file.id)] : undefined;
   }
 
   async function eachFile(

@@ -537,7 +537,7 @@ function FileRowTransfer(props: { transfer: FileTransferProgress }) {
     >
       <LabelTooltipTrigger
         as={RadialProgress}
-        class="file-preview-transfer file-row-transfer"
+        class="file-preview-transfer"
         value={percent()}
         tabindex={0}
         aria-label={t("preview.panel.transfer.title")}
