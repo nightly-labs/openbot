@@ -31,10 +31,14 @@ umask 077
 tag_file="$(mktemp)"
 trap 'rm -f "$tag_file"' EXIT
 cat >"$tag_file"
+[ -s "$tag_file" ] || {
+  printf 'The tag env file on stdin is empty. Usage: git show <tag>:remote/.env.production | ssh <home> %s\n' "$0" >&2
+  exit 1
+}
 
 value_hashes() {
   "$root/remote/bin/dotenvx" get -f "$1" -fk "$keys_file" 2>/dev/null |
-    "$node_executable" -e 'const c=require("node:crypto");let t="";process.stdin.on("data",d=>t+=d).on("end",()=>{for(const[k,v]of Object.entries(JSON.parse(t)))console.log(k,v===""?"empty":c.createHash("sha256").update(String(v)).digest("hex"))})'
+    "$node_executable" -e 'const c=require("node:crypto");let t="";process.stdin.on("data",d=>t+=d).on("end",()=>{for(const[k,v]of Object.entries(JSON.parse(t||"{}")))console.log(k,v===""?"empty":String(v).startsWith("encrypted:")?"encrypted":c.createHash("sha256").update(String(v)).digest("hex"))})'
 }
 
 public_key() {
@@ -79,11 +83,15 @@ if [ -n "$tag_public" ] && [ "$tag_public" = "$host_public" ]; then
 else
   stop "DOTENV_PUBLIC_KEY_PRODUCTION is not the same in the tag and on the host"
 fi
-tag_hashes="$(value_hashes "$tag_file")"
-host_hashes="$(value_hashes "$host_file")"
+tag_hashes="$(value_hashes "$tag_file" || true)"
+host_hashes="$(value_hashes "$host_file" || true)"
+[ -n "$tag_hashes" ] || stop "the tag env file did not decrypt"
 [ -n "$host_hashes" ] || stop "the host env file did not decrypt"
+printf '%s\n%s\n' "$tag_hashes" "$host_hashes" | grep -q ' encrypted$' &&
+  stop "a value did not decrypt: the host .env.keys does not match"
 printf '%s\n%s\n' "$tag_hashes" "$host_hashes" | awk -v tag_count="$(printf '%s\n' "$tag_hashes" | grep -c .)" '
-  NR <= tag_count { tag[$1] = $2; next }
+  NF == 0 { next }
+  ++line <= tag_count { tag[$1] = $2; next }
   { host[$1] = $2 }
   END {
     for (k in tag) if (!(k in host)) print k ": only-in-tag"; else if (tag[k] != host[k]) print k ": DIFFERENT"; else same++

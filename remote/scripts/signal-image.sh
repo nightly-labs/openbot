@@ -23,7 +23,9 @@ keep_running_image='
 running=""
 for service in remote-api remote-api-blue remote-api-green; do
   id="$(docker ps -q --filter label=com.docker.compose.project=openbot-remote --filter "label=com.docker.compose.service=$service")"
-  [ -n "$id" ] && running="$id"
+  [ -z "$id" ] && continue
+  [ -z "$running" ] || { echo "more than one Signal process runs: finish the handoff first" >&2; exit 1; }
+  running="$id"
 done
 [ -n "$running" ] || { echo "no running Signal"; exit 0; }
 if docker image inspect "openbot-remote-api:before-$1" >/dev/null 2>&1; then
@@ -45,7 +47,9 @@ done
 ssh "$build_home" "test -d '$release/remote'" || fail "Stage $commit in $release on $build_home first. Nothing changed."
 
 for home in "$build_home" "$@"; do
-  printf '%s: %s\n' "$home" "$(printf '%s\n' "$keep_running_image" | ssh "$home" sh -s "$tag")"
+  kept="$(printf '%s\n' "$keep_running_image" | ssh "$home" sh -es "$tag")" ||
+    fail "$home: the running image was not kept as openbot-remote-api:before-$tag. Nothing was built or loaded."
+  printf '%s: %s\n' "$home" "$kept"
 done
 
 printf 'Build on %s\n' "$build_home"

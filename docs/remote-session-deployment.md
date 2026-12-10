@@ -91,7 +91,9 @@ The capacity reporter (`capacity-report`) uses the Signal image and sends `signa
 (ANALYTICS.md) every 5 minutes. It reads the coturn metrics on `127.0.0.1:9641` and the Signal metrics
 on `127.0.0.1:9642`. It needs `OPENPANEL_CLIENT_ID` and `OPENPANEL_CLIENT_SECRET` in the host
 `.env.production`, the server client of `apps/auth-api/.env.production`; without them it exits at start
-and stays stopped. Build and start it after `remote-api`, with the same `--build-arg`:
+and stays stopped. Build and start it after `remote-api`, with the same `--build-arg`.
+`signal-image.sh` tags the Signal image as `openbot-remote-capacity-report` instead, so after it
+run only the `up` command:
 
 ```sh
 remote/bin/dotenvx run --overload -f remote/.env.production -fk remote/.env.keys -- \
@@ -210,8 +212,8 @@ peers in about a minute.
 Failover is automatic: see "What moves when a machine stops" below. Each Signal gives its own relay
 first and skips a relay that does not allocate, so a TURN name does not need a change.
 
-After each Signal deployment, stage and build the same commit on `signal2` with the same commands,
-and start `remote-api` there. Send the `curl` checks to `signal2.openbot.run`.
+After each Signal deployment, stage the same commit on `signal2`, load the image of the build home
+with `remote/scripts/signal-image.sh`, and start `remote-api` there with `--no-build`. Send the `curl` checks to `signal2.openbot.run`.
 
 ## Two active Signal machines
 

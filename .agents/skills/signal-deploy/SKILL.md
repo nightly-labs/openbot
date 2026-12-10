@@ -102,8 +102,10 @@ changes that are live now.
 
 ## 3. Stage, then check each home
 
-Stage the tag in its release directory on each home (step 4, first bullet of the deployment
-changes). Staging writes a new directory only and changes no running process. Then run the read-only
+Stage the tag on each home with `git archive <tag>` in the release directory
+`/opt/openbot/releases/$(git rev-parse <tag>^{commit})`, with the staging commands of the deployment
+document. If the directory exists, do not write into it again. Staging writes a new directory only
+and changes no running process. Then run the read-only
 check on each home:
 
 ```sh
@@ -237,9 +239,7 @@ the other home sees the address of this machine, not the address of the sender.
 Report the results of steps 1 to 3 and get approval. Then follow "Deployment procedure" in
 [docs/remote-session-deployment.md](../../../docs/remote-session-deployment.md) with these changes:
 
-- Stage on each home with `git archive <tag>` and the release directory
-  `/opt/openbot/releases/$(git rev-parse <tag>^{commit})`. If the directory exists, do not write into
-  it again.
+- Skip the staging commands: step 3 staged each home.
 - Do not build on each home. Build one time, on the first home, and load the same image on the
   other homes. From the tag worktree, with the ssh names of all homes, the build home first:
 
@@ -331,7 +331,8 @@ If a check fails, use the rollback commands of the deployment document with the 
 Keep that image until the developer confirms the device checks of the deployment document.
 
 On a slots home, roll back with a handoff: tag `openbot-remote-api:before-<tag>` as
-`openbot-remote-remote-api`, then run the handoff script again. This works only when the
+`openbot-remote-remote-api` and as `openbot-remote-capacity-report`, then run the handoff script
+again, and recreate the reporter. This works only when the
 `before-<tag>` image has the handoff (this change or later). For an older image, a rollback is a cold
 restart: stop the running slot, then start `remote-api` with the old image.
 
