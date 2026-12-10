@@ -140,6 +140,7 @@
   display: flex;
   overflow: hidden;
   flex-direction: column;
+  max-height: min(70vh, 520px);
   transition: none;
   transform-origin: var(--kb-tooltip-content-transform-origin);
 }
@@ -153,7 +154,9 @@
   --window-rail-usage-fade-bottom: 0px;
   min-height: 0;
   overflow-y: auto;
-  scrollbar-width: none;
+  padding-inline-end: var(--openbot-space-1);
+  scrollbar-color: color-mix(in srgb, currentcolor 30%, transparent) transparent;
+  scrollbar-width: thin;
   mask-image: linear-gradient(
     to bottom,
     var(--openbot-transparent),
@@ -164,7 +167,16 @@
 }
 
 .window-rail-usage-card .account-usage-providers::-webkit-scrollbar {
-  display: none;
+  width: 6px;
+}
+
+.window-rail-usage-card .account-usage-providers::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.window-rail-usage-card .account-usage-providers::-webkit-scrollbar-thumb {
+  border-radius: var(--openbot-radius-pill);
+  background: color-mix(in srgb, currentcolor 30%, transparent);
 }
 
 .window-rail-usage-card .account-usage-providers.scroll-fade-top {
