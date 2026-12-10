@@ -79,6 +79,11 @@ export function BrowserHttpSignInCard({
         >
           {notice}
         </Typography.Paragraph>
+        {insecure && (failed || refused) ? (
+          <Typography.Paragraph type="body-xs" className="text-muted">
+            {t("mobile.browser.httpSignIn.notSecure")}
+          </Typography.Paragraph>
+        ) : null}
       </View>
       <TextInput
         accessibilityLabel={t("mobile.browser.httpSignIn.username")}
