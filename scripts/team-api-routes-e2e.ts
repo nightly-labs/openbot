@@ -21286,6 +21286,43 @@ try {
       [sleptResult, sleptCommands],
     );
 
+    const galleryRefusal = {
+      ok: false as const,
+      error: "Chrome could not attach to the tab: The extensions gallery cannot be scripted.",
+      code: "failed",
+    };
+    const refusedFrom = bobSocket.events.length;
+    const refusedSnapshot = runTool([bobId], "snapshot", { tabId: chromeTabId });
+    await answerCommand(refusedFrom, galleryRefusal);
+    const refusedSnapshotResult = await refusedSnapshot;
+    const refusedScriptFrom = bobSocket.events.length;
+    const refusedScript = runTool([bobId], "run_script", {
+      tabId: chromeTabId,
+      script: [
+        "try { await snapshot(); } catch (error) { log(String(error)); }",
+        'await click(text("More"));',
+        "return 1;",
+      ].join("\n"),
+    });
+    await answerCommand(refusedScriptFrom, galleryRefusal);
+    const refusedScriptResult = await refusedScript;
+    const refusedScriptSummary = parseJson(
+      refusedScriptResult.contentItems[0]?.type === "inputText" ? refusedScriptResult.contentItems[0].text : "",
+    );
+    check(
+      "a browser refusal of the page tells the agent to stop and offers the OpenBot browser, and a script sends no more Chrome commands and no final read",
+      !refusedSnapshotResult.success &&
+        text(refusedSnapshotResult).includes("Do not try again on this tab") &&
+        text(refusedSnapshotResult).includes("call open without browser") &&
+        !text(refusedSnapshotResult).includes("extensions gallery") &&
+        !refusedScriptResult.success &&
+        field(refusedScriptSummary, "status") === "failed" &&
+        String(field(refusedScriptSummary, "error")).includes("Do not try again on this tab") &&
+        refusedScriptResult.contentItems.length === 1 &&
+        bobSocket.events.length === refusedScriptFrom + 1,
+      [refusedSnapshotResult, refusedScriptResult],
+    );
+
     const lateFrom = bobSocket.events.length;
     const lateScript = runTool([bobId], "run_script", {
       tabId: chromeTabId,
