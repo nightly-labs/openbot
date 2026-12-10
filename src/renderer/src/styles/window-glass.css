@@ -335,10 +335,10 @@
   );
 }
 
+:root[data-openbot-window-glass] .app-window .message-entry-user .ui-bubble.message-bubble-colored > .ui-bubble-content,
 :root[data-openbot-window-glass]
   .app-window
-  .message-entry-user
-  .ui-bubble.message-bubble-colored
+  .agent-dock-bubble.ui-bubble-variant-secondary.message-bubble-colored
   > .ui-bubble-content {
   background: color-mix(
     in srgb,
@@ -352,6 +352,10 @@
   .app-window
   .message-entry-user
   .ui-bubble.message-bubble-colored.message-bubble-solid
+  > .ui-bubble-content,
+:root[data-openbot-window-glass]
+  .app-window
+  .agent-dock-bubble.ui-bubble-variant-secondary.message-bubble-colored.message-bubble-solid
   > .ui-bubble-content {
   --message-solid-surface: color-mix(
     in srgb,
@@ -372,6 +376,10 @@
   .app-window
   .message-entry-user
   .ui-bubble.message-bubble-colored.message-bubble-solid
+  > .ui-bubble-content,
+:root[data-openbot-window-glass][data-openbot-color-scheme="light"]
+  .app-window
+  .agent-dock-bubble.ui-bubble-variant-secondary.message-bubble-colored.message-bubble-solid
   > .ui-bubble-content {
   --message-glass-solid-opacity: 80%;
 }
@@ -380,6 +388,10 @@
   .app-window
   .message-entry-user
   .ui-bubble.message-bubble-colored.message-bubble-solid.message-bubble-solid-dark-text
+  > .ui-bubble-content,
+:root[data-openbot-window-glass]
+  .app-window
+  .agent-dock-bubble.ui-bubble-variant-secondary.message-bubble-colored.message-bubble-solid.message-bubble-solid-dark-text
   > .ui-bubble-content {
   --message-glass-solid-opacity: 90%;
 }

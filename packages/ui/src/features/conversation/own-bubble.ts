@@ -18,10 +18,16 @@ export function isChatBubbleStyle(value: unknown): value is ChatBubbleStyle {
   return CHAT_BUBBLE_STYLES.some((style) => style === value);
 }
 
-function agentFaceColor(agent: AgentProfile): AvatarColor | undefined {
+type AgentFace = Pick<AgentProfile, "avatarUrl" | "avatarSeed" | "avatarHue" | "avatarColor">;
+
+function agentFaceColor(agent: AgentFace): AvatarColor | undefined {
   if (agent.avatarUrl !== null) return undefined;
   const color = avatarHeadColor(agent.avatarSeed, agent.avatarHue, agent.avatarColor ?? null).toLowerCase();
   return isAvatarColor(color) ? color : undefined;
+}
+
+export function ownBubbleColor(style: ChatBubbleStyle, agent: AgentFace | undefined): AvatarColor | undefined {
+  return style === "classic" || agent === undefined ? undefined : agentFaceColor(agent);
 }
 
 export function ownMessageAuthor(input: {
@@ -30,7 +36,7 @@ export function ownMessageAuthor(input: {
   agent: AgentProfile | undefined;
   chatColor: AvatarColor | undefined;
 }): ChatMessageAuthor {
-  const color = input.style === "classic" || input.agent === undefined ? undefined : agentFaceColor(input.agent);
+  const color = ownBubbleColor(input.style, input.agent);
   if (color === undefined) return { kind: "you", name: input.name, chatColor: input.chatColor };
   return { kind: "you", name: input.name, chatColor: color, solidBubble: input.style === "solid" };
 }
