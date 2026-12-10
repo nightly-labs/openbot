@@ -77,11 +77,14 @@ path in the profile if you keep the AppImage outside the usual locations. Do not
 At each start of a release build (the AppImage, or an extracted AppImage), OpenBot writes
 `~/.local/share/applications/openbot.desktop` and
 `~/.local/share/icons/hicolor/256x256/apps/openbot.png`, and makes the entry the `openbot://` handler with `xdg-mime` (the `x-scheme-handler/openbot` line in
-`~/.config/mimeapps.list`). An extracted AppImage keeps an entry that starts another installed copy.
+`~/.config/mimeapps.list`). An AppImage also writes the link `~/.local/share/openbot/OpenBot.AppImage`
+to its own file, and the entry starts that link. An update moves the link to the new AppImage, so
+the launcher path stays the same and the app menu opens the new version without a new sign-in.
+An extracted AppImage keeps an entry that starts another installed copy.
 This lets an `openbot://` link - an invitation, or a plugin listing - open the app and gives the
 launcher an icon that stays after the app exits. The entry names the icon `openbot`, so an icon theme
-can replace it. Delete the two files, `~/.local/share/icons/openbot.png` from earlier versions,
-and the `mimeapps.list` line to undo it.
+can replace it. Delete the two files, the `~/.local/share/openbot` folder,
+`~/.local/share/icons/openbot.png` from earlier versions, and the `mimeapps.list` line to undo it.
 
 #### Theme palette files
 

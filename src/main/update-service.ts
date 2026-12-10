@@ -19,6 +19,7 @@ import { Cause, Deferred, Effect, Exit, Fiber, Result, Schema, Scope, Semaphore 
 import type { AppImageUpdater, ProgressInfo, UpdateInfo } from "electron-updater";
 import type { HostUpdateState } from "../../packages/contracts/src/host-manager";
 import { causeHelpers } from "../backend/effect-boundary";
+import { retargetAppImageLauncher } from "./linux-appimage-launcher";
 import { startOutsideOwnMount } from "./linux-appimage-relaunch";
 import { type NotInstalledUpdate, writeUpdateHandover, writeUpdateInstallRecord } from "./update-install-guard";
 import type { OpenBotSiblingInstance, SiblingScanFailed } from "./update-sibling-instances";
@@ -95,6 +96,7 @@ export async function loadElectronUpdater(): Promise<UpdateAdapter | null> {
       if (!appImageUpdater) {
         const Updater = startingOutsideOwnMount(AppImageUpdaterClass);
         appImageUpdater = new Updater();
+        appImageUpdater.on("appimage-filename-updated", (path) => retargetAppImageLauncher(path, process.env));
       }
       return appImageUpdater;
     }
