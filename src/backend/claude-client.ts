@@ -109,7 +109,7 @@ import {
   isClaudeNoResponsePlaceholder,
 } from "./claude-history";
 import { readClaudeStoredSignIn } from "./claude-stored-sign-in";
-import { claudeTeammateSendHook, type OpenBotAgentNames } from "./claude-teammate-send";
+import { claudeTeammateSendHooks, type OpenBotAgentNames } from "./claude-teammate-send";
 import {
   CLAUDE_WORKSPACE_MANAGED_SETTINGS,
   claudeExcludedWriteMessage,
@@ -956,15 +956,15 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const workspace = config.workspaceOnly
       ? claudeWorkspaceHooks(config.cwd, config.additionalDirectories, config.excludedFolders, () => config.writeAreas)
       : {};
-    const preToolUse = [
-      ...(workspace.PreToolUse ?? []),
-      ...(config.profileGeneration || config.agentId === null
-        ? []
-        : [claudeTeammateSendHook(config.agentId, this.#openBotAgents)]),
-    ];
+    const teammateSend =
+      config.profileGeneration || config.agentId === null
+        ? null
+        : claudeTeammateSendHooks(config.agentId, this.#openBotAgents);
+    const preToolUse = [...(workspace.PreToolUse ?? []), ...(teammateSend ? [teammateSend.PreToolUse] : [])];
     const hooks: NonNullable<Options["hooks"]> = {
       ...workspace,
       ...(preToolUse.length > 0 ? { PreToolUse: preToolUse } : {}),
+      ...(teammateSend ? { PostToolUse: [teammateSend.PostToolUse] } : {}),
       ...(config.profileGeneration ? {} : { SessionStart: [this.#contextAfterCompaction(threadId)] }),
     };
     return Object.keys(hooks).length > 0 ? { hooks } : {};

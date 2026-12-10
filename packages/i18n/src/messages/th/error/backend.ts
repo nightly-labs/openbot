@@ -190,6 +190,8 @@ export const messages = {
     "ไม่มีเอเจนต์ที่มี id {id} เอเจนต์ {name} มี id {nearId} ซึ่งเกือบเหมือนกัน หากหมายถึงเอเจนต์นั้น ให้ลองอีกครั้งด้วย id ของเอเจนต์นั้น",
   "error.backend.claudeSendMessageTeammate":
     'SendMessage ส่งถึงได้เฉพาะซับเอเจนต์ที่คุณเริ่มเองเท่านั้น {name} เป็นเอเจนต์ของ OpenBot: ส่งถึงด้วย openbot.send_message โดยใช้ recipientAgentIds ["{id}"] เมื่อตอบคำขอของเอเจนต์นี้ ให้ใส่ Message ID ใน replyToMessageId ด้วย',
+  "error.backend.claudeSendMessageTeammates":
+    "SendMessage ส่งถึงได้เฉพาะซับเอเจนต์ที่คุณเริ่มเองเท่านั้น มีเอเจนต์ของ OpenBot มากกว่าหนึ่งตัวที่ชื่อ {name} ID ของเอเจนต์เหล่านี้คือ {ids} ส่งถึงเอเจนต์ที่ต้องการด้วย openbot.send_message โดยใส่ ID ใน recipientAgentIds เมื่อตอบคำขอของเอเจนต์นี้ ให้ใส่ Message ID ใน replyToMessageId ด้วย",
   "error.backend.replyReferenceUnknown":
     "replyToMessageId {id} ไม่ได้ระบุข้อความใด ใช้ Message ID ของข้อความที่คุณตอบ หรือไม่ต้องใส่ replyToMessageId",
   "error.backend.replyReferenceRequests": "ข้อความจากผู้รับเหล่านี้ในรอบนี้: {ids}",

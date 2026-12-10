@@ -228,6 +228,8 @@ export const messages = {
     "Нет агента с ID {id}. У агента {name} почти такой же ID: {nearId}. Если вы имели в виду этого агента, повторите попытку с его ID.",
   "error.backend.claudeSendMessageTeammate":
     'SendMessage доходит только до субагентов, которых вы запустили. {name} — агент OpenBot: отправьте ему через openbot.send_message, recipientAgentIds ["{id}"]. Когда отвечаете на его запрос, укажите также его Message ID в replyToMessageId.',
+  "error.backend.claudeSendMessageTeammates":
+    "SendMessage доходит только до субагентов, которых вы запустили. Имя {name} есть у нескольких агентов OpenBot. Их ID: {ids}. Отправьте нужному агенту через openbot.send_message с его ID в recipientAgentIds. Когда отвечаете на его запрос, укажите также его Message ID в replyToMessageId.",
   "error.backend.attachBetween": "Прикрепите от 1 до {limit} файлов.",
   "error.backend.attachmentNotFile": "Вложение не является файлом: {path}",
   "error.backend.generatedImageTooLarge": "Созданное изображение превышает лимит 100 МБ.",

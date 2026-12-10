@@ -236,6 +236,8 @@ export const messages = {
     "Geen agent heeft de id {id}. Agent {name} heeft de id {nearId}, die bijna gelijk is. Bedoel je die agent, probeer het dan opnieuw met die id.",
   "error.backend.claudeSendMessageTeammate":
     'SendMessage bereikt alleen de subagents die je zelf hebt gestart. {name} is een OpenBot-agent: stuur ernaar met openbot.send_message, recipientAgentIds ["{id}"]. Geef bij een antwoord op zijn verzoek ook de Message ID als replyToMessageId.',
+  "error.backend.claudeSendMessageTeammates":
+    "SendMessage bereikt alleen de subagents die je zelf hebt gestart. Meer dan één OpenBot-agent heet {name}. Hun ID's zijn {ids}. Stuur naar de agent die je bedoelt met openbot.send_message en zijn ID in recipientAgentIds. Geef bij een antwoord op zijn verzoek ook de Message ID als replyToMessageId.",
   "error.backend.attachBetween": "Voeg tussen 1 en {limit} bestanden toe.",
   "error.backend.attachmentNotFile": "Bijlage is geen bestand: {path}",
   "error.backend.generatedImageTooLarge": "De gemaakte afbeelding is groter dan de limiet van 100 MB.",

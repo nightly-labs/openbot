@@ -215,6 +215,8 @@ export const messages = defineMessages("error.backend", {
     "No agent has the id {id}. Agent {name} has the id {nearId}, which is almost the same. If you mean that agent, try again with its id.",
   "error.backend.claudeSendMessageTeammate":
     'SendMessage reaches only the subagents that you started. {name} is an OpenBot agent: send to it with openbot.send_message, recipientAgentIds ["{id}"]. When you answer its request, also give its Message ID as replyToMessageId.',
+  "error.backend.claudeSendMessageTeammates":
+    "SendMessage reaches only the subagents that you started. More than one OpenBot agent has the name {name}. Their ids are {ids}. Send to the agent that you mean with openbot.send_message and its id in recipientAgentIds. When you answer its request, also give its Message ID as replyToMessageId.",
   "error.backend.replyReferenceUnknown":
     "replyToMessageId {id} names no message. Use the Message ID of the message that you answer, or leave replyToMessageId out.",
   "error.backend.replyReferenceRequests": "Messages from these recipients in this turn: {ids}.",
