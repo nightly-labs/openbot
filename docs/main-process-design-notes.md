@@ -111,10 +111,12 @@ There is no configuration for a developer or for a packaged build:
   that attempt, by its `state`. The client keeps the earlier page until its run ends, so its
   callback and a pasted address still reach the host. Runs that return to the same port share one
   listener, which closes when the last of them ends.
-- Some firewalls block both loopback names (TradingView, #7230). After `localhost` gets no grant
-  back, a sign-in in this computer's browser registers `openbot://mcp-auth`, and the next one after
-  that starts again at `127.0.0.1`. A refusal of the deep link at registration gets `127.0.0.1`,
-  and then `localhost`.
+- Some firewalls block both loopback names (TradingView, #7230), and some sign-in pages send a
+  loopback return through a hidden frame that the browser blocks (Octoparse, #19918). After a
+  loopback name gets no grant back, a sign-in in this computer's browser registers
+  `openbot://mcp-auth`, the next one after that uses `localhost`, and the one after that starts
+  again at `127.0.0.1`. A refusal of the deep link at registration first gets the loopback name
+  that did not get the last attempt.
   A sign-in that an in-app tab shows keeps the two loopback names: the deep link opens only in a
   browser of a computer that runs OpenBot, and only while the operating system opens `openbot://`
   in that app (`app.isDefaultProtocolClient`). A relayed sign-in does the same, except when the
