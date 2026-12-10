@@ -54,8 +54,16 @@ function contentKey(props: WidgetPropsSet[WidgetKind]): string {
   return JSON.stringify(props, (key, value: unknown) => (key === "updated" ? undefined : value));
 }
 
-function changedWidgets(set: WidgetPropsSet, sent: SentWidgets): { parts: Partial<WidgetPropsSet>; next: SentWidgets } {
-  const keys = WIDGET_KINDS.map((kind) => ({ kind, key: contentKey(set[kind]), updated: set[kind].updated }));
+function changedWidgets(
+  set: WidgetPropsSet,
+  sent: SentWidgets,
+  held: readonly WidgetKind[],
+): { parts: Partial<WidgetPropsSet>; next: SentWidgets } {
+  const keys = WIDGET_KINDS.filter((kind) => !held.includes(kind)).map((kind) => ({
+    kind,
+    key: contentKey(set[kind]),
+    updated: set[kind].updated,
+  }));
   if (keys.every(({ kind, key }) => sent[kind]?.key === key)) return { parts: {}, next: sent };
   const parts: Partial<WidgetPropsSet> = {};
   const next: SentWidgets = { ...sent };
@@ -140,6 +148,10 @@ function WidgetKitSync({
   const shortcutTarget = useShortcutAgent((state) => state.target);
   const lastShortcutRef = useRef<MobileAgent | null>(null);
   const [routines, setRoutines] = useState<readonly ServerRoutines[]>([]);
+  const routinesRef = useRef(routines);
+  routinesRef.current = routines;
+  const routinesLoadedAt = useRef(0);
+  const reloadRoutines = useRef(() => {});
   const serversRef = useRef(servers);
   serversRef.current = servers;
   const onlineKey = servers
@@ -252,9 +264,16 @@ function WidgetKitSync({
   buildRef.current = build;
 
   const send = useCallback(() => {
-    const { parts, next } = changedWidgets(buildRef.current(), sentWidgets.current);
-    if (Object.keys(parts).length === 0) return;
+    const set = buildRef.current();
     const now = Date.now();
+    const routineServersKept = routinesRef.current.every((item) =>
+      serversRef.current.some((server) => server.id === item.serverId),
+    );
+    const routinesOutdated =
+      routineServersKept && set.routines.routines.length > 0 && now - routinesLoadedAt.current > ROUTINE_REFRESH_MS;
+    if (routinesOutdated) reloadRoutines.current();
+    const { parts, next } = changedWidgets(set, sentWidgets.current, routinesOutdated ? ["routines"] : []);
+    if (Object.keys(parts).length === 0) return;
     if (!sendWidgets(kit, parts, now)) return;
     sentWidgets.current = next;
     sentAt.current = now;
@@ -293,8 +312,10 @@ function WidgetKitSync({
   useEffect(() => {
     if (locked || !serversReady) return;
     let stopped = false;
+    let loading = false;
     const online = new Set(onlineKey.split(","));
     const load = async () => {
+      loading = true;
       const now = Date.now();
       const range = {
         from: new Date(now - ROUTINE_PAST_MS).toISOString(),
@@ -318,12 +339,19 @@ function WidgetKitSync({
             }
           }),
       );
-      if (!stopped) setRoutines(loaded.filter((item): item is ServerRoutines => item !== null));
+      loading = false;
+      if (stopped) return;
+      routinesLoadedAt.current = now;
+      setRoutines(loaded.filter((item): item is ServerRoutines => item !== null));
+    };
+    reloadRoutines.current = () => {
+      if (!loading) void load();
     };
     void load();
     const timer = setInterval(() => void load(), ROUTINE_REFRESH_MS);
     return () => {
       stopped = true;
+      reloadRoutines.current = () => {};
       clearInterval(timer);
     };
   }, [locked, serversReady, onlineKey, actions]);
