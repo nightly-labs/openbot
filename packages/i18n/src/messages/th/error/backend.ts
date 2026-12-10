@@ -494,7 +494,7 @@ export const messages = {
   "error.backend.browserTypingSelectAllOutside":
     "ไม่ได้พิมพ์อะไรเลย การเลือกทั้งหมดในตัวแก้ไขนี้เลือกเนื้อหานอกเป้าหมายด้วย การพิมพ์จึงอาจแทนที่เนื้อหานั้น ถ่ายสแนปช็อตใหม่แล้วพิมพ์ในส่วนที่เล็กลงของตัวแก้ไข",
   "error.backend.browserTypingKeptOldText":
-    "ตัวแก้ไขเก็บข้อความเดิมไว้ ช่องจึงมีทั้งข้อความเดิมและข้อความใหม่ ไม่ได้ส่ง Enter ถ่ายสแนปช็อตใหม่ แล้วกด Control+A (หรือ Meta+A บน macOS) และ Backspace ในช่องก่อนพิมพ์อีกครั้ง",
+    "ตัวแก้ไขเก็บข้อความเดิมไว้ ช่องจึงมีทั้งข้อความเดิมและข้อความใหม่ ข้อความยังไม่ได้ส่ง ถ่ายสแนปช็อตใหม่ แล้วกด Control+A (หรือ Meta+A บน macOS) และ Backspace ในช่องก่อนพิมพ์อีกครั้ง",
   "error.backend.mcpServerHttpCredentials": "เซิร์ฟเวอร์ตอบ {status} ตรวจสอบคีย์ API หรือข้อมูลรับรองอื่น",
   "error.backend.mcpServerHttpUrl": "เซิร์ฟเวอร์ตอบ {status} ตรวจสอบ URL ลิงก์อาจผิด หมดอายุ หรือถูกลบแล้ว",
   "error.backend.mcpServerTemporaryFailure": "{host} มีปัญหาอยู่ในขณะนี้ ลองอีกครั้งในอีกไม่กี่นาที",

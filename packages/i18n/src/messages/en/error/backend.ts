@@ -546,7 +546,7 @@ export const messages = defineMessages("error.backend", {
   "error.backend.browserTypingSelectAllOutside":
     "Nothing was typed. Select all in this editor also selected content outside the target, so typing could replace it. Take a fresh snapshot and type into a smaller part of the editor.",
   "error.backend.browserTypingKeptOldText":
-    "The editor kept its old text, so the field now has the old text and the new text. Enter was not sent. Take a fresh snapshot, then press Control+A (Meta+A on macOS) and Backspace in the field before you type again.",
+    "The editor kept its old text, so the field now has the old text and the new text. The text was not submitted. Take a fresh snapshot, then press Control+A (Meta+A on macOS) and Backspace in the field before you type again.",
   "error.backend.mcpServerHttpCredentials": "The server answered {status}. Check the API key or other credentials.",
   "error.backend.mcpServerHttpUrl":
     "The server answered {status}. Check the URL. The link may be wrong, expired, or deleted.",
