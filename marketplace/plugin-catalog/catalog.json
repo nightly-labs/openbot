@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "v1",
-  "updatedAt": "2026-11-10T00:00:00.000Z",
+  "updatedAt": "2026-12-10T20:47:15.491Z",
   "order": [
     "aave",
     "canva",
@@ -258,6 +258,7 @@
     "vidiq",
     "webflow",
     "wellnessproject",
+    "wechat-ilink",
     "whop",
     "windsor",
     "withings",
@@ -271,5 +272,10 @@
     "zapier",
     "zoominfo"
   ],
-  "featured": ["aave", "canva", "notion", "figma"]
+  "featured": [
+    "aave",
+    "canva",
+    "notion",
+    "figma"
+  ]
 }

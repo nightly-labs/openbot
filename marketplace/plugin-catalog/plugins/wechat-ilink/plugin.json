@@ -1,0 +1,31 @@
+{
+  "slug": "wechat-ilink",
+  "name": "WeChat iLink",
+  "tagline": "Route WeChat chats to your OpenBot agent",
+  "description": "A local, single-user WeChat iLink bridge. Choose one OpenBot agent with Local scripts enabled; incoming messages go to that agent and its final answer is sent only to the original WeChat chat. The agent can delegate according to its own configuration. The bridge never starts a new WeChat conversation. Requires Windows, Node.js 22+, and the local OpenBot Automation API. Scanning a short-lived QR code links the WeChat account; phone verification codes are not supported. This is an independent community project, not an official OpenBot or Tencent product.",
+  "category": "productivity",
+  "creatorName": "OpenBot WeChat iLink contributors",
+  "iconUrl": "https://raw.githubusercontent.com/guozhijian611/openbot-wechat-ilink/4f379f240e71eb65fd51a2fc723f412ada8d5b18/marketplace/icon.svg",
+  "version": "0.2.2",
+  "prompts": [
+    { "id": "prompt-connect", "text": "Connect my WeChat messages to my selected OpenBot agent." }
+  ],
+  "apps": [
+    {
+      "id": "app-wechat-ilink-mcp",
+      "name": "WeChat iLink",
+      "description": "Requires Windows, Node.js 22+, and Local scripts enabled for the selected OpenBot agent. Use bridge_start to get a temporary QR login URL and confirm in WeChat. Incoming messages go only to that agent; its final answer returns only to the original chat. Stops with the OpenBot MCP host. Phone verification is not supported. See the linked privacy policy and setup guide.",
+      "iconUrl": "https://raw.githubusercontent.com/guozhijian611/openbot-wechat-ilink/4f379f240e71eb65fd51a2fc723f412ada8d5b18/marketplace/icon.svg",
+      "server": {
+        "name": "wechat-ilink",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "--package", "https://codeload.github.com/guozhijian611/openbot-wechat-ilink/tar.gz/4f379f240e71eb65fd51a2fc723f412ada8d5b18", "--", "openbot-wechat-ilink-mcp"]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://github.com/guozhijian611/openbot-wechat-ilink",
+  "privacyPolicyUrl": "https://github.com/guozhijian611/openbot-wechat-ilink/blob/4f379f240e71eb65fd51a2fc723f412ada8d5b18/PRIVACY.md",
+  "termsUrl": "https://github.com/guozhijian611/openbot-wechat-ilink/blob/4f379f240e71eb65fd51a2fc723f412ada8d5b18/LICENSE"
+}
