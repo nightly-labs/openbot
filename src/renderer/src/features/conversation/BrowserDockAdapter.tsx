@@ -9,8 +9,10 @@ import {
   type BrowserDockNote,
   type BrowserDockPresentation,
   type BrowserDockSkill,
+  type BrowserElementNote,
   type BrowserTab,
   isBrowserDockIsland,
+  LOCAL_SERVER_ID,
   queueHoldWorker,
   routineRunsTurn,
 } from "@openbot/contracts/ipc";
@@ -176,6 +178,26 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
     const tab = adapterProps.tab;
     if (tab) void changeBrowserElementNotes({ tabId: tab.id, kind, noteId });
   };
+  const serverId = () => props.server?.id ?? LOCAL_SERVER_ID;
+
+  function removeSentNotes(tabId: string, sentServerId: string, sent: readonly BrowserElementNote[]) {
+    if (serverId() !== sentServerId) return;
+    const current = props.browserTabs.find((entry) => entry.id === tabId)?.elementNotes?.notes ?? [];
+    const unchanged = current.filter((note) => sent.some((entry) => entry.id === note.id && entry.text === note.text));
+    if (unchanged.length === 0) return;
+    if (unchanged.length === current.length) {
+      void takeBrowserElementNotes(tabId);
+      return;
+    }
+    for (const note of unchanged) void changeBrowserElementNotes({ tabId, kind: "remove", noteId: note.id });
+  }
+
+  function sendNotes(tabId: string, notes: readonly BrowserElementNote[]): boolean {
+    const sentServerId = serverId();
+    return submitComposerWithContext(browserElementNotesMessage(t, tabId, notes), (delivered) => {
+      if (delivered) removeSentNotes(tabId, sentServerId, notes);
+    });
+  }
 
   async function handoff(action: () => Promise<void>) {
     if (handoffPending()) return;
@@ -197,9 +219,7 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
     const notes = elementNotes();
     const asked = question();
     if (tab && notes.length > 0 && !asked?.first) {
-      const tabId = tab.id;
-      const takeNotes = () => void takeBrowserElementNotes(tabId);
-      if (submitComposerWithContext(browserElementNotesMessage(t, tabId, notes), takeNotes)) return;
+      if (sendNotes(tab.id, notes)) return;
     }
     if (asked?.first && !editingDeliveryId()) {
       const answer = text.trim();

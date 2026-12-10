@@ -41,13 +41,26 @@ import { composerDraftKey } from "../conversation-keys";
 import { conversationRuntime } from "../conversation-runtime";
 import type { ComposerDraft, ConversationProps, ConversationTarget } from "../conversation-types";
 import { conversationOwnerId } from "./composer-store";
-import type { PendingSend, PendingSendStore } from "./pending-send-store";
+import {
+  type PendingSend,
+  type PendingSendStore,
+  pendingSendHoldsQueue,
+  pendingSendRetrySafe,
+} from "./pending-send-store";
 
 const { t, errorMessage } = currentText();
 
 export interface VoiceSend {
   recordingDraftId: string | undefined;
   onFailed: () => void;
+}
+
+function contextHeading(context: string): string {
+  return context.split("\n", 1)[0] ?? context;
+}
+
+function withContext(text: string, context: string): string {
+  return text.trim() ? `${text.trimEnd()}\n\n${context}` : context;
 }
 
 export interface PastePreview {
@@ -791,6 +804,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     voice?: VoiceSend,
     steer = false,
     keyChoiceMade = false,
+    onSettled?: (delivered: boolean) => void,
   ): Promise<boolean> {
     if (deps.attachmentBusy(targetOverride)) return false;
     if (!draftOverride && deps.currentEditingDeliveryId()) {
@@ -834,7 +848,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     stopTeamTyping();
     deps.setComposerError(null, target);
     deps.clearConversationError(target);
-    queueSend(target, draft, text, voice, steer);
+    queueSend(target, draft, text, voice, steer, onSettled);
     deps.clearSubmittedDraft(target, submittedSnapshot ?? draft);
     return true;
   }
@@ -872,6 +886,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     text: string,
     voice?: VoiceSend,
     steer = false,
+    onSettled?: (delivered: boolean) => void,
   ): void {
     const onScreen = () => targetShown(target);
     if (onScreen()) deps.followSentMessage();
@@ -897,7 +912,11 @@ export function createComposerActions(deps: ComposerActionsDeps) {
         target,
         pending.clientMessageId,
         pending.voiceRecordingDraftId ?? undefined,
-      );
+      ).catch((error: unknown) => {
+        onSettled?.(false);
+        throw error;
+      });
+      onSettled?.("messageId" in result);
       if ("messageId" in result) {
         dictatedSent?.(result.messageId);
         if (steer && onScreen()) steerQueued?.(result.messageId);
@@ -908,6 +927,8 @@ export function createComposerActions(deps: ComposerActionsDeps) {
       return result;
     });
   }
+
+  const sentContexts = new Set<string>();
 
   function retryPendingSend(clientMessageId: string): void {
     const target = deps.currentTarget();
@@ -922,7 +943,12 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     const removed = deps.pendingSends.remove(target, clientMessageId);
     if (!removed) return;
     discardVoiceRecording(removed);
-    deps.setDrafts((drafts) => ({ ...drafts, [composerDraftKey(target)]: removed.draft }));
+    const context = [...sentContexts].find((entry) => removed.draft.text.includes(entry));
+    if (context) sentContexts.delete(context);
+    const draft = context
+      ? { ...removed.draft, text: removed.draft.text.replace(context, "").trimEnd() }
+      : removed.draft;
+    deps.setDrafts((drafts) => ({ ...drafts, [composerDraftKey(target)]: draft }));
     deps.setComposerFocusRequest((value) => value + 1);
   }
 
@@ -982,19 +1008,44 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     void submitMessage();
   }
 
-  function submitComposerWithContext(context: string, onSent: () => void, keyChoiceMade = false): boolean {
+  function pendingContextSend(context: string): PendingSend | undefined {
+    const target = deps.currentTarget();
+    const heading = contextHeading(context);
+    if (!target) return undefined;
+    return deps.pendingSends
+      .list(target)
+      .find(
+        (send) =>
+          pendingSendHoldsQueue(send) &&
+          send.text.includes(heading) &&
+          (send.state !== "failed" || pendingSendRetrySafe(send)),
+      );
+  }
+
+  function submitComposerWithContext(
+    context: string,
+    onSettled: (delivered: boolean) => void,
+    keyChoiceMade = false,
+  ): boolean {
     if (deps.currentEditingDeliveryId() || composerAnswersPrompt()) return false;
     if (deps.attachmentBusy() || deps.uploadFailed() || deps.voicePhase() !== "idle" || !deps.agentReady()) return true;
-    if (!keyChoiceMade && deps.holdForUnsavedKey(() => void submitComposerWithContext(context, onSent, true)))
+    const pending = pendingContextSend(context);
+    if (pending) {
+      if (pending.state === "failed") retryPendingSend(pending.clientMessageId);
+      return true;
+    }
+    if (!keyChoiceMade && deps.holdForUnsavedKey(() => void submitComposerWithContext(context, onSettled, true)))
       return true;
     const draft = copyComposerDraft(deps.currentDraft());
-    const text = draft.text.trim() ? `${draft.text.trimEnd()}\n\n${context}` : context;
+    const text = withContext(draft.text, context);
     if (expandComposerMentions(text).length > INPUT_LIMITS.messageText) {
       deps.setComposerError(t("error.agent.messageTooLong"), deps.currentTarget());
       return true;
     }
-    void submitMessage({ ...draft, text }, undefined, draft, undefined, false, true).then((sent) => {
-      if (sent) onSent();
+    sentContexts.add(context);
+    void submitMessage({ ...draft, text }, undefined, draft, undefined, false, true, (delivered) => {
+      if (delivered) sentContexts.delete(context);
+      onSettled(delivered);
     });
     return true;
   }
