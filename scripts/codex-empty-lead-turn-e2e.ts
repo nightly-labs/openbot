@@ -114,6 +114,11 @@ const finish = (turn) => {
     write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
     return;
   }
+  if (turn.compact) {
+    const item = { type: "contextCompaction", id: "compact-" + turnId };
+    write({ method: "item/started", params: { threadId, turnId, item } });
+    write({ method: "item/completed", params: { threadId, turnId, item } });
+  }
   if (turn.step) {
     const item = { type: "commandExecution", id: "command-" + turnId, command: "ls", cwd: "/", status: "completed", aggregatedOutput: "", exitCode: 0 };
     write({ method: "item/completed", params: { threadId, turnId, item } });
@@ -173,6 +178,7 @@ const decide = (text, model) => {
   if (startTasks) return { kind: "start", mode: startTasks[1], calls: ["first", "second"].map((name) => ({ tool: "start_task", arguments: { title: "REPORT-SILENT mode:" + startTasks[1] + " " + name, brief: "REPORT-SILENT mode:" + startTasks[1] } })), empty: false, hold: RELEASE + "-" + startTasks[1], reply: "Started." };
   const startTask = /ASK-LEAD-TASK mode:([a-z-]+)/.exec(text);
   if (startTask) return { kind: "start", mode: startTask[1], calls: [{ tool: "start_task", arguments: { title: "REPORT-SILENT mode:" + startTask[1], brief: "REPORT-SILENT mode:" + startTask[1] } }], empty: false, reply: "Started." };
+  if (text.includes("COMPACT-THEN-EMPTY") || text.includes("/compact")) return { kind: "compact-empty", calls: [], empty: true, compact: true, reply: "" };
   if (text.includes("STEP-THEN-EMPTY")) return { kind: "step-empty", calls: [], empty: true, step: true, reply: "" };
   if (text.includes("EMPTY-TURN")) return { kind: "empty", calls: [], empty: true, reply: "" };
   return { kind: "chat", calls: [], empty: false, reply: "All good." };
@@ -244,6 +250,7 @@ interface FakeTurn {
     | "question"
     | "empty"
     | "step-empty"
+    | "compact-empty"
     | "chat"
     | "narration"
     | "self-started"
@@ -843,6 +850,34 @@ try {
     assert.equal(fakeTurns().filter((turn) => turn.kind === "step-empty").length, before + 1, "It does not run again.");
     assert.deepEqual(errorsFor(lead.id, since), [NO_ANSWER_AFTER_STEPS]);
     return { status: delivery.status, errors: errorsFor(lead.id, since) };
+  });
+
+  await check("a person's message that gets an empty turn after a compaction shows the error", async () => {
+    const since = events.length;
+    const receipt = await runCauseEffect(agents.sendMessage({ agentId: lead.id, text: "COMPACT-THEN-EMPTY" }));
+    const deliveryId = receipt.deliveries[0]?.id;
+    assert.ok(deliveryId);
+    const delivery = await waitFor("the message to end", () => {
+      const found = mailbox.getDelivery(deliveryId)?.delivery;
+      return ended(found?.status) ? found : null;
+    });
+    assert.equal(delivery.status, "failed");
+    assert.deepEqual(errorsFor(lead.id, since), [NO_ANSWER]);
+    return { status: delivery.status, error: delivery.error };
+  });
+
+  await check("a typed /compact that compacts with no answer ends quietly", async () => {
+    const since = events.length;
+    const receipt = await runCauseEffect(agents.sendMessage({ agentId: lead.id, text: "/compact" }));
+    const deliveryId = receipt.deliveries[0]?.id;
+    assert.ok(deliveryId);
+    const delivery = await waitFor("the message to end", () => {
+      const found = mailbox.getDelivery(deliveryId)?.delivery;
+      return ended(found?.status) ? found : null;
+    });
+    assert.equal(delivery.status, "completed");
+    assert.deepEqual(errorsFor(lead.id, since), []);
+    return { status: delivery.status };
   });
 
   const solo = await createAgent("Solo");
