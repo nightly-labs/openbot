@@ -38,12 +38,12 @@ import {
   channelMessageHasContent,
   channelWorkers,
   channelWorkingTurns,
-  firstUnreadChannelMessageId,
   laterSentChannelMessageId,
   liveChannelPrompt,
   sentChannelMessageId,
   waitingChannelPrompt,
 } from "./channel-conversation-rows";
+import { firstUnreadChannelMessageId } from "./channel-unread-line";
 import { useChannels } from "./channels-context";
 
 export interface ChannelConversationEnvironment {
