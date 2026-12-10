@@ -109,6 +109,7 @@ export const messages = {
   "agentSettings.voice.other": "その他",
   "agentSettings.voice.liveFor": "{name} の音声会話",
   "agentSettings.voice.spokenFor": "{name} の音声での返信",
+  "agentSettings.voice.liveNote": "「音声会話」の変更は次の会話から適用されます。",
   "agentSettings.voice.list.title": "エージェントの声",
   "agentSettings.voice.list.search": "エージェントを検索",
   "agentSettings.voice.list.distinct": "エージェントごとに別の声にする",

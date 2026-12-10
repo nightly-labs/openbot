@@ -136,6 +136,7 @@ export const messages = {
   "agentSettings.voice.other": "Другие",
   "agentSettings.voice.liveFor": "Голосовой разговор: {name}",
   "agentSettings.voice.spokenFor": "Озвучивание ответов: {name}",
+  "agentSettings.voice.liveNote": "Изменения в «Голосовом разговоре» действуют со следующего разговора.",
   "agentSettings.voice.list.title": "Голоса агентов",
   "agentSettings.voice.list.search": "Поиск агентов",
   "agentSettings.voice.list.distinct": "Дать каждому агенту свой голос",
