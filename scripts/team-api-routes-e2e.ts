@@ -275,6 +275,10 @@ import {
   BROWSER_SECRET_VAULT_ROUTES,
 } from "@openbot/contracts/team-protocol/browser-secret-vault-v1";
 import {
+  BROWSER_SIGN_IN_SITE_CAPABILITY,
+  BROWSER_SIGN_IN_SITE_ROUTES,
+} from "@openbot/contracts/team-protocol/browser-sign-in-site-v1";
+import {
   BROWSER_SIGN_IN_STORAGE_CAPABILITY,
   BROWSER_SIGN_IN_STORAGE_ROUTES,
   decodeBrowserSignInStorageResult,
@@ -2695,8 +2699,8 @@ const browser: TeamApiBrowser = {
   dispatchViewInput: unused("dispatchViewInput"),
   copyViewSelection: unused("copyViewSelection"),
   answerViewDialog: unused("answerViewDialog"),
-  importSignIn: (tabId, cookies, storage = null) => {
-    record("importSignIn", tabId, cookies.length, storage?.origin ?? null, storage?.entries.length ?? 0);
+  importSignIn: (tabId, cookies, storage = null, wholeSite = false) => {
+    record("importSignIn", tabId, cookies.length, storage?.origin ?? null, storage?.entries.length ?? 0, wholeSite);
     return Effect.succeed({ cookies: cookies.length, storage: storage?.entries.length ?? 0 });
   },
   answerHttpSignIn: (input) => {
@@ -11300,8 +11304,8 @@ try {
         cookiesOnly.status === 200 &&
         isDeepStrictEqual(cookiesOnly.body, { cookies: 1, storage: 0 }) &&
         isDeepStrictEqual(callsOf("importSignIn"), [
-          ["tab-1", 1, "https://shop.example", 1],
-          ["tab-1", 1, null, 0],
+          ["tab-1", 1, "https://shop.example", 1, false],
+          ["tab-1", 1, null, 0, false],
         ]),
       [summary(imported), summary(cookiesOnly)],
     );
@@ -11319,6 +11323,49 @@ try {
       "an origin with a path, or an unknown field, gets 400 and sets nothing",
       withPath.status === 400 && extra.status === 400 && callsOf("importSignIn").length === 2,
       [summary(withPath), summary(extra)],
+    );
+  }
+
+  {
+    const v10 = { capabilities: [BROWSER_SIGN_IN_SITE_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises browser-sign-in-site-v1 to a protocol 10 peer only",
+      list(field(compatibility.body, "capabilities")).includes(BROWSER_SIGN_IN_SITE_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(BROWSER_SIGN_IN_SITE_CAPABILITY),
+      [summary(compatibility).status, list(field(older.body, "capabilities")).length],
+    );
+    const callsBefore = callsOf("importSignIn").length;
+    const cookie = {
+      name: "manager",
+      value: "fixture",
+      domain: "manager.shop.example",
+      path: "/",
+      secure: true,
+      httpOnly: true,
+      sameSite: "lax",
+      expirationDate: null,
+    };
+    const storage = { origin: "https://account.shop.example", entries: [{ name: "token", value: "fixture" }] };
+    const json = { tabId: "tab-1", cookies: [cookie], storage };
+    const unsupported = await call("POST", BROWSER_SIGN_IN_SITE_ROUTES.import, { token: bobToken, json });
+    const imported = await call("POST", BROWSER_SIGN_IN_SITE_ROUTES.import, { token: bobToken, json, ...v10 });
+    const extra = await call("POST", BROWSER_SIGN_IN_SITE_ROUTES.import, {
+      token: bobToken,
+      json: { ...json, sites: [] },
+      ...v10,
+    });
+    check(
+      "the whole-site sign-in route needs its capability, takes the storage route body, and asks the host for the whole site",
+      errorIs(unsupported, 400, sourceText("error.backend.browserSignInUnsupported")) &&
+        imported.status === 200 &&
+        isDeepStrictEqual(decodeBrowserSignInStorageResult(imported.body), { cookies: 1, storage: 1 }) &&
+        extra.status === 400 &&
+        isDeepStrictEqual(callsOf("importSignIn").slice(callsBefore), [
+          ["tab-1", 1, "https://account.shop.example", 1, true],
+        ]),
+      [summary(unsupported), summary(imported), summary(extra)],
     );
   }
 
