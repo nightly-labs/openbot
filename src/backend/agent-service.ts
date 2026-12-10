@@ -822,6 +822,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       hooks: {
         emitError: (code, error) => this.#emitError(code, error),
         refreshAllAgentRuntimes: (timing) => this.#threads.refreshAllAgentRuntimes(timing),
+        googleAppsStopped: (agentId, stop) => this.#tools.postGoogleAppsStop(agentId, stop),
       },
     });
     this.#mediaCatalog = new WorkflowMediaCatalogCache({

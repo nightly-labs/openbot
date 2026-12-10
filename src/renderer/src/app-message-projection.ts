@@ -33,6 +33,7 @@ import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 
 export { toAgentProfile } from "@openbot/ui/features/agents/agent-profile";
 
+import { googleAppsStopEvent } from "@openbot/contracts/google-apps-stop-events";
 import type {
   AgentDeliveryMarkerStatus,
   AgentMessage,
@@ -458,6 +459,8 @@ function chatActionMarker(
   if (suggestion) return { kind: "marketplace-suggestion", appId: suggestion.appId, timestamp: message.createdAt };
   const settingLink = settingLinkEvent(message);
   if (settingLink) return { kind: "setting-link", settingId: settingLink.settingId, timestamp: message.createdAt };
+  const googleAppsStop = googleAppsStopEvent(message);
+  if (googleAppsStop) return { kind: "google-apps-stop", ...googleAppsStop, timestamp: message.createdAt };
   const skillSuggestion = skillSuggestionEvent(message);
   if (skillSuggestion) return { ...skillSuggestion, kind: "skill-suggestion", timestamp: message.createdAt };
   const signIn = mcpSignInEvent(message);

@@ -344,6 +344,14 @@ export const messages = {
     "{service} hat das heutige OpenBot-Limit für dieses Google-Konto erreicht. Ab morgen funktioniert es wieder.",
   "error.backend.googleMcpLimited":
     "Google hat die Nutzung von {service} vorübergehend begrenzt. Versuche es später erneut.",
+  "error.backend.googleAppsLimitReached":
+    "{service} wurde gestoppt: Dieser Server hat sein monatliches Credit-Limit für Google-Apps erreicht. Ein Owner oder Admin kann das Limit unter Servereinstellungen > Google-Apps ändern.",
+  "error.backend.googleAppsNoCredits":
+    "{service} wurde gestoppt: Dieser Server hat nicht genug Credits für weitere Aufrufe von Google-Apps. Ein Owner oder Admin kann unter Servereinstellungen > Google-Apps Credits kaufen.",
+  "error.backend.googleAppsCreditsUnavailable":
+    "OpenBot kann gerade keine Credits für Aufrufe von {service} bekommen. Versuche es später erneut.",
+  "error.backend.googleAppsMonthlyLimit":
+    "Dieser Server hat in diesem Monat keine bezahlten Aufrufe von Google-Apps mehr. Füge Credits hinzu und versuche es dann erneut.",
   "error.backend.mcpSignInAppRefused":
     "Der Anmeldeserver hat die Anmelde-App dieses Servers nicht akzeptiert. Prüfe die Client-ID und das Client-Secret der Anmelde-App und melde dich dann erneut an.",
   "error.backend.mcpSignInAppSecretMissing":

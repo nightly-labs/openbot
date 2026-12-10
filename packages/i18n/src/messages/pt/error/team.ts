@@ -160,6 +160,8 @@ export const messages = {
     "Esta conexão não oferece suporte à compactação antes de o cache expirar.",
   "error.team.mediaApprovalCreditsUnsupported": "Esta conexão não oferece suporte ao limite de aprovação de créditos.",
   "error.team.mediaApprovalCreditsInvalid": "Digite um número inteiro de créditos de 0 a 100.000.",
+  "error.team.googleAppsUsageUnsupported": "Esta conexão não oferece suporte ao uso dos apps do Google.",
+  "error.team.googleAppsLimitInvalid": "Digite um número inteiro de créditos de 0 a 100.000 ou desative o limite.",
   "error.team.providerEnvironmentUnsupported": "Esta conexão não oferece suporte a variáveis de provedor.",
   "error.team.modelVisibilityUnsupported": "Esta conexão não oferece suporte à lista de modelos.",
   "error.team.providerDefaultUnsupported": "Esta conexão não oferece suporte ao provedor padrão.",
