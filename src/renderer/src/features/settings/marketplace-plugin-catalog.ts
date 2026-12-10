@@ -3868,6 +3868,47 @@ const BUFFER: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/buffer",
 };
 
+const BUGOTTER: MarketplacePluginDetail = {
+  id: "plugin-bugotter",
+  slug: "bugotter",
+  name: "BugOtter",
+  tagline: "Uptime, errors, traffic and revenue",
+  description:
+    "BugOtter lets agents see how the apps you run are doing: uptime and outages, code errors grouped by cause, whether a deploy broke anything, traffic, revenue from connected payment providers, security checks and a weekly report across all your apps. Each user signs in to their own BugOtter account through the browser. The connection is read-only unless you allow changes, and you can limit it to some apps.",
+  category: "coding",
+  creatorName: "BugOtter",
+  iconUrl: "https://bugotter.com/apple-icon.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-attention", text: "Which of my apps need attention today?" },
+    { id: "prompt-deploy", text: "I just deployed. Did it break anything?" },
+    { id: "prompt-week", text: "How did my apps do this week? Give me uptime, visitors and revenue." },
+  ],
+  apps: [
+    {
+      id: "app-bugotter-mcp",
+      name: "BugOtter",
+      description:
+        "Uptime, errors, deploys, traffic, revenue and security checks, over BugOtter's MCP server with browser sign-in.",
+      iconUrl: "https://bugotter.com/apple-icon.png",
+      server: {
+        name: "bugotter",
+        transport: "http",
+        url: "https://bugotter.com/api/mcp",
+        auth: [{ id: "bugotter-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://bugotter.com",
+  privacyPolicyUrl: "https://bugotter.com/privacy",
+  termsUrl: "https://bugotter.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/bugotter",
+};
+
 const BUILDKITE: MarketplacePluginDetail = {
   id: "plugin-buildkite",
   slug: "buildkite",
@@ -11319,6 +11360,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   BRIGHTDATA,
   BROWSERLESS,
   BUFFER,
+  BUGOTTER,
   BUILDKITE,
   CALENDLY,
   CARTESIA,

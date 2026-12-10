@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "7ad56fa63c9850bac7797e6d5093d0538a3a06f6d1e77794214680af7934ff65",
+  catalogSha256: "dacf74da52a7cd3a61707215128fe1a447934f4fd91e705ac64a61d6d65f63da",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -553,6 +553,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "84efd04d92c98d977fa3edc69518b284ebf53dc0a2cd465acad69a1b07c7a8d2",
+    },
+    {
+      slug: "bugotter",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "5f99df992de53b08b845a88d7acf095485d798d39f920adb5a1baaac1671e5c2",
     },
     {
       slug: "buildkite",
@@ -4993,6 +4999,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://buffer.com",
     privacyPolicyUrl: "https://buffer.com/legal#privacy-policy",
     termsUrl: "https://buffer.com/legal#terms",
+    skills: [],
+  },
+  bugotter: {
+    slug: "bugotter",
+    name: "BugOtter",
+    tagline: "Uptime, errors, traffic and revenue",
+    description:
+      "BugOtter lets agents see how the apps you run are doing: uptime and outages, code errors grouped by cause, whether a deploy broke anything, traffic, revenue from connected payment providers, security checks and a weekly report across all your apps. Each user signs in to their own BugOtter account through the browser. The connection is read-only unless you allow changes, and you can limit it to some apps.",
+    category: "coding",
+    creatorName: "BugOtter",
+    iconUrl: "https://bugotter.com/apple-icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-attention", text: "Which of my apps need attention today?" },
+      { id: "prompt-deploy", text: "I just deployed. Did it break anything?" },
+      { id: "prompt-week", text: "How did my apps do this week? Give me uptime, visitors and revenue." },
+    ],
+    apps: [
+      {
+        id: "app-bugotter-mcp",
+        name: "BugOtter",
+        description:
+          "Uptime, errors, deploys, traffic, revenue and security checks, over BugOtter's MCP server with browser sign-in.",
+        iconUrl: "https://bugotter.com/apple-icon.png",
+        server: {
+          name: "bugotter",
+          transport: "http",
+          url: "https://bugotter.com/api/mcp",
+          auth: [{ id: "bugotter-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://bugotter.com",
+    privacyPolicyUrl: "https://bugotter.com/privacy",
+    termsUrl: "https://bugotter.com/terms",
     skills: [],
   },
   buildkite: {
