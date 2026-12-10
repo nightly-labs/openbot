@@ -800,6 +800,12 @@ const CLAUDE_API_VARIABLES = new Set<string>([
   "ANTHROPIC_API_KEY",
 ]);
 
+const CLAUDE_ROUTE_VARIABLE_PREFIXES = ["ANTHROPIC_", "CLAUDE_CODE_USE_", "AWS_", "CLOUD_ML_", "VERTEX_"];
+
+function isClaudeRouteVariable(name: string): boolean {
+  return CLAUDE_ROUTE_VARIABLE_PREFIXES.some((prefix) => name.startsWith(prefix));
+}
+
 const claudeWorkspaceApiEnvironment = Effect.fn("claudeWorkspaceApiEnvironment")(function* (folder: string | null) {
   if (folder === null) return {};
   const files = yield* Effect.forEach(["settings.json", "settings.local.json"], (name) =>
@@ -809,7 +815,7 @@ const claudeWorkspaceApiEnvironment = Effect.fn("claudeWorkspaceApiEnvironment")
     files.flatMap((file) =>
       isDynamicRecord(file.env)
         ? Object.entries(file.env).filter(
-            (entry): entry is [string, string] => CLAUDE_API_VARIABLES.has(entry[0]) && isString(entry[1]),
+            (entry): entry is [string, string] => isClaudeRouteVariable(entry[0]) && isString(entry[1]),
           )
         : [],
     ),
