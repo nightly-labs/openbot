@@ -72,6 +72,7 @@ type ConversationDeltaEvent = Extract<AgentEvent, { type: "conversation-delta" }
 const LATEST_PAGE_SIZE = 50;
 const REMOTE_LATEST_PAGE_SIZE = 24;
 const INACTIVE_SNAPSHOT_TAIL = LATEST_PAGE_SIZE * 4;
+const OPEN_CHAT_RETAINED_MESSAGES = LATEST_PAGE_SIZE * 3;
 const RUNTIME_REPLY_READ_ATTEMPTS = 2;
 
 type MissingMessageReads = Map<string, { messageId: string; attempts: number; reading: boolean }>;
@@ -1124,6 +1125,30 @@ const Conversation = createSimpleContext({
       updateConversation(agentId, trimToLatestPage);
     }
 
+    function releasesOlderMessages(agentId: string): boolean {
+      const conversation = conversations[agentId];
+      if (!conversation?.loaded || conversation.loading || conversation.olderLoading || activeTurns()[agentId]) {
+        return false;
+      }
+      if (conversation.windowMode === "around" || (conversation.read?.unreadCount ?? 0) > 0) return false;
+      return conversation.messages.length > OPEN_CHAT_RETAINED_MESSAGES;
+    }
+
+    async function releaseOlderAgentMessages(stillAtLatest: () => boolean, agentId = activeAgent()?.id): Promise<void> {
+      if (!agentId || !releasesOlderMessages(agentId)) return;
+      const request = conversationPageRequests.get(agentId);
+      const page = await conversationPort()
+        .agent.readConversationPage({
+          agentId,
+          anchor: { type: "latest" },
+          limit: latestPageSize(agentId, activeServer()?.kind === "remote"),
+        })
+        .catch(() => null);
+      if (!page || !scopeIsCurrent() || conversationPageRequests.get(agentId) !== request) return;
+      if (!stillAtLatest() || activeAgent()?.id !== agentId || !releasesOlderMessages(agentId)) return;
+      applyConversationPage(page, "replace", "latest");
+    }
+
     async function loadLatestAgentMessages(agentId: string): Promise<void> {
       const request = (conversationPageRequests.get(agentId) ?? 0) + 1;
       conversationPageRequests.set(agentId, request);
@@ -1545,6 +1570,7 @@ const Conversation = createSimpleContext({
       applyConversationPage,
       loadOlderAgentMessages,
       loadLatestAgentMessages,
+      releaseOlderAgentMessages,
       loadAgentMessagePage,
       pruneInactiveAgentHistory,
       markReplyCompleted,

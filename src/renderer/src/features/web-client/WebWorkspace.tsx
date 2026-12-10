@@ -4727,6 +4727,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   onLoadOlder={() => void workspace.older()}
                   discontinuous={workspace.conversation()?.around === true}
                   onLoadLatest={workspace.loadLatest}
+                  onRestAtLatest={workspace.releaseOlder}
                   onSentMessageMissing={(agentId) => {
                     if (
                       workspace.state.status === "online" &&
