@@ -270,7 +270,10 @@ function WidgetKitSync({
       serversRef.current.some((server) => server.id === item.serverId),
     );
     const routinesOutdated =
-      routineServersKept && set.routines.routines.length > 0 && now - routinesLoadedAt.current > ROUTINE_REFRESH_MS;
+      routineServersKept &&
+      set.routines.status === "ready" &&
+      routinesRef.current.some((item) => item.calendar.routines.length > 0) &&
+      now - routinesLoadedAt.current > ROUTINE_REFRESH_MS;
     if (routinesOutdated) reloadRoutines.current();
     const { parts, next } = changedWidgets(set, sentWidgets.current, routinesOutdated ? ["routines"] : []);
     if (Object.keys(parts).length === 0) return;
