@@ -1,4 +1,5 @@
 import { avatarHeadColor } from "@openbot/brand/bloub-avatar";
+import { ROUTINE_MINIMUM_INTERVAL_MINUTES } from "@openbot/contracts/ipc";
 import type { RemoteWorkspacePreferences } from "@openbot/team-client";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useCSSVariable } from "uniwind";
@@ -16,7 +17,7 @@ import { currentText, type MobileText, useText } from "@/shared/lib/text";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import { resetWidgetLinks } from "./model/widget-links";
 import { removeWidgetPictures, syncWidgetPictures, widgetPicture } from "./model/widget-pictures";
-import { buildWidgetProps, type ServerRoutines, type WidgetPropsSet } from "./model/widget-props";
+import { buildWidgetProps, type ServerRoutines, WIDGET_ROUTINE_LIMIT, type WidgetPropsSet } from "./model/widget-props";
 import { widgetKit } from "./widget-kit";
 import type { WidgetKit } from "./widget-kit.types";
 
@@ -32,6 +33,8 @@ const PICTURE_DELAY_MS = 2_500;
 const ROUTINE_REFRESH_MS = 15 * 60_000;
 const ROUTINE_PAST_MS = 24 * 60 * 60_000;
 const ROUTINE_AHEAD_MS = 7 * 24 * 60 * 60_000;
+const ROUTINE_RUNS_PER_ROUTINE =
+  WIDGET_ROUTINE_LIMIT + Math.ceil(ROUTINE_REFRESH_MS / (ROUTINE_MINIMUM_INTERVAL_MINUTES * 60_000));
 const WIDGET_FALLBACK_ACCENT = "#0A84FF";
 
 let currentSend: (() => void) | null = null;
@@ -51,8 +54,16 @@ function contentKey(props: WidgetPropsSet[WidgetKind]): string {
   return JSON.stringify(props, (key, value: unknown) => (key === "updated" ? undefined : value));
 }
 
-function changedWidgets(set: WidgetPropsSet, sent: SentWidgets): { parts: Partial<WidgetPropsSet>; next: SentWidgets } {
-  const keys = WIDGET_KINDS.map((kind) => ({ kind, key: contentKey(set[kind]), updated: set[kind].updated }));
+function changedWidgets(
+  set: WidgetPropsSet,
+  sent: SentWidgets,
+  held: readonly WidgetKind[],
+): { parts: Partial<WidgetPropsSet>; next: SentWidgets } {
+  const keys = WIDGET_KINDS.filter((kind) => !held.includes(kind)).map((kind) => ({
+    kind,
+    key: contentKey(set[kind]),
+    updated: set[kind].updated,
+  }));
   if (keys.every(({ kind, key }) => sent[kind]?.key === key)) return { parts: {}, next: sent };
   const parts: Partial<WidgetPropsSet> = {};
   const next: SentWidgets = { ...sent };
@@ -137,6 +148,10 @@ function WidgetKitSync({
   const shortcutTarget = useShortcutAgent((state) => state.target);
   const lastShortcutRef = useRef<MobileAgent | null>(null);
   const [routines, setRoutines] = useState<readonly ServerRoutines[]>([]);
+  const routinesRef = useRef(routines);
+  routinesRef.current = routines;
+  const routinesLoadedAt = useRef(0);
+  const reloadRoutines = useRef(() => {});
   const serversRef = useRef(servers);
   serversRef.current = servers;
   const onlineKey = servers
@@ -249,9 +264,19 @@ function WidgetKitSync({
   buildRef.current = build;
 
   const send = useCallback(() => {
-    const { parts, next } = changedWidgets(buildRef.current(), sentWidgets.current);
-    if (Object.keys(parts).length === 0) return;
+    const set = buildRef.current();
     const now = Date.now();
+    const routineServersKept = routinesRef.current.every((item) =>
+      serversRef.current.some((server) => server.id === item.serverId),
+    );
+    const routinesOutdated =
+      routineServersKept &&
+      set.routines.status === "ready" &&
+      routinesRef.current.some((item) => item.calendar.routines.length > 0) &&
+      now - routinesLoadedAt.current > ROUTINE_REFRESH_MS;
+    if (routinesOutdated) reloadRoutines.current();
+    const { parts, next } = changedWidgets(set, sentWidgets.current, routinesOutdated ? ["routines"] : []);
+    if (Object.keys(parts).length === 0) return;
     if (!sendWidgets(kit, parts, now)) return;
     sentWidgets.current = next;
     sentAt.current = now;
@@ -290,8 +315,10 @@ function WidgetKitSync({
   useEffect(() => {
     if (locked || !serversReady) return;
     let stopped = false;
+    let loading = false;
     const online = new Set(onlineKey.split(","));
     const load = async () => {
+      loading = true;
       const now = Date.now();
       const range = {
         from: new Date(now - ROUTINE_PAST_MS).toISOString(),
@@ -302,7 +329,7 @@ function WidgetKitSync({
           .filter((server) => online.has(server.id))
           .map(async (server): Promise<ServerRoutines | null> => {
             try {
-              const calendar = await actions.loadRoutineCalendar(range, server.id);
+              const calendar = await actions.loadRoutineCalendar(range, server.id, undefined, ROUTINE_RUNS_PER_ROUTINE);
               const channels = actions.channelStore.get(server.id).channels;
               return {
                 serverId: server.id,
@@ -315,12 +342,19 @@ function WidgetKitSync({
             }
           }),
       );
-      if (!stopped) setRoutines(loaded.filter((item): item is ServerRoutines => item !== null));
+      loading = false;
+      if (stopped) return;
+      routinesLoadedAt.current = now;
+      setRoutines(loaded.filter((item): item is ServerRoutines => item !== null));
+    };
+    reloadRoutines.current = () => {
+      if (!loading) void load();
     };
     void load();
     const timer = setInterval(() => void load(), ROUTINE_REFRESH_MS);
     return () => {
       stopped = true;
+      reloadRoutines.current = () => {};
       clearInterval(timer);
     };
   }, [locked, serversReady, onlineKey, actions]);
