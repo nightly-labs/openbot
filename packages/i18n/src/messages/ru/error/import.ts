@@ -43,6 +43,8 @@ export const messages = {
   "error.import.entryDamaged": "Файл в экспорте повреждён.",
   "error.import.foldersSkipped":
     "Файлы в папках .git и node_modules не импортируются: {number}. Инструмент может создать их снова.",
+  "error.import.transferFoldersLeftOut":
+    "Папки вроде node_modules, .venv и .git не входят в файлы рабочих пространств.",
   "error.import.empty": "Экспорт пуст.",
   "error.import.remoteZipTooLarge":
     "Чтобы импортировать на подключённый сервер, экспорт должен быть файлом .zip размером до 100 МБ.",

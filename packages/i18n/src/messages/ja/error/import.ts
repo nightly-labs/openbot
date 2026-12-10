@@ -44,6 +44,8 @@ export const messages = {
   "error.import.entryDamaged": "エクスポート内のファイルが破損しています。",
   "error.import.foldersSkipped":
     ".git と node_modules フォルダー内の {number} 個のファイルは除外されます。ツールで再作成できます。",
+  "error.import.transferFoldersLeftOut":
+    "node_modules、.venv、.git などのフォルダーはワークスペースのファイルから除外されます。",
   "error.import.empty": "エクスポートが空です。",
   "error.import.remoteZipTooLarge":
     "参加しているサーバーにインポートするには、エクスポートは 100 MB 未満の .zip である必要があります。",

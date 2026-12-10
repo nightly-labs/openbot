@@ -43,6 +43,8 @@ export const messages = {
   "error.import.entryDamaged": "Plik w eksporcie jest uszkodzony.",
   "error.import.foldersSkipped":
     "Pominięto {number} plików z folderów .git i node_modules. Narzędzie może je utworzyć ponownie.",
+  "error.import.transferFoldersLeftOut":
+    "Foldery takie jak node_modules, .venv i .git są pomijane w plikach obszaru roboczego.",
   "error.import.empty": "Eksport jest pusty.",
   "error.import.remoteZipTooLarge":
     "Aby zaimportować na dołączony serwer, eksport musi być plikiem .zip poniżej 100 MB.",

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { lstat, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
@@ -183,6 +184,17 @@ export interface MemberPreferences<Id> {
 const UPLOAD_TTL_MS = 30 * 60_000;
 const SKILL_STAGING = ".openbot/import-skills";
 const WORKSPACE_SKIPPED = [".openbot", ...MANAGED_SKILL_FOLDERS];
+const REBUILDABLE_FOLDERS = new Set([
+  ".git",
+  "node_modules",
+  "__pycache__",
+  ".pytest_cache",
+  ".mypy_cache",
+  ".ruff_cache",
+  ".tox",
+  ".nox",
+]);
+const VIRTUAL_ENVIRONMENT_FOLDERS = new Set([".venv", "venv"]);
 const AVATAR_EXTENSIONS: Record<AvatarImageInput["mimeType"], string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
@@ -325,6 +337,7 @@ export class InstanceTransferService {
   readonly #timezone: () => string;
   readonly #now: () => Date;
   #uploadDirectoryReady: Deferred.Deferred<void, ArchiveOperationError> | null = null;
+  #summaryRead: Deferred.Deferred<InstanceTransferSummary, ArchiveOperationError> | null = null;
   readonly chunks: InstanceTransferChunks;
 
   constructor(private readonly options: InstanceTransferOptions) {
@@ -345,9 +358,33 @@ export class InstanceTransferService {
   readonly summary = Effect.fn("InstanceTransfer.summary")(function* (
     this: InstanceTransferService,
   ): Effect.fn.Return<InstanceTransferSummary, ArchiveOperationError> {
+    let read = this.#summaryRead;
+    if (!read) {
+      const started = Deferred.makeUnsafe<InstanceTransferSummary, ArchiveOperationError>();
+      read = started;
+      this.#summaryRead = started;
+      yield* Effect.forkDetach(
+        this.#readSummary().pipe(
+          Effect.onExit((exit) =>
+            Effect.sync(() => {
+              if (this.#summaryRead === started) this.#summaryRead = null;
+              Deferred.doneUnsafe(started, exit);
+            }),
+          ),
+        ),
+      );
+    }
+    return yield* Deferred.await(read);
+  }).bind(this);
+
+  readonly #readSummary = Effect.fn("InstanceTransfer.readSummary")(function* (
+    this: InstanceTransferService,
+  ): Effect.fn.Return<InstanceTransferSummary, ArchiveOperationError> {
     const agents: InstanceTransferAgent[] = [];
     for (const agent of this.options.agents.listAgents()) {
-      const files = yield* workspaceFiles(agent.workspacePath).pipe(Effect.orElseSucceed(() => []));
+      const { files } = yield* workspaceFiles(agent.workspacePath).pipe(
+        Effect.orElseSucceed(() => ({ files: [], leftOut: false })),
+      );
       const skills = yield* skillFolders(agent.workspacePath).pipe(Effect.orElseSucceed(() => []));
       agents.push({
         id: agent.id,
@@ -394,6 +431,7 @@ export class InstanceTransferService {
     const keys = new Map<string, string>();
     const manifestAgents: TransferAgent[] = [];
     let bytes = 0;
+    let foldersLeftOut = false;
     for (const [index, agent] of agents.entries())
       keys.set(agent.id, isAgentImportKey(agent.id) ? agent.id : `agent-${index + 1}`);
     for (const agent of agents) {
@@ -430,9 +468,10 @@ export class InstanceTransferService {
       let files: string | null = null;
       if (input.includeFiles) {
         const workspace = yield* workspaceFiles(agent.workspacePath);
-        if (workspace.length > 0) {
+        if (workspace.leftOut) foldersLeftOut = true;
+        if (workspace.files.length > 0) {
           files = `${prefix}workspace`;
-          for (const file of workspace) {
+          for (const file of workspace.files) {
             bytes += file.size;
             entries.push({
               name: `${files}/${file.name}`,
@@ -503,6 +542,7 @@ export class InstanceTransferService {
         ...(webhookRoutines.length > 0 ? { webhookRoutines } : {}),
       });
     }
+    if (foldersLeftOut) warnings.push(sourceText("error.import.transferFoldersLeftOut"));
 
     const channels: TransferChannel[] = [];
     const channelKeys = new Map<string, string>();
@@ -1896,9 +1936,22 @@ export class InstanceTransferService {
 
 const workspaceFiles = Effect.fn("InstanceTransfer.workspaceFiles")(function* (
   root: string,
-): Effect.fn.Return<FileEntry[], ArchiveOperationError> {
-  return yield* walk(root, isWorkspaceSkipped);
+): Effect.fn.Return<{ files: FileEntry[]; leftOut: boolean }, ArchiveOperationError> {
+  let leftOut = false;
+  const files = yield* walk(root, (name, path, directory) => {
+    if (isWorkspaceSkipped(name)) return true;
+    if (!directory || !isRebuildableFolder(name.slice(name.lastIndexOf("/") + 1).toLowerCase(), path)) return false;
+    leftOut = true;
+    return true;
+  });
+  return { files, leftOut };
 });
+
+function isRebuildableFolder(folder: string, path: string): boolean {
+  return (
+    REBUILDABLE_FOLDERS.has(folder) || (VIRTUAL_ENVIRONMENT_FOLDERS.has(folder) && existsSync(join(path, "pyvenv.cfg")))
+  );
+}
 
 function isWorkspaceSkipped(name: string): boolean {
   const lower = name.toLowerCase();
@@ -1907,7 +1960,7 @@ function isWorkspaceSkipped(name: string): boolean {
 
 const walk = Effect.fn("InstanceTransfer.walk")(function* (
   root: string,
-  skip: (name: string) => boolean = () => false,
+  skip: (name: string, path: string, directory: boolean) => boolean = () => false,
 ): Effect.fn.Return<FileEntry[], ArchiveOperationError> {
   const files: FileEntry[] = [];
   const pending = [root];
@@ -1921,7 +1974,7 @@ const walk = Effect.fn("InstanceTransfer.walk")(function* (
     for (const entry of listed.success) {
       const path = join(directory, entry.name);
       const name = relative(root, path).split(sep).join("/");
-      if (skip(name) || isUnsafeArchivePath(name)) continue;
+      if (skip(name, path, entry.isDirectory()) || isUnsafeArchivePath(name)) continue;
       if (entry.isDirectory()) pending.push(path);
       else if (entry.isFile()) {
         const info = yield* Effect.result(archiveCall(() => lstat(path)));

@@ -43,6 +43,8 @@ export const messages = {
   "error.import.entryDamaged": "Het bestand is beschadigd in de export.",
   "error.import.foldersSkipped":
     "{number} bestanden in .git- en node_modules-mappen worden weggelaten. Een tool kan ze opnieuw maken.",
+  "error.import.transferFoldersLeftOut":
+    "Mappen zoals node_modules, .venv en .git worden weggelaten uit de werkruimtebestanden.",
   "error.import.empty": "De export is leeg.",
   "error.import.remoteZipTooLarge":
     "Om te importeren in een server waaraan je deelneemt, moet de export een .zip van minder dan 100 MB zijn.",

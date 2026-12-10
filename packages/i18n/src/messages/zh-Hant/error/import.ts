@@ -38,6 +38,7 @@ export const messages = {
   "error.import.zipInvalid": "所選檔案不是有效的 .zip。如果 Grok Bot 仍在儲存，請稍等後重新選擇。",
   "error.import.entryDamaged": "匯出中的該檔案已損壞。",
   "error.import.foldersSkipped": ".git 和 node_modules 資料夾中的 {number} 個檔案不會匯入，工具可以重新生成它們。",
+  "error.import.transferFoldersLeftOut": "node_modules、.venv 和 .git 等資料夾不會包含在工作區檔案中。",
   "error.import.empty": "該匯出為空。",
   "error.import.remoteZipTooLarge": "匯入到已加入的伺服器時，匯出檔案必須是小於 100 MB 的 .zip。",
   "error.import.hostBusy": "伺服器正在讀取其他匯出，請幾分鐘後重試。",

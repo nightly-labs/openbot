@@ -61,6 +61,7 @@ export interface InstanceTransferViewProps {
   exportWarnings: string[];
   exportError: string | null;
   onExport: (options: InstanceExportOptions) => void;
+  onReloadSummary?: (() => void) | undefined;
   historyAvailable?: boolean | undefined;
   fullCopyAvailable?: boolean | undefined;
   onShowExport?: (() => void) | undefined;
@@ -247,7 +248,7 @@ function ExportScreen(props: InstanceTransferViewProps) {
       <Show when={props.exportError}>
         {(error) => <TransferAlert title={t("settings.transfer.export.failed")} description={error()} />}
       </Show>
-      <Show when={props.summary} fallback={<p class="agent-import-lede">{t("settings.transfer.loading")}</p>}>
+      <Show when={props.summary} fallback={<SummaryPending {...props} />}>
         <div class="instance-transfer-meter">
           <div class="instance-transfer-meter-head">
             <RollingPrice value={fileBytes()} format={format.fileSize} class="instance-transfer-meter-total" />
@@ -842,6 +843,22 @@ export function TransferUploadProgress(props: { progress: TransferUploadState })
         {(seconds) => <p class="instance-transfer-upload-status">{timeLeftText(t, seconds())}</p>}
       </Show>
     </div>
+  );
+}
+
+function SummaryPending(props: Pick<InstanceTransferViewProps, "exportError" | "onReloadSummary">) {
+  const { t } = useText();
+  return (
+    <Show
+      when={props.exportError ? props.onReloadSummary : undefined}
+      fallback={<p class="agent-import-lede">{t("settings.transfer.loading")}</p>}
+    >
+      {(reload) => (
+        <Button type="button" size="sm" variant="outline" onClick={() => reload()()}>
+          {t("common.tryAgain")}
+        </Button>
+      )}
+    </Show>
   );
 }
 

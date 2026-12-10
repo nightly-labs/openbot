@@ -40,6 +40,8 @@ export const messages = defineMessages("error.import", {
   "error.import.entryDamaged": "The file is damaged in the export.",
   "error.import.foldersSkipped":
     "{number} files in .git and node_modules folders are left out. A tool can make them again.",
+  "error.import.transferFoldersLeftOut":
+    "Folders such as node_modules, .venv and .git are left out of the workspace files.",
   "error.import.empty": "The export is empty.",
   "error.import.remoteZipTooLarge": "To import into a joined server, the export must be a .zip under 100 MB.",
   "error.import.hostBusy": "The server is reading other exports. Try again in a few minutes.",
