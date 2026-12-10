@@ -48,6 +48,7 @@ import {
 } from "./feedback-daily-counts";
 import { feedbackOwner } from "./feedback-owner";
 import { GitHubInstallationTokens, GitHubInstallationTokensError } from "./github-installation-tokens";
+import { edgeGitHubResponseCache } from "./github-response-cache";
 import { type GoogleAppsCreditsRoute, GoogleAppsCreditsService } from "./google-apps-credits";
 import { createHostedBilling } from "./hosted-billing";
 import { type HostedServerService, HostedServerServiceError } from "./hosted-server-service";
@@ -427,7 +428,12 @@ export function requestGitHubInstallationTokens(): GitHubInstallationTokens {
   if (githubInstallationTokens?.key !== key) {
     githubInstallationTokens = {
       key,
-      service: new GitHubInstallationTokens({ clientId, privateKey, fetch: (input, init) => fetch(input, init) }),
+      service: new GitHubInstallationTokens({
+        clientId,
+        privateKey,
+        fetch: (input, init) => fetch(input, init),
+        responseCache: edgeGitHubResponseCache(),
+      }),
     };
   }
   return githubInstallationTokens.service;
