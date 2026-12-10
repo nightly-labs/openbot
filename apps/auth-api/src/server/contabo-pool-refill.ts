@@ -11,7 +11,7 @@ import { randomToken, sha256 } from "./crypto";
 import type { HostedPoolAlert } from "./hosted-pool-alert";
 import { POOL_SEEN_WITHIN_MS, poolLocations } from "./hosted-server-service";
 
-const CONTABO_POOL_BUFFER = 4;
+const CONTABO_POOL_BUFFER = 3;
 export const CONTABO_SELF_PREPARE_STALE_MS = 45 * 60_000;
 const CONTABO_REFILL_LEASE_MS = 10 * 60_000;
 const POOL_REFERENCE = "pool";
