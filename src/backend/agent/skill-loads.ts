@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { agentProviderDescriptor, isAgentProvider } from "@openbot/contracts/agent-providers";
 import { Effect, Option, Schema } from "effect";
+import { claudeUserConfigDirectory } from "../claude-user-config";
 import { homeSkillRoot } from "../home-skills";
 import { getRecord, getString, isRecord } from "../protocol";
 import { shellCommand } from "./step-labels";
@@ -90,6 +91,6 @@ function skillFileCandidates(load: SkillLoad, place: SkillLoadPlace): string[] {
   return [
     ...(place.workspace ? folders.map((folder) => join(place.workspace ?? "", folder, load.skill, "SKILL.md")) : []),
     join(homeSkillRoot(), load.skill, "SKILL.md"),
-    join(homedir(), ".claude", "skills", load.skill, "SKILL.md"),
+    join(claudeUserConfigDirectory(), "skills", load.skill, "SKILL.md"),
   ];
 }
