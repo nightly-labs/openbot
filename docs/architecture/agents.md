@@ -523,7 +523,10 @@ changed, on this computer and on a joined host.
   steps that `run_workflow` with `only` or "Run step" started, with no run, come in `steps`.
   `run_workflow` with `fromNodeId` and `only: true` runs that one node with the newest answers before
   it (`Workflows.runStep`), and takes no `input`; the call key is the request id, so a repeated call
-  starts no second step. A separate tool would cost more context bytes for each agent. An agent can add `image` nodes:
+  starts no second step. A run from a node reuses no approval and no answer after one
+  (`withoutApprovedAnswers`): each approval before the node asks the person again, so an approval
+  from an earlier run never sends the output of a new run. `only` and "Run step" refuse a node with an
+  approval before it (`readsApproval`). A separate tool would cost more context bytes for each agent. An agent can add `image` nodes:
   `media` must be `image` or `video`, and `model` must be empty, a catalog model (`sunra-` or
   `higgsfield-`), or a `WORKFLOW_MEDIA_MODELS` id that can make that media. The tool refuses any other
   value and names the ids to use. `asset` nodes stay out: they need a file that the person uploads.

@@ -18,6 +18,8 @@ export const messages = {
     "Questa versione di OpenBot non può ancora eseguire passaggi di immagine, file e messaggio.",
   "error.workflow.approvalAlone":
     "Un passaggio di approvazione non può essere eseguito da solo. Esegui il workflow, o eseguilo da questo passaggio.",
+  "error.workflow.afterApproval":
+    "Un passaggio prima di questo richiede l'approvazione di una persona. Esegui il flusso di lavoro, o eseguilo da questo passaggio, per chiedere di nuovo l'approvazione.",
   "error.workflow.interrupted": "OpenBot si è fermato durante questo passaggio. Eseguilo di nuovo.",
   "error.workflow.agentMissing": "Scegli un agente per questo passaggio.",
   "error.workflow.handoffFailed": "OpenBot non è riuscito a inviare questo passaggio al suo agente.",
