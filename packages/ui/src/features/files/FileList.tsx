@@ -13,7 +13,10 @@ import {
   FileNameText,
   FolderOpen,
   Input,
+  LabelTooltip,
+  LabelTooltipTrigger,
   MessageCircle,
+  RadialProgress,
   RefreshCw,
   Search,
   Select,
@@ -31,6 +34,12 @@ import { Dynamic, type JSX } from "@solidjs/web";
 import { createMemo, createSignal, createStore, For, Show } from "solid-js";
 import { fileBadge } from "../conversation/AttachmentCards";
 import { attachmentReferenceBadge, attachmentReferenceTone } from "../conversation/AttachmentReference";
+import {
+  createTransferRate,
+  type FileTransferProgress,
+  TransferTooltip,
+  transferPercent,
+} from "../conversation/FileTransferTooltip";
 import { createRowWindow, ROW_WINDOW_FROM } from "./file-row-window";
 import {
   FILE_SORTS,
@@ -70,6 +79,7 @@ export interface FileListProps {
   rowMenu?: ((file: StoredFileRow) => JSX.Element) | undefined;
   opensFiles?: boolean | undefined;
   pictureUrl?: ((file: StoredFileRow) => string | null) | undefined;
+  transfer?: ((file: StoredFileRow) => FileTransferProgress | undefined) | undefined;
   onPreview: (file: StoredFileRow) => void;
   onAction: (file: StoredFileRow, action: StoredFileAction) => void | Promise<void>;
 }
@@ -118,6 +128,7 @@ export function FileList(props: FileListProps) {
       folderLabel={props.folderLabel}
       rowMenu={props.rowMenu}
       pictureUrl={props.pictureUrl}
+      transfer={props.transfer?.(file)}
       opensFiles={props.opensFiles !== false}
       showConversation={props.showConversation !== false && !props.compact}
       canDelete={props.canDelete === true && file.deletable}
@@ -418,6 +429,7 @@ function FileRow(props: {
   folderLabel: ((file: StoredFileRow) => string | undefined) | undefined;
   rowMenu: ((file: StoredFileRow) => JSX.Element) | undefined;
   pictureUrl: ((file: StoredFileRow) => string | null) | undefined;
+  transfer: FileTransferProgress | undefined;
   opensFiles: boolean;
   showConversation: boolean;
   canDelete: boolean;
@@ -492,6 +504,7 @@ function FileRow(props: {
         </span>
       </Button>
       <FileStatusBadge status={props.file.status} />
+      <Show when={props.transfer}>{(transfer) => <FileRowTransfer transfer={transfer()} />}</Show>
       <Show when={!selecting()}>
         <FileRowMenu
           file={props.file}
@@ -503,6 +516,33 @@ function FileRow(props: {
         </FileRowMenu>
       </Show>
     </li>
+  );
+}
+
+function FileRowTransfer(props: { transfer: FileTransferProgress }) {
+  const { t } = useText();
+  const percent = () => transferPercent(props.transfer) ?? 0;
+  const rate = createTransferRate(() => props.transfer);
+  return (
+    <LabelTooltip
+      class="file-preview-transfer-tooltip"
+      content={
+        <TransferTooltip
+          received={props.transfer.received}
+          total={props.transfer.total}
+          percent={percent()}
+          rate={rate()}
+        />
+      }
+    >
+      <LabelTooltipTrigger
+        as={RadialProgress}
+        class="file-preview-transfer file-row-transfer"
+        value={percent()}
+        tabindex={0}
+        aria-label={t("preview.panel.transfer.title")}
+      />
+    </LabelTooltip>
   );
 }
 

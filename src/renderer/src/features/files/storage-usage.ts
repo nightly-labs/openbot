@@ -1,6 +1,8 @@
 import {
   type ClearableStorageCategory,
   type GetStorageUsageInput,
+  LOCAL_SERVER_ID,
+  type OpenStoredFileInput,
   type ServerSummary,
   STORAGE_CAPABILITY,
   type StorageUsage,
@@ -9,9 +11,10 @@ import { BACKGROUND_PROCESSES_CAPABILITY } from "@openbot/contracts/team-protoco
 import { STORAGE_CHANNEL_CAPABILITY } from "@openbot/contracts/team-protocol/storage-channel-v1";
 import { classifyFailure } from "@openbot/telemetry";
 import type { AgentProfile } from "@openbot/ui/data";
+import type { FileTransferProgress } from "@openbot/ui/features/conversation/FileTransferTooltip";
 import type { StoredFileAction, StoredFileRow } from "@openbot/ui/features/files/files-view";
 import { currentText } from "@openbot/ui/text";
-import { type Accessor, createEffect, createSignal, createStore, untrack } from "solid-js";
+import { type Accessor, createEffect, createSignal, createStore, onCleanup, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { toAgentProfile } from "../../app-message-projection";
 import { serverRoleCanAdminister, serverSupportsCapability } from "../servers/server-capabilities";
@@ -80,6 +83,10 @@ export function clearStorageUsageCache(): void {
   usageCache.clear();
 }
 
+function fileActionKey(serverId: string, fileId: string, action: string): string {
+  return `${JSON.stringify([serverId, fileId])}${action}`;
+}
+
 export interface StorageFileHandlers {
   onShowInChat: (file: StoredFileRow) => void;
 }
@@ -98,6 +105,20 @@ export function createStorageUsage(target: () => StorageTarget | null, calls: ()
     error: null,
   });
   let request = 0;
+  const [transfers, setTransfers] = createStore<Record<string, FileTransferProgress>>({});
+  const runningFileActions = new Map<string, Promise<void>>();
+  const stopTransfers = untrack(() =>
+    calls().onFileTransfer?.((progress) => {
+      if (progress.serverId !== untrack(target)?.serverId) return;
+      setTransfers((draft) => {
+        const entry = draft[progress.attachmentId];
+        if (!entry) return;
+        entry.received = progress.received;
+        entry.total = progress.total;
+      });
+    }),
+  );
+  onCleanup(() => stopTransfers?.());
 
   async function refresh(force = false): Promise<void> {
     const current = target();
@@ -187,8 +208,34 @@ export function createStorageUsage(target: () => StorageTarget | null, calls: ()
     }
     if (action === "retry") return refresh(true);
     if (action === "show-in-chat") return handlers.onShowInChat(file);
+    const key = fileActionKey(current.serverId, file.id, action);
+    const running = runningFileActions.get(key);
+    if (running) return running;
+    const shows = current.serverId !== LOCAL_SERVER_ID && calls().onFileTransfer !== undefined;
+    if (shows && !transfers[file.id])
+      setTransfers((draft) => {
+        draft[file.id] = { received: 0, total: file.size };
+      });
+    const pending = openStoredFile(current.serverId, file, action);
+    runningFileActions.set(key, pending);
     try {
-      await calls().storage.openFile({ fileId: file.id, action, size: file.size }, current.serverId);
+      await pending;
+    } finally {
+      runningFileActions.delete(key);
+      if (shows && !hasRunningFileAction(current.serverId, file.id))
+        setTransfers((draft) => {
+          delete draft[file.id];
+        });
+    }
+  }
+
+  async function openStoredFile(
+    serverId: string,
+    file: StoredFileRow,
+    action: OpenStoredFileInput["action"],
+  ): Promise<void> {
+    try {
+      await calls().storage.openFile({ fileId: file.id, action, size: file.size }, serverId);
     } catch (error) {
       const text = currentText();
       actionToast.error(text.t("files.storage.openFailed", { name: file.name }), {
@@ -198,6 +245,16 @@ export function createStorageUsage(target: () => StorageTarget | null, calls: ()
         report: { operation: "other", source: "action", cause_code: classifyFailure(error) },
       });
     }
+  }
+
+  function hasRunningFileAction(serverId: string, fileId: string): boolean {
+    const prefix = fileActionKey(serverId, fileId, "");
+    for (const key of runningFileActions.keys()) if (key.startsWith(prefix)) return true;
+    return false;
+  }
+
+  function fileTransfer(file: StoredFileRow): FileTransferProgress | undefined {
+    return transfers[file.id];
   }
 
   async function eachFile(
@@ -250,7 +307,7 @@ export function createStorageUsage(target: () => StorageTarget | null, calls: ()
     return state.loaded ? "ready" : "scanning";
   }
 
-  return { state, error, scanState, refresh, clear, fileAction, deleteFiles, saveFiles };
+  return { state, error, scanState, refresh, clear, fileAction, fileTransfer, deleteFiles, saveFiles };
 }
 
 export type StorageUsageResource = ReturnType<typeof createStorageUsage>;
