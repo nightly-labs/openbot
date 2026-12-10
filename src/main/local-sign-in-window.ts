@@ -23,6 +23,7 @@ import {
 import { sessionBrowserUserAgent } from "../backend/browser-identity";
 import {
   browserRequestHeaders,
+  browserSignInCookieFitsSite,
   isAllowedBrowserPermission,
   normalizeBrowserUrl,
   preferredBrowserLanguageCodes,
@@ -144,6 +145,7 @@ export class LocalSignInWindows {
 
   readonly collect = Effect.fn("LocalSignInWindows.collect")(function* (
     this: LocalSignInWindows,
+    wholeSite: boolean,
   ): Effect.fn.Return<BrowserSignInCookie[], LocalSignInFailed> {
     const pending = this.#pending;
     if (!pending) return [];
@@ -153,8 +155,12 @@ export class LocalSignInWindows {
       try: () => pending.session.cookies.get({}),
       catch: () => new LocalSignInFailed({ cause: new Error(sourceText("error.backend.browserSignInReadFailed")) }),
     });
+    const fitsHost = (cookie: Cookie) => browserSignInCookieFitsHost(cookie.domain ?? "", pending.host);
     return cookies
-      .filter((cookie) => browserSignInCookieFitsHost(cookie.domain ?? "", pending.host))
+      .filter(
+        (cookie) => fitsHost(cookie) || (wholeSite && browserSignInCookieFitsSite(cookie.domain ?? "", pending.host)),
+      )
+      .sort((first, second) => Number(fitsHost(second)) - Number(fitsHost(first)))
       .flatMap((cookie) => signInCookie(cookie) ?? [])
       .slice(0, COOKIE_LIMIT);
   });

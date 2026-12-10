@@ -1108,6 +1108,18 @@ keeps the other pairs of that origin, and loads the tab again when it set a cook
 desktop uses this route when the server advertises the capability, and `browser-sign-in` with
 cookies only for an older server. The host never sends the values back or records them.
 
+`browser-sign-in-site-v1` (protocol 10) adds `POST /v1/browser/sign-in/site` with the same body and
+answer as `browser-sign-in-storage-v1`. Some sites keep the session on another subdomain than the
+sign-in page, for example `manager.line.biz` and `chat.line.biz` with host-only cookies after a sign-in
+on `account.line.biz` (#27903). With this capability the desktop also sends the cookies of the other
+subdomains of the tab's registrable domain (`browserSignInCookieFitsSite` in
+`src/backend/browser-policy.ts`: `tldts` `getDomain` with private suffixes kept apart; an IP address or
+a host with no registrable domain keeps the host scope). Cookies of the tab's host come first in the
+150-cookie limit. The host applies the same check against the tab's host and refuses cookies of other
+sites. The page storage keeps the exact origin, as above. The sign-in window, the takeover card and the
+message after Done name the registrable domain. A sign-in that passes through another registrable
+domain (for example `access.line.me`) still sends only the cookies of the tab's site.
+
 `browser-http-sign-in` (protocol 10) is for a site that asks for its sign-in in its own prompt (HTTP
 Basic or Digest), not in a page field (#8462). Before it, Electron cancelled such a prompt, and the
 tab and the takeover showed only the empty 401 page. The host records a prompt only for a page load

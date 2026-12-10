@@ -29,6 +29,10 @@ import {
   decodeBrowserPermissionsSnapshot,
 } from "@openbot/contracts/team-protocol/browser-permissions-v1";
 import {
+  BROWSER_SIGN_IN_SITE_CAPABILITY,
+  BROWSER_SIGN_IN_SITE_ROUTES,
+} from "@openbot/contracts/team-protocol/browser-sign-in-site-v1";
+import {
   BROWSER_SIGN_IN_STORAGE_CAPABILITY,
   BROWSER_SIGN_IN_STORAGE_ROUTES,
   decodeBrowserSignInStorageResult,
@@ -445,15 +449,17 @@ export function browserIpcHandlers({
           await runCauseEffect(localSignIn.discard());
           return null;
         }
-        const cookies = await runCauseEffect(localSignIn.collect());
-        const withStorage = remoteServers.supportsCapability(target.serverId, BROWSER_SIGN_IN_STORAGE_CAPABILITY);
+        const wholeSite = remoteServers.supportsCapability(target.serverId, BROWSER_SIGN_IN_SITE_CAPABILITY);
+        const cookies = await runCauseEffect(localSignIn.collect(wholeSite));
+        const withStorage =
+          wholeSite || remoteServers.supportsCapability(target.serverId, BROWSER_SIGN_IN_STORAGE_CAPABILITY);
         const storage = withStorage ? await runCauseEffect(localSignIn.collectStorage()) : null;
         if (cookies.length === 0 && !storage?.entries.length) return { cookies: 0, signedIn: false };
         const set = withStorage
           ? await runCauseEffect(
               remoteServers.request(
                 target.serverId,
-                BROWSER_SIGN_IN_STORAGE_ROUTES.import,
+                wholeSite ? BROWSER_SIGN_IN_SITE_ROUTES.import : BROWSER_SIGN_IN_STORAGE_ROUTES.import,
                 decodeBrowserSignInStorageResult,
                 { method: "POST", body: { tabId: target.tabId, cookies, storage } },
               ),
