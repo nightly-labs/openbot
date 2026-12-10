@@ -1524,7 +1524,11 @@ has no `127.0.0.1` callback and no device code (`localCodeSignIn: null`). A clie
 gives the page and opens no browser, and its `complete` polls Mistral until the user finishes there.
 That is the code sign-in of a joined server (`acp-delegated` in `provider-drivers.ts`): the host gives
 the page as a `link` on the released providers-v8 `codeLoginStart`, and a client offers it only on a
-host with `mistral-code-sign-in-v1`. The
+host with `mistral-code-sign-in-v1`. Vibe 3.2.2 signs in with OIDC. On a host with a display (a
+server runs OpenBot on Xvfb), its automatic choice gives a page that returns to
+`http://127.0.0.1:8766/callback` on the host, which the user's device cannot open (#28165). So this
+sign-in sets `VIBE_CLI_OIDC_FLOW=device`: the page is Mistral's device page with the code filled in.
+Vibe 3.2.1 and earlier do not read the variable. The
 sign-in saves an API key in the system keychain (`ai.mistral.vibe`, `MISTRAL_API_KEY`), or in
 `$VIBE_HOME/.env` when there is no keychain, and can write the provider and console address to
 `config.toml`. `MISTRAL_API_KEY` in OpenBot's environment also signs in. A signed-out process answers
