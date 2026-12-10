@@ -28,6 +28,13 @@ const TAB_NOT_ANSWERING =
 const OTHER_EXTENSION_REFUSAL = /Cannot access a chrome-extension:\/\/ URL of different extension/iu;
 const OTHER_EXTENSION_BLOCKS =
   'Another Chrome extension shows its own part inside this page, so Chrome does not let OpenBot read or use the page. Do not try again now. Tell the person: in Chrome, click the Extensions button (the puzzle piece) next to the address bar, and turn off the other extensions for this site one at a time, or set their site access to "When you click the extension". Password managers and writing helpers often do this. Then reload the page. Try again only after the person says that it is done.';
+const LOST_DEBUGGER = /Debugger is not attached|Detached while handling command/iu;
+const DETACHED =
+  "OpenBot lost access to this tab while this action ran. The action may have happened: read the page before you try again.";
+const DETACHED_BY_PERSON =
+  "The person closed the Chrome bar that shows that OpenBot uses this tab, so Chrome stopped OpenBot's access to the tab while this action ran. The action may have happened: read the page before you try again. Do not try again now. Ask the person if you can continue in this tab.";
+const DETACHED_BY_CHROME =
+  'Chrome stopped OpenBot\'s access to this tab while this action ran. The action may have happened: read the page before you try again. Usually another Chrome extension caused this: it shows its own part inside the page when the pointer moves or a field gets focus, for example a password manager or a writing helper menu. If the next try fails again, do not try again. Tell the person: in Chrome, click the Extensions button (the puzzle piece) next to the address bar, and turn off the other extensions for this site one at a time, or set their site access to "When you click the extension". Then reload the page. Try again only after the person says that it is done.';
 const SNAPSHOT_TEXT = 40_000;
 const SNAPSHOT_ELEMENTS = 400;
 const FRAME_WAIT_MS = 5_000;
@@ -87,6 +94,7 @@ let groupTab: (tabId: number) => Promise<void> = async () => undefined;
 const revisions = new Map<number, number>();
 const frameSessions = new Map<number, Set<string>>();
 const frameRefs = new Map<number, Map<string, Frame>>();
+const detachReasons = new Map<number, string>();
 
 export const isWebUrl = (url: string | undefined): url is string => Boolean(url && /^https?:\/\//iu.test(url));
 
@@ -107,12 +115,15 @@ function clientTab(tab: chrome.tabs.Tab): ClientTab | null {
 }
 
 export function installExecutor(): void {
-  chrome.debugger.onDetach.addListener((source) => {
-    if (source.tabId !== undefined) forget(source.tabId);
+  chrome.debugger.onDetach.addListener((source, reason) => {
+    if (source.tabId === undefined) return;
+    forget(source.tabId);
+    detachReasons.set(source.tabId, reason);
   });
   chrome.tabs.onRemoved.addListener((tabId) => {
     forget(tabId);
     revisions.delete(tabId);
+    detachReasons.delete(tabId);
   });
   chrome.debugger.onEvent.addListener((source, method, params) => {
     const { tabId } = source;
@@ -214,6 +225,8 @@ class FrameNotAnswering extends BrowserCommandError {}
 
 class OtherExtensionBlocks extends BrowserCommandError {}
 
+class DebuggerLost extends BrowserCommandError {}
+
 class DialogBlocks extends BrowserCommandError {
   constructor(readonly dialog: OpenDialog) {
     super("failed", "A page dialog blocks the tab.");
@@ -227,7 +240,18 @@ function refusalOrFailure(error: unknown, prefix: string): BrowserCommandError {
 }
 
 const endsCommand = (error: unknown) =>
-  error instanceof TabNotAnswering || error instanceof OtherExtensionBlocks || error instanceof DialogBlocks;
+  error instanceof TabNotAnswering ||
+  error instanceof OtherExtensionBlocks ||
+  error instanceof DialogBlocks ||
+  error instanceof DebuggerLost;
+
+async function lostDebugger(tabId: number): Promise<BrowserCommandError> {
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (!tab) return new DebuggerLost("not-found", "The tab closed.");
+  const reason = detachReasons.get(tabId);
+  if (reason === undefined) return new DebuggerLost("failed", DETACHED);
+  return new DebuggerLost("failed", reason === "canceled_by_user" ? DETACHED_BY_PERSON : DETACHED_BY_CHROME);
+}
 
 const waitFor = (session: string | undefined) => (session ? FRAME_WAIT_MS : SEND_WAIT_MS);
 
@@ -268,6 +292,7 @@ async function send(
     answer = await Promise.race([chrome.debugger.sendCommand(target, method, params), silent]);
   } catch (error) {
     if (error instanceof DialogBlocks) throw error;
+    if (LOST_DEBUGGER.test(errorText(error))) throw await lostDebugger(tabId);
     if (!(error instanceof TabNotAnswering)) throw refusalOrFailure(error, `${method} failed: `);
     if (sessionId) throw new FrameNotAnswering("failed", `${method} failed: the frame did not answer.`);
     await letGo(tabId);
@@ -286,6 +311,7 @@ async function attach(tabId: number): Promise<Attached> {
     await chrome.debugger.attach({ tabId }, "1.3").catch((error: unknown) => {
       throw refusalOrFailure(error, "Chrome could not attach to the tab: ");
     });
+    detachReasons.delete(tabId);
     entry = { idle: undefined, takesInput: false };
     attached.set(tabId, entry);
     await send(tabId, "Page.enable");
