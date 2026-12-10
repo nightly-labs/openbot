@@ -3,6 +3,7 @@ import { chatVisualReply } from "@openbot/contracts/chat-visual";
 import {
   isNarrationItemId,
   isProgressBubbleItemId,
+  liftsVisualBlock,
   narrationKey,
   showsNarration,
 } from "@openbot/contracts/conversation-narration";
@@ -325,6 +326,23 @@ function shownProgressUpdate(
   );
 }
 
+function shownVisualUpdate(message: ConversationMessage, shown: Set<string>): boolean {
+  const item = { id: message.id, text: message.text, streaming: message.status === "streaming" };
+  return liftsVisualBlock(item, shown) && showsNarration(message.text, shown);
+}
+
+function shownUpdate(
+  message: ConversationMessage,
+  progressUpdates: ProgressUpdates | undefined,
+  provider: AgentProviderRef | undefined,
+  shown: Set<string>,
+): boolean {
+  return (
+    (progressUpdates !== undefined && shownProgressUpdate(message, provider, shown)) ||
+    shownVisualUpdate(message, shown)
+  );
+}
+
 function turnShownNotes(messages: Iterable<ConversationMessage>): (turnKey: string) => Set<string> {
   const byTurn = new Map<string, Set<string>>();
   for (const message of messages) {
@@ -618,6 +636,17 @@ function projectNotice(message: ConversationMessage): ChatMessage | "hidden" | n
 
 const PLAN_HEADING_LIMIT = 80;
 
+function startedUserTurn(message: ConversationMessage): boolean {
+  const status = message.delivery?.status;
+  return message.author === "user" && status !== "queued" && status !== "cancelled";
+}
+
+function planTurnAgent(message: ConversationMessage): string | null {
+  if (message.exchange || message.routine) return null;
+  if (message.author === "assistant") return message.senderAgentId ?? "";
+  return startedUserTurn(message) ? "" : null;
+}
+
 function projectPlan(message: ConversationMessage, replaced: boolean): ChatMessage | null {
   if (message.author !== "assistant" || message.itemType !== CONVERSATION_PLAN_ITEM_TYPE) return null;
   const streaming = message.status === "streaming";
@@ -713,14 +742,13 @@ export function projectChatMessages(
   const latestRuns = latestRoutineRunMessages(sorted);
   const latestSites = latestHostedSiteMessages(sorted);
   const quietAnswers = quietAnswersByRun(sorted);
-  const answered = progressUpdates ? answerTimes(sorted) : undefined;
+  const answered = answerTimes(sorted);
   const shownNotes = turnShownNotes(sorted);
   const replacedIds = replacedConversationPlans(
     sorted.map((message) => ({
       id: message.id,
       turnId: message.turnId,
-      agent:
-        message.author === "assistant" && !message.exchange && !message.routine ? (message.senderAgentId ?? "") : null,
+      agent: planTurnAgent(message),
       plan: message.itemType === CONVERSATION_PLAN_ITEM_TYPE,
     })),
   );
@@ -840,10 +868,8 @@ export function projectChatMessages(
         result.push(thinking);
       }
       const update =
-        progressUpdates && answered
-          ? beforeAnswer(message, answered) &&
-            shownProgressUpdate(message, progressUpdates.provider(undefined), shownNotes(key))
-          : false;
+        beforeAnswer(message, answered) &&
+        shownUpdate(message, progressUpdates, progressUpdates?.provider(undefined), shownNotes(key));
       thinking.steps.push({
         id: message.id,
         text: message.text,
@@ -1118,11 +1144,20 @@ export interface RoutineRunGroup {
   runs: RoutineMarker[];
 }
 
-export type ChatMarkerGroup = ExchangeGroup | RoutineRunGroup;
+export type ActivityItem = RoutineMarker | RoutineRunGroup | ExchangeMarker | ExchangeGroup;
+
+export interface ActivityGroup {
+  id: string;
+  kind: "activity-group";
+  items: ActivityItem[];
+}
+
+export type ChatMarkerGroup = ExchangeGroup | RoutineRunGroup | ActivityGroup;
 
 type ChatRow = ChatMessage | ChatMarkerGroup;
 
 function rowMarkers(row: ChatRow): readonly { id: string }[] {
+  if (row.kind === "activity-group") return row.items.flatMap(rowMarkers);
   return row.kind === "exchange-group" ? row.exchanges : row.kind === "routine-run-group" ? row.runs : [row];
 }
 
@@ -1135,10 +1170,10 @@ export interface RoutineRunGroupStops {
   branchRowId?: string | null;
 }
 
-export function groupRoutineRunMarkers<T extends ChatRow>(
-  rows: readonly T[],
-  { unreadMessageIds = null, focusMessageId = null, branchRowId = null }: RoutineRunGroupStops = {},
-): (T | RoutineRunGroup)[] {
+function groupStarts(
+  rows: readonly ChatRow[],
+  { unreadMessageIds = null, focusMessageId = null, branchRowId = null }: RoutineRunGroupStops,
+): Set<number> {
   const starts = new Set<number>();
   if (unreadMessageIds) starts.add(firstChatRowOf(rows, unreadMessageIds));
   if (focusMessageId) {
@@ -1149,6 +1184,14 @@ export function groupRoutineRunMarkers<T extends ChatRow>(
     const branch = chatRowHolding(rows, branchRowId);
     if (branch >= 0) starts.add(branch + 1);
   }
+  return starts;
+}
+
+export function groupRoutineRunMarkers<T extends ChatRow>(
+  rows: readonly T[],
+  stops: RoutineRunGroupStops = {},
+): (T | RoutineRunGroup)[] {
+  const starts = groupStarts(rows, stops);
   const result: (T | RoutineRunGroup)[] = [];
   const markerIds = new Set(rows.flatMap((row) => (row.kind === "routine" ? [row.id] : [])));
   const usedIds = new Set<string>();
@@ -1214,6 +1257,93 @@ function routineRunGroup(id: string, first: RoutineMarker, runs: RoutineMarker[]
   return group;
 }
 
+const ACTIVITY_GROUP_MIN_ROWS = 3;
+const ROUTINE_RUN_EVENTS: ReadonlySet<RoutineMarkerEvent> = new Set([
+  "succeeded",
+  "failed",
+  "interrupted",
+  "cancelled",
+]);
+const activityGroups = new WeakMap<ActivityItem, ActivityGroup>();
+const activityRowIds = new Map<string, string>();
+
+export function groupActivityRows<T extends ChatRow>(
+  rows: readonly T[],
+  stops: RoutineRunGroupStops = {},
+): (T | ActivityGroup)[] {
+  const starts = groupStarts(rows, stops);
+  const result: (T | ActivityGroup)[] = [];
+  const rowIds = new Set(rows.map((row) => row.id));
+  const usedIds = new Set<string>();
+  let run: (T & ActivityItem)[] = [];
+  const closeRun = () => {
+    const [first] = run;
+    if (first && run.length >= ACTIVITY_GROUP_MIN_ROWS) {
+      const id = activityRowId(first, run, rowIds, usedIds);
+      usedIds.add(id);
+      for (const marker of run.flatMap(rowMarkers)) activityRowIds.set(marker.id, id);
+      result.push(activityGroup(id, first, run));
+    } else result.push(...run);
+    run = [];
+  };
+  rows.forEach((row, index) => {
+    if (!activityItem(row)) {
+      closeRun();
+      result.push(row);
+      return;
+    }
+    if (starts.has(index)) closeRun();
+    run.push(row);
+  });
+  closeRun();
+  return result;
+}
+
+function activityItem<T extends ChatRow>(row: T): row is T & ActivityItem {
+  if (row.kind === "routine") return ROUTINE_RUN_EVENTS.has(row.event);
+  if (row.kind === "routine-run-group") return row.runs.every((run) => ROUTINE_RUN_EVENTS.has(run.event));
+  return row.kind === "exchange-group" || groupableExchange(row);
+}
+
+function activityRowId(
+  first: ActivityItem,
+  items: readonly ActivityItem[],
+  rowIds: ReadonlySet<string>,
+  usedIds: ReadonlySet<string>,
+): string {
+  for (const marker of items.flatMap(rowMarkers)) {
+    const id = activityRowIds.get(marker.id);
+    if (id === undefined || usedIds.has(id)) continue;
+    if (!rowIds.has(id) || items.some((item) => item.id === id)) return id;
+  }
+  return first.id;
+}
+
+function activityGroup(id: string, first: ActivityItem, items: ActivityItem[]): ActivityGroup {
+  const cached = activityGroups.get(first);
+  if (
+    cached?.id === id &&
+    cached.items.length === items.length &&
+    cached.items.every((item, index) => item === items[index])
+  )
+    return cached;
+  const group: ActivityGroup = { id, kind: "activity-group", items };
+  activityGroups.set(first, group);
+  return group;
+}
+
+export function activityRuns(group: ActivityGroup): RoutineMarker[] {
+  return group.items.flatMap((item) =>
+    item.kind === "routine" ? [item] : item.kind === "routine-run-group" ? item.runs : [],
+  );
+}
+
+export function activityExchanges(group: ActivityGroup): ExchangeMarker[] {
+  return group.items.flatMap((item) =>
+    item.kind === "exchange" ? [item] : item.kind === "exchange-group" ? item.exchanges : [],
+  );
+}
+
 export function chatRowIndex(rows: readonly ChatRow[], messageId: string): number {
   const ids = new Set([messageId, `exchange:${messageId}`, `routine:${messageId}`, `context-reset:${messageId}`]);
   return rows.findIndex((row) => rowMarkers(row).some((marker) => ids.has(marker.id)));
@@ -1231,7 +1361,7 @@ export function firstChatRowOf(rows: readonly ChatRow[], messageIds: ReadonlySet
   );
 }
 
-function groupableExchange<T extends ChatMessage>(message: T): message is T & ExchangeMarker {
+function groupableExchange<T extends ChatRow>(message: T): message is T & ExchangeMarker {
   return message.kind === "exchange" && !message.standalone;
 }
 
@@ -1453,7 +1583,7 @@ export function projectChannelMessages(
   progressUpdates?: ProgressUpdates,
 ): ChatMessage[] {
   const latestRuns = latestRoutineRunMessages(messages.map((entry) => entry.message));
-  const answered = progressUpdates ? answerTimes(messages.map((entry) => entry.message)) : undefined;
+  const answered = answerTimes(messages.map((entry) => entry.message));
   const shownNotes = turnShownNotes(messages.map((entry) => entry.message));
   const replacedIds = replacedConversationPlans(
     messages.map((entry) => ({
@@ -1464,13 +1594,13 @@ export function projectChannelMessages(
     })),
   );
   const showsUpdate = (entry: ChannelMessage) =>
-    Boolean(progressUpdates && answered) &&
     entry.author.kind === "agent" &&
     !entry.superseded &&
     entry.message.itemType === "commentary" &&
-    (!answered || beforeAnswer(entry.message, answered)) &&
-    shownProgressUpdate(
+    beforeAnswer(entry.message, answered) &&
+    shownUpdate(
       entry.message,
+      progressUpdates,
       progressUpdates?.provider(entry.author.id),
       shownNotes(entry.message.turnId ?? entry.message.id),
     );

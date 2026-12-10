@@ -635,3 +635,29 @@
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
+
+.server-custom-behavior {
+  display: grid;
+}
+
+.settings-modal-card .server-custom-behavior > .ui-switch-field {
+  min-height: calc(var(--openbot-space-8) + var(--openbot-space-4));
+  justify-content: space-between;
+  gap: var(--openbot-space-6);
+  padding: calc(var(--openbot-space-2) + var(--openbot-space-0-5)) var(--openbot-space-4);
+}
+
+.server-custom-behavior-fields {
+  display: grid;
+  gap: var(--openbot-space-4);
+  padding: var(--openbot-space-1) var(--openbot-space-4) var(--openbot-space-4);
+}
+
+.server-custom-behavior-fields > .settings-field {
+  margin: 0;
+}
+
+.server-custom-behavior-fields > .settings-field > span {
+  margin-inline: 0;
+  font-size: var(--openbot-text-sm);
+}

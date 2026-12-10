@@ -413,6 +413,15 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.planCard.label": "Show the plan before long tasks",
   "mobile.agent.planCard.footer":
     "Before a long task, the agent shows its plan. It starts after 10 s, or when you press Start.",
+  "mobile.agent.memorySource.title": "Memory",
+  "mobile.agent.memorySource.openbot": "OpenBot",
+  "mobile.agent.memorySource.off": "Off",
+  "mobile.agent.memorySource.account": "{name} account",
+  "mobile.agent.memorySource.signedIn": "Signed in",
+  "mobile.agent.memorySource.signIn": "Sign in",
+  "mobile.agent.memorySource.signInTitle": "Sign in to {name} for {agent}",
+  "mobile.agent.memorySource.signInDescription":
+    "{agent} saves and finds its memories in your {name} account. Each agent uses its own sign-in. Memories that OpenBot saved stay.",
   "mobile.agent.builtinMemory.label": "OpenBot memory",
   "mobile.agent.builtinMemory.footer":
     "The agent saves and reads its own memories. Turn off to use only a memory app, such as Mem0. Saved memories stay.",
@@ -426,7 +435,7 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.voice.title": "Voice conversation",
   "mobile.agent.voice.default": "Default",
   "mobile.agent.voice.footer":
-    "Everyone who has a voice conversation with {name} hears this voice. With Default, each person hears the GPT Live Voice that they chose in their own settings.",
+    "Everyone who has a voice conversation with {name} hears this voice. With Default, each person hears the GPT Live Voice that they chose in their own settings. Changes apply to the next voice conversation.",
   "mobile.agent.voice.footerReadOnly":
     "Everyone who has a voice conversation with {name} hears this voice. With Default, each person hears the GPT Live Voice that they chose in their own settings. Only a person who can manage {name} can change it.",
   "mobile.agent.voice.loadFailed": "Could not load the voice.",

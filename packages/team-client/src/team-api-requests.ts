@@ -105,6 +105,7 @@ import { AGENT_THREAD_FILES_ROUTES } from "@openbot/contracts/team-protocol/agen
 import { AGENT_THREAD_PAGES_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-pages-v1";
 import { AGENT_THREAD_READS_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-reads-v1";
 import { AGENT_THREAD_REPLIES_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-replies-v1";
+import { AGENT_THREAD_UNREAD_ROUTE } from "@openbot/contracts/team-protocol/agent-thread-unread-v1";
 import { AGENT_THREADS_ROUTES } from "@openbot/contracts/team-protocol/agent-threads-v1";
 import {
   ATTENTION_QUEUE_ROUTES,
@@ -479,6 +480,32 @@ export const listAgentThreadReads = Effect.fn("TeamClient.listAgentThreadReads")
 ): Effect.fn.Return<AgentTaskReadState[], TeamRequestError> {
   const answer = yield* teamCall(() => request("POST", AGENT_THREAD_READS_ROUTES.list, decodeThreadReads, { agentId }));
   return answer.reads;
+});
+
+export interface AgentThreadUnread {
+  agentId: string;
+  reads: AgentTaskReadState[];
+}
+
+const decodeThreadUnread = guardedDecoder(
+  (value: unknown): value is { agents: AgentThreadUnread[] } =>
+    isDynamicRecord(value) &&
+    Array.isArray(value.agents) &&
+    value.agents.every(
+      (entry: unknown) =>
+        isDynamicRecord(entry) &&
+        isString(entry.agentId) &&
+        Array.isArray(entry.reads) &&
+        entry.reads.every(isAgentTaskReadState),
+    ),
+  "thread unread states",
+);
+
+export const listAgentThreadUnread = Effect.fn("TeamClient.listAgentThreadUnread")(function* (
+  request: TeamApiRequest,
+): Effect.fn.Return<AgentThreadUnread[], TeamRequestError> {
+  const answer = yield* teamCall(() => request("POST", AGENT_THREAD_UNREAD_ROUTE, decodeThreadUnread, {}));
+  return answer.agents;
 });
 
 export const markAgentThreadRead = Effect.fn("TeamClient.markAgentThreadRead")(function* (

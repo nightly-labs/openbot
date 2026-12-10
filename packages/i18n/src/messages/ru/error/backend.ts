@@ -127,6 +127,8 @@ export const messages = {
     "Этот запрос превышает лимит контекста маршрутизации. Выберите участника или отправьте запрос короче.",
   "error.backend.channelTaskMemberRequired": "Выберите участника для этой задачи.",
   "error.backend.channelTaskStopped": "Остановлено. Продолжите или переназначьте эту задачу.",
+  "error.backend.channelSteerUnconfirmed":
+    "Агент не подтвердил, что получил ваше новое сообщение. Проверьте его последний ответ, затем продолжите или переназначьте эту задачу.",
   "error.backend.channelRoutingUnreadable": "Ведущий не смог распределить это сообщение. Назначьте его участнику.",
   "error.backend.channelRoutingFailed": "Не удалось выполнить маршрутизацию. Выберите участника или повторите попытку.",
   "error.backend.channelLeadTimedOut": "Ведущий канала не ответил вовремя. Выберите участника или повторите попытку.",
@@ -311,6 +313,12 @@ export const messages = {
     "Сервер отклонил аккаунт, с которым вы вошли. Проверьте, что у этого аккаунта есть доступ к сервису. Чтобы использовать другой аккаунт, выйдите и войдите снова.",
   "error.backend.mcpSignInClientRefused":
     "Сервер входа не принял OpenBot при завершении входа. Войдите снова: OpenBot заново зарегистрируется на сервере.",
+  "error.backend.googleSignInNeedsAccount":
+    "Сначала войдите в учётную запись OpenBot. Она нужна OpenBot, чтобы завершить вход в Google.",
+  "error.backend.googleSignInUnavailable": "OpenBot не удалось завершить вход в Google. Повторите попытку позже.",
+  "error.backend.googleMcpDailyLimit":
+    "{service} достиг сегодняшнего лимита OpenBot для этого аккаунта Google. Сервис снова заработает завтра.",
+  "error.backend.googleMcpLimited": "Google временно ограничил использование {service}. Повторите попытку позже.",
   "error.backend.mcpSignInAppRefused":
     "Сервер входа не принял приложение входа этого сервера. Проверьте ID клиента и секрет клиента приложения входа, затем войдите снова.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -353,6 +361,8 @@ export const messages = {
     "OpenBot не может запустить MCP-сервер {name}, потому что его программа не установлена на компьютере, где работает OpenBot. Установите на этот компьютер приложение, которое даёт {name}, или выключите {name} в разделе Каталог, Приложения.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} не может использовать MCP-сервер {name}, потому что у его инструмента {tool} формат входных данных, который {provider} не поддерживает. Агенты {provider} работают без {name}. Агенты с другими провайдерами могут по-прежнему его использовать.",
+  "error.backend.mcpServerToolCheckPending":
+    "Агенты {provider} не используют MCP-сервер {name} в этом чате, потому что {name} не отправил список инструментов вовремя. Следующие чаты смогут использовать {name}, когда OpenBot проверит его инструменты.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} перестал ждать до запуска сервера, поэтому его агенты не получают инструменты этого сервера.",
   "error.backend.mcpServerStoppedDuringCall": "MCP-сервер остановился, не ответив на этот вызов.",
@@ -567,4 +577,15 @@ export const messages = {
   "error.backend.taskRemoteUnsupported": "Задачи доступны только для агентов на этом компьютере.",
   "error.backend.taskMessageFailed": "OpenBot не удалось отправить сообщение задаче. Повторите попытку позже.",
   "error.backend.taskStartFailed": "OpenBot не удалось запустить задачу. Выполните работу в этом ходе.",
+  "error.backend.uiBlockActionRunning": "OpenBot ещё выполняет это действие. Дождитесь окончания.",
+  "error.backend.gmailDraftChanged":
+    "Черновик изменился после того, как OpenBot его показал, поэтому он не отправлен. Попросите агента показать его снова.",
+  "error.backend.gmailSendFailed": "Gmail не отправил черновик: {reason}",
+  "error.backend.memorySourceSignedOut":
+    "Для этого агента не выполнен вход в {name}. Попросите пользователя снова войти в ваших настройках.",
+  "error.backend.webhookDomainInvalid": "Введите имя домена, например hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot не удалось подключиться к https://{domain}. Проверьте DNS-запись и сертификат TLS, затем повторите попытку.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} не отправляет запросы вебхуков без изменений на hooks.openbot.run. Проверьте прокси, затем повторите попытку.",
 } as const satisfies PartialTranslation<typeof source>;

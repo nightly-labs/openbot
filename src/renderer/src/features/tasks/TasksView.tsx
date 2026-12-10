@@ -55,7 +55,7 @@ import { usePlatform } from "../../platform";
 import { readAgentSelection, writeAgentSelection } from "../agents/agent-selection";
 import { rowAttachments } from "../conversation/composer-draft";
 import { latestVisibleAgentMessageId } from "../conversation/conversation-read-state";
-import { naturalThreadRows } from "../conversation/narration-rows";
+import { classicThreadRows, naturalThreadRows } from "../conversation/narration-rows";
 import { importPastedFiles, type PastePreview, pastePreviewTracker } from "../conversation/stores/composer-actions";
 import { createThreadQuestionCard } from "../conversation/ThreadQuestionCard";
 import { createTurnSteps } from "../conversation/turn-steps";
@@ -730,7 +730,7 @@ export function TasksView(props: TasksViewProps) {
     const shownMessages = createMemo(() =>
       props.responseStyle === "natural"
         ? naturalThreadRows(messages, (owner() ?? props.agents[0])?.provider, streamHeld)
-        : messages,
+        : classicThreadRows(messages, (owner() ?? props.agents[0])?.provider),
     );
     const questionCard = createThreadQuestionCard({
       agents: () => props.agents,

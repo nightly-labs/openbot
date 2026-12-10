@@ -372,6 +372,10 @@ export const messages = {
   "server.settings.experimentalEmail": "Почта",
   "server.settings.experimentalEmailDescription":
     "Показывать страницу «Почта» всем участникам и проверять ящики на новые письма. При выключении учётные записи сохраняются.",
+  "server.settings.experimentalEmailDefault": "Почтовый ящик по умолчанию",
+  "server.settings.experimentalEmailDefaultDescription":
+    "Страница почты открывается на этом ящике. Приложения прошлых версий показывают только этот ящик.",
+  "server.settings.experimentalMailboxEmpty": "Сначала подключите почтовый ящик.",
   "server.settings.agentDefaultsTitle": "Настройки агентов по умолчанию",
   "server.settings.threadsCard": "Ветки и часовой пояс",
   "server.settings.creditsCard": "Кредиты",
@@ -434,6 +438,7 @@ export const messages = {
   "server.settings.signalHomePlaceSydney": "Сидней",
   "server.settings.signalHomePlaceSingapore": "Сингапур",
   "server.settings.signalHomePlaceTokyo": "Токио",
+  "server.settings.signalHomePlaceSaoPaulo": "Сан-Паулу",
   "server.settings.voiceModel.section": "Распознавание речи",
   "server.settings.voiceModel.description":
     "Агенты на этом сервере используют эту модель, чтобы расшифровывать звук видео без субтитров.",
@@ -796,6 +801,17 @@ export const messages = {
     "Естественный: агенты присылают короткие обновления во время работы, и чат их показывает. Классический: агенты отвечают один раз, когда закончат.",
   "server.settings.responseStyleNatural": "Естественный",
   "server.settings.responseStyleClassic": "Классический",
+  "server.settings.customBehavior": "Своё поведение",
+  "server.settings.customBehaviorDescription":
+    "Расскажите каждому агенту о себе и о том, как себя вести. Агенты используют эти тексты и в чатах каждого участника этого сервера.",
+  "server.settings.aboutUser": "Обо мне",
+  "server.settings.aboutUserResize": "Изменить размер поля «Обо мне»",
+  "server.settings.aboutUserPlaceholder": "Ваше имя, ваша работа и то, что агентам нужно знать о вас.",
+  "server.settings.sharedRules": "Правила для всех агентов",
+  "server.settings.sharedRulesResize": "Изменить размер правил",
+  "server.settings.sharedRulesPlaceholder":
+    "Например: пиши на британском английском. Спроси, прежде чем отправить письмо.",
+  "server.settings.sharedInstructionsLoadFailed": "Не удалось загрузить «Обо мне» и правила.",
   "server.settings.personalityLoadFailed": "Не удалось загрузить характер сервера.",
   "server.ownerTransfer.title": "Владение",
   "server.ownerTransfer.ownerTitle": "Вы владелец этого сервера",

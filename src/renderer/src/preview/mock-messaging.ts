@@ -278,6 +278,8 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
       const current = account(workspaceId);
       const id = sender.kind === "contact" ? parseWhatsAppPhoneNumber(sender.id) : sender.id;
       if (!id) throw new Error("A messaging request is invalid.");
+      if (sender.kind === "contact" && id.startsWith("0"))
+        throw new Error(sourceText("error.messaging.whatsappNumberNotFound"));
       const others = current.allowedSenders.filter((allowed) => allowed.id !== id);
       if (others.length >= MESSAGING_LIMITS.allowedSenders)
         throw new Error(sourceText("error.messaging.whatsappTooManySenders"));

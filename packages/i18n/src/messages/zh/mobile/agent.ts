@@ -400,6 +400,15 @@ export const messages = {
   "mobile.agent.browserProfile.saveFailed": "OpenBot 无法更改助手的浏览器配置文件。",
   "mobile.agent.planCard.label": "长任务开始前显示计划",
   "mobile.agent.planCard.footer": "长任务开始前，助手会先显示计划。10 秒后或你点按“开始”时，任务开始。",
+  "mobile.agent.memorySource.title": "记忆",
+  "mobile.agent.memorySource.openbot": "OpenBot",
+  "mobile.agent.memorySource.off": "关闭",
+  "mobile.agent.memorySource.account": "{name} 账号",
+  "mobile.agent.memorySource.signedIn": "已登录",
+  "mobile.agent.memorySource.signIn": "登录",
+  "mobile.agent.memorySource.signInTitle": "为 {agent} 登录 {name}",
+  "mobile.agent.memorySource.signInDescription":
+    "{agent} 会在你的 {name} 账号中保存和查找记忆。每个助手使用自己的登录。OpenBot 已保存的记忆会保留。",
   "mobile.agent.builtinMemory.label": "OpenBot 记忆",
   "mobile.agent.builtinMemory.footer":
     "助手会保存并读取自己的记忆。关闭后只使用记忆应用，例如 Mem0。已保存的记忆会保留。",
@@ -413,7 +422,7 @@ export const messages = {
   "mobile.agent.voice.title": "语音对话",
   "mobile.agent.voice.default": "默认",
   "mobile.agent.voice.footer":
-    "与 {name} 进行语音对话的每个人都会听到此声音。选择“默认”时，每个人听到自己在设置中选择的 GPT Live Voice。",
+    "与 {name} 进行语音对话的每个人都会听到此声音。选择“默认”时，每个人听到自己在设置中选择的 GPT Live Voice。更改从下一次语音对话开始生效。",
   "mobile.agent.voice.footerReadOnly":
     "与 {name} 进行语音对话的每个人都会听到此声音。选择“默认”时，每个人听到自己在设置中选择的 GPT Live Voice。只有可以管理 {name} 的人才能更改。",
   "mobile.agent.voice.loadFailed": "无法加载声音。",

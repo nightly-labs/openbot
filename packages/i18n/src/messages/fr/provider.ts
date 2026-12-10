@@ -48,6 +48,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "Copier les diagnostics",
   "provider.action.cancelRestart": "Annuler le redémarrage",
   "provider.restartPending": "Redémarre après l’arrêt des tâches en cours",
+  "provider.endpointWait.title": "Modifications d’endpoint en attente",
+  "provider.endpointWait.agents":
+    "{name} lit les modifications de vos endpoints quand le travail en arrière-plan de {agents} s’arrête, jusqu’à 30 minutes après que ce travail devient calme.",
+  "provider.endpointWait.background":
+    "{name} lit les modifications de vos endpoints quand le travail en arrière-plan de ses agents s’arrête, jusqu’à 30 minutes après que ce travail devient calme.",
+  "provider.endpointWait.restart": "Redémarrer les lit maintenant et arrête ce travail.",
+  "provider.picker.customPendingBackground":
+    "Les modèles de vos endpoints ne sont pas encore chargés. Le fournisseur les lit quand le travail en arrière-plan de ses agents s’arrête. Paramètres du serveur > Fournisseurs indique quels agents.",
   "provider.action.install": "Installer",
   "provider.action.signIn": "Se connecter",
   "provider.action.apiKey": "Clé d’API",

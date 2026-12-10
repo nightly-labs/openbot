@@ -423,6 +423,15 @@ export const messages = {
   "mobile.agent.planCard.label": "長いタスクの前に計画を表示",
   "mobile.agent.planCard.footer":
     "長いタスクの前に、エージェントが計画を表示します。10 秒後、または開始を押すと始まります。",
+  "mobile.agent.memorySource.title": "メモリー",
+  "mobile.agent.memorySource.openbot": "OpenBot",
+  "mobile.agent.memorySource.off": "オフ",
+  "mobile.agent.memorySource.account": "{name} アカウント",
+  "mobile.agent.memorySource.signedIn": "サインイン済み",
+  "mobile.agent.memorySource.signIn": "サインイン",
+  "mobile.agent.memorySource.signInTitle": "{agent} 用に {name} にサインイン",
+  "mobile.agent.memorySource.signInDescription":
+    "{agent} は {name} アカウントにメモリーを保存し、そこから検索します。エージェントごとに個別にサインインします。OpenBot が保存したメモリーは残ります。",
   "mobile.agent.builtinMemory.label": "OpenBot のメモリー",
   "mobile.agent.builtinMemory.footer":
     "エージェントが自分のメモリーを保存して読み込みます。Mem0 などのメモリーアプリだけを使うにはオフにします。保存済みのメモリーは残ります。",
@@ -436,7 +445,7 @@ export const messages = {
   "mobile.agent.voice.title": "音声会話",
   "mobile.agent.voice.default": "デフォルト",
   "mobile.agent.voice.footer":
-    "{name} と音声会話をするすべての人にこの声が聞こえます。「デフォルト」では、各自が自分の設定で選んだ GPT Live Voice が聞こえます。",
+    "{name} と音声会話をするすべての人にこの声が聞こえます。「デフォルト」では、各自が自分の設定で選んだ GPT Live Voice が聞こえます。変更は次の音声会話から適用されます。",
   "mobile.agent.voice.footerReadOnly":
     "{name} と音声会話をするすべての人にこの声が聞こえます。「デフォルト」では、各自が自分の設定で選んだ GPT Live Voice が聞こえます。{name} を管理できる人だけが変更できます。",
   "mobile.agent.voice.loadFailed": "声を読み込めませんでした。",

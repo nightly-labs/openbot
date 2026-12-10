@@ -198,10 +198,25 @@ export const messages = {
   "status.agent.planContinues": "Het plan heeft open stappen. De agent gaat verder ({current} van {limit}).",
   "status.agent.planStopped": "De agent is gestopt met open stappen in het plan. Stuur een bericht om verder te gaan.",
   "status.agent.turnStopped": "De agent is gestopt.",
+  "status.agent.restartStopped":
+    "OpenBot is opnieuw gestart voordat de agent klaar was. Stuur een bericht om verder te gaan.",
+  "status.agent.restartContinues": "OpenBot is opnieuw gestart voordat de agent klaar was. De agent gaat verder.",
   "status.agent.continuationLimitReached":
     "De agent is gestopt voordat de aanvraag klaar was. Hij kan niet nog een keer zelf verdergaan. Stuur een bericht om verder te gaan.",
   "status.agent.compactionContinues":
     "De verbinding viel weg terwijl de agent zijn context comprimeerde. De agent gaat verder.",
   "status.agent.providerExitContinues": "De agent stopte voordat zijn antwoord klaar was. De agent gaat verder.",
   "status.agent.branchTitle": "Afgetakte chat",
+  "status.agent.gmailSend.title": "Deze e-mail versturen?",
+  "status.agent.gmailSend.from": "Van",
+  "status.agent.gmailSend.to": "Aan",
+  "status.agent.gmailSend.cc": "Cc",
+  "status.agent.gmailSend.bcc": "Bcc",
+  "status.agent.gmailSend.subject": "Onderwerp",
+  "status.agent.gmailSend.attachments": "Bijlagen",
+  "status.agent.gmailSend.noSubject": "(geen onderwerp)",
+  "status.agent.gmailSend.bodyCut": "De e-mail is langer. Open het concept in Gmail om alles te lezen.",
+  "status.agent.gmailSend.textVersion": "Mail-apps die alleen platte tekst tonen, tonen deze versie:",
+  "status.agent.gmailSend.send": "E-mail versturen",
+  "status.agent.gmailSend.cancel": "Niet versturen",
 } as const satisfies PartialTranslation<typeof source>;

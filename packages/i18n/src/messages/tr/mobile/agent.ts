@@ -432,6 +432,15 @@ export const messages = {
   "mobile.agent.planCard.label": "Uzun görevlerden önce planı göster",
   "mobile.agent.planCard.footer":
     "Uzun bir görevden önce ajan planını gösterir. 10 sn sonra veya Başlat'a bastığınızda başlar.",
+  "mobile.agent.memorySource.title": "Bellek",
+  "mobile.agent.memorySource.openbot": "OpenBot",
+  "mobile.agent.memorySource.off": "Kapalı",
+  "mobile.agent.memorySource.account": "{name} hesabı",
+  "mobile.agent.memorySource.signedIn": "Oturum açık",
+  "mobile.agent.memorySource.signIn": "Oturum aç",
+  "mobile.agent.memorySource.signInTitle": "{agent} için {name} oturumu aç",
+  "mobile.agent.memorySource.signInDescription":
+    "{agent}, belleklerini {name} hesabınıza kaydeder ve orada bulur. Her ajan kendi oturumunu kullanır. OpenBot'un kaydettiği bellekler kalır.",
   "mobile.agent.builtinMemory.label": "OpenBot belleği",
   "mobile.agent.builtinMemory.footer":
     "Ajan kendi belleklerini kaydeder ve okur. Yalnızca Mem0 gibi bir bellek uygulaması kullanmak için kapatın. Kayıtlı bellekler kalır.",
@@ -445,7 +454,7 @@ export const messages = {
   "mobile.agent.voice.title": "Sesli konuşma",
   "mobile.agent.voice.default": "Varsayılan",
   "mobile.agent.voice.footer":
-    "{name} ile sesli konuşma yapan herkes bu sesi duyar. Varsayılan seçeneğinde herkes kendi ayarlarında seçtiği GPT Live Voice sesini duyar.",
+    "{name} ile sesli konuşma yapan herkes bu sesi duyar. Varsayılan seçeneğinde herkes kendi ayarlarında seçtiği GPT Live Voice sesini duyar. Değişiklikler bir sonraki sesli konuşmada geçerli olur.",
   "mobile.agent.voice.footerReadOnly":
     "{name} ile sesli konuşma yapan herkes bu sesi duyar. Varsayılan seçeneğinde herkes kendi ayarlarında seçtiği GPT Live Voice sesini duyar. Bunu yalnızca {name} ajanını yönetebilen biri değiştirebilir.",
   "mobile.agent.voice.loadFailed": "Ses yüklenemedi.",

@@ -421,6 +421,15 @@ export const messages = {
   "mobile.agent.planCard.label": "Mostrar el plan antes de tareas largas",
   "mobile.agent.planCard.footer":
     "Antes de una tarea larga, el agente muestra su plan. Empieza tras 10 s o cuando pulsas Iniciar.",
+  "mobile.agent.memorySource.title": "Memoria",
+  "mobile.agent.memorySource.openbot": "OpenBot",
+  "mobile.agent.memorySource.off": "Desactivada",
+  "mobile.agent.memorySource.account": "Cuenta de {name}",
+  "mobile.agent.memorySource.signedIn": "Sesión iniciada",
+  "mobile.agent.memorySource.signIn": "Iniciar sesión",
+  "mobile.agent.memorySource.signInTitle": "Iniciar sesión en {name} para {agent}",
+  "mobile.agent.memorySource.signInDescription":
+    "{agent} guarda y busca sus recuerdos en tu cuenta de {name}. Cada agente usa su propio inicio de sesión. Los recuerdos que guardó OpenBot se mantienen.",
   "mobile.agent.builtinMemory.label": "Memoria de OpenBot",
   "mobile.agent.builtinMemory.footer":
     "El agente guarda y lee sus propios recuerdos. Desactívala para usar solo una app de memoria, como Mem0. Los recuerdos guardados se mantienen.",
@@ -434,7 +443,7 @@ export const messages = {
   "mobile.agent.voice.title": "Conversación de voz",
   "mobile.agent.voice.default": "Predeterminada",
   "mobile.agent.voice.footer":
-    "Todas las personas que tienen una conversación de voz con {name} oyen esta voz. Con Predeterminada, cada persona oye la GPT Live Voice que eligió en sus ajustes.",
+    "Todas las personas que tienen una conversación de voz con {name} oyen esta voz. Con Predeterminada, cada persona oye la GPT Live Voice que eligió en sus ajustes. Los cambios se aplican en la próxima conversación de voz.",
   "mobile.agent.voice.footerReadOnly":
     "Todas las personas que tienen una conversación de voz con {name} oyen esta voz. Con Predeterminada, cada persona oye la GPT Live Voice que eligió en sus ajustes. Solo una persona que puede gestionar a {name} puede cambiarla.",
   "mobile.agent.voice.loadFailed": "No se pudo cargar la voz.",

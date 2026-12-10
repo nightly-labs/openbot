@@ -219,6 +219,7 @@ export function ConversationTimeline() {
     withPendingReaction,
     renderedAgentActivity,
     activeStepActivity,
+    thinkingAfterStep,
     activeTurnOutputShown,
     providerOffline,
     providerSilentMinutes,
@@ -748,6 +749,7 @@ export function ConversationTimeline() {
     messages: () => props.messages,
     lines: () => props.turnStepLines,
     activeTurnId: () => props.activeTurnId,
+    answerShown: (messageId) => timelineIndexById().has(messageId),
   });
   const showAgentSteps = useShowAgentSteps();
   const compactActions = useCompactMessageActions();
@@ -1975,6 +1977,7 @@ export function ConversationTimeline() {
                       plain={plainActivity()}
                       outputShown={activeTurnOutputShown()}
                       activity={activeStepActivity()}
+                      thinkingAfterStep={thinkingAfterStep()}
                       retry={props.activityRetry}
                       providerName={agentProviderName()}
                     />

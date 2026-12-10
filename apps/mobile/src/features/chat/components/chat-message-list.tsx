@@ -62,6 +62,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { BloubAvatarThumbnail } from "@/features/agents/components/bloub-avatar";
+import { ChatActivityGroup } from "@/features/chat/components/chat-activity-group";
 import { ChatActivityRow, type ChatActivitySpec } from "@/features/chat/components/chat-activity-row";
 import { ChatAppSuggestion, ChatMcpSignIn } from "@/features/chat/components/chat-app-suggestion";
 import { type ApprovalDecision, ChatApprovalCard } from "@/features/chat/components/chat-approval-card";
@@ -188,6 +189,21 @@ const ROW_STYLE = { paddingBottom: CHAT_ROW_GAP };
 const LIST_PADDING = 16;
 const ANCHOR_SHOWN_SHARE = 0.25;
 const USER_BUBBLE_WIDTH = 0.92;
+const ACTIVITY_LINE_CHARACTERS = 400;
+
+function activityLine(text: string): string {
+  const characters = Array.from(
+    text
+      .slice(0, ACTIVITY_LINE_CHARACTERS * 4)
+      .replace(/\s+/gu, " ")
+      .trim(),
+  );
+  const cut = characters.length > ACTIVITY_LINE_CHARACTERS || text.length > ACTIVITY_LINE_CHARACTERS * 4;
+  if (!cut) return characters.join("");
+  const kept = characters.slice(0, ACTIVITY_LINE_CHARACTERS);
+  if (/^[\uD800-\uDBFF]$/u.test(kept.at(-1) ?? "")) kept.pop();
+  return `${kept.join("").trimEnd()}…`;
+}
 
 function rowKey(message: VisibleMessage): string {
   return message.id;
@@ -841,6 +857,8 @@ const MessageRow = memo(function MessageRow({
       <NoticeRow key={message.id} message={message} />
     ) : message.kind === "compaction" ? (
       <CompactionRow key={message.id} message={message} />
+    ) : message.kind === "activity-group" ? (
+      <ChatActivityGroup key={message.id} group={message} agents={agents} agentsById={agentsById} />
     ) : message.kind === "exchange-group" ? (
       <ChatExchangeGroup key={message.id} group={message} agents={agents} agentsById={agentsById} />
     ) : message.kind === "exchange" || message.kind === "channel-routing" ? (
@@ -1737,7 +1755,8 @@ export const ChatMessageList = memo(function ChatMessageList({
   const themeMuted = String(themeMutedColor);
   const reducedMotion = useReducedMotion();
   const textReveal = useMotionPreference("textReveal");
-  const animateMessages = isFocused && online && appActive;
+  const animateActivity = isFocused && online;
+  const animateMessages = animateActivity && appActive;
   const watchesArrivals = animateMessages && historyState === "ready" && !catchingUp;
   const replyHaptics = useReplyHaptics(watchesArrivals && motion.responseVisible);
   const conversationKey = JSON.stringify([target.serverId, target.kind, target.id]);
@@ -2269,7 +2288,7 @@ export const ChatMessageList = memo(function ChatMessageList({
     );
     const latestStep =
       showThinking && !replying && latestThinking?.kind === "thinking" ? latestThinking.steps.at(-1) : undefined;
-    const thinkingDetail = latestStep && !latestStep.progress ? latestStep.text.replace(/\s+/gu, " ").trim() : null;
+    const thinkingDetail = latestStep && !latestStep.progress ? activityLine(latestStep.text) : null;
     const activityLabel =
       sending && !activity
         ? t("common.sending")
@@ -2295,7 +2314,7 @@ export const ChatMessageList = memo(function ChatMessageList({
             : activity?.phase === "responding"
               ? t("mobile.chat.activity.responding")
               : activity?.detail
-                ? sourceText(activity.detail)
+                ? activityLine(sourceText(activity.detail))
                 : replying
                   ? t("mobile.chat.activity.responding")
                   : t("mobile.chat.activity.thinking");
@@ -2312,12 +2331,12 @@ export const ChatMessageList = memo(function ChatMessageList({
       label: activityLabel,
       accessibilityLabel: `${activityAgent?.name ?? target.name}: ${activityLabel}`,
       agent: activityAgent,
-      mood: animateMessages ? agentActivityMood(activity) : "idle",
+      mood: animateActivity ? agentActivityMood(activity) : "idle",
       online,
-      animateAvatar: animateMessages,
+      animateAvatar: animateActivity,
       onPress: onOpenTurn && turnId ? () => onOpenTurn(turnId) : undefined,
       shimmer:
-        animateMessages &&
+        animateActivity &&
         motion.historyVisible &&
         motion.responseVisible &&
         !reducedMotion &&

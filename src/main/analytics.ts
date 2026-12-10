@@ -212,7 +212,7 @@ const CREDIT_MEDIA_ENUMS = {
   ],
   model_source: ["agent", "default"],
   hold_reason: ["balance", "agents_off"],
-  hold_answer: ["continued", "enabled", "skipped", "muted", "not_asked", "stopped"],
+  hold_answer: ["continued", "own", "enabled", "skipped", "muted", "not_asked", "stopped"],
   hold_via: ["local", "remote", "automatic"],
   approval: ["accepted", "declined"],
   approval_via: ["local", "remote", "automatic"],

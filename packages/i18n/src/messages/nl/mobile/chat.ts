@@ -116,6 +116,7 @@ export const messages = {
   "mobile.chat.preview.previousPart": "Vorig deel",
   "mobile.chat.preview.nextPart": "Volgend deel",
   "mobile.chat.preview.pdfFailed": "Kan deze PDF niet tonen.",
+  "mobile.chat.preview.pageFailed": "Kan deze pagina niet tonen. Deel hem om hem in een andere app te openen.",
   "mobile.chat.preview.spreadsheetFailed": "Kan deze spreadsheet niet lezen.",
   "mobile.chat.preview.spreadsheetTooLarge":
     "Deze spreadsheet is te groot voor een voorvertoning. Deel hem om hem in een andere app te openen.",
@@ -471,6 +472,11 @@ export const messages = {
   "mobile.chat.exchange.updateFrom": "Update van",
   "mobile.chat.exchange.messaged": "Bericht gestuurd",
   "mobile.chat.exchange.messageFrom": "Bericht van",
+  "mobile.chat.activityGroup.runs": { one: "{count} routinerun", other: "{count} routineruns" },
+  "mobile.chat.activityGroup.messages": { one: "{count} bericht", other: "{count} berichten" },
+  "mobile.chat.activityGroup.group": "{items} met",
+  "mobile.chat.activityGroup.show": "Toon {items} met {agents}",
+  "mobile.chat.activityGroup.hide": "Verberg {items} met {agents}",
   "mobile.chat.exchange.agentCount": { one: "{count} agent", other: "{count} agents" },
   "mobile.chat.exchange.group": { one: "{count} bericht met", other: "{count} berichten met" },
   "mobile.chat.exchange.showMessages": {

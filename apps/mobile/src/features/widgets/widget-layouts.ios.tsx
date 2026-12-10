@@ -745,11 +745,11 @@ const agentActions = createWidget(WIDGET_NAMES.agentActions, openBotWidget);
 export const nativeWidgets: WidgetKit = {
   dir: widgetsDirectory ?? "",
   update(set, now) {
-    needsYou.updateSnapshot(set.needsYou);
-    favoriteAgents.updateSnapshot(set.favoriteAgents);
-    recentChats.updateSnapshot(set.recentChats);
-    routines.updateTimeline(routineTimeline(set.routines, now));
-    agentActions.updateSnapshot(set.agentActions);
+    if (set.needsYou) needsYou.updateSnapshot(set.needsYou);
+    if (set.favoriteAgents) favoriteAgents.updateSnapshot(set.favoriteAgents);
+    if (set.recentChats) recentChats.updateSnapshot(set.recentChats);
+    if (set.routines) routines.updateTimeline(routineTimeline(set.routines, now));
+    if (set.agentActions) agentActions.updateSnapshot(set.agentActions);
   },
   configure(options: WidgetKitConfiguration) {
     favoriteAgents.setConfigurationParameterEnum("agent", options.agents);

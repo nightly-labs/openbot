@@ -588,6 +588,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.settings.signalHomePlaceSydney": "Sydney",
   "mobile.server.settings.signalHomePlaceSingapore": "Singapore",
   "mobile.server.settings.signalHomePlaceTokyo": "Tokyo",
+  "mobile.server.settings.signalHomePlaceSaoPaulo": "São Paulo",
   "mobile.server.settings.voiceModelDescription":
     "Agents on this server use this model to transcribe the sound of videos that have no captions.",
   "mobile.server.settings.voiceModelLoading": "Loading speech recognition…",
@@ -685,6 +686,19 @@ export const messages = defineMessages("mobile.server", {
     "Natural: agents send short updates while they work, and the chat shows them. Classic: agents answer once, when they are done.",
   "mobile.server.settings.responseStyleNatural": "Natural",
   "mobile.server.settings.responseStyleClassic": "Classic",
+  "mobile.server.settings.customBehavior": "Custom behavior",
+  "mobile.server.settings.sharedInstructions": "About me and rules",
+  "mobile.server.settings.sharedInstructionsDescription":
+    "Every agent on this server reads these. Where an agent's own instructions differ, its instructions win. Agents also use them in the chats of every member of this server.",
+  "mobile.server.settings.aboutUser": "About me",
+  "mobile.server.settings.aboutUserPlaceholder": "Your name, your work, and what the agents must know about you.",
+  "mobile.server.settings.sharedRules": "Rules for every agent",
+  "mobile.server.settings.sharedRulesPlaceholder":
+    "For example: Write in British English. Ask before you send an email.",
+  "mobile.server.settings.sharedInstructionsLoadFailed": "Could not load About me and the rules.",
+  "mobile.server.settings.sharedInstructionsSaveFailed": "Could not save the text. Try again.",
+  "mobile.server.settings.sharedInstructionsUnsupported":
+    "Update OpenBot on this server to change About me and the rules here.",
   "mobile.server.settings.personalityLoadFailed": "Could not load the server personality.",
   "mobile.server.settings.personalitySaveFailed": "Could not save the response style. Try again.",
   "mobile.server.settings.personalityUnsupported": "Update OpenBot on this server to change its response style here.",
@@ -1231,7 +1245,7 @@ export const messages = defineMessages("mobile.server", {
     "Only your “Message yourself” chat and the people you allow can write. Other people get no reply. When it is off, OpenBot replies to unknown people with a code.",
   "mobile.server.connectors.whatsapp.workingMessage": "“Working on it…” message",
   "mobile.server.connectors.whatsapp.workingMessageDescription":
-    "OpenBot posts it while the agent works, then replaces it with the answer. A request that waits for an earlier request gets a waiting message too. On a personal number, only your “Message yourself” chat gets these messages. Turn off to post only the answer.",
+    "OpenBot posts it while the agent works, then replaces it with the answer. A request that waits for an earlier request gets a waiting message too. Only your “Message yourself” chat gets these messages. Other chats and groups do not get them. Turn off to post only the answer.",
   "mobile.server.connectors.whatsapp.statusReactions": "Status reactions",
   "mobile.server.connectors.whatsapp.statusReactionsDescription":
     "OpenBot reacts with 👀 when a message arrives and with ✅ when the answer is ready. Turn off to send no reactions.",
@@ -2168,6 +2182,8 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.transfer.copyNoAgents": "This server has no agents.",
   "mobile.server.transfer.copyNotMoved":
     "Their channels, routine flows, workflows, and the Shared folder are copied too. API keys, sign-ins, connectors, and chat history are not copied. Set them up again on the other server.",
+  "mobile.server.transfer.copyNotMovedNoFiles":
+    "Their channels, routine flows, and workflows are copied too. API keys, sign-ins, connectors, and chat history are not copied. Set them up again on the other server.",
   "mobile.server.transfer.copySubmit": { one: "Copy {count} agent", other: "Copy {count} agents" },
   "mobile.server.transfer.copyDuplicatesTitle": "Copy duplicate agents?",
   "mobile.server.transfer.copyDuplicatesBody":

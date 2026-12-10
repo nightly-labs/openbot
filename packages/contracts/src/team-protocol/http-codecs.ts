@@ -2,6 +2,7 @@ import { TEAM_API_ROUTES } from "../team-api-routes";
 import { decodeAgentCreateOperation } from "./agent-create-operation-v1";
 import { isAgentCreateRoute } from "./current";
 import { withQueueResponseWelcome } from "./queue-welcome-v1";
+import { teamRoutePathname } from "./route-pathname";
 import {
   decodeTeamProtocolV1CurrentHttpRequest,
   decodeTeamProtocolV1CurrentHttpResponse,
@@ -173,11 +174,7 @@ const V10_CODEC: TeamHttpCodec = {
 };
 
 function isCompatibilityRead(method: string, path: string, status: number): boolean {
-  return (
-    method === "GET" &&
-    status === 200 &&
-    new URL(path, "http://openbot.invalid").pathname === TEAM_API_ROUTES.compatibility
-  );
+  return method === "GET" && status === 200 && teamRoutePathname(path) === TEAM_API_ROUTES.compatibility;
 }
 
 const V6_CODEC: TeamHttpCodec = {

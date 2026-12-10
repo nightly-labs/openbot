@@ -12,6 +12,9 @@ export const messages = {
   "email.side.moveUp": "上移",
   "email.side.moveDown": "下移",
   "email.side.moved": "已移动到第 {position} 位，共 {total} 个。",
+  "email.accounts.label": "邮箱账号，{account}",
+  "email.accounts.add": "添加账号",
+  "email.accounts.defaultTag": "默认",
   "email.list.resize": "调整会话列表大小",
   "email.list.label": "会话",
   "email.list.empty": "没有邮件",
@@ -29,6 +32,8 @@ export const messages = {
   "email.place.tag": "标签",
 
   "email.scope.label": "{place}，{scope}",
+  "email.scope.isDefault": "默认邮箱",
+  "email.scope.useDefault": "将 {address} 设为默认邮箱",
   "email.scope.remove": "移除 {address}",
   "email.scope.removed": "已移除 {address}",
   "email.scope.removedHint": "邮件仍保留在邮件服务器上。",
@@ -73,6 +78,7 @@ export const messages = {
   "email.row.count": { other: "{count} 封邮件" },
   "email.row.actions": "{subject} 的操作",
 
+  "email.action.copyAddress": "复制邮箱地址",
   "email.action.markRead": "标为已读",
   "email.action.markAllRead": "全部标为已读",
   "email.action.markUnread": "标为未读",

@@ -1,5 +1,6 @@
 import { isDynamicRecord } from "../runtime-values";
 import { CHANNEL_ROUTES } from "./channels-v1";
+import { teamRoutePathname } from "./route-pathname";
 import type { TeamProtocolV2Json } from "./webrtc-framing";
 
 export const CHANNEL_ISOLATION_CAPABILITY = "channel-isolation-v1";
@@ -20,14 +21,14 @@ export function withChannelDraftIsolation(
   projected: TeamProtocolV2Json,
   source: unknown,
 ): TeamProtocolV2Json {
-  const pathname = new URL(path, "http://openbot.invalid").pathname;
+  const pathname = teamRoutePathname(path);
   if (pathname !== CHANNEL_ROUTES.command || !isDynamicRecord(projected) || projected.type !== "save") return projected;
   if (!isDynamicRecord(source) || projected.draft === undefined) return projected;
   return { ...projected, draft: withIsolation(projected.draft, source.draft) };
 }
 
 export function withChannelIsolation(path: string, projected: TeamProtocolV2Json, source: unknown): TeamProtocolV2Json {
-  const pathname = new URL(path, "http://openbot.invalid").pathname;
+  const pathname = teamRoutePathname(path);
   if (pathname === CHANNEL_ROUTES.command) return withIsolation(projected, source);
   if (pathname === CHANNEL_ROUTES.read) {
     if (!isDynamicRecord(projected) || !isDynamicRecord(source)) return projected;

@@ -118,6 +118,8 @@ export const messages = {
   "error.backend.channelRoutingTooLong": "يتجاوز هذا الطلب حد سياق التوجيه. اختر عضوًا أو أرسل طلبًا أقصر.",
   "error.backend.channelTaskMemberRequired": "اختر عضوًا لهذه المهمة.",
   "error.backend.channelTaskStopped": "متوقفة. تابع هذه المهمة أو أعد تعيينها.",
+  "error.backend.channelSteerUnconfirmed":
+    "لم يؤكد الوكيل أنه استلم رسالتك الجديدة. تحقق من آخر رد له، ثم تابع هذه المهمة أو أعد تعيينها.",
   "error.backend.channelRoutingUnreadable": "تعذّر على الوكيل الرئيسي توجيه هذه الرسالة. أعد تعيينها لعضو.",
   "error.backend.channelRoutingFailed": "فشل التوجيه. اختر عضوًا أو حاول مرة أخرى.",
   "error.backend.channelLeadTimedOut": "لم يُجب الوكيل الرئيسي للقناة في الوقت المحدد. اختر عضوًا أو حاول مرة أخرى.",
@@ -285,6 +287,11 @@ export const messages = {
     "رفض الخادم الحساب الذي سجّلت الدخول به. تحقّق من أن هذا الحساب يمكنه استخدام الخدمة. لاستخدام حساب آخر، سجّل الخروج ثم سجّل الدخول مرة أخرى.",
   "error.backend.mcpSignInClientRefused":
     "لم يقبل خادم تسجيل الدخول OpenBot عند إكمال تسجيل الدخول. سجّل الدخول مرة أخرى: سيسجّل OpenBot لدى الخادم مرة أخرى.",
+  "error.backend.googleSignInNeedsAccount":
+    "سجّل الدخول إلى حساب OpenBot أولًا. يحتاج OpenBot إليه لإكمال تسجيل الدخول إلى Google.",
+  "error.backend.googleSignInUnavailable": "تعذّر على OpenBot إكمال تسجيل الدخول إلى Google. حاول مرة أخرى لاحقًا.",
+  "error.backend.googleMcpDailyLimit": "بلغ {service} الحد اليومي في OpenBot لحساب Google هذا. سيعمل مرة أخرى غدًا.",
+  "error.backend.googleMcpLimited": "حدّت Google من استخدام {service} مؤقتًا. حاول مرة أخرى لاحقًا.",
   "error.backend.mcpSignInAppRefused":
     "لم يقبل خادم تسجيل الدخول تطبيق تسجيل الدخول لهذا الخادم. تحقّق من Client ID وClient secret لتطبيق تسجيل الدخول، ثم سجّل الدخول مرة أخرى.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -326,6 +333,8 @@ export const messages = {
     "تعذّر على OpenBot تشغيل خادم MCP {name}، لأن برنامجه غير مثبّت على الكمبيوتر الذي يشغّل OpenBot. ثبّت التطبيق الذي يوفّر {name} على ذلك الكمبيوتر، أو أوقف {name} في المتجر، التطبيقات.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "لا يمكن لـ {provider} استخدام خادم MCP {name}، لأن أداته {tool} لها تنسيق إدخال لا يدعمه {provider}. يعمل وكلاء {provider} بدون {name}. ولا يزال بإمكان الوكلاء مع مزوّدين آخرين استخدامه.",
+  "error.backend.mcpServerToolCheckPending":
+    "لا يستخدم وكلاء {provider} خادم MCP {name} في هذه الدردشة، لأن {name} لم يرسل قائمة أدواته في الوقت المحدد. يمكن لدردشة لاحقة استخدام {name} بعد أن يتحقق OpenBot من أدواته.",
   "error.backend.mcpServerStartAbandoned":
     "توقف {provider} عن الانتظار قبل أن يبدأ الخادم، لذلك لا يحصل وكلاؤه على أدوات هذا الخادم.",
   "error.backend.mcpServerStoppedDuringCall": "توقف خادم MCP قبل أن يرد على هذا الاستدعاء.",
@@ -537,4 +546,14 @@ export const messages = {
   "error.backend.taskRemoteUnsupported": "المهام متاحة فقط للوكلاء على هذا الحاسوب.",
   "error.backend.taskMessageFailed": "تعذّر على OpenBot إرسال الرسالة إلى المهمة. حاول مرة أخرى لاحقًا.",
   "error.backend.taskStartFailed": "تعذّر على OpenBot بدء المهمة. أنجز العمل في هذا الدور بدلًا من ذلك.",
+  "error.backend.uiBlockActionRunning": "لا يزال OpenBot ينفّذ هذا. انتظر حتى ينتهي.",
+  "error.backend.gmailDraftChanged": "تغيّرت المسودة بعد أن عرضها OpenBot، لذلك لم تُرسل. اطلب من الوكيل عرضها مرة أخرى.",
+  "error.backend.gmailSendFailed": "لم يرسل Gmail المسودة: {reason}",
+  "error.backend.memorySourceSignedOut":
+    "لم يتم تسجيل الدخول إلى {name} لهذا الوكيل. اطلب من المستخدم تسجيل الدخول مرة أخرى في إعداداتك.",
+  "error.backend.webhookDomainInvalid": "أدخل اسم نطاق، مثل hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "تعذّر على OpenBot الوصول إلى https://{domain}. تحقق من سجل DNS وشهادة TLS، ثم حاول مرة أخرى.",
+  "error.backend.webhookDomainNotForwarded":
+    "لا يرسل {domain} طلبات الويب هوك دون تغيير إلى hooks.openbot.run. تحقق من الوكيل، ثم حاول مرة أخرى.",
 } as const satisfies PartialTranslation<typeof source>;

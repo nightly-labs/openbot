@@ -161,10 +161,25 @@ export const messages = {
   "status.agent.planStopped":
     "プランに未完了のステップを残してエージェントが停止しました。続けるにはメッセージを送信してください。",
   "status.agent.turnStopped": "エージェントが停止しました。",
+  "status.agent.restartStopped":
+    "エージェントが終わる前に OpenBot が再起動しました。続けるにはメッセージを送信してください。",
+  "status.agent.restartContinues": "エージェントが終わる前に OpenBot が再起動しました。エージェントは続行します。",
   "status.agent.continuationLimitReached":
     "リクエストが完了する前にエージェントが停止しました。エージェントはこれ以上自動で続けられません。続けるにはメッセージを送信してください。",
   "status.agent.compactionContinues":
     "エージェントがコンテキストを圧縮している間に接続が切れました。エージェントは続行します。",
   "status.agent.providerExitContinues": "エージェントは回答を終える前に停止しました。エージェントは続行します。",
   "status.agent.branchTitle": "分岐したチャット",
+  "status.agent.gmailSend.title": "このメールを送信しますか？",
+  "status.agent.gmailSend.from": "差出人",
+  "status.agent.gmailSend.to": "宛先",
+  "status.agent.gmailSend.cc": "Cc",
+  "status.agent.gmailSend.bcc": "Bcc",
+  "status.agent.gmailSend.subject": "件名",
+  "status.agent.gmailSend.attachments": "添付ファイル",
+  "status.agent.gmailSend.noSubject": "(件名なし)",
+  "status.agent.gmailSend.bodyCut": "メールはもっと長いです。全文は Gmail で下書きを開いて確認してください。",
+  "status.agent.gmailSend.textVersion": "プレーンテキストだけを表示するメールアプリでは、この版が表示されます:",
+  "status.agent.gmailSend.send": "メールを送信",
+  "status.agent.gmailSend.cancel": "送信しない",
 } as const satisfies PartialTranslation<typeof source>;

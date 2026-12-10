@@ -78,6 +78,7 @@ import {
   LIST_WAITS_TOOL,
   listWaitsToolSchema,
 } from "./agent-waits/agent-waits";
+import { channelHistoryScopeSchema } from "./channel-history-scope";
 import { CHANNEL_TOOL_DEFINITIONS } from "./channel-tools";
 import { MESSAGING_TOOL_DEFINITIONS } from "./messaging/messaging-tools";
 import { ROUTINE_FLOW_TOOL_DEFINITIONS } from "./routine-flows/routine-flow-tools";
@@ -253,6 +254,13 @@ export const requestApiKeyToolSchema = z.strictObject({
 
 export const removeApiKeyToolSchema = z.strictObject({ name: apiKeyNameSchema });
 
+export const sendGmailDraftToolSchema = z.strictObject({
+  draftId: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,128}$/u)
+    .describe("The draft id from create_draft, such as r123456789."),
+});
+
 export const requestLocationToolSchema = z.strictObject({
   reason: uiTextSchema(UI_BLOCK_LIMITS.title).describe("Why you need it, in the user's language."),
 });
@@ -314,6 +322,9 @@ export const sendToChannelToolSchema = z.strictObject({
   text: z.string().trim().min(1).max(INPUT_LIMITS.messageText),
   recipientAgentIds: z.array(z.string().min(1).max(INPUT_LIMITS.identifier)).max(INPUT_LIMITS.hostAgents).optional(),
   paths: z.array(z.string().min(1).max(INPUT_LIMITS.path)).max(INPUT_LIMITS.attachments).optional(),
+  historyScope: channelHistoryScopeSchema
+    .describe("Limit the earlier channel messages that members get to a time window and to runs.")
+    .optional(),
 });
 
 export const MARKETPLACE_APP_IDS: readonly string[] = [
@@ -799,6 +810,15 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
       "Call list_api_keys first: do not ask again for a saved key. A new answer replaces the saved key. Only the server owner or an admin can answer. Not in an external chat.",
     ].join(" "),
     shape: requestApiKeyToolSchema.shape,
+  },
+  {
+    name: "send_gmail_draft",
+    description: [
+      "Send a Gmail draft that Gmail create_draft wrote. OpenBot shows the user its sender, recipients, subject and body, and sends it only when the server owner or an admin presses Send.",
+      'Result: {"status":"sent","messageId","threadId"}, {"actionId":"cancel"} when not sent, or {"status":"expired"}.',
+      "A draft changed after the card is not sent. Needs Gmail signed in; not in external chats.",
+    ].join(" "),
+    shape: sendGmailDraftToolSchema.shape,
   },
   {
     name: "request_location",

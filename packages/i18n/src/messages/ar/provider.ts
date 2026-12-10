@@ -63,6 +63,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "نسخ بيانات التشخيص",
   "provider.action.cancelRestart": "إلغاء إعادة التشغيل",
   "provider.restartPending": "يُعاد التشغيل بعد توقف المهام الحالية",
+  "provider.endpointWait.title": "تغييرات نقاط النهاية تنتظر",
+  "provider.endpointWait.agents":
+    "يقرأ {name} تغييرات نقاط النهاية عند توقف العمل في الخلفية لدى {agents}، حتى 30 دقيقة بعد أن يهدأ هذا العمل.",
+  "provider.endpointWait.background":
+    "يقرأ {name} تغييرات نقاط النهاية عند توقف العمل في الخلفية لدى وكلائه، حتى 30 دقيقة بعد أن يهدأ هذا العمل.",
+  "provider.endpointWait.restart": "إعادة التشغيل تقرؤها الآن وتوقف هذا العمل.",
+  "provider.picker.customPendingBackground":
+    "لم يتم تحميل نماذج نقاط النهاية بعد. يقرأها المزوّد عند توقف العمل في الخلفية لدى وكلائه. تعرض إعدادات الخادم > المزوّدون أي الوكلاء.",
   "provider.action.install": "تثبيت",
   "provider.action.signIn": "تسجيل الدخول",
   "provider.action.apiKey": "مفتاح API",

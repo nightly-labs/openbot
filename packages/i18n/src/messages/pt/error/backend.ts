@@ -132,6 +132,8 @@ export const messages = {
     "Esta solicitação excede o limite de contexto de encaminhamento. Selecione um membro ou envie uma solicitação mais curta.",
   "error.backend.channelTaskMemberRequired": "Escolha um membro para esta tarefa.",
   "error.backend.channelTaskStopped": "Parada. Continue ou reatribua esta tarefa.",
+  "error.backend.channelSteerUnconfirmed":
+    "O agente não confirmou que recebeu sua nova mensagem. Confira a última resposta dele e depois continue ou reatribua esta tarefa.",
   "error.backend.channelRoutingUnreadable": "O líder não conseguiu encaminhar esta mensagem. Reatribua-a a um membro.",
   "error.backend.channelRoutingFailed": "O encaminhamento falhou. Escolha um membro ou tente novamente.",
   "error.backend.channelLeadTimedOut": "O líder do canal não respondeu a tempo. Escolha um membro ou tente novamente.",
@@ -317,6 +319,13 @@ export const messages = {
     "O servidor recusou a conta com que você entrou. Verifique se essa conta pode usar o serviço. Para usar outra conta, saia e entre de novo.",
   "error.backend.mcpSignInClientRefused":
     "O servidor de login não aceitou o OpenBot ao concluir o login. Entre de novo: o OpenBot se registra outra vez no servidor.",
+  "error.backend.googleSignInNeedsAccount":
+    "Primeiro, entre na sua conta OpenBot. O OpenBot precisa dela para concluir um login no Google.",
+  "error.backend.googleSignInUnavailable":
+    "O OpenBot não conseguiu concluir o login no Google. Tente de novo mais tarde.",
+  "error.backend.googleMcpDailyLimit":
+    "{service} atingiu o limite de hoje do OpenBot para esta conta Google. Volta a funcionar amanhã.",
+  "error.backend.googleMcpLimited": "O Google limitou o uso de {service} por enquanto. Tente de novo mais tarde.",
   "error.backend.mcpSignInAppRefused":
     "O servidor de login não aceitou o app de login deste servidor. Confira o ID do cliente e o segredo do cliente do app de login e entre de novo.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -360,6 +369,8 @@ export const messages = {
     "O OpenBot não conseguiu iniciar o servidor MCP {name}, porque o programa dele não está instalado no computador que executa o OpenBot. Instale o app que fornece {name} nesse computador, ou desative {name} na Loja, Apps.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} não pode usar o servidor MCP {name}, porque a ferramenta {tool} tem um formato de entrada que {provider} não suporta. Os agentes de {provider} funcionam sem {name}. Agentes com outros provedores ainda podem usá-lo.",
+  "error.backend.mcpServerToolCheckPending":
+    "Os agentes de {provider} não usam o servidor MCP {name} neste chat, porque {name} não enviou a lista de ferramentas a tempo. Um chat posterior pode usar {name} quando o OpenBot tiver verificado as ferramentas.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} parou de esperar antes de o servidor iniciar, por isso os agentes dele não recebem as ferramentas deste servidor.",
   "error.backend.mcpServerStoppedDuringCall": "O servidor MCP parou antes de responder a esta chamada.",
@@ -588,4 +599,15 @@ export const messages = {
   "error.backend.taskMessageFailed":
     "O OpenBot não conseguiu enviar a mensagem para a tarefa. Tente novamente mais tarde.",
   "error.backend.taskStartFailed": "O OpenBot não conseguiu iniciar a tarefa. Faça o trabalho neste turno.",
+  "error.backend.uiBlockActionRunning": "O OpenBot ainda está fazendo isso. Aguarde até terminar.",
+  "error.backend.gmailDraftChanged":
+    "O rascunho mudou depois que o OpenBot o mostrou, então não foi enviado. Peça ao agente para mostrá-lo de novo.",
+  "error.backend.gmailSendFailed": "O Gmail não enviou o rascunho: {reason}",
+  "error.backend.memorySourceSignedOut":
+    "O {name} não está conectado para este agente. Peça ao usuário para entrar de novo nas suas configurações.",
+  "error.backend.webhookDomainInvalid": "Digite um nome de domínio, por exemplo hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "O OpenBot não conseguiu acessar https://{domain}. Verifique o registro DNS e o certificado TLS e tente novamente.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} não envia as solicitações de webhook sem alterações para hooks.openbot.run. Verifique o proxy e tente novamente.",
 } as const satisfies PartialTranslation<typeof source>;

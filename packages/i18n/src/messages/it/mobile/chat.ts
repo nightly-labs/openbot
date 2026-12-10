@@ -124,6 +124,7 @@ export const messages = {
   "mobile.chat.preview.previousPart": "Parte precedente",
   "mobile.chat.preview.nextPart": "Parte successiva",
   "mobile.chat.preview.pdfFailed": "Impossibile mostrare questo PDF.",
+  "mobile.chat.preview.pageFailed": "Impossibile mostrare questa pagina. Condividila per aprirla in un’altra app.",
   "mobile.chat.preview.spreadsheetFailed": "Impossibile leggere questo foglio di calcolo.",
   "mobile.chat.preview.spreadsheetTooLarge":
     "Questo foglio di calcolo è troppo grande per l’anteprima. Condividilo per aprirlo in un’altra app.",
@@ -508,6 +509,11 @@ export const messages = {
   "mobile.chat.exchange.updateFrom": "Aggiornamento da",
   "mobile.chat.exchange.messaged": "Ha scritto a",
   "mobile.chat.exchange.messageFrom": "Messaggio da",
+  "mobile.chat.activityGroup.runs": { one: "{count} esecuzione di routine", other: "{count} esecuzioni di routine" },
+  "mobile.chat.activityGroup.messages": { one: "{count} messaggio", other: "{count} messaggi" },
+  "mobile.chat.activityGroup.group": "{items} con",
+  "mobile.chat.activityGroup.show": "Mostra {items} con {agents}",
+  "mobile.chat.activityGroup.hide": "Nascondi {items} con {agents}",
   "mobile.chat.exchange.agentCount": { one: "{count} agente", other: "{count} agenti" },
   "mobile.chat.exchange.group": { one: "{count} messaggio con", other: "{count} messaggi con" },
   "mobile.chat.exchange.showMessages": {

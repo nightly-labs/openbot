@@ -44,6 +44,14 @@ export const messages = defineMessages("provider", {
   "provider.action.copyDiagnostics": "Copy diagnostics",
   "provider.action.cancelRestart": "Cancel restart",
   "provider.restartPending": "Restarts after the current tasks stop",
+  "provider.endpointWait.title": "Endpoint changes wait",
+  "provider.endpointWait.agents":
+    "{name} reads your endpoint changes when the background work of {agents} stops, up to 30 minutes after that work goes quiet.",
+  "provider.endpointWait.background":
+    "{name} reads your endpoint changes when the background work of its agents stops, up to 30 minutes after that work goes quiet.",
+  "provider.endpointWait.restart": "Restart reads them now and stops that work.",
+  "provider.picker.customPendingBackground":
+    "The models of your endpoints are not loaded yet. The provider reads them when the background work of its agents stops. Server settings > Providers shows which agents.",
   "provider.action.install": "Install",
   "provider.action.signIn": "Sign in",
   "provider.action.apiKey": "API key",

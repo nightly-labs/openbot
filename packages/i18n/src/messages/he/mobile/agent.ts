@@ -414,6 +414,15 @@ export const messages = {
   "mobile.agent.planCard.label": "הצגת התוכנית לפני משימות ארוכות",
   "mobile.agent.planCard.footer":
     "לפני משימה ארוכה הסוכן מציג את התוכנית שלו. היא מתחילה אחרי 10 שניות, או כשלוחצים על התחלה.",
+  "mobile.agent.memorySource.title": "זיכרון",
+  "mobile.agent.memorySource.openbot": "OpenBot",
+  "mobile.agent.memorySource.off": "כבוי",
+  "mobile.agent.memorySource.account": "חשבון {name}",
+  "mobile.agent.memorySource.signedIn": "מחובר",
+  "mobile.agent.memorySource.signIn": "התחברות",
+  "mobile.agent.memorySource.signInTitle": "התחברות אל {name} עבור {agent}",
+  "mobile.agent.memorySource.signInDescription":
+    "{agent} שומר ומוצא את הזיכרונות שלו בחשבון {name} שלך. כל סוכן משתמש בהתחברות משלו. הזיכרונות ש-OpenBot שמר נשארים.",
   "mobile.agent.builtinMemory.label": "הזיכרון של OpenBot",
   "mobile.agent.builtinMemory.footer":
     "הסוכן שומר וקורא את הזיכרונות שלו. כבו כדי להשתמש רק באפליקציית זיכרון, כמו Mem0. הזיכרונות השמורים נשארים.",
@@ -427,7 +436,7 @@ export const messages = {
   "mobile.agent.voice.title": "שיחה קולית",
   "mobile.agent.voice.default": "ברירת מחדל",
   "mobile.agent.voice.footer":
-    "כל מי שמנהל שיחה קולית עם {name} שומע את הקול הזה. בברירת מחדל, כל אחד שומע את GPT Live Voice שבחר בהגדרות שלו.",
+    "כל מי שמנהל שיחה קולית עם {name} שומע את הקול הזה. בברירת מחדל, כל אחד שומע את GPT Live Voice שבחר בהגדרות שלו. שינויים חלים מהשיחה הקולית הבאה.",
   "mobile.agent.voice.footerReadOnly":
     "כל מי שמנהל שיחה קולית עם {name} שומע את הקול הזה. בברירת מחדל, כל אחד שומע את GPT Live Voice שבחר בהגדרות שלו. רק מי שיכול לנהל את {name} יכול לשנות אותו.",
   "mobile.agent.voice.loadFailed": "לא ניתן לטעון את הקול.",

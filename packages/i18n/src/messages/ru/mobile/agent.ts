@@ -449,6 +449,15 @@ export const messages = {
   "mobile.agent.planCard.label": "Показывать план перед долгими задачами",
   "mobile.agent.planCard.footer":
     "Перед долгой задачей агент показывает свой план. Он начинает через 10 с или когда вы нажимаете «Начать».",
+  "mobile.agent.memorySource.title": "Память",
+  "mobile.agent.memorySource.openbot": "OpenBot",
+  "mobile.agent.memorySource.off": "Выключена",
+  "mobile.agent.memorySource.account": "Аккаунт {name}",
+  "mobile.agent.memorySource.signedIn": "Вход выполнен",
+  "mobile.agent.memorySource.signIn": "Войти",
+  "mobile.agent.memorySource.signInTitle": "Вход в {name} для {agent}",
+  "mobile.agent.memorySource.signInDescription":
+    "{agent} сохраняет и находит свою память в вашем аккаунте {name}. Каждый агент входит отдельно. Память, которую сохранил OpenBot, остаётся.",
   "mobile.agent.builtinMemory.label": "Память OpenBot",
   "mobile.agent.builtinMemory.footer":
     "Агент сохраняет и читает свою память. Выключите, чтобы использовать только приложение памяти, например Mem0. Сохранённая память остаётся.",
@@ -462,7 +471,7 @@ export const messages = {
   "mobile.agent.voice.title": "Голосовой разговор",
   "mobile.agent.voice.default": "По умолчанию",
   "mobile.agent.voice.footer":
-    "Все, кто говорит с {name} в голосовом разговоре, слышат этот голос. При выборе «По умолчанию» каждый слышит GPT Live Voice из своих настроек.",
+    "Все, кто говорит с {name} в голосовом разговоре, слышат этот голос. При выборе «По умолчанию» каждый слышит GPT Live Voice из своих настроек. Изменения действуют со следующего голосового разговора.",
   "mobile.agent.voice.footerReadOnly":
     "Все, кто говорит с {name} в голосовом разговоре, слышат этот голос. При выборе «По умолчанию» каждый слышит GPT Live Voice из своих настроек. Изменить его может только тот, кто может управлять {name}.",
   "mobile.agent.voice.loadFailed": "Не удалось загрузить голос.",

@@ -123,6 +123,7 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.preview.previousPart": "Previous part",
   "mobile.chat.preview.nextPart": "Next part",
   "mobile.chat.preview.pdfFailed": "Could not show this PDF.",
+  "mobile.chat.preview.pageFailed": "Could not show this page. Share it to open it in another app.",
   "mobile.chat.preview.spreadsheetFailed": "Could not read this spreadsheet.",
   "mobile.chat.preview.spreadsheetTooLarge":
     "This spreadsheet is too large to preview. Share it to open it in another app.",
@@ -499,6 +500,11 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.exchange.updateFrom": "Update from",
   "mobile.chat.exchange.messaged": "Messaged",
   "mobile.chat.exchange.messageFrom": "Message from",
+  "mobile.chat.activityGroup.runs": { one: "{count} routine run", other: "{count} routine runs" },
+  "mobile.chat.activityGroup.messages": { one: "{count} message", other: "{count} messages" },
+  "mobile.chat.activityGroup.group": "{items} with",
+  "mobile.chat.activityGroup.show": "Show {items} with {agents}",
+  "mobile.chat.activityGroup.hide": "Hide {items} with {agents}",
   "mobile.chat.exchange.agentCount": { one: "{count} agent", other: "{count} agents" },
   "mobile.chat.exchange.group": { one: "{count} message with", other: "{count} messages with" },
   "mobile.chat.exchange.showMessages": {

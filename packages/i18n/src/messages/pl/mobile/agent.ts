@@ -447,6 +447,15 @@ export const messages = {
   "mobile.agent.planCard.label": "Pokaż plan przed długimi zadaniami",
   "mobile.agent.planCard.footer":
     "Przed długim zadaniem agent pokazuje swój plan. Zaczyna po 10 s lub po naciśnięciu Start.",
+  "mobile.agent.memorySource.title": "Pamięć",
+  "mobile.agent.memorySource.openbot": "OpenBot",
+  "mobile.agent.memorySource.off": "Wyłączona",
+  "mobile.agent.memorySource.account": "Konto {name}",
+  "mobile.agent.memorySource.signedIn": "Zalogowano",
+  "mobile.agent.memorySource.signIn": "Zaloguj się",
+  "mobile.agent.memorySource.signInTitle": "Zaloguj się do {name} dla agenta {agent}",
+  "mobile.agent.memorySource.signInDescription":
+    "{agent} zapisuje i wyszukuje swoje wspomnienia na twoim koncie {name}. Każdy agent używa własnego logowania. Wspomnienia zapisane przez OpenBot zostają.",
   "mobile.agent.builtinMemory.label": "Pamięć OpenBot",
   "mobile.agent.builtinMemory.footer":
     "Agent zapisuje i czyta własne wspomnienia. Wyłącz, aby używać tylko aplikacji pamięci, takiej jak Mem0. Zapisane wspomnienia zostają.",
@@ -460,7 +469,7 @@ export const messages = {
   "mobile.agent.voice.title": "Rozmowa głosowa",
   "mobile.agent.voice.default": "Domyślny",
   "mobile.agent.voice.footer":
-    "Każdy, kto prowadzi rozmowę głosową z {name}, słyszy ten głos. Przy opcji Domyślny każdy słyszy GPT Live Voice wybrany we własnych ustawieniach.",
+    "Każdy, kto prowadzi rozmowę głosową z {name}, słyszy ten głos. Przy opcji Domyślny każdy słyszy GPT Live Voice wybrany we własnych ustawieniach. Zmiany działają od następnej rozmowy głosowej.",
   "mobile.agent.voice.footerReadOnly":
     "Każdy, kto prowadzi rozmowę głosową z {name}, słyszy ten głos. Przy opcji Domyślny każdy słyszy GPT Live Voice wybrany we własnych ustawieniach. Zmienić go może tylko osoba, która może zarządzać {name}.",
   "mobile.agent.voice.loadFailed": "Nie udało się wczytać głosu.",

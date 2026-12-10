@@ -165,10 +165,26 @@ export const messages = {
   "status.agent.planStopped":
     "L’agent s’est arrêté avec des étapes en cours dans son plan. Envoyez un message pour continuer.",
   "status.agent.turnStopped": "L’agent s’est arrêté.",
+  "status.agent.restartStopped":
+    "OpenBot a redémarré avant que l’agent ait terminé. Envoyez un message pour continuer.",
+  "status.agent.restartContinues": "OpenBot a redémarré avant que l’agent ait terminé. L’agent continue.",
   "status.agent.continuationLimitReached":
     "L’agent s’est arrêté avant la fin de la demande. Il ne peut plus continuer seul. Envoyez un message pour continuer.",
   "status.agent.compactionContinues":
     "La connexion s’est interrompue pendant que l’agent compactait son contexte. L’agent continue.",
   "status.agent.providerExitContinues": "L’agent s’est arrêté avant de finir sa réponse. L’agent continue.",
   "status.agent.branchTitle": "Chat dérivé",
+  "status.agent.gmailSend.title": "Envoyer cet e-mail ?",
+  "status.agent.gmailSend.from": "De",
+  "status.agent.gmailSend.to": "À",
+  "status.agent.gmailSend.cc": "Cc",
+  "status.agent.gmailSend.bcc": "Cci",
+  "status.agent.gmailSend.subject": "Objet",
+  "status.agent.gmailSend.attachments": "Pièces jointes",
+  "status.agent.gmailSend.noSubject": "(sans objet)",
+  "status.agent.gmailSend.bodyCut": "L'e-mail est plus long. Ouvre le brouillon dans Gmail pour tout lire.",
+  "status.agent.gmailSend.textVersion":
+    "Les applications de messagerie qui n'affichent que du texte brut affichent cette version :",
+  "status.agent.gmailSend.send": "Envoyer l'e-mail",
+  "status.agent.gmailSend.cancel": "Ne pas envoyer",
 } as const satisfies PartialTranslation<typeof source>;

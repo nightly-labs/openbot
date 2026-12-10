@@ -124,6 +124,7 @@ export const messages = {
   "mobile.chat.preview.previousPart": "Önceki bölüm",
   "mobile.chat.preview.nextPart": "Sonraki bölüm",
   "mobile.chat.preview.pdfFailed": "Bu PDF gösterilemedi.",
+  "mobile.chat.preview.pageFailed": "Bu sayfa gösterilemedi. Başka bir uygulamada açmak için paylaşın.",
   "mobile.chat.preview.spreadsheetFailed": "Bu elektronik tablo okunamadı.",
   "mobile.chat.preview.spreadsheetTooLarge":
     "Bu elektronik tablo önizleme için çok büyük. Başka bir uygulamada açmak için paylaşın.",
@@ -505,6 +506,11 @@ export const messages = {
   "mobile.chat.exchange.updateFrom": "Güncelleme kaynağı:",
   "mobile.chat.exchange.messaged": "Mesaj gönderildi",
   "mobile.chat.exchange.messageFrom": "Mesaj kaynağı:",
+  "mobile.chat.activityGroup.runs": { one: "{count} rutin çalıştırma", other: "{count} rutin çalıştırma" },
+  "mobile.chat.activityGroup.messages": { one: "{count} mesaj", other: "{count} mesaj" },
+  "mobile.chat.activityGroup.group": "{items}:",
+  "mobile.chat.activityGroup.show": "{agents} ile {items} göster",
+  "mobile.chat.activityGroup.hide": "{agents} ile {items} gizle",
   "mobile.chat.exchange.agentCount": { one: "{count} ajan", other: "{count} ajan" },
   "mobile.chat.exchange.group": { one: "{count} mesaj:", other: "{count} mesaj:" },
   "mobile.chat.exchange.showMessages": {

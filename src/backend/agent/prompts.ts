@@ -494,7 +494,23 @@ export function dynamicPromptResult(
 }
 
 const DETACHED_PROMPT_NOTE =
-  "The user has not answered yet. The question stays open in the chat, and the answer arrives as the user's next message, which quotes the question. Do not ask it again. End your turn unless other work does not need the answer.";
+  "The user has not answered yet. The question stays open in the chat until the user answers it, writes a new message, or OpenBot restarts, and an answer arrives as the user's next message, which quotes the question. If it closes with no answer, OpenBot tells you. Do not ask it again while it is open. End your turn unless other work does not need the answer.";
+
+const CLOSED_QUESTION_TITLE_LIMIT = 200;
+
+export function closedQuestionTitle(questions: readonly AgentPromptQuestion[], uiBlock: boolean): string {
+  const first = questions[0];
+  const title = (uiBlock ? first?.header : undefined) || first?.question || "";
+  return title.slice(0, CLOSED_QUESTION_TITLE_LIMIT);
+}
+
+export function closedQuestionsNote(titles: readonly string[]): string {
+  return [
+    "A question that you asked earlier in this chat closed with no answer, and the user cannot select it any more:",
+    ...titles.map((title) => `- ${title || "(question)"}`),
+    "Do not tell the user to use that card. If the message below answers it, use that answer. Otherwise, ask again only if you still need the answer.",
+  ].join("\n");
+}
 
 export function detachedPromptResult(
   responseKind: "dynamic-tool" | "mcp-elicitation" | "user-input" | "ui-block",
@@ -664,6 +680,12 @@ export function apiKeyPromptResult(blockId: string, saved: SavedApiKey | null): 
       }
     : { status: "skipped", blockId };
   return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
+}
+
+export type ConfirmedActionOutput = Readonly<Record<string, string>>;
+
+export function confirmedActionPromptResult(blockId: string, output: ConfirmedActionOutput): DynamicToolResult {
+  return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify({ ...output, blockId }) }] };
 }
 
 export function locationFormSpec(reason: string): UiBlockSpec | null {

@@ -183,6 +183,8 @@ export const messages = {
   "mobile.chat.preview.previousPart": "Предыдущая часть",
   "mobile.chat.preview.nextPart": "Следующая часть",
   "mobile.chat.preview.pdfFailed": "Не удалось показать этот PDF.",
+  "mobile.chat.preview.pageFailed":
+    "Не удалось показать эту страницу. Поделитесь ею, чтобы открыть в другом приложении.",
   "mobile.chat.preview.spreadsheetFailed": "Не удалось прочитать эту таблицу.",
   "mobile.chat.preview.spreadsheetTooLarge":
     "Эта таблица слишком большая для просмотра. Поделитесь ею, чтобы открыть в другом приложении.",
@@ -577,6 +579,21 @@ export const messages = {
   "mobile.chat.exchange.updateFrom": "Обновление от",
   "mobile.chat.exchange.messaged": "Написал",
   "mobile.chat.exchange.messageFrom": "Сообщение от",
+  "mobile.chat.activityGroup.runs": {
+    one: "{count} запуск задачи",
+    few: "{count} запуска задач",
+    many: "{count} запусков задач",
+    other: "{count} запуска задач",
+  },
+  "mobile.chat.activityGroup.messages": {
+    one: "{count} сообщение",
+    few: "{count} сообщения",
+    many: "{count} сообщений",
+    other: "{count} сообщения",
+  },
+  "mobile.chat.activityGroup.group": "{items}, участники:",
+  "mobile.chat.activityGroup.show": "Показать {items} (участники: {agents})",
+  "mobile.chat.activityGroup.hide": "Скрыть {items} (участники: {agents})",
   "mobile.chat.exchange.agentCount": {
     one: "{count} агент",
     few: "{count} агента",

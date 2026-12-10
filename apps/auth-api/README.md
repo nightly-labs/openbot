@@ -230,8 +230,11 @@ before any change when the port is missing. Never copy the file into this reposi
 
 ## Email delivery
 
-Private Email SMTP is the primary delivery method. Use a separate app password.
-Do not use the mailbox password.
+Resend SMTP (`smtp.resend.com`, user name `resend`, an API key as the password) is the primary
+delivery method in production, with the `openbot.run` domain verified in Resend. It replaced Private
+Email SMTP on 2026-12-08, when Private Email refused SMTP sign-in for all four mailboxes while IMAP
+still worked. The SMTP user name does not have to be an email address. The overflow mailboxes are off
+(empty user names): they use the primary host.
 
 Local development sends no email at all. Generated local defaults blank all five SMTP
 variables, which is what turns delivery off - `wrangler.jsonc` sets four of them
@@ -242,10 +245,10 @@ because `AUTH_EXPOSE_DEVELOPMENT_CODE` returns its code in the API response. To
 exercise real delivery locally, put a full set in the ignored `.dev.vars` file:
 
 ```dotenv
-EMAIL_SMTP_HOST=mail.privateemail.com
+EMAIL_SMTP_HOST=smtp.resend.com
 EMAIL_SMTP_PORT=465
-EMAIL_SMTP_USERNAME=no_reply@openbot.run
-EMAIL_SMTP_PASSWORD=<PRIVATE_EMAIL_APP_PASSWORD>
+EMAIL_SMTP_USERNAME=resend
+EMAIL_SMTP_PASSWORD=<RESEND_API_KEY>
 EMAIL_FROM=no_reply@openbot.run
 EMAIL_REPLY_TO=hello@openbot.run
 EMAIL_LICENSE_REPLY_TO=licenses@openbot.run
@@ -254,7 +257,7 @@ EMAIL_LICENSE_REPLY_TO=licenses@openbot.run
 Sign-in codes, invitations and welcome emails go from `EMAIL_FROM`, the `no_reply@openbot.run`
 mailbox, with `EMAIL_REPLY_TO` in `Reply-To`, so a reply goes to the team's inbox. An empty
 `EMAIL_REPLY_TO` uses `EMAIL_FROM` and adds no `Reply-To`. `EMAIL_SMTP_PASSWORD` is the password of
-the `EMAIL_SMTP_USERNAME` mailbox. The CI deploy reads it from the `EMAIL_SMTP_PASSWORD` secret of the
+the `EMAIL_SMTP_USERNAME` account (the Resend API key). The CI deploy reads it from the `EMAIL_SMTP_PASSWORD` secret of the
 `cloudflare-production` GitHub Environment, not from `.env.production`: when the mailbox changes,
 change both, at the time of the merge.
 
@@ -277,6 +280,30 @@ When that mailbox also reaches its limit, the email goes from the overflow mailb
 `E_DAILY_LIMIT_EXCEEDED`.
 
 `bun run env:set:smtp` encrypts the app password into `.env.production` only.
+
+### Bounces and spam reports
+
+Resend sends `email.sent`, `email.bounced` and `email.complained` events to
+`/v1/email/resend/webhook`. The route checks the Svix signature with the `RESEND_WEBHOOK_SECRET`
+secret (`whsec_...`, from the webhook page in Resend) and refuses an event older than 5 minutes. It
+stores each event ID once. Without the secret, the route refuses all events, and sign-in works as
+before.
+
+- A permanent bounce suppresses the address for 30 days. A spam report suppresses it with no end.
+  `mail_suppressions` keeps an HMAC of the address (key from `SITE_REPORT_HASH_SECRET`), not the
+  address.
+- Sign-in and invitations refuse a suppressed address with `422 email_undeliverable`. A mistyped
+  domain gets `400 invalid_email` with a `suggestion`. An address gets at most 10 sign-in codes in
+  one UTC day (`mail_recipient_days`).
+- The cron at minute 5 counts the events of the last 24 hours. With 50 sends or more, it posts to
+  `HOSTED_POOL_ALERT_WEBHOOK_URL` at 2.4% bounces (near), 3% (warning) and 5% (critical), and at
+  0.1% and 0.3% spam reports. It repeats a warning after 6 hours, and posts again when the rate goes
+  below the warning level. It does not stop the sending.
+- A D1 error in these checks lets the email go.
+
+To add the webhook, create it in Resend with the three events, then set the secret with
+`bunx wrangler secret put RESEND_WEBHOOK_SECRET` and encrypt it into `.env.production`. The CI
+deploy keeps the current value when the GitHub secret is not set.
 
 Production does not open the SMTP socket itself. From some Cloudflare locations, such as FSD, a
 socket to the mail host fails at once (#4578). The production Worker sends each email through the

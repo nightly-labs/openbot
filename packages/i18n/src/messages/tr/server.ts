@@ -361,6 +361,10 @@ export const messages = {
   "server.settings.experimentalEmail": "E-posta",
   "server.settings.experimentalEmailDescription":
     "E-posta sayfasını tüm üyelere gösterin ve posta kutularında yeni postaları denetleyin. Kapattığınızda hesaplar kalır.",
+  "server.settings.experimentalEmailDefault": "Varsayılan posta kutusu",
+  "server.settings.experimentalEmailDefaultDescription":
+    "E-posta sayfası bu posta kutusuyla açılır. Önceki sürümün uygulamaları yalnızca bu posta kutusunu gösterir.",
+  "server.settings.experimentalMailboxEmpty": "Önce bir posta kutusu bağla.",
   "server.settings.agentDefaultsTitle": "Ajan varsayılanları",
   "server.settings.threadsCard": "Mesaj dizileri ve saat dilimi",
   "server.settings.creditsCard": "Krediler",
@@ -423,6 +427,7 @@ export const messages = {
   "server.settings.signalHomePlaceSydney": "Sidney",
   "server.settings.signalHomePlaceSingapore": "Singapur",
   "server.settings.signalHomePlaceTokyo": "Tokyo",
+  "server.settings.signalHomePlaceSaoPaulo": "São Paulo",
   "server.settings.voiceModel.section": "Konuşma tanıma",
   "server.settings.voiceModel.description":
     "Bu sunucudaki ajanlar, altyazısı olmayan videoların sesini yazıya dökmek için bu modeli kullanır.",
@@ -770,6 +775,16 @@ export const messages = {
     "Doğal: ajanlar çalışırken kısa güncellemeler gönderir ve sohbet bunları gösterir. Klasik: ajanlar bitirdiklerinde bir kez yanıt verir.",
   "server.settings.responseStyleNatural": "Doğal",
   "server.settings.responseStyleClassic": "Klasik",
+  "server.settings.customBehavior": "Özel davranış",
+  "server.settings.customBehaviorDescription":
+    "Her ajana kendinizi ve nasıl davranması gerektiğini anlatın. Ajanlar bu metinleri bu sunucudaki her üyenin sohbetlerinde de kullanır.",
+  "server.settings.aboutUser": "Hakkımda",
+  "server.settings.aboutUserResize": "Hakkımda alanını yeniden boyutlandır",
+  "server.settings.aboutUserPlaceholder": "Adınız, işiniz ve ajanların sizin hakkınızda bilmesi gerekenler.",
+  "server.settings.sharedRules": "Her ajan için kurallar",
+  "server.settings.sharedRulesResize": "Kuralları yeniden boyutlandır",
+  "server.settings.sharedRulesPlaceholder": "Örneğin: İngiliz İngilizcesiyle yaz. E-posta göndermeden önce sor.",
+  "server.settings.sharedInstructionsLoadFailed": "Hakkımda ve kurallar yüklenemedi.",
   "server.settings.personalityLoadFailed": "Sunucu kişiliği yüklenemedi.",
   "server.ownerTransfer.title": "Sahiplik",
   "server.ownerTransfer.ownerTitle": "Bu sunucunun sahibisiniz",

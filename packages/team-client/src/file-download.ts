@@ -115,6 +115,15 @@ export function createRemoteFileReceiver<E, R>(
     }
   }
   const sendFrame = (data: string) => send(data).pipe(Effect.mapError(fileTransferError));
+  const cancelInactive = (transferId: string) =>
+    sendFrame(
+      encodeTeamProtocolV2Frame({
+        version: 2,
+        type: "file-cancel",
+        transferId,
+        reason: "The attachment download is no longer active.",
+      }),
+    );
   const save = Effect.fn("RemoteFileReceiver.save")(function* (id: string, entry: Download) {
     if (!entry.target) return true;
     const base64 = entry.base64.join("");
@@ -175,16 +184,10 @@ export function createRemoteFileReceiver<E, R>(
       const chunk = yield* Effect.try({ try: () => decodeTeamProtocolV2FileChunk(data), catch: fileTransferError });
       const entry = downloads.get(chunk.transferId);
       if (!entry) {
-        yield* sendFrame(
-          encodeTeamProtocolV2Frame({
-            version: 2,
-            type: "file-cancel",
-            transferId: chunk.transferId,
-            reason: "The attachment download is no longer active.",
-          }),
-        );
+        yield* cancelInactive(chunk.transferId);
         return true;
       }
+      if (chunk.offset < entry.received && chunk.offset + chunk.bytes.length <= entry.received) return true;
       if (entry.complete || chunk.offset !== entry.received || chunk.offset + chunk.bytes.length > entry.size)
         return yield* transferFailure("The host sent an invalid attachment chunk.");
       entry.received += chunk.bytes.length;
@@ -217,16 +220,28 @@ export function createRemoteFileReceiver<E, R>(
       catch: fileTransferError,
     });
     if (frame.type === "file-open") {
-      if (downloads.has(frame.transferId)) return yield* transferFailure("The host repeated an attachment transfer.");
-      if (frame.requestId !== undefined && !isRequestPending(frame.requestId)) {
+      const resumed = downloads.get(frame.transferId);
+      if (resumed) {
+        if (resumed.size !== frame.size || resumed.digest !== frame.sha256)
+          return yield* transferFailure("The host repeated an attachment transfer.");
+        if (frame.requestId !== undefined && !isRequestPending(frame.requestId)) {
+          fail(frame.transferId, sourceText("error.remote.downloadStopped"));
+          yield* cancelInactive(frame.transferId);
+          return true;
+        }
+        touch(frame.transferId);
         yield* sendFrame(
           encodeTeamProtocolV2Frame({
             version: 2,
-            type: "file-cancel",
+            type: "file-ack",
             transferId: frame.transferId,
-            reason: "The attachment download is no longer active.",
+            receivedThrough: resumed.received,
           }),
         );
+        return true;
+      }
+      if (frame.requestId !== undefined && !isRequestPending(frame.requestId)) {
+        yield* cancelInactive(frame.transferId);
         return true;
       }
       const total = [...downloads.values()]
@@ -303,7 +318,7 @@ export function createRemoteFileReceiver<E, R>(
     }
     if (frame.type === "file-complete") {
       const entry = downloads.get(frame.transferId);
-      if (!entry) return true;
+      if (!entry || entry.complete) return true;
       if (entry.received !== entry.size) {
         fail(frame.transferId, sourceText("error.remote.downloadIncomplete"));
         return yield* transferFailure(sourceText("error.remote.downloadIncomplete"));

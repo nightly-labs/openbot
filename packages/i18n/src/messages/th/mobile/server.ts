@@ -573,6 +573,7 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSydney": "ซิดนีย์",
   "mobile.server.settings.signalHomePlaceSingapore": "สิงคโปร์",
   "mobile.server.settings.signalHomePlaceTokyo": "โตเกียว",
+  "mobile.server.settings.signalHomePlaceSaoPaulo": "เซาเปาลู",
   "mobile.server.settings.voiceModelDescription": "เอเจนต์บนเซิร์ฟเวอร์นี้ใช้โมเดลนี้ถอดเสียงจากวิดีโอที่ไม่มีคำบรรยาย",
   "mobile.server.settings.voiceModelLoading": "กำลังโหลดการรู้จำเสียงพูด…",
   "mobile.server.settings.voiceModelLoadFailed": "ไม่สามารถโหลดโมเดลรู้จำเสียงพูดของเซิร์ฟเวอร์ได้",
@@ -658,6 +659,17 @@ export const messages = {
     "เป็นธรรมชาติ: เอเจนต์ส่งความคืบหน้าสั้นๆ ขณะทำงาน และแชทจะแสดงข้อความเหล่านั้น คลาสสิก: เอเจนต์ตอบครั้งเดียวเมื่อทำเสร็จ",
   "mobile.server.settings.responseStyleNatural": "เป็นธรรมชาติ",
   "mobile.server.settings.responseStyleClassic": "คลาสสิก",
+  "mobile.server.settings.customBehavior": "พฤติกรรมที่กำหนดเอง",
+  "mobile.server.settings.sharedInstructions": "เกี่ยวกับฉันและกฎ",
+  "mobile.server.settings.sharedInstructionsDescription":
+    "เอเจนต์ทุกตัวบนเซิร์ฟเวอร์นี้จะอ่านข้อความนี้ หากคำสั่งของเอเจนต์เองต่างออกไป คำสั่งของเอเจนต์จะมีผลก่อนเอเจนต์ใช้ข้อมูลนี้ในแชทของสมาชิกทุกคนบนเซิร์ฟเวอร์นี้ด้วย",
+  "mobile.server.settings.aboutUser": "เกี่ยวกับฉัน",
+  "mobile.server.settings.aboutUserPlaceholder": "ชื่อ งานของคุณ และสิ่งที่เอเจนต์ควรรู้เกี่ยวกับคุณ",
+  "mobile.server.settings.sharedRules": "กฎสำหรับเอเจนต์ทุกตัว",
+  "mobile.server.settings.sharedRulesPlaceholder": "ตัวอย่าง: เขียนเป็นภาษาอังกฤษแบบบริติช ถามก่อนส่งอีเมล",
+  "mobile.server.settings.sharedInstructionsLoadFailed": "ไม่สามารถโหลดเกี่ยวกับฉันและกฎได้",
+  "mobile.server.settings.sharedInstructionsSaveFailed": "ไม่สามารถบันทึกข้อความได้ ลองอีกครั้ง",
+  "mobile.server.settings.sharedInstructionsUnsupported": "อัปเดต OpenBot บนเซิร์ฟเวอร์นี้เพื่อเปลี่ยนเกี่ยวกับฉันและกฎจากที่นี่",
   "mobile.server.settings.personalityLoadFailed": "ไม่สามารถโหลดบุคลิกของเซิร์ฟเวอร์ได้",
   "mobile.server.settings.personalitySaveFailed": "ไม่สามารถบันทึกรูปแบบการตอบได้ ลองอีกครั้ง",
   "mobile.server.settings.personalityUnsupported": "อัปเดต OpenBot บนเซิร์ฟเวอร์นี้เพื่อเปลี่ยนรูปแบบการตอบจากที่นี่",
@@ -1148,7 +1160,7 @@ export const messages = {
     "เฉพาะแชท “ส่งข้อความถึงตัวเอง” ของคุณและผู้คนที่คุณอนุญาตเท่านั้นที่เขียนได้ คนอื่นจะไม่ได้รับการตอบกลับ เมื่อปิดอยู่ OpenBot จะตอบกลับคนที่ไม่รู้จักด้วยรหัส",
   "mobile.server.connectors.whatsapp.workingMessage": "ข้อความ “กำลังดำเนินการ…”",
   "mobile.server.connectors.whatsapp.workingMessageDescription":
-    "OpenBot จะโพสต์ข้อความนี้ขณะที่เอเจนต์ทำงาน แล้วแทนที่ด้วยคำตอบ คำขอที่รอคำขอก่อนหน้าจะได้รับข้อความรอด้วย บนหมายเลขส่วนตัว เฉพาะแชท “ส่งข้อความถึงตัวเอง” เท่านั้นที่ได้รับข้อความเหล่านี้ ปิดเพื่อโพสต์เฉพาะคำตอบ",
+    "OpenBot จะโพสต์ข้อความนี้ขณะที่เอเจนต์ทำงาน แล้วแทนที่ด้วยคำตอบ คำขอที่รอคำขอก่อนหน้าจะได้รับข้อความรอด้วย เฉพาะแชท “ส่งข้อความถึงตัวเอง” เท่านั้นที่ได้รับข้อความเหล่านี้ แชทและกลุ่มอื่นจะไม่ได้รับ ปิดเพื่อโพสต์เฉพาะคำตอบ",
   "mobile.server.connectors.whatsapp.statusReactions": "รีแอ็กชันสถานะ",
   "mobile.server.connectors.whatsapp.statusReactionsDescription":
     "OpenBot จะรีแอ็กด้วย 👀 เมื่อมีข้อความเข้ามา และด้วย ✅ เมื่อคำตอบพร้อม ปิดเพื่อไม่ส่งรีแอ็กชัน",
@@ -2041,6 +2053,8 @@ export const messages = {
   "mobile.server.transfer.copyNoAgents": "เซิร์ฟเวอร์นี้ไม่มีเอเจนต์",
   "mobile.server.transfer.copyNotMoved":
     "ช่อง โฟลว์งานประจำ เวิร์กโฟลว์ และโฟลเดอร์ Shared ของเอเจนต์จะถูกคัดลอกด้วย คีย์ API การลงชื่อเข้าใช้ ตัวเชื่อมต่อ และประวัติแชทจะไม่ถูกคัดลอก ตั้งค่าอีกครั้งบนเซิร์ฟเวอร์อื่น",
+  "mobile.server.transfer.copyNotMovedNoFiles":
+    "ช่อง โฟลว์งานประจำ และเวิร์กโฟลว์ของเอเจนต์จะถูกคัดลอกด้วย คีย์ API การลงชื่อเข้าใช้ ตัวเชื่อมต่อ และประวัติแชทจะไม่ถูกคัดลอก ตั้งค่าอีกครั้งบนเซิร์ฟเวอร์อื่น",
   "mobile.server.transfer.copySubmit": { other: "คัดลอก {count} เอเจนต์" },
   "mobile.server.transfer.copyDuplicatesTitle": "คัดลอกเอเจนต์ที่ซ้ำกันไหม",
   "mobile.server.transfer.copyDuplicatesBody":

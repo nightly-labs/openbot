@@ -163,9 +163,25 @@ export const messages = {
   "status.agent.planStopped":
     "Агент остановился, в плане остались незавершённые шаги. Отправьте сообщение, чтобы продолжить.",
   "status.agent.turnStopped": "Агент остановился.",
+  "status.agent.restartStopped":
+    "OpenBot перезапустился до того, как агент закончил. Отправьте сообщение, чтобы продолжить.",
+  "status.agent.restartContinues": "OpenBot перезапустился до того, как агент закончил. Агент продолжает.",
   "status.agent.continuationLimitReached":
     "Агент остановился, не завершив запрос. Он больше не может продолжить сам. Отправьте сообщение, чтобы продолжить.",
   "status.agent.compactionContinues": "Соединение прервалось, пока агент сжимал контекст. Агент продолжает.",
   "status.agent.providerExitContinues": "Агент остановился, не закончив ответ. Агент продолжает.",
   "status.agent.branchTitle": "Ответвлённый чат",
+  "status.agent.gmailSend.title": "Отправить это письмо?",
+  "status.agent.gmailSend.from": "От",
+  "status.agent.gmailSend.to": "Кому",
+  "status.agent.gmailSend.cc": "Копия",
+  "status.agent.gmailSend.bcc": "Скрытая копия",
+  "status.agent.gmailSend.subject": "Тема",
+  "status.agent.gmailSend.attachments": "Вложения",
+  "status.agent.gmailSend.noSubject": "(без темы)",
+  "status.agent.gmailSend.bodyCut": "Письмо длиннее. Откройте черновик в Gmail, чтобы прочитать его целиком.",
+  "status.agent.gmailSend.textVersion":
+    "Почтовые приложения, которые показывают только простой текст, покажут эту версию:",
+  "status.agent.gmailSend.send": "Отправить письмо",
+  "status.agent.gmailSend.cancel": "Не отправлять",
 } as const satisfies PartialTranslation<typeof source>;

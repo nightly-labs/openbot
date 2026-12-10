@@ -27,9 +27,9 @@ import { useAgentChatPrefetch } from "@/features/agents/components/use-agent-cha
 import { agentOpenHref, useAgentOpenThread } from "@/features/agents/components/use-waiting-thread";
 import {
   agentListWaitReason,
-  useAgentListActivity,
   useAgentListUnreadCount,
   useAgentListUnreadThreadCount,
+  useAgentRowActivity,
 } from "@/features/workspace/components/use-agent-activity";
 import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-context";
 import { agentActivityMood } from "@/features/workspace/model/agent-activity";
@@ -139,7 +139,7 @@ const PinnedAgentItem = memo(function PinnedAgentItem({ agent }: { agent: Mobile
   const unreadCount = useAgentListUnreadCount(agent.id);
   const unreadThreads = useAgentListUnreadThreadCount(agent.id);
   const unreadTotal = unreadCount + unreadThreads;
-  const activity = useAgentListActivity(agent.id);
+  const activity = useAgentRowActivity(agent.id);
   const waitReason = agentListWaitReason(activity);
   const mood = agentActivityMood(activity);
   const { taskId: openThreadTaskId, unreadInThreads } = useAgentOpenThread(agent, activity, unreadCount, unreadThreads);

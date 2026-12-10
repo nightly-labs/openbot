@@ -59,6 +59,9 @@ export const messages = {
   "mobile.auth.email.companyWaiting": "会社のサインインを待っています…",
   "mobile.auth.email.developmentCode": "開発用コード: {code}",
   "mobile.auth.email.error.invalidEmail": "有効なメールアドレスを入力してください。",
+  "mobile.auth.email.suggestion": "{email} ではありませんか？",
+  "mobile.auth.email.error.undeliverable":
+    "このアドレスへのメールは届きませんでした。アドレスを確認するか、別のメールアドレスを使ってください。",
   "mobile.auth.email.error.wait": "しばらく待ってから、別のコードをリクエストしてください。",
   "mobile.auth.email.error.deliveryUnconfirmed":
     "コードが送信されたことを OpenBot で確認できませんでした。別のコードを送信する前に、配信を確認してください。",

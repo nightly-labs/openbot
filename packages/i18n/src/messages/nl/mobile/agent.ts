@@ -422,6 +422,15 @@ export const messages = {
   "mobile.agent.planCard.label": "Plan tonen vóór lange taken",
   "mobile.agent.planCard.footer":
     "Vóór een lange taak toont de agent zijn plan. Hij begint na 10 s, of als je op Starten drukt.",
+  "mobile.agent.memorySource.title": "Geheugen",
+  "mobile.agent.memorySource.openbot": "OpenBot",
+  "mobile.agent.memorySource.off": "Uit",
+  "mobile.agent.memorySource.account": "{name}-account",
+  "mobile.agent.memorySource.signedIn": "Ingelogd",
+  "mobile.agent.memorySource.signIn": "Inloggen",
+  "mobile.agent.memorySource.signInTitle": "Inloggen bij {name} voor {agent}",
+  "mobile.agent.memorySource.signInDescription":
+    "{agent} bewaart en vindt zijn herinneringen in je {name}-account. Elke agent gebruikt een eigen login. Herinneringen die OpenBot bewaarde, blijven.",
   "mobile.agent.builtinMemory.label": "OpenBot-geheugen",
   "mobile.agent.builtinMemory.footer":
     "De agent bewaart en leest zijn eigen herinneringen. Zet dit uit om alleen een geheugen-app zoals Mem0 te gebruiken. Bewaarde herinneringen blijven.",
@@ -435,7 +444,7 @@ export const messages = {
   "mobile.agent.voice.title": "Spraakgesprek",
   "mobile.agent.voice.default": "Standaard",
   "mobile.agent.voice.footer":
-    "Iedereen die een spraakgesprek met {name} voert, hoort deze stem. Met Standaard hoort iedereen de GPT Live Voice die die persoon in de eigen instellingen koos.",
+    "Iedereen die een spraakgesprek met {name} voert, hoort deze stem. Met Standaard hoort iedereen de GPT Live Voice die die persoon in de eigen instellingen koos. Wijzigingen gelden vanaf het volgende spraakgesprek.",
   "mobile.agent.voice.footerReadOnly":
     "Iedereen die een spraakgesprek met {name} voert, hoort deze stem. Met Standaard hoort iedereen de GPT Live Voice die die persoon in de eigen instellingen koos. Alleen iemand die {name} mag beheren, kan dit wijzigen.",
   "mobile.agent.voice.loadFailed": "Kan de stem niet laden.",

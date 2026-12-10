@@ -161,10 +161,25 @@ export const messages = {
   "status.agent.planContinues": "El plan tiene pasos pendientes. El agente continúa ({current} de {limit}).",
   "status.agent.planStopped": "El agente se detuvo con pasos pendientes en su plan. Envía un mensaje para continuar.",
   "status.agent.turnStopped": "El agente se detuvo.",
+  "status.agent.restartStopped":
+    "OpenBot se reinició antes de que el agente terminara. Envía un mensaje para continuar.",
+  "status.agent.restartContinues": "OpenBot se reinició antes de que el agente terminara. El agente continúa.",
   "status.agent.continuationLimitReached":
     "El agente se detuvo antes de terminar la solicitud. No puede continuar solo otra vez. Envía un mensaje para continuar.",
   "status.agent.compactionContinues":
     "La conexión se detuvo mientras el agente compactaba su contexto. El agente continúa.",
   "status.agent.providerExitContinues": "El agente se detuvo antes de terminar su respuesta. El agente continúa.",
   "status.agent.branchTitle": "Chat ramificado",
+  "status.agent.gmailSend.title": "¿Enviar este correo?",
+  "status.agent.gmailSend.from": "De",
+  "status.agent.gmailSend.to": "Para",
+  "status.agent.gmailSend.cc": "Cc",
+  "status.agent.gmailSend.bcc": "Cco",
+  "status.agent.gmailSend.subject": "Asunto",
+  "status.agent.gmailSend.attachments": "Adjuntos",
+  "status.agent.gmailSend.noSubject": "(sin asunto)",
+  "status.agent.gmailSend.bodyCut": "El correo es más largo. Abre el borrador en Gmail para leerlo entero.",
+  "status.agent.gmailSend.textVersion": "Las apps de correo que solo muestran texto sin formato muestran esta versión:",
+  "status.agent.gmailSend.send": "Enviar correo",
+  "status.agent.gmailSend.cancel": "No enviar",
 } as const satisfies PartialTranslation<typeof source>;

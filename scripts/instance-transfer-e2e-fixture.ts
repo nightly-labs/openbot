@@ -158,6 +158,7 @@ export function emptyInstanceTransferService(
   const serverPreferences: InstanceTransferOptions["serverPreferences"] = {
     timezone: preference<string | null>("timezone", "Europe/Warsaw"),
     personality: preference("personality", { responseStyle: "natural" as const }),
+    sharedInstructions: preference("sharedInstructions", { enabled: false, aboutUser: "", rules: "" }),
     busyMessageMode: preference("busyMessageMode", { mode: "queue" as const }),
     agentDefaults: preference("agentDefaults", DEFAULT_AGENT_DEFAULTS),
     memoryLimit: preference("memoryLimit", { limit: 128 as const }),

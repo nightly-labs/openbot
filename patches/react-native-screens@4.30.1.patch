@@ -44,7 +44,7 @@ index 2f2133bf28c8e7e0fe0d63f71ba34c6b070ae06e..85f0778d3d661bb269c81be0184c4718
  
                  if (child is ScreenStackHeaderConfig) {
 diff --git a/android/src/main/java/com/swmansion/rnscreens/ScreenContainer.kt b/android/src/main/java/com/swmansion/rnscreens/ScreenContainer.kt
-index 6f935c145068b68e0233faa668cc70f8c411169f..66ef4375c64ed2239976c9b439dc371144d53fa7 100644
+index 6f935c145068b68e0233faa668cc70f8c411169f..b6ad2b84793aa9a530c17001dd958df9a202005c 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/ScreenContainer.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/ScreenContainer.kt
 @@ -13,6 +13,7 @@ import androidx.fragment.app.FragmentManager
@@ -65,7 +65,7 @@ index 6f935c145068b68e0233faa668cc70f8c411169f..66ef4375c64ed2239976c9b439dc3711
      override fun shouldDelayChildPressedState(): Boolean = false
  
      override fun onLayout(
-@@ -72,9 +76,20 @@ open class ScreenContainer(
+@@ -72,9 +76,24 @@ open class ScreenContainer(
              (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
                  .hideSoftInputFromWindow(windowToken, InputMethodManager.HIDE_NOT_ALWAYS)
          }
@@ -76,18 +76,22 @@ index 6f935c145068b68e0233faa668cc70f8c411169f..66ef4375c64ed2239976c9b439dc3711
 +            if (!isHostActivityDestroyed() || !e.isThrownByViewGroupRemoveFromArray()) {
 +                throw e
 +            }
++        } catch (e: NullPointerException) {
++            if (!isHostActivityDestroyed() || !e.isThrownByViewGroupRemoveFromArray()) {
++                throw e
++            }
 +        }
      }
  
 +    private fun isHostActivityDestroyed(): Boolean = (context as? ReactContext)?.currentActivity?.isDestroyed == true
 +
-+    private fun IndexOutOfBoundsException.isThrownByViewGroupRemoveFromArray(): Boolean =
++    private fun RuntimeException.isThrownByViewGroupRemoveFromArray(): Boolean =
 +        stackTrace.firstOrNull { it.className == VIEW_GROUP_CLASS_NAME }?.methodName == REMOVE_FROM_ARRAY_METHOD_NAME
 +
      override fun requestLayout() {
          super.requestLayout()
          @Suppress("SENSELESS_COMPARISON") // mLayoutCallback can be null here since this method can be called in init
-@@ -278,6 +293,8 @@ open class ScreenContainer(
+@@ -278,6 +297,8 @@ open class ScreenContainer(
      override fun onAttachedToWindow() {
          super.onAttachedToWindow()
          isAttached = true
@@ -96,7 +100,7 @@ index 6f935c145068b68e0233faa668cc70f8c411169f..66ef4375c64ed2239976c9b439dc3711
          setupFragmentManager()
      }
  
-@@ -315,8 +332,7 @@ open class ScreenContainer(
+@@ -315,8 +336,7 @@ open class ScreenContainer(
          // attempt to reattach previously registered fragments that are not removed
          fragmentManager?.let {
              if (!it.isDestroyed) {
@@ -106,7 +110,7 @@ index 6f935c145068b68e0233faa668cc70f8c411169f..66ef4375c64ed2239976c9b439dc3711
              }
          }
  
-@@ -342,6 +358,37 @@ open class ScreenContainer(
+@@ -342,6 +362,37 @@ open class ScreenContainer(
          }
      }
  
@@ -144,7 +148,7 @@ index 6f935c145068b68e0233faa668cc70f8c411169f..66ef4375c64ed2239976c9b439dc3711
      override fun onMeasure(
          widthMeasureSpec: Int,
          heightMeasureSpec: Int,
-@@ -380,7 +427,12 @@ open class ScreenContainer(
+@@ -380,7 +431,12 @@ open class ScreenContainer(
      }
  
      fun performUpdates() {
@@ -158,7 +162,7 @@ index 6f935c145068b68e0233faa668cc70f8c411169f..66ef4375c64ed2239976c9b439dc3711
              return
          }
          needsUpdate = false
-@@ -456,4 +508,10 @@ open class ScreenContainer(
+@@ -456,4 +512,10 @@ open class ScreenContainer(
      protected open fun notifyContainerUpdate() {
          topScreen?.fragmentWrapper?.onContainerUpdate()
      }
@@ -170,10 +174,20 @@ index 6f935c145068b68e0233faa668cc70f8c411169f..66ef4375c64ed2239976c9b439dc3711
 +    }
  }
 diff --git a/android/src/main/java/com/swmansion/rnscreens/ScreenStack.kt b/android/src/main/java/com/swmansion/rnscreens/ScreenStack.kt
-index 2372cac68d83deeb0a384d56c69b814c3bed9673..a3463b3a20a58bb75e1a277d9a4015e75b14a600 100644
+index 2372cac68d83deeb0a384d56c69b814c3bed9673..5f0063b5063c71a55294251b0ef21b2f185ec036 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/ScreenStack.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/ScreenStack.kt
-@@ -83,6 +83,10 @@ class ScreenStack(
+@@ -4,6 +4,9 @@ import android.content.Context
+ import android.graphics.Canvas
+ import android.os.Build
+ import android.view.View
++import androidx.fragment.app.Fragment
++import androidx.fragment.app.FragmentManager
++import androidx.fragment.app.FragmentTransaction
+ import com.facebook.react.bridge.ReactContext
+ import com.facebook.react.uimanager.UIManagerHelper
+ import com.swmansion.rnscreens.Screen.StackAnimation
+@@ -83,6 +86,10 @@ class ScreenStack(
              return
          }
  
@@ -184,6 +198,40 @@ index 2372cac68d83deeb0a384d56c69b814c3bed9673..a3463b3a20a58bb75e1a277d9a4015e7
          super.endViewTransition(view)
  
          disappearingTransitioningChildren.remove(view)
+@@ -268,7 +275,7 @@ class ScreenStack(
+                         dismissedWrappers.contains(
+                             wrapper,
+                         )
+-                }.forEach { wrapper -> transaction.remove(wrapper.fragment) }
++                }.forEach { wrapper -> removeStaleFragment(transaction, wrapper.fragment) }
+ 
+             // Remove all screens underneath visibleBottom && these marked for preload, but keep newTop.
+             screenWrappers
+@@ -320,6 +327,24 @@ class ScreenStack(
+         }
+     }
+ 
++    private fun removeStaleFragment(
++        transaction: FragmentTransaction,
++        fragment: Fragment,
++    ) {
++        val owner = fragment.ownerFragmentManager()
++        when {
++            owner == null || owner === fragmentManager -> transaction.remove(fragment)
++            !owner.isDestroyed -> owner.beginTransaction().remove(fragment).commitAllowingStateLoss()
++        }
++    }
++
++    private fun Fragment.ownerFragmentManager(): FragmentManager? =
++        try {
++            parentFragmentManager
++        } catch (e: IllegalStateException) {
++            null
++        }
++
+     // only top visible screen should be accessible
+     internal fun updateA11yForVisibleScreens() {
+         if (screenWrappers.size > 1 && currentVisibleBottom != null) {
 diff --git a/android/src/main/java/com/swmansion/rnscreens/bottomsheet/SheetDelegate.kt b/android/src/main/java/com/swmansion/rnscreens/bottomsheet/SheetDelegate.kt
 index 800407998ed12d559a6fde732dde1a6ae8b3f172..036aebd158228cd0990e646195967a29509b96dd 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/bottomsheet/SheetDelegate.kt

@@ -58,6 +58,8 @@ export const messages = {
   "mobile.auth.email.companyWaiting": "正在等待公司登入…",
   "mobile.auth.email.developmentCode": "開發驗證碼：{code}",
   "mobile.auth.email.error.invalidEmail": "請輸入有效的電子郵件地址。",
+  "mobile.auth.email.suggestion": "你是不是想輸入 {email}？",
+  "mobile.auth.email.error.undeliverable": "發往此地址的郵件被退回。請檢查地址或使用其他電子郵件。",
   "mobile.auth.email.error.wait": "請稍後再請求新的驗證碼。",
   "mobile.auth.email.error.deliveryUnconfirmed":
     "OpenBot 無法確認驗證碼是否已傳送。請先檢查傳送狀態，再發送新的驗證碼。",

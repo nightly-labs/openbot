@@ -22,6 +22,11 @@ import {
   GITHUB_SIGNATURE_HEADER,
   GITHUB_SIGNATURE_PATTERN,
 } from "@openbot/contracts/signal-protocol/github-route";
+import {
+  GOOGLE_MCP_DAILY_UNITS_HEADER,
+  GOOGLE_MCP_UNITS_TODAY_HEADER,
+  GOOGLE_OAUTH_TOKEN_PATH,
+} from "@openbot/contracts/signal-protocol/google-oauth";
 import type { IngressRoute } from "@openbot/contracts/signal-protocol/ingress-queue";
 import {
   WEBHOOK_DELIVERY_BODY_BYTES_LIMIT,
@@ -66,6 +71,12 @@ import { z } from "zod";
 import type { RemoteApiConfig } from "./config";
 import { type DiscordApi, type DiscordUpload, decodeDiscordApiRequest } from "./discord-api";
 import type { SignalEntry } from "./entry";
+import {
+  decodeGoogleOAuthTokenRequest,
+  exchangeGoogleToken,
+  GOOGLE_OAUTH_REQUEST_BYTES_LIMIT,
+  googleOAuthError,
+} from "./google-oauth";
 import { type ForwardCheck, forwardRefusedResponse, type IngressForward } from "./ingress-forward";
 import type { IngressHome } from "./ingress-queue";
 import { SLACK_DELIVERY_BODY_BYTES_LIMIT, type SlackDeliveryKind } from "./protocol";
@@ -74,7 +85,7 @@ import {
   AUTHENTICATION_UNAVAILABLE_REASONS,
   type SignalService,
   type SignalSocket,
-  type SignalTokens,
+  SignalTokens,
   type SlackDeliveryResponse,
   type TelegramLinkFailure,
   type WatchRelayAnswer,
@@ -92,6 +103,7 @@ const SLACK_BOT_ID_PATTERN = /^B[A-Z0-9]{1,127}$/u;
 const SLACK_BLOCK_DEPTH_LIMIT = 4;
 const SLACK_RETRY_REASON_PATTERN = /^[a-z0-9_]{1,64}$/u;
 const DISCORD_SESSION_PATTERN = /^Bearer ([A-Za-z0-9_-]{43})$/u;
+const TICKET_BEARER_PATTERN = /^Bearer ([A-Za-z0-9_-]{1,2048}\.[A-Za-z0-9_-]{1,2048}\.[A-Za-z0-9_-]{1,512})$/u;
 const DISCORD_JSON_BODY_BYTES_LIMIT = 512 * 1024;
 const DISCORD_UPLOAD_BODY_BYTES_LIMIT = DISCORD_UPLOAD_BYTES_LIMIT + 64 * 1024;
 const AUTH_EVENT_BODY_BYTES_LIMIT = 64 * 1024;
@@ -574,6 +586,46 @@ export function createRemoteApiApp(
         if (!discord)
           return (await handoff?.discordCall(raw.contentType, raw.body)) ?? discordError(503, "unavailable");
         return discordCallResponse(signal, runtime, discord, input, request.signal);
+      },
+      { parse: "none" },
+    )
+    .post(
+      GOOGLE_OAUTH_TOKEN_PATH,
+      async ({ request }) => {
+        const ticket = TICKET_BEARER_PATTERN.exec(request.headers.get("authorization") ?? "")?.[1];
+        const verified = ticket
+          ? await runtime.runPromise(
+              Effect.gen(function* () {
+                const tokens = yield* SignalTokens;
+                return yield* tokens.verifyTicket(ticket);
+              }).pipe(Effect.result),
+            )
+          : null;
+        const claims = verified && Result.isSuccess(verified) ? verified.success : null;
+        const caller = claims ? signal.acceptGoogleTokenRequest(claims) : "unauthorized";
+        if (!claims || caller !== "ok") {
+          await request.body?.cancel();
+          return caller === "rate_limited" ? googleOAuthError(429, caller) : googleOAuthError(401, "unauthorized");
+        }
+        const google = config.google;
+        if (!google) {
+          await request.body?.cancel();
+          return googleOAuthError(503, "unavailable");
+        }
+        if ((request.headers.get("content-type") ?? "").split(";", 1)[0]?.trim().toLowerCase() !== "application/json") {
+          await request.body?.cancel();
+          return googleOAuthError(400, "invalid_request");
+        }
+        const body = await readBody(request, GOOGLE_OAUTH_REQUEST_BYTES_LIMIT);
+        const input = body ? decodeGoogleOAuthTokenRequest(body) : null;
+        if (!input) return googleOAuthError(400, "invalid_request");
+        const quota = signal.googleMcpQuota(claims, input.usage);
+        const answer = quota.overLimit
+          ? googleOAuthError(429, "daily_limit")
+          : await exchangeGoogleToken(google, input, request.signal);
+        answer.headers.set(GOOGLE_MCP_DAILY_UNITS_HEADER, String(quota.dailyUnits));
+        if (quota.unitsToday !== null) answer.headers.set(GOOGLE_MCP_UNITS_TODAY_HEADER, String(quota.unitsToday));
+        return answer;
       },
       { parse: "none" },
     )

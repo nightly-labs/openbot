@@ -110,6 +110,8 @@ export const messages = {
   "error.backend.channelRoutingTooLong": "該請求超出路由上下文限制。請選擇成員，或傳送更短的請求。",
   "error.backend.channelTaskMemberRequired": "請為該任務選擇一位成員。",
   "error.backend.channelTaskStopped": "已停止。請繼續或重新分派該任務。",
+  "error.backend.channelSteerUnconfirmed":
+    "智慧體沒有確認收到你的新訊息。請檢視它的最後一條回覆，然後繼續或重新分派該任務。",
   "error.backend.channelRoutingUnreadable": "負責人無法分派這條訊息。請將其分派給一位成員。",
   "error.backend.channelRoutingFailed": "分派失敗。請選擇一位成員，或重試。",
   "error.backend.channelLeadTimedOut": "頻道主責沒有及時回答。請選擇一位成員，或重試。",
@@ -265,6 +267,10 @@ export const messages = {
     "伺服器拒絕了你登入所用的帳號。請確認該帳號可以使用此服務。要使用其他帳號，請先登出，再重新登入。",
   "error.backend.mcpSignInClientRefused":
     "完成登入時，登入伺服器未接受 OpenBot。請重新登入，OpenBot 會重新向伺服器註冊。",
+  "error.backend.googleSignInNeedsAccount": "請先登入你的 OpenBot 帳戶。OpenBot 需要它來完成 Google 登入。",
+  "error.backend.googleSignInUnavailable": "OpenBot 無法完成 Google 登入。請稍後重試。",
+  "error.backend.googleMcpDailyLimit": "{service} 已達到此 Google 帳號今天的 OpenBot 限額。明天即可再次使用。",
+  "error.backend.googleMcpLimited": "Google 暫時限制了 {service} 的使用。請稍後重試。",
   "error.backend.mcpSignInAppRefused":
     "登入伺服器未接受該伺服器的登入應用。請檢查登入應用的用戶端 ID 和用戶端金鑰，然後重新登入。",
   "error.backend.mcpSignInAppSecretMissing":
@@ -302,6 +308,8 @@ export const messages = {
     "OpenBot 無法啟動 MCP 伺服器 {name}，因為執行 OpenBot 的電腦上沒有安裝它的程式。請在那台電腦上安裝提供 {name} 的應用，或在 市場、應用 中關閉 {name}。",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} 無法使用 MCP 伺服器 {name}，因為它的工具 {tool} 的輸入格式不受 {provider} 支援。{provider} 智慧體會在沒有 {name} 的情況下工作。使用其他提供方的智慧體仍可使用它。",
+  "error.backend.mcpServerToolCheckPending":
+    "由於 {name} 沒有及時傳送工具清單，{provider} 智慧體不會在此聊天中使用 MCP 伺服器 {name}。OpenBot 檢查完它的工具後，之後的聊天可以使用 {name}。",
   "error.backend.mcpServerStartAbandoned": "伺服器啟動前 {provider} 已停止等待，因此其智慧體無法獲得此伺服器的工具。",
   "error.backend.mcpServerStoppedDuringCall": "MCP 伺服器在響應此次呼叫前停止了。",
   "error.backend.mcpToolSchemaRefused":
@@ -494,4 +502,12 @@ export const messages = {
   "error.backend.taskRemoteUnsupported": "任務僅適用於本電腦上的助手。",
   "error.backend.taskMessageFailed": "OpenBot 無法將訊息傳送給該任務，請稍後重試。",
   "error.backend.taskStartFailed": "OpenBot 無法啟動該任務，請改為在本輪對話中完成。",
+  "error.backend.uiBlockActionRunning": "OpenBot 仍在執行此操作。請等待完成。",
+  "error.backend.gmailDraftChanged": "OpenBot 顯示草稿後草稿已更改，因此未傳送。請讓智慧體再次顯示。",
+  "error.backend.gmailSendFailed": "Gmail 未傳送草稿：{reason}",
+  "error.backend.memorySourceSignedOut": "此助手尚未登入 {name}。請讓使用者在你的設定中重新登入。",
+  "error.backend.webhookDomainInvalid": "請輸入域名，例如 hooks.example.com。",
+  "error.backend.webhookDomainUnreachable": "OpenBot 無法訪問 https://{domain}。請檢查 DNS 記錄和 TLS 證書，然後重試。",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} 沒有將 Webhook 請求原樣傳送到 hooks.openbot.run。請檢查代理，然後重試。",
 } as const satisfies PartialTranslation<typeof source>;

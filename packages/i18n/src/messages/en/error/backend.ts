@@ -121,6 +121,8 @@ export const messages = defineMessages("error.backend", {
     "This request exceeds the routing context limit. Select a member or send a shorter request.",
   "error.backend.channelTaskMemberRequired": "Choose a member for this task.",
   "error.backend.channelTaskStopped": "Stopped. Continue or reassign this task.",
+  "error.backend.channelSteerUnconfirmed":
+    "The agent did not confirm that it got your new message. Check its last reply, then continue or reassign this task.",
   "error.backend.channelRoutingUnreadable": "The lead could not route this message. Reassign it to a member.",
   "error.backend.channelRoutingFailed": "Routing failed. Choose a member or try again.",
   "error.backend.channelLeadTimedOut": "The channel lead did not answer in time. Choose a member or try again.",
@@ -297,6 +299,12 @@ export const messages = defineMessages("error.backend", {
     "The server refused the account that you signed in with. Check that this account can use the service. To use another account, sign out, then sign in again.",
   "error.backend.mcpSignInClientRefused":
     "The sign-in server did not accept OpenBot when it completed the sign-in. Sign in again: OpenBot registers with the server again.",
+  "error.backend.googleSignInNeedsAccount":
+    "Sign in to your OpenBot account first. OpenBot needs it to complete a Google sign-in.",
+  "error.backend.googleSignInUnavailable": "OpenBot could not complete the Google sign-in. Try again later.",
+  "error.backend.googleMcpDailyLimit":
+    "{service} reached today's OpenBot limit for this Google account. It works again tomorrow.",
+  "error.backend.googleMcpLimited": "Google limited {service} use for now. Try again later.",
   "error.backend.mcpSignInAppRefused":
     "The sign-in server did not accept the sign-in app of this server. Check the client ID and the client secret of the sign-in app, then sign in again.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -339,6 +347,8 @@ export const messages = defineMessages("error.backend", {
     "OpenBot could not start the MCP server {name}, because its program is not installed on the computer that runs OpenBot. Install the app that gives {name} on that computer, or turn {name} off in Marketplace, Apps.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} cannot use the MCP server {name}, because its tool {tool} has an input format that {provider} does not support. {provider} agents work without {name}. Agents with other providers can still use it.",
+  "error.backend.mcpServerToolCheckPending":
+    "{provider} agents do not use the MCP server {name} in this chat, because {name} did not send its tool list in time. A later chat can use {name} when OpenBot has checked its tools.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} stopped waiting before the server started, so its agents do not get the tools of this server.",
   "error.backend.mcpServerStoppedDuringCall": "The MCP server stopped before it answered this call.",
@@ -573,4 +583,15 @@ export const messages = defineMessages("error.backend", {
   "error.backend.taskRemoteUnsupported": "Tasks are only available for agents on this computer.",
   "error.backend.taskMessageFailed": "OpenBot could not send the message to the task. Try again later.",
   "error.backend.taskStartFailed": "OpenBot could not start the task. Do the work in this turn instead.",
+  "error.backend.uiBlockActionRunning": "OpenBot is still doing this. Wait until it is done.",
+  "error.backend.gmailDraftChanged":
+    "The draft changed after OpenBot showed it, so it was not sent. Ask the agent to show it again.",
+  "error.backend.gmailSendFailed": "Gmail did not send the draft: {reason}",
+  "error.backend.memorySourceSignedOut":
+    "{name} is not signed in for this agent. Ask the user to sign in again in your settings.",
+  "error.backend.webhookDomainInvalid": "Enter a domain name, for example hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot could not reach https://{domain}. Check the DNS record and the TLS certificate, then try again.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} does not send webhook requests unchanged to hooks.openbot.run. Check the proxy, then try again.",
 });

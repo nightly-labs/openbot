@@ -431,6 +431,15 @@ export const messages = {
   "mobile.agent.planCard.label": "Montrer le plan avant les longues tâches",
   "mobile.agent.planCard.footer":
     "Avant une longue tâche, l’agent montre son plan. Il commence après 10 s ou quand vous appuyez sur Démarrer.",
+  "mobile.agent.memorySource.title": "Mémoire",
+  "mobile.agent.memorySource.openbot": "OpenBot",
+  "mobile.agent.memorySource.off": "Désactivée",
+  "mobile.agent.memorySource.account": "Compte {name}",
+  "mobile.agent.memorySource.signedIn": "Connecté",
+  "mobile.agent.memorySource.signIn": "Se connecter",
+  "mobile.agent.memorySource.signInTitle": "Se connecter à {name} pour {agent}",
+  "mobile.agent.memorySource.signInDescription":
+    "{agent} enregistre et retrouve ses souvenirs dans votre compte {name}. Chaque agent utilise sa propre connexion. Les souvenirs enregistrés par OpenBot restent.",
   "mobile.agent.builtinMemory.label": "Mémoire OpenBot",
   "mobile.agent.builtinMemory.footer":
     "L’agent enregistre et lit ses propres souvenirs. Désactivez-la pour utiliser seulement une app de mémoire, comme Mem0. Les souvenirs enregistrés restent.",
@@ -444,7 +453,7 @@ export const messages = {
   "mobile.agent.voice.title": "Conversation vocale",
   "mobile.agent.voice.default": "Par défaut",
   "mobile.agent.voice.footer":
-    "Toute personne en conversation vocale avec {name} entend cette voix. Avec Par défaut, chaque personne entend la GPT Live Voice choisie dans ses propres réglages.",
+    "Toute personne en conversation vocale avec {name} entend cette voix. Avec Par défaut, chaque personne entend la GPT Live Voice choisie dans ses propres réglages. Les modifications s’appliquent à la prochaine conversation vocale.",
   "mobile.agent.voice.footerReadOnly":
     "Toute personne en conversation vocale avec {name} entend cette voix. Avec Par défaut, chaque personne entend la GPT Live Voice choisie dans ses propres réglages. Seule une personne qui peut gérer {name} peut la modifier.",
   "mobile.agent.voice.loadFailed": "Impossible de charger la voix.",

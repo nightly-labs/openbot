@@ -426,6 +426,15 @@ export const messages = {
   "mobile.agent.planCard.label": "Mostrar o plano antes de tarefas longas",
   "mobile.agent.planCard.footer":
     "Antes de uma tarefa longa, o agente mostra o plano. Ele começa após 10 s ou quando você toca em Iniciar.",
+  "mobile.agent.memorySource.title": "Memória",
+  "mobile.agent.memorySource.openbot": "OpenBot",
+  "mobile.agent.memorySource.off": "Desativada",
+  "mobile.agent.memorySource.account": "Conta {name}",
+  "mobile.agent.memorySource.signedIn": "Conectado",
+  "mobile.agent.memorySource.signIn": "Entrar",
+  "mobile.agent.memorySource.signInTitle": "Entrar no {name} para {agent}",
+  "mobile.agent.memorySource.signInDescription":
+    "{agent} salva e encontra as memórias na sua conta {name}. Cada agente usa o próprio login. As memórias que o OpenBot salvou continuam.",
   "mobile.agent.builtinMemory.label": "Memória do OpenBot",
   "mobile.agent.builtinMemory.footer":
     "O agente salva e lê as próprias memórias. Desative para usar só um app de memória, como o Mem0. As memórias salvas continuam.",
@@ -439,7 +448,7 @@ export const messages = {
   "mobile.agent.voice.title": "Conversa por voz",
   "mobile.agent.voice.default": "Padrão",
   "mobile.agent.voice.footer":
-    "Todos que fazem uma conversa por voz com {name} ouvem esta voz. Com Padrão, cada pessoa ouve a GPT Live Voice que escolheu nos próprios ajustes.",
+    "Todos que fazem uma conversa por voz com {name} ouvem esta voz. Com Padrão, cada pessoa ouve a GPT Live Voice que escolheu nos próprios ajustes. Mudanças valem a partir da próxima conversa por voz.",
   "mobile.agent.voice.footerReadOnly":
     "Todos que fazem uma conversa por voz com {name} ouvem esta voz. Com Padrão, cada pessoa ouve a GPT Live Voice que escolheu nos próprios ajustes. Só quem pode gerenciar {name} pode mudá-la.",
   "mobile.agent.voice.loadFailed": "Não foi possível carregar a voz.",
