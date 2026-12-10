@@ -241,6 +241,8 @@ const DOCUMENT_ENUMERATION_TIMEOUT_MS = 10_000;
 const PREVIEW_STALE_AFTER_MS = 1_000;
 const PAGE_CHANGE_INTERVAL_MS = 250;
 const VIEW_FRAME_QUALITY = 85;
+const VIEW_SELECT_IN_PAGE_CSS =
+  'select:not([multiple], [size]), select[size="1"]:not([multiple]), ::picker(select) { appearance: base-select !important; }';
 const VIEW_FRAME_MAX_WIDTH = 1_280;
 const VIEW_FRAME_MAX_HEIGHT = 800;
 const VIEW_FRAME_LIMIT = 2_048;
@@ -2573,6 +2575,23 @@ export class BrowserHost {
     return capture;
   });
 
+  #syncViewSelectStyle(tab: BrowserHostTab): void {
+    const watched = tab.viewInvalidations.size > 0 && !tab.closing && !tab.contents.isDestroyed();
+    if (watched === (tab.viewSelectStyle !== undefined)) return;
+    const contents = tab.contents;
+    if (watched) {
+      tab.viewSelectStyle = contents.insertCSS(VIEW_SELECT_IN_PAGE_CSS, { cssOrigin: "user" }).catch(() => undefined);
+      return;
+    }
+    const inserted = tab.viewSelectStyle;
+    tab.viewSelectStyle = undefined;
+    void inserted
+      ?.then((key) => {
+        if (key && !contents.isDestroyed()) return contents.removeInsertedCSS(key);
+      })
+      .catch(() => undefined);
+  }
+
   #invalidateViews(tab: BrowserHostTab): void {
     tab.captureGeneration += 1;
     for (const invalidate of [...tab.viewInvalidations]) invalidate();
@@ -2628,6 +2647,7 @@ export class BrowserHost {
     const stopDialog = onDialog ? dialogEngine.onDialogChange(reportDialog) : () => undefined;
     const stopEvents = () => {
       stopDialog();
+      this.#syncViewSelectStyle(tab);
       if (onCursor && !tab.contents.isDestroyed()) tab.contents.off("cursor-changed", cursorChanged);
     };
     const end = (reason: string) => {
@@ -2703,6 +2723,7 @@ export class BrowserHost {
       pauseUntilProtectionEnds(stopStream);
     };
     tab.viewInvalidations.add(invalidate);
+    this.#syncViewSelectStyle(tab);
     if (onCursor) tab.contents.on("cursor-changed", cursorChanged);
     reportDialog();
     return yield* Effect.gen({ self: this }, function* () {
@@ -4403,6 +4424,10 @@ export class BrowserHost {
     contents.on("dom-ready", () => {
       watchUserEdits(contents);
       void contents.insertCSS(":where(html) { scrollbar-gutter: stable; }").catch(() => undefined);
+      if (tab.contents === contents) {
+        tab.viewSelectStyle = undefined;
+        this.#syncViewSelectStyle(tab);
+      }
       if (this.#agentRunsTab(tab)) refuseCookieBanners(contents);
       if (this.#tabs.get(tab.id) === tab) this.#elementNotes.pageLoaded(tab);
     });

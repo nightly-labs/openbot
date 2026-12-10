@@ -1652,7 +1652,10 @@ export class BrowserCdpEngine {
           const typeaheadCycleIndices = desiredInitial === '' ? [] : enabledIndices.filter(index =>
             (this.options[index].label || this.options[index].text).toLocaleLowerCase().startsWith(desiredInitial));
           const box = this.getBoundingClientRect();
+          const inPagePicker = getComputedStyle(this).appearance === 'base-select';
           return {
+            inPagePicker,
+            pickerOpen: inPagePicker && this.matches(':open'),
             multiple: this.multiple,
             desiredIndices: this.multiple ? uniqueDesiredIndices : uniqueDesiredIndices.slice(0, 1),
             desiredLabel,
@@ -1680,6 +1683,27 @@ export class BrowserCdpEngine {
         onDispatch?.();
         yield* send("DOM.focus", { backendNodeId: resolved.backendNodeId }, resolved.sessionId);
         let selectNodeId = resolved.backendNodeId;
+        const clickOption = (optionIndex: number, modifiers: number) =>
+          Effect.gen({ self: this }, function* () {
+            const optionNodeId = yield* this.#optionBackendNodeIdEffect(
+              send,
+              resolved.backendNodeId,
+              optionIndex,
+              resolved.sessionId,
+            );
+            const point = yield* this.#elementPointEffect(send, optionNodeId, false, resolved.sessionId);
+            const { sessionId, ...coordinates } = point;
+            yield* send(
+              "Input.dispatchMouseEvent",
+              { type: "mousePressed", ...coordinates, button: "left", clickCount: 1, modifiers },
+              sessionId,
+            );
+            yield* send(
+              "Input.dispatchMouseEvent",
+              { type: "mouseReleased", ...coordinates, button: "left", clickCount: 1, modifiers },
+              sessionId,
+            );
+          });
         if (!plan.multiple) {
           const cycleIndices = Array.isArray(plan.typeaheadCycleIndices)
             ? plan.typeaheadCycleIndices.filter(isNumber)
@@ -1689,7 +1713,10 @@ export class BrowserCdpEngine {
           }
           const selectedIndex = plan.selectedIndex;
           const targetRank = enabledIndices.indexOf(firstDesiredIndex);
-          if (firstDesiredIndex !== selectedIndex && cycleIndices.length > 0) {
+          if (firstDesiredIndex !== selectedIndex && plan.inPagePicker === true) {
+            if (plan.pickerOpen !== true) yield* dispatchShortcut(send, "ArrowDown", resolved.sessionId);
+            yield* clickOption(firstDesiredIndex, 0);
+          } else if (firstDesiredIndex !== selectedIndex && cycleIndices.length > 0) {
             const targetCycleRank = cycleIndices.indexOf(firstDesiredIndex);
             if (targetCycleRank < 0) {
               return yield* browserFailure(new Error("Select target returned an invalid typeahead navigation plan."));
@@ -1742,25 +1769,7 @@ export class BrowserCdpEngine {
         } else {
           const additiveModifiers = process.platform === "darwin" ? ["Meta"] : ["Control"];
           for (const [index, desiredIndex] of desiredIndices.entries()) {
-            const optionNodeId = yield* this.#optionBackendNodeIdEffect(
-              send,
-              resolved.backendNodeId,
-              desiredIndex,
-              resolved.sessionId,
-            );
-            const point = yield* this.#elementPointEffect(send, optionNodeId, false, resolved.sessionId);
-            const { sessionId, ...coordinates } = point;
-            const modifiers = index === 0 ? 0 : modifierMask(additiveModifiers);
-            yield* send(
-              "Input.dispatchMouseEvent",
-              { type: "mousePressed", ...coordinates, button: "left", clickCount: 1, modifiers },
-              sessionId,
-            );
-            yield* send(
-              "Input.dispatchMouseEvent",
-              { type: "mouseReleased", ...coordinates, button: "left", clickCount: 1, modifiers },
-              sessionId,
-            );
+            yield* clickOption(desiredIndex, index === 0 ? 0 : modifierMask(additiveModifiers));
           }
         }
         const selected = yield* this.#callOnNode(

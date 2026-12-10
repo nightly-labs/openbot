@@ -3103,6 +3103,7 @@ async function runLiveViewScenario(browser: BrowserHost, tabId: string, contents
     if (!pressed) throw new Error("A live view click did not reach the page.");
     await runLiveViewClipboard(browser, tabId, contents);
     await runLiveViewDigitTyping(browser, tabId, contents);
+    await runLiveViewSelect(browser, tabId, contents);
 
     await contents.executeJavaScript(
       `(() => {
@@ -3154,6 +3155,12 @@ async function runLiveViewScenario(browser: BrowserHost, tabId: string, contents
   if (frames.length !== afterStop) {
     throw new Error(`The live view sent ${frames.length - afterStop} frames after it was stopped.`);
   }
+  await waitForPage(
+    contents,
+    "getComputedStyle(document.getElementById('live-view-select')).appearance === 'none'",
+    "A select kept the in-page list style after the last live view stopped.",
+  );
+  await contents.executeJavaScript("document.getElementById('live-view-select').remove()", true);
   await contents.executeJavaScript(
     `(() => {
     cancelAnimationFrame(window.__liveViewProbe);
@@ -3274,6 +3281,86 @@ async function runLiveViewPageCopy(browser: BrowserHost, tabId: string, contents
   } finally {
     await Effect.runPromise(stopView());
   }
+}
+
+async function liveViewClick(browser: BrowserHost, tabId: string, x: number, y: number): Promise<void> {
+  for (const action of ["move", "down", "up"] as const) {
+    await runCauseEffect(
+      browser.dispatchViewInput(tabId, {
+        type: "pointer",
+        action,
+        x,
+        y,
+        button: "left",
+        clickCount: action === "move" ? 0 : 1,
+        deltaX: 0,
+        deltaY: 0,
+        modifiers: 0,
+      }),
+    );
+  }
+}
+
+async function waitForPage(contents: WebContents, expression: string, failure: string): Promise<void> {
+  const deadline = Date.now() + 5_000;
+  while (Date.now() < deadline) {
+    if ((await contents.executeJavaScript(expression, true)) === true) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error(failure);
+}
+
+async function runLiveViewSelect(browser: BrowserHost, tabId: string, contents: WebContents): Promise<void> {
+  await contents.executeJavaScript(
+    `(() => {
+    document.getElementById('live-view-select')?.remove();
+    const select = document.createElement('select');
+    select.id = 'live-view-select';
+    select.setAttribute('aria-label', 'Live view country');
+    select.style.cssText = 'position:fixed;left:10px;top:230px;width:220px;height:40px;appearance:none;z-index:2147483647';
+    for (let index = 0; index < 30; index++) select.add(new Option('Country ' + index, 'c' + index));
+    select.addEventListener('change', event => { select.dataset.changes = String(Number(select.dataset.changes ?? 0) + (event.isTrusted ? 1 : 0)); });
+    document.body.append(select);
+  })()`,
+    true,
+  );
+  const select = "document.getElementById('live-view-select')";
+  const appearance = await contents.executeJavaScript(`getComputedStyle(${select}).appearance`, true);
+  if (appearance !== "base-select") {
+    throw new Error(
+      `A select in a watched page kept appearance ${JSON.stringify(appearance)}, so its list is not in the view.`,
+    );
+  }
+  const box = (expression: string) =>
+    contents.executeJavaScript(
+      `(r => [r.left + r.width / 2, r.top + r.height / 2])(${expression}.getBoundingClientRect())`,
+      true,
+    );
+  const [selectX, selectY] = await box(select);
+  await liveViewClick(browser, tabId, selectX, selectY);
+  await waitForPage(
+    contents,
+    `${select}.matches(':open')`,
+    "A live view click on a select did not open its list in the page.",
+  );
+  const [optionX, optionY] = await box(`${select}.options[3]`);
+  await liveViewClick(browser, tabId, optionX, optionY);
+  await waitForPage(
+    contents,
+    `${select}.value === 'c3' && !${select}.matches(':open') && ${select}.dataset.changes === '1'`,
+    "A live view click on an option did not choose it with a trusted change event.",
+  );
+  const picked = await callBrowserTool(browser, "select_option", {
+    tabId,
+    target: { kind: "role", role: "combobox", name: "Live view country", exact: true },
+    values: ["Country 27"],
+  });
+  if (!picked.success) throw new Error(`select_option failed on a watched page: ${toolError(picked)}`);
+  await waitForPage(
+    contents,
+    `${select}.value === 'c27' && ${select}.dataset.changes === '2'`,
+    "select_option on a watched page did not choose the option with a trusted change event.",
+  );
 }
 
 async function runLiveViewDigitTyping(browser: BrowserHost, tabId: string, contents: WebContents): Promise<void> {
