@@ -112,6 +112,8 @@ export const messages = {
   "error.team.threadMessageSearchUnsupported": "חיפוש בשרשורים צדדיים אינו נתמך בחיבור הזה.",
   "error.team.sideQuestionUnsupported": "שאלות צד אינן נתמכות בחיבור הזה.",
   "error.team.liveVoiceUnsupported": "השרת הזה אינו תומך בקול החי של Codex. יש לעדכן את OpenBot במחשב שמריץ אותו.",
+  "error.team.geminiLiveVoiceUnsupported":
+    "השרת הזה אינו תומך בקול החי של Gemini. יש לעדכן את OpenBot במחשב שמריץ אותו.",
   "error.team.routineFlowsUnsupported": "השרת הזה אינו תומך בתהליכי שגרה. יש לעדכן את OpenBot במחשב שמריץ אותו.",
   "error.team.routineCanvasTooLarge":
     "קנבס השגרה הזה גדול מדי לשליחה למכשיר הזה. יש לקצר את הוראות השגרה במחשב שמריץ את השרת.",

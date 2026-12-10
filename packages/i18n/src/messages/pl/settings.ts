@@ -901,6 +901,11 @@ export const messages = {
     "Rozmowy głosowe z każdym agentem używają głosu na żywo OpenAI z Twoim logowaniem Codex. Twój głos, Twoje prośby i odpowiedzi agenta trafiają do OpenAI.",
   "settings.voice.speech.codexLive.serverDescription":
     "Rozmowy głosowe z każdym agentem używają głosu na żywo OpenAI z logowaniem Codex serwera. Twój głos, Twoje prośby i odpowiedzi agenta trafiają do OpenAI.",
+  "settings.voice.geminiLive.title": "Głos na żywo Gemini",
+  "settings.voice.geminiLive.description":
+    "Rozmowy głosowe z każdym agentem używają Gemini 4 Live z Twoim kluczem API Gemini. Twój głos, Twoje prośby i odpowiedzi agenta trafiają do Google.",
+  "settings.voice.geminiLive.serverDescription":
+    "Rozmowy głosowe z każdym agentem używają Gemini 4 Live z kluczem API Gemini serwera. Twój głos, Twoje prośby i odpowiedzi agenta trafiają do Google.",
   "settings.voice.speech.speed.title": "Szybkość",
   "settings.voice.speech.voice.title": "Głos",
   "settings.voice.speech.voice.description":
