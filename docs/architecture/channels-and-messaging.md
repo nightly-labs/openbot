@@ -405,7 +405,8 @@ included, `before` not), `taskIds` and `excludeTaskIds` (task ids or request mes
 are one run), refuses an unknown id and an empty window, and stores the scope as `historyScope` on each
 root task of the request. A root task id stays the same when a person continues the run, but its
 `requestMessageId` changes. Routed sibling tasks copy the scope. The lead routing call of a scoped
-request gets only the messages in the scope, and no summary or other open tasks. The field is host data: the Team API task decoder does not send it.
+request gets only the messages in the scope, and no summary or other open tasks. A routing answer
+that names an open task is ignored for a scoped request, so the lead takes it and the scope stays. The field is host data: the Team API task decoder does not send it.
 In each task of that request, `ChannelHistory.prepare` keeps only the messages of the request's own
 run and the messages in the scope (`runHistoryFilter`), leaves out the summary and the saved channel
 memories (they have no run), and says the scope in the packet. `channel_history` in that task gives only the same messages, also for `messageId` and

@@ -1601,7 +1601,7 @@ export class ChannelService {
               decision = { agentId: lead.id };
             }
           }
-          const continuedTaskId = "taskId" in decision ? decision.taskId : null;
+          const continuedTaskId = "taskId" in decision && inScope === null ? decision.taskId : null;
           const existing =
             continuedTaskId === null
               ? undefined
