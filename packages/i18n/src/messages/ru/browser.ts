@@ -97,6 +97,13 @@ export const messages = {
   "browser.secret.notAddedToChat": "Это значение не добавляется в чат.",
   "browser.secret.codeLength": "Код из {digits} цифр",
   "browser.secret.password": "Пароль",
+  "browser.secret.saveToVaultOn": "Сохранить в Vault на {server}",
+  "browser.secret.saveToVaultLocal": "Сохранить в Vault на этом компьютере",
+  "browser.secret.saveHintLocal": "Тогда агенты на этом компьютере смогут входить, не спрашивая вас.",
+  "browser.secret.saveHintRemote":
+    "Пароль хранится на {server}. Агенты этого сервера смогут входить, не спрашивая вас.",
+  "browser.secret.saveBlockedRole": "Сохранять в Vault на {server} может только владелец или администратор.",
+  "browser.secret.saveBlockedVersion": "Обновите OpenBot на {server}, чтобы сохранять пароли в его Vault.",
   "browser.secret.signInPage": "Страница входа",
   "browser.secret.openSignInPage": "Открыть страницу входа в браузере",
   "browser.secret.openInBrowser": "Открыть в браузере",

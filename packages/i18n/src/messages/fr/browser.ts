@@ -95,6 +95,13 @@ export const messages = {
   "browser.secret.notAddedToChat": "Cette valeur n’est pas ajoutée à la discussion.",
   "browser.secret.codeLength": "Code à {digits} chiffres",
   "browser.secret.password": "Mot de passe",
+  "browser.secret.saveToVaultOn": "Enregistrer dans le Vault de {server}",
+  "browser.secret.saveToVaultLocal": "Enregistrer dans le Vault de cet ordinateur",
+  "browser.secret.saveHintLocal": "Les agents de cet ordinateur pourront alors se connecter sans vous le demander.",
+  "browser.secret.saveHintRemote":
+    "Il est conservé sur {server}. Ses agents pourront alors se connecter sans vous le demander.",
+  "browser.secret.saveBlockedRole": "Seul le propriétaire ou un admin de {server} peut enregistrer dans son Vault.",
+  "browser.secret.saveBlockedVersion": "Mettez à jour OpenBot sur {server} pour enregistrer dans son Vault.",
   "browser.secret.signInPage": "Page de connexion",
   "browser.secret.openSignInPage": "Ouvrir la page de connexion dans le navigateur",
   "browser.secret.openInBrowser": "Ouvrir dans le navigateur",

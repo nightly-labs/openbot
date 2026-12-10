@@ -93,6 +93,13 @@ export const messages = {
   "browser.secret.notAddedToChat": "この値はチャットに追加されません。",
   "browser.secret.codeLength": "{digits} 桁のコード",
   "browser.secret.password": "パスワード",
+  "browser.secret.saveToVaultOn": "{server} の Vault に保存",
+  "browser.secret.saveToVaultLocal": "このコンピュータの Vault に保存",
+  "browser.secret.saveHintLocal": "このコンピュータのエージェントが、確認なしでサインインできるようになります。",
+  "browser.secret.saveHintRemote":
+    "{server} に保存されます。そのエージェントが確認なしでサインインできるようになります。",
+  "browser.secret.saveBlockedRole": "{server} の Vault に保存できるのは、オーナーまたは管理者だけです。",
+  "browser.secret.saveBlockedVersion": "パスワードを Vault に保存するには、{server} の OpenBot を更新してください。",
   "browser.secret.signInPage": "サインインページ",
   "browser.secret.openSignInPage": "サインインページをブラウザーで開く",
   "browser.secret.openInBrowser": "ブラウザーで開く",

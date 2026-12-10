@@ -96,6 +96,13 @@ export const messages = {
   "browser.secret.notAddedToChat": "Ta wartość nie jest dodawana do czatu.",
   "browser.secret.codeLength": "Kod {digits}-cyfrowy",
   "browser.secret.password": "Hasło",
+  "browser.secret.saveToVaultOn": "Zapisz w Sejfie na serwerze {server}",
+  "browser.secret.saveToVaultLocal": "Zapisz w Sejfie na tym komputerze",
+  "browser.secret.saveHintLocal": "Agenci na tym komputerze będą wtedy mogli logować się bez pytania.",
+  "browser.secret.saveHintRemote":
+    "Jest przechowywane na serwerze {server}. Jego agenci będą wtedy mogli logować się bez pytania.",
+  "browser.secret.saveBlockedRole": "Tylko właściciel lub administrator serwera {server} może zapisywać w jego Sejfie.",
+  "browser.secret.saveBlockedVersion": "Zaktualizuj OpenBot na serwerze {server}, aby zapisywać hasła w jego Sejfie.",
   "browser.secret.signInPage": "Strona logowania",
   "browser.secret.openSignInPage": "Otwórz stronę logowania w przeglądarce",
   "browser.secret.openInBrowser": "Otwórz w przeglądarce",
