@@ -86,6 +86,7 @@ import { EMAIL_CODECS } from "./email-v1";
 import { EVENTS_CODECS } from "./events-v1";
 import { FEEDBACK_WITHDRAW_CODECS } from "./feedback-withdraw-v1";
 import { FOCUS_USE_CODECS } from "./focus-use-v1";
+import { GEMINI_LIVE_VOICE_CODECS } from "./gemini-live-voice-v1";
 import { GITHUB_SKILLS_CODECS } from "./github-skills-v1";
 import { GOOGLE_APPS_USAGE_CODECS } from "./google-apps-usage-v1";
 import { HERMES_IMPORT_CODECS } from "./hermes-import-v1";
@@ -413,6 +414,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...SIDE_QUESTION_CODECS,
   ...LIVE_VOICE_CODECS,
   ...LIVE_VOICE_ACCOUNT_CODECS,
+  ...GEMINI_LIVE_VOICE_CODECS,
   ...VOICE_TRANSCRIPTION_CODECS,
   ...CLIENT_BROWSER_CODECS,
   ...BROWSER_PROFILES_CODECS,

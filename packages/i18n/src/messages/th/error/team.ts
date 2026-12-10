@@ -111,6 +111,7 @@ export const messages = {
   "error.team.threadMessageSearchUnsupported": "การเชื่อมต่อนี้ไม่รองรับการค้นหาเธรดย่อย",
   "error.team.sideQuestionUnsupported": "การเชื่อมต่อนี้ไม่รองรับคำถามข้างเคียง",
   "error.team.liveVoiceUnsupported": "เซิร์ฟเวอร์นี้ไม่รองรับเสียงสดของ Codex อัปเดต OpenBot บนคอมพิวเตอร์ที่ใช้งานเซิร์ฟเวอร์",
+  "error.team.geminiLiveVoiceUnsupported": "เซิร์ฟเวอร์นี้ไม่รองรับเสียงสดของ Gemini อัปเดต OpenBot บนคอมพิวเตอร์ที่ใช้งานเซิร์ฟเวอร์",
   "error.team.voiceTranscriptionUnsupported": "เซิร์ฟเวอร์นี้ไม่รองรับการพิมพ์ด้วยเสียง อัปเดต OpenBot บนคอมพิวเตอร์ที่ใช้งานเซิร์ฟเวอร์",
   "error.team.clientBrowserUnsupported": "เซิร์ฟเวอร์นี้ไม่รองรับแท็บ Chrome ที่แชร์ อัปเดต OpenBot บนคอมพิวเตอร์ที่ใช้งานเซิร์ฟเวอร์",
   "error.team.clientBrowserCommandUnknown": "เอเจนต์ไม่ได้รอการกระทำ Chrome นี้แล้ว",

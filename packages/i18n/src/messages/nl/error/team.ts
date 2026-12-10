@@ -118,6 +118,8 @@ export const messages = {
   "error.team.sideQuestionUnsupported": "Deze verbinding ondersteunt geen zijvragen.",
   "error.team.liveVoiceUnsupported":
     "Deze server ondersteunt geen Codex live spraak. Werk OpenBot bij op de computer waarop de server draait.",
+  "error.team.geminiLiveVoiceUnsupported":
+    "Deze server ondersteunt geen Gemini live spraak. Werk OpenBot bij op de computer waarop de server draait.",
   "error.team.routineFlowsUnsupported":
     "Deze server ondersteunt geen routineflows. Werk OpenBot bij op de computer waarop de server draait.",
   "error.team.routineCanvasTooLarge":

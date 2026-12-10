@@ -862,6 +862,11 @@ export const messages = {
     "Spraakgesprekken met elke agent gebruiken live spraak van OpenAI met je Codex-aanmelding. Je stem, je verzoeken en de antwoorden van de agent gaan naar OpenAI.",
   "settings.voice.speech.codexLive.serverDescription":
     "Spraakgesprekken met elke agent gebruiken live spraak van OpenAI met de Codex-aanmelding van de server. Je stem, je verzoeken en de antwoorden van de agent gaan naar OpenAI.",
+  "settings.voice.geminiLive.title": "Gemini live spraak",
+  "settings.voice.geminiLive.description":
+    "Spraakgesprekken met elke agent gebruiken Gemini 4 Live met je Gemini API-sleutel. Je stem, je verzoeken en de antwoorden van de agent gaan naar Google.",
+  "settings.voice.geminiLive.serverDescription":
+    "Spraakgesprekken met elke agent gebruiken Gemini 4 Live met de Gemini API-sleutel van de server. Je stem, je verzoeken en de antwoorden van de agent gaan naar Google.",
   "settings.voice.speech.speed.title": "Snelheid",
   "settings.voice.speech.voice.title": "Stem",
   "settings.voice.speech.voice.description":

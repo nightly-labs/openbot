@@ -194,7 +194,12 @@ import {
   stopHostBackgroundProcess,
   updateAgentAdminSettings,
 } from "@openbot/team-client/team-admin-requests";
-import { clearAgentContext, type TeamApiRequest } from "@openbot/team-client/team-api-requests";
+import {
+  clearAgentContext,
+  getGeminiLiveVoiceStatus,
+  setGeminiLiveVoiceKey,
+  type TeamApiRequest,
+} from "@openbot/team-client/team-api-requests";
 import { classifyFailure } from "@openbot/telemetry";
 import { toast } from "@openbot/ui";
 import type { GlobalSearchRoutine } from "@openbot/ui/components/GlobalSearch";
@@ -374,6 +379,7 @@ import type { HostAgentLimitCalls } from "../servers/ServerAgentLimitSetting";
 import type { HostAgentDefaultsCalls } from "../servers/ServerAgentsSection";
 import type { HostServerAuditCalls } from "../servers/ServerAuditSection";
 import type { HostBrowsingMemoryCalls } from "../servers/ServerBrowsingMemorySetting";
+import type { GeminiLiveKeyCalls } from "../servers/ServerGeminiLiveKeySetting";
 import type { HostGoogleAppsUsageCalls, ServerGoogleAppsOptions } from "../servers/ServerGoogleAppsPanel";
 import type { HostMemoryLimitCalls } from "../servers/ServerMemoryLimitSetting";
 import type { HostMemoryReviewCalls } from "../servers/ServerMemoryReviewSetting";
@@ -1991,6 +1997,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       hostRequest(serverId)("POST", HOST_VOICE_MODEL_ROUTES.settings, decodeHostVoiceModel, {}),
     changeVoiceModel: async ({ action, modelId }, serverId) =>
       hostRequest(serverId)("POST", HOST_VOICE_MODEL_ROUTES.change, decodeHostVoiceModel, { action, modelId }),
+  };
+  const geminiLiveKeyCalls: GeminiLiveKeyCalls = {
+    getGeminiLiveStatus: async (serverId) =>
+      runTeamEffect(getGeminiLiveVoiceStatus(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
+    setGeminiLiveKey: async ({ key }, serverId) =>
+      runTeamEffect(setGeminiLiveVoiceKey(hostRequest(serverId), key).pipe(Effect.mapError((error) => error.cause))),
   };
   const hostSignalHomeCalls: HostSignalHomeCalls = {
     getSignalHome: async (serverId) =>
@@ -4236,6 +4248,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         hostUpdate={{ calls: hostUpdateCalls, earlyAccess: hostUpdateEarlyAccess() }}
                         hostTimezone={{ calls: hostTimezoneCalls }}
                         hostVoiceModel={{ calls: hostVoiceModelCalls }}
+                        geminiLiveKey={{ calls: geminiLiveKeyCalls }}
                         hostSignalHome={{ calls: hostSignalHomeCalls }}
                         hostTurnLimits={{
                           calls: hostTurnLimitsCalls,

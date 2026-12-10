@@ -292,6 +292,7 @@ import {
   type ExternalLinkPreferenceStore,
 } from "./external-link-opener";
 import { feedbackFacts, feedbackSender } from "./feedback";
+import { geminiLiveHost } from "./gemini-live-host";
 import { githubAppConfig } from "./github-connector-config";
 import { GitHubConnectorService } from "./github-connector-service";
 import { GitHubConnectorStore } from "./github-connector-store";
@@ -527,6 +528,7 @@ import { workBlockingStuckSetupRestart } from "./stuck-setup-restart";
 import { AGENT_CERTIFICATES_FILE, agentCertificateEnvironment } from "./system-certificates";
 import { createSystemCliTracker } from "./system-cli-tracker";
 import { mcpSignInSharedWithOthers } from "./team-api/mcp-member-access";
+import type { TeamApiGeminiLiveVoice } from "./team-api/route-gemini-live-voice";
 import { LEGACY_TEAM_STORE_FILE, TEAM_STORE_FILE, TeamStore } from "./team-store";
 import { TeamWebRtcBridge } from "./team-webrtc-bridge";
 import { TeamWebRtcClientTransport } from "./team-webrtc-client-transport";
@@ -905,6 +907,7 @@ export interface ApplicationServices {
   hostVoiceModel: HostVoiceModelService;
   speech: VoiceSpeechService;
   voiceServer: VoiceServerService;
+  geminiLive: TeamApiGeminiLiveVoice;
   dynamicIsland: DynamicIslandWindowController;
   agentDock: AgentDockWindowController;
   hyprlandWorkAreas: HyprlandWorkAreas | null;
@@ -2443,6 +2446,11 @@ export async function createApplicationServices({
   teardown.push(TEARDOWN_ORDER.conversationSearch, "the conversation search worker", () =>
     Effect.runPromise(conversationSearch.close()),
   );
+  const geminiLiveKeys = new VoiceApiKeyStore({
+    path: join(app.getPath("userData"), "gemini-live-key.json"),
+    cipher: secretCipher,
+  });
+  await runCauseEffect(geminiLiveKeys.load());
   const service: AgentService = new AgentService({
     store,
     mailbox,
@@ -2640,6 +2648,8 @@ export async function createApplicationServices({
         mcpServerOwners.remove(mcpServerId).pipe(Effect.andThen(mcpAccessStore.remove(mcpServerId))),
     },
     reviewSkills: (agentId) => skills.listInstalledForChatTags(agentId),
+    geminiLiveKey: () => geminiLiveKeys.get(),
+    geminiLiveFetch: (input, init) => net.fetch(input, init),
     reviewSkillsFull: (agentId) =>
       skills.lockedSkillIds(agentId).pipe(Effect.map((ids) => ids.length >= INPUT_LIMITS.agentSkills)),
     routineFlowTools: () => routineFlowRuntime,
@@ -3781,6 +3791,7 @@ export async function createApplicationServices({
   teardown.push(TEARDOWN_ORDER.watchRelay, "the Apple Watch relay", () => Effect.runPromise(watchRelay.dispose()));
   let liveActivityOverSocket: (push: LiveActivityRelayPush) => Effect.Effect<HostLiveActivityResult | null> = () =>
     Effect.succeed(null);
+  const geminiLive = geminiLiveHost(service, geminiLiveKeys);
   const host = new HostService({
     watchRelay,
     pluginCatalogLoaded: () => pluginCatalog.loaded(),
@@ -3835,6 +3846,7 @@ export async function createApplicationServices({
         return () => service.off("liveVoice", listener);
       },
     },
+    geminiLive,
     clientBrowser,
     voiceTranscription: {
       transcribe: (audio) => {
@@ -5270,6 +5282,7 @@ export async function createApplicationServices({
     hostVoiceModel,
     speech,
     voiceServer,
+    geminiLive,
     dynamicIsland,
     agentDock,
     hyprlandWorkAreas,

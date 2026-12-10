@@ -829,6 +829,11 @@ export const messages = {
     "บทสนทนาด้วยเสียงกับเอเจนต์ใดก็ได้จะใช้เสียงสดของ OpenAI ผ่านการลงชื่อเข้าใช้ Codex ของคุณ เสียง คำขอ และคำตอบของเอเจนต์จะส่งไปยัง OpenAI",
   "settings.voice.speech.codexLive.serverDescription":
     "บทสนทนาด้วยเสียงกับเอเจนต์ใดก็ได้จะใช้เสียงสดของ OpenAI ผ่านการลงชื่อเข้าใช้ Codex ของเซิร์ฟเวอร์ เสียง คำขอ และคำตอบของเอเจนต์จะส่งไปยัง OpenAI",
+  "settings.voice.geminiLive.title": "เสียงสดของ Gemini",
+  "settings.voice.geminiLive.description":
+    "บทสนทนาด้วยเสียงกับเอเจนต์ใดก็ได้จะใช้ Gemini 4 Live ผ่าน Gemini API key ของคุณ เสียง คำขอ และคำตอบของเอเจนต์จะส่งไปยัง Google",
+  "settings.voice.geminiLive.serverDescription":
+    "บทสนทนาด้วยเสียงกับเอเจนต์ใดก็ได้จะใช้ Gemini 4 Live ผ่าน Gemini API key ของเซิร์ฟเวอร์ เสียง คำขอ และคำตอบของเอเจนต์จะส่งไปยัง Google",
   "settings.voice.speech.speed.title": "ความเร็ว",
   "settings.voice.speech.voice.title": "เสียง",
   "settings.voice.speech.voice.description": "มีผลในบทสนทนาด้วยเสียงครั้งถัดไป เอเจนต์ที่มีเสียงของตนเองจะใช้เสียงนั้นต่อ",
