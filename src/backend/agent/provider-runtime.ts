@@ -58,7 +58,7 @@ import {
   reportsMissingProcessorFeature,
   unsupportedKernelReason,
 } from "./../agent-client";
-import { AppServerError, CodexAppServerClient } from "./../app-server-client";
+import { CodexAppServerClient } from "./../app-server-client";
 import {
   type AgentCliInfo,
   type BundledProviderExecutables,
@@ -118,7 +118,7 @@ import {
 import { captureBrowser, signInPageByOpenBot } from "./browser-capture";
 import { CliCodeLoginFailed, type CliCodePrompt, PROMPT_TIMEOUT_MS, startCliCodeLogin } from "./cli-code-login";
 import { CliLoginFailed, CliLoginFlow, type CliLoginProcess, toCliLoginFailed } from "./cli-login-flow";
-import { CodexLoginFlow, codexWorkspaceMissing, toCodexLoginFailed } from "./codex-login";
+import { CodexLoginFlow, codexWorkspaceMissing, isCodexServiceUnreachable, toCodexLoginFailed } from "./codex-login";
 import { readCodexRoutesToOpenai } from "./codex-model-source";
 import type { ConversationRuntime } from "./conversation-runtime";
 import type { FailureContext } from "./failure-signal";
@@ -255,15 +255,6 @@ function userMustFixStart(reason: string | null | undefined): reason is string {
     reason === sourceText("error.provider.grokDefaultModelNotAllowed")
   );
 }
-const CODEX_SERVICE_UNREACHABLE = new Set([
-  "workspace routing discovery failed",
-  "workspace routing discovery timed out",
-]);
-
-function isCodexServiceUnreachable(error: unknown): boolean {
-  return error instanceof AppServerError && CODEX_SERVICE_UNREACHABLE.has(error.message);
-}
-
 function codexServiceUnreachableFailure(failure: ProviderOperationFailed): ProviderOperationFailed {
   logger.warn("A provider could not read its account.", {
     provider: "codex",
