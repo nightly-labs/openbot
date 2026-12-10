@@ -152,6 +152,9 @@ export const messages = {
   "status.agent.mcpSignInRequested":
     "MCP 서버 {name}에 로그인이 필요해요. 마켓플레이스, 앱, {name}에서 로그인해 주세요.",
   "status.agent.uiBlockClosedByMessage": "새 메시지로 종료되었어요",
+  "status.agent.apiKeyScope.label": "저장 대상",
+  "status.agent.apiKeyScope.vault": "모든 에이전트 (Vault)",
+  "status.agent.apiKeyScope.agent": "이 에이전트만",
   "status.agent.location.field": "내 위치",
   "status.agent.location.placeholder": "도시, 주소 또는 장소",
   "status.agent.location.submit": "공유",
