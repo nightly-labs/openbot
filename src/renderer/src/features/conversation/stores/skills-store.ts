@@ -1,5 +1,6 @@
 import type { InstalledSkill } from "@openbot/contracts/ipc";
 import { createEffect, createMemo, createSignal, untrack } from "solid-js";
+import { agentSkillCalls } from "../../../skills-port";
 import { conversationRuntime } from "../conversation-runtime";
 import type { ConversationProps } from "../conversation-types";
 import { installedSkillsRequestKey } from "../installed-skills-source";
@@ -14,6 +15,10 @@ export interface SkillsStoreDeps {
 function skillAgentIds(props: ConversationProps): string[] {
   if (props.channel) return [...new Set((props.mentionAgents ?? []).map((agent) => agent.id))].sort();
   return props.agent?.id ? [props.agent.id] : [];
+}
+
+function skillChanges(props: ConversationProps) {
+  return props.runtime ? props.runtime.admin?.skills.onChanged : agentSkillCalls().onChanged;
 }
 
 const usable = (skill: InstalledSkill) =>
@@ -31,7 +36,7 @@ function mergedSkills(lists: readonly InstalledSkill[][]): InstalledSkill[] {
 export function createSkillsStore(deps: SkillsStoreDeps) {
   const [installedSkills, setInstalledSkills] = createSignal<InstalledSkill[]>([]);
   const [installedSkillsLoadFailed, setInstalledSkillsLoadFailed] = createSignal(false);
-  const [installedSkillsRetry, setInstalledSkillsRetry] = createSignal(0);
+  const [installedSkillsReload, setInstalledSkillsReload] = createSignal(0);
   let installedSkillsRequest = 0;
   let installedSkillsSourceId: string | undefined;
   let failedInstalledSkillsAttempt: { serverId: string; sourceId: string; connectionSequence: number } | undefined;
@@ -53,13 +58,23 @@ export function createSkillsStore(deps: SkillsStoreDeps) {
         failedAttempt.sourceId === `${serverId}\0${untrack(agentIdsKey)}` &&
         failedAttempt.connectionSequence !== Number(connectionSequenceText)
       ) {
-        setInstalledSkillsRetry((retry) => retry + 1);
+        setInstalledSkillsReload((reload) => reload + 1);
       }
+    },
+  );
+  createEffect(
+    () => ({ agentIdsText: agentIdsKey(), subscribe: skillChanges(deps.props) }),
+    ({ agentIdsText, subscribe }) => {
+      if (!agentIdsText || !subscribe) return;
+      const agentIds = new Set(agentIdsText.split(SKILL_AGENT_ID_SEPARATOR));
+      return subscribe((agentId) => {
+        if (agentIds.has(agentId)) setInstalledSkillsReload((reload) => reload + 1);
+      });
     },
   );
   const refreshKey = createMemo(
     () =>
-      `${installedSkillsSource()}\0${installedSkillsRetry()}\0${deps.props.activeTurnId ?? ""}\0${deps.settingsOpen()}`,
+      `${installedSkillsSource()}\0${installedSkillsReload()}\0${deps.props.activeTurnId ?? ""}\0${deps.settingsOpen()}`,
   );
   createEffect(refreshKey, (source) => {
     const request = ++installedSkillsRequest;

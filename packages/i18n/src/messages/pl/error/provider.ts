@@ -267,6 +267,8 @@ export const messages = {
     "OpenCode Go odrzucił żądanie. Nowy klucz API tego nie naprawi. Twój plan OpenCode Go może być nieaktywny albo OpenCode Go może blokować Twoją sieć: niektóre usługi blokują VPN, serwery proxy lub niektóre kraje. Sprawdź w OpenCode Console, czy plan jest aktywny, albo wyłącz VPN, a potem spróbuj ponownie. Możesz też wybrać inny model.",
   "error.provider.opencodeServiceFailure":
     "OpenCode nie ukończył tej tury, ponieważ jego lokalna usługa uległa awarii. Spróbuj ponownie. Jeśli błąd się powtarza, połącz ponownie OpenCode w Ustawieniach.",
+  "error.provider.opencodeStorageFailure":
+    "OpenCode nie zapisał tej tury we własnym magazynie, więc tura została przerwana. Wyślij wiadomość ponownie. Jeśli zdarza się to często, uruchamiaj mniej agentów OpenCode jednocześnie i sprawdź, czy na dysku jest wolne miejsce.",
   "error.provider.opencodeEventTooLarge":
     "OpenCode zatrzymał się, ponieważ agent otworzył plik zbyt duży dla OpenCode. Zatrzymało to pracę wszystkich agentów OpenCode jednocześnie. Wyślij wiadomość ponownie. Poproś agentów, aby nie otwierali plików większych niż około 7 MB.",
   "error.provider.opencodeStillStarting": "OpenCode nie zakończył ładowania na czas. OpenBot spróbuje ponownie.",
@@ -282,6 +284,8 @@ export const messages = {
     "Serwerowi modelu zabrakło pamięci na ten czat. Zacznij nowy czat albo wczytaj model z mniejszą długością kontekstu i wpisz to samo okno w ustawieniach jego dostawcy w OpenBot.",
   "error.provider.opencodeContextTooSmall":
     "Ten czat nie mieści się w oknie kontekstu modelu. W Ollama lub LM Studio wczytaj model z większą długością kontekstu i wpisz to samo okno w ustawieniach jego dostawcy w OpenBot. Możesz też wybrać większy model.",
+  "error.provider.opencodeTokensPerMinuteTooSmall":
+    "Plan dostawcy modelu przyjmuje tylko {limit} tokenów na minutę. Ta wiadomość potrzebuje {requested} tokenów, bo zawiera też instrukcje i narzędzia agenta. Czekanie ani krótsza wiadomość tego nie naprawi. Wybierz inny model albo większy plan na koncie dostawcy.",
   "error.provider.opencodeFreeLimit":
     "Darmowe modele OpenCode osiągnęły limit użycia. Wszystkie darmowe modele mają wspólny limit. Aby kontynuować, wklej klucz OpenCode Go w ustawieniach OpenCode albo wybierz model innego dostawcy.",
   "error.provider.opencodeProviderFailed":
@@ -339,6 +343,10 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} zakończył turę bez odpowiedzi. Na kanale kliknij Dalej, aby uruchomić zadanie ponownie, albo Przekaż, aby dać je innemu członkowi.",
   "error.provider.acpProcessStopped": "{provider} zatrzymał się przed odpowiedzią. Wyślij wiadomość ponownie.",
+  "error.provider.lowMemoryStopped":
+    "{provider} zatrzymał się, gdy na tym serwerze brakowało pamięci. Pozwól pracować mniejszej liczbie agentów naraz, a potem wyślij wiadomość ponownie.",
+  "error.provider.lowMemoryStoppedHosted":
+    "{provider} zatrzymał się, gdy na tym serwerze brakowało pamięci. Pozwól pracować mniejszej liczbie agentów naraz, a potem wyślij wiadomość ponownie. Większy plan daje serwerowi więcej pamięci.",
   "error.provider.chatgptPageFailed": "Nie udało się otworzyć strony połączenia ChatGPT.",
   "error.provider.noneReady": "Żaden dostawca agentów nie jest gotowy.",
   "error.provider.claudeTurnActive": "Zaczekaj na zakończenie aktywnej tury Claude, zanim odświeżysz jego kontekst.",

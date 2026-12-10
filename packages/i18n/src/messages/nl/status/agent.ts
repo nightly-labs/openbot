@@ -198,6 +198,9 @@ export const messages = {
   "status.agent.planContinues": "Het plan heeft open stappen. De agent gaat verder ({current} van {limit}).",
   "status.agent.planStopped": "De agent is gestopt met open stappen in het plan. Stuur een bericht om verder te gaan.",
   "status.agent.turnStopped": "De agent is gestopt.",
+  "status.agent.restartStopped":
+    "OpenBot is opnieuw gestart voordat de agent klaar was. Stuur een bericht om verder te gaan.",
+  "status.agent.restartContinues": "OpenBot is opnieuw gestart voordat de agent klaar was. De agent gaat verder.",
   "status.agent.continuationLimitReached":
     "De agent is gestopt voordat de aanvraag klaar was. Hij kan niet nog een keer zelf verdergaan. Stuur een bericht om verder te gaan.",
   "status.agent.compactionContinues":

@@ -436,7 +436,7 @@ export const messages = {
   "mobile.agent.voice.title": "שיחה קולית",
   "mobile.agent.voice.default": "ברירת מחדל",
   "mobile.agent.voice.footer":
-    "כל מי שמנהל שיחה קולית עם {name} שומע את הקול הזה. בברירת מחדל, כל אחד שומע את GPT Live Voice שבחר בהגדרות שלו.",
+    "כל מי שמנהל שיחה קולית עם {name} שומע את הקול הזה. בברירת מחדל, כל אחד שומע את GPT Live Voice שבחר בהגדרות שלו. שינויים חלים מהשיחה הקולית הבאה.",
   "mobile.agent.voice.footerReadOnly":
     "כל מי שמנהל שיחה קולית עם {name} שומע את הקול הזה. בברירת מחדל, כל אחד שומע את GPT Live Voice שבחר בהגדרות שלו. רק מי שיכול לנהל את {name} יכול לשנות אותו.",
   "mobile.agent.voice.loadFailed": "לא ניתן לטעון את הקול.",

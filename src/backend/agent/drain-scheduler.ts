@@ -17,6 +17,7 @@ import {
   ProviderModelLimitedError,
   ProviderModelNotOfferedError,
   ProviderSessionBusyError,
+  ProviderSessionOpenTimedOutError,
   ProviderSettingsConflictError,
   ProviderStoppedError,
   ProviderTurnActiveError,
@@ -50,7 +51,7 @@ import type { MailboxSync } from "./mailbox-sync";
 import type { MemoryHold } from "./memory-hold";
 import type { PlanContinuation } from "./plan-continuation";
 import type { ProfileSave } from "./profile-save";
-import { isPlanLimitDiagnostic, providerResetDelayMs } from "./provider-diagnostics";
+import { isPlanLimitDiagnostic, providerResetDelayMs, usageLimitCause } from "./provider-diagnostics";
 import type { ProviderRuntime } from "./provider-runtime";
 import type { RoutineScheduler } from "./routine-scheduler";
 import { RoutineStartRetry } from "./routine-start-retry";
@@ -1070,6 +1071,7 @@ export class DrainScheduler {
               tags,
               liveVoice: this.#hooks.liveVoiceRelayed(item.delivery.id),
               fromChrome: this.#hooks.fromChrome(item.delivery.id),
+              sender: this.#mailbox.senderMember(item.delivery.messageId),
               closedQuestions: this.#hooks.closedQuestions(item.delivery.id),
               externalChat: this.#messaging?.ownsDelivery(item.delivery.id) === true,
               ...(executionText === undefined ? {} : { executionText }),
@@ -1092,7 +1094,8 @@ export class DrainScheduler {
         return restarted.length || emptyAnswer
           ? restartedResultInput(input, {
               routine: restarted.some((item) => item.delivery.sender.kind === "routine"),
-              result: restarted.some((item) => item.delivery.sender.kind !== "routine"),
+              result: restarted.some((item) => item.delivery.sender.kind === "agent"),
+              message: restarted.some((item) => item.delivery.sender.kind === "user"),
               emptyAnswer,
             })
           : input;
@@ -1384,7 +1387,7 @@ export class DrainScheduler {
                 false,
                 error.message,
                 false,
-                classifyFailure(error.message) === "usage_limit",
+                usageLimitCause(classifyFailure(error.message), error.message) === "usage_limit",
                 requestedRun,
               );
             } else {
@@ -1400,8 +1403,9 @@ export class DrainScheduler {
             return;
           }
           const sessionStartTimedOut = isRequestTimeout(error, "thread/start");
+          const sessionOpenTimedOut = sessionStartTimedOut || error instanceof ProviderSessionOpenTimedOutError;
           if (
-            (providerStartFailed || sessionStartTimedOut) &&
+            (providerStartFailed || sessionOpenTimedOut) &&
             recipient &&
             batch.length === 1 &&
             this.#mayRetryStart(context, error, laneId)
@@ -1412,7 +1416,7 @@ export class DrainScheduler {
                 yield* this.#mailbox.restoreQueued(item.delivery.id).pipe(toDeliveryStartFailed);
               this.#mailboxSync.emitQueue(delivery.recipientAgentId);
               logger.warn(
-                sessionStartTimedOut
+                sessionOpenTimedOut
                   ? "A routine run waits for its provider to open a session."
                   : "A routine run waits for its provider to start.",
                 {

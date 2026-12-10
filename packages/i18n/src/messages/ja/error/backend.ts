@@ -330,6 +330,14 @@ export const messages = {
   "error.backend.googleMcpDailyLimit":
     "{service} はこの Google アカウントの今日の OpenBot 上限に達しました。明日また使えます。",
   "error.backend.googleMcpLimited": "Google が {service} の利用を一時的に制限しています。後でもう一度お試しください。",
+  "error.backend.googleAppsLimitReached":
+    "{service} を停止しました: このサーバーは Google アプリの月間クレジット上限に達しました。オーナーまたは管理者が「サーバー設定 > Google アプリ」で上限を変更できます。",
+  "error.backend.googleAppsNoCredits":
+    "{service} を停止しました: このサーバーには Google アプリをさらに呼び出すためのクレジットが足りません。オーナーまたは管理者が「サーバー設定 > Google アプリ」でクレジットを購入できます。",
+  "error.backend.googleAppsCreditsUnavailable":
+    "OpenBot は現在 {service} の呼び出しに使うクレジットを取得できません。後でもう一度お試しください。",
+  "error.backend.googleAppsMonthlyLimit":
+    "このサーバーには今月の有料の Google アプリ呼び出しが残っていません。クレジットを追加してから、もう一度お試しください。",
   "error.backend.mcpSignInAppRefused":
     "サインインサーバーがこのサーバーのサインインアプリを受け付けませんでした。サインインアプリのクライアント ID とクライアントシークレットを確認してから、もう一度サインインしてください。",
   "error.backend.mcpSignInAppSecretMissing":
@@ -374,6 +382,8 @@ export const messages = {
     "MCP サーバー {name} のプログラムが OpenBot を実行しているコンピューターにインストールされていないため、OpenBot は起動できませんでした。そのコンピューターに {name} を提供するアプリをインストールするか、マーケットプレイス、アプリで {name} をオフにしてください。",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} は MCP サーバー {name} を使えません。ツール {tool} の入力形式に {provider} が対応していないためです。{provider} のエージェントは {name} なしで動作します。ほかのプロバイダーのエージェントは引き続き使えます。",
+  "error.backend.mcpServerToolCheckPending":
+    "{name} がツール一覧を時間内に送らなかったため、{provider} のエージェントはこのチャットで MCP サーバー {name} を使いません。OpenBot がツールを確認した後のチャットでは {name} を使えます。",
   "error.backend.mcpServerStartAbandoned":
     "サーバーが起動する前に {provider} が待つのをやめたため、{provider} のエージェントはこのサーバーのツールを使えません。",
   "error.backend.mcpServerStoppedDuringCall": "MCP サーバーがこの呼び出しに応答する前に停止しました。",
@@ -551,6 +561,8 @@ export const messages = {
   "error.backend.mcpServerHttpUrl":
     "サーバーは {status} を返しました。URL を確認してください。リンクが間違っているか、期限切れか、削除されている可能性があります。",
   "error.backend.mcpServerTemporaryFailure": "{host} で現在問題が発生しています。数分後にもう一度お試しください。",
+  "error.backend.mcpServerBlocksNetwork":
+    "{host} は、OpenBot を実行しているコンピューターのネットワークからの接続をブロックしています。もう一度サインインしても解決しません。後でもう一度試すか、別のネットワークを使用してください。",
   "error.backend.mcpServerBearerKey":
     "このサーバーはサインインではなく API キーを使います。ヘッダーで、キーに Authorization、値に Bearer とスペースのあとに API キーを入力してください。",
   "error.backend.mcpSignInAppUrl": "サインインアプリには有効なサーバー URL が必要です。",

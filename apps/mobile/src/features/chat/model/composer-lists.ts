@@ -7,8 +7,6 @@ export function markdownListReturn(previous: string, next: string, caret: number
 }
 
 export function applyMarkdownListEdit(source: string, previous: string, caret: number, edit: MarkdownListEdit): string {
-  if (edit.caret <= caret) return editMentionDraft(source, edit.text);
-
   let result = source;
   let visible = previous;
   for (const replacement of edit.replacements?.toReversed() ?? []) {
@@ -16,6 +14,7 @@ export function applyMarkdownListEdit(source: string, previous: string, caret: n
     result = editMentionDraft(result, next);
     visible = next;
   }
+  if (edit.caret <= caret) return editMentionDraft(result, edit.text);
   const insert = edit.text.slice(caret, edit.caret);
   const next = visible.slice(0, caret) + insert + visible.slice(caret);
   return editMentionDraft(result, next);

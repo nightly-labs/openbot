@@ -337,8 +337,9 @@ export class McpOAuth implements McpOAuthAuthority {
 
   #fetch(key: string, signal: AbortSignal): FetchLike {
     const { lookup, googleSignIn } = this.#options;
-    const fetch = secureOAuthFetch({ signal, resource: mcpOAuthServerUrl(key), ...(lookup ? { lookup } : {}) });
-    return googleSignIn ? withGoogleTokenBroker(fetch, googleSignIn, signal, key) : fetch;
+    const resource = mcpOAuthServerUrl(key);
+    const fetch = secureOAuthFetch({ signal, resource, ...(lookup ? { lookup } : {}) });
+    return googleSignIn ? withGoogleTokenBroker(fetch, googleSignIn, signal, { account: key, resource }) : fetch;
   }
 
   readonly #awaitRefresh = Effect.fn("McpOAuth.awaitRefresh")((exchange: Fiber.Fiber<McpRefreshOutcome>) =>

@@ -287,6 +287,10 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
     const harnesses = new Set<string>(customIds().values());
     return props.agentStatus.providers?.some((row) => harnesses.has(row.id) && row.endpointsPending === true) ?? false;
   };
+  const endpointsWaitForBackground = (): boolean => {
+    const harnesses = new Set<string>(customIds().values());
+    return props.agentStatus.providers?.some((row) => harnesses.has(row.id) && row.endpointsWaitFor) ?? false;
+  };
   const listsEndpointModels = (): boolean =>
     railModelOptions(CUSTOM_RAIL).some(
       (option) => option.listing !== "kept" && isCustomEndpointModel(option.provider, option.id, customIds()),
@@ -1173,7 +1177,11 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                     </Show>
                     <Show when={provider === CUSTOM_RAIL && groups().length > 0 && endpointsWaiting()}>
                       <div class="provider-model-empty" role="status">
-                        {t("provider.picker.customPending")}
+                        {t(
+                          endpointsWaitForBackground()
+                            ? "provider.picker.customPendingBackground"
+                            : "provider.picker.customPending",
+                        )}
                       </div>
                     </Show>
                     <Show
@@ -1236,7 +1244,11 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                                   fallback={
                                     <span>
                                       {props.customProviders?.length
-                                        ? t("provider.picker.customPending")
+                                        ? t(
+                                            endpointsWaitForBackground()
+                                              ? "provider.picker.customPendingBackground"
+                                              : "provider.picker.customPending",
+                                          )
                                         : t("provider.picker.customEmpty")}
                                     </span>
                                   }

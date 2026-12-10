@@ -287,6 +287,7 @@ import {
 } from "@openbot/contracts/team-protocol/email-v1";
 import { FOCUS_USE_INTERVAL_MS } from "@openbot/contracts/team-protocol/focus-use-v1";
 import { GITHUB_SKILLS_CAPABILITY } from "@openbot/contracts/team-protocol/github-skills-v1";
+import { GOOGLE_APPS_USAGE_CAPABILITY } from "@openbot/contracts/team-protocol/google-apps-usage-v1";
 import { HERMES_IMPORT_CAPABILITY } from "@openbot/contracts/team-protocol/hermes-import-v1";
 import {
   HOST_APPEARANCE_CAPABILITY,
@@ -590,6 +591,7 @@ import { routeFeedbackWithdraw } from "./team-api/route-feedback-withdraw";
 import { routeFiles } from "./team-api/route-files";
 import { routeFocusUse } from "./team-api/route-focus-use";
 import { routeGithubSkills } from "./team-api/route-github-skills";
+import { routeGoogleAppsUsage } from "./team-api/route-google-apps-usage";
 import { routeHermesImport } from "./team-api/route-hermes-import";
 import { routeHostAdmin } from "./team-api/route-host-admin";
 import { routeHostAgentLimit } from "./team-api/route-host-agent-limit";
@@ -1787,6 +1789,7 @@ export class TeamApiServer {
       if ((await routeContextCompactionSizes(context, this.#options.admin)) === "handled") return;
       if ((await routeCacheExpiryCompaction(context, this.#options.admin)) === "handled") return;
       if ((await routeMediaApprovalCredits(context, this.#options.admin)) === "handled") return;
+      if ((await routeGoogleAppsUsage(context, this.#options.admin)) === "handled") return;
       if ((await routeProviderEnvironment(context, this.#options.admin)) === "handled") return;
       if ((await routeProviderDetection(context, this.#options.admin)) === "handled") return;
       if ((await routeModelVisibility(context, this.#options.admin)) === "handled") return;
@@ -3824,6 +3827,7 @@ export class TeamApiServer {
           return this.#options.admin?.cacheExpiryCompaction !== undefined;
         if (capability === MEDIA_APPROVAL_CREDITS_CAPABILITY)
           return this.#options.admin?.mediaApprovalCredits !== undefined;
+        if (capability === GOOGLE_APPS_USAGE_CAPABILITY) return this.#options.admin?.googleAppsUsage !== undefined;
         if (capability === PROVIDER_ENVIRONMENT_CAPABILITY)
           return this.#options.admin?.providerEnvironment !== undefined;
         if (capability === PROVIDER_DETECTION_CAPABILITY) return this.#options.admin?.providerDetection !== undefined;

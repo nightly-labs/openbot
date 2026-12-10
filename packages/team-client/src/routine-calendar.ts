@@ -22,6 +22,7 @@ export const buildRoutineCalendar = Effect.fn("RoutineCalendar.build")(function*
   range: { from: Date; to: Date },
   now: Date,
   source: RoutineCalendarSource<E>,
+  upcomingRunLimit?: number,
 ): Effect.fn.Return<RoutineCalendar, E> {
   const owners = yield* source.owners();
   const lists = yield* Effect.forEach(
@@ -42,7 +43,7 @@ export const buildRoutineCalendar = Effect.fn("RoutineCalendar.build")(function*
           const timer = setTimeout(() => resume(Effect.void), 0);
           return Effect.sync(() => clearTimeout(timer));
         });
-        return routineRuns(routine, history, range, now);
+        return routineRuns(routine, history, range, now, upcomingRunLimit);
       }),
     { concurrency: PARALLEL_REQUESTS },
   );
@@ -64,6 +65,7 @@ function routineRuns(
   history: RoutineRunFields[],
   range: { from: Date; to: Date },
   now: Date,
+  upcomingRunLimit: number | undefined,
 ): RoutineCalendarRun[] {
   const runs: RoutineCalendarRun[] = [];
   const made = new Set<number>();
@@ -78,8 +80,9 @@ function routineRuns(
   } catch {
     return runs;
   }
-  const maxRuns =
+  const rangeRuns =
     Math.ceil((range.to.getTime() - range.from.getTime()) / (ROUTINE_MINIMUM_INTERVAL_MINUTES * 60_000)) + 1;
+  const maxRuns = upcomingRunLimit === undefined ? rangeRuns : Math.min(upcomingRunLimit, rangeRuns);
   let cursor = new Date(Math.max(range.from.getTime() - 1, now.getTime()));
   for (let count = 0; count < maxRuns; count += 1) {
     let next: Date;

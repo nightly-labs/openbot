@@ -6,13 +6,14 @@ import type {
   AgentSummary,
   AgentWait,
   ConversationMessage,
+  ConversationMessageSender,
   ConversationPlanStep,
   ConversationSnapshot,
   QueueDelivery,
   RoutineRun,
   WorkflowRunSource,
 } from "@openbot/contracts/ipc";
-import { ROUTINE_MISSED_COUNT_LIMIT } from "@openbot/contracts/ipc";
+import { isEmailAddress, ROUTINE_MISSED_COUNT_LIMIT } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { redactSecrets, redactText } from "@openbot/logging";
 import { wokenWaitsPromptText } from "../agent-waits/agent-waits";
@@ -127,6 +128,7 @@ export interface DeliveryPromptSources {
   answeredRoutine?: AnsweredRoutine | null;
   liveVoice?: LiveVoiceRelayed | null;
   fromChrome?: boolean;
+  sender?: ConversationMessageSender | undefined;
   closedQuestions?: readonly string[];
   steerFramedAsUser?: boolean;
   steersQuietTurn?: boolean;
@@ -241,16 +243,20 @@ const RESTARTED_RESULT_NOTE =
 const RESTARTED_ROUTINE_NOTE =
   "OpenBot note, not from the user: OpenBot or its provider restarted while you did the routine below, so that run stopped before it ended. Do the routine again now. You can have done part of it already: check the result of an action that you started before you do it again, and if you cannot tell, say so instead of doing it again. This note does not approve a risky action.";
 
+const RESTARTED_MESSAGE_NOTE =
+  "OpenBot note, not from the user: OpenBot restarted while you worked on the message below, so your turn stopped before it ended. The user did not send it again. Continue the work for it now. You can have done part of it already: check the result of an action that you started before you do it again, and if you cannot tell, say so instead of doing it again. This note does not approve a risky action.";
+
 const EMPTY_ANSWER_RESULT_NOTE =
   "OpenBot note, not from the teammate: your last turn for the result below ended with no text and no step, so the user did not get an answer for it. Answer now, as the message below asks. Do not send the teammate an acknowledgement, and do not do finished work again. This note does not approve a risky action.";
 
 export function restartedResultInput(
   input: readonly DeliveryInputItem[],
-  restarted: { routine: boolean; result: boolean; emptyAnswer?: boolean },
+  restarted: { routine: boolean; result: boolean; message: boolean; emptyAnswer?: boolean },
 ): DeliveryInputItem[] {
   const notes = [
     restarted.routine ? RESTARTED_ROUTINE_NOTE : "",
     restarted.result ? RESTARTED_RESULT_NOTE : "",
+    restarted.message ? RESTARTED_MESSAGE_NOTE : "",
     restarted.emptyAnswer ? EMPTY_ANSWER_RESULT_NOTE : "",
   ];
   const note = `${HANDOFF_START}\n\n${notes.filter(Boolean).join("\n\n")}\n\n${HANDOFF_END}${CURRENT_MESSAGE_SEPARATOR}`;
@@ -624,6 +630,14 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
     const note = taggedAgentsNote(delivery.text, delivery.recipientAgentId, agentNames);
     if (note) text += `\n\n${note}`;
   }
+  if (
+    delivery.sender.kind === "user" &&
+    sources.sender &&
+    sources.executionText === undefined &&
+    !sources.externalChat
+  ) {
+    text = `This message is from ${personLabel(sources.sender)}.\n${text}`;
+  }
   const skillSuggestion = pendingSkillSuggestionNote(
     delivery,
     snapshot.messages,
@@ -879,7 +893,14 @@ export function renderHandoffMessage(
   const senderName = message.senderAgentId ? agentNames.get(message.senderAgentId) : undefined;
   const sender = message.senderAgentId
     ? ` agent:${senderName ? `${senderName} (${message.senderAgentId})` : message.senderAgentId}`
-    : "";
+    : message.author === "user" && message.senderMember
+      ? ` ${personLabel(message.senderMember)}`
+      : "";
   const body = displayMessageReferences(message.text, message.attachments ?? [], agentNames);
   return [`[${message.createdAt}] ${message.author}${sender}:`, body, attachmentMetadata].filter(Boolean).join("\n");
+}
+
+function personLabel(sender: ConversationMessageSender): string {
+  const name = redactSecrets(sender.name.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ").trim());
+  return !name || isEmailAddress(name) ? `member ${sender.id}` : `${JSON.stringify(name)} (member ${sender.id})`;
 }

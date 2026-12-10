@@ -422,7 +422,7 @@ export const messages = {
   "mobile.agent.voice.title": "语音对话",
   "mobile.agent.voice.default": "默认",
   "mobile.agent.voice.footer":
-    "与 {name} 进行语音对话的每个人都会听到此声音。选择“默认”时，每个人听到自己在设置中选择的 GPT Live Voice。",
+    "与 {name} 进行语音对话的每个人都会听到此声音。选择“默认”时，每个人听到自己在设置中选择的 GPT Live Voice。更改从下一次语音对话开始生效。",
   "mobile.agent.voice.footerReadOnly":
     "与 {name} 进行语音对话的每个人都会听到此声音。选择“默认”时，每个人听到自己在设置中选择的 GPT Live Voice。只有可以管理 {name} 的人才能更改。",
   "mobile.agent.voice.loadFailed": "无法加载声音。",

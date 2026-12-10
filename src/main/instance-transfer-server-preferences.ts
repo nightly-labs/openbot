@@ -24,6 +24,7 @@ import {
 import { isBoolean, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Schema } from "effect";
+import { type GoogleAppsState, parseGoogleAppsState } from "./google-apps-allowance";
 import {
   parseAgentDefaults,
   parseAgentMemoryLimitPreference,
@@ -59,6 +60,7 @@ export interface TransferServerPreferencePort {
   machineAlerts: Preference<MachineAlertSettings>;
   modelVisibility: Preference<HiddenModels>;
   turnLimits: Preference<HostTurnLimitsInput>;
+  googleAppsUsage: Preference<GoogleAppsState>;
 }
 
 type HiddenModels = { provider: string; hidden: string[] }[];
@@ -113,6 +115,12 @@ function parseMediaApprovalCredits(value: unknown): MediaApprovalCreditsSetting 
   return setting;
 }
 
+function parseGoogleAppsUsage(value: unknown): GoogleAppsState {
+  const state = parseGoogleAppsState(value);
+  if (!state) throw new Error("Google app usage is required.");
+  return state;
+}
+
 function parseMachineAlerts(value: unknown): MachineAlertSettings {
   return { ...decodeMachineAlertSettings(value), responsibleMemberId: null };
 }
@@ -161,6 +169,7 @@ function savers(
     machineAlerts: (value) => save(port.machineAlerts, parseMachineAlerts, value),
     modelVisibility: (value) => save(port.modelVisibility, parseHiddenModels, value),
     turnLimits: (value) => save(port.turnLimits, parseHostTurnLimitsInput, value),
+    googleAppsUsage: (value) => save(port.googleAppsUsage, parseGoogleAppsUsage, value),
   };
 }
 
@@ -184,6 +193,7 @@ const KEYS: readonly (keyof TransferServerPreferencePort)[] = [
   "machineAlerts",
   "modelVisibility",
   "turnLimits",
+  "googleAppsUsage",
 ];
 
 export function readServerPreferences(port: TransferServerPreferencePort, owner: boolean): TransferServerPreferences {
@@ -206,6 +216,7 @@ export function readServerPreferences(port: TransferServerPreferencePort, owner:
     machineAlerts: { ...port.machineAlerts.get(), responsibleMemberId: null },
     modelVisibility: port.modelVisibility.get(),
     turnLimits: port.turnLimits.get(),
+    googleAppsUsage: port.googleAppsUsage.get(),
     ...(owner ? { ownerNotificationLevel: port.ownerNotificationLevel.get() } : {}),
   };
 }

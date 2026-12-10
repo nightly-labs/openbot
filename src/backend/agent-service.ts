@@ -334,6 +334,7 @@ import {
   isGeminiLicenseRefusal,
   isPlanLimitDiagnostic,
   providerResetDelayMs,
+  usageLimitCause,
 } from "./agent/provider-diagnostics";
 import {
   type AgentClientFactory,
@@ -429,7 +430,7 @@ import type { ServerRecapPerson } from "./database/server-recap";
 import { readServerRecapInWorker, readUsageReportInWorker } from "./database/usage-report-reader";
 import { reportOriginalFailure } from "./effect-boundary";
 import { GMAIL_MCP_URL } from "./gmail-drafts";
-import type { HostMemory } from "./host-memory";
+import { type HostMemory, lowMemoryStopText } from "./host-memory";
 import type { SignInRegion } from "./kimi-region";
 import type { LinkWallet } from "./link-wallet";
 import {
@@ -844,6 +845,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       hooks: {
         emitError: (code, error) => this.#emitError(code, error),
         refreshAllAgentRuntimes: (timing) => this.#threads.refreshAllAgentRuntimes(timing),
+        googleAppsStopped: (agentId, stop) => this.#tools.postGoogleAppsStop(agentId, stop),
       },
     });
     this.#mediaCatalog = new WorkflowMediaCatalogCache({
@@ -1214,8 +1216,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             ),
             toProviderOperationFailed,
           ),
-        onProviderLost: (client) => {
-          this.#boot.orphanDeliveriesOf(client.provider, (agentId) => this.#providers.runsOnOwnProcess(agentId));
+        onProviderLost: (client, lowMemoryStop) => {
+          this.#boot.orphanDeliveriesOf(
+            client.provider,
+            (agentId) => this.#providers.runsOnOwnProcess(agentId),
+            lowMemoryStop,
+          );
           this.#compaction.clientEnded(client);
           this.#codexIdleSessions.clientStopped(client);
           this.#attention.clearPrompts(client);
@@ -1237,12 +1243,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             yield* this.#warmGenerations.ownerStopped(client);
             yield* this.#turn.interruptTurnsOf(client);
           }),
-        onAgentClientLost: (agentId, client) =>
+        lowMemoryStopText: (provider) => lowMemoryStopText(hostMemory, agentProviderDescriptor(provider).displayName),
+        onAgentClientLost: (agentId, client, lowMemoryStop) =>
           Effect.gen({ self: this }, function* () {
             this.#attention.clearPrompts(client);
             this.#attention.clearBrowserTakeovers(client);
             this.#attention.clearApprovals(client);
-            this.#boot.orphanDeliveriesOfAgent(agentId);
+            this.#boot.orphanDeliveriesOfAgent(agentId, lowMemoryStop);
             this.#compaction.clientEnded(client);
             yield* this.#turn.interruptTurnsOf(client, { keepRecoverable: true });
             const requesters = this.#mailbox
@@ -1786,7 +1793,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             if (notification.method !== "error" || !isRecord(params) || params.willRetry === true) return;
             const error = getRecord(params, "error");
             const message = getString(params, "message") ?? getString(error, "message") ?? "";
-            const causeCode = isCauseCode(params.causeCode) ? params.causeCode : classifyFailure(error ?? message);
+            const causeCode = usageLimitCause(
+              isCauseCode(params.causeCode) ? params.causeCode : classifyFailure(error ?? message),
+              message,
+            );
             providerError = { causeCode, message };
           };
           return yield* this.#profileClients
@@ -2308,7 +2318,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         redactMcp: (text) => this.#mcp.redact(text),
         modelTextMask: () => this.#mcp.modelTextMask(),
         ...(options.finishCheck === true
-          ? { checkFinish: (agentId: string, input: FinishCheckInput) => this.#checkFinish(agentId, input) }
+          ? {
+              checkFinish: (agentId: string, input: FinishCheckInput) => this.#checkFinish(agentId, input),
+              requestTimezone: (deliveryId: string) => this.#routines.deliveryTimezone(deliveryId),
+            }
           : {}),
         awaitsChannelResult: (agentId, taskId) => this.#channelRequestReturns.awaitsResult(agentId, taskId),
         emitToolUsage: (usage) => this.emit("toolUsage", usage),
@@ -2542,11 +2555,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         customEndpoints: () =>
           credentials.customProviders().map((endpoint) => {
             const provider = endpoint.harness ?? DEFAULT_CUSTOM_PROVIDER_HARNESS;
+            const waitFor = this.getStatus().providers?.find((row) => row.id === provider)?.endpointsWaitFor;
             return {
               id: endpoint.id,
               name: endpoint.name,
               provider,
               loading: this.#endpoints.waits(provider, endpoint.id),
+              ...(waitFor
+                ? { waitsForAgents: waitFor.flatMap((agentId) => this.#store.get(agentId)?.name ?? []) }
+                : {}),
             };
           }),
         preferredProvider: () => this.preferredProvider(),

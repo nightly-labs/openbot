@@ -28,6 +28,7 @@ import {
   SelectValue,
   SettingsSection,
   Shuffle,
+  Text,
 } from "@openbot/ui";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { SettingsLinkGroup } from "../../components/SettingsPanel";
@@ -157,28 +158,33 @@ export function AgentVoiceRows(props: {
   const { t } = useText();
   const names = useVoiceNames();
   return (
-    <SettingsLinkGroup inset title={t("agentSettings.voice.title")} class="agent-settings-runtime-rows">
-      <VoiceSelect<LiveChoice>
-        label={t("settings.voice.talk.section")}
-        rowLabel={t("settings.voice.talk.section")}
-        groups={LIVE_GROUPS}
-        value={props.value.liveVoice ?? "default"}
-        name={names.live}
-        onChange={(voice) => props.onLiveChange(voice === "default" ? null : voice)}
-        selectClass="agent-settings-runtime-select"
-        triggerClass="agent-settings-runtime-row"
-      />
-      <VoiceSelect<SpokenChoice>
-        label={t("settings.voice.speech.section")}
-        rowLabel={t("settings.voice.speech.section")}
-        groups={SPOKEN_GROUPS}
-        value={props.value.spokenVoice ?? "default"}
-        name={names.spoken}
-        onChange={(voice) => props.onSpokenChange(voice === "default" ? null : voice)}
-        selectClass="agent-settings-runtime-select"
-        triggerClass="agent-settings-runtime-row"
-      />
-    </SettingsLinkGroup>
+    <>
+      <SettingsLinkGroup inset title={t("agentSettings.voice.title")} class="agent-settings-runtime-rows">
+        <VoiceSelect<LiveChoice>
+          label={t("settings.voice.talk.section")}
+          rowLabel={t("settings.voice.talk.section")}
+          groups={LIVE_GROUPS}
+          value={props.value.liveVoice ?? "default"}
+          name={names.live}
+          onChange={(voice) => props.onLiveChange(voice === "default" ? null : voice)}
+          selectClass="agent-settings-runtime-select"
+          triggerClass="agent-settings-runtime-row"
+        />
+        <VoiceSelect<SpokenChoice>
+          label={t("settings.voice.speech.section")}
+          rowLabel={t("settings.voice.speech.section")}
+          groups={SPOKEN_GROUPS}
+          value={props.value.spokenVoice ?? "default"}
+          name={names.spoken}
+          onChange={(voice) => props.onSpokenChange(voice === "default" ? null : voice)}
+          selectClass="agent-settings-runtime-select"
+          triggerClass="agent-settings-runtime-row"
+        />
+      </SettingsLinkGroup>
+      <Text as="p" class="agent-settings-runtime-note" variant="caption" tone="muted">
+        {t("agentSettings.voice.liveNote")}
+      </Text>
+    </>
   );
 }
 
@@ -206,6 +212,7 @@ export function AgentVoicesList(props: {
     <SettingsSection
       class="agent-voices-list"
       title={t("agentSettings.voice.list.title")}
+      description={t("agentSettings.voice.liveNote")}
       actions={
         <>
           <label class="server-settings-search">

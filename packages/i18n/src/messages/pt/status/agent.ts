@@ -147,6 +147,9 @@ export const messages = {
     "Memórias: {saved} salvas, {updated} atualizadas, {forgotten} esquecidas, {notChanged} não alteradas porque outro tópico as alterou antes.",
   "status.agent.mcpToolCall": "Executar a ferramenta {tool} do servidor MCP {name}.",
   "status.agent.uiBlockClosedByMessage": "Fechado por uma nova mensagem",
+  "status.agent.apiKeyScope.label": "Salvar para",
+  "status.agent.apiKeyScope.vault": "Todos os agentes (Vault)",
+  "status.agent.apiKeyScope.agent": "Apenas este agente",
   "status.agent.location.field": "A sua localização",
   "status.agent.location.placeholder": "Cidade, morada ou local",
   "status.agent.location.submit": "Partilhar",
@@ -161,6 +164,8 @@ export const messages = {
   "status.agent.planContinues": "O plano tem etapas abertas. O agente continua ({current} de {limit}).",
   "status.agent.planStopped": "O agente parou com etapas abertas no plano. Envie uma mensagem para continuar.",
   "status.agent.turnStopped": "O agente parou.",
+  "status.agent.restartStopped": "O OpenBot reiniciou antes de o agente terminar. Envie uma mensagem para continuar.",
+  "status.agent.restartContinues": "O OpenBot reiniciou antes de o agente terminar. O agente continua.",
   "status.agent.continuationLimitReached":
     "O agente parou antes de terminar o pedido. Ele não pode continuar sozinho outra vez. Envie uma mensagem para continuar.",
   "status.agent.compactionContinues": "A conexão parou enquanto o agente compactava o contexto. O agente continua.",

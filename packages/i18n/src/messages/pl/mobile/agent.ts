@@ -469,7 +469,7 @@ export const messages = {
   "mobile.agent.voice.title": "Rozmowa głosowa",
   "mobile.agent.voice.default": "Domyślny",
   "mobile.agent.voice.footer":
-    "Każdy, kto prowadzi rozmowę głosową z {name}, słyszy ten głos. Przy opcji Domyślny każdy słyszy GPT Live Voice wybrany we własnych ustawieniach.",
+    "Każdy, kto prowadzi rozmowę głosową z {name}, słyszy ten głos. Przy opcji Domyślny każdy słyszy GPT Live Voice wybrany we własnych ustawieniach. Zmiany działają od następnej rozmowy głosowej.",
   "mobile.agent.voice.footerReadOnly":
     "Każdy, kto prowadzi rozmowę głosową z {name}, słyszy ten głos. Przy opcji Domyślny każdy słyszy GPT Live Voice wybrany we własnych ustawieniach. Zmienić go może tylko osoba, która może zarządzać {name}.",
   "mobile.agent.voice.loadFailed": "Nie udało się wczytać głosu.",

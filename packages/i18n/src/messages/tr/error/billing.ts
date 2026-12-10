@@ -21,6 +21,12 @@ export const messages = {
   "error.billing.licensePaymentFailed":
     "Eklenen kullanıcıların ödemesi başarısız oldu. Ödeme yöntemini güncelleyip tekrar deneyin.",
   "error.billing.licenseUnavailable": "Lisanslar şu anda kullanılamıyor.",
+  "error.billing.googleAppsHostRequired": "Google uygulama çağrılarını yalnızca bir OpenBot sunucusu satın alabilir.",
+  "error.billing.googleAppsRequestInvalid": "Google uygulama çağrıları isteği geçersiz.",
+  "error.billing.googleAppsMonthInvalid":
+    "Google uygulama çağrılarını yalnızca bu ay veya geçen ay için satın alabilirsiniz.",
+  "error.billing.googleAppsBlockReleased":
+    "Bu Google uygulama çağrıları satın alımı durduruldu. Yeni bir istek kimliğiyle tekrar gönderin.",
   "error.billing.mediaContentRefused":
     "Modelin güvenlik denetimi istemi veya görselleri reddetti. Gerçek kişileri, ünlü karakterleri, markaları, şiddeti ve yetişkin içeriğini sık sık reddeder. Bunları değiştirip yeniden deneyin. Hiç kredi kullanılmadı.",
   "error.billing.licenseOneUser": "Bu lisans 1 kullanıcı içindir. Kullanıcı eklemek için Team'e geçin.",

@@ -1782,8 +1782,13 @@ function RuntimeSection(props: SectionProps) {
   };
   const lastError = () =>
     props.option.lastError && props.option.lastError !== props.option.checkError ? props.option.lastError : null;
+  const endpointWait = () => props.option.endpointsWaitFor;
   const shown = () =>
-    Boolean(runtime()) || row().restartOffered() || Boolean(lastError()) || row().diagnosticsOffered();
+    Boolean(runtime()) ||
+    row().restartOffered() ||
+    Boolean(endpointWait()) ||
+    Boolean(lastError()) ||
+    row().diagnosticsOffered();
   return (
     <Show when={shown()}>
       <SettingsSection title={t("provider.settings.runtime")}>
@@ -1860,6 +1865,21 @@ function RuntimeSection(props: SectionProps) {
                 </Show>
               </ItemActions>
             </Item>
+          </Show>
+          <Show when={endpointWait()}>
+            {(agents) => (
+              <Item class="settings-modal-row">
+                <ItemContent>
+                  <ItemTitle>{t("provider.endpointWait.title")}</ItemTitle>
+                  <ItemDescription role="status">
+                    {agents().length > 0
+                      ? t("provider.endpointWait.agents", { name: props.option.name, agents: format.list(agents()) })
+                      : t("provider.endpointWait.background", { name: props.option.name })}
+                    {row().restartOffered() ? ` ${t("provider.endpointWait.restart")}` : ""}
+                  </ItemDescription>
+                </ItemContent>
+              </Item>
+            )}
           </Show>
           <Show when={row().restartOffered()}>
             <Item class="settings-modal-row">

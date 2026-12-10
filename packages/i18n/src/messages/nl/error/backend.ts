@@ -331,6 +331,14 @@ export const messages = {
     "{service} heeft de OpenBot-limiet van vandaag voor dit Google-account bereikt. Morgen werkt het weer.",
   "error.backend.googleMcpLimited":
     "Google beperkt het gebruik van {service} op dit moment. Probeer het later opnieuw.",
+  "error.backend.googleAppsLimitReached":
+    "{service} is gestopt: deze server heeft zijn maandelijkse creditlimiet voor Google-apps gebruikt. Een eigenaar of beheerder kan de limiet wijzigen in Serverinstellingen > Google-apps.",
+  "error.backend.googleAppsNoCredits":
+    "{service} is gestopt: deze server heeft niet genoeg credits voor meer aanroepen van Google-apps. Een eigenaar of beheerder kan credits kopen in Serverinstellingen > Google-apps.",
+  "error.backend.googleAppsCreditsUnavailable":
+    "OpenBot kan nu geen credits krijgen voor aanroepen van {service}. Probeer het later opnieuw.",
+  "error.backend.googleAppsMonthlyLimit":
+    "Deze server heeft deze maand geen betaalde aanroepen van Google-apps meer. Voeg credits toe en probeer het opnieuw.",
   "error.backend.mcpSignInAppRefused":
     "De inlogserver heeft de inlog-app van deze server niet geaccepteerd. Controleer de client-ID en het clientgeheim van de inlog-app en log daarna opnieuw in.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -374,6 +382,8 @@ export const messages = {
     "OpenBot kon de MCP-server {name} niet starten, omdat het programma ervan niet is geïnstalleerd op de computer waarop OpenBot draait. Installeer de app die {name} levert op die computer, of zet {name} uit in Marktplaats, Apps.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} kan de MCP-server {name} niet gebruiken, omdat de tool {tool} een invoerformaat heeft dat {provider} niet ondersteunt. {provider}-agenten werken zonder {name}. Agenten met andere providers kunnen hem nog gebruiken.",
+  "error.backend.mcpServerToolCheckPending":
+    "{provider}-agenten gebruiken de MCP-server {name} niet in deze chat, omdat {name} zijn toollijst niet op tijd heeft gestuurd. Een latere chat kan {name} gebruiken zodra OpenBot de tools heeft gecontroleerd.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} stopte met wachten voordat de server was gestart, dus de agents ervan krijgen de tools van deze server niet.",
   "error.backend.mcpServerStoppedDuringCall": "De MCP-server stopte voordat hij op deze aanroep antwoordde.",
@@ -558,6 +568,8 @@ export const messages = {
   "error.backend.mcpServerHttpUrl":
     "De server antwoordde met {status}. Controleer de URL. De link kan onjuist, verlopen of verwijderd zijn.",
   "error.backend.mcpServerTemporaryFailure": "{host} heeft nu een probleem. Probeer het over een paar minuten opnieuw.",
+  "error.backend.mcpServerBlocksNetwork":
+    "{host} blokkeert verbindingen vanaf het netwerk van de computer waarop OpenBot draait. Opnieuw inloggen helpt niet. Probeer het later opnieuw of gebruik een ander netwerk.",
   "error.backend.mcpServerBearerKey":
     "Deze server gebruikt een API-sleutel, geen aanmelding. Zet bij Headers de sleutel op Authorization en de waarde op Bearer, een spatie en je API-sleutel.",
   "error.backend.mcpSignInAppUrl": "De inlogapp heeft een geldige server-URL nodig.",

@@ -30,6 +30,7 @@ import type {
   ExtensionSignInDenyInput,
   ExtensionSignInRequests,
 } from "./extension-sign-in";
+import type { GoogleAppsLimitUpdate, GoogleAppsUsage } from "./google-apps-usage";
 import type {
   CreateHostedServerInput,
   DeleteHostedServerInput,
@@ -1443,6 +1444,10 @@ export const IPC_ENDPOINTS = {
     ),
     setMediaApprovalCredits: scopedRequest<MediaApprovalCreditsUpdate, MediaApprovalCreditsSetting, "required">()(
       "host-admin:set-media-approval-credits",
+    ),
+    getGoogleAppsUsage: scopedQuery<GoogleAppsUsage, "required">()("host-admin:get-google-apps-usage"),
+    setGoogleAppsLimit: scopedRequest<GoogleAppsLimitUpdate, GoogleAppsUsage, "required">()(
+      "host-admin:set-google-apps-limit",
     ),
     getClaudeUserSetup: scopedQuery<ClaudeUserSetupSetting, "required">()("host-admin:get-claude-user-setup"),
     setClaudeUserSetup: scopedRequest<boolean, ClaudeUserSetupSetting, "required">()(

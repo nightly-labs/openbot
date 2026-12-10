@@ -11,6 +11,7 @@ import {
 import { McpConnectDialog } from "@openbot/ui/features/settings/McpConnectDialog";
 import { McpSignInPageDialog, McpSignInRelayDialog } from "@openbot/ui/features/settings/McpSignInPage";
 import { PluginUninstallDialog } from "@openbot/ui/features/settings/PluginUninstallDialog";
+import type { SettingsPageBack } from "@openbot/ui/features/settings/SettingsDialogShell";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createSignal, Show, untrack } from "solid-js";
 import { McpServerControls } from "../servers/McpServerControls";
@@ -27,6 +28,7 @@ export interface MarketplaceModalProps extends MarketplaceControllerProps {
   onInitialPluginSlugConsumed?: (() => void) | undefined;
   initialListing?: MarketplaceListingLink | undefined;
   onInitialListingConsumed?: (() => void) | undefined;
+  onBack?: ((back: SettingsPageBack | null) => void) | undefined;
 }
 
 export function MarketplaceModal(props: MarketplaceModalProps) {
@@ -164,7 +166,13 @@ export function MarketplaceModal(props: MarketplaceModalProps) {
 
   return (
     <>
-      <Marketplace model={controller.model} nav={nav} open={props.open} onOpenChange={props.onOpenChange} />
+      <Marketplace
+        model={controller.model}
+        nav={nav}
+        open={props.open}
+        onOpenChange={props.onOpenChange}
+        onBack={props.onBack}
+      />
       <Show when={controller.uninstalling()} keyed>
         {(plugin) => (
           <PluginUninstallDialog

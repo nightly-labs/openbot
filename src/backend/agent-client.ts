@@ -55,6 +55,7 @@ export interface AgentClient {
   readonly structuredOutput?: boolean;
   readonly canReleaseProcess?: () => boolean;
   readonly runsBackgroundWork?: () => boolean;
+  readonly backgroundWorkThreads?: () => readonly string[];
   runsTurn?(externalThreadId: string, turnId: string): boolean;
   blockedThreads?(): ReadonlySet<string>;
   readonly replaceForNextTurn?: (threadIds: readonly string[]) => Effect.Effect<boolean>;
@@ -130,6 +131,8 @@ export class ProviderSessionBusyError extends ProviderTurnActiveError {
     this.message = sourceText("error.provider.acpSessionBusy", { provider: providerName });
   }
 }
+
+export class ProviderSessionOpenTimedOutError extends Error {}
 
 export class ProviderSettingsConflictError extends Error {
   constructor(readonly providerName: string) {

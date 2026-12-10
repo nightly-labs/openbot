@@ -154,6 +154,7 @@ import {
   getHostBrowsingMemory,
   getHostCacheExpiryCompaction,
   getHostContextCompactionSizes,
+  getHostGoogleAppsUsage,
   getHostMediaApprovalCredits,
   getHostMemoryReview,
   getHostModelVisibility,
@@ -176,6 +177,7 @@ import {
   setHostBrowsingMemory,
   setHostCacheExpiryCompaction,
   setHostContextCompactionSize,
+  setHostGoogleAppsLimit,
   setHostMediaApprovalCredits,
   setHostMemoryReview,
   setHostModelVisibility,
@@ -346,6 +348,7 @@ import {
   readerCanDeleteMessage,
 } from "../conversation/message-delete-access";
 import { webEventRoutinesApi } from "../conversation/routine-webhooks-api";
+import { absentSentMessageIds } from "../conversation/stores/pending-send-store";
 import { trackUsageLimitShown, usageLimitAskFrom } from "../conversation/usage-limit-ask";
 import { CreditModelsProvider, createCreditModels, useCreditModels } from "../credits/credits-context";
 import { createCrmEnabled } from "../crm/crm-enabled";
@@ -371,6 +374,7 @@ import type { HostAgentLimitCalls } from "../servers/ServerAgentLimitSetting";
 import type { HostAgentDefaultsCalls } from "../servers/ServerAgentsSection";
 import type { HostServerAuditCalls } from "../servers/ServerAuditSection";
 import type { HostBrowsingMemoryCalls } from "../servers/ServerBrowsingMemorySetting";
+import type { HostGoogleAppsUsageCalls, ServerGoogleAppsOptions } from "../servers/ServerGoogleAppsPanel";
 import type { HostMemoryLimitCalls } from "../servers/ServerMemoryLimitSetting";
 import type { HostMemoryReviewCalls } from "../servers/ServerMemoryReviewSetting";
 import type { OwnerTransferCalls } from "../servers/ServerOwnerTransferSection";
@@ -2053,6 +2057,21 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         setHostMediaApprovalCredits(hostRequest(serverId), update).pipe(Effect.mapError((error) => error.cause)),
       ),
   };
+  const hostGoogleAppsUsageCalls: HostGoogleAppsUsageCalls = {
+    getGoogleAppsUsage: async (serverId) =>
+      runTeamEffect(getHostGoogleAppsUsage(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
+    setGoogleAppsLimit: async (update, serverId) =>
+      runTeamEffect(
+        setHostGoogleAppsLimit(hostRequest(serverId), update).pipe(Effect.mapError((error) => error.cause)),
+      ),
+  };
+  function googleAppsOptions(): ServerGoogleAppsOptions {
+    return {
+      calls: hostGoogleAppsUsageCalls,
+      balance: () => (creditWallet()?.serverId ? (creditWallet()?.balance ?? null) : null),
+      onBuy: creditsSummary.available() ? () => openCredits(creditWallet()?.serverId ?? null) : undefined,
+    };
+  }
   const creditAgents = createCreditAgentsRail({
     server,
     shown: () => creditsRailAction() !== undefined,
@@ -4228,6 +4247,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         }}
                         hostAgentLimit={{ calls: hostAgentLimitCalls }}
                         mediaApprovalCredits={{ calls: hostMediaApprovalCreditsCalls }}
+                        googleApps={googleAppsOptions()}
                         hostPersonality={{ calls: hostPersonalityCalls }}
                         hostSharedInstructions={{ calls: hostSharedInstructionsCalls }}
                         hostMemoryLimit={{ calls: hostMemoryLimitCalls }}
@@ -4627,6 +4647,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     const id = server()?.id;
                     if (id) void openHostPage(id, "usage", trigger);
                   }}
+                  onOpenGoogleAppsSettings={() => {
+                    const id = server()?.id;
+                    if (id) void openServerSettings(id, null, "google-apps");
+                  }}
+                  googleAppsUsageCalls={hostGoogleAppsUsageCalls}
                   agent={conversationAgent()}
                   agents={workspace.profiles()}
                   mentionAgents={mentionAgents()}
@@ -4727,13 +4752,13 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   onLoadOlder={() => void workspace.older()}
                   discontinuous={workspace.conversation()?.around === true}
                   onLoadLatest={workspace.loadLatest}
-                  onSentMessageMissing={(agentId) => {
-                    if (
-                      workspace.state.status === "online" &&
-                      agentId === workspace.state.selectedId &&
-                      workspace.conversation()?.around !== true
-                    )
+                  onRestAtLatest={workspace.releaseOlder}
+                  onSentMessageMissing={async (agentId, messageIds, sentSince) => {
+                    if (workspace.state.status !== "online") return [];
+                    if (agentId === workspace.state.selectedId && workspace.conversation()?.around !== true)
                       void workspace.refresh();
+                    const page = await workspace.runtime.conversation(agentId, undefined, true).catch(() => null);
+                    return page ? absentSentMessageIds(page, messageIds, sentSince) : [];
                   }}
                   onSearchMessages={async (query) => {
                     const id = workspace.state.selectedId;

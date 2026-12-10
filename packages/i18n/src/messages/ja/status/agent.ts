@@ -146,6 +146,9 @@ export const messages = {
     "メモリー: {saved} 件保存、{updated} 件更新、{forgotten} 件忘却、{notChanged} 件は別のスレッドが先に変更したため未変更。",
   "status.agent.mcpToolCall": "MCP サーバー {name} のツール {tool} を実行します。",
   "status.agent.uiBlockClosedByMessage": "新しいメッセージで閉じられました",
+  "status.agent.apiKeyScope.label": "保存先",
+  "status.agent.apiKeyScope.vault": "すべてのエージェント（Vault）",
+  "status.agent.apiKeyScope.agent": "このエージェントのみ",
   "status.agent.location.field": "現在地",
   "status.agent.location.placeholder": "市区町村、住所、場所",
   "status.agent.location.submit": "共有",
@@ -161,6 +164,9 @@ export const messages = {
   "status.agent.planStopped":
     "プランに未完了のステップを残してエージェントが停止しました。続けるにはメッセージを送信してください。",
   "status.agent.turnStopped": "エージェントが停止しました。",
+  "status.agent.restartStopped":
+    "エージェントが終わる前に OpenBot が再起動しました。続けるにはメッセージを送信してください。",
+  "status.agent.restartContinues": "エージェントが終わる前に OpenBot が再起動しました。エージェントは続行します。",
   "status.agent.continuationLimitReached":
     "リクエストが完了する前にエージェントが停止しました。エージェントはこれ以上自動で続けられません。続けるにはメッセージを送信してください。",
   "status.agent.compactionContinues":

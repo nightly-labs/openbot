@@ -147,6 +147,9 @@ export const messages = {
     "Recuerdos: {saved} guardados, {updated} actualizados, {forgotten} olvidados, {notChanged} sin cambios porque otro hilo los cambió antes.",
   "status.agent.mcpToolCall": "Ejecutar la herramienta {tool} del servidor MCP {name}.",
   "status.agent.uiBlockClosedByMessage": "Cerrado por un mensaje nuevo",
+  "status.agent.apiKeyScope.label": "Guardar para",
+  "status.agent.apiKeyScope.vault": "Todos los agentes (Vault)",
+  "status.agent.apiKeyScope.agent": "Solo este agente",
   "status.agent.location.field": "Tu ubicación",
   "status.agent.location.placeholder": "Ciudad, dirección o lugar",
   "status.agent.location.submit": "Compartir",
@@ -161,6 +164,9 @@ export const messages = {
   "status.agent.planContinues": "El plan tiene pasos pendientes. El agente continúa ({current} de {limit}).",
   "status.agent.planStopped": "El agente se detuvo con pasos pendientes en su plan. Envía un mensaje para continuar.",
   "status.agent.turnStopped": "El agente se detuvo.",
+  "status.agent.restartStopped":
+    "OpenBot se reinició antes de que el agente terminara. Envía un mensaje para continuar.",
+  "status.agent.restartContinues": "OpenBot se reinició antes de que el agente terminara. El agente continúa.",
   "status.agent.continuationLimitReached":
     "El agente se detuvo antes de terminar la solicitud. No puede continuar solo otra vez. Envía un mensaje para continuar.",
   "status.agent.compactionContinues":

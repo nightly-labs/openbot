@@ -1,33 +1,61 @@
 import { createHash } from "node:crypto";
+import type { GoogleAppsStopEvent } from "@openbot/contracts/google-apps-stop-events";
+import type { GoogleApp } from "@openbot/contracts/google-apps-usage";
 import {
   GOOGLE_MCP_DAILY_UNITS_HEADER,
   GOOGLE_MCP_FREE_DAILY_UNITS,
   GOOGLE_MCP_MAXIMUM_DAILY_UNITS,
   GOOGLE_MCP_UNITS_TODAY_HEADER,
+  type GoogleAppsUsageReport,
   type GoogleMcpUsageReport,
   googleMcpDay,
 } from "@openbot/contracts/signal-protocol/google-oauth";
 import { sourceText } from "@openbot/i18n/source";
+import { Effect } from "effect";
 
 interface GoogleMcpService {
   name: string;
   tenUnitTools: readonly string[];
+  app?: GoogleApp;
 }
 
 const GOOGLE_MCP_SERVICES: Readonly<Record<string, GoogleMcpService>> = {
-  "https://gmailmcp.googleapis.com/mcp/v1": { name: "Gmail", tenUnitTools: ["search_threads", "list_drafts"] },
-  "https://drivemcp.googleapis.com/mcp/v1": { name: "Google Drive", tenUnitTools: [] },
+  "https://gmailmcp.googleapis.com/mcp/v1": {
+    name: "Gmail",
+    tenUnitTools: ["search_threads", "list_drafts"],
+    app: "gmail",
+  },
+  "https://drivemcp.googleapis.com/mcp/v1": { name: "Google Drive", tenUnitTools: [], app: "drive" },
   "https://docsmcp.googleapis.com/mcp/v1": { name: "Google Docs", tenUnitTools: [] },
   "https://sheetsmcp.googleapis.com/mcp/v1": { name: "Google Sheets", tenUnitTools: [] },
   "https://slidesmcp.googleapis.com/mcp/v1": { name: "Google Slides", tenUnitTools: [] },
-  "https://calendarmcp.googleapis.com/mcp/v1": { name: "Google Calendar", tenUnitTools: [] },
+  "https://calendarmcp.googleapis.com/mcp/v1": { name: "Google Calendar", tenUnitTools: [], app: "calendar" },
 };
 
+interface McpToolRefusal {
+  message: string;
+  stop: GoogleAppsStopEvent | null;
+}
+
 export interface McpToolMeter {
-  take: (tools: readonly string[]) => string | null;
-  give: (tools: readonly string[]) => void;
+  take: (tools: readonly string[]) => Effect.Effect<McpToolRefusal | null>;
+  give: (tools: readonly string[]) => Effect.Effect<void>;
   readonly limitedMessage: string;
 }
+
+export type GoogleAppsRefusal = "limit" | "credits" | "unavailable";
+
+export interface GoogleAppsMeter {
+  take: (app: GoogleApp, calls: number) => Effect.Effect<GoogleAppsRefusal | null>;
+  give: (app: GoogleApp, calls: number) => Effect.Effect<void>;
+  report: () => GoogleAppsUsageReport;
+}
+
+const REFUSAL_MESSAGES = {
+  limit: "error.backend.googleAppsLimitReached",
+  credits: "error.backend.googleAppsNoCredits",
+  unavailable: "error.backend.googleAppsCreditsUnavailable",
+} as const;
 
 function googleMcpService(url: string): GoogleMcpService | null {
   const parsed = URL.parse(url.trim());
@@ -57,9 +85,14 @@ export class GoogleMcpUsage {
   readonly #used = new Map<string, number>();
   #day = "";
   #dailyUnits = GOOGLE_MCP_FREE_DAILY_UNITS;
+  #apps: GoogleAppsMeter | null = null;
 
   constructor(now: () => Date = () => new Date()) {
     this.#now = now;
+  }
+
+  useAppsMeter(apps: GoogleAppsMeter | null): void {
+    this.#apps = apps;
   }
 
   get dailyUnits(): number {
@@ -79,13 +112,33 @@ export class GoogleMcpUsage {
     const service = googleMcpService(url);
     if (!service) return null;
     const limitedMessage = sourceText("error.backend.googleMcpLimited", { service: service.name });
-    if (!sharedSignInApp) return { take: () => null, give: () => undefined, limitedMessage };
+    if (!sharedSignInApp) return { take: () => Effect.succeed(null), give: () => Effect.void, limitedMessage };
+    const apps = this.#apps;
+    const app = service.app;
+    if (apps && app)
+      return {
+        take: (tools) =>
+          apps.take(app, toolUnits(service, tools)).pipe(
+            Effect.map((refusal) =>
+              refusal
+                ? {
+                    message: sourceText(REFUSAL_MESSAGES[refusal], { service: service.name }),
+                    stop: refusal === "unavailable" ? null : { stop: refusal, app },
+                  }
+                : null,
+            ),
+          ),
+        give: (tools) => apps.give(app, toolUnits(service, tools)),
+        limitedMessage,
+      };
     return {
       take: (tools) =>
-        this.#take(account, toolUnits(service, tools))
-          ? null
-          : sourceText("error.backend.googleMcpDailyLimit", { service: service.name }),
-      give: (tools) => this.#give(account, toolUnits(service, tools)),
+        Effect.sync(() =>
+          this.#take(account, toolUnits(service, tools))
+            ? null
+            : { message: sourceText("error.backend.googleMcpDailyLimit", { service: service.name }), stop: null },
+        ),
+      give: (tools) => Effect.sync(() => this.#give(account, toolUnits(service, tools))),
       limitedMessage,
     };
   }
@@ -93,6 +146,11 @@ export class GoogleMcpUsage {
   report(account: string): GoogleMcpUsageReport {
     const day = this.today();
     return { account: reportedAccount(account), day, units: this.#used.get(account) ?? 0 };
+  }
+
+  appsReport(resource: string): GoogleAppsUsageReport | null {
+    if (!this.#apps || !googleMcpService(resource)?.app) return null;
+    return this.#apps.report();
   }
 
   sync(account: string, day: string, headers: Headers): void {

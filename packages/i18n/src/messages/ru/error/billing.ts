@@ -21,6 +21,11 @@ export const messages = {
   "error.billing.licensePaymentFailed":
     "Оплата за добавленных пользователей не прошла. Обновите способ оплаты и попробуйте снова.",
   "error.billing.licenseUnavailable": "Лицензии сейчас недоступны.",
+  "error.billing.googleAppsHostRequired": "Покупать вызовы приложений Google может только сервер OpenBot.",
+  "error.billing.googleAppsRequestInvalid": "Запрос на вызовы приложений Google недействителен.",
+  "error.billing.googleAppsMonthInvalid": "Вызовы приложений Google можно купить только на этот или прошлый месяц.",
+  "error.billing.googleAppsBlockReleased":
+    "Эта покупка вызовов приложений Google остановлена. Отправьте её снова с новым ID запроса.",
   "error.billing.mediaContentRefused":
     "Проверка безопасности модели отклонила запрос или изображения. Она часто отклоняет реальных людей, известных персонажей, бренды, насилие и контент для взрослых. Измените их и попробуйте снова. Кредиты не списаны.",
   "error.billing.licenseOneUser":

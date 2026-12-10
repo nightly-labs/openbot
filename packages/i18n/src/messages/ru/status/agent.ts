@@ -148,6 +148,9 @@ export const messages = {
     "Память: сохранено {saved}, обновлено {updated}, забыто {forgotten}, не изменено {notChanged}, потому что другая ветка изменила их раньше.",
   "status.agent.mcpToolCall": "Запустить инструмент {tool} MCP-сервера {name}.",
   "status.agent.uiBlockClosedByMessage": "Закрыто новым сообщением",
+  "status.agent.apiKeyScope.label": "Сохранить для",
+  "status.agent.apiKeyScope.vault": "Все агенты (Vault)",
+  "status.agent.apiKeyScope.agent": "Только этот агент",
   "status.agent.location.field": "Ваше местоположение",
   "status.agent.location.placeholder": "Город, адрес или место",
   "status.agent.location.submit": "Поделиться",
@@ -163,6 +166,9 @@ export const messages = {
   "status.agent.planStopped":
     "Агент остановился, в плане остались незавершённые шаги. Отправьте сообщение, чтобы продолжить.",
   "status.agent.turnStopped": "Агент остановился.",
+  "status.agent.restartStopped":
+    "OpenBot перезапустился до того, как агент закончил. Отправьте сообщение, чтобы продолжить.",
+  "status.agent.restartContinues": "OpenBot перезапустился до того, как агент закончил. Агент продолжает.",
   "status.agent.continuationLimitReached":
     "Агент остановился, не завершив запрос. Он больше не может продолжить сам. Отправьте сообщение, чтобы продолжить.",
   "status.agent.compactionContinues": "Соединение прервалось, пока агент сжимал контекст. Агент продолжает.",

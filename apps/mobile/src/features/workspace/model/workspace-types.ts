@@ -1,4 +1,5 @@
 import type { AttachmentSupport } from "@openbot/contracts/attachment-files";
+import type { GoogleAppsLimitUpdate, GoogleAppsUsage } from "@openbot/contracts/google-apps-usage";
 import type {
   AddAgentFolderInput,
   AddedAgent,
@@ -506,6 +507,9 @@ export interface MobileWorkspaceContextValue {
     update: MediaApprovalCreditsUpdate,
     serverId: string,
   ) => Promise<MediaApprovalCreditsSetting>;
+  canManageGoogleAppsUsage: (serverId: string) => boolean;
+  loadGoogleAppsUsage: (serverId: string) => Promise<GoogleAppsUsage>;
+  setGoogleAppsLimit: (update: GoogleAppsLimitUpdate, serverId: string) => Promise<GoogleAppsUsage>;
   canChooseCreditAsks: (serverId: string) => boolean;
   canRetryTurn: (serverId: string) => boolean;
   canRetryTurnOnModel: (serverId: string) => boolean;
@@ -723,6 +727,7 @@ export interface MobileWorkspaceContextValue {
     input: RoutineCalendarInput,
     serverId: string,
     owners?: readonly RoutineCalendarOwner[],
+    upcomingRunLimit?: number,
   ) => Promise<RoutineCalendar>;
   loadAgentAnalytics: (input: AgentAnalyticsInput, serverId: string) => Promise<AgentAnalytics | null>;
   loadHostAnalytics: (input: HostAnalyticsInput, serverId: string) => Promise<HostAnalytics | null>;
@@ -1026,6 +1031,7 @@ type ServerCheckKey =
   | "canReadMachineMetrics"
   | "canManageAgentMemoryLimit"
   | "canManageMediaApprovalCredits"
+  | "canManageGoogleAppsUsage"
   | "canChooseCreditAsks"
   | "canRetryTurn"
   | "canRetryTurnOnModel"

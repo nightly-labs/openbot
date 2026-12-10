@@ -51,6 +51,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "Copiar diagnóstico",
   "provider.action.cancelRestart": "Cancelar reinicio",
   "provider.restartPending": "Se reinicia cuando terminen las tareas actuales",
+  "provider.endpointWait.title": "Cambios de endpoint en espera",
+  "provider.endpointWait.agents":
+    "{name} lee los cambios de tus endpoints cuando termina el trabajo en segundo plano de {agents}, hasta 30 minutos después de que ese trabajo se detenga.",
+  "provider.endpointWait.background":
+    "{name} lee los cambios de tus endpoints cuando termina el trabajo en segundo plano de sus agentes, hasta 30 minutos después de que ese trabajo se detenga.",
+  "provider.endpointWait.restart": "Reiniciar los lee ahora y detiene ese trabajo.",
+  "provider.picker.customPendingBackground":
+    "Los modelos de tus endpoints aún no se han cargado. El proveedor los lee cuando termina el trabajo en segundo plano de sus agentes. Ajustes del servidor > Proveedores muestra qué agentes.",
   "provider.action.install": "Instalar",
   "provider.action.signIn": "Iniciar sesión",
   "provider.action.apiKey": "Clave de API",

@@ -127,7 +127,7 @@ export interface WidgetPropsSet {
 }
 
 const WIDGET_AGENT_LIMIT = 12;
-const WIDGET_ROUTINE_LIMIT = 6;
+export const WIDGET_ROUTINE_LIMIT = 6;
 const WIDGET_ATTENTION_NAMES = 3;
 const WIDGET_NEEDS_YOU_ROWS = 3;
 const WIDGET_TEXT_LIMIT = 240;

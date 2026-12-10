@@ -150,6 +150,9 @@ export const messages = {
     "Souvenirs : {saved} enregistrés, {updated} mis à jour, {forgotten} oubliés, {notChanged} non modifiés, car un autre fil les a modifiés avant.",
   "status.agent.mcpToolCall": "Exécuter l’outil {tool} du serveur MCP {name}.",
   "status.agent.uiBlockClosedByMessage": "Fermé par un nouveau message",
+  "status.agent.apiKeyScope.label": "Enregistrer pour",
+  "status.agent.apiKeyScope.vault": "Tous les agents (Vault)",
+  "status.agent.apiKeyScope.agent": "Cet agent seulement",
   "status.agent.location.field": "Votre position",
   "status.agent.location.placeholder": "Ville, adresse ou lieu",
   "status.agent.location.submit": "Partager",
@@ -165,6 +168,9 @@ export const messages = {
   "status.agent.planStopped":
     "L’agent s’est arrêté avec des étapes en cours dans son plan. Envoyez un message pour continuer.",
   "status.agent.turnStopped": "L’agent s’est arrêté.",
+  "status.agent.restartStopped":
+    "OpenBot a redémarré avant que l’agent ait terminé. Envoyez un message pour continuer.",
+  "status.agent.restartContinues": "OpenBot a redémarré avant que l’agent ait terminé. L’agent continue.",
   "status.agent.continuationLimitReached":
     "L’agent s’est arrêté avant la fin de la demande. Il ne peut plus continuer seul. Envoyez un message pour continuer.",
   "status.agent.compactionContinues":

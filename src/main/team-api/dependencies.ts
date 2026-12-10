@@ -72,6 +72,7 @@ import type { DashboardService } from "../dashboard-service";
 import type { EmailOperations } from "../email/email-operations";
 import type { GitHubConnectorService } from "../github-connector-service";
 import type { WorkflowGitHubDirectory } from "../github-rest";
+import type { GoogleAppsUsageControl } from "../google-apps-allowance";
 import type { HermesImportService } from "../hermes-import-service";
 import type { HostAgentLimitSetting } from "../host-agent-limit-preference-store";
 import type { HostEventsApi } from "../host-events-api";
@@ -569,6 +570,7 @@ export interface TeamApiAdmin {
   claudeUserSetup?: ClaudeUserSetupControl;
   cacheExpiryCompaction?: CacheExpiryCompactionControl;
   mediaApprovalCredits?: MediaApprovalCreditsControl;
+  googleAppsUsage?: GoogleAppsUsageControl;
   creditAsks?: Pick<CreditAsksControl, "setMuted" | "mutedFor">;
   claudeCompactWindow?: ClaudeCompactWindowControl;
   contextCompactionSizes?: Pick<ContextCompactionSizesControl, "get" | "set">;

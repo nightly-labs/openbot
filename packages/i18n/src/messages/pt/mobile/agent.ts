@@ -448,7 +448,7 @@ export const messages = {
   "mobile.agent.voice.title": "Conversa por voz",
   "mobile.agent.voice.default": "Padrão",
   "mobile.agent.voice.footer":
-    "Todos que fazem uma conversa por voz com {name} ouvem esta voz. Com Padrão, cada pessoa ouve a GPT Live Voice que escolheu nos próprios ajustes.",
+    "Todos que fazem uma conversa por voz com {name} ouvem esta voz. Com Padrão, cada pessoa ouve a GPT Live Voice que escolheu nos próprios ajustes. Mudanças valem a partir da próxima conversa por voz.",
   "mobile.agent.voice.footerReadOnly":
     "Todos que fazem uma conversa por voz com {name} ouvem esta voz. Com Padrão, cada pessoa ouve a GPT Live Voice que escolheu nos próprios ajustes. Só quem pode gerenciar {name} pode mudá-la.",
   "mobile.agent.voice.loadFailed": "Não foi possível carregar a voz.",

@@ -438,7 +438,7 @@ export const messages = {
   "mobile.agent.voice.title": "음성 대화",
   "mobile.agent.voice.default": "기본값",
   "mobile.agent.voice.footer":
-    "{name}와(과) 음성 대화를 하는 모든 사람이 이 음성을 듣습니다. 기본값이면 각자 자기 설정에서 고른 GPT Live Voice를 듣습니다.",
+    "{name}와(과) 음성 대화를 하는 모든 사람이 이 음성을 듣습니다. 기본값이면 각자 자기 설정에서 고른 GPT Live Voice를 듣습니다. 변경 사항은 다음 음성 대화부터 적용됩니다.",
   "mobile.agent.voice.footerReadOnly":
     "{name}와(과) 음성 대화를 하는 모든 사람이 이 음성을 듣습니다. 기본값이면 각자 자기 설정에서 고른 GPT Live Voice를 듣습니다. {name}을(를) 관리할 수 있는 사람만 바꿀 수 있습니다.",
   "mobile.agent.voice.loadFailed": "음성을 불러오지 못했습니다.",

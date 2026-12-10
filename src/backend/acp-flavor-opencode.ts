@@ -18,6 +18,7 @@ import {
   isRequestBodyLimitDiagnostic,
   isUnreadableContentDiagnostic,
   isUsageLimitDiagnostic,
+  requestOverTokensPerMinute,
 } from "./agent/provider-diagnostics";
 import { isRecord } from "./protocol";
 
@@ -110,6 +111,16 @@ export const OPENCODE_INTERNAL_FAILURE = "Internal error: Internal service failu
 
 export function isOpenCodeInternalFailure(error: unknown): boolean {
   return error instanceof RequestError && error.code === -32603 && error.message === OPENCODE_INTERNAL_FAILURE;
+}
+
+const OPENCODE_STORAGE_FAILURE = /\bFailed to execute statement\b|\bdatabase is locked\b/u;
+
+function isOpenCodeStorageFailure(error: unknown): boolean {
+  if (!(error instanceof RequestError) || error.code !== -32603) return false;
+  const data = isRecord(error.data) ? error.data : {};
+  if (data.errorName !== undefined && data.errorName !== "unknown") return false;
+  if (OPENCODE_STORAGE_FAILURE.test(error.message)) return true;
+  return typeof data.details === "string" && OPENCODE_STORAGE_FAILURE.test(data.details);
 }
 
 function isOpenCodeEventTooLarge(error: unknown): boolean {
@@ -250,6 +261,13 @@ function openCodeRequestFailure(
     log(`OpenCode request does not fit the model's context window: ${reason}`);
     return sourceText("error.provider.opencodeContextTooSmall");
   }
+  const tokensPerMinute = requestOverTokensPerMinute(reason);
+  if (tokensPerMinute) {
+    logger.warn("One OpenCode request is larger than the provider's tokens-per-minute limit.", {
+      reason: redact(reason),
+    });
+    return sourceText("error.provider.opencodeTokensPerMinuteTooSmall", tokensPerMinute);
+  }
   if (isRequestBodyLimitDiagnostic(reason)) return redact(reason);
   if (NVIDIA_MODEL_NOT_SERVED.test(reason)) {
     log(`The model provider does not serve this model to the account: ${reason}`);
@@ -355,6 +373,10 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
     if (isOpenCodeEventTooLarge(error)) return sourceText("error.provider.opencodeEventTooLarge");
     if (isOpenCodeServiceFailure(error) || isOpenCodeInternalFailure(error) || isOpenCodeServerLost(error))
       return sourceText("error.provider.opencodeServiceFailure");
+    if (isOpenCodeStorageFailure(error)) {
+      logger.warn("OpenCode could not write its session storage.", { detail: redact(detail) });
+      return sourceText("error.provider.opencodeStorageFailure");
+    }
     if (endpoint && isReasoningEffortRefusal(error)) {
       logger.warn("A custom endpoint refused the reasoning effort.", { detail });
       return sourceText("error.provider.customEndpointEffortRefused", { provider: endpoint.name });
@@ -392,6 +414,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   mcpConnectLimitMs: 30_000,
   openToolStallMs: 30 * 60_000,
   relayStdioMcpServers: true,
+  computerUseSessionProcesses: true,
   childSessionUpdates: true,
   promptMediaBase64Bytes: OPENCODE_PROMPT_MEDIA_BASE64_BYTES,
 };

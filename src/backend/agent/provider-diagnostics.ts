@@ -1,4 +1,5 @@
 import { sourceText } from "@openbot/i18n/source";
+import type { CauseCode } from "@openbot/telemetry";
 
 export function isMcpSubsystemDiagnostic(message: string): boolean {
   if (/openbot/i.test(message)) return false;
@@ -179,9 +180,20 @@ export function isUsageLimitDiagnostic(message: string): boolean {
     /\b(?:exhausted|depleted|exceeded|insufficient|reached)\b.{0,80}\b(?:quota|credits?|credit balance|usage balance|usage limits?)\b/iu.test(
       message,
     ) ||
+    /\b(?:quota|credits?|credit balance|usage balance)\b(?: (?:is|are|was|were|has been|have been))? (?:all )?used up\b(?! to\b)/iu.test(
+      message,
+    ) ||
+    /\bused up (?:all (?:of )?)?(?:your|the) (?:[a-z]+ )?(?:quota|credits?|credit balance|usage balance)\b/iu.test(
+      message,
+    ) ||
     /\bbilling hard limit (?:has been )?reached\b/iu.test(message) ||
+    /余额不足(?!\s*\d)|无可用资源包|(?:额度|配额)已?(?:用完|用尽|耗尽)/u.test(message) ||
     isPlanLimitDiagnostic(message)
   );
+}
+
+export function usageLimitCause(cause: CauseCode, message: string): CauseCode {
+  return cause === "unknown" && isUsageLimitDiagnostic(message) ? "usage_limit" : cause;
 }
 
 export const GOOGLE_TIMED_QUOTA = /\b(?:individual|third-party) quota reached\b[\s\S]{0,200}?\bresets? in \d/iu;
@@ -314,6 +326,14 @@ export function isRequestBodyLimitDiagnostic(message: string): boolean {
     ) ||
     (INPUT_TOKEN_CAP_ZH.test(message) && !TOKEN_QUOTA_ZH.test(message))
   );
+}
+
+const REQUEST_OVER_TOKENS_PER_MINUTE =
+  /\brequest too large\b[^\n]{0,300}?\btokens per minute\b[^\n]{0,20}?:\s*limit (\d+), requested (\d+)\b/iu;
+
+export function requestOverTokensPerMinute(message: string): { limit: string; requested: string } | null {
+  const [, limit, requested] = REQUEST_OVER_TOKENS_PER_MINUTE.exec(message) ?? [];
+  return limit && requested ? { limit, requested } : null;
 }
 
 export function isCodexAccountSettingsFailure(message: string): boolean {

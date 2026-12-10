@@ -152,6 +152,9 @@ export const messages = {
   "status.agent.mcpSignInRequested":
     "MCP 서버 {name}에 로그인이 필요해요. 마켓플레이스, 앱, {name}에서 로그인해 주세요.",
   "status.agent.uiBlockClosedByMessage": "새 메시지로 종료되었어요",
+  "status.agent.apiKeyScope.label": "저장 대상",
+  "status.agent.apiKeyScope.vault": "모든 에이전트 (Vault)",
+  "status.agent.apiKeyScope.agent": "이 에이전트만",
   "status.agent.location.field": "내 위치",
   "status.agent.location.placeholder": "도시, 주소 또는 장소",
   "status.agent.location.submit": "공유",
@@ -166,6 +169,8 @@ export const messages = {
   "status.agent.planContinues": "계획에 남은 단계가 있어요. 에이전트가 계속해요 ({current}/{limit}).",
   "status.agent.planStopped": "계획에 남은 단계가 있는데 에이전트가 멈췄어요. 계속하려면 메시지를 보내세요.",
   "status.agent.turnStopped": "에이전트가 멈췄어요.",
+  "status.agent.restartStopped": "에이전트가 끝나기 전에 OpenBot이 다시 시작됐어요. 계속하려면 메시지를 보내세요.",
+  "status.agent.restartContinues": "에이전트가 끝나기 전에 OpenBot이 다시 시작됐어요. 에이전트가 계속해요.",
   "status.agent.continuationLimitReached":
     "요청이 끝나기 전에 에이전트가 멈췄어요. 에이전트가 더 이상 스스로 계속할 수 없어요. 계속하려면 메시지를 보내세요.",
   "status.agent.compactionContinues": "에이전트가 컨텍스트를 압축하는 동안 연결이 끊겼어요. 에이전트가 계속해요.",

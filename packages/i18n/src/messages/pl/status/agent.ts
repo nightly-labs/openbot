@@ -150,6 +150,9 @@ export const messages = {
     "Wspomnienia: zapisane {saved}, zaktualizowane {updated}, zapomniane {forgotten}, niezmienione {notChanged}, bo inny wątek zmienił je wcześniej.",
   "status.agent.mcpToolCall": "Uruchomić narzędzie {tool} serwera MCP {name}.",
   "status.agent.uiBlockClosedByMessage": "Zamknięto po nowej wiadomości",
+  "status.agent.apiKeyScope.label": "Zapisz dla",
+  "status.agent.apiKeyScope.vault": "Wszyscy agenci (Sejf)",
+  "status.agent.apiKeyScope.agent": "Tylko ten agent",
   "status.agent.location.field": "Twoja lokalizacja",
   "status.agent.location.placeholder": "Miasto, adres lub miejsce",
   "status.agent.location.submit": "Udostępnij",
@@ -164,6 +167,9 @@ export const messages = {
   "status.agent.planContinues": "Plan ma otwarte kroki. Agent kontynuuje ({current} z {limit}).",
   "status.agent.planStopped": "Agent zatrzymał się z otwartymi krokami w planie. Wyślij wiadomość, aby kontynuować.",
   "status.agent.turnStopped": "Agent się zatrzymał.",
+  "status.agent.restartStopped":
+    "OpenBot uruchomił się ponownie, zanim agent skończył. Wyślij wiadomość, aby kontynuować.",
+  "status.agent.restartContinues": "OpenBot uruchomił się ponownie, zanim agent skończył. Agent kontynuuje.",
   "status.agent.continuationLimitReached":
     "Agent zatrzymał się przed ukończeniem prośby. Nie może ponownie kontynuować sam. Wyślij wiadomość, aby kontynuować.",
   "status.agent.compactionContinues": "Połączenie przerwało się, gdy agent kompaktował kontekst. Agent kontynuuje.",
