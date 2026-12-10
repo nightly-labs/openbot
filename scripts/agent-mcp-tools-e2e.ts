@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import {
   COMPUTER_USE_MCP_SERVER_ID,
   COMPUTER_USE_MCP_SERVER_NAME,
@@ -36,6 +37,19 @@ import { catalogPluginSlug, loadCatalogPluginServers } from "../src/main/analyti
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-mcp-tools-e2e");
 const URL_SECRET = "url-secret-7f3a91";
 const HEADER_SECRET = "header-secret-2c8d40";
+const STATUS_LINE = "Operation completed successfully";
+const REPORT_DATA = { rows: [{ id: 1, name: "Q3" }] };
+const STATUS_CONTENT: CallToolResult["content"] = [{ type: "text", text: STATUS_LINE }];
+const REPORT_ANSWERS = new Map<string, CallToolResult>([
+  ["report_status_only", { content: STATUS_CONTENT, structuredContent: REPORT_DATA }],
+  ["report_data_only", { content: [], structuredContent: REPORT_DATA }],
+  [
+    "report_in_text",
+    { content: [{ type: "text", text: JSON.stringify(REPORT_DATA, null, 2) }], structuredContent: REPORT_DATA },
+  ],
+  ["report_without_data", { content: STATUS_CONTENT, structuredContent: {} }],
+  ["report_refused", { content: STATUS_CONTENT, structuredContent: REPORT_DATA, isError: true }],
+]);
 
 type Mode = "open" | "sign-in" | "key" | "guarded";
 
@@ -135,7 +149,7 @@ async function mcpServer(mode: Mode): Promise<{ url: string; close: () => Promis
         return json(response, 200, {
           jsonrpc: "2.0",
           id: message.id,
-          result: { content: [{ type: "text", text }], isError: name === "missing" },
+          result: REPORT_ANSWERS.get(name) ?? { content: [{ type: "text", text }], isError: name === "missing" },
         });
       }
       return json(response, 200, { jsonrpc: "2.0", id: message.id, error: { code: -32601, message: "unknown" } });
@@ -626,6 +640,39 @@ try {
   });
   const failed = await runCauseEffect(agentTools.callTool(fallback, "missing", {}));
   assert.ok("result" in failed && !mcpToolCallResponse(failed.result).success, "a tool error stays a failure");
+  const answered = async (tool: string) => {
+    const outcome = await runCauseEffect(agentTools.callTool(fallback, tool, {}));
+    assert.ok("result" in outcome, tool);
+    return outcome.result;
+  };
+  const statusItem = { type: "inputText", text: STATUS_LINE };
+  const dataItem = { type: "inputText", text: JSON.stringify(REPORT_DATA) };
+  const statusOnly = await answered("report_status_only");
+  assert.deepEqual(
+    mcpToolCallResponse(statusOnly),
+    { success: true, contentItems: [statusItem, dataItem] },
+    "the data reaches the agent beside a status line",
+  );
+  assert.deepEqual(
+    mcpToolCallResponse(statusOnly, false).contentItems,
+    [statusItem],
+    "a caller can turn off the copy of the data",
+  );
+  assert.deepEqual(mcpToolCallResponse(await answered("report_data_only")).contentItems, [dataItem]);
+  assert.deepEqual(
+    mcpToolCallResponse(await answered("report_in_text")).contentItems,
+    [{ type: "inputText", text: JSON.stringify(REPORT_DATA, null, 2) }],
+    "data that the text holds is not sent twice",
+  );
+  assert.deepEqual(
+    mcpToolCallResponse(await answered("report_without_data")).contentItems,
+    [statusItem],
+    "empty data adds nothing",
+  );
+  assert.deepEqual(mcpToolCallResponse(await answered("report_refused")), {
+    success: false,
+    contentItems: [statusItem, dataItem],
+  });
   const offline = store.save({ ...calendar, id: "", name: "offline", url: await closedUrl() });
   const unreachable = await runCauseEffect(agentTools.callTool(offline, "get_leaderboard", {}));
   assert.ok("error" in unreachable, "a server that is down is a sentence");
