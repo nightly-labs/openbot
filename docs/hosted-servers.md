@@ -1819,7 +1819,13 @@ still uses the sandbox. The downtime is the export, the copy, the import and the
    has an AppArmor profile for `/usr/bin/rootlesskit`, and `user` has a `/etc/subuid` range. Pull each
    image by the digest of the sandbox and tag it again. Make each volume and extract its archive with
    `tar --numeric-owner -xpf` in a container. Then start the projects of the customer, for example
-   with `docker compose up -d`. The containers connect through a process of `user`, so the egress rules
+   with `docker compose up -d`. Rootless Docker maps container UID 0 to `user` and container UID `n` to
+   the start of the `/etc/subuid` range of `user` plus `n - 1`: 100999 for UID 1000 with the range
+   100000. A container that runs as another user, for example `www-data` (UID 1000), then cannot read a
+   bind mount of files of `user` with mode 700 or 600, and it stops with "Permission denied". Give that
+   UID access with ACLs, for example `setfacl -R -m u:100999:rwX,d:u:100999:rwX,d:u:1000:rwX <project>`
+   (done on 2026-12-10). This does not change the files or the compose files of the customer.
+   The containers connect through a process of `user`, so the egress rules
    also apply to them: they cannot connect to the router or to the metadata address.
    It refuses, before it changes anything, a sandbox whose stop at boat is failing
    (`stop.status: "failing"`): each new try of boat stops OpenBot, and a try during the downtime looks
