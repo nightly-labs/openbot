@@ -1131,9 +1131,9 @@ loopback, the private, CGNAT and link-local IPv4 ranges, IPv6 ULA and link-local
 names `localhost`, `*.local`, `*.lan`, `*.home.arpa`, `*.internal` and single-label names. A tab
 that uses a proxy never gets the prompt over HTTP. The released `browser-http-sign-in` decoder
 refuses the whole list when one origin is not HTTPS, so the host removes each `http:` prompt for a
-connection without the new capability: in both routes, in `browser-http-sign-in-changed`, and in the
-`httpSignIn` field of the tabs in the tab routes, the open answer and `browser-changed`. Such a
-connection cannot answer an `http:` prompt (404). A client with the capability can add `origin` to
+connection without the new capability, in both routes and in `browser-http-sign-in-changed`. The tab
+routes, the open answer and `browser-changed` do not carry `httpSignIn`: the frozen tab keys of each
+protocol leave it out. Such a connection cannot answer an `http:` prompt (404). A client with the capability can add `origin` to
 the answer, and the host refuses an answer for a prompt of another origin. The prompt says that the
 connection is not secure. For a Basic or Digest prompt on any other plain HTTP page, the host sends
 no prompt, and a snapshot gives the agent a `blocked` `http-sign-in` challenge that tells it to send

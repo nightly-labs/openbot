@@ -1,4 +1,4 @@
-import { Button, Eye, EyeOff, Field, Input, Lock, X } from "@openbot/ui";
+import { Button, Eye, EyeOff, Field, Input, Lock, LockOpen, X } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { createSignal, createUniqueId, onSettled, Show, untrack } from "solid-js";
 import { useBrowserPageCover } from "./browser-page-cover";
@@ -67,7 +67,9 @@ export function BrowserHttpSignInPopover(props: BrowserHttpSignInPopoverProps) {
       }}
     >
       <div class="browser-http-sign-in-head">
-        <Lock aria-hidden="true" />
+        <Show when={props.insecure} fallback={<Lock aria-hidden="true" />}>
+          <LockOpen aria-hidden="true" />
+        </Show>
         <div class="browser-http-sign-in-heading">
           <strong id={`${id}-title`}>{t("browser.httpSignIn.title", { site: props.site })}</strong>
           <span id={`${id}-description`}>
