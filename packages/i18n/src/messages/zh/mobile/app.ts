@@ -37,6 +37,7 @@ export const messages = {
   "mobile.app.route.routine": "自动化任务",
   "mobile.app.route.threads": "话题",
   "mobile.app.route.usage": "用量",
+  "mobile.app.route.remoteDesktop": "控制电脑",
   "mobile.app.route.marketplace": "市场",
   "mobile.app.route.library": "资料库",
   "mobile.app.route.dashboard": "仪表板",
