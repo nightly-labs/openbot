@@ -1,3 +1,4 @@
+import { useKeyboardScrollToEnd } from "@legendapp/list/keyboard";
 import type { AnchoredEndSpaceConfig, LegendListRef } from "@legendapp/list/react-native";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, type LayoutChangeEvent, type NativeScrollEvent } from "react-native";
@@ -50,6 +51,13 @@ export function useChatMotion(
   const keyboardHeight = useSharedValue(0);
   const keyboardProgress = useSharedValue(0);
   const keyboardDismissed = useSharedValue(false);
+  // Sending closes the keyboard. Unfrozen, the scroll view drops the keyboard space and moves the offset down
+  // by the keyboard height in one step when the close starts, and the send scroll then lifts it to the new end.
+  // Frozen from the send until the new message is measured, the list keeps still and one scroll goes straight
+  // to the keyboard-free end while the keyboard closes (the list's own send-and-close path).
+  const keyboardFreeze = useSharedValue(false);
+  const closingSend = useRef(false);
+  const { scrollMessageToEnd } = useKeyboardScrollToEnd({ freeze: keyboardFreeze, listRef });
   useKeyboardHandler(
     {
       onStart: (event) => {
@@ -199,9 +207,15 @@ export function useChatMotion(
   }, [listPlaced, ready, holdOpening, hasRows, reveal]);
   useEffect(() => {
     if (!sendSettling) return;
-    const timer = setTimeout(() => setSendSettling(false), SEND_SETTLE_FALLBACK_MS);
+    const timer = setTimeout(() => {
+      setSendSettling(false);
+      if (closingSend.current) {
+        closingSend.current = false;
+        keyboardFreeze.set(false);
+      }
+    }, SEND_SETTLE_FALLBACK_MS);
     return () => clearTimeout(timer);
-  }, [sendSettling]);
+  }, [sendSettling, keyboardFreeze]);
   useEffect(() => {
     if (!isAndroid || shown.current || !hasRows || placedWithRows === true || !ready || holdOpening) return;
     const started = Date.now();
@@ -280,16 +294,22 @@ export function useChatMotion(
         if (atScrollEndNow.current && landingSend.current === landing) setSendLanding(false);
       };
       if (sendScrollFrame.current !== null) cancelAnimationFrame(sendScrollFrame.current);
+      const closing = closingSend.current;
+      closingSend.current = false;
+      const scrollToEnd = (scrollAnimated: boolean) =>
+        closing
+          ? scrollMessageToEnd({ animated: scrollAnimated, closeKeyboard: true })
+          : (listRef.current?.scrollToEnd({ animated: scrollAnimated }) ?? Promise.resolve());
       if (animated) {
         sendScrollFrame.current = requestAnimationFrame(() => {
           sendScrollFrame.current = requestAnimationFrame(() => {
             sendScrollFrame.current = null;
-            void listRef.current?.scrollToEnd({ animated: true }).then(landed);
+            void scrollToEnd(true).then(landed);
           });
         });
       } else {
         sendScrollFrame.current = null;
-        void list.scrollToEnd({ animated: false }).then(landed);
+        void (closing ? scrollToEnd(false) : list.scrollToEnd({ animated: false })).then(landed);
       }
       if (!send.first || info.anchorIndex === undefined) return;
       const m = measurements.current;
@@ -316,6 +336,7 @@ export function useChatMotion(
       reducedMotion,
       responseOpacity,
       reveal,
+      scrollMessageToEnd,
     ],
   );
 
@@ -372,6 +393,10 @@ export function useChatMotion(
     const baseline = current.current.lastUserId;
     const first = baseline === null;
     pending.current = { baseline, first, fromLatest: atLatestNow.current };
+    if (keyboardHeight.get() > keyboardOffset && !keyboardDismissed.get()) {
+      closingSend.current = true;
+      keyboardFreeze.set(true);
+    }
     setSendSettling(true);
     landingSend.current += 1;
     setSendLanding(true);
@@ -380,9 +405,13 @@ export function useChatMotion(
       responseOpacity.set(0);
       setResponseVisible(false);
     }
-  }, [firstOpacity, responseOpacity]);
+  }, [firstOpacity, responseOpacity, keyboardHeight, keyboardOffset, keyboardDismissed, keyboardFreeze]);
   const cancelSend = useCallback(() => {
     pending.current = null;
+    if (closingSend.current) {
+      closingSend.current = false;
+      keyboardFreeze.set(false);
+    }
     setSendSettling(false);
     setSendLanding(false);
     if (sendScrollFrame.current !== null) cancelAnimationFrame(sendScrollFrame.current);
@@ -392,7 +421,7 @@ export function useChatMotion(
     firstOpacity.set(1);
     responseOpacity.set(1);
     setResponseVisible(true);
-  }, [firstOffset, firstOpacity, responseOpacity]);
+  }, [firstOffset, firstOpacity, responseOpacity, keyboardFreeze]);
   const leaveLatest = useCallback(() => {
     setUserScrolled(true);
     setPinnedToLatest(false);
@@ -525,6 +554,7 @@ export function useChatMotion(
       composerStyle,
       keyboardHeight,
       keyboardProgress,
+      keyboardFreeze,
       keyboardLiftBehavior,
       followsEnd:
         (requiredInputId !== null && keyboardLiftBehavior === "whenAtEnd") ||
@@ -567,6 +597,7 @@ export function useChatMotion(
       composerStyle,
       keyboardHeight,
       keyboardProgress,
+      keyboardFreeze,
       keyboardLiftBehavior,
       requiredInputId,
       openingFollow,

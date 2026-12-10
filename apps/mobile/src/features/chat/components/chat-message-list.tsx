@@ -188,6 +188,8 @@ const OPENING_ROWS_TO_USER = 12;
 const ROW_STYLE = { paddingBottom: CHAT_ROW_GAP };
 const LIST_PADDING = 16;
 const ANCHOR_SHOWN_SHARE = 0.25;
+// Turns synced in together (after a reconnect or resume) land within this window of each other.
+const BURST_ANCHOR_MS = 1500;
 const USER_BUBBLE_WIDTH = 0.92;
 const ACTIVITY_LINE_CHARACTERS = 400;
 
@@ -1895,23 +1897,62 @@ export const ChatMessageList = memo(function ChatMessageList({
   }, [unreadRowMissing, shownWithoutUnread, focusHandlers]);
   const header = topInset + 84;
   const screen = useWindowDimensions();
-  const tailRow = rows[tailIndex];
+  // The end space keeps the newest user message at the top. When several turns arrive together, each new
+  // user message moved that anchor down in one step, so the screen jumped to the last turn and the turns
+  // before it passed above the header unseen. Keep the anchor on the first user message of such a burst;
+  // the next own send or a later turn moves it on as before.
+  const tailId = tailIndex >= 0 ? (rows[tailIndex]?.id ?? null) : null;
+  const [endAnchor, setEndAnchor] = useState<{ tail: string | null; id: string | null; at: number }>(() => ({
+    tail: tailId,
+    id: tailId,
+    at: 0,
+  }));
+  // A queued turn arrives as its user message first and its reply later. Until the held turn has a reply,
+  // the next queued user message still belongs to the same burst, however long the reply takes to start.
+  const anchorAnswered = useRef(false);
+  if (endAnchor.tail !== tailId) {
+    let id = tailId;
+    let at = Date.now();
+    if (!motion.sendSettling && tailId !== null) {
+      const heldIndex = endAnchor.id === null ? -1 : rows.findIndex((row) => row.id === endAnchor.id);
+      const previousTail = endAnchor.tail === null ? -1 : rows.findIndex((row) => row.id === endAnchor.tail);
+      if (heldIndex >= 0 && heldIndex < tailIndex && (at - endAnchor.at < BURST_ANCHOR_MS || !anchorAnswered.current)) {
+        id = endAnchor.id;
+        at = endAnchor.at;
+      } else if (previousTail >= 0) {
+        const firstNewUser = rows.findIndex(
+          (row, index) => index > previousTail && row.kind === "message" && row.author === "user",
+        );
+        if (firstNewUser >= 0 && firstNewUser < tailIndex) id = rows[firstNewUser]?.id ?? tailId;
+      }
+    }
+    setEndAnchor({ tail: tailId, id, at });
+  }
+  const heldAnchorIndex =
+    endAnchor.id !== null && endAnchor.id !== tailId ? rows.findIndex((row) => row.id === endAnchor.id) : -1;
+  const anchorIndex = heldAnchorIndex >= 0 ? heldAnchorIndex : tailIndex;
+  useEffect(() => {
+    anchorAnswered.current =
+      anchorIndex >= 0 &&
+      rows.some((row, index) => index > anchorIndex && row.kind === "message" && row.author === "agent");
+  });
+  const tailRow = rows[anchorIndex];
   const tailHasImages = tailRow?.kind === "message" && Boolean(tailRow.attachments?.some(isStackImage));
   const anchorMaxSize = tailHasImages ? undefined : Math.round(screen.height * ANCHOR_SHOWN_SHARE);
   const { onAnchorReady, onEndSpaceChange } = motion;
-  const anchored = tailIndex >= 0;
+  const anchored = anchorIndex >= 0;
   const anchoredEndSpace = useMemo<AnchoredEndSpaceConfig | undefined>(
     () =>
       anchored
         ? {
-            anchorIndex: tailIndex,
+            anchorIndex,
             anchorOffset: header,
             anchorMaxSize,
             onReady: (info) => onAnchorReady(info, anchorMaxSize),
             onSizeChanged: onEndSpaceChange,
           }
         : undefined,
-    [anchored, tailIndex, header, anchorMaxSize, onAnchorReady, onEndSpaceChange],
+    [anchored, anchorIndex, header, anchorMaxSize, onAnchorReady, onEndSpaceChange],
   );
   useEffect(() => {
     if (!anchored) onEndSpaceChange(0);
@@ -2394,6 +2435,7 @@ export const ChatMessageList = memo(function ChatMessageList({
     startsAtEnd: listStartsAtEnd,
     followsEnd,
     composerHeight,
+    keyboardFreeze,
     keyboardLiftBehavior,
     onContentSizeChange,
     onViewportLayout,
@@ -2434,6 +2476,7 @@ export const ChatMessageList = memo(function ChatMessageList({
         contentInsetEndAdjustment={composerHeight}
         keyboardOffset={keyboardOffset}
         keyboardLiftBehavior={keyboardLiftBehavior}
+        freeze={keyboardFreeze}
         applyWorkaroundForContentInsetHitTestBug
         automaticallyAdjustKeyboardInsets={false}
         onReady={onReady}
@@ -2469,6 +2512,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       sharedValues,
       composerHeight,
       keyboardOffset,
+      keyboardFreeze,
       keyboardLiftBehavior,
       onReady,
       onStartReached,
