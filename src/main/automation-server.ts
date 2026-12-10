@@ -33,7 +33,7 @@ import {
   requestModels,
   requireRunnableChange,
 } from "../backend/agent/model-tools";
-import type { AgentLifecycleFailed, AgentService } from "../backend/agent-service";
+import type { AgentLifecycleFailed, AgentService, ScriptMessageMode } from "../backend/agent-service";
 import { writeFileAtomically } from "../backend/atomic-json-file";
 import { AUTOMATION_HEADERS_FILE, AUTOMATION_TOKEN_FILE, AUTOMATION_URL_FILE } from "../backend/automation-command";
 import { causeHelpers, runCauseEffect } from "../backend/effect-boundary";
@@ -303,7 +303,10 @@ export class AutomationServer {
       const now = this.#takeSlot(agentId);
       try {
         const receipt = await runCauseEffect(
-          this.#options.sendMessage({ agentId, text, clientMessageId: `automation:${clientMessageId}` }),
+          this.#options.sendMessage(
+            { agentId, text, clientMessageId: `automation:${clientMessageId}` },
+            scriptMessageMode(value.mode),
+          ),
         );
         return send(response, 202, receipt);
       } catch (error) {
@@ -492,6 +495,12 @@ function settingsRequest(value: DynamicRecord): {
   if (provider === undefined && model === undefined && reasoningEffort === undefined && providerAccountId === undefined)
     throw new HttpError(400, "Send provider, model, reasoningEffort or providerAccountId.");
   return { runtime: { provider, model, reasoningEffort }, providerAccountId };
+}
+
+function scriptMessageMode(mode: unknown): ScriptMessageMode {
+  if (mode === undefined) return "queue";
+  if (mode === "queue" || mode === "steer") return mode;
+  throw new HttpError(400, 'mode must be "queue" or "steer".');
 }
 
 function requiredString(value: DynamicRecord, key: string, limit: number): string {

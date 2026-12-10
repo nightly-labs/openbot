@@ -234,6 +234,7 @@ const report: {
     workTurnId: string;
     deliveries: { status: string | null; turnId: string | null; answer: string | null }[];
   };
+  scriptSteer?: { standInEvents: string[]; turnId: string | null; steerFallback: string | null; workTurnId: string };
   passed: boolean;
   error?: string;
 } = { passed: false };
@@ -421,6 +422,34 @@ try {
     assert.notEqual(scriptDelivery.turnId, workTurnId, "A script delivery does not take the earlier turn.");
     assert.equal(scriptDelivery.answer, "Started.", "A script delivery gives the answer of its own turn.");
   }
+
+  const eventsBefore = standInEvents().length;
+  await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: WORK }));
+  await waitFor("the work turn for the steered script message", () => standInEvents().length === eventsBefore + 1);
+  const steeredTurnId = await waitFor("the running turn id", async () => (await live()).activeTurnId);
+  const steeredScript = await runCauseEffect(
+    agents.sendQueuedMessage({ agentId: agent.id, text: SCRIPT_QUESTION, clientMessageId: "script-steer" }, "steer"),
+  );
+  const steeredScriptId = steeredScript.deliveries[0]?.id;
+  assert.ok(steeredScriptId, "The steered script message has a delivery.");
+  await waitFor(
+    "the steered script message to reach the running turn",
+    () => standInEvents().length === eventsBefore + 2,
+  );
+  report.scriptSteer = {
+    standInEvents: standInEvents().slice(eventsBefore),
+    turnId: delivery(steeredScriptId)?.turnId ?? null,
+    steerFallback: delivery(steeredScriptId)?.steerFallback ?? null,
+    workTurnId: steeredTurnId,
+  };
+  assert.deepEqual(
+    report.scriptSteer.standInEvents,
+    ["work", "other-during-turn"],
+    'A script message with "mode": "steer" joins the running turn.',
+  );
+  assert.equal(report.scriptSteer.turnId, steeredTurnId, "The steered script message takes the running turn.");
+  assert.equal(report.scriptSteer.steerFallback, null, "The steered script message does not fall back to the queue.");
+  await waitFor("the steered script message to end", () => delivery(steeredScriptId)?.status === "completed");
   report.passed = true;
 } catch (error) {
   report.standInEvents ??= standInEvents();
