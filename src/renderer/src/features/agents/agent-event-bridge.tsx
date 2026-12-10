@@ -37,6 +37,7 @@ import { useUiErrors } from "../../ui-errors";
 import { useAuth } from "../account/account-context";
 import { useAgentTasks } from "../agent-tasks/agent-tasks-context";
 import { useBrowserTabs } from "../browser/browser-context";
+import { ownsBrowserTab } from "../browser/browser-window-model";
 import { useChannels } from "../channels/channels-context";
 import { backgroundWorkKey } from "../conversation/background-work-key";
 import { useConversation } from "../conversation/conversation-context";
@@ -160,7 +161,7 @@ export function AgentEventBridge() {
     waitSnapshotRequests,
     refreshRoutineIds,
   } = useTurns();
-  const { setBrowserControlState, applyBrowserChange } = useBrowserTabs();
+  const { setBrowserControlState, applyBrowserChange, browserTabs, noticeBrowserTabs } = useBrowserTabs();
   const { setSidebarLayout, receiveServerPins } = useSidebar();
   const soundLevel = (agentId: string | null) => {
     const server = activeServer();
@@ -176,6 +177,10 @@ export function AgentEventBridge() {
   const errorBanners = createTurnErrorBanners();
   const isMainThread = (agentId: string, threadId: string) =>
     agentList().some((agent) => agent.id === agentId && agent.threadId === threadId);
+  const noticeEarlierBrowserTabs = (agentId: string) => {
+    const agent = agentList().find((candidate) => candidate.id === agentId);
+    if (agent) noticeBrowserTabs(browserTabs().flatMap((tab) => (ownsBrowserTab(agent, tab) ? [tab.id] : [])));
+  };
   let readRefresh = 0;
   let snapshotReceived = false;
   let promptListRead: "idle" | "reading" | "again" = "idle";
@@ -347,6 +352,7 @@ export function AgentEventBridge() {
         return;
       case "turn-started":
         completedTurnByAgent.delete(event.agentId);
+        noticeEarlierBrowserTabs(event.agentId);
         if (isMainThread(event.agentId, event.threadId))
           errorBanners.noteTurnStarted(composerDraftKey({ agentId: event.agentId, serverId: activeServerId() }));
         setTurnProgress((current) => {

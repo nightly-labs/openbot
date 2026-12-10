@@ -318,6 +318,7 @@ import { withHostAccountUsage, withHostProfileAccount } from "../agents/host-pro
 import { showMcpStartFailureToast } from "../agents/mcp-start-failure-toast";
 import { showModelSwitchErrorToast } from "../agents/model-switch-error-toast";
 import { createRemoteAgentAdmin, updateRemoteAgent } from "../agents/remote-agent-admin";
+import { ownsBrowserTab } from "../browser/browser-window-model";
 import type { ServerBrowserProfilesOptions } from "../browser/ServerBrowserProfilesPanel";
 import { createBrowserProfilesStore } from "../browser/stores/browser-profiles-store";
 import { ChannelErrorNotice } from "../channels/ChannelConversationParts";
@@ -2439,10 +2440,18 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const errorBanners = createTurnErrorBanners();
   const isMainThread = (agentId: string, threadId: string) =>
     workspace.state.agents.some((agent) => agent.id === agentId && agent.threadId === threadId);
+  const noticeEarlierBrowserTabs = (agentId: string) => {
+    const agent = workspace.state.agents.find((candidate) => candidate.id === agentId);
+    if (agent)
+      workspace.noticeBrowserTabs(
+        workspace.state.browserTabs.flatMap((tab) => (ownsBrowserTab(agent, tab) ? [tab.id] : [])),
+      );
+  };
   onCleanup(
     workspace.onHostEvent((event) => {
       const serverId = server()?.id;
       if (event.type === "turn-started") {
+        noticeEarlierBrowserTabs(event.agentId);
         if (serverId && isMainThread(event.agentId, event.threadId))
           errorBanners.noteTurnStarted(composerDraftKey({ agentId: event.agentId, serverId }));
         return;
