@@ -81,6 +81,7 @@ export interface VoicePillProps {
   onTalkStart: () => void;
   onTalkEnd: () => void;
   onTalkCancel: () => void;
+  onTalkLost?: (() => void) | undefined;
   onInterrupt: () => void;
   onEnd: () => void;
   speed?: number | undefined;
@@ -260,24 +261,25 @@ export function VoicePill(props: VoicePillProps) {
       holding = false;
       props.onTalkEnd();
     };
-    const release = () => {
+    const release = (lost?: () => void) => {
       if (!holding) return props.onTalkEnd();
       holding = false;
-      props.onTalkCancel();
+      (lost ?? props.onTalkCancel)();
     };
+    const blur = () => release(props.onTalkLost);
     const hidden = () => {
-      if (document.hidden) release();
+      if (document.hidden) blur();
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
-    window.addEventListener("blur", release);
+    window.addEventListener("blur", blur);
     document.addEventListener("visibilitychange", hidden);
     return () => {
       observer.disconnect();
       motion.stop();
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
-      window.removeEventListener("blur", release);
+      window.removeEventListener("blur", blur);
       document.removeEventListener("visibilitychange", hidden);
       release();
     };

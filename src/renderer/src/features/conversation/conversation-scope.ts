@@ -2932,10 +2932,12 @@ export function createConversationViewScope(props: ConversationProps) {
     if (ownerId) controller.voiceSessions.stop(ownerId);
   }
   onCleanup(() => controller.voiceSessions.end("transcribed"));
-  const startVoiceConversation = (agentId: string) =>
-    createVoiceConversation({
+  const startVoiceConversation = (agentId: string) => {
+    const serverId = props.server?.id ?? "local";
+    const draftKey = composerDraftKey({ agentId, serverId });
+    return createVoiceConversation({
       agentId,
-      serverId: props.server?.id ?? "local",
+      serverId,
       voice: conversationRuntime(props).voice,
       submit: (draft, target, submittedSnapshot, voice) =>
         actions.submitMessage(draft, target, submittedSnapshot, voice),
@@ -2943,7 +2945,14 @@ export function createConversationViewScope(props: ConversationProps) {
       progressUpdate: (message) => !channel && isProgressBubbleItemId(message.id, props.agent?.provider),
       keepsRecording: !channel,
       inChannel: Boolean(channel),
+      keepUnsent: (text) => {
+        setDrafts((current) => ({ ...current, [draftKey]: appendDraftText(current[draftKey] ?? EMPTY_DRAFT, text) }));
+        const shown = currentConversationTarget(props);
+        if (shown && composerDraftKey(shown) === draftKey) setComposerFocusRequest((value) => value + 1);
+      },
+      showFailure: (message) => setConversationErrors((current) => ({ ...current, [draftKey]: message })),
     });
+  };
 
   return {
     sideThreadOpen,
