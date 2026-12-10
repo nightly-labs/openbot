@@ -99,6 +99,7 @@ interface Turn {
   focus: string[];
   edits: BuilderChangeItem[];
   userIds: Set<string>;
+  seen: WorkflowGraph | null;
 }
 
 const RUNNING_STATES = new Set<AgentTask["state"]>(["running", "queued"]);
@@ -289,12 +290,14 @@ export function createWorkflowBuilderSession(options: {
 
   const stopEvents = host.builder.onEvent(applyEvent, reload);
   const stopChanges = host.onChanged((changed, agentId) => {
-    if (changed !== workflowId || (agentId !== undefined && agentId !== WORKFLOW_BUILDER_AGENT_ID) || !turn) return;
-    void followChange(turn);
+    if (changed !== workflowId || !turn) return;
+    if (agentId === undefined || agentId === WORKFLOW_BUILDER_AGENT_ID) void followChange(turn);
+    else void followOtherChange(turn);
   });
   const stopOwnSaves = options.onOwnSave((saved, from, to) => {
     if (saved !== workflowId || !turn) return;
     for (const id of touchedIds({ before: from, after: to })) turn.userIds.add(id);
+    turn.seen = to;
   });
   onCleanup(() => {
     disposed = true;
@@ -359,7 +362,7 @@ export function createWorkflowBuilderSession(options: {
 
   const startTurn = (before: WorkflowGraph | null, focus: string[]) => {
     runs += 1;
-    turn = { run: runs, before, focus, edits: [], userIds: new Set() };
+    turn = { run: runs, before, focus, edits: [], userIds: new Set(), seen: before };
     mark(focus, true);
     setCursor({ id: runs, focus, edits: [], items: [], state: "working" });
   };
@@ -371,13 +374,21 @@ export function createWorkflowBuilderSession(options: {
     if (!current.before) return;
     const after = await readGraph();
     if (disposed || turn !== current || !after) return;
-    const seen = new Set(current.edits.map((item) => item.id));
+    current.seen = after;
+    const listed = new Set(current.edits.map((item) => item.id));
     const fresh = graphChangeItems(current.before, builderGraph(current, current.before, after)).filter(
-      (item) => item.change !== "removed" && !seen.has(item.id),
+      (item) => item.change !== "removed" && !listed.has(item.id),
     );
     if (fresh.length === 0) return;
     current.edits = [...current.edits, ...fresh];
     setCursor({ id: current.run, focus: current.focus, edits: current.edits, items: [], state: "working" });
+  };
+
+  const followOtherChange = async (current: Turn) => {
+    const after = await readGraph();
+    if (disposed || turn !== current || !after || !current.seen) return;
+    for (const id of touchedIds({ before: current.seen, after })) current.userIds.add(id);
+    current.seen = after;
   };
 
   const lastAgentMessageId = () => {
