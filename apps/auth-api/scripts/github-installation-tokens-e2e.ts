@@ -545,6 +545,14 @@ try {
     ...fake.stats,
   });
 
+  const stored = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Schema.String)))(
+    await (await worker.fetch("http://probe/stored")).text(),
+  );
+  check(
+    "the cache keeps no readable repository name, account name or token",
+    stored.length > 0 && stored.every((entry) => !/repo-|org\d|ghu_|ghs_|push|W\//.test(entry)),
+    { entries: stored.length },
+  );
   fake.etagByPath = true;
   resetStats();
   const bob = await issue(worker, { userToken: "ghu_bob", cache: true });

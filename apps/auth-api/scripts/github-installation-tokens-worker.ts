@@ -26,6 +26,21 @@ export type ProbeAnswer =
     }
   | { ok: false; status: number; code: string };
 
+const storedEntries: string[] = [];
+const openCache = caches.open.bind(caches);
+Object.defineProperty(caches, "open", {
+  value: async (name: string) => {
+    const cache = await openCache(name);
+    return {
+      match: (request: Request) => cache.match(request),
+      put: async (request: Request, response: Response) => {
+        storedEntries.push(await response.clone().text());
+        return cache.put(request, response);
+      },
+    };
+  },
+});
+
 const services = new Map<boolean, GitHubInstallationTokens>();
 
 function service(env: ProbeEnv, cache: boolean): GitHubInstallationTokens {
@@ -43,6 +58,7 @@ function service(env: ProbeEnv, cache: boolean): GitHubInstallationTokens {
 
 export default {
   async fetch(request: Request, env: ProbeEnv): Promise<Response> {
+    if (new URL(request.url).pathname === "/stored") return Response.json(storedEntries);
     const body = await request.json<ProbeRequest>();
     const exit = await Effect.runPromiseExit(service(env, body.cache).issue(body.userToken));
     if (Exit.isSuccess(exit)) return Response.json({ ok: true, installations: exit.value } satisfies ProbeAnswer);
