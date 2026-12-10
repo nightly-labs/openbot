@@ -898,6 +898,11 @@ export const messages = {
     "تستخدم المحادثات الصوتية مع أي وكيل الصوت المباشر من OpenAI بتسجيل دخولك إلى Codex. يُرسَل صوتك وطلباتك وردود الوكيل إلى OpenAI.",
   "settings.voice.speech.codexLive.serverDescription":
     "تستخدم المحادثات الصوتية مع أي وكيل الصوت المباشر من OpenAI بتسجيل دخول الخادم إلى Codex. يُرسَل صوتك وطلباتك وردود الوكيل إلى OpenAI.",
+  "settings.voice.geminiLive.title": "صوت Gemini المباشر",
+  "settings.voice.geminiLive.description":
+    "تستخدم المحادثات الصوتية مع أي وكيل Gemini 4 Live بمفتاح Gemini API الخاص بك. يُرسَل صوتك وطلباتك وردود الوكيل إلى Google.",
+  "settings.voice.geminiLive.serverDescription":
+    "تستخدم المحادثات الصوتية مع أي وكيل Gemini 4 Live بمفتاح Gemini API الخاص بالخادم. يُرسَل صوتك وطلباتك وردود الوكيل إلى Google.",
   "settings.voice.speech.speed.title": "السرعة",
   "settings.voice.speech.voice.title": "الصوت",
   "settings.voice.speech.voice.description": "يُطبَّق في محادثتك الصوتية التالية. الوكيل الذي له صوت خاص يحتفظ به.",

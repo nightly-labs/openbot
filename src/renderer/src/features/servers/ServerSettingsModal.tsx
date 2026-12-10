@@ -88,6 +88,7 @@ import { type CompanySignInCalls, createServerCompanySignInSection } from "./Ser
 import { ServerCrmSetting } from "./ServerCrmSetting";
 import { ServerDesktopPanel } from "./ServerDesktopPanel";
 import { ServerEmailSetting } from "./ServerEmailSetting";
+import type { ServerGeminiLiveKeyOptions } from "./ServerGeminiLiveKeySetting";
 import { createServerGeneralSection } from "./ServerGeneralSection";
 import {
   type HermesFolderPlace,
@@ -156,6 +157,7 @@ export interface ServerSettingsModalProps {
   hostUpdate?: ServerUpdateOptions | undefined;
   hostTimezone?: ServerTimezoneOptions | undefined;
   hostVoiceModel?: ServerVoiceModelOptions | undefined;
+  geminiLiveKey?: ServerGeminiLiveKeyOptions | undefined;
   hostSignalHome?: ServerSignalHomeOptions | undefined;
   hostTurnLimits?: ServerTurnLimitsOptions | undefined;
   hostAgentLimit?: ServerAgentLimitOptions | undefined;

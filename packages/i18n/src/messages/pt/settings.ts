@@ -866,6 +866,11 @@ export const messages = {
     "As conversas por voz com qualquer agente usam a voz ao vivo da OpenAI com a sua sessão do Codex. A sua voz, os seus pedidos e as respostas do agente vão para a OpenAI.",
   "settings.voice.speech.codexLive.serverDescription":
     "As conversas por voz com qualquer agente usam a voz ao vivo da OpenAI com a sessão do Codex do servidor. A sua voz, os seus pedidos e as respostas do agente vão para a OpenAI.",
+  "settings.voice.geminiLive.title": "Voz ao vivo do Gemini",
+  "settings.voice.geminiLive.description":
+    "As conversas por voz com qualquer agente usam o Gemini 4 Live com a sua chave de API do Gemini. A sua voz, os seus pedidos e as respostas do agente vão para o Google.",
+  "settings.voice.geminiLive.serverDescription":
+    "As conversas por voz com qualquer agente usam o Gemini 4 Live com a chave de API do Gemini do servidor. A sua voz, os seus pedidos e as respostas do agente vão para o Google.",
   "settings.voice.speech.speed.title": "Velocidade",
   "settings.voice.speech.voice.title": "Voz",
   "settings.voice.speech.voice.description":

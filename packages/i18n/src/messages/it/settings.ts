@@ -868,6 +868,11 @@ export const messages = {
     "Le conversazioni vocali con qualsiasi agente usano la voce dal vivo di OpenAI con il tuo accesso a Codex. La tua voce, le tue richieste e le risposte dell'agente vanno a OpenAI.",
   "settings.voice.speech.codexLive.serverDescription":
     "Le conversazioni vocali con qualsiasi agente usano la voce dal vivo di OpenAI con l'accesso a Codex del server. La tua voce, le tue richieste e le risposte dell'agente vanno a OpenAI.",
+  "settings.voice.geminiLive.title": "Voce dal vivo di Gemini",
+  "settings.voice.geminiLive.description":
+    "Le conversazioni vocali con qualsiasi agente usano Gemini 4 Live con la tua chiave API di Gemini. La tua voce, le tue richieste e le risposte dell'agente vanno a Google.",
+  "settings.voice.geminiLive.serverDescription":
+    "Le conversazioni vocali con qualsiasi agente usano Gemini 4 Live con la chiave API di Gemini del server. La tua voce, le tue richieste e le risposte dell'agente vanno a Google.",
   "settings.voice.speech.speed.title": "Velocità",
   "settings.voice.speech.voice.title": "Voce",
   "settings.voice.speech.voice.description":

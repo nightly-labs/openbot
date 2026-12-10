@@ -119,6 +119,8 @@ export const messages = {
   "error.team.sideQuestionUnsupported": "Esta conexão não oferece suporte a perguntas à parte.",
   "error.team.liveVoiceUnsupported":
     "Este servidor não oferece suporte à voz ao vivo do Codex. Atualize o OpenBot no computador que o executa.",
+  "error.team.geminiLiveVoiceUnsupported":
+    "Este servidor não oferece suporte à voz ao vivo do Gemini. Atualize o OpenBot no computador que o executa.",
   "error.team.routineFlowsUnsupported":
     "Este servidor não oferece suporte a fluxos de rotinas. Atualize o OpenBot no computador que o executa.",
   "error.team.routineCanvasTooLarge":

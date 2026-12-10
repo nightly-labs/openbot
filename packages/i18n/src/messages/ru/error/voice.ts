@@ -53,6 +53,13 @@ export const messages = {
   "error.voice.live.refused":
     "Запуск живого голоса отклонён на стороне OpenAI. Повторите попытку позже или выключите живой голос в Настройках, чтобы говорить голосом.",
   "error.voice.live.off": "Живой голос Codex выключен. Включите его в Настройки → Голос.",
+  "error.voice.geminiLive.off": "Живой голос Gemini выключен. Включите его в Настройки → Голос.",
+  "error.voice.geminiLive.serverKeyRequired":
+    "На этом сервере нет ключа Gemini API. Владелец или администратор добавляет его в разделе Настройки сервера → Агенты.",
+  "error.voice.geminiLive.unavailable": "Этот ключ Gemini API не может использовать Gemini 4 Live.",
+  "error.voice.geminiLive.failed": "Не удалось запустить живой голос Gemini: {reason}",
+  "error.voice.geminiLive.connectionLost":
+    "Живой голос Gemini потерял соединение. Включите микрофон, чтобы запустить его снова.",
   "error.voice.server.modelUnsupported":
     "{host} не может распознавать речь с моделью {model}. В Настройки → Голос выберите другую модель диктовки для голосового сервера.",
 } as const satisfies PartialTranslation<typeof source>;

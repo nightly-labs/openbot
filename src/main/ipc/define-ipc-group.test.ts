@@ -11,9 +11,13 @@ import {
 } from "@openbot/contracts/ipc";
 import type { IpcMainInvokeEvent } from "electron";
 import { describe, expect, it, vi } from "vitest";
-import { agentRequest } from "./agent-inputs";
+import { agentRequest, agentScope } from "./agent-inputs";
 import { eventPayloadHandler, handler, payloadHandler, registerIpcGroup } from "./define-ipc-group";
 import {
+  parseGeminiLiveAsk,
+  parseGeminiLiveKey,
+  parseGeminiLiveStart,
+  parseGeminiLiveStop,
   parseSpeechApiKey,
   parseSpeechInput,
   parseSpeechSettings,
@@ -99,6 +103,15 @@ function registerVoice(
     setServer: payloadHandler(parseVoiceServerSave, () => null),
     startLive: payloadHandler(agentRequest(parseVoiceLiveStart), () => ({ sessionId: "live-1", sdp: "answer" })),
     stopLive: payloadHandler(parseVoiceLiveStop, () => undefined),
+    getGeminiLiveStatus: payloadHandler(agentScope, () => ({ available: false })),
+    setGeminiLiveKey: payloadHandler(agentRequest(parseGeminiLiveKey), () => ({ available: true })),
+    startGeminiLive: payloadHandler(agentRequest(parseGeminiLiveStart), () => ({
+      sessionId: "gemini-1",
+      token: "token",
+      setup: "{}",
+    })),
+    askGeminiLive: payloadHandler(parseGeminiLiveAsk, () => undefined),
+    stopGeminiLive: payloadHandler(parseGeminiLiveStop, () => undefined),
   });
 }
 

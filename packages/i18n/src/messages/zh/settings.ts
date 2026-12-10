@@ -800,6 +800,11 @@ export const messages = {
     "与任何智能体的语音对话都会通过你的 Codex 登录使用 OpenAI 实时语音。你的语音、你的请求和智能体的回复会发送给 OpenAI。",
   "settings.voice.speech.codexLive.serverDescription":
     "与任何智能体的语音对话都会通过服务器的 Codex 登录使用 OpenAI 实时语音。你的语音、你的请求和智能体的回复会发送给 OpenAI。",
+  "settings.voice.geminiLive.title": "Gemini 实时语音",
+  "settings.voice.geminiLive.description":
+    "与任何助手的语音对话都会通过你的 Gemini API 密钥使用 Gemini 4 Live。你的语音、你的请求和助手的回复会发送给 Google。",
+  "settings.voice.geminiLive.serverDescription":
+    "与任何助手的语音对话都会通过服务器的 Gemini API 密钥使用 Gemini 4 Live。你的语音、你的请求和助手的回复会发送给 Google。",
   "settings.voice.speech.speed.title": "语速",
   "settings.voice.speech.voice.title": "声音",
   "settings.voice.speech.voice.description": "从下一次语音对话开始生效。有自己声音的智能体保留其声音。",

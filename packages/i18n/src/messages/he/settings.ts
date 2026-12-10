@@ -845,6 +845,11 @@ export const messages = {
     "שיחות קוליות עם כל סוכן משתמשות בקול החי של OpenAI עם ההתחברות שלך ל-Codex. הקול שלך, הבקשות שלך והתשובות של הסוכן נשלחים ל-OpenAI.",
   "settings.voice.speech.codexLive.serverDescription":
     "שיחות קוליות עם כל סוכן משתמשות בקול החי של OpenAI עם ההתחברות של השרת ל-Codex. הקול שלך, הבקשות שלך והתשובות של הסוכן נשלחים ל-OpenAI.",
+  "settings.voice.geminiLive.title": "קול חי של Gemini",
+  "settings.voice.geminiLive.description":
+    "שיחות קוליות עם כל סוכן משתמשות ב-Gemini 4 Live עם מפתח Gemini API שלך. הקול שלך, הבקשות שלך והתשובות של הסוכן נשלחים ל-Google.",
+  "settings.voice.geminiLive.serverDescription":
+    "שיחות קוליות עם כל סוכן משתמשות ב-Gemini 4 Live עם מפתח Gemini API של השרת. הקול שלך, הבקשות שלך והתשובות של הסוכן נשלחים ל-Google.",
   "settings.voice.speech.speed.title": "מהירות",
   "settings.voice.speech.voice.title": "קול",
   "settings.voice.speech.voice.description": "חל מהשיחה הקולית הבאה שלכם. סוכן עם קול משלו שומר עליו.",

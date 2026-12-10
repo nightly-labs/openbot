@@ -869,6 +869,11 @@ export const messages = defineMessages("settings", {
     "Voice conversations with any agent use OpenAI live voice with your Codex sign-in. Your voice, your requests and the agent's replies go to OpenAI.",
   "settings.voice.speech.codexLive.serverDescription":
     "Voice conversations with any agent use OpenAI live voice with the Codex sign-in of the server. Your voice, your requests and the agent's replies go to OpenAI.",
+  "settings.voice.geminiLive.title": "Gemini live voice",
+  "settings.voice.geminiLive.description":
+    "Voice conversations with any agent use Gemini 4 Live with your Gemini API key. Your voice, your requests and the agent's replies go to Google.",
+  "settings.voice.geminiLive.serverDescription":
+    "Voice conversations with any agent use Gemini 4 Live with the Gemini API key of the server. Your voice, your requests and the agent's replies go to Google.",
   "settings.voice.speech.speed.title": "Speed",
   "settings.voice.speech.voice.title": "Voice",
   "settings.voice.speech.voice.description":
