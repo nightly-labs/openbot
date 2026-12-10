@@ -1,10 +1,10 @@
 {
-  "version": "0.87.0",
+  "version": "0.88.0",
   "highlights": [
-    "Update your joined server to 0.87.0 to use the new server features.",
-    "Connect Gmail, Google Drive, Docs, Sheets, Slides and Calendar with your Google account, with no Google Cloud setup.",
-    "Open Your Year with OpenBot to see your year on a server and share it as a picture or a video.",
-    "Agents now try to solve a CAPTCHA themselves before they ask you to take over the browser.",
-    "A message to a busy Claude agent no longer makes it stop its task."
+    "Update your joined server to 0.88.0 to use the new server features.",
+    "Chat with the workflow builder next to the workflow canvas, and see each step that it changes.",
+    "Talk to any agent with Gemini Live voice: turn it on in Settings > Voice and add your Gemini API key.",
+    "The Usage page shows how much your ChatGPT, Claude, Gemini and Grok plans save compared with API prices.",
+    "A long chat no longer gets slow after you scroll far up and back down."
   ]
 }
