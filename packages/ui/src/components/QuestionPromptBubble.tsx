@@ -315,6 +315,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
       ? (question.options ?? []).map((option) => option.label).filter((label) => answerOf(question).includes(label))
       : [];
     type(question, value);
+    if (page < total() - 1) return true;
     goOn(page, [...picked, value]);
     return true;
   }
