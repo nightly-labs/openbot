@@ -37,6 +37,7 @@ import { createHostedPoolAlert } from "./hosted-pool-alert";
 import { readHostedPool } from "./hosted-pool-snapshot";
 import type { HostedServerBindings } from "./hosted-server-service";
 import { HostedSiteService } from "./hosted-site-service";
+import { checkMailReputation } from "./mail-reputation-alert";
 import { enforceMarketplaceIngress, MarketplaceRateLimitError } from "./marketplace-request-policy";
 import { mediaGatewayFromBinding } from "./media-gateway";
 import { flushMembershipTruthCounts } from "./membership-truth";
@@ -53,6 +54,7 @@ import {
   retryPendingHostStateInvalidations,
   withRequestAuthEventLeases,
 } from "./remote-control-plane";
+import { withRequestContinent } from "./request-continent";
 import { SalesAnalyticsDelivery } from "./sales-analytics-delivery";
 import {
   sessionTruth,
@@ -205,8 +207,10 @@ export function createWorkerHandler(
   return {
     async fetch(request: Request, workerBindings: WorkerFetchBindings, context?: WorkerExecutionContext) {
       return withStrictTransportSecurity(
-        await withRequestAuthEventLeases(() =>
-          withD1RequestSession(request, workerBindings.DB, () => handleFetch(request, workerBindings, context)),
+        await withRequestContinent(request, () =>
+          withRequestAuthEventLeases(() =>
+            withD1RequestSession(request, workerBindings.DB, () => handleFetch(request, workerBindings, context)),
+          ),
         ),
       );
     },
@@ -314,6 +318,7 @@ export function createWorkerHandler(
             Effect.exit(tickCreditBalanceSnapshots(bindings, now)),
             Effect.exit(tickAccountActivity(bindings, now)),
             Effect.exit(Effect.suspend(() => tickAccountDeletion(bindings, now))),
+            Effect.exit(tickMailReputation(bindings, now)),
           ],
           { concurrency: "unbounded" },
         ).pipe(
@@ -330,6 +335,7 @@ export function createWorkerHandler(
               snapshotsExit,
               activityExit,
               deletionExit,
+              mailReputationExit,
             ]) =>
               Effect.all([
                 retentionExit,
@@ -343,6 +349,7 @@ export function createWorkerHandler(
                 snapshotsExit,
                 activityExit,
                 deletionExit,
+                mailReputationExit,
               ]),
           ),
         ),
@@ -738,6 +745,18 @@ function isEmailSignInStart(request: Request): boolean {
 }
 
 const AUTH_RETENTION_MINUTE = 35;
+const MAIL_REPUTATION_MINUTE = 5;
+
+const tickMailReputation = Effect.fn("MailReputation.tick")(function* (
+  bindings: Pick<WorkerBindings, "DB"> & Partial<Pick<WorkerBindings, "HOSTED_POOL_ALERT_WEBHOOK_URL">>,
+  now: number,
+) {
+  if (new Date(now).getUTCMinutes() !== MAIL_REPUTATION_MINUTE) return;
+  const alert = createHostedPoolAlert(bindings.HOSTED_POOL_ALERT_WEBHOOK_URL, (input, init) => fetch(input, init));
+  yield* checkMailReputation(bindings.DB, alert, now).pipe(
+    Effect.catch(() => Effect.sync(() => console.warn("Mail reputation check failed."))),
+  );
+});
 
 function isAuthRetentionRun(scheduledTime: number): boolean {
   return new Date(scheduledTime).getUTCMinutes() === AUTH_RETENTION_MINUTE;

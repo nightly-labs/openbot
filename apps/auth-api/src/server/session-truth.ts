@@ -2,6 +2,7 @@ import { type Duration, Effect, Result, Schema } from "effect";
 import type { AccountLive } from "./account-live-object";
 import { type ActivityKind, activityTruthMode } from "./activity-truth";
 import { primaryD1 } from "./observed-d1";
+import { currentRequestContinent } from "./request-continent";
 import { fillSessionDirectory, type SessionTokenKind } from "./session-directory";
 import { laterUtcDay, SESSION_ACTIVITY_UPDATE_INTERVAL_MS, SESSION_IDLE_TIMEOUT_MS } from "./session-policy";
 import {
@@ -47,6 +48,7 @@ export interface SessionTruthBindings extends TruthCounterBindings, TruthLocalCa
   readonly SESSION_TRUTH_COMPARE_SAMPLE?: string;
   readonly SESSION_TRUTH_SWEEP_USERS?: string;
   readonly SESSION_TRUTH_READ_WAIT_MS?: string;
+  readonly SESSION_TRUTH_FAR_READ_WAIT_MS?: string;
   readonly ACTIVITY_TRUTH_MODE?: string;
 }
 
@@ -80,6 +82,12 @@ interface SessionTruthWatchInput {
   readonly createdAt: number;
 }
 
+interface SessionTruthReadWait {
+  readonly ms: number;
+  readonly far: boolean;
+  readonly at: string;
+}
+
 export interface SessionTruth {
   readonly source: SessionTruthSource;
   readonly activity: SessionActivity | null;
@@ -87,7 +95,7 @@ export interface SessionTruth {
   readonly answer: (input: SessionTruthAnswerInput) => Effect.Effect<SessionTruthValid | null, SessionTruthError>;
   readonly watch: (input: SessionTruthWatchInput) => Effect.Effect<SessionTruthWatchValid | null, SessionTruthError>;
   readonly changedNow: (userIds: readonly (string | null | undefined)[], now: number) => Effect.Effect<void>;
-  readonly readWaitMs: number;
+  readonly readWait: () => SessionTruthReadWait;
   readonly count: (kind: string, now: number) => void;
   readonly verifyRead: (input: { sessionId: string; now: number; session: SessionTruthValid }) => void;
   readonly forget: (sessionIds: readonly string[], now: number) => Effect.Effect<void>;
@@ -136,6 +144,9 @@ const SESSION_TRUTH_STALE_CALL_LIMIT = "1 second";
 const SESSION_TRUTH_REPAIR_GAP_MS = 60_000;
 const SESSION_TRUTH_REPAIRS_KEPT = 10_000;
 const DEFAULT_READ_WAIT_MS = 150;
+const DEFAULT_FAR_READ_WAIT_MS = 400;
+const FAR_CONTINENTS: ReadonlySet<string> = new Set(["SA", "AF"]);
+const READ_CONTINENTS: ReadonlySet<string> = new Set(["AF", "AN", "AS", "EU", "NA", "OC", "SA"]);
 const DEFAULT_COMPARE_SAMPLE = 100;
 const DEFAULT_SWEEP_USERS = 100;
 const SESSION_TRUTH_REPAIR_SKEW_MS = 5_000;
@@ -306,6 +317,11 @@ const LATENCY_BUCKETS = [100, 250, 500, 1_000, 2_000] as const;
 function latencyBucket(ms: number): string {
   const limit = LATENCY_BUCKETS.find((bucket) => ms < bucket);
   return limit === undefined ? "ge2000" : `lt${limit}`;
+}
+
+function readAt(): string {
+  const continent = currentRequestContinent();
+  return continent !== null && READ_CONTINENTS.has(continent) ? continent : "other";
 }
 
 function truthObject(namespace: DurableObjectNamespace<AccountLive>, userId: string) {
@@ -713,10 +729,18 @@ export function sessionTruth(
   const sampled = () => compare && Math.random() * sample < 1;
   const database = bindings.DB;
   const answers = mode === "read" ? truthLocalCache(bindings) : null;
+  const readWaitMs = positiveSetting(bindings.SESSION_TRUTH_READ_WAIT_MS, DEFAULT_READ_WAIT_MS);
+  const farReadWaitMs = positiveSetting(bindings.SESSION_TRUTH_FAR_READ_WAIT_MS, DEFAULT_FAR_READ_WAIT_MS);
   const askObject = ({ userId, sessionId, now, changedSince }: SessionTruthReadInput) =>
-    objectCall<SessionTruthRead>(
-      async () => await truthObject(namespace, userId).sessionTruthRead(sessionId, now),
-    ).pipe(
+    objectCall<SessionTruthRead>(async () => {
+      const at = readAt();
+      const started = Date.now();
+      const { ageMs, ...answer } = await truthObject(namespace, userId).sessionTruthRead(sessionId, now);
+      const took = Date.now() - started;
+      schedule(countLater(bindings, now, `read.ms.${at}.${latencyBucket(took)}`));
+      if (ageMs <= took) schedule(countLater(bindings, now, `read.cold.${at}`));
+      return answer;
+    }).pipe(
       Effect.map((result): SessionTruthValid | null => {
         if (result.state === "valid" && !changedSince(result.syncedAt)) {
           schedule(countLater(bindings, now, "read.valid"));
@@ -748,12 +772,16 @@ export function sessionTruth(
     ).pipe(Effect.asVoid, Effect.ignore);
   const read = (input: SessionTruthReadInput) =>
     answers
-      ? cachedSessionAnswer(answers, input).pipe(
-          Effect.flatMap((cached) => {
-            schedule(countLater(bindings, input.now, cached ? "cache.hit" : "cache.miss"));
-            return cached ? Effect.succeed(cached) : askObject(input);
-          }),
-        )
+      ? Effect.suspend(() => {
+          const started = Date.now();
+          return cachedSessionAnswer(answers, input).pipe(
+            Effect.flatMap((cached) => {
+              schedule(countLater(bindings, input.now, cached ? "cache.hit" : "cache.miss"));
+              schedule(countLater(bindings, input.now, `cache.ms.${latencyBucket(Date.now() - started)}`));
+              return cached ? Effect.succeed(cached) : askObject(input);
+            }),
+          );
+        })
       : askObject(input);
   return {
     source,
@@ -786,7 +814,10 @@ export function sessionTruth(
       schedule(sync);
       return Effect.void;
     },
-    readWaitMs: positiveSetting(bindings.SESSION_TRUTH_READ_WAIT_MS, DEFAULT_READ_WAIT_MS),
+    readWait: () => {
+      const at = readAt();
+      return FAR_CONTINENTS.has(at) ? { ms: farReadWaitMs, far: true, at } : { ms: readWaitMs, far: false, at };
+    },
     count: (kind, now) => schedule(countLater(bindings, now, kind)),
     verifyRead: ({ sessionId, now, session }) => {
       if (!sampled()) return;

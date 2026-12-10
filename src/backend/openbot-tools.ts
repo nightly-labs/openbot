@@ -78,6 +78,7 @@ import {
   LIST_WAITS_TOOL,
   listWaitsToolSchema,
 } from "./agent-waits/agent-waits";
+import { channelHistoryScopeSchema } from "./channel-history-scope";
 import { CHANNEL_TOOL_DEFINITIONS } from "./channel-tools";
 import { MESSAGING_TOOL_DEFINITIONS } from "./messaging/messaging-tools";
 import { ROUTINE_FLOW_TOOL_DEFINITIONS } from "./routine-flows/routine-flow-tools";
@@ -321,6 +322,9 @@ export const sendToChannelToolSchema = z.strictObject({
   text: z.string().trim().min(1).max(INPUT_LIMITS.messageText),
   recipientAgentIds: z.array(z.string().min(1).max(INPUT_LIMITS.identifier)).max(INPUT_LIMITS.hostAgents).optional(),
   paths: z.array(z.string().min(1).max(INPUT_LIMITS.path)).max(INPUT_LIMITS.attachments).optional(),
+  historyScope: channelHistoryScopeSchema
+    .describe("Limit the earlier channel messages that members get to a time window and to runs.")
+    .optional(),
 });
 
 export const MARKETPLACE_APP_IDS: readonly string[] = [

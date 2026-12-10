@@ -99,6 +99,7 @@ import {
   type AgentProvider,
   type DiagnosticOrigin,
   ProviderSessionBusyError,
+  ProviderStoppedError,
   ProviderTurnActiveError,
 } from "./agent-client";
 import { type AgentCliInfo, cliPathEnvironment, compareReleases, isVersion, olderVersion } from "./cli";
@@ -110,6 +111,7 @@ import {
   providerModelValueAfterProvider,
 } from "./encoded-model-id";
 import { IdleThreadPool } from "./idle-thread-pool";
+import { imageMimeTypeOfBytes } from "./image-size";
 import { LeadingThoughtSplitter, splitLeadingThought } from "./leading-thought";
 import { type DynamicToolNamespace, LocalMcpBridge, type LocalMcpSession } from "./local-mcp-bridge";
 import type { McpToolArguments } from "./mcp-probe";
@@ -957,6 +959,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return this.#transport.running;
   }
 
+  #notRunning(): ProviderStoppedError {
+    return new ProviderStoppedError(this.#label, "ACP client is not running.");
+  }
+
   start(): void {
     if (this.running) return;
     this.#scope = Scope.makeUnsafe();
@@ -1265,7 +1271,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     _model: string,
     prompt: string,
   ): Effect.fn.Return<string | null, ProviderClientOperationError> {
-    if (!this.running) return yield* providerFailure(new Error("ACP client is not running."));
+    if (!this.running) return yield* providerFailure(this.#notRunning());
     yield* this.#ensureInitializedEffect();
     if (!this.#signedIn) return null;
     const answer = yield* this.#privatePromptLock.withPermit(
@@ -1384,7 +1390,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     decoder: ResponseDecoder<T>,
     timeoutMs?: number,
   ): Effect.fn.Return<T, ProviderClientOperationError> {
-    if (!this.running) return yield* providerFailure(new Error("ACP client is not running."));
+    if (!this.running) return yield* providerFailure(this.#notRunning());
     switch (method) {
       case "initialize":
         yield* this.#ensureInitializedEffect(timeoutMs);
@@ -1704,6 +1710,14 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         });
         return yield* providerFailure(new ProviderSignInError({ message: unusable }));
       }
+      const unreachable = error instanceof RequestError ? this.#flavor.startUnreachable?.(error) : null;
+      if (unreachable) {
+        logger.warn("An ACP agent could not reach its service.", {
+          provider: this.provider,
+          message: this.#redact(failureText(error)),
+        });
+        return yield* providerFailure(new Error(unreachable, { cause: error }));
+      }
       return yield* providerFailure(this.#withFailureDetail(error));
     }
   });
@@ -1761,7 +1775,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     );
     yield* Effect.gen({ self: this }, function* () {
       yield* providerSync(() => {
-        if (!this.running) throw new Error("ACP client is not running.");
+        if (!this.running) throw this.#notRunning();
         transport.start();
       });
       const connection = yield* providerSync(() => transport.requireConnection());
@@ -2282,7 +2296,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
                 ),
               ),
             );
-            if (sessionTransport && !this.running) throw new Error("ACP client is not running.");
+            if (sessionTransport && !this.running) throw this.#notRunning();
             this.#threads.add(thread);
             retained = true;
             const early = this.#unclaimedMcpFailures.filter((failure) => failure.sessionId === id);
@@ -5715,7 +5729,7 @@ function promptImage(
   const fitted = fitImage && bytes.length > ACP_PROMPT_IMAGE_FIT_BYTES ? fitImage(bytes) : null;
   const dataUrl = fitted && typeof fitted === "object" ? /^data:([^;,]+);base64,(.*)$/su.exec(fitted.dataUrl) : null;
   if (dataUrl?.[1] && dataUrl[2]) return { mimeType: dataUrl[1], data: dataUrl[2] };
-  return { data: bytes.toString("base64"), mimeType: attachmentMimeTypeForName(path) };
+  return { data: bytes.toString("base64"), mimeType: imageMimeTypeOfBytes(bytes) ?? attachmentMimeTypeForName(path) };
 }
 
 function permissionFilePaths(toolCall: RequestPermissionRequest["toolCall"], cwd: string | undefined): string[] {

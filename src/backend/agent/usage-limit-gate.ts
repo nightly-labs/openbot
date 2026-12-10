@@ -46,6 +46,12 @@ export interface UsageLimitKey {
   model: string;
 }
 
+export type RunAccount = Pick<UsageLimitKey, "provider" | "accountId">;
+
+export function runAccountOf(agent: { provider: AgentProvider; providerAccountId?: string | undefined }): RunAccount {
+  return { provider: providerForAgent(agent), accountId: accountOf(agent) };
+}
+
 interface ProviderFailure extends UsageLimitKey {
   endsAt: number;
   spent: boolean;
@@ -152,9 +158,11 @@ export class UsageLimitGate {
     return false;
   }
 
-  failureKey(agentId: string, model: string | null = null): string | null {
+  failureKey(agentId: string, model: string | null = null, run?: RunAccount): string | null {
     const agent = this.#agent(agentId);
-    return agent ? limitKey(providerForAgent(agent), accountOf(agent), model ?? agent.model) : null;
+    if (!agent) return null;
+    const { provider, accountId } = run ?? runAccountOf(agent);
+    return limitKey(provider, accountId, model ?? agent.model);
   }
 
   isFailed(limit: UsageLimitKey): boolean {
@@ -209,11 +217,11 @@ export class UsageLimitGate {
     reason: string | null = null,
     unlicensed = false,
     usageLimit = false,
+    run?: RunAccount,
   ): void {
     const agent = this.#agent(agentId);
     if (!agent) return;
-    const provider = providerForAgent(agent);
-    const accountId = accountOf(agent);
+    const { provider, accountId } = run ?? runAccountOf(agent);
     const turnModel = model ?? agent.model;
     const key = limitKey(provider, accountId, turnModel);
     const dropped = this.#forgetReturnHold(key);
@@ -245,8 +253,8 @@ export class UsageLimitGate {
     this.#hooks.emitRuntimeSnapshot();
   }
 
-  notOffered(agentId: string, model: string | null = null, reason: string | null = null): void {
-    this.failed(agentId, model, null, false, false, true, reason);
+  notOffered(agentId: string, model: string | null = null, reason: string | null = null, run?: RunAccount): void {
+    this.failed(agentId, model, null, false, false, true, reason, false, false, run);
   }
 
   #refusedHold(key: string, held: boolean): number {
@@ -297,12 +305,12 @@ export class UsageLimitGate {
     agentId: string,
     resetsAt: number | null,
     model: string | null = null,
+    run?: RunAccount,
   ) {
     const agent = this.#agent(agentId);
     if (!agent) return;
-    const provider = providerForAgent(agent);
+    const { provider, accountId } = run ?? runAccountOf(agent);
     const turnModel = model ?? agent.model;
-    const accountId = accountOf(agent);
     const key = limitKey(provider, accountId, turnModel);
     const dropped = this.#forgetReturnHold(key);
     const limit = this.#limits.get(key) ?? {
@@ -346,10 +354,12 @@ export class UsageLimitGate {
     this: UsageLimitGate,
     agentId: string,
     model: string | null = null,
+    run?: RunAccount,
   ) {
     const agent = this.#agent(agentId);
     if (!agent) return null;
-    const usage = yield* this.#hooks.readUsage(providerForAgent(agent), model ?? agent.model, accountOf(agent)).pipe(
+    const { provider, accountId } = run ?? runAccountOf(agent);
+    const usage = yield* this.#hooks.readUsage(provider, model ?? agent.model, accountId).pipe(
       Effect.timeoutOrElse({ duration: RETURN_READ_TIMEOUT_MS, orElse: () => Effect.succeed(null) }),
       Effect.catch(() => Effect.succeed(null)),
     );
@@ -360,19 +370,19 @@ export class UsageLimitGate {
     this: UsageLimitGate,
     agentId: string,
     model: string | null = null,
+    run?: RunAccount,
   ) {
     const agent = this.#agent(agentId);
     if (!agent) return;
-    const provider = providerForAgent(agent);
-    const key = limitKey(provider, accountOf(agent), model ?? agent.model);
+    const { provider, accountId } = run ?? runAccountOf(agent);
+    const key = limitKey(provider, accountId, model ?? agent.model);
     this.#readReleased.delete(key);
     this.#refusals.delete(key);
-    if (this.#forgetReturnHold(key))
-      yield* this.#hooks.released({ provider, accountId: accountOf(agent), model: model ?? agent.model });
+    if (this.#forgetReturnHold(key)) yield* this.#hooks.released({ provider, accountId, model: model ?? agent.model });
     if (this.#limits.has(key)) yield* this.#release(key);
     if (this.#failures.has(key)) yield* this.#releaseFailure(key);
     if (this.#hooks.signInCoversAccount(provider)) {
-      const account = limitKey(provider, accountOf(agent), "");
+      const account = limitKey(provider, accountId, "");
       for (const refusedKey of [...this.#refusals.keys()])
         if (refusedKey.startsWith(account)) this.#refusals.delete(refusedKey);
       for (const [refusedKey, failure] of [...this.#failures])

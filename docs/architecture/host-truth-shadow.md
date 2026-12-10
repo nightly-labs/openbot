@@ -132,9 +132,15 @@ logo, failed Signal home) come from one replica read of `HOST_COPY_CREDENTIALS_S
    timeout (`slow`) and an object error (`failed`). A wrong token reads no replica row.
 
 Revocations: token rotation, `revokeHostCredential`, a membership change, an `auth_epoch` increase
-(owner transfer, host key handover) and a host delete call `#hostChanged`. In `read` this syncs the
-copy inline (limit 1 s) before the HostState invalidation and before the response. If the sync fails,
-the stale mark makes the next read go to D1. The session ticket and the session start use the copy
+(owner transfer, host key handover) and a host delete call `#hostChanged`. A Signal home change also
+calls it. In `compare` and `read` this syncs the copy inline (limit 1 s) before the HostState
+invalidation and before the response. If the sync fails, the stale mark makes the next read go to D1.
+
+Before 2026-12-10, `compare` sent these syncs to the background lane. The lane lost about 3% of
+them, and the sweep then counted `repair.host.signal_home` (about 1,500 a day from 2026-12-08). A
+lost sync does not occur in `read`, so that count did not show the risk of `read`. Now `compare`
+syncs as `read` does, and `repair.*` counts only the differences that `read` can also have. The
+session start does not revoke, so its sync stays in the lane in both modes. The session ticket and the session start use the copy
 only through `TICKET_TRUTH_MODE`; see [Ticket truth](#ticket-truth).
 
 Sampling: 1 in `HOST_TRUTH_SAMPLE` `valid` answers reads the same 5 fields from the D1 primary in the

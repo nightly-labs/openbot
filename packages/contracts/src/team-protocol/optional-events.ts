@@ -52,6 +52,7 @@ import { type SidebarFoldersEvent, sidebarFoldersEvent } from "./sidebar-folders
 import { type SidebarPinsEvent, sidebarPinsEvent } from "./sidebar-pins-v1";
 import { type SkillsEvent, skillsEvent } from "./skills-events-v1";
 import { type UsageCreditsEvent, usageCreditsEvent } from "./usage-credits-v1";
+import { type UsageLimitReachedEvent, usageLimitReachedEvent } from "./usage-limit-event-v1";
 import { type UserAnswerTurnCompletedEvent, userAnswerTurnEvent, userAnswerTurnToCurrent } from "./user-answer-turn-v1";
 import { type VaultEvent, vaultEvent } from "./vault-v1";
 import { type WorkflowFoldersEvent, workflowFoldersEvent } from "./workflow-folders-v1";
@@ -87,6 +88,7 @@ export type OptionalTeamEvent =
   | MachineAlertEvent
   | MessagePinsEvent
   | ModelSwitchErrorEvent
+  | UsageLimitReachedEvent
   | OpenBotCreditsEvent
   | ProviderAccountsEvent
   | SidebarPinsEvent
@@ -142,6 +144,7 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     machineAlertEvent(value) ??
     messagePinsEvent(value) ??
     modelSwitchErrorEvent(value) ??
+    usageLimitReachedEvent(value) ??
     openBotCreditsEvent(value) ??
     providerAccountsEvent(value) ??
     sidebarPinsEvent(value) ??

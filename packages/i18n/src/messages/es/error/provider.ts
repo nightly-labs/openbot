@@ -457,6 +457,8 @@ export const messages = {
     "Hermes rechazó este mensaje antes de empezar. Envíalo de nuevo. Si Hermes rechaza cada mensaje, reinicia OpenBot en el ordenador que ejecuta este agente.",
   "error.provider.hermesConnectionLost":
     "Hermes perdió su conexión durante este mensaje, así que no sabe si el trabajo terminó. Revisa lo que hizo el agente antes de enviar el mensaje de nuevo.",
+  "error.provider.hermesModelSwitchFailed":
+    "Hermes no pudo cambiar a ese modelo. Revisa los nombres del modelo y del proveedor en tu mensaje, o elige un modelo para este agente en el selector de modelos.",
   "error.provider.copilotThinkingRejected":
     "GitHub Copilot no pudo usar este modelo: el modelo no aceptó su ajuste de razonamiento. Selecciona otro modelo para este agente y envía tu mensaje de nuevo.",
   "error.provider.copilotAnswerIncomplete":
@@ -520,6 +522,8 @@ export const messages = {
     "Muse no pudo iniciar un servidor MCP y bloqueó MCP en esta sesión. OpenBot inició una nueva sesión de Muse con el historial del chat. Inténtalo de nuevo. Si el error continúa, desactiva Uso del equipo o el servidor MCP que falló para este agente.",
   "error.provider.claudeSessionMissing":
     "Claude Code no encontró la sesión guardada de este chat. OpenBot inició una nueva sesión de Claude Code con el historial del chat. Inténtalo de nuevo.",
+  "error.provider.claudeMcpHistoryRefused":
+    "El modelo no pudo leer una llamada a herramienta anterior de este chat. OpenBot inició una nueva sesión de Claude Code con el historial del chat. Inténtalo de nuevo. Si el error continúa, selecciona otro modelo.",
   "error.provider.opencodeSessionMissing":
     "OpenCode no encontró la sesión guardada de este chat. OpenBot inició una nueva sesión de OpenCode con el historial del chat. Inténtalo de nuevo.",
   "error.provider.sessionTurnLimit":

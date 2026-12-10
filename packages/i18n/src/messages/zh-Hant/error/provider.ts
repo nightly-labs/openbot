@@ -397,6 +397,8 @@ export const messages = {
     "Hermes 在開始前拒絕了這條訊息。請重新發送。如果 Hermes 拒絕每條訊息，請在執行此智慧體的電腦上重新啟動 OpenBot。",
   "error.provider.hermesConnectionLost":
     "Hermes 在處理這條訊息時連線斷開，因此不知道工作是否已完成。重新發送訊息前，請先檢查智慧體做了什麼。",
+  "error.provider.hermesModelSwitchFailed":
+    "Hermes 無法切換到該模型。請檢查訊息中的模型名稱和供應商名稱，或在模型選擇器中為此智慧體選擇一個模型。",
   "error.provider.copilotThinkingRejected":
     "GitHub Copilot 無法使用此模型：模型不接受其思考設定。請為此 Agent 選擇其他模型，然後重新發送訊息。",
   "error.provider.copilotAnswerIncomplete": "模型在完成回答前停止了。請重新發送訊息，或為此 Agent 選擇其他模型。",
@@ -459,6 +461,8 @@ export const messages = {
     "Muse 無法啟動某個 MCP 伺服器，並在本次會話中停用了 MCP。OpenBot 已帶著聊天記錄開啟新的 Muse 會話，請重試。如果仍然報錯，請關閉 Computer Use，或對該助手關閉啟動失敗的 MCP 伺服器。",
   "error.provider.claudeSessionMissing":
     "Claude Code 找不到此聊天已儲存的會話。OpenBot 已帶著聊天記錄開啟新的 Claude Code 會話，請重試。",
+  "error.provider.claudeMcpHistoryRefused":
+    "模型無法讀取此聊天中較早的一次工具呼叫。OpenBot 已帶著聊天記錄開啟新的 Claude Code 會話，請重試。如果錯誤仍然出現，請選擇其他模型。",
   "error.provider.opencodeSessionMissing":
     "OpenCode 找不到此聊天已儲存的會話。OpenBot 已帶著聊天記錄開啟新的 OpenCode 會話，請重試。",
   "error.provider.sessionTurnLimit":

@@ -26,18 +26,13 @@ import {
   IconButton,
   Plus,
   SearchSelect,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   Switch,
   Text,
   Trash2,
 } from "@openbot/ui";
 import { SettingsLinkGroup } from "@openbot/ui/components/SettingsPanel";
 import { errorReference } from "@openbot/user-errors";
-import { createSignal, createUniqueId, For, Show } from "solid-js";
+import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import { ProviderModelPicker } from "../../components/ProviderModelPicker";
 import { findModelOption, providerAccountName } from "../../components/provider-accounts";
 import { currentText, useText } from "../../text";
@@ -428,9 +423,10 @@ export function UsageLimitAskCard(props: UsageLimitAskCardProps) {
   const label = useOptionLabel();
   const rememberId = createUniqueId();
   const [choice, setChoice] = createSignal<BackupModelOption>();
+  const options = createMemo(() => [...props.options], { equals: sameOptions });
   const picked = () => {
     const current = choice();
-    return (current && props.options.find((option) => option.key === current.key)) ?? props.options[0];
+    return (current && options().find((option) => option.key === current.key)) ?? options()[0];
   };
   const [remember, setRemember] = createSignal(false);
   const [sending, setSending] = createSignal(false);
@@ -470,34 +466,25 @@ export function UsageLimitAskCard(props: UsageLimitAskCardProps) {
       waitingLabel={t("chat.usageLimit.onHold")}
       footerStart={
         <Show when={props.options.length > 0}>
-          <Select<BackupModelOption>
-            class="ui-block-footer-select"
-            sameWidth={false}
-            placement="bottom-start"
-            options={[...props.options]}
-            optionValue="key"
-            optionTextValue={label}
-            value={picked() ?? null}
-            disabled={sending()}
-            onChange={(option) => {
-              if (option) setChoice(option);
-            }}
-            itemComponent={(item) => (
-              <SelectItem item={item.item}>
-                <OptionContent option={item.item.rawValue} />
-              </SelectItem>
-            )}
-          >
-            <SelectTrigger aria-label={t("chat.usageLimit.sendTo")} size="sm">
-              <SelectValue<BackupModelOption>>
-                {(state) => {
-                  const option = state.selectedOption();
-                  return option ? <OptionContent option={option} /> : null;
-                }}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent />
-          </Select>
+          <div class="ui-block-footer-select">
+            <SearchSelect<BackupModelOption>
+              aria-label={t("chat.usageLimit.sendTo")}
+              size="sm"
+              placement="bottom-start"
+              options={options()}
+              value={picked() ?? null}
+              optionValue={(option) => option.key}
+              label={label}
+              optionTextValue={(option) => `${label(option)} ${option.choice.model}`}
+              itemContent={(option) => <OptionContent option={option} />}
+              disabled={sending()}
+              onChange={setChoice}
+            >
+              <span class="ui-select-value" data-slot="select-value">
+                <Show when={picked()}>{(option) => <OptionContent option={option()} />}</Show>
+              </span>
+            </SearchSelect>
+          </div>
         </Show>
       }
       actions={
@@ -540,6 +527,25 @@ export function UsageLimitAskCard(props: UsageLimitAskCardProps) {
         )}
       </Show>
     </UiBlockCard>
+  );
+}
+
+function sameOptions(previous: readonly BackupModelOption[], next: readonly BackupModelOption[]): boolean {
+  return (
+    previous.length === next.length &&
+    previous.every((option, index) => {
+      const other = next[index];
+      return (
+        other !== undefined &&
+        option.key === other.key &&
+        option.choice.providerAccountId === other.choice.providerAccountId &&
+        option.choice.reasoningEffort === other.choice.reasoningEffort &&
+        option.model === other.model &&
+        option.account === other.account &&
+        option.state === other.state &&
+        option.workspaceOnly === other.workspaceOnly
+      );
+    })
   );
 }
 

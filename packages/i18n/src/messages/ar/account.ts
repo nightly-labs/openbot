@@ -86,6 +86,7 @@ export const messages = {
   "account.login.email": "البريد الإلكتروني",
   "account.login.emailRequired": "أدخل عنوان بريدك الإلكتروني.",
   "account.login.emailInvalid": "أدخل عنوان بريد إلكتروني صالحًا.",
+  "account.login.emailSuggestion": "هل تقصد {email}؟",
   "account.login.checkDelivery": "التحقق من التسليم",
   "account.login.checkAgainIn": "تحقّق مرة أخرى بعد {time}",
   "account.login.sendCode": "إرسال رمز تسجيل الدخول",

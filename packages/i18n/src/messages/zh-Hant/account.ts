@@ -80,6 +80,7 @@ export const messages = {
   "account.login.email": "電子郵件",
   "account.login.emailRequired": "請輸入電子郵件地址。",
   "account.login.emailInvalid": "請輸入有效的電子郵件地址。",
+  "account.login.emailSuggestion": "你是不是想輸入 {email}？",
   "account.login.checkDelivery": "檢查送達情況",
   "account.login.checkAgainIn": "{time} 後可再次檢查",
   "account.login.sendCode": "傳送登入驗證碼",
