@@ -308,6 +308,8 @@ export const messages = {
   "error.backend.googleMcpDailyLimit":
     "{service}, bu Google hesabı için bugünkü OpenBot sınırına ulaştı. Yarın yeniden çalışır.",
   "error.backend.googleMcpLimited": "Google, {service} kullanımını şimdilik sınırladı. Daha sonra yeniden deneyin.",
+  "error.backend.googleCalendarWithheld":
+    "Google bu isteği reddetti: Google'ın bir veri koruma kuralı, içindeki takvimlerden veya etkinliklerden birini ya da birkaçını koruyor. OpenBot bu kuralı değiştiremez. Etkinlikleri okumak için yalnızca ana takvimle veya daha kısa bir zaman aralığıyla yeniden deneyin.",
   "error.backend.mcpSignInAppRefused":
     "Oturum açma sunucusu bu sunucunun oturum açma uygulamasını kabul etmedi. Oturum açma uygulamasının istemci kimliğini ve istemci gizli anahtarını kontrol edip yeniden oturum açın.",
   "error.backend.mcpSignInAppSecretMissing":

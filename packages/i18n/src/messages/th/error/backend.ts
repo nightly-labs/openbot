@@ -271,6 +271,8 @@ export const messages = {
   "error.backend.googleSignInUnavailable": "OpenBot ลงชื่อเข้าใช้ Google ไม่สำเร็จ ลองอีกครั้งภายหลัง",
   "error.backend.googleMcpDailyLimit": "{service} ใช้ถึงขีดจำกัดของ OpenBot สำหรับบัญชี Google นี้แล้ววันนี้ ใช้ได้อีกครั้งพรุ่งนี้",
   "error.backend.googleMcpLimited": "Google จำกัดการใช้ {service} ชั่วคราว ลองอีกครั้งภายหลัง",
+  "error.backend.googleCalendarWithheld":
+    "Google ปฏิเสธคำขอนี้ เพราะกฎการปกป้องข้อมูลของ Google ปกป้องปฏิทินหรือกิจกรรมอย่างน้อยหนึ่งรายการในคำขอ OpenBot เปลี่ยนกฎนี้ไม่ได้ หากต้องการอ่านกิจกรรม ให้ลองอีกครั้งโดยใช้เฉพาะปฏิทินหลักหรือช่วงเวลาที่สั้นลง",
   "error.backend.mcpSignInAppRefused":
     "เซิร์ฟเวอร์ลงชื่อเข้าใช้ไม่ยอมรับแอปลงชื่อเข้าใช้ของเซิร์ฟเวอร์นี้ ตรวจสอบ client ID และ client secret ของแอปลงชื่อเข้าใช้ แล้วลงชื่อเข้าใช้อีกครั้ง",
   "error.backend.mcpSignInAppSecretMissing":

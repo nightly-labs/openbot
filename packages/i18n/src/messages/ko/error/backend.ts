@@ -303,6 +303,8 @@ export const messages = {
   "error.backend.googleMcpDailyLimit":
     "{service}이(가) 이 Google 계정의 오늘 OpenBot 한도에 도달했어요. 내일 다시 사용할 수 있어요.",
   "error.backend.googleMcpLimited": "Google이 {service} 사용을 잠시 제한했어요. 나중에 다시 시도하세요.",
+  "error.backend.googleCalendarWithheld":
+    "Google이 이 요청을 거부했어요. Google 데이터 보호 규칙이 요청에 포함된 캘린더나 일정 중 하나 이상을 보호하고 있어요. OpenBot은 이 규칙을 바꿀 수 없어요. 일정을 읽으려면 기본 캘린더만 사용하거나 더 짧은 기간으로 다시 시도하세요.",
   "error.backend.mcpSignInAppRefused":
     "로그인 서버가 이 서버의 로그인 앱을 받아들이지 않았어요. 로그인 앱의 클라이언트 ID와 클라이언트 시크릿을 확인한 후 다시 로그인하세요.",
   "error.backend.mcpSignInAppSecretMissing":

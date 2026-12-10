@@ -344,6 +344,8 @@ export const messages = {
     "{service} hat das heutige OpenBot-Limit für dieses Google-Konto erreicht. Ab morgen funktioniert es wieder.",
   "error.backend.googleMcpLimited":
     "Google hat die Nutzung von {service} vorübergehend begrenzt. Versuche es später erneut.",
+  "error.backend.googleCalendarWithheld":
+    "Google hat diese Anfrage abgelehnt: Eine Datenschutzregel von Google schützt einen oder mehrere der Kalender oder Termine darin. OpenBot kann diese Regel nicht ändern. Um Termine zu lesen, versuche es nur mit dem Hauptkalender oder mit einem kürzeren Zeitraum erneut.",
   "error.backend.mcpSignInAppRefused":
     "Der Anmeldeserver hat die Anmelde-App dieses Servers nicht akzeptiert. Prüfe die Client-ID und das Client-Secret der Anmelde-App und melde dich dann erneut an.",
   "error.backend.mcpSignInAppSecretMissing":
