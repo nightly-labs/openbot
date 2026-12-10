@@ -715,6 +715,7 @@ export const messages = defineMessages("workflow", {
   "workflow.builder.thinking": "Thinking",
   "workflow.builder.empty": "No messages yet. Ask for a change to {name}.",
   "workflow.builder.failed": "OpenBot could not change this workflow. Try again.",
+  "workflow.builder.undoStale": "A later edit changed these steps, so Undo is not possible.",
   "workflow.builder.change.added": "Added",
   "workflow.builder.change.changed": "Changed",
   "workflow.builder.change.removed": "Removed",

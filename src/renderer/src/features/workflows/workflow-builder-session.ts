@@ -29,7 +29,15 @@ import { currentText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, createStore, onCleanup, untrack } from "solid-js";
 import { toAgentMessages } from "../../app-message-projection";
 import type { TaskEvent } from "../tasks/tasks-port";
-import { type BuilderChangeItem, graphChangeItems, onCanvas, patchGraph, touchedIds } from "./workflow-builder-changes";
+import {
+  type BuilderChangeItem,
+  graphChangeItems,
+  onCanvas,
+  patchGraph,
+  pickChanges,
+  touchedIds,
+} from "./workflow-builder-changes";
+import type { OwnSaveListener } from "./workflows-controller";
 import type { WorkflowHost } from "./workflows-port";
 
 const FLASH_MS = 2400;
@@ -90,6 +98,7 @@ interface Turn {
   before: WorkflowGraph | null;
   focus: string[];
   edits: BuilderChangeItem[];
+  userIds: Set<string>;
 }
 
 const RUNNING_STATES = new Set<AgentTask["state"]>(["running", "queued"]);
@@ -148,6 +157,7 @@ function restartMark(elements: readonly HTMLElement[], attribute: string) {
 
 export function createWorkflowBuilderSession(options: {
   host: WorkflowHost;
+  onOwnSave: (listener: OwnSaveListener) => () => void;
   workflowId: string;
   name: () => string;
   graph: () => WorkflowGraph | undefined;
@@ -282,10 +292,15 @@ export function createWorkflowBuilderSession(options: {
     if (changed !== workflowId || (agentId !== undefined && agentId !== WORKFLOW_BUILDER_AGENT_ID) || !turn) return;
     void followChange(turn);
   });
+  const stopOwnSaves = options.onOwnSave((saved, from, to) => {
+    if (saved !== workflowId || !turn) return;
+    for (const id of touchedIds({ before: from, after: to })) turn.userIds.add(id);
+  });
   onCleanup(() => {
     disposed = true;
     stopEvents();
     stopChanges();
+    stopOwnSaves();
     if (turn) mark(turn.focus, false);
   });
   open();
@@ -344,17 +359,20 @@ export function createWorkflowBuilderSession(options: {
 
   const startTurn = (before: WorkflowGraph | null, focus: string[]) => {
     runs += 1;
-    turn = { run: runs, before, focus, edits: [] };
+    turn = { run: runs, before, focus, edits: [], userIds: new Set() };
     mark(focus, true);
     setCursor({ id: runs, focus, edits: [], items: [], state: "working" });
   };
+
+  const builderGraph = (current: Turn, before: WorkflowGraph, after: WorkflowGraph) =>
+    pickChanges(before, after, new Set([...touchedIds({ before, after })].filter((id) => !current.userIds.has(id))));
 
   const followChange = async (current: Turn) => {
     if (!current.before) return;
     const after = await readGraph();
     if (disposed || turn !== current || !after) return;
     const seen = new Set(current.edits.map((item) => item.id));
-    const fresh = graphChangeItems(current.before, after).filter(
+    const fresh = graphChangeItems(current.before, builderGraph(current, current.before, after)).filter(
       (item) => item.change !== "removed" && !seen.has(item.id),
     );
     if (fresh.length === 0) return;
@@ -379,8 +397,9 @@ export function createWorkflowBuilderSession(options: {
         draft.unread += 1;
       });
     }
-    const after = current.before ? await readGraph() : null;
+    const read = current.before ? await readGraph() : null;
     if (disposed) return;
+    const after = current.before && read ? builderGraph(current, current.before, read) : null;
     const items = current.before && after ? graphChangeItems(current.before, after) : [];
     if (!current.before || !after || items.length === 0) {
       setCursor({ id: current.run, focus: [], edits: [], items: [], state: "stopped" });
@@ -658,9 +677,13 @@ export function createWorkflowBuilderSession(options: {
       draft.undoing.push(id);
     });
     try {
-      await save((graph) =>
-        undone ? patchGraph(graph, target.before, target.after) : patchGraph(graph, target.after, target.before),
-      );
+      await save((graph) => {
+        const next = undone
+          ? patchGraph(graph, target.before, target.after)
+          : patchGraph(graph, target.after, target.before);
+        if (!next) throw new Error(currentText().t("workflow.builder.undoStale"));
+        return next;
+      });
       if (disposed) return;
       setState((draft) => {
         const entry = draft.cards.find((value) => value.id === id);

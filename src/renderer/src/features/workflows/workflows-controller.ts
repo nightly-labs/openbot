@@ -104,6 +104,8 @@ export interface WorkflowRequest {
 
 type WorkflowBase = { revision: number; graph: WorkflowGraph; readOnly?: true };
 
+export type OwnSaveListener = (workflowId: string, from: WorkflowGraph, to: WorkflowGraph) => void;
+
 type WorkflowsControllerProps = Omit<WorkflowCanvasProps, "workflow" | "features" | "frame" | "readOnly" | "catalogs">;
 
 const sameRun = (left: WorkflowRunDetail, right: WorkflowRunDetail): boolean => {
@@ -331,6 +333,11 @@ export function createWorkflowsController(
   let saving: { workflowId: string; json: string } | undefined;
   let failedSaves = 0;
   const ownEvents = new Map<string, number>();
+  const ownSaveListeners = new Set<OwnSaveListener>();
+  const onOwnSave = (listener: OwnSaveListener) => {
+    ownSaveListeners.add(listener);
+    return () => ownSaveListeners.delete(listener);
+  };
   const heldEvents = new Map<string, number>();
   const countOf = (counts: Map<string, number>, workflowId: string) => counts.get(workflowId) ?? 0;
   const addCount = (counts: Map<string, number>, workflowId: string, by: number) => {
@@ -527,6 +534,7 @@ export function createWorkflowsController(
       return;
     }
     bases.set(workflowId, { revision, graph: edit.graph });
+    for (const listener of ownSaveListeners) listener(workflowId, from.graph, edit.graph);
     const sameTriggers = triggerJson(from.graph) === triggerJson(edit.graph);
     const touch = sameTriggers ? touchLibrary(workflowId, stepCount(edit.graph) - stepCount(from.graph)) : undefined;
     putDetail(workflowId, (detail) => ({
@@ -1201,6 +1209,7 @@ export function createWorkflowsController(
     uploadPicture,
     downloadMedia,
     readOnly: () => lock() !== undefined,
+    onOwnSave,
     spots,
     github,
     props,

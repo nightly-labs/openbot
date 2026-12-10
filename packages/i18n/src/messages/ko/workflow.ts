@@ -711,6 +711,7 @@ export const messages = {
   "workflow.builder.thinking": "생각 중",
   "workflow.builder.empty": "아직 메시지가 없어요. {name}의 변경을 요청하세요.",
   "workflow.builder.failed": "OpenBot이 이 워크플로를 변경할 수 없었어요. 다시 시도해 주세요.",
+  "workflow.builder.undoStale": "이후 편집에서 이 단계가 바뀌어 실행 취소할 수 없어요.",
   "workflow.builder.change.added": "추가됨",
   "workflow.builder.change.changed": "변경됨",
   "workflow.builder.change.removed": "제거됨",

@@ -26,6 +26,7 @@ import {
   createWorkflowBuilderSession,
   type WorkflowBuilderSessionApi,
 } from "./workflow-builder-session";
+import type { OwnSaveListener } from "./workflows-controller";
 import type { WorkflowHost } from "./workflows-port";
 
 const ONE_ROW_MAX_PX = 40;
@@ -704,6 +705,7 @@ function BuilderPanel(props: {
 
 export function WorkflowBuilder(props: {
   host: WorkflowHost;
+  onOwnSave: (listener: OwnSaveListener) => () => void;
   workflowId: string;
   name: string;
   graph: WorkflowGraph | undefined;
@@ -713,6 +715,7 @@ export function WorkflowBuilder(props: {
 }) {
   const session = createWorkflowBuilderSession({
     host: untrack(() => props.host),
+    onOwnSave: untrack(() => props.onOwnSave),
     workflowId: untrack(() => props.workflowId),
     name: () => props.name,
     graph: () => props.graph,

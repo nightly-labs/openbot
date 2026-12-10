@@ -706,6 +706,7 @@ export const messages = {
   "workflow.builder.thinking": "חושב",
   "workflow.builder.empty": "אין הודעות עדיין. אפשר לבקש שינוי ב-{name}.",
   "workflow.builder.failed": "OpenBot לא הצליח לשנות את תהליך העבודה הזה. יש לנסות שוב.",
+  "workflow.builder.undoStale": "עריכה מאוחרת יותר שינתה את השלבים האלה, לכן אי אפשר לבטל.",
   "workflow.builder.change.added": "נוסף",
   "workflow.builder.change.changed": "שונה",
   "workflow.builder.change.removed": "הוסר",

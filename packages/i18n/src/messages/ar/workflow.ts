@@ -794,6 +794,7 @@ export const messages = {
   "workflow.builder.thinking": "جارٍ التفكير",
   "workflow.builder.empty": "لا توجد رسائل بعد. اطلب تغييرًا في {name}.",
   "workflow.builder.failed": "تعذّر على OpenBot تغيير سير العمل هذا. حاول مرة أخرى.",
+  "workflow.builder.undoStale": "غيّر تعديل لاحق هذه الخطوات، لذلك لا يمكن التراجع.",
   "workflow.builder.change.added": "تمت الإضافة",
   "workflow.builder.change.changed": "تم التغيير",
   "workflow.builder.change.removed": "تمت الإزالة",

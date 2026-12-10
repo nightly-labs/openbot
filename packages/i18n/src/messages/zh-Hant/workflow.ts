@@ -709,6 +709,7 @@ export const messages = {
   "workflow.builder.thinking": "思考中",
   "workflow.builder.empty": "還沒有訊息。請求修改 {name}。",
   "workflow.builder.failed": "OpenBot 無法修改此工作流，請重試。",
+  "workflow.builder.undoStale": "之後的編輯變更了這些步驟，因此無法復原。",
   "workflow.builder.change.added": "已新增",
   "workflow.builder.change.changed": "已更改",
   "workflow.builder.change.removed": "已移除",

@@ -715,6 +715,7 @@ export const messages = {
   "workflow.builder.thinking": "Pensando",
   "workflow.builder.empty": "Ainda não há mensagens. Peça uma alteração em {name}.",
   "workflow.builder.failed": "O OpenBot não conseguiu alterar este fluxo de trabalho. Tente de novo.",
+  "workflow.builder.undoStale": "Uma edição posterior alterou estes passos, por isso não é possível desfazer.",
   "workflow.builder.change.added": "Adicionado",
   "workflow.builder.change.changed": "Alterado",
   "workflow.builder.change.removed": "Removido",

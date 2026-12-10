@@ -706,6 +706,7 @@ export const messages = {
   "workflow.builder.thinking": "กำลังคิด",
   "workflow.builder.empty": "ยังไม่มีข้อความ ขอให้เปลี่ยนแปลง {name} ได้เลย",
   "workflow.builder.failed": "OpenBot เปลี่ยนแปลงเวิร์กโฟลว์นี้ไม่ได้ ลองอีกครั้ง",
+  "workflow.builder.undoStale": "การแก้ไขภายหลังเปลี่ยนขั้นตอนเหล่านี้ จึงเลิกทำไม่ได้",
   "workflow.builder.change.added": "เพิ่มแล้ว",
   "workflow.builder.change.changed": "เปลี่ยนแล้ว",
   "workflow.builder.change.removed": "นำออกแล้ว",

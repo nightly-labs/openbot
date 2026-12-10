@@ -773,6 +773,7 @@ export const messages = {
   "workflow.builder.thinking": "Размышляет",
   "workflow.builder.empty": "Сообщений пока нет. Попросите изменить {name}.",
   "workflow.builder.failed": "OpenBot не смог изменить этот рабочий процесс. Повторите попытку.",
+  "workflow.builder.undoStale": "Более поздняя правка изменила эти шаги, поэтому отменить нельзя.",
   "workflow.builder.change.added": "Добавлено",
   "workflow.builder.change.changed": "Изменено",
   "workflow.builder.change.removed": "Удалено",

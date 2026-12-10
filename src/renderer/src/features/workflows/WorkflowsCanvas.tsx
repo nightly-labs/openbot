@@ -353,6 +353,7 @@ export function WorkflowsCanvas(props: {
             {(workflowId) => (
               <WorkflowBuilder
                 host={props.host}
+                onOwnSave={workflows.onOwnSave}
                 workflowId={workflowId}
                 name={workflow().summary.title}
                 graph={workflow().graph}

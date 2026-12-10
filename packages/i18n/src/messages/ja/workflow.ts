@@ -712,6 +712,7 @@ export const messages = {
   "workflow.builder.thinking": "思考中",
   "workflow.builder.empty": "メッセージはまだありません。{name} の変更を依頼してください。",
   "workflow.builder.failed": "OpenBot でこのワークフローを変更できませんでした。もう一度お試しください。",
+  "workflow.builder.undoStale": "後の編集でこれらのステップが変更されたため、元に戻せません。",
   "workflow.builder.change.added": "追加",
   "workflow.builder.change.changed": "変更",
   "workflow.builder.change.removed": "削除",

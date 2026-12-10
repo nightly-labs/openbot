@@ -716,6 +716,7 @@ export const messages = {
   "workflow.builder.thinking": "Düşünüyor",
   "workflow.builder.empty": "Henüz mesaj yok. {name} için bir değişiklik isteyin.",
   "workflow.builder.failed": "OpenBot bu iş akışını değiştiremedi. Tekrar deneyin.",
+  "workflow.builder.undoStale": "Sonraki bir düzenleme bu adımları değiştirdi, bu yüzden geri alınamaz.",
   "workflow.builder.change.added": "Eklendi",
   "workflow.builder.change.changed": "Değiştirildi",
   "workflow.builder.change.removed": "Kaldırıldı",
