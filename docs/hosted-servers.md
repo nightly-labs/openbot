@@ -1789,7 +1789,8 @@ still uses the sandbox. The downtime is the export, the copy, the import and the
    (`/srv/vaults`) or two in `/var` (`/var/lib/syncthing`), that has a file of `user` outside the paths
    above, `/usr`, `/tmp`, `/var/log`, `/var/cache`, `/var/crash`, `/var/lib/docker` and
    `/var/lib/containerd`, also on another mount. The two Docker folders hold images and containers,
-   which the move does not copy (see below).
+   which the move does not copy (see below). `/etc/ascii` is of the boat desktop, not of the
+   customer: boat writes its identity keys there as `user` (seen on 2026-12-10). The move does not copy it.
    `leaseweb-pool.ts move` then stops before the downtime, and the server stays on boat. It also stops
    when the search fails. With `--folders=<folder>,...`, the move copies these folders too: `export`
    archives them, and `import` makes each one as a new folder of `user` and restores it as `user`, as it
