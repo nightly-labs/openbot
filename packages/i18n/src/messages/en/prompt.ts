@@ -50,14 +50,9 @@ export const messages = defineMessages("prompt", {
   "prompt.approval.network": "Network access",
   "prompt.approval.read": "Read {path}",
   "prompt.approval.write": "Write {path}",
-  "prompt.browser.title.complete": "Step completed on {host}",
-  "prompt.browser.title.cancelled": "Step cancelled on {host}",
   "prompt.browser.title.pending": "Complete the step on {host}",
-  "prompt.browser.cancelled": "Cancelled",
   "prompt.browser.reload":
     "OpenBot could not finish entering the password or code. The fields can be empty again. Type all values again and complete any check on the page. Finish sign-in, then reload the browser page before choosing “I’m done”. Page inspection stays blocked until the page reloads.",
-  "prompt.browser.continuing": "{name} is continuing.",
-  "prompt.browser.cancelledBody": "The browser step was cancelled.",
   "prompt.browser.pendingBody":
     "Open the page to finish the sign-in, verification, or consent. Then let {name} continue.",
   "prompt.browser.openPage": "Open {title}",
@@ -66,12 +61,10 @@ export const messages = defineMessages("prompt", {
   "prompt.browser.pageFallback": "Browser page",
   "prompt.browser.hostFallback": "the browser",
   "prompt.browser.signInBlocked.title": "{host} blocked the sign-in from {server}",
-  "prompt.browser.signInBlocked.cancelledTitle": "Sign-in to {host} cancelled",
   "prompt.browser.signInBlocked.body":
     "Sign in on this computer. OpenBot sends only the {host} sign-in to {server}, and {name} continues.",
   "prompt.browser.signInBlocked.desktopBody":
     "{host} does not accept a sign-in from the server. Open this chat in the OpenBot desktop app on your computer, and sign in there. Then {name} continues.",
-  "prompt.browser.signInBlocked.cancelledBody": "The sign-in was cancelled.",
   "prompt.browser.signInBlocked.waiting": "Waiting for the sign-in",
   "prompt.browser.signInBlocked.waitingButton": "Waiting for the sign-in…",
   "prompt.browser.signInBlocked.page": "{host} on {server}",

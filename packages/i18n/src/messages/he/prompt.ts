@@ -51,14 +51,9 @@ export const messages = {
   "prompt.approval.network": "גישה לרשת",
   "prompt.approval.read": "קריאת {path}",
   "prompt.approval.write": "כתיבה אל {path}",
-  "prompt.browser.title.complete": "השלב הושלם ב-{host}",
-  "prompt.browser.title.cancelled": "השלב בוטל ב-{host}",
   "prompt.browser.title.pending": "יש להשלים את השלב ב-{host}",
-  "prompt.browser.cancelled": "בוטל",
   "prompt.browser.reload":
     "OpenBot לא הצליח להשלים את הזנת הסיסמה או הקוד. ייתכן שהשדות ריקים שוב. יש להזין שוב את כל הערכים ולהשלים כל בדיקה שהדף מבקש. יש להשלים את ההתחברות ואז לטעון מחדש את דף הדפדפן לפני שבוחרים ב-״סיימתי״. בדיקת הדף נשארת חסומה עד שהדף נטען מחדש.",
-  "prompt.browser.continuing": "{name} ממשיך.",
-  "prompt.browser.cancelledBody": "שלב הדפדפן בוטל.",
   "prompt.browser.pendingBody":
     "יש לפתוח את הדף כדי להשלים התחברות, אימות או הסכמה. לאחר מכן אפשר לתת ל-{name} להמשיך.",
   "prompt.browser.openPage": "פתיחת {title}",
@@ -67,12 +62,10 @@ export const messages = {
   "prompt.browser.pageFallback": "דף דפדפן",
   "prompt.browser.hostFallback": "הדפדפן",
   "prompt.browser.signInBlocked.title": "{host} חסם את ההתחברות מ-{server}",
-  "prompt.browser.signInBlocked.cancelledTitle": "ההתחברות אל {host} בוטלה",
   "prompt.browser.signInBlocked.body":
     "יש להתחבר במחשב הזה. OpenBot שולח אל {server} רק את ההתחברות אל {host}, ו-{name} ממשיך.",
   "prompt.browser.signInBlocked.desktopBody":
     "{host} לא מקבל התחברות מהשרת. יש לפתוח את הצ׳אט הזה באפליקציית OpenBot למחשב, ולהתחבר שם. לאחר מכן {name} ממשיך.",
-  "prompt.browser.signInBlocked.cancelledBody": "ההתחברות בוטלה.",
   "prompt.browser.signInBlocked.waiting": "ממתין להתחברות",
   "prompt.browser.signInBlocked.waitingButton": "ממתין להתחברות…",
   "prompt.browser.signInBlocked.page": "{host} ב-{server}",

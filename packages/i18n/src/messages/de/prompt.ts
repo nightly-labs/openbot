@@ -51,14 +51,9 @@ export const messages = {
   "prompt.approval.network": "Netzwerkzugriff",
   "prompt.approval.read": "{path} lesen",
   "prompt.approval.write": "In {path} schreiben",
-  "prompt.browser.title.complete": "Schritt auf {host} abgeschlossen",
-  "prompt.browser.title.cancelled": "Schritt auf {host} abgebrochen",
   "prompt.browser.title.pending": "Schließe den Schritt auf {host} ab",
-  "prompt.browser.cancelled": "Abgebrochen",
   "prompt.browser.reload":
     "OpenBot konnte das Passwort oder den Code nicht vollständig eingeben. Die Felder können wieder leer sein. Gib alle Werte erneut ein und schließe jede Prüfung auf der Seite ab. Schließe die Anmeldung ab und lade die Browserseite neu, bevor du „Fertig“ wählst. Die Seitenprüfung bleibt gesperrt, bis die Seite neu geladen wurde.",
-  "prompt.browser.continuing": "{name} fährt fort.",
-  "prompt.browser.cancelledBody": "Der Browserschritt wurde abgebrochen.",
   "prompt.browser.pendingBody":
     "Öffne die Seite, um die Anmeldung, Verifizierung oder Zustimmung abzuschließen. Lass {name} danach fortfahren.",
   "prompt.browser.openPage": "{title} öffnen",
@@ -67,12 +62,10 @@ export const messages = {
   "prompt.browser.pageFallback": "Browserseite",
   "prompt.browser.hostFallback": "dem Browser",
   "prompt.browser.signInBlocked.title": "{host} hat die Anmeldung von {server} blockiert",
-  "prompt.browser.signInBlocked.cancelledTitle": "Anmeldung bei {host} abgebrochen",
   "prompt.browser.signInBlocked.body":
     "Melde dich auf diesem Computer an. OpenBot sendet nur die Anmeldung für {host} an {server}, und {name} fährt fort.",
   "prompt.browser.signInBlocked.desktopBody":
     "{host} akzeptiert keine Anmeldung vom Server. Öffne diesen Chat in der OpenBot-Desktop-App auf deinem Computer und melde dich dort an. Dann fährt {name} fort.",
-  "prompt.browser.signInBlocked.cancelledBody": "Die Anmeldung wurde abgebrochen.",
   "prompt.browser.signInBlocked.waiting": "Warten auf die Anmeldung",
   "prompt.browser.signInBlocked.waitingButton": "Warten auf die Anmeldung…",
   "prompt.browser.signInBlocked.page": "{host} auf {server}",
