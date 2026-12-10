@@ -1656,11 +1656,8 @@ textarea {
   overflow-x: hidden;
   overflow-y: auto;
   padding: 4px 4px 0;
-  scrollbar-width: none;
-}
-
-.agent-list::-webkit-scrollbar {
-  display: none;
+  scrollbar-color: color-mix(in srgb, var(--openbot-text-primary) 24%, transparent) transparent;
+  scrollbar-width: thin;
 }
 
 .agent-list-content {
@@ -3264,6 +3261,7 @@ textarea {
   --agent-list-fade-size: 32px;
 
   padding-inline: 12px;
+  scrollbar-width: none;
 }
 
 .sidebar-compact .sidebar-chat-group {
