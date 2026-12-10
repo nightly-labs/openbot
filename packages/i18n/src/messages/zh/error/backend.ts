@@ -124,6 +124,7 @@ export const messages = {
   "error.backend.channelLeadBlocked": "频道主责的提供方拦截了此请求。请修改请求，或选择一位成员。",
   "error.backend.channelLeadNoAnswer": "频道主责的模型没有给出回答。请重试，或选择一位成员。",
   "error.backend.channelLeadProviderError": "频道主责的提供方出现错误。请几分钟后重试，或选择一位成员。",
+  "error.backend.channelLeadNotStarted": "频道主责的模型没有及时启动。请重试，或选择一位成员。",
   "error.backend.channelLeadStopped": "频道主责的模型在回答前停止了。请重试，或选择一位成员。",
   "error.backend.channelRequestMemberRequired": "请为该请求选择一位成员。",
   "error.backend.channelDeliveryNotCreated": "未创建频道投递。",

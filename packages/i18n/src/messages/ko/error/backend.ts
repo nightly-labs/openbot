@@ -147,6 +147,8 @@ export const messages = {
   "error.backend.channelLeadNoAnswer": "채널 리더의 모델이 답하지 않았어요. 다시 시도하거나 멤버를 선택해 주세요.",
   "error.backend.channelLeadProviderError":
     "채널 리더의 제공업체에 오류가 생겼어요. 몇 분 뒤에 다시 시도하거나 멤버를 선택해 주세요.",
+  "error.backend.channelLeadNotStarted":
+    "채널 리더의 모델이 제시간에 시작되지 않았어요. 다시 시도하거나 멤버를 선택해 주세요.",
   "error.backend.channelLeadStopped": "채널 리더의 모델이 답하기 전에 멈췄어요. 다시 시도하거나 멤버를 선택해 주세요.",
   "error.backend.channelRequestMemberRequired": "이 요청을 맡을 멤버를 선택하세요.",
   "error.backend.channelDeliveryNotCreated": "채널 전달이 만들어지지 않았어요.",

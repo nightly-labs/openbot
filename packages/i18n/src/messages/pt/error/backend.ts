@@ -159,6 +159,7 @@ export const messages = {
     "O modelo do líder não deu nenhuma resposta. Tente novamente ou escolha um membro.",
   "error.backend.channelLeadProviderError":
     "O provedor do líder teve um erro. Tente novamente em alguns minutos ou escolha um membro.",
+  "error.backend.channelLeadNotStarted": "O modelo do líder não iniciou a tempo. Tente novamente ou escolha um membro.",
   "error.backend.channelLeadStopped":
     "O modelo do líder parou antes de responder. Tente novamente ou escolha um membro.",
   "error.backend.channelRequestMemberRequired": "Escolha um membro para esta solicitação.",

@@ -154,6 +154,8 @@ export const messages = {
   "error.backend.channelLeadNoAnswer": "Model lidera kanału nie dał odpowiedzi. Spróbuj ponownie lub wybierz członka.",
   "error.backend.channelLeadProviderError":
     "U dostawcy lidera kanału wystąpił błąd. Spróbuj ponownie za kilka minut lub wybierz członka.",
+  "error.backend.channelLeadNotStarted":
+    "Model lidera kanału nie uruchomił się na czas. Spróbuj ponownie lub wybierz członka.",
   "error.backend.channelLeadStopped":
     "Model lidera kanału zatrzymał się przed odpowiedzią. Spróbuj ponownie lub wybierz członka.",
   "error.backend.channelRequestMemberRequired": "Wybierz członka do tego żądania.",
