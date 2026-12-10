@@ -440,11 +440,31 @@ export function useChatMotion(
           shown = next;
         }
       } catch {}
+      let shownFromEnd = false;
+      const placed = unread && drags.current === startDrags ? listRef.current?.getState() : undefined;
+      if (placed) {
+        // A short unread tail reads as a chat opened midway; show it from the end when the first unread row stays visible.
+        const m = measurements.current;
+        const room =
+          placed.scrollLength - header - FOCUS_GAP - m.composer - Math.max(0, keyboardHeight.get() - keyboardOffset);
+        const unreadFromEnd = placed.contentLength - placed.positionAtIndex(index);
+        if (placed.distanceFromEnd <= LANDED_DISTANCE || unreadFromEnd <= room) {
+          try {
+            await listRef.current?.scrollToEnd({ animated: false });
+            await afterLayout();
+          } catch {}
+          if (drags.current === startDrags) {
+            shownFromEnd = true;
+            followLatest.current = true;
+            setKeyboardLiftBehavior("whenAtEnd");
+          }
+        }
+      }
       reveal();
-      const state = unread && drags.current === startDrags ? listRef.current?.getState() : undefined;
+      const state = unread && !shownFromEnd && drags.current === startDrags ? listRef.current?.getState() : undefined;
       if (state) followFrom(state.scroll);
     },
-    [leaveLatest, header, reveal, followFrom],
+    [leaveLatest, header, reveal, followFrom, keyboardHeight, keyboardOffset],
   );
   const returnToLatest = useCallback((pin = false) => {
     followLatest.current = true;
