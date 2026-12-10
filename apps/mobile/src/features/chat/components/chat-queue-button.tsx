@@ -63,7 +63,9 @@ export const ChatQueueButton = memo(function ChatQueueButton({
     : pending
       ? pending.message.body || (pending.message.attachments ?? []).map((file) => file.name).join(", ")
       : null;
-  if (preview !== null)
+  // Steer mode folds a new message into the running turn within a few frames, so the card
+  // would only flash. Keep it for Queue mode, where messages wait for the next turn.
+  if (preview !== null && !queue.steers)
     return (
       <ChatQueueCard
         queue={queue}
