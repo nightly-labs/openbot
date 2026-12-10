@@ -289,10 +289,12 @@ export function createWorkflowBuilderSession(options: {
   };
 
   const stopEvents = host.builder.onEvent(applyEvent, reload);
+  let follows = Promise.resolve();
   const stopChanges = host.onChanged((changed, agentId) => {
     if (changed !== workflowId || !turn) return;
-    if (agentId === undefined || agentId === WORKFLOW_BUILDER_AGENT_ID) void followChange(turn);
-    else void followOtherChange(turn);
+    const current = turn;
+    const fromBuilder = agentId === undefined || agentId === WORKFLOW_BUILDER_AGENT_ID;
+    follows = follows.then(() => (fromBuilder ? followChange(current) : followOtherChange(current)));
   });
   const stopOwnSaves = options.onOwnSave((saved, from, to) => {
     if (saved !== workflowId || !turn) return;
@@ -386,8 +388,9 @@ export function createWorkflowBuilderSession(options: {
 
   const followOtherChange = async (current: Turn) => {
     const after = await readGraph();
-    if (disposed || turn !== current || !after || !current.seen) return;
-    for (const id of touchedIds({ before: current.seen, after })) current.userIds.add(id);
+    if (disposed || !after || !current.seen) return;
+    const builderIds = new Set(current.edits.map((item) => item.id));
+    for (const id of touchedIds({ before: current.seen, after })) if (!builderIds.has(id)) current.userIds.add(id);
     current.seen = after;
   };
 
@@ -408,6 +411,7 @@ export function createWorkflowBuilderSession(options: {
         draft.unread += 1;
       });
     }
+    await follows;
     const read = current.before ? await readGraph() : null;
     if (disposed) return;
     const after = current.before && read ? builderGraph(current, current.before, read) : null;
