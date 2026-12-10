@@ -457,7 +457,7 @@ try {
       notify: () => {},
       connectionOn: () => false,
       post: () => Effect.die(new Error("No post runs in this check.")),
-      changed: (workflowId) => agents.notifyWorkflowsChanged(workflowId),
+      changed: (workflowId, agentId) => agents.notifyWorkflowsChanged(workflowId, agentId),
       rearm: () => {},
       timezone: () => "UTC",
     }),
@@ -681,6 +681,30 @@ try {
     const ownerTypes = [...new Set(ownerEvents.events.filter(mentionsBuilder).map((event) => event.type))];
     assert.ok(ownerTypes.includes("agent-tasks-changed"), JSON.stringify(ownerTypes));
     return { owner: ownerTypes, member: leaked };
+  });
+
+  await step("events: a builder save names the builder to the owner and no agent to the member", async () => {
+    assert.ok(workflows);
+    const detail = await runCauseEffect(workflows.get(ids.invoices));
+    const forInvoices = (event: DynamicRecord) => event.workflowId === ids.invoices;
+    const ownerEvent = ownerEvents.next("workflows-changed", forInvoices);
+    const memberEvent = memberEvents.next("workflows-changed", forInvoices);
+    const edited: WorkflowGraph = {
+      ...detail.graph,
+      nodes: detail.graph.nodes.map((node) => ({ ...node, fields: { ...node.fields, text: "Builder edit." } })),
+    };
+    const saved = await runCauseEffect(
+      workflows.saveGraph(
+        { workflowId: ids.invoices, baseRevision: detail.revision, graph: edited },
+        WORKFLOW_BUILDER_AGENT_ID,
+      ),
+    );
+    assert.ok(saved.ok, "The builder save conflicted.");
+    const [owner, member] = await Promise.all([ownerEvent, memberEvent]);
+    assert.equal(owner.agentId, WORKFLOW_BUILDER_AGENT_ID, JSON.stringify(owner));
+    assert.equal(member.agentId, undefined, JSON.stringify(member));
+    assert.ok(!mentionsBuilder(member), JSON.stringify(member));
+    return { owner: owner.agentId, member: member.agentId ?? null };
   });
 
   await step("peers: other agents and the agent limit do not count the builder", async () => {

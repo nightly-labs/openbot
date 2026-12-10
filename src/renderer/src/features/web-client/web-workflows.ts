@@ -432,7 +432,8 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
     },
     onChanged(changed) {
       const events = options.onHostEvent((event) => {
-        if (event.type === "workflows-changed") changed(event.workflowId);
+        if (event.type === "workflows-changed")
+          changed(event.workflowId, event.agentId, "fromSync" in event && event.fromSync === true);
         else if (event.type === "agent-access-changed") changed(null);
       });
       const reconnect = options.onReconnect(() => changed(null));

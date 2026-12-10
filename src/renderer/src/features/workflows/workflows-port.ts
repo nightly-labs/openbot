@@ -73,7 +73,7 @@ export interface WorkflowHost {
   workflows: BoundWorkflowsApi;
   builderSupported(): boolean;
   builder: WorkflowBuilderPort;
-  onChanged(changed: (workflowId: string | null, agentId?: string) => void): () => void;
+  onChanged(changed: (workflowId: string | null, agentId?: string, fromSync?: boolean) => void): () => void;
   places(): Promise<WorkflowPlace[]>;
   channels(): Promise<WorkflowChannel[]>;
   discordServers(): Promise<WorkflowDiscordServer[]>;

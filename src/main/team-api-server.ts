@@ -2724,6 +2724,12 @@ export class TeamApiServer {
   }
 
   #eventFor(connection: EventClientState, event: AgentEvent, access?: () => EventAccess): AgentEvent {
+    if (
+      event.type === "workflows-changed" &&
+      event.agentId !== undefined &&
+      (!access || access().blocked.has(event.agentId))
+    )
+      return { type: event.type, workflowId: event.workflowId };
     if (event.type === "email-sync-changed" && !seesEveryMailbox(connection.capabilities))
       return { ...event, accounts: singleMailboxSync(event.accounts, this.#options.email?.defaultAccountId() ?? null) };
     if (event.type === "usage-changed" && event.usage.limits.some((limit) => limit.accountId !== undefined))
@@ -4278,7 +4284,7 @@ function isLegacyConversationClient(connection: EventClientState): boolean {
 
 function optionalEventAgentId(event: OptionalTeamEvent): string | null {
   if (event.type === "agent-tasks-changed" || event.type === "agent-task-conversation") return event.snapshot.agentId;
-  return "agentId" in event ? event.agentId : null;
+  return "agentId" in event ? (event.agentId ?? null) : null;
 }
 
 function eventCapability(event: AgentEvent): TeamCurrentCapability | null {

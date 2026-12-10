@@ -290,10 +290,10 @@ export function createWorkflowBuilderSession(options: {
 
   const stopEvents = host.builder.onEvent(applyEvent, reload);
   let follows = Promise.resolve();
-  const stopChanges = host.onChanged((changed, agentId) => {
-    if (changed !== workflowId || !turn) return;
+  const stopChanges = host.onChanged((changed, agentId, fromSync) => {
+    if (changed !== workflowId || fromSync || !turn) return;
     const current = turn;
-    const fromBuilder = agentId === undefined || agentId === WORKFLOW_BUILDER_AGENT_ID;
+    const fromBuilder = agentId === WORKFLOW_BUILDER_AGENT_ID;
     follows = follows.then(() => (fromBuilder ? followChange(current) : followOtherChange(current)));
   });
   const stopOwnSaves = options.onOwnSave((saved, from, to) => {

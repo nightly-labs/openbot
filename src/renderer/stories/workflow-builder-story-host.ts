@@ -72,15 +72,22 @@ export function storyBuilderHost(workflows: readonly StoryWorkflow[], script: St
     status: "completed",
   });
 
+  let builderSaving = false;
+
   const play = async (workflowId: string, task: AgentTask, turnId: string) => {
     for (const edit of script.edits) {
       await wait(edit.after);
       const detail = await base.workflows.get(workflowId);
-      await base.workflows.saveGraph({
-        workflowId,
-        baseRevision: detail.revision,
-        graph: editNode(detail.graph, edit),
-      });
+      builderSaving = true;
+      try {
+        await base.workflows.saveGraph({
+          workflowId,
+          baseRevision: detail.revision,
+          graph: editNode(detail.graph, edit),
+        });
+      } finally {
+        builderSaving = false;
+      }
     }
     await wait(600);
     append(task, message("assistant", script.reply, turnId));
@@ -89,6 +96,10 @@ export function storyBuilderHost(workflows: readonly StoryWorkflow[], script: St
 
   return {
     ...base,
+    onChanged: (changed) =>
+      base.onChanged((changedId, agentId, fromSync) =>
+        changed(changedId, builderSaving ? WORKFLOW_BUILDER_AGENT_ID : agentId, fromSync),
+      ),
     builderSupported: () => true,
     workflows: {
       ...base.workflows,
