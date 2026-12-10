@@ -44,7 +44,7 @@ import { createReconnectLoop } from "./reconnect-loop";
 import { SettingsScreen } from "./SettingsScreen";
 import { SignInScreen } from "./SignInScreen";
 import { createWorkspace, type Workspace } from "./workspace";
-import { type XTarget, xSend, xStatus } from "./x-agent";
+import { type XTarget, xSend, xServerFailed, xStatus } from "./x-agent";
 import {
   decodeXRequest,
   OPEN_X_CHAT_MESSAGE,
@@ -456,7 +456,11 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
         request.action === "status"
           ? target
             ? xStatus(target)
-            : Promise.resolve({ ready: false, reason: "panel-connecting" })
+            : Promise.resolve(
+                view.status === "failed" || view.status === "empty"
+                  ? xServerFailed(null)
+                  : { ready: false, reason: "panel-connecting" },
+              )
           : target
             ? xSend(target, request.payload, request.clientMessageId ?? crypto.randomUUID())
             : Promise.resolve({
