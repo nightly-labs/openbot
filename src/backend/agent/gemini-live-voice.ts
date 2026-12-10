@@ -16,7 +16,7 @@ import { readLimitedBody } from "../limited-body";
 import type { LiveVoiceOwner, LiveVoiceRelayed, LiveVoiceReply } from "./live-voice";
 import { openBotVoicePersonality } from "./openbot-personality";
 
-export const GEMINI_LIVE_MODEL = "gemini-4-live";
+const GEMINI_LIVE_MODEL = "gemini-4-live";
 const GEMINI_API_URL = "https://generativelanguage.googleapis.com";
 const TOKEN_TIMEOUT_MS = 20_000;
 const TOKEN_BODY_LIMIT = 64 * 1024;
