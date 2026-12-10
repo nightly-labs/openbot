@@ -230,10 +230,10 @@ async function run() {
     { first, orphan: row(`contabo:${orphan}`) },
   );
   check(
-    "it buys up to 4 machines of VPS01 and VPS03, counting ready machines of the euro locations at every provider and its own machines in progress",
-    first?.ordered === 4 &&
-      contabo.orders.filter((order) => order.productId === "V153").length === 2 &&
-      contabo.orders.filter((order) => order.productId === "V155").length === 2 &&
+    "it buys up to 3 machines of VPS01 and VPS03, counting ready machines of the euro locations at every provider and its own machines in progress",
+    first?.ordered === 2 &&
+      contabo.orders.filter((order) => order.productId === "V153").length === 1 &&
+      contabo.orders.filter((order) => order.productId === "V155").length === 1 &&
       !contabo.orders.some((order) => order.productId === "V154"),
     { first, orders: contabo.orders.map((order) => order.productId) },
   );
@@ -253,7 +253,7 @@ async function run() {
   );
   check(
     "each bought or adopted machine waits for its first self-prepare, and the machines of the operator do not",
-    managed.length === 5 &&
+    managed.length === 3 &&
       managed.every((item) =>
         item.host_id === `contabo:${orphan}`
           ? item.prepare_requested_at === t0 && item.assign_token_hash !== null
@@ -271,7 +271,7 @@ async function run() {
   const second = value(await refill(t0 + 5 * MINUTE));
   check(
     "a machine that is not running yet waits, and a full buffer buys nothing",
-    second?.ordered === 0 && second.prepared === 0 && contabo.orders.length === 4,
+    second?.ordered === 0 && second.prepared === 0 && contabo.orders.length === 2,
     second,
   );
 
@@ -286,8 +286,8 @@ async function run() {
     : "";
   check(
     "each bought machine that runs gets one reinstall with the self-prepare user data",
-    third?.prepared === 4 &&
-      new Set(contabo.reinstalls.map((item) => item.instanceId)).size === 5 &&
+    third?.prepared === 2 &&
+      new Set(contabo.reinstalls.map((item) => item.instanceId)).size === 3 &&
       reinstalled.every(
         (item) => item.body.imageId === "image-2604" && JSON.stringify(item.body.sshKeys) === "[11,12]",
       ),
@@ -323,13 +323,13 @@ async function run() {
   const alertsBefore = alerts.length;
   const late = t0 + 10 * MINUTE + CONTABO_SELF_PREPARE_STALE_MS + MINUTE;
   const fifth = value(await refill(late));
-  const again = contabo.reinstalls.slice(5).map((item) => `contabo:${item.instanceId}`);
+  const again = contabo.reinstalls.slice(3).map((item) => `contabo:${item.instanceId}`);
   check(
     "after 45 minutes each machine that never asked for a server is reinstalled again, with an alert, and a ready one is not",
-    fifth?.prepared === 4 &&
+    fifth?.prepared === 2 &&
       !again.includes(readyHost) &&
       again.includes(lateHost) &&
-      alerts.slice(alertsBefore).filter((text) => text.includes("was not ready")).length === 4,
+      alerts.slice(alertsBefore).filter((text) => text.includes("was not ready")).length === 2,
     { fifth, again, alerts: alerts.slice(alertsBefore) },
   );
 
@@ -365,9 +365,9 @@ async function run() {
   check(
     "the next run adopts the lost instance, counts it, and buys only the rest of the buffer",
     recovered?.adopted === 1 &&
-      recovered.ordered === 3 &&
+      recovered.ordered === 2 &&
       row(`contabo:${lostInstance}`)?.prepare_requested_at === 0 &&
-      contabo.orders.length === ordersBefore + 3,
+      contabo.orders.length === ordersBefore + 2,
     { recovered, orders: contabo.orders.length - ordersBefore },
   );
 
