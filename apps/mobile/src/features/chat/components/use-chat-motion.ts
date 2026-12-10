@@ -180,7 +180,17 @@ export function useChatMotion(
     revealed.set(true);
     setHistoryVisible(true);
   }, [revealed]);
-  const onListReady = useCallback((withRows: boolean) => setPlacedWithRows(withRows), []);
+  const onListReady = useCallback((withRows: boolean) => {
+    perfMarks.stage(withRows ? "list-ready" : "list-empty");
+    setPlacedWithRows(withRows);
+  }, []);
+  useEffect(() => perfMarks.stage("mounted"), []);
+  useEffect(() => {
+    if (ready) perfMarks.stage("ready");
+  }, [ready]);
+  useEffect(() => {
+    if (hasRows) perfMarks.stage("has-rows");
+  }, [hasRows]);
   const onEndSpaceChange = useCallback((size: number) => endSpace.set(size), [endSpace]);
   const updateAtScrollEnd = useCallback((atEnd: boolean) => {
     if (leaveEndTimer.current !== null) clearTimeout(leaveEndTimer.current);
@@ -218,6 +228,7 @@ export function useChatMotion(
       reveal();
       return;
     }
+    perfMarks.stage("landing");
     const started = Date.now();
     const landed = () => {
       const state = listRef.current?.getState();

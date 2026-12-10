@@ -45,6 +45,26 @@ function within<T>(promise: Promise<T>, ms = WAIT_MS): Promise<T | null> {
   });
 }
 
+function watchOpenFrames() {
+  let last = performance.now();
+  let longest = 0;
+  let blocked = 0;
+  let watching = true;
+  const tick = (now: number) => {
+    if (!watching) return;
+    const gap = now - last;
+    last = now;
+    longest = Math.max(longest, gap);
+    blocked += Math.max(0, gap - 25);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  return () => {
+    watching = false;
+    return { longestFrameMs: Math.round(longest), blockedMs: Math.round(blocked) };
+  };
+}
+
 const round = (value: number | null) => (value === null ? null : Math.round(value));
 
 function createChatPerfProbe() {
@@ -60,6 +80,8 @@ function createChatPerfProbe() {
     clearInterval(watchOnline);
   }, 25);
   const replyIds = new Map<string, number>();
+  let stages: Record<string, number> | null = null;
+  let stagesFrom = 0;
 
   const read = () => {
     const current = workspace?.();
@@ -111,6 +133,9 @@ function createChatPerfProbe() {
     await home();
     const cachedRows = rows(kind, id, serverId);
     const startedAt = performance.now();
+    stages = {};
+    stagesFrom = startedAt;
+    const stopFrames = watchOpenFrames();
     const shown = nextShown();
     const alreadyFresh = kind === "agent" && read().conversationStore.isUpToDate(id);
     const fresh = alreadyFresh ? Promise.resolve(startedAt) : nextFresh(kind, id);
@@ -121,12 +146,18 @@ function createChatPerfProbe() {
     );
     const shownAt = await within(shown);
     const shownRows = rows(kind, id, serverId);
+    await afterFrames(SETTLE_FRAMES);
+    const frames = stopFrames();
+    const openStages = stages;
+    stages = null;
     const freshAt = await within(fresh);
     return {
       kind,
       id,
       cachedRows,
       shownRows,
+      stages: openStages,
+      frames,
       shownMs: round(shownAt === null ? null : shownAt - startedAt),
       freshMs: round(freshAt === null ? null : freshAt - startedAt),
     };
@@ -298,6 +329,9 @@ function createChatPerfProbe() {
   workloadProbe?.registerCalls(calls);
 
   setPerfMarkSink({
+    stage: (name) => {
+      if (stages && !(name in stages)) stages[name] = Math.round(performance.now() - stagesFrom);
+    },
     historyShown: () => {
       const at = performance.now();
       for (const listener of [...shownListeners]) listener(at);

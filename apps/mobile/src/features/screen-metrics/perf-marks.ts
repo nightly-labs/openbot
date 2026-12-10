@@ -2,6 +2,7 @@ export type PerfChatKind = "agent" | "channel";
 
 export interface PerfMarkSink {
   historyShown: () => void;
+  stage: (name: string) => void;
   fresh: (kind: PerfChatKind, id: string) => void;
   replyVisible: (id: string, visible: number, total: number) => void;
 }
@@ -14,6 +15,7 @@ export function setPerfMarkSink(next: PerfMarkSink) {
 
 export const perfMarks = {
   historyShown: () => sink?.historyShown(),
+  stage: (name: string) => sink?.stage(name),
   fresh: (kind: PerfChatKind, id: string) => sink?.fresh(kind, id),
   replyVisible: (id: string, visible: number, total: number) => sink?.replyVisible(id, visible, total),
 };
