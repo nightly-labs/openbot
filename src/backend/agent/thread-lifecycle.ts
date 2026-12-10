@@ -719,6 +719,7 @@ export class ThreadLifecycle {
     if (!this.#conversation.isRoutineSession(externalThreadId)) return;
     this.#conversation.forgetRoutineSession(externalThreadId);
     const client = this.#conversation.openClientFor(externalThreadId);
+    if (archive && client) yield* this.#deleteRoutineSession(client, externalThreadId);
     yield* this.#releaseProviderSession(externalThreadId, client);
     if (archive && client) yield* this.#archiveSession(client, externalThreadId);
     this.#hooks.endThreadWork(externalThreadId);
@@ -928,6 +929,24 @@ export class ThreadLifecycle {
     externalThreadId: string,
   ) {
     yield* this.#archiveRetries.archive(client, externalThreadId);
+  }, Effect.uninterruptible);
+
+  readonly #deleteRoutineSession = Effect.fn("ThreadLifecycle.deleteRoutineSession")(function* (
+    this: ThreadLifecycle,
+    client: AgentClient,
+    externalThreadId: string,
+  ) {
+    if (!client.deleteThread) return;
+    yield* client.deleteThread(externalThreadId).pipe(
+      Effect.catch((failure) =>
+        Effect.sync(() =>
+          logger.warn("Could not delete a routine provider session.", {
+            provider: client.provider,
+            error: failure.cause,
+          }),
+        ),
+      ),
+    );
   }, Effect.uninterruptible);
 
   readonly #nameSession = Effect.fn("ThreadLifecycle.nameSession")(function* (
