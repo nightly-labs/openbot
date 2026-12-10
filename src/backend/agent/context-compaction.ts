@@ -9,7 +9,7 @@ import type {
 import { AGENT_LIST_LIMIT_WITHOUT_LARGE_LISTS } from "@openbot/contracts/team-protocol/large-agent-lists-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
-import { Effect, Schema } from "effect";
+import { Deferred, Effect, Schema } from "effect";
 import type { AgentClient } from "../agent-client";
 import type { AgentStore } from "../agent-store";
 import { causeHelpers } from "../effect-boundary";
@@ -109,6 +109,7 @@ export interface ContextCompactionOptions {
     agentId: string,
     client: AgentClient,
     threadId: string,
+    claim: () => boolean,
   ): Effect.Effect<string | null, ThreadOperationFailed>;
   loadSession(agentId: string, client: AgentClient, threadId: string): Effect.Effect<boolean, ThreadOperationFailed>;
   rotatesSession(agentId: string, threadId: string): boolean;
@@ -142,6 +143,7 @@ interface CompactionHold {
   agentId: string;
   client: AgentClient | null;
   turnId: string | null;
+  settled?: Deferred.Deferred<void>;
 }
 
 interface RefusalHold {
@@ -621,16 +623,18 @@ export class ContextCompaction {
       this.#release(agentId, threadId);
       return;
     }
+    const settled = yield* Deferred.make<void>();
+    const hold: CompactionHold = { agentId, client, turnId: null, settled };
+    this.#compacting.set(threadId, hold);
     if (client.contextCompaction === "handoff") {
-      yield* this.#rotate(agentId, threadId, client);
+      this.#armDeadline(agentId, threadId, client, this.#runTimeoutMs);
+      yield* this.#untilSettled(settled, this.#rotate(agentId, threadId, client, hold));
       return;
     }
-
-    const hold: CompactionHold = { agentId, client, turnId: null };
-    this.#compacting.set(threadId, hold);
     const runsInRequest = client.contextCompaction === "request";
+    this.#armDeadline(agentId, threadId, client, runsInRequest ? this.#runTimeoutMs : this.#timeoutMs);
 
-    yield* this.#loadSession(agentId, client, threadId)
+    const compaction = this.#loadSession(agentId, client, threadId)
       .pipe(
         Effect.flatMap((loaded) => {
           if (this.#compacting.get(threadId) !== hold || this.#budgets.get(threadId) !== budget)
@@ -667,8 +671,7 @@ export class ContextCompaction {
         Effect.catch((failure) =>
           Effect.sync(() => {
             if (budget.phase === "running" || budget.phase === "stopping") return;
-            const current = this.#compacting.get(threadId);
-            if (current && current !== hold) return;
+            if (this.#compacting.get(threadId) !== hold) return;
             budget.lastCompactedTokens = budget.usedTokens;
             this.#emitError("context_compaction_failed", failure.cause, agentId);
             if (budget.phase === "requested") this.#countFailure(threadId, agentId);
@@ -679,12 +682,22 @@ export class ContextCompaction {
         ),
         Effect.onInterrupt(() =>
           Effect.sync(() => {
+            if (this.#compacting.get(threadId) !== hold) return;
             this.observeCompaction(threadId, "failed");
             this.#release(agentId, threadId);
             this.#scheduleDrain(agentId);
           }),
         ),
       );
+    yield* this.#untilSettled(settled, compaction);
+  });
+
+  readonly #untilSettled = Effect.fn("ContextCompaction.untilSettled")(function* (
+    settled: Deferred.Deferred<void>,
+    work: Effect.Effect<void>,
+  ) {
+    yield* Effect.forkDetach(work.pipe(Effect.ensuring(Deferred.succeed(settled, undefined))));
+    yield* Deferred.await(settled);
   });
 
   #replayUsageWhileCompacting(threadId: string): void {
@@ -777,7 +790,7 @@ export class ContextCompaction {
 
   endThread(threadId: string): void {
     const compaction = this.#compacting.get(threadId);
-    this.#compacting.delete(threadId);
+    this.#dropHold(threadId);
     this.forgetThread(threadId);
     this.#endRefusal(threadId);
     if (compaction) this.#scheduleDrain(compaction.agentId);
@@ -785,8 +798,7 @@ export class ContextCompaction {
 
   forgetAgent(agentId: string): void {
     this.#cacheExpiry.forgetAgent(agentId);
-    for (const [threadId, compaction] of this.#compacting)
-      if (compaction.agentId === agentId) this.#compacting.delete(threadId);
+    for (const [threadId, compaction] of this.#compacting) if (compaction.agentId === agentId) this.#dropHold(threadId);
     for (const [threadId, hold] of this.#refusals) if (hold.agentId === agentId) this.#endRefusal(threadId, false);
   }
 
@@ -822,7 +834,7 @@ export class ContextCompaction {
     this.#timers.clear();
     this.#deadlines.clear();
     this.#retriedThreads.clear();
-    this.#compacting.clear();
+    for (const threadId of [...this.#compacting.keys()]) this.#dropHold(threadId);
     for (const hold of this.#refusals.values()) clearTimeout(hold.timer);
     this.#refusals.clear();
     this.#budgets.clear();
@@ -859,18 +871,27 @@ export class ContextCompaction {
     agentId: string,
     threadId: string,
     client: AgentClient,
+    hold: CompactionHold,
   ) {
     const compaction = this.#display.get(threadId)?.compaction;
     const compactedTokens = this.#budgets.get(threadId)?.usedTokens ?? null;
-    const next = yield* this.#rotateSession(agentId, client, threadId).pipe(
+    const current = () => this.#compacting.get(threadId) === hold;
+    const claim = () => {
+      if (!current()) return false;
+      this.#clearTimer(threadId);
+      return true;
+    };
+    const next = yield* this.#rotateSession(agentId, client, threadId, claim).pipe(
       Effect.catch((failure) =>
         Effect.sync(() => {
+          if (!current()) return undefined;
           this.#emitError("context_compaction_failed", failure.cause, agentId);
           this.#countFailure(threadId, agentId);
           return undefined;
         }),
       ),
     );
+    if (!current()) return;
     if (next && compaction) {
       const beforeTokens = compaction.beforeTokens ?? compactedTokens ?? undefined;
       const windowTokens = this.#display.get(threadId)?.usage?.windowTokens ?? null;
@@ -942,7 +963,14 @@ export class ContextCompaction {
       budget.phase = "idle";
       budget.compactionTurnId = null;
     }
-    if (this.#compacting.get(threadId)?.agentId === agentId) this.#compacting.delete(threadId);
+    if (this.#compacting.get(threadId)?.agentId === agentId) this.#dropHold(threadId);
+  }
+
+  #dropHold(threadId: string): void {
+    const hold = this.#compacting.get(threadId);
+    if (!hold) return;
+    this.#compacting.delete(threadId);
+    if (hold.settled) Deferred.doneUnsafe(hold.settled, Effect.void);
   }
 
   #clearTimer(threadId: string): void {

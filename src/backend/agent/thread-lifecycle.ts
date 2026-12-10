@@ -620,10 +620,11 @@ export class ThreadLifecycle {
     client: AgentClient,
     publicThreadId: string,
     reason?: "configuration-change" | "missing-session",
+    claim?: () => boolean,
   ) {
     return yield* Effect.acquireUseRelease(
       Effect.sync(() => this.holdRuntimeRefresh(agent.id, this.#conversation.isSideThread(publicThreadId))),
-      () => this.#startProviderThread(agent, client, publicThreadId, reason),
+      () => this.#startProviderThread(agent, client, publicThreadId, reason, claim),
       (release) => Effect.sync(release),
     );
   }, Effect.uninterruptible).bind(this);
@@ -837,6 +838,7 @@ export class ThreadLifecycle {
     client: AgentClient,
     publicThreadId: string,
     reason?: "configuration-change" | "missing-session",
+    claim?: () => boolean,
   ) {
     const givenContext = yield* this.#turnContextKey(owner, client);
     const { agent, mcpServers, toolRuntimes, own, environment, proxy, instructionsFile, params } =
@@ -866,6 +868,7 @@ export class ThreadLifecycle {
     this.#sessionStarts.set(key, count);
     logger.info("Started a provider session.", { provider: client.provider, reason: startReason, count });
     const externalThreadId = response.thread.id;
+    let claimLost = false;
     const prepared = yield* Effect.result(
       Effect.gen({ self: this }, function* () {
         if (client.provider === "codex") {
@@ -889,6 +892,10 @@ export class ThreadLifecycle {
           this.#pendingHandoffs.set(externalThreadId, handoff);
         }
         yield* threadStep(() => {
+          if (claim && !claim()) {
+            claimLost = true;
+            throw new Error("The compaction that started this provider session has ended.");
+          }
           if (publicThreadId === agent.threadId)
             this.#store.bindProviderSession(agent.id, client.provider, externalThreadId);
           else
@@ -903,6 +910,7 @@ export class ThreadLifecycle {
       }),
     );
     if (Result.isFailure(prepared)) {
+      if (claimLost) yield* this.#releaseProviderSession(externalThreadId, client);
       const cleanup = yield* Effect.result(this.deleteProviderSessionFiles(externalThreadId));
       if (Result.isFailure(cleanup))
         return yield* new ThreadOperationFailed({
@@ -919,7 +927,7 @@ export class ThreadLifecycle {
     this.#conversation.ensureSnapshot(agent.id, publicThreadId);
     yield* this.#nameSession(client, externalThreadId, agent, null);
     yield* this.#archiveRetries.retry(client);
-    if (replaced) yield* this.#archiveSession(client, replaced.externalSessionId);
+    if (replaced && !claim) yield* this.#archiveSession(client, replaced.externalSessionId);
     return externalThreadId;
   });
 
@@ -1659,6 +1667,7 @@ export class ThreadLifecycle {
     agentId: string,
     client: AgentClient,
     externalThreadId: string,
+    claim: () => boolean,
   ) {
     const agent = this.#store.list().find((candidate) => candidate.id === agentId);
     if (!agent) return null;
@@ -1668,9 +1677,11 @@ export class ThreadLifecycle {
     if (session?.externalSessionId !== externalThreadId) return null;
     const steps = yield* this.readWorkSteps(session);
     if (steps !== null) yield* this.saveWorkSteps(session, steps);
+    const next = yield* this.startProviderThread(agent, client, publicThreadId, undefined, claim);
     yield* this.#releaseProviderSession(externalThreadId);
-    this.retireProviderSession(agent, externalThreadId);
-    return yield* this.startProviderThread(agent, client, publicThreadId);
+    this.#forgetProviderSession(externalThreadId);
+    yield* this.#archiveSession(client, externalThreadId);
+    return next;
   }, Effect.uninterruptible).bind(this);
 
   retireProviderSession(agent: AgentSummary, externalThreadId: string): void {
@@ -1678,6 +1689,10 @@ export class ThreadLifecycle {
     const session = this.#store.database.activeProviderSession(publicThreadId, agent.provider);
     if (session?.externalSessionId !== externalThreadId) return;
     this.#store.database.deactivateProviderSessions(publicThreadId);
+    this.#forgetProviderSession(externalThreadId);
+  }
+
+  #forgetProviderSession(externalThreadId: string): void {
     this.#hooks.endThreadWork(externalThreadId);
     this.#conversation.unbindThread(externalThreadId);
     this.#conversation.unloadThread(externalThreadId);
