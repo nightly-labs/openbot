@@ -1677,11 +1677,17 @@ export class ThreadLifecycle {
     if (session?.externalSessionId !== externalThreadId) return null;
     const steps = yield* this.readWorkSteps(session);
     if (steps !== null) yield* this.saveWorkSteps(session, steps);
-    const next = yield* this.startProviderThread(agent, client, publicThreadId, undefined, claim);
+    return yield* this.startProviderThread(agent, client, publicThreadId, undefined, claim);
+  }, Effect.uninterruptible).bind(this);
+
+  readonly retireRotatedSession = Effect.fn("ThreadLifecycle.retireRotatedSession")(function* (
+    this: ThreadLifecycle,
+    client: AgentClient,
+    externalThreadId: string,
+  ) {
     yield* this.#releaseProviderSession(externalThreadId);
     this.#forgetProviderSession(externalThreadId);
     yield* this.#archiveSession(client, externalThreadId);
-    return next;
   }, Effect.uninterruptible).bind(this);
 
   retireProviderSession(agent: AgentSummary, externalThreadId: string): void {

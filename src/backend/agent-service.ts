@@ -1434,6 +1434,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       scheduleDrain: (agentId) => this.#drain.scheduleDrain(agentId),
       rotateSession: (agentId, client, threadId, claim) =>
         this.#threads.rotateProviderSession(agentId, client, threadId, claim),
+      retireSession: (client, threadId) => this.#threads.retireRotatedSession(client, threadId),
       loadSession: (agentId, client, threadId) => this.#threads.loadSessionForCompaction(agentId, client, threadId),
       rotatesSession: (agentId, threadId) => this.#threads.rotatesSession(agentId, threadId),
       runningCompactionMode: (agent) =>
@@ -7152,6 +7153,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     yield* Fiber.join(channelStop);
     yield* this.#mcp.close();
     yield* settleLifecycleTasks("finish drain", this.#drain.pendingTasks());
+    yield* settleLifecycleTasks("finish compaction", this.#compaction.pendingWork());
     yield* settleLifecycleTasks("finish image requests", this.#images.pendingOperations());
     yield* this.#images.dispose();
     yield* settleLifecycleTasks("finish attachment commands", this.#attachments.pendingCommands());

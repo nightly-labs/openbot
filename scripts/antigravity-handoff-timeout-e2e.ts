@@ -63,6 +63,10 @@ function handle(message) {
   if (message.method === "initialize")
     return write({ id: message.id, result: { protocolVersion: 1, authMethods: [], agentCapabilities: { loadSession: true, promptCapabilities: { image: true }, sessionCapabilities: { resume: {} } } } });
   if (message.method === "session/new") {
+    if (prompted() && control().failNewSession) {
+      log({ event: "new-session-refused" });
+      return write({ id: message.id, error: { code: -32603, message: "session/new failed" } });
+    }
     if (prompted() && control().hangNewSession) {
       held = message.id;
       log({ event: "new-session-held" });
@@ -265,6 +269,17 @@ try {
   assert.equal(compacted.sessionId, replacement, "The message after a finished handoff runs on the new session.");
   assert.equal(compacted.history, true, "The new session gets the conversation so far.");
   report.steps.push({ label: "finished handoff", detail: { first, replacement } });
+
+  writeFileSync(controlPath, JSON.stringify({ used: 90000, failNewSession: true }));
+  const filled = await send(agent.id, "The chat fills again.");
+  assert.equal(filled.sessionId, replacement, "The message that fills the chat runs on the current session.");
+  await waitFor("the provider to refuse the new session", () =>
+    entries().some((entry) => entry.event === "new-session-refused"),
+  );
+  const refused = await send(agent.id, "Still here?");
+  assert.equal(refused.status, "completed", "The message after a refused handoff runs.");
+  assert.equal(refused.sessionId, replacement, "A refused handoff keeps the current session.");
+  assert.equal(active(), replacement, "A refused handoff does not retire the current session.");
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

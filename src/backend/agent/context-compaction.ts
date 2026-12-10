@@ -111,6 +111,7 @@ export interface ContextCompactionOptions {
     threadId: string,
     claim: () => boolean,
   ): Effect.Effect<string | null, ThreadOperationFailed>;
+  retireSession(client: AgentClient, threadId: string): Effect.Effect<void>;
   loadSession(agentId: string, client: AgentClient, threadId: string): Effect.Effect<boolean, ThreadOperationFailed>;
   rotatesSession(agentId: string, threadId: string): boolean;
   runningCompactionMode?(agent: AgentSummary): AgentClient["contextCompaction"];
@@ -158,6 +159,7 @@ export class ContextCompaction {
   readonly #emitError: (code: string, error: unknown, agentId?: string, context?: FailureContext) => void;
   readonly #scheduleDrain: (agentId: string) => void;
   readonly #rotateSession: ContextCompactionOptions["rotateSession"];
+  readonly #retireSession: ContextCompactionOptions["retireSession"];
   readonly #loadSession: ContextCompactionOptions["loadSession"];
   readonly #rotatesSession: ContextCompactionOptions["rotatesSession"];
   readonly #compactionMode: (agent: AgentSummary) => AgentClient["contextCompaction"];
@@ -184,6 +186,7 @@ export class ContextCompaction {
   readonly #deadlines = new Map<string, number>();
   readonly #retriedThreads = new Set<string>();
   readonly #reasons = new Map<string, AgentContextCompactionReason>();
+  readonly #work = new Set<Deferred.Deferred<void>>();
   readonly #cacheExpiry: CacheExpiryCompaction;
   #usageTimer: NodeJS.Timeout | null = null;
 
@@ -201,6 +204,7 @@ export class ContextCompaction {
     this.#emitError = options.emitError;
     this.#scheduleDrain = options.scheduleDrain;
     this.#rotateSession = options.rotateSession;
+    this.#retireSession = options.retireSession;
     this.#loadSession = options.loadSession;
     this.#rotatesSession = options.rotatesSession;
     this.#compactionMode = options.runningCompactionMode ?? (() => undefined);
@@ -693,12 +697,25 @@ export class ContextCompaction {
   });
 
   readonly #untilSettled = Effect.fn("ContextCompaction.untilSettled")(function* (
+    this: ContextCompaction,
     settled: Deferred.Deferred<void>,
     work: Effect.Effect<void>,
   ) {
-    yield* Effect.forkDetach(work.pipe(Effect.ensuring(Deferred.succeed(settled, undefined))));
+    const finished = yield* Deferred.make<void>();
+    this.#work.add(finished);
+    yield* Effect.forkDetach(
+      work.pipe(
+        Effect.ensuring(Deferred.succeed(settled, undefined)),
+        Effect.ensuring(Deferred.succeed(finished, undefined)),
+        Effect.ensuring(Effect.sync(() => this.#work.delete(finished))),
+      ),
+    );
     yield* Deferred.await(settled);
   });
+
+  pendingWork(): Effect.Effect<void>[] {
+    return [...this.#work].map(Deferred.await);
+  }
 
   #replayUsageWhileCompacting(threadId: string): void {
     const usage = this.#usageWhileCompacting.get(threadId);
@@ -876,8 +893,10 @@ export class ContextCompaction {
     const compaction = this.#display.get(threadId)?.compaction;
     const compactedTokens = this.#budgets.get(threadId)?.usedTokens ?? null;
     const current = () => this.#compacting.get(threadId) === hold;
+    let claimed = false;
     const claim = () => {
       if (!current()) return false;
+      claimed = true;
       this.#clearTimer(threadId);
       return true;
     };
@@ -891,7 +910,7 @@ export class ContextCompaction {
         }),
       ),
     );
-    if (!current()) return;
+    if (!claimed && !current()) return;
     if (next && compaction) {
       const beforeTokens = compaction.beforeTokens ?? compactedTokens ?? undefined;
       const windowTokens = this.#display.get(threadId)?.usage?.windowTokens ?? null;
@@ -918,9 +937,10 @@ export class ContextCompaction {
       budget.lastCompactedTokens = budget.usedTokens;
       this.observeCompaction(threadId, "failed");
     }
-    this.#release(agentId, threadId);
+    if (current()) this.#release(agentId, threadId);
     this.#emitChanged();
     this.#scheduleDrain(agentId);
+    if (claimed) yield* this.#retireSession(client, threadId);
   });
 
   #armDeadline(agentId: string, threadId: string, client: AgentClient, ms: number): void {
