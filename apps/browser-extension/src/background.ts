@@ -283,13 +283,26 @@ chrome.runtime.onUpdateAvailable.addListener(
   (details) => void installUpdateWhenIdle(details.version).catch(() => undefined),
 );
 chrome.runtime.onStartup.addListener(() => void flushOutbox(true));
+async function loadPageScriptsInOpenTabs(): Promise<void> {
+  for (const script of chrome.runtime.getManifest().content_scripts ?? []) {
+    for (const tab of await chrome.tabs.query({ url: script.matches }).catch(() => [])) {
+      if (tab.id === undefined || tab.discarded) continue;
+      const target = { tabId: tab.id };
+      if (script.css?.length) await chrome.scripting.insertCSS({ target, files: script.css }).catch(() => undefined);
+      if (script.js?.length) await chrome.scripting.executeScript({ target, files: script.js }).catch(() => undefined);
+    }
+  }
+}
+
 chrome.runtime.onInstalled.addListener((details) => {
   void flushOutbox(true);
-  if (details.reason === "install" || details.reason === "update")
+  if (details.reason === "install" || details.reason === "update") {
+    void loadPageScriptsInOpenTabs();
     void track("extension_installed", {
       reason: details.reason,
       ...(details.previousVersion ? { from_version: details.previousVersion } : {}),
     });
+  }
 });
 void flushOutbox();
 chrome.notifications.onClicked.addListener((id) => {

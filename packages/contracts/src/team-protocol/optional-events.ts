@@ -16,6 +16,7 @@ import { type BrowserUserControlEvent, browserUserControlEvent } from "./browser
 import { type ChannelEvent, channelEvent } from "./channels-v1";
 import { type ChatColorsEvent, chatColorsEvent } from "./chat-colors-v1";
 import { type ClientBrowserCommandEvent, clientBrowserCommandEvent } from "./client-browser-v1";
+import { withAgentTaskDeltaItemType } from "./conversation-delta-item-type-v1";
 import { type CrmEvent, crmEvent } from "./crm-v1";
 import { type DashboardEvent, dashboardEvent } from "./dashboard-v1";
 import {
@@ -51,6 +52,7 @@ import { type SidebarFoldersEvent, sidebarFoldersEvent } from "./sidebar-folders
 import { type SidebarPinsEvent, sidebarPinsEvent } from "./sidebar-pins-v1";
 import { type SkillsEvent, skillsEvent } from "./skills-events-v1";
 import { type UsageCreditsEvent, usageCreditsEvent } from "./usage-credits-v1";
+import { type UsageLimitReachedEvent, usageLimitReachedEvent } from "./usage-limit-event-v1";
 import { type UserAnswerTurnCompletedEvent, userAnswerTurnEvent, userAnswerTurnToCurrent } from "./user-answer-turn-v1";
 import { type VaultEvent, vaultEvent } from "./vault-v1";
 import { type WorkflowFoldersEvent, workflowFoldersEvent } from "./workflow-folders-v1";
@@ -86,6 +88,7 @@ export type OptionalTeamEvent =
   | MachineAlertEvent
   | MessagePinsEvent
   | ModelSwitchErrorEvent
+  | UsageLimitReachedEvent
   | OpenBotCreditsEvent
   | ProviderAccountsEvent
   | SidebarPinsEvent
@@ -109,6 +112,7 @@ export type OptionalTeamEvent =
 export interface OptionalTeamEventOptions {
   agentTaskUiBlocks?: boolean;
   promptMultiSelect?: boolean;
+  deltaItemType?: boolean;
 }
 
 export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOptions): OptionalTeamEvent | null {
@@ -140,6 +144,7 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     machineAlertEvent(value) ??
     messagePinsEvent(value) ??
     modelSwitchErrorEvent(value) ??
+    usageLimitReachedEvent(value) ??
     openBotCreditsEvent(value) ??
     providerAccountsEvent(value) ??
     sidebarPinsEvent(value) ??
@@ -161,7 +166,11 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     emailSyncEvent(value) ??
     emailTemplatesEvent(value);
   const withBlocks = event && options?.agentTaskUiBlocks ? withAgentTaskEventUiBlocks(event, value) : event;
-  return withBlocks && options?.promptMultiSelect ? withAgentTaskEventPromptMultiSelect(withBlocks, value) : withBlocks;
+  const withMultiSelect =
+    withBlocks && options?.promptMultiSelect ? withAgentTaskEventPromptMultiSelect(withBlocks, value) : withBlocks;
+  return withMultiSelect && options?.deltaItemType
+    ? withAgentTaskDeltaItemType(withMultiSelect, value)
+    : withMultiSelect;
 }
 
 export function optionalTeamEventToCurrent(event: OptionalTeamEvent) {

@@ -258,6 +258,7 @@ export interface WfnBoard {
   endScheduleEdit: () => void;
   rotateWebhookSecret?: ((id: string) => Promise<string>) | undefined;
   runStep: (id: string) => void;
+  waitsForEarlier: (id: string) => boolean;
   stopStep?: ((id: string) => void) | undefined;
   running: () => boolean;
   toolbarBelow: (id: string, bar: { width: number; height: number }) => boolean;
@@ -273,6 +274,7 @@ export interface WfnBoard {
   stretch: (id: string) => WfnStretch;
   resetSize?: ((id: string) => void) | undefined;
   results: (id: string) => readonly WfnResult[];
+  listsResults: (id: string) => boolean;
   pending: (id: string) => readonly WfnPending[];
   creditsShort: (id: string) => boolean;
   markCreditsShort: (id: string, short: boolean) => void;
@@ -333,6 +335,7 @@ export interface BoardOptions {
   endScheduleEdit?: () => void;
   rotateWebhookSecret?: ((id: string) => Promise<string>) | undefined;
   runStep?: (id: string) => void;
+  waitsForEarlier?: (id: string) => boolean;
   stopStep?: (id: string) => void;
   running?: () => boolean;
   toolbarBelow?: (id: string, bar: { width: number; height: number }) => boolean;
@@ -346,6 +349,7 @@ export interface BoardOptions {
   focus?: () => string | null;
   results?: Record<string, readonly WfnResult[]> | undefined;
   resultsOf?: (id: string) => readonly WfnResult[];
+  listsResults?: (id: string) => boolean;
   pendingOf?: (id: string) => readonly WfnPending[];
   fields?: Record<string, WfnFields> | undefined;
   features?: () => WorkflowFeatures | undefined;
@@ -487,7 +491,8 @@ const NO_ANSWER_PROBLEMS: readonly WorkflowAnswerProblem[] = [];
 
 const NO_PENDING: readonly WfnPending[] = [];
 
-export const showsStrip = (board: WfnBoard, id: string) => board.results(id).length + board.pending(id).length > 1;
+export const showsStrip = (board: WfnBoard, id: string) =>
+  board.listsResults(id) && board.results(id).length + board.pending(id).length > 1;
 
 export const makingTake = (board: WfnBoard, id: string): WfnPending | undefined => {
   const takes = board.pending(id);
@@ -1030,6 +1035,7 @@ export function createBoard(options: BoardOptions) {
       unpick(id);
       options.runStep?.(id);
     },
+    waitsForEarlier: (id) => options.waitsForEarlier?.(id) ?? false,
     stopStep: options.stopStep,
     running: () => options.running?.() ?? false,
     toolbarBelow: (id, bar) => options.toolbarBelow?.(id, bar) ?? false,
@@ -1045,6 +1051,7 @@ export function createBoard(options: BoardOptions) {
     stretch: (id) => options.stretch?.(id) ?? "x",
     resetSize: options.resetSize,
     results: (id) => resultsOf(id),
+    listsResults: (id) => options.listsResults?.(id) ?? true,
     pending: (id) => options.pendingOf?.(id) ?? NO_PENDING,
     creditsShort: (id) => creditsShort().has(id),
     markCreditsShort,

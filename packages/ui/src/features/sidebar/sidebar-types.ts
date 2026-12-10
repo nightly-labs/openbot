@@ -158,7 +158,7 @@ export type SidebarAgentState =
   | { kind: "waiting"; reason: SidebarWaitReason; detail: string | null }
   | { kind: "working" }
   | { kind: "responded" }
-  | { kind: "unread"; count: number }
+  | { kind: "unread"; count: number; inThreads?: true }
   | { kind: "routine"; phase: SidebarRoutinePhase; count: number }
   | { kind: "limited"; resetsAt: number | null };
 

@@ -23,6 +23,7 @@ interface GeneralStoreProps {
   providerHostName?: string | undefined;
   offProviders?: readonly AgentProviderId[] | undefined;
   providerUsers?: Partial<Record<AgentProviderId, readonly string[]>> | undefined;
+  providerEndpointWaits?: Partial<Record<AgentProviderId, readonly string[]>> | undefined;
   providerAccountUsers?: Partial<Record<AgentProviderId, Readonly<Record<string, readonly string[]>>>> | undefined;
 }
 
@@ -78,6 +79,7 @@ export function createSettingsGeneralStore(props: GeneralStoreProps) {
         connectionState: agent?.connectionState,
         signInPending: agent?.signInPending,
         restartPending: agent?.restartPending,
+        endpointsWaitFor: agent?.endpointsWaitFor ? (props.providerEndpointWaits?.[provider] ?? []) : undefined,
         checkError: agent?.checkError,
         lastError: agent?.lastError,
         diagnostics: agent ? providerDiagnosticsText(agent) : undefined,
@@ -103,6 +105,18 @@ export function createSettingsGeneralStore(props: GeneralStoreProps) {
   );
 
   return { providerOptions };
+}
+
+export function endpointWaitAgentNames(
+  status: AgentStatus,
+  agents: readonly { id: string; name: string }[],
+): Partial<Record<AgentProviderId, readonly string[]>> {
+  return Object.fromEntries(
+    (status.providers ?? []).flatMap((row) => {
+      const waitFor = row.endpointsWaitFor;
+      return waitFor ? [[row.id, agents.filter((agent) => waitFor.includes(agent.id)).map((agent) => agent.name)]] : [];
+    }),
+  );
 }
 
 export type SettingsGeneralStore = ReturnType<typeof createSettingsGeneralStore>;

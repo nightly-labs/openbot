@@ -46,6 +46,7 @@ import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { useNotificationRules } from "@/features/settings/model/notification-rules";
 import { useMobileWorkspace, useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileServer } from "@/features/workspace/model/workspace-types";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { currentText, useText } from "@/shared/lib/text";
 
@@ -187,7 +188,6 @@ export function NotificationExceptionEditor({
       await updateAgent({ agentId, notifications: true }, serverId);
       void haptics.notification("success");
     } catch (cause) {
-      void haptics.notification("error");
       const current = currentText();
       showFailureAlert(
         cause,
@@ -374,17 +374,10 @@ function EditorStatus({
     );
   if (loaded || !failed) return null;
   return (
-    <SettingsSection>
-      <SettingsRow>
-        <Typography.Paragraph className="text-danger-text">
-          {t("mobile.settings.notificationRules.loadFailed", { server: server.name })}
-        </Typography.Paragraph>
-      </SettingsRow>
-      <SettingsRow disclosure={false} disabled={retrying} onPress={onRetry}>
-        <Typography.Paragraph className="text-accent">
-          {t("mobile.settings.notificationRules.retry")}
-        </Typography.Paragraph>
-      </SettingsRow>
-    </SettingsSection>
+    <RetryLine
+      message={t("mobile.settings.notificationRules.loadFailed", { server: server.name })}
+      retrying={retrying}
+      onRetry={onRetry}
+    />
   );
 }

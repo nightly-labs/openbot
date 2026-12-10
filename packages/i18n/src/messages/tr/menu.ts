@@ -9,6 +9,7 @@ export const messages = {
   "menu.zoomIn": "Yakınlaştır",
   "menu.zoomOut": "Uzaklaştır",
   "menu.closeDeveloperTools": "Geliştirici araçlarını kapat",
+  "menu.copyEmailAddress": "E-posta Adresini Kopyala",
   "menu.copyLink": "Bağlantıyı Kopyala",
   "menu.copyImage": "Görüntüyü Kopyala",
   "menu.quit": "OpenBot'tan çık",

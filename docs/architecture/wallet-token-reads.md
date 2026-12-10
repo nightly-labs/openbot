@@ -1,7 +1,7 @@
 # Server wallet cache and token owner reads
 
-Two modes of the account Worker cut main D1 reads. Production, `env.preview` and `env.test` use
-`off`. With `off`, the queries are the same as before.
+Two modes of the account Worker cut main D1 reads. Production uses `on` for both from 2026-12-06,
+and `env.preview` and `env.test` use `off`. With `off`, the queries are the same as before.
 
 Code: `apps/auth-api/src/server/server-wallet-cache.ts`, `token-owner-reads.ts`, `credit-service.ts`,
 `credit-grants.ts`, `credit-media-service.ts` and `remote-control-plane.ts`.

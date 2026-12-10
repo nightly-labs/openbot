@@ -1,4 +1,9 @@
-import type { ConversationMessage, ConversationPlan, ConversationTraceStep } from "@openbot/contracts/ipc";
+import {
+  type ConversationMessage,
+  type ConversationPlan,
+  type ConversationTraceStep,
+  isRoutineFields,
+} from "@openbot/contracts/ipc";
 import { Schema } from "effect";
 import { ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
 
@@ -20,6 +25,7 @@ const MISSING_CHARACTERS = 600;
 const EARLIER_ANSWERS = 3;
 const EARLIER_ANSWER_CHARACTERS = 2_000;
 const COMPLETED_FORMS = 10;
+const SHOWN_FILES = 20;
 
 export const FinishCheckResult = Schema.Struct({
   verdict: Schema.Literals(["done", "continue", "user", "blocked", "waiting"]),
@@ -51,8 +57,68 @@ export interface FinishCheckInput {
   earlierAnswers?: readonly string[];
   earlierGaps?: readonly string[];
   completedForms?: readonly string[];
+  shownFiles?: readonly string[];
   continuations: number;
   awaitsTeammate?: boolean;
+  clock?: FinishCheckClock;
+}
+
+interface FinishCheckClock {
+  now: string;
+  requestedAt: string;
+  timezone: string;
+  userTimezone: boolean;
+}
+
+const ROUTINE_CHANGE_TOOL = /(?:^|[._])(?:create_routine|update_routine)$/;
+
+function localTime(iso: string, timeZone: string): string | null {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      weekday: "long",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZoneName: "longOffset",
+    }).formatToParts(date);
+    const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((one) => one.type === type)?.value ?? "";
+    return `${part("weekday")}, ${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")} (${part("timeZoneName")})`;
+  } catch {
+    return null;
+  }
+}
+
+function clockLines(clock: FinishCheckClock | undefined): string[] {
+  if (!clock) return [];
+  const requestedAt = localTime(clock.requestedAt, clock.timezone);
+  const now = localTime(clock.now, clock.timezone);
+  if (requestedAt === null || now === null) return [];
+  return [
+    "",
+    `${clock.userTimezone ? "Time zone of the user" : "The user's time zone is not known. Time zone of the computer that runs OpenBot"}: ${clock.timezone}. The request was sent on ${requestedAt}. It is now ${now}. Read times such as today, tomorrow, or in 2 hours in the request from the time it was sent.`,
+  ];
+}
+
+const ACTIVE_ROUTINE = "active routine:";
+
+export function routineResultSummary(tool: string | null, result: string): string | null {
+  if (!tool || !ROUTINE_CHANGE_TOOL.test(tool)) return null;
+  let routine: unknown;
+  try {
+    routine = JSON.parse(result);
+  } catch {
+    return null;
+  }
+  if (!isRoutineFields(routine)) return null;
+  const { schedule, nextRunAt } = routine.trigger;
+  const nextRun = localTime(nextRunAt, routine.timezone) ?? nextRunAt;
+  return `${routine.active ? ACTIVE_ROUTINE : "paused routine:"} schedule ${JSON.stringify(schedule)}, next run ${nextRun} in ${routine.timezone}, name "${oneLine(routine.name)}", task: ${oneLine(routine.instruction)}`;
 }
 
 const clip = (text: string, limit: number) =>
@@ -114,18 +180,30 @@ export function completedFormLine(message: Pick<ConversationMessage, "questionPr
   );
   const secret = answered.some((question) => question.isSecret);
   if (answered.length === 0 || (block?.apiKey && !secret)) return null;
-  const status = block?.apiKey || block?.vault ? "saved" : block?.location ? "shared" : "answered";
+  const status = block?.health
+    ? block.health.action === "read"
+      ? "shared"
+      : block.state.outcome
+        ? "saved"
+        : "not saved"
+    : block?.apiKey || block?.vault
+      ? "saved"
+      : block?.location
+        ? "shared"
+        : "answered";
   const kind = block?.apiKey
     ? "API key form"
     : block?.vault
       ? "Vault form"
       : block?.location
         ? "location form"
-        : !block
-          ? "question"
-          : secret
-            ? "secure form"
-            : "form";
+        : block?.health
+          ? "Apple Health form"
+          : !block
+            ? "question"
+            : secret
+              ? "secure form"
+              : "form";
   const title = block && "title" in block.spec && block.spec.title ? ` "${oneLine(block.spec.title)}"` : "";
   const fields = answered.map((question) => oneLine(question.header)).join(", ");
   return `${status}: ${kind}${title} (${fields})`;
@@ -139,6 +217,28 @@ function completedFormLines(forms: readonly string[]): string[] {
     "<completed-forms>",
     ...forms.slice(-COMPLETED_FORMS).map((form) => `- ${clip(oneLine(form), STEP_CHARACTERS)}`),
     "</completed-forms>",
+  ];
+}
+
+export function shownFileNames(
+  message: Pick<ConversationMessage, "author" | "status" | "attachments" | "imageGeneration" | "videoGeneration">,
+): string[] {
+  if (message.author !== "assistant" || message.status === "failed") return [];
+  const names = (message.attachments ?? []).map((attachment) => attachment.name);
+  if (names.length > 0) return names;
+  if (message.imageGeneration && !message.imageGeneration.error) return ["a generated picture"];
+  if (message.videoGeneration && !message.videoGeneration.error) return ["a generated video"];
+  return [];
+}
+
+function shownFileLines(files: readonly string[]): string[] {
+  if (files.length === 0) return [];
+  return [
+    "",
+    "Files that OpenBot already showed to the user in the chat for this request, with the agent's answers:",
+    "<shown-files>",
+    ...files.slice(-SHOWN_FILES).map((file) => `- ${clip(oneLine(file).replace(/[<>]/g, ""), STEP_CHARACTERS)}`),
+    "</shown-files>",
   ];
 }
 
@@ -159,6 +259,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
   const plan = input.plan?.steps.map((step) => `- [${step.status}] ${oneLine(step.text)}`) ?? [];
   const earlier = earlierTurnLines(input.earlierAnswers ?? [], input.earlierGaps ?? []);
   const forms = completedFormLines(input.completedForms ?? []);
+  const files = shownFileLines(input.shownFiles ?? []);
   const answer = answerPart(input.answer.trim(), ANSWER_CHARACTERS);
   const partShown = answer.includes(MIDDLE_LEFT_OUT) || earlier.some((line) => line.includes(MIDDLE_LEFT_OUT));
   const resultsShortened = shownTools.some(
@@ -168,6 +269,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     (message) => message.author === ROUTINE_RUN_AUTHOR,
   );
   const routineToolUsed = tools.some((step) => step.tool?.includes("routine"));
+  const routineChanged = tools.some((step) => !step.failed && step.result?.startsWith(ACTIVE_ROUTINE));
   return [
     `${FINISH_CHECK_MARKER}. You check whether an AI agent finished the user's request. You do not do the work, and you do not talk to the user. Answer with one JSON object only.`,
     "",
@@ -211,6 +313,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
       : []),
     ...earlier,
     ...forms,
+    ...files,
     "",
     ...(tools.length === 0
       ? ["The agent used no tools in its last turn."]
@@ -240,6 +343,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
       : []),
     "",
     `The request continued automatically ${input.continuations} times before this turn.`,
+    ...clockLines(input.clock),
     ...(input.awaitsTeammate
       ? [
           "",
@@ -258,6 +362,11 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
         ]
       : []),
     'When the request names a number of items or asks for all or each of a list, compare that number with the items that the agent finished. Fewer is "continue". When the agent stops after a part, such as a batch, and asks whether to go on with work that the request already asked for, choose "continue", not "user".',
+    ...(routineChanged
+      ? [
+          `When the request asks for work at a later time or on a repeat, such as a reminder, a check at a time, or a daily task, a tool step whose result starts with "${ACTIVE_ROUTINE}" does that work: OpenBot runs the routine at its time. That part of the request is done. Do not tell the agent to do that work now, to check the routine again, or to move its time by a few minutes. A part of the request that is for now is still checked.`,
+        ]
+      : []),
     ...(input.requestFromUser && (routineRunShown || routineToolUsed)
       ? [
           `The request is from the user, not a routine run. Do not tell the agent to call ${ROUTINE_NO_UPDATE_TOOL} or ${ROUTINE_REPORT_FAILURE_TOOL}: they work only in a routine run.`,
@@ -274,6 +383,11 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
           "A form in <completed-forms> is done. Do not tell the agent to show it again or to ask the user again for the same key, answer, or item, also not in different words, unless a tool step shows that the given value was refused.",
         ]
       : []),
+    ...(files.length > 0
+      ? [
+          "The user already has each file in <shown-files>, also when the answer text does not mention it. Do not tell the agent to attach, send, or show it again, also not in different words. Judge the other parts of the request as usual.",
+        ]
+      : []),
     "",
     `JSON shape: {"verdict":"done"|"continue"|"user"|"blocked"${input.awaitsTeammate ? '|"waiting"' : ""},"missing":"for continue only: what is not done, as at most 3 short instructions to the agent"}`,
   ].join("\n");
@@ -283,4 +397,12 @@ export function finishCheckGap(result: FinishCheckResult): string | null {
   if (result.verdict !== "continue") return null;
   const missing = result.missing?.trim();
   return missing ? clip(missing, MISSING_CHARACTERS) : null;
+}
+
+const ROUTINE_ONLY_TOOL_NAME = new RegExp(
+  `(?<![A-Za-z0-9])(?:${ROUTINE_NO_UPDATE_TOOL}|${ROUTINE_REPORT_FAILURE_TOOL})(?![A-Za-z0-9_])`,
+);
+
+export function namesRoutineOnlyTool(gap: string): boolean {
+  return ROUTINE_ONLY_TOOL_NAME.test(gap);
 }

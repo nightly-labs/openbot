@@ -561,6 +561,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "OpenBot과 함께한 지난 6개월",
   "settings.profile.activity.title": "이 컴퓨터의 활동",
+  "settings.profile.activity.serverTitle": "{server}의 활동",
   "settings.profile.activity.activeDays": {
     other: "지난 1년간 활동한 날 {count}일",
   },
@@ -593,6 +594,47 @@ export const messages = {
   "settings.profile.account.title": "계정",
   "settings.profile.email.title": "이메일",
   "settings.profile.email.description": "OpenBot에 로그인할 때 사용해요.",
+  "settings.profile.deletion.title": "계정 삭제",
+  "settings.profile.deletion.description":
+    "확인 후 {days}일이 지나면 OpenBot이 계정을 삭제해요. 그전까지는 취소할 수 있어요.",
+  "settings.profile.deletion.paidPlans": {
+    other: "{count}개의 요금제를 결제 중이에요. 결제에서 취소하고 결제한 기간이 끝날 때까지 기다려 주세요.",
+  },
+  "settings.profile.deletion.sharedServers": {
+    other:
+      "다른 사람이 사용하는 서버를 {count}개 소유하고 있어요. 다른 사람을 제거하거나 서버를 새 소유자에게 넘겨주세요.",
+  },
+  "settings.profile.deletion.openBilling": "결제 열기",
+  "settings.profile.deletion.action": "계정 삭제",
+  "settings.profile.deletion.scheduledTitle": "삭제 예약됨",
+  "settings.profile.deletion.daysLeft": { other: "{count}일 후" },
+  "settings.profile.deletion.scheduledDescription": "OpenBot이 {date}에 계정을 삭제해요.",
+  "settings.profile.deletion.scheduledBlocked":
+    "그날에도 요금제를 결제 중이거나 다른 사람이 사용하는 서버를 소유하고 있으면 OpenBot이 삭제를 취소해요.",
+  "settings.profile.deletion.cancel": "삭제 취소",
+  "settings.profile.deletion.cancelled": "계정 삭제가 취소됐어요. 계정은 그대로 유지돼요.",
+  "settings.profile.deletion.loadFailed": "계정 삭제 상태를 불러올 수 없어요.",
+  "settings.profile.deletion.scheduleFailed": "계정 삭제를 예약할 수 없어요. 다시 시도해 주세요.",
+  "settings.profile.deletion.scheduleBlocked":
+    "지금은 계정을 삭제할 수 없어요. 요금제를 결제 중이거나 다른 사람이 사용하는 서버를 소유하고 있어요.",
+  "settings.profile.deletion.cancelFailed": "계정 삭제를 취소할 수 없어요. 다시 시도해 주세요.",
+  "settings.profile.deletion.dialog.title": "계정을 삭제할까요?",
+  "settings.profile.deletion.dialog.description":
+    "확인 후 {days}일이 지나면 OpenBot이 계정을 삭제해요. 그전까지는 취소할 수 있어요.",
+  "settings.profile.deletion.dialog.timeline": "진행 과정",
+  "settings.profile.deletion.dialog.today": "오늘",
+  "settings.profile.deletion.dialog.todayDetail": "삭제가 예약돼요. 로그인 상태는 유지되고, 설정에서 취소할 수 있어요.",
+  "settings.profile.deletion.dialog.endDetail": "OpenBot이 계정을 삭제해요. 이날 이후에는 되돌릴 수 없어요.",
+  "settings.profile.deletion.dialog.deleted": "삭제되는 항목",
+  "settings.profile.deletion.dialog.deletedProfile": "프로필, 이름, 사진",
+  "settings.profile.deletion.dialog.deletedSessions": "모든 컴퓨터와 휴대폰의 로그인",
+  "settings.profile.deletion.dialog.deletedServers": "서버와 OpenBot의 연결, 멤버십, 대기 중인 초대",
+  "settings.profile.deletion.dialog.kept": "유지되는 항목",
+  "settings.profile.deletion.dialog.keptLocal":
+    "컴퓨터와 서버에 있는 에이전트, 채팅, 파일. 이 데이터는 그곳을 벗어난 적이 없어요.",
+  "settings.profile.deletion.dialog.keptInvoices": "청구서. 법에 따라 보관해야 해요.",
+  "settings.profile.deletion.dialog.hold": "길게 눌러 계정 삭제",
+  "settings.profile.deletion.dialog.holdHint": "버튼을 2초 동안 누르고 있으세요.",
   "settings.profile.sessions.title": "계정 세션",
   "settings.profile.sessions.description":
     "세션은 로그아웃하거나 연결을 해제할 때까지 로그인 상태로 유지돼요. 연결을 해제하면 이 계정의 활성 원격 연결도 종료돼요.",
@@ -652,9 +694,9 @@ export const messages = {
     "에이전트가 유휴 상태일 때 OpenBot이 다운로드한 업데이트로 다시 시작해요. 서버 멤버의 연결이 잠시 끊겨요.",
   "settings.updates.idleRestart.title": "OpenBot 다시 시작",
   "settings.updates.idleRestart.relaunchDescription":
-    "작업 중인 에이전트가 없을 때 OpenBot이 다시 시작돼요. 새 루틴 실행은 그때까지 기다려요.",
+    "작업 중인 에이전트가 없을 때 OpenBot이 다시 시작돼요. 루틴은 그때까지 계속 실행돼요.",
   "settings.updates.idleRestart.updateDescription":
-    "작업 중인 에이전트가 없을 때 OpenBot이 {target}을(를) 설치해요. 새 루틴 실행은 그때까지 기다려요.",
+    "작업 중인 에이전트가 없을 때 OpenBot이 {target}을(를) 설치해요. 루틴은 그때까지 계속 실행돼요.",
   "settings.updates.idleRestart.relaunch": "유휴 상태일 때 다시 시작",
   "settings.updates.idleRestart.update": "유휴 상태일 때 설치",
   "settings.updates.allowRemote.title": "서버 멤버의 업데이트 허용",
@@ -762,8 +804,8 @@ export const messages = {
   "settings.voice.language.section": "언어",
   "settings.voice.language.description": "말하는 언어예요. 자동을 선택하면 녹음에서 언어를 찾아내요.",
   "settings.voice.language.modelLanguages": "말하는 언어예요. 이 모델은 이 언어들만 알고, 언어를 스스로 찾지 않아요.",
-  "settings.voice.language.modelDetects":
-    "Parakeet는 말하는 언어를 스스로 찾아내요. 언어를 지정하려면 Whisper, Cohere 또는 ElevenLabs를 사용해 주세요.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet는 말하는 언어를 스스로 찾아내요. 다른 언어로 적힌다면 여기에서 언어를 선택해 주세요. 그러면 받아쓰기는 Whisper large-v3 turbo({size})를 사용하고, 텍스트는 멈춘 뒤에만 나타나요.",
   "settings.voice.language.englishOnly":
     "Bark는 영어만 인식해요. 언어를 지정하려면 Whisper, Cohere 또는 ElevenLabs를 사용해 주세요.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -801,6 +843,8 @@ export const messages = {
     "모든 에이전트와의 음성 대화는 서버의 Codex 로그인으로 OpenAI 라이브 음성을 사용해요. 음성, 요청, 에이전트의 답변은 OpenAI로 전송돼요.",
   "settings.voice.speech.speed.title": "속도",
   "settings.voice.speech.voice.title": "음성",
+  "settings.voice.speech.voice.description":
+    "다음 음성 대화부터 적용됩니다. 자기 음성이 있는 에이전트는 그 음성을 유지합니다.",
   "settings.voice.speech.voice.female": "여성 음성 {number}",
   "settings.voice.speech.voice.male": "남성 음성 {number}",
   "settings.voice.speech.voice.listen": "듣기",
@@ -1000,6 +1044,8 @@ export const messages = {
   "settings.transfer.copy.new": "새로 추가",
   "settings.transfer.copy.notCopied":
     "에이전트의 채널, 루틴 흐름, 워크플로, 공유 폴더도 복사돼요. API 키, 로그인, 커넥터, 채팅 기록은 복사되지 않아요. 다른 서버에서 다시 설정하세요.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "에이전트의 채널, 루틴 흐름, 워크플로도 복사돼요. API 키, 로그인, 커넥터, 채팅 기록은 복사되지 않아요. 다른 서버에서 다시 설정하세요.",
   "settings.transfer.copy.submit": { other: "에이전트 {count}개 복사" },
   "settings.transfer.copy.duplicatesTitle": "중복된 에이전트를 복사할까요?",
   "settings.transfer.copy.duplicatesDescription":

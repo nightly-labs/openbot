@@ -372,6 +372,10 @@ export const messages = {
   "server.settings.experimentalEmail": "דואר",
   "server.settings.experimentalEmailDescription":
     "הצג את דף הדואר לכל החברים, ובדוק אם יש דואר חדש בתיבות. כשמכבים אותו, החשבונות נשארים.",
+  "server.settings.experimentalEmailDefault": "תיבת דואר ברירת מחדל",
+  "server.settings.experimentalEmailDefaultDescription":
+    "דף האימייל נפתח בתיבה זו. אפליקציות מגרסה קודמת מציגות רק את התיבה הזו.",
+  "server.settings.experimentalMailboxEmpty": "חבר תיבת דואר תחילה.",
   "server.settings.agentDefaultsTitle": "ברירות מחדל של סוכנים",
   "server.settings.threadsCard": "שרשורים ואזור זמן",
   "server.settings.creditsCard": "קרדיטים",
@@ -471,6 +475,7 @@ export const messages = {
   "server.settings.signalHomePlaceSydney": "סידני",
   "server.settings.signalHomePlaceSingapore": "סינגפור",
   "server.settings.signalHomePlaceTokyo": "טוקיו",
+  "server.settings.signalHomePlaceSaoPaulo": "סאו פאולו",
   "server.settings.voiceModel.section": "זיהוי דיבור",
   "server.settings.voiceModel.description":
     "הסוכנים בשרת הזה משתמשים במודל הזה כדי לתמלל את הקול של סרטונים שאין להם כתוביות.",
@@ -861,6 +866,16 @@ export const messages = {
     "טבעי: הסוכנים שולחים עדכונים קצרים בזמן העבודה, והצ'אט מציג אותם. קלאסי: הסוכנים עונים פעם אחת, כשהם מסיימים.",
   "server.settings.responseStyleNatural": "טבעי",
   "server.settings.responseStyleClassic": "קלאסי",
+  "server.settings.customBehavior": "התנהגות מותאמת",
+  "server.settings.customBehaviorDescription":
+    "ספרו לכל סוכן עליכם ואיך להתנהג. הסוכנים משתמשים בטקסטים האלה גם בצ׳אטים של כל חבר בשרת הזה.",
+  "server.settings.aboutUser": "עליי",
+  "server.settings.aboutUserResize": "שינוי גודל של עליי",
+  "server.settings.aboutUserPlaceholder": "השם שלך, העבודה שלך ומה שהסוכנים צריכים לדעת עליך.",
+  "server.settings.sharedRules": "כללים לכל סוכן",
+  "server.settings.sharedRulesResize": "שינוי גודל של הכללים",
+  "server.settings.sharedRulesPlaceholder": "לדוגמה: לכתוב באנגלית בריטית. לשאול לפני שליחת אימייל.",
+  "server.settings.sharedInstructionsLoadFailed": "לא ניתן לטעון את עליי ואת הכללים.",
   "server.settings.personalityLoadFailed": "לא ניתן לטעון את אישיות השרת.",
   "server.ownerTransfer.title": "בעלות",
   "server.ownerTransfer.ownerTitle": "השרת הזה בבעלותך",

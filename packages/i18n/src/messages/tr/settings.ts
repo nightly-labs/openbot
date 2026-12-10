@@ -565,6 +565,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "OpenBot ile son altı ayım",
   "settings.profile.activity.title": "Bu bilgisayardaki etkinlik",
+  "settings.profile.activity.serverTitle": "{server} üzerindeki etkinlik",
   "settings.profile.activity.activeDays": {
     one: "Son bir yılda {count} etkin gün",
     other: "Son bir yılda {count} etkin gün",
@@ -602,6 +603,52 @@ export const messages = {
   "settings.profile.account.title": "Hesap",
   "settings.profile.email.title": "E-posta",
   "settings.profile.email.description": "OpenBot'ta oturum açmak için kullanılır.",
+  "settings.profile.deletion.title": "Hesabı sil",
+  "settings.profile.deletion.description":
+    "OpenBot, siz onayladıktan {days} gün sonra hesabınızı siler. O zamana kadar iptal edebilirsiniz.",
+  "settings.profile.deletion.paidPlans": {
+    one: "{count} plan için ödeme yapıyorsunuz. Bunu Faturalandırma'da iptal edin ve ödenmiş sürenin bitmesini bekleyin.",
+    other:
+      "{count} plan için ödeme yapıyorsunuz. Bunları Faturalandırma'da iptal edin ve ödenmiş sürelerin bitmesini bekleyin.",
+  },
+  "settings.profile.deletion.sharedServers": {
+    one: "Başka kişilerin kullandığı {count} sunucunun sahibisiniz. Diğer kişileri çıkarın veya sunucuyu yeni bir sahibe devredin.",
+    other:
+      "Başka kişilerin kullandığı {count} sunucunun sahibisiniz. Diğer kişileri çıkarın veya sunucuları yeni sahiplere devredin.",
+  },
+  "settings.profile.deletion.openBilling": "Faturalandırma'yı aç",
+  "settings.profile.deletion.action": "Hesabı sil",
+  "settings.profile.deletion.scheduledTitle": "Silme planlandı",
+  "settings.profile.deletion.daysLeft": { one: "{count} gün içinde", other: "{count} gün içinde" },
+  "settings.profile.deletion.scheduledDescription": "OpenBot hesabınızı {date} tarihinde siler.",
+  "settings.profile.deletion.scheduledBlocked":
+    "O tarihte hâlâ bir plan için ödeme yapıyorsanız veya başka kişilerin kullandığı bir sunucunun sahibiyseniz OpenBot silme işlemini iptal eder.",
+  "settings.profile.deletion.cancel": "Silmeyi iptal et",
+  "settings.profile.deletion.cancelled": "Hesap silme işlemi iptal edildi. Hesabınız kalıyor.",
+  "settings.profile.deletion.loadFailed": "Hesap silme durumu yüklenemedi.",
+  "settings.profile.deletion.scheduleFailed": "Hesap silme işlemi planlanamadı. Lütfen tekrar deneyin.",
+  "settings.profile.deletion.scheduleBlocked":
+    "Hesabı şu anda silemezsiniz. Bir plan için ödeme yapıyorsunuz veya başka kişilerin kullandığı bir sunucunun sahibisiniz.",
+  "settings.profile.deletion.cancelFailed": "Hesap silme işlemi iptal edilemedi. Lütfen tekrar deneyin.",
+  "settings.profile.deletion.dialog.title": "Hesabınız silinsin mi?",
+  "settings.profile.deletion.dialog.description":
+    "OpenBot, siz onayladıktan {days} gün sonra hesabınızı siler. O zamana kadar iptal edebilirsiniz.",
+  "settings.profile.deletion.dialog.timeline": "Neler olur",
+  "settings.profile.deletion.dialog.today": "Bugün",
+  "settings.profile.deletion.dialog.todayDetail":
+    "Silme işlemi planlanır. Oturumunuz açık kalır ve Ayarlar'da iptal edebilirsiniz.",
+  "settings.profile.deletion.dialog.endDetail": "OpenBot hesabı siler. Bu tarihten sonra hesabı geri alamazsınız.",
+  "settings.profile.deletion.dialog.deleted": "Silinenler",
+  "settings.profile.deletion.dialog.deletedProfile": "Profiliniz, adınız ve resminiz",
+  "settings.profile.deletion.dialog.deletedSessions": "Tüm bilgisayar ve telefonlardaki oturumlarınız",
+  "settings.profile.deletion.dialog.deletedServers":
+    "Sunucularınızın OpenBot bağlantısı, üyelikleriniz ve açık davetleriniz",
+  "settings.profile.deletion.dialog.kept": "Kalanlar",
+  "settings.profile.deletion.dialog.keptLocal":
+    "Bilgisayarlarınızdaki ve sunucularınızdaki ajanlar, sohbetler ve dosyalar. Bunlar oradan hiç ayrılmadı.",
+  "settings.profile.deletion.dialog.keptInvoices": "Faturalar, çünkü yasa bunları gerektirir.",
+  "settings.profile.deletion.dialog.hold": "Hesabı silmek için basılı tutun",
+  "settings.profile.deletion.dialog.holdHint": "Düğmeyi 2 saniye basılı tutun.",
   "settings.profile.sessions.title": "Hesap oturumları",
   "settings.profile.sessions.description":
     "Oturumlar siz oturumu kapatana veya bağlantılarını kesene kadar açık kalır. Bağlantıyı kesmek bu hesabın etkin uzak bağlantılarını da sonlandırır.",
@@ -660,9 +707,9 @@ export const messages = {
     "Ajanlar boştayken OpenBot yeniden başlar ve indirilen güncellemeyi yükler. Sunucularınızın üyelerinin bağlantısı kısa bir süre kesilir.",
   "settings.updates.idleRestart.title": "OpenBot'u yeniden başlat",
   "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot hiçbir ajan çalışmadığında yeniden başlatılır. Yeni rutin çalıştırmaları o zamana kadar bekler.",
+    "OpenBot hiçbir ajan çalışmadığında yeniden başlatılır. Rutinler o zamana kadar çalışmaya devam eder.",
   "settings.updates.idleRestart.updateDescription":
-    "OpenBot hiçbir ajan çalışmadığında {target} sürümünü yükler. Yeni rutin çalıştırmaları o zamana kadar bekler.",
+    "OpenBot hiçbir ajan çalışmadığında {target} sürümünü yükler. Rutinler o zamana kadar çalışmaya devam eder.",
   "settings.updates.idleRestart.relaunch": "Boştayken yeniden başlat",
   "settings.updates.idleRestart.update": "Boştayken yükle",
   "settings.updates.allowRemote.title": "Sunucu üyelerinin güncelleme yapmasına izin ver",
@@ -779,8 +826,8 @@ export const messages = {
   "settings.voice.language.description": "Konuştuğunuz dil. Otomatik, dili kayıttan bulur.",
   "settings.voice.language.modelLanguages":
     "Konuştuğunuz dil. Bu model yalnızca bu dilleri bilir ve dili kendisi bulmaz.",
-  "settings.voice.language.modelDetects":
-    "Parakeet konuşulan dili kendisi bulur. Bir dil belirlemek için Whisper, Cohere veya ElevenLabs kullanın.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet konuşulan dili kendisi bulur. Yanlış dilde yazarsa dilinizi buradan seçin. Dikte bundan sonra Whisper large-v3 turbo ({size}) kullanır ve metin yalnızca durduktan sonra görünür.",
   "settings.voice.language.englishOnly":
     "Bark yalnızca İngilizceyi tanır. Bir dil belirlemek için Whisper, Cohere veya ElevenLabs kullanın.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -818,6 +865,8 @@ export const messages = {
     "Herhangi bir ajanla sesli konuşmalar, sunucunun Codex oturumuyla OpenAI canlı sesini kullanır. Sesin, isteklerin ve ajanın yanıtları OpenAI'ye gider.",
   "settings.voice.speech.speed.title": "Hız",
   "settings.voice.speech.voice.title": "Ses",
+  "settings.voice.speech.voice.description":
+    "Bir sonraki sesli konuşmanızda geçerli olur. Kendi sesi olan bir ajan onu korur.",
   "settings.voice.speech.voice.female": "Kadın sesi {number}",
   "settings.voice.speech.voice.male": "Erkek sesi {number}",
   "settings.voice.speech.voice.listen": "Dinle",
@@ -1022,6 +1071,8 @@ export const messages = {
   "settings.transfer.copy.new": "Yeni",
   "settings.transfer.copy.notCopied":
     "Kanalları, rutin akışları, iş akışları ve paylaşılan klasör de kopyalanır. API anahtarları, oturum açma bilgileri, bağlayıcılar ve sohbet geçmişi kopyalanmaz. Bunları diğer sunucuda yeniden kurun.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "Kanalları, rutin akışları ve iş akışları da kopyalanır. API anahtarları, oturum açma bilgileri, bağlayıcılar ve sohbet geçmişi kopyalanmaz. Bunları diğer sunucuda yeniden kurun.",
   "settings.transfer.copy.submit": { one: "{count} ajanı kopyala", other: "{count} ajanı kopyala" },
   "settings.transfer.copy.duplicatesTitle": "Yinelenen ajanlar kopyalansın mı?",
   "settings.transfer.copy.duplicatesDescription":

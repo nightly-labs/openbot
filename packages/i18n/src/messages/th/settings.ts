@@ -541,6 +541,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "หกเดือนล่าสุดของฉันกับ OpenBot",
   "settings.profile.activity.title": "กิจกรรมบนคอมพิวเตอร์นี้",
+  "settings.profile.activity.serverTitle": "กิจกรรมบน {server}",
   "settings.profile.activity.activeDays": { other: "ใช้งาน {count} วันในปีที่ผ่านมา" },
   "settings.profile.activity.empty": "ยังไม่มีกิจกรรม",
   "settings.profile.activity.loading": "กำลังโหลดกิจกรรม…",
@@ -569,6 +570,44 @@ export const messages = {
   "settings.profile.account.title": "บัญชี",
   "settings.profile.email.title": "อีเมล",
   "settings.profile.email.description": "ใช้สำหรับลงชื่อเข้าใช้ OpenBot",
+  "settings.profile.deletion.title": "ลบบัญชี",
+  "settings.profile.deletion.description": "OpenBot จะลบบัญชีของคุณ {days} วันหลังจากที่คุณยืนยัน คุณยกเลิกได้จนถึงตอนนั้น",
+  "settings.profile.deletion.paidPlans": {
+    other: "คุณชำระเงินสำหรับ {count} แพ็กเกจ ยกเลิกแพ็กเกจในการเรียกเก็บเงิน และรอจนกว่าช่วงเวลาที่ชำระแล้วจะสิ้นสุด",
+  },
+  "settings.profile.deletion.sharedServers": {
+    other: "คุณเป็นเจ้าของ {count} เซิร์ฟเวอร์ที่ผู้อื่นใช้งาน นำผู้อื่นออก หรือโอนเซิร์ฟเวอร์ให้เจ้าของใหม่",
+  },
+  "settings.profile.deletion.openBilling": "เปิดการเรียกเก็บเงิน",
+  "settings.profile.deletion.action": "ลบบัญชี",
+  "settings.profile.deletion.scheduledTitle": "กำหนดการลบแล้ว",
+  "settings.profile.deletion.daysLeft": { other: "อีก {count} วัน" },
+  "settings.profile.deletion.scheduledDescription": "OpenBot จะลบบัญชีของคุณในวันที่ {date}",
+  "settings.profile.deletion.scheduledBlocked":
+    "หากในวันนั้นคุณยังชำระเงินสำหรับแพ็กเกจ หรือเป็นเจ้าของเซิร์ฟเวอร์ที่ผู้อื่นใช้งาน OpenBot จะยกเลิกการลบ",
+  "settings.profile.deletion.cancel": "ยกเลิกการลบ",
+  "settings.profile.deletion.cancelled": "ยกเลิกการลบบัญชีแล้ว บัญชีของคุณยังคงอยู่",
+  "settings.profile.deletion.loadFailed": "ไม่สามารถโหลดสถานะการลบบัญชี",
+  "settings.profile.deletion.scheduleFailed": "ไม่สามารถกำหนดการลบบัญชี ลองอีกครั้ง",
+  "settings.profile.deletion.scheduleBlocked": "ยังลบบัญชีไม่ได้ในตอนนี้ คุณชำระเงินสำหรับแพ็กเกจ หรือเป็นเจ้าของเซิร์ฟเวอร์ที่ผู้อื่นใช้งาน",
+  "settings.profile.deletion.cancelFailed": "ไม่สามารถยกเลิกการลบบัญชี ลองอีกครั้ง",
+  "settings.profile.deletion.dialog.title": "ลบบัญชีของคุณใช่ไหม",
+  "settings.profile.deletion.dialog.description": "OpenBot จะลบบัญชีของคุณ {days} วันหลังจากที่คุณยืนยัน ก่อนถึงตอนนั้น คุณยกเลิกได้",
+  "settings.profile.deletion.dialog.timeline": "สิ่งที่จะเกิดขึ้น",
+  "settings.profile.deletion.dialog.today": "วันนี้",
+  "settings.profile.deletion.dialog.todayDetail": "กำหนดการลบแล้ว คุณยังลงชื่อเข้าใช้อยู่ และยกเลิกได้ในการตั้งค่า",
+  "settings.profile.deletion.dialog.endDetail": "OpenBot ลบบัญชี หลังจากวันนี้คุณจะกู้คืนบัญชีไม่ได้",
+  "settings.profile.deletion.dialog.deleted": "ถูกลบ",
+  "settings.profile.deletion.dialog.deletedProfile": "โปรไฟล์ ชื่อ และรูปภาพของคุณ",
+  "settings.profile.deletion.dialog.deletedSessions": "การลงชื่อเข้าใช้ของคุณบนคอมพิวเตอร์และโทรศัพท์ทุกเครื่อง",
+  "settings.profile.deletion.dialog.deletedServers":
+    "การเชื่อมต่อเซิร์ฟเวอร์ของคุณกับ OpenBot การเป็นสมาชิก และคำเชิญที่ยังเปิดอยู่ของคุณ",
+  "settings.profile.deletion.dialog.kept": "เก็บไว้",
+  "settings.profile.deletion.dialog.keptLocal":
+    "เอเจนต์ แชท และไฟล์บนคอมพิวเตอร์และเซิร์ฟเวอร์ของคุณ ข้อมูลเหล่านี้ไม่เคยออกจากเครื่องเหล่านั้น",
+  "settings.profile.deletion.dialog.keptInvoices": "ใบแจ้งหนี้ เพราะกฎหมายกำหนดให้เก็บไว้",
+  "settings.profile.deletion.dialog.hold": "กดค้างเพื่อลบบัญชี",
+  "settings.profile.deletion.dialog.holdHint": "กดปุ่มค้างไว้ 2 วินาที",
   "settings.profile.sessions.title": "เซสชันของบัญชี",
   "settings.profile.sessions.description":
     "เซสชันจะยังลงชื่อเข้าใช้อยู่จนกว่าคุณจะออกจากระบบหรือยกเลิกการเชื่อมต่อ การยกเลิกการเชื่อมต่อจะสิ้นสุดการเชื่อมต่อระยะไกลที่ใช้งานอยู่ของบัญชีนี้ด้วย",
@@ -625,9 +664,9 @@ export const messages = {
     "OpenBot จะรีสตาร์ตเพื่อใช้อัปเดตที่ดาวน์โหลดแล้วเมื่อเอเจนต์ว่าง สมาชิกในเซิร์ฟเวอร์ของคุณจะถูกตัดการเชื่อมต่อชั่วครู่",
   "settings.updates.idleRestart.title": "รีสตาร์ต OpenBot",
   "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot จะรีสตาร์ตเมื่อไม่มีเอเจนต์ทำงาน การเรียกใช้งานประจำใหม่จะรอจนถึงตอนนั้น",
+    "OpenBot จะรีสตาร์ตเมื่อไม่มีเอเจนต์ทำงาน งานประจำยังคงทำงานตามปกติจนถึงตอนนั้น",
   "settings.updates.idleRestart.updateDescription":
-    "OpenBot จะติดตั้ง {target} เมื่อไม่มีเอเจนต์ทำงาน การเรียกใช้งานประจำใหม่จะรอจนถึงตอนนั้น",
+    "OpenBot จะติดตั้ง {target} เมื่อไม่มีเอเจนต์ทำงาน งานประจำยังคงทำงานตามปกติจนถึงตอนนั้น",
   "settings.updates.idleRestart.relaunch": "รีสตาร์ตเมื่อว่าง",
   "settings.updates.idleRestart.update": "ติดตั้งเมื่อว่าง",
   "settings.updates.allowRemote.title": "อนุญาตให้สมาชิกเซิร์ฟเวอร์อัปเดต",
@@ -734,8 +773,8 @@ export const messages = {
   "settings.voice.language.section": "ภาษา",
   "settings.voice.language.description": "ภาษาที่คุณพูด “อัตโนมัติ” จะตรวจหาจากการบันทึกเสียง",
   "settings.voice.language.modelLanguages": "ภาษาที่คุณพูด โมเดลนี้รู้จักเฉพาะภาษาเหล่านี้และตรวจหาภาษาเองไม่ได้",
-  "settings.voice.language.modelDetects":
-    "Parakeet ตรวจหาภาษาที่พูดเองได้ หากต้องการตั้งภาษา ให้ใช้ Whisper, Cohere หรือ ElevenLabs",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet ตรวจหาภาษาที่พูดเองได้ หากเขียนออกมาเป็นภาษาที่ไม่ถูกต้อง ให้เลือกภาษาของคุณที่นี่ จากนั้นการพิมพ์ด้วยเสียงจะใช้ Whisper large-v3 turbo ({size}) และข้อความจะแสดงหลังจากหยุดพูดเท่านั้น",
   "settings.voice.language.englishOnly": "Bark รู้จักเฉพาะภาษาอังกฤษ หากต้องการตั้งภาษา ให้ใช้ Whisper, Cohere หรือ ElevenLabs",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
     "Parakeet Unified รู้จักเฉพาะภาษาอังกฤษ หากต้องการตั้งภาษา ให้ใช้ Whisper, Cohere หรือ ElevenLabs",
@@ -792,6 +831,7 @@ export const messages = {
     "บทสนทนาด้วยเสียงกับเอเจนต์ใดก็ได้จะใช้เสียงสดของ OpenAI ผ่านการลงชื่อเข้าใช้ Codex ของเซิร์ฟเวอร์ เสียง คำขอ และคำตอบของเอเจนต์จะส่งไปยัง OpenAI",
   "settings.voice.speech.speed.title": "ความเร็ว",
   "settings.voice.speech.voice.title": "เสียง",
+  "settings.voice.speech.voice.description": "มีผลในบทสนทนาด้วยเสียงครั้งถัดไป เอเจนต์ที่มีเสียงของตนเองจะใช้เสียงนั้นต่อ",
   "settings.voice.speech.voice.female": "เสียงผู้หญิง {number}",
   "settings.voice.speech.voice.male": "เสียงผู้ชาย {number}",
   "settings.voice.speech.voice.listen": "ฟัง",
@@ -1011,6 +1051,8 @@ export const messages = {
   "settings.transfer.copy.new": "ใหม่",
   "settings.transfer.copy.notCopied":
     "ช่อง โฟลว์งานประจำ เวิร์กโฟลว์ และโฟลเดอร์ Shared ของเอเจนต์จะถูกคัดลอกด้วย API key การลงชื่อเข้าใช้ ตัวเชื่อมต่อ และประวัติแชทจะไม่ถูกคัดลอก ตั้งค่าอีกครั้งบนเซิร์ฟเวอร์อื่น",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "ช่อง โฟลว์งานประจำ และเวิร์กโฟลว์ของเอเจนต์จะถูกคัดลอกด้วย API key การลงชื่อเข้าใช้ ตัวเชื่อมต่อ และประวัติแชทจะไม่ถูกคัดลอก ตั้งค่าอีกครั้งบนเซิร์ฟเวอร์อื่น",
   "settings.transfer.copy.submit": { other: "คัดลอกเอเจนต์ {count} ตัว" },
   "settings.transfer.copy.duplicatesTitle": "คัดลอกเอเจนต์ที่ซ้ำกันไหม",
   "settings.transfer.copy.duplicatesDescription":

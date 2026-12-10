@@ -318,7 +318,15 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
               )}
             </Show>
             <Show when={props.acpRegistry} keyed>
-              {(api) => <AcpRegistrySettings api={api} />}
+              {(api) => (
+                <AcpRegistrySettings
+                  api={api}
+                  takenAgentIds={[
+                    ...(props.takenAgentIds ?? []),
+                    ...(props.customAgents?.agents.map((agent) => agent.id) ?? []),
+                  ]}
+                />
+              )}
             </Show>
             <Show when={props.customAgents}>{(api) => <CustomAgentSettings api={api()} />}</Show>
             {props.detectionSettings}
@@ -504,6 +512,7 @@ export interface HostProviderSettings {
   onChooseInstalledCli?: ((provider: ManagedProviderId, installed: boolean) => void | Promise<void>) | undefined;
   offProviders?: readonly AgentProviderId[] | undefined;
   providerUsers?: Partial<Record<AgentProviderId, readonly string[]>> | undefined;
+  providerEndpointWaits?: Partial<Record<AgentProviderId, readonly string[]>> | undefined;
   providerAccountUsers?: Partial<Record<AgentProviderId, Readonly<Record<string, readonly string[]>>>> | undefined;
   accountActions?: ProviderAccountActions | undefined;
   onSetProviderOn?: ((provider: AgentProviderId, on: boolean) => void | Promise<void>) | undefined;
@@ -595,6 +604,9 @@ export function HostProviderSettingsPanel(
     },
     get providerUsers() {
       return props.providerUsers;
+    },
+    get providerEndpointWaits() {
+      return props.providerEndpointWaits;
     },
     get providerAccountUsers() {
       return props.providerAccountUsers;

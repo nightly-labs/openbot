@@ -154,7 +154,6 @@ async function startProbe(): Promise<Unstable_DevWorker> {
         simple: { limit: 100_000, period: 60 },
       })),
       vars: {
-        ACCOUNT_LIVE_MODE: "on",
         ACCOUNT_LIVE_TICKETS: "on",
         ACCOUNT_LIVE_HOSTS: "on",
         REMOTE_SIGNAL_URL: SIGNAL_URL,
@@ -324,7 +323,10 @@ async function open(url: string, headers: Record<string, string>): Promise<LiveC
 }
 
 try {
-  check("mode off answers 404", (await upgradeStatus(liveUrl, { ...bearer("alice"), "x-probe-live": "off" })) === 404);
+  check(
+    "no binding answers 404",
+    (await upgradeStatus(liveUrl, { ...bearer("alice"), "x-probe-live": "unbound" })) === 404,
+  );
   check("no credential answers 401", (await upgradeStatus(liveUrl, {})) === 401);
   check(
     "bad credential answers 401",

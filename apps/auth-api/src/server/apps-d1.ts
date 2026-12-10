@@ -47,7 +47,7 @@ export function appsD1(bindings: AppsD1Bindings): D1Database {
     bindings.APPS_DB,
     bindings.APPS_D1_COMPARE_SAMPLE,
   );
-  return routedD1Split("apps", main, bindings.APPS_DB, mode === "write" ? null : "main");
+  return routedD1Split("apps", main, bindings.APPS_DB, mode);
 }
 
 export function appsD1Main(bindings: AppsD1Bindings): D1Database | null {

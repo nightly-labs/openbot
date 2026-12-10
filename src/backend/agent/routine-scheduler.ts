@@ -123,6 +123,8 @@ const QUEUED_RUN_REASONS: Record<string, string> = {
   "provider-start": "Waiting: the provider did not start a new chat in time. OpenBot tries again later.",
   "usage-limit": "Waiting: the provider usage limit is reached. This run starts when the limit resets.",
   "sign-in": "Waiting: the provider needs sign-in on the computer that runs OpenBot. This run starts after sign-in.",
+  "stopped-turn":
+    "Waiting: the provider restarts when its running tasks end. This run starts after the other agents finish their turns.",
 };
 
 function queuedRunReason(hold: string): string {
@@ -185,6 +187,13 @@ export class RoutineScheduler implements RoutineDueSource {
     if (this.#deliveryTimezones.size <= DELIVERY_TIMEZONE_LIMIT) return;
     const [oldest] = this.#deliveryTimezones.keys();
     if (oldest !== undefined) this.#deliveryTimezones.delete(oldest);
+  }
+
+  deliveryTimezone(deliveryId: string): { timezone: string; userTimezone: boolean } {
+    const timezone = this.#deliveryTimezones.get(deliveryId);
+    return timezone === undefined
+      ? { timezone: this.#timezone(), userTimezone: false }
+      : { timezone, userTimezone: true };
   }
 
   turnSenderTimezone(agentId: string, turnId: string): string | undefined {

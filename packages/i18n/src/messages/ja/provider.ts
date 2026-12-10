@@ -45,6 +45,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "診断情報をコピー",
   "provider.action.cancelRestart": "再起動をキャンセル",
   "provider.restartPending": "現在のタスクが停止した後に再起動します",
+  "provider.endpointWait.title": "エンドポイントの変更は待機中",
+  "provider.endpointWait.agents":
+    "{name} は、{agents} のバックグラウンド作業が止まったときにエンドポイントの変更を読み込みます。作業が静かになってから最大 30 分かかります。",
+  "provider.endpointWait.background":
+    "{name} は、エージェントのバックグラウンド作業が止まったときにエンドポイントの変更を読み込みます。作業が静かになってから最大 30 分かかります。",
+  "provider.endpointWait.restart": "再起動するとすぐに読み込み、その作業を止めます。",
+  "provider.picker.customPendingBackground":
+    "エンドポイントのモデルはまだ読み込まれていません。プロバイダーは、エージェントのバックグラウンド作業が止まったときに読み込みます。対象のエージェントはサーバー設定 > プロバイダーで確認できます。",
   "provider.action.install": "インストール",
   "provider.action.signIn": "サインイン",
   "provider.action.apiKey": "API キー",

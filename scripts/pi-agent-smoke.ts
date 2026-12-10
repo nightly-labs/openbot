@@ -15,6 +15,7 @@ import {
   isRecord,
 } from "../src/backend/protocol";
 import { requireProviderDriver } from "../src/backend/provider-drivers";
+import { completeLines } from "./complete-lines";
 import { stopClients } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/pi-agent-smoke");
@@ -182,7 +183,7 @@ interface Request {
 let measuredLines = 0;
 const readRequests = async (): Promise<Request[]> => {
   const requests: Request[] = [];
-  const lines = (await readFile(MEASURE_FILE, "utf8").catch(() => "")).split("\n").filter(Boolean);
+  const lines = completeLines(await readFile(MEASURE_FILE, "utf8").catch(() => "")).filter(Boolean);
   for (const line of lines.slice(measuredLines)) {
     const record = JSON.parse(line);
     if (record.kind === "request")

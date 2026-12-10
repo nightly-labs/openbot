@@ -60,6 +60,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "Копировать диагностику",
   "provider.action.cancelRestart": "Отменить перезапуск",
   "provider.restartPending": "Перезапустится после завершения текущих задач",
+  "provider.endpointWait.title": "Изменения эндпоинтов ждут",
+  "provider.endpointWait.agents":
+    "{name} прочитает изменения эндпоинтов, когда остановится фоновая работа {agents}, — до 30 минут после того, как эта работа затихнет.",
+  "provider.endpointWait.background":
+    "{name} прочитает изменения эндпоинтов, когда остановится фоновая работа его агентов, — до 30 минут после того, как эта работа затихнет.",
+  "provider.endpointWait.restart": "Перезапуск прочитает их сейчас и остановит эту работу.",
+  "provider.picker.customPendingBackground":
+    "Модели ваших эндпоинтов ещё не загружены. Провайдер прочитает их, когда остановится фоновая работа его агентов. В разделе «Настройки сервера > Провайдеры» видно, каких агентов.",
   "provider.action.install": "Установить",
   "provider.action.signIn": "Войти",
   "provider.action.apiKey": "Ключ API",

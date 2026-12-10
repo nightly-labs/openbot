@@ -14,6 +14,7 @@ import { isSendShortcutKey, type SendShortcut, sendShortcutAriaKey } from "../fe
 export interface QuestionPromptComposerAnswer {
   available: () => boolean;
   answer: (text: string) => boolean;
+  step: () => { current: number; total: number };
 }
 
 export interface QuestionPromptBubbleProps {
@@ -27,6 +28,8 @@ export interface QuestionPromptBubbleProps {
   onResolutionPresented?: () => void;
   onOpenLink: (url: string) => void;
   registerComposerAnswer?: ((answer: QuestionPromptComposerAnswer) => () => void) | undefined;
+  drafts?: Record<string, string> | undefined;
+  onDraftsChange?: ((drafts: Record<string, string> | undefined) => void) | undefined;
 }
 
 const PICK_HOLD_MS = 180;
@@ -103,7 +106,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
   const [state, setState] = createStore<PromptState>({
     step: untrack(() => (props.resolution ? props.questions.length : 0)),
     picks: {},
-    drafts: {},
+    drafts: untrack(() => ({ ...props.drafts })),
     submitting: false,
     announced: "",
     sent: null,
@@ -204,6 +207,15 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
     props.onResolutionPresented?.();
   }
 
+  function reportDrafts(changed: Record<string, string>): void {
+    const drafts = { ...state.drafts, ...changed };
+    const typed = props.questions.flatMap((question) => {
+      const text = drafts[question.id] ?? "";
+      return !question.isSecret && text.trim() ? [[question.id, text] as const] : [];
+    });
+    props.onDraftsChange?.(typed.length > 0 ? Object.fromEntries(typed) : undefined);
+  }
+
   async function submit(result: Record<string, string[]>): Promise<void> {
     if (busy()) return;
     window.clearTimeout(holdTimer);
@@ -221,6 +233,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
       if (completed) draft.sent = summaryResolution(props.questions, result);
     });
     if (!completed) return;
+    props.onDraftsChange?.(undefined);
     resolutionPresentationPending = true;
     goTo(total());
     const duration = stage ? motionDuration(stage, "--page-slide-dur", 250) : 0;
@@ -263,6 +276,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
       draft.picks[question.id] = [label];
       draft.drafts[question.id] = "";
     });
+    reportDrafts({ [question.id]: "" });
     window.clearTimeout(holdTimer);
     holdTimer = window.setTimeout(() => goOn(page, [label]), PICK_HOLD_MS);
   }
@@ -273,6 +287,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
       draft.drafts[question.id] = value;
       if (!question.multiSelect && value.trim()) draft.picks[question.id] = [];
     });
+    reportDrafts({ [question.id]: value });
   }
 
   function skip(page: number): void {
@@ -282,6 +297,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
       draft.picks[question.id] = [];
       draft.drafts[question.id] = "";
     });
+    reportDrafts({ [question.id]: "" });
     goOn(page, []);
   }
 
@@ -303,7 +319,13 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
     return true;
   }
 
-  onSettled(() => props.registerComposerAnswer?.({ available: composerAnswerAvailable, answer: answerFromComposer }));
+  onSettled(() =>
+    props.registerComposerAnswer?.({
+      available: composerAnswerAvailable,
+      answer: answerFromComposer,
+      step: () => ({ current: index() + 1, total: total() }),
+    }),
+  );
 
   function handleShortcut(event: KeyboardEvent, question: AgentPromptQuestion, page: number): void {
     if (busy() || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -349,6 +371,12 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
   const detail = (question: AgentPromptQuestion) =>
     question.detail ?? (question.multiSelect ? t("prompt.question.chooseAll") : undefined);
 
+  function givenAnswer(question: AgentPromptQuestion): string {
+    const values = answerOf(question);
+    if (values.length === 0) return t("prompt.question.skipped");
+    return question.isSecret ? t("prompt.question.privateAnswer") : values.join(", ");
+  }
+
   function QuestionPage(pageProps: { question: AgentPromptQuestion; page: number }) {
     const question = () => pageProps.question;
     const choices = () => hasOptions(question());
@@ -365,6 +393,18 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
         aria-label={markdownPlainText(question().question)}
         onKeyDown={(event) => handleShortcut(event, question(), pageProps.page)}
       >
+        <Show when={pageProps.page > 0}>
+          <ul class="question-prompt-given">
+            <For each={props.questions.slice(0, pageProps.page)}>
+              {(earlier) => (
+                <li class="question-prompt-given-answer">
+                  <span>{markdownPlainText(earlier.question)}</span>
+                  <span class="question-prompt-given-value">{givenAnswer(earlier)}</span>
+                </li>
+              )}
+            </For>
+          </ul>
+        </Show>
         <header class="question-prompt-header">
           <Questionnaire.Title class="question-prompt-title">
             <QuestionText question={question().question} onOpenLink={props.onOpenLink} />
@@ -600,6 +640,9 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
                           />
                         )}
                       </For>
+                      <span class="question-prompt-position" aria-hidden="true">
+                        {t("app.questionnaire.step", { current: index() + 1, total: total() })}
+                      </span>
                     </Questionnaire.Progress>
                   </Show>
                   <span class="question-prompt-actions">

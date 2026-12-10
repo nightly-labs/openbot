@@ -160,6 +160,7 @@ interface WebConversation {
 }
 
 const LATEST_PAGE_SIZE = 50;
+const OPEN_CHAT_RETAINED_MESSAGES = LATEST_PAGE_SIZE * 3;
 const PRELOADED_AGENTS = 3;
 const PRELOAD_CONCURRENCY = 2;
 const EVENT_READS_INTERVAL_MS = 1_000;
@@ -502,12 +503,20 @@ export function createWebWorkspace(
     }
   }
   let hostStatus: AgentStatus | null = null;
+  let hostStatusChanges = 0;
   let hostSources: { hostId: string | null; sources: ProviderModelSourceEntry[] } = { hostId: null, sources: [] };
   let sourceRead = 0;
+  function showHostStatus(status: AgentStatus): void {
+    setState((draft) => {
+      draft.agentStatus = status;
+    });
+    hooks.onStatus?.(status);
+  }
   function applyHostStatus(status: AgentStatus): void {
     hostStatus = status;
+    hostStatusChanges += 1;
     const current = hostId;
-    hooks.onStatus?.(withModelSources(status, hostSources.hostId === current ? hostSources.sources : []));
+    showHostStatus(withModelSources(status, hostSources.hostId === current ? hostSources.sources : []));
     if (!runtime.modelSources) return;
     const read = ++sourceRead;
     runtime
@@ -516,8 +525,7 @@ export function createWebWorkspace(
         if (disposed || read !== sourceRead || current !== hostId || !hostStatus) return;
         const previous = hostSources.hostId === current ? hostSources.sources : [];
         hostSources = { hostId: current, sources };
-        if (JSON.stringify(previous) !== JSON.stringify(sources))
-          hooks.onStatus?.(withModelSources(hostStatus, sources));
+        if (JSON.stringify(previous) !== JSON.stringify(sources)) showHostStatus(withModelSources(hostStatus, sources));
       })
       .catch(() => undefined);
   }
@@ -1513,7 +1521,11 @@ export function createWebWorkspace(
       const early: { gate: Promise<[ClientAgentSummary[], AgentStatus, ClientAgentModelOption[]]> | null } = {
         gate: null,
       };
-      const readGate = () => Promise.all([runtime.listAgents(), runtime.status(), runtime.models()]);
+      let statusChangesAtRead = hostStatusChanges;
+      const readGate = () => {
+        statusChangesAtRead = hostStatusChanges;
+        return Promise.all([runtime.listAgents(), runtime.status(), runtime.models()]);
+      };
       const connecting = runtime.connect(host, {
         takeOver,
         early: {
@@ -1563,6 +1575,7 @@ export function createWebWorkspace(
       }
       const [agents, agentStatus, models] = await (early.gate ?? readGate());
       if (disposed || current !== generation) return;
+      const statusChangedDuringRead = statusChangesAtRead !== hostStatusChanges;
       revokedReconnect = false;
       hostLifecycle.endSleep();
       const unblocked = recoveryBlocked;
@@ -1579,12 +1592,22 @@ export function createWebWorkspace(
         draft.agentsFromFrame = false;
         draft.workspaceLoaded = true;
         draft.synced = true;
-        draft.agentStatus = agentStatus;
+        if (!statusChangedDuringRead) draft.agentStatus = agentStatus;
         draft.models = models;
         draft.connectionError = null;
         draft.otherTab = false;
         draft.status = "online";
       });
+      if (statusChangedDuringRead)
+        void runtime.models().then(
+          (fresh) => {
+            if (!disposed && current === generation)
+              setState((draft) => {
+                draft.models = fresh;
+              });
+          },
+          () => undefined,
+        );
       syncedAt = Date.now();
       markRemoteSync("workspace-ready");
       saveRemoteWorkspaceFrame(props.accountId, host.hostId, { agents, models });
@@ -1860,6 +1883,7 @@ export function createWebWorkspace(
       if (message) {
         message.text += event.delta;
         message.status = "streaming";
+        if (event.itemType !== undefined && message.itemType === undefined) message.itemType = event.itemType;
       } else if (item.around) return;
       else
         value.messages.push({
@@ -1870,6 +1894,7 @@ export function createWebWorkspace(
           text: event.delta,
           createdAt: event.createdAt,
           status: "streaming",
+          ...(event.itemType === undefined ? {} : { itemType: event.itemType }),
         });
       value.revision = event.revision;
       value.activeTurnId = event.turnId;
@@ -2859,6 +2884,28 @@ export function createWebWorkspace(
     older: () => {
       const id = selectedId;
       return id ? run(() => load(id, true).catch(() => undefined)) : Promise.resolve();
+    },
+    async releaseOlder(stillAtLatest: () => boolean) {
+      const id = selectedId;
+      const releases = () => {
+        const item = id ? state.conversations[id] : undefined;
+        if (!id || !item?.page || item.loading || item.trimmed || item.around || conversationReads.has(id))
+          return false;
+        if (item.page.activeTurnId || (state.reads[id]?.unreadCount ?? 0) > 0) return false;
+        return item.page.messages.length > OPEN_CHAT_RETAINED_MESSAGES;
+      };
+      if (!id || !releases()) return;
+      const current = generation;
+      const page = await runtime.conversation(id).catch(() => null);
+      if (!page || disposed || current !== generation || selectedId !== id || !stillAtLatest() || !releases()) return;
+      setState((draft) => {
+        const item = draft.conversations[id];
+        if (!item?.page || page.agentId !== id || page.threadId !== item.page.threadId) return;
+        if (page.revision < item.page.revision) return;
+        item.page = { ...page, messages: [...page.messages] };
+        item.missingReferences = missingReplyOriginals(page);
+        if (page.readState) draft.reads[id] = page.readState;
+      });
     },
     setDraft(text: string) {
       const id = selectedId;

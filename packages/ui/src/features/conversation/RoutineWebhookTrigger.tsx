@@ -6,6 +6,7 @@ import type { JSX } from "@solidjs/web";
 import { createEffect, createStore, Show } from "solid-js";
 import { useText } from "../../text";
 import { CodeBlock } from "./CodeBlock";
+import { type RoutineWebhookDomain, RoutineWebhookDomainField } from "./RoutineWebhookDomainField";
 import {
   type RoutineWebhookAgentSecret,
   RoutineWebhookSecretField,
@@ -17,6 +18,8 @@ export interface RoutineWebhookTriggerProps {
   url: string | null;
   saved: boolean;
   connected: boolean | null;
+  removed?: boolean | undefined;
+  onConnectAgain?: (() => Promise<void>) | undefined;
   eventType: string;
   filters: EventFilterDraft[];
   onEventTypeChange: (eventType: string) => void;
@@ -26,6 +29,7 @@ export interface RoutineWebhookTriggerProps {
   onRegenerateSecret: () => Promise<void>;
   onUseSenderSecret?: ((secret: string) => Promise<void>) | undefined;
   agentSecret?: RoutineWebhookAgentSecret | undefined;
+  domain?: RoutineWebhookDomain | undefined;
   menu?: JSX.Element;
   onSave?: (() => void) | undefined;
   saving?: boolean | undefined;
@@ -39,6 +43,8 @@ interface WebhookStepsState {
   testing: boolean;
   result: WebhookTestResult | null;
   testError: string | null;
+  connecting: boolean;
+  connectError: string | null;
 }
 
 const IGNORED_TEXT = {
@@ -70,6 +76,8 @@ export function RoutineWebhookTrigger(props: RoutineWebhookTriggerProps) {
     testing: false,
     result: null,
     testError: null,
+    connecting: false,
+    connectError: null,
   });
   let shownUrl = props.url;
   createEffect(
@@ -143,6 +151,26 @@ export function RoutineWebhookTrigger(props: RoutineWebhookTriggerProps) {
     }
   }
 
+  async function connectAgain(connect: () => Promise<void>): Promise<void> {
+    if (steps.connecting) return;
+    setSteps((state) => {
+      state.connecting = true;
+      state.connectError = null;
+    });
+    try {
+      await connect();
+    } catch (cause) {
+      const message = errorMessage(cause, t("routine.webhook.connectAgainFailed"));
+      setSteps((state) => {
+        state.connectError = message;
+      });
+    } finally {
+      setSteps((state) => {
+        state.connecting = false;
+      });
+    }
+  }
+
   const testText = (result: WebhookTestResult) =>
     result.status === "started"
       ? t("routine.webhook.testStarted", { eventType: result.eventType })
@@ -200,16 +228,50 @@ export function RoutineWebhookTrigger(props: RoutineWebhookTriggerProps) {
                 />
               </div>
               <Show
-                when={props.url && props.connected === false}
+                when={props.removed}
                 fallback={
-                  <Text variant="caption" tone="muted">
-                    {t("routine.webhook.stepUrlHint")}
-                  </Text>
+                  <Show
+                    when={props.url && props.connected === false}
+                    fallback={
+                      <Text variant="caption" tone="muted">
+                        {t("routine.webhook.stepUrlHint")}
+                      </Text>
+                    }
+                  >
+                    <Text variant="caption" tone="warning">
+                      {t("routine.webhook.relayOffline")}
+                    </Text>
+                  </Show>
                 }
               >
-                <Text variant="caption" tone="warning">
-                  {t("routine.webhook.relayOffline")}
+                <Text variant="caption" tone="warning" role="status">
+                  {t("routine.webhook.hostRemoved")}
                 </Text>
+                <Show when={props.onConnectAgain}>
+                  {(connect) => (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      class="routine-webhook-step-button"
+                      loading={steps.connecting}
+                      loadingLabel={t("common.connecting")}
+                      onClick={() => void connectAgain(connect())}
+                    >
+                      {t("routine.webhook.connectAgain")}
+                    </Button>
+                  )}
+                </Show>
+                <Show when={steps.connectError}>
+                  {(message) => (
+                    <Text variant="caption" tone="danger" role="alert">
+                      {message()}
+                    </Text>
+                  )}
+                </Show>
+              </Show>
+              <Show when={!props.removed && props.url ? props.domain : undefined}>
+                {(domain) => <RoutineWebhookDomainField domain={domain()} />}
               </Show>
             </Show>
           </div>

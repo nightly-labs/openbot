@@ -568,6 +568,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "أشهري الستة الأخيرة مع OpenBot",
   "settings.profile.activity.title": "النشاط على هذا الحاسوب",
+  "settings.profile.activity.serverTitle": "النشاط على {server}",
   "settings.profile.activity.activeDays": {
     zero: "لا أيام نشطة في السنة الماضية",
     one: "يوم نشط واحد في السنة الماضية",
@@ -617,6 +618,63 @@ export const messages = {
   "settings.profile.account.title": "الحساب",
   "settings.profile.email.title": "البريد الإلكتروني",
   "settings.profile.email.description": "يُستخدم لتسجيل الدخول إلى OpenBot.",
+  "settings.profile.deletion.title": "حذف الحساب",
+  "settings.profile.deletion.description":
+    "يحذف OpenBot حسابك بعد {days} يومًا من تأكيدك. يمكنك إلغاء الحذف حتى ذلك الحين.",
+  "settings.profile.deletion.paidPlans": {
+    zero: "لا تدفع مقابل أي خطة.",
+    one: "تدفع مقابل خطة واحدة. ألغِها في «الفوترة»، وانتظر حتى تنتهي مدتها المدفوعة.",
+    two: "تدفع مقابل خطتين. ألغِهما في «الفوترة»، وانتظر حتى تنتهي مدتهما المدفوعة.",
+    few: "تدفع مقابل {count} خطط. ألغِها في «الفوترة»، وانتظر حتى تنتهي مدتها المدفوعة.",
+    many: "تدفع مقابل {count} خطة. ألغِها في «الفوترة»، وانتظر حتى تنتهي مدتها المدفوعة.",
+    other: "تدفع مقابل {count} خطة. ألغِها في «الفوترة»، وانتظر حتى تنتهي مدتها المدفوعة.",
+  },
+  "settings.profile.deletion.sharedServers": {
+    zero: "لا تملك أي خادم يستخدمه أشخاص آخرون.",
+    one: "تملك خادمًا واحدًا يستخدمه أشخاص آخرون. أزِل الأشخاص الآخرين، أو انقل الخادم إلى مالك جديد.",
+    two: "تملك خادمين يستخدمهما أشخاص آخرون. أزِل الأشخاص الآخرين، أو انقل الخادمين إلى مالكين جدد.",
+    few: "تملك {count} خوادم يستخدمها أشخاص آخرون. أزِل الأشخاص الآخرين، أو انقل الخوادم إلى مالكين جدد.",
+    many: "تملك {count} خادمًا يستخدمها أشخاص آخرون. أزِل الأشخاص الآخرين، أو انقل الخوادم إلى مالكين جدد.",
+    other: "تملك {count} خادم يستخدمها أشخاص آخرون. أزِل الأشخاص الآخرين، أو انقل الخوادم إلى مالكين جدد.",
+  },
+  "settings.profile.deletion.openBilling": "فتح الفوترة",
+  "settings.profile.deletion.action": "حذف الحساب",
+  "settings.profile.deletion.scheduledTitle": "الحذف مجدول",
+  "settings.profile.deletion.daysLeft": {
+    zero: "اليوم",
+    one: "خلال يوم واحد",
+    two: "خلال يومين",
+    few: "خلال {count} أيام",
+    many: "خلال {count} يومًا",
+    other: "خلال {count} يوم",
+  },
+  "settings.profile.deletion.scheduledDescription": "يحذف OpenBot حسابك في {date}.",
+  "settings.profile.deletion.scheduledBlocked":
+    "إذا كنت لا تزال في ذلك التاريخ تدفع مقابل خطة أو تملك خادمًا يستخدمه أشخاص آخرون، يلغي OpenBot الحذف.",
+  "settings.profile.deletion.cancel": "إلغاء الحذف",
+  "settings.profile.deletion.cancelled": "أُلغي حذف الحساب. يبقى حسابك.",
+  "settings.profile.deletion.loadFailed": "تعذّر تحميل حالة حذف الحساب.",
+  "settings.profile.deletion.scheduleFailed": "تعذّرت جدولة حذف الحساب. يُرجى المحاولة مرة أخرى.",
+  "settings.profile.deletion.scheduleBlocked":
+    "لا يمكنك حذف الحساب الآن. أنت تدفع مقابل خطة أو تملك خادمًا يستخدمه أشخاص آخرون.",
+  "settings.profile.deletion.cancelFailed": "تعذّر إلغاء حذف الحساب. يُرجى المحاولة مرة أخرى.",
+  "settings.profile.deletion.dialog.title": "حذف حسابك؟",
+  "settings.profile.deletion.dialog.description":
+    "يحذف OpenBot حسابك بعد {days} يومًا من تأكيدك. حتى ذلك الحين، يمكنك إلغاء الحذف.",
+  "settings.profile.deletion.dialog.timeline": "ما الذي يحدث",
+  "settings.profile.deletion.dialog.today": "اليوم",
+  "settings.profile.deletion.dialog.todayDetail": "يُجدول الحذف. تبقى مسجّل الدخول، ويمكنك إلغاؤه في الإعدادات.",
+  "settings.profile.deletion.dialog.endDetail": "يحذف OpenBot الحساب. لا يمكنك استعادته بعد هذا التاريخ.",
+  "settings.profile.deletion.dialog.deleted": "يُحذف",
+  "settings.profile.deletion.dialog.deletedProfile": "ملفك الشخصي واسمك وصورتك",
+  "settings.profile.deletion.dialog.deletedSessions": "عمليات تسجيل دخولك على جميع أجهزة الحاسوب والهواتف",
+  "settings.profile.deletion.dialog.deletedServers": "اتصال خوادمك بـ OpenBot، وعضوياتك، ودعواتك المفتوحة",
+  "settings.profile.deletion.dialog.kept": "يُحتفظ به",
+  "settings.profile.deletion.dialog.keptLocal":
+    "الوكلاء والدردشات والملفات على أجهزة الحاسوب والخوادم الخاصة بك. لم تغادرها أبدًا.",
+  "settings.profile.deletion.dialog.keptInvoices": "الفواتير، لأن القانون يفرضها.",
+  "settings.profile.deletion.dialog.hold": "اضغط مطولًا لحذف الحساب",
+  "settings.profile.deletion.dialog.holdHint": "أبقِ الزر مضغوطًا لمدة ثانيتين.",
   "settings.profile.sessions.title": "جلسات الحساب",
   "settings.profile.sessions.description":
     "تبقى الجلسات مسجّلة الدخول حتى تسجّل الخروج أو تقطع اتصالها. يُنهي قطع الاتصال أيضًا الاتصالات البعيدة النشطة لهذا الحساب.",
@@ -674,9 +732,9 @@ export const messages = {
     "يعيد OpenBot التشغيل إلى تحديث منزَّل عندما يكون الوكلاء في وضع الخمول. يُقطع اتصال أعضاء خوادمك لوقت قصير.",
   "settings.updates.idleRestart.title": "إعادة تشغيل OpenBot",
   "settings.updates.idleRestart.relaunchDescription":
-    "يعيد OpenBot التشغيل عندما لا يعمل أي وكيل. تنتظر تشغيلات المهام الدورية الجديدة حتى ذلك الحين.",
+    "يعيد OpenBot التشغيل عندما لا يعمل أي وكيل. تستمر المهام الدورية في العمل حتى ذلك الحين.",
   "settings.updates.idleRestart.updateDescription":
-    "يثبّت OpenBot {target} عندما لا يعمل أي وكيل. تنتظر تشغيلات المهام الدورية الجديدة حتى ذلك الحين.",
+    "يثبّت OpenBot {target} عندما لا يعمل أي وكيل. تستمر المهام الدورية في العمل حتى ذلك الحين.",
   "settings.updates.idleRestart.relaunch": "إعادة التشغيل عند الخمول",
   "settings.updates.idleRestart.update": "التثبيت عند الخمول",
   "settings.updates.allowRemote.title": "السماح بالتحديثات من أعضاء الخادم",
@@ -804,8 +862,8 @@ export const messages = {
   "settings.voice.language.description": "اللغة التي تتحدث بها. يتعرّف عليها الخيار «تلقائي» من التسجيل.",
   "settings.voice.language.modelLanguages":
     "اللغة التي تتحدث بها. يعرف هذا النموذج هذه اللغات فقط، ولا يكتشف اللغة بنفسه.",
-  "settings.voice.language.modelDetects":
-    "يتعرّف Parakeet على اللغة المنطوقة بنفسه. لتحديد لغة، استخدم Whisper أو Cohere أو ElevenLabs.",
+  "settings.voice.language.parakeetChoose":
+    "يتعرّف Parakeet على اللغة المنطوقة بنفسه. إذا كتب بلغة خاطئة، فاختر لغتك هنا. يستخدم الإملاء الصوتي بعد ذلك Whisper large-v3 turbo ({size})، ولا يظهر النص إلا بعد أن تتوقف.",
   "settings.voice.language.englishOnly":
     "يتعرّف Bark على الإنجليزية فقط. لتحديد لغة، استخدم Whisper أو Cohere أو ElevenLabs.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -842,6 +900,7 @@ export const messages = {
     "تستخدم المحادثات الصوتية مع أي وكيل الصوت المباشر من OpenAI بتسجيل دخول الخادم إلى Codex. يُرسَل صوتك وطلباتك وردود الوكيل إلى OpenAI.",
   "settings.voice.speech.speed.title": "السرعة",
   "settings.voice.speech.voice.title": "الصوت",
+  "settings.voice.speech.voice.description": "يُطبَّق في محادثتك الصوتية التالية. الوكيل الذي له صوت خاص يحتفظ به.",
   "settings.voice.speech.voice.female": "صوت أنثوي {number}",
   "settings.voice.speech.voice.male": "صوت ذكوري {number}",
   "settings.voice.speech.voice.listen": "استماع",
@@ -1084,6 +1143,8 @@ export const messages = {
   "settings.transfer.copy.new": "جديد",
   "settings.transfer.copy.notCopied":
     "تُنسخ قنواتهم وتدفقات المهام الدورية ومسارات العمل والمجلد المشترك أيضًا. لا يتم نسخ مفاتيح API وتسجيلات الدخول والموصلات وسجل المحادثات. أعد إعدادها على الخادم الآخر.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "تُنسخ قنواتهم وتدفقات المهام الدورية ومسارات العمل أيضًا. لا يتم نسخ مفاتيح API وتسجيلات الدخول والموصلات وسجل المحادثات. أعد إعدادها على الخادم الآخر.",
   "settings.transfer.copy.submit": {
     zero: "لا وكلاء للنسخ",
     one: "نسخ وكيل واحد",

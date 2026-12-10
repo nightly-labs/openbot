@@ -20,7 +20,6 @@ function changesCredits(event: AccountAnalyticsEvent): boolean {
 
 export interface AccountLiveBindings extends TruthAddBackCutBindings {
   readonly ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
-  readonly ACCOUNT_LIVE_MODE?: string;
   readonly ACCOUNT_LIVE_TICKETS?: string;
   readonly ACCOUNT_LIVE_HOSTS?: string;
   readonly ACCOUNT_LIVE_SIGN_IN_STATE?: string;
@@ -77,7 +76,7 @@ export interface SignInListCache {
 }
 
 export function accountLiveNamespace(bindings: AccountLiveBindings): DurableObjectNamespace<AccountLive> | null {
-  return bindings.ACCOUNT_LIVE_MODE?.trim() === "on" && bindings.ACCOUNT_LIVE ? bindings.ACCOUNT_LIVE : null;
+  return bindings.ACCOUNT_LIVE ?? null;
 }
 
 function mergedChanges(changes: readonly AccountLiveChange[]): Map<string, Set<AccountLiveTopic>> {

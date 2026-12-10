@@ -46,6 +46,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "העתקת אבחון",
   "provider.action.cancelRestart": "ביטול ההפעלה מחדש",
   "provider.restartPending": "יופעל מחדש אחרי שהמשימות הנוכחיות ייעצרו",
+  "provider.endpointWait.title": "שינויי נקודות קצה ממתינים",
+  "provider.endpointWait.agents":
+    "{name} יקרא את שינויי נקודות הקצה כשעבודת הרקע של {agents} תיעצר, עד 30 דקות אחרי שהעבודה הזו נרגעת.",
+  "provider.endpointWait.background":
+    "{name} יקרא את שינויי נקודות הקצה כשעבודת הרקע של הסוכנים שלו תיעצר, עד 30 דקות אחרי שהעבודה הזו נרגעת.",
+  "provider.endpointWait.restart": "הפעלה מחדש קוראת אותם עכשיו ועוצרת את העבודה הזו.",
+  "provider.picker.customPendingBackground":
+    "המודלים של נקודות הקצה שלך עדיין לא נטענו. הספק יקרא אותם כשעבודת הרקע של הסוכנים שלו תיעצר. הגדרות שרת > ספקים מציג אילו סוכנים.",
   "provider.action.install": "התקנה",
   "provider.action.signIn": "התחברות",
   "provider.action.apiKey": "מפתח API",

@@ -574,6 +574,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activiteit.png",
   "settings.profile.share.caption": "Mijn laatste zes maanden met OpenBot",
   "settings.profile.activity.title": "Activiteit op deze computer",
+  "settings.profile.activity.serverTitle": "Activiteit op {server}",
   "settings.profile.activity.activeDays": {
     one: "{count} actieve dag in het afgelopen jaar",
     other: "{count} actieve dagen in het afgelopen jaar",
@@ -608,6 +609,52 @@ export const messages = {
   "settings.profile.account.title": "Account",
   "settings.profile.email.title": "E-mail",
   "settings.profile.email.description": "Gebruikt om in te loggen bij OpenBot.",
+  "settings.profile.deletion.title": "Account verwijderen",
+  "settings.profile.deletion.description":
+    "OpenBot verwijdert je account {days} dagen nadat je bevestigt. Tot die tijd kun je het annuleren.",
+  "settings.profile.deletion.paidPlans": {
+    one: "Je betaalt voor {count} abonnement. Zeg het op in Facturering en wacht tot de betaalde periode afloopt.",
+    other: "Je betaalt voor {count} abonnementen. Zeg ze op in Facturering en wacht tot hun betaalde periode afloopt.",
+  },
+  "settings.profile.deletion.sharedServers": {
+    one: "Je bent eigenaar van {count} server die andere mensen gebruiken. Verwijder de andere mensen of draag de server over aan een nieuwe eigenaar.",
+    other:
+      "Je bent eigenaar van {count} servers die andere mensen gebruiken. Verwijder de andere mensen of draag de servers over aan nieuwe eigenaren.",
+  },
+  "settings.profile.deletion.openBilling": "Facturering openen",
+  "settings.profile.deletion.action": "Account verwijderen",
+  "settings.profile.deletion.scheduledTitle": "Verwijdering gepland",
+  "settings.profile.deletion.daysLeft": { one: "Over {count} dag", other: "Over {count} dagen" },
+  "settings.profile.deletion.scheduledDescription": "OpenBot verwijdert je account op {date}.",
+  "settings.profile.deletion.scheduledBlocked":
+    "Als je op die datum nog voor een abonnement betaalt of eigenaar bent van een server die andere mensen gebruiken, annuleert OpenBot de verwijdering.",
+  "settings.profile.deletion.cancel": "Verwijdering annuleren",
+  "settings.profile.deletion.cancelled": "De verwijdering van je account is geannuleerd. Je account blijft bestaan.",
+  "settings.profile.deletion.loadFailed": "Kan de status van de accountverwijdering niet laden.",
+  "settings.profile.deletion.scheduleFailed": "Kan de accountverwijdering niet plannen. Probeer het opnieuw.",
+  "settings.profile.deletion.scheduleBlocked":
+    "Je kunt het account nu niet verwijderen. Je betaalt voor een abonnement of bent eigenaar van een server die andere mensen gebruiken.",
+  "settings.profile.deletion.cancelFailed": "Kan de accountverwijdering niet annuleren. Probeer het opnieuw.",
+  "settings.profile.deletion.dialog.title": "Je account verwijderen?",
+  "settings.profile.deletion.dialog.description":
+    "OpenBot verwijdert je account {days} dagen nadat je bevestigt. Tot die tijd kun je het annuleren.",
+  "settings.profile.deletion.dialog.timeline": "Wat er gebeurt",
+  "settings.profile.deletion.dialog.today": "Vandaag",
+  "settings.profile.deletion.dialog.todayDetail":
+    "De verwijdering wordt gepland. Je blijft ingelogd en je kunt het annuleren in Instellingen.",
+  "settings.profile.deletion.dialog.endDetail":
+    "OpenBot verwijdert het account. Na deze datum kun je het niet terugkrijgen.",
+  "settings.profile.deletion.dialog.deleted": "Verwijderd",
+  "settings.profile.deletion.dialog.deletedProfile": "Je profiel, naam en foto",
+  "settings.profile.deletion.dialog.deletedSessions": "Je aanmeldingen op alle computers en telefoons",
+  "settings.profile.deletion.dialog.deletedServers":
+    "De verbinding van je servers met OpenBot, je lidmaatschappen en je openstaande uitnodigingen",
+  "settings.profile.deletion.dialog.kept": "Behouden",
+  "settings.profile.deletion.dialog.keptLocal":
+    "Agents, chats en bestanden op je computers en servers. Ze hebben die nooit verlaten.",
+  "settings.profile.deletion.dialog.keptInvoices": "Facturen, omdat de wet dat vereist.",
+  "settings.profile.deletion.dialog.hold": "Ingedrukt houden om account te verwijderen",
+  "settings.profile.deletion.dialog.holdHint": "Houd de knop 2 seconden ingedrukt.",
   "settings.profile.sessions.title": "Accountsessies",
   "settings.profile.sessions.description":
     "Sessies blijven ingelogd tot je uitlogt of ze verbreekt. Verbreken beëindigt ook de actieve externe verbindingen van dit account.",
@@ -667,9 +714,9 @@ export const messages = {
     "OpenBot start opnieuw met een gedownloade update wanneer de agents inactief zijn. Leden van je servers worden kort losgekoppeld.",
   "settings.updates.idleRestart.title": "OpenBot opnieuw starten",
   "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot start opnieuw wanneer geen agent werkt. Nieuwe routineruns wachten tot dan.",
+    "OpenBot start opnieuw wanneer geen agent werkt. Routines blijven tot dan draaien.",
   "settings.updates.idleRestart.updateDescription":
-    "OpenBot installeert {target} wanneer geen agent werkt. Nieuwe routineruns wachten tot dan.",
+    "OpenBot installeert {target} wanneer geen agent werkt. Routines blijven tot dan draaien.",
   "settings.updates.idleRestart.relaunch": "Herstart bij inactiviteit",
   "settings.updates.idleRestart.update": "Installeer bij inactiviteit",
   "settings.updates.allowRemote.title": "Sta updates van serverleden toe",
@@ -778,8 +825,8 @@ export const messages = {
   "settings.voice.language.description": "De taal die je spreekt. Automatisch herkent hem uit de opname.",
   "settings.voice.language.modelLanguages":
     "De taal die je spreekt. Dit model kent alleen deze talen en herkent de taal niet zelf.",
-  "settings.voice.language.modelDetects":
-    "Parakeet herkent zelf de gesproken taal. Gebruik Whisper, Cohere of ElevenLabs om een taal in te stellen.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet herkent zelf de gesproken taal. Schrijft het de verkeerde taal, kies hier dan je taal. Dicteren gebruikt dan Whisper large-v3 turbo ({size}), en de tekst verschijnt pas na het stoppen.",
   "settings.voice.language.englishOnly":
     "Bark herkent alleen Engels. Gebruik Whisper, Cohere of ElevenLabs om een taal in te stellen.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -817,6 +864,8 @@ export const messages = {
     "Spraakgesprekken met elke agent gebruiken live spraak van OpenAI met de Codex-aanmelding van de server. Je stem, je verzoeken en de antwoorden van de agent gaan naar OpenAI.",
   "settings.voice.speech.speed.title": "Snelheid",
   "settings.voice.speech.voice.title": "Stem",
+  "settings.voice.speech.voice.description":
+    "Geldt vanaf je volgende spraakgesprek. Een agent met een eigen stem houdt die.",
   "settings.voice.speech.voice.female": "Vrouwenstem {number}",
   "settings.voice.speech.voice.male": "Mannenstem {number}",
   "settings.voice.speech.voice.listen": "Luisteren",
@@ -1017,6 +1066,8 @@ export const messages = {
   "settings.transfer.copy.new": "Nieuw",
   "settings.transfer.copy.notCopied":
     "Hun kanalen, routineflows, workflows en de map Shared worden ook gekopieerd. API-sleutels, aanmeldingen, connectors en chatgeschiedenis worden niet gekopieerd. Stel ze opnieuw in op de andere server.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "Hun kanalen, routineflows en workflows worden ook gekopieerd. API-sleutels, aanmeldingen, connectors en chatgeschiedenis worden niet gekopieerd. Stel ze opnieuw in op de andere server.",
   "settings.transfer.copy.submit": { one: "Kopieer {count} agent", other: "Kopieer {count} agents" },
   "settings.transfer.copy.duplicatesTitle": "Dubbele agents kopiëren?",
   "settings.transfer.copy.duplicatesDescription":

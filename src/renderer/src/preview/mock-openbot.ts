@@ -18,6 +18,7 @@ import {
   AGENT_DEFAULT_KEYS,
   AGENT_FOLDER_LIMIT,
   AGENT_INSTRUCTIONS_CHANGE_ITEM_TYPE,
+  AGENT_MEMORY_APP_NAMES,
   AGENT_WELCOME_ITEM_TYPE,
   type AgentAccessChange,
   type AgentBrowserProfile,
@@ -58,7 +59,9 @@ import {
   agentComputerUseEnabled,
   agentDefaultChoiceValues,
   agentExclusionCoverage,
+  agentExternalMemory,
   agentFolderCoverage,
+  agentMemoryChoice,
   agentMemoryEnabled,
   agentNewChatAllowed,
   agentQuickAcknowledgementEnabled,
@@ -137,6 +140,7 @@ import {
   hostMemoryReview,
   hostRemoteChatContent,
   hostSkillLearning,
+  isAgentMemoryApp,
   isAgentMemoryLimit,
   isAgentSummary,
   isMemoryReviewInterval,
@@ -265,6 +269,7 @@ import { createMockEvents } from "./mock-events";
 import { createMockGitHubConnector } from "./mock-github-connector";
 import { createMockHostAgentLimit } from "./mock-host-agent-limit";
 import { createMockHostPersonality } from "./mock-host-personality";
+import { createMockHostSharedInstructions } from "./mock-host-shared-instructions";
 import { createMockHostSignalHome } from "./mock-host-signal-home";
 import { createMockHostTimezone } from "./mock-host-timezone";
 import { createMockHostTurnLimits } from "./mock-host-turn-limits";
@@ -283,6 +288,7 @@ import { createMockReferral } from "./mock-referral";
 import { mockRoutineCalendar } from "./mock-routine-calendar";
 import { createMockRoutineFeed } from "./mock-routine-feed";
 import { type MockRoutineResultsOptions, mockRoutineResults } from "./mock-routine-results";
+import { DYNAMIC_DUO_PLAN, mockServerRecap } from "./mock-server-recap";
 import { applySidebarLayoutAction } from "./mock-sidebar-layout";
 import { createMockSkills, type MockSkillsOptions } from "./mock-skills";
 import { createMockStorage } from "./mock-storage";
@@ -486,6 +492,7 @@ const PREVIEW_BROWSERS: ExternalLinkBrowsers = {
 
 const MOCK_MCP_TOOL_COUNTS: Record<string, number> = { "Local SQLite": 12, Linear: 1, Figma: 6 };
 const MOCK_MCP_SIGN_IN_URL = "https://mcp.granola.ai/mcp";
+const MOCK_THREAD_NAMING_MS = 2_400;
 
 export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBotControls {
   const appInfo = clone(options.appInfo ?? STORY_APP_INFO);
@@ -1032,6 +1039,18 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     emitAgentEvent({ type: "agent-tasks-changed", snapshot: taskList(agentId) });
   }
 
+  function nameTaskLater(task: AgentTask, text: string): void {
+    const words = text.trim().split(/\s+/).slice(0, 5).join(" ");
+    if (!words) return;
+    task.naming = true;
+    setTimeout(() => {
+      if (!task.naming) return;
+      delete task.naming;
+      task.title = words.charAt(0).toUpperCase() + words.slice(1);
+      emitTasks(task.agentId);
+    }, MOCK_THREAD_NAMING_MS);
+  }
+
   const messagePins = new Map<string, { messageId: string; pinnedAt: string; pinnedBy: MessagePinner }[]>(
     Object.entries(clone(options.pinnedMessages ?? {})).map(([key, entries]) => [
       key,
@@ -1508,6 +1527,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       publishPresentation: async (presentation) => {
         dynamicIslandPresentation = clone(presentation);
       },
+      requestPublishWake: async () => undefined,
+      onPublishWake: () => () => undefined,
       getPresentation: async () => clone(dynamicIslandPresentation),
       getBuiltInDisplayGeometry: async () => ({ width: 192, height: 32 }),
       openBrowserTakeover: async () => undefined,
@@ -2254,6 +2275,11 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         clone(serverId === storyForeignServerId ? withStoryForeignProvider(agentStatus) : agentStatus),
       getRuntimeSnapshot: async () => clone(runtimeSnapshot),
       getHostAnalytics: async (input) => mockHostAnalytics(input, agents),
+      getServerRecap: async () =>
+        mockServerRecap(
+          DYNAMIC_DUO_PLAN,
+          agents.map((agent) => ({ id: agent.id, name: agent.name })),
+        ),
       getAnalytics: async (input) => {
         const agent = agents.find((entry) => entry.id === input.agentId);
         if (!agent) throw new Error("Agent not found.");
@@ -2455,6 +2481,28 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       updateAgentBuiltinMemory: async (input) => {
         await api.agent.updateAgent(input);
         return api.agent.getAgentBuiltinMemory(input.agentId);
+      },
+      getAgentMemorySource: async (agentId) => {
+        const agent = agents.find((candidate) => candidate.id === agentId);
+        if (!agent) throw new Error("Agent not found");
+        const source = agentExternalMemory(agent);
+        return {
+          memory: agentMemoryChoice(agent),
+          account: source
+            ? { mcpServerId: source.mcpServerId, name: AGENT_MEMORY_APP_NAMES[source.app], signedIn: true }
+            : null,
+        };
+      },
+      updateAgentMemorySource: async (input) => {
+        await api.agent.updateAgent({
+          agentId: input.agentId,
+          memory: input.memory !== "off",
+          memorySource:
+            isAgentMemoryApp(input.memory) && input.mcpServerId
+              ? { app: input.memory, mcpServerId: input.mcpServerId }
+              : null,
+        });
+        return api.agent.getAgentMemorySource(input.agentId);
       },
       getAgentFastMode: async (agentId) => {
         const agent = agents.find((candidate) => candidate.id === agentId);
@@ -2830,6 +2878,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           chatColor,
           liveVoice,
           spokenVoice,
+          memorySource,
           ...updates
         } = input;
         const updated: ClientAgentSummary = withAgentVoiceChange(
@@ -2852,6 +2901,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         else if (taskLimit) updated.taskLimit = taskLimit;
         if (chatColor === null) delete updated.chatColor;
         else if (chatColor) updated.chatColor = chatColor;
+        if (memorySource === null) delete updated.memorySource;
+        else if (memorySource) updated.memorySource = memorySource;
         if (updates.fastMode !== undefined && !(updates.fastMode && updates.ultrafast)) delete updated.ultrafast;
         if (!updated.fastMode) delete updated.ultrafast;
         agents = agents.map((agent) => (agent.id === updated.id ? updated : agent));
@@ -3441,6 +3492,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       },
       startTask: async (input) => {
         const task = createTask(input.agentId, input.text);
+        nameTaskLater(task, input.text);
         runTaskTurn(task, input.text);
         return clone(task);
       },
@@ -3454,6 +3506,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         queues.set(input.agentId, queue);
         emitAgentEvent({ type: "queue-changed", snapshot: clone(queue) });
         const task = createTask(input.agentId, delivery.text);
+        nameTaskLater(task, delivery.text);
         runTaskTurn(task, delivery.text);
         return clone(task);
       },
@@ -3531,6 +3584,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       },
       renameTask: async (input) => {
         const task = findTask(input.agentId, input.taskId);
+        delete task.naming;
         Object.assign(task, { title: input.title, updatedAt: new Date().toISOString() });
         emitTasks(input.agentId);
       },
@@ -3816,6 +3870,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       ...hostTurnLimits,
       ...createMockHostAgentLimit(() => agents.length),
       ...createMockHostPersonality(),
+      ...createMockHostSharedInstructions(),
       getAgentMemoryLimit: async () => hostAgentMemoryLimit(agentMemoryLimit),
       setAgentMemoryLimit: async (limit) => {
         if (!isAgentMemoryLimit(limit)) throw new Error("Agent memory limit is required.");

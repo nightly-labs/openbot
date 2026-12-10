@@ -11,6 +11,7 @@ import { MuseAgentClient } from "../src/backend/muse-client";
 import { PiAgentClient } from "../src/backend/pi-client";
 import { type AppServerNotification, getString, isRecord } from "../src/backend/protocol";
 import { requireProviderDriver } from "../src/backend/provider-drivers";
+import { completeLines } from "./complete-lines";
 
 const out = resolve(import.meta.dirname, "../.openbot-build/provider-image-mime-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-image-mime-"));
@@ -181,8 +182,7 @@ async function entries(path: string): Promise<object[]> {
     if (error.code === "ENOENT") return "";
     throw error;
   });
-  return content
-    .split("\n")
+  return completeLines(content)
     .filter(Boolean)
     .map((line) => {
       const value = JSON.parse(line);

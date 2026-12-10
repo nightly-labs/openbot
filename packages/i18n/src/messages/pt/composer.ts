@@ -120,12 +120,14 @@ export const messages = {
   "composer.voice.limitReached": "A gravação parou no limite de 10 minutos. O que você disse está na mensagem.",
   "composer.voice.microphoneStopped": "O microfone parou. O que você disse até aquele momento está na mensagem.",
   "composer.voice.languageNotice":
-    "O ditado conhece 25 idiomas europeus, como o inglês. Outros idiomas precisam de um modelo maior ({size}), e o texto aparece depois que você para.",
+    "O ditado detecta sozinho o idioma, entre 25 idiomas europeus como o inglês. Para outro idioma, ou quando suas palavras saem no idioma errado, use um modelo maior ({size}). O texto então aparece depois que você para.",
   "composer.voice.languageNotice.action": "Falo outro idioma",
   "composer.send.saveQueued": "Salvar mensagem na fila",
   "composer.send.voice": "Enviar mensagem de voz",
   "composer.send.message": "Enviar mensagem",
   "composer.send.answer": "Enviar resposta",
+  "composer.send.nextQuestion": "Próxima pergunta",
+  "composer.send.answers": "Enviar respostas",
   "composer.send.stop": "Parar agente",
   "composer.send.hint.enter": "Enviar (Enter). Shift+Enter adiciona uma nova linha.",
   "composer.send.hint.modEnterMac": "Enviar (⌘Enter). Enter adiciona uma nova linha.",
@@ -152,6 +154,14 @@ export const messages = {
   "composer.voice.prepareFailed": "Não foi possível preparar o modelo de voz. Tente novamente.",
   "composer.voice.noSpeechRecorded": "Nenhuma fala foi gravada.",
   "composer.voice.noSpeechDetected": "Nenhuma fala foi detectada.",
+  "composer.voice.silentMicrophone": "O microfone “{microphone}” não enviou som.",
+  "composer.voice.silentMicrophoneUnnamed": "O microfone não enviou som.",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "Abra Ajustes do Sistema → Som e escolha seu microfone em Entrada. Confira também se o microfone está permitido em Ajustes do Sistema → Privacidade e Segurança → Microfone.",
+  "composer.voice.silentMicrophoneHelp.windows":
+    "Abra Configurações → Sistema → Som e escolha seu microfone em Entrada.",
+  "composer.voice.silentMicrophoneHelp.linux":
+    "Abra as configurações de som do computador e escolha seu microfone como dispositivo de entrada.",
   "composer.voice.readFailed": "Não foi possível ler a resposta em voz alta.",
   "composer.voice.languageUnsupported":
     "Não foi possível ler a resposta em voz alta. Este idioma ainda não está disponível.",

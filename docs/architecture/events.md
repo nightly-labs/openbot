@@ -128,7 +128,7 @@ ignored or a duplicate. After a failure it keeps the file, because the run row c
 at startup, and in the background after it writes a new file, at most once each hour. The folder is
 not in the cache list of storage settings, because a queued run still needs its file.
 `bun run test:webhook-event-file` checks this. Runs use the existing agent and channel queues, provider
-limits, and approval controls. While a restart waits for idle agents (`holdRoutines`), the host
+limits, and approval controls. While a restart runs (`holdRoutines`), the host
 answers 503 and writes no receipt, so the sender retries after the restart.
 
 ### Analytics
@@ -261,6 +261,16 @@ owner or admin changes a Slack node (`route-workflows.ts`).
   such as Composio and Svix, make their own secret. The host encrypts the value in the same column as
   a secret that it made, so no migration is necessary. The answer is empty. For a host without the
   capability, the editor and the chat card leave out the button.
+- Remote hosts with `webhook-domain-v1` (`WEBHOOK_DOMAIN_ROUTES`) also read and set the custom
+  webhook domain of the host (`HostEventsService.getWebhookDomain` and `setWebhookDomain`). Both
+  routes need a host administrator. The host normalizes the domain (`normalizeWebhookDomain`: a
+  public DNS name, no scheme, port, path or private top label), checks it with two unsigned requests
+  through the domain (Signal answers `415` for `text/plain` and `401` for `application/json`), saves it
+  in `openbot-webhook-domain-v1.json`, and runs `syncRoutes({ all: true })`. `WebhookRelay` then
+  builds every URL as `https://<domain>/v1/webhooks/<routeId>`. The domain needs the user's own proxy
+  to Signal: Signal has no certificate for it. `null` clears the domain. For a host without the
+  capability, the editor leaves out the domain field. Mobile shows the URL that the host gives and
+  does not change the domain.
 - Remote hosts with `webhook-agent-secret-v1` (`WEBHOOK_AGENT_SECRET_ROUTES`) also give a new secret
   of an agent routine to that agent (`HostEventsService.giveSecretToAgent`). Under the write lock,
   the host makes a secret, replaces the routine secret, and then saves the secret as an API key of

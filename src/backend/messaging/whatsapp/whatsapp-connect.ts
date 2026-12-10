@@ -20,6 +20,7 @@ import { userJid } from "./whatsapp-events";
 import type { WhatsAppConnectionHandle, WhatsAppPolicy, WhatsAppRuntime } from "./whatsapp-runtime";
 import {
   answersEveryMessage,
+  lacksCountryCode,
   WhatsAppPairingRequests,
   type WhatsAppSenderRules,
   whatsAppNumberForms,
@@ -211,6 +212,7 @@ export class WhatsAppConnect implements WhatsAppPolicy {
     number: string,
     typed: boolean,
   ): Effect.Effect<string, WhatsAppConnectFailed> {
+    if (typed && lacksCountryCode(number)) return failure("error.messaging.whatsappNumberNotFound");
     const session = this.#handle(connectionId)?.session;
     const forms = whatsAppNumberForms(number);
     if (!session || (!typed && forms.length === 1)) return Effect.succeed(number);
@@ -423,6 +425,12 @@ export class WhatsAppConnect implements WhatsAppPolicy {
   }
 
   postsStatus(connectionId: string, platformChannelId: string): boolean {
+    const record = this.#store.connection(connectionId);
+    if (record?.platform !== "whatsapp") return true;
+    return this.workingMessage(connectionId) && platformChannelId.split("@")[0] === record.workspaceId;
+  }
+
+  postsNotices(connectionId: string, platformChannelId: string): boolean {
     if (this.#store.connection(connectionId)?.platform !== "whatsapp") return true;
     return this.workingMessage(connectionId) && !isJidGroup(platformChannelId);
   }
