@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { NO_GOOGLE_APP_CALLS } from "@openbot/contracts/google-apps-usage";
 import {
   AGENT_PROVIDERS,
   type AgentDefaults,
@@ -29,6 +30,7 @@ import {
 import { copiedTransferUpload } from "@openbot/team-client/team-api-requests";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import type { GoogleAppsState } from "../src/main/google-apps-allowance";
 import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/instance-transfer-everything-e2e");
@@ -245,6 +247,7 @@ function profile(name: string) {
     machineAlerts: MachineAlertSettings;
     modelVisibility: { provider: string; hidden: string[] }[];
     turnLimits: HostTurnLimitsInput;
+    googleAppsUsage: GoogleAppsState;
   } = {
     timezone: null,
     personality: { responseStyle: "natural" },
@@ -265,6 +268,7 @@ function profile(name: string) {
     machineAlerts: DEFAULT_MACHINE_ALERT_SETTINGS,
     modelVisibility: [],
     turnLimits: { turnLimit: null, agentTaskLimit: null },
+    googleAppsUsage: { month: "2026-12", calls: NO_GOOGLE_APP_CALLS, paidCredits: 0, limitCredits: 500 },
   };
   const identity: {
     name: string;
@@ -335,6 +339,7 @@ function profile(name: string) {
       machineAlerts: preference("machineAlerts"),
       modelVisibility: preference("modelVisibility"),
       turnLimits: preference("turnLimits"),
+      googleAppsUsage: preference("googleAppsUsage"),
     },
     memberPreferences: {
       read: () => [...members.values()],
@@ -712,6 +717,12 @@ try {
     machineAlerts: { diskPercent: 70, memoryPercent: 75, cpuPercent: 80, responsibleMemberId: "member-on-old-server" },
     modelVisibility: [{ provider: "codex", hidden: ["gpt-old-model"] }],
     turnLimits: { turnLimit: "unlimited", agentTaskLimit: 6 },
+    googleAppsUsage: {
+      month: "2026-12",
+      calls: { gmail: 640, calendar: 120, drive: 15 },
+      paidCredits: 6,
+      limitCredits: 40,
+    },
   } satisfies typeof source.serverPreferences);
 
   const fflate = await import("fflate");

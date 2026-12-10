@@ -148,6 +148,8 @@ export const messages = {
   "error.team.cacheExpiryCompactionUnsupported": "החיבור הזה לא תומך בכיווץ לפני שהמטמון פג.",
   "error.team.mediaApprovalCreditsUnsupported": "החיבור הזה לא תומך בסף אישור הקרדיטים.",
   "error.team.mediaApprovalCreditsInvalid": "יש להזין מספר שלם של קרדיטים בין 0 ל־100,000.",
+  "error.team.googleAppsUsageUnsupported": "החיבור הזה לא תומך בשימוש באפליקציות של Google.",
+  "error.team.googleAppsLimitInvalid": "יש להזין מספר שלם של קרדיטים בין 0 ל־100,000, או לכבות את המגבלה.",
   "error.team.providerEnvironmentUnsupported": "החיבור הזה לא תומך במשתני ספק.",
   "error.team.modelVisibilityUnsupported": "רשימת המודלים אינה נתמכת בחיבור הזה.",
   "error.team.providerDefaultUnsupported": "ספק ברירת המחדל אינו נתמך בחיבור הזה.",

@@ -2173,4 +2173,52 @@ export const messages = {
   "mobile.server.dashboard.changeFailed": "Nie zapisano zmiany na pulpicie.",
   "mobile.server.dashboard.tryAgain": "Spróbuj ponownie.",
   "mobile.server.providers.updateAllFailedTitle": "Niektóre aktualizacje się nie rozpoczęły",
+  "mobile.server.route.googleApps": "Aplikacje Google",
+  "mobile.server.googleApps.unsupported":
+    "Ten serwer nie może pokazać użycia aplikacji Google. Zaktualizuj OpenBot na serwerze.",
+  "mobile.server.googleApps.loadFailed": "Nie udało się wczytać użycia aplikacji Google.",
+  "mobile.server.googleApps.loading": "Wczytywanie użycia aplikacji Google…",
+  "mobile.server.googleApps.limitSaveFailed": "Nie udało się zapisać miesięcznego limitu kredytów. Spróbuj ponownie.",
+  "mobile.server.googleApps.calls": {
+    one: "{amount} wywołanie",
+    few: "{amount} wywołania",
+    many: "{amount} wywołań",
+    other: "{amount} wywołania",
+  },
+  "mobile.server.googleApps.credits": {
+    one: "{amount} kredyt",
+    few: "{amount} kredyty",
+    many: "{amount} kredytów",
+    other: "{amount} kredytu",
+  },
+  "mobile.server.googleApps.usedOf": "{used} z {allowance} wywołań w tym miesiącu",
+  "mobile.server.googleApps.pace": "W tym tempie: około {calls} do {date}",
+  "mobile.server.googleApps.resets": "Nowe darmowe wywołania zaczną się {date}.",
+  "mobile.server.googleApps.stoppedLimit":
+    "Wywołania aplikacji Google zostały zatrzymane. Serwer osiągnął miesięczny limit kredytów.",
+  "mobile.server.googleApps.stoppedCredits":
+    "Wywołania aplikacji Google zostały zatrzymane. Serwerowi skończyły się kredyty.",
+  "mobile.server.googleApps.pricing":
+    "Wszystkie aplikacje Google na tym serwerze dzielą {free} darmowych wywołań miesięcznie. Potem 1 kredyt = {perCredit} wywołań. Wyszukiwanie liczy się jako {search} wywołań.",
+  "mobile.server.googleApps.usageSection": "Ten miesiąc",
+  "mobile.server.googleApps.freeCalls": "Darmowe wywołania",
+  "mobile.server.googleApps.ofFree": "{used} z {free}",
+  "mobile.server.googleApps.paidCredits": "Użyte kredyty",
+  "mobile.server.googleApps.creditsSection": "Kredyty serwera",
+  "mobile.server.googleApps.balance": "Saldo",
+  "mobile.server.googleApps.addCredits": "Dodaj kredyty",
+  "mobile.server.googleApps.addCreditsHint": "Przenieś kredyty ze swojego konta na ten serwer.",
+  "mobile.server.googleApps.limitSection": "Miesięczny limit kredytów",
+  "mobile.server.googleApps.limit": "Miesięczny limit kredytów",
+  "mobile.server.googleApps.limitAmount": "Limit",
+  "mobile.server.googleApps.creditsUnit": "kredytów",
+  "mobile.server.googleApps.limitOn":
+    "Gdy serwer zużyje {limit} w miesiącu, wywołania aplikacji Google zatrzymają się do {date}.",
+  "mobile.server.googleApps.limitOff":
+    "Bez limitu. Wywołania aplikacji Google zużywają kredyty serwera, dopóki się nie skończą.",
+  "mobile.server.googleApps.limitInvalid": "Wpisz liczbę całkowitą od 0 do {max}.",
+  "mobile.server.googleApps.appsSection": "Według aplikacji",
+  "mobile.server.googleApps.app.gmail": "Gmail",
+  "mobile.server.googleApps.app.calendar": "Google Calendar",
+  "mobile.server.googleApps.app.drive": "Google Drive",
 } as const satisfies PartialTranslation<typeof source>;

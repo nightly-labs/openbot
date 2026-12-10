@@ -619,6 +619,7 @@
     "test:purchase-alert": "bun apps/auth-api/scripts/purchase-alert-e2e.ts",
     "test:credits": "bun apps/auth-api/scripts/credits-e2e.ts",
     "test:credit-media": "bun apps/auth-api/scripts/credit-media-e2e.ts",
+    "test:google-apps-credits": "bun apps/auth-api/scripts/google-apps-credits-e2e.ts",
     "test:uploaded-content": "node apps/auth-api/scripts/uploaded-content-e2e.ts",
     "test:remote-auth-events": "bun apps/auth-api/scripts/remote-auth-events-e2e.ts",
     "test:auth-event-push": "bun apps/auth-api/scripts/auth-event-push-e2e.ts",

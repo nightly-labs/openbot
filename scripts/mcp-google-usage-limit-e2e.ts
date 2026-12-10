@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import type { GoogleAppsStopEvent } from "@openbot/contracts/google-apps-stop-events";
 import type { McpServerConfig } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { GOOGLE_MCP_FREE_DAILY_UNITS } from "@openbot/contracts/signal-protocol/google-oauth";
@@ -14,7 +15,7 @@ import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
 import { McpGateway } from "../src/backend/agent/mcp-gateway";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import { GoogleMcpUsage } from "../src/backend/google-mcp-usage";
+import { type GoogleAppsRefusal, GoogleMcpUsage } from "../src/backend/google-mcp-usage";
 import type { McpOAuthAuthority } from "../src/backend/mcp-oauth-provider";
 import { McpServerStore } from "../src/backend/mcp-server-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
@@ -145,7 +146,10 @@ function httpRow(name: string, url: string): McpServerConfig {
   };
 }
 
+const googleUsage = new GoogleMcpUsage();
+
 const oauth: McpOAuthAuthority = {
+  googleMcpUsage: googleUsage,
   accessToken: () => Effect.succeed("ya29.e2e-access"),
   refreshAccessToken: () => Effect.succeed(null),
   endRefusedSignIn: () => Effect.succeed(false),
@@ -217,6 +221,8 @@ const steps: Step[] = [];
 const failures: string[] = [];
 const clients: Client[] = [];
 let gateway: McpGateway | undefined;
+const E2E_AGENT_ID = "agent-google-apps-e2e";
+const appsStops: Array<[string, GoogleAppsStopEvent]> = [];
 
 async function step(name: string, run: () => Promise<string>) {
   try {
@@ -237,7 +243,12 @@ try {
     credentials: { ...NO_PROVIDER_CREDENTIALS, mcpOAuth: oauth },
     computerUseMcpServer: () => null,
     logger: createOpenBotLogger("mcp-gateway", () => undefined),
-    hooks: { emitError: () => undefined, refreshAllAgentRuntimes: () => Effect.void },
+    agents: () => [{ id: E2E_AGENT_ID, name: "Google apps e2e" }],
+    hooks: {
+      emitError: () => undefined,
+      refreshAllAgentRuntimes: () => Effect.void,
+      googleAppsStopped: (agentId, stop) => void appsStops.push([agentId, stop]),
+    },
   });
   gateway = opened;
   store.save(httpRow("Gmail shared", SHARED_ROW));
@@ -251,8 +262,8 @@ try {
     assert.ok(found, `the row for ${url} is saved`);
     return found;
   };
-  const connect = async (url: string) => {
-    const endpoint = await runCauseEffect(opened.endpoint(row(url)));
+  const connect = async (url: string, agentId: string | null = null) => {
+    const endpoint = await runCauseEffect(opened.endpoint(row(url), agentId));
     assert.ok("proxied" in endpoint && endpoint.proxied, "the Google server goes through the sign-in proxy");
     const client = new Client({ name: "provider-e2e", version: "1" }, { capabilities: {} });
     await client.connect(
@@ -395,11 +406,84 @@ try {
     const usage = new GoogleMcpUsage(() => now);
     const meter = usage.meter(SHARED_ROW, SHARED_ROW, true);
     assert.ok(meter);
-    assert.equal(meter.take(Array(searchesInLimit).fill("search_threads")), null);
-    assert.equal(meter.take(["list_labels"]), DAILY_LIMIT);
+    assert.equal(Effect.runSync(meter.take(Array(searchesInLimit).fill("search_threads"))), null);
+    assert.equal(Effect.runSync(meter.take(["list_labels"]))?.message, DAILY_LIMIT);
     now = new Date("2026-12-09T08:00:00Z");
-    assert.equal(meter.take(["search_threads"]), null);
+    assert.equal(Effect.runSync(meter.take(["search_threads"])), null);
     return "07:59 UTC refused, 08:00 UTC (midnight Pacific) accepted";
+  });
+
+  const appsCalls: Array<[string, number]> = [];
+  let appsRefusal: GoogleAppsRefusal | null = null;
+
+  await step(
+    "with the monthly Google apps meter, Gmail skips the daily limit and counts a search as 10 calls",
+    async () => {
+      googleUsage.useAppsMeter({
+        take: (app, calls) =>
+          Effect.sync(() => {
+            if (appsRefusal) return appsRefusal;
+            appsCalls.push([app, calls]);
+            return null;
+          }),
+        give: (app, calls) => Effect.sync(() => void appsCalls.push([app, -calls])),
+        report: () => ({ month: "2026-12", calls: 0 }),
+      });
+      const reached = upstream.toolCalls.length;
+      const search = await shared.callTool({ name: "search_threads", arguments: { query: "monthly" } });
+      const labels = await shared.callTool({ name: "list_labels", arguments: {} });
+      assert.notEqual(search.isError, true);
+      assert.notEqual(labels.isError, true);
+      assert.equal(upstream.toolCalls.length, reached + 2, "both calls reached Google over the daily limit");
+      assert.deepEqual(appsCalls, [
+        ["gmail", 10],
+        ["gmail", 1],
+      ]);
+      return JSON.stringify(appsCalls);
+    },
+  );
+
+  await step("each refusal of the Google apps meter becomes its plain message and does not reach Google", async () => {
+    const reached = upstream.toolCalls.length;
+    const messages: string[] = [];
+    for (const [refusal, key] of [
+      ["limit", "error.backend.googleAppsLimitReached"],
+      ["credits", "error.backend.googleAppsNoCredits"],
+      ["unavailable", "error.backend.googleAppsCreditsUnavailable"],
+    ] as const) {
+      appsRefusal = refusal;
+      const expected = sourceText(key, { service: "Gmail" });
+      const proxied = await shared.callTool({ name: "list_labels", arguments: {} });
+      assert.equal(proxied.isError, true);
+      assert.equal(toolText(proxied), expected);
+      assert.deepEqual(await runCauseEffect(opened.callTool(row(SHARED_ROW), "list_labels", {})), { error: expected });
+      messages.push(expected);
+    }
+    appsRefusal = null;
+    assert.equal(upstream.toolCalls.length, reached, "Google got no refused call");
+    return messages.join(" | ");
+  });
+
+  await step("an agent's limit or credits refusal reports one Google apps stop for the chat card", async () => {
+    const agentClient = await connect(SHARED_ROW, E2E_AGENT_ID);
+    appsStops.length = 0;
+    for (const refusal of ["limit", "credits", "unavailable"] as const) {
+      appsRefusal = refusal;
+      const proxied = await agentClient.callTool({ name: "list_labels", arguments: {} });
+      assert.equal(proxied.isError, true);
+      await runCauseEffect(opened.callTool(row(SHARED_ROW), "list_labels", {}, E2E_AGENT_ID));
+      await runCauseEffect(opened.callTool(row(SHARED_ROW), "list_labels", {}));
+    }
+    appsRefusal = null;
+    const limit = { stop: "limit", app: "gmail" };
+    const credits = { stop: "credits", app: "gmail" };
+    assert.deepEqual(appsStops, [
+      [E2E_AGENT_ID, limit],
+      [E2E_AGENT_ID, limit],
+      [E2E_AGENT_ID, credits],
+      [E2E_AGENT_ID, credits],
+    ]);
+    return JSON.stringify(appsStops);
   });
 
   await step("an MCP server that is not from Google has no meter", async () => {
