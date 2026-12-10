@@ -146,7 +146,7 @@ function httpRow(name: string, url: string): McpServerConfig {
   };
 }
 
-const googleUsage = new GoogleMcpUsage();
+const googleUsage = new GoogleMcpUsage(() => new Date("2027-04-09T12:00:00Z"));
 
 const oauth: McpOAuthAuthority = {
   googleMcpUsage: googleUsage,
@@ -401,16 +401,25 @@ try {
     return `${searchesInLimit} calls answered with HTTP 500 used the limit; the next call got the limit message`;
   });
 
+  await step("before April 2027 the daily meter counts the calls but does not stop them", async () => {
+    const usage = new GoogleMcpUsage(() => new Date("2026-12-09T12:00:00Z"));
+    const meter = usage.meter(SHARED_ROW, SHARED_ROW, true);
+    assert.ok(meter);
+    assert.equal(Effect.runSync(meter.take(Array(searchesInLimit * 2).fill("search_threads"))), null);
+    assert.equal(usage.report(SHARED_ROW).units, GOOGLE_MCP_FREE_DAILY_UNITS * 2);
+    return `${searchesInLimit * 2} searches on 2026-12-09 were not refused, and the meter counted ${GOOGLE_MCP_FREE_DAILY_UNITS * 2} units`;
+  });
+
   await step("the limit starts again on the next day in Pacific time", async () => {
-    let now = new Date("2026-12-09T07:59:00Z");
+    let now = new Date("2027-04-09T06:59:00Z");
     const usage = new GoogleMcpUsage(() => now);
     const meter = usage.meter(SHARED_ROW, SHARED_ROW, true);
     assert.ok(meter);
     assert.equal(Effect.runSync(meter.take(Array(searchesInLimit).fill("search_threads"))), null);
     assert.equal(Effect.runSync(meter.take(["list_labels"]))?.message, DAILY_LIMIT);
-    now = new Date("2026-12-09T08:00:00Z");
+    now = new Date("2027-04-09T07:00:00Z");
     assert.equal(Effect.runSync(meter.take(["search_threads"])), null);
-    return "07:59 UTC refused, 08:00 UTC (midnight Pacific) accepted";
+    return "06:59 UTC refused, 07:00 UTC (midnight Pacific daylight time) accepted";
   });
 
   const appsCalls: Array<[string, number]> = [];
