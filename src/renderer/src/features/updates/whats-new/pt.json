@@ -1,5 +1,34 @@
 [
   {
+    "version": "0.88.0",
+    "date": "2026-12-10",
+    "notices": ["Atualize o servidor em que você entrou para a versão 0.88.0 para usar os novos recursos do servidor."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Converse com o editor de fluxos de trabalho ao lado da tela do fluxo de trabalho. Ele sabe quais etapas você selecionou e mostra cada etapa que ele altera.",
+          "Fale com qualquer agente usando a voz do Gemini Live. Ative-a em Configurações › Voz e adicione sua chave de API do Gemini.",
+          "A página Uso mostra quanto os seus planos do ChatGPT, Claude, Gemini e Grok economizam em comparação com os preços da API.",
+          "Exclua sua conta em Configurações › Perfil. Você pode cancelar a exclusão em até 30 dias."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Quando o seu endereço de e-mail tem um domínio digitado errado, o formulário de login mostra o endereço corrigido."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Um chat longo não fica mais lento depois que você rola muito para cima e volta para baixo.",
+          "Quando o OpenBot reinicia ou trava enquanto um agente trabalha na sua mensagem, o agente agora continua."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.87.0",
     "date": "2026-12-08",
     "notices": ["Atualize o servidor em que você entrou para a versão 0.87.0 para usar os novos recursos do servidor."],

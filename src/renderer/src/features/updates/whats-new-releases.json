@@ -1,5 +1,32 @@
 [
   {
+    "version": "0.88.0",
+    "date": "2026-12-10",
+    "notices": ["Update your joined server to 0.88.0 to use the new server features."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Chat with the workflow builder next to the workflow canvas. It knows which steps you selected and shows each step that it changes.",
+          "Talk to any agent with Gemini Live voice. Turn it on in Settings > Voice and add your Gemini API key.",
+          "The Usage page shows how much your ChatGPT, Claude, Gemini and Grok plans save compared with API prices.",
+          "Delete your account in Settings > Profile. You can cancel the deletion for 30 days."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": ["When your email address has a mistyped domain, the sign-in form shows the corrected address."]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "A long chat no longer gets slow after you scroll far up and back down.",
+          "When OpenBot restarts or crashes while an agent works on your message, the agent now continues."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.87.0",
     "date": "2026-12-08",
     "notices": ["Update your joined server to 0.87.0 to use the new server features."],
