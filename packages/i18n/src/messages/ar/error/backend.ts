@@ -292,6 +292,8 @@ export const messages = {
   "error.backend.googleSignInUnavailable": "تعذّر على OpenBot إكمال تسجيل الدخول إلى Google. حاول مرة أخرى لاحقًا.",
   "error.backend.googleMcpDailyLimit": "بلغ {service} الحد اليومي في OpenBot لحساب Google هذا. سيعمل مرة أخرى غدًا.",
   "error.backend.googleMcpLimited": "حدّت Google من استخدام {service} مؤقتًا. حاول مرة أخرى لاحقًا.",
+  "error.backend.googleCalendarWithheld":
+    "رفضت Google هذا الطلب: تحمي قاعدة لحماية البيانات في Google تقويمًا أو حدثًا واحدًا أو أكثر فيه. لا يمكن لـ OpenBot تغيير هذه القاعدة. لقراءة الأحداث، حاول مرة أخرى بالتقويم الرئيسي فقط أو بفترة زمنية أقصر.",
   "error.backend.mcpSignInAppRefused":
     "لم يقبل خادم تسجيل الدخول تطبيق تسجيل الدخول لهذا الخادم. تحقّق من Client ID وClient secret لتطبيق تسجيل الدخول، ثم سجّل الدخول مرة أخرى.",
   "error.backend.mcpSignInAppSecretMissing":

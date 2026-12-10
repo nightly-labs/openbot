@@ -331,6 +331,8 @@ export const messages = {
     "{service} heeft de OpenBot-limiet van vandaag voor dit Google-account bereikt. Morgen werkt het weer.",
   "error.backend.googleMcpLimited":
     "Google beperkt het gebruik van {service} op dit moment. Probeer het later opnieuw.",
+  "error.backend.googleCalendarWithheld":
+    "Google heeft dit verzoek geweigerd: een regel voor gegevensbescherming van Google beschermt een of meer van de agenda's of afspraken erin. OpenBot kan deze regel niet wijzigen. Probeer het opnieuw met alleen de hoofdagenda of een kortere periode om afspraken te lezen.",
   "error.backend.mcpSignInAppRefused":
     "De inlogserver heeft de inlog-app van deze server niet geaccepteerd. Controleer de client-ID en het clientgeheim van de inlog-app en log daarna opnieuw in.",
   "error.backend.mcpSignInAppSecretMissing":

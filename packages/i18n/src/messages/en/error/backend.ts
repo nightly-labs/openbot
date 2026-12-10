@@ -305,6 +305,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.googleMcpDailyLimit":
     "{service} reached today's OpenBot limit for this Google account. It works again tomorrow.",
   "error.backend.googleMcpLimited": "Google limited {service} use for now. Try again later.",
+  "error.backend.googleCalendarWithheld":
+    "Google refused this request: a Google data protection rule protects one or more of the calendars or events in it. OpenBot cannot change this rule. To read events, try again with only the main calendar or a shorter time range.",
   "error.backend.mcpSignInAppRefused":
     "The sign-in server did not accept the sign-in app of this server. Check the client ID and the client secret of the sign-in app, then sign in again.",
   "error.backend.mcpSignInAppSecretMissing":

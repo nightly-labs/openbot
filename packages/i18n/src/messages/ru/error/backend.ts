@@ -319,6 +319,8 @@ export const messages = {
   "error.backend.googleMcpDailyLimit":
     "{service} достиг сегодняшнего лимита OpenBot для этого аккаунта Google. Сервис снова заработает завтра.",
   "error.backend.googleMcpLimited": "Google временно ограничил использование {service}. Повторите попытку позже.",
+  "error.backend.googleCalendarWithheld":
+    "Google отклонил этот запрос: правило защиты данных Google защищает один или несколько календарей или событий в нём. OpenBot не может изменить это правило. Чтобы прочитать события, повторите попытку только с основным календарём или с более коротким периодом.",
   "error.backend.mcpSignInAppRefused":
     "Сервер входа не принял приложение входа этого сервера. Проверьте ID клиента и секрет клиента приложения входа, затем войдите снова.",
   "error.backend.mcpSignInAppSecretMissing":

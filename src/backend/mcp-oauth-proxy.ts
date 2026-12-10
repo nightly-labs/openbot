@@ -6,7 +6,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, registerSecretValue, toLogValue } from "@openbot/logging";
 import { Effect, Semaphore } from "effect";
 import { runCauseEffect } from "./effect-boundary";
-import type { McpToolMeter } from "./google-mcp-usage";
+import { isGooglePolicyRefusal, type McpToolMeter } from "./google-mcp-usage";
 import { McpOperationError, mcpCall, mcpSync } from "./mcp-effects";
 
 const logger = createOpenBotLogger("mcp-oauth-proxy");
@@ -290,6 +290,16 @@ export class McpOAuthProxy {
       const value = upstream.headers.get(name);
       if (value !== null) headers[name] = value;
     }
+    const withheldMessage = upstream.ok && tools.length > 0 ? target.meter?.withheldMessage : null;
+    if (withheldMessage) {
+      const sent = Buffer.from(yield* mcpCall(() => upstream.arrayBuffer()));
+      const withheld = withheldAnswer(sent, upstream.headers.get("content-type"), withheldMessage);
+      if (withheld) logger.warn("Google refused an MCP tool call by its data protection rules.");
+      response.writeHead(upstream.status, headers);
+      start.answered = true;
+      response.end(withheld ?? sent);
+      return;
+    }
     response.writeHead(upstream.status, headers);
     response.flushHeaders();
     start.answered = upstream.ok;
@@ -563,6 +573,38 @@ function answerRequests(response: ServerResponse, body: Buffer | null, message: 
         : { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: message }], isError: true } },
     ),
   );
+}
+
+function withheldAnswer(sent: Buffer, contentType: string | null, message: string): Buffer | null {
+  const text = sent.toString("utf8");
+  if (!contentType?.toLowerCase().startsWith("text/event-stream")) {
+    const answer = withheldMessages(text, message);
+    return answer === null ? null : Buffer.from(answer);
+  }
+  let replaced = false;
+  const lines = text.split(/\r?\n/u).map((line) => {
+    const answer = line.startsWith("data:") ? withheldMessages(line.slice(5), message) : null;
+    if (answer === null) return line;
+    replaced = true;
+    return `data: ${answer}`;
+  });
+  return replaced ? Buffer.from(lines.join("\n")) : null;
+}
+
+function withheldMessages(json: string, message: string): string | null {
+  let parsed: unknown = null;
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  const messages = Array.isArray(parsed) ? parsed : [parsed];
+  const refused = (item: unknown) => isDynamicRecord(item) && isGooglePolicyRefusal(item.result);
+  if (!messages.some(refused)) return null;
+  const answers = messages.map((item) =>
+    refused(item) ? { ...item, result: { content: [{ type: "text", text: message }], isError: true } } : item,
+  );
+  return JSON.stringify(Array.isArray(parsed) ? answers : answers[0]);
 }
 
 function writeJsonRpc(response: ServerResponse, batch: boolean, answers: readonly unknown[]): void {
