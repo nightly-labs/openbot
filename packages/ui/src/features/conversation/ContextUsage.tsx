@@ -42,9 +42,15 @@ export function contextUsageView(state: AgentContextState | undefined): ContextU
   if (!state) return undefined;
   const { usage, compaction } = state;
   if (!usage)
-    return compaction === null || compaction.status === "running"
-      ? { usedTokens: 0, windowTokens: 0, autoCompactAt: null, sizeUnknown: true, compacting: compaction !== null }
-      : undefined;
+    return compaction?.status === "failed"
+      ? undefined
+      : {
+          usedTokens: 0,
+          windowTokens: 0,
+          autoCompactAt: null,
+          sizeUnknown: true,
+          compacting: compaction?.status === "running",
+        };
   return {
     ...usage,
     compacting: compaction?.status === "running",

@@ -171,6 +171,7 @@ export class ContextCompaction {
   readonly #display = new Map<string, Omit<AgentContextState, "agentId" | "threadId">>();
   readonly #awaitingPostCompaction = new Set<string>();
   readonly #usageWhileCompacting = new Map<string, NonNullable<AgentContextState["usage"]>>();
+  readonly #unknownAfterCompaction = new Set<string>();
   readonly #estimating = new Set<string>();
   readonly #durations = new Map<string, number>();
   readonly #changed: () => void;
@@ -269,6 +270,7 @@ export class ContextCompaction {
     categories?: AgentContextCategoryUsage[],
   ): void {
     if (!Number.isFinite(usedTokens) || usedTokens < 0 || !Number.isFinite(windowTokens) || windowTokens <= 0) return;
+    this.#unknownAfterCompaction.delete(threadId);
     const display = this.#display.get(threadId) ?? { usage: null, compaction: null };
     const previous = display.usage;
     display.usage = {
@@ -285,6 +287,18 @@ export class ContextCompaction {
     if (after) this.#sendPendingReport(threadId, usedTokens);
     this.#display.set(threadId, display);
     if (after || JSON.stringify(previous) !== JSON.stringify(display.usage)) this.#scheduleUsageChange();
+  }
+
+  forgetUsage(threadId: string): void {
+    const display = this.#display.get(threadId);
+    if (!display?.usage) return;
+    this.#usageWhileCompacting.delete(threadId);
+    if (display.compaction?.status === "running") {
+      this.#unknownAfterCompaction.add(threadId);
+      return;
+    }
+    display.usage = null;
+    this.#scheduleUsageChange();
   }
 
   #scheduleUsageChange(): void {
@@ -343,6 +357,8 @@ export class ContextCompaction {
     if (status === "completed" && previous?.status === "running")
       this.#durations.set(threadId, Math.max(1, Date.now() - startedAt));
     if (status !== "running") this.#finishReport(threadId, compaction, display.usage?.windowTokens ?? null);
+    if (status === "completed" && this.#unknownAfterCompaction.has(threadId)) display.usage = null;
+    if (status !== "running") this.#unknownAfterCompaction.delete(threadId);
     this.#display.set(threadId, display);
     this.#emitChanged();
     if (status === "completed") this.#compacted(threadId);
@@ -768,6 +784,7 @@ export class ContextCompaction {
     this.#durations.delete(threadId);
     this.#awaitingPostCompaction.delete(threadId);
     this.#usageWhileCompacting.delete(threadId);
+    this.#unknownAfterCompaction.delete(threadId);
     this.#estimating.delete(threadId);
     this.#retriedThreads.delete(threadId);
     this.#cacheExpiry.cancel(threadId);
@@ -830,6 +847,7 @@ export class ContextCompaction {
     this.#durations.clear();
     this.#awaitingPostCompaction.clear();
     this.#usageWhileCompacting.clear();
+    this.#unknownAfterCompaction.clear();
     this.#estimating.clear();
   }
 

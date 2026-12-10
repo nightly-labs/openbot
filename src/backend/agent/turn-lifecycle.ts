@@ -2364,6 +2364,7 @@ export class TurnLifecycle {
             usage.estimated === true,
             isAgentContextCategories(usage.categories) ? usage.categories : undefined,
           );
+        else if (last?.totalTokens === null) this.#compaction.forgetUsage(threadId);
         return;
       }
       case "openbot/turn-continues": {

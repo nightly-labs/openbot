@@ -17,19 +17,19 @@ export function contextUsageView(state: AgentContextState | undefined): ContextU
   if (!state) return undefined;
   const { usage, compaction } = state;
   if (!usage)
-    return compaction === null || compaction.status === "running"
-      ? {
+    return compaction?.status === "failed"
+      ? undefined
+      : {
           usedTokens: 0,
           windowTokens: 0,
           autoCompactAt: null,
           nativeManaged: false,
           estimated: false,
           sizeUnknown: true,
-          compacting: compaction !== null,
+          compacting: compaction?.status === "running",
           lastCompaction: null,
           categories: [],
-        }
-      : undefined;
+        };
   return {
     usedTokens: usage.usedTokens,
     windowTokens: usage.windowTokens,

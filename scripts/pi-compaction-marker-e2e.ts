@@ -141,6 +141,9 @@ const report: {
   compaction?: NonNullable<AgentContextState["compaction"]>;
   usageAfter?: number | null;
   compactCommands?: number;
+  unknownCompaction?: NonNullable<AgentContextState["compaction"]>;
+  usageAfterUnknown?: number | null;
+  usageAfterReply?: number;
   passed: boolean;
   failures: string[];
   error?: string;
@@ -194,6 +197,35 @@ try {
     report.failures.push(`The marker shows ${compaction.afterTokens} tokens after, not ${COMPACTED_TOKENS}.`);
   if (report.usageAfter !== COMPACTED_TOKENS)
     report.failures.push(`The context usage is ${report.usageAfter} tokens, not ${COMPACTED_TOKENS}.`);
+
+  writeFileSync(join(root, "unknown-after-compact"), "");
+  await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "Second message." }));
+  await waitFor(
+    "the second turn to end",
+    () => idle(agent.id) && contextState(agent.id)?.usage?.usedTokens === LARGE_TOKENS,
+  );
+  await runCauseEffect(agents.compactAgentContext(agent.id));
+  const unknownCompaction = await waitFor("the second compaction to end", () => {
+    const current = contextState(agent.id)?.compaction;
+    return current?.status === "completed" && current.id !== compaction.id ? current : null;
+  });
+  report.unknownCompaction = unknownCompaction;
+  report.usageAfterUnknown = contextState(agent.id)?.usage?.usedTokens ?? null;
+  if (report.usageAfterUnknown !== null)
+    report.failures.push(
+      `After Pi reports no token count, the context usage is ${report.usageAfterUnknown} tokens, not unknown.`,
+    );
+  if (unknownCompaction.beforeTokens !== LARGE_TOKENS)
+    report.failures.push(
+      `The second marker shows ${unknownCompaction.beforeTokens} tokens before, not ${LARGE_TOKENS}.`,
+    );
+  await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "Third message." }));
+  report.usageAfterReply = await waitFor(
+    "the reading after the next reply",
+    () => idle(agent.id) && contextState(agent.id)?.usage?.usedTokens,
+  );
+  if (report.usageAfterReply !== LARGE_TOKENS)
+    report.failures.push(`After the next reply, the context usage is ${report.usageAfterReply}, not ${LARGE_TOKENS}.`);
   report.passed = report.failures.length === 0;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
