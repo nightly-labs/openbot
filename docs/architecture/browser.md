@@ -164,7 +164,11 @@ The tab preload (`src/preload/browser-page.ts`) makes page values agree with Chr
 the screen position, `window.chrome` and the passkey dialog. It also makes `window.print()` do
 nothing in each window that it installs in: the page, a frame that loads, and a blank frame that the
 page reaches through `contentWindow` or `contentDocument`. Thus a page in an agent tab cannot open the
-system Print dialog over the app, also not for a person in takeover. A blank frame that the page
+system Print dialog over the app, also not for a person in takeover. In the same windows,
+`navigator.setAppBadge()` and `navigator.clearAppBadge()` do nothing. Each tab session also registers
+a service worker preload (`src/preload/browser-service-worker.ts`) that does the same in the service
+workers of a site. Electron sends these calls to the badge of the OpenBot app icon (the Dock on
+macOS), and no web page must change it. A blank frame that the page
 reaches only by index or name (`frames[0]`) is not covered. Each replaced function is a Proxy that
 reads as native code. Its `setPrototypeOf` trap throws `Cyclic __proto__ value` as a native function
 does, because V8 stops that check at a Proxy and bot checks find a Proxy that way. CDP calls do not
