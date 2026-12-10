@@ -50,6 +50,7 @@ import {
 } from "../mcp-provider-shapes";
 import {
   type ModelTextMask,
+  mcpReplyValues,
   mcpSecretValues,
   modelTextMask,
   redactMcpModelText,
@@ -740,15 +741,19 @@ export class McpGateway {
   }
 
   redactModelText(text: string): string {
-    return redactMcpModelText(text, this.#secretValues());
+    return redactMcpModelText(text, this.#replyValues());
   }
 
   modelTextMask(): ModelTextMask {
-    return modelTextMask(this.#secretValues());
+    return modelTextMask(this.#replyValues());
   }
 
   #secretValues(): string[] {
     return [...mcpSecretValues(this.#servers.list()), ...this.#handoff.values()];
+  }
+
+  #replyValues(): string[] {
+    return [...mcpReplyValues(this.#servers.list()), ...this.#handoff.replyValues()];
   }
 }
 

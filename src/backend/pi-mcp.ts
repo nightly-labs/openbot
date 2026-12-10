@@ -5,7 +5,7 @@ import { COMPUTER_USE_MCP_SERVER_NAME } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { LocalMcpSession } from "./local-mcp-bridge";
 import type { ClaudeMcpServer } from "./mcp-provider-shapes";
-import { isInheritedProfileValue } from "./mcp-redaction";
+import { isInheritedProfileValue, isPlainMcpSetting } from "./mcp-redaction";
 import { type StdioMcpRelay, startStdioMcpRelay } from "./mcp-stdio-relay";
 import { OPENBOT_DYNAMIC_TOOLS } from "./openbot-tools";
 import { COMPUTER_USE_GUIDE_URI, piMcpServerName } from "./pi-mcp-names";
@@ -88,6 +88,10 @@ export interface PiMcpExtension {
   close: () => Effect.Effect<void, import("./provider-client-effects").ProviderClientOperationError>;
 }
 
+export interface PiMcpServerExtension extends PiMcpExtension {
+  replySecrets: string[];
+}
+
 export interface PiStdioRelayOptions {
   environment: Record<string, string>;
   cwd: string;
@@ -105,6 +109,7 @@ export const createPiMcpExtension = Effect.fn("PiMcp.createExtension")(function*
   const path = join(folder, "mcp.mjs");
   const environment: Record<string, string> = {};
   const secrets: string[] = [];
+  const replySecrets: string[] = [];
   let count = 0;
   const values = (pairs: Record<string, string>) =>
     Object.fromEntries(
@@ -112,6 +117,7 @@ export const createPiMcpExtension = Effect.fn("PiMcp.createExtension")(function*
         if (value === "") return [key, ""];
         const variable = `OPENBOT_PI_MCP_VALUE_${count++}`;
         if (!isInheritedProfileValue(key, value)) secrets.push(value);
+        if (!isInheritedProfileValue(key, value) && !isPlainMcpSetting(key, value)) replySecrets.push(value);
         environment[variable] = value;
         return [key, `\${${variable}}`];
       }),
@@ -173,10 +179,11 @@ export const createPiMcpExtension = Effect.fn("PiMcp.createExtension")(function*
     path,
     environment,
     secrets,
+    replySecrets,
     close: () =>
       Effect.andThen(
         closeRelays,
         providerCall(() => rm(folder, { recursive: true, force: true })),
       ),
-  } satisfies PiMcpExtension;
+  } satisfies PiMcpServerExtension;
 });

@@ -1,5 +1,6 @@
 import type { McpServerConfig } from "@openbot/contracts/ipc";
 import {
+  containsSecret,
   isSecretName,
   type LogValue,
   longestSpacedSecretLength,
@@ -73,12 +74,28 @@ export function registerMcpSecretValues(config: McpServerConfig): void {
 }
 
 export function mcpSecretValues(configs: readonly McpServerConfig[]): string[] {
+  return mcpValues(configs, () => true);
+}
+
+export function mcpReplyValues(configs: readonly McpServerConfig[]): string[] {
+  return mcpValues(configs, (name, value) => !isPlainMcpSetting(name, value));
+}
+
+const SECRET_NAME_ENDING = /(?:pass|pwd|key)$/iu;
+const PLAIN_SETTING =
+  /^(?:\p{Lu}?\p{Ll}+|\p{Lu}+|\d+(?:\.\d+)?|(?:[a-z0-9-]+\.)+[a-z]{2,}|(?:~|\.{1,2})?(?:\/[\w.@-]+)+\/?|[A-Za-z]:(?:\\[\w.@ -]+)+\\?|(?:application|audio|font|image|message|model|multipart|text|video)\/[a-z0-9.+-]+)$/u;
+
+export function isPlainMcpSetting(name: string, value: string): boolean {
+  return !isSecretName(name) && !SECRET_NAME_ENDING.test(name) && PLAIN_SETTING.test(value) && !containsSecret(value);
+}
+
+function mcpValues(configs: readonly McpServerConfig[], keep: (name: string, value: string) => boolean): string[] {
   const values = new Set<string>();
   for (const config of configs) {
     for (const [name, value] of Object.entries(mcpEnvironment(config))) {
-      if (!isInheritedProfileValue(name, value)) values.add(value);
+      if (!isInheritedProfileValue(name, value) && keep(name, value)) values.add(value);
     }
-    for (const pair of config.headers) values.add(pair.value);
+    for (const pair of config.headers) if (keep(pair.key, pair.value)) values.add(pair.value);
     for (const value of urlQueryValues(config.url)) values.add(value);
   }
   return [...values].filter((value) => value.length >= 4);

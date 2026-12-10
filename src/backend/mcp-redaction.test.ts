@@ -5,7 +5,8 @@ import type { McpServerConfig } from "@openbot/contracts/ipc";
 import { redactText, registerSecretValue } from "@openbot/logging";
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mcpSecretValues, redactMcpModelText, redactMcpRecord } from "./mcp-redaction";
+import { McpHandoffLog } from "./mcp-handoff-log";
+import { mcpReplyValues, mcpSecretValues, redactMcpModelText, redactMcpRecord } from "./mcp-redaction";
 import { piCustomEndpointSecrets } from "./pi-custom-endpoints";
 import { createPiMcpExtension } from "./pi-mcp";
 
@@ -225,5 +226,67 @@ describe("mcpSecretValues", () => {
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
+  });
+});
+
+describe("mcpReplyValues", () => {
+  const server: McpServerConfig = {
+    id: "notes",
+    name: "notes",
+    transport: "stdio",
+    enabled: true,
+    command: "notes-mcp",
+    args: [],
+    env: [
+      { key: "NODE_ENV", value: "test" },
+      { key: "LOG_LEVEL", value: "info" },
+      { key: "PORT", value: "8080" },
+      { key: "DATA_DIR", value: "/srv/notes" },
+      { key: "API_HOST", value: "api.example.com" },
+      { key: "API_TOKEN", value: "plainword" },
+      { key: "DB_PASS", value: "sunshine" },
+      { key: "NOTION", value: "ntn_4f8a2b9c" },
+      { key: "X_AUTH", value: "AbCdEfGhIjKlMnOpQrStUv" },
+      { key: "HMAC", value: "/qL8x3+Zk9w==" },
+      { key: "LANGUAGE", value: "Polski" },
+      { key: "STAGE", value: "PRODUCTION" },
+    ],
+    envPassthrough: [],
+    workingDirectory: "",
+    url: "",
+    headers: [
+      { key: "Accept", value: "application/json" },
+      { key: "X-Access", value: "a1b2c3d4" },
+    ],
+  };
+
+  it("shows plain setting values in a reply and still hides the keys of the agent's apps (#27001)", () => {
+    const values = mcpReplyValues([server]);
+    expect(values).toEqual([
+      "plainword",
+      "sunshine",
+      "ntn_4f8a2b9c",
+      "AbCdEfGhIjKlMnOpQrStUv",
+      "/qL8x3+Zk9w==",
+      "a1b2c3d4",
+    ]);
+    expect(mcpSecretValues([server])).toContain("test");
+    expect(
+      redactMcpModelText(
+        "Challenge a test when testing agents. Use x-ntn_4f8a2b9c, a1b2c3d4 and sunshine on api.example.com.",
+        values,
+      ),
+    ).toBe("Challenge a test when testing agents. Use x-•••, ••• and ••• on api.example.com.");
+  });
+
+  it("keeps the link query and the sign-in values hidden", () => {
+    expect(mcpReplyValues([{ ...server, env: [], headers: [], url: "https://mcp.example.com/mcp?team=blue" }])).toEqual(
+      ["team=blue"],
+    );
+    const handoff = new McpHandoffLog();
+    handoff.record([server]);
+    handoff.recordSecret("signinword");
+    expect(handoff.replyValues()).toEqual([...mcpReplyValues([server]), "signinword"]);
+    expect(handoff.values()).toContain("test");
   });
 });
