@@ -14,9 +14,11 @@ interface RecentMessage extends ContextEntry {
 }
 
 export interface MessageKeyFacts {
+  chatJid: string;
   fromMe: boolean;
   participant: string | null;
   text: string;
+  media: boolean;
 }
 
 export interface MenuPost {

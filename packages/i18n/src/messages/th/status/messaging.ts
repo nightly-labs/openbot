@@ -57,6 +57,7 @@ export const messages = {
   "status.messaging.whatsappNoAgent": "ยังไม่มีเอเจนต์ที่ตอบที่นี่ได้ เพิ่ม WhatsApp Orchestrator ใน OpenBot",
   "status.messaging.whatsappApprovalMenu": "ตอบ 1 เพื่ออนุมัติ หรือ 2 เพื่อปฏิเสธ",
   "status.messaging.whatsappStopMenu": "ตอบ stop เพื่อหยุด",
+  "status.messaging.whatsappQuotedMedia": "ไฟล์แนบ",
   "status.messaging.whatsappPairingCode": "หมายเลขนี้ตอบเฉพาะคนที่เจ้าของอนุญาตเท่านั้น แจ้งรหัสนี้ให้เจ้าของ: {code}",
   "status.messaging.whatsappPairingApproved": "ตอนนี้คุณส่งคำขอไปยังหมายเลขนี้ได้แล้ว",
   "status.messaging.whatsappOwnChat": "ส่งข้อความถึงตัวเอง",

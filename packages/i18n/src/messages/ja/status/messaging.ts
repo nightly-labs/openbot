@@ -63,6 +63,7 @@ export const messages = {
     "ここで回答できるエージェントはまだいません。OpenBot で WhatsApp Orchestrator を追加してください。",
   "status.messaging.whatsappApprovalMenu": "承認する場合は 1、拒否する場合は 2 と返信してください。",
   "status.messaging.whatsappStopMenu": "停止するには「stop」と返信してください。",
+  "status.messaging.whatsappQuotedMedia": "添付ファイル",
   "status.messaging.whatsappPairingCode":
     "この番号は、所有者が許可した人にだけ回答します。所有者にこのコードを伝えてください: {code}",
   "status.messaging.whatsappPairingApproved": "この番号にリクエストを送れるようになりました。",

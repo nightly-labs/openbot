@@ -63,6 +63,7 @@ export const messages = {
     "Henüz burada yanıt verebilecek bir ajan yok. OpenBot'ta WhatsApp Düzenleyicisini ekleyin.",
   "status.messaging.whatsappApprovalMenu": "Onaylamak için 1, reddetmek için 2 yazın.",
   "status.messaging.whatsappStopMenu": "Durdurmak için “stop” yazın.",
+  "status.messaging.whatsappQuotedMedia": "Ek",
   "status.messaging.whatsappPairingCode":
     "Bu numara yalnızca sahibinin izin verdiği kişileri yanıtlar. Sahibine şu kodu verin: {code}",
   "status.messaging.whatsappPairingApproved": "Artık bu numaraya istek gönderebilirsiniz.",

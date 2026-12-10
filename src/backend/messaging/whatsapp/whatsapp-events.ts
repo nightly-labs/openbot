@@ -143,7 +143,13 @@ export async function whatsAppInbound(
   const text = textOf(shown);
   if (isSelfChat && isOtherOpenBotPost(text)) return historyOnly ? null : { type: "otherOpenBot", chatJid };
   const files = filesOf(shown, chatJid, id);
-  context.chats.rememberKey(id, { fromMe: Boolean(key.fromMe), participant: key.participant ?? null, text });
+  context.chats.rememberKey(id, {
+    chatJid,
+    fromMe: Boolean(key.fromMe),
+    participant: key.participant ?? null,
+    text,
+    media: files.length > 0 || Boolean(shown.stickerMessage),
+  });
   if (files[0])
     context.chats.rememberMedia(files[0].id, business ? { ...message, message: mediaOf(business) } : message);
 

@@ -64,6 +64,7 @@ export const messages = {
     "Hier kann noch kein Agent antworten. Füge den WhatsApp-Orchestrator in OpenBot hinzu.",
   "status.messaging.whatsappApprovalMenu": "Antworte 1 zum Genehmigen oder 2 zum Ablehnen.",
   "status.messaging.whatsappStopMenu": "Antworte „stop“, um zu stoppen.",
+  "status.messaging.whatsappQuotedMedia": "Anhang",
   "status.messaging.whatsappPairingCode":
     "Diese Nummer antwortet nur Personen, die ihr Besitzer zugelassen hat. Gib dem Besitzer diesen Code: {code}",
   "status.messaging.whatsappPairingApproved": "Du kannst jetzt Anfragen an diese Nummer senden.",

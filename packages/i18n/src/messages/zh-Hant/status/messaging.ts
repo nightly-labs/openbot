@@ -59,6 +59,7 @@ export const messages = {
   "status.messaging.whatsappNoAgent": "這裡還沒有助手能回答。請在 OpenBot 中新增 WhatsApp 排程助手。",
   "status.messaging.whatsappApprovalMenu": "回覆 1 批准，回覆 2 拒絕。",
   "status.messaging.whatsappStopMenu": "回覆「stop」即可停止。",
+  "status.messaging.whatsappQuotedMedia": "附件",
   "status.messaging.whatsappPairingCode": "該號碼只回答其所有者允許的人。請把這個程式碼交給所有者：{code}",
   "status.messaging.whatsappPairingApproved": "你現在可以向該號碼傳送請求了。",
   "status.messaging.whatsappOwnChat": "給自己發訊息",

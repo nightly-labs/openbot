@@ -63,6 +63,7 @@ export const messages = {
     "Пока нет агента, который мог бы здесь ответить. Добавьте Оркестратора WhatsApp в OpenBot.",
   "status.messaging.whatsappApprovalMenu": "Ответьте 1, чтобы одобрить, или 2, чтобы отклонить.",
   "status.messaging.whatsappStopMenu": "Ответьте «stop», чтобы остановить.",
+  "status.messaging.whatsappQuotedMedia": "Вложение",
   "status.messaging.whatsappPairingCode":
     "Этот номер отвечает только людям, которым разрешил владелец. Передайте владельцу этот код: {code}",
   "status.messaging.whatsappPairingApproved": "Теперь вы можете отправлять запросы на этот номер.",

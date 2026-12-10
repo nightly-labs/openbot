@@ -60,6 +60,7 @@ export const messages = defineMessages("status.messaging", {
   "status.messaging.whatsappNoAgent": "No agent can answer here yet. Add the WhatsApp Orchestrator in OpenBot.",
   "status.messaging.whatsappApprovalMenu": "Reply 1 to approve or 2 to deny.",
   "status.messaging.whatsappStopMenu": "Reply stop to stop.",
+  "status.messaging.whatsappQuotedMedia": "Attachment",
   "status.messaging.whatsappPairingCode":
     "This number answers only people that its owner allowed. Give the owner this code: {code}",
   "status.messaging.whatsappPairingApproved": "You can now send requests to this number.",
