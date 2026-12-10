@@ -11,33 +11,55 @@ import { decodeRecordResponse, decodeThreadResponse, decodeTurnResponse } from "
 type ToolInput =
   | { to: string; message: string }
   | { description: string; prompt: string; subagent_type: string; name: string };
-type Step = { name: string; tool: string; input: ToolInput; refused: boolean };
+type Step = { name: string; tool: string; input: ToolInput; refusal: string | null };
 type ReplyBlock = { type: "tool_use"; id: string; name: string; input: ToolInput } | { type: "text"; text: string };
 
 const MARK = "E2E-TEAMMATE-SEND";
 const SELF = { id: "agent-11111111-1111-4111-8111-111111111111", name: "Worker" };
 const LEAD = { id: "agent-22222222-2222-4222-8222-222222222222", name: "Lead" };
 const REVIEWER = { id: "agent-33333333-3333-4333-8333-333333333333", name: "Reviewer" };
-const refusal = (agent: { id: string; name: string }) =>
-  sourceText("error.backend.claudeSendMessageTeammate", { name: agent.name, id: agent.id });
+const TWINS = [
+  { id: "agent-44444444-4444-4444-8444-444444444444", name: "Twin" },
+  { id: "agent-55555555-5555-4555-8555-555555555555", name: "Twin" },
+];
+const REFUSAL_START = sourceText("error.backend.claudeSendMessageTeammate", { name: "", id: "" }).split(".")[0] ?? "";
+const leadRefusal = sourceText("error.backend.claudeSendMessageTeammate", { name: LEAD.name, id: LEAD.id });
+const send = (to: string) => ({ to, message: "Status: done" });
+const subagent = (subagentType: string, name: string) => ({
+  description: "Check",
+  prompt: "Answer done.",
+  subagent_type: subagentType,
+  name,
+});
 
 const steps: Step[] = [
-  { name: "teammate name", tool: "SendMessage", input: { to: "lead", message: "Status: done" }, refused: true },
-  { name: "teammate id", tool: "SendMessage", input: { to: LEAD.id, message: "Status: done" }, refused: true },
-  { name: "unknown name", tool: "SendMessage", input: { to: "Helper", message: "hi" }, refused: false },
-  { name: "own name", tool: "SendMessage", input: { to: SELF.name, message: "hi" }, refused: false },
+  { name: "teammate name", tool: "SendMessage", input: send("lead"), refusal: leadRefusal },
+  { name: "teammate id", tool: "SendMessage", input: send(LEAD.id), refusal: leadRefusal },
   {
-    name: "start subagent named like a teammate",
-    tool: "Agent",
-    input: { description: "Check", prompt: "Answer done.", subagent_type: "general-purpose", name: REVIEWER.name },
-    refused: false,
-  },
-  {
-    name: "subagent with a teammate name",
+    name: "name of two teammates",
     tool: "SendMessage",
-    input: { to: REVIEWER.name, message: "Answer done again." },
-    refused: false,
+    input: send("Twin"),
+    refusal: sourceText("error.backend.claudeSendMessageTeammates", {
+      name: "Twin",
+      ids: TWINS.map((twin) => `"${twin.id}"`).join(", "),
+    }),
   },
+  { name: "unknown name", tool: "SendMessage", input: send("Helper"), refusal: null },
+  { name: "own name", tool: "SendMessage", input: send(SELF.name), refusal: null },
+  {
+    name: "refused subagent named like a teammate",
+    tool: "Agent",
+    input: subagent("claude", LEAD.name),
+    refusal: null,
+  },
+  { name: "teammate name after a refused subagent", tool: "SendMessage", input: send(LEAD.name), refusal: leadRefusal },
+  {
+    name: "subagent named like a teammate",
+    tool: "Agent",
+    input: subagent("general-purpose", REVIEWER.name),
+    refusal: null,
+  },
+  { name: "subagent with a teammate name", tool: "SendMessage", input: send(REVIEWER.name), refusal: null },
 ];
 
 const outputRoot = resolve(".openbot-build/claude-teammate-send-e2e");
@@ -74,7 +96,7 @@ const client = new ClaudeAgentClient(
   undefined,
   undefined,
   undefined,
-  () => [SELF, LEAD, REVIEWER],
+  () => [SELF, LEAD, REVIEWER, ...TWINS],
 );
 client.on("request", (request) => client.respond(request.id, { decision: "accept" }));
 client.start();
@@ -111,17 +133,9 @@ try {
 
 const checks = steps.map((step, index) => {
   const output = results.get(index) ?? null;
-  const target = "to" in step.input ? step.input.to : null;
-  const teammate = target === LEAD.id || target === "lead" ? LEAD : REVIEWER;
-  const refused = output?.includes(refusal(teammate)) === true;
-  return {
-    step: step.name,
-    tool: step.tool,
-    expectedRefused: step.refused,
-    refused,
-    output,
-    pass: output !== null && refused === step.refused,
-  };
+  const refused = output?.includes(REFUSAL_START) === true;
+  const expected = step.refusal === null ? !refused : output?.includes(step.refusal) === true;
+  return { step: step.name, tool: step.tool, expectedRefusal: step.refusal, output, pass: output !== null && expected };
 });
 const report = { cliVersion: cli.version, checks, pass: checks.every((check) => check.pass) };
 await writeFile(join(outputRoot, "report.json"), `${JSON.stringify(report, null, 2)}\n`);

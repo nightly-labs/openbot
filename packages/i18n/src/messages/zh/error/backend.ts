@@ -189,6 +189,8 @@ export const messages = {
     "没有 ID 为 {id} 的助手。助手 {name} 的 ID {nearId} 几乎相同。如果你指的是该助手，请用它的 ID 重试。",
   "error.backend.claudeSendMessageTeammate":
     'SendMessage 只能发送给你自己启动的子助手。{name} 是 OpenBot 助手：请用 openbot.send_message 发送，recipientAgentIds 为 ["{id}"]。回复它的请求时，也请把它的 Message ID 填入 replyToMessageId。',
+  "error.backend.claudeSendMessageTeammates":
+    "SendMessage 只能发送给你自己启动的子助手。有多个 OpenBot 助手名为 {name}，它们的 ID 是 {ids}。请用 openbot.send_message 发送给你要找的助手，并把它的 ID 填入 recipientAgentIds。回复它的请求时，也请把它的 Message ID 填入 replyToMessageId。",
   "error.backend.attachBetween": "请附加 1 到 {limit} 个文件。",
   "error.backend.attachmentNotFile": "附件不是文件：{path}",
   "error.backend.generatedImageTooLarge": "生成的图片超过 100 MB 上限。",

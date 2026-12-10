@@ -208,6 +208,8 @@ export const messages = {
     "لا يوجد وكيل بالمعرّف {id}. للوكيل {name} المعرّف {nearId}، وهو مشابه جدًا. إذا كنت تقصد هذا الوكيل، فحاول مرة أخرى بمعرّفه.",
   "error.backend.claudeSendMessageTeammate":
     'تصل SendMessage فقط إلى الوكلاء الفرعيين الذين بدأتهم. {name} وكيل في OpenBot: أرسل إليه باستخدام openbot.send_message، مع recipientAgentIds ["{id}"]. عندما تجيب عن طلبه، أعطِ أيضًا Message ID الخاص به في replyToMessageId.',
+  "error.backend.claudeSendMessageTeammates":
+    "تصل SendMessage فقط إلى الوكلاء الفرعيين الذين بدأتهم. يحمل أكثر من وكيل في OpenBot الاسم {name}. معرّفاتهم هي {ids}. أرسل إلى الوكيل الذي تقصده باستخدام openbot.send_message مع معرّفه في recipientAgentIds. عندما تجيب عن طلبه، أعطِ أيضًا Message ID الخاص به في replyToMessageId.",
   "error.backend.attachBetween": "أرفق من 1 إلى {limit} ملفات.",
   "error.backend.attachmentNotFile": "المرفق ليس ملفًا: {path}",
   "error.backend.generatedImageTooLarge": "تتجاوز الصورة المُنشأة حد 100 MB.",
