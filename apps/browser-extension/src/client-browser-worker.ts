@@ -5,7 +5,6 @@ import {
   type ClientBrowserAnswer,
   type ClientBrowserCommandEvent,
   type ClientBrowserPresence,
-  type ClientBrowserResult,
   type ClientTab,
 } from "@openbot/contracts/team-protocol/client-browser-v1";
 import { track } from "./analytics";
@@ -402,8 +401,17 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
       queue = work.catch(() => undefined);
       return work;
     };
-    const held = (result: ClientBrowserResult): ClientBrowserAnswer => ({ id: event.id, ok: true, result });
-    return runOutsideHolds(event.command, deadline, held, inQueue).finally(() => deadlines.delete(event.id));
+    return runOutsideHolds(event.command, deadline, inQueue)
+      .catch((error: unknown): ClientBrowserAnswer => {
+        if (!(error instanceof BrowserCommandError)) throw error;
+        return {
+          id: event.id,
+          ok: false,
+          code: error.code,
+          error: error.message.slice(0, CLIENT_BROWSER_LIMITS.error),
+        };
+      })
+      .finally(() => deadlines.delete(event.id));
   }
 
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {

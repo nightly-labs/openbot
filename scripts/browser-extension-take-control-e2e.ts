@@ -39,7 +39,7 @@ Object.assign(globalThis, {
       watchDownloads: async (_url, _allowed, action) => ({ value: await action(), downloads: [] }),
       labels: ${JSON.stringify(LABELS)},
     };
-    started.set(key, runOutsideHolds(command, Date.now() + holdMs, (result) => result, () => runCommand(command, context)).then(
+    started.set(key, runOutsideHolds(command, Date.now() + holdMs, () => runCommand(command, context)).then(
       (result) => ({ ok: true, text: result.text }),
       (error) => ({ ok: false, code: error.code ?? "failed", text: String(error.message ?? error) }),
     ));
@@ -193,7 +193,7 @@ try {
 
   await page.locator("openbot-agent-overlay").locator("#handoff").click();
   report.heldClick = await answer(held);
-  assert.ok(report.heldClick.ok, report.heldClick.text);
+  assert.ok(!report.heldClick.ok, "The held click answers as a failure, so a script stops.");
   assert.match(report.heldClick.text, /gave it back/u, "The held click says that the person gave the tab back.");
   assert.match(report.heldClick.text, /did not run/u);
   assert.equal(await sent(), "0", "The held click did not run after Done.");
@@ -209,6 +209,7 @@ try {
     text: "Northwind Labs",
     submit: false,
   });
+  assert.ok(!report.staleType.ok, "A stale action answers as a failure.");
   assert.match(report.staleType.text, /did not run/u, "An action before a new snapshot does not run after Done.");
   assert.equal(
     await page.locator("#company").inputValue(),
@@ -252,7 +253,7 @@ try {
   await shoot(page, "4-user-after-navigation");
 
   report.heldTooLong = await command({ kind: "snapshot", tabId }, SHORT_HOLD_MS);
-  assert.ok(report.heldTooLong.ok);
+  assert.ok(!report.heldTooLong.ok, "A command that waits too long answers as a failure.");
   assert.match(report.heldTooLong.text, /still controls/u, "A command that waits too long says so.");
 
   await page.locator("openbot-agent-overlay").locator("#handoff").click();

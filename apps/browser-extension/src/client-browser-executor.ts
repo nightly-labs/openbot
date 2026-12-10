@@ -242,10 +242,7 @@ function agentControls(tabId: number): void {
   if (userControl.has(tabId)) throw new TabHeld("failed", USER_CONTROL_HELD);
 }
 
-export async function waitWhileHeld(
-  command: ClientBrowserCommand,
-  deadline: number,
-): Promise<ClientBrowserResult | null> {
+async function waitWhileHeld(command: ClientBrowserCommand, deadline: number): Promise<string | null> {
   if (command.kind === "open") return null;
   const id = Number(command.tabId);
   if (!userControl.has(id)) return null;
@@ -257,18 +254,17 @@ export async function waitWhileHeld(
   void overlay(id, "show").catch(() => undefined);
   const text = await waitForUser(id, deadline);
   if (!running.has(id)) release(id);
-  return result(text ?? USER_CONTROL_ENDED, await chrome.tabs.get(id).catch(() => null));
+  return text ?? USER_CONTROL_ENDED;
 }
 
 export async function runOutsideHolds<T>(
   command: ClientBrowserCommand,
   deadline: number,
-  held: (result: ClientBrowserResult) => T,
   run: () => Promise<T>,
 ): Promise<T> {
   for (;;) {
     const waited = await waitWhileHeld(command, deadline);
-    if (waited) return held(waited);
+    if (waited) throw new BrowserCommandError("failed", waited);
     try {
       return await run();
     } catch (error) {
@@ -740,8 +736,7 @@ export async function runCommand(command: ClientBrowserCommand, context: Command
   running.set(id, (running.get(id) ?? 0) + 1);
   try {
     agentControls(id);
-    if (mustLookAgain.has(id) && !LOOKS.has(command.kind))
-      return result(USER_CONTROL_ENDED, await chrome.tabs.get(id).catch(() => tab));
+    if (mustLookAgain.has(id) && !LOOKS.has(command.kind)) throw new BrowserCommandError("failed", USER_CONTROL_ENDED);
     const open = command.kind === "close_tab" ? undefined : dialogs.get(id);
     if (open) throw new DialogBlocks(open);
     switch (command.kind) {
@@ -1584,6 +1579,10 @@ function pageOverlay(input: {
     fill: "forwards",
   });
   life.id = "life";
+  island.style.pointerEvents = "auto";
+  life.onfinish = () => {
+    island.style.pointerEvents = "none";
+  };
   const bar = island.getBoundingClientRect();
   const underBar =
     input.x >= bar.left - ISLAND_SLOP_PX &&
