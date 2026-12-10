@@ -180,7 +180,8 @@ async function setWorkerVar(environment: Cloudflare, name: string, value: string
   form.set("settings", new Blob([JSON.stringify({ bindings })], { type: "application/json" }));
   await cloudflare(environment, settingsPath(), { method: "PATCH", body: form });
   const after = await workerBindings(environment);
-  if (after.length !== before.length || bindingText(after, name) !== value)
+  const others = (list: DynamicRecord[]) => list.filter((binding) => binding.name !== ADMIN_SECRET).length;
+  if (others(after) !== others(before) || bindingText(after, name) !== value)
     throw new Error(`The ${name} change did not apply cleanly.`);
 }
 

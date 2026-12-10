@@ -447,3 +447,11 @@ test Worker already had `TRUTH_OBJECT_RESTORE=on`, so no test deploy was necessa
 
 Result: the object restore passed for the B1 and B2 truth switches. D1 Time Travel by time gave the
 B1 data, but not the B1 bookmark.
+
+A second run with the fix (09:33 to 09:46) passed all object and billing D1 steps. For the time 1 s
+ago, the time index again gave the frame after B1 (`00000573-00000006-…`), and the restore by time to
+it gave only step 1. The cleanup step failed with "The HOST_STATE_MODE change did not apply
+cleanly", but the test Worker had no `SITE_OPERATIONS_ADMIN_TOKEN` and `HOST_STATE_MODE` was `off`
+again, and the test databases had no drill user, host or table. The secret delete came just before
+the settings change, so the two settings reads had a different binding count. The check now ignores
+`SITE_OPERATIONS_ADMIN_TOKEN` when it compares the counts.
