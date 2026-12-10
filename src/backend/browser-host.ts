@@ -2635,7 +2635,7 @@ export class BrowserHost {
     };
     const end = (reason: string) => {
       invalidated = true;
-      tab.viewInvalidations.delete(invalidate);
+      this.#unwatchView(tab, invalidate);
       stopEvents();
       onEnded?.(reason);
     };
@@ -2663,7 +2663,7 @@ export class BrowserHost {
         },
         (error) => {
           if (streamGeneration !== generation) return;
-          tab.viewInvalidations.delete(invalidate);
+          this.#unwatchView(tab, invalidate);
           stopEvents();
           logger.warn("The live browser view stopped.", { error: toLogValue(error) });
           onEnded?.("The live browser view stopped. Open a new view to continue.");
@@ -2706,13 +2706,14 @@ export class BrowserHost {
       pauseUntilProtectionEnds(stopStream);
     };
     tab.viewInvalidations.add(invalidate);
+    this.#syncAgentPinchZoom(this.getControlState());
     if (onCursor) tab.contents.on("cursor-changed", cursorChanged);
     reportDialog();
     return yield* Effect.gen({ self: this }, function* () {
       stopStream = yield* this.#startViewStream(tab, () => openStream(generation));
       const stopOnce = () =>
         Effect.gen({ self: this }, function* () {
-          tab.viewInvalidations.delete(invalidate);
+          this.#unwatchView(tab, invalidate);
           stopEvents();
           if (stopped) return;
           stopped = true;
@@ -2727,7 +2728,7 @@ export class BrowserHost {
       Effect.catch((operationFailure) =>
         Effect.gen({ self: this }, function* () {
           const error = operationFailure.cause;
-          tab.viewInvalidations.delete(invalidate);
+          this.#unwatchView(tab, invalidate);
           stopEvents();
           return yield* browserFailure(error);
         }),
@@ -4026,6 +4027,7 @@ export class BrowserHost {
     view.webContents.setAudioMuted(true);
     view.setBackgroundColor("#0b0b0b");
     allowPinchZoom(view.webContents);
+    blockPinchZoom(view.webContents, true);
     return view;
   }
 
@@ -4740,8 +4742,14 @@ export class BrowserHost {
 
   #syncAgentPinchZoom(state: BrowserControlState): void {
     for (const tab of this.#tabs.values()) {
-      if (!tab.contents.isDestroyed()) blockPinchZoom(tab.contents, drivenByAgent(state, tab));
+      if (!tab.contents.isDestroyed())
+        blockPinchZoom(tab.contents, drivenByAgent(state, tab) || !this.#tabWatched(tab));
     }
+  }
+
+  #unwatchView(tab: BrowserHostTab, invalidate: () => void): void {
+    tab.viewInvalidations.delete(invalidate);
+    this.#syncAgentPinchZoom(this.getControlState());
   }
 
   #syncAttachedView(): void {
@@ -4760,6 +4768,7 @@ export class BrowserHost {
       this.#hideAttachedView();
       this.#mainPageListener?.(null);
       this.#blockMainPinchZoom(false);
+      this.#syncAgentPinchZoom(this.getControlState());
       return;
     }
 
@@ -4786,6 +4795,7 @@ export class BrowserHost {
     this.#raisePictureInPictureOverlay();
     this.#mainPageListener?.(this.#target === "main" ? { tabId: tab.id, bounds, zoomFactor } : null);
     this.#blockMainPinchZoom(this.#target === "main");
+    this.#syncAgentPinchZoom(this.getControlState());
     if (tab.focusOnVisible && !this.#inBackgroundWindow(tab.view)) {
       tab.focusOnVisible = false;
       tab.contents.focus();
