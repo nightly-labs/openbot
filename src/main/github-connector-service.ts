@@ -15,7 +15,7 @@ import {
 import { GITHUB_ROUTE_EVENTS } from "@openbot/contracts/signal-protocol/github-route";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText, registerSecretValue, toLogValue } from "@openbot/logging";
-import { Deferred, Effect, Exit, type Layer, Result, Scope, Semaphore } from "effect";
+import { Deferred, Effect, Exit, Fiber, type Layer, Result, Scope, Semaphore } from "effect";
 import { z } from "zod";
 import { writeFileAtomically } from "../backend/atomic-json-file";
 import type { AgentGitConfigForm } from "../backend/provider-drivers";
@@ -40,6 +40,7 @@ const logger = createOpenBotLogger("github-connector");
 
 const REFRESH_MARGIN_MS = 10 * 60_000;
 const REFRESH_CHECK_MS = 60_000;
+const WRITE_BOT_TOKEN_WAIT_MS = 10_000;
 const GIT_CREDENTIAL_KEY = "credential.https://github.com.helper";
 const GIT_USE_HTTP_PATH_KEY = "credential.https://github.com.useHttpPath";
 const githubUserSchema = z.object({
@@ -785,6 +786,21 @@ export class GitHubConnectorService {
       yield* this.#mcpProxy.retain(new Set([userToken, ...this.#botTokens.entries().map(([, token]) => token)]));
   });
 
+  readonly #writeBotToken = Effect.fn("GitHubConnector.writeBotToken")(function* (
+    this: GitHubConnectorService,
+    owner: string,
+    name: string,
+  ): Effect.fn.Return<string | null> {
+    const cached = this.#botTokens.forRepository(owner, name);
+    if (cached || this.#disposed || !this.#agentConnected()) return cached;
+    const renew =
+      this.#renewingBotTokens !== null || this.#botTokens.due() || this.#botTokens.claimAppRepositoryRetry(owner, name);
+    if (!renew) return null;
+    const renewal = yield* Effect.forkIn(this.#owned(this.#renewBotTokens()), this.#scope);
+    yield* Fiber.await(renewal).pipe(Effect.timeout(WRITE_BOT_TOKEN_WAIT_MS), Effect.ignore);
+    return this.#botTokens.forRepository(owner, name);
+  });
+
   readonly #refused = Effect.fn("GitHubConnector.refused")(function* (this: GitHubConnectorService, token: string) {
     if (this.#disposed || this.#store.read()?.accessToken !== token || !this.#agentConnected()) return;
     yield* Effect.forkIn(this.#owned(this.#refresh()), this.#scope);
@@ -937,6 +953,9 @@ export class GitHubConnectorService {
       secret: () => this.#mcpProxySecret,
       userToken: () => this.accessToken(),
       botToken: (owner, name) => this.#botTokens.forRepository(owner, name),
+      writeBotToken: (owner, name) => this.#writeBotToken(owner, name),
+      appRepository: (owner, name) => this.#botTokens.coversRepository(owner, name),
+      login: () => this.#store.read()?.login ?? null,
       canRead: (owner, name, signal) => this.#canRead(owner, name, signal),
       refused: (token) => this.#refused(token),
     });

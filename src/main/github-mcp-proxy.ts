@@ -35,6 +35,7 @@ const logger = createOpenBotLogger("github-mcp-proxy");
 const UPSTREAM_TIMEOUT_MS = 5 * 60_000;
 const UPSTREAM_CONNECT_TIMEOUT_MS = 20_000;
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
+const MAX_TOOL_LIST_PAGES = 10;
 const MISSING_PERMISSION = "Resource not accessible by integration";
 const REPOSITORY_CREATION_HINT =
   'OpenBot cannot create repositories for this owner. GitHub needs the "Administration: write" permission of the ' +
@@ -60,11 +61,19 @@ const singleSignOnHint = (owner: string) =>
   '2. In OpenBot, open Marketplace > Apps > GitHub and click "Disconnect". On the GitHub page that opens, revoke ' +
   'OpenBotGit. 3. Click "Connect GitHub" and enter the code in the same browser. Then try again.';
 
+const userAccountHint = (login: string | null, repository: string) =>
+  `This was done on GitHub as ${login ? `@${login}, the user's own account` : "the user's own account"}, not as ` +
+  `openbotgit[bot]. OpenBot could not get a token of the OpenBotGit app for ${repository} at this time, so GitHub ` +
+  "shows the user as the author. Tell the user this. Do not do the action again.";
+
 export interface GitHubMcpProxyOptions {
   upstreamUrl: string;
   secret: () => string;
   userToken: () => Effect.Effect<string | null, GitHubOperationError>;
   botToken: (owner: string, name: string) => string | null;
+  writeBotToken: (owner: string, name: string) => Effect.Effect<string | null>;
+  appRepository: (owner: string, name: string) => boolean;
+  login: () => string | null;
   canRead: (owner: string, name: string, signal: AbortSignal) => Effect.Effect<boolean | null>;
   refused: (token: string) => Effect.Effect<void>;
 }
@@ -77,6 +86,7 @@ interface Upstream {
 export class GitHubMcpProxy {
   readonly #options: GitHubMcpProxyOptions;
   readonly #upstreams = new Map<string, Upstream>();
+  readonly #readOnlyTools = new Map<string, boolean>();
   #server: HttpServer | null = null;
   #port: number | null = null;
 
@@ -229,18 +239,25 @@ export class GitHubMcpProxy {
     );
     const forward = <T>(token: string, call: (client: Client) => Promise<T>) => runCauseEffect(this.#call(token, call));
     mcp.setRequestHandler(ListToolsRequestSchema, ({ params }, extra) =>
-      forward(userToken, (client) => client.listTools(params, requestOptions(extra.signal))).then((result) => ({
-        ...result,
-        tools: result.tools.filter(isModelVisible),
-      })),
+      forward(userToken, (client) => client.listTools(params, requestOptions(extra.signal))).then((result) => {
+        this.#rememberReadOnlyTools(result.tools);
+        return { ...result, tools: result.tools.filter(isModelVisible) };
+      }),
     );
     mcp.setRequestHandler(CallToolRequestSchema, ({ params }, extra) => {
       const args = params.arguments;
       const owner = isDynamicRecord(args) && isString(args.owner) ? args.owner : null;
       const name = isDynamicRecord(args) && isString(args.repo) ? args.repo : null;
-      const token = (owner && name && this.#options.botToken(owner, name)) || userToken;
       return runCauseEffect(
         Effect.gen({ self: this }, function* () {
+          const write = owner !== null && name !== null && (yield* this.#isWrite(params.name, userToken, extra.signal));
+          const bot =
+            owner === null || name === null
+              ? null
+              : write
+                ? yield* this.#options.writeBotToken(owner, name)
+                : this.#options.botToken(owner, name);
+          const token = bot ?? userToken;
           const result = yield* this.#call(token, (client) =>
             client.callTool(params, undefined, requestOptions(extra.signal)),
           ).pipe(
@@ -265,6 +282,15 @@ export class GitHubMcpProxy {
             isNotFoundOrRefused(result) &&
             (yield* this.#options.canRead(owner, name, extra.signal)) === false;
           if (unseen) addHint(result, notVisibleHint(`${owner}/${name}`));
+          if (
+            write &&
+            owner !== null &&
+            name !== null &&
+            token === userToken &&
+            result.isError !== true &&
+            this.#options.appRepository(owner, name)
+          )
+            addHint(result, userAccountHint(this.#options.login(), `${owner}/${name}`));
           boundTextContent(result);
           return result;
         }),
@@ -292,6 +318,37 @@ export class GitHubMcpProxy {
       });
     }
     return mcp;
+  });
+
+  #rememberReadOnlyTools(tools: Awaited<ReturnType<Client["listTools"]>>["tools"]): void {
+    for (const tool of tools) this.#readOnlyTools.set(tool.name, tool.annotations?.readOnlyHint === true);
+  }
+
+  readonly #isWrite = Effect.fn("GitHubMcpProxy.isWrite")(function* (
+    this: GitHubMcpProxy,
+    tool: string,
+    userToken: string,
+    signal: AbortSignal,
+  ): Effect.fn.Return<boolean> {
+    if (!this.#readOnlyTools.has(tool)) {
+      yield* this.#listToolAnnotations(userToken, signal).pipe(Effect.catch(() => Effect.void));
+    }
+    return this.#readOnlyTools.get(tool) === false;
+  });
+
+  readonly #listToolAnnotations = Effect.fn("GitHubMcpProxy.listToolAnnotations")(function* (
+    this: GitHubMcpProxy,
+    userToken: string,
+    signal: AbortSignal,
+  ): Effect.fn.Return<void, GitHubOperationError> {
+    let cursor: string | undefined;
+    for (let page = 0; page < MAX_TOOL_LIST_PAGES; page += 1) {
+      const params = cursor === undefined ? undefined : { cursor };
+      const result = yield* this.#call(userToken, (client) => client.listTools(params, requestOptions(signal)));
+      this.#rememberReadOnlyTools(result.tools);
+      cursor = result.nextCursor;
+      if (cursor === undefined) return;
+    }
   });
 
   readonly #call = Effect.fn("GitHubMcpProxy.call")(function* <T>(
