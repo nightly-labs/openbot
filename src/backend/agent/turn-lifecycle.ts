@@ -349,6 +349,7 @@ export interface TurnHooks {
   requeueChannelDelivery(deliveryId: string, continueWork?: boolean): Effect.Effect<boolean>;
   keepChannelDelivery(deliveryId: string): Effect.Effect<boolean>;
   quietRoutineDelivery(deliveryId: string): boolean;
+  routineRunDelivery?(deliveryId: string): boolean;
   taskForThread(threadId: string): string | null;
   inMessagingLane(agentId: string, threadId: string): boolean;
   isRoutineThread(threadId: string): boolean;
@@ -537,6 +538,7 @@ export class TurnLifecycle {
   readonly #heldNoAnswerNotices = new Map<string, HeldNoAnswerNotice>();
   readonly #quietEndTimers = new Map<string, NodeJS.Timeout>();
   readonly #quietStops = new Set<string>();
+  readonly #providerExitTurns = new Set<string>();
   readonly #skippedWelcomes = new Set<string>();
   readonly #openBotStops = new Map<string, OpenBotStop>();
   readonly #stopNotes = new Map<string, StopNote & { agentId: string }>();
@@ -835,6 +837,7 @@ export class TurnLifecycle {
     for (const timer of this.#quietEndTimers.values()) clearTimeout(timer);
     this.#quietEndTimers.clear();
     this.#quietStops.clear();
+    this.#providerExitTurns.clear();
     this.#skippedWelcomes.clear();
     this.#openBotStops.clear();
     this.#stopNotes.clear();
@@ -915,6 +918,7 @@ export class TurnLifecycle {
       }
       this.#compaction.abandonCompaction(turn.threadId);
       this.#keepTurnTiming(turnId, turn);
+      if (options.keepRecoverable && !quietStop) this.#providerExitTurns.add(turnId);
       yield* this.#completeTurn(
         turn.agentId,
         turn.threadId,
@@ -3178,6 +3182,7 @@ export class TurnLifecycle {
       status: string,
       preRemovedRunning?: RunningTurn,
     ) {
+      const providerExited = this.#providerExitTurns.delete(turnId);
       if (this.#completingTurns.has(turnId) || this.#endedTurns.has(turnId)) return;
       this.#releaseQuietAnswers(turnId);
       const running = preRemovedRunning ?? this.#runningTurns.get(turnId);
@@ -3573,6 +3578,15 @@ export class TurnLifecycle {
         break;
       }
       const outcome = requeued || compactionContinuation ? "interrupted" : status;
+      const stoppedProvider = running?.client.provider ?? this.#store.get(agentId)?.provider;
+      const routineStopReason =
+        providerExited &&
+        status === "interrupted" &&
+        !requeued &&
+        stoppedProvider !== undefined &&
+        deliveries.some(({ delivery }) => this.#hooks.routineRunDelivery?.(delivery.id) === true)
+          ? sourceText("error.agent.routineProviderStopped", { provider: agentProviderName(stoppedProvider) })
+          : null;
       const ownLane = !taskTurn && this.#conversation.channelForThread(snapshot.threadId) === null;
       if (ownLane && outcome === "failed") this.#failedTurns.set(agentId, turnId);
       else if (ownLane) this.#failedTurns.delete(agentId);
@@ -3775,7 +3789,9 @@ export class TurnLifecycle {
                   reportedFailure !== undefined &&
                   (delivery.delivery.sender.kind === "routine" || delivery.channelId !== undefined)
                 ? this.#hooks.redactMcp(reportedFailure)
-                : null;
+                : terminal === "interrupted" && this.#hooks.routineRunDelivery?.(delivery.delivery.id) === true
+                  ? routineStopReason
+                  : null;
           yield* this.#mailbox.markTerminal(delivery.delivery.id, terminal, reason).pipe(toTurnOperationFailed);
           this.#mailboxSync.syncDeliveryMessage(snapshot, delivery.delivery.id);
         }
@@ -3909,6 +3925,17 @@ export class TurnLifecycle {
           itemType: PLAN_CONTINUATION_ITEM_TYPE,
           text: sourceText(planStopped ? "status.agent.planStopped" : "status.agent.continuationLimitReached"),
         });
+      } else if (routineStopReason !== null) {
+        if (!snapshot.messages.some((message) => message.id === `${turnId}:stopped`))
+          snapshot.messages.push({
+            id: `${turnId}:stopped`,
+            author: "system",
+            source: "system",
+            status: "completed",
+            createdAt: new Date().toISOString(),
+            itemType: NO_ANSWER_NOTICE_ITEM_TYPE,
+            text: routineStopReason,
+          });
       } else if (
         outcome === "interrupted" &&
         !requeued &&

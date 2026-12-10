@@ -121,6 +121,10 @@ export const messages = {
   "error.agent.repeatedStepStopped":
     "{provider} aynı adımı birçok kez tekrarladı, bu yüzden OpenBot bu turu durdurdu. Mesajı yeniden gönderin veya başka bir model seçin.",
   "error.agent.answerCutOff": "Ajan yanıtını bitirmeden durdu, bu yüzden yanıt eksik. Mesajı yeniden gönderin.",
+  "error.agent.routineProviderStopped":
+    "Bu rutin, {provider} beklenmedik şekilde durduğu için durdu. İşi tamamlanmamış olabilir. Ajandan işi bitirmesini isteyin veya rutini yeniden çalıştırın.",
+  "error.agent.routineRestarted":
+    "Bu rutin, OpenBot yeniden başladığı için durdu. İşi tamamlanmamış olabilir. Ajandan işi bitirmesini isteyin veya rutini yeniden çalıştırın.",
   "error.agent.compactionConnectionLost":
     "Ajan bağlamını sıkıştırırken bağlantı kesildi, bu yüzden görev durdu. İnternet bağlantınızı kontrol edin, ardından devam etmek için bir mesaj gönderin.",
   "error.agent.compactionConnectionLostAddress":

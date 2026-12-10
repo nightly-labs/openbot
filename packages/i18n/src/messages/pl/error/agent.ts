@@ -123,6 +123,10 @@ export const messages = {
     "{provider} wiele razy powtórzył ten sam krok, więc OpenBot zatrzymał tę turę. Wyślij wiadomość ponownie lub wybierz inny model.",
   "error.agent.answerCutOff":
     "Agent zatrzymał się przed ukończeniem odpowiedzi, więc odpowiedź jest niepełna. Wyślij wiadomość ponownie.",
+  "error.agent.routineProviderStopped":
+    "Ta rutyna zatrzymała się, ponieważ {provider} nieoczekiwanie przestał działać. Jej praca może być niedokończona. Poproś agenta o jej dokończenie lub uruchom rutynę ponownie.",
+  "error.agent.routineRestarted":
+    "Ta rutyna zatrzymała się, ponieważ OpenBot uruchomił się ponownie. Jej praca może być niedokończona. Poproś agenta o jej dokończenie lub uruchom rutynę ponownie.",
   "error.agent.compactionConnectionLost":
     "Połączenie przerwało się, gdy agent kompaktował kontekst, więc zadanie się zatrzymało. Sprawdź połączenie z internetem, a potem wyślij wiadomość, aby kontynuować.",
   "error.agent.compactionConnectionLostAddress":
