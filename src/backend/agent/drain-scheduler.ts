@@ -16,6 +16,7 @@ import {
   type AgentProvider,
   ProviderModelLimitedError,
   ProviderModelNotOfferedError,
+  ProviderProcessClosedError,
   ProviderSessionBusyError,
   ProviderSettingsConflictError,
   ProviderStoppedError,
@@ -1009,7 +1010,6 @@ export class DrainScheduler {
       let threadId =
         routineThreadId ??
         (yield* this.#threads.ensureThread(agent, client, execution?.threadId).pipe(toDeliveryStartFailed));
-      this.#startRetry.forget(delivery.id);
       const snapshot = this.#conversation.ensureSnapshot(agent.id, threadId);
       if (snapshot.activeTurnId) {
         for (const item of batch) yield* this.#mailbox.restoreQueued(item.delivery.id).pipe(toDeliveryStartFailed);
@@ -1256,6 +1256,7 @@ export class DrainScheduler {
       }
       if (!this.#hooks.turnEnded(response.turn.id)) snapshot.activeTurnId = response.turn.id;
       confirmedTurnId = response.turn.id;
+      this.#startRetry.forget(delivery.id);
       this.#hooks.clearStopNote(threadId, sentStopNotes.get(threadId));
       this.#busyRetries.delete(agent.id);
       this.#turnModels.set(laneKey({ agentId: agent.id, taskId: laneId }), {
@@ -1398,8 +1399,9 @@ export class DrainScheduler {
             return;
           }
           const sessionStartTimedOut = isRequestTimeout(error, "thread/start");
+          const processClosedBeforeTurn = error instanceof ProviderProcessClosedError;
           if (
-            (providerStartFailed || sessionStartTimedOut) &&
+            (providerStartFailed || sessionStartTimedOut || processClosedBeforeTurn) &&
             recipient &&
             batch.length === 1 &&
             this.#mayRetryStart(context, error, laneId)
