@@ -233,6 +233,10 @@ jobs:
         if: env.CODE == 'true'
         run: bun run mobile:build:chart-view -- --check
 
+      - name: Check the mobile PDF CMap data
+        if: env.CODE == 'true'
+        run: bun scripts/build-pdf-cmaps.ts --check && bun scripts/pdf-cmaps-smoke.ts
+
       - name: Check Markdown links and anchors
         run: bun run check:doc-links
 
