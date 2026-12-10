@@ -161,6 +161,9 @@ export const messages = {
   "conversation.voice.talkMode.push": "اضغط للتحدث",
   "conversation.voice.holdToTalk": "اضغط مطولًا للتحدث",
   "conversation.voice.downloading": "جارٍ التجهيز {progress}%",
+  "conversation.voice.liveCodexMissing.title": "لا يمكن بدء صوت Codex المباشر",
+  "conversation.voice.liveCodexMissing.description":
+    "ChatGPT غير منزَّل على الكمبيوتر الذي يشغّل هذا الوكيل. تستخدم هذه المحادثة صوت OpenBot.",
   "conversation.voice.spaceKey": "مسافة",
   "conversation.voice.key.ctrl": "Ctrl",
   "conversation.voice.key.alt": "Alt",

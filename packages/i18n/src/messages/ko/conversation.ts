@@ -157,6 +157,9 @@ export const messages = {
   "conversation.voice.talkMode.push": "눌러서 말하기",
   "conversation.voice.holdToTalk": "누르고 있는 동안 말하기",
   "conversation.voice.downloading": "준비 중 {progress}%",
+  "conversation.voice.liveCodexMissing.title": "Codex 라이브 음성을 시작할 수 없어요",
+  "conversation.voice.liveCodexMissing.description":
+    "이 에이전트를 실행하는 컴퓨터에 ChatGPT가 다운로드되어 있지 않아요. 이 대화는 OpenBot 음성을 사용해요.",
   "conversation.voice.spaceKey": "스페이스",
   "conversation.voice.key.ctrl": "Ctrl",
   "conversation.voice.key.alt": "Alt",

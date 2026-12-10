@@ -4,6 +4,7 @@ import type { VoicePhase, VoiceTalkMode } from "@openbot/ui/features/conversatio
 import { currentText } from "@openbot/ui/text";
 import { createStore, onCleanup } from "solid-js";
 import { SPEECH_LEVEL_COUNT } from "../../speech/speech-playback";
+import { isCodexMissing } from "../live-voice-fallback";
 import { voiceCaptureError } from "../voice-status";
 
 const LEVEL_INTERVAL_MS = 80;
@@ -40,7 +41,12 @@ function loudness(analyser: AnalyserNode, samples: Float32Array<ArrayBuffer>): n
   return Math.min(1, Math.max(0, (db - LEVEL_FLOOR_DB) / LEVEL_RANGE_DB));
 }
 
-export function createCodexLiveConversation(deps: { agentId: string; serverId: string; port?: CodexLivePort }) {
+export function createCodexLiveConversation(deps: {
+  agentId: string;
+  serverId: string;
+  port?: CodexLivePort;
+  onCodexMissing?: (() => void) | undefined;
+}) {
   const port = deps.port ?? codexLivePort();
   const [state, setState] = createStore<LiveState>({
     step: "starting",
@@ -235,6 +241,11 @@ export function createCodexLiveConversation(deps: { agentId: string; serverId: s
       setStep("listening");
     } catch (error) {
       if (disposed) return;
+      if (deps.onCodexMissing && isCodexMissing(error)) {
+        fail(null);
+        deps.onCodexMissing();
+        return;
+      }
       const { t, errorMessage } = currentText();
       fail(errorMessage(error, t("conversation.voice.error")));
     }

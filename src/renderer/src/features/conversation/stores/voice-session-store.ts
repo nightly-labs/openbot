@@ -16,6 +16,7 @@ export function createVoiceSessions() {
   const owner = getOwner();
   let session: VoiceSession | undefined;
   const [activeAgentId, setActiveAgentId] = createSignal<string | null>(null);
+  const [ownVoiceAgentId, setOwnVoiceAgentId] = createSignal<string | null>(null);
 
   function end(ended: VoiceSession | undefined = session): void {
     if (!ended || ended !== session) return;
@@ -30,12 +31,20 @@ export function createVoiceSessions() {
     start(agentId: string): void {
       if (activeAgentId() === agentId) return;
       if (session?.agentId !== agentId) end();
+      setOwnVoiceAgentId(null);
       setActiveAgentId(agentId);
     },
     stop(agentId: string): void {
       if (activeAgentId() !== agentId) return;
+      setOwnVoiceAgentId(null);
       setActiveAgentId(null);
       if (session?.agentId === agentId) end();
+    },
+    ownVoice(agentId: string): boolean {
+      return ownVoiceAgentId() === agentId;
+    },
+    switchToOwnVoice(agentId: string): void {
+      if (activeAgentId() === agentId) setOwnVoiceAgentId(agentId);
     },
     running(agentId: string): VoiceConversationKind | null {
       return session?.agentId === agentId ? session.kind : null;

@@ -63,6 +63,7 @@ import { useConversationController } from "./conversation-controller-context";
 import { type AgentNotificationLevelCalls, conversationRuntime } from "./conversation-runtime";
 import { useConversationViewScope } from "./conversation-scope";
 import { agentSkillsMode } from "./installed-skills-source";
+import { codexKnownMissing, rememberCodexMissing } from "./live-voice-fallback";
 import { desktopChatEventRoutinesApi } from "./routine-webhooks-api";
 import type { RoutineResultsCalls } from "./routines-port";
 import { pageTabsShown, showPageTabs } from "./side-panel-page-tabs";
@@ -121,12 +122,17 @@ function VoiceConversationPane(pill: VoicePillPresence) {
     const liveKind: VoiceConversationKind = running ?? "codex-live";
     return <VoiceConversation kind={liveKind} port={runtimeLive} open={pill.open} onClosed={pill.onClosed} />;
   }
+  const serverId = untrack(() => props.server?.id ?? LOCAL_SERVER_ID);
   const codex = untrack(
     () =>
       (props.server?.kind !== "remote" || serverSupportsCapability(props.server, "live-voice-v1")) &&
-      codexLiveAccess(props.agentStatus.providers) !== "signIn",
+      codexLiveAccess(props.agentStatus.providers) !== "signIn" &&
+      !codexKnownMissing(serverId, props.agentStatus.providers),
   );
   const [kind, setKind] = createSignal<VoiceConversationKind | null>(running ?? (codex ? null : "transcribed"));
+  const ownerId = untrack(() => conversationOwnerId(props));
+  const shownKind = (): VoiceConversationKind | null =>
+    ownerId && controller.voiceSessions.ownVoice(ownerId) ? "transcribed" : kind();
   if (!running && codex)
     void speechPort()
       .voice.getSpeechSettings()
@@ -135,7 +141,7 @@ function VoiceConversationPane(pill: VoicePillPresence) {
         () => setKind("transcribed"),
       );
   return (
-    <Show when={kind()} keyed>
+    <Show when={shownKind()} keyed>
       {(next) => <VoiceConversation kind={next} open={pill.open} onClosed={pill.onClosed} />}
     </Show>
   );
@@ -154,9 +160,17 @@ function VoiceConversation(paneProps: VoicePillPresence & { kind: VoiceConversat
   const serverId = untrack(() => props.server?.id ?? LOCAL_SERVER_ID);
   const kind = untrack(() => paneProps.kind);
   const port = untrack(() => paneProps.port);
+  const providers = untrack(() => props.agentStatus.providers);
+  const downloadProvider = untrack(() => props.onDownloadProvider);
+  const switchToOwnVoice = () => {
+    rememberCodexMissing(serverId, providers, downloadProvider);
+    controller.voiceSessions.switchToOwnVoice(agentId);
+  };
   const conversation = controller.voiceSessions.open(agentId, kind, () =>
     kind === "codex-live"
-      ? createCodexLiveConversation({ agentId, serverId, ...(port ? { port } : {}) })
+      ? createCodexLiveConversation(
+          port ? { agentId, serverId, port } : { agentId, serverId, onCodexMissing: switchToOwnVoice },
+        )
       : startVoiceConversation(agentId),
   );
   const talkMode = useVoiceTalkMode();
