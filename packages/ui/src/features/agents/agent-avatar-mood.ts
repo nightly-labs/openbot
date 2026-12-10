@@ -10,6 +10,7 @@ export interface AgentAvatarMoodsInput {
   pendingPrompts: Record<string, unknown | undefined>;
   pendingApprovals: Record<string, AgentApproval | undefined>;
   recentReplies: Record<string, boolean>;
+  backgroundAgentIds?: ReadonlySet<string> | undefined;
 }
 
 export function computeAgentAvatarMoods(input: AgentAvatarMoodsInput): Record<string, AvatarMood> {
@@ -17,7 +18,8 @@ export function computeAgentAvatarMoods(input: AgentAvatarMoodsInput): Record<st
   for (const agentId of input.agentIds) {
     if (input.failedTurns[agentId]) moods[agentId] = "failed";
     else if (input.pendingApprovals[agentId] || input.pendingPrompts[agentId]) moods[agentId] = "waiting";
-    else if (isAgentWorking(agentId, input.activeTurns, input.queues)) moods[agentId] = "working";
+    else if (isAgentWorking(agentId, input.activeTurns, input.queues) || input.backgroundAgentIds?.has(agentId))
+      moods[agentId] = "working";
     else if (input.recentReplies[agentId]) moods[agentId] = "responded";
   }
   return moods;
