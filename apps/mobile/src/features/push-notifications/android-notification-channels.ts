@@ -34,12 +34,16 @@ export async function createAndroidChannels(): Promise<void> {
     await Notifications.setNotificationChannelAsync(androidChannelId(sound), {
       name: t("mobile.settings.notifications.channel", { sound: t(SOUND_LABELS[sound]) }),
       importance: Notifications.AndroidImportance.HIGH,
+      // Explicit, although Android defaults channels to showing a badge: the badge number
+      // only renders where the channel allows it.
+      showBadge: true,
       ...(sound === "default" ? {} : { sound: SOUND_FILES[sound] }),
     });
   }
   await Notifications.setNotificationChannelAsync(androidChannelId(null), {
     name: t("mobile.settings.notifications.channelSilent"),
     importance: Notifications.AndroidImportance.HIGH,
+    showBadge: true,
     sound: null,
     enableVibrate: false,
   });

@@ -65,6 +65,9 @@ class OpenBotMessagingService : ExpoFirebaseMessagingService() {
       .setAutoDismiss(true)
     // `expo-notifications` gives the app this object as the notification data.
     if (opened != null) builder.setBody(opened.data()).setGroup("${opened.serverId}/${opened.agentId}")
+    // The badge count becomes the notification number, which the launcher shows as the badge.
+    // Without it the number stays 0 and launchers that read it show no count at all.
+    opened?.unreadCount?.takeIf { it > 0 }?.let { builder.setBadgeCount(it) }
     // Android 8 and later play the sound of the channel. Earlier versions play the sound of the content.
     when {
       sound == null -> builder.setSound(null).setVibrationPattern(null)
