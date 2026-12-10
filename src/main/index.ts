@@ -139,6 +139,7 @@ import { vaultIpcHandlers } from "./ipc/vault-handlers";
 import { voiceIpcHandlers } from "./ipc/voice-handlers";
 import { workflowIpcHandlers } from "./ipc/workflow-handlers";
 import { KeepAwake } from "./keep-awake";
+import { leaveUnusableWorkingDirectory } from "./launch-working-directory";
 import { stopAppImageCrashpadHandlerAtExit } from "./linux-appimage-crashpad";
 import { relaunchApp } from "./linux-appimage-relaunch";
 import { installLinuxDesktopEntry } from "./linux-desktop-entry";
@@ -348,6 +349,11 @@ if (commandLineUserDataDirectory) {
     ),
   );
 }
+const launchWorkingDirectory = leaveUnusableWorkingDirectory();
+if (launchWorkingDirectory === "moved-home")
+  logger.warn("OpenBot could not open its start folder, so it runs in the home folder.");
+if (launchWorkingDirectory === "unusable")
+  logger.warn("OpenBot could not open its start folder or the home folder. Provider CLIs can fail to start.");
 app.setName("OpenBot");
 const systemTimezone =
   serverMode || hostedServer || localServerChild
