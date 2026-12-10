@@ -107,7 +107,10 @@ function asciiJson(value: unknown): string {
   );
 }
 
+const nativeTextEncoder = typeof TextEncoder === "function" ? new TextEncoder() : null;
+
 function asciiBytes(text: string): Uint8Array {
+  if (nativeTextEncoder) return nativeTextEncoder.encode(text);
   const bytes = new Uint8Array(text.length);
   for (let index = 0; index < text.length; index += 1) bytes[index] = text.charCodeAt(index);
   return bytes;
