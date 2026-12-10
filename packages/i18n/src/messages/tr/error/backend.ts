@@ -525,6 +525,8 @@ export const messages = {
     "Sunucu {status} yanıtı verdi. API anahtarını veya diğer kimlik bilgilerini denetleyin.",
   "error.backend.mcpServerHttpUrl":
     "Sunucu {status} yanıtı verdi. URL'yi denetleyin. Bağlantı yanlış, süresi dolmuş veya silinmiş olabilir.",
+  "error.backend.mcpServerHttpStatus": "Sunucu {count} yanıtı verdi.",
+  "error.backend.mcpServerHttpStatusReason": "Sunucu {count} yanıtı verdi. Sunucunun bildirdiği neden: {reason}",
   "error.backend.mcpServerTemporaryFailure": "{host} şu anda bir sorun yaşıyor. Birkaç dakika sonra yeniden deneyin.",
   "error.backend.mcpServerBlocksNetwork":
     "{host}, OpenBot'u çalıştıran bilgisayarın ağından gelen bağlantıları engelliyor. Yeniden oturum açmak işe yaramaz. Daha sonra yeniden deneyin veya başka bir ağ kullanın.",

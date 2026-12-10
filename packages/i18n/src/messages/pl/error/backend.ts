@@ -534,6 +534,8 @@ export const messages = {
     "Serwer odpowiedział {status}. Sprawdź klucz API lub inne dane uwierzytelniające.",
   "error.backend.mcpServerHttpUrl":
     "Serwer odpowiedział {status}. Sprawdź URL. Link może być błędny, wygasły lub usunięty.",
+  "error.backend.mcpServerHttpStatus": "Serwer odpowiedział {count}.",
+  "error.backend.mcpServerHttpStatusReason": "Serwer odpowiedział {count}. Powód podany przez serwer: {reason}",
   "error.backend.mcpServerTemporaryFailure": "{host} ma teraz problem. Spróbuj ponownie za kilka minut.",
   "error.backend.mcpServerBlocksNetwork":
     "{host} blokuje połączenia z sieci komputera, na którym działa OpenBot. Ponowne logowanie nie pomoże. Spróbuj ponownie później lub użyj innej sieci.",

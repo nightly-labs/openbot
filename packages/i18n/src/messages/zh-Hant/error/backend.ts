@@ -468,6 +468,8 @@ export const messages = {
   "error.backend.browserInputProtected": "驗證期間瀏覽器輸入受保護。",
   "error.backend.mcpServerHttpCredentials": "伺服器返回 {status}。請檢查 API 金鑰或其他憑據。",
   "error.backend.mcpServerHttpUrl": "伺服器返回 {status}。請檢查地址，連結可能錯誤、過期或已刪除。",
+  "error.backend.mcpServerHttpStatus": "伺服器返回 {count}。",
+  "error.backend.mcpServerHttpStatusReason": "伺服器返回 {count}。伺服器給出的原因：{reason}",
   "error.backend.mcpServerTemporaryFailure": "{host} 目前出現問題。請幾分鐘後再試。",
   "error.backend.mcpServerBlocksNetwork":
     "{host} 阻止了來自執行 OpenBot 的電腦所在網路的連線。重新登入沒有用。請稍後再試，或換用其他網路。",

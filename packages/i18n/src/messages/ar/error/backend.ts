@@ -511,6 +511,8 @@ export const messages = {
   "error.backend.mcpServerHttpCredentials": "أجاب الخادم بـ {status}. تحقق من مفتاح API أو بيانات الاعتماد الأخرى.",
   "error.backend.mcpServerHttpUrl":
     "أجاب الخادم بـ {status}. تحقق من URL. قد يكون الرابط خاطئًا أو منتهي الصلاحية أو محذوفًا.",
+  "error.backend.mcpServerHttpStatus": "أجاب الخادم بـ {count}.",
+  "error.backend.mcpServerHttpStatusReason": "أجاب الخادم بـ {count}. السبب من الخادم: {reason}",
   "error.backend.mcpServerTemporaryFailure": "يواجه {host} مشكلة الآن. حاول مرة أخرى بعد بضع دقائق.",
   "error.backend.mcpServerBlocksNetwork":
     "يحظر {host} الاتصالات من شبكة الكمبيوتر الذي يشغّل OpenBot. لن يفيد تسجيل الدخول مرة أخرى. حاول مرة أخرى لاحقًا، أو استخدم شبكة أخرى.",
