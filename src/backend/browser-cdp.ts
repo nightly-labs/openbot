@@ -59,6 +59,7 @@ import {
   MAX_TARGET_CANDIDATES,
   pageContainsText,
   type SemanticMatch,
+  SNAPSHOT_ELEMENTS_INCOMPLETE_NOTE,
   type SnapshotTarget,
   semanticAxMatches,
   type TargetCandidateText,
@@ -120,6 +121,7 @@ const WAIT_TIMEOUT_MS = 30_000;
 const BROWSER_LOCATION_DEFAULT_ACCURACY = 50;
 const PAGE_ANSWER_WAIT_MS = 2_000;
 const PAGE_ANSWER_RETRY_MS = 100;
+const SNAPSHOT_CONTROL_RESERVE_MS = 2_500;
 const MAX_RESULT_BYTES = 64 * 1024;
 const DOCUMENT_ID_PROPERTY = "__openbot_browser_document_id__";
 const MAX_SNAPSHOT_FRAMES = 12;
@@ -1109,10 +1111,12 @@ export class BrowserCdpEngine {
       Effect.gen({ self: this }, function* () {
         let navigationGeneration = this.#navigationGeneration;
         const documentGeneration = this.#documentGeneration;
+        const controlDeadline =
+          context.deadline - Math.min(SNAPSHOT_CONTROL_RESERVE_MS, (context.deadline - Date.now()) / 4);
         const collect = () =>
           Effect.all(
             [
-              collectBoundedSnapshot(send, this.#snapshotTargets(), context.revision, true),
+              collectBoundedSnapshot(send, this.#snapshotTargets(), context.revision, true, undefined, controlDeadline),
               collectFocus(send).pipe(Effect.catch(() => Effect.succeed(null))),
             ],
             { concurrency: "unbounded" },
@@ -1139,6 +1143,7 @@ export class BrowserCdpEngine {
         );
         if (
           challenge === null &&
+          !parsed.controlsIncomplete &&
           (busyWait || emptyWait) &&
           settleBudget > 0 &&
           navigationGeneration === this.#navigationGeneration
@@ -1147,7 +1152,10 @@ export class BrowserCdpEngine {
           const settled = yield* waitForSettle(send, emptyWait, settleBudget);
           if (!settled && busyWait) this.#settleTimedOutDocument = documentGeneration;
           if (documentGeneration === this.#documentGeneration) navigationGeneration = this.#navigationGeneration;
-          if (navigationGeneration === this.#navigationGeneration) [parsed, focus] = yield* collect();
+          if (navigationGeneration === this.#navigationGeneration) {
+            const [settledParsed, settledFocus] = yield* collect();
+            if (!settledParsed.controlsIncomplete) [parsed, focus] = [settledParsed, settledFocus];
+          }
         }
         if (navigationGeneration !== this.#navigationGeneration) {
           return yield* browserFailure(new Error(SNAPSHOT_NAVIGATED_MESSAGE));
@@ -1163,6 +1171,7 @@ export class BrowserCdpEngine {
           text: parsed.text,
           elements: parsed.elements,
           truncated: parsed.truncated,
+          ...(parsed.controlsIncomplete ? { elementsNote: SNAPSHOT_ELEMENTS_INCOMPLETE_NOTE } : {}),
           focus,
           diagnostics: context.diagnostics,
           actions: context.actions,
@@ -1190,7 +1199,8 @@ export class BrowserCdpEngine {
           parsed.hasRoot &&
           !snapshot.loading &&
           /^https?:/u.test(snapshot.url);
-        const lowCoverage = (parsed.elements.length < 3 && parsed.text.length > 200) || emptyPage;
+        const lowCoverage =
+          !parsed.controlsIncomplete && ((parsed.elements.length < 3 && parsed.text.length > 200) || emptyPage);
         const recommendImage = parsed.hasVisualSurface || parsed.hasFrame || lowCoverage;
         const imageReason = parsed.hasVisualSurface
           ? "canvas-or-video"
