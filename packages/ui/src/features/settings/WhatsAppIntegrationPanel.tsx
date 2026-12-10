@@ -684,13 +684,14 @@ function ContactDialog(props: {
   const submit = () => {
     const workspaceId = props.workspaceId;
     if (!workspaceId) return;
-    if (!parseWhatsAppPhoneNumber(form.phone)) {
+    const id = parseWhatsAppPhoneNumber(form.phone);
+    if (!id) {
       setForm((draft) => {
         draft.invalid = true;
       });
       return;
     }
-    props.onAdd(workspaceId, { kind: "contact", id: form.phone.trim(), name: form.name.trim() });
+    props.onAdd(workspaceId, { kind: "contact", id, name: form.name.trim() });
   };
   return (
     <WizardDialog
