@@ -134,6 +134,8 @@ const HELD_RESUME_START_TIMEOUT_SECONDS = 10;
 const FAILED_STOP_START_COMMAND =
   "if find /run/openbot-pre-stop -mmin +5 2>/dev/null | grep -q .; then sudo -n rm -f /run/openbot-pre-stop && sudo -n systemctl start --no-block openbot.service && echo started; fi";
 const SCHEDULE_WAKE_BEFORE_MS = 10 * 60_000;
+const PASSED_RUN_GRACE_MS = 3 * 60_000;
+const NO_ROUTINE_SOON_SQL = "(next_run_at IS NULL OR next_run_at <= ? OR next_run_at > ?)";
 const RETENTION_WAKE_AFTER_MS = 10 * 24 * 60 * 60_000;
 const RETENTION_DISK_KEPT_MS = 14 * 24 * 60 * 60_000;
 const RETENTION_WAKE_EVERY_MINUTES = 10;
@@ -1113,7 +1115,9 @@ export class HostedServerService {
       const nextRunAt =
         reported === undefined
           ? row.next_run_at
-          : reported !== null && reported > now && reported <= now + NEXT_RUN_MAX_AHEAD_MS
+          : reported !== null &&
+              (reported > now || (row.desired_state === "running" && reported > now - PASSED_RUN_GRACE_MS)) &&
+              reported <= now + NEXT_RUN_MAX_AHEAD_MS
             ? reported
             : null;
       const active = report.inUse && row.desired_state === "running";
@@ -1638,9 +1642,15 @@ export class HostedServerService {
             `SELECT ${ROW_COLUMNS} FROM hosted_servers
          WHERE desired_state = 'running' AND observed_state = 'running' AND provider_sandbox_id IS NOT NULL
            AND COALESCE(last_active_at, 0) <= ? AND updated_at <= ?
-           AND (next_run_at IS NULL OR next_run_at <= ? OR next_run_at > ?) LIMIT ?`,
+           AND ${NO_ROUTINE_SOON_SQL} LIMIT ?`,
           )
-          .bind(now - IDLE_STOP_AFTER_MS, now - IDLE_STOP_AFTER_MS, now, now + SCHEDULE_WAKE_BEFORE_MS, TICK_BATCH_SIZE)
+          .bind(
+            now - IDLE_STOP_AFTER_MS,
+            now - IDLE_STOP_AFTER_MS,
+            now - PASSED_RUN_GRACE_MS,
+            now + SCHEDULE_WAKE_BEFORE_MS,
+            TICK_BATCH_SIZE,
+          )
           .all<HostedServerRow>(),
       );
       result.idle = yield* run(unused.results, (row) => this.#stopIdle(row, now));
@@ -2642,14 +2652,23 @@ export class HostedServerService {
     now: number,
   ): Effect.fn.Return<void, HostedFailure, HostedServerDependencies> {
     const dependencies = yield* HostedServerDependencies;
+    const checkedAt = dependencies.now();
     const idle = yield* hostedCall(() =>
       dependencies.database
         .prepare(
-          `UPDATE hosted_servers SET desired_state = 'idle', updated_at = ?
+          `UPDATE hosted_servers SET desired_state = 'idle', updated_at = ?,
+           next_run_at = CASE WHEN next_run_at <= ? THEN NULL ELSE next_run_at END
          WHERE server_id = ? AND desired_state = 'running' AND observed_state = 'running'
-           AND COALESCE(last_active_at, 0) <= ? AND operator_host IS NULL`,
+           AND COALESCE(last_active_at, 0) <= ? AND operator_host IS NULL AND ${NO_ROUTINE_SOON_SQL}`,
         )
-        .bind(dependencies.now(), row.server_id, now - IDLE_STOP_AFTER_MS)
+        .bind(
+          checkedAt,
+          checkedAt,
+          row.server_id,
+          now - IDLE_STOP_AFTER_MS,
+          checkedAt - PASSED_RUN_GRACE_MS,
+          checkedAt + SCHEDULE_WAKE_BEFORE_MS,
+        )
         .run(),
     );
     if (idle.meta.changes !== 1) return;
