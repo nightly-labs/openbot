@@ -29,7 +29,7 @@ const EARLIEST_RESET_MS = Date.UTC(2000, 0, 1);
 const UNTOUCHED_RESET_TOLERANCE_MS = 60_000;
 const SIGN_IN_PROMPTS = ["Authentication required", "Please sign in"];
 const VERIFICATION_PROMPT = /\bverify your account\b|\bverification required\b|\bVALIDATION_REQUIRED\b/iu;
-const ELIGIBILITY_FAILURE = /Eligibility check failed/u;
+const ELIGIBILITY_FAILURE_LINE = /Eligibility check failed[^\n]*\n/u;
 const CLI_STATE_FOLDER = "antigravity-cli";
 const TEMP_HOME_PREFIX = "openbot-agy-usage-";
 const TOKEN_DRIVE_HOME_PREFIX = ".openbot-agy-usage-";
@@ -293,7 +293,7 @@ function collectUsageOutput(
 }
 
 function stopsRun(text: string): boolean {
-  return asksForSignIn(text) || VERIFICATION_PROMPT.test(text) || ELIGIBILITY_FAILURE.test(text);
+  return asksForSignIn(text) || VERIFICATION_PROMPT.test(text) || ELIGIBILITY_FAILURE_LINE.test(text);
 }
 
 function jsonTexts(output: string): string[] {
