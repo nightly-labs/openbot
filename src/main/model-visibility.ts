@@ -169,8 +169,9 @@ const MODEL_EFFORT_VARIANT = /\/(?:none|minimal|low|medium|high|xhigh|max|ultra)
 
 function catalogInputs(modelId: string, releases: Releases): AgentModelInput[] | undefined {
   const comma = modelId.indexOf(",");
-  const key = (comma > 0 ? modelId.slice(0, comma) : modelId).replace(":", "/").toLowerCase();
-  const exact = releases.inputs.get(key);
+  const raw = (comma > 0 ? modelId.slice(0, comma) : modelId).toLowerCase();
+  const key = raw.replace(":", "/");
+  const exact = releases.inputs.get(raw) ?? releases.inputs.get(key);
   if (exact || !MODEL_EFFORT_VARIANT.test(key)) return exact;
   return releases.inputs.get(key.replace(MODEL_EFFORT_VARIANT, ""));
 }
@@ -223,15 +224,23 @@ interface CatalogMatch {
 
 function matchCatalog(modelId: string, lookup: ReleaseLookup): CatalogMatch {
   const comma = modelId.indexOf(",");
-  const key = (comma > 0 ? modelId.slice(0, comma) : modelId).replace(":", "/");
+  const raw = comma > 0 ? modelId.slice(0, comma) : modelId;
+  const key = raw.replace(":", "/");
   const slash = key.indexOf("/");
   const service = slash > 0 ? key.slice(0, slash) : "";
-  if (!lookup.knowsService(service)) return { service, base: key, release: lookup.releaseByName(modelName(key)) };
+  if (!lookup.knowsService(service))
+    return {
+      service,
+      base: key,
+      release: lookup.releaseByName(modelName(key)) ?? lookup.releaseByName(modelName(raw)),
+    };
+  const exactRaw = lookup.release(raw);
+  if (exactRaw) return { service, base: raw, release: exactRaw };
   const exact = lookup.release(key);
   if (exact) return { service, base: key, release: exact };
   const variant = key.lastIndexOf("/");
   const base = variant > slash ? key.slice(0, variant) : key;
-  return { service, base, release: lookup.release(base) };
+  return { service, base, release: lookup.release(base) ?? lookup.releaseByName(modelName(raw)) };
 }
 
 type ModelMatch = { id: string; match: CatalogMatch };
@@ -558,7 +567,8 @@ export class ModelVisibility {
     const byDefault = new Set(defaultShownModelIds(models, lookup));
     const recommended = RECOMMENDED_MODELS.get(provider) ?? [];
     for (const model of models) {
-      if (recommended.includes(model.id.toLowerCase()) || saved.has(modelKey(provider, model.id)))
+      const id = model.id.toLowerCase();
+      if (recommended.includes(id) || id.endsWith(":free") || saved.has(modelKey(provider, model.id)))
         byDefault.add(model.id);
     }
     const released = new Map<string, string>();
