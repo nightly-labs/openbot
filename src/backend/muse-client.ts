@@ -3,6 +3,7 @@ import { readFile, realpath } from "node:fs/promises";
 import { toNamespacedPath } from "node:path";
 import {
   type Connection,
+  MspError,
   type SendUserTurnOptions,
   type SpawnedMspConnection,
   spawnMspConnection,
@@ -65,7 +66,7 @@ import {
   type ThreadItem,
 } from "./protocol";
 import {
-  type ProviderClientOperationError,
+  ProviderClientOperationError,
   providerCall,
   providerFailure,
   providerSync,
@@ -132,6 +133,13 @@ interface SchemaCheck {
 const MUSE_MODEL_UNAVAILABLE = /\bmodel\b.{0,80}\bdoes not exist or you lack access\b/iu;
 const MUSE_CREDENTIAL_FAILURE =
   /\b(?:40[123]|unauthori[sz]ed|forbidden|payment required|billing|invalid[ _-]?(?:api[ _-]?)?key|api[ _-]?key)\b/iu;
+
+function isApprovalAlreadyResolved(error: unknown): boolean {
+  const cause = error instanceof ProviderClientOperationError ? error.cause : error;
+  return cause instanceof MspError
+    ? cause.kind === "approvalAlreadyResolved"
+    : getString(cause, "kind") === "approvalAlreadyResolved";
+}
 
 export class MuseAgentClient extends EventEmitter<ClientEvents> implements AgentClient {
   readonly contextCompaction = "events";
@@ -1080,12 +1088,15 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
       : (choices.find((candidate) => candidate.decision === "denied") ??
         choices.find((candidate) => candidate.decision === "abort"));
     if (!choice) return yield* providerFailure(new Error(sourceText("error.provider.museApprovalUnavailable")));
+    // A late approval/updated can send a second decision for an approval that
+    // is already resolved. Muse answers approvalAlreadyResolved; the approval
+    // is in the state we wanted, so this is not a reason to stop the client.
     yield* this.#command("approval/decide", {
       sessionId: thread.id,
       approvalId: approval.approvalId,
       requirementId: approval.currentRequirementId,
       choiceId: choice.choiceId,
-    });
+    }).pipe(Effect.catchIf(isApprovalAlreadyResolved, () => Effect.void));
   });
 
   readonly #answer = Effect.fn("MuseAgentClient.answer")(function* (
