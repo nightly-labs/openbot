@@ -5,6 +5,8 @@ const OPENAI = "https://developers.openai.com/api/docs/pricing";
 const CLAUDE = "https://platform.claude.com/docs/en/about-claude/pricing";
 const GROK = "https://docs.x.ai/developers/pricing";
 const GEMINI = "https://ai.google.dev/gemini-api/docs/pricing";
+const MISTRAL = "https://docs.mistral.ai/inference/pricing";
+const OPENCODE = "https://opencode.ai/console/models";
 interface Rates {
   input: number;
   cached: number;
@@ -146,6 +148,26 @@ const PRICES: Readonly<Record<string, Price>> = {
   },
   "antigravity:claude-opus-5-5": antigravityClaude(4, 0.2, 20),
   "antigravity:claude-sonnet-5-5": antigravityClaude(2, 0.1, 10),
+  "mistral:zai-glm-5-3": {
+    source: MISTRAL,
+    verified: "2026-12-09",
+    short: { input: 1.4, cached: 0.14, output: 4.4 },
+  },
+  "mistral:deepseek-v4-1-flash-1017": {
+    source: MISTRAL,
+    verified: "2026-12-09",
+    short: { input: 0.3, cached: 0.007, output: 1.2 },
+  },
+  "opencode:opencode-go/glm-5.3": {
+    source: OPENCODE,
+    verified: "2026-12-09",
+    short: { input: 1.4, cached: 0.26, output: 4.4 },
+  },
+  "opencode:opencode-go/deepseek-v4.1-flash": {
+    source: OPENCODE,
+    verified: "2026-12-09",
+    short: { input: 0.3, cached: 0.006, output: 1.2 },
+  },
 };
 
 function priceOf(provider: string, model: string): Price | undefined {
