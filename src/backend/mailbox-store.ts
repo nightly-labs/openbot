@@ -2026,6 +2026,7 @@ export class MailboxStore {
           turnId:
             storedDelivery.planContinuation?.turnIds[0] ??
             storedDelivery.resumeAfterUsageLimit?.previousTurnIds[0] ??
+            (message.sender.kind === "user" ? this.#restartedTurnId(storedDelivery) : undefined) ??
             storedDelivery.turnId ??
             undefined,
           author: message.sender.kind === "agent" ? "agent" : "user",
@@ -3877,6 +3878,7 @@ export class MailboxStore {
     this: MailboxStore,
     deliveryId: string,
     routineRetry: boolean,
+    personRetry = false,
   ): Effect.fn.Return<boolean, StoredStateFailure> {
     const delivery = this.#deliveryById(deliveryId);
     const message = delivery && this.#messageById(delivery.messageId);
@@ -3890,7 +3892,11 @@ export class MailboxStore {
       !delivery ||
       !message ||
       (delivery.status !== "starting" && delivery.status !== "running") ||
-      !(routineRetry ? message.sender.kind === "routine" : teammateResult) ||
+      !(routineRetry
+        ? message.sender.kind === "routine"
+        : personRetry
+          ? message.sender.kind === "user" && !message.channelId
+          : teammateResult) ||
       this.#state.idempotency[key] !== undefined
     )
       return false;
@@ -4402,22 +4408,30 @@ export class MailboxStore {
     }
   }, Effect.uninterruptible).bind(this);
 
+  #restarted(delivery: StoredDelivery): boolean {
+    return (
+      this.#state.idempotency[`${RESTARTED_RESULT_KEY_PREFIX}${delivery.id}`] !== undefined &&
+      !delivery.resumeAfterUsageLimit &&
+      !delivery.planContinuation
+    );
+  }
+
+  #restartedTurnId(delivery: StoredDelivery): string | undefined {
+    if (!this.#restarted(delivery)) return undefined;
+    const turnKeyPrefix = `${RESTARTED_TURN_KEY_PREFIX}${delivery.id}:`;
+    return Object.keys(this.#state.idempotency)
+      .find((key) => key.startsWith(turnKeyPrefix))
+      ?.slice(turnKeyPrefix.length);
+  }
+
   #context(
     delivery: StoredDelivery,
     positions?: ReadonlyMap<string, number>,
     messages?: ReadonlyMap<string, StoredMessage>,
   ): DeliveryContext {
     const message = this.#requireMessage(delivery.messageId, messages);
-    const restarted =
-      this.#state.idempotency[`${RESTARTED_RESULT_KEY_PREFIX}${delivery.id}`] !== undefined &&
-      !delivery.resumeAfterUsageLimit &&
-      !delivery.planContinuation;
-    const turnKeyPrefix = `${RESTARTED_TURN_KEY_PREFIX}${delivery.id}:`;
-    const restartedTurnId = restarted
-      ? Object.keys(this.#state.idempotency)
-          .find((key) => key.startsWith(turnKeyPrefix))
-          ?.slice(turnKeyPrefix.length)
-      : undefined;
+    const restarted = this.#restarted(delivery);
+    const restartedTurnId = this.#restartedTurnId(delivery);
     return {
       delivery: this.#publicDelivery(delivery, positions, message),
       ...(delivery.resumeAfterUsageLimit ? { resumeAfterUsageLimit: delivery.resumeAfterUsageLimit } : {}),

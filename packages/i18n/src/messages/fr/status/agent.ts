@@ -165,6 +165,9 @@ export const messages = {
   "status.agent.planStopped":
     "L’agent s’est arrêté avec des étapes en cours dans son plan. Envoyez un message pour continuer.",
   "status.agent.turnStopped": "L’agent s’est arrêté.",
+  "status.agent.restartStopped":
+    "OpenBot a redémarré avant que l’agent ait terminé. Envoyez un message pour continuer.",
+  "status.agent.restartContinues": "OpenBot a redémarré avant que l’agent ait terminé. L’agent continue.",
   "status.agent.continuationLimitReached":
     "L’agent s’est arrêté avant la fin de la demande. Il ne peut plus continuer seul. Envoyez un message pour continuer.",
   "status.agent.compactionContinues":
