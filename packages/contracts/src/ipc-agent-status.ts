@@ -114,6 +114,17 @@ export interface ProviderAccountPool {
 
 export const DEFAULT_PROVIDER_ACCOUNT_ID = "default";
 
+const EXTRA_ACCOUNTS_WAIT_STATES: ReadonlySet<string> = new Set<AgentProviderState>([
+  "sign-in-required",
+  "not-installed",
+  "outdated",
+  "error",
+]);
+
+export function providerExtraAccountsWait(state: string): boolean {
+  return EXTRA_ACCOUNTS_WAIT_STATES.has(state);
+}
+
 const PROVIDER_ACCOUNT_ID = /^(?:default|a[0-9a-f]{16})$/u;
 
 export function isProviderAccountId(value: unknown): value is string {
