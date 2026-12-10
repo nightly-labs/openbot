@@ -315,7 +315,7 @@ interface DesktopAnalyticsEvents {
   };
   limit_reached: {
     kind: "servers" | "members" | "license_users";
-    action: "shown" | "manage_clicked" | "confirmed" | "dismissed" | "contact_clicked";
+    action: "shown" | "manage_clicked" | "confirmed" | "dismissed" | "contact_clicked" | "link_only";
     role?: "admin" | "member";
   };
   license_action: {
@@ -661,7 +661,7 @@ const EVENT_ACTIONS: Partial<Record<AnalyticsEventName, readonly string[]>> = {
     "closed",
     "join_opened",
   ],
-  limit_reached: ["shown", "manage_clicked", "confirmed", "dismissed", "contact_clicked"],
+  limit_reached: ["shown", "manage_clicked", "confirmed", "dismissed", "contact_clicked", "link_only"],
   license_action: [
     "buy_opened",
     "checkout_opened",

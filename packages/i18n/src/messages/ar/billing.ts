@@ -288,6 +288,11 @@ export const messages = {
   "billing.license.invite.title": "إضافة مستخدم إلى الترخيص؟",
   "billing.license.invite.description": "تضيف هذه الدعوة مستخدمًا واحدًا إلى ترخيصك: {price} إضافية شهريًا.",
   "billing.license.invite.confirm": "إضافة مستخدم ودعوة",
+  "billing.license.invite.linkDescription":
+    "لكي ينضم شخص جديد عبر هذا الرابط، أضف مستخدمًا واحدًا إلى ترخيصك: {price} إضافية شهريًا.",
+  "billing.license.invite.linkNote":
+    "يمكن للأشخاص الذين يستخدمون خوادمك بالفعل الانضمام عبر الرابط بلا تكلفة إضافية. ما دام ترخيصك ممتلئًا، لا يمكن لشخص جديد الانضمام عبره.",
+  "billing.license.invite.linkOnly": "إنشاء الرابط فقط",
   "billing.license.invite.oneUser":
     "ترخيصك لمستخدم واحد. تغيّره هذه الدعوة إلى Team لـ {users} مستخدمين: {price} إضافية شهريًا.",
   "billing.license.invite.confirmTeam": "التغيير إلى Team ودعوة",

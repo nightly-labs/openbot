@@ -2242,7 +2242,11 @@ the tiers used the same lookup key. The license terms allow 3 devices for each u
 - When the owner of a full license creates an invite, the members section asks to add 1 user and
   shows the extra price, then adds the user and creates the invite. A 1-user license changes to Team
   monthly for 5 users in place of the added user. At 25 users it shows "Contact
-  us" and creates no invite. Admins get no step; the join tells the person that the license is full.
+  us" and creates no invite. An email invite to a person whom the license already counts skips this
+  step. A link invite cannot know who accepts, so its step also offers "Create link only": it makes
+  the link with no license change. People whom the license counts join with it; a new person gets
+  `license_users_full` while the license is full. Admins get no step; the join tells the person that
+  the license is full.
 - Desktop calls the `license` IPC group; the web client calls the browser routes. Both render
   `@openbot/ui/features/billing/LicenseSection` in the license slot of `BillingPanel`.
 

@@ -236,6 +236,11 @@ export const messages = {
   "billing.license.invite.title": "라이선스에 사용자를 추가할까요?",
   "billing.license.invite.description": "이 초대로 라이선스에 사용자 1명이 추가돼요. 월 {price}가 더 들어요.",
   "billing.license.invite.confirm": "사용자 추가 후 초대",
+  "billing.license.invite.linkDescription":
+    "새로운 사람이 이 링크로 참여하려면 라이선스에 사용자 1명을 추가하세요. 월 {price}가 더 들어요.",
+  "billing.license.invite.linkNote":
+    "이미 내 서버를 쓰는 사람은 추가 비용 없이 링크로 참여할 수 있어요. 라이선스가 가득 찬 동안에는 새로운 사람이 이 링크로 참여할 수 없어요.",
+  "billing.license.invite.linkOnly": "링크만 만들기",
   "billing.license.invite.oneUser":
     "라이선스는 사용자 1명용이에요. 이 초대로 라이선스가 사용자 {users}명의 Team으로 변경되고 월 {price}가 더 들어요.",
   "billing.license.invite.confirmTeam": "Team으로 변경 후 초대",

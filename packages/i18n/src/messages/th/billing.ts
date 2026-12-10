@@ -226,6 +226,11 @@ export const messages = {
   "billing.license.invite.title": "เพิ่มผู้ใช้ในไลเซนส์ไหม",
   "billing.license.invite.description": "คำเชิญนี้จะเพิ่มผู้ใช้ 1 คนในไลเซนส์ของคุณ: เพิ่มขึ้น {price} ต่อเดือน",
   "billing.license.invite.confirm": "เพิ่มผู้ใช้และเชิญ",
+  "billing.license.invite.linkDescription":
+    "หากต้องการให้คนใหม่เข้าร่วมด้วยลิงก์นี้ ให้เพิ่มผู้ใช้ 1 คนในไลเซนส์ของคุณ: เพิ่มขึ้น {price} ต่อเดือน",
+  "billing.license.invite.linkNote":
+    "คนที่ใช้เซิร์ฟเวอร์ของคุณอยู่แล้วเข้าร่วมด้วยลิงก์ได้โดยไม่มีค่าใช้จ่ายเพิ่ม ขณะที่ไลเซนส์ของคุณเต็ม คนใหม่จะเข้าร่วมด้วยลิงก์นี้ไม่ได้",
+  "billing.license.invite.linkOnly": "สร้างลิงก์อย่างเดียว",
   "billing.license.invite.oneUser":
     "ไลเซนส์ของคุณสำหรับผู้ใช้ 1 คน คำเชิญนี้จะเปลี่ยนเป็น Team สำหรับผู้ใช้ {users} คน: เพิ่มขึ้น {price} ต่อเดือน",
   "billing.license.invite.confirmTeam": "เปลี่ยนเป็น Team และเชิญ",

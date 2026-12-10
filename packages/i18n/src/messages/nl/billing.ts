@@ -179,6 +179,11 @@ export const messages = {
   "billing.license.invite.description":
     "Deze uitnodiging voegt 1 gebruiker toe aan je licentie: {price} meer per maand.",
   "billing.license.invite.confirm": "Toevoegen en uitnodigen",
+  "billing.license.invite.linkDescription":
+    "Voeg 1 gebruiker toe aan je licentie zodat een nieuwe persoon met deze link kan deelnemen: {price} meer per maand.",
+  "billing.license.invite.linkNote":
+    "Mensen die je servers al gebruiken, kunnen zonder extra kosten met de link deelnemen. Zolang je licentie vol is, kan een nieuwe persoon er niet mee deelnemen.",
+  "billing.license.invite.linkOnly": "Alleen link maken",
   "billing.license.invite.max": {
     one: "Je licentie heeft {count} gebruiker, het maximum. Neem contact met ons op voor een grotere licentie. Nieuwe mensen kunnen niet meedoen op je servers.",
     other:
