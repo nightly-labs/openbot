@@ -289,6 +289,8 @@ export const messages = {
   "error.backend.googleMcpDailyLimit":
     "{service} הגיע למגבלה היומית של OpenBot עבור חשבון Google הזה. השירות יפעל שוב מחר.",
   "error.backend.googleMcpLimited": "Google הגבילה את השימוש ב-{service} לעת עתה. יש לנסות שוב מאוחר יותר.",
+  "error.backend.googleCalendarWithheld":
+    "Google דחתה את הבקשה: כלל להגנת נתונים של Google מגן על לוח שנה או אירוע אחד או יותר שבה. OpenBot לא יכול לשנות את הכלל הזה. כדי לקרוא אירועים, יש לנסות שוב עם לוח השנה הראשי בלבד או עם טווח זמן קצר יותר.",
   "error.backend.mcpSignInAppRefused":
     "שרת ההתחברות לא קיבל את אפליקציית ההתחברות של השרת הזה. יש לבדוק את ה-Client ID ואת ה-Client secret של אפליקציית ההתחברות, ואז להתחבר שוב.",
   "error.backend.mcpSignInAppSecretMissing":

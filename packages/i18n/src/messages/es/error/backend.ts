@@ -328,6 +328,8 @@ export const messages = {
   "error.backend.googleMcpDailyLimit":
     "{service} alcanzó el límite de hoy de OpenBot para esta cuenta de Google. Volverá a funcionar mañana.",
   "error.backend.googleMcpLimited": "Google limitó el uso de {service} por ahora. Inténtalo de nuevo más tarde.",
+  "error.backend.googleCalendarWithheld":
+    "Google rechazó esta solicitud: una regla de protección de datos de Google protege uno o más de los calendarios o eventos que incluye. OpenBot no puede cambiar esta regla. Para leer eventos, inténtalo de nuevo solo con el calendario principal o con un periodo más corto.",
   "error.backend.mcpSignInAppRefused":
     "El servidor de inicio de sesión no aceptó la app de inicio de sesión de este servidor. Revisa el ID de cliente y el secreto de cliente de la app de inicio de sesión y vuelve a iniciar sesión.",
   "error.backend.mcpSignInAppSecretMissing":

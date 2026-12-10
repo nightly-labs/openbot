@@ -28,10 +28,15 @@ const REFUND_ROW = `${GMAIL}#account-refund`;
 const HEADER_ROW = `${GMAIL}#account-header`;
 const DROPPED_ROW = `${GMAIL}#account-dropped`;
 const FAILED_ROW = `${GMAIL}#account-failed`;
+const CALENDAR_ROW = "https://calendarmcp.googleapis.com/mcp/v1#account-calendar";
+const GOOGLE_HOSTS = new Set(["gmailmcp.googleapis.com", "calendarmcp.googleapis.com"]);
+const GOOGLE_POLICY_TEXT =
+  "Cannot complete request because one or more calendars are restricted by DLP or grounding policies";
 const GOOGLE_QUOTA_TEXT =
   "Quota exceeded for quota metric 'Daily Free Requests' and limit 'Requests per day' of service 'gmailmcp.googleapis.com' for consumer 'project_number:100000000001'.";
 const DAILY_LIMIT = sourceText("error.backend.googleMcpDailyLimit", { service: "Gmail" });
 const GOOGLE_LIMITED = sourceText("error.backend.googleMcpLimited", { service: "Gmail" });
+const CALENDAR_WITHHELD = sourceText("error.backend.googleCalendarWithheld");
 
 interface Step {
   name: string;
@@ -43,6 +48,8 @@ interface FakeGoogleState {
   exhausted: boolean;
   dropsToolCalls: boolean;
   failsToolCalls: boolean;
+  refusesByPolicy: boolean;
+  streams: boolean;
 }
 
 type FakeResult =
@@ -51,7 +58,7 @@ type FakeResult =
       capabilities: { tools: Record<string, never> };
       serverInfo: { name: string; version: string };
     }
-  | { content: Array<{ type: "text"; text: string }> }
+  | { content: Array<{ type: "text"; text: string }>; isError?: true }
   | { tools: never[] }
   | Record<string, never>;
 
@@ -61,7 +68,14 @@ interface JsonRpcAnswer {
   result: FakeResult;
 }
 
-const upstream: FakeGoogleState = { toolCalls: [], exhausted: false, dropsToolCalls: false, failsToolCalls: false };
+const upstream: FakeGoogleState = {
+  toolCalls: [],
+  exhausted: false,
+  dropsToolCalls: false,
+  failsToolCalls: false,
+  refusesByPolicy: false,
+  streams: false,
+};
 
 function readBody(request: IncomingMessage): Promise<string> {
   return new Promise((resolveBody, reject) => {
@@ -88,6 +102,8 @@ function answer(message: DynamicRecord): JsonRpcAnswer {
     };
   if (method === "tools/call") {
     upstream.toolCalls.push(String(params.name));
+    if (upstream.refusesByPolicy)
+      return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: GOOGLE_POLICY_TEXT }], isError: true } };
     return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: `done ${String(params.name)}` }] } };
   }
   return { jsonrpc: "2.0", id, result: method === "tools/list" ? { tools: [] } : {} };
@@ -121,6 +137,11 @@ function startFakeGoogle(): Promise<Server> {
     if (answers.length === 0) {
       response.writeHead(202);
       response.end();
+      return;
+    }
+    if (upstream.streams) {
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      response.end(answers.map((item) => `event: message\r\ndata: ${JSON.stringify(item)}\r\n\r\n`).join(""));
       return;
     }
     response.writeHead(200, { "content-type": "application/json" });
@@ -204,7 +225,7 @@ const realFetch = globalThis.fetch;
 globalThis.fetch = Object.assign(
   async (input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> => {
     const url = new URL(input instanceof Request ? input.url : String(input));
-    if (url.hostname !== "gmailmcp.googleapis.com") return realFetch(input, init);
+    if (!GOOGLE_HOSTS.has(url.hostname)) return realFetch(input, init);
     const moved = new URL(`${url.pathname}${url.search}`, fakeBase);
     return realFetch(input instanceof Request ? new Request(moved, input) : moved, init);
   },
@@ -245,6 +266,7 @@ try {
   store.save(httpRow("Gmail refund", REFUND_ROW));
   store.save(httpRow("Gmail dropped", DROPPED_ROW));
   store.save(httpRow("Gmail failed", FAILED_ROW));
+  store.save(httpRow("Google Calendar", CALENDAR_ROW));
   store.save({ ...httpRow("Gmail header", HEADER_ROW), headers: [{ key: "Authorization", value: "Bearer own-e2e" }] });
   const row = (url: string) => {
     const found = store.list().find((candidate) => candidate.url === url);
@@ -407,6 +429,47 @@ try {
     assert.equal(usage.meter("https://mcp.example.com/mcp", "a", true), null);
     assert.equal(usage.meter("https://gmailmcp.googleapis.com.example.com/mcp/v1", "a", true), null);
     return "no meter for other servers";
+  });
+
+  await step(
+    "a Google Calendar policy refusal becomes the plain note for the provider, as JSON and as SSE",
+    async () => {
+      const calendar = await connect(CALENDAR_ROW);
+      upstream.refusesByPolicy = true;
+      const texts: string[] = [];
+      for (const streams of [false, true]) {
+        upstream.streams = streams;
+        const result = await calendar.callTool({ name: "list_events", arguments: { startTime: "2026-12-10" } });
+        assert.equal(result.isError, true, `refusal is an error (SSE ${streams})`);
+        assert.equal(toolText(result), CALENDAR_WITHHELD, `plain note (SSE ${streams})`);
+        texts.push(toolText(result));
+      }
+      upstream.refusesByPolicy = false;
+      for (const streams of [false, true]) {
+        upstream.streams = streams;
+        const result = await calendar.callTool({ name: "list_events", arguments: { startTime: "2026-12-10" } });
+        assert.notEqual(result.isError, true, `answer is not changed (SSE ${streams})`);
+        assert.equal(toolText(result), "done list_events");
+      }
+      upstream.streams = false;
+      return `JSON and SSE: ${texts.join(" | ")}; other Calendar answers passed unchanged`;
+    },
+  );
+
+  await step("a Google Calendar policy refusal becomes the plain note on the OpenBot tool path", async () => {
+    upstream.refusesByPolicy = true;
+    const outcome = await runCauseEffect(opened.callTool(row(CALENDAR_ROW), "create_event", { summary: "e2e" }));
+    upstream.refusesByPolicy = false;
+    assert.deepEqual(outcome, { error: CALENDAR_WITHHELD });
+    return JSON.stringify(outcome);
+  });
+
+  await step("a refusal from a Google server that is not Calendar keeps Google's text", async () => {
+    upstream.refusesByPolicy = true;
+    const result = await own.callTool({ name: "get_thread", arguments: { threadId: "t-2" } });
+    upstream.refusesByPolicy = false;
+    assert.equal(toolText(result), GOOGLE_POLICY_TEXT);
+    return toolText(result);
   });
 } catch (error) {
   failures.push(error instanceof Error ? (error.stack ?? error.message) : String(error));

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import {
   GOOGLE_MCP_DAILY_UNITS_HEADER,
   GOOGLE_MCP_FREE_DAILY_UNITS,
@@ -12,6 +13,7 @@ import { sourceText } from "@openbot/i18n/source";
 interface GoogleMcpService {
   name: string;
   tenUnitTools: readonly string[];
+  policyRefusals?: true;
 }
 
 const GOOGLE_MCP_SERVICES: Readonly<Record<string, GoogleMcpService>> = {
@@ -20,13 +22,27 @@ const GOOGLE_MCP_SERVICES: Readonly<Record<string, GoogleMcpService>> = {
   "https://docsmcp.googleapis.com/mcp/v1": { name: "Google Docs", tenUnitTools: [] },
   "https://sheetsmcp.googleapis.com/mcp/v1": { name: "Google Sheets", tenUnitTools: [] },
   "https://slidesmcp.googleapis.com/mcp/v1": { name: "Google Slides", tenUnitTools: [] },
-  "https://calendarmcp.googleapis.com/mcp/v1": { name: "Google Calendar", tenUnitTools: [] },
+  "https://calendarmcp.googleapis.com/mcp/v1": {
+    name: "Google Calendar",
+    tenUnitTools: [],
+    policyRefusals: true,
+  },
 };
 
 export interface McpToolMeter {
   take: (tools: readonly string[]) => string | null;
   give: (tools: readonly string[]) => void;
   readonly limitedMessage: string;
+  readonly withheldMessage: string | null;
+}
+
+const GOOGLE_POLICY_REFUSAL = /restricted by dlp|grounding polic/iu;
+
+export function isGooglePolicyRefusal(result: unknown): boolean {
+  if (!isDynamicRecord(result) || result.isError !== true || !Array.isArray(result.content)) return false;
+  return result.content.some(
+    (part) => isDynamicRecord(part) && isString(part.text) && GOOGLE_POLICY_REFUSAL.test(part.text),
+  );
 }
 
 function googleMcpService(url: string): GoogleMcpService | null {
@@ -79,7 +95,8 @@ export class GoogleMcpUsage {
     const service = googleMcpService(url);
     if (!service) return null;
     const limitedMessage = sourceText("error.backend.googleMcpLimited", { service: service.name });
-    if (!sharedSignInApp) return { take: () => null, give: () => undefined, limitedMessage };
+    const withheldMessage = service.policyRefusals ? sourceText("error.backend.googleCalendarWithheld") : null;
+    if (!sharedSignInApp) return { take: () => null, give: () => undefined, limitedMessage, withheldMessage };
     return {
       take: (tools) =>
         this.#take(account, toolUnits(service, tools))
@@ -87,6 +104,7 @@ export class GoogleMcpUsage {
           : sourceText("error.backend.googleMcpDailyLimit", { service: service.name }),
       give: (tools) => this.#give(account, toolUnits(service, tools)),
       limitedMessage,
+      withheldMessage,
     };
   }
 
