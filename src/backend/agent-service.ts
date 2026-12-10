@@ -8355,7 +8355,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const targetThreadId = task?.threadId ?? agent.threadId;
     const snapshot = this.#conversation.ensureSnapshot(agent.id, targetThreadId);
     if (!task) this.#mailboxSync.syncMailboxMessages(snapshot);
-    if (!task && !welcome)
+    if (!task && !welcome) {
       yield* this.#store
         .updatePreview(
           agent.id,
@@ -8371,6 +8371,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             Effect.sync(() => this.#emitError("message_preview_failed", failure.cause, agent.id)),
           ),
         );
+    } else if (task) {
+      yield* this.#store.noteActivity(agent.id).pipe(
+        Effect.catch((failure) =>
+          Effect.sync(() => {
+            logger.warn("Could not save the agent activity time.", { agentId: agent.id, failure: failure._tag });
+          }),
+        ),
+      );
+    }
     const waitingTurnId = snapshot.activeTurnId;
     const answersQuestion =
       targetThreadId !== null &&
@@ -8406,10 +8415,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       steerFirst ? releaseQuestions : Effect.void,
       answersQuestion,
     );
-    if (!task) {
-      this.#emit({ type: "agents-changed", agents: this.listAgents() });
-      this.#conversation.emitConversation(snapshot);
-    }
+    this.#emit({ type: "agents-changed", agents: this.listAgents() });
+    if (!task) this.#conversation.emitConversation(snapshot);
     this.#mailboxSync.emitQueue(agent.id);
     this.#usageLimits.retry(agent.id);
     this.#drain.scheduleDrain(agent.id);
