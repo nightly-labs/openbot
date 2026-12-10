@@ -21,7 +21,7 @@ import {
 } from "./extension-storage";
 import { canRetryConnection, createHostConnection, type HostConnection, isRefusedSession } from "./host-connection";
 import { createReconnectLoop } from "./reconnect-loop";
-import { xSend, xStatus } from "./x-agent";
+import { xSend, xServerFailed, xStatus } from "./x-agent";
 import {
   decodeXRequest,
   isStoredItems,
@@ -176,15 +176,14 @@ async function currentTarget(maxWaitMs = OFFSCREEN_TARGET_RETRY_MAX_MS): Promise
 async function status(): Promise<XStatusAnswer> {
   try {
     const current = await currentTarget(OFFSCREEN_TARGET_RETRY_MS);
-    if (!current) return { ready: false, reason: "signed-out" };
+    if (!current) return { ready: false, reason: "signed-out", hint: currentText().t("extension.x.blocked.signedOut") };
     return await xStatus({
       hostId: current.hostId,
       request: current.connection.request,
       capabilities: current.capabilities,
     });
   } catch (error) {
-    const detail = error instanceof Error ? error.message.slice(0, 160) : "";
-    return { ready: false, reason: detail ? `server-failed (${detail})` : "server-failed" };
+    return xServerFailed(error);
   }
 }
 
