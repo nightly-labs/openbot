@@ -484,6 +484,15 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.draft":
     "Yeni sürümümüz hakkında bir LinkedIn gönderisi taslağı hazırla ama zamanlama.",
   "marketplace.plugin.trypost.prompt.analytics": "Geçen ayki gönderilerimden hangisi en çok etkileşim aldı?",
+  "marketplace.plugin.posteady.tagline": "Sosyal medya planlama",
+  "marketplace.plugin.posteady.description":
+    "Posteady, ajanların çalışma alanlarınızı ve bağlı sosyal medya hesaplarınızı listelemesini ve Threads, Instagram, X, LinkedIn, TikTok, YouTube ve Facebook'ta gönderi taslağı hazırlamasını, planlamasını ve yayınlamasını sağlar. Ajanlar ayrıca karuseller oluşturabilir, analizleri ve en iyi paylaşım saatlerini okuyabilir ve yorumlara, bahsetmelere ve doğrudan mesajlara yanıt verebilir. Tarayıcıda Posteady hesabınıza giriş yapın. MCP için Scheduler planı veya daha üst bir plan ya da ücretsiz deneme gerekir. Analiz, yorum, mesaj ve bahsetme araçları Creator planından itibaren kullanılabilir. Ajanlar bir gönderiyi hemen yayınlayabilir, bu yüzden onaylamadan önce her gönderiyi gözden geçirin.",
+  "marketplace.plugin.posteady.app":
+    "Hesaplar, gönderiler, planlama, karuseller, analizler ve yorumlar; tarayıcıda giriş ile Posteady'nin MCP sunucusu üzerinden.",
+  "marketplace.plugin.posteady.prompt.accounts": "Posteady'ye hangi sosyal medya hesapları bağlı?",
+  "marketplace.plugin.posteady.prompt.week": "Bu hafta hangi gönderiler planlandı?",
+  "marketplace.plugin.posteady.prompt.draft":
+    "Yeni sürümümüz hakkında bir LinkedIn gönderisi taslağı hazırla, ama planlama.",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub ve 1.000'den fazla uygulama",
   "marketplace.plugin.composio.description":
     "Composio, ajanlarınızı tek bir MCP sunucusu üzerinden Gmail, Slack, GitHub ve 1.000'den fazla başka uygulamaya bağlar. Composio hesabınızla oturum açın. Bir ajanın bir uygulamaya ihtiyacı olduğunda, o uygulamayı bağlamanızı ister.",

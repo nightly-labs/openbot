@@ -475,6 +475,14 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.week": "ما المنشورات التي حُدد موعد نشرها هذا الأسبوع؟",
   "marketplace.plugin.trypost.prompt.draft": "اكتب مسودة منشور على LinkedIn عن إصدارنا الجديد، لكن لا تجدول نشره.",
   "marketplace.plugin.trypost.prompt.analytics": "أي منشورات لي من الشهر الماضي حققت أكبر تفاعل؟",
+  "marketplace.plugin.posteady.tagline": "جدولة وسائل التواصل الاجتماعي",
+  "marketplace.plugin.posteady.description":
+    "يتيح Posteady للوكلاء عرض مساحات العمل والحسابات الاجتماعية المتصلة، وكتابة المنشورات وجدولتها ونشرها على Threads وInstagram وX وLinkedIn وTikTok وYouTube وFacebook. ويمكن للوكلاء أيضًا إنشاء منشورات دوّارة، وقراءة التحليلات وأفضل أوقات النشر، والرد على التعليقات والإشارات والرسائل المباشرة. سجّل الدخول إلى حسابك في Posteady عبر المتصفح. يتطلب MCP خطة Scheduler أو خطة أعلى، أو الفترة التجريبية المجانية. تبدأ أدوات التحليلات والتعليقات والرسائل والإشارات من خطة Creator. يمكن للوكلاء نشر منشور فورًا، لذا راجع كل منشور قبل الموافقة عليه.",
+  "marketplace.plugin.posteady.app":
+    "الحسابات والمنشورات والجدولة والمنشورات الدوّارة والتحليلات والتعليقات، عبر خادم MCP الخاص بـ Posteady مع تسجيل الدخول من المتصفح.",
+  "marketplace.plugin.posteady.prompt.accounts": "ما الحسابات الاجتماعية المتصلة بـ Posteady؟",
+  "marketplace.plugin.posteady.prompt.week": "ما المنشورات المجدولة لهذا الأسبوع؟",
+  "marketplace.plugin.posteady.prompt.draft": "اكتب مسودة منشور على LinkedIn عن إصدارنا الجديد، لكن لا تجدوله.",
   "marketplace.plugin.composio.tagline": "Gmail وSlack وGitHub وأكثر من 1000 تطبيق آخر",
   "marketplace.plugin.composio.description":
     "يربط Composio وكلاءك بـ Gmail وSlack وGitHub وأكثر من 1000 تطبيق آخر عبر خادم MCP واحد. سجّل الدخول بحساب Composio. عندما يحتاج وكيل إلى تطبيق، يطلب منك ربط ذلك التطبيق.",

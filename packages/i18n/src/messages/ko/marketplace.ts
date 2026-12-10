@@ -443,6 +443,14 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.week": "이번 주에 예약된 게시물은 뭐야?",
   "marketplace.plugin.trypost.prompt.draft": "새 릴리스에 대한 LinkedIn 게시물 초안을 써 줘. 하지만 예약은 하지 마.",
   "marketplace.plugin.trypost.prompt.analytics": "지난달 내 게시물 중 참여가 가장 많았던 건 뭐야?",
+  "marketplace.plugin.posteady.tagline": "소셜 미디어 예약",
+  "marketplace.plugin.posteady.description":
+    "Posteady를 사용하면 에이전트가 워크스페이스와 연결된 소셜 계정을 확인하고 Threads, Instagram, X, LinkedIn, TikTok, YouTube, Facebook에 게시물을 작성, 예약, 게시할 수 있습니다. 에이전트는 캐러셀을 만들고, 게시물 분석과 가장 좋은 게시 시간을 읽고, 댓글, 멘션, DM에 답할 수도 있습니다. 브라우저에서 Posteady 계정에 로그인하세요. MCP는 Scheduler 플랜 이상이나 무료 체험에서 쓸 수 있습니다. 분석, 댓글, 메시지, 멘션 도구는 Creator 플랜부터 쓸 수 있습니다. 에이전트가 게시물을 바로 게시할 수 있으므로 승인하기 전에 각 게시물을 검토하세요.",
+  "marketplace.plugin.posteady.app":
+    "브라우저 로그인을 사용하는 Posteady MCP 서버를 통한 계정, 게시물, 예약, 캐러셀, 분석, 댓글.",
+  "marketplace.plugin.posteady.prompt.accounts": "Posteady에 연결된 소셜 계정은 무엇인가요?",
+  "marketplace.plugin.posteady.prompt.week": "이번 주에 예약된 게시물은 무엇인가요?",
+  "marketplace.plugin.posteady.prompt.draft": "새 릴리스에 대한 LinkedIn 게시물 초안을 작성하되, 예약하지는 마세요.",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub 외 1,000개 이상의 앱",
   "marketplace.plugin.composio.description":
     "Composio는 MCP 서버 하나로 에이전트를 Gmail, Slack, GitHub 등 1,000개 이상의 앱에 연결해요. Composio 계정으로 로그인하세요. 에이전트에게 앱이 필요하면 그 앱을 연결해 달라고 요청해요.",

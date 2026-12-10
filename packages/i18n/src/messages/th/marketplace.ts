@@ -441,6 +441,14 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.week": "โพสต์ใดบ้างที่ตั้งเวลาไว้สำหรับสัปดาห์นี้",
   "marketplace.plugin.trypost.prompt.draft": "ร่างโพสต์ LinkedIn เกี่ยวกับรุ่นใหม่ของเรา แต่ยังไม่ต้องตั้งเวลา",
   "marketplace.plugin.trypost.prompt.analytics": "โพสต์ไหนของฉันเมื่อเดือนที่แล้วมีการมีส่วนร่วมมากที่สุด",
+  "marketplace.plugin.posteady.tagline": "การตั้งเวลาโพสต์โซเชียลมีเดีย",
+  "marketplace.plugin.posteady.description":
+    "Posteady ช่วยให้เอเจนต์ดูเวิร์กสเปซและบัญชีโซเชียลที่คุณเชื่อมต่อไว้ และร่าง ตั้งเวลา และเผยแพร่โพสต์บน Threads, Instagram, X, LinkedIn, TikTok, YouTube และ Facebook เอเจนต์ยังสร้างคารูเซล อ่านข้อมูลวิเคราะห์และเวลาโพสต์ที่ดีที่สุด และตอบกลับความคิดเห็น การกล่าวถึง และข้อความส่วนตัวได้ด้วย ลงชื่อเข้าใช้บัญชี Posteady ของคุณผ่านเบราว์เซอร์ MCP ต้องใช้แพ็กเกจ Scheduler ขึ้นไป หรือช่วงทดลองใช้ฟรี เครื่องมือข้อมูลวิเคราะห์ ความคิดเห็น ข้อความ และการกล่าวถึงเริ่มที่แพ็กเกจ Creator เอเจนต์เผยแพร่โพสต์ได้ทันที ดังนั้นให้ตรวจสอบแต่ละโพสต์ก่อนอนุมัติ",
+  "marketplace.plugin.posteady.app":
+    "บัญชี โพสต์ การตั้งเวลา คารูเซล ข้อมูลวิเคราะห์ และความคิดเห็น ผ่านเซิร์ฟเวอร์ MCP ของ Posteady พร้อมการลงชื่อเข้าใช้ทางเบราว์เซอร์",
+  "marketplace.plugin.posteady.prompt.accounts": "บัญชีโซเชียลใดบ้างที่เชื่อมต่อกับ Posteady",
+  "marketplace.plugin.posteady.prompt.week": "โพสต์ใดบ้างที่ตั้งเวลาไว้สำหรับสัปดาห์นี้",
+  "marketplace.plugin.posteady.prompt.draft": "ร่างโพสต์ LinkedIn เกี่ยวกับรุ่นใหม่ของเรา แต่ยังไม่ต้องตั้งเวลา",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub และแอปอื่นอีกกว่า 1,000 แอป",
   "marketplace.plugin.composio.description":
     "Composio เชื่อมต่อเอเจนต์ของคุณกับ Gmail, Slack, GitHub และแอปอื่นอีกกว่า 1,000 แอปผ่านเซิร์ฟเวอร์ MCP เดียว ลงชื่อเข้าใช้ด้วยบัญชี Composio ของคุณ เมื่อเอเจนต์ต้องใช้แอปใด เอเจนต์จะขอให้คุณเชื่อมต่อแอปนั้น",

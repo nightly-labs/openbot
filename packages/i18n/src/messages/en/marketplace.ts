@@ -477,6 +477,14 @@ export const messages = defineMessages("marketplace", {
   "marketplace.plugin.trypost.prompt.week": "Which posts are scheduled for this week?",
   "marketplace.plugin.trypost.prompt.draft": "Draft a LinkedIn post about our new release, but do not schedule it.",
   "marketplace.plugin.trypost.prompt.analytics": "Which of my posts from last month had the most engagement?",
+  "marketplace.plugin.posteady.tagline": "Social media scheduling",
+  "marketplace.plugin.posteady.description":
+    "Posteady lets agents list your workspaces and connected social accounts, and draft, schedule and publish posts on Threads, Instagram, X, LinkedIn, TikTok, YouTube and Facebook. Agents can also make carousels, read post analytics and the best posting times, and reply to comments, mentions and direct messages. Sign in to your Posteady account through the browser. MCP needs the Scheduler plan or a higher plan, or the free trial. The analytics, comment, message and mention tools start on the Creator plan. Agents can publish a post immediately, so review each post before you approve it.",
+  "marketplace.plugin.posteady.app":
+    "Accounts, posts, schedules, carousels, analytics and comments, over Posteady's MCP server with browser sign-in.",
+  "marketplace.plugin.posteady.prompt.accounts": "Which social accounts are connected to Posteady?",
+  "marketplace.plugin.posteady.prompt.week": "Which posts are scheduled for this week?",
+  "marketplace.plugin.posteady.prompt.draft": "Draft a LinkedIn post about our new release, but do not schedule it.",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub and 1,000+ more apps",
   "marketplace.plugin.composio.description":
     "Composio connects your agents to Gmail, Slack, GitHub and more than 1,000 other apps through one MCP server. Sign in with your Composio account. When an agent needs an app, it asks you to connect that app.",
