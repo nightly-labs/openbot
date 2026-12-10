@@ -15,6 +15,7 @@ import type {
 import {
   API_KEY_NAME_PATTERN,
   cardBrand,
+  isShortVaultSecret,
   VAULT_API_KEY_LIMIT,
   VAULT_COUNTRY_CODES,
   VAULT_NOTES_LIMIT,
@@ -1063,6 +1064,7 @@ function SecretInput(props: {
   inputMode?: "numeric";
   placeholder?: string | undefined;
   onChange: (value: string) => void;
+  onEdit?: () => void;
   onReveal: () => Promise<string>;
   onRevealFailed: (error: unknown) => void;
 }) {
@@ -1094,7 +1096,10 @@ function SecretInput(props: {
         maxlength={props.maxlength}
         placeholder={props.saved ? t("vault.placeholder.saved") : props.placeholder}
         value={props.value}
-        onValueChange={props.onChange}
+        onValueChange={(value) => {
+          props.onEdit?.();
+          props.onChange(value);
+        }}
       />
       <IconButton
         label={t(shown() ? SECRET_TEXT[props.field].hide : SECRET_TEXT[props.field].show)}
@@ -1191,9 +1196,15 @@ function ItemDialog(props: {
     if (field === "key") return item?.kind === "apiKey" && item.hasKey;
     return item?.kind === "card";
   };
+  const [editedSecrets, setEditedSecrets] = createSignal<readonly VaultSecretField[]>([]);
+  const shortSecretHint = (field: "password" | "key", value: string) =>
+    editedSecrets().includes(field) && isShortVaultSecret(field, value)
+      ? t(field === "password" ? "vault.shortPasswordHint" : "vault.shortKeyHint")
+      : undefined;
   const secretProps = (field: VaultSecretField) => ({
     field,
     saved: saved(field),
+    onEdit: () => setEditedSecrets((fields) => (fields.includes(field) ? fields : [...fields, field])),
     onReveal: () => {
       const item = props.item;
       return item ? props.onReveal({ id: item.id, field }) : Promise.resolve("");
@@ -1255,7 +1266,11 @@ function ItemDialog(props: {
                 onValueChange={(username) => set(login(), { username })}
               />
             </Field>
-            <Field label={t("vault.field.password")} class="vault-wide">
+            <Field
+              label={t("vault.field.password")}
+              description={shortSecretHint("password", login().password)}
+              class="vault-wide"
+            >
               <SecretInput
                 {...secretProps("password")}
                 maxlength={VAULT_PASSWORD_LIMIT}
@@ -1483,7 +1498,11 @@ function ItemDialog(props: {
                 }}
               />
             </Field>
-            <Field label={t("vault.field.apiKey")} class="vault-wide">
+            <Field
+              label={t("vault.field.apiKey")}
+              description={shortSecretHint("key", apiKey().key)}
+              class="vault-wide"
+            >
               <SecretInput
                 {...secretProps("key")}
                 maxlength={VAULT_API_KEY_LIMIT}

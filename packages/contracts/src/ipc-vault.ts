@@ -158,6 +158,12 @@ export const VAULT_NOTES_LIMIT = 4096;
 export const VAULT_PASSWORD_LIMIT = 1024;
 export const VAULT_API_KEY_LIMIT = 8192;
 export const API_KEY_NAME_PATTERN = /^[A-Z][A-Z0-9_]{0,63}$/u;
+const VAULT_SHORT_SECRET_LENGTH = 3;
+
+export function isShortVaultSecret(field: "password" | "key", value: string): boolean {
+  const kept = field === "key" ? value.trim() : value;
+  return value.trim() !== "" && kept.length < VAULT_SHORT_SECRET_LENGTH;
+}
 
 export const VAULT_COUNTRY_CODES = [
   "AD",

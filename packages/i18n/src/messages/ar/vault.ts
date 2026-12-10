@@ -304,4 +304,8 @@ export const messages = {
   "vault.near.paymentFailed": "فشل",
   "vault.near.notConfirmed": "غير مؤكد",
   "vault.near.openTransaction": "فتح المعاملة",
+  "vault.shortPasswordHint":
+    "كلمة المرور هذه قصيرة جدًا. قد يعرض نص الوكلاء [redacted] بدل الكلمات والأرقام التي تحتويها. كلمة مرور أطول تقلل احتمال ذلك.",
+  "vault.shortKeyHint":
+    "هذا المفتاح قصير جدًا. قد يعرض نص الوكلاء [redacted] بدل الكلمات والأرقام التي تحتويه. مفتاح أطول يقلل احتمال ذلك.",
 } as const satisfies PartialTranslation<typeof source>;

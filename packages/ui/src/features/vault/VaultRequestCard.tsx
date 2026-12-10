@@ -1,4 +1,9 @@
-import { VAULT_API_KEY_LIMIT, type VaultItemKind, type VaultSaveInput } from "@openbot/contracts/ipc";
+import {
+  isShortVaultSecret,
+  VAULT_API_KEY_LIMIT,
+  type VaultItemKind,
+  type VaultSaveInput,
+} from "@openbot/contracts/ipc";
 import {
   UI_API_KEY_SCOPE_FIELD_ID,
   type UiBlockStatus,
@@ -100,6 +105,7 @@ function ApiKeyRequestForm(props: {
   onScopeChange: (scope: string) => void;
   onSubmit: () => void;
 }) {
+  const { t } = useText();
   return (
     <form
       id={props.formId}
@@ -110,7 +116,10 @@ function ApiKeyRequestForm(props: {
         props.onSubmit();
       }}
     >
-      <Field label={props.name}>
+      <Field
+        label={props.name}
+        description={isShortVaultSecret("key", props.apiKey) ? t("vault.shortKeyHint") : undefined}
+      >
         <VaultSecretInput
           field="key"
           saved={false}

@@ -123,4 +123,8 @@ export const messages = {
   "vault.near.paymentFailed": "失敗",
   "vault.near.notConfirmed": "未確認",
   "vault.near.openTransaction": "取引を開く",
+  "vault.shortPasswordHint":
+    "このパスワードはとても短いため、エージェントのテキストでこれを含む単語や数字が [redacted] と表示されることがあります。長いパスワードにすると起こりにくくなります。",
+  "vault.shortKeyHint":
+    "このキーはとても短いため、エージェントのテキストでこれを含む単語や数字が [redacted] と表示されることがあります。長いキーにすると起こりにくくなります。",
 } as const satisfies PartialTranslation<typeof source>;

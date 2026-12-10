@@ -1,4 +1,5 @@
 import {
+  isShortVaultSecret,
   VAULT_API_KEY_LIMIT,
   VAULT_NOTES_LIMIT,
   VAULT_PASSWORD_LIMIT,
@@ -322,10 +323,15 @@ export function VaultItemForm({
                   })}
                 </LoginLine>
               </View>
-              <View className="px-1">
+              <View className="gap-1 px-1">
                 <Typography.Paragraph type="body-xs" className="text-text-secondary">
                   {t("mobile.server.vault.secretHint", { host })}
                 </Typography.Paragraph>
+                {isShortVaultSecret("password", draft.password) ? (
+                  <Typography.Paragraph type="body-xs" className="text-text-secondary">
+                    {t("mobile.server.vault.shortPasswordHint")}
+                  </Typography.Paragraph>
+                ) : null}
               </View>
             </View>
             {request
@@ -386,12 +392,21 @@ export function VaultItemForm({
               placeholder: t("mobile.server.vault.variableNamePlaceholder"),
               hint: t("mobile.server.vault.variableNameHint"),
             })}
-            {secret("key", t("mobile.server.vault.apiKey"), {
-              secureTextEntry: true,
-              placeholder: API_KEY_PLACEHOLDER,
-              maxLength: VAULT_API_KEY_LIMIT,
-              hint: t("mobile.server.vault.secretHint", { host }),
-            })}
+            <View className="gap-1">
+              {secret("key", t("mobile.server.vault.apiKey"), {
+                secureTextEntry: true,
+                placeholder: API_KEY_PLACEHOLDER,
+                maxLength: VAULT_API_KEY_LIMIT,
+                hint: t("mobile.server.vault.secretHint", { host }),
+              })}
+              {isShortVaultSecret("key", draft.key) ? (
+                <View className="px-1">
+                  <Typography.Paragraph type="body-xs" className="text-text-secondary">
+                    {t("mobile.server.vault.shortKeyHint")}
+                  </Typography.Paragraph>
+                </View>
+              ) : null}
+            </View>
             {field("notes", t("mobile.server.vault.notes"), {
               multiline: true,
               maxLength: VAULT_NOTES_LIMIT,

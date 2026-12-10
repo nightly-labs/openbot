@@ -2253,4 +2253,8 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.dashboard.changeFailed": "The Dashboard change was not saved.",
   "mobile.server.dashboard.tryAgain": "Try again.",
   "mobile.server.providers.updateAllFailedTitle": "Some updates did not start",
+  "mobile.server.vault.shortPasswordHint":
+    "This password is very short. Agent text can show [redacted] in place of words and numbers that contain it. A longer password makes this less likely.",
+  "mobile.server.vault.shortKeyHint":
+    "This key is very short. Agent text can show [redacted] in place of words and numbers that contain it. A longer key makes this less likely.",
 });

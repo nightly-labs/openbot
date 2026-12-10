@@ -124,4 +124,8 @@ export const messages = {
   "vault.near.paymentFailed": "Başarısız",
   "vault.near.notConfirmed": "Onaylanmadı",
   "vault.near.openTransaction": "İşlemi aç",
+  "vault.shortPasswordHint":
+    "Bu parola çok kısa. Ajan metninde onu içeren kelimeler ve sayılar [redacted] olarak görünebilir. Daha uzun bir parola bunu daha az olası kılar.",
+  "vault.shortKeyHint":
+    "Bu anahtar çok kısa. Ajan metninde onu içeren kelimeler ve sayılar [redacted] olarak görünebilir. Daha uzun bir anahtar bunu daha az olası kılar.",
 } as const satisfies PartialTranslation<typeof source>;
