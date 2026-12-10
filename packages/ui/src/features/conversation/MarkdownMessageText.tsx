@@ -1370,6 +1370,12 @@ function fileUrlPath(value: string): string | null {
   return /^\/[A-Za-z]:\//u.test(match[1]) ? match[1].slice(1) : match[1];
 }
 
+function sandboxFilePath(value: string): string | null {
+  const path = /^sandbox:((?:[/\\]?[A-Za-z]:[/\\]|\/).*)$/iu.exec(value.trim())?.[1];
+  if (!path || /^[/\\]{2}|[\0\r\n]/u.test(decodedFileUrlPath(path))) return null;
+  return /^[/\\][A-Za-z]:[/\\]/u.test(path) ? path.slice(1) : path;
+}
+
 function decodedFileUrlPath(path: string): string {
   try {
     return decodeURIComponent(path);
@@ -1480,10 +1486,11 @@ function withoutLinkFragment(href: string): string {
 }
 
 function linkFileTargets(href: string): { shared: string | null; workspace: string | null } {
-  const fileUrl = fileUrlPath(href);
+  const localPath = /^\s*sandbox:/iu.test(href) ? sandboxFilePath(href) : (fileUrlPath(href) ?? href);
+  if (localPath === null) return { shared: null, workspace: null };
   return {
-    shared: sharedFileTarget(decodedFileUrlPath(fileUrl ?? href)),
-    workspace: workspaceFileTarget(fileUrl ?? href),
+    shared: sharedFileTarget(decodedFileUrlPath(localPath)),
+    workspace: workspaceFileTarget(localPath),
   };
 }
 
