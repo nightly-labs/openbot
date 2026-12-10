@@ -278,7 +278,7 @@ export function spentUsageWindow(
         window,
         covers: quota !== limit || accountUsageCoversModel(provider, model),
         onCredits: limit.creditsAvailable === true,
-        group: "name" in quota ? quota.name : null,
+        group: "name" in quota && !accountUsageCoversModel(provider, model) ? quota.name : null,
       };
     }
     if (spent) return spent;
