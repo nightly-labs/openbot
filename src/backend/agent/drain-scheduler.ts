@@ -1427,7 +1427,7 @@ export class DrainScheduler {
               for (const item of batch)
                 yield* this.#mailbox.restoreQueued(item.delivery.id).pipe(toDeliveryStartFailed);
               this.#mailboxSync.emitQueue(delivery.recipientAgentId);
-              this.#hooks.emitError("agent_error", error, delivery.recipientAgentId);
+              if (laneId === null) this.#hooks.emitError("agent_error", error, delivery.recipientAgentId);
               if (!this.#hooks.followUsageLimit(delivery.recipientAgentId))
                 this.#providerTurnHolds.add(laneKey({ agentId: delivery.recipientAgentId, taskId: laneId }));
               return;
