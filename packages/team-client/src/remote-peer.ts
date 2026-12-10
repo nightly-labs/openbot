@@ -417,6 +417,8 @@ interface PeerState {
   connectedTimer: ReturnType<typeof setTimeout> | null;
   disconnectedTimer: ReturnType<typeof setTimeout> | null;
   iceRecoveryTimer: ReturnType<typeof setTimeout> | null;
+  resumeStallTimer: ReturnType<typeof setTimeout> | null;
+  hostDataAt: number;
   waitingForHost: boolean;
   hostWaitTimer: ReturnType<typeof setTimeout> | null;
   failedOpens: number;
@@ -474,6 +476,9 @@ function signalRetryDelay(attempt: number): number {
   return Math.min(30_000, 500 * 2 ** attempt) * (0.5 + Math.random() / 2);
 }
 const ICE_CONSENT_TIMEOUT_MS = 30_000;
+// A live path answers within this time after the app returns. A dead path that
+// ICE revives first waits for the SCTP retransmit backoff, often 1-6 s.
+const RESUME_STALL_MS = 800;
 const SIGNAL_IDLE_CLOSE_MS = 120_000;
 const DEFAULT_RECONNECT_GRACE_MS = SIGNAL_DEFAULT_RECONNECT_GRACE_MS;
 const SUSPEND_MARGIN_MS = 10_000;
@@ -694,10 +699,12 @@ export function createRemoteTeamPeer(
         if (state.turnRefreshTimer !== null) clearTimeout(state.turnRefreshTimer);
         if (state.disconnectedTimer !== null) clearTimeout(state.disconnectedTimer);
         if (state.iceRecoveryTimer !== null) clearTimeout(state.iceRecoveryTimer);
+        if (state.resumeStallTimer !== null) clearTimeout(state.resumeStallTimer);
         if (state.hostWaitTimer !== null) clearTimeout(state.hostWaitTimer);
         if (state.hostWaitTicketTimer !== null) clearTimeout(state.hostWaitTicketTimer);
         if (state.goAwayTimer !== null) clearTimeout(state.goAwayTimer);
         stopPathWatch(state);
+        state.resumeStallTimer = null;
         state.hostWaitTimer = null;
         state.hostWaitTicketTimer = null;
         state.goAwayTimer = null;
@@ -723,6 +730,7 @@ export function createRemoteTeamPeer(
         } else if (canRecoverPeer(state)) {
           resumed("recover ICE");
           recoverIce(state, actions, 0);
+          if (away >= ICE_CONSENT_TIMEOUT_MS) watchResumeStall(state, actions, now);
         } else if (!isPeerOnline(state)) {
           resumed(state.authenticated ? "connect again" : "attempt not finished");
           failPeer(state, new Error(sourceText("error.remote.desktopRestoreNeeded")), actions);
@@ -731,8 +739,10 @@ export function createRemoteTeamPeer(
           resumed(
             away >= ICE_CONSENT_TIMEOUT_MS ? "renew Signal" : state.socket ? "keep path and Signal" : "open Signal",
           );
-          if (away >= ICE_CONSENT_TIMEOUT_MS) renewSignal(state, actions);
-          else if (!state.socket) openSignal(state, actions);
+          if (away >= ICE_CONSENT_TIMEOUT_MS) {
+            renewSignal(state, actions);
+            watchResumeStall(state, actions, now);
+          } else if (!state.socket) openSignal(state, actions);
           watchPath(state);
         }
       }
@@ -840,6 +850,17 @@ export function createRemoteTeamPeer(
       (connectionState === "disconnected" || connectionState === "failed" || connectionState === "connecting") &&
       CHANNELS.every((kind) => state.channels[kind]?.readyState === "open")
     );
+  }
+
+  function watchResumeStall(state: PeerState, actions: ActionsRef, resumedAt: number): void {
+    if (state.resumeStallTimer !== null) clearTimeout(state.resumeStallTimer);
+    state.resumeStallTimer = setTimeout(() => {
+      state.resumeStallTimer = null;
+      if (!active || state.closed || peer !== state || !state.authenticated || state.hostDataAt >= resumedAt) return;
+      diagnose(state, "resume", `no host data in ${RESUME_STALL_MS} ms, replace connection`);
+      failPeer(state, referenced(sourceText("error.remote.connectionDropped"), "resume/stalled"), actions);
+      void runPeerEffect(peerCall(() => actions.current.onNetworkRestored?.())).catch(() => undefined);
+    }, RESUME_STALL_MS);
   }
 
   function recoverIce(state: PeerState, actions: ActionsRef, delay: number): void {
@@ -1154,6 +1175,8 @@ export function createRemoteTeamPeer(
         connectedTimer: null,
         disconnectedTimer: null,
         iceRecoveryTimer: null,
+        resumeStallTimer: null,
+        hostDataAt: 0,
         waitingForHost: false,
         hostWaitTimer: null,
         failedOpens: 0,
@@ -1679,6 +1702,7 @@ export function createRemoteTeamPeer(
     };
     channel.onmessage = (event) => {
       const data = event.data;
+      state.hostDataAt = Date.now();
       handled = handled
         .then(() =>
           runPeerEffect(
@@ -2657,6 +2681,7 @@ export function createRemoteTeamPeer(
       if (state.connectedTimer !== null) clearTimeout(state.connectedTimer);
       if (state.disconnectedTimer !== null) clearTimeout(state.disconnectedTimer);
       if (state.iceRecoveryTimer !== null) clearTimeout(state.iceRecoveryTimer);
+      if (state.resumeStallTimer !== null) clearTimeout(state.resumeStallTimer);
       if (state.hostWaitTimer !== null) clearTimeout(state.hostWaitTimer);
       if (state.hostWaitTicketTimer !== null) clearTimeout(state.hostWaitTicketTimer);
       if (state.goAwayTimer !== null) clearTimeout(state.goAwayTimer);
