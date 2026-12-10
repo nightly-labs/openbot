@@ -118,6 +118,7 @@ import {
   isUsageLimitDiagnostic,
   isWorkspaceCreditsDiagnostic,
   providerResetDelayMs,
+  usageLimitCause,
 } from "./provider-diagnostics";
 import { PROVIDER_BACKGROUND_WORK_WAIT_MS, type ProviderRuntime } from "./provider-runtime";
 import { type FinishedReply, ReplyMask } from "./reply-mask";
@@ -2452,7 +2453,7 @@ export class TurnLifecycle {
         const error = getRecord(params, "error");
         const message = getString(params, "message") ?? getString(error, "message") ?? "";
         const reportedCause = isRecord(params) && isCauseCode(params.causeCode) ? params.causeCode : null;
-        const causeCode = reportedCause ?? classifyFailure(error ?? message);
+        const causeCode = usageLimitCause(reportedCause ?? classifyFailure(error ?? message), message);
         if (
           notification.method === "warning" &&
           (isNonActionableCodexWarning(message) || (source.provider === "codex" && isCodexLiveSearchFallback(message)))
