@@ -432,9 +432,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   const { openDrawer } = useAppDrawer();
   const workspace = useMobileWorkspaceReader();
   const chatOrder = useChatOrderPreference((state) => state.order);
-  const sameListedAgents = mobileChatOrderSortsSections(chatOrder)
-    ? sameAgentsApartFromPreview
-    : sameAgentsApartFromMessage;
+  const sameListedAgents = chatOrder === "manual" ? sameAgentsApartFromMessage : sameAgentsApartFromPreview;
   const sidebarByServer = useMobileWorkspaceSelector((current) => current.sidebarByServer);
   const agents = useMobileWorkspaceSelector((current) => current.agents, sameListedAgents);
   const activeAgents = useMobileWorkspaceSelector((current) => current.activeAgents, sameListedAgents);
