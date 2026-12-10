@@ -4284,7 +4284,8 @@ function isLegacyConversationClient(connection: EventClientState): boolean {
 
 function optionalEventAgentId(event: OptionalTeamEvent): string | null {
   if (event.type === "agent-tasks-changed" || event.type === "agent-task-conversation") return event.snapshot.agentId;
-  return "agentId" in event ? (event.agentId ?? null) : null;
+  if (event.type === "workflows-changed") return null;
+  return "agentId" in event ? event.agentId : null;
 }
 
 function eventCapability(event: AgentEvent): TeamCurrentCapability | null {
