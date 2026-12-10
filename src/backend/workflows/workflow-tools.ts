@@ -84,11 +84,7 @@ const opSchema = z
     ref: z.string().optional().describe("add: name for later ops"),
     node: z.string().optional().describe("id or ref"),
     kind: z.enum(AGENT_NODE_KINDS).optional(),
-    fields: z
-      .object({})
-      .catchall(fieldValue)
-      .optional()
-      .describe(`merged; null removes; ${WORKFLOW_STEP_NAME_FIELD} is the step name on the canvas`),
+    fields: z.object({}).catchall(fieldValue).optional().describe("merged; null removes"),
     schedule: schedule.optional(),
     at: point.optional(),
     from: z.string().optional(),
