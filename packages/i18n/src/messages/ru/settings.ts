@@ -733,9 +733,9 @@ export const messages = {
     "OpenBot перезапустится со скачанным обновлением, когда агенты простаивают. Участники ваших серверов ненадолго отключатся.",
   "settings.updates.idleRestart.title": "Перезапустить OpenBot",
   "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot перезапустится, когда ни один агент не работает. Новые запуски регулярных задач до этого ждут.",
+    "OpenBot перезапустится, когда ни один агент не работает. Регулярные задачи продолжают выполняться до этого момента.",
   "settings.updates.idleRestart.updateDescription":
-    "OpenBot установит {target}, когда ни один агент не работает. Новые запуски регулярных задач до этого ждут.",
+    "OpenBot установит {target}, когда ни один агент не работает. Регулярные задачи продолжают выполняться до этого момента.",
   "settings.updates.idleRestart.relaunch": "Перезапустить при простое",
   "settings.updates.idleRestart.update": "Установить при простое",
   "settings.updates.allowRemote.title": "Разрешить обновления от участников сервера",

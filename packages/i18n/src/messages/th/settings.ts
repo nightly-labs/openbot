@@ -664,9 +664,9 @@ export const messages = {
     "OpenBot จะรีสตาร์ตเพื่อใช้อัปเดตที่ดาวน์โหลดแล้วเมื่อเอเจนต์ว่าง สมาชิกในเซิร์ฟเวอร์ของคุณจะถูกตัดการเชื่อมต่อชั่วครู่",
   "settings.updates.idleRestart.title": "รีสตาร์ต OpenBot",
   "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot จะรีสตาร์ตเมื่อไม่มีเอเจนต์ทำงาน การเรียกใช้งานประจำใหม่จะรอจนถึงตอนนั้น",
+    "OpenBot จะรีสตาร์ตเมื่อไม่มีเอเจนต์ทำงาน งานประจำยังคงทำงานตามปกติจนถึงตอนนั้น",
   "settings.updates.idleRestart.updateDescription":
-    "OpenBot จะติดตั้ง {target} เมื่อไม่มีเอเจนต์ทำงาน การเรียกใช้งานประจำใหม่จะรอจนถึงตอนนั้น",
+    "OpenBot จะติดตั้ง {target} เมื่อไม่มีเอเจนต์ทำงาน งานประจำยังคงทำงานตามปกติจนถึงตอนนั้น",
   "settings.updates.idleRestart.relaunch": "รีสตาร์ตเมื่อว่าง",
   "settings.updates.idleRestart.update": "ติดตั้งเมื่อว่าง",
   "settings.updates.allowRemote.title": "อนุญาตให้สมาชิกเซิร์ฟเวอร์อัปเดต",
