@@ -1433,11 +1433,21 @@ try {
         const own = await post(known.id, "Thanks");
         assert.equal(own.quoted?.key.fromMe, true, "The quote of an own post is not marked as own.");
         assert.equal(own.quoted?.message?.conversation, "@48600100300 I do", "The quote of an own post is empty.");
+        await runCauseEffect(
+          adapter.edit({ platformChannelId: GROUP, replyThreadId: null }, known.id, { text: "I do, with candles" }),
+        );
+        const edited = await post(known.id, "Great");
+        assert.equal(
+          edited.quoted?.message?.conversation,
+          "I do, with candles",
+          "The quote of an edited own post shows the old text.",
+        );
         return {
           known: known.quoted?.key.participant ?? null,
           media: media.quoted?.message?.conversation ?? null,
           unknownQuoted: unknown.quoted !== null,
           own: own.quoted?.message?.conversation ?? null,
+          edited: edited.quoted?.message?.conversation ?? null,
         };
       },
     );

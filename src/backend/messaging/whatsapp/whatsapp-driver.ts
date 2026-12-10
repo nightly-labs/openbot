@@ -195,10 +195,9 @@ class WhatsAppAdapter implements MessagingAdapter {
     if (!body.buttons?.length) this.#handle.chats.forgetMenu(messageId);
     const sentAt = this.#sentAt.get(messageId);
     if (sentAt === undefined || Date.now() - sentAt > EDIT_WINDOW_MS) return yield* this.post(target, body);
-    yield* this.#session().send(target.platformChannelId, {
-      text: this.#statusText(body),
-      edit: this.#ownKey(target, messageId),
-    });
+    const text = this.#statusText(body);
+    yield* this.#session().send(target.platformChannelId, { text, edit: this.#ownKey(target, messageId) });
+    this.#editedText(messageId, text);
     return messageId;
   });
 
@@ -244,7 +243,10 @@ class WhatsAppAdapter implements MessagingAdapter {
       const edited = yield* Effect.result(
         this.#session().send(target.platformChannelId, { text: first, edit: this.#ownKey(target, replaceMessageId) }),
       );
-      if (Result.isSuccess(edited)) firstId = replaceMessageId;
+      if (Result.isSuccess(edited)) {
+        firstId = replaceMessageId;
+        this.#editedText(replaceMessageId, first);
+      }
     }
     let unconfirmed: MessagingAdapterError | null = null;
     const keepUnconfirmed = Effect.catch((failure: MessagingAdapterError) => {
@@ -500,6 +502,11 @@ class WhatsAppAdapter implements MessagingAdapter {
       text: postedText(content),
       media: POSTED_MEDIA.some((kind) => kind in content),
     });
+  }
+
+  #editedText(messageId: string, text: string): void {
+    const facts = this.#handle.chats.keyOf(messageId);
+    if (facts) this.#handle.chats.rememberKey(messageId, { ...facts, text });
   }
 
   #threadKey(target: MessageTarget, postId: string): string {
