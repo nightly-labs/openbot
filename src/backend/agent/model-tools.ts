@@ -506,7 +506,7 @@ export function requestedBackupModels(
   return request.automatic || order.length > 0 ? { automatic: request.automatic, order } : null;
 }
 
-export function modelList(models: AgentModelOption[], provider?: AgentProvider): string {
+function modelList(models: AgentModelOption[], provider?: AgentProvider): string {
   const ids = (id: AgentProvider) => {
     const own = models.filter((model) => model.provider === id);
     const fallback = providerDefault(id, models);
