@@ -18,6 +18,7 @@ import type {
   HistoryFile,
   HistoryThread,
   ImportHistoryThreadInput,
+  TransferHistoryNote,
 } from "../backend/agent-history-transfer";
 import { messageFiles, withRoutineCopies } from "../backend/agent-history-transfer";
 import type { MailboxStore } from "../backend/mailbox-store";
@@ -30,7 +31,7 @@ const TITLE_SOURCES = ["auto", "agent", "user"] as const;
 const ORIGINS = ["user", "agent"] as const;
 
 export interface TransferHistoryAgents {
-  readTransferHistory(agentId: string): HistoryThread[];
+  readTransferHistory(agentId: string, notes?: TransferHistoryNote[]): HistoryThread[];
   resolveTransferFile(
     attachmentId: string,
   ): Effect.Effect<{ path: string; mimeType: string; name: string } | null, AgentHistoryTransferFailed>;
@@ -66,11 +67,15 @@ interface IndexFile {
 export const exportHistory = Effect.fn("InstanceTransfer.exportHistory")(function* (
   agents: TransferHistoryAgents,
   agentId: string,
+  agentName: string,
   prefix: string,
   agentKeys: ReadonlyMap<string, string>,
   entries: HistoryEntry[],
+  warnings: string[],
 ): Effect.fn.Return<{ index: string | null; bytes: number }, ArchiveOperationError> {
-  const threads = agents.readTransferHistory(agentId);
+  const notes: TransferHistoryNote[] = [];
+  const threads = agents.readTransferHistory(agentId, notes);
+  for (const note of notes) warnings.push(transferHistoryWarning(agentName, note));
   if (threads.length === 0) return { index: null, bytes: 0 };
   const folder = `${prefix}history`;
   const files: IndexFile[] = [];
@@ -111,6 +116,15 @@ export const exportHistory = Effect.fn("InstanceTransfer.exportHistory")(functio
   entries.push({ name: index, read: () => Promise.resolve(data) });
   return { index, bytes: bytes + data.byteLength };
 });
+
+function transferHistoryWarning(name: string, note: TransferHistoryNote): string {
+  const title = note.main ? "" : fitAgentTaskTitle(note.title.trim());
+  const chat = title || sourceText("error.import.transferMainChat");
+  if (!note.included) return sourceText("error.import.transferChatMissing", { name, chat });
+  if (note.leftOut > 0 && note.changed > 0) return sourceText("error.import.transferChatPartial", { name, chat });
+  if (note.leftOut > 0) return sourceText("error.import.transferChatLeftOut", { name, chat, count: note.leftOut });
+  return sourceText("error.import.transferChatKept", { name, chat, count: note.changed });
+}
 
 function exportedMessage(message: ConversationMessage, agentKeys: ReadonlyMap<string, string>): ConversationMessage {
   const { delivery: _delivery, reaction: _reaction, reactions: _reactions, senderAgentId, ...rest } = message;
