@@ -45,6 +45,10 @@ export const messages = {
   "composer.usageLimit.creditsResets":
     "Você usou todo o limite do plano {provider}. Seus agentes usam seus créditos até a renovação em {reset}.",
   "composer.usageLimit.creditsTitle": "Usando créditos",
+  "composer.usageLimit.groupResets":
+    "Você usou todo o seu limite de {provider} para {group}. Ele será renovado em {reset}.",
+  "composer.usageLimit.groupSelectModel":
+    "Você usou todo o seu limite de {provider} para {group}. Selecione outro modelo para continuar.",
   "composer.usageLimit.resets": "Você usou todo o seu limite de {provider}. Ele será renovado em {reset}.",
   "composer.usageLimit.selectModel":
     "Você usou todo o seu limite de {provider}. Selecione outro modelo para continuar.",

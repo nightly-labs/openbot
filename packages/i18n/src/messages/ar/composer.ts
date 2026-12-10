@@ -46,6 +46,8 @@ export const messages = {
   "composer.usageLimit.creditsResets":
     "استخدمت كل حدّ خطتك في {provider}. يستخدم وكلاؤك رصيدك حتى إعادة تعيينه {reset}.",
   "composer.usageLimit.creditsTitle": "استخدام الرصيد",
+  "composer.usageLimit.groupResets": "استخدمت كل حدّك في {provider} لـ {group}. تتم إعادة تعيينه {reset}.",
+  "composer.usageLimit.groupSelectModel": "استخدمت كل حدّك في {provider} لـ {group}. اختر نموذجًا آخر للمتابعة.",
   "composer.usageLimit.resets": "استخدمت كل حدّك في {provider}. تتم إعادة تعيينه {reset}.",
   "composer.usageLimit.selectModel": "استخدمت كل حدّك في {provider}. اختر نموذجًا آخر للمتابعة.",
   "composer.usageLimit.title": "تم بلوغ حد الاستخدام",

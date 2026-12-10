@@ -46,6 +46,10 @@ export const messages = {
   "composer.usageLimit.creditsResets":
     "{provider} plan sınırınızın tamamını kullandınız. Ajanlarınız sınır sıfırlanana kadar ({reset}) kredilerinizi kullanır.",
   "composer.usageLimit.creditsTitle": "Krediler kullanılıyor",
+  "composer.usageLimit.groupResets":
+    "{provider} sınırınızın {group} için tamamını kullandınız. Sıfırlanma zamanı: {reset}.",
+  "composer.usageLimit.groupSelectModel":
+    "{provider} sınırınızın {group} için tamamını kullandınız. Devam etmek için farklı bir model seçin.",
   "composer.usageLimit.resets": "{provider} sınırınızın tamamını kullandınız. Sıfırlanma zamanı: {reset}.",
   "composer.usageLimit.selectModel":
     "{provider} sınırınızın tamamını kullandınız. Devam etmek için farklı bir model seçin.",

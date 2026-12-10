@@ -42,6 +42,9 @@ export const messages = defineMessages("composer", {
   "composer.usageLimit.creditsResets":
     "You used all of your {provider} plan limit. Your agents use your credits until it resets {reset}.",
   "composer.usageLimit.creditsTitle": "Using credits",
+  "composer.usageLimit.groupResets": "You used all of your {provider} limit for {group}. It resets {reset}.",
+  "composer.usageLimit.groupSelectModel":
+    "You used all of your {provider} limit for {group}. Select a different model to continue.",
   "composer.usageLimit.resets": "You used all of your {provider} limit. It resets {reset}.",
   "composer.usageLimit.selectModel": "You used all of your {provider} limit. Select a different model to continue.",
   "composer.usageLimit.title": "Usage limit reached",

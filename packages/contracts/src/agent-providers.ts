@@ -1,6 +1,6 @@
 import type { AgentModelId } from "./ipc-agent-identity";
 import type { AgentInstructionFileName } from "./ipc-agent-instructions";
-import type { AccountUsageLimit, AgentAuthState } from "./ipc-agent-status";
+import type { AccountUsageGroup, AccountUsageLimit, AgentAuthState } from "./ipc-agent-status";
 import type { ExternalDestination } from "./ipc-app-auth";
 import { isOneOf, isString } from "./runtime-values";
 
@@ -695,7 +695,7 @@ export function accountUsageHasReading(limit: Pick<AccountUsageLimit, "primary" 
 export function usageQuotaForModel(
   limit: AccountUsageLimit,
   model: string | null | undefined,
-): Pick<AccountUsageLimit, "primary" | "secondary"> | undefined {
+): AccountUsageLimit | AccountUsageGroup | undefined {
   return model && limit.groups?.some((group) => group.models.length > 0)
     ? usageGroupForModel(limit.groups, model)
     : limit;
