@@ -1,3 +1,4 @@
+import { channelItemTypeCountsAsUnread } from "@openbot/contracts/conversation-read";
 import { coordinatorText } from "@openbot/contracts/coordinator-text";
 import {
   type AgentApproval,
@@ -119,22 +120,28 @@ export function channelWorkingTurns(page: ChannelPage, stopped: Set<string>): st
 
 export function firstUnreadChannelMessageId(
   entries: readonly ChannelMessage[],
+  shownIds: ReadonlySet<string>,
   unreadCount: number,
   isOwnSender: (memberId: string) => boolean,
 ): string | null {
   if (unreadCount <= 0) return null;
-  const shown = entries.filter((entry) => !foldedEntry(entry));
   let remaining = unreadCount;
-  for (let index = shown.length - 1; index >= 0; index -= 1) {
-    const entry = shown[index];
-    if (!entry) continue;
-    const message = channelConversationMessage(entry);
-    const own = message.author === "you" && (!message.senderMember || isOwnSender(message.senderMember.id));
-    if (own || message.actionMarker || message.kind === "plan" || message.itemType === "subagents") continue;
+  let firstUnread = 0;
+  for (let index = entries.length - 1; index >= 0; index -= 1) {
+    const entry = entries[index];
+    if (!entry || !channelEntryCountsAsUnread(entry, isOwnSender)) continue;
     remaining -= 1;
-    if (remaining === 0) return entry.id;
+    if (remaining === 0) {
+      firstUnread = index;
+      break;
+    }
   }
-  return shown[0]?.id ?? null;
+  return entries.slice(firstUnread).find((entry) => shownIds.has(entry.id))?.id ?? null;
+}
+
+function channelEntryCountsAsUnread(entry: ChannelMessage, isOwnSender: (memberId: string) => boolean): boolean {
+  if (entry.author.kind === "member" && isOwnSender(entry.author.id)) return false;
+  return channelItemTypeCountsAsUnread(entry.message.itemType);
 }
 
 export function channelWorkers(

@@ -2,6 +2,8 @@ import { CHAT_VISUAL_ITEM_TYPE_PREFIX } from "./chat-visual";
 import { AGENT_INSTRUCTIONS_CHANGE_ITEM_TYPE } from "./ipc-agent-instructions";
 import {
   AGENT_EXCHANGE_ITEM_TYPE,
+  CHANNEL_CHANGE_ITEM_TYPE,
+  CHANNEL_ROUTING_EVENT_ITEM_TYPE_PREFIX,
   CONTEXT_RESET_ITEM_TYPE,
   HOSTED_SITE_EVENT_ITEM_TYPE_PREFIX,
   MODEL_SWITCH_ITEM_TYPE_PREFIX,
@@ -17,6 +19,7 @@ import { ROUTINE_QUIET_ANSWER_ITEM_TYPE } from "./ipc-conversation-messages";
 import { CONVERSATION_PLAN_ITEM_TYPE } from "./ipc-conversation-plan";
 import { CONVERSATION_SUBAGENTS_ITEM_TYPE } from "./ipc-conversation-subagents";
 import { MARKETPLACE_SUGGESTION_ITEM_TYPE_PREFIX } from "./marketplace-suggestion-events";
+import { MCP_SIGN_IN_ITEM_TYPE_PREFIX } from "./mcp-sign-in-events";
 import { SETTING_LINK_ITEM_TYPE_PREFIX } from "./setting-links";
 import { SKILL_EVENT_ITEM_TYPE_PREFIX } from "./skill-conversation-events";
 
@@ -56,4 +59,26 @@ export function itemTypeCountsAsUnread(itemType: string | undefined): boolean {
     if (itemType.startsWith(prefix)) return false;
   }
   return true;
+}
+
+export const CHANNEL_READ_EXCLUDED_ITEM_TYPES = [
+  CONVERSATION_PLAN_ITEM_TYPE,
+  CONVERSATION_SUBAGENTS_ITEM_TYPE,
+  CHANNEL_CHANGE_ITEM_TYPE,
+  CONTEXT_RESET_ITEM_TYPE,
+  "commentary",
+] as const;
+
+export const CHANNEL_READ_EXCLUDED_ITEM_TYPE_PREFIXES = [
+  CHANNEL_ROUTING_EVENT_ITEM_TYPE_PREFIX,
+  MCP_SIGN_IN_ITEM_TYPE_PREFIX,
+  SETTING_LINK_ITEM_TYPE_PREFIX,
+] as const;
+
+const channelExcludedItemTypes: ReadonlySet<string> = new Set(CHANNEL_READ_EXCLUDED_ITEM_TYPES);
+
+export function channelItemTypeCountsAsUnread(itemType: string | undefined): boolean {
+  const value = itemType ?? "";
+  if (channelExcludedItemTypes.has(value)) return false;
+  return !CHANNEL_READ_EXCLUDED_ITEM_TYPE_PREFIXES.some((prefix) => value.startsWith(prefix));
 }

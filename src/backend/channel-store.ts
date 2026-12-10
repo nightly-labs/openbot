@@ -1,8 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import {
+  CHANNEL_READ_EXCLUDED_ITEM_TYPE_PREFIXES,
+  CHANNEL_READ_EXCLUDED_ITEM_TYPES,
+} from "@openbot/contracts/conversation-read";
+import {
   CHANNEL_PREVIEW_LIMIT,
-  CHANNEL_ROUTING_EVENT_ITEM_TYPE_PREFIX,
   type Channel,
   type ChannelDraft,
   type ChannelMessage,
@@ -15,8 +18,6 @@ import {
   isChannelFolderPaths,
   isChannelMessage,
   isChannelTask,
-  MCP_SIGN_IN_ITEM_TYPE_PREFIX,
-  SETTING_LINK_ITEM_TYPE_PREFIX,
   SIGNED_OUT_CHANNEL_MEMBER_ID,
   withBrowserMember,
 } from "@openbot/contracts/ipc";
@@ -79,14 +80,8 @@ const UNREAD_COUNT_SQL = `SELECT COUNT(*) AS unread FROM projection_channel_mess
     AND ${SHOWN_MESSAGE_SQL.replaceAll("message_json", "m.message_json")}
     AND json_extract(m.message_json, '$.author.id') IS NOT ?
     AND json_extract(m.message_json, '$.author.id') IS NOT ?
-    AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'plan'
-    AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'subagents'
-    AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'channel-change'
-    AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'context-reset'
-    AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'commentary'
-    AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') NOT LIKE ?
-    AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') NOT LIKE ?
-    AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') NOT LIKE ?`;
+${CHANNEL_READ_EXCLUDED_ITEM_TYPES.map((itemType) => `    AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != '${itemType}'`).join("\n")}
+${CHANNEL_READ_EXCLUDED_ITEM_TYPE_PREFIXES.map((prefix) => `    AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') NOT LIKE '${prefix}%'`).join("\n")}`;
 
 const MESSAGES_AFTER_READ_SQL = `SELECT COUNT(*) AS messages FROM (
   SELECT 1 FROM projection_channel_messages
@@ -307,9 +302,6 @@ export class ChannelStore {
         memberId,
         memberId,
         excludedId,
-        `${CHANNEL_ROUTING_EVENT_ITEM_TYPE_PREFIX}%`,
-        `${MCP_SIGN_IN_ITEM_TYPE_PREFIX}%`,
-        `${SETTING_LINK_ITEM_TYPE_PREFIX}%`,
       ),
     );
     const count = Number(row?.unread ?? 0);

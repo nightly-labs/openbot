@@ -123,6 +123,14 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
     return rows;
   });
   const unreadCount = () => summary()?.unreadCount ?? 0;
+  const firstUnreadMessageId = createMemo(() =>
+    firstUnreadChannelMessageId(
+      page()?.messages ?? [],
+      new Set(messages().map((row) => row.id)),
+      unreadCount(),
+      env.isOwnSender,
+    ),
+  );
   const stoppedTurns = new Set<string>();
   const workingTurns = createMemo(() => {
     const current = page();
@@ -333,7 +341,7 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
     loaded: () => page() !== null,
     messages,
     unreadCount,
-    firstUnreadMessageId: () => firstUnreadChannelMessageId(entries(), unreadCount(), env.isOwnSender),
+    firstUnreadMessageId,
     hasOlder: () => Boolean(page()?.olderCursor),
     unloadedHistory: () => unloadedHistory(page()),
     mentionAgents: () => {
