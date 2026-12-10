@@ -549,6 +549,8 @@ export const messages = {
     "Il server ha risposto {status}. Controlla la chiave API o le altre credenziali.",
   "error.backend.mcpServerHttpUrl":
     "Il server ha risposto {status}. Controlla l'URL. Il link potrebbe essere sbagliato, scaduto o eliminato.",
+  "error.backend.mcpServerHttpStatus": "Il server ha risposto {count}.",
+  "error.backend.mcpServerHttpStatusReason": "Il server ha risposto {count}. Motivo dal server: {reason}",
   "error.backend.mcpServerTemporaryFailure": "{host} ha un problema in questo momento. Riprova tra qualche minuto.",
   "error.backend.mcpServerBlocksNetwork":
     "{host} blocca le connessioni dalla rete del computer che esegue OpenBot. Accedere di nuovo non serve. Riprova più tardi o usa un'altra rete.",

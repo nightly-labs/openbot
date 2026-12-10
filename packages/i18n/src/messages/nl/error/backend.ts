@@ -559,6 +559,8 @@ export const messages = {
     "De server antwoordde met {status}. Controleer de API-sleutel of andere inloggegevens.",
   "error.backend.mcpServerHttpUrl":
     "De server antwoordde met {status}. Controleer de URL. De link kan onjuist, verlopen of verwijderd zijn.",
+  "error.backend.mcpServerHttpStatus": "De server antwoordde met {count}.",
+  "error.backend.mcpServerHttpStatusReason": "De server antwoordde met {count}. Reden van de server: {reason}",
   "error.backend.mcpServerTemporaryFailure": "{host} heeft nu een probleem. Probeer het over een paar minuten opnieuw.",
   "error.backend.mcpServerBlocksNetwork":
     "{host} blokkeert verbindingen vanaf het netwerk van de computer waarop OpenBot draait. Opnieuw inloggen helpt niet. Probeer het later opnieuw of gebruik een ander netwerk.",

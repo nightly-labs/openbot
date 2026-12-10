@@ -559,6 +559,8 @@ export const messages = {
     "Le serveur a répondu {status}. Vérifiez la clé d’API ou les autres identifiants.",
   "error.backend.mcpServerHttpUrl":
     "Le serveur a répondu {status}. Vérifiez l’URL. Le lien est peut-être erroné, expiré ou supprimé.",
+  "error.backend.mcpServerHttpStatus": "Le serveur a répondu {count}.",
+  "error.backend.mcpServerHttpStatusReason": "Le serveur a répondu {count}. Raison donnée par le serveur : {reason}",
   "error.backend.mcpServerTemporaryFailure":
     "{host} rencontre un problème en ce moment. Réessayez dans quelques minutes.",
   "error.backend.mcpServerBlocksNetwork":

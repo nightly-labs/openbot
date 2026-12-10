@@ -516,6 +516,8 @@ export const messages = {
   "error.backend.mcpServerHttpCredentials": "서버가 {status}(으)로 응답했어요. API 키나 다른 자격 증명을 확인하세요.",
   "error.backend.mcpServerHttpUrl":
     "서버가 {status}(으)로 응답했어요. URL을 확인하세요. 링크가 잘못되었거나 만료되었거나 삭제되었을 수 있어요.",
+  "error.backend.mcpServerHttpStatus": "서버가 {count}(으)로 응답했어요.",
+  "error.backend.mcpServerHttpStatusReason": "서버가 {count}(으)로 응답했어요. 서버가 알려 준 이유: {reason}",
   "error.backend.mcpServerTemporaryFailure": "{host}에 지금 문제가 있어요. 몇 분 후에 다시 시도하세요.",
   "error.backend.mcpServerBlocksNetwork":
     "{host}에서 OpenBot을 실행하는 컴퓨터의 네트워크 연결을 차단하고 있어요. 다시 로그인해도 해결되지 않아요. 나중에 다시 시도하거나 다른 네트워크를 사용하세요.",

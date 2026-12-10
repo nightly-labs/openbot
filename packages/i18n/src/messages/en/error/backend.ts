@@ -546,6 +546,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.mcpServerHttpCredentials": "The server answered {status}. Check the API key or other credentials.",
   "error.backend.mcpServerHttpUrl":
     "The server answered {status}. Check the URL. The link may be wrong, expired, or deleted.",
+  "error.backend.mcpServerHttpStatus": "The server answered {count}.",
+  "error.backend.mcpServerHttpStatusReason": "The server answered {count}. Reason from the server: {reason}",
   "error.backend.mcpServerTemporaryFailure": "{host} has a problem now. Try again in a few minutes.",
   "error.backend.mcpServerBlocksNetwork":
     "{host} blocks connections from the network of the computer that runs OpenBot. Signing in again does not help. Try again later, or use a different network.",

@@ -493,6 +493,8 @@ export const messages = {
     "ข้อความอยู่ในช่องแล้ว แต่หน้าเว็บย้ายโฟกัสออก จึงไม่ได้ส่ง Enter ห้ามพิมพ์ข้อความซ้ำ ถ่ายสแนปช็อตใหม่",
   "error.backend.mcpServerHttpCredentials": "เซิร์ฟเวอร์ตอบ {status} ตรวจสอบคีย์ API หรือข้อมูลรับรองอื่น",
   "error.backend.mcpServerHttpUrl": "เซิร์ฟเวอร์ตอบ {status} ตรวจสอบ URL ลิงก์อาจผิด หมดอายุ หรือถูกลบแล้ว",
+  "error.backend.mcpServerHttpStatus": "เซิร์ฟเวอร์ตอบ {count}",
+  "error.backend.mcpServerHttpStatusReason": "เซิร์ฟเวอร์ตอบ {count} เหตุผลจากเซิร์ฟเวอร์: {reason}",
   "error.backend.mcpServerTemporaryFailure": "{host} มีปัญหาอยู่ในขณะนี้ ลองอีกครั้งในอีกไม่กี่นาที",
   "error.backend.mcpServerBlocksNetwork":
     "{host} บล็อกการเชื่อมต่อจากเครือข่ายของคอมพิวเตอร์ที่เรียกใช้ OpenBot การลงชื่อเข้าใช้อีกครั้งไม่ช่วย ลองอีกครั้งภายหลัง หรือใช้เครือข่ายอื่น",

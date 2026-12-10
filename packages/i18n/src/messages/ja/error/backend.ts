@@ -552,6 +552,8 @@ export const messages = {
     "サーバーは {status} を返しました。API キーまたはその他の認証情報を確認してください。",
   "error.backend.mcpServerHttpUrl":
     "サーバーは {status} を返しました。URL を確認してください。リンクが間違っているか、期限切れか、削除されている可能性があります。",
+  "error.backend.mcpServerHttpStatus": "サーバーは {count} を返しました。",
+  "error.backend.mcpServerHttpStatusReason": "サーバーは {count} を返しました。サーバーからの理由: {reason}",
   "error.backend.mcpServerTemporaryFailure": "{host} で現在問題が発生しています。数分後にもう一度お試しください。",
   "error.backend.mcpServerBlocksNetwork":
     "{host} は、OpenBot を実行しているコンピューターのネットワークからの接続をブロックしています。もう一度サインインしても解決しません。後でもう一度試すか、別のネットワークを使用してください。",

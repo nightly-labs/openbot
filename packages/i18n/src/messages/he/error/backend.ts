@@ -500,6 +500,8 @@ export const messages = {
     "הטקסט נמצא בשדה, אבל הדף העביר את המוקד, ולכן Enter לא נשלח. אין להקליד את הטקסט שוב. יש לצלם snapshot חדש.",
   "error.backend.mcpServerHttpCredentials": "השרת ענה {status}. יש לבדוק את מפתח ה-API או פרטי גישה אחרים.",
   "error.backend.mcpServerHttpUrl": "השרת ענה {status}. יש לבדוק את ה-URL. ייתכן שהקישור שגוי, פג תוקפו או נמחק.",
+  "error.backend.mcpServerHttpStatus": "השרת ענה {count}.",
+  "error.backend.mcpServerHttpStatusReason": "השרת ענה {count}. הסיבה מהשרת: {reason}",
   "error.backend.mcpServerTemporaryFailure": "ל-{host} יש בעיה כרגע. יש לנסות שוב בעוד כמה דקות.",
   "error.backend.mcpServerBlocksNetwork":
     "{host} חוסם חיבורים מהרשת של המחשב שמריץ את OpenBot. התחברות מחדש לא תעזור. יש לנסות שוב מאוחר יותר או להשתמש ברשת אחרת.",
