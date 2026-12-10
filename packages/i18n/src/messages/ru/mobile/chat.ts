@@ -689,6 +689,7 @@ export const messages = {
   "mobile.chat.activity.waitingForBrowser": "Ждём вашего действия в браузере",
   "mobile.chat.activity.responding": "Отвечает…",
   "mobile.chat.activity.thinking": "Думает…",
+  "mobile.chat.activity.starting": "Запуск {provider}…",
   "mobile.chat.thinking.titleLive": "Думает",
   "mobile.chat.thinking.titleDone": "Размышления: {duration}",
   "mobile.chat.thinking.summary": "Размышления: {duration} · {steps}",

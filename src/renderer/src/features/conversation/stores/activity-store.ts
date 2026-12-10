@@ -20,6 +20,7 @@ import type { ConversationProps } from "../conversation-types";
 
 const PROVIDER_SILENT_AFTER_MS = 60_000;
 const OFFLINE_SILENT_AFTER_MS = 30_000;
+const SLOW_START_AFTER_MS = 2_000;
 
 export interface RenderedAgentActivity {
   activityId: string;
@@ -40,10 +41,11 @@ export interface TurnRuntime {
 
 export interface ActivityStoreDeps {
   props: ConversationProps;
-  activeDeliveries: () => Array<{ id: string; turnId?: string | null }>;
+  activeDeliveries: () => Array<{ id: string; turnId?: string | null; status?: string }>;
   shownMessages: () => readonly AgentMessage[];
   agentActivityLabels: Map<string, { activityId: string; label: AgentActivityLabel }>;
   turnRuntimes: Map<string, TurnRuntime>;
+  providerName: () => string | undefined;
 }
 
 export function createActivityStore(deps: ActivityStoreDeps) {
@@ -78,6 +80,22 @@ export function createActivityStore(deps: ActivityStoreDeps) {
     if (current?.agent?.id === agentId) return current.activityId;
     return `${agentId}:message:${streamingMessage.id}`;
   });
+  const startingDeliveryId = createMemo(() => {
+    if (deps.props.activeTurnId) return null;
+    const delivery = deps.activeDeliveries()[0];
+    return delivery?.status === "starting" ? delivery.id : null;
+  });
+  const [slowStartDeliveryId, setSlowStartDeliveryId] = createSignal<string | null>(null);
+  createEffect(startingDeliveryId, (deliveryId) => {
+    setSlowStartDeliveryId(null);
+    if (!deliveryId) return;
+    const timer = window.setTimeout(() => setSlowStartDeliveryId(deliveryId), SLOW_START_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  });
+  const slowStartProvider = () => {
+    const deliveryId = startingDeliveryId();
+    return deliveryId !== null && slowStartDeliveryId() === deliveryId ? deps.providerName() : undefined;
+  };
   const turnOutputShown = () => {
     if (deps.props.activityDetail?.trim()) return true;
     const turnId = deps.activeDeliveries()[0]?.turnId ?? deps.props.activeTurnId;
@@ -122,6 +140,8 @@ export function createActivityStore(deps: ActivityStoreDeps) {
     if (deps.props.browserTakeover) return currentText().t("chat.activity.waitingForBrowser");
     const hold = heldByOwnChannelWork();
     if (hold) return currentText().t("chat.activity.workingIn", { channel: hold.channelName });
+    const startingProvider = slowStartProvider();
+    if (startingProvider) return currentText().t("chat.activity.startingProvider", { provider: startingProvider });
     const progress = deps.props.activityDetail?.trim();
     return latestActiveCommentary() ?? (progress ? currentText().sourceText(progress) : null);
   });

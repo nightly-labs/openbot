@@ -567,6 +567,7 @@ export const messages = {
   "mobile.chat.activity.waitingForBrowser": "等待你在浏览器中操作",
   "mobile.chat.activity.responding": "正在回复…",
   "mobile.chat.activity.thinking": "正在思考…",
+  "mobile.chat.activity.starting": "正在启动 {provider}…",
   "mobile.chat.thinking.titleLive": "正在思考",
   "mobile.chat.thinking.titleDone": "思考了 {duration}",
   "mobile.chat.thinking.summary": "思考了 {duration} · {steps}",

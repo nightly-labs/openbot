@@ -14,6 +14,7 @@ export const messages = {
   "chat.activity.cookingUp": "جارٍ تحضير شيء مفيد…",
   "chat.activity.status": "{name} يعمل: {label}",
   "chat.activity.waitingFor": "في انتظار {provider}…",
+  "chat.activity.startingProvider": "جارٍ تشغيل {provider}…",
   "chat.activity.backgroundWork": "في انتظار العمل في الخلفية…",
   "chat.activity.waitingStatus": "{name} في انتظار {provider}",
   "chat.activity.retryWait": "{provider} مشغول. المحاولة التالية بعد {time}",

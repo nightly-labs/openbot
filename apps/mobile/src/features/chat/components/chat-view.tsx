@@ -1,4 +1,5 @@
 import { avatarHeadColor } from "@openbot/brand/bloub-avatar";
+import { providerDisplayName } from "@openbot/contracts/agent-providers";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { ConversationMessage } from "@openbot/contracts/ipc";
 import { markdownPlainText } from "@openbot/contracts/markdown-preview-text";
@@ -203,6 +204,7 @@ const SWIPE_FORWARD_DISTANCE = 72;
 const SWIPE_FORWARD_FLICK_DISTANCE = 32;
 const SWIPE_FORWARD_FLICK_VELOCITY = 650;
 const AWAIT_TURN_MS = 10_000;
+const SLOW_START_MS = 2_000;
 const noCallAction = () => undefined;
 const IDLE_CALL = {
   open: false,
@@ -672,6 +674,20 @@ export function ChatView({
   const lastUserId =
     messages.findLast((message) => message.kind === "message" && message.author === "user")?.id ?? null;
   const [awaitingTurn, setAwaitingTurn] = useState(false);
+  const startingDeliveryId =
+    target.kind === "agent" && activeTurnId === null
+      ? (queueDeliveries?.find((item) => item.status === "starting")?.id ?? null)
+      : null;
+  const [slowStartDeliveryId, setSlowStartDeliveryId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!startingDeliveryId) return;
+    const timer = setTimeout(() => setSlowStartDeliveryId(startingDeliveryId), SLOW_START_MS);
+    return () => clearTimeout(timer);
+  }, [startingDeliveryId]);
+  const startingProvider =
+    startingDeliveryId !== null && slowStartDeliveryId === startingDeliveryId && failureAgent?.provider
+      ? providerDisplayName(failureAgent.provider)
+      : undefined;
   const tailUserIndex = messages.findLastIndex((message) => message.kind === "message" && message.author === "user");
   const tailUser = messages[tailUserIndex];
   const turnShown =
@@ -1312,6 +1328,7 @@ export function ChatView({
                 motion={motion}
                 sending={Boolean(sendingMessage)}
                 awaitingTurn={awaitingTurn}
+                startingProvider={startingProvider}
                 keyboardOffset={keyboardOffset}
                 canSend={serverOnline && canSend}
                 online={serverOnline}
