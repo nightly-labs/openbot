@@ -3158,7 +3158,7 @@ async function runLiveViewScenario(browser: BrowserHost, tabId: string, contents
   await waitForPage(
     contents,
     "getComputedStyle(document.getElementById('live-view-select')).appearance === 'none'",
-    "A select kept the in-page list style after the last live view stopped.",
+    "the select to lose the in-page list style after the last live view stopped",
   );
   await contents.executeJavaScript("document.getElementById('live-view-select').remove()", true);
   await contents.executeJavaScript(
@@ -3301,13 +3301,8 @@ async function liveViewClick(browser: BrowserHost, tabId: string, x: number, y: 
   }
 }
 
-async function waitForPage(contents: WebContents, expression: string, failure: string): Promise<void> {
-  const deadline = Date.now() + 5_000;
-  while (Date.now() < deadline) {
-    if ((await contents.executeJavaScript(expression, true)) === true) return;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-  throw new Error(failure);
+async function waitForPage(contents: WebContents, expression: string, waitedFor: string): Promise<void> {
+  await waitFor(async () => (await contents.executeJavaScript(expression, true)) === true, waitedFor);
 }
 
 async function runLiveViewSelect(browser: BrowserHost, tabId: string, contents: WebContents): Promise<void> {
@@ -3341,14 +3336,14 @@ async function runLiveViewSelect(browser: BrowserHost, tabId: string, contents: 
   await waitForPage(
     contents,
     `${select}.matches(':open')`,
-    "A live view click on a select did not open its list in the page.",
+    "the select list to open in the page after a live view click",
   );
   const [optionX, optionY] = await box(`${select}.options[3]`);
   await liveViewClick(browser, tabId, optionX, optionY);
   await waitForPage(
     contents,
     `${select}.value === 'c3' && !${select}.matches(':open') && ${select}.dataset.changes === '1'`,
-    "A live view click on an option did not choose it with a trusted change event.",
+    "a live view click on an option to choose it with a trusted change event",
   );
   const picked = await callBrowserTool(browser, "select_option", {
     tabId,
@@ -3359,7 +3354,7 @@ async function runLiveViewSelect(browser: BrowserHost, tabId: string, contents: 
   await waitForPage(
     contents,
     `${select}.value === 'c27' && ${select}.dataset.changes === '2'`,
-    "select_option on a watched page did not choose the option with a trusted change event.",
+    "select_option on a watched page to choose the option with a trusted change event",
   );
 }
 

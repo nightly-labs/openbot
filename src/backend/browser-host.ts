@@ -242,7 +242,7 @@ const PREVIEW_STALE_AFTER_MS = 1_000;
 const PAGE_CHANGE_INTERVAL_MS = 250;
 const VIEW_FRAME_QUALITY = 85;
 const VIEW_SELECT_IN_PAGE_CSS =
-  'select:not([multiple], [size]), select[size="1"]:not([multiple]), ::picker(select) { appearance: base-select !important; }';
+  'select:not([multiple], [size]), select:is([size="0"], [size="1"]):not([multiple]), ::picker(select) { appearance: base-select !important; }';
 const VIEW_FRAME_MAX_WIDTH = 1_280;
 const VIEW_FRAME_MAX_HEIGHT = 800;
 const VIEW_FRAME_LIMIT = 2_048;
@@ -2578,11 +2578,17 @@ export class BrowserHost {
   #syncViewSelectStyle(tab: BrowserHostTab): void {
     const watched = tab.viewInvalidations.size > 0 && !tab.closing && !tab.contents.isDestroyed();
     if (watched === (tab.viewSelectStyle !== undefined)) return;
-    const contents = tab.contents;
     if (watched) {
-      tab.viewSelectStyle = contents.insertCSS(VIEW_SELECT_IN_PAGE_CSS, { cssOrigin: "user" }).catch(() => undefined);
+      tab.viewSelectStyle = tab.contents
+        .insertCSS(VIEW_SELECT_IN_PAGE_CSS, { cssOrigin: "user" })
+        .catch(() => undefined);
       return;
     }
+    this.#removeViewSelectStyle(tab);
+  }
+
+  #removeViewSelectStyle(tab: BrowserHostTab): void {
+    const contents = tab.contents;
     const inserted = tab.viewSelectStyle;
     tab.viewSelectStyle = undefined;
     void inserted
@@ -4425,7 +4431,7 @@ export class BrowserHost {
       watchUserEdits(contents);
       void contents.insertCSS(":where(html) { scrollbar-gutter: stable; }").catch(() => undefined);
       if (tab.contents === contents) {
-        tab.viewSelectStyle = undefined;
+        this.#removeViewSelectStyle(tab);
         this.#syncViewSelectStyle(tab);
       }
       if (this.#agentRunsTab(tab)) refuseCookieBanners(contents);
