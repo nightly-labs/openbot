@@ -6256,7 +6256,7 @@ export class RemoteControlPlane {
     yield* hostTruth.forget(hostIds, dependencies.now());
     const inline =
       revoking &&
-      (hostTruth.mode === "read" ||
+      (hostTruth.mode !== "shadow" ||
         dependencies.ticketTruth?.mode === "read" ||
         dependencies.membershipTruth?.mode === "read");
     const sync = Effect.suspend(() => hostTruth.sync(hostIds, dependencies.now(), inline)).pipe(
