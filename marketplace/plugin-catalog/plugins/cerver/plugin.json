@@ -1,0 +1,33 @@
+{
+  "slug": "cerver",
+  "name": "Cerver",
+  "tagline": "Your own computers, as one pool",
+  "description": "Cerver joins the user's own Macs and Linux boxes, plus any cloud sandboxes they connect, into one private compute pool. The agent can see which computers are free, run shell commands on one, hand a whole task to Claude Code or Codex running there on the user's own subscription, and move the work to another computer mid-task. Each user signs in to their own Cerver account and chooses whether the app may only look or may run work.",
+  "category": "coding",
+  "creatorName": "Cerver",
+  "iconUrl": "https://cerver.ai/apple-touch-icon.png",
+  "version": "1.0.0",
+  "prompts": [
+    { "id": "prompt-list-computers", "text": "Which of my computers are online and free right now?" },
+    { "id": "prompt-run-tests", "text": "Run the test suite of my repo on my Mac mini and tell me what failed." },
+    { "id": "prompt-hand-off", "text": "Ask Claude Code on a free computer of mine to update the dependencies and open a branch." }
+  ],
+  "apps": [
+    {
+      "id": "app-cerver-mcp",
+      "name": "Cerver",
+      "description": "Your compute pool over one MCP server: list and pick computers, run commands, hand tasks to Claude Code or Codex, move a session between computers.",
+      "iconUrl": "https://cerver.ai/apple-touch-icon.png",
+      "server": {
+        "name": "cerver",
+        "transport": "http",
+        "url": "https://gateway.cerver.ai/mcp",
+        "auth": [{ "id": "cerver-oauth", "kind": "link", "label": "Sign in" }]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://cerver.ai",
+  "privacyPolicyUrl": "https://cerver.ai/privacy",
+  "termsUrl": "https://cerver.ai/terms"
+}
