@@ -1,0 +1,158 @@
+diff --git a/animated.d.ts b/animated.d.ts
+index c519061902a1fc47c7722a1ed2e6d9c3e971bfaa..81015284117ed4fe960b42a7b7ef6b24dc884f19 100644
+--- a/animated.d.ts
++++ b/animated.d.ts
+@@ -203,6 +203,7 @@ interface LegendListSpecificProps<ItemT, TItemType extends string | undefined> {
+      * In case items always have a fixed size, you can provide a function to return it.
+      * Change extraData when the fixed sizes returned by this callback change.
+      */
++    getEstimatedItemSize?: (item: ItemT, index: number, type: TItemType) => number | undefined;
+     getFixedItemSize?: (item: ItemT, index: number, type: TItemType) => number | undefined;
+     /**
+      * Returns a stable item type used for pooling and size estimation.
+diff --git a/react-native.d.ts b/react-native.d.ts
+index 983e937cf5c19134e949e0b2f609ba21541b77af..1885a9a64fe5318f53c2ba2c55ef4506163b674c 100644
+--- a/react-native.d.ts
++++ b/react-native.d.ts
+@@ -203,6 +203,7 @@ interface LegendListSpecificProps<ItemT, TItemType extends string | undefined> {
+      * In case items always have a fixed size, you can provide a function to return it.
+      * Change extraData when the fixed sizes returned by this callback change.
+      */
++    getEstimatedItemSize?: (item: ItemT, index: number, type: TItemType) => number | undefined;
+     getFixedItemSize?: (item: ItemT, index: number, type: TItemType) => number | undefined;
+     /**
+      * Returns a stable item type used for pooling and size estimation.
+diff --git a/react-native.js b/react-native.js
+index 4af685dfb961eb0c8a4bf1ae9132c9304cf4fa4d..5583c954ac700c99d12ee29014771ea33ed1f21a 100644
+--- a/react-native.js
++++ b/react-native.js
+@@ -766,7 +766,8 @@ function getItemSize(ctx, key, index, data, useAverageSize, preferCachedSize, no
+     return renderedSize;
+   }
+   const itemType = (_b = resolved == null ? void 0 : resolved.itemType) != null ? _b : getItemType ? (_a3 = getItemType(data, index)) != null ? _a3 : "" : "";
+-  if (useAverageSize && !scrollingTo) {
++  const hasItemEstimate = !!state.props.getEstimatedItemSize && state.props.getEstimatedItemSize(data, index, itemType) !== void 0;
++  if (useAverageSize && !scrollingTo && !hasItemEstimate) {
+     const averageSizeForType = (_c = averageSizes[itemType]) == null ? void 0 : _c.avg;
+     if (averageSizeForType !== void 0) {
+       size = roundSize(averageSizeForType);
+@@ -781,6 +782,12 @@ function getItemSize(ctx, key, index, data, useAverageSize, preferCachedSize, no
+       size = roundSize(averageSizeForType);
+     }
+   }
++  if (size === void 0 && state.props.getEstimatedItemSize) {
++    const estimated = state.props.getEstimatedItemSize(data, index, itemType);
++    if (estimated !== void 0) {
++      size = estimated + ctx.scrollAxisGap;
++    }
++  }
+   if (size === void 0) {
+     size = estimatedItemSize + ctx.scrollAxisGap;
+   }
+@@ -8348,6 +8355,7 @@ var LegendListInner = typedForwardRef(function LegendListInner2(props, forwarded
+     estimatedItemSize = 100,
+     estimatedListSize,
+     extraData,
++    getEstimatedItemSize,
+     getFixedItemSize,
+     getItemType,
+     horizontal,
+@@ -8644,6 +8652,7 @@ var LegendListInner = typedForwardRef(function LegendListInner2(props, forwarded
+     dataVersion,
+     drawDistance,
+     estimatedItemSize,
++    getEstimatedItemSize: useWrapIfItem(getEstimatedItemSize),
+     getFixedItemSize: useWrapIfItem(getFixedItemSize),
+     getItemType: useWrapIfItem(getItemType),
+     hasExternalScroll,
+diff --git a/react-native.mjs b/react-native.mjs
+index 9ebfddc183a9b202d35c990a387c9b628feeb185..cbe34562c7ad9bc987e142a8c431ec6d53b0716b 100644
+--- a/react-native.mjs
++++ b/react-native.mjs
+@@ -745,7 +745,8 @@ function getItemSize(ctx, key, index, data, useAverageSize, preferCachedSize, no
+     return renderedSize;
+   }
+   const itemType = (_b = resolved == null ? void 0 : resolved.itemType) != null ? _b : getItemType ? (_a3 = getItemType(data, index)) != null ? _a3 : "" : "";
+-  if (useAverageSize && !scrollingTo) {
++  const hasItemEstimate = !!state.props.getEstimatedItemSize && state.props.getEstimatedItemSize(data, index, itemType) !== void 0;
++  if (useAverageSize && !scrollingTo && !hasItemEstimate) {
+     const averageSizeForType = (_c = averageSizes[itemType]) == null ? void 0 : _c.avg;
+     if (averageSizeForType !== void 0) {
+       size = roundSize(averageSizeForType);
+@@ -760,6 +761,12 @@ function getItemSize(ctx, key, index, data, useAverageSize, preferCachedSize, no
+       size = roundSize(averageSizeForType);
+     }
+   }
++  if (size === void 0 && state.props.getEstimatedItemSize) {
++    const estimated = state.props.getEstimatedItemSize(data, index, itemType);
++    if (estimated !== void 0) {
++      size = estimated + ctx.scrollAxisGap;
++    }
++  }
+   if (size === void 0) {
+     size = estimatedItemSize + ctx.scrollAxisGap;
+   }
+@@ -8327,6 +8334,7 @@ var LegendListInner = typedForwardRef(function LegendListInner2(props, forwarded
+     estimatedItemSize = 100,
+     estimatedListSize,
+     extraData,
++    getEstimatedItemSize,
+     getFixedItemSize,
+     getItemType,
+     horizontal,
+@@ -8623,6 +8631,7 @@ var LegendListInner = typedForwardRef(function LegendListInner2(props, forwarded
+     dataVersion,
+     drawDistance,
+     estimatedItemSize,
++    getEstimatedItemSize: useWrapIfItem(getEstimatedItemSize),
+     getFixedItemSize: useWrapIfItem(getFixedItemSize),
+     getItemType: useWrapIfItem(getItemType),
+     hasExternalScroll,
+diff --git a/react-native.web.d.ts b/react-native.web.d.ts
+index 358fcd7faa598af8a4382719b7e7198b3ce04588..318c8137036c60f270b6cb08201fe91f50331966 100644
+--- a/react-native.web.d.ts
++++ b/react-native.web.d.ts
+@@ -230,6 +230,7 @@ interface LegendListSpecificProps<ItemT, TItemType extends string | undefined> {
+      * In case items always have a fixed size, you can provide a function to return it.
+      * Change extraData when the fixed sizes returned by this callback change.
+      */
++    getEstimatedItemSize?: (item: ItemT, index: number, type: TItemType) => number | undefined;
+     getFixedItemSize?: (item: ItemT, index: number, type: TItemType) => number | undefined;
+     /**
+      * Returns a stable item type used for pooling and size estimation.
+diff --git a/react.d.ts b/react.d.ts
+index 358fcd7faa598af8a4382719b7e7198b3ce04588..318c8137036c60f270b6cb08201fe91f50331966 100644
+--- a/react.d.ts
++++ b/react.d.ts
+@@ -230,6 +230,7 @@ interface LegendListSpecificProps<ItemT, TItemType extends string | undefined> {
+      * In case items always have a fixed size, you can provide a function to return it.
+      * Change extraData when the fixed sizes returned by this callback change.
+      */
++    getEstimatedItemSize?: (item: ItemT, index: number, type: TItemType) => number | undefined;
+     getFixedItemSize?: (item: ItemT, index: number, type: TItemType) => number | undefined;
+     /**
+      * Returns a stable item type used for pooling and size estimation.
+diff --git a/reanimated.d.ts b/reanimated.d.ts
+index 5b568f2d39783dd257e97e4727c45373cac41165..048089d621b10b66a3fdb8cbe618d31ecd4db4fd 100644
+--- a/reanimated.d.ts
++++ b/reanimated.d.ts
+@@ -204,6 +204,7 @@ interface LegendListSpecificProps<ItemT, TItemType extends string | undefined> {
+      * In case items always have a fixed size, you can provide a function to return it.
+      * Change extraData when the fixed sizes returned by this callback change.
+      */
++    getEstimatedItemSize?: (item: ItemT, index: number, type: TItemType) => number | undefined;
+     getFixedItemSize?: (item: ItemT, index: number, type: TItemType) => number | undefined;
+     /**
+      * Returns a stable item type used for pooling and size estimation.
+diff --git a/section-list.d.ts b/section-list.d.ts
+index 94edf333f0d0a140534421f3c72886eb8a48c130..9912025b4d0babac007d22ebed41443fdd9b145f 100644
+--- a/section-list.d.ts
++++ b/section-list.d.ts
+@@ -260,6 +260,7 @@ interface LegendListSpecificProps<ItemT, TItemType extends string | undefined> {
+      * In case items always have a fixed size, you can provide a function to return it.
+      * Change extraData when the fixed sizes returned by this callback change.
+      */
++    getEstimatedItemSize?: (item: ItemT, index: number, type: TItemType) => number | undefined;
+     getFixedItemSize?: (item: ItemT, index: number, type: TItemType) => number | undefined;
+     /**
+      * Returns a stable item type used for pooling and size estimation.

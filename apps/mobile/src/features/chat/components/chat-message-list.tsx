@@ -2190,6 +2190,13 @@ export const ChatMessageList = memo(function ChatMessageList({
     const ids = new Set(emptyReplyKey ? emptyReplyKey.split("\n") : []);
     return (row: VisibleMessage) => (ids.has(row.id) ? CHAT_ROW_GAP : undefined);
   }, [emptyReplyKey]);
+  // A new tail row stays hidden until measured; estimating it at the full row size pushes the activity footer
+  // down behind the composer for a frame, so new rows start at zero and grow once measured.
+  const lastRowIndex = listRows.length - 1;
+  const arrivingRowSize = useCallback(
+    (row: VisibleMessage, index: number) => (index === lastRowIndex || arrivals.has(row.id) ? 0 : undefined),
+    [lastRowIndex, arrivals],
+  );
   const unreadLine = useMemo(
     () => ({ color: unreadLineColor, animated: unreadLineAnimated }),
     [unreadLineColor, unreadLineAnimated],
@@ -2418,6 +2425,7 @@ export const ChatMessageList = memo(function ChatMessageList({
         keyExtractor={rowKey}
         getItemType={routineRowType}
         getFixedItemSize={emptyReplySize}
+        getEstimatedItemSize={arrivingRowSize}
         renderItem={renderRow}
         recycleItems={false}
         estimatedItemSize={ESTIMATED_ROW_SIZE}
@@ -2460,6 +2468,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       dataKey,
       routineRowType,
       emptyReplySize,
+      arrivingRowSize,
       estimatedListSize,
       drawDistance,
       listStartsAtEnd,
