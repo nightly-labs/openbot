@@ -46,6 +46,10 @@ export const messages = {
   "composer.usageLimit.creditsResets":
     "Je hebt de volledige planlimiet van {provider} gebruikt. Je agents gebruiken je tegoed tot de limiet {reset} wordt gereset.",
   "composer.usageLimit.creditsTitle": "Tegoed in gebruik",
+  "composer.usageLimit.groupResets":
+    "Je hebt je limiet voor {provider} voor {group} volledig gebruikt. De limiet wordt op {reset} gereset.",
+  "composer.usageLimit.groupSelectModel":
+    "Je hebt je limiet voor {provider} voor {group} volledig gebruikt. Kies een ander model om door te gaan.",
   "composer.usageLimit.resets":
     "Je hebt je limiet voor {provider} volledig gebruikt. De limiet wordt op {reset} gereset.",
   "composer.usageLimit.selectModel":

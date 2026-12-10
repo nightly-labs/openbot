@@ -223,6 +223,7 @@ export function ComposerUsageLimitNotice(props: {
   provider: AgentProviderId;
   resetsAt?: number | null;
   onCredits?: boolean;
+  group?: string | null;
   onShown?: () => void;
   onDismiss: () => void;
 }) {
@@ -239,6 +240,11 @@ export function ComposerUsageLimitNotice(props: {
       return reset
         ? t("composer.usageLimit.creditsResets", { provider, reset })
         : t("composer.usageLimit.credits", { provider });
+    const group = props.group?.trim();
+    if (group && group.toLowerCase() !== provider.toLowerCase())
+      return reset
+        ? t("composer.usageLimit.groupResets", { provider, group, reset })
+        : t("composer.usageLimit.groupSelectModel", { provider, group });
     return reset
       ? t("composer.usageLimit.resets", { provider, reset })
       : t("composer.usageLimit.selectModel", { provider });
