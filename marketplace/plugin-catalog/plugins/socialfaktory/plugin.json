@@ -1,0 +1,33 @@
+{
+  "slug": "socialfaktory",
+  "name": "SocialFaktory",
+  "tagline": "Social posts and short videos",
+  "description": "Run a brand's social media from your agent. SocialFaktory writes posts in the brand's voice, makes short videos, schedules and publishes them on TikTok, Instagram, YouTube, X, LinkedIn, Facebook, Pinterest and Threads, and reads the metrics back. Reads spend nothing, a video is priced before it is made, and a post stays a draft until it is sent. Needs a SocialFaktory account; scheduling, publishing and generating need a paid plan.",
+  "category": "automation",
+  "creatorName": "SocialFaktory",
+  "iconUrl": "https://www.socialfaktory.com/connector-icon-512.png",
+  "version": "1.0.0",
+  "prompts": [
+    { "id": "prompt-channels", "text": "Which social media channels are connected to SocialFaktory?" },
+    { "id": "prompt-week", "text": "Which posts are scheduled for next week?" },
+    { "id": "prompt-draft", "text": "Draft a LinkedIn post about our new release, but do not schedule it." }
+  ],
+  "apps": [
+    {
+      "id": "app-socialfaktory-mcp",
+      "name": "SocialFaktory",
+      "description": "Social media MCP server: write in a brand's voice, generate short video, schedule and publish posts.",
+      "iconUrl": "https://www.socialfaktory.com/connector-icon-512.png",
+      "server": {
+        "name": "socialfaktory",
+        "transport": "http",
+        "url": "https://www.socialfaktory.com/mcp",
+        "auth": [{ "id": "socialfaktory-oauth", "kind": "link", "label": "Sign in" }]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://www.socialfaktory.com",
+  "privacyPolicyUrl": "https://www.socialfaktory.com/privacy",
+  "termsUrl": "https://www.socialfaktory.com/terms"
+}
