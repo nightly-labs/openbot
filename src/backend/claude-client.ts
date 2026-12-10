@@ -935,14 +935,14 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     return this.#running;
   }
 
-  #instructionsAfterCompaction(threadId: string): HookCallbackMatcher {
+  #contextAfterCompaction(threadId: string): HookCallbackMatcher {
     return {
       matcher: "compact",
       hooks: [
         async (input) => {
           if (input.hook_event_name !== "SessionStart" || input.source !== "compact" || input.agent_id) return {};
-          const additionalContext = this.#turnContext.restoreInstructionsFile(threadId);
-          return additionalContext ? { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext } } : {};
+          const additionalContext = this.#turnContext.restoreAfterCompaction(threadId);
+          return { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext } };
         },
       ],
     };
@@ -2104,7 +2104,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
                   () => config.writeAreas,
                 )
               : {}),
-            SessionStart: [this.#instructionsAfterCompaction(threadId)],
+            SessionStart: [this.#contextAfterCompaction(threadId)],
           },
           ...(config.workspaceOnly ? { managedSettings: CLAUDE_WORKSPACE_MANAGED_SETTINGS } : {}),
           ...(plugins.length ? { plugins } : {}),

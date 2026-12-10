@@ -30,7 +30,7 @@ export class TurnContext {
   readonly #stopNotes = new Map<string, string>();
   readonly #compacted = new Set<string>();
   readonly #reminded = new Set<string>();
-  readonly #restoredFiles = new Set<string>();
+  readonly #restored = new Set<string>();
 
   set(threadId: string, params: unknown, resume: boolean): void {
     if (isDynamicRecord(params) && params.turnStyleReminder === true) this.#styleReminders.add(threadId);
@@ -77,7 +77,7 @@ export class TurnContext {
   take(threadId: string, command = false): string[] {
     const stopNote = command ? undefined : this.#stopNotes.get(threadId);
     if (stopNote !== undefined) this.#stopNotes.delete(threadId);
-    this.#restoredFiles.delete(threadId);
+    this.#restored.delete(threadId);
     const memory = this.#memories.get(threadId);
     const teammates = this.#teammates.get(threadId);
     const file = this.#instructionsFiles.get(threadId);
@@ -124,19 +124,25 @@ export class TurnContext {
   }
 
   noteCompaction(threadId: string): void {
-    const restored = this.#restoredFiles.delete(threadId);
+    const restored = this.#restored.delete(threadId);
     this.resend(threadId);
-    this.#compacted.add(threadId);
+    if (!restored) {
+      this.#compacted.add(threadId);
+      return;
+    }
+    this.#compacted.delete(threadId);
+    this.#reminded.add(threadId);
     const file = this.#instructionsFiles.get(threadId);
-    if (restored && file) file.delivered = file.current;
+    if (file) file.delivered = file.current;
   }
 
-  restoreInstructionsFile(threadId: string): string | null {
+  restoreAfterCompaction(threadId: string): string {
     const file = this.#instructionsFiles.get(threadId);
-    if (!file?.current) return null;
-    file.delivered = file.current;
-    this.#restoredFiles.add(threadId);
-    return instructionsFileUpdate(undefined, file.current);
+    if (file) file.delivered = file.current;
+    this.#restored.add(threadId);
+    return [file?.current ? instructionsFileUpdate(undefined, file.current) : null, COMPACTION_LANGUAGE_REMINDER]
+      .filter((block): block is string => block !== null)
+      .join("\n\n");
   }
 
   forget(threadId: string): void {
@@ -150,7 +156,7 @@ export class TurnContext {
     this.#stopNotes.delete(threadId);
     this.#compacted.delete(threadId);
     this.#reminded.delete(threadId);
-    this.#restoredFiles.delete(threadId);
+    this.#restored.delete(threadId);
   }
 }
 
