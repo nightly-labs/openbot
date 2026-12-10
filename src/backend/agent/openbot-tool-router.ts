@@ -256,7 +256,6 @@ import {
   agentReasoningEffort,
   type ListedCustomEndpoint,
   listModelsPayload,
-  modelList,
   type ProviderAccountRows,
   type ProviderStatusRow,
   requestedAccount,
@@ -267,6 +266,7 @@ import {
   requireReasoningEffort,
   requireRunnableChange,
   requireRunnableProvider,
+  unlistedModelText,
 } from "./model-tools";
 import {
   createAgentToolSchema,
@@ -3922,7 +3922,7 @@ export class OpenBotToolRouter {
       const caller = this.#requireAgent(senderAgentId);
       const listed = this.#hooks.listModels();
       const statuses = this.#hooks.providerStatuses();
-      const named = requestedToolModel(args, listed, statuses);
+      const named = requestedToolModel(args, listed, statuses, this.#hooks.customEndpoints());
       if (named) requireRunnableProvider(named, statuses);
       const inherited =
         named === null
@@ -3996,10 +3996,13 @@ export class OpenBotToolRouter {
                 );
                 if (!model) {
                   throw new Error(
-                    sourceText("error.agent.modelNotListed", {
-                      model: agent.model,
-                      models: modelList(models, agent.provider),
-                    }),
+                    unlistedModelText(
+                      agent.model,
+                      agent.provider,
+                      models,
+                      this.#hooks.providerStatuses(),
+                      this.#hooks.customEndpoints(),
+                    ),
                   );
                 }
                 requireReasoningEffort(model, lateEffort);
@@ -4099,11 +4102,13 @@ export class OpenBotToolRouter {
       }
       const accountFor = (ownProvider: AgentProvider) => requestedAccount(target, ownProvider, providerAccountId);
       const statuses = this.#hooks.providerStatuses();
+      const endpoints = this.#hooks.customEndpoints();
       const runtime = requestedRuntime(
         target,
         runtimeRequest,
         requestModels(target, { provider, model, providerAccountId }, this.#hooks),
         statuses,
+        endpoints,
       );
       requireRunnableChange(target, runtime, statuses);
       const ownProvider = runtime.provider ?? target.provider;
@@ -4133,6 +4138,7 @@ export class OpenBotToolRouter {
               own,
               statuses,
               target.backupModels,
+              endpoints,
             );
       const image =
         avatarPath === undefined

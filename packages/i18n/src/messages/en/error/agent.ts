@@ -75,6 +75,12 @@ export const messages = defineMessages("error.agent", {
     'The selected agent model "{model}" is unavailable: {provider} does not list it. Use one of these values that {provider} lists for this model: {models}.',
   "error.agent.modelProviderMismatch": "The selected model does not belong to that provider.",
   "error.agent.modelNotListed": 'Model "{model}" is not available. Available models: {models}.',
+  "error.agent.modelEndpointLoading": 'Model "{model}" is not available yet. {reason} Then try again.',
+  "error.agent.endpointLoading": "{runner} reads the last change of this endpoint after its current task stops.",
+  "error.agent.endpointWaitsForAgents":
+    "{runner} still has background work (a background command or subagent) in the chats of {agents}. {runner} reads the last change of this endpoint when that work stops, up to 30 minutes after it goes quiet. A restart of {runner} in {settings} reads it now and stops that work.",
+  "error.agent.endpointWaitsForWork":
+    "{runner} still has background work (a background command or subagent) in its chats. {runner} reads the last change of this endpoint when that work stops, up to 30 minutes after it goes quiet. A restart of {runner} in {settings} reads it now and stops that work.",
   "error.agent.providerNotListed":
     "No {provider} model is available now. Call list_models to see the available models.",
   "error.agent.providerNotReady": "{provider} cannot run now: {reason} The user fixes it in {settings}.",

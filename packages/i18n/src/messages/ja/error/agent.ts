@@ -80,6 +80,14 @@ export const messages = {
     "選択したエージェントのモデル「{model}」を使用できません: {provider} のモデル一覧にありません。{provider} がこのモデルに用意している値を使ってください: {models}",
   "error.agent.modelProviderMismatch": "選択したモデルはそのプロバイダーのものではありません。",
   "error.agent.modelNotListed": "モデル「{model}」は使用できません。使用できるモデル: {models}。",
+  "error.agent.modelEndpointLoading":
+    "モデル「{model}」はまだ使用できません。{reason} その後でもう一度試してください。",
+  "error.agent.endpointLoading":
+    "{runner} は現在のタスクが終わったときに、このエンドポイントの最新の変更を読み込みます。",
+  "error.agent.endpointWaitsForAgents":
+    "{runner} には {agents} のチャットでまだバックグラウンドの作業（バックグラウンドのコマンドまたはサブエージェント）があります。{runner} はその作業が終わったとき、作業が止まってから最大 30 分以内に、このエンドポイントの最新の変更を読み込みます。{settings} で {runner} を再起動すると、すぐに読み込み、その作業を止めます。",
+  "error.agent.endpointWaitsForWork":
+    "{runner} には自分のチャットでまだバックグラウンドの作業（バックグラウンドのコマンドまたはサブエージェント）があります。{runner} はその作業が終わったとき、作業が止まってから最大 30 分以内に、このエンドポイントの最新の変更を読み込みます。{settings} で {runner} を再起動すると、すぐに読み込み、その作業を止めます。",
   "error.agent.providerNotListed":
     "現在 {provider} のモデルを使用できません。list_models を呼び出して、使用できるモデルを確認してください。",
   "error.agent.providerNotReady": "{provider} は現在実行できません: {reason} ユーザーが {settings} で解決します。",

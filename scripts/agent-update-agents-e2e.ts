@@ -7,6 +7,7 @@ import type { AgentModelOption, UpdateAgentInput } from "@openbot/contracts/ipc"
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
+import type { ListedCustomEndpoint } from "../src/backend/agent/model-tools";
 import { profileAgentToolErrorMessage } from "../src/backend/agent/profile-tools";
 import { openBotToolFailure } from "../src/backend/agent/routine-tools";
 import { ToolOperationFailed } from "../src/backend/agent/tool-operation";
@@ -18,6 +19,7 @@ import { OpenBotDatabase } from "../src/backend/openbot-database";
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build", "agent-update-agents-e2e");
 const NEW_MODEL = "gpt-e2e-new";
+const ENDPOINT_MODEL = "nvidia/moonshotai/kimi-k3.1-pro";
 
 interface Step {
   name: string;
@@ -45,6 +47,7 @@ const database = new OpenBotDatabase(join(root, "state"));
 const store = new AgentStore(join(root, "state"), join(root, "home"), database);
 const busyAgentIds = new Set<string>();
 const writes: UpdateAgentInput[] = [];
+let customEndpoints: ListedCustomEndpoint[] = [];
 
 try {
   await runCauseEffect(store.initialize());
@@ -79,6 +82,7 @@ try {
     agentModels: () => models,
     providerAccounts: () => undefined,
     providerStatuses: () => [],
+    customEndpoints: () => customEndpoints,
     updateAgent: (input: UpdateAgentInput, initiatingAgentId: string) =>
       busyAgentIds.has(input.agentId) && input.model !== undefined
         ? Effect.fail(new ToolOperationFailed({ cause: new Error(sourceText("error.agent.waitBeforeProviderChange")) }))
@@ -202,6 +206,42 @@ try {
     assert.equal(writes.length, before);
     return value;
   });
+
+  await step(
+    "A model of a custom provider that OpenCode has not loaded yet is refused with the wait (#28299)",
+    async () => {
+      const before = writes.length;
+      const endpoint: ListedCustomEndpoint = {
+        id: "nvidia",
+        name: "NVIDIA",
+        provider: "opencode",
+        loading: true,
+        modelIds: [ENDPOINT_MODEL],
+      };
+      customEndpoints = [endpoint];
+      const loading = await call({ agentIds: [writer.id], model: ENDPOINT_MODEL });
+      customEndpoints = [{ ...endpoint, waitsForAgents: [reviewer.name] }];
+      const held = await call({ agentIds: [writer.id], model: ENDPOINT_MODEL });
+      customEndpoints = [{ ...endpoint, loading: false }];
+      const loaded = await call({ agentIds: [writer.id], model: ENDPOINT_MODEL });
+      customEndpoints = [];
+      assert.equal(loading.success, false);
+      assert.equal(
+        loading.value.error,
+        sourceText("error.agent.modelEndpointLoading", {
+          model: ENDPOINT_MODEL,
+          reason: sourceText("error.agent.endpointLoading", { runner: "OpenCode" }),
+        }),
+      );
+      assert.equal(held.success, false);
+      assert.match(String(held.value.error), new RegExp(`in the chats of ${reviewer.name}\\.`));
+      assert.match(String(held.value.error), /up to 30 minutes/);
+      assert.equal(loaded.success, false);
+      assert.match(String(loaded.value.error), /is not available\. Available models: /);
+      assert.equal(writes.length, before);
+      return { loading: loading.value.error, held: held.value.error, loaded: loaded.value.error };
+    },
+  );
 
   await step("A call with no agents, a repeated id, no setting or an unknown field is refused", async () => {
     const refusals = {

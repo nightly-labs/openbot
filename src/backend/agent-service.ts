@@ -185,6 +185,7 @@ import {
   type SkillLearningMode,
   sameAgentBrowserProfile,
   sameAgentModelChoice,
+  savedCustomModelId,
   TURN_RETRY_MODEL_LIMIT,
   type TurnRetryOffer,
   WORKFLOW_CATALOG_PROVIDERS,
@@ -2546,6 +2547,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
               name: endpoint.name,
               provider,
               loading: this.#endpoints.waits(provider, endpoint.id),
+              modelIds: endpoint.models.map((model) => savedCustomModelId(endpoint.id, provider, model.id)),
               ...(waitFor
                 ? { waitsForAgents: waitFor.flatMap((agentId) => this.#store.get(agentId)?.name ?? []) }
                 : {}),
