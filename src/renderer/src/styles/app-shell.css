@@ -1655,6 +1655,7 @@ textarea {
   flex-direction: column;
   overflow-x: hidden;
   overflow-y: auto;
+  margin-inline-end: 8px;
   padding: 4px 4px 0;
   scrollbar-color: color-mix(in srgb, var(--openbot-text-primary) 24%, transparent) transparent;
   scrollbar-width: thin;
@@ -3260,6 +3261,7 @@ textarea {
 .sidebar-compact .agent-list {
   --agent-list-fade-size: 32px;
 
+  margin-inline-end: 0;
   padding-inline: 12px;
   scrollbar-width: none;
 }
