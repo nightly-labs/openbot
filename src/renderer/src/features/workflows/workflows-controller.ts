@@ -2,6 +2,7 @@ import {
   type AgentAccessLevels,
   applyWorkflowFolderAction,
   graphAgentIds,
+  isWorkflowBuilderAgentId,
   type StoredFileRow,
   WORKFLOW_AUTO_VERSION_INTERVAL_MS,
   type WorkflowDetail,
@@ -430,7 +431,7 @@ export function createWorkflowsController(
       github,
     };
     if (newer && idle && agentId !== undefined && shown) {
-      playBuild(workflowId, agentId, shown.graph);
+      if (!isWorkflowBuilderAgentId(agentId)) playBuild(workflowId, agentId, shown.graph);
       show(value);
       reset(next);
       return next;

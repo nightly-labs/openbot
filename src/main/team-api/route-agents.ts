@@ -14,6 +14,7 @@ import {
   parseSaveAgentProfile,
   type SidebarLayoutAction,
   WORKFLOWS_USAGE_ID,
+  withoutWorkflowBuilder,
 } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import {
@@ -248,7 +249,7 @@ export async function routeAgents(
     });
   }
   if (method === "GET" && url.pathname === TEAM_API_ROUTES.agents.all) {
-    return json(200, agents.listAgents());
+    return json(200, withoutWorkflowBuilder(agents.listAgents()));
   }
   if (method === "GET" && url.pathname === TEAM_API_ROUTES.agents.conversationReads) {
     return json(200, visibleConversationReads(agents, member.id, capabilities, hiddenAgentIds));

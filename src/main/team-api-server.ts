@@ -24,11 +24,14 @@ import {
   type DuplicateAgentResult,
   isAgentEvent,
   isTeamRealtimeEvent,
+  isWorkflowBuilderAgentId,
   type SidebarLayoutSnapshot,
   type TeamMemberSummary,
   type TeamPresenceSnapshot,
   type TeamRealtimeEvent,
   type VoiceLiveEvent,
+  WORKFLOW_BUILDER_AGENT_ID,
+  withoutWorkflowBuilder,
 } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
@@ -447,6 +450,7 @@ import { VOICE_TRANSCRIPTION_CAPABILITY } from "@openbot/contracts/team-protocol
 import { WATCH_RELAY_TEAM_CAPABILITY } from "@openbot/contracts/team-protocol/watch-relay-v1";
 import { WHATSAPP_AGENT_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-agent-connector-v1";
 import { WHATSAPP_READ_ONLY_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-read-only-v1";
+import { WORKFLOW_BUILDER_CAPABILITY } from "@openbot/contracts/team-protocol/workflow-builder-v1";
 import {
   WORKFLOW_PRESENCE_CAPABILITY,
   type WorkflowSpotEvent,
@@ -677,6 +681,7 @@ import { routeWhatsAppEveryMessage } from "./team-api/route-whatsapp-every-messa
 import { routeWhatsAppReadOnly } from "./team-api/route-whatsapp-read-only";
 import { routeWhatsAppStatusReactions } from "./team-api/route-whatsapp-status-reactions";
 import { routeWhatsAppWorkingMessage } from "./team-api/route-whatsapp-working-message";
+import { routeWorkflowBuilder } from "./team-api/route-workflow-builder";
 import { routeWorkflowFolders } from "./team-api/route-workflow-folders";
 import { routeWorkflows } from "./team-api/route-workflows";
 import { routeWorkspaceDirectory } from "./team-api/route-workspace-directory";
@@ -900,6 +905,7 @@ export class TeamApiServer {
         new Set([
           ...this.hiddenAgentIds(TEAM_PROTOCOL_V10, new Set(TEAM_CURRENT_CAPABILITIES), member),
           ...hostHidden(),
+          WORKFLOW_BUILDER_AGENT_ID,
         ]),
       channelHiddenAgentIds: (member) =>
         this.hiddenAgentIds(TEAM_PROTOCOL_V10, new Set(TEAM_CURRENT_CAPABILITIES), member),
@@ -1863,6 +1869,7 @@ export class TeamApiServer {
       if ((await routeRoutineFlows(context, this.#options.routineFlows, this.#options.agents, hidden)) === "handled")
         return;
       if ((await routeWorkflows(context, this.#options.workflows, this.#options.agents, hidden)) === "handled") return;
+      if ((await routeWorkflowBuilder(context, this.#options.workflowBuilder)) === "handled") return;
       if (
         (await routeWorkflowFolders(
           context,
@@ -2597,14 +2604,14 @@ export class TeamApiServer {
     const member = this.#connectionMember(connection);
     const hidden = this.hiddenAgentIds(eventProtocol(connection.capabilities), connection.capabilities, member);
     if (client.readyState !== webSockets.WebSocket.OPEN) return;
-    const colors = visibleAgentColors(agentColorsOf(this.#options.agents.listAgents()), hidden);
+    const colors = visibleAgentColors(agentColorsOf(withoutWorkflowBuilder(this.#options.agents.listAgents())), hidden);
     client.send(JSON.stringify({ type: "agent-colors-changed", ...colors }));
   }
 
   #broadcastAgentColors(): void {
     this.#broadcastAgentEventToClients({
       type: "agent-colors-changed",
-      ...agentColorsOf(this.#options.agents.listAgents()),
+      ...agentColorsOf(withoutWorkflowBuilder(this.#options.agents.listAgents())),
     });
   }
 
@@ -2612,14 +2619,14 @@ export class TeamApiServer {
     const member = this.#connectionMember(connection);
     const hidden = this.hiddenAgentIds(eventProtocol(connection.capabilities), connection.capabilities, member);
     if (client.readyState !== webSockets.WebSocket.OPEN) return;
-    const voices = visibleAgentVoices(agentVoicesOf(this.#options.agents.listAgents()), hidden);
+    const voices = visibleAgentVoices(agentVoicesOf(withoutWorkflowBuilder(this.#options.agents.listAgents())), hidden);
     client.send(JSON.stringify({ type: "agent-voices-changed", ...voices }));
   }
 
   #broadcastAgentVoices(): void {
     this.#broadcastAgentEventToClients({
       type: "agent-voices-changed",
-      ...agentVoicesOf(this.#options.agents.listAgents()),
+      ...agentVoicesOf(withoutWorkflowBuilder(this.#options.agents.listAgents())),
     });
   }
 
@@ -3366,8 +3373,10 @@ export class TeamApiServer {
   agentLevel(member: AccessMember | string, agentId: string): AgentAccessLevel {
     const access = this.#options.agentAccess;
     const serverId = this.#options.store.getIdentity()?.serverId;
+    const resolved = this.#accessMember(member);
+    if (isWorkflowBuilderAgentId(agentId) && !canAdministerServer(resolved.role)) return "none";
     if (!access || !serverId) return "manage";
-    return agentAccessLevel(access.levels(serverId), this.#accessMember(member), agentId);
+    return agentAccessLevel(access.levels(serverId), resolved, agentId);
   }
 
   #memberDashboardCards(
@@ -3390,9 +3399,11 @@ export class TeamApiServer {
   ): Set<string> {
     const blocked = new Set<string>();
     const resolved = this.#accessMember(member);
+    if (canAdministerServer(resolved.role)) return blocked;
+    blocked.add(WORKFLOW_BUILDER_AGENT_ID);
     const access = this.#options.agentAccess;
     const serverId = this.#options.store.getIdentity()?.serverId;
-    if (!access || !serverId || canAdministerServer(resolved.role)) return blocked;
+    if (!access || !serverId) return blocked;
     const levels = access.levels(serverId);
     for (const agent of agents) if (agentAccessLevel(levels, resolved, agent.id) === "none") blocked.add(agent.id);
     return blocked;
@@ -3543,7 +3554,10 @@ export class TeamApiServer {
     if (!this.#options.agentAccess || !serverId) return;
     const revision = this.#options.agentAccess.get(serverId).revision;
     this.#broadcastAgentEventToClients({ type: "agent-access-changed", revision });
-    this.#broadcastAgentEventToClients({ type: "agents-changed", agents: this.#options.agents.listAgents() });
+    this.#broadcastAgentEventToClients({
+      type: "agents-changed",
+      agents: withoutWorkflowBuilder(this.#options.agents.listAgents()),
+    });
     this.#workflowPresence.recheck();
     for (const [client, connection] of this.#eventClients)
       if (connection.capabilities.has("agent-runtime-snapshots")) this.#sendRuntimeSnapshot(client, connection, false);
@@ -3876,6 +3890,8 @@ export class TeamApiServer {
         if (capability === WORKFLOWS_MEDIA_SERVICE_ACCOUNT_CAPABILITY) return this.#options.workflows !== undefined;
         if (capability === WORKFLOWS_STEP_SETTINGS_CAPABILITY) return this.#options.workflows !== undefined;
         if (capability === WORKFLOWS_PAUSE_CAPABILITY) return this.#options.workflows !== undefined;
+        if (capability === WORKFLOW_BUILDER_CAPABILITY)
+          return this.#options.workflows !== undefined && this.#options.workflowBuilder !== undefined;
         if (capability === WORKFLOWS_PORTABLE_CAPABILITY) return this.#options.workflows?.files !== undefined;
         if (capability === WORKFLOWS_CHANNELS_CAPABILITY) return this.#options.workflows !== undefined;
         if (capability === WORKFLOWS_AGENT_FILES_CAPABILITY) return this.#options.workflows !== undefined;
