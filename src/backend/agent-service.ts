@@ -2291,7 +2291,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         redactMcp: (text) => this.#mcp.redact(text),
         modelTextMask: () => this.#mcp.modelTextMask(),
         ...(options.finishCheck === true
-          ? { checkFinish: (agentId: string, input: FinishCheckInput) => this.#checkFinish(agentId, input) }
+          ? {
+              checkFinish: (agentId: string, input: FinishCheckInput) => this.#checkFinish(agentId, input),
+              requestTimezone: (deliveryId: string) => this.#routines.deliveryTimezone(deliveryId),
+            }
           : {}),
         awaitsChannelResult: (agentId, taskId) => this.#channelRequestReturns.awaitsResult(agentId, taskId),
         emitToolUsage: (usage) => this.emit("toolUsage", usage),
