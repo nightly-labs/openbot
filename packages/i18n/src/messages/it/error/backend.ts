@@ -326,6 +326,14 @@ export const messages = {
   "error.backend.googleMcpDailyLimit":
     "{service} ha raggiunto il limite giornaliero di OpenBot per questo account Google. Funzionerà di nuovo domani.",
   "error.backend.googleMcpLimited": "Google ha limitato l'uso di {service} per ora. Riprova più tardi.",
+  "error.backend.googleAppsLimitReached":
+    "{service} si è fermato: questo server ha usato il suo limite mensile di crediti per le app Google. Un proprietario o un amministratore può cambiare il limite in Impostazioni server > App Google.",
+  "error.backend.googleAppsNoCredits":
+    "{service} si è fermato: questo server non ha crediti sufficienti per altre chiamate alle app Google. Un proprietario o un amministratore può acquistare crediti in Impostazioni server > App Google.",
+  "error.backend.googleAppsCreditsUnavailable":
+    "OpenBot non riesce a ottenere crediti per le chiamate a {service} ora. Riprova più tardi.",
+  "error.backend.googleAppsMonthlyLimit":
+    "Questo server non ha più chiamate pagate alle app Google questo mese. Aggiungi crediti, poi riprova.",
   "error.backend.mcpSignInAppRefused":
     "Il server di accesso non ha accettato l'app di accesso di questo server. Controlla l'ID client e il secret del client dell'app di accesso, poi accedi di nuovo.",
   "error.backend.mcpSignInAppSecretMissing":

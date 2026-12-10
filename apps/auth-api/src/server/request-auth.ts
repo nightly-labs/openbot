@@ -48,6 +48,7 @@ import {
 } from "./feedback-daily-counts";
 import { feedbackOwner } from "./feedback-owner";
 import { GitHubInstallationTokens, GitHubInstallationTokensError } from "./github-installation-tokens";
+import { type GoogleAppsCreditsRoute, GoogleAppsCreditsService } from "./google-apps-credits";
 import { createHostedBilling } from "./hosted-billing";
 import { type HostedServerService, HostedServerServiceError } from "./hosted-server-service";
 import { HostedSiteInputError } from "./hosted-site-contract";
@@ -278,6 +279,20 @@ export function requestCreditMedia(): CreditMediaService {
     analytics: accountAnalytics(bindings),
     replicaOwnerReads: tokenOwnerReadsOn(bindings),
   });
+}
+
+export function requestGoogleAppsCredits(): GoogleAppsCreditsRoute {
+  const bindings = requireWorkerBindings(env);
+  const plane = requestRemoteControlPlane();
+  return {
+    authenticateHost: (hostId, machineToken) => plane.authenticateHost(hostId, machineToken),
+    credits: new GoogleAppsCreditsService({
+      database: bindings.DB,
+      billing: billingD1(bindings),
+      now: () => Date.now(),
+      receipt: (input) => plane.issueGoogleAppsReceipt(input),
+    }),
+  };
 }
 
 export const requestCreditMediaPayer = Effect.fn("CreditMedia.requestPayer")(function* (request: Request) {

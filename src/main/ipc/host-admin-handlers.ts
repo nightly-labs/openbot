@@ -1,3 +1,4 @@
+import { type GoogleAppsLimitUpdate, parseGoogleAppsLimitUpdate } from "@openbot/contracts/google-apps-usage";
 import {
   type AgentAccessChange,
   type AgentAccessSnapshot,
@@ -95,6 +96,11 @@ import {
   CONTEXT_COMPACTION_SIZES_ROUTES,
 } from "@openbot/contracts/team-protocol/context-compaction-sizes-v1";
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
+import {
+  decodeGoogleAppsUsageResponse,
+  GOOGLE_APPS_USAGE_CAPABILITY,
+  GOOGLE_APPS_USAGE_ROUTES,
+} from "@openbot/contracts/team-protocol/google-apps-usage-v1";
 import { HOST_ADMIN_CAPABILITY, HOST_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/host-admin-v1";
 import {
   HOST_AGENT_LIMIT_CAPABILITY,
@@ -179,6 +185,7 @@ import type { BrowsingMemoryPreferenceStore } from "../browsing-memory-preferenc
 import type { CacheExpiryCompactionControl } from "../cache-expiry-compaction-preference-store";
 import type { ClaudeUserSetupControl } from "../claude-user-setup-preference-store";
 import type { ContextCompactionSizesControl } from "../context-compaction-sizes-preference-store";
+import type { GoogleAppsUsageControl } from "../google-apps-allowance";
 import type { HostAgentLimitSetting } from "../host-agent-limit-preference-store";
 import type { HostService } from "../host-service";
 import type { HostSignalHomeService } from "../host-signal-home";
@@ -246,6 +253,7 @@ interface HostAdminIpcDependencies {
   claudeUserSetup: ClaudeUserSetupControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
   mediaApprovalCredits: MediaApprovalCreditsControl;
+  googleAppsUsage: GoogleAppsUsageControl;
   contextCompactionSizes: Pick<ContextCompactionSizesControl, "get" | "set">;
   providerEnvironment: Pick<ProviderEnvironmentControl, "get" | "set">;
   modelVisibility: Pick<ModelVisibility, "settings" | "set">;
@@ -280,6 +288,7 @@ export function hostAdminIpcHandlers({
   claudeUserSetup,
   cacheExpiryCompaction,
   mediaApprovalCredits,
+  googleAppsUsage,
   contextCompactionSizes,
   providerEnvironment,
   modelVisibility,
@@ -411,6 +420,13 @@ export function hostAdminIpcHandlers({
       throw new Error(sourceText("error.team.mediaApprovalCreditsUnsupported"));
     return runCauseEffect(
       remoteServers.request(serverId, route, decodeMediaApprovalCreditsResponse, { method: "POST", body }),
+    );
+  }
+  function remoteGoogleAppsUsage(serverId: string, route: string, body: Partial<GoogleAppsLimitUpdate>) {
+    if (!remoteServers.supportsCapability(serverId, GOOGLE_APPS_USAGE_CAPABILITY))
+      throw new Error(sourceText("error.team.googleAppsUsageUnsupported"));
+    return runCauseEffect(
+      remoteServers.request(serverId, route, decodeGoogleAppsUsageResponse, { method: "POST", body }),
     );
   }
   async function remoteClaudeCompactionSize(
@@ -754,6 +770,14 @@ export function hostAdminIpcHandlers({
         remote: (update, serverId) =>
           remoteMediaApprovalCredits(serverId, MEDIA_APPROVAL_CREDITS_ROUTES.update, update),
       }),
+      getGoogleAppsUsage: scopedQueryHandler({
+        local: () => googleAppsUsage.usage(),
+        remote: (serverId) => remoteGoogleAppsUsage(serverId, GOOGLE_APPS_USAGE_ROUTES.usage, {}),
+      }),
+      setGoogleAppsLimit: scopedHandler(parseGoogleAppsLimit, {
+        local: (update) => runCauseEffect(googleAppsUsage.setLimit(update)),
+        remote: (update, serverId) => remoteGoogleAppsUsage(serverId, GOOGLE_APPS_USAGE_ROUTES.limit, update),
+      }),
       getContextCompactionSizes: scopedQueryHandler({
         local: () => contextCompactionSizes.get(),
         remote: (serverId) => remoteContextCompactionSizes(serverId, null),
@@ -847,6 +871,12 @@ function parseCacheExpiryCompaction(value: unknown): boolean {
 function parseMediaApprovalCredits(value: unknown): MediaApprovalCreditsUpdate {
   const update = parseMediaApprovalCreditsUpdate(value);
   if (!update) throw new Error("Invalid media approval credits.");
+  return update;
+}
+
+function parseGoogleAppsLimit(value: unknown): GoogleAppsLimitUpdate {
+  const update = parseGoogleAppsLimitUpdate(value);
+  if (!update) throw new Error("Invalid Google apps limit.");
   return update;
 }
 

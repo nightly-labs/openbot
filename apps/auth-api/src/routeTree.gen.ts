@@ -153,6 +153,7 @@ import { Route as V1FeedbackSimilarRouteImport } from './routes/v1/feedback/simi
 import { Route as V1FeedbackWithdrawRouteImport } from './routes/v1/feedback/withdraw'
 import { Route as V1GithubInstallationTokensRouteImport } from './routes/v1/github/installation-tokens'
 import { Route as V1GithubPublicRepositoriesRouteImport } from './routes/v1/github/public-repositories'
+import { Route as V1GoogleAppsCreditsRouteImport } from './routes/v1/google-apps/credits'
 import { Route as V1MeActivityRouteImport } from './routes/v1/me/activity'
 import { Route as V1MeAnalyticsRouteImport } from './routes/v1/me/analytics'
 import { Route as V1MeAvatarRouteImport } from './routes/v1/me/avatar'
@@ -1053,6 +1054,11 @@ const V1GithubPublicRepositoriesRoute =
     path: '/v1/github/public-repositories',
     getParentRoute: () => rootRouteImport,
   } as any)
+const V1GoogleAppsCreditsRoute = V1GoogleAppsCreditsRouteImport.update({
+  id: '/v1/google-apps/credits',
+  path: '/v1/google-apps/credits',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const V1MeActivityRoute = V1MeActivityRouteImport.update({
   id: '/activity',
   path: '/activity',
@@ -2158,6 +2164,7 @@ export interface FileRoutesByFullPath {
   '/v1/feedback/withdraw': typeof V1FeedbackWithdrawRoute
   '/v1/github/installation-tokens': typeof V1GithubInstallationTokensRoute
   '/v1/github/public-repositories': typeof V1GithubPublicRepositoriesRoute
+  '/v1/google-apps/credits': typeof V1GoogleAppsCreditsRoute
   '/v1/me/activity': typeof V1MeActivityRoute
   '/v1/me/analytics': typeof V1MeAnalyticsRoute
   '/v1/me/avatar': typeof V1MeAvatarRoute
@@ -2476,6 +2483,7 @@ export interface FileRoutesByTo {
   '/v1/feedback/withdraw': typeof V1FeedbackWithdrawRoute
   '/v1/github/installation-tokens': typeof V1GithubInstallationTokensRoute
   '/v1/github/public-repositories': typeof V1GithubPublicRepositoriesRoute
+  '/v1/google-apps/credits': typeof V1GoogleAppsCreditsRoute
   '/v1/me/activity': typeof V1MeActivityRoute
   '/v1/me/analytics': typeof V1MeAnalyticsRoute
   '/v1/me/avatar': typeof V1MeAvatarRoute
@@ -2799,6 +2807,7 @@ export interface FileRoutesById {
   '/v1/feedback/withdraw': typeof V1FeedbackWithdrawRoute
   '/v1/github/installation-tokens': typeof V1GithubInstallationTokensRoute
   '/v1/github/public-repositories': typeof V1GithubPublicRepositoriesRoute
+  '/v1/google-apps/credits': typeof V1GoogleAppsCreditsRoute
   '/v1/me/activity': typeof V1MeActivityRoute
   '/v1/me/analytics': typeof V1MeAnalyticsRoute
   '/v1/me/avatar': typeof V1MeAvatarRoute
@@ -3119,6 +3128,7 @@ export interface FileRouteTypes {
     | '/v1/feedback/withdraw'
     | '/v1/github/installation-tokens'
     | '/v1/github/public-repositories'
+    | '/v1/google-apps/credits'
     | '/v1/me/activity'
     | '/v1/me/analytics'
     | '/v1/me/avatar'
@@ -3437,6 +3447,7 @@ export interface FileRouteTypes {
     | '/v1/feedback/withdraw'
     | '/v1/github/installation-tokens'
     | '/v1/github/public-repositories'
+    | '/v1/google-apps/credits'
     | '/v1/me/activity'
     | '/v1/me/analytics'
     | '/v1/me/avatar'
@@ -3759,6 +3770,7 @@ export interface FileRouteTypes {
     | '/v1/feedback/withdraw'
     | '/v1/github/installation-tokens'
     | '/v1/github/public-repositories'
+    | '/v1/google-apps/credits'
     | '/v1/me/activity'
     | '/v1/me/analytics'
     | '/v1/me/avatar'
@@ -4016,6 +4028,7 @@ export interface RootRouteChildren {
   V1ExtensionSignInStartRoute: typeof V1ExtensionSignInStartRoute
   V1GithubInstallationTokensRoute: typeof V1GithubInstallationTokensRoute
   V1GithubPublicRepositoriesRoute: typeof V1GithubPublicRepositoriesRoute
+  V1GoogleAppsCreditsRoute: typeof V1GoogleAppsCreditsRoute
   V1MediaBalanceRoute: typeof V1MediaBalanceRoute
   V1MediaModelsRoute: typeof V1MediaModelsRoute
   V1MobileAuthDevicesRoute: typeof V1MobileAuthDevicesRouteWithChildren
@@ -5164,6 +5177,13 @@ declare module '@tanstack/solid-router' {
       path: '/v1/github/public-repositories'
       fullPath: '/v1/github/public-repositories'
       preLoaderRoute: typeof V1GithubPublicRepositoriesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/v1/google-apps/credits': {
+      id: '/v1/google-apps/credits'
+      path: '/v1/google-apps/credits'
+      fullPath: '/v1/google-apps/credits'
+      preLoaderRoute: typeof V1GoogleAppsCreditsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/v1/me/activity': {
@@ -6830,6 +6850,7 @@ const rootRouteChildren: RootRouteChildren = {
   V1ExtensionSignInStartRoute: V1ExtensionSignInStartRoute,
   V1GithubInstallationTokensRoute: V1GithubInstallationTokensRoute,
   V1GithubPublicRepositoriesRoute: V1GithubPublicRepositoriesRoute,
+  V1GoogleAppsCreditsRoute: V1GoogleAppsCreditsRoute,
   V1MediaBalanceRoute: V1MediaBalanceRoute,
   V1MediaModelsRoute: V1MediaModelsRoute,
   V1MobileAuthDevicesRoute: V1MobileAuthDevicesRouteWithChildren,
