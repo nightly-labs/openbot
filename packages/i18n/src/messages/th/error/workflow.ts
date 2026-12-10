@@ -14,6 +14,7 @@ export const messages = {
   "error.workflow.newerSteps": "เวิร์กโฟลว์นี้มีขั้นตอนจาก OpenBot เวอร์ชันที่ใหม่กว่า อัปเดต OpenBot เพื่อแก้ไข",
   "error.workflow.nodeUnsupported": "OpenBot เวอร์ชันนี้ยังไม่สามารถรันขั้นตอนรูปภาพ ไฟล์ และข้อความได้",
   "error.workflow.approvalAlone": "ไม่สามารถรันขั้นตอนการอนุมัติเพียงลำพังได้ รันเวิร์กโฟลว์ หรือรันจากขั้นตอนนี้",
+  "error.workflow.afterApproval": "ขั้นตอนก่อนหน้านี้ต้องได้รับการอนุมัติจากบุคคล รันเวิร์กโฟลว์ หรือรันจากขั้นตอนนี้ เพื่อขอการอนุมัติอีกครั้ง",
   "error.workflow.interrupted": "OpenBot หยุดทำงานระหว่างที่ขั้นตอนนี้กำลังรัน รันอีกครั้ง",
   "error.workflow.agentMissing": "เลือกเอเจนต์สำหรับขั้นตอนนี้",
   "error.workflow.handoffFailed": "OpenBot ไม่สามารถส่งขั้นตอนนี้ไปยังเอเจนต์ได้",

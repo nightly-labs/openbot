@@ -85,6 +85,16 @@ export function runScope(
   return { nodes, reused: new Set(graphOrder(graph.nodes, forward, reused)) };
 }
 
+export function withoutApprovedAnswers(
+  graph: WorkflowGraph,
+  answered: ReadonlyMap<string, StoredWorkflowStep>,
+): Map<string, StoredWorkflowStep> {
+  const loops = workflowLoopEdges(graph.nodes, graph.edges);
+  const next = outgoing(graph.edges.filter((edge) => !loops.has(edge.id)));
+  const approved = new Set(graph.nodes.flatMap((node) => (node.kind === "approval" ? [...reach(node.id, next)] : [])));
+  return new Map([...answered].filter(([id]) => !approved.has(id)));
+}
+
 export type AnswerBasis =
   | { kind: "run"; graph: WorkflowGraph }
   | { kind: "retry"; graph: WorkflowGraph }

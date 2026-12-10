@@ -233,12 +233,15 @@ try {
 
   const from = (await runCauseEffect(workflows.startRun({ workflowId, requestId: "loop-2", fromNodeId: "check" }))).run;
   step = await waiting(workflows, from.id);
-  const reused = (await runCauseEffect(workflows.run(from.id))).steps.find((each) => each.nodeId === "review");
+  const reused = (await runCauseEffect(workflows.run(from.id))).steps.find((each) => each.nodeId === "prompt");
   check(
-    "a run from a node in the loop starts at that node with the earlier answer before it",
-    step.nodeId === "check" && step.attempt === 1 && reused?.status === "done" && reused.attempt === 1,
+    "a run from a node in the loop asks again at the approval before it, with the earlier answer before that",
+    step.nodeId === "review" && step.attempt === 1 && reused?.status === "done" && inputOf(step) === "Draft",
     { step, reused },
   );
+  await runCauseEffect(workflows.decide({ stepId: step.id, approved: true }));
+  step = await waiting(workflows, from.id);
+  check("then it goes on to the node it starts from", step.nodeId === "check" && step.attempt === 1, step);
   const checked = step;
   await runCauseEffect(workflows.decide({ stepId: checked.id, approved: true }));
   step = await waiting(workflows, from.id);
@@ -284,26 +287,34 @@ try {
     { order, step },
   );
   await runCauseEffect(workflows.stopRun(full.id));
-  const searched = (await runCauseEffect(workflows.run(full.id))).steps.find((each) => each.nodeId === "search");
 
   const resumed = (
     await runCauseEffect(
       workflows.startRun({ workflowId: researchId, requestId: "research-2", fromNodeId: "reviewer" }),
     )
   ).run;
+  const asked: string[] = [];
+  for (let index = 0; index < 2; index += 1) {
+    step = await waiting(workflows, resumed.id);
+    asked.push(step.nodeId);
+    await runCauseEffect(workflows.decide({ stepId: step.id, approved: true }));
+  }
   step = await waiting(workflows, resumed.id);
   const resumedSteps = (await runCauseEffect(workflows.run(resumed.id))).steps;
-  const reusedSearch = resumedSteps.find((each) => each.nodeId === "search");
+  const searched = resumedSteps.find((each) => each.nodeId === "search");
   check(
-    "a run from the reviewer inside the loop starts at the reviewer and reuses the last search answer",
-    step.nodeId === "reviewer" &&
-      reusedSearch?.status === "done" &&
-      reusedSearch.output === searched?.output &&
-      resumedSteps
-        .filter((each) => each.nodeId === "search" || each.nodeId === "fork")
-        .every((each) => each.status === "done") &&
-      (inputOf(step) ?? "").includes(searched?.output?.trim() ?? "missing"),
-    { step, input: inputOf(step), steps: resumedSteps.map((each) => `${each.nodeId}:${each.attempt}:${each.status}`) },
+    "a run from the reviewer inside the loop reuses the task answer and asks again at the approvals before the reviewer",
+    asked.join() === "fork,search" &&
+      step.nodeId === "reviewer" &&
+      resumedSteps.find((each) => each.nodeId === "task")?.status === "done" &&
+      searched?.status === "done" &&
+      (inputOf(step) ?? "").includes(searched.output?.trim() ?? "missing"),
+    {
+      asked,
+      step,
+      input: inputOf(step),
+      steps: resumedSteps.map((each) => `${each.nodeId}:${each.attempt}:${each.status}`),
+    },
   );
   await runCauseEffect(workflows.stopRun(resumed.id));
 

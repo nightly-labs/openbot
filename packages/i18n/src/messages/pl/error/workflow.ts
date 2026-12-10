@@ -17,6 +17,8 @@ export const messages = {
   "error.workflow.nodeUnsupported": "Ta wersja OpenBot nie może jeszcze uruchamiać kroków obrazu, pliku i wiadomości.",
   "error.workflow.approvalAlone":
     "Krok zatwierdzenia nie może działać sam. Uruchom przepływ pracy albo uruchom go od tego kroku.",
+  "error.workflow.afterApproval":
+    "Krok przed tym krokiem wymaga zatwierdzenia przez osobę. Uruchom przepływ pracy albo uruchom go od tego kroku, aby ponownie poprosić o zatwierdzenie.",
   "error.workflow.interrupted": "OpenBot zatrzymał się podczas tego kroku. Uruchom go ponownie.",
   "error.workflow.agentMissing": "Wybierz agenta dla tego kroku.",
   "error.workflow.handoffFailed": "OpenBot nie mógł wysłać tego kroku do jego agenta.",
