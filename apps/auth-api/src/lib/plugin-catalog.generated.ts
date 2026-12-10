@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "7ad56fa63c9850bac7797e6d5093d0538a3a06f6d1e77794214680af7934ff65",
+  catalogSha256: "9574e0438d89ab14bf6d37db46133f1f59d93823e28840e9bb05dcbfd1b07921",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1363,6 +1363,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "affeecb3a77e77f35484c18aa1f248c490e3064480251357574c3be811e31c45",
+    },
+    {
+      slug: "serpkin",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "c877dedcbdefdcf6228d6fd5fbf6730dc44de18b0651a4bec920b7912a4bbfb7",
     },
     {
       slug: "servicem8",
@@ -9787,6 +9793,44 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://seranking.com",
     privacyPolicyUrl: "https://seranking.com/legal/privacy-statement.html",
     termsUrl: "https://seranking.com/legal/terms-of-service.html",
+    skills: [],
+  },
+  serpkin: {
+    slug: "serpkin",
+    name: "Serpkin",
+    tagline: "Ranked SEO fixes for your site",
+    description:
+      "Serpkin lets agents find the SEO fixes worth making on your site and hand your coding agent one mission at a time, with the target pages, the source files to edit and ordered steps. Agents can explain why the pages above yours rank higher, compare Search Console clicks and rankings for two periods, and check a fix on your preview and live site after you deploy. Serpkin does not merge, deploy or publish anything. Each user signs in to their own Serpkin account through the browser.",
+    category: "research",
+    creatorName: "Serpkin",
+    iconUrl: "https://serpkin.com/assets/brand/serpkin-app-icon-dark-512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-next", text: "What should I fix next on my site?" },
+      { id: "prompt-week", text: "Summarize my SEO week." },
+      {
+        id: "prompt-search-console",
+        text: "Compare my Search Console clicks for the last 28 days with the 28 days before.",
+      },
+    ],
+    apps: [
+      {
+        id: "app-serpkin-mcp",
+        name: "Serpkin",
+        description:
+          "SEO missions, page comparisons, Search Console performance and fix checks, over Serpkin's MCP server with browser sign-in.",
+        iconUrl: "https://serpkin.com/assets/brand/serpkin-app-icon-dark-512.png",
+        server: {
+          name: "serpkin",
+          transport: "http",
+          url: "https://serpkin.com/api/mcp",
+          auth: [{ id: "serpkin-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://serpkin.com",
+    privacyPolicyUrl: "https://serpkin.com/legal/privacy",
+    termsUrl: "https://serpkin.com/legal/terms",
     skills: [],
   },
   servicem8: {
