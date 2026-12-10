@@ -316,6 +316,14 @@ export function isRequestBodyLimitDiagnostic(message: string): boolean {
   );
 }
 
+const REQUEST_OVER_TOKENS_PER_MINUTE =
+  /\brequest too large\b[^\n]{0,300}?\btokens per minute\b[^\n]{0,20}?:\s*limit (\d+), requested (\d+)\b/iu;
+
+export function requestOverTokensPerMinute(message: string): { limit: string; requested: string } | null {
+  const [, limit, requested] = REQUEST_OVER_TOKENS_PER_MINUTE.exec(message) ?? [];
+  return limit && requested ? { limit, requested } : null;
+}
+
 export function isCodexAccountSettingsFailure(message: string): boolean {
   return /\bfailed to (?:re)?load workspace requirements\b/iu.test(message);
 }
