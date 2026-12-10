@@ -692,9 +692,9 @@ export const messages = {
     "OpenBot מופעל מחדש לתוך עדכון שהורד כשהסוכנים אינם פעילים. חברים בשרתים שלך מנותקים לזמן קצר.",
   "settings.updates.idleRestart.title": "הפעלה מחדש של OpenBot",
   "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot מופעל מחדש כשאף סוכן אינו עובד. הרצות שגרה חדשות ממתינות עד אז.",
+    "OpenBot מופעל מחדש כשאף סוכן אינו עובד. השגרות ממשיכות לרוץ עד אז.",
   "settings.updates.idleRestart.updateDescription":
-    "OpenBot מתקין את {target} כשאף סוכן אינו עובד. הרצות שגרה חדשות ממתינות עד אז.",
+    "OpenBot מתקין את {target} כשאף סוכן אינו עובד. השגרות ממשיכות לרוץ עד אז.",
   "settings.updates.idleRestart.relaunch": "הפעלה מחדש במצב סרק",
   "settings.updates.idleRestart.update": "התקנה במצב סרק",
   "settings.updates.allowRemote.title": "אישור עדכונים מחברי שרת",
