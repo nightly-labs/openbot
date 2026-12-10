@@ -1066,9 +1066,32 @@ export function browserTakeoverResult(
 export const BROWSER_TAKEOVER_BLOCKS_TOOLS =
   "Browser tools are unavailable during user takeover. A browser card waits for the user in one of your chats. Tell the user in one short sentence to finish the browser step and select “I’m done” on that card, or “Cancel” to stop it. Do not call browser tools again until the user answers the card.";
 
-export function browserTakeoverWaitingResult(tool: string, tabId: string): DynamicToolResult {
+export type SavedLoginSkip =
+  | "unavailable"
+  | "not-connected"
+  | "field-kind"
+  | "no-password"
+  | "no-authenticator-key"
+  | "unreadable";
+
+const SAVED_LOGIN_SKIP_REASONS: Record<SavedLoginSkip, string> = {
+  unavailable:
+    "it is not a saved login that this agent can use on this site. The website on the login can be a different site, or the login is not available to this agent",
+  "not-connected": "no connected password manager or OpenBot Vault has saved logins that OpenBot can read now",
+  "field-kind": "the field target is not a password field",
+  "no-password": "the saved login has no password for this site",
+  "no-authenticator-key": "the saved login has no authenticator key for this site",
+  unreadable: "OpenBot could not read the password manager",
+};
+
+export function savedLoginWaitNote(loginId: string, skip: SavedLoginSkip): string {
+  return `OpenBot did not fill saved login ${loginId}: ${SAVED_LOGIN_SKIP_REASONS[skip]}. The card stays open, and the user can type the value in it or cancel it. Tell the user this reason one time, in one short sentence, with what to check in the OpenBot Vault or in their password manager. Do not change the request while the card is open.`;
+}
+
+export function browserTakeoverWaitingResult(tool: string, tabId: string, vaultSkipped?: string): DynamicToolResult {
   const value = {
     status: "waiting",
+    ...(vaultSkipped ? { vaultSkipped } : {}),
     next: `The user has not finished yet. The card stays open. Call ${tool} again now with tabId "${tabId}" to keep waiting for it; that call does not show a new card. Do not end your turn: the card closes when the turn ends.`,
   };
   return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
@@ -1082,9 +1105,10 @@ export function ownerCardWaitingResult(tool: string): DynamicToolResult {
   return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
 }
 
-export function browserTakeoverReleasedResult(tool: string, tabId: string): DynamicToolResult {
+export function browserTakeoverReleasedResult(tool: string, tabId: string, vaultSkipped?: string): DynamicToolResult {
   const value = {
     status: "waiting",
+    ...(vaultSkipped ? { vaultSkipped } : {}),
     next: `The user has not finished yet. The card stays open for the user, and the browser tools of this chat stay unavailable until the user finishes. When the user finishes or cancels, the result arrives as the user's next message. Do not call ${tool} again for tab "${tabId}" in this turn. Tell the user in one short sentence that the browser waits for them, and end your turn unless other work does not need the browser.`,
   };
   return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };

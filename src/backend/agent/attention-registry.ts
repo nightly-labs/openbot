@@ -142,6 +142,8 @@ import {
   promptQuestionsProblem,
   promptResolution,
   questionPromptText,
+  type SavedLoginSkip,
+  savedLoginWaitNote,
   uiBlockPromptResult,
   userMessagePromptResult,
   validPromptQuestions,
@@ -612,6 +614,7 @@ interface PendingBrowserTakeover {
   submitting?: boolean;
   vaultLoginId?: string;
   vaultSkipped?: string;
+  vaultWaitNote?: string;
   personCompleted?: true;
   memberCompleted?: true;
   personCancelled?: true;
@@ -625,6 +628,12 @@ interface PendingBrowserTakeover {
   detached?: true;
   released?: LateAnswerTarget;
   subagent?: true;
+}
+
+function takeVaultWaitNote(pending: PendingBrowserTakeover): string | undefined {
+  const note = pending.vaultWaitNote;
+  delete pending.vaultWaitNote;
+  return note;
 }
 
 function heldTakeoverKey(tabId: string, threadId: string): string {
@@ -1527,6 +1536,7 @@ export class AttentionRegistry {
     delete pending.secret;
     delete pending.vaultLoginId;
     delete pending.request.vaultSkip;
+    delete pending.vaultWaitNote;
     if (input.decision === "submit" && input.saveToVault && secret.request.method === "password")
       pending.vaultNotSaved = true;
     if (input.decision === "submit" && pending.request.secret)
@@ -1885,7 +1895,8 @@ export class AttentionRegistry {
     if (waiting) {
       const [waitingId, pending] = waiting;
       if (pending.released && pending.request.threadId === publicThreadId && pending.params.tool === params.tool) {
-        if (pending.params.turnId === turnId) return browserTakeoverReleasedResult(params.tool, tabId);
+        if (pending.params.turnId === turnId)
+          return browserTakeoverReleasedResult(params.tool, tabId, takeVaultWaitNote(pending));
         const call = takeoverCall();
         delete pending.released;
         pending.client = client;
@@ -2062,7 +2073,7 @@ export class AttentionRegistry {
     pending.resolve = () => undefined;
     this.#routines.markRunningForTurn(pending.request.turnId);
     this.#emitRuntimeSnapshot();
-    answerCall(browserTakeoverReleasedResult(pending.params.tool, pending.request.tabId));
+    answerCall(browserTakeoverReleasedResult(pending.params.tool, pending.request.tabId, takeVaultWaitNote(pending)));
   }
 
   #detachBrowserTakeover(requestId: RequestId, pending: PendingBrowserTakeover): void {
@@ -2077,7 +2088,7 @@ export class AttentionRegistry {
       held = true;
       this.#heldTakeoverResults.set(heldTakeoverKey(tabId, threadId), { tabId, threadId, turnId, result });
     };
-    answerCall(browserTakeoverWaitingResult(tool, tabId));
+    answerCall(browserTakeoverWaitingResult(tool, tabId, takeVaultWaitNote(pending)));
   }
 
   readonly listVaultItems = Effect.fn("AttentionRegistry.listVaultItems")(function* (
@@ -3137,7 +3148,15 @@ export class AttentionRegistry {
   ) {
     const vault = this.#passwordVault;
     const request = pending.secret?.request;
-    if (!vault?.connected() || !request || request.method === "otp") return false;
+    const namedLoginId = getString(pending.params.arguments, "loginId");
+    const waitNote = (skip: SavedLoginSkip) => {
+      if (namedLoginId) pending.vaultWaitNote = savedLoginWaitNote(namedLoginId, skip);
+    };
+    if (!request || request.method === "otp") return false;
+    if (!vault?.connected()) {
+      waitNote("not-connected");
+      return false;
+    }
     const kind = request.method === "password" ? "password" : "totp";
     const { agentId } = pending.request;
     const skip = (
@@ -3170,7 +3189,8 @@ export class AttentionRegistry {
     const withCode = pending.secret.withCode;
     const codeFields =
       'A code field has autocomplete="one-time-code", or is a text, tel, or number input with a word such as otp, totp, authentication code, or verification code in its id, name, aria-label, placeholder, title, or label, or a field named "code" or "passcode" whose form, or the nearest part of the page around it, shows text that names an authenticator app and no email or SMS. Its name and label have no backup, recovery, mail, phone, SMS, name, label, promo, coupon, voucher, discount, gift, invite, referral, zip, postal, country, card, CVC, CVV, or CSC word.';
-    if (pending.secret.vaultFillable !== true)
+    if (pending.secret.vaultFillable !== true) {
+      waitNote("field-kind");
       return skip(
         "field-kind",
         withCode
@@ -3180,6 +3200,7 @@ export class AttentionRegistry {
             : `the field targets are not code fields. ${codeFields}`,
         namedCard("field-kind"),
       );
+    }
     const fits = (login: VaultLogin) => kind === "password" || login.hasOneTimePassword;
     const found = yield* Effect.result(
       Effect.gen(function* () {
@@ -3212,6 +3233,7 @@ export class AttentionRegistry {
     if (Result.isFailure(found)) {
       logger.warn("Unable to fill from the shared vault", { error: toLogValue(found.failure.cause) });
       pending.vaultSkipped = "OpenBot did not fill a saved login: the password manager could not be read.";
+      waitNote("unreadable");
       if (Result.isSuccess(parsed)) pending.request.vaultSkip = "vault-unreadable";
       return false;
     }
@@ -3228,18 +3250,22 @@ export class AttentionRegistry {
         "no saved login matches this site, or several match and the call has no loginId from list_logins.",
         login.several ? { card: "login-choice" } : {},
       );
-    if (login.unknown)
+    if (login.unknown) {
+      waitNote("unavailable");
       return skip(
         "unknown-login",
         `no saved login for this site has the id ${login.loginId}. Call list_logins and give the id of a login exactly as list_logins shows it, with its prefix, for example openbot:.`,
         { loginId: login.loginId, ...(login.otherLogins ? { card: "login-choice" } : {}) },
       );
-    if (!login.secret)
+    }
+    if (!login.secret) {
+      waitNote(kind === "password" ? "no-password" : "no-authenticator-key");
       return skip(
         "no-secret",
         `saved login ${login.loginId} has no ${kind === "password" ? "password" : "authenticator key"} for this site.`,
         { loginId: login.loginId, ...(login.listUnread ? {} : { card: "no-secret" }) },
       );
+    }
     if (withCode && !login.code)
       return skip("no-code", `saved login ${login.loginId} has no authenticator key for this site.`, {
         loginId: login.loginId,
