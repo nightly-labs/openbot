@@ -193,7 +193,7 @@ function testEventData(filters: readonly EventFilter[]): EventJsonValue {
   return root;
 }
 
-type ReceivedDelivery = WebhookReceiveResult<unknown> | WorkflowWebhookResult | { kind: "unavailable" };
+type ReceivedDelivery = WebhookReceiveResult<unknown> | WorkflowWebhookResult | { kind: "unavailable"; held?: true };
 
 interface ProcessedDelivery {
   status: WebhookDeliveryStatus;
@@ -479,7 +479,7 @@ export class HostEventsService implements HostEventsApi {
     );
     const timestamp = String(Math.floor(Date.now() / 1000));
     const deliveryId = `openbot-test-${randomUUID()}`;
-    const { status, received } = yield* this.#deliver(
+    const { received, refusal } = yield* this.#deliver(
       {
         routeId: route.routeId,
         deliveryId,
@@ -493,9 +493,10 @@ export class HostEventsService implements HostEventsApi {
       return { eventType, status: "started", reason: null, runId: runIdOf(received.run) };
     if (received?.kind === "ignored" && received.reason !== "busy" && received.reason !== "refused")
       return { eventType, status: "ignored", reason: received.reason, runId: null };
-    return yield* eventFailure(
-      sourceText(status === 503 ? "error.backend.webhookTestUnavailable" : "error.backend.webhookTestFailed"),
-    );
+    if (refusal === "signed_out") return yield* eventFailure(sourceText("error.backend.webhookTestUnavailable"));
+    if (received?.kind === "unavailable" && received.held)
+      return yield* eventFailure(sourceText("error.backend.webhookTestHeld"));
+    return yield* eventFailure(sourceText("error.backend.webhookTestFailed"));
   }).bind(this);
 
   getWebhookDomain() {
