@@ -2,7 +2,6 @@ import type { AgentEvent, TeamRealtimeEvent } from "@openbot/contracts/ipc";
 import { runTeamEffect } from "@openbot/team-client";
 import {
   askGeminiLiveVoice,
-  getGeminiLiveVoiceStatus,
   startGeminiLiveVoice,
   startLiveVoice,
   stopGeminiLiveVoice,
@@ -104,8 +103,6 @@ export function webGeminiLivePort(
   onHostEvent: (listener: (event: AgentEvent | TeamRealtimeEvent) => void) => () => void,
 ): GeminiLivePort {
   return {
-    getGeminiLiveStatus: () =>
-      runTeamEffect(getGeminiLiveVoiceStatus(request()).pipe(Effect.mapError((error) => error.cause))),
     startGeminiLive: (input) =>
       runTeamEffect(startGeminiLiveVoice(request(), input.agentId).pipe(Effect.mapError((error) => error.cause))),
     askGeminiLive: (input) =>

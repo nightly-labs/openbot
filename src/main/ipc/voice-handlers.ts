@@ -116,7 +116,6 @@ export function voiceIpcHandlers({
   geminiLive,
   forwardGeminiLiveEvent,
 }: VoiceIpcDependencies): Pick<IpcGroupHandlers, "voice"> {
-  const liveSessions = new WeakMap<WebContents, Set<string>>();
   const remoteGeminiSessions = new Map<string, string>();
   const stopGemini = (sessionId: string): Promise<void> => {
     const serverId = remoteGeminiSessions.get(sessionId);
@@ -146,6 +145,7 @@ export function voiceIpcHandlers({
       }),
     );
   };
+  const liveOwners = ownedSessions(stopLive);
   remoteServers.on("liveVoice", (_serverId, event) => {
     if (event.kind === "ended") remoteSessions.delete(event.sessionId);
     forwardLiveEvent(voiceLiveEventFromWire(event));
@@ -163,25 +163,6 @@ export function voiceIpcHandlers({
         forwardGeminiLiveEvent({ type: "ended", sessionId, error: null });
       }
   });
-  const stopLiveSessions = (owner: WebContents) => {
-    const sessions = liveSessions.get(owner);
-    if (!sessions) return;
-    for (const sessionId of sessions) void stopLive(sessionId).catch(() => undefined);
-    sessions.clear();
-  };
-  const watchLiveOwner = (owner: WebContents, sessionId: string) => {
-    const sessions = liveSessions.get(owner);
-    if (sessions) {
-      sessions.add(sessionId);
-      return;
-    }
-    liveSessions.set(owner, new Set([sessionId]));
-    owner.once("destroyed", () => stopLiveSessions(owner));
-    owner.on("render-process-gone", () => stopLiveSessions(owner));
-    owner.on("did-start-navigation", (details) => {
-      if (details.isMainFrame && !details.isSameDocument) stopLiveSessions(owner);
-    });
-  };
   return {
     voice: {
       getModelStatus: handler((): Promise<VoiceModelStatus> => runCauseEffect(voice.getModelStatus())),
@@ -297,12 +278,12 @@ export function voiceIpcHandlers({
             await stopLive(session.sessionId);
             throw new Error(sourceText("error.voice.live.disconnected"));
           }
-          watchLiveOwner(event.sender, session.sessionId);
+          liveOwners.watch(event.sender, session.sessionId);
           return session;
         },
       ),
       stopLive: eventPayloadHandler(parseVoiceLiveStop, ({ sender }, { sessionId }): Promise<void> => {
-        liveSessions.get(sender)?.delete(sessionId);
+        liveOwners.forget(sender, sessionId);
         return stopLive(sessionId);
       }),
       getGeminiLiveStatus: scopedQueryHandler<GeminiLiveStatus>({

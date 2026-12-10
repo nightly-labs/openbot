@@ -24,7 +24,7 @@ const REFUSED_CLOSE_CODES: ReadonlySet<number> = new Set([1007, 1008]);
 
 export type GeminiLivePort = Pick<
   OpenBotDesktopApi["voice"],
-  "getGeminiLiveStatus" | "startGeminiLive" | "askGeminiLive" | "stopGeminiLive" | "onGeminiLiveEvent"
+  "startGeminiLive" | "askGeminiLive" | "stopGeminiLive" | "onGeminiLiveEvent"
 >;
 
 function geminiLivePort(): GeminiLivePort {
