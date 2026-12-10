@@ -2,13 +2,13 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/shared";
 
 export const messages = {
-  "mobile.shared.crop.choose": "选择",
-  "mobile.shared.crop.label": "照片裁切",
-  "mobile.shared.crop.hint": "拖动可移动照片，双指捏合可缩放。",
-  "mobile.shared.splash.loading": "正在加载账号",
-  "mobile.shared.photo.openFailed": "无法打开这张照片，请重试。",
-  "mobile.shared.photo.tooLarge": "OpenBot 无法把这张照片压到足够小，请换一张更简单的照片。",
-  "mobile.shared.save.changes": "保存更改",
+  "mobile.shared.crop.choose": "选取",
+  "mobile.shared.crop.label": "裁剪照片",
+  "mobile.shared.crop.hint": "拖动以移动照片。双指捏合以缩放。",
+  "mobile.shared.splash.loading": "正在加载账户",
+  "mobile.shared.photo.openFailed": "无法打开这张照片。请重试。",
+  "mobile.shared.photo.tooLarge": "OpenBot 无法把这张照片压缩到足够小。请选择更简单的照片。",
+  "mobile.shared.save.changes": "保存修改",
   "mobile.shared.permission.openSettings": "打开设置",
   "mobile.shared.permission.notNow": "以后再说",
   "mobile.shared.permission.camera.title": "相机访问已关闭",
