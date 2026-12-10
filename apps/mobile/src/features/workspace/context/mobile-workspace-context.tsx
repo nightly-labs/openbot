@@ -444,6 +444,9 @@ const CACHE_WRITE_MAX_WAIT_MS = 10_000;
 const READ_LATEST_PAGE_SIZE = 24;
 const UNMETERED_WARM_CHATS = { agents: 30, channels: 12 };
 const METERED_WARM_CHATS = { agents: 10, channels: 4 };
+const WARM_GAP_MS = 150;
+
+const afterWarmGap = () => new Promise<void>((resolve) => setTimeout(resolve, WARM_GAP_MS));
 interface DelayedCacheWrite {
   firstAt: number;
   timer: ReturnType<typeof setTimeout>;
@@ -1658,6 +1661,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
             .sort((a, b) => (b.lastMessage?.at ?? "").localeCompare(a.lastMessage?.at ?? ""))
             .slice(0, warmLimits.channels);
           for (const channel of channelsToWarm) {
+            await afterWarmGap();
             if (!context.isCurrent() || !foregroundRef.current || serverId !== activeServerIdRef.current) return;
             const fetched = await channelStore.prefetch(serverId, channel.id).catch(() => false);
             if (fetched) warmed = true;
@@ -1667,6 +1671,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           .filter((agentId) => !conversationStore.has(agentId) && !conversationStore.isObserved(agentId))
           .slice(0, warmLimits.agents);
         for (const agentId of agentsToWarm) {
+          await afterWarmGap();
           if (!context.isCurrent() || !foregroundRef.current || serverId !== activeServerIdRef.current) return;
           if (conversationStore.has(agentId) || conversationStore.isObserved(agentId)) continue;
           const page = await conversationStore
