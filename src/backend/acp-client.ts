@@ -358,6 +358,7 @@ interface AcpTurn {
   heldToolFailures: Map<string, AcpToolCallUpdate>;
   attemptText: boolean;
   retriedAttemptItemId: string | null;
+  waitTextItemId: string | null;
   approvedEdits: { id: string; paths: readonly string[] }[];
   approvedEditRuns: Map<string, string>;
   approvedEditsRan: Set<string>;
@@ -2934,6 +2935,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       heldToolFailures: new Map(),
       attemptText: false,
       retriedAttemptItemId: null,
+      waitTextItemId: null,
       approvedEdits: [],
       approvedEditRuns: new Map(),
       approvedEditsRan: new Set(),
@@ -3086,7 +3088,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         }
         const running: string = response.stopReason === "end_turn" && !staleWake ? this.#backgroundCommands(turn) : "";
         if (!running || thread.wakesAfterCommands) break;
-        if (turn.textToolCallAt === null) this.#completeMessage(thread, turn, "final_answer");
+        if (turn.textToolCallAt === null) this.#completeWaitText(thread, turn);
         turn.ownReply = "none";
         turn.awaitingCommands = true;
         const wake = yield* this.#awaitSessionChange(thread, turn);
@@ -4310,6 +4312,33 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     turn.repeatedTexts.delete("commentary");
   }
 
+  #completeWaitText(thread: AcpThread, turn: AcpTurn): void {
+    this.#settleHeldReplies(thread, turn, "final_answer");
+    const itemId = turn.itemId;
+    const counted = turn.repeatedTexts.get("commentary");
+    turn.repeatedTexts.delete("commentary");
+    this.#completeMessage(thread, turn, "commentary");
+    if (counted) turn.repeatedTexts.set("commentary", counted);
+    else turn.repeatedTexts.delete("commentary");
+    if (turn.messages.some((item) => item.id === itemId)) turn.waitTextItemId = itemId;
+  }
+
+  #answerWithWaitText(thread: AcpThread, turn: AcpTurn, status: string): void {
+    const id = turn.waitTextItemId;
+    turn.waitTextItemId = null;
+    if (id === null || status !== "completed" || turn.stopped || turn.providerError !== null) return;
+    const index = turn.messages.findIndex((item) => item.id === id);
+    const waitText = turn.messages[index];
+    if (waitText === undefined) return;
+    const answered = turn.messages
+      .slice(index + 1)
+      .some((item) => item.type === "agentMessage" && item.phase === "final_answer" && item.text?.trim());
+    if (answered) return;
+    const item = { ...waitText, phase: "final_answer" } satisfies ThreadItem;
+    turn.messages[index] = item;
+    this.emit("notification", { method: "item/completed", params: { threadId: thread.id, turnId: turn.id, item } });
+  }
+
   #showRetryNote(thread: AcpThread, turn: AcpTurn): void {
     turn.text = sourceText("status.provider.modelAttemptRetried", { provider: this.#label });
     this.#completeMessage(thread, turn, "commentary");
@@ -5134,6 +5163,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const answer = turn.text;
     const failureReport = status === "failed" && this.#flavor.failureReport?.test(answer) === true;
     this.#completeMessage(thread, turn, "final_answer", failureReport);
+    this.#answerWithWaitText(thread, turn, status);
     if (status === "failed" && error) {
       const detail = this.#redact(failureText(error));
       const endpoint = this.options.customEndpoint?.(thread.currentModelId) ?? null;
