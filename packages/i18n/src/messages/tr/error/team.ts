@@ -152,6 +152,8 @@ export const messages = {
   "error.team.cacheExpiryCompactionUnsupported": "Bu bağlantı önbelleğin süresi dolmadan sıkıştırmayı desteklemiyor.",
   "error.team.mediaApprovalCreditsUnsupported": "Bu bağlantı kredi onay sınırını desteklemiyor.",
   "error.team.mediaApprovalCreditsInvalid": "0 ile 100.000 arasında tam sayı olarak kredi girin.",
+  "error.team.googleAppsUsageUnsupported": "Bu bağlantı Google uygulamaları kullanımını desteklemiyor.",
+  "error.team.googleAppsLimitInvalid": "0 ile 100.000 arasında tam sayı olarak kredi girin veya sınırı kapatın.",
   "error.team.providerEnvironmentUnsupported": "Bu bağlantı sağlayıcı değişkenlerini desteklemiyor.",
   "error.team.modelVisibilityUnsupported": "Bu bağlantı model listesini desteklemiyor.",
   "error.team.providerDefaultUnsupported": "Bu bağlantı varsayılan sağlayıcıyı desteklemiyor.",

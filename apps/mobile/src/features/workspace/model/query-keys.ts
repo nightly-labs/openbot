@@ -151,6 +151,7 @@ export const queryKeys = {
   localServers: (scope: QueryScope, serverId: string) => ["local-servers", ...scope, serverId],
   agentMemoryLimit: (scope: QueryScope, serverId: string) => ["agent-memory-limit", ...scope, serverId],
   mediaApprovalCredits: (scope: QueryScope, serverId: string) => ["media-approval-credits", ...scope, serverId],
+  googleAppsUsage: (scope: QueryScope, serverId: string) => ["google-apps-usage", ...scope, serverId],
   creditAsksMuted: (scope: QueryScope, serverId: string) => ["credit-asks-muted", ...scope, serverId],
   memoryReview: (scope: QueryScope, serverId: string) => ["memory-review", ...scope, serverId],
   skillLearning: (scope: QueryScope, serverId: string) => ["skill-learning", ...scope, serverId],

@@ -166,6 +166,7 @@ import {
 } from "@openbot/contracts/team-protocol/current";
 import { DASHBOARD_CAPABILITY, DASHBOARD_ROUTES } from "@openbot/contracts/team-protocol/dashboard-v1";
 import { EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/events-v1";
+import { GOOGLE_APPS_USAGE_CAPABILITY } from "@openbot/contracts/team-protocol/google-apps-usage-v1";
 import { HOST_AGENT_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/host-agent-limit-v1";
 import { HOST_MEMBER_UPDATE_CAPABILITY } from "@openbot/contracts/team-protocol/host-member-update-v1";
 import { HOST_PERSONALITY_CAPABILITY } from "@openbot/contracts/team-protocol/host-personality-v1";
@@ -307,6 +308,7 @@ import {
   getHostAgentMemoryLimit,
   getHostAuditLog,
   getHostBrowsingMemory,
+  getHostGoogleAppsUsage,
   getHostMcpAccess,
   getHostMediaApprovalCredits,
   getHostMemoryReview,
@@ -384,6 +386,7 @@ import {
   setHostAgentMemoryLimit,
   setHostBrowserProfileProxy,
   setHostBrowsingMemory,
+  setHostGoogleAppsLimit,
   setHostMcpAccess,
   setHostMediaApprovalCredits,
   setHostMemoryReview,
@@ -642,6 +645,8 @@ type HostRequestActions = Pick<
   | "setAgentMemoryLimit"
   | "loadMediaApprovalCredits"
   | "setMediaApprovalCredits"
+  | "loadGoogleAppsUsage"
+  | "setGoogleAppsLimit"
   | "loadCreditAsksMuted"
   | "setCreditAsksMuted"
   | "loadMemoryReview"
@@ -985,6 +990,8 @@ export function createHostRequestActions({
       MEDIA_APPROVAL_CREDITS_CAPABILITY,
       "mobile.server.settings.mediaApprovalCreditsUnsupported",
     );
+  const googleAppsAdmin = (serverId: string) =>
+    capabilityApi(serverId, GOOGLE_APPS_USAGE_CAPABILITY, "mobile.server.googleApps.unsupported");
   const creditAsksApi = (serverId: string) =>
     capabilityApi(serverId, MEDIA_APPROVAL_CHOICE_CAPABILITY, "error.team.mediaApprovalChoiceUnsupported");
   const memoryReviewAdmin = (serverId: string) =>
@@ -1086,6 +1093,9 @@ export function createHostRequestActions({
       runTeamRequest(getHostMediaApprovalCredits(mediaApprovalCreditsAdmin(serverId))),
     setMediaApprovalCredits: async (update, serverId) =>
       runTeamRequest(setHostMediaApprovalCredits(mediaApprovalCreditsAdmin(serverId), update)),
+    loadGoogleAppsUsage: async (serverId) => runTeamRequest(getHostGoogleAppsUsage(googleAppsAdmin(serverId))),
+    setGoogleAppsLimit: async (update, serverId) =>
+      runTeamRequest(setHostGoogleAppsLimit(googleAppsAdmin(serverId), update)),
     loadCreditAsksMuted: async (serverId) =>
       creditAsksApi(serverId)("POST", MEDIA_APPROVAL_CHOICE_ROUTES.mutedRead, decodeCreditsAskMuted, {}),
     setCreditAsksMuted: async (muted, serverId) => {

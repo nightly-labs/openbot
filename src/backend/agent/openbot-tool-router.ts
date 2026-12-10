@@ -33,6 +33,12 @@ import {
   withFeedbackPhone,
 } from "@openbot/contracts/feedback";
 import {
+  GOOGLE_APPS_STOP_ITEM_TYPE_PREFIX,
+  type GoogleAppsStopEvent,
+  googleAppsStopItemType,
+} from "@openbot/contracts/google-apps-stop-events";
+import { GOOGLE_APP_NAMES } from "@openbot/contracts/google-apps-usage";
+import {
   HEALTH_LIMITS,
   HEALTH_UNITS,
   HEALTH_WRITE_RANGES,
@@ -1317,7 +1323,7 @@ export class OpenBotToolRouter {
             ? Effect.succeed(answer)
             : computerUse
               ? Effect.succeed({ error: sourceText("error.backend.mcpServerStoppedDuringCall") })
-              : servers.callTool(found.config, found.tool, call.arguments),
+              : servers.callTool(found.config, found.tool, call.arguments, agentId),
         ),
       ),
     ).pipe(Effect.raceFirst(requestAborted(request.signal)));
@@ -3771,6 +3777,26 @@ export class OpenBotToolRouter {
     return this.#mailbox
       .findDeliveriesByTurn(agentId, turnId)
       .some(({ delivery }) => this.#remoteMember(delivery.messageId));
+  }
+
+  postGoogleAppsStop(agentId: string, stop: GoogleAppsStopEvent): void {
+    const snapshot = this.#conversation.workingSnapshot(agentId);
+    const turnId = snapshot?.activeTurnId;
+    const threadId = snapshot?.threadId;
+    if (!snapshot || !turnId || !threadId) return;
+    const posted = snapshot.messages.some(
+      (message) => message.turnId === turnId && message.itemType?.startsWith(GOOGLE_APPS_STOP_ITEM_TYPE_PREFIX),
+    );
+    if (posted) return;
+    this.#postSystemCard(agentId, threadId, turnId, {
+      itemType: googleAppsStopItemType(stop),
+      text: sourceText(
+        stop.stop === "limit" ? "error.backend.googleAppsLimitReached" : "error.backend.googleAppsNoCredits",
+        { service: GOOGLE_APP_NAMES[stop.app] },
+      ),
+      eventType: "google-apps.stopped",
+      detail: {},
+    });
   }
 
   postVaultNote(agentId: string, threadId: string, turnId: string, text: string): void {
