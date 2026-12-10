@@ -185,6 +185,7 @@ export const messages = {
   "browser.signIn.failed": "OpenBot 無法傳送登入狀態。",
   "browser.httpSignIn.title": "登入 {site}",
   "browser.httpSignIn.description": "此網站要求輸入它自己的使用者名稱和密碼。",
+  "browser.httpSignIn.notSecure": "此網站透過不安全的連線要求輸入它自己的使用者名稱和密碼。只登入你自己網路中的裝置。",
   "browser.httpSignIn.refused": "網站不接受此使用者名稱或密碼。",
   "browser.httpSignIn.username": "使用者名稱",
   "browser.httpSignIn.password": "密碼",

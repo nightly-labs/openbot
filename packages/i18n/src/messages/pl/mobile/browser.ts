@@ -101,6 +101,8 @@ export const messages = {
   "mobile.browser.location.answerFailed": "Nie można odpowiedzieć na prośbę o lokalizację.",
   "mobile.browser.httpSignIn.title": "Zaloguj się do {site}",
   "mobile.browser.httpSignIn.description": "Ta strona prosi o własną nazwę użytkownika i hasło.",
+  "mobile.browser.httpSignIn.notSecure":
+    "Ta strona prosi o własną nazwę użytkownika i hasło przez niezabezpieczone połączenie. Loguj się tylko do urządzenia w swojej sieci.",
   "mobile.browser.httpSignIn.refused": "Strona nie przyjęła tej nazwy użytkownika lub tego hasła.",
   "mobile.browser.httpSignIn.username": "Nazwa użytkownika",
   "mobile.browser.httpSignIn.password": "Hasło",

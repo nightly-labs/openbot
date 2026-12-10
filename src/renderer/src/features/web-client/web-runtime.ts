@@ -161,8 +161,10 @@ import {
   decodeBrowserElementNotesTake,
 } from "@openbot/contracts/team-protocol/browser-element-notes-v1";
 import {
+  answerWithoutOrigin,
   BROWSER_HTTP_SIGN_IN_CAPABILITY,
   BROWSER_HTTP_SIGN_IN_ROUTES,
+  BROWSER_LOCAL_HTTP_SIGN_IN_CAPABILITY,
   decodeBrowserHttpSignInSnapshot,
 } from "@openbot/contracts/team-protocol/browser-http-sign-in-v1";
 import {
@@ -1426,7 +1428,8 @@ export function createWebWorkspaceRuntime(
     async answerBrowserHttpSignIn(input) {
       if (!capabilities.includes(BROWSER_HTTP_SIGN_IN_CAPABILITY))
         throw new Error(currentText().t("error.backend.browserHttpSignInUnsupported"));
-      decodeBrowserHttpSignInSnapshot(await request("POST", BROWSER_HTTP_SIGN_IN_ROUTES.answer, { ...input }));
+      const answer = capabilities.includes(BROWSER_LOCAL_HTTP_SIGN_IN_CAPABILITY) ? input : answerWithoutOrigin(input);
+      decodeBrowserHttpSignInSnapshot(await request("POST", BROWSER_HTTP_SIGN_IN_ROUTES.answer, { ...answer }));
     },
     async changeBrowserElementNotes(change) {
       if (!capabilities.includes(BROWSER_ELEMENT_NOTES_CAPABILITY))

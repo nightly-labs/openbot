@@ -1,3 +1,4 @@
+import { isHttpSignInOrigin } from "../local-network-host";
 import { isBoolean, isDynamicRecord, isString } from "../runtime-values";
 import {
   type AdminDecoder,
@@ -12,6 +13,7 @@ import {
 } from "./admin-wire";
 
 export const BROWSER_HTTP_SIGN_IN_CAPABILITY = "browser-http-sign-in";
+export const BROWSER_LOCAL_HTTP_SIGN_IN_CAPABILITY = "browser-local-http-sign-in";
 export const BROWSER_HTTP_SIGN_IN_ROUTES = {
   state: "/v1/browser/http-sign-in",
   answer: "/v1/browser/http-sign-in/answer",
@@ -28,13 +30,14 @@ const answerRequest: AdminDecoder = (input) => {
   const keys = Object.keys(input);
   if (input.cancel === true && keys.every((key) => key === "tabId" || key === "cancel"))
     return fields({ tabId: identifier, cancel: boolean })(input);
-  if (keys.some((key) => key !== "tabId" && key !== "username" && key !== "password"))
+  if (keys.some((key) => key !== "tabId" && key !== "username" && key !== "password" && key !== "origin"))
     throw new Error("Invalid browser HTTP sign-in answer.");
-  return fields({
+  const credentials = {
     tabId: identifier,
     username: string(BROWSER_HTTP_SIGN_IN_USERNAME_LIMIT),
     password: string(BROWSER_HTTP_SIGN_IN_PASSWORD_LIMIT),
-  })(input);
+  };
+  return fields(input.origin === undefined ? credentials : { ...credentials, origin: string(2048) })(input);
 };
 
 export const BROWSER_HTTP_SIGN_IN_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
@@ -44,15 +47,20 @@ export const BROWSER_HTTP_SIGN_IN_CODECS: ReadonlyMap<string, OptionalRouteCodec
 
 export type BrowserHttpSignInPrompt = { tabId: string; origin: string; refused: boolean };
 export type BrowserHttpSignInSnapshot = { tabs: BrowserHttpSignInPrompt[] };
-export type BrowserHttpSignInAnswer = { tabId: string } & ({ username: string; password: string } | { cancel: true });
+export type BrowserHttpSignInAnswer = { tabId: string } & (
+  | { username: string; password: string; origin?: string }
+  | { cancel: true }
+);
 
-function httpsOrigin(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && url.origin === value;
-  } catch {
-    return false;
-  }
+export function answerWithoutOrigin(answer: BrowserHttpSignInAnswer): BrowserHttpSignInAnswer {
+  if ("cancel" in answer) return answer;
+  return { tabId: answer.tabId, username: answer.username, password: answer.password };
+}
+
+function signInOrigin(value: string): boolean {
+  if (!URL.canParse(value)) return false;
+  const url = new URL(value);
+  return isHttpSignInOrigin(url) && url.origin === value;
 }
 
 function signInPrompts(input: unknown): BrowserHttpSignInPrompt[] {
@@ -63,7 +71,7 @@ function signInPrompts(input: unknown): BrowserHttpSignInPrompt[] {
       !isDynamicRecord(entry) ||
       !isString(entry.tabId) ||
       !isString(entry.origin) ||
-      !httpsOrigin(entry.origin) ||
+      !signInOrigin(entry.origin) ||
       !isBoolean(entry.refused)
     )
       throw new Error("Invalid browser HTTP sign-in prompt.");
@@ -86,7 +94,12 @@ export function decodeBrowserHttpSignInAnswer(input: unknown): BrowserHttpSignIn
   if (decoded.cancel === true) return { tabId: decoded.tabId, cancel: true };
   if (!isString(decoded.username) || !isString(decoded.password))
     throw new Error("Invalid browser HTTP sign-in answer.");
-  return { tabId: decoded.tabId, username: decoded.username, password: decoded.password };
+  return {
+    tabId: decoded.tabId,
+    username: decoded.username,
+    password: decoded.password,
+    ...(isString(decoded.origin) ? { origin: decoded.origin } : {}),
+  };
 }
 
 export type BrowserHttpSignInEvent = {

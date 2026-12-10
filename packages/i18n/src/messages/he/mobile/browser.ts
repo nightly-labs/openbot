@@ -93,6 +93,8 @@ export const messages = {
   "mobile.browser.location.answerFailed": "לא ניתן להשיב לבקשת המיקום.",
   "mobile.browser.httpSignIn.title": "התחברות אל {site}",
   "mobile.browser.httpSignIn.description": "האתר הזה מבקש שם משתמש וסיסמה משלו.",
+  "mobile.browser.httpSignIn.notSecure":
+    "האתר הזה מבקש שם משתמש וסיסמה משלו דרך חיבור לא מאובטח. התחבר רק למכשיר ברשת שלך.",
   "mobile.browser.httpSignIn.refused": "האתר לא קיבל את שם המשתמש או את הסיסמה האלה.",
   "mobile.browser.httpSignIn.username": "שם משתמש",
   "mobile.browser.httpSignIn.password": "סיסמה",

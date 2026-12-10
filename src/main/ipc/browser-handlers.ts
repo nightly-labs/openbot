@@ -13,8 +13,10 @@ import {
   decodeBrowserElementNotesTake,
 } from "@openbot/contracts/team-protocol/browser-element-notes-v1";
 import {
+  answerWithoutOrigin,
   BROWSER_HTTP_SIGN_IN_CAPABILITY,
   BROWSER_HTTP_SIGN_IN_ROUTES,
+  BROWSER_LOCAL_HTTP_SIGN_IN_CAPABILITY,
   decodeBrowserHttpSignInSnapshot,
 } from "@openbot/contracts/team-protocol/browser-http-sign-in-v1";
 import {
@@ -391,7 +393,9 @@ export function browserIpcHandlers({
             await runCauseEffect(
               remoteServers.request(serverId, BROWSER_HTTP_SIGN_IN_ROUTES.answer, decodeBrowserHttpSignInSnapshot, {
                 method: "POST",
-                body: answer,
+                body: remoteServers.supportsCapability(serverId, BROWSER_LOCAL_HTTP_SIGN_IN_CAPABILITY)
+                  ? answer
+                  : answerWithoutOrigin(answer),
               }),
             );
           },

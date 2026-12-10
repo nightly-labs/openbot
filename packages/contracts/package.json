@@ -77,6 +77,7 @@
     "./plugin-links": "./src/plugin-links.ts",
     "./release-version": "./src/release-version.ts",
     "./runtime-values": "./src/runtime-values.ts",
+    "./local-network-host": "./src/local-network-host.ts",
     "./server-setup": "./src/server-setup.ts",
     "./ipc-decoding": "./src/ipc-decoding.ts",
     "./owner-transfer": "./src/owner-transfer.ts",

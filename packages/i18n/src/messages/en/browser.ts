@@ -195,6 +195,8 @@ export const messages = defineMessages("browser", {
   "browser.signIn.failed": "OpenBot could not send the sign-in.",
   "browser.httpSignIn.title": "Sign in to {site}",
   "browser.httpSignIn.description": "This site asks for its own username and password.",
+  "browser.httpSignIn.notSecure":
+    "This site asks for its own username and password over a connection that is not secure. Sign in only to a device on your own network.",
   "browser.httpSignIn.refused": "The site did not accept this username or password.",
   "browser.httpSignIn.username": "Username",
   "browser.httpSignIn.password": "Password",

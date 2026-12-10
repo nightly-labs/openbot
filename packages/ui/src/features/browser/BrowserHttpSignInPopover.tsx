@@ -5,6 +5,7 @@ import { useBrowserPageCover } from "./browser-page-cover";
 
 export interface BrowserHttpSignInPopoverProps {
   site: string;
+  insecure: boolean;
   refused: boolean;
   username: string;
   onUsernameChange: (username: string) => void;
@@ -69,7 +70,9 @@ export function BrowserHttpSignInPopover(props: BrowserHttpSignInPopoverProps) {
         <Lock aria-hidden="true" />
         <div class="browser-http-sign-in-heading">
           <strong id={`${id}-title`}>{t("browser.httpSignIn.title", { site: props.site })}</strong>
-          <span id={`${id}-description`}>{t("browser.httpSignIn.description")}</span>
+          <span id={`${id}-description`}>
+            {props.insecure ? t("browser.httpSignIn.notSecure") : t("browser.httpSignIn.description")}
+          </span>
         </div>
         <Button
           type="button"

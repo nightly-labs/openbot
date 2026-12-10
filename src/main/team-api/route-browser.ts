@@ -18,6 +18,7 @@ import {
 import {
   BROWSER_HTTP_SIGN_IN_CAPABILITY,
   BROWSER_HTTP_SIGN_IN_ROUTES,
+  BROWSER_LOCAL_HTTP_SIGN_IN_CAPABILITY,
   decodeBrowserHttpSignInAnswer,
 } from "@openbot/contracts/team-protocol/browser-http-sign-in-v1";
 import {
@@ -63,6 +64,17 @@ export interface BrowserRouteDependencies {
 }
 
 const TEAM_BROWSER_TAB_TITLE_LIMIT = 2_000;
+
+function httpSignInVisible(capabilities: ReadonlySet<string>, origin: string): boolean {
+  return capabilities.has(BROWSER_LOCAL_HTTP_SIGN_IN_CAPABILITY) || origin.startsWith("https:");
+}
+
+export function teamHttpSignInPrompts<Prompt extends { origin: string }>(
+  prompts: readonly Prompt[],
+  capabilities: ReadonlySet<string>,
+): Prompt[] {
+  return prompts.filter((prompt) => httpSignInVisible(capabilities, prompt.origin));
+}
 
 export function teamBrowserTabs(tabs: BrowserTab[]): BrowserTab[] {
   return tabs.every(fitsTeamBrowserTab) ? tabs : tabs.map(teamBrowserTab);
@@ -276,6 +288,9 @@ export async function routeBrowser(
     const body = await readJson(request);
     if (url.pathname === BROWSER_HTTP_SIGN_IN_ROUTES.answer) {
       const id = tabId(body);
+      const prompt = browser.listTabs().find((tab) => tab.id === id)?.httpSignIn;
+      if (prompt && !httpSignInVisible(capabilities, prompt.origin))
+        throw new HttpError(404, sourceText("error.backend.browserHttpSignInInactive"));
       let answer: ReturnType<typeof decodeBrowserHttpSignInAnswer>;
       try {
         answer = decodeBrowserHttpSignInAnswer({ ...body, tabId: id });
@@ -284,7 +299,8 @@ export async function routeBrowser(
       }
       await runCauseEffect(browser.answerHttpSignIn(answer));
     }
-    return json(200, { tabs: browserHttpSignInPrompts(browser.listTabs().filter((tab) => !hidden(tab.id))) });
+    const prompts = browserHttpSignInPrompts(browser.listTabs().filter((tab) => !hidden(tab.id)));
+    return json(200, { tabs: teamHttpSignInPrompts(prompts, capabilities) });
   }
 
   if (method === "POST" && Object.values(BROWSER_ELEMENT_NOTES_ROUTES).some((path) => path === url.pathname)) {
