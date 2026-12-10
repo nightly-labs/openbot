@@ -10,6 +10,7 @@
   "include": [
     "src/renderer/**/*.ts",
     "src/renderer/**/*.tsx",
+    "scripts/html-preview-color-scheme/renderer.tsx",
     "packages/contracts/src/**/*.ts",
     "packages/ui/src/**/*.ts",
     "packages/ui/src/**/*.tsx"
