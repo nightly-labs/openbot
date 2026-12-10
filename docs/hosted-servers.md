@@ -579,6 +579,13 @@ host-managed update path. A container has no request units. A container of `dock
 the same `HostedUpdateAdapter` with folders that the host mounts in `/var/lib/openbot-update`; see
 [Updates from the app](docker.md#updates-from-the-app).
 
+`trigger` also installs again each package of the installed release's `packages.txt` that is missing
+when apt has a candidate for it (#28344). Without this, a server whose root user removed `xvfb`
+stopped with status 127 at each start, and only a newer release installed it again. When no package
+is missing, or apt has no candidate for a missing one, `trigger` does no apt work. It does not
+install `optional-packages.txt`. A failed install logs a line and the start continues. Because
+`apt-get update` and the install can take minutes, `openbot.service` has `TimeoutStartSec=15min`.
+
 The Linux build contains `scripts/hosting/` (without the TypeScript files) in `resources/hosting`.
 On a server, root runs `openbot-hosted-update`:
 

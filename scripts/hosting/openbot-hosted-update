@@ -122,6 +122,24 @@ install_optional_packages() {
   install_packages "$1" optional
 }
 
+installable_package_missing() {
+  local package
+  while read -r package; do
+    [[ -z $package || $package == \#* ]] && continue
+    if installed_package "$package" || installed_package "${package%t64}"; then continue; fi
+    if available_package "$package" || available_package "${package%t64}"; then return 0; fi
+  done <"$1"
+  return 1
+}
+
+repair_packages() {
+  local list=$1/packages.txt
+  [ -f "$list" ] && installable_package_missing "$list" || return 0
+  echo "A package that OpenBot needs is missing. Installing it again."
+  install_packages "$list"
+  ! installable_package_missing "$list"
+}
+
 unpack() {
   chmod 0700 "$1"
   (cd "$(dirname "$1")" && "./$(basename "$1")" --appimage-extract >/dev/null)
@@ -468,6 +486,7 @@ trigger() {
   if command -v apparmor_parser >/dev/null && [ -d /sys/kernel/security/apparmor ]; then
     allow_sandbox_capabilities || echo "The AppArmor rule for the Claude sandbox is not installed." >&2
   fi
+  (repair_packages "$source") || echo "The missing packages that OpenBot needs are not installed." >&2
   [ -e "$UNIT_DIRECTORY/openbot-update-request.path" ] || return 0
   systemctl is-active --quiet openbot-update-request.path ||
     systemctl start --no-block openbot-update-request.path

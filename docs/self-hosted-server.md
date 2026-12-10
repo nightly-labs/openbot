@@ -351,6 +351,10 @@ when a command with its name already exists, or when it needs a removal. For exa
 Pi OS `pcmanfm-pi` gives the `pcmanfm` command, and the `pcmanfm` package would remove the desktop
 of the Pi.
 
+Do not remove a package of `packages.txt`, such as `xvfb`. OpenBot needs each one. When one is
+missing, each start of `openbot.service` installs it again before OpenBot starts (see
+[Updates](hosted-servers.md#updates)).
+
 The AppArmor profile (`/etc/apparmor.d/openbot-hosted`) needs AppArmor 4 (`abi <abi/4.0>` and the
 `userns` rule). When `/etc/apparmor.d/abi/4.0` does not exist and `apparmor_parser` cannot read the
 profile, for example on Debian 12 with AppArmor 3.0, the install does not write the profile and

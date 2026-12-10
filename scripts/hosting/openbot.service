@@ -17,6 +17,7 @@ ExecStop=/opt/OpenBot/hosted/openbot-hosted-server --stop
 Restart=always
 RestartSec=10
 RestartPreventExitStatus=78
+TimeoutStartSec=15min
 TimeoutStopSec=120
 MemoryMax=90%
 OOMScoreAdjust=-500
