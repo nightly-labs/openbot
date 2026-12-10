@@ -335,6 +335,7 @@ interface AcpTurn {
   signInLost: boolean;
   failureCause: CauseCode | null;
   stoppedByOpenBot: boolean;
+  quietStop: boolean;
   refusedTool: boolean;
   needsFreshSession: boolean;
   accountLink: string | null;
@@ -1561,6 +1562,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           );
         if (turnChanged() || (!steer && !turn.answered))
           return yield* providerFailure(new Error(sourceText("error.backend.steerTurnChanged")));
+        turn.quietNoUpdate = false;
         if (steer) yield* this.#steerSession(steer, thread, turn, getString(params, "clientUserMessageId"), blocks);
         else yield* turn.steerLock.withPermit(this.#steerByPrompt(thread, turn, blocks));
         turn.lastActivityAt = Date.now();
@@ -2912,6 +2914,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       signInLost: false,
       failureCause: null,
       stoppedByOpenBot: false,
+      quietStop: false,
       refusedTool: false,
       needsFreshSession: false,
       accountLink: null,
@@ -4540,11 +4543,16 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   #stopRepeatingTurn(thread: AcpThread, turn: AcpTurn, reason: RepeatedStepStop): void {
     if (turn.stopped || turn.stoppedByOpenBot) return;
-    turn.failureCause = "turn_limit";
+    turn.quietStop = turn.quietNoUpdate;
+    if (!turn.quietStop) turn.failureCause = "turn_limit";
     turn.stoppedByOpenBot = true;
     Effect.runFork(
       Effect.gen({ self: this }, function* () {
         yield* providerCall(() => this.#sessionConnection(thread).cancel({ sessionId: thread.id })).pipe(Effect.ignore);
+        if (turn.quietStop) {
+          yield* this.#abandonTurn(thread, turn, "interrupted", null);
+          return;
+        }
         yield* this.#abandonTurn(
           thread,
           turn,
@@ -5210,6 +5218,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const completedTurnFields = {
       ...(unreadSteers.length > 0 ? { unreadSteers } : {}),
       ...(turn.refusedTool ? { refusedTool: true } : {}),
+      ...(turn.quietStop ? { quietStop: true } : {}),
     };
     const append = thread.keepsHistory ? this.options.history?.append : undefined;
     if (append) {
