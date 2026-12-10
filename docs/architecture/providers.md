@@ -1059,7 +1059,8 @@ plan on 1.5.5 lists Gemini 4 Argon, Gemini 3.8 Flash, Claude Opus 5.5, Claude So
 runs the first one. A version sort puts Claude Opus 5.5 ahead of Gemini 4 Argon, and before
 `modelVersion` skipped parameter counts, "GPT-OSS 120B" read as version 120 and came first. Google
 lists Gemini 4 Carbon for a Google sign-in on a plan that has it (seen in #7913); CLI 1.5.5 also
-added it for an Application Default Credentials sign-in (`AGY_ADC_AUTH`), which OpenBot does not use.
+added it for an Application Default Credentials sign-in (`AGY_ADC_AUTH`). OpenBot uses that sign-in
+when the Gemini variables name a Google Cloud project (see [Provider variables](#provider-variables)).
 A saved Gemini API key lists the key's models: Gemini 4 Argon, the Flash models and Gemini 3.1 Pro,
 with no Carbon, Claude or GPT. The key comes before the own Google sign-in, so an agent on Carbon
 moves to another model (`moveAgentsOffUnlistedModels`), and the own account's row says that the key
@@ -1856,6 +1857,19 @@ which come before the process environment; when the variables name a gateway (`A
 and `ANTHROPIC_AUTH_TOKEN`), the copy leaves out the variables that choose the API and its credential
 (`withoutReplacedGateway` in `claude-client.ts`). With the setup on, the user's settings file loads as
 it is and its values still win.
+
+The Gemini variables also select Gemini Enterprise Agent Platform (formerly Vertex AI). With
+`GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION` (such as `global`) and no account key, each
+Antigravity process signs in with the ACP method `agent-platform` (`antigravityStartMethod` in
+`antigravity-agent-platform.ts`). The CLI then uses the Application Default Credentials of the computer
+that runs the provider (`gcloud auth application-default login`), and the Google Cloud project pays for the
+turns. OpenBot keeps no new secret. CLI 1.5.26 offers `oauth-personal`, `oauth-business`,
+`gemini-api-key` and `agent-platform`; without both variables, `agent-platform` refuses with "A project
+and location from GOOGLE_CLOUD_PROJECT and GOOGLE_CLOUD_LOCATION ... must be set". The variables come
+before the saved Gemini key, as `AGY_LLM_GATEWAY_URL` does. Such a sign-in has no Google plan, so
+OpenBot reads no plan usage and no email for it. The CLI also signs in by itself when the variables have
+`AGY_ADC_AUTH=1`; OpenBot does not set it. `scripts/antigravity-agent-platform-e2e.ts` checks the sign-in
+method, the variables that the CLI gets, and that the saved key is not given.
 
 Codex does not read a base URL from its environment while it has a ChatGPT sign-in, so
 `codexVariableOverrides` turns `OPENAI_BASE_URL` into `-c` overrides of the app-server: a model provider
