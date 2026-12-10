@@ -1,0 +1,35 @@
+import type { PartialTranslation } from "../../message";
+import type { messages as source } from "../en/menu";
+
+export const messages = {
+  "menu.stopAllAgents": "Hentikan semua ejen",
+  "menu.checkForUpdates": "Semak Kemas Kini…",
+  "menu.preferences": "Tetapan…",
+  "menu.actualSize": "Saiz Sebenar",
+  "menu.zoomIn": "Zum Masuk",
+  "menu.zoomOut": "Zum Keluar",
+  "menu.closeDeveloperTools": "Tutup Alat Pembangun",
+  "menu.copyLink": "Salin Pautan",
+  "menu.copyImage": "Salin Imej",
+  "menu.quit": "Keluar daripada OpenBot",
+  "menu.quitConfirmTitle": "Keluar daripada OpenBot?",
+  "menu.quitConfirmBody": "Ejen dan rutin berhenti sehingga anda membuka OpenBot semula.",
+  "menu.quitConfirm": "Keluar",
+  "menu.quitHint": "Tahan ⌘Q atau tekan dua kali untuk keluar",
+  "menu.closeWorkingTitle": { other: "{count} ejen masih bekerja" },
+  "menu.closeWorkingBody":
+    "Jika anda keluar daripada OpenBot, ejen akan berhenti. Biarkan ia berjalan supaya tugasan selesai. Untuk memaparkan tetingkap semula, buka OpenBot.",
+  "menu.closeKeepRunning": "Terus Berjalan",
+  "menu.trayOpen": "Buka OpenBot",
+  "menu.trayQuit": "Keluar daripada OpenBot",
+  "menu.trayTooltip": "OpenBot",
+  "menu.hideDynamicIsland": "Sembunyikan Dynamic Island",
+  "menu.undo": "Buat Asal",
+  "menu.redo": "Buat Semula",
+  "menu.cut": "Potong",
+  "menu.copy": "Salin",
+  "menu.paste": "Tampal",
+  "menu.pasteAndMatchStyle": "Tampal dan Padankan Gaya",
+  "menu.delete": "Padam",
+  "menu.selectAll": "Pilih Semua",
+} as const satisfies PartialTranslation<typeof source>;
