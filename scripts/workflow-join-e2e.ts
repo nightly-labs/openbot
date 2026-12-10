@@ -4,6 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { WorkflowGraph, WorkflowStep } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
@@ -53,6 +54,19 @@ const GRAPH: WorkflowGraph = {
     { id: "join>after", from: "join", to: "after", type: "text" },
     { id: "b>parse", from: "b", to: "parse", type: "text" },
     { id: "parse>count", from: "parse", to: "count", type: "text" },
+  ],
+  strokes: [],
+};
+
+const GATE_GRAPH: WorkflowGraph = {
+  nodes: [
+    { id: "start", kind: "trigger", at: { x: 0, y: 0 }, fields: { trigger: "manual" } },
+    { id: "gate", kind: "approval", at: { x: 300, y: 0 }, fields: { question: "Send it?" } },
+    { id: "send", kind: "output", at: { x: 600, y: 0 }, fields: { target: "notify" } },
+  ],
+  edges: [
+    { id: "start>gate", from: "start", to: "gate", type: "text" },
+    { id: "gate>send", from: "gate", to: "send", type: "text" },
   ],
   strokes: [],
 };
@@ -228,6 +242,60 @@ try {
     generations === 2 && report.joinPrompts.length === 2 && report.outputs.at(-1) === ALL_ANSWERS,
     { generations, prompts: report.joinPrompts.length, outputs: report.outputs },
   );
+
+  const gated = await runCauseEffect(workflows.create({ title: "Approval gate" }));
+  const gatedId = gated.summary.id;
+  const gateSaved = await runCauseEffect(
+    workflows.saveGraph({ workflowId: gatedId, baseRevision: gated.revision, graph: GATE_GRAPH }),
+  );
+  check("a graph with an approval before an output saves", gateSaved.ok, gateSaved);
+  const approvedRun = (await runCauseEffect(workflows.startRun({ workflowId: gatedId, requestId: "gate-1" }, "Case A")))
+    .run;
+  step = await waiting(workflows, approvedRun.id);
+  await runCauseEffect(workflows.decide({ stepId: step.id, approved: true }));
+  check(
+    "a person's approval sends the output",
+    (await ended(workflows, approvedRun.id)) === "done" && report.outputs.at(-1) === "Case A",
+    report.outputs,
+  );
+  const sent = report.outputs.length;
+  const waitingRun = (await runCauseEffect(workflows.startRun({ workflowId: gatedId, requestId: "gate-2" }, "Case A")))
+    .run;
+  await waiting(workflows, waitingRun.id);
+  const fromOutput = (
+    await runCauseEffect(workflows.startRun({ workflowId: gatedId, requestId: "gate-3", fromNodeId: "send" }))
+  ).run;
+  step = await waiting(workflows, fromOutput.id);
+  const fromSteps = await attempts(workflows, fromOutput.id);
+  check(
+    "a run from the output asks for the approval again and sends nothing, also after an earlier approval of the same input",
+    step.nodeId === "gate" &&
+      inputOf(step) === "Case A" &&
+      fromSteps.includes("start:1:done") &&
+      !fromSteps.some((each) => each.startsWith("send:")) &&
+      report.outputs.length === sent,
+    { fromSteps, outputs: report.outputs },
+  );
+  const alone = await runCauseEffect(
+    workflows.runStep({ workflowId: gatedId, nodeId: "send", requestId: "gate-alone" }),
+  ).then(
+    (solo) => ({ refused: false, detail: solo.status }),
+    (error: unknown) => ({ refused: true, detail: error instanceof Error ? error.message : String(error) }),
+  );
+  check(
+    "a run of only the output after an approval is refused and sends nothing",
+    alone.refused &&
+      String(alone.detail).includes(sourceText("error.workflow.afterApproval")) &&
+      report.outputs.length === sent,
+    alone,
+  );
+  await runCauseEffect(workflows.decide({ stepId: step.id, approved: true }));
+  check(
+    "the person's new approval sends the output",
+    (await ended(workflows, fromOutput.id)) === "done" && report.outputs.length === sent + 1,
+    report.outputs,
+  );
+  await runCauseEffect(workflows.stopRun(waitingRun.id));
 
   report.passed = true;
 } catch (error) {

@@ -144,7 +144,7 @@ export const WORKFLOW_TOOL_DEFINITIONS = [
   {
     name: "run_workflow",
     description:
-      "Run a workflow, from one node with the newest answers before it, or only that node. Triggers output input.",
+      "Run a workflow, from a node (reuses answers, not approvals), or only that node. Triggers output input.",
     shape: runSchema.shape,
   },
   {

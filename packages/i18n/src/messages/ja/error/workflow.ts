@@ -19,6 +19,8 @@ export const messages = {
     "このバージョンの OpenBot では、画像、ファイル、メッセージのステップはまだ実行できません。",
   "error.workflow.approvalAlone":
     "承認ステップは単独で実行できません。ワークフローを実行するか、このステップから実行してください。",
+  "error.workflow.afterApproval":
+    "このステップの前のステップには人の承認が必要です。承認をもう一度求めるには、ワークフローを実行するか、このステップから実行してください。",
   "error.workflow.interrupted": "このステップの実行中に OpenBot が停止しました。もう一度実行してください。",
   "error.workflow.agentMissing": "このステップのエージェントを選択してください。",
   "error.workflow.handoffFailed": "OpenBot はこのステップをエージェントに送信できませんでした。",

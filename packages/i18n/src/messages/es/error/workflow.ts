@@ -19,6 +19,8 @@ export const messages = {
     "Esta versión de OpenBot aún no puede ejecutar pasos de imagen, archivo ni mensaje.",
   "error.workflow.approvalAlone":
     "Un paso de aprobación no se puede ejecutar solo. Ejecuta el flujo de trabajo o ejecútalo desde este paso.",
+  "error.workflow.afterApproval":
+    "Un paso anterior a este necesita la aprobación de una persona. Ejecuta el flujo de trabajo, o ejecútalo desde este paso, para pedir la aprobación de nuevo.",
   "error.workflow.interrupted": "OpenBot se detuvo mientras se ejecutaba este paso. Ejecútalo de nuevo.",
   "error.workflow.agentMissing": "Elige un agente para este paso.",
   "error.workflow.handoffFailed": "OpenBot no pudo enviar este paso a su agente.",
