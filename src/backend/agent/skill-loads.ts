@@ -18,10 +18,11 @@ const OPENBOT_SKILL_PLUGINS = /^(?:openbot|agents):/u;
 const SKILL_PATH = /^(?:.*[\\/])?skills[\\/]+([^\\/]+)[\\/]+SKILL\.md$/u;
 const SKILL_FILE_IN_COMMAND =
   /(?<![^\s'"`;|&<>()=])(?:[^\s'"`;|&<>()]*[\\/])?skills[\\/]+([^\\/\s'"`;|&<>()]+)[\\/]+SKILL\.md(?![\w.])/gu;
-const READ_COMMAND = /(?:^|[\s;&|('"])(?:cat|sed|head|tail|nl|bat|less|more|awk|type|get-content|gc)\s/iu;
+const READ_COMMAND = /(?:^|[\s;&|('"])(?:cat|sed|head|tail|nl|bat|less|more|awk|type|[Gg]et-[Cc]ontent|gc|GC)\s/u;
 const SED_IN_PLACE = /(?:^|[\s;&|('"])sed\s(?:.*\s)?-(?:[A-Za-z]*i|-in-place)/u;
 export const COMMAND_SEPARATOR = /&&|\|\||[;|\n]/u;
 const BYTES_PER_TOKEN = 4;
+const HOME_PREFIX = /^~[\\/]/u;
 
 export function skillLoads(item: unknown, filePaths: readonly unknown[]): SkillLoad[] {
   if (!isRecord(item)) return [];
@@ -85,7 +86,7 @@ export const skillLoadTokens = Effect.fn("SkillLoads.tokens")(function* (load: S
 
 function skillFileCandidates(load: SkillLoad, place: SkillLoadPlace): string[] {
   if (load.path !== null) {
-    const path = normalize(load.path.startsWith("~/") ? join(homedir(), load.path.slice(2)) : load.path);
+    const path = normalize(HOME_PREFIX.test(load.path) ? join(homedir(), load.path.slice(2)) : load.path);
     if (isAbsolute(path)) return [path];
     const base = place.cwd ?? place.workspace;
     return base ? [join(base, path)] : [];
