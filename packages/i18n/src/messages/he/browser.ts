@@ -195,6 +195,7 @@ export const messages = {
   "browser.signIn.failed": "OpenBot לא הצליח לשלוח את ההתחברות.",
   "browser.httpSignIn.title": "התחברות אל {site}",
   "browser.httpSignIn.description": "האתר הזה מבקש שם משתמש וסיסמה משלו.",
+  "browser.httpSignIn.notSecure": "האתר הזה מבקש שם משתמש וסיסמה משלו דרך חיבור לא מאובטח. התחבר רק למכשיר ברשת שלך.",
   "browser.httpSignIn.refused": "האתר לא קיבל את שם המשתמש או את הסיסמה האלה.",
   "browser.httpSignIn.username": "שם משתמש",
   "browser.httpSignIn.password": "סיסמה",

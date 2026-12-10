@@ -220,6 +220,13 @@ export function httpSignInChallenge(): BrowserChallenge {
   return { vendor: "http-sign-in", status: "needs-user", waitedMs: 0, next: HTTP_SIGN_IN_NEXT };
 }
 
+const INSECURE_HTTP_SIGN_IN_NEXT =
+  "The site asks for a username and password in its own sign-in prompt over a connection that is not secure (plain HTTP on a public address, or through a proxy). The OpenBot browser does not send passwords there, so neither you nor the user can sign in in this tab. Do not call request_takeover for it and never ask for the password in chat. Tell the user to open the page in their own browser. In a routine run, report the sign-in requirement.";
+
+export function insecureHttpSignInChallenge(): BrowserChallenge {
+  return { vendor: "http-sign-in", status: "blocked", waitedMs: 0, next: INSECURE_HTTP_SIGN_IN_NEXT };
+}
+
 export function describeChallenge(
   detected: DetectedChallenge | null,
   clearedVendor: string | null,

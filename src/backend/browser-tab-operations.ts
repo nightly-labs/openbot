@@ -9,6 +9,7 @@ import {
   type DetectedChallenge,
   describeChallenge,
   httpSignInChallenge,
+  insecureHttpSignInChallenge,
   TURNSTILE_SELF_PASS_MS,
 } from "./browser-challenge";
 import { type BrowserOperationError, browserFailure, browserSync } from "./browser-effects";
@@ -286,6 +287,7 @@ export const readTabSnapshot = Effect.fn("BrowserTab.readTabSnapshot")(function*
     );
     if (challenge) result.snapshot.challenge = challenge;
     else if (tab.httpSignIn) result.snapshot.challenge = httpSignInChallenge();
+    else if (tab.insecureHttpSignIn) result.snapshot.challenge = insecureHttpSignInChallenge();
   }
   const recalled = siteMemories && !tab.secret ? recallSiteMemories(tab, result.snapshot.url, siteMemories) : null;
   if (recalled?.memories.length) result.snapshot.siteMemories = recalled.memories;

@@ -192,6 +192,8 @@ export const messages = {
   "browser.signIn.failed": "OpenBot oturumu gönderemedi.",
   "browser.httpSignIn.title": "{site} sitesinde oturum aç",
   "browser.httpSignIn.description": "Bu site kendi kullanıcı adını ve şifresini istiyor.",
+  "browser.httpSignIn.notSecure":
+    "Bu site kendi kullanıcı adını ve şifresini güvenli olmayan bir bağlantı üzerinden istiyor. Yalnızca kendi ağınızdaki bir cihazda oturum açın.",
   "browser.httpSignIn.refused": "Site bu kullanıcı adını veya şifreyi kabul etmedi.",
   "browser.httpSignIn.username": "Kullanıcı adı",
   "browser.httpSignIn.password": "Şifre",

@@ -97,6 +97,8 @@ export const messages = {
   "mobile.browser.location.answerFailed": "Impossible de répondre à la demande de position.",
   "mobile.browser.httpSignIn.title": "Se connecter à {site}",
   "mobile.browser.httpSignIn.description": "Ce site demande son propre nom d’utilisateur et son mot de passe.",
+  "mobile.browser.httpSignIn.notSecure":
+    "Ce site demande son propre nom d’utilisateur et son mot de passe sur une connexion non sécurisée. Connectez-vous uniquement à un appareil de votre propre réseau.",
   "mobile.browser.httpSignIn.refused": "Le site n’a pas accepté ce nom d’utilisateur ou ce mot de passe.",
   "mobile.browser.httpSignIn.username": "Nom d’utilisateur",
   "mobile.browser.httpSignIn.password": "Mot de passe",

@@ -97,6 +97,8 @@ export const messages = {
   "mobile.browser.location.answerFailed": "Kan het locatieverzoek niet beantwoorden.",
   "mobile.browser.httpSignIn.title": "Inloggen bij {site}",
   "mobile.browser.httpSignIn.description": "Deze site vraagt om een eigen gebruikersnaam en wachtwoord.",
+  "mobile.browser.httpSignIn.notSecure":
+    "Deze site vraagt via een onbeveiligde verbinding om een eigen gebruikersnaam en wachtwoord. Meld je alleen aan bij een apparaat in je eigen netwerk.",
   "mobile.browser.httpSignIn.refused": "De site heeft deze gebruikersnaam of dit wachtwoord niet geaccepteerd.",
   "mobile.browser.httpSignIn.username": "Gebruikersnaam",
   "mobile.browser.httpSignIn.password": "Wachtwoord",

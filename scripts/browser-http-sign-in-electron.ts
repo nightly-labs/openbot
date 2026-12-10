@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
@@ -11,6 +12,9 @@ import { app, BrowserWindow } from "electron";
 import { BrowserHost } from "../src/backend/browser-host";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 
+const PUBLIC_HOST = "public-camera.example";
+const DIGEST_NONCE = "fixture-nonce";
+
 const argument = (name: string) => {
   const value = process.argv.find((item) => item.startsWith(`--${name}=`))?.slice(name.length + 3);
   if (!value) throw new Error(`Missing ${name}.`);
@@ -21,6 +25,7 @@ const reportPath = argument("report-path");
 const runId = argument("run-id");
 
 app.commandLine.appendSwitch("ignore-certificate-errors");
+app.commandLine.appendSwitch("host-resolver-rules", `MAP ${PUBLIC_HOST} 127.0.0.1`);
 
 const USERNAME = "fixture-user";
 const PASSWORD = "fixture-password";
@@ -29,9 +34,27 @@ const cases: string[] = [];
 const requests: { path: string; authorization: "none" | "right" | "wrong" }[] = [];
 let currentPhase = "entry";
 
+const md5 = (text: string) => createHash("md5").update(text).digest("hex");
+
+function digestAuthorization(request: IncomingMessage, header: string): "right" | "wrong" {
+  const fields = new Map(
+    [...header.slice("Digest ".length).matchAll(/(\w+)=(?:"([^"]*)"|([^,\s]+))/gu)].map((match) => [
+      match[1] ?? "",
+      match[2] ?? match[3] ?? "",
+    ]),
+  );
+  const known = md5(`${USERNAME}:Camera:${PASSWORD}`);
+  const method = md5(`${request.method ?? "GET"}:${fields.get("uri") ?? ""}`);
+  const expected = md5(
+    `${known}:${DIGEST_NONCE}:${fields.get("nc") ?? ""}:${fields.get("cnonce") ?? ""}:${fields.get("qop") ?? ""}:${method}`,
+  );
+  return fields.get("username") === USERNAME && fields.get("response") === expected ? "right" : "wrong";
+}
+
 function authorization(request: IncomingMessage): "none" | "right" | "wrong" {
   const header = request.headers.authorization;
   if (!header) return "none";
+  if (header.startsWith("Digest ")) return digestAuthorization(request, header);
   return header === `Basic ${Buffer.from(`${USERNAME}:${PASSWORD}`).toString("base64")}` ? "right" : "wrong";
 }
 
@@ -51,6 +74,14 @@ function site(request: IncomingMessage, response: ServerResponse): void {
         ? '<iframe src="/frame"></iframe>'
         : "";
     page(response, 200, "open", embed);
+    return;
+  }
+  if (url.pathname === "/camera") {
+    if (sent === "right") page(response, 200, "camera-open");
+    else
+      page(response, 401, "unauthorized", "", {
+        "WWW-Authenticate": `Digest realm="Camera", qop="auth", nonce="${DIGEST_NONCE}", algorithm=MD5`,
+      });
     return;
   }
   const realm =
@@ -187,10 +218,42 @@ async function main(): Promise<void> {
     assert.equal(tabOf(other.id)?.httpSignIn, undefined);
     recordCases("navigation-closes-prompt");
 
-    const plainTab = await runCauseEffect(host.open(`${plainOrigin}/files`, "fixture-thread", "fixture-agent"));
-    await settled(plainTab.id, (current) => current.title === "unauthorized");
-    assert.equal(tabOf(plainTab.id)?.httpSignIn, undefined);
-    recordCases("plain-http-prompt-not-shown");
+    const cameraTab = await runCauseEffect(host.open(`${plainOrigin}/camera`, "fixture-thread", "fixture-agent"));
+    await settled(cameraTab.id, (current) => current.httpSignIn !== undefined && current.title === "unauthorized");
+    assert.deepEqual(tabOf(cameraTab.id)?.httpSignIn, { origin: plainOrigin });
+    assert.equal((await runCauseEffect(host.snapshot(cameraTab.id))).challenge?.status, "needs-user");
+    await assert.rejects(
+      runCauseEffect(
+        host.answerHttpSignIn({
+          tabId: cameraTab.id,
+          username: USERNAME,
+          password: PASSWORD,
+          origin: "http://other.local",
+        }),
+      ),
+      (error: unknown) => String(error).includes(sourceText("error.backend.browserHttpSignInInactive")),
+    );
+    assert.deepEqual(tabOf(cameraTab.id)?.httpSignIn, { origin: plainOrigin });
+    recordCases("answer-for-another-origin-refused");
+    await runCauseEffect(
+      host.answerHttpSignIn({ tabId: cameraTab.id, username: USERNAME, password: PASSWORD, origin: plainOrigin }),
+    );
+    await settled(cameraTab.id, (current) => current.title === "camera-open");
+    assert.equal(tabOf(cameraTab.id)?.httpSignIn, undefined);
+    recordCases("local-http-digest-prompt-signs-in");
+
+    const publicOrigin = `http://${PUBLIC_HOST}:${new URL(plainOrigin).port}`;
+    const publicTab = await runCauseEffect(host.open(`${publicOrigin}/files`, "fixture-thread", "fixture-agent"));
+    await settled(publicTab.id, (current) => current.title === "unauthorized");
+    assert.equal(tabOf(publicTab.id)?.httpSignIn, undefined);
+    const publicSnapshot = await runCauseEffect(host.snapshot(publicTab.id));
+    assert.equal(publicSnapshot.challenge?.vendor, "http-sign-in");
+    assert.equal(publicSnapshot.challenge?.status, "blocked");
+    assert.doesNotMatch(publicSnapshot.challenge?.next ?? "", /call request_takeover:/u);
+    await runCauseEffect(host.loadUrl(publicTab.id, `${publicOrigin}/open`));
+    await settled(publicTab.id, (current) => current.title === "open");
+    assert.equal((await runCauseEffect(host.snapshot(publicTab.id))).challenge, undefined);
+    recordCases("public-http-prompt-not-shown-agent-told");
 
     const imageTab = await runCauseEffect(host.open(`${secureOrigin}/open?image`, "fixture-thread", "fixture-agent"));
     await changed(() => requests.some((entry) => entry.path === "/image"));
@@ -213,7 +276,7 @@ async function main(): Promise<void> {
       electron: process.versions.electron,
       cases,
       scope:
-        "Owned hidden native process, temporary profile, and loopback HTTP and HTTPS fixture sites with HTTP Basic sign-in. BrowserHost only: no Team API transport, no renderer, no real site.",
+        "Owned hidden native process, temporary profile, and loopback HTTP and HTTPS fixture sites with HTTP Basic and Digest sign-in; a public-looking name mapped to loopback by host-resolver-rules. BrowserHost only: no Team API transport, no renderer, no real site, no proxy.",
     };
     await mkdir(dirname(reportPath), { recursive: true });
     await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);

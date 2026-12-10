@@ -101,6 +101,8 @@ export const messages = {
   "mobile.browser.location.answerFailed": "Не удалось ответить на запрос местоположения.",
   "mobile.browser.httpSignIn.title": "Вход в {site}",
   "mobile.browser.httpSignIn.description": "Этот сайт запрашивает собственное имя пользователя и пароль.",
+  "mobile.browser.httpSignIn.notSecure":
+    "Этот сайт запрашивает собственное имя пользователя и пароль по незащищённому соединению. Входите только на устройство в своей сети.",
   "mobile.browser.httpSignIn.refused": "Сайт не принял это имя пользователя или пароль.",
   "mobile.browser.httpSignIn.username": "Имя пользователя",
   "mobile.browser.httpSignIn.password": "Пароль",

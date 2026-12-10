@@ -190,6 +190,8 @@ export const messages = {
   "browser.signIn.failed": "OpenBot はサインインを送信できませんでした。",
   "browser.httpSignIn.title": "{site} にサインイン",
   "browser.httpSignIn.description": "このサイトは独自のユーザー名とパスワードを求めています。",
+  "browser.httpSignIn.notSecure":
+    "このサイトは安全でない接続で独自のユーザー名とパスワードを求めています。自分のネットワーク上の機器にだけサインインしてください。",
   "browser.httpSignIn.refused": "サイトはこのユーザー名またはパスワードを受け付けませんでした。",
   "browser.httpSignIn.username": "ユーザー名",
   "browser.httpSignIn.password": "パスワード",

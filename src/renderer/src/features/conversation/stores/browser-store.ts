@@ -712,9 +712,14 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     }
   }
 
-  async function answerBrowserHttpSignIn(tabId: string, answer: { username: string; password: string } | null) {
+  async function answerBrowserHttpSignIn(
+    tabId: string,
+    answer: { username: string; password: string; origin: string } | null,
+  ) {
     await conversationRuntime(deps.props).browser.answerHttpSignIn(
-      answer ? { tabId, username: answer.username, password: answer.password } : { tabId, cancel: true },
+      answer
+        ? { tabId, username: answer.username, password: answer.password, origin: answer.origin }
+        : { tabId, cancel: true },
     );
   }
 

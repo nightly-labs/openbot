@@ -193,6 +193,8 @@ export const messages = {
   "browser.signIn.failed": "OpenBot no pudo enviar el inicio de sesión.",
   "browser.httpSignIn.title": "Iniciar sesión en {site}",
   "browser.httpSignIn.description": "Este sitio pide su propio nombre de usuario y contraseña.",
+  "browser.httpSignIn.notSecure":
+    "Este sitio pide su propio nombre de usuario y contraseña por una conexión que no es segura. Inicia sesión solo en un dispositivo de tu propia red.",
   "browser.httpSignIn.refused": "El sitio no aceptó este nombre de usuario o esta contraseña.",
   "browser.httpSignIn.username": "Nombre de usuario",
   "browser.httpSignIn.password": "Contraseña",
