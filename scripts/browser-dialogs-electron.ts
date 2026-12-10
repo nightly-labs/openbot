@@ -32,6 +32,7 @@ const argument = (name: string) => {
   return value;
 };
 const fixtureRoot = argument("fixture-root");
+const pagePreload = argument("page-preload");
 const reportPath = argument("report-path");
 const runId = argument("run-id");
 
@@ -119,7 +120,7 @@ async function main(): Promise<void> {
       focusable: false,
       webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
     });
-    browser = new BrowserHost(window, join(fixtureRoot, "downloads"), join(fixtureRoot, "tabs.json"));
+    browser = new BrowserHost(window, join(fixtureRoot, "downloads"), join(fixtureRoot, "tabs.json"), { pagePreload });
     const host = browser;
 
     const call = (
@@ -236,8 +237,15 @@ async function main(): Promise<void> {
       const prompt = await click(tabId, "#prompt");
       assert.equal(prompt.success, true, text(prompt));
       assert.equal(JSON.parse(text(prompt)).dialog, undefined, "The agent got a prompt dialog.");
-      assert.match(text(prompt), /prompt\(\) is not supported/);
-      recordCases("prompt-not-claimed");
+      assert.doesNotMatch(text(prompt), /prompt\(\) is not supported/);
+      assert.match(text(prompt), /cannot show this pop-up.*Tell the user to do this step in their own browser/);
+      assert.equal(await title(contents), "prompt:null");
+      assert.equal(
+        await contents.executeJavaScript("prompt.toString()"),
+        "function prompt() { [native code] }",
+        "The page can see that OpenBot replaced prompt.",
+      );
+      recordCases("prompt-not-claimed", "prompt-cancels-with-agent-note");
 
       const submit = agentDialog(await click(tabId, "#submit"));
       const submitted = await answer(tabId, submit.id, true);
