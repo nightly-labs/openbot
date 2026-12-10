@@ -648,6 +648,9 @@ const STOP_TURN_END_WAIT_MS = 2_000;
 const CODEX_SESSION_IDLE_RELEASE_MS = 5 * 60_000;
 const CODEX_IDLE_SESSION_LIMIT = 1;
 
+/** How a Local scripts message treats a busy agent: wait for its own turn, or follow the busy-message mode. */
+export type ScriptMessageMode = "queue" | "steer";
+
 export type AgentUpdate = UpdateAgentInput & {
   ownBrowserSession?: boolean;
   browserProfileId?: string | null;
@@ -7971,8 +7974,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly sendQueuedMessage = Effect.fn("AgentService.sendQueuedMessage")(function* (
     this: AgentService,
     input: SendMessageInput,
+    mode: ScriptMessageMode = "queue",
   ): Effect.fn.Return<QueuedMessageReceipt, AgentLifecycleFailed> {
-    return yield* this.#sendMessageOnce(input, undefined, undefined, true);
+    return yield* this.#sendMessageOnce(input, undefined, undefined, mode === "queue");
   }).bind(this);
 
   #noteClosedQuestions(deliveryId: string, threadId: string, titles: readonly string[]): void {

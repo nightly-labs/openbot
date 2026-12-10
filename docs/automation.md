@@ -162,7 +162,15 @@ Send `{ "text": "Ask me which build to run", "clientMessageId": "bridge-message-
 `Content-Type: application/json`. The message uses the normal conversation queue. When the agent
 works, the message waits for the current turn to end and starts a turn of its own. It does not join
 the running turn, also when the agent adds chat messages to a running turn. Messages that wait together
-can start one turn, and then each of their deliveries gives the answer of that turn. The response is
+can start one turn, and then each of their deliveries gives the answer of that turn.
+
+Add `"mode": "steer"` to send the message as the app does while the agent works. The message then
+follows the agent's busy-message mode (**Steer** by default): it joins the running turn when the
+agent's provider can steer, and it waits in the queue when the provider cannot, when the turn is a
+routine run, or when the steer fails. When the agent's busy-message mode is **Queue**, the message
+waits. A steered message has no turn of its own: its delivery ends with the turn that it joined, so
+a script that waits for the answer to one message gets the answer of that turn. `"mode": "queue"` is
+the default and keeps the behavior above. Any other value gives `400`. The response is
 `202 { "messageId": string, "deliveries": [{ "id": string, "recipientAgentId": string,
 "status": string, "position": number | null }] }`.
 
