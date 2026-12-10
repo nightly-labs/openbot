@@ -4506,11 +4506,16 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   #stopRepeatingTurn(thread: AcpThread, turn: AcpTurn, reason: RepeatedStepStop): void {
     if (turn.stopped || turn.stoppedByOpenBot) return;
-    turn.failureCause = "turn_limit";
+    const endsQuietly = turn.quietNoUpdate;
+    if (!endsQuietly) turn.failureCause = "turn_limit";
     turn.stoppedByOpenBot = true;
     Effect.runFork(
       Effect.gen({ self: this }, function* () {
         yield* providerCall(() => this.#sessionConnection(thread).cancel({ sessionId: thread.id })).pipe(Effect.ignore);
+        if (endsQuietly) {
+          yield* this.#abandonTurn(thread, turn, "completed", null);
+          return;
+        }
         yield* this.#abandonTurn(
           thread,
           turn,
@@ -4527,7 +4532,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     this: AcpAgentClient,
     thread: AcpThread,
     turn: AcpTurn,
-    status: "interrupted" | "failed",
+    status: "interrupted" | "failed" | "completed",
     error: string | null,
   ) {
     if (thread.activeTurn !== turn || turn.completing) return;
