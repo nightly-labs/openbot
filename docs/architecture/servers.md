@@ -306,7 +306,7 @@ a voice name only when it is one of the contract. The web client does not use it
 
 `gemini-live-voice-v1` (`team-protocol/gemini-live-voice-v1.ts`) lets a member talk to an agent of the
 host by Gemini 4 Live (`gemini-4-live`), with a Gemini API key of the host. An owner or admin saves the
-key in Server Settings → Agents (`/v1/admin/gemini-live-voice/key`); on the host computer it is in
+key in Server Settings → Agent defaults (`/v1/admin/gemini-live-voice/key`); on the host computer it is in
 Settings → Voice. The key is encrypted in `gemini-live-key.json` and never leaves the host.
 `/v1/gemini-live-voice/status` tells each member if the host has a key; a client without it uses the
 next voice kind.

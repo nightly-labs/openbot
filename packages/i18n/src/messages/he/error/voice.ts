@@ -50,7 +50,9 @@ export const messages = {
   "error.voice.live.off": "הקול החי של Codex כבוי. אפשר להפעיל אותו בהגדרות ← קול.",
   "error.voice.geminiLive.off": "הקול החי של Gemini כבוי. אפשר להפעיל אותו בהגדרות ← קול.",
   "error.voice.geminiLive.serverKeyRequired":
-    "בשרת הזה אין מפתח Gemini API. הבעלים או מנהל יכולים להוסיף אותו בהגדרות השרת ← סוכנים.",
+    "בשרת הזה אין מפתח Gemini API. הבעלים או מנהל יכולים להוסיף אותו בהגדרות השרת ← ברירות מחדל של סוכנים.",
+  "error.voice.geminiLive.serverKeyRejected":
+    "Google לא קיבל את מפתח Gemini API של השרת הזה. הבעלים או מנהל יכולים לשנות אותו בהגדרות השרת ← ברירות מחדל של סוכנים.",
   "error.voice.geminiLive.unavailable": "מפתח Gemini API הזה לא יכול להשתמש ב-Gemini 4 Live.",
   "error.voice.geminiLive.failed": "לא ניתן היה להפעיל את הקול החי של Gemini: {reason}",
   "error.voice.geminiLive.connectionLost":

@@ -50,7 +50,9 @@ export const messages = {
   "error.voice.live.off": "صوت Codex المباشر متوقف. شغّله من الإعدادات ← الصوت.",
   "error.voice.geminiLive.off": "صوت Gemini المباشر متوقف. شغّله من الإعدادات ← الصوت.",
   "error.voice.geminiLive.serverKeyRequired":
-    "لا يوجد مفتاح Gemini API على هذا الخادم. يضيفه المالك أو مسؤول في إعدادات الخادم ← الوكلاء.",
+    "لا يوجد مفتاح Gemini API على هذا الخادم. يضيفه المالك أو مسؤول في إعدادات الخادم ← الإعدادات الافتراضية للوكلاء.",
+  "error.voice.geminiLive.serverKeyRejected":
+    "لم يقبل Google مفتاح Gemini API لهذا الخادم. يغيّره المالك أو مسؤول في إعدادات الخادم ← الإعدادات الافتراضية للوكلاء.",
   "error.voice.geminiLive.unavailable": "لا يمكن لمفتاح Gemini API هذا استخدام Gemini 4 Live.",
   "error.voice.geminiLive.failed": "تعذّر بدء صوت Gemini المباشر: {reason}",
   "error.voice.geminiLive.connectionLost": "انقطع اتصال صوت Gemini المباشر. ألغِ كتم الميكروفون لبدئه مرة أخرى.",

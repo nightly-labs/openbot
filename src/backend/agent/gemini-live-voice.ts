@@ -170,7 +170,7 @@ export class GeminiLiveVoice {
       .slice(0, VOICE_NAME_LIMIT)
       .trim();
     const setup = geminiLiveSetup(name);
-    const token = yield* this.#token(key, setup);
+    const token = yield* this.#token(key, setup, owner !== null);
     if (start !== this.#starts.get(memberId)) return yield* failure(sourceText("error.voice.live.disconnected"));
     const session: GeminiSession = { id: randomUUID(), agentId: agent.id, owner, calls: new Set() };
     this.#sessions.set(session.id, session);
@@ -257,7 +257,11 @@ export class GeminiLiveVoice {
     this.#hooks.emit({ type: "ended", sessionId: session.id, error }, session.owner?.memberId ?? null);
   }
 
-  #token(key: string, setup: ReturnType<typeof geminiLiveSetup>): Effect.Effect<string, GeminiLiveVoiceFailed> {
+  #token(
+    key: string,
+    setup: ReturnType<typeof geminiLiveSetup>,
+    serverKey: boolean,
+  ): Effect.Effect<string, GeminiLiveVoiceFailed> {
     const fetcher = this.#hooks.fetch ?? fetch;
     const url = `${this.#hooks.apiUrl ?? GEMINI_API_URL}/v1beta/auth_tokens`;
     const now = Date.now();
@@ -284,7 +288,7 @@ export class GeminiLiveVoice {
             catch: () => failure(sourceText("error.voice.speech.providerUnreachable", { provider: "Google" })),
           });
           const text = (yield* readLimitedBody(response, TOKEN_BODY_LIMIT, unreadable)).toString("utf8");
-          if (!response.ok) return yield* this.#refusal(response.status, text, key);
+          if (!response.ok) return yield* this.#refusal(response.status, text, key, serverKey);
           return yield* Option.match(decodeToken(text), {
             onNone: () => Effect.fail(unreadable()),
             onSome: ({ name }) => (name ? Effect.succeed(name) : Effect.fail(unreadable())),
@@ -300,7 +304,7 @@ export class GeminiLiveVoice {
     );
   }
 
-  #refusal(status: number, body: string, key: string): Effect.Effect<never, GeminiLiveVoiceFailed> {
+  #refusal(status: number, body: string, key: string, serverKey: boolean): Effect.Effect<never, GeminiLiveVoiceFailed> {
     const detail = Option.getOrUndefined(decodeGoogleError(body))?.error;
     const message = this.#hooks.redact((detail?.message ?? "").replaceAll(key, "…")).trim();
     logger.warn(`Google refused a Gemini live voice token with HTTP ${status}.`, {
@@ -309,7 +313,13 @@ export class GeminiLiveVoice {
     });
     const provider = GEMINI_LIVE_PROVIDER_NAME;
     if (status === 401 || (status === 400 && /\bapi key\b/i.test(message)))
-      return Effect.fail(failure(sourceText("error.voice.cloud.keyRejected", { provider })));
+      return Effect.fail(
+        failure(
+          serverKey
+            ? sourceText("error.voice.geminiLive.serverKeyRejected")
+            : sourceText("error.voice.cloud.keyRejected", { provider }),
+        ),
+      );
     if (status === 429)
       return Effect.fail(
         failure(

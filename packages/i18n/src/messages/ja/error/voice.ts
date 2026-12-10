@@ -55,7 +55,9 @@ export const messages = {
   "error.voice.live.off": "Codex ライブ音声はオフです。設定 → 音声 でオンにしてください。",
   "error.voice.geminiLive.off": "Gemini ライブ音声はオフです。設定 → 音声 でオンにしてください。",
   "error.voice.geminiLive.serverKeyRequired":
-    "このサーバーには Gemini API キーがありません。オーナーまたは管理者が、サーバーの設定 → エージェント で追加します。",
+    "このサーバーには Gemini API キーがありません。オーナーまたは管理者が、サーバーの設定 → エージェントのデフォルト で追加します。",
+  "error.voice.geminiLive.serverKeyRejected":
+    "Google はこのサーバーの Gemini API キーを受け付けませんでした。オーナーまたは管理者が、サーバーの設定 → エージェントのデフォルト で変更します。",
   "error.voice.geminiLive.unavailable": "この Gemini API キーでは Gemini 4 Live を使えません。",
   "error.voice.geminiLive.failed": "Gemini ライブ音声を開始できませんでした: {reason}",
   "error.voice.geminiLive.connectionLost":

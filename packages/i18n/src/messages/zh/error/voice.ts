@@ -47,7 +47,9 @@ export const messages = {
   "error.voice.live.off": "Codex 实时语音已关闭。请在 设置 → 语音 中打开。",
   "error.voice.geminiLive.off": "Gemini 实时语音已关闭。请在 设置 → 语音 中打开。",
   "error.voice.geminiLive.serverKeyRequired":
-    "该服务器没有 Gemini API 密钥。服务器所有者或管理员可以在 服务器设置 → 助手 中添加。",
+    "该服务器没有 Gemini API 密钥。服务器所有者或管理员可以在 服务器设置 → 助手默认值 中添加。",
+  "error.voice.geminiLive.serverKeyRejected":
+    "Google 未接受该服务器的 Gemini API 密钥。服务器所有者或管理员可以在 服务器设置 → 助手默认值 中更改。",
   "error.voice.geminiLive.unavailable": "该 Gemini API 密钥无法使用 Gemini 4 Live。",
   "error.voice.geminiLive.failed": "无法启动 Gemini 实时语音：{reason}",
   "error.voice.geminiLive.connectionLost": "Gemini 实时语音连接已中断。取消麦克风静音以重新开始。",

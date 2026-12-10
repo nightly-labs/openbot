@@ -56,7 +56,9 @@ export const messages = {
   "error.voice.live.off": "Codex live spraak staat uit. Zet het aan in Instellingen → Spraak.",
   "error.voice.geminiLive.off": "Gemini live spraak staat uit. Zet het aan in Instellingen → Spraak.",
   "error.voice.geminiLive.serverKeyRequired":
-    "Deze server heeft geen Gemini API-sleutel. De eigenaar of een beheerder voegt die toe in Serverinstellingen → Agents.",
+    "Deze server heeft geen Gemini API-sleutel. De eigenaar of een beheerder voegt die toe in Serverinstellingen → Standaarden voor agents.",
+  "error.voice.geminiLive.serverKeyRejected":
+    "Google heeft de Gemini API-sleutel van deze server niet geaccepteerd. De eigenaar of een beheerder wijzigt die in Serverinstellingen → Standaarden voor agents.",
   "error.voice.geminiLive.unavailable": "Deze Gemini API-sleutel kan Gemini 4 Live niet gebruiken.",
   "error.voice.geminiLive.failed": "Gemini live spraak kon niet starten: {reason}",
   "error.voice.geminiLive.connectionLost":

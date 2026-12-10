@@ -52,7 +52,9 @@ export const messages = {
   "error.voice.live.off": "Codex canlı ses kapalı. Ayarlar → Ses bölümünden açın.",
   "error.voice.geminiLive.off": "Gemini canlı ses kapalı. Ayarlar → Ses bölümünden açın.",
   "error.voice.geminiLive.serverKeyRequired":
-    "Bu sunucuda Gemini API anahtarı yok. Sahibi veya bir yönetici, Sunucu ayarları → Ajanlar bölümünden ekler.",
+    "Bu sunucuda Gemini API anahtarı yok. Sahibi veya bir yönetici, Sunucu ayarları → Ajan varsayılanları bölümünden ekler.",
+  "error.voice.geminiLive.serverKeyRejected":
+    "Google bu sunucunun Gemini API anahtarını kabul etmedi. Sahibi veya bir yönetici, Sunucu ayarları → Ajan varsayılanları bölümünden değiştirir.",
   "error.voice.geminiLive.unavailable": "Bu Gemini API anahtarı Gemini 4 Live'ı kullanamıyor.",
   "error.voice.geminiLive.failed": "Gemini canlı ses başlatılamadı: {reason}",
   "error.voice.geminiLive.connectionLost":

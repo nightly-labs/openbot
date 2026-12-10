@@ -4,6 +4,7 @@ import {
   ELEVENLABS_VOICE_MODEL_ID,
   type ElevenLabsSpeechVoice,
   isSpeechLanguage,
+  LOCAL_SERVER_ID,
   SPEECH_MODEL_ID,
   type SpeechKeyProvider,
   type SpeechModelId,
@@ -101,7 +102,7 @@ export function createSettingsVoiceStore(active: () => boolean) {
       voice.getSpeechModelStatus(),
       voice.getSpeechSettings(),
       voice.getServer(),
-      voice.getGeminiLiveStatus(),
+      voice.getGeminiLiveStatus(LOCAL_SERVER_ID),
     ])
       .then(([statuses, settings, speechStatus, speechSettings, server, gemini]) => {
         for (const status of statuses) setStatus(status);
@@ -274,7 +275,7 @@ export function createSettingsVoiceStore(active: () => boolean) {
 
   function setGeminiLiveKey(key: string | null): Promise<boolean> {
     return voicePort()
-      .voice.setGeminiLiveKey({ key })
+      .voice.setGeminiLiveKey({ key }, LOCAL_SERVER_ID)
       .then((status) => {
         setState((draft) => {
           draft.geminiLiveKey = status.available;

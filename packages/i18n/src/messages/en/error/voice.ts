@@ -54,7 +54,9 @@ export const messages = defineMessages("error.voice", {
   "error.voice.live.off": "Codex live voice is off. Turn it on in Settings → Voice.",
   "error.voice.geminiLive.off": "Gemini live voice is off. Turn it on in Settings → Voice.",
   "error.voice.geminiLive.serverKeyRequired":
-    "This server has no Gemini API key. An owner or admin adds it in Server settings → Agents.",
+    "This server has no Gemini API key. An owner or admin adds it in Server settings → Agent defaults.",
+  "error.voice.geminiLive.serverKeyRejected":
+    "Google did not accept the Gemini API key of this server. An owner or admin changes it in Server settings → Agent defaults.",
   "error.voice.geminiLive.unavailable": "This Gemini API key cannot use Gemini 4 Live.",
   "error.voice.geminiLive.failed": "Gemini live voice could not start: {reason}",
   "error.voice.geminiLive.connectionLost":

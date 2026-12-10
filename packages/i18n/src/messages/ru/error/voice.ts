@@ -55,7 +55,9 @@ export const messages = {
   "error.voice.live.off": "Живой голос Codex выключен. Включите его в Настройки → Голос.",
   "error.voice.geminiLive.off": "Живой голос Gemini выключен. Включите его в Настройки → Голос.",
   "error.voice.geminiLive.serverKeyRequired":
-    "На этом сервере нет ключа Gemini API. Владелец или администратор добавляет его в разделе Настройки сервера → Агенты.",
+    "На этом сервере нет ключа Gemini API. Владелец или администратор добавляет его в разделе Настройки сервера → Настройки агентов по умолчанию.",
+  "error.voice.geminiLive.serverKeyRejected":
+    "Google не принял ключ Gemini API этого сервера. Владелец или администратор меняет его в разделе Настройки сервера → Настройки агентов по умолчанию.",
   "error.voice.geminiLive.unavailable": "Этот ключ Gemini API не может использовать Gemini 4 Live.",
   "error.voice.geminiLive.failed": "Не удалось запустить живой голос Gemini: {reason}",
   "error.voice.geminiLive.connectionLost":

@@ -55,7 +55,9 @@ export const messages = {
   "error.voice.live.off": "A voz ao vivo do Codex está desativada. Ative-a em Definições → Voz.",
   "error.voice.geminiLive.off": "A voz ao vivo do Gemini está desativada. Ative-a em Configurações → Voz.",
   "error.voice.geminiLive.serverKeyRequired":
-    "Este servidor não tem uma chave de API do Gemini. O proprietário ou um administrador a adiciona em Configurações do servidor → Agentes.",
+    "Este servidor não tem uma chave de API do Gemini. O proprietário ou um administrador a adiciona em Configurações do servidor → Padrões dos agentes.",
+  "error.voice.geminiLive.serverKeyRejected":
+    "O Google não aceitou a chave de API do Gemini deste servidor. O proprietário ou um administrador a altera em Configurações do servidor → Padrões dos agentes.",
   "error.voice.geminiLive.unavailable": "Esta chave de API do Gemini não pode usar o Gemini 4 Live.",
   "error.voice.geminiLive.failed": "Não foi possível iniciar a voz ao vivo do Gemini: {reason}",
   "error.voice.geminiLive.connectionLost":

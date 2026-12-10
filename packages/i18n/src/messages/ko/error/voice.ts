@@ -52,7 +52,9 @@ export const messages = {
   "error.voice.live.off": "Codex 라이브 음성이 꺼져 있습니다. 설정 → 음성에서 켜세요.",
   "error.voice.geminiLive.off": "Gemini 라이브 음성이 꺼져 있어요. 설정 → 음성에서 켜세요.",
   "error.voice.geminiLive.serverKeyRequired":
-    "이 서버에는 Gemini API 키가 없어요. 소유자나 관리자가 서버 설정 → 에이전트에서 추가할 수 있어요.",
+    "이 서버에는 Gemini API 키가 없어요. 소유자나 관리자가 서버 설정 → 에이전트 기본값에서 추가할 수 있어요.",
+  "error.voice.geminiLive.serverKeyRejected":
+    "Google이 이 서버의 Gemini API 키를 받아들이지 않았어요. 소유자나 관리자가 서버 설정 → 에이전트 기본값에서 변경할 수 있어요.",
   "error.voice.geminiLive.unavailable": "이 Gemini API 키로는 Gemini 4 Live를 사용할 수 없어요.",
   "error.voice.geminiLive.failed": "Gemini 라이브 음성을 시작하지 못했어요: {reason}",
   "error.voice.geminiLive.connectionLost":

@@ -1708,7 +1708,7 @@ Network traffic can also occur when:
   masked, then goes to Google to be spoken. The voice transcript is not added to the chat; no recording
   is kept. Google handles the audio and the text under its own policy and the terms of the user's
   Gemini API key. The setting is saved in `speech-preference.json`. It is off by default;
-- an owner or admin saves a Gemini API key for a server in **Server Settings → Agents**, and a member of
+- an owner or admin saves a Gemini API key for a server in **Server Settings → Agent defaults**, and a member of
   that server starts Gemini live voice from the desktop app or the web client. The server gets the
   token from Google as above, with its own key, and gives only the token to the member's device. The
   microphone audio and the spoken reply then go directly between the member's device and Google, not

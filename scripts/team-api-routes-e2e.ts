@@ -63,7 +63,6 @@ import {
   disconnectedPasswordManager,
   EMAIL_PICTURE_ERROR,
   EMAIL_TEMPLATE_LIMITS,
-  GEMINI_LIVE_PROVIDER_NAME,
   type GeminiLiveEvent,
   type HermesImportPreview,
   type HiddenAgentsSnapshot,
@@ -18977,8 +18976,8 @@ try {
     await call("POST", route.key, { token: adaToken, json: { key: "rejected-key" }, ...v10 });
     const rejected = await call("POST", route.start, { token: bobToken, ...v10, json: start });
     check(
-      "a key that Google refuses answers 409 with the sentence for the member",
-      errorIs(rejected, 409, sourceText("error.voice.cloud.keyRejected", { provider: GEMINI_LIVE_PROVIDER_NAME })),
+      "a server key that Google refuses answers 409 with the sentence that sends the member to the server owner or admin",
+      errorIs(rejected, 409, sourceText("error.voice.geminiLive.serverKeyRejected")),
       summary(rejected),
     );
     await call("POST", route.key, { token: adaToken, json: { key: "gemini-test-key" }, ...v10 });
