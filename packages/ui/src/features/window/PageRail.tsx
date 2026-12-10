@@ -578,6 +578,7 @@ interface RailPage {
   id: PageRailPinnablePage;
   label: string;
   icon: typeof Bot;
+  iconClass?: string | undefined;
   open: (button: HTMLElement) => void;
   preload?: (() => void) | undefined;
   menu?: readonly RailMenuItem[] | undefined;
@@ -797,7 +798,13 @@ export function PageRail(props: PageRailProps) {
         open: onSchedule,
       });
     }
-    list.push({ id: "usage", label: t("app.rail.usage"), icon: ChartArea, open: props.onUsage });
+    list.push({
+      id: "usage",
+      label: t("app.rail.usage"),
+      icon: ChartArea,
+      iconClass: "window-rail-page-icon-usage",
+      open: props.onUsage,
+    });
     const onLibrary = props.onLibrary;
     if (onLibrary) {
       list.push({ id: "library", label: t("app.rail.library"), icon: GalleryVerticalEnd, open: onLibrary });
@@ -870,7 +877,7 @@ export function PageRail(props: PageRailProps) {
                 onClick={page().open}
                 onPreload={page().preload}
               >
-                <Dynamic component={page().icon} aria-hidden="true" />
+                <Dynamic component={page().icon} class={page().iconClass} aria-hidden="true" />
               </RailButton>
             )}
           </For>
