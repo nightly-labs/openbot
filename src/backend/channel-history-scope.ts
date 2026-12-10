@@ -11,7 +11,7 @@ import type { ChannelStore } from "./channel-store";
 
 const SCAN_PAGE = 200;
 export const CHANNEL_HISTORY_SCAN_LIMIT = 2_000;
-export const CHANNEL_HISTORY_PAGE_LIMIT = 100;
+const CHANNEL_HISTORY_PAGE_LIMIT = 100;
 
 const runIds = z.array(z.string().min(1).max(INPUT_LIMITS.identifier)).max(CHANNEL_HISTORY_SCOPE_RUN_LIMIT);
 
@@ -113,10 +113,7 @@ export function isEmptyHistoryScope(scope: ChannelHistoryScope): boolean {
   );
 }
 
-export function historyScopeFilter(
-  scope: ChannelHistoryScope,
-  runs: ChannelRuns,
-): (message: ChannelMessage) => boolean {
+function historyScopeFilter(scope: ChannelHistoryScope, runs: ChannelRuns): (message: ChannelMessage) => boolean {
   const after = scope.after === undefined ? undefined : Date.parse(scope.after);
   const before = scope.before === undefined ? undefined : Date.parse(scope.before);
   const only = scope.taskIds === undefined ? undefined : new Set(scope.taskIds);
