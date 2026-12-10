@@ -17,6 +17,7 @@ export const AGENT_PROVIDERS = [
   "inception",
   "deepseek",
   "openrouter",
+  "openllm",
   "hermes",
   "acp",
   "kimi",
@@ -467,6 +468,29 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
     approvalsInFullAccess: true,
     foldersInFullAccess: false,
   },
+  openllm: {
+    id: "openllm",
+    displayName: "OpenLLM",
+    cliName: "Pi CLI",
+    onboardingDescription: "Your AI plans, API keys and local models through OpenLLM",
+    signInMessage: "Add an OpenLLM API key to continue.",
+    installGuideLink: null,
+    defaultModel: "plus",
+    legacyModelPrefix: null,
+    authKind: "openllm",
+    pickerOrder: 16,
+    localCodeSignIn: null,
+    signInPageEnd: "callback",
+    skillFolders: [".agents/skills"],
+    homeSkills: "native",
+    workspaceInstructionFiles: ["AGENTS.md", "CLAUDE.md"],
+    workspaceEnforcement: "confined-process",
+    steer: "native",
+    concurrentTurns: true,
+    reportsUsage: false,
+    approvalsInFullAccess: true,
+    foldersInFullAccess: false,
+  },
   hermes: {
     id: "hermes",
     displayName: "Hermes",
@@ -477,7 +501,7 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
     defaultModel: "",
     legacyModelPrefix: null,
     authKind: "hermes",
-    pickerOrder: 16,
+    pickerOrder: 17,
     localCodeSignIn: "device",
     signInPageEnd: "page",
     skillFolders: [".agents/skills"],
@@ -592,6 +616,7 @@ export const LOCAL_ONLY_PROVIDERS = [
   "inception",
   "deepseek",
   "openrouter",
+  "openllm",
   "hermes",
   "acp",
 ] as const satisfies readonly AgentProviderId[];
@@ -606,7 +631,12 @@ export function poolsProviderAccounts(provider: AgentProviderRef): boolean {
   return !isOneOf(UNPOOLED_ACCOUNT_PROVIDERS, provider);
 }
 
-export const KEY_ONLY_PROVIDERS = ["inception", "deepseek", "openrouter"] as const satisfies readonly AgentProviderId[];
+export const KEY_ONLY_PROVIDERS = [
+  "inception",
+  "deepseek",
+  "openrouter",
+  "openllm",
+] as const satisfies readonly AgentProviderId[];
 export type KeyOnlyProviderId = (typeof KEY_ONLY_PROVIDERS)[number];
 
 export function isKeyOnlyProvider(provider: AgentProviderRef): provider is KeyOnlyProviderId {

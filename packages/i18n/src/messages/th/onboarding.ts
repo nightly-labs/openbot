@@ -47,6 +47,7 @@ export const messages = {
   "onboarding.provider.inceptionKey": "โมเดล Mercury ด้วยคีย์ API ของ Inception",
   "onboarding.provider.deepseekKey": "โมเดล DeepSeek ด้วยคีย์ API ของ DeepSeek",
   "onboarding.provider.openrouterKey": "หลายโมเดลด้วยคีย์ API ของ OpenRouter",
+  "onboarding.provider.openllmKey": "แพ็กเกจ AI, คีย์ API และโมเดลในเครื่องของคุณผ่าน OpenLLM",
   "onboarding.provider.tryFree": "ลองใช้ฟรี",
   "onboarding.provider.noSignIn": "ไม่ต้องลงชื่อเข้าใช้",
   "onboarding.provider.more": "ผู้ให้บริการเพิ่มเติม",
