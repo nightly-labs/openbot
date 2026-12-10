@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
+import { AGENT_PROVIDERS, latestTurnAnswer } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 
@@ -12,6 +12,7 @@ const root = await mkdtemp(join(tmpdir(), "openbot-acp-repeat-stop-"));
 const userData = join(root, "user-data");
 const home = join(root, "home");
 const fakeAgy = join(root, "antigravity", "1.5.15", "bin", "antigravity");
+const noUpdateLog = join(root, "no-update.jsonl");
 const REPEAT_STOP = "repeated the same step many times, so OpenBot stopped this turn";
 const FAILURE_STOP = "repeated a failed step many times, so OpenBot stopped this turn";
 
@@ -28,6 +29,7 @@ const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 
 const FAKE_AGY = `#!/usr/bin/env node
 const NL = String.fromCharCode(10);
+const NO_UPDATE_LOG = ${JSON.stringify(noUpdateLog)};
 if (process.argv[2] === "--version") { process.stdout.write("1.5.15" + NL); process.exit(0); }
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
 const models = { availableModels: [{ modelId: "gemini-flash", name: "gemini-flash" }], currentModelId: "gemini-flash" };
@@ -35,16 +37,17 @@ const THOUGHT = "I need to find the correct tool name for listing local skills b
 const NOTE = "Let me read the next page of the notes to continue the review.";
 const POLL_NOTE = "The build is still running, so I will check the output folder again.";
 const cancelled = new Set();
+const servers = new Map();
 let sessions = 0;
 let calls = 0;
 const pause = () => new Promise((done) => setTimeout(done, 15));
 function lastLine(prompt) {
   const text = (prompt ?? []).map((part) => part.text ?? "").join(NL);
-  const marks = ["LOOP-TOOL", "LOOP-TEXT", "LOOP-CYCLE", "LOOP-FAIL", "LOOP-STATUS", "SAME-NOTE", "PROGRESS", "POLL", "PLAIN"].map((mark) => [mark, text.lastIndexOf(mark)]);
+  const marks = ["LOOP-TOOL", "LOOP-TEXT", "LOOP-CYCLE", "LOOP-FAIL", "LOOP-STATUS", "SAME-NOTE", "PROGRESS", "POLL", "PLAIN", "QUIET-LOOP"].map((mark) => [mark, text.lastIndexOf(mark)]);
   return marks.sort((a, b) => b[1] - a[1])[0][1] >= 0 ? marks[0][0] : "PLAIN";
 }
 function step(mode, index) {
-  if (mode === "LOOP-TOOL") return { title: "search_tools", rawInput: { query: "list skill" }, rawOutput: { output: "No match." } };
+  if (mode === "LOOP-TOOL" || mode === "QUIET-LOOP") return { title: "search_tools", rawInput: { query: "list skill" }, rawOutput: { output: "No match." } };
   if (mode === "LOOP-TEXT") return { title: "search_tools", rawInput: { query: "list skill " + index }, rawOutput: { output: "No match." } };
   if (mode === "LOOP-CYCLE")
     return index % 2
@@ -58,11 +61,24 @@ function step(mode, index) {
   if (mode === "POLL") return { title: "bash", rawInput: { command: "sleep 5 && ls dist" }, rawOutput: { output: "ls: dist: No such file" } };
   return { title: "read", rawInput: { path: "page-" + index + ".md" }, rawOutput: { output: "Page " + index } };
 }
+async function mcp(server, method, id, params) {
+  const headers = { "content-type": "application/json", accept: "application/json, text/event-stream" };
+  for (const header of server.headers ?? []) headers[header.name] = header.value;
+  const response = await fetch(server.url, { method: "POST", headers, body: JSON.stringify({ jsonrpc: "2.0", id, method, params }) });
+  return response.text();
+}
+async function callNoUpdate(sessionId) {
+  const server = (servers.get(sessionId) ?? []).find((entry) => entry.type === "http" && entry.name === "openbot");
+  if (!server) return "no openbot server";
+  await mcp(server, "initialize", 1, { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "fake-agy", version: "1" } });
+  return mcp(server, "tools/call", 2, { name: "routine_no_update", arguments: {} });
+}
 async function prompt(message) {
   const sessionId = message.params.sessionId;
   const mode = lastLine(message.params.prompt);
   const update = (value) => write({ method: "session/update", params: { sessionId, update: value } });
   const steps = mode === "PLAIN" ? 0 : 20;
+  if (mode === "QUIET-LOOP") require("node:fs").appendFileSync(NO_UPDATE_LOG, JSON.stringify({ answer: await callNoUpdate(sessionId) }) + NL);
   for (let index = 0; index < steps; index += 1) {
     if (cancelled.has(sessionId)) break;
     if (mode === "LOOP-TEXT") update({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: THOUGHT } });
@@ -87,6 +103,8 @@ function handle(message) {
   if (message.id === undefined) return;
   if (message.method === "initialize")
     return write({ id: message.id, result: { protocolVersion: 1, authMethods: [], agentCapabilities: { loadSession: true, sessionCapabilities: { resume: {} } } } });
+  if (message.method === "session/new" || message.method === "session/resume" || message.method === "session/load")
+    servers.set(message.method === "session/new" ? "agy-" + process.pid + "-" + (sessions + 1) : params.sessionId, params.mcpServers ?? []);
   if (message.method === "session/new") return write({ id: message.id, result: { sessionId: "agy-" + process.pid + "-" + ++sessions, models } });
   if (message.method === "session/resume" || message.method === "session/load") return write({ id: message.id, result: { sessionId: params.sessionId, models } });
   if (message.method === "session/prompt") return void prompt(message);
@@ -151,9 +169,16 @@ const cases = [
 
 const report: {
   cases: { mode: string; stopped: boolean; finished: boolean; nextMessageCompleted: boolean }[];
+  routineRuns: {
+    mode: string;
+    status: string;
+    error: string | null;
+    noUpdateAnswer: string | null;
+    shownAnswer: string | null;
+  }[];
   passed: boolean;
   error?: string;
-} = { cases: [], passed: false };
+} = { cases: [], routineRuns: [], passed: false };
 
 await mkdir(join(root, "antigravity", "1.5.15", "bin"), { recursive: true });
 await writeFile(fakeAgy, FAKE_AGY, { mode: 0o755 });
@@ -210,6 +235,64 @@ try {
     assert.equal(stopped, item.stop !== null, `${item.mode}: the stop message shows only for a loop.`);
     assert.equal(finished, item.stop === null, `${item.mode}: a turn with progress finishes.`);
     assert.equal(deliveryStatus(next), "completed", `${item.mode}: the next message completes.`);
+  }
+  const patrol = await runCauseEffect(
+    agents.createAgent({
+      name: "Patrol",
+      description: "Checks a routine run that repeats a step.",
+      avatarSeed: "patrol",
+      avatarHue: null,
+      provider: "antigravity",
+      model: "gemini-flash",
+      initialMessage: "Start.",
+    }),
+  );
+  await waitFor("the patrol's first turn to end", () => idle(patrol.id));
+  await runCauseEffect(agents.updateAgent({ agentId: patrol.id, allowAutomation: true }));
+  for (const item of [
+    { mode: "QUIET-LOOP", status: "succeeded", stop: null },
+    { mode: "LOOP-TOOL", status: "failed", stop: REPEAT_STOP },
+  ] as const) {
+    const routine = agents.createRoutine({
+      agentId: patrol.id,
+      name: `Patrol ${item.mode}`,
+      instruction: `Check the sources. Tell me only what is new. ${item.mode}`,
+      active: false,
+      timezone: "UTC",
+      schedule: { kind: "daily", time: "09:00" },
+      runIn: "thread",
+    });
+    const started = await runCauseEffect(
+      agents.runRoutineFromAutomation({ agentId: patrol.id, routineId: routine.id, payload: "" }),
+    );
+    const run = await waitFor(`the ${item.mode} routine run`, () =>
+      agents
+        .listRoutineRuns({ agentId: patrol.id, routineId: routine.id })
+        .find((entry) => entry.id === started.id && !["queued", "running"].includes(entry.status)),
+    );
+    await waitFor(`the ${item.mode} routine turn`, () => idle(patrol.id));
+    const noUpdateAnswer =
+      item.mode === "QUIET-LOOP"
+        ? (await readFile(noUpdateLog, "utf8").catch(() => "")).trim().split("\n").at(-1) || null
+        : null;
+    const turnId = run.deliveryId ? (mailbox.getDelivery(run.deliveryId)?.delivery.turnId ?? null) : null;
+    const shownAnswer = turnId
+      ? (latestTurnAnswer(store.database.readTurnAssistantMessages(patrol.id, turnId), turnId)?.text ?? null)
+      : null;
+    report.routineRuns.push({
+      mode: item.mode,
+      status: run.status,
+      error: run.error ?? null,
+      noUpdateAnswer,
+      shownAnswer,
+    });
+    assert.equal(run.status, item.status, `${item.mode}: the routine run ends as ${item.status}.`);
+    if (item.stop === null) {
+      assert.equal(run.error ?? null, null, `${item.mode}: a quiet routine run shows no error.`);
+      assert.match(noUpdateAnswer ?? "", /quiet/, `${item.mode}: routine_no_update answered quiet.`);
+      assert.ok(turnId, `${item.mode}: the routine run has a turn.`);
+      assert.equal(shownAnswer, null, `${item.mode}: a quiet routine run shows no answer in the chat.`);
+    } else assert.ok(run.error?.includes(item.stop), `${item.mode}: a loop before routine_no_update still stops.`);
   }
   report.passed = true;
 } catch (error) {
