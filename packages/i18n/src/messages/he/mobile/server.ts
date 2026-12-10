@@ -139,6 +139,11 @@ export const messages = {
   "mobile.server.drawer.join": "הצטרפות לשרת",
   "mobile.server.drawer.add": "הוספת שרת",
   "mobile.server.drawer.settings": "הגדרות",
+  "mobile.server.drawer.credits.yours": "{amount} שלך",
+  "mobile.server.drawer.credits.server": "{amount} בשרת הזה",
+  "mobile.server.drawer.credits.label": "קרדיטים: {personal} שלך, {server} ב-{name}",
+  "mobile.server.drawer.credits.labelPersonal": "קרדיטים: {personal} שלך",
+  "mobile.server.drawer.credits.hint": "פתיחת הקרדיטים שלך והקרדיטים של השרתים שלך",
   "mobile.server.drawer.close": "סגירת מגירת השרתים",
   "mobile.server.invite.noExpiry": "{role} · ללא תפוגה",
   "mobile.server.invite.expires": "{role} · תפוגה ב-{date}",
@@ -1272,7 +1277,7 @@ export const messages = {
     "רק הצ'אט ״הודעה לעצמך״ שלך והאנשים שאישרת יכולים לכתוב. אנשים אחרים לא מקבלים תשובה. כשהאפשרות כבויה, OpenBot משיב לאנשים לא מוכרים עם קוד.",
   "mobile.server.connectors.whatsapp.workingMessage": "הודעת ״עובד על זה…״",
   "mobile.server.connectors.whatsapp.workingMessageDescription":
-    "OpenBot שולח אותה בזמן שהסוכן עובד, ואז מחליף אותה בתשובה. בקשה שממתינה לבקשה קודמת מקבלת גם הודעת המתנה. במספר אישי, רק הצ'אט ״הודעה לעצמך״ מקבל את ההודעות האלה. יש לכבות כדי לשלוח רק את התשובה.",
+    "OpenBot שולח אותה בזמן שהסוכן עובד, ואז מחליף אותה בתשובה. בקשה שממתינה לבקשה קודמת מקבלת גם הודעת המתנה. רק הצ'אט ״הודעה לעצמך״ מקבל את ההודעות האלה, ולא צ'אטים וקבוצות אחרים. יש לכבות כדי לשלוח רק את התשובה.",
   "mobile.server.connectors.whatsapp.statusReactions": "תגובות סטטוס",
   "mobile.server.connectors.whatsapp.statusReactionsDescription":
     "OpenBot מגיב עם 👀 כשהודעה מגיעה ועם ✅ כשהתשובה מוכנה. יש לכבות כדי לא לשלוח תגובות.",

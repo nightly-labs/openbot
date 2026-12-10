@@ -7,7 +7,7 @@ export interface AgentLiveActivityNative {
   starter: LiveActivityStarter<AgentLiveActivityProps>;
   setSealKeys(keys: { seal: string; tag: string } | null, fallback: AgentLiveActivityProps): void;
   saveAvatar(name: string, dataUrl: string): string | null;
-  hasAvatar(file: string): boolean;
+  hasAvatar(file: string): Promise<boolean>;
   renderBloub(seed: string, hue: AvatarHue | null, mood: AvatarMood, color: AvatarColor | null): Promise<string>;
   removeAvatars(keep: ReadonlySet<string>): void;
 }

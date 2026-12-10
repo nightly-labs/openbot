@@ -286,6 +286,9 @@ export const messages = {
   "error.backend.googleSignInNeedsAccount":
     "יש להתחבר קודם לחשבון OpenBot. OpenBot צריך אותו כדי להשלים התחברות עם Google.",
   "error.backend.googleSignInUnavailable": "OpenBot לא הצליח להשלים את ההתחברות עם Google. יש לנסות שוב מאוחר יותר.",
+  "error.backend.googleMcpDailyLimit":
+    "{service} הגיע למגבלה היומית של OpenBot עבור חשבון Google הזה. השירות יפעל שוב מחר.",
+  "error.backend.googleMcpLimited": "Google הגבילה את השימוש ב-{service} לעת עתה. יש לנסות שוב מאוחר יותר.",
   "error.backend.mcpSignInAppRefused":
     "שרת ההתחברות לא קיבל את אפליקציית ההתחברות של השרת הזה. יש לבדוק את ה-Client ID ואת ה-Client secret של אפליקציית ההתחברות, ואז להתחבר שוב.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -325,6 +328,8 @@ export const messages = {
     "OpenBot לא הצליח להפעיל את שרת ה-MCP {name}, כי התוכנה שלו לא מותקנת במחשב שמריץ את OpenBot. יש להתקין את האפליקציה שמספקת את {name} במחשב הזה, או לכבות את {name} בחנות, אפליקציות.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} לא יכול להשתמש בשרת ה-MCP {name}, כי לכלי {tool} שלו יש פורמט קלט ש-{provider} לא תומך בו. הסוכנים של {provider} עובדים בלי {name}. סוכנים עם ספקים אחרים עדיין יכולים להשתמש בו.",
+  "error.backend.mcpServerToolCheckPending":
+    "הסוכנים של {provider} לא משתמשים בשרת ה-MCP {name} בצ׳אט הזה, כי {name} לא שלח את רשימת הכלים שלו בזמן. צ׳אט מאוחר יותר יוכל להשתמש ב-{name} אחרי ש-OpenBot יבדוק את הכלים שלו.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} הפסיק לחכות לפני שהשרת התחיל, ולכן הסוכנים שלו לא מקבלים את הכלים של השרת הזה.",
   "error.backend.mcpServerStoppedDuringCall": "שרת ה-MCP נעצר לפני שענה לקריאה הזו.",

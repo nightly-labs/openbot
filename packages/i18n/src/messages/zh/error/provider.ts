@@ -236,6 +236,8 @@ export const messages = {
     "OpenCode Go 拒绝了该请求。新的 API 密钥无法解决此问题。你的 OpenCode Go 套餐可能未激活，或者 OpenCode Go 可能屏蔽了你的网络：某些服务会屏蔽 VPN、代理或某些国家/地区。请在 OpenCode Console 中确认套餐已激活，或关闭 VPN，然后重试。你也可以选择其他模型。",
   "error.provider.opencodeServiceFailure":
     "由于本地服务故障，OpenCode 无法完成本轮对话。请重试；若错误持续，请在设置中重新连接 OpenCode。",
+  "error.provider.opencodeStorageFailure":
+    "OpenCode 无法将本轮对话保存到自己的存储中，因此本轮已停止。请重新发送消息。如果经常发生，请减少同时工作的 OpenCode 智能体数量，并确认磁盘有可用空间。",
   "error.provider.opencodeEventTooLarge":
     "由于某个智能体打开了对 OpenCode 来说过大的文件，OpenCode 已停止。这使所有 OpenCode 智能体的工作同时停止。请重新发送消息，并告诉智能体不要打开大于约 7 MB 的文件。",
   "error.provider.opencodeStillStarting": "OpenCode 未能及时完成加载。OpenBot 会再试一次。",
@@ -299,6 +301,10 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} 结束本轮对话时没有给出回答。请在频道中点击“继续”再次运行任务，或点击“重新分配”将它交给其他成员。",
   "error.provider.acpProcessStopped": "{provider} 在回答前停止了。请重新发送消息。",
+  "error.provider.lowMemoryStopped":
+    "{provider} 在该服务器内存不足时停止了。请减少同时工作的智能体数量，然后重新发送消息。",
+  "error.provider.lowMemoryStoppedHosted":
+    "{provider} 在该服务器内存不足时停止了。请减少同时工作的智能体数量，然后重新发送消息。更大的套餐可为服务器提供更多内存。",
   "error.provider.chatgptPageFailed": "OpenBot 无法打开 ChatGPT 连接页面。",
   "error.provider.noneReady": "没有可用的助手服务商。",
   "error.provider.claudeTurnActive": "请等待当前 Claude 对话结束，再刷新其上下文。",
@@ -460,6 +466,8 @@ export const messages = {
     "Muse 无法启动某个 MCP 服务器，并在本次会话中停用了 MCP。OpenBot 已带着聊天记录开启新的 Muse 会话，请重试。如果仍然报错，请关闭 Computer Use，或对该助手关闭启动失败的 MCP 服务器。",
   "error.provider.claudeSessionMissing":
     "Claude Code 找不到此聊天已保存的会话。OpenBot 已带着聊天记录开启新的 Claude Code 会话，请重试。",
+  "error.provider.claudeMcpHistoryRefused":
+    "模型无法读取此聊天中较早的一次工具调用。OpenBot 已带着聊天记录开启新的 Claude Code 会话，请重试。如果错误仍然出现，请选择其他模型。",
   "error.provider.opencodeSessionMissing":
     "OpenCode 找不到此聊天已保存的会话。OpenBot 已带着聊天记录开启新的 OpenCode 会话，请重试。",
   "error.provider.sessionTurnLimit":

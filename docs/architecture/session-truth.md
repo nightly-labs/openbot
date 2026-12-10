@@ -35,6 +35,13 @@ full 150 ms (`read.slow`). With 50, 58 % of the reads on 2026-12-08 also started
 in 113-133 ms (p50), and a D1 read from there also takes about 120 ms. So production sets 150 again
 since 2026-12-09.
 
+Production sets 400 since 2026-12-10. With 150, 33 % of the reads from EU, NA, AS and OC were slow
+on 2026-12-09 (20:22-21:15Z). The object started cold for 73 % of these reads (`read.cold`): the
+reads of one user are far apart, so the object stops between them. 47 % of the object answers took
+100-250 ms, 11 % took 250-500 ms and 1.4 % took 500 ms or more (`read.ms`). A read that the object
+answers in 150-400 ms now does not start the D1 read. A read that the object does not answer in
+400 ms waits at most 250 ms more than with 150.
+
 `SESSION_TRUTH_FAR_READ_WAIT_MS` (default 400) is the read wait for a request from South America
 (`SA`) or Africa (`AF`), from `request.cf.continent`. Cloudflare does not start Durable Objects on
 these continents: it starts them in the nearest other region, and an object never moves. So each
@@ -367,7 +374,11 @@ made or revoked in the last 60 s are skipped. The object counts each difference 
 | `read.slow` | the object did not answer in the read wait |
 | `read.far` | the read used the far wait (a request from South America or Africa) |
 | `read.slow.far` | a `read.far` read that was also `read.slow` (also counted in `read.slow`) |
+| `read.at.<continent>`, `read.slow.at.<continent>` | reads, and `read.slow` reads, by the continent of the request (`AF`, `AN`, `AS`, `EU`, `NA`, `OC`, `SA` or `other`) |
+| `read.ms.<continent>.<bucket>` | the time of each object answer: `lt100`, `lt250`, `lt500`, `lt1000`, `lt2000` or `ge2000` ms. A slow answer is also counted when D1 answered first, if the request is still open. |
+| `read.cold.<continent>` | an object answer that came from an object that started for this read |
 | `cache.hit`, `cache.miss` | with `TRUTH_LOCAL_CACHE` `on`: the local answer cache answered, or the read asked the object |
+| `cache.ms.<bucket>` | the time of each local answer cache lookup, with the same buckets as `read.ms` |
 | `read.verified` | object answers checked against the D1 primary |
 | `diff.read.missing`, `diff.read.revoked`, `diff.read.expired`, `diff.read.user`, `diff.read.mobile` | an object answer that the D1 primary does not agree with |
 | `stale.marked`, `stale.failed` | stale marks set, and stale marks that failed |

@@ -48,6 +48,7 @@ import {
   AUTO_RESULT_KEY_PREFIX,
   channelLane,
   type DeliveryContext,
+  type FailedTurnEvidence,
   type MailboxStore,
   MESSAGING_LANE,
   type UsageLimitContinuation,
@@ -87,6 +88,8 @@ import {
   finishCheckGap,
   namesRoutineOnlyTool,
   ROUTINE_RUN_AUTHOR,
+  routineResultSummary,
+  shownFileNames,
 } from "./finish-check";
 import { readCapturedSteps } from "./handoff-tool-steps";
 import type { ImageGenRuntime } from "./image-gen-runtime";
@@ -334,6 +337,7 @@ export interface TurnHooks {
   redactMcp(text: string): string;
   modelTextMask(): ModelTextMask;
   checkFinish?(agentId: string, input: FinishCheckInput): Effect.Effect<FinishCheckResult | null>;
+  requestTimezone?(deliveryId: string): { timezone: string; userTimezone: boolean };
   awaitsChannelResult(agentId: string, taskId: string | null): boolean;
   routineRunEndedQuiet?(turnId: string): void;
   emitToolUsage(usage: ToolUsageSignal): void;
@@ -1134,9 +1138,10 @@ export class TurnLifecycle {
     const linked = originRequest.length > 0;
     const request = linked ? originRequest : texts(deliveries);
     if (request.length === 0) return Effect.succeed(null);
-    const requestFromUser = (linked && origin ? [origin] : deliveries).every(
-      ({ delivery }) => delivery.sender.kind === "user",
-    );
+    const requestDeliveries = linked && origin ? [origin] : deliveries;
+    const requestFromUser = requestDeliveries.every(({ delivery }) => delivery.sender.kind === "user");
+    const firstRequest = requestDeliveries[0]?.delivery;
+    const zone = firstRequest && this.#hooks.requestTimezone?.(firstRequest.id);
     const userTurn =
       requestFromUser && deliveries.length > 0 && deliveries.every(({ delivery }) => delivery.sender.kind === "user");
     const lineAuthor = (message: ConversationMessage): FinishCheckChatLine["author"] =>
@@ -1179,6 +1184,9 @@ export class TurnLifecycle {
         message.turnId !== undefined && requestTurnIds.has(message.turnId) ? completedFormLine(message) : null;
       return line === null ? [] : [redact(line)];
     });
+    const shownFiles = snapshot.messages.flatMap((message) =>
+      message.turnId !== undefined && requestTurnIds.has(message.turnId) ? shownFileNames(message).map(redact) : [],
+    );
     const input: FinishCheckInput = {
       request,
       ...(requestFromUser ? { requestFromUser } : {}),
@@ -1201,8 +1209,12 @@ export class TurnLifecycle {
       ...(earlierAnswers.length > 0 ? { earlierAnswers } : {}),
       ...(earlierGaps.length > 0 ? { earlierGaps } : {}),
       ...(completedForms.length > 0 ? { completedForms } : {}),
+      ...(shownFiles.length > 0 ? { shownFiles } : {}),
       continuations,
       ...(awaitsTeammate ? { awaitsTeammate } : {}),
+      ...(firstRequest && zone
+        ? { clock: { now: new Date().toISOString(), requestedAt: firstRequest.createdAt, ...zone } }
+        : {}),
     };
     const mayContinue = () =>
       this.#planContinuation.waitsForCheck(agentId, taskId) && this.#mayContinue(agentId, taskId, turnId, deliveries);
@@ -3816,7 +3828,11 @@ export class TurnLifecycle {
             !refused &&
             !limited &&
             (tokenRefused || (failureCause !== undefined && TEMPORARY_REQUEST_CAUSES.has(failureCause)));
-          for (const { delivery } of deliveries) yield* this.#answerFailedRequest(agentId, delivery.id, temporary);
+          const evidence = turnEvidence(snapshot.messages, turnId, trace, subagents?.subagents, (text) =>
+            redactText(this.#hooks.redactMcp(text)),
+          );
+          for (const { delivery } of deliveries)
+            yield* this.#answerFailedRequest(agentId, delivery.id, temporary, evidence);
           yield* this.#relayTaskResults(
             agentId,
             turnId,
@@ -4407,7 +4423,12 @@ export class TurnLifecycle {
     );
   });
 
-  #answerFailedRequest(agentId: string, deliveryId: string, temporary: boolean): Effect.Effect<void> {
+  #answerFailedRequest(
+    agentId: string,
+    deliveryId: string,
+    temporary: boolean,
+    evidence: FailedTurnEvidence,
+  ): Effect.Effect<void> {
     return this.#mailbox
       .answerFailedRequest(
         deliveryId,
@@ -4415,6 +4436,7 @@ export class TurnLifecycle {
         (id) => this.#store.has(id),
         false,
         temporary,
+        evidence,
       )
       .pipe(
         Effect.match({
@@ -4903,7 +4925,13 @@ export class TurnLifecycle {
           ? {}
           : {
               tool: toolCallName(item),
-              result: completed ? toolResultText(item, (text) => redactText(this.#hooks.redactMcp(text))) : null,
+              result: completed
+                ? toolResultText(
+                    item,
+                    (text) => redactText(this.#hooks.redactMcp(text)),
+                    (text) => routineResultSummary(toolCallName(item), text),
+                  )
+                : null,
               evidence: completed ? toolEvidence(item) : null,
             }),
       });
@@ -5042,6 +5070,23 @@ function noResultNote(
   redact: (text: string) => string,
   withoutEvidence: string | null,
 ): string {
+  const { lines, unblock } = turnEvidence(messages, turnId, trace, subagents, redact);
+  if (lines.length === 0 && withoutEvidence !== null) return withoutEvidence;
+  return [
+    "Status: blocked",
+    "Result: OpenBot note, not written by this teammate: the teammate's turn ended with no written result and no error. The requested work can be unfinished.",
+    `Evidence: ${lines.length > 0 ? lines.join(" ") : "none"}`,
+    `Unblock: ${unblock}`,
+  ].join("\n");
+}
+
+function turnEvidence(
+  messages: readonly ConversationMessage[],
+  turnId: string,
+  trace: ConversationTurnTrace | null,
+  subagents: readonly ConversationSubagent[] | undefined,
+  redact: (text: string) => string,
+): FailedTurnEvidence {
   const line = (text: string) => redact(text).replace(/\s+/gu, " ").trim().slice(0, NO_RESULT_TEXT_LIMIT);
   const steps = trace?.steps.filter((step) => step.kind === "tool") ?? [];
   const files = messages
@@ -5069,19 +5114,13 @@ function noResultNote(
         .map((subagent) => line(subagent.title) || "subagent")
         .join("; ")}.`,
     );
-  if (evidence.length === 0 && withoutEvidence !== null) return withoutEvidence;
   const unblock =
     running.length > 0
       ? "Do not send the same request again while the background work runs. Wait for it, or ask the teammate for its state."
       : evidence.length > 0
         ? "Do not send the same request again. Check the steps and files above first, then finish the rest yourself or ask the teammate only for the part that is missing."
         : "Check what is done, then finish the rest yourself or send the teammate a narrower request.";
-  return [
-    "Status: blocked",
-    "Result: OpenBot note, not written by this teammate: the teammate's turn ended with no written result and no error. The requested work can be unfinished.",
-    `Evidence: ${evidence.length > 0 ? evidence.join(" ") : "none"}`,
-    `Unblock: ${unblock}`,
-  ].join("\n");
+  return { lines: evidence, unblock };
 }
 
 function isRepeatedWork(item: { type?: unknown; phase?: unknown; text?: unknown; failureReport?: unknown }): boolean {

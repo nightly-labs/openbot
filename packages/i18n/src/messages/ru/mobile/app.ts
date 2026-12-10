@@ -37,6 +37,7 @@ export const messages = {
   "mobile.app.route.routine": "Регулярная задача",
   "mobile.app.route.threads": "Ветки",
   "mobile.app.route.usage": "Использование",
+  "mobile.app.route.remoteDesktop": "Управление компьютером",
   "mobile.app.route.marketplace": "Каталог",
   "mobile.app.route.library": "Библиотека",
   "mobile.app.route.dashboard": "Панель",

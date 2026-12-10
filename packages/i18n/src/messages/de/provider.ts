@@ -51,6 +51,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "Diagnosedaten kopieren",
   "provider.action.cancelRestart": "Neustart abbrechen",
   "provider.restartPending": "Startet neu, sobald die aktuellen Aufgaben beendet sind",
+  "provider.endpointWait.title": "Endpunkt-Änderungen warten",
+  "provider.endpointWait.agents":
+    "{name} liest deine Endpunkt-Änderungen, wenn die Hintergrundarbeit von {agents} endet, bis zu 30 Minuten nachdem diese Arbeit ruhig wird.",
+  "provider.endpointWait.background":
+    "{name} liest deine Endpunkt-Änderungen, wenn die Hintergrundarbeit seiner Agenten endet, bis zu 30 Minuten nachdem diese Arbeit ruhig wird.",
+  "provider.endpointWait.restart": "Ein Neustart liest sie sofort und beendet diese Arbeit.",
+  "provider.picker.customPendingBackground":
+    "Die Modelle deiner Endpunkte sind noch nicht geladen. Der Anbieter liest sie, wenn die Hintergrundarbeit seiner Agenten endet. Servereinstellungen > Anbieter zeigt, welche Agenten.",
   "provider.action.install": "Installieren",
   "provider.action.signIn": "Anmelden",
   "provider.action.apiKey": "API-Schlüssel",

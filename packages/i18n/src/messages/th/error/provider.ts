@@ -243,6 +243,8 @@ export const messages = {
     "OpenCode Go ปฏิเสธคำขอ API key ใหม่แก้ปัญหานี้ไม่ได้ แพ็กเกจ OpenCode Go ของคุณอาจไม่ได้ใช้งานอยู่ หรือ OpenCode Go อาจบล็อกเครือข่ายของคุณ: บางบริการบล็อก VPN พร็อกซี หรือบางประเทศ ตรวจสอบว่าแพ็กเกจของคุณใช้งานอยู่ใน OpenCode Console หรือปิด VPN แล้วลองอีกครั้ง คุณยังเลือกโมเดลอื่นได้ด้วย",
   "error.provider.opencodeServiceFailure":
     "OpenCode ทำรอบนี้ไม่เสร็จเพราะบริการภายในเครื่องล้มเหลว ลองอีกครั้ง หากข้อผิดพลาดยังเกิดอยู่ ให้เชื่อมต่อ OpenCode อีกครั้งในการตั้งค่า",
+  "error.provider.opencodeStorageFailure":
+    "OpenCode บันทึกรอบนี้ลงในพื้นที่จัดเก็บของตัวเองไม่ได้ รอบนี้จึงหยุดลง ส่งข้อความอีกครั้ง หากเกิดขึ้นบ่อย ให้เอเจนต์ OpenCode ทำงานพร้อมกันน้อยลง และตรวจสอบว่าดิสก์มีพื้นที่ว่าง",
   "error.provider.opencodeEventTooLarge":
     "OpenCode หยุดทำงานเพราะเอเจนต์เปิดไฟล์ที่ใหญ่เกินไปสำหรับ OpenCode ทำให้งานของเอเจนต์ OpenCode ทั้งหมดหยุดพร้อมกัน ส่งข้อความอีกครั้ง และบอกเอเจนต์ไม่ให้เปิดไฟล์ที่ใหญ่กว่าประมาณ 7 MB",
   "error.provider.opencodeStillStarting": "OpenCode โหลดไม่เสร็จภายในเวลาที่กำหนด OpenBot จะลองอีกครั้ง",
@@ -306,6 +308,10 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} จบรอบโดยไม่มีคำตอบ ในช่อง ให้คลิก “ทำต่อ” เพื่อรันงานอีกครั้ง หรือ “มอบหมายใหม่” เพื่อส่งให้สมาชิกคนอื่น",
   "error.provider.acpProcessStopped": "{provider} หยุดก่อนที่จะตอบ ส่งข้อความอีกครั้ง",
+  "error.provider.lowMemoryStopped":
+    "{provider} หยุดทำงานขณะที่เซิร์ฟเวอร์นี้มีหน่วยความจำเหลือน้อย ให้เอเจนต์ทำงานพร้อมกันน้อยลง แล้วส่งข้อความอีกครั้ง",
+  "error.provider.lowMemoryStoppedHosted":
+    "{provider} หยุดทำงานขณะที่เซิร์ฟเวอร์นี้มีหน่วยความจำเหลือน้อย ให้เอเจนต์ทำงานพร้อมกันน้อยลง แล้วส่งข้อความอีกครั้ง แพ็กเกจที่ใหญ่กว่าจะให้หน่วยความจำแก่เซิร์ฟเวอร์มากขึ้น",
   "error.provider.chatgptPageFailed": "OpenBot ไม่สามารถเปิดหน้าการเชื่อมต่อ ChatGPT ได้",
   "error.provider.noneReady": "ยังไม่มีผู้ให้บริการเอเจนต์ที่พร้อมใช้งาน",
   "error.provider.claudeTurnActive": "รอให้รอบของ Claude ที่ทำงานอยู่เสร็จก่อนรีเฟรชบริบท",
@@ -465,6 +471,8 @@ export const messages = {
     "Muse เริ่มเซิร์ฟเวอร์ MCP ไม่ได้และบล็อก MCP ในเซสชันนี้ OpenBot เริ่มเซสชัน Muse ใหม่พร้อมประวัติแชท ลองอีกครั้ง หากข้อผิดพลาดยังเกิดอยู่ ให้ปิดควบคุมคอมพิวเตอร์หรือเซิร์ฟเวอร์ MCP ที่ล้มเหลวสำหรับเอเจนต์นี้",
   "error.provider.claudeSessionMissing":
     "Claude Code ไม่พบเซสชันที่บันทึกไว้ของแชทนี้ OpenBot เริ่มเซสชัน Claude Code ใหม่พร้อมประวัติแชท ลองอีกครั้ง",
+  "error.provider.claudeMcpHistoryRefused":
+    "โมเดลอ่านการเรียกใช้เครื่องมือก่อนหน้าในแชทนี้ไม่ได้ OpenBot เริ่มเซสชัน Claude Code ใหม่พร้อมประวัติแชทแล้ว ลองอีกครั้ง หากยังเกิดข้อผิดพลาด ให้เลือกโมเดลอื่น",
   "error.provider.opencodeSessionMissing":
     "OpenCode ไม่พบเซสชันที่บันทึกไว้ของแชทนี้ OpenBot เริ่มเซสชัน OpenCode ใหม่พร้อมประวัติแชท ลองอีกครั้ง",
   "error.provider.sessionTurnLimit":

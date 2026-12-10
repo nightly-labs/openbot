@@ -325,6 +325,9 @@ export const messages = {
     "Primero inicia sesión en tu cuenta de OpenBot. OpenBot la necesita para completar un inicio de sesión con Google.",
   "error.backend.googleSignInUnavailable":
     "OpenBot no pudo completar el inicio de sesión con Google. Inténtalo de nuevo más tarde.",
+  "error.backend.googleMcpDailyLimit":
+    "{service} alcanzó el límite de hoy de OpenBot para esta cuenta de Google. Volverá a funcionar mañana.",
+  "error.backend.googleMcpLimited": "Google limitó el uso de {service} por ahora. Inténtalo de nuevo más tarde.",
   "error.backend.mcpSignInAppRefused":
     "El servidor de inicio de sesión no aceptó la app de inicio de sesión de este servidor. Revisa el ID de cliente y el secreto de cliente de la app de inicio de sesión y vuelve a iniciar sesión.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -369,6 +372,8 @@ export const messages = {
     "OpenBot no pudo iniciar el servidor MCP {name}, porque su programa no está instalado en el equipo que ejecuta OpenBot. Instala la aplicación que ofrece {name} en ese equipo, o desactiva {name} en Marketplace, Apps.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} no puede usar el servidor MCP {name}, porque su herramienta {tool} tiene un formato de entrada que {provider} no admite. Los agentes de {provider} funcionan sin {name}. Los agentes con otros proveedores aún pueden usarlo.",
+  "error.backend.mcpServerToolCheckPending":
+    "Los agentes de {provider} no usan el servidor MCP {name} en este chat, porque {name} no envió su lista de herramientas a tiempo. Un chat posterior puede usar {name} cuando OpenBot haya revisado sus herramientas.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} dejó de esperar antes de que el servidor se iniciara, así que sus agentes no reciben las herramientas de este servidor.",
   "error.backend.mcpServerStoppedDuringCall": "El servidor MCP se detuvo antes de responder a esta llamada.",

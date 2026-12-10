@@ -218,6 +218,10 @@ import {
   AGENT_THREAD_REQUESTS_CAPABILITY,
   AGENT_THREAD_REQUESTS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-thread-requests-v1";
+import {
+  AGENT_THREAD_UNREAD_CAPABILITY,
+  AGENT_THREAD_UNREAD_ROUTE,
+} from "@openbot/contracts/team-protocol/agent-thread-unread-v1";
 import { AGENT_THREADS_CAPABILITY, AGENT_THREADS_ROUTES } from "@openbot/contracts/team-protocol/agent-threads-v1";
 import {
   AGENT_USAGE_LIMIT_CAPABILITY,
@@ -338,6 +342,11 @@ import {
   CONVERSATION_UNREAD_FROM_CAPABILITY,
   CONVERSATION_UNREAD_FROM_ROUTE,
 } from "@openbot/contracts/team-protocol/conversation-unread-from-v1";
+import {
+  CREDITS_HOLD_OWN_CAPABILITY,
+  CREDITS_HOLD_OWN_CODECS,
+  CREDITS_HOLD_OWN_ROUTES,
+} from "@openbot/contracts/team-protocol/credits-hold-own-v1";
 import {
   AGENT_HIDDEN_WORK_CAPABILITY,
   CHANNEL_PAGE_TASKS_CAPABILITY,
@@ -643,6 +652,7 @@ import {
 } from "@openbot/contracts/team-protocol/thread-message-search-v1";
 import { UI_BLOCK_PREVIEW_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/ui-block-preview-edit-v1";
 import { USAGE_CREDITS_CAPABILITY, USAGE_CREDITS_ROUTES } from "@openbot/contracts/team-protocol/usage-credits-v1";
+import { USAGE_LIMIT_EVENT_CAPABILITY } from "@openbot/contracts/team-protocol/usage-limit-event-v1";
 import {
   TEAM_APP_VERSION_HEADER,
   TEAM_CAPABILITIES_HEADER,
@@ -2295,10 +2305,18 @@ const fakeAgents: TeamApiAgents = {
     record("pendingMediaApproval", agentId, requestId);
     return agentId === "agent-ada" && requestId === 8 ? fakeMediaOffer : undefined;
   },
-  pendingCreditsHold: (agentId, requestId, canEnable) => {
+  pendingCreditsHold: (agentId, requestId, canEnable, owner) => {
     record("pendingCreditsHold", agentId, requestId, canEnable);
     return agentId === "agent-ada" && requestId === 10
-      ? { reason: "agentsOff", images: 2, videos: 1, cost: 160, balance: null, canEnable }
+      ? {
+          reason: "agentsOff",
+          images: 2,
+          videos: 1,
+          cost: 160,
+          balance: null,
+          canEnable,
+          ...(owner ? { own: 300 } : {}),
+        }
       : undefined;
   },
   respondToCreditsHold: (input, responder) => {
@@ -2308,6 +2326,13 @@ const fakeAgents: TeamApiAgents = {
         new AgentLifecycleFailed({
           operation: "respondToCreditsHold",
           cause: new InactiveAttentionRequest(sourceText("error.backend.approvalInactive")),
+        }),
+      );
+    if (input.action === "own" && !responder?.owner)
+      return Effect.fail(
+        new AgentLifecycleFailed({
+          operation: "respondToCreditsHold",
+          cause: new ForbiddenAttentionAnswer(sourceText("error.backend.approvalOwnerOnly")),
         }),
       );
     if (input.action === "enable" && !responder?.person?.canAdminister)
@@ -2577,7 +2602,19 @@ const fakeAgentTasks: TeamApiAgentTasks = {
   },
   renameTask: unused("renameTask"),
   deleteTask: (input) => Effect.sync(() => record("deleteTask", input)),
-  listTaskReads: unused("listTaskReads"),
+  listTaskReads: (agentId, memberId) => {
+    record("listTaskReads", agentId, memberId);
+    const unread = agentId === "agent-oc" ? 0 : 3;
+    return [
+      { taskId: `${agentId}-task-read`, unreadCount: 0, firstUnreadMessageId: null, throughMessageId: "message-1" },
+      {
+        taskId: `${agentId}-task-unread`,
+        unreadCount: unread,
+        firstUnreadMessageId: unread > 0 ? "message-2" : null,
+        throughMessageId: "message-1",
+      },
+    ];
+  },
   markTaskRead: unused("markTaskRead"),
   branchTask: unused("branchTask"),
 };
@@ -14022,6 +14059,51 @@ try {
         errorIs(goneHold, 409, sourceText("error.backend.approvalInactive")),
       [summary(memberEnable), summary(stillHeld), summary(skipped), summary(badAction), summary(goneHold)],
     );
+    const withOwn = { capabilities: [...capabilities, CREDITS_HOLD_OWN_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const ownerToken = (await runCauseEffect(store.login("owner", OWNER_PASSWORD))).sessionToken;
+    const ownerRead = await call("POST", route.read, { token: ownerToken, ...withOwn, json: holdRead });
+    const ownerOlderRead = await call("POST", route.read, { token: ownerToken, ...v10, json: holdRead });
+    const memberOwnRead = await call("POST", route.read, { token: bobToken, ...withOwn, json: holdRead });
+    const ownUse = await call("POST", CREDITS_HOLD_OWN_ROUTES.use, { token: ownerToken, ...withOwn, json: holdRead });
+    const ownCall = callsOf("respondToCreditsHold").at(-1);
+    const memberOwnUse = await call("POST", CREDITS_HOLD_OWN_ROUTES.use, {
+      token: bobToken,
+      ...withOwn,
+      json: holdRead,
+    });
+    const ownWithoutCapability = await call("POST", CREDITS_HOLD_OWN_ROUTES.use, {
+      token: ownerToken,
+      ...v10,
+      json: holdRead,
+    });
+    const ownOnHoldRoute = await call("POST", route.hold, {
+      token: ownerToken,
+      ...withOwn,
+      json: { ...holdRead, action: "own" },
+    });
+    check(
+      "the host advertises credits-hold-own-v1, only the owner with it reads the own credits of a hold and pays from them, a member gets 403, and the host refuses the own route without the capability and the own action on the old route (400)",
+      list(field(newest.body, "capabilities")).includes(CREDITS_HOLD_OWN_CAPABILITY) &&
+        decodeMediaApprovalReadResponse(ownerRead.body).hold?.own === 300 &&
+        CREDITS_HOLD_OWN_CODECS.get(CREDITS_HOLD_OWN_ROUTES.use)?.response(200, ownUse.body) !== undefined &&
+        decodeMediaApprovalReadResponse(ownerOlderRead.body).hold?.own === undefined &&
+        decodeMediaApprovalReadResponse(memberOwnRead.body).hold?.own === undefined &&
+        ownUse.status === 200 &&
+        decodeCreditsHoldResponse(ownUse.body) === null &&
+        isDeepStrictEqual(ownCall?.[0], { ...holdRead, action: "own" }) &&
+        errorIs(memberOwnUse, 403, sourceText("error.backend.approvalOwnerOnly")) &&
+        ownWithoutCapability.status === 400 &&
+        ownOnHoldRoute.status === 400,
+      [
+        summary(ownerRead),
+        summary(ownerOlderRead),
+        summary(memberOwnRead),
+        summary(ownUse),
+        summary(memberOwnUse),
+        summary(ownWithoutCapability),
+        summary(ownOnHoldRoute),
+      ],
+    );
     const memberMute = await call("POST", route.muted, { token: bobToken, ...v10, json: { muted: true } });
     const adminUnmute = await call("POST", route.muted, { token: adaToken, ...v10, json: { muted: false } });
     const badMute = await call("POST", route.muted, { token: bobToken, ...v10, json: { muted: "yes" } });
@@ -19730,6 +19812,47 @@ try {
   }
 
   {
+    const limitReached = {
+      type: "usage-limit-reached" as const,
+      agentId: "agent-ada",
+      provider: "claude" as const,
+      resetsAt: 1_900_000_000,
+      agentCount: 2,
+    };
+    const isLimitReached = (event: DynamicRecord) => event.type === "usage-limit-reached";
+    const emitLimitReached = () => {
+      for (const listener of agentEventListeners) listener(limitReached);
+    };
+    const withCapability = await openEventSocket([USAGE_LIMIT_EVENT_CAPABILITY]);
+    const withoutCapability = await openEventSocket(null);
+    let limitArrived = false;
+    for (let attempt = 0; attempt < 20 && !limitArrived; attempt += 1) {
+      emitLimitReached();
+      limitArrived = await withCapability.arrived(isLimitReached, 250);
+    }
+    emitLimitReached();
+    for (const listener of agentEventListeners)
+      listener({ type: "conversation-invalidated", agentId: "agent-ada", revision: 91_002 });
+    const barrier = await withoutCapability.arrived(
+      (event) => event.type === "conversation-invalidated" && event.revision === 91_002,
+      5_000,
+    );
+    withCapability.socket.close();
+    withoutCapability.socket.close();
+    check(
+      "a provider usage limit reaches a client with usage-limit-event-v1 with the provider, the reset time and the agent count, and no client without it",
+      limitArrived &&
+        withCapability.events.filter(isLimitReached).every((event) => isDeepStrictEqual(event, limitReached)) &&
+        barrier &&
+        !withoutCapability.events.some(isLimitReached),
+      {
+        with: withCapability.events.filter(isLimitReached),
+        without: withoutCapability.events.map((event) => event.type),
+      },
+    );
+  }
+
+  {
     const capabilities = [AGENT_QUEUE_TASK_CAPABILITY];
     const v9 = { capabilities, protocol: TEAM_PROTOCOL_V9 };
     const body = { agentId: "agent-ada", deliveryId: "delivery-1" };
@@ -19914,6 +20037,35 @@ try {
           [{ ...order, deliveryIds: ["delivery-stale"] }],
         ]),
       [summary(reordered), summary(stale)],
+    );
+  }
+
+  {
+    const unread = { capabilities: [AGENT_THREAD_UNREAD_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const unreadThread = (agentId: string) => ({
+      agentId,
+      reads: [
+        {
+          taskId: `${agentId}-task-unread`,
+          unreadCount: 3,
+          firstUnreadMessageId: "message-2",
+          throughMessageId: "message-1",
+        },
+      ],
+    });
+    const unsupported = await call("POST", AGENT_THREAD_UNREAD_ROUTE, { token: bobToken, json: {} });
+    const listed = await call("POST", AGENT_THREAD_UNREAD_ROUTE, { token: bobToken, ...unread, json: {} });
+    accessLevels = { revision: 28, everyone: { "agent-ada": "view" }, roles: [] };
+    const viewer = await call("POST", AGENT_THREAD_UNREAD_ROUTE, { token: bobToken, ...unread, json: {} });
+    accessLevels = { revision: 29, everyone: {}, roles: [] };
+    check(
+      "a member reads the unread threads of all agents in one request: only agents with unread threads, only unread threads, and no agent that the member can only view",
+      errorIs(unsupported, 400, sourceText("error.backend.threadRemoteUnsupported")) &&
+        listed.status === 200 &&
+        isDeepStrictEqual(listed.body, { agents: [unreadThread("agent-ada"), unreadThread("agent-pi")] }) &&
+        viewer.status === 200 &&
+        isDeepStrictEqual(viewer.body, { agents: [unreadThread("agent-pi")] }),
+      [summary(unsupported), summary(listed), summary(viewer)],
     );
   }
 

@@ -272,6 +272,8 @@ export const messages = {
     "OpenCode Go isteği reddetti. Yeni bir API anahtarı bunu düzeltmez. OpenCode Go planınız etkin olmayabilir veya OpenCode Go ağınızı engelliyor olabilir: bazı hizmetler VPN'leri, proxy'leri veya bazı ülkeleri engeller. Planınızın OpenCode Console'da etkin olduğundan emin olun ya da VPN'i kapatın, sonra yeniden deneyin. Başka bir model de seçebilirsiniz.",
   "error.provider.opencodeServiceFailure":
     "Yerel hizmeti başarısız olduğu için OpenCode bu turu tamamlayamadı. Tekrar deneyin. Hata devam ederse Ayarlar'dan OpenCode'a yeniden bağlanın.",
+  "error.provider.opencodeStorageFailure":
+    "OpenCode bu turu kendi depolama alanına kaydedemediği için tur durdu. Mesajınızı yeniden gönderin. Bu sık oluyorsa aynı anda daha az OpenCode ajanı çalıştırın ve diskte boş alan olduğundan emin olun.",
   "error.provider.opencodeEventTooLarge":
     "Bir ajan OpenCode için fazla büyük bir dosya açtığı için OpenCode durdu. Bu, tüm OpenCode ajanlarının çalışmasını aynı anda durdurdu. Mesajınızı yeniden gönderin. Ajanlarınıza yaklaşık 7 MB'tan büyük dosyaları açmamalarını söyleyin.",
   "error.provider.opencodeStillStarting": "OpenCode zamanında yüklenmeyi bitiremedi. OpenBot yeniden deneyecek.",
@@ -345,6 +347,10 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} turu yanıt vermeden bitirdi. Kanalda görevi yeniden çalıştırmak için Devam et'e, başka bir üyeye vermek için Yeniden ata'ya tıklayın.",
   "error.provider.acpProcessStopped": "{provider} yanıt vermeden önce durdu. Mesajı yeniden gönderin.",
+  "error.provider.lowMemoryStopped":
+    "{provider}, bu sunucunun belleği azken durdu. Aynı anda daha az ajanın çalışmasını sağlayın, sonra mesajı yeniden gönderin.",
+  "error.provider.lowMemoryStoppedHosted":
+    "{provider}, bu sunucunun belleği azken durdu. Aynı anda daha az ajanın çalışmasını sağlayın, sonra mesajı yeniden gönderin. Daha büyük bir plan sunucuya daha fazla bellek sağlar.",
   "error.provider.chatgptPageFailed": "OpenBot ChatGPT bağlantı sayfasını açamadı.",
   "error.provider.noneReady": "Hiçbir ajan sağlayıcısı hazır değil.",
   "error.provider.claudeTurnActive": "Bağlamını yenilemeden önce etkin Claude turunun bitmesini bekleyin.",
@@ -519,6 +525,8 @@ export const messages = {
     "Muse bir MCP sunucusunu başlatamadı ve bu oturumda MCP’yi engelledi. OpenBot, sohbet geçmişiyle yeni bir Muse oturumu başlattı. Tekrar deneyin. Hata devam ederse bu ajan için Bilgisayar Kullanımı’nı veya başarısız olan MCP sunucusunu kapatın.",
   "error.provider.claudeSessionMissing":
     "Claude Code bu sohbetin kayıtlı oturumunu bulamadı. OpenBot sohbet geçmişiyle yeni bir Claude Code oturumu başlattı. Tekrar deneyin.",
+  "error.provider.claudeMcpHistoryRefused":
+    "Model bu sohbetteki önceki bir araç çağrısını okuyamadı. OpenBot, sohbet geçmişiyle yeni bir Claude Code oturumu başlattı. Tekrar deneyin. Hata devam ederse başka bir model seçin.",
   "error.provider.opencodeSessionMissing":
     "OpenCode bu sohbetin kayıtlı oturumunu bulamadı. OpenBot sohbet geçmişiyle yeni bir OpenCode oturumu başlattı. Tekrar deneyin.",
   "error.provider.sessionTurnLimit":

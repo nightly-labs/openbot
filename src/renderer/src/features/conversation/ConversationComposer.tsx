@@ -1157,7 +1157,7 @@ export function ConversationComposer() {
                   levels={voiceLevels()}
                   elapsedSeconds={voiceElapsedSeconds()}
                   modelProgress={voiceModelProgress()}
-                  blocked={!(props.agent || channel) || !agentReady() || threadVoiceBusy()}
+                  blocked={!(props.agent || channel) || !agentReady() || threadVoiceBusy() || voiceConversationOpen()}
                   onStart={() => void startVoiceRecording()}
                   onCancel={cancelVoiceRecording}
                   onFinish={stopVoiceRecording}

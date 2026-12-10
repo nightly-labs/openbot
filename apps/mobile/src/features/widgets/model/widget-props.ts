@@ -127,7 +127,7 @@ export interface WidgetPropsSet {
 }
 
 const WIDGET_AGENT_LIMIT = 12;
-const WIDGET_ROUTINE_LIMIT = 6;
+export const WIDGET_ROUTINE_LIMIT = 6;
 const WIDGET_ATTENTION_NAMES = 3;
 const WIDGET_NEEDS_YOU_ROWS = 3;
 const WIDGET_TEXT_LIMIT = 240;
@@ -265,36 +265,25 @@ function routineDay(at: number, text: MobileText, now: number): string {
 
 const UPCOMING = new Set(["scheduled", "queued"]);
 
-type UpcomingRun = {
-  server: ServerRoutines;
-  run: RoutineCalendarRun;
-  routine: RoutineCalendarRoutine;
-  at: number;
-};
-
-function upcomingRuns(input: WidgetPropsInput): UpcomingRun[] {
-  const runs: UpcomingRun[] = [];
+function upcomingRoutines(input: WidgetPropsInput, agents: readonly WatchAgent[]): WidgetRoutine[] {
+  const due: { server: ServerRoutines; run: RoutineCalendarRun; routine: RoutineCalendarRoutine; at: number }[] = [];
   for (const server of input.routines) {
     const routines = new Map(
       server.calendar.routines.filter((routine) => routine.active).map((routine) => [routine.id, routine]),
     );
     for (const run of server.calendar.runs) {
       const routine = routines.get(run.routineId);
+      if (!routine || !UPCOMING.has(run.status)) continue;
       const at = Date.parse(run.at);
-      if (!routine || !UPCOMING.has(run.status) || !Number.isFinite(at) || at < input.now) continue;
-      runs.push({ server, run, routine, at });
+      if (!Number.isFinite(at) || at < input.now) continue;
+      due.push({ server, run, routine, at });
     }
   }
-  return runs.sort((left, right) => left.at - right.at).slice(0, WIDGET_ROUTINE_LIMIT);
-}
-
-function upcomingRoutines(input: WidgetPropsInput, agents: readonly WatchAgent[]): WidgetRoutine[] {
-  return upcomingRuns(input).map(({ server, run, routine, at }) => {
+  const shown = due.sort((left, right) => left.at - right.at).slice(0, WIDGET_ROUTINE_LIMIT);
+  const agentsByKey = new Map(agents.map((agent) => [`${agent.serverId}/${agent.id}`, agent]));
+  return shown.map(({ server, run, routine, at }) => {
     const owner = routine.owner;
-    const agent =
-      owner.kind === "agent"
-        ? agents.find((item) => item.serverId === server.serverId && item.id === owner.agentId)
-        : undefined;
+    const agent = owner.kind === "agent" ? agentsByKey.get(`${server.serverId}/${owner.agentId}`) : undefined;
     const picture =
       owner.kind === "agent" ? input.picture({ serverId: server.serverId, agentId: owner.agentId }) : null;
     return {

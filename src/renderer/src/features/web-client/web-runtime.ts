@@ -214,6 +214,10 @@ import {
   CONVERSATION_UNREAD_FROM_CAPABILITY,
   CONVERSATION_UNREAD_FROM_ROUTE,
 } from "@openbot/contracts/team-protocol/conversation-unread-from-v1";
+import {
+  CREDITS_HOLD_OWN_CAPABILITY,
+  CREDITS_HOLD_OWN_ROUTES,
+} from "@openbot/contracts/team-protocol/credits-hold-own-v1";
 import { TEAM_BROWSER_NAVIGATION_CAPABILITY, TEAM_WEB_CLIENT_PROTOCOL } from "@openbot/contracts/team-protocol/current";
 import { FOCUS_USE_ROUTES } from "@openbot/contracts/team-protocol/focus-use-v1";
 import {
@@ -443,7 +447,7 @@ export interface WebWorkspaceRuntime {
   connect(host: RemoteTeamHost, options?: WebConnectOptions): Promise<string[]>;
   disconnect(): Promise<void>;
   listAgents(): Promise<ClientAgentSummary[]>;
-  conversation(agentId: string, before?: string): Promise<ConversationPage>;
+  conversation(agentId: string, before?: string, fromHost?: boolean): Promise<ConversationPage>;
   conversationAround?: (agentId: string, messageId: string, limit?: number) => Promise<ConversationPage>;
   markRead(agentId: string, throughMessageId: string | null): Promise<ConversationReadState>;
   markUnreadFrom(agentId: string, fromMessageId: string): Promise<ConversationReadState>;
@@ -1612,8 +1616,8 @@ export function createWebWorkspaceRuntime(
     async listAgents() {
       return syncedRead((state) => state.agents()) ?? readAgents();
     },
-    async conversation(id, before) {
-      const synced = before ? null : await syncedRead((state) => state.conversationPage(id));
+    async conversation(id, before, fromHost) {
+      const synced = before || fromHost ? null : await syncedRead((state) => state.conversationPage(id));
       if (synced) return synced;
       if (!capabilities.includes("conversation-pagination")) {
         return decodeWebConversationSnapshot(await request("GET", TEAM_API_ROUTES.agent.conversation(id)));
@@ -1715,10 +1719,13 @@ export function createWebWorkspaceRuntime(
         throw new Error(currentText().t("error.team.mediaApprovalChoiceUnsupported"));
       await request("POST", MEDIA_APPROVAL_CHOICE_ROUTES.respond, { ...input, choice: { ...input.choice } });
     },
-    async respondToCreditsHold(input) {
-      if (!capabilities.includes(MEDIA_APPROVAL_CHOICE_CAPABILITY))
+    async respondToCreditsHold({ action, ...read }) {
+      const own = action === "own";
+      if (!capabilities.includes(own ? CREDITS_HOLD_OWN_CAPABILITY : MEDIA_APPROVAL_CHOICE_CAPABILITY))
         throw new Error(currentText().t("error.team.mediaApprovalChoiceUnsupported"));
-      return decodeCreditsHoldResponse(await request("POST", MEDIA_APPROVAL_CHOICE_ROUTES.hold, { ...input }));
+      const body = own ? read : { ...read, action };
+      const route = own ? CREDITS_HOLD_OWN_ROUTES.use : MEDIA_APPROVAL_CHOICE_ROUTES.hold;
+      return decodeCreditsHoldResponse(await request("POST", route, body));
     },
     async setCreditsAskMuted(input) {
       if (!capabilities.includes(MEDIA_APPROVAL_CHOICE_CAPABILITY))

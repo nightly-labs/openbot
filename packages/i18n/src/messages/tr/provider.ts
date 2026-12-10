@@ -45,6 +45,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "Tanılamayı kopyala",
   "provider.action.cancelRestart": "Yeniden başlatmayı iptal et",
   "provider.restartPending": "Mevcut görevler durduktan sonra yeniden başlatılır",
+  "provider.endpointWait.title": "Uç nokta değişiklikleri bekliyor",
+  "provider.endpointWait.agents":
+    "{name}, {agents} adlı ajanların arka plan işi durduğunda uç nokta değişikliklerinizi okur; bu, iş sessizleştikten sonra en fazla 30 dakika sürer.",
+  "provider.endpointWait.background":
+    "{name}, ajanlarının arka plan işi durduğunda uç nokta değişikliklerinizi okur; bu, iş sessizleştikten sonra en fazla 30 dakika sürer.",
+  "provider.endpointWait.restart": "Yeniden başlatma onları şimdi okur ve bu işi durdurur.",
+  "provider.picker.customPendingBackground":
+    "Uç noktalarınızın modelleri henüz yüklenmedi. Sağlayıcı, ajanlarının arka plan işi durduğunda onları okur. Sunucu ayarları > Sağlayıcılar hangi ajanlar olduğunu gösterir.",
   "provider.action.install": "Yükle",
   "provider.action.signIn": "Oturum aç",
   "provider.action.apiKey": "API anahtarı",

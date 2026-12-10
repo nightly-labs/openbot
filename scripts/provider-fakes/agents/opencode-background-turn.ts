@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SessionUpdate } from "@agentclientprotocol/sdk";
 import { type AcpPeer, logEntry, serveFakeAcpAgent } from "../acp-agent";
@@ -6,6 +6,9 @@ import { type AcpPeer, logEntry, serveFakeAcpAgent } from "../acp-agent";
 const MODEL = "opencode/big-pickle";
 const RELEASE = process.env.FAKE_RELEASE ?? "";
 const CHILD_MS = Number(process.env.FAKE_CHILD_MS ?? 5_000);
+const HANG_LOAD = process.env.FAKE_HANG_LOAD === "1";
+const HANG_RESUME = process.env.FAKE_HANG_RESUME === "1";
+const HOLD_NEW = process.env.FAKE_HOLD_NEW ?? "";
 const CHILD_METHOD = "opencode/session/child_update";
 const NL = "\n";
 
@@ -126,6 +129,11 @@ serveFakeAcpAgent({
       authMethods: [],
     }),
   "session/new": (request, peer) => {
+    if (HOLD_NEW && existsSync(HOLD_NEW) && (request.params.cwd ?? "").startsWith(readFileSync(HOLD_NEW, "utf8"))) {
+      logEntry({ event: "new-held", cwd: request.params.cwd ?? "" });
+      setInterval(() => peer.update("ses_other", text("other", "")), 100);
+      return;
+    }
     count += 1;
     const session: Session = {
       id: `ses_${process.pid}_${count}`,
@@ -164,11 +172,19 @@ serveFakeAcpAgent({
       peer.fail(request, { code: -32002, message: "Resource not found" });
       return;
     }
+    if (HANG_LOAD) {
+      logEntry({ event: "load-held", session: session.id });
+      return;
+    }
     logEntry({ event: "load", session: session.id });
     session.loaded = true;
     session.followsChildren = false;
     for (const update of session.history) peer.update(session.id, update);
     peer.reply(request, {});
+  },
+  "session/resume": (request, peer) => {
+    logEntry({ event: HANG_RESUME ? "resume-held" : "resume", session: request.params.sessionId ?? "" });
+    if (!HANG_RESUME) peer.reply(request, {});
   },
   "session/prompt": (request, peer) => {
     const session = sessions.get(request.params.sessionId ?? "");
@@ -177,6 +193,7 @@ serveFakeAcpAgent({
       return;
     }
     session.prompts += 1;
+    logEntry({ event: "prompt", session: session.id });
     const turn = `msg_${session.prompts}`;
     const prompt = request.params.prompt?.map((part) => part.text ?? "").join("") ?? "";
     session.tagged = prompt.includes("tagged");
