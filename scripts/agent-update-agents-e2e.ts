@@ -234,7 +234,7 @@ try {
         }),
       );
       assert.equal(held.success, false);
-      assert.match(String(held.value.error), new RegExp(`in the chats of ${reviewer.name}\\.`));
+      assert.ok(String(held.value.error).includes(`in the chats of ${reviewer.name}.`), String(held.value.error));
       assert.match(String(held.value.error), /up to 30 minutes/);
       assert.equal(loaded.success, false);
       assert.match(String(loaded.value.error), /is not available\. Available models: /);
