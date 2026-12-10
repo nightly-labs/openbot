@@ -1,7 +1,7 @@
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import { type Href, Link } from "expo-router";
 import { Typography } from "heroui-native";
-import { memo, useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import { useAgentChatPreview } from "@/features/agents/components/agent-chat-preview";
 import { AgentAndroidMenu, AgentContextMenuLink } from "@/features/agents/components/agent-context-menu";
@@ -138,6 +138,11 @@ const AgentRowBody = memo(function AgentRowBody({
   const openHref = agentRowHref(agent, waitingChannel?.id, openThreadTaskId, activity);
   const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, opensMainChat);
   const [menuArmed, setMenuArmed] = useState(false);
+  useEffect(() => {
+    if (menuArmed) return;
+    const idle = requestIdleCallback(() => setMenuArmed(true));
+    return () => cancelIdleCallback(idle);
+  }, [menuArmed]);
   const previewPressIn = opensMainChat ? agentChatPreview.onPressIn : undefined;
   const armMenu = useCallback(() => {
     setMenuArmed(true);
@@ -240,7 +245,7 @@ const AgentRowBody = memo(function AgentRowBody({
       href={openHref}
       preview={opensMainChat ? agentChatPreview.preview : null}
       dormant={dormant}
-      menuArmed={menuArmed}
+      menuArmed={menuArmed || !opensMainChat}
     >
       {row}
     </AgentContextMenuLink>

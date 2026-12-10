@@ -356,7 +356,7 @@ class ControlChannel {
       return;
     }
     if (url.pathname === "/command") {
-      if (bootAt > this.bootAt) this.adopt(bootAt);
+      this.adopt(bootAt);
       if (bootAt !== this.bootAt) {
         response.statusCode = 204;
         response.end();
@@ -375,11 +375,11 @@ class ControlChannel {
   }
 
   private adopt(bootAt: number) {
-    if (bootAt === this.bootAt) return;
+    if (bootAt <= this.bootAt) return;
     this.bootAt = bootAt;
     this.poll?.writeHead(204).end();
     this.poll = null;
-    if (this.listed && this.bootAt >= this.listed.bootAt) this.listed.resolve();
+    if (this.listed && this.bootAt > this.listed.bootAt) this.listed.resolve();
   }
 
   private flush() {
@@ -399,7 +399,7 @@ class ControlChannel {
   }
 
   waitListed(after: number): Promise<void> {
-    if (this.bootAt >= after) return Promise.resolve();
+    if (this.bootAt > after) return Promise.resolve();
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error("The app did not show its agent list.")), READY_TIMEOUT_MS);
       this.listed = {
@@ -446,9 +446,9 @@ async function controlMain(port: number, label: string, relaunch: string | null,
   logger.info(`Control channel on port ${port}. Start the app with EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL set.`);
   const startupSamples: DynamicRecord[] = [];
   for (let index = 0; index < startups && relaunch; index += 1) {
-    const startedAt = Date.now();
+    const previousBoot = channel.bootAt;
     await run("/bin/sh", ["-c", relaunch]);
-    await channel.waitListed(startedAt - 1_000);
+    await channel.waitListed(previousBoot);
     const deadline = Date.now() + READY_TIMEOUT_MS;
     let info = await channel.call("info");
     while (!(isDynamicRecord(info.startup) && info.startup.done === true) && Date.now() < deadline) {
@@ -458,7 +458,7 @@ async function controlMain(port: number, label: string, relaunch: string | null,
     startupSamples.push({ bootToListMs: info.bootToListMs, ...(isDynamicRecord(info.startup) ? info.startup : {}) });
     logger.info(`Startup ${index + 1}: ${JSON.stringify(startupSamples.at(-1))}`);
   }
-  await channel.waitListed(1);
+  await channel.waitListed(0);
   const info = await channel.call("info");
   logger.info(`Probe ready with ${info.agents} agents.`);
   await new Promise((done) => setTimeout(done, 3_000));
