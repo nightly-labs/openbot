@@ -213,6 +213,9 @@ export const messages = {
   "error.backend.videoGenerationFailed": "فشل إنشاء الفيديو.",
   "error.backend.videoGenerationNoVideo": "لم يُرجع إنشاء الفيديو أي فيديو.",
   "error.backend.videoGenerationInterrupted": "تمت مقاطعة إنشاء الفيديو.",
+  "error.backend.imageGenerationNoReason": "لم يُنشئ المزوّد الصورة ولم يذكر السبب. حاول مرة أخرى.",
+  "error.backend.imageGenerationNoImage": "لم يُرجع إنشاء الصورة أي صورة.",
+  "error.backend.imageGenerationInterrupted": "انقطع إنشاء الصورة.",
   "error.backend.grokVideoNoQuota":
     "لا يمكن لحساب Grok الخاص بك إنشاء مقاطع فيديو. أنشئ الفيديو باستخدام الأرصدة بدلًا من ذلك.",
   "error.backend.attachmentNotRegularFile": "يمكن إرفاق الملفات العادية فقط: {name}",

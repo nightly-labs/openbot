@@ -14,6 +14,7 @@ import {
 import { isString } from "@openbot/contracts/runtime-values";
 import { displayMessageReferences, type TeammatePrompt, teammatePrompts } from "./agent/delivery-content";
 import {
+  generationFailedText,
   imageGenerationAspectRatio,
   imageGenerationFailure,
   isImageGenerationItem,
@@ -109,7 +110,7 @@ export function messagesFromThreadItems(
                 : {}),
           resolution: isString(item.resolution) ? item.resolution : "",
           aspectRatio: imageGenerationAspectRatio(item) ?? "square",
-          ...(failure ? { error: failure } : {}),
+          ...(failure ? { error: failure } : failed ? { error: generationFailedText("image") } : {}),
         },
       });
     }

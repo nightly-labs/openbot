@@ -860,11 +860,13 @@ export function keptUnsavedImage(
   )
     return {};
   const stored = existing.imageGeneration;
+  const providerFailure =
+    existing.status === "failed" && imported.status === "failed" ? imageGeneration?.error : undefined;
   return {
     status: existing.status,
     ...(stored?.error === undefined
       ? {}
-      : { imageGeneration: { ...(imageGeneration ?? stored), error: stored.error } }),
+      : { imageGeneration: { ...(imageGeneration ?? stored), error: providerFailure ?? stored.error } }),
   };
 }
 
