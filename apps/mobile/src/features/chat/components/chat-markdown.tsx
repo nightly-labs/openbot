@@ -730,6 +730,19 @@ const TABLE_CELL_PADDING = 24;
 const TABLE_CHARACTER_WIDTH = 0.55;
 const TABLE_INSET = 3;
 
+// Generous glyph widths, in font sizes, so that a column is never narrower than its longest word.
+function wordWidth(word: string): number {
+  let width = 0;
+  for (const glyph of graphemes(word)) {
+    if (/[\u1100-\u11ff\u2e80-\ua4cf\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]|\p{Extended_Pictographic}/u.test(glyph))
+      width += 1;
+    else if (/[A-Z0-9mw@%&#]/u.test(glyph)) width += 0.82;
+    else if (/[ijlt.,:;'!|]/u.test(glyph)) width += 0.4;
+    else width += 0.66;
+  }
+  return width + 0.3;
+}
+
 function withAlpha(color: string, alpha: string): string {
   return /^#[0-9a-f]{6}$/iu.test(color) ? `${color}${alpha}` : color;
 }
@@ -753,19 +766,26 @@ function MarkdownTable({ token, presentation }: { token: Tokens.Table; presentat
   const rowLine = tone?.line ?? card;
   const [frameWidth, setFrameWidth] = useState(0);
   const [headerHeight, setHeaderHeight] = useState(0);
-  const characterWidth = CHAT_TEXT_STYLES[presentation.type].fontSize * presentation.fontScale * TABLE_CHARACTER_WIDTH;
+  const fontSize = CHAT_TEXT_STYLES[presentation.type].fontSize * presentation.fontScale;
+  const characterWidth = fontSize * TABLE_CHARACTER_WIDTH;
+  // While a reply is revealed, size the columns from the complete table, not from the rows shown so far.
+  const sizing = token.sizing ?? token;
   const contentWidths = useMemo(
     () =>
-      token.header.map((_, column) => {
-        const longest = Math.max(
-          ...[token.header, ...token.rows].map((row) => graphemes(decodeHtmlEntities(row[column]?.text ?? "")).length),
-        );
+      sizing.header.map((_, column) => {
+        const texts = [sizing.header, ...sizing.rows].map((row) => decodeHtmlEntities(row[column]?.text ?? ""));
+        const longest = Math.max(...texts.map((text) => graphemes(text).length));
+        const longestWord = Math.max(0, ...texts.flatMap((text) => text.split(/\s+/u).map(wordWidth))) * fontSize;
         return Math.min(
           TABLE_COLUMN_MAX_WIDTH,
-          Math.max(TABLE_COLUMN_MIN_WIDTH, longest * characterWidth + TABLE_CELL_PADDING),
+          Math.max(
+            TABLE_COLUMN_MIN_WIDTH,
+            longest * characterWidth + TABLE_CELL_PADDING,
+            longestWord + TABLE_CELL_PADDING,
+          ),
         );
       }),
-    [token, characterWidth],
+    [sizing, characterWidth, fontSize],
   );
   const contentTotal = contentWidths.reduce((total, width) => total + width, 0);
   const grow = Math.max(1, (frameWidth - TABLE_INSET * 2) / Math.max(1, contentTotal));
@@ -781,6 +801,7 @@ function MarkdownTable({ token, presentation }: { token: Tokens.Table; presentat
     >
       <Text
         selectable={presentation.selectable}
+        lineBreakStrategyIOS="hangul-word"
         style={[
           CHAT_TEXT_STYLES[presentation.type],
           textContainerStyle(item.text, rowPresentation),
