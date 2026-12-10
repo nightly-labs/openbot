@@ -9,6 +9,7 @@ import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal } from "solid-js";
 import { formatMessageTime } from "./app-message-projection";
 import { appPort } from "./app-port";
+import { useAuth } from "./features/account/account-context";
 import { useAgents } from "./features/agents/agents-context";
 import { useChannels } from "./features/channels/channels-context";
 import { globalSearchChannels } from "./features/channels/global-search-channels";
@@ -21,7 +22,12 @@ import {
 import { useServerSettings } from "./features/servers/server-settings";
 import { useServers } from "./features/servers/servers-context";
 import { useSettings } from "./features/settings/settings-context";
-import { navItems, settingsTabShown } from "./features/settings/settings-tabs";
+import {
+  isLocalAccountEmail,
+  localAccountHiddenTab,
+  navItems,
+  settingsTabShown,
+} from "./features/settings/settings-tabs";
 import { useUsage } from "./features/usage/usage-context";
 import { useNavigation } from "./navigation";
 import { usePlatform } from "./platform";
@@ -38,6 +44,7 @@ export function useGlobalSearchSources(open: () => boolean) {
   const { openServerSettings } = useServerSettings();
   const { openAppSettings, setSkillsMarketplaceOpen } = useSettings();
   const { openSchedule } = useUsage();
+  const { signedInAccount } = useAuth();
   const [routines, setRoutines] = createSignal<GlobalSearchRoutine[]>([]);
   const [routinesLoading, setRoutinesLoading] = createSignal(false);
   let routineRequest = 0;
@@ -151,6 +158,7 @@ export function useGlobalSearchSources(open: () => boolean) {
       }
       for (const item of navItems) {
         if (!settingsTabShown(item.value, settingsWindow)) continue;
+        if (isLocalAccountEmail(signedInAccount()?.email) && localAccountHiddenTab(item.value)) continue;
         list.push({
           id: `settings:${item.value}`,
           label: t(item.titleKey),

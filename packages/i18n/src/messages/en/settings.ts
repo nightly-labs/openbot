@@ -393,7 +393,15 @@ export const messages = defineMessages("settings", {
   "settings.agentDock.agents.empty": "This server has no agents yet.",
   "settings.analytics.title": "Link analytics to my account",
   "settings.analytics.description":
-    "On: usage and reliability metadata goes to OpenBot’s self-hosted analytics with your account ID and email, with the websites that you and your agents visit, tool use and a daily summary of your setup. Off: only basic usage, such as turns and token counts, goes with a random install ID. Chats, files and prompts are never sent.",
+    "On: usage and reliability metadata goes to OpenBot's self-hosted analytics with your account ID and email, with the websites that you and your agents visit, tool use and a daily summary of your setup. Off: only basic usage, such as turns and token counts, goes with a random install ID. Chats, files and prompts are never sent.",
+  "settings.cloudFeatures.title": "Enable cloud features",
+  "settings.cloudFeatures.description":
+    "On: account service connects to api.openbot.run for account management, model providers, and cloud functionality. Off: local-only mode - no account required, synthetic local user, all features work offline without cloud calls.",
+  "settings.tailscaleReach.title": "Reach this server from your Tailscale network",
+  "settings.tailscaleReach.description":
+    "On: devices on your Tailscale network can connect to this server while Tailscale is connected. Every device still needs its own sign-in. Off: only this computer can connect.",
+  "settings.tailscaleReach.addressTitle": "Tailscale address",
+  "settings.tailscaleReach.addressUnavailable": "Connect Tailscale on this computer to get the address.",
   "settings.analytics.webDescription":
     "On: usage and reliability metadata goes to OpenBot’s self-hosted analytics with your account ID and email. Off: the same metadata goes with a random install ID only. Chats, files and prompts are never sent. This setting applies to this browser.",
   "settings.tab.general.title": "General",
@@ -555,6 +563,7 @@ export const messages = defineMessages("settings", {
   "settings.profile.share.title": "Share your activity",
   "settings.profile.share.imageAlt": "Your OpenBot activity in the past six months",
   "settings.profile.share.copy": "Copy image",
+  "settings.profile.signIn": "Sign in",
   "settings.profile.share.save": "Save image",
   "settings.profile.share.copied": "Image copied",
   "settings.profile.share.copyFailed": "Could not copy the image.",

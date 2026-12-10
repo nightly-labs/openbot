@@ -153,7 +153,12 @@ import {
 } from "../backend/workflows/workflows";
 import { ACCOUNT_ACTIVITY_PATH, HostAccountActivity } from "./account-activity-reporter";
 import { type AccountLiveConnection, createAccountLiveConnection } from "./account-live-connection";
-import { centralAuthApiUrl, createCentralAuthManager, safeStorageCipher } from "./account-service-access";
+import {
+  centralAuthApiUrl,
+  createCentralAuthManager,
+  safeStorageCipher,
+  telemetryOptIn,
+} from "./account-service-access";
 import { type AcpRegistry, createAcpRegistry } from "./acp-registry";
 import { AGENT_ACCESS_FILE, AgentAccessStore } from "./agent-access-store";
 import { type AgentAdminSettingsService, createAgentAdminSettings } from "./agent-admin-settings";
@@ -2333,9 +2338,10 @@ export async function createApplicationServices({
     ),
     resolveApiUrl: (path) => centralAuth.resolveApiUrl(path),
   });
-  const pluginCatalogRefresh = Effect.runFork(pluginCatalog.refreshLoop());
+  // Local-only fork: use the bundled snapshot only; never fetch the hosted catalog.
+  const pluginCatalogRefresh = telemetryOptIn() ? Effect.runFork(pluginCatalog.refreshLoop()) : null;
   teardown.push(TEARDOWN_ORDER.pluginCatalog, "the plugin catalog refresh", () =>
-    Effect.runPromise(Fiber.interrupt(pluginCatalogRefresh)),
+    pluginCatalogRefresh ? Effect.runPromise(Fiber.interrupt(pluginCatalogRefresh)) : Effect.void,
   );
   providerRuntimes.setCatalogNpxApps(
     (config) =>
@@ -3982,6 +3988,10 @@ export async function createApplicationServices({
     teamWebRtcBridge,
     peerMemberChanged: browserEgress.peerMemberChanged,
     privateNetwork: () => remoteNetworkRoute.get().route === "private",
+    tailscaleReach: {
+      enabled: () => appBehavior.tailscaleReach,
+      subscribe: (listener) => appBehavior.subscribe(listener),
+    },
     registerRemoteHost: (input) => centralAuth.registerRemoteHost(input).pipe(toRemoteWorkflowError),
     handOverRemoteHostKey: (hostId, handover) =>
       centralAuth.handOverRemoteHostKey(hostId, handover).pipe(toRemoteWorkflowError),
@@ -4211,7 +4221,9 @@ export async function createApplicationServices({
     throw new Error(`Unsupported analytics platform: ${analyticsPlatform}`);
   }
   performance.mark("openbot:services.remote-desktop");
-  const analyticsEnabled = (app.isPackaged && appVariant === "production") || analyticsCaptureUrl !== null;
+  // Local-only fork: non-essential telemetry is off unless the user explicitly
+  // opts in. See LOCAL_ONLY.md for the telemetry inventory and rationale.
+  const analyticsEnabled = telemetryOptIn();
   const analyticsInstallId = analyticsEnabled
     ? await Effect.runPromise(
         readAnalyticsInstallId(join(app.getPath("userData"), ANALYTICS_INSTALL_ID_FILE), Date.now()),

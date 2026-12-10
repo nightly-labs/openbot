@@ -128,6 +128,7 @@ type AuthFetcher = (input: string | URL | Request, init?: RequestInit) => Promis
 interface CentralAuthManagerOptions {
   apiUrl: string;
   mobileConnectApiUrl?: string;
+  localOnly?: boolean;
   storagePath: string;
   encrypt: (value: string) => Buffer;
   decrypt: (value: Buffer) => string;
@@ -183,6 +184,17 @@ const STARTUP_RETRY_DELAYS_MS = [250, 500, 1_000, 2_000] as const;
 const UNAVAILABLE_RETRY_DELAYS_MS = [5_000, 10_000, 20_000, 30_000, 60_000] as const;
 const MAX_UNAVAILABLE_RETRY_AFTER_SECONDS = 60 * 60;
 const EMAIL_CODE_REQUEST_TIMEOUT_MS = 35_000;
+
+// Local-only fork: no OpenBot account is needed. All account/remote/cloud
+// features become unavailable; local agents, memory, skills and routines are
+// untouched because they live in the local SQLite database.
+export const LOCAL_ACCOUNT_USER: CentralAuthUser = {
+  id: "local",
+  email: "local@example.com",
+  name: "Local user",
+  avatarUrl: null,
+  analyticsEnabled: false,
+};
 const HOST_CREDENTIAL_REVOKE_TIMEOUT_MS = 5_000;
 const RESEND_FALLBACK_DELAY_MS = 60_000;
 const DEFINITIVE_EMAIL_CODE_REQUEST_FAILURES = new Set([
@@ -303,6 +315,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       emailCodeRequestTimeoutMs: options.emailCodeRequestTimeoutMs ?? EMAIL_CODE_REQUEST_TIMEOUT_MS,
       companySignInBrowser: options.companySignInBrowser ?? null,
       confirmSessionAtStart: options.confirmSessionAtStart ?? false,
+      localOnly: options.localOnly ?? false,
     };
   }
 
@@ -1991,6 +2004,9 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     this: CentralAuthManager,
   ): Effect.fn.Return<CentralAuthState, CentralAuthOperationError, CentralAuthTransport> {
     this.#setState({ status: "loading" });
+    if (this.#options.localOnly) {
+      return this.#setState({ status: "signed_in", user: LOCAL_ACCOUNT_USER });
+    }
     let keyringChanged = false;
     if (this.#options.canPersist()) {
       let stage: StoredSessionStage = "read";
@@ -2711,6 +2727,10 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     decoder: (value: unknown, response: Response) => T,
     timeoutMs = 10_000,
   ): Effect.fn.Return<T, CentralAuthOperationError, CentralAuthTransport> {
+    if (this.#options.localOnly)
+      return yield* new CentralAuthOperationError({
+        cause: new Error("Local-only build: cloud account services are disabled."),
+      });
     const deadline = AbortSignal.timeout(timeoutMs);
     const response = yield* CentralAuthTransport.use((transport) =>
       transport.fetch(new URL(path, this.#options.apiUrl), {

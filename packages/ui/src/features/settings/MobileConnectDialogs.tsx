@@ -164,11 +164,13 @@ export interface MobileInstallRequest {
 export function MobileConnectAddPhoneDialog(props: {
   open: boolean;
   store: Store;
+  canCreateTicket?: boolean;
   canCancelTicket: boolean;
   installRequest?: MobileInstallRequest | null;
   onClose: () => void;
 }) {
   const { t } = useText();
+  const canCreateTicket = () => props.canCreateTicket !== false;
   const [screen, setScreen] = createSignal<AddScreen>("ask");
   const [platform, setPlatform] = createSignal<MobilePlatformLogoVariant>("ios");
   createEffect(
@@ -202,6 +204,7 @@ export function MobileConnectAddPhoneDialog(props: {
       : null;
   }, close);
   const toSignIn = () => {
+    if (!canCreateTicket()) return;
     setScreen("signin");
     if (!live()) void props.store.createTicket();
   };
@@ -224,7 +227,13 @@ export function MobileConnectAddPhoneDialog(props: {
                   {t("settings.mobileConnect.add.question")}
                 </Text>
                 <div class="settings-mobile-choices">
-                  <Button type="button" variant="outline" class="settings-mobile-choice" onClick={toSignIn}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    class="settings-mobile-choice"
+                    disabled={!canCreateTicket()}
+                    onClick={toSignIn}
+                  >
                     <Scan aria-hidden="true" />
                     <span class="settings-mobile-choice-text">
                       <span class="settings-mobile-choice-title">{t("settings.mobileConnect.add.signIn.title")}</span>
@@ -244,6 +253,11 @@ export function MobileConnectAddPhoneDialog(props: {
                     </span>
                   </Button>
                 </div>
+                <Show when={!canCreateTicket()}>
+                  <Text variant="caption" tone="muted" class="settings-mobile-dialog-note">
+                    {t("error.auth.signInFirst")}
+                  </Text>
+                </Show>
               </Match>
               <Match when={current === "install"}>
                 <SlidingTabs.Root
@@ -276,6 +290,11 @@ export function MobileConnectAddPhoneDialog(props: {
                 <Text variant="caption" tone="muted" class="settings-mobile-dialog-note">
                   {t("settings.mobileConnect.add.install.note")}
                 </Text>
+                <Show when={!canCreateTicket()}>
+                  <Text variant="caption" tone="muted" class="settings-mobile-dialog-note">
+                    {t("error.auth.signInFirst")}
+                  </Text>
+                </Show>
               </Match>
               <Match when={current === "signin"}>
                 <SignInCode store={props.store} connected={connected()} live={live()} />
@@ -292,7 +311,7 @@ export function MobileConnectAddPhoneDialog(props: {
           </Button>
           <Switch>
             <Match when={screen() === "install"}>
-              <Button type="button" onClick={toSignIn}>
+              <Button type="button" disabled={!canCreateTicket()} onClick={toSignIn}>
                 {t("settings.mobileConnect.add.continue")}
                 <ArrowRight aria-hidden="true" />
               </Button>

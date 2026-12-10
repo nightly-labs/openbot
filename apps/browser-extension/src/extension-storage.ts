@@ -7,6 +7,8 @@ import { isStoredValue } from "./x-messages";
 export const SESSION_KEY = "openbot.session.v1";
 const DEVICE_KEY = "openbot.device.v1";
 const SERVER_KEY = "openbot.server.v1";
+const SERVER_ADDRESS_KEY = "openbot.server-address.v1";
+const DIRECT_SESSION_KEY = "openbot.direct-session.v1";
 const HOST_KEY_PREFIX = "openbot.host-key.v1:";
 const HOST_PROTOCOL_PREFIX = "openbot.host-protocol.v1:";
 const OPEN_CHAT_KEY = "openbot.open-chat.v1";
@@ -53,6 +55,62 @@ export function saveSession(session: ExtensionSession): Promise<void> {
 
 export function clearSession(): Promise<void> {
   return local().remove([SESSION_KEY, SERVER_KEY, OPEN_CHAT_KEY, X_CHATS_KEY, HOST_LIST_KEY]);
+}
+
+export interface DirectServerSession {
+  address: string;
+  token: string;
+  username: string;
+  memberId: string;
+  role: "owner" | "admin" | "member";
+  serverId: string;
+  serverName: string;
+}
+
+export async function readServerAddress(): Promise<string | null> {
+  const value = (await local().get(SERVER_ADDRESS_KEY))[SERVER_ADDRESS_KEY];
+  return isString(value) && value ? value : null;
+}
+
+export function saveServerAddress(address: string): Promise<void> {
+  return local().set({ [SERVER_ADDRESS_KEY]: address });
+}
+
+export async function clearServerAddress(): Promise<void> {
+  await local().remove([SERVER_ADDRESS_KEY, DIRECT_SESSION_KEY]);
+}
+
+export async function readDirectSession(): Promise<DirectServerSession | null> {
+  const value = (await local().get(DIRECT_SESSION_KEY))[DIRECT_SESSION_KEY];
+  if (
+    !isDynamicRecord(value) ||
+    !isString(value.address) ||
+    !isString(value.token) ||
+    !isString(value.username) ||
+    !isString(value.memberId) ||
+    !isString(value.serverId) ||
+    !isString(value.serverName) ||
+    (value.role !== "owner" && value.role !== "admin" && value.role !== "member")
+  ) {
+    return null;
+  }
+  return {
+    address: value.address,
+    token: value.token,
+    username: value.username,
+    memberId: value.memberId,
+    role: value.role,
+    serverId: value.serverId,
+    serverName: value.serverName,
+  };
+}
+
+export function saveDirectSession(session: DirectServerSession): Promise<void> {
+  return local().set({ [DIRECT_SESSION_KEY]: { ...session } });
+}
+
+export function clearDirectSession(): Promise<void> {
+  return local().remove(DIRECT_SESSION_KEY);
 }
 
 function listsHosts(body: unknown): boolean {

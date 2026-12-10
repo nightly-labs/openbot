@@ -9,6 +9,7 @@ import {
 import type { AppTextKey } from "@openbot/i18n";
 import {
   Button,
+  CopyButton,
   Item,
   ItemActions,
   ItemContent,
@@ -152,6 +153,33 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
               label={i18n.t("settings.analytics.title")}
               description={i18n.t("settings.analytics.description")}
             />
+            <SwitchField
+              data-settings-row="settings.cloudFeatures.title"
+              checked={props.value.cloudFeatures}
+              onChange={(checked) => props.onUpdateSetting("cloudFeatures", checked)}
+              label={i18n.t("settings.cloudFeatures.title")}
+              description={i18n.t("settings.cloudFeatures.description")}
+            />
+            <SwitchField
+              data-settings-row="settings.tailscaleReach.title"
+              checked={props.value.tailscaleReach}
+              onChange={(checked) => props.onUpdateSetting("tailscaleReach", checked)}
+              label={i18n.t("settings.tailscaleReach.title")}
+              description={i18n.t("settings.tailscaleReach.description")}
+            />
+            <Show when={props.value.tailscaleReach}>
+              <Item data-settings-row="settings.tailscaleReach.addressTitle" class="settings-modal-row">
+                <ItemContent>
+                  <ItemTitle>{i18n.t("settings.tailscaleReach.addressTitle")}</ItemTitle>
+                  <ItemDescription>
+                    {props.value.tailscaleReachUrl ?? i18n.t("settings.tailscaleReach.addressUnavailable")}
+                  </ItemDescription>
+                </ItemContent>
+                <ItemActions>
+                  <CopyButton value={props.value.tailscaleReachUrl} iconOnly size="icon-xs" />
+                </ItemActions>
+              </Item>
+            </Show>
           </ItemGroup>
         </SettingsSection>
       </Show>

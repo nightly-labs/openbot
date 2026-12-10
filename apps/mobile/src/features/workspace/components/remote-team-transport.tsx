@@ -51,6 +51,7 @@ import {
 } from "./team-transport-shared";
 
 export interface RemoteTeamTransportRef {
+  readonly excludedCapabilities?: readonly string[];
   connect(hostId: string, hostPublicKey: string): Promise<{ kept: boolean }>;
   disconnect(): Promise<void>;
   networkChanged(change: NetworkChange): void;

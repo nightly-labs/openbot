@@ -10,6 +10,9 @@ export interface AppBehaviorPreference {
   quitGuard: QuitGuard | null;
   useGpu: boolean | null;
   useGpuAtStart: boolean | null;
+  cloudFeatures?: boolean;
+  tailscaleReach?: boolean;
+  tailscaleReachUrl?: string | null;
 }
 
 export interface AppBehaviorPreferenceChange {
@@ -19,4 +22,6 @@ export interface AppBehaviorPreferenceChange {
   keepAwakeOnBattery?: boolean;
   quitGuard?: QuitGuard;
   useGpu?: boolean;
+  cloudFeatures?: boolean;
+  tailscaleReach?: boolean;
 }
