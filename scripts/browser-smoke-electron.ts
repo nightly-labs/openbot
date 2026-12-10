@@ -3076,21 +3076,7 @@ async function runLiveViewScenario(browser: BrowserHost, tabId: string, contents
     const x = await contents.executeJavaScript(`(r => r.left + r.width / 2)(${centre})`, true);
     const y = await contents.executeJavaScript(`(r => r.top + r.height / 2)(${centre})`, true);
     if (!isNumber(x) || !isNumber(y)) throw new Error("The live view target did not report a position.");
-    for (const action of ["move", "down", "up"] as const) {
-      await runCauseEffect(
-        browser.dispatchViewInput(tabId, {
-          type: "pointer",
-          action,
-          x,
-          y,
-          button: "left",
-          clickCount: action === "move" ? 0 : 1,
-          deltaX: 0,
-          deltaY: 0,
-          modifiers: 0,
-        }),
-      );
-    }
+    await liveViewClick(browser, tabId, x, y);
     const pressedDeadline = Date.now() + 5_000;
     let pressed = false;
     while (!pressed && Date.now() < pressedDeadline) {
@@ -3239,21 +3225,7 @@ async function runLiveViewPageCopy(browser: BrowserHost, tabId: string, contents
       const x = await contents.executeJavaScript(`(r => r.left + r.width / 2)(${box})`, true);
       const y = await contents.executeJavaScript(`(r => r.top + r.height / 2)(${box})`, true);
       if (!isNumber(x) || !isNumber(y)) throw new Error("A page copy button did not report a position.");
-      for (const action of ["move", "down", "up"] as const) {
-        await runCauseEffect(
-          browser.dispatchViewInput(tabId, {
-            type: "pointer",
-            action,
-            x,
-            y,
-            button: "left",
-            clickCount: action === "move" ? 0 : 1,
-            deltaX: 0,
-            deltaY: 0,
-            modifiers: 0,
-          }),
-        );
-      }
+      await liveViewClick(browser, tabId, x, y);
       const deadline = Date.now() + 5_000;
       while (!copies.includes(expected) && Date.now() < deadline)
         await new Promise((resolve) => setTimeout(resolve, 50));
@@ -3506,21 +3478,7 @@ async function runLiveViewClipboard(browser: BrowserHost, tabId: string, content
     if (Date.now() > focusDeadline) {
       throw new Error("A live view click did not focus the field in a cross-origin frame.");
     }
-    for (const action of ["move", "down", "up"] as const) {
-      await runCauseEffect(
-        browser.dispatchViewInput(tabId, {
-          type: "pointer",
-          action,
-          x: 160,
-          y: 340,
-          button: "left",
-          clickCount: action === "move" ? 0 : 1,
-          deltaX: 0,
-          deltaY: 0,
-          modifiers: 0,
-        }),
-      );
-    }
+    await liveViewClick(browser, tabId, 160, 340);
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   await runCauseEffect(browser.dispatchViewInput(tabId, { type: "paste", text: "across origins" }));
