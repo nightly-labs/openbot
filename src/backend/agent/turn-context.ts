@@ -30,7 +30,7 @@ export class TurnContext {
   readonly #stopNotes = new Map<string, string>();
   readonly #compacted = new Set<string>();
   readonly #reminded = new Set<string>();
-  readonly #restored = new Set<string>();
+  readonly #restored = new Map<string, InstructionsFileText | null>();
 
   set(threadId: string, params: unknown, resume: boolean): void {
     if (isDynamicRecord(params) && params.turnStyleReminder === true) this.#styleReminders.add(threadId);
@@ -124,23 +124,26 @@ export class TurnContext {
   }
 
   noteCompaction(threadId: string): void {
-    const restored = this.#restored.delete(threadId);
+    const restored = this.#restored.get(threadId);
+    this.#restored.delete(threadId);
     this.resend(threadId);
-    if (!restored) {
+    if (restored === undefined) {
       this.#compacted.add(threadId);
       return;
     }
     this.#compacted.delete(threadId);
     this.#reminded.add(threadId);
     const file = this.#instructionsFiles.get(threadId);
-    if (file) file.delivered = file.current;
+    if (file) file.delivered = restored;
   }
 
   restoreAfterCompaction(threadId: string): string {
     const file = this.#instructionsFiles.get(threadId);
-    if (file) file.delivered = file.current;
-    this.#restored.add(threadId);
-    return [file?.current ? instructionsFileUpdate(undefined, file.current) : null, COMPACTION_LANGUAGE_REMINDER]
+    const sent = file?.current ?? null;
+    if (file) file.delivered = sent;
+    if (this.#compacted.delete(threadId)) this.#reminded.add(threadId);
+    else this.#restored.set(threadId, sent);
+    return [sent ? instructionsFileUpdate(undefined, sent) : null, COMPACTION_LANGUAGE_REMINDER]
       .filter((block): block is string => block !== null)
       .join("\n\n");
   }

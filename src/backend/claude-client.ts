@@ -948,6 +948,21 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     };
   }
 
+  #queryHooks(config: ThreadConfig, threadId: string): Pick<Options, "hooks"> {
+    const hooks: NonNullable<Options["hooks"]> = {
+      ...(config.workspaceOnly
+        ? claudeWorkspaceHooks(
+            config.cwd,
+            config.additionalDirectories,
+            config.excludedFolders,
+            () => config.writeAreas,
+          )
+        : {}),
+      ...(config.profileGeneration ? {} : { SessionStart: [this.#contextAfterCompaction(threadId)] }),
+    };
+    return Object.keys(hooks).length > 0 ? { hooks } : {};
+  }
+
   #claudeProcessSpawner(stderr: ClaudeStderrTail): Pick<ClaudeSdkLaunch, "spawnClaudeCodeProcess"> {
     if (this.#sdkLaunch.spawnClaudeCodeProcess) return {};
     if (PROVIDER_PROCESS_GROUP)
@@ -2095,17 +2110,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
               ? { settings: flagSettings }
               : {}),
           ...(sandbox && !settingsFile ? { sandbox } : {}),
-          hooks: {
-            ...(config.workspaceOnly
-              ? claudeWorkspaceHooks(
-                  config.cwd,
-                  config.additionalDirectories,
-                  config.excludedFolders,
-                  () => config.writeAreas,
-                )
-              : {}),
-            ...(config.profileGeneration ? {} : { SessionStart: [this.#contextAfterCompaction(threadId)] }),
-          },
+          ...this.#queryHooks(config, threadId),
           ...(config.workspaceOnly ? { managedSettings: CLAUDE_WORKSPACE_MANAGED_SETTINGS } : {}),
           ...(plugins.length ? { plugins } : {}),
           mcpServers,
