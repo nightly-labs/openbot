@@ -160,7 +160,10 @@ function scan() {
     }
     if (!status.ready || !status.labels) {
       explain(status.reason);
-      if (!status.hint) continue;
+      if (!status.hint) {
+        if (mine(button) && button.getAttribute(STATE) === "blocked") shown.add(button);
+        continue;
+      }
       shown.add(button);
       show(button, "blocked", status.hint);
       continue;
