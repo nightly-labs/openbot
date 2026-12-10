@@ -286,6 +286,7 @@ export function ConversationThread() {
             showFullMessage={(message) =>
               threadSearchOpen() && chatSearchOpensMessage(message.body, threadSearchQuery())
             }
+            searchActive={threadSearchOpen() && threadSearchQuery().trim().length > 0}
             task={current().threads.open ?? null}
             limit={current().threads.limit}
             agent={current().agent}

@@ -10,6 +10,8 @@ export interface ChatTagReference {
 
 const CHAT_TAG_REFERENCE_PATTERN = /@\[([^\]\r\n]+)\]\((agent|skill|mcp|quote|tab|thread)(\+uri)?:([^)\r\n]+)\)/gu;
 
+const CHAT_TAG_REFERENCE_AT_START = new RegExp(`^${CHAT_TAG_REFERENCE_PATTERN.source}`, "u");
+
 const UNSAFE_QUOTE_NAME = /[[\]\\`<\r\n]/u;
 
 const QUOTE_TEXT_LIMIT = 2000;
@@ -62,14 +64,25 @@ export function serializeChatTagReference(kind: ChatTagKind, name: string, id: s
   return `@[${encodeChatTagComponent(name)}](${kind}+uri:${encodeChatTagComponent(id)})`;
 }
 
-export function chatTagReferences(value: string): ChatTagReference[] {
-  return [...value.matchAll(CHAT_TAG_REFERENCE_PATTERN)].map((match) => ({
+function chatTagReference(match: RegExpMatchArray): ChatTagReference {
+  const start = match.index ?? 0;
+  const encoded = match[3] !== undefined;
+  return {
     kind: chatTagKind(match[2]),
-    id: decodeChatTagComponent(match[4] ?? "", match[3] !== undefined),
-    name: decodeChatTagComponent(match[1] ?? "", match[3] !== undefined),
-    start: match.index ?? 0,
-    end: (match.index ?? 0) + match[0].length,
-  }));
+    id: decodeChatTagComponent(match[4] ?? "", encoded),
+    name: decodeChatTagComponent(match[1] ?? "", encoded),
+    start,
+    end: start + match[0].length,
+  };
+}
+
+export function chatTagReferenceAt(value: string): ChatTagReference | undefined {
+  const match = CHAT_TAG_REFERENCE_AT_START.exec(value);
+  return match ? chatTagReference(match) : undefined;
+}
+
+export function chatTagReferences(value: string): ChatTagReference[] {
+  return Array.from(value.matchAll(CHAT_TAG_REFERENCE_PATTERN), chatTagReference);
 }
 
 export const EVERYONE_MENTION = "@everyone";

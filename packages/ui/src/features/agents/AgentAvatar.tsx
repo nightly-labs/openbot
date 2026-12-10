@@ -250,12 +250,11 @@ function GeneratedAvatar(props: {
   };
   const animated = () =>
     !props.paused &&
-    ((props.followPointer && documentFocused() && onScreen()) ||
-      (plushMood().busy && ambientMotion()) ||
-      (!STATIC_MOTIONS.has(props.motion) && documentFocused()) ||
+    onScreen() &&
+    ((props.followPointer && documentFocused()) ||
+      (ambientMotion() && (plushMood().busy || (!STATIC_MOTIONS.has(props.motion) && documentFocused()))) ||
       interacting());
-  const frameRate = () =>
-    interacting() || props.followPointer || !STATIC_MOTIONS.has(props.motion) ? AVATAR_FPS : BACKGROUND_AVATAR_FPS;
+  const frameRate = () => (interacting() || props.followPointer ? AVATAR_FPS : BACKGROUND_AVATAR_FPS);
 
   createEffect(
     () => cyclesFaces() && !reducedMotion() && ambientMotion() && onScreen(),
