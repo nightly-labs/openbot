@@ -70,6 +70,12 @@ curl --fail --silent --show-error https://signal1.openbot.run/health/turn
 
 Use `signal1.openbot.run`, not `signal.openbot.run`: the entry name can point to `signal2`.
 
+With more than one home, build on one home only. `remote/scripts/signal-image.sh <tag> <build home>
+<home>...` keeps the running image of each home as `openbot-remote-api:before-<tag>`, builds on the
+first home, loads the same image on the others, and checks that each home has the same image layers,
+configuration and commit. On the other homes, run only the `up` commands with `--no-build`. The
+[signal-deploy skill](../.agents/skills/signal-deploy/SKILL.md) gives the order of the homes.
+
 `/health/turn` makes one real UDP allocation on the TURN server of `TURN_HOST` and frees it. It answers
 503 with `turn_full` when coturn refuses the allocation at its quota. The result stays cached for one
 minute. The status page probes it for "Connections".
