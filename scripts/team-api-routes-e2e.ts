@@ -3629,7 +3629,15 @@ try {
   });
   emailService.start();
   const googleAppsRequested: number[] = [];
-  const googleAppsAccount = { paidCredits: 0, spendableCredits: 9, reads: 0, buys: 0, requested: googleAppsRequested };
+  const googleAppsAccount = {
+    paidCredits: 0,
+    spendableCredits: 9,
+    reads: 0,
+    buys: 0,
+    requested: googleAppsRequested,
+    signerDown: false,
+  };
+  const googleAppsReceipt = (paidCredits: number) => (googleAppsAccount.signerDown ? null : `receipt-${paidCredits}`);
   const googleAppsAllowance = new GoogleAppsAllowance({
     path: join(root, "google-apps-usage.json"),
     now: () => new Date("2026-12-10T12:00:00.000Z"),
@@ -3638,7 +3646,11 @@ try {
       read: (_hostId, month) =>
         Effect.sync(() => {
           googleAppsAccount.reads += 1;
-          return { month, paidCredits: googleAppsAccount.paidCredits, receipt: null };
+          return {
+            month,
+            paidCredits: googleAppsAccount.paidCredits,
+            receipt: googleAppsReceipt(googleAppsAccount.paidCredits),
+          };
         }),
       buy: (_hostId, request) =>
         Effect.sync(() => {
@@ -3647,7 +3659,11 @@ try {
           if (googleAppsAccount.spendableCredits < request.credits) return null;
           googleAppsAccount.spendableCredits -= request.credits;
           googleAppsAccount.paidCredits += request.credits;
-          return { month: request.month, paidCredits: googleAppsAccount.paidCredits, receipt: null };
+          return {
+            month: request.month,
+            paidCredits: googleAppsAccount.paidCredits,
+            receipt: googleAppsReceipt(googleAppsAccount.paidCredits),
+          };
         }),
     },
   });
@@ -13999,7 +14015,10 @@ try {
     const overLimit = await take("drive", 1);
     const limited = await call("POST", route.usage, { ...setup, json: {} });
     const highLimit = await call("POST", route.limit, { ...setup, json: { limitCredits: 8 } });
+    googleAppsAccount.signerDown = true;
     const thirdBlock = await take("drive", 1);
+    const unsigned = parseJson(readFileSync(join(root, "google-apps-usage.json"), "utf8"));
+    googleAppsAccount.signerDown = false;
     const noLimit = await call("POST", route.limit, { ...setup, json: { limitCredits: null } });
     const fallback = await take("gmail", 100);
     const noCredits = await take("gmail", 100);
@@ -14008,13 +14027,17 @@ try {
     const emptyAccount = await call("POST", route.usage, { ...setup, json: {} });
     const saved = parseJson(readFileSync(join(root, "google-apps-usage.json"), "utf8"));
     check(
-      "the host stops at the monthly limit, buys only up to a higher limit, buys 1 credit when the account has less than a block, stops when the account has no credits, and waits before it asks again",
+      "the host stops at the monthly limit, buys only up to a higher limit, reads a new receipt when a paid block came without one, buys 1 credit when the account has less than a block, stops when the account has no credits, and waits before it asks again",
       fill === null &&
         isDeepStrictEqual(lowLimit.body, usageOf({ gmail: 109, calendar: 690, drive: 1 }, 6, 6, null)) &&
         overLimit === "limit" &&
         isDeepStrictEqual(limited.body, usageOf({ gmail: 109, calendar: 690, drive: 1 }, 6, 6, "limit")) &&
         isDeepStrictEqual(highLimit.body, usageOf({ gmail: 109, calendar: 690, drive: 1 }, 6, 8, null)) &&
         thirdBlock === null &&
+        field(unsigned, "paidCredits") === 8 &&
+        field(unsigned, "receipt") === "receipt-6" &&
+        field(unsigned, "receiptPaid") === 6 &&
+        googleAppsAccount.reads === 2 &&
         isDeepStrictEqual(noLimit.body, usageOf({ gmail: 109, calendar: 690, drive: 2 }, 8, null, null)) &&
         fallback === null &&
         noCredits === "credits" &&
@@ -14028,7 +14051,8 @@ try {
           calls: { gmail: 209, calendar: 690, drive: 2 },
           paidCredits: 9,
           limitCredits: null,
-          receipt: null,
+          receipt: "receipt-9",
+          receiptPaid: 9,
         }),
       [
         summary(lowLimit),
@@ -14037,6 +14061,7 @@ try {
         summary(noLimit),
         summary(emptyAccount),
         JSON.stringify(googleAppsAccount),
+        JSON.stringify(unsigned),
         JSON.stringify(saved),
       ],
     );

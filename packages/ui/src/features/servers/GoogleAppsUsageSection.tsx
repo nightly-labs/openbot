@@ -7,6 +7,7 @@ import {
   type GoogleAppsUsage,
   googleAppsCallTotal,
   googleAppsLimitReached,
+  googleAppsPace,
   isGoogleAppsLimit,
 } from "@openbot/contracts/google-apps-usage";
 import {
@@ -86,20 +87,11 @@ interface UsagePlan {
   balanceEndDay: number;
 }
 
-function monthStartOf(month: string): number {
-  const [year, monthNumber] = month.split("-").map(Number);
-  return Date.UTC(year ?? 1970, (monthNumber ?? 1) - 1, 1);
-}
-
 function planUsage(usage: GoogleAppsUsage, balance: number | null, now: number): UsagePlan {
-  const monthStart = monthStartOf(usage.month);
-  const days = Math.max(1, Math.round((usage.resetsAt - monthStart) / DAY_MS));
-  const elapsedDays = Math.min(days, Math.max(1, Math.ceil((now - monthStart) / DAY_MS)));
+  const { monthStart, days, perDay, pacedCalls } = googleAppsPace(usage, now);
   const used = googleAppsCallTotal(usage.calls);
   const free = usage.freeCalls;
   const perCredit = usage.callsPerCredit;
-  const perDay = used / elapsedDays;
-  const pacedCalls = Math.max(used, Math.round((perDay * days) / 10) * 10);
   const pacedCredits = Math.ceil(Math.max(0, pacedCalls - free) / perCredit);
   const limitOn = usage.limitCredits !== null;
   const limit = usage.limitCredits ?? 0;

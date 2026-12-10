@@ -57,6 +57,8 @@ export const GOOGLE_APPS_RECEIPT_MAX_LENGTH = 2_048;
 const MONTH = GOOGLE_APPS_MONTH_PATTERN;
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const MAX_CALLS = 1_000_000_000;
+const DAY_MS = 86_400_000;
+const PACE_ROUNDING = 10;
 
 export const NO_GOOGLE_APP_CALLS: GoogleAppCalls = { gmail: 0, calendar: 0, drive: 0 };
 
@@ -67,6 +69,31 @@ export function googleAppsMonth(now: Date): string {
 export function googleAppsMonthEnd(month: string): number {
   const [year, monthNumber] = month.split("-").map(Number);
   return Date.UTC(year ?? 1970, monthNumber ?? 1, 1);
+}
+
+export function googleAppsMonthStart(month: string): number {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return Date.UTC(year ?? 1970, (monthNumber ?? 1) - 1, 1);
+}
+
+export interface GoogleAppsPace {
+  monthStart: number;
+  days: number;
+  perDay: number;
+  pacedCalls: number;
+}
+
+export function googleAppsPace(
+  usage: Pick<GoogleAppsUsage, "month" | "resetsAt" | "calls">,
+  now: number,
+): GoogleAppsPace {
+  const monthStart = googleAppsMonthStart(usage.month);
+  const days = Math.max(1, Math.round((usage.resetsAt - monthStart) / DAY_MS));
+  const elapsedDays = Math.min(days, Math.max(1, Math.ceil((now - monthStart) / DAY_MS)));
+  const used = googleAppsCallTotal(usage.calls);
+  const perDay = used / elapsedDays;
+  const pacedCalls = Math.max(used, Math.round((perDay * days) / PACE_ROUNDING) * PACE_ROUNDING);
+  return { monthStart, days, perDay, pacedCalls };
 }
 
 export function isGoogleAppsMonth(value: unknown): value is string {

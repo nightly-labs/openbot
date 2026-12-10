@@ -36,6 +36,7 @@ import { type PreferenceFileFailure, PreferenceStore } from "./preference-file";
 const logger = createOpenBotLogger("google-apps-allowance");
 
 const NO_CREDITS_RETRY_MS = 30_000;
+const RECEIPT_RETRY_MS = 60_000;
 const MAX_BLOCKS_PER_TAKE = 20;
 const NOT_ENOUGH_CREDITS = "credits_spend_not_enough";
 
@@ -48,6 +49,7 @@ export interface GoogleAppsState {
 
 interface StoredGoogleAppsState extends GoogleAppsState {
   receipt: string | null;
+  receiptPaid: number;
 }
 
 const DEFAULT_STATE: StoredGoogleAppsState = {
@@ -56,6 +58,7 @@ const DEFAULT_STATE: StoredGoogleAppsState = {
   paidCredits: 0,
   limitCredits: GOOGLE_APPS_DEFAULT_LIMIT,
   receipt: null,
+  receiptPaid: 0,
 };
 
 function isCount(value: unknown): value is number {
@@ -66,7 +69,8 @@ function parseState(value: unknown): StoredGoogleAppsState | null {
   if (!isDynamicRecord(value) || value.version !== 1) return null;
   const state = parseGoogleAppsState(value);
   if (!state) return null;
-  return { ...state, receipt: isGoogleAppsReceipt(value.receipt) ? value.receipt : null };
+  if (!isGoogleAppsReceipt(value.receipt)) return { ...state, receipt: null, receiptPaid: 0 };
+  return { ...state, receipt: value.receipt, receiptPaid: isCount(value.receiptPaid) ? value.receiptPaid : 0 };
 }
 
 function blockCredits(state: GoogleAppsState): number {
@@ -126,6 +130,7 @@ export class GoogleAppsAllowance implements GoogleAppsMeter {
   #reconciled = "";
   #stopped: { month: string; stop: GoogleAppsStop } | null = null;
   #retryCreditsAt = 0;
+  #retryReceiptAt = 0;
 
   constructor(options: GoogleAppsAllowanceOptions) {
     this.#store = new PreferenceStore({ path: options.path, defaultValue: DEFAULT_STATE, decode: parseState });
@@ -217,6 +222,7 @@ export class GoogleAppsAllowance implements GoogleAppsMeter {
     app: GoogleApp,
     calls: number,
   ): Effect.fn.Return<GoogleAppsRefusal | null, CentralAuthOperationError | PreferenceFileFailure> {
+    yield* this.#refreshReceipt(this.#month());
     for (let blocks = 0; blocks <= MAX_BLOCKS_PER_TAKE; blocks += 1) {
       const month = this.#month();
       if (yield* this.#count(app, calls, month)) return null;
@@ -273,14 +279,27 @@ export class GoogleAppsAllowance implements GoogleAppsMeter {
     return "bought";
   });
 
+  #refreshReceipt(month: string): Effect.Effect<void> {
+    const state = this.#current(month);
+    const hostId = this.#credits.hostId();
+    const now = this.#now().getTime();
+    if (!hostId || state.receiptPaid >= state.paidCredits || now < this.#retryReceiptAt) return Effect.void;
+    this.#retryReceiptAt = now + RECEIPT_RETRY_MS;
+    return this.#credits.read(hostId, month).pipe(
+      Effect.flatMap((credits) => this.#savePaid(month, credits)),
+      Effect.asVoid,
+      Effect.catch((error) =>
+        Effect.sync(() => logger.warn("OpenBot could not read the Google apps receipt.", toLogValue(error))),
+      ),
+    );
+  }
+
   #savePaid(month: string, credits: GoogleAppsCredits) {
     return this.#store.update((stored) => {
       const state = this.#roll(stored, month);
-      return {
-        ...state,
-        paidCredits: Math.max(state.paidCredits, credits.paidCredits),
-        receipt: credits.receipt && credits.paidCredits >= state.paidCredits ? credits.receipt : state.receipt,
-      };
+      const paidCredits = Math.max(state.paidCredits, credits.paidCredits);
+      if (!credits.receipt || credits.paidCredits < state.receiptPaid) return { ...state, paidCredits };
+      return { ...state, paidCredits, receipt: credits.receipt, receiptPaid: credits.paidCredits };
     });
   }
 
@@ -308,7 +327,14 @@ export class GoogleAppsAllowance implements GoogleAppsMeter {
 
   #roll(state: StoredGoogleAppsState, month: string): StoredGoogleAppsState {
     if (state.month === month) return state;
-    return { month, calls: NO_GOOGLE_APP_CALLS, paidCredits: 0, limitCredits: state.limitCredits, receipt: null };
+    return {
+      month,
+      calls: NO_GOOGLE_APP_CALLS,
+      paidCredits: 0,
+      limitCredits: state.limitCredits,
+      receipt: null,
+      receiptPaid: 0,
+    };
   }
 }
 
