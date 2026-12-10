@@ -788,6 +788,7 @@ export class McpOAuth implements McpOAuthAuthority {
       legacyIssuer: legacyIssuer(stored),
       hasUnboundCredentials: hasUnboundCredentials(stored),
       unansweredRedirectUrl,
+      googleSignIn: this.#options.googleSignIn,
     });
   }
 }
@@ -815,6 +816,7 @@ interface ClientProviderOptions {
   legacyIssuer: string | undefined;
   hasUnboundCredentials: boolean;
   unansweredRedirectUrl?: string | undefined;
+  googleSignIn?: GoogleSignIn | undefined;
 }
 
 class McpOAuthClientProvider implements OAuthClientProvider {
@@ -1302,6 +1304,11 @@ class McpOAuthClientProvider implements OAuthClientProvider {
           ),
         );
         const clientId = url.searchParams.get("client_id");
+        const google = this.#options.googleSignIn;
+        if (google && clientId === google.clientId) {
+          yield* google.prepare().pipe(Effect.mapError(mcpFailure));
+          if (this.#options.isAbandoned() || this.#options.isSettled()) return;
+        }
         this.#authorizedClient = app
           ? undefined
           : [this.#registeredClient, this.#record().client].find((client) => client?.client_id === clientId);
@@ -1612,7 +1619,7 @@ function withGoogleSignInApp(storage: McpOAuthStorage, google: GoogleSignIn): Mc
       const record = storage.read(key);
       const server = mcpOAuthServerUrl(key);
       const scope = Object.hasOwn(GOOGLE_MCP_SCOPES, server) ? GOOGLE_MCP_SCOPES[server] : undefined;
-      if (!scope || !google.available()) return record;
+      if (!scope) return record;
       const app = record?.app;
       if (app && !isGoogleSignInApp(server, app)) return record;
       return { ...record, app: { ...app, clientId: google.clientId, scope } };
