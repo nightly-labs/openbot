@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "7ad56fa63c9850bac7797e6d5093d0538a3a06f6d1e77794214680af7934ff65",
+  catalogSha256: "98d84461b88cbddb935c873ccf44cbc89e7428c0c3fa33449f8db16cf2841219",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1177,6 +1177,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "939d7bd977bcfbbc9976fee868af9db923d3b2fa5fe1d8322a9f1cd651773efa",
+    },
+    {
+      slug: "overhearly",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "e24c1e4d96d559f70a309eae6e7d6f222ce91e70d82ab9aba2b75eef3d4f2366",
     },
     {
       slug: "pandadoc",
@@ -8711,6 +8717,40 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://otter.ai",
     privacyPolicyUrl: "https://otter.ai/privacy-policy",
     termsUrl: "https://otter.ai/terms-of-service",
+    skills: [],
+  },
+  overhearly: {
+    slug: "overhearly",
+    name: "Overhearly",
+    tagline: "Find customers on X",
+    description:
+      "Overhearly finds people on X who need your product right now: people describing the problem you solve, asking for a tool like yours, or complaining about a competitor. For each person, agents get their post, why they fit, and the message to send in your voice: a comment, a thread reply or a DM. Sign in with X through the browser; connecting is free and every X account gets one free sample search. Overhearly never posts or sends anything: you send every message yourself.",
+    category: "research",
+    creatorName: "Overhearly",
+    iconUrl: "https://overhearly.com/icons/icon-512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-find", text: "Find customers for my product https://example.com" },
+      { id: "prompt-leads", text: "Show me the new leads Overhearly found today" },
+      { id: "prompt-draft", text: "Write the reply to the first lead" },
+    ],
+    apps: [
+      {
+        id: "app-overhearly-mcp",
+        name: "Overhearly",
+        description: "Leads on X and the messages to send them, over Overhearly's MCP server with sign-in through X.",
+        iconUrl: "https://overhearly.com/icons/icon-512.png",
+        server: {
+          name: "overhearly",
+          transport: "http",
+          url: "https://overhearly.com/mcp",
+          auth: [{ id: "overhearly-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://overhearly.com",
+    privacyPolicyUrl: "https://overhearly.com/privacy",
+    termsUrl: "https://overhearly.com/terms",
     skills: [],
   },
   pandadoc: {

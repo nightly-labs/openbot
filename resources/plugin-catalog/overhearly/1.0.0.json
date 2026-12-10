@@ -1,0 +1,33 @@
+{
+  "slug": "overhearly",
+  "name": "Overhearly",
+  "tagline": "Find customers on X",
+  "description": "Overhearly finds people on X who need your product right now: people describing the problem you solve, asking for a tool like yours, or complaining about a competitor. For each person, agents get their post, why they fit, and the message to send in your voice: a comment, a thread reply or a DM. Sign in with X through the browser; connecting is free and every X account gets one free sample search. Overhearly never posts or sends anything: you send every message yourself.",
+  "category": "research",
+  "creatorName": "Overhearly",
+  "iconUrl": "https://overhearly.com/icons/icon-512.png",
+  "version": "1.0.0",
+  "prompts": [
+    { "id": "prompt-find", "text": "Find customers for my product https://example.com" },
+    { "id": "prompt-leads", "text": "Show me the new leads Overhearly found today" },
+    { "id": "prompt-draft", "text": "Write the reply to the first lead" }
+  ],
+  "apps": [
+    {
+      "id": "app-overhearly-mcp",
+      "name": "Overhearly",
+      "description": "Leads on X and the messages to send them, over Overhearly's MCP server with sign-in through X.",
+      "iconUrl": "https://overhearly.com/icons/icon-512.png",
+      "server": {
+        "name": "overhearly",
+        "transport": "http",
+        "url": "https://overhearly.com/mcp",
+        "auth": [{ "id": "overhearly-oauth", "kind": "link", "label": "Sign in" }]
+      }
+    }
+  ],
+  "websiteUrl": "https://overhearly.com",
+  "privacyPolicyUrl": "https://overhearly.com/privacy",
+  "termsUrl": "https://overhearly.com/terms",
+  "skills": []
+}

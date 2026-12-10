@@ -1161,6 +1161,12 @@
       "detailSha256": "939d7bd977bcfbbc9976fee868af9db923d3b2fa5fe1d8322a9f1cd651773efa"
     },
     {
+      "slug": "overhearly",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "e24c1e4d96d559f70a309eae6e7d6f222ce91e70d82ab9aba2b75eef3d4f2366"
+    },
+    {
       "slug": "pandadoc",
       "version": "1.0.0",
       "featured": false,
