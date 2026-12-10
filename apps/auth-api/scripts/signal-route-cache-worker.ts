@@ -27,6 +27,7 @@ export type ProbeRequest =
       home: IngressHomeRequest | null;
     }
   | { op: "slack-unlink"; hostId: string; token: string; teamId: string }
+  | { op: "slack-uninstall"; appId: string; teamId: string; removedAt: number }
   | { op: "discord-unlink"; hostId: string; token: string; guildId: string }
   | { op: "webhook-register"; hostId: string; token: string; routeId: string }
   | { op: "webhook-unlink"; hostId: string; token: string; routeId: string }
@@ -140,6 +141,10 @@ async function run(plane: RemoteControlPlane, request: ProbeRequest, env: ProbeE
       );
     case "slack-unlink":
       return outcome(plane.disconnectSlackWorkspace(request.hostId, request.token, request.teamId));
+    case "slack-uninstall":
+      return outcome(
+        plane.removeSlackWorkspace({ appId: request.appId, teamId: request.teamId, removedAt: request.removedAt }),
+      );
     case "discord-unlink":
       return outcome(plane.disconnectDiscordGuild(request.hostId, request.token, request.guildId));
     case "webhook-register":

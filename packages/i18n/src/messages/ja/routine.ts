@@ -352,4 +352,12 @@ export const messages = {
   "routine.settings.discardDescription": "このルーティンへの保存されていない変更は失われます。",
   "routine.settings.discardConfirm": "変更を破棄",
   "routine.settings.keepEditing": "編集を続ける",
+  "routine.webhook.domainUse": "独自ドメインを使用",
+  "routine.webhook.domainChange": "ドメインを変更",
+  "routine.webhook.domainLabel": "Webhook ドメイン",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "このドメインのプロキシは、各リクエストを変更せずに hooks.openbot.run へ送る必要があります。このサーバーのすべての Webhook エンドポイントで使われます。空欄にすると既定のドメインを使います。",
+  "routine.webhook.domainChecking": "ドメインを確認しています…",
+  "routine.webhook.domainFailed": "ドメインを保存できませんでした。",
 } as const satisfies PartialTranslation<typeof source>;

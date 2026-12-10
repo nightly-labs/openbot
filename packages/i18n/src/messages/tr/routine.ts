@@ -365,4 +365,12 @@ export const messages = {
   "routine.settings.discardDescription": "Bu rutinde yaptığınız kaydedilmemiş değişiklikler kaybolacak.",
   "routine.settings.discardConfirm": "Değişiklikleri at",
   "routine.settings.keepEditing": "Düzenlemeye devam et",
+  "routine.webhook.domainUse": "Kendi alan adını kullan",
+  "routine.webhook.domainChange": "Alan adını değiştir",
+  "routine.webhook.domainLabel": "Webhook alan adı",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "Bu alan adındaki bir proxy her isteği değiştirmeden hooks.openbot.run adresine göndermelidir. Bu sunucudaki tüm webhook uç noktaları onu kullanır. Varsayılanı kullanmak için boş bırakın.",
+  "routine.webhook.domainChecking": "Alan adı denetleniyor…",
+  "routine.webhook.domainFailed": "Alan adı kaydedilemedi.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -42,7 +42,7 @@ function ThreadMenuList(props: ThreadHeaderProps) {
             onSelectAfterClose={() => props.onOpen(thread.id)}
           >
             <Show when={thread.stem}>{(stem) => <ThreadStemMark stem={stem()} />}</Show>
-            <ThreadTitle class="agent-threads-menu-title" title={thread.title} />
+            <ThreadTitle class="agent-threads-menu-title" title={thread.title} naming={thread.naming} />
             <ThreadStatusMark status={thread.status} unread={thread.unread} />
             <span class="agent-threads-menu-time ui-menu-trailing">{sidebarMessageTime(thread.updatedAt, format)}</span>
           </DropdownMenu.Item>
@@ -112,7 +112,7 @@ function ThreadMenuTrigger(
           <span class="agent-threads-switcher-icon" aria-hidden="true">
             <ThreadTabIcon status={thread().status} />
           </span>
-          <ThreadTitle class="agent-threads-tab-title" title={thread().title} />
+          <ThreadTitle class="agent-threads-tab-title" title={thread().title} naming={thread().naming} />
           <ThreadStatusText status={thread().status} />
           <ChevronDown class="agent-threads-switcher-chevron" aria-hidden="true" />
           <Show when={unreadInMenu()}>
@@ -170,7 +170,7 @@ export function ThreadMenu(props: ThreadHeaderProps & { mode: ThreadRowMode }) {
                           class="agent-threads-menu-item"
                           onSelectAfterClose={() => props.onRestore(thread.id)}
                         >
-                          <ThreadTitle class="agent-threads-menu-title" title={thread.title} />
+                          <ThreadTitle class="agent-threads-menu-title" title={thread.title} naming={thread.naming} />
                           <span class="agent-threads-menu-time ui-menu-trailing">
                             {sidebarMessageTime(thread.updatedAt, format)}
                           </span>

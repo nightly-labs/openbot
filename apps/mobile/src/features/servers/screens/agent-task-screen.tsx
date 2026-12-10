@@ -38,7 +38,7 @@ import {
   useComposerDictation,
   useComposerDictationWithSettings,
 } from "@/features/chat/components/use-composer-dictation";
-import { useComposerContextMeter } from "@/features/chat/components/use-context-usage";
+import { useComposerContextMeter, useContextCompaction } from "@/features/chat/components/use-context-usage";
 import { useLeaveChat } from "@/features/chat/components/use-leave-chat";
 import { useMessageDelete } from "@/features/chat/components/use-message-delete";
 import { useMessagePins } from "@/features/chat/components/use-message-pins";
@@ -51,6 +51,7 @@ import {
   keptIdSet,
   latestReadBoundaryMessage,
   projectChatMessages,
+  withCompactionMarker,
   withQuestionContext,
 } from "@/features/chat/model/chat-messages";
 import type { AgentChatTarget } from "@/features/chat/model/chat-target";
@@ -68,6 +69,7 @@ import { voiceAccent, voicePalette } from "@/features/chat/model/voice-palette";
 import { agentTaskHoldText } from "@/features/servers/model/agent-task-text";
 import { taskStartId } from "@/features/servers/model/task-start-id";
 import { useThreadActions } from "@/features/servers/model/use-thread-actions";
+import { useThreadOlderMessages } from "@/features/servers/model/use-thread-older-messages";
 import { useChatRowShown, useThinkingDisplayPreference } from "@/features/settings/model/chat-details";
 import { useChatPullPreference } from "@/features/settings/model/chat-swipe";
 import { ConnectionStatus } from "@/features/workspace/components/connection-status";
@@ -89,6 +91,7 @@ import { showsOnline } from "@/features/workspace/model/server-status";
 import { addStartedTask, loadNewestTaskConversation } from "@/features/workspace/model/task-cache";
 import { hostAwaitsQuestion } from "@/features/workspace/model/thread-waits";
 import type { MenuAction } from "@/shared/components/menu-view";
+import { InlineAction, LoadFailedView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
@@ -100,7 +103,6 @@ const NO_MESSAGES: never[] = [];
 const PINS_ACTION = "pinned-messages";
 const BROWSER_ACTION = "open-browser";
 const NO_ALIASES: ReadonlyMap<string, string> = new Map();
-const NO_OLDER = () => {};
 const AWAIT_TURN_MS = 10_000;
 const taskMessageId = retryOperationIds(() => Crypto.randomUUID());
 
@@ -132,7 +134,29 @@ export function AgentTaskScreen() {
   return <TaskNote note={t("mobile.server.threads.notFound")} />;
 }
 
-function TaskNote({ note, retry }: { note: string; retry?: () => void }) {
+function TaskLoadFailed({ error, retrying, onRetry }: { error: unknown; retrying: boolean; onRetry: () => void }) {
+  const { t } = useText();
+  const leaveTask = useLeaveChat();
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      className="flex-1 items-center justify-center bg-background"
+      style={{ paddingLeft: insets.left, paddingRight: insets.right }}
+    >
+      <LoadFailedView
+        title={t("mobile.server.threads.threadLoadFailed")}
+        error={error}
+        retrying={retrying}
+        onRetry={onRetry}
+      />
+      <View className="pb-safe-offset-5">
+        <InlineAction label={t("common.back")} onPress={leaveTask} />
+      </View>
+    </View>
+  );
+}
+
+function TaskNote({ note }: { note: string }) {
   const { t } = useText();
   const leaveTask = useLeaveChat();
   const foreground = useThemeColor("foreground");
@@ -150,12 +174,11 @@ function TaskNote({ note, retry }: { note: string; retry?: () => void }) {
         className="min-h-12 flex-row items-center gap-2 rounded-full bg-control px-5"
         onPress={() => {
           void haptics.impact("soft");
-          if (retry) retry();
-          else leaveTask();
+          leaveTask();
         }}
       >
-        {retry ? null : <ArrowLeft color={String(foreground)} size={20} style={MIRROR_IN_RTL} />}
-        <Typography.Paragraph weight="semibold">{retry ? t("common.retry") : t("common.back")}</Typography.Paragraph>
+        <ArrowLeft color={String(foreground)} size={20} style={MIRROR_IN_RTL} />
+        <Typography.Paragraph weight="semibold">{t("common.back")}</Typography.Paragraph>
       </Pressable>
     </View>
   );
@@ -225,31 +248,39 @@ function AgentTaskChat({
       ),
   });
   const task = list.data?.tasks.find((item) => item.id === taskId);
+  const older = useThreadOlderMessages({
+    serverId,
+    agentId,
+    taskId,
+    snapshot: conversation.data,
+    enabled: enabled && !isDraft,
+  });
+  const threadMessages = older.messages;
   const memberId = server?.membershipId ?? null;
   const accountUserId = useMobileSession().session?.user.id ?? null;
   const progressUpdates = useProgressUpdates(serverId, serverAgents, agentId);
   const activeTurnId = task?.activeTurnId ?? null;
   const messages = useMemo(
     () =>
-      conversation.data
+      threadMessages
         ? withQuestionContext(
-            projectChatMessages(conversation.data.messages, memberId, accountUserId, progressUpdates),
+            projectChatMessages(threadMessages, memberId, accountUserId, progressUpdates),
             activeTurnId,
           )
         : NO_MESSAGES,
-    [conversation.data, memberId, accountUserId, progressUpdates, activeTurnId],
+    [threadMessages, memberId, accountUserId, progressUpdates, activeTurnId],
   );
   const branching = useBranchThread({
     serverId,
     agentId,
     sourceTaskId: taskId,
-    messages: task ? conversation.data?.messages : undefined,
+    messages: task ? threadMessages : undefined,
     activeTurnId,
   });
   const branch = branching.branch;
   const link = task?.branch ?? null;
   const dividerAfterId =
-    link && conversation.data ? branchDividerRowId(conversation.data.messages, messages, link.throughMessageId) : null;
+    link && threadMessages ? branchDividerRowId(threadMessages, messages, link.throughMessageId) : null;
   const sourceTitle =
     link === null
       ? null
@@ -283,7 +314,7 @@ function AgentTaskChat({
   const unreadLineMessageId = unreadLine?.messageId ?? null;
   const lastUnreadLineIds = useRef<ReadonlySet<string> | null>(null);
   const unreadLineMessageIds = useMemo(() => {
-    const entries = conversation.data?.messages ?? [];
+    const entries = threadMessages ?? [];
     const start = unreadLineMessageId ? entries.findIndex((message) => message.id === unreadLineMessageId) : -1;
     lastUnreadLineIds.current =
       start < 0
@@ -293,7 +324,7 @@ function AgentTaskChat({
             entries.slice(start).map((message) => message.id),
           );
     return lastUnreadLineIds.current;
-  }, [unreadLineMessageId, conversation.data?.messages]);
+  }, [unreadLineMessageId, threadMessages]);
   const [unreadOpening, setUnreadOpening] = useState<"pending" | "done">("pending");
   const opensAtUnread =
     focus === null &&
@@ -308,11 +339,11 @@ function AgentTaskChat({
   const lastTurnSummaries = useRef<ReadonlyMap<string, TurnStepsSummary> | undefined>(undefined);
   const showThinking = useThinkingDisplayPreference((state) => state.enabled);
   const allTurnSummaries = useMemo(() => {
-    lastTurnSummaries.current = conversation.data
-      ? finishedTurnSummaries(conversation.data.messages, activeTurnId, turnLines, lastTurnSummaries.current)
+    lastTurnSummaries.current = threadMessages
+      ? finishedTurnSummaries(threadMessages, activeTurnId, turnLines, lastTurnSummaries.current)
       : undefined;
     return lastTurnSummaries.current;
-  }, [conversation.data, activeTurnId, turnLines]);
+  }, [threadMessages, activeTurnId, turnLines]);
   const answerlessSummaries = useMemo(() => answerlessTurnSummaries(allTurnSummaries), [allTurnSummaries]);
   const turnSummaries = showThinking ? allTurnSummaries : answerlessSummaries;
   const rowShown = useChatRowShown(turnSummaries);
@@ -342,11 +373,10 @@ function AgentTaskChat({
   );
   const answersQuestion = Boolean(questionForm.question && !questionForm.question.isSecret && questionForm.replyInChat);
   const threadId = conversation.data?.threadId ?? null;
-  const contextMeter = useComposerContextMeter({
-    serverId,
-    agentId,
-    task: { taskId, threadId: isDraft ? null : threadId },
-  });
+  const contextChat = { serverId, agentId, task: { taskId, threadId: isDraft ? null : threadId } };
+  const contextMeter = useComposerContextMeter(contextChat);
+  const compaction = useContextCompaction(contextChat, threadId);
+  const listMessages = useMemo(() => withCompactionMarker(messages, compaction), [messages, compaction]);
   const browserRequests = useBrowserRequests(serverId);
   const taskBrowserRequests = useMemo(
     () =>
@@ -432,12 +462,14 @@ function AgentTaskChat({
   const canSend = online && !closed && (!isDraft || enabled);
   const messageDelete = useMessageDelete(serverId, { kind: "agent", agentId, taskId });
   const removeMessage = messageDelete.deleteMessage;
+  const forgetOlderMessage = older.forget;
   const deleteTaskMessage = useCallback(
     async (message: ChatBubbleMessage) => {
       await removeMessage?.(message.id);
+      forgetOlderMessage(message.id);
       await queryClient.invalidateQueries({ queryKey: queryKeys.agentTaskConversation(queryScope, serverId, taskId) });
     },
-    [removeMessage, queryClient, queryScope, serverId, taskId],
+    [removeMessage, forgetOlderMessage, queryClient, queryScope, serverId, taskId],
   );
   const deleteMessage = removeMessage && !isDraft && !closed ? deleteTaskMessage : undefined;
   const dictation = useComposerDictation({
@@ -463,7 +495,10 @@ function AgentTaskChat({
   const showBrowserRequests = online && foregroundVisit && isFocused;
   const keepsComposer = dictating || attachments.menuOpen;
   const secretRequest = showBrowserRequests && !keepsComposer ? taskBrowserRequests.find(asksForSecret) : undefined;
-  const secretQuestion = !secretRequest && !keepsComposer && questionForm.question?.isSecret ? questionForm : undefined;
+  const secretQuestion =
+    !secretRequest && !keepsComposer && questionForm.question?.isSecret && !questionForm.buttonsOnly
+      ? questionForm
+      : undefined;
   const dark = useColorScheme() === "dark";
   const palette = useMemo(
     () => voicePalette([avatarHeadColor(target.avatarSeed, target.avatarHue, target.avatarColor)], dark),
@@ -653,7 +688,7 @@ function AgentTaskChat({
 
   if (!task && !isDraft) {
     if (list.isError)
-      return <TaskNote note={t("mobile.server.threads.loadFailed")} retry={() => void list.refetch()} />;
+      return <TaskLoadFailed error={list.error} retrying={list.isFetching} onRetry={() => void list.refetch()} />;
     if (!enabled || list.data)
       return <TaskNote note={t(enabled ? "mobile.server.threads.notFound" : "mobile.server.threads.offline")} />;
   }
@@ -714,16 +749,16 @@ function AgentTaskChat({
           readsWholeApprovals={wholeApprovals}
           onLoadWholeApproval={loadWholeListApproval}
           foreground={foreground}
-          messages={messages}
+          messages={listMessages}
           turnSummaries={turnSummaries}
           onOpenTurn={isDraft ? undefined : openTurn}
           messageAliases={NO_ALIASES}
           referenceMessages={NO_MESSAGES}
-          hasOlder={false}
-          olderCursor={null}
-          olderLoading={false}
-          olderError={false}
-          onLoadOlder={NO_OLDER}
+          hasOlder={older.hasOlder}
+          olderCursor={older.olderCursor}
+          olderLoading={older.olderLoading}
+          olderError={older.olderError}
+          onLoadOlder={older.loadOlder}
           onBranch={branchMessage}
           onDeleteMessage={deleteMessage}
           deletesAnyMessage={messageDelete.deletesAny}

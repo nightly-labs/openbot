@@ -9,6 +9,7 @@ export const messages = {
   "menu.zoomIn": "拡大",
   "menu.zoomOut": "縮小",
   "menu.closeDeveloperTools": "デベロッパー ツールを閉じる",
+  "menu.copyEmailAddress": "メールアドレスをコピー",
   "menu.copyLink": "リンクをコピー",
   "menu.copyImage": "画像をコピー",
   "menu.quit": "OpenBot を終了",

@@ -116,7 +116,7 @@ in those 5 minutes, by HTTP status, and the average time it waited for a host. I
 address, session, route, or message content.
 
 The account service also records a return from Checkout without payment and later payment
-recovery. Verified paid invoices produce a revenue event in USD, with the original amount,
+recovery. Verified paid invoices for servers, licenses and OpenBot credits produce a revenue event in USD, with the original amount,
 currency, and dated exchange rate. Refunds and disputes produce an event with the same USD amount,
 currency, and dated exchange rate. Daily totals contain recurring revenue, overdue recurring
 revenue, paid accounts, paid servers, scheduled cancellations, and license recurring revenue,
@@ -130,6 +130,12 @@ the billing period, the currency, the amount and its USD amount, the subscriptio
 the paid period, whether the renewal is cancelled, and the reason that a payment failed or a plan
 ended. It has no email, name, card data or server ID.
 An account deletion clears its profile reference and stops pending account event delivery.
+You can delete your account in Settings > Profile when it pays for no plan, license or hosted server
+and owns no server that has other members. The deletion happens 30 days later, and you can cancel it
+until then. Then the account service deletes your name, picture, chat color, sign-ins, server
+memberships and the servers that you own, and replaces your email with a placeholder. It keeps an
+empty account record with its ID, and your billing records and invoices, because the law requires
+them. Data on your computers and servers stays there.
 Once a day, the account service sends OpenPanel the number of accounts that were active on the
 day before, with no account ID. It counts each account once, on all its computers, phones and
 servers. It does not count an account whose analytics answer is off, an account whose computer has
@@ -177,6 +183,28 @@ history. The server does not store the location or the typed place in the SQLite
 keeps only that the location was shared or not. The agent's reply, which can name the place, is stored
 like any other message. The phone does not store the location, follow it in the background, or send it
 to the account service or analytics.
+When a request needs the user's Apple Health data, an agent can ask to read it or to save entries in
+it with a card in the chat. Nothing is read or saved until a person answers the card, on the iPhone
+app. An agent cannot ask in a channel or an external chat. The card shows the requested types and
+dates, or each entry with its value and time, and the server stores this request with the card.
+**Share once** asks iOS for read access to the requested types only (the Apple Health permission
+sheet), reads them on the phone, and sends the server the result: a sum, or the average, minimum and
+maximum, for each day, week or month; the latest value of a body or heart measure with its time; the
+minutes asleep, in bed, awake and in each sleep stage for each night; and up to 30 workouts with their
+type, start time, minutes, energy and distance. It sends no single sample, no source, device or
+metadata, and no clinical record. **Save once** asks iOS for write access to the entry types and saves
+the entries in Apple Health on that phone; the server gets only whether each entry was saved. **Always
+allow** does the same and saves on that phone that the agent may read, or save, without a tap while
+the app is in use and the chat is open, when this person's own message started the request, until the
+person taps **Ask every time**. Automatic answers never open the Apple Health permission sheet.
+Sign-out, session expiry and server removal delete these choices. The server gives the answer to the
+agent's provider as the result of the agent's request, so the provider gets the health values and can
+keep them in its session history. The server does not store the read values or a typed answer in the
+SQLite database: the card keeps only that the data was shared or saved. The agent's reply, which can
+name the values, is stored like any other message. The phone does not keep a copy of the values, read
+Apple Health in the background, or send health data to the account service or analytics. OpenBot can
+only read the types that the person allowed in the Apple Health permission sheet, and iOS does not
+tell OpenBot which read types the person turned off.
 A page in the OpenBot browser can ask for the location. The browser asks the person first, and a page
 gets nothing until the person selects **Allow**. On the computer that runs the browser, Allow lets the
 page read the location of that computer. On a joined server, Allow reads the location of the member's
@@ -186,6 +214,11 @@ tab stays on the same site. **Allow always** holds for that site in all agent ta
 server restarts. On a joined server, it holds only in the tabs of the same agent, and the server keeps the
 location that the member sent in memory for that time and gives it to the site again in those tabs. OpenBot does not store the location or the answer in the SQLite database,
 and does not send it to the account service or analytics.
+An owner or admin can write About me and Rules for every agent in Server settings. The server keeps
+them in a file on that computer. While Custom behavior is on, it sends them, with known secrets
+masked, to the provider of each agent on that server as part of the agent instructions. The agents use them in the
+chats of every member of that server, so a member can learn About me through an agent. They are not sent to the account service or
+analytics. An instance transfer copies them to the new server.
 Channel history keeps its existing membership and task checks. Messaging history stays within its
 current link. The full conversation stays in local SQLite storage. No history text is sent to the
 account service or analytics by these tools.
@@ -889,7 +922,7 @@ of each file in its app cache until the chat that you choose has read it, or unt
 share sheet. Nothing is sent until you send the message. On iPhone, the OpenBot share extension can
 send the message itself, without the app. It uses the same encrypted connection to the host and the
 same account service as the app. For this, the app gives the extension its session in a keychain
-item that only the app and the extension can read, and writes the names of your servers and agents,
+item that only the app and the extension can read, and writes the names of your servers, agents and channels,
 the agents' pictures and the servers' public keys to storage that only the app and its extensions share. These stay on
 the phone, and sign-out removes them. The app tells iOS which agents you send messages to, so the
 iOS share sheet can offer those agents first. iOS keeps this on the phone, and sign-out removes it. To find out whether a shared link points to
@@ -1026,6 +1059,24 @@ the SMTP provider sends it only when Cloudflare surely did not send it. Cloudfla
 recipient address and message content as the SMTP provider. OpenBot does not use the other service
 after an unconfirmed send, so you do not get the same message twice.
 
+Before it sends a sign-in code or a team invitation, the account service
+checks that the domain of the recipient address can receive mail. For a domain that is not a common
+mail provider, it asks Cloudflare DNS over HTTPS (`cloudflare-dns.com`) for the MX, A and AAAA
+records of the domain. The query has only the domain, not the address. The service keeps the result
+(the domain and whether it can receive mail) in memory and in the Cloudflare cache of the data center
+for up to one hour, and for 5 minutes when the domain cannot receive mail. It does not store it in a
+database.
+
+The SMTP provider (Resend) tells the account service, through a signed webhook, when a message was
+sent, when it bounced and when the recipient marked it as spam. The account service keeps the event
+ID, the kind of event and its time for 8 days, to count the bounce and spam rates of the last 24
+hours. When a message bounced for good or was marked as spam, the service keeps a keyed hash (HMAC)
+of the recipient address, the reason and the time. It then does not send a sign-in code or an
+invitation to that address: for 30 days after a bounce, and with no end after a spam report. To
+limit sign-in codes to 10 for each address in each UTC day, it also keeps a keyed hash of the
+address, the day and the number of codes, and deletes them after 2 days. These records do not
+contain the address itself, and they are not linked to an account.
+
 The contact form on `openbot.run/contact` sends your message to the OpenBot mailbox through the same
 SMTP provider. The message contains the email address, topic and text that you enter, and the name and
 company when you enter them. The account service stores none of these values. To limit how many
@@ -1102,6 +1153,12 @@ provider's lower-priced default model, which proposes memory changes. Nothing el
 Server settings > General > Memory review sets the number of turns (10, 20 or 40) for the agents of
 the server, or turns these reviews off; off, no review sends anything. An owner or admin of a joined
 server can change it.
+
+When the user sets the memory of an agent to Hindsight or Mem0, that agent saves and finds its
+memories in the user's account of that app, through an MCP sign-in that only this agent uses. The
+text that the agent saves, and its search text, go to that app, with the application's secret
+redaction. OpenBot then sends no memories of that agent to the memory review. Memories that OpenBot
+saved before stay in the local database.
 
 Server settings > General > Learn from my browsing is off by default. When it is on, and you or a
 team member control a page of an agent's browser, OpenBot records the address of each page (the host
@@ -1369,7 +1426,7 @@ that they can see. Cookies and site data of a profile do not leave the host. Cle
 remove the cookies and site data of a profile.
 Websites receive the browser's Chromium user agent. HTTPS sites and local loopback HTTP sites also
 receive basic client hints with the Chromium major version, operating-system name, and desktop flag.
-Google account requests retain the Electron version token for sign-in compatibility.
+Google account requests also receive the OpenBot version for sign-in compatibility.
 
 ## Remote Team API
 
@@ -1413,7 +1470,8 @@ the repositories that its GitHub triggers watch, and the requests to webhook rou
 see [Workflows](#workflows), [Slack connections](#slack-connections),
 [Discord connections](#discord-connections), [Telegram connections](#telegram-connections), and
 [Webhook routines](#webhook-routines). For Discord and Telegram, Signal also carries the host's
-answers to the platform.
+answers to the platform. For a Google MCP server, Signal carries only the host's token requests to
+Google and Google's answers; see [Other network connections](#other-network-connections).
 
 An owner or admin of a joined server can manage its host from their own computer, or from the
 browser client at `/app`. A provider API key, a custom endpoint key or header, the code that a
@@ -1526,7 +1584,21 @@ Network traffic can also occur when:
   so its sign-in page sends the browser to `https://openbot.run/oauth/mcp-callback` with the grant
   and the sign-in's random state. The account service keeps nothing and sends the browser on at once
   to `127.0.0.1` on the same computer. The grant cannot be used without a code that only OpenBot on
-  that computer holds;
+  that computer holds. For Google's MCP servers (Gmail,
+  Google Drive, Google Docs, Google Sheets, Google Slides and Google Calendar), OpenBot uses its own Google sign-in
+  app and does not register. The two token requests of that sign-in, the exchange of the grant and
+  the renewal of the token, go through OpenBot's Signal service (`signal.openbot.run`) with a ticket
+  of the computer, because only Signal holds the app's client secret. Signal passes the grant, the
+  PKCE verifier or the refresh token to Google, and returns Google's answer with the new tokens to the
+  computer. It does not store or log them. With each of these requests the computer also sends, for
+  the daily OpenBot limit of that Google app, a hash of the app and the account (not the email address),
+  the day and the number of calls on that day. Signal keeps the highest number for each computer and
+  account in memory until the end of the day, Pacific time. The tokens stay on the computer, and the emails, files and
+  events that an agent reads or changes go between the computer and Google directly, not through
+  Signal. When an agent asks to send a Gmail draft, the computer reads the draft from the Gmail API
+  (`gmail.googleapis.com`) with the token of that Gmail sign-in and shows its sender, recipients,
+  subject and body in the conversation. Only when the server owner or an admin presses Send does the
+  computer ask the Gmail API to send it. The token does not go to the agent or its provider;
 - an owner or admin pastes a GitHub link into the Marketplace Skills search. The computer that runs
   OpenBot, or the joined server, reads that public repository from `api.github.com` and
   `raw.githubusercontent.com` without a GitHub account, with `User-Agent: OpenBot`. It reads the
@@ -1772,6 +1844,12 @@ routine's model provider, as other routine input does.
 Change a routine to a schedule, or delete it, to stop its URL. Deleting a routine deletes its
 receipts.
 
+An administrator can set a custom webhook domain. The host keeps the domain in a local preference
+file and puts it in each webhook URL; it does not send it to OpenBot's cloud services. To check the
+domain, the host sends two requests with the body `{}` to `https://<domain>/v1/webhooks/openbot-domain-check`
+and reads only the status codes. Requests to a custom domain pass through the user's own proxy before
+they reach Signal.
+
 ## Workflows
 
 A workflow is a graph of steps that the user draws on a canvas. The host stores each workflow, its
@@ -1903,7 +1981,8 @@ message. It gives the bot token to the computer encrypted to a key that only tha
 Slack sends the workspace's events, which contain the Slack messages in the channels OpenBot is in
 and its direct messages, to OpenBot's Signal service (`signal.openbot.run`). Signal checks Slack's
 signature and reads only the app ID and the workspace ID, to find the computer, and the type,
-channel type, thread and bot ID of the event, to know whether it addresses OpenBot. It passes each
+channel type, thread and bot ID of the event, and whether it mentions an app by its bot ID, to know
+whether it addresses OpenBot. It passes each
 request to that computer over its Signal connection, in transit only: it does not store or log the
 message. The answers go from the computer to the Slack Web API directly.
 
@@ -2556,6 +2635,10 @@ desktop clients and a host uses the existing host transport. The account API and
 not store channel chats or make routing decisions. This feature adds no mobile chat interface.
 
 ## Mobile queue drafts
+
+A phone stores the text that you typed in each chat but did not send in a file in its own
+application storage, so it can show that text again after the app stops. The file stays on the
+phone. Sign-out, session expiry, a change of account and server removal delete it.
 
 A phone stores the text and attachment references of an active queue edit in its secure local
 storage, and keeps a copy of each file the edit adds in its own application storage, so it can

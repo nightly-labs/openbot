@@ -1,7 +1,13 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { newerAccountBookmark } from "@openbot/contracts/account-bookmark";
 import type { AccountLiveTopic } from "@openbot/contracts/account-live";
-import { BILLING_PLAN_IDS, storageTierGb, storageTierOf } from "@openbot/contracts/billing";
+import {
+  BILLING_PLAN_IDS,
+  GOOGLE_MCP_PLANS_RAISE_LIMIT,
+  googleMcpDailyUnits,
+  storageTierGb,
+  storageTierOf,
+} from "@openbot/contracts/billing";
 import { CUSTOM_SERVER_PAID_STATUSES } from "@openbot/contracts/custom-server-plans";
 import {
   HOST_KEY_HANDOVER_LIMIT,
@@ -30,6 +36,7 @@ import {
   GITHUB_ROUTE_TTL_SECONDS,
   type GitHubRouteRepository,
 } from "@openbot/contracts/signal-protocol/github-route";
+import { GOOGLE_MCP_FREE_DAILY_UNITS } from "@openbot/contracts/signal-protocol/google-oauth";
 import type { IngressRoute } from "@openbot/contracts/signal-protocol/ingress-queue";
 import {
   SLACK_ROUTE_AUDIENCE,
@@ -430,6 +437,22 @@ function remoteCall<A>(operation: () => Promise<A>): Effect.Effect<A, RemoteFail
   return Effect.tryPromise({
     try: operation,
     catch: (error) => (error instanceof RemoteControlPlaneError ? error : new RemoteOperationError({})),
+  });
+}
+const OWNER_MEMBERSHIP_CONFLICT = "owner_membership_conflict";
+function ownerMembershipWrite<A>(operation: () => Promise<A>): Effect.Effect<A, RemoteFailure> {
+  return Effect.tryPromise({
+    try: operation,
+    catch: (error) => {
+      if (error instanceof RemoteControlPlaneError) return error;
+      if (String(error).includes("UNIQUE constraint failed: remote_memberships.membership_id"))
+        return new RemoteControlPlaneError(
+          409,
+          OWNER_MEMBERSHIP_CONFLICT,
+          "Another server already uses the owner membership ID of this server.",
+        );
+      return new RemoteOperationError({});
+    },
   });
 }
 
@@ -1270,6 +1293,7 @@ export class RemoteTicketSigner {
       sessionExpiresAt: number;
       clientPublicKey?: string;
       signal?: string;
+      googleMcpDailyUnits?: number | null;
       now: number;
     },
   ) {
@@ -1289,6 +1313,7 @@ export class RemoteTicketSigner {
         sessionExpiresAt: Math.floor(input.sessionExpiresAt / 1_000),
         ...(input.clientPublicKey ? { clientPublicKey: input.clientPublicKey } : {}),
         ...(input.signal ? { signal: input.signal } : {}),
+        ...(input.googleMcpDailyUnits ? { googleMcpDailyUnits: input.googleMcpDailyUnits } : {}),
       } satisfies Omit<RemoteTicketClaims, "aud" | "jti" | "iat" | "exp">)
         .setProtectedHeader({ alg: "ES256", typ: "JWT", kid: this.#keyId })
         .setJti(crypto.randomUUID())
@@ -1824,7 +1849,9 @@ export class RemoteControlPlane {
             machineToken: null,
           };
         }
-        const metadata = yield* remoteCall(() => dependencies.database.batch(writes));
+        const metadata = yield* ownerMembershipWrite(() => dependencies.database.batch(writes)).pipe(
+          Effect.tapError((error) => this.#countOwnerMembershipConflict(error, ownerMembershipId, user.id, now)),
+        );
         yield* this.#hostChanged(hostId);
         if (metadata.some((result) => (result.meta.changes ?? 0) !== 1)) {
           return yield* new RemoteControlPlaneError(
@@ -1847,7 +1874,7 @@ export class RemoteControlPlane {
         Effect.mapError((error) => (error instanceof RemoteControlPlaneError ? error : new RemoteOperationError({}))),
       );
       const membershipId = ownerMembershipId;
-      const [, hostWrite, , ...events] = yield* remoteCall(() =>
+      const [, hostWrite, , ...events] = yield* ownerMembershipWrite(() =>
         dependencies.database.batch([
           dependencies.database
             .prepare(
@@ -1888,7 +1915,7 @@ export class RemoteControlPlane {
             ? []
             : [this.#authEventStatement({ type: "account-servers-changed", userId: user.id }, now)]),
         ]),
-      );
+      ).pipe(Effect.tapError((error) => this.#countOwnerMembershipConflict(error, membershipId, user.id, now)));
       this.#hostCredentials.forget(hostId);
       yield* this.#hostChanged(hostId);
       yield* this.#closeHostSockets(hostId, machineTokenHash);
@@ -2089,6 +2116,32 @@ export class RemoteControlPlane {
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
+
+  readonly #countOwnerMembershipConflict = Effect.fn("RemoteControlPlane.countOwnerMembershipConflict")(function* (
+    this: RemoteControlPlane,
+    error: RemoteFailure,
+    membershipId: string,
+    userId: string,
+    now: number,
+  ): Effect.fn.Return<void, never, RemoteDependencies> {
+    if (!(error instanceof RemoteControlPlaneError) || error.code !== OWNER_MEMBERSHIP_CONFLICT) return;
+    const dependencies = yield* RemoteDependencies;
+    const holder = yield* remoteCall(() =>
+      dependencies.database
+        .prepare("SELECT user_id FROM remote_memberships WHERE membership_id = ?")
+        .bind(membershipId)
+        .first<{ user_id: string }>(),
+    ).pipe(Effect.catch(() => Effect.succeed(undefined)));
+    const kind =
+      holder === undefined
+        ? "failed"
+        : holder === null
+          ? "gone"
+          : holder.user_id === userId
+            ? "same_user"
+            : "other_user";
+    dependencies.ticketTruth?.count(`register.membership_conflict.${kind}`, now);
+  });
 
   readonly #copiedHostList = Effect.fn("RemoteControlPlane.copiedHostList")(function* (
     this: RemoteControlPlane,
@@ -4211,6 +4264,7 @@ export class RemoteControlPlane {
         authEpoch: host.auth_epoch,
         sessionExpiresAt: PERSISTENT_SESSION_EXPIRES_AT,
         ...(home ? { signal: home.id } : {}),
+        googleMcpDailyUnits: yield* this.#googleMcpDailyUnits(hostId),
         now: dependencies.now(),
       });
       return { ...issued, signalUrl: home?.url ?? signal.entryUrl };
@@ -4515,6 +4569,31 @@ export class RemoteControlPlane {
       );
       yield* this.#purgeRouteCache([routeCacheKey({ platform: "slack", appId: link.app_id, teamId })]);
       yield* this.#flushAuthEvents();
+    },
+    (operation) => operation.pipe(Effect.provide(this.#layer)),
+  ).bind(this);
+
+  readonly removeSlackWorkspace = Effect.fn("RemoteControlPlane.removeSlackWorkspace")(
+    function* (
+      this: RemoteControlPlane,
+      removal: { appId: string; teamId: string; removedAt: number },
+    ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
+      const dependencies = yield* RemoteDependencies;
+      const { appId, teamId, removedAt } = removal;
+      const now = dependencies.now();
+      const [queued] = yield* remoteCall(() =>
+        dependencies.database.batch([
+          this.#authEventStatement({ type: "slack-route-revoked", appId, teamId, through: removedAt - 1 }, now, {
+            sql: "EXISTS (SELECT 1 FROM slack_workspace_routes WHERE team_id = ? AND app_id = ? AND connected_at < ?)",
+            binds: [teamId, appId, removedAt],
+          }),
+          dependencies.database
+            .prepare("DELETE FROM slack_workspace_routes WHERE team_id = ? AND app_id = ? AND connected_at < ?")
+            .bind(teamId, appId, removedAt),
+        ]),
+      );
+      yield* this.#purgeRouteCache([routeCacheKey({ platform: "slack", appId, teamId })]);
+      if (queued?.meta.changes) yield* this.#flushAuthEvents();
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -5349,6 +5428,18 @@ export class RemoteControlPlane {
     return memberLimitFrom(null, plan, license);
   });
 
+  readonly #googleMcpDailyUnits = Effect.fn("RemoteControlPlane.googleMcpDailyUnits")(function* (
+    hostId: string,
+  ): Effect.fn.Return<number | null, never, RemoteDependencies> {
+    if (!GOOGLE_MCP_PLANS_RAISE_LIMIT) return null;
+    const dependencies = yield* RemoteDependencies;
+    const plan = yield* getServerEntitlement(dependencies.database, hostId, dependencies.now()).pipe(
+      Effect.catch(() => Effect.succeed(null)),
+    );
+    const units = googleMcpDailyUnits(plan?.plan ?? null);
+    return units === GOOGLE_MCP_FREE_DAILY_UNITS ? null : units;
+  });
+
   #assertRole<Row extends RemoteMembershipRow>(membership: Row | null, roles: RemoteMemberRole[]): Row {
     if (!membership || !roles.includes(membership.role)) throw remotePermissionDenied();
     return membership;
@@ -6165,7 +6256,7 @@ export class RemoteControlPlane {
     yield* hostTruth.forget(hostIds, dependencies.now());
     const inline =
       revoking &&
-      (hostTruth.mode === "read" ||
+      (hostTruth.mode !== "shadow" ||
         dependencies.ticketTruth?.mode === "read" ||
         dependencies.membershipTruth?.mode === "read");
     const sync = Effect.suspend(() => hostTruth.sync(hostIds, dependencies.now(), inline)).pipe(

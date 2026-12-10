@@ -18,12 +18,15 @@ import {
   type AnyMessageContent,
   type BaileysEventMap,
   type BinaryNode,
+  decryptMessageNode,
   type GroupMetadata,
   type MiscMessageGenerationOptions,
   proto,
+  type SocketConfig,
   type UserFacingSocketConfig,
   type WAMessage,
 } from "@openbot/whatsapp/baileys";
+import { makeOpenBotSignalRepository } from "@openbot/whatsapp/signal-repository";
 import { gc } from "bun";
 import { Effect, Scope } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -71,6 +74,8 @@ const LID_FRIEND_CHAT = "999123@lid";
 const LEAD = "48600100600";
 const OTHER_LEAD = "48600100700";
 const NO_COUNTRY_CODE = "600100800";
+const LOCAL_NUMBER = "0501002003";
+const LOCAL_NUMBER_FIXED = "972501002003";
 const BRAZIL_TYPED = "5531988887777";
 const BRAZIL_ACCOUNT = "553188887777";
 const MEXICO_TYPED = "525512345678";
@@ -803,6 +808,60 @@ try {
       }
     });
 
+    await step(
+      "local number with a leading 0: Add contact and posts refuse it, also with no lookup (#19488)",
+      async () => {
+        const sales = agents.listAgents().find((agent) => agent.name === "Sales");
+        assert.ok(sales, "No Sales agent.");
+        const localJid = `${LOCAL_NUMBER}@s.whatsapp.net`;
+        const fixedJid = `${LOCAL_NUMBER_FIXED}@s.whatsapp.net`;
+        try {
+          phone.lookupFails = true;
+          for (const typed of [LOCAL_NUMBER, `00${FRIEND}`])
+            await assert.rejects(
+              runCauseEffect(messaging.addWhatsAppSender(OWNER, { id: typed, kind: "contact", name: "Noa" })),
+              /country code/u,
+              `Add contact saved ${typed}.`,
+            );
+          const saved = () => messaging.whatsappOverview().accounts[0]?.allowedSenders.map((sender) => sender.id) ?? [];
+          assert.ok(!saved().includes(LOCAL_NUMBER), "Add contact saved a number with a leading 0.");
+          agents.messaging.store.addAllowedSender(connectionId(agents), {
+            id: LOCAL_NUMBER,
+            kind: "contact",
+            name: "Noa",
+          });
+          const lookupsBefore = phone.lookups.length;
+          const refused = await runCauseEffect(
+            agents.messaging.outboundTool(
+              sales.id,
+              { threadId: `thread-${sales.id}`, turnId: `turn-${sales.id}` },
+              "messaging_post",
+              { connection: connectionId(agents), place: localJid, text: "Nobody gets this." },
+              () => Effect.succeed([]),
+            ),
+          );
+          const text = refused.contentItems[0]?.text ?? "";
+          assert.ok(text.includes("OpenBot sent nothing"), `The agent was not told that the post failed: ${text}`);
+          assert.ok(text.includes("country code"), "The agent was not told about the country code.");
+          assert.equal(phone.textsTo(localJid).length, 0, "A post to a number with a leading 0 went out.");
+          assert.equal(phone.lookups.length, lookupsBefore, "OpenBot asked WhatsApp about a number with a leading 0.");
+          await runCauseEffect(messaging.removeWhatsAppSender(OWNER, LOCAL_NUMBER));
+          assert.ok(!saved().includes(LOCAL_NUMBER), "The saved contact with a leading 0 could not be removed.");
+          phone.lookupFails = false;
+          await runCauseEffect(
+            messaging.addWhatsAppSender(OWNER, { id: LOCAL_NUMBER_FIXED, kind: "contact", name: "Noa" }),
+          );
+          await postAs(agents, sales.id, fixedJid, "Sent with the country code.");
+          assert.equal(phone.textsTo(fixedJid).length, 1, "A post to the number with its country code did not go out.");
+          return { refusedTyped: 2, refusedPosts: 1, postsAfterFix: 1 };
+        } finally {
+          phone.lookupFails = false;
+          await runCauseEffect(messaging.removeWhatsAppSender(OWNER, LOCAL_NUMBER));
+          await runCauseEffect(messaging.removeWhatsAppSender(OWNER, LOCAL_NUMBER_FIXED));
+        }
+      },
+    );
+
     await step("own chat: the owner's message reaches the orchestrator and gets 👀", async () => {
       const first = message({ chat: OWNER_JID, fromMe: true, text: "What is on my calendar?" });
       phone.current().receive([first]);
@@ -1114,13 +1173,20 @@ try {
         () =>
           phone.sent.some(
             (sent) =>
-              "react" in sent.content && sent.content.react.key?.id === requestId && sent.content.react.text === "✅",
+              "react" in sent.content && sent.content.react.key?.id === requestId && sent.content.react.text === "",
           ),
-        "the done reaction of the quiet turn",
+        "the removed 👀 of the quiet turn",
       );
       const marker = message({ chat: OWNER_JID, fromMe: true, text: "quiet marker" });
       phone.current().receive([marker]);
       await until(() => phone.reactedTo(marker.key.id), "the marker after the quiet turn");
+      assert.ok(
+        !phone.sent.some(
+          (sent) =>
+            "react" in sent.content && sent.content.react.key?.id === requestId && sent.content.react.text === "✅",
+        ),
+        "A quiet turn got the done reaction.",
+      );
       const sentTexts = phone.sent.flatMap((sent) =>
         "text" in sent.content && typeof sent.content.text === "string" ? [sent.content.text] : [],
       );
@@ -1340,9 +1406,9 @@ try {
         () =>
           phone.sent.some(
             (sent) =>
-              "react" in sent.content && sent.content.react.key?.id === requestId && sent.content.react.text === "✅",
+              "react" in sent.content && sent.content.react.key?.id === requestId && sent.content.react.text === "",
           ),
-        "the done reaction of the quiet group turn",
+        "the removed 👀 of the quiet group turn",
       );
       const toGroup = phone.sent.slice(sentBefore).filter((sent) => sent.jid === GROUP);
       assert.ok(
@@ -1350,8 +1416,81 @@ try {
         "The group got a text post for a turn with no answer.",
       );
       assert.ok(!toGroup.some((sent) => "delete" in sent.content), "OpenBot deleted a message in the group.");
+      assert.ok(
+        !toGroup.some((sent) => "react" in sent.content && sent.content.react.text === "✅"),
+        "A quiet group turn got the done reaction.",
+      );
       return { groupSends: toGroup.length };
     });
+
+    await step(
+      "direct quiet turn: a contact of a dedicated number gets no status post, no deleted message and no ✅ (#26493)",
+      async () => {
+        const contact = "48600100888";
+        const chat = `${contact}@s.whatsapp.net`;
+        await runCauseEffect(messaging.addWhatsAppSender(OWNER, { id: contact, kind: "contact", name: "Rafa" }));
+        const finish = async (messageId: string, turnId: string, answer: string) => {
+          await until(() => received(agents, chat, messageId), `the direct message ${messageId}`);
+          const link = agents.messaging.store.linkByKey(connectionId(agents), chat, "dm");
+          assert.ok(link, "No conversation for the direct chat.");
+          const request = mailbox
+            .unresolvedMessagingDeliveries(link.linkId)
+            .find((entry) => mailbox.messagingOrigin(entry.delivery.id)?.platformMessageId === messageId);
+          assert.ok(request, "No request waits in the direct chat.");
+          await runCauseEffect(mailbox.markStarting(request.delivery.id));
+          const scope = Effect.runSync(Scope.make());
+          const turn = { agentId: link.agentId, threadId: link.threadId, turnId };
+          agents.messaging.event({ type: "turn-started", ...turn }, scope);
+          const snapshot = database.readConversation(link.agentId, link.threadId);
+          snapshot.messages.push({
+            id: `${turnId}:answer`,
+            turnId,
+            author: "assistant",
+            text: answer,
+            createdAt: new Date().toISOString(),
+            status: "completed",
+          });
+          database.persistStreamingMessage({ snapshot, messageId: `${turnId}:answer`, eventType: "item.completed" });
+          await runCauseEffect(mailbox.markTerminal(request.delivery.id, "completed", null));
+          agents.messaging.event({ type: "turn-completed", ...turn, status: "completed" }, scope);
+        };
+        const reacted = (messageId: string, text: string) =>
+          phone.sent.some(
+            (sent) =>
+              sent.jid === chat &&
+              "react" in sent.content &&
+              sent.content.react.key?.id === messageId &&
+              sent.content.react.text === text,
+          );
+        const sentBefore = phone.sent.length;
+        const quiet = message({ chat, text: "just chatting, nothing for you" });
+        phone.current().receive([quiet]);
+        const quietId = quiet.key.id ?? "";
+        await finish(quietId, "turn-direct-no-reply", "NO_REPLY");
+        await until(() => reacted(quietId, ""), "the removed 👀 of the quiet direct turn");
+        const asked = message({ chat, text: "what time is it?" });
+        phone.current().receive([asked]);
+        const askedId = asked.key.id ?? "";
+        await finish(askedId, "turn-direct-answer", "It is noon.");
+        await until(() => reacted(askedId, "✅"), "the done reaction of the answered direct turn");
+        await until(
+          () =>
+            phone.sent.some(
+              (sent) => sent.jid === chat && "text" in sent.content && sent.content.text === "It is noon.",
+            ),
+          "the answer in the direct chat",
+        );
+        const toChat = phone.sent.slice(sentBefore).filter((sent) => sent.jid === chat);
+        const texts = toChat.flatMap((sent) =>
+          "text" in sent.content && typeof sent.content.text === "string" ? [sent.content.text] : [],
+        );
+        assert.deepEqual(texts, ["It is noon."], "The direct chat got a status, waiting or notice post.");
+        assert.ok(!toChat.some((sent) => "delete" in sent.content), "OpenBot deleted a message in the direct chat.");
+        assert.ok(!reacted(quietId, "✅"), "A quiet direct turn got the done reaction.");
+        assert.ok(reacted(quietId, "👀") && reacted(askedId, "👀"), "A direct message did not get 👀.");
+        return { directSends: toChat.length };
+      },
+    );
 
     await step(
       "posts: one file takes the text as its caption, and a post lost with its socket goes again (#12211)",
@@ -1477,6 +1616,77 @@ try {
       );
       return { normal: "answered", hdCopy: "skipped", hdCopyOfUnreadPhoto: "answered" };
     });
+
+    await step(
+      "own HD photo: the HD copy from the owner's phone, decoded by Baileys, is no second request (#27376)",
+      async () => {
+        const silent: SocketConfig["logger"] = {
+          level: "silent",
+          child: () => silent,
+          trace: () => undefined,
+          debug: () => undefined,
+          info: () => undefined,
+          warn: () => undefined,
+          error: () => undefined,
+        };
+        const socket = phone.current();
+        const repository = makeOpenBotSignalRepository(socket.config.auth, silent);
+        const image: proto.IMessage = { imageMessage: { mimetype: "image/jpeg", caption: "What is on my photo?" } };
+        const sentAtSeconds = Math.floor(Date.now() / 1_000);
+        const fromOwnPhone = async (id: string, firstId: string): Promise<WAMessage> => {
+          const wrapped: proto.IMessage = {
+            deviceSentMessage: { destinationJid: OWNER_JID, message: { associatedChildMessage: { message: image } } },
+            messageContextInfo: {
+              messageAssociation: {
+                associationType: proto.MessageAssociation.AssociationType.HD_IMAGE_DUAL_UPLOAD,
+                parentMessageKey: { remoteJid: OWNER_JID, fromMe: true, id: firstId },
+              },
+            },
+          };
+          const stanza: BinaryNode = {
+            tag: "message",
+            attrs: {
+              id,
+              from: `${OWNER}:0@s.whatsapp.net`,
+              recipient: OWNER_JID,
+              t: String(sentAtSeconds),
+              type: "media",
+            },
+            content: [{ tag: "plaintext", attrs: {}, content: proto.Message.encode(wrapped).finish() }],
+          };
+          const decoded = decryptMessageNode(
+            stanza,
+            `${OWNER}:5@s.whatsapp.net`,
+            `${OWNER_LID}:5@lid`,
+            repository,
+            silent,
+          );
+          await decoded.decrypt();
+          return decoded.fullMessage;
+        };
+        const normal: WAMessage = {
+          key: { remoteJid: OWNER_JID, fromMe: true, id: "OWN-HD-NORMAL" },
+          message: image,
+          messageTimestamp: sentAtSeconds,
+        };
+        socket.receive([normal]);
+        await until(() => received(agents, OWNER_JID, "OWN-HD-NORMAL"), "the owner's normal copy in the mailbox");
+        const hdCopy = await fromOwnPhone("OWN-HD-COPY", "OWN-HD-NORMAL");
+        assert.equal(
+          hdCopy.message?.messageContextInfo?.messageAssociation?.parentMessageKey?.id,
+          "OWN-HD-NORMAL",
+          "Baileys dropped the HD link of the owner's photo.",
+        );
+        socket.receive([hdCopy, await fromOwnPhone("OWN-HD-ALONE", "OWN-HD-NEVER-SEEN")]);
+        await until(() => received(agents, OWNER_JID, "OWN-HD-ALONE"), "the HD copy of a photo that was never read");
+        assert.equal(
+          received(agents, OWNER_JID, "OWN-HD-COPY"),
+          false,
+          "The HD copy of the owner's photo was a request.",
+        );
+        return { normal: "received", hdCopy: "skipped", hdCopyOfUnreadPhoto: "received" };
+      },
+    );
 
     await step(
       "saved history: the oldest copies go over the size limit, a delete for everyone deletes, an edit changes",
@@ -2116,6 +2326,59 @@ try {
     });
 
     await step(
+      "burst: files and texts of one person while two requests wait join the waiting request (#26353)",
+      async () => {
+        const strangerJid = `${STRANGER}@s.whatsapp.net`;
+        const link = agents.messaging.store.linkByKey(connectionId(agents), strangerJid, "dm");
+        assert.ok(link, "No conversation for the allowed person.");
+        for (const context of mailbox.unresolvedMessagingDeliveries(link.linkId))
+          mailbox.cancelNow(link.agentId, context.delivery.id);
+        const file = (id: string, content: proto.IMessage): WAMessage => ({
+          key: { remoteJid: strangerJid, fromMe: false, id },
+          message: content,
+          messageTimestamp: Math.floor(Date.now() / 1_000),
+          pushName: "Someone",
+        });
+        const pdf = (id: string, fileName: string) =>
+          file(id, { documentMessage: { fileName, mimetype: "application/pdf", fileLength: 4 } });
+        const burst = [
+          pdf("IN-BURST-PDF-1", "id.pdf"),
+          pdf("IN-BURST-PDF-2", "address.pdf"),
+          file("IN-BURST-PHOTO", { imageMessage: { mimetype: "image/jpeg", fileLength: 4 } }),
+          message({ chat: strangerJid, text: "these are the papers", id: "IN-BURST-TEXT" }),
+          message({ chat: strangerJid, text: "/registrar", id: "IN-BURST-COMMAND" }),
+        ];
+        for (const entry of burst) {
+          phone.current().receive([entry]);
+          await until(() => received(agents, strangerJid, entry.key.id ?? ""), `${entry.key.id} in a request`);
+        }
+        const open = mailbox.unresolvedMessagingDeliveries(link.linkId);
+        assert.equal(open.length, 2, "The burst made more than two requests.");
+        const joined = open[1];
+        assert.ok(joined, "No joined request.");
+        assert.ok(joined.delivery.text.includes("these are the papers"), "The text did not join the request.");
+        assert.ok(joined.delivery.text.endsWith("/registrar"), "The command did not join the request.");
+        assert.ok(!joined.delivery.text.startsWith("(The message has no text.)"), "The empty-text note stayed.");
+        assert.deepEqual(mailbox.messagingOrigin(joined.delivery.id)?.mergedMessageIds, [
+          "IN-BURST-PHOTO",
+          "IN-BURST-TEXT",
+          "IN-BURST-COMMAND",
+        ]);
+        for (const entry of burst) await until(() => phone.reactedTo(entry.key.id), `the reaction to ${entry.key.id}`);
+        const burstIds = new Set(burst.map((entry) => entry.key.id));
+        assert.ok(
+          !phone.sent.some(
+            (sent) =>
+              "react" in sent.content && burstIds.has(sent.content.react.key?.id) && sent.content.react.text === "❌",
+          ),
+          "A message of the burst was refused.",
+        );
+        for (const context of open) mailbox.cancelNow(link.agentId, context.delivery.id);
+        return { requests: open.length, joined: 3 };
+      },
+    );
+
+    await step(
       "numbered answers: 1 approves the quoted menu, 2 denies the newest one, only for its buttons; in an every-message group only a quoted answer counts",
       async () => {
         const chats = new WhatsAppChatState();
@@ -2594,21 +2857,19 @@ try {
     });
 
     await step("status reactions: a number with the setting off gets no reaction, and its posts stay", async () => {
-      const busy = () => phone.textsTo(OWNER_JID).filter((text) => text.includes("Too many requests")).length;
-      const posts = busy();
       assert.equal(messaging.whatsappOverview().accounts[0]?.statusReactions, true, "Reactions are not on by default.");
       await runCauseEffect(messaging.setWhatsAppStatusReactions(OWNER, false));
       assert.equal(messaging.whatsappOverview().accounts[0]?.statusReactions, false);
       const quiet = message({ chat: OWNER_JID, fromMe: true, text: "no reaction, please" });
       phone.current().receive([quiet]);
-      await until(() => busy() === posts + 1, "the busy answer with reactions off");
+      await until(() => received(agents, OWNER_JID, quiet.key.id ?? ""), "the request with reactions off");
       await runCauseEffect(messaging.setWhatsAppStatusReactions(OWNER, true));
       assert.equal(messaging.whatsappOverview().accounts[0]?.statusReactions, true);
       const loud = message({ chat: OWNER_JID, fromMe: true, text: "a reaction again" });
       phone.current().receive([loud]);
       await until(() => phone.reactedTo(loud.key.id), "the reaction with reactions on");
       assert.equal(phone.reactedTo(quiet.key.id), false, "A number with reactions off got a reaction.");
-      return { busyPosts: busy() - posts };
+      return { quietReactions: 0 };
     });
 
     await step(

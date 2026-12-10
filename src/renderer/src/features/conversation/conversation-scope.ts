@@ -1363,6 +1363,21 @@ export function createConversationViewScope(props: ConversationProps) {
   const composerHasText = () => Boolean(currentDraft().text.trim() || voiceLiveText().trim());
   const [draftHeldPromptKey, setDraftHeldPromptKey] = createSignal<string | null>(null);
   let unsentPromptAnswer: { chat: string; key: string; text: string } | undefined;
+  const typedPromptAnswers = new Map<string, Record<string, string>>();
+  const typedPromptAnswersKey = () => {
+    const key = openPromptKey();
+    return key === null ? null : JSON.stringify([openChatKey(), key]);
+  };
+  const keepTypedPromptAnswers = (drafts: Record<string, string> | undefined) => {
+    const key = typedPromptAnswersKey();
+    if (key === null) return;
+    if (drafts) typedPromptAnswers.set(key, drafts);
+    else typedPromptAnswers.delete(key);
+  };
+  const typedPromptAnswersOfOpenPrompt = () => {
+    const key = typedPromptAnswersKey();
+    return key === null ? undefined : typedPromptAnswers.get(key);
+  };
   const keepUnsentPromptAnswer = (text: string | undefined) => {
     const key = openPromptKey();
     unsentPromptAnswer = text === undefined || key === null ? undefined : { chat: openChatKey(), key, text };
@@ -1647,6 +1662,7 @@ export function createConversationViewScope(props: ConversationProps) {
   }
   function followConversationBottom(element: HTMLDivElement): void {
     element.scrollTop = latestScrollTop(element);
+    messageVirtualizer.noteOpeningScrollWrite();
   }
   function glideConversationBottom(element: HTMLDivElement): void {
     if (answerStartFrame !== undefined) return;
@@ -3229,6 +3245,8 @@ export function createConversationViewScope(props: ConversationProps) {
     setRequestsInboxFocusRequest,
     registerPromptComposerAnswer,
     keepUnsentPromptAnswer,
+    keepTypedPromptAnswers,
+    typedPromptAnswersOfOpenPrompt,
     keepUnsavedKey,
     handleRoutineSettingsRequest,
     setShowComposerActions,

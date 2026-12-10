@@ -150,6 +150,7 @@ const SIDE_ROUTE_RESPONSE_OPTIONS: TeamSideRouteOptions = {
   channelSeenSubtasks: true,
   channelTaskWaits: true,
   channelTaskWaitsV2: true,
+  channelTaskStarts: true,
   mcpManyServers: true,
   providerManyAccounts: true,
   providerManyAccountsV2: true,

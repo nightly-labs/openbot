@@ -368,4 +368,12 @@ export const messages = {
   "routine.settings.discardDescription": "Je niet-opgeslagen wijzigingen aan deze routine gaan verloren.",
   "routine.settings.discardConfirm": "Wijzigingen verwerpen",
   "routine.settings.keepEditing": "Verder bewerken",
+  "routine.webhook.domainUse": "Eigen domein gebruiken",
+  "routine.webhook.domainChange": "Domein wijzigen",
+  "routine.webhook.domainLabel": "Webhook-domein",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "Een proxy op dit domein moet elk verzoek ongewijzigd naar hooks.openbot.run sturen. Alle webhook-eindpunten op deze server gebruiken het. Laat leeg om de standaard te gebruiken.",
+  "routine.webhook.domainChecking": "Domein controleren…",
+  "routine.webhook.domainFailed": "Het domein kon niet worden opgeslagen.",
 } as const satisfies PartialTranslation<typeof source>;

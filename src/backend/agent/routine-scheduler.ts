@@ -123,6 +123,8 @@ const QUEUED_RUN_REASONS: Record<string, string> = {
   "provider-start": "Waiting: the provider did not start a new chat in time. OpenBot tries again later.",
   "usage-limit": "Waiting: the provider usage limit is reached. This run starts when the limit resets.",
   "sign-in": "Waiting: the provider needs sign-in on the computer that runs OpenBot. This run starts after sign-in.",
+  "stopped-turn":
+    "Waiting: the provider restarts when its running tasks end. This run starts after the other agents finish their turns.",
 };
 
 function queuedRunReason(hold: string): string {

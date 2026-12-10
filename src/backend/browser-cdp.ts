@@ -98,7 +98,12 @@ import {
   fillFieldsFailure,
   fillPreparedFields,
 } from "./browser-fill-fields";
-import { describeBrowserTarget, stopLoadingAndWait, waitForLoading } from "./browser-navigation";
+import {
+  describeBrowserTarget,
+  isCommittedNavigationTimeout,
+  stopLoadingAndWait,
+  waitForLoading,
+} from "./browser-navigation";
 import { BrowserPageRequests } from "./browser-page-requests";
 import { guardedPress } from "./browser-press-guard";
 import { createFramePacer } from "./browser-screencast-pacing";
@@ -433,6 +438,7 @@ export class BrowserCdpEngine {
   #readyDocument = -1;
   #committedDocument = 0;
   #settleTimedOutDocument = -1;
+  #readyWaitTimedOutDocument = -1;
   #emptyWaitedDocument = -1;
   readonly #cardScrub: CardValueScrub;
   readonly #pageRequests: BrowserPageRequests;
@@ -1079,12 +1085,13 @@ export class BrowserCdpEngine {
     });
     contents.debugger.on("detach", () => {
       this.#clearDebuggerSessions();
-      this.#restoreLocation();
+      this.#restoreEmulation();
     });
   }
 
-  #restoreLocation(): void {
-    if (!this.#location || this.#disposed || this.#closing || this.#contents.isDestroyed()) return;
+  #restoreEmulation(): void {
+    if (!this.#location && !this.#environment) return;
+    if (this.#disposed || this.#closing || this.#contents.isDestroyed()) return;
     Effect.runFork(this.#leaseEffect(() => Effect.void, false).pipe(Effect.ignore));
   }
 
@@ -3108,7 +3115,7 @@ export class BrowserCdpEngine {
             const result = yield* send("Page.navigate", { url });
             const errorText = stringValue(result.errorText);
             if (errorText) return yield* browserFailure(new Error(`Navigation failed: ${errorText}`));
-            yield* waitForLoading(this.#contents, WAIT_TIMEOUT_MS);
+            yield* this.#waitForLoadingKeepingCommittedDocument(WAIT_TIMEOUT_MS);
           }).pipe(
             Effect.ensuring(
               Effect.gen({ self: this }, function* () {
@@ -3323,12 +3330,21 @@ export class BrowserCdpEngine {
 
   #waitForDocumentReady(deadline: number): Effect.Effect<void, BrowserOperationError> {
     return Effect.gen({ self: this }, function* () {
-      if (this.#documentReady()) return;
+      if (this.#documentReady() || this.#readyWaitTimedOutDocument === this.#documentGeneration) return;
+      const documentGeneration = this.#documentGeneration;
       const ready = yield* waitForDocumentSignal(this.#contents, Math.max(1, deadline - Date.now()), () =>
         this.#documentReady(),
       );
-      if (!ready) yield* waitForLoading(this.#contents, 1);
+      if (ready) return;
+      this.#readyWaitTimedOutDocument = documentGeneration;
+      yield* this.#waitForLoadingKeepingCommittedDocument(1);
     });
+  }
+
+  #waitForLoadingKeepingCommittedDocument(timeoutMs: number): Effect.Effect<void, BrowserOperationError> {
+    return waitForLoading(this.#contents, timeoutMs, () => this.#committedDocument === this.#documentGeneration).pipe(
+      Effect.catchIf(isCommittedNavigationTimeout, () => Effect.void),
+    );
   }
 
   #waitForQuietRequests(since: number, deadline: number): Effect.Effect<void> {

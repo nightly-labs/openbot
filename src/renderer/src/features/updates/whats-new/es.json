@@ -1,5 +1,34 @@
 [
   {
+    "version": "0.87.0",
+    "date": "2026-12-08",
+    "notices": ["Actualiza a 0.87.0 el servidor al que te has unido para usar las nuevas funciones del servidor."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Añade Gmail, Google Drive, Docs, Sheets, Slides y Calendar desde Marketplace. Inicia sesión con tu cuenta de Google; no necesitas configurar Google Cloud.",
+          "Abre Your Year with OpenBot desde la tarjeta de la barra lateral para ver un resumen breve de tu año en un servidor, y compártelo como imagen o vídeo.",
+          "Un hilo nuevo ahora recibe un título corto del modelo del agente."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Los agentes ahora intentan resolver un CAPTCHA por sí mismos antes de pedirte que intervengas en el navegador.",
+          "Los nombres de archivo largos ahora se acortan por el medio, para que sigas viendo el tipo de archivo."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un mensaje que envías a un agente de Claude ocupado ya no hace que detenga su tarea.",
+          "La tarjeta de preguntas de un agente ya no se cierra sola después de 10 minutos."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.86.1",
     "date": "2026-12-08",
     "notices": ["Actualiza a 0.86.1 el servidor al que te has unido para conectar allí agentes de WhatsApp."],

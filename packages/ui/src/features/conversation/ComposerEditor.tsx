@@ -143,6 +143,7 @@ interface ComposerEditorProps {
 }
 
 export type { ComposerPasteResult, ComposerSelection } from "./composer-dom";
+export { insertAtSelection, insertPastedText } from "./composer-dom";
 
 export interface QuoteRequest {
   id: number;

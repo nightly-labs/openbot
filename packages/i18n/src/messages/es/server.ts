@@ -365,6 +365,10 @@ export const messages = {
   "server.settings.experimentalEmail": "Correo",
   "server.settings.experimentalEmailDescription":
     "Muestra la página de Correo a todos los miembros y revisa los buzones en busca de correo nuevo. Al desactivarlo, las cuentas se conservan.",
+  "server.settings.experimentalEmailDefault": "Buzón predeterminado",
+  "server.settings.experimentalEmailDefaultDescription":
+    "La página de correo se abre en este buzón. Las apps de una versión anterior solo muestran este buzón.",
+  "server.settings.experimentalMailboxEmpty": "Conecta primero un buzón.",
   "server.settings.agentDefaultsTitle": "Predeterminados de agentes",
   "server.settings.threadsCard": "Hilos y zona horaria",
   "server.settings.creditsCard": "Créditos",
@@ -428,6 +432,7 @@ export const messages = {
   "server.settings.signalHomePlaceSydney": "Sídney",
   "server.settings.signalHomePlaceSingapore": "Singapur",
   "server.settings.signalHomePlaceTokyo": "Tokio",
+  "server.settings.signalHomePlaceSaoPaulo": "São Paulo",
   "server.settings.voiceModel.section": "Reconocimiento de voz",
   "server.settings.voiceModel.description":
     "Los agentes de este servidor usan este modelo para transcribir el sonido de los vídeos que no tienen subtítulos.",
@@ -777,6 +782,17 @@ export const messages = {
     "Natural: los agentes envían actualizaciones breves mientras trabajan y el chat las muestra. Clásico: los agentes responden una vez, al terminar.",
   "server.settings.responseStyleNatural": "Natural",
   "server.settings.responseStyleClassic": "Clásico",
+  "server.settings.customBehavior": "Comportamiento personalizado",
+  "server.settings.customBehaviorDescription":
+    "Cuéntale a cada agente sobre ti y cómo debe comportarse. Los agentes también usan estos textos en los chats de cada miembro de este servidor.",
+  "server.settings.aboutUser": "Sobre mí",
+  "server.settings.aboutUserResize": "Cambiar el tamaño de Sobre mí",
+  "server.settings.aboutUserPlaceholder": "Tu nombre, tu trabajo y lo que los agentes deben saber de ti.",
+  "server.settings.sharedRules": "Reglas para todos los agentes",
+  "server.settings.sharedRulesResize": "Cambiar el tamaño de las reglas",
+  "server.settings.sharedRulesPlaceholder":
+    "Por ejemplo: escribe en inglés británico. Pregunta antes de enviar un correo.",
+  "server.settings.sharedInstructionsLoadFailed": "No se pudieron cargar Sobre mí y las reglas.",
   "server.settings.personalityLoadFailed": "No se pudo cargar la personalidad del servidor.",
   "server.ownerTransfer.title": "Propiedad",
   "server.ownerTransfer.ownerTitle": "Eres el propietario de este servidor",

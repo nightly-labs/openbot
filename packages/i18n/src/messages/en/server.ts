@@ -375,6 +375,10 @@ export const messages = defineMessages("server", {
   "server.settings.experimentalEmail": "Email",
   "server.settings.experimentalEmailDescription":
     "Show the Email page to all members, and check the mailboxes for new mail. When you turn it off, the accounts stay.",
+  "server.settings.experimentalEmailDefault": "Default mailbox",
+  "server.settings.experimentalEmailDefaultDescription":
+    "The Email page opens on this mailbox. Apps from an earlier release show only this mailbox.",
+  "server.settings.experimentalMailboxEmpty": "Connect a mailbox first.",
   "server.settings.agentDefaultsTitle": "Agent defaults",
   "server.settings.threadsCard": "Threads and timezone",
   "server.settings.creditsCard": "Credits",
@@ -477,6 +481,7 @@ export const messages = defineMessages("server", {
   "server.settings.signalHomePlaceSydney": "Sydney",
   "server.settings.signalHomePlaceSingapore": "Singapore",
   "server.settings.signalHomePlaceTokyo": "Tokyo",
+  "server.settings.signalHomePlaceSaoPaulo": "São Paulo",
   "server.settings.voiceModel.section": "Speech recognition",
   "server.settings.voiceModel.description":
     "Agents on this server use this model to transcribe the sound of videos that have no captions.",
@@ -865,6 +870,16 @@ export const messages = defineMessages("server", {
     "Natural: agents send short updates while they work, and the chat shows them. Classic: agents answer once, when they are done.",
   "server.settings.responseStyleNatural": "Natural",
   "server.settings.responseStyleClassic": "Classic",
+  "server.settings.customBehavior": "Custom behavior",
+  "server.settings.customBehaviorDescription":
+    "Tell every agent about you and how to behave. Agents use these texts in the chats of every member of this server.",
+  "server.settings.aboutUser": "About me",
+  "server.settings.aboutUserResize": "Resize About me",
+  "server.settings.aboutUserPlaceholder": "Your name, your work, and what the agents must know about you.",
+  "server.settings.sharedRules": "Rules for every agent",
+  "server.settings.sharedRulesResize": "Resize rules",
+  "server.settings.sharedRulesPlaceholder": "For example: Write in British English. Ask before you send an email.",
+  "server.settings.sharedInstructionsLoadFailed": "Could not load About me and the rules.",
   "server.settings.personalityLoadFailed": "Could not load the server personality.",
   "server.setup.pageTitle": "OpenBot server",
   "server.setup.signedInAs": "Signed in as {email}",

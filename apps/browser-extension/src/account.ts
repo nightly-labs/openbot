@@ -87,6 +87,7 @@ export function issueFrom(response: Response, body: DynamicRecord | null): Centr
   return {
     code,
     message: error && isString(error.message) ? error.message : currentText().t("extension.signIn.failed"),
+    ...(error && isString(error.suggestion) ? { suggestion: error.suggestion } : {}),
     ...(retryAfterSeconds > 0 ? { retryAfterSeconds } : {}),
   };
 }

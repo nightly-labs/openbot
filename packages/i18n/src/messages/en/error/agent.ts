@@ -240,4 +240,5 @@ export const messages = defineMessages("error.agent", {
   "error.agent.terminalFailed": "The terminal could not start.",
   "error.agent.retryUnavailable": "This turn cannot be retried now.",
   "error.agent.retryModelUnavailable": "This model is not available for this agent now.",
+  "error.agent.memorySourceAccount": "Sign in to the memory app for this agent first.",
 });

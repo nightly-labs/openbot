@@ -288,6 +288,8 @@
 
   --openbot-text-display: 32px;
   --openbot-text-usage-total: clamp(2rem, 3.5cqi, 2.75rem);
+  --openbot-text-usage-savings: calc(var(--openbot-text-display) * 3.25);
+  --openbot-text-usage-savings-multiple: calc(var(--openbot-text-display) * 2);
   --openbot-leading-display: 38px;
   --openbot-text-hero: clamp(3rem, 8vw, 6.5rem);
 

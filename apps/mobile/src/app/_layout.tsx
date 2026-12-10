@@ -18,12 +18,11 @@ import { useCSSVariable, useUniwind, withUniwind } from "uniwind";
 
 import { MobileAnalyticsLifecycle } from "@/features/analytics/lifecycle";
 import { markStartup } from "@/features/analytics/startup-timing";
-import { AppLockOverlay } from "@/features/app-lock/components/app-lock-overlay";
+import { AppLockOverlay, useAppLockShown } from "@/features/app-lock/components/app-lock-overlay";
 import { installAppLock } from "@/features/app-lock/model/app-lock";
 import { UpdateRequiredOverlay } from "@/features/app-update/components/update-required-overlay";
 import { DevelopmentConnectLinkHandler } from "@/features/auth/components/development-connect-link-handler";
 import { MobileSessionProvider, useMobileSession } from "@/features/auth/context/mobile-session-context";
-import { backgroundRefreshNative } from "@/features/background-refresh/background-refresh-native";
 import { installCarPlay, onCarPlayConnected, resetCarPlay } from "@/features/car-play/car-play-native";
 import { signedOutCarSnapshot } from "@/features/car-play/model/car-snapshot";
 import { loadCameraPreferences } from "@/features/chat/model/camera-preferences";
@@ -74,6 +73,7 @@ import { useBloubColors } from "@/shared/components/bloub-stage/bloub-look";
 import { BloubStage } from "@/shared/components/bloub-stage/bloub-stage";
 import { BloubStageProvider, useBloubStageRequest } from "@/shared/components/bloub-stage/bloub-stage-context";
 import { BLOUB_PRIORITY } from "@/shared/components/bloub-stage/bloub-stage-store";
+import { StateLayer } from "@/shared/components/states/state-layer";
 import { headerFontOptions, navigationFonts } from "@/shared/lib/app-font";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { nativeSplash } from "@/shared/lib/native-splash";
@@ -94,7 +94,6 @@ installWatch();
 installCarPlay();
 installAppLock();
 installNotificationHandler();
-backgroundRefreshNative?.install();
 
 const UniwindGestureHandlerRootView = withUniwind(GestureHandlerRootView);
 const lightTheme = { ...DefaultTheme, fonts: navigationFonts };
@@ -103,6 +102,7 @@ const SESSION_FADE_MS = 300;
 const SLOW_LAUNCH_MS = 700;
 
 function RootNavigator() {
+  const appLockShown = useAppLockShown();
   const { t } = useText();
   const { loading, session } = useMobileSession();
   const pathname = usePathname();
@@ -222,6 +222,7 @@ function RootNavigator() {
         <BloubStage nativeSplashHidden={nativeHidden} onLayout={() => reportArtwork("stage")} />
         <ThemeSweep />
         <UpdateRequiredOverlay />
+        <StateLayer hidden={appLockShown} />
         <AppLockOverlay />
       </View>
     </SplashContentReadyContext.Provider>

@@ -355,6 +355,48 @@ async function endedUploadsStop(probe: Probe) {
   );
 }
 
+async function longSearchesAnswer(probe: Probe, ids: Awaited<ReturnType<typeof seed>>) {
+  const description = "Long search probe keeps the marketplace answering for long search text.";
+  const long = await probe(CATALOG_OFF, { op: "seed-skill", name: "Long search", description });
+  if (!long.ok) throw new Error(`Seed failed: ${JSON.stringify(long)}`);
+  const longId = seedId(long, "skillId");
+  const queries = [
+    { label: "100 ASCII characters", query: "x".repeat(100) },
+    { label: "33 three-byte characters", query: "検".repeat(33) },
+    { label: "100 LIKE wildcard characters", query: "%_".repeat(50) },
+  ];
+  for (const { label, query } of queries) {
+    for (const op of ["skills-search", "agents-search"] as const) {
+      const result = await probe(CATALOG_OFF, { op, query });
+      check(
+        `search: ${op} with ${label} answers with no D1 error and no match`,
+        result.ok && result.flags?.length === 0,
+        {
+          code: result.code,
+          flags: result.flags,
+        },
+      );
+    }
+  }
+  const short = await probe(CATALOG_OFF, { op: "skills-search", query: "Catalog probe" });
+  check(
+    "search: a short skill search still finds only its skill",
+    short.ok && JSON.stringify(short.flags?.map((item) => item.id)) === JSON.stringify([ids.skillId]),
+    { code: short.code, flags: short.flags },
+  );
+  const agent = await probe(CATALOG_OFF, { op: "agents-search", query: "Probe" });
+  check("search: a short agent search still finds its agent", agent.ok && flagsOf(agent, ids.agentId) !== undefined, {
+    code: agent.code,
+    flags: agent.flags,
+  });
+  const prefix = await probe(CATALOG_OFF, { op: "skills-search", query: `${description} More words after the match.` });
+  check(
+    "search: a long query finds the skill that contains its first 48 bytes",
+    prefix.ok && JSON.stringify(prefix.flags?.map((item) => item.id)) === JSON.stringify([longId]),
+    { code: prefix.code, flags: prefix.flags },
+  );
+}
+
 await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
 const worker = await startProbe();
@@ -369,6 +411,7 @@ try {
   await catalogWritesPurge(probe, ids);
   await uploadReads(probe);
   await endedUploadsStop(probe);
+  await longSearchesAnswer(probe, ids);
 } catch (error) {
   failure = error;
 } finally {

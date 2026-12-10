@@ -29,7 +29,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import {
   agentBrowserProfile,
-  agentMemoryEnabled,
+  agentOpenBotMemoryActive,
   type ChannelCommand,
   DEFAULT_APP_LANGUAGE,
   DEFAULT_DYNAMIC_ISLAND_PREFERENCE,
@@ -49,6 +49,7 @@ import { decodeRecord, requiredString } from "@openbot/contracts/ipc-decoding";
 import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
 import { isValidSemver } from "@openbot/contracts/release-version";
 import { AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
+import { AGENT_THREAD_FILES_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-files-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { localeDirection } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
@@ -61,7 +62,7 @@ import { ANALYTICS_GENERATIONS, openPanelTransport, ReportQueue } from "@openbot
 import { fileReportStorage } from "@openbot/telemetry/node";
 import { makeWASocket } from "@openbot/whatsapp/baileys";
 import { makeOpenBotSignalRepository } from "@openbot/whatsapp/signal-repository";
-import { Effect, Fiber, ManagedRuntime, Schema } from "effect";
+import { Effect, Fiber, ManagedRuntime, Schema, Semaphore } from "effect";
 import {
   app,
   autoUpdater,
@@ -297,6 +298,7 @@ import { GitHubConnectorStore } from "./github-connector-store";
 import { GitHubRelay, receiveGitHubDelivery } from "./github-relay";
 import { createGitHubRest, type WorkflowGitHubDirectory, workflowGitHubDirectory } from "./github-rest";
 import { githubSkillSource } from "./github-skill-source";
+import { googleSignIn } from "./google-token-broker";
 import { hermesRoot } from "./hermes-import-reader";
 import { HermesImportService } from "./hermes-import-service";
 import { HermesInstaller } from "./hermes-installer";
@@ -435,6 +437,7 @@ import { NotificationPreferenceStore } from "./notification-preference-store";
 import { NotificationRulesStore } from "./notification-rules-store";
 import { OnePasswordConnectorService } from "./onepassword-connector-service";
 import { OnePasswordConnectorStore } from "./onepassword-connector-store";
+import { routeOnePasswordFetchThroughSession } from "./onepassword-fetch";
 import { EncryptedRecordStore } from "./password-managers/encrypted-record-store";
 import { PasswordManagersService } from "./password-managers/password-managers-service";
 import { managedProtonPassCli } from "./password-managers/proton-pass-cli-installer";
@@ -499,6 +502,7 @@ import { AGENT_PROCESS_VARIABLE, agentProcessEnvironment, ServerMemory } from ".
 import { ServerMode, type ServerModeEnvironment } from "./server-mode";
 import { ServerPersonalityPreferenceStore } from "./server-personality-preference-store";
 import { ServerSetupPage } from "./server-setup-page";
+import { ServerSharedInstructionsPreferenceStore } from "./server-shared-instructions-preference-store";
 import { SERVER_TIMEZONE_PREFERENCE_FILE, ServerTimezonePreferenceStore } from "./server-timezone-preference-store";
 import { SERVER_USAGE_PATH, ServerUsageReporter } from "./server-usage-reporter";
 import {
@@ -577,6 +581,7 @@ import { visibleWatchChannels, WatchRelayCommands } from "./watch-relay-commands
 import { createWatchRelayWantedStore, loadWatchRelayKey } from "./watch-relay-key";
 import { WatchRelayService } from "./watch-relay-service";
 import { WatchWidgetPushFailure, WatchWidgetPushService } from "./watch-widget-push";
+import { hostWebhookDomain, WEBHOOK_DOMAIN_PREFERENCE_FILE } from "./webhook-domain";
 import { WEBHOOK_EVENT_FILES_DIRECTORY, webhookEventFiles } from "./webhook-event-files";
 import { WebhookRelay } from "./webhook-relay";
 import { windowsGpuChoiceAtStart, windowsGpuRelaunchArguments } from "./windows-gpu-recovery";
@@ -615,6 +620,7 @@ const SIDEBAR_PINS_FILE = "openbot-sidebar-pins-v1.json";
 const HOST_TURN_LIMITS_PREFERENCE_FILE = "openbot-host-turn-limits-v1.json";
 const HOST_AGENT_LIMIT_PREFERENCE_FILE = "openbot-host-agent-limit-v1.json";
 const SERVER_PERSONALITY_PREFERENCE_FILE = "openbot-server-personality-v1.json";
+const SERVER_SHARED_INSTRUCTIONS_PREFERENCE_FILE = "openbot-server-shared-instructions-v1.json";
 const PROMPT_CACHE_TTL_PREFERENCE_FILE = "openbot-prompt-cache-ttl-v1.json";
 const CLAUDE_USER_SETUP_PREFERENCE_FILE = "openbot-claude-user-setup-v1.json";
 const CACHE_EXPIRY_COMPACTION_PREFERENCE_FILE = "openbot-cache-expiry-compaction-v1.json";
@@ -843,6 +849,7 @@ export interface ApplicationServices {
   hostTurnLimits: HostTurnLimitsPreferenceStore;
   hostAgentLimit: HostAgentLimitSetting;
   serverPersonality: ServerPersonalityPreferenceStore;
+  serverSharedInstructions: ServerSharedInstructionsPreferenceStore;
   promptCacheTtl: PromptCacheTtlPreferenceStore;
   claudeUserSetup: ClaudeUserSetupControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
@@ -1257,16 +1264,24 @@ export async function createApplicationServices({
           return Effect.fail(new AgentDockFailed({ cause: new Error(sourceText("error.app.notReady")) }));
         }
         const { agents, host, remoteServers } = criticalActionTargets;
+        const files = action.attachmentDraftIds?.length ? { attachmentDraftIds: action.attachmentDraftIds } : null;
         if (action.type === "start-thread") {
-          const input = { agentId: action.agentId, text: action.text, clientMessageId: action.clientMessageId };
+          const input = {
+            agentId: action.agentId,
+            text: action.text,
+            ...files,
+            clientMessageId: action.clientMessageId,
+          };
           const started =
             action.serverId === LOCAL_SERVER_ID
               ? agents.startTask(input, host.conversationSender()).pipe(toAgentDockFailed)
               : remoteServers
-                  .request(action.serverId, AGENT_TASKS_ROUTES.start, decodeRemoteAgentTask, {
-                    method: "POST",
-                    body: input,
-                  })
+                  .request(
+                    action.serverId,
+                    files ? AGENT_THREAD_FILES_ROUTES.start : AGENT_TASKS_ROUTES.start,
+                    decodeRemoteAgentTask,
+                    { method: "POST", body: input },
+                  )
                   .pipe(toAgentDockFailed);
           return started.pipe(
             Effect.flatMap((task) =>
@@ -1288,7 +1303,7 @@ export async function createApplicationServices({
             text: action.text,
             recipientAgentId: leadingAddress(action.text).mentions[0]?.id ?? null,
             replyToMessageId: null,
-            attachmentDraftIds: [],
+            attachmentDraftIds: action.attachmentDraftIds ?? [],
           };
           const sent =
             action.serverId === LOCAL_SERVER_ID
@@ -1303,16 +1318,19 @@ export async function createApplicationServices({
             agentId: action.seat.id,
             taskId: action.taskId,
             text: action.text,
+            ...files,
             clientMessageId: action.clientMessageId,
           };
           const sent =
             action.serverId === LOCAL_SERVER_ID
               ? agents.sendMessage(input, host.conversationSender()).pipe(Effect.asVoid)
               : remoteServers
-                  .request(action.serverId, AGENT_TASKS_ROUTES.send, decodeQueuedMessageReceipt, {
-                    method: "POST",
-                    body: input,
-                  })
+                  .request(
+                    action.serverId,
+                    files ? AGENT_THREAD_FILES_ROUTES.send : AGENT_TASKS_ROUTES.send,
+                    decodeQueuedMessageReceipt,
+                    { method: "POST", body: input },
+                  )
                   .pipe(Effect.asVoid);
           return sent.pipe(toAgentDockFailed);
         }
@@ -1322,6 +1340,7 @@ export async function createApplicationServices({
             serverId: action.serverId,
             agentId: action.seat.id,
             text: action.text,
+            ...files,
             clientMessageId: action.clientMessageId,
           },
           agents,
@@ -1571,11 +1590,12 @@ export async function createApplicationServices({
   });
   let browserProxyStatusChanged = () => {};
   let agentBrowserProfiles: BrowserProfileService | null = null;
+  let browserMemberName: (memberId: string) => string | null = () => null;
   let crmHandle: CrmHandle | null = null;
   const agentThreads = new AgentThreadStore(store.database);
   const agentMemoryOn = (agentId: string) => {
     const agent = store.get(agentId);
-    return agent === undefined || agentMemoryEnabled(agent);
+    return agent === undefined || agentOpenBotMemoryActive(agent);
   };
   const browser = new BrowserHost(mainWindow, store.downloadsRoot, join(app.getPath("userData"), BROWSER_STATE_FILE), {
     memoryLow: () => (hostMemory?.level() ?? "ok") !== "ok",
@@ -1590,6 +1610,8 @@ export async function createApplicationServices({
     profileProxy: (profileId) => browserProxyConnection(browserProxyStore, browserProxyCipher, profileId),
     onProxyStatusChanged: () => browserProxyStatusChanged(),
     computerExit: (memberId) => browserEgress.exit(memberId),
+    computerOnline: (memberId) => browserEgress.online(memberId),
+    computerName: (memberId) => browserMemberName(memberId),
     quitShortcut: (input) => windows.handleQuitShortcut(mainWindow, input),
     pagePreload: join(__dirname, "../preload/browserPage.cjs"),
     siteMemories: (agentId, hostname) =>
@@ -1715,6 +1737,9 @@ export async function createApplicationServices({
   const serverPersonality = new ServerPersonalityPreferenceStore(
     join(app.getPath("userData"), SERVER_PERSONALITY_PREFERENCE_FILE),
   );
+  const serverSharedInstructions = new ServerSharedInstructionsPreferenceStore(
+    join(app.getPath("userData"), SERVER_SHARED_INSTRUCTIONS_PREFERENCE_FILE),
+  );
   const promptCacheTtl = new PromptCacheTtlPreferenceStore(
     join(app.getPath("userData"), PROMPT_CACHE_TTL_PREFERENCE_FILE),
   );
@@ -1781,6 +1806,7 @@ export async function createApplicationServices({
       hostSignalHome.load(),
       hostTurnLimits.load(),
       serverPersonality.load(),
+      serverSharedInstructions.load(),
       promptCacheTtl.load(),
       claudeUserSetup.load(),
       cacheExpiryCompaction.load(),
@@ -2007,12 +2033,40 @@ export async function createApplicationServices({
   if (mcpOAuthRedirect) {
     teardown.push(TEARDOWN_ORDER.mcpOAuthRedirect, "the MCP sign-in listener", () => mcpOAuthRedirect.close());
   }
+  const googleHostReady = (): boolean => {
+    const hostId = ingressHostId();
+    return hostId !== null && centralAuth.hostSiteCredential(hostId) !== null;
+  };
+  const googleHostLock = Semaphore.makeUnsafe(1);
+  const setUpGoogleHost = Effect.fn("GoogleSignIn.setUpHost")(function* () {
+    if (googleHostReady()) return;
+    if (centralAuth.getState().status !== "signed_in")
+      return yield* Effect.fail(new Error(sourceText("error.backend.googleSignInNeedsAccount")));
+    yield* host
+      .register()
+      .pipe(
+        Effect.catch((failure) =>
+          Effect.sync(() =>
+            logger.warn("This host could not be registered for the Google sign-in.", toLogValue(failure)),
+          ),
+        ),
+      );
+    if (!googleHostReady()) return yield* Effect.fail(new Error(sourceText("error.backend.googleSignInUnavailable")));
+  });
+  const mcpGoogleSignIn = googleSignIn({
+    prepare: () => googleHostLock.withPermit(setUpGoogleHost()),
+    ticket: async (signal) => {
+      const hostId = ingressHostId();
+      return hostId ? Effect.runPromise(centralAuth.issueRemoteHostTicket(hostId), { signal }) : null;
+    },
+  });
   const mcpOAuth = new McpOAuth({
     storage: mcpOAuthStore,
     openExternal: openLink,
     redirectUrl: mcpOAuthRedirect?.redirectUrl ?? MCP_OAUTH_REDIRECT_URL,
     deepLinkRedirectUrl: mcpOAuthDeepLink,
     logger: createOpenBotLogger("mcp-oauth"),
+    ...(mcpGoogleSignIn ? { googleSignIn: mcpGoogleSignIn } : {}),
   });
   mcpOAuthAuthority = mcpOAuth;
   teardown.push(TEARDOWN_ORDER.mcpOAuth, "MCP token refresh", () => Effect.runPromise(mcpOAuth.close()));
@@ -2086,6 +2140,7 @@ export async function createApplicationServices({
   await Effect.runPromise(vault.load());
 
   const onePasswordCliTarget = runtimeTarget(process.platform, process.arch);
+  const restoreOnePasswordFetch = routeOnePasswordFetchThroughSession();
   const onePasswordConnector = new OnePasswordConnectorService({
     store: new OnePasswordConnectorStore(join(app.getPath("userData"), ONEPASSWORD_CONNECTOR_FILE), secretCipher),
     hostName: hostname(),
@@ -2098,7 +2153,7 @@ export async function createApplicationServices({
   await runCauseEffect(onePasswordConnector.load());
   performance.mark("openbot:services.connectors");
   teardown.push(TEARDOWN_ORDER.onePasswordConnector, "the 1Password connection", () =>
-    runCauseEffect(onePasswordConnector.dispose()),
+    runCauseEffect(onePasswordConnector.dispose()).finally(restoreOnePasswordFetch),
   );
   const protonPassCliTarget = runtimeTarget(process.platform, process.arch);
   const passwordManagers = new PasswordManagersService([
@@ -2438,6 +2493,7 @@ export async function createApplicationServices({
       const config = service.listMcpServers().find((saved) => catalogPluginSlug(saved, listed, homedir()) === appId);
       return config ? { config, setupSteps: server.setupSteps } : null;
     },
+    listedMarketplaceApps: () => pluginCatalog.slugs(),
     passwordManagerConnected: (manager) => {
       if (manager === "onepassword") return onePasswordConnector.connected();
       if (manager === "bitwarden") return bitwardenConnector.connected();
@@ -2582,6 +2638,7 @@ export async function createApplicationServices({
     },
     skillLearner: () => localSkillLearner(skills),
     responseStyle: () => serverPersonality.responseStyle(),
+    sharedInstructions: () => serverSharedInstructions.get(),
     timezone: () => serverTimezone.effective(),
     chosenTimezone: () => serverTimezone.get().timezone,
     extraRoutineSources: () => (workflowTriggers ? [workflowTriggers] : []),
@@ -2613,6 +2670,7 @@ export async function createApplicationServices({
     Effect.runPromise(agentTerminals.dispose()),
   );
   serverPersonality.onChange(() => service.responseStyleChanged());
+  serverSharedInstructions.onChange(() => service.sharedInstructionsChanged());
   hostTurnLimits.onChange(() => service.turnLimitsChanged());
   let skillRevision = skillLearning.get().mode === "automatic";
   skillLearning.onChange(({ mode }) => {
@@ -2647,7 +2705,8 @@ export async function createApplicationServices({
     root: store.automationRoot,
     listAgents: () => service.listAgents(),
     agentDefaults: () => agentDefaults.get(),
-    listModels: () => service.listModels(),
+    agentModels: (choice) => service.agentModels(choice),
+    poolModel: (provider, model) => service.poolModel(provider, model),
     providerStatuses: () => service.getStatus().providers ?? [],
     listRoutines: (agentId) => service.listRoutines(agentId),
     runRoutine: (input) => service.runRoutineFromAutomation(input),
@@ -3097,7 +3156,12 @@ export async function createApplicationServices({
   teardown.push(TEARDOWN_ORDER.machineAlerts, "the machine alert check", () => machineAlerts.close());
   ingressHostId = () => teamStore.getIdentity()?.serverId ?? null;
   signalIngress.reconnect();
+  const webhookDomain = hostWebhookDomain(join(app.getPath("userData"), WEBHOOK_DOMAIN_PREFERENCE_FILE), (url, init) =>
+    net.fetch(url, { ...init, credentials: "omit", cache: "no-store" }),
+  );
+  await runCauseEffect(webhookDomain.load());
   const webhookRelay = new WebhookRelay({
+    domain: () => webhookDomain.domain.get(),
     account: centralAuth,
     ingress: signalIngress,
     hostId: () => teamStore.getIdentity()?.serverId ?? null,
@@ -3144,6 +3208,7 @@ export async function createApplicationServices({
     },
     cipher: secretCipher,
     relay: webhookRelay,
+    domain: webhookDomain.domain,
     eventFiles: webhookFiles,
     accountPrincipal: webhookPrincipal,
     onDelivery: (report) => reportWebhookDelivery?.(report),
@@ -3239,7 +3304,6 @@ export async function createApplicationServices({
     }),
   );
   const agentAdminSettings = createAgentAdminSettings({ agents: service, approvalAutomation });
-  const agentHostSettings = createAgentHostSettings({ agents: service, busyMessageMode, agentDefaults });
   const agentDefaultsSettings = createAgentDefaultsSettings({ agents: service, agentDefaults, busyMessageMode });
   const agentFolders = createAgentFolders({ service, userDataPath: app.getPath("userData") });
   const channelFolders = createChannelFolders({
@@ -3248,16 +3312,17 @@ export async function createApplicationServices({
     browse: agentFolders.browse,
   });
   const agentInstructions = createAgentInstructionsFiles(service);
+  browserMemberName = (memberId) => {
+    const member = teamStore.getMember(memberId);
+    return member?.name || member?.username || null;
+  };
   const browserProfiles = createBrowserProfileService({
     store: browserProfileStore,
     proxies: browserProxyStore,
     cipher: browserProxyCipher,
     agents: service,
     browser,
-    memberName: (memberId) => {
-      const member = teamStore.getMember(memberId);
-      return member ? (member.name ?? member.username) : null;
-    },
+    memberName: (memberId) => browserMemberName(memberId),
     computerOnline: (memberId) => browserEgress.online(memberId),
     onChanged: () => service.notifyBrowserProfilesChanged(),
   });
@@ -3449,6 +3514,10 @@ export async function createApplicationServices({
     serverPreferences: {
       timezone: { get: () => serverTimezone.get().timezone, set: (timezone) => serverTimezone.set(timezone) },
       personality: { get: () => serverPersonality.get(), set: (personality) => serverPersonality.set(personality) },
+      sharedInstructions: {
+        get: () => serverSharedInstructions.get(),
+        set: (instructions) => serverSharedInstructions.set(instructions),
+      },
       busyMessageMode: { get: () => busyMessageMode.get(), set: (mode) => busyMessageMode.set(mode) },
       agentDefaults: {
         get: () => agentDefaults.get(),
@@ -3615,6 +3684,7 @@ export async function createApplicationServices({
     memberServersLimited: () => mcpAccessStore.memberServersLimited(),
     limitMemberServers: (limits) => mcpAccessStore.limitMemberServers(limits),
   };
+  const agentHostSettings = createAgentHostSettings({ agents: service, busyMessageMode, agentDefaults, mcpAccess });
   const remoteDesktopRuntimeCredentials = { username: "openbot", password: randomBytes(32).toString("base64url") };
   const attachmentPreviews = new AttachmentPreviews(join(app.getPath("userData"), "attachment-previews"));
   const resolveHostOwner = () => {
@@ -3750,14 +3820,16 @@ export async function createApplicationServices({
           Effect.flatMap((status) => {
             if (status.phase === "ready" && (isLocalVoiceModelId(status.modelId) || isGroqVoiceModelId(status.modelId)))
               return voice.transcribe(audio);
-            const preparing =
-              isLocalVoiceModelId(status.modelId) && (status.phase === "missing" || status.phase === "downloading");
+            const local = isLocalVoiceModelId(status.modelId);
+            const download =
+              local && (status.phase === "missing" || (status.phase === "error" && voice.hasLocalRuntime()));
+            const preparing = download || (local && status.phase === "downloading");
             const refusal = Effect.fail(
               new VoiceOperationError({
                 cause: new Error(sourceText(preparing ? "error.voice.host.preparing" : "error.voice.host.notSetUp")),
               }),
             );
-            return preparing && status.phase === "missing"
+            return download
               ? Effect.forkDetach(Effect.ignore(voice.prepareModel())).pipe(Effect.andThen(refusal))
               : refusal;
           }),
@@ -3848,6 +3920,7 @@ export async function createApplicationServices({
         : {}),
       ...(serverModeEnvironment && !hostedServer ? { ownerTransfer: true as const } : {}),
       personality: serverPersonality,
+      sharedInstructions: serverSharedInstructions,
       memoryLimit: agentMemoryLimitSetting,
       memoryReview,
       skillLearning,
@@ -5114,6 +5187,7 @@ export async function createApplicationServices({
     hostTurnLimits,
     hostAgentLimit,
     serverPersonality,
+    serverSharedInstructions,
     promptCacheTtl,
     claudeUserSetup: claudeUserSetupSetting,
     cacheExpiryCompaction: cacheExpiryCompactionSetting,

@@ -6,6 +6,7 @@ import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { getRecord, getString, isRecord } from "../src/backend/protocol";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-restart-stuck-turn-stop-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-codex-restart-stop-"));
@@ -152,8 +153,7 @@ const browser: AgentBrowserHost = {
 
 function protocolLog(): unknown[] {
   try {
-    return readFileSync(logPath, "utf8")
-      .split("\n")
+    return completeLines(readFileSync(logPath, "utf8"))
       .filter(Boolean)
       .map((line): unknown => JSON.parse(line));
   } catch {

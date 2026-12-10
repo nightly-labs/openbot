@@ -14,7 +14,7 @@ import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { planLimitWindowKind, spentUsageWindow } from "@openbot/team-client/plan-limits";
 import { useQuery } from "@tanstack/react-query";
 import { type Href, router } from "expo-router";
-import { Button, Typography } from "heroui-native";
+import { Typography } from "heroui-native";
 import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 import { useUniwind } from "uniwind";
@@ -35,6 +35,7 @@ import {
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
 
 const EFFORT_LABELS = {
@@ -286,9 +287,11 @@ export function AgentRuntimeFields({
       </SettingsSection>
       {fastMode && showsModel && selected?.fastServiceTier ? <AgentSpeedField {...fastMode} model={selected} /> : null}
       {models.isError ? (
-        <Button variant="ghost" onPress={() => void models.refetch()}>
-          <Button.Label>{t("mobile.agent.runtime.retryModels")}</Button.Label>
-        </Button>
+        <RetryLine
+          message={t("mobile.agent.runtime.modelsFailed")}
+          retrying={models.isFetching}
+          onRetry={() => void models.refetch()}
+        />
       ) : available && models.isPending ? (
         <Typography.Paragraph>{t("mobile.agent.runtime.loadingModels")}</Typography.Paragraph>
       ) : available && showsModel && !options.length ? (

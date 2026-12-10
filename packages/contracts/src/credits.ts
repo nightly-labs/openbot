@@ -385,6 +385,7 @@ export const CREDIT_MODEL_COSTS: readonly CreditModelCost[] = [
     unit: "image",
     credits: 0.8,
   },
+  { modelId: "nano-banana-3", name: "Nano Banana 3", maker: "google", kind: "image", unit: "image", credits: 0.8 },
   { modelId: "nano-banana-2.1", name: "Nano Banana 2.1", maker: "google", kind: "image", unit: "image", credits: 0.8 },
   { modelId: "grok-imagine", name: "Grok Imagine", maker: "xai", kind: "image", unit: "image", credits: 0.5 },
   { modelId: "seedream-5.5", name: "Seedream 5.5", maker: "bytedance", kind: "image", unit: "image", credits: 0.5 },

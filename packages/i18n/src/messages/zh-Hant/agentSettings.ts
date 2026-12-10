@@ -240,6 +240,17 @@ export const messages = {
   "agentSettings.builtinMemory.title": "OpenBot 記憶",
   "agentSettings.builtinMemory.description":
     "助手會儲存並讀取自己的記憶。關閉後只使用記憶應用，例如 Mem0。已儲存的記憶會保留。",
+  "agentSettings.memorySource.title": "記憶",
+  "agentSettings.memorySource.openbot": "OpenBot",
+  "agentSettings.memorySource.off": "關閉",
+  "agentSettings.memorySource.account": "{name} 帳號",
+  "agentSettings.memorySource.signedIn": "已登入",
+  "agentSettings.memorySource.signIn": "登入",
+  "agentSettings.memorySource.signingIn": "正在登入",
+  "agentSettings.memorySource.signInTitle": "為 {agent} 登入 {name}",
+  "agentSettings.memorySource.signInDescription":
+    "{agent} 會在你的 {name} 帳號中儲存和查詢記憶。每個助手使用自己的登入。OpenBot 已儲存的記憶會保留。",
+  "agentSettings.memorySource.readFailed": "無法讀取記憶設定。",
   "agentSettings.browserProfile.label": "瀏覽器設定檔",
   "agentSettings.browserProfile.shared": "共享",
   "agentSettings.browserProfile.agent": "僅該助手",

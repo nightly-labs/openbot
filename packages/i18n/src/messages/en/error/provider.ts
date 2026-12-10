@@ -262,6 +262,8 @@ export const messages = defineMessages("error.provider", {
     "OpenCode Go refused the request. A new API key does not fix this. Your OpenCode Go plan may not be active, or OpenCode Go may block your network: some services block VPNs, proxies or some countries. Make sure that your plan is active in OpenCode Console, or turn off the VPN, then try again. You can also choose a different model.",
   "error.provider.opencodeServiceFailure":
     "OpenCode could not complete this turn because its local service failed. Try again. If the error continues, reconnect OpenCode in Settings.",
+  "error.provider.opencodeStorageFailure":
+    "OpenCode could not save this turn in its own storage, so the turn stopped. Send your message again. If this occurs frequently, let fewer OpenCode agents work at the same time, and make sure that the disk has free space.",
   "error.provider.opencodeEventTooLarge":
     "OpenCode stopped because an agent opened a file that is too large for it. This stopped the work of all OpenCode agents at the same time. Send your message again. Tell your agents not to open files that are larger than about 7 MB.",
   "error.provider.opencodeStillStarting": "OpenCode did not finish loading in time. OpenBot will try again.",
@@ -334,6 +336,10 @@ export const messages = defineMessages("error.provider", {
   "error.provider.channelNoAnswer":
     "{provider} ended the turn with no answer. In the channel, click Continue to run the task again, or Reassign to give it to another member.",
   "error.provider.acpProcessStopped": "{provider} stopped before it answered. Send the message again.",
+  "error.provider.lowMemoryStopped":
+    "{provider} stopped while this server was low on memory. Let fewer agents work at the same time, then send the message again.",
+  "error.provider.lowMemoryStoppedHosted":
+    "{provider} stopped while this server was low on memory. Let fewer agents work at the same time, then send the message again. A larger plan gives the server more memory.",
   "error.provider.chatgptPageFailed": "OpenBot could not open the ChatGPT connection page.",
   "error.provider.noneReady": "No agent provider is ready.",
   "error.provider.claudeTurnActive": "Wait for the active Claude turn before refreshing its context.",
@@ -386,6 +392,8 @@ export const messages = defineMessages("error.provider", {
     "The Grok service is busy or has an error. Try again in a few minutes, or choose another model.",
   "error.provider.grokConnectionFailed":
     "Grok cannot connect to its service. Check your internet connection, then send the message again.",
+  "error.provider.grokRefused":
+    "The Grok model refused this request. Change the request, or select a different model for this agent, then try again.\n{detail}",
   "error.provider.antigravityRemoteWindowsSignIn":
     "On a Windows host, Gemini opens the Google page on the host itself. Connect Gemini on the host computer.",
   "error.provider.cursorArchivePath": "The Cursor archive has an unexpected file.",
@@ -435,6 +443,8 @@ export const messages = defineMessages("error.provider", {
     "Hermes refused this message before it started. Send it again. If Hermes refuses each message, restart OpenBot on the computer that runs this agent.",
   "error.provider.hermesConnectionLost":
     "Hermes lost its connection during this message, so it does not know if the work finished. Check what the agent did before you send the message again.",
+  "error.provider.hermesModelSwitchFailed":
+    "Hermes could not change to that model. Check the model and provider names in your message, or select a model for this agent in the model picker.",
   "error.provider.copilotThinkingRejected":
     "GitHub Copilot could not use this model: the model did not accept its thinking setting. Select a different model for this agent, then send your message again.",
   "error.provider.copilotAnswerIncomplete":
@@ -498,6 +508,8 @@ export const messages = defineMessages("error.provider", {
     "Muse could not start an MCP server and blocked MCP in this session. OpenBot started a new Muse session with the chat history. Try again. If the error continues, turn off Computer Use or the failed MCP server for this agent.",
   "error.provider.claudeSessionMissing":
     "Claude Code could not find the saved session of this chat. OpenBot started a new Claude Code session with the chat history. Try again.",
+  "error.provider.claudeMcpHistoryRefused":
+    "The model could not read an earlier tool call in this chat. OpenBot started a new Claude Code session with the chat history. Try again. If the error continues, select a different model.",
   "error.provider.opencodeSessionMissing":
     "OpenCode could not find the saved session of this chat. OpenBot started a new OpenCode session with the chat history. Try again.",
   "error.provider.sessionTurnLimit":

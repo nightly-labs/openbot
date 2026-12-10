@@ -37,6 +37,7 @@ export interface AgentProviderStatus {
   otherCliVersion?: string;
   restartPending?: boolean;
   endpointsPending?: boolean;
+  endpointsWaitFor?: string[];
   apiKeyInUse?: boolean;
   lastError?: string | null;
   lastErrorAt?: number;
@@ -121,6 +122,7 @@ export function isProviderAccountId(value: unknown): value is string {
 }
 
 export const MAX_PROVIDER_ACCOUNTS = 100;
+export const MAX_ENDPOINT_WAIT_AGENTS = 20;
 
 export const PROVIDER_ACCOUNT_STATES = ["connected", "connecting", "checking", "signed-out", "error"] as const;
 export type ProviderAccountState = (typeof PROVIDER_ACCOUNT_STATES)[number];
@@ -168,6 +170,10 @@ function isAgentProviderStatus(value: unknown): value is AgentProviderStatus {
     (value.off === undefined || typeof value.off === "boolean") &&
     (value.restartPending === undefined || typeof value.restartPending === "boolean") &&
     (value.endpointsPending === undefined || typeof value.endpointsPending === "boolean") &&
+    (value.endpointsWaitFor === undefined ||
+      (Array.isArray(value.endpointsWaitFor) &&
+        value.endpointsWaitFor.length <= MAX_ENDPOINT_WAIT_AGENTS &&
+        value.endpointsWaitFor.every((agentId) => isBoundedString(agentId, INPUT_LIMITS.identifier)))) &&
     (value.apiKeyInUse === undefined || typeof value.apiKeyInUse === "boolean") &&
     (value.lastError === undefined || isNullableBoundedString(value.lastError, INPUT_LIMITS.messageText)) &&
     (value.lastErrorAt === undefined || isFiniteNumber(value.lastErrorAt)) &&
@@ -251,6 +257,13 @@ export interface AccountUsageLimit {
   sharedQuotaWith?: AgentProviderId;
   creditsAvailable?: boolean;
   readFailed?: true;
+  readFailedReason?: AccountUsageReadFailedReason;
+}
+
+export type AccountUsageReadFailedReason = "accountVerification";
+
+export function isAccountUsageReadFailedReason(value: unknown): value is AccountUsageReadFailedReason {
+  return value === "accountVerification";
 }
 
 export interface AccountUsage {
@@ -275,7 +288,9 @@ export function isAccountUsage(value: unknown): value is AccountUsage {
             limit.groups.every(isAccountUsageGroup))) &&
         (limit.sharedQuotaWith === undefined || isAgentProvider(limit.sharedQuotaWith)) &&
         (limit.creditsAvailable === undefined || typeof limit.creditsAvailable === "boolean") &&
-        (limit.readFailed === undefined || limit.readFailed === true),
+        (limit.readFailed === undefined || limit.readFailed === true) &&
+        (limit.readFailedReason === undefined ||
+          (limit.readFailed === true && isAccountUsageReadFailedReason(limit.readFailedReason))),
     )
   );
 }

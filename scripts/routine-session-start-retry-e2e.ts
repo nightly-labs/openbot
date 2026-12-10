@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/routine-session-start-retry-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-routine-start-retry-"));
@@ -158,8 +159,7 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 
 function fakeEntries(): LogEntry[] {
   if (!existsSync(fakeLog)) return [];
-  return readFileSync(fakeLog, "utf8")
-    .split("\n")
+  return completeLines(readFileSync(fakeLog, "utf8"))
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 }

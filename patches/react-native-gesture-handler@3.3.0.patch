@@ -1,0 +1,40 @@
+diff --git a/android/src/main/java/com/swmansion/gesturehandler/core/GestureHandler.kt b/android/src/main/java/com/swmansion/gesturehandler/core/GestureHandler.kt
+index 1b6c7a9d1eb982d7bbce5dd362a3fa9890312f7e..83ea6129ebfc09dc8e126d993616c2c4532e96e4 100644
+--- a/android/src/main/java/com/swmansion/gesturehandler/core/GestureHandler.kt
++++ b/android/src/main/java/com/swmansion/gesturehandler/core/GestureHandler.kt
+@@ -277,11 +277,13 @@ open class GestureHandler {
+     }
+     var action = event.actionMasked
+     var actionIndex = -1
++    val presentTrackedPointersCount =
++      (0 until event.pointerCount).count { trackedPointerIDs[event.getPointerId(it)] != -1 }
+     if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
+       actionIndex = event.actionIndex
+       val actionPointer = event.getPointerId(actionIndex)
+       action = if (trackedPointerIDs[actionPointer] != -1) {
+-        if (trackedPointersIDsCount == 1) {
++        if (presentTrackedPointersCount == 1) {
+           MotionEvent.ACTION_DOWN
+         } else {
+           MotionEvent.ACTION_POINTER_DOWN
+@@ -293,7 +295,7 @@ open class GestureHandler {
+       actionIndex = event.actionIndex
+       val actionPointer = event.getPointerId(actionIndex)
+       action = if (trackedPointerIDs[actionPointer] != -1) {
+-        if (trackedPointersIDsCount == 1) {
++        if (presentTrackedPointersCount == 1) {
+           MotionEvent.ACTION_UP
+         } else {
+           MotionEvent.ACTION_POINTER_UP
+@@ -609,7 +611,11 @@ open class GestureHandler {
+     if (trackedPointersCount > 0 &&
+       (newState == STATE_END || newState == STATE_CANCELLED || newState == STATE_FAILED)
+     ) {
++      val stateBeforeCancel = state
+       cancelPointers()
++      if (state != stateBeforeCancel) {
++        return
++      }
+     }
+ 
+     val oldState = state

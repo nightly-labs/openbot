@@ -501,8 +501,12 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
     stream.session.cancel();
   }
 
+  hasLocalRuntime(): boolean {
+    return existsSync(this.#addonPath);
+  }
+
   #runtimeMissing(modelId: LocalVoiceModelId): VoiceModelStatus | null {
-    if (existsSync(this.#addonPath)) return null;
+    if (this.hasLocalRuntime()) return null;
     const status: VoiceModelStatus = { modelId, phase: "error", progress: null, message: RUNTIME_UNAVAILABLE_MESSAGE };
     this.emit("modelStatus", status);
     return status;

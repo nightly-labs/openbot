@@ -204,7 +204,7 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
     signInPageEnd: "callback",
     skillFolders: [".gemini/skills", ".agents/skills"],
     homeSkills: "instructions",
-    workspaceInstructionFiles: [],
+    workspaceInstructionFiles: ["AGENTS.md"],
     workspaceEnforcement: "confined-process",
     steer: "native",
     concurrentTurns: true,
@@ -686,6 +686,10 @@ export function accountUsageCoversModel(provider: AgentProviderId, model: string
   if (provider === "opencode") return Boolean(model?.toLowerCase().startsWith("opencode-go/"));
   if (provider === "antigravity") return !/^(?:claude|gpt)/iu.test(model ?? "");
   return true;
+}
+
+export function accountUsageHasReading(limit: Pick<AccountUsageLimit, "primary" | "secondary" | "groups">): boolean {
+  return Boolean(limit.primary || limit.secondary || limit.groups?.some((group) => group.primary || group.secondary));
 }
 
 export function usageQuotaForModel(

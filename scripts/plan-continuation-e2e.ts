@@ -14,6 +14,7 @@ import { sourceText } from "@openbot/i18n";
 import { userErrorMessage } from "@openbot/user-errors";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/plan-continuation-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-plan-continuation-"));
@@ -267,8 +268,7 @@ function loggedTurns(): LoggedTurn[] {
   } catch {
     return [];
   }
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter(Boolean)
     .map((line): LoggedTurn => JSON.parse(line))
     .filter((entry) => entry.method === "turn");
@@ -281,8 +281,7 @@ function loggedChecks(): { text: string }[] {
   } catch {
     return [];
   }
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter(Boolean)
     .map((line): { method: string; text: string } => JSON.parse(line))
     .filter((entry) => entry.method === "check");
@@ -2424,6 +2423,45 @@ try {
     }
     return { checks: ran.length, form };
   });
+
+  await check(
+    "a file that the agent attached in an earlier turn of the request shows to each later check",
+    async () => {
+      const agent = await createAgent("Picture");
+      const picture = join(agent.workspacePath, "fox.png");
+      await writeFile(picture, "picture");
+      const mark = loggedTurns().length;
+      const checks = loggedChecks().length;
+      const id = await send(
+        agent.id,
+        `Make me a picture of a fox. ${verdicts({ verdict: "continue", missing: "Check the picture size." })} ${plan(
+          {
+            steps: [],
+            calls: [{ tool: "attach_files_to_response", arguments: { paths: [picture] } }],
+            commands: ["make picture"],
+            answer: "Here is your fox.",
+          },
+          { steps: [], commands: ["picture size"], answer: "The picture is 512 by 512." },
+        )}`,
+      );
+      assert.equal(await settled(id), "completed");
+      assert.deepEqual(
+        turnsSince(mark).map((turn) => turn.note),
+        [false, true],
+        "One continuation turn runs.",
+      );
+      const ran = loggedChecks().slice(checks);
+      assert.equal(ran.length, 2, "Each turn gets one check.");
+      for (const [index, entry] of ran.entries()) {
+        assert.ok(entry.text.includes("<shown-files>\n- fox.png\n</shown-files>"), `Check ${index + 1} sees the file.`);
+        assert.ok(
+          entry.text.includes("The user already has each file in <shown-files>"),
+          `Check ${index + 1} has the rule.`,
+        );
+      }
+      return { checks: ran.length };
+    },
+  );
 
   await check("an answer that the provider cuts off continues once with no error", async () => {
     const agent = await createAgent("Cutoff");

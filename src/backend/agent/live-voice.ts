@@ -69,13 +69,15 @@ const summaryPrompt = (answer: string) =>
   `A voice says your reply aloud. The answer below is too long for the voice: reply with ${SUMMARY_RULES}` +
   `Reply with the summary only.\n\nAnswer:\n${answer}`;
 const SAME_TURN_REPLY = "The agent answered this request together with the previous one.";
+const EMPTY_REQUEST = "The request is empty.";
 const RELAY_DELEGATION = /<realtime_delegation>\s*(?:<source>[^<]*<\/source>\s*)?<input>([^<]*)<\/input>/g;
+const RELAY_CONTEXT = /^(?:# AGENTS\.md instructions|<[A-Za-z_]+(?: [A-Za-z_]+)?>)/;
 
 function relayRequest(text: string): string {
   const inputs = [...text.matchAll(RELAY_DELEGATION)]
     .map((match) => (match[1] ?? "").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&").trim())
     .filter(Boolean);
-  return inputs.at(-1) || text;
+  return inputs.at(-1) || (RELAY_CONTEXT.test(text) ? "" : text);
 }
 
 const HEARD_LINE_LIMIT = 20;
@@ -293,6 +295,7 @@ export class LiveVoice {
             baseInstructions: RELAY_INSTRUCTIONS,
             config: {
               ...config,
+              include_environment_context: false,
               features: {
                 ...config.features,
                 code_mode: { enabled: false, direct_only_tool_namespaces: [ASK_NAMESPACE] },
@@ -417,11 +420,11 @@ export class LiveVoice {
       return;
     }
     const asked = getString(getRecord(params, "arguments"), "request")?.trim();
-    const text = asked && relayRequest(asked);
-    if (!text) {
-      session.client.respond(request.id, toolResult({ success: false, text: "The request is empty." }));
+    if (!asked) {
+      session.client.respond(request.id, toolResult({ success: false, text: EMPTY_REQUEST }));
       return;
     }
+    const text = relayRequest(asked);
     const ask = Effect.suspend(() => {
       const pending = session.userLine;
       const settled = pending
@@ -449,6 +452,10 @@ export class LiveVoice {
     text: string,
     pending: OpenUserLine | null,
   ): Effect.Effect<void> {
+    if (!text && !heardSpeech(session, pending)) {
+      logger.info("Live voice sent its own context as the request, and no speech was heard. It is not sent.");
+      return Effect.sync(() => this.#respond(session, request.id, { success: false, text: EMPTY_REQUEST }));
+    }
     const since = Date.now();
     const waits = this.#hooks.busy(session.agentId);
     const heard = session.heard.splice(0);
@@ -456,7 +463,8 @@ export class LiveVoice {
     if (partial) heard.push(partial);
     const said = heard.flatMap((line) => (line.role === "user" ? [line.text] : [])).join("\n");
     const userLines = session.userLines;
-    const sent = this.#repeatsAfterSpeech(session, text, said) ? said : text;
+    if (!text) logger.info("Live voice sent its own context as the request. The heard speech is sent in its place.");
+    const sent = !text || this.#repeatsAfterSpeech(session, text, said) ? said : text;
     return this.#hooks.send(session.agentId, { shown: said || text, request: sent, heard }, session.owner?.sender).pipe(
       Effect.match({
         onFailure: (failure) => {
@@ -690,6 +698,11 @@ function trackUserLine(session: LiveSession, final: boolean, text: string): void
   else if (!session.userLineGiven) session.userLines += 1;
   session.userLine = null;
   session.userLineGiven = false;
+}
+
+function heardSpeech(session: LiveSession, pending: OpenUserLine | null): boolean {
+  if (session.heard.some((line) => line.role === "user")) return true;
+  return pending !== null && session.userLine === pending && pending.text.trim() !== "";
 }
 
 function takePartial(session: LiveSession, pending: OpenUserLine | null): LiveVoiceLine | null {

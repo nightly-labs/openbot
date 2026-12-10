@@ -144,8 +144,10 @@ When the system list has such a value, the main process sets `LANGUAGE` at `read
 first window, to the valid languages of the list, or to the app locale (`en_US`) when none is valid.
 A `C.UTF-8` server then gives pages `["en-US","en"]`. A list with only valid languages stays as it
 is. Child processes inherit the new `LANGUAGE`. Requests to `accounts.google.com`
-keep the `Electron/` token because Google rejects the account identifier step without it. This
-exception does not change the page identity or the identity sent to other sites.
+add an `OpenBot/<app version>` token: Google rejects the account identifier step with no added
+token, and it treats an `Electron/` token as an old browser and refuses the Gemini sign-in (#12477).
+`bun run test:browser --scenario=identity --google-live` checks both. This exception does not change
+the page identity or the identity sent to other sites.
 Electron provides native `navigator.userAgentData` but no client-hint request headers. On HTTPS and
 loopback HTTP, the host supplies the brand list, desktop flag, and platform hints. The brand list must
 be the same as `navigator.userAgentData.brands`, with the GREASE brand and its order (Chromium
@@ -197,7 +199,7 @@ secret's site. The host checks this when the card opens and again before the fil
 requires human takeover. The site check uses the last two host labels, which can refuse two sites
 under one public suffix but cannot allow one site. Independent tabs remain eligible for secure input. Account selection without secret entry remains automated.
 Agents use `list_tabs` after sign-in actions and inspect the new tab before continuing. Secure input
-and takeover still handle passwords, codes, CAPTCHA, and passkeys. Blocked requests produce a
+and takeover still handle passwords, codes, passkeys, and a CAPTCHA that the agent could not solve. Blocked requests produce a
 reason without including authentication URLs or request data.
 Agent instructions keep the viewport stable during sign-in and require fresh targets after page
 changes or covered-target errors. X Google sign-in starts on the landing page after cookie consent.
@@ -233,10 +235,14 @@ All reads of one document share the 15 seconds: a read with a shorter timeout, s
 leaves the rest for the next read and reports `checking`, whose `next` asks for a snapshot. A
 check that stays after the full wait reads as `needs-user` at once.
 The snapshot then has a `challenge` field with `status` (`cleared`, `checking`, `click-once`,
-`needs-user` or `blocked`), the vendor, the wait, and `next`, the step that the agent takes. A check
-that needs a person asks for `request_takeover` (in a routine run, a report). A block asks for a
-report. Each `next` also tells the agent not to solve, reload, or retry the check, so the guidance
-needs no separate rule.
+`needs-user` or `blocked`), the vendor, the wait, and `next`, the step that the agent takes. For a check
+that needs a person, the agent first tries to solve it from a screenshot on a task that the user
+asked for, also in a routine run: it picks the images, moves the slider, or types the characters in
+the picture, and never types other data that the page asks for. After 3 tries that fail, when a
+screenshot is refused, or when the model cannot see the picture, it asks for `request_takeover` (in
+a routine run, a report). A block asks for a report. The `next` texts tell the agent not to reload
+the check, and the needs-user text also forbids a solver service, so the guidance needs no separate
+rule.
 
 Many checks of the Turnstile, reCAPTCHA and hCaptcha widgets pass with one click on their checkbox.
 The script finds the frame of a widget of the normal size in the viewport and gives the checkbox
@@ -250,10 +256,10 @@ a bot, so the read that would offer its checkbox first waits up to 3 seconds for
 read of a document that still needs a person then has `click-once` and a `point` target in place of `needs-user`. The agent clicks it with the
 ordinary `click` tool, so ownership, user control and the cursor stay the same. The next read of
 that document waits up to 6 seconds for the check to pass; a visible image puzzle or a block ends the
-wait at once, because only a person solves a puzzle. Later reads of the document ask for a person
+wait at once, because a click does not solve a puzzle. Later reads of the document ask for a person
 and do not offer the click again. A widget whose response field has a token passed: neither its
 frame nor the generic phrases count then, because the page keeps its text. The host never solves a
-puzzle and sends no page data to a solver service. The idea and the vendor
+puzzle and sends no page data to a solver service: only the agent's model reads the screenshot. The idea and the vendor
 list come from anomalyco/browse; the code is our own.
 
 `bun run bench:browser-tools --tasks=challenge-interstitial,challenge-interactive` measures it with
@@ -349,7 +355,12 @@ The session `webRequest` hooks of `BrowserHost` feed the request count (`Browser
 repeat of a URL that already finished after the action does not count, so a polling page does not
 keep the wait open. `open` and `navigate` also end at `dom-ready` (`navigateAndWait` with
 `end: "ready"`) and then settle. The page keeps loading its images after the result: the action
-does not stop a page that settled. Before, the wait ended at `did-stop-loading`, after all images,
+does not stop a page that settled. When the current document has arrived but does not reach
+`dom-ready` before the deadline, the settle wait and the load of a saved tab after a restart
+(`BrowserCdpEngine.navigate`) leave it loading too, so a page that its own slow script draws does not
+stay white. They stop only a document that has not arrived. The settle wait waits for `dom-ready` one
+time per document (`#readyWaitTimedOutDocument`), so the next actions on a page that never gets ready
+do not each wait for their full timeout. Before, the wait ended at `did-stop-loading`, after all images,
 then waited for a new 250 ms DOM quiet, and did not wait for a fetch that a click started. A local
 fixture with a 1.2-second image and a 300 ms fetch (`.openbot-build/internal-speed/`, 5 runs,
 medians): `open` 1360 → 298 ms, `navigate` 1587 → 284 ms, a link click 1693 → 355 ms, typing with
@@ -728,7 +739,12 @@ becomes one stream of the channel (`browser-egress-mux.ts`). The client resolves
 and connects only to a public address (`isPublicAddress`), on any port; it refuses loopback,
 private, link-local, carrier-grade NAT, multicast and reserved addresses, so the server cannot reach
 the member's network. When the member's app is closed or stops sharing, the computer is offline:
-its connections fail with 502, there is no direct fallback, and the list shows it offline. Stop
+its connections fail with 502, there is no direct fallback, and the list shows it offline. The page
+error then names the member and says to open OpenBot on that computer or to change the proxy to
+Automatic. When the client cannot resolve or reach a site, the relay keeps that reason for the host
+(`siteRefusal`), so the page error is about the site and the proxy is not marked as failing. When the
+channel closes while the peer stays connected, the client opens it again with backoff (1 s, doubled
+up to 60 s, reset after a channel that stayed open 30 s) while sharing is on. Stop
 sharing closes the channel; the row stays until an admin deletes it. Neither end logs a target or
 a byte. Only an owner or an admin can share, because the routes are `browser-proxies-v1` admin routes.
 
@@ -986,7 +1002,7 @@ load diagnostic for it, and does not save such an address. Otherwise it loads th
 URL with GET to replace the document without replaying a form POST. Failure retains protection and falls back to takeover. A new document releases it and
 clears navigation history; manual takeover
 completion alone cannot release it. Secrets are not retried. Authentication inside unsupported frames,
-unclear OAuth account selection, CAPTCHA (after the one checkbox click that a snapshot offers),
+unclear OAuth account selection, a CAPTCHA that the agent could not solve,
 passkeys, and a payment confirmation that the agent cannot complete, such as approval in a bank app,
 use takeover.
 

@@ -16,6 +16,8 @@ const compactMs = Number(process.env.FAKE_COMPACT_MS ?? 0);
 const loadSession = process.env.FAKE_NO_LOAD !== "1";
 const silentNew = process.env.FAKE_SILENT_NEW === "1";
 const sessionCapabilities = process.env.FAKE_RESUME === "1" ? { sessionCapabilities: { resume: {} } } : {};
+const resumeDelayMs = Number(process.env.FAKE_RESUME_DELAY_MS ?? 0);
+const listAnswer = process.env.FAKE_LIST ?? "answer";
 const resumed = new Set<string>();
 const held = new Map<string, HeldPrompt>();
 let count = 0;
@@ -25,8 +27,9 @@ function retryNotice(
   sessionId: string,
   attempt: number | null,
   message = "Timed out waiting for response headers",
+  type?: string,
 ): void {
-  const retry = attempt === null ? null : { attempt, error: { message } };
+  const retry = attempt === null ? null : { attempt, error: { message, ...(type ? { type } : {}) } };
   peer.update(sessionId, { sessionUpdate: "session_info_update", _meta: { "opencode/retry": retry } });
 }
 
@@ -55,8 +58,16 @@ function restore(request: AcpRequest, peer: AcpPeer): void {
   const sessionId = request.params.sessionId ?? "";
   logEntry({ event: request.method, sessionId });
   if (request.method === "session/resume") resumed.add(sessionId);
-  peer.reply(request, setup(sessionId));
+  setTimeout(() => peer.reply(request, setup(sessionId)), request.method === "session/resume" ? resumeDelayMs : 0);
 }
+
+function listSessions(request: AcpRequest, peer: AcpPeer): void {
+  logEntry({ event: "session/list" });
+  if (listAnswer === "answer") peer.reply(request, {});
+  if (listAnswer === "busy") setInterval(() => peer.notify("_fake/working", {}), 100);
+}
+
+if (listAnswer === "noisy") setInterval(() => process.stderr.write("working\n"), 100);
 
 function promptText(params: AcpParams): string {
   const text = (params.prompt ?? []).map((block) => block.text ?? "").join("");
@@ -83,6 +94,7 @@ serveFakeAcpAgent(
     },
     "session/load": restore,
     "session/resume": restore,
+    "session/list": listSessions,
     "session/set_config_option": (request, peer) =>
       peer.reply(request, { configOptions: setup(request.params.sessionId ?? "").configOptions }),
     "session/prompt": (request, peer) => {
@@ -139,7 +151,7 @@ serveFakeAcpAgent(
           setTimeout(
             () => {
               if (attempt > 2) retryNotice(peer, sessionId, null);
-              retryNotice(peer, sessionId, attempt, "Rate limit exceeded");
+              retryNotice(peer, sessionId, attempt, "Rate limit exceeded", "provider.rate-limit");
             },
             rateRetryMs * (attempt - 1),
           );

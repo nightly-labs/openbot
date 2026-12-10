@@ -252,7 +252,9 @@ export function connectorDescription(detail: ConnectorDetail, t: TextValue["t"])
   }
 }
 
-export function ConnectorDetailPanel(props: { detail: ConnectorDetail } & IntegrationPageSlots) {
+export function ConnectorDetailPanel(
+  props: { detail: ConnectorDetail; setup?: boolean | undefined } & IntegrationPageSlots,
+) {
   const github = () => (props.detail.id === "github" ? props.detail : undefined);
   const onePassword = () => (props.detail.id === "onepassword" ? props.detail : undefined);
   const bitwarden = () => (props.detail.id === "bitwarden" ? props.detail : undefined);
@@ -307,6 +309,7 @@ export function ConnectorDetailPanel(props: { detail: ConnectorDetail } & Integr
           <SlackIntegrationPanel
             {...detail().props}
             platform={detail().id}
+            setup={props.setup}
             tagline={props.tagline}
             intro={props.intro}
             details={props.details}
