@@ -76,6 +76,12 @@ export const messages = {
     '선택한 에이전트 모델 "{model}"을(를) 사용할 수 없어요: {provider}의 목록에 없어요. {provider}가 이 모델에 제공하는 값 중 하나를 사용하세요: {models}',
   "error.agent.modelProviderMismatch": "선택한 모델이 해당 제공자의 모델이 아니에요.",
   "error.agent.modelNotListed": '모델 "{model}"을(를) 사용할 수 없어요. 사용 가능한 모델: {models}.',
+  "error.agent.modelEndpointLoading": '모델 "{model}"은(는) 아직 사용할 수 없어요. {reason} 그다음 다시 시도하세요.',
+  "error.agent.endpointLoading": "{runner}은(는) 현재 작업이 끝나면 이 엔드포인트의 마지막 변경 사항을 읽어요.",
+  "error.agent.endpointWaitsForAgents":
+    "{runner}에 {agents}의 채팅에서 아직 백그라운드 작업(백그라운드 명령 또는 하위 에이전트)이 있어요. {runner}은(는) 그 작업이 끝나면, 작업이 조용해진 뒤 최대 30분 안에 이 엔드포인트의 마지막 변경 사항을 읽어요. {settings}에서 {runner}을(를) 다시 시작하면 지금 바로 읽고 그 작업을 멈춰요.",
+  "error.agent.endpointWaitsForWork":
+    "{runner}에 자신의 채팅에서 아직 백그라운드 작업(백그라운드 명령 또는 하위 에이전트)이 있어요. {runner}은(는) 그 작업이 끝나면, 작업이 조용해진 뒤 최대 30분 안에 이 엔드포인트의 마지막 변경 사항을 읽어요. {settings}에서 {runner}을(를) 다시 시작하면 지금 바로 읽고 그 작업을 멈춰요.",
   "error.agent.providerNotListed":
     "지금 사용할 수 있는 {provider} 모델이 없어요. list_models를 호출해 사용 가능한 모델을 확인하세요.",
   "error.agent.providerNotReady":

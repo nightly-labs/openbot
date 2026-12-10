@@ -52,6 +52,7 @@ export const handleUpdateAgentsTool = Effect.fn("UpdateAgentsTool.handle")(
       | "poolModel"
       | "providerAccounts"
       | "providerStatuses"
+      | "customEndpoints"
       | "updateAgent"
       | "redactMcp"
     >,
@@ -69,7 +70,12 @@ export const handleUpdateAgentsTool = Effect.fn("UpdateAgentsTool.handle")(
       const accountOnly = AGENT_PROVIDERS.flatMap((id) =>
         (hooks.providerAccounts(id) ?? []).flatMap((account) => account.models ?? []),
       );
-      requestedToolModel(runtimeRequest, [...hooks.listModels(), ...accountOnly], hooks.providerStatuses());
+      requestedToolModel(
+        runtimeRequest,
+        [...hooks.listModels(), ...accountOnly],
+        hooks.providerStatuses(),
+        hooks.customEndpoints(),
+      );
     }
     const failed = (agentId: string, message: string): AgentResult => ({ agentId, ok: false, error: message });
     const failure = (agentId: string, cause: unknown) =>
@@ -95,7 +101,13 @@ export const handleUpdateAgentsTool = Effect.fn("UpdateAgentsTool.handle")(
         const poolModel = model === undefined ? undefined : hooks.poolModel?.(ownProvider, model);
         const statuses = hooks.providerStatuses();
         const runtime = yield* toolStep(() =>
-          requestedRuntime(target, runtimeRequest, poolModel ? [...models, poolModel] : models, statuses),
+          requestedRuntime(
+            target,
+            runtimeRequest,
+            poolModel ? [...models, poolModel] : models,
+            statuses,
+            hooks.customEndpoints(),
+          ),
         );
         yield* toolStep(() => requireRunnableChange(target, runtime, statuses));
         const updated = yield* hooks.updateAgent(

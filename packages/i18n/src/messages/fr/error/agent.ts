@@ -81,6 +81,13 @@ export const messages = {
     "Le modèle d’agent sélectionné « {model} » est indisponible : {provider} ne le liste pas. Utilisez une de ces valeurs que {provider} liste pour ce modèle : {models}.",
   "error.agent.modelProviderMismatch": "Le modèle sélectionné n’appartient pas à ce fournisseur.",
   "error.agent.modelNotListed": "Le modèle « {model} » n’est pas disponible. Modèles disponibles : {models}.",
+  "error.agent.modelEndpointLoading": "Le modèle « {model} » n’est pas encore disponible. {reason} Réessayez ensuite.",
+  "error.agent.endpointLoading":
+    "{runner} lit la dernière modification de ce point de terminaison quand sa tâche en cours se termine.",
+  "error.agent.endpointWaitsForAgents":
+    "{runner} a encore du travail en arrière-plan (une commande en arrière-plan ou un sous-agent) dans les chats de {agents}. {runner} lit la dernière modification de ce point de terminaison quand ce travail se termine, jusqu’à 30 minutes après qu’il devient inactif. Un redémarrage de {runner} dans {settings} la lit tout de suite et arrête ce travail.",
+  "error.agent.endpointWaitsForWork":
+    "{runner} a encore du travail en arrière-plan (une commande en arrière-plan ou un sous-agent) dans ses chats. {runner} lit la dernière modification de ce point de terminaison quand ce travail se termine, jusqu’à 30 minutes après qu’il devient inactif. Un redémarrage de {runner} dans {settings} la lit tout de suite et arrête ce travail.",
   "error.agent.providerNotListed":
     "Aucun modèle {provider} n’est disponible pour le moment. Appelez list_models pour voir les modèles disponibles.",
   "error.agent.providerNotReady":

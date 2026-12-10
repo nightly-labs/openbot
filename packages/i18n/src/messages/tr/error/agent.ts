@@ -75,6 +75,12 @@ export const messages = {
     'Seçilen ajan modeli "{model}" kullanılamıyor: {provider} bu modeli listelemiyor. {provider} bu model için şu değerleri listeliyor: {models}.',
   "error.agent.modelProviderMismatch": "Seçilen model o sağlayıcıya ait değil.",
   "error.agent.modelNotListed": '"{model}" modeli mevcut değil. Kullanılabilir modeller: {models}.',
+  "error.agent.modelEndpointLoading": '"{model}" modeli henüz kullanılamıyor. {reason} Sonra yeniden dene.',
+  "error.agent.endpointLoading": "{runner}, bu uç noktanın son değişikliğini geçerli görevi bitince okur.",
+  "error.agent.endpointWaitsForAgents":
+    "{runner} hâlâ {agents} sohbetlerinde arka plan işi (bir arka plan komutu veya alt ajan) yürütüyor. {runner}, bu uç noktanın son değişikliğini bu iş bitince, iş sessizleştikten sonra en fazla 30 dakika içinde okur. {settings} içinde {runner} yeniden başlatılırsa değişikliği hemen okur ve bu işi durdurur.",
+  "error.agent.endpointWaitsForWork":
+    "{runner} hâlâ kendi sohbetlerinde arka plan işi (bir arka plan komutu veya alt ajan) yürütüyor. {runner}, bu uç noktanın son değişikliğini bu iş bitince, iş sessizleştikten sonra en fazla 30 dakika içinde okur. {settings} içinde {runner} yeniden başlatılırsa değişikliği hemen okur ve bu işi durdurur.",
   "error.agent.providerNotListed":
     "Şu anda hiçbir {provider} modeli mevcut değil. Kullanılabilir modelleri görmek için list_models çağrısı yapın.",
   "error.agent.providerNotReady":

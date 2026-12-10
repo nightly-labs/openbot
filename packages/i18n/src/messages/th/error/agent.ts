@@ -66,6 +66,12 @@ export const messages = {
     "โมเดลของเอเจนต์ที่เลือก “{model}” ใช้ไม่ได้: {provider} ไม่ได้แสดงโมเดลนี้ ใช้ค่าใดค่าหนึ่งที่ {provider} แสดงไว้สำหรับโมเดลนี้: {models}",
   "error.agent.modelProviderMismatch": "โมเดลที่เลือกไม่ได้เป็นของผู้ให้บริการนั้น",
   "error.agent.modelNotListed": "โมเดล “{model}” ใช้ไม่ได้ โมเดลที่ใช้ได้: {models}",
+  "error.agent.modelEndpointLoading": "ยังใช้โมเดล “{model}” ไม่ได้ {reason} แล้วลองอีกครั้ง",
+  "error.agent.endpointLoading": "{runner} จะอ่านการเปลี่ยนแปลงล่าสุดของ endpoint นี้เมื่องานปัจจุบันจบ",
+  "error.agent.endpointWaitsForAgents":
+    "{runner} ยังมีงานเบื้องหลัง (คำสั่งเบื้องหลังหรือเอเจนต์ย่อย) ในแชทของ {agents} {runner} จะอ่านการเปลี่ยนแปลงล่าสุดของ endpoint นี้เมื่องานนั้นจบ ภายใน 30 นาทีหลังจากที่งานเงียบลง การรีสตาร์ต {runner} ใน {settings} จะอ่านการเปลี่ยนแปลงทันทีและหยุดงานนั้น",
+  "error.agent.endpointWaitsForWork":
+    "{runner} ยังมีงานเบื้องหลัง (คำสั่งเบื้องหลังหรือเอเจนต์ย่อย) ในแชทของตัวเอง {runner} จะอ่านการเปลี่ยนแปลงล่าสุดของ endpoint นี้เมื่องานนั้นจบ ภายใน 30 นาทีหลังจากที่งานเงียบลง การรีสตาร์ต {runner} ใน {settings} จะอ่านการเปลี่ยนแปลงทันทีและหยุดงานนั้น",
   "error.agent.providerNotListed": "ตอนนี้ไม่มีโมเดลของ {provider} ที่ใช้ได้ เรียก list_models เพื่อดูโมเดลที่ใช้ได้",
   "error.agent.providerNotReady": "{provider} ทำงานไม่ได้ในขณะนี้: {reason} ผู้ใช้แก้ไขได้ใน {settings}",
   "error.agent.providerOff": "{provider} ปิดอยู่ ผู้ใช้เปิดได้ใน {settings}",

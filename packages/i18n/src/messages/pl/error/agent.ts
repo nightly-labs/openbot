@@ -76,6 +76,12 @@ export const messages = {
     "Wybrany model agenta „{model}” jest niedostępny: {provider} nie ma go na liście. Użyj jednej z wartości, które {provider} podaje dla tego modelu: {models}.",
   "error.agent.modelProviderMismatch": "Wybrany model nie należy do tego dostawcy.",
   "error.agent.modelNotListed": "Model „{model}” jest niedostępny. Dostępne modele: {models}.",
+  "error.agent.modelEndpointLoading": "Model „{model}” nie jest jeszcze dostępny. {reason} Potem spróbuj ponownie.",
+  "error.agent.endpointLoading": "{runner} odczyta ostatnią zmianę tego punktu końcowego, gdy skończy bieżące zadanie.",
+  "error.agent.endpointWaitsForAgents":
+    "{runner} ma jeszcze pracę w tle (polecenie w tle lub subagenta) w czatach {agents}. {runner} odczyta ostatnią zmianę tego punktu końcowego, gdy ta praca się skończy, do 30 minut od jej ucichnięcia. Ponowne uruchomienie {runner} w {settings} odczyta ją od razu i zatrzyma tę pracę.",
+  "error.agent.endpointWaitsForWork":
+    "{runner} ma jeszcze pracę w tle (polecenie w tle lub subagenta) w swoich czatach. {runner} odczyta ostatnią zmianę tego punktu końcowego, gdy ta praca się skończy, do 30 minut od jej ucichnięcia. Ponowne uruchomienie {runner} w {settings} odczyta ją od razu i zatrzyma tę pracę.",
   "error.agent.providerNotListed":
     "Żaden model {provider} nie jest teraz dostępny. Wywołaj list_models, aby zobaczyć dostępne modele.",
   "error.agent.providerNotReady": "{provider} nie może teraz działać: {reason} Użytkownik naprawia to w {settings}.",
