@@ -48,6 +48,7 @@ import {
   AUTO_RESULT_KEY_PREFIX,
   channelLane,
   type DeliveryContext,
+  type FailedTurnEvidence,
   type MailboxStore,
   MESSAGING_LANE,
   type UsageLimitContinuation,
@@ -3835,7 +3836,11 @@ export class TurnLifecycle {
             !refused &&
             !limited &&
             (tokenRefused || (failureCause !== undefined && TEMPORARY_REQUEST_CAUSES.has(failureCause)));
-          for (const { delivery } of deliveries) yield* this.#answerFailedRequest(agentId, delivery.id, temporary);
+          const evidence = turnEvidence(snapshot.messages, turnId, trace, subagents?.subagents, (text) =>
+            redactText(this.#hooks.redactMcp(text)),
+          );
+          for (const { delivery } of deliveries)
+            yield* this.#answerFailedRequest(agentId, delivery.id, temporary, evidence);
           yield* this.#relayTaskResults(
             agentId,
             turnId,
@@ -4426,7 +4431,12 @@ export class TurnLifecycle {
     );
   });
 
-  #answerFailedRequest(agentId: string, deliveryId: string, temporary: boolean): Effect.Effect<void> {
+  #answerFailedRequest(
+    agentId: string,
+    deliveryId: string,
+    temporary: boolean,
+    evidence: FailedTurnEvidence,
+  ): Effect.Effect<void> {
     return this.#mailbox
       .answerFailedRequest(
         deliveryId,
@@ -4434,6 +4444,7 @@ export class TurnLifecycle {
         (id) => this.#store.has(id),
         false,
         temporary,
+        evidence,
       )
       .pipe(
         Effect.match({
@@ -5061,6 +5072,23 @@ function noResultNote(
   redact: (text: string) => string,
   withoutEvidence: string | null,
 ): string {
+  const { lines, unblock } = turnEvidence(messages, turnId, trace, subagents, redact);
+  if (lines.length === 0 && withoutEvidence !== null) return withoutEvidence;
+  return [
+    "Status: blocked",
+    "Result: OpenBot note, not written by this teammate: the teammate's turn ended with no written result and no error. The requested work can be unfinished.",
+    `Evidence: ${lines.length > 0 ? lines.join(" ") : "none"}`,
+    `Unblock: ${unblock}`,
+  ].join("\n");
+}
+
+function turnEvidence(
+  messages: readonly ConversationMessage[],
+  turnId: string,
+  trace: ConversationTurnTrace | null,
+  subagents: readonly ConversationSubagent[] | undefined,
+  redact: (text: string) => string,
+): FailedTurnEvidence {
   const line = (text: string) => redact(text).replace(/\s+/gu, " ").trim().slice(0, NO_RESULT_TEXT_LIMIT);
   const steps = trace?.steps.filter((step) => step.kind === "tool") ?? [];
   const files = messages
@@ -5088,19 +5116,13 @@ function noResultNote(
         .map((subagent) => line(subagent.title) || "subagent")
         .join("; ")}.`,
     );
-  if (evidence.length === 0 && withoutEvidence !== null) return withoutEvidence;
   const unblock =
     running.length > 0
       ? "Do not send the same request again while the background work runs. Wait for it, or ask the teammate for its state."
       : evidence.length > 0
         ? "Do not send the same request again. Check the steps and files above first, then finish the rest yourself or ask the teammate only for the part that is missing."
         : "Check what is done, then finish the rest yourself or send the teammate a narrower request.";
-  return [
-    "Status: blocked",
-    "Result: OpenBot note, not written by this teammate: the teammate's turn ended with no written result and no error. The requested work can be unfinished.",
-    `Evidence: ${evidence.length > 0 ? evidence.join(" ") : "none"}`,
-    `Unblock: ${unblock}`,
-  ].join("\n");
+  return { lines: evidence, unblock };
 }
 
 function isRepeatedWork(item: { type?: unknown; phase?: unknown; text?: unknown; failureReport?: unknown }): boolean {

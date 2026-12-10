@@ -344,6 +344,8 @@ export const messages = {
     "OpenBot을 실행하는 컴퓨터에 MCP 서버 {name}의 프로그램이 설치되어 있지 않아서 OpenBot이 시작할 수 없었어요. 그 컴퓨터에 {name}을(를) 제공하는 앱을 설치하거나, 마켓플레이스, 앱에서 {name}을(를) 끄세요.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider}은(는) MCP 서버 {name}을(를) 사용할 수 없어요. 도구 {tool}의 입력 형식을 {provider}이(가) 지원하지 않기 때문이에요. {provider} 에이전트는 {name} 없이 작동해요. 다른 제공자의 에이전트는 계속 사용할 수 있어요.",
+  "error.backend.mcpServerToolCheckPending":
+    "{name}이(가) 도구 목록을 제때 보내지 않아서 {provider} 에이전트는 이 채팅에서 MCP 서버 {name}을(를) 사용하지 않아요. OpenBot이 도구를 확인한 뒤의 채팅에서는 {name}을(를) 사용할 수 있어요.",
   "error.backend.mcpServerStartAbandoned":
     "서버가 시작되기 전에 {provider}가 기다리기를 멈췄어요. 그래서 {provider} 에이전트는 이 서버의 도구를 받지 못해요.",
   "error.backend.mcpServerStoppedDuringCall": "MCP 서버가 이 호출에 응답하기 전에 멈췄어요.",

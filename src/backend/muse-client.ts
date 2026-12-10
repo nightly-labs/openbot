@@ -120,13 +120,20 @@ interface MuseThread {
   backgroundWork: boolean;
 }
 
-const MUSE_SCHEMA_CHECK_MS = 10_000;
+const MUSE_SCHEMA_CHECK_WAIT_MS = 15_000;
+const MUSE_SCHEMA_CHECK_LIMIT_MS = 2 * 60_000;
 const MUSE_SCHEMA_CHECK_KEEP_MS = 30 * 60_000;
 const MUSE_SCHEMA_CHECK_RETRY_MS = 5 * 60_000;
 
 interface SchemaCheck {
   readonly tool: Deferred.Deferred<string | null>;
+  readonly answerBy: number;
   until: number;
+}
+
+interface SchemaChecks {
+  readonly checks: Map<string, SchemaCheck>;
+  readonly scope: Scope.Scope;
 }
 
 const MUSE_MODEL_UNAVAILABLE = /\bmodel\b.{0,80}\bdoes not exist or you lack access\b/iu;
@@ -147,7 +154,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
   readonly #children = new Map<string, MuseAgentClient>();
   readonly #opening = new Set<MuseAgentClient>();
   readonly #secrets = new Set<string>();
-  readonly #recursiveTools: Map<string, SchemaCheck>;
+  readonly #schemaChecks: SchemaChecks;
   readonly #diagnostics = createDiagnosticStream({
     redact: (value) => this.#redact(value),
     emit: (message) => this.emit("diagnostic", message, { duringStop: this.#stopping }),
@@ -161,11 +168,11 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
   #stopping = false;
   #reportedUnknownAuth = false;
 
-  constructor(cli: AgentCliInfo, options: MuseProviderOptions, recursiveTools = new Map<string, SchemaCheck>()) {
+  constructor(cli: AgentCliInfo, options: MuseProviderOptions, schemaChecks?: SchemaChecks) {
     super();
     this.#cli = cli;
     this.#options = options;
-    this.#recursiveTools = recursiveTools;
+    this.#schemaChecks = schemaChecks ?? { checks: new Map(), scope: this.#scope };
   }
   get running(): boolean {
     return this.#running;
@@ -659,7 +666,9 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     const drops = new Map<string, McpServerDrop>();
     servers.forEach((server, index) => {
       const tool = found[index];
-      if (tool) drops.set(server.config.id, { name: server.config.name, reason: "unsupported_schema", detail: tool });
+      const { id, name } = server.config;
+      if (tool === undefined) drops.set(id, { name, reason: "schema_check_pending", detail: "" });
+      else if (tool) drops.set(id, { name, reason: "unsupported_schema", detail: tool });
     });
     return drops;
   });
@@ -670,20 +679,38 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
   ) {
     if (server.error !== undefined) return null;
     const key = JSON.stringify([server.config, server.command, server.args, server.url]);
-    const known = this.#recursiveTools.get(key);
-    if (known && known.until > Date.now()) return yield* Deferred.await(known.tool);
-    const check: SchemaCheck = { tool: Deferred.makeUnsafe<string | null>(), until: Number.POSITIVE_INFINITY };
-    this.#recursiveTools.set(key, check);
-    const exit = yield* Effect.exit(
-      findRecursiveMcpTool(server, MUSE_SCHEMA_CHECK_MS).pipe(
-        Effect.onExit((done) => {
-          const found = Exit.isSuccess(done) ? done.value : undefined;
-          check.until = Date.now() + (found === undefined ? MUSE_SCHEMA_CHECK_RETRY_MS : MUSE_SCHEMA_CHECK_KEEP_MS);
-          return Deferred.succeed(check.tool, found ?? null);
-        }),
-      ),
-    );
-    return Exit.isSuccess(exit) ? (exit.value ?? null) : null;
+    const { checks, scope } = this.#schemaChecks;
+    const known = checks.get(key);
+    const check =
+      known && known.until > Date.now()
+        ? known
+        : {
+            tool: Deferred.makeUnsafe<string | null>(),
+            answerBy: Date.now() + MUSE_SCHEMA_CHECK_WAIT_MS,
+            until: Infinity,
+          };
+    if (check !== known) {
+      checks.set(key, check);
+      yield* Effect.forkIn(
+        findRecursiveMcpTool(server, MUSE_SCHEMA_CHECK_LIMIT_MS).pipe(
+          Effect.onExit((done) => {
+            if (Exit.hasInterrupts(done)) {
+              if (checks.get(key) === check) checks.delete(key);
+              return Deferred.interrupt(check.tool);
+            }
+            const found = Exit.isSuccess(done) ? done.value : undefined;
+            check.until = Date.now() + (found === undefined ? MUSE_SCHEMA_CHECK_RETRY_MS : MUSE_SCHEMA_CHECK_KEEP_MS);
+            return Deferred.succeed(check.tool, found ?? null);
+          }),
+        ),
+        scope,
+        { startImmediately: true },
+      );
+    }
+    if (Deferred.isDoneUnsafe(check.tool)) return yield* Deferred.await(check.tool);
+    const wait = check.answerBy - Date.now();
+    if (wait <= 0) return undefined;
+    return Option.getOrUndefined(yield* Deferred.await(check.tool).pipe(Effect.timeoutOption(wait)));
   });
 
   readonly #openOwnedThread = Effect.fn("MuseAgentClient.openOwnedThread")(function* (
@@ -692,7 +719,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     resume: boolean,
     waitMs: number,
   ) {
-    const child = new MuseAgentClient(this.#cli, this.#options, this.#recursiveTools);
+    const child = new MuseAgentClient(this.#cli, this.#options, this.#schemaChecks);
     child.on("notification", (event) => this.emit("notification", event));
     child.on("request", (event) => this.emit("request", event));
     child.on("diagnostic", (message, origin) => this.emit("diagnostic", message, origin));

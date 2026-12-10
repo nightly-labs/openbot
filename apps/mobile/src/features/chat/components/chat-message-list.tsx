@@ -1755,7 +1755,8 @@ export const ChatMessageList = memo(function ChatMessageList({
   const themeMuted = String(themeMutedColor);
   const reducedMotion = useReducedMotion();
   const textReveal = useMotionPreference("textReveal");
-  const animateMessages = isFocused && online && appActive;
+  const animateActivity = isFocused && online;
+  const animateMessages = animateActivity && appActive;
   const watchesArrivals = animateMessages && historyState === "ready" && !catchingUp;
   const replyHaptics = useReplyHaptics(watchesArrivals && motion.responseVisible);
   const conversationKey = JSON.stringify([target.serverId, target.kind, target.id]);
@@ -2330,12 +2331,12 @@ export const ChatMessageList = memo(function ChatMessageList({
       label: activityLabel,
       accessibilityLabel: `${activityAgent?.name ?? target.name}: ${activityLabel}`,
       agent: activityAgent,
-      mood: animateMessages ? agentActivityMood(activity) : "idle",
+      mood: animateActivity ? agentActivityMood(activity) : "idle",
       online,
-      animateAvatar: animateMessages,
+      animateAvatar: animateActivity,
       onPress: onOpenTurn && turnId ? () => onOpenTurn(turnId) : undefined,
       shimmer:
-        animateMessages &&
+        animateActivity &&
         motion.historyVisible &&
         motion.responseVisible &&
         !reducedMotion &&

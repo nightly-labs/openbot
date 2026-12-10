@@ -1479,7 +1479,7 @@ and the cancel terms of a 12-month order.
 
 #### Automatic refill
 
-The production Worker keeps 4 free machines of `VPS01` (Starter) and of `VPS03` (Pro) in the pool. It
+The production Worker keeps 3 free machines of `VPS01` (Starter) and of `VPS03` (Pro) in the pool. It
 counts each free machine of the product that is ready at any provider (it asked for a server in the
 last 150 seconds) in a location of a euro purchase (`poolLocations("eur")`), and each of its own Contabo
 machines that Contabo shows alive and that has not asked for a server since its self-prepare. A free machine that is neither, such as a Leaseweb VPS that waits for `prepare` or

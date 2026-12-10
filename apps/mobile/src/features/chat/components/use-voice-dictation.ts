@@ -396,7 +396,11 @@ function useSystemDictation({
   return { available, capture: false, liveText: true, phase, level, start, finish, cancel };
 }
 
-function useActiveRecognition(): "system" | ModelRecognition {
+export function takesDictationLanguage(engine: "system" | ModelRecognition): boolean {
+  return engine === "system" || engine === "elevenlabs" || engine === "groq" || engine === "voice-server";
+}
+
+export function useActiveRecognition(): "system" | ModelRecognition {
   const recognition = useVoiceSettings((state) => state.recognition);
   const hasKey = useVoiceSettings((state) => state.hasElevenLabsKey);
   const parakeetReady = useParakeetModel((state) => state.phase === "ready");

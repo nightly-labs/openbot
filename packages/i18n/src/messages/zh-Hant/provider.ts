@@ -46,6 +46,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "複製診斷資訊",
   "provider.action.cancelRestart": "取消重新啟動",
   "provider.restartPending": "目前任務結束後重新啟動",
+  "provider.endpointWait.title": "端點更改正在等待",
+  "provider.endpointWait.agents":
+    "{agents} 的背景工作停止後，{name} 會讀取你的端點更改，最多在該工作安靜下來後 30 分鐘。",
+  "provider.endpointWait.background":
+    "其智慧體的背景工作停止後，{name} 會讀取你的端點更改，最多在該工作安靜下來後 30 分鐘。",
+  "provider.endpointWait.restart": "重新啟動會立即讀取，並停止該工作。",
+  "provider.picker.customPendingBackground":
+    "端點的模型尚未載入。供應商會在其智慧體的背景工作停止後讀取這些模型。伺服器設定 > 供應商會顯示是哪些智慧體。",
   "provider.action.install": "安裝",
   "provider.action.signIn": "登入",
   "provider.action.apiKey": "API 金鑰",

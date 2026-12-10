@@ -74,6 +74,7 @@ import { serversPort } from "./features/servers/servers-port";
 import type { HostProviderSettings } from "./features/settings/ProviderSettingsSection";
 import { useSettings } from "./features/settings/settings-context";
 import { settingsPort } from "./features/settings/settings-port";
+import { endpointWaitAgentNames } from "./features/settings/stores/general-store";
 import { useSidebar } from "./features/sidebar/sidebar-context";
 import { codexLiveAccess as codexLiveAccessOf } from "./features/speech/codex-live-access";
 import { useUpdates } from "./features/updates/updates-context";
@@ -824,6 +825,9 @@ function ServerSettings() {
               .map((agent) => agent.name),
           ]),
         );
+      },
+      get providerEndpointWaits() {
+        return endpointWaitAgentNames(agentStatus(), agentList());
       },
       get providerAccountUsers() {
         return Object.fromEntries(

@@ -60,6 +60,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "Kopiuj diagnostykę",
   "provider.action.cancelRestart": "Anuluj restart",
   "provider.restartPending": "Restart po zakończeniu bieżących zadań",
+  "provider.endpointWait.title": "Zmiany punktów końcowych czekają",
+  "provider.endpointWait.agents":
+    "{name} odczyta zmiany punktów końcowych, gdy zakończy się praca w tle agentów {agents}, do 30 minut po tym, jak ta praca ucichnie.",
+  "provider.endpointWait.background":
+    "{name} odczyta zmiany punktów końcowych, gdy zakończy się praca w tle jego agentów, do 30 minut po tym, jak ta praca ucichnie.",
+  "provider.endpointWait.restart": "Restart odczyta je teraz i zatrzyma tę pracę.",
+  "provider.picker.customPendingBackground":
+    "Modele Twoich punktów końcowych nie są jeszcze wczytane. Dostawca odczyta je, gdy zakończy się praca w tle jego agentów. Ustawienia serwera > Dostawcy pokazują, których agentów.",
   "provider.action.install": "Zainstaluj",
   "provider.action.signIn": "Zaloguj się",
   "provider.action.apiKey": "Klucz API",
