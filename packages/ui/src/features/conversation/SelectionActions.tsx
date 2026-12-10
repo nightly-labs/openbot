@@ -47,8 +47,8 @@ export interface SelectionActionsPosition {
 
 export function messageTextSelection(selection: Selection | null): MessageTextSelection | null {
   if (selection?.rangeCount !== 1 || selection.isCollapsed) return null;
-  const range = selection.getRangeAt(0);
-  if (range.collapsed) return null;
+  const range = selectedTextRange(selection.getRangeAt(0));
+  if (!range) return null;
   const startBlock = messageTextBlock(range.startContainer);
   const endBlock = messageTextBlock(range.endContainer);
   if (!startBlock || startBlock !== endBlock) return null;
@@ -58,7 +58,35 @@ export function messageTextSelection(selection: Selection | null): MessageTextSe
     .replace(/\u00a0/gu, " ")
     .trim();
   if (!messageId || !text || rangeIntersectsInteractiveContent(range, startBlock)) return null;
-  return { messageId, text, range: range.cloneRange() };
+  return { messageId, text, range };
+}
+
+function selectedTextRange(range: Range): Range | null {
+  const walker = document.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT);
+  walker.currentNode = boundaryNode(range.startContainer, range.startOffset);
+  let first: Text | undefined;
+  let last: Text | undefined;
+  for (let node: Node | null = walker.currentNode; node; node = walker.nextNode()) {
+    if (range.comparePoint(node, 0) > 0) break;
+    if (!(node instanceof Text) || !range.intersectsNode(node) || !selectedPart(range, node).trim()) continue;
+    first ??= node;
+    last = node;
+  }
+  if (!first || !last) return null;
+  const narrowed = range.cloneRange();
+  if (first !== range.startContainer) narrowed.setStart(first, 0);
+  if (last !== range.endContainer) narrowed.setEnd(last, last.length);
+  return narrowed;
+}
+
+function boundaryNode(container: Node, offset: number): Node {
+  return container instanceof Text ? container : (container.childNodes[offset] ?? container);
+}
+
+function selectedPart(range: Range, text: Text): string {
+  const start = text === range.startContainer ? range.startOffset : 0;
+  const end = text === range.endContainer ? range.endOffset : text.length;
+  return text.data.slice(start, end);
 }
 
 export function selectionActionsPosition(
