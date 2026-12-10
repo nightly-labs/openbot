@@ -16,6 +16,7 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/opencode-background-
 const WAIT_MS = 60_000;
 const HELD_READ_MS = 1_000;
 const HELD_STALL_MS = 3_000;
+const PAST_STOPPED_OUTPUT_WINDOW_MS = 31_000;
 
 interface Event {
   method: string;
@@ -347,6 +348,48 @@ try {
       .map((item) => item?.text),
     ["The background task finished: DONE."],
     "The answer after a background image job shows in the chat.",
+  );
+
+  const seventh = await startThread(client, { cwd: workspace });
+  const seven = record(client, seventh);
+  const started = await runCauseEffect(
+    client.request(
+      "turn/start",
+      { threadId: seventh, input: [{ type: "text", text: "hold", text_elements: [] }] },
+      (value) => value,
+    ),
+  );
+  const heldTurnId = getString(getRecord(started, "turn"), "id");
+  assert.ok(heldTurnId, "The held turn has an id.");
+  await seven.until(
+    "the background command of the held turn",
+    (event) => event.turnId === heldTurnId && event.method === "item/completed" && event.item?.id === "msg_1_task",
+  );
+  await runCauseEffect(client.request("turn/interrupt", { threadId: seventh, turnId: heldTurnId }, (value) => value));
+  const heldEnded = await seven.until(
+    "the stopped held turn's end",
+    (event) => event.method === "turn/completed" && event.turnId === heldTurnId,
+  );
+  assert.equal(heldEnded.status, "interrupted");
+  await new Promise((next) => setTimeout(next, PAST_STOPPED_OUTPUT_WINDOW_MS));
+  await writeFile(join(release, `${seventh}.start`), "");
+  await writeFile(join(release, seventh), "");
+  await loadedAfterEnd(seventh);
+  assert.equal(
+    seven.events.filter((event) => event.method === "turn/started" && event.unprompted).length,
+    0,
+    "A background result that ends after the stop window does not start a turn in the stopped chat.",
+  );
+  assert.ok(
+    !seven.events.some((event) => event.item?.text === "The background task finished: DONE."),
+    "A background result after Stop is not shown.",
+  );
+  const afterStop = await runTurn(client, seventh, { text: "ping" });
+  assert.equal(afterStop.reply, "pong", "The next message after Stop runs and shows its answer.");
+  assert.equal(
+    seven.events.filter((event) => event.method === "turn/started" && event.unprompted).length,
+    0,
+    "The next message does not bring back the hidden background result.",
   );
 
   const held = await heldReadThread("held-read", workspace, {});

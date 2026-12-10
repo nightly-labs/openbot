@@ -1,7 +1,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SessionUpdate } from "@agentclientprotocol/sdk";
-import { type AcpPeer, logEntry, serveFakeAcpAgent } from "../acp-agent";
+import {
+  type AcpHandler,
+  type AcpParams,
+  type AcpPeer,
+  type AcpRequest,
+  logEntry,
+  serveFakeAcpAgent,
+} from "../acp-agent";
 
 const MODEL = "opencode/big-pickle";
 const RELEASE = process.env.FAKE_RELEASE ?? "";
@@ -22,6 +29,8 @@ interface Session {
   followsChildren: boolean;
   tagged: boolean;
   loaded: boolean;
+  held: AcpRequest | null;
+  startsOnRelease: boolean;
 }
 
 const sessions = new Map<string, Session>();
@@ -78,6 +87,7 @@ function send(peer: AcpPeer, session: Session, updates: SessionUpdate[]): void {
 function advance(session: Session): void {
   if (session.tagged && session.pending >= 3 && !session.loaded) return;
   session.loaded = false;
+  if (session.pending === 1 && session.startsOnRelease && !existsSync(join(RELEASE, `${session.id}.start`))) return;
   if (session.pending === 1) {
     session.history.push(
       {
@@ -117,8 +127,18 @@ function advance(session: Session): void {
   }
 }
 
+function cancelHeldPrompt(method: string, params: AcpParams): void {
+  const session = sessions.get(params.sessionId ?? "");
+  if (method !== "session/cancel" || !session?.held) return;
+  const held = session.held;
+  session.held = null;
+  session.pending = 1;
+  logEntry({ event: "cancelled", session: session.id });
+  process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id: held.id, result: { stopReason: "cancelled" } })}${NL}`);
+}
+
 let count = 0;
-serveFakeAcpAgent({
+const handlers: Readonly<Record<string, AcpHandler>> = {
   initialize: (request, peer) =>
     peer.reply(request, {
       protocolVersion: 1,
@@ -145,6 +165,8 @@ serveFakeAcpAgent({
       followsChildren: true,
       tagged: false,
       loaded: false,
+      held: null,
+      startsOnRelease: false,
     };
     touch(session);
     sessions.set(session.id, session);
@@ -264,6 +286,18 @@ serveFakeAcpAgent({
         text(`${turn}_b`, "The image is on its way."),
       ]);
       session.pending = 1;
+    } else if (prompt.includes("hold")) {
+      send(peer, session, [
+        text(`${turn}_a`, "Starting a background command."),
+        ...tool(`${turn}_task`, "completed", {
+          metadata: { status: "running", truncated: false, shellID: `shl_${turn}` },
+        }),
+        text(`${turn}_b`, "Now I check the result."),
+      ]);
+      session.held = request;
+      session.startsOnRelease = true;
+      touch(session);
+      return;
     } else if (prompt.includes("background")) {
       const metadata = prompt.includes("shell")
         ? { status: "running", truncated: false, shellID: `shl_${turn}` }
@@ -280,4 +314,6 @@ serveFakeAcpAgent({
     touch(session);
     peer.reply(request, { stopReason: "end_turn" });
   },
-});
+};
+
+serveFakeAcpAgent(handlers, { onNotification: cancelHeldPrompt });
