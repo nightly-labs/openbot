@@ -23,6 +23,8 @@ interface Seen {
   running?: boolean;
   status?: string | null;
   text?: string;
+  id?: string;
+  phase?: string;
 }
 
 interface Report {
@@ -35,6 +37,7 @@ interface Report {
     wakePrompt: string;
   };
   otherTurn?: { events: Seen[]; turnsStarted: number; listedWhileOpen: boolean; answeredWhileOpen: boolean };
+  silentWake?: { events: Seen[] };
   answeredInNextTurn?: { events: Seen[]; waitsAfterTurn: boolean };
   ownReply?: { events: Seen[]; prompts: number; waitsAfterReply: boolean };
   failure?: string;
@@ -68,7 +71,9 @@ function record(client: AgentClient, thread: string): Seen[] {
       seen.push({ method: "turn/completed", status: getString(getRecord(params, "turn"), "status") });
     if (notification.method === "item/completed") {
       const text = getString(params.item, "text");
-      if (text) seen.push({ method: "item/completed", text });
+      const id = getString(params.item, "id") ?? "";
+      const phase = getString(params.item, "phase") ?? "";
+      if (text) seen.push({ method: "item/completed", text, id, phase });
     }
   });
   return seen;
@@ -181,9 +186,14 @@ try {
   const listedWhileOpen = completions(otherSeen) === 0;
   assert.ok(listedWhileOpen, "A turn outside the agent's own chat must keep waiting for its command.");
   const answeredWhileOpen = otherSeen.some(
-    (entry) => entry.method === "item/completed" && entry.text === "The report is ready.",
+    (entry) =>
+      entry.method === "item/completed" && entry.text === "The report is ready." && entry.phase === "commentary",
   );
-  assert.ok(answeredWhileOpen, "The answer must be complete while the turn waits for its command.");
+  assert.ok(answeredWhileOpen, "The text before the wait must be a complete step while the turn waits.");
+  assert.ok(
+    !otherSeen.some((entry) => entry.phase === "final_answer"),
+    "The text before the wait must not show as the reply while the turn waits.",
+  );
   await writeFile(join(finishDir, otherSession), "");
   await waitFor(() => completions(otherSeen) === 1, "the other turn continues after the command");
   const turnsStarted = otherSeen.filter((entry) => entry.method === "turn/started").length;
@@ -195,7 +205,34 @@ try {
     1,
     "The answer must complete once.",
   );
+  assert.deepEqual(
+    otherSeen.filter((entry) => entry.phase === "final_answer").map((entry) => entry.text),
+    ["The command finished."],
+    "Only the reply after the wake must show as the reply.",
+  );
   report.otherTurn = { events: otherSeen, turnsStarted, listedWhileOpen, answeredWhileOpen };
+
+  const silent = await open("silent-wake", { FAKE_SILENT_WAKE: "1" });
+  const silentSeen = record(silent.client, silent.thread);
+  await startTurn(silent.client, silent.thread, false);
+  await waitFor(
+    async () => (await readJsonl<LogEntry>(silent.log)).some((entry) => entry.event === "prompt"),
+    "the silent turn reaches the agent",
+  );
+  const silentSession =
+    (await readJsonl<LogEntry>(silent.log)).find((entry) => entry.event === "prompt")?.sessionId ?? "";
+  await waitFor(async () => (await lists(silent.log)) > 0, "the silent turn checks the session");
+  await writeFile(join(finishDir, silentSession), "");
+  await waitFor(() => completions(silentSeen) === 1, "the silent turn ends after the command");
+  const reportItems = silentSeen.filter((entry) => entry.text === "The report is ready.");
+  assert.deepEqual(
+    reportItems.map((entry) => entry.phase),
+    ["commentary", "final_answer"],
+    "The text before the wait must become the reply when the wake writes none.",
+  );
+  assert.equal(reportItems[0]?.id, reportItems[1]?.id, "The reply must replace the step, not add a message.");
+  assert.equal(silentSeen.filter((entry) => entry.phase === "final_answer").length, 1);
+  report.silentWake = { events: silentSeen };
 
   const next = await open("next-turn");
   const nextSeen = record(next.client, next.thread);
