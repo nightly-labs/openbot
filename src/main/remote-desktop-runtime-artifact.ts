@@ -1,6 +1,6 @@
-import { access, open, readdir } from "node:fs/promises";
+import { access, open, readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { desktopCall } from "./remote-desktop-effects";
 
 const MACH_O_64_MAGIC = 0xfeedfacf;
@@ -92,11 +92,28 @@ export function displayMacosVersion(version: string): string {
   return patch === "0" ? `${major}.${minor}` : `${major}.${minor}.${patch}`;
 }
 
+const runtimeCapabilitiesSchema = Schema.Struct({
+  wayland: Schema.optionalKey(Schema.Boolean),
+  hardwareEncoder: Schema.optionalKey(Schema.Boolean),
+});
+
+type RuntimeCapabilities = typeof runtimeCapabilitiesSchema.Type;
+
 export interface RemoteDesktopRuntimePaths {
   sunshine: string;
   moonlightWebServer: string;
   moonlightStreamer: string;
+  supportsWayland?: boolean | undefined;
+  supportsHardwareEncoder?: boolean | undefined;
 }
+
+const readRuntimeCapabilities = Effect.fn("RemoteDesktop.readCapabilities")(function* (root: string) {
+  return yield* desktopCall(() => readFile(join(root, "capabilities.json"), "utf8")).pipe(
+    Effect.flatMap((text) => Effect.try(() => JSON.parse(text))),
+    Effect.flatMap((data) => Schema.decodeUnknownEffect(runtimeCapabilitiesSchema)(data)),
+    Effect.orElseSucceed((): RuntimeCapabilities => ({})),
+  );
+});
 
 interface ResolveRuntimeInput {
   isPackaged: boolean;
@@ -119,7 +136,7 @@ export const resolveRemoteDesktopRuntime = Effect.fn("RemoteDesktop.resolveRunti
       ? join(input.resourcesPath, "remote-desktop-runtime", platformDirectory, architecture)
       : join(input.sourceRoot, "build", "remote-desktop-runtime", platformDirectory, architecture);
   const suffix = input.platform === "win32" ? ".exe" : "";
-  const paths = {
+  const executables = {
     sunshine:
       input.platform === "darwin"
         ? join(root, "Sunshine.app", "Contents", "MacOS", "Sunshine")
@@ -127,10 +144,17 @@ export const resolveRemoteDesktopRuntime = Effect.fn("RemoteDesktop.resolveRunti
     moonlightWebServer: join(root, `web-server${suffix}`),
     moonlightStreamer: join(root, `streamer${suffix}`),
   };
-  return yield* Effect.forEach(Object.values(paths), (path) => desktopCall(() => access(path)), {
+  const verified = yield* Effect.forEach(Object.values(executables), (path) => desktopCall(() => access(path)), {
     concurrency: "unbounded",
   }).pipe(
-    Effect.map(() => paths),
-    Effect.catch(() => Effect.succeed(null)),
+    Effect.as(true),
+    Effect.catch(() => Effect.succeed(false)),
   );
+  if (!verified) return null;
+  const capabilities = input.platform === "linux" ? yield* readRuntimeCapabilities(root) : {};
+  return {
+    ...executables,
+    ...(capabilities.wayland ? { supportsWayland: true } : {}),
+    ...(capabilities.hardwareEncoder ? { supportsHardwareEncoder: true } : {}),
+  } satisfies RemoteDesktopRuntimePaths;
 });
