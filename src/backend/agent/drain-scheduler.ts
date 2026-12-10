@@ -1071,6 +1071,7 @@ export class DrainScheduler {
               tags,
               liveVoice: this.#hooks.liveVoiceRelayed(item.delivery.id),
               fromChrome: this.#hooks.fromChrome(item.delivery.id),
+              sender: this.#mailbox.senderMember(item.delivery.messageId),
               closedQuestions: this.#hooks.closedQuestions(item.delivery.id),
               externalChat: this.#messaging?.ownsDelivery(item.delivery.id) === true,
               ...(executionText === undefined ? {} : { executionText }),
