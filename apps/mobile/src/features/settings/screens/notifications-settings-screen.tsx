@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Linking } from "react-native";
 import { useUniwind } from "uniwind";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
@@ -18,8 +18,9 @@ import {
   usePushNotificationPreference,
 } from "@/features/settings/model/push-notifications";
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
-import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
+import { useSaveFailure } from "@/shared/lib/save-failure";
+import { showPermissionSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 
 export function NotificationsSettingsScreen() {
@@ -28,8 +29,9 @@ export function NotificationsSettingsScreen() {
   const { serverId, agentId } = useLocalSearchParams<{ serverId?: string; agentId?: string }>();
   const preference = usePushNotificationPreference();
   const liveActivities = useLiveActivitiesPreference();
-  const [error, setError] = useState<string | null>(null);
-  const [liveActivitiesError, setLiveActivitiesError] = useState<string | null>(null);
+  const pushFailure = useSaveFailure();
+  const liveActivitiesFailure = useSaveFailure();
+  const awaitingPermission = useRef(false);
   const dark = theme === "dark";
   const busy = !preference.ready || preference.saving;
   const denied = preference.enabled && preference.permission === "denied";
@@ -47,8 +49,19 @@ export function NotificationsSettingsScreen() {
   const showsThreadReplies =
     legacyServerIds.length > 0 || ruleServers.some((server) => savedRules[server.id]?.saved !== true);
 
+  useEffect(() => {
+    if (!awaitingPermission.current || !preference.enabled || preference.permission === null) return;
+    if (preference.permission === "undetermined") return;
+    awaitingPermission.current = false;
+    if (preference.permission === "denied") showPermissionSheet("notifications");
+  }, [preference.enabled, preference.permission]);
+
   function save(change: Parameters<typeof savePushNotificationPreference>[0]) {
-    setError(null);
+    pushFailure.clear();
+    if (change.enabled) {
+      if (preference.permission === "denied") showPermissionSheet("notifications");
+      else awaitingPermission.current = preference.permission !== "granted";
+    }
     if (change.enabled !== undefined) {
       mobileAnalytics.track("notification_settings_action", {
         action: change.enabled ? "enabled" : "disabled",
@@ -64,15 +77,15 @@ export function NotificationsSettingsScreen() {
         enabled: change.threadReplies,
       });
     }
-    void savePushNotificationPreference(change).catch(() => {
-      setError(t("mobile.settings.saveFailed"));
-      void haptics.notification("error");
+    void savePushNotificationPreference(change).catch((cause: unknown) => {
+      awaitingPermission.current = false;
+      pushFailure.fail(cause);
     });
   }
 
   function saveLiveActivities(enabled: boolean) {
-    setLiveActivitiesError(null);
-    void saveLiveActivitiesPreference(enabled).catch(() => setLiveActivitiesError(t("mobile.settings.saveFailed")));
+    liveActivitiesFailure.clear();
+    void saveLiveActivitiesPreference(enabled).catch(liveActivitiesFailure.fail);
   }
 
   if (serverId && agentId && canSetNotificationRules(serverId))
@@ -97,11 +110,11 @@ export function NotificationsSettingsScreen() {
       )}
       <SettingsSection
         title={t("mobile.settings.notifications.thisPhone")}
+        failure={pushFailure.failure}
         footer={
-          error ??
-          (denied
+          denied
             ? t(isAndroid ? "mobile.settings.notifications.deniedAndroid" : "mobile.settings.notifications.denied")
-            : undefined)
+            : undefined
         }
       >
         <SettingsRow>
@@ -159,10 +172,8 @@ export function NotificationsSettingsScreen() {
       {isAndroid && !agentLiveActivity() ? null : (
         <SettingsSection
           title={t(isAndroid ? "mobile.settings.liveUpdates.title" : "mobile.settings.liveActivities.title")}
-          footer={
-            liveActivitiesError ??
-            t(isAndroid ? "mobile.settings.liveUpdates.footer" : "mobile.settings.liveActivities.footer")
-          }
+          failure={liveActivitiesFailure.failure}
+          footer={t(isAndroid ? "mobile.settings.liveUpdates.footer" : "mobile.settings.liveActivities.footer")}
         >
           <SettingsRow>
             <SettingsSwitch
@@ -176,7 +187,7 @@ export function NotificationsSettingsScreen() {
               }}
             />
           </SettingsRow>
-          {liveActivitiesError ? (
+          {liveActivitiesFailure.failure ? (
             <SettingsRow
               disabled={liveActivities.saving}
               disclosure={false}

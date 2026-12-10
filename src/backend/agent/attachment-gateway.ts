@@ -254,7 +254,10 @@ export class AttachmentGateway {
             return yield* attachmentFailure(error);
           }
           try {
-            this.#hooks.emit({ type: "conversation", snapshot: structuredClone(snapshot) });
+            this.#hooks.emit({
+              type: "conversation",
+              snapshot: structuredClone(this.#conversation.publishedWindow(snapshot)),
+            });
           } catch (error) {
             try {
               this.#hooks.emitError("conversation_publication_failed", error, senderAgentId);

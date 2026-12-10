@@ -539,6 +539,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "我与 OpenBot 的过去六个月",
   "settings.profile.activity.title": "这台电脑上的活动",
+  "settings.profile.activity.serverTitle": "{server} 上的活动",
   "settings.profile.activity.activeDays": { other: "过去一年有 {count} 个活跃日" },
   "settings.profile.activity.empty": "暂无活动",
   "settings.profile.activity.loading": "正在加载活动…",
@@ -567,6 +568,43 @@ export const messages = {
   "settings.profile.account.title": "账号",
   "settings.profile.email.title": "邮箱",
   "settings.profile.email.description": "用于登录 OpenBot。",
+  "settings.profile.deletion.title": "删除账号",
+  "settings.profile.deletion.description": "你确认后，OpenBot 会在 {days} 天后删除你的账号。在此之前，你可以取消。",
+  "settings.profile.deletion.paidPlans": {
+    other: "你正在为 {count} 个套餐付费。请在“账单”中取消，并等待已付费期限结束。",
+  },
+  "settings.profile.deletion.sharedServers": {
+    other: "你拥有 {count} 台其他人正在使用的服务器。请移除其他人，或将服务器转让给新的所有者。",
+  },
+  "settings.profile.deletion.openBilling": "打开账单",
+  "settings.profile.deletion.action": "删除账号",
+  "settings.profile.deletion.scheduledTitle": "已安排删除",
+  "settings.profile.deletion.daysLeft": { other: "{count} 天后" },
+  "settings.profile.deletion.scheduledDescription": "OpenBot 将于 {date} 删除你的账号。",
+  "settings.profile.deletion.scheduledBlocked":
+    "如果到那一天你仍在为套餐付费，或仍拥有其他人正在使用的服务器，OpenBot 会取消删除。",
+  "settings.profile.deletion.cancel": "取消删除",
+  "settings.profile.deletion.cancelled": "已取消删除账号。你的账号会保留。",
+  "settings.profile.deletion.loadFailed": "无法加载账号删除状态。",
+  "settings.profile.deletion.scheduleFailed": "无法安排删除账号，请重试。",
+  "settings.profile.deletion.scheduleBlocked": "现在无法删除该账号。你正在为套餐付费，或拥有其他人正在使用的服务器。",
+  "settings.profile.deletion.cancelFailed": "无法取消删除账号，请重试。",
+  "settings.profile.deletion.dialog.title": "删除你的账号？",
+  "settings.profile.deletion.dialog.description":
+    "你确认后，OpenBot 会在 {days} 天后删除你的账号。在此之前，你可以取消。",
+  "settings.profile.deletion.dialog.timeline": "会发生什么",
+  "settings.profile.deletion.dialog.today": "今天",
+  "settings.profile.deletion.dialog.todayDetail": "删除已安排。你会保持登录，并可以在“设置”中取消。",
+  "settings.profile.deletion.dialog.endDetail": "OpenBot 删除该账号。此日期之后无法恢复。",
+  "settings.profile.deletion.dialog.deleted": "将删除",
+  "settings.profile.deletion.dialog.deletedProfile": "你的个人资料、名称和头像",
+  "settings.profile.deletion.dialog.deletedSessions": "你在所有电脑和手机上的登录",
+  "settings.profile.deletion.dialog.deletedServers": "你的服务器与 OpenBot 的连接、你的成员身份和你未处理的邀请",
+  "settings.profile.deletion.dialog.kept": "将保留",
+  "settings.profile.deletion.dialog.keptLocal": "你的电脑和服务器上的助手、对话和文件。它们从未离开过这些设备。",
+  "settings.profile.deletion.dialog.keptInvoices": "发票，因为法律要求保留。",
+  "settings.profile.deletion.dialog.hold": "按住以删除账号",
+  "settings.profile.deletion.dialog.holdHint": "按住按钮 2 秒。",
   "settings.profile.sessions.title": "账号会话",
   "settings.profile.sessions.description":
     "会话会一直保持登录，直到你退出或断开它们。断开连接也会终止该账号当前的远程连接。",
@@ -621,9 +659,9 @@ export const messages = {
   "settings.updates.autoInstall.description":
     "助手空闲时，OpenBot 会重启并应用已下载的更新。你的服务器成员会短暂断开连接。",
   "settings.updates.idleRestart.title": "重启 OpenBot",
-  "settings.updates.idleRestart.relaunchDescription": "助手空闲时 OpenBot 会重启。新的自动化任务会等到那时再运行。",
+  "settings.updates.idleRestart.relaunchDescription": "助手空闲时 OpenBot 会重启。自动化任务在此之前会照常运行。",
   "settings.updates.idleRestart.updateDescription":
-    "助手空闲时 OpenBot 会安装 {target}。新的自动化任务会等到那时再运行。",
+    "助手空闲时 OpenBot 会安装 {target}。自动化任务在此之前会照常运行。",
   "settings.updates.idleRestart.relaunch": "空闲时重启",
   "settings.updates.idleRestart.update": "空闲时安装",
   "settings.updates.allowRemote.title": "允许服务器成员触发更新",
@@ -727,8 +765,8 @@ export const messages = {
   "settings.voice.language.section": "语言",
   "settings.voice.language.description": "你所说的语言。选择自动会从录音中识别。",
   "settings.voice.language.modelLanguages": "你说的语言。此模型只支持这些语言，不会自动识别语言。",
-  "settings.voice.language.modelDetects":
-    "Parakeet 会自动识别语言。若需指定语言，请使用 Whisper、Cohere 或 ElevenLabs。",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet 会自动识别语言。如果它写成了错误的语言，请在这里选择你的语言。听写随后会使用 Whisper large-v3 turbo（{size}），文字只在你停止后显示。",
   "settings.voice.language.englishOnly": "Bark 只能识别英语。要指定语言，请使用 Whisper、Cohere 或 ElevenLabs。",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
     "Parakeet Unified 只能识别英语。要指定语言，请使用 Whisper、Cohere 或 ElevenLabs。",
@@ -764,6 +802,7 @@ export const messages = {
     "与任何智能体的语音对话都会通过服务器的 Codex 登录使用 OpenAI 实时语音。你的语音、你的请求和智能体的回复会发送给 OpenAI。",
   "settings.voice.speech.speed.title": "语速",
   "settings.voice.speech.voice.title": "声音",
+  "settings.voice.speech.voice.description": "从下一次语音对话开始生效。有自己声音的智能体保留其声音。",
   "settings.voice.speech.voice.female": "女声 {number}",
   "settings.voice.speech.voice.male": "男声 {number}",
   "settings.voice.speech.voice.listen": "试听",
@@ -957,6 +996,8 @@ export const messages = {
   "settings.transfer.copy.new": "新",
   "settings.transfer.copy.notCopied":
     "助手所在的频道、自动化任务流程、工作流和共享文件夹也会被复制。API 密钥、登录、连接器和聊天记录不会被复制。请在另一台服务器上重新设置。",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "助手所在的频道、自动化任务流程和工作流也会被复制。API 密钥、登录、连接器和聊天记录不会被复制。请在另一台服务器上重新设置。",
   "settings.transfer.copy.submit": { one: "复制 {count} 个助手", other: "复制 {count} 个助手" },
   "settings.transfer.copy.duplicatesTitle": "复制重复的助手？",
   "settings.transfer.copy.duplicatesDescription":

@@ -31,6 +31,7 @@ export default function AgentInfoLayout() {
       <Stack.Screen name="folders" options={{ title: t("mobile.agent.folders.title") }} />
       <Stack.Screen name="folder-browser" options={{ title: t("mobile.agent.folders.browseTitle") }} />
       <Stack.Screen name="advanced" options={{ title: t("mobile.agent.advanced.title") }} />
+      <Stack.Screen name="voice" options={{ title: t("mobile.agent.voice.title") }} />
       <Stack.Screen name="browser-profile" options={{ title: t("mobile.agent.browserProfile.label") }} />
       <Stack.Screen name="browser-profiles" options={{ title: t("mobile.server.route.browserProfiles") }} />
       <Stack.Screen name="browser-profile-edit" options={{ title: t("mobile.server.route.browserProfiles") }} />

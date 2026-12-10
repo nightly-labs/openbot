@@ -45,6 +45,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "진단 정보 복사",
   "provider.action.cancelRestart": "다시 시작 취소",
   "provider.restartPending": "현재 작업이 끝나면 다시 시작돼요",
+  "provider.endpointWait.title": "엔드포인트 변경 대기 중",
+  "provider.endpointWait.agents":
+    "{name}은(는) {agents}의 백그라운드 작업이 멈추면 엔드포인트 변경 사항을 읽어요. 작업이 조용해진 뒤 최대 30분이 걸려요.",
+  "provider.endpointWait.background":
+    "{name}은(는) 에이전트의 백그라운드 작업이 멈추면 엔드포인트 변경 사항을 읽어요. 작업이 조용해진 뒤 최대 30분이 걸려요.",
+  "provider.endpointWait.restart": "다시 시작하면 지금 읽고 그 작업을 멈춰요.",
+  "provider.picker.customPendingBackground":
+    "엔드포인트의 모델을 아직 불러오지 않았어요. 제공자는 에이전트의 백그라운드 작업이 멈추면 모델을 읽어요. 어떤 에이전트인지는 서버 설정 > 제공자에서 볼 수 있어요.",
   "provider.action.install": "설치",
   "provider.action.signIn": "로그인",
   "provider.action.apiKey": "API 키",
@@ -189,6 +197,18 @@ export const messages = {
   "provider.claudeKey.description":
     "호스트에 Anthropic API 키를 저장하세요. Anthropic이 각 요청을 Claude 플랜이 아닌 키의 API 크레딧으로 청구해요. 에이전트에서 사용하려면 에이전트의 모델 메뉴에서 'API 키' 계정을 선택하세요. Claude에 로그인하지 않은 경우 모든 에이전트가 키를 사용해요.",
   "provider.claudeKey.label": "Anthropic API 키",
+  "provider.codexAccountKey.description":
+    "Codex는 이 계정 전용으로 키를 이 컴퓨터에 저장해요. OpenAI는 각 요청을 ChatGPT 요금제가 아닌 키에 청구해요. 다른 계정은 바뀌지 않아요.",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex는 이 계정 전용으로 키를 호스트에 저장해요. OpenAI는 각 요청을 ChatGPT 요금제가 아닌 키에 청구해요. 다른 계정은 바뀌지 않아요.",
+  "provider.claudeAccountKey.description":
+    "Claude는 이 계정 전용으로 키를 이 컴퓨터에 저장해요. Anthropic는 각 요청을 Claude 요금제가 아닌 키에 청구해요. 다른 계정은 바뀌지 않아요.",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude는 이 계정 전용으로 키를 호스트에 저장해요. Anthropic는 각 요청을 Claude 요금제가 아닌 키에 청구해요. 다른 계정은 바뀌지 않아요.",
+  "provider.geminiAccountKey.description":
+    "Gemini는 이 계정 전용으로 키를 이 컴퓨터에 저장해요. Google는 각 요청을 Google AI 요금제가 아닌 키에 청구해요. 다른 계정은 바뀌지 않아요.",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini는 이 계정 전용으로 키를 호스트에 저장해요. Google는 각 요청을 Google AI 요금제가 아닌 키에 청구해요. 다른 계정은 바뀌지 않아요.",
   "provider.cursorKey.title": "Cursor API 키",
   "provider.cursorKey.description":
     "두 번째부터의 Cursor 계정은 API 키를 사용해요. Cursor 대시보드의 Integrations에서 키를 만들어 여기에 붙여넣으세요. 키는 이 컴퓨터에 저장돼요.",
@@ -229,8 +249,10 @@ export const messages = {
   "provider.account.add": "계정 추가",
   "provider.account.addLabel": "{name} 계정 추가",
   "provider.account.addWithCode": "코드로 계정 추가",
+  "provider.account.addWithKey": "API 키로 계정 추가",
   "provider.account.count": { other: "계정 {count}개" },
   "provider.account.numbered": "계정 {number}",
+  "provider.account.apiKeyNumbered": "API 키 {number}",
   "provider.account.apiKey": "API 키",
   "provider.account.listLabel": "{name} 계정",
   "provider.account.usedBy": "{agents}이(가) 사용 중",
@@ -345,7 +367,10 @@ export const messages = {
   "provider.settings.compactWindow": "채팅 압축 크기",
   "provider.settings.compactWindowDescription":
     "채팅이 이 크기에 도달하면 Claude Code가 이전 턴을 요약해요. 낮으면 턴이 빠르고 저렴해요. 높으면 더 많은 세부 정보가 남아요. 창이 더 작은 모델은 자체 한도에서 압축해요.",
+  "provider.settings.compactWindowOpenBotDescription":
+    "채팅이 이 크기에 도달하면 OpenBot가 이전 턴을 요약해요. 낮으면 턴이 빠르고 저렴해요. 높으면 더 많은 세부 정보가 남아요. 창이 더 작은 모델은 자체 한도에서 압축해요.",
   "provider.settings.compactWindowDefault": "Claude Code 기본값",
+  "provider.settings.compactWindowModelLimit": "모델 한도",
   "provider.settings.compactWindowTokens": "토큰 {size}",
   "provider.settings.compactWindowLoadFailed": "이 서버의 압축 크기를 불러올 수 없었어요.",
   "provider.settings.environment": "환경",

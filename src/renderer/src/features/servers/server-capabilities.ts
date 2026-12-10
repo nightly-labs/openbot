@@ -54,6 +54,7 @@ export function serverSupportsCapability(
       capability === "vault-v1" ||
       capability === "crm-v1" ||
       capability === "email-v1" ||
+      capability === "email-multi-account-v1" ||
       capability === "email-templates-v1" ||
       capability === "email-domain-rules-v1" ||
       capability === "email-suggest-v1" ||
@@ -122,10 +123,12 @@ export function serverSupportsCapability(
       capability === "mistral-code-sign-in-v1" ||
       capability === "antigravity-code-sign-in-v1" ||
       capability === "host-personality-v1" ||
+      capability === "host-shared-instructions-v1" ||
       capability === "agent-access-v1" ||
       capability === "sidebar-folders-v1" ||
       capability === "library-folders-v1" ||
       capability === "server-audit-v1" ||
+      capability === "server-recap-v1" ||
       capability === "discord-access-v1" ||
       capability === "whatsapp-working-message-v1" ||
       capability === "whatsapp-status-reactions-v1" ||
@@ -133,6 +136,7 @@ export function serverSupportsCapability(
       capability === "context-reset-v1" ||
       capability === "routine-recovery-v1" ||
       capability === "routine-run-place-v1" ||
+      capability === "routine-check-scripts-v1" ||
       capability === "webhook-tests-v1" ||
       capability === "webhook-sender-secret-v1" ||
       capability === "agent-import-v1" ||
@@ -154,6 +158,7 @@ export function serverSupportsCapability(
       capability === "agent-notification-levels-v1" ||
       capability === "notification-rules-v1" ||
       capability === "sidebar-pins-v1" ||
+      capability === "sidebar-folder-pins-v1" ||
       capability === "agent-new-chat-v1" ||
       capability === "agent-folders-v1" ||
       capability === "agent-fast-mode-v1" ||
@@ -183,6 +188,7 @@ export function serverSupportsCapability(
       capability === "routine-run-command-v1" ||
       capability === "claude-user-setup-v1" ||
       capability === "claude-compact-window-v1" ||
+      capability === "context-compaction-sizes-v1" ||
       capability === "provider-environment-v1" ||
       capability === "agent-usage-limit-v1" ||
       capability === "hermes-import-v1" ||
@@ -191,7 +197,8 @@ export function serverSupportsCapability(
       capability === "workspace-directory-v1" ||
       capability === "agent-voices-v1" ||
       capability === "host-update-early-access-v1" ||
-      capability === "dashboard-v1") &&
+      capability === "dashboard-v1" ||
+      capability === "provider-accounts-events-v1") &&
     server?.kind === "remote"
   ) {
     return server.compatibility?.capabilities.includes(capability) === true;
@@ -213,6 +220,10 @@ export function serverSetsWebhookSenderSecret(server: ServerSummary | undefined)
 
 export function serverGivesWebhookSecretToAgent(server: ServerSummary | undefined): boolean {
   return serverCanAdminister(server, "webhook-agent-secret-v1");
+}
+
+export function serverSetsWebhookDomain(server: ServerSummary | undefined): boolean {
+  return serverCanAdminister(server, "webhook-domain-v1");
 }
 
 export function remoteMcpSignIn(server: ServerSummary | undefined): boolean {

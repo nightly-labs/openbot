@@ -5,6 +5,8 @@ export const messages = {
   "status.messaging.working": "Üzerinde çalışılıyor…",
   "status.messaging.queued": "Bekleniyor: önceki bir istek henüz bitmedi. Yanıt buraya gelecek.",
   "status.messaging.busy": "Çok fazla istek bekliyor. Daha sonra tekrar deneyin.",
+  "status.messaging.requestRefused":
+    "{name} kişisinden gelen bir mesaj aracıya ulaşmadı, çünkü çok fazla istek bekliyordu. Aracı boşaldığında tekrar gönderin.",
   "status.messaging.failed": "OpenBot bu isteği tamamlayamadı. Ayrıntılar OpenBot ana makinesinde mevcuttur.",
   "status.messaging.noAnswer": "OpenBot yazılı bir yanıt olmadan tamamlandı.",
   "status.messaging.noAgent": "Henüz burada yanıt verebilecek bir ajan yok. OpenBot'ta Slack Düzenleyicisini ekleyin.",

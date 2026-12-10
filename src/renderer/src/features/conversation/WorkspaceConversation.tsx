@@ -175,6 +175,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     messagePins,
     loadOlderAgentMessages,
     loadLatestAgentMessages,
+    releaseOlderAgentMessages,
     readMissingSentMessages,
     searchAgentMessages,
     searchAgentThreadMessages,
@@ -603,6 +604,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
         activityDetail={activeAgent() ? turnProgress()[activeAgent()?.id ?? ""]?.detail : undefined}
         activityRunning={activeAgent() ? turnProgress()[activeAgent()?.id ?? ""]?.running : undefined}
         activityKind={activeAgent() ? turnProgress()[activeAgent()?.id ?? ""]?.activity : undefined}
+        activityRetry={activeAgent() ? turnProgress()[activeAgent()?.id ?? ""]?.retry : undefined}
         backgroundWorkSince={(taskId) => {
           const agentId = activeAgent()?.id;
           return agentId ? backgroundWork()[backgroundWorkKey(agentId, taskId)] : undefined;
@@ -637,10 +639,12 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
         }
         onDeleteMessage={deleteMessageAction()}
         canDeleteMessage={canDeleteAgentMessage}
+        retriesOnOtherModel={activeServer()?.kind !== "remote" || deletesAnyAgentMessage(activeAgent()?.id)}
         messagePins={messagePinsAction()}
         sendToChannel={sendToChannel()}
         onLoadOlder={() => void loadOlderAgentMessages()}
         onLoadLatest={() => (activeAgent() ? loadLatestAgentMessages(activeAgent()?.id ?? "") : Promise.resolve())}
+        onRestAtLatest={(stillAtLatest) => void releaseOlderAgentMessages(stillAtLatest)}
         onSentMessageMissing={readMissingSentMessages}
         onSearchMessages={(query) =>
           activeAgent()

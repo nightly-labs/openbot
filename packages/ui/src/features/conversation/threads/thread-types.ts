@@ -16,6 +16,7 @@ export interface ThreadItem {
   updatedAt: string;
   status: ThreadStatus;
   unread?: number | undefined;
+  naming?: boolean | undefined;
   stem?: ThreadStem | undefined;
 }
 

@@ -662,6 +662,10 @@
   unicode-bidi: plaintext;
 }
 
+.composer-editor-surface[dir="rtl"] {
+  unicode-bidi: isolate;
+}
+
 .composer-editor-surface[aria-disabled="true"] {
   pointer-events: none;
 }

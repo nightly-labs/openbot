@@ -237,6 +237,8 @@ export const messages = {
     "OpenCode Go 拒絕了該請求。新的 API 金鑰無法解決此問題。你的 OpenCode Go 方案可能未啟用，或者 OpenCode Go 可能遮蔽了你的網路：某些服務會遮蔽 VPN、代理或某些國家/地區。請在 OpenCode Console 中確認方案已啟用，或關閉 VPN，然後重試。你也可以選擇其他模型。",
   "error.provider.opencodeServiceFailure":
     "由於本機服務故障，OpenCode 無法完成本輪對話。請重試；若錯誤持續，請在設定中重新連線 OpenCode。",
+  "error.provider.opencodeStorageFailure":
+    "OpenCode 無法將本輪對話儲存到自己的儲存中，因此本輪已停止。請重新發送訊息。如果經常發生，請減少同時工作的 OpenCode 智慧體數量，並確認磁碟有可用空間。",
   "error.provider.opencodeEventTooLarge":
     "由於某個智慧體開啟了對 OpenCode 來說過大的檔案，OpenCode 已停止。這使所有 OpenCode 智慧體的工作同時停止。請重新發送訊息，並告訴智慧體不要開啟大於約 7 MB 的檔案。",
   "error.provider.opencodeStillStarting": "OpenCode 未能及時完成載入。OpenBot 會再試一次。",
@@ -252,6 +254,8 @@ export const messages = {
     "模型伺服器的記憶體不足以處理此聊天。請開始新的聊天，或以更小的上下文長度載入模型，並在 OpenBot 中該模型提供方的設定裡填寫相同的視窗。",
   "error.provider.opencodeContextTooSmall":
     "此聊天超出了模型的上下文視窗。請在 Ollama 或 LM Studio 中以更大的上下文長度載入模型，並在 OpenBot 中該模型提供方的設定裡填寫相同的視窗。或者選擇更大的模型。",
+  "error.provider.opencodeTokensPerMinuteTooSmall":
+    "模型供應商的方案每分鐘只接受 {limit} 個 token。此訊息需要 {requested} 個 token，因為它還包含智慧體的指令和工具。等待或縮短訊息都無法解決。請改用其他模型，或在供應商帳號中選擇更大的方案。",
   "error.provider.opencodeFreeLimit":
     "OpenCode 免費模型已達到使用上限。所有免費模型共用這一上限。要繼續，請在 OpenCode 設定中貼上 OpenCode Go 金鑰，或選擇其他供應商的模型。",
   "error.provider.opencodeProviderFailed":
@@ -300,6 +304,10 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} 結束本輪對話時沒有給出回答。請在頻道中點選「繼續」再次執行任務，或點選「重新分配」將它交給其他成員。",
   "error.provider.acpProcessStopped": "{provider} 在回答前停止了。請重新發送訊息。",
+  "error.provider.lowMemoryStopped":
+    "{provider} 在該伺服器記憶體不足時停止了。請減少同時工作的智慧體數量，然後重新發送訊息。",
+  "error.provider.lowMemoryStoppedHosted":
+    "{provider} 在該伺服器記憶體不足時停止了。請減少同時工作的智慧體數量，然後重新發送訊息。更大的方案可為伺服器提供更多記憶體。",
   "error.provider.chatgptPageFailed": "OpenBot 無法開啟 ChatGPT 連線頁面。",
   "error.provider.noneReady": "沒有可用的助手供應商。",
   "error.provider.claudeTurnActive": "請等待目前 Claude 對話結束，再重新整理其上下文。",
@@ -347,6 +355,7 @@ export const messages = {
   "error.provider.antigravityConnectionLost": "Gemini 與其代理的連線已斷開，已停止。請傳送一條訊息以繼續。",
   "error.provider.grokServiceFailure": "Grok 服務繁忙或出錯。請過幾分鐘再試，或選擇其他模型。",
   "error.provider.grokConnectionFailed": "Grok 無法連線到其服務。請檢查網路連線，然後重新發送訊息。",
+  "error.provider.grokRefused": "Grok 模型拒絕了此請求。請修改請求，或為此智慧體選擇其他模型，然後重試。\n{detail}",
   "error.provider.antigravityRemoteWindowsSignIn":
     "在 Windows 主機上，Gemini 會在主機本身開啟 Google 頁面。請在主機電腦上連線 Gemini。",
   "error.provider.cursorArchivePath": "Cursor 壓縮檔中包含異常檔案。",
@@ -358,6 +367,8 @@ export const messages = {
   "error.provider.cursorSignIn": "請使用 Cursor 登入，或設定 CURSOR_API_KEY 以使用 Cursor。",
   "error.provider.cursorSignInUnusable":
     "Cursor 無法使用你的登入資訊連線到其伺服器。請檢查網路連線，然後重新登入 Cursor。",
+  "error.provider.copilotAccountRefused":
+    "GitHub 不允許此帳戶使用 Copilot CLI。重新登入無法解決。請讓你的 GitHub 組織管理員開啟 Copilot CLI 策略，或檢查你的 Copilot 方案。",
   "error.provider.cursorNoModels":
     "Cursor 沒有傳送模型清單。請選擇「連線」，重新登入 Cursor。如果此訊息仍然存在，請確認你的 Cursor 方案包含模型。",
   "error.provider.geminiNoModels":
@@ -394,12 +405,18 @@ export const messages = {
     "Hermes 在開始前拒絕了這條訊息。請重新發送。如果 Hermes 拒絕每條訊息，請在執行此智慧體的電腦上重新啟動 OpenBot。",
   "error.provider.hermesConnectionLost":
     "Hermes 在處理這條訊息時連線斷開，因此不知道工作是否已完成。重新發送訊息前，請先檢查智慧體做了什麼。",
+  "error.provider.hermesModelSwitchFailed":
+    "Hermes 無法切換到該模型。請檢查訊息中的模型名稱和供應商名稱，或在模型選擇器中為此智慧體選擇一個模型。",
   "error.provider.copilotThinkingRejected":
     "GitHub Copilot 無法使用此模型：模型不接受其思考設定。請為此 Agent 選擇其他模型，然後重新發送訊息。",
   "error.provider.copilotAnswerIncomplete": "模型在完成回答前停止了。請重新發送訊息，或為此 Agent 選擇其他模型。",
   "error.provider.usageLimitReached": "該帳號已達到用量上限。",
   "error.provider.claudeContextFull":
     "此聊天對 Claude 來說已經太長。OpenBot 已帶著聊天記錄開啟新的 Claude Code 會話，請重試。",
+  "error.provider.codexContextFull":
+    "此聊天對 {provider} 來說已經太長。OpenBot 已使用最近的聊天記錄啟動新的 {provider} 會話。請重新發送你的訊息。如果此提示再次出現，請開啟智慧體設定並開始新聊天。",
+  "error.provider.codexContextRestarted":
+    "此聊天對 {provider} 來說已經太長。OpenBot 已使用最近的聊天記錄啟動新的 {provider} 會話，並重新發送了你的訊息。",
   "error.provider.claudeApiKeyNoCredit":
     "該 Anthropic API 金鑰沒有 API 額度。Claude 方案不支付使用 API 金鑰的請求。請在 Anthropic Console 中儲值，或在設定中登入 Claude，並在智慧體的模型選單中選擇 Claude 帳號。",
   "error.provider.claudeAccountNoCredit":
@@ -452,6 +469,8 @@ export const messages = {
     "Muse 無法啟動某個 MCP 伺服器，並在本次會話中停用了 MCP。OpenBot 已帶著聊天記錄開啟新的 Muse 會話，請重試。如果仍然報錯，請關閉 Computer Use，或對該助手關閉啟動失敗的 MCP 伺服器。",
   "error.provider.claudeSessionMissing":
     "Claude Code 找不到此聊天已儲存的會話。OpenBot 已帶著聊天記錄開啟新的 Claude Code 會話，請重試。",
+  "error.provider.claudeMcpHistoryRefused":
+    "模型無法讀取此聊天中較早的一次工具呼叫。OpenBot 已帶著聊天記錄開啟新的 Claude Code 會話，請重試。如果錯誤仍然出現，請選擇其他模型。",
   "error.provider.opencodeSessionMissing":
     "OpenCode 找不到此聊天已儲存的會話。OpenBot 已帶著聊天記錄開啟新的 OpenCode 會話，請重試。",
   "error.provider.sessionTurnLimit":

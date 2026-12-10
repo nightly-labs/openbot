@@ -71,6 +71,7 @@ import type {
   SetMessageReactionInput,
   SetNotificationDefaultsInput,
   SetNotificationExceptionInput,
+  SetSidebarPinsInput,
   SidebarLayoutAction,
   SidebarLayoutSnapshot,
   SidebarPin,
@@ -213,6 +214,10 @@ import {
   CONVERSATION_UNREAD_FROM_CAPABILITY,
   CONVERSATION_UNREAD_FROM_ROUTE,
 } from "@openbot/contracts/team-protocol/conversation-unread-from-v1";
+import {
+  CREDITS_HOLD_OWN_CAPABILITY,
+  CREDITS_HOLD_OWN_ROUTES,
+} from "@openbot/contracts/team-protocol/credits-hold-own-v1";
 import { TEAM_BROWSER_NAVIGATION_CAPABILITY, TEAM_WEB_CLIENT_PROTOCOL } from "@openbot/contracts/team-protocol/current";
 import { FOCUS_USE_ROUTES } from "@openbot/contracts/team-protocol/focus-use-v1";
 import {
@@ -263,6 +268,7 @@ import {
   SIDEBAR_FOLDERS_CAPABILITY,
   SIDEBAR_FOLDERS_ROUTES,
 } from "@openbot/contracts/team-protocol/sidebar-folders-v1";
+import { SIDEBAR_FOLDER_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import {
   decodeThreadMessageSearchResponse,
   THREAD_MESSAGE_SEARCH_CAPABILITY,
@@ -279,6 +285,7 @@ import {
 } from "@openbot/contracts/team-protocol/workspace-directory-v1";
 import { WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/workspace-only-process-limit-v1";
 import { runTeamEffect } from "@openbot/team-client";
+import type { AccountLiveHostList } from "@openbot/team-client/account-live";
 import { bytesToBase64 } from "@openbot/team-client/base64";
 import { createRemoteBrowserView, type RemoteBrowserView } from "@openbot/team-client/browser-view";
 import { type ClientSync, type ClientSyncOrder, createClientSync } from "@openbot/team-client/client-sync";
@@ -440,7 +447,7 @@ export interface WebWorkspaceRuntime {
   connect(host: RemoteTeamHost, options?: WebConnectOptions): Promise<string[]>;
   disconnect(): Promise<void>;
   listAgents(): Promise<ClientAgentSummary[]>;
-  conversation(agentId: string, before?: string): Promise<ConversationPage>;
+  conversation(agentId: string, before?: string, fromHost?: boolean): Promise<ConversationPage>;
   conversationAround?: (agentId: string, messageId: string, limit?: number) => Promise<ConversationPage>;
   markRead(agentId: string, throughMessageId: string | null): Promise<ConversationReadState>;
   markUnreadFrom(agentId: string, fromMessageId: string): Promise<ConversationReadState>;
@@ -502,8 +509,8 @@ export interface WebWorkspaceRuntime {
   listChatColors?: () => Promise<ChatColors>;
   sidebarPins?: {
     read: () => Promise<SidebarPinsSnapshot>;
-    set: (items: SidebarPin[]) => Promise<SidebarPinsSnapshot>;
-    seed: (items: SidebarPin[]) => Promise<SidebarPinsSnapshot>;
+    set: (pins: SetSidebarPinsInput) => Promise<SidebarPinsSnapshot>;
+    seed: (pins: SetSidebarPinsInput) => Promise<SidebarPinsSnapshot>;
   };
   listAgentNotificationLevels?: (hostId: string) => Promise<AgentNotificationLevelsSnapshot>;
   setAgentNotificationLevel?: (input: SetAgentNotificationLevelInput) => Promise<AgentNotificationLevelsSnapshot>;
@@ -554,6 +561,7 @@ export interface WebRuntimeEvents {
   hostTaken?(hostId: string): void;
   hostNotice?(hostId: string, event: WebHostNotice, agents: ClientAgentSummary[]): void;
   liveTicket?(sessionId: string, clientPublicKey: string): Promise<RemoteSessionTicket | null>;
+  liveHosts?(bookmark: string | null): Promise<AccountLiveHostList | null>;
 }
 
 export class WebHostIncompatibleError extends Error {
@@ -666,6 +674,7 @@ export function createWebWorkspaceRuntime(
     verifyHostKeySignature: verifyEd25519Base64Url,
     liveTicket: (sessionId, clientPublicKey) =>
       events.liveTicket?.(sessionId, clientPublicKey) ?? Promise.resolve(null),
+    liveHosts: (bookmark) => events.liveHosts?.(bookmark) ?? Promise.resolve(null),
     hostKeys: {
       get: async (id) => localStorage.getItem(`openbot.web.host-key:${accountId}:${id}`),
       set: async (id, key) => localStorage.setItem(`openbot.web.host-key:${accountId}:${id}`, key),
@@ -1607,8 +1616,8 @@ export function createWebWorkspaceRuntime(
     async listAgents() {
       return syncedRead((state) => state.agents()) ?? readAgents();
     },
-    async conversation(id, before) {
-      const synced = before ? null : await syncedRead((state) => state.conversationPage(id));
+    async conversation(id, before, fromHost) {
+      const synced = before || fromHost ? null : await syncedRead((state) => state.conversationPage(id));
       if (synced) return synced;
       if (!capabilities.includes("conversation-pagination")) {
         return decodeWebConversationSnapshot(await request("GET", TEAM_API_ROUTES.agent.conversation(id)));
@@ -1710,10 +1719,13 @@ export function createWebWorkspaceRuntime(
         throw new Error(currentText().t("error.team.mediaApprovalChoiceUnsupported"));
       await request("POST", MEDIA_APPROVAL_CHOICE_ROUTES.respond, { ...input, choice: { ...input.choice } });
     },
-    async respondToCreditsHold(input) {
-      if (!capabilities.includes(MEDIA_APPROVAL_CHOICE_CAPABILITY))
+    async respondToCreditsHold({ action, ...read }) {
+      const own = action === "own";
+      if (!capabilities.includes(own ? CREDITS_HOLD_OWN_CAPABILITY : MEDIA_APPROVAL_CHOICE_CAPABILITY))
         throw new Error(currentText().t("error.team.mediaApprovalChoiceUnsupported"));
-      return decodeCreditsHoldResponse(await request("POST", MEDIA_APPROVAL_CHOICE_ROUTES.hold, { ...input }));
+      const body = own ? read : { ...read, action };
+      const route = own ? CREDITS_HOLD_OWN_ROUTES.use : MEDIA_APPROVAL_CHOICE_ROUTES.hold;
+      return decodeCreditsHoldResponse(await request("POST", route, body));
     },
     async setCreditsAskMuted(input) {
       if (!capabilities.includes(MEDIA_APPROVAL_CHOICE_CAPABILITY))
@@ -1919,8 +1931,18 @@ export function createWebWorkspaceRuntime(
       read: async () =>
         syncedRead((state) => state.sidebarPins()) ??
         runTeamEffect(readSidebarPins(teamApi).pipe(Effect.mapError((error) => error.cause))),
-      set: (items) => runTeamEffect(setSidebarPins(teamApi, items).pipe(Effect.mapError((error) => error.cause))),
-      seed: (items) => runTeamEffect(seedSidebarPins(teamApi, items).pipe(Effect.mapError((error) => error.cause))),
+      set: (pins) =>
+        runTeamEffect(
+          setSidebarPins(teamApi, pins.items, hostFolderPins(capabilities, pins)).pipe(
+            Effect.mapError((error) => error.cause),
+          ),
+        ),
+      seed: (pins) =>
+        runTeamEffect(
+          seedSidebarPins(teamApi, pins.items, hostFolderPins(capabilities, pins)).pipe(
+            Effect.mapError((error) => error.cause),
+          ),
+        ),
     },
     async listAgentNotificationLevels(hostId) {
       if (hostId !== lockedHostId) {
@@ -2136,6 +2158,7 @@ export function createWebWorkspaceRuntime(
         providerAccountId,
         backupModels: _backupModels,
         leaveUsageLimit: _leaveUsageLimit,
+        memorySource: _memorySource,
         avatarColor,
         chatColor,
         liveVoice,
@@ -2387,4 +2410,8 @@ function decodeWebConversationPage(value: unknown): ConversationPage {
       ...optionalHistoryExtent(value.pageInfo),
     },
   };
+}
+
+function hostFolderPins(capabilities: readonly string[], pins: SetSidebarPinsInput): SidebarPin[] | undefined {
+  return capabilities.includes(SIDEBAR_FOLDER_PINS_CAPABILITY) ? pins.folderItems : undefined;
 }

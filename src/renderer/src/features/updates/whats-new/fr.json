@@ -1,5 +1,128 @@
 [
   {
+    "version": "0.87.0",
+    "date": "2026-12-08",
+    "notices": [
+      "Mettez à jour le serveur que vous avez rejoint vers la version 0.87.0 pour utiliser les nouvelles fonctions du serveur."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Ajoutez Gmail, Google Drive, Docs, Sheets, Slides et Calendar depuis la Marketplace. Connectez-vous avec votre compte Google. Vous n’avez pas besoin de configurer Google Cloud.",
+          "Ouvrez Your Year with OpenBot depuis la carte de la barre latérale pour voir un court récapitulatif de votre année sur un serveur, et partagez-le sous forme d’image ou de vidéo.",
+          "Un nouveau fil reçoit désormais un titre court généré par le modèle de l’agent."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Les agents essaient désormais de résoudre eux-mêmes un CAPTCHA avant de vous demander de prendre la main dans le navigateur.",
+          "Les noms de fichiers longs sont désormais coupés au milieu, pour que vous puissiez toujours voir le type de fichier."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un message que vous envoyez à un agent Claude occupé ne le fait plus arrêter sa tâche.",
+          "La carte de question d’un agent ne se ferme plus toute seule après 10 minutes."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.86.1",
+    "date": "2026-12-08",
+    "notices": [
+      "Mettez à jour le serveur que vous avez rejoint vers la version 0.86.1 pour y connecter les agents WhatsApp."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Connectez jusqu’à 5 agents WhatsApp avec leurs clés API dans Marketplace › Apps › WhatsApp, et sélectionnez l’agent OpenBot qui répond à chacun."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Associer un numéro WhatsApp comme appareil est désormais l’ancienne méthode. Un numéro déjà associé continue de fonctionner."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un agent peut de nouveau vérifier le statut de ses coéquipiers quand un message en file d’attente est endommagé."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.86.0",
+    "date": "2026-12-07",
+    "notices": [
+      "Mettez à jour le serveur que vous avez rejoint vers la version 0.86.0 pour utiliser les nouvelles fonctions du serveur."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Ajoutez un compte Codex, Claude ou Gemini avec une clé API dans les Réglages.",
+          "Épinglez un agent ou un canal en haut de son dossier dans la barre latérale.",
+          "Une routine planifiée peut exécuter un script de vérification et ignorer l’appel au modèle lorsqu’il n’y a rien à faire."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Une routine qui devait s’exécuter pendant qu’OpenBot redémarrait pour une mise à jour s’exécute désormais après le redémarrage.",
+          "Le transfert de serveur conserve désormais les sous-dossiers et les canaux qu’ils contiennent."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.85.0",
+    "date": "2026-12-05",
+    "notices": [
+      "Mettez aussi à jour vers cette version chaque serveur que vous avez rejoint. La carte des demandes, la carte de nouvelle tentative pour un fournisseur Claude occupé, les vidéos plus rapides dans les discussions et de nombreuses corrections ci-dessous ne fonctionnent sur un serveur que si celui-ci a cette version."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Pendant qu’un fournisseur Claude est occupé, la discussion indique quand OpenBot réessaie. Quand OpenBot arrête de réessayer, une carte vous permet de relancer le même tour, ou de le relancer avec un autre modèle de l’agent.",
+          "Le menu de la zone de notification ou de la barre des menus affiche chaque agent qui utilise Computer Use, avec un élément qui l’arrête. Seul Computer Use s’arrête : l’agent, son tour et sa discussion restent.",
+          "La visionneuse d’images a un nouveau design. Balayez horizontalement sur le trackpad pour changer de photo, tirez vers le bas pour fermer la visionneuse, et double-cliquez sur une photo pour zoomer.",
+          "Le rapport d’utilisation affiche le taux de succès du cache de prompt, pour l’ensemble de l’utilisation et pour chaque modèle et agent.",
+          "Sous Windows, Réglages › Comportement de l’application contient un interrupteur « Utiliser la carte graphique ». Désactivez-le si l’îlot dynamique ou le dock des agents affiche des taches noires, puis redémarrez OpenBot."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Quand un agent pose une question, demande une approbation ou a besoin de vous dans son navigateur, la demande apparaît désormais dans une seule carte au-dessus de la zone de message. Appuyez sur 1–9 pour choisir une réponse et sur Enter pour envoyer.",
+          "Les agents cliquent, tapent et ouvrent les pages plus vite dans le navigateur OpenBot et dans votre Chrome. Quand un agent relit la même page, il n’obtient que les parties modifiées, et consomme donc moins de jetons.",
+          "Sur un serveur rejoint, une vidéo dans une discussion commence à se lire avant que le fichier complet ne soit téléchargé.",
+          "Chaque agent qui utilise Computer Use en même temps reçoit son propre contour de fenêtre et son propre curseur."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Quand le tour d’un agent échoue avant qu’il n’écrive une réponse, la discussion conserve désormais une ligne qui indique la raison.",
+          "Un serveur avec beaucoup d’agents ne cesse plus de répondre pendant quelques secondes quand il ouvre des discussions, envoie des mises à jour de discussion ou choisit le tour suivant. Une longue recherche de messages ne bloque plus l’application.",
+          "Un message que vous envoyez pendant qu’un agent traite une demande d’un autre agent attend désormais dans la file d’attente et reçoit sa propre réponse.",
+          "Un agent OpenCode, ou un autre agent qui passe par ACP, ne répète plus la même étape des centaines de fois. OpenBot arrête le tour après 8 étapes identiques.",
+          "Sur un serveur rejoint, les fichiers que vous joignez à un message restent joints quand le serveur redémarre.",
+          "Sous Windows, la souris ne saccade plus pendant qu’un agent utilise une app sur votre ordinateur.",
+          "Une longue réponse de Claude s’affiche désormais en une seule réponse complète. Avant, elle pouvait se couper en deux au milieu d’un mot.",
+          "Les commandes d’un agent ChatGPT (Codex) font de nouveau confiance aux certificats racines de votre ordinateur, par exemple derrière un réseau d’entreprise."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.84.0",
     "date": "2026-12-04",
     "notices": [

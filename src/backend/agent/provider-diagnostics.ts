@@ -142,6 +142,13 @@ export function isRustLogBelowErrorDiagnostic(message: string): boolean {
   return RUST_LOG_RECORD.test(message);
 }
 
+const NODE_PROCESS_WARNING_RECORD =
+  /^\(node:\d+\) (?:\[[\w-]+\] )?\w*Warning: |^\(Use `[^`\n]+ --trace-(?:warnings|deprecation) \.\.\.` to show where the warning was created\)$/u;
+
+export function isNodeProcessWarningDiagnostic(message: string): boolean {
+  return NODE_PROCESS_WARNING_RECORD.test(message);
+}
+
 const PI_WARNING_RECORD = /^Warning: /u;
 
 export function isPiWarningDiagnostic(message: string): boolean {
@@ -307,6 +314,14 @@ export function isRequestBodyLimitDiagnostic(message: string): boolean {
     ) ||
     (INPUT_TOKEN_CAP_ZH.test(message) && !TOKEN_QUOTA_ZH.test(message))
   );
+}
+
+const REQUEST_OVER_TOKENS_PER_MINUTE =
+  /\brequest too large\b[^\n]{0,300}?\btokens per minute\b[^\n]{0,20}?:\s*limit (\d+), requested (\d+)\b/iu;
+
+export function requestOverTokensPerMinute(message: string): { limit: string; requested: string } | null {
+  const [, limit, requested] = REQUEST_OVER_TOKENS_PER_MINUTE.exec(message) ?? [];
+  return limit && requested ? { limit, requested } : null;
 }
 
 export function isCodexAccountSettingsFailure(message: string): boolean {

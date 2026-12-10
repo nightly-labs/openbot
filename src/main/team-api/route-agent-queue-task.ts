@@ -8,6 +8,7 @@ import type { TeamApiAgentTasks } from "./dependencies";
 import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
 import { readJson, requireAgentLevel, requireListedAgent, stringField } from "./request-helpers";
+import { agentTaskWire } from "./route-agent-tasks";
 
 export async function routeAgentQueueTask(
   context: TeamApiRequestContext,
@@ -25,7 +26,8 @@ export async function routeAgentQueueTask(
   requireAgentLevel(context, agentId, "chat");
   const deliveryId = stringField(body, "deliveryId");
   try {
-    return json(200, await runCauseEffect(tasks.runQueuedMessageAsTask({ agentId, deliveryId })));
+    const task = await runCauseEffect(tasks.runQueuedMessageAsTask({ agentId, deliveryId }));
+    return json(200, agentTaskWire(task, capabilities));
   } catch (error) {
     if (error instanceof Error && REFUSALS().includes(error.message)) throw new HttpError(409, error.message);
     throw error;

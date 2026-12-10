@@ -31,5 +31,6 @@ export const messages = {
   "error.host.tenantsNotIdle": "兩小時內租戶未能保持空閒五分鐘。",
   "error.host.tenantShutdownTimeout": "租戶關閉超時，未開始替換應用。",
   "error.host.tenantHealthMissing": "重新啟動後租戶健康報告缺失或不健康。再次更新前請檢查租戶會話。",
+  "error.host.sharedInstructionsInvalid": "此文字無效或過長。",
   "error.host.personalityInvalid": "此回覆風格未知。",
 } as const satisfies PartialTranslation<typeof source>;

@@ -113,6 +113,10 @@ function elevenLabsFailure(code: ElevenLabsError["code"]): ReplyVoiceFailure {
 let nextReading = 0;
 let replaceActive: (() => void) | null = null;
 
+export function replyReadingActive(): boolean {
+  return replaceActive !== null;
+}
+
 export function readReply(markdown: string, handlers: ReplyHandlers, choice?: ReplyVoiceChoice): ReplyReading {
   const reading = streamReply(handlers, choice);
   reading.update(markdown, true);
