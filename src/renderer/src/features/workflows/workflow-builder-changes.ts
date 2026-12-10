@@ -6,7 +6,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { customStepName } from "@openbot/ui/features/workflows/workflow-board";
 
-export type BuilderChangeKind = "added" | "changed" | "removed" | "linked";
+type BuilderChangeKind = "added" | "changed" | "removed" | "linked";
 
 export interface BuilderChangeItem {
   id: string;

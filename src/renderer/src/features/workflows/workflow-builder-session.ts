@@ -56,7 +56,7 @@ export interface BuilderCard {
   undone: boolean;
 }
 
-export interface BuilderNote {
+interface BuilderNote {
   id: string;
   anchorId: string | null;
   model: string;
@@ -112,7 +112,7 @@ function stepName(node: WorkflowNode): string {
   return customStepName(node.fields[WORKFLOW_STEP_NAME_FIELD]) ?? currentText().t(KIND_LABEL[node.kind]);
 }
 
-export function builderStep(node: WorkflowNode): BuilderStep {
+function builderStep(node: WorkflowNode): BuilderStep {
   return { id: node.id, name: stepName(node), kind: node.kind };
 }
 

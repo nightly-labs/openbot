@@ -61,7 +61,7 @@ type BoundWorkflowsApi = {
   ) => ReturnType<WorkflowsApi[Name]>;
 } & { [Name in NoInputMethod]: () => ReturnType<WorkflowsApi[Name]> };
 
-export interface WorkflowBuilderPort {
+interface WorkflowBuilderPort {
   read(input: AgentTaskInput): Promise<ConversationSnapshot>;
   stop(input: AgentTaskInput): Promise<void>;
   onEvent(apply: (event: TaskEvent) => void, reload: () => void): () => void;

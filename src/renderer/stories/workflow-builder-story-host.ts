@@ -11,7 +11,7 @@ import type { WorkflowHost } from "../src/features/workflows/workflows-port";
 import type { StoryWorkflow } from "./workflow-story-data";
 import { storyWorkflowHost } from "./workflow-story-host";
 
-export interface StoryBuilderEdit {
+interface StoryBuilderEdit {
   after: number;
   node: string;
   fields: WorkflowFields;

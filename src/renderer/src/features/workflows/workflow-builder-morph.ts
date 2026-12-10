@@ -138,5 +138,3 @@ export function createPanelMorph(onGoal: () => void) {
     },
   };
 }
-
-export type PanelMorph = ReturnType<typeof createPanelMorph>;
