@@ -13,7 +13,7 @@ export type { HostGoogleAppsUsageCalls } from "./google-apps-usage-store";
 export interface ServerGoogleAppsOptions {
   calls?: HostGoogleAppsUsageCalls;
   balance?: () => number | null;
-  onBuy?: () => void;
+  onBuy?: (() => void) | undefined;
 }
 
 export function ServerGoogleAppsPanel(

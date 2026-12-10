@@ -63,7 +63,7 @@ export interface GoogleAppsUsageSectionProps {
   disabled?: boolean;
   now?: number;
   onRetry?: () => void;
-  onBuy?: () => void;
+  onBuy?: (() => void) | undefined;
   onSetLimit: (limitCredits: number | null) => void;
 }
 
@@ -264,7 +264,7 @@ function MonthBar(props: { plan: UsagePlan; disabled: boolean; onSetLimit: (limi
   );
 }
 
-function BalanceRow(props: { plan: UsagePlan; balance: number; onBuy?: () => void }) {
+function BalanceRow(props: { plan: UsagePlan; balance: number; onBuy?: (() => void) | undefined }) {
   const text = useUsageText();
   const low = () => props.plan.outOfCredits || props.plan.balanceShort;
   const description = () => {
