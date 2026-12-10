@@ -1,7 +1,7 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { BrowserElement, BrowserSnapshot, BrowserTarget } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
-import { Effect } from "effect";
+import { Effect, Fiber, Option } from "effect";
 import {
   assertBeforeDeadline,
   automationContextId,
@@ -33,6 +33,8 @@ const MAX_CANDIDATE_PEERS = 500;
 const MAX_SNAPSHOT_ELEMENT_VALUE = 2_000;
 const MAX_FRAME_DOCUMENTS = 12;
 const MAX_SERIALIZED_SNAPSHOT_BYTES = 128 * 1024;
+export const SNAPSHOT_ELEMENTS_INCOMPLETE_NOTE =
+  "The page is too large to list all of its elements in time, so this element list is incomplete. To use an element that is not in the list, use a css target, or read the part of the page that you need with evaluate.";
 type HiddenSubtreeRule = "strict" | "drawn" | "drawn-usable";
 
 const SVG_RESOURCE_TAGS = [
@@ -118,10 +120,31 @@ export const collectBoundedSnapshot = Effect.fn("Browser.collectBoundedSnapshot"
   revision: number,
   includeText: boolean,
   deadline?: number,
+  controlDeadline?: number,
 ) {
-  const strict = yield* collectSnapshotPass(send, captures, revision, includeText, false, deadline);
-  if (!includeText || strict.elements.length > 0 || strict.text) return { ...strict, fallback: false };
-  return { ...(yield* collectSnapshotPass(send, captures, revision, includeText, true, deadline)), fallback: true };
+  const strict = yield* collectSnapshotPass(send, captures, revision, includeText, false, deadline, controlDeadline);
+  if (!includeText || strict.controlsIncomplete || strict.elements.length > 0 || strict.text)
+    return { ...strict, fallback: false };
+  return {
+    ...(yield* collectSnapshotPass(send, captures, revision, includeText, true, deadline, controlDeadline)),
+    fallback: true,
+  };
+});
+
+const withinControlBudget = Effect.fn("Browser.withinControlBudget")(function* <A, E>(
+  collect: Effect.Effect<A, E>,
+  controlDeadline: number | undefined,
+) {
+  if (controlDeadline === undefined) return Option.some(yield* collect);
+  const remaining = controlDeadline - Date.now();
+  if (remaining <= 0) return Option.none<A>();
+  const collecting = yield* Effect.forkDetach(collect, { startImmediately: true });
+  const collected = yield* Fiber.join(collecting).pipe(
+    Effect.timeoutOption(remaining),
+    Effect.onInterrupt(() => Effect.sync(() => collecting.interruptUnsafe())),
+  );
+  if (Option.isNone(collected)) collecting.interruptUnsafe();
+  return collected;
 });
 
 const collectSnapshotPass = Effect.fn("Browser.collectSnapshotPass")(function* (
@@ -131,6 +154,7 @@ const collectSnapshotPass = Effect.fn("Browser.collectSnapshotPass")(function* (
   includeText: boolean,
   drawnOnly: boolean,
   deadline?: number,
+  controlDeadline?: number,
 ) {
   const targets = new Map<string, TargetRecord>();
   const elements: BrowserElement[] = [];
@@ -140,6 +164,7 @@ const collectSnapshotPass = Effect.fn("Browser.collectSnapshotPass")(function* (
   let hasFrame = captures.length > 1;
   let hasRoot = true;
   let truncated = false;
+  let controlsIncomplete = false;
   const documents: Array<{ capture: SnapshotTarget; contextId?: number }> = [];
   let frameBudget = MAX_FRAME_DOCUMENTS;
   for (const capture of captures) {
@@ -174,13 +199,19 @@ const collectSnapshotPass = Effect.fn("Browser.collectSnapshotPass")(function* (
     }
     const remainingElements = MAX_SNAPSHOT_ELEMENTS - elements.length;
     if (remainingElements <= 0) continue;
-    const candidates =
+    const collected = yield* withinControlBudget(
       (capture.sessionId || contextId !== undefined) && deadline === undefined
-        ? yield* collectActionableNodesEffect(send, capture, remainingElements, drawnOnly, undefined, contextId).pipe(
+        ? collectActionableNodesEffect(send, capture, remainingElements, drawnOnly, undefined, contextId).pipe(
             Effect.catch(() => Effect.succeed([])),
           )
-        : yield* collectActionableNodesEffect(send, capture, remainingElements, drawnOnly, deadline, contextId);
-    for (const candidate of candidates) {
+        : collectActionableNodesEffect(send, capture, remainingElements, drawnOnly, deadline, contextId),
+      controlDeadline,
+    );
+    if (Option.isNone(collected)) {
+      controlsIncomplete = true;
+      break;
+    }
+    for (const candidate of collected.value) {
       const properties = Array.isArray(candidate.ax.properties) ? candidate.ax.properties.filter(isRecord) : [];
       const states = properties
         .filter((property) =>
@@ -220,7 +251,9 @@ const collectSnapshotPass = Effect.fn("Browser.collectSnapshotPass")(function* (
     targets,
     elements,
     text: text.slice(0, MAX_SNAPSHOT_TEXT),
-    truncated: truncated || text.length > MAX_SNAPSHOT_TEXT || elements.length >= MAX_SNAPSHOT_ELEMENTS,
+    truncated:
+      truncated || controlsIncomplete || text.length > MAX_SNAPSHOT_TEXT || elements.length >= MAX_SNAPSHOT_ELEMENTS,
+    controlsIncomplete,
     hasVisualSurface,
     hasFrame,
     hasRoot,
