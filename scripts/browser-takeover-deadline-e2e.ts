@@ -1156,7 +1156,11 @@ try {
       assert.match(otherSite.vaultSkipped ?? "", /^OpenBot did not fill saved login openbot:hkid: /);
       assert.match(otherSite.vaultSkipped ?? "", /not available to this agent/);
       assert.match(otherSite.vaultSkipped ?? "", /the user can type the value in it or cancel it/);
-      assert.doesNotMatch(otherSite.vaultSkipped ?? "", /list_logins/, "the waiting note asks for a new call");
+      assert.doesNotMatch(
+        otherSite.vaultSkipped ?? "",
+        /list_logins/,
+        "the waiting note tells the agent to call list_logins",
+      );
       assert.match(otherSite.next ?? "", /Call submit_secret again now/);
       const card = skipRegistry.runtimeAttention().pendingBrowserTakeovers[0];
       assert(card?.secret, "the card for typing the value is not open");

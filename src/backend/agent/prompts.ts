@@ -1070,6 +1070,7 @@ export type SavedLoginSkip =
   | "unavailable"
   | "not-connected"
   | "field-kind"
+  | "code-field-kind"
   | "no-password"
   | "no-authenticator-key"
   | "unreadable";
@@ -1079,6 +1080,7 @@ const SAVED_LOGIN_SKIP_REASONS: Record<SavedLoginSkip, string> = {
     "it is not a saved login that this agent can use on this site. The website on the login can be a different site, or the login is not available to this agent",
   "not-connected": "no connected password manager or OpenBot Vault has saved logins that OpenBot can read now",
   "field-kind": "the field target is not a password field",
+  "code-field-kind": "the field targets are not code fields",
   "no-password": "the saved login has no password for this site",
   "no-authenticator-key": "the saved login has no authenticator key for this site",
   unreadable: "OpenBot could not read the password manager",

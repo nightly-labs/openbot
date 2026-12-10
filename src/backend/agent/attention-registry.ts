@@ -3190,7 +3190,7 @@ export class AttentionRegistry {
     const codeFields =
       'A code field has autocomplete="one-time-code", or is a text, tel, or number input with a word such as otp, totp, authentication code, or verification code in its id, name, aria-label, placeholder, title, or label, or a field named "code" or "passcode" whose form, or the nearest part of the page around it, shows text that names an authenticator app and no email or SMS. Its name and label have no backup, recovery, mail, phone, SMS, name, label, promo, coupon, voucher, discount, gift, invite, referral, zip, postal, country, card, CVC, CVV, or CSC word.';
     if (pending.secret.vaultFillable !== true) {
-      waitNote("field-kind");
+      waitNote(kind === "password" ? "field-kind" : "code-field-kind");
       return skip(
         "field-kind",
         withCode
@@ -3233,8 +3233,10 @@ export class AttentionRegistry {
     if (Result.isFailure(found)) {
       logger.warn("Unable to fill from the shared vault", { error: toLogValue(found.failure.cause) });
       pending.vaultSkipped = "OpenBot did not fill a saved login: the password manager could not be read.";
-      waitNote("unreadable");
-      if (Result.isSuccess(parsed)) pending.request.vaultSkip = "vault-unreadable";
+      if (Result.isSuccess(parsed)) {
+        waitNote("unreadable");
+        pending.request.vaultSkip = "vault-unreadable";
+      }
       return false;
     }
     const login = found.success;
@@ -3259,7 +3261,7 @@ export class AttentionRegistry {
       );
     }
     if (!login.secret) {
-      waitNote(kind === "password" ? "no-password" : "no-authenticator-key");
+      waitNote(login.listUnread ? "unreadable" : kind === "password" ? "no-password" : "no-authenticator-key");
       return skip(
         "no-secret",
         `saved login ${login.loginId} has no ${kind === "password" ? "password" : "authenticator key"} for this site.`,
