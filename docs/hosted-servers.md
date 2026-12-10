@@ -583,7 +583,9 @@ the same `HostedUpdateAdapter` with folders that the host mounts in `/var/lib/op
 when apt has a candidate for it (#28344). Without this, a server whose root user removed `xvfb`
 stopped with status 127 at each start, and only a newer release installed it again. When no package
 is missing, or apt has no candidate for a missing one, `trigger` does no apt work. It does not
-install `optional-packages.txt`. A failed install logs a line and the start continues. Because
+install `optional-packages.txt`. A failed install logs a line and the start continues. It also
+writes `/run/openbot-package-repair.failed`, and `trigger` does not try again for 60 minutes, so a
+package that apt cannot install does not run apt at each restart. A reboot tries again. Because
 `apt-get update` and the install can take minutes, `openbot.service` has `TimeoutStartSec=15min`.
 
 The Linux build contains `scripts/hosting/` (without the TypeScript files) in `resources/hosting`.
