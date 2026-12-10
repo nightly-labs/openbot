@@ -107,26 +107,12 @@ try {
   await prompts(first, threadA, smallerLater);
   check("a smaller prompt after a larger one", sessionA, smallerLater, records(sessionA));
 
-  const sessionB = "devin-session-open-during-upgrade";
-  reader
-    .prepare("INSERT INTO agent_usage_checkpoints VALUES (?, ?, ?)")
-    .run(
-      AGENT_ID,
-      `${sessionB}:grok`,
-      JSON.stringify({ uncachedInput: 5_000, cachedInput: 9_000, cacheCreation: 0, output: 900, reportedCost: null }),
-    );
-  const afterUpgrade: Prompt[] = [{ input: 400, cached: 300, output: 20 }];
-  const threadB = await startThread(first, { cwd: root, model: MODEL });
-  threads.set(threadB, sessionB);
-  await prompts(first, threadB, afterUpgrade);
-  check("a session with an old session checkpoint", sessionB, afterUpgrade, records(sessionB));
-
   await stopClients([first]);
   const second = await open("second");
   const afterRestart: Prompt[] = [{ input: 300, cached: 200, output: 10 }];
-  const threadC = await startThread(second, { cwd: root, model: MODEL });
-  threads.set(threadC, sessionA);
-  await prompts(second, threadC, afterRestart);
+  const threadB = await startThread(second, { cwd: root, model: MODEL });
+  threads.set(threadB, sessionA);
+  await prompts(second, threadB, afterRestart);
   check("a new prompt after a restart", sessionA, [...smallerLater, ...afterRestart], records(sessionA));
 
   report.passed = true;

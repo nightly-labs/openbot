@@ -167,10 +167,8 @@ export function collectProviderUsage(
       provider: session.provider,
       model,
       counterId: `${session.id}:devin:${getString(params, "promptId") ?? turnId}`,
-      costCounterId: `${session.id}:grok`,
       baseline: false,
       tokens: acpTokens(value),
-      reportedCost: null,
     });
     return;
   }
