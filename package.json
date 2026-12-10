@@ -877,6 +877,7 @@
     "expo-router@58.0.31": "patches/expo-router@58.0.31.patch",
     "expo-speech-recognition@58.0.1": "patches/expo-speech-recognition@58.0.1.patch",
     "expo-network@58.0.5": "patches/expo-network@58.0.5.patch",
+    "@legendapp/list@3.7.2": "patches/@legendapp%2Flist@3.7.2.patch",
     "@norbert_bodziony/bloub@0.7.0": "patches/@norbert_bodziony%2Fbloub@0.7.0.patch"
   },
   "trustedDependencies": [

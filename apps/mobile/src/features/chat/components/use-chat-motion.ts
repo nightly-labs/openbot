@@ -137,6 +137,8 @@ export function useChatMotion(
   const lastRequiredInputId = useRef(requiredInputId);
   const requiredInputFrame = useRef<number | null>(null);
   const sendScrollFrame = useRef<number | null>(null);
+  // Set by the message list while the activity row is drawn under the messages.
+  const activityShown = useRef(false);
   const arrivalFrame = useRef<number | null>(null);
   const arrivalScroll = useRef<Promise<void> | null>(null);
   const measurements = useRef({ viewport: 0, content: 0, composer: 0 });
@@ -273,7 +275,8 @@ export function useChatMotion(
       pending.current = null;
       setSendSettling(false);
       reveal();
-      const animated = !send.first && send.fromLatest && !reducedMotion;
+      // The new bubble lands above the activity row; an animated scroll lets the row drop and slide back.
+      const animated = !activityShown.current && !send.first && send.fromLatest && !reducedMotion;
       const landing = landingSend.current;
       const landed = () => {
         landedSend.current = landing;
@@ -468,6 +471,10 @@ export function useChatMotion(
     setPinnedToLatest(true);
     scrollToLatest();
   }, [scrollToLatest]);
+  const arrivalRoom = useCallback(() => {
+    const m = measurements.current;
+    return m.viewport - header - m.composer - Math.max(0, keyboardHeight.get() - keyboardOffset);
+  }, [header, keyboardHeight, keyboardOffset]);
   const followArrival = useCallback(
     (firstNewId: string, afterOwnMessage: boolean) => {
       if (arrivalFrame.current !== null) return;
@@ -513,6 +520,7 @@ export function useChatMotion(
   return useMemo(
     () => ({
       listRef,
+      activityShown,
       listPlaced,
       startsAtEnd: !holdOpening,
       atLatest,
@@ -549,6 +557,7 @@ export function useChatMotion(
       scrollToLatest,
       pinToLatest,
       followArrival,
+      arrivalRoom,
       openAt,
       returnToLatest,
       latestGeneration,
@@ -590,6 +599,7 @@ export function useChatMotion(
       scrollToLatest,
       pinToLatest,
       followArrival,
+      arrivalRoom,
       openAt,
       returnToLatest,
       latestGeneration,

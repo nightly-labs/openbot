@@ -1,0 +1,110 @@
+diff --git a/animated.d.ts b/animated.d.ts
+index c519061902a1fc47c7722a1ed2e6d9c3e971bfaa..81015284117ed4fe960b42a7b7ef6b24dc884f19 100644
+--- a/animated.d.ts
++++ b/animated.d.ts
+@@ -541,7 +541,7 @@ interface MaintainScrollAtEndOnOptions {
+     dataAppend?: boolean;
+     dataChange?: boolean;
+     footerLayout?: boolean;
+-    itemLayout?: boolean;
++    itemLayout?: boolean | ((info: { index: number; itemKey: string; size: number; previous: number; itemData: unknown }) => boolean);
+     layout?: boolean;
+ }
+ interface MaintainScrollAtEndOptions {
+diff --git a/react-native.d.ts b/react-native.d.ts
+index 983e937cf5c19134e949e0b2f609ba21541b77af..1885a9a64fe5318f53c2ba2c55ef4506163b674c 100644
+--- a/react-native.d.ts
++++ b/react-native.d.ts
+@@ -541,7 +541,7 @@ interface MaintainScrollAtEndOnOptions {
+     dataAppend?: boolean;
+     dataChange?: boolean;
+     footerLayout?: boolean;
+-    itemLayout?: boolean;
++    itemLayout?: boolean | ((info: { index: number; itemKey: string; size: number; previous: number; itemData: unknown }) => boolean);
+     layout?: boolean;
+ }
+ interface MaintainScrollAtEndOptions {
+diff --git a/react-native.js b/react-native.js
+index 4af685dfb961eb0c8a4bf1ae9132c9304cf4fa4d..5583c954ac700c99d12ee29014771ea33ed1f21a 100644
+--- a/react-native.js
++++ b/react-native.js
+@@ -5494,7 +5494,10 @@ function applyItemSize(ctx, itemKey, sizeObj, resolvedMeasurementItem) {
+   }
+   updateOtherAxisSizeIfNeeded(ctx, sizeObj, horizontal);
+   if (didContainersLayout || checkAllSizesKnown(state, state.startBuffered, state.endBuffered)) {
+-    const canMaintainScrollAtEnd = (diff !== 0 && prevSizeKnown !== size || didMeasurePendingEnd) && (!!(maintainScrollAtEnd == null ? void 0 : maintainScrollAtEnd.onItemLayout) || wasPendingEndMeasurement || !!state.pendingMaintainScrollAtEnd);
++    const itemLayoutGate = maintainScrollAtEnd == null ? void 0 : maintainScrollAtEnd.onItemLayout;
++    const itemLayoutAllowed = typeof itemLayoutGate !== "function" || index === void 0 || itemLayoutGate({ index, itemKey, size, previous: size - diff, itemData: data[index] }) !== false;
++    if (!itemLayoutAllowed) state.pendingMaintainScrollAtEnd = false;
++    const canMaintainScrollAtEnd = itemLayoutAllowed && (diff !== 0 && prevSizeKnown !== size || didMeasurePendingEnd) && (!!(maintainScrollAtEnd == null ? void 0 : maintainScrollAtEnd.onItemLayout) || wasPendingEndMeasurement || !!state.pendingMaintainScrollAtEnd);
+     return {
+       didChange: diff !== 0,
+       didMeasureUserScrollAnchorResetItem,
+diff --git a/react-native.mjs b/react-native.mjs
+index 9ebfddc183a9b202d35c990a387c9b628feeb185..cbe34562c7ad9bc987e142a8c431ec6d53b0716b 100644
+--- a/react-native.mjs
++++ b/react-native.mjs
+@@ -5473,7 +5473,10 @@ function applyItemSize(ctx, itemKey, sizeObj, resolvedMeasurementItem) {
+   }
+   updateOtherAxisSizeIfNeeded(ctx, sizeObj, horizontal);
+   if (didContainersLayout || checkAllSizesKnown(state, state.startBuffered, state.endBuffered)) {
+-    const canMaintainScrollAtEnd = (diff !== 0 && prevSizeKnown !== size || didMeasurePendingEnd) && (!!(maintainScrollAtEnd == null ? void 0 : maintainScrollAtEnd.onItemLayout) || wasPendingEndMeasurement || !!state.pendingMaintainScrollAtEnd);
++    const itemLayoutGate = maintainScrollAtEnd == null ? void 0 : maintainScrollAtEnd.onItemLayout;
++    const itemLayoutAllowed = typeof itemLayoutGate !== "function" || index === void 0 || itemLayoutGate({ index, itemKey, size, previous: size - diff, itemData: data[index] }) !== false;
++    if (!itemLayoutAllowed) state.pendingMaintainScrollAtEnd = false;
++    const canMaintainScrollAtEnd = itemLayoutAllowed && (diff !== 0 && prevSizeKnown !== size || didMeasurePendingEnd) && (!!(maintainScrollAtEnd == null ? void 0 : maintainScrollAtEnd.onItemLayout) || wasPendingEndMeasurement || !!state.pendingMaintainScrollAtEnd);
+     return {
+       didChange: diff !== 0,
+       didMeasureUserScrollAnchorResetItem,
+diff --git a/react-native.web.d.ts b/react-native.web.d.ts
+index 358fcd7faa598af8a4382719b7e7198b3ce04588..318c8137036c60f270b6cb08201fe91f50331966 100644
+--- a/react-native.web.d.ts
++++ b/react-native.web.d.ts
+@@ -568,7 +568,7 @@ interface MaintainScrollAtEndOnOptions {
+     dataAppend?: boolean;
+     dataChange?: boolean;
+     footerLayout?: boolean;
+-    itemLayout?: boolean;
++    itemLayout?: boolean | ((info: { index: number; itemKey: string; size: number; previous: number; itemData: unknown }) => boolean);
+     layout?: boolean;
+ }
+ interface MaintainScrollAtEndOptions {
+diff --git a/react.d.ts b/react.d.ts
+index 358fcd7faa598af8a4382719b7e7198b3ce04588..318c8137036c60f270b6cb08201fe91f50331966 100644
+--- a/react.d.ts
++++ b/react.d.ts
+@@ -568,7 +568,7 @@ interface MaintainScrollAtEndOnOptions {
+     dataAppend?: boolean;
+     dataChange?: boolean;
+     footerLayout?: boolean;
+-    itemLayout?: boolean;
++    itemLayout?: boolean | ((info: { index: number; itemKey: string; size: number; previous: number; itemData: unknown }) => boolean);
+     layout?: boolean;
+ }
+ interface MaintainScrollAtEndOptions {
+diff --git a/reanimated.d.ts b/reanimated.d.ts
+index 5b568f2d39783dd257e97e4727c45373cac41165..048089d621b10b66a3fdb8cbe618d31ecd4db4fd 100644
+--- a/reanimated.d.ts
++++ b/reanimated.d.ts
+@@ -542,7 +542,7 @@ interface MaintainScrollAtEndOnOptions {
+     dataAppend?: boolean;
+     dataChange?: boolean;
+     footerLayout?: boolean;
+-    itemLayout?: boolean;
++    itemLayout?: boolean | ((info: { index: number; itemKey: string; size: number; previous: number; itemData: unknown }) => boolean);
+     layout?: boolean;
+ }
+ interface MaintainScrollAtEndOptions {
+diff --git a/section-list.d.ts b/section-list.d.ts
+index 94edf333f0d0a140534421f3c72886eb8a48c130..9912025b4d0babac007d22ebed41443fdd9b145f 100644
+--- a/section-list.d.ts
++++ b/section-list.d.ts
+@@ -598,7 +598,7 @@ interface MaintainScrollAtEndOnOptions {
+     dataAppend?: boolean;
+     dataChange?: boolean;
+     footerLayout?: boolean;
+-    itemLayout?: boolean;
++    itemLayout?: boolean | ((info: { index: number; itemKey: string; size: number; previous: number; itemData: unknown }) => boolean);
+     layout?: boolean;
+ }
+ interface MaintainScrollAtEndOptions {

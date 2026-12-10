@@ -2348,6 +2348,10 @@ export const ChatMessageList = memo(function ChatMessageList({
     motion.sendSettling,
   );
   const activitySpace = useHeldActivitySpace(activityRows.length > 0, tailRow?.id ?? null);
+  const activityShown = motion.activityShown;
+  useLayoutEffect(() => {
+    activityShown.current = activityRows.length > 0;
+  });
 
   const historyVisible = motion.historyVisible;
   const startReached = useLatest(() => {
@@ -2400,15 +2404,44 @@ export const ChatMessageList = memo(function ChatMessageList({
     onScrollEndDrag,
   } = motion;
   const followArrival = motion.followArrival;
+  // While the activity row sits at the end, an arriving reply would push it behind the composer until a later
+  // scroll catches up, so the list itself holds the end in the same layout pass. A steer the user just sent
+  // keeps the animated follow, since the keyboard closes at the same moment and a jump to the end reads as a snap.
+  const endRow = rows.at(-1);
+  const tailIsUser = endRow?.kind === "message" && endRow.author === "user";
+  const holdsEnd = followsEnd || (activityRows.length > 0 && motion.atBottom && !tailIsUser);
   const lastRowId = useRef<string | null>(null);
   useLayoutEffect(() => {
     const previousId = lastRowId.current;
     lastRowId.current = rows.at(-1)?.id ?? null;
-    if (!previousId || !watchesArrivals || !historyVisible || followsEnd) return;
+    if (!previousId || !watchesArrivals || !historyVisible || holdsEnd) return;
     const previousIndex = rows.findLastIndex((row) => row.id === previousId);
     const firstNew = previousIndex >= 0 ? rows[previousIndex + 1] : undefined;
     if (firstNew) followArrival(firstNew.id, previousIndex === tailIndex);
-  }, [rows, tailIndex, watchesArrivals, historyVisible, followsEnd, followArrival]);
+  }, [rows, tailIndex, watchesArrivals, historyVisible, holdsEnd, followArrival]);
+  // A reply taller than the room above the composer should open at its first line, as an arrival does without the
+  // hold, so the list stops following that rows layout and scrolls to the reply's start instead.
+  const arrivalRoom = motion.arrivalRoom;
+  const releasedRowId = useRef<string | null>(null);
+  const followEnd = useMemo(
+    () => ({
+      ...FOLLOW_END,
+      on: {
+        ...FOLLOW_END.on,
+        itemLayout: ({ index, size }: { index: number; size: number }) => {
+          if (index !== listRows.length - 1 || size <= arrivalRoom()) return true;
+          const row = listRows[index];
+          if (row && releasedRowId.current !== row.id) {
+            releasedRowId.current = row.id;
+            const before = listRows[index - 1];
+            followArrival(row.id, before?.kind === "message" && before.author === "user");
+          }
+          return false;
+        },
+      },
+    }),
+    [listRows, arrivalRoom, followArrival],
+  );
   const list = useMemo(
     () => (
       <KeyboardAwareLegendList
@@ -2428,7 +2461,7 @@ export const ChatMessageList = memo(function ChatMessageList({
         initialScrollAtEnd={listStartsAtEnd}
         anchoredEndSpace={anchoredEndSpace}
         maintainVisibleContentPosition={KEEP_VISIBLE_POSITION}
-        maintainScrollAtEnd={followsEnd ? FOLLOW_END : false}
+        maintainScrollAtEnd={followsEnd ? FOLLOW_END : holdsEnd ? followEnd : false}
         sharedValues={sharedValues}
         contentInsetEndAdjustment={composerHeight}
         keyboardOffset={keyboardOffset}
@@ -2464,7 +2497,9 @@ export const ChatMessageList = memo(function ChatMessageList({
       drawDistance,
       listStartsAtEnd,
       anchoredEndSpace,
+      holdsEnd,
       followsEnd,
+      followEnd,
       sharedValues,
       composerHeight,
       keyboardOffset,
