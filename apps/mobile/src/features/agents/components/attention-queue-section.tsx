@@ -60,6 +60,7 @@ import {
   useAgentListUnreadCount,
   useAgentListUnreadThreadCount,
 } from "@/features/workspace/components/use-agent-activity";
+import { useAgentRecord } from "@/features/workspace/components/use-agent-record";
 import {
   type MobileAgent,
   useMobileWorkspaceActions,
@@ -610,7 +611,7 @@ function AgentGroup({ group, actions }: { group: AgentGroupEntries; actions: Que
 }
 
 function GroupHeader({
-  agent,
+  agent: listed,
   entries,
   activity,
   href,
@@ -620,6 +621,7 @@ function GroupHeader({
   activity: MobileAgentActivity | undefined;
   href: Href;
 }) {
+  const agent = useAgentRecord(listed);
   const { t } = useText();
   const [background] = useThemeColor(["background"]);
   const unreadCount = useAgentListUnreadCount(agent.id) + useAgentListUnreadThreadCount(agent.id);

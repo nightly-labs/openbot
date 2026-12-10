@@ -713,8 +713,11 @@ const MessageRow = memo(function MessageRow({
   const fileAttachments = agentMessage?.attachments;
   const fileTurnId = agentMessage?.turnId;
   const fileSpeakerId = agentMessage?.speaker?.id;
+  const bodyDirectory = useMemo(() => messageFileDirectory(fileBody), [fileBody]);
+  const directoryPath = bodyDirectory?.path;
+  const directoryKind = bodyDirectory?.kind;
   const openMessageFile = useMemo<OpenMessageFile>(() => {
-    const directory = messageFileDirectory(fileBody);
+    const directory = directoryPath && directoryKind ? { path: directoryPath, kind: directoryKind } : null;
     const turnAttachmentNamed = (name: string) =>
       fileTurnId ? onlyAttachmentNamed(turnAttachments(fileTurnId, fileSpeakerId), name) : undefined;
     const attachmentOf = (file: MessageFileTarget) => {
@@ -742,7 +745,17 @@ const MessageRow = memo(function MessageRow({
           );
       },
     };
-  }, [fileBody, fileAgentId, fileAttachments, fileTurnId, fileSpeakerId, turnAttachments, chatAttachments, openFile]);
+  }, [
+    directoryPath,
+    directoryKind,
+    fileAgentId,
+    fileAttachments,
+    fileTurnId,
+    fileSpeakerId,
+    turnAttachments,
+    chatAttachments,
+    openFile,
+  ]);
   const memberColor =
     message.kind === "message" && message.sender ? avatarHeadColor(message.sender.id, null) : undefined;
   const tone =
