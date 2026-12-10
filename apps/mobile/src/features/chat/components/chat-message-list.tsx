@@ -705,7 +705,11 @@ const MessageRow = memo(function MessageRow({
   const fileAgentId = message.kind !== "message" ? undefined : message.speaker ? speaker?.id : shared.fileAgentId;
   const fileBody = message.kind === "message" ? message.body : "";
   const finishedBody = message.kind !== "message" || !isStreamingReply(message);
-  const tableOutside = useMemo(() => chatMarkdownHasTable(fileBody, finishedBody), [fileBody, finishedBody]);
+  const looseTables = message.kind === "message" && message.author === "agent";
+  const tableOutside = useMemo(
+    () => chatMarkdownHasTable(fileBody, finishedBody, looseTables),
+    [fileBody, finishedBody, looseTables],
+  );
   const openFile = shared.openFile;
   const turnAttachments = shared.turnAttachments;
   const chatAttachments = shared.chatAttachments;
@@ -791,6 +795,7 @@ const MessageRow = memo(function MessageRow({
     animationEnabled: animate,
     align: message.kind === "message" && message.author === "user" ? ("end" as const) : ("start" as const),
     literalWordStars: message.kind === "message" && message.author === "user",
+    looseTables,
     remoteContent: shared.remoteContent,
   };
   const bubbleFor = useCallback(
