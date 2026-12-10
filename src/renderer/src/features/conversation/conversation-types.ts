@@ -222,6 +222,7 @@ export interface ConversationProps {
     | undefined;
   onLoadOlder?: (() => void) | undefined;
   onLoadLatest?: (() => Promise<void>) | undefined;
+  onRestAtLatest?: ((stillAtLatest: () => boolean) => void) | undefined;
   onSentMessageMissing?: ((agentId: string, messageIds: readonly string[]) => void) | undefined;
   onSearchMessages?: ((query: string) => Promise<{ messageIds: string[]; total: number }>) | undefined;
   onSearchThreads?: ((query: string) => Promise<ComposerThreadMessageMatch[]>) | undefined;
