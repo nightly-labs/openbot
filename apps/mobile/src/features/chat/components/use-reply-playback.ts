@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { perfMarks } from "@/features/screen-metrics/perf-marks";
 import { REPLY_CATCH_UP_STEP_MS, replyCatchUpStep } from "../model/reply-catch-up";
 import type { createReplyReveal } from "../model/reply-reveal";
 import { REPLY_FLUSH_AFTER_MS, replyFlushes, replyWordDelay } from "../model/reply-reveal";
@@ -113,5 +114,9 @@ export function useReplyPlayback(plan: ReturnType<typeof createReplyReveal>, pla
     timer = setTimeout(tick, 32);
     return () => clearTimeout(timer);
   }, [enabled, id, progress]);
-  return { tokens: enabled || held ? plan.at(visible) : plan.at(plan.words.length), playing: enabled };
+  const shownWords = enabled || held ? visible : plan.words.length;
+  useEffect(() => {
+    if (id) perfMarks.replyVisible(id, shownWords, plan.words.length);
+  }, [id, shownWords, plan.words.length]);
+  return { tokens: plan.at(shownWords), playing: enabled };
 }

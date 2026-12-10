@@ -48,6 +48,7 @@ import {
 } from "@openbot/team-client/routines-once";
 import type { SyncCollection } from "@openbot/team-client/sync-client";
 import { replaceEqualDeep } from "@tanstack/react-query";
+import { perfMarks } from "@/features/screen-metrics/perf-marks";
 import { answeredPromptResolution } from "../../chat/model/question-prompt";
 import { saveChannelImage, savedChannelImage } from "../../workspace/model/agent-avatar-cache";
 import { type ChannelLogs, createChannelLogs } from "../../workspace/sync/message-logs";
@@ -473,6 +474,7 @@ export class MobileChannelStore {
             const closed = current ? closedChannelTaskSequences(page.tasks, current.tasks, held) : [];
             if (closed.length) void this.readClosedTasks(serverId, entry, id, closed).catch(() => undefined);
             this.finishHistory(entry, id, true);
+            perfMarks.fresh("channel", id);
           };
           const results = await Promise.allSettled([
             ...(readList ? [list()] : []),

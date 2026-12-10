@@ -6,6 +6,7 @@ import {
 } from "@openbot/contracts/ipc";
 
 import { replaceEqualDeep } from "@tanstack/react-query";
+import { perfMarks } from "../../screen-metrics/perf-marks";
 
 type Delta = Extract<AgentEvent, { type: "conversation-delta" }>;
 export interface MobileConversation extends ConversationPage {
@@ -462,6 +463,7 @@ export class MobileConversationStore {
           this.#upToDate.add(agentId);
           this.#missedLatest.delete(agentId);
           this.#latestReads.set(agentId, serial);
+          perfMarks.fresh("agent", agentId);
           return page;
         })
         .catch((error: unknown) => {

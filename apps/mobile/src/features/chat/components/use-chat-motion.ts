@@ -13,6 +13,7 @@ import {
   withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import { perfMarks } from "@/features/screen-metrics/perf-marks";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { isAndroid } from "@/shared/lib/platform";
 import { chatContentIsVisible } from "../model/chat-layout";
@@ -233,6 +234,9 @@ export function useChatMotion(
     });
     return () => cancelAnimationFrame(frame);
   }, [listPlaced, ready, holdOpening, hasRows, reveal]);
+  useEffect(() => {
+    if (historyVisible && hasRows) perfMarks.historyShown();
+  }, [historyVisible, hasRows]);
   useEffect(() => {
     if (!sendSettling) return;
     const timer = setTimeout(() => setSendSettling(false), SEND_SETTLE_FALLBACK_MS);
