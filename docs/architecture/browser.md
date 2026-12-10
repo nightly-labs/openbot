@@ -890,7 +890,8 @@ For a page's own `alert` with no watch, the engine calls the reply callback of E
 | Turn ends | Handed off: the box stays for a person, and the agent can no longer answer it. |
 | Person answers first | `handle_dialog` fails with "This dialog is closed". |
 | Tab closed or browser destroyed | The engine detaches its debugger, so the tab queue drains. Then it cancels every box of the tab, a person's box too, also a box that shows after the close: Electron keeps a box open after its page closes. |
-| `prompt()` or `beforeunload` | Electron answers `prompt` with no box, and `will-prevent-unload` handles `beforeunload`. Not intercepted. |
+| `prompt()` | Electron has no prompt box: its own `prompt` throws "prompt() is not supported.". The tab preload replaces `prompt` in each same-origin frame, so the page gets `null` (Cancel), and writes a fixed console marker. The host turns the marker into an error note in the agent's action result: do not try again, and tell the user to do the step in their own browser. A person sees no box. |
+| `beforeunload` | `will-prevent-unload` handles it. Not intercepted. |
 
 The agent never gets a dialog id for a dialog that an `evaluate`, `wait_for`, or `fill_fields` call opens,
 or one in a cross-origin frame. A `confirm` there stays native. An `alert` there in an agent tab gets
