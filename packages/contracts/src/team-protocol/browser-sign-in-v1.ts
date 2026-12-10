@@ -101,6 +101,10 @@ export function decodeBrowserSignInImport(input: unknown): BrowserSignInImport {
 
 const COOKIE_DOMAIN = /^[a-z0-9_-]+(?:\.[a-z0-9_-]+)*$/u;
 
+export function isBrowserSignInCookieDomain(cookieDomain: string): boolean {
+  return COOKIE_DOMAIN.test(cookieDomain.replace(/^\./u, "").toLowerCase());
+}
+
 export function browserSignInCookieFitsHost(cookieDomain: string, host: string): boolean {
   const domain = cookieDomain.replace(/^\./u, "").toLowerCase();
   const page = host.toLowerCase();

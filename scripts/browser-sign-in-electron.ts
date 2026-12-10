@@ -319,6 +319,8 @@ async function main(): Promise<void> {
     assert.equal(siteCookies[0]?.domain, "manager.shop.localhost", "The sibling cookie got a domain.");
     recordCases("collect-host-scope-drops-sibling", "collect-site-scope-keeps-sibling-only");
     assert.deepEqual(await runCauseEffect(host.importSignIn(siteTab.id, siteCookies)), none);
+    const malformed = { ...foreign, name: "malformed", domain: "manager.shop.localhost/x" };
+    assert.deepEqual(await runCauseEffect(host.importSignIn(siteTab.id, [malformed], null, true)), none);
     const elsewhere = { ...foreign, name: "elsewhere", domain: "other.localhost" };
     assert.deepEqual(await runCauseEffect(host.importSignIn(siteTab.id, [elsewhere], null, true)), none);
     assert.deepEqual(await runCauseEffect(host.importSignIn(siteTab.id, siteCookies, null, true)), {
@@ -333,6 +335,7 @@ async function main(): Promise<void> {
     recordCases(
       "import-host-scope-refuses-sibling",
       "import-site-scope-refuses-other-site",
+      "import-site-scope-refuses-malformed-domain",
       "import-site-scope-sets-sibling",
     );
 
