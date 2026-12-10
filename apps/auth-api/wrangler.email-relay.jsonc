@@ -10,6 +10,6 @@
     "enabled": false
   },
   "placement": {
-    "host": "mail.privateemail.com:465"
+    "host": "smtp.resend.com:465"
   }
 }

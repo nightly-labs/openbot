@@ -297,7 +297,7 @@ stored home, so its clients go to the entry with it.
 
 ## Regional Signal machines
 
-Four Leaseweb VPS machines give hosts far from Helsinki a nearer Signal and TURN relay. Each is a
+Five Leaseweb VPS machines and one Hostinger VPS give hosts far from Helsinki a nearer Signal and TURN relay. Each is a
 home like `a` and `b`, but it never holds the entry while `a` or `b` answers.
 
 | Home | Machine | Address | Names | Place |
@@ -306,8 +306,10 @@ home like `a` and `b`, but it never holds the entry while `a` or `b` answers.
 | `au` | `openbot-signal-au` (Leaseweb VPS 12728295, SYD-12, same reference) | `23.106.243.56` | `signal-au`, `turn-au` | Sydney |
 | `sg` | `openbot-signal-sg` (Leaseweb VPS 12731038, `ap-southeast-1`, same reference) | `172.255.212.149` | `signal-sg`, `turn-sg` | Singapore |
 | `sfo` | `openbot-signal-us-2` (Leaseweb VPS 12737284, SFO-12) | `108.62.160.3` | `signal-sfo`, `turn-sfo` | San Jose |
+| `jp` | `openbot-signal-jp` (Leaseweb VPS 12737308, `ap-northeast-1`, Japan account) | `23.81.40.73` | `signal-jp`, `turn-jp` | Tokyo |
+| `br` | Hostinger VPS `srv2254010` (4 cores, 16 GB) | `189.12.113.37` | `signal-br`, `turn-br` | Campinas (São Paulo) |
 
-The AU plan has a 5 TB monthly traffic pack, and the US, SG and SFO plans have 30 TB. Only the outgoing
+The AU plan has a 5 TB monthly traffic pack, and the US, SG, SFO and JP plans have 30 TB. Only the outgoing
 traffic counts against it: Leaseweb bills a VPS on its outgoing traffic only, and calculates the
 surcharge at the end of each month
 ([Metering and Billing](https://kb.leaseweb.com/kb/network/network-metering-and-billing/)). The page
@@ -316,6 +318,7 @@ traffic goes out too, so it counts. To see the traffic, use `leaseweb-pool.ts tr
 each VPS this month, from the Leaseweb metrics, and the part of its pack that out used; see
 [hosted servers](hosted-servers.md#leaseweb-references)), or add up `network_out_bytes` of
 `signal_capacity` (ANALYTICS.md) by `turn_host`. On 2026-11-18 the two gave the same numbers for AU.
+The traffic limit of the Hostinger BR plan is not recorded; read it in the Hostinger panel.
 
 Setup of each machine (Ubuntu 26.04):
 
@@ -364,6 +367,14 @@ a listed home take their rendezvous home again at their next ticket, with the sa
 check. Use it after you add [workers](architecture/signal-capacity.md#workers) to a machine, so
 that the hosts of its main process spread over the workers. Set it back to `""` after the move. An
 unknown ID is ignored.
+
+Rebalance: `REMOTE_SIGNAL_REBALANCE_HOMES` (a comma list of home IDs, empty by default) changes the
+go-away drain of a listed home. When a host reports a listed home as `failedSignalUrl` and that home
+answers `/health/ready` in 2 s, the Worker does not mark the home as failed and uses the normal rules.
+A host for which the home is still near keeps it and its socket; a host with a nearer home moves
+there. Use it to move hosts to a new near home: set the variable, then drain the home with
+`/admin/go-away`. Keep it set until the next restart of that home, because the drain stays on until
+then, and set it back to `""` after. An unknown ID is ignored.
 
 Country rule: `REMOTE_SIGNAL_HOME_COUNTRIES` (`CC=id+id`, with `request.cf.country`) replaces the
 distance rule for the hosts in a listed country. Production sets `CN=us+sfo`: on 2026-11-18, TCP tests
@@ -429,34 +440,25 @@ change; an old Signal ignores `home`.
 
 ## Ingress socket on the host home
 
-With `SIGNAL_INGRESS_HOME_MODE=on`, the desktop ingress socket connects to the host's own Signal
-home, not to the entry
+The desktop ingress socket connects to the host's own Signal home, not to the entry
 ([Ingress socket on the host home](architecture/signal-restart.md#ingress-socket-on-the-host-home)).
 Hosts with a Discord route, a GitHub route or the watch relay, and released desktops, stay on the
-entry. Do these steps in this order, each with approval:
+entry. The Worker variable `SIGNAL_INGRESS_HOME_MODE` turned this on in production on 2026-11-30.
+Since 2026-12-06 the code always takes that value, and the variable is gone.
 
-1. Signal: deploy the commit with this change on every home (`us`, `au`, `sg`, `b`), then the entry
-   `a` last, as in [Hooks name](#hooks-name). A Signal without it does not forward a Telegram link to
-   the host's home.
-2. Check that every home has the Telegram settings that the entry has. A host on a home sends its
-   Telegram calls and file requests to that home. Compare only the key names, never the values:
-   `ssh <home> "grep -vE '^#|^$' /opt/openbot/remote/.env.production | cut -d= -f1 | sort"`. Each
-   home must list `TELEGRAM_BOT_TOKENS`, `TELEGRAM_WEBHOOK_SECRET` and `TELEGRAM_WEBHOOK_ORIGIN`.
-   Not confirmed for the production homes: nobody read their files for this change.
-3. Account service: deploy the Worker with this change. Its D1 migration
-   `0087_ingress_signal_home.sql` adds one empty column and runs before the new code. The switch is
-   absent, so tickets and route-wake answers do not change.
-4. In a separate PR, add `"SIGNAL_INGRESS_HOME_MODE": "on"` to the production `vars` of
-   `apps/auth-api/wrangler.jsonc` and deploy the Worker. Do not set it in the dashboard: the next
-   deploy removes it. Hosts move to their home when they ask for new ingress tickets. A socket that
-   resumes with a token stays where it is until it asks again.
-5. Check the hosts on each home:
-   `SELECT ingress_signal_home, COUNT(*) FROM remote_hosts WHERE ingress_signal_home IS NOT NULL GROUP BY 1`.
-   On each home, check `openbot_remote_ingress_forwards_*` and that webhooks get 2xx.
+Each home must have the Telegram settings that the entry has. A host on a home sends its Telegram
+calls and file requests to that home. Compare only the key names, never the values:
+`ssh <home> "grep -vE '^#|^$' /opt/openbot/remote/.env.production | cut -d= -f1 | sort"`. Each home
+must list `TELEGRAM_BOT_TOKENS`, `TELEGRAM_WEBHOOK_SECRET` and `TELEGRAM_WEBHOOK_ORIGIN`.
+
+Check the hosts on each home:
+`SELECT ingress_signal_home, COUNT(*) FROM remote_hosts WHERE ingress_signal_home IS NOT NULL GROUP BY 1`.
+On each home, check `openbot_remote_ingress_forwards_*` and that webhooks get 2xx.
 
 Rollback:
 
-1. Set `SIGNAL_INGRESS_HOME_MODE` to `drain` in `wrangler.jsonc` and deploy the Worker. New
+1. Revert the code change that removed `SIGNAL_INGRESS_HOME_MODE` (2026-12-06), set the variable
+   to `drain` in `wrangler.jsonc` and deploy the Worker. New
    tickets name the entry and clear the stored home. Route-wake still names the stored home, so
    events reach the hosts that are still on a home. A host moves when it asks for new tickets: after
    a desktop restart, a change of its routes, or a restart of its home without a handoff (a cold

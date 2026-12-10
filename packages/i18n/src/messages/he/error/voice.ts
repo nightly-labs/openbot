@@ -3,6 +3,11 @@ import type { messages as source } from "../../en/error/voice";
 
 export const messages = {
   "error.voice.downloadFailed": "לא ניתן להוריד את מודל הקול. יש לנסות שוב.",
+  "error.voice.downloadUnreachable":
+    "OpenBot לא הצליח להתחבר ל-huggingface.co כדי להוריד את מודל הקול. יש לבדוק את חיבור האינטרנט ואת הגדרות ה-Proxy ולנסות שוב.",
+  "error.voice.downloadDiskSpace": "אין מספיק שטח דיסק פנוי בשביל מודל הקול. יש לפנות מקום ולנסות שוב.",
+  "error.voice.downloadDamaged": "ההורדה של מודל הקול פגומה. יש לנסות שוב.",
+  "error.voice.downloadUnavailable": "huggingface.co לא יכול לשלוח את מודל הקול כרגע. יש לנסות שוב מאוחר יותר.",
   "error.voice.downloadStopped": "הורדת מודל הקול הופסקה.",
   "error.voice.removeBusy": "יש להמתין לסיום תמלול הקול ואז להסיר את המודל.",
   "error.voice.removeFailed": "לא ניתן להסיר את מודל הקול. יש לנסות שוב.",

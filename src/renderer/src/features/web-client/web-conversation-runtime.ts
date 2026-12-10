@@ -16,6 +16,7 @@ import {
 import { AGENT_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-folders-v1";
 import { AGENT_INSTRUCTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-instructions-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
+import { AGENT_MEMORY_SOURCE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-source-v1";
 import { AGENT_TURN_RETRY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-turn-retry-v1";
 import {
   decodeFeedbackWithdrawResult,
@@ -24,6 +25,7 @@ import {
 } from "@openbot/contracts/team-protocol/feedback-withdraw-v1";
 import { LIVE_VOICE_CAPABILITY } from "@openbot/contracts/team-protocol/live-voice-v1";
 import { NEAR_WALLET_CAPABILITY } from "@openbot/contracts/team-protocol/near-wallet-v1";
+import { ROUTINE_CHECK_SCRIPTS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
 import {
   ROUTINE_PAUSE_REASONS_CAPABILITY,
   ROUTINE_PAUSE_REASONS_ROUTES,
@@ -41,9 +43,11 @@ import {
   SIDE_QUESTION_ROUTES,
   SIDE_QUESTION_THREADS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/side-question-v1";
+import { SIGN_IN_RELAY_CAPABILITY } from "@openbot/contracts/team-protocol/sign-in-relay-v1";
 import { SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import { VOICE_TRANSCRIPTION_CAPABILITY } from "@openbot/contracts/team-protocol/voice-transcription-v1";
 import { WEBHOOK_AGENT_SECRET_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-agent-secret-v1";
+import { WEBHOOK_DOMAIN_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-domain-v1";
 import { runTeamEffect } from "@openbot/team-client";
 import {
   deleteSharedTable,
@@ -86,6 +90,7 @@ import { createWebAttachmentFiles, openWebLink } from "./web-attachments";
 import { webBrowserProfileCalls } from "./web-browser-profiles";
 import { webDictationPort } from "./web-dictation";
 import { useWebLiveVoice, webLiveVoicePort } from "./web-live-voice";
+import { webMemorySourceApi } from "./web-memory-source";
 import { openWebMessageLink, webMessageLinks } from "./web-message-link-relay";
 import { webNearWalletApi } from "./web-near-wallet";
 import type { WebWorkspaceRuntime } from "./web-runtime";
@@ -133,6 +138,8 @@ function webHostAdmin(
   routinesOnceEnabled?: () => boolean,
   routinePauseReasonsEnabled?: () => boolean,
   webhookAgentSecretEnabled?: () => boolean,
+  memorySourceEnabled?: () => boolean,
+  webhookDomainEnabled?: () => boolean,
 ): NonNullable<ConversationRuntime["admin"]> {
   const eventRoutines = webEventRoutinesApi(
     (...args) => request()(...args),
@@ -143,8 +150,13 @@ function webHostAdmin(
     () => routinesOnceEnabled?.() === true,
     () => routinePauseReasonsEnabled?.() === true,
     () => webhookAgentSecretEnabled?.() === true,
+    () => webhookDomainEnabled?.() === true,
   );
+  const memorySource = webMemorySourceApi(request, onHostEvent);
   return {
+    get memorySource() {
+      return memorySourceEnabled?.() === true ? memorySource : undefined;
+    },
     get sessionSettings() {
       if (sessionSettingsEnabled?.() !== true) return undefined;
       return {
@@ -226,6 +238,7 @@ export function createWebConversationRuntime(
   const routineRequest = adminRequest ? sharedRoutineReads(adminRequest, onHostEvent) : undefined;
   const routinesOnceEnabled = () => hasCapability?.(ROUTINES_ONCE_CAPABILITY) === true;
   const routinePauseReasonsEnabled = () => hasCapability?.(ROUTINE_PAUSE_REASONS_CAPABILITY) === true;
+  const routineCheckScriptsEnabled = () => canAdminister?.(ROUTINE_CHECK_SCRIPTS_CAPABILITY) === true;
   const webLiveVoice = useWebLiveVoice();
   const listeners = new Set<(event: AttachmentImportEvent) => void>();
   const downloadListeners = new Set<(progress: AttachmentDownloadProgress) => void>();
@@ -602,6 +615,7 @@ export function createWebConversationRuntime(
             () => routineRunPlaceEnabled?.() === true,
             routinesOnceEnabled,
             routinePauseReasonsEnabled,
+            routineCheckScriptsEnabled,
           ),
           onEvent: (listener) =>
             onHostEvent?.((event) => {
@@ -622,6 +636,10 @@ export function createWebConversationRuntime(
           routinesOnceEnabled,
           routinePauseReasonsEnabled,
           () => eventsEnabled?.() === true && hasCapability?.(WEBHOOK_AGENT_SECRET_CAPABILITY) === true,
+          () =>
+            canAdminister?.(AGENT_MEMORY_SOURCE_CAPABILITY) === true &&
+            hasCapability?.(SIGN_IN_RELAY_CAPABILITY) === true,
+          () => eventsEnabled?.() === true && hasCapability?.(WEBHOOK_DOMAIN_CAPABILITY) === true,
         )
       : undefined,
   };

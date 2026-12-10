@@ -8,6 +8,7 @@ export const messages = defineMessages("menu", {
   "menu.zoomIn": "Zoom In",
   "menu.zoomOut": "Zoom Out",
   "menu.closeDeveloperTools": "Close Developer Tools",
+  "menu.copyEmailAddress": "Copy Email Address",
   "menu.copyLink": "Copy Link",
   "menu.copyImage": "Copy Image",
   "menu.quit": "Quit OpenBot",

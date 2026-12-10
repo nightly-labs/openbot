@@ -10,6 +10,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
+import { View } from "react-native";
 import { useUniwind } from "uniwind";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { SettingsPicker, SettingsSwitch } from "@/features/settings/components/settings-controls";
@@ -32,6 +33,7 @@ import {
 } from "@/features/workflows/model/workflow-github";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 
@@ -55,6 +57,8 @@ export function useGitHubAccess(draft: Pick<WorkflowDraft, "serverId" | "mode"> 
     admin,
     catalog: catalog.data,
     catalogFailed: catalog.isError,
+    catalogRetrying: catalog.isFetching,
+    retryCatalog: () => void catalog.refetch(),
     editable: admin && draft !== null && draft.mode !== "read-only",
   };
 }
@@ -63,18 +67,31 @@ function GitHubNotes({
   admin,
   catalog,
   catalogFailed,
+  catalogRetrying,
+  retryCatalog,
   repository,
   need,
 }: {
   admin: boolean;
   catalog: WorkflowGitHubCatalog | undefined;
   catalogFailed: boolean;
+  catalogRetrying: boolean;
+  retryCatalog: () => void;
   repository: string;
   need: { write: boolean; events: boolean };
 }) {
   const { t } = useText();
   if (!admin) return <SettingsNote>{t("mobile.workflow.github.adminOnly")}</SettingsNote>;
-  if (catalogFailed) return <SettingsNote>{t("mobile.workflow.github.catalogFailed")}</SettingsNote>;
+  if (catalogFailed)
+    return (
+      <View className="px-4">
+        <RetryLine
+          message={t("mobile.workflow.github.catalogFailed")}
+          retrying={catalogRetrying}
+          onRetry={retryCatalog}
+        />
+      </View>
+    );
   if (catalog && !catalog.connected) return <SettingsNote>{t("mobile.workflow.github.notConnected")}</SettingsNote>;
   const problem = githubAccessProblem(catalog, repository, need);
   return problem ? (
@@ -180,6 +197,8 @@ export function GitHubTriggerFields({ node, draft }: { node: WorkflowNode; draft
         admin={access.admin}
         catalog={access.catalog}
         catalogFailed={access.catalogFailed}
+        catalogRetrying={access.catalogRetrying}
+        retryCatalog={access.retryCatalog}
         repository={settings.repository}
         need={{ write: false, events: true }}
       />
@@ -318,6 +337,8 @@ export function GitHubOutputFields({ node, draft }: { node: WorkflowNode; draft:
         admin={access.admin}
         catalog={access.catalog}
         catalogFailed={access.catalogFailed}
+        catalogRetrying={access.catalogRetrying}
+        retryCatalog={access.retryCatalog}
         repository={settings.target}
         need={{ write: true, events: false }}
       />

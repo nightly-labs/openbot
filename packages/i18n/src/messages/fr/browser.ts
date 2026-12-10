@@ -85,6 +85,8 @@ export const messages = {
   "browser.preview.image": "Aperçu de {title}",
   "browser.preview.openLabel": "Ouvrir",
   "browser.preview.close": "Fermer {title}",
+  "browser.fullView.pageShownElsewhere":
+    "Le navigateur affiche une autre page. Sélectionnez cette page pour l’afficher ici.",
   "browser.secret.label": "Authentification sécurisée",
   "browser.secret.title.password": "Saisissez votre mot de passe",
   "browser.secret.title.authenticator": "Saisissez le code de votre authentificateur",
@@ -147,6 +149,14 @@ export const messages = {
   "browser.dock.needsAnswer": "{name} attend votre réponse",
   "browser.dock.needsApproval": "{name} attend votre approbation",
   "browser.dock.answerInChat": "Répondre dans le chat",
+  "browser.dock.held.question": "Répondez d’abord à la question. Envoyez ensuite les notes.",
+  "browser.dock.held.uploading": "Attendez la fin de l’envoi du fichier. Envoyez ensuite à nouveau.",
+  "browser.dock.held.uploadFailed": "Un fichier n’a pas été envoyé. Revenez au chat pour réessayer ou le retirer.",
+  "browser.dock.held.voice": "Arrêtez la saisie vocale. Envoyez ensuite à nouveau.",
+  "browser.dock.held.agent":
+    "{name} ne peut pas recevoir de messages pour le moment. Revenez au chat pour voir pourquoi.",
+  "browser.dock.held.key": "Revenez au chat et choisissez quoi faire de la clé. Les notes sont ensuite envoyées.",
+  "browser.dock.held.sending": "Attendez l’envoi du dernier message. Envoyez ensuite à nouveau.",
   "browser.tab.newRight": "Nouvel onglet à droite",
   "browser.tab.duplicate": "Dupliquer",
   "browser.tab.moveLeft": "Déplacer à gauche",

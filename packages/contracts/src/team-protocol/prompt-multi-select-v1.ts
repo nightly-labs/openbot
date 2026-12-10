@@ -4,6 +4,7 @@ import { AGENT_TASKS_ROUTES } from "./agent-tasks-v1";
 import { CHANNEL_ROUTES } from "./channels-v1";
 import { eventConversationKey } from "./conversation-plan-v4";
 import type { OptionalTeamEvent } from "./optional-events";
+import { teamRoutePathname } from "./route-pathname";
 import type { TeamProtocolV7BaseJsonObject, TeamProtocolV7BaseJsonValue } from "./v7-base";
 
 export const TEAM_PROMPT_MULTI_SELECT_CAPABILITY = "prompt-multi-select-v1";
@@ -93,7 +94,7 @@ export function withEventPromptMultiSelect(
 }
 
 function routePath(path: string): string {
-  return new URL(path, "http://openbot.invalid").pathname;
+  return teamRoutePathname(path);
 }
 
 export function withChannelPromptMultiSelect(

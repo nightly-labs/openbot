@@ -3,12 +3,14 @@ import { join } from "node:path";
 
 export type FakeCodexCorpus = "words" | "markdown";
 
+const DEFAULT_COMMAND_COUNT = 5;
+
 export interface FakeCodexOptions {
   deltaMs: number;
   deltas: number;
   corpus?: FakeCodexCorpus;
   reasoning?: boolean;
-  commands?: boolean;
+  commands?: boolean | number;
   asks?: boolean;
   version?: string;
 }
@@ -103,12 +105,12 @@ const DELTA_MS = Number(process.env.OPENBOT_BENCH_CODEX_DELTA_MS || "50");
 const DELTAS = Number(process.env.OPENBOT_BENCH_CODEX_DELTAS || "400");
 const MARKDOWN = process.env.OPENBOT_BENCH_CODEX_CORPUS === "markdown";
 const REASONING = process.env.OPENBOT_BENCH_CODEX_REASONING === "1";
-const COMMANDS = process.env.OPENBOT_BENCH_CODEX_COMMANDS === "1";
+const COMMAND_COUNT = Number(process.env.OPENBOT_BENCH_CODEX_COMMANDS || "0");
+const COMMANDS = COMMAND_COUNT > 0;
 const ASKS = process.env.OPENBOT_BENCH_CODEX_ASKS === "1";
 const ASK_KINDS = ["question", "approval", "step"];
 const ASK_TAIL = "\\n\\nThe last line before the ask: I need an answer from you.";
 const REASONING_DELTAS = 40;
-const COMMAND_COUNT = 5;
 const COMMAND_OUTPUT_DELTAS = 4;
 const MARKDOWN_PIECES = ${JSON.stringify(MARKDOWN_PIECES)};
 const log = (entry) => fs.appendFileSync(LOG, JSON.stringify(entry) + "\\n");
@@ -331,7 +333,7 @@ export async function writeFakeCodex(directory: string, options: FakeCodexOption
       OPENBOT_BENCH_CODEX_DELTAS: String(options.deltas),
       OPENBOT_BENCH_CODEX_CORPUS: options.corpus ?? "words",
       OPENBOT_BENCH_CODEX_REASONING: options.reasoning ? "1" : "0",
-      OPENBOT_BENCH_CODEX_COMMANDS: options.commands ? "1" : "0",
+      OPENBOT_BENCH_CODEX_COMMANDS: String(options.commands === true ? DEFAULT_COMMAND_COUNT : options.commands || 0),
       OPENBOT_BENCH_CODEX_ASKS: options.asks ? "1" : "0",
       ...(options.version ? { OPENBOT_BENCH_CODEX_VERSION: options.version } : {}),
     },

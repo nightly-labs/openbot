@@ -7,6 +7,7 @@ import { translateFor } from "@openbot/i18n";
 import { createOpenBotLogger } from "@openbot/logging";
 import type { Locator, Page } from "playwright-core";
 import { argument } from "./channel-e2e-support";
+import { completeLines } from "./complete-lines";
 import { writeFakeCodex } from "./dev-automation/bench-fake-codex";
 import { median, spread } from "./dev-automation/bench-stats";
 import { assertMutationAllowed, connectToDevApp } from "./dev-automation/cdp-client";
@@ -76,8 +77,7 @@ async function poll<T>(what: string, read: () => Promise<T | null> | T | null, t
 
 function countFakeLogEntries(field: "askSent" | "askAnswered"): number {
   const text = existsSync(FAKE_LOG) ? readFileSync(FAKE_LOG, "utf8") : "";
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter((line) => line.trim())
     .map((line): unknown => JSON.parse(line))
     .filter((entry) => isDynamicRecord(entry) && isNumber(entry[field])).length;

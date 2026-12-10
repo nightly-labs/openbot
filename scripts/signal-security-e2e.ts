@@ -14,6 +14,7 @@ import {
   GITHUB_ROUTE_AUDIENCE,
   GITHUB_SIGNATURE_HEADER,
 } from "@openbot/contracts/signal-protocol/github-route";
+import { GOOGLE_OAUTH_TOKEN_PATH } from "@openbot/contracts/signal-protocol/google-oauth";
 import {
   createIngressQueueKeyPair,
   importIngressQueuePrivateKey,
@@ -83,6 +84,12 @@ const GITHUB_REPOSITORY = 77;
 const LINK_HOST_ID = "host-link-e2e";
 const LINK_CHAT = "-500";
 const LINK_CODE = randomBytes(32).toString("base64url");
+const GOOGLE_CLIENT_ID = "123456789012-e2etest.apps.googleusercontent.com";
+const GOOGLE_CLIENT_SECRET = `GOCSPX-${randomBytes(18).toString("base64url")}`;
+const GOOGLE_CODE = `4/0e2e-${randomBytes(12).toString("base64url")}`;
+const GOOGLE_REFRESH_TOKEN = `1//e2e-${randomBytes(12).toString("base64url")}`;
+const GOOGLE_ACCESS_TOKEN = `ya29.e2e-${randomBytes(12).toString("base64url")}`;
+const GOOGLE_VERIFIER = randomBytes(32).toString("base64url");
 const REFUSED_LINKS = [
   {
     chatId: "880001",
@@ -297,6 +304,8 @@ const hostWakes: Array<{ hostId: string; wake: boolean }> = [];
 const slackWakes: Array<{ teamId: string; wake: boolean }> = [];
 const SLEEPING_SLACK_TEAM = "T0E2ESLEEPS";
 const SLEEPING_SLACK_HOST_ID = "host-slack-sleeping";
+const slackRemovals: Array<{ appId: string; teamId: string; removedAt: number }> = [];
+const FAILED_SLACK_REMOVAL_TEAM = "T0E2EKEEPS";
 function readBody(request: IncomingMessage): Promise<string> {
   return new Promise((resolveBody, reject) => {
     const chunks: Buffer[] = [];
@@ -351,6 +360,10 @@ function startControlPlane(port: number): Promise<Server> {
       return answer(refusedLink.status, { error: { code: refusedLink.error, message: "refused" } });
     if (path === "/v2/remote/slack-route/validate")
       return answer(200, { teams: payload.teams.map((team: { id: string }) => team.id) });
+    if (path === "/v2/remote/slack-route/removed") {
+      slackRemovals.push({ appId: payload.appId, teamId: payload.teamId, removedAt: payload.removedAt });
+      return answer(payload.teamId === FAILED_SLACK_REMOVAL_TEAM ? 500 : 204);
+    }
     if (path === "/v2/remote/telegram-route/link")
       return payload.code === LINK_CODE ? answer(200, { hostId: LINK_HOST_ID, linkedAt: Date.now() }) : answer(404);
     if (path === "/v2/remote/route-wake") {
@@ -388,6 +401,27 @@ function startControlPlane(port: number): Promise<Server> {
     if (path === "/v2/remote/webhook-route/validate")
       return answer(200, { routes: payload.routes.map((route: { id: string }) => route.id) });
     return answer(404);
+  });
+  return new Promise((resolveServer) => server.listen(port, "127.0.0.1", () => resolveServer(server)));
+}
+
+const googleCalls: Array<Record<string, string>> = [];
+function startGoogle(port: number): Promise<Server> {
+  const server = createServer(async (request, response) => {
+    const form = Object.fromEntries(new URLSearchParams(await readBody(request)));
+    googleCalls.push(form);
+    const answer = (status: number, value: unknown) => {
+      response.writeHead(status, { "Content-Type": "application/json" });
+      response.end(JSON.stringify(value));
+    };
+    if (request.method !== "POST" || request.url !== "/token") return answer(404, { error: "not_found" });
+    if (form.client_id !== GOOGLE_CLIENT_ID || form.client_secret !== GOOGLE_CLIENT_SECRET)
+      return answer(401, { error: "invalid_client" });
+    const tokens = { access_token: GOOGLE_ACCESS_TOKEN, expires_in: 3599, token_type: "Bearer", scope: "e2e" };
+    if (form.grant_type === "authorization_code" && form.code === GOOGLE_CODE && form.code_verifier === GOOGLE_VERIFIER)
+      return answer(200, { ...tokens, refresh_token: GOOGLE_REFRESH_TOKEN });
+    if (form.grant_type === "refresh_token" && form.refresh_token === GOOGLE_REFRESH_TOKEN) return answer(200, tokens);
+    return answer(400, { error: "invalid_grant", error_description: "Bad Request" });
   });
   return new Promise((resolveServer) => server.listen(port, "127.0.0.1", () => resolveServer(server)));
 }
@@ -584,13 +618,15 @@ async function waitForReady(url: string, child: ChildProcess) {
   throw new Error("Signal did not become ready.");
 }
 
-const [signalPort, healthPort, controlPlanePort, botApiPort] = await Promise.all([
+const [signalPort, healthPort, controlPlanePort, botApiPort, googlePort] = await Promise.all([
+  freePort(),
   freePort(),
   freePort(),
   freePort(),
   freePort(),
 ]);
 const controlPlane = await startControlPlane(controlPlanePort);
+const google = await startGoogle(googlePort);
 const botApi = await startBotApi(botApiPort);
 const turnServer = await startTurnServer();
 const serviceOutput: string[] = [];
@@ -618,6 +654,8 @@ const child = spawn("bun", [resolve(ROOT, "remote/api/src/index.ts")], {
     GITHUB_WEBHOOK_SECRET,
     TELEGRAM_BOT_TOKENS: BOT_TOKEN,
     TELEGRAM_WEBHOOK_SECRET,
+    GOOGLE_OAUTH_CLIENTS: `${GOOGLE_CLIENT_ID}:${GOOGLE_CLIENT_SECRET}`,
+    GOOGLE_OAUTH_TOKEN_URL: `http://127.0.0.1:${googlePort}/token`,
     TELEGRAM_TEST_API_ORIGIN: `http://127.0.0.1:${botApiPort}`,
     REMOTE_MAX_CONNECTIONS_PER_IP: String(BURST_PEERS * 3),
     REMOTE_MAX_MESSAGES_PER_MINUTE: String(BURST_PEERS * 20),
@@ -729,6 +767,28 @@ async function metricShows(port: number, sample: string): Promise<string> {
     await new Promise((wake) => setTimeout(wake, 200));
   }
   throw new Error(`metric: ${lines.join(", ") || "absent"}`);
+}
+
+async function signalSockets(port: number): Promise<number> {
+  const page = await fetch(`http://127.0.0.1:${port}/metrics`, {
+    headers: { Authorization: `Bearer ${METRICS_TOKEN}` },
+  }).then((response) => response.text());
+  const value = /^openbot_remote_signal_sockets (\d+)$/m.exec(page)?.[1];
+  if (value === undefined) throw new Error("metric: openbot_remote_signal_sockets absent");
+  return Number(value);
+}
+
+async function closeOnSignal(port: number, peer: Peer, label: string): Promise<void> {
+  const before = await signalSockets(port);
+  peer.socket.close();
+  await withDeadline(peer.closed, label);
+  const deadline = Date.now() + WAIT_MS;
+  let now = await signalSockets(port);
+  while (now >= before) {
+    if (Date.now() > deadline) throw new Error(`Timed out: Signal still counts ${now} sockets after ${label}.`);
+    await new Promise((wake) => setTimeout(wake, 50));
+    now = await signalSockets(port);
+  }
 }
 
 async function authFailureReasons(port: number): Promise<Map<string, number>> {
@@ -1347,14 +1407,34 @@ try {
   });
 
   await check(
+    "When the copy of a host that holds a GitHub route quits, the other live copy gets the events",
+    async () => {
+      const twin = await githubIngress(GITHUB_HOST_ID);
+      await twin.next((frame) => frame.includes('"type":"github-ready"'), "twin github-ready");
+      answerGitHub(twin, 202);
+      const held = await postGitHub(githubEvent(GITHUB_INSTALLATION, GITHUB_REPOSITORY), "github-twin-held");
+      expect(held.status === 202, `while the twin holds the route: ${held.status}`);
+      await twin.next((text) => text.includes('"github-twin-held"'), "event on the copy that connected last");
+      expect(
+        !githubSecond.frames.some((frame) => frame.includes('"github-twin-held"')),
+        "The older copy got the event while the newer copy held the route.",
+      );
+      twin.socket.close();
+      await withDeadline(twin.closed, "twin GitHub socket closed");
+      const moved = await postGitHub(githubEvent(GITHUB_INSTALLATION, GITHUB_REPOSITORY), "github-twin-moved");
+      expect(moved.status === 202, `after the twin quit: ${moved.status}`);
+      await githubSecond.next((text) => text.includes('"github-twin-moved"'), "event on the older copy");
+      return "the newest copy of the host got the event; after it quit, the older copy got the next event with no reconnect";
+    },
+  );
+
+  await check(
     "A GitHub event that every connected host refuses gets 204, so GitHub does not count a failure",
     async () => {
-      githubFirst.socket.close();
-      await withDeadline(githubFirst.closed, "first GitHub socket closed");
+      await closeOnSignal(healthPort, githubFirst, "first GitHub socket closed");
       const refused = await postGitHub(githubEvent(GITHUB_INSTALLATION, GITHUB_REPOSITORY), "github-refused");
       expect(refused.status === 204, `only a host that answers 404: ${refused.status}`);
-      githubSecond.socket.close();
-      await withDeadline(githubSecond.closed, "second GitHub socket closed");
+      await closeOnSignal(healthPort, githubSecond, "second GitHub socket closed");
       const gone = await postGitHub(githubEvent(GITHUB_INSTALLATION, GITHUB_REPOSITORY), "github-gone");
       expect(gone.status === 204, `after both hosts closed: ${gone.status}`);
       return "a host that answers 404 only 204, no host left 204";
@@ -1391,7 +1471,17 @@ try {
   });
 
   await check("A Slack event for a host with no socket gets 200 only when it is chatter", async () => {
-    const post = async (event: Record<string, string>) => {
+    const mentionBlocks = (userId: string) => [
+      { type: "rich_text", elements: [{ type: "rich_text_section", elements: [{ type: "user", user_id: userId }] }] },
+    ];
+    const post = async (event: {
+      type: string;
+      channel_type?: string;
+      thread_ts?: string;
+      text?: string;
+      bot_id?: string;
+      blocks?: ReturnType<typeof mentionBlocks>;
+    }) => {
       const body = JSON.stringify({ type: "event_callback", api_app_id: SLACK_APP_ID, team_id: "T0E2EOFF", event });
       const time = nowSeconds();
       return (await postSlack(body, time, slackSignature(body, time))).status;
@@ -1401,13 +1491,116 @@ try {
     const direct = await post({ type: "message", channel_type: "im" });
     const reply = await post({ type: "message", channel_type: "channel", thread_ts: "1.0" });
     const uninstalled = await post({ type: "app_uninstalled" });
+    const botIdMention = await post({
+      type: "message",
+      channel_type: "channel",
+      text: "<@B0E2EAPP> hi",
+      blocks: mentionBlocks("B0E2EAPP"),
+    });
+    const botIdTextOnly = await post({ type: "message", channel_type: "channel", text: "<@B0E2EAPP> hi" });
+    const personMention = await post({
+      type: "message",
+      channel_type: "channel",
+      blocks: mentionBlocks("U0E2EPERSON"),
+    });
+    const botPostWithBotId = await post({
+      type: "message",
+      channel_type: "channel",
+      bot_id: "B0E2EOTHER",
+      blocks: mentionBlocks("B0E2EAPP"),
+    });
     expect(chatter === 200, `channel message: ${chatter}`);
+    expect(botIdMention === 503, `channel message with a bot ID mention: ${botIdMention}`);
+    expect(botIdTextOnly === 200, `channel message with a bot ID only in its text: ${botIdTextOnly}`);
+    expect(personMention === 200, `channel message with a person mention: ${personMention}`);
+    expect(botPostWithBotId === 200, `bot post with a bot ID mention: ${botPostWithBotId}`);
     expect(mention === 503, `mention: ${mention}`);
     expect(direct === 503, `direct message: ${direct}`);
     expect(reply === 503, `thread reply: ${reply}`);
     expect(uninstalled === 503, `app_uninstalled: ${uninstalled}`);
-    return "channel message 200; mention, direct message, thread reply, app_uninstalled 503";
+    return "channel message, person mention, bot ID only in text, bot post 200; mention, bot ID mention block, direct message, thread reply, app_uninstalled 503";
   });
+
+  await check(
+    "A signed Slack uninstall releases the workspace in the account service with no host socket",
+    async () => {
+      const eventTime = Math.floor(Date.now() / 1_000);
+      const post = async (
+        teamId: string,
+        event: { type: string; tokens?: { bot?: string[]; oauth?: string[] } },
+        signed = true,
+      ) => {
+        const body = JSON.stringify({
+          type: "event_callback",
+          api_app_id: SLACK_APP_ID,
+          team_id: teamId,
+          event_time: eventTime,
+          event,
+        });
+        const time = nowSeconds();
+        return (await postSlack(body, time, signed ? slackSignature(body, time) : "v0=bad")).status;
+      };
+      const removals = () => JSON.stringify(slackRemovals);
+      const slackHost = async (hostId: string, teamId: string) => {
+        const peer = await connect(signalUrl);
+        peer.socket.addEventListener("message", (event) => {
+          const frame = JSON.parse(String(event.data));
+          if (frame.type === "slack-delivery")
+            peer.socket.send(
+              JSON.stringify({ type: "slack-delivery-result", version: 1, requestId: frame.requestId, status: 200 }),
+            );
+        });
+        peer.socket.send(
+          JSON.stringify({
+            type: "hello",
+            version: 1,
+            peer: "ingress",
+            token: await remoteTicket({ hostId, membershipId: `${hostId}:host` }),
+            slackRoute: await sign(
+              { hid: hostId, teams: [{ id: teamId, appId: SLACK_APP_ID, linkedAt: 1_000 }] },
+              SLACK_ROUTE_AUDIENCE,
+            ),
+          }),
+        );
+        await peer.next((frame) => frame.includes('"type":"ready"'), "ready after a Slack hello");
+        return peer;
+      };
+      const deliveries = (peer: Peer) =>
+        peer.frames.filter((frame) => frame.includes('"type":"slack-delivery"')).length;
+      const unsigned = await post("T0E2EGONE", { type: "app_uninstalled" }, false);
+      await post("T0E2EUSER", { type: "tokens_revoked", tokens: { oauth: ["U0E2E"] } });
+      await post("T0E2EBOT", { type: "tokens_revoked", tokens: { bot: ["B0E2E"] } });
+      expect(unsigned === 401, `unsigned uninstall: ${unsigned}`);
+      expect(slackRemovals.length === 0, `an unsigned uninstall or a token revocation released: ${removals()}`);
+      const held = await slackHost("host-slack-held", "T0E2EHELD");
+      const kept = await slackHost("host-slack-keeps", FAILED_SLACK_REMOVAL_TEAM);
+      const heldAnswer = await post("T0E2EHELD", { type: "app_uninstalled" });
+      const uninstalled = await post("T0E2EGONE", { type: "app_uninstalled" });
+      const failed = await post(FAILED_SLACK_REMOVAL_TEAM, { type: "app_uninstalled" });
+      expect(heldAnswer === 200 && deliveries(held) === 1, `holder: ${heldAnswer}, ${deliveries(held)} deliveries`);
+      expect(failed === 503 && deliveries(kept) === 1, `failed release: ${failed}, ${deliveries(kept)} deliveries`);
+      held.socket.close();
+      kept.socket.close();
+      const removedAt = eventTime * 1_000;
+      expect(
+        removals() ===
+          JSON.stringify(
+            ["T0E2EHELD", "T0E2EGONE", FAILED_SLACK_REMOVAL_TEAM].map((teamId) => ({
+              appId: SLACK_APP_ID,
+              teamId,
+              removedAt,
+            })),
+          ),
+        `released workspaces: ${removals()}`,
+      );
+      expect(
+        controlPlaneCalls.filter((call) => call.path === "/v2/remote/slack-route/removed").every((call) => call.signed),
+        "Signal sent an unsigned Slack release.",
+      );
+      expect(uninstalled === 503, `app_uninstalled with no host socket: ${uninstalled}`);
+      return "unsigned 401 and tokens_revoked: no release; holder gets the uninstall (200) and the workspace is released; no host socket 503 and released; failed release 503 after delivery";
+    },
+  );
 
   await check("A Slack event above 64 KiB reaches only a host that takes large Slack bodies", async () => {
     const slackIngress = async (hostId: string, teamId: string, largeSlackBodies: boolean) => {
@@ -2133,6 +2326,103 @@ try {
     return `${controlPlaneCalls.length} requests, all signed: ${[...new Set(controlPlaneCalls.map((call) => call.path))].join(", ")}`;
   });
 
+  const postGoogle = (body: unknown, ticket: string | null, contentType = "application/json") =>
+    fetch(`${base}${GOOGLE_OAUTH_TOKEN_PATH}`, {
+      method: "POST",
+      headers: { "Content-Type": contentType, ...(ticket ? { Authorization: `Bearer ${ticket}` } : {}) },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    });
+  const codeRequest = {
+    grant: "authorization_code",
+    clientId: GOOGLE_CLIENT_ID,
+    code: GOOGLE_CODE,
+    codeVerifier: GOOGLE_VERIFIER,
+    redirectUri: "http://127.0.0.1:28417/mcp-auth",
+  };
+  await check("A Google token request without a ticket is refused", async () => {
+    const calls = googleCalls.length;
+    const response = await postGoogle(codeRequest, null);
+    expect(response.status === 401, `status: ${response.status}`);
+    expect(googleCalls.length === calls, "Signal called Google.");
+    return "401, and Google got no request";
+  });
+  await check("A Google token request with a ticket of another key is refused", async () => {
+    const response = await postGoogle(codeRequest, await remoteTicket({}, foreignKey));
+    expect(response.status === 401, `status: ${response.status}`);
+    return "401";
+  });
+  await check("A Google token request for another client is refused", async () => {
+    const calls = googleCalls.length;
+    const response = await postGoogle(
+      { ...codeRequest, clientId: "999999999999-other.apps.googleusercontent.com" },
+      await remoteTicket(),
+    );
+    expect(response.status === 400, `status: ${response.status}`);
+    expect(googleCalls.length === calls, "Signal called Google.");
+    return "400, and Google got no request";
+  });
+  await check("A Google token request with a redirect that is not loopback is refused", async () => {
+    const response = await postGoogle(
+      { ...codeRequest, redirectUri: "https://attacker.example/mcp-auth" },
+      await remoteTicket(),
+    );
+    expect(response.status === 400, `status: ${response.status}`);
+    return "400";
+  });
+  await check("A Google token request with an extra key, or not JSON, is refused", async () => {
+    const extra = await postGoogle({ ...codeRequest, clientSecret: "x" }, await remoteTicket());
+    const form = await postGoogle(
+      new URLSearchParams({ grant: "refresh_token" }).toString(),
+      await remoteTicket(),
+      "application/x-www-form-urlencoded",
+    );
+    expect(extra.status === 400 && form.status === 400, `statuses: ${extra.status}, ${form.status}`);
+    return "400 and 400";
+  });
+  await check("Signal exchanges a Google code with the client secret", async () => {
+    const response = await postGoogle(codeRequest, await remoteTicket());
+    const body = await response.json();
+    const call = googleCalls.at(-1);
+    expect(response.status === 200, `status: ${response.status}`);
+    expect(response.headers.get("cache-control") === "no-store", "The answer can be cached.");
+    expect(body.access_token === GOOGLE_ACCESS_TOKEN && body.refresh_token === GOOGLE_REFRESH_TOKEN, "No token set.");
+    expect(
+      call?.client_secret === GOOGLE_CLIENT_SECRET && call.redirect_uri === codeRequest.redirectUri,
+      "Bad request to Google.",
+    );
+    return "200 with Google's token set; Google got the secret and the redirect";
+  });
+  await check("Signal refreshes a Google token, and passes Google's refusal on", async () => {
+    const refreshed = await postGoogle(
+      { grant: "refresh_token", clientId: GOOGLE_CLIENT_ID, refreshToken: GOOGLE_REFRESH_TOKEN },
+      await remoteTicket(),
+    );
+    const refused = await postGoogle(
+      { grant: "refresh_token", clientId: GOOGLE_CLIENT_ID, refreshToken: "1//e2e-revoked" },
+      await remoteTicket(),
+    );
+    const refusal = await refused.json();
+    expect(refreshed.status === 200, `refresh status: ${refreshed.status}`);
+    expect(refused.status === 400 && refusal.error === "invalid_grant", `refusal: ${refused.status}`);
+    return "200, then 400 invalid_grant as Google sent it";
+  });
+  await check("Google token requests of one host are rate limited", async () => {
+    const ticket = await remoteTicket({ hostId: "host-google-rate-e2e" });
+    const limit = (BURST_PEERS * 20) / 20;
+    const statuses: number[] = [];
+    while (statuses.length <= limit + 10 && !statuses.includes(429))
+      statuses.push((await postGoogle({ ...codeRequest, code: "x" }, ticket)).status);
+    expect(statuses.at(-1) === 429, `statuses: ${[...new Set(statuses)].join(", ")}`);
+    expect(statuses.length === limit + 1, `the first 429 came at request ${statuses.length}, not ${limit + 1}`);
+    return `requests 1 to ${limit} passed on, request ${statuses.length} got 429`;
+  });
+  await check("No log line holds the Google client secret, a code or a token", async () => {
+    const values = [GOOGLE_CLIENT_SECRET, GOOGLE_CODE, GOOGLE_REFRESH_TOKEN, GOOGLE_ACCESS_TOKEN, GOOGLE_VERIFIER];
+    const leaked = serviceOutput.filter((line) => values.some((value) => line.includes(value)));
+    expect(leaked.length === 0, `${leaked.length} log chunks hold a Google value.`);
+    return `${serviceOutput.length} log chunks checked`;
+  });
+
   await check("Signal marks each TURN relay by its probe", async () => {
     const expected = [...LIVE_RELAYS.map((host) => `{host="${host}"} 1`), `{host="${DOWN_RELAY}"} 0`].map(
       (sample) => `openbot_remote_turn_relay_available${sample}`,
@@ -2345,6 +2635,7 @@ try {
   entryChild?.kill("SIGTERM");
   entryDnsServer?.close();
   controlPlane.close();
+  google.close();
   botApi.close();
   turnServer.close();
 }

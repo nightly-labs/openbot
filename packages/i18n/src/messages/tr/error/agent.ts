@@ -126,7 +126,9 @@ export const messages = {
   "error.agent.compactionConnectionLostAddress":
     "Ajan bağlamını sıkıştırırken bağlantı kesildi, bu yüzden görev durdu. İnternet bağlantınızı kontrol edin. {provider} ayarlarında Değişkenler altındaki {variable} değerinin model hizmetinizin API adresi olduğundan da emin olun (çoğu zaman /v1 ile biter). Ardından bir mesaj gönderin.",
   "error.agent.compactionLoopStopped":
-    "{provider} bağlamı tekrar tekrar sıkıştırdı ve her seferinde devam edemeyecek kadar dolu kaldı, bu yüzden OpenBot bu turu durdurdu. Bu ajanın gerek duymadığı MCP sunucularını veya bilgisayar kullanımını kapatın, ardından bir mesaj gönderin. Siz veya ajan {provider} uygulamasının ne zaman sıkıştırdığını değiştirdiyseniz, bu değişikliği geri alın.",
+    "{provider} bağlamı tekrar tekrar sıkıştırdı ve her seferinde devam edemeyecek kadar dolu kaldı, bu yüzden OpenBot bu turu durdurdu. Daha büyük bağlam penceresi olan bir model seçin. Siz veya ajan {provider} uygulamasının ne zaman sıkıştırdığını değiştirdiyseniz, bu değişikliği geri alın.",
+  "error.agent.compactionLoopFreshSession":
+    "{provider} bağlamı tekrar tekrar sıkıştırdı ve her seferinde devam edemeyecek kadar dolu kaldı, bu yüzden OpenBot bu turu durdurdu. Bir sonraki mesajınız bu sohbette yeni bir {provider} oturumu başlatır. Ajan önceki çalışmasının bazı ayrıntılarını unutabilir, bu yüzden önemli olanı tekrarlayın.",
   "error.agent.compactionRepeatStopped":
     "{provider} bu sohbeti tek bir turda tekrar tekrar kısaltmak zorunda kaldı, çünkü bir dosya veya bir araç sonucu modelin bağlam penceresine sığmıyor. OpenBot bu turu durdurdu. Ajandan dosyanın daha küçük bir bölümünü okumasını isteyin veya daha büyük bağlam penceresi olan bir model seçin.",
   "error.agent.selectedGone": "Seçilen ajan artık mevcut değil.",
@@ -228,4 +230,5 @@ export const messages = {
   "error.agent.terminalFailed": "Terminal başlatılamadı.",
   "error.agent.retryUnavailable": "Bu tur şu anda yeniden denenemez.",
   "error.agent.retryModelUnavailable": "Bu model şu anda bu ajan için kullanılamıyor.",
+  "error.agent.memorySourceAccount": "Önce bu ajan için bellek uygulamasında oturum açın.",
 } as const satisfies PartialTranslation<typeof source>;

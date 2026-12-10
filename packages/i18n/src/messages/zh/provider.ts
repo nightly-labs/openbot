@@ -45,6 +45,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "复制诊断信息",
   "provider.action.cancelRestart": "取消重启",
   "provider.restartPending": "当前任务结束后重启",
+  "provider.endpointWait.title": "端点更改正在等待",
+  "provider.endpointWait.agents":
+    "{agents} 的后台工作停止后，{name} 会读取你的端点更改，最多在该工作安静下来后 30 分钟。",
+  "provider.endpointWait.background":
+    "其智能体的后台工作停止后，{name} 会读取你的端点更改，最多在该工作安静下来后 30 分钟。",
+  "provider.endpointWait.restart": "重启会立即读取，并停止该工作。",
+  "provider.picker.customPendingBackground":
+    "端点的模型尚未加载。服务商会在其智能体的后台工作停止后读取这些模型。服务器设置 > 服务商会显示是哪些智能体。",
   "provider.action.install": "安装",
   "provider.action.signIn": "登录",
   "provider.action.apiKey": "API 密钥",
@@ -239,8 +247,8 @@ export const messages = {
   "provider.account.addWithKey": "用 API 密钥添加账号",
   "provider.account.count": { one: "{count} 个账号", other: "{count} 个账号" },
   "provider.account.numbered": "账号 {number}",
-  "provider.account.apiKey": "API 密钥",
   "provider.account.apiKeyNumbered": "API 密钥 {number}",
+  "provider.account.apiKey": "API 密钥",
   "provider.account.listLabel": "{name} 的账号",
   "provider.account.usedBy": "被 {agents} 使用",
   "provider.account.sameEmail": "与 {name} 的邮箱相同",
@@ -342,7 +350,7 @@ export const messages = {
   "provider.settings.promptCacheLoadFailed": "无法加载该服务器的提示缓存时长。",
   "provider.settings.cacheExpiryCompaction": "在缓存过期前压缩",
   "provider.settings.cacheExpiryCompactionDescription":
-    "当上下文达到 20 万个令牌或更多的聊天在 1 小时缓存下处于空闲状态时，智能体会在缓存过期前压缩上下文。这样下一条消息就不会在没有缓存的情况下重新读取完整上下文。",
+    "当上下文达到 10 万个令牌或更多的聊天在 1 小时缓存下处于空闲状态时，智能体会在缓存过期前压缩上下文。这样下一条消息就不会在没有缓存的情况下重新读取完整上下文。",
   "provider.settings.cacheExpiryCompactionLoadFailed": "无法加载此服务器的压缩设置。",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "使用我的 Claude Code 配置",
@@ -355,7 +363,10 @@ export const messages = {
   "provider.settings.compactWindow": "压缩聊天的大小",
   "provider.settings.compactWindowDescription":
     "当聊天达到此大小时，Claude Code 会总结较早的轮次。较低可使轮次更快、更便宜。较高会保留更多细节。窗口较小的模型会在其自身上限处压缩。",
+  "provider.settings.compactWindowOpenBotDescription":
+    "当聊天达到此大小时，OpenBot 会总结较早的轮次。较低可使轮次更快、更便宜。较高会保留更多细节。窗口较小的模型会在其自身上限处压缩。",
   "provider.settings.compactWindowDefault": "Claude Code 默认",
+  "provider.settings.compactWindowModelLimit": "模型上限",
   "provider.settings.compactWindowTokens": "{size} 个 token",
   "provider.settings.compactWindowLoadFailed": "无法加载该服务器的压缩大小。",
   "provider.settings.environment": "环境",

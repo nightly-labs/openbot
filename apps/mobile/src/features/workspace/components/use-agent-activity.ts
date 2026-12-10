@@ -1,3 +1,4 @@
+import type { AvatarMood } from "@openbot/brand/bloub-avatar-motion";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useRef, useSyncExternalStore } from "react";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
@@ -7,10 +8,12 @@ import {
   useMobileWorkspaceReader,
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
-import type {
-  MobileAgentActivities,
-  MobileAgentActivity,
-  MobileAgentWait,
+import {
+  agentActivityMood,
+  type MobileAgentActivities,
+  type MobileAgentActivity,
+  type MobileAgentWait,
+  type MobileAgentWaitReason,
 } from "@/features/workspace/model/agent-activity";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { showsOnline } from "@/features/workspace/model/server-status";
@@ -34,6 +37,72 @@ export function useAgentActivity(agentId: string) {
     [liveState, online, serverId, agentId],
   );
   return useSyncExternalStore(subscribe, select);
+}
+
+function rowActivityKey(activity: MobileAgentActivity | undefined): string {
+  if (!activity) return "";
+  return activity.phase === "waiting" ? `waiting\n${activity.threadId ?? ""}\n${activity.reason ?? ""}` : "working";
+}
+
+function rowActivityOfKey(key: string): MobileAgentActivity | undefined {
+  if (!key) return undefined;
+  if (key === "working") return { turnId: null, phase: "working", detail: null };
+  const [, threadId = "", reason = ""] = key.split("\n");
+  return {
+    turnId: null,
+    ...(threadId ? { threadId } : {}),
+    phase: "waiting",
+    detail: null,
+    ...(isWaitReason(reason) ? { reason } : {}),
+  };
+}
+
+function isWaitReason(value: string): value is MobileAgentWaitReason {
+  return value === "approval" || value === "question" || value === "takeover";
+}
+
+function useAgentActivityKey(agentId: string): string {
+  const liveState = useMobileWorkspaceSelector(selectLiveState);
+  const online = useMobileWorkspaceSelector((workspace) => showsOnline(workspace.activeServer));
+  const serverId = useMobileWorkspaceSelector((workspace) => workspace.activeServer.id);
+  const subscribe = useLiveAgentSubscription(liveState, "activityByServer", agentId);
+  const select = useCallback(
+    () => rowActivityKey(online ? liveState.get().activityByServer[serverId]?.[agentId] : undefined),
+    [liveState, online, serverId, agentId],
+  );
+  return useSyncExternalStore(subscribe, select);
+}
+
+export function useAgentMood(agentId: string): AvatarMood {
+  return agentActivityMood(rowActivityOfKey(useAgentActivityKey(agentId)));
+}
+
+export function useAgentRowActivity(agentId: string): MobileAgentActivity | undefined {
+  const ownKey = useAgentActivityKey(agentId);
+  const threadWait = useAgentThreadWait(agentId);
+  const threadRunning = useAgentThreadRunning(agentId);
+  return useMemo(
+    () => listActivity(rowActivityOfKey(ownKey), threadWait, threadRunning),
+    [ownKey, threadWait, threadRunning],
+  );
+}
+
+function listActivity(
+  own: MobileAgentActivity | undefined,
+  threadWait: MobileThreadWait | undefined,
+  threadRunning: boolean,
+): MobileAgentActivity | undefined {
+  if (own?.phase === "waiting") return own;
+  if (threadWait)
+    return {
+      turnId: null,
+      threadId: threadWait.threadId,
+      phase: "waiting",
+      detail: null,
+      reason: threadWait.reason,
+    };
+  if (own) return own;
+  return threadRunning ? { turnId: null, phase: "working", detail: null } : undefined;
 }
 
 function useAgentThreadWait(agentId: string) {
@@ -67,19 +136,7 @@ export function useAgentListActivity(agentId: string): MobileAgentActivity | und
   const own = useAgentActivity(agentId);
   const threadWait = useAgentThreadWait(agentId);
   const threadRunning = useAgentThreadRunning(agentId);
-  return useMemo((): MobileAgentActivity | undefined => {
-    if (own?.phase === "waiting") return own;
-    if (threadWait)
-      return {
-        turnId: null,
-        threadId: threadWait.threadId,
-        phase: "waiting",
-        detail: null,
-        reason: threadWait.reason,
-      };
-    if (own) return own;
-    return threadRunning ? { turnId: null, phase: "working", detail: null } : undefined;
-  }, [own, threadWait, threadRunning]);
+  return useMemo(() => listActivity(own, threadWait, threadRunning), [own, threadWait, threadRunning]);
 }
 
 export function agentListWaitReason(activity: MobileAgentActivity | undefined) {

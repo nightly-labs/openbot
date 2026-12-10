@@ -223,9 +223,9 @@ report also keeps the Worker error logs of each profile.
 - The member notices of `HOST_LIST_COPY_MODE=on` grow with the members per host. The local seed has
   3 members per host.
 - The `notices` cut saves the rows only when Signal answers `OpenBot-Auth-Event-Stored: 1`. An older
-  Signal, or `AUTH_EVENT_PUSH` off, keeps the row for each host home. `AUTH_EVENT_PUSH` is off in
-  production and preview today (see [auth event push](auth-event-push.md)), so the cut saves
-  nothing there until it is on.
+  Signal, or `AUTH_EVENT_PUSH` off, keeps the row for each host home. `AUTH_EVENT_PUSH` is on in
+  production from 2026-12-06 and off in preview (see [auth event push](auth-event-push.md)), so
+  the cut saves nothing in preview.
 - A `HostCopySink` window of more than 100 rows writes more than one statement (100 binds for each
   query). The local windows have fewer rows. The production rows per window are not measured.
 - The `owner` cut depends on the colo hit rate, which is not measured.

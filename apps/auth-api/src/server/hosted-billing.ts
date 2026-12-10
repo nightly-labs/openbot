@@ -42,7 +42,6 @@ export type HostedBillingBindings = HostedServerBindings &
       | "OPENPANEL_CLIENT_ID"
       | "OPENPANEL_CLIENT_SECRET"
       | "ACCOUNT_LIVE"
-      | "ACCOUNT_LIVE_MODE"
       | "BILLING_OBJECT_MODE"
       | "BILLING_OBJECT_COMPARE_SAMPLE"
       | "TRUTH_COUNTERS"

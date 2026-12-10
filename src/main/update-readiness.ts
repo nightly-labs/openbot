@@ -33,6 +33,7 @@ const BLOCKERS_IGNORED_AFTER_MAXIMUM_WAIT: ReadonlySet<string> = new Set([
   "remote-desktop",
   "open-question",
   "initialization",
+  "background-work",
 ]);
 
 export function blockersAfterMaximumWait(reasons: readonly string[], providerOperationPending: boolean): string[] {

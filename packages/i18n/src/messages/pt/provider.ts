@@ -42,6 +42,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "Copiar diagnóstico",
   "provider.action.cancelRestart": "Não reiniciar",
   "provider.restartPending": "Reinicia quando as tarefas atuais pararem",
+  "provider.endpointWait.title": "Alterações de endpoint em espera",
+  "provider.endpointWait.agents":
+    "{name} lê as alterações dos seus endpoints quando o trabalho em segundo plano de {agents} parar, até 30 minutos depois que esse trabalho ficar parado.",
+  "provider.endpointWait.background":
+    "{name} lê as alterações dos seus endpoints quando o trabalho em segundo plano dos agentes dele parar, até 30 minutos depois que esse trabalho ficar parado.",
+  "provider.endpointWait.restart": "Reiniciar lê agora e para esse trabalho.",
+  "provider.picker.customPendingBackground":
+    "Os modelos dos seus endpoints ainda não foram carregados. O provedor os lê quando o trabalho em segundo plano dos agentes dele parar. Configurações do servidor > Provedores mostra quais agentes.",
   "provider.action.install": "Instalar",
   "provider.action.signIn": "Entrar",
   "provider.action.apiKey": "Chave de API",
@@ -307,7 +315,7 @@ export const messages = {
   "provider.settings.promptCacheLoadFailed": "Não foi possível carregar a duração do cache de prompts deste servidor.",
   "provider.settings.cacheExpiryCompaction": "Compactar antes de o cache expirar",
   "provider.settings.cacheExpiryCompactionDescription":
-    "Quando um chat com 200K ou mais tokens de contexto fica ocioso com um cache de 1 hora, o agente compacta o contexto antes de o cache expirar. Assim a próxima mensagem não lê todo o contexto de novo sem cache.",
+    "Quando um chat com 100K ou mais tokens de contexto fica ocioso com um cache de 1 hora, o agente compacta o contexto antes de o cache expirar. Assim a próxima mensagem não lê todo o contexto de novo sem cache.",
   "provider.settings.cacheExpiryCompactionLoadFailed":
     "Não foi possível carregar a configuração de compactação deste servidor.",
   "provider.settings.claudeSetup": "Claude Code",
@@ -321,7 +329,10 @@ export const messages = {
   "provider.settings.compactWindow": "Compactar chats em",
   "provider.settings.compactWindowDescription":
     "O Claude Code resume os turnos antigos de um chat quando o chat atinge este tamanho. Menor mantém os turnos rápidos e baratos. Maior mantém mais detalhes. Um modelo com uma janela menor compacta no próprio limite.",
+  "provider.settings.compactWindowOpenBotDescription":
+    "O OpenBot resume os turnos antigos de um chat quando o chat atinge este tamanho. Menor mantém os turnos rápidos e baratos. Maior mantém mais detalhes. Um modelo com uma janela menor compacta no próprio limite.",
   "provider.settings.compactWindowDefault": "Padrão do Claude Code",
+  "provider.settings.compactWindowModelLimit": "Limite do modelo",
   "provider.settings.compactWindowTokens": "{size} tokens",
   "provider.settings.compactWindowLoadFailed": "Não foi possível carregar o tamanho de compactação deste servidor.",
   "provider.settings.environment": "Ambiente",

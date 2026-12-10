@@ -38,7 +38,7 @@ export const messages = {
   "sitePage.connect.failure.exchange": "{name} heeft de verbinding niet bevestigd. Probeer het opnieuw.",
   "sitePage.connect.failure.enterprise": "Verbind één Slack-werkruimte, niet een hele organisatie.",
   "sitePage.connect.failure.takenSlack":
-    "Een andere OpenBot-server beantwoordt deze Slack-werkruimte al. Verbreek daar de verbinding en probeer het opnieuw.",
+    "Een andere OpenBot-server beantwoordt deze Slack-werkruimte al. Verbreek daar de verbinding, of vraag een Slack-beheerder om de OpenBot-app uit de werkruimte te verwijderen. Probeer het daarna opnieuw.",
   "sitePage.connect.failure.takenDiscord":
     "Een andere OpenBot-server beantwoordt deze Discord-server al. Verbreek daar de verbinding en probeer het opnieuw.",
   "sitePage.connect.failure.unavailable": "OpenBot kan nu geen verbinding maken met {name}. Probeer het later opnieuw.",

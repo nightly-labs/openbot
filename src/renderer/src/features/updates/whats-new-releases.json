@@ -1,5 +1,79 @@
 [
   {
+    "version": "0.87.0",
+    "date": "2026-12-08",
+    "notices": ["Update your joined server to 0.87.0 to use the new server features."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Add Gmail, Google Drive, Docs, Sheets, Slides and Calendar from the Marketplace. Sign in with your Google account; you do not need to set up Google Cloud.",
+          "Open Your Year with OpenBot from the sidebar card to see a short recap of your year on a server, and share it as a picture or a video.",
+          "A new thread now gets a short title from the agent's model."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agents now try to solve a CAPTCHA themselves before they ask you to take over the browser.",
+          "Long file names are now cut in the middle, so you can still see the file type."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "A message that you send to a busy Claude agent no longer makes it stop its task.",
+          "An agent's question card no longer closes by itself after 10 minutes."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.86.1",
+    "date": "2026-12-08",
+    "notices": ["Update your joined server to 0.86.1 to connect WhatsApp agents there."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Connect up to 5 WhatsApp agents with their API keys in Marketplace › Apps › WhatsApp, and select the OpenBot agent that answers each one."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Linking a WhatsApp number as a device is now the legacy way. A number that is already linked keeps working."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": ["An agent can check the status of its teammates again when a queued message is damaged."]
+      }
+    ]
+  },
+  {
+    "version": "0.86.0",
+    "date": "2026-12-07",
+    "notices": ["Update your joined server to 0.86.0 to use the new server features."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Add a Codex, Claude or Gemini account with an API key in Settings.",
+          "Pin an agent or a channel at the top of its folder in the sidebar.",
+          "A scheduled routine can run a check script and skip the model call when there is nothing to do."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "A routine that was due while OpenBot restarted for an update now runs after the restart.",
+          "Server Transfer now keeps nested folders and the channels in them."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.85.0",
     "date": "2026-12-05",
     "notices": [

@@ -11,6 +11,7 @@ import {
   type AgentMemoryLimit,
   type AgentSummary,
   type BusyMessageMode,
+  type ContextCompactionSize,
   DEFAULT_AGENT_DEFAULTS,
   DEFAULT_MACHINE_ALERT_SETTINGS,
   DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING,
@@ -28,6 +29,7 @@ import {
 import { copiedTransferUpload } from "@openbot/team-client/team-api-requests";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/instance-transfer-everything-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-transfer-everything-"));
@@ -174,8 +176,7 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 
 function codexLog(): Array<{ method: string; params: unknown }> {
   try {
-    return readFileSync(fakeLog, "utf8")
-      .split("\n")
+    return completeLines(readFileSync(fakeLog, "utf8"))
       .filter(Boolean)
       .map((line) => JSON.parse(line));
   } catch {
@@ -212,6 +213,8 @@ function profile(name: string) {
       setAccountActive: () => {},
       refresh: () => {},
       ensureHost: () => Effect.void,
+      removed: () => false,
+      connectAgain: () => Effect.void,
       registerRoute: (routeId) => Effect.succeed(`https://signal.example.test/v1/webhooks/${routeId}`),
       revokeRoute: () => Effect.void,
     },
@@ -225,6 +228,7 @@ function profile(name: string) {
   const serverPreferences: {
     timezone: string | null;
     personality: { responseStyle: ResponseStyle };
+    sharedInstructions: { enabled: boolean; aboutUser: string; rules: string };
     busyMessageMode: { mode: BusyMessageMode };
     agentDefaults: AgentDefaults;
     memoryLimit: { limit: AgentMemoryLimit };
@@ -237,12 +241,14 @@ function profile(name: string) {
     cacheExpiryCompaction: boolean;
     mediaApprovalCredits: MediaApprovalCreditsSetting;
     claudeCompactWindow: number | null;
+    contextCompactionSizes: ContextCompactionSize[];
     machineAlerts: MachineAlertSettings;
     modelVisibility: { provider: string; hidden: string[] }[];
     turnLimits: HostTurnLimitsInput;
   } = {
     timezone: null,
     personality: { responseStyle: "natural" },
+    sharedInstructions: { enabled: false, aboutUser: "", rules: "" },
     busyMessageMode: { mode: "queue" },
     agentDefaults: DEFAULT_AGENT_DEFAULTS,
     memoryLimit: { limit: 128 },
@@ -255,6 +261,7 @@ function profile(name: string) {
     cacheExpiryCompaction: true,
     mediaApprovalCredits: DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING,
     claudeCompactWindow: null,
+    contextCompactionSizes: [],
     machineAlerts: DEFAULT_MACHINE_ALERT_SETTINGS,
     modelVisibility: [],
     turnLimits: { turnLimit: null, agentTaskLimit: null },
@@ -311,6 +318,7 @@ function profile(name: string) {
     serverPreferences: {
       timezone: preference("timezone"),
       personality: preference("personality"),
+      sharedInstructions: preference("sharedInstructions"),
       busyMessageMode: preference("busyMessageMode"),
       agentDefaults: preference("agentDefaults"),
       memoryLimit: preference("memoryLimit"),
@@ -323,6 +331,7 @@ function profile(name: string) {
       cacheExpiryCompaction: preference("cacheExpiryCompaction"),
       mediaApprovalCredits: preference("mediaApprovalCredits"),
       claudeCompactWindow: preference("claudeCompactWindow"),
+      contextCompactionSizes: preference("contextCompactionSizes"),
       machineAlerts: preference("machineAlerts"),
       modelVisibility: preference("modelVisibility"),
       turnLimits: preference("turnLimits"),
@@ -673,6 +682,11 @@ try {
   Object.assign(source.serverPreferences, {
     timezone: "Europe/Warsaw",
     personality: { responseStyle: "classic" },
+    sharedInstructions: {
+      enabled: true,
+      aboutUser: "I am Ada, an editor in Warsaw.",
+      rules: "Write in British English.",
+    },
     busyMessageMode: { mode: "steer" },
     agentDefaults: { ...DEFAULT_AGENT_DEFAULTS, commitCoAuthor: !DEFAULT_AGENT_DEFAULTS.commitCoAuthor },
     memoryLimit: { limit: 256 },
@@ -691,6 +705,10 @@ try {
       videoModel: null,
     },
     claudeCompactWindow: 400_000,
+    contextCompactionSizes: [
+      { provider: "codex", tokens: 300_000 },
+      { provider: "pi", tokens: null },
+    ],
     machineAlerts: { diskPercent: 70, memoryPercent: 75, cpuPercent: 80, responsibleMemberId: "member-on-old-server" },
     modelVisibility: [{ provider: "codex", hidden: ["gpt-old-model"] }],
     turnLimits: { turnLimit: "unlimited", agentTaskLimit: 6 },
@@ -781,7 +799,12 @@ try {
   assert.ok(manifestBytes, "The file has no manifest.");
   const manifest: {
     agents: { name: string; preferences?: { hidden?: boolean; hiddenWorks?: boolean } }[];
-    serverPreferences?: { timezone?: unknown; promptCacheTtl?: unknown; ownerNotificationLevel?: unknown };
+    serverPreferences?: {
+      timezone?: unknown;
+      promptCacheTtl?: unknown;
+      ownerNotificationLevel?: unknown;
+      claudeCompactWindow?: unknown;
+    };
     settings?: { workflows?: { title: string; format?: unknown; graph: unknown }[] };
   } = JSON.parse(new TextDecoder().decode(manifestBytes));
   const fileWorkflows = manifest.settings?.workflows ?? [];
@@ -852,7 +875,11 @@ try {
       manifest.serverPreferences.ownerNotificationLevel === "needs-me",
     JSON.stringify(manifest.serverPreferences),
   );
-  if (manifest.serverPreferences) manifest.serverPreferences.promptCacheTtl = "9h";
+  if (manifest.serverPreferences) {
+    manifest.serverPreferences.promptCacheTtl = "9h";
+    manifest.serverPreferences.claudeCompactWindow = null;
+  }
+  target.serverPreferences.claudeCompactWindow = 200_000;
   const filePreferences = (name: string) => manifest.agents.find((agent) => agent.name === name)?.preferences;
   pass(
     "the file says that its hidden agents work",
@@ -897,22 +924,36 @@ try {
     "an import without server preferences, as a released client sends, replaces none of them",
     released.serverPreferences.timezone === null &&
       released.serverPreferences.personality.responseStyle === "natural" &&
+      released.serverPreferences.sharedInstructions.rules === "" &&
       released.identity.saved.length === 0 &&
       !released.identity.name.endsWith("source") &&
       !releasedResult.warnings.some((warning) => warning.includes("server preference")),
     JSON.stringify({ timezone: released.serverPreferences.timezone, saved: released.identity.saved.length }),
   );
-  const { promptCacheTtl: _ttl, ...movedPreferences } = {
+  const {
+    promptCacheTtl: _ttl,
+    claudeCompactWindow: _sourceClaudeSize,
+    ...movedPreferences
+  } = {
     ...source.serverPreferences,
     machineAlerts: { ...source.serverPreferences.machineAlerts, responsibleMemberId: null },
   };
-  const { promptCacheTtl: targetTtl, ...arrivedPreferences } = target.serverPreferences;
+  const {
+    promptCacheTtl: targetTtl,
+    claudeCompactWindow: targetClaudeSize,
+    ...arrivedPreferences
+  } = target.serverPreferences;
   pass(
     "the server preferences arrive",
     JSON.stringify(arrivedPreferences) === JSON.stringify(movedPreferences),
     JSON.stringify(target.serverPreferences),
   );
   pass("a server preference that is not valid is left out", targetTtl === "5m", targetTtl);
+  pass(
+    "a file from an older host with no Claude context size keeps the size of this host",
+    targetClaudeSize === 200_000,
+    String(targetClaudeSize),
+  );
   const targetSkills = await runCauseEffect(target.library.list());
   const factCheck = targetSkills.filter((skill) => skill.slug === "fact-check");
   pass(

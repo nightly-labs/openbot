@@ -11,7 +11,9 @@ import {
   agentProviderDescriptor,
   agentProviderName,
   type CacheExpiryCompactionSetting,
-  type ClaudeCompactWindowSetting,
+  CONTEXT_COMPACTION_SIZE_PROVIDERS,
+  type ContextCompactionSizes,
+  type ContextCompactionSizeUpdate,
   type CustomAgentResult,
   type CustomAgentSummary,
   type CustomProviderResult,
@@ -56,6 +58,7 @@ import { CACHE_EXPIRY_COMPACTION_CAPABILITY } from "@openbot/contracts/team-prot
 import { CLAUDE_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { CLAUDE_COMPACT_WINDOW_CAPABILITY } from "@openbot/contracts/team-protocol/claude-compact-window-v1";
 import { CODEX_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/codex-api-key-v1";
+import { CONTEXT_COMPACTION_SIZES_CAPABILITY } from "@openbot/contracts/team-protocol/context-compaction-sizes-v1";
 import { CUSTOM_AGENTS_CAPABILITY } from "@openbot/contracts/team-protocol/custom-agents-v1";
 import {
   CUSTOM_PROVIDER_EDIT_CAPABILITY,
@@ -127,7 +130,7 @@ import {
   deleteCustomProvider,
   downloadProviderRuntime,
   getHostCacheExpiryCompaction,
-  getHostClaudeCompactWindow,
+  getHostContextCompactionSizes,
   getHostModelVisibility,
   getHostPromptCacheTtl,
   getHostProviderDefault,
@@ -146,7 +149,7 @@ import {
   saveCustomAgent,
   saveCustomProvider,
   setHostCacheExpiryCompaction,
-  setHostClaudeCompactWindow,
+  setHostContextCompactionSize,
   setHostModelVisibility,
   setHostPromptCacheTtl,
   setHostProviderDefault,
@@ -384,6 +387,18 @@ export function relayPage(
   return { url: page.toString(), state, paste: returns || state !== null };
 }
 
+function compactWindowAdmin(request: TeamApiRequest, has: (capability: string) => boolean) {
+  const perProvider = has(CONTEXT_COMPACTION_SIZES_CAPABILITY);
+  if (!perProvider && !has(CLAUDE_COMPACT_WINDOW_CAPABILITY)) return null;
+  const providers: readonly AgentProviderId[] = perProvider ? CONTEXT_COMPACTION_SIZE_PROVIDERS : ["claude"];
+  return {
+    covers: (provider: AgentProviderId): boolean => providers.includes(provider),
+    read: (): Promise<ContextCompactionSizes> => runTeamRequest(getHostContextCompactionSizes(request, perProvider)),
+    set: (update: ContextCompactionSizeUpdate): Promise<ContextCompactionSizes> =>
+      runTeamRequest(setHostContextCompactionSize(request, update, perProvider)),
+  };
+}
+
 export function createProviderAdmin(request: TeamApiRequest, capabilities: readonly string[]) {
   const has = (capability: string) => capabilities.includes(capability);
   const runtimeRoutes = has(PROVIDERS_V8_CAPABILITY)
@@ -574,13 +589,7 @@ export function createProviderAdmin(request: TeamApiRequest, capabilities: reado
             runTeamRequest(setHostCacheExpiryCompaction(request, enabled)),
         }
       : null,
-    compactWindow: has(CLAUDE_COMPACT_WINDOW_CAPABILITY)
-      ? {
-          read: (): Promise<ClaudeCompactWindowSetting> => runTeamRequest(getHostClaudeCompactWindow(request)),
-          set: (tokens: number | null): Promise<ClaudeCompactWindowSetting> =>
-            runTeamRequest(setHostClaudeCompactWindow(request, tokens)),
-        }
-      : null,
+    compactWindow: compactWindowAdmin(request, has),
     environment: has(PROVIDER_ENVIRONMENT_CAPABILITY)
       ? {
           read: (provider: ProviderEnvironmentProvider): Promise<ProviderEnvironment> =>

@@ -13,7 +13,6 @@ import { isQueueEditRoute, QueueEditRejectedError } from "@openbot/contracts/tea
 import type { TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import { sourceText } from "@openbot/i18n/source";
 import { type RemoteTeamDirectoryClient, runTeamEffect } from "@openbot/team-client";
-import { bytesToBase64 } from "@openbot/team-client/base64";
 import type {
   RemoteDownloadProgress,
   RemoteFileUpload,
@@ -25,11 +24,12 @@ import type {
 } from "@openbot/team-client/remote-peer";
 import { remoteWorkspaceReadTimeout } from "@openbot/team-client/remote-recovery";
 import { referenceFrom } from "@openbot/user-errors";
-import { File, FileMode } from "expo-file-system";
+import { File } from "expo-file-system";
 import { supportLog, supportLogUrl } from "@/features/support/model/support-log";
 import { InactiveRequestError } from "@/features/workspace/model/pending-approvals";
 import { referencedError } from "@/features/workspace/model/referenced-error";
 import { uploadCancelled } from "@/features/workspace/model/upload-cancels";
+import { readFileBase64Part } from "@/shared/lib/read-file-base64";
 import { currentText } from "@/shared/lib/text";
 
 export type RemoteTeamCommandInput =
@@ -149,15 +149,8 @@ export function createTeamFileTransfers(cancelUpload: () => void) {
     },
     actions: {
       digestUploadFile: async (ref: string) => uploadFile(ref).digest("SHA-256"),
-      readUploadFile: async ({ ref, offset, length }: { ref: string; offset: number; length: number }) => {
-        const handle = uploadFile(ref).open(FileMode.ReadOnly);
-        try {
-          handle.offset = offset;
-          return bytesToBase64(await handle.readBytes(length));
-        } finally {
-          handle.close();
-        }
-      },
+      readUploadFile: async ({ ref, offset, length }: { ref: string; offset: number; length: number }) =>
+        readFileBase64Part(uploadFile(ref), offset, length),
       writeDownloadFile: async ({ ref, base64, append }: { ref: string; base64: string; append: boolean }) => {
         if (!downloadFiles.has(ref)) throw new Error("The file is not part of a download.");
         await partialFile(ref).write(base64, { encoding: "base64", append });

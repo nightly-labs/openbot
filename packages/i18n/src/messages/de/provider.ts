@@ -51,6 +51,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "Diagnosedaten kopieren",
   "provider.action.cancelRestart": "Neustart abbrechen",
   "provider.restartPending": "Startet neu, sobald die aktuellen Aufgaben beendet sind",
+  "provider.endpointWait.title": "Endpunkt-Änderungen warten",
+  "provider.endpointWait.agents":
+    "{name} liest deine Endpunkt-Änderungen, wenn die Hintergrundarbeit von {agents} endet, bis zu 30 Minuten nachdem diese Arbeit ruhig wird.",
+  "provider.endpointWait.background":
+    "{name} liest deine Endpunkt-Änderungen, wenn die Hintergrundarbeit seiner Agenten endet, bis zu 30 Minuten nachdem diese Arbeit ruhig wird.",
+  "provider.endpointWait.restart": "Ein Neustart liest sie sofort und beendet diese Arbeit.",
+  "provider.picker.customPendingBackground":
+    "Die Modelle deiner Endpunkte sind noch nicht geladen. Der Anbieter liest sie, wenn die Hintergrundarbeit seiner Agenten endet. Servereinstellungen > Anbieter zeigt, welche Agenten.",
   "provider.action.install": "Installieren",
   "provider.action.signIn": "Anmelden",
   "provider.action.apiKey": "API-Schlüssel",
@@ -321,7 +329,7 @@ export const messages = {
   "provider.settings.promptCacheLoadFailed": "Die Prompt-Cache-Dauer dieses Servers konnte nicht geladen werden.",
   "provider.settings.cacheExpiryCompaction": "Vor Ablauf des Caches komprimieren",
   "provider.settings.cacheExpiryCompactionDescription":
-    "Wenn ein Chat mit 200K oder mehr Tokens Kontext mit einem 1-Stunden-Cache inaktiv ist, komprimiert der Agent den Kontext, bevor der Cache abläuft. Dann liest die nächste Nachricht nicht den ganzen Kontext erneut ohne Cache.",
+    "Wenn ein Chat mit 100K oder mehr Tokens Kontext mit einem 1-Stunden-Cache inaktiv ist, komprimiert der Agent den Kontext, bevor der Cache abläuft. Dann liest die nächste Nachricht nicht den ganzen Kontext erneut ohne Cache.",
   "provider.settings.cacheExpiryCompactionLoadFailed":
     "Die Komprimierungseinstellung dieses Servers konnte nicht geladen werden.",
   "provider.settings.claudeSetup": "Claude Code",
@@ -335,7 +343,10 @@ export const messages = {
   "provider.settings.compactWindow": "Chats komprimieren bei",
   "provider.settings.compactWindowDescription":
     "Claude Code fasst die älteren Runden eines Chats zusammen, wenn der Chat diese Größe erreicht. Weniger hält Runden schnell und günstig. Mehr behält mehr Details. Ein Modell mit kleinerem Fenster komprimiert an seiner eigenen Grenze.",
+  "provider.settings.compactWindowOpenBotDescription":
+    "OpenBot fasst die älteren Runden eines Chats zusammen, wenn der Chat diese Größe erreicht. Weniger hält Runden schnell und günstig. Mehr behält mehr Details. Ein Modell mit kleinerem Fenster komprimiert an seiner eigenen Grenze.",
   "provider.settings.compactWindowDefault": "Claude Code-Standard",
+  "provider.settings.compactWindowModelLimit": "Modellgrenze",
   "provider.settings.compactWindowTokens": "{size} Tokens",
   "provider.settings.compactWindowLoadFailed": "Die Komprimierungsgröße dieses Servers konnte nicht geladen werden.",
   "provider.settings.environment": "Umgebung",

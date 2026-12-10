@@ -299,6 +299,10 @@ export const messages = {
   "routine.webhook.urlPending": "יוצר את נקודת הקצה…",
   "routine.webhook.urlPendingOffline": "יוצג כשהמארח יתחבר לממסר.",
   "routine.webhook.relayOffline": "המארח לא מחובר. בקשות לנקודת הקצה הזו ייכשלו עד שיתחבר.",
+  "routine.webhook.hostRemoved":
+    "ה-OpenBot הזה הוסר מהחשבון שלך, ולכן נקודת הקצה הזו הפסיקה לעבוד. יש לחבר אותו שוב כדי לקבל נקודת קצה חדשה ולמסור אותה לשולח.",
+  "routine.webhook.connectAgain": "חיבור מחדש",
+  "routine.webhook.connectAgainFailed": "לא ניתן לחבר שוב את ה-OpenBot הזה. יש לנסות שוב.",
   "routine.webhook.events": "אירועים",
   "routine.webhook.filterEvents": "סינון אירועים",
   "routine.webhook.eventsAll": "כל האירועים",
@@ -368,6 +372,11 @@ export const messages = {
   "routine.settings.missedPolicy.runOnce": "להריץ פעם אחת כש-OpenBot נפתח",
   "routine.settings.runInThread": "הרצה בשרשור נפרד",
   "routine.settings.runInSaveFailed": "השגרה נשמרה, אבל ההגדרה של השרשור הנפרד לא נשמרה. יש לנסות שוב.",
+  "routine.settings.checkScript.label": "סקריפט בדיקה",
+  "routine.settings.checkScript.help":
+    "לפני כל הרצה מתוזמנת, OpenBot מריץ את הסקריפט הזה מתיקיית הסקריפטים של הסוכן. אם הסקריפט לא מוצא שום דבר חדש, ההרצה מסתיימת בלי המודל.",
+  "routine.settings.checkScript.remove": "הסרת הסקריפט",
+  "routine.settings.checkScript.removeFailed": "סקריפט הבדיקה לא הוסר. יש לנסות שוב.",
   "routine.settings.resultDestination": "שליחת תשובות אל",
   "routine.settings.resultDestination.none": "הצ'אט הזה בלבד",
   "routine.settings.resultDestination.place": "{connection} · {place}",
@@ -379,4 +388,12 @@ export const messages = {
   "routine.settings.discardDescription": "השינויים שלא נשמרו בשגרה הזו יאבדו.",
   "routine.settings.discardConfirm": "ביטול שינויים",
   "routine.settings.keepEditing": "המשך עריכה",
+  "routine.webhook.domainUse": "שימוש בדומיין משלך",
+  "routine.webhook.domainChange": "שינוי דומיין",
+  "routine.webhook.domainLabel": "דומיין ה-Webhook",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "פרוקסי בדומיין הזה חייב לשלוח כל בקשה ללא שינוי אל hooks.openbot.run. כל נקודות הקצה של Webhook בשרת הזה משתמשות בו. השאר ריק כדי להשתמש בברירת המחדל.",
+  "routine.webhook.domainChecking": "בודק את הדומיין…",
+  "routine.webhook.domainFailed": "לא ניתן לשמור את הדומיין.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -126,7 +126,9 @@ export const messages = {
   "error.agent.compactionConnectionLostAddress":
     "에이전트가 컨텍스트를 압축하는 동안 연결이 끊겨 작업이 멈췄어요. 인터넷 연결을 확인해 주세요. {provider} 설정의 변수에 있는 {variable}가 모델 서비스의 API 주소(보통 /v1로 끝남)인지도 확인해 주세요. 그런 다음 메시지를 보내 주세요.",
   "error.agent.compactionLoopStopped":
-    "{provider}이(가) 컨텍스트를 계속 압축했지만 매번 너무 가득 차 있어 계속할 수 없어서 OpenBot이 이 턴을 중지했습니다. 이 에이전트에 필요 없는 MCP 서버나 컴퓨터 사용을 끈 다음 메시지를 보내세요. 사용자나 에이전트가 {provider}의 압축 시점을 바꿨다면 그 변경을 되돌리세요.",
+    "{provider}이(가) 컨텍스트를 계속 압축했지만 매번 너무 가득 차 있어 계속할 수 없어서 OpenBot이 이 턴을 중지했습니다. 더 큰 컨텍스트 창을 가진 모델을 선택하세요. 사용자나 에이전트가 {provider}의 압축 시점을 바꿨다면 그 변경을 되돌리세요.",
+  "error.agent.compactionLoopFreshSession":
+    "{provider}이(가) 컨텍스트를 계속 압축했지만 매번 너무 가득 차 있어 계속할 수 없어서 OpenBot이 이 턴을 중지했습니다. 다음 메시지는 이 채팅에서 새 {provider} 세션을 시작합니다. 에이전트가 이전 작업의 일부 세부 정보를 잊을 수 있으니 중요한 내용은 다시 알려 주세요.",
   "error.agent.compactionRepeatStopped":
     "파일 또는 도구 결과가 모델의 컨텍스트 창에 들어가지 않아 {provider}이(가) 한 턴에서 이 채팅을 계속 줄여야 했습니다. OpenBot이 이 턴을 중지했습니다. 에이전트에게 파일의 더 작은 부분을 읽도록 요청하거나, 컨텍스트 창이 더 큰 모델을 선택하세요.",
   "error.agent.selectedGone": "선택한 에이전트가 더 이상 없어요.",
@@ -239,4 +241,5 @@ export const messages = {
   "error.agent.terminalFailed": "터미널을 시작할 수 없습니다.",
   "error.agent.retryUnavailable": "지금은 이 턴을 다시 시도할 수 없습니다.",
   "error.agent.retryModelUnavailable": "지금은 이 에이전트에서 이 모델을 사용할 수 없습니다.",
+  "error.agent.memorySourceAccount": "먼저 이 에이전트의 메모리 앱에 로그인하세요.",
 } as const satisfies PartialTranslation<typeof source>;

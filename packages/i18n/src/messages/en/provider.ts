@@ -44,6 +44,14 @@ export const messages = defineMessages("provider", {
   "provider.action.copyDiagnostics": "Copy diagnostics",
   "provider.action.cancelRestart": "Cancel restart",
   "provider.restartPending": "Restarts after the current tasks stop",
+  "provider.endpointWait.title": "Endpoint changes wait",
+  "provider.endpointWait.agents":
+    "{name} reads your endpoint changes when the background work of {agents} stops, up to 30 minutes after that work goes quiet.",
+  "provider.endpointWait.background":
+    "{name} reads your endpoint changes when the background work of its agents stops, up to 30 minutes after that work goes quiet.",
+  "provider.endpointWait.restart": "Restart reads them now and stops that work.",
+  "provider.picker.customPendingBackground":
+    "The models of your endpoints are not loaded yet. The provider reads them when the background work of its agents stops. Server settings > Providers shows which agents.",
   "provider.action.install": "Install",
   "provider.action.signIn": "Sign in",
   "provider.action.apiKey": "API key",
@@ -366,7 +374,7 @@ export const messages = defineMessages("provider", {
   "provider.settings.promptCacheLoadFailed": "Could not load the prompt cache time of this server.",
   "provider.settings.cacheExpiryCompaction": "Compact before the cache expires",
   "provider.settings.cacheExpiryCompactionDescription":
-    "When a chat with 200K or more tokens of context is idle with a 1 hour cache, the agent compacts the context before the cache expires. Then the next message does not read the full context again with no cache.",
+    "When a chat with 100K or more tokens of context is idle with a 1 hour cache, the agent compacts the context before the cache expires. Then the next message does not read the full context again with no cache.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "Could not load the compaction setting of this server.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Use my Claude Code setup",
@@ -379,7 +387,10 @@ export const messages = defineMessages("provider", {
   "provider.settings.compactWindow": "Compact chats at",
   "provider.settings.compactWindowDescription":
     "Claude Code sums up the older turns of a chat when the chat reaches this size. Lower keeps turns fast and cheap. Higher keeps more detail. A model with a smaller window compacts at its own limit.",
+  "provider.settings.compactWindowOpenBotDescription":
+    "OpenBot sums up the older turns of a chat when the chat reaches this size. Lower keeps turns fast and cheap. Higher keeps more detail. A model with a smaller window compacts at its own limit.",
   "provider.settings.compactWindowDefault": "Claude Code default",
+  "provider.settings.compactWindowModelLimit": "Model limit",
   "provider.settings.compactWindowTokens": "{size} tokens",
   "provider.settings.compactWindowLoadFailed": "Could not load the compaction size of this server.",
   "provider.settings.environment": "Environment",

@@ -7,9 +7,9 @@ import {
   type AgentDatabaseHostMessage,
   type AgentDatabaseHostProcess,
 } from "../backend/agent-data/agent-database-protocol";
+import { checkDatabaseIntegrityInWorker, isDamagedDatabaseCode } from "../backend/database/database-check-worker";
 
 const logger = createOpenBotLogger("database-check");
-const DAMAGED_FILE_CODES = new Set([11, 26]);
 
 const OUTPUT_TAIL_CHARS = 1_900;
 
@@ -37,7 +37,18 @@ export function spawnAgentDatabaseHost(): AgentDatabaseHostProcess {
   };
 }
 
-export function checkDatabaseIntegrityInHost(databasePath: string): Effect.Effect<readonly unknown[] | null> {
+export function checkDatabaseIntegrityOffMainThread(
+  databasePath: string,
+  usesHost: boolean,
+): Effect.Effect<readonly unknown[] | null> {
+  return (usesHost ? checkDatabaseIntegrityInHost(databasePath) : Effect.succeed(null)).pipe(
+    Effect.flatMap((problems) =>
+      problems === null ? checkDatabaseIntegrityInWorker(databasePath) : Effect.succeed(problems),
+    ),
+  );
+}
+
+function checkDatabaseIntegrityInHost(databasePath: string): Effect.Effect<readonly unknown[] | null> {
   return Effect.callback<readonly unknown[] | null>((resume) => {
     let host: AgentDatabaseHostProcess;
     try {
@@ -65,7 +76,7 @@ export function checkDatabaseIntegrityInHost(databasePath: string): Effect.Effec
         host.send({ kind: "integrity-check", id: 1, databasePath });
       } else if (message.ok) {
         settle(message.result.rows.map((row) => row[0]));
-      } else if (DAMAGED_FILE_CODES.has((message.failure.sqliteCode ?? 0) & 0xff)) {
+      } else if (isDamagedDatabaseCode(message.failure.sqliteCode)) {
         settle([message.failure.message]);
       } else {
         logger.warn("The database check process could not run the check.", message.failure);

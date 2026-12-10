@@ -17,6 +17,7 @@ export const messages = {
   "mobile.link.plugin.view": "عرض الإضافة",
   "mobile.link.unavailable.title": "الرابط غير متاح",
   "mobile.link.unavailable.description": "هذا الرابط غير صالح، أو لم يعد متاحًا، أو غير مدعوم على الهاتف.",
+  "mobile.link.unavailable.home": "الانتقال إلى الرئيسية",
   "mobile.link.template.signInTitle": "سجّل الدخول لإضافة هذا الوكيل",
   "mobile.link.template.signInDescription":
     "امسح رمز QR في OpenBot على حاسوبك. بعد ذلك يمكنك مراجعة الوكيل قبل إضافته.",

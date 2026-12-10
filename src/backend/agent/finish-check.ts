@@ -20,6 +20,7 @@ const MISSING_CHARACTERS = 600;
 const EARLIER_ANSWERS = 3;
 const EARLIER_ANSWER_CHARACTERS = 2_000;
 const COMPLETED_FORMS = 10;
+const SHOWN_FILES = 20;
 
 export const FinishCheckResult = Schema.Struct({
   verdict: Schema.Literals(["done", "continue", "user", "blocked", "waiting"]),
@@ -51,6 +52,7 @@ export interface FinishCheckInput {
   earlierAnswers?: readonly string[];
   earlierGaps?: readonly string[];
   completedForms?: readonly string[];
+  shownFiles?: readonly string[];
   continuations: number;
   awaitsTeammate?: boolean;
 }
@@ -114,18 +116,30 @@ export function completedFormLine(message: Pick<ConversationMessage, "questionPr
   );
   const secret = answered.some((question) => question.isSecret);
   if (answered.length === 0 || (block?.apiKey && !secret)) return null;
-  const status = block?.apiKey || block?.vault ? "saved" : block?.location ? "shared" : "answered";
+  const status = block?.health
+    ? block.health.action === "read"
+      ? "shared"
+      : block.state.outcome
+        ? "saved"
+        : "not saved"
+    : block?.apiKey || block?.vault
+      ? "saved"
+      : block?.location
+        ? "shared"
+        : "answered";
   const kind = block?.apiKey
     ? "API key form"
     : block?.vault
       ? "Vault form"
       : block?.location
         ? "location form"
-        : !block
-          ? "question"
-          : secret
-            ? "secure form"
-            : "form";
+        : block?.health
+          ? "Apple Health form"
+          : !block
+            ? "question"
+            : secret
+              ? "secure form"
+              : "form";
   const title = block && "title" in block.spec && block.spec.title ? ` "${oneLine(block.spec.title)}"` : "";
   const fields = answered.map((question) => oneLine(question.header)).join(", ");
   return `${status}: ${kind}${title} (${fields})`;
@@ -139,6 +153,28 @@ function completedFormLines(forms: readonly string[]): string[] {
     "<completed-forms>",
     ...forms.slice(-COMPLETED_FORMS).map((form) => `- ${clip(oneLine(form), STEP_CHARACTERS)}`),
     "</completed-forms>",
+  ];
+}
+
+export function shownFileNames(
+  message: Pick<ConversationMessage, "author" | "status" | "attachments" | "imageGeneration" | "videoGeneration">,
+): string[] {
+  if (message.author !== "assistant" || message.status === "failed") return [];
+  const names = (message.attachments ?? []).map((attachment) => attachment.name);
+  if (names.length > 0) return names;
+  if (message.imageGeneration && !message.imageGeneration.error) return ["a generated picture"];
+  if (message.videoGeneration && !message.videoGeneration.error) return ["a generated video"];
+  return [];
+}
+
+function shownFileLines(files: readonly string[]): string[] {
+  if (files.length === 0) return [];
+  return [
+    "",
+    "Files that OpenBot already showed to the user in the chat for this request, with the agent's answers:",
+    "<shown-files>",
+    ...files.slice(-SHOWN_FILES).map((file) => `- ${clip(oneLine(file).replace(/[<>]/g, ""), STEP_CHARACTERS)}`),
+    "</shown-files>",
   ];
 }
 
@@ -159,6 +195,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
   const plan = input.plan?.steps.map((step) => `- [${step.status}] ${oneLine(step.text)}`) ?? [];
   const earlier = earlierTurnLines(input.earlierAnswers ?? [], input.earlierGaps ?? []);
   const forms = completedFormLines(input.completedForms ?? []);
+  const files = shownFileLines(input.shownFiles ?? []);
   const answer = answerPart(input.answer.trim(), ANSWER_CHARACTERS);
   const partShown = answer.includes(MIDDLE_LEFT_OUT) || earlier.some((line) => line.includes(MIDDLE_LEFT_OUT));
   const resultsShortened = shownTools.some(
@@ -211,6 +248,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
       : []),
     ...earlier,
     ...forms,
+    ...files,
     "",
     ...(tools.length === 0
       ? ["The agent used no tools in its last turn."]
@@ -274,6 +312,11 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
           "A form in <completed-forms> is done. Do not tell the agent to show it again or to ask the user again for the same key, answer, or item, also not in different words, unless a tool step shows that the given value was refused.",
         ]
       : []),
+    ...(files.length > 0
+      ? [
+          "The user already has each file in <shown-files>, also when the answer text does not mention it. Do not tell the agent to attach, send, or show it again, also not in different words. Judge the other parts of the request as usual.",
+        ]
+      : []),
     "",
     `JSON shape: {"verdict":"done"|"continue"|"user"|"blocked"${input.awaitsTeammate ? '|"waiting"' : ""},"missing":"for continue only: what is not done, as at most 3 short instructions to the agent"}`,
   ].join("\n");
@@ -283,4 +326,12 @@ export function finishCheckGap(result: FinishCheckResult): string | null {
   if (result.verdict !== "continue") return null;
   const missing = result.missing?.trim();
   return missing ? clip(missing, MISSING_CHARACTERS) : null;
+}
+
+const ROUTINE_ONLY_TOOL_NAME = new RegExp(
+  `(?<![A-Za-z0-9])(?:${ROUTINE_NO_UPDATE_TOOL}|${ROUTINE_REPORT_FAILURE_TOOL})(?![A-Za-z0-9_])`,
+);
+
+export function namesRoutineOnlyTool(gap: string): boolean {
+  return ROUTINE_ONLY_TOOL_NAME.test(gap);
 }

@@ -1,5 +1,79 @@
 [
   {
+    "version": "0.87.0",
+    "date": "2026-12-08",
+    "notices": ["Atualize o servidor em que você entrou para a versão 0.87.0 para usar os novos recursos do servidor."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Adicione Gmail, Google Drive, Docs, Sheets, Slides e Calendar pela Loja. Entre com a sua conta do Google; você não precisa configurar o Google Cloud.",
+          "Abra Your Year with OpenBot pelo cartão na barra lateral para ver um resumo curto do seu ano em um servidor e compartilhe como imagem ou vídeo.",
+          "Um novo tópico agora recebe um título curto do modelo do agente."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Os agentes agora tentam resolver um CAPTCHA sozinhos antes de pedir que você assuma o controle do navegador.",
+          "Nomes de arquivo longos agora são cortados no meio, para que você ainda veja o tipo do arquivo."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Uma mensagem enviada a um agente do Claude ocupado não faz mais o agente interromper a tarefa dele.",
+          "O cartão de pergunta de um agente não se fecha mais sozinho depois de 10 minutos."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.86.1",
+    "date": "2026-12-08",
+    "notices": ["Atualize o servidor em que você entrou para a versão 0.86.1 para conectar os agentes do WhatsApp lá."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Conecte até 5 agentes do WhatsApp com as chaves de API deles em Loja › Apps › WhatsApp e escolha o agente do OpenBot que responde a cada um."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Vincular um número do WhatsApp como dispositivo agora é o método antigo. Um número que já está vinculado continua funcionando."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": ["Um agente pode verificar o status dos colegas de novo quando uma mensagem na fila está danificada."]
+      }
+    ]
+  },
+  {
+    "version": "0.86.0",
+    "date": "2026-12-07",
+    "notices": ["Atualize para a versão 0.86.0 o servidor em que você entrou para usar os novos recursos do servidor."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Adicione uma conta do Codex, Claude ou Gemini com uma chave de API em Configurações.",
+          "Fixe um agente ou um canal no topo da pasta correspondente na barra lateral.",
+          "Uma rotina agendada pode executar um script de verificação e pular a chamada ao modelo quando não há nada a fazer."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Se uma rotina estava agendada para rodar enquanto o OpenBot reiniciava para aplicar uma atualização, agora ela é executada após a reinicialização.",
+          "A transferência de servidor agora mantém as subpastas e os canais que estão nelas."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.85.0",
     "date": "2026-12-05",
     "notices": [

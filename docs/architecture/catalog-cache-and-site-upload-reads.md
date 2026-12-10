@@ -1,7 +1,8 @@
 # Catalog cache and site upload reads
 
-Two mode vars of the account Worker decrease D1 reads. Production, preview and the test
-environment use `off`. With `off`, the queries are the same as before.
+Two mode vars of the account Worker decrease D1 reads. Production uses `on` for both from
+2026-12-06, and preview and the test environment use `off`. With `off`, the queries are the same as
+before.
 
 E2E: `bun run test:catalog-site-reads` (`apps/auth-api/scripts/catalog-site-reads-e2e.ts`). It runs
 the local Worker with a counted D1 and writes `.openbot-build/catalog-site-reads/report.json`.

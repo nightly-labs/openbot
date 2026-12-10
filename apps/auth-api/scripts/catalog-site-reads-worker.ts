@@ -25,15 +25,17 @@ export interface SeedIds {
 }
 
 export type ProbeRequest =
-  | { op: "seed-skill"; name: string }
+  | { op: "seed-skill"; name: string; description?: string }
   | { op: "seed-agent"; name: string }
   | { op: "skills-list" }
+  | { op: "skills-search"; query: string }
   | { op: "skills-get"; skillId: string }
   | { op: "skills-page"; slug: string }
   | { op: "skills-summaries"; skillIds: string[] }
   | { op: "skills-mine" }
   | { op: "skills-verify"; skillId: string; verified: boolean }
   | { op: "agents-list" }
+  | { op: "agents-search"; query: string }
   | { op: "agents-listing"; agentId: string }
   | { op: "agents-mine" }
   | { op: "agents-feature"; agentId: string; featured: boolean }
@@ -58,9 +60,9 @@ const PROBE_USER: AuthUser = {
 
 const CONDITIONAL_RECORD = /^INSERT INTO site_upload_files\(.*\) SELECT /u;
 
-function skillArchive(name: string): Uint8Array {
+function skillArchive(name: string, description = "Checks catalog reads."): Uint8Array {
   return zipSync({
-    "SKILL.md": new TextEncoder().encode(`---\nname: ${name}\ndescription: Checks catalog reads.\n---\nUse it.\n`),
+    "SKILL.md": new TextEncoder().encode(`---\nname: ${name}\ndescription: ${description}\n---\nUse it.\n`),
   });
 }
 
@@ -172,7 +174,7 @@ async function run(env: ProbeEnv, database: D1Database, options: ProbeOptions, r
         Effect.gen(function* () {
           const submitted = yield* skills.submit({
             user: PROBE_USER,
-            archive: skillArchive(request.name),
+            archive: skillArchive(request.name, request.description),
             category: "productivity",
             icon: null,
           });
@@ -195,6 +197,8 @@ async function run(env: ProbeEnv, database: D1Database, options: ProbeOptions, r
       );
     case "skills-list":
       return listOutcome(skills.list({}), (value) => value.skills);
+    case "skills-search":
+      return listOutcome(skills.list({ query: request.query }), (value) => value.skills);
     case "skills-get":
       return outcome(skills.get(request.skillId));
     case "skills-page":
@@ -207,6 +211,8 @@ async function run(env: ProbeEnv, database: D1Database, options: ProbeOptions, r
       return outcome(skills.setVerified(request.skillId, request.verified));
     case "agents-list":
       return listOutcome(agents.list({}), (value) => value.agents);
+    case "agents-search":
+      return listOutcome(agents.list({ query: request.query }), (value) => value.agents);
     case "agents-listing":
       return outcome(agents.getListing(request.agentId));
     case "agents-mine":

@@ -17,6 +17,7 @@ export const messages = {
   "status.agent.modelSwitchedForNoLicense":
     "Google сообщает, что ваш аккаунт не может использовать {previous}. Выполнено переключение на {model}. Чтобы попробовать снова, выберите эту модель.",
   "status.agent.modelReturnedAfterError": "После ошибки провайдера снова используется {model}.",
+  "status.agent.modelReturnedWhenListed": "{model} снова доступна. Снова используется эта модель.",
   "status.agent.modelSwitchedForRemovedModel": "Модель {previous} больше недоступна. Переключено на {model}.",
   "status.agent.marketplaceSuggested": "Предложено приложение из каталога: {app}.",
   "status.agent.settingShown": "Показан параметр: {setting}.",
@@ -151,6 +152,12 @@ export const messages = {
   "status.agent.location.placeholder": "Город, адрес или место",
   "status.agent.location.submit": "Поделиться",
   "status.agent.location.shared": "Местоположение отправлено",
+  "status.agent.health.field": "Здоровье",
+  "status.agent.health.readPlaceholder": "Откройте этот чат на iPhone, чтобы поделиться",
+  "status.agent.health.writePlaceholder": "Откройте этот чат на iPhone, чтобы сохранить",
+  "status.agent.health.submit": "Отправить",
+  "status.agent.health.shared": "Данные о здоровье отправлены",
+  "status.agent.health.saved": "Сохранено в «Здоровье»",
   "status.agent.nextStepContinues": "Агент остановился перед следующим шагом. Он продолжает ({current} из {limit}).",
   "status.agent.planContinues": "В плане есть незавершённые шаги. Агент продолжает ({current} из {limit}).",
   "status.agent.planStopped":
@@ -161,4 +168,17 @@ export const messages = {
   "status.agent.compactionContinues": "Соединение прервалось, пока агент сжимал контекст. Агент продолжает.",
   "status.agent.providerExitContinues": "Агент остановился, не закончив ответ. Агент продолжает.",
   "status.agent.branchTitle": "Ответвлённый чат",
+  "status.agent.gmailSend.title": "Отправить это письмо?",
+  "status.agent.gmailSend.from": "От",
+  "status.agent.gmailSend.to": "Кому",
+  "status.agent.gmailSend.cc": "Копия",
+  "status.agent.gmailSend.bcc": "Скрытая копия",
+  "status.agent.gmailSend.subject": "Тема",
+  "status.agent.gmailSend.attachments": "Вложения",
+  "status.agent.gmailSend.noSubject": "(без темы)",
+  "status.agent.gmailSend.bodyCut": "Письмо длиннее. Откройте черновик в Gmail, чтобы прочитать его целиком.",
+  "status.agent.gmailSend.textVersion":
+    "Почтовые приложения, которые показывают только простой текст, покажут эту версию:",
+  "status.agent.gmailSend.send": "Отправить письмо",
+  "status.agent.gmailSend.cancel": "Не отправлять",
 } as const satisfies PartialTranslation<typeof source>;

@@ -45,6 +45,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "진단 정보 복사",
   "provider.action.cancelRestart": "다시 시작 취소",
   "provider.restartPending": "현재 작업이 끝나면 다시 시작돼요",
+  "provider.endpointWait.title": "엔드포인트 변경 대기 중",
+  "provider.endpointWait.agents":
+    "{name}은(는) {agents}의 백그라운드 작업이 멈추면 엔드포인트 변경 사항을 읽어요. 작업이 조용해진 뒤 최대 30분이 걸려요.",
+  "provider.endpointWait.background":
+    "{name}은(는) 에이전트의 백그라운드 작업이 멈추면 엔드포인트 변경 사항을 읽어요. 작업이 조용해진 뒤 최대 30분이 걸려요.",
+  "provider.endpointWait.restart": "다시 시작하면 지금 읽고 그 작업을 멈춰요.",
+  "provider.picker.customPendingBackground":
+    "엔드포인트의 모델을 아직 불러오지 않았어요. 제공자는 에이전트의 백그라운드 작업이 멈추면 모델을 읽어요. 어떤 에이전트인지는 서버 설정 > 제공자에서 볼 수 있어요.",
   "provider.action.install": "설치",
   "provider.action.signIn": "로그인",
   "provider.action.apiKey": "API 키",
@@ -359,7 +367,10 @@ export const messages = {
   "provider.settings.compactWindow": "채팅 압축 크기",
   "provider.settings.compactWindowDescription":
     "채팅이 이 크기에 도달하면 Claude Code가 이전 턴을 요약해요. 낮으면 턴이 빠르고 저렴해요. 높으면 더 많은 세부 정보가 남아요. 창이 더 작은 모델은 자체 한도에서 압축해요.",
+  "provider.settings.compactWindowOpenBotDescription":
+    "채팅이 이 크기에 도달하면 OpenBot가 이전 턴을 요약해요. 낮으면 턴이 빠르고 저렴해요. 높으면 더 많은 세부 정보가 남아요. 창이 더 작은 모델은 자체 한도에서 압축해요.",
   "provider.settings.compactWindowDefault": "Claude Code 기본값",
+  "provider.settings.compactWindowModelLimit": "모델 한도",
   "provider.settings.compactWindowTokens": "토큰 {size}",
   "provider.settings.compactWindowLoadFailed": "이 서버의 압축 크기를 불러올 수 없었어요.",
   "provider.settings.environment": "환경",

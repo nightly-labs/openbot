@@ -27,7 +27,7 @@ export type ProcessLauncherEvent =
       readonly spawnFailed: boolean;
     }
   | {
-      readonly kind: "exit";
+      readonly kind: "exit" | "close";
       readonly id: number;
       readonly code: number | null;
       readonly signal: NodeJS.Signals | null;

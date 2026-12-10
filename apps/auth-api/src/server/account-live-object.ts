@@ -487,8 +487,8 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     return touch;
   }
 
-  sessionTruthRead(sessionId: string, now: number): SessionTruthRead {
-    return this.#sessionTruth().read(sessionId, now);
+  sessionTruthRead(sessionId: string, now: number): SessionTruthRead & { readonly ageMs: number } {
+    return { ...this.#sessionTruth().read(sessionId, now), ageMs: Date.now() - this.#madeAt };
   }
 
   sessionTruthWatchRead(tokenHash: string, now: number): SessionTruthWatchRead {

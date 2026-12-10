@@ -45,6 +45,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "診断情報をコピー",
   "provider.action.cancelRestart": "再起動をキャンセル",
   "provider.restartPending": "現在のタスクが停止した後に再起動します",
+  "provider.endpointWait.title": "エンドポイントの変更は待機中",
+  "provider.endpointWait.agents":
+    "{name} は、{agents} のバックグラウンド作業が止まったときにエンドポイントの変更を読み込みます。作業が静かになってから最大 30 分かかります。",
+  "provider.endpointWait.background":
+    "{name} は、エージェントのバックグラウンド作業が止まったときにエンドポイントの変更を読み込みます。作業が静かになってから最大 30 分かかります。",
+  "provider.endpointWait.restart": "再起動するとすぐに読み込み、その作業を止めます。",
+  "provider.picker.customPendingBackground":
+    "エンドポイントのモデルはまだ読み込まれていません。プロバイダーは、エージェントのバックグラウンド作業が止まったときに読み込みます。対象のエージェントはサーバー設定 > プロバイダーで確認できます。",
   "provider.action.install": "インストール",
   "provider.action.signIn": "サインイン",
   "provider.action.apiKey": "API キー",
@@ -315,7 +323,7 @@ export const messages = {
   "provider.settings.promptCacheLoadFailed": "このサーバーのプロンプトキャッシュ時間を読み込めませんでした。",
   "provider.settings.cacheExpiryCompaction": "キャッシュの期限切れ前に圧縮",
   "provider.settings.cacheExpiryCompactionDescription":
-    "20 万トークン以上のコンテキストを持つチャットが 1 時間のキャッシュでアイドル状態のとき、エージェントはキャッシュの期限切れ前にコンテキストを圧縮します。これにより、次のメッセージはキャッシュなしでコンテキスト全体を読み直しません。",
+    "10 万トークン以上のコンテキストを持つチャットが 1 時間のキャッシュでアイドル状態のとき、エージェントはキャッシュの期限切れ前にコンテキストを圧縮します。これにより、次のメッセージはキャッシュなしでコンテキスト全体を読み直しません。",
   "provider.settings.cacheExpiryCompactionLoadFailed": "このサーバーの圧縮設定を読み込めませんでした。",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "自分の Claude Code 設定を使う",
@@ -328,7 +336,10 @@ export const messages = {
   "provider.settings.compactWindow": "チャットを圧縮するサイズ",
   "provider.settings.compactWindowDescription":
     "チャットがこのサイズに達すると、Claude Code は古いターンを要約します。小さくするとターンが速く安くなります。大きくすると詳細が多く残ります。ウィンドウが小さいモデルは、その上限で圧縮します。",
+  "provider.settings.compactWindowOpenBotDescription":
+    "チャットがこのサイズに達すると、OpenBot は古いターンを要約します。小さくするとターンが速く安くなります。大きくすると詳細が多く残ります。ウィンドウが小さいモデルは、その上限で圧縮します。",
   "provider.settings.compactWindowDefault": "Claude Code の既定",
+  "provider.settings.compactWindowModelLimit": "モデルの上限",
   "provider.settings.compactWindowTokens": "{size} トークン",
   "provider.settings.compactWindowLoadFailed": "このサーバーの圧縮サイズを読み込めませんでした。",
   "provider.settings.environment": "環境",

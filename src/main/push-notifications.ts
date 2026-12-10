@@ -21,7 +21,7 @@ import { NOTIFICATION_RULES_CAPABILITY } from "@openbot/contracts/team-protocol/
 import { PUSH_NOTIFICATION_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-threads-v1";
 import { PUSH_NOTIFICATION_VOICE_CALL_QUIET_MS } from "@openbot/contracts/team-protocol/push-notification-voice-call-v1";
 import { PUSH_NOTIFICATION_WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-workflows-v1";
-import { resolveLocale, translateFor } from "@openbot/i18n";
+import { createFormat, resolveLocale, translateFor } from "@openbot/i18n";
 import { redactText, toLogValue } from "@openbot/logging";
 import {
   type AgentNotificationChannel,
@@ -30,8 +30,9 @@ import {
   agentNotificationLevel,
   notificationForAgentEvent,
   notificationForSignInWait,
-  type ProviderSignInWaitNotice,
+  notificationForUsageLimit,
   plainPreview,
+  type SignInWaitNotice,
   teammateTurnCompleted,
 } from "@openbot/team-client/agent-notifications";
 import {
@@ -39,7 +40,11 @@ import {
   LIVE_ACTIVITY_NONCE_BYTES,
   LIVE_ACTIVITY_SECRET_BYTES,
 } from "@openbot/team-client/live-activity-seal";
-import { notificationKindForAgentEvent, notificationRulesAllow } from "@openbot/team-client/notification-rules";
+import {
+  notificationKindForAgentEvent,
+  notificationRulesAllow,
+  notificationRulesAllowMutableKind,
+} from "@openbot/team-client/notification-rules";
 import {
   type PushNotificationContent,
   type PushNotificationKeys,
@@ -48,7 +53,7 @@ import {
   sealPushNotification,
 } from "@openbot/team-client/push-notification-seal";
 import { Effect, Exit, Fiber, Result, Schema, Scope } from "effect";
-import type { ProviderSignInWait, ProviderSignInWaits } from "../backend/agent/provider-sign-in-waits";
+import type { McpSignInWait, ProviderSignInWait, ProviderSignInWaits } from "../backend/agent/provider-sign-in-waits";
 import { isNoUpdateAnswer } from "../backend/agent/routine-quiet-runs";
 import type { AgentService } from "../backend/agent-service";
 import type { WorkflowNotice } from "../backend/workflows/workflows";
@@ -79,7 +84,10 @@ interface WorkflowPushNotice {
   notice: WorkflowNotice;
 }
 
-type PushNotice = AgentEvent | ProviderSignInWaitNotice | WorkflowPushNotice;
+type PushNotice = AgentEvent | SignInWaitNotice | WorkflowPushNotice;
+type UsageLimitReachedEvent = Extract<AgentEvent, { type: "usage-limit-reached" }>;
+
+const USAGE_LIMIT_PUSH_KIND: PushNotificationKind = "failed";
 
 export type WorkflowPushNeed = "view" | "chat";
 
@@ -164,7 +172,11 @@ export class PushNotificationService {
     Effect.runFork(this.#deliver(event).pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
   };
   readonly #signInListener = (wait: ProviderSignInWait) => {
-    const notice: ProviderSignInWaitNotice = { type: "provider-sign-in-wait", ...wait };
+    const notice: SignInWaitNotice = { type: "provider-sign-in-wait", ...wait };
+    Effect.runFork(this.#deliver(notice).pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
+  };
+  readonly #mcpSignInListener = (wait: McpSignInWait) => {
+    const notice: SignInWaitNotice = { type: "mcp-sign-in-wait", ...wait, server: redactText(wait.server) };
     Effect.runFork(this.#deliver(notice).pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
   };
   readonly #workflowListener = (notice: WorkflowNotice) => {
@@ -288,6 +300,7 @@ export class PushNotificationService {
     if (this.#listening) {
       this.#options.agents.off("event", this.#listener);
       this.#options.signInWaits?.off("signInWait", this.#signInListener);
+      this.#options.signInWaits?.off("mcpSignInWait", this.#mcpSignInListener);
       this.#options.workflowNotices?.off("notice", this.#workflowListener);
     }
     this.#listening = false;
@@ -319,8 +332,10 @@ export class PushNotificationService {
     received: PushNotice,
     only?: Registration,
   ) {
-    if (received.type === "provider-sign-in-wait") return yield* this.#deliverSignInWait(received, only);
+    if (received.type === "provider-sign-in-wait" || received.type === "mcp-sign-in-wait")
+      return yield* this.#deliverSignInWait(received, only);
     if (received.type === "workflow-notice") return yield* this.#deliverWorkflowNotice(received, only);
+    if (received.type === "usage-limit-reached") return yield* this.#deliverUsageLimit(received, only);
     if (teammateTurnCompleted(received)) return;
     const thread = received.type === "thread-turn-completed" ? received : null;
     const event = thread ? thread.turn : received;
@@ -419,7 +434,7 @@ export class PushNotificationService {
 
   #deliverSignInWait = Effect.fn("PushNotifications.deliverSignInWait")(function* (
     this: PushNotificationService,
-    notice: ProviderSignInWaitNotice,
+    notice: SignInWaitNotice,
     only?: Registration,
   ) {
     const now = this.#now();
@@ -452,6 +467,48 @@ export class PushNotificationService {
         body: content.body,
       };
       yield* this.#send(registration, sealedContent, content.body).pipe(
+        Effect.forkIn(this.#scope, { startImmediately: true }),
+      );
+    }
+  });
+
+  #deliverUsageLimit = Effect.fn("PushNotifications.deliverUsageLimit")(function* (
+    this: PushNotificationService,
+    event: UsageLimitReachedEvent,
+    only?: Registration,
+  ) {
+    const now = this.#now();
+    const targets = (only ? [only] : [...this.#registrations.values()]).filter((registration) =>
+      this.#reaches(registration, event, event.agentId, { desktopNotifies: true, hostEvent: event, now, only }),
+    );
+    if (!targets.length) return;
+    const agents = this.#options.agents.listAgents();
+    const withoutHostTimeZone = { ...event, resetsAt: null };
+    for (const registration of targets) {
+      const { stored } = registration;
+      const { value, memberId } = stored;
+      if (stored.platform !== "android" && value.token === null) continue;
+      const rules = this.#options.memberRules?.(memberId) ?? null;
+      if (rules && !notificationRulesAllowMutableKind(rules, null, "phone", now)) continue;
+      const level = rules ? "all" : (this.#options.memberLevels?.(memberId).server ?? value.level);
+      const locale = resolveLocale("system", value.locale);
+      const notice = notificationForUsageLimit(
+        withoutHostTimeZone,
+        agents,
+        translateFor(locale),
+        createFormat(locale),
+        level,
+      );
+      if (!notice) continue;
+      const content: PushNotificationContent = {
+        serverId: value.serverId,
+        agentId: notice.agentId,
+        threadId: notice.threadId,
+        kind: USAGE_LIMIT_PUSH_KIND,
+        title: notice.title,
+        body: notice.body,
+      };
+      yield* this.#send(registration, content, notice.body).pipe(
         Effect.forkIn(this.#scope, { startImmediately: true }),
       );
     }
@@ -711,6 +768,7 @@ export class PushNotificationService {
     if (this.#listening) return;
     this.#options.agents.on("event", this.#listener);
     this.#options.signInWaits?.on("signInWait", this.#signInListener);
+    this.#options.signInWaits?.on("mcpSignInWait", this.#mcpSignInListener);
     this.#options.workflowNotices?.on("notice", this.#workflowListener);
     this.#listening = true;
   }

@@ -34,7 +34,7 @@ interface Report {
     waitsAfterWake: boolean;
     wakePrompt: string;
   };
-  otherTurn?: { events: Seen[]; turnsStarted: number; listedWhileOpen: boolean };
+  otherTurn?: { events: Seen[]; turnsStarted: number; listedWhileOpen: boolean; answeredWhileOpen: boolean };
   answeredInNextTurn?: { events: Seen[]; waitsAfterTurn: boolean };
   ownReply?: { events: Seen[]; prompts: number; waitsAfterReply: boolean };
   failure?: string;
@@ -180,13 +180,22 @@ try {
   await waitFor(async () => (await lists(other.log)) > 0, "the open turn checks the session");
   const listedWhileOpen = completions(otherSeen) === 0;
   assert.ok(listedWhileOpen, "A turn outside the agent's own chat must keep waiting for its command.");
+  const answeredWhileOpen = otherSeen.some(
+    (entry) => entry.method === "item/completed" && entry.text === "The report is ready.",
+  );
+  assert.ok(answeredWhileOpen, "The answer must be complete while the turn waits for its command.");
   await writeFile(join(finishDir, otherSession), "");
   await waitFor(() => completions(otherSeen) === 1, "the other turn continues after the command");
   const turnsStarted = otherSeen.filter((entry) => entry.method === "turn/started").length;
   assert.equal(turnsStarted, 1);
   assert.ok(!otherSeen.some((entry) => entry.method === "background-work"));
   assert.ok(otherSeen.some((entry) => entry.text?.includes("The command finished.")));
-  report.otherTurn = { events: otherSeen, turnsStarted, listedWhileOpen };
+  assert.equal(
+    otherSeen.filter((entry) => entry.text?.includes("The report is ready.")).length,
+    1,
+    "The answer must complete once.",
+  );
+  report.otherTurn = { events: otherSeen, turnsStarted, listedWhileOpen, answeredWhileOpen };
 
   const next = await open("next-turn");
   const nextSeen = record(next.client, next.thread);
