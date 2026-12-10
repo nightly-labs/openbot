@@ -17,6 +17,7 @@ import {
   type GoogleAppsUsage,
   googleAppsAllowance,
   googleAppsCallTotal,
+  googleAppsCharged,
   googleAppsMonth,
   googleAppsMonthEnd,
   isGoogleAppsLimit,
@@ -241,7 +242,8 @@ export class GoogleAppsAllowance implements GoogleAppsMeter {
     let counted = false;
     yield* this.#store.update((stored) => {
       const state = this.#roll(stored, month);
-      counted = googleAppsCallTotal(state.calls) + calls <= googleAppsAllowance(this.#paid(state));
+      counted =
+        !googleAppsCharged(month) || googleAppsCallTotal(state.calls) + calls <= googleAppsAllowance(this.#paid(state));
       return counted ? { ...state, calls: { ...state.calls, [app]: state.calls[app] + calls } } : state;
     });
     return counted;

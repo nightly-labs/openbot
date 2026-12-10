@@ -17,6 +17,7 @@ export const GOOGLE_APPS_BULK_CREDITS = 5;
 export const GOOGLE_APPS_LIMIT_MAX = 100_000;
 export const GOOGLE_APPS_DEFAULT_LIMIT = 500;
 export const GOOGLE_APPS_MODEL_ID = "google-apps";
+export const GOOGLE_APPS_CHARGED_FROM = "2027-04";
 
 export const GOOGLE_APPS_CREDITS_PATH = "/v1/google-apps/credits";
 
@@ -96,6 +97,10 @@ export function googleAppsPace(
   return { monthStart, days, perDay, pacedCalls };
 }
 
+export function googleAppsCharged(month: string): boolean {
+  return month >= GOOGLE_APPS_CHARGED_FROM;
+}
+
 export function isGoogleAppsMonth(value: unknown): value is string {
   return isString(value) && MONTH.test(value);
 }
@@ -121,6 +126,7 @@ export function googleAppsAllowance(usage: Pick<GoogleAppsUsage, "freeCalls" | "
 }
 
 export function googleAppsLimitReached(usage: GoogleAppsUsage): boolean {
+  if (!googleAppsCharged(usage.month)) return false;
   if (usage.stopped === "limit") return true;
   if (usage.limitCredits === null || usage.paidCredits + GOOGLE_APPS_BLOCK_CREDITS <= usage.limitCredits) return false;
   return googleAppsAllowance(usage) - googleAppsCallTotal(usage.calls) < GOOGLE_APPS_SEARCH_CALLS;
