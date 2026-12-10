@@ -13,6 +13,8 @@ import type {
   WorkflowRunSource,
 } from "@openbot/contracts/ipc";
 import { ROUTINE_MISSED_COUNT_LIMIT } from "@openbot/contracts/ipc";
+import { markdownPlainText } from "@openbot/contracts/markdown-preview-text";
+import { parseSelectionInstruction } from "@openbot/contracts/selection-instruction";
 import { sourceText } from "@openbot/i18n/source";
 import { redactSecrets, redactText } from "@openbot/logging";
 import { wokenWaitsPromptText } from "../agent-waits/agent-waits";
@@ -443,7 +445,8 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
         ? referencedMessageText(referenced, agentNames, sources.tags)
         : "(The referenced message is unavailable.)",
       "--- user reply ---",
-      displayText || "(The reply contains attachments only.)",
+      (referenced ? withoutWholeMessageQuote(displayText, referenced.text) : displayText) ||
+        "(The reply contains attachments only.)",
     ].join("\n");
   }
   const voice = sources.liveVoice;
@@ -841,6 +844,21 @@ export function displayMessageReferences(
     ),
     (reference) => names.get(reference.attachmentId),
   );
+}
+
+function withoutWholeMessageQuote(reply: string, referencedText: string): string {
+  const selection = parseSelectionInstruction(reply);
+  if (!selection) return reply;
+  return comparableQuoteText(selection.quote) === comparableQuoteText(markdownPlainText(referencedText))
+    ? selection.instruction
+    : reply;
+}
+
+function comparableQuoteText(text: string): string {
+  return text
+    .replace(/^[^\S\n]*(?:\d+[.)]|[-*+•])[^\S\n]+/gmu, "")
+    .replace(/\s+/gu, " ")
+    .trim();
 }
 
 function referencedMessageText(
