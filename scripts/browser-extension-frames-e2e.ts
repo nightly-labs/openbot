@@ -29,7 +29,6 @@ Object.assign(globalThis, {
       addToGroup: async () => undefined,
       watchDownloads: async (_url, _allowed, action) => ({ value: await action(), downloads: [] }),
       labels: { working: "Frames test", takeOver: "Take over", userControl: "You control this page", done: "Done" },
-      deadline: Date.now() + 100_000,
     }),
 });
 `,

@@ -18,7 +18,8 @@ const LABELS = {
 };
 const COMMAND_MS = 100_000;
 const SHORT_HOLD_MS = 1_500;
-const executable = process.argv.find((arg) => arg.startsWith("--browser-executable="))?.split("=")[1];
+const EXECUTABLE_FLAG = "--browser-executable=";
+const executable = process.argv.find((arg) => arg.startsWith(EXECUTABLE_FLAG))?.slice(EXECUTABLE_FLAG.length);
 const run = crypto.randomUUID().slice(0, 6);
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(EXTENSION, { recursive: true });
@@ -26,19 +27,19 @@ mkdirSync(EXTENSION, { recursive: true });
 const entry = resolve(OUT, "entry.ts");
 writeFileSync(
   entry,
-  `import { installExecutor, runCommand } from ${JSON.stringify(EXECUTOR)};
+  `import { installExecutor, runCommand, runOutsideHolds } from ${JSON.stringify(EXECUTOR)};
 installExecutor();
 const started = new Map();
 Object.assign(globalThis, {
   start: (key, command, holdMs) => {
-    started.set(key, runCommand(command, {
+    const context = {
       groupId: null,
       allow: async () => undefined,
       addToGroup: async () => undefined,
       watchDownloads: async (_url, _allowed, action) => ({ value: await action(), downloads: [] }),
       labels: ${JSON.stringify(LABELS)},
-      deadline: Date.now() + holdMs,
-    }).then(
+    };
+    started.set(key, runOutsideHolds(command, Date.now() + holdMs, (result) => result, () => runCommand(command, context)).then(
       (result) => ({ ok: true, text: result.text }),
       (error) => ({ ok: false, code: error.code ?? "failed", text: String(error.message ?? error) }),
     ));
@@ -75,7 +76,9 @@ const server = Bun.serve({
 <label>Company <input id="company" name="company"></label>
 <label>Work email <input id="email" name="email"></label>
 <button type="button" id="send">Send request</button>
-<script>document.querySelector("#send").addEventListener("click", () => { document.body.dataset.sent = String(Number(document.body.dataset.sent ?? 0) + 1); });</script>`),
+<button type="button" id="accept" style="position:fixed;bottom:20px;left:50%;transform:translateX(-50%)">Accept cookies</button>
+<script>document.querySelector("#send").addEventListener("click", () => { document.body.dataset.sent = String(Number(document.body.dataset.sent ?? 0) + 1); });
+document.querySelector("#accept").addEventListener("click", () => { document.body.dataset.accepted = "yes"; });</script>`),
 });
 const pageUrl = `http://127.0.0.1:${server.port}/`;
 
@@ -97,6 +100,8 @@ interface Report {
   heldWhileUserTyped?: boolean;
   heldClick?: Step;
   staleType?: Step;
+  clickUnderBar?: Step;
+  acceptedUnderBar?: string;
   snapshotAfterDone?: Step;
   agentClick?: Step;
   islandAfterAgentClick?: string;
@@ -212,6 +217,14 @@ try {
 
   report.snapshotAfterDone = await command({ kind: "snapshot", tabId });
   assert.match(report.snapshotAfterDone.text, /value="Acme Ops"/u, "The agent reads the change of the person.");
+
+  const acceptRef = /\[(e\d+)\] button "Accept cookies"/u.exec(report.snapshotAfterDone.text)?.[1];
+  assert.ok(acceptRef, "The snapshot has the button under the bar.");
+  report.clickUnderBar = await command({ kind: "click", tabId, target: { ref: acceptRef } });
+  assert.match(report.clickUnderBar.text, /^Clicked/u, report.clickUnderBar.text);
+  report.acceptedUnderBar = await page.evaluate(() => document.body.dataset.accepted ?? "no");
+  assert.equal(report.acceptedUnderBar, "yes", "An agent click under the bar reaches the page.");
+  assert.equal(await island(page), AGENT, "An agent click under the bar does not take control from the agent.");
 
   const freshRef = /\[(e\d+)\] button "Send request"/u.exec(report.snapshotAfterDone.text)?.[1];
   assert.ok(freshRef);

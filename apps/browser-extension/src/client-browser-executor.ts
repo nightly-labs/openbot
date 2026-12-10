@@ -37,6 +37,7 @@ const FRAME_ATTACH = { autoAttach: true, waitForDebuggerOnStart: false, flatten:
 const DIALOG_TEXT = 500;
 const DIALOG_TITLE = 200;
 const CONTROL_RETRY_MS = 500;
+const USER_CONTROL_IDLE_MS = 120_000;
 const USER_CONTROL_ENDED =
   "The person took control of this tab and then gave it back. They may have changed the page. This action did not run. Take a new snapshot before you act on this tab again.";
 const USER_CONTROL_HELD =
@@ -69,7 +70,6 @@ export interface CommandContext {
     action: () => Promise<T>,
   ) => Promise<{ value: T; downloads: string[] }>;
   labels: OverlayLabels;
-  deadline: number;
 }
 
 interface Attached {
@@ -90,6 +90,7 @@ const running = new Map<number, number>();
 const pageWatchers = new Map<number, number>();
 let overlayLabels: OverlayLabels = { working: "", takeOver: "", userControl: "", done: "" };
 const userControl = new Map<number, Set<() => void>>();
+const tabLabels = new Map<number, OverlayLabels>();
 const mustLookAgain = new Set<number>();
 const LOOKS = new Set<ClientBrowserCommand["kind"]>(["snapshot", "screenshot", "wait_for"]);
 const controlWatchers = new Set<number>();
@@ -124,6 +125,7 @@ export function installExecutor(): void {
     forget(tabId);
     revisions.delete(tabId);
     mustLookAgain.delete(tabId);
+    tabLabels.delete(tabId);
   });
   chrome.debugger.onEvent.addListener((source, method, params) => {
     const { tabId } = source;
@@ -226,11 +228,7 @@ function endUserControl(tabId: number): boolean {
 function takeControl(tabId: number): void {
   if (userControl.has(tabId)) return;
   userControl.set(tabId, new Set());
-  const entry = attached.get(tabId);
-  if (entry) {
-    clearTimeout(entry.idle);
-    entry.idle = undefined;
-  }
+  if (!running.has(tabId)) release(tabId);
   void overlay(tabId, "show").catch(() => undefined);
 }
 
@@ -241,7 +239,42 @@ function giveControlBack(tabId: number): void {
 }
 
 function agentControls(tabId: number): void {
-  if (userControl.has(tabId)) throw new UserHasControl("failed", USER_CONTROL_ENDED);
+  if (userControl.has(tabId)) throw new TabHeld("failed", USER_CONTROL_HELD);
+}
+
+export async function waitWhileHeld(
+  command: ClientBrowserCommand,
+  deadline: number,
+): Promise<ClientBrowserResult | null> {
+  if (command.kind === "open") return null;
+  const id = Number(command.tabId);
+  if (!userControl.has(id)) return null;
+  const entry = attached.get(id);
+  if (entry) {
+    clearTimeout(entry.idle);
+    entry.idle = undefined;
+  }
+  void overlay(id, "show").catch(() => undefined);
+  const text = await waitForUser(id, deadline);
+  if (!running.has(id)) release(id);
+  return result(text ?? USER_CONTROL_ENDED, await chrome.tabs.get(id).catch(() => null));
+}
+
+export async function runOutsideHolds<T>(
+  command: ClientBrowserCommand,
+  deadline: number,
+  held: (result: ClientBrowserResult) => T,
+  run: () => Promise<T>,
+): Promise<T> {
+  for (;;) {
+    const waited = await waitWhileHeld(command, deadline);
+    if (waited) return held(waited);
+    try {
+      return await run();
+    } catch (error) {
+      if (!(error instanceof TabHeld)) throw error;
+    }
+  }
 }
 
 async function waitForUser(tabId: number, deadline: number): Promise<string | null> {
@@ -264,11 +297,9 @@ function watchControl(tabId: number): void {
   if (controlWatchers.has(tabId)) return;
   controlWatchers.add(tabId);
   void (async () => {
-    let failures = 0;
     while (attached.has(tabId)) {
-      const action = await nextControlAction(tabId, failures > 1);
+      const action = await nextControlAction(tabId);
       if (!attached.has(tabId)) return;
-      failures = action ? 0 : failures + 1;
       if (action === "take") takeControl(tabId);
       else if (action === "release") giveControlBack(tabId);
       else {
@@ -279,8 +310,8 @@ function watchControl(tabId: number): void {
   })().finally(() => controlWatchers.delete(tabId));
 }
 
-async function nextControlAction(tabId: number, fresh: boolean): Promise<string> {
-  const contextId = await world(tabId, fresh).catch(() => null);
+async function nextControlAction(tabId: number): Promise<string> {
+  const contextId = await world(tabId, false).catch(() => null);
   if (contextId === null) return "";
   const answer = await chrome.debugger
     .sendCommand({ tabId }, "Runtime.evaluate", {
@@ -306,7 +337,7 @@ class FrameNotAnswering extends BrowserCommandError {}
 
 class OtherExtensionBlocks extends BrowserCommandError {}
 
-class UserHasControl extends BrowserCommandError {}
+export class TabHeld extends BrowserCommandError {}
 
 class DialogBlocks extends BrowserCommandError {
   constructor(readonly dialog: OpenDialog) {
@@ -408,7 +439,8 @@ type OverlayStep = Parameters<typeof pageOverlay>[0]["step"];
 
 async function overlay(tabId: number, step: OverlayStep, x = 0, y = 0): Promise<void> {
   const control = userControl.has(tabId) ? "user" : "agent";
-  await inPage(tabId, pageOverlay, { step, x, y, control, ...overlayLabels }).catch((error: unknown) => {
+  const labels = tabLabels.get(tabId) ?? overlayLabels;
+  await inPage(tabId, pageOverlay, { step, x, y, control, ...labels }).catch((error: unknown) => {
     if (endsCommand(error)) throw error;
   });
 }
@@ -417,8 +449,8 @@ function release(tabId: number): void {
   const entry = attached.get(tabId);
   if (!entry) return;
   clearTimeout(entry.idle);
-  const held = dialogs.has(tabId) || userControl.has(tabId);
-  entry.idle = held ? undefined : setTimeout(() => void detach(tabId), ATTACH_IDLE_MS);
+  const wait = dialogs.has(tabId) ? undefined : userControl.has(tabId) ? USER_CONTROL_IDLE_MS : ATTACH_IDLE_MS;
+  entry.idle = wait === undefined ? undefined : setTimeout(() => void detach(tabId), wait);
 }
 
 async function detach(tabId: number): Promise<void> {
@@ -702,13 +734,14 @@ export async function runCommand(command: ClientBrowserCommand, context: Command
   if (command.kind === "open") return openTab(command.url, context);
   groupTab = context.addToGroup;
   const { id, tab } = await sharedTab(command.tabId);
+  tabLabels.set(id, context.labels);
   const url = tab.url ?? "";
   const started = Date.now();
   running.set(id, (running.get(id) ?? 0) + 1);
   try {
-    const waited = await waitForUser(id, context.deadline);
-    const stale = mustLookAgain.has(id) && !LOOKS.has(command.kind);
-    if (waited || stale) return result(waited ?? USER_CONTROL_ENDED, await chrome.tabs.get(id).catch(() => tab));
+    agentControls(id);
+    if (mustLookAgain.has(id) && !LOOKS.has(command.kind))
+      return result(USER_CONTROL_ENDED, await chrome.tabs.get(id).catch(() => tab));
     const open = command.kind === "close_tab" ? undefined : dialogs.get(id);
     if (open) throw new DialogBlocks(open);
     switch (command.kind) {
@@ -756,14 +789,11 @@ export async function runCommand(command: ClientBrowserCommand, context: Command
         return await waitForText(id, command.text);
       case "close_tab":
         await context.allow("site", url, "");
+        agentControls(id);
         await chrome.tabs.remove(id);
         return result("Closed the tab.", null);
     }
   } catch (error) {
-    if (error instanceof UserHasControl) {
-      const waited = await waitForUser(id, context.deadline);
-      return result(waited ?? USER_CONTROL_ENDED, await chrome.tabs.get(id).catch(() => tab));
-    }
     if (!(error instanceof DialogBlocks)) throw error;
     const reached = error.dialog.openedAt >= started;
     throw new BrowserCommandError("failed", dialogBlocksText(error.dialog, tab.title ?? "", reached));
@@ -783,6 +813,7 @@ async function openTab(url: string, context: CommandContext): Promise<ClientBrow
     group ? { url, windowId: group.windowId, active: true } : { url, active: true },
   );
   if (created.id === undefined) throw new BrowserCommandError("failed", "Chrome did not open the tab.");
+  tabLabels.set(created.id, context.labels);
   await context.addToGroup(created.id);
   const tab = await newTabLoaded(created.id);
   return result(`Opened ${tab.url ?? url} in a new tab of the OpenBot group.`, tab);
@@ -801,6 +832,7 @@ async function navigate(
     if (looksLikeGrant(command.url)) await context.allow("sign-in", command.url, command.url);
   } else await context.allow("site", url, command.direction);
   const tab = await navigated(id, async () => {
+    agentControls(id);
     if ("url" in command) await chrome.tabs.update(id, { url: command.url });
     else if (command.direction === "back") await chrome.tabs.goBack(id);
     else if (command.direction === "forward") await chrome.tabs.goForward(id);
@@ -1345,6 +1377,8 @@ function pageOverlay(input: {
   const EDGE = "217 138 201";
   const INK = "#040007";
   const LIFE_MS = 36_000;
+  const USER_LIFE_MS = 120_000;
+  const ISLAND_SLOP_PX = 8;
   const PRESS_MS = 5_000;
   const PRESS_SLOP_PX = 2;
   const SPINNER = "M21 12a9 9 0 1 1-6.219-8.56";
@@ -1410,6 +1444,7 @@ function pageOverlay(input: {
         iterations: Infinity,
       });
     const island = document.createElement("div");
+    island.id = "island";
     Object.assign(island.style, {
       position: "fixed",
       bottom: "16px",
@@ -1514,12 +1549,21 @@ function pageOverlay(input: {
   const user = input.control === "user";
   host.dataset.control = input.control;
   const glow = root.getElementById("glow");
+  const island = root.getElementById("island");
   const icon = root.getElementById("icon");
   const iconPath = root.getElementById("icon-path");
   const label = root.getElementById("label");
   const handoff = root.getElementById("handoff");
   const cursor = root.getElementById("cursor");
-  if (!glow || !(icon instanceof SVGElement) || !iconPath || !label || !handoff || !(cursor instanceof SVGElement))
+  if (
+    !glow ||
+    !island ||
+    !(icon instanceof SVGElement) ||
+    !iconPath ||
+    !label ||
+    !handoff ||
+    !(cursor instanceof SVGElement)
+  )
     return { done: false };
   glow.style.display = user ? "none" : "block";
   iconPath.setAttribute("d", user ? POINTER : SPINNER);
@@ -1533,15 +1577,22 @@ function pageOverlay(input: {
       iterations: Infinity,
     });
   for (const animation of host.getAnimations()) if (animation.id === "life") animation.cancel();
+  const life = host.animate([{ opacity: 1 }, { opacity: 1, offset: 0.98 }, { opacity: 0 }], {
+    duration: user ? USER_LIFE_MS : LIFE_MS,
+    fill: "forwards",
+  });
+  life.id = "life";
+  const bar = island.getBoundingClientRect();
+  const underBar =
+    input.x >= bar.left - ISLAND_SLOP_PX &&
+    input.x <= bar.right + ISLAND_SLOP_PX &&
+    input.y >= bar.top - ISLAND_SLOP_PX &&
+    input.y <= bar.bottom + ISLAND_SLOP_PX;
+  island.style.visibility = !user && input.step !== "show" && underBar ? "hidden" : "visible";
   if (user) {
     cursor.style.display = "none";
     return { done: true };
   }
-  const life = host.animate([{ opacity: 1 }, { opacity: 1, offset: 0.98 }, { opacity: 0 }], {
-    duration: LIFE_MS,
-    fill: "forwards",
-  });
-  life.id = "life";
   if (input.step === "show") return { done: true };
   if (input.step === "click") globalThis.openbotAgentPress = { x: input.x, y: input.y, until: Date.now() + PRESS_MS };
   const to = `translate(${input.x - 3}px, ${input.y - 2}px)`;
@@ -1671,7 +1722,9 @@ function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; intera
       }
     }
   } else {
-    element = document.elementFromPoint(target.x, target.y);
+    element =
+      document.elementsFromPoint(target.x, target.y).find((found) => found.localName !== "openbot-agent-overlay") ??
+      null;
     while (element?.shadowRoot) {
       const inner = element.shadowRoot.elementFromPoint(target.x, target.y);
       if (!inner || inner === element) break;

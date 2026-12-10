@@ -5,10 +5,18 @@ import {
   type ClientBrowserAnswer,
   type ClientBrowserCommandEvent,
   type ClientBrowserPresence,
+  type ClientBrowserResult,
   type ClientTab,
 } from "@openbot/contracts/team-protocol/client-browser-v1";
 import { track } from "./analytics";
-import { BrowserCommandError, installExecutor, isWebUrl, runCommand } from "./client-browser-executor";
+import {
+  BrowserCommandError,
+  installExecutor,
+  isWebUrl,
+  runCommand,
+  runOutsideHolds,
+  TabHeld,
+} from "./client-browser-executor";
 import {
   ASKS_KEY,
   type AskChoice,
@@ -377,10 +385,10 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
         },
         watchDownloads: (url, allowed, action) => watchDownloads(event, labels, url, allowed, action),
         labels,
-        deadline: deadlines.get(event.id) ?? Date.now(),
       });
       return { id: event.id, ok: true, result };
     } catch (error) {
+      if (error instanceof TabHeld) throw error;
       if (error instanceof BrowserCommandError) return fail(error.code, error.message);
       return fail("failed", error instanceof Error ? error.message : "");
     }
@@ -389,11 +397,13 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
   function run(event: ClientBrowserCommandEvent, labels: AskLabels): Promise<ClientBrowserAnswer> {
     const deadline = Date.now() + CLIENT_BROWSER_COMMAND_TIMEOUT_MS - DEADLINE_MARGIN_MS;
     deadlines.set(event.id, deadline);
-    const work = queue
-      .then(() => (Date.now() >= deadline ? lateAnswer(event.id) : execute(event, labels)))
-      .finally(() => deadlines.delete(event.id));
-    queue = work.catch(() => undefined);
-    return work;
+    const inQueue = () => {
+      const work = queue.then(() => (Date.now() >= deadline ? lateAnswer(event.id) : execute(event, labels)));
+      queue = work.catch(() => undefined);
+      return work;
+    };
+    const held = (result: ClientBrowserResult): ClientBrowserAnswer => ({ id: event.id, ok: true, result });
+    return runOutsideHolds(event.command, deadline, held, inQueue).finally(() => deadlines.delete(event.id));
   }
 
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
