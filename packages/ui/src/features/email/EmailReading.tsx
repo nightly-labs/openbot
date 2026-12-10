@@ -207,10 +207,6 @@ function MessagePeople(props: { message: EmailMessage }) {
 const FOLD_KEEPS_LAST = 2;
 
 function messageKey(message: EmailMessage): string {
-  return `${message.ref.uid}:${message.ref.folderPath}`;
-}
-
-function messageKey(message: EmailMessage): string {
   return `${message.ref.folderPath}\u001f${message.ref.uid}`;
 }
 
