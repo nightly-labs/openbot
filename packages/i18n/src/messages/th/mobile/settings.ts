@@ -170,6 +170,8 @@ export const messages = {
   "mobile.settings.sessions.disconnectFailed": "ยกเลิกการเชื่อมต่ออุปกรณ์ไม่สำเร็จ",
   "mobile.settings.dictation.footer":
     "ภาษาที่คุณพูดกับตัวรู้จำเสียงของโทรศัพท์ ทั้งในการสนทนาด้วยเสียงและเมื่อพิมพ์ด้วยเสียง อัตโนมัติจะใช้ภาษาของแป้นพิมพ์ที่คุณใช้ แล้วจึงใช้ภาษาแรกในการตั้งค่าโทรศัพท์ที่รองรับ",
+  "mobile.settings.dictation.serviceFooter":
+    "ภาษาที่คุณพูด ทั้งในการสนทนาด้วยเสียงและเมื่อพิมพ์ด้วยเสียง อัตโนมัติจะให้บริการรู้จำเสียงตรวจหาภาษาเอง",
   "mobile.settings.dictation.automatic": "อัตโนมัติ",
   "mobile.settings.appearance.title": "ลักษณะที่ปรากฏ",
   "mobile.settings.appearance.footer": "ระบบจะใช้ลักษณะที่ปรากฏตามอุปกรณ์ของคุณ",
@@ -574,6 +576,8 @@ export const messages = {
     "ในการสนทนาด้วยเสียง ให้พูดขณะที่เอเจนต์ตอบเพื่อหยุดคำตอบ แล้วเอเจนต์จะฟังคุณ ถ้าคุณส่งเสียงสั้น ๆ เท่านั้น คำตอบจะดำเนินต่อ ใช้ได้กับหูฟัง หรือกับลำโพงเมื่อโทรศัพท์ตัดเสียงสะท้อนได้",
   "mobile.settings.voice.languages.title": "ภาษาที่ต้องการ",
   "mobile.settings.voice.languages.rowFooter": "โมเดลที่รู้จักภาษาเหล่านี้ดีจะแสดงก่อนในหน้าโมเดล เป็นรายการแนะนำ",
+  "mobile.settings.voice.languages.rowFooterDictation":
+    "โมเดลที่รู้จักภาษาเหล่านี้ดีจะแสดงก่อนในหน้าโมเดล เป็นรายการแนะนำ หากต้องการตั้งภาษาที่คุณพูด ให้ใช้ ภาษาสำหรับพิมพ์ด้วยเสียง",
   "mobile.settings.voice.languages.search": "ค้นหาภาษา",
   "mobile.settings.voice.languages.chosen": "ภาษาของคุณ",
   "mobile.settings.voice.languages.all": "ทุกภาษา",
