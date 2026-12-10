@@ -5,6 +5,7 @@ import { type AcpPeer, type AcpRequest, logEntry, serveFakeAcpAgent } from "../a
 const MODELS = { availableModels: [{ modelId: "gemini-fake", name: "Gemini Fake" }], currentModelId: "gemini-fake" };
 const COMMAND = "tool-linger";
 const ownReply = process.env.FAKE_OWN_REPLY === "1";
+const silentWake = process.env.FAKE_SILENT_WAKE === "1";
 const sessions = new Map<string, { cwd: string; updatedAt: number; commandAt: number | null; finished: boolean }>();
 let opened = 0;
 let replies = 0;
@@ -95,7 +96,7 @@ serveFakeAcpAgent({
       peer.say(sessionId, "The report is ready.");
     } else if (text.includes("<openbot_background_wake>") && finishedCommand(sessionId)) {
       peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: COMMAND, status: "completed" });
-      peer.say(sessionId, "The command finished.");
+      if (!silentWake) peer.say(sessionId, "The command finished.");
     } else if (text.endsWith("status") && session?.commandAt) {
       session.commandAt = null;
       session.finished = true;
