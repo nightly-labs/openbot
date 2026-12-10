@@ -1,5 +1,6 @@
 ### Fixed
 
-- With many agents, Home does less work when an agent finishes a turn. Before, a new reply text drew
-  the full Home screen again, and on iPhone each changed row also built its full context menu again.
+- With many agents, the phone does less work when agents finish their turns. On iPhone, a Home row
+  no longer builds its full context menu again at each change. With the Manual chat order, a new
+  reply no longer draws the full Home screen again.
 - A chat that streams a reply or runs tool steps draws fewer rows again.
