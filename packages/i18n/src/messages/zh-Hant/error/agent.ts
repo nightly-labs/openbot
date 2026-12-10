@@ -36,6 +36,8 @@ export const messages = {
   "error.agent.addLocalOnly": "助手只能在執行它們的電腦上新增。",
   "error.agent.joinedServerUpdate": "無法從這裡更新已加入伺服器上的助手。",
   "error.agent.searchQueryRequired": "需要提供搜尋關鍵詞。",
+  "error.agent.searchTimedOut": "搜尋用時過長。請使用更具體的詞語後重試。",
+  "error.agent.searchBusy": "目前執行的搜尋過多。請稍後重試。",
   "error.agent.messageTooLong": "訊息過長。",
   "error.agent.messageOrAttachmentRequired": "需要提供訊息或附件。",
   "error.agent.promptAnswersTooLong": "提示詞回答過長。",
@@ -108,7 +110,9 @@ export const messages = {
   "error.agent.compactionConnectionLostAddress":
     "助手壓縮上下文時連線中斷，因此任務已停止。請檢查網路連線，並確認 {provider} 設定中「變數」下的 {variable} 是模型服務的 API 地址（通常以 /v1 結尾）。然後傳送一條訊息。",
   "error.agent.compactionLoopStopped":
-    "{provider} 反覆壓縮上下文，但每次壓縮後仍然太滿，無法繼續，因此 OpenBot 停止了這一輪。請關閉此智慧體不需要的 MCP 伺服器或電腦操控，然後傳送一條訊息。如果你或智慧體更改過 {provider} 的壓縮時機，請撤銷該更改。",
+    "{provider} 反覆壓縮上下文，但每次壓縮後仍然太滿，無法繼續，因此 OpenBot 停止了這一輪。請選擇上下文視窗更大的模型。如果你或智慧體更改過 {provider} 的壓縮時機，請撤銷該更改。",
+  "error.agent.compactionLoopFreshSession":
+    "{provider} 反覆壓縮上下文，但每次壓縮後仍然太滿，無法繼續，因此 OpenBot 停止了這一輪。你的下一條訊息會在此對話中開啟新的 {provider} 會話。智慧體可能會忘記之前工作的部分細節，請重複重要的內容。",
   "error.agent.compactionRepeatStopped":
     "由於某個檔案或工具結果放不進模型的上下文視窗，{provider} 在一個回合中不得不反覆縮短此聊天。OpenBot 已停止此回合。請讓智慧體讀取檔案中較小的一部分，或選擇上下文視窗更大的模型。",
   "error.agent.selectedGone": "所選的助手已不存在。",
@@ -208,4 +212,7 @@ export const messages = {
   "error.agent.screenCaptureFailed": "截圖失敗，請重試。",
   "error.agent.terminalNoAgent": "此助手的資料夾不在這台電腦上。",
   "error.agent.terminalFailed": "無法啟動終端。",
+  "error.agent.retryUnavailable": "現在無法重試此輪。",
+  "error.agent.retryModelUnavailable": "此代理現在無法使用該模型。",
+  "error.agent.memorySourceAccount": "請先為此助手登入記憶應用。",
 } as const satisfies PartialTranslation<typeof source>;

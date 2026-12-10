@@ -35,6 +35,8 @@ export const messages = {
   "error.agent.addLocalOnly": "لا يمكن إضافة الوكلاء إلا على الحاسوب الذي يشغّلهم.",
   "error.agent.joinedServerUpdate": "لا يمكن تحديث وكيل على خادم منضم إليه من هنا.",
   "error.agent.searchQueryRequired": "عبارة البحث مطلوبة.",
+  "error.agent.searchTimedOut": "استغرق البحث وقتًا طويلًا. استخدم كلمات أدق وحاول مرة أخرى.",
+  "error.agent.searchBusy": "تعمل عمليات بحث كثيرة الآن. حاول مرة أخرى بعد قليل.",
   "error.agent.messageTooLong": "الرسالة طويلة جدًا.",
   "error.agent.messageOrAttachmentRequired": "رسالة أو مرفق مطلوب.",
   "error.agent.promptAnswersTooLong": "الإجابات على المطالبة طويلة جدًا.",
@@ -113,7 +115,9 @@ export const messages = {
   "error.agent.compactionConnectionLostAddress":
     "توقف الاتصال أثناء ضغط الوكيل لسياقه، لذلك توقفت المهمة. تحقق من اتصالك بالإنترنت. وتأكد أيضًا أن {variable} ضمن المتغيرات في إعدادات {provider} هو عنوان API لخدمة النموذج لديك، وغالبًا ما ينتهي بـ /v1. ثم أرسل رسالة.",
   "error.agent.compactionLoopStopped":
-    "ضغط {provider} السياق مرارًا، وبقي ممتلئًا جدًا في كل مرة فلم يستطع المتابعة، لذلك أوقف OpenBot هذا الدور. أوقف خوادم MCP أو استخدام الكمبيوتر التي لا يحتاجها هذا الوكيل، ثم أرسل رسالة. إذا غيّرت أنت أو الوكيل وقت ضغط {provider}، فتراجع عن هذا التغيير.",
+    "ضغط {provider} السياق مرارًا، وبقي ممتلئًا جدًا في كل مرة فلم يستطع المتابعة، لذلك أوقف OpenBot هذا الدور. اختر نموذجًا بنافذة سياق أكبر. إذا غيّرت أنت أو الوكيل وقت ضغط {provider}، فتراجع عن هذا التغيير.",
+  "error.agent.compactionLoopFreshSession":
+    "ضغط {provider} السياق مرارًا، وبقي ممتلئًا جدًا في كل مرة فلم يستطع المتابعة، لذلك أوقف OpenBot هذا الدور. رسالتك التالية تبدأ جلسة {provider} جديدة في هذه المحادثة. قد ينسى الوكيل بعض تفاصيل عمله السابق، لذا كرّر ما هو مهم.",
   "error.agent.compactionRepeatStopped":
     "اضطر {provider} إلى تقصير هذه المحادثة مرة بعد مرة في دور واحد، لأن ملفًا أو نتيجة أداة لا تتسع في نافذة سياق النموذج. أوقف OpenBot هذا الدور. اطلب من الوكيل قراءة جزء أصغر من الملف، أو اختر نموذجًا بنافذة سياق أكبر.",
   "error.agent.selectedGone": "لم يعد الوكيل المحدد موجودًا.",
@@ -222,4 +226,7 @@ export const messages = {
   "error.agent.screenCaptureFailed": "فشل التقاط الشاشة. أعد المحاولة.",
   "error.agent.terminalNoAgent": "مجلد هذا الوكيل ليس على هذا الكمبيوتر.",
   "error.agent.terminalFailed": "تعذّر تشغيل الطرفية.",
+  "error.agent.retryUnavailable": "لا يمكن إعادة هذه الجولة الآن.",
+  "error.agent.retryModelUnavailable": "هذا النموذج غير متاح لهذا الوكيل الآن.",
+  "error.agent.memorySourceAccount": "سجّل الدخول أولًا إلى تطبيق الذاكرة لهذا الوكيل.",
 } as const satisfies PartialTranslation<typeof source>;

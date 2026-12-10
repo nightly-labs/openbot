@@ -1,5 +1,5 @@
 import type { MobileReleaseNoteGroup, MobileReleaseNotes } from "@openbot/contracts/mobile-features";
-import { Button, Spinner, Typography } from "heroui-native";
+import { Spinner, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import { type PropsWithChildren, type ReactNode, useState } from "react";
 import { Linking, Pressable, View } from "react-native";
@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MOBILE_CHANGELOG_URL, useAppUpdateNotes } from "@/features/app-update/model/app-update";
 import { BLOUB_RADIUS } from "@/shared/components/bloub-stage/bloub-look";
 import { SheetScrollEdgeEffect } from "@/shared/components/sheet-scroll-edge-effect";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { type MobileText, useText } from "@/shared/lib/text";
 
@@ -295,13 +296,12 @@ export function AppUpdateNotes({
             <Spinner size="sm" color={String(muted)} />
           </View>
         ) : notes.isError ? (
-          <View className="items-center gap-3 py-6">
-            <Typography.Paragraph align="center" className="text-text-secondary">
-              {t("mobile.app.update.notesFailed")}
-            </Typography.Paragraph>
-            <Button size="sm" variant="secondary" onPress={() => void notes.refetch()}>
-              <Button.Label>{t("common.tryAgain")}</Button.Label>
-            </Button>
+          <View className="py-6">
+            <RetryLine
+              message={t("mobile.app.update.notesFailed")}
+              onRetry={() => void notes.refetch()}
+              retrying={notes.isFetching}
+            />
           </View>
         ) : notes.data.length === 0 ? (
           <Typography.Paragraph align="center" className="py-6 text-text-secondary">

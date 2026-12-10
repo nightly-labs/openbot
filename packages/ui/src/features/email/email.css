@@ -515,6 +515,110 @@
   visibility: visible;
 }
 
+.email-side-footer {
+  display: flex;
+  flex: none;
+  padding: var(--openbot-space-1-5) var(--openbot-space-1-5);
+  border-block-start: 1px solid var(--openbot-border);
+}
+
+.ui-button.email-account-trigger {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: var(--openbot-control-md);
+  justify-content: flex-start;
+  gap: var(--openbot-space-2);
+  padding: var(--openbot-space-1) var(--openbot-space-2);
+  text-align: start;
+}
+
+.ui-button.email-account-trigger > svg {
+  flex: none;
+  color: var(--openbot-text-muted);
+}
+
+.email-account-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--openbot-space-0-5);
+}
+
+.email-account-line {
+  display: flex;
+  max-width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: var(--openbot-space-1-5);
+}
+
+.email-account-default {
+  flex: none;
+  border-radius: var(--openbot-radius-pill);
+  background: var(--openbot-bg-control-hover);
+  padding: 0 var(--openbot-space-1-5);
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-xs);
+  line-height: var(--openbot-leading-xs);
+}
+
+.email-account-name,
+.email-account-address {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.email-account-name {
+  color: var(--openbot-text-primary);
+  font-size: var(--openbot-text-sm);
+  font-weight: var(--openbot-weight-medium);
+  line-height: var(--openbot-leading-sm);
+}
+
+.email-account-address {
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-xs);
+  line-height: var(--openbot-leading-xs);
+}
+
+.email-accounts-menu {
+  min-width: 240px;
+  max-width: 320px;
+}
+
+.email-accounts-menu[role="menu"] :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]) {
+  height: auto;
+  min-height: var(--openbot-control-md);
+  padding-block: var(--openbot-space-1);
+  white-space: normal;
+}
+
+.email-accounts-menu .email-account-text {
+  flex: 1;
+  gap: var(--openbot-space-1);
+}
+
+.email-accounts-menu .email-account-name {
+  font-size: var(--openbot-text-lg);
+  line-height: var(--openbot-leading-lg);
+}
+
+.email-accounts-menu .email-account-address {
+  font-size: var(--openbot-text-sm);
+  line-height: var(--openbot-leading-sm);
+}
+
+.email-account-dialog-head {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--openbot-space-2) var(--openbot-space-2) 0;
+}
+
 .email-main {
   position: relative;
   display: flex;
@@ -1903,6 +2007,10 @@
   display: contents;
 }
 
+.email-address-menu {
+  display: contents;
+}
+
 .email-side-menu[data-expanded] .email-side-row {
   background: var(--openbot-bg-control-hover);
   color: var(--openbot-text-primary);
@@ -2240,6 +2348,12 @@
 .ui-dialog-content.ui-confirm-dialog.email-rules-dialog {
   width: min(680px, calc(100vw - 2 * var(--openbot-space-6)));
   max-height: min(720px, calc(100dvh - 2 * var(--openbot-space-6)));
+}
+
+.ui-dialog-content.ui-confirm-dialog.email-account-dialog {
+  width: min(440px, calc(100vw - 2 * var(--openbot-space-6)));
+  max-height: calc(100dvh - 2 * var(--openbot-space-6));
+  overflow-y: auto;
 }
 
 .email-rules-body {

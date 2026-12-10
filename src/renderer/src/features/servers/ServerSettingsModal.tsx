@@ -60,19 +60,21 @@ import {
   type HostedSiteDeleteResult,
 } from "@openbot/ui/features/settings/stores/hosted-sites-store";
 import { useText } from "@openbot/ui/text";
+import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { type ServerBrowserProfilesOptions, ServerBrowserProfilesPanel } from "../browser/ServerBrowserProfilesPanel";
 import type { CrmHost } from "../crm/crm-port";
+import { serverHasEmailMultiAccount } from "../email/email-access";
 import type { EmailHost } from "../email/email-port";
 import { type ServerStorageOptions, ServerStoragePanel } from "../files/ServerStoragePanel";
 import { hostedPlanStorageGb } from "../files/storage-usage";
 import { type HostProviderSettings, HostProviderSettingsPanel } from "../settings/ProviderSettingsSection";
-import type {
-  HostClaudeCompactWindowOptions,
-  ProviderClaudeCompactWindowSource,
-} from "../settings/provider-claude-compact-window";
 import type { HostClaudeUserSetupOptions, ProviderClaudeUserSetupSource } from "../settings/provider-claude-user-setup";
+import type {
+  HostContextCompactionSizesOptions,
+  ProviderContextCompactionSizesSource,
+} from "../settings/provider-context-compaction-sizes";
 import type { HostProviderEnvironmentOptions, ProviderEnvironmentSource } from "../settings/provider-environment";
 import type { HostDefaultProviderOptions, HostDefaultProviderSource } from "../settings/provider-host-default";
 import type { HostModelVisibilityOptions, ProviderModelVisibilitySource } from "../settings/provider-model-visibility";
@@ -102,6 +104,10 @@ import { createServerOwnerTransferSection, type OwnerTransferCalls } from "./Ser
 import { type ServerPersonalityOptions, ServerPersonalitySetting } from "./ServerPersonalitySetting";
 import { createServerRolesSection, type ServerAgentAccessOptions } from "./ServerRolesSection";
 import { type ServerRoutineFeedOptions, ServerRoutineFeedPanel } from "./ServerRoutineFeedPanel";
+import {
+  type ServerSharedInstructionsOptions,
+  ServerSharedInstructionsSetting,
+} from "./ServerSharedInstructionsSetting";
 import type { ServerSignalHomeOptions } from "./ServerSignalHomeSetting";
 import type { ServerSkillLearningOptions } from "./ServerSkillLearningSetting";
 import type { ServerTimezoneOptions } from "./ServerTimezoneSetting";
@@ -155,13 +161,14 @@ export interface ServerSettingsModalProps {
   hostAgentLimit?: ServerAgentLimitOptions | undefined;
   mediaApprovalCredits?: ServerMediaApprovalOptions | undefined;
   hostPersonality?: ServerPersonalityOptions | undefined;
+  hostSharedInstructions?: ServerSharedInstructionsOptions | undefined;
   hostMemoryLimit?: ServerMemoryLimitOptions | undefined;
   memoryReview?: ServerMemoryReviewOptions | undefined;
   skillLearning?: ServerSkillLearningOptions | undefined;
   browsingMemory?: ServerBrowsingMemoryOptions | undefined;
   hostPromptCacheTtl?: HostPromptCacheTtlOptions | undefined;
   claudeUserSetup?: HostClaudeUserSetupOptions | undefined;
-  claudeCompactWindow?: HostClaudeCompactWindowOptions | undefined;
+  compactionSizes?: HostContextCompactionSizesOptions | undefined;
   providerEnvironment?: HostProviderEnvironmentOptions | undefined;
   hostModelVisibility?: HostModelVisibilityOptions | undefined;
   hostDefaultProvider?: HostDefaultProviderOptions | undefined;
@@ -344,11 +351,12 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
     if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "claude-user-setup-v1")) return undefined;
     return { ...options, serverId: props.server.id, remote: !local() };
   }
-  function claudeCompactWindowSource(): ProviderClaudeCompactWindowSource | undefined {
-    const options = props.claudeCompactWindow;
-    if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "claude-compact-window-v1"))
-      return undefined;
-    return { ...options, serverId: props.server.id };
+  function compactionSizesSource(): ProviderContextCompactionSizesSource | undefined {
+    const options = props.compactionSizes;
+    if (!options || !actionsAvailable()) return undefined;
+    const perProvider = serverCanAdminister(props.server, "context-compaction-sizes-v1");
+    if (!perProvider && !serverCanAdminister(props.server, "claude-compact-window-v1")) return undefined;
+    return { ...options, serverId: props.server.id, perProvider };
   }
   function providerEnvironmentSource(): ProviderEnvironmentSource | undefined {
     const options = props.providerEnvironment;
@@ -371,6 +379,33 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
     const options = props.hostPersonality;
     if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "host-personality-v1")) return undefined;
     return options;
+  }
+  function sharedInstructionsOptions(): ServerSharedInstructionsOptions | undefined {
+    const options = props.hostSharedInstructions;
+    if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "host-shared-instructions-v1"))
+      return undefined;
+    return options;
+  }
+  const personalityTabAvailable = () => Boolean(personalityOptions() || sharedInstructionsOptions());
+  function agentsCard(customBehavior?: JSX.Element) {
+    return (
+      <SettingsSection title={t("server.settings.agents")}>
+        <ItemGroup class="settings-modal-card">
+          <Show when={personalityOptions()}>
+            {(options) => (
+              <ServerPersonalitySetting
+                {...options()}
+                serverId={props.server.id}
+                disabled={Boolean(busy())}
+                menuMount={modalElement()}
+                run={run}
+              />
+            )}
+          </Show>
+          {customBehavior}
+        </ItemGroup>
+      </SettingsSection>
+    );
   }
   function crmHost(): CrmHost | undefined {
     if (!props.crm || !actionsAvailable() || !serverCanAdminister(props.server, CRM_CAPABILITY)) return undefined;
@@ -432,7 +467,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
       case "members":
         return true;
       case "personality":
-        return Boolean(personalityOptions());
+        return personalityTabAvailable();
       case "agents":
         return agents.available();
       case "memory":
@@ -796,26 +831,24 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
             <memory.Panel />
           </Tabs.Content>
         </Show>
-        <Show when={personalityOptions()}>
-          {(options) => (
-            <Tabs.Content
-              value="personality"
-              class="settings-modal-tab-panel server-settings-panel"
-              data-tab="personality"
-            >
-              <SettingsSection title={t("server.settings.agents")}>
-                <ItemGroup class="settings-modal-card">
-                  <ServerPersonalitySetting
-                    {...options()}
-                    serverId={props.server.id}
-                    disabled={Boolean(busy())}
-                    menuMount={modalElement()}
-                    run={run}
-                  />
-                </ItemGroup>
-              </SettingsSection>
-            </Tabs.Content>
-          )}
+        <Show when={personalityTabAvailable()}>
+          <Tabs.Content
+            value="personality"
+            class="settings-modal-tab-panel server-settings-panel"
+            data-tab="personality"
+          >
+            <Show when={sharedInstructionsOptions()} fallback={agentsCard()}>
+              {(options) => (
+                <ServerSharedInstructionsSetting
+                  {...options()}
+                  serverId={props.server.id}
+                  disabled={Boolean(busy())}
+                  run={run}
+                  agentsCard={agentsCard}
+                />
+              )}
+            </Show>
+          </Tabs.Content>
         </Show>
         <Show when={agents.available()}>
           <Tabs.Content value="agents" class="settings-modal-tab-panel server-settings-panel" data-tab="agents">
@@ -909,7 +942,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
                   onDetailChange={setProviderDetail}
                   promptCache={promptCacheSource()}
                   claudeUserSetup={claudeUserSetupSource()}
-                  claudeCompactWindow={claudeCompactWindowSource()}
+                  compactionSizes={compactionSizesSource()}
                   providerEnvironment={providerEnvironmentSource()}
                   modelVisibility={modelVisibilitySource()}
                   hostDefaultProvider={hostDefaultProviderSource()}
@@ -993,7 +1026,14 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
                   {(crm) => <ServerCrmSetting host={crm()} disabled={Boolean(busy())} run={run} />}
                 </Show>
                 <Show when={emailHost()}>
-                  {(email) => <ServerEmailSetting host={email()} disabled={Boolean(busy())} run={run} />}
+                  {(email) => (
+                    <ServerEmailSetting
+                      host={email()}
+                      disabled={Boolean(busy())}
+                      defaultMailbox={serverHasEmailMultiAccount(props.server)}
+                      run={run}
+                    />
+                  )}
                 </Show>
               </ItemGroup>
             </SettingsSection>

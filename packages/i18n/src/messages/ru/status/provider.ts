@@ -11,12 +11,16 @@ export const messages = {
     "{provider} не может подключиться к своему серверу. Повтор {attempt} из {maxAttempts}.",
   "status.provider.retryServerError":
     "Сервер {provider} перегружен или вернул ошибку. Повтор {attempt} из {maxAttempts}.",
+  "status.provider.retryUnreachableAgain": "{provider} не может подключиться к своему серверу и пробует снова.",
+  "status.provider.retryServerErrorAgain": "Сервер {provider} перегружен или вернул ошибку. {provider} пробует снова.",
   "status.provider.modelRetryUnreachable":
     "{provider} не может подключиться к поставщику модели. Новая попытка: {attempt}.",
   "status.provider.modelRetryServerError":
     "Поставщик модели перегружен или вернул ошибку. {provider} пробует снова: попытка {attempt}.",
   "status.provider.modelRetryOutOfMemory":
     "Серверу модели не хватило памяти для этого чата. {provider} пробует снова: попытка {attempt}. Новому чату нужно меньше памяти.",
+  "status.provider.modelRetryRateLimited":
+    "Поставщик модели ограничивает число запросов. {provider} пробует снова: попытка {attempt}.",
   "status.provider.endpointRetryNotFound":
     "OpenBot не может найти {host} — адрес «{provider}». Новая попытка: {attempt}.",
   "status.provider.endpointRetryRefused":

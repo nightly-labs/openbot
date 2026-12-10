@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { lstat, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import type { AgentEvent, ConversationSnapshot } from "@openbot/contracts/ipc";
 import { type UiBlockSpec, uiBlockAnswersFromResponse } from "@openbot/contracts/ui-blocks";
 import { redactText } from "@openbot/logging";
@@ -45,6 +46,29 @@ class RecordingClient extends CodexAppServerClient {
 
   override respond(id: RequestId, result: unknown): void {
     this.answers.set(id, JSON.stringify(result));
+  }
+}
+
+class AnsweredClient extends RecordingClient {
+  readonly #waiters = new Map<RequestId, () => void>();
+
+  override respond(id: RequestId, result: unknown): void {
+    super.respond(id, result);
+    this.#waiters.get(id)?.();
+    this.#waiters.delete(id);
+  }
+
+  async answered(id: RequestId): Promise<string | undefined> {
+    if (this.answers.has(id)) return this.answers.get(id);
+    const giveUp = new AbortController();
+    const answer = new Promise<string | undefined>((done) => this.#waiters.set(id, () => done(this.answers.get(id))));
+    const noAnswer = delay(5_000, undefined, { signal: giveUp.signal }).catch(() => undefined);
+    try {
+      return await Promise.race([answer, noAnswer]);
+    } finally {
+      giveUp.abort();
+      this.#waiters.delete(id);
+    }
   }
 }
 
@@ -893,6 +917,96 @@ try {
       (await Effect.runPromise(keys.list(AGENT))).map((key) => key.name),
       ["UNREAD_TOKEN"],
     );
+  });
+
+  await step("with a provider time limit, the form stays open and a late key goes to the agent", async () => {
+    const vault = new VaultService({
+      store: new VaultStore(join(root, "openbot-vault-late.json"), REVERSING_CIPHER),
+      canPersist: () => true,
+    });
+    await Effect.runPromise(vault.load());
+    const keys = new AgentApiKeys(join(root, "late-api-keys"), vault.items);
+    const lateAnswers: Array<{ target: unknown; text: string }> = [];
+    const lateRegistry = new AttentionRegistry({
+      ...registryHost,
+      apiKeys: keys,
+      vaultItems: vault.items,
+      agentName: () => "Coder",
+      lateAnswerTarget: () => ({}),
+      sendLateAnswer: (_agentId, target, text) => lateAnswers.push({ target, text }),
+    });
+    const lateClient = new AnsweredClient("/nonexistent/codex");
+    const ask = (name: string, turnId: string, answerBeforeMs: number) => {
+      const spec = apiKeyFormSpec({ name, title: `${name} for the deploy`, vault: true });
+      assert.ok(spec?.type === "form", "the router would refuse this form");
+      const id = nextRequest++;
+      lateRegistry.surfaceUiBlock(
+        lateClient,
+        { id, method: "item/tool/call", params: { threadId: THREAD, turnId }, answerBeforeMs },
+        { blockId: `block-${id}`, spec, apiKey: { name, vault: true } },
+      );
+      return { id, spec };
+    };
+    const submit = (id: number, spec: UiBlockSpec, value: string) =>
+      runCauseEffect(
+        lateRegistry.respondToPrompt(
+          {
+            requestId: id,
+            answers: uiBlockAnswersFromResponse(spec, {
+              actionId: "submit",
+              values: { [API_KEY_FIELD_ID]: value, [API_KEY_SCOPE_FIELD_ID]: "All agents (Vault)" },
+            }),
+          },
+          MEMBER,
+        ),
+      );
+
+    const late = ask("LATE_TOKEN", "turn-late", 1);
+    const waiting = agentAnswer(await lateClient.answered(late.id));
+    assert.equal(waiting.status, "waiting");
+    assert.equal(waiting.blockId, `block-${late.id}`);
+    assert.match(waiting.next ?? "", /Do not call request_api_key again/);
+    assert.match(waiting.next ?? "", /a new form in this chat closes this one/);
+    lateRegistry.cancelRequest(lateClient, late.id, true);
+    lateRegistry.clearForTurn(THREAD, "turn-late", true);
+    const open = snapshot.messages.find((candidate) => candidate.uiBlock?.blockId === `block-${late.id}`);
+    assert.equal(open?.uiBlock?.state.status, "pending");
+    await submit(late.id, late.spec, VAULT_KEY);
+    const latePath = join(root, "late-api-keys", ".vault", AGENT, "LATE_TOKEN");
+    assert.equal(await readFile(latePath, "utf8"), VAULT_KEY);
+    assert.deepEqual(lateAnswers, [
+      { target: {}, text: `> LATE_TOKEN for the deploy\n\n\`LATE_TOKEN\`\n\n\`${latePath}\`` },
+    ]);
+    const saved = snapshot.messages.find((candidate) => candidate.uiBlock?.blockId === `block-${late.id}`);
+    assert.equal(saved?.uiBlock?.state.status, "answered");
+    assert.equal(saved?.uiBlock?.state.outcome, "Saved to Vault: LATE_TOKEN");
+
+    const stopped = ask("STOPPED_TOKEN", "turn-stopped", 60_000);
+    lateRegistry.cancelRequest(lateClient, stopped.id, true);
+    assert.equal(agentAnswer(lateClient.answers.get(stopped.id)).status, "waiting");
+    await submit(stopped.id, stopped.spec, NEW_VAULT_KEY);
+    const stoppedPath = join(root, "late-api-keys", ".vault", AGENT, "STOPPED_TOKEN");
+    assert.equal(await readFile(stoppedPath, "utf8"), NEW_VAULT_KEY);
+    assert.equal(lateAnswers.length, 2);
+    assert.ok(lateAnswers[1]?.text.endsWith(`\`${stoppedPath}\``));
+
+    const plain = apiKeyFormSpec({ name: "PLAIN_TOKEN", title: "Plain token", vault: true });
+    assert.ok(plain);
+    const plainId = nextRequest++;
+    lateRegistry.surfaceUiBlock(
+      lateClient,
+      { id: plainId, method: "item/tool/call", params: { threadId: THREAD, turnId: "turn-plain" } },
+      { blockId: `block-${plainId}`, spec: plain, apiKey: { name: "PLAIN_TOKEN", vault: true } },
+    );
+    lateRegistry.cancelRequest(lateClient, plainId);
+    assert.equal(agentAnswer(lateClient.answers.get(plainId)).status, "expired");
+
+    for (const entry of lateAnswers)
+      for (const value of [VAULT_KEY, NEW_VAULT_KEY])
+        assert.ok(!entry.text.includes(value), "the key is in a late answer");
+    for (const raw of lateClient.answers.values())
+      for (const value of [VAULT_KEY, NEW_VAULT_KEY]) assert.ok(!raw.includes(value), "the key is in a result");
+    return { lateAnswers: lateAnswers.length };
   });
 
   await writeFile(join(OUT, "report.json"), `${JSON.stringify({ passed: true, steps }, null, 2)}\n`);

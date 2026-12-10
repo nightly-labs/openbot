@@ -356,9 +356,58 @@ function catchUp() {
   return rows;
 }
 
+async function commentaryDeltaDuringLoad() {
+  const frames = createFrames();
+  const store = new MobileConversationStore(frames.schedule);
+  store.applyPage(page(1, [userMessage]));
+  const unsubscribe = store.subscribe(AGENT, () => {});
+  const fetchPage = deferred<ConversationPage>();
+  const load = store.loadLatest(
+    AGENT,
+    () => fetchPage.promise,
+    () => true,
+    true,
+  );
+  store.enqueue({
+    type: "conversation-delta",
+    agentId: AGENT,
+    threadId: THREAD,
+    turnId: TURN,
+    messageId: `${TURN}:reasoning`,
+    delta: "Checking the steps first.",
+    createdAt: CREATED_AT,
+    revision: 2,
+    itemType: "commentary",
+  });
+  frames.run();
+  const duringLoad = store.get(AGENT)?.messages.find((item) => item.id === `${TURN}:reasoning`);
+  check("commentary delta: keeps itemType while the page loads", duringLoad?.itemType === "commentary", {
+    duringLoad,
+  });
+  fetchPage.resolve(
+    page(2, [
+      userMessage,
+      {
+        id: `${TURN}:reasoning`,
+        turnId: TURN,
+        author: "assistant",
+        source: "assistant",
+        itemType: "commentary",
+        text: "Checking the steps first.",
+        createdAt: CREATED_AT,
+        status: "streaming",
+      },
+    ]),
+  );
+  await load;
+  unsubscribe();
+  return { itemTypeDuringLoad: duringLoad?.itemType ?? null };
+}
+
 async function run() {
   await mkdir(OUT, { recursive: true });
   const stream = await streamWithInvalidation();
+  const commentary = await commentaryDeltaDuringLoad();
   const newerPage = await newerPageDropsOldDeltas();
   const threadSwitch = await threadSwitchDuringLoad();
   const readState = readStateInvalidation();
@@ -368,6 +417,7 @@ async function run() {
   const report = {
     status: passed ? "passed" : "failed",
     stream,
+    commentary,
     newerPage,
     threadSwitch,
     readState,

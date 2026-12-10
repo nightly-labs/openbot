@@ -9,6 +9,8 @@ import { useText } from "@openbot/ui/text";
 import { createSignal, createStore, Match, onSettled, Show, Switch } from "solid-js";
 import { AgentSettingsScreen } from "./AgentSettingsScreen";
 import {
+  accountApiHost,
+  type ConnectionBlock,
   endSession,
   readAccount,
   SignInIssue,
@@ -26,6 +28,7 @@ import { type ClientBrowserLink, createClientBrowserLink } from "./client-browse
 import {
   clearSession,
   type ExtensionSession,
+  forgetHostList,
   readServerId,
   readSession,
   saveServerId,
@@ -41,7 +44,7 @@ import { createReconnectLoop } from "./reconnect-loop";
 import { SettingsScreen } from "./SettingsScreen";
 import { SignInScreen } from "./SignInScreen";
 import { createWorkspace, type Workspace } from "./workspace";
-import { type XTarget, xSend, xStatus } from "./x-agent";
+import { type XTarget, xSend, xServerFailed, xStatus } from "./x-agent";
 import {
   decodeXRequest,
   OPEN_X_CHAT_MESSAGE,
@@ -71,6 +74,7 @@ function createSlowStep() {
 export function App() {
   const [session, setSession] = createSignal<ExtensionSession | null>(null);
   const [login, setLogin] = createSignal<CentralAuthState>({ status: "loading" });
+  const [connectionBlock, setConnectionBlock] = createSignal<ConnectionBlock | null>(null);
   let emailStart: { email: string; key: string; at: number } | null = null;
   let openTracked = false;
   const sessionCheck = createSlowStep();
@@ -82,6 +86,7 @@ export function App() {
   }
 
   async function signedIn(next: ExtensionSession, method: SignInMethod) {
+    await forgetHostList();
     await saveSession(next);
     setSession(next);
     void track("account_sign_in_completed", { method, result: "succeeded" });
@@ -90,6 +95,7 @@ export function App() {
 
   async function checkSession() {
     setLogin({ status: "loading" });
+    setConnectionBlock(null);
     sessionCheck.start();
     const saved = await readSession();
     if (!saved) {
@@ -110,10 +116,14 @@ export function App() {
       setSession(current);
       trackOpened(true);
       void identify(current);
-    } catch {
+    } catch (error) {
+      setConnectionBlock(error instanceof SignInIssue ? error.block : null);
       setLogin({
         status: "error",
-        issue: { code: "auth_api_unavailable", message: sourceText("error.auth.serviceUnavailable") },
+        issue:
+          error instanceof SignInIssue
+            ? error.issue
+            : { code: "auth_api_unavailable", message: sourceText("error.auth.serviceUnreachable") },
       });
     }
   }
@@ -177,6 +187,8 @@ export function App() {
           <Show when={login().status !== "loading" || sessionCheck.slow()}>
             <SignInScreen
               login={login()}
+              connectionBlock={connectionBlock()}
+              apiHost={accountApiHost()}
               onRetry={checkSession}
               onRequestEmailCode={requestCode}
               onVerifyEmailCode={verify}
@@ -375,6 +387,7 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
   }
 
   async function listServers(current: HostConnection) {
+    await forgetHostList();
     const hosts = await current.listHosts();
     setView((draft) => {
       draft.hosts = hosts;
@@ -443,7 +456,11 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
         request.action === "status"
           ? target
             ? xStatus(target)
-            : Promise.resolve({ ready: false, reason: "panel-connecting" })
+            : Promise.resolve(
+                view.status === "failed" || view.status === "empty"
+                  ? xServerFailed(null)
+                  : { ready: false, reason: "panel-connecting" },
+              )
           : target
             ? xSend(target, request.payload, request.clientMessageId ?? crypto.randomUUID())
             : Promise.resolve({

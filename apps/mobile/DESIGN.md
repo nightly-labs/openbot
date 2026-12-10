@@ -500,6 +500,53 @@ AI agents must follow the same workflow and must not infer component APIs from m
 
 An AI-generated UI change is incomplete when it introduces a custom navigation or search surface that a native API can own, duplicates an available HeroUI component, adds a second theme, or omits platform and accessibility fallbacks.
 
+## States other than success
+
+Every state that is not the success path uses one rule for its kind. Use the shared parts in
+`src/shared/components/states/` and `src/shared/lib/state-feedback.ts`. Do not make a local copy.
+
+| Kind | Rule | Use |
+| --- | --- | --- |
+| Could not load, whole screen | Icon tile, heading, body, error code, "Try again" | `LoadFailedView` |
+| Could not load, part of a screen | One red line with "Retry"; the rest of the screen stays | `RetryLine` |
+| Offline, saved copy | One status line under the title: reconnecting with the attempt and countdown, or offline with "Saved copy" and "Try now". The list stays | `ConnectionHeaderStatus` |
+| Action failed | Bottom sheet with a sad Bloub, title, body, error code with Copy, the action and Close | `showFailureAlert` |
+| Form error | Error under the field; a failed save shows red text and the code under the form, and the draft stays | `SheetFormField` `error`, `SaveError` with `cause` |
+| Not available | The row stays visible. Its page names the real cause: no permission, the server needs an update, or the server is offline | `UnavailableView` |
+| Phone permission | Sheet with an icon, the reason and "Open Settings" | `showPermissionSheet` |
+| Blocking | A sheet that the user cannot close, with one action | `BlockingOverlay`, `BlockingSheet` |
+| Confirm | Bottom sheet with a puzzled Bloub, title, body, the action (red when it deletes) and Cancel | `showConfirmSheet` |
+| Done | No toast or badge. The changed row or screen shows the result, with a success haptic | `haptics` |
+| Message not sent | A line under the bubble with visible Retry and Edit | chat outbox status |
+| Agent problem | A notice on the right edge of the timeline, colored by the cause, with one action under it | chat event rows |
+
+The HeroUI `secondary` button keeps its rounded-square shape, which matches the squircle tiles in
+the screens, with the control fill and a semibold label in the main text color (`global.css`). Do not
+use the stock style with an accent-colored label, and do not make it a pill.
+
+Inline actions in these states are plain semibold text in the main text color: `InlineAction`
+(HeroUI `Button variant="ghost" size="sm"`). Do not use accent-colored text links in content. Action
+rows in grouped settings lists keep their accent color.
+
+The sheets are one state layer (`StateLayer` in `src/app/_layout.tsx`) above the app:
+`FullWindowOverlay` on iOS and a transparent `Modal` on Android, like `UpdateRequiredOverlay` and
+`AppLockOverlay`. They are not routes, because a failure can come from a store, from inside a native
+form sheet or while the user is signed out, and a route cannot open over all of them. The app lock
+mounts after the layer, so it covers it. Sign-out clears the layer. `Alert.alert` stays only for
+prompts that are not a confirmation, such as a page dialog in the browser.
+
+State sheets come in fast: the scrim fades in and the sheet slides up in 120 ms with no spring, and
+both fade out in 80 ms. Do not add a longer or springy motion to a state sheet.
+
+A state or blocking sheet floats 8 pt from the sides of the screen. On iOS it is also 8 pt above the
+bottom edge, and its bottom padding clears the home indicator. On Android it stays above the
+navigation bar. On Android the sheet shows only after its `Modal` fills the screen
+(`useSettledOverlay`), because the first frame of the modal is shorter and the sheet jumps down.
+The scrim or backdrop shows at once, so the app lock never shows the app behind it.
+A state sheet hides the keyboard when it opens: on iOS the keyboard window is above the overlay and
+covers the sheet. A failure of a session that ended opens no sheet, because the "Session ended" sheet
+covers it.
+
 ## Haptics
 
 Use `shared/lib/haptics.ts` for application feedback. It reads the device preference on every call;

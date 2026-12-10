@@ -1,3 +1,4 @@
+import { hasImageSignature } from "./avatar-images";
 import {
   CREDIT_CLIP_SECONDS,
   CREDIT_ESTIMATE_SPECS,
@@ -238,6 +239,10 @@ export function creditMediaRequestProblem(
   if (request.count > model.maxCount) return "count";
   if (request.audio && !model.audio) return "audio";
   return null;
+}
+
+export function creditMediaInputType(bytes: Uint8Array): (typeof CREDIT_MEDIA_INPUT_TYPES)[number] | null {
+  return CREDIT_MEDIA_INPUT_TYPES.find((type) => hasImageSignature(type, bytes)) ?? null;
 }
 
 export function creditMediaRequiredInput(model: CreditMediaModel): CreditMediaInputRole | null {

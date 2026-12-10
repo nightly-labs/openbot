@@ -104,6 +104,7 @@ export const messages = {
   "app.socialFollow.redditTitle": "Как я использую OpenBot",
   "app.rail.usageRings": "Использование {name}: {windows}. Открыть использование",
   "app.rail.usageUnavailable": "Использование {name} недоступно. Открыть использование",
+  "app.rail.usageVerifyAccount": "Google нужно подтвердить {name}. Открыть использование",
   "app.rail.customAgentUsage": "Использование {name}. Открыть использование",
   "app.rail.moreUsage": {
     one: "Ещё {count} аккаунт. Открыть использование",

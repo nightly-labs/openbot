@@ -26,6 +26,12 @@ export const messages = {
   "prompt.approval.allow": "Toestaan",
   "prompt.approval.alwaysAllow": "Altijd toestaan",
   "prompt.approval.deny": "Weigeren",
+  "prompt.inbox.label": "Verzoeken",
+  "prompt.inbox.title": "{agent} heeft je nodig",
+  "prompt.inbox.needsYou": "Heeft je nodig",
+  "prompt.inbox.hint.enter": "Druk op ↑ in een leeg bericht om met toetsen te antwoorden",
+  "prompt.inbox.hint.keys": "1–9 kiezen · Spatie selecteren · Enter verzenden · Esc terug",
+  "prompt.inbox.count": { one: "{count} verzoek", other: "{count} verzoeken" },
   "prompt.approval.cut":
     "Deze kaart toont alleen het begin van het verzoek en biedt daarom alleen Weigeren. Verschijnt Toestaan niet snel, werk OpenBot dan bij op de server.",
   "prompt.approval.report.bugHeadline": "Een bug gevonden? Laten we hem oplossen.",
@@ -111,6 +117,8 @@ export const messages = {
     "Agents op deze server kunnen geen credits gebruiken. Vraag een eigenaar of beheerder van de server om dit aan te zetten.",
   "prompt.creditsHold.dontAsk": "Niet meer vragen",
   "prompt.creditsHold.skip": "Overslaan",
+  "prompt.creditsHold.ownUse": "{cost} betalen met je eigen credits ({balance})?",
+  "prompt.creditsHold.useOwn": "Bevestigen",
   "prompt.creditsHold.turnOn": "Aanzetten",
   "prompt.creditsHold.dontAskServer": "Agents op deze server vragen geen enkel lid meer om credits.",
   "prompt.creditsHold.dontAskMember":

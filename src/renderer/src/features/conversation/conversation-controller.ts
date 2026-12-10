@@ -5,6 +5,7 @@ import type {
   BrowserBounds,
   BrowserTab,
   MarketplaceSkillDetail,
+  TurnRetryOffer,
 } from "@openbot/contracts/ipc";
 import type { AgentActivityLabel } from "@openbot/ui/features/conversation/AgentActivity";
 import { currentText } from "@openbot/ui/text";
@@ -167,7 +168,17 @@ export function createStableConversationState(
   const attachmentUploads = createAttachmentUploadStore();
   const [conversationErrors, setConversationErrors] = createSignal<Record<string, string>>({});
   const [conversationErrorRuns, setConversationErrorRuns] = createSignal<
-    Record<string, { message: string; run: string | null; link?: string; details?: string; notice?: true }>
+    Record<
+      string,
+      {
+        message: string;
+        run: string | null;
+        link?: string;
+        details?: string;
+        notice?: true;
+        retry?: { offer: TurnRetryOffer; provider: string | null };
+      }
+    >
   >({});
   createEffect(
     () => {

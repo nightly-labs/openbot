@@ -17,7 +17,8 @@ cron interval below). The desktop and the web client then show the server as asl
 press or click wakes it.
 
 To run the same build on your own computer, see [self-hosted servers](self-hosted-server.md). It
-uses the scripts and units of this page with `mode` set to `self`.
+uses the scripts and units of this page with `mode` set to `self`. To find the cause of a problem on
+a server, see [Hosted server diagnosis](hosted-server-diagnosis.md).
 
 The Worker enables hosted servers only when it has the boat and Stripe secrets and
 `HOSTED_SERVER_TEMPLATE`, and only for the account IDs or emails in `HOSTED_SERVERS_ALLOWED_USER_IDS` (`*`
@@ -209,9 +210,9 @@ when a server is idle or boat stops a sandbox; and `error` and `deleted`. The Wo
    it stopped the main thread for 77 seconds to about 4 minutes. A clean close removes
    `openbot.db-wal`. Thus OpenBot runs the check at a start only when that file is there (a crash,
    a kill, or a save while OpenBot ran) or when a migration ran. After a stop that did not close the
-   file, the check runs in a separate database host process, so the main thread stays free. When that
-   process cannot start or run the check, the main thread runs it as before. The check after a
-   migration still runs on the main thread.
+   file, and after a migration, the check runs in a separate database host process, so the main
+   thread stays free. When that process cannot start or run the check, a worker thread of the main
+   process runs it. Only when the worker thread also cannot run it does the main thread run it.
 6. **Start after a failure.** A client that cannot reach the host first calls
    `GET /v2/hosting/servers/:id/status` (owner or member; 404 for a host that is not a hosted
    server). It returns `{serverId, state, error, sleeping}` and writes nothing, so it does not count
@@ -388,14 +389,16 @@ self-hosted host that has a plan.
 `HOSTED_SERVERS_ENABLED` is `true` in `env.test` of `apps/auth-api/wrangler.jsonc`.
 `bun run api:deploy:test` loads `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `BOAT_API_KEY` and
 `BOAT_WEBHOOK_SECRET` from the encrypted `apps/auth-api/.env.dev` on each deploy, so a
-value that you set by hand for these four is replaced. Set `DOTENV_PRIVATE_KEY_DEV` in the shell.
+value that you set by hand for these four is replaced. Set `DOTENV_PRIVATE_KEY_DEV` and
+`DOTENV_PRIVATE_KEY_PRODUCTION` in the shell: the deploy also reads `apps/auth-api/.env.production`,
+and stops with "Cannot decrypt production inputs" without its key.
 `bun run hosting:setup --target=test` makes the two webhooks and writes their secrets to that file. `api:deploy:test` also sets the allow list from
 `HOSTED_SERVERS_TEST_ALLOW_LIST` in that file. Set the template with
 `wrangler secret put HOSTED_SERVER_TEMPLATE --env test` from `apps/auth-api`:
 
 | Name | Value |
 | --- | --- |
-| `HOSTED_SERVER_TEMPLATE` | The named snapshot from the template build, such as `openbot-server-0-9-0`. |
+| `HOSTED_SERVER_TEMPLATE` | The named snapshot from the template build, such as `openbot-server-0-9-0`. It must exist at boat: boat keeps a small number of named snapshots. |
 | `HOSTED_SERVERS_ALLOWED_USER_IDS` | Comma-separated account IDs or emails that can create servers. `api:deploy:test` sets it from `HOSTED_SERVERS_TEST_ALLOW_LIST` and refuses `*`: the test Worker is public, and it shares its boat account with production. |
 
 The `BOAT_API_KEY` in `.env.dev` is the development key of the boat test account. It also has
@@ -606,6 +609,12 @@ On a server, root runs `openbot-hosted-update`:
    start was 5 minutes ago. Reading is not use. Server Settings shows this wait as "other work",
    because `host-update-v1` has no reason for it. The automatic update switch of a hosted server
    is always on.
+   "When idle" also waits while an agent has background work after its turn, such as a background
+   subagent or a background command (`background-work`, shown as an agent turn). Claude and ACP
+   agents report this work; Codex agents do not. Each background task holds the update for at most
+   4 hours, and after the maximum wait the update ignores it. While the restart waits only for
+   background work, routines run. A process that an agent starts with `setsid` or `nohup` is not
+   background work: the restart stops it with the unit (#18631).
 
 boat saves `/opt` by the paths that change, and it does not look into a directory that a rename
 moves. After the next stop, such a directory is empty or has its old files. So a release gets to
@@ -809,9 +818,9 @@ and its restart policy starts it again. The watchdog does nothing:
 
 - before the first change of the file in this run;
 - until the start finishes: `openbot-start-attempts-v1.json` in the same folder has
-  `"attempt":null` only after the migrations, the services and the renderer load. Migrations and the
-  database `quick_check` run on the main thread and can take longer than 10 minutes on a large
-  database;
+  `"attempt":null` only after the migrations, the services and the renderer load. Migrations run on
+  the main thread, and the database `quick_check` runs off it; together they can take longer than
+  10 minutes on a large database;
 - while the run marker does not have `"state":"running"`. Quitting and the server safe mode stop the
   heartbeat, and the safe mode stays alive to keep the host reachable;
 - when the folder of the file has less than 1 MB free, because main ignores a failed write;
@@ -955,8 +964,9 @@ The unit (`openbot.service`):
 
 The app (`ServerMemory`) reads the memory every 5 s. The free memory is the smaller of
 `MemAvailable` and the free memory of the unit's cgroup (cgroup v2 `memory.max − memory.current`,
-plus `inactive_file` and half of `active_file` from `memory.stat`: the kernel takes that file cache
-back before the OOM killer acts. The other half of the active cache counts as used, because it can
+plus `inactive_file`, half of `active_file` and `slab_reclaimable` from `memory.stat`: the kernel
+takes that file cache and the reclaimable dentry and inode cache back before the OOM killer acts.
+The other half of the active cache counts as used, because it can
 be program code that runs). Each turn that started in the last 60 s counts 300 MB more, so routines that start together
 do not all pass the check before their processes grow. A start that fails counts nothing.
 
@@ -1006,7 +1016,10 @@ When the level is `ok` again, each held message starts. If a file cannot be read
 `ok` and main logs one warning.
 
 Only a fixed number of turns run at the same time, from the memory of the server: 2 up to 5 GiB,
-8 up to 10 GiB, and 16 above. A turn that starts, runs, or compacts the context uses a slot. When
+8 up to 10 GiB, and 16 above. A turn that starts, runs, or compacts the context uses a slot. A turn
+that only waits for a person (an open question, approval or browser takeover that is not detached
+and does not answer itself after a time) gives its slot to the queue. When the person answers, the
+turn continues also when the slots are full, but the memory guard still holds new turns. When
 the slots are full, the messages wait in the queue: a message from a person starts first, then
 routine runs and teammate messages, and the oldest first in each group. No turn waits for a slot
 that another turn holds, because a message to a teammate ends the turn that sends it. A queued
@@ -1180,7 +1193,7 @@ with the account of an operator. One command does all the steps below.
 Before you start, you need:
 
 - The root `.env.keys` with `DOTENV_PRIVATE_KEY_PRODUCTION`. `apps/auth-api/.env.production` then
-  gives the five Leaseweb keys, `SERVER_CLAIMS_ADMIN_TOKEN`, the Cloudflare token for D1 and
+  gives the six Leaseweb keys, `SERVER_CLAIMS_ADMIN_TOKEN`, the Cloudflare token for D1 and
   `OPERATOR_KEYS_HOST`, the SSH address of the core server of the operators.
 - An SSH key of your computer in `/root/.ssh/authorized_keys` of the core server of the operators.
 - The VPS ID, the owner's email, one short word for the customer (`a-z`, `0-9`), and the server name
@@ -1188,7 +1201,7 @@ Before you start, you need:
 
 ```sh
 env="bunx @dotenvx/dotenvx@2.38.2 run --quiet -f apps/auth-api/.env.production -fk <root>/.env.keys --"
-# 1. Find the VPS just bought: each VPS with no reference on the five accounts.
+# 1. Find the VPS just bought: each VPS with no reference on the six accounts.
 $env bun scripts/hosting/leaseweb-pool.ts free
 # 2. See the plan, then do it.
 $env bun scripts/hosting/leaseweb-pool.ts custom <VPS ID> --owner=<email> --customer=<word> \
@@ -1208,7 +1221,7 @@ server that runs already, see [The plan of a custom server](#the-plan-of-a-custo
   `custom` take the same VPS at the same time, each one reads the reference again, and the one that
   lost stops.
 - It sets the reference `custom-<NN> <customer> <email>` first, with the next number after the
-  highest on all five accounts, and reads it again (see [Leaseweb references](#leaseweb-references)).
+  highest on all six accounts, and reads it again (see [Leaseweb references](#leaseweb-references)).
 - It signs in with the root password of the Leaseweb API one time. After the bootstrap, only the
   operator keys sign in, so one operator key must be a key of this computer.
 - It makes the claim just before the install, because a claim works for 15 minutes.
@@ -1276,28 +1289,30 @@ restarts.
 
 #### Leaseweb references
 
-The reference tells each operator and each agent which VPS has an owner. All VPS on all five
+The reference tells each operator and each agent which VPS has an owner. All VPS on all six
 Leaseweb accounts use one scheme:
 
 | Reference | Use | Example |
 | --- | --- | --- |
 | None (no reference, or an empty one) | Not used. **Only a VPS with no reference can be taken for a new use.** | |
 | `pool` | In the hosted pool. It does not tell whether a server has the VPS: a purchase gives a VPS to a server in D1 and does not change the reference. `leaseweb-pool.ts status` shows the free ones. Only `leaseweb-pool.ts` and [Move a server from boat](#move-a-server-from-boat) use a pool VPS. Before 2026-11-13 a free pool VPS had `pool-free`; the script reads it as `pool`. Contabo refuses two instances with the same display name, so a Contabo pool machine gets `pool-<12 hex>`, a new random name each time; the script and the Worker read it as `pool`. | `pool`, `pool-0123456789ab` |
-| `<owner email> <first 8 characters of the OpenBot server ID>` | In the hosted pool, with a hosted server. `move` sets it for a moved server, and `sync` for a server that started on the machine. A label for the Leaseweb panel only: `sync` sets `pool` again on a free pool VPS that still has one. Do not decide from it whether a VPS is free. | `jane@example.com 1a2b3c4d` |
+| `<owner email> <first 8 characters of the OpenBot server ID>` | In the hosted pool, with a hosted server. `move` sets it for a moved server, and `sync` for a server that started on the machine. A label for the Leaseweb panel only: `sync` sets `pool` again on a free pool VPS that still has one. Do not decide from it whether a VPS is free. Contabo permits only letters, numbers, spaces and `-` in a display name, so a Contabo machine gets each other character of the email as `-`. | `jane@example.com 1a2b3c4d`, `jane-example-com 1a2b3c4d` |
 | `custom-<NN> <customer> <owner email>` | A server for one customer, not in the pool. `<NN>` is the next number after the highest on all accounts; `leaseweb-pool.ts custom` sets it. `<customer>` is one word in small letters. | `custom-01 acme jane@example.com` |
 | `openbot-signal-<home>` | A Signal machine (see `docs/remote-session-deployment.md`). | `openbot-signal-us` |
 | `pool-test-<NN>` | A test machine of the operator. | `pool-test-01` |
 | `internal-<purpose>` | A machine of the operators, not in the pool and not for tests. `internal-store-review` is the server of the app store reviewers; see `AGENTS.md`. | `internal-store-review` |
 
 `leaseweb-pool.ts traffic [--from=YYYY-MM-DD] [--to=YYYY-MM-DD]` is read only. It shows the public
-traffic in and out of each VPS on the five accounts, from the first day of this month (UTC) to today,
+traffic in and out of each VPS on the six accounts, from the first day of this month (UTC) to today,
 and the part of the traffic pack of its contract that the outgoing traffic used. Leaseweb counts only
 the outgoing traffic of a VPS against the pack. The output has the reference with no email, and
-`server` for a hosted server.
+`server` for a hosted server. Without `--from` and `--to`, it also shows the part of the pack that
+the VPS uses at the end of the calendar month at the rate since the first day, and gives a warning
+at 80% or more. Leaseweb bills each GB more than the pack; it does not stop the VPS.
 
 To take a VPS:
 
-1. List the VPS of each account (`LEASEWEB_API_KEY_NL`, `_DE`, `_US`, `_AU`, `_SG`) and select one
+1. List the VPS of each account (`LEASEWEB_API_KEY_NL`, `_DE`, `_US`, `_AU`, `_SG`, `_JP`) and select one
    with no reference in the location you need.
 2. Set its reference at once, before any other work on it. Then read the VPS again: when the
    reference is not yours, another operator took it, and you select another one.
@@ -1353,8 +1368,8 @@ bunx dotenvx run -f apps/auth-api/.env.production -fk <root>/.env.keys -- \
 One Leaseweb account is for one sales organization, and an API key sees only the servers of its
 account: the key of the German account does not list a server in Amsterdam. The key of the German
 account, which has the test VPS in Frankfurt, is `LEASEWEB_API_KEY_DE` in the same file. The keys of
-the accounts that have the Signal machines are `LEASEWEB_API_KEY_US`, `LEASEWEB_API_KEY_AU` and
-`LEASEWEB_API_KEY_SG`.
+the accounts that have the Signal machines are `LEASEWEB_API_KEY_US`, `LEASEWEB_API_KEY_AU`,
+`LEASEWEB_API_KEY_SG` and `LEASEWEB_API_KEY_JP` (Tokyo).
 
 ### The plan of a custom server
 
@@ -1543,7 +1558,11 @@ The Worker cannot connect to a machine, and it has no Leaseweb key. So the machi
    (root only) and starts `openbot-pool-wait.service`. When a machine has OpenBot and no
    `/etc/openbot/bootstrapped`, `prepare` runs the bootstrap again and restarts the machine before the
    offer: an earlier run stopped, or ran before the bootstrap wrote this mark. `prepare` does not
-   change a machine that is ready, also when it has no mark.
+   change a machine that is ready, also when it has no mark. When no key of this computer signs in
+   to a Leaseweb VPS, `prepare --apply` removes the saved host key of its address from
+   `~/.ssh/known_hosts` and reads the state of the machine with the key again. When that also
+   fails, it reads the state with the root password from the Leaseweb API. A reinstall on another computer or in the Leaseweb panel gives the VPS a new host
+   key, and the saved key then stopped each run. The checks for the data of a server stay the same.
 2. The unit sends `POST /v2/hosting/pool/assignment` with `{hostId, token}` each 10 seconds. The Worker
    compares the hash, stores the time in `operator_hosts.seen_at` (at most one write each 60 seconds)
    and answers `{"state":"waiting"}`. A wrong token gets `401 hosted_pool_token_invalid`; the unit then
@@ -1770,7 +1789,8 @@ still uses the sandbox. The downtime is the export, the copy, the import and the
    (`/srv/vaults`) or two in `/var` (`/var/lib/syncthing`), that has a file of `user` outside the paths
    above, `/usr`, `/tmp`, `/var/log`, `/var/cache`, `/var/crash`, `/var/lib/docker` and
    `/var/lib/containerd`, also on another mount. The two Docker folders hold images and containers,
-   which the move does not copy (see below).
+   which the move does not copy (see below). `/etc/ascii` is of the boat desktop, not of the
+   customer: boat writes its identity keys there as `user` (seen on 2026-12-10). The move does not copy it.
    `leaseweb-pool.ts move` then stops before the downtime, and the server stays on boat. It also stops
    when the search fails. With `--folders=<folder>,...`, the move copies these folders too: `export`
    archives them, and `import` makes each one as a new folder of `user` and restores it as `user`, as it
@@ -1799,7 +1819,13 @@ still uses the sandbox. The downtime is the export, the copy, the import and the
    has an AppArmor profile for `/usr/bin/rootlesskit`, and `user` has a `/etc/subuid` range. Pull each
    image by the digest of the sandbox and tag it again. Make each volume and extract its archive with
    `tar --numeric-owner -xpf` in a container. Then start the projects of the customer, for example
-   with `docker compose up -d`. The containers connect through a process of `user`, so the egress rules
+   with `docker compose up -d`. Rootless Docker maps container UID 0 to `user` and container UID `n` to
+   the start of the `/etc/subuid` range of `user` plus `n - 1`: 100999 for UID 1000 with the range
+   100000. A container that runs as another user, for example `www-data` (UID 1000), then cannot read a
+   bind mount of files of `user` with mode 700 or 600, and it stops with "Permission denied". Give that
+   UID access with ACLs, for example `setfacl -R -m u:100999:rwX,d:u:100999:rwX,d:u:1000:rwX <project>`
+   (done on 2026-12-10). This does not change the files or the compose files of the customer.
+   The containers connect through a process of `user`, so the egress rules
    also apply to them: they cannot connect to the router or to the metadata address.
    It refuses, before it changes anything, a sandbox whose stop at boat is failing
    (`stop.status: "failing"`): each new try of boat stops OpenBot, and a try during the downtime looks
@@ -2081,9 +2107,9 @@ Not confirmed for Leaseweb:
 Leaseweb has no API to resize a VPS: `PUT /publicCloud/v1/vps/{id}` changes only the reference, and
 `POST /publicCloud/v1/vps/{id}/upgrade` answers `403` to each API key of the operator (pool-test-01,
 2026-12-01). The Customer Portal can upgrade a VPS by hand, but not down. Thus a server whose plan needs a
-larger VPS moves to a ready VPS of the pool, through the B2 archive of
-[Archive of an ended pool server](#archive-of-an-ended-pool-server). A change down keeps the larger VPS
-(developer default, 2026-12-01): its data can be larger than the smaller disk.
+larger VPS moves to a ready VPS of the pool. The old VPS sends its archive directly to the new VPS
+through SSH, with no copy in B2. A change down keeps the larger VPS (developer default, 2026-12-01): its
+data can be larger than the smaller disk.
 
 `sync` selects a server that has `desired_state = 'running'`, no deletion date, a VPS in
 `operator_hosts` whose `product` is smaller than the product of its plan, and no use for 7 minutes
@@ -2092,22 +2118,57 @@ ready VPS of the plan in the locations of its currency.
 
 The archive has `/home/user` and `/srv/openbot-hosted`: the database, the agents and their files, the
 vault and the other encrypted stores, the sign-ins of the providers, the browser profiles, and the GNOME
-keyring with its password, which hold the key of the encrypted stores. It does not have caches, provider
-runtime downloads, systemd units, Docker, or files outside these folders. The customer user has no
+keyring with its password, which hold the key of the encrypted stores. It also has the files and folders
+of `user` at the top of `/tmp` and `/var/tmp` (not sockets, X, D-Bus, tmux, ssh agent and OpenBot temporary
+files), and the crontab of `user`. Of `~/.cache` it has only the `rclone*` folders: rclone uploads a file
+that it did not send before the move at its next start. It does not have the other caches, provider
+runtime downloads, systemd units, Docker, or other files outside these folders. The customer user has no
 `sudo` on a pool VPS, so it cannot make them. As a safety net, `sync` first runs
 `move-from-boat.sh packages` and counts the Docker containers on the old VPS. When it finds a unit of the
-customer, a folder with files of `user` outside these paths, or a container, or the check does not
-complete, the server stays on the old VPS and `sync` logs a warning to examine it by hand. Then:
+customer, a folder with files of `user` outside these paths, a container, a mount with local data in the
+home (such as a `tmpfs` or a bind mount), or the check does not complete, the server stays on the old VPS
+and `sync` logs a warning to examine it by hand. A FUSE or network mount in the home (rclone, sshfs, NFS,
+SMB) does not stop the move: its data is on another computer.
 
-1. It sets `move_started_at` (migration 0094) and `observed_state = 'stopping'`, and stops OpenBot with
+First the move sets `move_started_at` (migration 0094) as a lease: it continues only when the field is
+empty or older than 6 hours (`DIRECT_MOVE_LEASE_MS`), so a second `moves` or `sync` run skips the
+server while a move runs. When the move stops before the downtime, it clears the field again. When the
+computer of the operator stops during a move, the next run tries the move again only after the lease,
+so examine the server by hand before that. Then,
+before the downtime, it takes the first ready VPS of the plan (`#moveCandidates`) and withdraws its
+offer, so the Worker gives it to no other server. It copies the operator's `scripts/hosting` to that VPS.
+When the VPS has an older OpenBot than the old VPS, it runs `move-from-boat.sh update` there. It checks
+that the new VPS has no data, OpenBot disabled, the same user IDs, an ed25519 host key, and free space
+for two times the data and 4 GB. The old VPS makes a one-time key in `/root/openbot-move-direct` with
+the pinned host key of the new VPS. The new VPS accepts that key only for
+`cat >/root/openbot-move.tar`. When a check fails, the move offers the VPS again and tries the next
+one. With no usable VPS, the server stays where it is until a later run. Then:
+
+1. It sets `observed_state = 'stopping'`, and stops OpenBot with
    the pre-stop file set. Clients show "Moving <server> to <plan>" with the step "Saving your data".
-2. It uploads the archive as for an ended plan. The archive row has `plan_ended_at = move_started_at`, so
-   it is kept for 14 days at most. The restore sets `restored_at`, and the next `sync --apply` deletes it.
-3. It sets `operator_host = NULL` and `observed_state = 'awaiting_payment'`. The open plan makes the
-   Worker cron (after `STUCK_AFTER_MS`) restore the archive on a ready VPS of the plan, as for a renewal.
-   Clients show the step "Copying data to the new machine".
-4. It erases the old VPS and gives it back to the pool, and posts a `🚚 Moved` alert.
-5. The restore report of the new VPS sets `observed_state = 'running'` and clears `move_started_at`.
+   `move-from-boat.sh export` then stops `cron` and `atd`, so that they start no program during the
+   archive, sends SIGTERM to the other programs of `user` (such as the programs that cron started), waits
+   30 seconds, kills the programs that still run, and unmounts the FUSE and network mounts in the home and
+   in the `/tmp` entries of `user`. On boat (`/var/lib/ascii-lazy` or `/opt/ascii`) it stops nothing. A
+   mount with local data that the check before the downtime did not see (for an ended plan or a move
+   from boat) is not copied, and the manifest names it (`skipped=`). A FUSE mount without `allow_other` is closed to root, so the archive stopped on it
+   before (2026-12-04, a customer with an rclone mount of a Mac). The export counts the files of the
+   archive in the manifest (`members=`), with the hash of the crontab (`crontab=`).
+2. `move-from-boat.sh export -` on the old VPS streams the archive through SSH to the new VPS, and the
+   new VPS runs `move-from-boat.sh import`. The old VPS keeps its data.
+3. It clears the offer of the old VPS, and sets `operator_host` to the new VPS and
+   `observed_state = 'starting'`. Then `move-from-boat.sh start` starts OpenBot there. When OpenBot runs
+   in 60 seconds, it sets `observed_state = 'running'`, clears `move_started_at` and sets
+   `restore_failures = 0`.
+4. It reads `/var/lib/openbot-move-report` on the new VPS at once and renames it to
+   `/var/lib/openbot-move-report.checked`. When nothing differs, it erases the old VPS, gives it back to
+   the pool, and posts a `🚚 Moved` alert with the size, the time offline and the facts of the report.
+   When something differs, it disables `openbot.service`, `cron` and `atd` on the old VPS, so that a
+   restart starts no second copy, posts a `⚠️ Move check` alert, and keeps the old VPS with its data,
+   not offered. Examine both VPSs, then run `prepare --reinstall` for the old one.
+
+A plan move that stored a B2 archive before this change (`plan_ended_at = move_started_at`) goes on as
+before: the Worker restores that archive on a ready VPS, and `sync` erases the old VPS.
 
 Before the download, `move-from-boat.sh restore` installs the newest release with `openbot-hosted-update
 stage` and `apply`, and disables OpenBot again. A ready VPS does not update itself, and the import refuses
@@ -2143,9 +2204,23 @@ bunx @dotenvx/dotenvx@2.38.2 run -f apps/auth-api/.env.production -fk <root>/.en
 A restore report sets the count to 0. `bun run test:hosted-pool-restore` checks the Worker side, and
 `bun scripts/hosting/pool-wait-restore-failure-e2e.ts` (Docker) checks the machine side.
 
-When a step before 3 fails, `sync` clears `move_started_at`, starts OpenBot again on the old VPS, and
-deletes an archive that it stored. The server is offline for the save, the wait for the cron, the
-download and the start. `sync` does not start OpenBot on a server with `move_started_at`, so a move that
+When the export or the import fails, the move runs `move-from-boat.sh discard` on the new VPS and offers
+it again. When OpenBot does not start on the new VPS, the move sets `operator_host` back to the old VPS,
+disables OpenBot on the new VPS, and keeps it out of the pool with its copy: its `⚠️ Move failed` alert
+says to run `prepare --reinstall` for it. In each of these cases, and when a step before 3 of a move
+through B2 fails, `sync` clears `move_started_at`, starts OpenBot again on the old VPS when
+its row is `running`, runs `move-from-boat.sh resume` also when OpenBot does not start or the customer
+stopped the server, and deletes an archive that it stored. `resume` starts `cron` and `atd` again and
+runs the `@reboot` jobs of the crontab of `user` again when the export stopped its programs. When the
+export or the upload fails, `sync` writes `/var/lib/openbot-move-failed` on the old VPS and posts a
+`⚠️ Move failed` alert. It sets `move_requested_at` back only when the customer had asked for the move
+and that file was not there before, so a requested move gets one more try, with a new downtime, and
+then waits for an operator. With that file, a server with no use does not move: only a new request
+or an operator who removes the file starts a move again. The file goes with the erase of the VPS
+after a move that succeeds. Each start of OpenBot by `sync` also runs `resume`, so a server whose
+ended-plan archive did not complete, or that was renewed after it, gets `cron`, `atd` and its
+`@reboot` jobs back. A direct move is offline for the copy, the import and the start. A move through B2 is also
+offline for the wait for the cron and the download. `sync` does not start OpenBot on a server with `move_started_at`, so a move that
 stopped half way stays offline until the next `sync` continues it.
 
 The billing state of a hosted server whose VPS is smaller than its plan has `move: "pending"`. After an
@@ -2158,6 +2233,23 @@ moves, for a schedule of one to two minutes. Where that schedule runs is not dec
 The Worker sends `movingTo` (the plan) in the server list and in the status while `move_started_at` is
 set and the server does not run. `hostedStartStep` gives `move_save` before the archive and `move_copy`
 during the restore. A client from before this change shows "Starting" and "Restoring data".
+
+After the restore, `move-from-boat.sh start` starts OpenBot, then starts each `@reboot` job of the crontab
+of `user` as a transient systemd service (`KillMode=process`, so the programs that the job starts stay
+when the job ends), because the restore is the first boot of the server on the new VPS. It writes
+`/var/lib/openbot-move-report`: the files in the manifest and the files that the import extracted, the
+restored and listed `/tmp` entries, the crontab hash before and after, and the started and failed
+`@reboot` jobs. A direct move reads that report at once (step 4). When an archive of a move is restored for at least 5 minutes, `moves` and `sync` read that
+report on the new VPS and post a `✅ Move checked` or a `⚠️ Move check` alert with what differs. They
+delete the archive only when nothing differs; else it stays until 14 days after the move, and `sync`
+deletes it then. They rename the report to `/var/lib/openbot-move-report.checked`, so the alert comes
+one time. A new VPS with no report (scripts from before this change) gets a `⚠️ Move check` too. `sync`
+does not delete the archive of a move before this check. A move report needs the scripts of this change
+on the new VPS: run `prepare` on the ready machines first. An `@reboot` line with `%` runs as written:
+the restore does not change `%` to a new line as cron does.
+
+`moves --server=<server ID>` moves one server only, for example when the operator moves the server of
+one customer by hand.
 
 `bun run test:hosted-pool-restore` checks the status of each step, the restore on a VPS of the new plan,
 and the end of the move.
@@ -2178,6 +2270,15 @@ Worker, with Stripe test mode. Run each phase with `.env.dev` and the Cloudflare
 5. `pool-move-e2e.ts verify --to=<VPS02> --address=<IPv4>` checks the steps in the server list, the
    restore, the marker, the sign-ins, the stores, and the decrypt with the moved keyring.
 6. `pool-move-e2e.ts cleanup` cancels the subscription and deletes the server.
+
+`start` also makes the state of a customer with programs of their own (`pool-move-user-state.sh`): it
+downloads rclone into `~/.local/bin`, mounts a folder with `rclone mount` from an `@reboot` job, starts a
+program that writes a line when it gets SIGTERM, and writes a file and a folder in `/tmp`, a file in
+`~/.cache/rclone-e2e` and one in another cache. It also mounts a `tmpfs` in the home for a moment and
+checks that `move-from-boat.sh packages` names it. `verify` checks that the `@reboot` job ran once on the
+new VPS and mounted the folder again, that the program got SIGTERM before the archive and runs again,
+that `/tmp` and the rclone cache moved and the other cache did not, and that the move report has the
+same file counts and crontab.
 
 The report is `.openbot-build/pool-move-e2e/report.json`. In test mode, `leaseweb-pool.ts` does not change
 the reference of a `pool-test-<NN>` machine and sends no alert. The first run passed on 2026-12-02: the
@@ -2369,7 +2470,7 @@ bunx dotenvx run -f apps/auth-api/.env.production -fk <root>/.env.keys -- \
 | `add <machine>...` | Adds bought machines. A machine is a Leaseweb VPS ID, or `contabo:<instance ID>`. It reads the location and the product from Leaseweb or Contabo, and sets the reference `pool` (`pool-<12 hex>` on Contabo) when the machine has none. It refuses a machine with another reference, and a Contabo machine of a region or product that the pool does not use. |
 | `remove <machine>...` | Takes a free machine out of the pool, for example before its contract ends. It refuses a machine that a server has. |
 | `sync` | Stops OpenBot where a plan ended, starts it where the owner renewed, and reinstalls each machine of a deleted server. It reinstalls only a machine of the pool. It also sets the reference of each machine on which a new server started, and `pool` on each free machine with the old `pool-free` or an owner reference. It changes no other reference. |
-| `prepare <machine>... [--keys=<file>] [--reinstall]` | Installs the newest release, disabled, on free machines, runs the bootstrap with the operator keys of the core server and of `<file>`, restarts each machine, and offers it for a new server. A prepared machine with no server data and an older OpenBot gets the newest release (`move-from-boat.sh upgrade`); `move` does the same. A disabled OpenBot does not update itself. A machine that got its hosting scripts from 2026-12-03 or later installs each release that its updater stages while it waits; run `prepare` again for older machines and for new hosting scripts. A free machine that has the data of a server (a start that failed) is skipped; `--reinstall` erases it first. |
+| `prepare <machine>... [--keys=<file>] [--reinstall]` | Installs the newest release, disabled, on free machines, runs the bootstrap with the operator keys of the core server and of `<file>`, restarts each machine, and offers it for a new server. A prepared machine with no server data and an older OpenBot gets the newest release (`move-from-boat.sh upgrade`); `move` does the same. A disabled OpenBot does not update itself. A machine that got its hosting scripts from 2026-12-03 or later installs each release that its updater stages while it waits. `prepare` skips a ready machine (an offer, and a report in the last 150 s), so it gets no new hosting scripts. To give them to an older machine, first clear its offer in D1 as `#withdrawOffer` does (`assign_token_hash`, `seen_at` and `prepare_requested_at` to `NULL`, only when no server has the machine), then run `prepare`. A free machine that has the data of a server (a start that failed) is skipped; `--reinstall` erases it first. |
 | `move <server ID> <machine \| auto> [--keys=<file>]` | Moves one server from boat to a free machine. See [Move a server from boat](#move-a-server-from-boat). It prepares the machine when necessary. The machine takes no new server from then on. `auto` selects the machine when the move starts, and takes the next one when a new customer gets it first. |
 
 `sync` connects as root over SSH with the key of the operator. Not confirmed: SSH from a server of the

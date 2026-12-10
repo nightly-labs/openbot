@@ -198,7 +198,7 @@ export function Toolbar(props: { id: string; children: JSX.Element }) {
       class="wfn-toolbar"
       data-wfn-portal=""
       data-side={below() ? "below" : undefined}
-      data-strip={below() && board.results(props.id).length > 1 ? "" : undefined}
+      data-strip={below() && board.listsResults(props.id) && board.results(props.id).length > 1 ? "" : undefined}
     >
       {props.children}
     </div>
@@ -1002,6 +1002,22 @@ export function useStepRun(id: string) {
     start: () => board.runStep(id),
     stop: () => stopOf(board, id),
   };
+}
+
+export function RunReason(props: { reason: AppTextKey | undefined; children: JSX.Element }) {
+  const { t } = useText();
+  const button = children(() => props.children);
+  return (
+    <Show when={props.reason} fallback={button()}>
+      {(reason) => (
+        <Hint label={t(reason())}>
+          <LabelTooltipTrigger as="span" tabindex={0} class="wfn-run-reason" aria-label={t(reason())}>
+            {button()}
+          </LabelTooltipTrigger>
+        </Hint>
+      )}
+    </Show>
+  );
 }
 
 export function stopOf(board: WfnBoard, id: string) {

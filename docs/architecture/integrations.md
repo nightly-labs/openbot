@@ -417,7 +417,7 @@ only when the smoke passes for it:
 | `auth` | The server must |
 | --- | --- |
 | None | Answer `initialize` with no credential. |
-| `link` | Refuse `initialize` with a 401 and a `Bearer` challenge. Publish protected-resource metadata that names an authorization server. That server's metadata lists a `registration_endpoint` or sets `client_id_metadata_document_supported`, and lists `S256` in `code_challenge_methods_supported` and the `code` response type. Its endpoints use https and public addresses. |
+| `link` | Refuse `initialize` with a 401 and a `Bearer` challenge, or answer it with no credential and publish the protected-resource metadata at its well-known address (Affinity, Clerk and Outer do this: OpenBot reads that metadata before it signs in). Publish protected-resource metadata that names an authorization server. That server's metadata lists a `registration_endpoint` or sets `client_id_metadata_document_supported`, and lists `S256` in `code_challenge_methods_supported` and the `code` response type. Its endpoints use https and public addresses. |
 
 A `link` server with neither fails: each user would have to register a sign-in app first. Use a `key`
 flow for it, or leave it out. The smoke reads metadata only. It never registers a client and never
@@ -450,6 +450,47 @@ address for every app (#13663). The "Sign-in app" section shows that redirect as
 The Meta app must list the relay address in "Valid OAuth Redirect URIs", and a user who has no role on the app can sign in only after Meta's
 App Review puts the app in Live mode. `bun run test:mcp-sign-in-https-relay` checks the Meta page,
 the relay, and that another server that names Meta's issuer does not get the app.
+
+The one exception is Google's MCP servers (Gmail, Drive, Docs, Sheets, Slides, Calendar). OpenBot brings its
+own Google sign-in app for them ([`google-mcp-sign-in.ts`](../../src/backend/google-mcp-sign-in.ts)):
+`GOOGLE_MCP_SCOPES` names each server URL and its scopes, and the smoke skips the registration check
+for these URLs. A Google server with no sign-in app that the user saved gets the OpenBot app. The
+client ID is public ([`google-token-broker.ts`](../../src/main/google-token-broker.ts)); the client
+secret is only in Signal. So the code exchange and the refresh go to Signal
+(`POST /v1/google/oauth/token`, with the host's remote ticket), which adds the secret and returns
+Google's answer. The tokens stay on the host, and the MCP traffic goes to Google directly. Before
+the Google page opens, the host must have a registered host identity. A desktop that is signed in to
+an OpenBot account but was never published gets one then, through `host.register()`, as for
+webhooks. A host with no OpenBot account gets the "sign in to your OpenBot account" text and no
+Google page; it can still save its own sign-in app. To add a
+Google server, add its URL and scopes to `GOOGLE_MCP_SCOPES` and its scopes to the OAuth consent
+screen of the OpenBot Google Cloud project. `bun run test:mcp-google-broker` checks the sign-in.
+
+All accounts that use the OpenBot app share the daily quota of that project, and Google bills each
+call of the Scaled Tier. So [`google-mcp-usage.ts`](../../src/backend/google-mcp-usage.ts) gives each
+account with the OpenBot app a number of units a day for each Google server, counted on the host and
+reset at midnight Pacific time, as Google does. Gmail `search_threads` and `list_drafts` count 10,
+as at Google; other tools count 1. The sign-in proxy and `McpGateway.callTool` answer a call over
+the limit with a plain tool error, and do not send it to Google. They also replace Google's HTTP 429
+answer with a plain message and give back the units of that call (also of a call that fails before
+Google answers), also for an account with its own sign-in app, which has no OpenBot
+limit. `bun run test:mcp-google-usage-limit` checks it.
+
+The limit comes from the account service, so the user cannot change it on the host. When it issues a
+host ticket, the account service reads the server plan and puts `googleMcpDailyUnits` in the ticket
+when that plan has a limit other than `GOOGLE_MCP_FREE_DAILY_UNITS` (500). The units of each plan
+are in `GOOGLE_MCP_PLAN_DAILY_UNITS` (`packages/contracts/src/billing.ts`); all plans have 500 now,
+so the account service does not read the plan, and no screen shows the limit. Each token request
+of the host sends `usage`: a 32-character SHA-256 prefix of the account key (never the address), the
+Pacific day and the units used. Signal keeps the highest count of each host and account for the
+day, in memory, and answers with the `OpenBot-Google-Daily-Units` and `OpenBot-Google-Units-Today`
+headers. The host takes the limit from the first header and keeps the higher of the two counts, so a
+restart of the host gets the count back at its next token request (at the latest when the access
+token ends, within an hour). Signal refuses a token request with `429 daily_limit` only when a count
+that is already at or over the limit grows, which an unchanged host never sends. So a user at the
+limit keeps the sign-in, also when a lower plan limit comes after more use on that day. A Signal that does not know `usage` refuses it as `invalid_request`; the host then sends the
+request again without it. A plan change takes effect with the next host ticket (3 minutes) and the
+next token request. `bun run test:mcp-google-broker` checks this with a real Signal.
 
 A server that does not register OpenBot by itself needs a **sign-in app**: an OAuth app that the
 admin registers with the provider. The user enters its client ID in the "Sign-in app" section of the
@@ -570,6 +611,15 @@ client uses the same WhatsApp page through `hostWhatsAppPort`
 ([`whatsapp-connector.ts`](../../src/renderer/src/features/connectors/whatsapp-connector.ts)). No route
 carries a stored key; the QR code text holds the one-use secret of its link.
 
+The optional capability `whatsapp-agent-connector-v1`
+([`whatsapp-agent-connector-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-agent-connector-v1.ts),
+host route [`route-whatsapp-agent-connector.ts`](../../src/main/team-api/route-whatsapp-agent-connector.ts))
+carries the host's WhatsApp agents (platform `whatsapp-agent`, the WhatsApp Agent Platform API). Admin
+only. `overview` reads the connections, `connect` takes an API key and the id of the agent that
+answers, and `disconnect` deletes the key. The key goes from the client to the host once and never
+back. The client gates the default WhatsApp page on this capability (`hostWhatsAppAgentPort`); with a
+host that does not have it, the page shows only the linked-device (legacy) flow.
+
 The optional capability `whatsapp-working-message-v1`
 ([`whatsapp-working-message-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-working-message-v1.ts),
 host route [`route-whatsapp-working-message.ts`](../../src/main/team-api/route-whatsapp-working-message.ts))
@@ -613,6 +663,23 @@ host route [`route-whatsapp-read-only.ts`](../../src/main/team-api/route-whatsap
 lists the read-only sender ids of each number and sets the mode of one sender; owners and admins
 only. A client merges the list into the released overview (`withWhatsAppReadOnly`), and shows the
 mode only while the host has the capability. Only protocol 10 peers get it.
+
+An allowed group can also be set to “Every message”, in the `every_message` column of
+`projection_messaging_allowed_senders` (migration 76). Read only wins: setting a group read only
+clears `every_message`, and setting a group to every message sets its mode to `reply`. Each message of
+such a group starts the orchestrator, also without a mention or a reply to an OpenBot post
+(`answersEveryMessage` in `whatsapp-senders.ts`, `whatsapp-events.ts`). A message that quotes an
+OpenBot post continues that thread; all other messages of the group share one conversation, as a
+direct chat does. The owner's own messages in the group still get the `save` decision, because on a
+personal number OpenBot posts as the owner. Each turn prompt in such a group tells the agent to answer
+`NO_REPLY` when the message is not for it (`messaging-prompt.ts`), and OpenBot shows no status
+reactions there, so the group does not see 👀 on each message. The optional capability
+`whatsapp-every-message-v1`
+([`whatsapp-every-message-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-every-message-v1.ts),
+host route [`route-whatsapp-every-message.ts`](../../src/main/team-api/route-whatsapp-every-message.ts))
+lists the every-message group ids of each number and sets the value of one group; owners and admins
+only. A client merges the list into the released overview (`withWhatsAppEveryMessage`), and shows the
+“Every message” option only while the host has the capability. Only protocol 10 peers get it.
 
 The phone uses the same routes in Marketplace › Apps › WhatsApp
 (`apps/mobile/src/features/servers/components/whatsapp-connector-page.tsx`). It links only with a
@@ -816,10 +883,27 @@ There are three parts:
 
 - **Content script** (`src/x-content.ts`, built as one IIFE file, `x-content.js`). It finds the parts of
   an X page with CSS selectors only. When a reply mentions @OpenBot_ and the server answers `ready`, it
-  sets `data-openbot-x` on the reply button, and CSS gives the button the OpenBot look and motion. A
-  click (or Cmd/Ctrl+Enter) is stopped in the capture phase. The script reads the post, the posts above
-  it and the author's next posts (no replies by other people), gives them to the worker, and clicks the
-  button again with `data-openbot-x-pass`, so X posts the reply at once.
+  sets `data-openbot-x-reply="armed"` on the reply button, and CSS gives the button the OpenBot look and
+  motion. On a click (or Cmd/Ctrl+Enter), a capture listener reads the post, the posts above it and the
+  author's next posts (no replies by other people), and gives them to the worker. It does not stop the
+  event and does not click for the user: X posts the reply from the user's own click or its own
+  Cmd/Ctrl+Enter shortcut. The same request about the same post is not sent again within 5 minutes, so
+  a Reply click after a Cmd/Ctrl+Enter that X did not post makes no second thread. The X automation
+  rules forbid scripting the X website, so the extension only reads X pages, and the X agent never
+  opens X.
+  When the answer is not `ready` for a reason that the user can fix (signed out, no X agent on the
+  server that the extension uses, or no connection to the server), the answer has a `hint` text. The
+  script then sets `data-openbot-x-reply="blocked"`: the button shows a grey OpenBot logo, and its hover
+  text gives the reason and the next step. A click on it sends nothing to the agent, so X posts a normal
+  reply. A short state (`not-asked`, `panel-connecting`) has no hint and changes nothing.
+  Chrome does not put a new content script into the tabs that are open when the extension installs or
+  updates, and the old copy there can no longer reach the extension. So `onInstalled` loads the script
+  and its CSS (`chrome.scripting`) into each open X tab. A new copy first sends a cancelable page event
+  (`openbot-x-reply-copy`); a live copy cancels it, and then the new copy does not start, so a tab never
+  runs two live copies. A copy stops itself (observer, listeners, the buttons that it marked with its
+  own `data-openbot-x-reply-owner` id) when `chrome.runtime.id` is gone. The attribute names changed
+  from `data-openbot-x` to `data-openbot-x-reply`, so a copy from an earlier release that still runs
+  in a tab cannot un-arm the new copy's button or stop its click.
   Each part has selectors for the earlier X web app (`data-testid`) and for the X web app of November
   2026, which has no test ids: its text box is a `textarea`, so the script reads its value. That app
   shows no `<time datetime>`, so the time comes from the status ID in the post link (an X ID holds its
@@ -882,8 +966,21 @@ The extension is a remote client, so no new data channel is necessary:
   person's newest shared Chrome. A message from the OpenBot app or the web app, a routine run, or a
   message from another agent reaches no Chrome, and the agent instructions do not mention Chrome.
   On a Chrome tab, only `snapshot`, `screenshot`, `navigate`, `click`, `type`, `press`, `scroll`,
-  `wait_for` and `close_tab` run; each other tool (Vault, secrets, takeover, uploads, `evaluate`,
-  `run_script`) gets a refusal, and so do a role target and `nth`.
+  `wait_for`, `run_script` and `close_tab` run; each other tool (Vault, secrets, takeover, uploads,
+  `evaluate`) gets a refusal, and so do a role target and `nth`.
+- **Fewer turns.** Each model turn costs more time than the command in Chrome, so the host saves
+  turns with the released commands only; the wire does not change. `open`, `navigate`
+  and `wait_for` send a `snapshot` command after the action and return the page in the same call, as
+  their tool descriptions say (`open` reads the new tab). `click`, `type`, `press` and `scroll` do the
+  same with `snapshot: true`. When that read fails, the call still succeeds with `snapshotError`,
+  because the action happened and the agent must not do it again. `run_script` runs in the same
+  QuickJS sandbox as for the OpenBot browser (`runBrowserScript`). Each `navigate`, `click`, `type`,
+  `press`, `scroll`, `waitFor` with text and `snapshot` step is one Chrome command; `sleep` and
+  `waitFor(ms)` stay on the host; another step (`evaluate`, `hover`, `selectOption`, `setChecked`, a
+  page function) throws in the script and sends nothing. A `snapshot()` step gives the page text to
+  the script. The result is the script summary and one final snapshot. When the last step was a
+  `snapshot()`, the host uses that read and sends no other command. The time that a person takes
+  to approve a site counts in the script's `timeoutMs`.
 
 ### The extension side
 
@@ -916,7 +1013,18 @@ window.
   agent to ask the person to answer it in Chrome, says whether it opened while the command ran, then
   gives the tab title and the dialog type and text (at most 500 characters). The tab stays attached
   until the dialog closes or the top frame navigates. The host redacts the failure text before the
-  agent gets it. `scripts/browser-extension-dialog-e2e.ts` checks this in Chromium. The X agent's chat of each post is kept for its notification (`openbot.x-chats.v1`,
+  agent gets it. `scripts/browser-extension-dialog-e2e.ts` checks this in Chromium.
+  After `open`, `navigate`, `click`, `press` and `type` with `submit`, the executor does not wait for
+  the full `load` (images, ads) or a fixed time. It watches the tab with `Network.enable` (no bodies
+  kept) only while the command runs, and answers when the page is calm: no document, XHR or fetch
+  request open for 100 ms, or 800 ms after the last change when the page never stops. A request to an
+  address that already finished in this wait is polling, and does not hold the answer. When the top
+  frame navigates, it also waits for `DOMContentLoaded`. The limit stays 15 s, and a dialog ends the
+  wait at once. A new tab that it cannot attach to waits for `load` as before. `scroll` answers when
+  the position stops, at most 1 s. The cursor moves in 150 ms, and `click` and `type` do not wait for it; the click ripple shows when
+  the cursor arrives. A click also waits until 500 ms after
+  the click starts (3 s on a download link) to see whether a download starts. This wait runs at the
+  same time as the page wait, so a click takes about 0.5 s, not 1.2 to 1.4 s. The X agent's chat of each post is kept for its notification (`openbot.x-chats.v1`,
   the newest 20), and becomes the chat to open only when the user clicks that notification.
 - **Approvals.** Before a command, the worker checks the site (origin) of the tab or address. A site
   that is not in `openbot.client-browser.sites.v1` gets a card in the side panel (Allow once / Always
@@ -961,8 +1069,10 @@ Chrome Web Store permission notes (for the store listing):
 | `debugger` | When the user shares tabs, the user's own agents read and use the user's open tabs (page text, screenshots, clicks and typing), after the user allows each site. Chrome shows its debugging bar while it is attached. |
 | `tabs` | Lists the address and title of the user's open tabs for the user's agents, and opens or closes a tab when an agent asks. |
 | `tabGroups` | Puts the tabs that an agent works in into the "OpenBot" tab group, so the user sees them. |
+| `scripting` | After an install or update, loads the X reply script into the x.com and twitter.com tabs that are already open, so a mention works there without a page reload. Chrome shows no warning for it, and x.com and twitter.com in `host_permissions` are the hosts of the content script, so Chrome shows no new host warning. |
 | `downloads` | Holds a download that starts on a site where the user's agent works until the user allows it in the side panel, and cancels it when the user denies it. The extension does not read, open or list the user's files. |
 
 The Team API E2E (`scripts/team-api-routes-e2e.ts`, "A member's shared Chrome tabs") checks the
 capability, presence, delivery to one session, foreign and late answers, denial, timeout, refusals,
-and the end of a presence.
+the snapshot after `open` and `navigate`, a failed read after a click, `run_script` steps, and the end
+of a presence.
