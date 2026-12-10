@@ -225,6 +225,8 @@ export const messages = {
     "Żaden agent nie ma identyfikatora {id}. Pobierz identyfikatory z openbot.list_agents i spróbuj ponownie.",
   "error.backend.agentIdNear":
     "Żaden agent nie ma identyfikatora {id}. Agent {name} ma prawie taki sam identyfikator {nearId}. Jeśli chodzi o tego agenta, spróbuj ponownie z jego identyfikatorem.",
+  "error.backend.claudeSendMessageTeammate":
+    'SendMessage dociera tylko do podagentów, których uruchomiłeś. {name} to agent OpenBot: wyślij do niego przez openbot.send_message, recipientAgentIds ["{id}"]. Gdy odpowiadasz na jego prośbę, podaj też jej Message ID jako replyToMessageId.',
   "error.backend.attachBetween": "Załącz od 1 do {limit} plików.",
   "error.backend.attachmentNotFile": "Załącznik nie jest plikiem: {path}",
   "error.backend.generatedImageTooLarge": "Wygenerowany obraz przekracza limit 100 MB.",

@@ -201,6 +201,8 @@ export const messages = {
   "error.backend.agentIdUnknown": "לאף סוכן אין את המזהה {id}. יש לקבל את המזהים מ-openbot.list_agents ולנסות שוב.",
   "error.backend.agentIdNear":
     "לאף סוכן אין את המזהה {id}. לסוכן {name} יש את המזהה {nearId}, שהוא כמעט זהה. אם הכוונה לסוכן הזה, יש לנסות שוב עם המזהה שלו.",
+  "error.backend.claudeSendMessageTeammate":
+    'SendMessage מגיע רק לסוכני המשנה שהפעלת. {name} הוא סוכן של OpenBot: שלח אליו עם openbot.send_message, עם recipientAgentIds ["{id}"]. כשאתה עונה לבקשה שלו, תן גם את ה-Message ID שלה ב-replyToMessageId.',
   "error.backend.replyReferenceUnknown":
     "replyToMessageId {id} אינו מציין אף הודעה. יש להשתמש ב-Message ID של ההודעה שעונים עליה, או להשמיט את replyToMessageId.",
   "error.backend.replyReferenceRequests": "הודעות מהנמענים האלה בתור הזה: {ids}.",

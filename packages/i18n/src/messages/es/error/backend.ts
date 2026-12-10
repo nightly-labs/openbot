@@ -233,6 +233,8 @@ export const messages = {
     "Ningún agente tiene el ID {id}. Obtén los ID con openbot.list_agents y vuelve a intentarlo.",
   "error.backend.agentIdNear":
     "Ningún agente tiene el ID {id}. El agente {name} tiene el ID {nearId}, casi igual. Si te refieres a ese agente, vuelve a intentarlo con su ID.",
+  "error.backend.claudeSendMessageTeammate":
+    'SendMessage solo llega a los subagentes que iniciaste. {name} es un agente de OpenBot: envíale con openbot.send_message, recipientAgentIds ["{id}"]. Cuando respondas a su solicitud, da también su Message ID como replyToMessageId.',
   "error.backend.attachBetween": "Adjunta entre 1 y {limit} archivos.",
   "error.backend.attachmentNotFile": "El adjunto no es un archivo: {path}",
   "error.backend.generatedImageTooLarge": "La imagen generada supera el límite de 100 MB.",
