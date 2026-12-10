@@ -785,7 +785,10 @@ type HostRequestActions = Pick<
   | "downloadMessageFile"
 >;
 
-const savedDownloads = new Map<string, Promise<RemoteFileUpload>>();
+const savedDownloads = new Map<
+  string,
+  { promise: Promise<RemoteFileUpload>; wanted: ((() => boolean) | undefined)[] }
+>();
 
 function decodeHostFile(value: unknown, savedFile?: string): RemoteFileUpload {
   if (!isDynamicRecord(value) || !isString(value.name) || !isString(value.mimeType) || !isString(value.base64))
@@ -2128,8 +2131,23 @@ export function createHostRequestActions({
       }
     },
     downloadAttachment: (serverId, attachmentId, largeDownload, progress, tapped, wanted) => {
+      const key = attachmentDownloadKey(serverId, attachmentId);
+      const file = largeDownload?.file;
+      const savedKey = file ? `${key}\n${file}` : null;
+      const queue =
+        largeDownload && largeDownload.maxBytes > MOBILE_ATTACHMENT_BYTES
+          ? largeAttachmentDownloads
+          : attachmentDownloads;
+      const running = savedKey ? savedDownloads.get(savedKey) : undefined;
+      if (running) {
+        running.wanted.push(wanted);
+        if (tapped) queue.prioritize(key);
+        return running.promise;
+      }
+      const wants = [wanted];
+      const stillWanted = () => wants.some((check) => check?.() !== false);
       const download = () =>
-        wanted?.() === false
+        !stillWanted()
           ? Promise.reject(new Error(sourceText("error.remote.downloadStopped")))
           : request(
               "GET",
@@ -2142,21 +2160,9 @@ export function createHostRequestActions({
               largeDownload,
               progress,
             );
-      const queue =
-        largeDownload && largeDownload.maxBytes > MOBILE_ATTACHMENT_BYTES
-          ? largeAttachmentDownloads
-          : attachmentDownloads;
-      const key = attachmentDownloadKey(serverId, attachmentId);
-      const file = largeDownload?.file;
-      if (!file) return queue.run(key, download, tapped);
-      const savedKey = `${key}\n${file}`;
-      const running = savedDownloads.get(savedKey);
-      if (running) {
-        if (tapped) queue.prioritize(key);
-        return running;
-      }
+      if (!savedKey) return queue.run(key, download, tapped);
       const started = queue.run(key, download, tapped).finally(() => savedDownloads.delete(savedKey));
-      savedDownloads.set(savedKey, started);
+      savedDownloads.set(savedKey, { promise: started, wanted: wants });
       return started;
     },
     hasAttachmentCopies: (serverId) => has(serverId, ATTACHMENT_PREVIEW_CAPABILITY),

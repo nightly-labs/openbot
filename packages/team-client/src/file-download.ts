@@ -310,7 +310,9 @@ export function createRemoteFileReceiver<E, R>(
           ? (onlyTarget ??
             open.find((entry) => !entry.target && frame.size <= entry.maxBytes) ??
             open.find((entry) => frame.size <= entry.maxBytes))
-          : onlyTarget;
+          : frame.requestId === undefined
+            ? undefined
+            : onlyTarget;
       if (allowance) allowance.taken = true;
       else if (
         frame.size > MOBILE_ATTACHMENT_BYTES ||
