@@ -130,6 +130,7 @@ export const messages = {
   "composer.error.editEnded": "การแก้ไขข้อความในคิวสิ้นสุดแล้ว",
   "composer.error.keepAttachments": "ไม่สามารถเก็บไฟล์แนบเหล่านี้ไว้กับการแก้ไขได้",
   "composer.error.attachmentLimit": "คุณแนบไฟล์ได้สูงสุด {limit} ไฟล์",
+  "composer.error.folderNotAttached": "แนบโฟลเดอร์ไม่ได้: {name} โปรดแนบไฟล์ที่อยู่ในโฟลเดอร์",
   "composer.error.queuedUnavailable": "ข้อความในคิวนี้ไม่มีอยู่แล้ว",
   "composer.error.holdQueued": "ไม่สามารถพักข้อความในคิวไว้เพื่อแก้ไขได้",
   "composer.error.cancelEdit": "ไม่สามารถยกเลิกการแก้ไขข้อความในคิวได้ ลองอีกครั้ง",

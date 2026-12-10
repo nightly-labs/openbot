@@ -128,6 +128,7 @@ export const messages = {
   "composer.error.editEnded": "佇列編輯已結束。",
   "composer.error.keepAttachments": "無法在編輯中保留這些附件。",
   "composer.error.attachmentLimit": "最多隻能附加 {limit} 個檔案。",
+  "composer.error.folderNotAttached": "無法附加資料夾：{name}。請附加資料夾中的檔案。",
   "composer.error.queuedUnavailable": "這條排隊訊息已不可用。",
   "composer.error.holdQueued": "無法暫存這條排隊訊息以進行編輯。",
   "composer.error.cancelEdit": "無法取消佇列編輯，請重試。",

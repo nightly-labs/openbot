@@ -142,6 +142,7 @@ export const messages = {
   "composer.error.editEnded": "Edycja w kolejce zakończyła się.",
   "composer.error.keepAttachments": "Nie udało się zachować tych załączników w edycji.",
   "composer.error.attachmentLimit": "Maksymalna liczba plików: {limit}.",
+  "composer.error.folderNotAttached": "Nie można załączać folderów: {name}. Załącz pliki z folderu.",
   "composer.error.queuedUnavailable": "Ta wiadomość z kolejki nie jest już dostępna.",
   "composer.error.holdQueued": "Nie udało się wstrzymać wiadomości z kolejki do edycji.",
   "composer.error.cancelEdit": "Nie udało się anulować edycji w kolejce. Spróbuj ponownie.",

@@ -643,6 +643,14 @@ async function runAttachmentImport(
   }
 }
 
+function droppedRegularFiles(transfer: DataTransfer | null): File[] {
+  return [...(transfer?.items ?? [])].flatMap((item) => {
+    if (item.kind !== "file" || item.webkitGetAsEntry()?.isDirectory === true) return [];
+    const file = item.getAsFile();
+    return file ? [file] : [];
+  });
+}
+
 function isConversationDropTarget(target: EventTarget | null): boolean {
   const conversation = document.querySelector(".conversation-panel");
   return target instanceof Node && Boolean(conversation?.contains(target));
@@ -656,7 +664,7 @@ window.addEventListener("dragover", (event) => {
 });
 window.addEventListener("drop", (event) => {
   if (!isConversationDropTarget(event.target)) return;
-  const files = [...(event.dataTransfer?.files ?? [])];
+  const files = droppedRegularFiles(event.dataTransfer);
   if (!files.length) return;
   event.preventDefault();
   void importFiles(files);

@@ -25,6 +25,7 @@ import { latestVisibleAgentMessageId } from "./conversation-read-state";
 import { conversationRuntime } from "./conversation-runtime";
 import { useConversationViewScope } from "./conversation-scope";
 import type { SideThread } from "./conversation-types";
+import { splitDroppedItems } from "./dropped-items";
 import { useThreadMarketplaceSuggestionCard } from "./MarketplaceSuggestionChatCard";
 import { useThreadMcpSignInCard } from "./McpSignInChatCard";
 import { useMessageBackdropAction } from "./message-backdrop";
@@ -158,10 +159,12 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
       const rect = panel()?.getBoundingClientRect();
       if (!rect || event.clientX < rect.left || event.clientX > rect.right) return;
       if (event.clientY < rect.top || event.clientY > rect.bottom) return;
-      const files = droppedFiles(event.dataTransfer);
+      const { files, folderNames } = splitDroppedItems(event.dataTransfer);
       if (!files.length) return;
       event.preventDefault();
       event.stopPropagation();
+      if (folderNames.length > 0)
+        actionToast.warning(t("composer.error.folderNotAttached", { name: folderNames.join(", ") }));
       attachFiles(files);
     };
     conversation.addEventListener("drop", takeDrop, { capture: true });
@@ -357,13 +360,3 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
 }
 
 const SIDE_DROP_TARGETS = "#side-thread-panel, .attachment-drop-overlay, .agent-folders-chat-drop";
-
-function droppedFiles(transfer: DataTransfer | null): File[] {
-  if (!transfer) return [];
-  const items = Array.from(transfer.items).filter((item) => item.kind === "file");
-  if (items.some((item) => item.webkitGetAsEntry()?.isDirectory === true)) return [];
-  return items.flatMap((item) => {
-    const file = item.getAsFile();
-    return file ? [file] : [];
-  });
-}

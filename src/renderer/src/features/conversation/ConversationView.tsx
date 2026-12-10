@@ -8,6 +8,7 @@ import { CoveredVoiceRecording } from "@openbot/ui/features/conversation/VoiceRe
 import { useText } from "@openbot/ui/text";
 import { Portal } from "@solidjs/web";
 import { createEffect, createSignal, onSettled, Show } from "solid-js";
+import { actionToast } from "../../action-toast";
 import { deviceQuoteShortcut } from "../../send-shortcut-preference";
 import { agentFolderCalls } from "./agent-folders-port";
 import { ConversationComposer } from "./ConversationComposer";
@@ -17,6 +18,7 @@ import { ConversationThread } from "./ConversationThread";
 import { ConversationTimeline } from "./ConversationTimeline";
 import { ConversationViewScopeContext, createConversationViewScope } from "./conversation-scope";
 import type { ConversationProps } from "./conversation-types";
+import { splitDroppedItems } from "./dropped-items";
 import { lowerSplitShare, sideSplitShare } from "./side-split-layout";
 import { conversationOwnerId } from "./stores/composer-store";
 
@@ -136,7 +138,10 @@ export function ConversationView(props: ConversationProps) {
         }}
         onDrop={(event) => {
           event.preventDefault();
-          if (props.runtime?.importFiles) void props.runtime.importFiles([...(event.dataTransfer?.files ?? [])]);
+          const { files, folderNames } = splitDroppedItems(event.dataTransfer);
+          if (folderNames.length > 0)
+            actionToast.warning(t("composer.error.folderNotAttached", { name: folderNames.join(", ") }));
+          if (props.runtime?.importFiles) void props.runtime.importFiles(files);
         }}
       >
         <MessageSelectionActions
