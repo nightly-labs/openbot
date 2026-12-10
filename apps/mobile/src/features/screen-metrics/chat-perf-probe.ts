@@ -2,6 +2,7 @@ import type { AttachmentSummary } from "@openbot/contracts/ipc";
 import { Directory, File, Paths } from "expo-file-system";
 import { router } from "expo-router";
 import { downloadMediaFile, mediaFile } from "@/features/chat/components/use-media-file";
+import { supportLog } from "@/features/support/model/support-log";
 import type { MobileWorkspaceContextValue } from "@/features/workspace/model/workspace-types";
 import { type PerfChatKind, setPerfMarkSink } from "./perf-marks";
 import { type ControlHandler, workloadProbe } from "./workload-probe";
@@ -283,6 +284,14 @@ function createChatPerfProbe() {
     },
     "chat.download": async (args) => JSON.stringify(await download(text(args[0]), text(args[1]))),
     "chat.urlDownload": async (args) => JSON.stringify(await urlDownload(text(args[0]), text(args[1]))),
+    "chat.log": async (args) =>
+      JSON.stringify({
+        items: supportLog
+          .entries()
+          .filter((entry) => entry.message.includes(text(args[0])))
+          .slice(-12)
+          .map((entry) => `${entry.time} ${entry.message.slice(0, 240)}`),
+      }),
     "chat.stream": async (args) =>
       JSON.stringify(await stream(text(args[0]), text(args[1]), number(args[2], 300), number(args[3], 50))),
   };
