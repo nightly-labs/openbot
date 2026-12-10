@@ -618,7 +618,6 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
       const requiredFiles = providerRuntimeDescriptor(provider).requiredFiles?.(target) ?? [];
       const executable = this.executablePath(provider);
       if (
-        requiredFiles.length === 0 ||
         !executable ||
         this.#statuses[provider].phase !== "ready" ||
         this.#tasks.has(provider) ||
@@ -628,9 +627,11 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
         return;
       const installRoot = dirname(dirname(executable));
       if (this.#repairedCopies.has(installRoot)) return;
-      const present = yield* Effect.forEach(requiredFiles, (file) => pathExists(join(installRoot, file)), {
-        concurrency: "unbounded",
-      });
+      const present = yield* Effect.forEach(
+        [executable, ...requiredFiles.map((file) => join(installRoot, file))],
+        (path) => pathExists(path),
+        { concurrency: "unbounded" },
+      );
       if (present.every(Boolean)) return;
       this.#repairedCopies.add(installRoot);
       const version = this.#statuses[provider].version;
