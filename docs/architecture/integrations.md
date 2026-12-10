@@ -973,7 +973,8 @@ window.
   agent gets it. `scripts/browser-extension-dialog-e2e.ts` checks this in Chromium.
   While a command runs, a bar at the bottom of the page shows the agent label and "Take over". A
   trusted click on the page (not on the bar, and not the click that the agent sends) or "Take over"
-  gives the tab to the person. The bar hides while the agent clicks a point under it. The page does
+  gives the tab to the person. Only the top frame listens: a click inside an embedded frame does not
+  pause the agent, so the person uses "Take over" there. The bar hides while the agent clicks a point under it. The page does
   not use `Runtime.enable`, which sites can detect: the worker keeps one `Runtime.evaluate` with
   `awaitPromise` open in the isolated world, and the page answers it with `take` or `release`. While
   the person controls the tab, it stays attached, and each command on it waits outside the worker
