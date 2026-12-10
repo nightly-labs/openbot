@@ -66,6 +66,11 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "このサイトは独自のユーザー名とパスワードを求めています。OpenBot はこの種類のサインインをこのコンピューターから送信できません。",
   "error.backend.browserStopUnsupported": "このリモートホストはページの読み込みを停止できません。",
+  "error.backend.browserSiteDataUnsupported": "このリモートホストはサイトデータを消去できません。",
+  "error.backend.browserSiteDataUnavailable":
+    "このタブはウェブサイトを表示していないため、消去するサイトデータがありません。",
+  "error.backend.browserSiteDataMoved":
+    "このタブは別のサイトを表示しているため、何も消去されませんでした。タブのメニューをもう一度開いてください。",
   "error.backend.browserLocationFailed": "ページの位置情報を設定できませんでした。",
   "error.backend.browserPermissionsUnsupported": "このリモートホストは位置情報のリクエストに応答できません。",
   "error.backend.browserLocationRequired": "リクエストを許可するには、デバイスの位置情報を送信してください。",

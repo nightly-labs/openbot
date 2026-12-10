@@ -352,11 +352,13 @@ export interface MobileBrowserViewSupport {
   navigation: boolean;
   permissions: boolean;
   httpSignIn: boolean;
+  siteData: boolean;
 }
 
 type MobileBrowserTabAction =
   | { type: "navigate"; tabId: string; direction: "back" | "forward" }
   | { type: "reload"; tabId: string }
+  | { type: "clear-site-data"; tabId: string; origin: string }
   | { type: "load"; tabId: string; url: string }
   | { type: "open"; url: string; ownerAgentId: string; ownerThreadId: string | null }
   | { type: "close"; tabId: string };

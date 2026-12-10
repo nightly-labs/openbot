@@ -68,6 +68,11 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "Deze site vraagt om een eigen gebruikersnaam en wachtwoord. OpenBot kan dit soort aanmelding niet vanaf deze computer versturen.",
   "error.backend.browserStopUnsupported": "Deze externe host kan het laden van een pagina niet stoppen.",
+  "error.backend.browserSiteDataUnsupported": "Deze externe host kan geen sitegegevens wissen.",
+  "error.backend.browserSiteDataUnavailable":
+    "Dit tabblad toont geen website, dus er zijn geen sitegegevens om te wissen.",
+  "error.backend.browserSiteDataMoved":
+    "Dit tabblad toont nu een andere site, dus er is niets gewist. Open het menu van het tabblad opnieuw.",
   "error.backend.browserLocationFailed": "Kan de locatie voor de pagina niet instellen.",
   "error.backend.browserPermissionsUnsupported": "Deze externe host kan geen locatieverzoeken beantwoorden.",
   "error.backend.browserLocationRequired": "Stuur de locatie van het apparaat om het verzoek toe te staan.",

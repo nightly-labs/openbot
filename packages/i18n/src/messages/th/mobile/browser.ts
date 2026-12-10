@@ -10,6 +10,12 @@ export const messages = {
   "mobile.browser.trackpadMode": "โหมดแทร็กแพด",
   "mobile.browser.recenterPointer": "จัดตัวชี้กลับไปตรงกลาง",
   "mobile.browser.reload": "โหลดหน้าใหม่",
+  "mobile.browser.siteData.action": "ล้างข้อมูลเว็บไซต์",
+  "mobile.browser.siteData.title": "ล้างข้อมูลของ {site} ไหม",
+  "mobile.browser.siteData.body":
+    "การดำเนินการนี้จะออกจากระบบ {site} และลบคุกกี้กับข้อมูลที่บันทึกไว้ของเว็บไซต์นั้นในโปรไฟล์เบราว์เซอร์นี้ เว็บไซต์อื่นยังคงลงชื่อเข้าใช้อยู่ หน้าที่เปิดอยู่ของ {site} จะโหลดใหม่",
+  "mobile.browser.siteData.confirm": "ล้างข้อมูล",
+  "mobile.browser.siteData.failed": "OpenBot ล้างข้อมูลเว็บไซต์ไม่ได้",
   "mobile.browser.previousPage": "หน้าก่อนหน้า",
   "mobile.browser.nextPage": "หน้าถัดไป",
   "mobile.browser.share": "แชร์",

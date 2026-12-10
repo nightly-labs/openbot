@@ -857,6 +857,32 @@ A client hides the button when the host does not have the capability. The full v
 pickers that this client started, with the button or by opening a note, when it closes or when the
 active tab changes.
 
+### Clear site data
+
+The tab menu of the full browser view, and the menu of the phone's browser screen, have "Clear site
+data" for an `http` or `https` tab. After a confirmation, `BrowserHost.clearSiteData` calls
+`clearStorageData` on the session of the tab (the shared profile, a named profile, the agent's own
+profile or a private session) for the origin of the page. It clears file system, IndexedDB,
+localStorage, service workers and Cache Storage of the origin. `clearStorageData` removes only the
+cookies of the exact host, so the host also removes each cookie that the browser sends to that host,
+also one set for a parent domain (`.example.com`). Then it reloads each open tab of that session that
+shows the same origin. Other origins and other profiles keep their data. The client sends the
+origin that the confirmation named. When the tab shows another origin at that time (an agent or a
+redirect moved it), the host clears nothing and answers `error.backend.browserSiteDataMoved`.
+
+A script in the page cannot do this. `indexedDB.deleteDatabase` stays blocked while the page or its
+workers keep a connection to the database open, and a restart does not help, because the page opens
+the database again at load. The browser process closes those connections when it clears the
+origin. This is how a site with broken saved data recovers, for example WhatsApp Web that shows a
+spinner and no QR code after a logout that did not finish (#27579). `scripts/browser-site-data-e2e.ts`
+checks both behaviors in a real Electron process.
+
+A joined server has the same action through the `browser-site-data-v1` capability (protocol 10):
+`POST /v1/browser/site-data/clear` with `{ tabId, origin }`
+(`packages/contracts/src/team-protocol/browser-site-data-v1.ts`). A member can clear the data of a
+tab that they can see, as they can sign in or out on it. A client hides the action when the host
+does not have the capability.
+
 ### Page dialogs
 
 A page `alert` or `confirm` that an agent action opens goes to that agent. An `alert` that the page

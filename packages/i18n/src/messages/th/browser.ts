@@ -156,6 +156,12 @@ export const messages = {
   "browser.dock.held.sending": "รอจนข้อความล่าสุดส่งเสร็จ แล้วส่งอีกครั้ง",
   "browser.tab.newRight": "แท็บใหม่ทางขวา",
   "browser.tab.duplicate": "ทำสำเนา",
+  "browser.siteData.action": "ล้างข้อมูลเว็บไซต์",
+  "browser.siteData.title": "ล้างข้อมูลของ {site} ไหม",
+  "browser.siteData.description":
+    "การดำเนินการนี้จะออกจากระบบ {site} และลบคุกกี้กับข้อมูลที่บันทึกไว้ของเว็บไซต์นั้นในโปรไฟล์เบราว์เซอร์นี้ เว็บไซต์อื่นยังคงลงชื่อเข้าใช้อยู่ หน้าที่เปิดอยู่ของ {site} จะโหลดใหม่",
+  "browser.siteData.confirm": "ล้างข้อมูล",
+  "browser.siteData.failed": "OpenBot ล้างข้อมูลเว็บไซต์ไม่ได้",
   "browser.tab.moveLeft": "ย้ายแท็บไปทางซ้าย",
   "browser.tab.moveRight": "ย้ายแท็บไปทางขวา",
   "browser.tab.close": "ปิดแท็บ",

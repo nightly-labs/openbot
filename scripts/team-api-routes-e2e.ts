@@ -280,6 +280,10 @@ import {
   decodeBrowserSignInStorageResult,
 } from "@openbot/contracts/team-protocol/browser-sign-in-storage-v1";
 import {
+  BROWSER_SITE_DATA_CAPABILITY,
+  BROWSER_SITE_DATA_ROUTES,
+} from "@openbot/contracts/team-protocol/browser-site-data-v1";
+import {
   BROWSER_TEACH_CAPABILITY,
   BROWSER_TEACH_ROUTES,
   decodeBrowserTeachSteps,
@@ -2660,6 +2664,10 @@ const browser: TeamApiBrowser = {
   navigate: unused("navigate"),
   reload: unused("reload"),
   stop: unused("stop"),
+  clearSiteData: (tabId, origin) => {
+    record("clearSiteData", tabId, origin);
+    return Effect.void;
+  },
   answerPermission: (answer) => {
     record("answerPermission", answer);
     return Effect.void;
@@ -10504,6 +10512,61 @@ try {
       summary(cancelled),
     );
     browserTabs = savedTabs;
+  }
+
+  {
+    const v10 = { capabilities: [BROWSER_SITE_DATA_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises browser-site-data-v1 to a protocol 10 peer only",
+      list(field(compatibility.body, "capabilities")).includes(BROWSER_SITE_DATA_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(BROWSER_SITE_DATA_CAPABILITY),
+      [summary(compatibility).status, list(field(older.body, "capabilities")).length],
+    );
+    const clearsBefore = callsOf("clearSiteData").length;
+    const unsupported = await call("POST", BROWSER_SITE_DATA_ROUTES.clear, {
+      token: bobToken,
+      json: { tabId: "tab-site", origin: "https://files.example.com" },
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    check(
+      "clearing site data without the capability gets 400 browserSiteDataUnsupported",
+      errorIs(unsupported, 400, sourceText("error.backend.browserSiteDataUnsupported")),
+      summary(unsupported),
+    );
+    const hidden = await call("POST", BROWSER_SITE_DATA_ROUTES.clear, {
+      token: bobToken,
+      json: { tabId: "tab-private", origin: "https://private.example.com" },
+      ...v10,
+    });
+    check(
+      "a member cannot clear the site data of a tab hidden from them",
+      errorIs(hidden, 404, sourceText("error.backend.browserTabNotFound")),
+      summary(hidden),
+    );
+    const noOrigin = await call("POST", BROWSER_SITE_DATA_ROUTES.clear, {
+      token: bobToken,
+      json: { tabId: "tab-site" },
+      ...v10,
+    });
+    check(
+      "clearing site data without the expected origin gets 400 and clears nothing",
+      noOrigin.status === 400 && callsOf("clearSiteData").length === clearsBefore,
+      summary(noOrigin),
+    );
+    const cleared = await call("POST", BROWSER_SITE_DATA_ROUTES.clear, {
+      token: bobToken,
+      json: { tabId: "tab-site", origin: "https://files.example.com" },
+      ...v10,
+    });
+    check(
+      "a member clears the site data of a tab they can see",
+      cleared.status === 200 &&
+        isDeepStrictEqual(cleared.body, {}) &&
+        isDeepStrictEqual(callsOf("clearSiteData").slice(clearsBefore), [["tab-site", "https://files.example.com"]]),
+      summary(cleared),
+    );
   }
 
   {

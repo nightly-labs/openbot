@@ -47,6 +47,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { NATIVE_BAR_HEIGHT } from "@/shared/lib/native-bar";
 import { isIOS } from "@/shared/lib/platform";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
@@ -96,6 +97,7 @@ const BROWSER_SUPPORT_FIELDS: { [Field in keyof MobileBrowserViewSupport]: Field
   navigation: "navigation",
   permissions: "permissions",
   httpSignIn: "httpSignIn",
+  siteData: "siteData",
 };
 
 function sameBrowserSupport(previous: MobileBrowserViewSupport, next: MobileBrowserViewSupport): boolean {
@@ -110,6 +112,7 @@ const NO_SUPPORT: MobileBrowserViewSupport = {
   navigation: false,
   permissions: false,
   httpSignIn: false,
+  siteData: false,
 };
 
 let rememberedMode: LiveViewMode = "trackpad";
@@ -330,6 +333,24 @@ function BrowserView({
     );
   };
 
+  const clearSiteData = () => {
+    if (!tab) return;
+    const tabId = tab.id;
+    const site = urlHost(tab.url);
+    const origin = new URL(tab.url).origin;
+    showConfirmSheet(t("mobile.browser.siteData.title", { site }), t("mobile.browser.siteData.body", { site }), [
+      { text: t("common.cancel"), style: "cancel" },
+      {
+        text: t("mobile.browser.siteData.confirm"),
+        style: "destructive",
+        onPress: () =>
+          void controlBrowserTab(agent.serverId, { type: "clear-site-data", tabId, origin }).catch((error: unknown) =>
+            showFailureAlert(error, "browser", t("mobile.browser.siteData.failed")),
+          ),
+      },
+    ]);
+  };
+
   const loadUrl = (url: string) => {
     if (!tab || !support.navigation) {
       void openTab(url);
@@ -461,6 +482,16 @@ function BrowserView({
     ...(tab
       ? [{ id: "reload", title: t("mobile.browser.reload"), image: "arrow.clockwise" } satisfies MenuAction]
       : []),
+    ...(tab && support.siteData && /^https?:\/\//iu.test(tab.url)
+      ? [
+          {
+            id: "clear-site-data",
+            title: t("mobile.browser.siteData.action"),
+            image: "trash",
+            attributes: { destructive: true },
+          } satisfies MenuAction,
+        ]
+      : []),
     ...(takeover && takeover.reason !== "sign-in-blocked"
       ? [
           {
@@ -522,6 +553,8 @@ function BrowserView({
       stage.current?.recenterPointer();
     } else if (id === "reload") {
       reload();
+    } else if (id === "clear-site-data") {
+      clearSiteData();
     } else if (id === "hand-back") {
       void handBack();
     }

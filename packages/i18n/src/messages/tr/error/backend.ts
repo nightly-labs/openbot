@@ -65,6 +65,11 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "Bu site kendi kullanıcı adını ve parolasını istiyor. OpenBot bu tür bir oturum açmayı bu bilgisayardan gönderemez.",
   "error.backend.browserStopUnsupported": "Bu uzak ana makine sayfa yüklemesini durduramaz.",
+  "error.backend.browserSiteDataUnsupported": "Bu uzak ana makine site verilerini temizleyemez.",
+  "error.backend.browserSiteDataUnavailable":
+    "Bu sekme bir web sitesi göstermiyor, bu yüzden temizlenecek site verisi yok.",
+  "error.backend.browserSiteDataMoved":
+    "Bu sekme artık başka bir site gösteriyor, bu yüzden hiçbir şey temizlenmedi. Sekmenin menüsünü yeniden açın.",
   "error.backend.browserLocationFailed": "Sayfanın konumu ayarlanamadı.",
   "error.backend.browserPermissionsUnsupported": "Bu uzak ana bilgisayar konum isteklerini yanıtlayamaz.",
   "error.backend.browserLocationRequired": "İsteğe izin vermek için cihazın konumunu gönderin.",

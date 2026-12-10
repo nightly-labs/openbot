@@ -68,6 +68,11 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "Ce site demande son propre nom d’utilisateur et son mot de passe. OpenBot ne peut pas envoyer ce type de connexion depuis cet ordinateur.",
   "error.backend.browserStopUnsupported": "Cet hôte distant ne peut pas arrêter le chargement d’une page.",
+  "error.backend.browserSiteDataUnsupported": "Cet hôte distant ne peut pas effacer les données du site.",
+  "error.backend.browserSiteDataUnavailable":
+    "Cet onglet n’affiche pas de site web, il n’a donc aucune donnée de site à effacer.",
+  "error.backend.browserSiteDataMoved":
+    "Cet onglet affiche maintenant un autre site, donc rien n’a été effacé. Ouvrez de nouveau le menu de l’onglet.",
   "error.backend.browserLocationFailed": "Impossible de définir la position pour la page.",
   "error.backend.browserPermissionsUnsupported": "Cet hôte distant ne peut pas répondre aux demandes de position.",
   "error.backend.browserLocationRequired": "Envoyez la position de l’appareil pour autoriser la demande.",

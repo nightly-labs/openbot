@@ -9,6 +9,12 @@ export const messages = defineMessages("mobile.browser", {
   "mobile.browser.trackpadMode": "Trackpad mode",
   "mobile.browser.recenterPointer": "Recenter pointer",
   "mobile.browser.reload": "Reload page",
+  "mobile.browser.siteData.action": "Clear site data",
+  "mobile.browser.siteData.title": "Clear the data of {site}?",
+  "mobile.browser.siteData.body":
+    "This signs out of {site} and deletes its cookies and saved data in this browser profile. Other sites stay signed in. The open pages of {site} load again.",
+  "mobile.browser.siteData.confirm": "Clear data",
+  "mobile.browser.siteData.failed": "OpenBot could not clear the site data.",
   "mobile.browser.previousPage": "Previous page",
   "mobile.browser.nextPage": "Next page",
   "mobile.browser.share": "Share",

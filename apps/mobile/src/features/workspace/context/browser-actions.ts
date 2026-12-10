@@ -10,6 +10,10 @@ import {
   decodeBrowserPermissionsSnapshot,
 } from "@openbot/contracts/team-protocol/browser-permissions-v1";
 import {
+  BROWSER_SITE_DATA_CAPABILITY,
+  BROWSER_SITE_DATA_ROUTES,
+} from "@openbot/contracts/team-protocol/browser-site-data-v1";
+import {
   TEAM_BROWSER_VIEW_CLIPBOARD_CAPABILITY,
   TEAM_BROWSER_VIEW_CONTEXT_MENU_CAPABILITY,
   TEAM_BROWSER_VIEW_CURSOR_CAPABILITY,
@@ -60,6 +64,7 @@ export function createBrowserActions({
         navigation: view && advertised.includes(TEAM_BROWSER_NAVIGATION_CAPABILITY),
         permissions: view && advertised.includes(BROWSER_PERMISSIONS_CAPABILITY),
         httpSignIn: view && advertised.includes(BROWSER_HTTP_SIGN_IN_CAPABILITY),
+        siteData: view && advertised.includes(BROWSER_SITE_DATA_CAPABILITY),
       };
     },
     answerBrowserHttpSignIn: async (serverId, input) => {
@@ -138,6 +143,9 @@ export function createBrowserActions({
         await request("POST", TEAM_API_ROUTES.browser.load, ignoreResponse, body, serverId);
       } else if (action.type === "reload") {
         await request("POST", TEAM_API_ROUTES.browser.reload, ignoreResponse, { tabId: action.tabId }, serverId);
+      } else if (action.type === "clear-site-data") {
+        const body = { tabId: action.tabId, origin: action.origin };
+        await request("POST", BROWSER_SITE_DATA_ROUTES.clear, ignoreResponse, body, serverId);
       } else {
         await request("POST", TEAM_API_ROUTES.browser.close, ignoreResponse, { tabId: action.tabId }, serverId);
         liveState.update("browserTabs", (current) => ({

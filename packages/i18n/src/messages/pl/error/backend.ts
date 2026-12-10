@@ -66,6 +66,11 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "Ta witryna prosi o własną nazwę użytkownika i hasło. OpenBot nie może wysłać tego rodzaju logowania z tego komputera.",
   "error.backend.browserStopUnsupported": "Ten zdalny host nie może zatrzymać wczytywania strony.",
+  "error.backend.browserSiteDataUnsupported": "Ten zdalny host nie może wyczyścić danych witryny.",
+  "error.backend.browserSiteDataUnavailable":
+    "Ta karta nie wyświetla witryny, więc nie ma danych witryny do wyczyszczenia.",
+  "error.backend.browserSiteDataMoved":
+    "Ta karta wyświetla teraz inną witrynę, więc nic nie zostało wyczyszczone. Otwórz ponownie menu karty.",
   "error.backend.browserLocationFailed": "Nie można ustawić lokalizacji dla strony.",
   "error.backend.browserPermissionsUnsupported": "Ten zdalny host nie może odpowiadać na prośby o lokalizację.",
   "error.backend.browserLocationRequired": "Wyślij lokalizację urządzenia, aby zezwolić na prośbę.",

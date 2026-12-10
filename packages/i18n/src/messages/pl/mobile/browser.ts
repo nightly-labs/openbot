@@ -10,6 +10,12 @@ export const messages = {
   "mobile.browser.trackpadMode": "Tryb gładzika",
   "mobile.browser.recenterPointer": "Wyśrodkuj wskaźnik",
   "mobile.browser.reload": "Odśwież stronę",
+  "mobile.browser.siteData.action": "Wyczyść dane witryny",
+  "mobile.browser.siteData.title": "Wyczyścić dane witryny {site}?",
+  "mobile.browser.siteData.body":
+    "Spowoduje to wylogowanie z {site} i usunięcie jej plików cookie oraz zapisanych danych w tym profilu przeglądarki. Inne witryny pozostaną zalogowane. Otwarte strony {site} wczytają się ponownie.",
+  "mobile.browser.siteData.confirm": "Wyczyść dane",
+  "mobile.browser.siteData.failed": "OpenBot nie mógł wyczyścić danych witryny.",
   "mobile.browser.previousPage": "Poprzednia strona",
   "mobile.browser.nextPage": "Następna strona",
   "mobile.browser.share": "Udostępnij",

@@ -62,6 +62,10 @@ export const messages = defineMessages("error.backend", {
   "error.backend.browserSignInSitePrompt":
     "This site asks for its own username and password. OpenBot cannot send that kind of sign-in from this computer.",
   "error.backend.browserStopUnsupported": "This remote host cannot stop a page load.",
+  "error.backend.browserSiteDataUnsupported": "This remote host cannot clear site data.",
+  "error.backend.browserSiteDataUnavailable": "This tab does not show a website, so it has no site data to clear.",
+  "error.backend.browserSiteDataMoved":
+    "This tab now shows another site, so nothing was cleared. Open the menu of the tab again.",
   "error.backend.browserLocationFailed": "Could not set the location for the page.",
   "error.backend.browserPermissionsUnsupported": "This remote host cannot answer location requests.",
   "error.backend.browserLocationRequired": "Send the location of the device to allow the request.",

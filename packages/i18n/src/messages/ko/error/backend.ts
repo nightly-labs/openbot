@@ -64,6 +64,10 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "이 사이트는 자체 사용자 이름과 비밀번호를 요청합니다. OpenBot은 이 컴퓨터에서 이런 종류의 로그인을 보낼 수 없습니다.",
   "error.backend.browserStopUnsupported": "이 원격 호스트는 페이지 로딩을 중지할 수 없어요.",
+  "error.backend.browserSiteDataUnsupported": "이 원격 호스트는 사이트 데이터를 지울 수 없어요.",
+  "error.backend.browserSiteDataUnavailable": "이 탭은 웹사이트를 표시하지 않아서 지울 사이트 데이터가 없어요.",
+  "error.backend.browserSiteDataMoved":
+    "이 탭은 이제 다른 사이트를 표시해서 아무것도 지우지 않았어요. 탭 메뉴를 다시 여세요.",
   "error.backend.browserLocationFailed": "페이지의 위치를 설정할 수 없습니다.",
   "error.backend.browserPermissionsUnsupported": "이 원격 호스트는 위치 요청에 응답할 수 없습니다.",
   "error.backend.browserLocationRequired": "요청을 허용하려면 기기 위치를 보내세요.",

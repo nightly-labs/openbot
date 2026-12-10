@@ -263,6 +263,14 @@ const AGENT_OPEN_LOAD_TIMEOUT_MS = 30_000;
 const AGENT_OPEN_SETTLE_MS = 5_000;
 const SIGN_IN_STORAGE_WRITE_TIMEOUT_MS = 5_000;
 const SERVICE_WORKER_CLEAR_WAIT_MS = 10_000;
+const SITE_DATA_STORAGES = [
+  "cookies",
+  "filesystem",
+  "indexdb",
+  "localstorage",
+  "serviceworkers",
+  "cachestorage",
+] satisfies NonNullable<Parameters<Session["clearStorageData"]>[0]>["storages"];
 const OPEN_REDIRECT_READS = 2;
 const TOOL_QUEUE_WAIT_MS = 120_000;
 const CLOSE_QUEUE_WAIT_MS = 10_000;
@@ -489,6 +497,20 @@ function markWorkerExposedOrigin(tab: BrowserHostTab, origin: string): void {
 
 function urlOrigin(value: string): string | null {
   return URL.canParse(value) ? new URL(value).origin : null;
+}
+
+function webPageOrigin(value: string): string | null {
+  const url = URL.parse(value);
+  return url && isWebProtocol(url) ? url.origin : null;
+}
+
+function cookieSentToHost(cookie: Electron.Cookie, host: string): boolean {
+  const domain = (cookie.domain ?? "").replace(/^\./u, "").toLowerCase();
+  return domain === host || (!cookie.hostOnly && domain.includes(".") && host.endsWith(`.${domain}`));
+}
+
+function cookieUrl(cookie: Electron.Cookie): string {
+  return `${cookie.secure ? "https" : "http"}://${(cookie.domain ?? "").replace(/^\./u, "")}${cookie.path ?? "/"}`;
 }
 
 function urlCarriesSecret(url: string, secret: string): boolean {
@@ -1472,6 +1494,36 @@ export class BrowserHost {
     if (!tab.contents.isLoading()) return;
     tab.loadGeneration += 1;
     yield* browserSync(() => tab.contents.stop());
+  }).bind(this);
+
+  readonly clearSiteData = Effect.fn("BrowserHost.clearSiteData")(function* (
+    this: BrowserHost,
+    tabId: string,
+    expectedOrigin: string,
+  ): Effect.fn.Return<void, BrowserOperationError> {
+    const tab = yield* this.#requireTab(tabId);
+    const origin = webPageOrigin(tab.contents.getURL());
+    if (origin === null)
+      return yield* browserFailure(new Error(sourceText("error.backend.browserSiteDataUnavailable")));
+    if (origin !== expectedOrigin)
+      return yield* browserFailure(new Error(sourceText("error.backend.browserSiteDataMoved")));
+    const target = this.#tabSession(tab);
+    yield* browserCall(() => target.clearStorageData({ origin, storages: SITE_DATA_STORAGES }));
+    const host = new URL(origin).hostname.toLowerCase();
+    const cookies = yield* browserCall(() => target.cookies.get({}));
+    yield* Effect.forEach(
+      cookies.filter((cookie) => cookieSentToHost(cookie, host)),
+      (cookie) => browserCall(() => target.cookies.remove(cookieUrl(cookie), cookie.name)),
+      { discard: true },
+    );
+    yield* browserCall(() => target.cookies.flushStore());
+    const shown = this.#sessionTabs(target).filter(
+      (other) => !other.closing && !other.contents.isDestroyed() && webPageOrigin(other.contents.getURL()) === origin,
+    );
+    yield* Effect.forEach(shown, (other) => this.reload(other.id).pipe(Effect.ignore), {
+      concurrency: "unbounded",
+      discard: true,
+    });
   }).bind(this);
 
   readonly answerPermission = Effect.fn("BrowserHost.answerPermission")(function* (

@@ -159,6 +159,12 @@ export const messages = {
   "browser.dock.held.sending": "Дождитесь отправки последнего сообщения. Затем отправьте снова.",
   "browser.tab.newRight": "Новая вкладка справа",
   "browser.tab.duplicate": "Дублировать",
+  "browser.siteData.action": "Очистить данные сайта",
+  "browser.siteData.title": "Очистить данные {site}?",
+  "browser.siteData.description":
+    "Это действие выполнит выход из {site} и удалит его файлы cookie и сохранённые данные в этом профиле браузера. Другие сайты останутся с выполненным входом. Открытые страницы {site} загрузятся заново.",
+  "browser.siteData.confirm": "Очистить данные",
+  "browser.siteData.failed": "OpenBot не удалось очистить данные сайта.",
   "browser.tab.moveLeft": "Переместить влево",
   "browser.tab.moveRight": "Переместить вправо",
   "browser.tab.close": "Закрыть вкладку",

@@ -39,6 +39,11 @@ import {
   decodeBrowserSignInResult,
 } from "@openbot/contracts/team-protocol/browser-sign-in-v1";
 import {
+  BROWSER_SITE_DATA_CAPABILITY,
+  BROWSER_SITE_DATA_ROUTES,
+  decodeBrowserSiteDataClear,
+} from "@openbot/contracts/team-protocol/browser-site-data-v1";
+import {
   BROWSER_TEACH_CAPABILITY,
   BROWSER_TEACH_ROUTES,
   decodeBrowserTeachSteps,
@@ -120,6 +125,7 @@ export interface BrowserIpcDependencies {
     | "navigate"
     | "reload"
     | "stop"
+    | "clearSiteData"
     | "answerPermission"
     | "close"
     | "takeUserControl"
@@ -362,6 +368,21 @@ export function browserIpcHandlers({
               remoteServers.request(serverId, BROWSER_PAGE_STATE_ROUTES.stop, decodeBrowserPageStateSnapshot, {
                 method: "POST",
                 body: { tabId },
+              }),
+            );
+          },
+        }),
+      ),
+      clearSiteData: payloadHandler(decodeBrowserSiteDataClear, (input) =>
+        routeToServer(remoteServers.activeServerId, {
+          local: () => runCauseEffect(browser.clearSiteData(input.tabId, input.origin)),
+          remote: async (serverId) => {
+            if (!remoteServers.supportsCapability(serverId, BROWSER_SITE_DATA_CAPABILITY))
+              throw new Error(sourceText("error.backend.browserSiteDataUnsupported"));
+            await runCauseEffect(
+              remoteServers.request(serverId, BROWSER_SITE_DATA_ROUTES.clear, acceptEmpty, {
+                method: "POST",
+                body: input,
               }),
             );
           },

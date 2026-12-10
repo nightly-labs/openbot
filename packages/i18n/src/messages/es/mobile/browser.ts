@@ -10,6 +10,12 @@ export const messages = {
   "mobile.browser.trackpadMode": "Modo trackpad",
   "mobile.browser.recenterPointer": "Centrar puntero",
   "mobile.browser.reload": "Recargar página",
+  "mobile.browser.siteData.action": "Borrar datos del sitio",
+  "mobile.browser.siteData.title": "¿Borrar los datos de {site}?",
+  "mobile.browser.siteData.body":
+    "Esto cierra la sesión en {site} y elimina sus cookies y datos guardados en este perfil del navegador. Los demás sitios mantienen la sesión. Las páginas abiertas de {site} se vuelven a cargar.",
+  "mobile.browser.siteData.confirm": "Borrar datos",
+  "mobile.browser.siteData.failed": "OpenBot no pudo borrar los datos del sitio.",
   "mobile.browser.previousPage": "Página anterior",
   "mobile.browser.nextPage": "Página siguiente",
   "mobile.browser.share": "Compartir",

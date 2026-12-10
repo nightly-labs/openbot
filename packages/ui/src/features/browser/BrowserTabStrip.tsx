@@ -1,5 +1,15 @@
-import type { BrowserTabProfile } from "@openbot/contracts/ipc";
-import { Button, buttonVariants, ChevronDown, ContextMenu, DropdownMenu, Tabs, X } from "@openbot/ui";
+import type { BrowserTab, BrowserTabProfile } from "@openbot/contracts/ipc";
+import {
+  Button,
+  buttonVariants,
+  ChevronDown,
+  ConfirmDialog,
+  ContextMenu,
+  DropdownMenu,
+  Tabs,
+  Text,
+  X,
+} from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { clamp, motionDuration, prefersReducedMotion } from "@openbot/ui/utils";
 import { createEffect, createSignal, For, flush, onSettled, Show } from "solid-js";
@@ -89,8 +99,36 @@ export function BrowserTabStrip(props: {
   onNewTab: (afterId?: string) => void;
   onClose: (tabIds: readonly string[]) => void;
 }) {
-  const { t } = useText();
+  const { t, errorMessage } = useText();
   const tabTitle = useBrowserTabTitle();
+  const [clearTarget, setClearTarget] = createSignal<BrowserTab | null>(null);
+  const [clearOpen, setClearOpen] = createSignal(false);
+  const [clearError, setClearError] = createSignal<string | null>(null);
+  useBrowserPageCover(clearOpen);
+  const clearingUrl = () => URL.parse(clearTarget()?.url ?? "");
+  const clearingSite = () => clearingUrl()?.host ?? "";
+  const clearingProfile = () => {
+    const tab = clearTarget();
+    const profile = tab && props.view.profileForTab?.(tab);
+    return profile ? browserTabProfileLabel(t, profile) : undefined;
+  };
+  const askToClearSiteData = (tab: BrowserTab) => {
+    setClearTarget(tab);
+    setClearError(null);
+    setClearOpen(true);
+  };
+  const clearSiteData = async () => {
+    const tab = clearTarget();
+    const origin = clearingUrl()?.origin;
+    if (!tab || !origin || !props.view.onClearSiteData) return;
+    setClearError(null);
+    try {
+      await props.view.onClearSiteData(tab.id, origin);
+      setClearOpen(false);
+    } catch (error) {
+      setClearError(errorMessage(error, t("browser.siteData.failed")));
+    }
+  };
   let strip: HTMLElement | undefined;
   let drag: TabDrag | undefined;
   let swallowClick = false;
@@ -391,7 +429,13 @@ export function BrowserTabStrip(props: {
                     <span class="side-panel-tab-label">{title()}</span>
                   </Tabs.Trigger>
                 </ContextMenu.Trigger>
-                <BrowserTabMenu view={props.view} tab={tab()} onNewTab={props.onNewTab} onClose={close} />
+                <BrowserTabMenu
+                  view={props.view}
+                  tab={tab()}
+                  onNewTab={props.onNewTab}
+                  onClose={close}
+                  onClearSiteData={askToClearSiteData}
+                />
               </ContextMenu.Root>
             );
           }}
@@ -426,6 +470,17 @@ export function BrowserTabStrip(props: {
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
       </Show>
+      <ConfirmDialog
+        open={clearOpen()}
+        title={t("browser.siteData.title", { site: clearingSite() })}
+        description={t("browser.siteData.description", { site: clearingSite() })}
+        confirmLabel={t("browser.siteData.confirm")}
+        error={clearError() ?? undefined}
+        onCancel={() => setClearOpen(false)}
+        onConfirm={clearSiteData}
+      >
+        <Show when={clearingProfile()}>{(profile) => <Text variant="caption">{profile()}</Text>}</Show>
+      </ConfirmDialog>
     </>
   );
 }

@@ -10,6 +10,12 @@ export const messages = {
   "mobile.browser.trackpadMode": "وضع لوحة اللمس",
   "mobile.browser.recenterPointer": "إعادة المؤشر إلى المنتصف",
   "mobile.browser.reload": "إعادة تحميل الصفحة",
+  "mobile.browser.siteData.action": "مسح بيانات الموقع",
+  "mobile.browser.siteData.title": "مسح بيانات {site}؟",
+  "mobile.browser.siteData.body":
+    "يؤدي هذا إلى تسجيل الخروج من {site} وحذف ملفات تعريف الارتباط والبيانات المحفوظة الخاصة به في ملف تعريف المتصفح هذا. تبقى المواقع الأخرى مسجلة الدخول. يُعاد تحميل الصفحات المفتوحة من {site}.",
+  "mobile.browser.siteData.confirm": "مسح البيانات",
+  "mobile.browser.siteData.failed": "تعذّر على OpenBot مسح بيانات الموقع.",
   "mobile.browser.previousPage": "الصفحة السابقة",
   "mobile.browser.nextPage": "الصفحة التالية",
   "mobile.browser.share": "مشاركة",
