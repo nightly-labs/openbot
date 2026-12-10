@@ -1846,12 +1846,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             return yield* Effect.fail(first.failure);
           const choice = this.#startBackup(lead.id);
           const backupStarted = choice ? yield* Effect.result(this.#providers.ensureProvider(choice.provider)) : null;
+          let backupRan = false;
           if (choice && backupStarted && Result.isSuccess(backupStarted)) {
             const backup: AgentSummary = { ...lead, provider: choice.provider, model: choice.model };
             if (choice.providerAccountId === undefined) delete backup.providerAccountId;
             else backup.providerAccountId = choice.providerAccountId;
             const backupModel = modelOf(backup);
             if (backupModel) {
+              backupRan = true;
               const effort = backupEffort(lead, choice);
               backup.reasoningEffort = backupModel.supportedReasoningEfforts.includes(effort)
                 ? effort
@@ -1867,6 +1869,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
               if (!profileStartTimedOut(retried.failure.cause)) return yield* Effect.fail(retried.failure);
             }
           }
+          if (choice && !backupRan)
+            logger.warn("The lead's backup model could not start for a routing turn.", {
+              backupProvider: choice.provider,
+              backupModel: choice.model,
+            });
           return yield* new ProfileGenerationFailed({
             cause: new Error(sourceText("error.backend.channelLeadNotStarted"), { cause: first.failure.cause }),
           });
@@ -9150,7 +9157,7 @@ function logUnlistedEndpoints(
 }
 
 function profileStartTimedOut(cause: unknown): boolean {
-  return isRequestTimeout(cause, "initialize") || isRequestTimeout(cause, "thread/start");
+  return ["initialize", "config/read", "thread/start"].some((method) => isRequestTimeout(cause, method));
 }
 
 function backupEffort(agent: AgentSummary, choice: AgentBackupModelChoice): AgentReasoningEffort {
