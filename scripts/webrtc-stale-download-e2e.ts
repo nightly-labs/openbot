@@ -21,6 +21,8 @@ const STALE_REQUEST = "request-stale";
 const RETRY_REQUEST = "request-retry";
 const OLD_HOST_REQUEST = "request-old-host";
 const RESUMED_REQUEST = "request-resumed";
+const STOPPED_REQUEST = "request-stopped";
+const REPEATED_RESUMED_CHUNK = 5;
 const FAILED_RESUMED_CHUNK = 10;
 const HOST_RESUME_MILLISECONDS = 30_000;
 
@@ -37,6 +39,7 @@ interface StaleDownloadReport {
   resumedOpensSent: number;
   resumedResult: string | null;
   resumedBytesEqual: boolean;
+  stoppedResult: string | null;
   phoneErrors: string[];
   error?: string;
 }
@@ -54,16 +57,22 @@ const report: StaleDownloadReport = {
   resumedOpensSent: 0,
   resumedResult: null,
   resumedBytesEqual: false,
+  stoppedResult: null,
   phoneErrors: [],
 };
 
 class HostBridge extends EventEmitter<BridgeEvents> {
   deliver: (data: string | ArrayBuffer) => void = () => {};
-  refuseChunk: () => boolean = () => false;
-  readonly send: TeamWebRtcBridge["send"] = (_peerId, _channel, data) =>
-    typeof data !== "string" && this.refuseChunk()
-      ? Effect.fail(new RemoteWorkflowError({ cause: new Error("The channel did not take the frame.") }))
-      : Effect.sync(() => this.deliver(data));
+  chunkFate: () => "deliver" | "refuse" | "repeat" = () => "deliver";
+  readonly send: TeamWebRtcBridge["send"] = (_peerId, _channel, data) => {
+    const fate = typeof data === "string" ? "deliver" : this.chunkFate();
+    if (fate === "refuse")
+      return Effect.fail(new RemoteWorkflowError({ cause: new Error("The channel did not take the frame.") }));
+    return Effect.sync(() => {
+      this.deliver(data);
+      if (fate === "repeat") this.deliver(data);
+    });
+  };
   readonly disconnectPeer: TeamWebRtcBridge["disconnectPeer"] = () => Effect.void;
 }
 
@@ -207,9 +216,10 @@ try {
   pendingRequests.add(RESUMED_REQUEST);
   const releaseResumed = phone.allow(FILE_BYTES, MIME_TYPE, target, RESUMED_REQUEST);
   let resumedChunks = 0;
-  bridge.refuseChunk = () => {
+  bridge.chunkFate = () => {
     resumedChunks += 1;
-    return resumedChunks === FAILED_RESUMED_CHUNK;
+    if (resumedChunks === REPEATED_RESUMED_CHUNK) return "repeat";
+    return resumedChunks === FAILED_RESUMED_CHUNK ? "refuse" : "deliver";
   };
   const resumed = await Effect.runPromise(
     Effect.result(
@@ -222,12 +232,37 @@ try {
       }),
     ),
   );
-  bridge.refuseChunk = () => false;
+  bridge.chunkFate = () => "deliver";
   report.resumedResult = describe(resumed);
   if (Result.isSuccess(resumed))
     report.resumedBytesEqual = savedBytesEqual(await Effect.runPromise(phone.take(resumed.success.transferId)));
   pendingRequests.delete(RESUMED_REQUEST);
   releaseResumed();
+
+  written.length = 0;
+  pendingRequests.add(STOPPED_REQUEST);
+  const releaseStopped = phone.allow(FILE_BYTES, MIME_TYPE, target, STOPPED_REQUEST);
+  let stoppedChunks = 0;
+  bridge.chunkFate = () => {
+    stoppedChunks += 1;
+    if (stoppedChunks !== FAILED_RESUMED_CHUNK) return "deliver";
+    pendingRequests.delete(STOPPED_REQUEST);
+    return "refuse";
+  };
+  const stopped = await Effect.runPromise(
+    Effect.result(
+      host.sendStream(PHONE, {
+        name: "stopped.pdf",
+        mimeType: MIME_TYPE,
+        body: [bytes],
+        expectedSize: FILE_BYTES,
+        requestId: STOPPED_REQUEST,
+      }),
+    ),
+  );
+  bridge.chunkFate = () => "deliver";
+  report.stoppedResult = describe(stopped);
+  releaseStopped();
 
   assert.ok(report.staleOpensSent >= 2, "The host must send the stale file-open again after the reconnect.");
   assert.equal(report.retryResult, "delivered", "The retried download must not lose its place to the stale one.");
@@ -243,6 +278,11 @@ try {
   assert.ok(report.resumedOpensSent >= 2, "The host must send the file-open again after a failed chunk.");
   assert.equal(report.resumedResult, "delivered", "The phone must resume a transfer that it still has.");
   assert.ok(report.resumedBytesEqual, "The phone must save the same bytes after the resume.");
+  assert.equal(
+    report.stoppedResult,
+    "The attachment download is no longer active.",
+    "The phone must not resume a download that it stopped.",
+  );
   assert.deepEqual(report.phoneErrors, [], "The phone must not fail a frame.");
   report.status = "passed";
 } catch (error) {
