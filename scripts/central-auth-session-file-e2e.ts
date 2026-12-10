@@ -15,6 +15,7 @@ const HOST_ID = "00000000-0000-4000-8000-000000000001";
 
 let meHold: { seen: () => void; release: Promise<void> } | null = null;
 let meRevoked = false;
+let meRequests = 0;
 
 function holdMe() {
   let seen = () => {};
@@ -49,6 +50,7 @@ const server = createServer((request, response) => {
   }
   if (request.headers.authorization !== `Bearer ${SESSION_TOKEN}`) return answer(401, { error: "unauthorized" });
   if (request.url === "/v1/me") {
+    meRequests += 1;
     const me = () =>
       meRevoked
         ? answer(401, { error: "unauthorized" })
@@ -78,13 +80,22 @@ const stored = Buffer.from(JSON.stringify({ version: 2, sessionToken: SESSION_TO
 const logLines: string[] = [];
 const stopLog = teeLogLines(["central-auth"], (line) => logLines.push(line));
 
-function manager(options: { decrypt?: () => string; encrypt?: () => Buffer; confirmSessionAtStart?: boolean } = {}) {
+function manager(
+  options: {
+    decrypt?: () => string;
+    encrypt?: () => Buffer;
+    confirmSessionAtStart?: boolean;
+    /** Modelled as configured from the environment unless a case says otherwise. */
+    accountServerConfigured?: boolean;
+  } = {},
+) {
   return new CentralAuthManager({
     apiUrl: `http://127.0.0.1:${address && typeof address === "object" ? address.port : 0}`,
     storagePath,
     encrypt: options.encrypt ?? ((value) => Buffer.from(value)),
     decrypt: options.decrypt ?? ((value) => value.toString()),
     ...(options.confirmSessionAtStart === undefined ? {} : { confirmSessionAtStart: options.confirmSessionAtStart }),
+    accountServerConfigured: options.accountServerConfigured ?? true,
   });
 }
 
@@ -112,6 +123,112 @@ try {
   const profileFile = JSON.parse(Buffer.from(storedWithProfile, "base64").toString());
   assert.equal(profileFile.sessionToken, SESSION_TOKEN);
   assert.equal(profileFile.user.email, "a@example.com", "the start must store the profile");
+  assert.equal(
+    profileFile.apiUrl,
+    `http://127.0.0.1:${address && typeof address === "object" ? address.port : 0}`,
+    "the start must store the account server that issued the session",
+  );
+
+  const otherServerFile = Buffer.from(
+    JSON.stringify({ version: 2, sessionToken: SESSION_TOKEN, apiUrl: "https://elsewhere.example" }),
+  ).toString("base64");
+  await writeFile(storagePath, otherServerFile);
+  const meRequestsBefore = meRequests;
+  const moved = manager();
+  results.otherServerStart = (await runCauseEffect(moved.initialize())).status;
+  await runCauseEffect(moved.dispose());
+  assert.equal(results.otherServerStart, "signed_out", "a session from another account server must not sign in");
+  assert.equal(meRequests, meRequestsBefore, "the token must not go to another account server");
+  assert.equal(
+    await readFile(storagePath, "utf8"),
+    otherServerFile,
+    "the session file of another account server must stay on disk",
+  );
+  // A file written before servers were recorded: only an explicitly configured
+  // server may take its token, otherwise the file is kept and nothing is sent.
+  const legacyFile = Buffer.from(JSON.stringify({ version: 2, sessionToken: SESSION_TOKEN })).toString("base64");
+  await writeFile(storagePath, legacyFile);
+  const meRequestsBeforeLegacy = meRequests;
+  const legacyDefault = manager({ accountServerConfigured: false });
+  results.legacyWithoutConfig = (await runCauseEffect(legacyDefault.initialize())).status;
+  await runCauseEffect(legacyDefault.dispose());
+  assert.equal(
+    results.legacyWithoutConfig,
+    "signed_out",
+    "a file with no recorded server must not sign in against the default server",
+  );
+  assert.equal(meRequests, meRequestsBeforeLegacy, "the legacy token must not reach the default server");
+  assert.equal(await readFile(storagePath, "utf8"), legacyFile, "the legacy session file must be kept");
+
+  const legacyConfigured = manager();
+  results.legacyWithConfig = (await runCauseEffect(legacyConfigured.initialize())).status;
+  await runCauseEffect(legacyConfigured.dispose());
+  assert.equal(results.legacyWithConfig, "signed_in", "an explicitly configured server still accepts its old file");
+
+  // Paths are part of the server identity: the same host on another path is
+  // another server, while a trailing slash is not.
+  const port = address && typeof address === "object" ? address.port : 0;
+  const pathFile = Buffer.from(
+    JSON.stringify({ version: 2, sessionToken: SESSION_TOKEN, apiUrl: `http://127.0.0.1:${port}/openbot` }),
+  ).toString("base64");
+  await writeFile(storagePath, pathFile);
+  const meRequestsBeforePath = meRequests;
+  const otherPath = manager();
+  results.otherPathStart = (await runCauseEffect(otherPath.initialize())).status;
+  await runCauseEffect(otherPath.dispose());
+  assert.equal(results.otherPathStart, "signed_out", "another path on the same host is another account server");
+  assert.equal(meRequests, meRequestsBeforePath, "the token must not go to another path");
+  assert.equal(await readFile(storagePath, "utf8"), pathFile, "the other path's session file must be kept");
+
+  const slashFile = Buffer.from(
+    JSON.stringify({ version: 2, sessionToken: SESSION_TOKEN, apiUrl: `http://127.0.0.1:${port}/` }),
+  ).toString("base64");
+  await writeFile(storagePath, slashFile);
+  const trailingSlash = manager();
+  results.trailingSlashStart = (await runCauseEffect(trailingSlash.initialize())).status;
+  await runCauseEffect(trailingSlash.dispose());
+  assert.equal(results.trailingSlashStart, "signed_in", "a trailing slash is the same server");
+
+  // After refusing to send another server's token, signing in on THIS server
+  // replaces the file — the kept session of the other server does not survive a
+  // deliberate sign-in here, which is the documented cost of the migration.
+  await writeFile(storagePath, otherServerFile);
+  const overwrite = manager();
+  results.overwriteStart = (await runCauseEffect(overwrite.initialize())).status;
+  results.overwriteSignIn = (await runCauseEffect(overwrite.verifyEmailCode("challenge-1", "123456"))).status;
+  await runCauseEffect(overwrite.dispose());
+  const overwritten = JSON.parse(Buffer.from(await readFile(storagePath, "utf8"), "base64").toString());
+  assert.equal(results.overwriteStart, "signed_out");
+  assert.equal(results.overwriteSignIn, "signed_in");
+  assert.equal(overwritten.sessionToken, NEW_SESSION_TOKEN, "the new sign-in owns the file");
+  assert.equal(
+    overwritten.apiUrl,
+    `http://127.0.0.1:${port}`,
+    "the file now records this server, not the one that was kept",
+  );
+
+  // A sign-in that cannot be written must not delete the file kept for the other
+  // server: the session was never the owner of that file.
+  await writeFile(storagePath, otherServerFile);
+  const keptWriteFailure = manager({
+    encrypt: () => {
+      throw new Error("Error while encrypting the text provided to safeStorage.encryptString.");
+    },
+  });
+  results.keptWriteFailureStart = (await runCauseEffect(keptWriteFailure.initialize())).status;
+  results.keptWriteFailureSignIn = (
+    await runCauseEffect(keptWriteFailure.verifyEmailCode("challenge-1", "123456"))
+  ).status;
+  await runCauseEffect(keptWriteFailure.dispose());
+  assert.equal(results.keptWriteFailureStart, "signed_out");
+  assert.equal(results.keptWriteFailureSignIn, "signed_in");
+  assert.equal(
+    await readFile(storagePath, "utf8"),
+    otherServerFile,
+    "a failed write must keep the other server's session file",
+  );
+
+  await writeFile(storagePath, storedWithProfile);
 
   let failWrites = false;
   const failing = manager({
