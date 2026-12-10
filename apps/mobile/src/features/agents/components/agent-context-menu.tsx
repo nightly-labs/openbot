@@ -25,7 +25,6 @@ import { copyWithHaptic } from "@/shared/lib/clipboard";
 import { haptics } from "@/shared/lib/haptics";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
-import { useScreenReaderOn } from "@/shared/lib/use-screen-reader";
 
 type AgentMenuTarget = Pick<MobileAgent, "id" | "serverId" | "name">;
 
@@ -153,7 +152,7 @@ function useAgentMenuActions(agent: AgentMenuTarget, sectionMenuMounted = true) 
   };
 }
 
-function useAgentContextMenu(agent: MobileAgent, dormant: boolean, shown: boolean) {
+function useAgentContextMenu(agent: MobileAgent, dormant: boolean) {
   const { t } = useText();
   const {
     isPinned,
@@ -173,8 +172,7 @@ function useAgentContextMenu(agent: MobileAgent, dormant: boolean, shown: boolea
     handleCopyId,
     handleDuplicate,
     handleDelete,
-  } = useAgentMenuActions(useAgentMenuTarget(agent), shown && !dormant);
-  if (!shown) return null;
+  } = useAgentMenuActions(useAgentMenuTarget(agent), !dormant);
   return (
     <Link.Menu>
       <Link.MenuAction icon={isUnread ? "envelope.open" : "envelope.badge"} onPress={handleRead}>
@@ -224,18 +222,15 @@ export function AgentContextMenuLink({
   href = agentChatHref(agent),
   preview,
   dormant = false,
-  menuArmed = true,
   children,
 }: {
   agent: MobileAgent;
   href?: Href;
   preview: ReactNode;
   dormant?: boolean;
-  menuArmed?: boolean;
   children: ReactNode;
 }) {
-  const screenReaderOn = useScreenReaderOn();
-  const agentContextMenu = useAgentContextMenu(agent, dormant, menuArmed || screenReaderOn);
+  const agentContextMenu = useAgentContextMenu(agent, dormant);
   return (
     <Link href={href} asChild>
       <Link.Trigger>{children}</Link.Trigger>

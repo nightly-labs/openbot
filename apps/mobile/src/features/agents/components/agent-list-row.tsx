@@ -1,7 +1,7 @@
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import { type Href, Link } from "expo-router";
 import { Typography } from "heroui-native";
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { View } from "react-native";
 import { useAgentChatPreview } from "@/features/agents/components/agent-chat-preview";
 import { AgentAndroidMenu, AgentContextMenuLink } from "@/features/agents/components/agent-context-menu";
@@ -34,36 +34,6 @@ import { isAndroid, longPressDelay } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 import { lineDirectionStyle } from "@/shared/lib/text-direction";
 import { typeScale } from "@/shared/lib/type-scale";
-
-const ROWS_ARMED_PER_IDLE = 2;
-const rowsWaitingToArm = new Set<() => void>();
-let armingScheduled = false;
-
-function armNextRows() {
-  armingScheduled = false;
-  let armed = 0;
-  for (const arm of rowsWaitingToArm) {
-    rowsWaitingToArm.delete(arm);
-    arm();
-    armed += 1;
-    if (armed >= ROWS_ARMED_PER_IDLE) break;
-  }
-  scheduleArming();
-}
-
-function scheduleArming() {
-  if (armingScheduled || rowsWaitingToArm.size === 0) return;
-  armingScheduled = true;
-  requestIdleCallback(armNextRows);
-}
-
-function armWhenIdle(arm: () => void): () => void {
-  rowsWaitingToArm.add(arm);
-  scheduleArming();
-  return () => {
-    rowsWaitingToArm.delete(arm);
-  };
-}
 
 function agentRowHref(
   agent: MobileAgent,
@@ -167,16 +137,6 @@ const AgentRowBody = memo(function AgentRowBody({
   const opensMainChat = !waitingChannel && !openThreadTaskId;
   const openHref = agentRowHref(agent, waitingChannel?.id, openThreadTaskId, activity);
   const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, opensMainChat);
-  const [menuArmed, setMenuArmed] = useState(false);
-  useEffect(() => {
-    if (menuArmed || isAndroid) return;
-    return armWhenIdle(() => setMenuArmed(true));
-  }, [menuArmed]);
-  const previewPressIn = opensMainChat ? agentChatPreview.onPressIn : undefined;
-  const armMenu = useCallback(() => {
-    setMenuArmed(true);
-    previewPressIn?.();
-  }, [previewPressIn]);
   const bloub = (
     <BloubAvatar
       agentId={agent.id}
@@ -224,7 +184,7 @@ const AgentRowBody = memo(function AgentRowBody({
         if (event.nativeEvent.actionName === "pin") onPin();
       }}
       className="w-full"
-      onPressIn={isAndroid ? previewPressIn : armMenu}
+      onPressIn={opensMainChat ? agentChatPreview.onPressIn : undefined}
       onOpen={prefetchChat}
       delayLongPress={longPressDelay}
       onLongPress={onLongPress}
@@ -274,7 +234,6 @@ const AgentRowBody = memo(function AgentRowBody({
       href={openHref}
       preview={opensMainChat ? agentChatPreview.preview : null}
       dormant={dormant}
-      menuArmed={menuArmed || !opensMainChat}
     >
       {row}
     </AgentContextMenuLink>
