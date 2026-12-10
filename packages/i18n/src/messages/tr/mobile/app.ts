@@ -37,6 +37,7 @@ export const messages = {
   "mobile.app.route.routine": "Rutin",
   "mobile.app.route.threads": "Mesaj dizileri",
   "mobile.app.route.usage": "Kullanım",
+  "mobile.app.route.remoteDesktop": "Bilgisayarı kontrol et",
   "mobile.app.route.marketplace": "Pazaryeri",
   "mobile.app.route.library": "Kitaplık",
   "mobile.app.route.dashboard": "Pano",
