@@ -157,7 +157,7 @@ const answer = (message) => {
       if (assignment.startsWith("REMEMBER")) {
         const text = assignment.slice("REMEMBER: ".length);
         steps.push(() => call({ text, memoryId: "memory-1" }, () => call({ text }, finish)));
-      } else if (assignment.startsWith("HOLD"))
+      } else if (assignment.startsWith("HOLD") || /Current assignment:\\nRequest from [^\\n]*\\n\\nHOLD/.test(text))
         steps.push(() => {
           const wait = setInterval(() => {
             if (!existsSync(RELEASE)) return;
@@ -968,6 +968,208 @@ try {
       () => channels().store.summary(channelId).version > heldVersion,
     );
     pass("The held summary is saved for the next turn", caughtUp);
+
+    const runOf = (requestId: string) => {
+      const roots = new Set(
+        channels()
+          .store.tasks(channelId)
+          .filter((task) => task.requestMessageId === requestId)
+          .map((task) => task.rootTaskId),
+      );
+      const ids = new Set(
+        channels()
+          .store.tasks(channelId)
+          .filter((task) => roots.has(task.rootTaskId))
+          .map((task) => task.id),
+      );
+      return new Set(
+        messages(channelId)
+          .filter((message) => message.id === requestId || (message.taskId !== null && ids.has(message.taskId)))
+          .map((message) => message.id),
+      );
+    };
+    const requestOf = (text: string) => {
+      const found = messages(channelId).find((message) => message.message.text === text);
+      assert.ok(found, `The request "${text}" is not stored.`);
+      return found;
+    };
+    await send(channelId, lead.id, "SECRET: the old key rotation notes.");
+    const secretRun = runOf(requestOf("SECRET: the old key rotation notes.").id);
+    const windowStart = new Date(
+      Math.max(...messages(channelId).map((message) => Date.parse(message.message.createdAt))) + 1,
+    ).toISOString();
+    await waitFor("the audit window to start", () => Date.now() > Date.parse(windowStart));
+    await send(channelId, lead.id, "AUDIT: the build passed.");
+    await send(channelId, lead.id, "PRIVATE: the hiring notes.");
+    const privateRequest = requestOf("PRIVATE: the hiring notes.");
+    const privateRun = runOf(privateRequest.id);
+    const hidden = new Set([...secretRun, ...privateRun]);
+    const privateRoots = new Set(
+      channels()
+        .store.tasks(channelId)
+        .filter((task) => task.parentTaskId === null && task.requestMessageId === privateRequest.id)
+        .map((task) => task.id),
+    );
+    const scopedMemory = channels().memories.saveFromTool(
+      channelId,
+      "SCOPED-MEMORY: the hiring budget.",
+      randomUUID(),
+      randomUUID(),
+    );
+    await rm(release, { force: true });
+    const beforeScoped = packets().length;
+    await runCauseEffect(
+      channels().handoff({
+        operationId: randomUUID(),
+        channelId,
+        senderAgentId: lead.id,
+        text: "HOLD: check the transcript of the day.",
+        recipientAgentIds: [tester.id],
+        sourcePaths: [],
+        historyScope: { after: windowStart, excludeTaskIds: [privateRequest.id] },
+      }),
+    );
+    const scopedPacket = await waitFor(
+      "the packet of the scoped request",
+      () =>
+        packets()
+          .slice(beforeScoped)
+          .find((entry) => entry.text.includes("HOLD: check the transcript of the day."))?.text,
+    );
+    const scopedRequest = requestOf("HOLD: check the transcript of the day.");
+    const storedScope = channels()
+      .store.tasks(channelId)
+      .find((task) => task.requestMessageId === scopedRequest.id)?.historyScope;
+    pass(
+      "send_to_channel stores the history scope on the request task",
+      storedScope?.after === windowStart &&
+        storedScope.excludedTaskIds?.length === privateRoots.size &&
+        storedScope.excludedTaskIds.every((id) => privateRoots.has(id)),
+      JSON.stringify(storedScope),
+    );
+    pass(
+      "The scoped packet has the messages in the window",
+      scopedPacket.includes("AUDIT: the build passed.") &&
+        scopedPacket.includes("This request limits the channel history to this scope"),
+    );
+    pass(
+      "The scoped packet has no message before the window and no excluded run",
+      !scopedPacket.includes("SECRET:") &&
+        !scopedPacket.includes("PRIVATE:") &&
+        !scopedPacket.includes(SUMMARY_TEXT) &&
+        !scopedPacket.includes("SCOPED-MEMORY:") &&
+        scopedPacket.includes("This request leaves out the saved channel memories.") &&
+        rows(transcript(scopedPacket)).every((row) => !hidden.has(row.id)),
+    );
+    const scopedAssignment = await waitFor("the open scoped turn", () =>
+      channels()
+        .store.assignments(channelId)
+        .find(
+          (item) =>
+            item.agentId === tester.id &&
+            item.turnId &&
+            channels()
+              .store.tasks(channelId)
+              .some(
+                (task) =>
+                  task.id === item.taskId && task.requestMessageId === scopedRequest.id && task.state === "running",
+              ),
+        ),
+    );
+    const scopedTurn = scopedAssignment.turnId ?? "";
+    const scopedHistory = (args: Record<string, string | number | string[]>) =>
+      runCauseEffect(channels().tool(channelId, tester.id, scopedTurn, randomUUID(), "channel_history", args));
+    const refusal = (args: Record<string, string | number | string[]>) =>
+      scopedHistory(args).then(
+        () => null,
+        (error: unknown) => String(error),
+      );
+    const scopedPage = await scopedHistory({});
+    assert.ok(isPage(scopedPage), "channel_history gave no scoped page.");
+    pass(
+      "channel_history in a scoped request gives only the scope and the request",
+      scopedPage.messages.some((message) => message.message.text === "AUDIT: the build passed.") &&
+        scopedPage.messages.some((message) => message.id === scopedRequest.id) &&
+        scopedPage.messages.every(
+          (message) => !hidden.has(message.id) && Date.parse(message.message.createdAt) >= Date.parse(windowStart),
+        ),
+      scopedPage.messages.map((message) => message.message.text.slice(0, 40)).join(" | "),
+    );
+    const secretRequest = requestOf("SECRET: the old key rotation notes.");
+    pass(
+      "channel_history in a scoped request does not read a message out of the scope",
+      (await refusal({ messageId: secretRequest.id })) !== null &&
+        (await refusal({ messageId: privateRequest.id })) !== null,
+    );
+    const auditRequest = requestOf("AUDIT: the build passed.");
+    const onlyAudit = await scopedHistory({ taskIds: [auditRequest.id] });
+    assert.ok(isPage(onlyAudit), "channel_history gave no page for taskIds.");
+    pass(
+      "taskIds keeps only the named runs",
+      onlyAudit.messages.length > 0 && onlyAudit.messages.every((message) => runOf(auditRequest.id).has(message.id)),
+      onlyAudit.messages.map((message) => message.message.text.slice(0, 40)).join(" | "),
+    );
+    const windowEnd = scopedRequest.message.createdAt;
+    const beforeRequest = await scopedHistory({ before: windowEnd });
+    assert.ok(isPage(beforeRequest), "channel_history gave no page for before.");
+    pass(
+      "before keeps only older messages, inside the scope of the request",
+      beforeRequest.messages.some((message) => message.id === auditRequest.id) &&
+        beforeRequest.messages.every(
+          (message) => Date.parse(message.message.createdAt) < Date.parse(windowEnd) && !hidden.has(message.id),
+        ),
+      beforeRequest.messages.map((message) => message.message.text.slice(0, 40)).join(" | "),
+    );
+    await send(channelId, lead.id, "PRIVATE: more hiring notes.", privateRequest.id, true);
+    const continuedPrivate = requestOf("PRIVATE: more hiring notes.");
+    await waitFor("the continued private run to end", () =>
+      channels()
+        .store.tasks(channelId)
+        .some(
+          (task) =>
+            privateRoots.has(task.id) &&
+            task.requestMessageId === continuedPrivate.id &&
+            ["completed", "failed", "cancelled"].includes(task.state),
+        ),
+    );
+    const privateIds = new Set(
+      channels()
+        .store.tasks(channelId)
+        .filter((task) => privateRoots.has(task.rootTaskId))
+        .map((task) => task.id),
+    );
+    const privateMessages = new Set(
+      messages(channelId)
+        .filter((message) => message.taskId !== null && privateIds.has(message.taskId))
+        .map((message) => message.id),
+    );
+    const afterContinue = await scopedHistory({});
+    const stillExcluded = await scopedHistory({ excludeTaskIds: [privateRequest.id] });
+    assert.ok(
+      isPage(afterContinue) && isPage(stillExcluded),
+      "channel_history gave no page after the private run continued.",
+    );
+    pass(
+      "A person who continues an excluded run does not bring it into the scope",
+      privateMessages.has(continuedPrivate.id) &&
+        [...afterContinue.messages, ...stillExcluded.messages].every((message) => !privateMessages.has(message.id)),
+      afterContinue.messages.map((message) => message.message.text.slice(0, 40)).join(" | "),
+    );
+    const emptyLists = await scopedHistory({ taskIds: [], excludeTaskIds: [] });
+    assert.ok(isPage(emptyLists), "channel_history gave no page for empty lists.");
+    pass(
+      "channel_history accepts empty taskIds and excludeTaskIds",
+      emptyLists.messages.length === afterContinue.messages.length,
+    );
+    pass(
+      "channel_history refuses a bad time, a reversed window and an unknown run",
+      (await refusal({ after: "yesterday" })) !== null &&
+        (await refusal({ after: windowStart, before: windowStart })) !== null &&
+        (await refusal({ taskIds: ["no-such-run"] })) !== null,
+    );
+    writeFileSync(release, "");
+    await settled(channelId);
+    channels().memories.deleteByText(channelId, scopedMemory.text);
   }
   report.passed = true;
 } catch (error) {
