@@ -139,9 +139,13 @@ async function main(): Promise<void> {
     dock.setFrame({ seq: 1, height: 200, glass: [] });
     const openHeight = first.getBounds().height;
     assert.equal(openHeight, 200, "The dock layer did not grow to its frame height.");
-    dock.setFrame({ seq: 2, height: 0, glass: [] });
-    await new Promise((resolve) => setTimeout(resolve, 1_000));
-    assert.equal(first.getBounds().height, openHeight, "An empty frame shrank the dock layer to no height.");
+    dock.setFrame({ seq: 2, height: 120, glass: [] });
+    dock.setFrame({ seq: 3, height: 0, glass: [] });
+    const shrunk = await until("the dock layer to shrink", () => {
+      const height = first.getBounds().height;
+      return height === openHeight ? undefined : height;
+    });
+    assert.equal(shrunk, 120, "An empty frame shrank the dock layer to no height.");
     cases.push("keeps the last height after an empty frame");
 
     let previous = first.webContents.id;
