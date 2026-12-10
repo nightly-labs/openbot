@@ -3,6 +3,7 @@ import { type DynamicRecord, isDynamicRecord, isNumber, isString } from "@openbo
 
 const READY_TIMEOUT_MS = 180_000;
 const CALL_TIMEOUT_MS = 300_000;
+const POLL_HOLD_MS = 10_000;
 
 interface ControlWaiter {
   resolve: (value: DynamicRecord) => void;
@@ -58,9 +59,11 @@ export class ControlChannel {
       }
       this.poll?.writeHead(204).end();
       this.poll = response;
-      response.on("close", () => {
-        if (this.poll === response) this.poll = null;
-      });
+      setTimeout(() => {
+        if (this.poll !== response) return;
+        this.poll = null;
+        if (!response.writableEnded) response.writeHead(204).end();
+      }, POLL_HOLD_MS);
       this.flush();
       return;
     }

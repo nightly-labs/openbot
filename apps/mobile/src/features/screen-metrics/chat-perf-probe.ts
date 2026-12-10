@@ -1,4 +1,5 @@
 import type { AttachmentSummary } from "@openbot/contracts/ipc";
+import { Directory, File, Paths } from "expo-file-system";
 import { router } from "expo-router";
 import { downloadMediaFile, mediaFile } from "@/features/chat/components/use-media-file";
 import type { MobileWorkspaceContextValue } from "@/features/workspace/model/workspace-types";
@@ -227,6 +228,27 @@ function createChatPerfProbe() {
     };
   };
 
+  const urlDownload = async (url: string, mode: string) => {
+    const folder = new Directory(Paths.cache, "perf-url-download");
+    folder.create({ intermediates: true, idempotent: true });
+    const destination = new File(folder, `file-${Date.now()}`);
+    const startedAt = performance.now();
+    if (mode === "file") await File.downloadFileAsync(url, destination, { idempotent: true });
+    else
+      await File.createDownloadTask(url, destination, {
+        sessionType: mode === "background" ? "background" : "foreground",
+      }).downloadAsync();
+    const ms = performance.now() - startedAt;
+    const bytes = destination.size;
+    folder.delete();
+    return {
+      mode,
+      bytes,
+      ms: Math.round(ms),
+      mbPerSecond: Math.round((bytes / 1024 / 1024 / (ms / 1000)) * 100) / 100,
+    };
+  };
+
   const text = (value: unknown) => (typeof value === "string" ? value : "");
   const number = (value: unknown, fallback: number) => (typeof value === "number" ? value : fallback);
 
@@ -260,6 +282,7 @@ function createChatPerfProbe() {
       return JSON.stringify({ items: attachments(text(args[0])) });
     },
     "chat.download": async (args) => JSON.stringify(await download(text(args[0]), text(args[1]))),
+    "chat.urlDownload": async (args) => JSON.stringify(await urlDownload(text(args[0]), text(args[1]))),
     "chat.stream": async (args) =>
       JSON.stringify(await stream(text(args[0]), text(args[1]), number(args[2], 300), number(args[3], 50))),
   };

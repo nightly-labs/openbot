@@ -18,6 +18,8 @@ export interface ReplyPlayback {
 }
 
 const REVEAL_STEP_MS = 100;
+const STREAM_BACKLOG_WORDS = 8;
+const FOLLOW_WORD_TICKS = 3;
 
 function revealStep(words: readonly string[], from: number) {
   let count = 0;
@@ -71,6 +73,7 @@ export function useReplyPlayback(plan: ReturnType<typeof createReplyReveal>, pla
     let position = progress.get(id) ?? 0;
     let played = false;
     let catchUp = 0;
+    let followed = 0;
     let timer: ReturnType<typeof setTimeout>;
     const started = Date.now();
     const show = (next: number) => {
@@ -88,6 +91,15 @@ export function useReplyPlayback(plan: ReturnType<typeof createReplyReveal>, pla
       ) {
         catchUp = replyCatchUpStep(words.length - position);
         callbacks.current.onFlush();
+      }
+      const behind = words.length - position;
+      if (!catchUp && behind > STREAM_BACKLOG_WORDS) {
+        played = true;
+        show(Math.min(words.length, position + replyCatchUpStep(behind - STREAM_BACKLOG_WORDS / 2)));
+        followed += 1;
+        if (followed % FOLLOW_WORD_TICKS === 1) callbacks.current?.onWord(words[position - 1] ?? "", position - 1);
+        timer = setTimeout(tick, REPLY_CATCH_UP_STEP_MS);
+        return;
       }
       if (catchUp) {
         show(Math.min(words.length, position + catchUp));

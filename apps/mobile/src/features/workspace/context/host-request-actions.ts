@@ -269,7 +269,12 @@ import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { sourceText } from "@openbot/i18n/source";
 import { readHostAnalytics } from "@openbot/team-client";
 import { readPlanLimits } from "@openbot/team-client/plan-limits";
-import type { RemoteDownloadWatch, RemoteFileUpload, RemoteLargeDownload } from "@openbot/team-client/remote-peer";
+import {
+  MOBILE_ATTACHMENT_BYTES,
+  type RemoteDownloadWatch,
+  type RemoteFileUpload,
+  type RemoteLargeDownload,
+} from "@openbot/team-client/remote-peer";
 import { buildRoutineCalendar, type RoutineCalendarSource } from "@openbot/team-client/routine-calendar";
 import {
   createOnceAgentRoutine,
@@ -2135,7 +2140,10 @@ export function createHostRequestActions({
               largeDownload,
               progress,
             );
-      const queue = largeDownload ? largeAttachmentDownloads : attachmentDownloads;
+      const queue =
+        largeDownload && largeDownload.maxBytes > MOBILE_ATTACHMENT_BYTES
+          ? largeAttachmentDownloads
+          : attachmentDownloads;
       return queue.run(attachmentDownloadKey(serverId, attachmentId), download, tapped);
     },
     hasAttachmentCopies: (serverId) => has(serverId, ATTACHMENT_PREVIEW_CAPABILITY),

@@ -44,6 +44,10 @@ export function largeDownloadOf(attachment: AttachmentSummary, file?: string): R
     : undefined;
 }
 
+export function savedDownloadOf(attachment: AttachmentSummary, file: string): RemoteLargeDownload {
+  return { maxBytes: attachment.size, mimeType: attachment.mimeType || "application/octet-stream", file };
+}
+
 export function fileLimitText({ t, format }: Pick<MobileText, "t" | "format">, bytes: number) {
   return t("format.fileSize.megabytes", { size: format.number(Math.round(bytes / 1024 ** 2)) });
 }

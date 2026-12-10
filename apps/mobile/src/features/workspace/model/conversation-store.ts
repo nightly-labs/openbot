@@ -50,6 +50,7 @@ export class MobileConversationStore {
   #cached = new Set<string>();
   #warmed = new Set<string>();
   #journals = new Map<string, { base: number; deltas: Delta[] }>();
+  #beforeDetach = new Map<string, ConversationPage>();
 
   constructor(private schedule: (flush: () => void) => () => void) {}
 
@@ -118,8 +119,11 @@ export class MobileConversationStore {
       if (!listeners.size) {
         this.#listeners.delete(agentId);
         const entry = this.#entries.get(agentId);
-        if (entry?.detached) this.remove(agentId);
-        else if (entry) this.#publish(agentId, entry);
+        if (entry?.detached) {
+          const latest = this.#beforeDetach.get(agentId);
+          this.remove(agentId);
+          if (latest) this.restore(latest);
+        } else if (entry) this.#publish(agentId, entry);
       }
     };
   }
@@ -162,6 +166,7 @@ export class MobileConversationStore {
     this.#loads.delete(agentId);
     this.#journals.delete(agentId);
     this.#olderLoads.delete(agentId);
+    this.#beforeDetach.delete(agentId);
     for (const listener of this.#listeners.get(agentId) ?? []) listener();
   }
 
@@ -422,6 +427,8 @@ export class MobileConversationStore {
       });
       return;
     }
+    const latest = current && !current.detached ? this.cachedPage(page.agentId) : undefined;
+    if (latest) this.#beforeDetach.set(page.agentId, latest);
     this.#latestPages.delete(page.agentId);
     this.#upToDate.delete(page.agentId);
     this.#publish(page.agentId, { ...page, olderLoading: false, olderError: false, detached: true });

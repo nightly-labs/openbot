@@ -8,6 +8,8 @@ import { ControlChannel } from "./mobile-probe-control";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build", "mobile-chat-perf");
+const MODEL_URL =
+  "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/2bda32ec70b097a55adaa07d9a7173915b43cc78/decoder.int8.onnx";
 const MEDIA_NAMES = ["perf-small.png", "perf-medium.png", "perf-large.mp4"];
 
 const logger = createOpenBotLogger("mobile-chat-perf-e2e");
@@ -79,9 +81,12 @@ async function main() {
   ];
   const channels = (option("channels")?.split(",") ?? strings(targets.channels)).slice(0, 3);
   logger.info(`Targets on ${serverId}: agents ${agents.join(", ")}; channels ${channels.join(", ")}`);
+  const settleMs = Number(option("settle-ms") ?? "0");
+  if (settleMs > 0) await new Promise((done) => setTimeout(done, settleMs));
   const firstOpens = await openAll(channel, serverId, agents, channels);
   const againOpens = await openAll(channel, serverId, agents, channels);
   const downloads: DynamicRecord[] = [];
+  const modelDownloads: DynamicRecord[] = [];
   let stream: DynamicRecord | null = null;
   if (!offline) {
     const mediaAgent = option("media-agent") ?? "scale-001";
@@ -99,6 +104,11 @@ async function main() {
       downloads.push(result);
     }
     await channel.call("chat.home");
+    for (const mode of option("platform") === "android" ? ["file"] : ["background", "foreground"]) {
+      const result = await channel.call("chat.urlDownload", MODEL_URL, mode);
+      logger.info(`model file download (${mode}): ${JSON.stringify(result)}`);
+      modelDownloads.push(result);
+    }
     const streamAgent = option("stream-agent") ?? "scale-002";
     stream = await channel.call("chat.stream", streamAgent, serverId, 300, 50);
     logger.info(`stream: ${JSON.stringify(stream)}`);
@@ -118,6 +128,7 @@ async function main() {
     first: { summary: summarize(firstOpens), opens: firstOpens },
     again: { summary: summarize(againOpens), opens: againOpens },
     downloads,
+    modelDownloads,
     stream,
   };
   const file = join(OUT, `${label}.json`);

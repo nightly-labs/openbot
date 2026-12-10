@@ -11,7 +11,7 @@ import { queryKeys } from "@/features/workspace/model/query-keys";
 import type { MobileWorkspaceActions } from "@/features/workspace/model/workspace-types";
 import type { MobileText } from "@/shared/lib/text";
 import { chatMediaAttachmentFolder, noteChatMediaWritten } from "../model/chat-media-folder";
-import { largeDownloadOf } from "../model/large-files";
+import { savedDownloadOf } from "../model/large-files";
 
 const MIME_EXTENSIONS: Record<string, string> = {
   "video/quicktime": "mov",
@@ -148,7 +148,7 @@ export async function downloadMediaFile(
     const data = await downloadAttachment(
       serverId,
       attachment.id,
-      largeDownloadOf(attachment, file.uri),
+      savedDownloadOf(attachment, file.uri),
       progress,
       tapped,
       wanted,

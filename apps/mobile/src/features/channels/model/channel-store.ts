@@ -277,7 +277,7 @@ export class MobileChannelStore {
   }
   restorePages(serverId: string, pages: ChannelPage[], warmedIds?: ReadonlySet<string>) {
     const entry = this.entries.get(serverId);
-    if (!entry || entry.state.listed || !entry.state.channels.length || !pages.length) return;
+    if (!entry?.state.channels.length || !pages.length) return;
     const ids = new Set(entry.state.channels.map((channel) => channel.id));
     const next = new Map(entry.state.pages);
     for (const page of pages) {

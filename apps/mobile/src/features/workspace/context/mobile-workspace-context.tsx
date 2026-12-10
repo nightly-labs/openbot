@@ -437,11 +437,13 @@ const NO_AGENTS: MobileAgent[] = [];
 const OTHER_SERVERS_RETURN_DELAY_MS = 3_000;
 const STARTUP_SERVER_WAIT_MS = 4_000;
 const FIRST_CONNECTION_WAIT_MS = 5_000;
-const STREAM_FLUSH_MS = 100;
+const STREAM_FLUSH_MS = 32;
 const LATEST_PAGE_SIZE = 50;
 const CACHE_WRITE_IDLE_MS = 1_500;
 const CACHE_WRITE_MAX_WAIT_MS = 10_000;
 const READ_LATEST_PAGE_SIZE = 24;
+const UNMETERED_WARM_CHATS = { agents: 30, channels: 12 };
+const METERED_WARM_CHATS = { agents: 10, channels: 4 };
 interface DelayedCacheWrite {
   firstAt: number;
   timer: ReturnType<typeof setTimeout>;
@@ -1645,16 +1647,16 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         if (context.isCurrent()) persistServer(serverId);
         if (!warm || !context.isCurrent() || !foregroundRef.current || serverId !== activeServerIdRef.current) return;
         const network = await Network.getNetworkStateAsync().catch(() => null);
-        if (network?.type !== Network.NetworkStateType.WIFI && network?.type !== Network.NetworkStateType.ETHERNET) {
-          return;
-        }
+        const unmetered =
+          network?.type === Network.NetworkStateType.WIFI || network?.type === Network.NetworkStateType.ETHERNET;
+        const warmLimits = unmetered ? UNMETERED_WARM_CHATS : METERED_WARM_CHATS;
         let warmed = false;
         const channelState = await channelStore.whenListed(serverId, 5_000);
         if (context.isCurrent() && foregroundRef.current && channelState.supported) {
           const channelsToWarm = channelState.channels
             .filter((channel) => !channel.archived && !channelState.pages.has(channel.id))
             .sort((a, b) => (b.lastMessage?.at ?? "").localeCompare(a.lastMessage?.at ?? ""))
-            .slice(0, 6);
+            .slice(0, warmLimits.channels);
           for (const channel of channelsToWarm) {
             if (!context.isCurrent() || !foregroundRef.current || serverId !== activeServerIdRef.current) return;
             const fetched = await channelStore.prefetch(serverId, channel.id).catch(() => false);
@@ -1663,7 +1665,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         }
         const agentsToWarm = agentIds
           .filter((agentId) => !conversationStore.has(agentId) && !conversationStore.isObserved(agentId))
-          .slice(0, 6);
+          .slice(0, warmLimits.agents);
         for (const agentId of agentsToWarm) {
           if (!context.isCurrent() || !foregroundRef.current || serverId !== activeServerIdRef.current) return;
           if (conversationStore.has(agentId) || conversationStore.isObserved(agentId)) continue;
