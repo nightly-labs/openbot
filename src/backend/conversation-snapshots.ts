@@ -110,7 +110,7 @@ export function messagesFromThreadItems(
                 : {}),
           resolution: isString(item.resolution) ? item.resolution : "",
           aspectRatio: imageGenerationAspectRatio(item) ?? "square",
-          ...(failure ? { error: failure } : failed ? { error: generationFailedText("image") } : {}),
+          ...(failure ? { error: failure } : item.status === "failed" ? { error: generationFailedText("image") } : {}),
         },
       });
     }
