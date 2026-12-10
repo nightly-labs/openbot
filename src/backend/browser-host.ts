@@ -666,6 +666,7 @@ export class BrowserHost {
   readonly #awakeTabGraceMs: number;
   readonly #idleTabFreezeMs: number;
   readonly #webPreferences: ReturnType<typeof browserWebPreferences>;
+  readonly #serviceWorkerPreload: string | undefined;
 
   constructor(
     window: BrowserWindow,
@@ -688,6 +689,7 @@ export class BrowserHost {
       computerName?: (memberId: string) => string | null;
       quitShortcut?: (input: Input) => boolean;
       pagePreload?: string;
+      serviceWorkerPreload?: string;
       tabSleep?: { sweepMs: number; awakeGraceMs: number; freezeMs?: number };
       siteMemories?: (agentId: string, hostname: string) => BrowserSiteMemory[];
       userBrowsing?: BrowserUserBrowsing;
@@ -724,6 +726,7 @@ export class BrowserHost {
     this.#userBrowsing = options.userBrowsing ?? null;
     this.#hideFromWindowSwitchers = options.hideFromWindowSwitchers ?? (() => {});
     this.#webPreferences = browserWebPreferences(options.pagePreload);
+    this.#serviceWorkerPreload = options.serviceWorkerPreload;
     this.#downloadsRoot = downloadsRoot;
     this.#downloadStallMs = options.downloadStallMs ?? DOWNLOAD_STALL_MS;
     this.#statePath = statePath;
@@ -4026,7 +4029,17 @@ export class BrowserHost {
     return view;
   }
 
+  #registerServiceWorkerPreload(target: Session): void {
+    const filePath = this.#serviceWorkerPreload;
+    if (filePath === undefined) return;
+    const registered = target
+      .getPreloadScripts()
+      .some((script) => script.type === "service-worker" && script.filePath === filePath);
+    if (!registered) target.registerPreloadScript({ type: "service-worker", filePath });
+  }
+
   #configureSession(target: Session, keepSessionCookies: boolean): void {
+    this.#registerServiceWorkerPreload(target);
     app.userAgentFallback = sessionBrowserUserAgent(app.userAgentFallback);
     target.setUserAgent(sessionBrowserUserAgent(target.getUserAgent()), preferredBrowserLanguageCodes());
     const hintRequests = new BrowserHintRequests();
