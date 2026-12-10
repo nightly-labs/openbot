@@ -16,22 +16,10 @@ const CHANNEL_HISTORY_PAGE_LIMIT = 100;
 const runIds = z.array(z.string().min(1).max(INPUT_LIMITS.identifier)).max(CHANNEL_HISTORY_SCOPE_RUN_LIMIT);
 
 export const channelHistoryScopeShape = {
-  after: z.iso
-    .datetime({ offset: true })
-    .describe(
-      "Only messages created at or after this time. ISO 8601 with Z or an offset, such as 2026-12-09T00:00:00Z.",
-    )
-    .optional(),
-  before: z.iso
-    .datetime({ offset: true })
-    .describe("Only messages created before this time. ISO 8601 with Z or an offset.")
-    .optional(),
-  taskIds: runIds
-    .describe("Only the runs of these taskIds or request message ids: each request with its subtasks and results.")
-    .optional(),
-  excludeTaskIds: runIds
-    .describe("Leave out the runs of these taskIds or request message ids: each request with its subtasks and results.")
-    .optional(),
+  after: z.iso.datetime({ offset: true }).optional(),
+  before: z.iso.datetime({ offset: true }).optional(),
+  taskIds: runIds.optional(),
+  excludeTaskIds: runIds.optional(),
 };
 
 export const channelHistoryScopeSchema = z.strictObject(channelHistoryScopeShape);

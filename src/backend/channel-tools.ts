@@ -31,7 +31,7 @@ export const CHANNEL_TOOL_DEFINITIONS: readonly { name: string; description: str
   {
     name: "channel_history",
     description:
-      "Read earlier shared channel messages, newest page first. after and before keep only the messages of a time window, taskIds keeps only some runs, and excludeTaskIds leaves runs out; OpenBot filters before any text reaches you. For the next page, give olderCursor as beforeSequence with the same filters. This never starts another agent.",
+      "Read earlier shared channel messages, newest first. after and before (ISO times) and taskIds and excludeTaskIds (runs) filter them. Give olderCursor as beforeSequence with the same filters for the next page. This never starts another agent.",
     shape: {
       beforeSequence: z.number().int().min(0).optional(),
       attachmentId: z.string().optional(),

@@ -323,9 +323,7 @@ export const sendToChannelToolSchema = z.strictObject({
   recipientAgentIds: z.array(z.string().min(1).max(INPUT_LIMITS.identifier)).max(INPUT_LIMITS.hostAgents).optional(),
   paths: z.array(z.string().min(1).max(INPUT_LIMITS.path)).max(INPUT_LIMITS.attachments).optional(),
   historyScope: channelHistoryScopeSchema
-    .describe(
-      "Limit the earlier channel messages that the members get with this request, and that they can read with channel_history in it, to a time window and to some runs. Messages of this request stay visible.",
-    )
+    .describe("Limit the earlier channel messages that members get to a time window and to runs.")
     .optional(),
 });
 
@@ -494,7 +492,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "send_to_channel",
     description:
-      "Post a request into a channel when the user gives it work. Members do not see this conversation: write the whole brief. paths attaches local files. recipientAgentIds names members; without it, the lead chooses. historyScope limits the earlier channel messages that the members get, such as a UTC day for an audit. Results come back here. In a channel task, use channel_assign or channel_transfer.",
+      "Post a request into a channel when the user gives it work. Members do not see this conversation: write the whole brief. paths attaches local files. recipientAgentIds names members; without it, the lead chooses. Results come back here. In a channel task, use channel_assign or channel_transfer.",
     shape: sendToChannelToolSchema.shape,
   },
   {
