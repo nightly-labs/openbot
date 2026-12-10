@@ -522,6 +522,8 @@ export const messages = {
     "Muse no pudo iniciar un servidor MCP y bloqueó MCP en esta sesión. OpenBot inició una nueva sesión de Muse con el historial del chat. Inténtalo de nuevo. Si el error continúa, desactiva Uso del equipo o el servidor MCP que falló para este agente.",
   "error.provider.claudeSessionMissing":
     "Claude Code no encontró la sesión guardada de este chat. OpenBot inició una nueva sesión de Claude Code con el historial del chat. Inténtalo de nuevo.",
+  "error.provider.claudeMcpHistoryRefused":
+    "El modelo no pudo leer una llamada a herramienta anterior de este chat. OpenBot inició una nueva sesión de Claude Code con el historial del chat. Inténtalo de nuevo. Si el error continúa, selecciona otro modelo.",
   "error.provider.opencodeSessionMissing":
     "OpenCode no encontró la sesión guardada de este chat. OpenBot inició una nueva sesión de OpenCode con el historial del chat. Inténtalo de nuevo.",
   "error.provider.sessionTurnLimit":

@@ -461,6 +461,8 @@ export const messages = {
     "Muse 無法啟動某個 MCP 伺服器，並在本次會話中停用了 MCP。OpenBot 已帶著聊天記錄開啟新的 Muse 會話，請重試。如果仍然報錯，請關閉 Computer Use，或對該助手關閉啟動失敗的 MCP 伺服器。",
   "error.provider.claudeSessionMissing":
     "Claude Code 找不到此聊天已儲存的會話。OpenBot 已帶著聊天記錄開啟新的 Claude Code 會話，請重試。",
+  "error.provider.claudeMcpHistoryRefused":
+    "模型無法讀取此聊天中較早的一次工具呼叫。OpenBot 已帶著聊天記錄開啟新的 Claude Code 會話，請重試。如果錯誤仍然出現，請選擇其他模型。",
   "error.provider.opencodeSessionMissing":
     "OpenCode 找不到此聊天已儲存的會話。OpenBot 已帶著聊天記錄開啟新的 OpenCode 會話，請重試。",
   "error.provider.sessionTurnLimit":
