@@ -1014,6 +1014,21 @@ window.
   gives the tab title and the dialog type and text (at most 500 characters). The tab stays attached
   until the dialog closes or the top frame navigates. The host redacts the failure text before the
   agent gets it. `scripts/browser-extension-dialog-e2e.ts` checks this in Chromium.
+  While a command runs, a bar at the bottom of the page shows the agent label and "Take over". A
+  trusted click on the page (not on the bar, and not the click that the agent sends) or "Take over"
+  gives the tab to the person. Only the top frame listens: a click inside an embedded frame does not
+  pause the agent, so the person uses "Take over" there. The bar hides while the agent clicks a point under it. The page does
+  not use `Runtime.enable`, which sites can detect: the worker keeps one `Runtime.evaluate` with
+  `awaitPromise` open in the isolated world, and the page answers it with `take` or `release`. While
+  the person controls the tab, it stays attached, and each command on it waits outside the worker
+  queue, at most until its deadline, without running. Commands on other tabs do not wait. An input
+  step that was about to run stops and waits in the same way. When the person clicks "I’m done", the
+  command answers that the person gave the tab back and that the agent must read the page again.
+  Until a `snapshot` or `screenshot` of that tab succeeds, each other command on it except `wait_for`
+  answers the same way and does not run: the agent planned it before it saw the changes of the person.
+  When no command waits on the tab for 2 minutes, the bar fades, and the executor detaches and ends
+  the control of the person. A navigation shows the bar again.
+  `scripts/browser-extension-take-control-e2e.ts` checks this in Chromium.
   After `open`, `navigate`, `click`, `press` and `type` with `submit`, the executor does not wait for
   the full `load` (images, ads) or a fixed time. It watches the tab with `Network.enable` (no bodies
   kept) only while the command runs, and answers when the page is calm: no document, XHR or fetch
@@ -1052,12 +1067,15 @@ window.
   only connects to.
 
 While an agent works in a tab, the executor draws an overlay in the page (`pageOverlay`): a glow
-around the page with "<agent> is using this tab", and a cursor that glides to each click or field
-(350 ms) with a ripple on the click. It is a shadow root on `<html>` with `pointer-events: none`, so
-snapshots (which read `document.body`) and clicks do not see it, and it is hidden while the agent takes
-a screenshot. Styles go through the CSSOM and motion through the Web Animations API, which a page's
-CSP and Trusted Types allow. It is removed when the debugger detaches, and fades out by itself 36 s
-after the last command, also when Chrome's Cancel bar detached the debugger first.
+around the page, a bar at the bottom with "<agent> is using this tab" and "Take over", and a cursor
+that glides to each click or field (350 ms) with a ripple on the click. It is a shadow root on
+`<html>`. Snapshots (which read `document.body`) do not see it, and it is hidden while the agent takes
+a screenshot. The host has `pointer-events: none`; only the bar catches clicks, and only a trusted
+click on its button counts. The bar hides while the agent clicks a point under it, and an x,y target
+skips the overlay. Styles go through the CSSOM and motion through the Web Animations API, which a
+page's CSP and Trusted Types allow. It is removed when the debugger detaches, and fades out by itself
+36 s after the last command (2 minutes while the person controls the tab), also when Chrome's Cancel
+bar detached the debugger first.
 
 The extension E2E (`scripts/browser-extension-e2e.ts`, step 6b) shares a local page and lets the agent
 click its button through the card.
