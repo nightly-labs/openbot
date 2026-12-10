@@ -5158,6 +5158,7 @@ const NO_ANSWER_CHECKED_PROVIDERS: ReadonlySet<AgentProviderId> = new Set([
   "codex",
   "claude",
   "pi",
+  "opencode",
   ...KEY_ONLY_PROVIDERS,
 ]);
 
