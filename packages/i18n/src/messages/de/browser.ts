@@ -152,6 +152,16 @@ export const messages = {
   "browser.dock.needsAnswer": "{name} braucht deine Antwort",
   "browser.dock.needsApproval": "{name} braucht deine Freigabe",
   "browser.dock.answerInChat": "Im Chat antworten",
+  "browser.dock.held.question": "Beantworte zuerst die Frage. Sende dann die Notizen.",
+  "browser.dock.held.uploading": "Warte, bis der Datei-Upload fertig ist. Sende dann erneut.",
+  "browser.dock.held.uploadFailed":
+    "Eine Datei wurde nicht hochgeladen. Gehe zurück zum Chat, um es erneut zu versuchen oder sie zu entfernen.",
+  "browser.dock.held.voice": "Beende die Spracheingabe. Sende dann erneut.",
+  "browser.dock.held.agent":
+    "{name} kann gerade keine Nachrichten annehmen. Gehe zurück zum Chat, um den Grund zu sehen.",
+  "browser.dock.held.key":
+    "Gehe zurück zum Chat und wähle, was mit dem Schlüssel geschehen soll. Dann werden die Notizen gesendet.",
+  "browser.dock.held.sending": "Warte, bis die letzte Nachricht gesendet ist. Sende dann erneut.",
   "browser.tab.newRight": "Neuer Tab rechts",
   "browser.tab.duplicate": "Duplizieren",
   "browser.tab.moveLeft": "Tab nach links",

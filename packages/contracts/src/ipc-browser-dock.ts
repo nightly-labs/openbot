@@ -30,6 +30,7 @@ export const BROWSER_DOCK_LIMITS = {
   blur: 64,
   replyBody: INPUT_LIMITS.messageText,
   label: 600,
+  error: 1_000,
 } as const;
 
 export const BROWSER_DOCK_OVERLAY_WIDTH = 688;
@@ -88,6 +89,7 @@ export interface BrowserDockPresentation {
   handoffPending: boolean;
   canHandoff: boolean;
   notes: BrowserDockNote[];
+  error: string | null;
 }
 
 export type BrowserDockAction =
@@ -150,7 +152,8 @@ export function isBrowserDockPresentation(value: unknown): value is BrowserDockP
     (value.island === null || isBrowserDockIsland(value.island)) &&
     isBoolean(value.handoffPending) &&
     isBoolean(value.canHandoff) &&
-    isList(value.notes, BROWSER_ELEMENT_NOTE_LIMITS.notes, isBrowserDockNote)
+    isList(value.notes, BROWSER_ELEMENT_NOTE_LIMITS.notes, isBrowserDockNote) &&
+    (value.error === null || (isBoundedString(value.error, BROWSER_DOCK_LIMITS.error) && value.error.length > 0))
   );
 }
 

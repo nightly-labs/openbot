@@ -155,6 +155,15 @@ export const messages = {
   "browser.dock.needsAnswer": "{name} wacht op je antwoord",
   "browser.dock.needsApproval": "{name} wacht op je goedkeuring",
   "browser.dock.answerInChat": "Antwoord in chat",
+  "browser.dock.held.question": "Beantwoord eerst de vraag. Stuur daarna de notities.",
+  "browser.dock.held.uploading": "Wacht tot het uploaden van het bestand klaar is. Stuur daarna opnieuw.",
+  "browser.dock.held.uploadFailed":
+    "Een bestand is niet geüpload. Ga terug naar de chat om het opnieuw te proberen of te verwijderen.",
+  "browser.dock.held.voice": "Stop de spraakinvoer. Stuur daarna opnieuw.",
+  "browser.dock.held.agent": "{name} kan nu geen berichten ontvangen. Ga terug naar de chat om te zien waarom.",
+  "browser.dock.held.key":
+    "Ga terug naar de chat en kies wat er met de sleutel moet gebeuren. Daarna worden de notities gestuurd.",
+  "browser.dock.held.sending": "Wacht tot het laatste bericht is verstuurd. Stuur daarna opnieuw.",
   "browser.tab.newRight": "Nieuw tabblad rechts",
   "browser.tab.duplicate": "Dupliceren",
   "browser.tab.moveLeft": "Tabblad naar links",

@@ -166,6 +166,7 @@ export function BrowserDockSurface() {
             onSelectAgent={(agentId) => perform({ type: "select-agent", agentId })}
             onOpenLink={(url) => perform({ type: "open-link", url })}
             notes={dock().notes}
+            error={dock().error}
             onOpenNote={(id) => perform({ type: "open-note", id })}
             onRemoveNote={(id) => perform({ type: "remove-note", id })}
           />
