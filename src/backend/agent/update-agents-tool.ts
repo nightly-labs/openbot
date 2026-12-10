@@ -70,10 +70,7 @@ export const handleUpdateAgentsTool = Effect.fn("UpdateAgentsTool.handle")(
       const accountOnly = AGENT_PROVIDERS.flatMap((id) =>
         (hooks.providerAccounts(id) ?? []).flatMap((account) => account.models ?? []),
       );
-      requestedToolModel(
-        runtimeRequest,
-        [...hooks.listModels(), ...accountOnly],
-        hooks.providerStatuses(),
+      requestedToolModel(runtimeRequest, [...hooks.listModels(), ...accountOnly], hooks.providerStatuses(), () =>
         hooks.customEndpoints(),
       );
     }
@@ -101,11 +98,7 @@ export const handleUpdateAgentsTool = Effect.fn("UpdateAgentsTool.handle")(
         const poolModel = model === undefined ? undefined : hooks.poolModel?.(ownProvider, model);
         const statuses = hooks.providerStatuses();
         const runtime = yield* toolStep(() =>
-          requestedRuntime(
-            target,
-            runtimeRequest,
-            poolModel ? [...models, poolModel] : models,
-            statuses,
+          requestedRuntime(target, runtimeRequest, poolModel ? [...models, poolModel] : models, statuses, () =>
             hooks.customEndpoints(),
           ),
         );
