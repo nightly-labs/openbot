@@ -590,6 +590,8 @@ export const messages = {
   "server.roles.agentList": "Agents: {names}",
   "server.roles.agentLevel": "Toegang van {role} tot {agent}",
   "server.roles.changeInEveryone": "Wijzigen in Iedereen",
+  "server.roles.roleHint":
+    "Een rol kan alleen meer toegang geven dan Iedereen. Wil je minder geven, verlaag de toegang dan in Iedereen. Dat geldt voor alle leden.",
   "server.roles.setAll": "Alles instellen",
   "server.roles.setAllLabel": "Alles instellen: toegang van {role} tot alle agents",
   "server.roles.loadFailed": "Kan de rollen van deze server niet laden.",
