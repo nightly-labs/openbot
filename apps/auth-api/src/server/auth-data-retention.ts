@@ -1,4 +1,5 @@
 import { Context, Effect, Layer, Schema } from "effect";
+import { mailBounceSuppressionCutoff, mailRecipientDayCutoff } from "./mail-guard";
 import { REMOTE_AUTH_EVENT_DELIVERED, REMOTE_AUTH_EVENT_RETENTION_MS } from "./remote-control-plane";
 import { SESSION_CHANGES_RETENTION_MS } from "./session-cache";
 
@@ -8,6 +9,7 @@ const RATE_LIMIT_PRUNE_CHUNK = 1_000;
 const RATE_LIMIT_PRUNE_CHUNKS_PER_RUN = 10;
 const AUTH_RETENTION_CHUNK = 500;
 const AUTH_RETENTION_CHUNKS_PER_OPERATION = 20;
+const MAIL_DELIVERY_EVENT_RETENTION_MS = 8 * 24 * 60 * 60_000;
 
 export interface AuthRetentionResult {
   challenges: number;
@@ -23,6 +25,7 @@ export interface AuthRetentionResult {
   extensionSignIn: number;
   sessionChanges: number;
   remoteAuthEvents: number;
+  mailGuard: number;
 }
 
 interface AuthRetentionOperation {
@@ -86,6 +89,14 @@ export function authRetentionOperations(now: number): AuthRetentionOperation[] {
       where: `next_attempt_at = ${REMOTE_AUTH_EVENT_DELIVERED} AND created_at <= ?`,
       parameters: [now - REMOTE_AUTH_EVENT_RETENTION_MS],
     },
+    expiredBefore("mailGuard", "mail_recipient_days", "day", mailRecipientDayCutoff(now)),
+    expiredBefore("mailGuard", "mail_delivery_events", "occurred_at", now - MAIL_DELIVERY_EVENT_RETENTION_MS),
+    {
+      name: "mailGuard",
+      table: "mail_suppressions",
+      where: "reason = 'bounce' AND updated_at <= ?",
+      parameters: [mailBounceSuppressionCutoff(now)],
+    },
   ];
 }
 
@@ -113,24 +124,63 @@ class AuthRetentionError extends Schema.TaggedError<AuthRetentionError>()("AuthR
   message: Schema.String,
 }) {}
 
+function directoryDeletes(database: D1Database, operation: AuthRetentionOperation): D1PreparedStatement[] {
+  const deleted = `SELECT token_hash FROM ${operation.table} WHERE rowid IN (${authRetentionSelect(operation)})`;
+  const statements = [
+    database
+      .prepare(`DELETE FROM session_token_directory WHERE token_hash IN (${deleted})`)
+      .bind(...operation.parameters, AUTH_RETENTION_CHUNK),
+  ];
+  if (operation.table === "auth_sessions") {
+    statements.push(
+      database
+        .prepare(
+          `DELETE FROM session_token_directory WHERE token_hash IN (
+             SELECT token_hash FROM watch_sessions WHERE auth_session_hash IN (${deleted})
+           )`,
+        )
+        .bind(...operation.parameters, AUTH_RETENTION_CHUNK),
+    );
+  }
+  return statements;
+}
+
+const pruneSessionChunk = Effect.fn("AuthRetention.pruneSessionChunk")(function* (
+  database: D1Database,
+  operation: AuthRetentionOperation,
+  sessionUsers: Set<string> | null,
+) {
+  const statements = directoryDeletes(database, operation);
+  const results = yield* Effect.tryPromise({
+    try: () =>
+      database.batch<{ user_id: string }>([
+        ...statements,
+        database
+          .prepare(`${authRetentionDelete(operation)} RETURNING user_id`)
+          .bind(...operation.parameters, AUTH_RETENTION_CHUNK),
+      ]),
+    catch: () => new AuthRetentionError({ message: "Account data retention failed." }),
+  });
+  const removed = results[statements.length];
+  if (sessionUsers && removed) for (const row of removed.results) sessionUsers.add(row.user_id);
+  return removed?.meta.changes ?? 0;
+});
+
 const pruneOperation = Effect.fn("AuthRetention.pruneOperation")(function* (
   operation: AuthRetentionOperation,
   sessionUsers: Set<string> | null,
 ) {
   const database = operation.billing ? yield* AuthRetentionBillingDatabase : yield* AuthRetentionDatabase;
-  const returnsUsers = sessionUsers !== null && SESSION_USER_TABLES.has(operation.table);
-  const statement = database.prepare(
-    returnsUsers ? `${authRetentionDelete(operation)} RETURNING user_id` : authRetentionDelete(operation),
-  );
+  const sessionRows = SESSION_USER_TABLES.has(operation.table);
+  const statement = database.prepare(authRetentionDelete(operation));
   let deleted = 0;
   for (let chunk = 0; chunk < AUTH_RETENTION_CHUNKS_PER_OPERATION; chunk += 1) {
-    const bound = statement.bind(...operation.parameters, AUTH_RETENTION_CHUNK);
-    const result = yield* Effect.tryPromise({
-      try: () => (returnsUsers ? bound.all<{ user_id: string }>() : bound.run<{ user_id: string }>()),
-      catch: () => new AuthRetentionError({ message: "Account data retention failed." }),
-    });
-    if (returnsUsers) for (const row of result.results) sessionUsers.add(row.user_id);
-    const changes = result.meta.changes ?? 0;
+    const changes = sessionRows
+      ? yield* pruneSessionChunk(database, operation, sessionUsers)
+      : ((yield* Effect.tryPromise({
+          try: () => statement.bind(...operation.parameters, AUTH_RETENTION_CHUNK).run(),
+          catch: () => new AuthRetentionError({ message: "Account data retention failed." }),
+        })).meta.changes ?? 0);
     deleted += changes;
     if (changes < AUTH_RETENTION_CHUNK) break;
   }
@@ -152,6 +202,7 @@ const prune = Effect.fn("AuthRetention.prune")(function* (now: number, sessionUs
     extensionSignIn: 0,
     sessionChanges: 0,
     remoteAuthEvents: 0,
+    mailGuard: 0,
   };
   const sessionUsers = sessionUsersPruned ? new Set<string>() : null;
   for (const operation of authRetentionOperations(now)) {

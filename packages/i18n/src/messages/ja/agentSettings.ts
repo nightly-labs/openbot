@@ -80,7 +80,7 @@ export const messages = {
   "agentSettings.backupModels.intro":
     "{name} が書き始める前に {model} が使用量の上限に達した場合、{name} はどのモデルを使うかを確認します。",
   "agentSettings.backupModels.introAutomatic":
-    "{model} が使用量の上限に達した場合、{name} は順番の中で最初に使えるモデルに切り替えます。{name} が書き始める前に {model} がプロバイダーのエラーで失敗した場合も切り替えます。",
+    "{model} が使用量または支出の上限に達した場合、{name} は順番の中で最初に使えるモデルに切り替えます。{name} が書き始める前に {model} がプロバイダーのエラーで失敗した場合も切り替えます。",
   "agentSettings.backupModels.ask": "切り替える前に確認",
   "agentSettings.backupModels.order": "順番",
   "agentSettings.backupModels.listLabel": "バックアップモデル（順番）",
@@ -254,6 +254,17 @@ export const messages = {
   "agentSettings.builtinMemory.title": "OpenBot のメモリー",
   "agentSettings.builtinMemory.description":
     "エージェントが自分のメモリーを保存して読み込みます。Mem0 などのメモリーアプリだけを使うにはオフにします。保存済みのメモリーは残ります。",
+  "agentSettings.memorySource.title": "メモリー",
+  "agentSettings.memorySource.openbot": "OpenBot",
+  "agentSettings.memorySource.off": "オフ",
+  "agentSettings.memorySource.account": "{name} アカウント",
+  "agentSettings.memorySource.signedIn": "サインイン済み",
+  "agentSettings.memorySource.signIn": "サインイン",
+  "agentSettings.memorySource.signingIn": "サインイン中",
+  "agentSettings.memorySource.signInTitle": "{agent} 用に {name} にサインイン",
+  "agentSettings.memorySource.signInDescription":
+    "{agent} は {name} アカウントにメモリーを保存し、そこから検索します。エージェントごとに個別にサインインします。OpenBot が保存したメモリーは残ります。",
+  "agentSettings.memorySource.readFailed": "メモリー設定を読み込めませんでした。",
   "agentSettings.browserProfile.label": "ブラウザープロファイル",
   "agentSettings.browserProfile.shared": "共有",
   "agentSettings.browserProfile.agent": "このエージェントのみ",

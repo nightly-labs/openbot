@@ -205,6 +205,18 @@ export function takeForcedStartFailure(environment: NodeJS.ProcessEnv, isPackage
   return value === "crash" || value === "hang" ? value : null;
 }
 
+export function takeSkippedDatabaseHostCheck(environment: NodeJS.ProcessEnv, isPackaged: boolean): boolean {
+  const value = environment.OPENBOT_E2E_SKIP_DATABASE_HOST_CHECK;
+  delete environment.OPENBOT_E2E_SKIP_DATABASE_HOST_CHECK;
+  return !isPackaged && value === "1";
+}
+
+export function takeForcedShutdownHang(environment: NodeJS.ProcessEnv, isPackaged: boolean): boolean {
+  const value = environment.OPENBOT_E2E_HANG_SHUTDOWN;
+  delete environment.OPENBOT_E2E_HANG_SHUTDOWN;
+  return !isPackaged && value === "1";
+}
+
 type ForcedRendererStop = "first-load" | "recovery";
 
 export function takeForcedRendererStop(environment: NodeJS.ProcessEnv, isPackaged: boolean): ForcedRendererStop | null {

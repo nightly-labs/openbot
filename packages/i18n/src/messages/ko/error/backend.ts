@@ -6,6 +6,8 @@ export const messages = {
   "error.backend.databaseIntegrity": "OpenBot 데이터베이스가 무결성 검사에 실패했어요.",
   "error.backend.creditsHoldAdminOnly": "이 서버의 소유자나 관리자만 에이전트가 크레딧을 사용하도록 허용할 수 있어요.",
   "error.backend.creditsHoldShort": "크레딧이 아직 충분하지 않아요.",
+  "error.backend.creditsHoldAgentsOff":
+    "이 서버의 에이전트는 크레딧을 사용할 수 없습니다. 서버의 소유자나 관리자에게 켜 달라고 요청하세요.",
   "error.backend.webhookRouteLimit": "호스트 하나에는 웹훅 루틴을 최대 {limit}개까지 둘 수 있어요.",
   "error.backend.webhookSettingsInvalid": "웹훅 설정을 확인한 후 다시 시도해 주세요.",
   "error.backend.webhookSenderSecretInvalid":
@@ -120,6 +122,8 @@ export const messages = {
     "이 요청이 라우팅 컨텍스트 한도를 넘었어요. 멤버를 선택하거나 더 짧은 요청을 보내세요.",
   "error.backend.channelTaskMemberRequired": "이 작업을 맡을 멤버를 선택하세요.",
   "error.backend.channelTaskStopped": "중지됨. 이 작업을 계속하거나 다시 배정하세요.",
+  "error.backend.channelSteerUnconfirmed":
+    "에이전트가 새 메시지를 받았는지 확인하지 않았습니다. 마지막 답변을 확인한 다음 이 작업을 계속하거나 다시 배정하세요.",
   "error.backend.channelRoutingUnreadable": "리더가 이 메시지를 배정하지 못했어요. 멤버에게 다시 배정하세요.",
   "error.backend.channelRoutingFailed": "라우팅에 실패했어요. 멤버를 선택하거나 다시 시도해 주세요.",
   "error.backend.channelLeadTimedOut": "채널 리더가 제시간에 답하지 않았어요. 멤버를 선택하거나 다시 시도해 주세요.",
@@ -160,6 +164,7 @@ export const messages = {
   "error.backend.memoryOperationFailed": "메모리 작업에 실패했어요. 다시 시도해 주세요.",
   "error.backend.memoryGone": "이 메모리는 더 이상 없어요.",
   "error.backend.routineGone": "이 루틴은 더 이상 없어요.",
+  "error.backend.routineCheckScriptInvalid": "확인 스크립트는 에이전트의 scripts 폴더에 있는 파일 이름이어야 해요.",
   "error.backend.routineRunGone": "이 루틴 실행은 더 이상 없어요.",
   "error.backend.routineRunFailedNoReason":
     "실행이 오류로 멈췄지만 이유가 전달되지 않았습니다. 실행을 열어 에이전트가 한 일을 확인하세요.",
@@ -292,6 +297,12 @@ export const messages = {
     "서버가 로그인한 계정을 거부했어요. 이 계정이 서비스를 사용할 수 있는지 확인하세요. 다른 계정을 사용하려면 로그아웃한 다음 다시 로그인하세요.",
   "error.backend.mcpSignInClientRefused":
     "로그인을 완료할 때 로그인 서버가 OpenBot을 받아들이지 않았어요. 다시 로그인하세요. OpenBot이 서버에 다시 등록해요.",
+  "error.backend.googleSignInNeedsAccount":
+    "먼저 OpenBot 계정에 로그인하세요. Google 로그인을 완료하려면 이 계정이 필요해요.",
+  "error.backend.googleSignInUnavailable": "OpenBot이 Google 로그인을 완료하지 못했어요. 나중에 다시 시도하세요.",
+  "error.backend.googleMcpDailyLimit":
+    "{service}이(가) 이 Google 계정의 오늘 OpenBot 한도에 도달했어요. 내일 다시 사용할 수 있어요.",
+  "error.backend.googleMcpLimited": "Google이 {service} 사용을 잠시 제한했어요. 나중에 다시 시도하세요.",
   "error.backend.mcpSignInAppRefused":
     "로그인 서버가 이 서버의 로그인 앱을 받아들이지 않았어요. 로그인 앱의 클라이언트 ID와 클라이언트 시크릿을 확인한 후 다시 로그인하세요.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -333,6 +344,8 @@ export const messages = {
     "OpenBot을 실행하는 컴퓨터에 MCP 서버 {name}의 프로그램이 설치되어 있지 않아서 OpenBot이 시작할 수 없었어요. 그 컴퓨터에 {name}을(를) 제공하는 앱을 설치하거나, 마켓플레이스, 앱에서 {name}을(를) 끄세요.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider}은(는) MCP 서버 {name}을(를) 사용할 수 없어요. 도구 {tool}의 입력 형식을 {provider}이(가) 지원하지 않기 때문이에요. {provider} 에이전트는 {name} 없이 작동해요. 다른 제공자의 에이전트는 계속 사용할 수 있어요.",
+  "error.backend.mcpServerToolCheckPending":
+    "{name}이(가) 도구 목록을 제때 보내지 않아서 {provider} 에이전트는 이 채팅에서 MCP 서버 {name}을(를) 사용하지 않아요. OpenBot이 도구를 확인한 뒤의 채팅에서는 {name}을(를) 사용할 수 있어요.",
   "error.backend.mcpServerStartAbandoned":
     "서버가 시작되기 전에 {provider}가 기다리기를 멈췄어요. 그래서 {provider} 에이전트는 이 서버의 도구를 받지 못해요.",
   "error.backend.mcpServerStoppedDuringCall": "MCP 서버가 이 호출에 응답하기 전에 멈췄어요.",
@@ -467,6 +480,14 @@ export const messages = {
     "사이트 또는 이 브라우저 프로필의 프록시가 응답 없이 연결을 닫아 페이지를 열지 못했어요. 어떤 사이트도 열리지 않으면 프로필의 프록시를 확인하세요.",
   "error.backend.browserProxyComputerUnreachable":
     "이 프로필이 사용하는 컴퓨터가 응답하지 않아 페이지를 열지 못했어요.",
+  "error.backend.browserProxyMemberComputerOffline":
+    "{name}의 컴퓨터가 오프라인이라 페이지를 열지 못했어요. 그 컴퓨터에서 OpenBot을 여세요. 소유자나 관리자는 이 브라우저 프로필의 프록시를 '자동'으로 바꿀 수도 있어요.",
+  "error.backend.browserProxyComputerOffline":
+    "이 프로필이 사용하는 컴퓨터가 오프라인이라 페이지를 열지 못했어요. 그 컴퓨터에서 OpenBot을 여세요. 소유자나 관리자는 이 브라우저 프로필의 프록시를 '자동'으로 바꿀 수도 있어요.",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "이 프로필이 사용하는 컴퓨터가 이 사이트를 찾지 못해 페이지를 열지 못했어요. 주소를 확인하세요. 어떤 사이트도 열리지 않으면 그 컴퓨터의 인터넷 연결을 확인하세요.",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "이 사이트가 이 프로필이 사용하는 컴퓨터에 응답하지 않아 페이지를 열지 못했어요. 나중에 다시 시도하세요. 어떤 사이트도 열리지 않으면 그 컴퓨터의 인터넷 연결을 확인하세요.",
   "error.backend.browserProxyComputerLocalAddress":
     "이 프로필이 사용하는 컴퓨터는 공개 사이트만 열어요. 로컬 네트워크의 주소는 열지 않아 페이지를 열지 못했어요.",
   "error.backend.browserCertificateUntrusted": "이 사이트의 보안 인증서를 신뢰할 수 없어 페이지를 열지 못했어요.",
@@ -532,4 +553,15 @@ export const messages = {
   "error.backend.taskRemoteUnsupported": "작업은 이 컴퓨터의 에이전트에서만 사용할 수 있어요.",
   "error.backend.taskMessageFailed": "OpenBot이 작업에 메시지를 보낼 수 없었어요. 나중에 다시 시도하세요.",
   "error.backend.taskStartFailed": "OpenBot이 작업을 시작할 수 없었어요. 대신 이 턴에서 작업을 처리하세요.",
+  "error.backend.uiBlockActionRunning": "OpenBot이 아직 처리 중입니다. 끝날 때까지 기다리세요.",
+  "error.backend.gmailDraftChanged":
+    "OpenBot이 표시한 후 초안이 바뀌어 보내지 않았습니다. 에이전트에게 다시 표시해 달라고 요청하세요.",
+  "error.backend.gmailSendFailed": "Gmail이 초안을 보내지 않았습니다: {reason}",
+  "error.backend.memorySourceSignedOut":
+    "이 에이전트는 {name}에 로그인되어 있지 않습니다. 사용자에게 설정에서 다시 로그인해 달라고 요청하세요.",
+  "error.backend.webhookDomainInvalid": "도메인 이름을 입력하세요. 예: hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot이 https://{domain}에 연결하지 못했습니다. DNS 레코드와 TLS 인증서를 확인한 후 다시 시도하세요.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain}이(가) 웹훅 요청을 변경하지 않고 hooks.openbot.run으로 보내지 않습니다. 프록시를 확인한 후 다시 시도하세요.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -92,6 +92,35 @@
   white-space: nowrap;
 }
 
+.ui-file-name {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: pre;
+}
+
+.ui-file-name::before {
+  content: attr(data-shown);
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@supports (content: "" / "") {
+  .ui-file-name::before {
+    content: attr(data-shown) / "";
+  }
+}
+
+.ui-file-name-full {
+  display: block;
+  block-size: 1px;
+  margin-block-start: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 :where(.ui-button) {
   min-width: 0;
   display: inline-flex;

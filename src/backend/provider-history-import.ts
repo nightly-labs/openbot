@@ -71,6 +71,7 @@ export interface ProviderHistoryImportInput {
   retired?: boolean;
   findDelivery(deliveryId: string): DeliveryContext | null;
   findMessageDelivery(messageId: string): DeliveryContext | null;
+  redactModelText(text: string): string;
   quietRoutineDelivery(deliveryId: string): boolean;
   quietTeammateThread?: boolean;
   continuesQuietRun?(delivery: DeliveryContext["delivery"]): boolean;
@@ -302,7 +303,9 @@ function importCompletedTurn(
           input.findMessageDelivery,
         ),
       };
-      const pageMessages = (keep === null ? partial.messages : partial.messages.flatMap(keep)).map(toLiveTurn);
+      const pageMessages = (keep === null ? partial.messages : partial.messages.flatMap(keep)).map((message) =>
+        maskedReply(toLiveTurn(message), input.redactModelText),
+      );
       const reconciled =
         input.provider === "claude"
           ? mergeProviderHistoryMessages(
@@ -335,6 +338,10 @@ function importCompletedTurn(
     }
     return importedCount;
   });
+}
+
+function maskedReply(message: ConversationMessage, redact: (text: string) => string): ConversationMessage {
+  return message.author === "assistant" && message.text ? { ...message, text: redact(message.text) } : message;
 }
 
 type RoutineTurnAnswers = "none" | "answered" | "image" | "quiet" | "replied";

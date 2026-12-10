@@ -24,6 +24,7 @@ import { createSteadyImageUrl } from "./steady-image-url";
 
 const TILE_WIDTH = 420;
 const FITTED_TILE_MIN = 88;
+const COPY_MAX_STRETCH = 1.1;
 
 export type ImageGenerationStatus = MediaGenerationStatus;
 export interface ImageGenerationProps {
@@ -64,7 +65,7 @@ export function ImageGeneration(props: ImageGenerationProps) {
     const known = props.attachment ? knownImageSize(props.attachment) : null;
     const tile = known ? fitTile(known) : null;
     const edge = tile ? Math.max(tile.width, tile.height) : TILE_WIDTH;
-    return edge * (globalThis.devicePixelRatio || 1) <= ATTACHMENT_PREVIEW_EDGE;
+    return edge * (globalThis.devicePixelRatio || 1) <= ATTACHMENT_PREVIEW_EDGE * COPY_MAX_STRETCH;
   };
   const copy = () =>
     props.presentation === "attachment" && !copyFailed() && copyIsSharp() ? props.copyUrl : undefined;
@@ -147,10 +148,18 @@ export function ImageGeneration(props: ImageGenerationProps) {
     if (props.attachment) props.onPreview?.(props.attachment, event.currentTarget);
   };
   const showsMeta = () => !pending() && (!hasImage() || !isAttachment());
+  const windowFittedSize = () => {
+    if (isAttachment() || props.status !== "completed" || hasFailure()) return null;
+    return frameSize();
+  };
   const stageStyle = () => {
-    const tile = fittedTile();
     const ratio = `--image-generation-ratio: ${stageRatio()}`;
-    return tile ? `${ratio}; --image-generation-width: ${tile.width}px` : ratio;
+    const tile = fittedTile();
+    if (tile) return `${ratio}; --image-generation-width: ${tile.width}px`;
+    const generated = windowFittedSize();
+    if (!generated) return ratio;
+    const width = fitTile(generated).width;
+    return `${ratio}; --image-generation-width: ${width}px; --image-generation-shape: ${generated.width / generated.height}`;
   };
 
   return (
@@ -161,6 +170,7 @@ export function ImageGeneration(props: ImageGenerationProps) {
           "image-generation-ready": hasImage(),
           "image-generation-failed": hasFailure(),
           "image-generation-fitted": fittedTile() !== null,
+          "image-generation-window-fitted": windowFittedSize() !== null,
         },
       ]}
       data-status={props.status}

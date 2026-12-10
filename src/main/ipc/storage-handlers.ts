@@ -172,6 +172,7 @@ export function storageIpcHandlers({
         return openAttachmentForServer({ mailbox, remoteServers, getMainWindow, translate }, scoped.serverId, {
           attachmentId: parsed.fileId,
           action: parsed.action,
+          ...(parsed.size === undefined ? {} : { size: parsed.size }),
         });
       }),
       getLibraryFolders: scopedQueryHandler({

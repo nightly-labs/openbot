@@ -20,6 +20,7 @@ import {
   decodeCreditsAskMuted,
   decodeSaveAgentProfileResult,
   decodeSaveSkillSuggestionResult,
+  decodeServerRecap,
   hostAnalyticsQuery,
   isAgentModelOption,
   LOCAL_SERVER_ID,
@@ -40,6 +41,7 @@ import {
   parseRespondToMediaApprovalInput,
   parseSaveAgentProfile,
   parseSaveSkillSuggestion,
+  parseServerRecapRequest,
   parseSetAgentHiddenInput,
   parseSetAgentNotificationLevelInput,
   parseSetAgentSessionSetting,
@@ -48,6 +50,7 @@ import {
   parseSetSidebarPinsInput,
   remoteBrowserSecretResponse,
   type SetSidebarPinsInput,
+  SIGNED_OUT_CHANNEL_MEMBER_ID,
   type SidebarLayoutAction,
   type SidebarLayoutSnapshot,
   withFastServiceTiers,
@@ -127,6 +130,7 @@ import {
   withAgentThreadRequests,
 } from "@openbot/contracts/team-protocol/agent-thread-requests-v1";
 import { AGENT_THREADS_CAPABILITY, AGENT_THREADS_ROUTES } from "@openbot/contracts/team-protocol/agent-threads-v1";
+import { AGENT_TURN_RETRY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-turn-retry-v1";
 import {
   AGENT_USAGE_LIMIT_CAPABILITY,
   AGENT_USAGE_LIMIT_ROUTES,
@@ -163,6 +167,10 @@ import {
   CONVERSATION_UNREAD_FROM_CAPABILITY,
   CONVERSATION_UNREAD_FROM_ROUTE,
 } from "@openbot/contracts/team-protocol/conversation-unread-from-v1";
+import {
+  CREDITS_HOLD_OWN_CAPABILITY,
+  CREDITS_HOLD_OWN_ROUTES,
+} from "@openbot/contracts/team-protocol/credits-hold-own-v1";
 import {
   decodeFeedbackWithdrawResult,
   FEEDBACK_WITHDRAW_CAPABILITY,
@@ -204,6 +212,7 @@ import {
   PROVIDER_ACCOUNTS_CAPABILITY,
   PROVIDER_ACCOUNTS_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-accounts-v1";
+import { SERVER_RECAP_CAPABILITY, SERVER_RECAP_ROUTES } from "@openbot/contracts/team-protocol/server-recap-v1";
 import {
   decodeSideQuestionResponse,
   SIDE_QUESTION_CAPABILITY,
@@ -214,7 +223,11 @@ import {
   SIDEBAR_FOLDERS_CAPABILITY,
   SIDEBAR_FOLDERS_ROUTES,
 } from "@openbot/contracts/team-protocol/sidebar-folders-v1";
-import { SIDEBAR_PINS_CAPABILITY, SIDEBAR_PINS_ROUTES } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
+import {
+  SIDEBAR_FOLDER_PINS_CAPABILITY,
+  SIDEBAR_PINS_CAPABILITY,
+  SIDEBAR_PINS_ROUTES,
+} from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import { SKILL_LEARNING_CAPABILITY, SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import { USAGE_CREDITS_CAPABILITY, USAGE_CREDITS_ROUTES } from "@openbot/contracts/team-protocol/usage-credits-v1";
 import { WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/workspace-only-process-limit-v1";
@@ -301,6 +314,7 @@ import {
   parseReadPendingApprovalInput,
   parseRenameAgentTask,
   parseReorderQueue,
+  parseRetryTurn,
   parseRunQueuedMessageAsTask,
   parseSearchConversationFiles,
   parseSearchConversationMessages,
@@ -378,6 +392,7 @@ export interface AgentIpcDependencies {
   modelVisibility: Pick<ModelVisibility, "picker">;
   closeChatNotifications: (serverId: string, chat: NotificationChat) => void;
   creditAsks: Pick<CreditAsksControl, "setMuted" | "mutedFor">;
+  recapTimeZone: () => string;
 }
 
 export function agentIpcHandlers({
@@ -394,6 +409,7 @@ export function agentIpcHandlers({
   modelVisibility,
   closeChatNotifications,
   creditAsks,
+  recapTimeZone,
 }: AgentIpcDependencies): Pick<IpcGroupHandlers, "agent"> {
   const remoteTaskRequest = <T>(serverId: string, path: string, decoder: ResponseDecoder<T>, body: RemoteTaskBody) => {
     if (!remoteServers.supportsCapability(serverId, AGENT_TASKS_CAPABILITY)) taskRemoteUnsupported();
@@ -406,7 +422,14 @@ export function agentIpcHandlers({
   const saveRemoteSidebarPins = (serverId: string, path: string, body: SetSidebarPinsInput) => {
     if (!remoteServers.supportsCapability(serverId, SIDEBAR_PINS_CAPABILITY))
       throw new Error(sourceText("error.team.sidebarPinsUnsupported"));
-    return runCauseEffect(remoteServers.request(serverId, path, decodeSidebarPinsFromHost, { method: "POST", body }));
+    const { folderItems, ...rest } = body;
+    const sent =
+      folderItems !== undefined && remoteServers.supportsCapability(serverId, SIDEBAR_FOLDER_PINS_CAPABILITY)
+        ? body
+        : rest;
+    return runCauseEffect(
+      remoteServers.request(serverId, path, decodeSidebarPinsFromHost, { method: "POST", body: sent }),
+    );
   };
   const remoteCompact = async (serverId: string, path: string, body: AgentTaskInput | { agentId: string }) => {
     if (!remoteServers.supportsCapability(serverId, CONTEXT_COMPACT_CAPABILITY))
@@ -502,6 +525,24 @@ export function agentIpcHandlers({
                 remoteServers.request(serverId, `${TEAM_API_ROUTES.analytics}?${hostAnalyticsQuery(input)}`, (value) =>
                   assertHostAnalyticsScope(decodeHostAnalyticsFromHost(value), input),
                 ),
+              )
+            : null,
+      }),
+      getServerRecap: scopedHandler(parseServerRecapRequest, {
+        local: () =>
+          runCauseEffect(
+            service.getServerRecap(recapTimeZone(), {
+              memberIds: [...new Set([host.channelActor().id, SIGNED_OUT_CHANNEL_MEMBER_ID])],
+              unsigned: true,
+            }),
+          ),
+        remote: (input, serverId) =>
+          remoteServers.supportsCapability(serverId, SERVER_RECAP_CAPABILITY)
+            ? runCauseEffect(
+                remoteServers.request(serverId, SERVER_RECAP_ROUTES.recap, decodeServerRecap, {
+                  method: "POST",
+                  body: { year: input.year },
+                }),
               )
             : null,
       }),
@@ -880,11 +921,13 @@ export function agentIpcHandlers({
         },
       }),
       setSidebarPins: scopedHandler(parseSetSidebarPinsInput, {
-        local: ({ items }) => runCauseEffect(sidebarPins.set(OWNER_PIN_KEY, items)),
+        local: ({ items, folderItems }) =>
+          runCauseEffect(sidebarPins.set(OWNER_PIN_KEY, items, new Set(), folderItems)),
         remote: (input, serverId) => saveRemoteSidebarPins(serverId, SIDEBAR_PINS_ROUTES.set, input),
       }),
       seedSidebarPins: scopedHandler(parseSetSidebarPinsInput, {
-        local: ({ items }) => runCauseEffect(sidebarPins.seed(OWNER_PIN_KEY, items)),
+        local: ({ items, folderItems }) =>
+          runCauseEffect(sidebarPins.seed(OWNER_PIN_KEY, items, new Set(), folderItems)),
         remote: (input, serverId) => saveRemoteSidebarPins(serverId, SIDEBAR_PINS_ROUTES.seed, input),
       }),
       generateProfile: scopedHandler(parseGenerateAgentProfile, {
@@ -1193,12 +1236,14 @@ export function agentIpcHandlers({
       }),
       searchConversationMessages: scopedHandler(parseSearchConversationMessages, {
         local: (parsed) =>
-          host.searchAgentConversationMessages(
-            parsed.query,
-            parsed.agentId,
-            parsed.cursor,
-            parsed.limit,
-            parsed.includeSideThreads,
+          runCauseEffect(
+            host.searchAgentConversationMessages(
+              parsed.query,
+              parsed.agentId,
+              parsed.cursor,
+              parsed.limit,
+              parsed.includeSideThreads,
+            ),
           ),
         remote: (parsed, serverId) =>
           runCauseEffect(
@@ -1694,6 +1739,26 @@ export function agentIpcHandlers({
             }),
           ),
       }),
+      retryTurn: scopedHandler(parseRetryTurn, {
+        local: (parsed) => runCauseEffect(service.retryTurn(parsed)),
+        remote: (parsed, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, AGENT_TURN_RETRY_CAPABILITY))
+            throw new Error(sourceText("error.team.turnRetryUnsupported"));
+          return runCauseEffect(
+            remoteServers.request(
+              serverId,
+              parsed.model
+                ? TEAM_API_ROUTES.agent.retryTurnOnModel(parsed.agentId)
+                : TEAM_API_ROUTES.agent.retryTurn(parsed.agentId),
+              decodeVoid,
+              {
+                method: "POST",
+                body: parsed.model ? { turnId: parsed.turnId, model: parsed.model } : { turnId: parsed.turnId },
+              },
+            ),
+          );
+        },
+      }),
       clearContext: scopedHandler(parseAgentId, {
         local: (agentId) => runCauseEffect(service.clearAgentContext(agentId)),
         remote: async (agentId, serverId) => {
@@ -1767,7 +1832,7 @@ export function agentIpcHandlers({
       readMediaApproval: scopedHandler(parseReadMediaApprovalInput, {
         local: ({ agentId, requestId }) => ({
           media: service.pendingMediaApproval(agentId, requestId) ?? null,
-          hold: service.pendingCreditsHold(agentId, requestId, true) ?? null,
+          hold: service.pendingCreditsHold(agentId, requestId, true, true) ?? null,
         }),
         remote: (parsed, serverId) => {
           if (!remoteServers.supportsCapability(serverId, MEDIA_APPROVAL_CHOICE_CAPABILITY))
@@ -1795,14 +1860,22 @@ export function agentIpcHandlers({
       }),
       respondToCreditsHold: scopedHandler(parseRespondToCreditsHoldInput, {
         local: (parsed) => runCauseEffect(service.respondToCreditsHold(parsed)),
-        remote: (parsed, serverId) => {
-          if (!remoteServers.supportsCapability(serverId, MEDIA_APPROVAL_CHOICE_CAPABILITY))
+        remote: ({ action, ...read }, serverId) => {
+          const own = action === "own";
+          if (
+            !remoteServers.supportsCapability(
+              serverId,
+              own ? CREDITS_HOLD_OWN_CAPABILITY : MEDIA_APPROVAL_CHOICE_CAPABILITY,
+            )
+          )
             throw new Error(sourceText("error.team.mediaApprovalChoiceUnsupported"));
           return runCauseEffect(
-            remoteServers.request(serverId, MEDIA_APPROVAL_CHOICE_ROUTES.hold, decodeCreditsHoldResponse, {
-              method: "POST",
-              body: { ...parsed },
-            }),
+            remoteServers.request(
+              serverId,
+              own ? CREDITS_HOLD_OWN_ROUTES.use : MEDIA_APPROVAL_CHOICE_ROUTES.hold,
+              decodeCreditsHoldResponse,
+              { method: "POST", body: own ? read : { ...read, action } },
+            ),
           );
         },
       }),

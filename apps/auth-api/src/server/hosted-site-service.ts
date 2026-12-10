@@ -69,6 +69,16 @@ export const SUPERSEDE_ACTIVE_DEPLOYMENTS_SQL = `UPDATE site_deployments SET sta
              )`;
 const CLEANUP_RUNTIME_BUDGET_MS = 20_000;
 
+interface UploadTargetRow extends DeploymentRow {
+  uploaded_size: number | null;
+  uploaded_mime_type: string | null;
+}
+
+interface UploadTarget {
+  deployment: DeploymentRow;
+  uploaded: { size: number; mime_type: string } | null;
+}
+
 export class HostedSiteService {
   constructor(
     private readonly database: D1Database,
@@ -76,6 +86,8 @@ export class HostedSiteService {
     private readonly now: () => number = Date.now,
     private readonly reportHashSecret?: string,
     private readonly localSiteOrigin?: string,
+    private readonly batchUploadReads = false,
+    private readonly main: D1Database | null = null,
   ) {}
 
   readonly list = Effect.fn("HostedSites.list")(
@@ -98,7 +110,7 @@ export class HostedSiteService {
           .bind(...binds)
           .all<SiteRow & { file_count: number; total_bytes: number }>(),
       );
-      const bucket = yield* resolveHostedSiteBucket(database, scope.userId, serverId, now);
+      const bucket = yield* resolveHostedSiteBucket(database, scope.userId, serverId, now, this.main);
       const { limit, used, reason } = yield* hostedSiteSlots(database, scope.userId, bucket, now);
       const sites = rows.results.map((row) => mapSite(row, this.localSiteOrigin));
       return reason === null ? { sites, limit, used } : { sites, limit, used, limitReason: reason };
@@ -166,7 +178,7 @@ export class HostedSiteService {
                 SELECT 1 FROM hosted_sites
                 WHERE id = ? AND user_id = ? AND status = 'active' AND expires_at > ?
                   AND current_deployment_id IS ?
-              )`,
+              ) RETURNING 1 AS changed`,
               )
               .bind(
                 deploymentId,
@@ -192,7 +204,7 @@ export class HostedSiteService {
                 now,
                 site.current_deployment_id,
               )
-              .run(),
+              .all(),
           );
         }).pipe(Effect.result);
         if (Result.isFailure(operation1)) {
@@ -200,7 +212,7 @@ export class HostedSiteService {
           return yield* this.recoverConcurrentUploadEffect(userId, idempotencyKey, requestHash, error);
         }
         const insert = operation1.success;
-        if (insert.meta.changes !== 1) {
+        if (insert.results.length !== 1) {
           const currentSite = yield* this.requireOwnedSiteEffect(userId, site.id, true);
           if (currentSite.status !== "active") return yield* inactiveSiteError(currentSite.status);
           if (!currentSite.expires_at || currentSite.expires_at <= now) return yield* inactiveSiteError("expired");
@@ -217,7 +229,7 @@ export class HostedSiteService {
       }
 
       yield* this.enforceCreationRateEffect(userId, now);
-      const bucket = yield* resolveHostedSiteBucket(database, userId, serverId, now);
+      const bucket = yield* resolveHostedSiteBucket(database, userId, serverId, now, this.main);
       if (!(yield* this.bucketHasRoomEffect(userId, bucket, null, now))) {
         yield* this.abandonIdleNewSiteUploadsEffect(userId, bucket, now);
       }
@@ -236,7 +248,7 @@ export class HostedSiteService {
              AND (SELECT COUNT(*) FROM site_deployments
                   WHERE user_id = ? AND status = 'uploading' AND upload_expires_at > ?) < ?
              AND (SELECT COUNT(*) FROM site_creation_events WHERE user_id = ? AND created_at > ?) < ?
-             AND (SELECT COUNT(*) FROM site_creation_events WHERE user_id = ? AND created_at > ?) < ?`,
+             AND (SELECT COUNT(*) FROM site_creation_events WHERE user_id = ? AND created_at > ?) < ? RETURNING 1 AS changed`,
           )
           .bind(
             siteId,
@@ -269,7 +281,7 @@ export class HostedSiteService {
           ) SELECT ?, ?, ?, 'uploading', NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
             WHERE EXISTS (SELECT 1 FROM hosted_sites WHERE id = ? AND user_id = ?)
               AND (SELECT COUNT(*) FROM site_deployments
-                   WHERE user_id = ? AND status = 'uploading' AND upload_expires_at > ?) < ?`,
+                   WHERE user_id = ? AND status = 'uploading' AND upload_expires_at > ?) < ? RETURNING 1 AS changed`,
           )
           .bind(
             deploymentId,
@@ -295,13 +307,13 @@ export class HostedSiteService {
         database
           .prepare(
             `INSERT INTO site_hostname_reservations(hostname, created_at)
-           SELECT hostname, ? FROM hosted_sites WHERE id = ? AND user_id = ?`,
+           SELECT hostname, ? FROM hosted_sites WHERE id = ? AND user_id = ? RETURNING 1 AS changed`,
           )
           .bind(now, siteId, userId),
         database
           .prepare(
             `INSERT INTO site_creation_events(id, user_id, created_at)
-           SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM hosted_sites WHERE id = ? AND user_id = ?)`,
+           SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM hosted_sites WHERE id = ? AND user_id = ?) RETURNING 1 AS changed`,
           )
           .bind(siteId, userId, now, siteId, userId),
       ];
@@ -315,10 +327,10 @@ export class HostedSiteService {
       const results = operation2.success;
       const [siteInsert, deploymentInsert, hostnameReservation, creationEvent] = results;
       if (
-        (yield* siteDecode(() => batchResult(siteInsert))).meta.changes !== 1 ||
-        (yield* siteDecode(() => batchResult(deploymentInsert))).meta.changes !== 1 ||
-        (yield* siteDecode(() => batchResult(hostnameReservation))).meta.changes !== 1 ||
-        (yield* siteDecode(() => batchResult(creationEvent))).meta.changes !== 1
+        (yield* siteDecode(() => batchResult(siteInsert))).results.length !== 1 ||
+        (yield* siteDecode(() => batchResult(deploymentInsert))).results.length !== 1 ||
+        (yield* siteDecode(() => batchResult(hostnameReservation))).results.length !== 1 ||
+        (yield* siteDecode(() => batchResult(creationEvent))).results.length !== 1
       ) {
         const currentUploads = yield* siteCall(() =>
           database
@@ -348,7 +360,8 @@ export class HostedSiteService {
     function* (userId: string, uploadId: string, path: string, request: Request) {
       const { database, bucket } = yield* HostedSiteStorage;
 
-      const deployment = yield* this.requireDeploymentEffect(userId, uploadId);
+      const target = this.batchUploadReads ? yield* this.uploadTargetEffect(userId, uploadId, path) : null;
+      const deployment = target?.deployment ?? (yield* this.requireDeploymentEffect(userId, uploadId));
       if (deployment.status !== "uploading" || deployment.upload_expires_at <= this.now()) {
         return yield* new HostedSiteInputError(409, "upload_expired", "This upload session has expired.");
       }
@@ -369,12 +382,14 @@ export class HostedSiteService {
       const uploadBody = request.body;
       if (!uploadBody) return yield* new HostedSiteInputError(400, "missing_file", "The file body is missing.");
       const key = assetKey(deployment.site_id, deployment.id, file.path);
-      const uploaded = yield* siteCall(() =>
-        database
-          .prepare("SELECT size, mime_type FROM site_upload_files WHERE deployment_id = ? AND path = ?")
-          .bind(deployment.id, file.path)
-          .first<{ size: number; mime_type: string }>(),
-      );
+      const uploaded = target
+        ? target.uploaded
+        : yield* siteCall(() =>
+            database
+              .prepare("SELECT size, mime_type FROM site_upload_files WHERE deployment_id = ? AND path = ?")
+              .bind(deployment.id, file.path)
+              .first<{ size: number; mime_type: string }>(),
+          );
       if (uploaded?.size === file.size && uploaded.mime_type === file.mimeType) {
         const stored = yield* siteCall(() => bucket.head(key));
         if (stored?.size === file.size && stored.httpMetadata?.contentType === file.mimeType) return;
@@ -415,7 +430,7 @@ export class HostedSiteService {
              SELECT COALESCE(SUM(candidate.total_bytes), 0) * ?
              FROM site_deployments candidate
              WHERE candidate.user_id = ? AND candidate.status = 'uploading' AND candidate.upload_expires_at > ?
-           )`,
+           ) RETURNING 1 AS changed`,
           )
           .bind(
             claimLeaseStart,
@@ -443,9 +458,9 @@ export class HostedSiteService {
             userId,
             claimTime,
           )
-          .run(),
+          .all(),
       );
-      if (uploadClaim.meta.changes !== 1) {
+      if (uploadClaim.results.length !== 1) {
         const current = yield* this.requireDeploymentEffect(userId, deployment.id);
         if (current.status !== "uploading" || current.upload_expires_at <= this.now()) {
           return yield* new HostedSiteInputError(409, "upload_expired", "This upload session has expired.");
@@ -468,6 +483,7 @@ export class HostedSiteService {
           yield* siteCall(() => bucket.delete(key));
           return yield* new HostedSiteInputError(400, "size_mismatch", "The uploaded file size is invalid.");
         }
+        if (this.batchUploadReads && (yield* this.recordUploadedFileEffect(userId, deployment.id, file))) return;
         const storedDeployment = yield* this.requireDeploymentEffect(userId, deployment.id);
         if (storedDeployment.status !== "uploading" || storedDeployment.upload_expires_at <= this.now()) {
           if (storedDeployment.status !== "activating" && storedDeployment.status !== "active") {
@@ -739,7 +755,7 @@ export class HostedSiteService {
             database
               .prepare(
                 `UPDATE hosted_sites SET status = ?, blocked_at = ?, route_synced_at = NULL, updated_at = ?
-             WHERE id = ? AND status IN ${allowedStatuses} AND (? = 0 OR expires_at > ?)`,
+             WHERE id = ? AND status IN ${allowedStatuses} AND (? = 0 OR expires_at > ?) RETURNING 1 AS changed`,
               )
               .bind(status, blocked ? now : null, now, site.id, blocked ? 1 : 0, now),
             database
@@ -770,7 +786,7 @@ export class HostedSiteService {
         return yield* Effect.fail(siteFailure(error));
       }
       const results = operation4.success;
-      if ((yield* siteDecode(() => batchResult(results[0]))).meta.changes !== 1) {
+      if ((yield* siteDecode(() => batchResult(results[0]))).results.length !== 1) {
         if (blocked) yield* siteCall(() => bucket.delete(hostedSiteBlockKey(site.hostname)).catch(() => undefined));
         const current = yield* this.siteByIdEffect(site.id);
         if (current?.status === "deleted" || current?.status === "expired")
@@ -815,12 +831,12 @@ export class HostedSiteService {
             database
               .prepare(
                 `UPDATE site_deployments SET status = 'abandoned'
-             WHERE id = ? AND status IN ('uploading', 'activating') AND upload_expires_at <= ?`,
+             WHERE id = ? AND status IN ('uploading', 'activating') AND upload_expires_at <= ? RETURNING 1 AS changed`,
               )
               .bind(upload.id, now)
-              .run(),
+              .all(),
           );
-          if (claim.meta.changes !== 1) continue;
+          if (claim.results.length !== 1) continue;
           abandonedUploads += 1;
           yield* this.deleteDeploymentEffect(upload.site_id, upload.id);
         }
@@ -882,7 +898,7 @@ export class HostedSiteService {
               database
                 .prepare(
                   `UPDATE hosted_sites SET status = 'expired', route_synced_at = NULL, updated_at = ?
-               WHERE id = ? AND status IN ('active', 'blocked') AND expires_at <= ?`,
+               WHERE id = ? AND status IN ('active', 'blocked') AND expires_at <= ? RETURNING 1 AS changed`,
                 )
                 .bind(now, site.id, now),
               database
@@ -894,7 +910,7 @@ export class HostedSiteService {
                 .bind(site.id, site.id),
             ]),
           );
-          if ((yield* siteDecode(() => batchResult(results[0]))).meta.changes !== 1) continue;
+          if ((yield* siteDecode(() => batchResult(results[0]))).results.length !== 1) continue;
           expiredSites += 1;
           yield* Effect.gen({ self: this }, function* () {
             yield* this.publishAuthoritativeRouteEffect(site.id);
@@ -930,11 +946,11 @@ export class HostedSiteService {
           const results = yield* siteCall(() =>
             database.batch(
               processedTombstones.map((site) =>
-                database.prepare("DELETE FROM hosted_sites WHERE id = ?").bind(site.id),
+                database.prepare("DELETE FROM hosted_sites WHERE id = ? RETURNING 1 AS changed").bind(site.id),
               ),
             ),
           );
-          deletedTombstones += results.reduce((total, result) => total + result.meta.changes, 0);
+          deletedTombstones += results.reduce((total, result) => total + result.results.length, 0);
         }
       }
       yield* siteCall(() =>
@@ -975,7 +991,7 @@ export class HostedSiteService {
       const { database } = yield* HostedSiteStorage;
 
       const previousDeployment = deployment.base_deployment_id;
-      const bucket = yield* resolveHostedSiteBucket(database, userId, site.server_id, now);
+      const bucket = yield* resolveHostedSiteBucket(database, userId, site.server_id, now, this.main);
       const room = bucketHasRoomSql(bucket, userId, site.id, now);
       const results = yield* siteCall(() =>
         database.batch([
@@ -1029,7 +1045,7 @@ export class HostedSiteService {
              AND EXISTS (
                SELECT 1 FROM hosted_sites WHERE id = ? AND user_id = ? AND status = 'active'
                  AND current_deployment_id = ?
-             )`,
+             ) RETURNING 1 AS changed`,
             )
             .bind(now, deployment.id, site.id, userId, deployment.id),
           database
@@ -1046,7 +1062,7 @@ export class HostedSiteService {
             .bind(site.id, deployment.id, previousDeployment, site.id, userId, deployment.id),
         ]),
       );
-      if ((yield* siteDecode(() => batchResult(results[3]))).meta.changes !== 1) {
+      if ((yield* siteDecode(() => batchResult(results[3]))).results.length !== 1) {
         const currentSite = yield* this.requireOwnedSiteEffect(userId, site.id, true);
         const currentDeployment = yield* this.requireDeploymentEffect(userId, deployment.id);
         const alreadyActive =
@@ -1247,12 +1263,12 @@ export class HostedSiteService {
             .prepare(
               `UPDATE site_deployments SET status = 'activating'
            WHERE id = ? AND user_id = ? AND status = 'uploading' AND activation_authorized_at IS NOT NULL
-             AND (${live.sql}) = 0`,
+             AND (${live.sql}) = 0 RETURNING 1 AS changed`,
             )
             .bind(deployment.id, userId, ...live.binds)
-            .run(),
+            .all(),
         );
-        if (retryClaim.meta.changes === 1) return { ...deployment, status: "activating" };
+        if (retryClaim.results.length === 1) return { ...deployment, status: "activating" };
       }
       const hour = Math.floor(now / 3_600_000) * 3_600_000;
       const day = Math.floor(now / 86_400_000) * 86_400_000;
@@ -1270,7 +1286,7 @@ export class HostedSiteService {
            AND (
              SELECT COUNT(*) FROM site_deployments
              WHERE user_id = ? AND activation_authorized_at >= ?
-           ) < ?`,
+           ) < ? RETURNING 1 AS changed`,
           )
           .bind(
             now,
@@ -1284,9 +1300,9 @@ export class HostedSiteService {
             day,
             HOSTED_SITE_LIMITS.activationsPerDay,
           )
-          .run(),
+          .all(),
       );
-      if (claim.meta.changes === 1) {
+      if (claim.results.length === 1) {
         return { ...deployment, status: "activating", activation_authorized_at: now };
       }
       const current = yield* this.requireDeploymentEffect(userId, deployment.id);
@@ -1394,6 +1410,67 @@ export class HostedSiteService {
         return yield* new HostedSiteInputError(409, "site_not_found", "The site was not found.");
       }
       return site;
+    },
+  );
+
+  private readonly uploadTargetEffect = Effect.fn("HostedSites.uploadTarget")(
+    { self: this },
+    function* (
+      userId: string,
+      deploymentId: string,
+      path: string,
+    ): Effect.fn.Return<UploadTarget, HostedSiteFailure, HostedSiteStorage> {
+      const { database } = yield* HostedSiteStorage;
+
+      const row = yield* siteCall(() =>
+        database
+          .prepare(
+            `SELECT d.*, f.size AS uploaded_size, f.mime_type AS uploaded_mime_type
+         FROM site_deployments d
+         LEFT JOIN site_upload_files f ON f.deployment_id = d.id AND f.path = ?
+         WHERE d.id = ? AND d.user_id = ?`,
+          )
+          .bind(path, deploymentId, userId)
+          .first<UploadTargetRow>(),
+      );
+      if (!row) return yield* new HostedSiteInputError(409, "upload_not_found", "The upload was not found.");
+      const { uploaded_size, uploaded_mime_type, ...deployment } = row;
+      return {
+        deployment,
+        uploaded:
+          uploaded_size === null || uploaded_mime_type === null
+            ? null
+            : { size: uploaded_size, mime_type: uploaded_mime_type },
+      };
+    },
+  );
+
+  private readonly recordUploadedFileEffect = Effect.fn("HostedSites.recordUploadedFile")(
+    { self: this },
+    function* (
+      userId: string,
+      deploymentId: string,
+      file: { path: string; size: number; mimeType: string },
+    ): Effect.fn.Return<boolean, HostedSiteFailure, HostedSiteStorage> {
+      const { database } = yield* HostedSiteStorage;
+
+      const now = this.now();
+      const result = yield* siteCall(() =>
+        database
+          .prepare(
+            `INSERT INTO site_upload_files(deployment_id, path, size, mime_type, uploaded_at)
+         SELECT ?, ?, ?, ?, ?
+         WHERE EXISTS (
+           SELECT 1 FROM site_deployments
+           WHERE id = ? AND user_id = ? AND status = 'uploading' AND upload_expires_at > ?
+         )
+         ON CONFLICT(deployment_id, path) DO UPDATE SET
+           size = excluded.size, mime_type = excluded.mime_type, uploaded_at = excluded.uploaded_at RETURNING 1 AS changed`,
+          )
+          .bind(deploymentId, file.path, file.size, file.mimeType, now, deploymentId, userId, now)
+          .all(),
+      );
+      return result.results.length === 1;
     },
   );
 
@@ -1525,12 +1602,12 @@ export class HostedSiteService {
            user_id, idempotency_key, operation, resource_id, status, claim_token,
            response_json, created_at, updated_at
          ) VALUES (?, ?, ?, ?, 'pending', ?, NULL, ?, ?)
-         ON CONFLICT(user_id, idempotency_key) DO NOTHING`,
+         ON CONFLICT(user_id, idempotency_key) DO NOTHING RETURNING 1 AS changed`,
           )
           .bind(userId, key, operation, resourceId, token, now, now)
-          .run(),
+          .all(),
       );
-      if (insert.meta.changes === 1) return { status: "pending", token };
+      if (insert.results.length === 1) return { status: "pending", token };
 
       const row = yield* siteCall(() =>
         database
@@ -1568,12 +1645,12 @@ export class HostedSiteService {
             .prepare(
               `UPDATE site_operation_receipts SET claim_token = ?, updated_at = ?
            WHERE user_id = ? AND idempotency_key = ? AND operation = ? AND resource_id = ?
-             AND status = 'pending' AND claim_token = ? AND updated_at = ?`,
+             AND status = 'pending' AND claim_token = ? AND updated_at = ? RETURNING 1 AS changed`,
             )
             .bind(token, now, userId, key, operation, resourceId, row.claim_token, row.updated_at)
-            .run(),
+            .all(),
         );
-        if (stolen.meta.changes === 1) return { status: "pending", token };
+        if (stolen.results.length === 1) return { status: "pending", token };
       }
       return yield* new HostedSiteInputError(
         409,
@@ -1619,12 +1696,12 @@ export class HostedSiteService {
             `UPDATE site_operation_receipts
          SET status = 'completed', claim_token = NULL, response_json = ?, updated_at = ?
          WHERE user_id = ? AND idempotency_key = ? AND operation = ? AND resource_id = ?
-           AND status = 'pending' AND claim_token = ?`,
+           AND status = 'pending' AND claim_token = ? RETURNING 1 AS changed`,
           )
           .bind(JSON.stringify(response), this.now(), userId, key, operation, resourceId, token)
-          .run(),
+          .all(),
       );
-      if (completed.meta.changes !== 1)
+      if (completed.results.length !== 1)
         return yield* Effect.fail(siteFailure(new Error("The site operation claim could not be completed.")));
     },
   );
@@ -1672,12 +1749,12 @@ export class HostedSiteService {
           database
             .prepare(
               `UPDATE site_deployments SET status = 'abandoned'
-           WHERE id = ? AND user_id = ? AND status IN ('uploading', 'activating') AND upload_expires_at <= ?`,
+           WHERE id = ? AND user_id = ? AND status IN ('uploading', 'activating') AND upload_expires_at <= ? RETURNING 1 AS changed`,
             )
             .bind(upload.id, userId, now)
-            .run(),
+            .all(),
         );
-        if (claim.meta.changes === 1) yield* this.deleteDeploymentEffect(upload.site_id, upload.id);
+        if (claim.results.length === 1) yield* this.deleteDeploymentEffect(upload.site_id, upload.id);
       }
       yield* siteCall(() =>
         database
@@ -1723,12 +1800,12 @@ export class HostedSiteService {
           database
             .prepare(
               `UPDATE site_deployments SET status = 'abandoned'
-           WHERE id = ? AND user_id = ? AND status = 'uploading' AND (${live.sql}) = 0`,
+           WHERE id = ? AND user_id = ? AND status = 'uploading' AND (${live.sql}) = 0 RETURNING 1 AS changed`,
             )
             .bind(upload.id, userId, ...live.binds)
-            .run(),
+            .all(),
         );
-        if (claim.meta.changes !== 1) continue;
+        if (claim.results.length !== 1) continue;
         freed += 1;
         yield* this.deleteDeploymentEffect(siteId, upload.id);
       }
@@ -1762,12 +1839,12 @@ export class HostedSiteService {
            WHERE id = ? AND user_id = ? AND status = 'uploading' AND (${live.sql}) = 0
              AND NOT EXISTS (
                SELECT 1 FROM site_upload_files f WHERE f.deployment_id = site_deployments.id AND f.uploaded_at > ?
-             )`,
+             ) RETURNING 1 AS changed`,
             )
             .bind(upload.id, userId, ...live.binds, idleBefore)
-            .run(),
+            .all(),
         );
-        if (claim.meta.changes === 1) yield* this.deleteDeploymentEffect(upload.site_id, upload.id);
+        if (claim.results.length === 1) yield* this.deleteDeploymentEffect(upload.site_id, upload.id);
       }
     },
   );

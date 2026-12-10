@@ -106,7 +106,7 @@ export const messages = {
   "agentSettings.backupModels.intro":
     "Gdy {model} osiągnie limit użycia, zanim {name} zacznie pisać, {name} zapyta cię, którego modelu użyć.",
   "agentSettings.backupModels.introAutomatic":
-    "Gdy {model} osiągnie limit użycia, {name} przełączy się na pierwszy dostępny model w kolejności. {name} przełączy się też, gdy {model} zawiedzie z powodu błędu dostawcy, zanim {name} zacznie pisać.",
+    "Gdy {model} osiągnie limit użycia lub wydatków, {name} przełączy się na pierwszy dostępny model w kolejności. {name} przełączy się też, gdy {model} zawiedzie z powodu błędu dostawcy, zanim {name} zacznie pisać.",
   "agentSettings.backupModels.ask": "Pytaj przed przełączeniem",
   "agentSettings.backupModels.order": "Kolejność",
   "agentSettings.backupModels.listLabel": "Modele zapasowe w kolejności",
@@ -291,6 +291,17 @@ export const messages = {
   "agentSettings.builtinMemory.title": "Pamięć OpenBot",
   "agentSettings.builtinMemory.description":
     "Agent zapisuje i czyta własne wspomnienia. Wyłącz, aby używać tylko aplikacji pamięci, takiej jak Mem0. Zapisane wspomnienia zostają.",
+  "agentSettings.memorySource.title": "Pamięć",
+  "agentSettings.memorySource.openbot": "OpenBot",
+  "agentSettings.memorySource.off": "Wyłączona",
+  "agentSettings.memorySource.account": "Konto {name}",
+  "agentSettings.memorySource.signedIn": "Zalogowano",
+  "agentSettings.memorySource.signIn": "Zaloguj się",
+  "agentSettings.memorySource.signingIn": "Logowanie",
+  "agentSettings.memorySource.signInTitle": "Zaloguj się do {name} dla agenta {agent}",
+  "agentSettings.memorySource.signInDescription":
+    "{agent} zapisuje i wyszukuje swoje wspomnienia na twoim koncie {name}. Każdy agent używa własnego logowania. Wspomnienia zapisane przez OpenBot zostają.",
+  "agentSettings.memorySource.readFailed": "Nie udało się odczytać ustawienia pamięci.",
   "agentSettings.browserProfile.label": "Profil przeglądarki",
   "agentSettings.browserProfile.shared": "Wspólny",
   "agentSettings.browserProfile.agent": "Tylko ten agent",

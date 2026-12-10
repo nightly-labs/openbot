@@ -8,16 +8,20 @@ import ImagePlus from "lucide-react-native/icons/image-plus";
 import Paperclip from "lucide-react-native/icons/paperclip";
 import X from "lucide-react-native/icons/x";
 import { type PropsWithChildren, useCallback, useEffect, useRef, useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import {
   SettingsContent,
   SettingsNote,
   SettingsRow,
   SettingsSection,
 } from "@/features/settings/components/settings-content";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
+import { LoadFailedView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 import {
   AttachmentThumbnail,
@@ -99,18 +103,22 @@ export function QueuedMessageEditScreen() {
     const go = repeat;
     const release = () =>
       releaseThenExit(go, () => {
-        void haptics.notification("error");
-        Alert.alert(t("mobile.chat.queue.stillHoldingTitle"), t("mobile.chat.queue.stillHoldingMessage"), [
-          { text: t("mobile.chat.queue.keepEditing"), style: "cancel" },
-          { text: t("mobile.chat.queue.leaveAnyway"), onPress: () => exitAfter(null, go) },
-        ]);
+        showFailureAlert(
+          undefined,
+          "queue",
+          t("mobile.chat.queue.stillHoldingTitle"),
+          t("mobile.chat.queue.stillHoldingMessage"),
+          [
+            { text: t("mobile.chat.queue.keepEditing"), style: "cancel" },
+            { text: t("mobile.chat.queue.leaveAnyway"), onPress: () => exitAfter(null, go) },
+          ],
+        );
       });
     if (!dirty) {
       release();
       return;
     }
-    void haptics.notification("warning");
-    Alert.alert(t("mobile.chat.queue.discardTitle"), t("mobile.chat.queue.discardMessage"), [
+    showConfirmSheet(t("mobile.chat.queue.discardTitle"), t("mobile.chat.queue.discardMessage"), [
       { text: t("mobile.chat.queue.keepEditing"), style: "cancel" },
       { text: t("mobile.chat.queue.discard"), style: "destructive", onPress: release },
     ]);
@@ -152,20 +160,17 @@ export function QueuedMessageEditScreen() {
     const pending = holding || queue.busy;
     return (
       <SettingsContent>
-        <Typography.Paragraph align="center" className="text-text-secondary">
-          {pending ? t("mobile.chat.queue.holding") : t("mobile.chat.queue.holdFailed")}
-        </Typography.Paragraph>
-        {queue.error ? (
-          <Typography.Paragraph accessibilityRole="alert" align="center" className="text-danger-text">
-            {queue.error}
+        {pending ? (
+          <Typography.Paragraph align="center" className="text-text-secondary">
+            {t("mobile.chat.queue.holding")}
           </Typography.Paragraph>
-        ) : null}
-        {pending ? null : (
-          <SettingsSection>
-            <SettingsRow disclosure={false} onPress={hold}>
-              <Typography>{t("common.tryAgain")}</Typography>
-            </SettingsRow>
-          </SettingsSection>
+        ) : (
+          <LoadFailedView
+            title={t("mobile.chat.queue.holdFailed")}
+            message={queue.error}
+            error={queue.errorCause}
+            onRetry={hold}
+          />
         )}
       </SettingsContent>
     );
@@ -221,11 +226,7 @@ export function QueuedMessageEditScreen() {
           : t("mobile.chat.queue.uploadingFiles", { progress: queue.progress, total: added })}
       </SettingsNote>
 
-      {queue.error ? (
-        <Typography.Paragraph accessibilityRole="alert" className="px-4 text-danger-text">
-          {queue.error}
-        </Typography.Paragraph>
-      ) : null}
+      <SaveError error={queue.error} cause={queue.errorCause} className="px-4" />
     </SettingsContent>
   );
 }
@@ -296,7 +297,9 @@ function QueuedEditAttachments({
             />
           }
         >
-          <Typography numberOfLines={1}>{file.name}</Typography>
+          <Typography numberOfLines={1} ellipsizeMode="middle">
+            {file.name}
+          </Typography>
         </SettingsRow>
       ))}
       <SettingsRow
@@ -348,7 +351,9 @@ function KeptAttachmentRow({
         />
       }
     >
-      <Typography numberOfLines={1}>{attachment.name}</Typography>
+      <Typography numberOfLines={1} ellipsizeMode="middle">
+        {attachment.name}
+      </Typography>
     </SettingsRow>
   );
 }

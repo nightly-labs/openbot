@@ -12,7 +12,7 @@ import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { type Href, Link, router } from "expo-router";
-import { Button, Skeleton, Spinner, Typography } from "heroui-native";
+import { Button, Spinner, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import type { LucideIcon } from "lucide-react-native";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
@@ -53,6 +53,7 @@ import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { useWaitingChannel, waitingChannelHref } from "@/features/channels/components/use-waiting-channel";
 import { useAttachmentFile } from "@/features/chat/components/attachment-preview";
+import { useApplyThreadRead } from "@/features/chat/components/use-agent-thread-reads";
 import {
   agentListWaitReason,
   useAgentListActivity,
@@ -67,6 +68,7 @@ import {
 import { agentActivityMood, type MobileAgentActivity } from "@/features/workspace/model/agent-activity";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { showsOnline } from "@/features/workspace/model/server-status";
+import { refreshThreadUnread } from "@/features/workspace/model/task-cache";
 import type { MenuAction } from "@/shared/components/menu-view";
 import { formatUpdatedAt } from "@/shared/lib/format-updated-at";
 import { haptics } from "@/shared/lib/haptics";
@@ -195,6 +197,7 @@ function useQueueMarkRead(serverId: string): ((entry: QueueEntry) => void) | nul
   const queryScope = useQueryScope();
   const queryClient = useQueryClient();
   const { markAgentThreadRead } = useMobileWorkspaceActions();
+  const applyThreadRead = useApplyThreadRead();
   const canMarkRead = useMobileWorkspaceSelector((workspace) => workspace.canReadThreads(serverId));
   const queryKey = useMemo(() => queryKeys.attentionQueue(queryScope, serverId), [queryScope, serverId]);
   const markRead = useCallback(
@@ -205,15 +208,17 @@ function useQueueMarkRead(serverId: string): ((entry: QueueEntry) => void) | nul
       const before = queryClient.getQueryData<AttentionQueueSnapshot>(queryKey);
       queryClient.setQueryData<AttentionQueueSnapshot>(queryKey, (stored) => withoutItem(stored, id));
       markAgentThreadRead({ agentId, taskId, throughMessageId: messageId }, serverId)
-        .then(() =>
-          queryClient.invalidateQueries({ queryKey: queryKeys.agentThreadReads(queryScope, serverId, agentId) }),
-        )
+        .then((state) => {
+          applyThreadRead(serverId, agentId, state);
+          refreshThreadUnread(queryClient, queryScope, serverId);
+          return queryClient.invalidateQueries({ queryKey: queryKeys.agentThreadReads(queryScope, serverId, agentId) });
+        })
         .catch(() => {
           if (before) queryClient.setQueryData(queryKey, before);
           void haptics.notification("error");
         });
     },
-    [markAgentThreadRead, queryClient, queryKey, queryScope, serverId],
+    [markAgentThreadRead, applyThreadRead, queryClient, queryKey, queryScope, serverId],
   );
   return canMarkRead ? markRead : null;
 }
@@ -285,7 +290,6 @@ export function AttentionQueueSection({
         })
         .catch((cause: unknown) => {
           if (before) queryClient.setQueryData(queryKey, before);
-          void haptics.notification("error");
           const text = currentText();
           const title = text.t("mobile.server.threads.error.close");
           showFailureAlert(cause, "team", title, text.errorMessage(cause, title));
@@ -307,7 +311,6 @@ export function AttentionQueueSection({
       controlAgentTask("reopen", { agentId, taskId }, serverId)
         .then(() => queryClient.invalidateQueries({ queryKey, exact: true }))
         .catch((cause: unknown) => {
-          void haptics.notification("error");
           const text = currentText();
           const title = text.t("mobile.server.threads.error.reopen");
           showFailureAlert(cause, "team", title, text.errorMessage(cause, title));
@@ -318,19 +321,17 @@ export function AttentionQueueSection({
 
   if (!queue.supported) return null;
   const offline = !queue.online;
-  const loading = queue.isPending;
-  const failed = !loading && queue.error !== null && queue.data === undefined;
-  if (!loading && !failed && entries.length === 0 && !archived) return null;
+  const failed = queue.error !== null && queue.data === undefined;
+  if (!failed && entries.length === 0 && !archived) return null;
   const actions: QueueActions = { serverId, offline, pendingId, archive, markRead };
 
   return (
-    <Animated.View layout={reduced ? undefined : LinearTransition.duration(220)} className="pb-2">
-      <QueueHeader
-        count={entries.length}
-        loading={loading}
-        expanded={expanded}
-        onToggle={() => setExpanded((value) => !value)}
-      />
+    <Animated.View
+      entering={reduced ? undefined : FadeIn.duration(200)}
+      layout={reduced ? undefined : LinearTransition.duration(220)}
+      className="pb-2"
+    >
+      <QueueHeader count={entries.length} expanded={expanded} onToggle={() => setExpanded((value) => !value)} />
       {expanded ? (
         <Animated.View
           entering={reduced ? undefined : FadeIn.duration(180)}
@@ -338,9 +339,7 @@ export function AttentionQueueSection({
         >
           {offline ? <Note>{t("mobile.agent.attention.offline")}</Note> : null}
           {archived ? <UndoBar onUndo={() => restore(archived)} /> : null}
-          {loading ? (
-            <LoadingRows />
-          ) : failed ? (
+          {failed ? (
             <ErrorBody onRetry={queue.refetch} />
           ) : (
             groups.map((group) => (
@@ -360,17 +359,7 @@ export function AttentionQueueSection({
   );
 }
 
-function QueueHeader({
-  count,
-  loading,
-  expanded,
-  onToggle,
-}: {
-  count: number;
-  loading: boolean;
-  expanded: boolean;
-  onToggle: () => void;
-}) {
+function QueueHeader({ count, expanded, onToggle }: { count: number; expanded: boolean; onToggle: () => void }) {
   const { t, format } = useText();
   const [muted] = useThemeColor(["muted"]);
   const reduced = useReducedMotion();
@@ -384,18 +373,14 @@ function QueueHeader({
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ expanded }}
-      accessibilityLabel={
-        loading
-          ? t("mobile.agent.attention.loading")
-          : t("mobile.agent.attention.label", { total: format.number(count) })
-      }
+      accessibilityLabel={t("mobile.agent.attention.label", { total: format.number(count) })}
       onPress={onToggle}
       className="flex-row items-center gap-1.5 px-5 pt-5 pb-1.5"
     >
       <Typography.Paragraph className="font-medium text-muted" style={typeScale.caption}>
         {t("mobile.agent.list.waiting.title")}
       </Typography.Paragraph>
-      {loading ? <Spinner size="sm" /> : count > 0 ? <FeltCount tone="amber" count={count} /> : null}
+      {count > 0 ? <FeltCount tone="amber" count={count} /> : null}
       <View className="flex-1" />
       <Animated.View style={chevron}>
         <ChevronDown color={String(muted)} size={16} />
@@ -429,27 +414,6 @@ function UndoBar({ onUndo }: { onUndo: () => void }) {
         <Button.Label>{t("mobile.agent.attention.undo")}</Button.Label>
       </Button>
     </Animated.View>
-  );
-}
-
-function LoadingRows() {
-  const { t } = useText();
-  return (
-    <View accessible accessibilityLabel={t("mobile.agent.attention.loading")}>
-      {[0, 1].map((index) => (
-        <View
-          key={index}
-          className="min-h-17 flex-row items-center gap-3.5 py-1"
-          style={{ paddingStart: ROW_INSET, paddingEnd: ROW_END_INSET }}
-        >
-          <Skeleton className="size-15 rounded-full" />
-          <View className="flex-1 gap-2">
-            <Skeleton className="h-4 w-2/5 rounded-md" />
-            <Skeleton className="h-4 w-4/5 rounded-md" />
-          </View>
-        </View>
-      ))}
-    </View>
   );
 }
 

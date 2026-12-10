@@ -76,7 +76,7 @@ export const messages = {
   "mobile.settings.sessions.title": "Устройства с входом",
   "mobile.settings.sessions.loading": "Загрузка сеансов…",
   "mobile.settings.sessions.refresh": "Обновить сеансы",
-  "mobile.settings.sessions.updateFailed": "Не удалось обновить сеансы аккаунта. Обновите экран и повторите попытку.",
+  "mobile.settings.sessions.loadFailed": "Не удалось загрузить устройства, где выполнен вход.",
   "mobile.settings.sessions.empty": "Активных сеансов аккаунта нет.",
   "mobile.settings.sessions.row": "{kind} · Активность: {date}",
   "mobile.settings.sessions.rowCurrent": "{kind} · Активность: {date} · Это устройство",
@@ -85,8 +85,11 @@ export const messages = {
   "mobile.settings.sessions.disconnectBody":
     "Это также завершит активные удалённые подключения аккаунта. Устройство сможет войти снова.",
   "mobile.settings.sessions.disconnect": "Отключить",
+  "mobile.settings.sessions.disconnectFailed": "Не удалось отключить устройство.",
   "mobile.settings.dictation.footer":
     "Язык, на котором вы говорите с распознаванием телефона, в голосовом разговоре и при диктовке. Вариант «Автоматически» берёт язык клавиатуры, на которой вы печатаете, а затем первый поддерживаемый язык из настроек телефона.",
+  "mobile.settings.dictation.serviceFooter":
+    "Язык, на котором вы говорите, в голосовом разговоре и при диктовке. В режиме «Автоматически» сервис распознавания сам определяет язык.",
   "mobile.settings.dictation.automatic": "Автоматически",
   "mobile.settings.appearance.title": "Оформление",
   "mobile.settings.appearance.footer": "Вариант «Системная» следует оформлению устройства.",
@@ -290,7 +293,6 @@ export const messages = {
   "mobile.settings.notificationRules.channels": "Каналы",
   "mobile.settings.notificationRules.offline": "Не в сети",
   "mobile.settings.notificationRules.loadFailed": "Не удалось загрузить настройки уведомлений {server}.",
-  "mobile.settings.notificationRules.retry": "Повторить",
   "mobile.settings.notificationRules.devicesTitle": "Между устройствами",
   "mobile.settings.notificationRules.awayOnly": "Отправлять на телефон, только когда меня нет",
   "mobile.settings.notificationRules.awayOnlyHint": "Пока вы работаете за компьютером, телефон молчит.",
@@ -384,9 +386,6 @@ export const messages = {
   "mobile.settings.conversations.fullQualityPhotos": "Отправлять фото в полном качестве",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "Когда это выключено, приложение отправляет уменьшенную копию каждого фото, до 2048 пикселей по длинной стороне. Она быстрее доходит при медленном соединении. Включите, чтобы отправлять исходное фото.",
-  "mobile.settings.conversations.fullScreenCamera": "Полноэкранная камера",
-  "mobile.settings.conversations.fullScreenCameraFooter":
-    "Если включено, «Камера» открывает системную камеру с зумом и всеми объективами. Если выключено, в чате открывается маленькая камера.",
   "mobile.settings.profile.nameUnsafe": "Уберите из имени переносы строк и управляющие символы.",
   "mobile.settings.profile.nameLength": "Имя должно содержать от 3 до 20 символов.",
   "mobile.settings.profile.saveFailed": "Не удалось сохранить изменения. Повторите попытку.",
@@ -460,6 +459,7 @@ export const messages = {
   "mobile.settings.voice.unavailable":
     "Эта версия приложения не умеет читать ответы вслух. Обновите приложение для голосового разговора.",
   "mobile.settings.voice.removeFailed": "Не удалось удалить. Повторите попытку.",
+  "mobile.settings.voice.models.chooseFailed": "Не удалось переключиться на эту модель. Попробуйте ещё раз.",
   "mobile.settings.voice.engine.title": "Голос ответов",
   "mobile.settings.voice.engine.supertonic": "Supertonic 3",
   "mobile.settings.voice.supertonic.title": "Supertonic 3",
@@ -528,6 +528,8 @@ export const messages = {
   "mobile.settings.voice.languages.title": "Предпочтительные языки",
   "mobile.settings.voice.languages.rowFooter":
     "Модели, которые хорошо знают эти языки, показываются первыми на страницах моделей как рекомендуемые.",
+  "mobile.settings.voice.languages.rowFooterDictation":
+    "Модели, которые хорошо знают эти языки, показываются первыми на страницах моделей как рекомендуемые. Язык, на котором вы говорите, задаётся в пункте «Язык диктовки».",
   "mobile.settings.voice.languages.search": "Поиск языков",
   "mobile.settings.voice.languages.chosen": "Ваши языки",
   "mobile.settings.voice.languages.all": "Все языки",
@@ -616,7 +618,7 @@ export const messages = {
     "В голосовом разговоре с агентом GPT Live Voice слушает и говорит вместо этого телефона. Он использует вход Codex (ChatGPT) компьютера, на котором работает сервер. Ваш голос идёт между этим телефоном и OpenAI, а OpenAI произносит ответы агента. Нужен сервер с его поддержкой; другие серверы используют голос этого телефона.",
   "mobile.settings.voice.gptLive.automatic": "Автоматически",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "OpenAI говорит этим голосом в следующем голосовом разговоре. При выборе «Автоматически» голос выбирает OpenAI.",
+    "OpenAI говорит этим голосом в следующем голосовом разговоре. При выборе «Автоматически» голос выбирает OpenAI. Агент со своим голосом в «Голосовом разговоре» использует этот голос.",
   "mobile.settings.voice.gptLive.serversTitle": "Серверы",
   "mobile.settings.voice.gptLive.serversFooter":
     "Нажмите на сервер, которому нужен вход, чтобы подключить Codex к аккаунту ChatGPT. Вход сервера видят только владелец и администратор.",
@@ -782,7 +784,7 @@ export const messages = {
   "mobile.settings.invite.unavailable": "Ссылки-приглашения недоступны на этом сервере учётных записей.",
   "mobile.settings.voice.cues.title": "Звуки начала и конца",
   "mobile.settings.voice.cues.footer":
-    "Воспроизводить короткий звук, когда голосовой разговор начинается и заканчивается.",
+    "Воспроизводить короткий звук, когда голосовой разговор начинается и заканчивается, а также каждый раз, когда ваша очередь говорить.",
   "mobile.settings.voice.profile.title": "Только мой голос",
   "mobile.settings.voice.profile.on": "Вкл.",
   "mobile.settings.voice.profile.off": "Выкл.",

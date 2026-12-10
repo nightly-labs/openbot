@@ -1,6 +1,7 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   createMcpServerId,
+  isAgentMemoryAppServerId,
   isMcpKeyValue,
   isMcpServerConfig,
   isReservedMcpServerName,
@@ -72,13 +73,14 @@ export class McpServerStore {
     const db = this.database.connection;
     return withTransaction(db, () => {
       const existing = normalized.id ? this.get(normalized.id) : null;
-      if (normalized.id && !existing) throw new McpServerError(sourceText("error.backend.mcpServerGone"));
+      const fixedId = isAgentMemoryAppServerId(normalized.id) ? normalized.id : "";
+      if (normalized.id && !existing && !fixedId) throw new McpServerError(sourceText("error.backend.mcpServerGone"));
       if (!existing && this.count() >= INPUT_LIMITS.mcpServers)
         throw new McpServerError(sourceText("error.backend.mcpServerLimit", { limit: INPUT_LIMITS.mcpServers }));
       if (this.nameTaken(normalized.name, existing?.id ?? null))
         throw new McpServerError(sourceText("error.backend.mcpServerNameTaken", { name: normalized.name }));
 
-      const stored: McpServerConfig = { ...normalized, id: existing?.id || createMcpServerId() };
+      const stored: McpServerConfig = { ...normalized, id: existing?.id || fixedId || createMcpServerId() };
       db.prepare(
         `INSERT INTO projection_mcp_servers (
            mcp_server_id, name, transport, enabled, command, args_json, env_json, env_passthrough_json,

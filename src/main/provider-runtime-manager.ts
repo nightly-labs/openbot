@@ -4,6 +4,7 @@ import { EventEmitter } from "node:events";
 import { type BigIntStats, createReadStream, createWriteStream } from "node:fs";
 import {
   access,
+  copyFile,
   lstat,
   mkdir,
   readdir,
@@ -171,6 +172,8 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   readonly #systemVersions = new Map<ManagedProviderId, string>();
   readonly #incompleteSystemClis = new Set<ManagedProviderId>();
   readonly #rejected = new Set<ManagedRuntimeId>();
+  readonly #repairedCopies = new Set<string>();
+  #checkingCopies = false;
   readonly #latest = new Map<ManagedProviderId, RuntimeSpec>();
   readonly #transfers = new Map<ManagedRuntimeId, RuntimeSpec>();
   readonly #stages = new Map<ManagedRuntimeId, RuntimeTaskStage>();
@@ -586,6 +589,66 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     });
   }
 
+  repairDamagedCopies(): Effect.Effect<void> {
+    return Effect.gen({ self: this }, function* () {
+      const target = this.#target;
+      if (!target || this.#stopping || this.#checkingCopies) return;
+      this.#checkingCopies = true;
+      yield* Effect.forEach(
+        PROVIDERS,
+        (provider) => this.#repairDamagedCopyEffect(provider, target).pipe(Effect.ignore),
+        {
+          discard: true,
+        },
+      ).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            this.#checkingCopies = false;
+          }),
+        ),
+      );
+    });
+  }
+
+  #repairDamagedCopyEffect(
+    provider: ManagedProviderId,
+    target: RuntimeTarget,
+  ): Effect.Effect<void, ProviderRuntimeFailure> {
+    return Effect.gen({ self: this }, function* (): Effect.fn.Return<void, ProviderRuntimeFailure> {
+      const requiredFiles = providerRuntimeDescriptor(provider).requiredFiles?.(target) ?? [];
+      const executable = this.executablePath(provider);
+      if (
+        requiredFiles.length === 0 ||
+        !executable ||
+        this.#statuses[provider].phase !== "ready" ||
+        this.#tasks.has(provider) ||
+        !this.#cliInUse(provider) ||
+        configuredCliPath(provider)
+      )
+        return;
+      const installRoot = dirname(dirname(executable));
+      if (this.#repairedCopies.has(installRoot)) return;
+      const present = yield* Effect.forEach(requiredFiles, (file) => pathExists(join(installRoot, file)), {
+        concurrency: "unbounded",
+      });
+      if (present.every(Boolean)) return;
+      this.#repairedCopies.add(installRoot);
+      const version = this.#statuses[provider].version;
+      const downgrades = () => version !== null && olderVersion(this.#targetSpec(provider, target).version, version);
+      if (downgrades()) yield* this.#findLatestRelease(provider, target);
+      if (downgrades()) {
+        logger.warn("Provider runtime files are missing. No release to repair them was found.", {
+          runtime: provider,
+          version,
+        });
+        return;
+      }
+      if (this.#stopping) return;
+      logger.warn("Provider runtime files are missing. Repairing the runtime.", { runtime: provider, version });
+      yield* this.#startDownload(provider, target, true);
+    });
+  }
+
   bundledExecutables(): BundledProviderExecutables {
     const executables: BundledProviderExecutables = {};
     for (const provider of PROVIDERS) executables[provider] = this.executablePath(provider);
@@ -670,6 +733,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   #startDownload(
     runtime: ManagedRuntimeId,
     target: RuntimeTarget,
+    repair = false,
   ): Effect.Effect<ProviderRuntimeSnapshot, ProviderRuntimeFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<ProviderRuntimeSnapshot, ProviderRuntimeFailure> {
       const removal = isManagedToolRuntime(runtime) ? undefined : this.#removals.get(runtime);
@@ -681,6 +745,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
         this.#setStatus(runtime, yield* this.#inspectEffect(runtime));
       const current = this.#statuses[runtime];
       if (
+        !repair &&
         current.version &&
         !olderVersion(current.version, spec.version) &&
         !(current.version !== spec.version && this.#isBlocked(runtime, current.version))
@@ -954,12 +1019,30 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     });
   }
 
+  #canUseBackupEffect(root: string, spec: RuntimeSpec, version: string): Effect.Effect<boolean> {
+    return Effect.gen({ self: this }, function* () {
+      const pinned = runtimeSpec(spec.runtime, spec.target, this.#lock);
+      if (version === pinned.version || (yield* pathExists(join(root, INSTALL_RECORD)))) {
+        const backup = version === pinned.version ? pinned : recordedSpec(pinned, version);
+        yield* verifyChangedRuntime(root, backup, this.#lock, this.#runsHere, this.#launchProcess);
+        return true;
+      }
+
+      const recordPath = verificationRecordPath(root);
+      if (!(yield* pathExists(recordPath))) return true;
+      const saved = yield* readVerificationRecord(recordPath);
+      if (!saved) return false;
+      const files = yield* runtimeFingerprint(root);
+      return files !== null && saved.files.join("\n") === files.join("\n");
+    }).pipe(Effect.catch(() => Effect.succeed(false)));
+  }
+
   #workingBackupEffect(
     targetRoot: string,
     spec: RuntimeSpec,
     version: string,
   ): Effect.Effect<string | null, ProviderRuntimeFailure> {
-    return Effect.gen(function* (): Effect.fn.Return<string | null, ProviderRuntimeFailure> {
+    return Effect.gen({ self: this }, function* (): Effect.fn.Return<string | null, ProviderRuntimeFailure> {
       const entries = yield* runtimeIO(async () => await readdir(targetRoot, { withFileTypes: true }).catch(() => []));
       const versions = entries
         .filter((entry) => entry.isDirectory() && olderVersion(entry.name, version))
@@ -967,10 +1050,10 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
         .sort((a, b) => compareReleases(b, a));
       const names = [spec.executableName, ...(providerRuntimeDescriptor(spec.runtime).legacyExecutableNames ?? [])];
       for (const candidate of versions) {
+        const root = join(targetRoot, candidate);
+        if (!(yield* this.#canUseBackupEffect(root, spec, candidate))) continue;
         for (const name of names) {
-          const executable = yield* runtimeIO(
-            async () => await stat(join(targetRoot, candidate, "bin", name)).catch(() => null),
-          );
+          const executable = yield* runtimeIO(async () => await stat(join(root, "bin", name)).catch(() => null));
           if (executable?.isFile()) return candidate;
         }
       }
@@ -1234,6 +1317,8 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
           if (!claim) return "moved";
 
           if (yield* this.#verifiesEffect(destination, spec)) return "adopted";
+          if ((yield* restoreMissingFiles(staging, destination)) && (yield* this.#verifiesEffect(destination, spec)))
+            return "adopted";
           const aside = join(
             this.#runtimeRoot(spec.runtime),
             `.replaced-${spec.target}-${spec.version}-${randomBytes(4).toString("hex")}`,
@@ -2219,6 +2304,30 @@ const installedFiles = Effect.fn("ProviderRuntime.installedFiles")(function* (
   }
   return files;
 });
+
+const restoreMissingFiles = Effect.fn("ProviderRuntime.restoreMissingFiles")(
+  function* (staging: string, destination: string) {
+    if (!(yield* pathExists(destination))) return false;
+    let restored = false;
+    for (const file of yield* installedFiles(staging)) {
+      const target = join(destination, file.path);
+      if (file.link !== null || (yield* pathExists(target))) continue;
+      yield* runtimeIO(async () => {
+        await mkdir(dirname(target), { recursive: true });
+        const partial = `${target}.restoring-${process.pid}-${randomBytes(4).toString("hex")}`;
+        try {
+          await copyFile(join(staging, file.path), partial);
+          await rename(partial, target);
+        } finally {
+          await rm(partial, { force: true });
+        }
+      });
+      restored = true;
+    }
+    return restored;
+  },
+  Effect.catch(() => Effect.succeed(false)),
+);
 
 const digestMatches = Effect.fn("ProviderRuntime.digestMatches")(function* (path: string, digest: ArchiveDigest) {
   const hash = createHash(digest.algorithm);

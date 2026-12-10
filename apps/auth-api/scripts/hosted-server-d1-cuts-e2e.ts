@@ -1,0 +1,344 @@
+import { execFile } from "node:child_process";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { promisify } from "node:util";
+import { type Unstable_DevWorker, unstable_dev } from "wrangler";
+import type { D1Call, ProbeOptions, ProbeRequest } from "./hosted-server-d1-cuts-worker";
+
+const run = promisify(execFile);
+const ROOT = resolve(import.meta.dirname, "../../..");
+const APP = join(ROOT, "apps", "auth-api");
+const OUT = join(ROOT, ".openbot-build", "hosted-server-d1-cuts");
+const MIGRATIONS = join(APP, "migrations");
+const ENTRY = join(APP, "scripts", "hosted-server-d1-cuts-worker.ts");
+const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
+const OWNER = "owner";
+const OTHER = "other";
+
+interface ProbeFields {
+  code?: string;
+  serverId?: string;
+  sleeping?: boolean;
+}
+
+interface ProbeResult {
+  ok: boolean;
+  status?: number;
+  value?: string | ProbeFields | null;
+  code?: string;
+  d1: D1Call[];
+}
+
+const steps: { name: string; passed: boolean; detail?: unknown }[] = [];
+function check(name: string, passed: boolean, detail?: unknown) {
+  steps.push({ name, passed, ...(detail === undefined ? {} : { detail }) });
+}
+
+const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
+
+function hostedRow(serverId: string, owner: string, desired: string, observed: string): string {
+  return `INSERT INTO hosted_servers(server_id, owner_user_id, name, size, plan, billing_interval, currency, desired_state, observed_state, idempotency_key, created_at, updated_at) VALUES (${quote(serverId)}, ${quote(owner)}, ${quote(serverId)}, 'default', 'standard', 'month', 'eur', ${quote(desired)}, ${quote(observed)}, ${quote(`${serverId}-key`)}, 1, 1);`;
+}
+
+function seedSql(): string {
+  return [
+    ...[OWNER, OTHER].map(
+      (id) =>
+        `INSERT INTO users(id, identity_key, email, name, created_at, updated_at) VALUES (${quote(id)}, ${quote(`email:${id}@example.test`)}, ${quote(`${id}@example.test`)}, ${quote(id)}, 1, 1);`,
+    ),
+    hostedRow("hs-sleep", OWNER, "idle", "running"),
+    hostedRow("hs-lag", OWNER, "idle", "running"),
+    hostedRow("hs-ended", OWNER, "stopped", "stopped"),
+    hostedRow("hs-deleted", OWNER, "deleted", "stopped"),
+    hostedRow("hs-other", OTHER, "running", "running"),
+  ].join("\n");
+}
+
+async function ticketKeys() {
+  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const privateJwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
+  const publicJwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+  return {
+    REMOTE_TICKET_PRIVATE_JWK: JSON.stringify({ ...privateJwk, kid: "ticket-1" }),
+    REMOTE_TICKET_PUBLIC_JWKS: JSON.stringify({ keys: [{ ...publicJwk, kid: "ticket-1" }] }),
+    REMOTE_TICKET_KEY_ID: "ticket-1",
+  };
+}
+
+async function startProbe(): Promise<Unstable_DevWorker> {
+  const work = join(OUT, "probe");
+  await rm(work, { recursive: true, force: true });
+  await mkdir(work, { recursive: true });
+  const state = join(work, "state");
+  const config = join(work, "wrangler.jsonc");
+  await writeFile(
+    config,
+    JSON.stringify({
+      name: "hosted-server-d1-cuts",
+      main: ENTRY,
+      compatibility_date: "2026-08-18",
+      compatibility_flags: ["nodejs_compat"],
+      define: { "import.meta.env.PROD": "false", "import.meta.env.DEV": "true", "import.meta.env.SSR": "true" },
+      d1_databases: [
+        {
+          binding: "DB",
+          database_name: "openbot-auth",
+          database_id: "hosted-server-d1-cuts",
+          migrations_dir: MIGRATIONS,
+        },
+      ],
+      vars: { ...(await ticketKeys()), REMOTE_SIGNAL_URL: "wss://signal.test/v1/signal" },
+    }),
+  );
+  const env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
+  const wrangler = (args: string[]) => run(WRANGLER, args, { cwd: work, env, maxBuffer: 64 * 1024 * 1024 });
+  await wrangler(["d1", "migrations", "apply", "openbot-auth", "--local", "--persist-to", state, "-c", config]);
+  const seed = join(work, "seed.sql");
+  await writeFile(seed, seedSql());
+  await wrangler(["d1", "execute", "openbot-auth", "--local", "--persist-to", state, "-c", config, "--file", seed]);
+  return unstable_dev(ENTRY, {
+    config,
+    persistTo: state,
+    local: true,
+    logLevel: "error",
+    experimental: { disableExperimentalWarning: true },
+  });
+}
+
+function caller(worker: Unstable_DevWorker) {
+  return async (options: ProbeOptions, request: ProbeRequest): Promise<ProbeResult> => {
+    const response = await worker.fetch("http://probe.test/", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ options, request }),
+    });
+    const text = await response.text();
+    if (!response.headers.get("content-type")?.includes("application/json"))
+      throw new Error(`Probe failed with ${response.status}: ${text.slice(0, 2_000)}`);
+    return JSON.parse(text);
+  };
+}
+
+type Probe = ReturnType<typeof caller>;
+
+const ON: ProbeOptions = { cuts: "on" };
+const OFF: ProbeOptions = { cuts: "off" };
+const hostedReads = (result: ProbeResult) => result.d1.filter((call) => /FROM hosted_servers\b/u.test(call.sql));
+const primaryReads = (result: ProbeResult) =>
+  hostedReads(result).filter((call) => call.session === "first-primary" || call.session === "primary");
+const rechecks = (result: ProbeResult) => result.d1.filter((call) => call.session === "first-primary");
+const absenceProbes = (result: ProbeResult) =>
+  result.d1.filter(
+    (call) =>
+      call.session === "primary" && call.sql === "SELECT desired_state FROM hosted_servers WHERE server_id = ? LIMIT 1",
+  );
+const reservationReads = (result: ProbeResult) =>
+  result.d1.filter((call) => call.sql.startsWith("SELECT owner_user_id, desired_state FROM hosted_servers"));
+const sqlOf = (result: ProbeResult) => result.d1.map((call) => `${call.session}: ${call.sql.slice(0, 120)}`);
+const summary = (result: ProbeResult) => ({
+  ok: result.ok,
+  status: result.status,
+  code: result.code,
+  value: result.value,
+  d1: sqlOf(result),
+});
+const routeState = (hostId: string): ProbeRequest => ({ op: "route-state", hostId });
+const status = (userId: string, serverId: string): ProbeRequest => ({ op: "status", userId, serverId });
+const register = (userId: string, hostId: string): ProbeRequest => ({ op: "register", userId, hostId });
+const fields = (result: ProbeResult): ProbeFields =>
+  result.value && typeof result.value === "object" ? result.value : {};
+
+async function routeStateCuts(probe: Probe) {
+  const offFirst = await probe(OFF, routeState("self-a"));
+  const offSecond = await probe(OFF, routeState("self-a"));
+  check(
+    "off: each route state of a server that is not hosted reads hosted_servers",
+    offFirst.value === "not_hosted" &&
+      offSecond.value === "not_hosted" &&
+      hostedReads(offFirst).length === 1 &&
+      hostedReads(offSecond).length === 1,
+    { first: summary(offFirst), second: summary(offSecond) },
+  );
+  const onFirst = await probe(ON, routeState("self-b"));
+  const onSecond = await probe(ON, routeState("self-b"));
+  check(
+    "on: a repeated route state of a server that is not hosted makes 0 D1 queries",
+    onFirst.value === "not_hosted" &&
+      onSecond.value === "not_hosted" &&
+      hostedReads(onFirst).length === 1 &&
+      onSecond.d1.length === 0,
+    { first: summary(onFirst), second: summary(onSecond) },
+  );
+  for (const [serverId, expected] of [
+    ["hs-sleep", "sleeping"],
+    ["hs-ended", "ended"],
+  ] as const) {
+    const first = await probe(ON, routeState(serverId));
+    const second = await probe(ON, routeState(serverId));
+    check(
+      `on: a ${expected} hosted server is never cached and reads D1 each time`,
+      first.value === expected &&
+        second.value === expected &&
+        hostedReads(first).length === hostedReads(second).length &&
+        hostedReads(second).length > 0 &&
+        (expected !== "ended" || primaryReads(second).length === 1),
+      { first: summary(first), second: summary(second) },
+    );
+  }
+  const deletedFirst = await probe(ON, routeState("hs-deleted"));
+  const deletedSecond = await probe(ON, routeState("hs-deleted"));
+  check(
+    "on: a deleted hosted server is not hosted, and the repeat makes 0 D1 queries",
+    deletedFirst.value === "not_hosted" && deletedSecond.value === "not_hosted" && deletedSecond.d1.length === 0,
+    { first: summary(deletedFirst), second: summary(deletedSecond) },
+  );
+}
+
+async function statusCuts(probe: Probe) {
+  const offMissing = await probe(OFF, status(OWNER, "self-c"));
+  check(
+    "off: a status of a server that is not hosted reads the replica and then runs the whole request again on the primary",
+    offMissing.status === 404 && hostedReads(offMissing).length === 2 && rechecks(offMissing).length === 1,
+    summary(offMissing),
+  );
+  const onMissing = await probe(ON, status(OWNER, "self-d"));
+  const onRepeat = await probe(ON, status(OWNER, "self-d"));
+  check(
+    "on: a status of a server that is not hosted confirms the absence with one key read on the primary, and does not run the request again",
+    onMissing.status === 404 &&
+      fields(onMissing).code === "hosted_server_not_found" &&
+      hostedReads(onMissing).length === 2 &&
+      absenceProbes(onMissing).length === 1 &&
+      rechecks(onMissing).length === 0,
+    summary(onMissing),
+  );
+  check(
+    "on: a repeated status of a server that is not hosted makes 0 D1 queries",
+    onRepeat.status === 404 && onRepeat.d1.length === 0,
+    summary(onRepeat),
+  );
+  const refusedOff = await probe(OFF, status(OWNER, "hs-other"));
+  const refusedOn = await probe(ON, status(OWNER, "hs-other"));
+  check(
+    "on: a user who is not a member makes no more primary reads than off",
+    refusedOn.status === 404 && primaryReads(refusedOn).length === primaryReads(refusedOff).length,
+    { off: summary(refusedOff), on: summary(refusedOn) },
+  );
+  for (const options of [OFF, ON]) {
+    const found = await probe(options, status(OWNER, "hs-sleep"));
+    check(
+      `${options.cuts}: the owner gets the status of a hosted server from one read`,
+      found.status === 200 &&
+        fields(found).serverId === "hs-sleep" &&
+        fields(found).sleeping === true &&
+        hostedReads(found).length === 1,
+      summary(found),
+    );
+    const refused = await probe(options, status(OWNER, "hs-other"));
+    check(
+      `${options.cuts}: a user who is not a member gets 404 after the primary recheck`,
+      refused.status === 404 && primaryReads(refused).length > 0,
+      summary(refused),
+    );
+  }
+  const deleted = await probe(ON, status(OWNER, "hs-deleted"));
+  check(
+    "on: a deleted hosted server answers 404 with no primary read",
+    deleted.status === 404 && primaryReads(deleted).length === 0,
+    summary(deleted),
+  );
+  const offLag = await probe({ ...OFF, lag: true }, status(OWNER, "hs-lag"));
+  check(
+    "off: a replica that lags gets the row from the primary recheck",
+    offLag.status === 200 && primaryReads(offLag).length === 1,
+    summary(offLag),
+  );
+  const onLag = await probe({ ...ON, lag: true }, status(OWNER, "hs-lag"));
+  check(
+    "on: a replica that lags still gets the row: the primary key read finds it and the old recheck runs",
+    onLag.status === 200 && absenceProbes(onLag).length === 1 && rechecks(onLag).length === 1,
+    summary(onLag),
+  );
+}
+
+async function reservationCuts(probe: Probe) {
+  const offFirst = await probe(OFF, register(OWNER, "self-e"));
+  const offSecond = await probe(OFF, register(OWNER, "self-e"));
+  check(
+    "off: each register reads the hosted reservation",
+    offFirst.ok && offSecond.ok && reservationReads(offFirst).length === 1 && reservationReads(offSecond).length === 1,
+    { first: summary(offFirst), second: summary(offSecond) },
+  );
+  const onFirst = await probe(ON, register(OWNER, "self-f"));
+  const onSecond = await probe(ON, register(OWNER, "self-f"));
+  check(
+    "on: a repeated register of a host with no reservation skips the reservation read",
+    onFirst.ok && onSecond.ok && reservationReads(onFirst).length === 1 && reservationReads(onSecond).length === 0,
+    { first: summary(onFirst), second: summary(onSecond) },
+  );
+  for (const options of [OFF, ON]) {
+    const other = await probe(options, register(OWNER, "hs-other"));
+    check(
+      `${options.cuts}: a register of another account's hosted server is refused`,
+      !other.ok && other.code === "host_owner_mismatch" && reservationReads(other).length === 1,
+      summary(other),
+    );
+    const deleted = await probe(options, register(OWNER, "hs-deleted"));
+    check(
+      `${options.cuts}: a register of a deleted hosted server is refused, also after route state cached it as not hosted`,
+      !deleted.ok && deleted.code === "host_owner_mismatch" && reservationReads(deleted).length === 1,
+      summary(deleted),
+    );
+  }
+}
+
+async function sameMixReads(probe: Probe) {
+  const reads = { off: 0, on: 0 };
+  for (const options of [OFF, ON]) {
+    const mix: ProbeRequest[] = [
+      routeState(`mix-route-${options.cuts}`),
+      routeState(`mix-route-${options.cuts}`),
+      routeState(`mix-route-${options.cuts}`),
+      routeState("hs-sleep"),
+      status(OWNER, `mix-status-${options.cuts}`),
+      status(OWNER, `mix-status-${options.cuts}`),
+      status(OWNER, "hs-sleep"),
+      register(OWNER, `mix-host-${options.cuts}`),
+      register(OWNER, `mix-host-${options.cuts}`),
+    ];
+    for (const request of mix) reads[options.cuts] += hostedReads(await probe(options, request)).length;
+  }
+  check("on: the same request mix reads hosted_servers fewer times than off", reads.on < reads.off, reads);
+  return reads;
+}
+
+await rm(OUT, { recursive: true, force: true });
+await mkdir(OUT, { recursive: true });
+const worker = await startProbe();
+let failure: unknown = null;
+let hostedServerReads: unknown = null;
+try {
+  const probe = caller(worker);
+  await routeStateCuts(probe);
+  await statusCuts(probe);
+  await reservationCuts(probe);
+  hostedServerReads = await sameMixReads(probe);
+} catch (error) {
+  failure = error;
+} finally {
+  await worker.stop();
+}
+const passed = failure === null && steps.length > 0 && steps.every((step) => step.passed);
+const report = {
+  passed,
+  ...(failure === null ? {} : { failure: failure instanceof Error ? failure.stack : String(failure) }),
+  hostedServerReads,
+  steps,
+};
+await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+for (const step of steps) process.stdout.write(`${step.passed ? "PASS" : "FAIL"} ${step.name}\n`);
+process.stdout.write(`Report: ${join(OUT, "report.json")}\n`);
+if (!passed) {
+  if (failure !== null) process.stderr.write(`${String(failure)}\n`);
+  process.exit(1);
+}

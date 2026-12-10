@@ -6,6 +6,11 @@ import {
   type GitHubRouteRepository,
 } from "@openbot/contracts/signal-protocol/github-route";
 import {
+  GOOGLE_MCP_FREE_DAILY_UNITS,
+  type GoogleMcpUsageReport,
+  googleMcpDay,
+} from "@openbot/contracts/signal-protocol/google-oauth";
+import {
   INGRESS_QUEUE_CAPABILITY,
   type IngressRoute,
   isIngressQueueKey,
@@ -94,6 +99,12 @@ import {
 
 export type TelegramLinkFailure = TelegramLinkRefusal | "telegram_link_unavailable";
 
+export interface GoogleMcpQuota {
+  dailyUnits: number;
+  unitsToday: number | null;
+  overLimit: boolean;
+}
+
 interface SlackRoute {
   teams: SlackRouteTeam[];
   issuedAt?: number | undefined;
@@ -178,7 +189,7 @@ interface AuthenticatedPeer {
   telegramChats: string[];
   discordGuilds: string[];
   discordSession: string | null;
-  webhookRoutes: string[];
+  webhookRoutes: Map<string, number>;
   webhookFormats: ReadonlySet<string>;
   githubRepositories: string[];
   watchRelay: boolean;
@@ -207,6 +218,7 @@ export interface SignalGoAwayWaves {
 interface SignalDrain {
   withinMs: number;
   hostIds: Set<string>;
+  waitingSessions: Set<string>;
   timers: Set<ReturnType<typeof setTimeout>>;
 }
 
@@ -488,6 +500,8 @@ const REFUSED_FORMAT = { status: 401 } as const;
 
 const MAXIMUM_RATE_WINDOWS = 100_000;
 const RATE_WINDOW_MILLISECONDS = 60_000;
+const GOOGLE_TOKEN_RATE_FACTOR = 1 / 20;
+const MAXIMUM_GOOGLE_MCP_ACCOUNTS = 200_000;
 const SIGNAL_HELLO_DEADLINE_MILLISECONDS = 30_000;
 const TURN_CREDENTIAL_REUSE_MILLISECONDS = 5 * 60_000;
 const MAXIMUM_SOCKETS_PER_HOST = 4;
@@ -580,6 +594,8 @@ export class SignalService {
   readonly #revokedMemberships = new Map<string, number>();
   readonly #endedHostSessions = new Map<string, Map<string, number>>();
   readonly #rateWindows = new Map<string, { startedAt: number; count: number }>();
+  readonly #googleMcpUnits = new Map<string, number>();
+  #googleMcpDay = "";
   #ticketsIssuedBeforeStartUntil = Math.floor(Date.now() / 1_000) + TICKET_CLOCK_SKEW_SECONDS;
   #routesIssuedBeforeStartUntil = this.#ticketsIssuedBeforeStartUntil;
   #sibling: SignalSibling | null = null;
@@ -703,7 +719,15 @@ export class SignalService {
     };
   }
 
-  importRefusals(refusals: SignalRefusals): void {
+  *importRefusalSteps(parts: readonly SignalRefusals[]): Generator<void> {
+    for (const refusals of parts) {
+      this.#raiseRefusals(refusals);
+      yield;
+    }
+    this.#settleRefusals();
+  }
+
+  #raiseRefusals(refusals: SignalRefusals): void {
     const raise = (target: Map<string, number>, entries: readonly (readonly [string, number])[]) => {
       for (const [key, value] of entries)
         if (value > (target.get(key) ?? Number.NEGATIVE_INFINITY)) target.set(key, value);
@@ -719,6 +743,9 @@ export class SignalService {
     raise(this.#telegramRouteFloor, refusals.telegramRouteFloors);
     raise(this.#discordRouteFloor, refusals.discordRouteFloors);
     raise(this.#webhookRouteFloor, refusals.webhookRouteFloors);
+  }
+
+  #settleRefusals(): void {
     this.#pruneReplayCache();
     this.#tokens.revokeRefusedTrust?.((token) => this.refusesTrust(token));
   }
@@ -1062,12 +1089,24 @@ export class SignalService {
               this.#watchRelays.set(peer.claims.hostId, other.socket.id);
           }
         }
-        for (const route of peer.webhookRoutes) {
-          if (this.#webhookRoutes.get(route) === socket.id) this.#webhookRoutes.delete(route);
+        const heirs = new Set<AuthenticatedPeer>();
+        for (const route of peer.webhookRoutes.keys()) {
+          if (this.#webhookRoutes.get(route) !== socket.id) continue;
+          const heir = this.#webhookRouteHeir(peer, route);
+          if (heir) {
+            this.#webhookRoutes.set(route, heir.socket.id);
+            heirs.add(heir);
+          } else this.#webhookRoutes.delete(route);
         }
         for (const route of peer.githubRepositories) {
           const hosts = this.#githubRepositories.get(route);
           if (hosts?.get(peer.claims.hostId) !== socket.id) continue;
+          const heir = this.#githubRepositoryHeir(peer.claims.hostId, route);
+          if (heir) {
+            hosts.set(peer.claims.hostId, heir.socket.id);
+            heirs.add(heir);
+            continue;
+          }
           hosts.delete(peer.claims.hostId);
           if (hosts.size === 0) this.#githubRepositories.delete(route);
         }
@@ -1075,6 +1114,7 @@ export class SignalService {
           if (this.#discordGuilds.get(guildId) === socket.id) this.#discordGuilds.delete(guildId);
         }
         if (peer.discordSession) this.#discordSessions.delete(peer.discordSession);
+        for (const heir of heirs) yield* this.#sendIngressResume(heir);
       }
       for (const connection of this.#socketConnections(socket.id)) {
         if (connection.client.id === socket.id) {
@@ -1247,6 +1287,32 @@ export class SignalService {
     if (this.#acceptRateKey(key, now)) return null;
     const window = this.#rateWindows.get(key);
     return window ? Math.max(1, window.startedAt + RATE_WINDOW_MILLISECONDS - now) : RATE_WINDOW_MILLISECONDS;
+  }
+
+  acceptGoogleTokenRequest(claims: RemoteTicketClaims, now = Date.now()): "ok" | "unauthorized" | "rate_limited" {
+    if (claims.role !== "host" || this.#isRevoked(claims)) return "unauthorized";
+    return this.#acceptRateKey(`google-host:${claims.hostId}`, now, GOOGLE_TOKEN_RATE_FACTOR) ? "ok" : "rate_limited";
+  }
+
+  googleMcpQuota(
+    claims: RemoteTicketClaims,
+    usage: GoogleMcpUsageReport | undefined,
+    now = Date.now(),
+  ): GoogleMcpQuota {
+    const dailyUnits = claims.googleMcpDailyUnits ?? GOOGLE_MCP_FREE_DAILY_UNITS;
+    const day = googleMcpDay(new Date(now));
+    if (day !== this.#googleMcpDay) {
+      this.#googleMcpUnits.clear();
+      this.#googleMcpDay = day;
+    }
+    if (!usage || usage.day !== day) return { dailyUnits, unitsToday: null, overLimit: false };
+    const key = `${claims.hostId}:${usage.account}`;
+    const known = this.#googleMcpUnits.get(key);
+    const unitsToday = Math.max(known ?? 0, usage.units);
+    if (known !== undefined || this.#googleMcpUnits.size < MAXIMUM_GOOGLE_MCP_ACCOUNTS)
+      this.#googleMcpUnits.set(key, unitsToday);
+    const grewOverLimit = known !== undefined && known >= dailyUnits && usage.units > known;
+    return { dailyUnits, unitsToday, overLimit: grewOverLimit };
   }
 
   acceptWebhookRequest(key: string): boolean {
@@ -1845,7 +1911,12 @@ export class SignalService {
 
   goAway(waves: SignalGoAwayWaves): { hosts: number; waves: number; withoutCapability: number } {
     const withinMs = Math.min(Math.max(0, Math.floor(waves.withinMs)), SIGNAL_GO_AWAY_WITHIN_MS_LIMIT);
-    const drain = this.#drain ?? { withinMs, hostIds: new Set<string>(), timers: new Set() };
+    const drain = this.#drain ?? {
+      withinMs,
+      hostIds: new Set<string>(),
+      waitingSessions: new Set<string>(),
+      timers: new Set(),
+    };
     drain.withinMs = withinMs;
     this.#drain = drain;
     const hostIds: string[] = [];
@@ -2218,7 +2289,7 @@ export class SignalService {
           telegramChats: [],
           discordGuilds: discordRoute.guilds.map((guild) => guild.id),
           discordSession: null,
-          webhookRoutes: webhookRoute.routes.map((route) => route.id),
+          webhookRoutes: new Map(webhookRoute.routes.map((route) => [route.id, route.linkedAt])),
           webhookFormats: new Set(message.peer === "ingress" ? (message.webhookFormats ?? []) : []),
           githubRepositories: githubRoute.repositories.map((repository) =>
             githubRepositoryKey(repository.installationId, repository.id),
@@ -2347,8 +2418,11 @@ export class SignalService {
             resumeToken,
             ...(peer.goAway && this.#homeWatch ? { capabilities: [SIGNAL_HOME_WATCH_CAPABILITY] } : {}),
           });
-          if (peer.goAway && this.#drain?.hostIds.has(claims.hostId))
-            this.#send(socket, { type: "go-away", version: 1, withinMs: clientGoAwayWindow(this.#drain) });
+          const drain = this.#drain;
+          if (peer.goAway && drain?.hostIds.has(claims.hostId) && !drain.waitingSessions.has(claims.sessionId)) {
+            drain.waitingSessions.add(claims.sessionId);
+            this.#send(socket, { type: "go-away", version: 1, withinMs: clientGoAwayWindow(drain) });
+          }
           return;
         }
         if (!host) {
@@ -2462,7 +2536,7 @@ export class SignalService {
           if (route.linkedAt < (this.#webhookRouteFloor.get(route.id) ?? 0)) continue;
           this.#webhookRouteFloor.set(route.id, route.linkedAt);
           this.#webhookRoutes.set(route.id, socket.id);
-          if (!peer.webhookRoutes.includes(route.id)) peer.webhookRoutes.push(route.id);
+          peer.webhookRoutes.set(route.id, route.linkedAt);
           resume?.webhook?.set(route.id, route);
         }
         for (const repository of githubRoute.repositories) {
@@ -2694,6 +2768,29 @@ export class SignalService {
 
   #hostPeers(hostId: string): AuthenticatedPeer[] {
     return this.#indexedPeers(this.#peersByHost, hostId);
+  }
+
+  #liveIngressCopies(hostId: string): AuthenticatedPeer[] {
+    const now = Date.now();
+    return this.#hostPeers(hostId).filter(
+      (peer) => peer.peer === "ingress" && peer.claims.sessionExpiresAt * 1_000 > now && !this.#isRevoked(peer.claims),
+    );
+  }
+
+  #webhookRouteHeir(closing: AuthenticatedPeer, routeId: string): AuthenticatedPeer | null {
+    const floor = this.#webhookRouteFloor.get(routeId) ?? 0;
+    return (
+      this.#liveIngressCopies(closing.claims.hostId).findLast(
+        (peer) =>
+          (peer.webhookRoutes.get(routeId) ?? Number.NEGATIVE_INFINITY) >= floor &&
+          (peer.largeWebhookBodies || !closing.largeWebhookBodies) &&
+          [...closing.webhookFormats].every((format) => peer.webhookFormats.has(format)),
+      ) ?? null
+    );
+  }
+
+  #githubRepositoryHeir(hostId: string, route: string): AuthenticatedPeer | null {
+    return this.#liveIngressCopies(hostId).findLast((peer) => peer.githubRepositories.includes(route)) ?? null;
   }
 
   #hostConnections(hostId: string): ActiveConnection[] {

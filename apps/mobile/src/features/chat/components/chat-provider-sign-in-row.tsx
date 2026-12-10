@@ -1,10 +1,11 @@
 import { type AgentProviderId, providerDisplayName } from "@openbot/contracts/agent-providers";
 import { router } from "expo-router";
-import { Typography } from "heroui-native";
-import { Pressable, View } from "react-native";
+import LogIn from "lucide-react-native/icons/log-in";
+import { View } from "react-native";
 import { useServerProviderStatus } from "@/features/servers/model/use-server-providers";
-import { haptics } from "@/shared/lib/haptics";
+import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { useText } from "@/shared/lib/text";
+import { ChatAgentNotice } from "./chat-agent-notice";
 
 export function useProviderSignInNeeded(serverId: string, provider: AgentProviderId | undefined): boolean {
   const status = useServerProviderStatus(serverId);
@@ -14,26 +15,23 @@ export function useProviderSignInNeeded(serverId: string, provider: AgentProvide
 
 export function ChatProviderSignInRow({ serverId, provider }: { serverId: string; provider: AgentProviderId }) {
   const { t } = useText();
+  const canManageProviders = useMobileWorkspaceSelector((current) => current.canManageProviders(serverId));
   const label = t("mobile.chat.providerSignIn.title", { provider: providerDisplayName(provider) });
   return (
-    <View className="items-start pb-3">
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t("mobile.chat.providerSignIn.open", { label })}
-        className="max-w-[88%] gap-0.5 rounded-[18px] border border-separator bg-control/60 px-3.5 py-2.5"
-        style={({ pressed }) => ({ borderCurve: "continuous", opacity: pressed ? 0.6 : 1 })}
-        onPress={() => {
-          void haptics.selection();
-          router.push({ pathname: "/server-settings/provider", params: { serverId, provider } });
-        }}
-      >
-        <Typography.Paragraph weight="semibold" numberOfLines={2} className="shrink">
-          {label}
-        </Typography.Paragraph>
-        <Typography.Paragraph type="body-xs" className="text-accent">
-          {t("mobile.chat.providerSignIn.action")}
-        </Typography.Paragraph>
-      </Pressable>
+    <View className="pb-3">
+      <ChatAgentNotice
+        icon={LogIn}
+        tone="danger"
+        text={label}
+        action={
+          canManageProviders
+            ? {
+                label: t("mobile.chat.providerSignIn.action"),
+                onPress: () => router.push({ pathname: "/server-settings/provider", params: { serverId, provider } }),
+              }
+            : null
+        }
+      />
     </View>
   );
 }

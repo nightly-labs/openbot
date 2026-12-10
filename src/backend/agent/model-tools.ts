@@ -185,6 +185,7 @@ export interface ListedCustomEndpoint {
   name: string;
   provider: CustomProviderHarness;
   loading: boolean;
+  waitsForAgents?: readonly string[];
 }
 
 const CUSTOM_PROVIDER_SETTINGS = `${FIX_IN} > Custom provider`;
@@ -197,6 +198,11 @@ interface CustomEndpointModels {
   omittedModels?: number;
   turnedOffModels?: TurnedOffModels;
   message?: string;
+}
+
+function endpointWaitMessage(runner: string, agents: readonly string[]): string {
+  const owners = agents.length > 0 ? `the chats of ${agents.join(", ")}` : "its chats";
+  return `${runner} still has background work (a background command or subagent) in ${owners}. ${runner} reads the last change of this endpoint when that work stops, up to 30 minutes after it goes quiet. A restart of ${runner} in ${FIX_IN} reads it now and stops that work.`;
 }
 
 function customEndpointModels(
@@ -218,6 +224,8 @@ function customEndpointModels(
     const listed = matching.slice(0, SHORT_LIST_LENGTH).map((model) => model.id);
     let message: string | undefined;
     if (!canRun) message = `${runner} runs this endpoint and cannot run now. The user fixes it in ${FIX_IN}.`;
+    else if (endpoint.loading && endpoint.waitsForAgents)
+      message = endpointWaitMessage(runner, endpoint.waitsForAgents);
     else if (endpoint.loading)
       message = `${runner} reads the last change of this endpoint after its current task stops.`;
     else if (all.length === 0)
@@ -394,7 +402,7 @@ function listedAccountId(
 ): string {
   if (provider !== "claude" || accountId !== CLAUDE_API_KEY_ACCOUNT_ID || !rows) return accountId;
   if (rows.some((account) => account.id === accountId)) return accountId;
-  return rows.find((account) => account.usesApiKey)?.id ?? accountId;
+  return rows.find((account) => account.id === DEFAULT_PROVIDER_ACCOUNT_ID && account.usesApiKey)?.id ?? accountId;
 }
 
 export function requestedBackupModels(
@@ -403,30 +411,48 @@ export function requestedBackupModels(
   accounts: ProviderAccountRows,
   own: AgentModelChoice,
   statuses: readonly ProviderStatusRow[],
+  saved: AgentBackupModels | null | undefined,
 ): AgentBackupModels | null {
   if (request === null) return null;
   const order: AgentBackupModelChoice[] = [];
+  const add = (choice: AgentBackupModelChoice) => {
+    if (![own, ...order].some((other) => sameAgentModelChoice(other, choice))) order.push(choice);
+  };
   for (const { provider, model, providerAccountId, reasoningEffort } of request.order) {
     const rows = accounts(provider);
     const accountId = listedAccountId(provider, providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID, rows);
     if (rows ? !rows.some((account) => account.id === accountId) : accountId !== DEFAULT_PROVIDER_ACCOUNT_ID) {
+      const kept = saved?.order.find((choice) =>
+        sameAgentModelChoice(choice, { provider, model, ...(providerAccountId ? { providerAccountId } : {}) }),
+      );
+      if (kept) {
+        add(kept);
+        continue;
+      }
       throw new AgentSettingsRefused(
         sourceText("error.provider.accountNotFound", { provider: providerLabel(provider) }),
       );
     }
     const account = accountId === DEFAULT_PROVIDER_ACCOUNT_ID ? {} : { providerAccountId: accountId };
-    const listed = requestedToolModel(
-      { provider, model, reasoningEffort },
-      modelsOf({ provider, ...account }),
-      statuses,
+    const unchanged = saved?.order.find(
+      (choice) =>
+        sameAgentModelChoice(choice, { provider, model, ...account }) && choice.reasoningEffort === reasoningEffort,
     );
+    let listed: AgentModelOption | null;
+    try {
+      listed = requestedToolModel({ provider, model, reasoningEffort }, modelsOf({ provider, ...account }), statuses);
+    } catch (error) {
+      if (!unchanged || !(error instanceof AgentSettingsRefused)) throw error;
+      add(unchanged);
+      continue;
+    }
     const choice: AgentBackupModelChoice = {
       provider,
       model: listed?.id ?? model,
       ...account,
       ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
     };
-    if (![own, ...order].some((other) => sameAgentModelChoice(other, choice))) order.push(choice);
+    add(choice);
   }
   return request.automatic || order.length > 0 ? { automatic: request.automatic, order } : null;
 }
@@ -518,8 +544,37 @@ function ownProviderFirst(models: AgentModelOption[], provider: AgentProvider): 
   ];
 }
 
+export interface AccountModelLists {
+  agentModels(choice: Pick<AgentModelChoice, "provider" | "providerAccountId">): AgentModelOption[];
+  poolModel?(provider: AgentProvider, model: string): AgentModelOption | undefined;
+}
+
+export function requestedAccount(
+  target: Pick<AgentSummary, "provider" | "providerAccountId">,
+  provider: AgentProvider,
+  providerAccountId: string | null | undefined,
+): string | undefined {
+  if (providerAccountId !== undefined) return providerAccountId ?? undefined;
+  return provider === target.provider ? target.providerAccountId : undefined;
+}
+
+export function requestModels(
+  target: Pick<AgentSummary, "provider" | "providerAccountId">,
+  request: Pick<ModelRequest, "provider" | "model"> & { providerAccountId?: string | null | undefined },
+  lists: AccountModelLists,
+): AgentModelOption[] {
+  const provider = request.provider ?? target.provider;
+  const models = lists.agentModels({
+    provider,
+    providerAccountId: requestedAccount(target, provider, request.providerAccountId),
+  });
+  const pooled =
+    !request.providerAccountId && request.model !== undefined ? lists.poolModel?.(provider, request.model) : undefined;
+  return pooled ? [...models, pooled] : models;
+}
+
 export function requestedRuntime(
-  target: Pick<AgentSummary, "provider" | "model" | "reasoningEffort">,
+  target: Pick<AgentSummary, "provider" | "model" | "reasoningEffort" | "pendingRuntime">,
   request: ModelRequest,
   models: AgentModelOption[],
   statuses: readonly ProviderStatusRow[],
@@ -533,8 +588,12 @@ export function requestedRuntime(
     statuses,
   );
   if (requested) {
-    const keptEffort = requested.supportedReasoningEfforts.includes(target.reasoningEffort)
-      ? target.reasoningEffort
+    const nextEffort =
+      target.pendingRuntime?.provider === requested.provider
+        ? target.pendingRuntime.reasoningEffort
+        : target.reasoningEffort;
+    const keptEffort = requested.supportedReasoningEfforts.includes(nextEffort)
+      ? nextEffort
       : requested.defaultReasoningEffort;
     return {
       provider: requested.provider,

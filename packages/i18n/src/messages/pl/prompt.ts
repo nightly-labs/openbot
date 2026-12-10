@@ -26,6 +26,17 @@ export const messages = {
   "prompt.approval.allow": "Zezwól",
   "prompt.approval.alwaysAllow": "Zawsze zezwalaj",
   "prompt.approval.deny": "Odrzuć",
+  "prompt.inbox.label": "Prośby",
+  "prompt.inbox.title": "{agent} potrzebuje ciebie",
+  "prompt.inbox.needsYou": "Potrzebuje ciebie",
+  "prompt.inbox.hint.enter": "Naciśnij ↑ w pustej wiadomości, aby odpowiedzieć klawiszami",
+  "prompt.inbox.hint.keys": "1–9 wybierz · Spacja zaznacz · Enter wyślij · Esc wróć",
+  "prompt.inbox.count": {
+    one: "{count} prośba",
+    few: "{count} prośby",
+    many: "{count} próśb",
+    other: "{count} prośby",
+  },
   "prompt.approval.cut":
     "Ta karta pokazuje tylko początek żądania, więc można je tylko odrzucić. Jeśli przycisk Zezwól nie pojawi się wkrótce, zaktualizuj OpenBot na serwerze.",
   "prompt.approval.report.bugHeadline": "Znalazłeś błąd? Naprawmy go.",
@@ -114,6 +125,8 @@ export const messages = {
     "Agenci na tym serwerze nie mogą używać kredytów. Poproś właściciela lub administratora serwera o włączenie tej opcji.",
   "prompt.creditsHold.dontAsk": "Nie pytaj ponownie",
   "prompt.creditsHold.skip": "Pomiń",
+  "prompt.creditsHold.ownUse": "Zapłacić {cost} z własnych kredytów ({balance})?",
+  "prompt.creditsHold.useOwn": "Potwierdź",
   "prompt.creditsHold.turnOn": "Włącz",
   "prompt.creditsHold.dontAskServer": "Agenci na tym serwerze przestają prosić wszystkich członków o kredyty.",
   "prompt.creditsHold.dontAskMember":

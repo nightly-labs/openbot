@@ -80,7 +80,7 @@ export const messages = {
   "agentSettings.backupModels.intro":
     "{name}이(가) 글을 쓰기 시작하기 전에 {model}의 사용 한도에 도달하면, 어떤 모델을 사용할지 {name}이(가) 물어봐요.",
   "agentSettings.backupModels.introAutomatic":
-    "{model}의 사용 한도에 도달하면 {name}이(가) 순서상 사용 가능한 첫 번째 모델로 전환해요. {name}이(가) 글을 쓰기 시작하기 전에 {model}이(가) 제공자 오류로 실패해도 전환해요.",
+    "{model}의 사용 한도나 지출 한도에 도달하면 {name}이(가) 순서상 사용 가능한 첫 번째 모델로 전환해요. {name}이(가) 글을 쓰기 시작하기 전에 {model}이(가) 제공자 오류로 실패해도 전환해요.",
   "agentSettings.backupModels.ask": "전환 전에 묻기",
   "agentSettings.backupModels.order": "순서",
   "agentSettings.backupModels.listLabel": "백업 모델 (순서대로)",
@@ -242,6 +242,17 @@ export const messages = {
   "agentSettings.builtinMemory.title": "OpenBot 메모리",
   "agentSettings.builtinMemory.description":
     "에이전트가 자신의 메모리를 저장하고 읽어요. Mem0 같은 메모리 앱만 쓰려면 끄세요. 저장된 메모리는 그대로 남아요.",
+  "agentSettings.memorySource.title": "메모리",
+  "agentSettings.memorySource.openbot": "OpenBot",
+  "agentSettings.memorySource.off": "꺼짐",
+  "agentSettings.memorySource.account": "{name} 계정",
+  "agentSettings.memorySource.signedIn": "로그인됨",
+  "agentSettings.memorySource.signIn": "로그인",
+  "agentSettings.memorySource.signingIn": "로그인 중",
+  "agentSettings.memorySource.signInTitle": "{agent}용 {name} 로그인",
+  "agentSettings.memorySource.signInDescription":
+    "{agent}이(가) {name} 계정에 메모리를 저장하고 찾아요. 에이전트마다 각자 로그인해요. OpenBot이 저장한 메모리는 그대로 남아요.",
+  "agentSettings.memorySource.readFailed": "메모리 설정을 읽지 못했어요.",
   "agentSettings.browserProfile.label": "브라우저 프로필",
   "agentSettings.browserProfile.shared": "공유",
   "agentSettings.browserProfile.agent": "이 에이전트만",

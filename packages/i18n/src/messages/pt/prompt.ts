@@ -26,6 +26,12 @@ export const messages = {
   "prompt.approval.allow": "Permitir",
   "prompt.approval.alwaysAllow": "Sempre permitir",
   "prompt.approval.deny": "Negar",
+  "prompt.inbox.label": "Pedidos",
+  "prompt.inbox.title": "{agent} precisa de você",
+  "prompt.inbox.needsYou": "Precisa de você",
+  "prompt.inbox.hint.enter": "Pressione ↑ em uma mensagem vazia para responder com o teclado",
+  "prompt.inbox.hint.keys": "1–9 escolher · Espaço marcar · Enter enviar · Esc voltar",
+  "prompt.inbox.count": { one: "{count} pedido", other: "{count} pedidos" },
   "prompt.approval.cut":
     "Este cartão mostra só o início da solicitação, então oferece apenas Negar. Se Permitir não aparecer logo, atualize o OpenBot no servidor.",
   "prompt.approval.report.bugHeadline": "Encontrou um erro? Vamos corrigi-lo.",
@@ -110,6 +116,8 @@ export const messages = {
     "Os agentes deste servidor não podem usar créditos. Peça a um proprietário ou administrador do servidor para ativar.",
   "prompt.creditsHold.dontAsk": "Não perguntar de novo",
   "prompt.creditsHold.skip": "Pular",
+  "prompt.creditsHold.ownUse": "Pagar {cost} com seus próprios créditos ({balance})?",
+  "prompt.creditsHold.useOwn": "Confirmar",
   "prompt.creditsHold.turnOn": "Ativar",
   "prompt.creditsHold.dontAskServer": "Os agentes deste servidor deixam de pedir créditos a todos os membros.",
   "prompt.creditsHold.dontAskMember":

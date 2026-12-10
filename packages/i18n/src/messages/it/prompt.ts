@@ -26,6 +26,12 @@ export const messages = {
   "prompt.approval.allow": "Consenti",
   "prompt.approval.alwaysAllow": "Consenti sempre",
   "prompt.approval.deny": "Nega",
+  "prompt.inbox.label": "Richieste",
+  "prompt.inbox.title": "{agent} ha bisogno di te",
+  "prompt.inbox.needsYou": "Ha bisogno di te",
+  "prompt.inbox.hint.enter": "Premi ↑ in un messaggio vuoto per rispondere con i tasti",
+  "prompt.inbox.hint.keys": "1–9 scegli · Spazio seleziona · Invio invia · Esc indietro",
+  "prompt.inbox.count": { one: "{count} richiesta", other: "{count} richieste" },
   "prompt.approval.cut":
     "Questa scheda mostra solo l’inizio della richiesta, quindi offre solo Rifiuta. Se Consenti non appare a breve, aggiorna OpenBot sul server.",
   "prompt.approval.report.bugHeadline": "Hai trovato un bug? Risolviamolo.",
@@ -111,6 +117,8 @@ export const messages = {
     "Gli agenti di questo server non possono usare i crediti. Chiedi a un proprietario o a un amministratore del server di attivarlo.",
   "prompt.creditsHold.dontAsk": "Non chiedere più",
   "prompt.creditsHold.skip": "Salta",
+  "prompt.creditsHold.ownUse": "Pagare {cost} con i tuoi crediti ({balance})?",
+  "prompt.creditsHold.useOwn": "Conferma",
   "prompt.creditsHold.turnOn": "Attiva",
   "prompt.creditsHold.dontAskServer": "Gli agenti di questo server smettono di chiedere crediti a tutti i membri.",
   "prompt.creditsHold.dontAskMember":
