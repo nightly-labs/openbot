@@ -8,7 +8,9 @@ import { join, resolve } from "node:path";
 import { Readable } from "node:stream";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
+import { agentDisplayEnvironment, hasSeparateAgentDisplay } from "../src/main/agent-display";
 import { CuaDriverActionTap } from "../src/main/cua-driver-action-tap";
+import { cuaDriverSendsForegroundInput } from "../src/main/cua-driver-runtime";
 import { parseAnswerLine } from "../src/main/cua-driver-structured-text";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -18,14 +20,15 @@ const DRIVER =
 const ELECTRON = join(ROOT, "node_modules/electron/dist/electron");
 const WINDOW_MANAGER = join(ROOT, "scripts/cua-driver-foreground-input-e2e-wm.py");
 const WINDOW_TITLE = "OpenBot foreground input e2e";
+const SECOND_WINDOW_TITLE = "OpenBot foreground input e2e second agent";
 const DEADLINE_MS = 20_000;
 
 const PROBE_MAIN = `
 const { app, BrowserWindow } = require("electron");
 app.whenReady().then(async () => {
-  const window = new BrowserWindow({ width: 640, height: 360, x: 0, y: 0, title: ${JSON.stringify(WINDOW_TITLE)} });
+  const window = new BrowserWindow({ width: 600, height: 360, x: Number(process.env.PROBE_X), y: 0, title: process.env.PROBE_TITLE });
   window.on("page-title-updated", (event) => event.preventDefault());
-  await window.loadURL("data:text/html,<div id=field contenteditable=true style='width:600px;height:300px'></div><script>field.focus()</script>");
+  await window.loadURL("data:text/html,<div id=field contenteditable=true style='width:560px;height:300px'></div><script>field.focus()</script>");
   window.focus();
   setInterval(async () => {
     const text = await window.webContents.executeJavaScript("field.textContent");
@@ -36,16 +39,19 @@ app.whenReady().then(async () => {
 
 interface Report {
   display: string;
+  separateAgentDisplay: boolean;
+  foregroundInput: boolean;
   driver: string;
   hiddenTools: string[];
   deliveryModeTools: string[];
   calls: {
+    agent: number;
     name: string;
     sent: DynamicRecord;
     mode: unknown;
     path: unknown;
     ok: unknown;
-    typed: string;
+    typed: string[];
     answer: string;
   }[];
   masterDevices: string[];
@@ -148,9 +154,11 @@ async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
   const work = await mkdtemp(join(tmpdir(), "openbot-foreground-e2e-"));
   const children: ChildProcess[] = [];
-  const tap = new CuaDriverActionTap(Date.now, undefined, null, true);
+  let tap: CuaDriverActionTap | null = null;
   const report: Report = {
     display: "",
+    separateAgentDisplay: false,
+    foregroundInput: false,
     driver: DRIVER,
     hiddenTools: [],
     deliveryModeTools: [],
@@ -159,11 +167,24 @@ async function main(): Promise<void> {
     passed: false,
   };
   let client: LineClient | null = null;
+  let secondClient: LineClient | null = null;
   try {
     const display = await startXvfb(children);
     report.display = display;
-    const { WAYLAND_DISPLAY: _wayland, ELECTRON_RUN_AS_NODE: _electronAsNode, ...inherited } = process.env;
-    const env = { ...inherited, DISPLAY: display, CUA_DRIVER_EMBEDDED: "1", CUA_DRIVER_RS_TELEMETRY_ENABLED: "0" };
+    delete process.env.WAYLAND_DISPLAY;
+    process.env.OPENBOT_AGENT_DISPLAY = display;
+    report.separateAgentDisplay = hasSeparateAgentDisplay(process.platform);
+    report.foregroundInput = cuaDriverSendsForegroundInput(process.platform);
+    assert.ok(report.separateAgentDisplay, "The Xvfb display is the separate agent display, as on a server.");
+    assert.ok(report.foregroundInput, "A separate Xvfb agent display gets foreground input.");
+    tap = new CuaDriverActionTap(Date.now, undefined, null, report.foregroundInput);
+    const { ELECTRON_RUN_AS_NODE: _electronAsNode, ...inherited } = process.env;
+    const env = {
+      ...inherited,
+      ...agentDisplayEnvironment(process.platform),
+      CUA_DRIVER_EMBEDDED: "1",
+      CUA_DRIVER_RS_TELEMETRY_ENABLED: "0",
+    };
     const windowManager = spawn("python3", ["-I", WINDOW_MANAGER], { env, stdio: ["ignore", "pipe", "ignore"] });
     children.push(windowManager);
     let managerReady = false;
@@ -174,15 +195,29 @@ async function main(): Promise<void> {
 
     writeFileSync(join(work, "package.json"), JSON.stringify({ name: "foreground-probe", main: "main.js" }));
     writeFileSync(join(work, "main.js"), PROBE_MAIN);
-    const probe = spawn(ELECTRON, ["--no-sandbox", "--ozone-platform=x11", work], {
-      env,
-      stdio: ["ignore", "pipe", "ignore"],
-    });
-    children.push(probe);
-    let typed = "";
-    onLines(probe.stdout, (line) => {
-      if (line.startsWith("TEXT ")) typed = JSON.parse(line.slice(5));
-    });
+    const typed: [string, string] = ["", ""];
+    const probesReady: [boolean, boolean] = [false, false];
+    const probeWindows = [
+      { title: SECOND_WINDOW_TITLE, x: 640, index: 1 },
+      { title: WINDOW_TITLE, x: 0, index: 0 },
+    ] as const;
+    for (const probeWindow of probeWindows) {
+      const probe = spawn(
+        ELECTRON,
+        ["--no-sandbox", "--ozone-platform=x11", `--user-data-dir=${join(work, `probe-${probeWindow.index}`)}`, work],
+        {
+          env: { ...env, PROBE_TITLE: probeWindow.title, PROBE_X: String(probeWindow.x) },
+          stdio: ["ignore", "pipe", "ignore"],
+        },
+      );
+      children.push(probe);
+      onLines(probe.stdout, (line) => {
+        if (!line.startsWith("TEXT ")) return;
+        typed[probeWindow.index] = JSON.parse(line.slice(5));
+        probesReady[probeWindow.index] = true;
+      });
+      await waitFor(() => (probesReady[probeWindow.index] ? true : null), `the probe window ${probeWindow.title}`);
+    }
 
     const driverSocket = join(work, "driver.sock");
     const tapSocket = join(work, "tap.sock");
@@ -190,6 +225,7 @@ async function main(): Promise<void> {
     await waitFor(() => (existsSync(driverSocket) ? true : null), "the driver socket");
     await Effect.runPromise(tap.listen({ upstream: driverSocket, tap: tapSocket }));
     client = new LineClient(tapSocket);
+    secondClient = new LineClient(tapSocket);
 
     const listed = await client.request({ method: "list" });
     const tools = isDynamicRecord(listed.result) && Array.isArray(listed.result.tools) ? listed.result.tools : [];
@@ -209,12 +245,17 @@ async function main(): Promise<void> {
 
     const windows = await client.request({ method: "call", name: "list_windows", args: {} });
     const listedWindows = structured(windows).windows;
-    const window = (Array.isArray(listedWindows) ? listedWindows : []).find(
-      (entry) => isDynamicRecord(entry) && entry.title === WINDOW_TITLE,
-    );
-    assert.ok(isDynamicRecord(window), `The probe window is listed: ${JSON.stringify(windows).slice(0, 400)}`);
+    const findWindow = (title: string) => {
+      const found = (Array.isArray(listedWindows) ? listedWindows : []).find(
+        (entry) => isDynamicRecord(entry) && entry.title === title,
+      );
+      assert.ok(isDynamicRecord(found), `The window ${title} is listed: ${JSON.stringify(windows).slice(0, 400)}`);
+      return { pid: found.pid, window_id: found.window_id ?? found.id };
+    };
+    const window = findWindow(WINDOW_TITLE);
+    const secondWindow = findWindow(SECOND_WINDOW_TITLE);
     const pid = window.pid;
-    const windowId = window.window_id ?? window.id;
+    const windowId = window.window_id;
 
     const calls: { name: string; args: DynamicRecord; expect: string }[] = [
       { name: "type_text", args: { pid, window_id: windowId, text: "abc" }, expect: "abc" },
@@ -236,15 +277,17 @@ async function main(): Promise<void> {
     for (const call of calls) {
       const answer = await client.request({ method: "call", name: call.name, args: call.args });
       const delivery = deliveryOf(answer);
-      const arrived = await waitFor(() => (typed === call.expect ? typed : null), `the text ${call.expect}`).catch(
-        () => typed,
-      );
+      const arrived = await waitFor(
+        () => (typed[0] === call.expect ? typed[0] : null),
+        `the text ${call.expect}`,
+      ).catch(() => typed[0]);
       report.calls.push({
+        agent: 1,
         name: call.name,
         sent: call.args,
         ...delivery,
         ok: answer.ok,
-        typed: arrived,
+        typed: [arrived, typed[1]],
         answer: JSON.stringify(answer.result).slice(0, 1500),
       });
       assert.equal(
@@ -253,6 +296,34 @@ async function main(): Promise<void> {
         `${call.name} typed into the Electron window: ${JSON.stringify(answer).slice(0, 600)}`,
       );
     }
+
+    const firstAgent = client;
+    const secondAgent = secondClient;
+    const together = [
+      { agent: 1, client: firstAgent, args: { ...window, text: "one" } },
+      { agent: 2, client: secondAgent, args: { ...secondWindow, text: "two" } },
+    ];
+    const answers = await Promise.all(
+      together.map((entry) => entry.client.request({ method: "call", name: "type_text", args: entry.args })),
+    );
+    const expected = ["abcdefone", "two"];
+    const arrived = await waitFor(
+      () => (typed[0] === expected[0] && typed[1] === expected[1] ? typed : null),
+      "the text of two agents in their own windows",
+    ).catch(() => typed);
+    together.forEach((entry, index) => {
+      const answer = answers[index] ?? {};
+      report.calls.push({
+        agent: entry.agent,
+        name: "type_text",
+        sent: entry.args,
+        ...deliveryOf(answer),
+        ok: answer.ok,
+        typed: [...arrived],
+        answer: JSON.stringify(answer.result).slice(0, 1500),
+      });
+    });
+    assert.deepEqual(arrived, expected, "Each agent's text reached its own window when two agents typed together.");
     report.masterDevices = execFileSync("python3", ["-I", WINDOW_MANAGER, "masters"], { env, encoding: "utf8" })
       .split("\n")
       .filter(Boolean);
@@ -261,7 +332,8 @@ async function main(): Promise<void> {
   } finally {
     writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
     client?.close();
-    await Effect.runPromise(tap.close());
+    secondClient?.close();
+    if (tap) await Effect.runPromise(tap.close());
     for (const child of children.reverse()) child.kill();
     await rm(work, { recursive: true, force: true });
   }

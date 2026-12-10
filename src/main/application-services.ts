@@ -262,6 +262,7 @@ import {
   CuaDriverRuntime,
   cuaDriverCommandAlias,
   cuaDriverDrivesWayland,
+  cuaDriverSendsForegroundInput,
   resolveCuaDriverEndpoint,
 } from "./cua-driver-runtime";
 import { type CustomAgentChanges, createCustomAgentChanges } from "./custom-agent-changes";
@@ -2193,10 +2194,7 @@ export async function createApplicationServices({
       applicationsDirectory: "/Applications",
     });
   };
-  const computerUseForegroundInput =
-    process.platform === "linux" &&
-    !cuaDriverDrivesWayland(process.platform) &&
-    !hasSeparateAgentDisplay(process.platform);
+  const computerUseForegroundInput = cuaDriverSendsForegroundInput(process.platform);
   const agentsShareDisplay = !hasSeparateAgentDisplay(process.platform);
   const drawsComputerUseHighlight = agentsShareDisplay && (process.platform !== "linux" || x11OverlaysShow());
   const cuaDriverDrawsCursor =

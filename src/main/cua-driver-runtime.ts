@@ -662,6 +662,10 @@ export function cuaDriverDrivesWayland(platform: NodeJS.Platform): boolean {
   return flag !== "" && flag !== "0" && flag.toLowerCase() !== "false";
 }
 
+export function cuaDriverSendsForegroundInput(platform: NodeJS.Platform): boolean {
+  return platform === "linux" && !cuaDriverDrivesWayland(platform);
+}
+
 const assertPrivateDirectoryEffect = Effect.fn("CuaDriver.privateDirectory")(function* (directory: string) {
   const stats = yield* cuaIO(() => lstat(directory));
   if (!stats.isDirectory()) {
