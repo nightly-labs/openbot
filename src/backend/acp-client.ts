@@ -28,7 +28,12 @@ import {
 } from "@agentclientprotocol/sdk";
 import { agentProviderName } from "@openbot/contracts/agent-providers";
 import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
-import type { AgentSessionSettingsSnapshot, AgentSessionSettingValue, McpServerConfig } from "@openbot/contracts/ipc";
+import {
+  type AgentSessionSettingsSnapshot,
+  type AgentSessionSettingValue,
+  COMPUTER_USE_MCP_SERVER_ID,
+  type McpServerConfig,
+} from "@openbot/contracts/ipc";
 import { type DynamicRecord, isBoolean, isString } from "@openbot/contracts/runtime-values";
 import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText } from "@openbot/logging";
@@ -995,7 +1000,6 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           for (const thread of threads) this.#noteIdleStop(thread);
           for (const thread of threads) this.#keepStoppedPrompts(thread);
           for (const thread of threads) thread.mcp.close();
-          yield* Effect.forEach(threads, (thread) => thread.relays, { concurrency: "unbounded", discard: true });
           yield* Effect.forEach(
             threads,
             (thread) => (thread.transport ? thread.transport.stop(Effect.void).pipe(Effect.ignore) : Effect.void),
@@ -1006,6 +1010,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
             (transport) => transport.stop(Effect.void).pipe(Effect.ignore),
             { concurrency: "unbounded", discard: true },
           );
+          yield* Effect.forEach(threads, (thread) => thread.relays, { concurrency: "unbounded", discard: true });
           this.#startingThreads.clear();
           this.#stopSubagents();
           this.#serverRequests.rejectAll("ACP session stopped.");
@@ -1211,8 +1216,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     this.#threads.detach(thread);
     this.#stopThreadSubagents(thread.id);
     thread.mcp.close();
-    Effect.runFork(thread.relays);
-    if (thread.transport) Effect.runFork(thread.transport.stop(Effect.void).pipe(Effect.ignore));
+    Effect.runFork(
+      thread.transport
+        ? thread.transport.stop(Effect.void).pipe(Effect.ignore, Effect.andThen(thread.relays))
+        : thread.relays,
+    );
   }
 
   readonly #closeSession = Effect.fn("AcpAgentClient.closeSession")(function* (
@@ -1223,8 +1231,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     this.#noteIdleStop(thread);
     this.#stopThreadSubagents(thread.id);
     thread.mcp.close();
+    if (thread.transport) return yield* thread.transport.stop(Effect.void).pipe(Effect.ensuring(thread.relays));
     yield* thread.relays;
-    if (thread.transport) return yield* thread.transport.stop(Effect.void);
     yield* providerCall(() =>
       this.#transport.connection?.closeSession({ sessionId: thread.id, ...this.#forcedClose }).catch(() => undefined),
     );
@@ -1798,8 +1806,12 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return transport;
   });
 
-  #explainSessionEnd(transport: AcpConnection, error: unknown): Effect.Effect<ProviderClientOperationError> {
-    return transport.explainEnd(error, transport.ended).pipe(
+  #explainSessionEnd(
+    transport: AcpConnection,
+    error: unknown,
+    serverLost = false,
+  ): Effect.Effect<ProviderClientOperationError> {
+    return transport.explainEnd(error, transport.ended, serverLost).pipe(
       Effect.catch(() => Effect.succeed(error)),
       Effect.map(providerFailure),
     );
@@ -1925,6 +1937,15 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const before = this.#flavor.sessionProcessesBefore;
     const version = this.#initialization?.agentInfo?.version;
     return before !== undefined && typeof version === "string" && olderVersion(version, before);
+  }
+
+  #handsOffComputerUse(usable: readonly UsableMcpServer[], given: readonly AcpMcpServer[]): boolean {
+    if (!this.#flavor.computerUseSessionProcesses) return false;
+    const names = new Set(given.map((server) => server.name));
+    return usable.some(
+      (server) =>
+        server.config.id === COMPUTER_USE_MCP_SERVER_ID && server.error === undefined && names.has(server.config.name),
+    );
   }
 
   get #supportsSessionResume(): boolean {
@@ -2118,7 +2139,25 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       (mcp) =>
         Effect.gen({ self: this }, function* () {
           try {
-            if (this.#sessionProcesses)
+            const ownMcpServerNames = this.#ownMcpServerNames(cwd);
+            const usable = providerResult(
+              yield* Effect.result(
+                usableMcpServers(
+                  agentMcpServers(this.options.mcpServers?.(agentId) ?? [], computerUse),
+                  this.options.mcpToolRuntimes?.(),
+                  this.options.mcpEndpoint,
+                  agentId,
+                ).pipe(toProviderClientOperationError),
+              ),
+            );
+            const handoff = acpMcpServers(
+              usable,
+              ownMcpServerNames,
+              this.#flavor.mcpServerName,
+              relaysStdio,
+              Math.max(0, (this.#flavor.mcpServerLimit ?? Number.POSITIVE_INFINITY) - mcp.servers.length),
+            );
+            if (this.#sessionProcesses || this.#handsOffComputerUse(usable, handoff.servers))
               transport = providerResult(yield* Effect.result(this.#startSessionProcess(() => threadRef)));
             const sessionTransport = transport;
             const connection = () =>
@@ -2145,24 +2184,6 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
             let configOptions: SessionConfigOption[];
             let currentModelId: string | null;
             let listsModels: boolean;
-            const ownMcpServerNames = this.#ownMcpServerNames(cwd);
-            const usable = providerResult(
-              yield* Effect.result(
-                usableMcpServers(
-                  agentMcpServers(this.options.mcpServers?.(agentId) ?? [], computerUse),
-                  this.options.mcpToolRuntimes?.(),
-                  this.options.mcpEndpoint,
-                  agentId,
-                ).pipe(toProviderClientOperationError),
-              ),
-            );
-            const handoff = acpMcpServers(
-              usable,
-              ownMcpServerNames,
-              this.#flavor.mcpServerName,
-              relaysStdio,
-              Math.max(0, (this.#flavor.mcpServerLimit ?? Number.POSITIVE_INFINITY) - mcp.servers.length),
-            );
             this.options.reportMcpDrops?.(this.provider, handoff.dropped);
             let given = handoff.servers;
             if (relaysStdio) {
@@ -2330,8 +2351,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           if (transport) this.#openingSessionProcesses.delete(transport);
           if (retained) return;
           mcp.close();
-          if (closeRelays) yield* closeRelays;
           if (transport) yield* transport.stop(Effect.void).pipe(Effect.ignore);
+          if (closeRelays) yield* closeRelays;
         }),
     );
   });
@@ -3215,7 +3236,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     } catch (error) {
       if (turn.stallCancel !== null && !turn.stopped) return;
       const transport = thread.transport;
-      const serverLost = !turn.stopped && !transport && this.#flavor.serverLost?.(error) === true;
+      const lost = !turn.stopped && this.#flavor.serverLost?.(error) === true;
+      const serverLost = lost && !transport;
       const failure = turn.stopped
         ? error
         : serverLost
@@ -3223,9 +3245,17 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               .explainEnd(error, this.#transport.ended, true)
               .pipe(Effect.catch(() => Effect.succeed(error)))
           : transport
-            ? (yield* this.#explainSessionEnd(transport, error)).cause
+            ? (yield* this.#explainSessionEnd(transport, error, lost)).cause
             : this.#transport.explainClose(error);
-      if (serverLost && failure instanceof AgentProcessExitError) return;
+      if (lost && failure instanceof AgentProcessExitError) {
+        if (!transport) return;
+        if (this.#othersBusy(thread.id, false)) {
+          yield* this.#completeTurn(thread, turn, "failed", error);
+          return;
+        }
+        yield* this.#endAgentProcess(failure.message);
+        return;
+      }
       if (!turn.stopped && this.#flavor.emptyAnswerError?.test(failureText(failure))) {
         if (turn.answerOptional) {
           yield* this.#completeTurn(thread, turn, "completed", null);
@@ -3258,15 +3288,18 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     }
   });
 
+  #othersBusy(threadId: string, answeredFirst: boolean): boolean {
+    return (
+      (answeredFirst && !this.#promptAnswered) ||
+      this.#startingThreads.size > 0 ||
+      [...this.#openingTurns.keys()].some((id) => id !== threadId) ||
+      [...this.#threads.ids()].some((id) => id !== threadId && this.#threads.get(id)?.activeTurn)
+    );
+  }
+
   #endFailingProcess(threadId: string, message: string, answeredFirst: boolean): Effect.Effect<void> {
     return Effect.suspend(() => {
-      if (
-        (answeredFirst && !this.#promptAnswered) ||
-        this.#startingThreads.size > 0 ||
-        [...this.#openingTurns.keys()].some((id) => id !== threadId) ||
-        [...this.#threads.ids()].some((id) => id !== threadId && this.#threads.get(id)?.activeTurn)
-      )
-        return Effect.void;
+      if (this.#othersBusy(threadId, answeredFirst)) return Effect.void;
       this.#promptAnswered = false;
       return this.#endAgentProcess(message);
     });
