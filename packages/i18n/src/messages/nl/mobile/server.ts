@@ -101,7 +101,7 @@ export const messages = {
   "mobile.server.remoteDesktop.stats.fpsOf": "{fps} van {requested} fps",
   "mobile.server.remoteDesktop.stats.delay": "Vertraging per frame",
   "mobile.server.remoteDesktop.stats.decode": "Decoderen op de telefoon",
-  "mobile.server.remoteDesktop.stats.buffer": "Wachten op de telefoon",
+  "mobile.server.remoteDesktop.stats.buffer": "Wachttijd op de telefoon",
   "mobile.server.remoteDesktop.stats.host": "Opname op de computer",
   "mobile.server.remoteDesktop.stats.streamer": "Streamer op de computer",
   "mobile.server.remoteDesktop.stats.network": "Netwerk",
