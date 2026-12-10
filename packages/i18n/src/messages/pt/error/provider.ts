@@ -291,6 +291,8 @@ export const messages = {
     "O servidor do modelo ficou sem memória para esta conversa. Comece uma nova conversa, ou carregue o modelo com um contexto menor e informe a mesma janela nas configurações do provedor no OpenBot.",
   "error.provider.opencodeContextTooSmall":
     "Esta conversa não cabe na janela de contexto do modelo. No Ollama ou no LM Studio, carregue o modelo com um contexto maior e informe a mesma janela nas configurações do provedor no OpenBot. Ou escolha um modelo maior.",
+  "error.provider.opencodeTokensPerMinuteTooSmall":
+    "O plano do provedor do modelo aceita só {limit} tokens por minuto. Esta mensagem precisa de {requested} tokens, porque também contém as instruções e as ferramentas do agente. Aguardar ou enviar uma mensagem mais curta não resolve isso. Escolha outro modelo, ou um plano maior na conta do provedor.",
   "error.provider.opencodeFreeLimit":
     "Os modelos gratuitos do OpenCode atingiram o limite de uso. Todos os modelos gratuitos compartilham esse limite. Para continuar, cole uma chave do OpenCode Go nas configurações do OpenCode ou escolha um modelo de outro provedor.",
   "error.provider.opencodeProviderFailed":
