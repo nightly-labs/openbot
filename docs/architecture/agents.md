@@ -1144,6 +1144,12 @@ while a refused hold of the account lasts. Pi, OpenCode and other providers that
 key for each model keep the hold on the one model. `TurnLifecycle` records the hold when the error comes, before the end of the turn picks a backup,
 so no backup model on the refused account runs, and a backup on another provider or account takes over.
 A completed turn on that account, or a new sign-in (`credentialChanged`), ends the hold (#19025).
+A failed sign-in before the turn starts (a `ProviderSignInError`, or a start error that
+`classifyFailure` calls `authentication`, such as the Codex "refresh token was revoked" error) does
+the same in `DrainScheduler`: when the agent switches without asking and a backup stays ready after
+the hold, the messages go back to the queue, the agent moves to its backup, and the main chat shows
+the sign-in error once. Channel and chat-app messages, and an agent with no ready backup, keep the
+failure with the sign-in error (#27956).
 
 A task report of the agent's own task (`senderTaskId`, sent by the agent to itself) can also end with
 no text and no step (#19076). The task tab and the report row in the main chat already show the
