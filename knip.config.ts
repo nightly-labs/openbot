@@ -65,6 +65,7 @@ const config: KnipConfig = {
         "solid-recharts",
         "solid-sonner",
         "expo",
+        "pdfjs-dist",
         "@noble/hashes",
         "@cacheable/node-cache",
         "@hapi/boom",
