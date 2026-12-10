@@ -1,4 +1,5 @@
 import { avatarHeadColor } from "@openbot/brand/bloub-avatar";
+import { ROUTINE_MINIMUM_INTERVAL_MINUTES } from "@openbot/contracts/ipc";
 import type { RemoteWorkspacePreferences } from "@openbot/team-client";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useCSSVariable } from "uniwind";
@@ -32,6 +33,8 @@ const PICTURE_DELAY_MS = 2_500;
 const ROUTINE_REFRESH_MS = 15 * 60_000;
 const ROUTINE_PAST_MS = 24 * 60 * 60_000;
 const ROUTINE_AHEAD_MS = 7 * 24 * 60 * 60_000;
+const ROUTINE_RUNS_PER_ROUTINE =
+  WIDGET_ROUTINE_LIMIT + Math.ceil(ROUTINE_REFRESH_MS / (ROUTINE_MINIMUM_INTERVAL_MINUTES * 60_000));
 const WIDGET_FALLBACK_ACCENT = "#0A84FF";
 
 let currentSend: (() => void) | null = null;
@@ -302,7 +305,7 @@ function WidgetKitSync({
           .filter((server) => online.has(server.id))
           .map(async (server): Promise<ServerRoutines | null> => {
             try {
-              const calendar = await actions.loadRoutineCalendar(range, server.id, undefined, WIDGET_ROUTINE_LIMIT);
+              const calendar = await actions.loadRoutineCalendar(range, server.id, undefined, ROUTINE_RUNS_PER_ROUTINE);
               const channels = actions.channelStore.get(server.id).channels;
               return {
                 serverId: server.id,
