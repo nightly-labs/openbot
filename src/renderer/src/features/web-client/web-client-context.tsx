@@ -703,7 +703,9 @@ export function createWebWorkspace(
           if (!attentionComplete) readListedPrompts();
         } else if (event.type === "prompt") {
           setState((draft) => {
-            draft.prompts = [...draft.prompts.filter((item) => item.requestId !== event.requestId), event];
+            draft.prompts = draft.prompts.some((item) => item.requestId === event.requestId)
+              ? draft.prompts.map((item) => (item.requestId === event.requestId ? event : item))
+              : [...draft.prompts, event];
           });
         } else if (event.type === "approval") {
           setState((draft) => {

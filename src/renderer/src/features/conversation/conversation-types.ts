@@ -195,6 +195,7 @@ export interface ConversationProps {
   remoteDesktopSessionActive: boolean;
   remoteDesktopVisible: boolean;
   prompt: Extract<AgentEvent, { type: "prompt" }> | undefined;
+  promptMoreWaiting?: boolean | undefined;
   promptUiBlock?: ConversationUiBlock | undefined;
   approval: Extract<AgentEvent, { type: "approval" }>["approval"] | undefined;
   usageLimitAsk?: UsageLimitAskCardProps | undefined;

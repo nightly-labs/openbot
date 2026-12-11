@@ -18,6 +18,7 @@ export const messages = {
   "prompt.question.typeAnswer": "Wpisz odpowiedź",
   "prompt.question.emptyTitle": "Brak oczekujących pytań.",
   "prompt.question.emptyBody": "Agent będzie kontynuować, gdy będzie potrzebować kolejnej decyzji.",
+  "prompt.question.moreWaiting": "Czeka jeszcze jedno pytanie.",
   "prompt.approval.answerFailed": "Nie udało się odpowiedzieć na tę prośbę o zatwierdzenie. Spróbuj ponownie.",
   "prompt.approval.grantFailed": "Nie udało się zapisać stałego zatwierdzenia. Spróbuj ponownie.",
   "prompt.approval.label": "Zatwierdzenie agenta",

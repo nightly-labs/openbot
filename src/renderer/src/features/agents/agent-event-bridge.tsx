@@ -73,6 +73,7 @@ import {
   sameData,
   withListedPrompts,
   withoutAttention,
+  withPendingAttention,
 } from "./agent-runtime-snapshot";
 import { useAgents } from "./agents-context";
 import { agentsPort } from "./agents-port";
@@ -395,18 +396,16 @@ export function AgentEventBridge() {
         });
         setPendingPrompts((current) => {
           const key = attentionKey(event.agentId, event.threadId);
-          const pending = current[key];
           const submittedRequestKey = submittedPromptRequests()[event.agentId];
-          if (
-            pending?.type === "browser-takeover-requested" ||
-            (pending?.type === "prompt" &&
-              (pending.detached ||
-                activeServerId() !== LOCAL_SERVER_ID ||
-                promptRequestKey(pending.turnId, pending.requestId) === submittedRequestKey))
-          ) {
-            return current;
-          }
-          return pending ? withoutAttention(current, (candidate) => attentionEventKey(candidate) === key) : current;
+          if (activeServerId() !== LOCAL_SERVER_ID) return current;
+          return withoutAttention(
+            current,
+            (candidate) =>
+              candidate.type === "prompt" &&
+              attentionEventKey(candidate) === key &&
+              !candidate.detached &&
+              promptRequestKey(candidate.turnId, candidate.requestId) !== submittedRequestKey,
+          );
         });
         setApprovals((current) =>
           current.filter(
@@ -430,7 +429,7 @@ export function AgentEventBridge() {
         return;
       case "prompt":
         if (promptListRead !== "idle") askedDuringPromptListRead.add(String(event.requestId));
-        setPendingPrompts((current) => ({ ...current, [attentionEventKey(event)]: event }));
+        setPendingPrompts((current) => withPendingAttention(current, event));
         if (agentList().some((agent) => agent.id === event.agentId && agent.threadId === event.threadId)) {
           setPresentedPromptResolutions((current) => ({ ...current, [event.agentId]: undefined }));
           setSubmittedPromptRequests((current) => ({ ...current, [event.agentId]: undefined }));
@@ -495,7 +494,7 @@ export function AgentEventBridge() {
         applyAgentRuntimeSnapshot(event.snapshot);
         return;
       case "browser-takeover-requested":
-        setPendingPrompts((current) => ({ ...current, [attentionEventKey(event)]: event }));
+        setPendingPrompts((current) => withPendingAttention(current, event));
         return;
       case "browser-takeover-resolved":
         setPendingPrompts((current) =>

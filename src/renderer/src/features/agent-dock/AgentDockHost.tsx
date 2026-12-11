@@ -64,7 +64,7 @@ import { agentTasksPort } from "../agent-tasks/agent-tasks-port";
 import { useAgentThreads } from "../agent-threads/agent-threads-context";
 import { taskWaitsFor } from "../agent-threads/conversation-threads";
 import { createAgentActivity } from "../agents/agent-activity";
-import { attentionKey } from "../agents/agent-runtime-snapshot";
+import { attentionKey, openPromptOf } from "../agents/agent-runtime-snapshot";
 import { sideThreadToOpen, threadWaitsOf, waitingSideThread } from "../agents/agent-thread-attention";
 import { useAgents } from "../agents/agents-context";
 import { useBrowserTabs } from "../browser/browser-context";
@@ -819,8 +819,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
       requestId: string | number,
       answers: Record<string, string[]>,
     ): Promise<boolean> {
-      const event = pendingPrompts()[attentionKey(agentId, threadId)];
-      const turnId = event?.type === "prompt" ? event.turnId : null;
+      const turnId = openPromptOf(pendingPrompts(), agentId, threadId, requestId)?.turnId ?? null;
       const done = await answerPromptRequest(agentId, threadId, requestId, answers);
       if (!done) failed(answerKey("prompt", agentId, requestId));
       else if (turnId !== null && !disposed) presentPromptResolution(agentId, turnId, requestId);

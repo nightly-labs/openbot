@@ -18,6 +18,7 @@ export const messages = {
   "prompt.question.typeAnswer": "回答を入力",
   "prompt.question.emptyTitle": "待機中の質問はありません。",
   "prompt.question.emptyBody": "別の判断が必要になると、エージェントが続行します。",
+  "prompt.question.moreWaiting": "ほかにも質問が待っています。",
   "prompt.approval.answerFailed": "この承認に応答できませんでした。もう一度お試しください。",
   "prompt.approval.grantFailed": "常時承認を保存できませんでした。もう一度お試しください。",
   "prompt.approval.label": "エージェントの承認",

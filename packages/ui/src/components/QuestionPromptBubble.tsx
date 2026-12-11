@@ -30,6 +30,7 @@ export interface QuestionPromptBubbleProps {
   registerComposerAnswer?: ((answer: QuestionPromptComposerAnswer) => () => void) | undefined;
   drafts?: Record<string, string> | undefined;
   onDraftsChange?: ((drafts: Record<string, string> | undefined) => void) | undefined;
+  moreWaiting?: boolean | undefined;
 }
 
 const PICK_HOLD_MS = 180;
@@ -644,6 +645,9 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
                         {t("app.questionnaire.step", { current: index() + 1, total: total() })}
                       </span>
                     </Questionnaire.Progress>
+                  </Show>
+                  <Show when={props.moreWaiting}>
+                    <span class="question-prompt-more">{t("prompt.question.moreWaiting")}</span>
                   </Show>
                   <span class="question-prompt-actions">
                     <Show when={index() > 0}>

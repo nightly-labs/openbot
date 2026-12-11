@@ -33,7 +33,7 @@ import { isConnectionDrop, useUiErrors } from "../../ui-errors";
 import { useAuth } from "../account/account-context";
 import { useAgentTasks } from "../agent-tasks/agent-tasks-context";
 import { useAgentReadTracking } from "../agents/agent-read-tracking";
-import { attentionKey } from "../agents/agent-runtime-snapshot";
+import { attentionKey, withoutAttention } from "../agents/agent-runtime-snapshot";
 import { useAgents } from "../agents/agents-context";
 import { useChannels } from "../channels/channels-context";
 import { useServers } from "../servers/servers-context";
@@ -917,7 +917,15 @@ const Conversation = createSimpleContext({
             messagePromptRequestKey(message) === presentedRequestKey && message.questionPrompt?.resolution !== null,
         )
       ) {
-        setPendingPrompts((current) => ({ ...current, [promptKey]: undefined }));
+        setPendingPrompts((current) =>
+          withoutAttention(
+            current,
+            (event) =>
+              event.type === "prompt" &&
+              event.agentId === agentId &&
+              promptRequestKey(event.turnId, event.requestId) === presentedRequestKey,
+          ),
+        );
         setPresentedPromptResolutions((current) => ({ ...current, [agentId]: undefined }));
         setSubmittedPromptRequests((current) => ({ ...current, [agentId]: undefined }));
       } else if (

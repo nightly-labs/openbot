@@ -7,7 +7,7 @@ import { withoutAgent } from "../../app-message-projection";
 import { useNavigation } from "../../navigation";
 import { usePlatform } from "../../platform";
 import { useTurns } from "../../turns";
-import { attentionByAgent, attentionEventKey, attentionOfAgent } from "../agents/agent-runtime-snapshot";
+import { attentionByAgent, attentionOfAgent, withoutAttention } from "../agents/agent-runtime-snapshot";
 import { useAgents } from "../agents/agents-context";
 import { useChannels } from "../channels/channels-context";
 import { useConversation } from "../conversation/conversation-context";
@@ -115,7 +115,15 @@ export function DynamicIslandBridge() {
         (event) => event.type === "prompt" && String(event.requestId) === String(action.requestId),
       );
       if (prompt?.type === "prompt") {
-        setPendingPrompts((current) => ({ ...current, [attentionEventKey(prompt)]: undefined }));
+        setPendingPrompts((current) =>
+          withoutAttention(
+            current,
+            (event) =>
+              event.type === "prompt" &&
+              event.agentId === prompt.agentId &&
+              String(event.requestId) === String(prompt.requestId),
+          ),
+        );
         setSubmittedPromptRequests((current) => ({
           ...current,
           [action.agentId]: promptRequestKey(prompt.turnId, prompt.requestId) ?? undefined,
