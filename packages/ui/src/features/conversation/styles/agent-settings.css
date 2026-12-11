@@ -1511,6 +1511,11 @@
   text-wrap: pretty;
 }
 
+.agent-settings-runtime-action {
+  align-self: flex-start;
+  margin-inline: var(--openbot-space-1);
+}
+
 .agent-settings-save-error {
   margin: 0 var(--openbot-space-1);
   color: var(--openbot-danger);

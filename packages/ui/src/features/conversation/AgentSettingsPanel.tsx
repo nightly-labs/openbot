@@ -120,7 +120,7 @@ import {
 import { useText } from "../../text";
 import { avatarColorChoiceLabel } from "../agents/avatar-hue-label";
 import { SERVER_NOTIFICATION_LEVEL_LABELS } from "../servers/ServerActionItems";
-import { AgentVoiceRows } from "../settings/AgentVoiceSelect";
+import { type AgentLiveVoiceUnused, AgentVoiceRows } from "../settings/AgentVoiceSelect";
 import { AgentChatColorRow } from "../settings/ChatColorSetting";
 import { AgentDeleteDialog } from "./AgentDeleteDialog";
 import { AgentDeleteHistoryDialog } from "./AgentDeleteHistoryDialog";
@@ -160,6 +160,8 @@ export interface AgentSettingsPanelProps {
   quickAcknowledgementEditable?: boolean;
   builtinMemoryEditable?: boolean;
   voiceEditable?: boolean;
+  liveVoiceUnused?: AgentLiveVoiceUnused | undefined;
+  onOpenVoiceSettings?: (() => void) | undefined;
   fastMode?: boolean | undefined;
   ultrafast?: boolean | undefined;
   onFastModeChange?: ((fastMode: boolean, ultrafast: boolean) => void) | undefined;
@@ -1384,6 +1386,8 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                     value={props.agent}
                     onLiveChange={(liveVoice) => void saveAgentPatch({ liveVoice }, agentId)}
                     onSpokenChange={(spokenVoice) => void saveAgentPatch({ spokenVoice }, agentId)}
+                    liveUnused={props.liveVoiceUnused}
+                    onOpenVoiceSettings={props.onOpenVoiceSettings}
                   />
                 )}
               </Show>

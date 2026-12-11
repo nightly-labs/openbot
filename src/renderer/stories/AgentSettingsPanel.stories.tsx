@@ -57,6 +57,14 @@ export const Working: Story = { args: { working: true } };
 export const Voices: Story = {
   args: { voiceEditable: true, agent: { ...STORY_AGENT, liveVoice: "juniper", spokenVoice: "F2" } },
 };
+export const VoicesWithoutCodexLive: Story = {
+  args: {
+    voiceEditable: true,
+    agent: { ...STORY_AGENT, liveVoice: "sol" },
+    liveVoiceUnused: "spoken",
+    onOpenVoiceSettings: fn(),
+  },
+};
 export const FastMode: Story = {
   args: {
     agent: { ...STORY_AGENT, provider: "codex", model: "gpt-6-luna", reasoningEffort: "high", fastMode: true },

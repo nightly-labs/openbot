@@ -53,7 +53,6 @@ import { canManageStorage, serverHasChannelStorage, serverHasStorage } from "../
 import { useRemoteChatContent } from "../servers/remote-chat-content";
 import { serverCanAdminister, serverCanManageMcp, serverSupportsCapability } from "../servers/server-capabilities";
 import { codexLiveAccess } from "../speech/codex-live-access";
-import { speechPort } from "../speech/speech-port";
 import { cycleSpeechSpeed, speechSpeed } from "../speech/speech-speed";
 import { openedAttachmentUrl } from "./attachment-preview";
 import { ConversationSideThread } from "./ConversationSideThread";
@@ -76,10 +75,17 @@ import {
   setSideSplitShare,
   sideSplitShare,
 } from "./side-split-layout";
-import { type CodexLivePort, createCodexLiveConversation } from "./stores/codex-live-conversation-store";
-import { createGeminiLiveConversation, type GeminiLivePort } from "./stores/gemini-live-conversation-store";
+import { createCodexLiveConversation } from "./stores/codex-live-conversation-store";
+import { createGeminiLiveConversation } from "./stores/gemini-live-conversation-store";
 import { MAX_SIDE_SPLITS } from "./stores/panels-store";
 import type { VoiceConversationKind } from "./stores/voice-session-store";
+import {
+  chooseVoiceKind,
+  fallbackVoiceKind,
+  type LivePorts,
+  liveVoiceUnused,
+  serverCanUseCodexLive,
+} from "./voice-conversation-kind";
 import { useVoiceTalkKey } from "./voice-talk-key";
 import { setVoiceTalkMode, useVoiceTalkMode } from "./voice-talk-mode";
 
@@ -122,9 +128,7 @@ function VoiceConversationPane(pill: VoicePillPresence) {
   const codexSignedIn = untrack(() => codexLiveAccess(props.agentStatus.providers) !== "signIn");
   const [kind, setKind] = createSignal<VoiceConversationKind | null>(running);
   if (!running)
-    void chooseVoiceKind(server, codexSignedIn, ports).then(setKind, () =>
-      setKind(ports.codex ? "codex-live" : "transcribed"),
-    );
+    void chooseVoiceKind(server, codexSignedIn, ports).then(setKind, () => setKind(fallbackVoiceKind(ports)));
   return (
     <Show when={kind()} keyed>
       {(next) => <VoiceConversation kind={next} ports={ports} open={pill.open} onClosed={pill.onClosed} />}
@@ -132,27 +136,13 @@ function VoiceConversationPane(pill: VoicePillPresence) {
   );
 }
 
-interface LivePorts {
-  codex?: CodexLivePort | undefined;
-  gemini?: GeminiLivePort | undefined;
-}
-
-async function chooseVoiceKind(
-  server: ServerSummary | undefined,
-  codexSignedIn: boolean,
-  ports: LivePorts,
-): Promise<VoiceConversationKind> {
-  const serverId = server?.id ?? LOCAL_SERVER_ID;
-  if (ports.gemini) return "gemini-live";
-  if (ports.codex) return "codex-live";
-  const remote = server?.kind === "remote";
-  const codex = (!remote || serverSupportsCapability(server, "live-voice-v1")) && codexSignedIn;
-  const gemini = !remote || serverSupportsCapability(server, "gemini-live-voice-v1");
-  if (!codex && !gemini) return "transcribed";
-  const settings = await speechPort().voice.getSpeechSettings();
-  if (gemini && settings.geminiLive && (await speechPort().voice.getGeminiLiveStatus(serverId)).available)
-    return "gemini-live";
-  return codex && settings.codexLive ? "codex-live" : "transcribed";
+function sameLiveVoiceServer(left: ServerSummary | undefined, right: ServerSummary | undefined): boolean {
+  return (
+    left?.id === right?.id &&
+    left?.kind === right?.kind &&
+    serverCanUseCodexLive(left) === serverCanUseCodexLive(right) &&
+    serverSupportsCapability(left, "gemini-live-voice-v1") === serverSupportsCapability(right, "gemini-live-voice-v1")
+  );
 }
 
 interface VoicePillPresence {
@@ -359,6 +349,16 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
       ? props.server.id
       : undefined;
   });
+  const codexSignedIn = createMemo(() => codexLiveAccess(props.agentStatus.providers) !== "signIn");
+  const liveVoiceServer = createMemo(() => props.server, { equals: sameLiveVoiceServer });
+  const liveVoiceCheck = createMemo(() => {
+    if (props.voiceSettings?.shown) return undefined;
+    const server = liveVoiceServer();
+    const signedIn = codexSignedIn();
+    const ports: LivePorts = { codex: props.runtime?.liveVoice, gemini: props.runtime?.geminiLive };
+    return () => liveVoiceUnused(server, signedIn, ports);
+  });
+  const openVoiceSettings = () => (serverCanUseCodexLive(liveVoiceServer()) ? props.voiceSettings?.open : undefined);
   const memorySourceEditable = createMemo(() => {
     if (!serverCanAdminister(props.server, "agent-memory-source-v1")) return false;
     return props.runtime ? props.runtime.admin?.memorySource !== undefined : true;
@@ -936,6 +936,8 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
               voiceEditable={
                 props.server?.kind === "local" || serverSupportsCapability(props.server, "agent-voices-v1")
               }
+              liveVoiceCheck={liveVoiceCheck()}
+              onOpenVoiceSettings={openVoiceSettings()}
               fastMode={fastMode()}
               ultrafast={ultrafast()}
               onFastModeChange={fastModeChange()}

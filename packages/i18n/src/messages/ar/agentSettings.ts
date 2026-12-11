@@ -146,6 +146,11 @@ export const messages = {
   "agentSettings.voice.liveFor": "المحادثة الصوتية لـ {name}",
   "agentSettings.voice.spokenFor": "الردود المنطوقة لـ {name}",
   "agentSettings.voice.liveNote": "تُطبَّق تغييرات «المحادثة الصوتية» في المحادثة التالية.",
+  "agentSettings.voice.liveUnused.spoken":
+    "يستخدم «صوت Codex المباشر» وحده هذا الصوت. تستخدم محادثاتك الصوتية الآن صوت «الردود المنطوقة».",
+  "agentSettings.voice.liveUnused.gemini":
+    "يستخدم «صوت Codex المباشر» وحده هذا الصوت. تستخدم محادثاتك الصوتية الآن «صوت Gemini المباشر».",
+  "agentSettings.voice.liveUnused.open": "إعدادات الصوت",
   "agentSettings.voice.list.title": "أصوات الوكلاء",
   "agentSettings.voice.list.search": "ابحث عن الوكلاء",
   "agentSettings.voice.list.distinct": "امنح كل وكيل صوتًا خاصًا",

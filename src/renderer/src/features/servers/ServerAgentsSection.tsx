@@ -12,7 +12,11 @@ import {
 } from "@openbot/contracts/ipc";
 import { Alert, AlertContent, AlertDescription, ItemGroup, SettingsSection } from "@openbot/ui";
 import type { RoleAgent } from "@openbot/ui/features/servers/ServerRoles";
-import { AgentVoicesList, type AgentVoiceValue } from "@openbot/ui/features/settings/AgentVoiceSelect";
+import {
+  type AgentLiveVoiceUnused,
+  AgentVoicesList,
+  type AgentVoiceValue,
+} from "@openbot/ui/features/settings/AgentVoiceSelect";
 import {
   type AgentDefaultsAgent,
   agentDefaultSettingTitle,
@@ -43,6 +47,7 @@ export interface ServerAgentDefaultsOptions {
   listAgents: () => Promise<readonly VoicedAgent[]>;
   setAgentVoices?: (input: AgentVoiceChanges) => Promise<unknown>;
   onAgentsChanged?: (listener: (serverId: string) => void) => () => void;
+  liveVoiceUnused?: () => Promise<AgentLiveVoiceUnused | undefined>;
 }
 
 interface AgentsState {
@@ -50,6 +55,7 @@ interface AgentsState {
   profiles: VoicedAgent[];
   loadFailed: boolean;
   setting: AgentDefaultSetting | null;
+  liveUnused: AgentLiveVoiceUnused | undefined;
 }
 
 export interface ServerAgentsSection {
@@ -96,6 +102,7 @@ export function createServerAgentsSection(
     profiles: [],
     loadFailed: false,
     setting: null,
+    liveUnused: undefined,
   });
   let generation = 0;
   let writeGeneration = 0;
@@ -145,6 +152,15 @@ export function createServerAgentsSection(
           draft.loadFailed = true;
         });
       },
+    );
+    options.liveVoiceUnused?.().then(
+      (unused) => {
+        if (current !== generation) return;
+        setState((draft) => {
+          draft.liveUnused = unused;
+        });
+      },
+      () => {},
     );
   }
 
@@ -349,6 +365,7 @@ export function createServerAgentsSection(
             onChange={changeVoices}
             disabled={Boolean(busy())}
             menuMount={host.menuMount()}
+            liveUnused={state.liveUnused}
           />
         </Show>
       </>

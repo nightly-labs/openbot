@@ -355,6 +355,7 @@ import {
 import { webEventRoutinesApi } from "../conversation/routine-webhooks-api";
 import { absentSentMessageIds } from "../conversation/stores/pending-send-store";
 import { trackUsageLimitShown, usageLimitAskFrom } from "../conversation/usage-limit-ask";
+import { liveVoiceUnused } from "../conversation/voice-conversation-kind";
 import { CreditModelsProvider, createCreditModels, useCreditModels } from "../credits/credits-context";
 import { createCrmEnabled } from "../crm/crm-enabled";
 import { createDashboardCardCount } from "../dashboard/dashboard-card-count";
@@ -421,6 +422,7 @@ import type { HostPromptCacheTtlCalls } from "../settings/provider-prompt-cache"
 import { createCommunityCardVisibility } from "../sidebar/community-card";
 import { createSidebarAlertCards, SidebarAlertCards } from "../sidebar/SidebarAlertCards";
 import { ServerUpgradeOffer } from "../sidebar/server-upgrade-offer";
+import { codexLiveAccess } from "../speech/codex-live-access";
 import { isReaderAuthor } from "../team/reader-identity";
 import type { ServerVaultOptions } from "../vault/ServerVaultPanel";
 import { createNearWalletStore } from "../vault/stores/near-wallet-store";
@@ -1034,10 +1036,13 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   let notificationFocusNonce = 0;
   const [keyboardFocusRequest, setKeyboardFocusRequest] = createSignal<number | null>(null);
   let keyboardFocusNonce = 0;
+  const [liveVoiceFocusRequest, setLiveVoiceFocusRequest] = createSignal<number | null>(null);
+  let liveVoiceFocusNonce = 0;
   createEffect(accountSettingsOpen, (open) => {
     if (open) return;
     setNotificationFocusRequest(null);
     setKeyboardFocusRequest(null);
+    setLiveVoiceFocusRequest(null);
   });
   function openNotificationSettings(serverId: string): void {
     setNotificationFocusRequest({ serverId, nonce: ++notificationFocusNonce });
@@ -1440,6 +1445,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     serverSettings.setOpen(false);
     setHostPage(null);
     setMarketplaceOpen(true);
+  }
+  const webVoiceSettings = () => ({ open: openLiveVoiceSettings, shown: accountSettingsOpen() });
+  function openLiveVoiceSettings() {
+    setLiveVoiceFocusRequest(++liveVoiceFocusNonce);
+    openAccountSettings();
   }
   function openAccountSettings() {
     setMobilePane("conversation");
@@ -4167,6 +4177,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         notifications={notificationSettings}
                         notificationFocusRequest={notificationFocusRequest()}
                         keyboardFocusRequest={keyboardFocusRequest()}
+                        liveVoiceFocusRequest={liveVoiceFocusRequest()}
                         extensionSignInReloadKey={extensionSignInReloadKey()}
                         server={server()}
                         usage={usageCalls}
@@ -4279,6 +4290,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                           calls: hostAgentDefaultsCalls,
                           listAgents: listWebVoicedAgents,
                           setAgentVoices: setWebAgentVoices,
+                          liveVoiceUnused: () =>
+                            liveVoiceUnused(undefined, codexLiveAccess(providerAdmin.status().providers) !== "signIn", {
+                              codex: runtime.liveVoice,
+                              gemini: runtime.geminiLive,
+                            }),
                           onAgentsChanged: (listener) =>
                             workspace.onHostEvent((event) => {
                               if (event.type === "agents-changed" || event.type === "agent-voices-changed")
@@ -4628,6 +4644,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               <Show when={agentChatOpen()}>
                 <Conversation
                   runtime={runtime}
+                  voiceSettings={webVoiceSettings()}
                   onOpenMarketplace={openMarketplace}
                   connectors={connectors}
                   onOpenMarketplaceApp={(request) => {

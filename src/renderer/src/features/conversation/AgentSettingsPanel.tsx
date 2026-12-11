@@ -32,6 +32,7 @@ import SharedAgentSettingsPanel, {
 } from "@openbot/ui/features/conversation/AgentSettingsPanel";
 import type { AgentSettingLinkId, AgentSettingReveal } from "@openbot/ui/features/conversation/agent-setting-links";
 import { agentFilesLinkValue } from "@openbot/ui/features/files/AgentFilesView";
+import type { AgentLiveVoiceUnused } from "@openbot/ui/features/settings/AgentVoiceSelect";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, createStore, Show, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
@@ -72,7 +73,9 @@ interface AgentSettingsPanelProps
     | "browserProfiles"
     | "notificationLevel"
     | "reveal"
+    | "liveVoiceUnused"
   > {
+  liveVoiceCheck?: (() => Promise<AgentLiveVoiceUnused | undefined>) | undefined;
   remoteClient?: boolean;
   skillCatalog?: SkillCatalogCalls | undefined;
   localHost?: boolean;
@@ -162,6 +165,22 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
     if (props.remoteClient) return props.adminCalls?.memorySource;
     return desktopMemorySourceApi(memorySourcePort(), props.skillsServerId);
   });
+  const [liveVoiceUnused, setLiveVoiceUnused] = createSignal<AgentLiveVoiceUnused | undefined>(undefined);
+  createEffect(
+    () => props.liveVoiceCheck,
+    (check) => {
+      let current = true;
+      void check?.().then(
+        (unused) => {
+          if (current) setLiveVoiceUnused(unused);
+        },
+        () => {},
+      );
+      return () => {
+        current = false;
+      };
+    },
+  );
   const [panelWidth, setPanelWidth] = createSidePanelWidth();
   const [draft, setDraft] = createStore({
     tables: { count: 0, open: false },
@@ -490,6 +509,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
   return (
     <SharedAgentSettingsPanel
       {...props}
+      liveVoiceUnused={liveVoiceUnused()}
       reveal={panelReveal()}
       browserProfiles={browserProfileOptions()}
       notificationLevel={notificationLevelOptions()}

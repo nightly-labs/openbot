@@ -110,6 +110,11 @@ export const messages = {
   "agentSettings.voice.liveFor": "{name}의 음성 대화",
   "agentSettings.voice.spokenFor": "{name}의 음성 답변",
   "agentSettings.voice.liveNote": "음성 대화 변경은 다음 대화부터 적용됩니다.",
+  "agentSettings.voice.liveUnused.spoken":
+    "이 목소리는 Codex 라이브 음성에서만 사용됩니다. 지금 음성 대화는 음성 답변 목소리를 사용합니다.",
+  "agentSettings.voice.liveUnused.gemini":
+    "이 목소리는 Codex 라이브 음성에서만 사용됩니다. 지금 음성 대화는 Gemini 라이브 음성을 사용합니다.",
+  "agentSettings.voice.liveUnused.open": "음성 설정",
   "agentSettings.voice.list.title": "에이전트 음성",
   "agentSettings.voice.list.search": "에이전트 검색",
   "agentSettings.voice.list.distinct": "에이전트마다 다른 음성 지정",

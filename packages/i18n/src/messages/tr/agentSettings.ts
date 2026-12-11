@@ -116,6 +116,11 @@ export const messages = {
   "agentSettings.voice.liveFor": "{name} için sesli konuşma",
   "agentSettings.voice.spokenFor": "{name} için sesli yanıtlar",
   "agentSettings.voice.liveNote": "Sesli konuşma değişiklikleri bir sonraki konuşmada geçerli olur.",
+  "agentSettings.voice.liveUnused.spoken":
+    "Bu sesi yalnızca Codex canlı ses kullanır. Sesli konuşmaların şimdi Sesli yanıtlar sesini kullanıyor.",
+  "agentSettings.voice.liveUnused.gemini":
+    "Bu sesi yalnızca Codex canlı ses kullanır. Sesli konuşmaların şimdi Gemini canlı sesi kullanıyor.",
+  "agentSettings.voice.liveUnused.open": "Ses ayarları",
   "agentSettings.voice.list.title": "Ajan sesleri",
   "agentSettings.voice.list.search": "Ajan ara",
   "agentSettings.voice.list.distinct": "Her ajana farklı bir ses ver",

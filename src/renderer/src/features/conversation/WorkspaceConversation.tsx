@@ -101,6 +101,11 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     openNotificationLevels,
     openAppSettingRow,
   } = useSettings();
+  const appSettingOpener = appSettingRowOpener(
+    () => ({ platform: platform.appInfo()?.platform, chatWindow: platform.secondaryWindow }),
+    openAppSettingRow,
+  );
+  const voiceSettings = () => ({ open: appSettingOpener("voice.codex-live"), shown: appSettingsOpen() });
   const {
     providerRuntimeStatuses,
     providerRuntimeDownloadsAvailable,
@@ -502,10 +507,8 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
           setPendingPluginSlug(request.appId);
           setSkillsMarketplaceOpen(true);
         }}
-        appSettingOpener={appSettingRowOpener(
-          () => ({ platform: platform.appInfo()?.platform, chatWindow: platform.secondaryWindow }),
-          openAppSettingRow,
-        )}
+        appSettingOpener={appSettingOpener}
+        voiceSettings={voiceSettings()}
         onOpenMcpSignIn={(() => {
           const server = activeServer();
           if (!server || (server.kind === "remote" && !remoteMcpSignIn(server))) return undefined;
