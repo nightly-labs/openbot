@@ -399,6 +399,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   modelNotOffered: (error) => error.code === -32602 && isRecord(error.data) && typeof error.data.modelId === "string",
   streamAnswerBeforePromptReturns: true,
   thoughtsInsideAnswer: true,
+  thoughtPartIds: /:reasoning:\d+$/u,
   leadingTaggedThoughts: true,
   unsentBackgroundTurns: true,
   backgroundJobTurns: true,

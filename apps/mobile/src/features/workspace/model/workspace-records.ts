@@ -18,6 +18,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { isBoolean, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import type { TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
+import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { formatUpdatedAt } from "@/shared/lib/format-updated-at";
 import { currentText } from "@/shared/lib/text";
@@ -47,7 +48,7 @@ export function projectAgent(serverId: string, agent: RemoteAgent, avatarColor: 
     name: agent.name,
     title: agent.title,
     description: agent.description,
-    preview: agent.preview,
+    preview: cleanAgentMessageText(agent.preview),
     updatedLabel: formatUpdatedAt(agent.updatedAt),
     updatedAt: agent.updatedAt,
     provider: agent.provider,
