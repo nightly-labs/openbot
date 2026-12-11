@@ -30,6 +30,7 @@ import type { AppBehaviorService } from "../app-behavior-service";
 import type { AppearanceService } from "../appearance-service";
 import type { ApprovalAutomation } from "../approval-automation-store";
 import type { BusyMessageModePreferenceStore } from "../busy-message-mode-preference-store";
+import type { ChromeExtensionSeen } from "../chrome-extension-seen";
 import type { ExternalLinkOpener, ExternalLinkPreferenceStore } from "../external-link-opener";
 import { feedbackFacts } from "../feedback";
 import { listInstalledFonts } from "../installed-fonts";
@@ -131,6 +132,7 @@ export interface AppIpcDependencies {
   remoteSessionCache: RemoteSessionCache;
   externalLinkPreference: ExternalLinkPreferenceStore;
   externalLinks: ExternalLinkOpener;
+  chromeExtensionSeen: ChromeExtensionSeen;
   openLink: (url: string) => Promise<void>;
   appBehavior: AppBehaviorService;
   language: LanguageService;
@@ -170,6 +172,7 @@ export function appIpcHandlers({
   remoteSessionCache,
   externalLinkPreference,
   externalLinks,
+  chromeExtensionSeen,
   openLink,
   appBehavior,
   language,
@@ -295,6 +298,7 @@ export function appIpcHandlers({
       getSentMessageStats: handler(() => service.readSentMessageStats()),
       openUrl: payloadHandler(stringPayload("URL", INPUT_LIMITS.browserUrl), (url) => openHttpLink(url, openLink)),
       getExternalLinkPreference: handler(() => externalLinkPreference.get()),
+      getChromeExtensionSeen: handler(() => chromeExtensionSeen.seen()),
       setExternalLinkPreference: payloadHandler(parseExternalLinkPreference, (parsed) =>
         runCauseEffect(externalLinkPreference.set(parsed)),
       ),
