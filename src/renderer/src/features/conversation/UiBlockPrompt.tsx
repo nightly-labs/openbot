@@ -16,6 +16,7 @@ import type { AgentProfile } from "@openbot/ui/data";
 import { HealthRequestCard } from "@openbot/ui/features/conversation/HealthRequestCard";
 import { MarkdownMessageText } from "@openbot/ui/features/conversation/MarkdownMessageText";
 import { UiBlockingBlock } from "@openbot/ui/features/conversation/ui-blocks/UiBlockingBlock";
+import { ignoreEarlyPointerAnswers } from "@openbot/ui/features/conversation/ui-blocks/ui-block-support";
 import type { VaultRequestScope } from "@openbot/ui/features/vault/VaultPanel";
 import { VaultRequestCard } from "@openbot/ui/features/vault/VaultRequestCard";
 import { useText } from "@openbot/ui/text";
@@ -88,6 +89,10 @@ export function UiBlockPrompt(props: UiBlockPromptProps) {
   const [error, setError] = createSignal<string>();
   const [sent, setSent] = createSignal<UiBlockState>();
   onCleanup(() => props.elementRef?.(undefined));
+  const cardRef = (element: HTMLElement | undefined) => {
+    if (element) ignoreEarlyPointerAnswers(element, () => state().status === "pending");
+    props.elementRef?.(element);
+  };
   const stored = (): UiBlockState =>
     props.block.state.status === "pending" ? (sent() ?? props.block.state) : props.block.state;
   const state = (): UiBlockState => {
@@ -211,7 +216,7 @@ export function UiBlockPrompt(props: UiBlockPromptProps) {
           busy={busy()}
           error={error()}
           onDecline={props.onAnswer ? skip : undefined}
-          elementRef={(element) => props.elementRef?.(element)}
+          elementRef={cardRef}
         />
       )}
     </Show>
@@ -238,7 +243,7 @@ export function UiBlockPrompt(props: UiBlockPromptProps) {
             onSave={props.onAnswer ? saveVaultItem : undefined}
             onSkip={props.onAnswer ? skip : undefined}
             onUnsavedKeyChange={props.onUnsavedKeyChange}
-            elementRef={(element) => props.elementRef?.(element)}
+            elementRef={cardRef}
           />
         )}
       </Show>
@@ -257,7 +262,7 @@ export function UiBlockPrompt(props: UiBlockPromptProps) {
         canEditPreview={props.canEditPreview}
         onPreviewDraftChange={changePreviewDraft}
         onSkip={props.onAnswer ? skip : undefined}
-        elementRef={(element) => props.elementRef?.(element)}
+        elementRef={cardRef}
         renderPreview={(markdown) => (
           <div class="message-markdown">
             <MarkdownMessageText
