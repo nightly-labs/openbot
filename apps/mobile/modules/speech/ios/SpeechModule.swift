@@ -48,8 +48,8 @@ private struct SpeechPart {
   let sampleRate: Double
 }
 
-private let replyGainLimit: Float = 2.2387211
-private let replyPeakLimit: Float = 0.8912509
+private let replyGainLimit = powf(10, 7 / 20)
+private let replyPeakLimit = powf(10, -1 / 20)
 private let nearSilentPeak: Float = 0.01
 
 private func withReplyGain(_ samples: [Float]) -> [Float] {

@@ -35,14 +35,15 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 
 /** One part of a reply that waits to play. A null id is the signal that ends the playback thread. */
 private class SpeechPart(val id: String?, val samples: FloatArray, val sampleRate: Int, val generation: Int)
 
 private class WrittenPart(val id: String, val end: Long, val duration: Long, val generation: Int)
 
-private const val REPLY_GAIN_LIMIT = 2.2387211f
-private const val REPLY_PEAK_LIMIT = 0.8912509f
+private val REPLY_GAIN_LIMIT = 10f.pow(7f / 20f)
+private val REPLY_PEAK_LIMIT = 10f.pow(-1f / 20f)
 private const val NEAR_SILENT_PEAK = 0.01f
 
 private fun withReplyGain(samples: FloatArray): FloatArray {
