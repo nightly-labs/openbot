@@ -21,6 +21,7 @@ import type { AgentBrowserHost, TurnLifecycle } from "./turn-lifecycle";
 
 export interface AgentRemovalHooks {
   emit(event: AgentEvent): void;
+  emitQueue(agentId: string): void;
   listAgents(): AgentSummary[];
   deleteTasks(agentId: string): Effect.Effect<void, AgentRemovalFailed>;
   clearChannelContexts(agentId: string): Effect.Effect<void, AgentRemovalFailed>;
@@ -243,9 +244,10 @@ export class AgentRemoval {
       stage = "tasks";
       yield* this.#hooks.deleteTasks(agent.id);
       stage = "mailbox";
-      yield* this.#mailbox
+      const changedQueues = yield* this.#mailbox
         .deleteAgentData(agent.id, this.#channels.store.allContextThreads())
         .pipe(toAgentRemovalFailed);
+      yield* Effect.sync(() => this.#refreshQueues(changedQueues));
       stage = "channel-contexts";
       yield* this.#hooks.clearChannelContexts(agent.id);
       stage = "api-keys";
@@ -321,6 +323,16 @@ export class AgentRemoval {
       this.#compaction.forgetAgent(agent.id);
     });
   });
+
+  #refreshQueues(agentIds: readonly string[]): void {
+    for (const agentId of agentIds) {
+      try {
+        this.#hooks.emitQueue(agentId);
+      } catch (error) {
+        this.#logger.warn("Could not refresh a queue after an agent was deleted.", removalErrorCode(error));
+      }
+    }
+  }
 
   readonly closeBrowserTabs = Effect.fn("AgentRemoval.closeBrowserTabs")(function* (
     this: AgentRemoval,
