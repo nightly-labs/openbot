@@ -137,6 +137,10 @@ import {
   AGENT_ARCHIVED_THREADS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-archived-threads-v1";
 import {
+  AGENT_BACKGROUND_WORKER_CAPABILITY,
+  AGENT_BACKGROUND_WORKER_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-background-worker-v1";
+import {
   AGENT_BACKUP_MODEL_EFFORT_CAPABILITY,
   AGENT_BACKUP_MODELS_CAPABILITY,
   AGENT_BACKUP_MODELS_ROUTES,
@@ -3843,6 +3847,11 @@ try {
               if (input.quickAcknowledgement === null) delete target.quickAcknowledgement;
               else if (input.quickAcknowledgement !== undefined)
                 target.quickAcknowledgement = input.quickAcknowledgement;
+              if (input.preferBackgroundTasks === false || input.preferBackgroundTasks === null)
+                delete target.preferBackgroundTasks;
+              else if (input.preferBackgroundTasks === true) target.preferBackgroundTasks = true;
+              if (input.workerModel === null) delete target.workerModel;
+              else if (input.workerModel !== undefined) target.workerModel = input.workerModel;
               if (input.memory === true) delete target.memory;
               else if (input.memory === false) target.memory = false;
               if (input.memorySource === null) delete target.memorySource;
@@ -8600,6 +8609,111 @@ try {
         errorIs(hiddenSet, 404, sourceText("error.team.agentNotFound")) &&
         callsOf("updateAgent").length === writes + 2,
       [summary(hiddenRead), summary(hiddenSet)],
+    );
+  }
+
+  {
+    const backgroundCapabilities = [
+      AGENT_HIDDEN_CAPABILITY,
+      TEAM_QUEUE_EDIT_CAPABILITY,
+      AGENT_BACKGROUND_WORKER_CAPABILITY,
+    ];
+    const v10 = { capabilities: backgroundCapabilities, protocol: TEAM_PROTOCOL_V10 };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises agent-background-worker-v1 to a protocol 10 peer only",
+      list(field(compatibility.body, "capabilities")).includes(AGENT_BACKGROUND_WORKER_CAPABILITY) &&
+        older.status === 200 &&
+        !list(field(older.body, "capabilities")).includes(AGENT_BACKGROUND_WORKER_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const writes = callsOf("updateAgent").length;
+    const adminRead = await call("POST", AGENT_BACKGROUND_WORKER_ROUTES.settings, {
+      token: adaToken,
+      json: { agentId: "agent-ada" },
+      ...v10,
+    });
+    check(
+      "an admin reads the default background worker settings of an agent",
+      adminRead.status === 200 &&
+        isDeepStrictEqual(adminRead.body, { preferBackgroundTasks: false, workerModel: null }),
+      summary(adminRead),
+    );
+    const unsupported = await call("POST", AGENT_BACKGROUND_WORKER_ROUTES.settings, {
+      token: adaToken,
+      json: { agentId: "agent-ada" },
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    check(
+      "the background worker routes without the capability get 400 agentSettingsUnsupported",
+      errorIs(unsupported, 400, sourceText("error.team.agentSettingsUnsupported")),
+      summary(unsupported),
+    );
+    const memberRead = await call("POST", AGENT_BACKGROUND_WORKER_ROUTES.settings, {
+      token: bobToken,
+      json: { agentId: "agent-ada" },
+      ...v10,
+    });
+    const memberSet = await call("POST", AGENT_BACKGROUND_WORKER_ROUTES.update, {
+      token: bobToken,
+      json: { agentId: "agent-ada", preferBackgroundTasks: true },
+      ...v10,
+    });
+    check(
+      "a member cannot read or set background worker settings",
+      errorIs(memberRead, 403, sourceText("error.team.adminRequired")) &&
+        errorIs(memberSet, 403, sourceText("error.team.adminRequired")) &&
+        callsOf("updateAgent").length === writes,
+      [summary(memberRead), summary(memberSet)],
+    );
+    const invalidPayload = await call("POST", AGENT_BACKGROUND_WORKER_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada" },
+      ...v10,
+    });
+    check(
+      "the host refuses an empty background worker update and writes nothing",
+      invalidPayload.status === 400 && callsOf("updateAgent").length === writes,
+      summary(invalidPayload),
+    );
+    const workerModel = { provider: "claude", model: "claude-sonnet-4-6", reasoningEffort: "low" };
+    const adminOn = await call("POST", AGENT_BACKGROUND_WORKER_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", preferBackgroundTasks: true, workerModel },
+      ...v10,
+    });
+    const readOn = await call("POST", AGENT_BACKGROUND_WORKER_ROUTES.settings, {
+      token: adaToken,
+      json: { agentId: "agent-ada" },
+      ...v10,
+    });
+    check(
+      "an admin updates background worker settings and reads them back",
+      adminOn.status === 200 &&
+        isDeepStrictEqual(adminOn.body, { preferBackgroundTasks: true, workerModel }) &&
+        isDeepStrictEqual(readOn.body, { preferBackgroundTasks: true, workerModel }) &&
+        isDeepStrictEqual(callsOf("updateAgent").at(-1), [
+          { agentId: "agent-ada", preferBackgroundTasks: true, workerModel },
+        ]),
+      [summary(adminOn), summary(readOn)],
+    );
+    const adminClear = await call("POST", AGENT_BACKGROUND_WORKER_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", preferBackgroundTasks: false, workerModel: null },
+      ...v10,
+    });
+    const missing = await call("POST", AGENT_BACKGROUND_WORKER_ROUTES.settings, {
+      token: adaToken,
+      json: { agentId: "agent-none" },
+      ...v10,
+    });
+    check(
+      "an admin clears background worker settings back to defaults, and an unknown agent gets 404",
+      adminClear.status === 200 &&
+        isDeepStrictEqual(adminClear.body, { preferBackgroundTasks: false, workerModel: null }) &&
+        errorIs(missing, 404, sourceText("error.team.agentNotFound")),
+      [summary(adminClear), summary(missing)],
     );
   }
 

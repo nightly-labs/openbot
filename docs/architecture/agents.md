@@ -865,6 +865,20 @@ the task to "Closed" on the phone and to "Archived" on desktop and the web when 
 starts queued tasks again. When a task's provider session ends, the next session gets a handoff of
 that task's own transcript, as the main chat does; channel threads still get none.
 
+Each agent has two independent persisted settings for agent-started background tasks: `preferBackgroundTasks`
+(default `false`) and `workerModel` (default `null`, inheriting main chat). When `preferBackgroundTasks` is
+enabled, main-chat user turns prepend a per-turn `<openbot_background_tasks>` context block guiding the
+agent to delegate self-contained actionable work via `start_task` and keep pure conversation inline; task
+reports, side threads, branches, channels, and routines do not receive this block. When `workerModel` is
+configured, `start_task` snapshots that provider, optional account, model, and reasoning effort into
+`projection_agent_threads.model_json` (migration `0078`). Queued or running bound tasks and follow-ups via
+`message_task` continue on their snapshotted model while later setting changes apply only to newly created
+tasks. Cross-provider workers run on per-`(agentId, provider, accountId)` confined/account client slots,
+attribute usage to the worker's actual provider and model, enforce `concurrentTurns: false` per provider
+client slot, and scope backup-model failover and start-failure reports strictly to that task without mutating
+main chat. Remote desktop, web, and mobile admins read and update both settings through the optional
+`agent-background-worker-v1` capability (`POST /v1/agent-background-worker/{settings,update}`).
+
 A joined desktop, the web client and the mobile app reach the tasks of a server through the optional `agent-tasks-v1`
 capability (`packages/contracts/src/team-protocol/agent-tasks-v1.ts`, host route
 `src/main/team-api/route-agent-tasks.ts`). Its routes are `POST /v1/agent-tasks/{list,read,start,send,stop,close,reopen}`
