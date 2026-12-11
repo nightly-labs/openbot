@@ -475,6 +475,7 @@ export class RoutineScheduler implements RoutineDueSource {
 
   saveRecord(agentId: string, routineId: string | undefined, input: RoutineRecordInput): OwnedRoutineRecord {
     this.#conversation.requireKnownAgent(agentId);
+    const wasActive = routineId !== undefined && this.#routines.getRecord(agentId, routineId)?.active === true;
     const routine =
       input.trigger.kind === "schedule"
         ? this.#mutateWithConversation(
@@ -484,6 +485,7 @@ export class RoutineScheduler implements RoutineDueSource {
             (saved) => saved,
           )
         : this.#routines.saveRecord(agentId, routineId, input);
+    if (wasActive && !routine.active) this.#cancelWaitingScheduledRuns(agentId, routine.id);
     this.stateChanged(agentId);
     this.arm();
     return routine;
