@@ -2,19 +2,22 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/sharedTable";
 
 export const messages = {
-  "sharedTable.title": "Tablolar",
-  "sharedTable.description": "Ajanların görevler arasında sakladığı veriler ve her bir kayıt kümesini başlatan ajan",
-  "sharedTable.close": "Tabloları kapat",
-  "sharedTable.loading": "Tablolar yükleniyor…",
+  "sharedTable.title": "Tablo listesi",
+  "sharedTable.description": "Ajanların görevler arasında sakladıkları, her kayıt kümesini başlatan ajanla birlikte",
+  "sharedTable.close": "Tablo listesini kapat",
+  "sharedTable.loading": "Tablolar getiriliyor…",
   "sharedTable.empty":
-    "Henüz tablo yok. Bir görev turlar arasında kayıtlara ihtiyaç duyduğunda ajan bunu kendisi oluşturur ve her ajan kullanabilir.",
-  "sharedTable.loadFailed": "Tablolar yüklenemedi.",
+    "Henüz tablo yok. Bir görev turlar arasında kayıt gerektirdiğinde ajan kendisi bir tablo oluşturur ve her ajan onu kullanabilir.",
+  "sharedTable.loadFailed": "Tablolar getirilemedi.",
   "sharedTable.deleteFailed": "Bu öğe silinemedi.",
-  "sharedTable.madeOutside": "OpenBot dışında oluşturuldu · herhangi bir ajan silebilir",
-  "sharedTable.keptBy": "{name} tarafından tutuluyor",
-  "sharedTable.keptByDeleted": "Artık var olmayan bir ajan tarafından tutuluyor",
+  "sharedTable.madeOutside": "OpenBot dışında oluşturuldu · her ajan silebilir",
+  "sharedTable.keptBy": "Sahibi: {name}",
+  "sharedTable.keptByDeleted": "Sahibi olan ajan artık yok",
   "sharedTable.deleteName": "{name} öğesini sil",
-  "sharedTable.confirmDelete": "Bu tüm ajanlar için silinsin mi? Kayıtlar kurtarılamaz.",
-  "sharedTable.notCounted": "sayılmadı",
-  "sharedTable.records": { one: "{count} kayıt", other: "{count} kayıt" },
+  "sharedTable.confirmDelete": "Bu, her ajan için silinsin mi? Kayıtlar geri getirilemez.",
+  "sharedTable.notCounted": "hesaba katılmadı",
+  "sharedTable.records": {
+    one: "{count} adet kayıt",
+    other: "{count} adet kayıt",
+  },
 } as const satisfies PartialTranslation<typeof source>;

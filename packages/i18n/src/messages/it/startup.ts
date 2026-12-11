@@ -2,9 +2,9 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/startup";
 
 export const messages = {
-  "startup.failedTitle": "OpenBot non è riuscito ad avviarsi",
+  "startup.failedTitle": "Non è stato possibile avviare OpenBot",
   "startup.failedBody":
-    "{message}\n\nI tuoi dati locali non sono stati reimpostati né sovrascritti. Consulta la guida alla risoluzione dei problemi per i passaggi di ripristino.",
+    "{message}\n\nI tuoi dati locali non sono stati reimpostati né sovrascritti. Per i passaggi di ripristino, consulta la guida alla risoluzione dei problemi.",
   "startup.damagedDataBody":
     "I dati di OpenBot su questo computer sono danneggiati e OpenBot non riesce ad aprirli. I tuoi dati locali non sono stati reimpostati né sovrascritti.\n\nNon eliminare la cartella dati di OpenBot. Fanne una copia prima di riprovare. Se OpenBot non si apre dopo alcuni tentativi, mostra una finestra di ripristino. Lì puoi esportare la diagnostica e inviare il file con la tua segnalazione.",
   "startup.archiveChangedTitle": "I file di OpenBot sono stati modificati",

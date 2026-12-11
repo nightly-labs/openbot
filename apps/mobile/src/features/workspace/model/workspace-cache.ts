@@ -69,7 +69,7 @@ const KEY_NAME = "openbot.mobile.workspace-cache-key.v1";
 const HOSTS_NAME = "~hosts";
 const WORKSPACE_PART = "workspace";
 const PAGES_PART = "pages";
-const MAX_JSON_LENGTH = 3 * 1024 * 1024;
+const MAX_JSON_LENGTH = 6 * 1024 * 1024;
 
 type CachePart = typeof WORKSPACE_PART | typeof PAGES_PART;
 

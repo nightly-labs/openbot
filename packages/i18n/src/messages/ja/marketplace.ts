@@ -357,16 +357,17 @@ export const messages = {
   "marketplace.plugin.vercel.prompt.failedBuild": "直近の本番デプロイが失敗したのはなぜですか？",
   "marketplace.plugin.vercel.prompt.recentDeployments": "今日のデプロイとそのステータスを一覧にしてください。",
   "marketplace.plugin.vercel.prompt.runtimeErrors": "過去 1 時間にランタイムエラーが発生したルートはどれですか？",
-  "marketplace.plugin.cloudflare.tagline": "Workers、DNS、ストレージ、ログ",
+  "marketplace.plugin.cloudflare.tagline": "Workers・DNS・ストレージ・ログ",
   "marketplace.plugin.cloudflare.description":
-    "Cloudflare を使うと、エージェントは Cloudflare API を通じて Workers、DNS レコード、R2、D1、KV を一覧表示して管理し、Workers のログを照会し、Cloudflare のドキュメントを検索できます。各ユーザーはブラウザーで自分の Cloudflare アカウントにサインインします。Cloudflare の同意ページでは Read only を選んでください。既定の Minimal では、エージェントは Workers、ログ、DNS レコードを参照できません。書き込み権限があると、エージェントは Workers のデプロイと削除、DNS レコードの変更、その他のアカウント設定の変更ができます。",
+    "Cloudflare を使うと、エージェントは Cloudflare API を通じて Workers、DNS レコード、R2、D1、KV を一覧表示・管理し、Workers のログを照会し、Cloudflare のドキュメントを検索できます。各ユーザーはブラウザーで自分の Cloudflare アカウントにサインインします。Cloudflare の同意画面では、Read only を選んでください。既定の Minimal では、エージェントは Workers、ログ、DNS レコードを確認できません。書き込み権限があると、エージェントは Workers のデプロイや削除、DNS レコードの変更、アカウントのその他の設定の変更ができます。",
   "marketplace.plugin.cloudflare.app":
-    "Workers、DNS、ストレージ、ログを、ブラウザーでサインインする Cloudflare の API MCP サーバーで提供します。",
+    "Workers、DNS、ストレージ、ログを、ブラウザーでサインインして使う Cloudflare API の MCP サーバー経由で扱えます。",
   "marketplace.plugin.cloudflare.prompt.workers":
-    "自分の Cloudflare アカウントにはどの Workers がデプロイされていますか？",
-  "marketplace.plugin.cloudflare.prompt.errors": "過去 1 時間にエラーを記録した Cloudflare Workers はどれですか？",
+    "自分の Cloudflare アカウントにデプロイされている Workers を教えてください。",
+  "marketplace.plugin.cloudflare.prompt.errors":
+    "過去 1 時間にエラーをログに記録した Cloudflare Workers はどれですか？",
   "marketplace.plugin.cloudflare.prompt.dns":
-    "自分の Cloudflare アカウントの各ゾーンの DNS レコードを一覧表示してください。",
+    "自分の Cloudflare アカウントにある各ゾーンの DNS レコードを一覧表示してください。",
   "marketplace.plugin.supabase.tagline": "データベース、ログ、Edge Functions",
   "marketplace.plugin.supabase.description":
     "Supabase を使うと、エージェントはプロジェクトを一覧表示し、SQL を実行し、テーブルのスキーマとログを読み、advisors のセキュリティとパフォーマンスの指摘を確認し、Edge Functions とブランチを管理し、Supabase のドキュメントを検索できます。各ユーザーはブラウザーで自分の Supabase アカウントにサインインし、組織を選びます。エージェントにはフルアクセスが与えられます。データを変更または削除する SQL の実行、マイグレーションの適用、Edge Functions のデプロイ、プロジェクトの作成と一時停止ができます。",
@@ -475,15 +476,15 @@ export const messages = {
   "marketplace.plugin.postiz.prompt.week": "来週に予約されている投稿はどれですか?",
   "marketplace.plugin.postiz.prompt.draft":
     "新しいリリースについての LinkedIn 投稿の下書きを作成して。ただし予約はしないで。",
-  "marketplace.plugin.trypost.tagline": "ソーシャルメディアの予約投稿",
+  "marketplace.plugin.trypost.tagline": "ソーシャルメディアの投稿予約",
   "marketplace.plugin.trypost.description":
-    "TryPost を使うと、エージェントは接続済みのチャンネルを一覧し、X、LinkedIn、Instagram、Facebook、TikTok、YouTube、Threads、Bluesky、Mastodon、Pinterest などへの投稿を下書き、予約、キューへの追加、公開できます。分析の確認、アイデアと承認の管理、投稿時間の設定もできます。ブラウザで TryPost アカウントにサインインし、ワークスペースを選んでください。エージェントは投稿をすぐに公開できるため、承認する前に各投稿を確認してください。",
+    "TryPost を使うと、エージェントは接続済みのチャンネルを一覧表示し、X、LinkedIn、Instagram、Facebook、TikTok、YouTube、Threads、Bluesky、Mastodon、Pinterest などへの投稿の下書き作成、予約、キュー登録、公開ができます。分析の閲覧、アイデアや承認の管理、投稿時間の設定もできます。ブラウザーで TryPost アカウントにサインインし、ワークスペースを選びます。エージェントは投稿をすぐに公開できるため、承認する前に各投稿を確認してください。",
   "marketplace.plugin.trypost.app":
-    "TryPost の MCP サーバーとブラウザでのサインインによる、チャンネル、投稿、キュー、アイデア、分析。",
-  "marketplace.plugin.trypost.prompt.week": "今週予約されている投稿はどれですか？",
+    "チャンネル、投稿、キュー、アイデア、分析を、ブラウザーでサインインする TryPost の MCP サーバーで提供します。",
+  "marketplace.plugin.trypost.prompt.week": "今週に予約されている投稿を教えてください。",
   "marketplace.plugin.trypost.prompt.draft":
-    "新しいリリースについての LinkedIn 投稿を下書きしてください。ただし予約はしないでください。",
-  "marketplace.plugin.trypost.prompt.analytics": "先月の投稿のうち、エンゲージメントが最も高かったのはどれですか？",
+    "新しいリリースについての LinkedIn 投稿の下書きを作ってください。ただし、予約はしないでください。",
+  "marketplace.plugin.trypost.prompt.analytics": "先月の投稿のうち、エンゲージメントが最も高かったものはどれですか？",
   "marketplace.plugin.composio.tagline": "Gmail、Slack、GitHub など 1,000 以上のアプリ",
   "marketplace.plugin.composio.description":
     "Composio は、1 つの MCP サーバーでエージェントを Gmail、Slack、GitHub など 1,000 以上のアプリに接続します。Composio アカウントでサインインしてください。エージェントがアプリを必要とすると、そのアプリの接続を求めます。",
@@ -627,16 +628,16 @@ export const messages = {
   "marketplace.plugin.googleCalendar.prompt.week": "今週の会議をまとめてください。",
   "marketplace.plugin.googleCalendar.prompt.freeTime":
     "来週の空いている 1 時間を探して、Alex との会議をカレンダーに追加してください。",
-  "marketplace.plugin.clickup.tagline": "タスク、ドキュメント、チームの更新",
+  "marketplace.plugin.clickup.tagline": "タスク、ドキュメント、チームの最新情報",
   "marketplace.plugin.clickup.description":
-    "ClickUp を使うと、エージェントはタスク、ドキュメント、コメント、チャットを検索し、タスク、リスト、ドキュメントを作成・更新し、コメントの投稿、チャットメッセージの送信、時間の記録ができます。各ユーザーはブラウザーで自分の ClickUp アカウントにサインインします。エージェントにはユーザーと同じ権限があります。タスクをゴミ箱に移動したり、コメントを削除したりできます。",
+    "ClickUp を使うと、エージェントはタスク、ドキュメント、コメント、チャットを検索し、タスク、リスト、ドキュメントを作成・更新し、コメントを投稿し、チャットメッセージを送り、時間を記録できます。各ユーザーはブラウザーで自分の ClickUp アカウントにサインインします。エージェントにはユーザーと同じ権限があります。タスクをゴミ箱に移したり、コメントを削除したりできます。",
   "marketplace.plugin.clickup.app":
-    "タスク、ドキュメント、コメント、チャット、時間記録。ClickUp の MCP サーバーをブラウザーでのサインインで使います。",
-  "marketplace.plugin.clickup.prompt.findTasks": "今週が期限の未完了の ClickUp タスクを探してください。",
+    "タスク、ドキュメント、コメント、チャット、時間の記録を、ブラウザーでサインインする ClickUp の MCP サーバーで提供します。",
+  "marketplace.plugin.clickup.prompt.findTasks": "今週が期限の、自分の未完了の ClickUp タスクを探してください。",
   "marketplace.plugin.clickup.prompt.createTask":
-    "これらのアクション項目で ClickUp タスクを作成し、私に割り当ててください。",
+    "これらのアクション項目の ClickUp タスクを作成して、自分に割り当ててください。",
   "marketplace.plugin.clickup.prompt.summarizeDoc":
-    "ClickUp で最新のプロジェクト更新を探し、未解決の質問を要約してください。",
+    "ClickUp で最新のプロジェクト更新を探して、未解決の質問を要約してください。",
   "marketplace.plugin.coinbase.tagline": "暗号資産の価格、ポートフォリオ、取引",
   "marketplace.plugin.coinbase.description":
     "Coinbase を使うと、エージェントは Coinbase Advanced Trade の価格、残高、ポートフォリオ、注文、手数料を読み取り、注文のプレビューと発注、資産間の交換、ポートフォリオ間の資金移動ができます。各ユーザーはブラウザで自分の Coinbase アカウントにサインインします。エージェントにはユーザーと同じ権限があります。注文と交換には実際の資金が使われ、エージェントは USDC 残高から x402 リクエストの支払いもできます。",

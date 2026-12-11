@@ -2,9 +2,9 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/startup";
 
 export const messages = {
-  "startup.failedTitle": "O OpenBot não conseguiu iniciar",
+  "startup.failedTitle": "Não foi possível iniciar o OpenBot",
   "startup.failedBody":
-    "{message}\n\nSeus dados locais não foram redefinidos nem sobrescritos. Consulte o guia de solução de problemas para ver os passos de recuperação.",
+    "{message}\n\nSeus dados locais não foram redefinidos nem sobrescritos. Consulte o guia de solução de problemas para ver as etapas de recuperação.",
   "startup.damagedDataBody":
     "Os dados do OpenBot neste computador estão danificados, e o OpenBot não consegue abri-los. Seus dados locais não foram redefinidos nem substituídos.\n\nNão exclua a pasta de dados do OpenBot. Faça uma cópia dela antes de tentar novamente. Se o OpenBot não abrir após várias tentativas, ele mostra uma janela de recuperação. Lá você pode exportar o diagnóstico e enviar o arquivo com seu relato.",
   "startup.archiveChangedTitle": "Arquivos do OpenBot foram alterados",

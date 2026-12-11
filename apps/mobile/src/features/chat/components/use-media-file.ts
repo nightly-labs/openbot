@@ -8,9 +8,10 @@ import { supportLog } from "@/features/support/model/support-log";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { isConnectionStop } from "@/features/workspace/model/connection-waits";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import type { MobileWorkspaceActions } from "@/features/workspace/model/workspace-types";
 import type { MobileText } from "@/shared/lib/text";
 import { chatMediaAttachmentFolder, noteChatMediaWritten } from "../model/chat-media-folder";
-import { largeDownloadOf } from "../model/large-files";
+import { savedDownloadOf } from "../model/large-files";
 
 const MIME_EXTENSIONS: Record<string, string> = {
   "video/quicktime": "mov",
@@ -119,51 +120,64 @@ export function useMediaDownloads(serverId: string, attachments: readonly Attach
   return useMemo(() => new Set(ids ? ids.split("\n") : []), [ids]);
 }
 
+type DownloadAttachment = MobileWorkspaceActions["downloadAttachment"];
+
+export async function downloadMediaFile(
+  serverId: string,
+  attachment: AttachmentSummary,
+  downloadAttachment: DownloadAttachment,
+  { tapped, wanted }: { tapped: boolean; wanted: () => boolean },
+): Promise<string> {
+  const file = mediaFile(serverId, attachment);
+  if (file.exists && file.size === attachment.size) return file.uri;
+  const key = downloadKey(serverId, attachment.id);
+  const started = Date.now();
+  let arrived: number | null = null;
+  try {
+    const progress =
+      attachment.size > 0
+        ? {
+            size: attachment.size,
+            onProgress: (received: number, total: number) => {
+              if (received >= total) arrived ??= Date.now();
+              setDownloadedBytes(key, received);
+            },
+          }
+        : undefined;
+    file.parentDirectory.create({ intermediates: true, idempotent: true });
+    const data = await downloadAttachment(
+      serverId,
+      attachment.id,
+      savedDownloadOf(attachment, file.uri),
+      progress,
+      tapped,
+      wanted,
+    );
+    const handedOver = Date.now();
+    if (data.file) noteChatMediaWritten(attachment.size);
+    else await writeMediaFile(file, data.base64);
+    const bytesMs = (arrived ?? handedOver) - started;
+    supportLog.add(
+      "info",
+      "connection",
+      `Attachment of ${attachment.size} bytes: bytes ${bytesMs} ms, hand-over ${handedOver - (arrived ?? handedOver)} ms, write ${Date.now() - handedOver} ms`,
+    );
+    return file.uri;
+  } finally {
+    setDownloadedBytes(key, null);
+  }
+}
+
 export function useMediaFile(serverId: string, attachment: AttachmentSummary, enabled: boolean) {
   const { downloadAttachment } = useMobileWorkspaceActions();
   return useQuery({
     enabled,
     queryKey: queryKeys.chatMediaFile(serverId, attachment.id),
-    queryFn: async ({ client, queryKey }) => {
-      const file = mediaFile(serverId, attachment);
-      if (file.exists && file.size === attachment.size) return file.uri;
-      const key = downloadKey(serverId, attachment.id);
-      const started = Date.now();
-      let arrived: number | null = null;
-      try {
-        const progress =
-          attachment.size > 0
-            ? {
-                size: attachment.size,
-                onProgress: (received: number, total: number) => {
-                  if (received >= total) arrived ??= Date.now();
-                  setDownloadedBytes(key, received);
-                },
-              }
-            : undefined;
-        file.parentDirectory.create({ intermediates: true, idempotent: true });
-        const data = await downloadAttachment(
-          serverId,
-          attachment.id,
-          largeDownloadOf(attachment, file.uri),
-          progress,
-          !enabled,
-          fileWantedOrDropped(client, queryKey),
-        );
-        const handedOver = Date.now();
-        if (data.file) noteChatMediaWritten(attachment.size);
-        else await writeMediaFile(file, data.base64);
-        const bytesMs = (arrived ?? handedOver) - started;
-        supportLog.add(
-          "info",
-          "connection",
-          `Attachment of ${attachment.size} bytes: bytes ${bytesMs} ms, hand-over ${handedOver - (arrived ?? handedOver)} ms, write ${Date.now() - handedOver} ms`,
-        );
-        return file.uri;
-      } finally {
-        setDownloadedBytes(key, null);
-      }
-    },
+    queryFn: ({ client, queryKey }) =>
+      downloadMediaFile(serverId, attachment, downloadAttachment, {
+        tapped: !enabled,
+        wanted: fileWantedOrDropped(client, queryKey),
+      }),
     retry: false,
     staleTime: Infinity,
     gcTime: 5 * 60 * 1000,

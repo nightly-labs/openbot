@@ -2,8 +2,8 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/startup";
 
 export const messages = {
-  "startup.failedTitle": "OpenBot 无法启动",
-  "startup.failedBody": "{message}\n\n你的本地数据没有被重置或覆盖。请查看故障排查指南了解恢复步骤。",
+  "startup.failedTitle": "OpenBot 没能启动",
+  "startup.failedBody": "{message}\n\n你的本地数据没有被重置或覆盖。有关恢复步骤，请查看故障排除指南。",
   "startup.damagedDataBody":
     "这台电脑上的 OpenBot 数据已损坏，OpenBot 无法打开它。你的本地数据没有被重置或覆盖。\n\n请不要删除 OpenBot 数据文件夹。再次尝试之前，请先复制一份。如果多次尝试后 OpenBot 仍无法打开，它会显示恢复窗口。你可以在那里导出诊断信息，并将文件随报告一起发送。",
   "startup.archiveChangedTitle": "OpenBot 文件已被更改",

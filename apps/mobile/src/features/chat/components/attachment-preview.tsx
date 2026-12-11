@@ -31,6 +31,7 @@ import {
   largeDownloadOf,
   MOBILE_LARGE_FILE_BYTES,
   requestLargeFile,
+  savedDownloadOf,
   useAttachmentDownload,
 } from "../model/large-files";
 import { shareTypeOptions } from "../model/share-file-type";
@@ -306,17 +307,18 @@ async function loadAttachmentFile(
   if (attachment.size > MOBILE_LARGE_FILE_BYTES) throw new Error(tooLarge);
   const kept = await keptFile(serverId, attachment);
   if (kept) return kept;
-  const large = attachment.size > MOBILE_ATTACHMENT_BYTES;
+  const target = mediaTarget(serverId, attachment);
   const data = await downloadAttachment(
     serverId,
     attachment.id,
-    largeDownloadOf(attachment, large ? mediaTarget(serverId, attachment) : undefined),
+    target ? savedDownloadOf(attachment, target) : largeDownloadOf(attachment),
     undefined,
     tapped,
     wanted,
   );
   if (data.file) {
     noteChatMediaWritten(attachment.size);
+    await rememberKeptImageDimensions(attachment, new File(data.file.ref));
     return { ...data, base64: "", fileUri: data.file.ref };
   }
   if (data.mimeType.startsWith("image/") && !knownDimensions(attachment)) {
