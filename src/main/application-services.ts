@@ -1853,7 +1853,7 @@ export async function createApplicationServices({
     runCauseEffect(mcpAccessStore.load()),
     runCauseEffect(loadPreferences),
   ]);
-  logger.info("Loaded the local profile.", {
+  createOpenBotLogger("main").info("Loaded the local profile.", {
     databaseAtStartup,
     setupCompleted: setupState.completed,
     hasAgents: store.agentCount() > 0,

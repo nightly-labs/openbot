@@ -530,8 +530,7 @@ function AgentTaskChat({
     Keyboard.dismiss();
     void haptics.impact();
     if (answersQuestion && files.length === 0) {
-      questionForm.answerText(mentionDraft(text).text);
-      return true;
+      return questionForm.answerText(mentionDraft(text).text);
     }
     const withFiles = <R,>(deliver: (attachmentDraftIds: string[]) => Promise<R>) =>
       uploadChatAttachments(files, {

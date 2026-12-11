@@ -213,7 +213,7 @@ function SideQuestionChat({ target }: { target: AgentChatTarget }) {
           title={t("mobile.chat.sideQuestion.title")}
           deleteAction={{
             label: t("mobile.chat.sideQuestion.delete"),
-            disabled: sideQuestion === undefined,
+            disabled: sideQuestion === undefined || dictation.phase === "stopping",
             onPress: remove,
           }}
           fallbackBackground={fieldBackground}

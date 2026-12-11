@@ -679,12 +679,12 @@ export const ChatComposer = memo(function ChatComposer({
 
   const editAfterDictation = useRef(false);
   useEffect(() => {
-    if (dictationBusy) return;
+    if (dictationBusy || sendingDictation) return;
     sendGate.edit();
     if (!editAfterDictation.current) return;
     editAfterDictation.current = false;
     inputRef.current?.focus();
-  }, [dictationBusy, sendGate]);
+  }, [dictationBusy, sendingDictation, sendGate]);
   const finishDictation = useCallback(() => {
     if (!dictation || sendingDictationRef.current) return;
     editAfterDictation.current = true;
@@ -706,7 +706,7 @@ export const ChatComposer = memo(function ChatComposer({
     if (!sendGate.submit(fieldFocused)) return false;
     const accepted = onSend(text);
     if (accepted === false) {
-      sendGate.allowRetry();
+      sendGate.focus();
       return false;
     }
     if (fieldFocused) input?.blur();
@@ -723,7 +723,7 @@ export const ChatComposer = memo(function ChatComposer({
       const text = await current.finishDraft();
       if (text !== null) latestTextRef.current = text;
       if (text === null || sendBlocked.current || (!text.trim() && !hasFiles.current)) {
-        inputRef.current?.focus();
+        editAfterDictation.current = true;
         return;
       }
       sendGate.edit();
@@ -1034,11 +1034,11 @@ export const ChatComposer = memo(function ChatComposer({
                       ref={inputRef}
                       nativeID="chat-composer-input"
                       accessibilityLabel={t("mobile.chat.composer.messageAgent", { name: agentName })}
-                      accessibilityState={{ disabled: disabled || voiceOpen || dictationBusy }}
+                      accessibilityState={{ disabled: disabled || voiceOpen || dictationBusy || sendingDictation }}
                       accessibilityElementsHidden={voiceOpen}
                       importantForAccessibility={voiceOpen ? "no-hide-descendants" : "auto"}
-                      editable={!disabled && !voiceOpen}
-                      showSoftInputOnFocus={!disabled && !voiceOpen}
+                      editable={!disabled && !voiceOpen && !sendingDictation}
+                      showSoftInputOnFocus={!disabled && !voiceOpen && !sendingDictation}
                       className="min-w-0 font-sans text-foreground"
                       autoCorrect
                       autoCapitalize="sentences"

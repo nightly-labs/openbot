@@ -1005,7 +1005,7 @@ export function ChatView({
     };
   }, [stopTurn, activeTurnId, target.id, errorMessage, t, failureContext, stillShown]);
 
-  function sendMessage(value: string): boolean {
+  function sendMessage(value: string): boolean | Promise<boolean> {
     if (!canSend) return false;
     const body = value.trim();
     const files = attachments.items;
@@ -1026,9 +1026,9 @@ export function ChatView({
       Keyboard.dismiss();
       void haptics.impact();
       setDraft("");
-      questionForm.answerText(mentionDraft(body).text);
+      const submitted = questionForm.answerText(mentionDraft(body).text);
       for (const id of takeEditedMessages()) void outbox.cancel(id);
-      return true;
+      return submitted;
     }
 
     setDraft("");
