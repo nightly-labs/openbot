@@ -5,3 +5,5 @@ export const TEAM_API_WEBSOCKET_COMPRESSION: PerMessageDeflateOptions = {
   zlibDeflateOptions: { level: 3 },
   concurrencyLimit: 10,
 };
+
+export const UNCOMPRESSED_EVENT_SEND = { compress: false } as const;
