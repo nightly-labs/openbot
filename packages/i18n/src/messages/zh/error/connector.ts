@@ -42,6 +42,9 @@ export const messages = {
   "error.connector.nearUncertain": "OpenBot 无法确定付款是否已发出。请勿再次付款。所有者可以查看钱包历史记录。",
   "error.connector.nearPaymentFailed": "付款失败：{detail}",
   "error.connector.nearPaymentUnknown": "这笔付款已不再等待回复。",
+  "error.connector.nearRepeatPaid": "已向 {recipient} 支付 {amount} {symbol}。请勿再次支付。",
+  "error.connector.nearRepeatOpen":
+    "向 {recipient} 支付 {amount} {symbol} 的付款尚未完成。请勿再次支付。所有者可以查看钱包记录。",
   "error.connector.nearRuleFull": "一条付款规则最多可以有 {limit} 个收款方。",
   "error.connector.nearRulesFull": "钱包最多可以有 {limit} 条付款规则。",
   "error.connector.onePasswordCliMissing":

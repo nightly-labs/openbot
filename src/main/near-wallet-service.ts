@@ -41,6 +41,7 @@ import {
   type NearPaymentPlan,
   type NearPaymentRequest,
   type NearPaymentResult,
+  type NearPaymentSettlement,
   type NearWallet,
   NearWalletError,
 } from "../backend/near-wallet";
@@ -124,6 +125,7 @@ export class NearWalletService implements NearWallet {
   readonly #ownerQueue = Semaphore.makeUnsafe(1);
   readonly #prepared = new Map<string, PreparedPayment>();
   readonly #live = new Set<string>();
+  readonly #settledListeners = new Set<(settlement: NearPaymentSettlement) => void>();
   #signingState: NearSigning | null = null;
   #error: string | null = null;
   #readFailed = false;
@@ -188,6 +190,11 @@ export class NearWalletService implements NearWallet {
   onChanged(listener: (status: NearWalletStatus) => void): () => void {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
+  }
+
+  onSettled(listener: (settlement: NearPaymentSettlement) => void): () => void {
+    this.#settledListeners.add(listener);
+    return () => this.#settledListeners.delete(listener);
   }
 
   ready(): boolean {
@@ -450,6 +457,7 @@ export class NearWalletService implements NearWallet {
   readonly dispose = Effect.fn("NearWallet.dispose")(function* (this: NearWalletService) {
     this.#disposed = true;
     this.#listeners.clear();
+    this.#settledListeners.clear();
     yield* Effect.promise(() => this.#signing.dispose());
     yield* Scope.close(this.#scope, Exit.void);
   }).bind(this);
@@ -551,9 +559,12 @@ export class NearWalletService implements NearWallet {
         createdAt: this.#now(),
         correlationId: null,
         grant: grantFingerprint(wallet.grant.token),
+        threadId: payment.request.threadId,
+        turnId: payment.request.turnId,
+        requestId: payment.request.requestId,
       };
       this.#live.add(stored.idempotencyKey);
-      return yield* Effect.gen({ self: this }, function* () {
+      const settle = Effect.gen({ self: this }, function* () {
         const sent = yield* this.#dispatch(wallet.agentId, stored, payment.auto);
         if (sent.status !== "sent") return sent.result;
         const summary = sourceText("status.agent.nearSummaryPayment", {
@@ -563,7 +574,11 @@ export class NearWalletService implements NearWallet {
         const result = yield* this.#follow(wallet.agentId, stored, sent.correlationId, PAYMENT_TIMEOUT_MS, summary);
         yield* Effect.forkIn(this.#background(this.#refresh(true)), this.#scope);
         return result;
-      }).pipe(Effect.ensuring(Effect.sync(() => this.#live.delete(stored.idempotencyKey))));
+      }).pipe(
+        Effect.tap((result) => Effect.sync(() => this.#settled(stored, result))),
+        Effect.ensuring(Effect.sync(() => this.#live.delete(stored.idempotencyKey))),
+      );
+      return yield* Fiber.join(yield* Effect.forkIn(settle, this.#scope));
     },
     (operation) => operation.pipe(Effect.mapError(walletError)),
   ).bind(this);
@@ -1094,7 +1109,8 @@ export class NearWalletService implements NearWallet {
     for (const payment of record.payments) {
       if (this.#live.has(payment.idempotencyKey)) continue;
       if (payment.correlationId) {
-        yield* this.#follow(wallet.agentId, payment, payment.correlationId, STATUS_WAIT_MS, null);
+        const result = yield* this.#follow(wallet.agentId, payment, payment.correlationId, STATUS_WAIT_MS, null);
+        if (result.status !== "uncertain") this.#settled(payment, result);
         continue;
       }
       if (payment.createdAt + REPLAY_WINDOW_MS < this.#now() || wallet.frozen || !this.#sameGrant(payment)) {
@@ -1105,12 +1121,25 @@ export class NearWalletService implements NearWallet {
       const sent = yield* this.#send(wallet.agentId, payment).pipe(Effect.result);
       if (Result.isSuccess(sent)) {
         yield* this.#updatePayment(payment.idempotencyKey, { correlationId: sent.success });
-        yield* this.#follow(wallet.agentId, payment, sent.success, STATUS_WAIT_MS, null);
+        const result = yield* this.#follow(wallet.agentId, payment, sent.success, STATUS_WAIT_MS, null);
+        if (result.status !== "uncertain") this.#settled(payment, result);
       } else if (sent.failure.cause instanceof AgentApiError && isRefusal(sent.failure.cause)) {
         yield* this.#removePayment(payment, true);
       }
     }
   });
+
+  #settled(payment: NearStoredPayment, result: NearPaymentResult): void {
+    const { threadId, turnId, requestId } = payment;
+    if (threadId === undefined || turnId === undefined || requestId === undefined) return;
+    for (const listener of this.#settledListeners) {
+      try {
+        listener({ agentId: payment.agentId, threadId, turnId, requestId, result });
+      } catch (error) {
+        logger.warn("A NEAR payment result could not update its chat card.", { cause: toLogValue(error) });
+      }
+    }
+  }
 
   #updatePayment(idempotencyKey: string, change: Partial<NearStoredPayment>) {
     return this.#store.update((record) => ({

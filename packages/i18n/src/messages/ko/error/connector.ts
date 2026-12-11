@@ -45,6 +45,9 @@ export const messages = {
     "OpenBot은 결제가 전송되었는지 알 수 없어요. 다시 결제하지 마세요. 소유자는 지갑 기록을 확인할 수 있어요.",
   "error.connector.nearPaymentFailed": "결제에 실패했어요: {detail}",
   "error.connector.nearPaymentUnknown": "이 결제는 더 이상 응답을 기다리지 않아요.",
+  "error.connector.nearRepeatPaid": "{recipient}에게 {amount} {symbol}은 이미 결제되었어요. 다시 결제하지 마세요.",
+  "error.connector.nearRepeatOpen":
+    "{recipient}에게 보내는 {amount} {symbol} 결제가 아직 끝나지 않았어요. 다시 결제하지 마세요. 소유자는 지갑 기록을 확인할 수 있어요.",
   "error.connector.nearRuleFull": "결제 규칙 하나에는 수신자를 최대 {limit}개까지 지정할 수 있어요.",
   "error.connector.nearRulesFull": "지갑에는 결제 규칙을 최대 {limit}개까지 만들 수 있어요.",
   "error.connector.onePasswordCliMissing":

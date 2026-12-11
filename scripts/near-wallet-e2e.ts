@@ -14,9 +14,14 @@ import {
   parseNearWalletStatus,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
-import { Effect, Result } from "effect";
+import { Effect, Exit, Fiber, Result } from "effect";
 import { z } from "zod";
-import type { NearPaymentPlan, NearPaymentRequest, NearPaymentResult } from "../src/backend/near-wallet";
+import type {
+  NearPaymentPlan,
+  NearPaymentRequest,
+  NearPaymentResult,
+  NearPaymentSettlement,
+} from "../src/backend/near-wallet";
 import { NearMemberSigning, NearWalletService } from "../src/main/near-wallet-service";
 import { NearOwnerSigning } from "../src/main/near-wallet-signing";
 import { NearWalletStore } from "../src/main/near-wallet-store";
@@ -166,6 +171,7 @@ function payment(requestId: string, overrides: Partial<NearPaymentRequest> = {})
   return {
     agentId: AGENT_A,
     threadId: "thread-1",
+    turnId: "turn-1",
     requestId,
     domain: DOMAIN,
     recipient: MERCHANT,
@@ -929,6 +935,39 @@ async function main(): Promise<void> {
       wallet = new Wallet(storePath, cipher, page, api.baseUrl);
       await Effect.runPromise(wallet.service.load());
     });
+
+    await scenario(
+      "an interrupted pay keeps following the payment and reports the result for its chat card",
+      async (details) => {
+        const mark = api.requests.length;
+        const settled = new Promise<NearPaymentSettlement>((done) => {
+          const stop = wallet.service.onSettled((settlement) => {
+            stop();
+            done(settlement);
+          });
+        });
+        assert.deepEqual(await wallet.prepare(payment("pay-interrupted", { amount: "1" })), {
+          kind: "auto",
+          amount: "1",
+          symbol: "USDC",
+        });
+        api.latencyMs = (method, path) => (method === "GET" && path === "/v1/status" ? 500 : 0);
+        const stored = cipher.nextWrite("the payment is stored before it is sent", (keys) => keys.length > 0);
+        const paying = Effect.runFork(wallet.service.pay("pay-interrupted"));
+        await stored;
+        const exit = await Effect.runPromise(Fiber.interrupt(paying).pipe(Effect.andThen(Fiber.await(paying))));
+        const settlement = await withDeadline("the result arrives after the interrupt", settled);
+        api.latencyMs = () => 0;
+        details.set("settlement", settlement);
+        assert.ok(Exit.hasInterrupts(exit), "the tool call ended before the payment had a result");
+        assert.deepEqual(
+          { ...settlement, result: settlement.result.status },
+          { agentId: AGENT_A, threadId: "thread-1", turnId: "turn-1", requestId: "pay-interrupted", result: "paid" },
+        );
+        assert.equal(api.requests.slice(mark).filter(isTransfer).length, 1, "paid once");
+        assert.equal(wallet.store.read().payments.length, 0, "the stored payment is removed when paid");
+      },
+    );
 
     await scenario("freeze stops payments; unfreeze starts them again", async (details) => {
       const visits = page.visits.length;
