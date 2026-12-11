@@ -231,7 +231,7 @@ async function run(env: ProbeEnv, database: D1Database, options: ProbeOptions, r
           const stopped = yield* sites.page(label);
           return (
             live.state === "active" &&
-            live.title === "Weekly report" &&
+            live.url === `https://${site.hostname}/` &&
             stored === request.body &&
             stopped.state === "gone"
           );

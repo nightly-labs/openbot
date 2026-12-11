@@ -219,14 +219,11 @@ export function hostedSiteHostname(label: string): string {
 }
 
 export const HOSTED_SITE_PAGE_SQL =
-  "SELECT title, status, expires_at FROM hosted_sites WHERE hostname = ? AND description = ?";
+  "SELECT status, expires_at FROM hosted_sites WHERE hostname = ? AND description = ?";
 
-export type HostedSitePageRow = Pick<SiteRow, "title" | "status" | "expires_at">;
+export type HostedSitePageRow = Pick<SiteRow, "status" | "expires_at">;
 
-export type HostedSitePage =
-  | { state: "active"; hostname: string; url: string; title: string }
-  | { state: "gone" }
-  | { state: "missing" };
+export type HostedSitePage = { state: "active"; url: string } | { state: "gone" } | { state: "missing" };
 
 export function hostedSitePage(
   hostname: string,
@@ -236,12 +233,7 @@ export function hostedSitePage(
 ): HostedSitePage {
   if (!row || row.status === "uploading") return { state: "missing" };
   if (row.status !== "active" || row.expires_at === null || row.expires_at <= now) return { state: "gone" };
-  return {
-    state: "active",
-    hostname,
-    url: new URL(siteUrl(hostname, localSiteOrigin)).toString(),
-    title: row.title,
-  };
+  return { state: "active", url: new URL(siteUrl(hostname, localSiteOrigin)).toString() };
 }
 
 function siteUrl(hostname: string, localSiteOrigin?: string): string {

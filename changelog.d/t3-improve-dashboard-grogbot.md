@@ -19,8 +19,8 @@
   page can select Stop publishing. If removal fails, the private page stays available for a retry.
 - A public Dashboard page looks like a report. The key numbers show in one band at the top, and the
   sections show as cards below them. Under the title, the page shows the date of its last change and
-  its sources, in the language of the server. The bar above the page shows the OpenBot logo, the page
-  title, Open in new tab and Made with OpenBot. Buttons at the end of a line show on the right of
+  its sources, in the language of the server. Shared links open the report on its own `openbot.site`
+  address. Buttons at the end of a line show on the right of
   the text, and move together under it when the line is too narrow. A line of only buttons joins the
   line above it. A wide table scrolls in its card. Arabic and Hebrew pages show from right to left.
   If you published a report in the preview version, select Update public page once to restore the

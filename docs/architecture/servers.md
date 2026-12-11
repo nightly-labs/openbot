@@ -127,10 +127,13 @@ answers 403 or 409. The list sets `canPublish` for such a member. A Markdown pag
 HTML file with no scripts (`src/main/dashboard-page-static.ts`); an HTML page goes as it is. Both pass
 through `redactSecrets`. The host uploads the file with `HostedSiteDesktopService` and keeps the site ID
 and content hash in the page. The public link is `https://openbot.run/artifacts/<label>`, where `<label>`
-is the first label of the site hostname; the account service page at that path
-(`apps/auth-api/src/routes/artifacts/$label.tsx`) shows the site in a sandboxed frame, with 404 for an
-missing or unrelated site and 410 for a removed, blocked or expired report. The lookup requires the
-`DASHBOARD_ARTIFACT_DESCRIPTION` marker. It does not return the management description. A change to a published page does not upload it
+is the first label of the site hostname. The account route
+(`apps/auth-api/src/routes/artifacts/$label.tsx`) sends a temporary redirect to the report on its
+own `openbot.site` origin. The host name comes from the validated label and the site domain.
+The upload description is supplied by the publisher. The `DASHBOARD_ARTIFACT_DESCRIPTION` marker
+filters the lookup but cannot establish trust. The account page never embeds the uploaded HTML.
+Missing or unrelated sites return 404. Removed, blocked and expired reports return 410.
+A change to a published page does not upload it
 again: the host records the page `updatedAt` of each publish in `published.pageUpdatedAt`, and the list
 and the read routes set `publicOutdated: true` while the page has changed since then. A new `publish`
 with no `password` field ("Update public page" in the page options) replaces the same site and keeps the

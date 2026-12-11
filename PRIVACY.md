@@ -27,7 +27,8 @@ A Dashboard page stays on the host. Members with access to the agent can read it
 admin can publish a copy or ask the agent to publish its own page in a direct OpenBot chat. The
 host removes known secret formats and uploads one HTML file to the account Worker. Anyone with
 the public link or the site address can open an unprotected copy. The `openbot.run/artifacts/`
-page asks search engines to exclude it. A visitor's browser can contact other sites to load images
+link redirects visitors to the report on its own `openbot.site` address. The redirect asks search
+engines to exclude it. A visitor's browser can contact other sites to load images
 or scripts that the report uses.
 
 Edits stay private until an owner or admin updates the public copy. Changing or removing a password

@@ -440,9 +440,8 @@ try {
         "state" in data &&
         data.state === expected &&
         !("description" in data) &&
-        (expected === "active"
-          ? "title" in data && data.title === "Weekly" && "url" in data && data.url === "https://report.openbot.site/"
-          : !("title" in data)),
+        !("title" in data) &&
+        (expected === "active" ? "url" in data && data.url === "https://report.openbot.site/" : !("url" in data)),
       result,
     );
   }
