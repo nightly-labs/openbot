@@ -476,11 +476,21 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
       });
       return log;
     };
+    const keepLatest = (name: string | undefined): boolean => {
+      const snapshot = scope.synced() ? meta.get(SYNC_SNAPSHOT_KEY) : undefined;
+      const page = snapshot === undefined ? null : this.#build(serverId, param, scope.log, snapshot);
+      if (page === null) return false;
+      scope.page = page;
+      for (const listener of this.#listeners) listener(serverId, param, page);
+      if (name !== undefined) server.changed(name);
+      return true;
+    };
     const rebuild = () => {
       const [name] = scope.changes;
       scope.changes.clear();
       if (server.scopes.get(param) !== scope || this.#servers.get(serverId) !== server) return;
       if (this.#tooLong(scope.log)) {
+        keepLatest(name);
         server.client.release(scope.log.name);
         scope.rewindowing = scope.page !== null;
         scope.log = openLog();
@@ -491,13 +501,7 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
         scope.rewindowing = false;
         return;
       }
-      const snapshot = scope.synced() ? meta.get(SYNC_SNAPSHOT_KEY) : undefined;
-      const page = snapshot === undefined ? null : this.#build(serverId, param, scope.log, snapshot);
-      if (page === null) return;
-      scope.page = page;
-      scope.rewindowing = false;
-      for (const listener of this.#listeners) listener(serverId, param, page);
-      if (name !== undefined) server.changed(name);
+      if (keepLatest(name)) scope.rewindowing = false;
     };
     const schedule = (name: string) => {
       if (scope.changes.size === 0) queueMicrotask(rebuild);
@@ -730,6 +734,7 @@ export class RemoteServerSync {
       build: (agentId, log, meta) => {
         const page = conversationPageFromSync(logEntities(log), meta, log.references(), {
           olderCursor: log.olderCursor(),
+          limit: REMOTE_SYNC_CONVERSATION_PAGE_ROWS,
         });
         if (!page) return null;
         const path = TEAM_API_ROUTES.agent.conversationPage(agentId);

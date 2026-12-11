@@ -1508,6 +1508,9 @@ try {
       const shown: number[] = [];
       let reopened = false;
       let emptyReads = 0;
+      let keptWhileRewindowing = 0;
+      const isNewWindow = (message: SyncServerMessage) =>
+        message.type === "sync-log-changes" && message.log === conversationRead.name && message.reset;
       const receive = manager.sync.receive;
       manager.sync.receive = (id, message) => {
         receive.call(manager.sync, id, message);
@@ -1522,23 +1525,56 @@ try {
             `Long chat message ${number}.`,
           );
         });
+        const hold = holdSync(manager);
+        let newWindowHeld = false;
+        const beforeNewWindow = (message: SyncServerMessage) => {
+          newWindowHeld ||= isNewWindow(message);
+          return !newWindowHeld;
+        };
         writeAgentMessages(written);
         const newest = written.at(-1)?.id;
         const page = await until(manager, () => {
+          hold.deliver(beforeNewWindow);
           const synced = conversationRead.synced(manager, serverId);
           return synced?.messages.at(-1)?.id === newest ? synced : null;
         });
+        const rewindowing = page.pageInfo.hasOlder && page.pageInfo.olderCursor === null;
+        if (rewindowing) {
+          await until(manager, () => {
+            hold.deliver(beforeNewWindow);
+            return newWindowHeld ? true : null;
+          });
+          const kept = conversationRead.synced(manager, serverId);
+          keptWhileRewindowing = kept?.messages.length ?? 0;
+          assert.equal(
+            kept?.messages.at(-1)?.id,
+            newest,
+            "The kept page did not show the message that passed 100 messages while the client opened a new window.",
+          );
+        }
+        hold.release();
         assert.ok(page.messages.length <= 100, `The synced page has ${page.messages.length} messages.`);
-        reopened = shown.length > 0 && page.messages.length < (shown.at(-1) ?? 0);
-        shown.push(page.messages.length);
+        if (!rewindowing) {
+          reopened = shown.length > 0 && page.messages.length < (shown.at(-1) ?? 0);
+          shown.push(page.messages.length);
+          continue;
+        }
+        const windowed = await until(manager, () => {
+          const synced = conversationRead.synced(manager, serverId);
+          return synced?.pageInfo.olderCursor && synced.messages.at(-1)?.id === newest ? synced : null;
+        });
+        reopened = true;
+        shown.push(windowed.messages.length);
       }
       manager.sync.receive = receive;
       assert.ok(reopened, "The client did not open a new window after 100 messages.");
+      assert.ok(keptWhileRewindowing > 0, "The client did not keep the newest page while it opened a new window.");
       assert.equal(emptyReads, 0, "The synced conversation page was empty while the client opened a new window.");
       const final = await syncedEqualsHttp(manager, serverId, conversationRead);
       return {
         messagesWritten: shown.length * batchSize,
         messagesShownPerBatch: shown,
+        keptWhileRewindowing,
         final: final.messages.length,
         emptyReads,
       };

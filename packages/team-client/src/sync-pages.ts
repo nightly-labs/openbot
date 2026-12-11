@@ -10,6 +10,7 @@ import type { ChannelPageMeta, ConversationPageMeta } from "@openbot/contracts/t
 export interface ConversationSyncWindow {
   readonly olderCursor: string | null;
   readonly newerCount?: number;
+  readonly limit?: number;
 }
 
 export function conversationPageFromSync(
@@ -18,13 +19,15 @@ export function conversationPageFromSync(
   references: ReadonlyMap<string, ConversationMessage>,
   window: ConversationSyncWindow,
 ): ConversationPage | null {
-  const messages = [...rows];
-  const olderCount = meta.messageCount - messages.length - (window.newerCount ?? 0);
+  const loadedOlderCount = meta.messageCount - rows.length - (window.newerCount ?? 0);
+  if (loadedOlderCount < 0 || loadedOlderCount > 0 !== (window.olderCursor !== null)) return null;
+  const trimmed = window.limit === undefined ? 0 : Math.max(rows.length - window.limit, 0);
+  const messages = rows.slice(trimmed);
+  const olderCount = loadedOlderCount + trimmed;
   const hasOlder = olderCount > 0;
-  if (olderCount < 0 || hasOlder !== (window.olderCursor !== null)) return null;
   const pageInfo: ConversationPageInfo = {
     hasOlder,
-    olderCursor: hasOlder ? window.olderCursor : null,
+    olderCursor: hasOlder && trimmed === 0 ? window.olderCursor : null,
     ...(meta.historyExtent && hasOlder ? { olderCount } : {}),
     ...(meta.historyExtent && messages.length > 0 && meta.oldestAt !== null ? { oldestAt: meta.oldestAt } : {}),
   };
@@ -34,10 +37,20 @@ export function conversationPageFromSync(
     activeTurnId: meta.activeTurnId,
     revision: meta.revision,
     messages,
-    references: replyReferences(messages, references),
+    references: replyReferences(messages, trimmed === 0 ? references : withTrimmedRows(references, rows, trimmed)),
     pageInfo,
     ...(meta.readState === undefined ? {} : { readState: meta.readState }),
   };
+}
+
+function withTrimmedRows(
+  references: ReadonlyMap<string, ConversationMessage>,
+  rows: readonly ConversationMessage[],
+  trimmed: number,
+): ReadonlyMap<string, ConversationMessage> {
+  const merged = new Map(references);
+  for (const message of rows.slice(0, trimmed)) merged.set(message.id, message);
+  return merged;
 }
 
 function replyReferences(

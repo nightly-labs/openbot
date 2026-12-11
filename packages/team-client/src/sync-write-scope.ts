@@ -34,6 +34,7 @@ import { AGENT_THREAD_PAGES_ROUTES } from "@openbot/contracts/team-protocol/agen
 import { AGENT_THREAD_QUEUE_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-queue-v1";
 import { AGENT_THREAD_READS_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-reads-v1";
 import { AGENT_THREAD_REQUESTS_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-requests-v1";
+import { AGENT_THREAD_UNREAD_ROUTE } from "@openbot/contracts/team-protocol/agent-thread-unread-v1";
 import { AGENT_USAGE_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
 import { AGENT_VOICES_ROUTES } from "@openbot/contracts/team-protocol/agent-voices-v1";
 import { AGENT_WAITS_ROUTES } from "@openbot/contracts/team-protocol/agent-waits-v1";
@@ -165,7 +166,7 @@ export type SyncWriteScope = "workflows" | "crm" | "channels" | "messages" | "wo
 
 const READ_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD", "OPTIONS"]);
 
-export const READ_POSTS: ReadonlySet<string> = new Set([
+const PASSIVE_READ_POSTS: readonly string[] = [
   TEAM_API_ROUTES.browser.preview,
   TEAM_API_ROUTES.browser.visible,
   CHANNEL_ROUTES.read,
@@ -351,6 +352,10 @@ export const READ_POSTS: ReadonlySet<string> = new Set([
   MCP_SIGN_IN_ROUTES.status,
   BROWSER_HTTP_SIGN_IN_ROUTES.state,
   BROWSER_ELEMENT_NOTES_ROUTES.state,
+];
+
+export const READ_POSTS: ReadonlySet<string> = new Set([
+  ...PASSIVE_READ_POSTS,
   CHANNEL_ROUTES.list,
   AGENT_ARCHIVED_THREADS_ROUTES.list,
   AGENT_THREAD_PAGES_ROUTES.readOlder,
@@ -377,6 +382,13 @@ const UNSYNCED_POSTS: ReadonlySet<string> = new Set([
   ANDROID_PUSH_NOTIFICATIONS_ROUTES.remove,
   PUSH_NOTIFICATION_THREADS_ROUTES.set,
   PUSH_NOTIFICATION_VOICE_CALL_ROUTES.set,
+]);
+
+export const PASSIVE_TEAM_API_ROUTES: ReadonlySet<string> = new Set([
+  ...PASSIVE_READ_POSTS,
+  ...UNSYNCED_POSTS,
+  AGENT_THREAD_READS_ROUTES.mark,
+  AGENT_THREAD_UNREAD_ROUTE,
 ]);
 
 const WORKFLOW_PATHS: ReadonlySet<string> = new Set(Object.values(WORKFLOWS_ROUTES));
