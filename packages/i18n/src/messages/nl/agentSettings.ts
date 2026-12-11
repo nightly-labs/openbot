@@ -187,8 +187,7 @@ export const messages = {
     "{provider} kan een lopende beurt niet bijsturen. Berichten die je stuurt terwijl hij werkt, wachten in de wachtrij.",
   "agentSettings.notificationLevel.title": "Meld mij",
   "agentSettings.notificationLevel.server": "Serverstandaard ({level})",
-  "agentSettings.notificationLevel.note":
-    "Deze keuze geldt alleen voor jou, op al je apparaten. Is de server gedempt of op ‘Niets’ gezet, dan blijft ook deze agent stil.",
+  "agentSettings.notificationLevel.note": "Deze keuze geldt alleen voor jou, op al je apparaten.",
   "agentSettings.newChat.title": "Nieuwe chat",
   "agentSettings.newChat.description":
     "De agent begint opnieuw en kan deze chat nog doorzoeken als dat nodig is. De instellingen blijven.",

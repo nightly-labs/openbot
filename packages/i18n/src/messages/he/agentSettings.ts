@@ -195,8 +195,7 @@ export const messages = {
 
   "agentSettings.notificationLevel.title": "התראות אליי",
   "agentSettings.notificationLevel.server": "ברירת המחדל של השרת ({level})",
-  "agentSettings.notificationLevel.note":
-    "הבחירה הזו היא רק שלך וחלה בכל המכשירים שלך. כשהשרת מושתק או מוגדר ל״ללא״, גם הסוכן הזה שותק.",
+  "agentSettings.notificationLevel.note": "הבחירה הזו היא רק שלך וחלה בכל המכשירים שלך.",
 
   "agentSettings.newChat.title": "צ'אט חדש",
   "agentSettings.newChat.description": "הסוכן מתחיל מחדש ויכול לחפש בצ'אט הזה כשצריך. ההגדרות שלו נשארות.",

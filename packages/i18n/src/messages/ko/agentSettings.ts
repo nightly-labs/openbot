@@ -180,8 +180,7 @@ export const messages = {
     "{provider}은(는) 실행 중인 턴에 방향을 지시할 수 없어요. 작업 중에 보낸 메시지는 대기열에서 기다려요.",
   "agentSettings.notificationLevel.title": "내 알림",
   "agentSettings.notificationLevel.server": "서버 기본값 ({level})",
-  "agentSettings.notificationLevel.note":
-    "이 설정은 나에게만 적용되며 내 모든 기기에 적용돼요. 서버가 음소거되었거나 '없음'으로 설정되면 이 에이전트도 알리지 않아요.",
+  "agentSettings.notificationLevel.note": "이 설정은 나에게만 적용되며 내 모든 기기에 적용돼요.",
   "agentSettings.newChat.title": "새 채팅",
   "agentSettings.newChat.description":
     "에이전트가 새로 시작하지만, 필요하면 이 채팅을 찾아볼 수 있어요. 설정은 그대로 유지돼요.",

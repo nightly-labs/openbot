@@ -186,8 +186,7 @@ export const messages = {
     "{provider} não pode orientar um turno em andamento. As mensagens enviadas enquanto ele trabalha esperam na fila.",
   "agentSettings.notificationLevel.title": "Me notificar",
   "agentSettings.notificationLevel.server": "Padrão do servidor ({level})",
-  "agentSettings.notificationLevel.note":
-    "Esta escolha vale só para você, em todos os seus dispositivos. Se o servidor estiver silenciado ou em “Nada”, este agente também fica em silêncio.",
+  "agentSettings.notificationLevel.note": "Esta escolha vale só para você, em todos os seus dispositivos.",
   "agentSettings.newChat.title": "Novo chat",
   "agentSettings.newChat.description":
     "O agente começa do zero e ainda pode consultar este chat quando precisar. Sua configuração é mantida.",

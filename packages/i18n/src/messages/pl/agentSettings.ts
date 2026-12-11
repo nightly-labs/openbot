@@ -207,8 +207,7 @@ export const messages = {
     "{provider} nie może kierować trwającą turą. Wiadomości wysłane w trakcie pracy czekają w kolejce.",
   "agentSettings.notificationLevel.title": "Powiadamiaj mnie",
   "agentSettings.notificationLevel.server": "Domyślne serwera ({level})",
-  "agentSettings.notificationLevel.note":
-    "Ten wybór dotyczy tylko ciebie, na wszystkich twoich urządzeniach. Gdy serwer jest wyciszony lub ustawiony na „Nic”, ten agent też milczy.",
+  "agentSettings.notificationLevel.note": "Ten wybór dotyczy tylko ciebie, na wszystkich twoich urządzeniach.",
   "agentSettings.newChat.title": "Nowy czat",
   "agentSettings.newChat.description":
     "Agent zacznie od nowa, ale w razie potrzeby przeszuka ten czat. Jego konfiguracja zostanie.",
