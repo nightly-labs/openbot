@@ -6,6 +6,9 @@ const DENOISING_STEPS = 8;
 const VIETNAMESE_MODEL_SPEED = 1.4;
 const MAXIMUM_THREADS = 64;
 const SESSION_CONFIG_PATTERN = /^(?:[a-z0-9-]+\.cfg)?$/u;
+const REPLY_GAIN_LIMIT = 10 ** (7 / 20);
+const REPLY_PEAK_LIMIT = 10 ** (-1 / 20);
+const NEAR_SILENT_PEAK = 0.01;
 
 interface TtsConfig {
   model: {
@@ -132,10 +135,21 @@ function ttsFor(request: VoiceSpeechRequest): Promise<LoadedTts> {
   return promise;
 }
 
+function replyGain(samples: Float32Array): number {
+  let peak = 0;
+  for (const sample of samples) {
+    if (!Number.isFinite(sample)) return 1;
+    peak = Math.max(peak, Math.abs(sample));
+  }
+  if (peak < NEAR_SILENT_PEAK) return 1;
+  return Math.max(1, Math.min(REPLY_GAIN_LIMIT, REPLY_PEAK_LIMIT / peak));
+}
+
 function toPcm(samples: Float32Array): Uint8Array {
+  const gain = replyGain(samples);
   const pcm = new Int16Array(samples.length);
   for (let index = 0; index < samples.length; index += 1) {
-    const sample = Math.max(-1, Math.min(1, samples[index] ?? 0));
+    const sample = Math.max(-1, Math.min(1, (samples[index] ?? 0) * gain));
     pcm[index] = Math.round(sample < 0 ? sample * 32_768 : sample * 32_767);
   }
   return new Uint8Array(pcm.buffer);
