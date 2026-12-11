@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { CustomProviderConfig } from "../src/backend/opencode-config";
 import { createPiCustomEndpointExtension } from "../src/backend/pi-custom-endpoints";
@@ -96,14 +96,6 @@ function environmentWithout(names: readonly string[], extra: Record<string, stri
   };
 }
 
-function exitedProcessId(): Promise<number> {
-  return new Promise((done, fail) => {
-    const child = spawn(process.execPath, ["-e", ""], { stdio: "ignore" });
-    child.on("error", fail);
-    child.on("close", () => (child.pid ? done(child.pid) : fail(new Error("The probe child has no pid."))));
-  });
-}
-
 const root = await mkdtemp(join(tmpdir(), "openbot-pi-subagent-e2e-"));
 try {
   const stateDirectory = join(root, "state");
@@ -111,20 +103,20 @@ try {
   await writeFile(runner, CHILD_RUNNER);
   const asyncEnvironment = environmentWithout([SECRET_VARIABLE], {});
 
-  const deadOwner = await exitedProcessId();
-  const leftover = join(stateDirectory, `openbot-pi-endpoints-${deadOwner}-old123`);
-  const liveFolder = join(stateDirectory, `openbot-pi-endpoints-${process.pid}-live12`);
-  await mkdir(leftover, { recursive: true });
-  await mkdir(liveFolder, { recursive: true });
-  await writeFile(join(leftover, "endpoints.json"), `[{"apiKey":"${KEY}"}]`);
+  const crashLeftover = join(stateDirectory, "openbot-pi-endpoints-old123");
+  const samePidLeftover = join(stateDirectory, `openbot-pi-endpoints-${process.pid}-old456`);
+  for (const folder of [crashLeftover, samePidLeftover]) {
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(folder, "endpoints.json"), `[{"apiKey":"${KEY}"}]`);
+  }
 
   const extension = await runCauseEffect(createPiCustomEndpointExtension([endpoint], stateDirectory));
   assert.ok(extension, "An endpoint with models must give an extension.");
   report.leftovers = await readdir(stateDirectory);
-  assert.ok(!report.leftovers.includes(`openbot-pi-endpoints-${deadOwner}-old123`), "A dead process's copy must go.");
-  assert.ok(
-    report.leftovers.includes(`openbot-pi-endpoints-${process.pid}-live12`),
-    "A live process's copy must stay.",
+  assert.deepEqual(
+    report.leftovers,
+    [basename(dirname(extension.path))],
+    "Every copy that this process did not make must go, also one with the same PID after a container restart.",
   );
 
   assert.deepEqual(Object.keys(extension.environment), [SECRET_VARIABLE], "No path variable may reach tool processes.");
@@ -174,16 +166,20 @@ try {
   );
   const folders = new Set(parallel.map((item) => item?.path));
   assert.equal(folders.size, 6, "Parallel agent starts must not share a payload folder.");
+  for (const item of parallel) {
+    assert.ok(item, "Each parallel start must give an extension.");
+    assert.ok(
+      (await stat(join(dirname(item.path), "endpoints.json"))).isFile(),
+      "A parallel start must not remove another start's payload.",
+    );
+  }
+  assert.ok((await stat(extension.path)).isFile(), "Later starts must keep the folder of a thread that is still open.");
   await Promise.all(parallel.map((item) => item?.close().pipe(runCauseEffect)));
 
   await extension.close().pipe(runCauseEffect);
   const afterClose = await runChild(runner, extension.path, "fresh", asyncEnvironment).catch(() => null);
   assert.ok(afterClose === null || afterClose.registered.length === 0, "A closed thread must leave no key behind.");
-  assert.deepEqual(
-    (await readdir(stateDirectory)).filter((name) => name !== `openbot-pi-endpoints-${process.pid}-live12`),
-    [],
-    "Closing every thread must remove every saved payload.",
-  );
+  assert.deepEqual(await readdir(stateDirectory), [], "Closing every thread must remove every saved payload.");
 
   assert.equal(await runCauseEffect(createPiCustomEndpointExtension([], stateDirectory)), null);
 
