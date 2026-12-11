@@ -1,0 +1,51 @@
+{
+  "slug": "mambalabs-legal-entity-resolver",
+  "name": "Legal Entity Resolver",
+  "tagline": "Company domain in, the registered legal entity out",
+  "description": "Company domain in, the registered legal entity out: legal name, company number, jurisdiction, status, LEI and VAT number. Legal Entity Resolver runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "research",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-legal-entity-resolver/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "prompt-run",
+      "text": "Try Legal Entity Resolver on an example."
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-mambalabs-legal-entity-resolver",
+      "name": "Legal Entity Resolver",
+      "description": "Legal Entity Resolver over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-legal-entity-resolver/main/logo.png",
+      "server": {
+        "name": "mambalabs-legal-entity-resolver",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-legal-entity-resolver@1.4.1"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-legal-entity-resolver",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms"
+}

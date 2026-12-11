@@ -1,0 +1,46 @@
+{
+  "slug": "mambalabs-linkedin-post-engager-capture",
+  "name": "LinkedIn Post Tracker and Comment Capture",
+  "tagline": "Profiles and company pages in, the posts a search engine has indexed for them out",
+  "description": "Profiles and company pages in, the posts a search engine has indexed for them out: permalink, author, excerpt, publish date. No request to LinkedIn. LinkedIn Post Tracker and Comment Capture runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "data-analytics",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-linkedin-post-engager-capture/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [{ "id": "prompt-run", "text": "Try LinkedIn Post Tracker and Comment Capture on an example." }],
+  "apps": [
+    {
+      "id": "app-mambalabs-linkedin-post-engager-capture",
+      "name": "LinkedIn Post Tracker and Comment Capture",
+      "description": "LinkedIn Post Tracker and Comment Capture over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-linkedin-post-engager-capture/main/logo.png",
+      "server": {
+        "name": "mambalabs-linkedin-post-engager-capture",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-linkedin-post-engager-capture@1.4.1"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-linkedin-post-engager-capture",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms",
+  "skills": []
+}

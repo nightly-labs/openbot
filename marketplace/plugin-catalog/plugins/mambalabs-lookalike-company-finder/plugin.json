@@ -1,0 +1,51 @@
+{
+  "slug": "mambalabs-lookalike-company-finder",
+  "name": "Lookalike Company Finder",
+  "tagline": "Find companies similar to your best customers or a competitor",
+  "description": "Find companies similar to your best customers or a competitor, ranked by a 0 to 100 similarity score with the evidence behind it. Runs. Lookalike Company Finder runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "data-analytics",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-lookalike-company-finder/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "prompt-run",
+      "text": "Try Lookalike Company Finder on an example."
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-mambalabs-lookalike-company-finder",
+      "name": "Lookalike Company Finder",
+      "description": "Lookalike Company Finder over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-lookalike-company-finder/main/logo.png",
+      "server": {
+        "name": "mambalabs-lookalike-company-finder",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-lookalike-company-finder@1.0.2"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-lookalike-company-finder",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms"
+}

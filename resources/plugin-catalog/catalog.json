@@ -1603,6 +1603,1200 @@
       "version": "1.0.0",
       "featured": false,
       "detailSha256": "165a596c50c0bfcdfb4e79ddbb7a85ae01ab1149e7397c2422384244927c5510"
+    },
+    {
+      "slug": "mambalabs-account-hiring-watch",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "9e28daa02d7783477b98b3d4ce0657067bca864548082cdb47dfe6c3f943c90b"
+    },
+    {
+      "slug": "mambalabs-agent-accessibility-auditor",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "b1e58fb6ba24408c0d6ea51df6989924b0377aaac87eafeba63da53c99e5432a"
+    },
+    {
+      "slug": "mambalabs-agent-brokerage-resolver",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "b74a93684b287d7ac38fd842af5907778ec4dc902ad6f9846b12104589b9cfee"
+    },
+    {
+      "slug": "mambalabs-ai-answer-visibility-tracker",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "3204f5b9f36d81df415bfc228974326df1b9d906635fbb22c680942ebd16f9af"
+    },
+    {
+      "slug": "mambalabs-ai-list-extractor-any-website",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "deff1cb34102e31ac863623635570ed4626046f73b4113947d732b5765e64f81"
+    },
+    {
+      "slug": "mambalabs-ai-tooling-detector",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "3284bf1b4c2aef2349cd312e9a609f52add62d2a06f8d7c752de09b536dab930"
+    },
+    {
+      "slug": "mambalabs-aliexpress-search-products",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "f0413046a49cba31c3a167e4e1b95e37c18fcc5205b83f67ea033edf55bce4c7"
+    },
+    {
+      "slug": "mambalabs-amazon-product-price-stock-tracker",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "47e07934a84ab6c77d16f858e6fc583a33981d28cf0fd28b2f011694758da616"
+    },
+    {
+      "slug": "mambalabs-amazon-top-reviews-scraper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "f0d4b795725d8a0930a4792a2e40609545aef921498f7b0448c9a4d9b457d059"
+    },
+    {
+      "slug": "mambalabs-api-change-monitor",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "7151defa382b44ffcffc22eb1127354813c9f3d03135b9a76442cb6f4873b3a2"
+    },
+    {
+      "slug": "mambalabs-apify-run-health-monitor",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "e7033b50919dd4deb89aaf49b9456b889b589999f243a591dc1eb27805d14afd"
+    },
+    {
+      "slug": "mambalabs-app-store-app-details",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "69a6766f8be813f6d88a136f8ccedb4bb6b80ffd8cd1bcf4a0eb506283dbed2e"
+    },
+    {
+      "slug": "mambalabs-app-store-google-play-review-monitor",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "e7da6a39658b1370e62461fd5e7e4e2f5e9e72581e43c14c18e6f124eff6ba43"
+    },
+    {
+      "slug": "mambalabs-ats-jobs-feed",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "010cc2f55b0c40b4876b4fe3d85b4389e70d32b32988ab4718a072feb7a368f4"
+    },
+    {
+      "slug": "mambalabs-b2b-prospect-engine",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "c021c1022147bf1df5a4b34743a2025d71f79fc3cfe5bb715b94c72aff37e650"
+    },
+    {
+      "slug": "mambalabs-b2b-reddit-conversation-monitor",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "37653e7238a67c52a6050680be0d0a85bdb274c0af02635862a07d6cb3f28efd"
+    },
+    {
+      "slug": "mambalabs-b2b-social-video-transcripts",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "e6ce0093b835b0f7a5395855bac214f7c214ed6dcb357390065fba4b18af52f0"
+    },
+    {
+      "slug": "mambalabs-bbb-business-search",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "b1ad5fc07d53ff059e610fbbae86039c5878ee860ade197936f52ceb58bb61db"
+    },
+    {
+      "slug": "mambalabs-bluesky-brand-presence-mapper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "19403e898b0155aef69a7fdd2edba487566e21ee62312fdccc1fe6d73d1c580e"
+    },
+    {
+      "slug": "mambalabs-bluesky-posts-scraper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "d4d599c116c0524b3db59caad26f23032b7228cc2e67cbf6ed526ec171a1fda2"
+    },
+    {
+      "slug": "mambalabs-brand-sponsor-finder",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "80f9a598a86b33a646cd20a63a87de9691c266018d9b34cf6616119996c45cdb"
+    },
+    {
+      "slug": "mambalabs-brazil-cnpj-company-data",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "4242725543d364db26e9eba5f13fbaabef7bef887d4ff35b1a4bef2496f0f67b"
+    },
+    {
+      "slug": "mambalabs-business-pdf-field-extractor",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "a67f3b5cbff687abc138e88fa2d89edf836ed14d6dc04ffe20294c5ee85dca9e"
+    },
+    {
+      "slug": "mambalabs-career-change-signal-engine",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "c4098199857f9455dffd1415adfe60fce18952052df599439d385c9a217f8432"
+    },
+    {
+      "slug": "mambalabs-clay-to-instantly-smartlead-push",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "b6823b412c383a0fe9a23d2cea7236edb49f615914f3d2d524566a6c6d79e8ae"
+    },
+    {
+      "slug": "mambalabs-clinical-trials-sponsor-pipeline",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "e7dc2b4301c0684b1229b1add0d6af85805682915a4ccfa3cb34490c4ca72e8b"
+    },
+    {
+      "slug": "mambalabs-company-change-event-feed",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "88d3d39bf62093ccede9a0e4eb2c014d2b29adda106dd5ee1814fdf568e12e09"
+    },
+    {
+      "slug": "mambalabs-company-contact-details-extractor",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "2ef35a955c35f5e6df13d7a9d359290b0121af53e3024fffc90ce88988583fbb"
+    },
+    {
+      "slug": "mambalabs-company-discovery-list-builder",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "f97d11c165ec7a7a0248351d3877e90107873b4435dab827e7f4a32f712129c9"
+    },
+    {
+      "slug": "mambalabs-company-firmographic-enricher",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "0a12b78a6c9359f31674416d9bc750f2750d94e4cf4c22d87eb5695719f636ba"
+    },
+    {
+      "slug": "mambalabs-company-headcount-estimator",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "7795b78dd335f4f99b2f9d97dc9c5c479bd2b02c37bf49fec1dc7afc25758b61"
+    },
+    {
+      "slug": "mambalabs-company-identity-resolver",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "55a2530204bc48b3d2705bc49c1ab07ae05e56008617cca11898f43c11b4ff19"
+    },
+    {
+      "slug": "mambalabs-company-social-presence-mapper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "009d89e2783466e68bb563288bf7ca3e1674c1c2f1d93a85c482bd2154b9c6c1"
+    },
+    {
+      "slug": "mambalabs-competitor-price-stock-changelog-monitor",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "4da34005832f4d13cd43793d686dd5f097de6a0d5290a76b66e869bc2ceab7dc"
+    },
+    {
+      "slug": "mambalabs-contact-classifier",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "f3b7cff7b8dee5b06e8a9f9a281bbe3d55475907af2dc6a3b1c94c6b4d0a2136"
+    },
+    {
+      "slug": "mambalabs-contractor-license-lookup",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "18144ef7f76f5a2579e31857ebe08304165c2a2257154927c3367735357f3622"
+    },
+    {
+      "slug": "mambalabs-cookie-consent-audit",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "78e85f14c0710c2953edee3e5d03d58cbca4116a86a1528e4da1b583e683f6b8"
+    },
+    {
+      "slug": "mambalabs-court-docket-monitor",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "2040ddb558f35c2c80114987805509c610338884a6472f91436ca991729d2fb7"
+    },
+    {
+      "slug": "mambalabs-creator-change-monitor",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "c3bb5272f98a5a4c8bbf643f1bb430a30c593f03759b9c472ef505346a28ae0c"
+    },
+    {
+      "slug": "mambalabs-creator-finder",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "5c08e4e254fbd88bdb88a80fa2ad7ce651a182d8ea69487f3b84fe82391dd299"
+    },
+    {
+      "slug": "mambalabs-creator-lead-list-all-in-one",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "c8bda462b9601220cdbab27d882b59ab4c9501f2edf7da18e74e49970fbd65ad"
+    },
+    {
+      "slug": "mambalabs-creator-profile-reader",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "67fd0047cfca688546179d0d5a06e962158bc6bc049f7de2d4e0394bf06b17c6"
+    },
+    {
+      "slug": "mambalabs-cutshort-jobs-scraper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "3aab443a665ed0db4e46e9ce7f7da5cedc4aa3b25fe61264831200b1ffc8d576"
+    },
+    {
+      "slug": "mambalabs-dailymotion-video-search",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "2b3df4faa2b95602d2fb26f354e991d0cc2d870180a7b2b82b5ace4a429c8a07"
+    },
+    {
+      "slug": "mambalabs-discord-server-directory",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "af3d240542aff1d42bc7460e363cd396d20b813d7b184fa8a1817ab2ed26b008"
+    },
+    {
+      "slug": "mambalabs-domain-deliverability-checker",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "019d93193865c629c9ee2d96b423cc40eadb5664a8be45102276a14154c92d88"
+    },
+    {
+      "slug": "mambalabs-domain-to-linkedin-url-resolver",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "09264989367bcadd1a71e1ba7706dce11cdd61c1321e7a4c6793127df02c1570"
+    },
+    {
+      "slug": "mambalabs-dutch-rental-listings",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "d7bd827e513cc4617d3c66d0712c17cec3ef08b0684253ccf22405cf97eeff1a"
+    },
+    {
+      "slug": "mambalabs-ecommerce-platform-profiler",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "3ba50271e1e2647712a0305c112f02ea858bb94ab3c1addf3688cd3bdb9367b0"
+    },
+    {
+      "slug": "mambalabs-ecommerce-store-discovery",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "129f292b8e28b222450c16926f8bda10f75bca61b203d118ec1b73e47845fe73"
+    },
+    {
+      "slug": "mambalabs-email-verifier",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "fcc25af70f089a2dc2cb4427fede7d6c2e31efe85d4754ca9469b111af6532e1"
+    },
+    {
+      "slug": "mambalabs-email-waterfall-orchestrator",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "ad938089f8c4da358c456ce0737a2dac9a8c0ab4d93e66b346932b9935b84300"
+    },
+    {
+      "slug": "mambalabs-europages-suppliers",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "8c028206de7b07815c33edf96841a221e7f5722d1a76c373ec827271d8c96a2a"
+    },
+    {
+      "slug": "mambalabs-event-presence-index",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "b52c45d5cb057f12b328bcddcd416a2334616d873cf841c1ac15eb716c79d7ac"
+    },
+    {
+      "slug": "mambalabs-eventbrite-events-scraper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "4260dd1ed2c213d8692fbc49828b48f98e198407a7a351697f8a5a6c02c342b5"
+    },
+    {
+      "slug": "mambalabs-expert-witness-directory",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "d07af92e3a87c632f384a1d143a7d662dd0440e10ab4eef0a376c29d172a219d"
+    },
+    {
+      "slug": "mambalabs-facebook-posts-scraper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "5ae17cc5986b01d76927b332ea57342ac68ecba7bffd453229eab3aac4c2d798"
+    },
+    {
+      "slug": "mambalabs-facebook-reels-scraper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "1367e9661057aa6047ae89800f5f2c0d5ed3bb42befd6ad0bbc1f6e3d91f06b6"
+    },
+    {
+      "slug": "mambalabs-fda-clearance-recall-monitor",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "5aac1ad4ec0fe04068be60abd5f4b397e78de9e38652f11598cd87f358dbd0d8"
+    },
+    {
+      "slug": "mambalabs-form-5500-benefit-plans",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "316a0a5d5558ba21a74b402e852411a6c66795d6c5156cb253e10fc9a1234734"
+    },
+    {
+      "slug": "mambalabs-foundit-jobs-search",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "1db46666bda60d04a1fafd572da1a6fe4cc4b2d941f12a51ae5814dc5149e3ec"
+    },
+    {
+      "slug": "mambalabs-funding-investor-record",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "fb93bda946ca81ff6a705f16be15ca8e591b49af44c7985cf2699929f78124a1"
+    },
+    {
+      "slug": "mambalabs-funding-press-signal-scanner",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "7c66f63107d97fc875d37441676538e64b08ef13bedfc95a799c25ad3f83d2c4"
+    },
+    {
+      "slug": "mambalabs-github-followers-following-export",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "c3884299cd3d7eaaf716274d4251d946ed3c22d1d2b00f3556b2e72394591845"
+    },
+    {
+      "slug": "mambalabs-github-organization-signal-scanner",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "8548ebcb0e033791714ddac550c3328fe9b8063e06c243f6426b492313b26463"
+    },
+    {
+      "slug": "mambalabs-github-repo-search",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "66d2cc3917ae92ba3739e08a692a1a788cbb53eb3ee3de9a1e3796dceb86e864"
+    },
+    {
+      "slug": "mambalabs-google-ads-transparency-monitor",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "acf18d2fc78ae5241d698daedb21fd032c79391eb3de4c44a616d148e6d4c5eb"
+    },
+    {
+      "slug": "mambalabs-google-flights-fares",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "100854ba93ddc11993397219e54c22bccc6945873fc76815e78f33e27da21d49"
+    },
+    {
+      "slug": "mambalabs-google-hotels-prices",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "54953bb6dea0a614fac16cc4f28b036b8c7f88b093a39f70729680391e4ca0aa"
+    },
+    {
+      "slug": "mambalabs-google-maps-place-photos",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "5d936f9c22d68d129afed8ed04eb66fbe2cdd0d780fa4c7659545b60bfdf1e4c"
+    },
+    {
+      "slug": "mambalabs-google-maps-places-scraper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "acce6dd9b7c53f0b0d97fdd89e6e2ff953ce64a2ff175c052a440cfb4570ea49"
+    },
+    {
+      "slug": "mambalabs-google-patents-search",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "beb1cbc7133c34b5d077d9c4435d3b875a5c9b0060437c47096c9f949adb5a1b"
+    },
+    {
+      "slug": "mambalabs-google-play-app-details",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "3f7c89b4f5c6c20bdbbb8b1caaadfe89c7d711c0d98a84d26f8a27ebe81dc620"
+    },
+    {
+      "slug": "mambalabs-google-sheets-import-export",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "fe065aa5f18c56ad4bc5eab623f899b7a1beeb83b305e7fbc2193b58d3ffe4c1"
+    },
+    {
+      "slug": "mambalabs-google-trends-scraper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "7e860d4492cf2099a579b2ef6252e259ccc7bf5c7252d5f92f17db8aa6d23445"
+    },
+    {
+      "slug": "mambalabs-gtm-hiring-signal-scraper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "ed7e7ee336c999bd19e0601d40d8faa7d09b559d26af8b09d96f6d897e1b52ac"
+    },
+    {
+      "slug": "mambalabs-gtm-job-discovery",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "461ceb5b732baa5f07f968641dfaada67e93e9638dbb8795881e7a6b4c3fd7e6"
+    },
+    {
+      "slug": "mambalabs-gtm-signals-aggregator",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "b8fffad80461151f2e8d4e3011de7dfc40dd37214cccd7872bd5cd32d194729a"
+    },
+    {
+      "slug": "mambalabs-gtm-tech-stack-signal-scraper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "93c3009f36674a732f4c1edcaa362502878a4804fbc76bcd6152d8f5ba5767aa"
+    },
+    {
+      "slug": "mambalabs-healthcare-provider-npi-enricher",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "36416d309df8854187f3e59477486c93af64d79f7bd254a8e5cf07870ce939a3"
+    },
+    {
+      "slug": "mambalabs-hn-who-is-hiring-jobs",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "2fa77d927964666e6df898766db0e7291e5e77e0bb72c3e392b379e79d78af1a"
+    },
+    {
+      "slug": "mambalabs-houzz-professionals",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "970a82b6ca8e87105ad533d5d6104216e5025f7b145b94ee56086cdb54356e37"
+    },
+    {
+      "slug": "mambalabs-hubspot-salesforce-partner-directory",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "2909eab28ce6c12a62f0b0056bc01e6ab4ed256cf1433190c5d90894112b02e5"
+    },
+    {
+      "slug": "mambalabs-icp-fit-scorer",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "012178eada9eaecad01039d08847970bc6567bb8ddfabc1c6727dd6640fd9ed6"
+    },
+    {
+      "slug": "mambalabs-image-pdf-ocr",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "e3b65a878ca1734adc91da288684fb5068a7156a9d1dea8f7b416347f66bf46e"
+    },
+    {
+      "slug": "mambalabs-india-mca-company-data",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "9f810ccd44255d72be92720f3831a1749f8cf6ad59ecb4fa4098dd412f4091eb"
+    },
+    {
+      "slug": "mambalabs-integration-marketplace-presence-mapper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "847f082f72bfca79e23481503e359aadade1b99e5b6d5adb102f05a705a16afb"
+    },
+    {
+      "slug": "mambalabs-internshala-jobs-internships",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "b5ed77db5c8a9fb7582428afac777ac38d3ac542581fa37dee16d3d1945710e0"
+    },
+    {
+      "slug": "mambalabs-job-board-keyword-signal-scanner",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "8c83eef0de870285fe619c80fc000b0d06e29164cc4f66ddb0d2c4e9daac6d14"
+    },
+    {
+      "slug": "mambalabs-job-change-tracker",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "d2ab81031c1f4fce2391587ba86deb79bb6af196dfc4e613df88ebfb39c5bb80"
+    },
+    {
+      "slug": "mambalabs-job-posting-liveness-checker",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "f7eb7fbaa4b7a84a1a7519282d18dae321e5bf640b77df7efbee57dec59a3b49"
+    },
+    {
+      "slug": "mambalabs-journalist-media-list-builder",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "06ef63e836874a070add2b8ac95dde60db756a2e6f905b46121892a41b0afd27"
+    },
+    {
+      "slug": "mambalabs-keepa-price-history",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "3e6a854ef4dbe6b64cf59c13a6af5fc2ab30d5158f08160d755245c8e1e9e67d"
+    },
+    {
+      "slug": "mambalabs-kick-channels-streams",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "a24075b627f50cf91009cfdf9f6ce6fb645b2a0b6d553fb80ad227b5d71935b0"
+    },
+    {
+      "slug": "mambalabs-kleinanzeigen-listings",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "0cbfe881403c05080833d58dd21f1a0659813da3bdf76a9e6b3d7a2efab08003"
+    },
+    {
+      "slug": "mambalabs-launch-directory-list-builder",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "cfa7461135a5dfed4e1731cfa1cdcf012841692017e59bf0a6a1ee2390a10c83"
+    },
+    {
+      "slug": "mambalabs-lead-file-import-checker",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "9d134f20621109b3094914c5f2f322cd88e3d7fe109fedc1f801ad2b11107e04"
+    },
+    {
+      "slug": "mambalabs-legal-entity-resolver",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "9018e77ae1d839558b25913eaaa2dbe4034657943000b1cf64e0e2fbdcffcb25"
+    },
+    {
+      "slug": "mambalabs-likee-creators-videos",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "df96cb3bb70df37edaebf963c57ad7dc2f68df0abed64cdc08b649f456e46594"
+    },
+    {
+      "slug": "mambalabs-link-in-bio-newsletter-checker",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "1fe5db8bf9f13a856e12f7521a3b06b97e84c1c2515f62a6ddbd0b5885bca731"
+    },
+    {
+      "slug": "mambalabs-linkedin-company-page-details",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "11bd98431811059a940f5ae6f4135e8f83f4ecfd1ce5cb0c670a27f6f9b8fe63"
+    },
+    {
+      "slug": "mambalabs-linkedin-company-presence-mapper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "ede3beaa6b0dd06c2d7a50d87262435f58e44f062dfcb47f52b3c414867da550"
+    },
+    {
+      "slug": "mambalabs-linkedin-jobs-feed",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "e83a5b5119166197474db3a4a957be593f5cc135c173c6bb09a59b029775882f"
+    },
+    {
+      "slug": "mambalabs-linkedin-post-engager-capture",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "760d68452606bd906056f9b57d5371fdfe94eef9ae7b369f217be7443b00cb1d"
+    },
+    {
+      "slug": "mambalabs-local-business-lead-builder",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "037fd96963e5521bcbc170c7355f0cec1e4e76407f5c057175eca5e582da4dae"
+    },
+    {
+      "slug": "mambalabs-local-rank-map-pack-tracker",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "2ef22398770dcb964780d59d2904e11e6cbbd25e9ae15b14547162b90f745b44"
+    },
+    {
+      "slug": "mambalabs-lookalike-company-finder",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "67fe723655aaf8b632ee0f01f63c97349ea613e51670c7767e660115ad14d46c"
+    },
+    {
+      "slug": "mambalabs-luma-events-scraper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "546cdeb561f0c3338ec31da2ddb4cc890da55381d947b2356c58dfd3f78d8b1b"
+    },
+    {
+      "slug": "mambalabs-manufacturer-supplier-finder",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "39fb9126313246ff2ca3f5c2472fb674fcd63ee3e1c7937940419db7e8c9d308"
+    },
+    {
+      "slug": "mambalabs-media-url-transcriber",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "a4a107570cbe59fec28928ad177f3ba5dc9a3cb0f2e8f02757d43ca885ce2d47"
+    },
+    {
+      "slug": "mambalabs-medium-articles-scraper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "fbb70a0748631494d25608d26e05a506e1c1b20ff22da6c275e22d4fb73795f6"
+    },
+    {
+      "slug": "mambalabs-meta-ad-library-monitor",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "bc0e559386606acae48280e74fbbe9363651ee4512d8c802579c41f0b53a40ea"
+    },
+    {
+      "slug": "mambalabs-meta-brand-presence-mapper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "c4aa4b3030384010d80054e84637cb5836cfd6063085cd04f3331f136016c77a"
+    },
+    {
+      "slug": "mambalabs-mobile-phone-waterfall-orchestrator",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "8b5b762898df7fa667c9a48c60c1aee6f7bec1545676b002738047c9e6eb92af"
+    },
+    {
+      "slug": "mambalabs-moz-domain-authority-checker",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "e376ac4f60bb09c8bbdfa729355718f82b314e4deb42c25cce3c560271c009b4"
+    },
+    {
+      "slug": "mambalabs-multi-platform-social-posts-comments",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "e811569163841d9f60f8b4579a823c1c245b7797781650170c6e51ddd6bee74a"
+    },
+    {
+      "slug": "mambalabs-naver-blog-search",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "f3557fee33b30fb679c17a6ec3cd19f1b14408a09b42ae41f5d32381e5ae78c6"
+    },
+    {
+      "slug": "mambalabs-new-company-registrations-feed",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "8f1ccd6313df47670c7017c8964ac72b4606bdea38f482b8a480790f349d6610"
+    },
+    {
+      "slug": "mambalabs-new-hire-finder",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "a02331cebc9a660610767d97c0477c42f9636207b19115914399098ebd055cf0"
+    },
+    {
+      "slug": "mambalabs-news-media-mention-monitor",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "6573ef53d96fbdc9f393ff6837bc423f65dfbc60134b8c3427c56925a08448be"
+    },
+    {
+      "slug": "mambalabs-news-site-article-archive",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "53be895e1d09cf73c29f1f572f90eae510270bca5b357c548d8ffabc17b1ae54"
+    },
+    {
+      "slug": "mambalabs-newsletter-sponsor-tracker",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "4dd4e47c96c64cf204f0bd28f9896c0d476419b14a5c03d35091df52c4914fa2"
+    },
+    {
+      "slug": "mambalabs-npm-pypi-package-adoption",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "cb6d026826d5f9e00d295c0f2dfe2c3b830d4397698470c1de8afa4a5717b72c"
+    },
+    {
+      "slug": "mambalabs-open-tender-rfp-finder",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "440bda74b48aefc39a060a50f9e77afc681644f7ac757e15deb8b735d059b2c0"
+    },
+    {
+      "slug": "mambalabs-outbound-infrastructure-fingerprint",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "78d61a5fcc9824215b97867223f43c69adecbf5c7776ebe94aacc547bc79359f"
+    },
+    {
+      "slug": "mambalabs-page-finder-extractor",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "17fab55340cd3ecb86d9fe15b9ee6f4f312c47db19061a501c82da5959973eec"
+    },
+    {
+      "slug": "mambalabs-pagespeed-insights-bulk-audit",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "4340a199d803e04596855bfaa63835beaa4b61d0d278f28a09d402875f3a68be"
+    },
+    {
+      "slug": "mambalabs-partner-member-directory-extractor",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "a4de69e8424d3730b0564f367da780f8328d929a7fa6491756b9edca89aaefaf"
+    },
+    {
+      "slug": "mambalabs-people-finder",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "f9d525ae2d288bbbc5207c665dc798d05f35e0b0afe30f0ba8d20527959f77e9"
+    },
+    {
+      "slug": "mambalabs-perplexity-answer-reader",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "d597052cda1714f0653157b491739b4503835e68105ac1740306c0181463739b"
+    },
+    {
+      "slug": "mambalabs-person-linkedin-url-resolver",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "62ed5e30baf6b3acd4cfbf8ed3f9f31f59b974c133b4030504782634273f4d01"
+    },
+    {
+      "slug": "mambalabs-person-social-footprint-mapper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "c3239e26d4e76ca3951b6fb98883e7415f673da52b2affa1c799b4abf31ac08a"
+    },
+    {
+      "slug": "mambalabs-personal-email-to-company-resolver",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "df0c1a3fa1a881c47280c58ed502e5dae328df4cdb9ee048d1a52523a8e2acb7"
+    },
+    {
+      "slug": "mambalabs-pinterest-brand-presence-mapper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "5d36f8c7db240e6e699180a0f1895a8b9a83ea848865e32375fe1428649326ba"
+    },
+    {
+      "slug": "mambalabs-podcast-guest-host-finder",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "72e7b4faa907b91acd0fc2a5f1ec071fc219be82306428a7a8633573de5a0ce8"
+    },
+    {
+      "slug": "mambalabs-podcast-ratings-chart-ranks",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "10b0cf88b578b20e5f535ab8b3b7b1f9a8306726ac269a8725912433c79da60c"
+    },
+    {
+      "slug": "mambalabs-private-company-funding-history",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "65ddc38ecd102e1efafb1ec800b58c9159eb0b83c17722d1a518dd9d84ad4375"
+    },
+    {
+      "slug": "mambalabs-product-hunt-launches-feed",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "cf05762a86c2dd6a88beae7875672c5f2348bbbe42f3dd7e2176c0e3f5c46e3f"
+    },
+    {
+      "slug": "mambalabs-property-owner-records",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "ad5d373def27d0cb6365e641a691ff9bcb2d483fd4d052012f2528ad0cc8d75c"
+    },
+    {
+      "slug": "mambalabs-public-award-monitor",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "3ebcd63049de502580f4fd38a9d4d5f759700449220e8390045741f937e897f5"
+    },
+    {
+      "slug": "mambalabs-public-company-reporting-window-finder",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "08ef716bca3c478cb5ef94b299549d0e1eb7054ccc8bf29a28f441c043fdcf19"
+    },
+    {
+      "slug": "mambalabs-public-feature-board-roadmap-monitor",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "7cc35dc3672dbb93fa96bd7e7f18fac2924a3f022a36f9abbaa98ad4df3b972f"
+    },
+    {
+      "slug": "mambalabs-publication-cadence-tracker",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "113381936554c60f70e1aae7f98302fa07a0019495aa737ab29abfc9dec863bd"
+    },
+    {
+      "slug": "mambalabs-recent-funding-rounds-feed",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "1f48e008523eda99cfd401b63e3f02112ff3a5a5aa0c79da9228c7aaf2a315c7"
+    },
+    {
+      "slug": "mambalabs-reddit-brand-presence-mapper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "d89004954211b9ae197853acecc3af643e645b8502f298c9acba55fe9672cfa4"
+    },
+    {
+      "slug": "mambalabs-reddit-search-thread-scraper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "e2749e8b0d3d6f847f528e5789801c3a53682b7a77f3df2e89d6c9624e8fd4c3"
+    },
+    {
+      "slug": "mambalabs-remote-job-boards-feed",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "ce1cd64c60f6f65c8288897915f486cd5b941b9214dda628720e465950929b0c"
+    },
+    {
+      "slug": "mambalabs-research-topic-institutions-authors",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "a40ce7714448d159ec9dd3f123988a205fb530faace668b05cefa9eb810211c9"
+    },
+    {
+      "slug": "mambalabs-review-platform-reputation-enricher",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "c5e5f88073aa8f7bf1711ce62ae6913c6440566327a21493f635a69cfe7c75a4"
+    },
+    {
+      "slug": "mambalabs-sanctions-list-screening",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "1c1819b2aec8c4a9753478654089999b4923b8b26a1fda6afdc3340018a00745"
+    },
+    {
+      "slug": "mambalabs-sec-edgar-filings-search",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "b27eed7c7881a1b634a7e812646abd25aadb87a9de4371159ea01c0463ae3aad"
+    },
+    {
+      "slug": "mambalabs-sec-form4-insider-trades",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "8de15bb98e4f048e81845807b473a68e917e0fc8eb424b8f9115df4799c1922f"
+    },
+    {
+      "slug": "mambalabs-semrush-domain-metrics",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "ef4700e6c8f295e69af7abe3bfb303780b2a9873fbf62b88c0414dfda82f9b23"
+    },
+    {
+      "slug": "mambalabs-sequencer-event-poller",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "484b46c6fc7c1d02ef8bac12a7382c8cb863ab9f86aa172a6ddaf2813175fe77"
+    },
+    {
+      "slug": "mambalabs-server-change-health-monitor",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "cf1c59f7b2b2317886b167e3d40a429356adf7a09c5539c195f5443327506a5b"
+    },
+    {
+      "slug": "mambalabs-shopify-app-store-chrome-web-store-listings",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "2f45a5739671c94fc90bb3ad8c13e4867deeb8f158bf2d3b4f0cd2361ad0318a"
+    },
+    {
+      "slug": "mambalabs-site-crawler-links-tables",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "916a3a7f14deba230c0758aec6cf8d076772ac88c05437c6e0b8eb9d8d921c61"
+    },
+    {
+      "slug": "mambalabs-spain-company-directory",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "cd79485bdb0d90965389817e05ee2f44ee984cf081fa6841d5a9d5efdace1213"
+    },
+    {
+      "slug": "mambalabs-sports-scores-fixtures",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "f2e9952c4ef185a56c92e97a768cbd3cfcfaffd458760199531d33125719fb6f"
+    },
+    {
+      "slug": "mambalabs-stepstone-jobs",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "1f368b921c052c93e72ab11c8d77891b77b7ac0078dea8ee22762b947a41a5af"
+    },
+    {
+      "slug": "mambalabs-streaming-subscription-prices-by-country",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "e708446d2a6b179efb66ceaaa3c706f7cc2acfc2f9701c66ef44d62cb92fb35a"
+    },
+    {
+      "slug": "mambalabs-substack-scraper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "49960d84935fa122b26cf565f0391c1116ab6d8940e0b538144d26dfef2d65c4"
+    },
+    {
+      "slug": "mambalabs-talent-agency-lookup",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "8655425fb5c74a0ed9479444d60aae2ff669547565a22aabcafdbc67ba457677"
+    },
+    {
+      "slug": "mambalabs-tatoeba-sentences",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "a3e1712b677b0317a41961b0a46e60aad2b6ef2b536870e5e859c77469035f3b"
+    },
+    {
+      "slug": "mambalabs-tcgplayer-card-prices",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "c15d255cadc0a7cf7de1bacd8e108acc7f697257e5aad6a4ef2731970a675903"
+    },
+    {
+      "slug": "mambalabs-team-page-people-extractor",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "387eca1f12b63ee48847c206296df6acccb3287d632863a1769807d11923a452"
+    },
+    {
+      "slug": "mambalabs-telegram-channel-messages",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "50835b7bf45c60b2e6dfd55c8d74ab536ea113355e5ec1c70a3071fff458e324"
+    },
+    {
+      "slug": "mambalabs-tennis-match-data",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "0ad031de720fa389cd382e0f8d80d5b1c0e8d184da70dc1ee8a1cd686aa71ede"
+    },
+    {
+      "slug": "mambalabs-threads-keyword-search",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "b8a0061a541cab844022c7fbe2ea15df395d7e35ef1cfb0ebee774877a9e1217"
+    },
+    {
+      "slug": "mambalabs-threads-profile-posts",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "ef6c9e54293d715ab36e236d3a5436305376b45cfa6025152a076260d143d9bf"
+    },
+    {
+      "slug": "mambalabs-ticketmaster-event-prices",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "0551ade0a828f1ed690d23da20a63b825f4a9b970c1548eacd06561ab429ce4b"
+    },
+    {
+      "slug": "mambalabs-tiktok-brand-presence-mapper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "6679de75beb8fd3657edc47ffc3c921626347f9b0c6ab6a1fab1fb679c1e68df"
+    },
+    {
+      "slug": "mambalabs-tiktok-shop-products",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "71a10ab85d8ac8058f79ba680a618b1567952e9ae934f0ce1be5e9ffff78d5c7"
+    },
+    {
+      "slug": "mambalabs-tiktok-video-stats",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "573e0a911c25f3020696c3d8c3e4325d36c27467d744fecc6c73937e85e53ceb"
+    },
+    {
+      "slug": "mambalabs-uk-companies-house-lookup",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "bfed6404feaed89805bbd3b54be69aeb281b1f9d56501ea688c4849dd3a49aea"
+    },
+    {
+      "slug": "mambalabs-us-building-permits",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "2cc6a208b01b4419646c548720425fe49767a5a575ff09d004d2e07101611ec0"
+    },
+    {
+      "slug": "mambalabs-us-import-records-buyer-finder",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "4f86b4804483adcc91c5e85d82204e8e566686003da8e6eced74e11e87c270dd"
+    },
+    {
+      "slug": "mambalabs-us-warn-layoff-notices",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "21533d52d74fe08e3db6c81d3455433257aa8e0c54f32012388aaaeb93d02683"
+    },
+    {
+      "slug": "mambalabs-vc-accelerator-portfolio-list-builder",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "b4eeb36d9096559b18e41db6be1a1fd6d344681a8ba43221a18d3c294a7c9556"
+    },
+    {
+      "slug": "mambalabs-wayback-machine-snapshots",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "464890e8056b34b3cbd386db1353c64972bdb230fa984646409ac2bde98195be"
+    },
+    {
+      "slug": "mambalabs-wcag-accessibility-audit",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "0479cd757dc8e3a5d7dd78545765fdb9bdaff4d61286b579ee314fa34f39b2b8"
+    },
+    {
+      "slug": "mambalabs-website-logo-finder",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "ae6380381a7333883249f3c76c6de3f7c3a67c8b649d065cedb9282dd203d7dd"
+    },
+    {
+      "slug": "mambalabs-website-phrase-business-model-classifier",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "6c8a006df139dd911b10762bf07b12244f8ea58de69aa89a06d4af0afbbf3c73"
+    },
+    {
+      "slug": "mambalabs-website-screenshot-capture",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "2cbb3447dfe1f839d00339306a21a4b0d8ee66b9ac13ca24a134430086a209a7"
+    },
+    {
+      "slug": "mambalabs-website-traffic-rank-estimator",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "8f27b756136d446bd653a442553c929d6e83d04008ea665bc515d8218f047583"
+    },
+    {
+      "slug": "mambalabs-whois-domain-lookup",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "b7252af512860c1036600350a6a9afec210cb65f0cd6196a98dabf00dafb1ecb"
+    },
+    {
+      "slug": "mambalabs-wikidata-company-facts",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "d8776d489d34a251078d6bcfdda9c84f75ef8dfb693e9efa726169d23317f2fc"
+    },
+    {
+      "slug": "mambalabs-workplace-program-detector",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "8ab86c5ce7ccdabb859e4314a38e3a4aac3002802093ddae1e7c701e5969ed2b"
+    },
+    {
+      "slug": "mambalabs-x-brand-presence-mapper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "e6c11e6dc28b82278fef9fa9088897543b53116c267faa5f45a177a0a44efc8c"
+    },
+    {
+      "slug": "mambalabs-xing-jobs-scraper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "2f888ce4bbbe0db302baede9f0d4c5ef33a193bdc08636a4ad02e4f92147e754"
+    },
+    {
+      "slug": "mambalabs-yahoo-finance-quotes-fundamentals",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "848ecc0a34e68c63c4f0b1ede2c1383529d675fff2c54cb77d518ce7aeb00e6f"
+    },
+    {
+      "slug": "mambalabs-yc-startup-jobs",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "96084292a5e179069e4daefdb4fa7989f3f6e7921bd0a5ee5167916fd594f6db"
+    },
+    {
+      "slug": "mambalabs-youtube-channel-email-finder",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "d3e67048001e7ac3084a7d5efe013b87bc96411f1c92109933b1a2a7975fafdb"
+    },
+    {
+      "slug": "mambalabs-youtube-channel-transcript-extractor",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "60eac9a4a9170f4b4d635e11521f88882c4589be7f8d5f7eee903a1b2e7dd0fa"
+    },
+    {
+      "slug": "mambalabs-youtube-keyword-suggestions",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "29df014f33f49c2366beb2145c1b72a57bd88fd1be0e460695832bde6aa41777"
+    },
+    {
+      "slug": "mambalabs-youtube-shorts-scraper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "ab94803bb1323f541ea945778521562ad91cfb12e2ba0bff029d04e59b15ba93"
+    },
+    {
+      "slug": "mambalabs-youtube-video-channel-scraper",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "644f89b47f46628ba6fd6d4c3dfee2a3bb707722c4d29b05b63bd8b3485acc3c"
+    },
+    {
+      "slug": "mambalabs-zillow-listing-details",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "08267292261535e9ef55eb13af15b2cb11ecb18c005e8f8a742bcd6593114512"
+    },
+    {
+      "slug": "mambalabs-zone-file-dropped-domains",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "427bb1dfad0ae5751fa925fa50666db48771f6bbce2213afc8777981dbaeb689"
     }
   ]
 }

@@ -1,0 +1,46 @@
+{
+  "slug": "mambalabs-creator-finder",
+  "name": "Influencer Finder",
+  "tagline": "Keywords or a curated niche in, influencer handles out, one flat row per creator per platform",
+  "description": "Keywords or a curated niche in, influencer handles out, one flat row per creator per platform. Influencer Finder runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "research",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-creator-finder/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [{ "id": "prompt-run", "text": "Try Influencer Finder on an example." }],
+  "apps": [
+    {
+      "id": "app-mambalabs-creator-finder",
+      "name": "Influencer Finder",
+      "description": "Influencer Finder over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-creator-finder/main/logo.png",
+      "server": {
+        "name": "mambalabs-creator-finder",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-creator-finder@1.2.1"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-creator-finder",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms",
+  "skills": []
+}

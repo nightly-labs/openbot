@@ -11229,6 +11229,10560 @@ const ZOOMINFO: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/zoominfo",
 };
 
+const MAMBALABS_ACCOUNT_HIRING_WATCH: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-account-hiring-watch",
+  slug: "mambalabs-account-hiring-watch",
+  name: "Account Hiring Watch",
+  tagline: "Watch company domains and get only what changed since the last run",
+  description:
+    "Watch company domains and get only what changed since the last run: new, closed, and reposted job postings read live from 17 job boards, Greenhouse, Lever, Ashby, and Workday among them. Each row has the full job descr. Account Hiring Watch runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-account-hiring-watch/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Account Hiring Watch on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-account-hiring-watch",
+      name: "Account Hiring Watch",
+      description: "Account Hiring Watch over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-account-hiring-watch/main/logo.png",
+      server: {
+        name: "mambalabs-account-hiring-watch",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-account-hiring-watch@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-account-hiring-watch",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-account-hiring-watch",
+};
+
+const MAMBALABS_AGENT_ACCESSIBILITY_AUDITOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-agent-accessibility-auditor",
+  slug: "mambalabs-agent-accessibility-auditor",
+  name: "Agent Accessibility Auditor",
+  tagline: "Domain in, whether an AI agent can read that site out",
+  description:
+    "Domain in, whether an AI agent can read that site out: llms.txt, robots AI crawler rules, structured data and endpoints. Agent Accessibility Auditor runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-agent-accessibility-auditor/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Agent Accessibility Auditor on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-agent-accessibility-auditor",
+      name: "Agent Accessibility Auditor",
+      description: "Agent Accessibility Auditor over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-agent-accessibility-auditor/main/logo.png",
+      server: {
+        name: "mambalabs-agent-accessibility-auditor",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-agent-accessibility-auditor@1.3.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-agent-accessibility-auditor",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-agent-accessibility-auditor",
+};
+
+const MAMBALABS_AGENT_BROKERAGE_RESOLVER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-agent-brokerage-resolver",
+  slug: "mambalabs-agent-brokerage-resolver",
+  name: "Agent Brokerage Resolver",
+  tagline: "Look up a licensed US real estate agent on the official state register and get the brokerage",
+  description:
+    "Look up a licensed US real estate agent on the official state register and get the brokerage of record, its active agent count and size band, and license status. 19 states; firm and zip rosters. No emails or pho. Agent Brokerage Resolver runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-agent-brokerage-resolver/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Agent Brokerage Resolver on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-agent-brokerage-resolver",
+      name: "Agent Brokerage Resolver",
+      description: "Agent Brokerage Resolver over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-agent-brokerage-resolver/main/logo.png",
+      server: {
+        name: "mambalabs-agent-brokerage-resolver",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-agent-brokerage-resolver@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-agent-brokerage-resolver",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-agent-brokerage-resolver",
+};
+
+const MAMBALABS_AI_ANSWER_VISIBILITY_TRACKER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-ai-answer-visibility-tracker",
+  slug: "mambalabs-ai-answer-visibility-tracker",
+  name: "AI Answer Visibility Tracker",
+  tagline: "Check whether Google AI Overviews, ChatGPT, Claude, Perplexity",
+  description:
+    "Check whether Google AI Overviews, ChatGPT, Claude, Perplexity, and Gemini name and cite a brand for the questions buyers ask: sample rows, named and cited rates per question, competitor rates, cited sources. R. AI Answer Visibility Tracker runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-ai-answer-visibility-tracker/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try AI Answer Visibility Tracker on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-ai-answer-visibility-tracker",
+      name: "AI Answer Visibility Tracker",
+      description: "AI Answer Visibility Tracker over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-ai-answer-visibility-tracker/main/logo.png",
+      server: {
+        name: "mambalabs-ai-answer-visibility-tracker",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-ai-answer-visibility-tracker@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-ai-answer-visibility-tracker",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-ai-answer-visibility-tracker",
+};
+
+const MAMBALABS_AI_LIST_EXTRACTOR_ANY_WEBSITE: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-ai-list-extractor-any-website",
+  slug: "mambalabs-ai-list-extractor-any-website",
+  name: "AI List Extractor Any Website",
+  tagline: "Extract item lists from public web pages on your own LLM key",
+  description:
+    "Extract item lists from public web pages on your own LLM key. Runs. AI List Extractor Any Website runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-ai-list-extractor-any-website/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try AI List Extractor Any Website on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-ai-list-extractor-any-website",
+      name: "AI List Extractor Any Website",
+      description: "AI List Extractor Any Website over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-ai-list-extractor-any-website/main/logo.png",
+      server: {
+        name: "mambalabs-ai-list-extractor-any-website",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-ai-list-extractor-any-website@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-ai-list-extractor-any-website",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-ai-list-extractor-any-website",
+};
+
+const MAMBALABS_AI_TOOLING_DETECTOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-ai-tooling-detector",
+  slug: "mambalabs-ai-tooling-detector",
+  name: "AI Tooling Detector",
+  tagline: "Give it a company domain and it returns whether the company only talks about AI",
+  description:
+    "Give it a company domain and it returns whether the company only talks about AI, actually deploys AI tooling on its site, or charges for AI, with the evidence, as Clay-ready JSON. AI Tooling Detector runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-ai-tooling-detector/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try AI Tooling Detector on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-ai-tooling-detector",
+      name: "AI Tooling Detector",
+      description: "AI Tooling Detector over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-ai-tooling-detector/main/logo.png",
+      server: {
+        name: "mambalabs-ai-tooling-detector",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-ai-tooling-detector@1.4.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-ai-tooling-detector",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-ai-tooling-detector",
+};
+
+const MAMBALABS_ALIEXPRESS_SEARCH_PRODUCTS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-aliexpress-search-products",
+  slug: "mambalabs-aliexpress-search-products",
+  name: "Aliexpress Search Products",
+  tagline: "AliExpress search results by keyword with price, rating, and units sold",
+  description:
+    "AliExpress search results by keyword with price, rating, and units sold. Aliexpress Search Products runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-aliexpress-search-products/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Aliexpress Search Products on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-aliexpress-search-products",
+      name: "Aliexpress Search Products",
+      description: "Aliexpress Search Products over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-aliexpress-search-products/main/logo.png",
+      server: {
+        name: "mambalabs-aliexpress-search-products",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-aliexpress-search-products@1.0.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-aliexpress-search-products",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-aliexpress-search-products",
+};
+
+const MAMBALABS_AMAZON_PRODUCT_PRICE_STOCK_TRACKER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-amazon-product-price-stock-tracker",
+  slug: "mambalabs-amazon-product-price-stock-tracker",
+  name: "Amazon Product Price Stock Tracker",
+  tagline: "Amazon price, stock, seller, and rating by ASIN or URL on 9 marketplaces",
+  description:
+    "Amazon price, stock, seller, and rating by ASIN or URL on 9 marketplaces, with change rows between runs. Runs. Amazon Product Price Stock Tracker runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-amazon-product-price-stock-tracker/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Amazon Product Price Stock Tracker on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-amazon-product-price-stock-tracker",
+      name: "Amazon Product Price Stock Tracker",
+      description: "Amazon Product Price Stock Tracker over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-amazon-product-price-stock-tracker/main/logo.png",
+      server: {
+        name: "mambalabs-amazon-product-price-stock-tracker",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-amazon-product-price-stock-tracker@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-amazon-product-price-stock-tracker",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-amazon-product-price-stock-tracker",
+};
+
+const MAMBALABS_AMAZON_TOP_REVIEWS_SCRAPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-amazon-top-reviews-scraper",
+  slug: "mambalabs-amazon-top-reviews-scraper",
+  name: "Amazon Top Reviews Scraper",
+  tagline: "Top Amazon reviews and rating summary by ASIN on 8 marketplaces outside the US",
+  description:
+    "Top Amazon reviews and rating summary by ASIN on 8 marketplaces outside the US. Runs. Amazon Top Reviews Scraper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-amazon-top-reviews-scraper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Amazon Top Reviews Scraper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-amazon-top-reviews-scraper",
+      name: "Amazon Top Reviews Scraper",
+      description: "Amazon Top Reviews Scraper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-amazon-top-reviews-scraper/main/logo.png",
+      server: {
+        name: "mambalabs-amazon-top-reviews-scraper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-amazon-top-reviews-scraper@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-amazon-top-reviews-scraper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-amazon-top-reviews-scraper",
+};
+
+const MAMBALABS_API_CHANGE_MONITOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-api-change-monitor",
+  slug: "mambalabs-api-change-monitor",
+  name: "API Change Monitor",
+  tagline: "Watch the APIs you depend on and get only what changed since the last run",
+  description:
+    "Watch the APIs you depend on and get only what changed since the last run: changelog entries tagged as deprecations or breaking changes, status incidents, OpenAPI diffs, and Sunset headers. Runs. API Change Monitor runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-api-change-monitor/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try API Change Monitor on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-api-change-monitor",
+      name: "API Change Monitor",
+      description: "API Change Monitor over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-api-change-monitor/main/logo.png",
+      server: {
+        name: "mambalabs-api-change-monitor",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-api-change-monitor@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-api-change-monitor",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-api-change-monitor",
+};
+
+const MAMBALABS_APIFY_RUN_HEALTH_MONITOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-apify-run-health-monitor",
+  slug: "mambalabs-apify-run-health-monitor",
+  name: "Apify Run Health Monitor",
+  tagline: "Check your own Apify actors for failed, slow, and empty runs on your own token",
+  description:
+    "Check your own Apify actors for failed, slow, and empty runs on your own token. Runs. Apify Run Health Monitor runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-apify-run-health-monitor/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Apify Run Health Monitor on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-apify-run-health-monitor",
+      name: "Apify Run Health Monitor",
+      description: "Apify Run Health Monitor over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-apify-run-health-monitor/main/logo.png",
+      server: {
+        name: "mambalabs-apify-run-health-monitor",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-apify-run-health-monitor@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-apify-run-health-monitor",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-apify-run-health-monitor",
+};
+
+const MAMBALABS_APP_STORE_APP_DETAILS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-app-store-app-details",
+  slug: "mambalabs-app-store-app-details",
+  name: "App Store App Details",
+  tagline: "Ratings, price, version, and developer links for iOS apps",
+  description:
+    "ratings, price, version, and developer links for iOS apps. App Store App Details runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-app-store-app-details/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try App Store App Details on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-app-store-app-details",
+      name: "App Store App Details",
+      description: "App Store App Details over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-app-store-app-details/main/logo.png",
+      server: {
+        name: "mambalabs-app-store-app-details",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-app-store-app-details@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-app-store-app-details",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-app-store-app-details",
+};
+
+const MAMBALABS_APP_STORE_GOOGLE_PLAY_REVIEW_MONITOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-app-store-google-play-review-monitor",
+  slug: "mambalabs-app-store-google-play-review-monitor",
+  name: "App Store Google Play Review Monitor",
+  tagline: "App Store and Google Play reviews by country store, newest first, only new ones on a schedule",
+  description:
+    "App Store and Google Play reviews by country store, newest first, only new ones on a schedule, plus a rating trend row per app. Runs. App Store Google Play Review Monitor runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-app-store-google-play-review-monitor/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try App Store Google Play Review Monitor on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-app-store-google-play-review-monitor",
+      name: "App Store Google Play Review Monitor",
+      description: "App Store Google Play Review Monitor over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-app-store-google-play-review-monitor/main/logo.png",
+      server: {
+        name: "mambalabs-app-store-google-play-review-monitor",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-app-store-google-play-review-monitor@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-app-store-google-play-review-monitor",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-app-store-google-play-review-monitor",
+};
+
+const MAMBALABS_ATS_JOBS_FEED: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-ats-jobs-feed",
+  slug: "mambalabs-ats-jobs-feed",
+  name: "ATS Jobs Feed",
+  tagline: "Every open job for a list of companies from their own Greenhouse, Lever, Ashby, Workday",
+  description:
+    "Every open job for a list of companies from their own Greenhouse, Lever, Ashby, Workday, and 13 other ATS boards, one row per job with the company domain. Runs. ATS Jobs Feed runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-ats-jobs-feed/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try ATS Jobs Feed on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-ats-jobs-feed",
+      name: "ATS Jobs Feed",
+      description: "ATS Jobs Feed over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-ats-jobs-feed/main/logo.png",
+      server: {
+        name: "mambalabs-ats-jobs-feed",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-ats-jobs-feed@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-ats-jobs-feed",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-ats-jobs-feed",
+};
+
+const MAMBALABS_B2B_PROSPECT_ENGINE: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-b2b-prospect-engine",
+  slug: "mambalabs-b2b-prospect-engine",
+  name: "Prospect Engine",
+  tagline: "Turns a domain or a hiring keyword into enriched company records and verified contacts",
+  description:
+    "Turns a domain or a hiring keyword into enriched company records and verified contacts, with ICP scoring and per field provenance. Prospect Engine runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-b2b-prospect-engine/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Prospect Engine on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-b2b-prospect-engine",
+      name: "Prospect Engine",
+      description: "Prospect Engine over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-b2b-prospect-engine/main/logo.png",
+      server: {
+        name: "mambalabs-b2b-prospect-engine",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-b2b-prospect-engine@1.2.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-b2b-prospect-engine",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-b2b-prospect-engine",
+};
+
+const MAMBALABS_B2B_REDDIT_CONVERSATION_MONITOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-b2b-reddit-conversation-monitor",
+  slug: "mambalabs-b2b-reddit-conversation-monitor",
+  name: "B2B Reddit Conversation Monitor",
+  tagline: "Find the Reddit threads that name a company, its competitors, or a product category",
+  description:
+    "Find the Reddit threads that name a company, its competitors, or a product category: tagged threads and comments (complaint, switching, buying intent, alternative request) with an intent score, plus share of. B2B Reddit Conversation Monitor runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-b2b-reddit-conversation-monitor/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try B2B Reddit Conversation Monitor on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-b2b-reddit-conversation-monitor",
+      name: "B2B Reddit Conversation Monitor",
+      description: "B2B Reddit Conversation Monitor over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-b2b-reddit-conversation-monitor/main/logo.png",
+      server: {
+        name: "mambalabs-b2b-reddit-conversation-monitor",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-b2b-reddit-conversation-monitor@1.1.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-b2b-reddit-conversation-monitor",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-b2b-reddit-conversation-monitor",
+};
+
+const MAMBALABS_B2B_SOCIAL_VIDEO_TRANSCRIPTS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-b2b-social-video-transcripts",
+  slug: "mambalabs-b2b-social-video-transcripts",
+  name: "B2B Social Video Transcripts",
+  tagline: "Transcripts and outbound signals from TikTok, Reels, X, Threads, podcasts, and Wistia",
+  description:
+    "transcripts and outbound signals from TikTok, Reels, X, Threads, podcasts, and Wistia. B2B Social Video Transcripts runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-b2b-social-video-transcripts/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try B2B Social Video Transcripts on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-b2b-social-video-transcripts",
+      name: "B2B Social Video Transcripts",
+      description: "B2B Social Video Transcripts over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-b2b-social-video-transcripts/main/logo.png",
+      server: {
+        name: "mambalabs-b2b-social-video-transcripts",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-b2b-social-video-transcripts@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-b2b-social-video-transcripts",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-b2b-social-video-transcripts",
+};
+
+const MAMBALABS_BBB_BUSINESS_SEARCH: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-bbb-business-search",
+  slug: "mambalabs-bbb-business-search",
+  name: "Bbb Business Search",
+  tagline: "BBB business listings with ratings, accreditation, and phones",
+  description:
+    "BBB business listings with ratings, accreditation, and phones. Bbb Business Search runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-bbb-business-search/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Bbb Business Search on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-bbb-business-search",
+      name: "Bbb Business Search",
+      description: "Bbb Business Search over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-bbb-business-search/main/logo.png",
+      server: {
+        name: "mambalabs-bbb-business-search",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-bbb-business-search@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-bbb-business-search",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-bbb-business-search",
+};
+
+const MAMBALABS_BLUESKY_BRAND_PRESENCE_MAPPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-bluesky-brand-presence-mapper",
+  slug: "mambalabs-bluesky-brand-presence-mapper",
+  name: "Bluesky Brand Presence Mapper",
+  tagline: "Resolve a company domain to its Bluesky account with exact follower, following and post counts",
+  description:
+    "Resolve a company domain to its Bluesky account with exact follower, following and post counts. Bluesky Brand Presence Mapper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-bluesky-brand-presence-mapper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Bluesky Brand Presence Mapper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-bluesky-brand-presence-mapper",
+      name: "Bluesky Brand Presence Mapper",
+      description: "Bluesky Brand Presence Mapper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-bluesky-brand-presence-mapper/main/logo.png",
+      server: {
+        name: "mambalabs-bluesky-brand-presence-mapper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-bluesky-brand-presence-mapper@1.2.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-bluesky-brand-presence-mapper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-bluesky-brand-presence-mapper",
+};
+
+const MAMBALABS_BLUESKY_POSTS_SCRAPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-bluesky-posts-scraper",
+  slug: "mambalabs-bluesky-posts-scraper",
+  name: "Bluesky Posts Scraper",
+  tagline: "Bluesky posts by keyword or account, and replies by post, with exact counts",
+  description:
+    "Bluesky posts by keyword or account, and replies by post, with exact counts. Runs. Bluesky Posts Scraper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-bluesky-posts-scraper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Bluesky Posts Scraper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-bluesky-posts-scraper",
+      name: "Bluesky Posts Scraper",
+      description: "Bluesky Posts Scraper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-bluesky-posts-scraper/main/logo.png",
+      server: {
+        name: "mambalabs-bluesky-posts-scraper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-bluesky-posts-scraper@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-bluesky-posts-scraper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-bluesky-posts-scraper",
+};
+
+const MAMBALABS_BRAND_SPONSOR_FINDER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-brand-sponsor-finder",
+  slug: "mambalabs-brand-sponsor-finder",
+  name: "Brand Sponsor Finder",
+  tagline: "Find brands that pay creators in a niche, from YouTube descriptions, podcast show notes",
+  description:
+    "Find brands that pay creators in a niche, from YouTube descriptions, podcast show notes, newsletters, event sponsor pages, partnership jobs, and creator programs, with evidence links. Runs. Brand Sponsor Finder runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-brand-sponsor-finder/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Brand Sponsor Finder on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-brand-sponsor-finder",
+      name: "Brand Sponsor Finder",
+      description: "Brand Sponsor Finder over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-brand-sponsor-finder/main/logo.png",
+      server: {
+        name: "mambalabs-brand-sponsor-finder",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-brand-sponsor-finder@1.1.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-brand-sponsor-finder",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-brand-sponsor-finder",
+};
+
+const MAMBALABS_BRAZIL_CNPJ_COMPANY_DATA: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-brazil-cnpj-company-data",
+  slug: "mambalabs-brazil-cnpj-company-data",
+  name: "Brazil Cnpj Company Data",
+  tagline: "Brazilian company and partner data from the Receita Federal open data",
+  description:
+    "Brazilian company and partner data from the Receita Federal open data. Brazil Cnpj Company Data runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-brazil-cnpj-company-data/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Brazil Cnpj Company Data on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-brazil-cnpj-company-data",
+      name: "Brazil Cnpj Company Data",
+      description: "Brazil Cnpj Company Data over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-brazil-cnpj-company-data/main/logo.png",
+      server: {
+        name: "mambalabs-brazil-cnpj-company-data",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-brazil-cnpj-company-data@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-brazil-cnpj-company-data",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-brazil-cnpj-company-data",
+};
+
+const MAMBALABS_BUSINESS_PDF_FIELD_EXTRACTOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-business-pdf-field-extractor",
+  slug: "mambalabs-business-pdf-field-extractor",
+  name: "Business Pdf Field Extractor",
+  tagline: "Invoice, purchase order, and contract fields from PDFs, with line items and OCR for scans",
+  description:
+    "Invoice, purchase order, and contract fields from PDFs, with line items and OCR for scans. No AI. Runs. Business Pdf Field Extractor runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-business-pdf-field-extractor/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Business Pdf Field Extractor on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-business-pdf-field-extractor",
+      name: "Business Pdf Field Extractor",
+      description: "Business Pdf Field Extractor over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-business-pdf-field-extractor/main/logo.png",
+      server: {
+        name: "mambalabs-business-pdf-field-extractor",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-business-pdf-field-extractor@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-business-pdf-field-extractor",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-business-pdf-field-extractor",
+};
+
+const MAMBALABS_CAREER_CHANGE_SIGNAL_ENGINE: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-career-change-signal-engine",
+  slug: "mambalabs-career-change-signal-engine",
+  name: "Career Change Signal Engine",
+  tagline: "Career Change Signal Engine reads the people on your watch list and returns only what changed since",
+  description:
+    "Career Change Signal Engine reads the people on your watch list and returns only what changed since you last checked: who left, who landed where, who replaced them, and who started after a role closed. Every row. Career Change Signal Engine runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-career-change-signal-engine/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Career Change Signal Engine on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-career-change-signal-engine",
+      name: "Career Change Signal Engine",
+      description: "Career Change Signal Engine over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-career-change-signal-engine/main/logo.png",
+      server: {
+        name: "mambalabs-career-change-signal-engine",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-career-change-signal-engine@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-career-change-signal-engine",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-career-change-signal-engine",
+};
+
+const MAMBALABS_CLAY_TO_INSTANTLY_SMARTLEAD_PUSH: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-clay-to-instantly-smartlead-push",
+  slug: "mambalabs-clay-to-instantly-smartlead-push",
+  name: "Clay to Instantly Smartlead Push",
+  tagline: "Pushes enriched lead rows into an Instantly or Smartlead campaign with ICP score gating",
+  description:
+    "Pushes enriched lead rows into an Instantly or Smartlead campaign with ICP score gating, deduplication and a zero-write dry run. Clay to Instantly Smartlead Push runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-clay-to-instantly-smartlead-push/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Clay to Instantly Smartlead Push on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-clay-to-instantly-smartlead-push",
+      name: "Clay to Instantly Smartlead Push",
+      description: "Clay to Instantly Smartlead Push over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-clay-to-instantly-smartlead-push/main/logo.png",
+      server: {
+        name: "mambalabs-clay-to-instantly-smartlead-push",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-clay-to-instantly-smartlead-push@1.3.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-clay-to-instantly-smartlead-push",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-clay-to-instantly-smartlead-push",
+};
+
+const MAMBALABS_CLINICAL_TRIALS_SPONSOR_PIPELINE: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-clinical-trials-sponsor-pipeline",
+  slug: "mambalabs-clinical-trials-sponsor-pipeline",
+  name: "Clinical Trials Sponsor Pipeline",
+  tagline: "ClinicalTrials.gov trials by sponsor, condition, or drug",
+  description:
+    "ClinicalTrials.gov trials by sponsor, condition, or drug. Clinical Trials Sponsor Pipeline runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-clinical-trials-sponsor-pipeline/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Clinical Trials Sponsor Pipeline on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-clinical-trials-sponsor-pipeline",
+      name: "Clinical Trials Sponsor Pipeline",
+      description: "Clinical Trials Sponsor Pipeline over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-clinical-trials-sponsor-pipeline/main/logo.png",
+      server: {
+        name: "mambalabs-clinical-trials-sponsor-pipeline",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-clinical-trials-sponsor-pipeline@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-clinical-trials-sponsor-pipeline",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-clinical-trials-sponsor-pipeline",
+};
+
+const MAMBALABS_COMPANY_CHANGE_EVENT_FEED: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-company-change-event-feed",
+  slug: "mambalabs-company-change-event-feed",
+  name: "Company Change-Event Feed",
+  tagline: "Monitor a company domain for changes across hiring, tech stack, funding, firmographics",
+  description:
+    "Monitor a company domain for changes across hiring, tech stack, funding, firmographics, and social since the last run, returned as flat Clay-ready JSON change events. Company Change-Event Feed runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-company-change-event-feed/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Company Change-Event Feed on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-company-change-event-feed",
+      name: "Company Change-Event Feed",
+      description: "Company Change-Event Feed over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-company-change-event-feed/main/logo.png",
+      server: {
+        name: "mambalabs-company-change-event-feed",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-company-change-event-feed@1.4.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-company-change-event-feed",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-company-change-event-feed",
+};
+
+const MAMBALABS_COMPANY_CONTACT_DETAILS_EXTRACTOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-company-contact-details-extractor",
+  slug: "mambalabs-company-contact-details-extractor",
+  name: "Company Contact Details Extractor",
+  tagline: "Find a company contact page and extract role emails, a phone number and a postal address",
+  description:
+    "Find a company contact page and extract role emails, a phone number and a postal address. Company Contact Details Extractor runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-company-contact-details-extractor/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Company Contact Details Extractor on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-company-contact-details-extractor",
+      name: "Company Contact Details Extractor",
+      description: "Company Contact Details Extractor over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-company-contact-details-extractor/main/logo.png",
+      server: {
+        name: "mambalabs-company-contact-details-extractor",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-company-contact-details-extractor@1.2.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-company-contact-details-extractor",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-company-contact-details-extractor",
+};
+
+const MAMBALABS_COMPANY_DISCOVERY_LIST_BUILDER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-company-discovery-list-builder",
+  slug: "mambalabs-company-discovery-list-builder",
+  name: "Company Discovery List Builder",
+  tagline: "Market definition in, companies out",
+  description:
+    "Market definition in, companies out: companies hiring for a role, or US SEC filers whose filings mention a phrase. Company Discovery List Builder runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-company-discovery-list-builder/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Company Discovery List Builder on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-company-discovery-list-builder",
+      name: "Company Discovery List Builder",
+      description: "Company Discovery List Builder over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-company-discovery-list-builder/main/logo.png",
+      server: {
+        name: "mambalabs-company-discovery-list-builder",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-company-discovery-list-builder@1.2.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-company-discovery-list-builder",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-company-discovery-list-builder",
+};
+
+const MAMBALABS_COMPANY_FIRMOGRAPHIC_ENRICHER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-company-firmographic-enricher",
+  slug: "mambalabs-company-firmographic-enricher",
+  name: "Company Firmographic Enricher",
+  tagline: "Turn a company domain into structured firmographics",
+  description:
+    "Turn a company domain into structured firmographics: employee band, industry, HQ, founded year, revenue estimate, logo and description, with provenance. Clay-ready. Company Firmographic Enricher runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-company-firmographic-enricher/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Company Firmographic Enricher on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-company-firmographic-enricher",
+      name: "Company Firmographic Enricher",
+      description: "Company Firmographic Enricher over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-company-firmographic-enricher/main/logo.png",
+      server: {
+        name: "mambalabs-company-firmographic-enricher",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-company-firmographic-enricher@1.2.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-company-firmographic-enricher",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-company-firmographic-enricher",
+};
+
+const MAMBALABS_COMPANY_HEADCOUNT_ESTIMATOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-company-headcount-estimator",
+  slug: "mambalabs-company-headcount-estimator",
+  name: "Company Headcount Estimator",
+  tagline: "Employee count band for any company domain from the LinkedIn company size in Google results",
+  description:
+    "Employee count band for any company domain from the LinkedIn company size in Google results, Wikidata, and the company site, with the source and a confidence score. Never opens linkedin.com. Runs. Clay-. Company Headcount Estimator runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-company-headcount-estimator/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Company Headcount Estimator on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-company-headcount-estimator",
+      name: "Company Headcount Estimator",
+      description: "Company Headcount Estimator over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-company-headcount-estimator/main/logo.png",
+      server: {
+        name: "mambalabs-company-headcount-estimator",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-company-headcount-estimator@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-company-headcount-estimator",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-company-headcount-estimator",
+};
+
+const MAMBALABS_COMPANY_IDENTITY_RESOLVER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-company-identity-resolver",
+  slug: "mambalabs-company-identity-resolver",
+  name: "Company Identity Resolver",
+  tagline: "Resolve any combination of company name, domain",
+  description:
+    "Resolve any combination of company name, domain, or LinkedIn URL into one canonical identity tuple with per-field and overall confidence scores, returned as flat Clay-ready JSON. Company Identity Resolver runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-company-identity-resolver/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Company Identity Resolver on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-company-identity-resolver",
+      name: "Company Identity Resolver",
+      description: "Company Identity Resolver over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-company-identity-resolver/main/logo.png",
+      server: {
+        name: "mambalabs-company-identity-resolver",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-company-identity-resolver@1.2.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-company-identity-resolver",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-company-identity-resolver",
+};
+
+const MAMBALABS_COMPANY_SOCIAL_PRESENCE_MAPPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-company-social-presence-mapper",
+  slug: "mambalabs-company-social-presence-mapper",
+  name: "Company Social Presence Mapper",
+  tagline: "Map a company domain to its official LinkedIn, X, Instagram, Facebook",
+  description:
+    "Map a company domain to its official LinkedIn, X, Instagram, Facebook, and YouTube URLs plus follower counts, returned as flat Clay-ready JSON. Company Social Presence Mapper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-company-social-presence-mapper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Company Social Presence Mapper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-company-social-presence-mapper",
+      name: "Company Social Presence Mapper",
+      description: "Company Social Presence Mapper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-company-social-presence-mapper/main/logo.png",
+      server: {
+        name: "mambalabs-company-social-presence-mapper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-company-social-presence-mapper@1.2.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-company-social-presence-mapper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-company-social-presence-mapper",
+};
+
+const MAMBALABS_COMPETITOR_PRICE_STOCK_CHANGELOG_MONITOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-competitor-price-stock-changelog-monitor",
+  slug: "mambalabs-competitor-price-stock-changelog-monitor",
+  name: "Competitor Price Stock Changelog Monitor",
+  tagline: "Watch competitor stores and SaaS sites and get only what changed since the last run",
+  description:
+    "Watch competitor stores and SaaS sites and get only what changed since the last run: price, sale price, and stock per variant, new and removed products, plan prices, and changelog entries. Run. Competitor Price Stock Changelog Monitor runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-competitor-price-stock-changelog-monitor/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Competitor Price Stock Changelog Monitor on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-competitor-price-stock-changelog-monitor",
+      name: "Competitor Price Stock Changelog Monitor",
+      description: "Competitor Price Stock Changelog Monitor over a local MCP server, with your Apify API token.",
+      iconUrl:
+        "https://raw.githubusercontent.com/mambalabsdev/mcp-competitor-price-stock-changelog-monitor/main/logo.png",
+      server: {
+        name: "mambalabs-competitor-price-stock-changelog-monitor",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-competitor-price-stock-changelog-monitor@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-competitor-price-stock-changelog-monitor",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-competitor-price-stock-changelog-monitor",
+};
+
+const MAMBALABS_CONTACT_CLASSIFIER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-contact-classifier",
+  slug: "mambalabs-contact-classifier",
+  name: "Contact Classifier",
+  tagline: "Contact title in, department and seniority out",
+  description:
+    "Contact title in, department and seniority out, with an optional check on whether the person still holds the role. Contact Classifier runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-contact-classifier/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Contact Classifier on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-contact-classifier",
+      name: "Contact Classifier",
+      description: "Contact Classifier over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-contact-classifier/main/logo.png",
+      server: {
+        name: "mambalabs-contact-classifier",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-contact-classifier@1.2.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-contact-classifier",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-contact-classifier",
+};
+
+const MAMBALABS_CONTRACTOR_LICENSE_LOOKUP: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-contractor-license-lookup",
+  slug: "mambalabs-contractor-license-lookup",
+  name: "Contractor License Lookup",
+  tagline: "Look up contractor licenses or list licensed contractors by trade and city from the California",
+  description:
+    "Look up contractor licenses or list licensed contractors by trade and city from the California, Texas, Washington, Oregon, and Louisiana state boards: license number, status, expiration, classifications, owners, a. Contractor License Lookup runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-contractor-license-lookup/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Contractor License Lookup on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-contractor-license-lookup",
+      name: "Contractor License Lookup",
+      description: "Contractor License Lookup over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-contractor-license-lookup/main/logo.png",
+      server: {
+        name: "mambalabs-contractor-license-lookup",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-contractor-license-lookup@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-contractor-license-lookup",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-contractor-license-lookup",
+};
+
+const MAMBALABS_COOKIE_CONSENT_AUDIT: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-cookie-consent-audit",
+  slug: "mambalabs-cookie-consent-audit",
+  name: "Cookie Consent Audit",
+  tagline: "Check a website's cookie consent behavior from an EU address",
+  description:
+    "Check a website's cookie consent behavior from an EU address: consent platform, reject on the first layer, cookies and trackers before consent and after reject, and Global Privacy Control response. Runs. Clay-. Cookie Consent Audit runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-cookie-consent-audit/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Cookie Consent Audit on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-cookie-consent-audit",
+      name: "Cookie Consent Audit",
+      description: "Cookie Consent Audit over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-cookie-consent-audit/main/logo.png",
+      server: {
+        name: "mambalabs-cookie-consent-audit",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-cookie-consent-audit@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-cookie-consent-audit",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-cookie-consent-audit",
+};
+
+const MAMBALABS_COURT_DOCKET_MONITOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-court-docket-monitor",
+  slug: "mambalabs-court-docket-monitor",
+  name: "Court Docket Monitor",
+  tagline: "US federal court dockets by party name or docket number on your own CourtListener token",
+  description:
+    "US federal court dockets by party name or docket number on your own CourtListener token. Runs. Court Docket Monitor runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-court-docket-monitor/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Court Docket Monitor on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-court-docket-monitor",
+      name: "Court Docket Monitor",
+      description: "Court Docket Monitor over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-court-docket-monitor/main/logo.png",
+      server: {
+        name: "mambalabs-court-docket-monitor",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-court-docket-monitor@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-court-docket-monitor",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-court-docket-monitor",
+};
+
+const MAMBALABS_CREATOR_CHANGE_MONITOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-creator-change-monitor",
+  slug: "mambalabs-creator-change-monitor",
+  name: "Influencer Change Monitor",
+  tagline: "A named list of creator handles in, one row per change since the previous run out",
+  description:
+    "A named list of creator handles in, one row per change since the previous run out. Influencer Change Monitor runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-creator-change-monitor/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Influencer Change Monitor on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-creator-change-monitor",
+      name: "Influencer Change Monitor",
+      description: "Influencer Change Monitor over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-creator-change-monitor/main/logo.png",
+      server: {
+        name: "mambalabs-creator-change-monitor",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-creator-change-monitor@1.2.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-creator-change-monitor",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-creator-change-monitor",
+};
+
+const MAMBALABS_CREATOR_FINDER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-creator-finder",
+  slug: "mambalabs-creator-finder",
+  name: "Influencer Finder",
+  tagline: "Keywords or a curated niche in, influencer handles out, one flat row per creator per platform",
+  description:
+    "Keywords or a curated niche in, influencer handles out, one flat row per creator per platform. Influencer Finder runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-creator-finder/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Influencer Finder on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-creator-finder",
+      name: "Influencer Finder",
+      description: "Influencer Finder over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-creator-finder/main/logo.png",
+      server: {
+        name: "mambalabs-creator-finder",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-creator-finder@1.2.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-creator-finder",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-creator-finder",
+};
+
+const MAMBALABS_CREATOR_LEAD_LIST_ALL_IN_ONE: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-creator-lead-list-all-in-one",
+  slug: "mambalabs-creator-lead-list-all-in-one",
+  name: "Influencer Lead List Builder",
+  tagline: "Discovery, the profile read, and the link check in one run, on one flat row per creator",
+  description:
+    "Discovery, the profile read, and the link check in one run, on one flat row per creator. Influencer Lead List Builder runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-creator-lead-list-all-in-one/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Influencer Lead List Builder on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-creator-lead-list-all-in-one",
+      name: "Influencer Lead List Builder",
+      description: "Influencer Lead List Builder over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-creator-lead-list-all-in-one/main/logo.png",
+      server: {
+        name: "mambalabs-creator-lead-list-all-in-one",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-creator-lead-list-all-in-one@1.2.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-creator-lead-list-all-in-one",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-creator-lead-list-all-in-one",
+};
+
+const MAMBALABS_CREATOR_PROFILE_READER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-creator-profile-reader",
+  slug: "mambalabs-creator-profile-reader",
+  name: "Influencer Profile Scraper",
+  tagline: "Creator handles or profile URLs in, one profile row out per creator",
+  description:
+    "Creator handles or profile URLs in, one profile row out per creator. Influencer Profile Scraper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-creator-profile-reader/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Influencer Profile Scraper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-creator-profile-reader",
+      name: "Influencer Profile Scraper",
+      description: "Influencer Profile Scraper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-creator-profile-reader/main/logo.png",
+      server: {
+        name: "mambalabs-creator-profile-reader",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-creator-profile-reader@1.2.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-creator-profile-reader",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-creator-profile-reader",
+};
+
+const MAMBALABS_CUTSHORT_JOBS_SCRAPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-cutshort-jobs-scraper",
+  slug: "mambalabs-cutshort-jobs-scraper",
+  name: "Cutshort Jobs Scraper",
+  tagline: "India tech job listings by skill and city",
+  description:
+    "India tech job listings by skill and city. Cutshort Jobs Scraper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-cutshort-jobs-scraper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Cutshort Jobs Scraper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-cutshort-jobs-scraper",
+      name: "Cutshort Jobs Scraper",
+      description: "Cutshort Jobs Scraper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-cutshort-jobs-scraper/main/logo.png",
+      server: {
+        name: "mambalabs-cutshort-jobs-scraper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-cutshort-jobs-scraper@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-cutshort-jobs-scraper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-cutshort-jobs-scraper",
+};
+
+const MAMBALABS_DAILYMOTION_VIDEO_SEARCH: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-dailymotion-video-search",
+  slug: "mambalabs-dailymotion-video-search",
+  name: "Dailymotion Video Search",
+  tagline: "Videos by keyword, channel, or URL from the public Data API",
+  description:
+    "Videos by keyword, channel, or URL from the public Data API. Runs. Dailymotion Video Search runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-dailymotion-video-search/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Dailymotion Video Search on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-dailymotion-video-search",
+      name: "Dailymotion Video Search",
+      description: "Dailymotion Video Search over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-dailymotion-video-search/main/logo.png",
+      server: {
+        name: "mambalabs-dailymotion-video-search",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-dailymotion-video-search@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-dailymotion-video-search",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-dailymotion-video-search",
+};
+
+const MAMBALABS_DISCORD_SERVER_DIRECTORY: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-discord-server-directory",
+  slug: "mambalabs-discord-server-directory",
+  name: "Discord Server Directory",
+  tagline: "Public Discord servers by keyword or category with member counts",
+  description:
+    "public Discord servers by keyword or category with member counts. Discord Server Directory runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-discord-server-directory/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Discord Server Directory on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-discord-server-directory",
+      name: "Discord Server Directory",
+      description: "Discord Server Directory over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-discord-server-directory/main/logo.png",
+      server: {
+        name: "mambalabs-discord-server-directory",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-discord-server-directory@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-discord-server-directory",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-discord-server-directory",
+};
+
+const MAMBALABS_DOMAIN_DELIVERABILITY_CHECKER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-domain-deliverability-checker",
+  slug: "mambalabs-domain-deliverability-checker",
+  name: "Domain Deliverability Checker",
+  tagline: "Audit a domain's email deliverability",
+  description:
+    "Audit a domain's email deliverability: SPF, DKIM, DMARC, MX, mail provider, catch-all, blacklist, domain age, and a 0 to 100 health score. Domain Deliverability Checker runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-domain-deliverability-checker/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Domain Deliverability Checker on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-domain-deliverability-checker",
+      name: "Domain Deliverability Checker",
+      description: "Domain Deliverability Checker over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-domain-deliverability-checker/main/logo.png",
+      server: {
+        name: "mambalabs-domain-deliverability-checker",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-domain-deliverability-checker@1.2.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-domain-deliverability-checker",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-domain-deliverability-checker",
+};
+
+const MAMBALABS_DOMAIN_TO_LINKEDIN_URL_RESOLVER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-domain-to-linkedin-url-resolver",
+  slug: "mambalabs-domain-to-linkedin-url-resolver",
+  name: "Domain to LinkedIn URL Resolver",
+  tagline: "Resolves a company domain or name to its LinkedIn company URL from public search results",
+  description:
+    "Resolves a company domain or name to its LinkedIn company URL from public search results, with confidence scoring and optional firmographics from search snippets. Never requests a LinkedIn page. Runs on Apif. Domain to LinkedIn URL Resolver runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-domain-to-linkedin-url-resolver/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Domain to LinkedIn URL Resolver on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-domain-to-linkedin-url-resolver",
+      name: "Domain to LinkedIn URL Resolver",
+      description: "Domain to LinkedIn URL Resolver over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-domain-to-linkedin-url-resolver/main/logo.png",
+      server: {
+        name: "mambalabs-domain-to-linkedin-url-resolver",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-domain-to-linkedin-url-resolver@1.3.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-domain-to-linkedin-url-resolver",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-domain-to-linkedin-url-resolver",
+};
+
+const MAMBALABS_DUTCH_RENTAL_LISTINGS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-dutch-rental-listings",
+  slug: "mambalabs-dutch-rental-listings",
+  name: "Dutch Rental Listings",
+  tagline: "Kamernet, HousingAnywhere, and anti-squat agency listings in one list",
+  description:
+    "Kamernet, HousingAnywhere, and anti-squat agency listings in one list. Runs. Dutch Rental Listings runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-dutch-rental-listings/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Dutch Rental Listings on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-dutch-rental-listings",
+      name: "Dutch Rental Listings",
+      description: "Dutch Rental Listings over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-dutch-rental-listings/main/logo.png",
+      server: {
+        name: "mambalabs-dutch-rental-listings",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-dutch-rental-listings@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-dutch-rental-listings",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-dutch-rental-listings",
+};
+
+const MAMBALABS_ECOMMERCE_PLATFORM_PROFILER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-ecommerce-platform-profiler",
+  slug: "mambalabs-ecommerce-platform-profiler",
+  name: "Ecommerce Platform Profiler",
+  tagline: "Detect the ecommerce platform, payment providers and catalogue size behind a storefront",
+  description:
+    "Detect the ecommerce platform, payment providers and catalogue size behind a storefront. Ecommerce Platform Profiler runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-ecommerce-platform-profiler/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Ecommerce Platform Profiler on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-ecommerce-platform-profiler",
+      name: "Ecommerce Platform Profiler",
+      description: "Ecommerce Platform Profiler over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-ecommerce-platform-profiler/main/logo.png",
+      server: {
+        name: "mambalabs-ecommerce-platform-profiler",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-ecommerce-platform-profiler@1.2.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-ecommerce-platform-profiler",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-ecommerce-platform-profiler",
+};
+
+const MAMBALABS_ECOMMERCE_STORE_DISCOVERY: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-ecommerce-store-discovery",
+  slug: "mambalabs-ecommerce-store-discovery",
+  name: "Ecommerce Store Discovery",
+  tagline: "Shopify, WooCommerce, or BigCommerce stores that sell a product, each confirmed on its own homepage",
+  description:
+    "Shopify, WooCommerce, or BigCommerce stores that sell a product, each confirmed on its own homepage, with platform evidence, payments, product count, Tranco rank, and contact links. Runs. Clay-ready outpu. Ecommerce Store Discovery runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-ecommerce-store-discovery/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Ecommerce Store Discovery on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-ecommerce-store-discovery",
+      name: "Ecommerce Store Discovery",
+      description: "Ecommerce Store Discovery over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-ecommerce-store-discovery/main/logo.png",
+      server: {
+        name: "mambalabs-ecommerce-store-discovery",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-ecommerce-store-discovery@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-ecommerce-store-discovery",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-ecommerce-store-discovery",
+};
+
+const MAMBALABS_EMAIL_VERIFIER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-email-verifier",
+  slug: "mambalabs-email-verifier",
+  name: "Email Verifier",
+  tagline: "Verify email lists on your own ZeroBounce, NeverBounce, MillionVerifier, or BounceBan key",
+  description:
+    "Verify email lists on your own ZeroBounce, NeverBounce, MillionVerifier, or BounceBan key: one flat row per address with a valid, invalid, catch all, risky, or unknown verdict plus role, free, and disposable flags. Runs on A. Email Verifier runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-email-verifier/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Email Verifier on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-email-verifier",
+      name: "Email Verifier",
+      description: "Email Verifier over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-email-verifier/main/logo.png",
+      server: {
+        name: "mambalabs-email-verifier",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-email-verifier@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-email-verifier",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-email-verifier",
+};
+
+const MAMBALABS_EMAIL_WATERFALL_ORCHESTRATOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-email-waterfall-orchestrator",
+  slug: "mambalabs-email-waterfall-orchestrator",
+  name: "Email Waterfall Orchestrator",
+  tagline: "Give it contacts and your own provider API keys and it finds a work email for each, verifies",
+  description:
+    "Give it contacts and your own provider API keys and it finds a work email for each, verifies it, and returns real per-provider spend attribution as flat Clay-ready JSON. Email Waterfall Orchestrator runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-email-waterfall-orchestrator/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Email Waterfall Orchestrator on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-email-waterfall-orchestrator",
+      name: "Email Waterfall Orchestrator",
+      description: "Email Waterfall Orchestrator over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-email-waterfall-orchestrator/main/logo.png",
+      server: {
+        name: "mambalabs-email-waterfall-orchestrator",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-email-waterfall-orchestrator@1.2.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-email-waterfall-orchestrator",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-email-waterfall-orchestrator",
+};
+
+const MAMBALABS_EUROPAGES_SUPPLIERS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-europages-suppliers",
+  slug: "mambalabs-europages-suppliers",
+  name: "Europages Suppliers",
+  tagline: "B2B suppliers by product keyword and country from Europages",
+  description:
+    "B2B suppliers by product keyword and country from Europages. Europages Suppliers runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-europages-suppliers/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Europages Suppliers on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-europages-suppliers",
+      name: "Europages Suppliers",
+      description: "Europages Suppliers over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-europages-suppliers/main/logo.png",
+      server: {
+        name: "mambalabs-europages-suppliers",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-europages-suppliers@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-europages-suppliers",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-europages-suppliers",
+};
+
+const MAMBALABS_EVENT_PRESENCE_INDEX: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-event-presence-index",
+  slug: "mambalabs-event-presence-index",
+  name: "Event Presence Index",
+  tagline: "Company domain in, the third party conferences and trade shows that company publicly says",
+  description:
+    "Company domain in, the third party conferences and trade shows that company publicly says it attends out, with a year for each. Event Presence Index runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-event-presence-index/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Event Presence Index on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-event-presence-index",
+      name: "Event Presence Index",
+      description: "Event Presence Index over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-event-presence-index/main/logo.png",
+      server: {
+        name: "mambalabs-event-presence-index",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-event-presence-index@1.2.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-event-presence-index",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-event-presence-index",
+};
+
+const MAMBALABS_EVENTBRITE_EVENTS_SCRAPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-eventbrite-events-scraper",
+  slug: "mambalabs-eventbrite-events-scraper",
+  name: "Eventbrite Events Scraper",
+  tagline: "Eventbrite events, organizers, and ticket prices by location, keyword, or URL",
+  description:
+    "Eventbrite events, organizers, and ticket prices by location, keyword, or URL. Runs. Eventbrite Events Scraper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-eventbrite-events-scraper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Eventbrite Events Scraper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-eventbrite-events-scraper",
+      name: "Eventbrite Events Scraper",
+      description: "Eventbrite Events Scraper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-eventbrite-events-scraper/main/logo.png",
+      server: {
+        name: "mambalabs-eventbrite-events-scraper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-eventbrite-events-scraper@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-eventbrite-events-scraper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-eventbrite-events-scraper",
+};
+
+const MAMBALABS_EXPERT_WITNESS_DIRECTORY: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-expert-witness-directory",
+  slug: "mambalabs-expert-witness-directory",
+  name: "Expert Witness Directory",
+  tagline: "Expert witness and medico-legal directory records for the United States and Australia",
+  description:
+    "Expert witness and medico-legal directory records for the United States and Australia, one deduplicated record per person. Expert Witness Directory runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-expert-witness-directory/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Expert Witness Directory on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-expert-witness-directory",
+      name: "Expert Witness Directory",
+      description: "Expert Witness Directory over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-expert-witness-directory/main/logo.png",
+      server: {
+        name: "mambalabs-expert-witness-directory",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-expert-witness-directory@1.1.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-expert-witness-directory",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-expert-witness-directory",
+};
+
+const MAMBALABS_FACEBOOK_POSTS_SCRAPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-facebook-posts-scraper",
+  slug: "mambalabs-facebook-posts-scraper",
+  name: "Facebook Posts Scraper",
+  tagline: "Posts from public Facebook Pages as rows",
+  description:
+    "posts from public Facebook Pages as rows. Facebook Posts Scraper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-facebook-posts-scraper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Facebook Posts Scraper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-facebook-posts-scraper",
+      name: "Facebook Posts Scraper",
+      description: "Facebook Posts Scraper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-facebook-posts-scraper/main/logo.png",
+      server: {
+        name: "mambalabs-facebook-posts-scraper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-facebook-posts-scraper@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-facebook-posts-scraper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-facebook-posts-scraper",
+};
+
+const MAMBALABS_FACEBOOK_REELS_SCRAPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-facebook-reels-scraper",
+  slug: "mambalabs-facebook-reels-scraper",
+  name: "Facebook Reels Scraper",
+  tagline: "Reels from public Facebook Pages with plays and engagement",
+  description:
+    "reels from public Facebook Pages with plays and engagement. Facebook Reels Scraper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-facebook-reels-scraper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Facebook Reels Scraper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-facebook-reels-scraper",
+      name: "Facebook Reels Scraper",
+      description: "Facebook Reels Scraper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-facebook-reels-scraper/main/logo.png",
+      server: {
+        name: "mambalabs-facebook-reels-scraper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-facebook-reels-scraper@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-facebook-reels-scraper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-facebook-reels-scraper",
+};
+
+const MAMBALABS_FDA_CLEARANCE_RECALL_MONITOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-fda-clearance-recall-monitor",
+  slug: "mambalabs-fda-clearance-recall-monitor",
+  name: "Fda Clearance Recall Monitor",
+  tagline: "510(k), PMA, and recalls from openFDA",
+  description:
+    "510(k), PMA, and recalls from openFDA. Fda Clearance Recall Monitor runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-fda-clearance-recall-monitor/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Fda Clearance Recall Monitor on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-fda-clearance-recall-monitor",
+      name: "Fda Clearance Recall Monitor",
+      description: "Fda Clearance Recall Monitor over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-fda-clearance-recall-monitor/main/logo.png",
+      server: {
+        name: "mambalabs-fda-clearance-recall-monitor",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-fda-clearance-recall-monitor@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-fda-clearance-recall-monitor",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-fda-clearance-recall-monitor",
+};
+
+const MAMBALABS_FORM_5500_BENEFIT_PLANS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-form-5500-benefit-plans",
+  slug: "mambalabs-form-5500-benefit-plans",
+  name: "Form 5500 Benefit Plans",
+  tagline: "DOL 401(k) and health plan filings by employer, EIN, or state, with insurers, brokers",
+  description:
+    "DOL 401(k) and health plan filings by employer, EIN, or state, with insurers, brokers, and service providers. Runs. Form 5500 Benefit Plans runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-form-5500-benefit-plans/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Form 5500 Benefit Plans on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-form-5500-benefit-plans",
+      name: "Form 5500 Benefit Plans",
+      description: "Form 5500 Benefit Plans over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-form-5500-benefit-plans/main/logo.png",
+      server: {
+        name: "mambalabs-form-5500-benefit-plans",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-form-5500-benefit-plans@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-form-5500-benefit-plans",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-form-5500-benefit-plans",
+};
+
+const MAMBALABS_FOUNDIT_JOBS_SEARCH: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-foundit-jobs-search",
+  slug: "mambalabs-foundit-jobs-search",
+  name: "Foundit Jobs Search",
+  tagline: "Jobs in India, Singapore, and Malaysia by keyword and city",
+  description:
+    "Jobs in India, Singapore, and Malaysia by keyword and city. Runs. Foundit Jobs Search runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-foundit-jobs-search/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Foundit Jobs Search on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-foundit-jobs-search",
+      name: "Foundit Jobs Search",
+      description: "Foundit Jobs Search over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-foundit-jobs-search/main/logo.png",
+      server: {
+        name: "mambalabs-foundit-jobs-search",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-foundit-jobs-search@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-foundit-jobs-search",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-foundit-jobs-search",
+};
+
+const MAMBALABS_FUNDING_INVESTOR_RECORD: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-funding-investor-record",
+  slug: "mambalabs-funding-investor-record",
+  name: "Funding Investor Record",
+  tagline: "Get a company funding record from SEC Form D, Companies House and press, each labelled",
+  description:
+    "Get a company funding record from SEC Form D, Companies House and press, each labelled. Funding Investor Record runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-funding-investor-record/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Funding Investor Record on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-funding-investor-record",
+      name: "Funding Investor Record",
+      description: "Funding Investor Record over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-funding-investor-record/main/logo.png",
+      server: {
+        name: "mambalabs-funding-investor-record",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-funding-investor-record@1.2.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-funding-investor-record",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-funding-investor-record",
+};
+
+const MAMBALABS_FUNDING_PRESS_SIGNAL_SCANNER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-funding-press-signal-scanner",
+  slug: "mambalabs-funding-press-signal-scanner",
+  name: "Funding & Press Signal Scanner",
+  tagline: "Scan public news and press sources for a company's funding rounds, exec moves, product launches",
+  description:
+    "Scan public news and press sources for a company's funding rounds, exec moves, product launches, and acquisitions by domain, returned as flat Clay-ready event JSON. Funding & Press Signal Scanner runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-funding-press-signal-scanner/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Funding & Press Signal Scanner on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-funding-press-signal-scanner",
+      name: "Funding & Press Signal Scanner",
+      description: "Funding & Press Signal Scanner over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-funding-press-signal-scanner/main/logo.png",
+      server: {
+        name: "mambalabs-funding-press-signal-scanner",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-funding-press-signal-scanner@1.3.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-funding-press-signal-scanner",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-funding-press-signal-scanner",
+};
+
+const MAMBALABS_GITHUB_FOLLOWERS_FOLLOWING_EXPORT: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-github-followers-following-export",
+  slug: "mambalabs-github-followers-following-export",
+  name: "Github Followers Following Export",
+  tagline: "Full follower and following lists of public GitHub accounts, with a completeness report per list",
+  description:
+    "Full follower and following lists of public GitHub accounts, with a completeness report per list. No GitHub login needed. Runs. Github Followers Following Export runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-github-followers-following-export/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Github Followers Following Export on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-github-followers-following-export",
+      name: "Github Followers Following Export",
+      description: "Github Followers Following Export over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-github-followers-following-export/main/logo.png",
+      server: {
+        name: "mambalabs-github-followers-following-export",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-github-followers-following-export@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-github-followers-following-export",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-github-followers-following-export",
+};
+
+const MAMBALABS_GITHUB_ORGANIZATION_SIGNAL_SCANNER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-github-organization-signal-scanner",
+  slug: "mambalabs-github-organization-signal-scanner",
+  name: "Github Organization Signal Scanner",
+  tagline: "Resolve a company domain to its GitHub organization with repo, language and activity signals",
+  description:
+    "Resolve a company domain to its GitHub organization with repo, language and activity signals. Github Organization Signal Scanner runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-github-organization-signal-scanner/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Github Organization Signal Scanner on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-github-organization-signal-scanner",
+      name: "Github Organization Signal Scanner",
+      description: "Github Organization Signal Scanner over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-github-organization-signal-scanner/main/logo.png",
+      server: {
+        name: "mambalabs-github-organization-signal-scanner",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-github-organization-signal-scanner@1.2.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-github-organization-signal-scanner",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-github-organization-signal-scanner",
+};
+
+const MAMBALABS_GITHUB_REPO_SEARCH: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-github-repo-search",
+  slug: "mambalabs-github-repo-search",
+  name: "Github Repo Search",
+  tagline: "Public GitHub repositories by keyword, language, topic, and stars on the official API",
+  description:
+    "Public GitHub repositories by keyword, language, topic, and stars on the official API. Runs. Github Repo Search runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-github-repo-search/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Github Repo Search on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-github-repo-search",
+      name: "Github Repo Search",
+      description: "Github Repo Search over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-github-repo-search/main/logo.png",
+      server: {
+        name: "mambalabs-github-repo-search",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-github-repo-search@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-github-repo-search",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-github-repo-search",
+};
+
+const MAMBALABS_GOOGLE_ADS_TRANSPARENCY_MONITOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-google-ads-transparency-monitor",
+  slug: "mambalabs-google-ads-transparency-monitor",
+  name: "Google Ads Transparency Monitor",
+  tagline: "See every Google ad a company runs",
+  description:
+    "See every Google ad a company runs: one row per ad from the Ads Transparency Center with format, first and last shown dates, creative link, and permalink, plus a company summary row with the total ad count b. Google Ads Transparency Monitor runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-google-ads-transparency-monitor/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Google Ads Transparency Monitor on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-google-ads-transparency-monitor",
+      name: "Google Ads Transparency Monitor",
+      description: "Google Ads Transparency Monitor over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-google-ads-transparency-monitor/main/logo.png",
+      server: {
+        name: "mambalabs-google-ads-transparency-monitor",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-google-ads-transparency-monitor@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-google-ads-transparency-monitor",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-google-ads-transparency-monitor",
+};
+
+const MAMBALABS_GOOGLE_FLIGHTS_FARES: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-google-flights-fares",
+  slug: "mambalabs-google-flights-fares",
+  name: "Google Flights Fares",
+  tagline: "Flight prices by route and date from Google Flights",
+  description:
+    "flight prices by route and date from Google Flights. Google Flights Fares runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-google-flights-fares/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Google Flights Fares on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-google-flights-fares",
+      name: "Google Flights Fares",
+      description: "Google Flights Fares over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-google-flights-fares/main/logo.png",
+      server: {
+        name: "mambalabs-google-flights-fares",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-google-flights-fares@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-google-flights-fares",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-google-flights-fares",
+};
+
+const MAMBALABS_GOOGLE_HOTELS_PRICES: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-google-hotels-prices",
+  slug: "mambalabs-google-hotels-prices",
+  name: "Google Hotels Prices",
+  tagline: "Hotel prices by destination and dates from Google Hotels",
+  description:
+    "hotel prices by destination and dates from Google Hotels. Google Hotels Prices runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-google-hotels-prices/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Google Hotels Prices on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-google-hotels-prices",
+      name: "Google Hotels Prices",
+      description: "Google Hotels Prices over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-google-hotels-prices/main/logo.png",
+      server: {
+        name: "mambalabs-google-hotels-prices",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-google-hotels-prices@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-google-hotels-prices",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-google-hotels-prices",
+};
+
+const MAMBALABS_GOOGLE_MAPS_PLACE_PHOTOS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-google-maps-place-photos",
+  slug: "mambalabs-google-maps-place-photos",
+  name: "Google Maps Place Photos",
+  tagline: "Place photos with author credits through the official Places API on your own key",
+  description:
+    "Place photos with author credits through the official Places API on your own key. Runs. Google Maps Place Photos runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-google-maps-place-photos/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Google Maps Place Photos on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-google-maps-place-photos",
+      name: "Google Maps Place Photos",
+      description: "Google Maps Place Photos over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-google-maps-place-photos/main/logo.png",
+      server: {
+        name: "mambalabs-google-maps-place-photos",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-google-maps-place-photos@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-google-maps-place-photos",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-google-maps-place-photos",
+};
+
+const MAMBALABS_GOOGLE_MAPS_PLACES_SCRAPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-google-maps-places-scraper",
+  slug: "mambalabs-google-maps-places-scraper",
+  name: "Google Maps Places Scraper",
+  tagline: "Search Google Maps and get one row per place",
+  description:
+    "search Google Maps and get one row per place. Google Maps Places Scraper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-google-maps-places-scraper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Google Maps Places Scraper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-google-maps-places-scraper",
+      name: "Google Maps Places Scraper",
+      description: "Google Maps Places Scraper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-google-maps-places-scraper/main/logo.png",
+      server: {
+        name: "mambalabs-google-maps-places-scraper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-google-maps-places-scraper@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-google-maps-places-scraper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-google-maps-places-scraper",
+};
+
+const MAMBALABS_GOOGLE_PATENTS_SEARCH: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-google-patents-search",
+  slug: "mambalabs-google-patents-search",
+  name: "Google Patents Search",
+  tagline: "Patents by keyword, assignee, inventor, and date from Google Patents",
+  description:
+    "patents by keyword, assignee, inventor, and date from Google Patents. Google Patents Search runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-google-patents-search/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Google Patents Search on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-google-patents-search",
+      name: "Google Patents Search",
+      description: "Google Patents Search over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-google-patents-search/main/logo.png",
+      server: {
+        name: "mambalabs-google-patents-search",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-google-patents-search@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-google-patents-search",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-google-patents-search",
+};
+
+const MAMBALABS_GOOGLE_PLAY_APP_DETAILS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-google-play-app-details",
+  slug: "mambalabs-google-play-app-details",
+  name: "Google Play App Details",
+  tagline: "Ratings, installs, price, and developer links for Android apps",
+  description:
+    "ratings, installs, price, and developer links for Android apps. Google Play App Details runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-google-play-app-details/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Google Play App Details on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-google-play-app-details",
+      name: "Google Play App Details",
+      description: "Google Play App Details over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-google-play-app-details/main/logo.png",
+      server: {
+        name: "mambalabs-google-play-app-details",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-google-play-app-details@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-google-play-app-details",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-google-play-app-details",
+};
+
+const MAMBALABS_GOOGLE_SHEETS_IMPORT_EXPORT: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-google-sheets-import-export",
+  slug: "mambalabs-google-sheets-import-export",
+  name: "Google Sheets Import Export",
+  tagline: "Read a Google Sheet into rows or write rows into a sheet, on your own Google credentials",
+  description:
+    "Read a Google Sheet into rows or write rows into a sheet, on your own Google credentials. Runs. Google Sheets Import Export runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-google-sheets-import-export/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Google Sheets Import Export on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-google-sheets-import-export",
+      name: "Google Sheets Import Export",
+      description: "Google Sheets Import Export over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-google-sheets-import-export/main/logo.png",
+      server: {
+        name: "mambalabs-google-sheets-import-export",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-google-sheets-import-export@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-google-sheets-import-export",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-google-sheets-import-export",
+};
+
+const MAMBALABS_GOOGLE_TRENDS_SCRAPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-google-trends-scraper",
+  slug: "mambalabs-google-trends-scraper",
+  name: "Google Trends Scraper",
+  tagline: "Interest over time, regions, metros, and related queries per search term",
+  description:
+    "Interest over time, regions, metros, and related queries per search term, with up to 5 terms compared. No Google login or key. Runs. Google Trends Scraper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-google-trends-scraper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Google Trends Scraper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-google-trends-scraper",
+      name: "Google Trends Scraper",
+      description: "Google Trends Scraper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-google-trends-scraper/main/logo.png",
+      server: {
+        name: "mambalabs-google-trends-scraper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-google-trends-scraper@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-google-trends-scraper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-google-trends-scraper",
+};
+
+const MAMBALABS_GTM_HIRING_SIGNAL_SCRAPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-gtm-hiring-signal-scraper",
+  slug: "mambalabs-gtm-hiring-signal-scraper",
+  name: "GTM Hiring Signal Scraper",
+  tagline: "Detects GTM hiring activity from company career pages",
+  description:
+    "Detects GTM hiring activity from company career pages. GTM Hiring Signal Scraper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-gtm-hiring-signal-scraper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try GTM Hiring Signal Scraper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-gtm-hiring-signal-scraper",
+      name: "GTM Hiring Signal Scraper",
+      description: "GTM Hiring Signal Scraper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-gtm-hiring-signal-scraper/main/logo.png",
+      server: {
+        name: "mambalabs-gtm-hiring-signal-scraper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-gtm-hiring-signal-scraper@1.4.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-gtm-hiring-signal-scraper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-gtm-hiring-signal-scraper",
+};
+
+const MAMBALABS_GTM_JOB_DISCOVERY: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-gtm-job-discovery",
+  slug: "mambalabs-gtm-job-discovery",
+  name: "Job Posting Monitor",
+  tagline: "Finds companies hiring for your role keywords across job boards and returns one flat",
+  description:
+    "Finds companies hiring for your role keywords across job boards and returns one flat, firmographic enriched row per posting. Job Posting Monitor runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-gtm-job-discovery/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Job Posting Monitor on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-gtm-job-discovery",
+      name: "Job Posting Monitor",
+      description: "Job Posting Monitor over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-gtm-job-discovery/main/logo.png",
+      server: {
+        name: "mambalabs-gtm-job-discovery",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-gtm-job-discovery@1.5.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-gtm-job-discovery",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-gtm-job-discovery",
+};
+
+const MAMBALABS_GTM_SIGNALS_AGGREGATOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-gtm-signals-aggregator",
+  slug: "mambalabs-gtm-signals-aggregator",
+  name: "GTM Signals Aggregator",
+  tagline: "Combines hiring and tech stack detection into one composite GTM score",
+  description:
+    "Combines hiring and tech stack detection into one composite GTM score. GTM Signals Aggregator runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-gtm-signals-aggregator/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try GTM Signals Aggregator on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-gtm-signals-aggregator",
+      name: "GTM Signals Aggregator",
+      description: "GTM Signals Aggregator over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-gtm-signals-aggregator/main/logo.png",
+      server: {
+        name: "mambalabs-gtm-signals-aggregator",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-gtm-signals-aggregator@1.3.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-gtm-signals-aggregator",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-gtm-signals-aggregator",
+};
+
+const MAMBALABS_GTM_TECH_STACK_SIGNAL_SCRAPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-gtm-tech-stack-signal-scraper",
+  slug: "mambalabs-gtm-tech-stack-signal-scraper",
+  name: "GTM Tech Stack Signal Enrichment",
+  tagline: "Detects CRM, sequencer, and marketing automation tools from a company's public website",
+  description:
+    "Detects CRM, sequencer, and marketing automation tools from a company's public website. GTM Tech Stack Signal Enrichment runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-gtm-tech-stack-signal-scraper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try GTM Tech Stack Signal Enrichment on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-gtm-tech-stack-signal-scraper",
+      name: "GTM Tech Stack Signal Enrichment",
+      description: "GTM Tech Stack Signal Enrichment over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-gtm-tech-stack-signal-scraper/main/logo.png",
+      server: {
+        name: "mambalabs-gtm-tech-stack-signal-scraper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-gtm-tech-stack-signal-scraper@1.5.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-gtm-tech-stack-signal-scraper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-gtm-tech-stack-signal-scraper",
+};
+
+const MAMBALABS_HEALTHCARE_PROVIDER_NPI_ENRICHER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-healthcare-provider-npi-enricher",
+  slug: "mambalabs-healthcare-provider-npi-enricher",
+  name: "Healthcare Provider Npi Enricher",
+  tagline: "Turn NPIs or provider names into NPI Registry records with taxonomy and practice address",
+  description:
+    "Turn NPIs or provider names into NPI Registry records with taxonomy and practice address. Runs. Healthcare Provider Npi Enricher runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-healthcare-provider-npi-enricher/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Healthcare Provider Npi Enricher on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-healthcare-provider-npi-enricher",
+      name: "Healthcare Provider Npi Enricher",
+      description: "Healthcare Provider Npi Enricher over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-healthcare-provider-npi-enricher/main/logo.png",
+      server: {
+        name: "mambalabs-healthcare-provider-npi-enricher",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-healthcare-provider-npi-enricher@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-healthcare-provider-npi-enricher",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-healthcare-provider-npi-enricher",
+};
+
+const MAMBALABS_HN_WHO_IS_HIRING_JOBS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-hn-who-is-hiring-jobs",
+  slug: "mambalabs-hn-who-is-hiring-jobs",
+  name: "Hn Who Is Hiring Jobs",
+  tagline: "Job posts from the monthly HN hiring threads as rows",
+  description:
+    "job posts from the monthly HN hiring threads as rows. Hn Who Is Hiring Jobs runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-hn-who-is-hiring-jobs/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Hn Who Is Hiring Jobs on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-hn-who-is-hiring-jobs",
+      name: "Hn Who Is Hiring Jobs",
+      description: "Hn Who Is Hiring Jobs over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-hn-who-is-hiring-jobs/main/logo.png",
+      server: {
+        name: "mambalabs-hn-who-is-hiring-jobs",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-hn-who-is-hiring-jobs@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-hn-who-is-hiring-jobs",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-hn-who-is-hiring-jobs",
+};
+
+const MAMBALABS_HOUZZ_PROFESSIONALS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-houzz-professionals",
+  slug: "mambalabs-houzz-professionals",
+  name: "Houzz Professionals",
+  tagline: "Contractors and home services pros by category and city from Houzz",
+  description:
+    "contractors and home services pros by category and city from Houzz. Houzz Professionals runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-houzz-professionals/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Houzz Professionals on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-houzz-professionals",
+      name: "Houzz Professionals",
+      description: "Houzz Professionals over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-houzz-professionals/main/logo.png",
+      server: {
+        name: "mambalabs-houzz-professionals",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-houzz-professionals@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-houzz-professionals",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-houzz-professionals",
+};
+
+const MAMBALABS_HUBSPOT_SALESFORCE_PARTNER_DIRECTORY: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-hubspot-salesforce-partner-directory",
+  slug: "mambalabs-hubspot-salesforce-partner-directory",
+  name: "Hubspot Salesforce Partner Directory",
+  tagline: "HubSpot Solutions Partner and Salesforce AppExchange consultant directory search with tier, rating",
+  description:
+    "HubSpot Solutions Partner and Salesforce AppExchange consultant directory search with tier, rating, website, and countries. Hubspot Salesforce Partner Directory runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-hubspot-salesforce-partner-directory/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Hubspot Salesforce Partner Directory on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-hubspot-salesforce-partner-directory",
+      name: "Hubspot Salesforce Partner Directory",
+      description: "Hubspot Salesforce Partner Directory over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-hubspot-salesforce-partner-directory/main/logo.png",
+      server: {
+        name: "mambalabs-hubspot-salesforce-partner-directory",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-hubspot-salesforce-partner-directory@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-hubspot-salesforce-partner-directory",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-hubspot-salesforce-partner-directory",
+};
+
+const MAMBALABS_ICP_FIT_SCORER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-icp-fit-scorer",
+  slug: "mambalabs-icp-fit-scorer",
+  name: "ICP Fit Scorer",
+  tagline: "Scores a company against your ideal customer profile with weighted signals",
+  description:
+    "Scores a company against your ideal customer profile with weighted signals. Returns a 0 to 100 score, a tier, and a per-signal breakdown. ICP Fit Scorer runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-icp-fit-scorer/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try ICP Fit Scorer on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-icp-fit-scorer",
+      name: "ICP Fit Scorer",
+      description: "ICP Fit Scorer over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-icp-fit-scorer/main/logo.png",
+      server: {
+        name: "mambalabs-icp-fit-scorer",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-icp-fit-scorer@1.3.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-icp-fit-scorer",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-icp-fit-scorer",
+};
+
+const MAMBALABS_IMAGE_PDF_OCR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-image-pdf-ocr",
+  slug: "mambalabs-image-pdf-ocr",
+  name: "Image Pdf Ocr",
+  tagline: "Text from images and scanned PDF pages, one row per page",
+  description:
+    "text from images and scanned PDF pages, one row per page. Image Pdf Ocr runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-image-pdf-ocr/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Image Pdf Ocr on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-image-pdf-ocr",
+      name: "Image Pdf Ocr",
+      description: "Image Pdf Ocr over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-image-pdf-ocr/main/logo.png",
+      server: {
+        name: "mambalabs-image-pdf-ocr",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-image-pdf-ocr@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-image-pdf-ocr",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-image-pdf-ocr",
+};
+
+const MAMBALABS_INDIA_MCA_COMPANY_DATA: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-india-mca-company-data",
+  slug: "mambalabs-india-mca-company-data",
+  name: "India Mca Company Data",
+  tagline: "Indian company and LLP master data and directors by CIN, LLPIN, or name",
+  description:
+    "Indian company and LLP master data and directors by CIN, LLPIN, or name. India Mca Company Data runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-india-mca-company-data/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try India Mca Company Data on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-india-mca-company-data",
+      name: "India Mca Company Data",
+      description: "India Mca Company Data over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-india-mca-company-data/main/logo.png",
+      server: {
+        name: "mambalabs-india-mca-company-data",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-india-mca-company-data@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-india-mca-company-data",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-india-mca-company-data",
+};
+
+const MAMBALABS_INTEGRATION_MARKETPLACE_PRESENCE_MAPPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-integration-marketplace-presence-mapper",
+  slug: "mambalabs-integration-marketplace-presence-mapper",
+  name: "Integration Marketplace Presence Mapper",
+  tagline: "Find which app marketplaces list a company",
+  description:
+    "Find which app marketplaces list a company: one row per company with its listings on HubSpot, Salesforce AppExchange, Slack, Zapier, Shopify, Atlassian, Chrome Web Store, Microsoft, Google Worksp. Integration Marketplace Presence Mapper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-integration-marketplace-presence-mapper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Integration Marketplace Presence Mapper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-integration-marketplace-presence-mapper",
+      name: "Integration Marketplace Presence Mapper",
+      description: "Integration Marketplace Presence Mapper over a local MCP server, with your Apify API token.",
+      iconUrl:
+        "https://raw.githubusercontent.com/mambalabsdev/mcp-integration-marketplace-presence-mapper/main/logo.png",
+      server: {
+        name: "mambalabs-integration-marketplace-presence-mapper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-integration-marketplace-presence-mapper@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-integration-marketplace-presence-mapper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-integration-marketplace-presence-mapper",
+};
+
+const MAMBALABS_INTERNSHALA_JOBS_INTERNSHIPS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-internshala-jobs-internships",
+  slug: "mambalabs-internshala-jobs-internships",
+  name: "Internshala Jobs Internships",
+  tagline: "India jobs and internships by category and city from public listing pages",
+  description:
+    "India jobs and internships by category and city from public listing pages. Runs. Internshala Jobs Internships runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-internshala-jobs-internships/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Internshala Jobs Internships on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-internshala-jobs-internships",
+      name: "Internshala Jobs Internships",
+      description: "Internshala Jobs Internships over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-internshala-jobs-internships/main/logo.png",
+      server: {
+        name: "mambalabs-internshala-jobs-internships",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-internshala-jobs-internships@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-internshala-jobs-internships",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-internshala-jobs-internships",
+};
+
+const MAMBALABS_JOB_BOARD_KEYWORD_SIGNAL_SCANNER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-job-board-keyword-signal-scanner",
+  slug: "mambalabs-job-board-keyword-signal-scanner",
+  name: "Job Board Keyword Signal Scanner",
+  tagline: "Scans Greenhouse, Lever, Ashby, Workday, and Rippling for roles in any category",
+  description:
+    "Scans Greenhouse, Lever, Ashby, Workday, and Rippling for roles in any category. Job Board Keyword Signal Scanner runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-job-board-keyword-signal-scanner/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Job Board Keyword Signal Scanner on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-job-board-keyword-signal-scanner",
+      name: "Job Board Keyword Signal Scanner",
+      description: "Job Board Keyword Signal Scanner over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-job-board-keyword-signal-scanner/main/logo.png",
+      server: {
+        name: "mambalabs-job-board-keyword-signal-scanner",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-job-board-keyword-signal-scanner@1.3.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-job-board-keyword-signal-scanner",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-job-board-keyword-signal-scanner",
+};
+
+const MAMBALABS_JOB_CHANGE_TRACKER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-job-change-tracker",
+  slug: "mambalabs-job-change-tracker",
+  name: "Job Change Tracker",
+  tagline: "Send the contacts in your CRM",
+  description:
+    "Send the contacts in your CRM. Get one row back per person: where they work now, their title, when they started, their role history, and whether they left the company you know them at, landed somewhere new, or moved up i. Job Change Tracker runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-job-change-tracker/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Job Change Tracker on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-job-change-tracker",
+      name: "Job Change Tracker",
+      description: "Job Change Tracker over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-job-change-tracker/main/logo.png",
+      server: {
+        name: "mambalabs-job-change-tracker",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-job-change-tracker@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-job-change-tracker",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-job-change-tracker",
+};
+
+const MAMBALABS_JOB_POSTING_LIVENESS_CHECKER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-job-posting-liveness-checker",
+  slug: "mambalabs-job-posting-liveness-checker",
+  name: "Job Posting Liveness Checker",
+  tagline: "Check if job postings are still open, with posted date and age",
+  description:
+    "Check if job postings are still open, with posted date and age. Runs. Job Posting Liveness Checker runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-job-posting-liveness-checker/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Job Posting Liveness Checker on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-job-posting-liveness-checker",
+      name: "Job Posting Liveness Checker",
+      description: "Job Posting Liveness Checker over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-job-posting-liveness-checker/main/logo.png",
+      server: {
+        name: "mambalabs-job-posting-liveness-checker",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-job-posting-liveness-checker@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-job-posting-liveness-checker",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-job-posting-liveness-checker",
+};
+
+const MAMBALABS_JOURNALIST_MEDIA_LIST_BUILDER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-journalist-media-list-builder",
+  slug: "mambalabs-journalist-media-list-builder",
+  name: "Journalist Media List Builder",
+  tagline: "Find journalists who recently wrote about your topics from news bylines",
+  description:
+    "Find journalists who recently wrote about your topics from news bylines: name, outlet, author page, article count, and latest article as proof. Runs. Journalist Media List Builder runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-journalist-media-list-builder/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Journalist Media List Builder on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-journalist-media-list-builder",
+      name: "Journalist Media List Builder",
+      description: "Journalist Media List Builder over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-journalist-media-list-builder/main/logo.png",
+      server: {
+        name: "mambalabs-journalist-media-list-builder",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-journalist-media-list-builder@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-journalist-media-list-builder",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-journalist-media-list-builder",
+};
+
+const MAMBALABS_KEEPA_PRICE_HISTORY: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-keepa-price-history",
+  slug: "mambalabs-keepa-price-history",
+  name: "Keepa Price History",
+  tagline: "Amazon price and sales rank history per ASIN on your own Keepa API key",
+  description:
+    "Amazon price and sales rank history per ASIN on your own Keepa API key. Runs. Keepa Price History runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-keepa-price-history/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Keepa Price History on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-keepa-price-history",
+      name: "Keepa Price History",
+      description: "Keepa Price History over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-keepa-price-history/main/logo.png",
+      server: {
+        name: "mambalabs-keepa-price-history",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-keepa-price-history@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-keepa-price-history",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-keepa-price-history",
+};
+
+const MAMBALABS_KICK_CHANNELS_STREAMS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-kick-channels-streams",
+  slug: "mambalabs-kick-channels-streams",
+  name: "Kick Channels Streams",
+  tagline: "Kick.com channels, live streams, past broadcasts, and clips",
+  description:
+    "Kick.com channels, live streams, past broadcasts, and clips. Kick Channels Streams runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-kick-channels-streams/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Kick Channels Streams on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-kick-channels-streams",
+      name: "Kick Channels Streams",
+      description: "Kick Channels Streams over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-kick-channels-streams/main/logo.png",
+      server: {
+        name: "mambalabs-kick-channels-streams",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-kick-channels-streams@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-kick-channels-streams",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-kick-channels-streams",
+};
+
+const MAMBALABS_KLEINANZEIGEN_LISTINGS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-kleinanzeigen-listings",
+  slug: "mambalabs-kleinanzeigen-listings",
+  name: "Kleinanzeigen Listings",
+  tagline: "Kleinanzeigen.de listings by keyword or search URL, with price and location",
+  description:
+    "Kleinanzeigen.de listings by keyword or search URL, with price and location. Runs. Kleinanzeigen Listings runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-kleinanzeigen-listings/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Kleinanzeigen Listings on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-kleinanzeigen-listings",
+      name: "Kleinanzeigen Listings",
+      description: "Kleinanzeigen Listings over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-kleinanzeigen-listings/main/logo.png",
+      server: {
+        name: "mambalabs-kleinanzeigen-listings",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-kleinanzeigen-listings@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-kleinanzeigen-listings",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-kleinanzeigen-listings",
+};
+
+const MAMBALABS_LAUNCH_DIRECTORY_LIST_BUILDER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-launch-directory-list-builder",
+  slug: "mambalabs-launch-directory-list-builder",
+  name: "Launch Directory List Builder",
+  tagline: "Ranked, live checked list of startup directories, launch sites, newsletters",
+  description:
+    "Ranked, live checked list of startup directories, launch sites, newsletters, and communities to submit a product to. Runs. Launch Directory List Builder runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-launch-directory-list-builder/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Launch Directory List Builder on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-launch-directory-list-builder",
+      name: "Launch Directory List Builder",
+      description: "Launch Directory List Builder over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-launch-directory-list-builder/main/logo.png",
+      server: {
+        name: "mambalabs-launch-directory-list-builder",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-launch-directory-list-builder@1.0.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-launch-directory-list-builder",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-launch-directory-list-builder",
+};
+
+const MAMBALABS_LEAD_FILE_IMPORT_CHECKER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-lead-file-import-checker",
+  slug: "mambalabs-lead-file-import-checker",
+  name: "Lead File Import Checker",
+  tagline: "Check a lead list before a CRM or sequencer import",
+  description:
+    "Check a lead list before a CRM or sequencer import: duplicates, email syntax, free, role, and disposable addresses, MX, parked sites, company match. One verdict per row. Runs. Lead File Import Checker runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-lead-file-import-checker/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Lead File Import Checker on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-lead-file-import-checker",
+      name: "Lead File Import Checker",
+      description: "Lead File Import Checker over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-lead-file-import-checker/main/logo.png",
+      server: {
+        name: "mambalabs-lead-file-import-checker",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-lead-file-import-checker@1.0.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-lead-file-import-checker",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-lead-file-import-checker",
+};
+
+const MAMBALABS_LEGAL_ENTITY_RESOLVER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-legal-entity-resolver",
+  slug: "mambalabs-legal-entity-resolver",
+  name: "Legal Entity Resolver",
+  tagline: "Company domain in, the registered legal entity out",
+  description:
+    "Company domain in, the registered legal entity out: legal name, company number, jurisdiction, status, LEI and VAT number. Legal Entity Resolver runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-legal-entity-resolver/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Legal Entity Resolver on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-legal-entity-resolver",
+      name: "Legal Entity Resolver",
+      description: "Legal Entity Resolver over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-legal-entity-resolver/main/logo.png",
+      server: {
+        name: "mambalabs-legal-entity-resolver",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-legal-entity-resolver@1.4.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-legal-entity-resolver",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-legal-entity-resolver",
+};
+
+const MAMBALABS_LIKEE_CREATORS_VIDEOS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-likee-creators-videos",
+  slug: "mambalabs-likee-creators-videos",
+  name: "Likee Creators Videos",
+  tagline: "Likee creators, their public videos, and popular creators by country",
+  description:
+    "Likee creators, their public videos, and popular creators by country. Likee Creators Videos runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-likee-creators-videos/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Likee Creators Videos on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-likee-creators-videos",
+      name: "Likee Creators Videos",
+      description: "Likee Creators Videos over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-likee-creators-videos/main/logo.png",
+      server: {
+        name: "mambalabs-likee-creators-videos",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-likee-creators-videos@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-likee-creators-videos",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-likee-creators-videos",
+};
+
+const MAMBALABS_LINK_IN_BIO_NEWSLETTER_CHECKER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-link-in-bio-newsletter-checker",
+  slug: "mambalabs-link-in-bio-newsletter-checker",
+  name: "Link in Bio Scraper and Newsletter Detector",
+  tagline: "Creator handles or link in bio URLs in, a newsletter verdict and contact details out",
+  description:
+    "Creator handles or link in bio URLs in, a newsletter verdict and contact details out. Link in Bio Scraper and Newsletter Detector runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-link-in-bio-newsletter-checker/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Link in Bio Scraper and Newsletter Detector on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-link-in-bio-newsletter-checker",
+      name: "Link in Bio Scraper and Newsletter Detector",
+      description: "Link in Bio Scraper and Newsletter Detector over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-link-in-bio-newsletter-checker/main/logo.png",
+      server: {
+        name: "mambalabs-link-in-bio-newsletter-checker",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-link-in-bio-newsletter-checker@1.2.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-link-in-bio-newsletter-checker",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-link-in-bio-newsletter-checker",
+};
+
+const MAMBALABS_LINKEDIN_COMPANY_PAGE_DETAILS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-linkedin-company-page-details",
+  slug: "mambalabs-linkedin-company-page-details",
+  name: "LinkedIn Company Page Details",
+  tagline: "Company size, industry, website, and followers from public LinkedIn pages",
+  description:
+    "company size, industry, website, and followers from public LinkedIn pages. LinkedIn Company Page Details runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-linkedin-company-page-details/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try LinkedIn Company Page Details on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-linkedin-company-page-details",
+      name: "LinkedIn Company Page Details",
+      description: "LinkedIn Company Page Details over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-linkedin-company-page-details/main/logo.png",
+      server: {
+        name: "mambalabs-linkedin-company-page-details",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-linkedin-company-page-details@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-linkedin-company-page-details",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-linkedin-company-page-details",
+};
+
+const MAMBALABS_LINKEDIN_COMPANY_PRESENCE_MAPPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-linkedin-company-presence-mapper",
+  slug: "mambalabs-linkedin-company-presence-mapper",
+  name: "Linkedin Company Presence Mapper",
+  tagline: "Resolve a company domain to its verified LinkedIn page, with name and tagline",
+  description:
+    "Resolve a company domain to its verified LinkedIn page, with name and tagline, and a follower count on some companies. No firmographics. No request to LinkedIn. Linkedin Company Presence Mapper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-linkedin-company-presence-mapper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Linkedin Company Presence Mapper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-linkedin-company-presence-mapper",
+      name: "Linkedin Company Presence Mapper",
+      description: "Linkedin Company Presence Mapper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-linkedin-company-presence-mapper/main/logo.png",
+      server: {
+        name: "mambalabs-linkedin-company-presence-mapper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-linkedin-company-presence-mapper@1.2.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-linkedin-company-presence-mapper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-linkedin-company-presence-mapper",
+};
+
+const MAMBALABS_LINKEDIN_JOBS_FEED: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-linkedin-jobs-feed",
+  slug: "mambalabs-linkedin-jobs-feed",
+  name: "Linkedin Jobs Feed",
+  tagline: "Search LinkedIn jobs by keyword and location and get one row per job with the employer website",
+  description:
+    "Search LinkedIn jobs by keyword and location and get one row per job with the employer website domain, description, seniority, and applicants. No login. Runs. Linkedin Jobs Feed runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-linkedin-jobs-feed/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Linkedin Jobs Feed on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-linkedin-jobs-feed",
+      name: "Linkedin Jobs Feed",
+      description: "Linkedin Jobs Feed over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-linkedin-jobs-feed/main/logo.png",
+      server: {
+        name: "mambalabs-linkedin-jobs-feed",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-linkedin-jobs-feed@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-linkedin-jobs-feed",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-linkedin-jobs-feed",
+};
+
+const MAMBALABS_LINKEDIN_POST_ENGAGER_CAPTURE: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-linkedin-post-engager-capture",
+  slug: "mambalabs-linkedin-post-engager-capture",
+  name: "LinkedIn Post Tracker and Comment Capture",
+  tagline: "Profiles and company pages in, the posts a search engine has indexed for them out",
+  description:
+    "Profiles and company pages in, the posts a search engine has indexed for them out: permalink, author, excerpt, publish date. No request to LinkedIn. LinkedIn Post Tracker and Comment Capture runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-linkedin-post-engager-capture/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try LinkedIn Post Tracker and Comment Capture on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-linkedin-post-engager-capture",
+      name: "LinkedIn Post Tracker and Comment Capture",
+      description: "LinkedIn Post Tracker and Comment Capture over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-linkedin-post-engager-capture/main/logo.png",
+      server: {
+        name: "mambalabs-linkedin-post-engager-capture",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-linkedin-post-engager-capture@1.4.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-linkedin-post-engager-capture",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-linkedin-post-engager-capture",
+};
+
+const MAMBALABS_LOCAL_BUSINESS_LEAD_BUILDER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-local-business-lead-builder",
+  slug: "mambalabs-local-business-lead-builder",
+  name: "Local Business Lead Builder",
+  tagline: "Build local business lead lists from Google Maps",
+  description:
+    "Build local business lead lists from Google Maps: one row per business with website, phone, address, coordinates, categories, rating, review count, and hours, for any category and place. Runs. Clay-read. Local Business Lead Builder runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-local-business-lead-builder/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Local Business Lead Builder on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-local-business-lead-builder",
+      name: "Local Business Lead Builder",
+      description: "Local Business Lead Builder over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-local-business-lead-builder/main/logo.png",
+      server: {
+        name: "mambalabs-local-business-lead-builder",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-local-business-lead-builder@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-local-business-lead-builder",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-local-business-lead-builder",
+};
+
+const MAMBALABS_LOCAL_RANK_MAP_PACK_TRACKER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-local-rank-map-pack-tracker",
+  slug: "mambalabs-local-rank-map-pack-tracker",
+  name: "Local Rank Map Pack Tracker",
+  tagline: "Google organic position, map pack position",
+  description:
+    "Google organic position, map pack position, and local finder position of a business for each keyword and location, searched from the location itself, with ratings, competitors, and rank change. Local Rank Map Pack Tracker runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-local-rank-map-pack-tracker/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Local Rank Map Pack Tracker on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-local-rank-map-pack-tracker",
+      name: "Local Rank Map Pack Tracker",
+      description: "Local Rank Map Pack Tracker over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-local-rank-map-pack-tracker/main/logo.png",
+      server: {
+        name: "mambalabs-local-rank-map-pack-tracker",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-local-rank-map-pack-tracker@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-local-rank-map-pack-tracker",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-local-rank-map-pack-tracker",
+};
+
+const MAMBALABS_LOOKALIKE_COMPANY_FINDER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-lookalike-company-finder",
+  slug: "mambalabs-lookalike-company-finder",
+  name: "Lookalike Company Finder",
+  tagline: "Find companies similar to your best customers or a competitor",
+  description:
+    "Find companies similar to your best customers or a competitor, ranked by a 0 to 100 similarity score with the evidence behind it. Runs. Lookalike Company Finder runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-lookalike-company-finder/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Lookalike Company Finder on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-lookalike-company-finder",
+      name: "Lookalike Company Finder",
+      description: "Lookalike Company Finder over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-lookalike-company-finder/main/logo.png",
+      server: {
+        name: "mambalabs-lookalike-company-finder",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-lookalike-company-finder@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-lookalike-company-finder",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-lookalike-company-finder",
+};
+
+const MAMBALABS_LUMA_EVENTS_SCRAPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-luma-events-scraper",
+  slug: "mambalabs-luma-events-scraper",
+  name: "Luma Events Scraper",
+  tagline: "Upcoming public lu.ma events by city, category, or organizer calendar",
+  description:
+    "Upcoming public lu.ma events by city, category, or organizer calendar. Runs. Luma Events Scraper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-luma-events-scraper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Luma Events Scraper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-luma-events-scraper",
+      name: "Luma Events Scraper",
+      description: "Luma Events Scraper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-luma-events-scraper/main/logo.png",
+      server: {
+        name: "mambalabs-luma-events-scraper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-luma-events-scraper@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-luma-events-scraper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-luma-events-scraper",
+};
+
+const MAMBALABS_MANUFACTURER_SUPPLIER_FINDER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-manufacturer-supplier-finder",
+  slug: "mambalabs-manufacturer-supplier-finder",
+  name: "Manufacturer Supplier Finder",
+  tagline: "Find manufacturers, wholesalers, and distributors for any product in 20 countries",
+  description:
+    "Find manufacturers, wholesalers, and distributors for any product in 20 countries, each checked on its own website, with quoted evidence, domain, and a confidence score. Runs. Manufacturer Supplier Finder runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-manufacturer-supplier-finder/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Manufacturer Supplier Finder on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-manufacturer-supplier-finder",
+      name: "Manufacturer Supplier Finder",
+      description: "Manufacturer Supplier Finder over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-manufacturer-supplier-finder/main/logo.png",
+      server: {
+        name: "mambalabs-manufacturer-supplier-finder",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-manufacturer-supplier-finder@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-manufacturer-supplier-finder",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-manufacturer-supplier-finder",
+};
+
+const MAMBALABS_MEDIA_URL_TRANSCRIBER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-media-url-transcriber",
+  slug: "mambalabs-media-url-transcriber",
+  name: "Media URL Transcriber",
+  tagline: "Transcribe direct audio and video file links on your own speech to text key",
+  description:
+    "Transcribe direct audio and video file links on your own speech to text key. Runs. Media URL Transcriber runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-media-url-transcriber/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Media URL Transcriber on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-media-url-transcriber",
+      name: "Media URL Transcriber",
+      description: "Media URL Transcriber over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-media-url-transcriber/main/logo.png",
+      server: {
+        name: "mambalabs-media-url-transcriber",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-media-url-transcriber@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-media-url-transcriber",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-media-url-transcriber",
+};
+
+const MAMBALABS_MEDIUM_ARTICLES_SCRAPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-medium-articles-scraper",
+  slug: "mambalabs-medium-articles-scraper",
+  name: "Medium Articles Scraper",
+  tagline: "Medium stories by tag, author, or publication with claps and responses",
+  description:
+    "Medium stories by tag, author, or publication with claps and responses. Medium Articles Scraper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-medium-articles-scraper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Medium Articles Scraper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-medium-articles-scraper",
+      name: "Medium Articles Scraper",
+      description: "Medium Articles Scraper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-medium-articles-scraper/main/logo.png",
+      server: {
+        name: "mambalabs-medium-articles-scraper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-medium-articles-scraper@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-medium-articles-scraper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-medium-articles-scraper",
+};
+
+const MAMBALABS_META_AD_LIBRARY_MONITOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-meta-ad-library-monitor",
+  slug: "mambalabs-meta-ad-library-monitor",
+  name: "Meta Ad Library Monitor",
+  tagline: "Find a company active Facebook and Instagram ads through the Meta Ad Library API",
+  description:
+    "Find a company active Facebook and Instagram ads through the Meta Ad Library API. Meta Ad Library Monitor runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-meta-ad-library-monitor/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Meta Ad Library Monitor on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-meta-ad-library-monitor",
+      name: "Meta Ad Library Monitor",
+      description: "Meta Ad Library Monitor over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-meta-ad-library-monitor/main/logo.png",
+      server: {
+        name: "mambalabs-meta-ad-library-monitor",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-meta-ad-library-monitor@1.2.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-meta-ad-library-monitor",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-meta-ad-library-monitor",
+};
+
+const MAMBALABS_META_BRAND_PRESENCE_MAPPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-meta-brand-presence-mapper",
+  slug: "mambalabs-meta-brand-presence-mapper",
+  name: "Instagram Facebook Brand Presence Mapper",
+  tagline: "Resolve a company domain to its Instagram",
+  description:
+    "Resolve a company domain to its Instagram, Threads and Facebook accounts with follower and post counts. Instagram Facebook Brand Presence Mapper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-meta-brand-presence-mapper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Instagram Facebook Brand Presence Mapper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-meta-brand-presence-mapper",
+      name: "Instagram Facebook Brand Presence Mapper",
+      description: "Instagram Facebook Brand Presence Mapper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-meta-brand-presence-mapper/main/logo.png",
+      server: {
+        name: "mambalabs-meta-brand-presence-mapper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-meta-brand-presence-mapper@1.2.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-meta-brand-presence-mapper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-meta-brand-presence-mapper",
+};
+
+const MAMBALABS_MOBILE_PHONE_WATERFALL_ORCHESTRATOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-mobile-phone-waterfall-orchestrator",
+  slug: "mambalabs-mobile-phone-waterfall-orchestrator",
+  name: "Mobile Phone Waterfall Orchestrator",
+  tagline: "Find mobile phone numbers by chaining your own Prospeo, Lusha, ContactOut, and FullEnrich keys",
+  description:
+    "Find mobile phone numbers by chaining your own Prospeo, Lusha, ContactOut, and FullEnrich keys: one row per contact with the number, line type, country, Do Not Call flag, and the provider credits used. Runs. Mobile Phone Waterfall Orchestrator runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-mobile-phone-waterfall-orchestrator/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Mobile Phone Waterfall Orchestrator on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-mobile-phone-waterfall-orchestrator",
+      name: "Mobile Phone Waterfall Orchestrator",
+      description: "Mobile Phone Waterfall Orchestrator over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-mobile-phone-waterfall-orchestrator/main/logo.png",
+      server: {
+        name: "mambalabs-mobile-phone-waterfall-orchestrator",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-mobile-phone-waterfall-orchestrator@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-mobile-phone-waterfall-orchestrator",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-mobile-phone-waterfall-orchestrator",
+};
+
+const MAMBALABS_MOZ_DOMAIN_AUTHORITY_CHECKER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-moz-domain-authority-checker",
+  slug: "mambalabs-moz-domain-authority-checker",
+  name: "Moz Domain Authority Checker",
+  tagline: "Bulk Moz DA, PA, and Spam Score on your own Moz API token",
+  description:
+    "Bulk Moz DA, PA, and Spam Score on your own Moz API token. Runs. Moz Domain Authority Checker runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-moz-domain-authority-checker/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Moz Domain Authority Checker on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-moz-domain-authority-checker",
+      name: "Moz Domain Authority Checker",
+      description: "Moz Domain Authority Checker over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-moz-domain-authority-checker/main/logo.png",
+      server: {
+        name: "mambalabs-moz-domain-authority-checker",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-moz-domain-authority-checker@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-moz-domain-authority-checker",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-moz-domain-authority-checker",
+};
+
+const MAMBALABS_MULTI_PLATFORM_SOCIAL_POSTS_COMMENTS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-multi-platform-social-posts-comments",
+  slug: "mambalabs-multi-platform-social-posts-comments",
+  name: "Multi Platform Social Posts Comments",
+  tagline: "Public posts and comments from 6 platforms in one row layout",
+  description:
+    "Public posts and comments from 6 platforms in one row layout. Runs. Multi Platform Social Posts Comments runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-multi-platform-social-posts-comments/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Multi Platform Social Posts Comments on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-multi-platform-social-posts-comments",
+      name: "Multi Platform Social Posts Comments",
+      description: "Multi Platform Social Posts Comments over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-multi-platform-social-posts-comments/main/logo.png",
+      server: {
+        name: "mambalabs-multi-platform-social-posts-comments",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-multi-platform-social-posts-comments@1.1.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-multi-platform-social-posts-comments",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-multi-platform-social-posts-comments",
+};
+
+const MAMBALABS_NAVER_BLOG_SEARCH: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-naver-blog-search",
+  slug: "mambalabs-naver-blog-search",
+  name: "Naver Blog Search",
+  tagline: "Naver blog posts for keywords, with date and sort filters",
+  description:
+    "Naver blog posts for keywords, with date and sort filters. Naver Blog Search runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-naver-blog-search/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Naver Blog Search on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-naver-blog-search",
+      name: "Naver Blog Search",
+      description: "Naver Blog Search over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-naver-blog-search/main/logo.png",
+      server: {
+        name: "mambalabs-naver-blog-search",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-naver-blog-search@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-naver-blog-search",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-naver-blog-search",
+};
+
+const MAMBALABS_NEW_COMPANY_REGISTRATIONS_FEED: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-new-company-registrations-feed",
+  slug: "mambalabs-new-company-registrations-feed",
+  name: "New Company Registrations Feed",
+  tagline: "Find companies newly registered in UK Companies House, Norway Brreg, Finland PRH, and France BODACC",
+  description:
+    "Find companies newly registered in UK Companies House, Norway Brreg, Finland PRH, and France BODACC, filtered by date, industry code, activity, name, and place: one row per company with number, type, address,. New Company Registrations Feed runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-new-company-registrations-feed/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try New Company Registrations Feed on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-new-company-registrations-feed",
+      name: "New Company Registrations Feed",
+      description: "New Company Registrations Feed over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-new-company-registrations-feed/main/logo.png",
+      server: {
+        name: "mambalabs-new-company-registrations-feed",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-new-company-registrations-feed@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-new-company-registrations-feed",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-new-company-registrations-feed",
+};
+
+const MAMBALABS_NEW_HIRE_FINDER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-new-hire-finder",
+  slug: "mambalabs-new-hire-finder",
+  name: "New Hire Finder",
+  tagline: "Find the people who started a role at a company in the last few months",
+  description:
+    "Find the people who started a role at a company in the last few months. Give a company domain, the titles you sell to, and a lookback window. Get one flat row per person: name, profile URL, title, start month, prior role, m. New Hire Finder runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-new-hire-finder/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try New Hire Finder on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-new-hire-finder",
+      name: "New Hire Finder",
+      description: "New Hire Finder over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-new-hire-finder/main/logo.png",
+      server: {
+        name: "mambalabs-new-hire-finder",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-new-hire-finder@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-new-hire-finder",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-new-hire-finder",
+};
+
+const MAMBALABS_NEWS_MEDIA_MENTION_MONITOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-news-media-mention-monitor",
+  slug: "mambalabs-news-media-mention-monitor",
+  name: "News Media Mention Monitor",
+  tagline: "Watch Google News for companies, brands, people, or topics",
+  description:
+    "Watch Google News for companies, brands, people, or topics: one row per article with outlet, date, sentiment, and the publisher URL, only new articles per run. Runs. News Media Mention Monitor runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-news-media-mention-monitor/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try News Media Mention Monitor on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-news-media-mention-monitor",
+      name: "News Media Mention Monitor",
+      description: "News Media Mention Monitor over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-news-media-mention-monitor/main/logo.png",
+      server: {
+        name: "mambalabs-news-media-mention-monitor",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-news-media-mention-monitor@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-news-media-mention-monitor",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-news-media-mention-monitor",
+};
+
+const MAMBALABS_NEWS_SITE_ARTICLE_ARCHIVE: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-news-site-article-archive",
+  slug: "mambalabs-news-site-article-archive",
+  name: "News Site Article Archive",
+  tagline: "Full article text and dates from named news sites across a past date range",
+  description:
+    "Full article text and dates from named news sites across a past date range. No code, no AI. Runs. News Site Article Archive runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-news-site-article-archive/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try News Site Article Archive on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-news-site-article-archive",
+      name: "News Site Article Archive",
+      description: "News Site Article Archive over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-news-site-article-archive/main/logo.png",
+      server: {
+        name: "mambalabs-news-site-article-archive",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-news-site-article-archive@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-news-site-article-archive",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-news-site-article-archive",
+};
+
+const MAMBALABS_NEWSLETTER_SPONSOR_TRACKER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-newsletter-sponsor-tracker",
+  slug: "mambalabs-newsletter-sponsor-tracker",
+  name: "Newsletter Sponsor Tracker",
+  tagline: "Find who sponsors a newsletter, or which newsletters a brand sponsors, from public Substack",
+  description:
+    "Find who sponsors a newsletter, or which newsletters a brand sponsors, from public Substack, beehiiv, and RSS archives: sponsor, domain, placements, and issue links. Runs. Newsletter Sponsor Tracker runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-newsletter-sponsor-tracker/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Newsletter Sponsor Tracker on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-newsletter-sponsor-tracker",
+      name: "Newsletter Sponsor Tracker",
+      description: "Newsletter Sponsor Tracker over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-newsletter-sponsor-tracker/main/logo.png",
+      server: {
+        name: "mambalabs-newsletter-sponsor-tracker",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-newsletter-sponsor-tracker@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-newsletter-sponsor-tracker",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-newsletter-sponsor-tracker",
+};
+
+const MAMBALABS_NPM_PYPI_PACKAGE_ADOPTION: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-npm-pypi-package-adoption",
+  slug: "mambalabs-npm-pypi-package-adoption",
+  name: "Npm Pypi Package Adoption",
+  tagline: "Downloads, trend, versions, and release dates per package",
+  description:
+    "Downloads, trend, versions, and release dates per package. Runs. Npm Pypi Package Adoption runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-npm-pypi-package-adoption/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Npm Pypi Package Adoption on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-npm-pypi-package-adoption",
+      name: "Npm Pypi Package Adoption",
+      description: "Npm Pypi Package Adoption over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-npm-pypi-package-adoption/main/logo.png",
+      server: {
+        name: "mambalabs-npm-pypi-package-adoption",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-npm-pypi-package-adoption@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-npm-pypi-package-adoption",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-npm-pypi-package-adoption",
+};
+
+const MAMBALABS_OPEN_TENDER_RFP_FINDER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-open-tender-rfp-finder",
+  slug: "mambalabs-open-tender-rfp-finder",
+  name: "Open Tender Rfp Finder",
+  tagline: "Find open public tenders and RFPs by keyword, CPV code, and country from UK Contracts Finder",
+  description:
+    "Find open public tenders and RFPs by keyword, CPV code, and country from UK Contracts Finder, UK Find a Tender, EU TED, and CanadaBuys: one row per notice with buyer, deadline, value, codes, and link. Runs on Api. Open Tender Rfp Finder runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-open-tender-rfp-finder/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Open Tender Rfp Finder on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-open-tender-rfp-finder",
+      name: "Open Tender Rfp Finder",
+      description: "Open Tender Rfp Finder over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-open-tender-rfp-finder/main/logo.png",
+      server: {
+        name: "mambalabs-open-tender-rfp-finder",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-open-tender-rfp-finder@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-open-tender-rfp-finder",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-open-tender-rfp-finder",
+};
+
+const MAMBALABS_OUTBOUND_INFRASTRUCTURE_FINGERPRINT: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-outbound-infrastructure-fingerprint",
+  slug: "mambalabs-outbound-infrastructure-fingerprint",
+  name: "Outbound Infrastructure Fingerprint",
+  tagline: "Give it a company domain and it returns whether that company runs cold email outbound",
+  description:
+    "Give it a company domain and it returns whether that company runs cold email outbound, on what stack, and the lookalike sending domains behind it. Clay-ready JSON. Outbound Infrastructure Fingerprint runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-outbound-infrastructure-fingerprint/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Outbound Infrastructure Fingerprint on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-outbound-infrastructure-fingerprint",
+      name: "Outbound Infrastructure Fingerprint",
+      description: "Outbound Infrastructure Fingerprint over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-outbound-infrastructure-fingerprint/main/logo.png",
+      server: {
+        name: "mambalabs-outbound-infrastructure-fingerprint",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-outbound-infrastructure-fingerprint@1.3.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-outbound-infrastructure-fingerprint",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-outbound-infrastructure-fingerprint",
+};
+
+const MAMBALABS_PAGE_FINDER_EXTRACTOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-page-finder-extractor",
+  slug: "mambalabs-page-finder-extractor",
+  name: "Page Finder and Extractor",
+  tagline: "Company domain in, the named page type located on that company's own website out",
+  description:
+    "Company domain in, the named page type located on that company's own website out, with the method that found it and a confidence for that method. Page Finder and Extractor runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-page-finder-extractor/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Page Finder and Extractor on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-page-finder-extractor",
+      name: "Page Finder and Extractor",
+      description: "Page Finder and Extractor over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-page-finder-extractor/main/logo.png",
+      server: {
+        name: "mambalabs-page-finder-extractor",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-page-finder-extractor@1.2.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-page-finder-extractor",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-page-finder-extractor",
+};
+
+const MAMBALABS_PAGESPEED_INSIGHTS_BULK_AUDIT: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-pagespeed-insights-bulk-audit",
+  slug: "mambalabs-pagespeed-insights-bulk-audit",
+  name: "Pagespeed Insights Bulk Audit",
+  tagline: "Bulk Lighthouse scores and Core Web Vitals on your own Google API key",
+  description:
+    "Bulk Lighthouse scores and Core Web Vitals on your own Google API key. Runs. Pagespeed Insights Bulk Audit runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-pagespeed-insights-bulk-audit/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Pagespeed Insights Bulk Audit on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-pagespeed-insights-bulk-audit",
+      name: "Pagespeed Insights Bulk Audit",
+      description: "Pagespeed Insights Bulk Audit over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-pagespeed-insights-bulk-audit/main/logo.png",
+      server: {
+        name: "mambalabs-pagespeed-insights-bulk-audit",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-pagespeed-insights-bulk-audit@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-pagespeed-insights-bulk-audit",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-pagespeed-insights-bulk-audit",
+};
+
+const MAMBALABS_PARTNER_MEMBER_DIRECTORY_EXTRACTOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-partner-member-directory-extractor",
+  slug: "mambalabs-partner-member-directory-extractor",
+  name: "Partner Member Directory Extractor",
+  tagline: "Turn a vendor partner directory (PartnerPage",
+  description:
+    "Turn a vendor partner directory (PartnerPage, Shopify Partner Directory) or a trade body member list into one company row per listing with website, domain, tier, tags, and location. Runs. Cla. Partner Member Directory Extractor runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-partner-member-directory-extractor/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Partner Member Directory Extractor on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-partner-member-directory-extractor",
+      name: "Partner Member Directory Extractor",
+      description: "Partner Member Directory Extractor over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-partner-member-directory-extractor/main/logo.png",
+      server: {
+        name: "mambalabs-partner-member-directory-extractor",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-partner-member-directory-extractor@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-partner-member-directory-extractor",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-partner-member-directory-extractor",
+};
+
+const MAMBALABS_PEOPLE_FINDER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-people-finder",
+  slug: "mambalabs-people-finder",
+  name: "People Finder & Email Verifier",
+  tagline: "Finds people at a company by role, seniority and department",
+  description:
+    "Finds people at a company by role, seniority and department, and returns structured contact records with optional verified business email. People Finder & Email Verifier runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-people-finder/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try People Finder & Email Verifier on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-people-finder",
+      name: "People Finder & Email Verifier",
+      description: "People Finder & Email Verifier over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-people-finder/main/logo.png",
+      server: {
+        name: "mambalabs-people-finder",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-people-finder@1.2.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-people-finder",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-people-finder",
+};
+
+const MAMBALABS_PERPLEXITY_ANSWER_READER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-perplexity-answer-reader",
+  slug: "mambalabs-perplexity-answer-reader",
+  name: "Perplexity Answer Reader",
+  tagline: "Ask Perplexity on your own API key and get answers with cited sources",
+  description:
+    "Ask Perplexity on your own API key and get answers with cited sources. Runs. Perplexity Answer Reader runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-perplexity-answer-reader/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Perplexity Answer Reader on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-perplexity-answer-reader",
+      name: "Perplexity Answer Reader",
+      description: "Perplexity Answer Reader over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-perplexity-answer-reader/main/logo.png",
+      server: {
+        name: "mambalabs-perplexity-answer-reader",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-perplexity-answer-reader@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-perplexity-answer-reader",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-perplexity-answer-reader",
+};
+
+const MAMBALABS_PERSON_LINKEDIN_URL_RESOLVER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-person-linkedin-url-resolver",
+  slug: "mambalabs-person-linkedin-url-resolver",
+  name: "Person Linkedin URL Resolver",
+  tagline: "Find a person's LinkedIn profile URL from their name and company",
+  description:
+    "Find a person's LinkedIn profile URL from their name and company, with a match confidence and a current or former employer flag, read from Google result pages. Never opens LinkedIn. Runs. Clay-ready ou. Person Linkedin URL Resolver runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-person-linkedin-url-resolver/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Person Linkedin URL Resolver on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-person-linkedin-url-resolver",
+      name: "Person Linkedin URL Resolver",
+      description: "Person Linkedin URL Resolver over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-person-linkedin-url-resolver/main/logo.png",
+      server: {
+        name: "mambalabs-person-linkedin-url-resolver",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-person-linkedin-url-resolver@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-person-linkedin-url-resolver",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-person-linkedin-url-resolver",
+};
+
+const MAMBALABS_PERSON_SOCIAL_FOOTPRINT_MAPPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-person-social-footprint-mapper",
+  slug: "mambalabs-person-social-footprint-mapper",
+  name: "Person Social Footprint Mapper",
+  tagline: "Find a person's public GitHub, Bluesky, personal site, Substack",
+  description:
+    "Find a person's public GitHub, Bluesky, personal site, Substack, and X profiles from their name and company domain, with a match confidence per platform. No emails or phones. Runs. Person Social Footprint Mapper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-person-social-footprint-mapper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Person Social Footprint Mapper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-person-social-footprint-mapper",
+      name: "Person Social Footprint Mapper",
+      description: "Person Social Footprint Mapper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-person-social-footprint-mapper/main/logo.png",
+      server: {
+        name: "mambalabs-person-social-footprint-mapper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-person-social-footprint-mapper@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-person-social-footprint-mapper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-person-social-footprint-mapper",
+};
+
+const MAMBALABS_PERSONAL_EMAIL_TO_COMPANY_RESOLVER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-personal-email-to-company-resolver",
+  slug: "mambalabs-personal-email-to-company-resolver",
+  name: "Personal Email to Company Resolver",
+  tagline: "Find the likely employer behind a Gmail, Outlook, or other free mail signup",
+  description:
+    "Find the likely employer behind a Gmail, Outlook, or other free mail signup, with a confidence and the public evidence, from Gravatar, signed GitHub commits, and LinkedIn results. Runs. Clay-read. Personal Email to Company Resolver runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-personal-email-to-company-resolver/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Personal Email to Company Resolver on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-personal-email-to-company-resolver",
+      name: "Personal Email to Company Resolver",
+      description: "Personal Email to Company Resolver over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-personal-email-to-company-resolver/main/logo.png",
+      server: {
+        name: "mambalabs-personal-email-to-company-resolver",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-personal-email-to-company-resolver@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-personal-email-to-company-resolver",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-personal-email-to-company-resolver",
+};
+
+const MAMBALABS_PINTEREST_BRAND_PRESENCE_MAPPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-pinterest-brand-presence-mapper",
+  slug: "mambalabs-pinterest-brand-presence-mapper",
+  name: "Pinterest Brand Presence Mapper",
+  tagline: "Resolve a company domain to its Pinterest business account with exact follower, pin and board counts",
+  description:
+    "Resolve a company domain to its Pinterest business account with exact follower, pin and board counts. Pinterest Brand Presence Mapper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-pinterest-brand-presence-mapper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Pinterest Brand Presence Mapper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-pinterest-brand-presence-mapper",
+      name: "Pinterest Brand Presence Mapper",
+      description: "Pinterest Brand Presence Mapper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-pinterest-brand-presence-mapper/main/logo.png",
+      server: {
+        name: "mambalabs-pinterest-brand-presence-mapper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-pinterest-brand-presence-mapper@1.2.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-pinterest-brand-presence-mapper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-pinterest-brand-presence-mapper",
+};
+
+const MAMBALABS_PODCAST_GUEST_HOST_FINDER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-podcast-guest-host-finder",
+  slug: "mambalabs-podcast-guest-host-finder",
+  name: "Podcast Guest Host Finder",
+  tagline: "Find podcasts on a topic with the host, the owner email from the public RSS feed, cadence",
+  description:
+    "Find podcasts on a topic with the host, the owner email from the public RSS feed, cadence, recent guests, and the contact and be a guest pages. Runs. Podcast Guest Host Finder runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-podcast-guest-host-finder/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Podcast Guest Host Finder on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-podcast-guest-host-finder",
+      name: "Podcast Guest Host Finder",
+      description: "Podcast Guest Host Finder over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-podcast-guest-host-finder/main/logo.png",
+      server: {
+        name: "mambalabs-podcast-guest-host-finder",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-podcast-guest-host-finder@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-podcast-guest-host-finder",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-podcast-guest-host-finder",
+};
+
+const MAMBALABS_PODCAST_RATINGS_CHART_RANKS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-podcast-ratings-chart-ranks",
+  slug: "mambalabs-podcast-ratings-chart-ranks",
+  name: "Podcast Ratings Chart Ranks",
+  tagline: "Apple Podcasts ratings, rating counts, episode cadence, and chart ranks per show",
+  description:
+    "Apple Podcasts ratings, rating counts, episode cadence, and chart ranks per show. Podcast Ratings Chart Ranks runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-podcast-ratings-chart-ranks/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Podcast Ratings Chart Ranks on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-podcast-ratings-chart-ranks",
+      name: "Podcast Ratings Chart Ranks",
+      description: "Podcast Ratings Chart Ranks over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-podcast-ratings-chart-ranks/main/logo.png",
+      server: {
+        name: "mambalabs-podcast-ratings-chart-ranks",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-podcast-ratings-chart-ranks@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-podcast-ratings-chart-ranks",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-podcast-ratings-chart-ranks",
+};
+
+const MAMBALABS_PRIVATE_COMPANY_FUNDING_HISTORY: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-private-company-funding-history",
+  slug: "mambalabs-private-company-funding-history",
+  name: "Private Company Funding History",
+  tagline: "Every SEC Form D and Form C funding round a private US company filed, from EDGAR",
+  description:
+    "Every SEC Form D and Form C funding round a private US company filed, from EDGAR. Runs. Private Company Funding History runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-private-company-funding-history/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Private Company Funding History on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-private-company-funding-history",
+      name: "Private Company Funding History",
+      description: "Private Company Funding History over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-private-company-funding-history/main/logo.png",
+      server: {
+        name: "mambalabs-private-company-funding-history",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-private-company-funding-history@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-private-company-funding-history",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-private-company-funding-history",
+};
+
+const MAMBALABS_PRODUCT_HUNT_LAUNCHES_FEED: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-product-hunt-launches-feed",
+  slug: "mambalabs-product-hunt-launches-feed",
+  name: "Product Hunt Launches Feed",
+  tagline: "Daily Product Hunt launches with maker names, website, company domain, X and LinkedIn, votes",
+  description:
+    "Daily Product Hunt launches with maker names, website, company domain, X and LinkedIn, votes, and topics. Runs. Product Hunt Launches Feed runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-product-hunt-launches-feed/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Product Hunt Launches Feed on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-product-hunt-launches-feed",
+      name: "Product Hunt Launches Feed",
+      description: "Product Hunt Launches Feed over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-product-hunt-launches-feed/main/logo.png",
+      server: {
+        name: "mambalabs-product-hunt-launches-feed",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-product-hunt-launches-feed@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-product-hunt-launches-feed",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-product-hunt-launches-feed",
+};
+
+const MAMBALABS_PROPERTY_OWNER_RECORDS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-property-owner-records",
+  slug: "mambalabs-property-owner-records",
+  name: "Property Owner Records",
+  tagline: "Owners of record, mailing address, and values from public county tax rolls in 6 US states",
+  description:
+    "Owners of record, mailing address, and values from public county tax rolls in 6 US states. Runs. Property Owner Records runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-property-owner-records/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Property Owner Records on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-property-owner-records",
+      name: "Property Owner Records",
+      description: "Property Owner Records over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-property-owner-records/main/logo.png",
+      server: {
+        name: "mambalabs-property-owner-records",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-property-owner-records@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-property-owner-records",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-property-owner-records",
+};
+
+const MAMBALABS_PUBLIC_AWARD_MONITOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-public-award-monitor",
+  slug: "mambalabs-public-award-monitor",
+  name: "Government Contract Award Monitor",
+  tagline: "Pick a public award register and a time window, get back the companies that won public work in it",
+  description:
+    "Pick a public award register and a time window, get back the companies that won public work in it. Government Contract Award Monitor runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-public-award-monitor/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Government Contract Award Monitor on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-public-award-monitor",
+      name: "Government Contract Award Monitor",
+      description: "Government Contract Award Monitor over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-public-award-monitor/main/logo.png",
+      server: {
+        name: "mambalabs-public-award-monitor",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-public-award-monitor@1.2.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-public-award-monitor",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-public-award-monitor",
+};
+
+const MAMBALABS_PUBLIC_COMPANY_REPORTING_WINDOW_FINDER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-public-company-reporting-window-finder",
+  slug: "mambalabs-public-company-reporting-window-finder",
+  name: "Reporting Window Finder",
+  tagline: "A domain, ticker, ISIN, LEI or CIK in, and out comes fiscal year end, reporting cadence",
+  description:
+    "A domain, ticker, ISIN, LEI or CIK in, and out comes fiscal year end, reporting cadence, the next reporting date, days to event and the open and close of an outreach window. Five tools,. Reporting Window Finder runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-public-company-reporting-window-finder/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Reporting Window Finder on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-public-company-reporting-window-finder",
+      name: "Reporting Window Finder",
+      description: "Reporting Window Finder over a local MCP server, with your Apify API token.",
+      iconUrl:
+        "https://raw.githubusercontent.com/mambalabsdev/mcp-public-company-reporting-window-finder/main/logo.png",
+      server: {
+        name: "mambalabs-public-company-reporting-window-finder",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-public-company-reporting-window-finder@1.1.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-public-company-reporting-window-finder",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-public-company-reporting-window-finder",
+};
+
+const MAMBALABS_PUBLIC_FEATURE_BOARD_ROADMAP_MONITOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-public-feature-board-roadmap-monitor",
+  slug: "mambalabs-public-feature-board-roadmap-monitor",
+  name: "Public Feature Board Roadmap Monitor",
+  tagline: "Find a company's public feature board (Canny, Featurebase, Frill, UserVoice",
+  description:
+    "Find a company's public feature board (Canny, Featurebase, Frill, UserVoice, Productboard) and get its top requests with votes and status, plus the integrations customers ask for. Runs. Cla. Public Feature Board Roadmap Monitor runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-public-feature-board-roadmap-monitor/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Public Feature Board Roadmap Monitor on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-public-feature-board-roadmap-monitor",
+      name: "Public Feature Board Roadmap Monitor",
+      description: "Public Feature Board Roadmap Monitor over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-public-feature-board-roadmap-monitor/main/logo.png",
+      server: {
+        name: "mambalabs-public-feature-board-roadmap-monitor",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-public-feature-board-roadmap-monitor@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-public-feature-board-roadmap-monitor",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-public-feature-board-roadmap-monitor",
+};
+
+const MAMBALABS_PUBLICATION_CADENCE_TRACKER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-publication-cadence-tracker",
+  slug: "mambalabs-publication-cadence-tracker",
+  name: "Publication Cadence Tracker",
+  tagline: "Give it a company domain and it returns how much long-form work that company publishes per month",
+  description:
+    "Give it a company domain and it returns how much long-form work that company publishes per month and whether the rate is rising or falling, as flat Clay-ready JSON. Publication Cadence Tracker runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-publication-cadence-tracker/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Publication Cadence Tracker on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-publication-cadence-tracker",
+      name: "Publication Cadence Tracker",
+      description: "Publication Cadence Tracker over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-publication-cadence-tracker/main/logo.png",
+      server: {
+        name: "mambalabs-publication-cadence-tracker",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-publication-cadence-tracker@1.3.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-publication-cadence-tracker",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-publication-cadence-tracker",
+};
+
+const MAMBALABS_RECENT_FUNDING_ROUNDS_FEED: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-recent-funding-rounds-feed",
+  slug: "mambalabs-recent-funding-rounds-feed",
+  name: "Recent Funding Rounds Feed",
+  tagline: "Find US companies that just raised private funding, from SEC Form D filings",
+  description:
+    "Find US companies that just raised private funding, from SEC Form D filings: company, domain, amount raised and offered, securities, investors count, executives and directors, address, and phone, filtered by date. Recent Funding Rounds Feed runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-recent-funding-rounds-feed/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Recent Funding Rounds Feed on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-recent-funding-rounds-feed",
+      name: "Recent Funding Rounds Feed",
+      description: "Recent Funding Rounds Feed over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-recent-funding-rounds-feed/main/logo.png",
+      server: {
+        name: "mambalabs-recent-funding-rounds-feed",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-recent-funding-rounds-feed@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-recent-funding-rounds-feed",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-recent-funding-rounds-feed",
+};
+
+const MAMBALABS_REDDIT_BRAND_PRESENCE_MAPPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-reddit-brand-presence-mapper",
+  slug: "mambalabs-reddit-brand-presence-mapper",
+  name: "Reddit Brand Presence Mapper",
+  tagline: "Resolve a company domain to its subreddit and sample public mentions of the brand",
+  description:
+    "Resolve a company domain to its subreddit and sample public mentions of the brand. Reddit Brand Presence Mapper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-reddit-brand-presence-mapper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Reddit Brand Presence Mapper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-reddit-brand-presence-mapper",
+      name: "Reddit Brand Presence Mapper",
+      description: "Reddit Brand Presence Mapper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-reddit-brand-presence-mapper/main/logo.png",
+      server: {
+        name: "mambalabs-reddit-brand-presence-mapper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-reddit-brand-presence-mapper@1.3.0"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-reddit-brand-presence-mapper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-reddit-brand-presence-mapper",
+};
+
+const MAMBALABS_REDDIT_SEARCH_THREAD_SCRAPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-reddit-search-thread-scraper",
+  slug: "mambalabs-reddit-search-thread-scraper",
+  name: "Reddit Search Thread Scraper",
+  tagline: "Reddit posts and comments by keyword, subreddit, or thread URL",
+  description:
+    "Reddit posts and comments by keyword, subreddit, or thread URL. Arctic Shift archive plus your own Serper or Brave key for search across all of Reddit. No Reddit login. Runs. Reddit Search Thread Scraper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-reddit-search-thread-scraper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Reddit Search Thread Scraper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-reddit-search-thread-scraper",
+      name: "Reddit Search Thread Scraper",
+      description: "Reddit Search Thread Scraper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-reddit-search-thread-scraper/main/logo.png",
+      server: {
+        name: "mambalabs-reddit-search-thread-scraper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-reddit-search-thread-scraper@1.1.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-reddit-search-thread-scraper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-reddit-search-thread-scraper",
+};
+
+const MAMBALABS_REMOTE_JOB_BOARDS_FEED: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-remote-job-boards-feed",
+  slug: "mambalabs-remote-job-boards-feed",
+  name: "Remote Job Boards Feed",
+  tagline: "Remote jobs from Remote OK, Himalayas, and We Work Remotely",
+  description:
+    "remote jobs from Remote OK, Himalayas, and We Work Remotely. Remote Job Boards Feed runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-remote-job-boards-feed/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Remote Job Boards Feed on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-remote-job-boards-feed",
+      name: "Remote Job Boards Feed",
+      description: "Remote Job Boards Feed over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-remote-job-boards-feed/main/logo.png",
+      server: {
+        name: "mambalabs-remote-job-boards-feed",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-remote-job-boards-feed@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-remote-job-boards-feed",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-remote-job-boards-feed",
+};
+
+const MAMBALABS_RESEARCH_TOPIC_INSTITUTIONS_AUTHORS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-research-topic-institutions-authors",
+  slug: "mambalabs-research-topic-institutions-authors",
+  name: "Research Topic Institutions Authors",
+  tagline: "Turn a research topic into ranked institutions and authors from OpenAlex, with newest papers",
+  description:
+    "Turn a research topic into ranked institutions and authors from OpenAlex, with newest papers. Runs. Research Topic Institutions Authors runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-research-topic-institutions-authors/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Research Topic Institutions Authors on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-research-topic-institutions-authors",
+      name: "Research Topic Institutions Authors",
+      description: "Research Topic Institutions Authors over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-research-topic-institutions-authors/main/logo.png",
+      server: {
+        name: "mambalabs-research-topic-institutions-authors",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-research-topic-institutions-authors@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-research-topic-institutions-authors",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-research-topic-institutions-authors",
+};
+
+const MAMBALABS_REVIEW_PLATFORM_REPUTATION_ENRICHER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-review-platform-reputation-enricher",
+  slug: "mambalabs-review-platform-reputation-enricher",
+  name: "Review Platform Reputation Enricher",
+  tagline: "Resolve a company domain to its Trustpilot rating, review count and claimed status",
+  description:
+    "Resolve a company domain to its Trustpilot rating, review count and claimed status. Review Platform Reputation Enricher runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-review-platform-reputation-enricher/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Review Platform Reputation Enricher on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-review-platform-reputation-enricher",
+      name: "Review Platform Reputation Enricher",
+      description: "Review Platform Reputation Enricher over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-review-platform-reputation-enricher/main/logo.png",
+      server: {
+        name: "mambalabs-review-platform-reputation-enricher",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-review-platform-reputation-enricher@1.2.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-review-platform-reputation-enricher",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-review-platform-reputation-enricher",
+};
+
+const MAMBALABS_SANCTIONS_LIST_SCREENING: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-sanctions-list-screening",
+  slug: "mambalabs-sanctions-list-screening",
+  name: "Sanctions List Screening",
+  tagline: "Names against OFAC, UN, EU, and UK sanctions lists",
+  description:
+    "names against OFAC, UN, EU, and UK sanctions lists. Sanctions List Screening runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-sanctions-list-screening/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Sanctions List Screening on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-sanctions-list-screening",
+      name: "Sanctions List Screening",
+      description: "Sanctions List Screening over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-sanctions-list-screening/main/logo.png",
+      server: {
+        name: "mambalabs-sanctions-list-screening",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-sanctions-list-screening@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-sanctions-list-screening",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-sanctions-list-screening",
+};
+
+const MAMBALABS_SEC_EDGAR_FILINGS_SEARCH: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-sec-edgar-filings-search",
+  slug: "mambalabs-sec-edgar-filings-search",
+  name: "Sec Edgar Filings Search",
+  tagline: "SEC filings by company, form, date, and full text",
+  description:
+    "SEC filings by company, form, date, and full text. Sec Edgar Filings Search runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-sec-edgar-filings-search/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Sec Edgar Filings Search on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-sec-edgar-filings-search",
+      name: "Sec Edgar Filings Search",
+      description: "Sec Edgar Filings Search over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-sec-edgar-filings-search/main/logo.png",
+      server: {
+        name: "mambalabs-sec-edgar-filings-search",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-sec-edgar-filings-search@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-sec-edgar-filings-search",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-sec-edgar-filings-search",
+};
+
+const MAMBALABS_SEC_FORM4_INSIDER_TRADES: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-sec-form4-insider-trades",
+  slug: "mambalabs-sec-form4-insider-trades",
+  name: "Sec Form4 Insider Trades",
+  tagline: "Insider buys, sells, and option trades from EDGAR",
+  description:
+    "insider buys, sells, and option trades from EDGAR. Sec Form4 Insider Trades runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-sec-form4-insider-trades/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Sec Form4 Insider Trades on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-sec-form4-insider-trades",
+      name: "Sec Form4 Insider Trades",
+      description: "Sec Form4 Insider Trades over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-sec-form4-insider-trades/main/logo.png",
+      server: {
+        name: "mambalabs-sec-form4-insider-trades",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-sec-form4-insider-trades@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-sec-form4-insider-trades",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-sec-form4-insider-trades",
+};
+
+const MAMBALABS_SEMRUSH_DOMAIN_METRICS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-semrush-domain-metrics",
+  slug: "mambalabs-semrush-domain-metrics",
+  name: "Semrush Domain Metrics",
+  tagline: "Public traffic and authority metrics per domain",
+  description:
+    "public traffic and authority metrics per domain. Semrush Domain Metrics runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-semrush-domain-metrics/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Semrush Domain Metrics on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-semrush-domain-metrics",
+      name: "Semrush Domain Metrics",
+      description: "Semrush Domain Metrics over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-semrush-domain-metrics/main/logo.png",
+      server: {
+        name: "mambalabs-semrush-domain-metrics",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-semrush-domain-metrics@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-semrush-domain-metrics",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-semrush-domain-metrics",
+};
+
+const MAMBALABS_SEQUENCER_EVENT_POLLER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-sequencer-event-poller",
+  slug: "mambalabs-sequencer-event-poller",
+  name: "Sequencer Event Poller",
+  tagline: "Replies, bounces, unsubscribes, meetings, and LinkedIn replies from your own Instantly, Smartlead",
+  description:
+    "Replies, bounces, unsubscribes, meetings, and LinkedIn replies from your own Instantly, Smartlead, HeyReach, and lemlist accounts, one row per event. Read only. Runs. Sequencer Event Poller runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-sequencer-event-poller/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Sequencer Event Poller on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-sequencer-event-poller",
+      name: "Sequencer Event Poller",
+      description: "Sequencer Event Poller over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-sequencer-event-poller/main/logo.png",
+      server: {
+        name: "mambalabs-sequencer-event-poller",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-sequencer-event-poller@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-sequencer-event-poller",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-sequencer-event-poller",
+};
+
+const MAMBALABS_SERVER_CHANGE_HEALTH_MONITOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-server-change-health-monitor",
+  slug: "mambalabs-server-change-health-monitor",
+  name: "Server Change Health Monitor",
+  tagline: "Checks MCP servers for uptime and tool changes, with breaking changes marked",
+  description:
+    "Checks MCP servers for uptime and tool changes, with breaking changes marked. Runs. Server Change Health Monitor runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-server-change-health-monitor/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Server Change Health Monitor on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-server-change-health-monitor",
+      name: "Server Change Health Monitor",
+      description: "Server Change Health Monitor over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-server-change-health-monitor/main/logo.png",
+      server: {
+        name: "mambalabs-server-change-health-monitor",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-server-change-health-monitor@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-server-change-health-monitor",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-server-change-health-monitor",
+};
+
+const MAMBALABS_SHOPIFY_APP_STORE_CHROME_WEB_STORE_LISTINGS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-shopify-app-store-chrome-web-store-listings",
+  slug: "mambalabs-shopify-app-store-chrome-web-store-listings",
+  name: "Shopify App Store Chrome Web Store Listings",
+  tagline: "Shopify apps and Chrome extensions by category, keyword, or URL, with rating, reviews",
+  description:
+    "Shopify apps and Chrome extensions by category, keyword, or URL, with rating, reviews, pricing or users, and the developer's website, domain, address, and email. Runs. Clay-ready out. Shopify App Store Chrome Web Store Listings runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl:
+    "https://raw.githubusercontent.com/mambalabsdev/mcp-shopify-app-store-chrome-web-store-listings/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Shopify App Store Chrome Web Store Listings on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-shopify-app-store-chrome-web-store-listings",
+      name: "Shopify App Store Chrome Web Store Listings",
+      description: "Shopify App Store Chrome Web Store Listings over a local MCP server, with your Apify API token.",
+      iconUrl:
+        "https://raw.githubusercontent.com/mambalabsdev/mcp-shopify-app-store-chrome-web-store-listings/main/logo.png",
+      server: {
+        name: "mambalabs-shopify-app-store-chrome-web-store-listings",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-shopify-app-store-chrome-web-store-listings@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-shopify-app-store-chrome-web-store-listings",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-shopify-app-store-chrome-web-store-listings",
+};
+
+const MAMBALABS_SITE_CRAWLER_LINKS_TABLES: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-site-crawler-links-tables",
+  slug: "mambalabs-site-crawler-links-tables",
+  name: "Site Crawler Links Tables",
+  tagline: "Crawl a site and get links, download links, HTML tables as rows, and lists",
+  description:
+    "Crawl a site and get links, download links, HTML tables as rows, and lists. No code, no AI. Runs. Site Crawler Links Tables runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-site-crawler-links-tables/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Site Crawler Links Tables on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-site-crawler-links-tables",
+      name: "Site Crawler Links Tables",
+      description: "Site Crawler Links Tables over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-site-crawler-links-tables/main/logo.png",
+      server: {
+        name: "mambalabs-site-crawler-links-tables",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-site-crawler-links-tables@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-site-crawler-links-tables",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-site-crawler-links-tables",
+};
+
+const MAMBALABS_SPAIN_COMPANY_DIRECTORY: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-spain-company-directory",
+  slug: "mambalabs-spain-company-directory",
+  name: "Spain Company Directory",
+  tagline: "Spanish company data by name, CIF, sector, and status",
+  description:
+    "Spanish company data by name, CIF, sector, and status. Spain Company Directory runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-spain-company-directory/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Spain Company Directory on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-spain-company-directory",
+      name: "Spain Company Directory",
+      description: "Spain Company Directory over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-spain-company-directory/main/logo.png",
+      server: {
+        name: "mambalabs-spain-company-directory",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-spain-company-directory@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-spain-company-directory",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-spain-company-directory",
+};
+
+const MAMBALABS_SPORTS_SCORES_FIXTURES: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-sports-scores-fixtures",
+  slug: "mambalabs-sports-scores-fixtures",
+  name: "Sports Scores and Fixtures",
+  tagline: "Scores, live status, and fixtures by date for NBA, NFL, NHL, MLB, soccer, and UFC",
+  description:
+    "Scores, live status, and fixtures by date for NBA, NFL, NHL, MLB, soccer, and UFC. Runs. Sports Scores and Fixtures runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-sports-scores-fixtures/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Sports Scores and Fixtures on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-sports-scores-fixtures",
+      name: "Sports Scores and Fixtures",
+      description: "Sports Scores and Fixtures over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-sports-scores-fixtures/main/logo.png",
+      server: {
+        name: "mambalabs-sports-scores-fixtures",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-sports-scores-fixtures@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-sports-scores-fixtures",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-sports-scores-fixtures",
+};
+
+const MAMBALABS_STEPSTONE_JOBS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-stepstone-jobs",
+  slug: "mambalabs-stepstone-jobs",
+  name: "Stepstone Jobs",
+  tagline: "Job listings from StepStone in Germany, Austria, Belgium, and the Netherlands",
+  description:
+    "job listings from StepStone in Germany, Austria, Belgium, and the Netherlands. Stepstone Jobs runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-stepstone-jobs/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Stepstone Jobs on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-stepstone-jobs",
+      name: "Stepstone Jobs",
+      description: "Stepstone Jobs over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-stepstone-jobs/main/logo.png",
+      server: {
+        name: "mambalabs-stepstone-jobs",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-stepstone-jobs@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-stepstone-jobs",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-stepstone-jobs",
+};
+
+const MAMBALABS_STREAMING_SUBSCRIPTION_PRICES_BY_COUNTRY: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-streaming-subscription-prices-by-country",
+  slug: "mambalabs-streaming-subscription-prices-by-country",
+  name: "Streaming Subscription Prices By Country",
+  tagline: "Spotify and Netflix plan prices per country",
+  description:
+    "Spotify and Netflix plan prices per country. Streaming Subscription Prices By Country runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-streaming-subscription-prices-by-country/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Streaming Subscription Prices By Country on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-streaming-subscription-prices-by-country",
+      name: "Streaming Subscription Prices By Country",
+      description: "Streaming Subscription Prices By Country over a local MCP server, with your Apify API token.",
+      iconUrl:
+        "https://raw.githubusercontent.com/mambalabsdev/mcp-streaming-subscription-prices-by-country/main/logo.png",
+      server: {
+        name: "mambalabs-streaming-subscription-prices-by-country",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-streaming-subscription-prices-by-country@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-streaming-subscription-prices-by-country",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-streaming-subscription-prices-by-country",
+};
+
+const MAMBALABS_SUBSTACK_SCRAPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-substack-scraper",
+  slug: "mambalabs-substack-scraper",
+  name: "Substack Scraper",
+  tagline: "Read Substack publications and posts, or search Substack by keyword",
+  description:
+    "Read Substack publications and posts, or search Substack by keyword: subscriber counts, paid plan prices, and every post with date, paid flag, likes, comments, and restacks. Runs. Substack Scraper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-substack-scraper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Substack Scraper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-substack-scraper",
+      name: "Substack Scraper",
+      description: "Substack Scraper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-substack-scraper/main/logo.png",
+      server: {
+        name: "mambalabs-substack-scraper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-substack-scraper@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-substack-scraper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-substack-scraper",
+};
+
+const MAMBALABS_TALENT_AGENCY_LOOKUP: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-talent-agency-lookup",
+  slug: "mambalabs-talent-agency-lookup",
+  name: "Influencer Talent Agency Lookup",
+  tagline: "Creator handles in, the talent agency behind each one out, or an agency in, its public roster out",
+  description:
+    "Creator handles in, the talent agency behind each one out, or an agency in, its public roster out. Influencer Talent Agency Lookup runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-talent-agency-lookup/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Influencer Talent Agency Lookup on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-talent-agency-lookup",
+      name: "Influencer Talent Agency Lookup",
+      description: "Influencer Talent Agency Lookup over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-talent-agency-lookup/main/logo.png",
+      server: {
+        name: "mambalabs-talent-agency-lookup",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-talent-agency-lookup@1.2.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-talent-agency-lookup",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-talent-agency-lookup",
+};
+
+const MAMBALABS_TATOEBA_SENTENCES: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-tatoeba-sentences",
+  slug: "mambalabs-tatoeba-sentences",
+  name: "Tatoeba Sentences",
+  tagline: "Example sentences by language and keyword with translations, audio links, and license",
+  description:
+    "Example sentences by language and keyword with translations, audio links, and license. Runs. Tatoeba Sentences runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-tatoeba-sentences/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Tatoeba Sentences on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-tatoeba-sentences",
+      name: "Tatoeba Sentences",
+      description: "Tatoeba Sentences over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-tatoeba-sentences/main/logo.png",
+      server: {
+        name: "mambalabs-tatoeba-sentences",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-tatoeba-sentences@1.0.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-tatoeba-sentences",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-tatoeba-sentences",
+};
+
+const MAMBALABS_TCGPLAYER_CARD_PRICES: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-tcgplayer-card-prices",
+  slug: "mambalabs-tcgplayer-card-prices",
+  name: "Tcgplayer Card Prices",
+  tagline: "Market prices for Pokemon, Magic, Yu-Gi-Oh!, and more",
+  description:
+    "market prices for Pokemon, Magic, Yu-Gi-Oh!, and more. Tcgplayer Card Prices runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-tcgplayer-card-prices/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Tcgplayer Card Prices on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-tcgplayer-card-prices",
+      name: "Tcgplayer Card Prices",
+      description: "Tcgplayer Card Prices over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-tcgplayer-card-prices/main/logo.png",
+      server: {
+        name: "mambalabs-tcgplayer-card-prices",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-tcgplayer-card-prices@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-tcgplayer-card-prices",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-tcgplayer-card-prices",
+};
+
+const MAMBALABS_TEAM_PAGE_PEOPLE_EXTRACTOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-team-page-people-extractor",
+  slug: "mambalabs-team-page-people-extractor",
+  name: "Team Page People Extractor",
+  tagline: "Returns the people a company publishes on its own team, leadership or about page, with names",
+  description:
+    "Returns the people a company publishes on its own team, leadership or about page, with names, titles and the source page. Team Page People Extractor runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-team-page-people-extractor/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Team Page People Extractor on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-team-page-people-extractor",
+      name: "Team Page People Extractor",
+      description: "Team Page People Extractor over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-team-page-people-extractor/main/logo.png",
+      server: {
+        name: "mambalabs-team-page-people-extractor",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-team-page-people-extractor@1.2.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-team-page-people-extractor",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-team-page-people-extractor",
+};
+
+const MAMBALABS_TELEGRAM_CHANNEL_MESSAGES: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-telegram-channel-messages",
+  slug: "mambalabs-telegram-channel-messages",
+  name: "Telegram Channel Messages",
+  tagline: "Posts from public Telegram channels with views and reactions",
+  description:
+    "posts from public Telegram channels with views and reactions. Telegram Channel Messages runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-telegram-channel-messages/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Telegram Channel Messages on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-telegram-channel-messages",
+      name: "Telegram Channel Messages",
+      description: "Telegram Channel Messages over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-telegram-channel-messages/main/logo.png",
+      server: {
+        name: "mambalabs-telegram-channel-messages",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-telegram-channel-messages@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-telegram-channel-messages",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-telegram-channel-messages",
+};
+
+const MAMBALABS_TENNIS_MATCH_DATA: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-tennis-match-data",
+  slug: "mambalabs-tennis-match-data",
+  name: "Tennis Match Data",
+  tagline: "ATP and WTA results, schedules, and rankings by date as flat rows",
+  description:
+    "ATP and WTA results, schedules, and rankings by date as flat rows. Runs. Tennis Match Data runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-tennis-match-data/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Tennis Match Data on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-tennis-match-data",
+      name: "Tennis Match Data",
+      description: "Tennis Match Data over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-tennis-match-data/main/logo.png",
+      server: {
+        name: "mambalabs-tennis-match-data",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-tennis-match-data@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-tennis-match-data",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-tennis-match-data",
+};
+
+const MAMBALABS_THREADS_KEYWORD_SEARCH: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-threads-keyword-search",
+  slug: "mambalabs-threads-keyword-search",
+  name: "Threads Keyword Search",
+  tagline: "Threads posts that contain your keywords, with author, date, likes, replies, and link",
+  description:
+    "Threads posts that contain your keywords, with author, date, likes, replies, and link, deduped across keywords. No login or key. Runs. Threads Keyword Search runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-threads-keyword-search/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Threads Keyword Search on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-threads-keyword-search",
+      name: "Threads Keyword Search",
+      description: "Threads Keyword Search over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-threads-keyword-search/main/logo.png",
+      server: {
+        name: "mambalabs-threads-keyword-search",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-threads-keyword-search@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-threads-keyword-search",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-threads-keyword-search",
+};
+
+const MAMBALABS_THREADS_PROFILE_POSTS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-threads-profile-posts",
+  slug: "mambalabs-threads-profile-posts",
+  name: "Threads Profile and Posts",
+  tagline: "Public Threads profiles with follower counts and their newest posts",
+  description:
+    "public Threads profiles with follower counts and their newest posts. Threads Profile and Posts runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-threads-profile-posts/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Threads Profile and Posts on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-threads-profile-posts",
+      name: "Threads Profile and Posts",
+      description: "Threads Profile and Posts over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-threads-profile-posts/main/logo.png",
+      server: {
+        name: "mambalabs-threads-profile-posts",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-threads-profile-posts@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-threads-profile-posts",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-threads-profile-posts",
+};
+
+const MAMBALABS_TICKETMASTER_EVENT_PRICES: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-ticketmaster-event-prices",
+  slug: "mambalabs-ticketmaster-event-prices",
+  name: "Ticketmaster Event Prices",
+  tagline: "Ticketmaster events with price ranges on your own Discovery API key",
+  description:
+    "Ticketmaster events with price ranges on your own Discovery API key. Runs. Ticketmaster Event Prices runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-ticketmaster-event-prices/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Ticketmaster Event Prices on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-ticketmaster-event-prices",
+      name: "Ticketmaster Event Prices",
+      description: "Ticketmaster Event Prices over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-ticketmaster-event-prices/main/logo.png",
+      server: {
+        name: "mambalabs-ticketmaster-event-prices",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-ticketmaster-event-prices@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-ticketmaster-event-prices",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-ticketmaster-event-prices",
+};
+
+const MAMBALABS_TIKTOK_BRAND_PRESENCE_MAPPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-tiktok-brand-presence-mapper",
+  slug: "mambalabs-tiktok-brand-presence-mapper",
+  name: "Tiktok Brand Presence Mapper",
+  tagline: "Resolve a TikTok handle or a company domain to the brand account with follower",
+  description:
+    "Resolve a TikTok handle or a company domain to the brand account with follower, like and video counts. Tiktok Brand Presence Mapper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-tiktok-brand-presence-mapper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Tiktok Brand Presence Mapper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-tiktok-brand-presence-mapper",
+      name: "Tiktok Brand Presence Mapper",
+      description: "Tiktok Brand Presence Mapper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-tiktok-brand-presence-mapper/main/logo.png",
+      server: {
+        name: "mambalabs-tiktok-brand-presence-mapper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-tiktok-brand-presence-mapper@1.2.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-tiktok-brand-presence-mapper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-tiktok-brand-presence-mapper",
+};
+
+const MAMBALABS_TIKTOK_SHOP_PRODUCTS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-tiktok-shop-products",
+  slug: "mambalabs-tiktok-shop-products",
+  name: "Tiktok Shop Products",
+  tagline: "TikTok Shop US products by keyword or category with price and units sold",
+  description:
+    "TikTok Shop US products by keyword or category with price and units sold. Tiktok Shop Products runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-tiktok-shop-products/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Tiktok Shop Products on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-tiktok-shop-products",
+      name: "Tiktok Shop Products",
+      description: "Tiktok Shop Products over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-tiktok-shop-products/main/logo.png",
+      server: {
+        name: "mambalabs-tiktok-shop-products",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-tiktok-shop-products@1.0.1"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-tiktok-shop-products",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-tiktok-shop-products",
+};
+
+const MAMBALABS_TIKTOK_VIDEO_STATS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-tiktok-video-stats",
+  slug: "mambalabs-tiktok-video-stats",
+  name: "Tiktok Video Stats",
+  tagline: "Plays, likes, comments, shares, and saves for TikTok posts by URL",
+  description:
+    "Plays, likes, comments, shares, and saves for TikTok posts by URL. Runs. Tiktok Video Stats runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-tiktok-video-stats/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Tiktok Video Stats on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-tiktok-video-stats",
+      name: "Tiktok Video Stats",
+      description: "Tiktok Video Stats over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-tiktok-video-stats/main/logo.png",
+      server: {
+        name: "mambalabs-tiktok-video-stats",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-tiktok-video-stats@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-tiktok-video-stats",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-tiktok-video-stats",
+};
+
+const MAMBALABS_UK_COMPANIES_HOUSE_LOOKUP: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-uk-companies-house-lookup",
+  slug: "mambalabs-uk-companies-house-lookup",
+  name: "Uk Companies House Lookup",
+  tagline: "UK company, officer, and filing data from the public register",
+  description:
+    "UK company, officer, and filing data from the public register. Uk Companies House Lookup runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-uk-companies-house-lookup/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Uk Companies House Lookup on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-uk-companies-house-lookup",
+      name: "Uk Companies House Lookup",
+      description: "Uk Companies House Lookup over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-uk-companies-house-lookup/main/logo.png",
+      server: {
+        name: "mambalabs-uk-companies-house-lookup",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-uk-companies-house-lookup@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-uk-companies-house-lookup",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-uk-companies-house-lookup",
+};
+
+const MAMBALABS_US_BUILDING_PERMITS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-us-building-permits",
+  slug: "mambalabs-us-building-permits",
+  name: "Us Building Permits",
+  tagline: "City permits with contractor, value, and address",
+  description:
+    "city permits with contractor, value, and address. Us Building Permits runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-us-building-permits/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Us Building Permits on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-us-building-permits",
+      name: "Us Building Permits",
+      description: "Us Building Permits over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-us-building-permits/main/logo.png",
+      server: {
+        name: "mambalabs-us-building-permits",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-us-building-permits@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-us-building-permits",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-us-building-permits",
+};
+
+const MAMBALABS_US_IMPORT_RECORDS_BUYER_FINDER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-us-import-records-buyer-finder",
+  slug: "mambalabs-us-import-records-buyer-finder",
+  name: "Us Import Records Buyer Finder",
+  tagline: "US importers and suppliers from customs bill of lading records",
+  description:
+    "US importers and suppliers from customs bill of lading records. Runs. Us Import Records Buyer Finder runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-us-import-records-buyer-finder/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Us Import Records Buyer Finder on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-us-import-records-buyer-finder",
+      name: "Us Import Records Buyer Finder",
+      description: "Us Import Records Buyer Finder over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-us-import-records-buyer-finder/main/logo.png",
+      server: {
+        name: "mambalabs-us-import-records-buyer-finder",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-us-import-records-buyer-finder@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-us-import-records-buyer-finder",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-us-import-records-buyer-finder",
+};
+
+const MAMBALABS_US_WARN_LAYOFF_NOTICES: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-us-warn-layoff-notices",
+  slug: "mambalabs-us-warn-layoff-notices",
+  name: "Us Warn Layoff Notices",
+  tagline: "State WARN layoff and closure notices as rows",
+  description:
+    "state WARN layoff and closure notices as rows. Us Warn Layoff Notices runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-us-warn-layoff-notices/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Us Warn Layoff Notices on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-us-warn-layoff-notices",
+      name: "Us Warn Layoff Notices",
+      description: "Us Warn Layoff Notices over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-us-warn-layoff-notices/main/logo.png",
+      server: {
+        name: "mambalabs-us-warn-layoff-notices",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-us-warn-layoff-notices@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-us-warn-layoff-notices",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-us-warn-layoff-notices",
+};
+
+const MAMBALABS_VC_ACCELERATOR_PORTFOLIO_LIST_BUILDER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-vc-accelerator-portfolio-list-builder",
+  slug: "mambalabs-vc-accelerator-portfolio-list-builder",
+  name: "Vc Accelerator Portfolio List Builder",
+  tagline: "Portfolio companies of Y Combinator, a16z, Sequoia, Accel, and any portfolio page, with domain",
+  description:
+    "Portfolio companies of Y Combinator, a16z, Sequoia, Accel, and any portfolio page, with domain, website, and stage. Runs. Vc Accelerator Portfolio List Builder runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-vc-accelerator-portfolio-list-builder/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Vc Accelerator Portfolio List Builder on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-vc-accelerator-portfolio-list-builder",
+      name: "Vc Accelerator Portfolio List Builder",
+      description: "Vc Accelerator Portfolio List Builder over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-vc-accelerator-portfolio-list-builder/main/logo.png",
+      server: {
+        name: "mambalabs-vc-accelerator-portfolio-list-builder",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-vc-accelerator-portfolio-list-builder@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-vc-accelerator-portfolio-list-builder",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-vc-accelerator-portfolio-list-builder",
+};
+
+const MAMBALABS_WAYBACK_MACHINE_SNAPSHOTS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-wayback-machine-snapshots",
+  slug: "mambalabs-wayback-machine-snapshots",
+  name: "Wayback Machine Snapshots",
+  tagline: "Capture history, changes, and archived page text for any URL or domain",
+  description:
+    "capture history, changes, and archived page text for any URL or domain. Wayback Machine Snapshots runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-wayback-machine-snapshots/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Wayback Machine Snapshots on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-wayback-machine-snapshots",
+      name: "Wayback Machine Snapshots",
+      description: "Wayback Machine Snapshots over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-wayback-machine-snapshots/main/logo.png",
+      server: {
+        name: "mambalabs-wayback-machine-snapshots",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-wayback-machine-snapshots@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-wayback-machine-snapshots",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-wayback-machine-snapshots",
+};
+
+const MAMBALABS_WCAG_ACCESSIBILITY_AUDIT: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-wcag-accessibility-audit",
+  slug: "mambalabs-wcag-accessibility-audit",
+  name: "Wcag Accessibility Audit",
+  tagline: "Audit any website with axe-core in a real browser and get one row per domain",
+  description:
+    "Audit any website with axe-core in a real browser and get one row per domain: WCAG 2.0, 2.1, and 2.2 issues found by automated checks by severity, top failing rules, sample elements, a score, European Accessibility. Wcag Accessibility Audit runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-wcag-accessibility-audit/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Wcag Accessibility Audit on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-wcag-accessibility-audit",
+      name: "Wcag Accessibility Audit",
+      description: "Wcag Accessibility Audit over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-wcag-accessibility-audit/main/logo.png",
+      server: {
+        name: "mambalabs-wcag-accessibility-audit",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-wcag-accessibility-audit@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-wcag-accessibility-audit",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-wcag-accessibility-audit",
+};
+
+const MAMBALABS_WEBSITE_LOGO_FINDER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-website-logo-finder",
+  slug: "mambalabs-website-logo-finder",
+  name: "Website Logo Finder",
+  tagline: "Company logo, favicon, icons, and brand colors from a domain",
+  description:
+    "company logo, favicon, icons, and brand colors from a domain. Website Logo Finder runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-website-logo-finder/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Website Logo Finder on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-website-logo-finder",
+      name: "Website Logo Finder",
+      description: "Website Logo Finder over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-website-logo-finder/main/logo.png",
+      server: {
+        name: "mambalabs-website-logo-finder",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-website-logo-finder@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-website-logo-finder",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-website-logo-finder",
+};
+
+const MAMBALABS_WEBSITE_PHRASE_BUSINESS_MODEL_CLASSIFIER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-website-phrase-business-model-classifier",
+  slug: "mambalabs-website-phrase-business-model-classifier",
+  name: "Website Phrase Business Model Classifier",
+  tagline: "Classify company websites as B2B or B2C, SaaS, online store, agency, manufacturer, wholesaler",
+  description:
+    "Classify company websites as B2B or B2C, SaaS, online store, agency, manufacturer, wholesaler, distributor, or marketplace, and match your own phrases, with quoted evidence from each site. Runs. Website Phrase Business Model Classifier runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-website-phrase-business-model-classifier/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Website Phrase Business Model Classifier on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-website-phrase-business-model-classifier",
+      name: "Website Phrase Business Model Classifier",
+      description: "Website Phrase Business Model Classifier over a local MCP server, with your Apify API token.",
+      iconUrl:
+        "https://raw.githubusercontent.com/mambalabsdev/mcp-website-phrase-business-model-classifier/main/logo.png",
+      server: {
+        name: "mambalabs-website-phrase-business-model-classifier",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-website-phrase-business-model-classifier@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-website-phrase-business-model-classifier",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-website-phrase-business-model-classifier",
+};
+
+const MAMBALABS_WEBSITE_SCREENSHOT_CAPTURE: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-website-screenshot-capture",
+  slug: "mambalabs-website-screenshot-capture",
+  name: "Website Screenshot Capture",
+  tagline: "Screenshot a list of URLs as PNG or JPEG, full page or window, with the final URL, status",
+  description:
+    "Screenshot a list of URLs as PNG or JPEG, full page or window, with the final URL, status, and title per page. Runs. Website Screenshot Capture runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-website-screenshot-capture/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Website Screenshot Capture on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-website-screenshot-capture",
+      name: "Website Screenshot Capture",
+      description: "Website Screenshot Capture over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-website-screenshot-capture/main/logo.png",
+      server: {
+        name: "mambalabs-website-screenshot-capture",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-website-screenshot-capture@1.0.5"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-website-screenshot-capture",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-website-screenshot-capture",
+};
+
+const MAMBALABS_WEBSITE_TRAFFIC_RANK_ESTIMATOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-website-traffic-rank-estimator",
+  slug: "mambalabs-website-traffic-rank-estimator",
+  name: "Website Traffic Rank Estimator",
+  tagline: "Get a research grade Tranco popularity rank and trend for any company domain",
+  description:
+    "Get a research grade Tranco popularity rank and trend for any company domain. Website Traffic Rank Estimator runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-website-traffic-rank-estimator/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Website Traffic Rank Estimator on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-website-traffic-rank-estimator",
+      name: "Website Traffic Rank Estimator",
+      description: "Website Traffic Rank Estimator over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-website-traffic-rank-estimator/main/logo.png",
+      server: {
+        name: "mambalabs-website-traffic-rank-estimator",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-website-traffic-rank-estimator@1.2.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-website-traffic-rank-estimator",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-website-traffic-rank-estimator",
+};
+
+const MAMBALABS_WHOIS_DOMAIN_LOOKUP: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-whois-domain-lookup",
+  slug: "mambalabs-whois-domain-lookup",
+  name: "Whois Domain Lookup",
+  tagline: "Registrar, creation and expiry dates, domain age, status, nameservers",
+  description:
+    "Registrar, creation and expiry dates, domain age, status, nameservers, and DNSSEC per domain from each registry's RDAP or WHOIS server. No key. Runs. Whois Domain Lookup runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-whois-domain-lookup/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Whois Domain Lookup on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-whois-domain-lookup",
+      name: "Whois Domain Lookup",
+      description: "Whois Domain Lookup over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-whois-domain-lookup/main/logo.png",
+      server: {
+        name: "mambalabs-whois-domain-lookup",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-whois-domain-lookup@1.0.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-whois-domain-lookup",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-whois-domain-lookup",
+};
+
+const MAMBALABS_WIKIDATA_COMPANY_FACTS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-wikidata-company-facts",
+  slug: "mambalabs-wikidata-company-facts",
+  name: "Wikidata Company Facts",
+  tagline: "Company facts by name, domain, or Wikidata ID",
+  description:
+    "company facts by name, domain, or Wikidata ID. Wikidata Company Facts runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-wikidata-company-facts/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Wikidata Company Facts on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-wikidata-company-facts",
+      name: "Wikidata Company Facts",
+      description: "Wikidata Company Facts over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-wikidata-company-facts/main/logo.png",
+      server: {
+        name: "mambalabs-wikidata-company-facts",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-wikidata-company-facts@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-wikidata-company-facts",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-wikidata-company-facts",
+};
+
+const MAMBALABS_WORKPLACE_PROGRAM_DETECTOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-workplace-program-detector",
+  slug: "mambalabs-workplace-program-detector",
+  name: "Workplace Program Detector",
+  tagline: "Detects which people programs a company publishes",
+  description:
+    "Detects which people programs a company publishes: employee resource groups, DEI, wellbeing, learning, parental leave and volunteering. Workplace Program Detector runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-workplace-program-detector/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Workplace Program Detector on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-workplace-program-detector",
+      name: "Workplace Program Detector",
+      description: "Workplace Program Detector over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-workplace-program-detector/main/logo.png",
+      server: {
+        name: "mambalabs-workplace-program-detector",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-workplace-program-detector@1.3.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-workplace-program-detector",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-workplace-program-detector",
+};
+
+const MAMBALABS_X_BRAND_PRESENCE_MAPPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-x-brand-presence-mapper",
+  slug: "mambalabs-x-brand-presence-mapper",
+  name: "X Brand Presence Mapper",
+  tagline: "Resolve a company domain to its X handle, profile URL and follower metrics",
+  description:
+    "Resolve a company domain to its X handle, profile URL and follower metrics. X Brand Presence Mapper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "data-analytics",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-x-brand-presence-mapper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try X Brand Presence Mapper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-x-brand-presence-mapper",
+      name: "X Brand Presence Mapper",
+      description: "X Brand Presence Mapper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-x-brand-presence-mapper/main/logo.png",
+      server: {
+        name: "mambalabs-x-brand-presence-mapper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-x-brand-presence-mapper@1.2.2"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-x-brand-presence-mapper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-x-brand-presence-mapper",
+};
+
+const MAMBALABS_XING_JOBS_SCRAPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-xing-jobs-scraper",
+  slug: "mambalabs-xing-jobs-scraper",
+  name: "Xing Jobs Scraper",
+  tagline: "XING job listings by keyword and location",
+  description:
+    "XING job listings by keyword and location. Xing Jobs Scraper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-xing-jobs-scraper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Xing Jobs Scraper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-xing-jobs-scraper",
+      name: "Xing Jobs Scraper",
+      description: "Xing Jobs Scraper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-xing-jobs-scraper/main/logo.png",
+      server: {
+        name: "mambalabs-xing-jobs-scraper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-xing-jobs-scraper@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-xing-jobs-scraper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-xing-jobs-scraper",
+};
+
+const MAMBALABS_YAHOO_FINANCE_QUOTES_FUNDAMENTALS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-yahoo-finance-quotes-fundamentals",
+  slug: "mambalabs-yahoo-finance-quotes-fundamentals",
+  name: "Yahoo Finance Quotes Fundamentals",
+  tagline: "Stock quotes, valuation ratios, financial statements, price history, and dividends per ticker",
+  description:
+    "Stock quotes, valuation ratios, financial statements, price history, and dividends per ticker. No Yahoo login or key. Runs. Yahoo Finance Quotes Fundamentals runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-yahoo-finance-quotes-fundamentals/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Yahoo Finance Quotes Fundamentals on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-yahoo-finance-quotes-fundamentals",
+      name: "Yahoo Finance Quotes Fundamentals",
+      description: "Yahoo Finance Quotes Fundamentals over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-yahoo-finance-quotes-fundamentals/main/logo.png",
+      server: {
+        name: "mambalabs-yahoo-finance-quotes-fundamentals",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-yahoo-finance-quotes-fundamentals@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-yahoo-finance-quotes-fundamentals",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-yahoo-finance-quotes-fundamentals",
+};
+
+const MAMBALABS_YC_STARTUP_JOBS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-yc-startup-jobs",
+  slug: "mambalabs-yc-startup-jobs",
+  name: "Yc Startup Jobs",
+  tagline: "Work at a Startup jobs by role, company, or YC batch",
+  description:
+    "Work at a Startup jobs by role, company, or YC batch. Yc Startup Jobs runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-yc-startup-jobs/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Yc Startup Jobs on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-yc-startup-jobs",
+      name: "Yc Startup Jobs",
+      description: "Yc Startup Jobs over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-yc-startup-jobs/main/logo.png",
+      server: {
+        name: "mambalabs-yc-startup-jobs",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-yc-startup-jobs@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-yc-startup-jobs",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-yc-startup-jobs",
+};
+
+const MAMBALABS_YOUTUBE_CHANNEL_EMAIL_FINDER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-youtube-channel-email-finder",
+  slug: "mambalabs-youtube-channel-email-finder",
+  name: "Youtube Channel Email Finder",
+  tagline: "Email addresses channels publish on their about page or linked website, with the source of each",
+  description:
+    "Email addresses channels publish on their about page or linked website, with the source of each. No login. Runs. Youtube Channel Email Finder runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-youtube-channel-email-finder/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Youtube Channel Email Finder on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-youtube-channel-email-finder",
+      name: "Youtube Channel Email Finder",
+      description: "Youtube Channel Email Finder over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-youtube-channel-email-finder/main/logo.png",
+      server: {
+        name: "mambalabs-youtube-channel-email-finder",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-youtube-channel-email-finder@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-youtube-channel-email-finder",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-youtube-channel-email-finder",
+};
+
+const MAMBALABS_YOUTUBE_CHANNEL_TRANSCRIPT_EXTRACTOR: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-youtube-channel-transcript-extractor",
+  slug: "mambalabs-youtube-channel-transcript-extractor",
+  name: "YouTube Channel Stats Extractor",
+  tagline: "Resolve a company domain or YouTube handle to the channel with subscriber count and channel metadata",
+  description:
+    "Resolve a company domain or YouTube handle to the channel with subscriber count and channel metadata. YouTube Channel Stats Extractor runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-youtube-channel-transcript-extractor/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try YouTube Channel Stats Extractor on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-youtube-channel-transcript-extractor",
+      name: "YouTube Channel Stats Extractor",
+      description: "YouTube Channel Stats Extractor over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-youtube-channel-transcript-extractor/main/logo.png",
+      server: {
+        name: "mambalabs-youtube-channel-transcript-extractor",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-youtube-channel-transcript-extractor@1.2.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-youtube-channel-transcript-extractor",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-youtube-channel-transcript-extractor",
+};
+
+const MAMBALABS_YOUTUBE_KEYWORD_SUGGESTIONS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-youtube-keyword-suggestions",
+  slug: "mambalabs-youtube-keyword-suggestions",
+  name: "Youtube Keyword Suggestions",
+  tagline: "YouTube autocomplete keyword research with A to Z expansion",
+  description:
+    "YouTube autocomplete keyword research with A to Z expansion. Youtube Keyword Suggestions runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-youtube-keyword-suggestions/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Youtube Keyword Suggestions on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-youtube-keyword-suggestions",
+      name: "Youtube Keyword Suggestions",
+      description: "Youtube Keyword Suggestions over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-youtube-keyword-suggestions/main/logo.png",
+      server: {
+        name: "mambalabs-youtube-keyword-suggestions",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-youtube-keyword-suggestions@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-youtube-keyword-suggestions",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-youtube-keyword-suggestions",
+};
+
+const MAMBALABS_YOUTUBE_SHORTS_SCRAPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-youtube-shorts-scraper",
+  slug: "mambalabs-youtube-shorts-scraper",
+  name: "Youtube Shorts Scraper",
+  tagline: "Shorts from channels, searches, or links with views, likes, comments, and dates",
+  description:
+    "Shorts from channels, searches, or links with views, likes, comments, and dates. Youtube Shorts Scraper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-youtube-shorts-scraper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Youtube Shorts Scraper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-youtube-shorts-scraper",
+      name: "Youtube Shorts Scraper",
+      description: "Youtube Shorts Scraper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-youtube-shorts-scraper/main/logo.png",
+      server: {
+        name: "mambalabs-youtube-shorts-scraper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-youtube-shorts-scraper@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-youtube-shorts-scraper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-youtube-shorts-scraper",
+};
+
+const MAMBALABS_YOUTUBE_VIDEO_CHANNEL_SCRAPER: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-youtube-video-channel-scraper",
+  slug: "mambalabs-youtube-video-channel-scraper",
+  name: "Youtube Video Channel Scraper",
+  tagline: "Channels, playlists, and search lists as flat rows",
+  description:
+    "Channels, playlists, and search lists as flat rows. No YouTube login needed. Runs. Youtube Video Channel Scraper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-youtube-video-channel-scraper/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Youtube Video Channel Scraper on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-youtube-video-channel-scraper",
+      name: "Youtube Video Channel Scraper",
+      description: "Youtube Video Channel Scraper over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-youtube-video-channel-scraper/main/logo.png",
+      server: {
+        name: "mambalabs-youtube-video-channel-scraper",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-youtube-video-channel-scraper@1.0.4"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-youtube-video-channel-scraper",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-youtube-video-channel-scraper",
+};
+
+const MAMBALABS_ZILLOW_LISTING_DETAILS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-zillow-listing-details",
+  slug: "mambalabs-zillow-listing-details",
+  name: "Zillow Listing Details",
+  tagline: "Zillow home details by URL, ZPID, address, or ZIP code",
+  description:
+    "Zillow home details by URL, ZPID, address, or ZIP code. Runs. Zillow Listing Details runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-zillow-listing-details/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Zillow Listing Details on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-zillow-listing-details",
+      name: "Zillow Listing Details",
+      description: "Zillow Listing Details over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-zillow-listing-details/main/logo.png",
+      server: {
+        name: "mambalabs-zillow-listing-details",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-zillow-listing-details@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-zillow-listing-details",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-zillow-listing-details",
+};
+
+const MAMBALABS_ZONE_FILE_DROPPED_DOMAINS: MarketplacePluginDetail = {
+  id: "plugin-mambalabs-zone-file-dropped-domains",
+  slug: "mambalabs-zone-file-dropped-domains",
+  name: "Zone File Dropped Domains",
+  tagline: "Daily dropped and new domains from CZDS zone snapshots on your own ICANN account",
+  description:
+    "Daily dropped and new domains from CZDS zone snapshots on your own ICANN account. Runs. Zone File Dropped Domains runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  category: "research",
+  creatorName: "Mamba Labs",
+  iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-zone-file-dropped-domains/main/logo.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-run", text: "Try Zone File Dropped Domains on an example." }],
+  apps: [
+    {
+      id: "app-mambalabs-zone-file-dropped-domains",
+      name: "Zone File Dropped Domains",
+      description: "Zone File Dropped Domains over a local MCP server, with your Apify API token.",
+      iconUrl: "https://raw.githubusercontent.com/mambalabsdev/mcp-zone-file-dropped-domains/main/logo.png",
+      server: {
+        name: "mambalabs-zone-file-dropped-domains",
+        transport: "stdio",
+        command: "npx",
+        args: ["-y", "@mambalabsdev/mcp-zone-file-dropped-domains@1.0.3"],
+        auth: [
+          {
+            id: "apify-token",
+            kind: "key",
+            label: "Apify API token",
+            fields: [
+              {
+                id: "token",
+                label: "Apify API token",
+                env: "APIFY_TOKEN",
+                hint: "In Apify Console, open Settings > API & Integrations and copy your personal API token.",
+              },
+            ],
+            docsUrl: "https://docs.apify.com/platform/integrations/api#api-token",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://github.com/mambalabsdev/mcp-zone-file-dropped-domains",
+  privacyPolicyUrl: "https://mambabuilt.com/privacy",
+  termsUrl: "https://mambabuilt.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mambalabs-zone-file-dropped-domains",
+};
+
 export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   AAVE,
   CANVA,
@@ -11497,4 +22051,203 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   YOU,
   ZAPIER,
   ZOOMINFO,
+  MAMBALABS_ACCOUNT_HIRING_WATCH,
+  MAMBALABS_AGENT_ACCESSIBILITY_AUDITOR,
+  MAMBALABS_AGENT_BROKERAGE_RESOLVER,
+  MAMBALABS_AI_ANSWER_VISIBILITY_TRACKER,
+  MAMBALABS_AI_LIST_EXTRACTOR_ANY_WEBSITE,
+  MAMBALABS_AI_TOOLING_DETECTOR,
+  MAMBALABS_ALIEXPRESS_SEARCH_PRODUCTS,
+  MAMBALABS_AMAZON_PRODUCT_PRICE_STOCK_TRACKER,
+  MAMBALABS_AMAZON_TOP_REVIEWS_SCRAPER,
+  MAMBALABS_API_CHANGE_MONITOR,
+  MAMBALABS_APIFY_RUN_HEALTH_MONITOR,
+  MAMBALABS_APP_STORE_APP_DETAILS,
+  MAMBALABS_APP_STORE_GOOGLE_PLAY_REVIEW_MONITOR,
+  MAMBALABS_ATS_JOBS_FEED,
+  MAMBALABS_B2B_PROSPECT_ENGINE,
+  MAMBALABS_B2B_REDDIT_CONVERSATION_MONITOR,
+  MAMBALABS_B2B_SOCIAL_VIDEO_TRANSCRIPTS,
+  MAMBALABS_BBB_BUSINESS_SEARCH,
+  MAMBALABS_BLUESKY_BRAND_PRESENCE_MAPPER,
+  MAMBALABS_BLUESKY_POSTS_SCRAPER,
+  MAMBALABS_BRAND_SPONSOR_FINDER,
+  MAMBALABS_BRAZIL_CNPJ_COMPANY_DATA,
+  MAMBALABS_BUSINESS_PDF_FIELD_EXTRACTOR,
+  MAMBALABS_CAREER_CHANGE_SIGNAL_ENGINE,
+  MAMBALABS_CLAY_TO_INSTANTLY_SMARTLEAD_PUSH,
+  MAMBALABS_CLINICAL_TRIALS_SPONSOR_PIPELINE,
+  MAMBALABS_COMPANY_CHANGE_EVENT_FEED,
+  MAMBALABS_COMPANY_CONTACT_DETAILS_EXTRACTOR,
+  MAMBALABS_COMPANY_DISCOVERY_LIST_BUILDER,
+  MAMBALABS_COMPANY_FIRMOGRAPHIC_ENRICHER,
+  MAMBALABS_COMPANY_HEADCOUNT_ESTIMATOR,
+  MAMBALABS_COMPANY_IDENTITY_RESOLVER,
+  MAMBALABS_COMPANY_SOCIAL_PRESENCE_MAPPER,
+  MAMBALABS_COMPETITOR_PRICE_STOCK_CHANGELOG_MONITOR,
+  MAMBALABS_CONTACT_CLASSIFIER,
+  MAMBALABS_CONTRACTOR_LICENSE_LOOKUP,
+  MAMBALABS_COOKIE_CONSENT_AUDIT,
+  MAMBALABS_COURT_DOCKET_MONITOR,
+  MAMBALABS_CREATOR_CHANGE_MONITOR,
+  MAMBALABS_CREATOR_FINDER,
+  MAMBALABS_CREATOR_LEAD_LIST_ALL_IN_ONE,
+  MAMBALABS_CREATOR_PROFILE_READER,
+  MAMBALABS_CUTSHORT_JOBS_SCRAPER,
+  MAMBALABS_DAILYMOTION_VIDEO_SEARCH,
+  MAMBALABS_DISCORD_SERVER_DIRECTORY,
+  MAMBALABS_DOMAIN_DELIVERABILITY_CHECKER,
+  MAMBALABS_DOMAIN_TO_LINKEDIN_URL_RESOLVER,
+  MAMBALABS_DUTCH_RENTAL_LISTINGS,
+  MAMBALABS_ECOMMERCE_PLATFORM_PROFILER,
+  MAMBALABS_ECOMMERCE_STORE_DISCOVERY,
+  MAMBALABS_EMAIL_VERIFIER,
+  MAMBALABS_EMAIL_WATERFALL_ORCHESTRATOR,
+  MAMBALABS_EUROPAGES_SUPPLIERS,
+  MAMBALABS_EVENT_PRESENCE_INDEX,
+  MAMBALABS_EVENTBRITE_EVENTS_SCRAPER,
+  MAMBALABS_EXPERT_WITNESS_DIRECTORY,
+  MAMBALABS_FACEBOOK_POSTS_SCRAPER,
+  MAMBALABS_FACEBOOK_REELS_SCRAPER,
+  MAMBALABS_FDA_CLEARANCE_RECALL_MONITOR,
+  MAMBALABS_FORM_5500_BENEFIT_PLANS,
+  MAMBALABS_FOUNDIT_JOBS_SEARCH,
+  MAMBALABS_FUNDING_INVESTOR_RECORD,
+  MAMBALABS_FUNDING_PRESS_SIGNAL_SCANNER,
+  MAMBALABS_GITHUB_FOLLOWERS_FOLLOWING_EXPORT,
+  MAMBALABS_GITHUB_ORGANIZATION_SIGNAL_SCANNER,
+  MAMBALABS_GITHUB_REPO_SEARCH,
+  MAMBALABS_GOOGLE_ADS_TRANSPARENCY_MONITOR,
+  MAMBALABS_GOOGLE_FLIGHTS_FARES,
+  MAMBALABS_GOOGLE_HOTELS_PRICES,
+  MAMBALABS_GOOGLE_MAPS_PLACE_PHOTOS,
+  MAMBALABS_GOOGLE_MAPS_PLACES_SCRAPER,
+  MAMBALABS_GOOGLE_PATENTS_SEARCH,
+  MAMBALABS_GOOGLE_PLAY_APP_DETAILS,
+  MAMBALABS_GOOGLE_SHEETS_IMPORT_EXPORT,
+  MAMBALABS_GOOGLE_TRENDS_SCRAPER,
+  MAMBALABS_GTM_HIRING_SIGNAL_SCRAPER,
+  MAMBALABS_GTM_JOB_DISCOVERY,
+  MAMBALABS_GTM_SIGNALS_AGGREGATOR,
+  MAMBALABS_GTM_TECH_STACK_SIGNAL_SCRAPER,
+  MAMBALABS_HEALTHCARE_PROVIDER_NPI_ENRICHER,
+  MAMBALABS_HN_WHO_IS_HIRING_JOBS,
+  MAMBALABS_HOUZZ_PROFESSIONALS,
+  MAMBALABS_HUBSPOT_SALESFORCE_PARTNER_DIRECTORY,
+  MAMBALABS_ICP_FIT_SCORER,
+  MAMBALABS_IMAGE_PDF_OCR,
+  MAMBALABS_INDIA_MCA_COMPANY_DATA,
+  MAMBALABS_INTEGRATION_MARKETPLACE_PRESENCE_MAPPER,
+  MAMBALABS_INTERNSHALA_JOBS_INTERNSHIPS,
+  MAMBALABS_JOB_BOARD_KEYWORD_SIGNAL_SCANNER,
+  MAMBALABS_JOB_CHANGE_TRACKER,
+  MAMBALABS_JOB_POSTING_LIVENESS_CHECKER,
+  MAMBALABS_JOURNALIST_MEDIA_LIST_BUILDER,
+  MAMBALABS_KEEPA_PRICE_HISTORY,
+  MAMBALABS_KICK_CHANNELS_STREAMS,
+  MAMBALABS_KLEINANZEIGEN_LISTINGS,
+  MAMBALABS_LAUNCH_DIRECTORY_LIST_BUILDER,
+  MAMBALABS_LEAD_FILE_IMPORT_CHECKER,
+  MAMBALABS_LEGAL_ENTITY_RESOLVER,
+  MAMBALABS_LIKEE_CREATORS_VIDEOS,
+  MAMBALABS_LINK_IN_BIO_NEWSLETTER_CHECKER,
+  MAMBALABS_LINKEDIN_COMPANY_PAGE_DETAILS,
+  MAMBALABS_LINKEDIN_COMPANY_PRESENCE_MAPPER,
+  MAMBALABS_LINKEDIN_JOBS_FEED,
+  MAMBALABS_LINKEDIN_POST_ENGAGER_CAPTURE,
+  MAMBALABS_LOCAL_BUSINESS_LEAD_BUILDER,
+  MAMBALABS_LOCAL_RANK_MAP_PACK_TRACKER,
+  MAMBALABS_LOOKALIKE_COMPANY_FINDER,
+  MAMBALABS_LUMA_EVENTS_SCRAPER,
+  MAMBALABS_MANUFACTURER_SUPPLIER_FINDER,
+  MAMBALABS_MEDIA_URL_TRANSCRIBER,
+  MAMBALABS_MEDIUM_ARTICLES_SCRAPER,
+  MAMBALABS_META_AD_LIBRARY_MONITOR,
+  MAMBALABS_META_BRAND_PRESENCE_MAPPER,
+  MAMBALABS_MOBILE_PHONE_WATERFALL_ORCHESTRATOR,
+  MAMBALABS_MOZ_DOMAIN_AUTHORITY_CHECKER,
+  MAMBALABS_MULTI_PLATFORM_SOCIAL_POSTS_COMMENTS,
+  MAMBALABS_NAVER_BLOG_SEARCH,
+  MAMBALABS_NEW_COMPANY_REGISTRATIONS_FEED,
+  MAMBALABS_NEW_HIRE_FINDER,
+  MAMBALABS_NEWS_MEDIA_MENTION_MONITOR,
+  MAMBALABS_NEWS_SITE_ARTICLE_ARCHIVE,
+  MAMBALABS_NEWSLETTER_SPONSOR_TRACKER,
+  MAMBALABS_NPM_PYPI_PACKAGE_ADOPTION,
+  MAMBALABS_OPEN_TENDER_RFP_FINDER,
+  MAMBALABS_OUTBOUND_INFRASTRUCTURE_FINGERPRINT,
+  MAMBALABS_PAGE_FINDER_EXTRACTOR,
+  MAMBALABS_PAGESPEED_INSIGHTS_BULK_AUDIT,
+  MAMBALABS_PARTNER_MEMBER_DIRECTORY_EXTRACTOR,
+  MAMBALABS_PEOPLE_FINDER,
+  MAMBALABS_PERPLEXITY_ANSWER_READER,
+  MAMBALABS_PERSON_LINKEDIN_URL_RESOLVER,
+  MAMBALABS_PERSON_SOCIAL_FOOTPRINT_MAPPER,
+  MAMBALABS_PERSONAL_EMAIL_TO_COMPANY_RESOLVER,
+  MAMBALABS_PINTEREST_BRAND_PRESENCE_MAPPER,
+  MAMBALABS_PODCAST_GUEST_HOST_FINDER,
+  MAMBALABS_PODCAST_RATINGS_CHART_RANKS,
+  MAMBALABS_PRIVATE_COMPANY_FUNDING_HISTORY,
+  MAMBALABS_PRODUCT_HUNT_LAUNCHES_FEED,
+  MAMBALABS_PROPERTY_OWNER_RECORDS,
+  MAMBALABS_PUBLIC_AWARD_MONITOR,
+  MAMBALABS_PUBLIC_COMPANY_REPORTING_WINDOW_FINDER,
+  MAMBALABS_PUBLIC_FEATURE_BOARD_ROADMAP_MONITOR,
+  MAMBALABS_PUBLICATION_CADENCE_TRACKER,
+  MAMBALABS_RECENT_FUNDING_ROUNDS_FEED,
+  MAMBALABS_REDDIT_BRAND_PRESENCE_MAPPER,
+  MAMBALABS_REDDIT_SEARCH_THREAD_SCRAPER,
+  MAMBALABS_REMOTE_JOB_BOARDS_FEED,
+  MAMBALABS_RESEARCH_TOPIC_INSTITUTIONS_AUTHORS,
+  MAMBALABS_REVIEW_PLATFORM_REPUTATION_ENRICHER,
+  MAMBALABS_SANCTIONS_LIST_SCREENING,
+  MAMBALABS_SEC_EDGAR_FILINGS_SEARCH,
+  MAMBALABS_SEC_FORM4_INSIDER_TRADES,
+  MAMBALABS_SEMRUSH_DOMAIN_METRICS,
+  MAMBALABS_SEQUENCER_EVENT_POLLER,
+  MAMBALABS_SERVER_CHANGE_HEALTH_MONITOR,
+  MAMBALABS_SHOPIFY_APP_STORE_CHROME_WEB_STORE_LISTINGS,
+  MAMBALABS_SITE_CRAWLER_LINKS_TABLES,
+  MAMBALABS_SPAIN_COMPANY_DIRECTORY,
+  MAMBALABS_SPORTS_SCORES_FIXTURES,
+  MAMBALABS_STEPSTONE_JOBS,
+  MAMBALABS_STREAMING_SUBSCRIPTION_PRICES_BY_COUNTRY,
+  MAMBALABS_SUBSTACK_SCRAPER,
+  MAMBALABS_TALENT_AGENCY_LOOKUP,
+  MAMBALABS_TATOEBA_SENTENCES,
+  MAMBALABS_TCGPLAYER_CARD_PRICES,
+  MAMBALABS_TEAM_PAGE_PEOPLE_EXTRACTOR,
+  MAMBALABS_TELEGRAM_CHANNEL_MESSAGES,
+  MAMBALABS_TENNIS_MATCH_DATA,
+  MAMBALABS_THREADS_KEYWORD_SEARCH,
+  MAMBALABS_THREADS_PROFILE_POSTS,
+  MAMBALABS_TICKETMASTER_EVENT_PRICES,
+  MAMBALABS_TIKTOK_BRAND_PRESENCE_MAPPER,
+  MAMBALABS_TIKTOK_SHOP_PRODUCTS,
+  MAMBALABS_TIKTOK_VIDEO_STATS,
+  MAMBALABS_UK_COMPANIES_HOUSE_LOOKUP,
+  MAMBALABS_US_BUILDING_PERMITS,
+  MAMBALABS_US_IMPORT_RECORDS_BUYER_FINDER,
+  MAMBALABS_US_WARN_LAYOFF_NOTICES,
+  MAMBALABS_VC_ACCELERATOR_PORTFOLIO_LIST_BUILDER,
+  MAMBALABS_WAYBACK_MACHINE_SNAPSHOTS,
+  MAMBALABS_WCAG_ACCESSIBILITY_AUDIT,
+  MAMBALABS_WEBSITE_LOGO_FINDER,
+  MAMBALABS_WEBSITE_PHRASE_BUSINESS_MODEL_CLASSIFIER,
+  MAMBALABS_WEBSITE_SCREENSHOT_CAPTURE,
+  MAMBALABS_WEBSITE_TRAFFIC_RANK_ESTIMATOR,
+  MAMBALABS_WHOIS_DOMAIN_LOOKUP,
+  MAMBALABS_WIKIDATA_COMPANY_FACTS,
+  MAMBALABS_WORKPLACE_PROGRAM_DETECTOR,
+  MAMBALABS_X_BRAND_PRESENCE_MAPPER,
+  MAMBALABS_XING_JOBS_SCRAPER,
+  MAMBALABS_YAHOO_FINANCE_QUOTES_FUNDAMENTALS,
+  MAMBALABS_YC_STARTUP_JOBS,
+  MAMBALABS_YOUTUBE_CHANNEL_EMAIL_FINDER,
+  MAMBALABS_YOUTUBE_CHANNEL_TRANSCRIPT_EXTRACTOR,
+  MAMBALABS_YOUTUBE_KEYWORD_SUGGESTIONS,
+  MAMBALABS_YOUTUBE_SHORTS_SCRAPER,
+  MAMBALABS_YOUTUBE_VIDEO_CHANNEL_SCRAPER,
+  MAMBALABS_ZILLOW_LISTING_DETAILS,
+  MAMBALABS_ZONE_FILE_DROPPED_DOMAINS,
 ];

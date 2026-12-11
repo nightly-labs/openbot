@@ -1,0 +1,46 @@
+{
+  "slug": "mambalabs-youtube-shorts-scraper",
+  "name": "Youtube Shorts Scraper",
+  "tagline": "Shorts from channels, searches, or links with views, likes, comments, and dates",
+  "description": "Shorts from channels, searches, or links with views, likes, comments, and dates. Youtube Shorts Scraper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "research",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-youtube-shorts-scraper/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [{ "id": "prompt-run", "text": "Try Youtube Shorts Scraper on an example." }],
+  "apps": [
+    {
+      "id": "app-mambalabs-youtube-shorts-scraper",
+      "name": "Youtube Shorts Scraper",
+      "description": "Youtube Shorts Scraper over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-youtube-shorts-scraper/main/logo.png",
+      "server": {
+        "name": "mambalabs-youtube-shorts-scraper",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-youtube-shorts-scraper@1.0.4"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-youtube-shorts-scraper",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms",
+  "skills": []
+}

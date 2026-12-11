@@ -1,0 +1,51 @@
+{
+  "slug": "mambalabs-b2b-prospect-engine",
+  "name": "Prospect Engine",
+  "tagline": "Turns a domain or a hiring keyword into enriched company records and verified contacts",
+  "description": "Turns a domain or a hiring keyword into enriched company records and verified contacts, with ICP scoring and per field provenance. Prospect Engine runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "research",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-b2b-prospect-engine/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "prompt-run",
+      "text": "Try Prospect Engine on an example."
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-mambalabs-b2b-prospect-engine",
+      "name": "Prospect Engine",
+      "description": "Prospect Engine over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-b2b-prospect-engine/main/logo.png",
+      "server": {
+        "name": "mambalabs-b2b-prospect-engine",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-b2b-prospect-engine@1.2.1"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-b2b-prospect-engine",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms"
+}
