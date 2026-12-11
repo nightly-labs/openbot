@@ -170,7 +170,7 @@ export function createWebHostConnections(options: {
   createPeer: typeof createRemoteTeamPeer;
   peerOptions?: Pick<
     NonNullable<Parameters<typeof createRemoteTeamPeer>[1]>,
-    "hostProtocols" | "clientProtocol" | "clientKind"
+    "hostProtocols" | "clientProtocol" | "clientKind" | "conditionalReads" | "syncOnlyReload"
   >;
   acquireHostLock: typeof acquireWebHostLock;
   pinHostKey(host: RemoteTeamHost): void;

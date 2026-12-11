@@ -214,6 +214,10 @@ export class SyncHub<Viewer, Client> {
     });
   }
 
+  subscribed(client: Client, name: string): boolean {
+    return this.#clients.get(client)?.collections.has(name) === true;
+  }
+
   close(client: Client): void {
     const state = this.#clients.get(client);
     if (!state) return;
