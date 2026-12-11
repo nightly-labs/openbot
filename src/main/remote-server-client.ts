@@ -27,6 +27,7 @@ import {
 import type { TeamProtocolSupportV9 } from "@openbot/contracts/team-protocol/v9";
 import { hasTeamProtocolV10Lists, TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import { sourceText } from "@openbot/i18n/source";
+import { type ConditionalReadCache, conditionalReadCacheFor } from "@openbot/team-client/conditional-read";
 import { Deferred, Effect, Option, Result } from "effect";
 import { decodeRemoteDesktopCapabilities } from "./remote-device-decoding";
 import type { ResponseDecoder } from "./remote-host-decoding";
@@ -119,6 +120,7 @@ export class RemoteServerClient {
   readonly #transport: RemoteHostRequestTransport | null;
   readonly #compatibilityRequests = new Map<string, Deferred.Deferred<ServerCompatibility, RemoteWorkflowError>>();
   readonly #hostProtocols = new Map<string, number>();
+  readonly #conditionalReads = new Map<string, ConditionalReadCache>();
 
   constructor(options: RemoteServerClientOptions) {
     this.#appVersion = options.appVersion;
@@ -151,6 +153,7 @@ export class RemoteServerClient {
         token: this.#servers.token(server),
         agentCreateModel: this.supportsAgentCreateModel(path, init, compatibility.capabilities),
         ...this.requestProtocol(compatibility),
+        conditionalReads: conditionalReadCacheFor(this.#conditionalReads, server.id),
       }).pipe(
         Effect.mapError(
           (failure) =>
@@ -563,11 +566,13 @@ export class RemoteServerClient {
 
   forget(serverId: string): void {
     this.#compatibilityRequests.delete(serverId);
+    this.#conditionalReads.delete(serverId);
   }
 
   clear(): void {
     this.#compatibilityRequests.clear();
     this.#hostProtocols.clear();
+    this.#conditionalReads.clear();
   }
 
   readonly #negotiateWebRtcCompatibilityEffect = Effect.fn("RemoteClient.negotiateWebRtcCompatibility")(function* (

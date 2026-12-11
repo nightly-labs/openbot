@@ -47,6 +47,7 @@ export interface BridgeCommand {
   waitForHost?: boolean;
   channel?: "rpc" | "events" | "files" | "desktop";
   data?: string | ArrayBuffer;
+  deflate?: boolean;
 }
 
 interface MainBridgeMessage {
@@ -233,10 +234,11 @@ async function handleCommand(command: BridgeCommand): Promise<void> {
       const channel = command.channel ? state.channels[command.channel] : null;
       if (channel?.readyState !== "open" || command.data === undefined)
         throw new Error(sourceText("error.remote.channelNotOpen"));
-      if (command.channel !== "rpc") await sendChannelPayload(state, channel, command.data);
+      const deflate = command.deflate === true && (command.channel === "rpc" || command.channel === "events");
+      if (command.channel !== "rpc") await sendChannelPayload(state, channel, command.data, deflate);
       else {
         awaitRpcAnswer(state);
-        await sendChannelPayload(state, channel, command.data).catch((error: unknown) => {
+        await sendChannelPayload(state, channel, command.data, deflate).catch((error: unknown) => {
           stopAwaitingRpcAnswer(state);
           throw error;
         });
@@ -1055,9 +1057,10 @@ async function sendChannelPayload(
   state: PeerState,
   channel: RTCDataChannel,
   data: string | ArrayBuffer,
+  deflate = false,
 ): Promise<void> {
   const maximumMessageSize = state.peerConnection?.sctp?.maxMessageSize ?? Number.POSITIVE_INFINITY;
-  for (const frame of encodeTeamWebRtcPayload(data, maximumMessageSize)) {
+  for (const frame of encodeTeamWebRtcPayload(data, maximumMessageSize, undefined, { deflate })) {
     await waitForWritableChannel(channel, DATA_CHANNEL_QUEUE_BYTES);
     sendQueued(channel, frame);
   }

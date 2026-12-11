@@ -2414,7 +2414,8 @@ export function createWebWorkspace(
       runtime.hosts?.refresh();
       void focusAccountCheck()
         .then(() => {
-          if (state.status === "online") return Date.now() - syncedAt < FOCUS_RESYNC_MS ? undefined : resync();
+          if (state.status === "online")
+            return runtime.syncLive?.() || Date.now() - syncedAt < FOCUS_RESYNC_MS ? undefined : resync();
           if (state.recovery?.phase !== "suspended") recoverNow();
         })
         .catch(report);
