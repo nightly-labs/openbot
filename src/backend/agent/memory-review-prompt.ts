@@ -10,10 +10,28 @@ import { Schema } from "effect";
 import type { UserBrowsingStep } from "../user-browsing-log";
 import type { MemoryReviewBase } from "./agent-memories";
 import { chatTranscript, promptJson } from "./side-question";
-import { workSteps } from "./skill-suggestion";
+import { type WorkStep, workSteps } from "./skill-suggestion";
 
 const REVIEW_OPERATION_LIMIT = 20;
 const MEMORY_REVIEW_SEARCHABLE_CHARACTERS = 12_000;
+const MEMORY_REVIEW_SKILL_DESCRIPTION_MAX_LENGTH = Math.min(SKILL_DESCRIPTION_MAX_LENGTH, 384);
+
+interface CompactWorkStep extends WorkStep {
+  repetitions?: number;
+}
+
+function collapseRepeatedReviewSteps(steps: readonly WorkStep[]): CompactWorkStep[] {
+  const compact: CompactWorkStep[] = [];
+  for (const step of steps) {
+    const previous = compact.at(-1);
+    if (previous && !previous.failed && !step.failed && !previous.error && !step.error && previous.step === step.step) {
+      previous.repetitions = (previous.repetitions ?? 1) + 1;
+    } else {
+      compact.push({ ...step });
+    }
+  }
+  return compact;
+}
 
 const MemoryText = Schema.Trim.check(Schema.isNonEmpty(), Schema.isMaxLength(INPUT_LIMITS.agentMemoryText));
 const MemoryId = Schema.NonEmptyString.check(Schema.isMaxLength(INPUT_LIMITS.identifier));
@@ -94,7 +112,7 @@ export function memoryReviewPrompt(
   browsing: readonly UserBrowsingStep[] = [],
 ): string {
   const shown = reviewedMemories(base.memories, messages);
-  const steps = skillInput ? workSteps(messages) : [];
+  const steps = skillInput ? collapseRepeatedReviewSteps(workSteps(messages)) : [];
   return [
     "You keep the long-term memory of the agent in this profile. Read the chat below and decide which memories to add, update or forget, so that the agent knows them in later chats. You cannot use tools here.",
     languageRule(skillInput !== undefined, browsing.length > 0),
@@ -158,7 +176,7 @@ export function memoryReviewPrompt(
             skillInput.skills.map((skill) => ({
               id: skill.skillId,
               name: skill.name,
-              description: skill.description?.slice(0, SKILL_DESCRIPTION_MAX_LENGTH) ?? "",
+              description: skill.description?.slice(0, MEMORY_REVIEW_SKILL_DESCRIPTION_MAX_LENGTH) ?? "",
               canUpdate: isLocalLibrarySkill(skill.skillId),
             })),
           ),

@@ -6,15 +6,24 @@ import {
 } from "@openbot/contracts/ipc";
 import { inputPrice } from "./usage-pricing";
 
+const PREFERRED_BACKGROUND_MODELS: Partial<Record<AgentSummary["provider"], readonly string[]>> = {
+  antigravity: ["gemini-4-hydrogen", "gemini-3.8-flash"],
+};
+
 export function backgroundModel(agent: AgentSummary, models: readonly AgentModelOption[]): AgentModelOption | null {
   const listed = (id: string) => models.find((model) => model.provider === agent.provider && model.id === id);
   const own = listed(agent.model);
   if (!own) return null;
-  const smaller = listed(defaultProviderModel(agent.provider));
-  if (!smaller || smaller.id === own.id) return own;
   const ownPrice = inputPrice(agent.provider, own.id);
-  const smallerPrice = inputPrice(agent.provider, smaller.id);
-  return ownPrice !== null && smallerPrice !== null && smallerPrice < ownPrice ? smaller : own;
+  if (ownPrice === null) return own;
+  const candidates = [...(PREFERRED_BACKGROUND_MODELS[agent.provider] ?? []), defaultProviderModel(agent.provider)];
+  for (const id of candidates) {
+    const smaller = listed(id);
+    if (!smaller || smaller.id === own.id) continue;
+    const smallerPrice = inputPrice(agent.provider, smaller.id);
+    if (smallerPrice !== null && smallerPrice < ownPrice) return smaller;
+  }
+  return own;
 }
 
 export function withBackgroundEffort(model: AgentModelOption): AgentModelOption {
