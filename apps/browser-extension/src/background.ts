@@ -9,6 +9,7 @@ import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { track } from "./analytics";
 import { startClientBrowser } from "./client-browser-worker";
 import { openXChat, readSession, readSharingEnabled } from "./extension-storage";
+import { installPanelWindows, openPanel } from "./panel-window";
 import {
   decodeStorageRequest,
   decodeXLabels,
@@ -29,6 +30,7 @@ import {
 import { type QueuedPost, readOutbox, retryWait, stillSendable, writeOutbox } from "./x-outbox";
 
 void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
+installPanelWindows();
 
 const RULES_KEY = "openbot.x-rules.v1";
 const RULES_CHECK_MS = 60 * 60 * 1_000;
@@ -308,7 +310,7 @@ void flushOutbox();
 chrome.notifications.onClicked.addListener((id) => {
   if (id.startsWith(X_SENT_NOTIFICATION)) {
     void track("x_reply_action", { action: "notification_opened" });
-    void chrome.sidePanel.open({ windowId: chrome.windows.WINDOW_ID_CURRENT }).catch(() => undefined);
+    openPanel();
     void openXChat(id.slice(X_SENT_NOTIFICATION.length)).then(() => {
       for (const port of panels) port.postMessage(OPEN_X_CHAT_MESSAGE);
     });

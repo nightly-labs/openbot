@@ -2,8 +2,8 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/format";
 
 export const messages = {
-  "format.list.pair": "{first} ve {second}",
-  "format.list.last": "{items} ve {last}",
+  "format.list.pair": "{first} ile {second}",
+  "format.list.last": "{items} ile {last}",
   "format.list.separator": ", ",
   "format.fileSize.bytes": "{size} B",
   "format.fileSize.kilobytes": "{size} KB",
