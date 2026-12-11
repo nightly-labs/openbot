@@ -18,7 +18,7 @@ import { serverHasDashboard } from "../dashboard/dashboard-access";
 import { createDashboardCardCount } from "../dashboard/dashboard-card-count";
 import { dashboardPort } from "../dashboard/dashboard-port";
 import { serverHasEmail } from "../email/email-access";
-import { canManageStorage, serverHasStorage } from "../files/storage-usage";
+import { serverHasStorage } from "../files/storage-usage";
 import { createCreditAgentsRail } from "../servers/credit-agents-rail";
 import { openCreditPrices } from "../servers/credit-prices";
 import { useServerActions } from "../servers/server-actions";
@@ -67,7 +67,8 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
   const serverResources = createRailServerResources({
     target: () => {
       const server = activeServer();
-      return server && serverSupportsCapability(server, MACHINE_RESOURCES_CAPABILITY) && canManageStorage(server)
+      return serverCanAdminister(server, MACHINE_RESOURCES_CAPABILITY) &&
+        (server.kind === "local" || server.state === "online")
         ? server.id
         : null;
     },
