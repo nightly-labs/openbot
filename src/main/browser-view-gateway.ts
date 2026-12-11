@@ -112,8 +112,7 @@ interface ManagedViewSession {
   teamSessionId: string;
   socket: Ws.WebSocket | null;
   stopView: (() => Effect.Effect<void>) | null;
-  frameWidth: number;
-  frameHeight: number;
+  lastFrame: BrowserScreencastFrame | null;
   frameSizes: Map<number, { width: number; height: number }>;
   rememberFrames: boolean;
   drawnSequence: number;
@@ -159,8 +158,7 @@ export class BrowserViewGateway {
       teamSessionId: input.teamSessionId,
       socket: null,
       stopView: null,
-      frameWidth: 0,
-      frameHeight: 0,
+      lastFrame: null,
       frameSizes: new Map(),
       rememberFrames: false,
       drawnSequence: 0,
@@ -303,8 +301,7 @@ export class BrowserViewGateway {
     }
     if (session.socket) session.socket.close(1000, "The browser view moved to a new connection.");
     session.socket = client;
-    session.frameWidth = 0;
-    session.frameHeight = 0;
+    session.lastFrame = null;
     session.frameSizes.clear();
     session.drawnSequence = 0;
     this.#forgetHeldFrame(session);
@@ -420,20 +417,14 @@ export class BrowserViewGateway {
       client.send(encodeBrowserViewCopied(text === null ? { type: "copyTooLarge" } : { type: "copied", text }));
       return;
     }
-    let frame = { width: session.frameWidth, height: session.frameHeight };
+    let dispatched: ViewInput = input;
     if (input.type === "pointer") {
-      if (frame.width === 0 || frame.height === 0) return;
-      if (input.sequence !== undefined) {
-        const named = session.frameSizes.get(input.sequence);
-        if (!named) return;
-        frame = named;
-        forgetFramesBefore(session.frameSizes, input.sequence);
-      }
+      const { sequence, ...pointer } = input;
+      const frame = sequence === undefined ? session.lastFrame : session.frameSizes.get(sequence);
+      if (!frame) return;
+      if (sequence !== undefined) forgetFramesBefore(session.frameSizes, sequence);
+      dispatched = { ...pointer, x: pointer.x * frame.width, y: pointer.y * frame.height };
     }
-    const dispatched =
-      input.type === "pointer"
-        ? { ...input, sequence: undefined, x: input.x * frame.width, y: input.y * frame.height }
-        : input;
     if (dispatched.type === "pointer" && dispatched.action === "move") {
       session.heldMove = dispatched;
       return;
@@ -465,10 +456,19 @@ export class BrowserViewGateway {
 
   #sendFrame(session: ManagedViewSession, client: Ws.WebSocket, frame: BrowserScreencastFrame): boolean {
     if (session.socket !== client || client.readyState !== webSockets.WebSocket.OPEN) return false;
+    const last = session.lastFrame;
+    if (
+      last &&
+      last.sequence === session.drawnSequence &&
+      last.width === frame.width &&
+      last.height === frame.height &&
+      last.image.byteLength === frame.image.byteLength &&
+      Buffer.compare(last.image, frame.image) === 0
+    )
+      return true;
     if (client.bufferedAmount > MAX_BUFFERED_FRAME_BYTES) return false;
     client.send(encodeBrowserViewFrame(frame), { binary: true });
-    session.frameWidth = frame.width;
-    session.frameHeight = frame.height;
+    session.lastFrame = frame;
     if (session.rememberFrames) {
       session.frameSizes.set(frame.sequence, { width: frame.width, height: frame.height });
       if (session.frameSizes.size > MAX_REMEMBERED_FRAMES || framesInFlight(session) > MAX_UNACKNOWLEDGED_FRAMES) {
@@ -549,6 +549,7 @@ export class BrowserViewGateway {
     if (session.socket !== client) return;
     this.#sessions.delete(session.id);
     session.socket = null;
+    session.lastFrame = null;
     this.#forgetHeldFrame(session);
     const stopView = session.stopView;
     session.stopView = null;
@@ -567,6 +568,7 @@ export class BrowserViewGateway {
     }
     const client = session.socket;
     session.socket = null;
+    session.lastFrame = null;
     this.#forgetHeldFrame(session);
     const stopView = session.stopView;
     session.stopView = null;
