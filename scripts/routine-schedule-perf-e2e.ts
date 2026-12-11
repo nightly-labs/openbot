@@ -161,7 +161,7 @@ async function openSchedule(page: Page, quiet: (from: number) => Promise<RemoteR
   const records = await quiet(openedWall);
   const probe = await page.evaluate(() => {
     const value = window.__scheduleProbe;
-    window.__scheduleProbe = undefined;
+    delete window.__scheduleProbe;
     return value ?? null;
   });
   assert.ok(probe && probe.openedAt !== null && probe.shownAt !== null, "The schedule probe recorded no open.");
