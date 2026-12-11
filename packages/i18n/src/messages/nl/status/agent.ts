@@ -16,6 +16,8 @@ export const messages = {
     "{previous} heeft geen tegoed meer. Overgeschakeld naar {model}. Voeg tegoed toe en selecteer het daarna om het weer te gebruiken.",
   "status.agent.modelSwitchedForNoLicense":
     "Google zegt dat je account {previous} niet kan gebruiken. Overgeschakeld naar {model}. Selecteer het om het opnieuw te proberen.",
+  "status.agent.modelSwitchedForNotOffered":
+    "De provider biedt {previous} nu niet aan. Overgeschakeld naar {model}. Selecteer het in het modelmenu van de agent om het opnieuw te proberen.",
   "status.agent.modelReturnedAfterError": "Teruggeschakeld naar {model} na de fout bij de aanbieder.",
   "status.agent.modelReturnedWhenListed": "{model} is weer beschikbaar. Teruggeschakeld naar dit model.",
   "status.agent.modelSwitchedForRemovedModel": "{previous} is niet meer beschikbaar. Overgeschakeld naar {model}.",

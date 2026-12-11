@@ -16,6 +16,8 @@ export const messages = {
     "{previous} nie ma już kredytów. Przełączono na {model}. Aby znowu go używać, dodaj kredyty, a potem go wybierz.",
   "status.agent.modelSwitchedForNoLicense":
     "Google podaje, że Twoje konto nie może używać {previous}. Przełączono na {model}. Aby spróbować ponownie, wybierz go.",
+  "status.agent.modelSwitchedForNotOffered":
+    "Dostawca nie oferuje teraz {previous}. Przełączono na {model}. Aby spróbować ponownie, wybierz go w menu modeli agenta.",
   "status.agent.modelReturnedAfterError": "Po błędzie dostawcy przełączono z powrotem na {model}.",
   "status.agent.modelReturnedWhenListed": "{model} jest znowu dostępny. Przełączono z powrotem na ten model.",
   "status.agent.modelSwitchedForRemovedModel": "Model {previous} nie jest już dostępny. Przełączono na {model}.",

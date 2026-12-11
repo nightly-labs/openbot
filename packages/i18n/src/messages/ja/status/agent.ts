@@ -16,6 +16,8 @@ export const messages = {
     "{previous} のクレジットがなくなりました。{model} に切り替えました。再び使うには、クレジットを追加してから選択してください。",
   "status.agent.modelSwitchedForNoLicense":
     "Google によると、このアカウントでは {previous} を使えません。{model} に切り替えました。もう一度試すには、選択してください。",
+  "status.agent.modelSwitchedForNotOffered":
+    "プロバイダーは現在 {previous} を提供していません。{model} に切り替えました。もう一度試すには、エージェントのモデルメニューで選択してください。",
   "status.agent.modelReturnedAfterError": "プロバイダーのエラーの後、{model} に戻しました。",
   "status.agent.modelReturnedWhenListed": "{model} が再び利用できます。このモデルに戻しました。",
   "status.agent.modelSwitchedForRemovedModel": "{previous} は利用できなくなりました。{model} に切り替えました。",

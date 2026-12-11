@@ -15,6 +15,8 @@ export const messages = {
     "ל-{previous} לא נשארו קרדיטים. עבר ל-{model}. כדי להשתמש בו שוב, הוסף קרדיטים ואז בחר בו.",
   "status.agent.modelSwitchedForNoLicense":
     "Google מציינת שהחשבון שלך לא יכול להשתמש ב-{previous}. עבר ל-{model}. כדי לנסות שוב, בחר בו.",
+  "status.agent.modelSwitchedForNotOffered":
+    "הספק לא מציע את {previous} כרגע. עבר ל-{model}. כדי לנסות שוב, בחר בו בתפריט המודלים של הסוכן.",
   "status.agent.modelReturnedAfterError": "חזר אל {model} אחרי שגיאת הספק.",
   "status.agent.modelReturnedWhenListed": "{model} זמין שוב. חזר אליו.",
   "status.agent.modelSwitchedForRemovedModel": "{previous} כבר לא זמין. עבר אל {model}.",

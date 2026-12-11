@@ -15,6 +15,8 @@ export const messages = {
     "لم يتبق رصيد في {previous}. تم التبديل إلى {model}. لاستخدامه مرة أخرى، أضف رصيدًا ثم اختره.",
   "status.agent.modelSwitchedForNoLicense":
     "تقول Google إن حسابك لا يمكنه استخدام {previous}. تم التبديل إلى {model}. لتجربته مرة أخرى، اختره.",
+  "status.agent.modelSwitchedForNotOffered":
+    "لا يقدّم المزوّد {previous} الآن. تم التبديل إلى {model}. لتجربته مرة أخرى، اختره في قائمة نماذج الوكيل.",
   "status.agent.modelReturnedAfterError": "تمت العودة إلى {model} بعد خطأ المزوّد.",
   "status.agent.modelReturnedWhenListed": "أصبح {model} متاحًا مرة أخرى. تمت العودة إليه.",
   "status.agent.modelSwitchedForRemovedModel": "لم يعد {previous} متاحًا. تم التبديل إلى {model}.",
