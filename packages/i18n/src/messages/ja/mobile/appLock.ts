@@ -54,7 +54,6 @@ export const messages = {
   "mobile.appLock.lock.signOutTitle": "OpenBot からサインアウトしますか？",
   "mobile.appLock.lock.signOutBody":
     "アプリロックを解除し、このスマートフォンからサインアウトします。デスクトップの OpenBot で新しいコードをスキャンして再接続してください。",
-  "mobile.appLock.lock.signedOut": "PIN の誤りが多すぎたため、OpenBot はこのスマートフォンからサインアウトしました。",
   "mobile.appLock.lock.delete": "1 桁削除",
   "mobile.appLock.lock.progress": { other: "4 桁中 {count} 桁を入力済み" },
 } as const satisfies PartialTranslation<typeof source>;

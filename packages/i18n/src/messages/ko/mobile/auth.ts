@@ -70,8 +70,6 @@ export const messages = {
   "mobile.auth.email.error.tooManyAttempts": "잘못된 코드를 너무 많이 입력했어요. 새 코드를 보내 주세요.",
   "mobile.auth.email.error.verifyFailed": "OpenBot이 코드를 확인할 수 없어요. 다시 시도해 주세요.",
   "mobile.auth.error.sessionEnded": "세션이 종료되었어요. 다시 로그인해 주세요.",
-  "mobile.auth.sessionEnded.title": "로그아웃되었어요",
-  "mobile.auth.sessionEnded.signIn": "로그인",
   "mobile.auth.error.connectionInProgress": "다른 연결이 진행 중이에요. 끝날 때까지 기다려 주세요.",
   "mobile.auth.error.invalidCode": "올바른 OpenBot 모바일 연결 코드가 아니에요.",
   "mobile.auth.error.codeOutdated": "업데이트된 데스크톱 앱에서 새 모바일 연결 코드를 생성해 주세요.",

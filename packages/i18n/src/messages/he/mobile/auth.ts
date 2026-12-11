@@ -68,8 +68,6 @@ export const messages = {
   "mobile.auth.email.error.tooManyAttempts": "יותר מדי קודים שגויים. יש לשלוח קוד חדש.",
   "mobile.auth.email.error.verifyFailed": "OpenBot לא הצליח לאמת את הקוד. יש לנסות שוב.",
   "mobile.auth.error.sessionEnded": "הסשן שלך הסתיים. יש להתחבר שוב.",
-  "mobile.auth.sessionEnded.title": "התנתקת",
-  "mobile.auth.sessionEnded.signIn": "התחברות",
   "mobile.auth.error.connectionInProgress": "חיבור אחר מתבצע כעת. יש להמתין לסיומו.",
   "mobile.auth.error.invalidCode": "זה אינו קוד Mobile Connect תקין של OpenBot.",
   "mobile.auth.error.codeOutdated": "יש ליצור קוד Mobile Connect חדש באפליקציית מחשב מעודכנת.",

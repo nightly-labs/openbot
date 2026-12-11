@@ -51,7 +51,6 @@ export const messages = {
   "mobile.appLock.lock.signOutTitle": "OpenBot에서 로그아웃할까요?",
   "mobile.appLock.lock.signOutBody":
     "앱 잠금이 해제되고 이 휴대폰에서 로그아웃돼요. 다시 연결하려면 데스크톱의 OpenBot에서 새 코드를 스캔해 주세요.",
-  "mobile.appLock.lock.signedOut": "PIN을 너무 많이 잘못 입력해서 이 휴대폰에서 OpenBot이 로그아웃됐어요.",
   "mobile.appLock.lock.delete": "숫자 지우기",
   "mobile.appLock.lock.progress": { other: "4자리 중 {count}자리 입력됨" },
 } as const satisfies PartialTranslation<typeof source>;

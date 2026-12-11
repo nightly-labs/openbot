@@ -68,8 +68,6 @@ export const messages = {
   "mobile.auth.email.error.tooManyAttempts": "验证码错误次数过多。请发送新的验证码。",
   "mobile.auth.email.error.verifyFailed": "OpenBot 无法验证验证码。请重试。",
   "mobile.auth.error.sessionEnded": "你的会话已结束。请重新登录。",
-  "mobile.auth.sessionEnded.title": "你已退出登录",
-  "mobile.auth.sessionEnded.signIn": "登录",
   "mobile.auth.error.connectionInProgress": "另一个连接正在进行。请等待其完成。",
   "mobile.auth.error.invalidCode": "这不是有效的 OpenBot 移动端连接码。",
   "mobile.auth.error.codeOutdated": "请在已更新的桌面应用中生成新的移动端连接码。",

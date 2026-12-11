@@ -55,7 +55,6 @@ export const messages = {
   "mobile.appLock.lock.signOutTitle": "Uscire da OpenBot?",
   "mobile.appLock.lock.signOutBody":
     "Questo rimuove il blocco app e ti disconnette su questo telefono. Per riconnetterti, scansiona un nuovo codice da OpenBot sul desktop.",
-  "mobile.appLock.lock.signedOut": "Troppi PIN errati. OpenBot ti ha disconnesso su questo telefono.",
   "mobile.appLock.lock.delete": "Elimina cifra",
   "mobile.appLock.lock.progress": {
     one: "{count} cifra su 4 inserita",
