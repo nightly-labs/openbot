@@ -62,6 +62,7 @@ import {
 } from "@openbot/contracts/ipc";
 import type { ConversationUiBlock } from "@openbot/contracts/ui-blocks";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
+import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 import { MOBILE_PLUGINS } from "../../marketplace/model/plugin-catalog.generated";
 import { isMobileConnectorId } from "../../servers/model/connectors";
 import { thinkingRowId } from "./turn-thinking";
@@ -379,7 +380,7 @@ function progressBubble(id: string, message: ConversationMessage): Extract<ChatM
     id,
     kind: "message",
     author: "agent",
-    body: message.text,
+    body: cleanAgentMessageText(message.text),
     streaming: false,
     status: message.status,
     createdAt: message.createdAt,
@@ -493,7 +494,7 @@ function quietAnswersByRun(messages: readonly ConversationMessage[]): ReadonlyMa
     const runId = runByTurn.get(message.turnId);
     if (!runId || !message.text.trim()) continue;
     const run = answers.get(runId) ?? [];
-    run.push({ id: message.id, body: message.text });
+    run.push({ id: message.id, body: cleanAgentMessageText(message.text) });
     answers.set(runId, run);
   }
   return answers;
@@ -872,7 +873,7 @@ export function projectChatMessages(
         shownUpdate(message, progressUpdates, progressUpdates?.provider(undefined), shownNotes(key));
       thinking.steps.push({
         id: message.id,
-        text: message.text,
+        text: cleanAgentMessageText(message.text),
         createdAt: message.createdAt,
         ...(update ? { progress: true as const } : {}),
       });
@@ -898,6 +899,10 @@ interface Reader {
   account: string | null;
 }
 
+function messageBody(message: ConversationMessage): string {
+  return message.author === "user" ? message.text : cleanAgentMessageText(message.text);
+}
+
 function projectBubble(message: ConversationMessage, reader: Reader, replaced: boolean): ChatMessage {
   const cached = projectedBubbles.get(message);
   if (cached?.readerKey === reader.key && cached.replaced === replaced) return cached.bubble;
@@ -912,7 +917,7 @@ function projectBubble(message: ConversationMessage, reader: Reader, replaced: b
       ...(message.turnId ? { turnId: message.turnId } : {}),
       ...(otherMember ? { sender } : {}),
       ...(ownSender ? { mine: true } : {}),
-      body: message.exchange ? "" : message.text,
+      body: message.exchange ? "" : messageBody(message),
       streaming: message.status === "streaming",
       status: message.status,
       attachments: message.attachments,
