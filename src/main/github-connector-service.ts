@@ -429,7 +429,7 @@ export class GitHubConnectorService {
     if (!this.#agentConnected()) return {};
     const tokenFile = shellQuote(this.#credentialFile().replaceAll("\\", "/"));
     const repositoriesFile = shellQuote(this.#repositoriesFile().replaceAll("\\", "/"));
-    const inheritedGitConfig = inherited.GIT_CONFIG_PARAMETERS;
+    const inheritedGitConfig = stripOwnGitConfigParameters(inherited.GIT_CONFIG_PARAMETERS);
     const first = gitConfigCount(inherited.GIT_CONFIG_COUNT);
     const ownGhConfig =
       inherited.GH_CONFIG_DIR === undefined
@@ -1052,6 +1052,48 @@ function gitConfigParameter(key: string, value: string): string {
 
 function shellQuote(value: string): string {
   return `'${value.replaceAll("'", `'\\''`)}'`;
+}
+
+function splitGitConfigEntries(value: string): string[] {
+  const entries: string[] = [];
+  let current = "";
+  let quoted = false;
+  let index = 0;
+  while (index < value.length) {
+    const character = value[index];
+    if (character === "'") {
+      quoted = !quoted;
+      current += character;
+      index += 1;
+    } else if (character === "\\" && !quoted) {
+      current += character;
+      if (index + 1 < value.length) {
+        current += value[index + 1];
+        index += 2;
+      } else {
+        index += 1;
+      }
+    } else if (character === " " && !quoted) {
+      if (current) {
+        entries.push(current);
+        current = "";
+      }
+      index += 1;
+    } else {
+      current += character;
+      index += 1;
+    }
+  }
+  if (current) entries.push(current);
+  return entries;
+}
+
+function stripOwnGitConfigParameters(value: string | undefined): string | undefined {
+  if (!value) return value;
+  const kept = splitGitConfigEntries(value).filter(
+    (entry) => !entry.startsWith(`'${GIT_CREDENTIAL_KEY}=`) && !entry.startsWith(`'${GIT_USE_HTTP_PATH_KEY}=`),
+  );
+  return kept.length > 0 ? kept.join(" ") : undefined;
 }
 
 function githubApiHeaders(accessToken: string): Record<string, string> {
