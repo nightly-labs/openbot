@@ -362,7 +362,7 @@ import { buildRuntimeSnapshot } from "./agent/runtime-snapshot";
 import type { ScreenCaptureHost } from "./agent/screen-capture";
 import { SessionSettings } from "./agent/session-settings";
 import { SIDE_QUESTION_CHAT_MESSAGES, sideQuestionPrompt } from "./agent/side-question";
-import type { AgentSidebar } from "./agent/sidebar-tools";
+import type { AgentSidebar, AgentSidebarUnpin } from "./agent/sidebar-tools";
 import type { SkillLearner } from "./agent/skill-learning";
 import type { LocalSkillTools } from "./agent/skill-tools";
 import {
@@ -584,6 +584,7 @@ export interface AgentServiceOptions {
   personCanAdminister?: ((personId: string) => boolean) | undefined;
   mcpServerOwners?: McpServerOwnerHooks | undefined;
   sidebarLayout?: AgentSidebar | null;
+  sidebarUnpin?: AgentSidebarUnpin | null;
   libraryFolders?: AgentLibraryFolders | null;
   dashboard?: AgentDashboard | null;
   credentials?: ProviderClientContext;
@@ -778,6 +779,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #removal: AgentRemoval;
   readonly #tools: OpenBotToolRouter;
   readonly #sidebarLayout: AgentSidebar | null;
+  readonly #sidebarUnpin: AgentSidebarUnpin | null;
   readonly #libraryFolders: AgentLibraryFolders | null;
   readonly #dashboard: AgentDashboard | null;
   readonly #localSkillTools: (() => LocalSkillTools) | undefined;
@@ -823,6 +825,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       prepareAgentWorkspace = () => Effect.void,
       hostedSites = null,
       sidebarLayout = null,
+      sidebarUnpin = null,
       libraryFolders = null,
       dashboard = null,
       credentials = NO_PROVIDER_CREDENTIALS,
@@ -870,6 +873,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         })
       : null;
     this.#sidebarLayout = sidebarLayout;
+    this.#sidebarUnpin = sidebarUnpin;
     this.#libraryFolders = libraryFolders;
     this.#dashboard = dashboard;
     this.#profileSave = new ProfileSave(store, {
@@ -2486,6 +2490,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       drain: this.#drain,
       tables: this.#tables,
       sidebarLayout: this.#sidebarLayout,
+      sidebarUnpin: this.#sidebarUnpin,
       libraryFolders: this.#libraryFolders,
       dashboard: this.#dashboard,
       ...(this.#localSkillTools === undefined ? {} : { localSkillTools: this.#localSkillTools }),

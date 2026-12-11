@@ -1,6 +1,7 @@
 import {
   isSidebarPin,
   SIDEBAR_PIN_LIMIT,
+  SIGNED_OUT_CHANNEL_MEMBER_ID,
   type SidebarPin,
   type SidebarPinsSnapshot,
   sidebarPinKey,
@@ -11,6 +12,10 @@ import { isMissingFileError } from "../backend/file-errors";
 import { type PreferenceFileFailure, readPreferenceFile, writePreferenceFile } from "./preference-file";
 
 export const OWNER_PIN_KEY = "owner";
+
+export function sidebarPinKeyForPerson(personId: string, ownerMemberId: string | null): string {
+  return personId === SIGNED_OUT_CHANNEL_MEMBER_ID || personId === ownerMemberId ? OWNER_PIN_KEY : personId;
+}
 
 interface MemberPins {
   items: readonly SidebarPin[];
@@ -74,6 +79,15 @@ export class SidebarPinStore {
   ) {
     yield* this.#update(key, (current) => (current ? null : mergedLists(undefined, items, folderItems, hidden)));
     return this.snapshot(key, hidden);
+  });
+
+  readonly unpin = Effect.fn("SidebarPins.unpin")(function* (this: SidebarPinStore, key: string, pin: SidebarPin) {
+    const unpinned = sidebarPinKey(pin);
+    yield* this.#update(key, (current) =>
+      current?.items.some((item) => sidebarPinKey(item) === unpinned)
+        ? { items: current.items.filter((item) => sidebarPinKey(item) !== unpinned), folderItems: current.folderItems }
+        : null,
+    );
   });
 
   readonly removeMember = Effect.fn("SidebarPins.removeMember")(function* (this: SidebarPinStore, key: string) {
