@@ -1672,17 +1672,13 @@
 .wfn-canvas[data-frame="window"] .wfn-hud-top .wfn-tab-row {
   min-width: 0;
   max-width: 720px;
-  height: calc(var(--left-header-height) + 1px);
-  align-self: flex-start;
+  height: 100%;
+  align-self: stretch;
   gap: 0;
 }
 
 .wfn-tab-row .agent-threads-header {
   margin-inline-start: 0;
-}
-
-.wfn-tab-row[data-single] .agent-threads-tab-close {
-  display: none;
 }
 
 .wfn-tab-row > .tab-shape {
@@ -1817,4 +1813,14 @@
 
 .wfi-note {
   margin: var(--openbot-space-3) 0 0;
+}
+
+.wfn-stage .wfn-hud.wfn-tab-row > .wfn-tab-new.ui-button {
+  border-radius: var(--openbot-radius-sm);
+  color: var(--openbot-text-muted);
+}
+
+.wfn-stage .wfn-hud.wfn-tab-row > .wfn-tab-new.ui-button:hover:not(:disabled) {
+  background: var(--openbot-bg-control-hover);
+  color: var(--openbot-text-primary);
 }

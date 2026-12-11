@@ -42,37 +42,38 @@
 
 .tab-shape::before,
 .tab-shape::after {
+  --tab-shape-edge-start: calc(var(--tab-shape-curve) - 0.2px);
+  --tab-shape-edge-end: calc(var(--tab-shape-curve) + 1.2px);
+
   position: absolute;
   bottom: 0;
   width: calc(var(--tab-shape-curve) + 1px);
   height: calc(var(--tab-shape-curve) + 1px);
+  background:
+    radial-gradient(
+      circle at var(--tab-shape-corner-x) 0,
+      transparent var(--tab-shape-edge-start),
+      var(--openbot-border) calc(var(--tab-shape-curve) + 0.2px) calc(var(--tab-shape-curve) + 0.8px),
+      transparent var(--tab-shape-edge-end)
+    ),
+    radial-gradient(
+      circle at var(--tab-shape-corner-x) 0,
+      transparent var(--tab-shape-edge-start),
+      var(--tab-shape-fill) calc(var(--tab-shape-curve) + 0.2px)
+    );
   content: "";
 }
 
 .tab-shape::before {
-  left: calc(-1 * var(--tab-shape-curve) - 1px);
-  background:
-    radial-gradient(
-      circle at 0 0,
-      transparent var(--tab-shape-curve),
-      var(--openbot-border) var(--tab-shape-curve),
-      var(--openbot-border) calc(var(--tab-shape-curve) + 1px),
-      transparent calc(var(--tab-shape-curve) + 1px)
-    ),
-    radial-gradient(circle at 0 0, transparent var(--tab-shape-curve), var(--tab-shape-fill) var(--tab-shape-curve));
+  --tab-shape-corner-x: 0%;
+
+  right: 100%;
 }
 
 .tab-shape::after {
-  right: calc(-1 * var(--tab-shape-curve) - 1px);
-  background:
-    radial-gradient(
-      circle at 100% 0,
-      transparent var(--tab-shape-curve),
-      var(--openbot-border) var(--tab-shape-curve),
-      var(--openbot-border) calc(var(--tab-shape-curve) + 1px),
-      transparent calc(var(--tab-shape-curve) + 1px)
-    ),
-    radial-gradient(circle at 100% 0, transparent var(--tab-shape-curve), var(--tab-shape-fill) var(--tab-shape-curve));
+  --tab-shape-corner-x: 100%;
+
+  left: 100%;
 }
 
 .conversation-heading-group {
