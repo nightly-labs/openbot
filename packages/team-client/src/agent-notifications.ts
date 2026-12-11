@@ -2,6 +2,7 @@ import { type AgentProviderId, agentProviderName } from "@openbot/contracts/agen
 import type {
   AgentEvent,
   AgentRuntimeSnapshot,
+  AgentTurnCompletedEvent,
   ClientAgentSummary,
   ServerNotificationLevel,
   TeamRealtimeEvent,
@@ -89,6 +90,7 @@ export function notificationForSignInWait(
 export interface AgentNotificationPreview {
   reply: string | null;
   redact: (text: string) => string;
+  routineName?: string | null;
 }
 
 const PREVIEW_LIMIT = 200;
@@ -271,8 +273,18 @@ function notificationSubject(
     const reply = preview?.reply && plainPreview(preview.redact(preview.reply).slice(0, REPLY_READ_LIMIT));
     return { body: reply || translate("notification.finished"), agentId, threadId };
   }
-  if (event.status === "failed") return { body: translate("notification.failed"), agentId, threadId };
+  if (event.status === "failed") return { body: failedTurnText(event, translate, preview), agentId, threadId };
   return null;
+}
+
+function failedTurnText(
+  event: AgentTurnCompletedEvent,
+  translate: AppTranslate,
+  preview: AgentNotificationPreview | null,
+): string {
+  if (event.origin !== "routine") return translate("notification.failed");
+  const routine = preview?.routineName && previewText(preview.redact(preview.routineName));
+  return routine ? translate("notification.routineFailedFor", { routine }) : translate("notification.routineFailed");
 }
 
 export function plainPreview(text: string): string | null {

@@ -77,7 +77,8 @@ type PushNotificationAgents = Pick<
   TeamApiAgents,
   "on" | "off" | "listAgents" | "readConversationPageFor" | "getRuntimeSnapshot" | "listConversationReads"
 > &
-  Pick<AgentService, "readTask" | "listTaskReads">;
+  Pick<AgentService, "readTask" | "listTaskReads"> &
+  Partial<Pick<AgentService, "routineNameOfFailedTurn">>;
 
 interface WorkflowPushNotice {
   type: "workflow-notice";
@@ -369,6 +370,7 @@ export class PushNotificationService {
     const requestThread = agentEventRequestThread(event);
     const channel = requestThread ? (this.#options.channelForThread?.(requestThread) ?? null) : null;
     let answer: { id: string; text: string; createdAt: string } | null | undefined;
+    let routineName: string | null | undefined;
     for (const registration of targets) {
       const { stored } = registration;
       const { value, memberId, sessionId } = stored;
@@ -398,13 +400,14 @@ export class PushNotificationService {
       if (value.preview && subject.kind === "reply" && event.type === "turn-completed" && answer === undefined) {
         answer = yield* this.#answer(event, memberId, agents, thread?.taskId ?? null);
       }
+      if (value.preview && routineName === undefined) routineName = this.#routineNameOfFailedTurn(event);
       const notice = value.preview
         ? (notificationForAgentEvent(
             event,
             agents,
             translate,
             level,
-            { reply: answer?.text ?? null, redact: redactText },
+            { reply: answer?.text ?? null, redact: redactText, routineName },
             eventChannel,
           ) ?? fixed)
         : fixed;
@@ -610,6 +613,15 @@ export class PushNotificationService {
       (used !== null && now - used < awayAfterMs) ||
       this.#options.atHostComputer(memberId, delivery.hostEvent, awayAfterMs)
     );
+  }
+
+  #routineNameOfFailedTurn(event: AgentEvent): string | null {
+    if (event.type !== "turn-completed" || event.status !== "failed" || event.origin !== "routine") return null;
+    try {
+      return this.#options.agents.routineNameOfFailedTurn?.(event.agentId, event.turnId) ?? null;
+    } catch {
+      return null;
+    }
   }
 
   #answer = Effect.fn("PushNotifications.answer")(function* (

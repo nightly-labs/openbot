@@ -12,6 +12,8 @@ export const messages = defineMessages("notification", {
   "notification.failed": "Stopped with an error.",
   "notification.subagentFailed": "A subagent stopped with an error.",
   "notification.subagentFailedFor": "A subagent stopped with an error: {task}",
+  "notification.routineFailed": "A routine stopped with an error.",
+  "notification.routineFailedFor": "A routine stopped with an error: {routine}",
   "notification.channelTitle": "{agent} in {channel}",
   "notification.channelMessage": "Sent a message.",
   "notification.usageLimit.title": "{provider} account reached its limit",

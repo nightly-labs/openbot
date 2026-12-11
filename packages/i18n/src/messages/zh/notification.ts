@@ -13,6 +13,8 @@ export const messages = {
   "notification.failed": "因错误而停止。",
   "notification.subagentFailed": "一个子助手因错误而停止。",
   "notification.subagentFailedFor": "一个子助手因错误而停止：{task}",
+  "notification.routineFailed": "一个自动化任务因错误而停止。",
+  "notification.routineFailedFor": "一个自动化任务因错误而停止：{routine}",
   "notification.channelTitle": "{channel} 中的 {agent}",
   "notification.channelMessage": "发来一条消息。",
   "notification.usageLimit.title": "{provider} 账号已达上限",

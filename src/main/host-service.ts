@@ -200,7 +200,15 @@ interface HostServiceOptions {
   appVersion: string;
   store: TeamStore;
   agents: ForwardedApiOptions["agents"] &
-    Pick<AgentService, "adoptConversationReads" | "branchTask" | "listTaskReads" | "markTaskRead" | "readTask">;
+    Pick<
+      AgentService,
+      | "adoptConversationReads"
+      | "branchTask"
+      | "listTaskReads"
+      | "markTaskRead"
+      | "readTask"
+      | "routineNameOfFailedTurn"
+    >;
   agentsReady: NonNullable<ForwardedApiOptions["agentsReady"]>;
   skills: NonNullable<ForwardedApiOptions["skills"]>;
   sidebarLayout: NonNullable<ForwardedApiOptions["sidebarLayout"]>;
@@ -1429,6 +1437,10 @@ export class HostService extends EventEmitter<HostEvents> {
 
   readAgentTask(agentId: string, taskId: string) {
     return this.#options.agents.readTask(agentId, taskId);
+  }
+
+  routineNameOfFailedTurn(agentId: string, turnId: string): string | null {
+    return this.#options.agents.routineNameOfFailedTurn(agentId, turnId);
   }
 
   readAgentConversationPage(agentId: string, anchor: ConversationPageAnchor = { type: "latest" }, limit = 50) {
