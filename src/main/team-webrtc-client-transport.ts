@@ -5,6 +5,14 @@ import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-
 import { SIGNAL_GO_AWAY_WITHIN_MS_LIMIT } from "@openbot/contracts/signal-protocol/messages";
 import { addAttachmentDimensions } from "@openbot/contracts/team-protocol/attachment-dimensions-v1";
 import {
+  CONDITIONAL_READ_NOT_MODIFIED,
+  ConditionalReadCache,
+  conditionalReadBody,
+  conditionalReadKey,
+  isConditionalReadRevision,
+  isConditionalReadRoute,
+} from "@openbot/contracts/team-protocol/conditional-read-v1";
+import {
   decodeTeamProtocolSupportExpanded,
   teamCapabilitiesForProtocol,
   teamCapabilityLists,
@@ -247,6 +255,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
   readonly #operations = new Set<Deferred.Deferred<void>>();
   #stopping: Deferred.Deferred<void, RemoteWorkflowError> | null = null;
   readonly #hostSupport = new Map<string, { protocol: number; queueWelcome?: boolean }>();
+  readonly #conditionalReads = new Map<string, ConditionalReadCache<TeamProtocolV2Json>>();
   readonly #active = new Map<string, ActiveHost>();
   readonly #retainedSessions = new Map<string, RetainedSession>();
   readonly #connectRetries = new Map<string, { failure: RemoteWorkflowError; failures: number; retryAt: number }>();
@@ -606,6 +615,31 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
             })
           : null;
         const requestId = crypto.randomUUID();
+        const payloadBody = binary
+          ? null
+          : yield* remoteDecode(() =>
+              sideRoute
+                ? sideRoute.request(path, init.body, {
+                    channelIsolation: true,
+                    channelPicture: true,
+                    channelBrowser: true,
+                    providerManyAccounts: true,
+                    providerManyAccountsV2: true,
+                  })
+                : encodeTeamProtocolV9WebRtcHttpRequest(method, path, init.body, {
+                    ...(init.preserveSemanticTags === undefined
+                      ? {}
+                      : { preserveSemanticTags: init.preserveSemanticTags }),
+                    ...(init.agentCreateModel === undefined ? {} : { agentCreateModel: init.agentCreateModel }),
+                  }),
+            );
+        const conditional = isConditionalReadRoute(method, path)
+          ? {
+              key: conditionalReadKey(method, path, JSON.stringify(payloadBody)),
+              cache: this.#conditionalCache(hostId),
+            }
+          : null;
+        const held = conditional?.cache.held(conditional.key);
         const frame = yield* remoteDecode(() =>
           encodeTeamProtocolV2Frame({
             version: 2,
@@ -615,22 +649,8 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
             payload: {
               method,
               path,
-              body: binary
-                ? null
-                : sideRoute
-                  ? sideRoute.request(path, init.body, {
-                      channelIsolation: true,
-                      channelPicture: true,
-                      channelBrowser: true,
-                      providerManyAccounts: true,
-                      providerManyAccountsV2: true,
-                    })
-                  : encodeTeamProtocolV9WebRtcHttpRequest(method, path, init.body, {
-                      ...(init.preserveSemanticTags === undefined
-                        ? {}
-                        : { preserveSemanticTags: init.preserveSemanticTags }),
-                      ...(init.agentCreateModel === undefined ? {} : { agentCreateModel: init.agentCreateModel }),
-                    }),
+              body: payloadBody,
+              ...(held === undefined ? {} : { ifRevision: held.revision }),
               ...teamCapabilityLists(
                 capabilityProtocol,
                 teamCapabilitiesForProtocol(capabilityProtocol).filter(
@@ -670,6 +690,22 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
             cause: new TeamWebRtcRequestError(502, "protocol_error", "The host returned an invalid response."),
           });
         }
+        const unchanged =
+          envelope.status === CONDITIONAL_READ_NOT_MODIFIED && held !== undefined
+            ? conditionalReadBody(held)
+            : undefined;
+        if (envelope.status === CONDITIONAL_READ_NOT_MODIFIED && unchanged === undefined) {
+          return yield* new RemoteWorkflowError({
+            cause: new TeamWebRtcRequestError(502, "protocol_error", "The host returned an invalid response."),
+          });
+        }
+        const wire =
+          unchanged === undefined ? { status: envelope.status, body: envelope.body } : { status: 200, body: unchanged };
+        if (conditional && wire.status === 200 && unchanged === undefined) {
+          if (isConditionalReadRevision(envelope.revision))
+            conditional.cache.store(conditional.key, envelope.revision, envelope.body ?? null);
+          else conditional.cache.forget(conditional.key);
+        }
         const fileRecord = isDynamicRecord(envelope.file) ? envelope.file : null;
         const transferId = fileRecord && isString(fileRecord.transferId) ? fileRecord.transferId : null;
         const inline = yield* remoteDecode(() => readInlineFileBody(envelope.file)).pipe(
@@ -689,12 +725,12 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
                 mimeType: inline.mimeType,
               }
             : undefined;
-        const status = envelope.status;
+        const status = wire.status;
         const body = file
           ? null
           : yield* remoteDecode(() =>
               sideRoute
-                ? sideRoute.response(path, status, envelope.body, {
+                ? sideRoute.response(path, status, wire.body, {
                     historyExtent: true,
                     channelAttention: true,
                     agentTaskUiBlocks: true,
@@ -716,7 +752,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
                     method,
                     path,
                     status,
-                    envelope.body,
+                    wire.body,
                     this.#hostSupport.get(hostId)?.queueWelcome,
                   ),
             ).pipe(
@@ -732,10 +768,10 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
               ),
             );
         if (this.#sendsWireExtensions(hostId)) {
-          addSkillSuggestionNames(body, envelope.body);
-          addPromptQuestionDetails(body, envelope.body);
+          addSkillSuggestionNames(body, wire.body);
+          addPromptQuestionDetails(body, wire.body);
         }
-        addAttachmentDimensions(body, envelope.body);
+        addAttachmentDimensions(body, wire.body);
         if (method === "GET" && path === "/v1/compatibility" && status === 200) {
           const support = yield* remoteDecode(() => decodeTeamProtocolSupportExpanded(body));
           const protocol = Math.min(support.protocol.maximum, LOCAL_TEAM_PROTOCOL.maximum);
@@ -746,10 +782,18 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
               : {}),
           });
         }
-        return { status: envelope.status, body, ...(file ? { file } : {}) };
+        return { status: wire.status, body, ...(file ? { file } : {}) };
       }).pipe(Effect.onExit((exit) => Effect.sync(() => profile?.end(exit)))),
     );
   }).bind(this);
+
+  #conditionalCache(hostId: string): ConditionalReadCache<TeamProtocolV2Json> {
+    const known = this.#conditionalReads.get(hostId);
+    if (known) return known;
+    const cache = new ConditionalReadCache<TeamProtocolV2Json>();
+    this.#conditionalReads.set(hostId, cache);
+    return cache;
+  }
 
   readonly #learnHostProtocol = Effect.fn("TeamWebRtcClient.learnHostProtocol")(function* (
     this: TeamWebRtcClientTransport,
@@ -887,6 +931,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     this.#sessionsDroppedForRefusedTicket.delete(hostId);
     this.#closes.set(hostId, (this.#closes.get(hostId) ?? 0) + 1);
     this.#hostSupport.delete(hostId);
+    this.#conditionalReads.delete(hostId);
     this.#lastAnswerAt.delete(hostId);
     this.#lastProgressAt.delete(hostId);
     this.#files.setPeerAuthenticated(hostId, false);
@@ -1007,6 +1052,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     active.connecting = done;
     this.#retainedSessions.delete(hostId);
     this.#hostSupport.delete(hostId);
+    this.#conditionalReads.delete(hostId);
     this.#active.set(hostId, active);
     const closes = this.#closes.get(hostId) ?? 0;
     const attemptId = this.#options.connectTrace?.begin(hostId);
@@ -1648,6 +1694,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     this.#eventAckTimers.delete(hostId);
     this.#lastTyping.delete(hostId);
     this.#typingInFlight.delete(hostId);
+    this.#conditionalReads.delete(hostId);
     for (const [requestId, pending] of this.#pending) {
       if (pending.hostId !== hostId) continue;
       clearTimeout(pending.timer);

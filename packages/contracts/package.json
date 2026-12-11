@@ -433,6 +433,7 @@
     "./team-protocol/client-browser-v1": "./src/team-protocol/client-browser-v1.ts",
     "./team-protocol/reasoning-efforts-v1": "./src/team-protocol/reasoning-efforts-v1.ts",
     "./team-protocol/sidebar-folders-v1": "./src/team-protocol/sidebar-folders-v1.ts",
+    "./team-protocol/conditional-read-v1": "./src/team-protocol/conditional-read-v1.ts",
     "./team-protocol/dashboard-v1": "./src/team-protocol/dashboard-v1.ts",
     "./team-protocol/library-folders-events-v1": "./src/team-protocol/library-folders-events-v1.ts",
     "./team-protocol/library-folders-v1": "./src/team-protocol/library-folders-v1.ts",

@@ -182,7 +182,7 @@ export function AgentEventBridge() {
   let promptListScope = 0;
   const endedDuringPromptListRead = new Set<string>();
   const askedDuringPromptListRead = new Set<string>();
-  let modelRefresh = 0;
+  let modelRead: "idle" | "reading" | "again" = "idle";
 
   function handleAgentEvent(event: AgentEvent) {
     if (
@@ -195,15 +195,7 @@ export function AgentEventBridge() {
     switch (event.type) {
       case "status":
         applyAgentStatus(event.status);
-        if (event.status.phase === "ready" || event.status.phase === "blocked") {
-          const request = ++modelRefresh;
-          void agentsPort()
-            .agent.listModels()
-            .then((models) => {
-              if (request === modelRefresh) setModelOptions(models);
-            })
-            .catch(() => undefined);
-        }
+        if (event.status.phase === "ready" || event.status.phase === "blocked") readModelOptions();
         return;
       case "usage-changed":
         applyAccountUsage(event.usage);
@@ -570,6 +562,25 @@ export function AgentEventBridge() {
         toast.error(providerErrorTitle(event.code), { description: toastKey, report });
       }
     }
+  }
+
+  function readModelOptions(): void {
+    if (modelRead !== "idle") {
+      modelRead = "again";
+      return;
+    }
+    modelRead = "reading";
+    void agentsPort()
+      .agent.listModels()
+      .then((models) => {
+        if (modelRead === "reading") setModelOptions(models);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        const again = modelRead === "again";
+        modelRead = "idle";
+        if (again) readModelOptions();
+      });
   }
 
   function readListedPrompts(): void {

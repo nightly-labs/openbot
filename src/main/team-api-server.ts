@@ -120,6 +120,14 @@ import {
   type TeamClientUseKind,
 } from "@openbot/contracts/team-protocol/client-kind-v1";
 import { CODEX_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/codex-api-key-v1";
+import {
+  CONDITIONAL_READ_CAPABILITY,
+  CONDITIONAL_READ_NOT_MODIFIED,
+  conditionalReadEntityTag,
+  conditionalReadRevisionFromEntityTag,
+  isConditionalReadRoute,
+  SYNC_ONLY_RELOAD_CAPABILITY,
+} from "@openbot/contracts/team-protocol/conditional-read-v1";
 import { CONTEXT_COMPACTION_SIZES_CAPABILITY } from "@openbot/contracts/team-protocol/context-compaction-sizes-v1";
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
 import {
@@ -394,6 +402,7 @@ import {
   CHANNELS_SYNC_COLLECTION,
   CONVERSATION_READS_SYNC_COLLECTION,
   CRM_CUSTOMERS_SYNC_COLLECTION,
+  HIDDEN_AGENTS_SYNC_COLLECTION,
   NOTIFICATION_LEVELS_SYNC_COLLECTION,
   QUEUE_SYNC_COLLECTION,
   ROUTINES_SYNC_COLLECTION,
@@ -486,6 +495,7 @@ import { RemoteScreenError } from "./remote-screen-gateway";
 import { RemoteWorkflowError, remoteCall, toRemoteWorkflowError } from "./remote-service-effects";
 import { createAttachmentSizeCache, createAttachmentThumbhashCache } from "./team-api/attachment-sizes";
 import { isClientUse } from "./team-api/client-use";
+import { conditionalReadRevision } from "./team-api/conditional-read";
 import type {
   TeamApiMcpNewServerScope,
   TeamApiMcpServerOwners,
@@ -824,7 +834,14 @@ export class TeamApiServer {
   #hostRestart: HostRestartEvent = { type: HOST_RESTART_EVENT, state: "none", version: null };
   readonly #responseRoutes = new WeakMap<
     ServerResponse,
-    { method: string; path: string; protocol: number; capabilities: Set<string>; hiddenAgentIds?: ReadonlySet<string> }
+    {
+      method: string;
+      path: string;
+      protocol: number;
+      capabilities: Set<string>;
+      hiddenAgentIds?: ReadonlySet<string>;
+      ifRevision?: string | null;
+    }
   >();
   readonly #duplicateRequests = new Map<
     string,
@@ -1316,6 +1333,10 @@ export class TeamApiServer {
     return sent;
   }
 
+  #syncCarries(client: Ws.WebSocket, connection: EventClientState, collection: string): boolean {
+    return connection.capabilities.has(SYNC_ONLY_RELOAD_CAPABILITY) && this.#sync.subscribed(client, collection);
+  }
+
   #sendNotificationLevels(memberId: string): void {
     const levels = this.#options.agentNotificationLevels;
     if (!levels) return;
@@ -1325,7 +1346,8 @@ export class TeamApiServer {
       if (
         connection.memberId !== memberId ||
         !connection.capabilities.has(AGENT_NOTIFICATION_LEVELS_CAPABILITY) ||
-        client.readyState !== webSockets.WebSocket.OPEN
+        client.readyState !== webSockets.WebSocket.OPEN ||
+        this.#syncCarries(client, connection, NOTIFICATION_LEVELS_SYNC_COLLECTION.name)
       )
         continue;
       const member = this.#connectionMember(connection);
@@ -1365,7 +1387,8 @@ export class TeamApiServer {
       if (
         connection.memberId !== memberId ||
         !connection.capabilities.has(SIDEBAR_PINS_CAPABILITY) ||
-        client.readyState !== webSockets.WebSocket.OPEN
+        client.readyState !== webSockets.WebSocket.OPEN ||
+        this.#syncCarries(client, connection, SIDEBAR_PINS_SYNC_COLLECTION.name)
       )
         continue;
       const member = this.#connectionMember(connection);
@@ -1477,6 +1500,7 @@ export class TeamApiServer {
         path: url.pathname,
         protocol: requestProtocol(request),
         capabilities: requestCapabilities(request),
+        ifRevision: conditionalReadRevisionFromEntityTag(request.headers["if-none-match"]),
       });
 
       if (method === "GET" && url.pathname === TEAM_API_ROUTES.compatibility) {
@@ -2366,6 +2390,11 @@ export class TeamApiServer {
       const requiredCapability = eventCapability(event);
       if (requiredCapability && !connection.capabilities.has(requiredCapability)) continue;
       if (
+        event.type === "hidden-agents-changed" &&
+        this.#syncCarries(client, connection, HIDDEN_AGENTS_SYNC_COLLECTION.name)
+      )
+        continue;
+      if (
         (event.type === "conversation" ||
           event.type === "agent-task-conversation" ||
           event.type === "agent-task-conversation-delta") &&
@@ -3243,7 +3272,21 @@ export class TeamApiServer {
     const route = this.#responseRoutes.get(response);
     if (!route) throw new Error("Team API response route is unavailable.");
     const body = this.#encodeBody(route, status, value);
-    response.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+    const revision =
+      status === 200 &&
+      route.capabilities.has(CONDITIONAL_READ_CAPABILITY) &&
+      isConditionalReadRoute(route.method, route.path)
+        ? conditionalReadRevision(body)
+        : null;
+    if (revision !== null && route.ifRevision === revision) {
+      response.writeHead(CONDITIONAL_READ_NOT_MODIFIED, { ETag: conditionalReadEntityTag(revision) });
+      response.end();
+      return "handled";
+    }
+    response.writeHead(status, {
+      "Content-Type": "application/json; charset=utf-8",
+      ...(revision === null ? {} : { ETag: conditionalReadEntityTag(revision) }),
+    });
     response.end(`${body}\n`);
     return "handled";
   }
