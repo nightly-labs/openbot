@@ -29,6 +29,7 @@ import type { QuickActionTarget } from "@/features/quick-actions/model/quick-act
 import { shareOpenBot } from "@/features/quick-actions/model/share-app";
 import { setQuickActionNavigator } from "@/features/quick-actions/quick-actions-native";
 import { chatPerfProbe } from "@/features/screen-metrics/chat-perf-probe";
+import "@/features/screen-metrics/routines-perf-probe";
 import { screenOpenProbe } from "@/features/screen-metrics/screen-open-probe";
 import { requestHomeSearch } from "@/features/search/model/home-search-request";
 import { AppDrawerShell, useAppDrawer } from "@/features/servers/components/app-drawer-shell";

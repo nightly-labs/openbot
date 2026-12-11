@@ -246,6 +246,7 @@ import type { PushNotificationPreview } from "@/features/push-notifications/push
 import { usePushNotifications } from "@/features/push-notifications/use-push-notifications";
 import { useSyncedNotificationLevelsLoader } from "@/features/push-notifications/use-synced-notification-levels";
 import { QuickActionsSync } from "@/features/quick-actions/quick-actions-sync";
+import { routinePerfMarks } from "@/features/screen-metrics/perf-marks";
 import { workloadProbe } from "@/features/screen-metrics/workload-probe";
 import { forgetAgentBackdrops, retainAgentBackdrops } from "@/features/settings/model/chat-backdrop";
 import { setSyncedNotificationLevels } from "@/features/settings/model/notification-levels";
@@ -1014,6 +1015,8 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       largeDownload?: RemoteLargeDownload,
       download?: RemoteDownloadWatch,
     ): Promise<T> => {
+      const simulatedNetwork = routinePerfMarks.request();
+      if (simulatedNetwork) await simulatedNetwork;
       if (serverId) await connectionWaits.whenConnected(serverId);
       const client = serverId ? connections.current.get(serverId)?.client : null;
       if (!client) throw new ConnectionUnavailableError(currentText().t("mobile.workspace.error.transportNotReady"));

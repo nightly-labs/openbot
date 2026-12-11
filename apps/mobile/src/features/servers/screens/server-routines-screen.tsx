@@ -21,6 +21,7 @@ import { useCSSVariable, useUniwind } from "uniwind";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { useChannels } from "@/features/channels/components/use-channels";
+import { routinePerfMarks } from "@/features/screen-metrics/perf-marks";
 import { DAY_STRIP_LENGTH, DayStrip } from "@/features/servers/components/day-strip";
 import { ServerUnavailableView } from "@/features/servers/components/server-unavailable-view";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
@@ -128,6 +129,18 @@ export function ServerRoutinesScreen() {
   const needed = weeks.slice(1, 1 + neededWeeks.length);
   const neededData = needed.flatMap((week) => (week.data ? [week.data] : []));
   const ready = neededData.length === needed.length;
+
+  const allLoaded = weeks.every((week) => week.data !== undefined);
+  const failed = needed.some((week) => week.isError);
+  useEffect(() => {
+    if (ready) routinePerfMarks.routines("shown");
+  }, [ready]);
+  useEffect(() => {
+    if (allLoaded) routinePerfMarks.routines("complete");
+  }, [allLoaded]);
+  useEffect(() => {
+    if (failed) routinePerfMarks.routines("failed");
+  }, [failed]);
 
   useEffect(() => {
     const clock = setInterval(() => setNow(new Date()), 60_000);
