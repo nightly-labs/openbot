@@ -75,7 +75,13 @@ import { desktopAnalytics } from "../../analytics";
 import { writeClipboardText } from "../../clipboard";
 import { HostedUpsellRoutinesNotice, hostedUpsellRoutineCreated } from "../servers/hosted-server-upsell-controller";
 import { trackRoutineAction } from "./routine-analytics";
-import { isEventRoutine, routineListSummary, routinePausedByRunLabel, routineScheduleOf } from "./routine-summary";
+import {
+  isEventRoutine,
+  routineListSummary,
+  routineListTimeZone,
+  routinePausedByRunLabel,
+  routineScheduleOf,
+} from "./routine-summary";
 import type { RoutineEditorRecord, RoutinesPort } from "./routines-port";
 import { createWebhookStatusRetry } from "./webhook-status-retry";
 
@@ -1043,6 +1049,9 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
                                 </small>
                                 <Show when={routinePausedByRunLabel(routine(), text)}>
                                   {(reason) => <small>{reason()}</small>}
+                                </Show>
+                                <Show when={routineListTimeZone(routine(), text)}>
+                                  {(zone) => <small class="agent-routine-zone">{zone()}</small>}
                                 </Show>
                               </span>
                             </Button>

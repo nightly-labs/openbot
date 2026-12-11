@@ -129,6 +129,11 @@
   white-space: nowrap;
 }
 
+.agent-routine-row small.agent-routine-zone {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .agent-routine-row strong {
   color: var(--openbot-text-primary);
   font-size: var(--openbot-text-md);

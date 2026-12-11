@@ -29,6 +29,15 @@ export function routineListSummary(routine: RoutineEditorRecord, text: RoutineTe
   return routineDraftSummary(draft, text);
 }
 
+export function routineListTimeZone(routine: RoutineEditorRecord, text: RoutineText): string | undefined {
+  if (isEventRoutine(routine) && routine.trigger.kind !== "schedule") return undefined;
+  if (ZONE_FREE_SCHEDULES.has(routineScheduleOf(routine).kind)) return undefined;
+  if (routinePausedByRunLabel(routine, text)) return undefined;
+  return routineTimeZoneLabel(routine, text);
+}
+
+const ZONE_FREE_SCHEDULES: ReadonlySet<RoutineSchedule["kind"]> = new Set(["hourly", "interval"]);
+
 export function routinePausedByRunLabel(
   routine: Pick<RoutineFields, "active" | "timezone" | "pausedByRun">,
   text: RoutineText,
