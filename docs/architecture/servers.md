@@ -1342,6 +1342,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `agent-access-v1` | Read and set the roles that give members access to agents (see [Roles](#roles)) | `hostAdmin` |
 | `server-audit-v1` | Read the changes to the members, roles and agent access of the server (see [Audit log](#audit-log)). Protocol 9 only | `hostAdmin` |
 | `server-recap-v1` | Read the Your Year with OpenBot recap of the server (see [Server recap](#server-recap)). Every member. Protocol 10 only | `agent` |
+| `routine-calendar-v1` | Read the routine calendar of a range in one request (see the Team API notes). Every member, with the visibility of the agent and channel lists. Protocol 10 only | `agent` |
 | `discord-access-v1` | Read and set which Discord roles can use OpenBot in a Discord server; list its roles | `messaging` |
 | `events-v1` | Manage webhook routines, their secrets, and activity | `events` |
 | `routine-recovery-v1` | Read and set a routine's missed-run policy; read its runs with the missed occurrences | `events` |
