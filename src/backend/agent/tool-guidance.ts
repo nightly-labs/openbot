@@ -165,7 +165,7 @@ function openbotGuidance(namespace: string, tool: string): string {
     case "generate_video":
       return "openbot.list_media_models (with tool_call) gives the model ids, options and prices; use them when the user names a model, an option or a price. Each call makes one file and spends credits: make no variants that the user did not ask for. To edit a picture, give its local path in images. When the user declines or skips, tell the user and do not try again. Use plain words, not field names.";
     case "dashboard":
-      return "Use the Dashboard for numbers that the user wants to see again, not for a one-time answer. List the cards first and update a card that shows the same thing, instead of adding a second card. Keep each chart small: the data rows that the card needs, not a full history. Give a number card a change, a trend or a progress when the data has one, and use numbers for 2 to 4 related counts, not a caption with many numbers. tone tells if the change is good for the user: fewer errors is down and good. For a number card, leave out cols and rows: OpenBot picks a size that fits.";
+      return "Use the Dashboard for numbers the user wants to see again, not a one-time answer. List cards first; update a card that shows the same thing. Keep charts small. Add change, trend or progress when the data has one; tone is for the user: fewer errors is down and good.";
     case "set_backdrop":
       return "Check the page with openbot.html_preview first when you can. Give matching bubbles colors unless the user wants the page only.";
     case "react_to_user_message":
