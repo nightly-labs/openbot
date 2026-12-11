@@ -1,5 +1,5 @@
 import { ProviderLogo } from "@openbot/brand";
-import { agentProviderName } from "@openbot/contracts/ipc";
+import { agentProviderName, poolsProviderAccounts } from "@openbot/contracts/ipc";
 import { planLimitWindowKind, usagePaceRemainingPercent } from "@openbot/team-client/plan-limits";
 import { Button, buttonVariants, ChartArea, Layers, MotionTooltip, Popover, RefreshCw, toast } from "@openbot/ui";
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
@@ -205,6 +205,12 @@ function AccountList(props: {
         const key = () => accountUsageRowKey(row());
         const open = () => props.expanded === key();
         const name = () => row().accountName ?? row().name;
+        const summary = () => {
+          const remaining = row().remainingPercent;
+          return remaining === null
+            ? t("account.usage.notReported")
+            : t("account.usage.window.remaining", { percent: text.format.percent(remaining / 100) });
+        };
         const paceShown = () => props.pace?.shown.includes(key());
         return (
           <div class="usage-rail-entry" data-open={open() ? "true" : "false"}>
@@ -233,18 +239,7 @@ function AccountList(props: {
                 </Show>
               </span>
               <Show when={row().windows.length} fallback={<UsageUnavailable row={row()} />}>
-                <Show
-                  when={columns().length}
-                  fallback={
-                    <span class="usage-rail-summary">
-                      {t("account.usage.window.remaining", {
-                        percent: text.format.percent(
-                          (row().remainingPercent ?? Math.min(...row().windows.map((w) => w.remainingPercent))) / 100,
-                        ),
-                      })}
-                    </span>
-                  }
-                >
+                <Show when={columns().length} fallback={<span class="usage-rail-summary">{summary()}</span>}>
                   <For each={row().windows}>
                     {(reading) => (
                       <span class="usage-rail-cell" data-usage-tone={reading.tone}>
@@ -333,7 +328,7 @@ function ProviderSection(props: UsageActions & { rows: Row[]; first: Row; now: n
               </span>
             )}
           </Show>
-          <Show when={multiple() || props.first.pool}>
+          <Show when={props.first.pool || (multiple() && poolsProviderAccounts(props.first.provider))}>
             <span class="usage-rail-status" data-enabled={props.first.pool ? "true" : "false"}>
               <Layers aria-hidden="true" />
               {t(props.first.pool ? "account.usage.poolOn" : "account.usage.poolOff")}
@@ -365,6 +360,9 @@ function ProviderSection(props: UsageActions & { rows: Row[]; first: Row; now: n
           <ChartArea aria-hidden="true" />
         </Button>
       </div>
+      <Show when={!multiple() && props.first.pool === "excluded"}>
+        <div class="usage-rail-outside">{t("provider.account.notInPool")}</div>
+      </Show>
       <Show
         when={multiple()}
         fallback={
