@@ -82,6 +82,7 @@ import { CONVERSATION_FILE_SEARCH_CAPABILITY } from "@openbot/contracts/team-pro
 import { CONVERSATION_UNREAD_FROM_CAPABILITY } from "@openbot/contracts/team-protocol/conversation-unread-from-v1";
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
 import { AGENT_HIDDEN_CAPABILITY, AGENT_HIDDEN_WORK_CAPABILITY } from "@openbot/contracts/team-protocol/current";
+import { DASHBOARD_PAGES_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard-pages-v1";
 import { DASHBOARD_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard-v1";
 import { DISCORD_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/discord-access-v1";
 import { EMAIL_DRAFTS_CAPABILITY } from "@openbot/contracts/team-protocol/email-drafts-v1";
@@ -270,6 +271,7 @@ import {
 import { matchesShortcut } from "../../keyboard-shortcut-preference";
 import { queuedDeliveriesInOrder } from "../../queue-reconciliation";
 import { backgroundWorkKey } from "../conversation/background-work-key";
+import { dashboardModelPicker } from "../dashboard/dashboard-model-picker";
 import "katex/contrib/copy-tex";
 import "../../selection-copy";
 import type { CreationPreference } from "@openbot/ui/features/agents/agent-creation-model";
@@ -359,6 +361,7 @@ import { trackUsageLimitShown, usageLimitAskFrom } from "../conversation/usage-l
 import { CreditModelsProvider, createCreditModels, useCreditModels } from "../credits/credits-context";
 import { createCrmEnabled } from "../crm/crm-enabled";
 import { createDashboardCardCount } from "../dashboard/dashboard-card-count";
+import { requestDashboardPage } from "../dashboard/dashboard-pages-store";
 import type { DashboardPort } from "../dashboard/dashboard-port";
 import { dashboardUpdatePrompt } from "../dashboard/dashboard-prompt";
 import { createEmailEnabled } from "../email/email-enabled";
@@ -1631,13 +1634,60 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     onDashboardChanged: (_serverId, listener) =>
       workspace.onHostEvent((event) => {
         if (event.type === "dashboard-changed") listener(event.cards);
+        if (event.type === "agent-access-changed") listener(null);
       }),
+    onDashboardPagesChanged(serverId, listener) {
+      const refresh = () => {
+        if (workspace.state.host?.hostId === serverId) listener();
+      };
+      const stop = workspace.onHostEvent((event) => {
+        if (
+          event.type === "dashboard-pages-changed" ||
+          event.type === "routines-changed" ||
+          event.type === "agent-access-changed"
+        )
+          refresh();
+      });
+      const stopResync = workspace.onHostResync(refresh);
+      return () => {
+        stop();
+        stopResync();
+      };
+    },
+    sendMessage: async (_serverId, agentId, text) => {
+      const sent = await workspace.send(agentId, text, [], undefined, crypto.randomUUID());
+      if ("error" in sent) throw new Error(sent.error);
+    },
   });
+  const dashboardPagesAllowed = () => workspace.state.capabilities.includes(DASHBOARD_PAGES_CAPABILITY);
+  const dashboardPageOpener = () => {
+    const serverId = server()?.id;
+    if (!serverId || !dashboardPagesAllowed()) return undefined;
+    return (pageId: string, trigger: HTMLElement | null) => {
+      requestDashboardPage(serverId, pageId);
+      void openHostPage(serverId, "dashboard", trigger);
+    };
+  };
+  function openDashboardAgentChat(agentId: string): void {
+    void select(agentId);
+  }
   const dashboardCards = createDashboardCardCount(() => {
     const id = server()?.id;
     return id !== undefined && dashboardAllowed() ? id : null;
   }, dashboardCalls);
   const dashboardAgentName = (agentId: string) => workspace.profiles().find((profile) => profile.id === agentId)?.name;
+  const dashboardModelChoice = (agentId: string) =>
+    workspace.state.status === "online"
+      ? dashboardModelPicker({
+          agent: workspace.profiles().find((profile) => profile.id === agentId),
+          modelOptions: models(),
+          agentStatus: providerAdmin.status(),
+          save: async (id, updates) => {
+            await workspace.runtime.updateAgent({ agentId: id, ...updates });
+            await workspace.refresh();
+          },
+        })
+      : undefined;
   function askDashboardUpdate(serverId: string, card: DashboardCard): void {
     const prompt = dashboardUpdatePrompt(card);
     void select(card.agentId).then(() => controller.appendPluginPrompt({ serverId, agentId: card.agentId }, prompt));
@@ -3779,9 +3829,14 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                               <DashboardScreen
                                 serverId={serverId}
                                 port={dashboardCalls}
+                                server={server()}
+                                levels={hostAgentLevels}
                                 agentName={dashboardAgentName}
                                 onAskUpdate={(card) => askDashboardUpdate(serverId, card)}
                                 onOpenLink={(url) => void openWebLink(url)}
+                                pagesEnabled={dashboardPagesAllowed()}
+                                onOpenAgentChat={openDashboardAgentChat}
+                                modelPicker={dashboardModelChoice}
                               />
                             </Loading>
                           )}
@@ -4678,6 +4733,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     if (id) void openServerSettings(id, null, "google-apps");
                   }}
                   googleAppsUsageCalls={hostGoogleAppsUsageCalls}
+                  onOpenDashboardPage={dashboardPageOpener()}
                   agent={conversationAgent()}
                   agents={workspace.profiles()}
                   mentionAgents={mentionAgents()}

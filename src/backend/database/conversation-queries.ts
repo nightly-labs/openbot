@@ -13,6 +13,7 @@ import type {
 import {
   AGENT_WELCOME_ITEM_TYPE,
   CHANNEL_RESUME_ITEM_TYPE,
+  DASHBOARD_PAGE_EVENT_ITEM_TYPE_PREFIX,
   HOSTED_SITE_EVENT_ITEM_TYPE_PREFIX,
   isAttachmentSummary,
   MARKETPLACE_SUGGESTION_ITEM_TYPE_PREFIX,
@@ -59,6 +60,7 @@ export interface ConversationMarkerExclusions {
   excludeHostedSiteEvents?: boolean;
   excludeRoutineQuietAnswers?: boolean;
   excludeSettingLinks?: boolean;
+  excludeDashboardPageEvents?: boolean;
 }
 
 interface ThreadExtent {
@@ -966,6 +968,9 @@ export function conversationMarkerSqlFilter(exclusions: ConversationMarkerExclus
       : "",
     exclusions.excludeRoutineQuietAnswers ? `AND COALESCE(item_type, '') != '${ROUTINE_QUIET_ANSWER_ITEM_TYPE}'` : "",
     exclusions.excludeSettingLinks ? `AND COALESCE(item_type, '') NOT LIKE '${SETTING_LINK_ITEM_TYPE_PREFIX}%'` : "",
+    exclusions.excludeDashboardPageEvents
+      ? `AND COALESCE(item_type, '') NOT LIKE '${DASHBOARD_PAGE_EVENT_ITEM_TYPE_PREFIX}%'`
+      : "",
   ]
     .filter(Boolean)
     .join("\n");

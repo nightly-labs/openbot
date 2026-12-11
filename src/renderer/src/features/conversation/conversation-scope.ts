@@ -2227,7 +2227,11 @@ export function createConversationViewScope(props: ConversationProps) {
           .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)),
   );
 
-  function openTaggedReference(kind: "tab" | "thread", id: string) {
+  function openTaggedReference(kind: "tab" | "thread" | "dashboard", id: string) {
+    if (kind === "dashboard") {
+      props.onOpenDashboardPage?.(id, null);
+      return;
+    }
     if (kind === "tab") {
       if (!browserTabs().some((tab) => tab.id === id)) return;
       if (props.activeBrowserTabId !== id) activateBrowserTab(id);
