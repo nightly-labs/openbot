@@ -600,6 +600,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:mobile-server-sync
 
+      - name: Run the conditional reads E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:conditional-read
+
       - name: Run the queue window E2E test
         if: ${{ !cancelled() }}
         run: bun run test:queue-window
@@ -660,6 +664,7 @@ jobs:
             .openbot-build/live-activity-send-window-e2e/
             .openbot-build/sync/
             .openbot-build/mobile-server-sync-e2e/
+            .openbot-build/conditional-read-bwr-e2e/
             .openbot-build/remote-server-sync-e2e/
             .openbot-build/remote-server-sync-webrtc-e2e/
             .openbot-build/release-version-comparator-e2e.json
@@ -798,6 +803,10 @@ jobs:
       - name: Run the side-thread open-wait E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:agent-waits-side-thread
+
+      - name: Run the plan continuation E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:plan-continuation
 
       - name: Run the browser takeover deadline E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
@@ -1320,6 +1329,7 @@ jobs:
             .openbot-build/routine-overnight-window-e2e/
             .openbot-build/agent-waits-tools-e2e/
             .openbot-build/agent-waits-side-thread-e2e/
+            .openbot-build/plan-continuation-e2e/
             .openbot-build/browser-takeover-deadline-e2e/
             .openbot-build/agent-hide-restore-e2e/
             .openbot-build/agent-create-retry-e2e/

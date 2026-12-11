@@ -371,6 +371,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   #keyChangedAt = new Map<string, number>();
   #accountHidden: ReadonlyMap<string, boolean> = new Map();
   #thisComputerServers: ReadonlySet<string> = new Set();
+  #chatWindowServerIds: ReadonlySet<string> = new Set();
   #registeredThisComputerServers: ReadonlySet<string> = new Set();
   #thisComputerMembersChanged: (serverId: string) => void = () => undefined;
   readonly #hostedServers: HostedServerWakeHooks | null;
@@ -478,7 +479,10 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     this.#refresh = new RemoteEventRefresh({
       request: (serverId, path, decoder, init) => this.#client.request(serverId, path, decoder, init),
       hasServer: (serverId) => this.#store.has(serverId),
-      onReceivedRuntimeSnapshot: (serverId, snapshot) => this.emit("receivedRuntimeSnapshot", serverId, snapshot),
+      onReceivedRuntimeSnapshot: (serverId, snapshot) => {
+        this.#events.runtimeSnapshotReceived(serverId);
+        this.emit("receivedRuntimeSnapshot", serverId, snapshot);
+      },
       onMemberChatColors: (serverId) => {
         if (this.#presence.has(serverId)) this.emit("presence", serverId, this.getPresence(serverId));
       },
@@ -516,6 +520,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       supports: (serverId, capability) => this.supportsCapability(serverId, capability),
       send: (serverId, message) => this.#sendSync(serverId, message),
       onChanged: (serverId, name) => this.emit("syncChanged", serverId, name),
+      focused: (serverId) => serverId === this.#store.activeServerId || this.#chatWindowServerIds.has(serverId),
     });
     this.sync.queues.onSynced((serverId, _agentId, [snapshot]) => {
       if (snapshot) this.emit("agent", serverId, { type: "queue-changed", snapshot });
@@ -1090,7 +1095,9 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   }
 
   setChatWindowServers(serverIds: ReadonlySet<string>): void {
+    this.#chatWindowServerIds = serverIds;
     this.#events.setChatWindowServers(serverIds);
+    for (const serverId of serverIds) this.sync.activate(serverId);
   }
 
   supportsCapability(serverId: string, capability: TeamCurrentCapability): boolean {
@@ -1140,9 +1147,10 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
 
   readonly refreshRuntimeSnapshots = Effect.fn("RemoteManager.refreshRuntimeSnapshots")(function* (
     this: RemoteServerManager,
+    serverId?: string,
   ) {
     if (this.#headlessHost) return;
-    yield* this.#events.refreshRuntimeSnapshots();
+    yield* this.#events.refreshRuntimeSnapshots(serverId);
   }).bind(this);
 
   select(serverId: string): Effect.Effect<ServerSummary[], RemoteWorkflowError> {
@@ -1155,6 +1163,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     const previousSelection = this.#store.selection;
     const selectionRevision = this.#store.setActiveServerId(serverId);
     this.#events.syncScopes();
+    this.sync.activate(serverId);
     yield* this.#store.persist().pipe(
       Effect.tapError(() =>
         Effect.sync(() => {
