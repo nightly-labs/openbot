@@ -211,11 +211,19 @@ async function main(): Promise<void> {
 
     const agentImage = nativeImage.createFromDataURL(await runCauseEffect(host.screenshot(tab.id)));
     assert.equal(hasPinColor(agentImage.crop(around(pinPoint))), false, "The agent screenshot shows a pin.");
-    await waitForPaintedFrame(contents);
-    assert.equal(hasPinColor(await contents.capturePage(around(pinPoint))), true, "The pins did not come back.");
+    await waitForPinColor(contents, pinPoint);
     recordCases("agent-screenshot-hides-pins");
 
+    await runCauseEffect(host.setVisible({ visible: false, bounds: { x: 0, y: 0, width: 800, height: 600 } }));
+    const hiddenImage = nativeImage.createFromDataURL(await runCauseEffect(host.screenshot(tab.id)));
+    assert.equal(hasPinColor(hiddenImage.crop(around(pinPoint))), false, "The hidden tab screenshot shows a pin.");
+    await runCauseEffect(host.setVisible({ visible: true, bounds: { x: 0, y: 0, width: 800, height: 600 } }));
+    await waitForPinColor(contents, pinPoint);
+    recordCases("agent-screenshot-of-hidden-tab-hides-pins");
+
+    const reloaded = new Promise<void>((resolve) => contents.once("did-finish-load", () => resolve()));
     contents.reload();
+    await reloaded;
     await settled(tab.id, (current) => current.title === "shop" && current.elementNotes?.picking === false);
     await contents.executeJavaScript(
       `new Promise((resolve) => { const seen = () => (document.querySelector("openbot-element-picker") ? resolve() : requestAnimationFrame(seen)); seen(); })`,
@@ -320,6 +328,14 @@ async function cornerOf(contents: WebContents, selector: string): Promise<{ x: n
       `(() => { const box = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: Math.round(box.left), y: Math.round(box.top) }; })()`,
     ),
   );
+}
+
+async function waitForPinColor(contents: WebContents, point: { x: number; y: number }): Promise<void> {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    await waitForPaintedFrame(contents);
+    if (hasPinColor(await contents.capturePage(around(point)))) return;
+  }
+  throw new Error("The pins did not come back.");
 }
 
 function around(point: { x: number; y: number }) {

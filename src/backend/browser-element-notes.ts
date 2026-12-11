@@ -53,8 +53,12 @@ function refuseSecretTab(tab: BrowserHostTab): Effect.Effect<void, BrowserOperat
     : Effect.void;
 }
 
+const CONCEAL_TIMEOUT_MS = 1_500;
+const REVEAL_TIMEOUT_MS = 5_000;
+
 export class BrowserElementNotePicker {
   readonly #emitChanged: () => void;
+  readonly #concealing = new WeakMap<BrowserHostTab, number>();
 
   constructor(emitChanged: () => void) {
     this.#emitChanged = emitChanged;
@@ -132,10 +136,25 @@ export class BrowserElementNotePicker {
 
   withoutPassivePins<A, E, R>(tab: BrowserHostTab, effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> {
     if (tab.elementNotes?.picking !== false || pagePins(tab).length === 0) return effect;
-    return run(tab, PICKER_CONCEAL_SCRIPT).pipe(
-      Effect.ignore,
-      Effect.andThen(effect),
-      Effect.ensuring(run(tab, PICKER_REVEAL_SCRIPT).pipe(Effect.ignore)),
+    return Effect.acquireUseRelease(
+      Effect.sync(() => this.#concealing.set(tab, (this.#concealing.get(tab) ?? 0) + 1)).pipe(
+        Effect.andThen(run(tab, PICKER_CONCEAL_SCRIPT).pipe(Effect.timeoutOption(CONCEAL_TIMEOUT_MS), Effect.ignore)),
+      ),
+      () => effect,
+      () => {
+        const count = (this.#concealing.get(tab) ?? 1) - 1;
+        if (count > 0) {
+          this.#concealing.set(tab, count);
+          return Effect.void;
+        }
+        this.#concealing.delete(tab);
+        return this.#reveal(tab).pipe(
+          Effect.timeoutOption(REVEAL_TIMEOUT_MS),
+          Effect.ignore,
+          Effect.forkIn(tab.scope, { startImmediately: true }),
+          Effect.asVoid,
+        );
+      },
     );
   }
 
@@ -169,7 +188,13 @@ export class BrowserElementNotePicker {
     const labels = tab.elementNotes?.labels;
     const pins = pagePins(tab);
     if (!labels || pins.length === 0 || tab.secret || tab.secretDocument) return run(tab, PICKER_STOP_SCRIPT);
+    if (this.#concealing.has(tab)) return Effect.void;
     return run(tab, pickerScript(labels, pins, false));
+  }
+
+  #reveal(tab: BrowserHostTab): Effect.Effect<unknown, BrowserOperationError> {
+    const redraw = tab.elementNotes?.picking === false ? this.#showPassivePins(tab) : Effect.void;
+    return redraw.pipe(Effect.andThen(run(tab, PICKER_REVEAL_SCRIPT)));
   }
 
   #inject(tab: BrowserHostTab): Effect.Effect<void, BrowserOperationError> {
