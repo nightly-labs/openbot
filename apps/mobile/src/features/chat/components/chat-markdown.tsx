@@ -60,6 +60,7 @@ import {
 } from "@/shared/lib/text-direction";
 import type { BubbleTone } from "../model/bubble-tone";
 import { closedChatChart, withChatChartTables } from "../model/chat-chart-table";
+import { withLooseTables } from "../model/chat-loose-tables";
 import {
   parseFinishedChatMarkdown,
   parseInlineChatMarkdown,
@@ -1156,9 +1157,14 @@ const MarkdownBlock = memo(function MarkdownBlock({
 
 const NO_AGENTS: readonly MobileAgent[] = [];
 
-export function chatMarkdownHasTable(body: string, finished: boolean): boolean {
+function parseChatBody(body: string, finished: boolean, looseTables: boolean): Token[] {
+  const tokens = finished ? parseFinishedChatMarkdown(body) : parseStreamingChatMarkdown(body);
+  return looseTables ? withLooseTables(tokens) : tokens;
+}
+
+export function chatMarkdownHasTable(body: string, finished: boolean, looseTables = false): boolean {
   if (!body.includes("|") && !body.includes("```") && !body.includes("~~~")) return false;
-  return (finished ? parseFinishedChatMarkdown(body) : parseStreamingChatMarkdown(body)).some(
+  return parseChatBody(body, finished, looseTables).some(
     (token) => token.type === "table" || closedChatChart(token) !== null,
   );
 }
@@ -1200,6 +1206,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   tableFrame,
   align = "start",
   literalWordStars = false,
+  looseTables = false,
 }: {
   body: string;
   color: ColorValue | undefined;
@@ -1209,6 +1216,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   tableFrame?: (card: ReactNode) => ReactNode;
   align?: "start" | "end";
   literalWordStars?: boolean;
+  looseTables?: boolean;
   fontWeight?: TextStyle["fontWeight"];
   inline?: boolean;
   compact?: boolean;
@@ -1228,11 +1236,8 @@ export const ChatMarkdown = memo(function ChatMarkdown({
     () =>
       inlineOnly
         ? parseInlineChatMarkdown(body)
-        : withChatChartTables(
-            finished ? parseFinishedChatMarkdown(body) : parseStreamingChatMarkdown(body),
-            format.number,
-          ),
-    [body, finished, inlineOnly, format],
+        : withChatChartTables(parseChatBody(body, finished, looseTables), format.number),
+    [body, finished, inlineOnly, looseTables, format],
   );
   const reveal = useMemo(
     () => (finished ? finishedReplyReveal(tokens) : createReplyReveal(tokens)),

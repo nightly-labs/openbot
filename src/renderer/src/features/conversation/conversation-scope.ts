@@ -2738,7 +2738,7 @@ export function createConversationViewScope(props: ConversationProps) {
     }
   });
 
-  async function openExternalMessageUrl(url: string, options: { ownBrowser?: boolean } = {}) {
+  async function openExternalMessageUrl(url: string, options: { ownBrowser?: boolean; fromThread?: boolean } = {}) {
     const target = currentTarget();
     const runtime = conversationRuntime(props);
     try {
@@ -2758,7 +2758,9 @@ export function createConversationViewScope(props: ConversationProps) {
         if (page) setMessageLinkRelay({ url, target, page });
       } else await runtime.openUrl(url);
     } catch (error) {
-      setScopedComposerError(currentText().t("composer.error.openLink"), target, error);
+      const message = currentText().t("composer.error.openLink");
+      if (options.fromThread) actionToast.error(message);
+      else setScopedComposerError(message, target, error);
     }
   }
 
