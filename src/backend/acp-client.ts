@@ -2270,9 +2270,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               if (Result.isFailure(retried) || mcpDropped)
                 this.emit("diagnostic", `${this.#label} still did not load OpenBot's tools.`);
             }
-            const reopenLimit = this.#flavor.mcpReopenLimitMs;
             let toolsMissingWarning = false;
-            if (reopenLimit !== undefined && mcp.dropped(sentAt, reopenLimit)) {
+            if (this.#flavor.mcpListedBeforeOpenReply && mcp.unlistedSince(sentAt)) {
               mcpServers = [...given, ...mcp.renew()];
               const reopenedAt = Date.now();
               mcpSentAt = reopenedAt;
@@ -2285,7 +2284,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               const reopened = yield* Effect.result(
                 this.#boundSessionOpen(reopen, `session/${reopenMethod}`, sessionTransport),
               );
-              toolsMissingWarning = Result.isFailure(reopened) || mcp.dropped(reopenedAt, reopenLimit);
+              toolsMissingWarning = Result.isFailure(reopened) || mcp.unlistedSince(reopenedAt);
               logger.warn("An ACP agent opened a session without OpenBot's tools, so OpenBot opened it again.", {
                 provider: this.provider,
                 method: reopenMethod,

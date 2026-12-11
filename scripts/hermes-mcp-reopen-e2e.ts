@@ -31,11 +31,11 @@ async function connect(server) {
   await client.connect(new StreamableHTTPClientTransport(new URL(server.url), { requestInit: { headers } }));
   return client;
 }
-async function discover(servers, slow) {
-  if (slow) {
-    await new Promise((done) => setTimeout(done, 2_500));
-    return [];
-  }
+async function discover(servers, method) {
+  const first = method === "session/new";
+  if (mode === "always-slow" || (mode === "slow-once" && first) || mode === "slow-lists")
+    await new Promise((done) => setTimeout(done, 3_000));
+  if (mode === "always-slow" || mode === "never-lists" || (mode === "slow-once" && first)) return [];
   const frozen = [];
   for (const server of servers) {
     const client = await connect(server);
@@ -66,8 +66,7 @@ async function handle(message) {
   if (message.method === "session/new" || message.method === "session/resume" || message.method === "session/load") {
     const sessionId = message.params.sessionId ?? "hermes-" + process.pid + "-" + ++opened;
     const servers = message.params.mcpServers ?? [];
-    const slow = mode === "always-slow" || (mode === "slow-once" && message.method === "session/new");
-    sessions.set(sessionId, await discover(servers, slow));
+    sessions.set(sessionId, await discover(servers, message.method));
     log({ event: "open", method: message.method, sessionId, tools: sessions.get(sessionId).length });
     return reply(message.method === "session/new" ? { sessionId } : {});
   }
@@ -196,6 +195,15 @@ const cases = [
     opens: ["session/new", "session/load"],
     calls: true,
     warned: false,
+  },
+  { agent: "slow-lists", mode: "slow-lists", resumes: "resume", opens: ["session/new"], calls: true, warned: false },
+  {
+    agent: "never-lists",
+    mode: "never-lists",
+    resumes: "load",
+    opens: ["session/new", "session/load"],
+    calls: false,
+    warned: true,
   },
   {
     agent: "always-slow",
