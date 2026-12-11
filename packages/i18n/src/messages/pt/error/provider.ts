@@ -485,6 +485,8 @@ export const messages = {
     "O serviço do Claude bloqueou esta solicitação. Normalmente é um problema rápido do lado do Claude, não da sua conta. Envie a mensagem de novo em alguns minutos.",
   "error.provider.foreignReasoning":
     "{provider} não aceitou o raciocínio anterior neste chat porque ele foi recebido por outra conta ou chave de API. O OpenBot iniciou uma nova sessão de {provider} com o histórico do chat. Tente novamente.",
+  "error.provider.pinnedReasoning":
+    "{provider} não conseguiu enviar este chat para um provedor de modelos permitido pelas suas configurações do {provider}, porque só o provedor que criou o raciocínio anterior deste chat pode lê-lo. Envie sua mensagem de novo para iniciar uma nova sessão de {provider} com o histórico do chat.",
   "error.provider.blankHistoryText":
     "O modelo não aceitou este chat porque o histórico salvo tem uma mensagem vazia. O OpenBot iniciou uma nova sessão de {provider} com o histórico do chat. Tente novamente.",
   "error.provider.codexHistoryItemMissing":
