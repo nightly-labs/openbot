@@ -64,7 +64,9 @@
   padding-inline-end: var(--openbot-space-1-5);
 }
 
-.conversation-heading-group:has(.agent-threads-header[data-fold]) .conversation-title h1 {
+.conversation-heading-group:has(.agent-threads-header[data-fold])
+  .conversation-title
+  h1:where(.conversation-title-heading) {
   position: absolute;
   width: 1px;
   height: 1px;
