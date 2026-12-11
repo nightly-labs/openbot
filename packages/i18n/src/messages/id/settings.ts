@@ -338,7 +338,7 @@ export const messages = {
   "settings.notch.xwayland.unsupported":
     "Di desktop Wayland ini, Dynamic Island tidak dapat ditampilkan di atas aplikasi lain.",
   "settings.notch.xwayland.restart": "Mulai ulang",
-  "settings.notch.idle.title": "Tampilkan island saat diam",
+  "settings.notch.idle.title": "Tampilkan island saat tidak aktif",
   "settings.notch.idle.description": "Tampilkan logo dan sapaan OpenBot saat tidak ada status aktif.",
   "settings.notch.displays.title": "Tampilkan di layar tambahan",
   "settings.notch.displays.description": "Tampilkan Dynamic Island di layar eksternal yang terhubung.",
@@ -1016,7 +1016,7 @@ export const messages = {
   "settings.transfer.new.title": "Impor ke server ini",
   "settings.transfer.new.text": "Tambahkan agen dan pengaturan server dari file.",
   "settings.transfer.notMovedSecrets":
-    "Kunci API, info masuk, konektor, dan preferensi aplikasi tidak dipindahkan. Atur ulang di server baru.",
+    "Kunci API, data masuk, konektor, dan preferensi aplikasi tidak dipindahkan. Atur ulang di server baru.",
   "settings.transfer.back": "Kembali",
   "settings.transfer.loading": "Membaca agen Anda…",
   "settings.transfer.summary.label": "Isi file",
@@ -1109,9 +1109,9 @@ export const messages = {
   "settings.transfer.copy.noAgents": "Server ini tidak memiliki agen.",
   "settings.transfer.copy.new": "Baru",
   "settings.transfer.copy.notCopied":
-    "Kanal, alur rutinitas, alur kerja, dan folder Shared juga disalin. Kunci API, info masuk, konektor, dan riwayat chat tidak disalin. Atur ulang di server lain.",
+    "Kanal, alur rutinitas, alur kerja, dan folder Shared juga disalin. Kunci API, data masuk, konektor, dan riwayat chat tidak disalin. Atur ulang di server lain.",
   "settings.transfer.copy.notCopiedNoFiles":
-    "Kanal, alur rutinitas, dan alur kerja juga disalin. Kunci API, info masuk, konektor, dan riwayat chat tidak disalin. Atur ulang di server lain.",
+    "Kanal, alur rutinitas, dan alur kerja juga disalin. Kunci API, data masuk, konektor, dan riwayat chat tidak disalin. Atur ulang di server lain.",
   "settings.transfer.copy.submit": { other: "Salin {count} agen" },
   "settings.transfer.copy.duplicatesTitle": "Salin agen duplikat?",
   "settings.transfer.copy.duplicatesDescription":

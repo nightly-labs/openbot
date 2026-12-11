@@ -80,7 +80,7 @@ export const messages = {
   "extension.x.outbox.trying": "Mencoba lagi sekarang…",
   "extension.x.outbox.minutes": { other: "{count} mnt" },
   "extension.x.outbox.hours": { other: "{count} j" },
-  "extension.x.outbox.days": { other: "{count} h" },
+  "extension.x.outbox.days": { other: "{count} hr" },
   "extension.x.sendNow": "Kirim sekarang",
   "extension.x.sentTitle": "Agen X Anda menerima postingan Anda",
   "extension.x.sentBody": "Server Anda kembali aktif, dan agen X Anda sudah menerima postingan dari X.",

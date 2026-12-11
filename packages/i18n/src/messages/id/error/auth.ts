@@ -38,7 +38,7 @@ export const messages = {
   "error.auth.companySignInOff": "Masuk perusahaan nonaktif untuk email ini.",
   "error.auth.companySignInEmailMissing": "Akun perusahaan Anda tidak memberikan alamat email yang terverifikasi.",
   "error.auth.companySignInUnavailable": "OpenBot ini tidak dapat membuka browser untuk masuk perusahaan.",
-  "error.auth.companySignInProviderRejected": "Penyedia tidak menerima client ID atau secret.",
+  "error.auth.companySignInProviderRejected": "Penyedia tidak menerima client ID atau rahasia.",
   "error.auth.companySignInTokenInvalid": "Penyedia memberikan data masuk yang tidak dapat diperiksa OpenBot.",
   "error.auth.companySignInProviderUnreachable": "Penyedia masuk perusahaan tidak merespons.",
   "error.auth.companySignInDomainTaken": "Salah satu domain ini sudah masuk melalui server lain.",

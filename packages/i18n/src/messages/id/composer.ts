@@ -161,7 +161,7 @@ export const messages = {
   "composer.error.saveEditTryAgain": "Tidak dapat menyimpan edit ini di komputer ini. Coba lagi.",
   "composer.error.saveUnconfirmed": "Penyimpanan belum terkonfirmasi. Coba Simpan lagi untuk memeriksa hasilnya.",
   "composer.error.changeModel": "Tidak dapat mengubah model. Coba lagi.",
-  "composer.error.changeEffort": "Tidak dapat mengubah tingkat upaya. Coba lagi.",
+  "composer.error.changeEffort": "Tidak dapat mengubah tingkat penalaran. Coba lagi.",
   "composer.error.changeFastMode": "Tidak dapat mengubah mode cepat. Coba lagi.",
   "composer.fastMode.confirmTitle": "Aktifkan mode cepat?",
   "composer.fastMode.confirmDescription":

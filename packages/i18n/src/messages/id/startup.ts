@@ -5,6 +5,8 @@ export const messages = {
   "startup.failedTitle": "OpenBot tidak dapat dimulai",
   "startup.failedBody":
     "{message}\n\nData lokal Anda tidak direset atau ditimpa. Lihat panduan pemecahan masalah untuk langkah pemulihan.",
+  "startup.damagedDataBody":
+    "Data OpenBot di komputer ini rusak, dan OpenBot tidak dapat membukanya. Data lokal Anda tidak diatur ulang atau ditimpa.\n\nJangan hapus folder data OpenBot. Buat salinannya sebelum mencoba lagi. Jika OpenBot tidak terbuka setelah beberapa kali percobaan, OpenBot menampilkan jendela pemulihan. Di sana Anda dapat mengekspor diagnostik dan mengirim filenya bersama laporan Anda.",
   "startup.archiveChangedTitle": "File OpenBot telah diubah",
   "startup.archiveChangedBody":
     "Program lain mengubah file OpenBot app.asar. OpenBot berjalan sekarang, tetapi tidak akan terbuka setelah Anda keluar.\n\nUntuk memperbaiki OpenBot, instal ulang. Data lokal Anda tetap ada.",
@@ -34,6 +36,8 @@ export const messages = {
     "Coba lagi, atau instal versi terakhir yang dapat terbuka. Untuk mendapatkan bantuan, ekspor diagnostik dan kirim file tersebut bersama laporan Anda.",
   "startup.recoveryHintLatest":
     "OpenBot tidak menemukan versi sebelumnya yang dapat membuka data Anda. Coba lagi, atau instal versi terbaru. Untuk mendapatkan bantuan, ekspor diagnostik dan kirim file tersebut bersama laporan Anda.",
+  "startup.recoveryHintDamagedData":
+    "Data OpenBot di komputer ini rusak. Versi OpenBot lain tidak dapat membukanya. Jangan hapus folder data: buka lalu buat salinannya. Kemudian ekspor diagnostik dan kirim filenya bersama laporan Anda.",
   "startup.recoveryRetry": "Coba lagi",
   "startup.recoveryPreviousVersion": "Unduh versi sebelumnya",
   "startup.recoveryLatestVersion": "Unduh versi terbaru",

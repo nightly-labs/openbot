@@ -31,13 +31,13 @@ export const messages = {
   "error.workflow.answerSourceEnded":
     "Kolom ini tidak memiliki nilai, karena langkah yang mengisinya tidak selesai: {fields}. Jalankan langkah tersebut lagi terlebih dahulu.",
   "error.workflow.runInputInvalid":
-    "Input run tidak sesuai dengan kolom jawaban pemicu: {fields}. Kirim satu objek JSON dengan kolom-kolom ini.",
+    "Input eksekusi tidak sesuai dengan kolom jawaban pemicu: {fields}. Kirim satu objek JSON dengan kolom-kolom ini.",
   "error.workflow.sourceNotDone":
     "Langkah sebelum langkah ini gagal atau berhenti saat terakhir dijalankan. Jalankan langkah tersebut lagi terlebih dahulu.",
   "error.workflow.checkInvalid": "Pemeriksaan langkah ini tidak valid. Perbaiki, lalu jalankan langkah lagi.",
   "error.workflow.modelFailed": "Model tidak dapat menjawab. Jalankan langkah lagi.",
   "error.workflow.modelTimedOut":
-    "Model tidak menjawab tepat waktu. Pilih upaya yang lebih rendah atau model yang lebih cepat untuk langkah ini, lalu jalankan lagi.",
+    "Model tidak menjawab tepat waktu. Pilih tingkat penalaran yang lebih rendah atau model yang lebih cepat untuk langkah ini, lalu jalankan lagi.",
   "error.workflow.modelToolUse":
     "Model mencoba menggunakan alat, tetapi langkah ini hanya dapat menjawab dengan teks. Jalankan langkah lagi, atau pilih model lain untuknya.",
   "error.workflow.modelImageUnsupported":
@@ -80,18 +80,18 @@ export const messages = {
   "error.workflow.mediaInputNotClip": "Input ini hanya menerima video dan file audio. Hapus sambungan dari file.",
   "error.workflow.stepMissing": "Langkah ini sudah tidak ada.",
   "error.workflow.nodeMissing": "Langkah ini tidak ada di alur kerja.",
-  "error.workflow.runMissing": "Run ini sudah tidak ada.",
+  "error.workflow.runMissing": "Eksekusi ini sudah tidak ada.",
   "error.workflow.notRetryable": "Hanya langkah yang gagal atau berhenti yang dapat dijalankan lagi.",
   "error.workflow.noDecision": "Langkah ini tidak menunggu keputusan.",
   "error.workflow.outputPlaceMissing": "Pilih tempat perpesanan untuk output ini.",
   "error.workflow.outputChannelMissing": "Pilih kanal untuk output ini.",
   "error.workflow.outputChannelFailed": "OpenBot tidak dapat memposting hasil di kanal. Jalankan langkah lagi.",
   "error.workflow.discordNoMessage":
-    "Output ini bertindak pada pesan Discord yang memulai run. Mulai run dari mention Discord, atau pilih Posting di kanal.",
+    "Output ini bertindak pada pesan Discord yang memulai eksekusi. Mulai eksekusi dari sebutan Discord, atau pilih Posting di kanal.",
   "error.workflow.slackNoMessage":
-    "Output ini bertindak pada pesan Slack yang memulai run. Mulai run dari mention Slack, atau pilih Posting di kanal.",
+    "Output ini bertindak pada pesan Slack yang memulai eksekusi. Mulai eksekusi dari sebutan Slack, atau pilih Posting di kanal.",
   "error.workflow.telegramNoMessage":
-    "Output ini bertindak pada pesan Telegram yang memulai run. Mulai run dari mention Telegram, atau pilih Posting di chat.",
+    "Output ini bertindak pada pesan Telegram yang memulai eksekusi. Mulai eksekusi dari sebutan Telegram, atau pilih Posting di chat.",
   "error.workflow.outputConnectionOff": "Koneksi perpesanan output ini nonaktif atau sudah dihapus. Pilih tempat lagi.",
   "error.workflow.outputNotRunning": "Koneksi perpesanan sedang tidak berjalan. Coba lagi saat koneksi berjalan.",
   "error.workflow.outputRefused": "Tempat tersebut menolak postingan. Pastikan OpenBot dapat memposting di sana.",
@@ -105,12 +105,12 @@ export const messages = {
   "error.workflow.githubActionMissing": "Pilih apa yang dilakukan output ini di GitHub.",
   "error.workflow.githubRepositoryMissing": "Pilih repositori untuk output ini.",
   "error.workflow.githubItemMissing":
-    "Output ini tidak memiliki issue atau pull request. Mulai run dari event GitHub, atau masukkan nomornya di input.",
+    "Output ini tidak memiliki issue atau pull request. Mulai eksekusi dari peristiwa GitHub, atau masukkan nomornya di input.",
   "error.workflow.githubPullRequestOnly": "Tindakan ini hanya berfungsi pada pull request.",
   "error.workflow.githubTextMissing":
     "Output ini tidak memiliki teks untuk dikirim. Sambungkan langkah yang menulisnya.",
   "error.workflow.githubEventText":
-    "Output ini tidak dapat mengirim event mentah dari pemicu. Tempatkan agen di antara pemicu dan output ini.",
+    "Output ini tidak dapat mengirim peristiwa mentah dari pemicu. Tempatkan agen di antara pemicu dan output ini.",
   "error.workflow.githubChoiceMissing": "Pilih label atau orang untuk output ini.",
   "error.workflow.githubChoseNothing": "Model tidak memilih label atau orang dari repositori ini.",
   "error.workflow.githubNotConnected": "Hubungkan GitHub di komputer yang menjalankan alur kerja ini.",

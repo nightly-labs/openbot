@@ -10,7 +10,7 @@ export const messages = {
   "mobile.widget.state.question": "Pertanyaan",
   "mobile.widget.state.takeover": "Browser",
   "mobile.widget.state.working": "Bekerja",
-  "mobile.widget.state.idle": "Diam",
+  "mobile.widget.state.idle": "Tidak aktif",
   "mobile.widget.updated": "Diperbarui {time}",
   "mobile.widget.agents.title": "Agen",
   "mobile.widget.agents.empty": "Belum ada agen. Tambahkan agen di OpenBot.",

@@ -723,7 +723,7 @@ export const messages = {
   "mobile.server.browserProfiles.loadFailed": "OpenBot tidak dapat memuat profil browser.",
   "mobile.server.browserProfiles.saveFailed": "OpenBot tidak dapat mengubah profil browser.",
   "mobile.server.browserProfiles.description":
-    "Setiap profil menyimpan info masuk, cookie, dan data situsnya sendiri di komputer yang menjalankan server. Agen yang memakai satu profil berbagi info masuknya.",
+    "Setiap profil menyimpan data masuk, cookie, dan data situsnya sendiri di komputer yang menjalankan server. Agen yang memakai satu profil berbagi data masuknya.",
   "mobile.server.browserProfiles.shared": "Bersama",
   "mobile.server.browserProfiles.sharedHint": "Agen tanpa profil bernama menggunakan profil bersama.",
   "mobile.server.browserProfiles.title": "Profil",
@@ -744,7 +744,7 @@ export const messages = {
   "mobile.server.browserProfiles.agentsHint":
     "Ketuk untuk memberi agen profil ini, atau mengembalikannya ke profil bersama. Perubahan menutup tab agen yang terbuka.",
   "mobile.server.browserProfiles.movedNote":
-    "Info masuk situs tetap di profil lama. Agen yang dipindahkan harus masuk lagi ke situs-situs ini.",
+    "data masuk situs tetap di profil lama. Agen yang dipindahkan harus masuk lagi ke situs-situs ini.",
   "mobile.server.browserProfiles.clear": "Hapus data",
   "mobile.server.browserProfiles.clearTitle": "Hapus data {name}?",
   "mobile.server.browserProfiles.clearBody":
@@ -754,7 +754,7 @@ export const messages = {
   "mobile.server.browserProfiles.delete": "Hapus profil",
   "mobile.server.browserProfiles.deleteTitle": "Hapus {name}?",
   "mobile.server.browserProfiles.deleteBody":
-    "Ini menghapus info masuk, cookie, dan data situs profil. Tab yang terbuka akan ditutup.",
+    "Ini menghapus data masuk, cookie, dan data situs profil. Tab yang terbuka akan ditutup.",
   "mobile.server.browserProfiles.deleteAgents": "Agen ini beralih ke profil bersama: {agents}.",
   "mobile.server.browserProxies.unsupported": "Perbarui OpenBot di server ini untuk mengelola proxy-nya di sini.",
   "mobile.server.browserProxies.loading": "Memuat proxy…",
@@ -1042,7 +1042,7 @@ export const messages = {
   "mobile.server.connectors.github.disconnect": "Putuskan GitHub",
   "mobile.server.connectors.github.disconnectTitle": "Putuskan GitHub?",
   "mobile.server.connectors.github.disconnectBody":
-    "Ini menghapus info masuk @{login} dari {host}, dan setiap agen kehilangan alat GitHub, gh, dan git. Lalu GitHub terbuka, tempat Anda dapat mencabut akses OpenBot.",
+    "Ini menghapus data masuk @{login} dari {host}, dan setiap agen kehilangan alat GitHub, gh, dan git. Lalu GitHub terbuka, tempat Anda dapat mencabut akses OpenBot.",
   "mobile.server.connectors.onePassword.title": "1Password",
   "mobile.server.connectors.onePassword.description":
     "Bagikan vault 1Password khusus dengan OpenBot di {host} melalui akun layanan, agar agen di {host} dapat masuk ke situs di browsernya.",
@@ -1124,7 +1124,7 @@ export const messages = {
   "mobile.server.connectors.slack.helpSecretStorage":
     "OpenBot tidak dapat membaca token tersimpan di {host}. Putuskan ruang kerja, lalu hubungkan lagi.",
   "mobile.server.connectors.slack.helpRelay":
-    "OpenBot di {host} tidak dapat menerima event Slack. Di {host}, masuk, beri nama server di Pengaturan server, dan biarkan OpenBot tetap terbuka.",
+    "OpenBot di {host} tidak dapat menerima peristiwa Slack. Di {host}, masuk, beri nama server di Pengaturan server, dan biarkan OpenBot tetap terbuka.",
   "mobile.server.connectors.slack.helpNotLinked":
     "Ruang kerja ini tidak tertaut ke {host}. Ketuk Hubungkan ulang untuk menautkannya.",
   "mobile.server.connectors.slack.orchestratorTitle": "Slack Orchestrator",
@@ -1162,7 +1162,7 @@ export const messages = {
   "mobile.server.connectors.discord.helpSecretStorage":
     "OpenBot tidak dapat membaca token tersimpan di {host}. Putuskan server Discord, lalu hubungkan lagi.",
   "mobile.server.connectors.discord.helpRelay":
-    "OpenBot di {host} tidak dapat menerima event Discord. Di {host}, masuk, beri nama server di Pengaturan server, dan biarkan OpenBot tetap terbuka.",
+    "OpenBot di {host} tidak dapat menerima peristiwa Discord. Di {host}, masuk, beri nama server di Pengaturan server, dan biarkan OpenBot tetap terbuka.",
   "mobile.server.connectors.discord.helpNotLinked":
     "Server Discord ini tidak tertaut ke {host}. Ketuk Hubungkan ulang untuk menautkannya.",
   "mobile.server.connectors.discord.orchestratorTitle": "Discord Orchestrator",

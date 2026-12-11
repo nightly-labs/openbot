@@ -12,7 +12,7 @@ export const messages = {
   "error.backend.webhookRouteLimit": "Satu host dapat memiliki paling banyak {limit} rutinitas webhook.",
   "error.backend.webhookSettingsInvalid": "Periksa pengaturan webhook, lalu coba lagi.",
   "error.backend.webhookSenderSecretInvalid":
-    "Tempel signing secret lengkap dari pengirim. Panjangnya 16 hingga 1024 karakter tanpa spasi.",
+    "Tempel signing rahasia lengkap dari pengirim. Panjangnya 16 hingga 1024 karakter tanpa spasi.",
   "error.backend.webhookRouteUnavailable": "Rute webhook publik belum siap. Periksa koneksi host, lalu coba lagi.",
   "error.backend.webhookTestUnavailable":
     "Host tidak dapat menerima peristiwa uji sekarang. Pastikan host sudah masuk, lalu coba lagi.",
@@ -80,7 +80,7 @@ export const messages = {
   "error.backend.sunshineNotReadyReason": "Sunshine tidak siap. {reason}",
   "error.backend.channelLeadModelUnavailable": "Model pemimpin kanal tidak tersedia.",
   "error.backend.contextCompactionIneffective":
-    "Pemadatan tidak membuat chat ini lebih kecil: setelah dua kali pemadatan, chat masih menggunakan {percent}% jendela konteks model, sehingga OpenBot berhenti memadatkannya. Tool dan instruksi menggunakan sebagian besar jendela. Nonaktifkan server MCP atau Kontrol Komputer yang tidak diperlukan agen ini, atau pilih model dengan jendela yang lebih besar. Lalu mulai chat baru.",
+    "Pemadatan tidak membuat chat ini lebih kecil: setelah dua kali pemadatan, chat masih menggunakan {percent}% jendela konteks model, sehingga OpenBot berhenti memadatkannya. Alat dan instruksi menggunakan sebagian besar jendela. Nonaktifkan server MCP atau Kontrol Komputer yang tidak diperlukan agen ini, atau pilih model dengan jendela yang lebih besar. Lalu mulai chat baru.",
   "error.backend.contextCompactionStopped":
     "Dua pemadatan chat ini gagal berturut-turut, sehingga OpenBot berhenti memadatkannya secara otomatis. Setiap percobaan mengirim seluruh chat ke model dan menggunakan batas paket Anda. Pilih Padatkan sekarang untuk mencoba lagi, atau mulai chat baru.",
   "error.backend.contextCompactionRetrying":
@@ -173,13 +173,13 @@ export const messages = {
   "error.backend.routineCheckScriptInvalid": "Skrip pemeriksaan harus berupa nama file di folder scripts agen.",
   "error.backend.routineRunGone": "Proses rutinitas ini sudah tidak ada.",
   "error.backend.routineRunFailedNoReason":
-    "Proses berhenti karena error, tetapi tidak ada alasan yang disertakan. Buka proses untuk melihat apa yang dilakukan agen.",
+    "Eksekusi berhenti karena error, tetapi tidak ada alasan yang disertakan. Buka eksekusi untuk melihat apa yang dilakukan agen.",
   "error.backend.turnNotStarted": "Penyedia tidak memulai giliran ini.",
   "error.backend.turnStartUnconfirmed":
     "{provider} tidak mengonfirmasi tepat waktu bahwa pesan ini sudah dimulai. OpenBot tidak mengirimnya lagi, agar pekerjaan tidak berjalan dua kali. OpenBot menunggu hingga 5 menit agar agen mulai.",
   "error.backend.turnStartAbandoned": "Agen tidak memulai pesan ini dalam 5 menit. Kirim lagi pesan.",
   "error.backend.routineResultConnectionOff": "Koneksi pesan ini nonaktif atau sudah dihapus. Pilih tempat lain.",
-  "error.backend.routineResultNoDelivery": "Proses ini tidak memiliki jawaban untuk dikirim lagi.",
+  "error.backend.routineResultNoDelivery": "Eksekusi ini tidak memiliki jawaban untuk dikirim lagi.",
   "error.backend.channelMemoryLimit": "Satu kanal dapat memiliki hingga {limit} memori.",
   "error.backend.channelRoutineLimit": "Satu kanal dapat memiliki paling banyak {limit} rutinitas.",
   "error.backend.agentRoutineLimit": "Satu agen dapat memiliki paling banyak {limit} rutinitas.",
@@ -254,7 +254,7 @@ export const messages = {
   "error.backend.routineCronFieldEmpty": "Kolom cron {field} kosong.",
   "error.backend.routineDeletionBusy": "Penghapusan rutinitas lain sedang berlangsung untuk agen ini.",
   "error.backend.routineWaitForAgent": "Tunggu hingga operasi agen selesai sebelum menjalankan rutinitas.",
-  "error.backend.routineRunStarting": "Proses rutinitas ini masih dimulai. Coba lagi setelah gilirannya dimulai.",
+  "error.backend.routineRunStarting": "Eksekusi rutinitas ini masih dimulai. Coba lagi setelah gilirannya dimulai.",
   "error.backend.routineRunNoSession":
     "OpenBot tidak dapat menyela proses rutinitas yang aktif karena sesi penyedianya tidak tersedia.",
   "error.backend.interruptSelf": "Agen tidak dapat menyela dirinya sendiri.",
@@ -285,7 +285,7 @@ export const messages = {
   "error.backend.agentWaitNoteRequired": "Beri catatan singkat yang menjelaskan tujuan penantian.",
   "error.backend.agentWaitRoutineGone": "Agen ini tidak memiliki rutinitas dengan ID ini.",
   "error.backend.agentWaitNoRoutine":
-    "Hanya proses dari salah satu rutinitas Anda yang dapat membangunkan penantian, dan Anda tidak memiliki rutinitas. Buat rutinitas dengan openbot.create_routine, lalu buka penantian.",
+    "Hanya eksekusi dari salah satu rutinitas Anda yang dapat membangunkan penantian, dan Anda tidak memiliki rutinitas. Buat rutinitas dengan openbot.create_routine, lalu buka penantian.",
   "error.backend.markUnreadRemoteUnsupported":
     "Menandai pesan sebagai belum dibaca hanya tersedia untuk agen di komputer ini.",
   "error.backend.messageDeleteUnsupported": "Server ini tidak mendukung penghapusan pesan.",
@@ -366,14 +366,14 @@ export const messages = {
   "error.backend.mcpServerProgramMissing":
     "OpenBot tidak dapat memulai server MCP {name} karena programnya tidak terinstal di komputer yang menjalankan OpenBot. Instal aplikasi yang menyediakan {name} di komputer tersebut, atau nonaktifkan {name} di Marketplace, Aplikasi.",
   "error.backend.mcpServerToolSchemaUnsupported":
-    "{provider} tidak dapat menggunakan server MCP {name} karena tool {tool} miliknya memiliki format input yang tidak didukung {provider}. Agen {provider} bekerja tanpa {name}. Agen dengan penyedia lain tetap dapat menggunakannya.",
+    "{provider} tidak dapat menggunakan server MCP {name} karena alat {tool} miliknya memiliki format input yang tidak didukung {provider}. Agen {provider} bekerja tanpa {name}. Agen dengan penyedia lain tetap dapat menggunakannya.",
   "error.backend.mcpServerToolCheckPending":
-    "Agen {provider} tidak menggunakan server MCP {name} di chat ini karena {name} tidak mengirim daftar tool-nya tepat waktu. Chat berikutnya dapat menggunakan {name} setelah OpenBot memeriksa tool-nya.",
+    "Agen {provider} tidak menggunakan server MCP {name} di chat ini karena {name} tidak mengirim daftar alat-nya tepat waktu. Chat berikutnya dapat menggunakan {name} setelah OpenBot memeriksa alat-nya.",
   "error.backend.mcpServerStartAbandoned":
-    "{provider} berhenti menunggu sebelum server dimulai, sehingga agennya tidak mendapatkan tool dari server ini.",
+    "{provider} berhenti menunggu sebelum server dimulai, sehingga agennya tidak mendapatkan alat dari server ini.",
   "error.backend.mcpServerStoppedDuringCall": "Server MCP berhenti sebelum merespons panggilan ini.",
   "error.backend.mcpToolSchemaRefused":
-    "Tool {tool} miliknya memiliki format input yang tidak dapat dibaca penyedia ini. Agen pada penyedia lain tetap mendapatkan server ini.",
+    "Alat {tool} miliknya memiliki format input yang tidak dapat dibaca penyedia ini. Agen pada penyedia lain tetap mendapatkan server ini.",
   "error.backend.mcpServerSignInForProvider":
     "{provider} tidak dapat menggunakan server MCP {name} karena server meminta proses masuk. Buka {name} di Marketplace, Aplikasi, lalu pilih Masuk.",
   "error.backend.mcpServerKeyForProvider":
@@ -381,7 +381,7 @@ export const messages = {
   "error.backend.mcpServerFailedForProvider":
     "{provider} tidak dapat memulai server MCP {name}. Buka {name} di Marketplace, Aplikasi, lalu pilih Uji koneksi untuk melihat penyebabnya.",
   "error.backend.mcpServerFailedInProvider":
-    "{provider} tidak dapat memulai server MCP {name}. Tool-nya tidak tersedia untuk {provider}. {provider} memulai server itu sendiri, sehingga uji koneksi di OpenBot bisa saja berhasil. Mulai chat baru untuk mencoba lagi.",
+    "{provider} tidak dapat memulai server MCP {name}. Alat-nya tidak tersedia untuk {provider}. {provider} memulai server itu sendiri, sehingga uji koneksi di OpenBot bisa saja berhasil. Mulai chat baru untuk mencoba lagi.",
   "error.backend.mcpServerTimedOutInProvider":
     "{provider} tidak dapat memulai server MCP {name} karena server tidak merespons tepat waktu. Mulai chat baru untuk mencoba lagi.",
   "error.backend.mcpServerUnavailableInProvider":
@@ -389,7 +389,7 @@ export const messages = {
   "error.backend.mcpServerUnreachableInProvider":
     "{provider} tidak dapat menjangkau server MCP {name}. Buka {name} di Marketplace, Aplikasi, dan pastikan alamatnya benar dan server sedang berjalan. Lalu mulai chat baru untuk mencoba lagi.",
   "error.backend.githubToolsNotStarted":
-    "{provider} tidak dapat memperoleh tool GitHub karena GitHub tidak merespons. Buka GitHub di Marketplace, Aplikasi, dan hubungkan lagi jika diminta. Lalu mulai chat baru untuk mencoba lagi.",
+    "{provider} tidak dapat memperoleh alat GitHub karena GitHub tidak merespons. Buka GitHub di Marketplace, Aplikasi, dan hubungkan lagi jika diminta. Lalu mulai chat baru untuk mencoba lagi.",
   "error.backend.computerUseNotStarted":
     "{provider} tidak dapat memulai Kontrol Komputer, sehingga agen tidak dapat menggunakan aplikasi lain sekarang. Mulai chat baru untuk mencoba lagi. Jika gagal lagi, mulai ulang OpenBot dan periksa penyiapan di Pengaturan, Kontrol Komputer.",
   "error.backend.mcpAppReconnect":
@@ -407,9 +407,9 @@ export const messages = {
   "error.backend.mcpOAuthSignInNeeded":
     "Sesi masuk ke server MCP ini telah berakhir. Pengguna harus masuk lagi ke server ini di OpenBot.",
   "error.backend.mcpOAuthRequestRefused":
-    "Server MCP menolak permintaan ini, tetapi sesi masuknya masih aktif. Mungkin akun tidak dapat menggunakan tool ini, atau proses masuk tidak memberikan semua akses yang diperlukan. Pengguna dapat memeriksa paket dan akses akun di layanan tersebut, atau masuk lagi ke server di OpenBot dan mengizinkan semua akses yang diminta.",
+    "Server MCP menolak permintaan ini, tetapi sesi masuknya masih aktif. Mungkin akun tidak dapat menggunakan alat ini, atau proses masuk tidak memberikan semua akses yang diperlukan. Pengguna dapat memeriksa paket dan akses akun di layanan tersebut, atau masuk lagi ke server di OpenBot dan mengizinkan semua akses yang diminta.",
   "error.backend.mcpOAuthScopeNeeded":
-    "Server MCP memerlukan akses lebih untuk permintaan ini daripada yang diberikan sesi masuk. Sesi masuk tetap dipertahankan untuk tool lainnya. Pengguna harus masuk lagi ke server di OpenBot dan mengizinkan akses yang diminta.",
+    "Server MCP memerlukan akses lebih untuk permintaan ini daripada yang diberikan sesi masuk. Sesi masuk tetap dipertahankan untuk alat lainnya. Pengguna harus masuk lagi ke server di OpenBot dan mengizinkan akses yang diminta.",
   "error.backend.mcpServerUnreachable": "OpenBot tidak dapat menjangkau server. Periksa URL dan jaringan Anda.",
   "error.backend.mcpServerCertificateUntrusted":
     "OpenBot tidak memercayai sertifikat keamanan server ini. Pastikan komputer yang menjalankan OpenBot memercayainya. Jika Anda memercayainya setelah OpenBot dimulai, keluar dari OpenBot di komputer tersebut dan buka lagi.",

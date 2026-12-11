@@ -282,11 +282,11 @@ export const messages = {
   "mobile.settings.feedback.replies": "Haptik balasan",
   "mobile.settings.feedback.repliesFooter": "Ketukan saat balasan agen muncul di chat. Haptik lainnya tetap aktif.",
   "mobile.settings.feedback.retry": "Coba simpan pengaturan haptik lagi",
-  "mobile.settings.liveActivities.title": "Live Activities",
+  "mobile.settings.liveActivities.title": "Aktivitas Langsung",
   "mobile.settings.liveActivities.footer":
     "Menampilkan pekerjaan agen, pesan, pertanyaan, dan persetujuan di Layar Terkunci dan Dynamic Island saat OpenBot berjalan.",
   "mobile.settings.liveActivities.toggle": "Tampilkan aktivitas agen",
-  "mobile.settings.liveActivities.retry": "Coba simpan pengaturan Live Activities lagi",
+  "mobile.settings.liveActivities.retry": "Coba simpan pengaturan Aktivitas Langsung lagi",
   "mobile.settings.liveUpdates.title": "Pembaruan langsung",
   "mobile.settings.liveUpdates.footer":
     "Menampilkan pekerjaan agen, pesan, pertanyaan, dan persetujuan di bilah status dan layar kunci.",
@@ -757,7 +757,7 @@ export const messages = {
   "mobile.settings.agents.limit.title": "Permintaan per jam",
   "mobile.settings.agents.limit.option": "{limit} per jam",
   "mobile.settings.agents.limit.footer":
-    "Jumlah maksimum pesan dan proses rutinitas yang dapat dikirim skrip lokal ke setiap agen dalam satu jam. Berlaku untuk semua agen di server ini.",
+    "Jumlah maksimum pesan dan eksekusi rutinitas yang dapat dikirim skrip lokal ke setiap agen dalam satu jam. Berlaku untuk semua agen di server ini.",
   "mobile.settings.agents.processes.title": "Proses latar belakang",
   "mobile.settings.agents.processes.description":
     "Program yang dimulai agen dan dibiarkan berjalan, seperti server dev. Program tetap berjalan setelah chat berakhir dan setelah Anda keluar dari OpenBot.",

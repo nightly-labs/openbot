@@ -6,7 +6,7 @@ export const messages = {
   "mobile.watch.state.question": "Pertanyaan",
   "mobile.watch.state.takeover": "Browser",
   "mobile.watch.state.working": "Bekerja",
-  "mobile.watch.state.idle": "Diam",
+  "mobile.watch.state.idle": "Tidak aktif",
   "mobile.watch.action.openOnPhone": "Buka di iPhone",
   "mobile.watch.action.dictate": "Dikte",
   "mobile.watch.action.message": "Pesan",

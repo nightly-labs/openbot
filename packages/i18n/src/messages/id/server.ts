@@ -169,7 +169,7 @@ export const messages = {
   "server.upsell.notNow": "Nanti saja",
   "server.upgrade.title": "Ruang penyimpanan agen Anda hampir habis",
   "server.upgrade.description":
-    "Ruang kosong di {server} tinggal sedikit. Tingkatkan paket agar agen Anda tetap bekerja tanpa gangguan.",
+    "Ruang kosong di {server} tinggal sedikit. upgrade paket agar agen Anda tetap bekerja tanpa gangguan.",
   "server.upgrade.used": "{used} dari {total} terpakai",
   "server.hosted.progressTitle": "Menyiapkan {name}",
   "server.hosted.paymentTitle": "Selesaikan pembayaran di browser",
@@ -758,7 +758,7 @@ export const messages = {
     "Pemeriksaan rilis tidak tersedia untuk build ini. Minta administrator host memeriksa rilis yang kompatibel.",
   "server.update.externalTitle": "Host mengendalikan instalasi",
   "server.update.path.hostManager":
-    "OpenBot Host Manager menginstal pembaruan saat semua pengguna sedang diam. Minta administrator host memeriksa status Host Manager jika pembaruan tidak dimulai.",
+    "OpenBot Host Manager menginstal pembaruan saat semua pengguna tidak aktif. Minta administrator host memeriksa status Host Manager jika pembaruan tidak dimulai.",
   "server.update.path.hosted":
     "Layanan hosting mengunduh pembaruan di latar belakang. Pembaruan yang sudah diunduh berjalan saat server dimulai berikutnya. Tunggu pekerjaan aktif selesai sebelum Anda menghentikan dan melanjutkan server. Jika tetap di versi lama, hubungi administrator host.",
   "server.update.path.system":
@@ -770,10 +770,10 @@ export const messages = {
   "server.update.path.unavailable":
     "Ini adalah build pengembangan. Gunakan rilis OpenBot yang terinstal untuk memeriksa pembaruan.",
   "server.update.check": "Periksa pembaruan",
-  "server.update.start": "Perbarui saat diam",
+  "server.update.start": "Perbarui saat tidak aktif",
   "server.update.restartNow": "Mulai ulang sekarang",
   "server.update.cancel": "Batalkan pembaruan",
-  "server.update.scheduledTitle": "{name} dimulai ulang saat agennya diam",
+  "server.update.scheduledTitle": "{name} dimulai ulang saat agennya tidak aktif",
   "server.update.scheduledNowTitle": "{name} dimulai ulang setelah pembaruan diunduh",
   "server.update.requestedBy": "{member} meminta pembaruan ini.",
   "server.update.automatic": "{name} menginstal pembaruan secara otomatis.",
@@ -781,7 +781,7 @@ export const messages = {
   "server.update.autoDownloadDescription": "{name} mengunduh setiap versi baru OpenBot saat dirilis.",
   "server.update.autoInstallTitle": "Instal pembaruan secara otomatis",
   "server.update.autoInstallDescription":
-    "{name} dimulai ulang ke pembaruan yang sudah diunduh saat agennya diam. Anggota terputus sebentar dan terhubung lagi secara otomatis.",
+    "{name} dimulai ulang ke pembaruan yang sudah diunduh saat agennya tidak aktif. Anggota terputus sebentar dan terhubung lagi secara otomatis.",
   "server.update.earlyAccessTitle": "Akses awal",
   "server.update.earlyAccessDescription":
     "{name} menerima setiap rilis selama peluncurannya, sebelum sebagian besar server mendapatkannya.",
@@ -823,10 +823,10 @@ export const messages = {
   "server.update.dialog.onlineStep": "Kembali online",
   "server.update.dialog.onlinePending": "Anggota terhubung lagi secara otomatis.",
   "server.update.dialog.onlineDone": "Menggunakan OpenBot {version} setelah {time}.",
-  "server.update.dialog.waitIdle": "Tunggu hingga agen diam",
+  "server.update.dialog.waitIdle": "Tunggu hingga agen tidak aktif",
   "server.update.dialog.waitIdleDescription": "Mulai ulang menunggu giliran agen dan eksekusi rutinitas selesai.",
   "server.update.dialog.updateNow": "Perbarui sekarang",
-  "server.update.dialog.restartWhenIdle": "Mulai ulang saat diam",
+  "server.update.dialog.restartWhenIdle": "Mulai ulang saat tidak aktif",
   "server.update.dialog.starting": "Memulai…",
   "server.update.dialog.downloading": "Mengunduh…",
   "server.update.dialog.downloadingProgress": "Mengunduh… {progress}",
@@ -853,7 +853,7 @@ export const messages = {
   "server.restartNotice.waitingTitle": "{name} dimulai ulang untuk menginstal pembaruan",
   "server.restartNotice.waitingVersionTitle": "{name} dimulai ulang untuk menginstal OpenBot {version}",
   "server.restartNotice.waitingDescription":
-    "Mulai ulang menunggu hingga agennya diam. Anda terputus sebentar, lalu OpenBot terhubung lagi secara otomatis.",
+    "Mulai ulang menunggu hingga agennya tidak aktif. Anda terputus sebentar, lalu OpenBot terhubung lagi secara otomatis.",
   "server.restartNotice.restartingTitle": "{name} sedang dimulai ulang untuk menginstal pembaruan",
   "server.restartNotice.restartingDescription": "OpenBot terhubung lagi secara otomatis saat {name} kembali.",
   "server.restartNotice.backTitle": "{name} kembali online",

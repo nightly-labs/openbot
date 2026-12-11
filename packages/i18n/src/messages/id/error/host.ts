@@ -30,7 +30,7 @@ export const messages = {
     "Pemeliharaan host terhenti. Verifikasi aplikasi dan reset status host sebelum mencoba lagi.",
   "error.host.updateFailed":
     "Pembaruan host gagal saat {phase}. Verifikasi kepemilikan bundle, penandatanganan, status tenant, dan ruang disk kosong sebelum mereset status.",
-  "error.host.tenantsNotIdle": "Tenant tidak tetap diam selama lima menit dalam dua jam.",
+  "error.host.tenantsNotIdle": "Tenant tidak pernah tidak aktif selama lima menit dalam dua jam.",
   "error.host.tenantShutdownTimeout": "Waktu penghentian tenant habis. Penggantian aplikasi tidak dimulai.",
   "error.host.tenantHealthMissing":
     "Laporan kesehatan tenant tidak ada atau tidak sehat setelah dimulai ulang. Periksa sesi tenant sebelum pembaruan berikutnya.",

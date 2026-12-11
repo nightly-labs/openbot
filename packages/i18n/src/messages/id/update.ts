@@ -46,7 +46,7 @@ export const messages = {
   "update.idleRestart.restartNow": "Mulai ulang sekarang",
   "update.idleRestart.restartNowTitle": "Mulai ulang OpenBot sekarang?",
   "update.idleRestart.restartNowDescription":
-    "Giliran agen dan proses rutinitas yang belum selesai akan berhenti sekarang.",
+    "Giliran agen dan eksekusi rutinitas yang belum selesai akan berhenti sekarang.",
   "update.idleRestart.keepWaiting": "Tetap tunggu",
   "update.idleRestart.cancelFailed": "Mulai ulang tidak dapat dibatalkan.",
   "update.idleRestart.requestFailed": "Mulai ulang tidak dapat dijadwalkan.",

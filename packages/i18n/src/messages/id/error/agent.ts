@@ -7,7 +7,7 @@ export const messages = {
   "error.agent.historyArgumentsInvalid":
     "Argumen riwayat salah: {detail} Perbaiki argumen, lalu coba lagi. openbot.tool_describe memberikan skemanya.",
   "error.agent.toolRequestInvalid":
-    "Argumen penemuan tool tidak valid. Gunakan skema yang dideklarasikan dan nama tool berkualifikasi yang asli.",
+    "Argumen penemuan alat tidak valid. Gunakan skema yang dideklarasikan dan nama alat berkualifikasi yang asli.",
   "error.agent.toolCallArgumentsNotObject":
     "Tool tidak dijalankan. Di tool_call, arguments harus berupa objek JSON, bukan teks. Kirim lagi panggilan dengan arguments sebagai objek.",
   "error.agent.toolCallDiscoveryTool":
@@ -21,7 +21,7 @@ export const messages = {
   "error.agent.toolCallUnknownToolSuggest":
     "Tool tidak dijalankan. tool_call tidak menemukan tool dengan nama ini. Nama berkualifikasinya mungkin {name}. Jika benar, kirim lagi panggilan dengan nama tersebut.",
   "error.agent.toolCallNullValue":
-    "Tool tidak dijalankan. {name} memerlukan objek atau daftar di {paths}, tetapi setiap item daftar ini diterima sebagai null. Kirim lagi panggilan dan berikan setiap item ini sebagai string yang berisi JSON-nya.",
+    "Alat tidak dijalankan. {name} memerlukan objek atau daftar di {paths}, tetapi setiap item daftar ini diterima sebagai null. Kirim lagi panggilan dan berikan setiap item ini sebagai string yang berisi JSON-nya.",
   "error.agent.toolDescribeUnknownNames":
     "tool_describe tidak menemukan tool OpenBot bernama {names}. Tool ini hanya menjelaskan tool OpenBot dan browser yang dicantumkan openbot.tool_search, bukan tool MCP.",
   "error.agent.toolDescribeDiscoveryNames":
@@ -133,7 +133,7 @@ export const messages = {
   "error.agent.compactionLoopFreshSession":
     "{provider} memadatkan konteks berulang kali, dan setiap kali konteks tetap terlalu penuh untuk dilanjutkan, sehingga OpenBot menghentikan giliran ini. Pesan Anda berikutnya akan memulai sesi {provider} baru di chat ini. Agen mungkin melupakan sebagian detail pekerjaan sebelumnya, jadi ulangi hal yang penting.",
   "error.agent.compactionRepeatStopped":
-    "{provider} harus memperpendek chat ini berulang kali dalam satu giliran, karena sebuah file atau hasil tool tidak muat di jendela konteks model. OpenBot menghentikan giliran ini. Minta agen membaca bagian file yang lebih kecil, atau pilih model dengan jendela konteks yang lebih besar.",
+    "{provider} harus memperpendek chat ini berulang kali dalam satu giliran, karena sebuah file atau hasil alat tidak muat di jendela konteks model. OpenBot menghentikan giliran ini. Minta agen membaca bagian file yang lebih kecil, atau pilih model dengan jendela konteks yang lebih besar.",
   "error.agent.selectedGone": "Agen yang dipilih sudah tidak ada.",
   "error.agent.profileEndpointsChanged": "Endpoint kustom berubah saat pembuatan berlangsung. Coba lagi.",
   "error.agent.profileInvalid": "Penyedia mengembalikan profil yang tidak valid. Coba ubah prompt Anda.",
@@ -141,7 +141,7 @@ export const messages = {
     "Bagian yang dibuat tidak tersedia. Coba lagi atau pilih bagian secara manual.",
   "error.agent.profileTimedOut": "Waktu pembuatan profil habis. Coba lagi.",
   "error.agent.profileDisconnected": "Koneksi penyedia terputus saat membuat profil.",
-  "error.agent.profileToolUse": "Penyedia mencoba menggunakan tool. Coba ubah prompt Anda.",
+  "error.agent.profileToolUse": "Penyedia mencoba menggunakan alat. Coba ubah prompt Anda.",
   "error.agent.profileFailed": "Penyedia tidak dapat membuat profil. Coba lagi.",
   "error.agent.profileTooLarge": "Profil yang dibuat terlalu besar. Coba prompt yang lebih pendek.",
   "error.agent.profileNotStarted": "Penyedia tidak dapat memulai pembuatan profil.",
@@ -198,7 +198,7 @@ export const messages = {
   "error.agent.lowMemoryServer":
     "Memori server ini hampir habis. Pesan Anda menunggu di antrean dan akan dimulai saat memori tersedia.",
   "error.agent.workspaceOnlyToolMissing":
-    "Hanya ruang kerja memerlukan {tool}, yang tidak ditemukan OpenBot. Instal tool tersebut, atau pilih Akses penuh di pengaturan agen.",
+    "Hanya ruang kerja memerlukan {tool}, yang tidak ditemukan OpenBot. Instal alat tersebut, atau pilih Akses penuh di pengaturan agen.",
   "error.agent.codexSandboxUnavailable":
     "Hanya ruang kerja memerlukan sandbox Codex, yang tidak dapat dimulai Codex di komputer ini, sehingga perintah agen gagal. Pilih Tanya dulu atau Akses penuh di pengaturan agen.",
   "error.agent.codexSandboxLinkRefused":
@@ -218,7 +218,7 @@ export const messages = {
   "error.agent.creditMediaDeclined": "Pengguna tidak mengizinkan pembuatan ini. Tidak ada kredit yang digunakan.",
   "error.agent.creditMediaNotSaved": "File sudah dibuat, tetapi OpenBot tidak dapat menyimpannya di chat.",
   "error.agent.mcpServerDeclined": "Pengguna tidak mengizinkan perubahan server MCP ini. Tidak ada yang berubah.",
-  "error.agent.mcpToolDeclined": "Pengguna tidak mengizinkan panggilan tool MCP ini. Tool tidak dijalankan.",
+  "error.agent.mcpToolDeclined": "Pengguna tidak mengizinkan panggilan alat MCP ini. Alat tidak dijalankan.",
   "error.agent.mcpServerNotSaved": "Server MCP tidak merespons, sehingga tidak disimpan. {error}",
   "error.agent.mcpServerKeysMove":
     "Server MCP {name} menyimpan kunci untuk servernya saat ini. Minta pengguna mengubah alamat, perintah, argumen, atau transport-nya di Marketplace, Aplikasi, {name}.",
@@ -227,7 +227,7 @@ export const messages = {
   "error.agent.mcpServerHeadersNeedPerson":
     "Hanya pengguna OpenBot ini, dalam chat dengan Anda, yang dapat memberikan kunci server MCP {name}. Minta pengguna memasukkannya di Marketplace, Aplikasi, {name}.",
   "error.agent.mcpServerBuiltIn":
-    "{name} adalah bagian dari OpenBot, sehingga tool MCP tidak dapat menguji, mengaktifkan atau menonaktifkan, atau menghapusnya. Pengguna mengontrolnya di komputer yang menjalankan OpenBot: koneksi GitHub di Marketplace, Aplikasi, GitHub, dan Kontrol Komputer di Pengaturan, Kontrol Komputer.",
+    "{name} adalah bagian dari OpenBot, sehingga alat MCP tidak dapat menguji, mengaktifkan atau menonaktifkan, atau menghapusnya. Pengguna mengontrolnya di komputer yang menjalankan OpenBot: koneksi GitHub di Marketplace, Aplikasi, GitHub, dan Kontrol Komputer di Pengaturan, Kontrol Komputer.",
   "error.agent.mcpServerUnknown":
     "Tidak ada server MCP bernama {name}. Panggil list_mcp_servers untuk melihat nama-namanya.",
   "error.agent.screenCaptureWindowMissing":

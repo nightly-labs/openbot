@@ -21,7 +21,7 @@ export const messages = {
   "status.agent.instructionsChanged": "Memperbarui instruksinya",
   "status.agent.modelSwitchedForLimit": "Batas penggunaan tercapai. Beralih ke {model}.",
   "status.agent.modelReturnedAfterLimit": "Batas penggunaan berakhir. Kembali ke {model}.",
-  "status.agent.routineSkippedRunOpen": "Dilewati: proses terakhir belum selesai",
+  "status.agent.routineSkippedRunOpen": "Dilewati: Eksekusi terakhir belum selesai",
   "status.agent.routineSkippedUsageLimit": "Dilewati: batas penggunaan tercapai",
   "status.agent.modelSwitchedForError": "Error penyedia. Beralih ke {model}.",
   "status.agent.modelSwitchedForSpentBalance":
@@ -92,7 +92,7 @@ export const messages = {
   "status.agent.newAgentFolders": "Buat agen {agent} dan izinkan agen tersebut mengubah file di {folders}.",
   "status.agent.feedbackSending": "Mengirim masukan Anda ke tim OpenBot…",
   "status.agent.workflowDelete":
-    "Hapus alur kerja {title} beserta proses dan versinya. Langkahnya yang masih terbuka akan berhenti.",
+    "Hapus alur kerja {title} beserta eksekusi dan versinya. Langkahnya yang masih terbuka akan berhenti.",
   "status.agent.deleteAgents": "Hapus {agents} beserta chat dan file-nya. Tindakan ini tidak dapat diurungkan.",
   "status.agent.vaultCardFillFrames": "Kolom kartu berada di frame dari {origins}.",
   "status.agent.linkCardFill":

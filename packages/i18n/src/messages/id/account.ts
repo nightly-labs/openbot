@@ -30,7 +30,7 @@ export const messages = {
   "account.usage.resetsAt": "Direset {time}",
   "account.usage.resetIn.minutes": "{minutes} mnt",
   "account.usage.resetIn.hours": "{hours} j {minutes} mnt",
-  "account.usage.resetIn.days": "{days} h {hours} j",
+  "account.usage.resetIn.days": "{days} hr {hours} j",
   "account.usage.window.limit": "Batas",
   "account.usage.window.weekly": "Mingguan",
   "account.usage.window.monthly": "Bulanan",

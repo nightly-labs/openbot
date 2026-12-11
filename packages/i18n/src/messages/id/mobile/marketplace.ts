@@ -99,7 +99,7 @@ export const messages = {
   "mobile.marketplace.app.connectTitle": "Hubungkan {name}",
   "mobile.marketplace.app.keyIntro": "Tempel kunci dari akun Anda. Server mengujinya sebelum menyimpan aplikasi.",
   "mobile.marketplace.app.signInIntro":
-    "Masuk di halaman aplikasi. Server yang menyimpan info masuk, bukan ponsel ini.",
+    "Masuk di halaman aplikasi. Server yang menyimpan data masuk, bukan ponsel ini.",
   "mobile.marketplace.app.stepOpen": "Buka halaman masuk {name}.",
   "mobile.marketplace.app.stepAllow": "Masuk dan izinkan akses.",
   "mobile.marketplace.app.stepReturn": "Kembali ke sini. {name} terhubung di server Anda.",

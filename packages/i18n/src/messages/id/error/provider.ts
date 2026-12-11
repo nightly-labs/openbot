@@ -16,7 +16,7 @@ export const messages = {
   "error.provider.acpServerLostEnded": "{provider} kehilangan koneksinya, jadi OpenBot menghentikan prosesnya.",
   "error.provider.acpSettingsTimedOut": "{provider} tidak menjawab tepat waktu. Coba lagi sebentar lagi.",
   "error.provider.acpPlanUsedUp":
-    "{provider} menyatakan bahwa paket Anda sudah habis. Pilih model lain, atau tingkatkan paket {provider} Anda.",
+    "{provider} menyatakan bahwa paket Anda sudah habis. Pilih model lain, atau upgrade paket {provider} Anda.",
   "error.provider.acpMcpNotLoaded":
     "{provider} tidak memuat alat OpenBot, jadi agen ini tidak dapat menggunakannya atau menjangkau rekan timnya. Kebijakan tim {provider} dapat memblokir server MCP lokal. Minta admin tim Anda untuk mengizinkannya, lalu coba lagi.",
   "error.provider.acpToolsNotLoaded":
@@ -509,7 +509,7 @@ export const messages = {
   "error.provider.requestTooLarge":
     "Chat ini menjadi terlalu besar untuk dikirim ke model. Gambar dalam chat sering menjadi penyebabnya. OpenBot memulai sesi {provider} baru dengan riwayat chat. Coba lagi.",
   "error.provider.opencodeSessionRejected":
-    "OpenCode menolak permintaan tanpa memberikan penyebabnya. Ini dapat terjadi pada chat panjang atau setelah model diganti. OpenBot memulai sesi OpenCode baru dengan riwayat chat. Coba lagi. Jika error berlanjut, pilih model lain atau upaya yang lebih rendah.",
+    "OpenCode menolak permintaan tanpa memberikan penyebabnya. Ini dapat terjadi pada chat panjang atau setelah model diganti. OpenBot memulai sesi OpenCode baru dengan riwayat chat. Coba lagi. Jika error berlanjut, pilih model lain atau tingkat penalaran yang lebih rendah.",
   "error.provider.opencodeInputRefused":
     "Model menolak konten chat ini tanpa memberikan penyebabnya. File dalam chat, seperti PDF atau gambar, dapat menjadi penyebabnya. OpenBot memulai sesi OpenCode baru dengan riwayat chat. Kirim lagi pesan Anda tanpa file tersebut, atau pilih model lain.",
   "error.provider.opencodeCompactionFailed":
@@ -682,7 +682,7 @@ export const messages = {
   "error.provider.museCompactRejected": "Muse tidak menerima pemadatan.",
   "error.provider.museTurnMismatch": "Muse mengembalikan giliran yang berbeda.",
   "error.provider.museHistoryMismatch": "Riwayat Muse melintasi sesi.",
-  "error.provider.museRecoveryFailed": "Muse tidak dapat memulihkan event yang hilang.",
+  "error.provider.museRecoveryFailed": "Muse tidak dapat memulihkan peristiwa yang hilang.",
   "error.provider.museHistoryStalled": "Kursor riwayat Muse tidak bergerak maju.",
   "error.provider.museApprovalUnavailable": "Muse tidak menawarkan respons persetujuan ini.",
   "error.provider.museHistoryOwner": "Riwayat Muse milik sesi lain.",
