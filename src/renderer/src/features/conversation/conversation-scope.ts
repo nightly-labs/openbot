@@ -942,15 +942,22 @@ export function createConversationViewScope(props: ConversationProps) {
       ? currentPendingSends().find((send) => `${PENDING_SEND_ID_PREFIX}${send.clientMessageId}` === messageId)
       : undefined;
   const handedOverRowKeys = createMemo<ReadonlyMap<string, string>>((previous = new Map()) => {
-    const usedKeys = new Set(previous.values());
-    const sent = currentPendingSends().flatMap((send) => {
+    const sends = currentPendingSends();
+    const stillHandedOver = ([messageId, rowKey]: readonly [string, string]) => {
+      const send = sends.find((candidate) => `${PENDING_SEND_ID_PREFIX}${candidate.clientMessageId}` === rowKey);
+      return !send || sentMessageId(send) === messageId;
+    };
+    const kept = [...previous].filter(stillHandedOver);
+    const current = kept.length === previous.size ? previous : new Map(kept);
+    const usedKeys = new Set(current.values());
+    const sent = sends.flatMap((send) => {
       const messageId = sentMessageId(send);
       const rowKey = `${PENDING_SEND_ID_PREFIX}${send.clientMessageId}`;
-      if (!messageId || previous.has(messageId) || usedKeys.has(rowKey)) return [];
+      if (!messageId || current.has(messageId) || usedKeys.has(rowKey)) return [];
       usedKeys.add(rowKey);
       return [[messageId, rowKey] as const];
     });
-    return sent.length ? new Map([...previous, ...sent]) : previous;
+    return sent.length ? new Map([...current, ...sent]) : current;
   });
   createEffect(
     () => ({
