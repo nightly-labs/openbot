@@ -306,6 +306,27 @@ makes. They drop a released host reload event only when the same signal came fro
 2 seconds. A host event can come before the sync change, and then the read returns the old copy, so
 the later sync signal must not be dropped.
 
+### Web client host pool
+
+The web client keeps one background peer for each other shown server
+(`src/renderer/src/features/web-client/web-host-connections.ts`). A background peer with `sync-v1`
+subscribes only to `agents.v1` through `createAgentsSync`. A resync sends `have` and gets only the
+changed rows. A host without `sync-v1` keeps `GET /v1/agents`. A settings read waits for an agents
+sync that is in progress, and reads HTTP only when the sync is not synced.
+
+When the user opens a server that has an online background peer, `handOver` gives the peer, its
+host lock, its compatibility and its agents sync to the runtime. The peer answers `connect` with
+`kept: true`, so the runtime does not dial again and does not read `GET /v1/compatibility` again.
+`createClientSync` keeps the synced agents handle (`inherited`) and opens the other collections.
+The runtime gives the previous server to `demote` with its peer, lock, compatibility and agents
+handle (`keepAgents`), so a switch back is also instant. When the pool refuses the peer (the server
+is hidden, removed, resting or has a new key), the runtime closes it. When a kept peer is stale,
+`connect` dials again and the runtime reads the compatibility again. Sign-out closes the runtime and
+the pool, which close every peer and release every lock.
+
+The browser extension waits up to 2 seconds for the first sync (`ClientSync.ready`) before its first
+load, so the first load reads the synced handles and does not send the same HTTP reads.
+
 ### Desktop with a joined server
 
 - Each desktop spec has the same `name` as the shared spec. Its decoder sends the row through the
@@ -426,3 +447,11 @@ channel sync, a live change, a drop and a reconnect that gets only the diff, a l
 that causes `event-reset` and a resubscribe, and the `agent-messages.v1` log before and after a
 reconnect. It does not run ICE, DTLS or Signal. The report is
 `.openbot-build/remote-server-sync-webrtc-e2e/report.json`.
+
+`bun scripts/web-multi-host-sync-e2e.ts` runs the real web runtime and host pool against scripted
+host peers. Each host serves `agents.v1` from a real `SyncHub`. It checks that a switch to a
+background server and back makes no dial and no compatibility read, that a background resync gets
+a `sync-v1` diff and not `GET /v1/agents`, that a host without `sync-v1` keeps HTTP, that a stale peer
+dials again, and that sign-out closes all peers. With `--baseline=<git ref>` it also runs the web
+client files of that ref and compares the switch time, HTTP calls and bytes. It does not run
+WebRTC, Signal or a real host. The report is `.openbot-build/web-multi-host-sync-e2e/report.json`.
