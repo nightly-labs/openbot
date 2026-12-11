@@ -705,7 +705,7 @@ const MessageRow = memo(function MessageRow({
   const fileAgentId = message.kind !== "message" ? undefined : message.speaker ? speaker?.id : shared.fileAgentId;
   const fileBody = message.kind === "message" ? message.body : "";
   const finishedBody = message.kind !== "message" || !isStreamingReply(message);
-  const looseTables = message.kind === "message" && message.author === "agent";
+  const looseTables = message.kind === "message";
   const tableOutside = useMemo(
     () => chatMarkdownHasTable(fileBody, finishedBody, looseTables),
     [fileBody, finishedBody, looseTables],
