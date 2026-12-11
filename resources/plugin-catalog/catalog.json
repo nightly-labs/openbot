@@ -807,6 +807,12 @@
       "detailSha256": "97a3aa3d4eb3bede7277853b62265adb7b8b5ac5ef49402e43ee22c1003d07d4"
     },
     {
+      "slug": "gday-xpress",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "2438080912bc3ddf5b5ffeb29565fe106fb707f6aade17dbdeaafec721697ea2"
+    },
+    {
       "slug": "godaddy",
       "version": "1.0.0",
       "featured": false,
