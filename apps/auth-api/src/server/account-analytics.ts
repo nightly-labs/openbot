@@ -117,7 +117,7 @@ export type EmailResult = (typeof EMAIL_RESULTS)[number];
 const EMAIL_MAILBOXES = ["primary", "overflow", "overflow_2", "overflow_3"] as const;
 export type EmailMailbox = (typeof EMAIL_MAILBOXES)[number];
 const EMAIL_FALLBACK_REASONS = ["smtp_refused"] as const;
-export type EmailFallbackReason = (typeof EMAIL_FALLBACK_REASONS)[number];
+type EmailFallbackReason = (typeof EMAIL_FALLBACK_REASONS)[number];
 
 const CREDIT_ACTIONS = [
   "checkout_started",
