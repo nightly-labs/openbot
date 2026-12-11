@@ -29,9 +29,12 @@ const MODULE_PRAGMAS = new Set(["data_version", "page_size"]);
 const SQLITE_BUSY = 5;
 const SQLITE_FULL = 13;
 const SQLITE_READONLY_ROLLBACK = 776;
+const SQLITE_READONLY_CANTINIT = 1544;
 const SQLITE_READONLY = 8;
 const SQLITE_IOERR = 10;
 const SQLITE_CORRUPT = 11;
+
+const WAL_SIZE_LIMIT_BYTES = 4 * 1024 * 1024;
 
 const DENIED_FUNCTIONS = new Set(["load_extension", "readfile", "writefile", "edit", "fts3_tokenizer"]);
 
@@ -121,6 +124,7 @@ function openDatabase(request: AgentDatabaseStatement): DatabaseSync {
   });
   try {
     checkSchemaVersion(database, request.mode);
+    if (request.mode === "write") useWriteAheadLog(database);
     database.exec("PRAGMA trusted_schema = OFF");
     database.exec(`PRAGMA max_page_count = ${request.limits.maxPageCount}`);
     if (typeof database.setAuthorizer !== "function") {
@@ -147,6 +151,14 @@ function checkSchemaVersion(database: DatabaseSync, mode: AgentDatabaseMode): vo
     );
   }
   if (mode === "write" && version < SCHEMA_VERSION) database.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+}
+
+function useWriteAheadLog(database: DatabaseSync): void {
+  try {
+    database.exec("PRAGMA journal_mode = WAL");
+  } catch {}
+  database.exec("PRAGMA synchronous = FULL");
+  database.exec(`PRAGMA journal_size_limit = ${WAL_SIZE_LIMIT_BYTES}`);
 }
 
 function evictOldest(): void {
@@ -407,6 +419,10 @@ class AgentDatabaseHost extends Context.Service<
               Effect.catchIf(
                 (failure) => request.mode === "read" && failure.sqliteCode === SQLITE_READONLY_ROLLBACK,
                 () => rollBackHotJournal(request).pipe(Effect.andThen(run)),
+              ),
+              Effect.catchIf(
+                (failure) => request.mode === "read" && failure.sqliteCode === SQLITE_READONLY_CANTINIT,
+                () => reopenWritable(request).pipe(Effect.andThen(run)),
               ),
               Effect.catchIf(
                 (failure) =>
