@@ -5,7 +5,9 @@ import {
   type DashboardCardBody,
   type DashboardRefreshFailure,
   dashboardChartSource,
+  decodeDashboardCardBody,
 } from "@openbot/contracts/ipc";
+import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
 import type { DashboardStore } from "./dashboard-store";
 import { PROVIDER_PROCESS_GROUP, readProcessGroupOutput } from "./provider-process-group";
@@ -113,13 +115,29 @@ function clip(text: string, limit: number): string {
   return text.length > limit ? text.slice(0, limit) : text;
 }
 
+function numberBodyFromJson(output: string): DashboardCardBody | null {
+  try {
+    const input = JSON.parse(output.trim());
+    if (!isDynamicRecord(input)) return null;
+    const { number, numbers, ...rest } = input;
+    return decodeDashboardCardBody(
+      numbers === undefined ? { kind: "stat", value: number, ...rest } : { kind: "numbers", items: numbers, ...rest },
+    );
+  } catch {
+    return null;
+  }
+}
+
 function dashboardBodyFromOutput(previous: DashboardCardBody, output: string): DashboardCardBody | null {
   switch (previous.kind) {
     case "chart": {
       const source = dashboardChartSource(output).trim();
       return source ? { kind: "chart", source } : null;
     }
+    case "numbers":
+      return numberBodyFromJson(output);
     case "stat": {
+      if (output.trimStart().startsWith("{")) return numberBodyFromJson(output);
       const [value, caption] = output
         .split(/\r?\n/u)
         .map((line) => line.trim())

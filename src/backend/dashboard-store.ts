@@ -19,13 +19,13 @@ import { readVersionedJsonFile, type VersionedJsonFormat } from "./versioned-jso
 
 export const DASHBOARD_FILE = "openbot-dashboard-v1.json";
 
-const STORED_VERSION = 1;
+const STORED_VERSION = 2;
 
 const REFRESH_WRITE_DELAY_MS = 60_000;
 
 const DASHBOARD_FORMAT: VersionedJsonFormat<DashboardSnapshot> = {
   current: STORED_VERSION,
-  releases: { 1: decodeDashboardSnapshot },
+  releases: { 1: decodeDashboardSnapshot, 2: decodeDashboardSnapshot },
 };
 
 export class DashboardChangeRefused extends Error {

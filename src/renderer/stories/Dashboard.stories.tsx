@@ -5,7 +5,7 @@ import { createSignal, onCleanup } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { ChatChartProvider } from "../src/features/conversation/chat-chart";
 import { LEFT_PANEL_COLLAPSED_STORAGE_KEY } from "../src/layout-constants";
-import { MOCK_DASHBOARD, MOCK_DASHBOARD_ALL_CHARTS } from "../src/preview/mock-dashboard";
+import { MOCK_DASHBOARD, MOCK_DASHBOARD_ALL_CHARTS, MOCK_DASHBOARD_NUMBER_FORMS } from "../src/preview/mock-dashboard";
 import { OpenBotPlayground } from "../src/preview/OpenBotPlayground";
 import { STORY_AGENTS } from "./fixtures";
 
@@ -79,6 +79,10 @@ export const Cards: Story = { render: () => <DashboardStory seed={MOCK_DASHBOARD
 export const AllCharts: Story = {
   name: "All charts",
   render: () => <DashboardStory seed={MOCK_DASHBOARD_ALL_CHARTS} />,
+};
+export const NumberForms: Story = {
+  name: "Number forms",
+  render: () => <DashboardStory seed={MOCK_DASHBOARD_NUMBER_FORMS} />,
 };
 export const Empty: Story = { render: () => <DashboardStory seed={EMPTY} /> };
 export const InTheApp: Story = { name: "In the app", render: () => <DashboardInApp /> };
