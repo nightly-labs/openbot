@@ -1,4 +1,4 @@
-import { mkdir, readFile, rmdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rmdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { Effect, Schedule } from "effect";
@@ -8,6 +8,7 @@ import { providerCall, providerSync } from "./provider-client-effects";
 const CHILD_EXTENSIONS = "defaultSubagentOnlyExtensions";
 const LOCK_RETRIES = 9;
 const LOCK_RETRY_MS = 20;
+const STALE_LOCK_MS = 10_000;
 const BYTE_ORDER_MARK = String.fromCharCode(0xfeff);
 
 async function readSettings(path: string): Promise<string | null> {
@@ -17,6 +18,12 @@ async function readSettings(path: string): Promise<string | null> {
     if (isMissingFileError(error)) return null;
     throw error;
   }
+}
+
+async function takeLock(lock: string): Promise<void> {
+  const held = await stat(lock).catch(() => null);
+  if (held && Date.now() - held.mtimeMs > STALE_LOCK_MS) await rmdir(lock).catch(() => undefined);
+  await mkdir(lock);
 }
 
 function withoutKey(record: DynamicRecord, key: string): DynamicRecord {
@@ -61,7 +68,7 @@ export const setPiSubagentChildExtension = Effect.fn("PiSubagentSettings.setChil
   if (unchanged) return;
   yield* providerCall(() => mkdir(agentDirectory, { recursive: true }));
   yield* Effect.acquireUseRelease(
-    providerCall(() => mkdir(lock)).pipe(
+    providerCall(() => takeLock(lock)).pipe(
       Effect.retry({ times: LOCK_RETRIES, schedule: Schedule.spaced(LOCK_RETRY_MS) }),
     ),
     () =>

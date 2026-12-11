@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -172,6 +172,35 @@ try {
   const despiteLock = await runCauseEffect(createPiCustomEndpointExtension([endpoint], lockedDirectory, lockedState));
   assert.ok(despiteLock, "A held Pi settings lock must not stop the agent.");
   assert.equal(await readFile(join(lockedDirectory, "settings.json"), "utf8"), "{}", "A locked file must not change.");
+
+  const staleDirectory = join(root, "stale-agent");
+  const staleLock = join(staleDirectory, "settings.json.lock");
+  await mkdir(staleLock, { recursive: true });
+  await writeFile(join(staleDirectory, "settings.json"), "{}");
+  const minuteAgo = new Date(Date.now() - 60_000);
+  await utimes(staleLock, minuteAgo, minuteAgo);
+  const despiteStale = await runCauseEffect(
+    createPiCustomEndpointExtension([endpoint], staleDirectory, join(root, "stale-state")),
+  );
+  assert.deepEqual(
+    (await settings(staleDirectory)).subagents.defaultSubagentOnlyExtensions,
+    [despiteStale?.path],
+    "A lock that a crashed process left must not block the setting.",
+  );
+
+  const blockedState = join(root, "blocked-state");
+  await mkdir(blockedState, { recursive: true });
+  await writeFile(join(blockedState, "pi-custom-endpoints"), "not a folder");
+  const fallback = await runCauseEffect(
+    createPiCustomEndpointExtension([endpoint], join(root, "blocked-agent"), blockedState),
+  );
+  assert.ok(fallback, "A state folder that cannot hold the saved copy must not stop the agent.");
+  assert.equal(
+    new Map(Object.entries(fallback.environment)).get(FILE_VARIABLE),
+    undefined,
+    "The fallback extension must not name a saved payload.",
+  );
+  await fallback.close().pipe(runCauseEffect);
 
   const removed = await runCauseEffect(createPiCustomEndpointExtension([], agentDirectory, stateDirectory));
   assert.equal(removed, null);

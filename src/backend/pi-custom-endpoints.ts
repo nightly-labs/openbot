@@ -238,6 +238,26 @@ const temporaryExtension = Effect.fn("PiCustomEndpoints.temporaryExtension")(fun
   } satisfies PiMcpExtension;
 });
 
+const savedExtension = Effect.fn("PiCustomEndpoints.savedExtension")(function* (
+  folder: string,
+  agentDirectory: string,
+  json: string,
+  secrets: string[],
+) {
+  yield* providerCall(() => mkdir(folder, { recursive: true, mode: 0o700 }));
+  const path = join(folder, EXTENSION_FILE);
+  const saved = join(folder, PAYLOAD_FILE);
+  yield* writePrivateFile(path, SOURCE);
+  yield* writePrivateFile(saved, json);
+  yield* listForSubagents(agentDirectory, path, true);
+  return {
+    path,
+    environment: { [VARIABLE]: json, [FILE_VARIABLE]: saved },
+    secrets,
+    close: () => Effect.void,
+  } satisfies PiMcpExtension;
+});
+
 export const createPiCustomEndpointExtension = Effect.fn("PiCustomEndpoints.createExtension")(function* (
   endpoints: readonly CustomProviderConfig[],
   agentDirectory: string,
@@ -255,16 +275,10 @@ export const createPiCustomEndpointExtension = Effect.fn("PiCustomEndpoints.crea
   const json = JSON.stringify(usable.map(payload));
   const secrets = piCustomEndpointSecrets(usable);
   if (!folder) return yield* temporaryExtension(json, secrets);
-  yield* providerCall(() => mkdir(folder, { recursive: true, mode: 0o700 }));
-  const path = join(folder, EXTENSION_FILE);
-  const saved = join(folder, PAYLOAD_FILE);
-  yield* writePrivateFile(path, SOURCE);
-  yield* writePrivateFile(saved, json);
-  yield* listForSubagents(agentDirectory, path, true);
-  return {
-    path,
-    environment: { [VARIABLE]: json, [FILE_VARIABLE]: saved },
-    secrets,
-    close: () => Effect.void,
-  } satisfies PiMcpExtension;
+  return yield* savedExtension(folder, agentDirectory, json, secrets).pipe(
+    Effect.catch((failure) => {
+      warnSavedEndpointsFailure(failure);
+      return temporaryExtension(json, secrets);
+    }),
+  );
 });
