@@ -11,6 +11,8 @@ export const messages = {
   "notification.failed": "오류로 중단됐어요.",
   "notification.subagentFailed": "하위 에이전트가 오류로 중단됐어요.",
   "notification.subagentFailedFor": "하위 에이전트가 오류로 중단됐어요: {task}",
+  "notification.routineFailed": "루틴이 오류로 중단됐어요.",
+  "notification.routineFailedFor": "루틴이 오류로 중단됐어요: {routine}",
   "notification.channelTitle": "{channel}의 {agent}",
   "notification.channelMessage": "메시지를 보냈어요.",
   "notification.usageLimit.title": "{provider} 계정이 한도에 도달했어요",

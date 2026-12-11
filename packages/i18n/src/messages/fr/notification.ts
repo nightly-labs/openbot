@@ -13,6 +13,8 @@ export const messages = {
   "notification.failed": "Arrêté à cause d’une erreur.",
   "notification.subagentFailed": "Un sous-agent s’est arrêté à cause d’une erreur.",
   "notification.subagentFailedFor": "Un sous-agent s’est arrêté à cause d’une erreur : {task}",
+  "notification.routineFailed": "Une routine s’est arrêtée à cause d’une erreur.",
+  "notification.routineFailedFor": "Une routine s’est arrêtée à cause d’une erreur : {routine}",
   "notification.channelTitle": "{agent} dans {channel}",
   "notification.channelMessage": "A envoyé un message.",
   "notification.usageLimit.title": "Le compte {provider} a atteint sa limite",

@@ -13,6 +13,8 @@ export const messages = {
   "notification.failed": "Остановлено из-за ошибки.",
   "notification.subagentFailed": "Субагент остановлен из-за ошибки.",
   "notification.subagentFailedFor": "Субагент остановлен из-за ошибки: {task}",
+  "notification.routineFailed": "Регулярная задача остановлена из-за ошибки.",
+  "notification.routineFailedFor": "Регулярная задача остановлена из-за ошибки: {routine}",
   "notification.channelTitle": "{agent} в канале {channel}",
   "notification.channelMessage": "Новое сообщение.",
   "notification.usageLimit.title": "Аккаунт {provider} достиг лимита",

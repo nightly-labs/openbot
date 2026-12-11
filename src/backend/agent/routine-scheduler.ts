@@ -196,6 +196,12 @@ export class RoutineScheduler implements RoutineDueSource {
       : { timezone, userTimezone: true };
   }
 
+  routineNameOfFailedTurn(agentId: string, turnId: string): string | null {
+    for (const { delivery } of this.#mailbox.failedDeliveriesOfTurn(agentId, turnId))
+      if (delivery.sender.kind === "routine") return delivery.sender.routineName;
+    return null;
+  }
+
   turnSenderTimezone(agentId: string, turnId: string): string | undefined {
     for (const { delivery } of this.#mailbox.findDeliveriesByTurn(agentId, turnId)) {
       const timezone = delivery.sender.kind === "user" ? this.#deliveryTimezones.get(delivery.id) : undefined;
@@ -379,6 +385,7 @@ export class RoutineScheduler implements RoutineDueSource {
 
   update(input: UpdateRoutineInput, options: RoutineMutationOptions = {}): Routine {
     this.#conversation.requireKnownAgent(input.agentId);
+    const wasActive = this.#routines.get(input.agentId, input.routineId)?.active === true;
     const routine =
       options.recordConversationEvent === false
         ? this.#routines.update(input)
@@ -391,9 +398,32 @@ export class RoutineScheduler implements RoutineDueSource {
             undefined,
             options.sideThreadId,
           );
+    if (wasActive && !routine.active) this.#cancelWaitingScheduledRuns(input.agentId, input.routineId);
     this.stateChanged(input.agentId);
     this.arm();
     return routine;
+  }
+
+  #cancelWaitingScheduledRuns(agentId: string, routineId: string): void {
+    let cancelled = false;
+    try {
+      for (const run of this.#routines.activeRuns(agentId, routineId)) {
+        if (run.kind !== "scheduled" || run.status !== "queued") continue;
+        const deliveryQueued =
+          run.deliveryId !== null && this.#mailbox.getDelivery(run.deliveryId)?.delivery.status === "queued";
+        if (run.deliveryId !== null && !deliveryQueued) continue;
+        this.#transitionRunWithConversation(run, "cancelled");
+        if (run.deliveryId !== null && deliveryQueued) this.#mailbox.cancelNow(agentId, run.deliveryId);
+        cancelled = true;
+      }
+    } catch (error) {
+      logger.warn("A paused routine's waiting run could not be cancelled.", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+    if (!cancelled) return;
+    this.#hooks.emitQueue(agentId);
+    if (this.#mailbox.nextQueued(agentId)) this.#hooks.scheduleDrain(agentId);
   }
 
   notePausedByRun(agentId: string, routineId: string, scheduledFor: string): void {

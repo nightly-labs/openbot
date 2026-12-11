@@ -13,6 +13,8 @@ export const messages = {
   "notification.failed": "נעצר עקב שגיאה.",
   "notification.subagentFailed": "תת-סוכן נעצר עקב שגיאה.",
   "notification.subagentFailedFor": "תת-סוכן נעצר עקב שגיאה: {task}",
+  "notification.routineFailed": "שגרה נעצרה עקב שגיאה.",
+  "notification.routineFailedFor": "שגרה נעצרה עקב שגיאה: {routine}",
   "notification.channelTitle": "{agent} ב{channel}",
   "notification.channelMessage": "נשלחה הודעה.",
   "notification.usageLimit.title": "חשבון {provider} הגיע למגבלה",

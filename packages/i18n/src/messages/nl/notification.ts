@@ -13,6 +13,8 @@ export const messages = {
   "notification.failed": "Gestopt met een fout.",
   "notification.subagentFailed": "Een subagent is gestopt met een fout.",
   "notification.subagentFailedFor": "Een subagent is gestopt met een fout: {task}",
+  "notification.routineFailed": "Een routine is gestopt met een fout.",
+  "notification.routineFailedFor": "Een routine is gestopt met een fout: {routine}",
   "notification.channelTitle": "{agent} in {channel}",
   "notification.channelMessage": "Heeft een bericht gestuurd.",
   "notification.usageLimit.title": "Account van {provider} heeft de limiet bereikt",

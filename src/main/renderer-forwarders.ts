@@ -504,7 +504,9 @@ export function createRendererForwarders({
             agents,
             getTranslate(),
             level,
-            preview && notificationPreviewEnabled() ? { reply, redact: redactText } : null,
+            preview && notificationPreviewEnabled()
+              ? { reply, redact: redactText, routineName: localRoutineNameOfFailedTurn(serverId, event) }
+              : null,
             channel,
           );
     if (!content || (requestKey && !requestNotifications.has(requestKey))) return;
@@ -538,6 +540,16 @@ export function createRendererForwarders({
     else if (!routineTaskId && (ownThreadId === null || ownThreadId === content.threadId))
       trackChatNotification(serverId, { agentId: content.agentId }, notification);
     showRetainedNotification(notification);
+  }
+
+  function localRoutineNameOfFailedTurn(serverId: string, event: AgentEvent): string | null {
+    if (serverId !== LOCAL_SERVER_ID || event.type !== "turn-completed" || event.origin !== "routine") return null;
+    if (event.status !== "failed") return null;
+    try {
+      return getHostService()?.routineNameOfFailedTurn(event.agentId, event.turnId) ?? null;
+    } catch {
+      return null;
+    }
   }
 
   async function turnAnswer(serverId: string, agentId: string, turnId: string): Promise<string | null> {
