@@ -5,6 +5,7 @@ import {
   ConversationLoadNotice,
   ServerConnectionNotice,
   ServerPanelLoadNotice,
+  type ServerWorkspacePhase,
   serverWorkspacePhase,
 } from "@openbot/ui/features/servers/ServerConnectionNotice";
 import { createServerPaywall } from "@openbot/ui/features/servers/ServerPaywall";
@@ -285,6 +286,8 @@ export function WorkspaceShell(props: {
       scope.retry();
     } else void retryServerConnection(server.id);
   };
+  const thisComputerServerStarting = () =>
+    activeServer()?.thisComputer === true && activeServer()?.state === "connecting" && scope.connection.synced;
   if (!secondaryWindow)
     createServerConnectionToast(() => {
       const server = activeServer();
@@ -293,13 +296,18 @@ export function WorkspaceShell(props: {
             id: server.id,
             name: server.name,
             ready: scope.loaded(),
-            quiet: Boolean(server.hostedSleep || server.hostRestart?.state === "restarting" || blockedRemoteServer()),
+            quiet: Boolean(
+              server.hostedSleep ||
+                server.hostRestart?.state === "restarting" ||
+                blockedRemoteServer() ||
+                thisComputerServerStarting(),
+            ),
           }
         : null;
     });
 
-  const connectionPhase = () =>
-    serverWorkspacePhase({
+  const connectionPhase = (): ServerWorkspacePhase => {
+    const phase = serverWorkspacePhase({
       hostedSleep: activeServer()?.hostedSleep,
       updating: activeServer()?.hostRestart?.state === "restarting",
       blocked: serversLoadFailed(),
@@ -307,6 +315,9 @@ export function WorkspaceShell(props: {
       loading: activeServer()?.state === "online",
       hasContent: scope.connection.synced,
     });
+    const reconnectPhase = phase === "waiting" || phase === "reconnecting" || phase === "connecting";
+    return reconnectPhase && thisComputerServerStarting() ? "waking" : phase;
+  };
   const savedWorkspaceShown = () =>
     remote() && !scope.connection.synced && scope.connection.hasContent && connectionPhase() === "loading";
   const connectionShown = () =>
