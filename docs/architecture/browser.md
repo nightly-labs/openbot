@@ -373,7 +373,7 @@ submit 1657 → 300 ms, a click that loads data 310 ms without the data → 508 
 
 Four changes remove agent turns at the start of a browser task:
 
-- `open`, `list_tabs`, `snapshot`, `navigate`, `click`, `type` and `run_script` are direct tools
+- `open`, `list_tabs`, `list_logins`, `snapshot`, `navigate`, `click`, `type` and `run_script` are direct tools
   (`DIRECT_BROWSER_NAMES` in `tool-catalog.ts`). With only `open`, `list_tabs` and `run_script`
   direct, Claude Haiku called `mcp__openbot_browser__snapshot` or `__click` after the first result
   in 40 of 393 sessions, got "No such tool available", and used one more turn for `tool_call`. The
@@ -382,9 +382,10 @@ Four changes remove agent turns at the start of a browser task:
 - `open` returns the first snapshot of the new tab, as `navigate` does. A failed read returns the tab
   and a redacted `snapshotError`.
 - The first browser result in a thread brings the schema of `wait_for` and the guidance of `wait_for`
-  and of each direct browser tool (`browserToolsPrimer` in `tool-catalog.ts`), unless a search or
-  describe result already gave them. The direct tools are already in the tool list, so the primer
-  does not repeat their schemas. The developer
+  and of each direct browser tool except `list_logins` (`browserToolsPrimer` in `tool-catalog.ts`),
+  unless a search or describe result already gave them. The primer does not repeat the schemas
+  of direct tools. Claude can call `list_logins` directly on a sign-in page.
+  A description of `submit_secret` gives the detailed sign-in guidance. The developer
   instructions show the exact `tool_call` form for `open`, `list_tabs` and `snapshot`, so the agent
   can call one before any `tool_search`. Without the exact form, the agent guessed the argument shape.
 - The `run_script` helpers accept the forms that models write from other libraries:
@@ -844,6 +845,17 @@ removes secrets from the text with the tab's `scrubText`, and the limits are in
 input action on the tab (`act`, an input tool or step, `fill_card`) stops the picker first, so the
 picker does not catch the agent's clicks and keys. The notes stay.
 
+When the picker stops and the page has unsent notes, the numbered pins stay on the page as a passive
+layer, so the user can still see which elements the notes refer to. The passive layer is `inert` and
+its pins have `pointer-events: none`, so page clicks, agent clicks and the accessibility snapshot
+pass through it. A click on a chip in the dock or on "Comment on elements" starts the picker again.
+After a page load or an in-page navigation, the host draws the pins of the current URL again. Send,
+the removal of the last note of the page, a secret entry and a secret document remove the layer.
+When a secret entry ends without a secret document (cancel, failure or a new page), the host draws
+the pins again. A page load during a secret entry draws no pins. The agent screenshot (`screenshot`
+and the snapshot image) hides the layer while it captures the page. A count of open captures per tab
+keeps the layer hidden until the last parallel capture ends, also when a page load comes between.
+
 The host keeps the notes of each tab in memory only, in `tab.elementNotes`. `BrowserTab` carries
 them as `elementNotes` (`{ picking, notes }`), and `browser-element-notes-changed` sends them to the
 clients. The message box of the browser (the dock) shows each note as a numbered chip. A chip opens
@@ -960,6 +972,16 @@ routes. The account server's `browser` mobile feature flag turns the phone's bro
 version (`apps/auth-api/src/server/mobile-features-config.ts`).
 
 ## Secure browser authentication
+
+Before the first ordinary `request_takeover` on a tab, the host checks for saved logins that
+the agent can use on the current origin. It skips this check if the agent already called
+`list_logins` or `submit_secret` there in this turn. If a login matches, the host tells the
+agent to use `list_logins` and `submit_secret`. The check itself returns no account details
+and fills no fields. The host waits up to 15 seconds or the remaining provider time, whichever
+is shorter. If the check times out, the user can take over. During a login lookup the host
+asks the agent to wait for the result. The agent can request takeover again for a step that
+needs a person.
+A browser HTTP sign-in prompt and a `sign-in-blocked` request go directly to the user.
 
 `openbot_browser.submit_secret` uses the existing attention/takeover lifecycle with optional public
 secret-request metadata. The attention registry creates a fresh request ID and owns the pending

@@ -33,6 +33,7 @@ export type PieChartProps = Readonly<{
   hoverEffect?: PieHoverEffect;
   centerLabel?: string;
   centerValue?: PieCenterValue;
+  centerUnit?: string | undefined;
   legend?: boolean;
   height?: number;
   animate?: boolean;
@@ -144,11 +145,14 @@ export function PieChart(props: PieChartProps) {
   };
   const tooltip = createRadialTooltip(tooltipTarget, frame, animate);
 
+  const centerFormat = (value: number) => (props.centerUnit ? defaultFormatValue(value) : format(value));
   const centerValue = () => {
     const slice = activeSlice();
-    if (!slice) return format(total());
-    return props.centerValue === "percent" ? formatShare(slice.share) : format(slice.amount);
+    if (!slice) return centerFormat(total());
+    return props.centerValue === "percent" ? formatShare(slice.share) : centerFormat(slice.amount);
   };
+  const centerUnit = () =>
+    activeSlice() !== undefined && props.centerValue === "percent" ? undefined : props.centerUnit;
   const centerLabel = () => activeSlice()?.label ?? props.centerLabel ?? t("chart.radial.total");
   const centerSize = () => frame().inner * 2 - CENTER_INSET;
 
@@ -212,6 +216,7 @@ export function PieChart(props: PieChartProps) {
                     y={frame().cy}
                     width={centerSize()}
                     value={centerValue()}
+                    unit={centerUnit()}
                     label={centerLabel()}
                   />
                 </div>
@@ -221,7 +226,12 @@ export function PieChart(props: PieChartProps) {
           </Show>
         </div>
         <Show when={(props.legend ?? true) && props.loading !== true}>
-          <ChartLegendList items={legendItems()} active={hover.active()} onActive={hover.link} />
+          <ChartLegendList
+            items={legendItems()}
+            active={hover.active()}
+            onActive={hover.link}
+            maxHeight={props.height}
+          />
         </Show>
       </div>
       <ChartDataTable

@@ -2246,6 +2246,10 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.dashboard.moveUp": "Move up",
   "mobile.server.dashboard.moveDown": "Move down",
   "mobile.server.dashboard.chartUnavailable": "The chart cannot be shown.",
+  "mobile.server.dashboard.up": "Up",
+  "mobile.server.dashboard.down": "Down",
+  "mobile.server.dashboard.flat": "No change",
+  "mobile.server.dashboard.trend": "Trend",
   "mobile.server.dashboard.autoUpdate": "Updates automatically",
   "mobile.server.dashboard.autoUpdateFailed": "The last automatic update failed",
   "mobile.server.dashboard.source": "{agent} · “{request}”",
@@ -2268,6 +2272,8 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.googleApps.stoppedCredits": "Google app calls stopped. The server has no credits left.",
   "mobile.server.googleApps.pricing":
     "All Google apps on this server share {free} free calls a month. After that, 1 credit = {perCredit} calls. A search counts as {search} calls.",
+  "mobile.server.googleApps.tierNotice":
+    "Google changes its policy for these apps on {date}. On that date, the free calls and the prices can change.",
   "mobile.server.googleApps.usageSection": "This month",
   "mobile.server.googleApps.freeCalls": "Free calls",
   "mobile.server.googleApps.ofFree": "{used} of {free}",

@@ -94,6 +94,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "目前連線不支援資料夾巢狀。",
   "error.team.libraryFoldersUnsupported": "目前連線不支援檔案庫資料夾。",
   "error.team.dashboardUnsupported": "目前連線不支援儀表板。",
+  "error.team.dashboardPagesUnsupported": "目前連線不支援儀表板頁面。",
   "error.team.workflowFoldersUnsupported": "此連線不支援工作流資料夾。",
   "error.team.agentNotificationLevelsUnsupported":
     "此伺服器無法為每個助手儲存你自己的通知級別。請在執行它的電腦上更新 OpenBot。",

@@ -211,6 +211,29 @@
   stroke: var(--openbot-danger);
 }
 
+.window-rail-button .window-rail-server-icon {
+  width: var(--openbot-icon-xs);
+  height: var(--openbot-icon-xs);
+  color: var(--openbot-text-secondary);
+}
+
+.window-rail-server .window-rail-usage-arc {
+  transition-property: stroke-dasharray, stroke;
+  transition-duration: calc(var(--openbot-duration-slow) * 2);
+  transition-timing-function: var(--openbot-ease-out);
+}
+
+.rail-server-always {
+  border-top: 1px solid var(--openbot-border);
+  padding-top: var(--openbot-space-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .window-rail-server .window-rail-usage-arc {
+    transition: none;
+  }
+}
+
 .window-rail-usage-pace {
   stroke: var(--openbot-text-primary);
 }

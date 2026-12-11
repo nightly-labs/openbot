@@ -110,6 +110,11 @@ export const messages = {
   "sitePage.report.sentTitle": "Жалоба отправлена",
   "sitePage.report.sentBody": "Спасибо. Мы получили вашу жалобу.",
   "sitePage.report.home": "На главную страницу",
+  "sitePage.artifact.unavailablePageTitle": "Артефакт недоступен — OpenBot",
+  "sitePage.artifact.unavailableTitle": "Этот артефакт недоступен",
+  "sitePage.artifact.goneBody": "Владелец удалил его, срок его действия истёк или OpenBot его заблокировал.",
+  "sitePage.artifact.missingBody": "Ссылка неверна. Попросите у владельца новую ссылку.",
+  "sitePage.artifact.home": "На главную страницу",
   "sitePage.pricing.title": "Цены OpenBot",
   "sitePage.pricing.description":
     "Облачные серверы и лицензия для команд. OpenBot бесплатен для личного использования на своём компьютере.",

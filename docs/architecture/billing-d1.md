@@ -319,8 +319,8 @@ run sends 0 billing and 0 copy statements to the main D1.
 
 ## Billing hot reads
 
-Status: `off` in production and `env.preview` (`BILLING_OBJECT_MODE`). `compare` in `env.test`
-(`BILLING_OBJECT_COMPARE_SAMPLE` 1). The billing truth does not move: the ledger stays in the
+Status: `compare` in production (`BILLING_OBJECT_MODE`, `BILLING_OBJECT_COMPARE_SAMPLE` 10) since
+2026-12-11. `off` in `env.preview`. `compare` in `env.test` (`BILLING_OBJECT_COMPARE_SAMPLE` 1). The billing truth does not move: the ledger stays in the
 billing truth database (the main D1, or `BILLING_DB` in `write`). Only the personal wallet of
 `GET /v1/me/credits` can come from a copy.
 

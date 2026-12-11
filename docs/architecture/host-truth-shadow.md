@@ -617,8 +617,8 @@ is not `off` and `HOST_STATE` is bound.
 
 | Mode | Behavior |
 | --- | --- |
-| `off` | All environments. The role checks read D1 as before, with the same queries. |
-| `compare` | The role check reads D1 and gives the D1 answer. After the response, the Worker asks the object and counts the result. |
+| `off` | `env.test` and `env.preview`. The role checks read D1 as before, with the same queries. |
+| `compare` | Production. The role check reads D1 and gives the D1 answer. After the response, the Worker asks the object and counts the result. |
 | `read` | The role check reads the object. It does not read D1 and never falls back to D1. |
 
 ### Reads that move

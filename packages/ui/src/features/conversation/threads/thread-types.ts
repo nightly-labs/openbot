@@ -51,7 +51,7 @@ export interface ThreadHeaderProps {
   onDelete?: ((id: string) => void) | undefined;
   onMoveToSide?: ((id: string) => void) | undefined;
   tabText?: ThreadTabText | undefined;
-  tabIcon?: (() => JSX.Element) | undefined;
+  tabIcon?: ((id: string) => JSX.Element) | undefined;
 }
 
 export interface ThreadTabText {
