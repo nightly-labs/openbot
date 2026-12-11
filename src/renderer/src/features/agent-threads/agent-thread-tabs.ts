@@ -219,15 +219,15 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     });
   }
 
+  async function reopenThread(agentId: string, id: string, server?: string): Promise<boolean> {
+    setReopeningThread(agentId, id, true);
+    const reopened = await tasks.reopenTask(agentId, id, server);
+    if (!reopened) setReopeningThread(agentId, id, false);
+    return reopened;
+  }
+
   async function restore(agentId: string, id: string): Promise<void> {
-    if (task(agentId, id)?.state === "closed") {
-      setReopeningThread(agentId, id, true);
-      const reopened = await tasks.reopenTask(agentId, id);
-      if (!reopened) {
-        setReopeningThread(agentId, id, false);
-        return;
-      }
-    }
+    if (task(agentId, id)?.state === "closed" && !(await reopenThread(agentId, id))) return;
     if (scopeIsCurrent()) open(agentId, id);
   }
 
@@ -309,7 +309,7 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
       if (!settle()) return;
       takePendingThreadDelete(pending);
       if (!scopeIsCurrent()) return;
-      if (restore && !(await tasks.reopenTask(agentId, id, server))) {
+      if (restore && !(await reopenThread(agentId, id, server))) {
         if (scopeIsCurrent()) setHiddenThread(id, false);
         return;
       }
