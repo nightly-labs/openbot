@@ -4,7 +4,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { z } from "zod";
 import { BROWSER_DYNAMIC_TOOLS, BROWSER_TOOL_DEFINITIONS, OPENBOT_BROWSER_NAMESPACE } from "../browser-tools";
 import { CHANNEL_TOOL_DEFINITIONS } from "../channel-tools";
-import type { DynamicToolNamespace } from "../local-mcp-bridge";
+import type { DynamicToolNamespace, UnlistedToolCall } from "../local-mcp-bridge";
 import { OPENBOT_DYNAMIC_TOOLS, OPENBOT_TOOL_DEFINITIONS } from "../openbot-tools";
 import { type DynamicToolCallParams, isRecord, qualifiedToolName } from "../protocol";
 import { advertisedJsonSchema } from "./advertised-json-schema";
@@ -494,16 +494,35 @@ function refusedCallError(params: DynamicToolCallParams, provider: AgentProvider
     : sourceText("error.agent.toolCallUnknownTool");
 }
 
+function plainOpenBotEntry(catalog: typeof BUILTIN_TOOL_CATALOG, name: string) {
+  if (name.includes(".")) return undefined;
+  const [match, other] = catalog.filter((tool) => tool.tool === name);
+  return match?.namespace === OPENBOT_DYNAMIC_TOOLS.name && !other ? match : undefined;
+}
+
 export function resolveDeferredTool(
   params: DynamicToolCallParams,
   provider: AgentProviderId,
 ): DynamicToolCallParams | null {
   const parsed = parseCall(params);
   if (!parsed.success) return null;
-  const entry = catalogEntry(catalogFor(provider), calledName(parsed.data));
+  const catalog = catalogFor(provider);
+  const name = calledName(parsed.data);
+  const entry = catalogEntry(catalog, name) ?? plainOpenBotEntry(catalog, name);
   if (!entry) return null;
   const args = withSchemaTypes(parsed.data.arguments, entry.inputSchema);
   return { ...params, namespace: entry.namespace, tool: entry.tool, arguments: args };
+}
+
+export function unlistedCatalogToolCall(
+  provider: AgentProviderId,
+): (namespace: string, tool: string, args: unknown) => UnlistedToolCall | null {
+  return (namespace, tool, args) => {
+    const entry = catalogEntry(catalogFor(provider), `${namespace}.${tool}`);
+    return entry
+      ? { namespace: OPENBOT_DYNAMIC_TOOLS.name, tool: "tool_call", arguments: { name: entry.name, arguments: args } }
+      : null;
+  };
 }
 
 export function deferredNullValueError(resolved: DynamicToolCallParams, provider: AgentProviderId): string | null {
