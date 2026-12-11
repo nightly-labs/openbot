@@ -747,6 +747,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
         wanted = wantedActive.get(id) ?? saved.active;
         showRoutine(saved, wanted);
       }
+      if (!confirmed.active && draft()?.id === id) void loadRuns(id);
     } catch (caught) {
       showRoutine(confirmed, confirmed.active);
       const fallback = wanted ? t("routine.settings.resumeFailed") : t("routine.settings.pauseFailed");
