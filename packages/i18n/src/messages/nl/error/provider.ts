@@ -353,6 +353,8 @@ export const messages = {
     "{provider} stopte terwijl deze server weinig geheugen had. Laat minder agents tegelijk werken en stuur het bericht daarna opnieuw.",
   "error.provider.lowMemoryStoppedHosted":
     "{provider} stopte terwijl deze server weinig geheugen had. Laat minder agents tegelijk werken en stuur het bericht daarna opnieuw. Met een groter abonnement krijgt de server meer geheugen.",
+  "error.provider.lowMemoryStoppedComputer":
+    "{provider} stopte terwijl deze computer weinig geheugen had. Laat minder agents tegelijk werken en stuur het bericht daarna opnieuw.",
   "error.provider.chatgptPageFailed": "OpenBot kon de verbindingspagina van ChatGPT niet openen.",
   "error.provider.noneReady": "Er is geen agentaanbieder klaar.",
   "error.provider.claudeTurnActive": "Wacht op de actieve Claude-beurt voordat je de context vernieuwt.",

@@ -211,7 +211,7 @@ const memory: HostMemory = {
     listeners.add(listener);
     return () => listeners.delete(listener);
   },
-  hostedPlan: false,
+  host: "server",
 };
 function sample(next: HostMemoryLevel): void {
   level = next;

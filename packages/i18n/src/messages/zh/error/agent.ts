@@ -167,6 +167,8 @@ export const messages = {
   "error.agent.lowMemory":
     "该服务器内存不足。你的消息会在队列中等待，内存释放后自动开始。更大的套餐可为服务器提供更多内存。",
   "error.agent.lowMemoryServer": "该服务器内存不足。你的消息会在队列中等待，内存释放后自动开始。",
+  "error.agent.lowMemoryComputer":
+    "这台电脑内存不足。你的消息会在队列中等待，内存释放后自动开始。请关闭不用的应用以释放内存。",
   "error.agent.workspaceOnlyToolMissing":
     "“仅工作区”需要 {tool}，但 OpenBot 没有找到它。请安装它，或在助手设置中选择完全访问。",
   "error.agent.codexSandboxUnavailable":
