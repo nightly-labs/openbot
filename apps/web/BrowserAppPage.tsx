@@ -5,12 +5,6 @@ import { showSavedAppearance } from "../../src/renderer/src/features/web-client/
 import { markSoftwareRendering } from "../../src/renderer/src/software-rendering";
 import "../../src/renderer/src/features/web-client/web-client.css";
 
-const WebApp = lazy(async () => {
-  const app = await import("@openbot/renderer-web");
-  await app.loadSavedLanguage().catch(() => undefined);
-  return { default: app.WebApp };
-});
-
 const LoadingScreen = lazy(async () => ({
   default: (await import("@openbot/ui/features/account/AppLoadingScreen")).AppLoadingScreen,
 }));
@@ -26,14 +20,22 @@ function StartingApp() {
   );
 }
 
-export function BrowserAppPage() {
-  onSettled(showSavedAppearance);
-  onSettled(markSoftwareRendering);
-  return (
-    <div id="root">
-      <Loading fallback={<StartingApp />}>
-        <WebApp />
-      </Loading>
-    </div>
-  );
+export function createBrowserAppPage(loadWebApp: () => Promise<typeof import("@openbot/renderer-web")>) {
+  const WebApp = lazy(async () => {
+    const app = await loadWebApp();
+    await app.loadSavedLanguage().catch(() => undefined);
+    return { default: app.WebApp };
+  });
+
+  return function BrowserAppPage() {
+    onSettled(showSavedAppearance);
+    onSettled(markSoftwareRendering);
+    return (
+      <div id="root">
+        <Loading fallback={<StartingApp />}>
+          <WebApp />
+        </Loading>
+      </div>
+    );
+  };
 }

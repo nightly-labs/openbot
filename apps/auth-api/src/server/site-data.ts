@@ -17,6 +17,7 @@ import {
   requestAgentTemplates,
   requestBillingService,
   requestCreditMedia,
+  requestHostedSiteService,
   requestReferrals,
   requestSkillMarketplace,
 } from "./request-auth";
@@ -29,6 +30,9 @@ export const siteData = {
   readAgentCatalog,
   readSkillCatalog,
   readMarketplaceSitemapListings,
+  hostedArtifact(label: string) {
+    return runApiEffect(requestHostedSiteService().page(label));
+  },
   async agentTemplate(data: string) {
     if (!isAgentTemplateId(data)) return null;
     try {

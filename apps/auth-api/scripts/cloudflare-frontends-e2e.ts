@@ -96,6 +96,9 @@ try {
   assert.equal(joinPage.headers.get("referrer-policy"), "no-referrer");
   await check(joinPage, "/join", 200);
   await check(await account.fetch("https://openbot.run/pricing"), "/pricing", 200);
+  const missingArtifact = await account.fetch("https://openbot.run/artifacts/invalid_label");
+  assert.match(missingArtifact.headers.get("cache-control") ?? "", /no-store/u);
+  await check(missingArtifact, "/artifacts/invalid_label", 404);
   await check(await account.fetch("https://openbot.run/near/sign"), "/near/sign", 404);
   const publicSite = site.getWorker("openbot-landing");
   await check(await publicSite.fetch("https://openbot.run/app-preview"), "/app-preview", 200);

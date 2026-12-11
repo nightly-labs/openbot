@@ -49,6 +49,9 @@ export default class AccountWorker extends WorkerEntrypoint<WorkerBindings & { L
   readMarketplaceSitemapListings() {
     return this.#read(siteData.readMarketplaceSitemapListings);
   }
+  hostedArtifact(label: string) {
+    return siteData.hostedArtifact(label);
+  }
   agentTemplate(id: string) {
     return siteData.agentTemplate(id);
   }

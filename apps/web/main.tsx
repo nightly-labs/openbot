@@ -6,7 +6,9 @@ import { installPointerFocusGuard } from "@openbot/ui/pointer-focus";
 import { useText } from "@openbot/ui/text";
 import { render } from "@solidjs/web";
 import { Errored } from "solid-js";
-import { BrowserAppPage } from "./BrowserAppPage";
+import { createBrowserAppPage } from "./BrowserAppPage";
+
+const BrowserAppPage = createBrowserAppPage(() => import("@openbot/renderer-web"));
 
 function ReloadApp() {
   const { t } = useText();
