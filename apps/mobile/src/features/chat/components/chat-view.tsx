@@ -6,8 +6,6 @@ import { serializeSelectionInstruction } from "@openbot/contracts/selection-inst
 import { useQueryClient } from "@tanstack/react-query";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { router, useIsFocused } from "expo-router";
-import type { NativeStackNavigationProp } from "expo-router/native-stack";
-import { type ParamListBase, useNavigation } from "expo-router/react-navigation";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import ArrowDown from "lucide-react-native/icons/arrow-down";
@@ -231,8 +229,6 @@ function outboxRow(outbox: OutboxStore, message: OutboxMessage): ChatBubbleMessa
   return row;
 }
 
-const OPEN_TRANSITION_DEADLINE_MS = 700;
-
 const NO_TURN_IDS: readonly string[] = [];
 
 function turnIdsOf(messages: readonly ConversationMessage[]): string[] {
@@ -244,23 +240,6 @@ function turnIdsOf(messages: readonly ConversationMessage[]): string[] {
 function keptTurnIds(next: readonly string[], previous: readonly string[]): readonly string[] {
   if (next.length === 0) return NO_TURN_IDS;
   return next.length === previous.length && next.every((id, index) => id === previous[index]) ? previous : next;
-}
-
-export function useRowsAfterOpenTransition(): boolean {
-  const navigation = useNavigation<NativeStackNavigationProp<ParamListBase>>();
-  const [shown, setShown] = useState(!isAndroid);
-  useEffect(() => {
-    if (shown) return;
-    const unsubscribe = navigation.addListener("transitionEnd", (event) => {
-      if (!event.data.closing) setShown(true);
-    });
-    const deadline = setTimeout(() => setShown(true), OPEN_TRANSITION_DEADLINE_MS);
-    return () => {
-      unsubscribe();
-      clearTimeout(deadline);
-    };
-  }, [navigation, shown]);
-  return shown;
 }
 
 export function ChatView({
@@ -699,12 +678,11 @@ export function ChatView({
         setAwaitingTurn(true);
       }
   }, [outboxMessages, target.kind]);
-  const rowsShown = useRowsAfterOpenTransition();
   const motion = useChatMotion(
     insets.top + 84,
     keyboardOffset,
-    ready && rowsShown,
-    rowsShown && messages.some(rowShown),
+    ready,
+    messages.some(rowShown),
     lastUserId,
     questionForm?.question ? (questionForm.messageId ?? null) : null,
     holdOpening,
@@ -736,7 +714,7 @@ export function ChatView({
   const composerAction = useComposerRequest((state) => state.action);
   const { openCamera, choosePhotos } = attachments;
   useEffect(() => {
-    if (!isFocused || !writable || !rowsShown || !composerAction) return;
+    if (!isFocused || !writable || !composerAction) return;
     if (composerAction.action === "dictate" && !(serverOnline && composerDictation.available)) return;
     const action = takeComposerAction({ kind: target.kind, serverId: target.serverId, id: target.id });
     if (action === "camera") openCamera();
@@ -745,7 +723,6 @@ export function ChatView({
   }, [
     isFocused,
     writable,
-    rowsShown,
     serverOnline,
     composerAction,
     composerDictation,
@@ -1307,7 +1284,6 @@ export function ChatView({
                 pullGesture={endPull.gesture}
                 pullShift={endPull.shift}
                 agents={serverAgents}
-                rowsShown={rowsShown}
                 target={target}
                 motion={motion}
                 sending={Boolean(sendingMessage)}
