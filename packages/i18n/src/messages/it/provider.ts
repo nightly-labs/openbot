@@ -237,11 +237,17 @@ export const messages = {
     "Salva una chiave API di DeepSeek sull'host per usare i modelli DeepSeek. OpenBot li esegue nella CLI di Pi che scarica.",
   "provider.deepseekKey.label": "Chiave API di DeepSeek",
   "provider.openrouterKey.title": "Chiave API di OpenRouter",
+  "provider.trustedrouterKey.title": "Chiave API di TrustedRouter",
   "provider.openrouterKey.description":
     "Salva una chiave API di OpenRouter su questo computer per usare i modelli di OpenRouter. OpenBot li esegue nella CLI di Pi che scarica.",
   "provider.openrouterKey.descriptionHost":
     "Salva una chiave API di OpenRouter sull'host per usare i modelli di OpenRouter. OpenBot li esegue nella CLI di Pi che scarica.",
+  "provider.trustedrouterKey.description":
+    "Salva una chiave API di TrustedRouter su questo computer per usare i modelli di TrustedRouter. OpenBot li esegue nella CLI di Pi che scarica.",
+  "provider.trustedrouterKey.descriptionHost":
+    "Salva una chiave API di TrustedRouter sull'host per usare i modelli di TrustedRouter. OpenBot li esegue nella CLI di Pi che scarica.",
   "provider.openrouterKey.label": "Chiave API OpenRouter",
+  "provider.trustedrouterKey.label": "Chiave API di TrustedRouter",
   "provider.openCodeKey.title": "Entra in OpenCode Go",
   "provider.openCodeKey.description":
     "I modelli gratuiti non richiedono un account. Con una chiave si sbloccano i modelli Go a pagamento.",

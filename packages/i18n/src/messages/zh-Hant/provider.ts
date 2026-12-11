@@ -226,11 +226,17 @@ export const messages = {
     "在主機上儲存 DeepSeek API 金鑰，即可使用 DeepSeek 模型。OpenBot 會在它下載的 Pi CLI 中執行這些模型。",
   "provider.deepseekKey.label": "DeepSeek API 金鑰",
   "provider.openrouterKey.title": "OpenRouter API 金鑰",
+  "provider.trustedrouterKey.title": "TrustedRouter API 金鑰",
   "provider.openrouterKey.description":
     "在這台電腦上儲存 OpenRouter API 金鑰，即可使用 OpenRouter 提供的模型。OpenBot 會在它下載的 Pi CLI 中執行這些模型。",
   "provider.openrouterKey.descriptionHost":
     "在主機上儲存 OpenRouter API 金鑰，即可使用 OpenRouter 提供的模型。OpenBot 會在它下載的 Pi CLI 中執行這些模型。",
+  "provider.trustedrouterKey.description":
+    "在這台電腦上儲存 TrustedRouter API 金鑰，即可使用 TrustedRouter 提供的模型。OpenBot 會在它下載的 Pi CLI 中執行這些模型。",
+  "provider.trustedrouterKey.descriptionHost":
+    "在主機上儲存 TrustedRouter API 金鑰，即可使用 TrustedRouter 提供的模型。OpenBot 會在它下載的 Pi CLI 中執行這些模型。",
   "provider.openrouterKey.label": "OpenRouter API 金鑰",
+  "provider.trustedrouterKey.label": "TrustedRouter API 金鑰",
   "provider.openCodeKey.title": "登入到 OpenCode Go",
   "provider.openCodeKey.description": "免費模型無需帳戶。使用金鑰可解鎖付費的 Go 模型。",
   "provider.openCodeKey.unreadable": "已儲存的金鑰無法讀取。請重新貼上，或將其移除。",

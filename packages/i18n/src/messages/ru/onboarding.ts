@@ -52,6 +52,7 @@ export const messages = {
   "onboarding.provider.inceptionKey": "Модели Mercury с ключом API Inception",
   "onboarding.provider.deepseekKey": "Модели DeepSeek с ключом API DeepSeek",
   "onboarding.provider.openrouterKey": "Множество моделей с ключом API OpenRouter",
+  "onboarding.provider.trustedrouterKey": "Множество моделей с ключом API TrustedRouter",
   "onboarding.provider.tryFree": "Попробуйте бесплатно",
   "onboarding.provider.noSignIn": "Без входа в аккаунт",
   "onboarding.provider.more": "Больше провайдеров",

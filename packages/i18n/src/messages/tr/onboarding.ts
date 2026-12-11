@@ -51,6 +51,7 @@ export const messages = {
   "onboarding.provider.inceptionKey": "Inception API anahtarıyla Mercury modelleri",
   "onboarding.provider.deepseekKey": "DeepSeek API anahtarıyla DeepSeek modelleri",
   "onboarding.provider.openrouterKey": "OpenRouter API anahtarıyla birçok model",
+  "onboarding.provider.trustedrouterKey": "TrustedRouter API anahtarıyla birçok model",
   "onboarding.provider.tryFree": "Bedava deneyin",
   "onboarding.provider.noSignIn": "Oturum açmak gerekmez",
   "onboarding.provider.more": "Diğer sağlayıcılar",
