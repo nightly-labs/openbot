@@ -546,7 +546,11 @@ function SkillCatalog(props: { scope: MarketplaceScope; rows: SkillRows; noMatch
         </section>
       </Show>
       <Show when={nav().state.skillSource === null}>
-        <UnusedLibrarySkills model={model()} query={nav().state.query} />
+        <UnusedLibrarySkills
+          model={model()}
+          query={nav().state.query}
+          onOpen={(skillId) => nav().go({ kind: "localSkill", skillId })}
+        />
       </Show>
       <ListingPanel
         listing={props.scope.skills}
