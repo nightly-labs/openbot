@@ -15,6 +15,8 @@ export const messages = {
   "error.remote.controlSessionEnded": "De sessie voor bediening op afstand is beëindigd.",
   "error.remote.testPanelFailed": "De host kon het testpaneel niet openen.",
   "error.remote.sessionCapacity": "De host heeft al vier actieve sessies.",
+  "error.remote.hostNoActiveDisplay":
+    "Op de host staat geen scherm aan, dus er is geen beeld om te delen. Zet een monitor of tv aan bij de host of sluit er een aan en probeer het opnieuw.",
   "error.remote.linuxNeedsX11":
     "Extern bureaublad op Linux heeft een X11-sessie nodig. Wayland wordt niet ondersteund.",
   "error.remote.macosUpdateRequired":

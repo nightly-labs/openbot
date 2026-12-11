@@ -16,6 +16,8 @@ export const messages = {
   "error.remote.controlSessionEnded": "Die Fernsteuerungssitzung wurde beendet.",
   "error.remote.testPanelFailed": "Der Host konnte das Testfenster nicht öffnen.",
   "error.remote.sessionCapacity": "Der Host hat bereits vier aktive Sitzungen.",
+  "error.remote.hostNoActiveDisplay":
+    "Am Host ist kein Bildschirm eingeschaltet, daher gibt es kein Bild zum Teilen. Schalte am Host einen Monitor oder Fernseher ein oder schließe einen an und versuche es erneut.",
   "error.remote.linuxNeedsX11": "Remote-Desktop unter Linux benötigt eine X11-Sitzung. Wayland wird nicht unterstützt.",
   "error.remote.macosUpdateRequired":
     "Remote-Desktop benötigt auf dem Host macOS {version} oder neuer. Aktualisiere macOS auf dem Host und versuche es dann erneut.",

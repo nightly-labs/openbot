@@ -15,6 +15,8 @@ export const messages = {
   "error.remote.controlSessionEnded": "원격 제어 세션이 종료되었어요.",
   "error.remote.testPanelFailed": "호스트에서 테스트 패널을 열 수 없어요.",
   "error.remote.sessionCapacity": "호스트에 이미 활성 세션이 4개 있어요.",
+  "error.remote.hostNoActiveDisplay":
+    "호스트에 켜진 화면이 없어 공유할 영상이 없어요. 호스트에서 모니터나 TV를 켜거나 연결한 다음 다시 시도해 주세요.",
   "error.remote.linuxNeedsX11": "Linux의 원격 데스크톱에는 X11 세션이 필요해요. Wayland는 지원하지 않아요.",
   "error.remote.macosUpdateRequired":
     "원격 데스크톱을 사용하려면 호스트에 macOS {version} 이상이 필요해요. 호스트의 macOS를 업데이트한 다음 다시 시도하세요.",

@@ -15,6 +15,8 @@ export const messages = {
   "error.remote.controlSessionEnded": "انتهت جلسة التحكم عن بُعد.",
   "error.remote.testPanelFailed": "تعذّر على المضيف فتح لوحة الاختبار.",
   "error.remote.sessionCapacity": "لدى المضيف بالفعل أربع جلسات نشطة.",
+  "error.remote.hostNoActiveDisplay":
+    "لا توجد شاشة قيد التشغيل على المضيف، لذلك لا توجد صورة لمشاركتها. شغّل شاشة أو تلفازًا على المضيف أو صِلها به، ثم أعد المحاولة.",
   "error.remote.linuxNeedsX11": "يحتاج سطح المكتب البعيد على Linux إلى جلسة X11. Wayland غير مدعوم.",
   "error.remote.macosUpdateRequired":
     "يحتاج سطح المكتب البعيد إلى macOS {version} أو أحدث على المضيف. حدّث macOS على المضيف، ثم حاول مرة أخرى.",

@@ -364,6 +364,16 @@ sends input through XTest, so a hosted server under Xvfb needs no uinput device 
 capability. On a server with an agent display, Sunshine runs on that display (see
 [Agent display on a server](#agent-display-on-a-server)). Linux has no permission checks: an X11 session is ready.
 
+Sunshine lists every RandR output, also a disconnected one, and when the selected output has no
+CRTC it records the whole X11 root window. With no monitor on, nothing paints that window, so the
+viewer kept one old picture and frames kept coming, and the no-picture check did not start (#25826).
+Before the host asks the person at the computer, `linux-active-output.ts` runs `xrandr --query` on
+the display that Sunshine uses. When the X server has outputs and none of them has a mode (a CRTC),
+also when it is disconnected (3 reads, 1 s apart), the host refuses the session with a text that tells the user to turn on or
+connect a screen at the host. A missing `xrandr`, a failed or slow read, or an X server with no
+outputs does not refuse: an Xvfb display has a connected output, so a server is not affected. The
+mobile app shows the text that the host sends when it refuses a session.
+
 ### Host controls
 
 The host owner chooses in Server settings › Remote desktop which roles may start a session
