@@ -123,6 +123,7 @@ interface PeerState {
   transportProgressTimer: number | null;
   receivedOnPath: { connection: RTCPeerConnection; bytes: number } | null;
   preparedOffer: boolean;
+  preparedIceAt: number;
   closed: boolean;
 }
 
@@ -152,6 +153,7 @@ const preparedSignals = new Map<string, PreparedSignal>();
 interface PreparedPeer {
   signalUrl: string;
   state: PeerState;
+  iceAt: number;
   timer: number;
 }
 const ICE_SERVERS_REUSE_MS = (SIGNAL_TURN_CREDENTIAL_TTL_SECONDS * 1_000) / 2;
@@ -346,6 +348,7 @@ function newPeerState(
     transportProgressTimer: null,
     receivedOnPath: null,
     preparedOffer: false,
+    preparedIceAt: 0,
     closed: false,
   };
 }
@@ -440,6 +443,7 @@ function preparePeer(peerId: string, signalUrl: string, iceTransportPolicy: "all
   const prepared: PreparedPeer = {
     signalUrl,
     state,
+    iceAt: known.at,
     timer: window.setTimeout(() => {
       if (preparedPeers.get(peerId) === prepared) dropPreparedPeer(peerId);
     }, PREPARED_SIGNAL_LIFETIME_MS),
@@ -453,7 +457,7 @@ function preparePeer(peerId: string, signalUrl: string, iceTransportPolicy: "all
     });
 }
 
-function takePreparedPeer(peerId: string, signalUrl: string, iceTransportPolicy: "all" | "relay"): PeerState | null {
+function takePreparedPeer(peerId: string, signalUrl: string, iceTransportPolicy: "all" | "relay"): PreparedPeer | null {
   const prepared = preparedPeers.get(peerId);
   if (!prepared) return null;
   preparedPeers.delete(peerId);
@@ -465,17 +469,17 @@ function takePreparedPeer(peerId: string, signalUrl: string, iceTransportPolicy:
     connection !== null &&
     connection.signalingState !== "closed" &&
     connection.connectionState !== "failed";
-  if (usable) return prepared.state;
+  if (usable) return prepared;
   discardPeerConnection(prepared.state);
   return null;
 }
 
 function dropPreparedPeer(peerId: string): void {
-  const state = takePreparedPeer(peerId, "", "all");
-  if (state) discardPeerConnection(state);
+  const prepared = takePreparedPeer(peerId, "", "all");
+  if (prepared) discardPeerConnection(prepared.state);
 }
 
-function adoptPreparedPeer(prepared: PeerState, fresh: PeerState): PeerState {
+function adoptPreparedPeer({ state: prepared, iceAt }: PreparedPeer, fresh: PeerState): PeerState {
   return Object.assign(prepared, {
     ...fresh,
     peerConnection: prepared.peerConnection,
@@ -483,6 +487,7 @@ function adoptPreparedPeer(prepared: PeerState, fresh: PeerState): PeerState {
     channels: prepared.channels,
     payloadDecoders: prepared.payloadDecoders,
     preparedOffer: true,
+    preparedIceAt: iceAt,
   });
 }
 
@@ -660,6 +665,7 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
     state.resumeFrom = null;
     state.connectionId = message.connectionId ?? state.connectionId;
     state.iceServers = message.iceServers;
+    if (state.preparedOffer && Date.now() - state.preparedIceAt >= ICE_SERVERS_REUSE_MS) discardPeerConnection(state);
     if (state.role === "client" && !state.signalHost)
       knownIceServers.set(state.id, {
         signalUrl: state.signalUrl,
@@ -682,7 +688,9 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
         bundlePolicy: "max-bundle",
         iceTransportPolicy: state.iceTransportPolicy,
       });
-    if (state.role === "client" && state.peerConnection && !state.preparedOffer && !shouldRestartIce && !turnRefresh)
+    if (state.preparedOffer)
+      scheduleTurnRefresh(state, Math.max(0, state.preparedIceAt + SIGNAL_TURN_REFRESH_INTERVAL_MS - Date.now()));
+    else if (state.role === "client" && state.peerConnection && !shouldRestartIce && !turnRefresh)
       scheduleTurnRefresh(state, Math.max(0, state.turnRefreshDueAt - Date.now()));
     else scheduleTurnRefresh(state);
     post({ type: "ice-servers", peerId: state.id, iceServers: usableIceServers(state) });

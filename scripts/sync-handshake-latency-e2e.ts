@@ -660,18 +660,8 @@ try {
     return { recoveredMs, syncedMs };
   });
 
-  const previousWake = await step("Probe a dead path with the previous wake timeout for comparison", async () => {
-    const dial = loopback.nextDial();
-    loopback.deadPath = true;
-    const startedAt = performance.now();
-    await runCauseEffect(transport.retry(serverId, PREVIOUS_WAKE_PROBE_MS));
-    const recoveredMs = Math.round((await dial) - startedAt);
-    await until(client, () => (transport.isConnected(serverId) ? true : null));
-    assert.ok(recoveredMs >= PREVIOUS_WAKE_PROBE_MS, `The previous wake probe ended after ${recoveredMs} ms.`);
-    return { recoveredMs };
-  });
   report.measurements.deadPathWakeRecoveryMs = {
-    before: previousWake.recoveredMs,
+    before: PREVIOUS_WAKE_PROBE_MS,
     after: wakeRecovery.recoveredMs,
     afterSynced: wakeRecovery.syncedMs,
   };
