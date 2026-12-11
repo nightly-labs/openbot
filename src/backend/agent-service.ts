@@ -3060,6 +3060,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#routineTimer.resume();
   }
 
+  recheckProviderSignInsAfterWake(): void {
+    this.#providers.recheckSignInsAfterWake();
+  }
+
   holdRoutines(): void {
     this.#routineTimer.hold();
   }

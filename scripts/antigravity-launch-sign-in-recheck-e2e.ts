@@ -14,7 +14,9 @@ import { BUILT_IN_PROVIDER_DRIVERS, NO_PROVIDER_CREDENTIALS } from "../src/backe
 const OUT = resolve(import.meta.dirname, "../.openbot-build/antigravity-launch-sign-in-recheck-e2e");
 const RECOVERY_WAIT_MS = 30_000;
 const PI_VERSION_DELAY_MS = 7_000;
-const EXHAUSTION_WAIT_MS = 75_000;
+const SHORT_SERIES_WAIT_MS = 75_000;
+const LONG_OUTAGE_WAIT_MS = 150_000;
+const SHORT_SERIES_STARTS = 4;
 
 const FAKE_AGY = `#!/usr/bin/env node
 if (process.argv[2] === "--version") {
@@ -85,6 +87,7 @@ interface CaseReport {
 interface Report {
   passed: boolean;
   offlineAtLaunch?: CaseReport;
+  longOutage?: CaseReport;
   signedOut?: CaseReport;
   error?: string;
 }
@@ -118,6 +121,14 @@ process.env.PI_CODING_AGENT_DIR = join(root, "pi-agent");
 async function starts(): Promise<number> {
   const text = await readFile(log, "utf8").catch(() => "");
   return text.split("\n").filter(Boolean).length;
+}
+
+async function waitForStarts(count: number, timeoutMs: number): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while ((await starts()) < count) {
+    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${count} Gemini starts.`);
+    await new Promise((resolveWait) => setTimeout(resolveWait, 200));
+  }
 }
 
 const store = new AgentStore(join(root, "profile"), join(root, "home"), new OpenBotDatabase(join(root, "profile")));
@@ -241,6 +252,27 @@ try {
   assert.equal(report.offlineAtLaunch.end?.recheckPending, false);
   assert.equal(report.offlineAtLaunch.end?.starts, 2, "Gemini started at launch and for 1 recheck");
 
+  report.longOutage = await runCase(
+    async () => {
+      await writeFile(signedInFile, "");
+      await writeFile(offlineFile, "");
+    },
+    async () => {
+      await waitForStarts(SHORT_SERIES_STARTS, SHORT_SERIES_WAIT_MS);
+      await rm(offlineFile, { force: true });
+    },
+    (runtime) => stateOf(runtime) === "available",
+    LONG_OUTAGE_WAIT_MS,
+  );
+  assert.equal(report.longOutage.atLaunch?.state, "sign-in-required");
+  assert.equal(report.longOutage.end?.states.at(-1), "available");
+  assert.equal(report.longOutage.end?.recheckPending, false);
+  assert.equal(
+    report.longOutage.end?.starts,
+    SHORT_SERIES_STARTS + 1,
+    "Gemini started at launch, for 3 rechecks while offline, and for 1 later recheck",
+  );
+
   const signedOut: CaseReport = {};
   report.signedOut = signedOut;
   Object.assign(
@@ -257,16 +289,16 @@ try {
           recheckPending: runtime.signInRecheckPending("antigravity"),
           signInRequired: runtime.signInRequired("antigravity"),
         };
+        await waitForStarts(SHORT_SERIES_STARTS + 1, SHORT_SERIES_WAIT_MS);
       },
-      (runtime) => !runtime.signInRecheckPending("antigravity"),
-      EXHAUSTION_WAIT_MS,
+      (runtime) => stateOf(runtime) === "sign-in-required",
+      SHORT_SERIES_WAIT_MS,
     ),
   );
   assert.equal(signedOut.atLaunch?.state, "sign-in-required");
   assert.equal(signedOut.atLaunch?.recheckPending, true);
   assert.deepEqual(signedOut.sendDuringRecheck, { failed: true, recheckPending: true, signInRequired: true });
-  assert.equal(signedOut.end?.recheckPending, false);
-  assert.equal(signedOut.end?.states.at(-1), "sign-in-required");
+  assert.equal(signedOut.end?.recheckPending, true, "Gemini keeps checking after the first 3 rechecks");
   assert.equal(signedOut.end?.starts, 5, "Gemini started at launch, for the send, and for 3 rechecks");
   report.passed = true;
 } catch (error) {

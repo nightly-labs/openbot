@@ -177,7 +177,7 @@ import { predatesRemoteChatContent } from "./remote-server-summaries";
 import { createRendererForwarders } from "./renderer-forwarders";
 import { sendToRenderer } from "./renderer-ipc";
 import { holdRoutinesOverRestart, ROUTINE_HOLD_FILE } from "./routine-hold-file";
-import { RoutineWake } from "./routine-wake";
+import { RoutineWake, type RoutineWakeOptions } from "./routine-wake";
 import { RunMarker, type UncleanExitProperties } from "./run-marker";
 import { memberAuditName } from "./server-audit-store";
 import { takeServerModeEnvironment } from "./server-mode";
@@ -790,6 +790,16 @@ function attachWindowsSessionEndHandlers(window: BrowserWindow): void {
       );
     closeDatabaseBeforeExit("The database did not close before Windows ended the session.");
   });
+}
+
+function routinesAndSignInsAfterWake(service: ApplicationServices["service"]): RoutineWakeOptions["routines"] {
+  return {
+    suspendRoutines: () => service.suspendRoutines(),
+    resumeRoutines: () => {
+      service.resumeRoutines();
+      service.recheckProviderSignInsAfterWake();
+    },
+  };
 }
 
 function closeDatabaseBeforeExit(failureMessage: string): void {
@@ -1913,7 +1923,10 @@ if (!hasSingleInstanceLock) {
           logger.warn("Unable to renew the host Signal connection after sleep:", toLogValue(error)),
         );
       if (localServerChild) {
-        const childRoutineWake = new RoutineWake({ routines: service, isOnline: () => net.isOnline() });
+        const childRoutineWake = new RoutineWake({
+          routines: routinesAndSignInsAfterWake(service),
+          isOnline: () => net.isOnline(),
+        });
         powerMonitor.on("suspend", () => childRoutineWake.suspend());
         powerMonitor.on("resume", () => childRoutineWake.resume());
         powerMonitor.on("resume", () => built.messaging.resume());
@@ -2069,7 +2082,10 @@ if (!hasSingleInstanceLock) {
       powerMonitor.on("resume", () => void Effect.runPromise(remoteServers.wake()));
       powerMonitor.on("resume", () => built.messaging.resume());
       powerMonitor.on("resume", renewHostSignal);
-      const routineWake = new RoutineWake({ routines: service, isOnline: () => net.isOnline() });
+      const routineWake = new RoutineWake({
+        routines: routinesAndSignInsAfterWake(service),
+        isOnline: () => net.isOnline(),
+      });
       powerMonitor.on("suspend", () => routineWake.suspend());
       powerMonitor.on("resume", () => routineWake.resume());
       teardown.push(0, "routine wake", () => routineWake.dispose());

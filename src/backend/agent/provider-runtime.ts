@@ -205,6 +205,7 @@ interface WakeCli {
 const LAUNCH_START_CONCURRENCY = 2;
 const SIGN_IN_FILE_POLL_MS = 2_000;
 const SIGN_IN_RECHECK_DELAYS_MS: readonly number[] = [5_000, 10_000, 20_000];
+const LONG_SIGN_IN_RECHECK_DELAYS_MS: readonly number[] = [...SIGN_IN_RECHECK_DELAYS_MS, 60_000, 120_000, 300_000];
 
 function releasedUsageKey(provider: AgentProvider, model: string): string {
   return `${provider}\u0000${model}`;
@@ -4664,6 +4665,24 @@ export class ProviderRuntime implements ProviderPort {
     return this.#signInRechecks.has(provider);
   }
 
+  recheckSignInsAfterWake(): void {
+    if (this.#hooks.isStopping()) return;
+    for (const driver of BUILT_IN_PROVIDER_DRIVERS) {
+      const provider = driver.id;
+      if (
+        !driver.rechecksFirstSignInFailure ||
+        !this.signInRequired(provider) ||
+        this.#signInRechecks.has(provider) ||
+        this.#cliLogin.has(provider) ||
+        this.#providerConnectionCommands.has(provider)
+      )
+        continue;
+      Effect.runFork(
+        this.#startProvider(provider, { preserveCheckErrors: true }).pipe(Effect.ignore, Effect.forkIn(this.#scope)),
+      );
+    }
+  }
+
   #firstSignInFailure(provider: AgentProvider): boolean {
     if (!requireProviderDriver(provider).rechecksFirstSignInFailure) return false;
     if (this.#firstSignInFailureRechecked.has(provider)) return false;
@@ -4675,7 +4694,11 @@ export class ProviderRuntime implements ProviderPort {
     const current = this.#signInRechecks.get(provider);
     if ((!current && !woke) || current?.timer) return;
     const attempts = current?.attempts ?? 0;
-    const delayMs = SIGN_IN_RECHECK_DELAYS_MS[attempts];
+    const delayMs = (
+      requireProviderDriver(provider).rechecksFirstSignInFailure
+        ? LONG_SIGN_IN_RECHECK_DELAYS_MS
+        : SIGN_IN_RECHECK_DELAYS_MS
+    )[attempts];
     if (delayMs === undefined) {
       this.#signInRechecks.delete(provider);
       return;
