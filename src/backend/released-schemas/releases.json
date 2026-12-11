@@ -1015,6 +1015,17 @@
         "migrations": [[0, 70], 75, 76],
         "objects": [[0, 20], "8c3d2fb4a31639e2", [21, 144], "2e3b78537898168b", [145, 222]]
       }
+    },
+    {
+      "tag": "v0.88.0",
+      "newInstall": {
+        "migrations": [[0, 69], 77],
+        "objects": [[0, 132], "a657338628cb754e", [133, 222], "a3de04581fbec8f1"]
+      },
+      "upgraded": {
+        "migrations": [[0, 72], 77],
+        "objects": [[0, 132], "a657338628cb754e", [133, 222], "a3de04581fbec8f1"]
+      }
     }
   ],
   "statements": {
@@ -1193,8 +1204,10 @@
     "a2c83eebd805be00": "CREATE INDEX routine_runs_routine\n    ON projection_routine_runs(routine_id, created_at DESC, run_id)",
     "a2df37562b2a91e2": "CREATE VIRTUAL TABLE thread_message_search USING fts5(\n    text, tokenize='trigram', content='', contentless_delete=1\n  )",
     "a363599c4127c6bf": "CREATE INDEX routine_flow_steps_updated ON routine_flow_steps(updated_at)",
+    "a3de04581fbec8f1": "CREATE UNIQUE INDEX agent_threads_workflow ON projection_agent_threads(agent_id, workflow_id)\n    WHERE workflow_id IS NOT NULL",
     "a50ebfbcdfcbfa27": "CREATE TABLE projection_messaging_allowed_senders (\n    connection_id TEXT NOT NULL REFERENCES projection_messaging_connections(connection_id),\n    sender_id TEXT NOT NULL,\n    kind TEXT NOT NULL CHECK(kind IN ('contact', 'group')),\n    name TEXT NOT NULL,\n    created_at TEXT NOT NULL, mode TEXT NOT NULL DEFAULT 'reply' CHECK(mode IN ('reply', 'read')),\n    PRIMARY KEY (connection_id, sender_id)\n  )",
     "a53ccfcbc2ea583f": "CREATE INDEX workflow_triggers_due\n    ON workflow_triggers(next_due_at) WHERE next_due_at IS NOT NULL",
+    "a657338628cb754e": "CREATE TABLE projection_agent_threads (\n    thread_id TEXT PRIMARY KEY REFERENCES projection_threads(thread_id) ON DELETE CASCADE,\n    agent_id TEXT NOT NULL,\n    legacy_task_id TEXT UNIQUE,\n    origin TEXT NOT NULL CHECK(origin IN ('user', 'agent')),\n    title TEXT NOT NULL,\n    title_source TEXT NOT NULL CHECK(title_source IN ('auto', 'agent', 'user')),\n    outcome TEXT CHECK(outcome IS NULL OR outcome IN ('completed', 'failed', 'interrupted')),\n    error TEXT,\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL,\n    archived_at TEXT,\n    last_event_sequence INTEGER NOT NULL\n  , branch_source_thread_id TEXT, branch_source_message_id TEXT, branch_through_message_id TEXT, routine_id TEXT, workflow_id TEXT)",
     "a771c3ca93157387": "CREATE TABLE crm_customer_tags (\n    customer_id TEXT NOT NULL REFERENCES crm_customers(customer_id) ON DELETE CASCADE,\n    tag_id TEXT NOT NULL REFERENCES crm_tags(tag_id) ON DELETE CASCADE,\n    PRIMARY KEY (customer_id, tag_id)\n  ) WITHOUT ROWID",
     "a86dea9968869cef": "CREATE TABLE projection_agent_tasks (\n    task_id TEXT PRIMARY KEY,\n    agent_id TEXT NOT NULL,\n    thread_id TEXT NOT NULL UNIQUE REFERENCES projection_threads(thread_id) ON DELETE CASCADE,\n    origin TEXT NOT NULL CHECK(origin IN ('user', 'agent')),\n    title TEXT NOT NULL,\n    outcome TEXT CHECK(outcome IS NULL OR outcome IN ('completed', 'failed', 'interrupted')),\n    error TEXT,\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL,\n    closed_at TEXT,\n    last_event_sequence INTEGER NOT NULL\n  )",
     "a9768eb384e4f3ed": "CREATE TRIGGER sync_channel_message_insert AFTER INSERT ON projection_channel_messages BEGIN\n    DELETE FROM sync_message_changes WHERE scope = 'channel' AND owner_id = new.channel_id AND message_id = new.message_id;\n    INSERT INTO sync_message_changes (scope, owner_id, message_id, deleted) VALUES ('channel', new.channel_id, new.message_id, 0);\n  END",
