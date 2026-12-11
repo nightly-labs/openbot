@@ -31,6 +31,12 @@ export function isWorkflowStepKind(kind: WorkflowNodeKind): boolean {
   return !isOneOf(WORKFLOW_ANNOTATION_KINDS, kind);
 }
 
+const WORKFLOW_CONSTANT_INPUT_KINDS = ["prompt", "asset"] as const satisfies readonly WorkflowNodeKind[];
+
+export function isWorkflowConstantInputKind(kind: WorkflowNodeKind | undefined): boolean {
+  return kind !== undefined && isOneOf(WORKFLOW_CONSTANT_INPUT_KINDS, kind);
+}
+
 export const WORKFLOW_PORT_TYPES = ["text", "image", "file"] as const;
 export type WorkflowPortType = (typeof WORKFLOW_PORT_TYPES)[number];
 
