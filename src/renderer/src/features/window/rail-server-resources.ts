@@ -33,9 +33,7 @@ export function createRailServerResources(
         (metrics) => {
           if (untrack(options.target) === serverId) setReading(metrics ? { serverId, metrics } : null);
         },
-        () => {
-          if (untrack(options.target) === serverId) setReading(null);
-        },
+        () => undefined,
       );
   }
 

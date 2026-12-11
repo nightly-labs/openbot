@@ -43,7 +43,13 @@ export class MachineMetricsSampler {
     return Effect.suspend(() => {
       const last = this.#last;
       if (last && Date.now() - last.at < SHARED_READ_MS) return Effect.succeed(last.metrics);
-      if (this.#pending) return Deferred.await(this.#pending);
+      return Effect.flatMap(this.#sharedRead(), Deferred.await);
+    });
+  }
+
+  #sharedRead(): Effect.Effect<Deferred.Deferred<MachineMetrics>> {
+    return Effect.suspend(() => {
+      if (this.#pending) return Effect.succeed(this.#pending);
       const pending = Deferred.makeUnsafe<MachineMetrics>();
       this.#pending = pending;
       return this.#read().pipe(
@@ -58,6 +64,8 @@ export class MachineMetricsSampler {
             yield* Deferred.done(pending, exit);
           }),
         ),
+        Effect.forkDetach,
+        Effect.as(pending),
       );
     }).pipe(Effect.uninterruptible);
   }
