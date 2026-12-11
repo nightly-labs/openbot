@@ -687,7 +687,11 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
         allow,
         ...(allow && always ? { always: true } : {}),
       });
-      if (result === "unavailable") deps.setComposerError(currentText().t("browser.location.unavailable"), target);
+      if (result === "denied") {
+        const key = deps.props.platform === "darwin" ? "browser.location.deniedMac" : "browser.location.denied";
+        deps.setComposerError(currentText().t(key), target);
+      }
+      if (result === "unavailable") deps.setComposerError(currentText().t("browser.location.retry"), target);
     } catch (error) {
       deps.setComposerError(currentText().t("browser.location.answerFailed"), target, error);
     } finally {
