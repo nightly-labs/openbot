@@ -1749,6 +1749,23 @@ export class BrowserCdpEngine {
               yield* dispatchShortcut(send, "ArrowDown", resolved.sessionId);
             }
           }
+          if (firstDesiredIndex !== selectedIndex) {
+            yield* browserSync(() => assertBeforeDeadline(deadline));
+            yield* this.#callOnNode(
+              send,
+              selectNodeId,
+              `function(index, label) {
+              if (!this.isConnected || this.localName !== 'select' || this.multiple || this.selectedIndex === index) return;
+              const option = this.options[index];
+              if (!option || (option.label || option.text) !== label || option.disabled || option.parentElement?.disabled === true) return;
+              this.selectedIndex = index;
+              this.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+              this.dispatchEvent(new Event('change', { bubbles: true }));
+            }`,
+              [firstDesiredIndex, plan.desiredLabel],
+              resolved.sessionId,
+            );
+          }
         } else {
           const additiveModifiers = process.platform === "darwin" ? ["Meta"] : ["Control"];
           for (const [index, desiredIndex] of desiredIndices.entries()) {
@@ -1785,13 +1802,9 @@ export class BrowserCdpEngine {
           selectedIndices.length !== desiredIndices.length ||
           selectedIndices.some((index, position) => index !== desiredIndices[position])
         ) {
-          const unreachable =
-            !plan.multiple && plan.desiredLabel === ""
-              ? " An option with no label can only be reached by keyboard where a closed select honours arrow keys, which macOS does not."
-              : "";
           return yield* browserFailure(
             new Error(
-              `Native select interaction did not produce the requested selection (expected ${desiredIndices.join(",")}, got ${selectedIndices.join(",")}).${unreachable}`,
+              `Native select interaction did not produce the requested selection (expected ${desiredIndices.join(",")}, got ${selectedIndices.join(",")}).`,
             ),
           );
         }

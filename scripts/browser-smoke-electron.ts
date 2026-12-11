@@ -473,6 +473,7 @@ const server = createServer((request, response) => {
     response.setHeader("content-type", "text/html; charset=utf-8");
     response.end(`<!doctype html>
       <label>Mode <select aria-label="Mode" oninput="this.dataset.inputTrusted=String(event.isTrusted)" onchange="this.dataset.changeTrusted=String(event.isTrusted)"><option value="a">Alpha</option><option value="b">Beta</option><option value="">Any mode</option></select></label>
+      <label>Language <select aria-label="Language" onchange="window.languageChanges = [...(window.languageChanges ?? []), this.value]"><option value="auto">🌐 Auto</option><option value="en">English</option><option value="pl">Polski</option></select></label>
       <span id="sort-host"></span>
       <label><input type="checkbox" aria-label="Agree" />Agree</label>
       <label><input type="radio" name="choice" aria-label="Primary choice" checked />Primary</label>
@@ -3651,6 +3652,31 @@ async function runControlActions(browser: BrowserHost, tabId: string, v2Contents
     selectionValue.changeTrusted !== "true"
   ) {
     throw new Error("V2 select did not use trusted native input.");
+  }
+  const lastLanguage = await callBrowserTool(browser, "select_option", {
+    tabId: tabId,
+    target: { kind: "role", role: "combobox", name: "Language", exact: true },
+    values: ["pl"],
+  });
+  const firstLanguage = await callBrowserTool(browser, "select_option", {
+    tabId: tabId,
+    target: { kind: "role", role: "combobox", name: "Language", exact: true },
+    values: ["auto"],
+  });
+  const languageValue = await v2Contents.executeJavaScript(
+    `({ value: document.querySelector('[aria-label="Language"]').value, changes: window.languageChanges })`,
+    true,
+  );
+  if (
+    !lastLanguage.success ||
+    !firstLanguage.success ||
+    !isDynamicRecord(languageValue) ||
+    languageValue.value !== "auto" ||
+    JSON.stringify(languageValue.changes) !== JSON.stringify(["pl", "auto"])
+  ) {
+    throw new Error(
+      `V2 select could not return to an option that typeahead cannot reach: ${toolError(firstLanguage)} ${JSON.stringify(languageValue)}`,
+    );
   }
   const sorted = await callBrowserTool(browser, "select_option", {
     tabId: tabId,
