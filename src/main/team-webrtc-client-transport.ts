@@ -220,6 +220,23 @@ interface HostWait {
   goAwayTimer: ReturnType<typeof setTimeout> | null;
 }
 
+interface TeamWebRtcRequestInit {
+  readonly method?: string | undefined;
+  readonly body?: unknown;
+  readonly contentType?: string | undefined;
+  readonly preserveSemanticTags?: boolean | undefined;
+  readonly agentCreateModel?: boolean | undefined;
+  readonly timeoutMs?: number | undefined;
+  readonly fileProgress?: RemoteFileProgress | undefined;
+  readonly uploadProgress?: ((sent: number, total: number) => void) | undefined;
+}
+
+interface TeamWebRtcResponse {
+  readonly status: number;
+  readonly body: TeamProtocolV2Json;
+  readonly file?: { bytes: Uint8Array; name: string; mimeType: string };
+}
+
 interface RetainedSession {
   sessionId: string;
   expiresAt: number;
@@ -247,6 +264,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
   readonly #operations = new Set<Deferred.Deferred<void>>();
   #stopping: Deferred.Deferred<void, RemoteWorkflowError> | null = null;
   readonly #hostSupport = new Map<string, { protocol: number; queueWelcome?: boolean }>();
+  readonly #knownHostProtocol = new Map<string, number>();
   readonly #active = new Map<string, ActiveHost>();
   readonly #retainedSessions = new Map<string, RetainedSession>();
   readonly #connectRetries = new Map<string, { failure: RemoteWorkflowError; failures: number; retryAt: number }>();
@@ -328,6 +346,10 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
 
   pinHostKey(hostId: string, publicKey: string): void {
     this.#hostPublicKeys.set(hostId, publicKey);
+  }
+
+  warmBridge(): Effect.Effect<void> {
+    return this.#options.bridge.start().pipe(Effect.ignore);
   }
 
   beginHostKeySync(): void {
@@ -506,13 +528,17 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     return this.#owned(this.#ensureConnected(hostId, true));
   }
 
-  retry(hostId: string): Effect.Effect<void, RemoteWorkflowError> {
+  retry(hostId: string, probeTimeoutMs?: number): Effect.Effect<void, RemoteWorkflowError> {
     return this.#owned(
       Effect.gen({ self: this }, function* () {
         const checked = this.#active.get(hostId);
         if (checked) this.#checkHostHomeOnRetry(hostId, checked);
         if (checked?.connected) {
-          const answer = yield* this.requestResponse(hostId, "/v1/compatibility").pipe(Effect.result);
+          const answer = yield* this.requestResponse(
+            hostId,
+            "/v1/compatibility",
+            probeTimeoutMs === undefined ? {} : { timeoutMs: probeTimeoutMs },
+          ).pipe(Effect.result);
           if (Result.isSuccess(answer)) return;
           const timedOut =
             answer.failure.cause instanceof TeamWebRtcRequestError && answer.failure.cause.code === "remote_timeout";
@@ -554,28 +580,35 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     );
   }).bind(this);
 
-  readonly requestResponse = Effect.fn("TeamWebRtcClient.requestResponse")(function* (
+  requestResponse(
+    hostId: string,
+    path: string,
+    init: TeamWebRtcRequestInit = {},
+  ): Effect.Effect<TeamWebRtcResponse, RemoteWorkflowError> {
+    return Effect.suspend(() => {
+      const read = this.#requestResponse(hostId, path, init);
+      if (path !== "/v1/compatibility" || this.#hostSupport.has(hostId) || !this.#knownHostProtocol.has(hostId))
+        return read;
+      return read.pipe(
+        Effect.catchIf(
+          (error) =>
+            error.cause instanceof TeamWebRtcRequestError && (error.cause.status === 400 || error.cause.status === 426),
+          () =>
+            Effect.suspend(() => {
+              this.#knownHostProtocol.delete(hostId);
+              return this.#requestResponse(hostId, path, init);
+            }),
+        ),
+      );
+    });
+  }
+
+  readonly #requestResponse = Effect.fn("TeamWebRtcClient.requestResponse")(function* (
     this: TeamWebRtcClientTransport,
     hostId: string,
     path: string,
-    init: {
-      method?: string | undefined;
-      body?: unknown;
-      contentType?: string | undefined;
-      preserveSemanticTags?: boolean | undefined;
-      agentCreateModel?: boolean | undefined;
-      timeoutMs?: number | undefined;
-      fileProgress?: RemoteFileProgress | undefined;
-      uploadProgress?: ((sent: number, total: number) => void) | undefined;
-    } = {},
-  ): Effect.fn.Return<
-    {
-      status: number;
-      body: TeamProtocolV2Json;
-      file?: { bytes: Uint8Array; name: string; mimeType: string };
-    },
-    RemoteWorkflowError
-  > {
+    init: TeamWebRtcRequestInit,
+  ): Effect.fn.Return<TeamWebRtcResponse, RemoteWorkflowError> {
     let profile: RemoteRequestProfile | null = null;
     return yield* this.#owned(
       Effect.gen({ self: this }, function* () {
@@ -592,11 +625,10 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
         }
         const binary = binaryBody(init.body);
         const sideRoute = teamSideRouteCodec(path);
-        const knownProtocol = this.#hostSupport.get(hostId)?.protocol;
         const capabilityProtocol =
-          path !== "/v1/compatibility" || (knownProtocol !== undefined && knownProtocol >= TEAM_PROTOCOL_V10)
-            ? knownProtocol
-            : undefined;
+          path === "/v1/compatibility"
+            ? this.#compatibilityListProtocol(hostId)
+            : this.#hostSupport.get(hostId)?.protocol;
         const bodyTransferId = binary
           ? yield* this.#files.send(hostId, {
               name: "upload",
@@ -739,6 +771,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
         if (method === "GET" && path === "/v1/compatibility" && status === 200) {
           const support = yield* remoteDecode(() => decodeTeamProtocolSupportExpanded(body));
           const protocol = Math.min(support.protocol.maximum, LOCAL_TEAM_PROTOCOL.maximum);
+          this.#knownHostProtocol.set(hostId, protocol);
           this.#hostSupport.set(hostId, {
             protocol,
             ...(protocol < TEAM_PROTOCOL_V10 || hasTeamProtocolV10Lists(body)
@@ -750,6 +783,11 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
       }).pipe(Effect.onExit((exit) => Effect.sync(() => profile?.end(exit)))),
     );
   }).bind(this);
+
+  #compatibilityListProtocol(hostId: string): number | undefined {
+    const protocol = this.#hostSupport.get(hostId)?.protocol ?? this.#knownHostProtocol.get(hostId);
+    return protocol !== undefined && protocol >= TEAM_PROTOCOL_V10 ? protocol : undefined;
+  }
 
   readonly #learnHostProtocol = Effect.fn("TeamWebRtcClient.learnHostProtocol")(function* (
     this: TeamWebRtcClientTransport,
@@ -887,6 +925,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     this.#sessionsDroppedForRefusedTicket.delete(hostId);
     this.#closes.set(hostId, (this.#closes.get(hostId) ?? 0) + 1);
     this.#hostSupport.delete(hostId);
+    if (session === "end") this.#knownHostProtocol.delete(hostId);
     this.#lastAnswerAt.delete(hostId);
     this.#lastProgressAt.delete(hostId);
     this.#files.setPeerAuthenticated(hostId, false);

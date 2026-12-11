@@ -250,6 +250,25 @@ class RemoteSyncedList<Entity> implements RemoteSyncRegistration {
     this.#listeners.add(listener);
   }
 
+  isOpen(serverId: string): boolean {
+    return this.#handles.has(serverId);
+  }
+
+  settled(serverId: string): Effect.Effect<boolean> {
+    return Effect.callback<boolean>((resume) => {
+      const handle = this.#handles.get(serverId);
+      if (!handle) return resume(Effect.succeed(false));
+      const check = () => {
+        const status = handle.status();
+        if (status === "synced") resume(Effect.succeed(true));
+        else if (status !== "syncing") resume(Effect.succeed(false));
+      };
+      const unsubscribe = handle.subscribe(check);
+      check();
+      return Effect.sync(unsubscribe);
+    });
+  }
+
   values(serverId: string): Entity[] | null {
     const handle = this.#handles.get(serverId);
     if (handle?.status() !== "synced") return null;

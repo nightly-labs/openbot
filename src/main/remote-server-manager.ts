@@ -156,7 +156,7 @@ import {
   WAKE_RECONNECT_STATES,
 } from "@openbot/team-client/hosted-server-wake";
 import { retryOperationIds } from "@openbot/team-client/retry-operation-id";
-import { Deferred, Effect, Exit, Layer, Result, Scope, Semaphore } from "effect";
+import { Deferred, Effect, Exit, Layer, Option, Result, Scope, Semaphore } from "effect";
 import type { CentralAuthOperationError } from "./central-auth-effects";
 import { ComputerActivityReport } from "./computer-activity-report";
 import { contentDispositionFileName } from "./content-disposition";
@@ -334,6 +334,7 @@ export const AGENT_IMPORT_UPLOAD_TIMEOUT_MS = TEAM_WEBRTC_REMOTE_REQUEST_TIMEOUT
 const INSTANCE_TRANSFER_PART_TIMEOUT_MS = 3 * 60_000;
 const HOST_RESTART_RETRY_MS = 30 * 60_000;
 const REMOTE_PICTURES_DIRECTORY = "remote-pictures";
+const REMOTE_AGENTS_SYNC_WAIT_MS = 15_000;
 export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   readonly #scope = Scope.makeUnsafe();
   readonly #platform: Layer.Layer<RemoteRequest>;
@@ -523,6 +524,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     this.sync.agentPages.onPage((serverId, _agentId, page) => {
       this.emit("agent", serverId, { type: "conversation-page", page });
     });
+    this.sync.agents.onSynced((serverId, agents) => this.#refresh.rememberSyncedRoster(serverId, agents));
     this.#events = new RemoteEventStream({
       appVersion: this.#appVersion,
       servers: this.#store,
@@ -577,12 +579,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
             yield* Effect.all(
               [
                 this.notificationLevels(serverId).pipe(Effect.catch(() => Effect.void)),
-                this.#refresh.refreshAgentRoster(serverId).pipe(
-                  Effect.result,
-                  Effect.map((result) =>
-                    this.#connectTrace?.mark(serverId, "first-request", Result.isSuccess(result) ? "ok" : "error"),
-                  ),
-                ),
+                this.#firstAgentRead(serverId),
                 server
                   ? Effect.gen({ self: this }, function* () {
                       const remoteDesktopAvailable = yield* this.#client
@@ -704,6 +701,26 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     return invite;
   }
 
+  readonly #firstAgentRead = Effect.fn("RemoteManager.firstAgentRead")(function* (
+    this: RemoteServerManager,
+    serverId: string,
+  ) {
+    if (this.sync.agents.isOpen(serverId)) {
+      const synced = yield* this.sync.agents
+        .settled(serverId)
+        .pipe(Effect.timeoutOption(REMOTE_AGENTS_SYNC_WAIT_MS), Effect.map(Option.getOrElse(() => false)));
+      const agents = synced ? this.sync.agents.values(serverId) : null;
+      if (agents) {
+        this.#connectTrace?.mark(serverId, "sync");
+        this.#refresh.publishSyncedRoster(serverId, agents);
+        this.#connectTrace?.mark(serverId, "first-request", "ok");
+        return;
+      }
+    }
+    const result = yield* this.#refresh.refreshAgentRoster(serverId).pipe(Effect.result);
+    this.#connectTrace?.mark(serverId, "first-request", Result.isSuccess(result) ? "ok" : "error");
+  });
+
   #syncOnline(serverId: string): void {
     this.#knownRules.delete(serverId);
     if (this.#store.find(serverId)?.transport === "webrtc-v2" || this.#events.declaresSync(serverId))
@@ -766,6 +783,8 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       for (const server of this.#store.servers) {
         if (server.transport === "webrtc-v2" && server.publicKey) transport.pinHostKey(server.id, server.publicKey);
       }
+      if (this.#store.servers.some((server) => server.transport === "webrtc-v2"))
+        this.#background(transport.warmBridge());
       transport.beginHostKeySync();
       const startedAt = performance.now();
       this.#background(

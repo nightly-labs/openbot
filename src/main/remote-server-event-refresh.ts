@@ -263,6 +263,16 @@ export class RemoteEventRefresh {
     );
   }).bind(this);
 
+  publishSyncedRoster(serverId: string, agents: ClientAgentSummary[]): void {
+    if (!this.#hasServer(serverId)) return;
+    this.#rosterLoads.delete(serverId);
+    this.#emitRoster(serverId, agents);
+  }
+
+  rememberSyncedRoster(serverId: string, agents: readonly ClientAgentSummary[]): void {
+    if (this.#agentRosters.has(serverId)) this.#agentRosters.set(serverId, [...agents]);
+  }
+
   withAgentColors(serverId: string, agents: ClientAgentSummary[]): ClientAgentSummary[] {
     if (!this.#agentColors.has(serverId) && !this.#agentChatColors.has(serverId) && !this.#agentVoices.has(serverId))
       return agents;
