@@ -2716,7 +2716,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         ...workspace.state.takeovers
           .filter(inAgentThread)
           .map((request) => [request.agentId, { type: "browser-takeover-requested", request } as const] as const),
-        ...workspace.state.prompts.filter(inAgentThread).map((prompt) => [prompt.agentId, prompt] as const),
+        ...workspace.state.prompts
+          .filter(inAgentThread)
+          .reverse()
+          .map((prompt) => [prompt.agentId, prompt] as const),
       ]),
       pendingApprovals: Object.fromEntries(
         workspace.state.approvals.filter(inAgentThread).map((approval) => [approval.agentId, approval]),
