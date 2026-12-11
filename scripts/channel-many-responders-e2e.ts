@@ -20,6 +20,7 @@ interface Report {
   mentions?: RequestResult;
   group?: RequestResult;
   single?: RequestResult;
+  oneResponder?: RequestResult & { channelId: string };
   everyone?: RequestResult & { afterStop: string[]; continued: RequestResult };
   pageErrors: string[];
   screenshots: string[];
@@ -151,6 +152,27 @@ try {
   report.single = single;
   assert.equal(single.owners.length, 1, `A plain question went to ${single.owners.length} members.`);
   await shot("single");
+
+  const oneResponderChannel = await client.create(
+    `${name} one`,
+    [lead.id, writer.id, editor.id],
+    lead.id,
+    "An end-to-end test channel. Only the one member whose specialty fits a message answers it; the other members stay silent. Keep each answer short.",
+  );
+  const feedbackText = "Give one short sentence of feedback on the product name 'River Notes'. Do not use tools.";
+  await client.send(oneResponderChannel.id, feedbackText, null);
+  const oneResponder = await settle(
+    oneResponderChannel.id,
+    await requestId(oneResponderChannel.id, feedbackText),
+    "one responder",
+  );
+  report.oneResponder = { ...oneResponder, channelId: oneResponderChannel.id };
+  assert.equal(
+    oneResponder.owners.length,
+    1,
+    `The channel instructions allow one member, but ${oneResponder.owners.length} members got the request.`,
+  );
+  assert.ok(oneResponder.repliedBy.length <= 1, "Only one member replies.");
 
   const everyoneText = "write a numbered list of 30 short facts about mountains, one per line. Do not use tools.";
   await composer().click();
