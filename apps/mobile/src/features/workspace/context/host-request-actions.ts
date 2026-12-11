@@ -977,7 +977,7 @@ export function createHostRequestActions({
         { from: new Date(input.from), to: new Date(input.to) },
         new Date(),
         routineCalendarSource(
-          sharedRoutineReads(serverId, teamApi(serverId)),
+          sharedRoutineReads(queryScope, serverId, teamApi(serverId)),
           has(serverId, CHANNEL_CHATS_CAPABILITY),
           onceRoutines(serverId),
           owners,
