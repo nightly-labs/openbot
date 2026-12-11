@@ -56,6 +56,7 @@ export function isNonActionableCodexWarning(message: string): boolean {
     message.startsWith("Configured service tier ") ||
     message.startsWith("Codex could not update marketplace") ||
     message.startsWith("This session was recorded with model ") ||
+    message.startsWith("Model metadata for ") ||
     message.startsWith("`[features].multi_agent` is deprecated.")
   );
 }
