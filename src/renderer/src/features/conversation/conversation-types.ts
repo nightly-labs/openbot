@@ -354,7 +354,7 @@ export interface ConversationThreads {
   takeoverTask?: TaskTakeover | undefined;
 }
 
-export interface TaskTakeover {
+interface TaskTakeover {
   title: string;
   onOpen: () => void;
 }
