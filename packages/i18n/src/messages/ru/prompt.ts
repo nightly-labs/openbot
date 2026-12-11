@@ -18,6 +18,7 @@ export const messages = {
   "prompt.question.typeAnswer": "Введите ответ",
   "prompt.question.emptyTitle": "Нет ожидающих вопросов.",
   "prompt.question.emptyBody": "Агент продолжит работу, когда ему понадобится ещё одно решение.",
+  "prompt.question.moreWaiting": "Ждёт ещё один вопрос.",
   "prompt.approval.answerFailed": "Не удалось ответить на это подтверждение. Повторите попытку.",
   "prompt.approval.grantFailed": "Не удалось сохранить постоянное подтверждение. Повторите попытку.",
   "prompt.approval.label": "Подтверждение агента",

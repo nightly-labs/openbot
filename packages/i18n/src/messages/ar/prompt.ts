@@ -18,6 +18,7 @@ export const messages = {
   "prompt.question.typeAnswer": "اكتب إجابتك",
   "prompt.question.emptyTitle": "لا أسئلة في الانتظار.",
   "prompt.question.emptyBody": "سيتابع الوكيل عندما يحتاج إلى قرار آخر.",
+  "prompt.question.moreWaiting": "يوجد سؤال آخر في الانتظار.",
   "prompt.approval.answerFailed": "تعذّرت الإجابة عن طلب الموافقة هذا. حاول مرة أخرى.",
   "prompt.approval.grantFailed": "تعذّر حفظ الموافقة الدائمة. حاول مرة أخرى.",
   "prompt.approval.label": "موافقة الوكيل",

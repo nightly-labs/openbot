@@ -18,6 +18,7 @@ export const messages = {
   "prompt.question.typeAnswer": "Yanıtınızı yazın",
   "prompt.question.emptyTitle": "Bekleyen soru yok.",
   "prompt.question.emptyBody": "Ajan başka bir karara ihtiyaç duyduğunda devam edecektir.",
+  "prompt.question.moreWaiting": "Bekleyen başka bir soru var.",
   "prompt.approval.answerFailed": "Bu onay yanıtlanamadı. Tekrar deneyin.",
   "prompt.approval.grantFailed": "Kalıcı onay kaydedilemedi. Tekrar deneyin.",
   "prompt.approval.label": "Ajan onayı",

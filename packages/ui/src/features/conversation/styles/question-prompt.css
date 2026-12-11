@@ -168,6 +168,11 @@
   white-space: nowrap;
 }
 
+.question-prompt-more {
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+}
+
 .question-prompt-options {
   gap: var(--openbot-space-0-5);
 }

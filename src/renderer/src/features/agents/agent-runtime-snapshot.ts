@@ -53,17 +53,101 @@ export function withoutAttention(
   return kept.length === Object.keys(prompts).length ? prompts : Object.fromEntries(kept);
 }
 
+export function shownAttention(prompts: PendingAttentionPrompts): AttentionEvent[] {
+  return Object.entries(prompts).flatMap(([key, event]) => (event && key === attentionEventKey(event) ? [event] : []));
+}
+
+export function openPromptOf(
+  prompts: PendingAttentionPrompts,
+  agentId: string,
+  threadId: string | null,
+  requestId: string | number,
+): PromptEvent | undefined {
+  const key = attentionKey(agentId, threadId);
+  return Object.values(prompts).find(
+    (event): event is PromptEvent =>
+      event?.type === "prompt" && attentionEventKey(event) === key && String(event.requestId) === String(requestId),
+  );
+}
+
+export function otherPromptWaits(prompts: PendingAttentionPrompts, prompt: PromptEvent | undefined): boolean {
+  if (!prompt) return false;
+  const key = attentionEventKey(prompt);
+  return Object.values(prompts).some(
+    (event) =>
+      event?.type === "prompt" &&
+      attentionEventKey(event) === key &&
+      String(event.requestId) !== String(prompt.requestId),
+  );
+}
+
 export function attentionByAgent(
   prompts: PendingAttentionPrompts,
   agents: readonly { id: string; threadId: string | null }[],
 ): PendingAttentionPrompts {
   const byAgent: PendingAttentionPrompts = {};
-  for (const event of Object.values(prompts)) if (event) byAgent[attentionAgentId(event)] = event;
+  for (const event of shownAttention(prompts)) byAgent[attentionAgentId(event)] = event;
   for (const agent of agents) {
     const own = prompts[attentionKey(agent.id, agent.threadId)];
     if (own) byAgent[agent.id] = own;
   }
   return byAgent;
+}
+
+function queuedPromptKey(prompt: { agentId: string; threadId: string; requestId: string | number }): string {
+  return `${attentionKey(prompt.agentId, prompt.threadId)}\u0000${String(prompt.requestId)}`;
+}
+
+function samePromptRequest(left: AttentionEvent | undefined, right: PromptEvent): left is PromptEvent {
+  return left?.type === "prompt" && isSamePromptRequest(left, right);
+}
+
+function placePrompt(next: PendingAttentionPrompts, prompt: PromptEvent): void {
+  const key = attentionEventKey(prompt);
+  const shown = next[key];
+  if (shown !== undefined && !samePromptRequest(shown, prompt)) {
+    next[queuedPromptKey(prompt)] = prompt;
+    return;
+  }
+  next[key] = prompt;
+  delete next[queuedPromptKey(prompt)];
+}
+
+function placeTakeover(next: PendingAttentionPrompts, event: BrowserTakeoverEvent): void {
+  const key = attentionEventKey(event);
+  const shown = next[key];
+  if (shown?.type === "prompt") next[queuedPromptKey(shown)] = shown;
+  next[key] = event;
+}
+
+export function withPendingAttention(current: PendingAttentionPrompts, event: AttentionEvent): PendingAttentionPrompts {
+  const next = { ...current };
+  if (event.type === "prompt") placePrompt(next, event);
+  else placeTakeover(next, event);
+  return next;
+}
+
+export function withNextPromptShown(prompts: PendingAttentionPrompts): PendingAttentionPrompts {
+  let next = prompts;
+  for (const [key, event] of Object.entries(prompts)) {
+    if (event?.type !== "prompt") continue;
+    const slot = attentionEventKey(event);
+    const shown = next[slot];
+    if (key === slot || (shown !== undefined && !samePromptRequest(shown, event))) continue;
+    if (next === prompts) next = { ...prompts };
+    delete next[key];
+    if (shown === undefined) next[slot] = event;
+  }
+  return next;
+}
+
+function hasPromptRequest(prompts: PendingAttentionPrompts, prompt: AgentRuntimePrompt): boolean {
+  return Object.values(prompts).some(
+    (event) =>
+      event?.type === "prompt" &&
+      event.agentId === prompt.agentId &&
+      String(event.requestId) === String(prompt.requestId),
+  );
 }
 
 export function reconcileAttentionPrompts(
@@ -72,21 +156,21 @@ export function reconcileAttentionPrompts(
   submittedRequests: Record<string, string | undefined>,
 ): PendingAttentionPrompts {
   const next: PendingAttentionPrompts = snapshot.attentionComplete ? {} : { ...current };
-  for (const prompt of snapshot.pendingPrompts) {
-    if (!promptAnswerInFlight(prompt, submittedRequests)) {
-      const key = attentionKey(prompt.agentId, prompt.threadId);
-      const shown = current[key];
-      const listed: PromptEvent = { type: "prompt", ...prompt };
-      next[key] =
-        shown?.type === "prompt" && isSamePromptRequest(shown, listed)
-          ? withWholePromptText(listed, shown.questions)
-          : listed;
-    }
-  }
-  for (const request of snapshot.pendingBrowserTakeovers) {
-    next[attentionKey(request.agentId, request.threadId)] = { type: "browser-takeover-requested", request };
-  }
-  return keepEqualRecord(current, next);
+  const listed = snapshot.pendingPrompts
+    .filter((prompt) => !promptAnswerInFlight(prompt, submittedRequests))
+    .map((prompt): PromptEvent => {
+      const event: PromptEvent = { type: "prompt", ...prompt };
+      const known = [current[attentionEventKey(event)], current[queuedPromptKey(event)]].find((candidate) =>
+        samePromptRequest(candidate, event),
+      );
+      return known?.type === "prompt" ? withWholePromptText(event, known.questions) : event;
+    });
+  const shown = (prompt: PromptEvent) => samePromptRequest(current[attentionEventKey(prompt)], prompt);
+  for (const prompt of [...listed.filter(shown), ...listed.filter((prompt) => !shown(prompt))])
+    placePrompt(next, prompt);
+  for (const request of snapshot.pendingBrowserTakeovers)
+    placeTakeover(next, { type: "browser-takeover-requested", request });
+  return keepEqualRecord(current, withNextPromptShown(next));
 }
 
 export function withListedPrompts(
@@ -95,18 +179,23 @@ export function withListedPrompts(
   submittedRequests: Record<string, string | undefined>,
   askedDuringRead: ReadonlySet<string>,
 ): PendingAttentionPrompts {
-  const next: PendingAttentionPrompts = { ...current };
+  const listedRequests = new Set(prompts.map((prompt) => String(prompt.requestId)));
+  const listedThreads = new Set(prompts.map((prompt) => attentionKey(prompt.agentId, prompt.threadId)));
+  const next: PendingAttentionPrompts = {
+    ...withoutAttention(
+      current,
+      (event) =>
+        event.type === "prompt" &&
+        listedThreads.has(attentionEventKey(event)) &&
+        !listedRequests.has(String(event.requestId)) &&
+        !askedDuringRead.has(String(event.requestId)),
+    ),
+  };
   for (const prompt of prompts) {
-    const key = attentionKey(prompt.agentId, prompt.threadId);
-    const shown = next[key];
-    const replaceable =
-      shown === undefined ||
-      (shown.type === "prompt" &&
-        String(shown.requestId) !== String(prompt.requestId) &&
-        !askedDuringRead.has(String(shown.requestId)));
-    if (replaceable && !promptAnswerInFlight(prompt, submittedRequests)) next[key] = { type: "prompt", ...prompt };
+    if (!hasPromptRequest(next, prompt) && !promptAnswerInFlight(prompt, submittedRequests))
+      placePrompt(next, { type: "prompt", ...prompt });
   }
-  return keepEqualRecord(current, next);
+  return keepEqualRecord(current, withNextPromptShown(next));
 }
 
 export function sameData(left: unknown, right: unknown): boolean {
@@ -162,16 +251,21 @@ export function seededAttentionPrompts(
 ): PendingAttentionPrompts {
   if (!seed) return {};
   const next: PendingAttentionPrompts = {};
-  for (const entry of Object.values(seed)) {
-    if (!entry) continue;
-    const agentId = attentionAgentId(entry);
-    if (entry.type === "prompt") {
-      const key = promptRequestKey(entry.turnId, entry.requestId);
-      if (key === presentedResolutions[agentId] || promptAnswerInFlight(entry, submittedRequests)) continue;
+  const entries = Object.entries(seed).flatMap(([key, entry]) => (entry ? [{ key, entry }] : []));
+  const shownFirst = [
+    ...entries.filter(({ key, entry }) => key === attentionEventKey(entry)),
+    ...entries.filter(({ key, entry }) => key !== attentionEventKey(entry)),
+  ];
+  for (const { entry } of shownFirst) {
+    if (entry.type !== "prompt") {
+      placeTakeover(next, entry);
+      continue;
     }
-    next[attentionEventKey(entry)] = entry;
+    const key = promptRequestKey(entry.turnId, entry.requestId);
+    if (key === presentedResolutions[entry.agentId] || promptAnswerInFlight(entry, submittedRequests)) continue;
+    placePrompt(next, entry);
   }
-  return next;
+  return withNextPromptShown(next);
 }
 
 export function reconcileAttentionApprovals(
