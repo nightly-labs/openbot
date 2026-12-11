@@ -694,6 +694,23 @@ export function BrowserLocationCard(props: {
   );
 }
 
+export function BrowserTakeoverInTaskCard(props: { task: string; onOpen: () => void }) {
+  const { t } = useText();
+  return (
+    <UiBlockCard
+      class="approval-card"
+      status="pending"
+      title={t("prompt.browser.inTask.title", { task: props.task })}
+      waiting
+      actions={
+        <Button variant="default" size="sm" type="button" onClick={() => props.onOpen()}>
+          {t("prompt.browser.inTask.open")}
+        </Button>
+      }
+    />
+  );
+}
+
 function MediaAnswerCard(props: { offer: MediaApprovalOffer; accepted: boolean }) {
   const { t } = useText();
   const title = () =>

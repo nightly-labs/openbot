@@ -62,6 +62,8 @@ export const messages = {
   "prompt.browser.pendingBody": "เปิดหน้าเว็บเพื่อลงชื่อเข้าใช้ ยืนยันตัวตน หรือให้ความยินยอมให้เสร็จ จากนั้นให้ {name} ทำงานต่อ",
   "prompt.browser.openPage": "เปิด {title}",
   "prompt.browser.openFailed": "เปิดหน้าเว็บในหน้าต่างหลักไม่สำเร็จ ลองอีกครั้ง",
+  "prompt.browser.inTask.title": "“{task}” ต้องการคุณในเบราว์เซอร์",
+  "prompt.browser.inTask.open": "เปิดงาน",
   "prompt.browser.done": "เสร็จแล้ว",
   "prompt.browser.pageFallback": "หน้าเบราว์เซอร์",
   "prompt.browser.hostFallback": "เบราว์เซอร์",
