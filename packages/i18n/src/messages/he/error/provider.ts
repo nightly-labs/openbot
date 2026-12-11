@@ -509,6 +509,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "ההתחברות נעצרה לפני שהושלמה.",
   "error.provider.geminiNoBrowserUseCode":
     "למחשב הזה אין דפדפן להתחברות ל-Google. בחר „התחברות עם קוד”, פתח את הקישור בכל מכשיר ואז הדבק את הקוד.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini יכול להציג את דף ההתחברות שלו רק במחשב שמריץ אותו. בחר „התחברות עם קוד”, פתח את הקישור בכל מכשיר ואז הדבק את הקוד.",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini יכול להציג את דף ההתחברות שלו רק במחשב שמריץ אותו. הוסף את החשבון הזה במחשב ההוא.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini לא הצליח לפתוח את דף ההתחברות. יש להתקין דפדפן ו-xdg-utils, ואז להתחבר מסשן שולחן עבודה במארח הזה. שרת בלי שולחן עבודה לא יכול להשלים את ההתחברות הזו.",
   "error.provider.geminiBrowserOpenFailed":

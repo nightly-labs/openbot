@@ -556,6 +556,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "La connexion s’est arrêtée avant la fin.",
   "error.provider.geminiNoBrowserUseCode":
     "Cet ordinateur n’a pas de navigateur pour la connexion à Google. Choisissez « Connexion par code », ouvrez le lien sur n’importe quel appareil, puis collez le code.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini ne peut afficher sa page de connexion que sur l’ordinateur qui l’exécute. Choisissez « Connexion par code », ouvrez le lien sur n’importe quel appareil, puis collez le code.",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini ne peut afficher sa page de connexion que sur l’ordinateur qui l’exécute. Ajoutez ce compte sur cet ordinateur.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini n’a pas pu ouvrir la page de connexion. Installez un navigateur et xdg-utils, puis connectez-vous depuis une session de bureau sur cet hôte. Un serveur sans bureau ne peut pas terminer cette connexion.",
   "error.provider.geminiBrowserOpenFailed":

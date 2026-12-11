@@ -485,6 +485,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "การลงชื่อเข้าใช้หยุดก่อนเสร็จสมบูรณ์",
   "error.provider.geminiNoBrowserUseCode":
     "คอมพิวเตอร์เครื่องนี้ไม่มีเบราว์เซอร์สำหรับลงชื่อเข้าใช้ Google เลือก “ลงชื่อเข้าใช้ด้วยรหัส” เปิดลิงก์บนอุปกรณ์ใดก็ได้ แล้ววางรหัส",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini แสดงหน้าลงชื่อเข้าใช้ได้เฉพาะบนคอมพิวเตอร์ที่เรียกใช้ Gemini เท่านั้น เลือก “ลงชื่อเข้าใช้ด้วยรหัส” เปิดลิงก์บนอุปกรณ์ใดก็ได้ แล้ววางรหัส",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini แสดงหน้าลงชื่อเข้าใช้ได้เฉพาะบนคอมพิวเตอร์ที่เรียกใช้ Gemini เท่านั้น เพิ่มบัญชีนี้บนคอมพิวเตอร์เครื่องนั้น",
   "error.provider.geminiBrowserUnavailable":
     "Gemini เปิดหน้าลงชื่อเข้าใช้ไม่ได้ ติดตั้งเบราว์เซอร์และ xdg-utils แล้วเชื่อมต่อจากเซสชันเดสก์ท็อปบนโฮสต์นี้ เซิร์ฟเวอร์ที่ไม่มีเดสก์ท็อปลงชื่อเข้าใช้แบบนี้ให้เสร็จไม่ได้",
   "error.provider.geminiBrowserOpenFailed":

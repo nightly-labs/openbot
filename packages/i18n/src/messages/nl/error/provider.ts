@@ -537,6 +537,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "Het inloggen is gestopt voordat het klaar was.",
   "error.provider.geminiNoBrowserUseCode":
     "Deze computer heeft geen browser voor de Google-aanmelding. Kies ‘Inloggen met code’, open de link op een willekeurig apparaat en plak daarna de code.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini kan zijn aanmeldpagina alleen tonen op de computer waarop het draait. Kies ‘Inloggen met code’, open de link op een willekeurig apparaat en plak daarna de code.",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini kan zijn aanmeldpagina alleen tonen op de computer waarop het draait. Voeg dit account toe op die computer.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini kon de inlogpagina niet openen. Installeer een browser en xdg-utils en verbind vanuit een desktopsessie op deze host. Een server zonder desktop kan deze inlog niet afronden.",
   "error.provider.geminiBrowserOpenFailed":
