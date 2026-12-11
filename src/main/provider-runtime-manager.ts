@@ -46,7 +46,11 @@ import { createOpenBotLogger, type LogValue, redactText, toLogValue } from "@ope
 import { Deferred, Effect, Exit, Fiber, Result, Schedule, Scope, Stream } from "effect";
 import lockValue from "../../native-runtime.lock.json";
 import { type AgentRuntimeLock, parseAgentRuntimeLock } from "../../scripts/agent-runtime-lock";
-import { reportsMissingProcessorFeature, unsupportedKernelReason } from "../backend/agent-client";
+import {
+  isProviderCliVersionNotStarted,
+  reportsMissingProcessorFeature,
+  unsupportedKernelReason,
+} from "../backend/agent-client";
 import {
   type BundledProviderExecutables,
   compareReleases,
@@ -116,6 +120,7 @@ const STAGING_PREFIXES = [".staging-", ".installing-", ".replaced-"];
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
 const AWAKE_RETENTION_CHECKS = 3;
 const RELEASE_CHECK_WAIT_MS = 10_000;
+const NOT_STARTED_VERSIONS_FILE = ".not-started-versions";
 
 type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 type PartialMetadata = { url: string; etag: string | null; expectedBytes: number };
@@ -143,6 +148,7 @@ export interface ProviderRuntimeManagerOptions {
     install: () => Effect.Effect<string, ProviderRuntimeFailure>,
     signal: AbortSignal,
     onWait: () => void,
+    restartsPrevious: boolean,
   ) => Effect.Effect<void, ProviderRuntimeFailure>;
 }
 
@@ -184,6 +190,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     install: () => Effect.Effect<string, ProviderRuntimeFailure>,
     signal: AbortSignal,
     onWait: () => void,
+    restartsPrevious: boolean,
   ) => Effect.Effect<void, ProviderRuntimeFailure>;
   #blocked: BlockedVersions = new Map();
   #check: Deferred.Deferred<void, ProviderRuntimeFailure> | null = null;
@@ -196,6 +203,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   #revision = 0;
   #stopping = false;
   readonly #declined = new Map<ManagedRuntimeId, string>();
+  readonly #notStarted = new Map<ManagedRuntimeId, string>();
 
   constructor(options: ProviderRuntimeManagerOptions) {
     super();
@@ -241,6 +249,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   initialize(): Effect.Effect<ProviderRuntimeSnapshot, ProviderRuntimeFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<ProviderRuntimeSnapshot, ProviderRuntimeFailure> {
       yield* runtimeIO(async () => await mkdir(this.#root, { recursive: true }));
+      yield* this.#loadNotStartedEffect();
       yield* this.#removeAbandonedStagingEffect();
       yield* Effect.forEach(RUNTIMES, (runtime) => this.#inspectEffect(runtime, true), {
         concurrency: "unbounded",
@@ -500,6 +509,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     return (
       this.#checkTimer !== null &&
       this.#declined.get(provider) !== offered &&
+      this.#notStarted.get(provider) !== offered &&
       (phase === "ready" || phase === "not-downloaded") &&
       version !== null &&
       (olderVersion(version, offered) || (version !== offered && this.#isBlocked(provider, version))) &&
@@ -718,6 +728,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
       if (!isManagedToolRuntime(runtime) && configuredCliPath(runtime))
         return yield* new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.cliOverride")) });
       if (this.#tasks.has(runtime)) return this.getStatus();
+      if (this.#notStarted.delete(runtime)) yield* this.#saveNotStartedEffect();
       if (!(isManagedToolRuntime(runtime) || this.#latest.has(runtime))) {
         if (this.#check) yield* this.#awaitReleaseCheck(this.#check);
         else if (this.#checkTimer && this.#statuses[runtime].version === null)
@@ -1010,6 +1021,43 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     });
   }
 
+  #notStartedPath(): string | null {
+    return this.#target ? join(this.#root, `${NOT_STARTED_VERSIONS_FILE}-${this.#target}.json`) : null;
+  }
+
+  #loadNotStartedEffect(): Effect.Effect<void> {
+    return Effect.gen({ self: this }, function* () {
+      const path = this.#notStartedPath();
+      if (!path) return;
+      const saved = yield* runtimeIO(() => readFile(path, "utf8")).pipe(
+        Effect.flatMap((text) => runtimeSync((): unknown => JSON.parse(text))),
+        Effect.catch(() => Effect.succeed(null)),
+      );
+      if (!isDynamicRecord(saved)) return;
+      for (const runtime of PROVIDERS) {
+        const version = saved[runtime];
+        if (isString(version) && isVersion(version)) this.#notStarted.set(runtime, version);
+      }
+    });
+  }
+
+  #saveNotStartedEffect(): Effect.Effect<void> {
+    const path = this.#notStartedPath();
+    if (!path) return Effect.void;
+    const staged = `${path}.${process.pid}-${randomBytes(4).toString("hex")}`;
+    const text = `${JSON.stringify(Object.fromEntries(this.#notStarted))}\n`;
+    return runtimeIO(async () => {
+      await writeFile(staged, text);
+      await rename(staged, path);
+    }).pipe(
+      Effect.catch((failure) =>
+        Effect.sync(() =>
+          logger.warn("The list of versions that did not start was not saved.", { cause: logCause(failure.cause) }),
+        ),
+      ),
+    );
+  }
+
   #previousVersionEffect(spec: RuntimeSpec): Effect.Effect<string | null, ProviderRuntimeFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<string | null, ProviderRuntimeFailure> {
       const targetRoot = dirname(this.#installRoot(spec));
@@ -1082,6 +1130,8 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   ): Effect.Effect<void, ProviderRuntimeFailure> {
     return Effect.gen({ self: this }, function* () {
       let installed = false;
+      const previous = this.#statuses[spec.runtime].version;
+      const restartsPrevious = !(previous && this.#isBlocked(spec.runtime, previous));
       const result = yield* Effect.result(
         Effect.gen({ self: this }, function* () {
           if (download) installed = yield* this.#runDownloadEffect(spec, signal);
@@ -1104,10 +1154,15 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
                 message: sourceText("status.provider.updateWaiting"),
               });
             },
+            restartsPrevious,
           );
         }),
       );
       if (Result.isFailure(result)) {
+        if (isProviderCliVersionNotStarted(result.failure.cause)) {
+          this.#notStarted.set(spec.runtime, spec.version);
+          yield* this.#saveNotStartedEffect();
+        }
         if (installed && !this.#stopping) {
           const installRoot = this.#installRoot(spec);
           if (signal.aborted || (yield* this.#workingBackupEffect(dirname(installRoot), spec, spec.version)))

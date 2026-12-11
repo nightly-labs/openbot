@@ -222,3 +222,17 @@ export class AgentProcessExitError extends Error {
     return new AgentProcessExitError(message, this.#detail, { cause: this.cause });
   }
 }
+
+export class ProviderCliVersionNotStartedError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "ProviderCliVersionNotStartedError";
+  }
+}
+
+export function isProviderCliVersionNotStarted(error: unknown): boolean {
+  for (let current = error, depth = 0; current instanceof Error && depth < 5; current = current.cause, depth += 1) {
+    if (current instanceof ProviderCliVersionNotStartedError) return true;
+  }
+  return false;
+}
