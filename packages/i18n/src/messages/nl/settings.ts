@@ -337,6 +337,9 @@ export const messages = {
     "Onder Wayland moet OpenBot XWayland gebruiken om het Dynamic Island boven andere apps te tonen. Tot dan is het eiland niet te zien.",
   "settings.notch.xwayland.unsupported": "Op deze Wayland-desktop kan het Dynamic Island niet boven andere apps staan.",
   "settings.notch.xwayland.restart": "Herstarten",
+  "settings.notch.noCompositor.title": "Niet beschikbaar op deze desktop",
+  "settings.notch.noCompositor.description":
+    "Je bureaublad kan geen doorzichtige vensters tonen, dus het Dynamic Island verschijnt niet. Zet bureaubladeffecten (een compositor) aan in je systeeminstellingen en start OpenBot opnieuw om het boven andere apps te tonen.",
   "settings.notch.idle.title": "Toon inactief eiland",
   "settings.notch.idle.description": "Toon het OpenBot-logo en een begroeting wanneer er geen status actief is.",
   "settings.notch.displays.title": "Toon op extra schermen",

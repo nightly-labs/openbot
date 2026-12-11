@@ -352,6 +352,7 @@ import { relaunchApp } from "./linux-appimage-relaunch";
 import { type HyprlandWorkAreas, watchHyprlandWorkAreas } from "./linux-hyprland-overlay";
 import {
   aboveAppsWindowKind,
+  dynamicIslandWindowKind,
   ozonePlatformArguments,
   setAboveAppsXWayland,
   waylandLayerShellAvailable,
@@ -1199,7 +1200,8 @@ export async function createApplicationServices({
   const openLink = (url: string) => runCauseEffect(externalLinks.open(url));
   let criticalActionTargets: { agents: AgentService; host: HostService; remoteServers: RemoteServerManager } | null =
     null;
-  const windowKind = aboveAppsWindowKind(Boolean(hostedServer || serverModeEnvironment || localServerChild));
+  const serverProcess = Boolean(hostedServer || serverModeEnvironment || localServerChild);
+  const windowKind = aboveAppsWindowKind(serverProcess);
   const language = new LanguageService({
     path: join(app.getPath("userData"), LANGUAGE_PREFERENCE_FILE),
     systemLocale: app.getLocale(),
@@ -1212,7 +1214,7 @@ export async function createApplicationServices({
     teardown.push(TEARDOWN_ORDER.dynamicIsland, "the Hyprland work areas", () => hyprlandWorkAreas.dispose());
   const overlayScreen = hyprlandWorkAreas?.screen(screen) ?? screen;
   const dynamicIsland = new DynamicIslandWindowController({
-    windowKind,
+    windowKind: dynamicIslandWindowKind(serverProcess),
     preferencePath: join(app.getPath("userData"), DYNAMIC_ISLAND_PREFERENCE_FILE),
     ...(process.env.ELECTRON_RENDERER_URL
       ? { defaultPreference: { ...DEFAULT_DYNAMIC_ISLAND_PREFERENCE, enabled: false } }

@@ -336,6 +336,9 @@ export const messages = {
   "settings.notch.xwayland.unsupported":
     "على سطح مكتب Wayland هذا، لا يمكن أن تظهر Dynamic Island فوق التطبيقات الأخرى.",
   "settings.notch.xwayland.restart": "إعادة التشغيل",
+  "settings.notch.noCompositor.title": "غير متاحة على سطح المكتب هذا",
+  "settings.notch.noCompositor.description":
+    "لا يمكن لسطح المكتب عرض نوافذ شفافة، لذلك لا تظهر Dynamic Island. لعرضها فوق التطبيقات الأخرى، فعّل تأثيرات سطح المكتب (مُركِّب) في إعدادات النظام، ثم أعد تشغيل OpenBot.",
   "settings.notch.idle.title": "عرض الجزيرة في وضع الخمول",
   "settings.notch.idle.description": "عرض شعار OpenBot والتحية عند عدم وجود حالة نشطة.",
   "settings.notch.displays.title": "العرض على شاشات إضافية",

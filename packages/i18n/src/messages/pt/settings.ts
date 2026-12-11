@@ -339,6 +339,9 @@ export const messages = {
   "settings.notch.xwayland.unsupported":
     "Nesta área de trabalho Wayland, a Dynamic Island não pode aparecer acima de outros apps.",
   "settings.notch.xwayland.restart": "Reiniciar",
+  "settings.notch.noCompositor.title": "Indisponível nesta área de trabalho",
+  "settings.notch.noCompositor.description":
+    "Sua área de trabalho não consegue mostrar janelas transparentes, então a Dynamic Island não aparece. Para mostrá-la sobre outros apps, ative os efeitos da área de trabalho (um compositor) nas configurações do sistema e reinicie o OpenBot.",
   "settings.notch.idle.title": "Mostrar ilha ociosa",
   "settings.notch.idle.description": "Mostre o logotipo do OpenBot e a saudação quando não houver status ativo.",
   "settings.notch.displays.title": "Mostrar em telas adicionais",

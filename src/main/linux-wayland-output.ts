@@ -182,6 +182,11 @@ export function aboveAppsWindowKind(server: boolean): "panel" | "tool" | "x11" |
   return x11OverlaysShow() ? "x11" : null;
 }
 
+export function dynamicIslandWindowKind(server: boolean): "panel" | "tool" | "x11" | null {
+  const kind = aboveAppsWindowKind(server);
+  return kind === "x11" && aboveAppsScreenSupport() === "no-compositor" ? null : kind;
+}
+
 export function aboveAppsScreenSupport(): AboveAppsSupport | undefined {
   if (process.platform !== "linux") return undefined;
   if (onNiriDesktop(process.env)) return "unsupported";
