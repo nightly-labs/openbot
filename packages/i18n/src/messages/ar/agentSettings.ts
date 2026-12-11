@@ -219,8 +219,7 @@ export const messages = {
 
   "agentSettings.notificationLevel.title": "إشعاري",
   "agentSettings.notificationLevel.server": "افتراضي الخادم ({level})",
-  "agentSettings.notificationLevel.note":
-    "هذا الاختيار لك وحدك ويُطبَّق على كل أجهزتك. عندما يكون الخادم مكتومًا أو مضبوطًا على «لا شيء»، يبقى هذا الوكيل صامتًا أيضًا.",
+  "agentSettings.notificationLevel.note": "هذا الاختيار لك وحدك ويُطبَّق على كل أجهزتك.",
 
   "agentSettings.newChat.title": "دردشة جديدة",
   "agentSettings.newChat.description": "يبدأ الوكيل من جديد، ويمكنه البحث في هذه الدردشة عند الحاجة. ويبقى إعداده.",

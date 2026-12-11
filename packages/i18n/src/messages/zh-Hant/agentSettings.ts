@@ -180,8 +180,7 @@ export const messages = {
 
   "agentSettings.notificationLevel.title": "通知我",
   "agentSettings.notificationLevel.server": "伺服器預設（{level}）",
-  "agentSettings.notificationLevel.note":
-    "此選擇僅對你生效，並應用於你的所有裝置。伺服器已靜音或設為「不提醒」時，此助手也不會提醒。",
+  "agentSettings.notificationLevel.note": "此選擇僅對你生效，並應用於你的所有裝置。",
 
   "agentSettings.newChat.title": "新對話",
   "agentSettings.newChat.description": "助手會重新開始，需要時仍可查詢目前對話，已有設定保持不變。",

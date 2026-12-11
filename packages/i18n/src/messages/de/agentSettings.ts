@@ -187,8 +187,7 @@ export const messages = {
     "{provider} kann einen laufenden Durchlauf nicht steuern. Während der Arbeit gesendete Nachrichten warten in der Warteschlange.",
   "agentSettings.notificationLevel.title": "Mich benachrichtigen",
   "agentSettings.notificationLevel.server": "Server-Standard ({level})",
-  "agentSettings.notificationLevel.note":
-    "Diese Wahl gilt nur für dich, auf allen deinen Geräten. Ist der Server stummgeschaltet oder auf „Nichts“ gesetzt, bleibt auch dieser Agent still.",
+  "agentSettings.notificationLevel.note": "Diese Wahl gilt nur für dich, auf allen deinen Geräten.",
   "agentSettings.newChat.title": "Neuer Chat",
   "agentSettings.newChat.description":
     "Der Agent beginnt neu und kann diesen Chat bei Bedarf noch durchsuchen. Seine Einrichtung bleibt erhalten.",
