@@ -167,6 +167,17 @@ screenshot-only read (`include_accessibility_tree: false`, `include_screenshot: 
 accessibility result to fail, so the driver keeps its frame. The agent instructions name that read
 on macOS. When a driver release with trycua/cua#8117 is pinned, the rule can go.
 
+On macOS, drivers 0.52.9 and 0.69.1 send `SIGUSR1` to an Electron app for a background `drag` or a
+window `move_cursor` hover, to open its Node inspector (upstream trycua/cua#6258). A packaged
+OpenBot turns that inspector off with the `enableNodeCliInspectArguments` fuse, so Electron sets no
+handler and the signal stopped the whole app (#19610). `inspector-signal.ts` gives a packaged build
+on macOS and Linux a `SIGUSR1` listener that does nothing. The fuse stays off. The driver then finds
+no inspector after about 2 s and answers `background_unavailable`, and the agent instructions retry
+the drag in the foreground. A development build keeps the fuse on and gets no listener, so `SIGUSR1`
+still opens the inspector there. `scripts/inspector-signal-e2e.ts` turns the fuse off in a copy of
+Electron and checks that the signal stops the app without the listener and not with it. When a
+driver release sends no signal, the listener can go.
+
 Drivers 0.52.9 and 0.69.1 read an empty `screenshot_out_file` as a file path: `get_window_state` then takes a
 screenshot also with `include_screenshot: false`, fails to write the PNG to `""`, and fails the
 whole read, accessibility tree included (#18369). Some models send `""` for each optional string. So
