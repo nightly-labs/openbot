@@ -344,6 +344,10 @@ state folder. Retry closes the only session, so the runtime stops, and the next 
 writes `encoder = software`. The expiry lets a host go back to the hardware encoder after a false
 alarm, such as a slow link, or after a driver update. With more than one session, the host does not
 change the encoder: another member may see a picture, and Sunshine does not restart for them.
+A Windows host whose only screen is off or disconnected has no display that Sunshine can capture.
+Before a session starts, the host asks Sunshine for its displays again (3 times, 1 s apart). When
+the list stays empty, the host refuses the session with a text that tells the user to turn on or
+connect a screen at the host, and does not change the encoder (#21807).
 `scripts/remote-desktop-no-picture-e2e.ts` checks this through the real gateway in a browser. The
 host serves this script also when it has no clipboard writer, but then without
 the paste part.
