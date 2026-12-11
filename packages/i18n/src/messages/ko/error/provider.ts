@@ -229,6 +229,8 @@ export const messages = {
   "error.provider.cliActivateFailed": "OpenBot이 관리형 CLI를 활성화할 수 없었어요.",
   "error.provider.noMainlandChinaSignIn": "{provider}에는 중국 본토용 로그인이 없습니다.",
   "error.provider.cliNewVersionNotStarted": "새 버전이 시작되지 않았어요.",
+  "error.provider.cliVersionNotStarted":
+    "{version} 버전은 이 컴퓨터에서 시작되지 않아요. OpenBot은 작동하는 버전을 계속 사용해요.",
   "error.provider.cliBusyReconnect": "{provider} CLI가 턴을 처리하는 중이에요. 끝날 때까지 기다린 후 다시 연결하세요.",
   "error.provider.cliBusySignOut":
     "{provider} CLI가 턴을 처리하고 있습니다. 끝날 때까지 기다린 다음 연결을 해제하세요.",

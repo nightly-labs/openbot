@@ -196,6 +196,7 @@ export const messages = {
   "error.provider.cliActivateFailed": "OpenBot 无法激活托管的 CLI。",
   "error.provider.noMainlandChinaSignIn": "{provider} 没有中国大陆的登录方式。",
   "error.provider.cliNewVersionNotStarted": "新版本未能启动。",
+  "error.provider.cliVersionNotStarted": "版本 {version} 无法在这台电脑上启动。OpenBot 会继续使用可正常运行的版本。",
   "error.provider.cliBusyReconnect": "{provider} CLI 正在处理对话，请等它结束后再重新连接。",
   "error.provider.cliBusySignOut": "{provider} CLI 正在处理一轮对话。请等待其完成，然后断开连接。",
   "error.provider.opencodeCredentialsRejected":

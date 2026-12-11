@@ -55,6 +55,7 @@ import {
   type AgentClient,
   AgentProcessExitError,
   type AgentProvider,
+  ProviderCliVersionNotStartedError,
   reportsMissingProcessorFeature,
   unsupportedKernelReason,
 } from "./../agent-client";
@@ -491,6 +492,7 @@ export class ProviderRuntime implements ProviderPort {
   readonly #signInRechecks = new Map<AgentProvider, { attempts: number; timer: NodeJS.Timeout | null }>();
   readonly #firstSignInFailureRechecked = new Set<AgentProvider>();
   readonly #startFailures = new Map<AgentProvider, number>();
+  readonly #notStartedExecutables = new Set<string>();
   readonly #startWaitsForUser = new Set<AgentProvider>();
   readonly #slowStarts = new Map<AgentProvider, number>();
   readonly #activatedAt = new Map<AgentProvider, number>();
@@ -2661,8 +2663,9 @@ export class ProviderRuntime implements ProviderPort {
     install: () => Effect.Effect<string, ProviderOperationFailed>,
     signal: AbortSignal,
     onWait: () => void,
+    restartsPrevious = true,
   ): Effect.Effect<AgentStatus, ProviderOperationFailed> {
-    return this.#updateProviderCliWhenIdle(provider, install, signal, onWait).pipe(
+    return this.#updateProviderCliWhenIdle(provider, install, signal, onWait, restartsPrevious).pipe(
       Effect.ensuring(Effect.sync(() => this.#endUpdateWhenIdle(provider))),
     );
   }
@@ -2673,12 +2676,13 @@ export class ProviderRuntime implements ProviderPort {
     install: () => Effect.Effect<string, ProviderOperationFailed>,
     signal: AbortSignal,
     onWait: () => void,
+    restartsPrevious: boolean,
   ) {
     const waitingSince = Date.now();
     while (true) {
       yield* this.#awaitIdleForUpdate(provider, signal, onWait, waitingSince);
       const status = yield* this.#runProviderConnectionCommand(provider, () =>
-        this.#updateProviderCli(provider, install),
+        this.#updateProviderCli(provider, install, restartsPrevious),
       );
       if (status) return status;
     }
@@ -2723,6 +2727,7 @@ export class ProviderRuntime implements ProviderPort {
     this: ProviderRuntime,
     provider: AgentProvider,
     install: () => Effect.Effect<string, ProviderOperationFailed>,
+    restartsPrevious: boolean,
   ) {
     const start = this.#providerStarts.get(provider);
     if (start) yield* Deferred.await(start);
@@ -2737,6 +2742,7 @@ export class ProviderRuntime implements ProviderPort {
     );
     const wasAvailable = this.#status.providers?.find((row) => row.id === provider)?.state === "available";
     let installed = false;
+    const attempt: { cli: AgentCliInfo | null; notStarted: boolean } = { cli: null, notStarted: false };
     const replaced = yield* Effect.acquireUseRelease(
       providerStep(() => {
         if ((provider === "codex" && this.#codexLogin.pending) || this.#cliLogin.has(provider))
@@ -2761,6 +2767,8 @@ export class ProviderRuntime implements ProviderPort {
             return yield* new ProviderOperationFailed({
               cause: new Error(sourceText("error.provider.cliSelectFailed")),
             });
+          attempt.cli = cli;
+          this.#notStartedExecutables.delete(cli.executable);
           yield* this.#reloadProviderCli(provider, cli, firstInstall);
           this.cancelProviderRestart(provider);
           this.#environmentReloadPending.delete(provider);
@@ -2780,6 +2788,7 @@ export class ProviderRuntime implements ProviderPort {
               else this.#bundledExecutables[provider] = previousExecutable;
             }
             const cause = error.cause;
+            attempt.notStarted = attempt.cli !== null && this.#notStartedExecutables.delete(attempt.cli.executable);
             const failure = new Error(
               sourceText("error.provider.cliUpdateFailed", {
                 provider: providerLabel(provider),
@@ -2806,6 +2815,14 @@ export class ProviderRuntime implements ProviderPort {
           this.#replacingCli.delete(provider);
           this.#hooks.onProviderResumed(provider);
         }),
+    ).pipe(
+      Effect.catch((failure) =>
+        attempt.notStarted && attempt.cli
+          ? this.#keepPreviousCli(provider, failure, attempt.cli.version, previousVersion, {
+              restart: restartsPrevious && !firstInstall && previousExecutable !== undefined,
+            })
+          : Effect.fail(failure),
+      ),
     );
     if (!replaced) return null;
     for (const driver of BUILT_IN_PROVIDER_DRIVERS) {
@@ -2816,6 +2833,31 @@ export class ProviderRuntime implements ProviderPort {
     }
     return this.status();
   }, Effect.uninterruptible);
+
+  readonly #keepPreviousCli = Effect.fn("ProviderRuntime.keepPreviousCli")(function* (
+    this: ProviderRuntime,
+    provider: AgentProvider,
+    failure: ProviderOperationFailed,
+    version: string,
+    previousVersion: string | null,
+    { restart }: { restart: boolean },
+  ) {
+    for (const driver of restart ? BUILT_IN_PROVIDER_DRIVERS : []) {
+      const cliProvider = driver.cliProvider ?? driver.id;
+      if (cliProvider !== provider || this.#off.has(driver.id) || this.#clients.has(driver.id)) continue;
+      yield* this.#reprobeProvider(driver.id).pipe(Effect.ignore);
+    }
+    if (!this.#clients.has(provider)) return yield* failure;
+    const kept = new ProviderCliVersionNotStartedError(
+      sourceText("error.provider.cliUpdateFailed", {
+        provider: providerLabel(provider),
+        reason: sourceText("error.provider.cliVersionNotStarted", { version }),
+      }),
+      { cause: failure.cause },
+    );
+    this.#setProviderConnectionFailure(provider, kept, previousVersion, true);
+    return yield* new ProviderOperationFailed({ cause: kept });
+  });
 
   clientForAgent(agent: AgentSummary): AgentClient | null {
     const confined = this.#confined.get(agent.id);
@@ -3548,6 +3590,7 @@ export class ProviderRuntime implements ProviderPort {
                 Effect.sync(() => {
                   const error = this.#withExitDetail(failure.cause);
                   if (isProviderTimeout(error)) this.#countSlowStart(provider, startTimeoutMs);
+                  else this.#notStartedExecutables.add(cli.executable);
                   logger.warn("A provider did not start.", {
                     provider,
                     stage: "initialize",
@@ -4124,6 +4167,8 @@ export class ProviderRuntime implements ProviderPort {
                 timeout: isProviderTimeout(error),
                 message: shortenDiagnostic(this.#redactMcp(error instanceof Error ? error.message : String(error))),
               });
+              if (stage === "initialize" && cli && !isProviderTimeout(error))
+                this.#notStartedExecutables.add(cli.executable);
               if (isProviderTimeout(error)) {
                 this.#recordProviderError(provider, error);
                 if (stage === "initialize") this.#countSlowStart(provider, startTimeoutMs);
