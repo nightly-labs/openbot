@@ -203,6 +203,8 @@ export const messages = {
   "error.provider.cliActivateFailed": "OpenBot ไม่สามารถเปิดใช้งาน CLI ที่จัดการโดย OpenBot ได้",
   "error.provider.noMainlandChinaSignIn": "{provider} ไม่มีการลงชื่อเข้าใช้สำหรับจีนแผ่นดินใหญ่",
   "error.provider.cliNewVersionNotStarted": "เวอร์ชันใหม่เริ่มทำงานไม่ได้",
+  "error.provider.cliVersionNotStarted":
+    "เวอร์ชัน {version} เริ่มทำงานบนคอมพิวเตอร์เครื่องนี้ไม่ได้ OpenBot จะใช้เวอร์ชันที่ทำงานได้ต่อไป",
   "error.provider.cliBusyReconnect": "{provider} CLI กำลังทำงานในรอบหนึ่งอยู่ รอให้เสร็จ แล้วเชื่อมต่ออีกครั้ง",
   "error.provider.cliBusySignOut": "{provider} CLI กำลังทำงานในรอบหนึ่งอยู่ รอให้เสร็จ แล้วยกเลิกการเชื่อมต่อ",
   "error.provider.opencodeCredentialsRejected":

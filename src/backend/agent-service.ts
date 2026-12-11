@@ -6938,9 +6938,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     install: () => Effect.Effect<string, AgentLifecycleFailed>,
     signal: AbortSignal,
     onWait: () => void,
+    restartsPrevious = true,
   ): Effect.Effect<AgentStatus, AgentLifecycleFailed> {
     return this.#providers
-      .updateProviderCli(provider, () => install().pipe(toProviderOperationFailed), signal, onWait)
+      .updateProviderCli(provider, () => install().pipe(toProviderOperationFailed), signal, onWait, restartsPrevious)
       .pipe(
         Effect.mapError(
           (failure) => new AgentLifecycleFailed({ operation: "updateProviderCli", cause: failure.cause }),
