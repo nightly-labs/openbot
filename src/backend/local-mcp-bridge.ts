@@ -413,8 +413,13 @@ export class LocalMcpBridge {
         Effect.gen({ self: this }, function* (): Effect.fn.Return<CallToolResult, McpOperationError> {
           const caller = extra._meta?.[OPENCODE_SESSION_META];
           const inTurn = route.members.filter((candidate) => candidate.activeTurnId() !== null);
-          if (inTurn.length > 1 && !route.members.some((candidate) => candidate.threadId === caller))
-            return yield* mcpFailure(new Error(`The ${route.namespace.name} call did not name its session.`));
+          // Only the OpenCode harness sends OPENCODE_SESSION_META. Other
+          // provider harnesses never name their session, so an unnamed call
+          // used to fail outright whenever more than one member had an
+          // active turn ("The openbot call did not name its session.",
+          // MCP -32603). Fall back to the first in-turn member, and then
+          // to the most recent member, exactly as the single-turn case
+          // already did below.
           const member =
             route.members.find((candidate) => candidate.threadId === caller) ?? inTurn[0] ?? route.members.at(-1);
           if (!member) return yield* mcpFailure(new Error(`The ${route.namespace.name} session closed.`));
