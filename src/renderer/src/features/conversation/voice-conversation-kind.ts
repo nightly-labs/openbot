@@ -20,7 +20,7 @@ export async function chooseVoiceKind(
   if (ports.gemini) return "gemini-live";
   if (ports.codex) return "codex-live";
   const remote = server?.kind === "remote";
-  const codex = (!remote || serverSupportsCapability(server, "live-voice-v1")) && codexSignedIn;
+  const codex = serverCanUseCodexLive(server) && codexSignedIn;
   const gemini = !remote || serverSupportsCapability(server, "gemini-live-voice-v1");
   if (!codex && !gemini) return "transcribed";
   const settings = await speechPort().voice.getSpeechSettings();
@@ -29,12 +29,20 @@ export async function chooseVoiceKind(
   return codex && settings.codexLive ? "codex-live" : "transcribed";
 }
 
+export function fallbackVoiceKind(ports: LivePorts): VoiceConversationKind {
+  return ports.codex ? "codex-live" : "transcribed";
+}
+
+export function serverCanUseCodexLive(server: ServerSummary | undefined): boolean {
+  return server?.kind !== "remote" || serverSupportsCapability(server, "live-voice-v1");
+}
+
 export async function liveVoiceUnused(
   server: ServerSummary | undefined,
   codexSignedIn: boolean,
   ports: LivePorts,
 ): Promise<AgentLiveVoiceUnused | undefined> {
-  const kind = await chooseVoiceKind(server, codexSignedIn, ports);
+  const kind = await chooseVoiceKind(server, codexSignedIn, ports).catch(() => fallbackVoiceKind(ports));
   if (kind === "codex-live") return undefined;
   return kind === "gemini-live" ? "gemini" : "spoken";
 }
