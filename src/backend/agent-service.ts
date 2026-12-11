@@ -1624,7 +1624,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           (this.#tasks.oneTurnAtATime(agentId) ? this.channels.queueHold(agentId) : null) ??
           this.#providerRestartHold(agentId) ??
           this.#signInHold(agentId),
-        threadRequestsChanged: (agentId) => this.#tasks.changed(agentId),
+        threadRequestsChanged: (agentId) => this.#tasks.requestsChanged(agentId),
       },
     });
     this.#reader = new ConversationReader({

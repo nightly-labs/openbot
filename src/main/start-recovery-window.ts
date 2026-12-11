@@ -122,7 +122,7 @@ export function openStartRecoveryWindow(options: StartRecoveryOptions): StartRec
   contents.on("will-navigate", (event) => {
     event.preventDefault();
     if (!event.isMainFrame || event.frame !== contents.mainFrame) return;
-    const action = readAction(event.url, options.previousRelease);
+    const action = readAction(event.url, options);
     if (!action || busy || settled) return;
     if (action === "retry" || action === "quit") {
       if (action === "retry") window.hide();
@@ -161,13 +161,7 @@ type Notice = "diagnosticsSaved" | "actionFailed";
 
 async function runRecoveryDialog(options: StartRecoveryOptions): Promise<RecoveryChoice> {
   const t = options.translate;
-  const actions: RecoveryAction[] = [
-    "retry",
-    options.previousRelease ? "previous-version" : "latest-version",
-    "export-diagnostics",
-    "open-data-folder",
-    "quit",
-  ];
+  const actions = shownActions(options);
   let notice: Notice | null = null;
   for (;;) {
     const { body, hint } = recoveryText(options);
@@ -195,8 +189,20 @@ function recoveryText(options: StartRecoveryOptions): { body: string; hint: stri
       version: options.summary.appVersion,
       count: options.summary.consecutiveFailures,
     }),
-    hint: t(options.previousRelease ? "startup.recoveryHint" : "startup.recoveryHintLatest"),
+    hint: t(recoveryHint(options)),
   };
+}
+
+function recoveryHint({ summary, previousRelease }: StartRecoveryOptions): AppTextKey {
+  if (summary.damagedDatabase) return "startup.recoveryHintDamagedData";
+  return previousRelease ? "startup.recoveryHint" : "startup.recoveryHintLatest";
+}
+
+function shownActions({ summary, previousRelease }: StartRecoveryOptions): RecoveryAction[] {
+  const version: RecoveryAction[] = summary.damagedDatabase
+    ? []
+    : [previousRelease ? "previous-version" : "latest-version"];
+  return ["retry", ...version, "export-diagnostics", "open-data-folder", "quit"];
 }
 
 function noticeText(t: AppTranslate, notice: Notice | null): string | null {
@@ -233,10 +239,8 @@ async function runAction(
   }
 }
 
-function readAction(url: string, previousRelease: string | null): RecoveryAction | null {
-  const hidden: RecoveryAction = previousRelease ? "latest-version" : "previous-version";
-  for (const action of ACTIONS) if (action !== hidden && url === actionUrl(action)) return action;
-  return null;
+function readAction(url: string, options: StartRecoveryOptions): RecoveryAction | null {
+  return shownActions(options).find((action) => url === actionUrl(action)) ?? null;
 }
 
 function actionUrl(action: RecoveryAction): string {
@@ -289,11 +293,9 @@ ${plush ?? ""}
 <p class="muted">${text(hint)}</p>
 ${shownNotice ? `<p class="notice" role="status">${text(shownNotice)}</p>` : ""}
 <div class="actions">
-${link("retry", true)}
-${link(options.previousRelease ? "previous-version" : "latest-version")}
-${link("export-diagnostics")}
-${link("open-data-folder")}
-${link("quit")}
+${shownActions(options)
+  .map((action) => link(action, action === "retry"))
+  .join("\n")}
 </div>
 </body>
 </html>`;

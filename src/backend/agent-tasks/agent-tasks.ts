@@ -22,6 +22,7 @@ import {
   type ConversationSnapshot,
   fitAgentTaskTitle,
 } from "@openbot/contracts/ipc";
+import { agentThreadRequestsOf } from "@openbot/contracts/team-protocol/agent-thread-requests-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Deferred, Effect, Schema, Semaphore } from "effect";
@@ -841,6 +842,13 @@ export class AgentTasks implements TaskLanes {
   changed(agentId: string): void {
     this.#cancelProgressPublish(agentId);
     this.#hooks.emit({ type: "agent-tasks-changed", snapshot: this.snapshot(agentId) });
+  }
+
+  requestsChanged(agentId: string): void {
+    this.#cancelProgressPublish(agentId);
+    const snapshot = this.snapshot(agentId);
+    this.#hooks.emit({ type: "agent-thread-requests-changed", requests: agentThreadRequestsOf(snapshot) });
+    this.#hooks.emit({ type: "agent-tasks-changed", snapshot });
   }
 
   #progressChanged(agentId: string): void {
