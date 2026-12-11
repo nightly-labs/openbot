@@ -27,8 +27,8 @@ import { hostMessagingApi } from "./host-messaging-port";
 import { localMessagingApi, type MessagingApi, type MessagingConnectorOptions } from "./messaging-connector";
 import { hostOnePasswordConnectorPort } from "./onepassword-connector-port";
 import { hostPasswordManagerPort } from "./password-manager-port";
-import { hostWhatsAppAgentPort, hostWhatsAppPort, whatsappAgentPort, whatsappPort } from "./whatsapp-connector";
 import { wechatPort } from "./wechat-connector";
+import { hostWhatsAppAgentPort, hostWhatsAppPort, whatsappAgentPort, whatsappPort } from "./whatsapp-connector";
 
 const context = createSimpleContext({
   name: "ConnectorsProvider",

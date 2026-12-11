@@ -13,8 +13,8 @@ import { createOnePasswordConnector } from "./onepassword-connector";
 import { type OnePasswordConnectorPort, onePasswordConnectorPort } from "./onepassword-connector-port";
 import { createPasswordManagerConnector } from "./password-manager-connector";
 import { type PasswordManagerPort, passwordManagerPort } from "./password-manager-port";
-import { createWhatsAppConnector, type WhatsAppAgentPort, type WhatsAppPort } from "./whatsapp-connector";
 import { createWeChatConnector, type WeChatPort } from "./wechat-connector";
+import { createWhatsAppConnector, type WhatsAppAgentPort, type WhatsAppPort } from "./whatsapp-connector";
 
 export type ConnectorSet = Partial<Record<ConnectorId, ConnectorController>>;
 
