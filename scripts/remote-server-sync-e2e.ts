@@ -32,8 +32,16 @@ import {
   TEAM_PROTOCOL_VERSION_HEADER,
   teamCapabilitiesForProtocol,
 } from "@openbot/contracts/team-protocol";
+import { AGENT_HIDDEN_ROUTES } from "@openbot/contracts/team-protocol/agent-hidden-v1";
+import { AGENT_NOTIFICATION_LEVELS_ROUTES } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
+import { AGENT_SESSION_SETTINGS_ROUTES } from "@openbot/contracts/team-protocol/agent-session-settings-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
+import { CONTEXT_COMPACT_ROUTES } from "@openbot/contracts/team-protocol/context-compact-v1";
+import { CONTEXT_RESET_ROUTES } from "@openbot/contracts/team-protocol/context-reset-v1";
+import { CRM_ROUTES } from "@openbot/contracts/team-protocol/crm-v1";
+import { FOCUS_USE_ROUTES } from "@openbot/contracts/team-protocol/focus-use-v1";
 import { MESSAGE_DELETE_ROUTES } from "@openbot/contracts/team-protocol/message-delete-v1";
+import { SIDEBAR_FOLDERS_ROUTES } from "@openbot/contracts/team-protocol/sidebar-folders-v1";
 import { SIDEBAR_PINS_ROUTES } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import {
   AGENTS_SYNC_COLLECTION,
@@ -52,7 +60,13 @@ import {
 import { SYNC_CAPABILITY, type SyncServerMessage, syncName } from "@openbot/contracts/team-protocol/sync-v1";
 import { WORKFLOWS_ROUTES } from "@openbot/contracts/team-protocol/workflows-v1";
 import { createFormat, translateFor } from "@openbot/i18n";
-import type { SyncWriteScope } from "@openbot/team-client/sync-write-scope";
+import { createSyncClient } from "@openbot/team-client/sync-client";
+import {
+  classifySyncWriteScope,
+  READ_POSTS,
+  type SyncWriteScope,
+  WriteBarrierTracker,
+} from "@openbot/team-client/sync-write-scope";
 import { decodeRemoteWorkflowList } from "@openbot/team-client/workflow-decoding";
 import { plugin } from "bun";
 import { Effect } from "effect";
@@ -627,6 +641,151 @@ async function joinedManager(file: string, apiPort: number, token: string): Prom
 }
 
 try {
+  await step("Each write gets the scope of the synced data that it changes, and a read gets none", async () => {
+    const posts = [...READ_POSTS].filter((path) => classifySyncWriteScope("POST", path) !== null);
+    assert.deepEqual(posts, [], "A read POST gets a write scope.");
+    assert.equal(classifySyncWriteScope("GET", TEAM_API_ROUTES.agents.all), null);
+    assert.equal(classifySyncWriteScope("POST", FOCUS_USE_ROUTES.ping), null);
+    assert.equal(classifySyncWriteScope("POST", AGENT_SESSION_SETTINGS_ROUTES.read), null);
+    assert.equal(classifySyncWriteScope("POST", "/v1/no-such-route"), null, "An unknown POST gets a write scope.");
+    const cases: [string, SyncWriteScope][] = [
+      [WORKFLOWS_ROUTES.create, "workflows"],
+      [CRM_ROUTES.apply, "crm"],
+      [CHANNEL_ROUTES.command, "channels"],
+      [CHANNEL_ROUTES.delete, "channels"],
+      [TEAM_API_ROUTES.agent.reactions("agent-1"), "messages"],
+      [TEAM_API_ROUTES.agent.conversation("agent-1"), "messages"],
+      [TEAM_API_ROUTES.agent.queue("agent-1"), "messages"],
+      [CONTEXT_RESET_ROUTES.clear, "messages"],
+      [CONTEXT_COMPACT_ROUTES.compact, "messages"],
+      [CONTEXT_COMPACT_ROUTES.compactTask, "messages"],
+      [TEAM_API_ROUTES.agent.routines("agent-1"), "workspace"],
+      [TEAM_API_ROUTES.agents.all, "workspace"],
+      [AGENT_SESSION_SETTINGS_ROUTES.set, "workspace"],
+      [AGENT_HIDDEN_ROUTES.set, "workspace"],
+      [SIDEBAR_PINS_ROUTES.set, "workspace"],
+      [SIDEBAR_FOLDERS_ROUTES.actions, "workspace"],
+      [AGENT_NOTIFICATION_LEVELS_ROUTES.set, "workspace"],
+    ];
+    for (const [path, scope] of cases) assert.deepEqual([path, classifySyncWriteScope("POST", path)], [path, scope]);
+    assert.equal(classifySyncWriteScope("POST", `${CHANNEL_ROUTES.read}?limit=10`), null);
+    assert.equal(classifySyncWriteScope("POST", `${CONTEXT_RESET_ROUTES.clear}?agent=1`), "messages");
+    assert.equal(classifySyncWriteScope("DELETE", `${TEAM_API_ROUTES.agent.queue("agent-1")}?item=1#top`), "messages");
+    return { readPosts: READ_POSTS.size, writes: cases.length };
+  });
+
+  await step(
+    "A sync barrier that times out or cannot be sent gives false, and the read stays pending and uses HTTP",
+    async () => {
+      const silent = createSyncClient({ send: async () => undefined, barrierTimeoutMs: 50 });
+      assert.equal(await silent.barrier(), false, "A barrier with no reply did not give false.");
+      const broken = createSyncClient({
+        send: () => Promise.reject(new Error("closed")),
+        barrierTimeoutMs: 5_000,
+      });
+      assert.equal(await broken.barrier(), false, "A barrier that could not be sent did not give false.");
+      const sent: string[] = [];
+      const answering = createSyncClient({
+        send: async (message) => {
+          if (message.type === "sync-barrier") sent.push(message.id);
+        },
+        barrierTimeoutMs: 5_000,
+      });
+      const answered = answering.barrier();
+      assert.equal(sent.length, 1);
+      answering.receive({ type: "sync-barrier", id: sent[0] ?? "" });
+      assert.equal(await answered, true, "An answered barrier did not give true.");
+      silent.dispose();
+      assert.equal(await silent.barrier(), false, "A barrier after dispose did not give false.");
+      const disposing = createSyncClient({ send: async () => undefined, barrierTimeoutMs: 5_000 });
+      const running = disposing.barrier();
+      disposing.dispose();
+      assert.equal(await running, false, "A barrier that dispose stopped did not give false.");
+
+      const tracker = new WriteBarrierTracker();
+      let httpReads = 0;
+      const read = (client: typeof silent) =>
+        runCauseEffect(
+          Effect.promise(() => tracker.settle("crm", "crm", () => client.barrier())).pipe(
+            Effect.flatMap((settled) =>
+              syncedOrRequest(settled ? "synced" : null, () =>
+                Effect.sync(() => {
+                  httpReads += 1;
+                  return "http";
+                }),
+              ),
+            ),
+          ),
+        );
+      tracker.noteWrite("POST", CRM_ROUTES.apply);
+      const timedOut = createSyncClient({ send: async () => undefined, barrierTimeoutMs: 50 });
+      assert.equal(await read(timedOut), "http", "A read after a timed-out barrier did not use HTTP.");
+      assert.equal(tracker.pending("crm", "crm"), true, "A timed-out barrier marked the reader settled.");
+      assert.equal(await read(broken), "http", "A read after a failed barrier send did not use HTTP.");
+      assert.equal(tracker.pending("crm", "crm"), true, "A failed barrier send marked the reader settled.");
+      assert.equal(
+        await tracker.settle("crm", "crm", () => {
+          throw new Error("closed");
+        }),
+        false,
+      );
+      assert.equal(tracker.pending("crm", "crm"), true, "A throwing barrier marked the reader settled.");
+      const replying = createSyncClient({
+        send: async (message) => {
+          if (message.type === "sync-barrier")
+            queueMicrotask(() => replying.receive({ type: "sync-barrier", id: message.id }));
+        },
+        barrierTimeoutMs: 5_000,
+      });
+      assert.equal(await read(replying), "synced", "A read after an answered barrier did not use the synced copy.");
+      assert.equal(tracker.pending("crm", "crm"), false, "An answered barrier did not mark the reader settled.");
+      assert.equal(httpReads, 2);
+
+      let barriers = 0;
+      const counted = async () => {
+        barriers += 1;
+        return true;
+      };
+      tracker.noteWrite("POST", TEAM_API_ROUTES.agent.reactions("agent-1"));
+      assert.equal(await tracker.settle("messages", "conversation", counted), true);
+      assert.equal(await tracker.settle("messages", "conversation", counted), true);
+      assert.equal(barriers, 1, "A settled reader made a second barrier.");
+      assert.equal(await tracker.settle("messages", "queue", counted), true);
+      assert.equal(barriers, 2, "A second reader did not make its own barrier.");
+      tracker.noteWrite("POST", CHANNEL_ROUTES.read);
+      assert.equal(tracker.writes("channels"), 0, "A read POST counted as a write.");
+
+      let release = (_answered: boolean) => {};
+      const gate = new Promise<boolean>((done) => {
+        release = done;
+      });
+      let shared = 0;
+      const gated = () => {
+        shared += 1;
+        return gate;
+      };
+      tracker.noteWrite("POST", WORKFLOWS_ROUTES.create);
+      const first = tracker.settle("workflows", "workflows", gated);
+      const second = tracker.settle("workflows", "workflows", gated);
+      release(true);
+      assert.deepEqual(await Promise.all([first, second]), [true, true]);
+      assert.equal(shared, 1, "Two concurrent reads of one reader made two barriers.");
+
+      let releaseLate = (_answered: boolean) => {};
+      const late = new Promise<boolean>((done) => {
+        releaseLate = done;
+      });
+      tracker.noteWrite("POST", WORKFLOWS_ROUTES.create);
+      const cleared = tracker.settle("workflows", "workflows", () => late);
+      tracker.clear();
+      releaseLate(true);
+      assert.equal(await cleared, false, "A barrier from before clear marked the reader settled.");
+      tracker.noteWrite("POST", WORKFLOWS_ROUTES.create);
+      assert.equal(tracker.pending("workflows", "workflows"), true);
+      return { httpReads, barriers, shared };
+    },
+  );
+
   const setup = await step(
     "Start a host with one channel, pins and workflows, and join it through a proxy",
     async () => {
@@ -1383,6 +1542,43 @@ try {
         final: final.messages.length,
         emptyReads,
       };
+    },
+  );
+
+  await step(
+    "workflows.v1: when the sync barrier gets no reply, the desktop read uses HTTP and stays pending",
+    async () => {
+      await syncedEqualsHttp(manager, serverId, workflowList);
+      const reader = "workflows-barrier-timeout";
+      const settledOrRequest = () =>
+        runCauseEffect(
+          manager.sync.settledOrRequest(
+            serverId,
+            "workflows",
+            reader,
+            () => workflowList.synced(manager, serverId),
+            () => workflowList.http(manager, serverId),
+          ),
+        );
+      const httpBefore = httpCallCount(proxyKey, workflowList.method, workflowList.path);
+      manager.sync.wrote(serverId, "POST", WORKFLOWS_ROUTES.create);
+      const hold = holdSync(manager);
+      const reading = settledOrRequest();
+      await heldBarrier(manager, hold);
+      const value = await reading;
+      hold.release();
+      const httpReads = httpCallCount(proxyKey, workflowList.method, workflowList.path) - httpBefore;
+      assert.equal(httpReads, 1, "The read after a barrier with no reply did not use HTTP.");
+      assert.deepStrictEqual(value, workflowList.synced(manager, serverId));
+      const retryBefore = httpCallCount(proxyKey, workflowList.method, workflowList.path);
+      const again = holdSync(manager);
+      const retry = settledOrRequest();
+      await heldBarrier(manager, again);
+      again.release();
+      assert.deepStrictEqual(await retry, workflowList.synced(manager, serverId));
+      const retryHttpReads = httpCallCount(proxyKey, workflowList.method, workflowList.path) - retryBefore;
+      assert.equal(retryHttpReads, 0, "The retry read after an answered barrier used HTTP.");
+      return { httpReads, retryBarrier: true, retryHttpReads };
     },
   );
 

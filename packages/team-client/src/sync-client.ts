@@ -63,7 +63,7 @@ export interface SyncClient {
   receive(message: SyncServerMessage): void;
   resubscribe(): void;
   pause(): void;
-  barrier(): Promise<void>;
+  barrier(): Promise<boolean>;
   dispose(): void;
 }
 
@@ -76,7 +76,7 @@ interface Runtime {
 }
 
 interface PendingBarrier {
-  resolve(): void;
+  resolve(answered: boolean): void;
   timer: ReturnType<typeof setTimeout>;
 }
 
@@ -163,20 +163,20 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
     void send(message).catch(() => undefined);
   }
 
-  function settleBarrier(id: string): void {
+  function settleBarrier(id: string, answered: boolean): void {
     const pending = barriers.get(id);
     if (!pending) return;
     barriers.delete(id);
     clearTimeout(pending.timer);
-    pending.resolve();
+    pending.resolve(answered);
   }
 
-  function barrier(): Promise<void> {
-    if (disposed) return Promise.resolve();
+  function barrier(): Promise<boolean> {
+    if (disposed) return Promise.resolve(false);
     const id = requestId("b");
-    return new Promise<void>((resolve) => {
-      barriers.set(id, { resolve, timer: setTimeout(() => settleBarrier(id), barrierTimeoutMs) });
-      send({ type: "sync-barrier", id }).catch(() => settleBarrier(id));
+    return new Promise<boolean>((resolve) => {
+      barriers.set(id, { resolve, timer: setTimeout(() => settleBarrier(id, false), barrierTimeoutMs) });
+      send({ type: "sync-barrier", id }).catch(() => settleBarrier(id, false));
     });
   }
 
@@ -557,7 +557,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       if (disposed) return;
       switch (message.type) {
         case "sync-barrier":
-          settleBarrier(message.id);
+          settleBarrier(message.id, true);
           return;
         case "sync-unavailable":
           runtimes.get(message.collection)?.unavailable();
@@ -584,7 +584,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
     dispose(): void {
       if (disposed) return;
       disposed = true;
-      for (const id of [...barriers.keys()]) settleBarrier(id);
+      for (const id of [...barriers.keys()]) settleBarrier(id, false);
       for (const runtime of runtimes.values()) runtime.close();
     },
   };

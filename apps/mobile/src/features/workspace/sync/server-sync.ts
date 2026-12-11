@@ -13,7 +13,7 @@ import { supportLog, supportLogValue } from "@/features/support/model/support-lo
 export interface SyncBinding<Handle> {
   current(): Handle | null;
   subscribe(listener: () => void): () => void;
-  barrier(): Promise<void>;
+  barrier(): Promise<boolean>;
   release(): void;
 }
 
@@ -85,8 +85,7 @@ export class MobileServerSync {
     const client = server?.client;
     if (!server || !client || server.settled >= server.writes) return;
     const target = server.writes;
-    await client.barrier();
-    server.settled = Math.max(server.settled, target);
+    if (await client.barrier()) server.settled = Math.max(server.settled, target);
   }
 
   configure(serverId: string, capabilities: readonly string[], send: SendSync): void {
@@ -266,7 +265,7 @@ export class MobileServerSync {
           listeners.delete(listener);
         };
       },
-      barrier: () => owner?.barrier() ?? Promise.resolve(),
+      barrier: () => owner?.barrier() ?? Promise.resolve(false),
       release: () => {
         if (released) return;
         released = true;

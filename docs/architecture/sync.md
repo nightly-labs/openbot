@@ -343,10 +343,12 @@ the later sync signal must not be dropped.
   the last rebuilt page. `sync-unavailable` on the log or the meta clears the page.
 - A local write (a request that is not `GET` and not a read `POST`) adds one to the write count of
   its scope: `workflows`, `crm`, `channels`, `messages` or `workspace`
-  (`packages/team-client/src/sync-write-scope.ts`). The next synced read of that scope sends one
-  `sync-barrier` and waits for the answer, so the read includes the change of the write. When the
-  barrier fails, the read uses HTTP. The web client uses the same classifier and
-  `WriteBarrierTracker`.
+  (`packages/team-client/src/sync-write-scope.ts`). The classifier lists each write route of the
+  synced data. A `POST` that it does not know gets no scope. The next synced read of that scope
+  sends one `sync-barrier` and waits for the answer, so the read includes the change of the write.
+  `barrier()` gives `false` when no answer comes in time, when the send fails, or when the client
+  stops. Then the read uses HTTP, and the write stays pending, so the next read sends a new
+  barrier. The web client and mobile use the same classifier and `WriteBarrierTracker`.
 - The rebuilt conversation page holds all rows of the log. When new messages arrive, it can hold
   more rows than the limit of the read. It is the same as the HTTP page with a limit of that number
   of rows.

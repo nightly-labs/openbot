@@ -11,16 +11,21 @@ import { AGENT_FAST_MODE_ROUTES } from "@openbot/contracts/team-protocol/agent-f
 import { AGENT_FOLDERS_ROUTES } from "@openbot/contracts/team-protocol/agent-folders-v1";
 import { AGENT_HIDDEN_ROUTES } from "@openbot/contracts/team-protocol/agent-hidden-v1";
 import { AGENT_HOST_SETTINGS_ROUTES } from "@openbot/contracts/team-protocol/agent-host-settings-v1";
+import { AGENT_IMPORT_ROUTES } from "@openbot/contracts/team-protocol/agent-import-v1";
+import { AGENT_INSTRUCTIONS_ROUTES } from "@openbot/contracts/team-protocol/agent-instructions-v1";
 import {
   AGENT_MEMORIES_PAGE_ROUTE,
   AGENT_MEMORY_SELECTION_PAGE_ROUTE,
 } from "@openbot/contracts/team-protocol/agent-memories-v1";
 import { AGENT_MEMORY_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
+import { AGENT_MEMORY_SOURCE_ROUTES } from "@openbot/contracts/team-protocol/agent-memory-source-v1";
 import { AGENT_MODEL_INPUTS_ROUTES } from "@openbot/contracts/team-protocol/agent-model-inputs-v1";
 import { AGENT_NEW_CHAT_ROUTES } from "@openbot/contracts/team-protocol/agent-new-chat-v1";
 import { AGENT_NOTIFICATION_LEVELS_ROUTES } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
+import { AGENT_PENDING_RUNTIME_ROUTES } from "@openbot/contracts/team-protocol/agent-pending-runtime-v1";
 import { AGENT_PLAN_CARD_ROUTES } from "@openbot/contracts/team-protocol/agent-plan-card-v1";
 import { AGENT_PUBLISH_ROUTES } from "@openbot/contracts/team-protocol/agent-publish-v1";
+import { AGENT_SESSION_SETTINGS_ROUTES } from "@openbot/contracts/team-protocol/agent-session-settings-v1";
 import { AGENT_SPEED_ROUTES } from "@openbot/contracts/team-protocol/agent-speed-v1";
 import { AGENT_TASK_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/agent-task-limit-v1";
 import { AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
@@ -64,6 +69,7 @@ import { EVENTS_ROUTES } from "@openbot/contracts/team-protocol/events-v1";
 import { FOCUS_USE_ROUTES } from "@openbot/contracts/team-protocol/focus-use-v1";
 import { GEMINI_LIVE_VOICE_ROUTES } from "@openbot/contracts/team-protocol/gemini-live-voice-v1";
 import { GOOGLE_APPS_USAGE_ROUTES } from "@openbot/contracts/team-protocol/google-apps-usage-v1";
+import { HERMES_IMPORT_ROUTES } from "@openbot/contracts/team-protocol/hermes-import-v1";
 import { HOST_AGENT_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/host-agent-limit-v1";
 import { HOST_MEMBER_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/host-member-update-v1";
 import { HOST_PERSONALITY_ROUTES } from "@openbot/contracts/team-protocol/host-personality-v1";
@@ -89,6 +95,7 @@ import { MESSAGE_PINS_ROUTES } from "@openbot/contracts/team-protocol/message-pi
 import { MODEL_STEERING_ROUTES } from "@openbot/contracts/team-protocol/model-steering-v1";
 import { MODEL_VISIBILITY_KEPT_ROUTES } from "@openbot/contracts/team-protocol/model-visibility-kept-v1";
 import { MODEL_VISIBILITY_ROUTES } from "@openbot/contracts/team-protocol/model-visibility-v1";
+import { NOTIFICATION_RULES_ROUTES } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { ONEPASSWORD_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/onepassword-connector-v1";
 import { PASSWORD_MANAGERS_ROUTES } from "@openbot/contracts/team-protocol/password-managers-v1";
 import { PENDING_APPROVAL_ROUTES } from "@openbot/contracts/team-protocol/pending-approval-v1";
@@ -101,6 +108,7 @@ import { PROVIDER_ACCOUNTS_ROUTES } from "@openbot/contracts/team-protocol/provi
 import { PROVIDER_DEFAULT_ROUTES } from "@openbot/contracts/team-protocol/provider-default-v1";
 import { PROVIDER_ENVIRONMENT_ROUTES } from "@openbot/contracts/team-protocol/provider-environment-v1";
 import { PROVIDER_MODEL_SOURCE_ROUTES } from "@openbot/contracts/team-protocol/provider-model-source-v1";
+import { PROVIDER_SIGN_OUT_ROUTES } from "@openbot/contracts/team-protocol/provider-sign-out-v1";
 import { PROVIDER_USE_ROUTES } from "@openbot/contracts/team-protocol/provider-use-v1";
 import { PROVIDERS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/providers-v1";
 import { PROVIDERS_RUNTIMES_V2_ROUTES } from "@openbot/contracts/team-protocol/providers-v2";
@@ -109,9 +117,12 @@ import { PUSH_NOTIFICATION_VOICE_CALL_ROUTES } from "@openbot/contracts/team-pro
 import { ANDROID_PUSH_NOTIFICATIONS_ROUTES } from "@openbot/contracts/team-protocol/push-notifications-android-v1";
 import { PUSH_NOTIFICATIONS_ROUTES } from "@openbot/contracts/team-protocol/push-notifications-v1";
 import { ROUTINE_CHECK_SCRIPTS_ROUTES } from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
+import { ROUTINE_FLOW_STOP_ROUTES } from "@openbot/contracts/team-protocol/routine-flow-stop-v1";
+import { ROUTINE_FLOWS_ROUTES } from "@openbot/contracts/team-protocol/routine-flows-v1";
 import { ROUTINE_PAUSE_REASONS_ROUTES } from "@openbot/contracts/team-protocol/routine-pause-reasons-v1";
 import { ROUTINE_RECOVERY_ROUTES } from "@openbot/contracts/team-protocol/routine-recovery-v1";
 import { ROUTINE_RESULTS_ROUTES } from "@openbot/contracts/team-protocol/routine-results-v1";
+import { ROUTINE_RUN_COMMAND_ROUTES } from "@openbot/contracts/team-protocol/routine-run-command-v1";
 import { ROUTINE_RUN_PLACE_ROUTES } from "@openbot/contracts/team-protocol/routine-run-place-v1";
 import { ROUTINES_ONCE_ROUTES } from "@openbot/contracts/team-protocol/routines-once-v1";
 import { SERVER_AUDIT_ROUTES } from "@openbot/contracts/team-protocol/server-audit-v1";
@@ -151,8 +162,6 @@ import { WORKFLOWS_SUNRA_ROUTES } from "@openbot/contracts/team-protocol/workflo
 import { WORKFLOWS_ROUTES } from "@openbot/contracts/team-protocol/workflows-v1";
 
 export type SyncWriteScope = "workflows" | "crm" | "channels" | "messages" | "workspace";
-
-export const SYNC_WRITE_SCOPES: readonly SyncWriteScope[] = ["workflows", "crm", "channels", "messages", "workspace"];
 
 const READ_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -348,6 +357,13 @@ export const READ_POSTS: ReadonlySet<string> = new Set([
   MESSAGE_PINS_ROUTES.readThread,
   THREAD_MESSAGE_SEARCH_ROUTES.search,
   CONVERSATION_FILE_SEARCH_ROUTES.search,
+  TEAM_API_ROUTES.agents.generateProfile,
+  AGENT_SESSION_SETTINGS_ROUTES.read,
+  AGENT_INSTRUCTIONS_ROUTES.read,
+  AGENT_MEMORY_SOURCE_ROUTES.settings,
+  HERMES_IMPORT_ROUTES.read,
+  NOTIFICATION_RULES_ROUTES.read,
+  ROUTINE_FLOWS_ROUTES.canvas,
 ]);
 
 const UNSYNCED_POSTS: ReadonlySet<string> = new Set([
@@ -368,8 +384,13 @@ const WORKFLOW_PREFIXES = ["/v1/workflows/", "/v1/workflow-folders/", "/v1/workf
 const CRM_PATHS: ReadonlySet<string> = new Set(Object.values(CRM_ROUTES));
 const CRM_PREFIXES = ["/v1/crm/"] as const;
 const CHANNEL_PREFIXES = [`${CHANNEL_ROUTES.list}/`, "/v1/admin/channels/"] as const;
-const MESSAGE_PATHS: ReadonlySet<string> = new Set(Object.values(TEAM_API_ROUTES.respond));
+const MESSAGE_PATHS: ReadonlySet<string> = new Set([
+  ...Object.values(TEAM_API_ROUTES.respond),
+  GEMINI_LIVE_VOICE_ROUTES.ask,
+  SKILL_LEARNING_ROUTES.save,
+]);
 const MESSAGE_PREFIXES = [
+  "/v1/agent-context/",
   "/v1/agent-threads/",
   "/v1/agent-thread-queue/",
   "/v1/agent-tasks/",
@@ -379,6 +400,55 @@ const MESSAGE_PREFIXES = [
   "/v1/messages/",
   "/v1/conversations/",
   "/v1/browser-secrets/",
+] as const;
+const WORKSPACE_PATHS: ReadonlySet<string> = new Set([
+  TEAM_API_ROUTES.agents.all,
+  TEAM_API_ROUTES.agents.saveProfile,
+  TEAM_API_ROUTES.sidebarLayout.state,
+  TEAM_API_ROUTES.sidebarLayout.actions,
+  TEAM_API_ROUTES.team.members,
+  TEAM_API_ROUTES.team.leave,
+  ...Object.values(AGENT_HIDDEN_ROUTES),
+  ...Object.values(SIDEBAR_FOLDERS_ROUTES),
+  ...Object.values(SIDEBAR_PINS_ROUTES),
+  ...Object.values(AGENT_NOTIFICATION_LEVELS_ROUTES),
+  ...Object.values(NOTIFICATION_RULES_ROUTES),
+  ...Object.values(AGENT_ACCESS_ROUTES),
+  ...Object.values(AGENT_COLORS_ROUTES),
+  ...Object.values(AGENT_VOICES_ROUTES),
+  ...Object.values(CHAT_COLORS_ROUTES),
+  ...Object.values(AGENT_FAST_MODE_ROUTES),
+  ...Object.values(AGENT_SPEED_ROUTES),
+  ...Object.values(AGENT_USAGE_LIMIT_ROUTES),
+  ...Object.values(AGENT_PENDING_RUNTIME_ROUTES),
+  AGENT_IMPORT_ROUTES.apply,
+  HERMES_IMPORT_ROUTES.apply,
+  CUSTOM_AGENTS_ROUTES.save,
+  CUSTOM_AGENTS_ROUTES.delete,
+  HOST_AGENT_LIMIT_ROUTES.update,
+  ...Object.values(ROUTINES_ONCE_ROUTES),
+  ...Object.values(ROUTINE_FLOWS_ROUTES),
+  ...Object.values(ROUTINE_FLOW_STOP_ROUTES),
+  ...Object.values(ROUTINE_RUN_PLACE_ROUTES),
+  ...Object.values(ROUTINE_CHECK_SCRIPTS_ROUTES),
+  ...Object.values(ROUTINE_RECOVERY_ROUTES),
+  ...Object.values(ROUTINE_RESULTS_ROUTES),
+  ...Object.values(ROUTINE_RUN_COMMAND_ROUTES),
+  PROVIDER_ACCOUNTS_ROUTES.agent,
+  PROVIDER_ACCOUNTS_ROUTES.remove,
+  PROVIDER_ACCOUNT_POOL_ROUTES.update,
+  PROVIDER_SIGN_OUT_ROUTES.signOut,
+  PROVIDERS_ADMIN_ROUTES.customDelete,
+  CUSTOM_PROVIDER_EDIT_ROUTES.customDelete,
+  CUSTOM_PROVIDER_HARNESS_ROUTES.customDelete,
+  CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES.customDelete,
+  BROWSER_PROFILES_ROUTES.delete,
+]);
+const WORKSPACE_PREFIXES = [
+  `${TEAM_API_ROUTES.agents.all}/`,
+  "/v1/admin/agents/",
+  "/v1/admin/events/routines/",
+  `${TEAM_API_ROUTES.team.members}/`,
 ] as const;
 const AGENT_MESSAGE_PATH =
   /^\/v1\/agents\/[^/]+\/(?:conversation(?:\/read|\/unread)?|messages|reactions|interrupt|retry-turn(?:\/model)?|failures\/acknowledge|queue(?:\/[a-z]+)?)$/u;
@@ -400,7 +470,8 @@ export function classifySyncWriteScope(method: string, path: string): SyncWriteS
   if (startsWithAny(route, CHANNEL_PREFIXES)) return "channels";
   if (MESSAGE_PATHS.has(route) || AGENT_MESSAGE_PATH.test(route) || startsWithAny(route, MESSAGE_PREFIXES))
     return "messages";
-  return "workspace";
+  if (WORKSPACE_PATHS.has(route) || startsWithAny(route, WORKSPACE_PREFIXES)) return "workspace";
+  return null;
 }
 
 function scopeList(scope: SyncWriteScope | readonly SyncWriteScope[]): readonly SyncWriteScope[] {
@@ -430,7 +501,7 @@ export class WriteBarrierTracker {
   async settle(
     scope: SyncWriteScope | readonly SyncWriteScope[],
     reader: string,
-    barrier: () => Promise<void>,
+    barrier: () => Promise<boolean>,
   ): Promise<boolean> {
     const count = this.writes(scope);
     if ((this.#settled.get(reader) ?? 0) >= count) return true;
@@ -448,12 +519,12 @@ export class WriteBarrierTracker {
     this.#pending.clear();
   }
 
-  async #barrier(reader: string, count: number, barrier: () => Promise<void>): Promise<boolean> {
+  async #barrier(reader: string, count: number, barrier: () => Promise<boolean>): Promise<boolean> {
     const epoch = this.#epoch;
     const settled = await Promise.resolve()
       .then(barrier)
       .then(
-        () => true,
+        (answered) => answered === true,
         () => false,
       );
     if (epoch !== this.#epoch) return false;
