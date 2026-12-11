@@ -188,8 +188,7 @@ export const messages = defineMessages("agentSettings", {
 
   "agentSettings.notificationLevel.title": "Notify me",
   "agentSettings.notificationLevel.server": "Server default ({level})",
-  "agentSettings.notificationLevel.note":
-    "This choice is only for you and applies on all your devices. When the server is muted or set to Nothing, this agent stays silent too.",
+  "agentSettings.notificationLevel.note": "This choice is only for you and applies on all your devices.",
 
   "agentSettings.newChat.title": "New chat",
   "agentSettings.newChat.description":

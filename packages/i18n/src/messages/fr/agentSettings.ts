@@ -192,8 +192,7 @@ export const messages = {
     "{provider} ne peut pas orienter un tour en cours. Les messages envoyés pendant son travail attendent dans la file.",
   "agentSettings.notificationLevel.title": "Me notifier",
   "agentSettings.notificationLevel.server": "Par défaut du serveur ({level})",
-  "agentSettings.notificationLevel.note":
-    "Ce choix ne concerne que vous, sur tous vos appareils. Si le serveur est en sourdine ou réglé sur « Rien », cet agent reste aussi silencieux.",
+  "agentSettings.notificationLevel.note": "Ce choix ne concerne que vous, sur tous vos appareils.",
 
   "agentSettings.newChat.title": "Nouvelle discussion",
   "agentSettings.newChat.description":
