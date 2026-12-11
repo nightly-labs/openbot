@@ -975,7 +975,7 @@ try {
     await runCauseEffect(store.write({ token: "fixture-token", accountId: null, connectedAt: 0 }));
     const origin = "https://example.test";
     const websites = [{ url: origin, autofillBehavior: "ExactDomain" }];
-    let onRead: (() => void) | undefined;
+    let onRead: (() => void | Promise<void>) | undefined;
     const login = { id: "fixture-login", title: "Test", category: "Login", websites };
     const connector = new OnePasswordConnectorService({
       store,
@@ -988,7 +988,7 @@ try {
         items: {
           list: async () => [login],
           get: async () => {
-            onRead?.();
+            await onRead?.();
             return {
               websites,
               fields: [
@@ -1026,13 +1026,15 @@ try {
     const params = { threadId: THREAD, ownerAgentId: AGENT, turnId, callId: "login", namespace: "openbot_browser" };
     const shown = count("browser-takeover-requested");
     const handoff = async (turn: string, reason?: string) => {
-      const result = runCauseEffect(
-        vaultRegistry.surfaceBrowserTakeover(client, {
-          id: nextRequest++,
-          method: "item/tool/call",
-          params: { ...params, turnId: turn, tool: "request_takeover", arguments: { tabId: TAB, reason } },
-          answerBeforeMs: DEADLINE_MS,
-        }),
+      const result = Effect.runPromise(
+        vaultRegistry
+          .surfaceBrowserTakeover(client, {
+            id: nextRequest++,
+            method: "item/tool/call",
+            params: { ...params, turnId: turn, tool: "request_takeover", arguments: { tabId: TAB, reason } },
+            answerBeforeMs: DEADLINE_MS,
+          })
+          .pipe(Effect.timeout(2000)),
       );
       const answer = answerOf(await result);
       if (answer.status === "waiting") vaultRegistry.clearForTurn(THREAD, turn, false);
@@ -1052,9 +1054,22 @@ try {
       const lookup = DIRECT_BROWSER_TOOL_DEFINITIONS.find((tool) => tool.name === "list_logins");
       assert.ok(lookup, "Claude must be able to call list_logins directly");
       const call = lookup.parse({ tabId: TAB });
-      const listed = await runCauseEffect(
+      const reading = Promise.withResolvers<void>();
+      const resume = Promise.withResolvers<void>();
+      onRead = () => {
+        reading.resolve();
+        return resume.promise;
+      };
+      const listing = runCauseEffect(
         vaultRegistry.listVaultLogins({ ...params, tool: call.tool, arguments: call.args }),
       );
+      await reading.promise;
+      const concurrent = await handoff(turnId);
+      resume.resolve();
+      const listed = await listing;
+      onRead = undefined;
+      assert.match(concurrent.next ?? "", /in progress/u);
+      assert.equal(count("browser-takeover-requested"), shown);
       assert.ok(JSON.stringify(listed).includes(login.id));
       const filled = await runCauseEffect(
         vaultRegistry.surfaceBrowserTakeover(client, {
@@ -1093,6 +1108,15 @@ try {
       assert.doesNotMatch(changed.next ?? "", /saved logins/u);
       assert.equal((await handoff("turn-changed")).status, "waiting");
       assert.equal(count("browser-takeover-requested") - shown, 5);
+      page.url = origin;
+      const stalled = Promise.withResolvers<void>();
+      onRead = () => stalled.promise;
+      try {
+        assert.equal((await handoff("turn-stalled")).status, "waiting");
+        assert.equal(count("browser-takeover-requested") - shown, 6);
+      } finally {
+        stalled.resolve();
+      }
       return { fills: fills.length, manualSteps: count("browser-takeover-requested") - shown };
     } finally {
       await runCauseEffect(connector.dispose());

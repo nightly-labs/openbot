@@ -977,7 +977,10 @@ Before the first ordinary `request_takeover` on a tab, the host checks for saved
 the agent can use on the current origin. It skips this check if the agent already called
 `list_logins` or `submit_secret` there in this turn. If a login matches, the host tells the
 agent to use `list_logins` and `submit_secret`. The check itself returns no account details
-and fills no fields. The agent can request takeover again for a step that needs a person.
+and fills no fields. The host waits up to 15 seconds or the remaining provider time, whichever
+is shorter. If the check times out, the user can take over. During a login lookup the host
+asks the agent to wait for the result. The agent can request takeover again for a step that
+needs a person.
 A browser HTTP sign-in prompt and a `sign-in-blocked` request go directly to the user.
 
 `openbot_browser.submit_secret` uses the existing attention/takeover lifecycle with optional public
