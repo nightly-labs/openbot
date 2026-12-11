@@ -600,6 +600,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:sync-log
 
+      - name: Run the conditional reads E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:conditional-read
+
       - name: Run the queue window E2E test
         if: ${{ !cancelled() }}
         run: bun run test:queue-window
@@ -660,6 +664,7 @@ jobs:
             .openbot-build/watch-relay-host-e2e/
             .openbot-build/live-activity-send-window-e2e/
             .openbot-build/sync/
+            .openbot-build/conditional-read-bwr-e2e/
             .openbot-build/remote-server-sync-e2e/
             .openbot-build/remote-server-sync-webrtc-e2e/
             .openbot-build/release-version-comparator-e2e.json
