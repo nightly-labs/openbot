@@ -6,6 +6,10 @@ export const messages = {
     "OpenBot non è riuscito a registrare i server MCP nella configurazione di Codex. Controlla che il config.toml di Codex sia valido e scrivibile, poi riavvia OpenBot.",
   "error.provider.computerUseConfig":
     "OpenBot non è riuscito a registrare il Controllo del computer nella configurazione di Codex. Controlla che il config.toml di Codex sia valido e scrivibile, poi riavvia OpenBot. Puoi disattivare il Controllo del computer nelle impostazioni dell'agente per continuare senza.",
+  "error.provider.codexSettingsRefused":
+    "Codex non ha accettato le sue impostazioni. Correggi il problema qui sotto, poi invia di nuovo il messaggio.\n{detail}",
+  "error.provider.codexComputerUseSettingsRefused":
+    "Codex non ha accettato le sue impostazioni. Correggi il problema qui sotto, poi invia di nuovo il messaggio. Puoi disattivare il Controllo del computer nelle impostazioni dell'agente per continuare senza.\n{detail}",
   "error.provider.codexUnresponsive": "Codex ha smesso di rispondere, quindi OpenBot ha terminato il suo processo.",
   "error.provider.acpUnresponsive": "{provider} non ha risposto in tempo, quindi OpenBot ha terminato il suo processo.",
   "error.provider.acpSignInLost":

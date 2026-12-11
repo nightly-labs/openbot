@@ -6,6 +6,10 @@ export const messages = {
     "OpenBot이 Codex 구성에 MCP 서버를 등록할 수 없었어요. Codex config.toml이 올바르고 쓰기 가능한지 확인한 후 OpenBot을 다시 시작하세요.",
   "error.provider.computerUseConfig":
     "OpenBot이 Codex 구성에 컴퓨터 제어를 등록할 수 없었어요. Codex config.toml이 올바르고 쓰기 가능한지 확인한 후 OpenBot을 다시 시작하세요. 에이전트 설정에서 컴퓨터 제어를 끄면 그 기능 없이 계속할 수 있어요.",
+  "error.provider.codexSettingsRefused":
+    "Codex가 설정을 받아들이지 않았어요. 아래 문제를 고친 후 메시지를 다시 보내세요.\n{detail}",
+  "error.provider.codexComputerUseSettingsRefused":
+    "Codex가 설정을 받아들이지 않았어요. 아래 문제를 고친 후 메시지를 다시 보내세요. 에이전트 설정에서 컴퓨터 제어를 끄면 그 기능 없이 계속할 수 있어요.\n{detail}",
   "error.provider.codexUnresponsive": "Codex가 응답하지 않아 OpenBot이 프로세스를 종료했습니다.",
   "error.provider.acpUnresponsive": "{provider}가 제시간에 응답하지 않아 OpenBot이 프로세스를 종료했습니다.",
   "error.provider.acpSignInLost":
