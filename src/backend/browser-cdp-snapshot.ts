@@ -1,7 +1,7 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { BrowserElement, BrowserSnapshot, BrowserTarget } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
-import { Effect, Fiber, Option } from "effect";
+import { Effect, Fiber, Option, Result } from "effect";
 import {
   assertBeforeDeadline,
   automationContextId,
@@ -27,6 +27,25 @@ const MAX_SCANNED_TEXT = 100_000;
 const MAX_SNAPSHOT_TEXT = 20_000;
 export const MAX_SNAPSHOT_SCANNED_NODES = 10_000;
 export const MAX_TARGET_CANDIDATES = 5;
+const MAX_SEMANTIC_CANDIDATES = 2_000;
+const SEMANTIC_CONFIRM_BATCH = 25;
+const SEMANTIC_FULL_SCAN_ELEMENTS = 5_000;
+const SEMANTIC_OBJECT_GROUP = "openbot-semantic-targets";
+const SEMANTIC_ROLE_SOURCES: Readonly<Record<string, string>> = {
+  button: "button,input,summary",
+  checkbox: "input",
+  combobox: "input,select",
+  heading: "h1,h2,h3,h4,h5,h6",
+  link: "a[*|href],area[href]",
+  listbox: "select",
+  option: "option",
+  radio: "input",
+  searchbox: "input",
+  slider: "input",
+  spinbutton: "input",
+  switch: "input",
+  textbox: "input,textarea,[contenteditable]",
+};
 const MAX_CANDIDATE_TEXT = 120;
 const MAX_CANDIDATE_ITEM_TEXT = 200;
 const MAX_CANDIDATE_PEERS = 500;
@@ -70,7 +89,7 @@ function skipHiddenSubtrees(rule: HiddenSubtreeRule): string {
 
 const SKIP_HIDDEN_SUBTREES = skipHiddenSubtrees("strict");
 
-const ACTIONABLE_ROLES = new Set([
+export const ACTIONABLE_ROLES = new Set([
   "button",
   "checkbox",
   "combobox",
@@ -587,47 +606,257 @@ export const semanticAxMatches = Effect.fn("Browser.semanticAxMatches")(function
   limit = MAX_TARGET_CANDIDATES,
 ) {
   yield* browserSync(() => assertBeforeDeadline(deadline));
-  yield* send("Accessibility.enable", {}, capture.sessionId);
   const matches: SemanticMatch[] = [];
+  const role = target.kind === "role" ? target.role.toLowerCase() : "";
+  if (target.kind === "role" && !allowNonActionableRole && !ACTIONABLE_ROLES.has(role)) return matches;
+  yield* send("Accessibility.enable", {}, capture.sessionId);
+  const sources = semanticSources(target, role);
   const seen = new Set<number>();
   const frameTree = yield* send("Page.getFrameTree", {}, capture.sessionId);
   const ids = frameIds(frameTree);
   for (const frameId of ids) {
-    const tree = yield* send("Accessibility.getFullAXTree", { frameId }, capture.sessionId).pipe(
-      Effect.catchIf(
-        (failure) => frameId !== ids[0] && isFrameGone(failure),
-        () => Effect.succeed({ nodes: [] }),
-      ),
-    );
-    yield* browserSync(() => assertBeforeDeadline(deadline));
-    for (const node of Array.isArray(tree.nodes) ? tree.nodes.filter(isRecord) : []) {
-      if (node.ignored === true) continue;
-      const backendNodeId = numberValue(node.backendDOMNodeId);
-      const role = axValue(node.role).toLowerCase();
-      if (!backendNodeId || seen.has(backendNodeId)) continue;
-      seen.add(backendNodeId);
-      const name = axValue(node.name).slice(0, 500);
-      const description = axValue(node.description).slice(0, 500);
-      const matched =
-        target.kind === "role"
-          ? (allowNonActionableRole || ACTIONABLE_ROLES.has(role)) &&
-            role === target.role.toLowerCase() &&
-            (!target.name || textMatches(name, target.name, target.exact))
-          : ACTIONABLE_ROLES.has(role) &&
-            [name, description].some((value) => textMatches(value, target.text, target.exact));
-      if (!matched) continue;
-      matches.push({
-        backendNodeId,
-        ...(capture.sessionId === undefined ? {} : { sessionId: capture.sessionId }),
-        ...(capture.targetId === undefined ? {} : { targetId: capture.targetId }),
-        role,
-        name,
-      });
+    const wanted = limit - matches.length;
+    const fast =
+      sources === null
+        ? null
+        : yield* Effect.result(
+            prefilteredFrameMatches(send, capture, frameId, target, sources, allowNonActionableRole, wanted, deadline),
+          );
+    const exact = fast !== null && Result.isSuccess(fast) && fast.success.exact ? fast.success.matches : null;
+    const found =
+      exact ??
+      (yield* fullTreeFrameMatches(
+        send,
+        capture,
+        frameId,
+        frameId !== ids[0],
+        target,
+        allowNonActionableRole,
+        wanted,
+        deadline,
+      ));
+    for (const match of found) {
+      if (seen.has(match.backendNodeId)) continue;
+      seen.add(match.backendNodeId);
+      matches.push(match);
       if (matches.length >= limit) return matches;
     }
   }
   return matches;
 });
+
+function semanticSources(
+  target: Extract<BrowserTarget, { kind: "role" | "text" }>,
+  role: string,
+): { roles: string[]; selector: string } | null {
+  if (target.kind === "text") {
+    const selectors = [...ACTIONABLE_ROLES].map((actionable) => SEMANTIC_ROLE_SOURCES[actionable] ?? "");
+    return { roles: [...ACTIONABLE_ROLES], selector: [...new Set(selectors.filter(Boolean))].join(",") };
+  }
+  const selector = SEMANTIC_ROLE_SOURCES[role];
+  if (selector === undefined && !ACTIONABLE_ROLES.has(role)) return null;
+  return { roles: [role], selector: selector ?? "" };
+}
+
+function semanticNodeMatch(
+  node: CdpResult,
+  target: Extract<BrowserTarget, { kind: "role" | "text" }>,
+  allowNonActionableRole: boolean,
+): { role: string; name: string } | null {
+  if (node.ignored === true) return null;
+  const role = axValue(node.role).toLowerCase();
+  const name = axValue(node.name).slice(0, 500);
+  const description = axValue(node.description).slice(0, 500);
+  const matched =
+    target.kind === "role"
+      ? (allowNonActionableRole || ACTIONABLE_ROLES.has(role)) &&
+        role === target.role.toLowerCase() &&
+        (!target.name || textMatches(name, target.name, target.exact))
+      : ACTIONABLE_ROLES.has(role) &&
+        [name, description].some((value) => textMatches(value, target.text, target.exact));
+  return matched ? { role, name } : null;
+}
+
+function captureFields(capture: SnapshotTarget) {
+  return {
+    ...(capture.sessionId === undefined ? {} : { sessionId: capture.sessionId }),
+    ...(capture.targetId === undefined ? {} : { targetId: capture.targetId }),
+  };
+}
+
+export const fullTreeFrameMatches = Effect.fn("Browser.fullTreeFrameMatches")(function* (
+  send: SendCommand,
+  capture: SnapshotTarget,
+  frameId: string,
+  childFrame: boolean,
+  target: Extract<BrowserTarget, { kind: "role" | "text" }>,
+  allowNonActionableRole: boolean,
+  limit: number,
+  deadline?: number,
+) {
+  const tree = yield* send("Accessibility.getFullAXTree", { frameId }, capture.sessionId).pipe(
+    Effect.catchIf(
+      (failure) => childFrame && isFrameGone(failure),
+      () => Effect.succeed({ nodes: [] }),
+    ),
+  );
+  yield* browserSync(() => assertBeforeDeadline(deadline));
+  const matches: SemanticMatch[] = [];
+  const seen = new Set<number>();
+  for (const node of Array.isArray(tree.nodes) ? tree.nodes.filter(isRecord) : []) {
+    const backendNodeId = numberValue(node.backendDOMNodeId);
+    if (node.ignored === true || !backendNodeId || seen.has(backendNodeId)) continue;
+    seen.add(backendNodeId);
+    const matched = semanticNodeMatch(node, target, allowNonActionableRole);
+    if (!matched) continue;
+    matches.push({ backendNodeId, ...captureFields(capture), ...matched });
+    if (matches.length >= limit) break;
+  }
+  return matches;
+});
+
+const prefilteredFrameMatches = Effect.fn("Browser.prefilteredFrameMatches")(function* (
+  send: SendCommand,
+  capture: SnapshotTarget,
+  frameId: string,
+  target: Extract<BrowserTarget, { kind: "role" | "text" }>,
+  sources: { roles: string[]; selector: string },
+  allowNonActionableRole: boolean,
+  limit: number,
+  deadline?: number,
+) {
+  const contextId = yield* frameAutomationContextId(send, frameId, capture.sessionId);
+  const needle = target.kind === "role" ? (target.name ?? "") : target.text;
+  const collection = yield* send(
+    "Runtime.evaluate",
+    {
+      expression: semanticCandidatesExpression(sources, needle),
+      contextId,
+      objectGroup: SEMANTIC_OBJECT_GROUP,
+      returnByValue: false,
+    },
+    capture.sessionId,
+  );
+  return yield* Effect.gen(function* () {
+    const exception = recordValue(collection.exceptionDetails);
+    if (exception) return yield* browserFailure(new Error(exceptionDescription(exception)));
+    const collectionId = stringValue(recordValue(collection.result)?.objectId);
+    if (!collectionId) return { matches: [], exact: false };
+    const properties = yield* send(
+      "Runtime.getProperties",
+      { objectId: collectionId, ownProperties: true },
+      capture.sessionId,
+    );
+    const descriptors = Array.isArray(properties.result) ? properties.result.filter(isRecord) : [];
+    const property = (name: string) => recordValue(descriptors.find((descriptor) => descriptor.name === name)?.value);
+    const complete = property("complete")?.value === true;
+    const elementCount = numberValue(property("elementCount")?.value) ?? 0;
+    const listId = stringValue(property("candidates")?.objectId);
+    const candidateIds = listId
+      ? yield* collectionElements(send, listId, capture.sessionId, MAX_SEMANTIC_CANDIDATES)
+      : [];
+    const matches: SemanticMatch[] = [];
+    for (let offset = 0; offset < candidateIds.length && matches.length < limit; offset += SEMANTIC_CONFIRM_BATCH) {
+      yield* browserSync(() => assertBeforeDeadline(deadline));
+      const confirmed = yield* Effect.all(
+        candidateIds.slice(offset, offset + SEMANTIC_CONFIRM_BATCH).map((objectId) =>
+          Effect.gen(function* () {
+            const [description, partialAxTree] = yield* Effect.all(
+              [
+                send("DOM.describeNode", { objectId, depth: 0 }, capture.sessionId),
+                send("Accessibility.getPartialAXTree", { objectId, fetchRelatives: false }, capture.sessionId),
+              ],
+              { concurrency: "unbounded" },
+            );
+            const backendNodeId = numberValue(recordValue(description.node)?.backendNodeId);
+            const axNodes = Array.isArray(partialAxTree.nodes) ? partialAxTree.nodes.filter(isRecord) : [];
+            const node = axNodes.find((candidate) => numberValue(candidate.backendDOMNodeId) === backendNodeId);
+            const matched = backendNodeId && node ? semanticNodeMatch(node, target, allowNonActionableRole) : null;
+            return matched && backendNodeId ? { backendNodeId, ...captureFields(capture), ...matched } : null;
+          }),
+        ),
+        { concurrency: "unbounded" },
+      );
+      for (const match of confirmed) {
+        if (match && matches.length < limit) matches.push(match);
+      }
+    }
+    const exact =
+      matches.length >= limit || (complete && (matches.length > 0 || elementCount > SEMANTIC_FULL_SCAN_ELEMENTS));
+    return { matches, exact };
+  }).pipe(
+    Effect.ensuring(
+      send("Runtime.releaseObjectGroup", { objectGroup: SEMANTIC_OBJECT_GROUP }, capture.sessionId).pipe(Effect.ignore),
+    ),
+  );
+});
+
+function semanticCandidatesExpression(sources: { roles: string[]; selector: string }, needle: string): string {
+  return `(() => {
+    const roles = ${JSON.stringify(sources.roles)};
+    const selector = ${JSON.stringify(sources.selector)};
+    const normalize = value => String(value ?? '').replace(/\\s+/g, ' ').trim().toLocaleLowerCase();
+    const needle = normalize(${JSON.stringify(needle)});
+    const limit = ${MAX_SEMANTIC_CANDIDATES};
+    const nameAttributes = ['aria-label', 'aria-description', 'title', 'alt', 'placeholder', 'value'];
+    const defaultLabelInputs = new Set(['button', 'file', 'image', 'reset', 'submit']);
+    const roleMatches = element => {
+      const tokens = (element.getAttribute('role') || '').trim().toLowerCase().split(/\\s+/);
+      return tokens.some(token => roles.includes(token)) || (selector !== '' && element.matches(selector));
+    };
+    const collect = (root, parts) => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+      for (let node = walker.currentNode; node; node = walker.nextNode()) {
+        if (node.nodeType === Node.TEXT_NODE) parts.push(node.nodeValue);
+        else if (node.nodeType === Node.ELEMENT_NODE) {
+          for (const name of nameAttributes) {
+            const value = node.getAttribute(name);
+            if (value) parts.push(value);
+          }
+          if (node.shadowRoot) collect(node.shadowRoot, parts);
+        }
+      }
+    };
+    const nameMatches = element => {
+      if (!needle || (element.localName === 'input' && defaultLabelInputs.has(element.type))) return true;
+      const parts = [];
+      collect(element, parts);
+      if (typeof element.value === 'string') parts.push(element.value);
+      for (const attribute of ['aria-labelledby', 'aria-describedby']) {
+        for (const id of (element.getAttribute(attribute) || '').split(/\\s+/)) {
+          const root = element.getRootNode();
+          const reference = id ? (root.getElementById?.(id) ?? element.ownerDocument.getElementById(id)) : null;
+          if (reference) collect(reference, parts);
+        }
+      }
+      for (const label of labelsFor.get(element) ?? []) collect(label, parts);
+      return normalize(parts.join(' ')).includes(needle);
+    };
+    const labelsFor = new Map();
+    const candidates = [];
+    let complete = true;
+    const visit = root => {
+      for (const label of root.querySelectorAll('label')) {
+        const control = label.control;
+        if (control) labelsFor.set(control, [...(labelsFor.get(control) ?? []), label]);
+      }
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (roleMatches(node) && nameMatches(node)) {
+          if (candidates.length >= limit) {
+            complete = false;
+            return;
+          }
+          candidates.push(node);
+        }
+        if (node.shadowRoot) visit(node.shadowRoot);
+        if (!complete) return;
+      }
+    };
+    visit(document);
+    return { candidates, complete, elementCount: document.getElementsByTagName('*').length };
+  })()`;
+}
 
 export const visibleTextObjectMatches = Effect.fn("Browser.visibleTextObjectMatches")(function* (
   send: SendCommand,

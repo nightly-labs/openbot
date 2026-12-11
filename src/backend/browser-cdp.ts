@@ -122,6 +122,7 @@ const BROWSER_LOCATION_DEFAULT_ACCURACY = 50;
 const PAGE_ANSWER_WAIT_MS = 2_000;
 const PAGE_ANSWER_RETRY_MS = 100;
 const SNAPSHOT_CONTROL_RESERVE_MS = 2_500;
+const ACCESSIBILITY_KEEP_MS = 2 * 60_000;
 const MAX_RESULT_BYTES = 64 * 1024;
 const DOCUMENT_ID_PROPERTY = "__openbot_browser_document_id__";
 const MAX_SNAPSHOT_FRAMES = 12;
@@ -1004,6 +1005,9 @@ export class BrowserCdpEngine {
   #retainDebugger = false;
   #ownsDebugger = false;
   #idleDetach: NodeJS.Immediate | undefined;
+  #accessibilityKeptUntil = 0;
+  #accessibilityRelease: NodeJS.Timeout | undefined;
+  readonly #accessibilitySessions = new Set<string | undefined>();
   #idleFocusOff = false;
   #frozen = false;
   #closing = false;
@@ -1078,6 +1082,11 @@ export class BrowserCdpEngine {
         if (attachedSessionId && targetId && targetInfo?.type === "iframe") {
           this.#targetSessions.set(targetId, { sessionId: attachedSessionId, url: stringValue(targetInfo?.url) });
         }
+      }
+      if (method === "Target.targetInfoChanged" && isRecord(params)) {
+        const targetInfo = recordValue(params.targetInfo);
+        const known = this.#targetSessions.get(stringValue(targetInfo?.targetId));
+        if (known) known.url = stringValue(targetInfo?.url);
       }
       if (method === "Page.javascriptDialogOpening" && !sessionId && isRecord(params)) this.#dialogOpened(params);
       if (method === "Page.javascriptDialogClosed" && !sessionId) this.#dialogClosed();
@@ -2430,16 +2439,40 @@ export class BrowserCdpEngine {
   }
 
   #releaseIdleDebugger(): void {
-    if (!this.#debuggerIdle() || this.#idleDetach) return;
+    if (Date.now() >= this.#accessibilityKeptUntil) this.#disableAccessibility();
+    if (!this.#debuggerIdle() || this.#idleDetach) {
+      this.#releaseAccessibilityLater();
+      return;
+    }
     this.#idleDetach = setImmediate(() => {
       this.#idleDetach = undefined;
       if (this.#debuggerIdle()) this.#detachOwnedDebugger();
     });
   }
 
+  #releaseAccessibilityLater(): void {
+    const wait = this.#accessibilityKeptUntil - Date.now();
+    if (wait <= 0 || this.#accessibilityRelease) return;
+    this.#accessibilityRelease = setTimeout(() => {
+      this.#accessibilityRelease = undefined;
+      this.#releaseIdleDebugger();
+    }, wait);
+  }
+
+  #disableAccessibility(): void {
+    if (this.#activeLeases > 0 || this.#accessibilitySessions.size === 0) return;
+    const sessions = [...this.#accessibilitySessions];
+    this.#accessibilitySessions.clear();
+    if (!this.#ownsDebugger || this.#contents.isDestroyed() || !this.#contents.debugger.isAttached()) return;
+    for (const sessionId of sessions) {
+      void this.#contents.debugger.sendCommand("Accessibility.disable", {}, sessionId).catch(() => undefined);
+    }
+  }
+
   #debuggerIdle(): boolean {
     return (
       this.#activeLeases === 0 &&
+      Date.now() >= this.#accessibilityKeptUntil &&
       !this.#retainDebugger &&
       !this.#location &&
       !this.#dialog &&
@@ -2510,6 +2543,7 @@ export class BrowserCdpEngine {
   ): Effect.fn.Return<void, BrowserOperationError> {
     if ((!frozen && !this.#frozen) || this.#disposed || this.#closing || this.#contents.isDestroyed()) return;
     this.#frozen = frozen;
+    if (frozen) this.#accessibilityKeptUntil = 0;
     if (!this.#contents.debugger.isAttached()) {
       yield* browserSync(() => this.#contents.debugger.attach("1.3"));
       this.#ownsDebugger = true;
@@ -4067,6 +4101,10 @@ export class BrowserCdpEngine {
     this.#activeLeases += 1;
     const send: SendCommand = (method, params = {}, sessionId) =>
       Effect.gen({ self: this }, function* () {
+        if (method.startsWith("Accessibility.")) {
+          this.#accessibilityKeptUntil = Date.now() + ACCESSIBILITY_KEEP_MS;
+          this.#accessibilitySessions.add(sessionId);
+        }
         const result = yield* browserCall(() => this.#contents.debugger.sendCommand(method, params, sessionId)).pipe(
           Effect.tapError((failure) =>
             Effect.sync(() => {
@@ -4130,6 +4168,10 @@ export class BrowserCdpEngine {
   }
 
   #detachOwnedDebugger(): void {
+    this.#accessibilityKeptUntil = 0;
+    this.#accessibilitySessions.clear();
+    clearTimeout(this.#accessibilityRelease);
+    this.#accessibilityRelease = undefined;
     if (!this.#ownsDebugger) return;
     this.#ownsDebugger = false;
     this.#clearDebuggerSessions();
