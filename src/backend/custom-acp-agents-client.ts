@@ -8,6 +8,7 @@ import {
 import { type AgentSessionSettingsSnapshot, type AgentSessionSettingValue, isAgentModel } from "@openbot/contracts/ipc";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { matchingSourceKeys, sourceText } from "@openbot/i18n/source";
+import { createOpenBotLogger } from "@openbot/logging";
 import { Deferred, Effect, Exit, Option, Result } from "effect";
 import { assertAgentArgs, assertWindowsScriptArgs, resolveAgentCommand } from "./acp-agent-command";
 import { ACP_SESSION_PROCESS_START_TIMEOUT_MS, type AcpHistoryPersistence, withStartModels } from "./acp-client";
@@ -129,6 +130,8 @@ function requiredCwd(params: unknown): string {
   return cwd;
 }
 
+const logger = createOpenBotLogger("custom-acp-agents");
+
 export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements AgentClient {
   readonly contextCompaction = CUSTOM_ACP_CONTEXT_COMPACTION;
   readonly provider = "acp" as const;
@@ -148,6 +151,7 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
   readonly #lastModels = new Map<string, ModelEntry[]>();
   readonly #startReads = new Map<string, StartModelsRead>();
   readonly #lateModels = new Set<string>();
+  readonly #missingProgramsShown = new Set<string>();
   #running = false;
 
   constructor(
@@ -608,10 +612,15 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
         });
       yield* customStep(() => assertAgentArgs(config.args));
       const executable = yield* this.#resolve(config.command).pipe(toProviderClientOperationError);
-      if (!executable)
-        return yield* new ProviderClientOperationError({
-          cause: new Error(sourceText("error.provider.customAgentNotFound", { command: config.command })),
+      if (!executable) {
+        logger.warn("A custom agent command was not found.", {
+          agentId: config.id,
+          command: this.#redact(config.command),
         });
+        return yield* new ProviderClientOperationError({
+          cause: new Error(sourceText("error.provider.customAgentProgramMissing", { agent: config.name })),
+        });
+      }
       yield* customStep(() => assertWindowsScriptArgs(executable, config.args));
       const launchPath = yield* agentLaunchPath().pipe(toProviderClientOperationError);
       const prefix = folder === null ? agentId : `${agentId}:${folderTag(folder)}`;
@@ -834,6 +843,7 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
           customStep(() => {
             const models = routedModels(config, response.data, response.steersTurns === true);
             this.#lastModels.set(config.id, models);
+            this.#missingProgramsShown.delete(missingProgramKey(config));
             return models;
           }),
         ),
@@ -841,11 +851,19 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
   }
 
   #modelsNotListed(config: CustomAgentConfig, error: ProviderClientOperationError): ModelEntry[] {
-    this.emit("diagnostic", this.#redact(this.#modelsFailureText(config, error.cause)), {
-      duringStop: false,
-      shown: true,
-    });
+    const text = this.#modelsFailureText(config, error.cause);
+    if (this.#firstMissingProgramNotice(config, text)) {
+      this.emit("diagnostic", this.#redact(text), { duringStop: false, shown: true });
+    }
     return this.#lastModels.get(config.id) ?? [];
+  }
+
+  #firstMissingProgramNotice(config: CustomAgentConfig, text: string): boolean {
+    if (!matchingSourceKeys(text).includes("error.provider.customAgentProgramMissing")) return true;
+    const key = missingProgramKey(config);
+    if (this.#missingProgramsShown.has(key)) return false;
+    this.#missingProgramsShown.add(key);
+    return true;
   }
 
   #modelsFailureText(config: CustomAgentConfig, cause: unknown): string {
@@ -855,9 +873,18 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
         : cause instanceof Error
           ? cause.message
           : String(cause);
-    if (matchingSourceKeys(reason).includes("error.provider.acpModelsTimedOut")) return reason;
+    const known = matchingSourceKeys(reason);
+    if (
+      known.includes("error.provider.acpModelsTimedOut") ||
+      known.includes("error.provider.customAgentProgramMissing")
+    )
+      return reason;
     return sourceText("error.provider.customAgentModelsNotListed", { agent: config.name, reason });
   }
+}
+
+function missingProgramKey(config: CustomAgentConfig): string {
+  return `${config.id}\0${config.command}`;
 }
 
 function routedModels(config: CustomAgentConfig, data: readonly ModelEntry[], steersTurns: boolean): ModelEntry[] {
