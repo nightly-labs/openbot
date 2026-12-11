@@ -482,50 +482,15 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
   }
 
   #subscribe(serverId: string, server: PagedServer<Row, Page>, param: string): PageScope<Row, Page> {
-    if (server.inlineMeta) return this.#subscribeInline(serverId, server, param);
-    const meta = server.client.collection(this.#options.meta, param);
-    const openLog = () => {
-      const log = server.client.log(this.#options.log, param, { limit: this.#options.rows });
-      log.subscribe(() => schedule(log.name));
-      return log;
-    };
-    const rebuild = () => {
-      const [name] = scope.changes;
-      scope.changes.clear();
-      if (server.scopes.get(param) !== scope || this.#servers.get(serverId) !== server) return;
-      if (this.#tooLong(scope.log)) {
-        server.client.release(scope.log.name);
-        scope.page = null;
-        scope.log = openLog();
-        return;
-      }
-      const snapshot = scope.synced() ? meta.get(SYNC_SNAPSHOT_KEY) : undefined;
-      const page = snapshot === undefined ? null : this.#build(serverId, param, scope.log, snapshot);
-      scope.page = page;
-      if (page === null) return;
-      for (const listener of this.#listeners) listener(serverId, param, page);
-      if (name !== undefined) server.changed(name);
-    };
-    const schedule = (name: string) => {
-      if (scope.changes.size === 0) queueMicrotask(rebuild);
-      scope.changes.add(name);
-    };
-    const scope: PageScope<Row, Page> = {
-      page: null,
-      log: openLog(),
-      changes: new Set(),
-      synced: () => scope.log.status() === "synced" && meta.status() === "synced",
-    };
-    meta.subscribe(() => schedule(meta.name));
-    return scope;
-  }
-
-  #subscribeInline(serverId: string, server: PagedServer<Row, Page>, param: string): PageScope<Row, Page> {
-    const openLog = () => {
-      const opened = server.client.log(this.#options.log, param, {
-        limit: this.#options.rows,
-        decodeMeta: this.#options.meta.decode,
-      });
+    const meta = server.inlineMeta ? null : server.client.collection(this.#options.meta, param);
+    const openLog = (): SyncLog<Row, Meta> => {
+      const opened = server.client.log<Row, Meta>(
+        this.#options.log,
+        param,
+        meta === null
+          ? { limit: this.#options.rows, decodeMeta: this.#options.meta.decode }
+          : { limit: this.#options.rows },
+      );
       opened.subscribe(() => schedule(opened.name));
       return opened;
     };
@@ -540,8 +505,8 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
         scope.log = log;
         return;
       }
-      const meta = log.status() === "synced" ? log.meta() : undefined;
-      const page = meta === undefined ? null : this.#build(serverId, param, log, meta);
+      const snapshot = scope.synced() ? (meta === null ? log.meta() : meta.get(SYNC_SNAPSHOT_KEY)) : undefined;
+      const page = snapshot === undefined ? null : this.#build(serverId, param, log, snapshot);
       scope.page = page;
       if (page === null) return;
       for (const listener of this.#listeners) listener(serverId, param, page);
@@ -556,8 +521,9 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
       page: null,
       log,
       changes: new Set(),
-      synced: () => scope.log.status() === "synced",
+      synced: () => log.status() === "synced" && (meta === null || meta.status() === "synced"),
     };
+    meta?.subscribe(() => schedule(meta.name));
     return scope;
   }
 
