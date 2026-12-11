@@ -34,6 +34,7 @@ import {
   COMPUTER_USE_MCP_SERVER_ID,
   CUSTOM_AGENT_DEFAULT_MODEL,
   CUSTOM_AGENT_LIMITS,
+  customAgentIdOfModel,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   GITHUB_CONNECTOR_MCP_SERVER_ID,
   isAgentProvider,
@@ -49,6 +50,7 @@ import { createOpenBotLogger, redactText } from "@openbot/logging";
 import { classifyFailure } from "@openbot/telemetry";
 import { classifyUserError } from "@openbot/user-errors";
 import { Deferred, Effect, Exit, Fiber, Result, Schema, Scope, Semaphore } from "effect";
+import { customAgentLaunch } from "./../acp-flavor";
 import { isOpenCodeInternalFailure, isOpenCodeStarting, OPENCODE_INTERNAL_FAILURE } from "./../acp-flavor-opencode";
 import { devinSignInPageRelayed, googleSignInByOpenBot, startAcpAuthentication } from "./../acp-sign-in";
 import {
@@ -508,6 +510,13 @@ export class ProviderRuntime implements ProviderPort {
     installed: boolean,
   ) => Effect.Effect<void, ProviderOperationFailed>;
   readonly #providerAccounts: ProviderAccounts | null;
+
+  runsConcurrentTurns(agent: AgentSummary): boolean {
+    if (agent.provider !== "acp") return agentProviderDescriptor(agent.provider).concurrentTurns;
+    const id = customAgentIdOfModel(agent.model);
+    const saved = savedCustomAgents(this.#credentials).find((candidate) => candidate.id === id);
+    return saved !== undefined && customAgentLaunch(saved.command, saved.args).concurrentTurns;
+  }
 
   constructor(options: {
     offProviders?: readonly AgentProvider[];

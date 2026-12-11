@@ -73,6 +73,7 @@ const tasks = new AgentTasks({
     emit: (event) => events.push(event),
     agent: (agentId) => store.list().find((agent) => agent.id === agentId),
     defaultTaskLimit: () => 4,
+    runsConcurrentTurns: () => true,
     hold: () => null,
     queued: () => {},
     turnActive: () => false,

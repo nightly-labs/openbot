@@ -1,5 +1,4 @@
 import { createHash, randomUUID } from "node:crypto";
-import { agentProviderDescriptor } from "@openbot/contracts/agent-providers";
 import { expandAttachmentReferences } from "@openbot/contracts/attachment-references";
 import { chatVisualReply } from "@openbot/contracts/chat-visual";
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
@@ -79,6 +78,7 @@ export const closeTaskToolSchema = z.strictObject({
 });
 
 export interface AgentTasksHooks {
+  runsConcurrentTurns(agent: AgentSummary): boolean;
   emit(event: AgentEvent): void;
   agent(agentId: string): AgentSummary | undefined;
   defaultTaskLimit(): number;
@@ -158,12 +158,16 @@ export class AgentTasks implements TaskLanes {
 
   limit(agentId: string): number {
     const agent = this.#hooks.agent(agentId);
-    return agent ? agentTaskLimit(agent, this.#hooks.defaultTaskLimit()) : 1;
+    return agent ? this.limitFor(agent) : 1;
+  }
+
+  limitFor(agent: AgentSummary): number {
+    return agentTaskLimit(agent, this.#hooks.defaultTaskLimit(), this.#hooks.runsConcurrentTurns(agent));
   }
 
   oneTurnAtATime(agentId: string): boolean {
     const agent = this.#hooks.agent(agentId);
-    return agent !== undefined && !agentProviderDescriptor(agent.provider).concurrentTurns;
+    return agent !== undefined && !this.#hooks.runsConcurrentTurns(agent);
   }
 
   failed(taskId: string, message: string): void {
