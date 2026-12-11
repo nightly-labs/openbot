@@ -95,10 +95,19 @@ The same capability sends the `dashboard-changed` event with the number of cards
 deleted agent loses its cards. A host without the capability reads as null, and a change is refused
 before any request. The instance transfer does not carry the cards.
 
+A number card (`stat`) can also have a `change` (text, direction and tone), a `trend` (2 to 60
+values, drawn as a line) or a `progress` (value, max, and the `bar` or `ring` shape), and a `numbers`
+card shows 2 to 4 values with labels side by side. Older clients refuse unknown keys, so the host
+sends these forms only to a client that has the optional `dashboard-number-forms-v1` capability. To
+other clients, `dashboardSnapshotWithPlainNumbers` (`ipc-dashboard.ts`) changes each card to a plain
+value and caption. The saved file has version 2 since these forms, so an older app keeps the file and
+does not set it aside as damaged. A refresh command gives a number form as one JSON object with
+`number` or `numbers`. The value text of the desktop card scales with the card size.
+
 Mobile shows the Dashboard as a drawer tool (`apps/mobile/src/features/dashboard/`). As for Library,
 the row always shows; on a host without the capability the screen says that the server needs an update.
 The search shortcut shows only when the host has the capability. The screen shows the cards in one
-column, with two number cards in a row. A long press lifts a card: all cards collapse to one row with their title, the user drags the row to a new place, and the drop sends a
+column, with two number cards in a row when neither has a trend. A long press lifts a card: all cards collapse to one row with their title, the user drags the row to a new place, and the drop sends a
 `move` action. Moving, removing a card and "Ask the agent to
 update" show only with more than `view` access. The phone draws each chart card with the desktop
 `@openbot/charts` code in a WebView, so all chart types look the same as on the computer.

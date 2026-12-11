@@ -62,6 +62,7 @@ const OVERLAY_OUT = FadeOut.duration(200).reduceMotion(ReduceMotion.System);
 const KIND_ICON: Readonly<Record<DashboardCard["body"]["kind"], LucideIcon>> = {
   chart: ChartArea,
   stat: Hash,
+  numbers: Hash,
   text: FileText,
 };
 

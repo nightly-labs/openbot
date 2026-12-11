@@ -584,6 +584,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:crm-team-api
 
+      - name: Run the Dashboard number forms E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:dashboard-number-forms
+
       - name: Run the sync collections E2E test
         if: ${{ !cancelled() }}
         run: bun run test:sync
