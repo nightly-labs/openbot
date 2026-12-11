@@ -1,4 +1,8 @@
+import { calendarDayOf } from "@openbot/team-client/routine-calendar-dates";
 import { router } from "expo-router";
+import { firstScheduleWeeks, scheduleWeekQuery } from "@/features/servers/model/schedule-weeks";
+import type { QueryScope } from "@/features/workspace/model/query-keys";
+import type { MobileWorkspaceContextValue } from "@/features/workspace/model/workspace-types";
 import { queryClient } from "@/shared/lib/query-client";
 import { type RoutinePerfState, setRoutinePerfSink } from "./perf-marks";
 import { type ControlHandler, workloadProbe } from "./workload-probe";
@@ -38,6 +42,8 @@ function watchFrames() {
 }
 
 function createRoutinesPerfProbe() {
+  let workspace: (() => MobileWorkspaceContextValue) | null = null;
+  let scope: QueryScope | null = null;
   let latencyMs = 0;
   let requests = 0;
   const listeners = new Set<(state: RoutinePerfState, at: number) => void>();
@@ -73,12 +79,24 @@ function createRoutinesPerfProbe() {
     await afterFrames(SETTLE_FRAMES);
   };
 
-  const open = async (serverId: string, latency: number, cold: boolean) => {
+  const prefetch = (serverId: string) => {
+    const current = workspace?.();
+    if (!current || !scope) throw new Error("The workspace is not ready.");
+    const today = calendarDayOf(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+    for (const weekStart of firstScheduleWeeks(today))
+      void queryClient.prefetchQuery(scheduleWeekQuery(scope, serverId, weekStart, current.loadRoutineCalendar));
+  };
+
+  const open = async (serverId: string, latency: number, cold: boolean, prefetchMs: number | null = null) => {
     await home();
     if (cold) queryClient.removeQueries({ queryKey: ["server-routines"] });
     await afterFrames(SETTLE_FRAMES);
     latencyMs = latency;
     requests = 0;
+    if (prefetchMs !== null) {
+      prefetch(serverId);
+      await new Promise((resolve) => setTimeout(resolve, prefetchMs));
+    }
     const shown = next(["shown", "failed"]);
     const complete = next(["complete", "failed"]);
     const stopFrames = watchFrames();
@@ -97,6 +115,7 @@ function createRoutinesPerfProbe() {
     return {
       latencyMs: latency,
       cold,
+      prefetchMs,
       state: completeAt?.state ?? shownAt?.state ?? "timeout",
       shownMs: shownAt === null ? null : Math.round(shownAt.at - startedAt),
       completeMs: completeAt === null ? null : Math.round(completeAt.at - startedAt),
@@ -114,12 +133,24 @@ function createRoutinesPerfProbe() {
 
   const calls: Record<string, ControlHandler> = {
     "routines.open": async (args) => JSON.stringify(await open(text(args[0]), number(args[1], 0), args[2] !== false)),
+    "routines.openAfterPrefetch": async (args) =>
+      JSON.stringify(await open(text(args[0]), number(args[1], 0), true, number(args[2], 0))),
     "routines.home": async () => {
       await home();
       return "{}";
     },
   };
   workloadProbe?.registerCalls(calls);
+
+  return {
+    readWorkspace: (reader: () => MobileWorkspaceContextValue, queryScope: QueryScope) => {
+      workspace = reader;
+      scope = queryScope;
+      return () => {
+        if (workspace === reader) workspace = null;
+      };
+    },
+  };
 }
 
 export const routinesPerfProbe = workloadProbe ? createRoutinesPerfProbe() : null;

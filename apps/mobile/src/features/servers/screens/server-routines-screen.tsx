@@ -29,12 +29,12 @@ import { useChannels } from "@/features/channels/components/use-channels";
 import { routinePerfMarks } from "@/features/screen-metrics/perf-marks";
 import { DAY_STRIP_LENGTH, DayStrip } from "@/features/servers/components/day-strip";
 import { ServerUnavailableView } from "@/features/servers/components/server-unavailable-view";
+import { SCHEDULE_WEEK_STARTS_ON, scheduleWeekQuery } from "@/features/servers/model/schedule-weeks";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import {
   useMobileWorkspaceActions,
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
-import { queryKeys } from "@/features/workspace/model/query-keys";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { LargeTitleScrollView } from "@/shared/components/large-title";
 import { MenuView } from "@/shared/components/menu-view";
@@ -135,13 +135,6 @@ function runStatus(status: RoutineCalendarRunStatus, routineActive: boolean): Ru
   }
 }
 
-function rangeAround(first: CalendarDay, last: CalendarDay) {
-  return {
-    from: new Date(Date.parse(first) - DAY).toISOString(),
-    to: new Date(Date.parse(last) + 2 * DAY).toISOString(),
-  };
-}
-
 function upcomingEntries(entriesByDay: ReadonlyMap<CalendarDay, Entry[]>, today: CalendarDay, now: number): Entry[] {
   const found: Entry[] = [];
   for (const day of [...entriesByDay.keys()].filter((key) => key >= today).sort()) {
@@ -170,26 +163,20 @@ export function ServerRoutinesScreen() {
   const today = calendarDayOf(now, timeZone);
   const [view, setView] = useState<CalendarView>("week");
   const [anchor, setAnchor] = useState(today);
-  const [start, setStart] = useState(() => calendarWeekStart(today, 1));
+  const [start, setStart] = useState(() => calendarWeekStart(today, SCHEDULE_WEEK_STARTS_ON));
   const shownDays = calendarDays(start, DAY_STRIP_LENGTH);
   const lastDay = shownDays.at(-1) ?? start;
   const days = view === "week" ? shownDays : [anchor];
 
-  const firstWeek = calendarWeekStart(start, 1);
-  const lastWeek = calendarWeekStart(lastDay, 1);
+  const firstWeek = calendarWeekStart(start, SCHEDULE_WEEK_STARTS_ON);
+  const lastWeek = calendarWeekStart(lastDay, SCHEDULE_WEEK_STARTS_ON);
   const neededWeeks = firstWeek === lastWeek ? [firstWeek] : [firstWeek, lastWeek];
   const loadedWeeks = [addCalendarDays(firstWeek, -7), ...neededWeeks, addCalendarDays(lastWeek, 7)];
   const weeks = useQueries({
-    queries: loadedWeeks.map((weekStart) => {
-      const range = rangeAround(weekStart, addCalendarDays(weekStart, 6));
-      return {
-        queryKey: queryKeys.serverRoutines(queryScope, serverId, range.from, range.to),
-        enabled: online,
-        retry: false,
-        staleTime: 60_000,
-        queryFn: () => loadRoutineCalendar(range, serverId),
-      };
-    }),
+    queries: loadedWeeks.map((weekStart) => ({
+      ...scheduleWeekQuery(queryScope, serverId, weekStart, loadRoutineCalendar),
+      enabled: online,
+    })),
   });
   const needed = weeks.slice(1, 1 + neededWeeks.length);
   const neededData = needed.flatMap((week) => (week.data ? [week.data] : []));
@@ -280,7 +267,7 @@ export function ServerRoutinesScreen() {
 
   function showToday() {
     setAnchor(today);
-    if (!shownDays.includes(today)) setStart(calendarWeekStart(today, 1));
+    if (!shownDays.includes(today)) setStart(calendarWeekStart(today, SCHEDULE_WEEK_STARTS_ON));
   }
 
   const renderEntry = (entry: Entry, when: string) => {

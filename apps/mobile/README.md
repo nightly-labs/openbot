@@ -665,6 +665,24 @@ uses the same control channel. Build the app with `EXPO_PUBLIC_OPENBOT_SCREEN_ME
 `--agents=` and `--channels=` to choose the chats and `--baseline=<earlier report>` to compare.
 It writes `.openbot-build/mobile-chat-perf/<label>.json`.
 
+### Routine schedule
+
+`scripts/mobile-routines-perf-e2e.ts` measures how fast the Schedule screen of a server loads, through
+`src/features/screen-metrics/routines-perf-probe.ts`. It has the same switch and control channel as
+the probes above. Build the app with `EXPO_PUBLIC_OPENBOT_SCREEN_METRICS=1` and
+`EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL=http://127.0.0.1:<port>`, open the agent list, then run
+`bun scripts/mobile-routines-perf-e2e.ts --control=<port> --label=<name>`.
+
+- For each added latency in `--latencies=` (default `0,150,400` ms), it opens the screen `--runs=`
+  times (default 3) with an empty cache, and one time with the cache. The latency is added before
+  each team request, so a slow network costs as much as its round trips.
+- The report has the time until the routines show, the time until all loaded weeks arrive, the
+  number of team requests, and the blocked frame time and the longest frame while the screen loads.
+
+For a host with many routines, seed it with `bun run dev:seed --scale=agents:40,channels:10,routines:3`.
+The seeded routines are inactive, so they do not start agent turns. Use `--baseline=<earlier report>`
+to compare. It writes `.openbot-build/mobile-routines-perf/<label>.json`.
+
 ## EAS
 
 The project is linked to EAS and has development, preview, and production build profiles in `eas.json`. EAS gives the
