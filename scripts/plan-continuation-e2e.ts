@@ -52,6 +52,7 @@ interface FakeTurn {
   subagent?: string;
   later?: string;
   commands?: string[];
+  approvals?: string[];
   screenshots?: string[];
   calls?: { tool: string; arguments: Record<string, string | string[] | boolean> }[];
 }
@@ -121,6 +122,12 @@ const finishBackground = (threadId, script) => {
   write({ method: "openbot/background-work", params: { threadId, running: false } });
 };
 const callNext = (turn) => {
+  const approval = turn.approvals.shift();
+  if (approval !== undefined) {
+    const id = "approval-" + turn.turnId + "-" + turn.approvals.length;
+    waiting.set(id, turn);
+    return write({ id, method: "item/commandExecution/requestApproval", params: { threadId: turn.threadId, turnId: turn.turnId, itemId: "command-" + id, command: approval, cwd: "/tmp", reason: null } });
+  }
   const call = turn.calls.shift();
   if (!call) {
     const end = () => timers.set(turn.turnId, setTimeout(() => finish(turn), turn.script.delayMs || 5));
@@ -174,7 +181,7 @@ const answer = (message) => {
       }
       const script = (scripts.get(params.threadId) || []).shift() || { steps: [] };
       log({ method: "turn", threadId: params.threadId, turnId, note, text });
-      const turn = { threadId: params.threadId, turnId, script, calls: [...(script.calls || [])] };
+      const turn = { threadId: params.threadId, turnId, script, calls: [...(script.calls || [])], approvals: [...(script.approvals || [])] };
       return callNext(turn);
     }
     case "turn/interrupt": {
@@ -200,7 +207,11 @@ process.stdin.on("data", (chunk) => {
       else if (!message.method && waiting.has(message.id)) {
         const turn = waiting.get(message.id);
         waiting.delete(message.id);
-        log({ method: "toolResult", result: message.result });
+        if (String(message.id).startsWith("approval-")) {
+          const decision = message.result && message.result.decision;
+          log({ method: "approval", decision });
+          write({ method: "item/completed", params: { threadId: turn.threadId, turnId: turn.turnId, item: { type: "commandExecution", id: "command-" + message.id, command: "touch notes.txt", cwd: "/tmp", status: decision === "accept" ? "completed" : "declined", aggregatedOutput: "", exitCode: null } } });
+        } else log({ method: "toolResult", result: message.result });
         callNext(turn);
       }
     }
@@ -1751,6 +1762,77 @@ try {
     );
     return { turns: turns.length, checks: ran.length };
   });
+
+  await check(
+    "a turn in which the user denies an approval ends the request with no automatic continuation",
+    async () => {
+      const agent = await createAgent("Denied");
+      const mark = loggedTurns().length;
+      const checks = loggedChecks().length;
+      const id = await send(
+        agent.id,
+        `Create notes.txt with the word hello. ${verdicts({ verdict: "continue", missing: "Create notes.txt another way." })} ${plan(
+          {
+            steps: [["Create notes.txt", "inProgress"]],
+            approvals: ["touch notes.txt"],
+            answer: "You denied the command, so I did not create notes.txt.",
+          },
+          { steps: [], approvals: ["touch notes.txt"], answer: "I tried another way." },
+        )}`,
+      );
+      const pending = await waitFor("the approval card", () =>
+        current.service.getRuntimeSnapshot().pendingApprovals.find((approval) => approval.agentId === agent.id),
+      );
+      await runCauseEffect(current.service.respondToApproval({ requestId: pending.requestId, decision: "decline" }));
+      assert.equal(await settled(id), "completed");
+      assert.deepEqual(
+        turnsSince(mark).map((turn) => turn.note),
+        [false],
+        "No continuation turn runs after the denial.",
+      );
+      assert.equal(loggedChecks().length - checks, 0, "No finish check runs after the denial.");
+      assert.equal(continuationLines(agent.id).length, 0, "No continuation line shows.");
+      assert.equal(
+        current.service.getRuntimeSnapshot().pendingApprovals.filter((approval) => approval.agentId === agent.id)
+          .length,
+        0,
+        "No second approval card shows.",
+      );
+      assert.ok(
+        chatMessages(agent.id).some(
+          (message) => message.text === "You denied the command, so I did not create notes.txt.",
+        ),
+        "The agent's answer about the denial shows.",
+      );
+      const nextMark = loggedTurns().length;
+      const next = await send(
+        agent.id,
+        `Build it. ${plan(
+          {
+            steps: [
+              ["Write the code", "completed"],
+              ["Run the tests", "pending"],
+            ],
+            answer: "The code is written.",
+          },
+          {
+            steps: [
+              ["Write the code", "completed"],
+              ["Run the tests", "completed"],
+            ],
+            answer: "The tests pass.",
+          },
+        )}`,
+      );
+      assert.equal(await settled(next), "completed");
+      assert.deepEqual(
+        turnsSince(nextMark).map((turn) => turn.note),
+        [false, true],
+        "The next request of the agent continues as usual.",
+      );
+      return { deniedTurns: 1, nextTurns: turnsSince(nextMark).length };
+    },
+  );
 
   await check("the finish check keeps a long list request going while each turn makes progress", async () => {
     const agent = await createAgent("Persistent");
