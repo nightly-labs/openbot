@@ -30,6 +30,8 @@ export const messages = {
   "error.skill.removeModified": "توجد تغييرات محلية في هذه المهارة. أكّد الإزالة لحذفها.",
   "error.skill.notFound": "لم يتم العثور على المهارة.",
   "error.skill.disableModified": "توجد تغييرات محلية في هذه المهارة. احفظ نسختي المزوّدين أو وفّق بينهما قبل تعطيلها.",
+  "error.skill.disableDifferentChanges":
+    "تم تغيير هذه المهارة بطريقتين مختلفتين. اطلب من الوكيل الإبقاء على نسخة واحدة فقط، ثم أوقف المهارة مرة أخرى.",
   "error.skill.disableNeedsRepair": "تحتاج هذه المهارة إلى إصلاح قبل تعطيلها.",
   "error.skill.enableNeedsRepair": "تحتاج هذه المهارة إلى إصلاح قبل تفعيلها.",
   "error.skill.providerFolderOccupied": "مجلد المزوّد لهذه المهارة مشغول. انقل ملفاته أو وفّق بينها قبل تفعيلها.",

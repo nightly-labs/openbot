@@ -31,6 +31,8 @@ export const messages = {
   "error.skill.notFound": "스킬을 찾을 수 없어요.",
   "error.skill.disableModified":
     "이 스킬에 로컬 변경 사항이 있어요. 비활성화하기 전에 두 제공자 사본을 저장하거나 조정해 주세요.",
+  "error.skill.disableDifferentChanges":
+    "이 스킬은 서로 다른 두 가지 방식으로 변경되었어요. 에이전트에게 한 버전만 남기도록 요청한 다음 스킬을 다시 꺼 주세요.",
   "error.skill.disableNeedsRepair": "이 스킬을 비활성화하려면 먼저 복구해야 해요.",
   "error.skill.enableNeedsRepair": "이 스킬을 활성화하려면 먼저 복구해야 해요.",
   "error.skill.providerFolderOccupied":
