@@ -361,6 +361,49 @@ export const syncHubCases: readonly { readonly name: string; run(): Promise<unkn
     },
   },
   {
+    name: "hub slow client: a subscribe that adds 15 MiB after a 6 MiB soft hold resets the drain mark to 21 MiB",
+    async run() {
+      const rows = largeRows();
+      const { collection } = tableCollection("items", rows);
+      const other = tableCollection("other", largeRows());
+      const { hub, connect } = createHub([collection, other.collection]);
+      const client = connect();
+      const healthy = connect();
+      client.subscribe("items");
+      healthy.subscribe("items");
+      await healthy.barrier();
+      const before = client.messages.length;
+      client.state.buffered = () => 6 * MIB;
+      rows.set("row-0", { id: "row-0", text: "renamed" });
+      hub.changed("items", ["row-0"]);
+      await healthy.barrier();
+      assert.equal(client.messages.length, before);
+      const subscribeStart = client.messages.length;
+      client.state.buffered = (sent) => (sent > subscribeStart ? 21 * MIB : 6 * MIB);
+      client.subscribe("other");
+      await client.sent((messages) =>
+        collectionChanges(messages.slice(subscribeStart)).some(
+          (change) => change.collection === "other" && change.synced,
+        ),
+      );
+      const readings = bufferReadings([20 * MIB, 0]);
+      client.state.buffered = readings.buffered;
+      await client.sent((messages) =>
+        collectionChanges(messages.slice(subscribeStart)).some((change) => change.collection === "items"),
+      );
+      assert.equal(client.state.closed, false);
+      assert.deepEqual(readings.reads.slice(0, 2), [20 * MIB, 0]);
+      const [held] = collectionChanges(client.messages.slice(subscribeStart)).filter(
+        (change) => change.collection === "items",
+      );
+      assert.deepEqual(
+        held?.upserts.map((upsert) => [upsert.key, upsert.value]),
+        [["row-0", { id: "row-0", text: "renamed" }]],
+      );
+      return { reads: readings.reads.map((level) => level / MIB) };
+    },
+  },
+  {
     name: "hub slow client: a draining client that stops draining above the hard mark is closed",
     async run() {
       const { client, before, readings } = await liveChangeWithBuffer([20 * MIB, 18 * MIB]);

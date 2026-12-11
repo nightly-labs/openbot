@@ -479,10 +479,11 @@ hand. `test:team-webrtc-wire-parity` decodes valid and invalid sync messages as 
 The `event` frame decoder accepts any JSON payload: only `decodeSyncServerMessage` refuses an
 invalid host message.
 
-`src/main/team-api/sync-hub.test.ts` drives `SyncHub` with test collections and logs. It checks
+`scripts/sync-hub-cases.ts` (run by `bun run test:sync`) drives `SyncHub` with test collections and logs. It checks
 the `limit` of a live reset, the shared `latest` read, the shared subscribe read and its end after a
 change, the upserts and deletes of `readKeys`, a large response above the hard mark, the close of a
-stalled client, and the held live pushes of a slow client.
+stalled client, a drain check after a subscribe adds data to the buffer, and the held live pushes of a slow
+client.
 
 `bun run test:sync` (`scripts/sync-e2e.ts`) starts a host and checks the subscribe diff, the push
 before each reload event, an update, a visibility change, the barrier, a reconnect with `have` and

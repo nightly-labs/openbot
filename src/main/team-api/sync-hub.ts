@@ -432,6 +432,8 @@ export class SyncHub<Viewer, Client> {
       if (state.closed) return;
       state.port.send(chunk.message, chunk.text);
     }
+    if (state.drainTimer !== null)
+      state.drainObservedBuffered = Math.max(state.drainObservedBuffered ?? 0, bufferedBytes(state.port));
   }
 
   #schedule(): void {
