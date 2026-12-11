@@ -747,7 +747,12 @@ export class RemoteServerSync {
     return { customers, next: rows.length > CRM_LIMITS.page ? (customers.at(-1)?.number ?? null) : null };
   }
 
-  online(serverId: string): void {
+  prepareOnline(serverId: string): SyncClientMessage[] {
+    const entry = this.#servers.get(serverId);
+    return entry && !entry.online ? entry.client.prepareResubscribe() : [];
+  }
+
+  online(serverId: string, initialSyncAccepted = false): void {
     const enabled = this.#options.supports(serverId, SYNC_CAPABILITY)
       ? this.#registrations.filter((registration) => this.#options.supports(serverId, registration.capability))
       : [];
@@ -760,7 +765,7 @@ export class RemoteServerSync {
     if (enabled.length === 0) return;
     const entry = this.#servers.get(serverId) ?? this.#open(serverId, enabled, names);
     entry.online = true;
-    entry.client.resubscribe();
+    if (!entry.client.resumePrepared(initialSyncAccepted)) entry.client.resubscribe();
   }
 
   offline(serverId: string): void {

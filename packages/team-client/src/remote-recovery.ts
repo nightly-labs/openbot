@@ -28,6 +28,12 @@ export const REMOTE_RETRY_LIMIT = REMOTE_RETRY_DELAYS_MS.length + 1;
 export const REMOTE_RETRY_COOLDOWN_MS = 15_000;
 export const REMOTE_RETRY_COOLDOWN_MAX_MS = 5 * 60_000;
 const REMOTE_RETRY_JITTER = 0.2;
+const REMOTE_LIVE_DROP_RETRY_MIN_MS = 50;
+const REMOTE_LIVE_DROP_RETRY_SPREAD_MS = 100;
+
+function liveDropRetryDelay(): number {
+  return REMOTE_LIVE_DROP_RETRY_MIN_MS + Math.round(Math.random() * REMOTE_LIVE_DROP_RETRY_SPREAD_MS);
+}
 
 function remoteCooldown(cooldowns: number): number {
   return Math.min(REMOTE_RETRY_COOLDOWN_MS * 2 ** cooldowns, REMOTE_RETRY_COOLDOWN_MAX_MS);
@@ -378,7 +384,7 @@ export function createRemoteConnectionRecovery(
       retryRequested = true;
       if (retryAt === null && (!running || checking)) {
         if (running) attempt = 0;
-        retryAt = Date.now();
+        retryAt = Date.now() + liveDropRetryDelay();
       }
       scheduleRetry();
     },
