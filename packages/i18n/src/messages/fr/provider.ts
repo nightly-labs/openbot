@@ -215,9 +215,9 @@ export const messages = {
     "Gemini enregistre la clé sur l’hôte pour ce compte uniquement. Google facture chaque requête à la clé, pas à un forfait Google AI. Vos autres comptes ne changent pas.",
   "provider.cursorKey.title": "Clé d’API Cursor",
   "provider.cursorKey.description":
-    "Chaque compte Cursor après le premier utilise une clé d’API. Créez une clé dans le tableau de bord Cursor, sous Integrations, puis collez-la ici. La clé est enregistrée sur cet ordinateur.",
+    "Chaque compte Cursor après le premier utilise une clé d’API. Créez une clé dans le tableau de bord Cursor, sous API Keys (cursor.com/dashboard/api), puis collez-la ici. La clé est enregistrée sur cet ordinateur.",
   "provider.cursorKey.descriptionHost":
-    "Chaque compte Cursor après le premier utilise une clé d’API. Créez une clé dans le tableau de bord Cursor, sous Integrations, puis collez-la ici. La clé est enregistrée sur l’hôte.",
+    "Chaque compte Cursor après le premier utilise une clé d’API. Créez une clé dans le tableau de bord Cursor, sous API Keys (cursor.com/dashboard/api), puis collez-la ici. La clé est enregistrée sur l’hôte.",
   "provider.cursorKey.label": "Clé d’API Cursor",
   "provider.inceptionKey.title": "Clé d’API Inception",
   "provider.inceptionKey.description":

@@ -213,9 +213,9 @@ export const messages = {
     "Gemini はこのアカウント専用としてキーをホストに保存します。Google は各リクエストを Google AI プランではなくキーに請求します。ほかのアカウントは変わりません。",
   "provider.cursorKey.title": "Cursor API キー",
   "provider.cursorKey.description":
-    "2 つ目以降の Cursor アカウントは API キーを使います。Cursor ダッシュボードの Integrations でキーを作成し、ここに貼り付けてください。キーはこのコンピューターに保存されます。",
+    "2 つ目以降の Cursor アカウントは API キーを使います。Cursor ダッシュボードの API Keys (cursor.com/dashboard/api) でキーを作成し、ここに貼り付けてください。キーはこのコンピューターに保存されます。",
   "provider.cursorKey.descriptionHost":
-    "2 つ目以降の Cursor アカウントは API キーを使います。Cursor ダッシュボードの Integrations でキーを作成し、ここに貼り付けてください。キーはホストに保存されます。",
+    "2 つ目以降の Cursor アカウントは API キーを使います。Cursor ダッシュボードの API Keys (cursor.com/dashboard/api) でキーを作成し、ここに貼り付けてください。キーはホストに保存されます。",
   "provider.cursorKey.label": "Cursor API キー",
   "provider.inceptionKey.title": "Inception API キー",
   "provider.inceptionKey.description":
