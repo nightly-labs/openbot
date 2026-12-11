@@ -552,7 +552,6 @@ export class TurnLifecycle {
   readonly #lastEventAt = new Map<string, number>();
   readonly #codexChildren = new Map<string, CodexSubagentParent>();
   readonly #codexChildTurns = new Map<string, { turnId: string; client: AgentClient }>();
-  readonly #codexChildMedia = new Map<string, string>();
   readonly #subagentTurns = new Map<string, Set<string>>();
   readonly #subagentThreads = new Map<string, string>();
   readonly #waitingThreads = new Map<string, { agentId: string; client: AgentClient; since: number }>();
@@ -3485,8 +3484,6 @@ export class TurnLifecycle {
         if (parent.turnId === turnId && !working.has(childId)) this.#codexChildren.delete(childId);
       for (const message of snapshot.messages) {
         if (this.#itemTurns.get(message.id) !== turnId || message.status !== "streaming") continue;
-        if (working.has(this.#codexChildMedia.get(message.id) ?? "")) continue;
-        this.#codexChildMedia.delete(message.id);
         message.status = normalizeCompletionStatus(
           repeatable || resumed || failedOver || runsAgainHere || compactionContinuation || continuesAfterImageLimit
             ? "interrupted"
@@ -4880,7 +4877,6 @@ export class TurnLifecycle {
     if (!parent || this.#runningTurns.has(parent.turnId)) return;
     this.#codexChildren.delete(childThreadId);
     const snapshot = this.#conversation.ensureSnapshot(parent.agentId, parent.threadId);
-    this.#endCodexChildMedia(snapshot, childThreadId, turnStatus);
     const id = `${parent.turnId}:subagents`;
     const current =
       snapshot.messages.find((candidate) => candidate.id === id)?.subagents ??
@@ -4909,27 +4905,11 @@ export class TurnLifecycle {
     if (!parent || !threadItem || !isString(threadItem.id) || !generatedMediaKind(threadItem)) return;
     const parentRunning = this.#runningTurns.has(parent.turnId);
     if (!completed && !parentRunning) return;
-    if (completed) this.#codexChildMedia.delete(threadItem.id);
-    else this.#codexChildMedia.set(threadItem.id, childThreadId);
     yield* this.#images.handleItem(parent.agentId, parent.threadId, parent.turnId, threadItem, completed);
     if (!completed || parentRunning) return;
     this.#itemTurns.delete(threadItem.id);
     yield* this.#images.waitForOperations(parent.threadId, parent.turnId);
   }).bind(this);
-
-  #endCodexChildMedia(snapshot: ConversationSnapshot, childThreadId: string, turnStatus: string | null): void {
-    let changed = false;
-    for (const [itemId, child] of this.#codexChildMedia) {
-      if (child !== childThreadId) continue;
-      this.#codexChildMedia.delete(itemId);
-      const message = snapshot.messages.find((candidate) => candidate.id === itemId);
-      if (message?.status !== "streaming") continue;
-      message.status = turnStatus === "interrupted" ? "interrupted" : "completed";
-      markIncompleteMediaGeneration(message, message.status);
-      changed = true;
-    }
-    if (changed) this.#conversation.emitConversation(snapshot);
-  }
 
   #applyCodexChildItem(childThreadId: string, item: DynamicRecord | null): void {
     const parent = this.#codexChildren.get(childThreadId);
