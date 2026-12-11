@@ -293,6 +293,12 @@ export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthO
     count(`${place}.fallback.${reason}`, now);
     return null;
   };
+  const behindClient = (place: string, copyBookmark: string | null, now: number) => {
+    if (!newerThanCopy(clientBookmarkD1(database), copyBookmark)) return false;
+    if (mode === "read") return true;
+    count(`${place}.newer`, now);
+    return false;
+  };
 
   const session = Effect.fn("TicketTruth.session")(function* ({ account, sessionId, bound, now }: TicketSessionInput) {
     const entry = yield* readSessionDirectory(sessionId);
@@ -323,7 +329,7 @@ export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthO
       repair("changed", entry.hostId, entry.userId, host.state, owner.state, now);
       return miss("ticket", "changed", now);
     }
-    if (newerThanCopy(clientBookmarkD1(database), host.bookmark)) return miss("ticket", "bookmark", now);
+    if (behindClient("ticket", host.bookmark, now)) return miss("ticket", "bookmark", now);
     count("ticket.valid", now);
     return {
       userId: entry.userId,
@@ -373,7 +379,7 @@ export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthO
       repair("changed", hostId, userId, host.state, owner.state, now);
       return miss("start", "changed", now);
     }
-    if (newerThanCopy(clientBookmarkD1(database), host.bookmark)) return miss("start", "bookmark", now);
+    if (behindClient("start", host.bookmark, now)) return miss("start", "bookmark", now);
     count("start.valid", now);
     return { sessionId: only.session_id, expiresAt: only.expires_at } satisfies TicketTruthStart;
   });

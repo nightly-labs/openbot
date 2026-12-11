@@ -335,7 +335,14 @@ The Worker uses the object answer only when each of these is true:
 4. The session cache change list is loaded, and it shows no change of the caller, of the owner
    sign-in or of the user at or after the AccountLive sync time minus 2 s. A revoke in this isolate is
    seen at once. A revoke in another isolate is seen within one change list poll (30 s).
-5. The D1 bookmark of the client is not newer than the bookmark of the HostState copy.
+5. In `read`: the D1 bookmark of the client is not newer than the bookmark of the HostState copy.
+   A D1 bookmark is for the full database, so each write to any row makes it newer. The copy
+   bookmark changes only when the host syncs. In `compare` this rule is counted (`<route>.newer`) and
+   not applied, so the sampled compare shows whether the copy is correct for these requests. On
+   2026-12-11, 91% of the compared tickets gave `missing`, most of them because of this rule.
+   Revoking writes sync the copy inline or set the stale mark (rules 2 and 3), and an added session
+   or member that the copy does not have gives an answer that is not `valid`. Remove the rule in
+   `read` only when 2 days of `compare` show `extra` 0 and no `diff.*` with `<route>.newer` counts.
 6. For a bound browser sign-in, the caller is the sign-in that owns the remote session.
 7. For a start: the role is allowed, and the copy has exactly one open session for this sign-in.
 
@@ -357,7 +364,7 @@ is `same`, `same.refused`, `same.new`, `missing`, `extra`, `extra.new` or `diff.
 means that the objects accepted a request that D1 refused. It must stay 0 before a switch to `read`.
 In `read`, 1 in `TICKET_TRUTH_SAMPLE` object answers is checked against the D1 primary in the
 background (`ticket.verify.<kind>`). Other kinds: `ticket.valid`, `start.valid`,
-`<route>.fallback.<reason>` and `<route>.slow`.
+`<route>.fallback.<reason>`, `<route>.newer` and `<route>.slow`.
 
 The counters stay in the isolate and go to `host_truth_differences` through `sendTruthCounts`, the
 same path as the host truth read counters. With `TRUTH_COUNTER_SINK` `d1`, the isolate writes one
