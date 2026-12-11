@@ -4798,10 +4798,9 @@ const CLAUDE_REQUEST_INPUT_FIELDS = ["input_tokens", "cache_read_input_tokens", 
 function mergedRequestUsage(usage: unknown, later: unknown): DynamicRecord | null {
   if (!isDynamicRecord(usage)) return null;
   if (!isDynamicRecord(later)) return usage;
-  const counts = CLAUDE_REQUEST_INPUT_FIELDS.filter((field) => isNumber(later[field])).map((field) => [
-    field,
-    later[field],
-  ]);
+  const counts = CLAUDE_REQUEST_INPUT_FIELDS.filter((field) => isNumber(later[field]) && later[field] > 0).map(
+    (field) => [field, later[field]],
+  );
   const output =
     isNumber(later.output_tokens) && !(isNumber(usage.output_tokens) && usage.output_tokens >= later.output_tokens)
       ? { output_tokens: later.output_tokens }

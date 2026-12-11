@@ -78,7 +78,8 @@ const turn = (message) => {
     for (const copy of [{ ...shown, output_tokens: 1 }, shown])
       write({ type: "assistant", message: { id, type: "message", role: "assistant", model: ${JSON.stringify(CLAUDE_MODEL)},
         content, stop_reason: null, usage: copy }, parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() });
-    frame({ type: "message_delta", delta: { stop_reason: last ? "end_turn" : "tool_use" }, usage });
+    const final = requests % 2 === 1 ? usage : { input_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, output_tokens: usage.output_tokens };
+    frame({ type: "message_delta", delta: { stop_reason: last ? "end_turn" : "tool_use" }, usage: final });
     total.inputTokens += usage.input_tokens;
     total.cacheReadInputTokens += usage.cache_read_input_tokens;
     total.cacheCreationInputTokens += usage.cache_creation_input_tokens ?? 0;
