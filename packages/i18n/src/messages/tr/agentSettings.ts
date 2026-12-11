@@ -278,4 +278,15 @@ export const messages = {
     "Sitelerdeki oturumlar eski profilde kalır. Ajanın bu sitelerde yeniden oturum açması gerekir.",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "{provider} işleminin tamamı bir korumalı alanda çalışır, bu yüzden dışarıya yazma başarısız olur. Yalnızca macOS'ta kullanılabilir.",
+  "agentSettings.backgroundTasks.title": "Arka plan görevleri",
+  "agentSettings.backgroundTasks.preferTitle": "Arka planda yürütmeyi tercih et",
+  "agentSettings.backgroundTasks.preferDescription":
+    "Bağımsız eylem isteklerini arka plan görevi olarak başlatır, böylece ana sohbet serbest kalır.",
+  "agentSettings.backgroundTasks.modelTitle": "Arka plan modeli",
+  "agentSettings.backgroundTasks.modelDescription":
+    "Arka planda yürütme kapalı olsa bile yeni başlatılan arka plan görevleri için kullanılır.",
+  "agentSettings.backgroundTasks.followMain": "Ana sohbeti izle",
+  "agentSettings.backgroundTasks.chooseModel": "Model seç",
+  "agentSettings.backgroundTasks.valuePrefer": "Arka planı tercih et",
+  "agentSettings.backgroundTasks.valuePreferWithModel": "Arka planı tercih et · {model}",
 } as const satisfies PartialTranslation<typeof source>;

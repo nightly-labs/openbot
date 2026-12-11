@@ -800,4 +800,15 @@ export const messages = {
   "mobile.agent.runtime.modelsFailed": "Die Modelle konnten nicht geladen werden.",
   "mobile.agent.record.changeFailedTitle": "Die Routine konnte nicht geändert werden",
   "mobile.agent.record.resultDestination.saveFailedTitle": "Das Ziel der Antworten konnte nicht geändert werden",
+  "mobile.agent.backgroundTasks.title": "Hintergrundaufgaben",
+  "mobile.agent.backgroundTasks.preferTitle": "Hintergrundausführung bevorzugen",
+  "mobile.agent.backgroundTasks.preferFooter":
+    "Startet eigenständige umsetzbare Anfragen als Hintergrundaufgaben, damit der Hauptchat frei bleibt.",
+  "mobile.agent.backgroundTasks.modelTitle": "Hintergrundmodell",
+  "mobile.agent.backgroundTasks.modelFooter":
+    "Wird für neu gestartete Hintergrundaufgaben verwendet, auch wenn die Hintergrundausführung aus ist.",
+  "mobile.agent.backgroundTasks.followMain": "Wie Hauptchat",
+  "mobile.agent.backgroundTasks.valuePrefer": "Hintergrund bevorzugen",
+  "mobile.agent.backgroundTasks.valuePreferWithModel": "Hintergrund bevorzugen · {model}",
+  "mobile.agent.backgroundTasks.readFailed": "Einstellungen für Hintergrundaufgaben konnten nicht geladen werden.",
 } as const satisfies PartialTranslation<typeof source>;

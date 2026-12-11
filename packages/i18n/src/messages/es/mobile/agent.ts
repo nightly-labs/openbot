@@ -788,4 +788,15 @@ export const messages = {
   "mobile.agent.runtime.modelsFailed": "No se pudieron cargar los modelos.",
   "mobile.agent.record.changeFailedTitle": "No se pudo cambiar la rutina",
   "mobile.agent.record.resultDestination.saveFailedTitle": "No se pudo cambiar adónde van las respuestas",
+  "mobile.agent.backgroundTasks.title": "Tareas en segundo plano",
+  "mobile.agent.backgroundTasks.preferTitle": "Preferir ejecución en segundo plano",
+  "mobile.agent.backgroundTasks.preferFooter":
+    "Inicia solicitudes autónomas como tareas en segundo plano para mantener libre el chat principal.",
+  "mobile.agent.backgroundTasks.modelTitle": "Modelo en segundo plano",
+  "mobile.agent.backgroundTasks.modelFooter":
+    "Se usa para tareas en segundo plano nuevas incluso si la ejecución en segundo plano está desactivada.",
+  "mobile.agent.backgroundTasks.followMain": "Seguir chat principal",
+  "mobile.agent.backgroundTasks.valuePrefer": "Preferir segundo plano",
+  "mobile.agent.backgroundTasks.valuePreferWithModel": "Preferir segundo plano · {model}",
+  "mobile.agent.backgroundTasks.readFailed": "No se pudieron cargar los ajustes de tareas en segundo plano.",
 } as const satisfies PartialTranslation<typeof source>;

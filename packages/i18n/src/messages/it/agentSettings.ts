@@ -299,4 +299,15 @@ export const messages = {
     "Gli accessi ai siti restano nel profilo precedente. L'agente deve accedere di nuovo a questi siti.",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "L’intero processo di {provider} viene eseguito in una sandbox, quindi una scrittura all’esterno non riesce. Disponibile solo su macOS.",
+  "agentSettings.backgroundTasks.title": "Attività in background",
+  "agentSettings.backgroundTasks.preferTitle": "Preferisci esecuzione in background",
+  "agentSettings.backgroundTasks.preferDescription":
+    "Avvia le richieste autonome come attività in background per tenere libera la chat principale.",
+  "agentSettings.backgroundTasks.modelTitle": "Modello di background",
+  "agentSettings.backgroundTasks.modelDescription":
+    "Usato per le nuove attività in background anche se l’esecuzione in background è disattivata.",
+  "agentSettings.backgroundTasks.followMain": "Segui la chat principale",
+  "agentSettings.backgroundTasks.chooseModel": "Scegli modello",
+  "agentSettings.backgroundTasks.valuePrefer": "Preferisci background",
+  "agentSettings.backgroundTasks.valuePreferWithModel": "Preferisci background · {model}",
 } as const satisfies PartialTranslation<typeof source>;

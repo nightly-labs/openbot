@@ -285,4 +285,15 @@ export const messages = {
     "Les connexions aux sites restent dans l’ancien profil. L’agent doit se reconnecter à ces sites.",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "Tout le processus {provider} s’exécute dans un bac à sable : une écriture à l’extérieur échoue donc. Disponible sur macOS uniquement.",
+  "agentSettings.backgroundTasks.title": "Tâches en arrière-plan",
+  "agentSettings.backgroundTasks.preferTitle": "Privilégier l’arrière-plan",
+  "agentSettings.backgroundTasks.preferDescription":
+    "Lance les demandes autonomes en arrière-plan pour garder le chat principal disponible.",
+  "agentSettings.backgroundTasks.modelTitle": "Modèle d’arrière-plan",
+  "agentSettings.backgroundTasks.modelDescription":
+    "Utilisé pour les nouvelles tâches en arrière-plan même si le mode arrière-plan est désactivé.",
+  "agentSettings.backgroundTasks.followMain": "Suivre le chat principal",
+  "agentSettings.backgroundTasks.chooseModel": "Choisir un modèle",
+  "agentSettings.backgroundTasks.valuePrefer": "Arrière-plan",
+  "agentSettings.backgroundTasks.valuePreferWithModel": "Arrière-plan · {model}",
 } as const satisfies PartialTranslation<typeof source>;

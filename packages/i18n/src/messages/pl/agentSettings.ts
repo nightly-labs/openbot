@@ -316,4 +316,15 @@ export const messages = {
     "Logowania do witryn zostają w starym profilu. Agent musi ponownie zalogować się na tych witrynach.",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "Cały proces {provider} działa w piaskownicy, więc zapis poza tymi folderami się nie powiedzie. Dostępne tylko w macOS.",
+  "agentSettings.backgroundTasks.title": "Zadania w tle",
+  "agentSettings.backgroundTasks.preferTitle": "Preferuj wykonywanie w tle",
+  "agentSettings.backgroundTasks.preferDescription":
+    "Uruchamia samodzielne polecenia jako zadania w tle, aby główny czat pozostał wolny.",
+  "agentSettings.backgroundTasks.modelTitle": "Model w tle",
+  "agentSettings.backgroundTasks.modelDescription":
+    "Używany dla nowo uruchamianych zadań w tle nawet gdy opcja wykonywania w tle jest wyłączona.",
+  "agentSettings.backgroundTasks.followMain": "Jak główny czat",
+  "agentSettings.backgroundTasks.chooseModel": "Wybierz model",
+  "agentSettings.backgroundTasks.valuePrefer": "Preferuj tło",
+  "agentSettings.backgroundTasks.valuePreferWithModel": "Preferuj tło · {model}",
 } as const satisfies PartialTranslation<typeof source>;

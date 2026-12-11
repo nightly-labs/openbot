@@ -740,4 +740,13 @@ export const messages = {
   "mobile.agent.runtime.modelsFailed": "โหลดโมเดลไม่สำเร็จ",
   "mobile.agent.record.changeFailedTitle": "เปลี่ยนงานประจำไม่ได้",
   "mobile.agent.record.resultDestination.saveFailedTitle": "เปลี่ยนที่ส่งคำตอบไม่ได้",
+  "mobile.agent.backgroundTasks.title": "งานเบื้องหลัง",
+  "mobile.agent.backgroundTasks.preferTitle": "เน้นทำงานเบื้องหลัง",
+  "mobile.agent.backgroundTasks.preferFooter": "เริ่มคำขอที่ทำจบได้ในตัวเป็นงานเบื้องหลังเพื่อให้แชตหลักว่างอยู่เสมอ",
+  "mobile.agent.backgroundTasks.modelTitle": "โมเดลเบื้องหลัง",
+  "mobile.agent.backgroundTasks.modelFooter": "ใช้กับงานเบื้องหลังที่เริ่มใหม่แม้จะปิดการเน้นทำงานเบื้องหลังไว้",
+  "mobile.agent.backgroundTasks.followMain": "ตามแชตหลัก",
+  "mobile.agent.backgroundTasks.valuePrefer": "เน้นเบื้องหลัง",
+  "mobile.agent.backgroundTasks.valuePreferWithModel": "เน้นเบื้องหลัง · {model}",
+  "mobile.agent.backgroundTasks.readFailed": "ไม่สามารถโหลดการตั้งค่างานเบื้องหลังได้",
 } as const satisfies PartialTranslation<typeof source>;

@@ -1,12 +1,13 @@
 import type { SettingLinkId } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 
-export type AgentSettingsPage = "permissions" | "folders" | "backup-models" | "advanced";
+export type AgentSettingsPage = "permissions" | "folders" | "backup-models" | "background-tasks" | "advanced";
 
 export const AGENT_SETTINGS_PAGE_TITLE: Record<AgentSettingsPage, AppTextKey> = {
   permissions: "agentSettings.permissions.title",
   folders: "agentSettings.folders.title",
   "backup-models": "agentSettings.backupModels.title",
+  "background-tasks": "agentSettings.backgroundTasks.title",
   advanced: "agentSettings.advanced.title",
 };
 

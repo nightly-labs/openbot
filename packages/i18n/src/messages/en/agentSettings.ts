@@ -279,4 +279,15 @@ export const messages = defineMessages("agentSettings", {
     "Site sign-ins stay in the old profile. The agent must sign in to these sites again.",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "The whole {provider} process runs in a sandbox, so a write outside fails. Available on macOS only.",
+  "agentSettings.backgroundTasks.title": "Background tasks",
+  "agentSettings.backgroundTasks.preferTitle": "Prefer background execution",
+  "agentSettings.backgroundTasks.preferDescription":
+    "Start self-contained actionable requests as background tasks so main chat stays free.",
+  "agentSettings.backgroundTasks.modelTitle": "Background model",
+  "agentSettings.backgroundTasks.modelDescription":
+    "Used for newly started background tasks even when prefer background execution is off.",
+  "agentSettings.backgroundTasks.followMain": "Follow main chat",
+  "agentSettings.backgroundTasks.chooseModel": "Choose model",
+  "agentSettings.backgroundTasks.valuePrefer": "Prefer background",
+  "agentSettings.backgroundTasks.valuePreferWithModel": "Prefer background · {model}",
 });

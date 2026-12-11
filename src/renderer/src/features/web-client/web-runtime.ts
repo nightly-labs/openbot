@@ -2157,6 +2157,8 @@ export function createWebWorkspaceRuntime(
       const {
         providerAccountId,
         backupModels: _backupModels,
+        preferBackgroundTasks: _preferBackgroundTasks,
+        workerModel: _workerModel,
         leaveUsageLimit: _leaveUsageLimit,
         memorySource: _memorySource,
         avatarColor,

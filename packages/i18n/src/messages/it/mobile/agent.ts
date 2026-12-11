@@ -817,4 +817,15 @@ export const messages = {
   "mobile.agent.runtime.modelsFailed": "Impossibile caricare i modelli.",
   "mobile.agent.record.changeFailedTitle": "Impossibile cambiare la routine",
   "mobile.agent.record.resultDestination.saveFailedTitle": "Impossibile cambiare dove vanno le risposte",
+  "mobile.agent.backgroundTasks.title": "Attività in background",
+  "mobile.agent.backgroundTasks.preferTitle": "Preferisci esecuzione in background",
+  "mobile.agent.backgroundTasks.preferFooter":
+    "Avvia le richieste autonome come attività in background per tenere libera la chat principale.",
+  "mobile.agent.backgroundTasks.modelTitle": "Modello di background",
+  "mobile.agent.backgroundTasks.modelFooter":
+    "Usato per le nuove attività in background anche se l’esecuzione in background è disattivata.",
+  "mobile.agent.backgroundTasks.followMain": "Segui la chat principale",
+  "mobile.agent.backgroundTasks.valuePrefer": "Preferisci background",
+  "mobile.agent.backgroundTasks.valuePreferWithModel": "Preferisci background · {model}",
+  "mobile.agent.backgroundTasks.readFailed": "Impossibile caricare le impostazioni delle attività in background.",
 } as const satisfies PartialTranslation<typeof source>;

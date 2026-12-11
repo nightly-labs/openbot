@@ -326,4 +326,15 @@ export const messages = {
     "Входы на сайты остаются в старом профиле. Агенту нужно снова войти на эти сайты.",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "Весь процесс {provider} работает в песочнице, поэтому запись за пределами рабочего пространства не удастся. Доступно только в macOS.",
+  "agentSettings.backgroundTasks.title": "Фоновые задачи",
+  "agentSettings.backgroundTasks.preferTitle": "Предпочитать фоновое выполнение",
+  "agentSettings.backgroundTasks.preferDescription":
+    "Запускает самостоятельные поручения как фоновые задачи, оставляя основной чат свободным.",
+  "agentSettings.backgroundTasks.modelTitle": "Фоновая модель",
+  "agentSettings.backgroundTasks.modelDescription":
+    "Используется для новых фоновых задач, даже если фоновое выполнение отключено.",
+  "agentSettings.backgroundTasks.followMain": "Как в основном чате",
+  "agentSettings.backgroundTasks.chooseModel": "Выбрать модель",
+  "agentSettings.backgroundTasks.valuePrefer": "Фон приоритетнее",
+  "agentSettings.backgroundTasks.valuePreferWithModel": "Фон приоритетнее · {model}",
 } as const satisfies PartialTranslation<typeof source>;

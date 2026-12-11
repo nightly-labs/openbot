@@ -764,4 +764,15 @@ export const messages = {
   "mobile.agent.runtime.modelsFailed": "모델을 불러올 수 없어요.",
   "mobile.agent.record.changeFailedTitle": "루틴을 변경할 수 없어요",
   "mobile.agent.record.resultDestination.saveFailedTitle": "답변 보낼 곳을 변경할 수 없어요",
+  "mobile.agent.backgroundTasks.title": "백그라운드 작업",
+  "mobile.agent.backgroundTasks.preferTitle": "백그라운드 실행 우선",
+  "mobile.agent.backgroundTasks.preferFooter":
+    "독립적인 실행 요청을 백그라운드 작업으로 시작해 메인 채팅을 비워 둡니다.",
+  "mobile.agent.backgroundTasks.modelTitle": "백그라운드 모델",
+  "mobile.agent.backgroundTasks.modelFooter":
+    "백그라운드 실행 우선이 꺼져 있어도 새로 시작하는 백그라운드 작업에 사용됩니다.",
+  "mobile.agent.backgroundTasks.followMain": "메인 채팅 따르기",
+  "mobile.agent.backgroundTasks.valuePrefer": "백그라운드 우선",
+  "mobile.agent.backgroundTasks.valuePreferWithModel": "백그라운드 우선 · {model}",
+  "mobile.agent.backgroundTasks.readFailed": "백그라운드 작업 설정을 불러오지 못했습니다.",
 } as const satisfies PartialTranslation<typeof source>;

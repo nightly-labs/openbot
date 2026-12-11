@@ -32,6 +32,11 @@ import {
 } from "@/features/agents/components/agent-access-fields";
 import { AgentAppearancePicker, type AgentColorValue } from "@/features/agents/components/agent-appearance-picker";
 import {
+  AgentBackgroundWorkerModelPicker,
+  AgentBackgroundWorkerPage,
+  AgentBackgroundWorkerRow,
+} from "@/features/agents/components/agent-background-worker";
+import {
   AgentBackupModelPicker,
   AgentBackupModelsPage,
   AgentBackupModelsRow,
@@ -111,6 +116,8 @@ type AgentPage =
   | "runtime"
   | "backup-models"
   | "backup-model-picker"
+  | "background-worker"
+  | "background-model"
   | "permissions"
   | "folders"
   | "folder-browser"
@@ -469,6 +476,12 @@ function AgentForm({
       {page === "backup-model-picker" ? (
         <AgentBackupModelPicker agent={agent} server={host} available={available} />
       ) : null}
+      {page === "background-worker" ? (
+        <AgentBackgroundWorkerPage agent={agent} server={host} available={available} />
+      ) : null}
+      {page === "background-model" ? (
+        <AgentBackgroundWorkerModelPicker agent={agent} server={host} available={available} />
+      ) : null}
       {page === "permissions" ? (
         <>
           <AgentAccessFields agent={agent} server={host} available={available} />
@@ -558,6 +571,7 @@ function AgentForm({
               <Typography.Paragraph>{t("mobile.agent.runtime.model")}</Typography.Paragraph>
             </SettingsRow>
             <AgentBackupModelsRow agent={agent} server={host} available={available} />
+            <AgentBackgroundWorkerRow agent={agent} server={host} available={available} />
             <AgentLiveVoiceRow agent={agent} />
           </SettingsSection>
           <SettingsSection title={t("mobile.agent.groups.knows")}>

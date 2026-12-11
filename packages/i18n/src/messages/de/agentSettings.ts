@@ -289,4 +289,15 @@ export const messages = {
     "Anmeldungen bei Websites bleiben im alten Profil. Der Agent muss sich bei diesen Websites erneut anmelden.",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "Der gesamte Prozess von {provider} läuft in einer Sandbox, daher schlagen Schreibzugriffe außerhalb fehl. Nur unter macOS verfügbar.",
+  "agentSettings.backgroundTasks.title": "Hintergrundaufgaben",
+  "agentSettings.backgroundTasks.preferTitle": "Hintergrundausführung bevorzugen",
+  "agentSettings.backgroundTasks.preferDescription":
+    "Startet eigenständige umsetzbare Anfragen als Hintergrundaufgaben, damit der Hauptchat frei bleibt.",
+  "agentSettings.backgroundTasks.modelTitle": "Hintergrundmodell",
+  "agentSettings.backgroundTasks.modelDescription":
+    "Wird für neu gestartete Hintergrundaufgaben verwendet, auch wenn die Hintergrundausführung aus ist.",
+  "agentSettings.backgroundTasks.followMain": "Wie Hauptchat",
+  "agentSettings.backgroundTasks.chooseModel": "Modell wählen",
+  "agentSettings.backgroundTasks.valuePrefer": "Hintergrund bevorzugen",
+  "agentSettings.backgroundTasks.valuePreferWithModel": "Hintergrund bevorzugen · {model}",
 } as const satisfies PartialTranslation<typeof source>;

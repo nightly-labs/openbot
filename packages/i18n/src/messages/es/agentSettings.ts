@@ -288,4 +288,15 @@ export const messages = {
     "Los inicios de sesión en sitios se quedan en el perfil anterior. El agente debe iniciar sesión de nuevo en esos sitios.",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "Todo el proceso de {provider} se ejecuta en un entorno aislado, por lo que la escritura fuera falla. Solo disponible en macOS.",
+  "agentSettings.backgroundTasks.title": "Tareas en segundo plano",
+  "agentSettings.backgroundTasks.preferTitle": "Preferir ejecución en segundo plano",
+  "agentSettings.backgroundTasks.preferDescription":
+    "Inicia solicitudes autónomas como tareas en segundo plano para mantener libre el chat principal.",
+  "agentSettings.backgroundTasks.modelTitle": "Modelo en segundo plano",
+  "agentSettings.backgroundTasks.modelDescription":
+    "Se usa para tareas en segundo plano nuevas incluso si la ejecución en segundo plano está desactivada.",
+  "agentSettings.backgroundTasks.followMain": "Seguir chat principal",
+  "agentSettings.backgroundTasks.chooseModel": "Elegir modelo",
+  "agentSettings.backgroundTasks.valuePrefer": "Preferir segundo plano",
+  "agentSettings.backgroundTasks.valuePreferWithModel": "Preferir segundo plano · {model}",
 } as const satisfies PartialTranslation<typeof source>;

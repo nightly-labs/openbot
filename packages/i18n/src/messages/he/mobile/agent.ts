@@ -786,4 +786,13 @@ export const messages = {
   "mobile.agent.runtime.modelsFailed": "לא ניתן לטעון את המודלים.",
   "mobile.agent.record.changeFailedTitle": "לא ניתן לשנות את השגרה",
   "mobile.agent.record.resultDestination.saveFailedTitle": "לא ניתן לשנות לאן התשובות נשלחות",
+  "mobile.agent.backgroundTasks.title": "משימות רקע",
+  "mobile.agent.backgroundTasks.preferTitle": "העדפת הרצה ברקע",
+  "mobile.agent.backgroundTasks.preferFooter": "מתחיל בקשות עצמאיות כמשימות רקע כדי שהצ׳אט הראשי יישאר פנוי.",
+  "mobile.agent.backgroundTasks.modelTitle": "מודל רקע",
+  "mobile.agent.backgroundTasks.modelFooter": "משמש למשימות רקע חדשות גם כשהעדפת הרצה ברקע כבויה.",
+  "mobile.agent.backgroundTasks.followMain": "כמו בצ׳אט הראשי",
+  "mobile.agent.backgroundTasks.valuePrefer": "העדפת רקע",
+  "mobile.agent.backgroundTasks.valuePreferWithModel": "העדפת רקע · {model}",
+  "mobile.agent.backgroundTasks.readFailed": "לא ניתן לטעון את הגדרות משימות הרקע.",
 } as const satisfies PartialTranslation<typeof source>;

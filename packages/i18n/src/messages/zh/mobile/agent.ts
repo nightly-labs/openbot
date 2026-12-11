@@ -755,4 +755,13 @@ export const messages = {
   "mobile.agent.runtime.modelsFailed": "无法加载模型。",
   "mobile.agent.record.changeFailedTitle": "无法更改自动化任务",
   "mobile.agent.record.resultDestination.saveFailedTitle": "无法更改回答的发送位置",
+  "mobile.agent.backgroundTasks.title": "后台任务",
+  "mobile.agent.backgroundTasks.preferTitle": "优先后台执行",
+  "mobile.agent.backgroundTasks.preferFooter": "将可独立完成的操作请求作为后台任务启动，让主对话保持畅通。",
+  "mobile.agent.backgroundTasks.modelTitle": "后台模型",
+  "mobile.agent.backgroundTasks.modelFooter": "即使关闭“优先后台执行”，新启动的后台任务也会使用此模型。",
+  "mobile.agent.backgroundTasks.followMain": "跟随主对话",
+  "mobile.agent.backgroundTasks.valuePrefer": "优先后台",
+  "mobile.agent.backgroundTasks.valuePreferWithModel": "优先后台 · {model}",
+  "mobile.agent.backgroundTasks.readFailed": "无法加载后台任务设置。",
 } as const satisfies PartialTranslation<typeof source>;

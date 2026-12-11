@@ -6,6 +6,7 @@ import {
   CHANNEL_CHATS_CAPABILITY,
   canAdministerServer,
   decodeAgentAdminSettings,
+  decodeAgentBackgroundWorkerSettings,
   decodeAgentBackupModelSettings,
   decodeAgentBuiltinMemorySettings,
   decodeAgentDefaultsOverview,
@@ -57,6 +58,10 @@ import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { AGENT_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-access-v1";
 import { AGENT_ADMIN_CAPABILITY, AGENT_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/agent-admin-v1";
+import {
+  AGENT_BACKGROUND_WORKER_CAPABILITY,
+  AGENT_BACKGROUND_WORKER_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-background-worker-v1";
 import {
   AGENT_BACKUP_MODELS_CAPABILITY,
   AGENT_BACKUP_MODELS_ROUTES,
@@ -595,6 +600,8 @@ type HostRequestActions = Pick<
   | "updateAgentHostSettings"
   | "loadAgentBackupModels"
   | "updateAgentBackupModels"
+  | "loadAgentBackgroundWorker"
+  | "updateAgentBackgroundWorker"
   | "loadAgentTaskLimit"
   | "updateAgentTaskLimit"
   | "loadAgentNewChat"
@@ -1810,6 +1817,46 @@ export function createHostRequestActions({
         AGENT_BACKUP_MODELS_ROUTES.update,
         decodeAgentBackupModelSettings,
         { agentId: input.agentId, backupModels },
+        serverId,
+      );
+    },
+    loadAgentBackgroundWorker: async (agentId, serverId) =>
+      has(serverId, AGENT_BACKGROUND_WORKER_CAPABILITY)
+        ? request(
+            "POST",
+            AGENT_BACKGROUND_WORKER_ROUTES.settings,
+            decodeAgentBackgroundWorkerSettings,
+            { agentId },
+            serverId,
+          )
+        : null,
+    updateAgentBackgroundWorker: async (input, serverId) => {
+      requireCapability(capabilities, serverId, AGENT_BACKGROUND_WORKER_CAPABILITY, "mobile.agent.host.unsupported");
+      return request(
+        "POST",
+        AGENT_BACKGROUND_WORKER_ROUTES.update,
+        decodeAgentBackgroundWorkerSettings,
+        {
+          agentId: input.agentId,
+          ...(input.preferBackgroundTasks === undefined ? {} : { preferBackgroundTasks: input.preferBackgroundTasks }),
+          ...(input.workerModel === undefined
+            ? {}
+            : {
+                workerModel:
+                  input.workerModel === null
+                    ? null
+                    : {
+                        provider: input.workerModel.provider,
+                        model: input.workerModel.model,
+                        ...(input.workerModel.providerAccountId === undefined
+                          ? {}
+                          : { providerAccountId: input.workerModel.providerAccountId }),
+                        ...(input.workerModel.reasoningEffort === undefined
+                          ? {}
+                          : { reasoningEffort: input.workerModel.reasoningEffort }),
+                      },
+              }),
+        },
         serverId,
       );
     },

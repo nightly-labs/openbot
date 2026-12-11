@@ -288,6 +288,8 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     const busyMessageMode = remoteAgentAdmin.busyMessageMode();
     const backupModels = remoteAgentAdmin.backupModels();
     const usageLimitReturn = remoteAgentAdmin.usageLimitReturn();
+    const preferBackgroundTasks = remoteAgentAdmin.preferBackgroundTasks();
+    const workerModel = remoteAgentAdmin.workerModel();
     const quickAcknowledgement = remoteAgentAdmin.quickAcknowledgement();
     const memory = remoteAgentAdmin.memory();
     const fastMode = remoteAgentAdmin.fastMode();
@@ -302,6 +304,12 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
           ...(activeServer()?.kind === "remote" && busyMessageMode ? { busyMessageMode } : {}),
           ...(activeServer()?.kind === "remote" && backupModels ? { backupModels } : {}),
           ...(activeServer()?.kind === "remote" && usageLimitReturn ? { usageLimitReturn } : {}),
+          ...(activeServer()?.kind === "remote" && preferBackgroundTasks !== undefined
+            ? { preferBackgroundTasks }
+            : {}),
+          ...(activeServer()?.kind === "remote" && workerModel !== undefined
+            ? { workerModel: workerModel ?? undefined }
+            : {}),
           ...(activeServer()?.kind === "remote" && quickAcknowledgement !== undefined ? { quickAcknowledgement } : {}),
           ...(activeServer()?.kind === "remote" && memory !== undefined ? { memory } : {}),
           ...(activeServer()?.kind === "remote" && typeof fastMode === "boolean" ? { fastMode, ultrafast } : {}),
@@ -666,6 +674,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
         mediaApproval={mediaApproval}
         agentAutoApproves={activeAgentAutoApproves()}
         remoteBackupModelsLoaded={remoteAgentAdmin.backupModels() !== undefined}
+        remoteBackgroundWorkerLoaded={remoteAgentAdmin.backgroundWorkerLoaded()}
         remotePlanCardLoaded={remoteAgentAdmin.quickAcknowledgement() !== undefined}
         remoteBuiltinMemoryLoaded={remoteAgentAdmin.memory() !== undefined}
         remoteComputerUseLoaded={remoteAgentAdmin.computerUse() !== undefined}

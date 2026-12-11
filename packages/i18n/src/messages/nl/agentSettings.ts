@@ -276,4 +276,15 @@ export const messages = {
     "Logins bij sites blijven in het oude profiel. De agent moet opnieuw inloggen op deze sites.",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "Het hele proces van {provider} draait in een sandbox, dus schrijven buiten mislukt. Alleen beschikbaar op macOS.",
+  "agentSettings.backgroundTasks.title": "Achtergrondtaken",
+  "agentSettings.backgroundTasks.preferTitle": "Achtergrond uitvoeren voorkeur",
+  "agentSettings.backgroundTasks.preferDescription":
+    "Start zelfstandige verzoeken als achtergrondtaken zodat de hoofdchat vrij blijft.",
+  "agentSettings.backgroundTasks.modelTitle": "Achtergrondmodel",
+  "agentSettings.backgroundTasks.modelDescription":
+    "Wordt gebruikt voor nieuwe achtergrondtaken, ook als achtergrond uitvoeren uitstaat.",
+  "agentSettings.backgroundTasks.followMain": "Volg hoofdchat",
+  "agentSettings.backgroundTasks.chooseModel": "Kies model",
+  "agentSettings.backgroundTasks.valuePrefer": "Achtergrond voorkeur",
+  "agentSettings.backgroundTasks.valuePreferWithModel": "Achtergrond voorkeur · {model}",
 } as const satisfies PartialTranslation<typeof source>;

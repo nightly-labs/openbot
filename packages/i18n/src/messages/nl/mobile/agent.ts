@@ -793,4 +793,15 @@ export const messages = {
   "mobile.agent.runtime.modelsFailed": "Kan de modellen niet laden.",
   "mobile.agent.record.changeFailedTitle": "Kan de routine niet wijzigen",
   "mobile.agent.record.resultDestination.saveFailedTitle": "Kan niet wijzigen waar antwoorden heen gaan",
+  "mobile.agent.backgroundTasks.title": "Achtergrondtaken",
+  "mobile.agent.backgroundTasks.preferTitle": "Achtergrond uitvoeren voorkeur",
+  "mobile.agent.backgroundTasks.preferFooter":
+    "Start zelfstandige verzoeken als achtergrondtaken zodat de hoofdchat vrij blijft.",
+  "mobile.agent.backgroundTasks.modelTitle": "Achtergrondmodel",
+  "mobile.agent.backgroundTasks.modelFooter":
+    "Wordt gebruikt voor nieuwe achtergrondtaken, ook als achtergrond uitvoeren uitstaat.",
+  "mobile.agent.backgroundTasks.followMain": "Volg hoofdchat",
+  "mobile.agent.backgroundTasks.valuePrefer": "Achtergrond voorkeur",
+  "mobile.agent.backgroundTasks.valuePreferWithModel": "Achtergrond voorkeur · {model}",
+  "mobile.agent.backgroundTasks.readFailed": "Kon instellingen voor achtergrondtaken niet laden.",
 } as const satisfies PartialTranslation<typeof source>;

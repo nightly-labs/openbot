@@ -256,4 +256,13 @@ export const messages = {
   "agentSettings.browserProfile.movedNote": "การลงชื่อเข้าใช้เว็บไซต์ยังอยู่ในโปรไฟล์เดิม เอเจนต์ต้องลงชื่อเข้าใช้เว็บไซต์เหล่านี้อีกครั้ง",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "กระบวนการ {provider} ทั้งหมดทำงานในแซนด์บ็อกซ์ การเขียนภายนอกจึงล้มเหลว ใช้ได้บน macOS เท่านั้น",
+  "agentSettings.backgroundTasks.title": "งานเบื้องหลัง",
+  "agentSettings.backgroundTasks.preferTitle": "เน้นทำงานเบื้องหลัง",
+  "agentSettings.backgroundTasks.preferDescription": "เริ่มคำขอที่ทำจบได้ในตัวเป็นงานเบื้องหลังเพื่อให้แชตหลักว่างอยู่เสมอ",
+  "agentSettings.backgroundTasks.modelTitle": "โมเดลเบื้องหลัง",
+  "agentSettings.backgroundTasks.modelDescription": "ใช้กับงานเบื้องหลังที่เริ่มใหม่แม้จะปิดการเน้นทำงานเบื้องหลังไว้",
+  "agentSettings.backgroundTasks.followMain": "ตามแชตหลัก",
+  "agentSettings.backgroundTasks.chooseModel": "เลือกโมเดล",
+  "agentSettings.backgroundTasks.valuePrefer": "เน้นเบื้องหลัง",
+  "agentSettings.backgroundTasks.valuePreferWithModel": "เน้นเบื้องหลัง · {model}",
 } as const satisfies PartialTranslation<typeof source>;

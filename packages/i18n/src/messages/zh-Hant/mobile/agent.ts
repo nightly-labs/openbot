@@ -757,4 +757,13 @@ export const messages = {
   "mobile.agent.runtime.modelsFailed": "無法載入模型。",
   "mobile.agent.record.changeFailedTitle": "無法更改自動化任務",
   "mobile.agent.record.resultDestination.saveFailedTitle": "無法更改回答的傳送位置",
+  "mobile.agent.backgroundTasks.title": "背景任務",
+  "mobile.agent.backgroundTasks.preferTitle": "優先背景執行",
+  "mobile.agent.backgroundTasks.preferFooter": "將可獨立完成的操作請求作為背景任務啟動，讓主對話保持暢通。",
+  "mobile.agent.backgroundTasks.modelTitle": "背景模型",
+  "mobile.agent.backgroundTasks.modelFooter": "即使關閉「優先背景執行」，新啟動的背景任務也會使用此模型。",
+  "mobile.agent.backgroundTasks.followMain": "跟隨主對話",
+  "mobile.agent.backgroundTasks.valuePrefer": "優先背景",
+  "mobile.agent.backgroundTasks.valuePreferWithModel": "優先背景 · {model}",
+  "mobile.agent.backgroundTasks.readFailed": "無法載入背景任務設定。",
 } as const satisfies PartialTranslation<typeof source>;
