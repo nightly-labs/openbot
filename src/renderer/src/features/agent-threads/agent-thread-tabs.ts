@@ -459,6 +459,20 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     },
   );
 
+  createEffect(
+    () =>
+      Object.entries(tabsByServer()[serverId()] ?? {})
+        .filter(([agentId, stored]) => stored.active !== null && resting(agentId, stored.active))
+        .map(([agentId]) => agentId)
+        .join("\n"),
+    (key) => {
+      if (!key) return;
+      untrack(() => {
+        for (const agentId of key.split("\n")) writeTabs(agentId, { open: keptIds(agentId), active: null });
+      });
+    },
+  );
+
   return {
     openIds,
     sideIds,
