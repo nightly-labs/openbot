@@ -10,6 +10,10 @@
     {
       "pattern": "*.openbot.site/*",
       "zone_name": "openbot.site"
+    },
+    {
+      "pattern": "openbot.site/*",
+      "zone_name": "openbot.site"
     }
   ],
   "vars": {
