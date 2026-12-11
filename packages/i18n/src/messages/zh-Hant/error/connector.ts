@@ -20,7 +20,7 @@ export const messages = {
   "error.connector.linkUnexpected": "Link 返回了意外的答覆：{detail}",
   "error.connector.linkUnreachable": "OpenBot 無法連線 Link：{detail}",
   "error.connector.linkExpired": "Link 連線已過期。請重新連線 Link。",
-  "error.connector.linkNotConnected": "Link 未連線。請在「伺服器設定 > 保險庫」的銀行卡部分連線。",
+  "error.connector.linkNotConnected": "Link 未連線。請在「伺服器設定 > 保險庫設定 > 支付卡」中連線。",
   "error.connector.linkNoCard": "該 Link 帳戶沒有銀行卡。請在 Link 中新增銀行卡。",
   "error.connector.linkFileUnreadable": "無法讀取 Link 連線檔案。",
   "error.connector.linkFileTooLarge": "Link 連線檔案過大。",
