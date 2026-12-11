@@ -266,6 +266,7 @@ export const messages = {
   "mobile.workflow.run.hideOutput": "Скрыть вывод",
   "mobile.workflow.run.answerYes": "Ответ: да",
   "mobile.workflow.run.answerNo": "Ответ: нет",
+  "mobile.workflow.run.inputShortened": "Входные данные были слишком длинными. Этот шаг получил их не полностью.",
   "mobile.workflow.run.approve": "Одобрить",
   "mobile.workflow.run.decline": "Отклонить",
   "mobile.workflow.run.retry": "Повторить шаг",

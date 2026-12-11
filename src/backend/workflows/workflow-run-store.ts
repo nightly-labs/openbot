@@ -31,6 +31,7 @@ import {
 } from "../database/database-rows";
 import type { OpenBotDatabase } from "../openbot-database";
 import { webhookReceiptCutoff } from "../webhook-route-store";
+import { isShortenedInput } from "./shortened-input";
 import { workflowTransaction } from "./workflow-transaction";
 
 export interface StoredWorkflowRun extends WorkflowRun {
@@ -619,6 +620,7 @@ export function publicStep(step: StoredWorkflowStep): WorkflowStep {
     error: step.error,
     startedAt: step.startedAt,
     endedAt: step.endedAt,
+    ...(isShortenedInput(step.input) ? { inputShortened: true } : {}),
   };
 }
 

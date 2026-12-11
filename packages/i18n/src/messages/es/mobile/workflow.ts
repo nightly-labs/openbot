@@ -242,6 +242,7 @@ export const messages = {
   "mobile.workflow.run.hideOutput": "Ocultar salida",
   "mobile.workflow.run.answerYes": "Respuesta: sí",
   "mobile.workflow.run.answerNo": "Respuesta: no",
+  "mobile.workflow.run.inputShortened": "La entrada era demasiado larga. Este paso no la recibió completa.",
   "mobile.workflow.run.approve": "Aprobar",
   "mobile.workflow.run.decline": "Rechazar",
   "mobile.workflow.run.retry": "Reintentar paso",

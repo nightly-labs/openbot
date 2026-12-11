@@ -239,6 +239,7 @@ export const messages = {
   "mobile.workflow.run.hideOutput": "הסתרת הפלט",
   "mobile.workflow.run.answerYes": "תשובה: כן",
   "mobile.workflow.run.answerNo": "תשובה: לא",
+  "mobile.workflow.run.inputShortened": "הקלט היה ארוך מדי. השלב הזה לא קיבל את כולו.",
   "mobile.workflow.run.approve": "אישור",
   "mobile.workflow.run.decline": "דחייה",
   "mobile.workflow.run.retry": "ניסיון חוזר בשלב",

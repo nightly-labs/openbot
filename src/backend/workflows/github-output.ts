@@ -15,6 +15,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { extractJsonObject, StructuredOutputError } from "../structured-output";
 import { EXTERNAL_EVENT_END, EXTERNAL_EVENT_START } from "../webhook-trigger";
 import { githubObjectKey, githubTriggerRepositories } from "./github-matching";
+import { shortenedText } from "./shortened-input";
 import {
   GITHUB_BODY_LIMIT,
   type WorkflowGitHubChange,
@@ -121,8 +122,14 @@ export function githubOutputPlan(
 
 export function githubOutputInput(inputs: readonly string[], message: string | null = null): string {
   const events = inputs.map((input) => input.trim()).filter((input) => input.startsWith(EXTERNAL_EVENT_START));
-  const text = message ?? inputText(inputs.filter((input) => !input.trim().startsWith(EXTERNAL_EVENT_START)));
-  return [text, ...events].filter(Boolean).join("\n\n").slice(0, INPUT_LIMITS.workflowStepInput);
+  const textInputs = inputs.filter((input) => !input.trim().startsWith(EXTERNAL_EVENT_START));
+  const eventText = events.join("\n\n");
+  const textRoom = Math.max(0, INPUT_LIMITS.workflowStepInput - (eventText ? eventText.length + 2 : 0));
+  const text = message === null ? inputText(textInputs, textRoom) : shortenedText(message, textRoom);
+  const joined = [text, eventText].filter(Boolean).join("\n\n");
+  if (joined.length <= INPUT_LIMITS.workflowStepInput) return joined;
+  const whole = [message ?? inputText(textInputs), eventText].filter(Boolean).join("\n\n");
+  return shortenedText(whole, INPUT_LIMITS.workflowStepInput);
 }
 
 const FRAME_END = `\n${EXTERNAL_EVENT_END}`;
