@@ -2,11 +2,12 @@ import { execFile } from "node:child_process";
 import { readFile, statfs } from "node:fs/promises";
 import { cpus, freemem, totalmem } from "node:os";
 import type { MachineMetrics } from "@openbot/contracts/ipc";
-import { Effect } from "effect";
+import { Deferred, Effect } from "effect";
 import { readCgroupRoot, readLinuxMemory } from "./server-memory";
 
 const VM_STAT_TIMEOUT_MS = 5_000;
 const CPU_FIRST_SAMPLE_MS = 1_000;
+const SHARED_READ_MS = 2_000;
 
 interface CpuSample {
   at: number;
@@ -30,13 +31,38 @@ export class MachineMetricsSampler {
   readonly #dataPath: string;
   readonly #platform: NodeJS.Platform;
   #previous: CpuSample | null = null;
+  #last: { at: number; metrics: MachineMetrics } | null = null;
+  #pending: Deferred.Deferred<MachineMetrics> | null = null;
 
   constructor(dataPath: string, platform: NodeJS.Platform = process.platform) {
     this.#dataPath = dataPath;
     this.#platform = platform;
   }
 
-  readonly read = Effect.fn("MachineMetrics.read")(function* (this: MachineMetricsSampler) {
+  read(): Effect.Effect<MachineMetrics> {
+    return Effect.suspend(() => {
+      const last = this.#last;
+      if (last && Date.now() - last.at < SHARED_READ_MS) return Effect.succeed(last.metrics);
+      if (this.#pending) return Deferred.await(this.#pending);
+      const pending = Deferred.makeUnsafe<MachineMetrics>();
+      this.#pending = pending;
+      return this.#read().pipe(
+        Effect.tap((metrics) =>
+          Effect.sync(() => {
+            this.#last = { at: Date.now(), metrics };
+          }),
+        ),
+        Effect.onExit((exit) =>
+          Effect.gen({ self: this }, function* () {
+            this.#pending = null;
+            yield* Deferred.done(pending, exit);
+          }),
+        ),
+      );
+    }).pipe(Effect.uninterruptible);
+  }
+
+  readonly #read = Effect.fn("MachineMetrics.read")(function* (this: MachineMetricsSampler) {
     const [disk, memory, cpu] = yield* Effect.all([readDisk(this.#dataPath), readMemory(this.#platform), this.#cpu()], {
       concurrency: "unbounded",
     });

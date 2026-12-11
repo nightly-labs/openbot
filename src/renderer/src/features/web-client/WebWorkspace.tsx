@@ -107,6 +107,7 @@ import { HOSTED_SITES_CAPABILITY } from "@openbot/contracts/team-protocol/hosted
 import { INSTANCE_TRANSFER_CHUNKS_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-chunks-v1";
 import { INSTANCE_TRANSFER_FULL_COPY_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-full-copy-v1";
 import { INSTANCE_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-v1";
+import { MACHINE_RESOURCES_CAPABILITY } from "@openbot/contracts/team-protocol/machine-resources-v1";
 import { MCP_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/mcp-sign-in-v1";
 import { MESSAGE_DELETE_CAPABILITY } from "@openbot/contracts/team-protocol/message-delete-v1";
 import { MESSAGE_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/message-pins-v1";
@@ -426,6 +427,7 @@ import type { ServerVaultOptions } from "../vault/ServerVaultPanel";
 import { createNearWalletStore } from "../vault/stores/near-wallet-store";
 import { createVaultStore } from "../vault/stores/vault-store";
 import { RailHelpMenu } from "../window/RailHelpMenu";
+import { createRailServerResources } from "../window/rail-server-resources";
 import {
   openFirstSettingsSection,
   PersonalSettingsLink,
@@ -1853,6 +1855,16 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   );
   const saveFile = createWebFileSaver();
   const machineCalls = webMachineCalls(hostRequest, (capability) => workspace.state.capabilities.includes(capability));
+  const serverResources = createRailServerResources({
+    target: () =>
+      workspace.state.status === "online" &&
+      workspace.state.capabilities.includes(MACHINE_RESOURCES_CAPABILITY) &&
+      canAdministerServer(workspace.state.host?.role)
+        ? (server()?.id ?? null)
+        : null,
+    title: () => workspace.state.host?.name ?? server()?.name ?? "",
+    read: machineCalls.storage.getMachineMetrics,
+  });
   const storageCalls: FilesPort = {
     agent: { listAgents: () => workspace.listShownAgents() },
     hostAdmin: machineCalls.hostAdmin,
@@ -3434,6 +3446,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               creditModels={creditModels()}
               usageRows={usageRows()}
               usagePace={{ shown: layout.usagePaceShown(), onChange: layout.setUsagePaceShown }}
+              serverResources={serverResources()}
               onAgents={showAgentsPage}
               onTasks={
                 tasksSupported()

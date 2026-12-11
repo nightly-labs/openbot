@@ -39,6 +39,7 @@ import { Dynamic, type JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, onCleanup, onSettled, Show } from "solid-js";
 import { CreditIcon } from "../credits/CreditIcon";
 import { CreditsRailChip } from "../credits/CreditsRailChip";
+import { RailServerResources, type RailServerResourcesData } from "./RailServerResources";
 
 interface RailMenuItem {
   label: string;
@@ -526,8 +527,9 @@ export const PAGE_RAIL_PINNABLE_PAGES = [
 ] as const satisfies readonly PageRailPage[];
 export type PageRailPinnablePage = (typeof PAGE_RAIL_PINNABLE_PAGES)[number];
 
-export const PAGE_RAIL_HIDEABLE_ITEMS = ["credits", "marketplace", "help"] as const;
+export const PAGE_RAIL_HIDEABLE_ITEMS = ["credits", "marketplace", "help", "serverResources"] as const;
 export type PageRailHideableItem = (typeof PAGE_RAIL_HIDEABLE_ITEMS)[number];
+export const PAGE_RAIL_HIDDEN_BY_DEFAULT: ReadonlySet<PageRailHideableItem> = new Set(["serverResources"]);
 
 export interface PageRailProps {
   hidden: boolean;
@@ -571,6 +573,7 @@ export interface PageRailProps {
   settingsNotice?: string | undefined;
   help: JSX.Element;
   server?: JSX.Element;
+  serverResources?: RailServerResourcesData | null | undefined;
   logo?: { variant: AppLogoVariant; href?: string | undefined } | undefined;
 }
 
@@ -653,6 +656,7 @@ function RailItemsMenu(props: {
   items: readonly { id: PageRailHideableItem; label: string }[];
   hidden: (item: PageRailHideableItem) => boolean;
   onHiddenChange: (item: PageRailHideableItem, hidden: boolean) => void;
+  serverResources: boolean;
 }) {
   const { t } = useText();
   const hide = (item: { id: PageRailHideableItem; label: string }) => {
@@ -683,6 +687,22 @@ function RailItemsMenu(props: {
             </Show>
           )}
         </For>
+        <Show when={props.serverResources}>
+          <Show
+            when={props.hidden("serverResources")}
+            fallback={
+              <ContextMenu.Item onSelectAfterClose={() => props.onHiddenChange("serverResources", true)}>
+                <EyeOff class="agent-context-icon size-4" aria-hidden="true" />
+                <span>{t("app.rail.serverResourcesWhenHigh")}</span>
+              </ContextMenu.Item>
+            }
+          >
+            <ContextMenu.Item onSelectAfterClose={() => props.onHiddenChange("serverResources", false)}>
+              <Eye class="agent-context-icon size-4" aria-hidden="true" />
+              <span>{t("app.rail.serverResourcesAlways")}</span>
+            </ContextMenu.Item>
+          </Show>
+        </Show>
       </ContextMenu.Content>
     </ContextMenu.Portal>
   );
@@ -831,6 +851,10 @@ export function PageRail(props: PageRailProps) {
     return list;
   });
   const shown = (item: PageRailHideableItem) => !props.hiddenItems?.includes(item);
+  const serverResourcesAlwaysChange = () => {
+    const onHiddenChange = props.onHiddenChange;
+    return onHiddenChange ? (always: boolean) => onHiddenChange("serverResources", !always) : undefined;
+  };
   const hideableItems = () => [
     ...(props.onCredits ? [{ id: "credits" as const, label: t("app.rail.credits") }] : []),
     ...(props.onMarketplace ? [{ id: "marketplace" as const, label: t("app.rail.marketplace") }] : []),
@@ -888,6 +912,15 @@ export function PageRail(props: PageRailProps) {
               endGroup = element;
             }}
           >
+            <Show when={props.serverResources}>
+              {(resources) => (
+                <RailServerResources
+                  resources={resources()}
+                  always={shown("serverResources")}
+                  onAlwaysChange={serverResourcesAlwaysChange()}
+                />
+              )}
+            </Show>
             <For each={ringLayout().shown} keyed={(ring) => accountUsageRowKey(ring.row)}>
               {(ring) => (
                 <UsageRings
@@ -962,6 +995,7 @@ export function PageRail(props: PageRailProps) {
             items={hideableItems()}
             hidden={(item) => !shown(item)}
             onHiddenChange={(item, hidden) => onHiddenChange()(item, hidden)}
+            serverResources={props.serverResources != null}
           />
         )}
       </Show>
