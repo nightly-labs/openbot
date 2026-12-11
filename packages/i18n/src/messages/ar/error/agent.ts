@@ -67,6 +67,7 @@ export const messages = {
     "نموذج الوكيل المحدد «{model}» غير متاح: لا يُدرجه {provider}. استخدم إحدى هذه القيم التي يُدرجها {provider} لهذا النموذج: {models}.",
   "error.agent.modelProviderMismatch": "النموذج المحدد لا ينتمي إلى هذا المزوّد.",
   "error.agent.modelNotListed": "النموذج «{model}» غير متاح. النماذج المتاحة: {models}.",
+  "error.agent.pendingRuntimeFailed": "لم يبدأ التبديل إلى {next}، لذلك يبقى {agent} على {current}. {reason}",
   "error.agent.providerNotListed": "لا يتوفر أي نموذج من {provider} الآن. استدعِ list_models لعرض النماذج المتاحة.",
   "error.agent.providerNotReady": "لا يمكن تشغيل {provider} الآن: {reason} يصلح المستخدم ذلك في {settings}.",
   "error.agent.providerOff": "{provider} متوقف. يشغّله المستخدم في {settings}.",

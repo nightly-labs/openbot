@@ -229,6 +229,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText, toLogValue } from "@openbot/logging";
 import { workflowMediaCreditsOf, workflowMediaProvidersOf } from "@openbot/team-client/workflow-decoding";
 import { type CauseCode, classifyFailure, isCauseCode } from "@openbot/telemetry";
+import { USER_ERROR_TEXT_LIMIT } from "@openbot/user-errors";
 import { Cause, Deferred, Effect, Exit, Fiber, Option, Result, Schedule, Schema, Scope, Semaphore } from "effect";
 import { PARTIAL_LIST_RECHECK_MS } from "./acp-flavor";
 import type { AgentFolderGrants } from "./agent/agent-folders-tool";
@@ -5474,7 +5475,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       .pipe(
         Effect.catch((failure) =>
           Effect.gen({ self: this }, function* () {
-            this.#emitError("pending_runtime_switch_failed", failure, agentId);
+            const target = this.#store.get(agentId)?.pendingRuntime;
+            this.#emitError(
+              "pending_runtime_switch_failed",
+              this.#pendingRuntimeFailure(agentId, failure),
+              agentId,
+              target ? { provider: target.provider, model: target.model } : undefined,
+            );
             if (this.#runtimeHandoverBusy(agentId)) return false;
             const agent = this.#store.get(agentId);
             const stalePin =
@@ -5493,6 +5500,30 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ),
       );
   });
+
+  #pendingRuntimeFailure(agentId: string, cause: unknown): unknown {
+    const agent = this.#store.get(agentId);
+    const pending = agent?.pendingRuntime;
+    if (!agent || !pending) return cause;
+    const params = {
+      agent: agent.name,
+      current: this.#modelChoiceLabel(agentModelChoice(agent)),
+      next: this.#modelChoiceLabel(pending),
+    };
+    const room =
+      USER_ERROR_TEXT_LIMIT - sourceText("error.agent.pendingRuntimeFailed", { ...params, reason: "" }).length;
+    const reason =
+      failureMessages(cause).find((message) => message.length > 0) ?? sourceText("error.agent.modelUnavailable");
+    const fitted = reason.length <= room ? reason : `${reason.slice(0, Math.max(0, room - 1)).trimEnd()}…`;
+    return new Error(sourceText("error.agent.pendingRuntimeFailed", { ...params, reason: fitted }));
+  }
+
+  #modelChoiceLabel(choice: AgentModelChoice): string {
+    const model = this.#agentModels(choice).find(
+      (option) => option.provider === choice.provider && option.id === choice.model,
+    );
+    return `${providerLabel(choice.provider)} ${model?.name ?? choice.model}`;
+  }
 
   readonly #followUsageLimit = Effect.fn("AgentService.followUsageLimit")(function* (
     this: AgentService,
