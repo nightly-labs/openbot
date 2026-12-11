@@ -3,14 +3,23 @@ import {
   DASHBOARD_LIMITS,
   DASHBOARD_SIZES,
   type DashboardCard,
+  type DashboardChangeDirection,
+  type DashboardNumbersBody,
   type DashboardSizeName,
+  type DashboardStatBody,
+  type DashboardStatChange,
+  type DashboardStatProgress,
   dashboardChartType,
   dashboardNearestSize,
+  dashboardProgressShare,
   dashboardSizeFits,
+  dashboardTrendPoints,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import {
   AppWindow,
+  ArrowDown,
+  ArrowUp,
   Button,
   buttonVariants,
   DropdownMenu,
@@ -20,6 +29,7 @@ import {
   LabelTooltip,
   LabelTooltipTrigger,
   LayoutDashboard,
+  Minus,
   RefreshCw,
   Trash2,
   TriangleAlert,
@@ -29,7 +39,7 @@ import { MarkdownMessageText } from "@openbot/ui/features/conversation/MarkdownM
 import { PageHeader } from "@openbot/ui/features/window/PageHeader";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
-import { createMemo, createSignal, For, flush, Show } from "solid-js";
+import { createMemo, createSignal, createUniqueId, For, flush, Match, Show, Switch } from "solid-js";
 
 export type DashboardViewProps = Readonly<{
   cards: readonly DashboardCard[];
@@ -58,6 +68,18 @@ const SIZE_LABELS = {
   fullTall: "dashboard.size.fullTall",
   fullExtraTall: "dashboard.size.fullExtraTall",
 } as const satisfies Record<DashboardSizeName, AppTextKey>;
+
+const CHANGE_LABELS = {
+  up: "dashboard.stat.up",
+  down: "dashboard.stat.down",
+  flat: "dashboard.stat.flat",
+} as const satisfies Record<DashboardChangeDirection, AppTextKey>;
+
+const TREND_WIDTH = 100;
+const TREND_HEIGHT = 40;
+const TREND_INSET = 4;
+const RING_RADIUS = 15;
+const MIN_VALUE_CHARS = 3;
 
 const GRID_ROW = 136;
 const GRID_GAP = 8;
@@ -412,6 +434,194 @@ function ChartBody(props: { card: DashboardCard; source: string; height: number 
   );
 }
 
+function valueChars(value: string): number {
+  return Math.max(MIN_VALUE_CHARS, [...value].length);
+}
+
+function ChangeIcon(props: { direction: DashboardChangeDirection }) {
+  return (
+    <Switch fallback={<Minus aria-hidden="true" />}>
+      <Match when={props.direction === "up"}>
+        <ArrowUp aria-hidden="true" />
+      </Match>
+      <Match when={props.direction === "down"}>
+        <ArrowDown aria-hidden="true" />
+      </Match>
+    </Switch>
+  );
+}
+
+function StatChange(props: { change: DashboardStatChange }) {
+  const { t } = useText();
+  return (
+    <span class="dashboard-change" data-tone={props.change.tone}>
+      <ChangeIcon direction={props.change.direction} />
+      <span class="sr-only">{`${t(CHANGE_LABELS[props.change.direction])} `}</span>
+      {props.change.text}
+    </span>
+  );
+}
+
+function StatTrend(props: { values: readonly number[] }) {
+  const { t } = useText();
+  const fill = createUniqueId();
+  const points = createMemo(() => dashboardTrendPoints(props.values, TREND_WIDTH, TREND_HEIGHT));
+  const line = () =>
+    points()
+      .map((point) => `${point.x.toFixed(2)},${point.y.toFixed(2)}`)
+      .join(" ");
+  const last = () => points().at(-1);
+  const frameHeight = TREND_HEIGHT + TREND_INSET * 2;
+  return (
+    <div class="dashboard-trend">
+      <svg
+        class="dashboard-trend-plot"
+        viewBox={`0 ${-TREND_INSET} ${TREND_WIDTH} ${frameHeight}`}
+        preserveAspectRatio="none"
+        role="img"
+        aria-label={t("dashboard.stat.trend")}
+      >
+        <defs>
+          <linearGradient id={fill} x1="0" x2="0" y1="0" y2="1">
+            <stop class="dashboard-trend-stop" offset="0" stop-opacity="0.2" />
+            <stop class="dashboard-trend-stop" offset="1" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        <polygon
+          fill={`url(#${fill})`}
+          points={`0,${TREND_HEIGHT + TREND_INSET} ${line()} ${TREND_WIDTH},${TREND_HEIGHT + TREND_INSET}`}
+        />
+        <polyline class="dashboard-trend-line" points={line()} vector-effect="non-scaling-stroke" />
+      </svg>
+      <Show when={last()}>
+        {(point) => (
+          <span
+            class="dashboard-trend-dot"
+            aria-hidden="true"
+            style={{
+              left: `${(point().x / TREND_WIDTH) * 100}%`,
+              top: `${((point().y + TREND_INSET) / frameHeight) * 100}%`,
+            }}
+          />
+        )}
+      </Show>
+    </div>
+  );
+}
+
+function progressPercent(progress: DashboardStatProgress): number {
+  return Math.round(dashboardProgressShare(progress) * 100);
+}
+
+function ProgressMeter(props: { progress: DashboardStatProgress; label: string }) {
+  return (
+    <meter
+      class="sr-only"
+      aria-label={props.label}
+      min={0}
+      max={props.progress.max}
+      value={Math.min(props.progress.value, props.progress.max)}
+    />
+  );
+}
+
+function StatBar(props: { progress: DashboardStatProgress; label: string }) {
+  return (
+    <>
+      <ProgressMeter progress={props.progress} label={props.label} />
+      <div class="dashboard-bar" aria-hidden="true">
+        <div class="dashboard-bar-fill" style={{ width: `${progressPercent(props.progress)}%` }} />
+      </div>
+    </>
+  );
+}
+
+function StatRing(props: { progress: DashboardStatProgress; label: string }) {
+  return (
+    <>
+      <ProgressMeter progress={props.progress} label={props.label} />
+      <RingShape progress={props.progress} />
+    </>
+  );
+}
+
+function RingShape(props: { progress: DashboardStatProgress }) {
+  return (
+    <svg class="dashboard-ring" viewBox="0 0 36 36" aria-hidden="true">
+      <circle class="dashboard-ring-track" cx="18" cy="18" r={RING_RADIUS} pathLength="100" />
+      <circle
+        class="dashboard-ring-fill"
+        cx="18"
+        cy="18"
+        r={RING_RADIUS}
+        pathLength="100"
+        stroke-dasharray={`${progressPercent(props.progress)} 100`}
+        transform="rotate(-90 18 18)"
+      />
+    </svg>
+  );
+}
+
+function StatBody(props: { stat: DashboardStatBody; title: string }) {
+  const ring = () => (props.stat.progress?.shape === "ring" ? props.stat.progress : undefined);
+  const bar = () => (props.stat.progress?.shape === "bar" ? props.stat.progress : undefined);
+  const form = () => {
+    if (props.stat.trend) return "trend";
+    if (ring()) return "ring";
+    if (bar()) return "bar";
+    return "plain";
+  };
+  return (
+    <div
+      class="dashboard-stat"
+      data-form={form()}
+      data-tone={props.stat.change?.tone}
+      style={{ "--dashboard-value-chars": valueChars(props.stat.value) }}
+    >
+      <div class="dashboard-stat-layout">
+        <div class="dashboard-stat-main">
+          <Show when={ring()}>{(progress) => <StatRing progress={progress()} label={props.title} />}</Show>
+          <div class="dashboard-stat-figure">
+            <div class="dashboard-stat-value">{props.stat.value}</div>
+            <Show when={props.stat.change || props.stat.caption}>
+              <div class="dashboard-stat-line">
+                <Show when={props.stat.change}>{(change) => <StatChange change={change()} />}</Show>
+                <Show when={props.stat.caption}>
+                  {(caption) => <span class="dashboard-stat-caption">{caption()}</span>}
+                </Show>
+              </div>
+            </Show>
+          </div>
+        </div>
+        <Show when={bar()}>{(progress) => <StatBar progress={progress()} label={props.title} />}</Show>
+        <Show when={props.stat.trend}>{(values) => <StatTrend values={values()} />}</Show>
+      </div>
+    </div>
+  );
+}
+
+function NumbersBody(props: { numbers: DashboardNumbersBody }) {
+  const chars = () => Math.max(...props.numbers.items.map((item) => valueChars(item.value)));
+  return (
+    <div
+      class="dashboard-numbers"
+      data-count={props.numbers.items.length}
+      style={{ "--dashboard-value-chars": chars(), "--dashboard-number-count": props.numbers.items.length }}
+    >
+      <dl class="dashboard-number-list">
+        <For each={props.numbers.items}>
+          {(item) => (
+            <div class="dashboard-number">
+              <dt class="dashboard-number-label">{item.label}</dt>
+              <dd class="dashboard-number-value">{item.value}</dd>
+            </div>
+          )}
+        </For>
+      </dl>
+    </div>
+  );
+}
+
 function CardBody(props: { card: DashboardCard; height: number; onOpenLink: (url: string) => void }) {
   const body = () => props.card.body;
   const chartSource = () => {
@@ -422,24 +632,22 @@ function CardBody(props: { card: DashboardCard; height: number; onOpenLink: (url
     const value = body();
     return value.kind === "stat" ? value : null;
   };
+  const numbers = () => {
+    const value = body();
+    return value.kind === "numbers" ? value : null;
+  };
   const text = () => {
     const value = body();
     return value.kind === "text" ? value.text : null;
   };
   const plotAttribute = () => (body().kind === "text" ? undefined : "");
   return (
-    <div class="dashboard-card-body" data-plot={plotAttribute()}>
+    <div class="dashboard-card-body" data-plot={plotAttribute()} data-kind={body().kind}>
       <Show when={chartSource()}>
         {(source) => <ChartBody card={props.card} source={source()} height={props.height} />}
       </Show>
-      <Show when={stat()}>
-        {(value) => (
-          <div class="dashboard-stat">
-            <div class="dashboard-stat-value">{value().value}</div>
-            <Show when={value().caption}>{(caption) => <div class="dashboard-stat-caption">{caption()}</div>}</Show>
-          </div>
-        )}
-      </Show>
+      <Show when={stat()}>{(value) => <StatBody stat={value()} title={props.card.title} />}</Show>
+      <Show when={numbers()}>{(value) => <NumbersBody numbers={value()} />}</Show>
       <Show when={text()}>
         {(value) => (
           <div class="dashboard-text message-markdown">

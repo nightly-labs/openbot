@@ -384,7 +384,11 @@ import {
   CUSTOM_PROVIDER_HARNESS_CODECS,
   CUSTOM_PROVIDER_HARNESS_ROUTES,
 } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
-import { DASHBOARD_CAPABILITY, DASHBOARD_ROUTES } from "@openbot/contracts/team-protocol/dashboard-v1";
+import {
+  DASHBOARD_CAPABILITY,
+  DASHBOARD_NUMBER_FORMS_CAPABILITY,
+  DASHBOARD_ROUTES,
+} from "@openbot/contracts/team-protocol/dashboard-v1";
 import { EMAIL_DRAFTS_CAPABILITY, EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_CAPABILITY,
@@ -22848,6 +22852,56 @@ try {
         !JSON.stringify([updated.body, failed.body]).includes("printf") &&
         !JSON.stringify(failed.body).includes("exit 3"),
       [summary(updated), summary(failed), updatedRun, failedRun],
+    );
+
+    const formsRead = (token: string) =>
+      call("POST", DASHBOARD_ROUTES.read, {
+        protocol: TEAM_PROTOCOL_V10,
+        capabilities: [DASHBOARD_CAPABILITY, DASHBOARD_NUMBER_FORMS_CAPABILITY],
+        token,
+        json: {},
+      });
+    const jsonOutput = (value: Json) => `printf '%s\\n' '${JSON.stringify(value)}'`;
+    const change = { text: "12%", direction: "up", tone: "good" };
+    const trend = [3, 5, 4, 8];
+    const items = [
+      { value: "42", label: "Leads" },
+      { value: "6", label: "Deals" },
+    ];
+    const statRun = await autoUpdate(jsonOutput({ number: "1,240", caption: "this week", change, trend }));
+    const statWithForms = await formsRead(bobToken);
+    const statPlain = await read(bobToken);
+    const numbersRun = await autoUpdate(jsonOutput({ numbers: items }));
+    const numbersWithForms = await formsRead(bobToken);
+    const numbersPlain = await read(bobToken);
+    const badRun = await autoUpdate(jsonOutput({ number: "1", trend: [1] }));
+    check(
+      "a refresh command gives the number forms as JSON, a client with dashboard-number-forms-v1 gets them, and an older client gets a plain number",
+      list(field(compatibility.body, "capabilities")).includes(DASHBOARD_NUMBER_FORMS_CAPABILITY) &&
+        !list(field(withoutCompatibility.body, "capabilities")).includes(DASHBOARD_NUMBER_FORMS_CAPABILITY) &&
+        statRun === "ok" &&
+        isDeepStrictEqual(field(shownCard(statWithForms), "body"), {
+          kind: "stat",
+          value: "1,240",
+          caption: "this week",
+          change,
+          trend,
+        }) &&
+        isDeepStrictEqual(field(shownCard(statPlain), "body"), {
+          kind: "stat",
+          value: "1,240",
+          caption: "↑ 12% · this week",
+        }) &&
+        numbersRun === "ok" &&
+        isDeepStrictEqual(field(shownCard(numbersWithForms), "body"), { kind: "numbers", items }) &&
+        isDeepStrictEqual(field(shownCard(numbersPlain), "body"), {
+          kind: "stat",
+          value: "42",
+          caption: "Leads · 6 Deals",
+        }) &&
+        badRun === "output" &&
+        isDeepStrictEqual(storedCard("card-ada")?.body, { kind: "numbers", items }),
+      [summary(statWithForms), summary(statPlain), summary(numbersWithForms), summary(numbersPlain), badRun],
     );
     await Effect.runPromise(dashboardRefresher.dispose());
 
