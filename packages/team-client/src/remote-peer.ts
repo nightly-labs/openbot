@@ -113,7 +113,7 @@ const peerCall = <A>(operation: () => Promise<A> | A) =>
 const peerDecode = <A>(operation: () => A) => Effect.try({ try: operation, catch: peerError });
 const deviceFileError = () => new FileTransferError({ message: sourceText("error.remote.attachmentChanged") });
 
-import { createRemoteFileReceiver } from "./file-download";
+import { createRemoteFileReceiver, type NativeDownloadDigest } from "./file-download";
 import { createRemoteFileSender, FileTransferError, fileTransferError, type RemoteFileUpload } from "./file-upload";
 import { markRemoteSync, type RemoteRequestProfile, startRemoteRequest } from "./sync-profile";
 
@@ -366,6 +366,9 @@ export interface RemoteTeamPeerActions {
   digestUploadFile?: (ref: string) => Promise<string>;
   readUploadFile?: (part: { ref: string; offset: number; length: number }) => Promise<string>;
   writeDownloadFile?: (part: { ref: string; base64: string; append: boolean }) => Promise<void>;
+  writeDownloadBytes?: (part: { ref: string; bytes: Uint8Array; append: boolean }) => Promise<void>;
+  digestDownloadFile?: (ref: string) => Promise<string>;
+  digestDownloadBytes?: (bytes: Uint8Array) => Promise<string>;
 }
 interface ActionsRef {
   current: RemoteTeamPeerActions;
@@ -598,10 +601,23 @@ export function createRemoteTeamPeer(
   const downloadTarget = (ref: string | undefined) => {
     const write = actions.current.writeDownloadFile;
     if (ref === undefined || !write) return undefined;
+    const writeBytes = actions.current.writeDownloadBytes;
     return {
       ref,
       write: (base64: string, append: boolean) =>
         peerCall(() => write({ ref, base64, append })).pipe(Effect.mapError(fileTransferError)),
+      writeBytes: writeBytes
+        ? (bytes: Uint8Array, append: boolean) =>
+            peerCall(() => writeBytes({ ref, bytes, append })).pipe(Effect.mapError(fileTransferError))
+        : undefined,
+    };
+  };
+  const nativeDownloadDigest = (): NativeDownloadDigest | null => {
+    const { digestDownloadFile, digestDownloadBytes } = actions.current;
+    if (!digestDownloadFile || !digestDownloadBytes) return null;
+    return {
+      file: (ref) => peerCall(() => digestDownloadFile(ref)).pipe(Effect.mapError(fileTransferError)),
+      bytes: (bytes) => peerCall(() => digestDownloadBytes(bytes)).pipe(Effect.mapError(fileTransferError)),
     };
   };
   const downloads = createRemoteFileReceiver(
@@ -613,6 +629,7 @@ export function createRemoteTeamPeer(
         return sendPayload(state, "files", data);
       }),
     (requestId) => pendingRequests.has(requestId),
+    nativeDownloadDigest,
   );
   const closingSessions = new Map<string, Deferred.Deferred<void>>();
   let retainedSession: Pick<PeerState, "hostId" | "sessionId" | "hostCapabilities"> | null = null;
