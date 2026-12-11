@@ -43,6 +43,20 @@ export const messages = {
   "error.import.entryDamaged": "Plik w eksporcie jest uszkodzony.",
   "error.import.foldersSkipped":
     "Pominięto {number} plików z folderów .git i node_modules. Narzędzie może je utworzyć ponownie.",
+  "error.import.fullPathsSkipped": {
+    one: "Pominięto {count} plik, ponieważ jego nazwa to pełna ścieżka komputera.",
+    few: "Pominięto {count} pliki, ponieważ ich nazwy to pełne ścieżki komputera.",
+    many: "Pominięto {count} plików, ponieważ ich nazwy to pełne ścieżki komputera.",
+    other: "Pominięto {count} pliku, ponieważ ich nazwy to pełne ścieżki komputera.",
+  },
+  "error.import.fullPathSkillsSkipped": {
+    one: "{name}: pominięto {count} umiejętność, ponieważ nazwa jej folderu to pełna ścieżka komputera.",
+    few: "{name}: pominięto {count} umiejętności, ponieważ nazwy ich folderów to pełne ścieżki komputera.",
+    many: "{name}: pominięto {count} umiejętności, ponieważ nazwy ich folderów to pełne ścieżki komputera.",
+    other: "{name}: pominięto {count} umiejętności, ponieważ nazwy ich folderów to pełne ścieżki komputera.",
+  },
+  "error.import.onlyFullPaths":
+    "Wszystkie nazwy plików w eksporcie to pełne ścieżki komputera, więc nie można nic zaimportować. Utwórz eksport ponownie za pomocą agenta eksportu OpenBot.",
   "error.import.empty": "Eksport jest pusty.",
   "error.import.remoteZipTooLarge":
     "Aby zaimportować na dołączony serwer, eksport musi być plikiem .zip poniżej 100 MB.",

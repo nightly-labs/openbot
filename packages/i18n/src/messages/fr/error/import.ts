@@ -43,6 +43,17 @@ export const messages = {
   "error.import.entryDamaged": "Le fichier est endommagé dans l’exportation.",
   "error.import.foldersSkipped":
     "{number} fichiers des dossiers .git et node_modules sont omis. Un outil peut les recréer.",
+  "error.import.fullPathsSkipped": {
+    one: "{count} fichier est ignoré, car son nom est un chemin complet de l’ordinateur.",
+    other: "{count} fichiers sont ignorés, car leurs noms sont des chemins complets de l’ordinateur.",
+  },
+  "error.import.fullPathSkillsSkipped": {
+    one: "{name} : {count} compétence est ignorée, car le nom de son dossier est un chemin complet de l’ordinateur.",
+    other:
+      "{name} : {count} compétences sont ignorées, car les noms de leurs dossiers sont des chemins complets de l’ordinateur.",
+  },
+  "error.import.onlyFullPaths":
+    "Tous les noms de fichiers de l’export sont des chemins complets de l’ordinateur, donc rien ne peut être importé. Refaites l’export avec l’agent d’export OpenBot.",
   "error.import.empty": "L’exportation est vide.",
   "error.import.remoteZipTooLarge":
     "Pour importer dans un serveur rejoint, l’exportation doit être un fichier .zip de moins de 100 Mo.",

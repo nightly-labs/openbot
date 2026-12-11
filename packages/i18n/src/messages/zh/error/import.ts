@@ -37,6 +37,16 @@ export const messages = {
   "error.import.zipInvalid": "所选文件不是有效的 .zip。如果 Grok Bot 仍在保存，请稍等后重新选择。",
   "error.import.entryDamaged": "导出中的该文件已损坏。",
   "error.import.foldersSkipped": ".git 和 node_modules 文件夹中的 {number} 个文件不会导入，工具可以重新生成它们。",
+  "error.import.fullPathsSkipped": {
+    one: "{count} 个文件不会导入，因为其名称是完整的电脑路径。",
+    other: "{count} 个文件不会导入，因为其名称是完整的电脑路径。",
+  },
+  "error.import.fullPathSkillsSkipped": {
+    one: "{name}：{count} 个技能不会导入，因为其文件夹名称是完整的电脑路径。",
+    other: "{name}：{count} 个技能不会导入，因为其文件夹名称是完整的电脑路径。",
+  },
+  "error.import.onlyFullPaths":
+    "导出中的所有文件名都是完整的电脑路径，因此无法导入任何内容。请使用 OpenBot 导出助手重新导出。",
   "error.import.empty": "该导出为空。",
   "error.import.remoteZipTooLarge": "导入到已加入的服务器时，导出文件必须是小于 100 MB 的 .zip。",
   "error.import.hostBusy": "服务器正在读取其他导出，请几分钟后重试。",

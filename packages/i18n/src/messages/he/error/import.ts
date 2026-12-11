@@ -37,6 +37,18 @@ export const messages = {
   "error.import.zipInvalid": "הקובץ שנבחר אינו .zip תקין. אם Grok Bot עדיין שומר אותו, יש להמתין ולבחור אותו שוב.",
   "error.import.entryDamaged": "הקובץ פגום בייצוא.",
   "error.import.foldersSkipped": "{number} קבצים בתיקיות .git ו-node_modules לא נכללים. כלי יכול ליצור אותם מחדש.",
+  "error.import.fullPathsSkipped": {
+    one: "קובץ אחד לא נכלל כי השם שלו הוא נתיב מלא במחשב.",
+    two: "שני קבצים לא נכללים כי השמות שלהם הם נתיבים מלאים במחשב.",
+    other: "{count} קבצים לא נכללים כי השמות שלהם הם נתיבים מלאים במחשב.",
+  },
+  "error.import.fullPathSkillsSkipped": {
+    one: "{name}: מיומנות אחת לא נכללת כי שם התיקייה שלה הוא נתיב מלא במחשב.",
+    two: "{name}: שתי מיומנויות לא נכללות כי שמות התיקיות שלהן הם נתיבים מלאים במחשב.",
+    other: "{name}: {count} מיומנויות לא נכללות כי שמות התיקיות שלהן הם נתיבים מלאים במחשב.",
+  },
+  "error.import.onlyFullPaths":
+    "כל שמות הקבצים בייצוא הם נתיבים מלאים במחשב, לכן אי אפשר לייבא דבר. צרו את הייצוא מחדש עם סוכן הייצוא של OpenBot.",
   "error.import.empty": "הייצוא ריק.",
   "error.import.remoteZipTooLarge": "כדי לייבא לשרת שהצטרפת אליו, הייצוא חייב להיות קובץ .zip קטן מ-100 MB.",
   "error.import.hostBusy": "השרת קורא ייצואים אחרים. יש לנסות שוב בעוד כמה דקות.",

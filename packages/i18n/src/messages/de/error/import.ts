@@ -44,6 +44,16 @@ export const messages = {
   "error.import.entryDamaged": "Die Datei ist im Export beschädigt.",
   "error.import.foldersSkipped":
     "{number} Dateien in .git- und node_modules-Ordnern werden ausgelassen. Ein Tool kann sie neu erstellen.",
+  "error.import.fullPathsSkipped": {
+    one: "{count} Datei wird ausgelassen, weil ihr Name ein vollständiger Computerpfad ist.",
+    other: "{count} Dateien werden ausgelassen, weil ihre Namen vollständige Computerpfade sind.",
+  },
+  "error.import.fullPathSkillsSkipped": {
+    one: "{name}: {count} Skill wird ausgelassen, weil sein Ordnername ein vollständiger Computerpfad ist.",
+    other: "{name}: {count} Skills werden ausgelassen, weil ihre Ordnernamen vollständige Computerpfade sind.",
+  },
+  "error.import.onlyFullPaths":
+    "Alle Dateinamen im Export sind vollständige Computerpfade, daher kann nichts importiert werden. Erstelle den Export erneut mit dem OpenBot-Export-Agenten.",
   "error.import.empty": "Der Export ist leer.",
   "error.import.remoteZipTooLarge":
     "Für den Import auf einen Server, dem du beigetreten bist, muss der Export eine .zip-Datei unter 100 MB sein.",
