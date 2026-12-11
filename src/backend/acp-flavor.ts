@@ -183,6 +183,7 @@ export interface AcpFlavor {
   retryUpdate?: (update: SessionUpdate) => AcpRetryUpdate | null;
   modelRetryUpdate?: (update: SessionUpdate) => boolean;
   attemptRetry?: (update: SessionUpdate) => boolean;
+  silentRetryStepId?: RegExp;
   finishedCompaction?: (update: SessionUpdate) => string | null;
   turnStallMs?: number;
   openToolStallMs?: number;

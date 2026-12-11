@@ -4092,6 +4092,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           turn.textMessageStart = turn.text.length + text.length - chunk.length;
         }
       }
+      if (this.#isSilentStepRetry(turn, messageId, text)) {
+        this.#closeRetriedAttempt(thread, turn);
+        turn.answerPaused = false;
+        text = text.replace(/^\n+/u, "");
+      }
       if (this.#flavor.resendsAnswer && text) {
         turn.messageChunks = turn.text && messageId && messageId === turn.textMessageId ? turn.messageChunks + 1 : 1;
         turn.lastChunkAt = turn.messageChunks > 2 ? turn.text.length : null;
@@ -4313,6 +4318,27 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (turn.messages.some((item) => item.id === cutItemId)) turn.retriedAttemptItemId = cutItemId;
     else this.#showRetryNote(thread, turn);
     turn.repeatedTexts.delete("commentary");
+  }
+
+  #isSilentStepRetry(turn: AcpTurn, messageId: string | null, text: string): boolean {
+    const stepId = this.#flavor.silentRetryStepId;
+    const lastId = turn.textMessageId;
+    return (
+      stepId !== undefined &&
+      messageId !== null &&
+      lastId !== null &&
+      messageId !== lastId &&
+      stepId.test(messageId) &&
+      stepId.test(lastId) &&
+      !turn.wake &&
+      !turn.unprompted &&
+      !turn.stopped &&
+      turn.attemptText &&
+      turn.unreadSteers.size === 0 &&
+      !answersSteer(turn) &&
+      text.trim() !== "" &&
+      turn.text.trim() !== ""
+    );
   }
 
   #completeWaitText(thread: AcpThread, turn: AcpTurn): void {
