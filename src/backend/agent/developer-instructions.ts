@@ -588,9 +588,11 @@ export function developerInstructionParts(
         ? [
             agent.provider === "opencode"
               ? `Your MCP servers: ${options.deferredMcpServers.join(", ")}. Their tools are only in execute, and openbot.tool_search does not find them. When a tool of one is not listed there, find it with search(...) inside execute and call the path that it returns.`
-              : options.mcpToolsByToolCall
-                ? `Your MCP servers: ${options.deferredMcpServers.join(", ")}. Some of their tools can be missing from your tool list and from <mcp_servers>. Each tool has its schema in <appDataDir>/mcp/<server>/<tool>.json. When a tool of one is missing, or a call such as call_mcp_tool says that it is not enabled, run it with openbot.tool_call: {"name":"<server>.<tool>","arguments":{...}}; never say that it is missing before you try. When the arguments have a list of objects or a key with a space, colon or parenthesis, as in many Notion calls, run the tool with openbot.tool_call and send arguments as a JSON string, not an object.`
-                : `Your MCP servers: ${options.deferredMcpServers.join(", ")}. When a tool of one is not in your tool list, find it with tool_search. When you have exec instead, read ALL_TOOLS in an exec cell, where MCP tool names start with mcp__, and call the tool on tools.`,
+              : agent.provider === "grok"
+                ? `Your MCP servers: ${options.deferredMcpServers.join(", ")}. When a tool of one of these servers is not in your tool list, find it with search_tool and run it with use_tool as <server>__<tool>; never say that a tool is missing before you search.`
+                : options.mcpToolsByToolCall
+                  ? `Your MCP servers: ${options.deferredMcpServers.join(", ")}. Some of their tools can be missing from your tool list and from <mcp_servers>. Each tool has its schema in <appDataDir>/mcp/<server>/<tool>.json. When a tool of one is missing, or a call such as call_mcp_tool says that it is not enabled, run it with openbot.tool_call: {"name":"<server>.<tool>","arguments":{...}}; never say that it is missing before you try. When the arguments have a list of objects or a key with a space, colon or parenthesis, as in many Notion calls, run the tool with openbot.tool_call and send arguments as a JSON string, not an object.`
+                  : `Your MCP servers: ${options.deferredMcpServers.join(", ")}. When a tool of one is not in your tool list, find it with tool_search. When you have exec instead, read ALL_TOOLS in an exec cell, where MCP tool names start with mcp__, and call the tool on tools.`,
           ]
         : []),
       ...(options.httpMcpServers

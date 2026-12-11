@@ -46,6 +46,8 @@ import {
   codexMcpServerKey,
   codexMcpServers,
   codexThreadMcpServers,
+  grokDeferredMcpServerNames,
+  grokMcpServerName,
   type McpEndpointSource,
   type McpServerDrop,
   type McpServerSource,
@@ -1430,15 +1432,22 @@ export class ThreadLifecycle {
           ? codexDeferredMcpServers(mcpServers).map((config) => config.name)
           : client.provider === "opencode"
             ? openCodeMcpServers(mcpServers).map((config) => config.name)
-            : // Antigravity 1.5 leaves the tools over its schema budget out (#7427). OpenBot runs the
-              mcpToolsByToolCall
-              ? mcpServers
-                  .filter((config) => mcpFallbackRunsServer(config, agent))
-                  .map(
-                    (config) =>
-                      client.sessionMcpServerName?.(config, agent.workspacePath) ?? providerMcpServerName(config.name),
-                  )
-              : [],
+            : client.provider === "grok"
+              ? grokDeferredMcpServerNames(
+                  mcpServers,
+                  (config) =>
+                    client.sessionMcpServerName?.(config, agent.workspacePath) ??
+                    grokMcpServerName(providerMcpServerName(config.name)),
+                )
+              : mcpToolsByToolCall
+                ? mcpServers
+                    .filter((config) => mcpFallbackRunsServer(config, agent))
+                    .map(
+                      (config) =>
+                        client.sessionMcpServerName?.(config, agent.workspacePath) ??
+                        providerMcpServerName(config.name),
+                    )
+                : [],
       mcpToolsByToolCall,
       catalogAsMcpTools: client.catalogAsMcpTools?.(agent.model) === true,
       openCodeExecute: client.openCodeExecute?.(agent.model) === true,
