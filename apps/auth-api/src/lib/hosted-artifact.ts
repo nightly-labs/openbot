@@ -5,7 +5,7 @@ import type { HostedSitePage } from "../server/hosted-site-records";
 
 export type HostedArtifact = HostedSitePage;
 
-export const ARTIFACT_STATUS = { active: 200, gone: 410, missing: 404 } as const satisfies Record<
+const ARTIFACT_STATUS = { active: 200, gone: 410, missing: 404 } as const satisfies Record<
   HostedArtifact["state"],
   number
 >;

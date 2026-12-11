@@ -23,7 +23,7 @@ import {
 import { StoredStateFailure } from "../stored-state-effects";
 import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "./routine-tools";
 
-export interface DashboardPagePublishError {
+interface DashboardPagePublishError {
   readonly cause: unknown;
 }
 

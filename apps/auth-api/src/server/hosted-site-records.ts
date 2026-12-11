@@ -212,7 +212,7 @@ export function mapSite(
   };
 }
 
-export const HOSTED_SITE_DOMAIN = "openbot.site";
+const HOSTED_SITE_DOMAIN = "openbot.site";
 
 const HOSTED_SITE_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u;
 
@@ -250,7 +250,7 @@ export function hostedSitePage(
   };
 }
 
-export function siteUrl(hostname: string, localSiteOrigin?: string): string {
+function siteUrl(hostname: string, localSiteOrigin?: string): string {
   if (!localSiteOrigin) return `https://${hostname}`;
   const origin = new URL(localSiteOrigin);
   const label = hostname.slice(0, -`.${HOSTED_SITE_DOMAIN}`.length);
