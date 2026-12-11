@@ -2,7 +2,6 @@ import { randomBytes, verify } from "node:crypto";
 import type { RemoteDesktopCapabilities, ServerCompatibility } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { TEAM_CLIENT_KIND_HEADER } from "@openbot/contracts/team-protocol/client-kind-v1";
-import { ConditionalReadCache } from "@openbot/contracts/team-protocol/conditional-read-v1";
 import {
   decodeTeamProtocolSupportExpanded,
   isAgentCreateRoute,
@@ -25,10 +24,10 @@ import {
   TEAM_PROTOCOL_VERSION_HEADER,
   teamProtocolUpdateDirection,
 } from "@openbot/contracts/team-protocol/v1";
-import type { TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import type { TeamProtocolSupportV9 } from "@openbot/contracts/team-protocol/v9";
 import { hasTeamProtocolV10Lists, TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import { sourceText } from "@openbot/i18n/source";
+import { type ConditionalReadCache, conditionalReadCacheFor } from "@openbot/team-client/conditional-read";
 import { Deferred, Effect, Option, Result } from "effect";
 import { decodeRemoteDesktopCapabilities } from "./remote-device-decoding";
 import type { ResponseDecoder } from "./remote-host-decoding";
@@ -120,7 +119,7 @@ export class RemoteServerClient {
   readonly #connections: RemoteConnectionSink;
   readonly #transport: RemoteHostRequestTransport | null;
   readonly #compatibilityRequests = new Map<string, Deferred.Deferred<ServerCompatibility, RemoteWorkflowError>>();
-  readonly #conditionalReads = new Map<string, ConditionalReadCache<TeamProtocolV2Json>>();
+  readonly #conditionalReads = new Map<string, ConditionalReadCache>();
 
   constructor(options: RemoteServerClientOptions) {
     this.#appVersion = options.appVersion;
@@ -153,7 +152,7 @@ export class RemoteServerClient {
         token: this.#servers.token(server),
         agentCreateModel: this.supportsAgentCreateModel(path, init, compatibility.capabilities),
         ...this.requestProtocol(compatibility),
-        conditionalReads: this.#conditionalCache(server.id),
+        conditionalReads: conditionalReadCacheFor(this.#conditionalReads, server.id),
       }).pipe(
         Effect.mapError(
           (failure) =>
@@ -550,14 +549,6 @@ export class RemoteServerClient {
   clear(): void {
     this.#compatibilityRequests.clear();
     this.#conditionalReads.clear();
-  }
-
-  #conditionalCache(serverId: string): ConditionalReadCache<TeamProtocolV2Json> {
-    const known = this.#conditionalReads.get(serverId);
-    if (known) return known;
-    const cache = new ConditionalReadCache<TeamProtocolV2Json>();
-    this.#conditionalReads.set(serverId, cache);
-    return cache;
   }
 
   readonly #negotiateWebRtcCompatibilityEffect = Effect.fn("RemoteClient.negotiateWebRtcCompatibility")(function* (

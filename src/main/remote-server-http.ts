@@ -3,12 +3,8 @@ import { addAttachmentDimensions } from "@openbot/contracts/team-protocol/attach
 import { TEAM_CLIENT_KIND_HEADER } from "@openbot/contracts/team-protocol/client-kind-v1";
 import {
   CONDITIONAL_READ_NOT_MODIFIED,
-  type ConditionalReadCache,
-  conditionalReadBody,
   conditionalReadEntityTag,
-  conditionalReadKey,
   conditionalReadRevisionFromEntityTag,
-  isConditionalReadRoute,
 } from "@openbot/contracts/team-protocol/conditional-read-v1";
 import { type TeamCurrentCapability, teamCapabilityHeaders } from "@openbot/contracts/team-protocol/current";
 import { teamHttpCodec } from "@openbot/contracts/team-protocol/http-codecs";
@@ -22,6 +18,11 @@ import { TEAM_APP_VERSION_HEADER, TEAM_PROTOCOL_VERSION_HEADER } from "@openbot/
 import { decodeTeamProtocolV1CurrentHttpResponse } from "@openbot/contracts/team-protocol/v1-adapter";
 import { decodeTeamProtocolV2Json, type TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import { sourceText } from "@openbot/i18n/source";
+import {
+  type ConditionalReadCache,
+  conditionalReadBody,
+  startConditionalRead,
+} from "@openbot/team-client/conditional-read";
 import { startRemoteRequest } from "@openbot/team-client/sync-profile";
 import { Effect, Result, Schema } from "effect";
 import type { ResponseDecoder } from "./remote-host-decoding";
@@ -40,7 +41,7 @@ export interface RemoteJsonRequestOptions {
   preserveSemanticTags?: boolean | undefined;
   agentCreateModel?: boolean | undefined;
   timeoutMs?: number | undefined;
-  conditionalReads?: ConditionalReadCache<TeamProtocolV2Json> | undefined;
+  conditionalReads?: ConditionalReadCache | undefined;
 }
 
 export const requestJson = Effect.fn("RemoteHttp.requestJson")(function* <T>(
@@ -75,11 +76,8 @@ export const requestJson = Effect.fn("RemoteHttp.requestJson")(function* <T>(
               : { preserveSemanticTags: options.preserveSemanticTags }),
             ...(options.agentCreateModel === undefined ? {} : { agentCreateModel: options.agentCreateModel }),
           });
-  const conditional =
-    options.conditionalReads && isConditionalReadRoute(method, path)
-      ? { cache: options.conditionalReads, key: conditionalReadKey(method, path, body ?? "") }
-      : null;
-  const held = conditional?.cache.held(conditional.key);
+  const conditional = startConditionalRead(options.conditionalReads, method, path, body ?? "");
+  const held = conditional?.held;
   const profile = yield* Effect.acquireRelease(
     Effect.sync(() => startRemoteRequest(method, path, body ?? "", "http")),
     (profile, exit) => Effect.sync(() => profile?.end(exit)),

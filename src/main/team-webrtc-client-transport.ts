@@ -5,14 +5,6 @@ import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-
 import { SIGNAL_GO_AWAY_WITHIN_MS_LIMIT } from "@openbot/contracts/signal-protocol/messages";
 import { addAttachmentDimensions } from "@openbot/contracts/team-protocol/attachment-dimensions-v1";
 import {
-  CONDITIONAL_READ_NOT_MODIFIED,
-  ConditionalReadCache,
-  conditionalReadBody,
-  conditionalReadKey,
-  isConditionalReadRevision,
-  isConditionalReadRoute,
-} from "@openbot/contracts/team-protocol/conditional-read-v1";
-import {
   decodeTeamProtocolSupportExpanded,
   teamCapabilitiesForProtocol,
   teamCapabilityLists,
@@ -50,6 +42,12 @@ import { decodeTeamProtocolV10WebRtcHttpResponse } from "@openbot/contracts/team
 import { FILE_REQUEST_ID_CAPABILITY } from "@openbot/contracts/team-protocol/webrtc-framing";
 import { WORKFLOW_SPOT_CONTROL, type WorkflowSpotControl } from "@openbot/contracts/team-protocol/workflow-presence-v1";
 import { sourceText } from "@openbot/i18n/source";
+import {
+  type ConditionalReadCache,
+  conditionalReadCacheFor,
+  conditionalWire,
+  startConditionalRead,
+} from "@openbot/team-client/conditional-read";
 import { remoteWorkspaceReadTimeout, startRemoteRequestDeadline } from "@openbot/team-client/remote-recovery";
 import { type RemoteRequestProfile, startRemoteRequest } from "@openbot/team-client/sync-profile";
 import { Context, Deferred, Effect, Exit, Fiber, Layer, Result, Schema } from "effect";
@@ -255,7 +253,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
   readonly #operations = new Set<Deferred.Deferred<void>>();
   #stopping: Deferred.Deferred<void, RemoteWorkflowError> | null = null;
   readonly #hostSupport = new Map<string, { protocol: number; queueWelcome?: boolean }>();
-  readonly #conditionalReads = new Map<string, ConditionalReadCache<TeamProtocolV2Json>>();
+  readonly #conditionalReads = new Map<string, ConditionalReadCache>();
   readonly #active = new Map<string, ActiveHost>();
   readonly #retainedSessions = new Map<string, RetainedSession>();
   readonly #connectRetries = new Map<string, { failure: RemoteWorkflowError; failures: number; retryAt: number }>();
@@ -633,13 +631,12 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
                     ...(init.agentCreateModel === undefined ? {} : { agentCreateModel: init.agentCreateModel }),
                   }),
             );
-        const conditional = isConditionalReadRoute(method, path)
-          ? {
-              key: conditionalReadKey(method, path, JSON.stringify(payloadBody)),
-              cache: this.#conditionalCache(hostId),
-            }
-          : null;
-        const held = conditional?.cache.held(conditional.key);
+        const conditional = startConditionalRead(
+          conditionalReadCacheFor(this.#conditionalReads, hostId),
+          method,
+          path,
+          JSON.stringify(payloadBody),
+        );
         const frame = yield* remoteDecode(() =>
           encodeTeamProtocolV2Frame({
             version: 2,
@@ -650,7 +647,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
               method,
               path,
               body: payloadBody,
-              ...(held === undefined ? {} : { ifRevision: held.revision }),
+              ...(conditional?.held === undefined ? {} : { ifRevision: conditional.held.revision }),
               ...teamCapabilityLists(
                 capabilityProtocol,
                 teamCapabilitiesForProtocol(capabilityProtocol).filter(
@@ -690,21 +687,11 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
             cause: new TeamWebRtcRequestError(502, "protocol_error", "The host returned an invalid response."),
           });
         }
-        const unchanged =
-          envelope.status === CONDITIONAL_READ_NOT_MODIFIED && held !== undefined
-            ? conditionalReadBody(held)
-            : undefined;
-        if (envelope.status === CONDITIONAL_READ_NOT_MODIFIED && unchanged === undefined) {
+        const wire = conditionalWire(conditional, envelope.status, envelope.body ?? null, envelope.revision);
+        if (!wire) {
           return yield* new RemoteWorkflowError({
             cause: new TeamWebRtcRequestError(502, "protocol_error", "The host returned an invalid response."),
           });
-        }
-        const wire =
-          unchanged === undefined ? { status: envelope.status, body: envelope.body } : { status: 200, body: unchanged };
-        if (conditional && wire.status === 200 && unchanged === undefined) {
-          if (isConditionalReadRevision(envelope.revision))
-            conditional.cache.store(conditional.key, envelope.revision, envelope.body ?? null);
-          else conditional.cache.forget(conditional.key);
         }
         const fileRecord = isDynamicRecord(envelope.file) ? envelope.file : null;
         const transferId = fileRecord && isString(fileRecord.transferId) ? fileRecord.transferId : null;
@@ -786,14 +773,6 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
       }).pipe(Effect.onExit((exit) => Effect.sync(() => profile?.end(exit)))),
     );
   }).bind(this);
-
-  #conditionalCache(hostId: string): ConditionalReadCache<TeamProtocolV2Json> {
-    const known = this.#conditionalReads.get(hostId);
-    if (known) return known;
-    const cache = new ConditionalReadCache<TeamProtocolV2Json>();
-    this.#conditionalReads.set(hostId, cache);
-    return cache;
-  }
 
   readonly #learnHostProtocol = Effect.fn("TeamWebRtcClient.learnHostProtocol")(function* (
     this: TeamWebRtcClientTransport,

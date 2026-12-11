@@ -11,7 +11,6 @@ import { PROVIDER_MODEL_SOURCE_ROUTES } from "./provider-model-source-v1";
 export const CONDITIONAL_READ_CAPABILITY = "conditional-read-v1";
 export const SYNC_ONLY_RELOAD_CAPABILITY = "sync-only-reload-v1";
 
-export const CONDITIONAL_READ_CACHE_ENTRIES = 128;
 export const CONDITIONAL_READ_NOT_MODIFIED = 304;
 
 const REVISION = /^[A-Za-z0-9_-]{16}$/;
@@ -46,51 +45,4 @@ export function conditionalReadRevisionFromEntityTag(header: string | null | und
   const value = header?.trim().replace(/^W\//, "");
   const revision = value?.startsWith('"') && value.endsWith('"') ? value.slice(1, -1) : null;
   return isConditionalReadRevision(revision) ? revision : null;
-}
-
-export interface ConditionalReadEntry<Body> {
-  readonly revision: string;
-  readonly body: Body;
-}
-
-export function conditionalReadBody<Body>(entry: ConditionalReadEntry<Body>): Body {
-  return structuredClone(entry.body);
-}
-
-export class ConditionalReadCache<Body> {
-  readonly #entries = new Map<string, ConditionalReadEntry<Body>>();
-
-  held(key: string): ConditionalReadEntry<Body> | undefined {
-    const entry = this.#entries.get(key);
-    if (!entry) return undefined;
-    this.#entries.delete(key);
-    this.#entries.set(key, entry);
-    return entry;
-  }
-
-  store(key: string, revision: string, body: Body): void {
-    this.#entries.delete(key);
-    this.#entries.set(key, { revision, body: structuredClone(body) });
-    while (this.#entries.size > CONDITIONAL_READ_CACHE_ENTRIES) {
-      const oldest = this.#entries.keys().next().value;
-      if (oldest === undefined) return;
-      this.#entries.delete(oldest);
-    }
-  }
-
-  forget(key: string): void {
-    this.#entries.delete(key);
-  }
-
-  clear(): void {
-    this.#entries.clear();
-  }
-
-  get size(): number {
-    return this.#entries.size;
-  }
-}
-
-export function conditionalReadKey(method: string, path: string, body: string): string {
-  return `${method.toUpperCase()} ${path} ${body}`;
 }
