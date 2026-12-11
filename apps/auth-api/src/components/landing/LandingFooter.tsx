@@ -1,4 +1,3 @@
-import { AppLogo } from "@openbot/brand";
 import { SocialNetworkMark } from "@openbot/ui/features/social-follow/social-marks";
 import { SOCIAL_NETWORKS, type SocialNetworkId } from "@openbot/ui/features/social-follow/social-networks";
 import type { JSX } from "@solidjs/web";
@@ -6,6 +5,8 @@ import { Link } from "@tanstack/solid-router";
 import { For, Show } from "solid-js";
 import { EXTERNAL_LINK_REL, FOOTER_COLUMNS, type FooterLink, OPENBOT_LINKS } from "../../lib/landing-links";
 import { localizedPath } from "../../lib/site-paths";
+import feltLogo from "../brand/media/felt-logo.webp";
+import { SiteWordmark } from "../brand/SiteWordmark";
 import { createLandingReveal } from "./createLandingReveal";
 import { LandingIcon } from "./LandingIcon";
 import { useSiteChrome, useSitePath } from "./SiteText";
@@ -68,8 +69,8 @@ export function LandingFooter() {
               to={localizedPath("/", chrome().locale)}
               aria-label={chrome().text.home}
             >
-              <AppLogo variant="production" class="landing-footer-logo" />
-              <span>OpenBot</span>
+              <img class="landing-footer-logo" src={feltLogo} alt="" width="38" height="38" decoding="async" />
+              <SiteWordmark class="landing-footer-wordmark" />
             </Link>
 
             <p class="landing-footer-description">{text().description}</p>
