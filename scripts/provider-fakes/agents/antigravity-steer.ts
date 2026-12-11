@@ -6,6 +6,7 @@ const MODELS = { availableModels: [{ modelId: "gemini-fake", name: "Gemini Fake"
 const open = new Map<string, AcpRequest>();
 const waiting = new Set<string>();
 const explaining = new Set<string>();
+const coding = new Map<string, boolean>();
 const sessionCwds = new Map<string, string>();
 const STARTED_AT = new Date().toISOString();
 let sessions = 0;
@@ -37,6 +38,24 @@ function afterRelease(release: string | undefined): Promise<void> {
       released();
     }
   });
+}
+
+function sayStep(peer: AcpPeer, sessionId: string, text: string, messageId: string | undefined): void {
+  peer.update(sessionId, {
+    sessionUpdate: "agent_message_chunk",
+    content: { type: "text", text },
+    ...(messageId ? { messageId } : {}),
+  });
+}
+
+function finishCodeAfterSteer(peer: AcpPeer, request: AcpRequest, sessionId: string, ids: boolean): void {
+  setTimeout(() => {
+    sayStep(peer, sessionId, "    return 1\n", ids ? "step-1" : undefined);
+    sayStep(peer, sessionId, "```\n\nThat is the code.", ids ? "step-1" : undefined);
+    peer.update(sessionId, { sessionUpdate: "usage_update", used: 100, size: 1000 });
+    sayStep(peer, sessionId, `\n\nsteered: ${promptText(request)}`, ids ? "step-3" : undefined);
+    answer(peer, request);
+  }, 200);
 }
 
 function answer(peer: AcpPeer, request: AcpRequest): void {
@@ -86,6 +105,12 @@ serveFakeAcpAgent(
       if (previous) {
         open.delete(sessionId);
         answer(peer, previous);
+        const codeIds = coding.get(sessionId);
+        if (codeIds !== undefined) {
+          coding.delete(sessionId);
+          finishCodeAfterSteer(peer, request, sessionId, codeIds);
+          return;
+        }
         peer.update(sessionId, { sessionUpdate: "user_message_chunk", content: { type: "text", text } });
         if (explaining.delete(sessionId)) {
           void afterRelease(process.env.FAKE_AFTER_STEER_RELEASE).then(() => {
@@ -117,6 +142,12 @@ serveFakeAcpAgent(
         peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "tool-1", status: "completed" });
         peer.say(sessionId, `steered: ${text}`);
         answer(peer, request);
+        return;
+      }
+      if (text === "code" || text === "code with ids") {
+        open.set(sessionId, request);
+        coding.set(sessionId, text === "code with ids");
+        sayStep(peer, sessionId, "Here is the code:\n\n```python\ndef a():\n", text === "code" ? undefined : "step-1");
         return;
       }
       if (text === "explain") {
