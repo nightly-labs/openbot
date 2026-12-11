@@ -332,14 +332,11 @@
       no-repeat;
   }
 
-  .app-window > .app-frame-edge .conversation-panel.side-panel-overlay.browser-panel-active > .side-panel-header {
+  .app-window > .app-frame-edge .conversation-panel.side-panel-overlay > .side-panel-header {
     clip-path: inset(-100vh var(--side-panel-slide) -100vh -100vw);
   }
 
-  .app-window
-    > .app-frame-edge
-    .conversation-panel.side-panel-overlay.browser-panel-active
-    > .side-panel-header:dir(rtl) {
+  .app-window > .app-frame-edge .conversation-panel.side-panel-overlay > .side-panel-header:dir(rtl) {
     clip-path: inset(-100vh -100vw -100vh var(--side-panel-slide));
   }
 
@@ -500,14 +497,14 @@
 
   .app-window
     > .app-frame-edge
-    .conversation-panel.side-panel-overlay.browser-panel-active
+    .conversation-panel.side-panel-overlay
     > :is(.browser-panel, .settings-panel, .side-splits) {
     clip-path: inset(-100vh var(--side-panel-slide) 0 -100vw round 0 0 var(--side-panel-corner, 0px) 0);
   }
 
   .app-window
     > .app-frame-edge
-    .conversation-panel.side-panel-overlay.browser-panel-active
+    .conversation-panel.side-panel-overlay
     > :is(.browser-panel, .settings-panel, .side-splits):dir(rtl) {
     clip-path: inset(-100vh -100vw 0 var(--side-panel-slide) round 0 0 0 var(--side-panel-corner, 0px));
   }
