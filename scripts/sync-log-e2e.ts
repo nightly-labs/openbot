@@ -1370,6 +1370,16 @@ try {
     return { revision, messages: seen.length };
   });
 
+  await step(
+    "meta: a wait change in another channel sends nothing while this channel meta stays the same",
+    async () => {
+      await saveChannel(ownerToken, "channel-other", [spareAgent.id]);
+      await noLogChanges(metaSocket, channelLog);
+      await noLogChanges(legacySocket, channelLog);
+      return { channel: "channel-other" };
+    },
+  );
+
   await step("meta: two members with the same role keep their own readState after a shared row change", async () => {
     writeAgentMessages(visibleAgent.id, [message("u9", "user", 40, "Shared change.", "turn-9")]);
     const readThrough = async (who: string, socket: LogSocket): Promise<string | null> => {

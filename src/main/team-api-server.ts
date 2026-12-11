@@ -3648,8 +3648,10 @@ export class TeamApiServer {
     if (!change) return;
     this.#sync.changedLog(change.log);
     this.#sync.changed(change.meta);
-    if (event.type === "channels-changed" && this.#channelWaitsChanged(event.channelId))
+    if (event.type === "channels-changed" && this.#channelWaitsChanged(event.channelId)) {
       this.#sync.changed(CHANNEL_PAGE_META_SYNC_COLLECTION.name);
+      this.#sync.changedLog(CHANNEL_MESSAGES_SYNC_LOG.name);
+    }
   }
 
   #channelWaitsChanged(channelId: string): boolean {
