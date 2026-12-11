@@ -311,6 +311,7 @@ import {
   claimErrorToast,
   createTurnErrorBanners,
   isRetryNotice,
+  mcpFailureFixableInMarketplace,
   readableAgentError,
   remoteAgentError,
 } from "../agents/agent-error-text";
@@ -2542,7 +2543,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       if (!claimErrorToast(description)) return;
       if (event.code === "mcp_server_not_started") {
         showMcpStartFailureToast(server()?.id ?? "", description, {
-          ...(serverCanManageMcp(server())
+          ...(serverCanManageMcp(server()) && mcpFailureFixableInMarketplace(event.message)
             ? { action: { label: t("agent.error.openMarketplace"), onClick: openMarketplace } }
             : {}),
           report: { operation: "provider", source: "provider", cause_code: classifyFailure(event.message) },
