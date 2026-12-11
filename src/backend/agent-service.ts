@@ -5181,7 +5181,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const current = agentModelChoice(agent);
     const returnTo = agent.usageLimitReturn;
     return this.#usageLimits.backupWaitEnd(
-      (returnTo ? [...agent.backupModels.order, returnTo] : agent.backupModels.order)
+      [...agent.backupModels.order.filter((choice) => !this.#outsidePool(choice)), ...(returnTo ? [returnTo] : [])]
         .filter(
           (choice) =>
             !sameAgentModelChoice(choice, current) &&
@@ -5196,7 +5196,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const agent = this.#store.get(agentId);
     if (!agent?.backupModels?.automatic || this.#mayFailOver(agentId)) return null;
     const current = agentModelChoice(agent);
-    const backups = agent.backupModels.order.filter((choice) => !sameAgentModelChoice(choice, current));
+    const backups = agent.backupModels.order.filter(
+      (choice) => !sameAgentModelChoice(choice, current) && !this.#outsidePool(choice),
+    );
     const workspaceOnly = (choice: AgentModelChoice) =>
       workspaceAccessEnforced(agent) && workspaceOnlyUnavailable(choice.provider);
     const spent = (choice: AgentModelChoice) => {
@@ -5233,6 +5235,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return (
       agent.pinnedAccountId === (choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID) &&
       this.#usageLimitReady(choice)
+    );
+  }
+
+  #outsidePool(choice: AgentModelChoice): boolean {
+    if (!this.#pooled(choice)) return false;
+    const accountId = choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
+    return (
+      this.#providers.accountPool(choice.provider)?.leftOut.includes(accountId) === true ||
+      this.#providers.accountRemoving(choice.provider, accountId)
     );
   }
 
@@ -5365,6 +5376,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       (choice) =>
         !sameAgentModelChoice(choice, current) &&
         this.#usageLimitReady(choice) &&
+        !this.#outsidePool(choice) &&
         !(workspaceAccessEnforced(agent) && workspaceOnlyUnavailable(choice.provider)),
     );
   }
@@ -9080,13 +9092,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   #retryModels(agent: AgentSummary): AgentModelChoice[] {
     const current = agentModelChoice(agent);
     const accountId = current.providerAccountId;
-    const backups = (agent.backupModels?.order ?? []).map(
-      ({ provider, model, providerAccountId }): AgentModelChoice => ({
-        provider,
-        model,
-        ...(providerAccountId ? { providerAccountId } : {}),
-      }),
-    );
+    const backups = (agent.backupModels?.order ?? [])
+      .map(
+        ({ provider, model, providerAccountId }): AgentModelChoice => ({
+          provider,
+          model,
+          ...(providerAccountId ? { providerAccountId } : {}),
+        }),
+      )
+      .filter((choice) => !this.#outsidePool(choice));
     const sameProvider = this.#agentModels(agent)
       .filter((option) => option.provider === current.provider && option.listing !== "older")
       .map(

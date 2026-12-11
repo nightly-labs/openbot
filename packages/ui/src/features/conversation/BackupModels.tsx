@@ -65,6 +65,10 @@ function blockedByWorkspaceOnly(choice: AgentModelChoice, source: BackupModelSou
   );
 }
 
+function poolOf(providers: AgentStatus["providers"], provider: string) {
+  return providers?.find((status) => status.id === provider)?.accountPool;
+}
+
 export function backupModelOption(choice: AgentBackupModelChoice, source: BackupModelSource): BackupModelOption {
   const accountId = choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
   const provider = source.providers?.find((status) => status.id === choice.provider);
@@ -79,7 +83,8 @@ export function backupModelOption(choice: AgentBackupModelChoice, source: Backup
     provider.off !== true &&
     provider.state === "available" &&
     model !== undefined &&
-    (accounts === undefined ? accountId === DEFAULT_PROVIDER_ACCOUNT_ID : account?.state === "connected");
+    (accounts === undefined ? accountId === DEFAULT_PROVIDER_ACCOUNT_ID : account?.state === "connected") &&
+    !poolOf(source.providers, choice.provider)?.leftOut.includes(accountId);
   return {
     key: `${choice.provider}\u0000${accountId}\u0000${choice.model}`,
     choice,
@@ -212,9 +217,15 @@ function pickedChoice(
   model: AgentModelId,
   provider: AgentProviderId,
   accountId: string | null | undefined,
+  providers: AgentStatus["providers"],
 ): AgentModelChoice {
-  const account =
+  const picked =
     accountId === undefined ? (provider === current.provider ? current.providerAccountId : undefined) : accountId;
+  const pool = poolOf(providers, provider);
+  const account =
+    pool?.inUse && !pool.leftOut.includes(pool.inUse) && pool.leftOut.includes(picked ?? DEFAULT_PROVIDER_ACCOUNT_ID)
+      ? pool.inUse
+      : picked;
   return {
     provider,
     model,
@@ -321,7 +332,13 @@ export function BackupModelsPage(props: BackupModelsPageProps) {
                             replace(
                               index,
                               withEffort(
-                                pickedChoice(entry().choice, model, provider, accountId),
+                                pickedChoice(
+                                  entry().choice,
+                                  model,
+                                  provider,
+                                  accountId,
+                                  picker().agentStatus.providers,
+                                ),
                                 effort ?? entry().choice.reasoningEffort,
                                 picker(),
                               ),

@@ -148,7 +148,8 @@ function useBackupModelOptions(
         (models === undefined || model !== undefined) &&
         (providerAccounts !== undefined
           ? account?.state === "connected"
-          : accounts === null || accountId === DEFAULT_PROVIDER_ACCOUNT_ID),
+          : accounts === null || accountId === DEFAULT_PROVIDER_ACCOUNT_ID) &&
+        !accounts?.pools?.find((entry) => entry.provider === choice.provider)?.pool?.leftOut.includes(accountId),
     };
   };
   const all = (exclude: readonly AgentModelChoice[]): BackupModelOption[] =>
