@@ -19,6 +19,7 @@ import {
   watchText,
   watchTimestamp,
 } from "@openbot/contracts/watch-protocol";
+import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 import { feedbackApproval } from "@openbot/team-client/feedback-approval";
 import { Platform } from "react-native";
 import { approvalCommandText, approvalTitle, shortPath } from "@/features/chat/model/approval-text";
@@ -226,9 +227,9 @@ function lastReply(messages: readonly ConversationMessage[] | undefined): string
   if (!messages) return null;
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index];
-    if (message && (message.author === "assistant" || message.author === "agent") && message.text.trim()) {
-      return watchText(message.text, WATCH_REPLY_LIMIT);
-    }
+    if (!message || (message.author !== "assistant" && message.author !== "agent")) continue;
+    const text = cleanAgentMessageText(message.text);
+    if (text.trim()) return watchText(text, WATCH_REPLY_LIMIT);
   }
   return null;
 }
