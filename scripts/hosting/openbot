@@ -426,6 +426,9 @@ uninstall_command() {
       apparmor_parser --replace /etc/apparmor.d/bwrap-userns-restrict 2>/dev/null || true
     fi
   fi
+  if [ ! -L "$NEEDRESTART_RULE" ] && [ "$(cat "$NEEDRESTART_RULE" 2>/dev/null)" = "$NEEDRESTART_SKIP_OPENBOT" ]; then
+    rm -f "$NEEDRESTART_RULE"
+  fi
   rm -f /etc/apparmor.d/openbot-hosted /usr/local/bin/openbot
   for entry in app hosted staged staged.ready .applying; do rm -rf "${INSTALL:?}/$entry"; done
   rmdir "$INSTALL" 2>/dev/null || true
