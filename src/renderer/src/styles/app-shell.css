@@ -3074,6 +3074,11 @@ textarea {
   white-space: normal;
 }
 
+.account-usage-provider-verify {
+  justify-self: start;
+  margin-top: var(--openbot-space-1);
+}
+
 .account-usage-provider-remaining {
   grid-column: 4 / -1;
   justify-self: end;

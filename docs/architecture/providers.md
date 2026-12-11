@@ -1214,9 +1214,13 @@ signed-out CLI prints a sign-in link and opens no browser, and none of the `AGY_
 once. A sign-in prompt, a timeout or an answer with no usage is a failed read, so the usage gate keeps
 the last reading and waits before the next read. The log line names only the failure (`sign-in`,
 `verify-account` or `other`) and the exit code, never the output: a verification answer holds a link
-with a one-time token. When Google must verify the account ("Eligibility check failed", "Verify your
-account"), the account's usage is `readFailed` with `readFailedReason: "accountVerification"`, in
-place of the last reading, and the ring and the usage details say that Google must verify the account.
+with a one-time token. When Google must verify the account ("Verify your account", "Verification
+required", `VALIDATION_REQUIRED`), the account's usage is `readFailed` with
+`readFailedReason: "accountVerification"`, in place of the last reading, and the ring and the usage
+details say that Google must verify the account. The usage details row then has a "Verify account"
+button that opens `GEMINI_ACCOUNT_VERIFICATION_URL` in the user's own browser, never the CLI link. An
+"Eligibility check failed" answer with no verify request (for example a location that Antigravity does
+not serve) also stops the run at once, but it is an `other` failure, not a verification.
 Another failed read that is not a sign-in prompt or a timeout shows `readFailed` only when the account
 has no reading. A good reading, a sign-out and the removal of the account clear the failure. The
 reason reaches joined clients with `usage-read-failed-reason-v1`; a peer without it gets only

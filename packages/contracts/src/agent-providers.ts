@@ -688,6 +688,9 @@ export function accountUsageCoversModel(provider: AgentProviderId, model: string
   return true;
 }
 
+export const GEMINI_ACCOUNT_VERIFICATION_URL =
+  "https://accounts.google.com/signin/continue?sarp=1&scc=1&continue=https://developers.google.com/gemini-code-assist/auth/auth_success_gemini";
+
 export function accountUsageHasReading(limit: Pick<AccountUsageLimit, "primary" | "secondary" | "groups">): boolean {
   return Boolean(limit.primary || limit.secondary || limit.groups?.some((group) => group.primary || group.secondary));
 }
