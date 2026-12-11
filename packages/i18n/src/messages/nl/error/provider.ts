@@ -484,6 +484,8 @@ export const messages = {
     "De Claude-dienst heeft dit verzoek geblokkeerd. Meestal is dit een kort probleem bij Claude, geen probleem met je account. Stuur het bericht over een paar minuten opnieuw.",
   "error.provider.foreignReasoning":
     "{provider} heeft het eerdere redeneren in deze chat niet geaccepteerd, omdat een ander account of een andere API-sleutel het heeft ontvangen. OpenBot heeft een nieuwe {provider}-sessie gestart met de chatgeschiedenis. Probeer het opnieuw.",
+  "error.provider.pinnedReasoning":
+    "{provider} kon deze chat niet naar een modelaanbieder sturen die je {provider}-instellingen toestaan, omdat alleen de aanbieder die het eerdere redeneren in deze chat heeft gemaakt het kan lezen. Stuur je bericht opnieuw om een nieuwe {provider}-sessie met de chatgeschiedenis te starten.",
   "error.provider.blankHistoryText":
     "Het model heeft deze chat niet geaccepteerd, omdat de opgeslagen geschiedenis een leeg bericht bevat. OpenBot heeft een nieuwe {provider}-sessie gestart met de chatgeschiedenis. Probeer het opnieuw.",
   "error.provider.codexHistoryItemMissing":

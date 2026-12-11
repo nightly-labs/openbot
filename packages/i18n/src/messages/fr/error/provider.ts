@@ -503,6 +503,8 @@ export const messages = {
     "Le service de Claude a bloqué cette requête. C'est en général un problème passager chez Claude, pas un problème avec votre compte. Renvoyez le message dans quelques minutes.",
   "error.provider.foreignReasoning":
     "{provider} n’a pas accepté le raisonnement précédent de cette conversation, car un autre compte ou une autre clé API l’a reçu. OpenBot a ouvert une nouvelle session {provider} avec l’historique de la conversation. Réessayez.",
+  "error.provider.pinnedReasoning":
+    "{provider} n’a pu envoyer cette conversation à aucun fournisseur de modèles autorisé par vos paramètres {provider}, car seul le fournisseur qui a produit le raisonnement précédent de cette conversation peut le lire. Renvoyez votre message pour ouvrir une nouvelle session {provider} avec l’historique de la conversation.",
   "error.provider.blankHistoryText":
     "Le modèle n’a pas accepté cette conversation, car son historique enregistré contient un message vide. OpenBot a ouvert une nouvelle session {provider} avec l’historique de la conversation. Réessayez.",
   "error.provider.codexHistoryItemMissing":

@@ -480,6 +480,8 @@ export const messages = {
     "Claude 서비스가 이 요청을 차단했어요. 보통 Claude 쪽의 일시적인 문제이며, 계정 문제가 아니에요. 몇 분 후에 메시지를 다시 보내세요.",
   "error.provider.foreignReasoning":
     "다른 계정이나 API 키가 받은 추론이라서 {provider}이(가) 이 채팅의 이전 추론을 수락하지 않았어요. OpenBot이 채팅 기록으로 새 {provider} 세션을 시작했어요. 다시 시도해 주세요.",
+  "error.provider.pinnedReasoning":
+    "이 채팅의 이전 추론은 그것을 만든 제공자만 읽을 수 있어서 {provider}이(가) {provider} 설정에서 허용한 모델 제공자에게 이 채팅을 보내지 못했어요. 메시지를 다시 보내면 채팅 기록으로 새 {provider} 세션을 시작해요.",
   "error.provider.blankHistoryText":
     "저장된 기록에 빈 메시지가 있어서 모델이 이 채팅을 수락하지 않았어요. OpenBot이 채팅 기록으로 새 {provider} 세션을 시작했어요. 다시 시도해 주세요.",
   "error.provider.codexHistoryItemMissing":
