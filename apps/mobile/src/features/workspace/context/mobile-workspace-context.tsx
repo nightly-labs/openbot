@@ -342,6 +342,7 @@ import {
 } from "@/features/workspace/model/pending-approvals";
 import { type QueryScope, queryKeys } from "@/features/workspace/model/query-keys";
 import { createDownloadQueue, SMALL_DOWNLOADS_IN_FLIGHT } from "@/features/workspace/model/request-lanes";
+import { forgetRoutineReads } from "@/features/workspace/model/routine-read-cache";
 import {
   hasCapability,
   requireCapability,
@@ -1205,8 +1206,10 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
             .join("\n");
           const previous = calendarChannels.current.get(serverId);
           calendarChannels.current.set(serverId, open);
-          if (previous !== undefined && previous !== open)
+          if (previous !== undefined && previous !== open) {
+            forgetRoutineReads(serverId);
             void queryClient.invalidateQueries({ queryKey: queryKeys.serverRoutines(queryScope, serverId) });
+          }
           const pinned = preferencesRef.current[serverId]?.pinnedChannels;
           if (!pinned?.length) return;
           const available = new Set(channels.map((channel) => channel.id));

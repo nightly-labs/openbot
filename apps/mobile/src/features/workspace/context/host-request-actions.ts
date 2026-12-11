@@ -497,6 +497,7 @@ import { isConnectionStop } from "@/features/workspace/model/connection-waits";
 import { decodeConversationSearchPage } from "@/features/workspace/model/conversation";
 import { type QueryScope, queryKeys } from "@/features/workspace/model/query-keys";
 import { attachmentDownloadKey, type DownloadQueue } from "@/features/workspace/model/request-lanes";
+import { sharedRoutineReads } from "@/features/workspace/model/routine-read-cache";
 import { saveAgentRecord } from "@/features/workspace/model/save-agent-record";
 import {
   hasCapability,
@@ -965,20 +966,6 @@ export function createHostRequestActions({
     (serverId: string): RoutinesOncePost =>
     (path, decode, body) =>
       teamApi(serverId)("POST", path, decode, body);
-  const routineReads = new Map<string, { until: number; read: Promise<unknown> }>();
-  const sharedRoutineReads =
-    (serverId: string, request: TeamApiRequest): TeamApiRequest =>
-    (method, path, decode, body, upload) => {
-      const key = `${serverId}\n${method}\n${path}\n${JSON.stringify(body ?? null)}`;
-      const now = Date.now();
-      for (const [cached, entry] of routineReads) if (entry.until <= now) routineReads.delete(cached);
-      const known = routineReads.get(key);
-      if (known) return known.read.then(decode);
-      const read = request(method, path, (value) => value, body, upload);
-      routineReads.set(key, { until: now + SHARED_ROUTINE_READ_MS, read });
-      read.catch(() => routineReads.delete(key));
-      return read.then(decode);
-    };
   const builtRoutineCalendar = (
     input: RoutineCalendarInput,
     serverId: string,
@@ -996,6 +983,7 @@ export function createHostRequestActions({
           owners,
         ),
         upcomingRunLimit,
+        OLDER_HOST_CALENDAR_REQUESTS,
       ),
     );
   const routineResultsAdmin = (serverId: string) =>
@@ -2256,7 +2244,7 @@ export function createHostRequestActions({
   return { checks, actions };
 }
 
-const SHARED_ROUTINE_READ_MS = 15_000;
+const OLDER_HOST_CALENDAR_REQUESTS = 24;
 
 function hostCalendarRange(input: RoutineCalendarInput): { from: string; to: string } {
   const from = Date.parse(input.from);

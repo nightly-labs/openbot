@@ -2,6 +2,7 @@ import { calendarDayOf } from "@openbot/team-client/routine-calendar-dates";
 import { router } from "expo-router";
 import { prefetchFirstScheduleWeeks } from "@/features/servers/model/schedule-weeks";
 import type { QueryScope } from "@/features/workspace/model/query-keys";
+import { forgetRoutineReads } from "@/features/workspace/model/routine-read-cache";
 import type { MobileWorkspaceContextValue } from "@/features/workspace/model/workspace-types";
 import { queryClient } from "@/shared/lib/query-client";
 import { type RoutinePerfState, setRoutinePerfSink } from "./perf-marks";
@@ -88,7 +89,10 @@ function createRoutinesPerfProbe() {
 
   const open = async (serverId: string, latency: number, cold: boolean, prefetchMs: number | null = null) => {
     await home();
-    if (cold) queryClient.removeQueries({ queryKey: ["server-routines"] });
+    if (cold) {
+      queryClient.removeQueries({ queryKey: ["server-routines"] });
+      forgetRoutineReads();
+    }
     await afterFrames(SETTLE_FRAMES);
     latencyMs = latency;
     requests = 0;
