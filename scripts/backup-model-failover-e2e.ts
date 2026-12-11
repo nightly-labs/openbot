@@ -1537,11 +1537,12 @@ try {
     const limitEnd = Math.floor(Date.now() / 1000) + 5;
     writeFileSync(usageWindowFile, String(limitEnd));
     try {
-      const outcome = await send(agent.id, "usage-empty usage-window-balance case:window-still-full");
-      assert.equal(outcome.status, "completed", `The task completes on its backup: ${outcome.error}`);
-      assert.equal(agentOf(agent.id).provider, "claude", "The agent is on its backup model.");
+      const sent = send(agent.id, "usage-empty usage-window-balance case:window-still-full");
+      await waitFor("the agent to move to its backup", () => agentOf(agent.id).provider === "claude", 30_000);
       const windowEnd = Math.floor(Date.now() / 1000) + 45;
       writeFileSync(usageWindowFile, String(windowEnd));
+      const outcome = await sent;
+      assert.equal(outcome.status, "completed", `The task completes on its backup: ${outcome.error}`);
       const fullRead = await waitFor(
         "a usage read after the limit ended",
         () => readLog<{ at: number; full: boolean }>(usageReadLog).find((read) => read.at >= limitEnd * 1_000 + 30_000),

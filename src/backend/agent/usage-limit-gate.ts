@@ -425,10 +425,12 @@ export class UsageLimitGate {
     }
     if (this.#hooks.signInCoversAccount(provider)) {
       const account = limitKey(provider, accountId, "");
+      const provesAccount = (refusedKey: string) =>
+        refusedKey.startsWith(account) && !this.#startedBeforeBlock(refusedKey, turnStartedAt);
       for (const refusedKey of [...this.#refusals.keys()])
-        if (refusedKey.startsWith(account)) this.#refusals.delete(refusedKey);
+        if (provesAccount(refusedKey)) this.#refusals.delete(refusedKey);
       for (const [refusedKey, failure] of [...this.#failures])
-        if (failure.refused && refusedKey.startsWith(account)) yield* this.#releaseFailure(refusedKey);
+        if (failure.refused && provesAccount(refusedKey)) yield* this.#releaseFailure(refusedKey);
     }
     if (![...this.#limits.values()].some((limit) => limit.provider === provider)) this.#announced.delete(provider);
   }).bind(this);
