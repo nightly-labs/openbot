@@ -360,6 +360,7 @@ import {
 import { localRoutineFeedDocument } from "./local-routine-calendar";
 import {
   formatLocalServerMembersRequest,
+  LOCAL_SERVER_STARTING_LINE,
   type LocalServerChildEnvironment,
   LocalServerMarketplace,
   LocalServerMembers,
@@ -1437,18 +1438,21 @@ export async function createApplicationServices({
   const store = new AgentStore(
     app.getPath("userData"),
     homedir(),
-    new OpenBotDatabase(app.getPath("userData"), (databasePath) =>
-      showsStartWindows
-        ? whileDatabaseCheckWindowShows(
-            {
-              locale: language.locale,
-              translate: language.translate,
-              iconPath: appIconPath,
-              showWithoutFocus: windowsOpenInBackground(),
-            },
-            checkDatabaseIntegrityOffMainThread(databasePath, usesDatabaseHostCheck),
-          )
-        : checkDatabaseIntegrityOffMainThread(databasePath, usesDatabaseHostCheck),
+    new OpenBotDatabase(
+      app.getPath("userData"),
+      (databasePath) =>
+        showsStartWindows
+          ? whileDatabaseCheckWindowShows(
+              {
+                locale: language.locale,
+                translate: language.translate,
+                iconPath: appIconPath,
+                showWithoutFocus: windowsOpenInBackground(),
+              },
+              checkDatabaseIntegrityOffMainThread(databasePath, usesDatabaseHostCheck),
+            )
+          : checkDatabaseIntegrityOffMainThread(databasePath, usesDatabaseHostCheck),
+      localServerChild ? () => process.stdout.write(`${LOCAL_SERVER_STARTING_LINE}\n`) : undefined,
     ),
     () => agentDefaults.get(),
     localServerChild?.agentRoot,

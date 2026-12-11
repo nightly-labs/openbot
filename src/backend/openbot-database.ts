@@ -116,8 +116,9 @@ export class OpenBotDatabase {
   constructor(
     readonly userDataPath: string,
     checkIntegrity?: DatabaseCoreOptions["checkIntegrity"],
+    onMigrated?: DatabaseCoreOptions["onMigrated"],
   ) {
-    this.#core = new DatabaseCore({ userDataPath, checkIntegrity });
+    this.#core = new DatabaseCore({ userDataPath, checkIntegrity, onMigrated });
     this.usage = new AgentUsage(this.#core);
     this.#conversations = new ConversationQueries({ core: this.#core });
     this.#roster = new AgentRoster({ core: this.#core });

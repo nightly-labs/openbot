@@ -13,6 +13,7 @@ export interface OpenBotMigrationOptions {
   warn?: (message: string, error: unknown) => void;
   closedCleanly?: boolean;
   throughVersion?: number;
+  onMigrated?: (() => void) | undefined;
 }
 
 const logger = createOpenBotLogger("openbot-database-schema");
@@ -50,6 +51,7 @@ export function applyOpenBotMigrations(db: DatabaseSync, options: OpenBotMigrati
     try {
       violations ??= readOldForeignKeyViolations(db);
       violations = runMigration(db, migration, appliedAt, violations);
+      options.onMigrated?.();
     } catch (error) {
       logger.error(`OpenBot database migration to version ${migration.version} failed.`, toLogValue(error));
       throw new Error(`OpenBot database migration to version ${migration.version} failed.`, {

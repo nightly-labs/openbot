@@ -15,6 +15,8 @@ export const LOCAL_SERVER_OWNER_USERNAME = "owner";
 export const LOCAL_SERVER_READY_PREFIX = "OPENBOT_LOCAL_SERVER_READY ";
 export const LOCAL_SERVER_MEMBERS_REQUEST = "OPENBOT_LOCAL_SERVER_REQUEST members";
 export const LOCAL_SERVER_WORKING_PREFIX = "OPENBOT_LOCAL_SERVER_WORKING ";
+export const LOCAL_SERVER_STARTING_LINE = "OPENBOT_LOCAL_SERVER_STARTING";
+export const LOCAL_SERVER_STARTING_INTERVAL_MS = 10_000;
 const LOCAL_SERVER_WORKING_DELAY_MS = 100;
 const LOCAL_SERVER_MEMBERS_TIMEOUT_MS = 30_000;
 const LOCAL_SERVER_MARKETPLACE_REQUEST_PREFIX = "OPENBOT_LOCAL_SERVER_REQUEST marketplace ";
@@ -283,6 +285,14 @@ export function reportLocalServerWorkingAgents({
       write(`${LOCAL_SERVER_WORKING_PREFIX}${agents}\n`);
     }, LOCAL_SERVER_WORKING_DELAY_MS);
   });
+}
+
+export function reportLocalServerStarting(write: (line: string) => void): () => void {
+  const report = () => write(`${LOCAL_SERVER_STARTING_LINE}\n`);
+  report();
+  const timer = setInterval(report, LOCAL_SERVER_STARTING_INTERVAL_MS);
+  timer.unref();
+  return () => clearInterval(timer);
 }
 
 export function formatLocalServerReady(ready: LocalServerReady): string {
