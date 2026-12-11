@@ -78,6 +78,7 @@ import {
   websiteUrl,
 } from "../password-vault";
 import {
+  type AppServerNotification,
   type AppServerRequest,
   type DynamicToolCallParams,
   type DynamicToolResult,
@@ -98,6 +99,7 @@ import {
 } from "../vault-items";
 import { type ApprovalAutomationPolicy, NO_APPROVAL_AUTOMATION, shouldAutoApprove } from "./approval-automation";
 import type { ConversationRuntime } from "./conversation-runtime";
+import { FileChangeTargets, legacyFileChangeTarget } from "./file-change-targets";
 import type { HostedSiteOperationFailed } from "./hosted-site-coordinator";
 import {
   HOSTED_SITE_APPROVAL_METHOD,
@@ -763,6 +765,7 @@ export class AttentionRegistry {
   readonly #prompts = new Map<RequestId, PendingPrompt>();
   readonly #closedQuestions = new Map<string, string[]>();
   readonly #approvals = new Map<RequestId, PendingApproval>();
+  readonly #fileChangeTargets = new WeakMap<AgentClient, FileChangeTargets>();
   readonly #takeovers = new Map<RequestId, PendingBrowserTakeover>();
   readonly #heldTakeoverResults = new Map<string, HeldTakeoverResult>();
   readonly #heldOwnerAnswers = new Map<string, HeldOwnerAnswer>();
@@ -1612,6 +1615,12 @@ export class AttentionRegistry {
     return this.#approvals.get(requestId)?.executionThreadId;
   }
 
+  noteProviderNotification(client: AgentClient, notification: AppServerNotification): void {
+    const targets = this.#fileChangeTargets.get(client) ?? new FileChangeTargets();
+    this.#fileChangeTargets.set(client, targets);
+    targets.note(notification);
+  }
+
   surfaceApproval(client: AgentClient, request: AppServerRequest, kind: AgentApprovalKind): void {
     const threadId = getString(request.params, "threadId");
     const turnId = getString(request.params, "turnId") ?? (kind === "file-change" ? String(request.id) : null);
@@ -1630,7 +1639,11 @@ export class AttentionRegistry {
       command: commandText(request.params),
       cwd: getString(request.params, "cwd"),
       reason: getString(request.params, "reason"),
-      grantRoot: getString(request.params, "grantRoot"),
+      grantRoot:
+        getString(request.params, "grantRoot") ??
+        (kind === "file-change"
+          ? (this.#fileChangeTargets.get(client)?.target(threadId, getString(request.params, "itemId")) ?? null)
+          : null),
       permissions: kind === "permissions" ? approvalPermissions(request.params) : null,
     };
     if (this.#answerWithoutAsking(client, request, approval)) return;
@@ -1849,7 +1862,9 @@ export class AttentionRegistry {
       command: commandText(request.params),
       cwd: getString(request.params, "cwd"),
       reason: getString(request.params, "reason"),
-      grantRoot: getString(request.params, "grantRoot"),
+      grantRoot:
+        getString(request.params, "grantRoot") ??
+        (kind === "file-change" ? legacyFileChangeTarget(request.params) : null),
       permissions: null,
     };
     if (this.#answerWithoutAsking(client, request, approval)) return;

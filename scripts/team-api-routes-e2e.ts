@@ -872,6 +872,7 @@ import { TeamStore } from "../src/main/team-store";
 import { VaultService } from "../src/main/vault-service";
 import { VaultStore } from "../src/main/vault-store";
 import { VoiceOperationError } from "../src/main/voice-model-service";
+import { CODEX_FILE_CHANGE_PATH, codexFileChangeApproval } from "./file-change-approval-target-e2e";
 import { emptyInstanceTransferService } from "./instance-transfer-e2e-fixture";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/team-api-routes-e2e");
@@ -2304,6 +2305,10 @@ const fakeAgents: TeamApiAgents = {
   },
   pendingApproval: (requestId) => {
     record("pendingApproval", requestId);
+    if (requestId === "codex-file-change") {
+      const approval = codexFileChangeApproval(requestId);
+      return approval && { ...approval, agentId: "agent-ada", threadId: "thread-ada" };
+    }
     if (requestId === 7)
       return {
         requestId: 7,
@@ -19867,6 +19872,18 @@ try {
         command.length > 5_000 &&
         command.endsWith("r".repeat(5_000)),
       { status: read.status, commandLength: command.length },
+    );
+    const fileChange = await call("POST", PENDING_APPROVAL_ROUTES.read, {
+      token: bobToken,
+      ...v9,
+      json: { agentId: "agent-ada", requestId: "codex-file-change" },
+    });
+    check(
+      "a member sees the path that a Codex file change approval asks to change",
+      fileChange.status === 200 &&
+        field(fileChange.body, "approval", "kind") === "file-change" &&
+        field(fileChange.body, "approval", "grantRoot") === CODEX_FILE_CHANGE_PATH,
+      summary(fileChange),
     );
     const otherAgent = await call("POST", PENDING_APPROVAL_ROUTES.read, {
       token: bobToken,
