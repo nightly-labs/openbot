@@ -89,6 +89,8 @@ export const messages = {
   "error.team.routinesOnceUnsupported": "Questa connessione non può salvare routine che vengono eseguite una volta.",
   "error.team.routineRunCommandUnsupported":
     "Questa connessione non può fornire il comando di esecuzione di una routine.",
+  "error.team.routineCalendarUnsupported": "Questa connessione non può caricare il calendario delle routine.",
+  "error.team.routineCalendarInvalid": "La richiesta del calendario delle routine non è valida.",
   "error.team.threadQueueUnsupported": "Questa connessione non può mostrare la coda di un thread secondario.",
   "error.team.threadRequestsUnsupported":
     "Questa connessione non può mostrare le richieste di un thread secondario ad altri agenti.",

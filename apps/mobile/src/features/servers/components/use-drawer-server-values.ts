@@ -1,10 +1,11 @@
 import { isAgentTaskOpen } from "@openbot/team-client/agent-tasks";
 import { addCalendarDays, calendarDayOf } from "@openbot/team-client/routine-calendar-dates";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { lastUsageDays } from "@/features/agents/components/usage-range-picker";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { useServerThreadReads } from "@/features/chat/components/use-agent-thread-reads";
+import { prefetchFirstScheduleWeeks } from "@/features/servers/model/schedule-weeks";
 import { useServerTaskLists } from "@/features/servers/model/use-server-tasks";
 import {
   useMobileWorkspaceActions,
@@ -49,7 +50,7 @@ export function useDrawerMemberCount(serverId: string): number | null {
 export function useDrawerServerValues(server: MobileServer | undefined, open: boolean): DrawerServerValues {
   const { t, format } = useText();
   const queryScope = useQueryScope();
-  const { loadRoutineCalendar, loadHostAnalytics } = useMobileWorkspaceActions();
+  const { loadRoutineCalendar, loadCompactRoutineCalendar, loadHostAnalytics } = useMobileWorkspaceActions();
   const serverId = server?.id ?? "";
   const memberCount = useDrawerMemberCount(serverId);
   const cached = useDrawerSnapshot(serverId);
@@ -65,6 +66,13 @@ export function useDrawerServerValues(server: MobileServer | undefined, open: bo
     ready: threadReadsReady,
     failed: threadReadsFailed,
   } = useServerThreadReads(serverId, serverTasks.tasks);
+  const queryClient = useQueryClient();
+  const prefetchSchedule = useMobileWorkspaceSelector((current) => enabled && current.canLoadRoutineCalendar(serverId));
+  useEffect(() => {
+    if (!prefetchSchedule) return;
+    const today = calendarDayOf(new Date(), phoneTimeZone(Date.now()));
+    void prefetchFirstScheduleWeeks(queryClient, queryScope, serverId, today, loadCompactRoutineCalendar);
+  }, [prefetchSchedule, queryClient, queryScope, serverId, loadCompactRoutineCalendar]);
   const routines = useQuery({
     queryKey: queryKeys.serverRoutines(queryScope, serverId, from, to),
     queryFn: () =>

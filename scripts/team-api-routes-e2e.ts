@@ -93,6 +93,7 @@ import {
   type QueueSnapshot,
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
   type Routine,
+  type RoutineCalendarOwner,
   type RoutineResultConnectionOption,
   type RoutineResultDestination,
   SERVER_RECAP_EDITION,
@@ -118,6 +119,7 @@ import {
   type WhatsAppWorkingMessageList,
   WORKFLOW_BUILDER_AGENT_ID,
   withHostProviderAccountModels,
+  withoutWorkflowBuilder,
   withWhatsAppEveryMessage,
   withWhatsAppReadOnly,
   withWhatsAppStatusReactions,
@@ -614,6 +616,11 @@ import {
   REMOTE_CHAT_CONTENT_ROUTES,
 } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
 import {
+  decodeRoutineCalendarResponse,
+  ROUTINE_CALENDAR_CAPABILITY,
+  ROUTINE_CALENDAR_ROUTES,
+} from "@openbot/contracts/team-protocol/routine-calendar-v1";
+import {
   ROUTINE_CHECK_SCRIPTS_CAPABILITY,
   ROUTINE_CHECK_SCRIPTS_ROUTES,
 } from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
@@ -733,6 +740,7 @@ import { UI_CONFIRM_PREVIEW_ANSWER_ID } from "@openbot/contracts/ui-blocks";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { planLimitRows } from "@openbot/team-client/plan-limits";
+import { buildRoutineCalendar } from "@openbot/team-client/routine-calendar";
 import { RoutineInputError } from "@openbot/team-client/routine-schedule";
 import { Effect } from "effect";
 import { strToU8, unzipSync, zipSync } from "fflate";
@@ -2052,7 +2060,10 @@ const fakeAgents: TeamApiAgents = {
   },
   deleteRoutine: unused("deleteRoutine"),
   testRoutine: unused("testRoutine"),
-  listRoutineRuns: unused("listRoutineRuns"),
+  listRoutineRuns: (input) => {
+    record("listRoutineRuns", input);
+    return [];
+  },
   listChannelMemories: unused("listChannelMemories"),
   createChannelMemory: unused("createChannelMemory"),
   updateChannelMemory: unused("updateChannelMemory"),
@@ -2097,7 +2108,10 @@ const fakeAgents: TeamApiAgents = {
   },
   deleteChannelRoutine: unused("deleteChannelRoutine"),
   testChannelRoutine: unused("testChannelRoutine"),
-  listChannelRoutineRuns: unused("listChannelRoutineRuns"),
+  listChannelRoutineRuns: (input) => {
+    record("listChannelRoutineRuns", input);
+    return [];
+  },
   setAvatar: unused("setAvatar"),
   resolveAvatar: unused("resolveAvatar"),
   readConversation: unused("readConversation"),
@@ -21395,6 +21409,186 @@ try {
         summary(channelOnceAfter),
         summary(channelReleasedAfter),
       ],
+    );
+  }
+
+  {
+    const channels = channelService;
+    const channelPort = channelHost?.port;
+    assert.ok(channels && channelPort, "The channel host of the routine calendar check does not run.");
+    const onCalendar = {
+      base: `http://127.0.0.1:${channelPort}`,
+      protocol: TEAM_PROTOCOL_V10,
+      capabilities: [ROUTINE_CALENDAR_CAPABILITY, CHANNEL_CHATS_CAPABILITY],
+    };
+    const day = 86_400_000;
+    const start = Math.ceil(Date.now() / day) * day + day;
+    const range = (from: number, to: number) => ({
+      from: new Date(from).toISOString(),
+      to: new Date(to).toISOString(),
+    });
+    const future = range(start, start + 3 * day);
+    const runReads = () => callsOf("listRoutineRuns").length + callsOf("listChannelRoutineRuns").length;
+    const readsBefore = runReads();
+
+    const unsupported = await call("POST", ROUTINE_CALENDAR_ROUTES.calendar, {
+      token: adaToken,
+      ...onCalendar,
+      capabilities: [CHANNEL_CHATS_CAPABILITY],
+      json: future,
+    });
+    const backwards = await call("POST", ROUTINE_CALENDAR_ROUTES.calendar, {
+      token: adaToken,
+      ...onCalendar,
+      json: { from: future.to, to: future.from },
+    });
+    const tooLong = await call("POST", ROUTINE_CALENDAR_ROUTES.calendar, {
+      token: adaToken,
+      ...onCalendar,
+      json: range(start, start + 60 * day),
+    });
+    const badLimit = await call("POST", ROUTINE_CALENDAR_ROUTES.calendar, {
+      token: adaToken,
+      ...onCalendar,
+      json: { ...future, upcomingRunLimit: 0 },
+    });
+    check(
+      "the routine calendar without the capability gets 400 routineCalendarUnsupported, a range that goes back, is too long or has a bad run limit gets 400 routineCalendarInvalid",
+      errorIs(unsupported, 400, sourceText("error.team.routineCalendarUnsupported")) &&
+        errorIs(backwards, 400, sourceText("error.team.routineCalendarInvalid")) &&
+        errorIs(tooLong, 400, sourceText("error.team.routineCalendarInvalid")) &&
+        errorIs(badLimit, 400, sourceText("error.team.routineCalendarInvalid")),
+      [summary(unsupported), summary(backwards), summary(tooLong), summary(badLimit)],
+    );
+
+    const ownerCalendar = await call("POST", ROUTINE_CALENDAR_ROUTES.calendar, {
+      token: owner.sessionToken,
+      ...onCalendar,
+      json: future,
+    });
+    const calendarOf = (body: Json | undefined) => {
+      const calendar = decodeRoutineCalendarResponse(body);
+      assert.ok(calendar, "The host said that the routine calendar is too large.");
+      return calendar;
+    };
+    const decoded = calendarOf(ownerCalendar.body);
+    const archived = channels.store.archivedIds();
+    const owners: RoutineCalendarOwner[] = [
+      ...withoutWorkflowBuilder(fakeAgents.listAgents()).map(
+        (agent): RoutineCalendarOwner => ({ kind: "agent", agentId: agent.id }),
+      ),
+      ...channels.store
+        .ids()
+        .filter((id) => !archived.has(id))
+        .map((channelId): RoutineCalendarOwner => ({ kind: "channel", channelId })),
+    ];
+    const expected = await Effect.runPromise(
+      buildRoutineCalendar({ from: new Date(future.from), to: new Date(future.to) }, new Date(), {
+        owners: () => Effect.succeed(owners),
+        routines: (routineOwner) =>
+          Effect.sync(() =>
+            routineOwner.kind === "agent"
+              ? fakeAgents.listRoutines(routineOwner.agentId)
+              : fakeAgents.listChannelRoutines(routineOwner.channelId),
+          ),
+        runs: () => Effect.succeed([]),
+      }),
+    );
+    const byId = <T extends { id: string }>(values: readonly T[]) =>
+      [...values].sort((left, right) => left.id.localeCompare(right.id));
+    check(
+      "the owner gets the whole calendar of a future range in one request: every agent and channel routine, the webhook routine left out, the scheduled times as a list of numbers, and no history read",
+      ownerCalendar.status === 200 &&
+        decoded.routines.some((routine) => routine.id === "routine-ada") &&
+        decoded.routines.some((routine) => routine.id === "channel-routine-daily") &&
+        !decoded.routines.some((routine) => routine.id === "routine-hook") &&
+        decoded.runs.length > 0 &&
+        list(field(ownerCalendar.body, "history")).length === 0 &&
+        list(field(ownerCalendar.body, "scheduled")).length > 0 &&
+        isDeepStrictEqual(byId(decoded.routines), byId(expected.routines)) &&
+        isDeepStrictEqual(byId(decoded.runs), byId(expected.runs)) &&
+        runReads() === readsBefore,
+      [summary(ownerCalendar), expected.routines.length, expected.runs.length],
+    );
+
+    const historyBefore = callsOf("listRoutineRuns").length;
+    const channelHistoryBefore = callsOf("listChannelRoutineRuns").length;
+    const past = await call("POST", ROUTINE_CALENDAR_ROUTES.calendar, {
+      token: owner.sessionToken,
+      ...onCalendar,
+      json: range(start - 4 * day, start),
+    });
+    const limited = await call("POST", ROUTINE_CALENDAR_ROUTES.calendar, {
+      token: owner.sessionToken,
+      ...onCalendar,
+      json: { ...future, upcomingRunLimit: 1 },
+    });
+    const limitedRuns = calendarOf(limited.body).runs;
+    const history = callsOf("listRoutineRuns").slice(historyBefore);
+    const channelHistory = callsOf("listChannelRoutineRuns").slice(channelHistoryBefore);
+    check(
+      "a range that starts in the past reads the history of each routine one time on the host, and an upcoming run limit keeps one run of each routine",
+      past.status === 200 &&
+        history.length === decoded.routines.filter((routine) => routine.owner.kind === "agent").length &&
+        channelHistory.length === decoded.routines.filter((routine) => routine.owner.kind === "channel").length &&
+        history.every(([input]) => field(parseJson(JSON.stringify(input)), "limit") === INPUT_LIMITS.routineRunsPage) &&
+        limited.status === 200 &&
+        new Set(limitedRuns.map((run) => run.routineId)).size === limitedRuns.length,
+      [summary(past), history.length, channelHistory.length, summary(limited)],
+    );
+
+    accessLevels = { revision: 40, everyone: { "agent-ada": "none" }, roles: [] };
+    const blocked = await call("POST", ROUTINE_CALENDAR_ROUTES.calendar, {
+      token: bobToken,
+      ...onCalendar,
+      json: future,
+    });
+    accessLevels = { revision: 41, everyone: {}, roles: [] };
+    const blockedRoutines = calendarOf(blocked.body).routines;
+    check(
+      "a member without access to an agent gets no routine of that agent and no routine of a channel of only that agent",
+      blocked.status === 200 &&
+        !blockedRoutines.some(
+          (routine) =>
+            (routine.owner.kind === "agent" && routine.owner.agentId === "agent-ada") ||
+            (routine.owner.kind === "channel" && routine.owner.channelId === "channel-once"),
+        ),
+      [summary(blocked)],
+    );
+
+    const releasedChannelRoutines = channelRoutineRecords;
+    const [template] = releasedChannelRoutines;
+    assert.ok(template, "The fake host has no channel routine.");
+    channelRoutineRecords = [
+      ...releasedChannelRoutines,
+      ...Array.from({ length: 12 }, (_, index): ChannelRoutine => {
+        const id = `channel-routine-often-${index}`;
+        return {
+          ...template,
+          id,
+          name: `Often ${index}`,
+          trigger: {
+            ...template.trigger,
+            id: `trigger-${id}`,
+            routineId: id,
+            schedule: { kind: "interval", amount: 3, unit: "minutes", anchorAt: new Date(start).toISOString() },
+          },
+        };
+      }),
+    ];
+    const large = await call("POST", ROUTINE_CALENDAR_ROUTES.calendar, {
+      token: owner.sessionToken,
+      ...onCalendar,
+      json: range(start, start + 44 * day),
+    });
+    channelRoutineRecords = releasedChannelRoutines;
+    check(
+      "a calendar over the WebRTC body budget answers tooLarge with no routines, so the client reads the routines one by one",
+      large.status === 200 &&
+        field(large.body, "tooLarge") === true &&
+        list(field(large.body, "routines")).length === 0 &&
+        decodeRoutineCalendarResponse(large.body) === null,
+      [summary(large)],
     );
   }
 

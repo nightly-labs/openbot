@@ -661,6 +661,20 @@ routes: a visible agent (else 404), and `manage` on it for a save (else 403); a 
 sees, on a host with `channel-chats-v1`. An unknown routine or a date that has passed gets 400.
 Without the capability the routes answer 400, and a client hides the `once` option for that host.
 
+The optional `routine-calendar-v1` capability (protocol 10 only) adds `POST /v1/routine-calendar`
+(`from`, `to`, and an optional `upcomingRunLimit` from 1 to 100; at most 44 days). The host makes the
+calendar of the range with `buildRoutineCalendar` from its own database, so a client sends one request
+for the range, not one for each owner and each routine. It uses the visibility of the agent and channel
+lists: no agent that the member's protocol or access hides, and no archived channel or channel of only
+hidden agents (an admin sees every channel). The response has `routines`, `history` (one entry for each
+routine: `ids`, `times` and `statuses` of the runs that the host recorded in the range) and `scheduled`
+(one entry for each routine: `times`). Each `times` list is in time order: the first number is a Unix
+time in milliseconds and each next number is the gap to the one before it. A scheduled run has the id
+`<routineId>@<ISO time>`. `decodeRoutineCalendarResponse` gives the released `RoutineCalendar` shape and
+`decodeCompactRoutineCalendar` keeps the scheduled times as numbers. When the encoded calendar is larger than the WebRTC body budget (`WEBRTC_FRAME_BODY_BUDGET`), the host answers `tooLarge: true` with empty lists, both decoders give `null`, and the client builds the calendar of that range from the per-routine routes. Without the capability, the mobile
+app, the desktop with a joined server and the web client build the calendar from the per-routine routes
+as before. The host route is `src/main/team-api/route-routine-calendar.ts`.
+
 The optional `routine-run-command-v1` capability (protocol 9 only) adds
 `POST /v1/admin/routines/run-command` (`agentId`, `routineId`). It answers `command`, the command that
 runs that routine from a script on the host, as Routines > Copy run command gives it on this computer.

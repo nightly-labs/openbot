@@ -246,6 +246,7 @@ import type { PushNotificationPreview } from "@/features/push-notifications/push
 import { usePushNotifications } from "@/features/push-notifications/use-push-notifications";
 import { useSyncedNotificationLevelsLoader } from "@/features/push-notifications/use-synced-notification-levels";
 import { QuickActionsSync } from "@/features/quick-actions/quick-actions-sync";
+import { routinePerfMarks } from "@/features/screen-metrics/perf-marks";
 import { workloadProbe } from "@/features/screen-metrics/workload-probe";
 import { forgetAgentBackdrops, retainAgentBackdrops } from "@/features/settings/model/chat-backdrop";
 import { setSyncedNotificationLevels } from "@/features/settings/model/notification-levels";
@@ -341,6 +342,7 @@ import {
 } from "@/features/workspace/model/pending-approvals";
 import { type QueryScope, queryKeys } from "@/features/workspace/model/query-keys";
 import { createDownloadQueue, SMALL_DOWNLOADS_IN_FLIGHT } from "@/features/workspace/model/request-lanes";
+import { forgetRoutineReads } from "@/features/workspace/model/routine-read-cache";
 import {
   hasCapability,
   requireCapability,
@@ -1014,6 +1016,8 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       largeDownload?: RemoteLargeDownload,
       download?: RemoteDownloadWatch,
     ): Promise<T> => {
+      const simulatedNetwork = routinePerfMarks.request();
+      if (simulatedNetwork) await simulatedNetwork;
       if (serverId) await connectionWaits.whenConnected(serverId);
       const client = serverId ? connections.current.get(serverId)?.client : null;
       if (!client) throw new ConnectionUnavailableError(currentText().t("mobile.workspace.error.transportNotReady"));
@@ -1202,8 +1206,10 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
             .join("\n");
           const previous = calendarChannels.current.get(serverId);
           calendarChannels.current.set(serverId, open);
-          if (previous !== undefined && previous !== open)
+          if (previous !== undefined && previous !== open) {
+            forgetRoutineReads(serverId);
             void queryClient.invalidateQueries({ queryKey: queryKeys.serverRoutines(queryScope, serverId) });
+          }
           const pinned = preferencesRef.current[serverId]?.pinnedChannels;
           if (!pinned?.length) return;
           const available = new Set(channels.map((channel) => channel.id));

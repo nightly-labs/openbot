@@ -210,6 +210,7 @@
     "perf:web": "bun scripts/web-client-perf-e2e.ts",
     "perf:remote": "bun scripts/remote-sync-perf-e2e.ts",
     "perf:actions": "bun scripts/remote-action-perf-e2e.ts",
+    "perf:schedule": "bun scripts/routine-schedule-perf-e2e.ts",
     "perf:joined-stream": "bun scripts/joined-stream-perf-e2e.ts",
     "preview": "bun scripts/preview.ts",
     "storybook": "bun scripts/dev-storybook.ts",

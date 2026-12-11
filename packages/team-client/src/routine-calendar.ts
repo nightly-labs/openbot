@@ -23,12 +23,13 @@ export const buildRoutineCalendar = Effect.fn("RoutineCalendar.build")(function*
   now: Date,
   source: RoutineCalendarSource<E>,
   upcomingRunLimit?: number,
+  concurrency = PARALLEL_REQUESTS,
 ): Effect.fn.Return<RoutineCalendar, E> {
   const owners = yield* source.owners();
   const lists = yield* Effect.forEach(
     owners,
     (owner) => source.routines(owner).pipe(Effect.map((routines) => routines.map((routine) => ({ owner, routine })))),
-    { concurrency: PARALLEL_REQUESTS },
+    { concurrency },
   );
   const routines = lists.flat();
   const runLists = yield* Effect.forEach(
@@ -45,7 +46,7 @@ export const buildRoutineCalendar = Effect.fn("RoutineCalendar.build")(function*
         });
         return routineRuns(routine, history, range, now, upcomingRunLimit);
       }),
-    { concurrency: PARALLEL_REQUESTS },
+    { concurrency },
   );
   return {
     routines: routines.map(({ owner, routine }) => ({

@@ -82,6 +82,8 @@ export const messages = defineMessages("error.team", {
   "error.team.activeQueuesUnsupported": "This connection cannot show the queues of all agents.",
   "error.team.routinesOnceUnsupported": "This connection cannot save routines that run once.",
   "error.team.routineRunCommandUnsupported": "This connection cannot give the run command of a routine.",
+  "error.team.routineCalendarUnsupported": "This connection cannot load the routine schedule.",
+  "error.team.routineCalendarInvalid": "The routine schedule request is invalid.",
   "error.team.threadQueueUnsupported": "This connection cannot show the queue of a side thread.",
   "error.team.threadRequestsUnsupported": "This connection cannot show the requests of a side thread to other agents.",
   "error.team.hostTurnLimitsUnsupported": "This connection cannot show or change the thread limits of the server.",
