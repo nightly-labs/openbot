@@ -107,15 +107,18 @@ of `null` for a key means that the row is gone for this viewer.
 2. `changed(name, keys?)` marks a collection. `name` can be a base (all parameters) or a full name.
    With `keys` and a `readKeys`, the hub reads only those keys. Otherwise it reads the full view.
    The hub reads in a microtask, once for each viewer key, diffs with the ledger, and pushes the
-   difference. An empty diff sends nothing.
+   difference. An empty diff sends nothing. In one flush, the hub gets the viewer of a connection
+   once, encodes each message to JSON once, and sends the same text to each connection that gets
+   the same change.
 3. `changedLog(name)` marks a log. For each subscriber, the hub calls `since` with the cursor that
    it sent last and pushes the result.
 4. Reads can be asynchronous. The hub runs the work of one connection in order, and a barrier
    answers only after the work that came before it.
 5. A read error sends `sync-unavailable` and drops the ledger.
 
-`TeamApiServer` calls `changed` and `flush` before it broadcasts a reload event, such as
-`channels-changed`. Thus a client that reloads on that event reads a current copy. An agent, access
+`TeamApiServer` marks the changes of an agent event, then calls `flush` one time before it
+broadcasts the event, such as `channels-changed`. Thus a client that reloads on that event reads a
+current copy. An agent, access
 or hidden-agent change marks all collections and logs, because these change what a viewer sees.
 The ledger is lost when the connection closes; the client subscribes again and gets the diff.
 
@@ -219,8 +222,8 @@ does not change a shown column (for example only `last_event_sequence`) records 
 delete of a thread or a channel deletes its change rows. The migration does not fill the table:
 the first window of each client is a `latest` read.
 
-The cursor is `<sequence>.<tag>`. The tag is 12 hex characters of the SHA-256 of the viewer key
-(`teamSyncViewerKey`), the scope and the owner. Thus a cursor of another viewer, another thread or
+The cursor is `<sequence>.<tag>`. The tag is 12 hex characters of the SHA-256 of the shared
+visibility key (`teamSyncSharedKey`), the scope and the owner. Thus a cursor of another viewer, another thread or
 another channel gets `reset`. `since` also answers `reset` for a cursor that does not parse, a
 sequence after the last change, or more than 1,000 changes after the cursor.
 
@@ -275,11 +278,15 @@ that is not in the page rows. Thus the client shows each quoted message, also fo
 Limits:
 
 - The host reads the meta with the same function as HTTP (`readConversationPageFor` with limit 1),
-  so each read also runs the mailbox reconcile.
-- The channel meta marks all channel metas on `channels-changed`, because `waits` depends on the
+  so each read also runs the mailbox reconcile. The agent log `since` reads the same limit-1 page
+  for its head, so a connection that has only the log also gets the reconciled rows.
+  `ConversationQueries` keeps the older count and `oldestAt` of a thread for each marker filter,
+  and reads them again only when the last change sequence of the thread changes.
+- `channels-changed` marks the meta of its channel only. It marks all channel metas when the tasks
+  or the assignments of that channel change (`channelWaitsMark`), because `waits` depends on the
   tasks of other channels. It also marks them on `usage-limit-reached`, `runtime-snapshot` (a usage
   limit ends) and `host-turn-limits-changed`, because `waits` depends on the usage limit and the
-  channel turn limit of each agent.
+  channel turn limit of each agent. The channel meta encodes the page without its messages.
 - HTTP halves a page or cuts long text to fit one WebRTC frame. Sync does not. The rebuilt page
   equals the HTTP page only when the HTTP page fits.
 - `since` does not refresh the queue positions of queued messages (`refreshQueuePositions`).
@@ -415,7 +422,10 @@ load, so the first load reads the synced handles and does not send the same HTTP
    function. Return `null` when the viewer does not have the capability that the route needs.
    Encode the value with `sources.response(...)` and the HTTP method and path, so that the row is
    the HTTP JSON. The per-flush cache key (`teamSyncViewerKey`) has the member, the role, the
-   protocol, all capabilities and the hidden agents, so viewers do not mix.
+   protocol, all capabilities and the hidden agents, so viewers do not mix. Set `shared: true` only
+   when the rows do not depend on the member: the hub then uses `teamSyncSharedKey` (the role, the
+   protocol, the capabilities and the hidden agents), and members with the same view share one
+   read and one encode.
 3. Call `changed(name)` or `changedLog(name)` where the data changes. When a broadcast event tells
    clients to reload, call `flush()` before the broadcast.
 4. In each client, read the handle when its status is `synced` and use HTTP for each other status.
