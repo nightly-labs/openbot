@@ -232,7 +232,11 @@ export function ConversationThread() {
   const marketplaceCard = useThreadMarketplaceSuggestionCard();
   const settingLinkCard = useThreadSettingLinkCard();
   const paymentRecordCard = useThreadNearPaymentCard();
-  const visualReplyCard = useThreadVisualReplyCard(threadComposer.openDraftKey, requestThreadFocus);
+  const visualReplyCard = useThreadVisualReplyCard(
+    threadComposer.openDraftKey,
+    requestThreadFocus,
+    () => props.threads?.open?.id,
+  );
   const questionCard = createThreadQuestionCard({
     agents: () => props.agents,
     onSelectAgent: (agentId) => props.onSelectAgent(agentId),

@@ -186,7 +186,7 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
   const marketplaceCard = useThreadMarketplaceSuggestionCard();
   const settingLinkCard = useThreadSettingLinkCard();
   const paymentRecordCard = useThreadNearPaymentCard();
-  const visualReplyCard = useThreadVisualReplyCard(draftKey, undefined, props.threadId);
+  const visualReplyCard = useThreadVisualReplyCard(draftKey, undefined, () => props.threadId);
   const questionCard = createThreadQuestionCard({
     agents: () => view.agents,
     onSelectAgent: (agentId) => view.onSelectAgent(agentId),
