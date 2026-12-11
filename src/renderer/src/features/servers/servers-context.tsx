@@ -10,6 +10,7 @@ import { createEffect, createMemo, createSignal, flush, onSettled, untrack } fro
 import { actionToast } from "../../action-toast";
 import { FALLBACK_HOST_STATUS } from "../../app-defaults";
 import { createSimpleContext } from "../../simple-context";
+import { sameData } from "../agents/agent-runtime-snapshot";
 import { refreshEndedPlansOnFocus } from "./ServerPlanReminder";
 import {
   olderAppSide,
@@ -21,6 +22,15 @@ import { checkServerUpdate, offerServerUpdate, type ServerUpdateTarget } from ".
 import { serversPort } from "./servers-port";
 
 const LOCAL_SERVER_HIDDEN_STORAGE_KEY = "openbot:local-server-hidden";
+
+function keepEqualServers(current: ServerSummary[], next: ServerSummary[]): ServerSummary[] {
+  const known = new Map(current.map((server) => [server.id, server]));
+  const kept = next.map((server) => {
+    const previous = known.get(server.id);
+    return previous !== undefined && sameData(previous, server) ? previous : server;
+  });
+  return kept.length === current.length && kept.every((server, index) => server === current[index]) ? current : kept;
+}
 
 function readLocalServerHidden(): boolean {
   try {
@@ -35,7 +45,10 @@ const Servers = createSimpleContext({
   init: () => {
     const [serversLoaded, setServersLoaded] = createSignal(false);
     const [serversLoadFailed, setServersLoadFailed] = createSignal(false);
-    const [servers, setServers] = createSignal<ServerSummary[]>([]);
+    const [servers, writeServers] = createSignal<ServerSummary[]>([]);
+    function setServers(next: ServerSummary[] | ((current: ServerSummary[]) => ServerSummary[])): void {
+      writeServers((current) => keepEqualServers(current, typeof next === "function" ? next(current) : next));
+    }
     const [hostStatus, setHostStatus] = createSignal<HostStatus>(FALLBACK_HOST_STATUS);
     const [joinServerOpen, setJoinServerOpen] = createSignal(false);
     const [createLocalServerOpen, setCreateLocalServerOpen] = createSignal(false);

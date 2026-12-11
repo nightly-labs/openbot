@@ -41,6 +41,7 @@ interface QueueRefresh {
 
 const FALLBACK_CONVERSATION_LIMIT = 1;
 const INVALIDATED_CONVERSATION_LIMIT = 50;
+const AGENT_STATE_REFRESH_CONCURRENCY = 4;
 
 export interface RemoteEventRefreshOptions {
   request: RemoteRequestFn;
@@ -237,7 +238,7 @@ export class RemoteEventRefresh {
           this.#emit(serverId, { type: "conversation", snapshot });
           this.#emit(serverId, { type: "queue-changed", snapshot: queue });
         }).pipe(Effect.catch(() => Effect.void)),
-      { concurrency: "unbounded", discard: true },
+      { concurrency: AGENT_STATE_REFRESH_CONCURRENCY, discard: true },
     );
   }).bind(this);
 
