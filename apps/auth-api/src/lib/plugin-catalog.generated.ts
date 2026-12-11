@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "7ad56fa63c9850bac7797e6d5093d0538a3a06f6d1e77794214680af7934ff65",
+  catalogSha256: "74adfa167d6e61d507e528fee305d9d7398867712274828dd18a9fb64d0d8454",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -469,6 +469,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "951bdd6ea65821bf997537679f28085294f51f4ea6ecef85ba306b1672f1bd68",
+    },
+    {
+      slug: "lead-scorer",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "0d9ca9904148e10ec520e8b8195275b52be7d84b7fa11fb361354b2253e84000",
     },
     {
       slug: "artie",
@@ -4511,6 +4517,42 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.apollo.io",
     privacyPolicyUrl: "https://www.apollo.io/privacy-policy",
     termsUrl: "https://www.apollo.io/terms",
+    skills: [],
+  },
+  "lead-scorer": {
+    slug: "lead-scorer",
+    name: "Lead Scorer",
+    tagline: "CRM lists, prospect scoring and outreach drafts",
+    description:
+      "Search companies in your Lead Scorer workspace, organize prospect lists, apply your product scoring criteria and prepare outreach drafts for review. Sign in with your Lead Scorer account. Some actions use credits or require a connected channel.",
+    category: "research",
+    creatorName: "Nymphar.AI",
+    iconUrl:
+      "https://raw.githubusercontent.com/nymphar-ai/lead-scorer-plugin/claude-directory/plugins/lead-scorer-outreach/.claude-plugin/icon.svg",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-company-lists", text: "Show me the company lists in my Lead Scorer workspace." },
+      { id: "prompt-products", text: "Which products and scoring criteria have I saved?" },
+      { id: "prompt-outreach", text: "Help me prepare a first-touch draft for a lead I select." },
+    ],
+    apps: [
+      {
+        id: "app-lead-scorer-mcp",
+        name: "Lead Scorer",
+        description: "Workspace CRM, scoring and outreach tools with browser sign-in.",
+        iconUrl:
+          "https://raw.githubusercontent.com/nymphar-ai/lead-scorer-plugin/claude-directory/plugins/lead-scorer-outreach/.claude-plugin/icon.svg",
+        server: {
+          name: "lead-scorer",
+          transport: "http",
+          url: "https://mcp.lead-scorer.com/mcp",
+          auth: [{ id: "lead-scorer-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://lead-scorer.com/mcp-server",
+    privacyPolicyUrl: "https://lead-scorer.com/privacy",
+    termsUrl: "https://lead-scorer.com/terms",
     skills: [],
   },
   artie: {

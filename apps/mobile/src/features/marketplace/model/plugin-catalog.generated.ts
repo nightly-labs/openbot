@@ -2766,6 +2766,38 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "lead-scorer",
+    name: "Lead Scorer",
+    tagline: "CRM lists, prospect scoring and outreach drafts",
+    description:
+      "Search companies in your Lead Scorer workspace, organize prospect lists, apply your product scoring criteria and prepare outreach drafts for review. Sign in with your Lead Scorer account. Some actions use credits or require a connected channel.",
+    category: "research",
+    creatorName: "Nymphar.AI",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-company-lists", text: "Show me the company lists in my Lead Scorer workspace." },
+      { id: "prompt-products", text: "Which products and scoring criteria have I saved?" },
+      { id: "prompt-outreach", text: "Help me prepare a first-touch draft for a lead I select." },
+    ],
+    websiteUrl: "https://lead-scorer.com/mcp-server",
+    privacyPolicyUrl: "https://lead-scorer.com/privacy",
+    termsUrl: "https://lead-scorer.com/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-lead-scorer-mcp",
+        name: "Lead Scorer",
+        description: "Workspace CRM, scoring and outreach tools with browser sign-in.",
+        server: {
+          name: "lead-scorer",
+          transport: "http",
+          url: "https://mcp.lead-scorer.com/mcp",
+          auth: [{ id: "lead-scorer-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "artie",
     name: "Artie",
     tagline: "Real-time data pipelines",
