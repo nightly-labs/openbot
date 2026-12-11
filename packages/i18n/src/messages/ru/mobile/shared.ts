@@ -2,13 +2,13 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/shared";
 
 export const messages = {
-  "mobile.shared.crop.choose": "Выбрать",
-  "mobile.shared.crop.label": "Кадрирование фото",
-  "mobile.shared.crop.hint": "Перетащите, чтобы сдвинуть фото. Сведите пальцы, чтобы изменить масштаб.",
-  "mobile.shared.splash.loading": "Загрузка аккаунта",
-  "mobile.shared.photo.openFailed": "Не удалось открыть фото. Повторите попытку.",
-  "mobile.shared.photo.tooLarge": "OpenBot не смог уменьшить это фото. Выберите фото попроще.",
-  "mobile.shared.save.changes": "Сохранить изменения",
+  "mobile.shared.crop.choose": "Применить",
+  "mobile.shared.crop.label": "Обрезка фото",
+  "mobile.shared.crop.hint": "Перетаскивайте, чтобы сдвинуть фото. Сводите пальцы, чтобы изменить масштаб.",
+  "mobile.shared.splash.loading": "Аккаунт загружается",
+  "mobile.shared.photo.openFailed": "Не удалось открыть это фото. Повторите попытку.",
+  "mobile.shared.photo.tooLarge": "OpenBot не смог уменьшить это фото до нужного размера. Выберите другое, попроще.",
+  "mobile.shared.save.changes": "Сохранить правки",
   "mobile.shared.permission.openSettings": "Открыть Настройки",
   "mobile.shared.permission.notNow": "Не сейчас",
   "mobile.shared.permission.camera.title": "Доступ к камере выключен",

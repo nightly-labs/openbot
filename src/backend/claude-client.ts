@@ -2760,7 +2760,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       if (runtime.resumedUsage && id && model && isRecord(message.message))
         runtime.requestUsage.set(id, {
           model,
-          usage: withLargerOutputTokens(message.message.usage, runtime.requestUsage.get(id)?.usage),
+          usage: mergedRequestUsage(message.message.usage, runtime.requestUsage.get(id)?.usage),
         });
       const cacheTtl = message.parent_tool_use_id ? null : claudeCacheWriteTtlMs(message.message);
       if (cacheTtl !== null) this.#cacheTtls.set(runtime.id, cacheTtl);
@@ -2934,7 +2934,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         this.#startModelStep(runtime, "working");
       } else if (isRecord(event) && event.type === "message_delta") {
         const request = runtime.streamMessage.id ? runtime.requestUsage.get(runtime.streamMessage.id) : undefined;
-        if (request) request.usage = withLargerOutputTokens(request.usage, event.usage);
+        if (request) request.usage = mergedRequestUsage(request.usage, event.usage);
         const stopReason = isRecord(delta) ? delta.stop_reason : null;
         if (runtime.activeTurn && isString(stopReason)) {
           runtime.activeTurn.continuesCutReply = stopReason === "max_tokens";
@@ -4795,12 +4795,19 @@ function liveContextCategories(
   ];
 }
 
-function withLargerOutputTokens(usage: unknown, other: unknown): DynamicRecord | null {
+const CLAUDE_REQUEST_INPUT_FIELDS = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"] as const;
+
+function mergedRequestUsage(usage: unknown, later: unknown): DynamicRecord | null {
   if (!isDynamicRecord(usage)) return null;
-  if (!isDynamicRecord(other) || !isNumber(other.output_tokens)) return usage;
-  return isNumber(usage.output_tokens) && usage.output_tokens >= other.output_tokens
-    ? usage
-    : { ...usage, output_tokens: other.output_tokens };
+  if (!isDynamicRecord(later)) return usage;
+  const counts = CLAUDE_REQUEST_INPUT_FIELDS.filter((field) => isNumber(later[field]) && later[field] > 0).map(
+    (field) => [field, later[field]],
+  );
+  const output =
+    isNumber(later.output_tokens) && !(isNumber(usage.output_tokens) && usage.output_tokens >= later.output_tokens)
+      ? { output_tokens: later.output_tokens }
+      : {};
+  return { ...usage, ...Object.fromEntries(counts), ...output };
 }
 
 const CLAUDE_TOKEN_FIELDS = [

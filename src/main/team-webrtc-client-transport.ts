@@ -250,6 +250,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
   readonly #active = new Map<string, ActiveHost>();
   readonly #retainedSessions = new Map<string, RetainedSession>();
   readonly #connectRetries = new Map<string, { failure: RemoteWorkflowError; failures: number; retryAt: number }>();
+  readonly #sessionsDroppedForRefusedTicket = new Set<string>();
   readonly #closes = new Map<string, number>();
   readonly #files: TeamWebRtcFileTransfer;
   readonly #pending = new Map<
@@ -883,6 +884,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     this.#active.delete(hostId);
     this.#retainedSessions.delete(hostId);
     this.#connectRetries.delete(hostId);
+    this.#sessionsDroppedForRefusedTicket.delete(hostId);
     this.#closes.set(hostId, (this.#closes.get(hostId) ?? 0) + 1);
     this.#hostSupport.delete(hostId);
     this.#lastAnswerAt.delete(hostId);
@@ -1268,9 +1270,11 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     };
     const failConnect = (failure: RemoteWorkflowError) =>
       Effect.gen({ self: this }, function* () {
-        const retained = this.#retainSession(hostId, active, connectedSessionId);
+        const dropped = this.#dropsSessionAfter(hostId, active, failure);
+        const retained = !dropped && this.#retainSession(hostId, active, connectedSessionId);
         if (this.#active.get(hostId) === active) this.#active.delete(hostId);
         yield* TeamClientBridge.use((bridge) => bridge.disconnect(hostId)).pipe(Effect.catch(() => Effect.void));
+        if (dropped) yield* this.#forgetStoredSession(hostId, active.principalId, connectedSessionId);
         if (!retained && !active.released)
           yield* this.#options
             .endSession(connectedSessionId)
@@ -1476,6 +1480,20 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     return cache.get(current.principalId, hostId)?.sessionId === current.sessionId;
   }
 
+  #dropsSessionAfter(hostId: string, active: ActiveHost, failure: RemoteWorkflowError): boolean {
+    if (active.cancelled || active.released || this.#active.get(hostId) !== active) return false;
+    const refused = failure.cause instanceof TeamWebRtcConnectError && failure.cause.code === "authentication_required";
+    if (!refused || this.#sessionsDroppedForRefusedTicket.has(hostId)) return false;
+    this.#sessionsDroppedForRefusedTicket.add(hostId);
+    return true;
+  }
+
+  #forgetStoredSession(hostId: string, principalId: string, sessionId: string): Effect.Effect<void> {
+    const cache = this.#options.sessionCache;
+    if (cache?.get(principalId, hostId)?.sessionId !== sessionId) return Effect.void;
+    return cache.delete(hostId);
+  }
+
   #retainSession(hostId: string, active: ActiveHost, sessionId: string): boolean {
     if (active.cancelled || this.#active.get(hostId) !== active) return false;
     this.#retainedSessions.set(hostId, {
@@ -1599,6 +1617,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
   #finishConnected(hostId: string, active: ActiveHost): void {
     this.#files.setPeerAuthenticated(hostId, true);
     this.#connectRetries.delete(hostId);
+    this.#sessionsDroppedForRefusedTicket.delete(hostId);
     active.connected = true;
     active.connecting = null;
     this.#options.connectTrace?.mark(hostId, "auth");
