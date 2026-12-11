@@ -3,6 +3,7 @@ import {
   type AgentDockDisplay,
   type AgentDockDisplayInfo,
   type AgentDockEdge,
+  findAgentDockDisplay,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import {
@@ -33,6 +34,7 @@ import { agentDockPort } from "../agent-dock/agent-dock-port";
 import {
   type AgentDockPlacement,
   agentDockSeats,
+  saveAgentDockDisplayBounds,
   setAgentDockPreference,
   setAgentDockSeats,
   useAgentDockPreference,
@@ -289,13 +291,16 @@ function ChoiceSelect<T extends string>(props: {
   );
 }
 
-function displayKey(display: AgentDockDisplay): string {
-  return display.kind === "display" ? `display:${display.id}` : display.kind;
+function displayKey(display: AgentDockDisplay, displays: readonly AgentDockDisplayInfo[]): string {
+  if (display.kind !== "display") return display.kind;
+  return `display:${(findAgentDockDisplay(display, displays) ?? display).id}`;
 }
 
-function keyDisplay(key: string): AgentDockDisplay {
+function keyDisplay(key: string, displays: readonly AgentDockDisplayInfo[]): AgentDockDisplay {
   if (key === "window" || key === "primary" || key === "all") return { kind: key };
-  return { kind: "display", id: Number(key.slice("display:".length)) };
+  const id = Number(key.slice("display:".length));
+  const bounds = displays.find((display) => display.id === id)?.bounds;
+  return { kind: "display", id, ...(bounds && { bounds: { ...bounds } }) };
 }
 
 function sameKeys(before: string[], after: string[]): boolean {
@@ -311,13 +316,17 @@ function DisplaySelect(props: {
   const i18n = useI18n();
   const [displays, setDisplays] = createSignal<AgentDockDisplayInfo[]>([]);
   let active = true;
-  const load = () =>
+  const load = () => {
+    const checked = props.value;
     void agentDockPort()
       .agentDock.listDisplays()
       .then((list) => {
-        if (active) setDisplays(list);
+        if (!active) return;
+        setDisplays(list);
+        saveAgentDockDisplayBounds(list, checked);
       })
       .catch(() => undefined);
+  };
   onSettled(() => {
     load();
     return () => {
@@ -328,7 +337,7 @@ function DisplaySelect(props: {
   const options = createMemo(
     (): string[] => {
       const listed = displays().map((display) => `display:${display.id}`);
-      const saved = displayKey(props.value);
+      const saved = displayKey(props.value, displays());
       const extra = props.value.kind === "display" && !listed.includes(saved) ? [saved] : [];
       return ["window", "primary", "all", ...listed, ...extra];
     },
@@ -348,13 +357,13 @@ function DisplaySelect(props: {
     <Select<string>
       class="settings-modal-select"
       options={options()}
-      value={displayKey(props.value)}
+      value={displayKey(props.value, displays())}
       disabled={props.disabled}
       onOpenChange={(open) => {
         if (open) load();
       }}
       onChange={(key) => {
-        if (key && key !== displayKey(props.value)) props.onChange(keyDisplay(key));
+        if (key && key !== displayKey(props.value, displays())) props.onChange(keyDisplay(key, displays()));
       }}
       placement="bottom-end"
       sameWidth={false}

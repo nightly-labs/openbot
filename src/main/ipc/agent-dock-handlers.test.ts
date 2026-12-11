@@ -84,7 +84,15 @@ const PRESENTATION: AgentDockPresentation = {
   results: [],
 };
 
-const DISPLAYS = [{ id: 1, label: "Built-in Retina Display", primary: true, internal: true }];
+const DISPLAYS = [
+  {
+    id: 1,
+    label: "Built-in Retina Display",
+    primary: true,
+    internal: true,
+    bounds: { x: 0, y: 0, width: 1512, height: 982 },
+  },
+];
 
 const SEND: AgentDockAction = {
   type: "send",

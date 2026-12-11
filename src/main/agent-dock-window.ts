@@ -12,6 +12,7 @@ import type {
 import {
   AGENT_DOCK_LIMITS,
   AGENT_DOCK_SIZE_LIMITS,
+  findAgentDockDisplay,
   IPC_ENDPOINTS,
   sameAgentDockDisplayBounds,
 } from "@openbot/contracts/ipc";
@@ -137,6 +138,7 @@ export class AgentDockWindowController {
         label: display.label.slice(0, AGENT_DOCK_LIMITS.displayLabel),
         primary: display.id === primary.id,
         internal: display.internal,
+        bounds: { ...display.bounds },
       }));
   }
 
@@ -146,7 +148,7 @@ export class AgentDockWindowController {
     if (choice?.kind === "all") return screen.getAllDisplays().slice(0, AGENT_DOCK_LIMITS.displays);
     if (choice?.kind === "primary") return [screen.getPrimaryDisplay()];
     if (choice?.kind === "display") {
-      const chosen = screen.getAllDisplays().find((display) => display.id === choice.id);
+      const chosen = findAgentDockDisplay(choice, screen.getAllDisplays());
       if (chosen) return [chosen];
     }
     const main = this.#options.getMainWindow();
