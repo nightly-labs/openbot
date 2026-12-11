@@ -39,13 +39,19 @@ export interface InboundFile {
 
 export const CANCEL_TEXT = /^(cancel|stop)$/i;
 
+const CLAUDE_FOLDER_FAILURE_KEYS: readonly string[] = [
+  "error.provider.claudeFolderUnavailable",
+  "error.provider.claudeFolderReadOnly",
+];
+
 export function chatFailureReason(error: string | null | undefined): string | null {
   if (!error) return null;
   if (isFixedSourceText(error)) return matchingSourceKeys(error).some((key) => key.startsWith("error.")) ? error : null;
   const signInExpired = AGENT_PROVIDERS.some(
     (provider) => error === sourceText("error.provider.signInExpired", { provider: agentProviderName(provider) }),
   );
-  return signInExpired ? error : null;
+  const claudeFolder = matchingSourceKeys(error).some((key) => CLAUDE_FOLDER_FAILURE_KEYS.includes(key));
+  return signInExpired || claudeFolder ? error : null;
 }
 
 export interface InboundMessage {

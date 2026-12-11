@@ -226,6 +226,10 @@ export const messages = {
   "error.provider.codexModelProvider":
     "이 컴퓨터의 Codex는 다른 모델 제공자를 사용하고, 이 제공자는 ChatGPT 로그인이나 OpenAI API 키를 사용하지 않아요. ChatGPT 에이전트는 지금 이 제공자를 사용할 수 있어요. ChatGPT 계정을 사용하려면 Codex의 모델 제공자를 OpenAI로 다시 설정하세요.",
   "error.provider.signInExpired": "{provider} 로그인이 만료되었어요. 계속하려면 다시 로그인하세요.",
+  "error.provider.claudeFolderUnavailable":
+    "Claude 폴더 {path}을(를) 사용할 수 없어서 Claude가 로그인을 갱신할 수 없습니다. 이 폴더가 있는 드라이브를 연결하거나, Claude가 새 폴더를 만들 수 있도록 링크 이름을 바꾼 다음 다시 시도하세요.",
+  "error.provider.claudeFolderReadOnly":
+    "Claude 폴더 {path}에 쓸 수 없어서 Claude가 로그인을 갱신할 수 없습니다. 사용자 계정에 이 폴더의 쓰기 권한을 준 다음 메시지를 다시 보내세요.",
   "error.provider.cliActivateFailed": "OpenBot이 관리형 CLI를 활성화할 수 없었어요.",
   "error.provider.noMainlandChinaSignIn": "{provider}에는 중국 본토용 로그인이 없습니다.",
   "error.provider.cliNewVersionNotStarted": "새 버전이 시작되지 않았어요.",
