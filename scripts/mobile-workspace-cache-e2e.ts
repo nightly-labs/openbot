@@ -206,6 +206,7 @@ interface CacheApi<Read> {
 interface CacheModule<Read> {
   createWorkspaceCache(scope: string): CacheApi<Read> | null;
   deleteWorkspaceCaches(): Promise<void>;
+  WORKSPACE_CACHE_SYNC_COLLECTIONS?: ReadonlySet<string>;
 }
 
 function splitReleasedBase() {
@@ -633,6 +634,19 @@ await check(
     return { agentVersions: agentSeeds.length, checkpoints: savedLogs.size, droppedLog: STALE_LOG_AGENT };
   },
 );
+
+await check("the cache saves and restores only the collections that the sync snapshot keeps", async () => {
+  const kept = current.WORKSPACE_CACHE_SYNC_COLLECTIONS;
+  assert.ok(kept, "The cache does not name the collections that it saves.");
+  const state = syncStateOf(value);
+  const collections = new Map(state.collections);
+  collections.set("queue.v1", [{ key: "queue-item", version: "queue-v1", value: { id: "queue-item" } }]);
+  collections.set("conversation-reads.v1", [{ key: "agent-0", version: "read-v1", value: { id: "agent-0" } }]);
+  assert.equal(await currentCache.write(SERVER_ID, value, undefined, { ...state, collections }), true);
+  const head = await currentCache.read(SERVER_ID);
+  assert.deepEqual([...(head?.syncCollections?.keys() ?? [])].sort(), [...kept].sort());
+  return { collections: [...kept] };
+});
 
 await check("the released split bundle reads and replaces the files that have the sync fields (rollback)", async () => {
   await currentCache.write(SERVER_ID, value, undefined, syncStateOf(value));

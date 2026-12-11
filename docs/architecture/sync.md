@@ -417,7 +417,8 @@ load, so the first load reads the synced handles and does not send the same HTTP
   `have` and `after`. It reads `GET /v1/compatibility` again in the background. When the
   capabilities are the same, nothing more occurs. When they changed, the client is configured
   again. An update-required answer or safe mode closes the client and keeps its log checkpoints.
-  An error keeps the client as it is.
+  Each next reconnect reads `GET /v1/compatibility` again, and an answer that permits sync starts
+  a new client from the saved checkpoints. An error keeps the client as it is.
 - After a transport reset (a new peer connection), the client reads `GET /v1/compatibility` before
   it sends a sync message. An error keeps sync paused.
 - A host message that does not decode pauses the client and resubscribes. After 3 such messages
@@ -430,13 +431,15 @@ load, so the first load reads the synced handles and does not send the same HTTP
 - A chat screen holds `agent-messages.v1` (limit 50) and `conversation-meta.v1` of its agent. A
   channel screen holds `channel-messages.v1` (limit 100) and `channel-meta.v1`. The latest-page
   read uses the rebuilt page, cut to the mobile HTTP page shape. When the helper returns `null`,
-  the read uses the last rebuilt page. While the log or the meta is not `synced`, there is no page
+  there is no page and the read uses HTTP. While the log or the meta is not `synced`, there is no page
   and the read uses HTTP. Older pages and streaming deltas stay on HTTP and events.
 - A conversation log that holds more than 100 rows, or a channel log that holds more than 200
   rows, opens again without a cursor. Until the new log is `synced`, the read uses the last
   rebuilt page.
 - The encrypted workspace cache saves the collection versions (`syncVersions` in
-  `~workspace.bin`) and the log checkpoints (`syncLogs` in `~pages.bin`). Each one is saved only
+  `~workspace.bin`) and the log checkpoints (`syncLogs` in `~pages.bin`). It saves only the
+  versions of `agents.v1` and `channels.v1` (`WORKSPACE_CACHE_SYNC_COLLECTIONS`), so a change in
+  another collection does not write the cache again. Each one is saved only
   with the cached data that it agrees with, and counts in the 6 MB limit. A cold start seeds the
   sync client with them (`seedCollection`, `seedLog`).
 - `agents.v1` sorts by the `agentOrder` of the sidebar layout first. Then it keeps the previous

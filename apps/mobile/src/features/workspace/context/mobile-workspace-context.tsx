@@ -379,6 +379,7 @@ import { appendTurnStepLine, latestThoughtId } from "@/features/workspace/model/
 import {
   type CachedPages,
   createWorkspaceCache,
+  WORKSPACE_CACHE_SYNC_COLLECTIONS,
   workspaceSyncFingerprint,
 } from "@/features/workspace/model/workspace-cache";
 import {
@@ -1345,7 +1346,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       const warmedConversations = new Set(agents.map((agent) => agent.id).filter((id) => warmedAgentIds.has(id)));
       const warmedChannels = new Set(channelStore.warmedChannelIds(serverId));
       const syncState = {
-        collections: serverSync.collectionVersions(serverId),
+        collections: serverSync.collectionVersions(serverId, WORKSPACE_CACHE_SYNC_COLLECTIONS),
         logs: serverSync.logCheckpoints(serverId),
       };
       const inputs = [

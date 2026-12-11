@@ -66,6 +66,7 @@ interface ServerSync {
   capabilities: ReadonlySet<string>;
   send: SendSync | null;
   confirmed: boolean;
+  confirmRefused: boolean;
   needsConfirm: boolean;
   online: boolean;
   active: boolean;
@@ -193,10 +194,15 @@ export class MobileServerSync {
     server.logSeeds.set(name, checkpoint);
   }
 
-  collectionVersions(serverId: string): ReadonlyMap<string, readonly SyncSeedEntry[]> {
+  collectionVersions(
+    serverId: string,
+    names: ReadonlySet<string> | null = null,
+  ): ReadonlyMap<string, readonly SyncSeedEntry[]> {
     const server = this.#servers.get(serverId);
-    const result = new Map(server?.collectionSeeds ?? []);
+    const kept = (name: string) => !names || names.has(name);
+    const result = new Map([...(server?.collectionSeeds ?? [])].filter(([name]) => kept(name)));
     for (const [name, binding] of server?.bindings ?? []) {
+      if (!kept(name)) continue;
       const entries = binding.entries();
       if (entries) result.set(name, entries);
     }
@@ -233,6 +239,7 @@ export class MobileServerSync {
     const server = this.#server(serverId);
     server.send = send;
     server.online = true;
+    server.confirmRefused = false;
     if (!capabilities.includes(SYNC_CAPABILITY)) {
       server.confirmed = false;
       server.capabilities = new Set();
@@ -336,6 +343,7 @@ export class MobileServerSync {
     server.send = null;
     server.online = false;
     server.confirmed = false;
+    server.confirmRefused = false;
     server.epoch += 1;
     server.capabilities = new Set();
   }
@@ -351,7 +359,7 @@ export class MobileServerSync {
   #reconfirm(serverId: string, server: ServerSync, background: boolean): void {
     const confirm = this.#confirm;
     const send = server.send;
-    if (!confirm || !send || !server.client) return;
+    if (!confirm || !send || (!server.client && !server.confirmRefused)) return;
     const epoch = server.epoch;
     const current = () =>
       this.#servers.get(serverId) === server && server.epoch === epoch && server.online && server.send === send;
@@ -365,6 +373,7 @@ export class MobileServerSync {
         supportLog.add("warn", "connection", `${serverId} sync confirm: ${supportLogValue(error)}`);
         if (!(error instanceof SyncConfirmRefused) || !current()) return;
         server.confirmed = false;
+        server.confirmRefused = true;
         this.#close(serverId, server);
       },
     );
@@ -378,6 +387,7 @@ export class MobileServerSync {
         capabilities: new Set(),
         send: null,
         confirmed: false,
+        confirmRefused: false,
         needsConfirm: true,
         online: false,
         active: true,

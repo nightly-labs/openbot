@@ -17,7 +17,10 @@ import {
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { encodeTeamCapabilitiesV10 } from "@openbot/contracts/team-protocol/current";
 import { AGENTS_SYNC_COLLECTION, CHANNELS_SYNC_COLLECTION } from "@openbot/contracts/team-protocol/sync-collections";
-import { AGENT_MESSAGES_SYNC_LOG } from "@openbot/contracts/team-protocol/sync-logs";
+import {
+  AGENT_MESSAGES_SYNC_LOG,
+  CONVERSATION_PAGE_META_SYNC_COLLECTION,
+} from "@openbot/contracts/team-protocol/sync-logs";
 import {
   decodeSyncServerMessage,
   SYNC_CAPABILITY,
@@ -56,6 +59,7 @@ const BULK_MESSAGES = 100;
 const LOG_LIMIT = 50;
 const LOG_ROWS = 100;
 const MAX_REFUSED_MESSAGES = 3;
+const CACHED_COLLECTIONS: ReadonlySet<string> = new Set([AGENTS_SYNC_COLLECTION.name, CHANNELS_SYNC_COLLECTION.name]);
 const require = createRequire(import.meta.url);
 
 plugin({
@@ -101,7 +105,7 @@ interface MobileSync {
   ): Binding<CollectionHandle>;
   seedCollection(serverId: string, name: string, entries: readonly SeedEntry[]): void;
   seedLog(serverId: string, name: string, checkpoint: SeedLog): void;
-  collectionVersions(serverId: string): ReadonlyMap<string, readonly SeedEntry[]>;
+  collectionVersions(serverId: string, names?: ReadonlySet<string> | null): ReadonlyMap<string, readonly SeedEntry[]>;
   logCheckpoints(serverId: string): ReadonlyMap<string, SeedLog>;
   noteWrite(serverId: string, method: string, path: string): void;
   settle(serverId: string, scope: "workflows" | "messages" | "channels" | "workspace"): Promise<void>;
@@ -451,6 +455,13 @@ function haveOf(entries: readonly { key: string; version: string }[]): string[] 
   return entries.map((entry) => `${entry.key}@${entry.version}`).sort();
 }
 
+function versionsOf(collections: ReadonlyMap<string, readonly SeedEntry[]>): string {
+  return [...collections]
+    .map(([name, entries]) => `${name}=${haveOf(entries).join(",")}`)
+    .sort()
+    .join("\n");
+}
+
 try {
   await runCauseEffect(sidebar.initialize());
   await runCauseEffect(agentStore.initialize());
@@ -628,6 +639,48 @@ try {
     assert.deepEqual(pageIds(logs.page(SERVER, agent.id)), await httpMessageIds(token, agent.id, LOG_LIMIT));
     return { cursor: checkpoint.cursor, rows: checkpoint.rows.length };
   });
+
+  await step("confirm refused: a later reconnect whose confirm succeeds starts sync again", async () => {
+    await link.reconnect(() => {
+      nextConfirm = () => Promise.reject(new SyncConfirmRefused("safe mode"));
+    });
+    await waitFor(() => agentsBinding.current() === null);
+    const checkpoint = mobile.logCheckpoints(SERVER).get(agentLog);
+    assert.ok(checkpoint, "The closed client lost the log checkpoint.");
+    const calls = confirmCalls;
+    const before = mark(link);
+    await link.reconnect();
+    assert.equal(confirmCalls, calls + 1, "The reconnect after the refusal did not confirm again.");
+    await waitFor(() => logSyncedSince(link, before, agentLog) && agentsSynced() && pageReady());
+    assert.equal(
+      logSubscribesSince(link, before, agentLog)[0]?.after,
+      checkpoint.cursor,
+      "The restarted client did not resume after the saved cursor.",
+    );
+    assert.deepEqual(pageIds(logs.page(SERVER, agent.id)), await httpMessageIds(token, agent.id, LOG_LIMIT));
+    return { cursor: checkpoint.cursor, subscribes: subscribesSince(link, before).length };
+  });
+
+  await step(
+    "cache snapshot: a change in a collection that the cache does not save keeps the saved versions",
+    async () => {
+      const pageMeta = syncName(CONVERSATION_PAGE_META_SYNC_COLLECTION.name, agent.id);
+      const metaVersions = () => haveOf(mobile.collectionVersions(SERVER).get(pageMeta) ?? []).join(",");
+      const cached = () => versionsOf(mobile.collectionVersions(SERVER, CACHED_COLLECTIONS));
+      assert.ok(metaVersions(), "The page meta collection has no versions.");
+      assert.deepEqual(
+        [...mobile.collectionVersions(SERVER, CACHED_COLLECTIONS).keys()].sort(),
+        [...CACHED_COLLECTIONS].sort(),
+        "The cache snapshot does not hold exactly the saved collections.",
+      );
+      const savedMeta = metaVersions();
+      const saved = cached();
+      writeAgentMessages([message("unrelated", 60, "A change outside the saved collections.")]);
+      await waitFor(() => metaVersions() !== savedMeta);
+      assert.equal(cached(), saved, "A page meta change changed the cache snapshot.");
+      return { pageMeta, collections: [...CACHED_COLLECTIONS] };
+    },
+  );
 
   await step("transport reset: the client confirms before it resubscribes", async () => {
     const confirmed = deferred<readonly string[]>();

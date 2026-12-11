@@ -113,7 +113,7 @@ class SyncedMessageLogs<Entity, Meta, Page> {
     const snapshot = meta.get(SYNC_SNAPSHOT_KEY);
     if (!snapshot) return undefined;
     const page = this.#options.build(log, snapshot);
-    if (!page) return entry.lastPage;
+    if (!page) return entry.reopening ? entry.lastPage : null;
     entry.lastPage = page;
     entry.reopening = false;
     return page;

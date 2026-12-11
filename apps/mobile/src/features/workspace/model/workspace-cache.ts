@@ -40,6 +40,11 @@ interface WorkspaceCacheWarmIds {
   channels?: ReadonlySet<string>;
 }
 
+export const WORKSPACE_CACHE_SYNC_COLLECTIONS: ReadonlySet<string> = new Set([
+  AGENTS_SYNC_COLLECTION.name,
+  CHANNELS_SYNC_COLLECTION.name,
+]);
+
 export interface WorkspaceSyncState {
   collections: ReadonlyMap<string, readonly SyncSeedEntry[]>;
   logs: ReadonlyMap<string, SyncSeedLog>;
