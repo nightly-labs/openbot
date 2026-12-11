@@ -93,7 +93,7 @@ import {
 } from "./finish-check";
 import { readCapturedSteps } from "./handoff-tool-steps";
 import type { ImageGenRuntime } from "./image-gen-runtime";
-import { markIncompleteMediaGeneration } from "./image-generation";
+import { generatedMediaKind, markIncompleteMediaGeneration } from "./image-generation";
 import { type InstructionsChanges, instructionsChangeMessage, writesInstructionFile } from "./instructions-changes";
 import type { MailboxSync } from "./mailbox-sync";
 import { memoryChangesMessage } from "./memory-changes-message";
@@ -2148,7 +2148,9 @@ export class TurnLifecycle {
       case "item/started":
       case "item/completed": {
         if (threadId && !agentId) {
-          this.#applyCodexChildItem(threadId, getRecord(params, "item"));
+          const childItem = getRecord(params, "item");
+          yield* this.#applyCodexChildMedia(threadId, childItem, notification.method === "item/completed");
+          this.#applyCodexChildItem(threadId, childItem);
           return;
         }
         if (!threadId || !agentId) return;
@@ -4891,6 +4893,19 @@ export class TurnLifecycle {
   codexSubagentParent(childThreadId: string): CodexSubagentParent | undefined {
     return this.#codexChildren.get(childThreadId);
   }
+
+  readonly #applyCodexChildMedia = Effect.fn("TurnLifecycle.applyCodexChildMedia")(function* (
+    this: TurnLifecycle,
+    childThreadId: string,
+    item: DynamicRecord | null,
+    completed: boolean,
+  ) {
+    const parent = this.#codexChildren.get(childThreadId);
+    const threadItem = item && toThreadItem(item);
+    if (!parent || !threadItem || !generatedMediaKind(threadItem)) return;
+    if (!completed && !this.#runningTurns.has(parent.turnId)) return;
+    yield* this.#images.handleItem(parent.agentId, parent.threadId, parent.turnId, threadItem, completed);
+  }).bind(this);
 
   #applyCodexChildItem(childThreadId: string, item: DynamicRecord | null): void {
     const parent = this.#codexChildren.get(childThreadId);
