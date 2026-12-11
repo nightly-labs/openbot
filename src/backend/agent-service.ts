@@ -38,6 +38,7 @@ import type {
   AgentTaskWindow,
   AgentUsageLimitReturn,
   AgentWaitsSnapshot,
+  AgentWorkerModel,
   ArchivedAgentTasksPage,
   AskSideQuestionInput,
   AttachmentDataInput,
@@ -938,6 +939,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           this.#drain.scheduleDrain(agentId);
         }).bind(this),
         turnAnswer: (agentId, threadId, turnId) => this.#turnAnswer(agentId, turnId, threadId),
+        workerModelForStart: (agentId) => this.#workerModelForStart(agentId),
         closeTask: (agentId, taskId) => this.closeTask({ agentId, taskId }),
         fork: (work) => {
           Effect.runFork(work.pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
@@ -1472,6 +1474,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       },
       compactBeforeCacheExpiry: (agentId, threadId) =>
         Effect.runFork(this.#compactBeforeCacheExpiry(agentId, threadId).pipe(Effect.forkIn(this.#scope))),
+      threadRuntime: (agent, threadId) => this.#tasks.runtimeForThread(agent, threadId),
     });
     this.#attention = new AttentionRegistry({
       conversation: this.#conversation,
@@ -1695,6 +1698,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       branchThread: (threadId) => this.#tasks.isBranchThread(threadId),
       importedHistory: (threadId) => store.database.threadHasEvent(threadId, HISTORY_IMPORTED_EVENT),
       routineThread: (threadId) => this.#tasks.isRoutineThreadId(threadId),
+      threadRuntime: (agent, threadId) => this.#tasks.runtimeForThread(agent, threadId),
       ...(approvalAutomation === undefined
         ? {}
         : { asksFirst: (agentId: string) => !approvalAutomation.autoApproves(agentId) }),
@@ -1751,6 +1755,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         deliverySettled: (deliveryId, terminal) => this.messaging.deliverySettled(deliveryId, terminal),
         taskOpen: (taskId) => this.#tasks.threadId(taskId) !== null,
         questionsClosed: (agentId, threadId, titles) => this.#attention.noteClosedQuestions(agentId, threadId, titles),
+        threadRuntime: (agent, threadId) => this.#tasks.runtimeForThread(agent, threadId),
       },
     });
     this.channels = new ChannelService(store.database, mailbox, new ChannelImages(store.channelImagesRoot), {
@@ -1886,7 +1891,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       spareGeneration: () => this.#profileClients.hasSpare(),
       awaitDrain: (agentId) => this.#drain.taskFor(agentId)?.pipe(toChannelOperationError),
       contextCharacters: (agentId, threadId) => {
-        const agent = this.#store.get(agentId);
+        const stored = this.#store.get(agentId);
+        const agent = stored ? this.#tasks.runtimeForThread(stored, threadId) : undefined;
         const session = agent ? this.#store.database.activeProviderSession(threadId, agent.provider) : null;
         return session ? this.#compaction.contextInputCharacters(session.externalSessionId) : 120_000;
       },
@@ -2111,13 +2117,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             Effect.catch((failure) => Effect.sync(() => this.#emitError("usage_limit_release_failed", failure.cause))),
             Effect.andThen(
               Effect.forEach(
-                this.#store
-                  .list()
-                  .filter(
-                    (agent) =>
-                      agent.usageLimitReturn?.provider === limit.provider &&
-                      agent.usageLimitReturn.model === limit.model,
-                  ),
+                this.#store.list().filter(
+                  (agent) =>
+                    (agent.usageLimitReturn?.provider === limit.provider &&
+                      agent.usageLimitReturn.model === limit.model) ||
+                    this.#tasks.openTaskIds(agent.id).some((taskId) => {
+                      const choice = this.#tasks.modelChoice(taskId);
+                      return choice !== null && choice.provider === limit.provider && choice.model === limit.model;
+                    }),
+                ),
                 (agent) => Effect.sync(() => this.#drain.scheduleDrain(agent.id)),
                 { discard: true },
               ),
@@ -2164,7 +2172,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         isDeleting: (agentId) => this.#removal.deleting().has(agentId),
         servesModel: (model, provider, configRevision) => this.#endpoints.servesClient(model, provider, configRevision),
         requeueChannelDelivery: (deliveryId, continueWork) => this.#requeueChannelDelivery(deliveryId, continueWork),
-        mayFailOver: (agentId) => this.#mayFailOver(agentId),
+        mayFailOver: (agentId, taskId) => this.#mayFailOver(agentId, taskId),
+        followTaskUsageLimit: (agentId, taskId) => this.#startTaskUsageLimitMove(agentId, taskId),
         turnEnded: (turnId) => this.#turn.hasEnded(turnId),
         turnRunning: (turnId) => this.#turn.turnStartedAt(turnId) !== null,
         staleTurnSettlement: (agentId, threadId, turnId, channelLaneId) =>
@@ -2294,6 +2303,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         closedQuestions: (deliveryId) => this.#closedQuestionNotes.get(deliveryId)?.titles ?? [],
         turnSession: (turnId) => this.#turn.turnSession(turnId),
         asksUserInTurn: (agentId, threadId, turnId) => this.#attention.asksUserInTurn(agentId, threadId, turnId),
+        threadRuntime: (agent, threadId) => this.#tasks.runtimeForThread(agent, threadId),
       },
     });
     this.#turn = new TurnLifecycle({
@@ -2335,12 +2345,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         emitToolUsage: (usage) => this.emit("toolUsage", usage),
         turnModel: (agentId, turnId) => this.#drain.modelForTurn(agentId, turnId),
         turnAccount: (agentId, turnId) => this.#drain.accountForTurn(agentId, turnId),
-        mayFailOver: (agentId) => this.#mayFailOver(agentId),
-        backupReadyAt: (agentId) => this.#backupReadyAt(agentId),
-        blockedBackups: (agentId) => this.#blockedBackups(agentId),
-        poolHasOtherAccount: (agentId) => this.#poolHasOtherAccount(agentId),
-        poolMovesOffAccount: (agentId) => this.#poolMovesOffAccount(agentId),
-        mayContinueOnBackup: (agentId) => this.#mayContinueStoppedWork(agentId),
+        mayFailOver: (agentId, taskId) => this.#mayFailOver(agentId, taskId),
+        backupReadyAt: (agentId, taskId) => this.#backupReadyAt(agentId, taskId),
+        blockedBackups: (agentId, taskId) => this.#blockedBackups(agentId, taskId),
+        poolHasOtherAccount: (agentId, taskId) => this.#poolHasOtherAccount(agentId, taskId),
+        poolMovesOffAccount: (agentId, taskId) => this.#poolMovesOffAccount(agentId, taskId),
+        mayContinueOnBackup: (agentId, taskId) => this.#mayContinueStoppedWork(agentId, taskId),
         requeueChannelDelivery: (deliveryId, continueWork) => this.#requeueChannelDelivery(deliveryId, continueWork),
         keepChannelDelivery: (deliveryId) => this.channels.keepForRetry(deliveryId),
         quietRoutineDelivery: (deliveryId) => this.#routines.quietRunForDelivery(deliveryId),
@@ -4694,87 +4704,133 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     };
     if (input.provider !== undefined || input.model !== undefined || input.providerAccountId !== undefined)
       yield* this.#settleStaleTaskTurns(input.agentId);
-    const { previous, requestedModel, requestedProvider, previousAccount, requestedAccount, poolAccount } =
-      yield* lifecycleStep("validate agent update", () => {
-        this.#conversation.requireKnownAgent(input.agentId);
-        const previous = this.#store.get(input.agentId);
-        const modelProvider = input.provider ?? (previous ? providerForAgent(previous) : undefined);
-        const accountModel = (accountId: string | undefined) =>
-          modelProvider
-            ? this.#providers.accountModels(modelProvider, accountId).find((model) => model.id === input.model)
-            : undefined;
-        const listedModel = input.model
-          ? (this.#endpoints
-              .available()
-              .find((model) => model.id === input.model && (!modelProvider || model.provider === modelProvider)) ??
-            accountModel(
-              input.providerAccountId !== undefined
-                ? (input.providerAccountId ?? undefined)
-                : previous?.providerAccountId,
-            ))
+    const {
+      previous,
+      requestedModel,
+      requestedProvider,
+      previousAccount,
+      requestedAccount,
+      poolAccount,
+      normalizedWorkerModel,
+    } = yield* lifecycleStep("validate agent update", () => {
+      this.#conversation.requireKnownAgent(input.agentId);
+      const previous = this.#store.get(input.agentId);
+      const modelProvider = input.provider ?? (previous ? providerForAgent(previous) : undefined);
+      const accountModel = (accountId: string | undefined) =>
+        modelProvider
+          ? this.#providers.accountModels(modelProvider, accountId).find((model) => model.id === input.model)
           : undefined;
-        const poolAccount =
-          input.model && !listedModel && !input.providerAccountId && modelProvider
-            ? this.#poolAccountForModel(
-                modelProvider,
-                input.model,
-                input.providerAccountId === undefined && previous && providerForAgent(previous) === modelProvider
-                  ? previous.providerAccountId
-                  : undefined,
-                input.agentId,
-              )
-            : undefined;
-        const requestedModel = listedModel ?? (poolAccount === undefined ? undefined : accountModel(poolAccount));
-        if (input.model && !requestedModel) {
+      const listedModel = input.model
+        ? (this.#endpoints
+            .available()
+            .find((model) => model.id === input.model && (!modelProvider || model.provider === modelProvider)) ??
+          accountModel(
+            input.providerAccountId !== undefined
+              ? (input.providerAccountId ?? undefined)
+              : previous?.providerAccountId,
+          ))
+        : undefined;
+      const poolAccount =
+        input.model && !listedModel && !input.providerAccountId && modelProvider
+          ? this.#poolAccountForModel(
+              modelProvider,
+              input.model,
+              input.providerAccountId === undefined && previous && providerForAgent(previous) === modelProvider
+                ? previous.providerAccountId
+                : undefined,
+              input.agentId,
+            )
+          : undefined;
+      const requestedModel = listedModel ?? (poolAccount === undefined ? undefined : accountModel(poolAccount));
+      if (input.model && !requestedModel) {
+        throw modelUnavailableError(
+          input.model,
+          modelProvider,
+          this.#endpoints.available(),
+          this.#providers.status().providers ?? [],
+        );
+      }
+      const requestedProvider = input.provider ?? requestedModel?.provider ?? previous?.provider;
+      if (input.provider && requestedModel && requestedModel.provider !== input.provider) {
+        throw new AgentSettingsRefused(sourceText("error.agent.modelProviderMismatch"));
+      }
+      const confinedProvider = requestedProvider ?? (previous ? providerForAgent(previous) : undefined);
+      const providerMove =
+        (move === null || move === "next-turn" || move === "pool") &&
+        previous !== undefined &&
+        confinedProvider !== providerForAgent(previous);
+      if (
+        (input.access ?? (providerMove ? previous?.access : undefined)) === "workspace" &&
+        confinedProvider !== undefined &&
+        workspaceOnlyUnavailable(confinedProvider)
+      ) {
+        throw new AgentSettingsRefused(sourceText("error.agent.workspaceOnlyMacOnly"));
+      }
+      if (requestedProvider && previous && requestedProvider !== providerForAgent(previous)) {
+        if (!input.model || !input.provider) {
+          throw new Error("Changing provider requires an atomic provider and model selection.");
+        }
+        if (!queueWhileBusy) requireIdle(previous);
+      }
+      const previousAccount = previous ? agentProviderAccount(previous) : null;
+      const requestedAccount =
+        input.providerAccountId !== undefined || poolAccount !== undefined
+          ? agentProviderAccount({ providerAccountId: input.providerAccountId ?? poolAccount })
+          : previous && requestedProvider !== providerForAgent(previous)
+            ? null
+            : previousAccount;
+      if (
+        requestedAccount &&
+        input.providerAccountId !== undefined &&
+        (!requestedProvider || !this.#providers.hasProviderAccount(requestedProvider, requestedAccount))
+      )
+        throw new AgentSettingsRefused(
+          sourceText("error.provider.accountNotFound", {
+            provider: requestedProvider ? providerLabel(requestedProvider) : "",
+          }),
+        );
+      if (previous && requestedAccount !== previousAccount && !queueWhileBusy) requireIdle(previous);
+      let normalizedWorkerModel: AgentWorkerModel | null | undefined = input.workerModel;
+      if (input.workerModel !== undefined && input.workerModel !== null) {
+        const worker = input.workerModel;
+        if (worker.providerAccountId && !this.#providers.hasProviderAccount(worker.provider, worker.providerAccountId))
+          throw new AgentSettingsRefused(
+            sourceText("error.provider.accountNotFound", { provider: providerLabel(worker.provider) }),
+          );
+        const workerModelOption =
+          this.#agentModels(worker).find((model) => model.provider === worker.provider && model.id === worker.model) ??
+          this.#endpoints.available().find((model) => model.provider === worker.provider && model.id === worker.model);
+        if (!workerModelOption)
           throw modelUnavailableError(
-            input.model,
-            modelProvider,
+            worker.model,
+            worker.provider,
             this.#endpoints.available(),
             this.#providers.status().providers ?? [],
           );
-        }
-        const requestedProvider = input.provider ?? requestedModel?.provider ?? previous?.provider;
-        if (input.provider && requestedModel && requestedModel.provider !== input.provider) {
-          throw new AgentSettingsRefused(sourceText("error.agent.modelProviderMismatch"));
-        }
-        const confinedProvider = requestedProvider ?? (previous ? providerForAgent(previous) : undefined);
-        const providerMove =
-          (move === null || move === "next-turn" || move === "pool") &&
-          previous !== undefined &&
-          confinedProvider !== providerForAgent(previous);
-        if (
-          (input.access ?? (providerMove ? previous?.access : undefined)) === "workspace" &&
-          confinedProvider !== undefined &&
-          workspaceOnlyUnavailable(confinedProvider)
-        ) {
+        if ((input.access ?? previous?.access) === "workspace" && workspaceOnlyUnavailable(worker.provider))
           throw new AgentSettingsRefused(sourceText("error.agent.workspaceOnlyMacOnly"));
-        }
-        if (requestedProvider && previous && requestedProvider !== providerForAgent(previous)) {
-          if (!input.model || !input.provider) {
-            throw new Error("Changing provider requires an atomic provider and model selection.");
-          }
-          if (!queueWhileBusy) requireIdle(previous);
-        }
-        const previousAccount = previous ? agentProviderAccount(previous) : null;
-        const requestedAccount =
-          input.providerAccountId !== undefined || poolAccount !== undefined
-            ? agentProviderAccount({ providerAccountId: input.providerAccountId ?? poolAccount })
-            : previous && requestedProvider !== providerForAgent(previous)
-              ? null
-              : previousAccount;
-        if (
-          requestedAccount &&
-          input.providerAccountId !== undefined &&
-          (!requestedProvider || !this.#providers.hasProviderAccount(requestedProvider, requestedAccount))
-        )
-          throw new AgentSettingsRefused(
-            sourceText("error.provider.accountNotFound", {
-              provider: requestedProvider ? providerLabel(requestedProvider) : "",
-            }),
-          );
-        if (previous && requestedAccount !== previousAccount && !queueWhileBusy) requireIdle(previous);
-        return { previous, requestedModel, requestedProvider, previousAccount, requestedAccount, poolAccount };
-      });
+        const effort = worker.reasoningEffort;
+        const resolvedEffort =
+          effort !== undefined && !workerModelOption.supportedReasoningEfforts.includes(effort)
+            ? workerModelOption.defaultReasoningEffort
+            : effort;
+        normalizedWorkerModel = {
+          provider: worker.provider,
+          model: workerModelOption.id,
+          ...(worker.providerAccountId ? { providerAccountId: worker.providerAccountId } : {}),
+          ...(resolvedEffort !== undefined ? { reasoningEffort: resolvedEffort } : {}),
+        };
+      }
+      return {
+        previous,
+        requestedModel,
+        requestedProvider,
+        previousAccount,
+        requestedAccount,
+        poolAccount,
+        normalizedWorkerModel,
+      };
+    });
     const accountChanged = previous !== undefined && requestedAccount !== previousAccount;
     const nextModelId = requestedModel?.id ?? previous?.model;
     const customAgentChanged = Boolean(
@@ -4952,6 +5008,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const agent = yield* this.#store.updateAgent(
       {
         ...input,
+        ...(normalizedWorkerModel !== undefined ? { workerModel: normalizedWorkerModel } : {}),
         ...(requestedModel && !input.provider ? { provider: requestedModel.provider } : {}),
         ...(previous && (accountChanged || input.providerAccountId !== undefined)
           ? { providerAccountId: requestedAccount }
@@ -5166,20 +5223,48 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   #handedOverThreads(agent: AgentSummary): string[] {
     return [
       ...(agent.threadId ? [agent.threadId] : []),
-      ...this.#tasks.threadIdsForAgent(agent.id),
+      ...this.#tasks.threadIdsForAgent(agent.id).filter((threadId) => !this.#tasks.hasBoundModel(threadId)),
       ...this.channels.store.contextThreadsForAgent(agent.id),
     ];
   }
 
-  #mayFailOver(agentId: string): boolean {
+  #workerModelForStart(agentId: string): AgentWorkerModel | null {
+    const agent = this.#store.get(agentId);
+    const worker = agent?.workerModel;
+    if (!worker) return null;
+    const option =
+      this.#agentModels(worker).find((model) => model.provider === worker.provider && model.id === worker.model) ??
+      this.#endpoints.available().find((model) => model.provider === worker.provider && model.id === worker.model);
+    const effort =
+      worker.reasoningEffort !== undefined
+        ? option && !option.supportedReasoningEfforts.includes(worker.reasoningEffort)
+          ? option.defaultReasoningEffort
+          : worker.reasoningEffort
+        : option?.defaultReasoningEffort;
+    return {
+      provider: worker.provider,
+      model: worker.model,
+      ...(worker.providerAccountId ? { providerAccountId: worker.providerAccountId } : {}),
+      ...(effort !== undefined ? { reasoningEffort: effort } : {}),
+    };
+  }
+
+  #taskChoice(taskId: string | null | undefined): AgentWorkerModel | null {
+    return taskId ? this.#tasks.modelChoice(taskId) : null;
+  }
+
+  #mayFailOver(agentId: string, taskId?: string | null): boolean {
+    if (this.#taskChoice(taskId) !== null && taskId)
+      return this.#taskUsageLimitBackup(agentId, taskId) !== undefined || this.#taskPoolBackup(agentId, taskId);
     return this.#usageLimitBackup(agentId) !== undefined || this.#poolBackup(agentId);
   }
 
-  #backupReadyAt(agentId: string): number | null {
+  #backupReadyAt(agentId: string, taskId?: string | null): number | null {
     const agent = this.#store.get(agentId);
-    if (!agent?.backupModels?.automatic || this.#mayFailOver(agentId)) return null;
-    const current = agentModelChoice(agent);
-    const returnTo = agent.usageLimitReturn;
+    if (!agent?.backupModels?.automatic || this.#mayFailOver(agentId, taskId)) return null;
+    const bound = this.#taskChoice(taskId);
+    const current: AgentModelChoice = bound ?? agentModelChoice(agent);
+    const returnTo = bound ? undefined : agent.usageLimitReturn;
     return this.#usageLimits.backupWaitEnd(
       (returnTo ? [...agent.backupModels.order, returnTo] : agent.backupModels.order)
         .filter(
@@ -5192,10 +5277,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     );
   }
 
-  #blockedBackups(agentId: string): BlockedBackups | null {
+  #blockedBackups(agentId: string, taskId?: string | null): BlockedBackups | null {
     const agent = this.#store.get(agentId);
-    if (!agent?.backupModels?.automatic || this.#mayFailOver(agentId)) return null;
-    const current = agentModelChoice(agent);
+    if (!agent?.backupModels?.automatic || this.#mayFailOver(agentId, taskId)) return null;
+    const current: AgentModelChoice = this.#taskChoice(taskId) ?? agentModelChoice(agent);
     const backups = agent.backupModels.order.filter((choice) => !sameAgentModelChoice(choice, current));
     const workspaceOnly = (choice: AgentModelChoice) =>
       workspaceAccessEnforced(agent) && workspaceOnlyUnavailable(choice.provider);
@@ -5290,18 +5375,21 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     );
   }
 
-  #poolHasOtherAccount(agentId: string): boolean {
+  #poolHasOtherAccount(agentId: string, taskId?: string | null): boolean {
     const agent = this.#store.get(agentId);
     if (!agent) return false;
-    const choice = agentModelChoice(agent);
+    const choice: AgentModelChoice = this.#taskChoice(taskId) ?? agentModelChoice(agent);
     if (!this.#pooled(choice)) return false;
     const current = choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
     return this.#readyPoolMembers(choice.provider, choice.model).some((member) => member.accountId !== current);
   }
 
-  #poolMovesOffAccount(agentId: string): boolean {
+  #poolMovesOffAccount(agentId: string, taskId?: string | null): boolean {
     const agent = this.#store.get(agentId);
-    return agent !== undefined && this.#movesInPool(agent) && this.#poolHasOtherAccount(agentId);
+    if (!agent) return false;
+    const bound = this.#taskChoice(taskId);
+    if (bound) return this.#pooled(bound) && this.#poolHasOtherAccount(agentId, taskId);
+    return this.#movesInPool(agent) && this.#poolHasOtherAccount(agentId);
   }
 
   #refreshPoolInUse(provider: AgentProvider): void {
@@ -5369,13 +5457,227 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     );
   }
 
-  #mayContinueStoppedWork(agentId: string): boolean {
+  #mayContinueStoppedWork(agentId: string, taskId?: string | null): boolean {
+    if (this.#taskChoice(taskId) !== null && taskId)
+      return this.#taskUsageLimitBackup(agentId, taskId) !== undefined || this.#taskPoolBackup(agentId, taskId);
     const returnTo = this.#store.get(agentId)?.usageLimitReturn;
     return (
       Boolean(returnTo && this.#usageLimitReady(this.#returnTarget(returnTo))) ||
       this.#usageLimitBackup(agentId, true) !== undefined ||
       this.#poolBackup(agentId)
     );
+  }
+
+  #taskUsageLimitBackup(agentId: string, taskId: string): AgentBackupModelChoice | undefined {
+    const agent = this.#store.get(agentId);
+    const current = this.#tasks.modelChoice(taskId);
+    if (!agent?.backupModels?.automatic || !current) return undefined;
+    return agent.backupModels.order.find(
+      (choice) =>
+        !sameAgentModelChoice(choice, current) &&
+        this.#usageLimitReady(choice) &&
+        !(workspaceAccessEnforced(agent) && workspaceOnlyUnavailable(choice.provider)),
+    );
+  }
+
+  #taskPoolBackup(agentId: string, taskId: string): boolean {
+    const current = this.#tasks.modelChoice(taskId);
+    if (!current || !this.#pooled(current)) return false;
+    const currentAccount = current.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
+    const pick = this.#poolPick(current.provider, current.model, currentAccount, false, agentId);
+    return pick !== null && pick !== currentAccount;
+  }
+
+  #taskUsageLimitMove(
+    agentId: string,
+    taskId: string,
+  ): { next: AgentWorkerModel; left: AgentWorkerModel; move: "pool" | "provider-error" | "usage-limit" } | null {
+    const agent = this.#store.get(agentId);
+    const current = this.#tasks.modelChoice(taskId);
+    const threadId = this.#tasks.threadId(taskId);
+    if (!agent || !current || !threadId) return null;
+    if (
+      this.#conversation.loadedExecutionSnapshot(threadId)?.activeTurnId ||
+      this.#store.database.readActiveTurnId(agentId, threadId) ||
+      this.#mailbox.laneActive(agentId, taskId)
+    )
+      return null;
+    const limit = usageLimitOf(current);
+    const limited = !this.#usageLimits.mayDrainChoice(limit);
+    const failed = !limited && this.#usageLimits.passesOverChoice(agentId, limit);
+    if (!limited && !failed) return null;
+    if (!this.#mailbox.nextQueued(agentId, taskId)) return null;
+    if (this.#pooled(current)) {
+      this.#readPoolWhenStale(current.provider);
+      const currentAccount = current.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
+      const pick = this.#poolPick(current.provider, current.model, currentAccount, false, agentId);
+      if (pick !== null && pick !== currentAccount) {
+        return {
+          left: current,
+          next: {
+            provider: current.provider,
+            model: current.model,
+            ...(pick === DEFAULT_PROVIDER_ACCOUNT_ID ? {} : { providerAccountId: pick }),
+            ...(current.reasoningEffort ? { reasoningEffort: current.reasoningEffort } : {}),
+          },
+          move: "pool",
+        };
+      }
+    }
+    const backup = this.#taskUsageLimitBackup(agentId, taskId);
+    if (!backup) return null;
+    const model = this.#agentModels(backup).find(
+      (option) => option.provider === backup.provider && option.id === backup.model,
+    );
+    const requestedEffort = backup.reasoningEffort ?? current.reasoningEffort ?? agent.reasoningEffort;
+    const reasoningEffort =
+      model && !model.supportedReasoningEfforts.includes(requestedEffort)
+        ? model.defaultReasoningEffort
+        : requestedEffort;
+    return {
+      left: current,
+      next: {
+        provider: backup.provider,
+        model: backup.model,
+        ...(backup.providerAccountId ? { providerAccountId: backup.providerAccountId } : {}),
+        reasoningEffort,
+      },
+      move: failed ? "provider-error" : "usage-limit",
+    };
+  }
+
+  #startTaskUsageLimitMove(agentId: string, taskId: string): boolean {
+    if (!this.#taskUsageLimitMove(agentId, taskId)) return false;
+    Effect.runFork(
+      this.#followTaskUsageLimit(agentId, taskId).pipe(
+        Effect.andThen((moved) => Effect.sync(() => this.#drain.scheduleDrain(agentId, moved))),
+        Effect.forkIn(this.#scope, { startImmediately: true }),
+      ),
+    );
+    return true;
+  }
+
+  readonly #followTaskUsageLimit = Effect.fn("AgentService.followTaskUsageLimit")(function* (
+    this: AgentService,
+    agentId: string,
+    taskId: string,
+  ) {
+    return yield* this.#endpoints
+      .runExclusive(() =>
+        Effect.gen({ self: this }, function* () {
+          const move = this.#removal.deleting().has(agentId) ? null : this.#taskUsageLimitMove(agentId, taskId);
+          const agent = this.#store.get(agentId);
+          const threadId = this.#tasks.threadId(taskId);
+          if (!move || !agent || !threadId) return false;
+          const providerOrAccountChanged =
+            move.left.provider !== move.next.provider ||
+            (move.left.providerAccountId ?? null) !== (move.next.providerAccountId ?? null) ||
+            (move.left.provider === "acp" &&
+              move.next.provider === "acp" &&
+              customAgentIdOfModel(move.left.model) !== customAgentIdOfModel(move.next.model));
+          yield* this.#providers.ensureProvider(move.next.provider);
+          yield* lifecycleStep("check task failover provider", () =>
+            this.#providers.requireProviderOn(move.next.provider),
+          );
+          const captures: Array<readonly [ProviderSession, string]> = [];
+          if (providerOrAccountChanged) {
+            const sessions = yield* lifecycleStep("read task provider sessions", () =>
+              this.#store.database.listProviderSessions(threadId),
+            );
+            for (const session of sessions.filter((one) => one.state === "active")) {
+              const steps = yield* this.#threads.readWorkSteps(session);
+              if (steps !== null) captures.push([session, steps]);
+            }
+          }
+          this.#tasks.setModelChoice(taskId, move.next);
+          if (providerOrAccountChanged) {
+            this.#store.database.deactivateProviderSessions(threadId);
+            for (const [session, steps] of captures) yield* this.#threads.saveWorkSteps(session, steps);
+          } else {
+            const activeSession = this.#store.database.activeProviderSession(threadId, move.next.provider);
+            if (activeSession)
+              this.#store.database.updateProviderSessionConfig(
+                activeSession.id,
+                activeSession.threadId,
+                move.next.model,
+                move.next.reasoningEffort ?? agent.reasoningEffort,
+              );
+          }
+          if (move.move === "pool") this.#refreshPoolInUse(move.next.provider);
+          else {
+            const spentBalance = move.move === "provider-error" && this.#usageLimits.isSpent(usageLimitOf(move.left));
+            const unlicensed =
+              move.move === "provider-error" && this.#usageLimits.isUnlicensed(usageLimitOf(move.left));
+            const providerErrorSwitch =
+              move.move === "provider-error" &&
+              (spentBalance || unlicensed || !this.#usageLimits.isUsageLimitFailure(usageLimitOf(move.left)));
+            this.#appendTaskModelSwitchMarker(
+              agent,
+              threadId,
+              providerErrorSwitch ? "provider-error" : "usage-limit",
+              move.left,
+              move.next,
+              spentBalance ? "spent" : unlicensed ? "unlicensed" : null,
+            );
+          }
+          return true;
+        }),
+      )
+      .pipe(
+        Effect.catch((failure) =>
+          Effect.sync(() => {
+            this.#emitError("usage_limit_switch_failed", failure, agentId);
+            return false;
+          }),
+        ),
+      );
+  });
+
+  #appendTaskModelSwitchMarker(
+    agent: AgentSummary,
+    threadId: string,
+    reason: "usage-limit" | "provider-error",
+    left: AgentModelChoice,
+    joined: AgentModelChoice,
+    held: "spent" | "unlicensed" | null,
+  ): void {
+    const accountOnly = left.provider === joined.provider && left.model === joined.model;
+    const providerChanged = left.provider !== joined.provider;
+    const name = (choice: AgentModelChoice) => {
+      const model =
+        this.#agentModels(choice).find((option) => option.provider === choice.provider && option.id === choice.model)
+          ?.name ?? choice.model;
+      if (providerChanged) return `${providerLabel(choice.provider)} · ${model}`;
+      if (!accountOnly) return model;
+      const id = choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
+      const account = this.getStatus()
+        .providers?.find((status) => status.id === choice.provider)
+        ?.accounts?.find((candidate) => candidate.id === id);
+      const accountName = account?.label || account?.email;
+      return accountName ? `${accountName} · ${model}` : model;
+    };
+    const model = name(joined);
+    const text =
+      held === "spent"
+        ? sourceText("status.agent.modelSwitchedForSpentBalance", { previous: name(left), model })
+        : held === "unlicensed"
+          ? sourceText("status.agent.modelSwitchedForNoLicense", { previous: name(left), model })
+          : sourceText(MODEL_SWITCH_TEXT[reason], { model });
+    const itemType = MODEL_SWITCH_ITEM_TYPES[reason];
+    const row: ConversationMessage = {
+      id: `model-switch-${randomUUID()}`,
+      author: "system",
+      source: "system",
+      text,
+      createdAt: new Date().toISOString(),
+      status: "completed",
+      itemType,
+    };
+    try {
+      this.#appendSideThreadSystemMessage(agent.id, threadId, row, "thread.model-switched");
+    } catch (error) {
+      this.#emitError("model_switch_marker_failed", error, agent.id);
+    }
   }
 
   #returnToListedModels(provider: AgentProvider): void {
@@ -5801,7 +6103,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     input: AgentTaskInput,
   ) {
     yield* lifecycleStep("compact task context", () => this.#taskSessionToCompact(input));
-    yield* this.#startStoppedClientToCompact(input.agentId);
+    yield* this.#startStoppedClientToCompact(input.agentId, input.taskId);
     const externalThreadId = yield* lifecycleStep("compact task context", () => {
       const { agentId, threadId, externalSessionId } = this.#taskSessionToCompact(input);
       if (!this.#compaction.reserve(agentId, externalSessionId, true))
@@ -5813,8 +6115,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }, Effect.uninterruptible).bind(this);
 
   #taskSessionToCompact(input: AgentTaskInput): { agentId: string; threadId: string; externalSessionId: string } {
-    const agent = this.#conversation.requireKnownAgent(input.agentId);
+    const stored = this.#conversation.requireKnownAgent(input.agentId);
     const task = this.#tasks.requireOpen(input.agentId, input.taskId);
+    const agent = this.#tasks.runtimeForTask(stored, task.taskId);
     const session = this.#store.database.activeProviderSession(task.threadId, agent.provider);
     if (
       this.#conversation.loadedExecutionSnapshot(task.threadId)?.activeTurnId ||
@@ -5830,8 +6133,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #startStoppedClientToCompact = Effect.fn("AgentService.startStoppedClientToCompact")(function* (
     this: AgentService,
     agentId: string,
+    taskId?: string,
   ) {
-    const agent = this.#store.get(agentId);
+    const stored = this.#store.get(agentId);
+    const agent = stored && taskId ? this.#tasks.runtimeForTask(stored, taskId) : stored;
     if (
       this.#stopping ||
       !agent ||
@@ -5855,8 +6160,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     agentId: string,
     externalThreadId: string,
   ) {
-    const agent = this.#store.get(agentId);
-    if (!agent) return;
+    const stored = this.#store.get(agentId);
+    if (!stored) return;
+    const threadId = this.#conversation.publicThreadId(agentId, externalThreadId);
+    const agent = this.#tasks.runtimeForThread(stored, threadId);
     if (!this.#providers.agentClientRunning(agent) && this.#providers.agentClientCurrent(agent)) {
       if (!this.#mayCompactBeforeCacheExpiry(agentId, externalThreadId)) return;
       const started = yield* this.#providers.ensureAgentClient(agent).pipe(
@@ -5903,7 +6210,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   #reserveCacheExpiryCompaction(agentId: string, externalThreadId: string): boolean {
-    const agent = this.#store.get(agentId);
+    const stored = this.#store.get(agentId);
+    const threadId = this.#conversation.publicThreadId(agentId, externalThreadId);
+    const agent = stored ? this.#tasks.runtimeForThread(stored, threadId) : undefined;
     if (
       !agent ||
       !this.#providers.agentClientRunning(agent) ||
@@ -5915,15 +6224,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   #mayCompactBeforeCacheExpiry(agentId: string, externalThreadId: string): boolean {
-    const agent = this.#store.get(agentId);
-    if (!agent) return false;
+    const stored = this.#store.get(agentId);
+    if (!stored) return false;
+    const threadId = this.#conversation.publicThreadId(agentId, externalThreadId);
+    const agent = this.#tasks.runtimeForThread(stored, threadId);
     const client = this.#providers.clientForAgent(agent);
     if (
       (client?.contextCompaction ?? this.#compactionMode(agent)) === "handoff" ||
       (client !== null && this.#threadOpenOnOtherClient(externalThreadId, client))
     )
       return false;
-    const threadId = this.#conversation.publicThreadId(agentId, externalThreadId);
     if (this.#store.database.activeProviderSession(threadId, agent.provider)?.externalSessionId !== externalThreadId)
       return false;
     const taskId = this.#tasks.taskForThread(threadId);
@@ -6650,12 +6960,24 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   #providerAccountBusy(provider: AgentProvider, accountId: string): boolean {
-    return this.#agentsOnProviderAccount(provider, accountId).some(
+    const mainBusy = this.#agentsOnProviderAccount(provider, accountId).some(
       (agent) =>
         this.#runsTurn(agent.id) ||
         (this.#usageLimits.mayDrain(agent.id)
           ? this.#mailbox.hasUnfinishedDelivery(agent.id)
           : this.#mailbox.hasStartedDelivery(agent.id)),
+    );
+    if (mainBusy) return true;
+    return this.#store.list().some((agent) =>
+      this.#tasks.openTaskIds(agent.id).some((taskId) => {
+        const choice = this.#tasks.modelChoice(taskId);
+        if (!choice || choice.provider !== provider || (choice.providerAccountId ?? null) !== accountId) return false;
+        const threadId = this.#tasks.threadId(taskId);
+        return (
+          this.#mailbox.laneActive(agent.id, taskId) ||
+          (threadId !== null && Boolean(this.#conversation.loadedExecutionSnapshot(threadId)?.activeTurnId))
+        );
+      }),
     );
   }
 
@@ -6693,9 +7015,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       const backups = agent.backupModels;
       const order = backups?.order.filter((choice) => !onGoneAccount(choice));
       const returnTo = agent.usageLimitReturn;
+      const worker = agent.workerModel;
       const dropBackups = backups !== undefined && order !== undefined && order.length < backups.order.length;
       const moveReturn = returnTo !== undefined && onGoneAccount(returnTo);
-      if (!dropBackups && !moveReturn) continue;
+      const moveWorker = worker !== undefined && onGoneAccount(worker);
+      if (!dropBackups && !moveReturn && !moveWorker) continue;
       updates.push({
         agentId: agent.id,
         ...(dropBackups
@@ -6707,6 +7031,19 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                 ...returnTo,
                 providerAccountId: undefined,
                 ...this.#modelForAccount(returnTo, undefined),
+              },
+            }
+          : {}),
+        ...(moveWorker
+          ? {
+              workerModel: {
+                provider: worker.provider,
+                model: worker.model,
+                ...(worker.reasoningEffort ? { reasoningEffort: worker.reasoningEffort } : {}),
+                ...this.#modelForAccount(
+                  { ...worker, reasoningEffort: worker.reasoningEffort ?? agent.reasoningEffort },
+                  undefined,
+                ),
               },
             }
           : {}),
@@ -8840,16 +9177,17 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         }
       }
     }
-    const client = yield* lifecycleStep("find interrupt provider", () =>
-      this.#providers.requireReadyClientForAgent(agent),
-    );
     const snapshot = [...this.#conversation.activeSnapshots()].find(
       ([id, snapshot]) => id === agentId && snapshot.activeTurnId === turnId,
     )?.[1];
     if (mayStop && (!snapshot || !mayStop())) return false;
     if (!executionThreadId && !snapshot) return false;
     const targetThreadId = executionThreadId ?? snapshot?.threadId;
-    const session = this.#runningSession(agent, targetThreadId);
+    const runtimeAgent = targetThreadId ? this.#tasks.runtimeForThread(agent, targetThreadId) : agent;
+    const client = yield* lifecycleStep("find interrupt provider", () =>
+      this.#providers.requireReadyClientForAgent(runtimeAgent),
+    );
+    const session = this.#runningSession(runtimeAgent, targetThreadId);
     if (!session) return false;
     this.#images.interrupt(agentId, session, turnId);
     const response = yield* client.request("turn/interrupt", { threadId: session, turnId }, decodeRecordResponse).pipe(
@@ -8910,7 +9248,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   ) {
     const dropped = [...this.#conversation.activeSnapshots()].flatMap(([agentId, snapshot]) => {
       const turnId = snapshot.activeTurnId;
-      const agent = this.#store.get(agentId);
+      const stored = this.#store.get(agentId);
+      const agent = stored && snapshot.threadId ? this.#tasks.runtimeForThread(stored, snapshot.threadId) : stored;
       if (!turnId || !agent || providerForAgent(agent) !== provider) return [];
       if (!this.#turnRunsOnlyInSnapshot(agentId, turnId)) return [];
       const client = this.#providers.clientForAgent(agent);
@@ -8938,9 +9277,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   #runningSession(agent: AgentSummary, threadId: string | null | undefined): string | undefined {
     const publicThreadId = threadId ?? agent.threadId;
     if (!publicThreadId) return undefined;
+    const runtimeAgent = this.#tasks.runtimeForThread(agent, publicThreadId);
     return (
       this.#conversation.routineSession(agent.id, publicThreadId) ??
-      this.#store.database.activeProviderSession(publicThreadId, agent.provider)?.externalSessionId
+      this.#store.database.activeProviderSession(publicThreadId, runtimeAgent.provider)?.externalSessionId
     );
   }
 
@@ -8950,7 +9290,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     for (const [agentId, snapshot] of this.#conversation.activeSnapshots()) {
       const turnId = snapshot.activeTurnId;
       if (!snapshot.threadId || !turnId) continue;
-      const agent = this.#store.get(agentId);
+      const stored = this.#store.get(agentId);
+      const agent = stored ? this.#tasks.runtimeForThread(stored, snapshot.threadId) : undefined;
       const client = agent ? this.#providers.clientForAgent(agent) : null;
       const session = agent ? this.#runningSession(agent, snapshot.threadId) : undefined;
       if (!client || !session) continue;

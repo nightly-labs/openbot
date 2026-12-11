@@ -462,6 +462,19 @@ export function openBotStopNote(stop: OpenBotStop): string {
   ].join("\n");
 }
 
+export const BACKGROUND_TASKS_BLOCK_START = "<openbot_background_tasks>";
+
+export function backgroundTasksTurnNote(): string {
+  return [
+    BACKGROUND_TASKS_BLOCK_START,
+    "OpenBot note, not a message from the user. Background execution is preferred for this chat.",
+    "Answer inline only when you can reply directly from this conversation without separate work, or when desktop Computer Use is required.",
+    "For self-contained actionable work — even a single small task such as reading or editing files, running commands, researching, or browsing — start it in the background with openbot.start_task, give a complete self-contained brief, confirm in one sentence what is running, and end your turn.",
+    "Do not wait for, poll, or inspect a running task; its result returns as a task report. Route follow-ups or corrections to an existing task with openbot.message_task, avoid conflicting edits to the same files across running tasks, and if starting a task fails, report that honestly instead of claiming it is running.",
+    "</openbot_background_tasks>",
+  ].join("\n");
+}
+
 export function isTurnContextBlock(text: string): boolean {
   return [
     MEMORY_BLOCK_START,
@@ -476,12 +489,13 @@ export function isTurnContextBlock(text: string): boolean {
     BACKGROUND_WAKE_START,
     SESSION_RELOAD_START,
     OPENBOT_STOP_START,
+    BACKGROUND_TASKS_BLOCK_START,
   ].some((start) => text.startsWith(`${start}\n`));
 }
 
 export function withoutTurnContext(text: string): string {
   return text.replace(
-    /^(?:<(openbot_saved_memories|openbot_saved_memories_update|openbot_section_teammates|openbot_agent_instructions|openbot_saved_logins|openbot_agent_context|openbot_turn_style|openbot_reply_language|openbot_steer|openbot_background_wake|openbot_session_reload|openbot_stop)>\n[\s\S]*?\n<\/\1>\n*)+/u,
+    /^(?:<(openbot_saved_memories|openbot_saved_memories_update|openbot_section_teammates|openbot_agent_instructions|openbot_saved_logins|openbot_agent_context|openbot_turn_style|openbot_reply_language|openbot_steer|openbot_background_wake|openbot_session_reload|openbot_stop|openbot_background_tasks)>\n[\s\S]*?\n<\/\1>\n*)+/u,
     "",
   );
 }

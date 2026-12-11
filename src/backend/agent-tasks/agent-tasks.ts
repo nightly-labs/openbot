@@ -13,6 +13,7 @@ import {
   type AgentTaskHold,
   type AgentTasksSnapshot,
   type AgentTurnCompletedEvent,
+  type AgentWorkerModel,
   type ArchivedAgentTasksCursor,
   type ArchivedAgentTasksPage,
   type AttachmentSummary,
@@ -20,6 +21,7 @@ import {
   type BranchAgentTaskInput,
   type ConversationMessage,
   type ConversationSnapshot,
+  DEFAULT_PROVIDER_ACCOUNT_ID,
   fitAgentTaskTitle,
 } from "@openbot/contracts/ipc";
 import { agentThreadRequestsOf } from "@openbot/contracts/team-protocol/agent-thread-requests-v1";
@@ -89,6 +91,7 @@ export interface AgentTasksHooks {
   turnAnswer(agentId: string, threadId: string, turnId: string): string | null;
   closeTask(agentId: string, taskId: string): Effect.Effect<void, unknown>;
   fork(work: Effect.Effect<void>): void;
+  workerModelForStart?(agentId: string): AgentWorkerModel | null;
 }
 
 export interface AgentTaskCaller {
@@ -119,6 +122,30 @@ export interface AgentTasksOptions {
   mailbox: MailboxStore;
   conversation: ConversationRuntime;
   hooks: AgentTasksHooks;
+}
+
+export function agentWithModelChoice(agent: AgentSummary, choice: AgentWorkerModel | null | undefined): AgentSummary {
+  if (!choice) return agent;
+  const providerChanged = choice.provider !== agent.provider;
+  const modelChanged = providerChanged || choice.model !== agent.model;
+  const next: AgentSummary = {
+    ...agent,
+    provider: choice.provider,
+    model: choice.model,
+    reasoningEffort: choice.reasoningEffort ?? agent.reasoningEffort,
+  };
+  if (choice.providerAccountId === undefined || choice.providerAccountId === DEFAULT_PROVIDER_ACCOUNT_ID)
+    delete next.providerAccountId;
+  else next.providerAccountId = choice.providerAccountId;
+  if (providerChanged) {
+    delete next.sessionSettingOverrides;
+    delete next.sessionSettingResets;
+  }
+  if (modelChanged) {
+    delete next.fastMode;
+    delete next.ultrafast;
+  }
+  return next;
 }
 
 export class AgentTasks implements TaskLanes {
@@ -161,9 +188,35 @@ export class AgentTasks implements TaskLanes {
     return agent ? agentTaskLimit(agent, this.#hooks.defaultTaskLimit()) : 1;
   }
 
-  oneTurnAtATime(agentId: string): boolean {
+  oneTurnAtATime(agentId: string, taskId: string | null = null): boolean {
     const agent = this.#hooks.agent(agentId);
-    return agent !== undefined && !agentProviderDescriptor(agent.provider).concurrentTurns;
+    if (!agent) return false;
+    const provider = taskId ? (this.#store.task(taskId)?.modelChoice?.provider ?? agent.provider) : agent.provider;
+    return !agentProviderDescriptor(provider).concurrentTurns;
+  }
+
+  modelChoice(taskId: string): AgentWorkerModel | null {
+    return this.#store.task(taskId)?.modelChoice ?? null;
+  }
+
+  threadModelChoice(threadId: string): AgentWorkerModel | null {
+    return this.#store.taskForThread(threadId)?.modelChoice ?? null;
+  }
+
+  setModelChoice(taskId: string, choice: AgentWorkerModel | null): void {
+    this.#store.setModelChoice(taskId, choice);
+  }
+
+  runtimeForTask(agent: AgentSummary, taskId: string | null): AgentSummary {
+    return taskId ? agentWithModelChoice(agent, this.modelChoice(taskId)) : agent;
+  }
+
+  runtimeForThread(agent: AgentSummary, threadId: string | null): AgentSummary {
+    return threadId ? agentWithModelChoice(agent, this.threadModelChoice(threadId)) : agent;
+  }
+
+  hasBoundModel(threadId: string): boolean {
+    return this.threadModelChoice(threadId) !== null;
   }
 
   failed(taskId: string, message: string): void {
@@ -171,6 +224,28 @@ export class AgentTasks implements TaskLanes {
     if (!task) return;
     this.#store.setError(taskId, message.slice(0, INPUT_LIMITS.agentTaskError));
     this.changed(task.agentId);
+  }
+
+  startFailed(taskId: string, deliveryId: string, message: string): void {
+    const task = this.#store.task(taskId);
+    if (!task) return;
+    const error = message.slice(0, INPUT_LIMITS.agentTaskError);
+    this.#store.setError(taskId, error);
+    this.#store.setOutcome(taskId, "failed");
+    this.changed(task.agentId);
+    if (isStartedTask(task) && task.closedAt === null) {
+      const updated = this.#store.task(taskId) ?? { ...task, error, outcome: "failed" as const };
+      this.#hooks.fork(
+        this.#reportOnce(updated, {
+          type: "turn-completed",
+          agentId: updated.agentId,
+          threadId: updated.threadId,
+          turnId: `start-failed:${deliveryId}`,
+          status: "failed",
+          origin: "agent",
+        }),
+      );
+    }
   }
 
   snapshot(agentId: string): AgentTasksSnapshot {
@@ -222,11 +297,22 @@ export class AgentTasks implements TaskLanes {
     return task;
   }
 
-  create(agentId: string, text: string, origin: AgentThreadOrigin): AgentThreadRecord {
+  create(
+    agentId: string,
+    text: string,
+    origin: AgentThreadOrigin,
+    modelChoice: AgentWorkerModel | null = null,
+  ): AgentThreadRecord {
     const title = taskTitle(text);
     if (!title) throw new Error(sourceText("error.backend.threadTitleRequired"));
     this.#requireRoom(agentId);
-    const task = this.#store.create({ agentId, origin, title, titleSource: origin === "agent" ? "agent" : "auto" });
+    const task = this.#store.create({
+      agentId,
+      origin,
+      title,
+      titleSource: origin === "agent" ? "agent" : "auto",
+      modelChoice,
+    });
     this.#conversation.registerTaskThread(agentId, task.threadId);
     return task;
   }
@@ -718,8 +804,9 @@ export class AgentTasks implements TaskLanes {
     const archived = this.#archivedToKeepAFreePlace(open);
     if (open.length - archived.length >= INPUT_LIMITS.agentTasks)
       return openBotToolFailure(sourceText("error.backend.threadOpenLimitReached", { count: INPUT_LIMITS.agentTasks }));
+    const modelChoice = this.#hooks.workerModelForStart?.(caller.agentId) ?? null;
     for (const task of archived) this.#closeQuietly(task);
-    const task = this.create(caller.agentId, input.title, "agent");
+    const task = this.create(caller.agentId, input.title, "agent", modelChoice);
     if (archived.length > 0) yield* this.#hooks.archived(caller.agentId, archived);
     const queued = yield* this.#mailbox
       .enqueue({
@@ -777,7 +864,7 @@ export class AgentTasks implements TaskLanes {
           .flatMap((requestId) => this.#mailbox.requestSenderAgentId(requestId) ?? []),
       ),
     ].map((agentId) => this.#hooks.agent(agentId)?.name ?? agentId);
-    return startedTaskResult(task, waiting);
+    return startedTaskResult(task, waiting, this.#hooks.agent(task.agentId)?.preferBackgroundTasks === true);
   }
 
   readonly releaseHeldRequests = Effect.fn("AgentTasks.releaseHeldRequests")(function* (
@@ -1165,9 +1252,14 @@ function branchTitle(sourceTitle: string, titles: readonly string[]): string {
   return `${prefix}${last + 1}`;
 }
 
-function startedTaskResult(task: AgentThreadRecord, waiting: readonly string[]): OpenBotToolResponse {
-  const note =
-    "The task runs in its own conversation beside this chat, and the user can follow it in its tab. When its turn ends, OpenBot sends its final answer to your main chat as a task report. Start the other independent tasks now, do the quick parts yourself, tell the user in one sentence what runs, and end your turn. Do not wait for the task or read it to check progress.";
+function startedTaskResult(
+  task: AgentThreadRecord,
+  waiting: readonly string[],
+  preferBackgroundTasks = false,
+): OpenBotToolResponse {
+  const note = preferBackgroundTasks
+    ? "The task runs in its own conversation beside this chat, and the user can follow it in its tab. When its turn ends, OpenBot sends its final answer to your main chat as a task report. Start any other independent tasks now, tell the user in one sentence what runs, and end your turn. Do not wait for the task or read it to check progress."
+    : "The task runs in its own conversation beside this chat, and the user can follow it in its tab. When its turn ends, OpenBot sends its final answer to your main chat as a task report. Start the other independent tasks now, do the quick parts yourself, tell the user in one sentence what runs, and end your turn. Do not wait for the task or read it to check progress.";
   return openBotToolResult({
     taskId: task.taskId,
     title: task.title,

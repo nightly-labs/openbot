@@ -69,6 +69,7 @@ export interface BootRecoveryHooks {
   continuesAfterProviderExit?(agentId: string, turnId: string, deliveryIds: readonly string[]): boolean;
   retriesAfterRestart?(deliveryId: string): boolean;
   questionsClosed?(agentId: string, threadId: string, titles: readonly string[]): void;
+  threadRuntime?(agent: AgentSummary, threadId: string): AgentSummary;
 }
 
 export interface BootRecoveryOptions {
@@ -137,8 +138,11 @@ export class BootRecovery {
   ): void {
     const agents = this.#store.list();
     for (const { delivery } of this.#mailbox.unresolvedDeliveries()) {
-      const agent = agents.find((candidate) => candidate.id === delivery.recipientAgentId);
-      if (agent && providerForAgent(agent) === provider && !runsOnOwnProcess(agent.id)) {
+      const stored = agents.find((candidate) => candidate.id === delivery.recipientAgentId);
+      if (!stored) continue;
+      const threadId = this.#hooks.deliveryThreadId?.(delivery.id) ?? stored.threadId;
+      const agent = threadId && this.#hooks.threadRuntime ? this.#hooks.threadRuntime(stored, threadId) : stored;
+      if (providerForAgent(agent) === provider && !runsOnOwnProcess(agent.id)) {
         this.#orphanForProviderExit(delivery.id, lowMemoryStop);
       }
     }
@@ -295,9 +299,11 @@ export class BootRecovery {
     };
     const recovered = yield* Effect.gen({ self: this }, function* () {
       const { agent, client, session } = yield* recoveryStep(() => {
-        const agent = this.#store.list().find((candidate) => candidate.id === delivery.recipientAgentId);
+        const stored = this.#store.list().find((candidate) => candidate.id === delivery.recipientAgentId);
+        const threadId = this.#hooks.deliveryThreadId?.(delivery.id) ?? stored?.threadId;
+        const agent =
+          stored && threadId && this.#hooks.threadRuntime ? this.#hooks.threadRuntime(stored, threadId) : stored;
         const client = agent ? this.#providers.clientForAgent(agent) : null;
-        const threadId = this.#hooks.deliveryThreadId?.(delivery.id) ?? agent?.threadId;
         const session = agent && threadId ? this.#store.database.activeProviderSession(threadId, agent.provider) : null;
         return { agent, client, session };
       });
@@ -587,9 +593,10 @@ export class BootRecovery {
   }
 
   readonly backfillProviderHistory = Effect.fn("BootRecovery.backfillProviderHistory")(function* (this: BootRecovery) {
-    for (const agent of yield* recoveryStep(() => this.threads())) {
-      const publicThreadId = agent.threadId;
+    for (const stored of yield* recoveryStep(() => this.threads())) {
+      const publicThreadId = stored.threadId;
       if (!publicThreadId) continue;
+      const agent = this.#hooks.threadRuntime ? this.#hooks.threadRuntime(stored, publicThreadId) : stored;
       const active = this.#store.database.activeProviderSession(publicThreadId, agent.provider);
       for (const session of this.#store.database.listProviderSessions(publicThreadId)) {
         if (
