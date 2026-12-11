@@ -38,6 +38,7 @@ export const messages = {
   "error.skill.chooseLocalAgent": "先にローカルエージェントを選択してください。",
   "error.skill.localLibraryUnavailable": "ローカルスキルライブラリを利用できません。",
   "error.skill.lockInvalid": "インストール済みスキルの記録が無効です。変更せずにそのままにしました。",
+  "error.skill.recordDamaged": "このスキルのインストール記録が壊れています。スキルを修復するか、削除してください。",
   "error.skill.installPathSymlink": "スキルのインストールパスにシンボリックリンクを含めることはできません。",
   "error.skill.duplicateSlug":
     "「{slug}」という名前のスキルが 2 つあります。公開する前にどちらかの名前を変更してください。",

@@ -41,6 +41,8 @@ export const messages = {
   "error.skill.chooseLocalAgent": "Wähle zuerst einen lokalen Agenten.",
   "error.skill.localLibraryUnavailable": "Die lokale Fähigkeitsbibliothek ist nicht verfügbar.",
   "error.skill.lockInvalid": "Der Eintrag der installierten Fähigkeit ist ungültig. Er wurde unverändert belassen.",
+  "error.skill.recordDamaged":
+    "Der Installationseintrag dieser Fähigkeit ist beschädigt. Repariere die Fähigkeit oder entferne sie.",
   "error.skill.installPathSymlink": "Installationspfade für Fähigkeiten dürfen keine symbolischen Links enthalten.",
   "error.skill.duplicateSlug": "Zwei Fähigkeiten heißen „{slug}“. Benenne eine davon vor dem Veröffentlichen um.",
   "error.skill.publishNeedsRepair": "{name} hat lokale Änderungen oder muss vor dem Veröffentlichen repariert werden.",

@@ -36,6 +36,7 @@ export const messages = {
   "error.skill.chooseLocalAgent": "เลือกเอเจนต์ในเครื่องก่อน",
   "error.skill.localLibraryUnavailable": "คลังสกิลในเครื่องไม่พร้อมใช้งาน",
   "error.skill.lockInvalid": "ระเบียนสกิลที่ติดตั้งไม่ถูกต้อง จึงไม่มีการเปลี่ยนแปลง",
+  "error.skill.recordDamaged": "ระเบียนการติดตั้งของสกิลนี้เสียหาย ซ่อมแซมสกิลหรือนำออก",
   "error.skill.installPathSymlink": "พาธการติดตั้งสกิลต้องไม่มีลิงก์สัญลักษณ์",
   "error.skill.duplicateSlug": "มีสกิลสองรายการชื่อ “{slug}” เปลี่ยนชื่อรายการหนึ่งก่อนเผยแพร่",
   "error.skill.publishNeedsRepair": "{name} มีการเปลี่ยนแปลงในเครื่องหรือต้องซ่อมแซมก่อนเผยแพร่",
