@@ -10,6 +10,7 @@ import type {
   DraftAttachment,
   LocalBrowserSecretResponse,
 } from "@openbot/contracts/ipc";
+import { ROUTINE_QUIET_ANSWER_ITEM_TYPE } from "@openbot/contracts/ipc";
 import {
   AppWindow,
   ArrowUp,
@@ -102,6 +103,7 @@ export interface AgentDockChatVoice {
 
 function isDockRow(message: AgentMessage): boolean {
   if (message.author !== "you" && message.author !== "agent") return false;
+  if (isQuietRoutineAnswer(message)) return false;
   return message.kind === undefined || message.kind === "text" || message.kind === "error";
 }
 
@@ -111,6 +113,10 @@ function hasDockText(message: AgentMessage): boolean {
 
 function hasDockAttachments(message: AgentMessage): boolean {
   return (message.attachments?.length ?? 0) > 0;
+}
+
+export function isQuietRoutineAnswer(message: AgentMessage): boolean {
+  return message.itemType === ROUTINE_QUIET_ANSWER_ITEM_TYPE;
 }
 
 export function isDockAnswer(message: AgentMessage): boolean {
