@@ -718,23 +718,25 @@ export const ChatComposer = memo(function ChatComposer({
     sendingDictationRef.current = true;
     editAfterDictation.current = false;
     setSendingDictation(true);
-    let sent = false;
+    let canLeave = false;
     try {
       const text = await current.finishDraft();
       if (text !== null) latestTextRef.current = text;
-      if (text === null || sendBlocked.current || (!text.trim() && !hasFiles.current)) {
-        editAfterDictation.current = true;
+      const empty = !latestTextRef.current.trim() && !hasFiles.current;
+      if (text === null || sendBlocked.current || empty) {
+        canLeave = empty;
+        editAfterDictation.current = !empty || !leaveAfterSend.current;
         return;
       }
       sendGate.edit();
-      sent = await sendAndCloseField(text);
-      if (!sent) sendGate.allowRetry();
+      canLeave = await sendAndCloseField(text);
+      if (!canLeave) sendGate.allowRetry();
     } finally {
       const leave = leaveAfterSend.current;
       leaveAfterSend.current = null;
       sendingDictationRef.current = false;
       setSendingDictation(false);
-      if (sent) leave?.();
+      if (canLeave) leave?.();
     }
   }
 
