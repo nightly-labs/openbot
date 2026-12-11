@@ -791,6 +791,7 @@
     "solid-js": "2.0.3",
     "thumbhash": "0.1.1",
     "tldts": "7.4.19",
+    "undici": "7.30.1",
     "ws": "8.23.0",
     "yaml": "catalog:",
     "zod": "catalog:"
