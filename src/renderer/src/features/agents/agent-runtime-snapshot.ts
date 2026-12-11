@@ -116,8 +116,19 @@ function placePrompt(next: PendingAttentionPrompts, prompt: PromptEvent): void {
 function placeTakeover(next: PendingAttentionPrompts, event: BrowserTakeoverEvent): void {
   const key = attentionEventKey(event);
   const shown = next[key];
-  if (shown?.type === "prompt") next[queuedPromptKey(shown)] = shown;
-  next[key] = event;
+  if (shown?.type !== "prompt") {
+    next[key] = event;
+    return;
+  }
+  const entries = Object.entries(next);
+  for (const [entryKey] of entries) delete next[entryKey];
+  for (const [entryKey, entry] of entries) {
+    if (entryKey !== key) next[entryKey] = entry;
+    else {
+      next[key] = event;
+      next[queuedPromptKey(shown)] = shown;
+    }
+  }
 }
 
 export function withPendingAttention(current: PendingAttentionPrompts, event: AttentionEvent): PendingAttentionPrompts {
