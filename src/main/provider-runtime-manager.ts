@@ -117,6 +117,7 @@ const STAGING_PREFIXES = [".staging-", ".installing-", ".replaced-"];
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
 const AWAKE_RETENTION_CHECKS = 3;
 const RELEASE_CHECK_WAIT_MS = 10_000;
+const PENDING_TOOL_RUNTIME_RETRY_MS = 5 * 60_000;
 
 type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 type PartialMetadata = { url: string; etag: string | null; expectedBytes: number };
@@ -196,6 +197,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   #checkRetentionMs = VERSION_RETENTION_MS;
   #revision = 0;
   #stopping = false;
+  #pendingToolRuntimesStartedAt = Number.NEGATIVE_INFINITY;
   readonly #declined = new Map<ManagedRuntimeId, string>();
 
   constructor(options: ProviderRuntimeManagerOptions) {
@@ -680,12 +682,15 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   mcpToolRuntimes(): McpToolRuntimes {
     const target = this.#target;
     if (!target) return NO_MCP_TOOL_RUNTIMES;
-    const executable = this.#statuses.bun.phase === "ready" ? this.executablePath("bun") : null;
+    const bun = this.#statuses.bun;
+    const executable = bun.phase === "ready" || bun.version !== null ? this.executablePath("bun") : null;
     const bunx = executable ? join(dirname(executable), bunxExecutableName(target)) : null;
     const isCatalogNpxApp = this.#isCatalogNpxApp;
     const catalogCommand: McpToolRuntimes["catalogCommand"] = (config) => {
       if (!isCatalogNpxApp(config)) return null;
-      return bunx ? { command: bunx, args: ["--bun"] } : "pending";
+      if (bunx) return { command: bunx, args: ["--bun"] };
+      this.#startPendingToolRuntimes();
+      return "pending";
     };
     const managedCommand = managedBunCommand(join(this.#runtimeRoot("bun"), target), {
       [runtimeSpec("bun", target, this.#lock).executableName]: executable,
@@ -693,6 +698,13 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     });
     if (!(executable && bunx)) return { ...NO_MCP_TOOL_RUNTIMES, catalogCommand, managedCommand };
     return { binDirectories: [dirname(executable)], commandAliases: { npx: bunx }, catalogCommand, managedCommand };
+  }
+
+  #startPendingToolRuntimes(): void {
+    if (this.#stopping || MANAGED_TOOL_RUNTIMES.every((tool) => this.#tasks.has(tool))) return;
+    if (Date.now() - this.#pendingToolRuntimesStartedAt < PENDING_TOOL_RUNTIME_RETRY_MS) return;
+    this.#pendingToolRuntimesStartedAt = Date.now();
+    void runCauseEffect(Effect.forkIn(this.ensureToolRuntimes(), this.#scope)).catch(() => undefined);
   }
 
   setCatalogNpxApps(isCatalogNpxApp: (config: McpServerConfig) => boolean): void {
