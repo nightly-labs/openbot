@@ -161,7 +161,7 @@ export const messages = {
   "conversation.voice.spaceKey": "Espacio",
   "conversation.voice.key.ctrl": "Ctrl",
   "conversation.voice.key.alt": "Alt",
-  "conversation.voice.key.shift": "Shift",
+  "conversation.voice.key.shift": "Mayús",
   "conversation.voice.key.metaWin": "Win",
   "conversation.voice.key.metaLinux": "Super",
   "conversation.voice.key.enter": "Enter",
