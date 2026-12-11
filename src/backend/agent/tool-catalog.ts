@@ -47,6 +47,7 @@ const BROWSER_SCRIPT_TOOL = requireTool(`${OPENBOT_BROWSER_NAMESPACE}.run_script
 const DIRECT_BROWSER_NAMES: ReadonlySet<string> = new Set([
   "open",
   "list_tabs",
+  "list_logins",
   "snapshot",
   "navigate",
   "click",
@@ -337,9 +338,9 @@ const WORKFLOW_TOOLS = BUILTIN_TOOL_CATALOG.filter(
 );
 
 const BROWSER_PRIMER_TOOLS = ["wait_for"].map((tool) => requireTool(`${OPENBOT_BROWSER_NAMESPACE}.${tool}`));
-const DIRECT_BROWSER_CATALOG = [...DIRECT_BROWSER_NAMES].map((tool) =>
-  requireTool(`${OPENBOT_BROWSER_NAMESPACE}.${tool}`),
-);
+const DIRECT_BROWSER_CATALOG = [...DIRECT_BROWSER_NAMES]
+  .filter((tool) => tool !== "list_logins")
+  .map((tool) => requireTool(`${OPENBOT_BROWSER_NAMESPACE}.${tool}`));
 
 export function browserToolsPrimer() {
   return {

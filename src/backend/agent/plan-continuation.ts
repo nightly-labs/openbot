@@ -171,6 +171,9 @@ function stoppedBeforeNextStep(answer: string | undefined): boolean {
 const PROMISES_WORK =
   /(?:^|[^\p{L}'’])(?<!(?:^|[^\p{L}])(?:não|nao|nunca)\s+)(?:i['’]ll|i\s+will|let\s+me|i['’]m\s+going\s+to|i\s+am\s+going\s+to|(?:eu\s+)?vou|(?:eu\s+)?irei|deix[ae](?:-me|\s+eu))\s+(?!(?:not|never|know|wait|hold|pause|stop|be\s+here|aguardar|esperar|ficar\s+(?:aguardando|esperando|no\s+aguardo))(?!\p{L}))\p{L}/iu;
 
+const REPORTS_BLOCK =
+  /\b(?:i(?:['’]m| am| remain) (?:still )?(?:blocked|stuck|unable to)|i (?:hit|ran into) (?:a |an )?(?:block(?:er)?|wall|roadblock)|i (?:can(?:not|['’]t)|could(?: not|n['’]t)) (?:access|reach|open|sign in|log in|continue|proceed|complete|finish)|(?:status\s*:\s*|^)blocked|(?:please|can you|could you|you (?:need|have) to|i need you to) (?:take over|sign in|log in))\b/imu;
+
 const UNDONE_WORK_ANSWER_MAX = 1200;
 const LIST_ITEM = /^\s*(?:[-*+•]|\d+[.)])\s+/u;
 const WORK_DONE_VERB =
@@ -218,12 +221,14 @@ function closingParts(plain: string): ClosingParts {
 
 export function leavesWorkUndone(answer: string | undefined): boolean {
   const text = answer?.trim() ?? "";
-  if (text.length === 0 || text.length > UNDONE_WORK_ANSWER_MAX || waitsForUser(answer)) return false;
+  if (text.length === 0 || text.length > UNDONE_WORK_ANSWER_MAX) return false;
   const plain = text
     .replace(/^(\s*)\*\s+/gmu, "$1- ")
     .replace(/[*_`>#]/g, "")
     .trimEnd()
     .replace(NOTHING_FROM_USER, "");
+  if (REPORTS_BLOCK.test(plain)) return true;
+  if (waitsForUser(answer)) return false;
   const { earlier, closing, asksBeforeList } = closingParts(plain);
   if (asksBeforeList) return false;
   const admitsOpenWork = (sentence: string) => ADMITS_WORK_NOT_DONE.test(sentence) && STILL_OPEN.test(sentence);

@@ -1166,4 +1166,6 @@ export const messages = defineMessages("settings", {
   "settings.googleApps.apps.title": "By app",
   "settings.googleApps.apps.description": "All Google accounts and members on this server.",
   "settings.googleApps.apps.bar": "{app}: {calls} in {month}",
+  "settings.googleApps.tierNotice":
+    "Google changes its policy for these apps on {date}. On that date, the free calls and the prices can change.",
 });
