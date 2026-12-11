@@ -86,11 +86,11 @@ export const messages = {
   "marketplace.agent.added": "Añadido",
   "marketplace.agent.updateAvailable": "Actualización disponible",
   "marketplace.agent.update": "Actualizar",
-  "marketplace.agent.openChat": "Abrir chat",
+  "marketplace.agent.openChat": "Abrir el chat",
   "marketplace.app.connect": "Conectar",
   "marketplace.app.reconnect": "Reconectar",
   "marketplace.app.connectNamed": "Conectar {name}",
-  "marketplace.app.reconnectNamed": "Reconectar {name}",
+  "marketplace.app.reconnectNamed": "Volver a conectar {name}",
   "marketplace.app.connected": "Conectada",
   "marketplace.app.attention": "Requiere atención",
   "marketplace.app.partialTitle": "{name} no está completo",
@@ -364,14 +364,14 @@ export const messages = {
   "marketplace.plugin.vercel.prompt.failedBuild": "¿Por qué falló el último despliegue de producción?",
   "marketplace.plugin.vercel.prompt.recentDeployments": "Lista los despliegues de hoy y su estado.",
   "marketplace.plugin.vercel.prompt.runtimeErrors": "¿Qué rutas tuvieron errores de ejecución en la última hora?",
-  "marketplace.plugin.cloudflare.tagline": "Workers, DNS, almacenamiento y registros",
+  "marketplace.plugin.cloudflare.tagline": "Workers, DNS, almacenamiento y logs",
   "marketplace.plugin.cloudflare.description":
-    "Cloudflare permite a los agentes listar y gestionar Workers, registros DNS, R2, D1 y KV mediante la API de Cloudflare, consultar los registros de Workers y buscar en la documentación de Cloudflare. Cada usuario inicia sesión en su propia cuenta de Cloudflare desde el navegador. En la página de consentimiento de Cloudflare, elige Read only: con la opción predeterminada, Minimal, los agentes no ven los Workers, los registros ni los registros DNS. Con permisos de escritura, los agentes pueden desplegar y eliminar Workers, cambiar registros DNS y modificar otros ajustes de la cuenta.",
+    "Cloudflare permite a los agentes listar y gestionar Workers, registros DNS, R2, D1 y KV a través de la API de Cloudflare, consultar los logs de Workers y buscar en la documentación de Cloudflare. Cada usuario inicia sesión en su propia cuenta de Cloudflare desde el navegador. En la página de consentimiento de Cloudflare, elige Read only: el valor predeterminado, Minimal, no permite que los agentes vean Workers, logs ni registros DNS. Con permisos de escritura, los agentes pueden desplegar y eliminar Workers, cambiar registros DNS y modificar otros ajustes de la cuenta.",
   "marketplace.plugin.cloudflare.app":
-    "Workers, DNS, almacenamiento y registros, mediante el servidor MCP de la API de Cloudflare con inicio de sesión en el navegador.",
-  "marketplace.plugin.cloudflare.prompt.workers": "¿Qué Workers están desplegados en mi cuenta de Cloudflare?",
-  "marketplace.plugin.cloudflare.prompt.errors": "¿Qué Workers de Cloudflare registraron errores en la última hora?",
-  "marketplace.plugin.cloudflare.prompt.dns": "Lista los registros DNS de cada zona de mi cuenta de Cloudflare.",
+    "Workers, DNS, almacenamiento y logs, mediante el servidor MCP de la API de Cloudflare con inicio de sesión en el navegador.",
+  "marketplace.plugin.cloudflare.prompt.workers": "¿Qué Workers hay desplegados en mi cuenta de Cloudflare?",
+  "marketplace.plugin.cloudflare.prompt.errors": "¿Qué Cloudflare Workers registraron errores en la última hora?",
+  "marketplace.plugin.cloudflare.prompt.dns": "Enumera los registros DNS de cada zona de mi cuenta de Cloudflare.",
   "marketplace.plugin.supabase.tagline": "Bases de datos, registros y edge functions",
   "marketplace.plugin.supabase.description":
     "Supabase permite a los agentes listar proyectos, ejecutar SQL, leer esquemas de tablas y registros, revisar las recomendaciones de seguridad y rendimiento de los advisors, gestionar edge functions y ramas, y buscar en la documentación de Supabase. Cada usuario inicia sesión en su propia cuenta de Supabase desde el navegador y elige una organización. Los agentes tienen acceso completo: pueden ejecutar SQL que cambia o elimina datos, aplicar migraciones, desplegar edge functions y crear o pausar proyectos.",
@@ -480,15 +480,16 @@ export const messages = {
   "marketplace.plugin.postiz.prompt.week": "¿Qué posts están programados para la próxima semana?",
   "marketplace.plugin.postiz.prompt.draft":
     "Redacta un post de LinkedIn sobre nuestra nueva versión, pero no lo programes.",
-  "marketplace.plugin.trypost.tagline": "Programación de redes sociales",
+  "marketplace.plugin.trypost.tagline": "Programación de publicaciones en redes sociales",
   "marketplace.plugin.trypost.description":
-    "TryPost permite a los agentes listar tus canales conectados y redactar, programar, poner en cola y publicar posts en X, LinkedIn, Instagram, Facebook, TikTok, YouTube, Threads, Bluesky, Mastodon, Pinterest y más. Los agentes también pueden leer las analíticas, gestionar ideas y aprobaciones y definir los horarios de publicación. Inicia sesión en tu cuenta de TryPost en el navegador y elige un workspace. Los agentes pueden publicar un post al instante, así que revisa cada post antes de aprobarlo.",
+    "TryPost permite a los agentes listar tus canales conectados, y redactar, programar, poner en cola y publicar publicaciones en X, LinkedIn, Instagram, Facebook, TikTok, YouTube, Threads, Bluesky, Mastodon, Pinterest y más. Los agentes también pueden leer analíticas, gestionar ideas y aprobaciones, y definir horarios de publicación. Inicia sesión en tu cuenta de TryPost desde el navegador y elige un espacio de trabajo. Los agentes pueden publicar al instante, así que revisa cada publicación antes de aprobarla.",
   "marketplace.plugin.trypost.app":
-    "Canales, posts, cola, ideas y analíticas, con el servidor MCP de TryPost e inicio de sesión en el navegador.",
-  "marketplace.plugin.trypost.prompt.week": "¿Qué posts están programados para esta semana?",
+    "Canales, publicaciones, cola, ideas y analíticas, mediante el servidor MCP de TryPost con inicio de sesión en el navegador.",
+  "marketplace.plugin.trypost.prompt.week": "¿Qué publicaciones están programadas para esta semana?",
   "marketplace.plugin.trypost.prompt.draft":
-    "Redacta un post de LinkedIn sobre nuestra nueva versión, pero no lo programes.",
-  "marketplace.plugin.trypost.prompt.analytics": "¿Cuáles de mis posts del mes pasado tuvieron más interacción?",
+    "Redacta una publicación de LinkedIn sobre nuestra nueva versión, pero no la programes.",
+  "marketplace.plugin.trypost.prompt.analytics":
+    "¿Cuáles de mis publicaciones del mes pasado tuvieron más interacción?",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub y más de 1000 aplicaciones",
   "marketplace.plugin.composio.description":
     "Composio conecta tus agentes con Gmail, Slack, GitHub y más de 1000 aplicaciones más mediante un único servidor MCP. Inicia sesión con tu cuenta de Composio. Cuando un agente necesita una aplicación, te pide que la conectes.",
@@ -636,15 +637,15 @@ export const messages = {
   "marketplace.plugin.googleCalendar.prompt.week": "Resume mis reuniones de esta semana.",
   "marketplace.plugin.googleCalendar.prompt.freeTime":
     "Busca una hora libre la próxima semana y añade a mi calendario una reunión con Alex.",
-  "marketplace.plugin.clickup.tagline": "Tareas, documentos y novedades del equipo",
+  "marketplace.plugin.clickup.tagline": "Tareas, documentos y avances del equipo",
   "marketplace.plugin.clickup.description":
-    "ClickUp permite a los agentes buscar tareas, documentos, comentarios y chats, crear y actualizar tareas, listas y documentos, publicar comentarios, enviar mensajes de chat y registrar tiempo. Cada usuario inicia sesión en su propia cuenta de ClickUp desde el navegador. Los agentes tienen los mismos permisos que el usuario. Pueden mover tareas a la papelera y eliminar comentarios.",
+    "ClickUp permite a los agentes buscar tareas, documentos, comentarios y chat, crear y actualizar tareas, listas y documentos, publicar comentarios, enviar mensajes de chat y registrar tiempo. Cada usuario inicia sesión en su propia cuenta de ClickUp desde el navegador. Los agentes tienen los mismos permisos que el usuario. Pueden mover tareas a la papelera y eliminar comentarios.",
   "marketplace.plugin.clickup.app":
-    "Tareas, documentos, comentarios, chat y registro de tiempo, a través del servidor MCP de ClickUp con inicio de sesión en el navegador.",
-  "marketplace.plugin.clickup.prompt.findTasks": "Busca mis tareas abiertas de ClickUp que vencen esta semana.",
-  "marketplace.plugin.clickup.prompt.createTask": "Crea una tarea de ClickUp con estas tareas pendientes y asígnamela.",
+    "Tareas, documentos, comentarios, chat y registro de tiempo, mediante el servidor MCP de ClickUp con inicio de sesión en el navegador.",
+  "marketplace.plugin.clickup.prompt.findTasks": "Busca mis tareas abiertas de ClickUp con vencimiento esta semana.",
+  "marketplace.plugin.clickup.prompt.createTask": "Crea una tarea de ClickUp para estos puntos de acción y asígnamela.",
   "marketplace.plugin.clickup.prompt.summarizeDoc":
-    "Busca la última actualización del proyecto en ClickUp y resume las preguntas abiertas.",
+    "Localiza la actualización más reciente del proyecto en ClickUp y resume las preguntas pendientes.",
   "marketplace.plugin.coinbase.tagline": "Precios cripto, carteras y trading",
   "marketplace.plugin.coinbase.description":
     "Coinbase permite a los agentes leer precios, saldos, carteras, órdenes y comisiones en Coinbase Advanced Trade, previsualizar y colocar órdenes, convertir entre activos y mover fondos entre carteras. Cada usuario inicia sesión en su propia cuenta de Coinbase desde el navegador. Los agentes tienen los mismos permisos que el usuario. Las órdenes y conversiones usan fondos reales, y los agentes pueden pagar solicitudes x402 con el saldo en USDC.",
