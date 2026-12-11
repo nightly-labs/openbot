@@ -473,6 +473,7 @@
     "./features/window/page-header.css": "./src/features/window/page-header.css",
     "./features/window/PageRail": "./src/features/window/PageRail.tsx",
     "./features/window/page-rail.css": "./src/features/window/page-rail.css",
+    "./features/window/RailServerResources": "./src/features/window/RailServerResources.tsx",
     "./features/usage/AgentUsageReport": "./src/features/usage/AgentUsageReport.tsx",
     "./features/usage/UsageChart": "./src/features/usage/UsageChart.tsx",
     "./features/usage/UsageMachineMeter": "./src/features/usage/UsageMachineMeter.tsx",
