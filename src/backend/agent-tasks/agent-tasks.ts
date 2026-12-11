@@ -1176,7 +1176,7 @@ function messagedTaskResult(task: AgentThreadRecord, running: boolean, waitsForT
     taskId: task.taskId,
     title: task.title,
     state: waitsForThread
-      ? "queued until a parallel thread is free or the task ends a turn"
+      ? "queued until a parallel thread is free"
       : running
         ? "queued after the current turn of the task"
         : "sent",

@@ -4025,7 +4025,7 @@ export class TurnLifecycle {
         this.#hooks.taskTurnEnded(
           agentId,
           laneTaskId,
-          outcome === "completed" && running?.unprompted === true && deliveries.length === 0,
+          outcome !== "interrupted" && running?.unprompted === true && deliveries.length === 0,
         );
       if (shouldCompact) yield* this.#compaction.request(agentId, threadId);
       else this.#hooks.scheduleDrain(agentId);
