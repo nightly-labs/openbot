@@ -39,6 +39,8 @@ import {
   isRoutineRun,
   LEGACY_RESPONSE_STYLE,
   MCP_SERVERS_CAPABILITY,
+  type RoutineCalendar,
+  type RoutineCalendarInput,
   type RoutineCalendarOwner,
   type RoutineFields,
   type SetAgentHiddenInput,
@@ -219,6 +221,11 @@ import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/p
 import { PROVIDERS_ADMIN_CAPABILITY } from "@openbot/contracts/team-protocol/providers-v1";
 import { TEAM_QUEUE_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { REMOTE_CHAT_CONTENT_CAPABILITY } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
+import {
+  decodeRoutineCalendarResponse,
+  ROUTINE_CALENDAR_CAPABILITY,
+  ROUTINE_CALENDAR_ROUTES,
+} from "@openbot/contracts/team-protocol/routine-calendar-v1";
 import {
   decodeRemovedRoutineCheckScript,
   decodeRoutineCheckScripts,
@@ -954,6 +961,20 @@ export function createHostRequestActions({
     (serverId: string): RoutinesOncePost =>
     (path, decode, body) =>
       teamApi(serverId)("POST", path, decode, body);
+  const routineReads = new Map<string, { until: number; read: Promise<unknown> }>();
+  const sharedRoutineReads =
+    (serverId: string, request: TeamApiRequest): TeamApiRequest =>
+    (method, path, decode, body, upload) => {
+      const key = `${serverId}\n${method}\n${path}\n${JSON.stringify(body ?? null)}`;
+      const now = Date.now();
+      for (const [cached, entry] of routineReads) if (entry.until <= now) routineReads.delete(cached);
+      const known = routineReads.get(key);
+      if (known) return known.read.then(decode);
+      const read = request(method, path, (value) => value, body, upload);
+      routineReads.set(key, { until: now + SHARED_ROUTINE_READ_MS, read });
+      read.catch(() => routineReads.delete(key));
+      return read.then(decode);
+    };
   const routineResultsAdmin = (serverId: string) =>
     capabilityApi(serverId, ROUTINE_RESULTS_CAPABILITY, "mobile.agent.record.resultDestinationUnsupported");
   const checkScriptsAdmin = (serverId: string) =>
@@ -1601,20 +1622,33 @@ export function createHostRequestActions({
             serverId,
           ),
       ),
-    loadRoutineCalendar: (input, serverId, owners, upcomingRunLimit) =>
-      runTeamRequest(
+    loadRoutineCalendar: async (input, serverId, owners, upcomingRunLimit) => {
+      if (has(serverId, ROUTINE_CALENDAR_CAPABILITY)) {
+        const calendar = await teamApi(serverId)(
+          "POST",
+          ROUTINE_CALENDAR_ROUTES.calendar,
+          decodeRoutineCalendarResponse,
+          {
+            ...hostCalendarRange(input),
+            ...(upcomingRunLimit === undefined ? {} : { upcomingRunLimit }),
+          },
+        );
+        return owners ? ownersCalendar(calendar, owners) : calendar;
+      }
+      return runTeamRequest(
         buildRoutineCalendar(
           { from: new Date(input.from), to: new Date(input.to) },
           new Date(),
           routineCalendarSource(
-            teamApi(serverId),
-            capabilities.get(serverId)?.includes(CHANNEL_CHATS_CAPABILITY) ?? false,
-            capabilities.get(serverId)?.includes(ROUTINES_ONCE_CAPABILITY) ?? false,
+            sharedRoutineReads(serverId, teamApi(serverId)),
+            has(serverId, CHANNEL_CHATS_CAPABILITY),
+            onceRoutines(serverId),
             owners,
           ),
           upcomingRunLimit,
         ),
-      ),
+      );
+    },
     loadHostAnalytics: (input, serverId) =>
       runTeamRequest(readHostAnalytics(teamApi(serverId), capabilities.get(serverId) ?? [], input)),
     searchMessages: (query, serverId, cursor) =>
@@ -2200,6 +2234,24 @@ export function createHostRequestActions({
       ),
   };
   return { checks, actions };
+}
+
+const SHARED_ROUTINE_READ_MS = 15_000;
+
+function hostCalendarRange(input: RoutineCalendarInput): RoutineCalendarInput {
+  const from = Date.parse(input.from);
+  return { from: input.from, to: new Date(Math.max(Date.parse(input.to), from + 1)).toISOString() };
+}
+
+function ownersCalendar(calendar: RoutineCalendar, owners: readonly RoutineCalendarOwner[]): RoutineCalendar {
+  const wanted = new Set(owners.map(routineOwnerKey));
+  const routines = calendar.routines.filter((routine) => wanted.has(routineOwnerKey(routine.owner)));
+  const routineIds = new Set(routines.map((routine) => routine.id));
+  return { routines, runs: calendar.runs.filter((run) => routineIds.has(run.routineId)) };
+}
+
+function routineOwnerKey(owner: RoutineCalendarOwner): string {
+  return owner.kind === "agent" ? `agent:${owner.agentId}` : `channel:${owner.channelId}`;
 }
 
 function routineCalendarSource(

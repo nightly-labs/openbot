@@ -1,4 +1,9 @@
-import type { RoutineCalendarRoutine, RoutineCalendarRun, RoutineCalendarRunStatus } from "@openbot/contracts/ipc";
+import type {
+  RoutineCalendar,
+  RoutineCalendarRoutine,
+  RoutineCalendarRun,
+  RoutineCalendarRunStatus,
+} from "@openbot/contracts/ipc";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import {
   addCalendarDays,
@@ -61,8 +66,56 @@ interface Entry {
   routine: RoutineCalendarRoutine;
   status: RunStatus;
   day: CalendarDay;
-  agents: MobileAgent[];
-  owner: string | undefined;
+  at: number;
+}
+
+type WeekEntries = ReadonlyMap<CalendarDay, Entry[]>;
+
+const DAY_BUCKET_MS = 15 * 60_000;
+const weekEntriesCache = new WeakMap<RoutineCalendar, Map<string, WeekEntries>>();
+
+function dayFinder(timeZone: string): (at: number) => CalendarDay {
+  const days = new Map<number, CalendarDay>();
+  return (at) => {
+    const bucket = Math.floor(at / DAY_BUCKET_MS);
+    const known = days.get(bucket);
+    if (known) return known;
+    const day = calendarDayOf(new Date(bucket * DAY_BUCKET_MS), timeZone);
+    days.set(bucket, day);
+    return day;
+  };
+}
+
+function weekEntries(calendar: RoutineCalendar, weekStart: CalendarDay, timeZone: string): WeekEntries {
+  const key = `${timeZone}\n${weekStart}`;
+  const cached = weekEntriesCache.get(calendar)?.get(key);
+  if (cached) return cached;
+  const ownDays = new Set(calendarDays(weekStart, 7));
+  const routines = new Map(calendar.routines.map((routine) => [routine.id, routine]));
+  const dayOf = dayFinder(timeZone);
+  const timed = calendar.runs.map((run) => ({ run, at: Date.parse(run.at) })).sort((left, right) => left.at - right.at);
+  const byDay = new Map<CalendarDay, Entry[]>();
+  const pausedDays = new Set<string>();
+  for (const { run, at } of timed) {
+    const day = dayOf(at);
+    if (!ownDays.has(day)) continue;
+    const routine = routines.get(run.routineId);
+    if (!routine) continue;
+    const status = runStatus(run.status, routine.active);
+    if (status === "paused") {
+      const pausedDay = `${routine.id}@${day}`;
+      if (pausedDays.has(pausedDay)) continue;
+      pausedDays.add(pausedDay);
+    }
+    const entry = { run, routine, status, day, at };
+    const list = byDay.get(day);
+    if (list) list.push(entry);
+    else byDay.set(day, [entry]);
+  }
+  const forCalendar = weekEntriesCache.get(calendar) ?? new Map<string, WeekEntries>();
+  forCalendar.set(key, byDay);
+  weekEntriesCache.set(calendar, forCalendar);
+  return byDay;
 }
 
 function runStatus(status: RoutineCalendarRunStatus, routineActive: boolean): RunStatus {
@@ -87,6 +140,18 @@ function rangeAround(first: CalendarDay, last: CalendarDay) {
     from: new Date(Date.parse(first) - DAY).toISOString(),
     to: new Date(Date.parse(last) + 2 * DAY).toISOString(),
   };
+}
+
+function upcomingEntries(entriesByDay: ReadonlyMap<CalendarDay, Entry[]>, today: CalendarDay, now: number): Entry[] {
+  const found: Entry[] = [];
+  for (const day of [...entriesByDay.keys()].filter((key) => key >= today).sort()) {
+    for (const entry of entriesByDay.get(day) ?? []) {
+      if (entry.status !== "active" || entry.at < now) continue;
+      found.push(entry);
+      if (found.length === UPCOMING_LIMIT) return found;
+    }
+  }
+  return found;
 }
 
 export function ServerRoutinesScreen() {
@@ -147,60 +212,26 @@ export function ServerRoutinesScreen() {
     return () => clearInterval(clock);
   }, []);
 
-  const entries = (() => {
-    const routines = new Map<string, RoutineCalendarRoutine>();
-    const runs: RoutineCalendarRun[] = [];
-    loadedWeeks.forEach((weekStart, index) => {
-      const data = weeks[index]?.data;
-      if (!data) return;
-      for (const routine of data.routines) routines.set(routine.id, routine);
-      const ownDays = new Set(calendarDays(weekStart, 7));
-      for (const run of data.runs) if (ownDays.has(calendarDayOf(new Date(run.at), timeZone))) runs.push(run);
-    });
-    const serverAgents = new Map(
-      agents.filter((agent) => agent.serverId === serverId).map((agent) => [agent.id, agent]),
-    );
-    const channelById = new Map(channels.map((channel) => [channel.id, channel]));
-    return runs
-      .flatMap((run): Entry[] => {
-        const routine = routines.get(run.routineId);
-        if (!routine) return [];
-        const channel = routine.owner.kind === "channel" ? channelById.get(routine.owner.channelId) : undefined;
-        const agentIds =
-          routine.owner.kind === "agent"
-            ? [routine.owner.agentId]
-            : (channel?.members.map((member) => member.agentId) ?? []);
-        const runAgents = agentIds.flatMap((id) => serverAgents.get(id) ?? []);
-        return [
-          {
-            run,
-            routine,
-            status: runStatus(run.status, routine.active),
-            day: calendarDayOf(new Date(run.at), timeZone),
-            agents: runAgents,
-            owner: routine.owner.kind === "agent" ? runAgents[0]?.name : channel?.name,
-          },
-        ];
-      })
-      .sort((left, right) => Date.parse(left.run.at) - Date.parse(right.run.at));
-  })();
-
   const entriesByDay = new Map<CalendarDay, Entry[]>();
-  const pausedDays = new Set<string>();
-  for (const entry of entries) {
-    if (entry.status === "paused") {
-      const pausedDay = `${entry.routine.id}@${entry.day}`;
-      if (pausedDays.has(pausedDay)) continue;
-      pausedDays.add(pausedDay);
-    }
-    const list = entriesByDay.get(entry.day);
-    if (list) list.push(entry);
-    else entriesByDay.set(entry.day, [entry]);
-  }
+  loadedWeeks.forEach((weekStart, index) => {
+    const data = weeks[index]?.data;
+    if (!data) return;
+    for (const [day, list] of weekEntries(data, weekStart, timeZone)) entriesByDay.set(day, list);
+  });
   const countByDay = new Map([...entriesByDay].map(([day, list]) => [day, list.length]));
-  const upcoming = entries
-    .filter((entry) => entry.status === "active" && Date.parse(entry.run.at) >= now.getTime())
-    .slice(0, UPCOMING_LIMIT);
+  const upcoming = upcomingEntries(entriesByDay, today, now.getTime());
+
+  const serverAgents = new Map(agents.filter((agent) => agent.serverId === serverId).map((agent) => [agent.id, agent]));
+  const channelById = new Map(channels.map((channel) => [channel.id, channel]));
+  const ownerOf = (routine: RoutineCalendarRoutine) => {
+    const channel = routine.owner.kind === "channel" ? channelById.get(routine.owner.channelId) : undefined;
+    const agentIds =
+      routine.owner.kind === "agent"
+        ? [routine.owner.agentId]
+        : (channel?.members.map((member) => member.agentId) ?? []);
+    const runAgents = agentIds.flatMap((id) => serverAgents.get(id) ?? []);
+    return { agents: runAgents, name: routine.owner.kind === "agent" ? runAgents[0]?.name : channel?.name };
+  };
 
   const dayText = (day: CalendarDay, options: Intl.DateTimeFormatOptions) =>
     format.date(calendarDayDate(day), { ...options, timeZone: "UTC" });
@@ -254,14 +285,15 @@ export function ServerRoutinesScreen() {
 
   const renderEntry = (entry: Entry, when: string) => {
     const status = t(STATUS_LABEL[entry.status]);
+    const owner = ownerOf(entry.routine);
     return (
       <SettingsRow
         key={entry.run.id}
         leading={<StatusMark status={entry.status} />}
-        trailing={entry.agents.length > 0 ? <AgentStack agents={entry.agents} serverId={serverId} /> : undefined}
+        trailing={owner.agents.length > 0 ? <AgentStack agents={owner.agents} serverId={serverId} /> : undefined}
         supportingText={
-          entry.owner
-            ? t("mobile.server.routines.entryMeta", { when, owner: entry.owner, status })
+          owner.name
+            ? t("mobile.server.routines.entryMeta", { when, owner: owner.name, status })
             : t("mobile.server.routines.entryMetaShort", { when, status })
         }
         onPress={() => openRoutine(entry.routine)}

@@ -369,6 +369,7 @@
     "./team-protocol/ui-block-location-v1": "./src/team-protocol/ui-block-location-v1.ts",
     "./team-protocol/ui-block-health-v1": "./src/team-protocol/ui-block-health-v1.ts",
     "./team-protocol/server-recap-v1": "./src/team-protocol/server-recap-v1.ts",
+    "./team-protocol/routine-calendar-v1": "./src/team-protocol/routine-calendar-v1.ts",
     "./team-protocol/near-payment-v1": "./src/team-protocol/near-payment-v1.ts",
     "./team-protocol/near-wallet-v1": "./src/team-protocol/near-wallet-v1.ts",
     "./team-protocol/attachment-dimensions-v1": "./src/team-protocol/attachment-dimensions-v1.ts",
