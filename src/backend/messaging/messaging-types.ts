@@ -6,7 +6,8 @@ import type {
   TelegramCallParams,
   TelegramCallResult,
 } from "@openbot/contracts/signal-protocol/telegram-route";
-import { isFixedSourceText, matchingSourceKeys, sourceText } from "@openbot/i18n/source";
+import { isFixedSourceText, matchingSourceKeys, sourceText, sourceTextValues } from "@openbot/i18n/source";
+import { redactPostText } from "@openbot/logging";
 import { Context, type Effect, Schema } from "effect";
 import type { MessagingOperationFailed } from "./messaging-service";
 import type { MessagingAnswerFile } from "./messaging-threads";
@@ -45,7 +46,19 @@ export function chatFailureReason(error: string | null | undefined): string | nu
   const signInExpired = AGENT_PROVIDERS.some(
     (provider) => error === sourceText("error.provider.signInExpired", { provider: agentProviderName(provider) }),
   );
-  return signInExpired ? error : null;
+  if (signInExpired) return error;
+  return stallReason(error);
+}
+
+const UNSAFE_PROVIDER_NAME = /[/\\]|^~/;
+
+function stallReason(error: string): string | null {
+  const provider = sourceTextValues(error, "error.agent.turnStalled")?.provider;
+  if (provider !== undefined) {
+    const safe = !UNSAFE_PROVIDER_NAME.test(provider) && redactPostText(provider) === provider;
+    return safe ? error : sourceText("status.messaging.stalled");
+  }
+  return sourceTextValues(error, "error.agent.stepStalled") === null ? null : sourceText("status.messaging.stalled");
 }
 
 export interface InboundMessage {
