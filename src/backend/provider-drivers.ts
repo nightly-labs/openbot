@@ -456,6 +456,11 @@ function confineClineTarget(target: SpawnTarget, confinement: ProcessConfinement
 
 const HERMES_ARGV: readonly string[] = ["acp"];
 
+const HERMES_REPAIR_LINE = /^From the Hermes environment, run: /u;
+function isHermesRepairLine(message: string): boolean {
+  return HERMES_REPAIR_LINE.test(message);
+}
+
 const HERMES_NOUS_SIGN_IN: readonly string[] = ["auth", "add", "nous", "--type", "oauth"];
 
 const HERMES_SETUP_METHOD = "hermes-setup";
@@ -1576,6 +1581,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         flavor: HERMES_ACP_FLAVOR,
         argv: HERMES_ARGV,
         env: {},
+        causeLine: isHermesRepairLine,
         ...(confinement
           ? {
               confine: (target) =>
@@ -1607,6 +1613,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         argv: HERMES_ARGV,
         profileGeneration: true,
         env: {},
+        causeLine: isHermesRepairLine,
         extraEnv: () => hermesSettingsEnvironment(process.env, context.providerStateDirectory),
         signInMessage: sourceText("error.provider.hermesSignIn"),
         authenticate: requireHermesProvider,
