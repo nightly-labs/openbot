@@ -4,6 +4,7 @@ import {
   type AgentTaskPage,
   type AgentTaskReadState,
   type AgentTasksSnapshot,
+  type AgentTaskUnreadReads,
   type AgentTaskWindow,
   type AgentWaitsSnapshot,
   type ArchivedAgentTasksPage,
@@ -23,6 +24,7 @@ import {
   isAgentTaskPage,
   isAgentTaskReadState,
   isAgentTasksSnapshot,
+  isAgentTaskUnreadReads,
   isAgentTaskWindow,
   isAgentWaitsSnapshot,
   isArchivedAgentTasksPage,
@@ -238,6 +240,13 @@ export function decodeAgentTaskReadState(value: unknown): AgentTaskReadState {
 export function decodeAgentTaskReadStates(value: unknown): AgentTaskReadState[] {
   if (!Array.isArray(value) || !value.every(isAgentTaskReadState)) {
     throw new Error("Invalid thread read states.");
+  }
+  return value;
+}
+
+export function decodeAgentTaskUnreadReads(value: unknown): AgentTaskUnreadReads[] {
+  if (!Array.isArray(value) || !value.every(isAgentTaskUnreadReads)) {
+    throw new Error("Invalid thread unread states.");
   }
   return value;
 }

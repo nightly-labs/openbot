@@ -15,6 +15,7 @@ export interface AgentTasksPort
     | "stopTask"
   > {
   listTaskReads?: OpenBotDesktopApi["agent"]["listTaskReads"];
+  listUnreadTaskReads?: OpenBotDesktopApi["agent"]["listUnreadTaskReads"];
   sendToTask(
     input: AgentTaskInput & {
       text: string;
@@ -60,6 +61,7 @@ export function agentTasksPort(server: string): AgentTasksPort {
     deleteTask: (input, serverId) => agent.deleteTask(input, serverId ?? server),
     deleteTaskMessage: (input) => agent.deleteConversationMessage(input, server),
     listTaskReads: (agentId) => agent.listTaskReads(agentId, server),
+    listUnreadTaskReads: () => agent.listUnreadTaskReads(server),
     markTaskRead: (input) => agent.markTaskRead(input, server),
     queue: {
       cancelQueuedMessage: (input) => agent.cancelQueuedMessage(input, server),

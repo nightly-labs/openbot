@@ -1,6 +1,7 @@
 import { AGENT_ARCHIVED_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-archived-threads-v1";
 import { AGENT_THREAD_PAGES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-pages-v1";
 import { AGENT_THREAD_QUEUE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-queue-v1";
+import { AGENT_THREAD_UNREAD_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-unread-v1";
 import { MESSAGE_DELETE_CAPABILITY } from "@openbot/contracts/team-protocol/message-delete-v1";
 import { MESSAGE_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/message-pins-v1";
 import { untrack } from "solid-js";
@@ -14,7 +15,7 @@ const AgentTasks = createSimpleContext({
   name: "AgentTasks",
   init: () => {
     const { activeServer, activeServerId, activeServerSupportsCapability } = useServers();
-    const { activeAgentId, agentStatus } = useAgents();
+    const { activeAgentId, agentList, agentStatus } = useAgents();
     const scopeServerId = untrack(activeServerId);
     const local = () => {
       const server = activeServer();
@@ -27,6 +28,8 @@ const AgentTasks = createSimpleContext({
       available: () => local() || activeServerSupportsCapability("agent-tasks-v1"),
       editable: () => local() || activeServerSupportsCapability("agent-threads-v1"),
       readable: () => local() || activeServerSupportsCapability("agent-thread-reads-v1"),
+      unreadListed: () => local() || activeServerSupportsCapability(AGENT_THREAD_UNREAD_CAPABILITY),
+      agentIds: () => agentList().map((agent) => agent.id),
       branchable: () => local() || activeServerSupportsCapability("agent-thread-branches-v1"),
       filesAccepted: () => local() || activeServerSupportsCapability("agent-thread-files-v1"),
       repliable: () => local() || activeServerSupportsCapability("agent-thread-replies-v1"),
