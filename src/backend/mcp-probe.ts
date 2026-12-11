@@ -24,7 +24,7 @@ import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { GITHUB_CONNECTOR_MCP_SERVER_ID, type McpServerConfig } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
-import { Effect, Result, Schema } from "effect";
+import { Effect, Option, Result, Schema } from "effect";
 import { z } from "zod";
 import { causeHelpers } from "./effect-boundary";
 import {
@@ -747,7 +747,7 @@ function describeMcpErrorText(error: unknown, config: McpServerConfig, host: str
   if (config.id === GITHUB_CONNECTOR_MCP_SERVER_ID && isGitHubToolServerUnreachable(error))
     return GITHUB_TOOL_SERVER_UNREACHABLE;
   const status = httpStatus(error);
-  if (status !== null) return httpStatusMessage(status, host);
+  if (status !== null) return httpStatusMessage(status, host, serverReason(error, status, config));
   if (config.transport === "http" && isNetworkFailure(error)) return sourceText("error.backend.mcpServerUnreachable");
   if (config.transport === "http" && error instanceof McpInitializeUnreadable)
     return hasCredentialHeader(config)
@@ -879,11 +879,62 @@ function isRegistrationRefusal(error: unknown, signIn: McpSignIn): boolean {
   return isAccessRefusal(httpStatus(error));
 }
 
-function httpStatusMessage(status: number, host: string | null): string {
+function httpStatusMessage(status: number, host: string | null, reason: string | null): string {
   if (isAccessRefusal(status)) return sourceText("error.backend.mcpServerHttpCredentials", { status });
   if (status === 404 || status === 410) return sourceText("error.backend.mcpServerHttpUrl", { status });
   if (status >= 500 && host) return sourceText("error.backend.mcpServerTemporaryFailure", { host });
-  return `The server answered ${status}.`;
+  if (reason) return sourceText("error.backend.mcpServerHttpStatusReason", { count: status, reason });
+  return sourceText("error.backend.mcpServerHttpStatus", { count: status });
+}
+
+const POST_FAILURE_PREFIX = "Streamable HTTP error: Error POSTing to endpoint: ";
+
+const SERVER_REASON_LIMIT = 200;
+
+const decodeServerErrorBody = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      error: Schema.optional(
+        Schema.NullOr(Schema.Union([Schema.String, Schema.Struct({ message: Schema.optional(Schema.String) })])),
+      ),
+      error_description: Schema.optional(Schema.NullOr(Schema.String)),
+    }),
+  ),
+);
+
+function serverReason(error: unknown, status: number, config: McpServerConfig): string | null {
+  if (status < 400) return null;
+  const failure = causeChain(error).find(
+    (current) =>
+      current instanceof StreamableHTTPError &&
+      current.code === status &&
+      current.message.startsWith(POST_FAILURE_PREFIX),
+  );
+  const body = failure?.message.slice(POST_FAILURE_PREFIX.length).trim();
+  if (!body || body.startsWith("<")) return null;
+  const reason = /^[{[]/u.test(body) ? structuredReason(body) : body;
+  return reason === null ? null : shortReason(redactMcpSecrets(firstLine(reason), config));
+}
+
+function structuredReason(body: string): string | null {
+  const decoded = decodeServerErrorBody(body);
+  if (Option.isNone(decoded)) return null;
+  const { error, error_description: description } = decoded.value;
+  if (typeof error === "string") return description || error;
+  return error?.message || description || null;
+}
+
+function firstLine(text: string): string {
+  const line = text.trim().split(/\r?\n/u, 1)[0] ?? "";
+  return stripVTControlCharacters(line)
+    .replace(/[\p{Cc}\s]+/gu, " ")
+    .trim();
+}
+
+function shortReason(text: string): string | null {
+  if (text.length <= SERVER_REASON_LIMIT) return text || null;
+  const cut = text.lastIndexOf(" ", SERVER_REASON_LIMIT);
+  return cut > 0 ? `${text.slice(0, cut)}…` : null;
 }
 
 function mcpServerHost(config: McpServerConfig): string | null {
