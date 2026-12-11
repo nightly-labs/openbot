@@ -121,12 +121,15 @@ interface SyncHostLog<Viewer> {
 6. A slow client cannot make the host keep an unlimited queue. The transport gives the bytes that
    wait to be sent (`bufferedAmount`). The hub reads it when a queued task of the connection starts,
    not between the chunks of one response, so a large response to a fast client is not stopped
-   before the socket can send it. When 16 MiB or more wait, the hub stops the work of that
-   connection and the host closes the socket (WebSocket close 1008, "Sync client is too slow").
-   The client connects again and subscribes with its versions, so it gets only the diff. When 4 MiB
-   or more wait, the hub holds the live pushes of the connection: it keeps the changed keys and does
-   not move the versions or the log cursor. It reads `bufferedAmount` again every 100 ms and sends
-   the held changes when less than 4 MiB wait. A barrier sends the held changes before its answer.
+   before the socket can send it. When 4 MiB or more wait, the hub holds the live pushes of the
+   connection: it keeps the changed keys and does not move the versions or the log cursor. It
+   reads `bufferedAmount` again 100 ms later and sends the held changes when less than 4 MiB wait.
+   When 16 MiB or more wait, the hub also holds a subscribe, an older page and a barrier answer
+   until that check. Thus the output of an earlier task in the same turn does not stop a fast
+   client. When 16 MiB or more still wait at the check, the socket did not drain for 100 ms: the
+   hub stops the work of that connection and the host closes the socket (WebSocket close 1008,
+   "Sync client is too slow"). The client connects again and subscribes with its versions, so it
+   gets only the diff. A barrier sends the held changes before its answer.
 
 The host collections read the row key directly from the encoded wire row (`id`, `agentId` for
 `conversation-reads.v1`, `snapshot` for a snapshot) and check it with `isSyncKey`. The message logs

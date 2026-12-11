@@ -260,7 +260,7 @@ describe("SyncHub slow clients", () => {
     expect(fast.state.closed).toBe(false);
   });
 
-  it("closes a client at the hard mark when its next queued task starts", async () => {
+  it("closes a client that stays at the hard mark through the drain check", async () => {
     const rows = largeRows();
     const { collection } = tableCollection("items", rows);
     const { hub, connect } = createHub([collection]);
@@ -275,9 +275,40 @@ describe("SyncHub slow clients", () => {
     rows.set("row-0", { id: "row-0", text: "renamed" });
     hub.changed("items", ["row-0"]);
     await healthy.barrier();
-    expect(stalled.state.closed).toBe(true);
+    expect(stalled.state.closed).toBe(false);
+    await vi.waitFor(() => expect(stalled.state.closed).toBe(true));
     expect(stalled.messages.length).toBe(stalledBefore);
     expect(collectionChanges(healthy.messages.slice(healthyBefore))).toHaveLength(1);
+  });
+
+  it("runs a second task of the same turn after the hard mark when the buffer drains before the check", async () => {
+    const { log } = resettingLog("messages", 2_000);
+    const { connect, errors } = createHub([], [log]);
+    const fast = connect();
+    fast.state.buffered = (sent) => (sent > 0 ? SYNC_STALLED_CLIENT_BYTES : 0);
+    fast.subscribeLog("messages:thread-1", null, 1_000);
+    fast.subscribeLog("messages:thread-2", null, 1_000);
+    expect(logChanges(fast.messages).every((change) => change.log === "messages:thread-1")).toBe(true);
+    expect(fast.state.closed).toBe(false);
+    fast.state.buffered = () => 0;
+    await fast.barrier();
+    const second = logChanges(fast.messages).filter((change) => change.log === "messages:thread-2");
+    expect(second.flatMap((change) => change.rows)).toHaveLength(1_000);
+    expect(second.at(-1)?.synced).toBe(true);
+    expect(fast.state.closed).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
+  it("closes a client whose buffer stays at the hard mark after a task of the same turn", async () => {
+    const { log } = resettingLog("messages", 2_000);
+    const { connect } = createHub([], [log]);
+    const stalled = connect();
+    stalled.state.buffered = (sent) => (sent > 0 ? SYNC_STALLED_CLIENT_BYTES : 0);
+    stalled.subscribeLog("messages:thread-1", null, 1_000);
+    stalled.subscribeLog("messages:thread-2", null, 1_000);
+    expect(stalled.state.closed).toBe(false);
+    await vi.waitFor(() => expect(stalled.state.closed).toBe(true));
+    expect(logChanges(stalled.messages).some((change) => change.log === "messages:thread-2")).toBe(false);
   });
 
   it("holds live pushes above the soft mark and sends every held change after the buffer drains", async () => {
