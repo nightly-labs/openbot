@@ -722,7 +722,8 @@ export function toolProgressText(item: ThreadItem, completed: boolean): string |
     return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.dashboardUpdating");
   if (openBot === "set_backdrop") return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.backdropSetting");
   if (openBot === "read_local_skill") return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.skillReading");
-  if (openBot === "send_feedback") return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.feedbackSending");
+  if (openBot === "send_feedback")
+    return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.feedbackPreparing");
   if (openBot === "withdraw_feedback")
     return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.feedbackWithdrawing");
   const skill = getString(item, "name") === "Skill" ? getString(item, "skill") : null;

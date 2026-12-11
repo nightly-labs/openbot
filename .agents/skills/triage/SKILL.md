@@ -363,6 +363,16 @@ reporter for the exact data that is missing, for example the version, the
 reproduction steps, a screenshot, or a redacted log. Tell a casual
 reporter where to find each item in the app. Do not close the issue.
 
+For a `from-app` issue that needs more information, ask one specific question.
+End the comment with one matching marker on a line of its own. Use
+`<!-- openbot-request:steps -->`, `<!-- openbot-request:frequency -->`,
+`<!-- openbot-request:regression -->`, `<!-- openbot-request:error -->`,
+`<!-- openbot-request:recovery -->` or `<!-- openbot-request:surface -->`.
+OpenBot checks the author and shows the corresponding question in the
+original chat. Do not ask for raw logs, credentials or private content.
+A missing reply is inconclusive. Keep that outcome separate from a
+confirmed false alarm.
+
 When the user still wants the change after the push back, follow the user.
 
 ## Report

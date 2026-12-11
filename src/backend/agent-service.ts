@@ -7201,25 +7201,32 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#providers.markStopped();
   }).bind(this);
 
+  #checkFeedback(snapshot: ConversationSnapshot): void {
+    if (
+      !snapshot.messages.slice(-100).some((message) => message.itemType?.startsWith("feedback-sent:")) ||
+      this.#scope.state._tag === "Closed"
+    )
+      return;
+    Effect.runFork(this.#tools.checkFeedback(snapshot).pipe(Effect.forkIn(this.#scope)));
+  }
+
   readConversation(agentId: string): Effect.Effect<ConversationSnapshot, AgentLifecycleFailed> {
-    return this.#reader
-      .read(agentId)
-      .pipe(
-        Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "readConversation", cause: failure.cause })),
-      );
+    return this.#reader.read(agentId).pipe(
+      Effect.tap((snapshot) => Effect.sync(() => this.#checkFeedback(snapshot))),
+      Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "readConversation", cause: failure.cause })),
+    );
   }
 
   readConversationFor(
     agentId: string,
     memberId: string,
   ): Effect.Effect<ConversationWithReadState, AgentLifecycleFailed> {
-    return this.#reader
-      .readFor(agentId, memberId)
-      .pipe(
-        Effect.mapError(
-          (failure) => new AgentLifecycleFailed({ operation: "readConversationFor", cause: failure.cause }),
-        ),
-      );
+    return this.#reader.readFor(agentId, memberId).pipe(
+      Effect.tap((snapshot) => Effect.sync(() => this.#checkFeedback(snapshot))),
+      Effect.mapError(
+        (failure) => new AgentLifecycleFailed({ operation: "readConversationFor", cause: failure.cause }),
+      ),
+    );
   }
 
   readConversationPageFor(
@@ -7229,13 +7236,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     limit?: number,
     options?: ConversationMarkerExclusions,
   ): Effect.Effect<ConversationPage, AgentLifecycleFailed> {
-    return this.#reader
-      .readPageFor(agentId, memberId, anchor, limit, options)
-      .pipe(
-        Effect.mapError(
-          (failure) => new AgentLifecycleFailed({ operation: "readConversationPageFor", cause: failure.cause }),
-        ),
-      );
+    return this.#reader.readPageFor(agentId, memberId, anchor, limit, options).pipe(
+      Effect.tap((snapshot) => Effect.sync(() => this.#checkFeedback(snapshot))),
+      Effect.mapError(
+        (failure) => new AgentLifecycleFailed({ operation: "readConversationPageFor", cause: failure.cause }),
+      ),
+    );
   }
 
   searchConversationMessages(
@@ -7650,7 +7656,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   readTask(agentId: string, taskId: string): ConversationSnapshot {
-    return structuredClone(this.#tasks.read(agentId, taskId));
+    const snapshot = structuredClone(this.#tasks.read(agentId, taskId));
+    this.#checkFeedback(snapshot);
+    return snapshot;
   }
 
   readTaskPage(input: ReadAgentTaskPageInput, exclusions: ConversationMarkerExclusions = {}): AgentTaskPage {
@@ -8366,6 +8374,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const targetThreadId = task?.threadId ?? agent.threadId;
     const snapshot = this.#conversation.ensureSnapshot(agent.id, targetThreadId);
     if (!task) this.#mailboxSync.syncMailboxMessages(snapshot);
+    if (!welcome && !agentSetup && delivery.delivery.sender.kind === "user") this.#checkFeedback(snapshot);
     if (!task && !welcome)
       yield* this.#store
         .updatePreview(
