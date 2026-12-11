@@ -424,6 +424,14 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.week": "本周排期了哪些帖子？",
   "marketplace.plugin.trypost.prompt.draft": "起草一篇关于我们新版本的 LinkedIn 帖子，但不要排期。",
   "marketplace.plugin.trypost.prompt.analytics": "我上个月的帖子中，哪些互动最多？",
+  "marketplace.plugin.posteady.tagline": "社交媒体排程",
+  "marketplace.plugin.posteady.description":
+    "Posteady 让智能体列出你的工作区和已连接的社交账户，并在 Threads、Instagram、X、LinkedIn、TikTok、YouTube 和 Facebook 上起草、排程和发布帖子。智能体还可以制作轮播图，查看分析数据和最佳发布时间，并回复评论、提及和私信。在浏览器中登录你的 Posteady 账户。MCP 需要 Scheduler 或更高套餐，或免费试用。分析、评论、私信和提及工具从 Creator 套餐开始提供。智能体可以立即发布帖子，因此请在批准前检查每篇帖子。",
+  "marketplace.plugin.posteady.app":
+    "通过 Posteady 的 MCP 服务器和浏览器登录，管理账户、帖子、排程、轮播图、分析和评论。",
+  "marketplace.plugin.posteady.prompt.accounts": "哪些社交账户已连接到 Posteady？",
+  "marketplace.plugin.posteady.prompt.week": "本周排程了哪些帖子？",
+  "marketplace.plugin.posteady.prompt.draft": "起草一篇关于我们新版本的 LinkedIn 帖子，但不要排程。",
   "marketplace.plugin.composio.tagline": "Gmail、Slack、GitHub 等 1000 多款应用",
   "marketplace.plugin.composio.description":
     "Composio 通过一个 MCP 服务器把你的智能体连接到 Gmail、Slack、GitHub 以及 1,000 多个其他应用。请用你的 Composio 账号登录。智能体需要某个应用时，会请你连接该应用。",

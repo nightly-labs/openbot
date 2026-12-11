@@ -485,6 +485,15 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.draft":
     "新しいリリースについての LinkedIn 投稿の下書きを作ってください。ただし、予約はしないでください。",
   "marketplace.plugin.trypost.prompt.analytics": "先月の投稿のうち、エンゲージメントが最も高かったものはどれですか？",
+  "marketplace.plugin.posteady.tagline": "ソーシャルメディアの予約投稿",
+  "marketplace.plugin.posteady.description":
+    "Posteady を使うと、エージェントはワークスペースと接続済みのソーシャルアカウントを一覧し、Threads、Instagram、X、LinkedIn、TikTok、YouTube、Facebook への投稿を下書き、予約、公開できます。カルーセルの作成、投稿の分析と最適な投稿時間の確認、コメント、メンション、ダイレクトメッセージへの返信もできます。ブラウザで Posteady アカウントにサインインしてください。MCP には Scheduler プラン以上、または無料トライアルが必要です。分析、コメント、メッセージ、メンションのツールは Creator プランから使えます。エージェントは投稿をすぐに公開できるため、承認する前に各投稿を確認してください。",
+  "marketplace.plugin.posteady.app":
+    "Posteady の MCP サーバーとブラウザでのサインインによる、アカウント、投稿、予約、カルーセル、分析、コメント。",
+  "marketplace.plugin.posteady.prompt.accounts": "Posteady に接続されているソーシャルアカウントはどれですか？",
+  "marketplace.plugin.posteady.prompt.week": "今週予約されている投稿はどれですか？",
+  "marketplace.plugin.posteady.prompt.draft":
+    "新しいリリースについての LinkedIn 投稿を下書きしてください。ただし予約はしないでください。",
   "marketplace.plugin.composio.tagline": "Gmail、Slack、GitHub など 1,000 以上のアプリ",
   "marketplace.plugin.composio.description":
     "Composio は、1 つの MCP サーバーでエージェントを Gmail、Slack、GitHub など 1,000 以上のアプリに接続します。Composio アカウントでサインインしてください。エージェントがアプリを必要とすると、そのアプリの接続を求めます。",

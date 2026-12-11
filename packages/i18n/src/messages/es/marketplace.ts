@@ -490,6 +490,15 @@ export const messages = {
     "Redacta una publicación de LinkedIn sobre nuestra nueva versión, pero no la programes.",
   "marketplace.plugin.trypost.prompt.analytics":
     "¿Cuáles de mis publicaciones del mes pasado tuvieron más interacción?",
+  "marketplace.plugin.posteady.tagline": "Programación de redes sociales",
+  "marketplace.plugin.posteady.description":
+    "Posteady permite a los agentes listar tus workspaces y cuentas sociales conectadas, y redactar, programar y publicar posts en Threads, Instagram, X, LinkedIn, TikTok, YouTube y Facebook. Los agentes también pueden crear carruseles, leer las analíticas y los mejores horarios de publicación, y responder a comentarios, menciones y mensajes directos. Inicia sesión en tu cuenta de Posteady en el navegador. MCP requiere el plan Scheduler o uno superior, o la prueba gratuita. Las herramientas de analíticas, comentarios, mensajes y menciones empiezan en el plan Creator. Los agentes pueden publicar un post al instante, así que revisa cada post antes de aprobarlo.",
+  "marketplace.plugin.posteady.app":
+    "Cuentas, posts, programación, carruseles, analíticas y comentarios, con el servidor MCP de Posteady e inicio de sesión en el navegador.",
+  "marketplace.plugin.posteady.prompt.accounts": "¿Qué cuentas sociales están conectadas a Posteady?",
+  "marketplace.plugin.posteady.prompt.week": "¿Qué posts están programados para esta semana?",
+  "marketplace.plugin.posteady.prompt.draft":
+    "Redacta un post de LinkedIn sobre nuestra nueva versión, pero no lo programes.",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub y más de 1000 aplicaciones",
   "marketplace.plugin.composio.description":
     "Composio conecta tus agentes con Gmail, Slack, GitHub y más de 1000 aplicaciones más mediante un único servidor MCP. Inicia sesión con tu cuenta de Composio. Cuando un agente necesita una aplicación, te pide que la conectes.",

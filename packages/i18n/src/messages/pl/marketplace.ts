@@ -492,6 +492,15 @@ export const messages = {
     "Przygotuj szkic posta na LinkedIn o naszym nowym wydaniu, ale nie planuj jego publikacji.",
   "marketplace.plugin.trypost.prompt.analytics":
     "Które z moich postów z ubiegłego miesiąca wywołały największe zaangażowanie?",
+  "marketplace.plugin.posteady.tagline": "Planowanie mediów społecznościowych",
+  "marketplace.plugin.posteady.description":
+    "Posteady pozwala agentom wyświetlać obszary robocze i połączone konta społecznościowe oraz pisać, planować i publikować posty na Threads, Instagramie, X, LinkedIn, TikToku, YouTube i Facebooku. Agenci mogą też tworzyć karuzele, czytać statystyki i najlepsze godziny publikacji oraz odpowiadać na komentarze, wzmianki i wiadomości prywatne. Zaloguj się do konta Posteady w przeglądarce. MCP wymaga planu Scheduler lub wyższego albo bezpłatnego okresu próbnego. Narzędzia do statystyk, komentarzy, wiadomości i wzmianek są dostępne od planu Creator. Agenci mogą od razu opublikować post, więc sprawdź każdy post przed zatwierdzeniem.",
+  "marketplace.plugin.posteady.app":
+    "Konta, posty, harmonogram, karuzele, statystyki i komentarze przez serwer MCP Posteady z logowaniem w przeglądarce.",
+  "marketplace.plugin.posteady.prompt.accounts": "Które konta społecznościowe są połączone z Posteady?",
+  "marketplace.plugin.posteady.prompt.week": "Które posty są zaplanowane na ten tydzień?",
+  "marketplace.plugin.posteady.prompt.draft":
+    "Napisz szkic posta na LinkedIn o naszym nowym wydaniu, ale go nie planuj.",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub i ponad 1000 innych aplikacji",
   "marketplace.plugin.composio.description":
     "Composio łączy twoich agentów z Gmailem, Slackiem, GitHubem i ponad 1000 innych aplikacji przez jeden serwer MCP. Zaloguj się kontem Composio. Gdy agent potrzebuje aplikacji, poprosi cię o jej połączenie.",

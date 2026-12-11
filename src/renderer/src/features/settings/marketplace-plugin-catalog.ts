@@ -2315,6 +2315,47 @@ const TRYPOST: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/trypost",
 };
 
+const POSTEADY: MarketplacePluginDetail = {
+  id: "plugin-posteady",
+  slug: "posteady",
+  name: "Posteady",
+  tagline: "Social media scheduling",
+  description:
+    "Posteady lets agents list your workspaces and connected social accounts, and draft, schedule and publish posts on Threads, Instagram, X, LinkedIn, TikTok, YouTube and Facebook. Agents can also make carousels, read post analytics and the best posting times, and reply to comments, mentions and direct messages. Sign in to your Posteady account through the browser. MCP needs the Scheduler plan or a higher plan, or the free trial. The analytics, comment, message and mention tools start on the Creator plan. Agents can publish a post immediately, so review each post before you approve it.",
+  category: "automation",
+  creatorName: "Posteady",
+  iconUrl: "https://www.posteady.com/icon.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-accounts", text: "Which social accounts are connected to Posteady?" },
+    { id: "prompt-week", text: "Which posts are scheduled for this week?" },
+    { id: "prompt-draft", text: "Draft a LinkedIn post about our new release, but do not schedule it." },
+  ],
+  apps: [
+    {
+      id: "app-posteady-mcp",
+      name: "Posteady",
+      description:
+        "Accounts, posts, schedules, carousels, analytics and comments, over Posteady's MCP server with browser sign-in.",
+      iconUrl: "https://www.posteady.com/icon.png",
+      server: {
+        name: "posteady",
+        transport: "http",
+        url: "https://www.posteady.com/api/mcp",
+        auth: [{ id: "posteady-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://www.posteady.com",
+  privacyPolicyUrl: "https://www.posteady.com/privacy-policy",
+  termsUrl: "https://www.posteady.com/terms-of-service",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/posteady",
+};
+
 const BULKPUBLISH: MarketplacePluginDetail = {
   id: "plugin-bulkpublish",
   slug: "bulkpublish",
@@ -11281,6 +11322,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   OMNISEND,
   POSTIZ,
   TRYPOST,
+  POSTEADY,
   BULKPUBLISH,
   COMPOSIO,
   CLICKUP,

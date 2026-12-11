@@ -263,6 +263,28 @@ Troubleshooting:
 - A self-hosted TryPost: add an MCP server with the address of the instance followed by
   `/mcp/trypost`, in the MCP servers settings, and select Sign in.
 
+## Posteady
+
+The listing connects to Posteady's own MCP server at `https://www.posteady.com/api/mcp`
+(<https://www.posteady.com/docs/en/mcp/overview>). It answers 401 with a `Bearer` challenge. The
+protected-resource metadata names `https://www.posteady.com`, which has dynamic client registration
+with S256, so the user signs in through the browser and types no key. The token has one scope,
+`posteady:full`. An access token expires after 1 hour. A refresh token expires after 30 days and
+changes at each refresh.
+
+One connection works on all the Posteady workspaces of the user that have MCP access. The read
+tools read all of them when the call has no `workspaceId`. `list_workspaces` gives the IDs.
+
+MCP needs the Scheduler plan or a higher plan, or the free trial. The analytics, comment, direct
+message, mention, saved reply and UGC tools start on the Creator plan.
+
+Troubleshooting:
+
+- A tool answers `PLAN_REQUIRED`: the plan of the workspace does not include the tool. Change the
+  plan in Posteady, then call the tool again.
+- The agent does not see the accounts that the user expects: the accounts are in a workspace that
+  the connection cannot use. Call `list_workspaces` to see the workspaces that it can use.
+
 ## Adobe Analytics
 
 The listing connects to Adobe's own MCP server at `https://aa-mcp.adobe.io/mcp`

@@ -477,6 +477,15 @@ export const messages = {
     "Stel een LinkedIn-bericht op over onze nieuwe release, maar plan het niet in.",
   "marketplace.plugin.trypost.prompt.analytics":
     "Welke van mijn berichten van vorige maand kregen de meeste interactie?",
+  "marketplace.plugin.posteady.tagline": "Socialemediaplanning",
+  "marketplace.plugin.posteady.description":
+    "Met Posteady kunnen agents je workspaces en gekoppelde socialemedia-accounts weergeven en posts opstellen, inplannen en publiceren op Threads, Instagram, X, LinkedIn, TikTok, YouTube en Facebook. Agents kunnen ook carrousels maken, statistieken en de beste publicatietijden lezen en antwoorden op reacties, vermeldingen en directe berichten. Log in de browser in op je Posteady-account. MCP vereist het Scheduler-abonnement of een hoger abonnement, of de gratis proefperiode. De tools voor statistieken, reacties, berichten en vermeldingen beginnen bij het Creator-abonnement. Agents kunnen een post direct publiceren, dus controleer elke post voordat je hem goedkeurt.",
+  "marketplace.plugin.posteady.app":
+    "Accounts, posts, planning, carrousels, statistieken en reacties, via de MCP-server van Posteady met inloggen in de browser.",
+  "marketplace.plugin.posteady.prompt.accounts": "Welke socialemedia-accounts zijn gekoppeld aan Posteady?",
+  "marketplace.plugin.posteady.prompt.week": "Welke posts staan deze week ingepland?",
+  "marketplace.plugin.posteady.prompt.draft":
+    "Schrijf een concept voor een LinkedIn-post over onze nieuwe release, maar plan hem niet in.",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub en meer dan 1000 andere apps",
   "marketplace.plugin.composio.description":
     "Composio koppelt je agents via één MCP-server met Gmail, Slack, GitHub en meer dan 1000 andere apps. Log in met je Composio-account. Als een agent een app nodig heeft, vraagt hij je die app te koppelen.",

@@ -458,6 +458,14 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.week": "אילו פוסטים מתוכננים לשבוע הנוכחי?",
   "marketplace.plugin.trypost.prompt.draft": "נסח פוסט ב-LinkedIn על הגרסה החדשה שלנו, אבל אל תתזמן אותו.",
   "marketplace.plugin.trypost.prompt.analytics": "אילו מהפוסטים שלי מהחודש שעבר זכו למעורבות הגבוהה ביותר?",
+  "marketplace.plugin.posteady.tagline": "תזמון רשתות חברתיות",
+  "marketplace.plugin.posteady.description":
+    "Posteady מאפשר לסוכנים להציג את סביבות העבודה ואת החשבונות החברתיים המחוברים שלך, ולנסח, לתזמן ולפרסם פוסטים ב-Threads, Instagram, X, LinkedIn, TikTok, YouTube ו-Facebook. הסוכנים יכולים גם ליצור קרוסלות, לקרוא נתוני ניתוח ואת זמני הפרסום הטובים ביותר, ולהשיב לתגובות, לאזכורים ולהודעות ישירות. התחבר לחשבון Posteady שלך דרך הדפדפן. MCP דורש את תוכנית Scheduler או תוכנית גבוהה יותר, או את תקופת הניסיון החינמית. כלי הניתוח, התגובות, ההודעות והאזכורים זמינים החל מתוכנית Creator. סוכנים יכולים לפרסם פוסט מיד, לכן בדוק כל פוסט לפני שאתה מאשר אותו.",
+  "marketplace.plugin.posteady.app":
+    "חשבונות, פוסטים, תזמונים, קרוסלות, ניתוח נתונים ותגובות, דרך שרת ה-MCP של Posteady עם התחברות בדפדפן.",
+  "marketplace.plugin.posteady.prompt.accounts": "אילו חשבונות חברתיים מחוברים ל-Posteady?",
+  "marketplace.plugin.posteady.prompt.week": "אילו פוסטים מתוזמנים לשבוע הזה?",
+  "marketplace.plugin.posteady.prompt.draft": "נסח פוסט ל-LinkedIn על הגרסה החדשה שלנו, אבל אל תתזמן אותו.",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub ועוד יותר מ-1,000 אפליקציות",
   "marketplace.plugin.composio.description":
     "Composio מחבר את הסוכנים שלך ל-Gmail, Slack, GitHub ולעוד יותר מ-1,000 אפליקציות אחרות דרך שרת MCP אחד. יש להתחבר עם חשבון Composio שלך. כשסוכן צריך אפליקציה, הוא מבקש ממך לחבר אותה.",

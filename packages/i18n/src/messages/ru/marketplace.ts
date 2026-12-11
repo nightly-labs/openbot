@@ -490,6 +490,15 @@ export const messages = {
     "Составь черновик поста в LinkedIn о нашем новом релизе, но не планируй его.",
   "marketplace.plugin.trypost.prompt.analytics":
     "У каких моих публикаций за прошлый месяц было больше всего вовлечённости?",
+  "marketplace.plugin.posteady.tagline": "Планирование публикаций в соцсетях",
+  "marketplace.plugin.posteady.description":
+    "Posteady позволяет агентам просматривать ваши рабочие пространства и подключённые аккаунты соцсетей, а также готовить, планировать и публиковать посты в Threads, Instagram, X, LinkedIn, TikTok, YouTube и Facebook. Агенты также могут создавать карусели, читать аналитику и лучшее время для публикаций и отвечать на комментарии, упоминания и личные сообщения. Войдите в аккаунт Posteady в браузере. Для MCP нужен тариф Scheduler или выше либо бесплатный пробный период. Инструменты аналитики, комментариев, сообщений и упоминаний доступны с тарифа Creator. Агенты могут опубликовать пост сразу, поэтому проверяйте каждый пост перед одобрением.",
+  "marketplace.plugin.posteady.app":
+    "Аккаунты, посты, расписание, карусели, аналитика и комментарии через MCP-сервер Posteady со входом в браузере.",
+  "marketplace.plugin.posteady.prompt.accounts": "Какие аккаунты соцсетей подключены к Posteady?",
+  "marketplace.plugin.posteady.prompt.week": "Какие посты запланированы на эту неделю?",
+  "marketplace.plugin.posteady.prompt.draft":
+    "Подготовь черновик поста в LinkedIn о нашем новом релизе, но не планируй его.",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub и ещё более 1000 приложений",
   "marketplace.plugin.composio.description":
     "Composio подключает ваших агентов к Gmail, Slack, GitHub и более чем 1000 других приложений через один сервер MCP. Войдите в свой аккаунт Composio. Когда агенту нужно приложение, он попросит вас его подключить.",

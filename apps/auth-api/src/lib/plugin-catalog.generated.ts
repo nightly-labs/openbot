@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "7ad56fa63c9850bac7797e6d5093d0538a3a06f6d1e77794214680af7934ff65",
+  catalogSha256: "74c2cdc3cd3e3e88158dd601616f6c9a0e02488ef76ecf7708d4ea3ed1a5ad42",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -325,6 +325,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "872298599d7dedfa1d31e1f83a293a6d992b54a444809546d84e98cea0668765",
+    },
+    {
+      slug: "posteady",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "81dfba344c167804e3b74968a6a133b73461ee9878144c345ecef34768c547e1",
     },
     {
       slug: "bulkpublish",
@@ -3660,6 +3666,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://trypost.it",
     privacyPolicyUrl: "https://trypost.it/en/privacy",
     termsUrl: "https://trypost.it/en/terms",
+    skills: [],
+  },
+  posteady: {
+    slug: "posteady",
+    name: "Posteady",
+    tagline: "Social media scheduling",
+    description:
+      "Posteady lets agents list your workspaces and connected social accounts, and draft, schedule and publish posts on Threads, Instagram, X, LinkedIn, TikTok, YouTube and Facebook. Agents can also make carousels, read post analytics and the best posting times, and reply to comments, mentions and direct messages. Sign in to your Posteady account through the browser. MCP needs the Scheduler plan or a higher plan, or the free trial. The analytics, comment, message and mention tools start on the Creator plan. Agents can publish a post immediately, so review each post before you approve it.",
+    category: "automation",
+    creatorName: "Posteady",
+    iconUrl: "https://www.posteady.com/icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-accounts", text: "Which social accounts are connected to Posteady?" },
+      { id: "prompt-week", text: "Which posts are scheduled for this week?" },
+      { id: "prompt-draft", text: "Draft a LinkedIn post about our new release, but do not schedule it." },
+    ],
+    apps: [
+      {
+        id: "app-posteady-mcp",
+        name: "Posteady",
+        description:
+          "Accounts, posts, schedules, carousels, analytics and comments, over Posteady's MCP server with browser sign-in.",
+        iconUrl: "https://www.posteady.com/icon.png",
+        server: {
+          name: "posteady",
+          transport: "http",
+          url: "https://www.posteady.com/api/mcp",
+          auth: [{ id: "posteady-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://www.posteady.com",
+    privacyPolicyUrl: "https://www.posteady.com/privacy-policy",
+    termsUrl: "https://www.posteady.com/terms-of-service",
     skills: [],
   },
   bulkpublish: {
