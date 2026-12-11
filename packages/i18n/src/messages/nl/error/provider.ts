@@ -139,6 +139,7 @@ export const messages = {
   "error.provider.headerNameTooLong": "Een headernaam is te lang.",
   "error.provider.headerNameDuplicate": "Twee headers hebben dezelfde naam.",
   "error.provider.headerValueInvalid": "Een headerwaarde ontbreekt of is te lang.",
+  "error.provider.headerValueCharacter": "Een headerwaarde bevat een teken dat HTTP niet toestaat.",
   "error.provider.headerValueMissing": "De header {name} heeft een waarde nodig.",
   "error.provider.apiKeyTooLong": "De API-sleutel is te lang.",
   "error.provider.localOnly": "Aanbieders kun je alleen wijzigen op de computer waarop de agents draaien.",

@@ -406,11 +406,14 @@ function CustomProviderForm({
           maxLength={CUSTOM_PROVIDER_LIMITS.apiKey}
           editable={!locked}
           value={draft.apiKey}
-          hint={t(
-            saved?.hasApiKey
-              ? "mobile.server.customProviders.apiKeyKeptHint"
-              : "mobile.server.customProviders.apiKeyHint",
-          )}
+          hint={
+            errors.apiKey ??
+            t(
+              saved?.hasApiKey
+                ? "mobile.server.customProviders.apiKeyKeptHint"
+                : "mobile.server.customProviders.apiKeyHint",
+            )
+          }
           onChangeText={(apiKey) => edit({ apiKey })}
         />
       </View>
