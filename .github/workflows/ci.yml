@@ -596,6 +596,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:sync-log
 
+      - name: Run the mobile server sync E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:mobile-server-sync
+
       - name: Run the queue window E2E test
         if: ${{ !cancelled() }}
         run: bun run test:queue-window
@@ -655,6 +659,7 @@ jobs:
             .openbot-build/watch-relay-host-e2e/
             .openbot-build/live-activity-send-window-e2e/
             .openbot-build/sync/
+            .openbot-build/mobile-server-sync-e2e/
             .openbot-build/remote-server-sync-e2e/
             .openbot-build/remote-server-sync-webrtc-e2e/
             .openbot-build/release-version-comparator-e2e.json

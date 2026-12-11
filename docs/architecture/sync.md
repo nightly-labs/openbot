@@ -2,7 +2,12 @@
 
 A joined-server client keeps a live copy of host data. The host sends only what changed for that
 viewer. Writes still use the existing Team API routes. The host stays the source of truth; the
-client copy is a view in memory. The client does not save the copy.
+client copy is a view in memory. The desktop, web and browser extension clients do not save the
+copy. Exception: the mobile app saves the `[key, version]` pairs of its collections and the log
+windows of its cached chats, with their cursors, in its encrypted workspace cache
+(`apps/mobile/src/features/workspace/model/workspace-cache.ts`). At a cold start it sends them as
+`have` and `after`, and the host sends only the difference. Sign-out, session expiry and server
+removal delete them with the cache.
 
 There are two kinds of sync data:
 
@@ -126,11 +131,17 @@ a malformed message (close 1003).
 
 `packages/team-client/src/sync-client.ts` (`createSyncClient`) owns the copy.
 
-- `collection(spec, param?)` returns a handle: `status()`, `values()` (sorted by `spec.compare`),
-  `get(key)`, `subscribe(listener)` and `mutate(...)`. Status is `idle`, `syncing`, `synced`,
-  `stale` or `unavailable`.
-- `log(spec, param, {limit})` returns a handle: `status()`, `rows()` (sorted by `order`, then key),
-  `hasOlder()`, `loadOlder(limit)`, `subscribe(listener)` and `mutate(...)`.
+- `collection(spec, param?, {initial?})` returns a handle: `status()`, `values()` (sorted by
+  `spec.compare`), `entries()` (each key with its version and row), `get(key)`,
+  `subscribe(listener)` and `mutate(...)`. Status is `idle`, `syncing`, `synced`, `stale` or
+  `unavailable`.
+- `log(spec, param, {limit, initial?})` returns a handle: `status()`, `rows()` (sorted by `order`,
+  then key), `hasOlder()`, `loadOlder(limit)`, `checkpoint()`, `subscribe(listener)` and
+  `mutate(...)`. `checkpoint()` returns the rows, references and cursors only when the handle is
+  `synced` and has a cursor.
+- `initial` puts saved entries or a saved log checkpoint into the new handle. The client checks
+  them first and starts empty when they are not valid. The handle shows them, stays `idle` until
+  the host answers, and sends them as `have` or `after`. Only mobile passes `initial`.
 - `release(name)` unsubscribes from one name and frees its handle.
 - `resubscribe()` subscribes each handle again: a collection sends `have`, a log sends `after`.
   Call it when the connection is online, and after an event reset.
@@ -348,15 +359,33 @@ the later sync signal must not be dropped.
 
 ### Mobile
 
-- After a reconnect without `resync`, the client reads `GET /v1/compatibility` again before it
-  sends a sync message. An update-required answer, an error or safe mode keeps sync paused.
-- A read waits for a barrier only after a local write (a request that is not `GET`). Another read
-  uses the synced copy at once.
+- `MobileServerSync` (`server-sync.ts`) keeps one sync client per server.
+- After a short drop (offline, then online without `resync`), the client resubscribes at once with
+  `have` and `after`. It reads `GET /v1/compatibility` again in the background. When the
+  capabilities are the same, nothing more occurs. When they changed, the client is configured
+  again. An update-required answer or safe mode closes the client and keeps its log checkpoints.
+  An error keeps the client as it is.
+- After a transport reset (a new peer connection), the client reads `GET /v1/compatibility` before
+  it sends a sync message. An error keeps sync paused.
+- A host message that does not decode pauses the client and resubscribes. After 3 such messages
+  the client stays paused until the next reconnect, so a bad host cannot cause a tight loop.
+- Each local write (a request that is not `GET` and not a read-only `POST` route) counts in its
+  scopes (`write-scopes.ts`): `workflows`, `messages`, `channels` or `workspace`. A write to
+  another route counts in all scopes. A read waits for one barrier only when its scope has a write
+  that a barrier did not cover yet. Another read uses the synced copy at once. One barrier covers
+  all scopes up to the counts from before it.
 - A chat screen holds `agent-messages.v1` (limit 50) and `conversation-meta.v1` of its agent. A
   channel screen holds `channel-messages.v1` (limit 100) and `channel-meta.v1`. The latest-page
   read uses the rebuilt page, cut to the mobile HTTP page shape. When the helper returns `null`,
-  the read uses HTTP and a change does not refresh. Older pages and streaming deltas stay on HTTP
-  and events.
+  the read uses the last rebuilt page. While the log or the meta is not `synced`, there is no page
+  and the read uses HTTP. Older pages and streaming deltas stay on HTTP and events.
+- A conversation log that holds more than 100 rows, or a channel log that holds more than 200
+  rows, opens again without a cursor. Until the new log is `synced`, the read uses the last
+  rebuilt page.
+- The encrypted workspace cache saves the collection versions (`syncVersions` in
+  `~workspace.bin`) and the log checkpoints (`syncLogs` in `~pages.bin`). Each one is saved only
+  with the cached data that it agrees with, and counts in the 6 MB limit. A cold start seeds the
+  sync client with them (`seedCollection`, `seedLog`).
 - `agents.v1` sorts by the `agentOrder` of the sidebar layout first. Then it keeps the previous
   order and puts new agents in front.
 
@@ -385,8 +414,8 @@ Removing those paths needs the 60-day support window.
 ## Check
 
 CI runs `test:sync`, `test:sync-log`, `test:remote-sync` (the desktop with a joined server) and
-`test:remote-sync-webrtc` (the same over the WebRTC transport) in the Team API routes E2E job when
-desktop code changes. `test:web-sync` and `test:extension-sync` need a dev stack and run only by
+`test:remote-sync-webrtc` (the same over the WebRTC transport) and `test:mobile-server-sync` (the
+mobile sync client against a host) in the Team API routes E2E job when desktop code changes. `test:web-sync` and `test:extension-sync` need a dev stack and run only by
 hand. `test:team-webrtc-wire-parity` decodes valid and invalid sync messages as WebRTC frames
 (client messages in `event-control` frames, host messages in `event` frames) and with the
 `sync-v1.ts` decoders, and fails when one is accepted or refused incorrectly.

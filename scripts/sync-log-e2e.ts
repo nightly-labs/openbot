@@ -41,6 +41,7 @@ import {
   decodeSyncServerMessage,
   SYNC_CAPABILITY,
   SYNC_LIMITS,
+  type SyncClientMessage,
   type SyncLogRow,
   type SyncServerMessage,
   syncName,
@@ -919,6 +920,68 @@ try {
     });
     return { latest: 2, loaded: handle.rows().length, refreshed: oldest.key };
   });
+
+  await step(
+    "seeded log: a client seeded with a checkpoint resumes after its cursor and drops an invalid checkpoint",
+    async () => {
+      const firstSocket = await openSync(memberToken, (incoming) => first.receive(incoming));
+      const first = createSyncClient({ send: async (outgoing) => firstSocket.send(outgoing) });
+      clients.push(first);
+      const source = first.log(AGENT_MESSAGES_SYNC_LOG, visibleAgent.id, { limit: 3 });
+      first.resubscribe();
+      await until(source, () => source.status() === "synced");
+      const checkpoint = source.checkpoint();
+      assert.ok(checkpoint, "The synced log has no checkpoint.");
+      first.pause();
+      const newest = checkpoint.rows.at(-1);
+      assert.ok(newest, "The checkpoint has no rows.");
+      const edited = { ...newest.entity, text: `${newest.entity.text} Away.` };
+      writeAgentMessages(visibleAgent.id, [edited]);
+
+      const sent: SyncClientMessage[] = [];
+      const seededSocket = await openSync(memberToken, (incoming) => seeded.receive(incoming));
+      const seeded = createSyncClient({
+        send: async (outgoing) => {
+          sent.push(outgoing);
+          seededSocket.send(outgoing);
+        },
+      });
+      clients.push(seeded);
+      const handle = seeded.log(AGENT_MESSAGES_SYNC_LOG, visibleAgent.id, { limit: 3, initial: checkpoint });
+      assert.equal(handle.status(), "idle");
+      assert.deepEqual(
+        handle.rows().map((entry) => entry.key),
+        checkpoint.rows.map((entry) => entry.key),
+      );
+      seeded.resubscribe();
+      const subscribe = sent.find((message) => message.type === "sync-log-subscribe");
+      assert.ok(subscribe?.type === "sync-log-subscribe", "The seeded client did not subscribe.");
+      assert.equal(subscribe.after, checkpoint.cursor);
+      await until(handle, () => handle.status() === "synced" && handle.get(newest.key)?.entity.text === edited.text);
+      const latest = await agentPage(memberToken, visibleAgent.id, 3);
+      handle.rows().forEach((entry, index) => {
+        assert.ok(isDeepStrictEqual(entry.entity, latest.messages[index]), `The seeded row ${entry.key} differs.`);
+      });
+
+      const invalidSent: SyncClientMessage[] = [];
+      const invalid = createSyncClient({
+        send: async (outgoing) => {
+          invalidSent.push(outgoing);
+        },
+      });
+      const dropped = invalid.log(AGENT_MESSAGES_SYNC_LOG, visibleAgent.id, {
+        limit: 3,
+        initial: { ...checkpoint, cursor: "x".repeat(SYNC_LIMITS.cursor + 1) },
+      });
+      assert.deepEqual(dropped.rows(), []);
+      invalid.resubscribe();
+      const invalidSubscribe = invalidSent.find((message) => message.type === "sync-log-subscribe");
+      assert.ok(invalidSubscribe?.type === "sync-log-subscribe", "The client with an invalid seed did not subscribe.");
+      assert.equal(invalidSubscribe.after, null);
+      invalid.dispose();
+      return { cursor: checkpoint.cursor, seededRows: checkpoint.rows.length, resumedAfter: subscribe.after };
+    },
+  );
 
   const pageSocket = await openSync(memberToken, (incoming) => pageClient.receive(incoming));
   const pageClient = createSyncClient({ send: async (outgoing) => pageSocket.send(outgoing) });
