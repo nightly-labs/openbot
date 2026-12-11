@@ -214,12 +214,6 @@ export function mapSite(
 
 const HOSTED_SITE_DOMAIN = "openbot.site";
 
-const HOSTED_SITE_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u;
-
-export function isHostedSiteLabel(value: string): boolean {
-  return HOSTED_SITE_LABEL.test(value);
-}
-
 export function hostedSiteHostname(label: string): string {
   return `${label}.${HOSTED_SITE_DOMAIN}`;
 }

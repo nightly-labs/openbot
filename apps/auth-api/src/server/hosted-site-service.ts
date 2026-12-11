@@ -1,4 +1,4 @@
-import { DASHBOARD_ARTIFACT_DESCRIPTION } from "@openbot/contracts/artifact-links";
+import { DASHBOARD_ARTIFACT_DESCRIPTION, isArtifactLabel } from "@openbot/contracts/artifact-links";
 import {
   type HostedSiteRouteManifest,
   hostedSiteBlockKey,
@@ -27,7 +27,6 @@ import {
   hostedSiteHostname,
   hostedSitePage,
   inactiveSiteError,
-  isHostedSiteLabel,
   mapSite,
   parseManifest,
   parseStoredSiteSummary,
@@ -693,7 +692,7 @@ export class HostedSiteService {
     { self: this },
     function* (label: string) {
       const { database } = yield* HostedSiteStorage;
-      if (!isHostedSiteLabel(label)) return hostedSitePage("", null, this.now());
+      if (!isArtifactLabel(label)) return hostedSitePage("", null, this.now());
       const hostname = hostedSiteHostname(label);
       const row = yield* siteCall(() =>
         database

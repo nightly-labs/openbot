@@ -952,15 +952,15 @@ function PasswordDialog(props: {
         props.onCancel();
       }}
       onConfirm={confirm}
-      secondaryLabel={props.onRemove ? t("dashboard.doc.password.remove") : undefined}
-      onSecondary={
-        props.onRemove
-          ? () => {
+      {...(props.onRemove
+        ? {
+            secondaryLabel: t("dashboard.doc.password.remove"),
+            onSecondary: () => {
               reset();
               props.onRemove?.();
-            }
-          : undefined
-      }
+            },
+          }
+        : {})}
       title={props.title}
       description={password().length > 0 ? (props.protectedDescription ?? props.description) : props.description}
       confirmLabel={props.confirmLabel}

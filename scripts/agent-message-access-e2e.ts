@@ -281,6 +281,8 @@ try {
       "member-show": { tool: "dashboard_page", args: { action: "show", pageId: "private" } },
       "member-publish": { tool: "dashboard_page", args: { action: "publish", pageId: "visible" } },
       "person-remove": { tool: "dashboard_page", args: { action: "remove", pageId: "visible" } },
+      "remove-changed": { tool: "dashboard_page", args: { action: "remove", pageId: "visible" } },
+      "remove-unchanged": { tool: "dashboard_page", args: { action: "remove", pageId: "visible" } },
       "person-publish": {
         tool: "dashboard_page",
         args: { action: "publish", pageId: "visible", password: "example-unlock-phrase" },
@@ -371,7 +373,6 @@ try {
   await runCauseEffect(agents.respondToApproval({ requestId: removal.requestId, decision: "decline" }));
   const kept = await stepResult("person-remove");
   await idle(lead.id);
-  autoApprove = true;
   pass(
     "The approval names the deletion and declining keeps the page",
     removal.reason?.includes("Delete") === true &&
@@ -379,6 +380,34 @@ try {
       !kept.success &&
       dashboard.read("visible")?.title === "visible",
   );
+  await runCauseEffect(agents.sendMessage({ agentId: lead.id, text: "STEP:remove-changed" }, PERSON));
+  const stale = await waitFor("approval before a change to the target", () => approvals[2]);
+  await runCauseEffect(
+    pages.mutate({ type: "write", page: { id: "visible", agentId: lead.id, title: "visible", markdown: "Updated" } }),
+  );
+  await runCauseEffect(agents.respondToApproval({ requestId: stale.requestId, decision: "accept" }));
+  const refused = await stepResult("remove-changed");
+  await idle(lead.id);
+  pass(
+    "Approval for the previous version cannot delete the changed page",
+    !refused.success && refused.text.includes("Dashboard changed") && dashboard.read("visible")?.markdown === "Updated",
+  );
+  await runCauseEffect(agents.sendMessage({ agentId: lead.id, text: "STEP:remove-unchanged" }, PERSON));
+  const current = await waitFor("approval before a change to another page", () => approvals[3]);
+  await runCauseEffect(
+    pages.mutate({
+      type: "write",
+      page: { id: "private", agentId: secret.id, title: "private", markdown: "Other update" },
+    }),
+  );
+  await runCauseEffect(agents.respondToApproval({ requestId: current.requestId, decision: "accept" }));
+  const removed = await stepResult("remove-unchanged");
+  await idle(lead.id);
+  pass(
+    "An update to another page does not cancel deletion of the approved page",
+    removed.success && dashboard.read("visible") === null && dashboard.read("private")?.markdown === "Other update",
+  );
+  autoApprove = true;
   await runCauseEffect(agents.sendMessage({ agentId: lead.id, text: "STEP:member-list" }, MEMBER));
   const memberList = await stepResult("member-list");
   await idle(lead.id);

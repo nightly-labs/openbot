@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
 import {
   CHAT_BACKDROP_ITEM_TYPE,
@@ -2471,8 +2472,7 @@ export class OpenBotToolRouter {
       const known = new Set(this.#hooks.listAgents().map((agent) => agent.id));
       const visible = (id: string) => !access || (access.agentLevel(id) !== "none" && (access.admin || known.has(id)));
       const mayPublish = () => this.#requestedByAdministrator(senderAgentId, params.turnId, executionThreadId);
-      const snapshot = pages.getSnapshot();
-      const target = snapshot.pages.find((page) => page.id === args.pageId);
+      const target = pages.getSnapshot().pages.find((page) => page.id === args.pageId);
       if (
         access &&
         agentAccessRank(access.agentLevel(senderAgentId)) < agentAccessRank("chat") &&
@@ -2510,7 +2510,13 @@ export class OpenBotToolRouter {
           permissions: null,
         });
         if (decision !== "accept") return openBotToolFailure("The Dashboard change was declined.");
-        if (pages.getSnapshot().revision !== snapshot.revision)
+        const current = pages.getSnapshot().pages.find((page) => page.id === target.id);
+        if (
+          current?.agentId !== target.agentId ||
+          current.createdAt !== target.createdAt ||
+          current.updatedAt !== target.updatedAt ||
+          !isDeepStrictEqual(current.published, target.published)
+        )
           return openBotToolFailure("The Dashboard changed. Review the page again before you retry.");
       }
       return yield* runDashboardPageTool(

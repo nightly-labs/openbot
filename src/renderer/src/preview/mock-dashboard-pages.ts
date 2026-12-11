@@ -234,7 +234,7 @@ export function createMockDashboardPages(
   let mainPageId = pages[0]?.id;
   const list = (): DashboardPageList => {
     const shown: DashboardPageList = { revision, pages: pages.map(summary), canPublish: true };
-    return pages.some((page) => page.id === mainPageId) ? { ...shown, mainPageId } : shown;
+    return mainPageId !== undefined && pages.some((page) => page.id === mainPageId) ? { ...shown, mainPageId } : shown;
   };
   return {
     listDashboardPages: async () => list(),

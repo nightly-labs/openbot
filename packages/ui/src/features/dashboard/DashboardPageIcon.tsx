@@ -9,7 +9,7 @@ const DEFAULT_ICON = "default";
 
 export function DashboardPageGlyph(props: { icon: DashboardPageIcon | undefined; class?: string | undefined }) {
   const glyph = () => (props.icon === undefined ? LayoutDashboard : CHANNEL_ICONS[props.icon].component);
-  return <Dynamic component={glyph()} class={props.class} aria-hidden="true" />;
+  return <Dynamic component={glyph()} class={props.class ?? ""} aria-hidden="true" />;
 }
 
 export function DashboardPageIconMenu(props: {
