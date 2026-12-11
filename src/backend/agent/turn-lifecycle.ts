@@ -3201,7 +3201,7 @@ export class TurnLifecycle {
       this.#markEnded(turnId);
       this.#completingTurns.add(turnId);
       this.#keepStopNote(agentId, threadId, turnId, status);
-      const userDeclined = this.#attention.takeUserDecline(agentId, turnId);
+      const userDeclined = this.#attention.takeUserDecline(agentId, threadId);
       const toolOutcomes = this.#traces.toolOutcomes(turnId);
       const trace = this.#traces.take(turnId, new Date().toISOString());
       this.#showFinishedReplies(this.#replyMask.finishTurn(turnId));
