@@ -2593,47 +2593,119 @@ export class BrowserCdpEngine {
     deadline?: number,
     cssPixels = false,
   ): Effect.fn.Return<NativeImage, BrowserOperationError> {
+    return yield* this.#leaseEffect((send) => this.#capture(send, target, deadline, cssPixels));
+  });
+
+  readonly screenshotUnlessSecretShown = Effect.fn("BrowserCdp.screenshotUnlessSecretShown")(function* (
+    this: BrowserCdpEngine,
+    secrets: readonly string[],
+    target?: BrowserTarget,
+    deadline?: number,
+    cssPixels = false,
+  ): Effect.fn.Return<NativeImage | null, BrowserOperationError> {
     return yield* this.#leaseEffect((send) =>
       Effect.gen({ self: this }, function* () {
-        const clip = target ? yield* this.#elementClipEffect(send, target, deadline) : undefined;
-        const environment = this.#appliedEnvironment(this.#environment);
-        const fill = !environment || environment.viewport.mode === "fill";
-        let cssSize: { width: number; height: number } | undefined;
-        if (fill || (cssPixels && !clip)) {
-          const contextId = yield* automationContextId(send);
-          const result = yield* send("Runtime.evaluate", {
-            expression: "({ width: innerWidth, height: innerHeight, scale: devicePixelRatio })",
-            contextId,
-            returnByValue: true,
-          });
-          const viewport = recordValue(recordValue(result.result)?.value);
-          cssSize = { width: numberValue(viewport?.width), height: numberValue(viewport?.height) };
-          if (fill) {
-            yield* send("Emulation.setDeviceMetricsOverride", {
-              ...cssSize,
-              deviceScaleFactor: numberValue(viewport?.scale),
-              mobile: false,
-            });
-          }
-        }
-        if (clip) {
-          const zoom = this.#contents.getZoomFactor();
-          cssSize = { width: Math.round(clip.width / zoom), height: Math.round(clip.height / zoom) };
-        }
-        return yield* Effect.gen({ self: this }, function* () {
-          const image = yield* browserCall(() => this.#contents.capturePage(clip));
-          if (!cssPixels || !cssSize || cssSize.width < 1 || cssSize.height < 1) return image;
-          const size = image.getSize();
-          if (size.width <= cssSize.width && size.height <= cssSize.height) return image;
-          return image.resize({ ...cssSize, quality: "good" });
-        }).pipe(
-          Effect.ensuring(
-            Effect.gen({ self: this }, function* () {
-              if (fill) yield* send("Emulation.clearDeviceMetricsOverride");
-            }).pipe(Effect.orDie),
-          ),
-        );
+        const generation = this.#navigationGeneration;
+        const frames = yield* this.#frameSignature(send);
+        if (frames === null) return null;
+        const shown = () => this.#pageShowsSecret(send, secrets).pipe(Effect.catch(() => Effect.succeed(true)));
+        if (yield* shown()) return null;
+        const image = yield* this.#capture(send, target, deadline, cssPixels);
+        if (yield* shown()) return null;
+        const unchanged = generation === this.#navigationGeneration && frames === (yield* this.#frameSignature(send));
+        return unchanged ? image : null;
       }),
+    );
+  });
+
+  readonly #frameSignature = Effect.fn("BrowserCdp.frameSignature")(function* (
+    this: BrowserCdpEngine,
+    send: SendCommand,
+  ) {
+    return yield* send("Page.getFrameTree", {}).pipe(
+      Effect.map((tree) => JSON.stringify([frameIds(tree), [...this.#targetSessions.keys()]])),
+      Effect.catch(() => Effect.succeed(null)),
+    );
+  });
+
+  readonly #pageShowsSecret = Effect.fn("BrowserCdp.pageShowsSecret")(function* (
+    this: BrowserCdpEngine,
+    send: SendCommand,
+    secrets: readonly string[],
+  ) {
+    const sessions = [undefined, ...[...this.#targetSessions.values()].map((target) => target.sessionId)];
+    for (const sessionId of sessions) {
+      const tree = yield* send("Page.getFrameTree", {}, sessionId).pipe(skipGoneFrame(sessionId, undefined));
+      for (const frameId of tree ? frameIds(tree) : []) {
+        const owner = this.#targetSessions.get(frameId);
+        if (owner && owner.sessionId !== sessionId) continue;
+        const shown = yield* Effect.gen(function* () {
+          const executionContextId = yield* frameAutomationContextId(send, frameId, sessionId);
+          for (const secret of secrets) {
+            const scan = yield* send(
+              "Runtime.callFunctionOn",
+              {
+                executionContextId,
+                functionDeclaration: SECRET_SCAN_FUNCTION,
+                arguments: [{ value: secret }, { value: false }],
+                returnByValue: true,
+              },
+              sessionId,
+            );
+            if (recordValue(scan.exceptionDetails) || recordValue(scan.result)?.value !== false) return true;
+          }
+          return false;
+        }).pipe(skipGoneFrame(sessionId, false));
+        if (shown) return true;
+      }
+    }
+    return false;
+  });
+
+  readonly #capture = Effect.fn("BrowserCdp.capture")(function* (
+    this: BrowserCdpEngine,
+    send: SendCommand,
+    target: BrowserTarget | undefined,
+    deadline: number | undefined,
+    cssPixels: boolean,
+  ) {
+    const clip = target ? yield* this.#elementClipEffect(send, target, deadline) : undefined;
+    const environment = this.#appliedEnvironment(this.#environment);
+    const fill = !environment || environment.viewport.mode === "fill";
+    let cssSize: { width: number; height: number } | undefined;
+    if (fill || (cssPixels && !clip)) {
+      const contextId = yield* automationContextId(send);
+      const result = yield* send("Runtime.evaluate", {
+        expression: "({ width: innerWidth, height: innerHeight, scale: devicePixelRatio })",
+        contextId,
+        returnByValue: true,
+      });
+      const viewport = recordValue(recordValue(result.result)?.value);
+      cssSize = { width: numberValue(viewport?.width), height: numberValue(viewport?.height) };
+      if (fill) {
+        yield* send("Emulation.setDeviceMetricsOverride", {
+          ...cssSize,
+          deviceScaleFactor: numberValue(viewport?.scale),
+          mobile: false,
+        });
+      }
+    }
+    if (clip) {
+      const zoom = this.#contents.getZoomFactor();
+      cssSize = { width: Math.round(clip.width / zoom), height: Math.round(clip.height / zoom) };
+    }
+    return yield* Effect.gen({ self: this }, function* () {
+      const image = yield* browserCall(() => this.#contents.capturePage(clip));
+      if (!cssPixels || !cssSize || cssSize.width < 1 || cssSize.height < 1) return image;
+      const size = image.getSize();
+      if (size.width <= cssSize.width && size.height <= cssSize.height) return image;
+      return image.resize({ ...cssSize, quality: "good" });
+    }).pipe(
+      Effect.ensuring(
+        Effect.gen({ self: this }, function* () {
+          if (fill) yield* send("Emulation.clearDeviceMetricsOverride");
+        }).pipe(Effect.orDie),
+      ),
     );
   });
 

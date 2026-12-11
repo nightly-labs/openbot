@@ -380,6 +380,7 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
   const protocol = seedContents.session.protocol;
   let mirroredPageLoads = 0;
   let resendLeaks = 0;
+  let consoleLeaks = 0;
   let modalPageLoads = 0;
   let stuckPageLoads = 0;
   let lostPageLoads = 0;
@@ -462,6 +463,26 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
         { headers: { "Content-Type": "text/html" } },
       );
     if (url.pathname === "/resend-leak") resendLeaks += 1;
+    if (url.pathname === "/console-leak") consoleLeaks += 1;
+    if (url.pathname === "/console")
+      return new Response(
+        `<!doctype html><body>
+        <dialog id="credentials" open><form id="connect-form"><label>Password<input id="password" type="password"></label>
+        <button id="connect">Connect</button></form></dialog>
+        <canvas id="screen" width="320" height="120"></canvas>
+        <script>
+        let typed = '';
+        document.querySelector('#connect-form').addEventListener('submit', (event) => {
+          event.preventDefault();
+          const field = document.querySelector('#password');
+          typed = field.value;
+          field.value = '';
+          document.querySelector('#credentials').close();
+          document.querySelector('#screen').getContext('2d').fillText('Connected', 10, 50);
+        });
+        </script></body>`,
+        { headers: { "Content-Type": "text/html" } },
+      );
     if (url.pathname === "/resend")
       return new Response(
         `<!doctype html><body>
@@ -1063,6 +1084,7 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
       await runCauseEffect(browser.close(mirroredTab.id));
     }
     await runResendPasswordCase(browser, () => resendLeaks);
+    await runConsolePasswordCase(browser, () => consoleLeaks);
     const modalTab = await runCauseEffect(
       browser.open("https://authentication.openbot.test/modal", "secret-thread", "secret-agent"),
     );
@@ -1399,6 +1421,83 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
   }
 }
 
+async function runConsolePasswordCase(browser: BrowserHost, leaks: () => number): Promise<void> {
+  const tab = await runCauseEffect(
+    browser.open("https://authentication.openbot.test/console", "secret-thread", "secret-agent"),
+  );
+  try {
+    const contents = webContents.getAllWebContents().find((item) => item.getURL() === tab.url);
+    if (!contents) throw new Error("Missing remote console fixture.");
+    await waitForPresentedFrame(contents);
+    const call = {
+      namespace: "openbot_browser",
+      threadId: "secret-thread",
+      ownerAgentId: "secret-agent",
+      turnId: "secret-turn",
+    } as const;
+    const password = await runCauseEffect(
+      browser.prepareSecret({
+        ...call,
+        tool: "submit_secret",
+        callId: "console-password",
+        arguments: {
+          tabId: tab.id,
+          method: "password",
+          targets: [{ kind: "css", selector: "#password" }],
+          submission: "click",
+          submitTarget: { kind: "css", selector: "#connect" },
+        },
+      }),
+    );
+    const passwordSubmission = await runCauseEffect(password.submit("fixture-console-password-5531", false));
+    const screenshotAllowed = () =>
+      runCauseEffect(browser.screenshot(tab.id)).then(
+        () => true,
+        () => false,
+      );
+    const snapshotImageAllowed = await runCauseEffect(
+      browser.handleDynamicTool({
+        ...call,
+        tool: "snapshot",
+        callId: "console-snapshot",
+        arguments: { tabId: tab.id, image: "always" },
+      }),
+    ).then(
+      (result) => result.success,
+      () => false,
+    );
+    const clearedScreenshotAllowed = await screenshotAllowed();
+    await contents.executeJavaScript("location.href = '/console-leak?password=' + encodeURIComponent(typed)", true);
+    await contents.executeJavaScript("document.querySelector('#password').value = typed", true);
+    const shownScreenshotAllowed = await screenshotAllowed();
+    await contents.executeJavaScript("document.querySelector('#password').value = ''", true);
+    const clearedAgainScreenshotAllowed = await screenshotAllowed();
+    const report = {
+      status:
+        passwordSubmission === "submitted" &&
+        snapshotImageAllowed &&
+        clearedScreenshotAllowed &&
+        !shownScreenshotAllowed &&
+        clearedAgainScreenshotAllowed &&
+        leaks() === 0
+          ? "passed"
+          : "issues_found",
+      passwordSubmission,
+      snapshotImageAllowed,
+      clearedScreenshotAllowed,
+      shownScreenshotAllowed,
+      clearedAgainScreenshotAllowed,
+      leakedNavigations: leaks(),
+    };
+    await mkdir(".openbot-build", { recursive: true });
+    await writeFile(".openbot-build/browser-secret-console-password.json", JSON.stringify(report, null, 2));
+    if (report.status !== "passed")
+      throw new Error(`A page that emptied its kept password kept images blocked: ${JSON.stringify(report)}`);
+  } finally {
+    await runCauseEffect(browser.close(tab.id));
+  }
+}
+
 async function runResendPasswordCase(browser: BrowserHost, leaks: () => number): Promise<void> {
   const tab = await runCauseEffect(
     browser.open("https://authentication.openbot.test/resend", "secret-thread", "secret-agent"),
@@ -1451,6 +1550,10 @@ async function runResendPasswordCase(browser: BrowserHost, leaks: () => number):
       () => true,
     );
     await contents.executeJavaScript("document.querySelector('#password').type = 'password'", true);
+    const keptScreenshotRefused = await runCauseEffect(browser.screenshot(tab.id)).then(
+      () => false,
+      () => true,
+    );
     const read = await runCauseEffect(browser.snapshot(tab.id));
     const codeField = read.elements.find((element) => element.name === "Email code");
     const verify = read.elements.find((element) => element.name === "Verify");
@@ -1477,6 +1580,7 @@ async function runResendPasswordCase(browser: BrowserHost, leaks: () => number):
         page.kept &&
         !page.attribute &&
         shownScreenshotRefused &&
+        keptScreenshotRefused &&
         !JSON.stringify(read).includes(secret) &&
         leaks() === 0 &&
         done.url.endsWith("/complete")
@@ -1487,6 +1591,7 @@ async function runResendPasswordCase(browser: BrowserHost, leaks: () => number):
       passwordKept: page.kept,
       attributeEmpty: !page.attribute,
       shownScreenshotRefused,
+      keptScreenshotRefused,
       snapshotHasValue: JSON.stringify(read).includes(secret),
       leakedNavigations: leaks(),
       signedIn: done.url.endsWith("/complete"),
