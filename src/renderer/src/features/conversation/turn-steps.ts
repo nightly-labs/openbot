@@ -1,6 +1,6 @@
 import { liftedVisualItemIds, narrationKey } from "@openbot/contracts/conversation-narration";
 import { analyticsTokens, type ConversationTurnTrace } from "@openbot/contracts/ipc";
-import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
+import { markdownPreviewSource, markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import type { AgentMessage } from "@openbot/ui/data";
 import type { AgentStep, AgentStepsFacts } from "@openbot/ui/features/conversation/AgentSteps";
 import { silentAgentAnswer } from "@openbot/ui/features/conversation/new-message-tally";
@@ -237,7 +237,8 @@ export function createTurnSteps(deps: {
     const thoughts = thinking.get(turnId);
     const timed: TimedStep[] = [];
     const lifted = thoughts ? liftedVisualIds(thoughts, answered.get(turnId)) : new Set<string>();
-    for (const [index, text] of (thoughts?.items ?? []).entries()) {
+    for (const [index, item] of (thoughts?.items ?? []).entries()) {
+      const text = markdownPreviewSource(item);
       if (!markdownPreviewText(text)) continue;
       const id = thoughts?.itemIds?.[index] ?? `${thoughts?.id}:${index}`;
       if (lifted.has(id)) continue;

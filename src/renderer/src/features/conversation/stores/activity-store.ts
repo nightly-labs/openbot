@@ -5,7 +5,7 @@ import {
   type AgentStepActivity,
   agentStepActivity,
 } from "@openbot/contracts/ipc";
-import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
+import { markdownPreviewSource, markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import { sourceText } from "@openbot/i18n/source";
 import type { AgentMessage, AgentProfile } from "@openbot/ui/data";
 import { type AgentActivityLabel, nextAgentActivityLabel } from "@openbot/ui/features/conversation/AgentActivity";
@@ -113,7 +113,7 @@ export function createActivityStore(deps: ActivityStoreDeps) {
       if (message?.turnId !== activeTurnId || message.itemType !== "commentary") continue;
       const items = message.items ?? [message.body];
       for (let itemIndex = items.length - 1; itemIndex >= 0; itemIndex -= 1) {
-        const detail = markdownPreviewText(items[itemIndex] ?? "");
+        const detail = markdownPreviewText(markdownPreviewSource(items[itemIndex] ?? ""));
         if (detail) return detail;
       }
     }
