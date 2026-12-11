@@ -487,11 +487,13 @@ export function browserIpcHandlers({
           cookies.length === 0 && !storage?.entries.length
             ? 0
             : await runCauseEffect(importSignInOnServer(target, withStorage, cookies, storage));
-        const otherSite = localSignIn.otherSite();
-        if (otherSite) {
-          const sent = remoteServers.supportsCapability(target.serverId, TEAM_BROWSER_NAVIGATION_CAPABILITY)
-            ? await runCauseEffect(localSignIn.sendToOtherSite(otherSite, signInServerTab(target, withStorage)))
-            : 0;
+        const otherSite = remoteServers.supportsCapability(target.serverId, TEAM_BROWSER_NAVIGATION_CAPABILITY)
+          ? localSignIn.otherSite()
+          : null;
+        const sent = otherSite
+          ? await runCauseEffect(localSignIn.sendToOtherSite(otherSite, signInServerTab(target, withStorage)))
+          : null;
+        if (otherSite && sent !== null) {
           if (sent === 0) return { cookies: 0, signedIn: false, site: otherSite.hostname };
           await runCauseEffect(localSignIn.discard());
           return { cookies: set + sent, signedIn: true, site: otherSite.hostname };

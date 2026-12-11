@@ -136,17 +136,19 @@ export class LocalSignInWindows {
     return pending && page ? browserSignInOtherSite(page, pending.host) : null;
   }
 
-  sendToOtherSite<E>(site: URL, tab: SignInServerTab<E>): Effect.Effect<number, E | LocalSignInFailed> {
-    return Effect.gen({ self: this }, function* () {
-      const cookies = yield* this.collect(site.hostname);
-      const storage = tab.storage ? yield* this.collectStorage(site.hostname) : null;
-      if (cookies.length === 0 && !storage?.entries.length) return 0;
-      yield* tab.load(`${site.origin}/`);
-      const loaded = yield* tab.url;
-      if (loaded === null || !URL.canParse(loaded) || new URL(loaded).hostname !== site.hostname) return 0;
-      return yield* tab.importSignIn(cookies, storage);
-    });
-  }
+  readonly sendToOtherSite = Effect.fn("LocalSignInWindows.sendToOtherSite")(function* <E>(
+    this: LocalSignInWindows,
+    site: URL,
+    tab: SignInServerTab<E>,
+  ): Effect.fn.Return<number | null, E | LocalSignInFailed> {
+    const cookies = yield* this.collect(site.hostname);
+    const storage = tab.storage ? yield* this.collectStorage(site.hostname) : null;
+    if (cookies.length === 0 && !storage?.entries.length) return null;
+    yield* tab.load(`${site.origin}/`);
+    const loaded = yield* tab.url;
+    if (loaded === null || !URL.canParse(loaded) || new URL(loaded).hostname !== site.hostname) return 0;
+    return yield* tab.importSignIn(cookies, storage);
+  });
 
   readonly open = Effect.fn("LocalSignInWindows.open")(function* (
     this: LocalSignInWindows,
