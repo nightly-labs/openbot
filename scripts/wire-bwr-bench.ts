@@ -4,9 +4,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
-import { CAPABILITY_SESSION_CAPABILITY } from "@openbot/contracts/team-protocol/capability-session-v1";
+import { WIRE_SAVINGS_CAPABILITIES } from "@openbot/contracts/team-protocol/capability-session-v1";
 import { teamCapabilitiesForProtocol, teamCapabilityLists } from "@openbot/contracts/team-protocol/current";
-import { FRAME_DEFLATE_CAPABILITY } from "@openbot/contracts/team-protocol/frame-deflate-v1";
 import type { TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import {
@@ -21,7 +20,6 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/wire-bwr-bench");
 const WEBSOCKET_HELPER = resolve(import.meta.dirname, "wire-bwr-websocket.mjs");
 const REQUIRED_REDUCTION = 0.5;
 const SESSION_REQUESTS = 40;
-const WIRE_SAVINGS = new Set<string>([CAPABILITY_SESSION_CAPABILITY, FRAME_DEFLATE_CAPABILITY]);
 
 const WORDS =
   "agent channel server message reply task routine browser file folder workspace model provider token context window queue thread memory tool search result page link image video audio screen user owner member invite session update release version build check error warning retry timeout limit budget credit usage report summary detail status state event change sync snapshot cursor offset sequence the a an of to in for on with from by and or but not when then after before each every some many few more less first last next new old open close start stop send read write delete move copy keep show hide select clear set get make find give take run wait ask tell use add remove fix test review plan step note list table row column key value name title text label color size time date day week month hour minute second fast slow small large high low good bad ready done failed pending active paused".split(
@@ -205,7 +203,8 @@ function requestFrame(requestId: string, path: string, capabilities: boolean, re
   const lists = teamCapabilityLists(
     TEAM_PROTOCOL_V10,
     teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).filter(
-      (capability) => capability !== FILE_REQUEST_ID_CAPABILITY && (!released || !WIRE_SAVINGS.has(capability)),
+      (capability) =>
+        capability !== FILE_REQUEST_ID_CAPABILITY && (!released || !WIRE_SAVINGS_CAPABILITIES.has(capability)),
     ),
   );
   return encodeTeamProtocolV2Frame({

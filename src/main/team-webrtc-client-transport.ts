@@ -5,8 +5,8 @@ import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-
 import { SIGNAL_GO_AWAY_WITHIN_MS_LIMIT } from "@openbot/contracts/signal-protocol/messages";
 import { addAttachmentDimensions } from "@openbot/contracts/team-protocol/attachment-dimensions-v1";
 import {
-  CAPABILITIES_REQUIRED_CODE,
   CAPABILITY_SESSION_CAPABILITY,
+  isCapabilityListRefusalCode,
   teamCapabilityListKey,
 } from "@openbot/contracts/team-protocol/capability-session-v1";
 import {
@@ -112,7 +112,6 @@ interface TeamWebRtcClientTransportEvents {
 
 interface TeamWebRtcClientTransportOptions {
   bridge: TeamWebRtcBridge;
-  wireSavings?: boolean;
   listHosts: () => Effect.Effect<RemoteHostSummary[], CentralAuthOperationError>;
   startSession: (
     hostId: string,
@@ -619,9 +618,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
         const capabilityLists = teamCapabilityLists(
           capabilityProtocol,
           teamCapabilitiesForProtocol(capabilityProtocol).filter(
-            (capability) =>
-              capability !== FILE_REQUEST_ID_CAPABILITY &&
-              (this.#options.wireSavings !== false || !WIRE_SAVINGS_CAPABILITIES.has(capability)),
+            (capability) => capability !== FILE_REQUEST_ID_CAPABILITY,
           ),
         );
         const capabilityListKey = teamCapabilityListKey(capabilityLists.capabilities, capabilityLists.absent);
@@ -782,7 +779,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
             ...(protocol < TEAM_PROTOCOL_V10 || hasTeamProtocolV10Lists(body)
               ? { queueWelcome: supportsQueueWelcome(protocol, support.capabilities) }
               : {}),
-            ...(this.#options.wireSavings !== false && protocol >= TEAM_PROTOCOL_V10
+            ...(protocol >= TEAM_PROTOCOL_V10
               ? {
                   sessionCapabilities: support.capabilities.includes(CAPABILITY_SESSION_CAPABILITY),
                   deflate: support.capabilities.includes(FRAME_DEFLATE_CAPABILITY),
@@ -2012,16 +2009,8 @@ function binaryBody(value: unknown): Uint8Array | null {
   return null;
 }
 
-const WIRE_SAVINGS_CAPABILITIES: ReadonlySet<string> = new Set([
-  CAPABILITY_SESSION_CAPABILITY,
-  FRAME_DEFLATE_CAPABILITY,
-]);
-
 function isCapabilitiesRequiredError(error: unknown): boolean {
-  return (
-    error instanceof TeamWebRtcRequestError &&
-    (error.code === CAPABILITIES_REQUIRED_CODE || error.code === "client_update_required")
-  );
+  return error instanceof TeamWebRtcRequestError && isCapabilityListRefusalCode(error.code);
 }
 
 function isClosedChannelError(error: unknown): boolean {

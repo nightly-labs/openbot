@@ -1,10 +1,11 @@
 import { deflateSync, Inflate } from "fflate";
+import { TEAM_PROTOCOL_V2_MAX_JSON_FRAME_BYTES } from "./webrtc-framing";
 
 export const FRAME_DEFLATE_CAPABILITY = "frame-deflate-v1";
 
 export const FRAME_DEFLATE_MIN_BYTES = 1024;
 
-export const FRAME_DEFLATE_MAX_INFLATED_BYTES = 2 * 1024 * 1024;
+export const FRAME_DEFLATE_MAX_INFLATED_BYTES = TEAM_PROTOCOL_V2_MAX_JSON_FRAME_BYTES;
 
 const INFLATE_INPUT_SLICE_BYTES = 1024;
 

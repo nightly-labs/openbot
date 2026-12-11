@@ -39,9 +39,10 @@ import {
 } from "@openbot/contracts/team-protocol";
 import { addAttachmentDimensions } from "@openbot/contracts/team-protocol/attachment-dimensions-v1";
 import {
-  CAPABILITIES_REQUIRED_CODE,
   CAPABILITY_SESSION_CAPABILITY,
+  isCapabilityListRefusalCode,
   teamCapabilityListKey,
+  WIRE_SAVINGS_CAPABILITIES,
 } from "@openbot/contracts/team-protocol/capability-session-v1";
 import type { TeamClientKind } from "@openbot/contracts/team-protocol/client-kind-v1";
 import { FRAME_DEFLATE_CAPABILITY } from "@openbot/contracts/team-protocol/frame-deflate-v1";
@@ -83,11 +84,6 @@ class CapabilitiesRequiredError extends Error {
     super(refusal.message);
   }
 }
-const CAPABILITY_LIST_REFUSALS: ReadonlySet<string> = new Set([CAPABILITIES_REQUIRED_CODE, "client_update_required"]);
-const WIRE_SAVINGS_CAPABILITIES: ReadonlySet<string> = new Set([
-  CAPABILITY_SESSION_CAPABILITY,
-  FRAME_DEFLATE_CAPABILITY,
-]);
 class RemotePeerError extends Schema.TaggedError<RemotePeerError>()("RemotePeerError", {
   message: Schema.String,
   reference: Schema.optional(Schema.NullOr(Schema.String)),
@@ -1854,7 +1850,7 @@ export function createRemoteTeamPeer(
         if ("error" in frame) {
           const refusal = referenced(frame.error.message, referenceFrom("host", frame.error.status, frame.error.code));
           pending.reject(
-            CAPABILITY_LIST_REFUSALS.has(frame.error.code) ? new CapabilitiesRequiredError(refusal) : refusal,
+            isCapabilityListRefusalCode(frame.error.code) ? new CapabilitiesRequiredError(refusal) : refusal,
           );
         } else if (!isDynamicRecord(frame.result) || !isNumber(frame.result.status) || !("body" in frame.result)) {
           pending.reject(new Error("The host returned an invalid response."));
