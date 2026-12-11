@@ -1743,6 +1743,14 @@ export class TurnLifecycle {
     });
   }
 
+  #channelsKeepForBackup(deliveries: readonly DeliveryContext[]): Effect.Effect<boolean> {
+    return Effect.gen({ self: this }, function* () {
+      if (deliveries.some(({ channelId }) => channelId === undefined)) return false;
+      for (const { delivery } of deliveries) if (!(yield* this.#hooks.keepChannelDelivery(delivery.id))) return false;
+      return true;
+    });
+  }
+
   #answeredInTurn(agentId: string, turnId: string, delivery: QueueDelivery): boolean {
     return (
       delivery.sender.kind === "agent" &&
@@ -3411,9 +3419,9 @@ export class TurnLifecycle {
         (mayRunAgain || mayContinue) &&
         failedKey !== null &&
         deliveries.length > 0 &&
-        !channelTask &&
         deliveries.every(({ delivery }) => !this.#failoverRetries.get(delivery.id)?.has(failedKey)) &&
-        backupTakes();
+        backupTakes() &&
+        (!channelTask || (yield* this.#channelsKeepForBackup(deliveries)));
       const answeredDeliveries = movesToBackup
         ? deliveries.filter(({ delivery }) => this.#answeredInTurn(agentId, turnId, delivery))
         : [];
