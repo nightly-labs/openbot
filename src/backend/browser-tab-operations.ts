@@ -644,15 +644,29 @@ export const runTabEvaluation = Effect.fn("BrowserTab.evaluate")(
           timeoutMessage,
           keepQueueBlocked,
         );
-        const settleTimeout = yield* browserSync(() => remainingTime(deadline, timeoutMessage));
-        yield* boundEngineOperation(
+        const settleTimeout = Math.max(1, deadline - Date.now());
+        const settled = yield* boundEngineOperation(
           tab,
           tab.engine.settle(settleTimeout, startedAt),
           settleTimeout,
           timeoutMessage,
           keepQueueBlocked,
+        ).pipe(
+          Effect.as(true),
+          Effect.catch((error) =>
+            Effect.gen(function* () {
+              if (!isTimeoutError(error.cause) || String(error.cause).includes(SILENT_PAGE_ADVICE)) return yield* error;
+              if (!tab.closing && !tab.contents.isDestroyed() && tab.contents.isLoading())
+                yield* tab.engine.stopLoading().pipe(Effect.ignore);
+              return false;
+            }),
+          ),
         );
-        tab.diagnostics.action({ action: "evaluate", outcome: "success" });
+        tab.diagnostics.action({
+          action: "evaluate",
+          outcome: "success",
+          ...(settled ? {} : { detail: "Script completed; page settling exceeded the requested timeout." }),
+        });
         return value;
       }).pipe(
         Effect.tapError((error) =>
