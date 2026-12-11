@@ -9,6 +9,7 @@ import { ControlChannel } from "./mobile-probe-control";
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build", "mobile-routines-perf");
 const DEFAULT_LATENCIES = [0, 150, 400];
+const DEFAULT_PREFETCH_MS = 700;
 
 const logger = createOpenBotLogger("mobile-routines-perf-e2e");
 const run = promisify(execFile);
@@ -56,7 +57,14 @@ async function main() {
   if (!serverId) throw new Error("The app has no active server.");
   const settleMs = Number(option("settle-ms") ?? "3000");
   if (settleMs > 0) await new Promise((done) => setTimeout(done, settleMs));
-  const scenarios: { latencyMs: number; cold: DynamicRecord[]; warm: DynamicRecord | null }[] = [];
+  const prefetchMs = Number(option("prefetch-ms") ?? String(DEFAULT_PREFETCH_MS));
+  const withPrefetch = process.argv.includes("--prefetch");
+  const scenarios: {
+    latencyMs: number;
+    cold: DynamicRecord[];
+    warm: DynamicRecord | null;
+    prefetched: DynamicRecord[];
+  }[] = [];
   for (const latencyMs of latencies) {
     const cold: DynamicRecord[] = [];
     for (let index = 0; index < runs; index += 1) {
@@ -66,7 +74,15 @@ async function main() {
     }
     const warm = await channel.call("routines.open", serverId, latencyMs, false);
     logger.info(`warm open, ${latencyMs} ms latency: ${JSON.stringify(warm)}`);
-    scenarios.push({ latencyMs, cold, warm });
+    const prefetched: DynamicRecord[] = [];
+    for (let index = 0; withPrefetch && index < runs; index += 1) {
+      const result = await channel.call("routines.openAfterPrefetch", serverId, latencyMs, prefetchMs);
+      logger.info(
+        `open ${prefetchMs} ms after the drawer prefetch, ${latencyMs} ms latency: ${JSON.stringify(result)}`,
+      );
+      prefetched.push(result);
+    }
+    scenarios.push({ latencyMs, cold, warm, prefetched });
   }
   await channel.call("routines.home");
   channel.close();
@@ -74,14 +90,17 @@ async function main() {
   const report = {
     label,
     platform: option("platform"),
+    prefetchMs: withPrefetch ? prefetchMs : null,
     createdAt: new Date().toISOString(),
     commit: commit?.stdout.trim() ?? null,
     serverId,
     scenarios: scenarios.map((scenario) => ({
       latencyMs: scenario.latencyMs,
       summary: summarize(scenario.cold),
+      prefetchedSummary: withPrefetch ? summarize(scenario.prefetched) : null,
       cold: scenario.cold,
       warm: scenario.warm,
+      prefetched: scenario.prefetched,
     })),
   };
   const file = join(OUT, `${label}.json`);
@@ -99,6 +118,10 @@ async function main() {
       logger.info(
         `${scenario.latencyMs} ms latency: shown ${ratio(was?.shownMedianMs, scenario.summary.shownMedianMs)} faster, complete ${ratio(was?.completeMedianMs, scenario.summary.completeMedianMs)} faster, requests ${was?.requestsMedian ?? "n/a"} -> ${scenario.summary.requestsMedian}`,
       );
+      if (scenario.prefetchedSummary)
+        logger.info(
+          `${scenario.latencyMs} ms latency, opened after the drawer prefetch: shown ${ratio(was?.shownMedianMs, scenario.prefetchedSummary.shownMedianMs)} faster`,
+        );
     }
   }
   process.exit(0);

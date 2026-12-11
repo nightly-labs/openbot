@@ -171,18 +171,25 @@ export function ServerRoutinesScreen() {
   const firstWeek = calendarWeekStart(start, SCHEDULE_WEEK_STARTS_ON);
   const lastWeek = calendarWeekStart(lastDay, SCHEDULE_WEEK_STARTS_ON);
   const neededWeeks = firstWeek === lastWeek ? [firstWeek] : [firstWeek, lastWeek];
-  const loadedWeeks = [addCalendarDays(firstWeek, -7), ...neededWeeks, addCalendarDays(lastWeek, 7)];
-  const weeks = useQueries({
-    queries: loadedWeeks.map((weekStart) => ({
+  const sideWeeks = [addCalendarDays(firstWeek, -7), addCalendarDays(lastWeek, 7)];
+  const loadedWeeks = [sideWeeks[0] ?? firstWeek, ...neededWeeks, sideWeeks[1] ?? lastWeek];
+  const needed = useQueries({
+    queries: neededWeeks.map((weekStart) => ({
       ...scheduleWeekQuery(queryScope, serverId, weekStart, loadRoutineCalendar),
       enabled: online,
     })),
   });
-  const needed = weeks.slice(1, 1 + neededWeeks.length);
   const neededData = needed.flatMap((week) => (week.data ? [week.data] : []));
   const ready = neededData.length === needed.length;
+  const sides = useQueries({
+    queries: sideWeeks.map((weekStart) => ({
+      ...scheduleWeekQuery(queryScope, serverId, weekStart, loadRoutineCalendar),
+      enabled: online && ready,
+    })),
+  });
+  const weeks = [sides[0], ...needed, sides[1]];
 
-  const allLoaded = weeks.every((week) => week.data !== undefined);
+  const allLoaded = weeks.every((week) => week?.data !== undefined);
   const failed = needed.some((week) => week.isError);
   useEffect(() => {
     if (ready) routinePerfMarks.routines("shown");

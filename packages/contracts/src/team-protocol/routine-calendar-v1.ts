@@ -116,11 +116,7 @@ function scheduledRuns(value: unknown): RoutineCalendarRun[] {
 export function decodeRoutineCalendarResponse(value: unknown): RoutineCalendar {
   if (!isDynamicRecord(value) || !Array.isArray(value.scheduled))
     throw new Error("The host returned an invalid routine calendar.");
-  const calendar = {
-    routines: value.routines,
-    runs: [...(Array.isArray(value.runs) ? value.runs : []), ...value.scheduled.flatMap(scheduledRuns)],
-  };
-  if (!Array.isArray(value.runs) || !isRoutineCalendar(calendar))
-    throw new Error("The host returned an invalid routine calendar.");
-  return calendar;
+  const fromHost = { routines: value.routines, runs: value.runs };
+  if (!isRoutineCalendar(fromHost)) throw new Error("The host returned an invalid routine calendar.");
+  return { routines: fromHost.routines, runs: [...fromHost.runs, ...value.scheduled.flatMap(scheduledRuns)] };
 }
