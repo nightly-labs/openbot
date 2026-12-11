@@ -23,8 +23,7 @@ import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { AGENT_HIDDEN_CAPABILITY } from "@openbot/contracts/team-protocol/agent-hidden-v1";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
-import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
-import { CRM_CAPABILITY, CRM_ROUTES } from "@openbot/contracts/team-protocol/crm-v1";
+import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
 import { SIDEBAR_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import {
   AGENTS_SYNC_COLLECTION,
@@ -56,46 +55,23 @@ import {
   type SyncClientMessage,
   type SyncServerMessage,
 } from "@openbot/contracts/team-protocol/sync-v1";
-import { WORKFLOWS_CAPABILITY, WORKFLOWS_ROUTES } from "@openbot/contracts/team-protocol/workflows-v1";
+import { WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-v1";
 import type { RemoteTeamEvent } from "./remote-peer";
 import { createSyncClient, type SyncClient, type SyncCollection, type SyncLog, type SyncLogEntry } from "./sync-client";
 import { channelPageFromSync, conversationPageFromSync } from "./sync-pages";
 import { markRemoteSync } from "./sync-profile";
+import { type SyncWriteScope, WriteBarrierTracker } from "./sync-write-scope";
 
 const PAIR_WINDOW_MS = 2_000;
 const CONVERSATION_PAGINATION_CAPABILITY = "conversation-pagination";
 const CONVERSATION_LOG_LIMIT = 50;
 const CHANNEL_LOG_LIMIT = 100;
-const AGENT_PATH = `${TEAM_API_ROUTES.agents.all}/`;
-const READ_POSTS: ReadonlySet<string> = new Set([
-  WORKFLOWS_ROUTES.list,
-  WORKFLOWS_ROUTES.get,
-  WORKFLOWS_ROUTES.versions,
-  WORKFLOWS_ROUTES.versionGraph,
-  WORKFLOWS_ROUTES.runs,
-  WORKFLOWS_ROUTES.run,
-  CRM_ROUTES.overview,
-  CRM_ROUTES.customers,
-  CRM_ROUTES.payments,
-  CRM_ROUTES.activity,
-  CRM_ROUTES.settings,
-]);
-const WORKFLOW_PATHS: ReadonlySet<string> = new Set(Object.values(WORKFLOWS_ROUTES));
-const CRM_PATHS: ReadonlySet<string> = new Set(Object.values(CRM_ROUTES));
-const MESSAGE_WRITES: ReadonlySet<string> = new Set([
-  CHANNEL_ROUTES.command,
-  CHANNEL_ROUTES.delete,
-  ...Object.values(TEAM_API_ROUTES.respond),
-]);
-
 type PayloadEventType =
   | "agents-changed"
   | "hidden-agents-changed"
   | "sidebar-pins-changed"
   | "sidebar-layout-changed"
   | "agent-notification-levels-changed";
-
-type WriteScope = "workflows" | "crm" | "messages";
 
 export type ClientSyncOrder = "agents" | "channels";
 
@@ -178,13 +154,6 @@ function signalKey(event: RemoteTeamEvent): string | null {
   }
 }
 
-function writeScope(method: string, path: string): WriteScope | null {
-  if (method === "GET" || READ_POSTS.has(path)) return null;
-  if (WORKFLOW_PATHS.has(path)) return "workflows";
-  if (CRM_PATHS.has(path)) return "crm";
-  return MESSAGE_WRITES.has(path) || path.startsWith(AGENT_PATH) ? "messages" : null;
-}
-
 function inOrder<Entity extends { id: string }>(
   values: readonly Entity[],
   order: ReadonlyMap<string, number>,
@@ -263,8 +232,7 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
   const client: SyncClient = createSyncClient({ send: options.send });
   const delivered = new Map<PayloadEventType, { key: string; from: "host" | "sync" }>();
   const syncSignals = new RecentSyncSignals();
-  const writes: Record<WriteScope, number> = { workflows: 0, crm: 0, messages: 0 };
-  const readsAfter = new Map<string, number>();
+  const writes = new WriteBarrierTracker();
   const order: Record<ClientSyncOrder, ReadonlyMap<string, number>> = { agents: new Map(), channels: new Map() };
   let disposed = false;
 
@@ -287,11 +255,8 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
     order[kind] = new Map(ids.map((id, index) => [id, index] as const));
   }
 
-  async function settled(scope: WriteScope, reader: string): Promise<void> {
-    const count = writes[scope];
-    if ((readsAfter.get(reader) ?? 0) >= count) return;
-    await client.barrier();
-    readsAfter.set(reader, Math.max(readsAfter.get(reader) ?? 0, count));
+  function settled(scope: SyncWriteScope | readonly SyncWriteScope[], reader: string): Promise<boolean> {
+    return writes.settle(scope, reader, () => client.barrier());
   }
 
   function watch<Entity>(
@@ -457,7 +422,7 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
   async function conversationPage(agentId: string): Promise<ConversationPage | null> {
     const scope = scoped;
     if (disposed || scope?.agentId !== agentId || !ready(scope)) return null;
-    await settled("messages", "conversation");
+    if (!(await settled("messages", "conversation"))) return null;
     const log = scope.messages?.handle;
     const meta = snapshot(scope.meta);
     if (scoped !== scope || !log || !meta || !ready(scope)) return null;
@@ -474,7 +439,7 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
   async function channelPage(channelId: string): Promise<ChannelPage | null> {
     const scope = channelScope;
     if (disposed || scope?.channelId !== channelId || !ready(scope)) return null;
-    await settled("messages", "channel");
+    if (!(await settled(["channels", "messages"], "channel"))) return null;
     const meta = snapshot(scope.meta);
     if (channelScope !== scope || !meta || !ready(scope)) return null;
     const log = scope.messages.handle;
@@ -498,8 +463,7 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
     focus,
     focusChannel,
     wrote(method, path) {
-      const scope = writeScope(method, path);
-      if (scope) writes[scope] += 1;
+      writes.noteWrite(method, path);
     },
     noteOrder,
     hostEvent(event) {
@@ -554,7 +518,7 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
         return null;
       }
       if (workflows.handle.status() !== "synced") return null;
-      await settled("workflows", "workflows");
+      if (!(await settled("workflows", "workflows"))) return null;
       const values = synced(workflows);
       return values ? [...values] : null;
     },
@@ -565,7 +529,7 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
         return null;
       }
       if (crmCustomers.handle.status() !== "synced") return null;
-      await settled("crm", "crm");
+      if (!(await settled("crm", "crm"))) return null;
       const values = synced(crmCustomers);
       return values ? [...values] : null;
     },
