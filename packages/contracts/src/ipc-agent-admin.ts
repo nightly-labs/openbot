@@ -10,10 +10,12 @@ import {
   type AgentDefaults,
   type AgentModelChoice,
   type AgentUsageLimitReturn,
+  type AgentWorkerModel,
   isAgentAccess,
   isAgentBackupModels,
   isAgentDefaults,
   isAgentUsageLimitReturn,
+  isAgentWorkerModel,
   isAutomationRunsPerHour,
   isPlanStartAfterMs,
 } from "./ipc-agents";
@@ -243,6 +245,45 @@ export function parseUpdateAgentPlanCardInput(value: unknown): UpdateAgentPlanCa
   if (!isDynamicRecord(value) || !isIdentifier(value.agentId) || !isBoolean(value.quickAcknowledgement))
     throw new Error("Invalid plan card setting.");
   return { agentId: value.agentId, quickAcknowledgement: value.quickAcknowledgement };
+}
+
+export interface AgentBackgroundWorkerSettings {
+  preferBackgroundTasks: boolean;
+  workerModel: AgentWorkerModel | null;
+}
+
+export interface UpdateAgentBackgroundWorkerInput {
+  agentId: string;
+  preferBackgroundTasks?: boolean;
+  workerModel?: AgentWorkerModel | null;
+}
+
+function decodeWorkerModel(value: unknown): AgentWorkerModel | null {
+  if (value === null) return null;
+  if (!isAgentWorkerModel(value)) throw new Error("Invalid background worker model.");
+  return copyBackupModelChoice(value);
+}
+
+export function decodeAgentBackgroundWorkerSettings(value: unknown): AgentBackgroundWorkerSettings {
+  if (!isDynamicRecord(value) || !isBoolean(value.preferBackgroundTasks))
+    throw new Error("Invalid background worker settings.");
+  return {
+    preferBackgroundTasks: value.preferBackgroundTasks,
+    workerModel: decodeWorkerModel(value.workerModel),
+  };
+}
+
+export function parseUpdateAgentBackgroundWorkerInput(value: unknown): UpdateAgentBackgroundWorkerInput {
+  if (!isDynamicRecord(value) || !isIdentifier(value.agentId)) throw new Error("Invalid background worker settings.");
+  if (value.preferBackgroundTasks === undefined && value.workerModel === undefined)
+    throw new Error("Invalid background worker settings.");
+  if (value.preferBackgroundTasks !== undefined && !isBoolean(value.preferBackgroundTasks))
+    throw new Error("Invalid background worker settings.");
+  return {
+    agentId: value.agentId,
+    ...(value.preferBackgroundTasks === undefined ? {} : { preferBackgroundTasks: value.preferBackgroundTasks }),
+    ...(value.workerModel === undefined ? {} : { workerModel: decodeWorkerModel(value.workerModel) }),
+  };
 }
 
 export interface AgentBuiltinMemorySettings {

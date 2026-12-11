@@ -4,9 +4,11 @@ import {
   AGENT_TASK_OUTCOMES,
   AGENT_WELCOME_ITEM_TYPE,
   type AgentTaskOutcome,
+  type AgentWorkerModel,
   type AttachmentSummary,
   CHANNEL_RESUME_ITEM_TYPE,
   type ConversationMessage,
+  isAgentWorkerModel,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { ORDER_KEY_DESC } from "../database/conversation-queries";
@@ -48,6 +50,7 @@ export interface AgentThreadRecord {
   branch: AgentThreadBranch | null;
   routineId: string | null;
   workflowId: string | null;
+  modelChoice: AgentWorkerModel | null;
 }
 
 interface AgentThreadBranch {
@@ -73,6 +76,7 @@ export interface AgentThreadInput {
   titleSource: Exclude<AgentThreadTitleSource, "user">;
   routineId?: string;
   workflowId?: string;
+  modelChoice?: AgentWorkerModel | null;
 }
 
 const SELECT_THREAD = "SELECT *, COALESCE(legacy_task_id, thread_id) AS task_id FROM projection_agent_threads";
@@ -402,8 +406,8 @@ export class AgentThreadStore {
         db.prepare(
           `INSERT INTO projection_agent_threads
              (thread_id, agent_id, legacy_task_id, origin, title, title_source, outcome, error, created_at,
-              updated_at, archived_at, last_event_sequence, routine_id, workflow_id)
-           VALUES (?, ?, NULL, ?, ?, ?, NULL, NULL, ?, ?, NULL, ?, ?, ?)`,
+              updated_at, archived_at, last_event_sequence, routine_id, workflow_id, model_json)
+           VALUES (?, ?, NULL, ?, ?, ?, NULL, NULL, ?, ?, NULL, ?, ?, ?, ?)`,
         ).run(
           threadId,
           input.agentId,
@@ -415,6 +419,7 @@ export class AgentThreadStore {
           sequence,
           input.routineId ?? null,
           input.workflowId ?? null,
+          input.modelChoice ? JSON.stringify(input.modelChoice) : null,
         );
         return null;
       },
@@ -476,6 +481,12 @@ export class AgentThreadStore {
     this.#database.connection
       .prepare(`UPDATE projection_agent_threads SET error = ? WHERE ${BY_TASK_ID}`)
       .run(error, taskId, taskId);
+  }
+
+  setModelChoice(taskId: string, modelChoice: AgentWorkerModel | null): void {
+    this.#database.connection
+      .prepare(`UPDATE projection_agent_threads SET model_json = ? WHERE ${BY_TASK_ID}`)
+      .run(modelChoice ? JSON.stringify(modelChoice) : null, taskId, taskId);
   }
 
   touch(taskId: string): void {
@@ -617,5 +628,23 @@ function decodeThread(row: DynamicRecord): AgentThreadRecord {
         : null,
     routineId: optionalStringColumn(row, "routine_id"),
     workflowId: optionalStringColumn(row, "workflow_id"),
+    modelChoice: decodeThreadModelChoice(optionalStringColumn(row, "model_json")),
+  };
+}
+
+function decodeThreadModelChoice(raw: string | null): AgentWorkerModel | null {
+  if (raw === null) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error("Invalid thread model JSON.");
+  }
+  if (!isAgentWorkerModel(parsed)) throw new Error("Invalid thread model choice.");
+  return {
+    provider: parsed.provider,
+    model: parsed.model,
+    ...(parsed.providerAccountId === undefined ? {} : { providerAccountId: parsed.providerAccountId }),
+    ...(parsed.reasoningEffort === undefined ? {} : { reasoningEffort: parsed.reasoningEffort }),
   };
 }

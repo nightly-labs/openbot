@@ -33,6 +33,7 @@ import {
   isAgentModelChoice,
   isAgentProvider,
   isAgentTaskLimit,
+  isAgentWorkerModel,
   isArchivedAgentTasksCursor,
   isAvatarColor,
   isAvatarHue,
@@ -823,6 +824,25 @@ export function parseUpdateAgent(value: unknown): UpdateAgentInput {
     if (value.quickAcknowledgement !== null && !isBoolean(value.quickAcknowledgement))
       throw new Error("Invalid quick acknowledgement value.");
     result.quickAcknowledgement = value.quickAcknowledgement;
+  }
+  if (value.preferBackgroundTasks !== undefined) {
+    if (value.preferBackgroundTasks !== null && !isBoolean(value.preferBackgroundTasks))
+      throw new Error("Invalid background task preference.");
+    result.preferBackgroundTasks = value.preferBackgroundTasks;
+  }
+  if (value.workerModel !== undefined) {
+    if (value.workerModel !== null && !isAgentWorkerModel(value.workerModel))
+      throw new Error("Invalid background worker model.");
+    result.workerModel = value.workerModel && {
+      provider: value.workerModel.provider,
+      model: value.workerModel.model,
+      ...(value.workerModel.providerAccountId === undefined
+        ? {}
+        : { providerAccountId: value.workerModel.providerAccountId }),
+      ...(value.workerModel.reasoningEffort === undefined
+        ? {}
+        : { reasoningEffort: value.workerModel.reasoningEffort }),
+    };
   }
   if (value.fastMode !== undefined) {
     if (!isBoolean(value.fastMode)) throw new Error("Invalid fast mode value.");

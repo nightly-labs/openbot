@@ -6,6 +6,7 @@ import {
   agentSpeed,
   type BrowserComputerSharing,
   decodeAgentAdminSettings,
+  decodeAgentBackgroundWorkerSettings,
   decodeAgentBackupModelSettings,
   decodeAgentBrowserProfile,
   decodeAgentBuiltinMemorySettings,
@@ -32,6 +33,7 @@ import {
   parseSetAgentDefaultChoiceInput,
   parseSetBrowserProfileProxyInput,
   parseUpdateAgentAdminSettingsInput,
+  parseUpdateAgentBackgroundWorkerInput,
   parseUpdateAgentBackupModelsInput,
   parseUpdateAgentBrowserProfileInput,
   parseUpdateAgentBuiltinMemoryInput,
@@ -45,6 +47,10 @@ import {
   type UpdateAgentFastModeInput,
 } from "@openbot/contracts/ipc";
 import { AGENT_ADMIN_CAPABILITY, AGENT_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/agent-admin-v1";
+import {
+  AGENT_BACKGROUND_WORKER_CAPABILITY,
+  AGENT_BACKGROUND_WORKER_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-background-worker-v1";
 import {
   AGENT_BACKUP_MODELS_CAPABILITY,
   AGENT_BACKUP_MODELS_ROUTES,
@@ -233,6 +239,15 @@ export function agentAdminIpcHandlers({
       updateAgentPlanCard: scopedHandler(parseUpdateAgentPlanCardInput, {
         local: (input) => runCauseEffect(hostSettings.updatePlanCard(input)),
         remote: (input, serverId) => remotePlanCard(serverId, AGENT_PLAN_CARD_ROUTES.update, input),
+      }),
+      getAgentBackgroundWorker: scopedHandler((value) => requireString(value, "agentId"), {
+        local: (agentId) => hostSettings.readBackgroundWorker(agentId),
+        remote: (agentId, serverId) =>
+          remoteBackgroundWorker(serverId, AGENT_BACKGROUND_WORKER_ROUTES.settings, { agentId }),
+      }),
+      updateAgentBackgroundWorker: scopedHandler(parseUpdateAgentBackgroundWorkerInput, {
+        local: (input) => runCauseEffect(hostSettings.updateBackgroundWorker(input)),
+        remote: (input, serverId) => remoteBackgroundWorker(serverId, AGENT_BACKGROUND_WORKER_ROUTES.update, input),
       }),
       getAgentBuiltinMemory: scopedHandler((value) => requireString(value, "agentId"), {
         local: (agentId) => hostSettings.readBuiltinMemory(agentId),
@@ -470,6 +485,14 @@ export function agentAdminIpcHandlers({
     if (!remoteServers.supportsCapability(serverId, AGENT_PLAN_CARD_CAPABILITY))
       throw new Error(sourceText("error.team.agentSettingsUnsupported"));
     return runCauseEffect(remoteServers.request(serverId, path, decodeAgentPlanCardSettings, { method: "POST", body }));
+  }
+
+  function remoteBackgroundWorker(serverId: string, path: string, body: unknown) {
+    if (!remoteServers.supportsCapability(serverId, AGENT_BACKGROUND_WORKER_CAPABILITY))
+      throw new Error(sourceText("error.team.agentSettingsUnsupported"));
+    return runCauseEffect(
+      remoteServers.request(serverId, path, decodeAgentBackgroundWorkerSettings, { method: "POST", body }),
+    );
   }
 
   function remoteBuiltinMemory(serverId: string, path: string, body: unknown) {

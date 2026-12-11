@@ -1,5 +1,6 @@
 import {
   AGENT_MEMORY_APP_NAMES,
+  type AgentBackgroundWorkerSettings,
   type AgentBackupModelSettings,
   type AgentBuiltinMemorySettings,
   type AgentFastModel,
@@ -22,9 +23,11 @@ import {
   agentMemoryChoice,
   agentNewChatAllowed,
   agentOpenBotMemoryActive,
+  agentPreferBackgroundTasksEnabled,
   agentQuickAcknowledgementEnabled,
   agentSpeed,
   isAgentMemoryApp,
+  type UpdateAgentBackgroundWorkerInput,
   type UpdateAgentBackupModelsInput,
   type UpdateAgentBuiltinMemoryInput,
   type UpdateAgentFastModeInput,
@@ -69,6 +72,10 @@ export interface AgentHostSettingsService {
   updateNewChat(input: UpdateAgentNewChatInput): Effect.Effect<AgentNewChatSettings, AgentHostSettingsFailure>;
   readPlanCard(agentId: string): AgentPlanCardSettings;
   updatePlanCard(input: UpdateAgentPlanCardInput): Effect.Effect<AgentPlanCardSettings, AgentHostSettingsFailure>;
+  readBackgroundWorker(agentId: string): AgentBackgroundWorkerSettings;
+  updateBackgroundWorker(
+    input: UpdateAgentBackgroundWorkerInput,
+  ): Effect.Effect<AgentBackgroundWorkerSettings, AgentHostSettingsFailure>;
   readBuiltinMemory(agentId: string): AgentBuiltinMemorySettings;
   updateBuiltinMemory(
     input: UpdateAgentBuiltinMemoryInput,
@@ -170,6 +177,28 @@ export function createAgentHostSettings({
     });
     const agent = yield* agents.updateAgent({ agentId, quickAcknowledgement }).pipe(toAgentHostSettingsFailure);
     return planCard(agent);
+  });
+  const backgroundWorker = (agent: AgentSummary): AgentBackgroundWorkerSettings => ({
+    preferBackgroundTasks: agentPreferBackgroundTasksEnabled(agent),
+    workerModel: agent.workerModel ?? null,
+  });
+  const updateBackgroundWorker = Effect.fn("AgentHostSettings.updateBackgroundWorker")(function* ({
+    agentId,
+    preferBackgroundTasks,
+    workerModel,
+  }: UpdateAgentBackgroundWorkerInput) {
+    yield* Effect.try({
+      try: () => requireAgent(agentId),
+      catch: (cause) => new AgentHostSettingsFailure({ cause }),
+    });
+    const agent = yield* agents
+      .updateAgent({
+        agentId,
+        ...(preferBackgroundTasks === undefined ? {} : { preferBackgroundTasks }),
+        ...(workerModel === undefined ? {} : { workerModel }),
+      })
+      .pipe(toAgentHostSettingsFailure);
+    return backgroundWorker(agent);
   });
   const builtinMemory = (agent: AgentSummary): AgentBuiltinMemorySettings => ({
     memory: agentOpenBotMemoryActive(agent),
@@ -300,6 +329,8 @@ export function createAgentHostSettings({
     updateNewChat: (input) => updateNewChat(input).pipe(Effect.uninterruptible),
     readPlanCard: (agentId) => planCard(requireAgent(agentId)),
     updatePlanCard: (input) => updatePlanCard(input).pipe(Effect.uninterruptible),
+    readBackgroundWorker: (agentId) => backgroundWorker(requireAgent(agentId)),
+    updateBackgroundWorker: (input) => updateBackgroundWorker(input).pipe(Effect.uninterruptible),
     readBuiltinMemory: (agentId) => builtinMemory(requireAgent(agentId)),
     updateBuiltinMemory: (input) => updateBuiltinMemory(input).pipe(Effect.uninterruptible),
     readMemorySource: (agentId) => memorySource(requireAgent(agentId)),
