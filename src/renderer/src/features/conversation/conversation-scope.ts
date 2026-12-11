@@ -115,6 +115,21 @@ function builtInBrowserPage(url: string): boolean {
   return (page?.protocol === "http:" || page?.protocol === "https:") && relayableSignInLink(url) === null;
 }
 
+function isSentCopy(message: AgentMessage, send: PendingSend): boolean {
+  const names = (message.attachments ?? []).map((attachment) => attachment.name);
+  return (
+    message.body.trim() === send.text.trim() &&
+    (message.replyToMessageId ?? null) === send.draft.replyToMessageId &&
+    names.length === send.draft.attachments.length &&
+    send.draft.attachments.every((attachment, index) => attachment.name === names[index])
+  );
+}
+
+function onlySentCopy(rows: readonly AgentMessage[], send: PendingSend): AgentMessage | undefined {
+  const copies = rows.filter((message) => isSentCopy(message, send));
+  return copies.length === 1 ? copies[0] : undefined;
+}
+
 function newAnswerAtEnd(
   rows: readonly AgentMessage[],
   drawnBefore: ReadonlyMap<VirtualItem["key"], number>,
@@ -836,15 +851,21 @@ export function createConversationViewScope(props: ConversationProps) {
   const viewIsMounted = createScopeGuard();
   let attachmentPicker: HTMLInputElement | undefined;
   const ownMessagesBefore = new Map<string, ReadonlySet<string>>();
-  const channelSentIds = createMemo((): ReadonlyMap<string, string> => {
+  const ownMessage = (message: AgentMessage) =>
+    channel
+      ? channel.ownMessage(message)
+      : message.author === "you" && (!message.senderMember || props.isOwnSender(message.senderMember.id));
+  const awaitsArrival = (send: PendingSend) =>
+    !send.messageId &&
+    (channel ? send.state === "sending" || send.unconfirmed : send.state === "sending" && !send.queued);
+  const arrivedSentIds = createMemo((): ReadonlyMap<string, string> => {
     const found = new Map<string, string>();
-    if (!channel) return found;
     const sends = currentPendingSends();
-    const waiting = sends.filter((send) => (send.state === "sending" || send.unconfirmed) && !send.messageId);
+    const waiting = sends.filter(awaitsArrival);
     for (const id of ownMessagesBefore.keys())
       if (!waiting.some((send) => send.clientMessageId === id)) ownMessagesBefore.delete(id);
     if (waiting.length === 0) return found;
-    const own = props.messages.filter((message) => channel.ownMessage(message));
+    const own = props.messages.filter(ownMessage);
     const taken = new Set(sends.flatMap((send) => (send.messageId ? [send.messageId] : [])));
     for (const send of waiting) {
       const before = ownMessagesBefore.get(send.clientMessageId);
@@ -853,16 +874,17 @@ export function createConversationViewScope(props: ConversationProps) {
         continue;
       }
       const after = own.filter((message) => !before.has(message.id) && !taken.has(message.id));
-      const match =
-        after.find((message) => message.body.trim() === send.text.trim()) ??
-        (waiting.length === 1 && !send.unconfirmed ? after[0] : undefined);
+      const match = channel
+        ? (after.find((message) => message.body.trim() === send.text.trim()) ??
+          (waiting.length === 1 && !send.unconfirmed ? after[0] : undefined))
+        : onlySentCopy(after, send);
       if (!match) continue;
       found.set(send.clientMessageId, match.id);
       taken.add(match.id);
     }
     return found;
   });
-  const sentMessageId = (send: PendingSend) => send.messageId ?? channelSentIds().get(send.clientMessageId) ?? null;
+  const sentMessageId = (send: PendingSend) => send.messageId ?? arrivedSentIds().get(send.clientMessageId) ?? null;
   const drawnHostIds = createMemo(() =>
     currentPendingSends().some((send) => sentMessageId(send))
       ? new Set([
@@ -927,7 +949,7 @@ export function createConversationViewScope(props: ConversationProps) {
     () => ({
       target: currentTarget(),
       confirmed: currentPendingSends().flatMap((send) => {
-        const messageId = send.unconfirmed ? channelSentIds().get(send.clientMessageId) : undefined;
+        const messageId = send.unconfirmed ? arrivedSentIds().get(send.clientMessageId) : undefined;
         return messageId ? [{ clientMessageId: send.clientMessageId, messageId }] : [];
       }),
     }),
