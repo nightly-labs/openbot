@@ -297,6 +297,12 @@
       "detailSha256": "8697d90f79d5d0c84198497d55424078f81339fe9881d4124d6fba61cbe6df74"
     },
     {
+      "slug": "postgale",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "0b746709dd707a7361efed013522c7cbd0ed5c3970038aeb18bb953dbc72ca5d"
+    },
+    {
       "slug": "postiz",
       "version": "1.0.0",
       "featured": false,

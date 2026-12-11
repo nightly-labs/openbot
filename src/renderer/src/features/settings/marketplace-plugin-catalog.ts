@@ -2216,6 +2216,65 @@ const OMNISEND: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/omnisend",
 };
 
+const POSTGALE: MarketplacePluginDetail = {
+  id: "plugin-postgale",
+  slug: "postgale",
+  name: "Postgale",
+  tagline: "Social media publishing",
+  description:
+    "Postgale lets agents draft, schedule, and publish posts to Instagram, Facebook Pages, Threads, TikTok, LinkedIn, Bluesky, Mastodon, Telegram, Discord and WhatsApp Business accounts that the user connects in Postgale. Each user signs in to their own Postgale account through the browser, or pastes an API key from the Postgale dashboard. Postgale is paid after a 3-day free trial. The user can turn on human approval, so that posts wait for a person to approve them in the Postgale dashboard before they go live.",
+  category: "automation",
+  creatorName: "Postgale",
+  iconUrl: "https://postgale.com/favicon.ico",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-accounts", text: "Which social accounts are connected to Postgale?" },
+    { id: "prompt-schedule", text: "Schedule this photo to my Instagram and Threads accounts for tomorrow at 9:00." },
+    { id: "prompt-pending", text: "Which posts are waiting for approval?" },
+  ],
+  apps: [
+    {
+      id: "app-postgale-mcp",
+      name: "Postgale",
+      description:
+        "Accounts, posts, media and approvals, over Postgale's MCP server with browser sign-in or an API key.",
+      iconUrl: "https://postgale.com/favicon.ico",
+      server: {
+        name: "postgale",
+        transport: "http",
+        url: "https://postgale.com/mcp",
+        auth: [
+          { id: "postgale-oauth", kind: "link", label: "Sign in" },
+          {
+            id: "postgale-key",
+            kind: "key",
+            label: "API key",
+            fields: [
+              {
+                id: "api-key",
+                label: "API key",
+                header: "Authorization",
+                prefix: "Bearer ",
+                hint: "Postgale Dashboard › API keys",
+              },
+            ],
+            docsUrl: "https://postgale.com/docs/mcp",
+            docsLabel: "How to get a key",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://postgale.com",
+  privacyPolicyUrl: "https://postgale.com/privacy",
+  termsUrl: "https://postgale.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/postgale",
+};
+
 const POSTIZ: MarketplacePluginDetail = {
   id: "plugin-postiz",
   slug: "postiz",
@@ -11279,6 +11338,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   BRAVE_SEARCH,
   RESEND,
   OMNISEND,
+  POSTGALE,
   POSTIZ,
   TRYPOST,
   BULKPUBLISH,

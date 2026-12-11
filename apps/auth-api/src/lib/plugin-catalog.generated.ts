@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "7ad56fa63c9850bac7797e6d5093d0538a3a06f6d1e77794214680af7934ff65",
+  catalogSha256: "4f7ee640df63ab0728f6827ea9f17d2589985db370864a9b41bd381a48ee531b",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -313,6 +313,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.1.0",
       featured: false,
       detailSha256: "8697d90f79d5d0c84198497d55424078f81339fe9881d4124d6fba61cbe6df74",
+    },
+    {
+      slug: "postgale",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "0b746709dd707a7361efed013522c7cbd0ed5c3970038aeb18bb953dbc72ca5d",
     },
     {
       slug: "postiz",
@@ -3573,6 +3579,59 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.omnisend.com",
     privacyPolicyUrl: "https://www.omnisend.com/privacy/",
     termsUrl: "https://www.omnisend.com/terms/",
+    skills: [],
+  },
+  postgale: {
+    slug: "postgale",
+    name: "Postgale",
+    tagline: "Social media publishing",
+    description:
+      "Postgale lets agents draft, schedule, and publish posts to Instagram, Facebook Pages, Threads, TikTok, LinkedIn, Bluesky, Mastodon, Telegram, Discord and WhatsApp Business accounts that the user connects in Postgale. Each user signs in to their own Postgale account through the browser, or pastes an API key from the Postgale dashboard. Postgale is paid after a 3-day free trial. The user can turn on human approval, so that posts wait for a person to approve them in the Postgale dashboard before they go live.",
+    category: "automation",
+    creatorName: "Postgale",
+    iconUrl: "https://postgale.com/favicon.ico",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-accounts", text: "Which social accounts are connected to Postgale?" },
+      { id: "prompt-schedule", text: "Schedule this photo to my Instagram and Threads accounts for tomorrow at 9:00." },
+      { id: "prompt-pending", text: "Which posts are waiting for approval?" },
+    ],
+    apps: [
+      {
+        id: "app-postgale-mcp",
+        name: "Postgale",
+        description:
+          "Accounts, posts, media and approvals, over Postgale's MCP server with browser sign-in or an API key.",
+        iconUrl: "https://postgale.com/favicon.ico",
+        server: {
+          name: "postgale",
+          transport: "http",
+          url: "https://postgale.com/mcp",
+          auth: [
+            { id: "postgale-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "postgale-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "Postgale Dashboard › API keys",
+                },
+              ],
+              docsUrl: "https://postgale.com/docs/mcp",
+              docsLabel: "How to get a key",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://postgale.com",
+    privacyPolicyUrl: "https://postgale.com/privacy",
+    termsUrl: "https://postgale.com/terms",
     skills: [],
   },
   postiz: {
