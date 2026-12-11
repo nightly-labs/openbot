@@ -54,7 +54,7 @@ import { visibleConversationReads } from "./route-agents";
 import { visiblePeerChannels, visiblePeerChannelsByIds } from "./route-channels";
 import { crmCustomerPage, crmCustomersByIds } from "./route-crm";
 import { peerSidebarPins } from "./route-sidebar-pins";
-import type { SyncEntries, SyncHostCollection } from "./sync-hub";
+import type { SyncEntries, SyncHostCollection, SyncHubViewer } from "./sync-hub";
 import { visibleWorkflowSummaries, visibleWorkflowSummariesByIds, type WorkflowViewer } from "./workflow-visibility";
 
 export interface TeamSyncViewer {
@@ -77,14 +77,22 @@ export interface TeamSyncSources {
   response(viewer: TeamSyncViewer, method: string, path: string, value: object): unknown;
 }
 
-export function teamSyncViewerKey(viewer: TeamSyncViewer): string {
+export function teamSyncSharedKey(viewer: TeamSyncViewer): string {
   return [
-    viewer.member.id,
     viewer.member.role ?? "",
     String(viewer.protocol),
     [...viewer.capabilities].sort().join(","),
     [...viewer.hiddenAgentIds].sort().join(","),
   ].join("\n");
+}
+
+export function teamSyncViewerKey(viewer: TeamSyncViewer): string {
+  return `${viewer.member.id}\n${teamSyncSharedKey(viewer)}`;
+}
+
+export function teamSyncViewer(viewer: TeamSyncViewer): SyncHubViewer<TeamSyncViewer> {
+  const sharedKey = teamSyncSharedKey(viewer);
+  return { key: `${viewer.member.id}\n${sharedKey}`, sharedKey, value: viewer };
 }
 
 function encodedList(body: unknown, field: string | null): unknown[] {
@@ -187,6 +195,7 @@ export function teamSyncCollections(sources: TeamSyncSources): SyncHostCollectio
     },
     {
       name: AGENTS_SYNC_COLLECTION.name,
+      shared: true,
       read(viewer) {
         const rows = () =>
           listRows(
@@ -260,6 +269,7 @@ export function teamSyncCollections(sources: TeamSyncSources): SyncHostCollectio
     {
       name: ROUTINES_SYNC_COLLECTION.name,
       scoped: true,
+      shared: true,
       read(viewer, agentId) {
         if (!visibleAgent(sources, viewer, agentId)) return null;
         const routines = sources.agents().listRoutines(agentId).filter(isReleasedRoutine);
@@ -268,6 +278,7 @@ export function teamSyncCollections(sources: TeamSyncSources): SyncHostCollectio
     },
     {
       name: WORKFLOWS_SYNC_COLLECTION.name,
+      shared: true,
       async read(viewer) {
         const workflows = sources.workflows();
         if (!workflows || !viewer.capabilities.has(WORKFLOWS_CAPABILITY)) return null;
@@ -287,6 +298,7 @@ export function teamSyncCollections(sources: TeamSyncSources): SyncHostCollectio
     },
     {
       name: CRM_CUSTOMERS_SYNC_COLLECTION.name,
+      shared: true,
       async read(viewer) {
         const crm = crmViewer(sources, viewer);
         return crm && crmRows(viewer, await allCrmCustomers(crm));
@@ -299,6 +311,7 @@ export function teamSyncCollections(sources: TeamSyncSources): SyncHostCollectio
     {
       name: QUEUE_SYNC_COLLECTION.name,
       scoped: true,
+      shared: true,
       read(viewer, agentId) {
         if (!visibleAgent(sources, viewer, agentId)) return null;
         const snapshot = queueResponse(viewer.protocol, viewer.capabilities, sources.agents().listQueue(agentId));

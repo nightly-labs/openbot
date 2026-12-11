@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { GoogleAppsStopEvent } from "@openbot/contracts/google-apps-stop-events";
-import { type GoogleApp, googleAppsCharged } from "@openbot/contracts/google-apps-usage";
+import type { GoogleApp } from "@openbot/contracts/google-apps-usage";
 import {
   GOOGLE_MCP_DAILY_UNITS_HEADER,
   GOOGLE_MCP_FREE_DAILY_UNITS,
@@ -163,9 +163,9 @@ export class GoogleMcpUsage {
   }
 
   #take(account: string, units: number): boolean {
-    const day = this.today();
+    this.today();
     const used = this.#used.get(account) ?? 0;
-    if (googleAppsCharged(day.slice(0, 7)) && used + units > this.#dailyUnits) return false;
+    if (used + units > this.#dailyUnits) return false;
     this.#used.set(account, used + units);
     return true;
   }

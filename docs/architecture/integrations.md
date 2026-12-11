@@ -495,11 +495,13 @@ next token request. `bun run test:mcp-google-broker` checks this with a real Sig
 Gmail, Calendar and Drive are the Google servers that Google bills. For them, a host that has
 [`google-apps-allowance.ts`](../../src/main/google-apps-allowance.ts) uses a monthly meter in place of
 the daily one: `GoogleMcpUsage.useAppsMeter`. The counts use the same rule (a Gmail search counts 10).
-Each server gets `GOOGLE_APPS_FREE_CALLS` (500) calls each UTC month, then 1 credit for each
+Each server gets `GOOGLE_APPS_FREE_CALLS` (5,000) calls each UTC month, then 1 credit for each
 `GOOGLE_APPS_CALLS_PER_CREDIT` (50) calls (`packages/contracts/src/google-apps-usage.ts`). The host
 keeps the count of each app, the paid credits and the monthly credit limit
-(`GOOGLE_APPS_DEFAULT_LIMIT`, 500 credits at the start) in
-`openbot-google-apps-usage-v1.json`. When a call does not fit, the host buys a block of credits at
+(`GOOGLE_APPS_DEFAULT_LIMIT`, 5,000 credits at the start) in
+`openbot-google-apps-usage-v1.json`. The file also keeps `defaultLimit`. A file without it was
+written when the default was 500 credits (`GOOGLE_APPS_PREVIOUS_DEFAULT_LIMIT`); when its limit is
+500, the host reads it as 5,000. When a call does not fit, the host buys a block of credits at
 `/v1/google-apps/credits` of the account service, as the host, with the month, a random request ID
 and the block size (`credits`, 1 to `GOOGLE_APPS_BULK_CREDITS`; 1 when it is missing). The account service charges the server credits with a hold and a charge of model `google-apps`
 and job ID `google-apps:<serverId>:<month>:<requestId>`, and answers with the credits paid this
@@ -522,18 +524,17 @@ tool error and does not go to Google. An owner or admin reads the counts and set
 `google-apps-usage-v1` (`/v1/admin/host/google-apps-usage`). With each Google token request for
 Gmail, Calendar or Drive, the host also sends `apps`: the month, its call count and its last receipt.
 Signal verifies the receipt with the account service JWKS, the ticket host ID and the month; a
-receipt that is not valid counts as 0 paid credits. When the count is more than 500 + 50 × paid
+receipt that is not valid counts as 0 paid credits. When the count is more than 5,000 + 50 × paid
 credits, Signal answers 429 `monthly_limit`, and the host shows
 `error.backend.googleAppsMonthlyLimit`. This stops a changed usage file or transfer file, but not a
 changed host that sends a false count. A Signal that does not know `apps` refuses it as
 `invalid_request`; the host then sends the request again without `usage` and `apps`. A host without this meter keeps the daily limit for these servers. Docs, Sheets and Slides
 keep the daily limit. `bun run test:team-api-routes` and `bun run test:mcp-google-usage-limit` check
-it. Charges start in the month `GOOGLE_APPS_CHARGED_FROM` (`2027-04`), when Google starts to bill
-the Scaled Tier. Before that month (`googleAppsCharged`), the host counts each call but never stops
-it or buys credits, Signal never answers `monthly_limit`, and the desktop, web and mobile clients hide
-Server Settings > Google apps. The daily units of each account also stop no call before that month: the
-host keeps counting and reporting them, but neither the host nor Signal (`daily_limit`) refuses a call
-or a token while the Pacific day is before `GOOGLE_APPS_CHARGED_FROM`.
+it. The host charges and stops calls now. Google starts to bill the Scaled Tier in the month
+`GOOGLE_APPS_TIER_CHANGE_MONTH` (`2027-04`), so the free calls and the prices can change then.
+Before that month (`googleAppsTierChanged`), Server Settings > Google apps shows a notice about it on
+desktop, web and mobile, and Signal answers neither `monthly_limit` nor `daily_limit`: hosts on
+v0.88.0 do not buy credits before that month, so Signal must not stop them.
 
 When the meter refuses an agent's call with `limit` or `credits`, the host also posts one system
 message in the agent's main chat for each turn (`OpenBotToolRouter.postGoogleAppsStop`). Its
