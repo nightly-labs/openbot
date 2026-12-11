@@ -54,7 +54,9 @@ function tool(toolCallId: string, status: "in_progress" | "completed", rawOutput
   ];
 }
 
-function childStatus(session: Session, childSessionId: string, status: "created" | "completed"): void {
+type ChildFields = { type: "status"; status: "created" | "completed" } | { type: "update"; update: SessionUpdate };
+
+function childUpdate(session: Session, childSessionId: string, fields: ChildFields): void {
   if (!session.followsChildren) return;
   const params = {
     rootSessionId: session.id,
@@ -62,10 +64,17 @@ function childStatus(session: Session, childSessionId: string, status: "created"
     parentSessionId: session.id,
     depth: 1,
     title: "Index the repository",
-    type: "status",
-    status,
+    ...fields,
   };
   process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", method: CHILD_METHOD, params })}${NL}`);
+}
+
+function childStatus(session: Session, childSessionId: string, status: "created" | "completed"): void {
+  childUpdate(session, childSessionId, { type: "status", status });
+}
+
+function childAnswer(session: Session, childSessionId: string, answer: string): void {
+  childUpdate(session, childSessionId, { type: "update", update: text("child_answer", answer) });
 }
 
 function send(peer: AcpPeer, session: Session, updates: SessionUpdate[]): void {
@@ -240,6 +249,7 @@ serveFakeAcpAgent({
         text(`${turn}_b`, "I started it."),
       ]);
       setTimeout(() => {
+        childAnswer(session, childId, "Indexed every file.");
         childStatus(session, childId, "completed");
         logEntry({ event: "child-ended", session: session.id, sent: session.followsChildren });
         session.pending = 1;

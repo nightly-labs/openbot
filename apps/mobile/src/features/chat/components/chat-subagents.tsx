@@ -136,7 +136,8 @@ export function SubagentRow({
   const { t } = text;
   const state = t(SUBAGENT_STATE_LABELS[subagent.status]);
   const shown = subagentShownStep(subagent);
-  const line = subagent.status === "failed" ? (subagent.error ?? state) : (shown?.text ?? state);
+  const error = subagent.error ? text.sourceText(subagent.error) : null;
+  const line = subagent.status === "failed" ? (error ?? state) : (shown?.text ?? state);
   return (
     <Pressable
       accessibilityRole={onOpen ? "button" : undefined}

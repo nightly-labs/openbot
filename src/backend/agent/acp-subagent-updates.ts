@@ -1,5 +1,6 @@
 import type { ConversationSubagentStepKind } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import { sourceText } from "@openbot/i18n/source";
 import { isRecord } from "../protocol";
 import {
   dropSubagent,
@@ -199,6 +200,7 @@ export function foldOpenCodeChildUpdate(
     if (nested) return null;
     const status = params.status;
     if (status === "created" || status === "running") {
+      state.answered.delete(id);
       if (subagent) {
         if (subagent.status === "running") return null;
         subagent.status = "running";
@@ -223,10 +225,13 @@ export function foldOpenCodeChildUpdate(
     }
     if (!subagent) return null;
     state.streams.delete(id);
+    const answered = state.answered.delete(id);
     const error = isRecord(params.error) && isString(params.error.message) ? params.error.message : null;
     const ended =
       status === "completed"
-        ? endSubagent(subagent, "completed", now)
+        ? answered
+          ? endSubagent(subagent, "completed", now)
+          : endSubagent(subagent, "failed", now, sourceText("error.provider.opencodeSubagentNoAnswer"))
         : status === "failed"
           ? endSubagent(subagent, "failed", now, error)
           : status === "interrupted"
@@ -236,6 +241,8 @@ export function foldOpenCodeChildUpdate(
   }
   if (params.type !== "update" || !subagent || subagent.status !== "running" || !isRecord(params.update)) return null;
   const update = params.update;
+  if (!nested && update.sessionUpdate === "tool_call") state.answered.delete(id);
+  if (!nested && update.sessionUpdate === "agent_message_chunk" && hasChunkText(update)) state.answered.add(id);
   if (update.sessionUpdate === "tool_call" || update.sessionUpdate === "tool_call_update") {
     if (!isString(update.toolCallId)) return null;
     const previous = subagent.steps.find((step) => step.id === update.toolCallId);
@@ -272,6 +279,10 @@ export function foldOpenCodeChildUpdate(
   const started = !subagent.steps.some((step) => step.id === stepId);
   const pushed = pushSubagentStep(subagent, { id: stepId, kind, text: previous + chunk });
   return pushed && started ? subagentChange(state, state.turnOf.get(id)) : null;
+}
+
+function hasChunkText(update: DynamicRecord): boolean {
+  return isRecord(update.content) && isString(update.content.text) && update.content.text.trim().length > 0;
 }
 
 function takeLaunch(launches: OpenCodeLaunches, title: string): OpenCodeLaunch | undefined {

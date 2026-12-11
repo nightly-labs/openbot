@@ -83,10 +83,11 @@ export interface SubagentState {
   turnOf: Map<string, string>;
   aliases: Map<string, string>;
   streams: Map<string, Map<string, string>>;
+  answered: Set<string>;
 }
 
 export function newSubagentState(): SubagentState {
-  return { turns: new Map(), turnOf: new Map(), aliases: new Map(), streams: new Map() };
+  return { turns: new Map(), turnOf: new Map(), aliases: new Map(), streams: new Map(), answered: new Set() };
 }
 
 const CLAUDE_SUBAGENT_TOOLS = new Set(["Agent", "Task"]);
@@ -105,6 +106,7 @@ export function subagentChange(state: SubagentState, turnId: string | undefined)
     for (const subagent of turn.subagents) {
       state.turnOf.delete(subagent.id);
       state.streams.delete(subagent.id);
+      state.answered.delete(subagent.id);
     }
     for (const [alias, id] of state.aliases) if (!state.turnOf.has(id)) state.aliases.delete(alias);
   }
@@ -136,6 +138,7 @@ export function dropSubagent(state: SubagentState, id: string): SubagentChange |
   turn.subagents = turn.subagents.filter((subagent) => subagent.id !== id);
   state.turnOf.delete(id);
   state.streams.delete(id);
+  state.answered.delete(id);
   return subagentChange(state, turnId);
 }
 
