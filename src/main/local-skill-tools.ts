@@ -6,6 +6,13 @@ import { Effect } from "effect";
 import type { LocalSkillTools } from "../backend/agent/skill-tools";
 import { ToolOperationFailed, toToolOperationFailed } from "../backend/agent/tool-operation";
 import type { SkillMarketplaceService } from "./skill-marketplace-service";
+import { isReplaceModifiedRefusal } from "./skill-marketplace-service";
+
+/** The SkillMarketplaceService members the local skill tools read. Structural, so tests can supply a narrow source. */
+export type SkillToolSource = Pick<
+  SkillMarketplaceService,
+  "requireLocalLibrary" | "installedRevision" | "installLocal" | "listInstalled" | "setEnabled" | "uninstall"
+>;
 
 export const keepSkillIdsReadable = (installed: readonly InstalledSkill[]) =>
   Effect.sync(() =>
@@ -16,7 +23,7 @@ export const keepSkillIdsReadable = (installed: readonly InstalledSkill[]) =>
     ),
   );
 
-export function localSkillTools(skills: SkillMarketplaceService): LocalSkillTools {
+export function localSkillTools(skills: SkillToolSource): LocalSkillTools {
   const library = skills.requireLocalLibrary();
   return {
     list: () => library.listWithUnreadable().pipe(toToolOperationFailed),
@@ -47,7 +54,15 @@ export function localSkillTools(skills: SkillMarketplaceService): LocalSkillTool
     install: (input) =>
       skills.installLocal(input).pipe(
         Effect.tap((skill) => keepSkillIdsReadable([skill])),
-        toToolOperationFailed,
+        Effect.mapError(({ cause }) =>
+          isReplaceModifiedRefusal(cause)
+            ? new ToolOperationFailed({
+                cause: new Error(
+                  "This skill has local changes, so the installed copy was not replaced. Only the user can confirm the replacement: tell the user to confirm it on the agent Skills page of the app. Do not change the installed files yourself.",
+                ),
+              })
+            : new ToolOperationFailed({ cause }),
+        ),
       ),
     listInstalled: (agentId) =>
       skills.listInstalled(agentId).pipe(Effect.tap(keepSkillIdsReadable), toToolOperationFailed),
