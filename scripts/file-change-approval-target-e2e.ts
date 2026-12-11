@@ -155,18 +155,18 @@ async function main(): Promise<void> {
     PROJECT,
   );
   expect(
-    "files that only share the root folder show no folder",
+    "files that only share the root folder show the root folder",
     surfaceFileChangeApproval(registry, client, {
       changes: [{ path: join(sep, "srv", "a.ts") }, { path: join(sep, "opt", "b.ts") }],
     }),
-    null,
+    sep,
   );
   expect(
-    "files that only share the home folder show no folder",
+    "files that only share the home folder show the home folder",
     surfaceFileChangeApproval(registry, client, {
       changes: [{ path: join(homedir(), "one", "a.ts") }, { path: join(homedir(), "two", "b.ts") }],
     }),
-    null,
+    homedir(),
   );
   expect(
     "a relative path shows no folder",
@@ -178,7 +178,7 @@ async function main(): Promise<void> {
     surfaceFileChangeApproval(registry, client, {
       changes: [{ path: one }, { path: [PROJECT, "src", "..", "..", "..", "..", "etc", "x"].join(sep) }],
     }),
-    null,
+    sep,
   );
   expect(
     "a path that is too long to send shows no folder",
@@ -220,6 +220,20 @@ async function main(): Promise<void> {
   expect("a completed item forgets its paths", registry.pendingApproval("done"), null);
 
   registry.noteProviderNotification(client, started("item-turn", [{ path: one }]));
+  registry.noteProviderNotification(client, {
+    method: "turn/completed",
+    params: { threadId: THREAD, turn: { id: "turn-other" } },
+  });
+  registry.surfaceApproval(
+    client,
+    {
+      id: "other-turn",
+      method: "item/fileChange/requestApproval",
+      params: { threadId: THREAD, turnId: TURN, itemId: "item-turn", startedAtMs: 0 },
+    },
+    "file-change",
+  );
+  expect("the end of another turn keeps the paths", registry.pendingApproval("other-turn"), one);
   registry.noteProviderNotification(client, {
     method: "turn/completed",
     params: { threadId: THREAD, turn: { id: TURN } },

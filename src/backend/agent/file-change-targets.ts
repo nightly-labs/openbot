@@ -1,39 +1,50 @@
-import { homedir } from "node:os";
-import { dirname, isAbsolute, normalize, relative, sep } from "node:path";
+import { dirname, isAbsolute, normalize, sep } from "node:path";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { isString } from "@openbot/contracts/runtime-values";
 import { type AppServerNotification, getArray, getRecord, getString, isRecord } from "../protocol";
 
+interface StartedFileChange {
+  readonly turnId: string | null;
+  readonly paths: readonly string[];
+}
+
 export class FileChangeTargets {
-  readonly #pathsByThread = new Map<string, Map<string, readonly string[]>>();
+  readonly #changesByThread = new Map<string, Map<string, StartedFileChange>>();
 
   note(notification: AppServerNotification): void {
     const threadId = getString(notification.params, "threadId");
     if (!threadId) return;
     if (notification.method === "turn/completed") {
-      this.#pathsByThread.delete(threadId);
+      this.#forgetTurn(threadId, getString(getRecord(notification.params, "turn"), "id"));
       return;
     }
     const item = getRecord(notification.params, "item");
     const itemId = getString(item, "id");
     if (!item || !itemId) return;
-    if (notification.method === "item/completed") this.#forget(threadId, itemId);
+    if (notification.method === "item/completed") this.#forget(threadId, (changes) => changes.delete(itemId));
     else if (notification.method === "item/started" && item.type === "fileChange") {
-      const items = this.#pathsByThread.get(threadId) ?? new Map<string, readonly string[]>();
-      items.set(itemId, startedChangePaths(item));
-      this.#pathsByThread.set(threadId, items);
+      const changes = this.#changesByThread.get(threadId) ?? new Map<string, StartedFileChange>();
+      changes.set(itemId, { turnId: getString(notification.params, "turnId"), paths: startedChangePaths(item) });
+      this.#changesByThread.set(threadId, changes);
     }
   }
 
   target(threadId: string, itemId: string | null): string | null {
-    const paths = itemId ? this.#pathsByThread.get(threadId)?.get(itemId) : undefined;
-    return paths ? fileChangeTarget(paths) : null;
+    const change = itemId ? this.#changesByThread.get(threadId)?.get(itemId) : undefined;
+    return change ? fileChangeTarget(change.paths) : null;
   }
 
-  #forget(threadId: string, itemId: string): void {
-    const items = this.#pathsByThread.get(threadId);
-    if (!items?.delete(itemId) || items.size > 0) return;
-    this.#pathsByThread.delete(threadId);
+  #forgetTurn(threadId: string, turnId: string | null): void {
+    this.#forget(threadId, (changes) => {
+      for (const [itemId, change] of changes) if (turnId === null || change.turnId === turnId) changes.delete(itemId);
+    });
+  }
+
+  #forget(threadId: string, remove: (changes: Map<string, StartedFileChange>) => void): void {
+    const changes = this.#changesByThread.get(threadId);
+    if (!changes) return;
+    remove(changes);
+    if (changes.size === 0) this.#changesByThread.delete(threadId);
   }
 }
 
@@ -62,17 +73,8 @@ export function fileChangeTarget(paths: readonly string[]): string | null {
   let folder = dirname(first);
   while (!unique.every((path) => path.startsWith(`${folder}${sep}`))) {
     const parent = dirname(folder);
-    if (parent === folder) return null;
+    if (parent === folder) return unique.every((path) => path.startsWith(folder)) ? folder : null;
     folder = parent;
   }
-  return isWideFolder(folder) ? null : folder;
-}
-
-function isWideFolder(folder: string): boolean {
-  const fromFolderToHome = relative(folder, homedir());
-  return (
-    dirname(folder) === folder ||
-    fromFolderToHome === "" ||
-    (!fromFolderToHome.startsWith("..") && !isAbsolute(fromFolderToHome))
-  );
+  return folder;
 }
