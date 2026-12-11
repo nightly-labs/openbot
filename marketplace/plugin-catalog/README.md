@@ -28,6 +28,16 @@ clients do not show that entry. A new `stdio` app shows only on hosts that annou
 Rules for a new entry:
 
 - One app per plugin. Skills stay `[]` until pinned skill versions exist.
+- Translate the text that a user reads. The tagline, the description, the app
+  description and each example request need a key in
+  `packages/i18n/src/messages/en/marketplace.ts` with the same English text, and its
+  translations: `marketplace.plugin.<slug>.tagline`, `.description`, `.app` and
+  `.prompt.<id>`, where `<slug>` and `<id>` (without `prompt-`) are in camel case
+  (`brave-search` is `braveSearch`). `bun run i18n:check` fails without them. A text
+  with `{` stays in English. A new key label, hint or docs label of a sign-in also
+  needs an entry in `AUTH_TEXT` in
+  `src/renderer/src/features/settings/marketplace-plugin-text.ts`. A text that the
+  Worker changes before the next app release shows in English until that release.
 - No secret values anywhere in this directory. Auth declares where a
   credential goes (`header` for http, `env` for stdio); the user types the
   value in the connect dialog.
