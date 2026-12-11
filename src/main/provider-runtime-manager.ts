@@ -53,6 +53,7 @@ import {
   configuredCliPath,
   isVersion,
   olderVersion,
+  reportsWindowsModuleBlock,
   resolveOpencodeCli,
   resolvePiCli,
 } from "../backend/cli";
@@ -1766,16 +1767,14 @@ function unsupportedProcessorFailure(
 
 function windowsBlockedFailure(runtime: ManagedRuntimeId, failure: ProviderRuntimeFailure): ProviderRuntimeFailure {
   const { cause } = failure;
-  if (
-    process.platform !== "win32" ||
-    isManagedToolRuntime(runtime) ||
-    !(cause instanceof Error) ||
-    errorCode(cause) !== "UNKNOWN" ||
-    !("syscall" in cause) ||
-    typeof cause.syscall !== "string" ||
-    !cause.syscall.startsWith("spawn")
-  )
-    return failure;
+  if (isManagedToolRuntime(runtime) || !(cause instanceof Error)) return failure;
+  const spawnBlocked =
+    process.platform === "win32" &&
+    errorCode(cause) === "UNKNOWN" &&
+    "syscall" in cause &&
+    typeof cause.syscall === "string" &&
+    cause.syscall.startsWith("spawn");
+  if (!spawnBlocked && !reportsWindowsModuleBlock(cause)) return failure;
   return new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.windowsBlocked"), { cause }) });
 }
 
