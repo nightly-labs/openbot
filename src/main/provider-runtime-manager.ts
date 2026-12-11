@@ -25,6 +25,7 @@ import {
   type AgentProviderId,
   type AgentProviderRef,
   agentProviderDescriptor,
+  agentProviderName,
   type CustomProviderHarness,
   type InstallerProviderId,
   isKeyOnlyProvider,
@@ -755,6 +756,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
         return this.getStatus();
       }
 
+      const keepsInstalledCopy = yield* this.#hasWorkingCopyEffect(runtime);
       const controller = new AbortController();
       this.#controllers.set(runtime, controller);
       this.#transfers.set(runtime, spec);
@@ -771,7 +773,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
           Effect.catch((error) => {
             this.#controllers.delete(runtime);
             this.#tasks.delete(runtime);
-            return this.#handleDownloadFailure(spec, error.cause);
+            return this.#handleDownloadFailure(spec, error.cause, keepsInstalledCopy);
           }),
           Effect.ensuring(
             Effect.sync(() => {
@@ -1438,7 +1440,18 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
         return yield* new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.diskSpace")) });
     });
   }
-  #handleDownloadFailure(spec: RuntimeSpec, error: unknown): Effect.Effect<void, ProviderRuntimeFailure> {
+  #hasWorkingCopyEffect(runtime: ManagedRuntimeId): Effect.Effect<boolean> {
+    const { version } = this.#statuses[runtime];
+    const executable = this.executablePath(runtime);
+    if (version === null || executable === null || this.#isBlocked(runtime, version)) return Effect.succeed(false);
+    return pathExists(executable);
+  }
+
+  #handleDownloadFailure(
+    spec: RuntimeSpec,
+    error: unknown,
+    keepsInstalledCopy: boolean,
+  ): Effect.Effect<void, ProviderRuntimeFailure> {
     const runtime = spec.runtime;
     return Effect.sync(() => {
       if (this.#cancelled.has(runtime)) return;
@@ -1453,9 +1466,10 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
         });
       const message = isAbortError(error)
         ? sourceText("status.provider.downloadStopped")
-        : error instanceof Error && matchingSourceKeys(error.message).length > 0
-          ? redactText(error.message)
-          : unexplainedFailureText(this.#stages.get(runtime) ?? "prepare");
+        : ((keepsInstalledCopy ? windowsBlockedUpdateText(runtime, error) : null) ??
+          (error instanceof Error && matchingSourceKeys(error.message).length > 0
+            ? redactText(error.message)
+            : unexplainedFailureText(this.#stages.get(runtime) ?? "prepare")));
       this.#setStatus(runtime, {
         phase: "download-error",
         progress: null,
@@ -1777,6 +1791,16 @@ function windowsBlockedFailure(runtime: ManagedRuntimeId, failure: ProviderRunti
   )
     return failure;
   return new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.windowsBlocked"), { cause }) });
+}
+
+function windowsBlockedUpdateText(runtime: ManagedRuntimeId, error: unknown): string | null {
+  if (
+    isManagedToolRuntime(runtime) ||
+    !(error instanceof Error) ||
+    error.message !== sourceText("error.provider.windowsBlocked")
+  )
+    return null;
+  return sourceText("error.provider.windowsBlockedUpdate", { provider: agentProviderName(runtime) });
 }
 
 function diskFullFailure(failure: ProviderRuntimeFailure): ProviderRuntimeFailure {
