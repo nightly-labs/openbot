@@ -55,12 +55,15 @@ function replyReferences(
   return found;
 }
 
+const SEQUENCE_CURSOR = /^\d{1,15}$/u;
+
 export function channelPageFromSync(
   rows: readonly ChannelMessage[],
   meta: ChannelPageMeta,
   window: { readonly olderCursor: string | null },
 ): ChannelPage | null {
   const start = meta.olderCursor;
+  if (window.olderCursor !== null && !SEQUENCE_CURSOR.test(window.olderCursor)) return null;
   const logStart = window.olderCursor === null ? null : Number(window.olderCursor);
   if (start === null ? logStart !== null : logStart !== null && logStart > start) return null;
   if (rows.some((item) => item.sequence > meta.throughSequence)) return null;
