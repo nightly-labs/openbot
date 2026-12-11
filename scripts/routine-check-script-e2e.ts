@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { chmod, mkdir, mkdtemp, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { AgentAccess, Routine, RoutineRun } from "@openbot/contracts/ipc";
@@ -13,6 +14,7 @@ import { AgentStore } from "../src/backend/agent-store";
 import { AgentWaitStore } from "../src/backend/agent-waits/agent-wait-store";
 import { AgentWaits } from "../src/backend/agent-waits/agent-waits";
 import { runCauseEffect } from "../src/backend/effect-boundary";
+import { checkGmailInbox, GMAIL_INBOX_CHECK } from "../src/backend/gmail-inbox";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { canConfineProcesses } from "../src/backend/process-confinement";
@@ -28,6 +30,7 @@ interface Fixture {
   root: string;
   store: AgentStore;
   scheduler: RoutineScheduler;
+  mailbox: MailboxStore;
   runs: AgentRoutineStore;
   agentId: string;
   workspacePath: string;
@@ -55,7 +58,7 @@ interface CaseResult {
 const ownedRoots: string[] = [];
 const cases: CaseResult[] = [];
 
-async function openFixture(access: AgentAccess = "full"): Promise<Fixture> {
+async function openFixture(access: AgentAccess = "full", apiUrl?: string): Promise<Fixture> {
   const root = await mkdtemp(join(tmpdir(), "openbot-routine-check-script-"));
   ownedRoots.push(root);
   const database = new OpenBotDatabase(join(root, "state"));
@@ -120,6 +123,10 @@ async function openFixture(access: AgentAccess = "full"): Promise<Fixture> {
       waitThread: () => null,
       queueHold: () => null,
       routineDeleted: () => Effect.void,
+      gmailInbox: (run) => {
+        if (!apiUrl) return Effect.fail(new Error("Missing test server."));
+        return checkGmailInbox(root, run.routineId, [{ name: "test", token: "fixture" }], { apiUrl });
+      },
       checkScriptSkips: (run, checkScript) => {
         const owner = store.list().find((candidate) => candidate.id === run.agentId);
         if (!owner) return Effect.succeed(false);
@@ -141,6 +148,7 @@ async function openFixture(access: AgentAccess = "full"): Promise<Fixture> {
     root,
     store,
     scheduler,
+    mailbox,
     runs: new AgentRoutineStore(database),
     agentId: agent.id,
     workspacePath: agent.workspacePath,
@@ -581,7 +589,74 @@ async function runCase(name: string, work: () => Promise<CaseDetails>): Promise<
   process.stdout.write(`${row.passed ? "PASS" : "FAIL"} ${name}${row.error ? `: ${row.error}` : ""}\n`);
 }
 
+async function gmailArrivals(): Promise<CaseDetails> {
+  let latest = "100";
+  let unavailable = false;
+  const starts: string[] = [];
+  const server = createServer((request, response) => {
+    const url = new URL(request.url ?? "/", "http://localhost");
+    response.setHeader("Content-Type", "application/json");
+    if (url.pathname === "/profile")
+      return response.end(JSON.stringify({ emailAddress: "test@example.org", historyId: latest }));
+    if (url.pathname === "/messages/b") return response.end(JSON.stringify({ id: "b", labelIds: ["INBOX"] }));
+    if (url.pathname !== "/history") return response.writeHead(400).end();
+    const start = url.searchParams.get("startHistoryId") ?? "";
+    starts.push(start);
+    if (unavailable) return response.writeHead(503).end();
+    const messages =
+      start === "100"
+        ? [
+            { id: "archived", labelIds: ["IMPORTANT"] },
+            { id: "draft", labelIds: ["DRAFT", "INBOX"] },
+          ]
+        : [{ id: "a", labelIds: ["INBOX"] }, { id: "a", labelIds: ["INBOX"] }, { id: "b" }];
+    response.end(
+      JSON.stringify({
+        historyId: latest,
+        nextPageToken: start === "100" ? "more" : undefined,
+        history: [{ id: start === "100" ? "120" : latest, messagesAdded: messages.map((message) => ({ message })) }],
+      }),
+    );
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const fixture = await openFixture("full", `http://127.0.0.1:${address.port}`);
+  try {
+    const routine = everyFiveMinutes(fixture, GMAIL_INBOX_CHECK);
+    assertSkipped(await scheduledRun(fixture, routine));
+    assertSkipped(await scheduledRun(fixture, routine));
+    latest = "150";
+    assertSkipped(await scheduledRun(fixture, routine));
+    unavailable = true;
+    const failure = await scheduledRun(fixture, routine);
+    assert.equal(failure.status, "failed");
+    assert.equal(failure.deliveryId, null);
+    unavailable = false;
+    const run = await scheduledRun(fixture, routine);
+    assertWoke(run);
+    assert.ok(run.deliveryId);
+    assert.deepEqual(starts, ["100", "120", "120"]);
+    assert.equal(
+      fixture.mailbox.getDelivery(run.deliveryId)?.delivery.text,
+      `${routine.instruction}\n\nNew Gmail inbox message IDs: a, b`,
+    );
+    assert.equal(fixture.scriptRuns, 0);
+    const replay = await Effect.runPromise(
+      checkGmailInbox(fixture.root, routine.id, [{ name: "test", token: "fixture" }], {
+        apiUrl: `http://127.0.0.1:${address.port}`,
+      }),
+    );
+    assert.equal(replay, null);
+    return details(fixture, run);
+  } finally {
+    server.close();
+    fixture.close();
+  }
+}
+
 const CASES: [string, () => Promise<CaseDetails>][] = [
+  ["Gmail polls skip empty inboxes, retry errors and deliver a batch once", gmailArrivals],
   ["a script that finds nothing new skips the model", skipWhenNothingIsNew],
   ["other output wakes the agent", wakeOnOtherOutput],
   ["a failed script wakes the agent", wakeOnFailure],

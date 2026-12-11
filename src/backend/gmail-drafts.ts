@@ -120,7 +120,7 @@ function sendFailed(reason: string) {
   return new GmailDraftFailed({ message: sourceText("error.backend.gmailSendFailed", { reason }) });
 }
 
-function gmailRequest(api: GmailApi, token: string, path: string, json?: unknown) {
+export function gmailRequest(api: GmailApi, token: string, path: string, json?: unknown) {
   const run = api.fetch ?? fetch;
   return Effect.acquireUseRelease(
     Effect.sync(() => new AbortController()),

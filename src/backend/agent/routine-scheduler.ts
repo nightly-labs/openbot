@@ -35,6 +35,7 @@ import { AgentRoutineStore } from "../agent-routine-store";
 import type { AgentStore } from "../agent-store";
 import type { AgentWaits } from "../agent-waits/agent-waits";
 import { causeHelpers } from "../effect-boundary";
+import { GMAIL_INBOX_CHECK, type GmailBatch } from "../gmail-inbox";
 import type { MailboxStore } from "../mailbox-store";
 import type { DynamicToolCallParams } from "../protocol";
 import { recordRestartActivity } from "../restart-activity";
@@ -108,6 +109,7 @@ export interface RoutineHooks {
   waitThread(agentId: string, taskId: string): { taskId: string; threadId: string } | null;
   queueHold(agentId: string, taskId: string | null): string | null;
   routineDeleted(agentId: string, routineId: string): Effect.Effect<void>;
+  gmailInbox?(run: RoutineRun): Effect.Effect<GmailBatch | null, Error>;
   checkScriptSkips(run: RoutineRun, checkScript: string): Effect.Effect<boolean>;
   forkRun(run: Effect.Effect<void>): void;
 }
@@ -1151,8 +1153,29 @@ export class RoutineScheduler implements RoutineDueSource {
       return cancelled;
     });
     if (skipped) return skipped;
+    let gmail: GmailBatch | null = null;
     if (record?.checkScript && run.kind === "scheduled") {
-      const skips = yield* this.#hooks.checkScriptSkips(run, record.checkScript).pipe(Effect.interruptible);
+      const inbox = record.checkScript === GMAIL_INBOX_CHECK;
+      let checkError: Error | null = null;
+      let skips: boolean;
+      if (inbox) {
+        const check = this.#hooks.gmailInbox?.(run) ?? Effect.fail(new Error("Gmail is unavailable."));
+        const result = yield* check.pipe(
+          Effect.interruptible,
+          Effect.catch((error) => Effect.succeed(error)),
+        );
+        if (result instanceof Error) checkError = result;
+        else gmail = result;
+        skips = gmail === null;
+        if (gmail) {
+          const instruction = `${run.instruction}\n\nNew Gmail inbox message IDs: ${gmail.ids.join(", ")}`;
+          if (instruction.length > INPUT_LIMITS.messageText)
+            checkError = new Error("Shorten the Gmail routine instruction.");
+          else run = { ...run, instruction };
+        }
+      } else {
+        skips = yield* this.#hooks.checkScriptSkips(run, record.checkScript).pipe(Effect.interruptible);
+      }
       const settled = yield* routineStep(() => {
         const active = this.#routines.activeRuns(run.agentId, run.routineId).some((entry) => entry.id === run.id);
         if (!active)
@@ -1162,8 +1185,12 @@ export class RoutineScheduler implements RoutineDueSource {
               status: "cancelled" as const,
             }
           );
-        if (!this.#agentStaysAfterCheckScript(run.agentId))
+        if (
+          !this.#agentStaysAfterCheckScript(run.agentId) ||
+          (inbox && this.#routines.getRecord(run.agentId, run.routineId)?.checkScript !== GMAIL_INBOX_CHECK)
+        )
           return this.#routines.updateRunStatus(run.id, "cancelled", null);
+        if (checkError) return this.#routines.updateRunStatus(run.id, "failed", checkError.message);
         return skips ? this.#routines.updateRunStatus(run.id, "succeeded", null) : null;
       });
       if (settled) {
@@ -1222,6 +1249,10 @@ export class RoutineScheduler implements RoutineDueSource {
         yield* routineStep(() => this.#hooks.emitQueue(agent.id));
         return queued ?? { ...run, status: "cancelled" as const };
       }
+      if (gmail)
+        yield* gmail.acknowledge.pipe(
+          Effect.catch((error) => Effect.sync(() => this.#hooks.emitError("gmail_checkpoint_failed", error, agent.id))),
+        );
       const inRequestChats = yield* routineStep(() =>
         this.#waits.wakeForRun(run, deliveryId, waitId, thread?.taskId ?? null),
       );
