@@ -14,9 +14,10 @@ import { installFakeAgent, readJsonl, runTurn, startThread, stopClients, xorCiph
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/acp-flavor-e2e");
 
-const COMMANDS = ["omp", "other-agent"] as const;
+const COMMANDS = ["omp", "other-agent", "droid"] as const;
 type Command = (typeof COMMANDS)[number];
-const CUSTOM_AGENT_ONLY: Readonly<Record<Command, boolean>> = { omp: false, "other-agent": true };
+const CUSTOM_AGENT_ONLY: Readonly<Record<Command, boolean>> = { omp: false, "other-agent": true, droid: true };
+const DROID_ONLY: Readonly<Record<Command, boolean>> = { omp: false, "other-agent": false, droid: true };
 const LOAD_ERRORS = [
   ["unsupported", true],
   ["unsupported-other", false],
@@ -31,6 +32,9 @@ const LOAD_ERRORS = [
   ["invalid-id-other", false],
   ["unknown-id", CUSTOM_AGENT_ONLY],
   ["unknown-id-other", false],
+  ["droid-unknown", DROID_ONLY],
+  ["droid-unknown-internal", false],
+  ["droid-other-params", false],
 ] as const;
 type LoadError = (typeof LOAD_ERRORS)[number][0];
 
