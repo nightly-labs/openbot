@@ -894,80 +894,37 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "send_feedback",
     description:
-      "Send a bug report or a feature idea for OpenBot itself as a public GitHub issue. OpenBot adds the version, system, model and errors. The user reads the text and approves it before it is sent.",
+      "Preview an OpenBot bug or idea in English for public GitHub submission. OpenBot adds diagnostics. The user approves. For bugs you find, set found_by=agent and verification. Omit unknowns.",
     shape: {
-      kind: z
-        .enum(["bug", "idea"])
-        .describe(
-          "bug: something in OpenBot does not work. idea: a feature request or another change that the user wants.",
-        ),
+      kind: z.enum(["bug", "idea"]),
       title: z
         .string()
         .min(1)
         .max(200)
-        .describe(
-          "Short English summary. Name the affected operation, symptom and exact error code if known. No prefix, addresses or private values.",
-        ),
-      text: z
-        .string()
-        .min(1)
-        .max(1000)
-        .describe(
-          "In one to three plain sentences, always in English. For a bug: what went wrong and what the user expected, with the exact error text. For an idea: what the user wants OpenBot to do.",
-        ),
+        .describe("Short summary. For bugs name the operation, symptom and error code. No prefix or private data."),
+      text: z.string().min(1).max(1000).describe("Expected and actual behavior with exact error, or desired feature."),
       details: z
         .string()
         .min(1)
         .max(1000)
-        .describe(
-          "In English. For a bug: what the user did before it, as short numbered steps. For an idea: the problem that it solves. Leave it out when you do not know.",
-        )
+        .describe("Numbered steps taken and last working version if known, or problem the idea solves.")
         .optional(),
-      type: z.enum(FEATURE_REQUEST_TYPES).describe("Ideas only. Your choice from the chat.").optional(),
-      area: z.enum(BUG_REPORT_AREAS).describe("Bugs only, when the chat makes it clear.").optional(),
-      severity: z.enum(BUG_REPORT_SEVERITIES).describe("Bugs only, when the chat makes it clear.").optional(),
-      occurrences: z
-        .number()
-        .int()
-        .positive()
-        .describe(
-          "Bugs only. Use the exact number of times the problem occurred if known. For 'happened twice' set 2 and omit frequency. Include the total attempts in text only if known.",
-        )
-        .optional(),
-      frequency: z
-        .enum(BUG_REPORT_FREQUENCIES)
-        .describe(
-          "Bugs only. When the count is unknown, use the user's explicit description. Never infer Every time from a count of failures.",
-        )
-        .optional(),
-      regression: z
-        .enum(BUG_REPORT_REGRESSIONS)
-        .describe("Bugs only. Did it work before? Include the last known working version in details when known.")
-        .optional(),
+      type: z.enum(FEATURE_REQUEST_TYPES).describe("Ideas only.").optional(),
+      area: z.enum(BUG_REPORT_AREAS).optional(),
+      severity: z.enum(BUG_REPORT_SEVERITIES).optional(),
+      occurrences: z.number().int().positive().describe("Exact count. Twice means 2, omit frequency.").optional(),
+      frequency: z.enum(BUG_REPORT_FREQUENCIES).describe("Only if explicit. Never infer from count.").optional(),
+      regression: z.enum(BUG_REPORT_REGRESSIONS).describe("Did it work before?").optional(),
       verification: z
         .enum(["observed", "reproduced", "at_risk", "external", "uncertain"])
         .describe(
-          "For agent discoveries. Use observed for a direct state mismatch, reproduced after an independent safe check, at_risk for a crash or possible lost work. External or uncertain cases need more evidence.",
+          "observed for a direct mismatch, reproduced after a safe check, at_risk for a crash or possible lost work.",
         )
         .optional(),
-      operation: z
-        .string()
-        .max(80)
-        .describe("Bugs only. The exact OpenBot tool name that failed, without arguments, if known.")
-        .optional(),
-      found_by: z
-        .enum(FEEDBACK_FINDERS)
-        .describe(
-          "user if the user raised the problem. Always set agent if you discovered it. Only offer a verified OpenBot problem or serious risk of lost work. Never retry an unsafe action.",
-        )
-        .optional(),
-      surface: z.enum(FEEDBACK_SURFACES).describe("Where the user saw it, when the chat makes it clear.").optional(),
-      same_as: z
-        .number()
-        .int()
-        .positive()
-        .describe("A similar issue that is the same problem. The report becomes a comment on it.")
-        .optional(),
+      operation: z.string().max(80).describe("Exact failed OpenBot tool name without arguments.").optional(),
+      found_by: z.enum(FEEDBACK_FINDERS).optional(),
+      surface: z.enum(FEEDBACK_SURFACES).optional(),
+      same_as: z.number().int().positive().describe("Comment on this matching open issue.").optional(),
     },
   },
   {
