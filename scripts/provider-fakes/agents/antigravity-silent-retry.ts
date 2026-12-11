@@ -44,6 +44,16 @@ const SCENARIOS: Readonly<Record<string, (peer: AcpPeer, sessionId: string) => v
     peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "tool-1", status: "completed" });
     say(peer, sessionId, "The files are fine.", "step-3");
   },
+  split: (peer, sessionId) => {
+    say(peer, sessionId, "PARTIAL cut line. ", "step-1");
+    say(peer, sessionId, "\n\n", "step-3");
+    say(peer, sessionId, "FULL split reply.", "step-3");
+  },
+  resume: (peer, sessionId) => {
+    say(peer, sessionId, "First half of the answer.", "step-1");
+    say(peer, sessionId, "The stream was interrupted. Please continue the task you were working on.", "step-1");
+    say(peer, sessionId, "Second half of the answer.", "step-2");
+  },
   legacy: (peer, sessionId) => {
     say(peer, sessionId, "Old CLI part one. ");
     say(peer, sessionId, "Old CLI part two.");

@@ -4050,6 +4050,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       }
       if (this.#flavor.resumesAnswerAfterThought?.report.test(update.content.text)) {
         turn.receivedOutput = true;
+        turn.attemptText = false;
         this.#completeThought(thread, turn);
         this.#appendThought(thread, turn, update.content.text.trim());
         this.#completeThought(thread, turn);
@@ -4094,8 +4095,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       }
       if (this.#isSilentStepRetry(turn, messageId, text)) {
         this.#closeRetriedAttempt(thread, turn);
-        turn.answerPaused = false;
-        text = text.replace(/^\n+/u, "");
+        text = text.replace(/^[\r\n]+/u, "");
       }
       if (this.#flavor.resendsAnswer && text) {
         turn.messageChunks = turn.text && messageId && messageId === turn.textMessageId ? turn.messageChunks + 1 : 1;
@@ -4334,9 +4334,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       !turn.unprompted &&
       !turn.stopped &&
       turn.attemptText &&
+      turn.textToolCallAt === null &&
+      turn.sdkFailureAt === null &&
       turn.unreadSteers.size === 0 &&
       !answersSteer(turn) &&
-      text.trim() !== "" &&
+      text !== "" &&
       turn.text.trim() !== ""
     );
   }

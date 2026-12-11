@@ -135,6 +135,19 @@ try {
   assert.equal(answer?.text, "FULL retried reply part one. FULL end.");
   assert.equal(retry.streamed[answer.id], "FULL retried reply part one. FULL end.");
 
+  const split = await runCase(client, await startThread(client, { cwd }), "split");
+  assert.ok(!allText(split).includes("PARTIAL"), "a retry that starts with a blank chunk kept the cut-off attempt");
+  assert.ok(
+    split.items.some((item) => isNote(item.text)),
+    "a retry that starts with a blank chunk shows no note",
+  );
+  assert.equal(split.items.find((item) => item.phase === "final_answer")?.text, "FULL split reply.");
+
+  const resume = await runCase(client, await startThread(client, { cwd }), "resume");
+  assert.ok(allText(resume).includes("First half of the answer."), "text before a resumed stream was removed");
+  assert.ok(allText(resume).includes("Second half of the answer."));
+  assert.ok(!resume.items.some((item) => isNote(item.text)), "a resumed stream was shown as a retried attempt");
+
   const tool = await runCase(client, await startThread(client, { cwd }), "tool");
   assert.equal(tool.status, "completed");
   assert.ok(allText(tool).includes("Let me check the files."), "text before a tool call was removed");
