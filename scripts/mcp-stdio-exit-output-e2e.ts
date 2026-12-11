@@ -18,6 +18,15 @@ if (mode === "reason") {
   process.exit(1);
 }
 if (mode === "silent") process.exit(1);
+if (mode === "stall") {
+  process.stderr.write("Resolving dependencies\\n[server] Starting (token " + process.env.WP_TOKEN + ")\\n");
+  await new Promise(() => {});
+}
+if (mode === "stall-download") {
+  process.stderr.write("npm error code ECONNRESET\\n");
+  await new Promise(() => {});
+}
+if (mode === "stall-silent") await new Promise(() => {});
 if (mode === "split") {
   process.stderr.write("site " + process.env.WP_TOKEN + "\\n" + "y".repeat(990));
   process.exit(1);
@@ -74,7 +83,8 @@ const directory = await mkdtemp(join(tmpdir(), "openbot-mcp-exit-"));
 try {
   const server = join(directory, "server.mjs");
   await writeFile(server, SERVER);
-  const test = (mode: string) => runCauseEffect(testMcpServer(stdioConfig(server, mode), 30_000));
+  const test = (mode: string, timeoutMs = 30_000) =>
+    runCauseEffect(testMcpServer(stdioConfig(server, mode), timeoutMs));
 
   const reason = await test("reason");
   assert.equal(reason.toolCount, 0);
@@ -104,6 +114,19 @@ try {
   assert.match(color.error, /It wrote: Error: colored failure$/u);
   assert.ok(!color.error.includes("\u001b"));
 
+  const stall = await test("stall", 3_000);
+  assert.ok(stall.error, "a server that does not answer fails");
+  assert.deepEqual(matchingSourceKeys(stall.error), ["error.backend.mcpServerNoAnswerWithOutput"]);
+  assert.match(stall.error, /did not answer in 3 seconds/u);
+  assert.match(stall.error, /\[server\] Starting/u);
+  assert.ok(!stall.error.includes(SECRET), "a configured value is masked on a timeout");
+
+  const stallSilent = await test("stall-silent", 3_000);
+  assert.equal(stallSilent.error, sourceText("error.backend.mcpServerNoAnswer", { seconds: 3 }));
+
+  const stallDownload = await test("stall-download", 3_000);
+  assert.equal(stallDownload.error, sourceText("error.backend.mcpServerDownloadFailed"));
+
   const startedAt = Date.now();
   const slow = await test("slow");
   const slowMs = Date.now() - startedAt;
@@ -115,6 +138,9 @@ try {
     long: long.error,
     split: split.error,
     color: color.error,
+    stall: stall.error,
+    stallSilent: stallSilent.error,
+    stallDownload: stallDownload.error,
     slow: { ...slow, ms: slowMs },
   };
   const out = resolve(".openbot-build/mcp-stdio-exit-output-e2e.json");
