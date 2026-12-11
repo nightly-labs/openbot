@@ -585,9 +585,13 @@ try {
       server.pushUpdateRaw(
         `{"ret":0,"get_updates_buf":"buf-before-disconnect","msgs":[{"message_id":"7533028726268610999","from_user_id":"${SENDER_ID}","message_type":${WECHAT_MESSAGE_TYPE.USER},"context_token":"ctx-before-disconnect","item_list":[{"type":1,"text_item":{"text":"context before disconnect"}}]}]}`,
       );
+      await until(() => server.seenUpdateBuffers.includes("buf-before-disconnect"), "context message polled");
+      const record = agents.messaging.store.connections().find((entry) => entry.workspaceId === BOT_ID);
+      assert.ok(record);
+      await runCauseEffect(agents.messaging.deliver(record.connectionId, SENDER_ID, "before disconnect"));
       const reply = await until(
         () => server.sentMessages.slice(before).find((message) => message.toUserId === SENDER_ID),
-        "orchestrator reply stores context",
+        "message with the stored context",
       );
       assert.equal(reply.contextToken, "ctx-before-disconnect");
       return { contextStored: true };
