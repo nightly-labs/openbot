@@ -166,6 +166,7 @@ export interface ChatViewProps {
   };
   questionForm?: QuestionPromptController;
   onSelectQuestion?: (messageId: string) => void;
+  selectableQuestionIds?: ReadonlySet<string>;
   needsAction?: boolean;
   channelLeadAgentId?: string | null;
   channelTurnSummaries?: ReadonlyMap<string, TurnStepsSummary>;
@@ -275,6 +276,7 @@ export function ChatView({
   sendToChannel,
   questionForm,
   onSelectQuestion,
+  selectableQuestionIds,
   needsAction = false,
   channelLeadAgentId = null,
   channelTurnSummaries,
@@ -1314,6 +1316,7 @@ export function ChatView({
                 onKeepWorking={target.kind === "agent" && writable ? keepWorking : undefined}
                 questionForm={questionForm?.messageId ? questionForm : undefined}
                 onSelectQuestion={readOnly ? undefined : onSelectQuestion}
+                selectableQuestionIds={selectableQuestionIds}
                 activityAccessory={activityAccessory}
                 approvals={readOnly ? undefined : approvals}
                 browserRequests={chatBrowserRequests}

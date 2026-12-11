@@ -12317,7 +12317,7 @@ All notable changes to OpenBot will be documented here. The project follows
 - A routine run can now read routines with `openbot.list_routines`, so a task such as `routine-healthcheck` can inspect agents' routines. Before, the routine wrapper prompt told the agent not to list routines, and the task could not read them.
 - Usage now shows the cost and the input token counts of a custom agent. Before, a custom agent
   showed no cost, and its input and cache counts were blank when the agent left out a cache count of
-  0. Thanks to @Muzhen2000 for the root cause.
+  0.
 - Change a setting on the Local scripts page of Settings › Agents without a stop of the window.
   Before, a change such as the Local scripts default made the window stop responding, and the app
   used a full CPU core until it was closed (#5614).
@@ -14581,7 +14581,7 @@ All notable changes to OpenBot will be documented here. The project follows
   DeepSeek V4.1 Flash for an agent. The agents run in the Pi CLI that OpenBot downloads, and the key
   stays encrypted on this computer.
 - A pasted image goes into the message box at the cursor, as a reference with a small preview, its
-  name and its size. Thanks to @sebapaszynski.
+  name and its size.
 - When you copy or cut a draft that has attachments and paste it into another agent's message box, the
   files come with the text as new copies. The Copy action on a message also keeps its attachments.
   Other apps get the text with the file names. The clipboard holds no file paths and no file bytes.
