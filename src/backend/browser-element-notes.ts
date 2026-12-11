@@ -193,8 +193,11 @@ export class BrowserElementNotePicker {
   }
 
   #reveal(tab: BrowserHostTab): Effect.Effect<unknown, BrowserOperationError> {
-    const redraw = tab.elementNotes?.picking === false ? this.#showPassivePins(tab) : Effect.void;
-    return redraw.pipe(Effect.andThen(run(tab, PICKER_REVEAL_SCRIPT)));
+    const unlessConcealed = (next: () => Effect.Effect<unknown, BrowserOperationError>) =>
+      Effect.suspend(() => (this.#concealing.has(tab) ? Effect.void : next()));
+    return unlessConcealed(() => (tab.elementNotes?.picking === false ? this.#showPassivePins(tab) : Effect.void)).pipe(
+      Effect.andThen(unlessConcealed(() => run(tab, PICKER_REVEAL_SCRIPT))),
+    );
   }
 
   #inject(tab: BrowserHostTab): Effect.Effect<void, BrowserOperationError> {
