@@ -471,6 +471,17 @@ function requireHermesProvider(_connection: ClientSideConnection, initialization
     : Effect.void;
 }
 
+const MINIMAX_KEY_AUTH_METHOD = "minimax-code-api-key-global";
+function authenticateMinimaxProvider(
+  connection: ClientSideConnection,
+  initialization: InitializeResponse,
+  hasKey: boolean,
+) {
+  return hasKey && initialization.authMethods?.some((method) => method.id === MINIMAX_KEY_AUTH_METHOD)
+    ? providerCall(() => connection.authenticate({ methodId: MINIMAX_KEY_AUTH_METHOD })).pipe(Effect.asVoid)
+    : Effect.void;
+}
+
 function confineHermesTarget(
   target: SpawnTarget,
   confinement: ProcessConfinement,
@@ -1654,6 +1665,8 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           ...context.agentEnvironment?.(),
           ...context.accountEnvironment,
         }),
+        authenticate: (connection, initialization) =>
+          authenticateMinimaxProvider(connection, initialization, context.accountEnvironment !== undefined),
         signInMessage: sourceText("error.provider.minimaxSignIn"),
         ...(context.accountEnvironment
           ? { savedKeyRefusedMessage: () => sourceText("error.provider.accountKeyRefused", { provider: "MiniMax" }) }
