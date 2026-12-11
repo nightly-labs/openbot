@@ -245,6 +245,13 @@ const ServerSettings = createSimpleContext({
       setServers(await serversPort().servers.list());
     }
 
+    async function startNewServer(): Promise<void> {
+      if (serverSettingsTarget()?.kind !== "local") return;
+      setHostStatus(await serversPort().host.startNewIdentity());
+      setServers(await serversPort().servers.list());
+      await refreshServerSettings();
+    }
+
     async function setServerPublished(published: boolean): Promise<void> {
       if (serverSettingsTarget()?.kind !== "local")
         throw new Error(currentText().t("server.settings.publicationLocalOnly"));
@@ -448,6 +455,7 @@ const ServerSettings = createSimpleContext({
       saveServerAppearance,
       recheckScreenRecording,
       rotateHostKey,
+      startNewServer,
       setServerPublished,
       publishLocalServer: () => setLocalServerPublished(true),
       createServerInvite,

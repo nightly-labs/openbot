@@ -490,6 +490,14 @@ export const messages = {
   "server.settings.hostKeyChanged": "上次更改",
   "server.settings.hostKeyChangedDescription": "{date}。之前的金鑰和新金鑰都為這次更改簽了名。",
   "server.settings.hostKeyOwnerOnly": "只有所有者可以更改伺服器金鑰。",
+  "server.settings.newServerTitle": "設為新伺服器",
+  "server.settings.newServerDescription":
+    "如果這台電腦是從另一台電腦複製而來（例如使用遷移助理），並且兩台電腦看不到對方的伺服器，請使用此項。",
+  "server.settings.newServerAction": "設為新伺服器",
+  "server.settings.newServerConfirmTitle": "將這台電腦設為新伺服器？",
+  "server.settings.newServerConfirmDescription":
+    "這台電腦會獲得新的伺服器身份。它的智慧體、聊天和檔案保留在這裡。舊伺服器及其成員、邀請、點數和 webhook 連結保留在另一台電腦上。要共享新伺服器，請重新邀請成員。",
+  "server.settings.newServerDone": "這台電腦現在是新伺服器",
   "server.settings.removeTitle": "移除伺服器",
   "server.settings.removeDescription": "為所有成員從帳號服務中移除該伺服器。當它的電腦已不可用時使用該項。",
   "server.settings.removeConfirmTitle": "移除 {name}？",

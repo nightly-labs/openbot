@@ -2390,6 +2390,35 @@ Limits:
 - Not confirmed: the memory of each child, the agent browser in a child with no window, and which
   process gets an `openbot://` link on macOS.
 
+### Copied server identity
+
+The server ID and key pair of "Local" are in `openbot-team-server-v2.json`. A full copy of the
+computer (Migration Assistant, a disk image) copies them, so two computers run one server. Each
+computer then hides the other from its server list, because the list leaves out the host with this
+computer's own server ID (`reconcileWebRtcHosts`). Server settings > General > "Make this a new
+server" (`HostService.startNewIdentity`, `host:start-new-identity`) fixes this on the computer where
+the owner runs it:
+
+- It stops the host runtime, then `TeamStore.startNewIdentity` writes a new server ID, a new key
+  pair and a new owner member ID. It keeps the name, logo, appearance and the publish preference,
+  and removes the other members, the invitations and the sessions. A failed write restores the old
+  identity.
+- The account service keys memberships by a global ID, so the owner gets a new member ID. The
+  owner's conversation and channel read state moves to it. Pins and notification settings use the
+  owner key and do not change.
+- The computer registers the new host, and starts it again when it was published. The other
+  computer keeps the old host with its members, invitations, credits and webhook routes: the account
+  service refuses a webhook route that another host holds (`webhook_route_conflict`).
+- The computer uploads the stored logo and appearance for the new host. A failed upload leaves a
+  log line and does not stop the change.
+- A start that comes in while the identity changes cannot keep the old identity online: the host
+  runtime stops again after the write. When the write fails, only the same server starts again, and
+  only when it was published.
+- Agents, chats, files and `openbot.db` do not change. The action is only for this computer's own
+  server, because the copied files are on this computer. It changes only the server of the
+  signed-in account: a copied server of another account on the same computer needs the action again
+  after that account signs in.
+
 ## macOS Host Manager
 
 `scripts/macos-tenant-setup.swift` is a separate administrator command for new Standard accounts.

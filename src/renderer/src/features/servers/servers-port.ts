@@ -46,6 +46,7 @@ export interface ServersPort {
     | "onEvent"
     | "recheckScreenRecording"
     | "rotateIdentityKey"
+    | "startNewIdentity"
     | "setRemoteControlPolicy"
     | "start"
     | "stop"
