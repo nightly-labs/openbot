@@ -80,6 +80,7 @@ async function runView(options: {
   });
   let ending = false;
   client.addEventListener("close", (event) => {
+    firstInput.resolve();
     if (!ending) run.closed = { code: event.code, reason: event.reason };
   });
   client.addEventListener("message", (event) => {
@@ -113,7 +114,14 @@ async function runView(options: {
     }),
   );
   if (options.checkRepeats) {
+    const inputDeadline = setTimeout(firstInput.resolve, 5_000);
     await firstInput.promise;
+    clearTimeout(inputDeadline);
+    if (dispatched.length === 0) {
+      client.close();
+      server.close();
+      throw new Error("The first input did not reach the page.");
+    }
     sendFrame(100, 1);
     sendFrame(100, 1);
     sendFrame(200, 1);
@@ -168,9 +176,9 @@ try {
     "A view whose input never reaches the page closes when its frame list is full.",
   );
   assert.equal(
-    report.hungInputWithAcks.framesSent,
+    report.hungInputWithAcks.framesReceived,
     REMEMBERED_FRAME_LIMIT + 1,
-    "The frame list stops at its limit while an input waits for the page.",
+    "The viewer receives the frame that exceeds the limit and no later frames.",
   );
 
   report.passed = true;
