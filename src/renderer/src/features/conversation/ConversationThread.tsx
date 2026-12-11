@@ -45,6 +45,7 @@ export function ConversationThread() {
   const {
     props,
     openExternalMessageUrl,
+    openFileFromThread,
     previewAttachment,
     attachmentAction,
     attachmentDownloads,
@@ -95,6 +96,7 @@ export function ConversationThread() {
       });
     },
   });
+  const fromThread = (open: () => void) => openFileFromThread(props.threads?.open?.id, open);
   const takeoverShown = () => props.browserTakeover !== undefined || browserTakeoverResolution() !== null;
   const locationAsked = () => browserTabs().some((tab) => tab.permissionRequest !== undefined);
   const hasAttention = createMemo(() => takeoverShown() || locationAsked() || props.prompt !== undefined);
@@ -230,11 +232,15 @@ export function ConversationThread() {
   const marketplaceCard = useThreadMarketplaceSuggestionCard();
   const settingLinkCard = useThreadSettingLinkCard();
   const paymentRecordCard = useThreadNearPaymentCard();
-  const visualReplyCard = useThreadVisualReplyCard(threadComposer.openDraftKey, requestThreadFocus);
+  const visualReplyCard = useThreadVisualReplyCard(
+    threadComposer.openDraftKey,
+    requestThreadFocus,
+    () => props.threads?.open?.id,
+  );
   const questionCard = createThreadQuestionCard({
     agents: () => props.agents,
     onSelectAgent: (agentId) => props.onSelectAgent(agentId),
-    onOpenLink: (url) => void openExternalMessageUrl(url),
+    onOpenLink: (url) => void openExternalMessageUrl(url, { fromThread: true }),
   });
   const attention = () => {
     if (!hasAttention()) return undefined;
@@ -307,9 +313,11 @@ export function ConversationThread() {
             onDraftChange={(text) => threadComposer.setText(threadComposer.openDraftKey(), text)}
             onPasteFiles={(files, selection, text) => threadComposer.pasteFiles(files, selection, undefined, text)}
             onOpenDraftAttachment={(attachment) =>
-              canPreviewAttachment(attachment)
-                ? void previewAttachment(attachment)
-                : attachmentAction(attachment, "open")
+              fromThread(() =>
+                canPreviewAttachment(attachment)
+                  ? void previewAttachment(attachment)
+                  : attachmentAction(attachment, "open"),
+              )
             }
             onAttachFiles={current().threads.acceptsFiles ? openPicker : undefined}
             onSideQuestion={askSideQuestion()}
@@ -322,12 +330,14 @@ export function ConversationThread() {
                 : threadComposer.send(current().threads, text);
             }}
             onStop={() => current().threads.onStop()}
-            onOpenLink={(url) => void openExternalMessageUrl(url)}
-            onOpenFile={openThreadFile}
+            onOpenLink={(url) => void openExternalMessageUrl(url, { fromThread: true })}
+            onOpenFile={(kind, agentId, path, asWritten) =>
+              fromThread(() => openThreadFile(kind, agentId, path, asWritten))
+            }
             onSelectAgent={props.onSelectAgent}
             changeMarkerActions={changeMarkerActions}
-            onPreview={(attachment) => void previewAttachment(attachment)}
-            onAttachmentAction={attachmentAction}
+            onPreview={(attachment) => fromThread(() => void previewAttachment(attachment))}
+            onAttachmentAction={(attachment, action) => fromThread(() => attachmentAction(attachment, action))}
             mediaSource={props.runtime?.attachmentMedia}
             imageCopies={imageCopies()}
             downloads={attachmentDownloads}
