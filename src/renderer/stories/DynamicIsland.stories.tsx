@@ -4,6 +4,7 @@ import type {
   DynamicIslandPresentation,
   DynamicIslandPromptItem,
 } from "@openbot/contracts/ipc";
+import { UI_CONFIRM_ACTION_QUESTION_ID } from "@openbot/contracts/ui-blocks";
 import type { DynamicIslandViewState } from "@openbot/ui";
 import { OpenBotDynamicIsland } from "@openbot/ui/features/dynamic-island/OpenBotDynamicIsland";
 import type { JSX } from "@solidjs/web";
@@ -14,7 +15,7 @@ import { DynamicIslandDisplayComparison } from "./DynamicIslandDisplayComparison
 import { STORY_AGENTS } from "./fixtures";
 
 type Scenario = "idle" | "working" | "chat" | "question" | "approval" | "takeover" | "failed";
-type QuestionVariant = "standard" | "short" | "long" | "multiple" | "typed";
+type QuestionVariant = "standard" | "short" | "long" | "multiple" | "typed" | "confirm";
 type WorkingVariant = "single" | "multiple";
 
 interface DynamicIslandDemoProps {
@@ -135,6 +136,32 @@ function presentationFor(
 }
 
 function questionFixture(variant: QuestionVariant): DynamicIslandPromptItem {
+  if (variant === "confirm") {
+    const email = [
+      "Send this email?",
+      "To: team@example.com",
+      "Hi team,\n\nThe launch moves to Thursday so that we can finish the last review of the release notes and the store pages.\n\nPlease check the new plan before our call tomorrow and send me your questions.\n\nThanks,\nMaya",
+    ].join("\n\n");
+    return {
+      requestId: "email-send-confirm",
+      agent: AGENT_IDENTITIES[1],
+      title: "Send this email?",
+      detail: email,
+      questions: [
+        {
+          id: UI_CONFIRM_ACTION_QUESTION_ID,
+          header: "Send this email?",
+          question: email,
+          isSecret: false,
+          options: [
+            { label: "Send", description: "" },
+            { label: "Cancel", description: "" },
+          ],
+        },
+      ],
+    };
+  }
+
   if (variant === "typed") {
     return {
       requestId: "research-typed-question",
@@ -294,7 +321,7 @@ const meta = {
   args: { scenario: "working", defaultState: "compact", onAction: fn() },
   argTypes: {
     scenario: { control: "select", options: SCENARIOS },
-    questionVariant: { control: "select", options: ["standard", "short", "long", "multiple", "typed"] },
+    questionVariant: { control: "select", options: ["standard", "short", "long", "multiple", "typed", "confirm"] },
     workingVariant: { control: "select", options: ["single", "multiple"] },
     defaultState: { control: "select", options: ["compact", "expanded"] },
   },
@@ -348,6 +375,10 @@ export const InlineReplyQuestion: Story = {
 
 export const InlineReplyTypedQuestion: Story = {
   args: { scenario: "question", questionVariant: "typed", defaultState: "expanded", inlineReply: true },
+};
+
+export const ConfirmCardAnswersInOpenBot: Story = {
+  args: { scenario: "question", questionVariant: "confirm", defaultState: "expanded", inlineReply: true },
 };
 
 export const InlineReplyWorking: Story = {
