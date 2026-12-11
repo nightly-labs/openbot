@@ -168,6 +168,8 @@ export const messages = {
   "error.remote.sessionNotActive": "遠端會話未啟用。",
   "error.remote.accountSessionEnded": "帳號會話已結束。",
   "error.remote.hostOffline": "主機離線。",
+  "error.remote.ownerSignedOutHere":
+    "此伺服器在這台電腦上。只有當其所有者帳戶在此處登入 OpenBot 時它才會執行。請使用所有者帳戶登入以開啟它。",
   "error.remote.sessionEnded": "遠端會話已結束。",
   "error.remote.ticketInvalidOrExpired": "遠端票據無效或已過期。",
   "error.remote.signalInvalidMessage": "Signal 返回了無效訊息。",

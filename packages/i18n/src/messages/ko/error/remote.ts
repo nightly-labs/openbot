@@ -179,6 +179,8 @@ export const messages = {
   "error.remote.sessionNotActive": "원격 세션이 활성 상태가 아니에요.",
   "error.remote.accountSessionEnded": "계정 세션이 종료되었어요.",
   "error.remote.hostOffline": "호스트가 오프라인이에요.",
+  "error.remote.ownerSignedOutHere":
+    "이 서버는 이 컴퓨터에 있습니다. 소유자 계정이 여기에서 OpenBot에 로그인되어 있는 동안에만 실행됩니다. 열려면 소유자 계정으로 로그인하세요.",
   "error.remote.sessionEnded": "원격 세션이 종료되었어요.",
   "error.remote.ticketInvalidOrExpired": "원격 티켓이 올바르지 않거나 만료되었어요.",
   "error.remote.signalInvalidMessage": "Signal이 잘못된 메시지를 반환했어요.",

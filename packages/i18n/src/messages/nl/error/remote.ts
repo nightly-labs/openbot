@@ -186,6 +186,8 @@ export const messages = {
   "error.remote.sessionNotActive": "De externe sessie is niet actief.",
   "error.remote.accountSessionEnded": "De accountsessie is beëindigd.",
   "error.remote.hostOffline": "De host is offline.",
+  "error.remote.ownerSignedOutHere":
+    "Deze server staat op deze computer. Hij draait alleen als het eigenaarsaccount hier bij OpenBot is aangemeld. Meld je aan met het eigenaarsaccount om hem te openen.",
   "error.remote.sessionEnded": "De externe sessie is beëindigd.",
   "error.remote.ticketInvalidOrExpired": "Het externe ticket is ongeldig of verlopen.",
   "error.remote.signalInvalidMessage": "Signal gaf een ongeldig bericht terug.",

@@ -29,6 +29,7 @@ export const messages = {
   "server.connection.panelsFailed": "部分工作區面板載入失敗，請重試。",
   "server.connection.retry": "重試",
   "server.connection.manage": "開啟設定",
+  "server.connection.switchAccount": "切換帳戶",
   "server.connection.restored": "已恢復與 {name} 的連線",
   "server.connection.details": "詳情",
 

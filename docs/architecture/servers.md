@@ -2382,6 +2382,11 @@ Limits:
   Computer Use, voice and the local browser dock, work only as far as the Team API carries them.
 - While the desktop app is signed out or closed, only this computer can connect: members reach the
   server only while the desktop app runs and is signed in.
+- The desktop app's own server runs only while its owner account is signed in on this computer. A
+  sign-in with another account stops it, and that account sees it as a joined server. For a server in
+  the team file of another account (`TeamStore.isInactiveHost`), `RemoteServerManager` shows
+  `error.remote.ownerSignedOutHere` in the connection issue and in the Retry error, not
+  `error.remote.hostOffline`, and the connection notice offers Switch account (#28691).
 - The child has no account session, so an owner that ends a device's session from the child's Server
   settings does not end it on the account service. The account has the name of the child's last start,
   and no logo of the child.

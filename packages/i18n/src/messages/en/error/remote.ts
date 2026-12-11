@@ -179,6 +179,8 @@ export const messages = defineMessages("error.remote", {
   "error.remote.sessionNotActive": "The remote session is not active.",
   "error.remote.accountSessionEnded": "The account session has ended.",
   "error.remote.hostOffline": "The host is offline.",
+  "error.remote.ownerSignedOutHere":
+    "This server is on this computer. It runs only while its owner account is signed in to OpenBot here. Sign in with the owner account to open it.",
   "error.remote.sessionEnded": "The remote session ended.",
   "error.remote.ticketInvalidOrExpired": "Remote ticket is invalid or expired.",
   "error.remote.signalInvalidMessage": "Signal returned an invalid message.",

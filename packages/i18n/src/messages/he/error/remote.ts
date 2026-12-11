@@ -176,6 +176,8 @@ export const messages = {
   "error.remote.sessionNotActive": "הסשן המרוחק אינו פעיל.",
   "error.remote.accountSessionEnded": "סשן החשבון הסתיים.",
   "error.remote.hostOffline": "המארח אינו מקוון.",
+  "error.remote.ownerSignedOutHere":
+    "השרת הזה נמצא במחשב הזה. הוא פועל רק כשחשבון הבעלים שלו מחובר כאן ל-OpenBot. התחבר עם חשבון הבעלים כדי לפתוח אותו.",
   "error.remote.sessionEnded": "הסשן המרוחק הסתיים.",
   "error.remote.ticketInvalidOrExpired": "הכרטיס המרוחק אינו תקין או שפג תוקפו.",
   "error.remote.signalInvalidMessage": "Signal החזיר הודעה לא תקינה.",

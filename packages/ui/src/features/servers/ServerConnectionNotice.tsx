@@ -80,6 +80,7 @@ export interface ServerConnectionNoticeProps {
   onRetry: () => void;
   onWaitedLong?: ((waited: boolean) => void) | undefined;
   onManage?: () => void;
+  onSwitchAccount?: (() => void) | undefined;
   upsell?: { onSeePlans: () => void } | null | undefined;
 }
 
@@ -195,6 +196,15 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
       </Button>
     </Show>
   );
+  const switchAccountButton = (size: "default" | "sm") => (
+    <Show when={props.onSwitchAccount}>
+      {(onSwitchAccount) => (
+        <Button variant="outline" size={size} onClick={() => onSwitchAccount()()}>
+          {t("server.connection.switchAccount")}
+        </Button>
+      )}
+    </Show>
+  );
   const detailsButton = (size: "default" | "sm") => (
     <Show when={!props.hideDetails}>
       <Button variant="ghost" size={size} onClick={() => setDetailsOpen(true)}>
@@ -208,6 +218,7 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
         {t("server.connection.retry")}
       </Button>
       {manageButton("default")}
+      {switchAccountButton("default")}
       {detailsButton("default")}
     </>
   );
@@ -261,6 +272,7 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
         <div class="server-connection-toast-actions ui-toast-card-actions">
           {detailsButton("sm")}
           {manageButton("sm")}
+          {switchAccountButton("sm")}
           <Button variant="default" size="sm" onClick={retry}>
             {t("server.connection.retry")}
           </Button>
