@@ -326,7 +326,21 @@
   }
 
   .app-window > .app-frame-edge .side-panel-overlay > .side-panel-header {
-    background: var(--window-solid-frame, var(--window-frame));
+    --side-panel-header-fill: var(--window-solid-frame, var(--window-frame));
+    background:
+      linear-gradient(var(--side-panel-header-fill), var(--side-panel-header-fill)) top / 100% calc(100% - 1px)
+      no-repeat;
+  }
+
+  .app-window > .app-frame-edge .conversation-panel.side-panel-overlay.browser-panel-active > .side-panel-header {
+    clip-path: inset(-100vh var(--side-panel-slide) -100vh -100vw);
+  }
+
+  .app-window
+    > .app-frame-edge
+    .conversation-panel.side-panel-overlay.browser-panel-active
+    > .side-panel-header:dir(rtl) {
+    clip-path: inset(-100vh -100vw -100vh var(--side-panel-slide));
   }
 
   .app-window > .app-frame-edge > .sidebar {
@@ -472,6 +486,30 @@
   .app-window > .app-frame-edge .side-panel-maximized > :is(.settings-panel, .browser-panel) {
     border-end-end-radius: calc(var(--openbot-radius-card) - 1px);
     background: var(--openbot-bg-canvas);
+  }
+
+  .app-window > .app-frame-edge .side-panel-docked > :is(.settings-panel, .browser-panel) {
+    border-start-end-radius: calc(var(--openbot-radius-card) - 1px);
+  }
+
+  .app-window > .app-frame-edge .side-panel-docked:not(.side-panel-split) > :is(.settings-panel, .browser-panel),
+  .app-window > .app-frame-edge .side-panel-docked > .side-splits {
+    --side-panel-corner: calc(var(--openbot-radius-card) - 1px);
+    border-end-end-radius: var(--side-panel-corner);
+  }
+
+  .app-window
+    > .app-frame-edge
+    .conversation-panel.side-panel-overlay.browser-panel-active
+    > :is(.browser-panel, .settings-panel, .side-splits) {
+    clip-path: inset(-100vh var(--side-panel-slide) 0 -100vw round 0 0 var(--side-panel-corner, 0px) 0);
+  }
+
+  .app-window
+    > .app-frame-edge
+    .conversation-panel.side-panel-overlay.browser-panel-active
+    > :is(.browser-panel, .settings-panel, .side-splits):dir(rtl) {
+    clip-path: inset(-100vh -100vw 0 var(--side-panel-slide) round 0 0 0 var(--side-panel-corner, 0px));
   }
 
   .app-window > .app-frame-edge .conversation-header-actions {
