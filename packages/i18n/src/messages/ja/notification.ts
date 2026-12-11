@@ -13,6 +13,8 @@ export const messages = {
   "notification.failed": "エラーで停止しました。",
   "notification.subagentFailed": "サブエージェントがエラーで停止しました。",
   "notification.subagentFailedFor": "サブエージェントがエラーで停止しました: {task}",
+  "notification.routineFailed": "ルーティンがエラーで停止しました。",
+  "notification.routineFailedFor": "ルーティンがエラーで停止しました: {routine}",
   "notification.channelTitle": "{channel} の {agent}",
   "notification.channelMessage": "メッセージを送信しました。",
   "notification.usageLimit.title": "{provider} のアカウントが上限に達しました",

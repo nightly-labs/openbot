@@ -13,6 +13,8 @@ export const messages = {
   "notification.failed": "Bir hatayla durdu.",
   "notification.subagentFailed": "Bir alt ajan bir hatayla durdu.",
   "notification.subagentFailedFor": "Bir alt ajan bir hatayla durdu: {task}",
+  "notification.routineFailed": "Bir rutin bir hatayla durdu.",
+  "notification.routineFailedFor": "Bir rutin bir hatayla durdu: {routine}",
   "notification.channelTitle": "{channel} kanalında {agent}",
   "notification.channelMessage": "Bir mesaj gönderdi.",
   "notification.usageLimit.title": "{provider} hesabı sınırına ulaştı",

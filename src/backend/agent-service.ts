@@ -3080,6 +3080,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return this.#routines.update(input, options);
   }
 
+  routineNameOfFailedTurn(agentId: string, turnId: string): string | null {
+    return this.#routines.routineNameOfFailedTurn(agentId, turnId);
+  }
+
   deleteRoutine(
     input: DeleteRoutineInput,
     options: RoutineMutationOptions = {},
