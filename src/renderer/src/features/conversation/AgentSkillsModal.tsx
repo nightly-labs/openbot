@@ -68,6 +68,7 @@ export function AgentSkillsModal(props: AgentSkillsModalProps) {
   const { t, errorMessage, sourceText } = useText();
   const [skills, setSkills] = createSignal<InstalledSkill[]>([]);
   const [catalog, setCatalog] = createSignal<Record<string, { description: string; iconUrl: string | null }>>({});
+  const [localSkillCount, setLocalSkillCount] = createSignal(0);
   const [selectedId, setSelectedId] = createSignal<string | null>(null);
   const [detail, setDetail] = createSignal<SkillDetail | null>(null);
   const [detailLoading, setDetailLoading] = createSignal(false);
@@ -162,6 +163,7 @@ export function AgentSkillsModal(props: AgentSkillsModalProps) {
     const catalogPort = catalogCalls();
     if (!catalogPort) {
       setCatalog({});
+      setLocalSkillCount(0);
       return;
     }
     try {
@@ -169,6 +171,7 @@ export function AgentSkillsModal(props: AgentSkillsModalProps) {
         catalogPort.list({ limit: 50 }),
         localLibrary() ? skillsPort().skills.localList() : Promise.resolve([]),
       ]);
+      setLocalSkillCount(local.status === "fulfilled" ? local.value.length : 0);
       const page = {
         skills: [
           ...(marketplace.status === "fulfilled" ? marketplace.value.skills : []),
@@ -494,6 +497,11 @@ export function AgentSkillsModal(props: AgentSkillsModalProps) {
                                       <Show when={canAdd()}>
                                         <Button size="sm" onClick={addFromMarketplace}>
                                           {t("skill.addFromMarketplace")}
+                                        </Button>
+                                      </Show>
+                                      <Show when={filter() === "all" && localLibrary() && localSkillCount() > 0}>
+                                        <Button size="sm" variant="ghost" onClick={() => setFilter("local")}>
+                                          {t("skill.showLocal")}
                                         </Button>
                                       </Show>
                                     </div>
