@@ -27,6 +27,12 @@ export const messages = {
   "webClient.phoneApp.ios": "下載 iPhone 版",
   "webClient.phoneApp.android": "下載 Android 版",
   "webClient.phoneApp.continue": "在瀏覽器中繼續",
+  "webClient.extension.title": "允許 OpenBot 擴充功能？",
+  "webClient.extension.description":
+    "之後，該瀏覽器中的 OpenBot 擴充功能可以使用 {email}：你的伺服器、助手和對話。你可以在帳號的裝置清單中結束授權。",
+  "webClient.extension.allow": "允許",
+  "webClient.extension.failed": "擴充功能未登入。請從擴充功能重試。",
+  "webClient.extension.done": "你可以關閉該分頁，回到擴充功能。",
   "webClient.notice.connecting": "正在與你的伺服器建立連線",
   "webClient.notice.findingHosts": "正在尋找你的伺服器",
   "webClient.notice.hostsFailed": "你的伺服器載入失敗",

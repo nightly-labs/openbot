@@ -16,6 +16,11 @@ export const messages = {
   "error.vault.expiryInvalid": "輸入有效的到期月份和年份。",
   "error.vault.contactEmpty": "輸入姓名、地址、電話號碼或電子郵件地址。",
   "error.vault.contactMissing": "帳單聯絡人已不在保險庫中。",
+  "error.vault.apiKeyRequired": "請填寫 API 金鑰。",
+  "error.vault.apiKeyNameInvalid": "請填寫變數名：只能用大寫字母 A–Z、數字和 _，並以字母開頭，例如 OPENAI_API_KEY。",
+  "error.vault.apiKeyNameTaken": "保險庫中已有同名變數的 API 金鑰。",
+  "error.vault.apiKeyAgentTaken": "你選擇的某個助手已有同名變數的 API 金鑰。",
+  "error.vault.agentsRequired": "請至少選擇一個助手。",
   "error.vault.csvInvalid": "此檔案不是 CSV 格式的密碼匯出檔案。",
   "error.vault.csvTooLarge": "該 CSV 檔案太大。",
 } as const satisfies PartialTranslation<typeof source>;

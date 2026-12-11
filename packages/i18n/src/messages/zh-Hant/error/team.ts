@@ -111,6 +111,9 @@ export const messages = {
   "error.team.sideQuestionUnsupported": "此連線不支援順帶提問。",
   "error.team.liveVoiceUnsupported": "該伺服器不支援 Codex 即時語音，請更新執行它的電腦上的 OpenBot。",
   "error.team.geminiLiveVoiceUnsupported": "該伺服器不支援 Gemini 即時語音，請更新執行它的電腦上的 OpenBot。",
+  "error.team.voiceTranscriptionUnsupported": "該伺服器不支援聽寫。請在執行它的電腦上更新 OpenBot。",
+  "error.team.clientBrowserUnsupported": "該伺服器不支援共享 Chrome 分頁。請在執行它的電腦上更新 OpenBot。",
+  "error.team.clientBrowserCommandUnknown": "助手不再等待這個 Chrome 操作。",
   "error.team.routineFlowsUnsupported": "該伺服器不支援自動化任務流程。請在執行它的電腦上更新 OpenBot。",
   "error.team.routineCanvasTooLarge":
     "該自動化任務畫布太大，無法傳送到此裝置。請在執行該伺服器的電腦上縮短自動化任務的指令。",
@@ -183,6 +186,8 @@ export const messages = {
   "error.team.profileGenerationUnsupported": "此用戶端不支援生成資料。",
   "error.team.searchQueryRequired": "需要有效的搜尋關鍵詞。",
   "error.team.agentAnalyticsUnsupported": "此用戶端不支援助手分析。",
+  "error.team.serverRecapUnsupported": "該用戶端不支援你的 OpenBot 年度回顧。",
+  "error.team.serverRecapUnavailable": "該年份沒有你的 OpenBot 年度回顧。",
   "error.team.membersCannotDeleteAgents": "成員不能刪除智慧體。",
   "error.team.membersCannotHideAgents": "成員不能隱藏或恢復智慧體。",
   "error.team.avatarType": "請選用 PNG、JPEG 或 WebP 格式的圖片。",

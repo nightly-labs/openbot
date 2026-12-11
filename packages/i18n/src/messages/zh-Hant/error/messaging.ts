@@ -27,5 +27,11 @@ export const messages = {
     "此號碼沒有 WhatsApp 帳號。請連同國家程式碼一起輸入，例如 +44 7700 900123。",
   "error.messaging.whatsappSenderNotFound": "此聯絡人或群組已不在清單中。",
   "error.messaging.whatsappRequestEnded": "該請求已結束。請讓對方重新發訊息以取得新程式碼。",
+  "error.messaging.whatsappAgentUnsupported": "這台電腦無法連線 WhatsApp 助手。",
+  "error.messaging.whatsappAgentAgentMissing": "該助手已不存在。請選擇其他助手。",
+  "error.messaging.whatsappAgentTokenRefused":
+    "WhatsApp 不接受該 API 金鑰。請從 WhatsApp →「設定」→「助手」重新複製金鑰，或生成新金鑰。",
+  "error.messaging.whatsappAgentUnreachable": "OpenBot 現在無法連線 WhatsApp。請檢查網路連線，然後重試。",
+  "error.messaging.whatsappAgentLimit": "WhatsApp 最多允許 5 個助手。請先在這裡斷開一個，再連線新金鑰。",
   "error.messaging.memoryLimit": "一個已連線的工作區最多可以有 {limit} 條記憶。請先刪除一條。",
 } as const satisfies PartialTranslation<typeof source>;

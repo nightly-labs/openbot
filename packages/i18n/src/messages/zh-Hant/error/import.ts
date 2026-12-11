@@ -66,6 +66,9 @@ export const messages = {
   "error.import.transferSettingsInvalid": "檔案中的應用設定無效，因此沒有匯入。",
   "error.import.transferModelMissing":
     "{name}：模型「{model}」在這裡暫不可用，因此該助手使用預設模型。待其供應商就緒後，請重新選擇該模型。",
+  "error.import.transferAgentSettingSkipped": "{name}：該助手的一項設定未應用。{reason}",
+  "error.import.transferChannelInstructionsCut":
+    "{name}：檔案中只包含頻道指令的前 {limit} 個字元，因為新頻道最多可有 {limit} 個字元。",
   "error.import.transferSettingSkipped": "{name} 沒有匯入。{reason}",
   "error.import.transferRunsSkipped": "{name}：自動化任務「{routine}」的執行歷史未匯入。",
   "error.import.transferSharedSkillsSkipped": "無法讀取共享技能，因此檔案中不包含它們。",
@@ -93,4 +96,29 @@ export const messages = {
   "error.import.transferValuesCleared": "{name}：它的引數或地址中可能含有機密的值已被移除。請在「設定」中重新輸入。",
   "error.import.transferSharedKept": "共享資料夾中有 {number} 個檔案在這裡已經存在，因此保持原樣。",
   "error.import.transferPartSkipped": "檔案的部分內容無法匯入。其他部分已在此伺服器上，請不要再次匯入該檔案。",
+  "error.import.transferChannelInvalid": "檔案中的第 {number} 個頻道無效，已跳過。",
+  "error.import.transferChannelLimit": "檔案中只包含前 {limit} 個頻道。",
+  "error.import.transferWorkflowInvalid": "檔案中的一個工作流無效，已跳過。",
+  "error.import.transferRoutineWebhook":
+    "{name}：自動化任務「{routine}」有了新的 Webhook 地址。請開啟它，生成新的金鑰，並把兩者都發給傳送方。",
+  "error.import.transferWorkflowWebhook":
+    "{name}：該工作流需要新的 Webhook 地址。請開啟它，重新生成地址，併發給傳送方。",
+  "error.import.transferWorkflowConnection":
+    "{name}：在這裡連線後，請重新選擇該工作流的 Slack、Discord 或 Telegram 連線。",
+  "error.import.transferWorkflowNewer": "{name}：部分步驟需要更新版本的 OpenBot。它們會保留為鎖定的便籤。",
+  "error.import.transferWorkflowNewerSettings": "{name}：部分設定需要更新版本的 OpenBot。請開啟該工作流並檢查其步驟。",
+  "error.import.transferWorkflowPaused": "匯入的工作流已暫停。請檢查每個工作流，然後恢復它。",
+  "error.import.transferHistorySkipped": "{name}：檔案中的對話記錄無效，未匯入。",
+  "error.import.transferChatsSkipped": { other: "{name}：有 {count} 個對話未匯入。" },
+  "error.import.transferLocalScripts":
+    "{name}：該助手的「本機指令碼」原本是開啟的。如果你信任該檔案，請在其設定中重新開啟。",
+  "error.import.transferAgentNewChats":
+    "{name}：該助手的「助手自行開啟新對話」原本是開啟的。如果你信任該檔案，請在其設定中重新開啟。",
+  "error.import.transferAlwaysAllow": "{name}：你曾在另一台電腦上始終允許該助手。在這裡，它會先詢問，直到你再次允許。",
+  "error.import.transferFolders":
+    "{name}：它曾使用其工作區之外的 {number} 個資料夾。請在其設定的「資料夾」中重新新增。",
+  "error.import.transferPartsClosed": "與伺服器的遷移已中斷。請重試。",
+  "error.import.transferPartInvalid": "遷移檔案的一部分沒有正確送達。請重試。",
+  "error.import.transferStepFailed": "該伺服器沒有儲存它。",
+  "error.import.transferNoSpace": "伺服器的可用磁碟空間不足，無法儲存該遷移檔案。",
 } as const satisfies PartialTranslation<typeof source>;

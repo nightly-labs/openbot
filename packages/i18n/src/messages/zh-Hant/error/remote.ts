@@ -216,6 +216,9 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot 無法載入該伺服器。請重試。",
   "error.remote.localServerNotStarted":
     "這台電腦上的伺服器沒有啟動。請重試。如果仍未啟動，請在這台電腦上重新啟動 OpenBot。",
+  "error.remote.localServerNotFound": "該伺服器不在這台電腦上。",
   "error.remote.localServerAccountRemovalFailed":
     "伺服器已在其電腦上刪除，但帳戶中仍列出它。請再次刪除以將其從帳戶中移除。",
+  "error.remote.localServerLimit": "這台電腦上最多可以有 {limit} 台伺服器。請刪除一台後再建立新的。",
+  "error.remote.localServersReadOnly": "該版本的 OpenBot 無法讀取這台電腦上的伺服器清單。請更新 OpenBot。",
 } as const satisfies PartialTranslation<typeof source>;

@@ -25,5 +25,11 @@ export const messages = {
   "error.messaging.whatsappNumberNotFound": "此号码没有 WhatsApp 账号。请连同国家代码一起输入，例如 +44 7700 900123。",
   "error.messaging.whatsappSenderNotFound": "此联系人或群组已不在列表中。",
   "error.messaging.whatsappRequestEnded": "该请求已结束。请让对方重新发消息以获取新代码。",
+  "error.messaging.whatsappAgentUnsupported": "这台电脑无法连接 WhatsApp 助手。",
+  "error.messaging.whatsappAgentAgentMissing": "该助手已不存在。请选择其他助手。",
+  "error.messaging.whatsappAgentTokenRefused":
+    "WhatsApp 不接受该 API 密钥。请从 WhatsApp →“设置”→“助手”重新复制密钥，或生成新密钥。",
+  "error.messaging.whatsappAgentUnreachable": "OpenBot 现在无法连接 WhatsApp。请检查网络连接，然后重试。",
+  "error.messaging.whatsappAgentLimit": "WhatsApp 最多允许 5 个助手。请先在这里断开一个，再连接新密钥。",
   "error.messaging.memoryLimit": "一个已连接的工作区最多可以有 {limit} 条记忆。请先删除一条。",
 } as const satisfies PartialTranslation<typeof source>;
