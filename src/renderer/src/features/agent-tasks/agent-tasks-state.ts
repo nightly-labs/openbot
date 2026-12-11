@@ -512,7 +512,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
     const staleQueue = applySnapshot(snapshot);
     if (staleQueue || (known && snapshot.tasks.some((task) => task.branch === undefined && !known.has(task.id))))
       reloadTasks(snapshot.agentId);
-    else if (unreadKey(snapshot) !== before) loadUnread(snapshot.agentId);
+    if (unreadKey(snapshot) !== before) loadUnread(snapshot.agentId);
   }
 
   function reloadTasks(agentId: string): void {
