@@ -35,6 +35,7 @@ const FAILURE_KINDS: Partial<Record<string, McpFailureKind>> = {
   "error.mcp.signInOnHost": "sign-in",
   "error.backend.mcpSignInAppNeeded": "sign-in-app",
   "error.backend.mcpRegistrationUnavailable": "sign-in-app",
+  "error.backend.mcpGitHubToolServerSignIn": "sign-in-app",
   "error.backend.mcpSignInNotAccepted": "refused",
   "error.backend.mcpSignInAccountRefused": "refused",
   "error.backend.mcpServerHttpCredentials": "refused",
