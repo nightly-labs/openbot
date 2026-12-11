@@ -3,7 +3,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/reference";
 
 export const messages = {
-  "error.reference.label": "錯誤碼：{code}",
-  "error.reference.copy": "複製錯誤碼",
-  "error.reference.copied": "錯誤碼已複製",
+  "error.reference.label": "程式碼：{code}",
+  "error.reference.copy": "複製錯誤程式碼",
+  "error.reference.copied": "錯誤程式碼已複製",
 } as const satisfies PartialTranslation<typeof source>;

@@ -2,50 +2,51 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/messaging";
 
 export const messages = {
-  "status.messaging.working": "Ci sto lavorando…",
+  "status.messaging.working": "Me ne sto occupando…",
   "status.messaging.queued": "In attesa che finisca una richiesta precedente. La risposta arriva qui.",
-  "status.messaging.busy": "Ci sono troppe richieste in attesa. Riprova più tardi.",
+  "status.messaging.busy": "Ci sono troppe richieste in coda. Riprova più tardi.",
   "status.messaging.requestRefused":
     "Un messaggio di {name} non ha raggiunto l'agente perché c'erano troppe richieste in attesa. Invialo di nuovo quando l'agente è libero.",
-  "status.messaging.failed":
-    "OpenBot non è riuscito a completare questa richiesta. I dettagli sono sull'host di OpenBot.",
-  "status.messaging.noAnswer": "OpenBot ha finito senza una risposta scritta.",
-  "status.messaging.noAgent": "Nessun agente può ancora rispondere qui. Aggiungi lo Slack Orchestrator in OpenBot.",
-  "status.messaging.delegated": "Un collega ci sta lavorando. La risposta arriva qui.",
+  "status.messaging.failed": "OpenBot non è riuscito a completare questa richiesta. I dettagli sono sull’host OpenBot.",
+  "status.messaging.noAnswer": "OpenBot ha terminato senza una risposta scritta.",
+  "status.messaging.noAgent":
+    "Qui non c’è ancora nessun agente in grado di rispondere. Aggiungi lo Slack Orchestrator da OpenBot.",
+  "status.messaging.delegated": "Un membro del team ci sta lavorando. La risposta arriva qui.",
   "status.messaging.delegatedBehindOtherWork":
     "Un collega inizierà appena finisce il lavoro in corso. La risposta arriva qui.",
   "status.messaging.delegatedTo": "Il collega {agent} ci sta lavorando. La risposta arriva qui.",
   "status.messaging.delegatedToBusy":
     "Il collega {agent} inizierà appena finisce il lavoro in corso. La risposta arriva qui.",
-  "status.messaging.stopped": "Interrotto.",
-  "status.messaging.stop": "Interrompi",
-  "status.messaging.approvalTitle": "OpenBot chiede l'approvazione per continuare.",
+  "status.messaging.stopped": "Fermato.",
+  "status.messaging.stop": "Ferma",
+  "status.messaging.approvalTitle": "OpenBot chiede l’approvazione per continuare.",
   "status.messaging.approvalTitleTeammate": "Il collega {agent} chiede l'approvazione per continuare.",
-  "status.messaging.approvalCommand": "Eseguire un comando",
-  "status.messaging.approvalFileChange": "Modificare dei file",
-  "status.messaging.approvalPermissions": "Ottenere altri permessi",
-  "status.messaging.approve": "Approva",
-  "status.messaging.deny": "Rifiuta",
-  "status.messaging.approvedBy": "Approvato da {user}.",
-  "status.messaging.deniedBy": "Rifiutato da {user}.",
-  "status.messaging.answeredOnHost": "Risposta data sull'host di OpenBot.",
-  "status.messaging.requestInactive": "Questa richiesta non è più attiva.",
-  "status.messaging.onlyRequester": "Solo {user} può farlo. Può rispondere anche l'host di OpenBot.",
-  "status.messaging.hostOnly": "Solo l'host di OpenBot può rispondere a questa richiesta.",
-  "status.messaging.filesSkipped": "Alcuni file non sono stati inviati: {names}.",
+  "status.messaging.approvalCommand": "Esegui un comando",
+  "status.messaging.approvalFileChange": "Modificare file",
+  "status.messaging.approvalPermissions": "Ottieni più permessi",
+  "status.messaging.approve": "Consenti",
+  "status.messaging.deny": "Nega",
+  "status.messaging.approvedBy": "Approvata da {user}.",
+  "status.messaging.deniedBy": "Negata da {user}.",
+  "status.messaging.answeredOnHost": "Risposto sull’host OpenBot.",
+  "status.messaging.requestInactive": "Questa richiesta non è più valida.",
+  "status.messaging.onlyRequester": "Solo {user} può farlo. Può rispondere anche l’host OpenBot.",
+  "status.messaging.hostOnly": "Solo l’host OpenBot può rispondere a questa richiesta.",
+  "status.messaging.filesSkipped": "Non sono stati inviati alcuni file: {names}.",
   "status.messaging.orchestratorName": "Slack Orchestrator",
-  "status.messaging.orchestratorTitle": "Risponde su Slack e consulta il team",
+  "status.messaging.orchestratorTitle": "Risponde in Slack e interpella il team",
   "status.messaging.discordNoAgent":
-    "Nessun agente può ancora rispondere qui. Aggiungi il Discord Orchestrator in OpenBot.",
+    "Qui non c’è ancora nessun agente in grado di rispondere. Aggiungi il Discord Orchestrator da OpenBot.",
   "status.messaging.discordOrchestratorName": "Discord Orchestrator",
-  "status.messaging.discordOrchestratorTitle": "Risponde su Discord e consulta il team",
+  "status.messaging.discordOrchestratorTitle": "Risponde in Discord e interpella il team",
   "status.messaging.integrationsSection": "Integrazioni",
-  "status.messaging.signInReceived": "OpenBot ha ricevuto l'installazione di Slack. Puoi chiudere questa scheda.",
-  "status.messaging.signInUnknown": "OpenBot non ha avviato questa installazione di Slack. Riavviala in OpenBot.",
+  "status.messaging.signInReceived": "OpenBot ha ricevuto l’installazione di Slack. Puoi chiudere questa scheda.",
+  "status.messaging.signInUnknown":
+    "OpenBot non ha avviato questa installazione di Slack. Avviala di nuovo in OpenBot.",
   "status.messaging.telegramNoAgent":
-    "Nessun agente può ancora rispondere qui. In OpenBot, apri Marketplace > App > Telegram e fai clic su Aggiungi agente.",
+    "Qui non c’è ancora nessun agente in grado di rispondere. In OpenBot vai su Marketplace > App > Telegram e premi Aggiungi agente.",
   "status.messaging.telegramLinked":
-    "OpenBot è collegato a questa chat. Menziona {bot} o rispondi a un messaggio di OpenBot per interpellare gli agenti.",
+    "OpenBot è collegato a questa chat. Per interpellare gli agenti, menziona {bot} oppure rispondi a un messaggio di OpenBot.",
   "status.messaging.telegramNotLinked":
     "OpenBot non è collegato a questa chat. Per collegarlo, apri l’app OpenBot, vai su Marketplace → App → Telegram e seleziona «Aggiungi a un gruppo» o «Apri una chat diretta».",
   "status.messaging.telegramLinkTaken":
@@ -59,7 +60,7 @@ export const messages = {
   "status.messaging.telegramLinkRefusedGroup":
     "OpenBot non è riuscito a collegare questo gruppo. Cause possibili: il link è scaduto, il server OpenBot ha il numero massimo di chat oppure un altro account OpenBot è collegato a questo gruppo. In OpenBot, vai su Marketplace → App → Telegram e seleziona di nuovo «Aggiungi a un gruppo».",
   "status.messaging.telegramOrchestratorName": "Telegram Orchestrator",
-  "status.messaging.telegramOrchestratorTitle": "Risponde su Telegram e consulta il team",
+  "status.messaging.telegramOrchestratorTitle": "Risponde in Telegram e interpella il team",
   "status.messaging.whatsappNoAgent":
     "Nessun agente può ancora rispondere qui. Aggiungi il WhatsApp Orchestrator in OpenBot.",
   "status.messaging.whatsappApprovalMenu": "Rispondi 1 per approvare o 2 per rifiutare.",
