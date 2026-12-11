@@ -8,6 +8,7 @@ export const messages = {
   "status.messaging.requestRefused":
     "来自 {name} 的一条消息没有送达智能体，因为等待中的请求太多。请在智能体空闲时重新发送。",
   "status.messaging.failed": "OpenBot 无法完成此请求。详情请见 OpenBot 主机。",
+  "status.messaging.stalled": "代理长时间没有进展，因此 OpenBot 结束了此请求。请再次发送消息。",
   "status.messaging.noAnswer": "OpenBot 已结束，但没有文字回答。",
   "status.messaging.noAgent": "这里还没有可以回答的助手。请在 OpenBot 中添加 Slack 调度助手。",
   "status.messaging.delegated": "一位队友正在处理。答案会发到这里。",
