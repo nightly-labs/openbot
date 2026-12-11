@@ -4670,16 +4670,14 @@ export class ProviderRuntime implements ProviderPort {
     for (const driver of BUILT_IN_PROVIDER_DRIVERS) {
       const provider = driver.id;
       if (
-        !driver.rechecksFirstSignInFailure ||
+        !driver.hasSavedSignIn?.() ||
         !this.signInRequired(provider) ||
         this.#signInRechecks.has(provider) ||
         this.#cliLogin.has(provider) ||
         this.#providerConnectionCommands.has(provider)
       )
         continue;
-      Effect.runFork(
-        this.#startProvider(provider, { preserveCheckErrors: true }).pipe(Effect.ignore, Effect.forkIn(this.#scope)),
-      );
+      this.#recheckSignIn(provider, true);
     }
   }
 
@@ -4695,9 +4693,7 @@ export class ProviderRuntime implements ProviderPort {
     if ((!current && !woke) || current?.timer) return;
     const attempts = current?.attempts ?? 0;
     const delayMs = (
-      requireProviderDriver(provider).rechecksFirstSignInFailure
-        ? LONG_SIGN_IN_RECHECK_DELAYS_MS
-        : SIGN_IN_RECHECK_DELAYS_MS
+      requireProviderDriver(provider).hasSavedSignIn?.() ? LONG_SIGN_IN_RECHECK_DELAYS_MS : SIGN_IN_RECHECK_DELAYS_MS
     )[attempts];
     if (delayMs === undefined) {
       this.#signInRechecks.delete(provider);
