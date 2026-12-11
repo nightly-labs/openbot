@@ -193,6 +193,8 @@ export const messages = {
   "composer.context.category.free": "مساحة فارغة",
   "composer.context.autoAt": "يُضغط السياق تلقائيًا عند {percent}.",
   "composer.context.nativeAuto": "يدير المزوّد الضغط التلقائي.",
+  "composer.context.claudeAuto":
+    "يضغط Claude Code هذه المحادثة عند نحو {total} رمز. يمكن لمالك الخادم أو مسؤوله تغيير ذلك في إعدادات الخادم > المزوّدون > Claude > ضغط المحادثات عند. النموذج ذو النافذة الأصغر يضغط عند حده الخاص.",
   "composer.compaction.estimated": "التقدم التقديري",
   "composer.context.noAuto": "لا يضغط هذا الوكيل سياقه.",
   "composer.context.lastCompaction": "آخر ضغط: {before} ← {after} رمز",

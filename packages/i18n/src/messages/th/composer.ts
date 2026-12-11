@@ -182,6 +182,8 @@ export const messages = {
   "composer.context.category.free": "พื้นที่ว่าง",
   "composer.context.autoAt": "บริบทจะบีบอัดอัตโนมัติที่ {percent}",
   "composer.context.nativeAuto": "ผู้ให้บริการจัดการการบีบอัดอัตโนมัติ",
+  "composer.context.claudeAuto":
+    "Claude Code จะย่อแชทนี้เมื่อถึงประมาณ {total} โทเค็น เจ้าของหรือผู้ดูแลเซิร์ฟเวอร์เปลี่ยนค่านี้ได้ที่ การตั้งค่าเซิร์ฟเวอร์ > ผู้ให้บริการ > Claude > ย่อแชทเมื่อถึง โมเดลที่มีหน้าต่างบริบทเล็กกว่าจะย่อเมื่อถึงขีดจำกัดของตนเอง",
   "composer.compaction.estimated": "ความคืบหน้าโดยประมาณ",
   "composer.context.noAuto": "เอเจนต์นี้ไม่บีบอัดบริบท",
   "composer.context.lastCompaction": "การบีบอัดครั้งล่าสุด: {before} → {after} โทเค็น",

@@ -197,6 +197,8 @@ export const messages = {
   "composer.context.category.free": "Boş alan",
   "composer.context.autoAt": "Bağlam {percent} seviyesinde otomatik olarak sıkıştırılır.",
   "composer.context.nativeAuto": "Otomatik sıkıştırmayı sağlayıcı yönetir.",
+  "composer.context.claudeAuto":
+    "Claude Code bu sohbeti yaklaşık {total} tokende sıkıştırır. Sunucu sahibi veya yöneticisi bunu Sunucu ayarları > Sağlayıcılar > Claude > Sohbetleri sıkıştırma boyutu bölümünden değiştirebilir. Daha küçük pencereli bir model kendi sınırında sıkıştırır.",
   "composer.compaction.estimated": "Tahmini ilerleme",
   "composer.context.noAuto": "Bu ajan bağlamını sıkıştırmaz.",
   "composer.context.lastCompaction": "Son sıkıştırma: {before} → {after} token",

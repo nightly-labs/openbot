@@ -199,6 +199,8 @@ export const messages = {
   "composer.context.category.free": "Spazio libero",
   "composer.context.autoAt": "Il contesto si compatta in automatico al {percent}.",
   "composer.context.nativeAuto": "Il provider gestisce la compattazione automatica.",
+  "composer.context.claudeAuto":
+    "Claude Code compatta questa chat a circa {total} token. Il proprietario o un amministratore del server può cambiarlo in Impostazioni server > Provider > Claude > Compatta le chat a. Un modello con una finestra più piccola compatta al proprio limite.",
   "composer.compaction.estimated": "Avanzamento stimato",
   "composer.context.noAuto": "Questo agente non compatta il suo contesto.",
   "composer.context.lastCompaction": "Ultima compattazione: {before} → {after} token",

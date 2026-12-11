@@ -94,6 +94,7 @@ export function ContextUsageMeter(props: {
       }
     | undefined;
   compact?: (() => Promise<void>) | undefined;
+  claudeCompactWindow?: boolean | undefined;
 }) {
   const { t, format, errorMessage } = useText();
   const [open, setOpen] = createSignal(false);
@@ -204,7 +205,11 @@ export function ContextUsageMeter(props: {
               <Popover.Description class="context-meter-note">
                 <Show
                   when={props.usage.autoCompactAt}
-                  fallback={t(props.usage.nativeManaged ? "composer.context.nativeAuto" : "composer.context.noAuto")}
+                  fallback={
+                    props.usage.nativeManaged && props.claudeCompactWindow
+                      ? t("composer.context.claudeAuto", { total: format.compact(props.usage.windowTokens) })
+                      : t(props.usage.nativeManaged ? "composer.context.nativeAuto" : "composer.context.noAuto")
+                  }
                 >
                   {(at) => (
                     <>{t("composer.context.autoAt", { percent: format.percent(at(), { maximumFractionDigits: 0 }) })}</>

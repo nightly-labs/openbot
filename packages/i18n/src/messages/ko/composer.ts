@@ -187,6 +187,8 @@ export const messages = {
   "composer.context.category.free": "여유 공간",
   "composer.context.autoAt": "컨텍스트는 {percent}에서 자동으로 압축돼요.",
   "composer.context.nativeAuto": "자동 압축은 제공자가 관리해요.",
+  "composer.context.claudeAuto":
+    "Claude Code는 이 채팅을 약 {total} 토큰에서 압축해요. 서버 소유자나 관리자는 서버 설정 > 제공자 > Claude > 채팅 압축 크기에서 바꿀 수 있어요. 창이 더 작은 모델은 자체 한도에서 압축해요.",
   "composer.compaction.estimated": "예상 진행률",
   "composer.context.noAuto": "이 에이전트는 컨텍스트를 압축하지 않아요.",
   "composer.context.lastCompaction": "마지막 압축: 토큰 {before} → {after}",

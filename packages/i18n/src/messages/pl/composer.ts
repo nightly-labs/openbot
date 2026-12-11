@@ -200,6 +200,8 @@ export const messages = {
   "composer.context.category.free": "Wolne miejsce",
   "composer.context.autoAt": "Kontekst jest kompaktowany automatycznie przy {percent}.",
   "composer.context.nativeAuto": "Automatycznym kompaktowaniem zarządza dostawca.",
+  "composer.context.claudeAuto":
+    "Claude Code kompaktuje ten czat przy około {total} tokenów. Właściciel lub administrator serwera może to zmienić w Ustawienia serwera > Dostawcy > Claude > Kompaktuj czaty przy. Model z mniejszym oknem kompaktuje przy własnym limicie.",
   "composer.compaction.estimated": "Szacowany postęp",
   "composer.context.noAuto": "Ten agent nie kompaktuje swojego kontekstu.",
   "composer.context.lastCompaction": "Ostatnie kompaktowanie: {before} → {after} tokenów",

@@ -203,6 +203,8 @@ export const messages = {
   "composer.context.category.free": "Espace libre",
   "composer.context.autoAt": "Le contexte est compacté automatiquement à {percent}.",
   "composer.context.nativeAuto": "Le fournisseur gère le compactage automatique.",
+  "composer.context.claudeAuto":
+    "Claude Code compacte ce chat à environ {total} tokens. Le propriétaire ou un administrateur du serveur peut changer cela dans Réglages du serveur > Fournisseurs > Claude > Compacter les chats à. Un modèle avec une fenêtre plus petite compacte à sa propre limite.",
   "composer.compaction.estimated": "Progression estimée",
   "composer.context.noAuto": "Cet agent ne compacte pas son contexte.",
   "composer.context.lastCompaction": "Dernier compactage : {before} → {after} jetons",
