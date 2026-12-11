@@ -2,7 +2,7 @@
   "name": "openbot",
   "productName": "OpenBot",
   "desktopName": "openbot.desktop",
-  "version": "0.87.0",
+  "version": "0.88.0",
   "description": "A local-first multi-agent desktop workspace for Codex, Claude, and Grok.",
   "author": {
     "name": "Norbert Bodziony",
@@ -462,6 +462,7 @@
     "test:agent-channel-manage": "bun scripts/agent-channel-manage-e2e.ts",
     "test:agent-channel-create": "bun scripts/agent-channel-create-e2e.ts",
     "test:library-folders": "bun scripts/library-folders-e2e.ts",
+    "test:workflow-builder": "bun scripts/workflow-builder-e2e.ts",
     "test:workflow-folders": "bun scripts/workflow-folders-e2e.ts",
     "test:agent-workflow-gate": "bun scripts/agent-workflow-gate-e2e.ts",
     "test:agent-message-access": "bun scripts/agent-message-access-e2e.ts",
@@ -789,6 +790,7 @@
     "solid-js": "2.0.3",
     "thumbhash": "0.1.1",
     "tldts": "7.4.19",
+    "undici": "7.30.1",
     "ws": "8.23.0",
     "yaml": "catalog:",
     "zod": "catalog:"

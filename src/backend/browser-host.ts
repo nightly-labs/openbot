@@ -262,6 +262,7 @@ const OPEN_REDIRECT_WAIT_MS = 5_000;
 const AGENT_OPEN_LOAD_TIMEOUT_MS = 30_000;
 const AGENT_OPEN_SETTLE_MS = 5_000;
 const SIGN_IN_STORAGE_WRITE_TIMEOUT_MS = 5_000;
+const SIGN_IN_STORAGE_WORLD = 1_021;
 const SERVICE_WORKER_CLEAR_WAIT_MS = 10_000;
 const OPEN_REDIRECT_READS = 2;
 const TOOL_QUEUE_WAIT_MS = 120_000;
@@ -1412,10 +1413,11 @@ export class BrowserHost {
     const stored =
       storage && storage.entries.length > 0 && storage.origin === page.origin
         ? yield* browserCall(() =>
-            tab.contents.executeJavaScript(
-              `((origin, entries) => { if (location.origin !== origin) return 0; let set = 0; for (const [name, value] of entries) { try { localStorage.setItem(name, value); set += 1; } catch {} } return set; })(${JSON.stringify(storage.origin)}, ${JSON.stringify(storage.entries.map((entry) => [entry.name, entry.value]))})`,
-              true,
-            ),
+            tab.contents.executeJavaScriptInIsolatedWorld(SIGN_IN_STORAGE_WORLD, [
+              {
+                code: `((origin, entries) => { if (location.origin !== origin) return 0; let set = 0; for (const [name, value] of entries) { try { localStorage.setItem(name, value); set += 1; } catch {} } return set; })(${JSON.stringify(storage.origin)}, ${JSON.stringify(storage.entries.map((entry) => [entry.name, entry.value]))})`,
+              },
+            ]),
           ).pipe(
             Effect.timeoutOption(SIGN_IN_STORAGE_WRITE_TIMEOUT_MS),
             Effect.map((set) => (Option.isSome(set) && isNumber(set.value) ? set.value : 0)),

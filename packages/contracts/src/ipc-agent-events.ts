@@ -87,7 +87,7 @@ export type AgentEvent =
   | { type: "routines-changed"; agentId: string }
   | { type: "skills-changed"; agentId: string }
   | { type: "routine-flows-changed"; agentId: string }
-  | { type: "workflows-changed"; workflowId: string; agentId?: string }
+  | { type: "workflows-changed"; workflowId: string; agentId?: string; fromSync?: true }
   | WorkflowSpotEvent
   | { type: "crm-changed" }
   | { type: "email-changed" }
