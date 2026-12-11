@@ -8151,6 +8151,47 @@ const OPUSCLIP: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/opusclip",
 };
 
+const ORD1NARY: MarketplacePluginDetail = {
+  id: "plugin-ord1nary",
+  slug: "ord1nary",
+  name: "ord1nary",
+  tagline: "agentic work os: ERP & CRM",
+  description:
+    "ord1nary is the agentic work os: ERP, CRM and invoicing. Agents work in sales, finance, purchasing, stock, production and HR in one system: they turn requests into quotes, issue invoices, record expenses, create purchase orders and answer questions about the business.",
+  category: "productivity",
+  creatorName: "ord1nary",
+  iconUrl: "https://ord1nary.com/brand/ord1nary-icon-512.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-overdue", text: "Which invoices are overdue, and how much is still open on each?" },
+    { id: "prompt-open-quotes", text: "Which quotes are still open, and which of them expire this month?" },
+    { id: "prompt-follow-up", text: "Create a task to call the customer for each overdue invoice." },
+  ],
+  apps: [
+    {
+      id: "app-ord1nary-mcp",
+      name: "ord1nary",
+      description:
+        "Customers, quotes, orders, invoices, expenses, stock and tasks, over ord1nary's MCP server with browser sign-in.",
+      iconUrl: "https://ord1nary.com/brand/ord1nary-icon-512.png",
+      server: {
+        name: "ord1nary",
+        transport: "http",
+        url: "https://api.ord1nary.com/mcp",
+        auth: [{ id: "ord1nary-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://ord1nary.com",
+  privacyPolicyUrl: "https://ord1nary.com/privacy",
+  termsUrl: "https://ord1nary.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/ord1nary",
+};
+
 const OTTER: MarketplacePluginDetail = {
   id: "plugin-otter",
   slug: "otter",
@@ -11422,6 +11463,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   OMNEKY,
   OPENART,
   OPUSCLIP,
+  ORD1NARY,
   OTTER,
   PANDADOC,
   PARALLEL,

@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "7ad56fa63c9850bac7797e6d5093d0538a3a06f6d1e77794214680af7934ff65",
+  catalogSha256: "fe304e5960124feb3d87b6b73a3250c6d34b26fe9253806c7955790f7433ca1a",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1171,6 +1171,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "b5f7415c7bfda2cf1ffcd04119f77fae828c884412435bed884ce81a13506337",
+    },
+    {
+      slug: "ord1nary",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "b7bf2a062b991f273e780b9378b64012fc72420f260b5c2a26036a017a4a9811",
     },
     {
       slug: "otter",
@@ -8677,6 +8683,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.opus.pro",
     privacyPolicyUrl: "https://www.opus.pro/privacy-policy",
     termsUrl: "https://www.opus.pro/terms-of-service",
+    skills: [],
+  },
+  ord1nary: {
+    slug: "ord1nary",
+    name: "ord1nary",
+    tagline: "agentic work os: ERP & CRM",
+    description:
+      "ord1nary is the agentic work os: ERP, CRM and invoicing. Agents work in sales, finance, purchasing, stock, production and HR in one system: they turn requests into quotes, issue invoices, record expenses, create purchase orders and answer questions about the business.",
+    category: "productivity",
+    creatorName: "ord1nary",
+    iconUrl: "https://ord1nary.com/brand/ord1nary-icon-512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-overdue", text: "Which invoices are overdue, and how much is still open on each?" },
+      { id: "prompt-open-quotes", text: "Which quotes are still open, and which of them expire this month?" },
+      { id: "prompt-follow-up", text: "Create a task to call the customer for each overdue invoice." },
+    ],
+    apps: [
+      {
+        id: "app-ord1nary-mcp",
+        name: "ord1nary",
+        description:
+          "Customers, quotes, orders, invoices, expenses, stock and tasks, over ord1nary's MCP server with browser sign-in.",
+        iconUrl: "https://ord1nary.com/brand/ord1nary-icon-512.png",
+        server: {
+          name: "ord1nary",
+          transport: "http",
+          url: "https://api.ord1nary.com/mcp",
+          auth: [{ id: "ord1nary-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://ord1nary.com",
+    privacyPolicyUrl: "https://ord1nary.com/privacy",
+    termsUrl: "https://ord1nary.com/terms",
     skills: [],
   },
   otter: {
