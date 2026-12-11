@@ -24,7 +24,6 @@ for version in $versions; do
         echo skip
         exit 0
       fi
-      git fetch -q --depth=1 origin "$deployed"
     fi
     previous="$deployed"
   fi

@@ -47,9 +47,15 @@ function affects(target: Target, path: string): boolean {
 function needsDeployment(target: Target, deployed: string | undefined): boolean {
   if (deployed === "skip") return false;
   if (!deployed || !/^[0-9a-f]{40}$/.test(deployed)) return true;
-  const diff = spawnSync("git", ["diff", "--name-only", "--no-renames", "-z", deployed, "HEAD", "--"], {
-    encoding: "utf8",
-  });
+  const ancestor = spawnSync("git", ["merge-base", "--is-ancestor", deployed, "HEAD"]);
+  if (ancestor.status !== 0) return true;
+  const diff = spawnSync(
+    "git",
+    ["log", "--first-parent", "--format=", "--name-only", "--no-renames", "-z", `${deployed}..HEAD`, "--"],
+    {
+      encoding: "utf8",
+    },
+  );
   if (diff.status !== 0) return true;
   return diff.stdout.split("\0").some((path) => affects(target, path));
 }

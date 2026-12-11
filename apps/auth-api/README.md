@@ -514,8 +514,10 @@ The local server, test deployment and pull request preview still use one route t
 builds generate their own route trees under `.openbot-build/`. Keep the page sources here so the
 preview and production use the same routes. The separate browser app loads the shared renderer.
 
-CI compares each deployed commit with the push to `main`. It skips newer deployments and selects
-each affected Worker. The first deployment needs the existing account Worker. CI publishes the
+CI checks the files in each commit since the last deployment of each Worker. It includes reverted
+changes so that a late job cannot publish them again. If the deployment is older than the 64 commits
+in the checkout, CI publishes that Worker. It skips newer deployments.
+The first deployment needs the existing account Worker. CI publishes the
 site first, then the static app, then the account Worker with its new site binding. Keep the
 site and app routes in place when you roll back an individual deployment. To roll back the first
 split, first restore the previous account Worker, then remove the new route assignments. Check

@@ -69,6 +69,11 @@ try {
     }
   }
   const account = site.getWorker("openbot-auth-api");
+  for (const path of ["/app", "/app/"]) {
+    const link = await account.fetch(`https://api.openbot.run${path}?from=transfer`, { redirect: "manual" });
+    assert.equal(link.headers.get("location"), "https://openbot.run/app?from=transfer");
+    await check(link, `api.openbot.run${path}`, 308);
+  }
   const live = await account.fetch("https://api.openbot.run/health/live");
   assert.deepEqual(JSON.parse(await check(live, "/health/live", 200)), { service: "openbot-auth-api", status: "ok" });
   const session = await account.fetch("https://openbot.run/api/browser/session");
