@@ -133,11 +133,7 @@ export class ModelRecovery {
       return "confirmed";
     }
     if (state.check !== null) return "wait";
-    if (state.trial) {
-      state.trial = false;
-      state.needsProof = false;
-      return "trial";
-    }
+    if (state.trial) return "trial";
     this.#read(key, state);
     return "wait";
   }
