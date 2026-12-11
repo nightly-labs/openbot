@@ -30,14 +30,22 @@ function groupAlive(pgid: number): boolean {
   });
 }
 
-function watcherPids(): Set<number> {
-  const text = execFileSync("ps", ["-A", "-ww", "-o", "pid=,command="], { encoding: "utf8" });
-  const pids = new Set<number>();
+function watcherOf(ownerPid: number): number | null {
+  const text = execFileSync("ps", ["-A", "-ww", "-o", "pid=,ppid=,command="], { encoding: "utf8" });
   for (const line of text.split("\n")) {
-    const match = /^\s*(\d+)\s+(.*)$/.exec(line);
-    if (match?.[1] && match[2]?.includes("openbot-group-watch")) pids.add(Number(match[1]));
+    const match = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line);
+    if (match?.[3]?.includes("openbot-group-watch") && Number(match[2]) === ownerPid) return Number(match[1]);
   }
-  return pids;
+  return null;
+}
+
+function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function waitUntil(check: () => boolean, limitMs: number): Promise<number> {
@@ -71,11 +79,12 @@ async function crashCase(name: string, job: string) {
 }
 
 async function exitCase() {
-  const before = watcherPids();
-  const { pgid } = await startOwner(ENDS_ON_TERM, "exit");
+  const { ownerPid, pgid } = await startOwner(ENDS_ON_TERM, "exit");
+  const watcher = watcherOf(ownerPid);
+  assert.ok(watcher, "the owner started a crash watcher");
   const groupEndedAfterMs = await waitUntil(() => !groupAlive(pgid), 10_000);
   assert.notEqual(groupEndedAfterMs, -1, "the group of an owner that quit still runs");
-  const watcherEndedAfterMs = await waitUntil(() => [...watcherPids()].every((pid) => before.has(pid)), 10_000);
+  const watcherEndedAfterMs = await waitUntil(() => !processAlive(watcher), 10_000);
   assert.notEqual(watcherEndedAfterMs, -1, "the crash watcher stays after a normal quit");
   return { name: "normal quit", groupEndedAfterMs, watcherEndedAfterMs };
 }
