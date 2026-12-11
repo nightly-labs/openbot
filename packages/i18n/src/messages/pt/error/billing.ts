@@ -39,9 +39,9 @@ export const messages = {
   "error.billing.vatIdInvalid":
     "O sistema de IVA da UE não conhece este número de IVA. Verifique o número ou continue sem número de IVA.",
   "error.billing.vatUnavailable": "O pagamento não está disponível agora. Tente mais tarde.",
-  "error.billing.invalidRequest": "A solicitação de cobrança é inválida.",
-  "error.billing.invalidResponse": "A resposta de cobrança é inválida.",
-  "error.billing.notStripePage": "A página de cobrança não é uma página do Stripe.",
+  "error.billing.invalidRequest": "A solicitação de faturamento é inválida.",
+  "error.billing.invalidResponse": "A resposta de faturamento é inválida.",
+  "error.billing.notStripePage": "A página de cobrança não é uma página da Stripe.",
   "error.billing.customServerOfferMissing": "Este servidor não tem um plano para pagar.",
   "error.billing.checkoutUnavailable": "O pagamento não pode começar agora. Tente novamente em um minuto.",
 } as const satisfies PartialTranslation<typeof source>;

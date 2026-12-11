@@ -3,8 +3,8 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/startup";
 
 export const messages = {
-  "startup.failedTitle": "OpenBot 無法啟動",
-  "startup.failedBody": "{message}\n\n你的本機資料沒有被重置或覆蓋。請檢視故障排查指南瞭解恢復步驟。",
+  "startup.failedTitle": "OpenBot 沒能啟動",
+  "startup.failedBody": "{message}\n\n你的本機資料沒有被重置或覆蓋。有關恢復步驟，請檢視故障排除指南。",
   "startup.archiveChangedTitle": "OpenBot 檔案已被更改",
   "startup.archiveChangedBody":
     "另一個程式更改了 OpenBot 的檔案 app.asar。OpenBot 現在仍在執行，但退出後將無法再次開啟。\n\n要修復 OpenBot，請重新安裝。你的本機資料會保留。",

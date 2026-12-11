@@ -251,7 +251,7 @@ export const messages = {
   "error.backend.routineIntervalTooShort":
     "Los intervalos de las rutinas deben ser de al menos {minutes} minutos. Usa {minutes} minutos o más, o una programación diaria, semanal o cron.",
   "error.backend.routineIntervalTooShortFixed":
-    "Los intervalos de las rutinas deben ser de al menos {minutes} minutos. Usa {minutes} minutos o más, o una hora fija.",
+    "El intervalo de una rutina debe ser de {minutes} minutos como mínimo. Elige {minutes} minutos o más, o una hora fija.",
   "error.backend.routineCronTooOften":
     "Las programaciones personalizadas no deben ejecutarse con más frecuencia que cada {minutes} minutos.",
   "error.backend.routineAnchorInvalid": "El punto de inicio del intervalo de la rutina no es válido.",
@@ -367,7 +367,7 @@ export const messages = {
   "error.backend.mcpSignInRefused": "La página de inicio de sesión rechazó el acceso. Inicia sesión de nuevo.",
   "error.backend.mcpSignInResponseTimedOut": "La respuesta del inicio de sesión no llegó a tiempo.",
   "error.backend.mcpSignInMetadataUnreadable":
-    "OpenBot no pudo leer la información de inicio de sesión de este servidor. Revisa la dirección del servidor y vuelve a intentarlo.",
+    "OpenBot no pudo leer la información de inicio de sesión de este servidor. Comprueba la dirección del servidor e inténtalo de nuevo.",
   "error.backend.mcpSignInAnswerUnreadable":
     "El servidor de inicio de sesión envió una respuesta que OpenBot no puede leer. Si el servicio te da una clave de API o un token, añádelo en la configuración de este servidor y vuelve a probar la conexión.",
   "error.backend.mcpServerExited":

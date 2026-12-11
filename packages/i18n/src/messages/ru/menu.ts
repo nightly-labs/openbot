@@ -2,15 +2,15 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/menu";
 
 export const messages = {
-  "menu.stopAllAgents": "Остановить всех агентов",
-  "menu.checkForUpdates": "Проверить обновления…",
+  "menu.stopAllAgents": "Остановить работу всех агентов",
+  "menu.checkForUpdates": "Искать обновления…",
   "menu.preferences": "Настройки…",
   "menu.actualSize": "Фактический размер",
   "menu.zoomIn": "Увеличить",
   "menu.zoomOut": "Уменьшить",
   "menu.closeDeveloperTools": "Закрыть инструменты разработчика",
   "menu.copyEmailAddress": "Скопировать адрес",
-  "menu.copyLink": "Скопировать ссылку",
+  "menu.copyLink": "Копировать ссылку",
   "menu.copyImage": "Скопировать изображение",
   "menu.quit": "Выйти из OpenBot",
   "menu.quitConfirmTitle": "Выйти из OpenBot?",
