@@ -108,7 +108,7 @@ export class StartAttempts {
         lastGoodSchemaVersion: previous?.lastGoodSchemaVersion ?? null,
         loopVersion:
           previous && previousFailures >= START_FAILURE_LIMIT ? previous.appVersion : (previous?.loopVersion ?? null),
-        damagedDatabase: sameVersion && previousOutcome === "failed" && previous?.damagedDatabase === true,
+        damagedDatabase: sameVersion && previousOutcome !== "crashed" && previous?.damagedDatabase === true,
         attempt: { startedAt: options.now, state: "starting", failure: null, osShutdown: false },
       },
       sameVersion || !previous ? previousOutcome : "other_version",

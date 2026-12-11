@@ -469,6 +469,18 @@ try {
   runs.push({ run: 11, mode: "none", exitCode: damagedExit, attemptsAfter: afterDamaged });
   assert.equal(afterDamaged?.attempt?.state, "quitting", "Quit in the window for damaged data is a quit");
   assert.equal(afterDamaged?.damagedDatabase, true, "the start keeps the damaged data class until a start finishes");
+  const damagedAgain = await windowRun(12);
+  assert.ok(
+    damagedAgain.snapshot.includes(damagedAgain.translate("startup.recoveryHintDamagedData")),
+    "a start after Quit still says that the data is damaged",
+  );
+  assert.ok(
+    !damagedAgain.snapshot.includes(damagedAgain.translate("startup.recoveryLatestVersion")),
+    "a start after Quit offers no version for damaged data",
+  );
+  choose(damagedAgain.translate("startup.recoveryQuit"));
+  runs.push({ run: 12, mode: "none", exitCode: await damagedAgain.running.exit, attemptsAfter: readAttempts() });
+  stack.running = null;
   restoreDatabase();
   editAttempts((record) => ({
     ...record,
