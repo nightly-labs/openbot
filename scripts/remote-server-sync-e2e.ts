@@ -1398,7 +1398,7 @@ try {
       await runCauseEffect(
         manager.request(serverId, TEAM_API_ROUTES.agent.reactions(agentId), noBody, {
           method: "POST",
-          body: { agentId, messageId: "sync-a1", emoji },
+          body: { agentId, messageId: "sync-u1", emoji },
         }),
       );
       assert.deepStrictEqual(
@@ -1416,7 +1416,7 @@ try {
       );
       const httpPageCalls = httpCallCount(proxyKey, conversationRead.method, conversationRead.path) - httpBefore;
       assert.equal(httpPageCalls, 0, "The post-reaction conversation read used HTTP instead of the sync barrier.");
-      const reactions = after.messages.find((message) => message.id === "sync-a1")?.reactions ?? [];
+      const reactions = after.messages.find((message) => message.id === "sync-u1")?.reactions ?? [];
       assert.ok(
         reactions.some((reaction) => reaction.emoji === emoji),
         "The post-reaction conversation read missed the reaction.",
