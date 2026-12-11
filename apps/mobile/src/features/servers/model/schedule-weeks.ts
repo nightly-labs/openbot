@@ -32,7 +32,7 @@ export function scheduleWeekQuery(
   };
 }
 
-export function firstScheduleWeeks(today: CalendarDay): { shown: CalendarDay; sides: CalendarDay[] } {
+function firstScheduleWeeks(today: CalendarDay): { shown: CalendarDay; sides: CalendarDay[] } {
   const shown = calendarWeekStart(today, SCHEDULE_WEEK_STARTS_ON);
   return { shown, sides: [addCalendarDays(shown, -7), addCalendarDays(shown, 7)] };
 }
