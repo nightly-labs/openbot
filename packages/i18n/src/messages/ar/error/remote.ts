@@ -176,6 +176,8 @@ export const messages = {
   "error.remote.sessionNotActive": "الجلسة البعيدة غير نشطة.",
   "error.remote.accountSessionEnded": "انتهت جلسة الحساب.",
   "error.remote.hostOffline": "المضيف غير متصل.",
+  "error.remote.ownerSignedOutHere":
+    "هذا الخادم موجود على هذا الكمبيوتر. يعمل فقط عندما يكون حساب مالكه مسجّلًا الدخول إلى OpenBot هنا. سجّل الدخول بحساب المالك لفتحه.",
   "error.remote.sessionEnded": "انتهت الجلسة البعيدة.",
   "error.remote.ticketInvalidOrExpired": "تذكرة الاتصال البعيد غير صالحة أو منتهية الصلاحية.",
   "error.remote.signalInvalidMessage": "أعاد Signal رسالة غير صالحة.",

@@ -32,6 +32,7 @@ export const messages = {
   "server.connection.panelsFailed": "Не удалось загрузить некоторые панели рабочего пространства. Повторите попытку.",
   "server.connection.retry": "Повторить",
   "server.connection.manage": "Открыть настройки",
+  "server.connection.switchAccount": "Сменить аккаунт",
   "server.connection.restored": "Подключение к {name} восстановлено",
   "server.connection.details": "Подробности",
 

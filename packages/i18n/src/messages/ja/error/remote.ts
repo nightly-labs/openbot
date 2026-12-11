@@ -185,6 +185,8 @@ export const messages = {
   "error.remote.sessionNotActive": "リモートセッションは有効ではありません。",
   "error.remote.accountSessionEnded": "アカウントのセッションが終了しました。",
   "error.remote.hostOffline": "ホストはオフラインです。",
+  "error.remote.ownerSignedOutHere":
+    "このサーバーはこのコンピューター上にあります。所有者のアカウントがここで OpenBot にサインインしている間だけ動作します。開くには所有者のアカウントでサインインしてください。",
   "error.remote.sessionEnded": "リモートセッションが終了しました。",
   "error.remote.ticketInvalidOrExpired": "リモートチケットが無効か、期限が切れています。",
   "error.remote.signalInvalidMessage": "Signal が無効なメッセージを返しました。",

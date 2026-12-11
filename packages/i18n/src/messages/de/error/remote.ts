@@ -186,6 +186,8 @@ export const messages = {
   "error.remote.sessionNotActive": "Die entfernte Sitzung ist nicht aktiv.",
   "error.remote.accountSessionEnded": "Die Kontositzung wurde beendet.",
   "error.remote.hostOffline": "Der Host ist offline.",
+  "error.remote.ownerSignedOutHere":
+    "Dieser Server läuft auf diesem Computer. Er läuft nur, solange sein Inhaberkonto hier in OpenBot angemeldet ist. Melde dich mit dem Inhaberkonto an, um ihn zu öffnen.",
   "error.remote.sessionEnded": "Die entfernte Sitzung wurde beendet.",
   "error.remote.ticketInvalidOrExpired": "Das entfernte Ticket ist ungültig oder abgelaufen.",
   "error.remote.signalInvalidMessage": "Signal hat eine ungültige Nachricht zurückgegeben.",

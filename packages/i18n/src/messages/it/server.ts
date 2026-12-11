@@ -30,6 +30,7 @@ export const messages = {
   "server.connection.panelsFailed": "Impossibile caricare alcuni pannelli del workspace. Riprova.",
   "server.connection.retry": "Riprova",
   "server.connection.manage": "Apri impostazioni",
+  "server.connection.switchAccount": "Cambia account",
   "server.connection.restored": "Connessione a {name} ripristinata",
   "server.connection.details": "Dettagli",
 

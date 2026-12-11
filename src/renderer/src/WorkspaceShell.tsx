@@ -1,6 +1,7 @@
 import type { CentralAuthUser } from "@openbot/contracts/ipc";
 import { AGENT_TASKS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
+import { matchingSourceKeys } from "@openbot/i18n";
 import {
   ConversationLoadNotice,
   ServerConnectionNotice,
@@ -11,7 +12,9 @@ import { createServerPaywall } from "@openbot/ui/features/servers/ServerPaywall"
 import { serverPlanBlocks, serverPlanScreenShown } from "@openbot/ui/features/servers/ServerPlanEnd";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, Show } from "solid-js";
+import { actionToast } from "./action-toast";
 import { appPort } from "./app-port";
+import { useAuth } from "./features/account/account-context";
 import { useAccountUsagePolling } from "./features/account/account-usage-polling";
 import { AgentDockHost, useAgentDockPlacement } from "./features/agent-dock/AgentDockHost";
 import { useAgents } from "./features/agents/agents-context";
@@ -252,7 +255,19 @@ export function WorkspaceShell(props: {
     "workspace-ready": () => remote() && scope.loaded(),
     "conversation-ready": () => remote() && activeConversation()?.loaded === true,
   });
-  const hostUnavailable = () => remote() && activeServer()?.issue?.reference === "signal/host_unavailable";
+  const auth = useAuth();
+  const ownerSignedOutHere = () => {
+    const message = activeServer()?.issue?.message;
+    return remote() && message !== undefined && matchingSourceKeys(message).includes("error.remote.ownerSignedOutHere");
+  };
+  const switchAccount = () =>
+    void auth.logoutCentralAccount().catch((error: unknown) => {
+      actionToast.error(t("account.menu.signOutFailed"), {
+        description: errorMessage(error, t("account.menu.signOutFailed")),
+      });
+    });
+  const hostUnavailable = () =>
+    remote() && activeServer()?.issue?.reference === "signal/host_unavailable" && !ownerSignedOutHere();
   const offlineUpsell = createHostedUpsellOffline(hostUnavailable);
   const connectionFailure = () => {
     if (activeServer()?.hostRestart?.state === "restarting") return null;
@@ -373,6 +388,7 @@ export function WorkspaceShell(props: {
       }
       onRetry={retry}
       onManage={() => settings.openAppSettings(null, "hosted-servers")}
+      onSwitchAccount={ownerSignedOutHere() ? switchAccount : undefined}
       upsell={offlineUpsell()}
     />
   );
