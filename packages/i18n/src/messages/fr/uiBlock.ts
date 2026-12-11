@@ -4,6 +4,7 @@ import type { messages as source } from "../en/uiBlock";
 export const messages = {
   "uiBlock.status.waiting": "En attente de vous",
   "uiBlock.confirm.autoActionClock": "{action} · {time}",
+  "uiBlock.closeWithoutAnswer": "Fermer sans répondre",
   "uiBlock.health.summary": "Santé · {types}",
   "uiBlock.health.onPhoneRead": "Pour partager ces données, ouvrez cette discussion dans OpenBot sur votre iPhone.",
   "uiBlock.health.onPhoneWrite": "Pour enregistrer ces entrées, ouvrez cette discussion dans OpenBot sur votre iPhone.",

@@ -31,6 +31,7 @@ export interface UiBlockCardProps {
   answerInBody?: boolean | undefined;
   error?: string | undefined;
   onSkip?: (() => void) | undefined;
+  skipInHeader?: boolean | undefined;
   actions?: JSX.Element | undefined;
   inlineActions?: boolean | undefined;
   footerStart?: JSX.Element | undefined;
@@ -88,6 +89,8 @@ export function UiBlockCard(props: UiBlockCardProps) {
   const headerOutcome = () => props.outcomeBadge === true && !pending();
   const openedPending = untrack(() => props.status === "pending");
   const settled = () => openedPending && !pending();
+  const headerSkip = () => (props.skipInHeader === true && pending() ? props.onSkip : undefined);
+  const footerSkip = () => (props.skipInHeader === true ? undefined : props.onSkip);
   return (
     <Bubble
       variant="muted"
@@ -104,7 +107,16 @@ export function UiBlockCard(props: UiBlockCardProps) {
         aria-labelledby={hasTitle() ? titleId : undefined}
         aria-busy={props.busy ? "true" : undefined}
       >
-        <Show when={hasTitle() || filled(subtitle.toArray()) || filled(icon.toArray()) || waiting() || headerOutcome()}>
+        <Show
+          when={
+            hasTitle() ||
+            filled(subtitle.toArray()) ||
+            filled(icon.toArray()) ||
+            waiting() ||
+            headerOutcome() ||
+            headerSkip()
+          }
+        >
           <header class="ui-block-header">
             {icon()}
             <div class="ui-block-heading">
@@ -141,6 +153,22 @@ export function UiBlockCard(props: UiBlockCardProps) {
                 {outcomeText(props.status, props.outcome, t)}
               </Badge>
             </Show>
+            <Show when={headerSkip()}>
+              {(skip) => (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  class="ui-block-close"
+                  aria-describedby={hasTitle() ? titleId : undefined}
+                  disabled={props.busy === true}
+                  onClick={() => skip()()}
+                >
+                  <X data-icon="inline-start" aria-hidden="true" />
+                  {t("uiBlock.closeWithoutAnswer")}
+                </Button>
+              )}
+            </Show>
           </header>
         </Show>
         <div class="ui-block-body">{props.children}</div>
@@ -149,7 +177,7 @@ export function UiBlockCard(props: UiBlockCardProps) {
             {props.error}
           </p>
         </Show>
-        <Show when={pending() && (filled(actions.toArray()) || props.onSkip)}>
+        <Show when={pending() && (filled(actions.toArray()) || footerSkip())}>
           <footer class="ui-block-card-footer">
             {props.footerStart}
             <Show when={props.busy}>
@@ -159,7 +187,7 @@ export function UiBlockCard(props: UiBlockCardProps) {
               </span>
             </Show>
             <span class="ui-block-actions">
-              <Show when={props.onSkip}>
+              <Show when={footerSkip()}>
                 {(skip) => (
                   <Button
                     type="button"
