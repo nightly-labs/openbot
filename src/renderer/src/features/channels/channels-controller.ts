@@ -783,9 +783,9 @@ export function createChannelsController(env: ChannelsEnvironment) {
       });
       actionToast.error(message, { report: { operation: "other", source: "action", cause_code: "unknown" } });
     },
-    changed: (channelId: string) => {
+    changed: (channelId: string, withList = true) => {
       announce(channelId);
-      return refresh(undefined, channelId === state.selectedId);
+      return refresh(undefined, channelId === state.selectedId, withList);
     },
     resync: () => {
       announce(null);

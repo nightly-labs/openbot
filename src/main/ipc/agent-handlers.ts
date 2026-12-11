@@ -513,8 +513,8 @@ export function agentIpcHandlers({
       }),
       getRuntimeSnapshot: scopedQueryHandler({
         local: () => service.getRuntimeSnapshot(),
-        remote: async () => {
-          await runCauseEffect(remoteServers.refreshRuntimeSnapshots());
+        remote: async (serverId) => {
+          await runCauseEffect(remoteServers.refreshRuntimeSnapshots(serverId));
           return null;
         },
       }),

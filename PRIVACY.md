@@ -1278,9 +1278,10 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
 - The 1Password connection (Marketplace > 1Password) is kept in
   `~/Library/Application Support/OpenBot/openbot-onepassword-connector-v1.json`, encrypted by the
   operating system's secret storage. It holds the service account token and the account ID only.
-  OpenBot keeps the list of logins (titles and web addresses) in memory, never on disk. A password
-  or a one-time code is read from 1Password when the browser fills it, goes only to that page, and
-  is never sent to an agent, a provider, a log or a team member. The token and each filled value
+  OpenBot keeps the list of logins (titles and web addresses) in memory, never on disk. Before
+  asking you to take over a browser tab, OpenBot can check 1Password for a login for that site.
+  Only the browser fills a password or a one-time code on the matching page. OpenBot never sends
+  either value to an agent, a provider, a log or a team member. The token and each filled value
   are redacted from logs, exports and diagnostics. An owner or admin of a joined server can paste a
   service account token for that server in Marketplace › Apps › 1Password. The token goes once, over the
   encrypted connection, to the server, which keeps it in the same file on its own disk. The

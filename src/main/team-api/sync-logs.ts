@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import {
   CHANNEL_CHATS_CAPABILITY,
-  type ChannelMessage,
   type ChannelPage,
   type ConversationMessage,
   type ConversationPage,
@@ -34,12 +33,13 @@ import {
   requiredNumberColumn,
   requiredStringColumn,
 } from "../../backend/database/database-rows";
+import { cachedStatement } from "../../backend/database/statement-cache";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { OpenBotDatabase } from "../../backend/openbot-database";
 import type { TeamApiAgents } from "./dependencies";
 import { markerExclusionsForCapabilities, messageTextCut } from "./request-helpers";
 import { channelReadPage, channelVisible, peerChannel, shownChannelMessage } from "./route-channels";
-import { type TeamSyncViewer, teamSyncViewerKey } from "./sync-collections";
+import { type TeamSyncViewer, teamSyncSharedKey } from "./sync-collections";
 import type { SyncEntries, SyncHostCollection, SyncHostLog, SyncLogDiff, SyncLogPage, SyncLogWindow } from "./sync-hub";
 
 type TeamSyncChannels = Pick<ChannelService, "store" | "taskWaits" | "startingTaskIds">;
@@ -78,6 +78,35 @@ export type TeamSyncLogBody = ConversationPage | ChannelPage;
 
 export function teamSyncLogs(sources: TeamSyncLogSources): SyncHostLog<TeamSyncViewer>[] {
   return [agentMessagesLog(sources), channelMessagesLog(sources)];
+}
+
+export function channelWaitsMark(sources: TeamSyncLogSources, channelId: string): string | null {
+  const database = sources.database();
+  if (!database) return null;
+  const hash = createHash("sha256");
+  const channel = databaseRow(
+    cachedStatement(
+      database.connection,
+      "SELECT json_extract(channel_json, '$.name') AS name FROM projection_channels WHERE channel_id = ?",
+    ).get(channelId),
+  );
+  hash.update((channel && optionalStringColumn(channel, "name")) ?? "").update("\0");
+  for (const row of databaseRows(
+    cachedStatement(
+      database.connection,
+      "SELECT task_json FROM projection_channel_tasks WHERE channel_id = ? ORDER BY rowid",
+    ).all(channelId),
+  ))
+    hash.update(requiredStringColumn(row, "task_json")).update("\n");
+  hash.update("\0");
+  for (const row of databaseRows(
+    cachedStatement(
+      database.connection,
+      "SELECT assignment_json FROM projection_channel_assignments WHERE channel_id = ? ORDER BY rowid",
+    ).all(channelId),
+  ))
+    hash.update(requiredStringColumn(row, "assignment_json")).update("\n");
+  return hash.digest("hex");
 }
 
 export function teamSyncPageMetas(sources: TeamSyncLogSources): SyncHostCollection<TeamSyncViewer>[] {
@@ -143,6 +172,7 @@ function channelPageMeta(sources: TeamSyncLogSources): SyncHostCollection<TeamSy
   return {
     name: CHANNEL_PAGE_META_SYNC_COLLECTION.name,
     scoped: true,
+    shared: true,
     read(viewer, channelId): SyncEntries | null {
       const channels = channelId === null ? null : readableChannels(sources, viewer, channelId);
       if (channelId === null || !channels) return null;
@@ -162,15 +192,15 @@ function channelMeta(
     hiddenAgentIds: viewer.hiddenAgentIds,
     channelHiddenAgentIds: channelHiddenAgentIds(viewer),
   });
-  const body = sources.response(viewer, "POST", CHANNEL_ROUTES.read, page);
+  const body = sources.response(viewer, "POST", CHANNEL_ROUTES.read, { ...page, messages: [] });
   if (!isDynamicRecord(body)) throw new Error("Team sync channel page is not a record.");
   const { messages: _messages, ...meta } = body;
   CHANNEL_PAGE_META_SYNC_COLLECTION.decode(meta);
   return meta;
 }
 
-function inlineMeta(viewer: TeamSyncViewer, read: () => unknown): { meta?: unknown } {
-  return viewer.capabilities.has(SYNC_LOG_META_CAPABILITY) ? { meta: read() } : {};
+function sendsInlineMeta(viewer: TeamSyncViewer): boolean {
+  return viewer.capabilities.has(SYNC_LOG_META_CAPABILITY);
 }
 
 function agentMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncViewer> {
@@ -197,6 +227,7 @@ function agentMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncView
   };
   return {
     name: AGENT_MESSAGES_SYNC_LOG.name,
+    shared: true,
     async latest(viewer, agentId, limit): Promise<SyncLogWindow | null> {
       const database = sources.database();
       if (!database || !readableAgent(sources, viewer, agentId)) return null;
@@ -206,7 +237,6 @@ function agentMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncView
       return {
         ...pageRows(viewer, database.connection, page),
         cursor: queueCursor(changeCursor(through, cursorTag(viewer, "thread", page.threadId)), mark),
-        ...inlineMeta(viewer, () => conversationMeta(sources, viewer, page)),
       };
     },
     async older(viewer, agentId, before, limit): Promise<SyncLogPage | null> {
@@ -215,10 +245,14 @@ function agentMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncView
       const page = await readPage(viewer, agentId, { type: "before", cursor: before }, limit);
       return pageRows(viewer, database.connection, page);
     },
+    async meta(viewer, agentId): Promise<ConversationPageMeta | undefined> {
+      if (!sendsInlineMeta(viewer) || !readableAgent(sources, viewer, agentId)) return undefined;
+      return conversationMeta(sources, viewer, await readPage(viewer, agentId, { type: "latest" }, 1));
+    },
     async since(viewer, agentId, cursor): Promise<SyncLogDiff | "reset" | null> {
       const database = sources.database();
       if (!database || !readableAgent(sources, viewer, agentId)) return null;
-      const skeleton = await readPage(viewer, agentId, { type: "latest" }, 1);
+      const { readState: _readState, ...skeleton } = await readPage(viewer, agentId, { type: "latest" }, 1);
       const tag = cursorTag(viewer, "thread", skeleton.threadId);
       const threadId = skeleton.threadId ?? "";
       const sent = cursorQueueMark(cursor);
@@ -228,16 +262,15 @@ function agentMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncView
       const mark = queueMark(positions);
       const filter = conversationMarkerSqlFilter(markerExclusionsForCapabilities(viewer.capabilities));
       const changes = databaseRows(
-        database.connection
-          .prepare(
-            `SELECT c.message_id AS changed_id, m.message_json, ${prefixed("m", THREAD_ORDER_COLUMNS)}
-             FROM sync_message_changes c
-             LEFT JOIN projection_thread_messages m
-               ON m.thread_id = c.owner_id AND m.message_id = c.message_id ${filter}
-             WHERE c.scope = 'thread' AND c.owner_id = ? AND c.sequence > ? AND c.sequence <= ?
-             ORDER BY c.sequence`,
-          )
-          .all(threadId, range.after, range.through),
+        cachedStatement(
+          database.connection,
+          `SELECT c.message_id AS changed_id, m.message_json, ${prefixed("m", THREAD_ORDER_COLUMNS)}
+           FROM sync_message_changes c
+           LEFT JOIN projection_thread_messages m
+             ON m.thread_id = c.owner_id AND m.message_id = c.message_id ${filter}
+           WHERE c.scope = 'thread' AND c.owner_id = ? AND c.sequence > ? AND c.sequence <= ?
+           ORDER BY c.sequence`,
+        ).all(threadId, range.after, range.through),
       );
       const changedIds = new Set(changes.map((change) => requiredStringColumn(change, "changed_id")));
       const requeued =
@@ -277,7 +310,6 @@ function agentMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncView
           rows,
         ),
         cursor: queueCursor(changeCursor(range.through, tag), mark),
-        ...inlineMeta(viewer, () => conversationMeta(sources, viewer, skeleton)),
       };
     },
   };
@@ -320,12 +352,11 @@ function queuedRows(
 ): DynamicRecord[] {
   if (messageIds.length === 0) return [];
   return databaseRows(
-    connection
-      .prepare(
-        `SELECT message_id AS changed_id, message_json, ${THREAD_ORDER_COLUMNS} FROM projection_thread_messages
-         WHERE thread_id = ? AND message_id IN (${messageIds.map(() => "?").join(", ")}) ${filter}`,
-      )
-      .all(threadId, ...messageIds),
+    cachedStatement(
+      connection,
+      `SELECT message_id AS changed_id, message_json, ${THREAD_ORDER_COLUMNS} FROM projection_thread_messages
+       WHERE thread_id = ? AND message_id IN (SELECT value FROM json_each(?)) ${filter}`,
+    ).all(threadId, JSON.stringify(messageIds)),
   );
 }
 
@@ -348,6 +379,8 @@ function channelMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncVi
   };
   return {
     name: CHANNEL_MESSAGES_SYNC_LOG.name,
+    shared: true,
+    sharedMeta: true,
     latest(viewer, channelId, limit): SyncLogWindow | null {
       const database = sources.database();
       const channels = readableChannels(sources, viewer, channelId);
@@ -356,7 +389,6 @@ function channelMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncVi
       return {
         ...pageRows(viewer, channels, channelId, undefined, limit),
         cursor: changeCursor(through, cursorTag(viewer, "channel", channelId)),
-        ...inlineMeta(viewer, () => channelMeta(sources, viewer, channels, channelId)),
       };
     },
     older(viewer, channelId, before, limit): SyncLogPage | null {
@@ -364,6 +396,10 @@ function channelMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncVi
       const sequence = /^\d{1,15}$/u.test(before) ? Number(before) : null;
       if (!channels || sequence === null) return null;
       return pageRows(viewer, channels, channelId, sequence, limit);
+    },
+    meta(viewer, channelId): DynamicRecord | undefined {
+      const channels = sendsInlineMeta(viewer) ? readableChannels(sources, viewer, channelId) : null;
+      return channels ? channelMeta(sources, viewer, channels, channelId) : undefined;
     },
     since(viewer, channelId, cursor): SyncLogDiff | "reset" | null {
       const database = sources.database();
@@ -373,33 +409,28 @@ function channelMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncVi
       const range = changeRange(database.connection, "channel", channelId, cursor, tag);
       if (range === "reset") return "reset";
       const changed = databaseRows(
-        database.connection
-          .prepare(
-            `SELECT message_id FROM sync_message_changes
-             WHERE scope = 'channel' AND owner_id = ? AND sequence > ? AND sequence <= ?
-             ORDER BY sequence`,
-          )
-          .all(channelId, range.after, range.through),
+        cachedStatement(
+          database.connection,
+          `SELECT message_id FROM sync_message_changes
+           WHERE scope = 'channel' AND owner_id = ? AND sequence > ? AND sequence <= ?
+           ORDER BY sequence`,
+        ).all(channelId, range.after, range.through),
       ).map((row) => requiredStringColumn(row, "message_id"));
-      const messages = changed
-        .map((messageId) => channels.store.message(channelId, messageId))
-        .filter(
-          (item): item is ChannelMessage =>
-            item !== null && shownChannelMessage(item, viewer.hiddenAgentIds, settingLinks(viewer)),
-        );
-      const skeleton = channels.store.pageWithoutExtent(channelId, undefined, 1);
-      const rows = channelRows(sources, viewer, {
-        ...skeleton,
-        olderCursor: null,
-        channel: peerChannel(skeleton.channel),
-        messages,
+      const stored = new Map(
+        channels.store.messagesById(channelId, changed).map((item) => [item.message.id, item] as const),
+      );
+      const messages = changed.flatMap((messageId) => {
+        const item = stored.get(messageId);
+        return item && shownChannelMessage(item, viewer.hiddenAgentIds, settingLinks(viewer)) ? [item] : [];
       });
-      return {
-        rows,
-        deletes: removedKeys(changed, rows),
-        cursor: changeCursor(range.through, tag),
-        ...inlineMeta(viewer, () => channelMeta(sources, viewer, channels, channelId)),
-      };
+      const rows = channelRows(sources, viewer, {
+        channel: peerChannel(channels.store.get(channelId)),
+        tasks: [],
+        messages,
+        olderCursor: null,
+        throughSequence: 0,
+      });
+      return { rows, deletes: removedKeys(changed, rows), cursor: changeCursor(range.through, tag) };
     },
   };
 }
@@ -444,13 +475,12 @@ function replyTargets(
   ];
   if (targets.length === 0) return {};
   const rows = databaseRows(
-    connection
-      .prepare(
-        `SELECT message_id, message_json FROM projection_thread_messages
-         WHERE thread_id = ? AND message_id IN (${targets.map(() => "?").join(", ")})
-         ${filter}`,
-      )
-      .all(threadId, ...targets),
+    cachedStatement(
+      connection,
+      `SELECT message_id, message_json FROM projection_thread_messages
+       WHERE thread_id = ? AND message_id IN (SELECT value FROM json_each(?))
+       ${filter}`,
+    ).all(threadId, JSON.stringify(targets)),
   );
   return Object.fromEntries(
     rows.map((row) => [
@@ -529,12 +559,11 @@ function threadRowOrders(
 ): Map<string, ThreadRowOrder> {
   if (!threadId || messageIds.length === 0) return new Map();
   const rows = databaseRows(
-    connection
-      .prepare(
-        `SELECT message_id, ${THREAD_ORDER_COLUMNS} FROM projection_thread_messages
-         WHERE thread_id = ? AND message_id IN (${messageIds.map(() => "?").join(", ")})`,
-      )
-      .all(threadId, ...messageIds),
+    cachedStatement(
+      connection,
+      `SELECT message_id, ${THREAD_ORDER_COLUMNS} FROM projection_thread_messages
+       WHERE thread_id = ? AND message_id IN (SELECT value FROM json_each(?))`,
+    ).all(threadId, JSON.stringify(messageIds)),
   );
   return new Map(rows.map((row) => [requiredStringColumn(row, "message_id"), threadRowOrder(row)]));
 }
@@ -582,7 +611,7 @@ function prefixed(table: string, columns: string): string {
 
 function cursorTag(viewer: TeamSyncViewer, scope: ChangeScope, ownerId: string | null): string {
   return createHash("sha256")
-    .update(`${teamSyncViewerKey(viewer)}\n${scope}\n${ownerId ?? ""}`)
+    .update(`${teamSyncSharedKey(viewer)}\n${scope}\n${ownerId ?? ""}`)
     .digest("hex")
     .slice(0, 12);
 }
@@ -593,7 +622,7 @@ function changeCursor(sequence: number, tag: string): string {
 
 function lastChange(connection: DatabaseSync): number {
   const row = databaseRow(
-    connection.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'sync_message_changes'").get(),
+    cachedStatement(connection, "SELECT seq FROM sqlite_sequence WHERE name = 'sync_message_changes'").get(),
   );
   return row ? requiredNumberColumn(row, "seq") : 0;
 }
@@ -610,12 +639,11 @@ function changeRange(
   const after = match?.[1] === undefined ? Number.NaN : Number(match[1]);
   if (match?.[2] !== tag || !Number.isSafeInteger(after) || after > through) return "reset";
   const counted = databaseRow(
-    connection
-      .prepare(
-        `SELECT COUNT(*) AS changed FROM sync_message_changes
-         WHERE scope = ? AND owner_id = ? AND sequence > ? AND sequence <= ?`,
-      )
-      .get(scope, ownerId, after, through),
+    cachedStatement(
+      connection,
+      `SELECT COUNT(*) AS changed FROM sync_message_changes
+       WHERE scope = ? AND owner_id = ? AND sequence > ? AND sequence <= ?`,
+    ).get(scope, ownerId, after, through),
   );
   if (counted && requiredNumberColumn(counted, "changed") > MAX_SYNC_LOG_CHANGES) return "reset";
   return { after, through };

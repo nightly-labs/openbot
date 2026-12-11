@@ -67,6 +67,7 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/sync");
 const HOST_VERSION = "0.0.0-e2e";
 const OWNER = { username: "owner-user", password: "owner-password-123" };
 const MEMBER = { username: "member-user", password: "member-password-123" };
+const PEER_MEMBER = { username: "peer-member-user", password: "peer-member-password-123" };
 const STEP_DEADLINE_MS = 30_000;
 const CAPABILITIES = [
   TEAM_OPEN_PROVIDERS_CAPABILITY,
@@ -1270,10 +1271,28 @@ try {
     },
   );
 
+  const peerToken = await step(
+    "setup: a second member joins with the same role, capabilities and hidden agents",
+    async () => {
+      const created = await call("POST", TEAM_API_ROUTES.team.invites, { token: ownerToken, body: { role: "member" } });
+      assert.equal(created.status, 201, `Invite creation returned ${created.status}.`);
+      const link = parseInviteUrl(text(record(created.body, "invite").inviteUrl, "invite link"), {
+        allowLocalDevelopmentApiUrl: true,
+      });
+      const joined = await call("POST", TEAM_API_ROUTES.join.server, {
+        body: { inviteToken: link.token, ...PEER_MEMBER },
+      });
+      assert.equal(joined.status, 201, `Join returned ${joined.status}.`);
+      return login(PEER_MEMBER);
+    },
+    () => ({ role: "member" }),
+  );
+
   const metaSocket = await openSync(memberToken, undefined, META_CAPABILITIES);
   const ownerMetaSocket = await openSync(ownerToken, undefined, META_CAPABILITIES);
+  const peerMetaSocket = await openSync(peerToken, undefined, META_CAPABILITIES);
   const legacySocket = await openSync(memberToken);
-  for (const socket of [metaSocket, ownerMetaSocket, legacySocket]) {
+  for (const socket of [metaSocket, ownerMetaSocket, peerMetaSocket, legacySocket]) {
     await subscribeLog(socket, agentLog, 100);
     await subscribeLog(socket, channelLog, 100);
   }
@@ -1311,9 +1330,13 @@ try {
   });
 
   await step("meta: a read mark changes the meta of the reader only", async () => {
-    await ownerMetaSocket.barrier();
-    const ownerTurns = ownerMetaSocket.take(changesOf(agentLog));
-    assert.ok(ownerTurns.length > 0, "The owner did not get the turn meta changes.");
+    for (const [who, socket] of [
+      ["owner", ownerMetaSocket],
+      ["second member", peerMetaSocket],
+    ] as const) {
+      await socket.barrier();
+      assert.ok(socket.take(changesOf(agentLog)).length > 0, `The ${who} did not get the turn meta changes.`);
+    }
     await ok("POST", TEAM_API_ROUTES.agent.conversationRead(visibleAgent.id), memberToken, { throughMessageId: "u7" });
     const seen = await metaChange(
       metaSocket,
@@ -1325,6 +1348,7 @@ try {
       "A read mark sent rows.",
     );
     await noLogChanges(ownerMetaSocket, agentLog);
+    await noLogChanges(peerMetaSocket, agentLog);
     await noLogChanges(legacySocket, agentLog);
     return { messages: seen.length };
   });
@@ -1344,6 +1368,23 @@ try {
     );
     await noLogChanges(legacySocket, channelLog);
     return { revision, messages: seen.length };
+  });
+
+  await step("meta: two members with the same role keep their own readState after a shared row change", async () => {
+    writeAgentMessages(visibleAgent.id, [message("u9", "user", 40, "Shared change.", "turn-9")]);
+    const readThrough = async (who: string, socket: LogSocket): Promise<string | null> => {
+      const seen = await metaChange(socket, agentLog, () => true);
+      assert.ok(
+        seen.some((message) => message.rows.some((row) => row.key === "u9")),
+        `The ${who} did not get the new row with the meta.`,
+      );
+      return CONVERSATION_PAGE_META_SYNC_COLLECTION.decode(seen.at(-1)?.meta).readState?.throughMessageId ?? null;
+    };
+    const member = await readThrough("member", metaSocket);
+    const secondMember = await readThrough("second member", peerMetaSocket);
+    assert.equal(member, "u7", "The member lost its own readState.");
+    assert.notEqual(secondMember, "u7", "The second member got the readState of the other member.");
+    return { member, secondMember };
   });
 
   report.passed = true;

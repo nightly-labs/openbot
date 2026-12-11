@@ -1136,4 +1136,6 @@ export const messages = {
   "settings.googleApps.apps.title": "Uygulamaya göre",
   "settings.googleApps.apps.description": "Bu sunucudaki tüm Google hesapları ve üyeler.",
   "settings.googleApps.apps.bar": "{app}: {calls} ({month})",
+  "settings.googleApps.tierNotice":
+    "Google, {date} tarihinde bu uygulamalar için politikasını değiştiriyor. Bu tarihten itibaren ücretsiz çağrılar ve fiyatlar değişebilir.",
 } as const satisfies PartialTranslation<typeof source>;
