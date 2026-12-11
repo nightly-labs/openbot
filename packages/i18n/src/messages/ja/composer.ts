@@ -42,6 +42,10 @@ export const messages = {
   "composer.usageLimit.creditsResets":
     "{provider} のプランの上限をすべて使用しました。{reset} にリセットされるまで、エージェントはクレジットを使用します。",
   "composer.usageLimit.creditsTitle": "クレジットを使用中",
+  "composer.usageLimit.groupResets":
+    "{provider} の {group} の上限をすべて使用しました。上限は {reset} にリセットされます。",
+  "composer.usageLimit.groupSelectModel":
+    "{provider} の {group} の上限をすべて使用しました。続行するには別のモデルを選択してください。",
   "composer.usageLimit.resets": "{provider} の上限をすべて使用しました。上限は {reset} にリセットされます。",
   "composer.usageLimit.selectModel":
     "{provider} の上限をすべて使用しました。続行するには別のモデルを選択してください。",

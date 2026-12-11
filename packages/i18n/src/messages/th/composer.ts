@@ -37,6 +37,8 @@ export const messages = {
   "composer.usageLimit.creditsResets":
     "คุณใช้ขีดจำกัดของแพ็กเกจ {provider} หมดแล้ว เอเจนต์ของคุณจะใช้เครดิตของคุณจนกว่าขีดจำกัดจะรีเซ็ต {reset}",
   "composer.usageLimit.creditsTitle": "กำลังใช้เครดิต",
+  "composer.usageLimit.groupResets": "คุณใช้ขีดจำกัดของ {provider} สำหรับ {group} หมดแล้ว ขีดจำกัดจะรีเซ็ต {reset}",
+  "composer.usageLimit.groupSelectModel": "คุณใช้ขีดจำกัดของ {provider} สำหรับ {group} หมดแล้ว เลือกโมเดลอื่นเพื่อดำเนินการต่อ",
   "composer.usageLimit.resets": "คุณใช้ขีดจำกัดของ {provider} หมดแล้ว ขีดจำกัดจะรีเซ็ต {reset}",
   "composer.usageLimit.selectModel": "คุณใช้ขีดจำกัดของ {provider} หมดแล้ว เลือกโมเดลอื่นเพื่อดำเนินการต่อ",
   "composer.usageLimit.title": "ถึงขีดจำกัดการใช้งานแล้ว",

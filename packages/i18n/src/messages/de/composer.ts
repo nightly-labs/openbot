@@ -46,6 +46,10 @@ export const messages = {
   "composer.usageLimit.creditsResets":
     "Du hast das Planlimit von {provider} erreicht. Deine Agenten nutzen dein Guthaben, bis es {reset} zurückgesetzt wird.",
   "composer.usageLimit.creditsTitle": "Guthaben wird genutzt",
+  "composer.usageLimit.groupResets":
+    "Du hast das Limit von {provider} für {group} erreicht. Es wird {reset} zurückgesetzt.",
+  "composer.usageLimit.groupSelectModel":
+    "Du hast das Limit von {provider} für {group} erreicht. Wähle ein anderes Modell, um fortzufahren.",
   "composer.usageLimit.resets": "Du hast das Limit von {provider} erreicht. Es wird {reset} zurückgesetzt.",
   "composer.usageLimit.selectModel":
     "Du hast das Limit von {provider} erreicht. Wähle ein anderes Modell, um fortzufahren.",
