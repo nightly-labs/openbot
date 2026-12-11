@@ -69,6 +69,7 @@ interface Report {
   passed: boolean;
   idleProvider?: UpdateResult;
   runningProvider?: UpdateResult;
+  olderAlsoFails?: UpdateResult;
   manager?: {
     phaseAfterFailure: string;
     savedAfterFailure: string;
@@ -96,8 +97,8 @@ async function fakeExecutable(scenario: string, version: string, crashes: boolea
   return executable;
 }
 
-async function updateBackend(scenario: string, runningBefore: boolean): Promise<UpdateResult> {
-  const older = await fakeExecutable(scenario, OLDER, false);
+async function updateBackend(scenario: string, runningBefore: boolean, olderCrashes = false): Promise<UpdateResult> {
+  const older = await fakeExecutable(scenario, OLDER, olderCrashes);
   const newer = await fakeExecutable(scenario, NEWER, true);
   const store = new AgentStore(
     join(root, scenario, "profile"),
@@ -286,6 +287,7 @@ async function updateManager(): Promise<NonNullable<Report["manager"]>> {
 try {
   report.idleProvider = await updateBackend("idle", false);
   report.runningProvider = await updateBackend("running", true);
+  report.olderAlsoFails = await updateBackend("older-also-fails", false, true);
   report.manager = await updateManager();
   const kept = (result: UpdateResult) =>
     result.failed &&
@@ -296,6 +298,10 @@ try {
   report.passed =
     kept(report.idleProvider) &&
     kept(report.runningProvider) &&
+    report.olderAlsoFails.failed &&
+    !report.olderAlsoFails.markedNotStarted &&
+    report.olderAlsoFails.state !== "available" &&
+    !report.olderAlsoFails.messageNamesVersion &&
     report.manager.phaseAfterFailure === "download-error" &&
     report.manager.savedAfterFailure === JSON.stringify({ codex: "999.0.0" }) &&
     report.manager.offerAfterFailure === null &&

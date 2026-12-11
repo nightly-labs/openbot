@@ -1162,11 +1162,12 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
         }),
       );
       if (Result.isFailure(result)) {
-        if (isProviderCliVersionNotStarted(result.failure.cause)) {
+        const notStarted = isProviderCliVersionNotStarted(result.failure.cause);
+        if (notStarted) {
           this.#notStarted.set(spec.runtime, spec.version);
           yield* this.#saveNotStartedEffect();
         }
-        if (installed && !this.#stopping) {
+        if ((installed || notStarted) && !this.#stopping) {
           const installRoot = this.#installRoot(spec);
           if (signal.aborted || (yield* this.#workingBackupEffect(dirname(installRoot), spec, spec.version)))
             yield* runtimeIO(() => rm(installRoot, { recursive: true, force: true }));
