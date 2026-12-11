@@ -314,6 +314,14 @@ the later sync signal must not be dropped.
   the HTTP value.
 - A global collection opens when the server is online and the host has the capability that its
   route needs. A change of these capabilities opens the collections again.
+- `agents.v1`, `channels.v1`, `hidden-agents.v1`, `notification-levels.v1` and
+  `conversation-reads.v1` open on all servers. `sidebar-pins.v1`, `sidebar-layout.v1`,
+  `workflows.v1` and `crm-customers.v1` open only for a server that a window shows (the selected
+  server or the server of a chat window), or at the first IPC read of the collection. Thus a
+  desktop with many joined servers does not sync the large collections of servers that no window
+  shows. The synced copy stays in memory only.
+- The main process sorts a list once for each new synced copy and keeps the result until the next
+  change. The shared client also keeps its sorted copy until the next change.
 - A scoped collection (`routines.v1`, `queue.v1`) opens on the first IPC read for the agent. That
   read uses HTTP. Each server keeps at most `REMOTE_SYNC_SCOPES_PER_SERVER` (8) scopes per
   collection open, and releases the scope that was read least recently. A scope is also released
@@ -345,6 +353,23 @@ the later sync signal must not be dropped.
   event, and the event refresh does not read the conversation over HTTP while the scope has a
   rebuilt page. A rebuilt channel page sends `agent:sync-changed` with the log or meta name; the
   renderer then reads the channel again, as on `channels-changed`.
+- The log and meta changes of one page in the same task make one rebuild and one
+  `agent:sync-changed`. For a page change, the renderer reads only the channel page, not the channel
+  list.
+- The renderer reads a collection again once for each `agent:sync-changed`. When changes come while
+  a read runs, it reads one more time after that read.
+- After a reconnect to the same server, a host with `sync-v1` sends the synced collections again,
+  and the renderer reads them on `agent:sync-changed`. Thus the workspace load reads only the status,
+  the models and the browser state, not the agents, the read states, the sidebar, the hidden agents
+  or the notification levels. A host without `sync-v1` gets the full read.
+- The main process sends the agent events that only the selected server uses
+  (`conversation-page`, `conversation-invalidated`, `channels-changed`, `waits-changed`,
+  `usage-changed`, `thread-turn-completed`, `sidebar-pins-changed`, `sidebar-layout-changed` and
+  `hidden-agents-changed`) only to the windows that show that server. The preload still checks each
+  event.
+- A runtime snapshot request for a server waits for the answer. A second request for the same server
+  before the answer does nothing, for at most 10 seconds (`SNAPSHOT_REQUEST_WINDOW_MS`) and until
+  the connection closes. `getRuntimeSnapshot` asks only the server that the window names.
 
 ### Mobile
 
