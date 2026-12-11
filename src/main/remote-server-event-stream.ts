@@ -159,6 +159,7 @@ export class RemoteEventStream {
   readonly #transportConnectedAt = new Map<string, number>();
   readonly #transportDrops = new Map<string, number>();
   readonly #liveDrops = new Set<string>();
+  readonly #liveDropRetried = new Set<string>();
   readonly #startingHosts = new Set<string>();
   #appFocused = true;
   #enabled = false;
@@ -209,6 +210,7 @@ export class RemoteEventStream {
     this.#transportConnectedAt.clear();
     this.#transportDrops.clear();
     this.#liveDrops.clear();
+    this.#liveDropRetried.clear();
     this.#transportAttempts.clear();
     this.#authenticationPaused.clear();
     yield* Scope.close(this.#scope, Exit.void);
@@ -299,6 +301,7 @@ export class RemoteEventStream {
     if (Date.now() - connectedAt >= REMOTE_EVENT_HEALTHY_MS) {
       this.#transportDrops.delete(serverId);
       this.#reconnectAttempts.delete(serverId);
+      this.#liveDropRetried.delete(serverId);
       return;
     }
     this.#transportDrops.set(serverId, (this.#transportDrops.get(serverId) ?? 0) + 1);
@@ -309,6 +312,7 @@ export class RemoteEventStream {
     this.#reconnectAttempts.delete(serverId);
     this.#transportDrops.delete(serverId);
     this.#liveDrops.delete(serverId);
+    this.#liveDropRetried.delete(serverId);
   }
 
   #cancelPendingReconnect(serverId: string): void {
@@ -457,6 +461,7 @@ export class RemoteEventStream {
     this.#transportConnectedAt.delete(serverId);
     this.#transportDrops.delete(serverId);
     this.#liveDrops.delete(serverId);
+    this.#liveDropRetried.delete(serverId);
     this.#startingHosts.delete(serverId);
     this.#authenticationPaused.delete(serverId);
     this.#sockets.delete(serverId);
@@ -534,7 +539,8 @@ export class RemoteEventStream {
     const hostOffline =
       this.#presenceOfflineHosts.has(serverId) || (this.#offlineHosts.has(serverId) && !recentlyOnline);
     const starting = this.#startingHosts.has(serverId);
-    if (liveDrop && attempt === 1 && !hostOffline && !starting) {
+    if (liveDrop && attempt === 1 && !this.#liveDropRetried.has(serverId) && !hostOffline && !starting) {
+      this.#liveDropRetried.add(serverId);
       this.#armReconnect(
         serverId,
         REMOTE_EVENT_LIVE_DROP_RETRY_MIN_MS + Math.round(Math.random() * REMOTE_EVENT_LIVE_DROP_RETRY_SPREAD_MS),

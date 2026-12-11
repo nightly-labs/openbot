@@ -1918,6 +1918,12 @@ export function createRemoteTeamPeer(
         return;
       }
       if (kind !== "events") return;
+      yield* handleEventFrame(state, data);
+    })();
+  }
+
+  function handleEventFrame(state: PeerState, data: string) {
+    return Effect.fn("RemotePeer.handleEventFrame")(function* () {
       const frame = yield* peerDecode(() => decodeTeamProtocolV2EventFrame(data));
       if (frame.type === "event-reset") {
         diagnose(state, "event-reset", `after ${state.lastEventSequence}, next ${frame.nextSequence}`);
@@ -2031,7 +2037,7 @@ export function createRemoteTeamPeer(
           lostAfterMs: peerLostAfterMs(state),
         }),
       );
-      yield* replayEarlyEvents(state, actions);
+      yield* replayEarlyEvents(state);
     })();
   }
 
@@ -2084,15 +2090,11 @@ export function createRemoteTeamPeer(
     })();
   }
 
-  function replayEarlyEvents(
-    state: PeerState,
-    actions: ActionsRef,
-  ): Effect.Effect<void, RemotePeerError, RemotePeerIO> {
+  function replayEarlyEvents(state: PeerState): Effect.Effect<void, RemotePeerError, RemotePeerIO> {
     return Effect.fn("RemotePeer.replayEarlyEvents")(function* () {
-      while (state.earlyEvents?.length && !state.closed && peer === state) {
-        const data = state.earlyEvents.shift() ?? "";
-        state.earlyEventCharacters -= data.length;
-        yield* handleChannelData(state, "events", data, actions).pipe(Effect.mapError(peerError));
+      for (let data = takeEarlyEvent(state); data !== undefined; data = takeEarlyEvent(state)) {
+        if (state.closed || peer !== state) return;
+        yield* handleEventFrame(state, data).pipe(Effect.mapError(peerError));
       }
       state.earlyEvents = null;
       state.earlyEventCharacters = 0;
@@ -2936,6 +2938,12 @@ function withWireBlockExtensions<T>(state: PeerState, decoded: T, wire: unknown)
 function withWireSideRouteExtensions<T>(state: PeerState, decoded: T, wire: unknown): T {
   if (sendsBlockExtensions(state)) addPromptQuestionDetails(decoded, wire);
   return withWireAttachmentDimensions(decoded, wire);
+}
+
+function takeEarlyEvent(state: PeerState): string | undefined {
+  const data = state.earlyEvents?.shift();
+  if (data !== undefined) state.earlyEventCharacters -= data.length;
+  return data;
 }
 
 function holdEarlyEvent(state: PeerState, data: string): boolean {

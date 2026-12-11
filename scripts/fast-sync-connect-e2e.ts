@@ -11,11 +11,14 @@ import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import {
   decodeTeamProtocolV2AuthFrame,
   encodeTeamProtocolV2Frame,
+  TEAM_PROTOCOL_V2_CHANNELS,
   type TeamProtocolV2AuthFrame,
   teamProtocolV2AuthenticationTranscript,
 } from "@openbot/contracts/team-protocol/webrtc-framing";
+import type { ServerWebSocket } from "bun";
 import { plugin } from "bun";
 import { Effect } from "effect";
+import { createRemoteTeamPeer, type RemoteTeamConnectionUpdate } from "../packages/team-client/src/remote-peer";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
@@ -38,6 +41,9 @@ const FIRST_RETRY_LIMIT_MS = 400;
 const OUTAGE_WINDOW_MS = 2_500;
 const OUTAGE_ATTEMPT_LIMIT = 4;
 const SECURITY_WAIT_MS = 3_000;
+const EARLY_EVENT_WAIT_MS = 5_000;
+const SHARED_CLIENT_FINGERPRINT = "SHARED-CLIENT-FINGERPRINT";
+const SHARED_HOST_FINGERPRINT = "SHARED-HOST-FINGERPRINT";
 const OWNER = { username: "owner-user", password: "owner-password-123" };
 const CLIENT_FINGERPRINTS = { localFingerprint: "client-fingerprint", remoteFingerprint: "host-fingerprint" };
 const HOST_FINGERPRINTS = { localFingerprint: "host-fingerprint", remoteFingerprint: "client-fingerprint" };
@@ -233,6 +239,9 @@ class LoopbackLink {
   peerId: string | null = null;
   down = false;
   refuse = false;
+  holdConfirmation = false;
+  earlyEvents = 0;
+  #holding = false;
 
   constructor(
     readonly hostId: string,
@@ -243,7 +252,21 @@ class LoopbackLink {
   fromHost(peerId: string, channel: Channel, data: string | ArrayBuffer) {
     if (this.down || peerId !== this.peerId) return linkClosed();
     if (isString(data)) this.frames.push({ at: performance.now(), direction: "toClient", channel, data });
-    return Effect.sync(() => this.#deliver(peerId, () => this.client.emit("data", this.hostId, channel, data)));
+    const emit = () => {
+      if (channel === "events" && this.#holding) this.earlyEvents += 1;
+      this.client.emit("data", this.hostId, channel, data);
+    };
+    if (this.holdConfirmation && channel === "rpc" && isString(data) && authFrame(data)?.type === "auth-confirmed") {
+      this.holdConfirmation = false;
+      return Effect.sync(() => {
+        this.#holding = true;
+        void holdUntilEarlyEvents(() => this.earlyEvents).then(() => {
+          this.#holding = false;
+          if (this.peerId === peerId) emit();
+        });
+      });
+    }
+    return Effect.sync(() => this.#deliver(peerId, emit));
   }
 
   fromClient(hostId: string, channel: Channel, data: string | ArrayBuffer) {
@@ -343,6 +366,230 @@ class LoopbackLink {
   }
 }
 
+async function holdUntilEarlyEvents(earlyEvents: () => number): Promise<void> {
+  await waitFor(() => earlyEvents() > 0, EARLY_EVENT_WAIT_MS);
+  await delay(ROUND_TRIP_MS);
+}
+
+async function changeHostUntil(done: () => boolean): Promise<void> {
+  const service = agents;
+  const agent = service?.listAgents()[0];
+  if (!service || !agent) return;
+  const deadline = performance.now() + EARLY_EVENT_WAIT_MS;
+  for (let change = 1; !done() && performance.now() < deadline; change += 1) {
+    await runCauseEffect(service.updateAgent({ agentId: agent.id, description: `Early event ${change}` }));
+    await delay(ROUND_TRIP_MS);
+  }
+}
+
+function channelOfLabel(label: string): Channel | null {
+  if (label === TEAM_PROTOCOL_V2_CHANNELS.rpc) return "rpc";
+  if (label === TEAM_PROTOCOL_V2_CHANNELS.events) return "events";
+  if (label === TEAM_PROTOCOL_V2_CHANNELS.files) return "files";
+  return label === "openbot.remote-desktop.signal.v1" ? "desktop" : null;
+}
+
+function sdpWithFingerprint(fingerprint: string): string {
+  return `v=0\r\na=fingerprint:sha-256 ${fingerprint}\r\n`;
+}
+
+class SharedDataChannel {
+  readyState: "connecting" | "open" | "closed" = "connecting";
+  binaryType = "arraybuffer";
+  bufferedAmount = 0;
+  bufferedAmountLowThreshold = 0;
+  onopen: (() => void) | null = null;
+  onmessage: ((event: { data: string | ArrayBuffer }) => void) | null = null;
+  onerror: (() => void) | null = null;
+  onclose: (() => void) | null = null;
+  onbufferedamountlow: (() => void) | null = null;
+
+  constructor(
+    readonly label: string,
+    readonly connection: SharedPeerConnection,
+  ) {}
+
+  send(data: string | ArrayBuffer): void {
+    if (this.readyState !== "open") throw new Error("The loopback data channel is closed.");
+    sharedLink?.fromClient(this.label, data);
+  }
+
+  close(): void {
+    if (this.readyState === "closed") return;
+    this.readyState = "closed";
+    this.onclose?.();
+  }
+
+  addEventListener(): void {}
+
+  removeEventListener(): void {}
+}
+
+class SharedPeerConnection {
+  connectionState: "new" | "connected" | "closed" = "new";
+  iceConnectionState = "new";
+  iceGatheringState = "complete";
+  signalingState = "stable";
+  localDescription: { type: string; sdp: string } | null = null;
+  remoteDescription: { type: string; sdp: string } | null = null;
+  sctp = null;
+  onicecandidate: (() => void) | null = null;
+  ondatachannel: (() => void) | null = null;
+  onicecandidateerror: (() => void) | null = null;
+  onicegatheringstatechange: (() => void) | null = null;
+  oniceconnectionstatechange: (() => void) | null = null;
+  onconnectionstatechange: (() => void) | null = null;
+  readonly channels = new Map<string, SharedDataChannel>();
+
+  createDataChannel(label: string): SharedDataChannel {
+    const channel = new SharedDataChannel(label, this);
+    this.channels.set(label, channel);
+    return channel;
+  }
+
+  async createOffer() {
+    return { type: "offer", sdp: sdpWithFingerprint(SHARED_CLIENT_FINGERPRINT) };
+  }
+
+  async setLocalDescription(description: { type: string; sdp: string }): Promise<void> {
+    this.localDescription = description;
+  }
+
+  async setRemoteDescription(description: { type: string; sdp: string }): Promise<void> {
+    this.remoteDescription = description;
+    await sharedLink?.open(this);
+  }
+
+  setConfiguration(): void {}
+
+  async addIceCandidate(): Promise<void> {}
+
+  restartIce(): void {}
+
+  async getStats() {
+    return new Map<string, never>();
+  }
+
+  close(): void {
+    this.connectionState = "closed";
+    for (const channel of this.channels.values()) channel.close();
+  }
+}
+
+class SharedHostBridge extends TeamWebRtcBridge {
+  constructor(readonly link: SharedHostLink) {
+    super();
+  }
+
+  override readonly send = (peerId: string, channel: Channel, data: string | ArrayBuffer) =>
+    this.link.fromHost(peerId, channel, data);
+
+  override readonly disconnectPeer = (peerId: string) => Effect.sync(() => this.link.hostDisconnect(peerId));
+}
+
+class SharedHostLink {
+  readonly tickets = new Map<string, TicketClaims>();
+  readonly bridge = new SharedHostBridge(this);
+  readonly toClient: Array<{ channel: Channel; data: string; early: boolean }> = [];
+  readonly toHost: Array<{ channel: Channel; data: string }> = [];
+  readonly peers: HostPeer[] = [];
+  claims: TicketClaims | null = null;
+  connection: SharedPeerConnection | null = null;
+  peerId: string | null = null;
+  opens = 0;
+  hostDisconnects = 0;
+  holdConfirmation = false;
+  earlyEvents = 0;
+  #holding = false;
+
+  constructor(readonly host: HostContext) {}
+
+  async open(connection: SharedPeerConnection): Promise<void> {
+    const claims = this.claims;
+    if (!claims) throw new Error("The shared loopback link has no ticket.");
+    this.opens += 1;
+    const peerId = `shared-peer-${this.opens}`;
+    const peer = hostPeer(this.host, this.bridge, peerId, this.tickets);
+    this.peers.push(peer);
+    this.connection = connection;
+    this.peerId = peerId;
+    await Effect.runPromise(
+      peer.incoming({
+        hostId: this.host.serverId,
+        connectionId: randomUUID(),
+        sessionId: claims.sessionId,
+        userId: claims.userId,
+        membershipId: claims.membershipId,
+        role: claims.role,
+        sessionExpiresAt: claims.sessionExpiresAt,
+      }),
+    );
+    this.bridge.emit("connected", peerId, {
+      localFingerprint: SHARED_HOST_FINGERPRINT,
+      remoteFingerprint: SHARED_CLIENT_FINGERPRINT,
+    });
+    connection.connectionState = "connected";
+    connection.onconnectionstatechange?.();
+    for (const channel of connection.channels.values()) {
+      channel.readyState = "open";
+      channel.onopen?.();
+    }
+  }
+
+  fromClient(label: string, data: string | ArrayBuffer): void {
+    const channel = channelOfLabel(label);
+    const peerId = this.peerId;
+    if (!channel || !peerId) return;
+    if (isString(data)) this.toHost.push({ channel, data });
+    setTimeout(() => {
+      if (this.peerId === peerId) this.bridge.emit("data", peerId, channel, data);
+    }, ROUND_TRIP_MS / 2);
+  }
+
+  fromHost(peerId: string, channel: Channel, data: string | ArrayBuffer) {
+    if (peerId !== this.peerId) return linkClosed();
+    const deliver = () => {
+      if (this.peerId !== peerId) return;
+      if (channel === "events" && this.#holding) this.earlyEvents += 1;
+      if (isString(data)) this.toClient.push({ channel, data, early: this.#holding });
+      const label = channel === "desktop" ? "openbot.remote-desktop.signal.v1" : TEAM_PROTOCOL_V2_CHANNELS[channel];
+      this.connection?.channels.get(label)?.onmessage?.({ data });
+    };
+    if (this.holdConfirmation && channel === "rpc" && isString(data) && authFrame(data)?.type === "auth-confirmed") {
+      this.holdConfirmation = false;
+      return Effect.sync(() => {
+        this.#holding = true;
+        this.bridge.emit(
+          "data",
+          peerId,
+          "events",
+          JSON.stringify({ version: 2, type: "event-ack", throughSequence: 0 }),
+        );
+        void changeHostUntil(() => !this.#holding || this.earlyEvents > 0);
+        void holdUntilEarlyEvents(() => this.earlyEvents).then(() => {
+          this.#holding = false;
+          deliver();
+        });
+      });
+    }
+    return Effect.sync(() => {
+      setTimeout(deliver, ROUND_TRIP_MS / 2);
+    });
+  }
+
+  hostDisconnect(peerId: string): void {
+    if (peerId === this.peerId) this.hostDisconnects += 1;
+  }
+
+  async close(): Promise<void> {
+    this.peerId = null;
+    await Promise.all(this.peers.map((peer) => Effect.runPromise(peer.dispose()).catch(() => undefined)));
+  }
+}
+
+let sharedLink: SharedHostLink | null = null;
+Object.assign(globalThis, { RTCPeerConnection: SharedPeerConnection });
+
 class CaptureBridge extends TeamWebRtcBridge {
   readonly sent: Array<{ channel: Channel; data: string }> = [];
   disconnected = false;
@@ -437,6 +684,10 @@ interface FastSyncReport {
   legacy?: Awaited<ReturnType<typeof measureMode>>;
   fast?: Awaited<ReturnType<typeof measureMode>>;
   outage?: Awaited<ReturnType<typeof measureOutage>>;
+  earlyEvents?: {
+    desktop: Awaited<ReturnType<typeof measureDesktopEarlyEvents>>;
+    shared: Awaited<ReturnType<typeof measureSharedPeerEarlyEvents>>;
+  };
   reductions?: { reconnectOpenToSynced: number; reconnectCutToSynced: number; coldConnect: number };
   security?: Awaited<ReturnType<typeof runSecurityCase>>[];
   checks?: Check[];
@@ -649,6 +900,136 @@ async function measureOutage(host: HostContext) {
   };
 }
 
+async function measureDesktopEarlyEvents(host: HostContext) {
+  const client = startClient(host, "fast", "early-desktop");
+  client.link.holdConfirmation = true;
+  const connectMs = await client.connect();
+  await delay(300);
+  const outcome = { connectMs, earlyEvents: client.link.earlyEvents, dials: client.link.dials };
+  await runCauseEffect(client.manager.stop()).catch(() => undefined);
+  await client.link.close();
+  return outcome;
+}
+
+function eventSequence(data: string): number | null {
+  const frame = jsonRecord(data);
+  return frame?.type === "event" && typeof frame.sequence === "number" ? frame.sequence : null;
+}
+
+function ackedThrough(frames: readonly { channel: Channel; data: string }[]): number {
+  let through = 0;
+  for (const frame of frames) {
+    const record = frame.channel === "events" ? jsonRecord(frame.data) : null;
+    if (record?.type === "event-ack" && typeof record.throughSequence === "number")
+      through = Math.max(through, record.throughSequence);
+  }
+  return through;
+}
+
+async function measureSharedPeerEarlyEvents(host: HostContext) {
+  const signal = Bun.serve<{ id: number }>({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch(request, bunServer) {
+      if (bunServer.upgrade(request, { data: { id: 1 } })) return undefined;
+      return new Response("upgrade required", { status: 426 });
+    },
+    websocket: {
+      message(socket: ServerWebSocket<{ id: number }>, message) {
+        const frame = jsonRecord(String(message));
+        if (frame?.type === "hello")
+          socket.send(
+            JSON.stringify({
+              type: "ready",
+              version: 1,
+              connectionId: "shared-connection",
+              resumeToken: "shared-resume",
+              iceServers: [{ urls: "stun:127.0.0.1:9" }],
+            }),
+          );
+        if (frame?.type === "offer")
+          socket.send(
+            JSON.stringify({
+              type: "answer",
+              version: 1,
+              connectionId: "shared-connection",
+              channel: "team",
+              sdp: sdpWithFingerprint(SHARED_HOST_FINGERPRINT),
+            }),
+          );
+      },
+    },
+  });
+  const link = new SharedHostLink(host);
+  sharedLink = link;
+  const updates: RemoteTeamConnectionUpdate[] = [];
+  let teamEvents = 0;
+  let syncEvents = 0;
+  const peer = createRemoteTeamPeer(
+    {
+      current: {
+        async getBootstrap(_hostId, clientPublicKey) {
+          const sessionId = randomUUID();
+          const ticket = `ticket-${randomUUID()}`;
+          const claims = { ...ownerClaims(host, clientPublicKey), sessionId };
+          link.tickets.set(ticket, claims);
+          link.claims = claims;
+          return { sessionId, signalUrl: `ws://127.0.0.1:${signal.port}/`, ticket };
+        },
+        async endSession() {},
+        async onConnectionUpdate(update) {
+          updates.push(update);
+        },
+        async onTeamEvent() {
+          teamEvents += 1;
+        },
+        async onSyncEvent() {
+          syncEvents += 1;
+        },
+      },
+    },
+    { clientKind: "phone" },
+  );
+  link.holdConfirmation = true;
+  const connected = await Promise.race([
+    peer.execute({ id: "shared-connect", type: "connect", hostId: host.serverId, hostPublicKey: host.publicKey }).then(
+      () => "connected",
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    ),
+    delay(EARLY_EVENT_WAIT_MS * 2).then(() => "timeout"),
+  ]);
+  const toClient = () => link.toClient;
+  const toHost = () => link.toHost;
+  const earlySequences = toClient().flatMap((frame) => {
+    const sequence = frame.channel === "events" && frame.early ? eventSequence(frame.data) : null;
+    return sequence === null ? [] : [sequence];
+  });
+  const lastEarly = Math.max(0, ...earlySequences);
+  const replayed = await waitFor(() => ackedThrough(toHost()) >= lastEarly, EARLY_EVENT_WAIT_MS);
+  await delay(500);
+  const outcome = {
+    connected,
+    earlyFrames: toClient().filter((frame) => frame.channel === "events" && frame.early).length,
+    earlySequences,
+    replayed,
+    ackedThrough: ackedThrough(toHost()),
+    eventsDelivered: toClient().flatMap((frame) => {
+      const sequence = frame.channel === "events" ? eventSequence(frame.data) : null;
+      return sequence === null ? [] : [sequence];
+    }),
+    teamEvents,
+    syncEvents,
+    opens: link.opens,
+    hostDisconnects: link.hostDisconnects,
+    states: updates.map((update) => update.state),
+  };
+  await Promise.race([peer.dispose().catch(() => undefined), delay(SECURITY_WAIT_MS)]);
+  await link.close();
+  sharedLink = null;
+  signal.stop(true);
+  return outcome;
+}
+
 interface SecurityCase {
   name: string;
   expectAccepted: boolean;
@@ -801,6 +1182,26 @@ try {
   result.legacy = legacy;
   result.fast = fast;
   result.outage = outage;
+  const desktopEarly = await measureDesktopEarlyEvents(host);
+  const sharedEarly = await measureSharedPeerEarlyEvents(host);
+  result.earlyEvents = { desktop: desktopEarly, shared: sharedEarly };
+  check(
+    "desktop reads events that arrive before auth-confirmed and syncs",
+    desktopEarly.earlyEvents > 0 && desktopEarly.dials === 1,
+    JSON.stringify(desktopEarly),
+  );
+  check(
+    "shared peer replays events that arrive before auth-confirmed once and stays connected",
+    sharedEarly.connected === "connected" &&
+      sharedEarly.earlySequences.length > 0 &&
+      sharedEarly.replayed &&
+      sharedEarly.ackedThrough === Math.max(...sharedEarly.eventsDelivered) &&
+      sharedEarly.teamEvents + sharedEarly.syncEvents === sharedEarly.eventsDelivered.length &&
+      sharedEarly.opens === 1 &&
+      sharedEarly.hostDisconnects === 0 &&
+      !sharedEarly.states.includes("offline"),
+    JSON.stringify(sharedEarly),
+  );
 
   const reconnectReduction = 1 - fast.medianOpenToSyncedMs / legacy.medianOpenToSyncedMs;
   const coldReduction = 1 - fast.coldConnectMs / legacy.coldConnectMs;
