@@ -67,7 +67,7 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     return active !== null && shown(agentId, active) && openIds(agentId).includes(active) ? active : MAIN_THREAD_ID;
   }
 
-  function writeTabs(agentId: string, tabs: (Omit<AgentThreadTabs, "side"> & { side?: string[] }) | null): void {
+  function storeTabs(agentId: string, tabs: (Omit<AgentThreadTabs, "side"> & { side?: string[] }) | null): void {
     const server = serverId();
     const stored = readThreadTabs();
     const agents = { ...stored[server] };
@@ -79,6 +79,10 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     if (Object.keys(agents).length === 0) delete next[server];
     setTabsByServer(next);
     writeThreadTabs(next);
+  }
+
+  function writeTabs(agentId: string, tabs: (Omit<AgentThreadTabs, "side"> & { side?: string[] }) | null): void {
+    storeTabs(agentId, tabs);
     const focus = untrack(messageFocus);
     if (focus && focus.taskId !== tabs?.active) setMessageFocus(null);
   }
@@ -468,7 +472,7 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     (key) => {
       if (!key) return;
       untrack(() => {
-        for (const agentId of key.split("\n")) writeTabs(agentId, { open: keptIds(agentId), active: null });
+        for (const agentId of key.split("\n")) storeTabs(agentId, { open: keptIds(agentId), active: null });
       });
     },
   );
