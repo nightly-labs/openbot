@@ -617,6 +617,33 @@ try {
     `${bulkModel.text}\n${bulkEffort.text}`,
   );
 
+  const createdOnAccount = await runCauseEffect(
+    agents.createAgent({
+      name: "Account model",
+      description: "Account model",
+      avatarSeed: "account-model",
+      avatarHue: null,
+      initialMessage: "Hello.",
+      provider: "codex",
+      model: ACCOUNT_MODEL,
+      providerAccountId: second.id,
+    }),
+  ).then(
+    (agent) => ({ agent, error: null }),
+    (error: unknown) => ({ agent: null, error: String(error) }),
+  );
+  const storedOnAccount = createdOnAccount.agent ? storedAgent(createdOnAccount.agent.id) : null;
+  pass(
+    "createAgent sets a model that only the chosen account serves",
+    storedOnAccount?.model === ACCOUNT_MODEL && storedOnAccount.providerAccountId === second.id,
+    createdOnAccount.error ?? JSON.stringify(storedOnAccount),
+  );
+  if (createdOnAccount.agent) {
+    const accountAgentId = createdOnAccount.agent.id;
+    await waitFor("the account agent's first turn to end", () => idle(accountAgentId));
+    await runCauseEffect(agents.deleteAgent(accountAgentId));
+  }
+
   const reassigned = await callTool("set account again", coordinator.id, "update_profile", {
     agentId: worker.id,
     providerAccountId: second.id,
