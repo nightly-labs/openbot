@@ -41,9 +41,13 @@ export function useQuestionPrompt(
   automaticAnswer = false,
 ) {
   const scope = JSON.stringify([agentId, message?.id]);
+  const keptStates = useRef(new Map<string, PromptState>());
   const [stored, setState] = useState(() => initialState(scope));
-  const state = stored.scope === scope ? stored : initialState(scope);
-  if (stored.scope !== scope) setState(state);
+  const state = stored.scope === scope ? stored : (keptStates.current.get(scope) ?? initialState(scope));
+  if (stored.scope !== scope) {
+    keptStates.current.set(stored.scope, stored);
+    setState(state);
+  }
   const submitting = useRef(new Set<string>());
   const unsentPreview = useRef<{ scope: string; text: string } | undefined>(undefined);
   useEffect(() => {
@@ -67,6 +71,8 @@ export function useQuestionPrompt(
           .filter((label) => state.picks[question.id]?.includes(label))
       : [];
     function update(change: Partial<PromptState>): void {
+      const kept = keptStates.current.get(scope);
+      if (kept) keptStates.current.set(scope, { ...kept, ...change });
       setState((current) => (current.scope === scope ? { ...current, ...change } : current));
     }
 
