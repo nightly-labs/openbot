@@ -3,6 +3,7 @@ import { createPluginShareUrl } from "@openbot/contracts/plugin-links";
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { MARKETPLACE_APPS_ROUTE } from "./marketplace-routes";
 import { PLUGIN_CATALOG_DETAILS, PLUGIN_CATALOG_INDEX, type PluginCatalogDetail } from "./plugin-catalog.generated";
+import { PLUGIN_INDEX_SHARE_IMAGE_PATH } from "./plugin-share-images";
 import { OPENBOT_SITE_URL, type PageSocialImage } from "./site-metadata";
 
 export interface SitePlugin extends PluginCatalogDetail {
@@ -21,8 +22,10 @@ export const PLUGIN_DETAIL_ROUTE = "/plugins/$slug";
 export const PLUGINS_DESCRIPTION =
   "Apps and skills an OpenBot agent can use. Open a plugin in the app, and decide there what it connects to.";
 export const PLUGIN_PAGE_SOCIAL_IMAGE: PageSocialImage = {
-  path: "/social/plugin.jpg",
-  alt: "Plant an idea. Your agents do the rest. OpenBot agents among paper trees",
+  path: PLUGIN_INDEX_SHARE_IMAGE_PATH,
+  alt: "The felt OpenBot icon and the word Plugins on a felt patch",
+  width: 1200,
+  height: 630,
 };
 
 export const SITE_PLUGINS: readonly SitePlugin[] = PLUGIN_CATALOG_INDEX.plugins.flatMap((entry) => {

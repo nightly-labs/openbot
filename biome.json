@@ -30,6 +30,7 @@
       "!**/routeTree.gen.ts",
       "!tools/biome/anti-slop",
       "!tools/ui-foundation/fixtures",
+      "!!apps/auth-api/content-backgrounds/plugins",
       "!!coverage",
       "!!.openbot-build",
       "!!scripts/provider-live/.e2e",

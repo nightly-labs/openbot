@@ -106,6 +106,10 @@ export function drawFeltMarkRow(
   });
 }
 
+export function drawFeltPatchAt(context: CanvasRenderingContext2D, job: ContentImageJob, patch: Rect): void {
+  drawFeltPatch(context, job, copyCanvas(context), patch);
+}
+
 function drawFeltMark(
   context: CanvasRenderingContext2D,
   job: ContentImageJob,
