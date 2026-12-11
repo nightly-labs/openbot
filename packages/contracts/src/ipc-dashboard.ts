@@ -239,13 +239,21 @@ export function dashboardSizeFits(body: DashboardCardBody, cols: number, rows: n
   return type === null ? true : chartFits(type, cols, rows);
 }
 
-export function dashboardNearestSize(body: DashboardCardBody, cols: number, rows: number): DashboardGridSize | null {
+function gridSizesFrom(cols: number, rows: number, wideFirst: boolean): DashboardGridSize[] {
+  const sizes: DashboardGridSize[] = [];
   for (let width = Math.max(1, cols); width <= DASHBOARD_LIMITS.columns; width += 1) {
     for (let height = Math.max(1, rows); height <= DASHBOARD_LIMITS.rows; height += 1) {
-      if (dashboardSizeFits(body, width, height)) return { cols: width, rows: height };
+      sizes.push({ cols: width, rows: height });
     }
   }
-  return null;
+  return wideFirst ? sizes.sort((left, right) => left.rows - right.rows || left.cols - right.cols) : sizes;
+}
+
+export function dashboardNearestSize(body: DashboardCardBody, cols: number, rows: number): DashboardGridSize | null {
+  return (
+    gridSizesFrom(cols, rows, body.kind === "numbers").find((size) => dashboardSizeFits(body, size.cols, size.rows)) ??
+    null
+  );
 }
 
 export interface DashboardGridSize {
@@ -520,6 +528,10 @@ function plainNumberBody(body: DashboardCardBody): DashboardCardBody {
     default:
       return body;
   }
+}
+
+export function dashboardSnapshotUsesNumberForms(snapshot: DashboardSnapshot): boolean {
+  return snapshot.cards.some((card) => plainNumberBody(card.body) !== card.body);
 }
 
 export function dashboardSnapshotWithPlainNumbers(snapshot: DashboardSnapshot): DashboardSnapshot {

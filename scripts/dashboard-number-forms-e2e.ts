@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -75,6 +75,10 @@ function card(cardId: string | undefined): DashboardCard {
   const found = store.getSnapshot().cards.find((candidate) => candidate.id === cardId);
   assert.ok(found, `card ${cardId} exists`);
   return found;
+}
+
+function storedVersion(path: string): number {
+  return z.object({ version: z.number() }).parse(JSON.parse(readFileSync(path, "utf8"))).version;
 }
 
 function shellJson(value: unknown): string {
@@ -155,7 +159,7 @@ const tooSmall = await call("resize numbers row to 1x1", {
   rows: 1,
 });
 assert.equal(tooSmall.success, false);
-assert.deepEqual([tooSmall.result.cols, tooSmall.result.rows], [1, 2]);
+assert.deepEqual([tooSmall.result.cols, tooSmall.result.rows], [2, 1]);
 
 const tall = await call("resize numbers row to 1x2", {
   action: "resize",
@@ -257,6 +261,25 @@ const plainLines = await call("refresh number from plain lines", {
 assert.equal(plainLines.success, true);
 assert.deepEqual(card(plainLines.result.cardId).body, { kind: "stat", value: "1,240", caption: "Since Monday" });
 
+const jsonNumbers = await call("refresh numbers given as JSON numbers", {
+  action: "add",
+  title: "Open issues",
+  number: "0",
+  refresh: { command: shellJson({ number: 12, caption: "On GitHub" }), everySeconds: 3600 },
+});
+assert.equal(jsonNumbers.result.firstUpdate, "done");
+assert.deepEqual(card(jsonNumbers.result.cardId).body, { kind: "stat", value: "12", caption: "On GitHub" });
+
+const otherJson = await call("keep other JSON output as the value", {
+  action: "add",
+  title: "Health",
+  number: "?",
+  refresh: { command: shellJson({ status: "ok" }), everySeconds: 3600 },
+});
+assert.equal(otherJson.result.firstUpdate, "done");
+assert.deepEqual(card(otherJson.result.cardId).body, { kind: "stat", value: '{"status":"ok"}' });
+await call("remove health card", { action: "remove", cardId: otherJson.result.cardId });
+
 const badJson = await call("refuse refresh JSON that does not fit", {
   action: "add",
   title: "Broken",
@@ -279,6 +302,19 @@ await call("remove broken card", { action: "remove", cardId: badJson.result.card
 
 await runCauseEffect(refresher.dispose());
 await runCauseEffect(store.flush());
+assert.equal(storedVersion(join(userData, DASHBOARD_FILE)), 2);
+
+const plainStore = new DashboardStore(join(scratch, "plain", DASHBOARD_FILE));
+await runCauseEffect(plainStore.initialize());
+await runCauseEffect(
+  plainStore.mutate({
+    type: "add",
+    card: { id: "plain-1", agentId, title: "Plain", body: { kind: "stat", value: "1" } },
+  }),
+);
+await runCauseEffect(plainStore.flush());
+assert.equal(storedVersion(join(scratch, "plain", DASHBOARD_FILE)), 1);
+steps.push({ step: "store writes version 1 with no number forms", success: true, result: {} });
 
 mkdirSync(OUT, { recursive: true });
 const report = {
