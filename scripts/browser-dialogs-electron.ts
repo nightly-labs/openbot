@@ -55,7 +55,9 @@ const server = createServer((request, response) => {
   response.setHeader("Content-Type", "text/html; charset=utf-8");
   if (request.url === "/done") response.end('<!doctype html><meta charset="utf-8"><title>done</title>');
   else if (request.url === "/greet")
-    response.end("<!doctype html><title>start</title><script>alert('Welcome'); document.title = 'greeted'</script>");
+    response.end(
+      "<!doctype html><title>start</title><script>if (confirm('Welcome')) document.title = 'greeted'</script>",
+    );
   else response.end(PAGE);
 });
 
@@ -206,20 +208,21 @@ async function main(): Promise<void> {
       assert.equal(await title(contents), "confirm:false");
       recordCases("dismiss-presses-cancel");
 
-      const alert = agentDialog(await click(tabId, "#alert"));
-      assert.equal(alert.type, "alert");
-      assert.equal((await answer(tabId, alert.id, true)).success, true);
-      assert.equal(await title(contents), "alert:done");
-      recordCases("alert-answered");
+      const alertBox = nextBox();
+      const alerted = await click(tabId, "#alert");
+      assert.equal(alerted.success, true, text(alerted));
+      assert.equal(JSON.parse(text(alerted)).dialog, undefined, "The agent got an alert to answer.");
+      assert.match(text(alerted), /OpenBot pressed OK.*Saved/);
+      await waitUntil(async () => (await title(contents)) === "alert:done");
+      assert.equal((await alertBox).aborted, true, "Electron's box stayed open after the alert of an action.");
+      recordCases("action-alert-accepted");
 
       const first = agentDialog(await click(tabId, "#chain"));
-      const second = agentDialog(await answer(tabId, first.id, true));
-      assert.equal(second.type, "alert");
-      assert.equal(second.message, "Second");
-      assert.notEqual(second.id, first.id);
-      assert.equal((await answer(tabId, second.id, true)).success, true);
-      assert.equal(await title(contents), "chain:done");
-      recordCases("chained-dialog-returned");
+      const chained = await answer(tabId, first.id, true);
+      assert.equal(chained.success, true, text(chained));
+      assert.equal(JSON.parse(text(chained)).dialog, undefined, "The agent got the chained alert to answer.");
+      await waitUntil(async () => (await title(contents)) === "chain:done");
+      recordCases("chained-alert-accepted");
 
       const later = agentDialog(await click(tabId, "#later"));
       assert.equal(later.message, "Later?");
