@@ -186,9 +186,7 @@ export const messages = {
     "{provider} süresi içinde yanıt vermedi. Bilgisayar yoğun olabilir. Yeniden denemek için sağlayıcıları yenileyin.",
   "error.provider.stoppedBeforeStart": "{provider}, bu mesaj başlamadan önce durdu. Mesajı yeniden gönderin.",
   "error.provider.sessionStartTimedOut":
-    "{provider} yeni bir sohbeti zamanında açamadı, bu yüzden bu mesaj başlamadı. OpenBot'u çalıştıran bilgisayarda Sağlayıcılar sayfasını açın, {provider} öğesini seçin ve Yeniden başlat'a tıklayın. Sonra tekrar deneyin.",
-  "error.provider.sessionResumeTimedOut":
-    "{provider} bu sohbeti zamanında açamadı, bu yüzden bu mesaj başlamadı. OpenBot'u çalıştıran bilgisayarda Sağlayıcılar sayfasını açın, {provider} öğesini seçin ve Yeniden başlat'a tıklayın. Sonra tekrar deneyin.",
+    "{provider} yeni bir sohbeti zamanında açamadı, bu yüzden bu mesaj başlamadı. Mesajı yeniden gönderin.",
   "error.provider.acpSessionOpenTimedOut":
     "{provider} bu sohbeti zamanında açamadı, bu yüzden bu mesaj başlamadı. Mesajı yeniden gönderin.",
   "error.provider.serviceUnreachable":
