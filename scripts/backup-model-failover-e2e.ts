@@ -1090,6 +1090,75 @@ try {
     return { ran, results, switchErrors };
   });
 
+  await check(
+    "a channel task whose model switch the provider refuses at a limit runs on the backup model",
+    async () => {
+      const switcher = await withBackup("ChannelSwitcher");
+      failing([PRIMARY]);
+      const moved = await send(switcher.id, "work");
+      assert.equal(moved.status, "completed", `The message completes: ${moved.error}`);
+      assert.equal(agentOf(switcher.id).model, BACKUP, "The provider error moved the agent to its backup.");
+      failing([]);
+      const channelId = randomUUID();
+      const actor = { id: "local", name: "Alex" };
+      await runCauseEffect(
+        service.channels.command(
+          {
+            type: "save",
+            operationId: randomUUID(),
+            channelId,
+            draft: {
+              name: "Refused switch",
+              title: "",
+              instructions: "Finish the assigned work.",
+              members: [{ agentId: switcher.id }],
+              leadAgentId: switcher.id,
+            },
+          },
+          actor,
+        ),
+      );
+      const assign = async (text: string) => {
+        const known = new Set(service.channels.store.tasks(channelId).map((task) => task.id));
+        await runCauseEffect(
+          service.channels.command(
+            {
+              type: "send",
+              operationId: randomUUID(),
+              channelId,
+              text,
+              recipientAgentId: switcher.id,
+              replyToMessageId: null,
+              attachmentDraftIds: [],
+            },
+            actor,
+          ),
+        );
+        return waitFor(`the channel task "${text}" to end`, () =>
+          service.channels.store
+            .tasks(channelId)
+            .find((task) => !known.has(task.id) && ["completed", "failed", "paused", "cancelled"].includes(task.state)),
+        );
+      };
+      const first = await assign("channel work on the backup");
+      assert.equal(first.state, "completed", `The first channel task completes: ${first.error}`);
+      refuseModelSwitch([PRIMARY]);
+      await runCauseEffect(service.updateAgent({ agentId: switcher.id, provider: "claude", model: PRIMARY }));
+      const before = turns().length;
+      const task = await assign("channel work after the refused switch");
+      assert.equal(task.state, "completed", `The channel task completes: ${task.error}`);
+      const ran = turns()
+        .slice(before)
+        .filter((turn) => turn.input.includes("channel work after the refused switch"))
+        .map((turn) => turn.model);
+      assert.deepEqual(ran, [BACKUP], "The backup runs the channel task.");
+      assert.equal(agentOf(switcher.id).model, BACKUP, "The agent is on its backup model.");
+      refuseModelSwitch([]);
+      await restart();
+      return { ran, state: task.state };
+    },
+  );
+
   await check("a model switch that the provider refuses at a limit shows the error with no backup model", async () => {
     const lone = await create("Lone");
     await waitFor("the first turn of Lone to end", () =>

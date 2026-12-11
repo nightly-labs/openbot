@@ -198,7 +198,7 @@ const HANDOFF_PROGRESS_TOOL_CALLS = 3;
 
 export type BlockedBackups = "at-limit" | "workspace-only";
 
-const BLOCKED_BACKUPS_TEXT = {
+export const BLOCKED_BACKUPS_TEXT = {
   "at-limit": "error.agent.backupModelsAtLimit",
   "workspace-only": "error.agent.backupModelsWorkspaceOnly",
 } as const satisfies Record<BlockedBackups, string>;

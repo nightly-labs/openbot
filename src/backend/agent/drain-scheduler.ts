@@ -65,7 +65,7 @@ import {
   providerLabel,
 } from "./thread-items";
 import type { ThreadLifecycle } from "./thread-lifecycle";
-import type { DeliveryStart } from "./turn-lifecycle";
+import { BLOCKED_BACKUPS_TEXT, type BlockedBackups, type DeliveryStart } from "./turn-lifecycle";
 import { TurnSlots } from "./turn-slots";
 import { type RunAccount, runAccountOf, type UsageLimitGate } from "./usage-limit-gate";
 import { checkAgentFolders, codexSandboxPolicy, providerWorkspace } from "./workspace-sandbox";
@@ -119,6 +119,8 @@ export interface DrainHooks {
   fromChrome(deliveryId: string): boolean;
   closedQuestions(deliveryId: string): readonly string[];
   requeueChannelDelivery(deliveryId: string, continueWork?: boolean): Effect.Effect<boolean>;
+  keepChannelDelivery(deliveryId: string): Effect.Effect<boolean>;
+  blockedBackups(agentId: string): BlockedBackups | null;
   mayFailOver(agentId: string): boolean;
   followUsageLimit(agentId: string): boolean;
   followPendingRuntime(agentId: string): boolean;
@@ -1364,11 +1366,16 @@ export class DrainScheduler {
           }
           const modelLimited = error instanceof ProviderModelLimitedError;
           const modelNotOffered = error instanceof ProviderModelNotOfferedError;
-          const failsOver =
+          const backupTakes =
             (modelNotOffered || modelLimited) &&
-            !channelDelivery &&
             !messagingDelivery &&
             this.#hooks.mayFailOver(delivery.recipientAgentId);
+          const failsOver =
+            backupTakes &&
+            (!channelDelivery ||
+              (yield* modelLimited
+                ? this.#hooks.requeueChannelDelivery(delivery.id, true)
+                : this.#hooks.keepChannelDelivery(delivery.id)));
           if (modelNotOffered)
             this.#usageLimits.notOffered(delivery.recipientAgentId, requestedModel, error.message, requestedRun);
           if (failsOver) {
@@ -1501,9 +1508,17 @@ export class DrainScheduler {
           this.#mailboxSync.emitQueue(delivery.recipientAgentId);
           yield* this.#answerFailedRequest(delivery.id, delivery.recipientAgentId);
           const startReason = this.#startReason(recipient, error);
+          const blockedBackups =
+            channelDelivery && (modelNotOffered || modelLimited || isPlanLimitDiagnostic(reason))
+              ? this.#hooks.blockedBackups(delivery.recipientAgentId)
+              : null;
           if (this.#channels)
             yield* this.#channels
-              .deliveryFailed(delivery.id, startReason ?? CHANNEL_START_FAILED)
+              .deliveryFailed(
+                delivery.id,
+                startReason ??
+                  (blockedBackups ? sourceText(BLOCKED_BACKUPS_TEXT[blockedBackups]) : CHANNEL_START_FAILED),
+              )
               .pipe(toDeliveryStartFailed);
           this.#messaging?.deliveryFailed(delivery.id, startReason);
           logger.warn("A message did not start.", {
