@@ -2940,7 +2940,7 @@ export async function createApplicationServices({
   const crm = await Effect.runPromise(
     createCrm({
       database: store.database,
-      changed: () => service.notifyCrmChanged(),
+      changed: (customerIds) => service.notifyCrmChanged(customerIds),
       settings: crmSettingsStore(crmPreference),
       sources: {
         keys: {

@@ -55,6 +55,7 @@ import {
   requiredStringColumn,
 } from "../database/database-rows";
 import { withTransaction } from "../database/sqlite-transaction";
+import { cachedStatement } from "../database/statement-cache";
 import type { OpenBotDatabase } from "../openbot-database";
 import { CrmError } from "./crm-handle";
 
@@ -365,6 +366,18 @@ export function decodeCrmCustomer(row: DynamicRecord): CrmCustomer {
   };
 }
 
+const CRM_CUSTOMERS_BY_ID_SQL = `SELECT ${CRM_CUSTOMER_COLUMNS} FROM crm_customers AS c
+  WHERE c.customer_id IN (SELECT value FROM json_each(?2)) ORDER BY c.number`;
+
+export interface CrmAppliedChange {
+  readonly result: CrmApplyResult;
+  readonly customerIds: readonly string[] | null;
+}
+
+interface CrmDecision extends CrmAppliedChange {
+  readonly error: CrmError | null;
+}
+
 export const CRM_PAYMENT_SELECT = `SELECT p.*, c.currency, c.number AS customer_number, c.name AS customer_name,
   ${crmSourceKindColumn("p")} AS source_kind FROM crm_payments AS p JOIN crm_customers AS c ON c.customer_id = p.customer_id`;
 
@@ -603,18 +616,29 @@ export class CrmStore {
     };
   }
 
-  apply(change: CrmChange, actor: CrmActor): CrmApplyResult {
-    if (!isCrmChange(change) || actor.kind !== "person") throw crmRefused("error.crm.invalidChange");
-    const outcome = this.transaction(() =>
-      change.kind === "proposal-decide"
-        ? this.#decide(change.proposalId, change.approve, actor)
-        : { result: new CrmWrite(this, actor, null).apply(change), error: null },
-    );
-    if (outcome.error) throw outcome.error;
-    return outcome.result;
+  customersByIds(customerIds: readonly string[]): CrmCustomer[] {
+    if (customerIds.length === 0) return [];
+    return databaseRows(
+      cachedStatement(this.db, CRM_CUSTOMERS_BY_ID_SQL).all(this.today(), JSON.stringify(customerIds)),
+    ).map(decodeCrmCustomer);
   }
 
-  #decide(proposalId: string, approve: boolean, actor: CrmActor): { result: CrmApplyResult; error: CrmError | null } {
+  apply(change: CrmChange, actor: CrmActor): CrmApplyResult {
+    return this.applyChange(change, actor).result;
+  }
+
+  applyChange(change: CrmChange, actor: CrmActor): CrmAppliedChange {
+    if (!isCrmChange(change) || actor.kind !== "person") throw crmRefused("error.crm.invalidChange");
+    const outcome = this.transaction((): CrmDecision => {
+      if (change.kind === "proposal-decide") return this.#decide(change.proposalId, change.approve, actor);
+      const write = new CrmWrite(this, actor, null);
+      return { result: write.apply(change), error: null, customerIds: write.changedCustomerIds() };
+    });
+    if (outcome.error) throw outcome.error;
+    return { result: outcome.result, customerIds: outcome.customerIds };
+  }
+
+  #decide(proposalId: string, approve: boolean, actor: CrmActor): CrmDecision {
     const row = databaseRow(
       this.db.prepare("SELECT * FROM crm_proposals WHERE proposal_id = ? AND state = 'pending'").get(proposalId),
     );
@@ -643,23 +667,25 @@ export class CrmStore {
       return {
         result: { ok: true, id: null },
         error: approve ? crmMissing("error.crm.proposalMissing") : null,
+        customerIds: [],
       };
     }
     if (this.#sourceOwnsOrGone(change)) {
       reject();
-      return { result: { ok: true, id: null }, error: crmRefused("error.crm.sourceOwned") };
+      return { result: { ok: true, id: null }, error: crmRefused("error.crm.sourceOwned"), customerIds: [] };
     }
+    const write = new CrmWrite(this, actor, agentId);
     let result: CrmApplyResult;
     try {
-      result = withTransaction(this.db, () => new CrmWrite(this, actor, agentId).apply(change));
+      result = withTransaction(this.db, () => write.apply(change));
     } catch (error) {
       if (!(error instanceof CrmError) || !this.db.isTransaction) throw error;
       if (error.code === "refused") throw error;
       reject();
-      return { result: { ok: true, id: null }, error };
+      return { result: { ok: true, id: null }, error, customerIds: [] };
     }
     decide("approved");
-    return { result, error: null };
+    return { result, error: null, customerIds: write.changedCustomerIds() };
   }
 
   #sourceOwnsOrGone(change: CrmProposedChange): boolean {
@@ -729,6 +755,8 @@ export class CrmWrite {
   readonly #proposedBy: string | null;
   readonly #at: string;
   readonly #touched = new Set<string>();
+  readonly #changed = new Set<string>();
+  #changedAll = false;
 
   constructor(store: CrmStore, actor: CrmActor, proposedBy: string | null) {
     this.#store = store;
@@ -763,6 +791,10 @@ export class CrmWrite {
     return this.#at;
   }
 
+  changedCustomerIds(): readonly string[] | null {
+    return this.#changedAll ? null : [...this.#changed];
+  }
+
   log(customerId: string, kind: string, details: CrmDetails): void {
     this.#db
       .prepare(
@@ -785,6 +817,7 @@ export class CrmWrite {
   record(customerId: string, kind: string, details: CrmDetails): void {
     this.log(customerId, kind, details);
     this.#touched.add(customerId);
+    this.#changed.add(customerId);
   }
 
   nextNumber(name: "customer" | "payment"): number {
@@ -818,6 +851,7 @@ export class CrmWrite {
         if (customer.sourceRef !== null)
           this.#db.prepare("INSERT OR IGNORE INTO crm_source_ignored (source_ref) VALUES (?)").run(customer.sourceRef);
         this.#db.prepare("DELETE FROM crm_customers WHERE customer_id = ?").run(customer.id);
+        this.#changed.add(customer.id);
         return null;
       }
       case "plan-create":
@@ -858,23 +892,28 @@ export class CrmWrite {
       case "tag-create":
         return this.#createTag(change.label);
       case "tag-delete":
+        this.#changedAll = true;
         this.#deleteTag(change.tagId);
         return null;
       case "status-create":
         return this.#createStatus(change.label);
       case "status-rename":
+        this.#changedAll = true;
         this.#renameStatus(change.statusId, change.label);
         return null;
       case "status-delete":
+        this.#changedAll = true;
         this.#deleteStatus(change.statusId, change.replaceWith);
         return null;
       case "private-fields": {
+        this.#changedAll = true;
         this.#db.exec("DELETE FROM crm_private_fields");
         const insert = this.#db.prepare("INSERT INTO crm_private_fields (field) VALUES (?)");
         for (const field of change.fields) insert.run(field);
         return null;
       }
       case "agent-access": {
+        this.#changedAll = true;
         const kept = JSON.stringify(change.agentIds);
         this.#db
           .prepare("DELETE FROM crm_agent_access WHERE agent_id NOT IN (SELECT value FROM json_each(?))")
@@ -938,6 +977,7 @@ export class CrmWrite {
     const link = this.#db.prepare("INSERT INTO crm_customer_tags (customer_id, tag_id) VALUES (?, ?)");
     for (const tagId of tagIds) link.run(customerId, tagId);
     this.log(customerId, "customer-created", { number });
+    this.#changed.add(customerId);
     return customerId;
   }
 

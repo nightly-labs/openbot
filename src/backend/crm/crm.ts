@@ -9,7 +9,7 @@ import { CrmStore } from "./crm-store";
 
 export interface CrmDependencies {
   database: OpenBotDatabase;
-  changed: () => void;
+  changed: (customerIds: readonly string[] | null) => void;
   now?: () => Date;
   sources?: CrmSourceDependencies;
   settings?: CrmSettingsStore;
@@ -46,7 +46,7 @@ class Crm extends Context.Service<Crm, CrmShape>()("openbot/backend/Crm") {
         const sources = yield* makeCrmSources({
           store,
           dependencies: dependencies.sources ?? { adapters: [], keys: NO_KEYS },
-          changed: dependencies.changed,
+          changed: () => dependencies.changed(null),
           now,
           enabled: () => settings.get().enabled,
         });
@@ -63,6 +63,9 @@ class Crm extends Context.Service<Crm, CrmShape>()("openbot/backend/Crm") {
           customers: Effect.fn("Crm.customers")(function* (input) {
             return yield* attempt(() => store.customers(input));
           }),
+          customersByIds: Effect.fn("Crm.customersByIds")(function* (customerIds) {
+            return yield* attempt(() => store.customersByIds(customerIds));
+          }),
           payments: Effect.fn("Crm.payments")(function* (input) {
             return yield* attempt(() => store.payments(input));
           }),
@@ -73,13 +76,13 @@ class Crm extends Context.Service<Crm, CrmShape>()("openbot/backend/Crm") {
           setSettings: Effect.fn("Crm.setSettings")(function* (input) {
             const before = settings.get().enabled;
             const next = yield* settings.set(input);
-            if (before !== next.enabled) yield* Effect.sync(dependencies.changed);
+            if (before !== next.enabled) yield* Effect.sync(() => dependencies.changed(null));
             return next;
           }),
           apply: Effect.fn("Crm.apply")(function* (change, actor) {
-            const result = yield* attempt(() => store.apply(change, actor));
-            if (result.ok) yield* Effect.sync(dependencies.changed);
-            return result;
+            const applied = yield* attempt(() => store.applyChange(change, actor));
+            if (applied.result.ok) yield* Effect.sync(() => dependencies.changed(applied.customerIds));
+            return applied.result;
           }),
           agentFind: Effect.fn("Crm.agentFind")(function* (agentId, input) {
             return yield* agentAttempt(() => view.find(agentId, input));
@@ -92,7 +95,7 @@ class Crm extends Context.Service<Crm, CrmShape>()("openbot/backend/Crm") {
           }),
           agentPropose: Effect.fn("Crm.agentPropose")(function* (agentId, input) {
             const proposalId = yield* agentAttempt(() => view.propose(agentId, input));
-            yield* Effect.sync(dependencies.changed);
+            yield* Effect.sync(() => dependencies.changed([]));
             return { proposalId };
           }),
         });

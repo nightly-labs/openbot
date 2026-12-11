@@ -98,24 +98,44 @@ interface SyncHostLog<Viewer> {
 }
 ```
 
-`null` means that the viewer cannot read it: the hub sends `sync-unavailable`. A `readKeys` value
-of `null` for a key means that the row is gone for this viewer.
+`null` means that the viewer cannot read it: the hub sends `sync-unavailable`. A key that
+`readKeys` does not return is gone for this viewer, and the hub sends a delete for it.
 
 1. On `sync-subscribe`, the hub reads the full view for the viewer and diffs it with `have`.
    Upserts are new or changed keys. Deletes are only keys in `have` that are not in the view, so a
-   client never learns the key of a row that it cannot see.
+   client never learns the key of a row that it cannot see. The subscribes that arrive in one
+   turn of the event loop share one read for each viewer key. A `changed`, `changedLog`,
+   `changedAll` or `flush` starts a new shared read, so a later subscribe never gets a view from
+   before the change.
 2. `changed(name, keys?)` marks a collection. `name` can be a base (all parameters) or a full name.
    With `keys` and a `readKeys`, the hub reads only those keys. Otherwise it reads the full view.
    The hub reads in a microtask, once for each viewer key, diffs with the ledger, and pushes the
    difference. An empty diff sends nothing.
 3. `changedLog(name)` marks a log. For each subscriber, the hub calls `since` with the cursor that
-   it sent last and pushes the result.
+   it sent last and pushes the result. When `since` answers `reset`, the hub sends the latest
+   window with the `limit` of the subscribe, not the maximum window. The subscribers with the same
+   viewer key and limit share one `latest` read in a flush or in one turn of subscribes.
 4. Reads can be asynchronous. The hub runs the work of one connection in order, and a barrier
    answers only after the work that came before it.
 5. A read error sends `sync-unavailable` and drops the ledger.
+6. A slow client cannot make the host keep an unlimited queue. The transport gives the bytes that
+   wait to be sent (`bufferedAmount`). When a flush starts and more than 4 MiB wait, or when more
+   than 16 MiB wait after a chunk, the hub stops the work of that connection and the host closes
+   the socket (WebSocket close 1008, "Sync client is too slow"). The client connects again and
+   subscribes with its versions, so it gets only the diff.
 
+The host collections read the row key directly from the encoded wire row (`id`, `agentId` for
+`conversation-reads.v1`, `snapshot` for a snapshot) and check it with `isSyncKey`. The message logs
+read `id`, and a channel row takes its order from `sequence`, which must be an integer. The host
+does not decode its own rows again with the spec decoder. `test:sync` and `test:sync-log` check
+that the wire key is the key of the decoded row.
 `TeamApiServer` calls `changed` and `flush` before it broadcasts a reload event, such as
-`channels-changed`. Thus a client that reloads on that event reads a current copy. An agent, access
+`channels-changed`. Thus a client that reloads on that event reads a current copy. The events
+`channels-changed`, `workflows-changed` and `crm-changed` mark only their keys: the `channelId`,
+the `workflowId`, and the customer IDs of the CRM change. The CRM IDs go from the CRM to the hub
+inside the host process; the `crm-changed` wire event does not change. A CRM change that has no
+customer IDs (an agent proposal) marks nothing. A change that can touch all customers (settings,
+a source sync, a tag or status delete, private fields, agent access) marks the full collection. An agent, access
 or hidden-agent change marks all collections and logs, because these change what a viewer sees.
 The ledger is lost when the connection closes; the client subscribes again and gets the diff.
 
@@ -393,6 +413,10 @@ hand. `test:team-webrtc-wire-parity` decodes valid and invalid sync messages as 
 The `event` frame decoder accepts any JSON payload: only `decodeSyncServerMessage` refuses an
 invalid host message.
 
+`src/main/team-api/sync-hub.test.ts` drives `SyncHub` with test collections and logs. It checks
+the `limit` of a live reset, the shared `latest` read, the shared subscribe read and its end after a
+change, the upserts and deletes of `readKeys`, and the close of a slow client.
+
 `bun run test:sync` (`scripts/sync-e2e.ts`) starts a host and checks the subscribe diff, the push
 before each reload event, an update, a visibility change, the barrier, a reconnect with `have` and
 with a log cursor, older log pages, the team-client store with `mutate`, `sync-unavailable`, and
@@ -400,6 +424,9 @@ the refusals. The report is `.openbot-build/sync/report.json`.
 
 For each collection, the check also compares the subscribe rows with the HTTP route, pushes a
 change through a Team API route, and sends a change that must reach only the right viewer or scope.
+It checks that a channel rename reads only that channel, that a new or deleted workflow and a new
+or deleted customer do not read the full list, that an agent proposal reads no customer, and that
+its approval sends only that customer.
 It checks that `GET /v1/agents/conversation-reads` and `conversation-reads.v1` do not show an agent
 that the member cannot see, that an access change deletes the agent and read rows and ends the
 scoped subscriptions, and that a client without `sync-v1` keeps each reload event and HTTP read.
@@ -410,7 +437,8 @@ same capabilities as the event socket.
 against the HTTP routes: the latest window and each older page (the last page has
 `olderCursor: null`), a new message, an edit, a reaction and a delete through `since`, a message
 inserted in the middle of a turn, a reconnect with `after` that gets only the diff, a reset for an
-unknown cursor, a cursor of another viewer and more than 1,000 changes, `sync-unavailable` for a
+unknown cursor, a cursor of another viewer and more than 1,000 changes, a live reset after more
+than 1,000 changes that sends no more rows than the `limit` of the subscribe, `sync-unavailable` for a
 hidden or unknown agent and a channel that the member cannot see, and `createSyncClient().log`
 with `loadOlder` and a change to a loaded older row. It also rebuilds the latest agent and channel
 pages from the logs, the meta collections and the references, and compares them with the HTTP
