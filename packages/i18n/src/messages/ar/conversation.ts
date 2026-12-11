@@ -142,7 +142,8 @@ export const messages = {
   "conversation.sidePanel.pane.voice": "الصوت",
   "conversation.sidePanel.pane.subagent": "وكيل فرعي",
   "conversation.sideQuestion.emptyTitle": "اسأل عن هذه الدردشة",
-  "conversation.sideQuestion.emptyBody": "يقرأ {name} هذه الدردشة للإجابة. لا يعود أي شيء هنا إليها.",
+  "conversation.sideQuestion.emptyBody":
+    "يقرأ {name} هذه الدردشة للإجابة. لا يعود أي شيء هنا إليها. إغلاق علامة تبويب «سؤال جانبي» أو OpenBot يحذف هذه الأسئلة والإجابات. للاحتفاظ بإجابة، اطرح السؤال في سلسلة.",
   "conversation.sideQuestion.messages": "رسائل السؤال الجانبي",
   "conversation.sideQuestion.placeholder": "اطرح سؤالًا جانبيًا",
   "conversation.sideQuestion.send": "طرح سؤال جانبي",

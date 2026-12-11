@@ -139,7 +139,7 @@ export const messages = {
   "conversation.sidePanel.pane.subagent": "Subagent",
   "conversation.sideQuestion.emptyTitle": "Vraag iets over deze chat",
   "conversation.sideQuestion.emptyBody":
-    "{name} leest deze chat om te antwoorden. Niets hiervan gaat terug naar de chat.",
+    "{name} leest deze chat om te antwoorden. Niets hiervan gaat terug naar de chat. Als je het tabblad “Zijvraag” of OpenBot sluit, worden deze vragen en antwoorden verwijderd. Stel de vraag in een thread om een antwoord te bewaren.",
   "conversation.sideQuestion.messages": "Berichten van zijvraag",
   "conversation.sideQuestion.placeholder": "Stel een zijvraag",
   "conversation.sideQuestion.send": "Zijvraag stellen",
