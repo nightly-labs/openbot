@@ -54,7 +54,13 @@ import {
   type NearSigningRequest,
   nearBackupState,
 } from "./near-wallet-signing";
-import type { NearOwner, NearStoredPayment, NearWalletRecord, NearWalletStore } from "./near-wallet-store";
+import type {
+  NearOwner,
+  NearStoredDeposit,
+  NearStoredPayment,
+  NearWalletRecord,
+  NearWalletStore,
+} from "./near-wallet-store";
 
 const logger = createOpenBotLogger("near-wallet");
 
@@ -77,6 +83,9 @@ const POLICY_POLL_MS = 3_000;
 const TOKEN_CACHE_MS = 60_000;
 const BALANCE_CACHE_MS = 30_000;
 const REPLAY_WINDOW_MS = 60 * 60_000;
+const DEPOSIT_OPEN_MS = 3 * DAY_MS;
+const DEPOSIT_REUSE_MARGIN_MS = 12 * 60 * 60_000;
+const MAX_SAVED_DEPOSITS = 32;
 const SEND_ATTEMPTS = 3;
 const MAX_PREPARED = 32;
 const MAX_ACTIONS_PER_HOUR = 20;
@@ -122,6 +131,7 @@ export class NearWalletService implements NearWallet {
   readonly #scope = Scope.makeUnsafe();
   readonly #listeners = new Set<(status: NearWalletStatus) => void>();
   readonly #ownerQueue = Semaphore.makeUnsafe(1);
+  readonly #depositQueue = Semaphore.makeUnsafe(1);
   readonly #prepared = new Map<string, PreparedPayment>();
   readonly #live = new Set<string>();
   #signingState: NearSigning | null = null;
@@ -323,22 +333,111 @@ export class NearWalletService implements NearWallet {
   readonly deposit = Effect.fn("NearWallet.deposit")(
     function* (this: NearWalletService, input: NearDepositInput) {
       const wallet = yield* this.#activeWallet();
+      const now = this.#now();
+      const saved = this.#store
+        .read()
+        .deposits.find((deposit) => deposit.agentId === wallet.agentId && deposit.assetId === input.assetId);
+      if (
+        saved?.address &&
+        depositOpenUntil(saved) - DEPOSIT_REUSE_MARGIN_MS > now &&
+        (yield* this.#depositWaiting(saved))
+      )
+        return this.#depositView(saved, saved.address);
       const api = yield* this.#grantClient();
+      const pending = saved && !saved.address && saved.createdAt + REPLAY_WINDOW_MS > now ? saved : null;
+      const request = pending ?? {
+        idempotencyKey: newKey(),
+        agentId: wallet.agentId,
+        assetId: input.assetId,
+        createdAt: now,
+        address: null,
+        memo: null,
+        minAmount: null,
+        expiresAt: null,
+        correlationId: null,
+      };
+      if (!pending) yield* this.#saveDeposit(request, now);
       const answer = yield* nearCall((signal) =>
-        api.deposit(wallet.agentId, { origin_asset: input.assetId }, { idempotencyKey: newKey(), signal }),
+        api.deposit(
+          wallet.agentId,
+          { origin_asset: input.assetId },
+          { idempotencyKey: request.idempotencyKey, signal },
+        ),
+      ).pipe(
+        Effect.tapError((error) =>
+          error.cause instanceof AgentApiError && isRefusal(error.cause)
+            ? this.#forgetDeposit(request.idempotencyKey)
+            : Effect.void,
+        ),
       );
       const details = answer.details;
       const address = typeof details.deposit_address === "string" ? details.deposit_address : null;
-      if (!address) return yield* nearFailure(sourceText("error.connector.nearUnexpected", { detail: "deposit" }));
-      return {
+      if (!address) {
+        yield* this.#forgetDeposit(request.idempotencyKey);
+        return yield* nearFailure(sourceText("error.connector.nearUnexpected", { detail: "deposit" }));
+      }
+      const opened: NearStoredDeposit = {
+        ...request,
         address,
         memo: details.memo ?? null,
-        minAmount: depositMinimum(details.min_amount, this.#tokens?.list ?? [], input.assetId),
+        minAmount: details.min_amount ?? null,
         expiresAt: details.expires_at ?? null,
-      } satisfies NearDepositAddress;
+        correlationId: answer.correlation_id,
+      };
+      yield* this.#saveDeposit(opened, now);
+      return this.#depositView(opened, address);
     },
-    (operation) => operation.pipe(Effect.mapError((error) => nearFailure(redactText(failureText(error.cause))))),
+    (operation) =>
+      this.#depositQueue
+        .withPermit(operation)
+        .pipe(Effect.mapError((error) => nearFailure(redactText(failureText(error.cause))))),
   ).bind(this);
+
+  readonly #depositWaiting = Effect.fn("NearWallet.depositWaiting")(function* (
+    this: NearWalletService,
+    deposit: NearStoredDeposit,
+  ) {
+    const correlationId = deposit.correlationId;
+    if (!correlationId) return false;
+    const api = yield* this.#partnerClient();
+    const status = yield* nearCall((signal) => api.getStatus(correlationId, { signal })).pipe(Effect.result);
+    return Result.isSuccess(status) && status.success.status === "PENDING_DEPOSIT";
+  });
+
+  #depositView(deposit: NearStoredDeposit, address: string): NearDepositAddress {
+    return {
+      address,
+      memo: deposit.memo,
+      minAmount: depositMinimum(deposit.minAmount, this.#tokens?.list ?? [], deposit.assetId),
+      expiresAt: deposit.expiresAt,
+    };
+  }
+
+  #saveDeposit(deposit: NearStoredDeposit, now: number) {
+    return this.#store.update((record) =>
+      record.wallet?.agentId === deposit.agentId
+        ? {
+            ...record,
+            deposits: [
+              deposit,
+              ...record.deposits.filter(
+                (saved) =>
+                  saved.agentId === deposit.agentId &&
+                  saved.assetId !== deposit.assetId &&
+                  depositOpenUntil(saved) > now,
+              ),
+            ].slice(0, MAX_SAVED_DEPOSITS),
+          }
+        : record,
+    );
+  }
+
+  #forgetDeposit(idempotencyKey: string) {
+    return this.#store.update((record) => ({
+      ...record,
+      deposits: record.deposits.filter((deposit) => deposit.idempotencyKey !== idempotencyKey),
+    }));
+  }
 
   readonly saveRule = Effect.fn("NearWallet.saveRule")(function* (this: NearWalletService, input: NearRuleInput) {
     return yield* this.#ownerStep(
@@ -1347,6 +1446,11 @@ function fromAtomic(atomic: string, decimals: number): string | null {
   const whole = digits.slice(0, digits.length - decimals);
   const fraction = digits.slice(digits.length - decimals).replace(/0+$/, "");
   return fraction ? `${whole}.${fraction}` : whole;
+}
+
+function depositOpenUntil(deposit: NearStoredDeposit): number {
+  const expires = deposit.expiresAt ? Date.parse(deposit.expiresAt) : Number.NaN;
+  return Number.isFinite(expires) ? expires : deposit.createdAt + DEPOSIT_OPEN_MS;
 }
 
 function depositMinimum(atomic: string | null | undefined, tokens: TokenView[], assetId: string): string | null {
