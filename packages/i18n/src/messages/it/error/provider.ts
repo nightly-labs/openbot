@@ -321,6 +321,8 @@ export const messages = {
     "{provider} non ha accettato lo spazio di lavoro selezionato. Accedi di nuovo e scegli il tuo account personale o un altro spazio di lavoro.",
   "error.provider.codexThreadInUse":
     "Un'altra app Codex ha aperto questa chat, ad esempio l'app desktop di Codex, Codex CLI o un'estensione IDE. Solo un'app alla volta può scrivere in una chat di Codex. Chiudi la chat in quell'app, poi invia di nuovo il messaggio.",
+  "error.provider.codexManagedPolicyRefused":
+    "La policy Codex della tua organizzazione non consente l'accesso usato da questo agente. Chiedi all'amministratore di cambiare la policy oppure scegli un altro provider per questo agente.",
   "error.provider.realtimeLimitZero":
     "Linux ha fermato il provider perché OpenBot ha un limite di CPU in tempo reale pari a 0. Il limite viene dal tuo sistema. Installa e avvia rtkit (`rtkit-daemon`), esegui `systemctl --user restart xdg-desktop-portal`, poi riavvia OpenBot. Riavviare solo xdg-desktop-portal non basta finché manca rtkit.",
   "error.provider.cpuUnsupported":

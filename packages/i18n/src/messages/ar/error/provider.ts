@@ -295,6 +295,8 @@ export const messages = {
     "لم يقبل {provider} مساحة العمل التي اخترتها. سجّل الدخول مرة أخرى واختر حسابك الشخصي أو مساحة عمل أخرى.",
   "error.provider.codexThreadInUse":
     "تطبيق Codex آخر يفتح هذه الدردشة، مثل تطبيق Codex لسطح المكتب أو Codex CLI أو إضافة IDE. يمكن لتطبيق واحد فقط في كل مرة أن يكتب في دردشة Codex. أغلق الدردشة في ذلك التطبيق، ثم أرسل رسالتك مرة أخرى.",
+  "error.provider.codexManagedPolicyRefused":
+    "لا تسمح سياسة Codex في مؤسستك بالوصول الذي يستخدمه هذا الوكيل. اطلب من المسؤول تغيير السياسة، أو اختر مزودًا آخر لهذا الوكيل.",
   "error.provider.realtimeLimitZero":
     "أوقف Linux المزوّد لأن حد وقت المعالج في الوقت الحقيقي لدى OpenBot هو 0. يأتي هذا الحد من نظامك. ثبّت rtkit وشغّله (`rtkit-daemon`)، ثم نفّذ `systemctl --user restart xdg-desktop-portal`، ثم أعد تشغيل OpenBot. إعادة تشغيل xdg-desktop-portal وحدها لا تكفي ما دام rtkit غير مثبّت.",
   "error.provider.cpuUnsupported": "لا يمكن لمعالج هذا الكمبيوتر تشغيل هذا المزوّد. استخدم مزوّدًا آخر.",

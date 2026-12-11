@@ -315,6 +315,8 @@ export const messages = {
     "{provider}에서 선택한 워크스페이스를 받아들이지 않았어요. 다시 로그인하고 개인 계정이나 다른 워크스페이스를 선택하세요.",
   "error.provider.codexThreadInUse":
     "다른 Codex 앱(Codex 데스크톱 앱, Codex CLI, IDE 확장 프로그램 등)이 이 채팅을 열어 두었어요. Codex 채팅에는 한 번에 하나의 앱만 쓸 수 있어요. 그 앱에서 채팅을 닫은 후 메시지를 다시 보내 주세요.",
+  "error.provider.codexManagedPolicyRefused":
+    "조직의 Codex 정책이 이 에이전트가 쓰는 접근 권한을 허용하지 않아요. 관리자에게 정책 변경을 요청하거나 이 에이전트에 다른 제공업체를 선택하세요.",
   "error.provider.realtimeLimitZero":
     "OpenBot의 실시간 CPU 제한이 0이어서 Linux가 공급자를 중지했습니다. 이 제한은 시스템에서 옵니다. rtkit을 설치하고 시작한 다음(`rtkit-daemon`), `systemctl --user restart xdg-desktop-portal`을 실행하고 OpenBot을 다시 시작하세요. rtkit이 없으면 xdg-desktop-portal만 다시 시작해서는 해결되지 않습니다.",
   "error.provider.cpuUnsupported":

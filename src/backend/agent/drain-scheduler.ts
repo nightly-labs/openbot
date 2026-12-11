@@ -6,6 +6,7 @@ import {
   type AgentModelOption,
   type AgentSummary,
   CHANNEL_RESUME_ITEM_TYPE,
+  workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
 import { isFixedSourceText, matchingSourceKeys, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
@@ -58,6 +59,8 @@ import { RoutineStartRetry } from "./routine-start-retry";
 import { sessionSettingsOverrides } from "./session-settings";
 import {
   isCodexCompactionRefusal,
+  isCodexManagedPolicyRefusal,
+  isCodexPolicyNetworkRefusal,
   isCodexThreadInUse,
   isMissingProviderSessionError,
   isRequestTimeout,
@@ -1180,7 +1183,7 @@ export class DrainScheduler {
         !messagingDelivery &&
         batch.every((item) => item.delivery.sender.kind === "user") &&
         this.#conversation.publicThreadId(agent.id, providerThreadId) === this.#store.get(agent.id)?.threadId;
-      const startTurn = (providerThreadId: string) =>
+      const startTurn = (providerThreadId: string, networkAccess?: boolean) =>
         Effect.gen({ self: this }, function* () {
           yield* drainStep(requireServedModel(this.#providers.configRevision(client)));
           const writeAreas = this.#threads.writeAreas();
@@ -1196,6 +1199,7 @@ export class DrainScheduler {
             this.#store.sharedRoot,
             writeAreas,
             runtimeWorkspaceRoots,
+            networkAccess ?? this.#threads.codexNetworkAccess(client),
           ).pipe(toDeliveryStartFailed);
           return yield* this.#threads
             .requestWithArchivedThreadRecovery(
@@ -1236,7 +1240,21 @@ export class DrainScheduler {
       const firstStart = yield* Effect.result(startTurn(threadId));
       let response: Effect.Success<ReturnType<typeof startTurn>>;
       if (Result.isSuccess(firstStart)) response = firstStart.success;
-      else {
+      else if (
+        client.provider === "codex" &&
+        workspaceAccessEnforced(agent) &&
+        this.#threads.codexNetworkAccess(client) &&
+        isCodexPolicyNetworkRefusal(firstStart.failure.cause)
+      ) {
+        response = yield* startTurn(threadId, false);
+        this.#threads.turnOffCodexNetwork(client);
+        logger.warn(
+          "Codex refused network access in the workspace sandbox; turns of this Codex process run without it.",
+          {
+            agentId: agent.id,
+          },
+        );
+      } else {
         if (!routineThreadId && isCodexCompactionRefusal(firstStart.failure.cause)) {
           for (const item of batch) yield* this.#mailbox.restoreQueued(item.delivery.id).pipe(toDeliveryStartFailed);
           this.#compaction.holdForRefusal(agent.id, threadId, client);
@@ -1459,6 +1477,7 @@ export class DrainScheduler {
           }
           const detail = this.#hooks.redactMcp(error instanceof Error ? error.message : String(error));
           const threadInUse = isCodexThreadInUse(error);
+          const managedPolicyRefused = isCodexManagedPolicyRefusal(error);
           const stoppedKey = providerStopped
             ? "error.provider.stoppedBeforeStart"
             : sessionStartTimedOut
@@ -1470,7 +1489,11 @@ export class DrainScheduler {
             stoppedKey && recipient
               ? sourceText(stoppedKey, { provider: providerLabel(providerForAgent(recipient)) })
               : null;
-          const reason = threadInUse ? sourceText("error.provider.codexThreadInUse") : (stoppedReason ?? detail);
+          const reason = threadInUse
+            ? sourceText("error.provider.codexThreadInUse")
+            : managedPolicyRefused
+              ? sourceText("error.provider.codexManagedPolicyRefused")
+              : (stoppedReason ?? detail);
           if (!messagingDelivery && isPlanLimitDiagnostic(reason)) {
             if (!channelDelivery) {
               for (const item of batch)
@@ -1513,7 +1536,7 @@ export class DrainScheduler {
           });
           this.#hooks.emitError(
             "delivery_start_failed",
-            threadInUse || stoppedReason ? reason : error,
+            threadInUse || managedPolicyRefused || stoppedReason ? reason : error,
             delivery.recipientAgentId,
           );
           this.scheduleDrain(delivery.recipientAgentId);
@@ -1808,6 +1831,7 @@ export class DrainScheduler {
 
   #startReason(recipient: AgentSummary | undefined, error: unknown): string | null {
     if (isCodexThreadInUse(error)) return sourceText("error.provider.codexThreadInUse");
+    if (isCodexManagedPolicyRefusal(error)) return sourceText("error.provider.codexManagedPolicyRefused");
     if (!recipient || !(error instanceof Error)) return null;
     const provider = providerForAgent(recipient);
     const statusText =
