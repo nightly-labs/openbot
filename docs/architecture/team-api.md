@@ -802,6 +802,15 @@ list in flight for each agent and one read after it. When an event comes during 
 still keeps the requests from the newest read. `src/main/team-api/route-agent-thread-requests.ts` owns it. Without the
 capability a thread shows no requests.
 
+The optional `agent-thread-requests-events-v1` capability (protocol 10 only) adds the
+`agent-thread-requests-changed` event (`requests`: the same `agentId` and `threads` as the list above). The
+host sends it each time the open requests of an agent change, also when a request starts in a running turn
+and when the last one is answered (then `threads` is empty). A client that gets it shows the requests at
+once and stops the reads of the list on each event. When a read of the list started before the newest
+event, the client keeps the requests of the event. The event goes only to a socket that declares the
+capability, and only for an agent that the member can see. `AgentTasks.requestsChanged` sends it. A host
+without the capability does not send it, and the client uses the reads above.
+
 The optional `agent-usage-limit-v1` capability (protocol 9 only) adds `POST /v1/agent-usage-limit/list`
 (empty body) and `POST /v1/agent-usage-limit/switch` (`agentId`, `provider`, `model`,
 `reasoningEffort`, optional `providerAccountId`). The released `runtime-snapshot` event does not carry

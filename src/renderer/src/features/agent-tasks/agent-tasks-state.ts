@@ -2,10 +2,12 @@ import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
   AgentEvent,
   AgentTask,
+  AgentTaskAwaitedReply,
   AgentTasksSnapshot,
   ArchivedAgentTasksCursor,
   ConversationSnapshot,
 } from "@openbot/contracts/ipc";
+import type { AgentThreadRequests } from "@openbot/contracts/team-protocol/agent-thread-requests-v1";
 import type { AppTextKey } from "@openbot/i18n";
 import { retryOperationIds } from "@openbot/team-client/retry-operation-id";
 import { currentText } from "@openbot/ui/text";
@@ -23,7 +25,8 @@ export type AgentTaskEvent = Extract<
       | "agent-tasks-changed"
       | "agent-task-conversation"
       | "agent-task-conversation-delta"
-      | "agent-thread-reads-changed";
+      | "agent-thread-reads-changed"
+      | "agent-thread-requests-changed";
   }
 >;
 
@@ -32,7 +35,8 @@ export function isAgentTaskEvent(event: { type: string }): event is AgentTaskEve
     event.type === "agent-tasks-changed" ||
     event.type === "agent-task-conversation" ||
     event.type === "agent-task-conversation-delta" ||
-    event.type === "agent-thread-reads-changed"
+    event.type === "agent-thread-reads-changed" ||
+    event.type === "agent-thread-requests-changed"
   );
 }
 
@@ -135,6 +139,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
   const listReads = new Map<string, number>();
   const reloadAgain = new Map<string, boolean>();
   const eventsWithoutRequests = new Set<string>();
+  const pushedRequests = new Map<string, { version: number; byTask: Map<string, AgentTaskAwaitedReply[]> }>();
   const readRequests = new Map<string, number>();
   const unreadRequests = new Map<string, number>();
   const readMarks = new Map<string, string>();
@@ -197,6 +202,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
   }
 
   function setSnapshot(snapshot: AgentTasksSnapshot): boolean {
+    const pushed = pushedRequests.has(snapshot.agentId);
     const listed = new Set(snapshot.tasks.map((task) => task.id));
     const pages = untrack(() => keptArchivedPages(snapshot, listed));
     const ids = new Set([...listed, ...(pages?.tasks.map((task) => task.id) ?? [])]);
@@ -225,7 +231,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
       if (task.awaitedReplies === undefined && held.awaitedReplies) {
         next.awaitedReplies = held.awaitedReplies.map((reply) => ({ ...reply }));
         const becameIdle = task.state !== held.state && task.state === "idle";
-        if (becameIdle || held.awaitedReplies.length > 0) staleQueue = true;
+        if (becameIdle || (!pushed && held.awaitedReplies.length > 0)) staleQueue = true;
       }
       return next;
     });
@@ -541,6 +547,28 @@ export function createAgentTasks(options: AgentTasksOptions) {
     });
   }
 
+  function applyRequestsChanged(requests: AgentThreadRequests): void {
+    const byTask = new Map(requests.threads.map((thread) => [thread.taskId, thread.requests]));
+    const version = (pushedRequests.get(requests.agentId)?.version ?? 0) + 1;
+    pushedRequests.set(requests.agentId, { version, byTask });
+    setState((current) => {
+      for (const task of current.snapshots[requests.agentId]?.tasks ?? [])
+        task.awaitedReplies = (byTask.get(task.id) ?? []).map((reply) => ({ ...reply }));
+    });
+  }
+
+  function withPushedRequests(snapshot: AgentTasksSnapshot, version: number | undefined): AgentTasksSnapshot {
+    const pushed = pushedRequests.get(snapshot.agentId);
+    if (!pushed || pushed.version === version) return snapshot;
+    return {
+      ...snapshot,
+      tasks: snapshot.tasks.map((task) => ({
+        ...task,
+        awaitedReplies: (pushed.byTask.get(task.id) ?? []).map((reply) => ({ ...reply })),
+      })),
+    };
+  }
+
   function unreadKey(snapshot: AgentTasksSnapshot): string {
     return snapshot.tasks.map((task) => `${task.id}:${task.state}:${task.outcome}:${task.updatedAt}`).join("|");
   }
@@ -548,6 +576,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
   function applyEvent(event: AgentTaskEvent): void {
     if (event.type === "agent-tasks-changed") applyTasksChanged(event.snapshot);
     else if (event.type === "agent-thread-reads-changed") loadUnread(event.agentId);
+    else if (event.type === "agent-thread-requests-changed") applyRequestsChanged(event.requests);
     else if (event.type === "agent-task-conversation") applyConversation(event.taskId, event.snapshot);
     else applyDelta(event);
   }
@@ -557,12 +586,14 @@ export function createAgentTasks(options: AgentTasksOptions) {
     listRequests.set(agentId, request);
     const read = (listReads.get(agentId) ?? 0) + 1;
     listReads.set(agentId, read);
+    const pushedVersion = pushedRequests.get(agentId)?.version;
     return port()
       .listTasks(agentId)
-      .then((snapshot) => {
+      .then((listed) => {
         if (!scopeIsCurrent()) return false;
+        const snapshot = withPushedRequests(listed, pushedVersion);
         if (listRequests.get(agentId) !== request) {
-          if (listReads.get(agentId) === read) keepAwaitedReplies(snapshot);
+          if (listReads.get(agentId) === read && snapshot === listed) keepAwaitedReplies(snapshot);
           return false;
         }
         setSnapshot(snapshot);
