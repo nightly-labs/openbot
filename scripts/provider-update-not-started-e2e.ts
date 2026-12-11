@@ -72,6 +72,9 @@ interface Report {
   manager?: {
     phaseAfterFailure: string;
     savedAfterFailure: string;
+    offerAfterFailure: string | null;
+    offerAfterRestart: string | null;
+    laterOfferAfterRestart: string | null;
     phaseAfterRetry: string;
     savedAfterRetry: string;
   };
@@ -200,31 +203,34 @@ async function updateManager(): Promise<NonNullable<Report["manager"]>> {
   const savedPath = join(store, ".not-started-versions-linux-x64.json");
   const saved = async (): Promise<string> => (await readFile(savedPath, "utf8").catch(() => "")).trim();
   let starts = 0;
-  const manager = new ProviderRuntimeManager({
-    root: store,
-    downloadRoot: join(root, "manager", "downloads"),
-    platform: "linux",
-    architecture: "x64",
-    lock,
-    availableDiskBytes: async () => Number.MAX_SAFE_INTEGER,
-    fetchImpl: async (input) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-      if (url.endsWith("/LICENSE")) return new Response(license);
-      if (url.endsWith(".tar.gz"))
-        return new Response(archive, { headers: { "content-length": String(archive.length) } });
-      return new Response("not found", { status: 404 });
-    },
-    updateRuntime: (_runtime, install) =>
-      install().pipe(
-        Effect.flatMap(() => {
-          starts += 1;
-          return starts === 1
-            ? Effect.fail(new ProviderRuntimeFailure({ cause: new ProviderCliVersionNotStartedError("did not start") }))
-            : Effect.void;
-        }),
-      ),
-  });
-  const codexPhase = (phase: string): Promise<ProviderRuntimeSnapshot> =>
+  const createManager = (codexVersion: string) =>
+    new ProviderRuntimeManager({
+      root: store,
+      downloadRoot: join(root, "manager", "downloads"),
+      platform: "linux",
+      architecture: "x64",
+      lock: { ...lock, codex: { ...lock.codex, version: codexVersion, tag: `rust-v${codexVersion}` } },
+      availableDiskBytes: async () => Number.MAX_SAFE_INTEGER,
+      fetchImpl: async (input) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        if (url.endsWith("/LICENSE")) return new Response(license);
+        if (url.endsWith(".tar.gz"))
+          return new Response(archive, { headers: { "content-length": String(archive.length) } });
+        return new Response("not found", { status: 404 });
+      },
+      updateRuntime: (_runtime, install) =>
+        install().pipe(
+          Effect.flatMap(() => {
+            starts += 1;
+            return starts === 1
+              ? Effect.fail(
+                  new ProviderRuntimeFailure({ cause: new ProviderCliVersionNotStartedError("did not start") }),
+                )
+              : Effect.void;
+          }),
+        ),
+    });
+  const codexPhase = (manager: ProviderRuntimeManager, phase: string): Promise<ProviderRuntimeSnapshot> =>
     new Promise((resolveWait, reject) => {
       const timer = setTimeout(() => reject(new Error(`Timed out waiting for Codex to be ${phase}.`)), WAIT_MS);
       const listener = (snapshot: ProviderRuntimeSnapshot) => {
@@ -235,23 +241,45 @@ async function updateManager(): Promise<NonNullable<Report["manager"]>> {
       };
       manager.on("status", listener);
     });
+  const offerAfterStart = async (codexVersion: string) => {
+    const manager = createManager(codexVersion);
+    try {
+      return (await runCauseEffect(manager.initialize())).providers.codex.availableVersion ?? null;
+    } finally {
+      await runCauseEffect(manager.stop()).catch(() => undefined);
+    }
+  };
+
+  const first = createManager(version);
+  let failure: ProviderRuntimeSnapshot;
   try {
-    await runCauseEffect(manager.initialize());
-    const failed = codexPhase("download-error");
-    await runCauseEffect(manager.download("codex"));
-    const failure = await failed;
-    const savedAfterFailure = await saved();
-    const ready = codexPhase("ready");
-    await runCauseEffect(manager.download("codex"));
+    await runCauseEffect(first.initialize());
+    const failed = codexPhase(first, "download-error");
+    await runCauseEffect(first.download("codex"));
+    failure = await failed;
+  } finally {
+    await runCauseEffect(first.stop()).catch(() => undefined);
+  }
+  const savedAfterFailure = await saved();
+  const offerAfterRestart = await offerAfterStart(version);
+  const laterOfferAfterRestart = await offerAfterStart("999.1.0");
+  const retried = createManager(version);
+  try {
+    await runCauseEffect(retried.initialize());
+    const ready = codexPhase(retried, "ready");
+    await runCauseEffect(retried.download("codex"));
     const done = await ready;
     return {
       phaseAfterFailure: failure.providers.codex.phase,
       savedAfterFailure,
+      offerAfterFailure: failure.providers.codex.availableVersion ?? null,
+      offerAfterRestart,
+      laterOfferAfterRestart,
       phaseAfterRetry: done.providers.codex.phase,
       savedAfterRetry: await saved(),
     };
   } finally {
-    await runCauseEffect(manager.stop()).catch(() => undefined);
+    await runCauseEffect(retried.stop()).catch(() => undefined);
   }
 }
 
@@ -270,6 +298,9 @@ try {
     kept(report.runningProvider) &&
     report.manager.phaseAfterFailure === "download-error" &&
     report.manager.savedAfterFailure === JSON.stringify({ codex: "999.0.0" }) &&
+    report.manager.offerAfterFailure === null &&
+    report.manager.offerAfterRestart === null &&
+    report.manager.laterOfferAfterRestart === "999.1.0" &&
     report.manager.phaseAfterRetry === "ready" &&
     report.manager.savedAfterRetry === JSON.stringify({});
 } catch (error) {

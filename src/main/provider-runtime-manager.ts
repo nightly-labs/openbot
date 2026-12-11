@@ -276,8 +276,11 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
         const offer =
           missingCopy || (installed !== null && installed !== undefined && olderVersion(installed, version));
         const automatic = this.#updatesAutomatically(provider, this.#target);
+        const notStarted = this.#notStarted.get(provider) === version;
         providers[provider].availableVersion =
-          offer && !configuredCliPath(provider) && !automatic && this.#isProviderOn(provider) ? version : null;
+          offer && !configuredCliPath(provider) && !automatic && !notStarted && this.#isProviderOn(provider)
+            ? version
+            : null;
       }
     }
     const hermes = this.#hermesInstaller?.status();
