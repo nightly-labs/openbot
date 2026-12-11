@@ -7,3 +7,5 @@
   time now holds the model for 10 minutes, then 20, 40 and up to 4 hours while it continues. When the
   provider cannot show usage, the agent goes back for one try and the chat says so.
 - The agent no longer waits for the usage check before it works on the backup model.
+- After a restart, an agent on its backup model goes back only on proof. When the provider cannot
+  show usage, the agent tries its own model after 10 minutes, not at once.

@@ -1923,7 +1923,8 @@ the note reads `status.agent.modelTriedAfterLimit`. A limit with no reset time h
 10 minutes, then 20, 40 and up to 4 hours while the limit comes back with no proof between. A held
 reading of a full window also keeps the model out of the backup order of other agents; a missing
 reading does not. The state stays in memory, so after a restart the first return reads the usage
-again.
+again and counts the restart as the start of a first 10 minute hold. The holds of the gate also stay
+in memory: after a restart, held work runs once on the limited model before the limit holds it again.
 
 A turn that wrote text or ran a tool fails with its error, as with no backup. Tasks, channel tasks,
 a refused `turn/start`, and a provider that fails to start do not fail over. A message runs again at

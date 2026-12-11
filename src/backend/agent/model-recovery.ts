@@ -116,8 +116,8 @@ export class ModelRecovery {
       this.#known.add(key);
       state = {
         limit,
-        blockedAt: 0,
-        strikes: 0,
+        blockedAt: Date.now(),
+        strikes: 1,
         needsProof: true,
         resetAt: null,
         check: null,
@@ -211,7 +211,7 @@ export class ModelRecovery {
 }
 
 function untimedHoldMs(strikes: number): number {
-  return strikes < 1 ? 0 : Math.min(UNTIMED_HOLD_MAX_MS, UNTIMED_HOLD_MS * 2 ** (strikes - 1));
+  return Math.min(UNTIMED_HOLD_MAX_MS, UNTIMED_HOLD_MS * 2 ** (strikes - 1));
 }
 
 export function spentWindowReset(usage: AccountUsage): number | null {
