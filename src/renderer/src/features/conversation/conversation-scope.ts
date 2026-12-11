@@ -115,6 +115,21 @@ function builtInBrowserPage(url: string): boolean {
   return (page?.protocol === "http:" || page?.protocol === "https:") && relayableSignInLink(url) === null;
 }
 
+function isSentCopy(message: AgentMessage, send: PendingSend): boolean {
+  const names = (message.attachments ?? []).map((attachment) => attachment.name);
+  return (
+    message.body.trim() === send.text.trim() &&
+    (message.replyToMessageId ?? null) === send.draft.replyToMessageId &&
+    names.length === send.draft.attachments.length &&
+    send.draft.attachments.every((attachment, index) => attachment.name === names[index])
+  );
+}
+
+function onlySentCopy(rows: readonly AgentMessage[], send: PendingSend): AgentMessage | undefined {
+  const copies = rows.filter((message) => isSentCopy(message, send));
+  return copies.length === 1 ? copies[0] : undefined;
+}
+
 function newAnswerAtEnd(
   rows: readonly AgentMessage[],
   drawnBefore: ReadonlyMap<VirtualItem["key"], number>,
@@ -836,33 +851,47 @@ export function createConversationViewScope(props: ConversationProps) {
   const viewIsMounted = createScopeGuard();
   let attachmentPicker: HTMLInputElement | undefined;
   const ownMessagesBefore = new Map<string, ReadonlySet<string>>();
-  const channelSentIds = createMemo((): ReadonlyMap<string, string> => {
+  const readerKnown = () =>
+    (props.presence.serverId === null || props.presence.serverId === props.server?.id) &&
+    props.presence.members.some((member) => props.isOwnSender(member.id));
+  const ownMessage = (message: AgentMessage) =>
+    channel
+      ? channel.ownMessage(message)
+      : message.author === "you" &&
+        (!message.senderMember || !readerKnown() || props.isOwnSender(message.senderMember.id));
+  const awaitsArrival = (send: PendingSend) =>
+    !send.messageId &&
+    (channel ? send.state === "sending" || send.unconfirmed : send.state === "sending" && !send.queued);
+  const arrivedSentIds = createMemo((): ReadonlyMap<string, string> => {
     const found = new Map<string, string>();
-    if (!channel) return found;
     const sends = currentPendingSends();
-    const waiting = sends.filter((send) => (send.state === "sending" || send.unconfirmed) && !send.messageId);
+    const waiting = sends.filter(awaitsArrival);
     for (const id of ownMessagesBefore.keys())
       if (!waiting.some((send) => send.clientMessageId === id)) ownMessagesBefore.delete(id);
     if (waiting.length === 0) return found;
-    const own = props.messages.filter((message) => channel.ownMessage(message));
+    const own = props.messages.filter(ownMessage);
     const taken = new Set(sends.flatMap((send) => (send.messageId ? [send.messageId] : [])));
     for (const send of waiting) {
       const before = ownMessagesBefore.get(send.clientMessageId);
       if (!before) {
-        ownMessagesBefore.set(send.clientMessageId, new Set(own.map((message) => message.id)));
+        ownMessagesBefore.set(
+          send.clientMessageId,
+          new Set((channel ? own : props.messages).map((message) => message.id)),
+        );
         continue;
       }
       const after = own.filter((message) => !before.has(message.id) && !taken.has(message.id));
-      const match =
-        after.find((message) => message.body.trim() === send.text.trim()) ??
-        (waiting.length === 1 && !send.unconfirmed ? after[0] : undefined);
+      const match = channel
+        ? (after.find((message) => message.body.trim() === send.text.trim()) ??
+          (waiting.length === 1 && !send.unconfirmed ? after[0] : undefined))
+        : onlySentCopy(after, send);
       if (!match) continue;
       found.set(send.clientMessageId, match.id);
       taken.add(match.id);
     }
     return found;
   });
-  const sentMessageId = (send: PendingSend) => send.messageId ?? channelSentIds().get(send.clientMessageId) ?? null;
+  const sentMessageId = (send: PendingSend) => send.messageId ?? arrivedSentIds().get(send.clientMessageId) ?? null;
   const drawnHostIds = createMemo(() =>
     currentPendingSends().some((send) => sentMessageId(send))
       ? new Set([
@@ -913,21 +942,28 @@ export function createConversationViewScope(props: ConversationProps) {
       ? currentPendingSends().find((send) => `${PENDING_SEND_ID_PREFIX}${send.clientMessageId}` === messageId)
       : undefined;
   const handedOverRowKeys = createMemo<ReadonlyMap<string, string>>((previous = new Map()) => {
-    const usedKeys = new Set(previous.values());
-    const sent = currentPendingSends().flatMap((send) => {
+    const sends = currentPendingSends();
+    const stillHandedOver = ([messageId, rowKey]: readonly [string, string]) => {
+      const send = sends.find((candidate) => `${PENDING_SEND_ID_PREFIX}${candidate.clientMessageId}` === rowKey);
+      return !send || sentMessageId(send) === messageId;
+    };
+    const kept = [...previous].filter(stillHandedOver);
+    const current = kept.length === previous.size ? previous : new Map(kept);
+    const usedKeys = new Set(current.values());
+    const sent = sends.flatMap((send) => {
       const messageId = sentMessageId(send);
       const rowKey = `${PENDING_SEND_ID_PREFIX}${send.clientMessageId}`;
-      if (!messageId || previous.has(messageId) || usedKeys.has(rowKey)) return [];
+      if (!messageId || current.has(messageId) || usedKeys.has(rowKey)) return [];
       usedKeys.add(rowKey);
       return [[messageId, rowKey] as const];
     });
-    return sent.length ? new Map([...previous, ...sent]) : previous;
+    return sent.length ? new Map([...current, ...sent]) : current;
   });
   createEffect(
     () => ({
       target: currentTarget(),
       confirmed: currentPendingSends().flatMap((send) => {
-        const messageId = send.unconfirmed ? channelSentIds().get(send.clientMessageId) : undefined;
+        const messageId = send.unconfirmed ? arrivedSentIds().get(send.clientMessageId) : undefined;
         return messageId ? [{ clientMessageId: send.clientMessageId, messageId }] : [];
       }),
     }),
@@ -2738,7 +2774,7 @@ export function createConversationViewScope(props: ConversationProps) {
     }
   });
 
-  async function openExternalMessageUrl(url: string, options: { ownBrowser?: boolean } = {}) {
+  async function openExternalMessageUrl(url: string, options: { ownBrowser?: boolean; fromThread?: boolean } = {}) {
     const target = currentTarget();
     const runtime = conversationRuntime(props);
     try {
@@ -2758,7 +2794,9 @@ export function createConversationViewScope(props: ConversationProps) {
         if (page) setMessageLinkRelay({ url, target, page });
       } else await runtime.openUrl(url);
     } catch (error) {
-      setScopedComposerError(currentText().t("composer.error.openLink"), target, error);
+      const message = currentText().t("composer.error.openLink");
+      if (options.fromThread) actionToast.error(message);
+      else setScopedComposerError(message, target, error);
     }
   }
 

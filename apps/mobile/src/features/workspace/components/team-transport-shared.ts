@@ -24,6 +24,7 @@ import type {
 } from "@openbot/team-client/remote-peer";
 import { remoteWorkspaceReadTimeout } from "@openbot/team-client/remote-recovery";
 import { referenceFrom } from "@openbot/user-errors";
+import * as Crypto from "expo-crypto";
 import { File } from "expo-file-system";
 import { supportLog, supportLogUrl } from "@/features/support/model/support-log";
 import { InactiveRequestError } from "@/features/workspace/model/pending-approvals";
@@ -67,6 +68,13 @@ export function teamCommand(id: string, next: RemoteTeamCommandInput): RemoteTea
 
 const partialFile = (uri: string) => new File(`${uri}.part`);
 
+const ownBuffer = (bytes: Uint8Array): Uint8Array<ArrayBuffer> =>
+  bytes.buffer instanceof ArrayBuffer
+    ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    : new Uint8Array(bytes);
+
+const hexBytes = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+
 function removePartialFile(uri: string) {
   try {
     const part = partialFile(uri);
@@ -105,7 +113,18 @@ export function createTeamFileTransfers(cancelUpload: () => void) {
     }
     return new File(ref);
   };
+  const savedPart = (ref: string) => {
+    if (!downloadFiles.has(ref)) throw new Error("The file is not part of a download.");
+    return partialFile(ref);
+  };
   return {
+    nativeActions: {
+      writeDownloadBytes: async ({ ref, bytes, append }: { ref: string; bytes: Uint8Array; append: boolean }) =>
+        savedPart(ref).write(bytes, { append }),
+      digestDownloadFile: async (ref: string) => savedPart(ref).digest("SHA-256"),
+      digestDownloadBytes: async (bytes: Uint8Array) =>
+        hexBytes(new Uint8Array(await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, ownBuffer(bytes)))),
+    },
     run(
       command: RemoteTeamCommand,
       send: (command: RemoteTeamCommand) => Promise<RemoteTeamCommandResult>,
