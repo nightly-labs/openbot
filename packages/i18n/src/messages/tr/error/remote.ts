@@ -182,6 +182,8 @@ export const messages = {
   "error.remote.sessionNotActive": "Uzak oturum etkin değil.",
   "error.remote.accountSessionEnded": "Hesap oturumu sona erdi.",
   "error.remote.hostOffline": "Ana makine çevrim dışı.",
+  "error.remote.ownerSignedOutHere":
+    "Bu sunucu bu bilgisayarda. Yalnızca sahibinin hesabı burada OpenBot'ta oturum açmışken çalışır. Açmak için sahip hesabıyla oturum açın.",
   "error.remote.sessionEnded": "Uzak oturum sona erdi.",
   "error.remote.ticketInvalidOrExpired": "Uzak bilet geçersiz veya süresi dolmuş.",
   "error.remote.signalInvalidMessage": "Signal geçersiz bir mesaj döndürdü.",

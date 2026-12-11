@@ -383,6 +383,10 @@ export class TeamStore {
     return this.#state ? identityOf(this.#state) : null;
   }
 
+  isInactiveHost(serverId: string): boolean {
+    return this.#file.hosts.some((host) => host !== this.#state && host.serverId === serverId);
+  }
+
   getOwnerEmail(): string | null {
     return this.#state?.members.find((member) => member.role === "owner")?.email ?? null;
   }

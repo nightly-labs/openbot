@@ -28,6 +28,7 @@ export const messages = {
   "server.connection.panelsFailed": "โหลดแผงบางส่วนของเวิร์กสเปซไม่สำเร็จ ลองอีกครั้ง",
   "server.connection.retry": "ลองอีกครั้ง",
   "server.connection.manage": "เปิดการตั้งค่า",
+  "server.connection.switchAccount": "สลับบัญชี",
   "server.connection.restored": "กู้คืนการเชื่อมต่อกับ {name} แล้ว",
   "server.connection.details": "รายละเอียด",
   "server.status.steps": "ขั้นตอนการเชื่อมต่อ",

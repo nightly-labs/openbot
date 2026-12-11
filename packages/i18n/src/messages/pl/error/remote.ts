@@ -182,6 +182,8 @@ export const messages = {
   "error.remote.sessionNotActive": "Zdalna sesja nie jest aktywna.",
   "error.remote.accountSessionEnded": "Sesja konta zakończyła się.",
   "error.remote.hostOffline": "Host jest offline.",
+  "error.remote.ownerSignedOutHere":
+    "Ten serwer jest na tym komputerze. Działa tylko wtedy, gdy konto jego właściciela jest tutaj zalogowane w OpenBot. Zaloguj się kontem właściciela, aby go otworzyć.",
   "error.remote.sessionEnded": "Zdalna sesja zakończyła się.",
   "error.remote.ticketInvalidOrExpired": "Zdalny bilet jest nieprawidłowy lub wygasł.",
   "error.remote.signalInvalidMessage": "Signal zwrócił nieprawidłową wiadomość.",
