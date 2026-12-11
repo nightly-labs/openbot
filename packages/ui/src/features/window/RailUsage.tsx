@@ -347,7 +347,7 @@ function ProviderSection(props: UsageActions & { rows: Row[]; first: Row; now: n
             title={t("account.usage.refreshTitle")}
             onClick={() => void refresh()}
           >
-            <RefreshCw class={refreshing() ? "icon-spinning" : undefined} aria-hidden="true" />
+            <RefreshCw class={refreshing() ? "icon-spinning" : ""} aria-hidden="true" />
           </Button>
         </Show>
         <Button
@@ -446,7 +446,7 @@ export function RailUsage(props: UsageActions & { groups: ProviderUsage[]; overf
           class="ui-popover-menu-surface usage-rail-panel"
           data-view={sections().some((rows) => rows.length > 1) ? "overview" : "single"}
         >
-          <Popover.Title class="sr-only">{label()}</Popover.Title>
+          <Popover.Title class="sr-only">{t("account.usage.title")}</Popover.Title>
           <For each={sections()} keyed={(rows) => rows[0]?.provider}>
             {(rows) => (
               <Show when={rows()[0]}>
