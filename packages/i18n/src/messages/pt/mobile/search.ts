@@ -2,7 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/search";
 
 export const messages = {
-  "mobile.search.clear": "Limpar busca",
+  "mobile.search.clear": "Limpar pesquisa",
   "mobile.search.close": "Fechar busca",
   "mobile.search.goTo": "Ir para",
   "mobile.search.placeholder": "Pesquise ou digite @ para iniciar um tópico",
@@ -33,14 +33,14 @@ export const messages = {
   "mobile.search.clearFilter": "Limpar filtro",
   "mobile.search.seeAll": "Ver tudo",
   "mobile.search.seeAllLabel": "Ver tudo em {section}",
-  "mobile.search.emptyTitle": "Nenhum resultado encontrado",
-  "mobile.search.emptyBody": "Tente outra busca.",
+  "mobile.search.emptyTitle": "Nenhum resultado correspondente",
+  "mobile.search.emptyBody": "Tente uma busca diferente.",
   "mobile.search.hintTitle": "Buscar mensagens",
   "mobile.search.hintBody": "Digite uma palavra de uma mensagem em um chat com um agente.",
   "mobile.search.loading": "Buscando…",
   "mobile.search.failedTitle": "Não foi possível carregar todos os resultados",
-  "mobile.search.errorBody": "Verifique a conexão com este computador e tente novamente.",
-  "mobile.search.showMore": "Mostrar mais mensagens",
+  "mobile.search.errorBody": "Verifique a conexão com este computador e tente de novo.",
+  "mobile.search.showMore": "Ver mais mensagens",
   "mobile.search.showMoreFiles": "Mostrar mais arquivos",
   "mobile.search.youWrote": "Você: {text}",
   "mobile.search.authorText": "{author}: {text}",
