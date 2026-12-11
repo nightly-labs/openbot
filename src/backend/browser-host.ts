@@ -1861,7 +1861,7 @@ export class BrowserHost {
       );
     const protection = { origin: url.origin, submitted: false, replaced: false, running: false };
     tab.secret = protection;
-    this.#elementNotes.secretStarted(tab);
+    this.#elementNotes.secretChanged(tab);
     stopCookieBanners(tab.contents);
     this.#syncAttachedView();
     return yield* Effect.gen({ self: this }, function* () {
@@ -1930,6 +1930,7 @@ export class BrowserHost {
             tab.secret = undefined;
             this.#syncAttachedView();
             this.#emitChanged();
+            this.#elementNotes.secretChanged(tab);
           }
         },
         submit: (secret: string, vault: boolean, code?: string) =>
@@ -2055,6 +2056,7 @@ export class BrowserHost {
                     this.#syncAttachedView();
                   }
                   this.#emitChanged();
+                  this.#elementNotes.secretChanged(tab);
                 }),
               ),
             );
@@ -2066,6 +2068,7 @@ export class BrowserHost {
         Effect.gen({ self: this }, function* () {
           tab.secret = undefined;
           this.#syncAttachedView();
+          this.#elementNotes.secretChanged(tab);
           const reason = error.cause instanceof Error ? ` ${error.cause.message.replace(/\.?\s*$/u, ".")}` : "";
           return yield* browserFailure(
             new Error(`Secure authentication is unavailable.${reason} Correct the request, or use browser takeover.`),

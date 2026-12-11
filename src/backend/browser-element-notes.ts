@@ -135,7 +135,12 @@ export class BrowserElementNotePicker {
   }).bind(this);
 
   withoutPassivePins<A, E, R>(tab: BrowserHostTab, effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> {
-    if (tab.elementNotes?.picking !== false || pagePins(tab).length === 0) return effect;
+    return Effect.suspend(() =>
+      tab.elementNotes?.picking !== false || pagePins(tab).length === 0 ? effect : this.#concealedDuring(tab, effect),
+    );
+  }
+
+  #concealedDuring<A, E, R>(tab: BrowserHostTab, effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> {
     return Effect.acquireUseRelease(
       Effect.sync(() => this.#concealing.set(tab, (this.#concealing.get(tab) ?? 0) + 1)).pipe(
         Effect.andThen(run(tab, PICKER_CONCEAL_SCRIPT).pipe(Effect.timeoutOption(CONCEAL_TIMEOUT_MS), Effect.ignore)),
@@ -158,7 +163,7 @@ export class BrowserElementNotePicker {
     );
   }
 
-  secretStarted(tab: BrowserHostTab): void {
+  secretChanged(tab: BrowserHostTab): void {
     if (tab.elementNotes?.picking === false) Effect.runFork(this.#showPassivePins(tab).pipe(Effect.ignore));
   }
 

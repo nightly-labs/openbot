@@ -8,6 +8,8 @@ import { Schema } from "effect";
 import { app, BrowserWindow, nativeImage, type WebContents, webContents } from "electron";
 import { BrowserHost } from "../src/backend/browser-host";
 import { runCauseEffect } from "../src/backend/effect-boundary";
+import type { DynamicToolCallParams } from "../src/backend/protocol";
+import { parseBrowserToolText } from "./browser-snapshot-text";
 
 const argument = (name: string) => {
   const value = process.argv.find((item) => item.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -33,6 +35,7 @@ const SHOP_PAGE = `<!doctype html><meta charset="utf-8"><title>shop</title>
   <h1 id="heading">Spring sale</h1>
   <button id="buy" class="buy primary" onclick="window.presses++">Buy now</button>
   <button id="later" onclick="window.presses++">Save for later</button>
+  <input id="password" type="password" aria-label="Password">
 </main>
 <script>
 window.presses = 0;
@@ -230,6 +233,94 @@ async function main(): Promise<void> {
     );
     recordCases("pins-come-back-after-reload-without-picking");
 
+    const shopUrl = `${origin}/shop?sale=spring`;
+    const guardedPageUrl = `${origin}/guarded`;
+    const lastLoad = (url: string) =>
+      new Promise<void>((resolve) => {
+        const finished = () => {
+          if (contents.getURL() !== url) return;
+          contents.off("did-finish-load", finished);
+          resolve();
+        };
+        contents.on("did-finish-load", finished);
+      });
+    const onGuarded = lastLoad(guardedPageUrl);
+    void contents.loadURL(shopUrl).catch(() => undefined);
+    void contents.loadURL(guardedPageUrl).catch(() => undefined);
+    void contents.loadURL(shopUrl).catch(() => undefined);
+    void contents.loadURL(guardedPageUrl).catch(() => undefined);
+    await onGuarded;
+    await settled(tab.id, (current) => current.title === "guarded");
+    await waitForPaintedFrame(contents);
+    await waitForPaintedFrame(contents);
+    assert.equal(await pickerConnected(contents), false, "A fast navigation drew pins on a page without notes.");
+    const onShop = lastLoad(shopUrl);
+    void contents.loadURL(guardedPageUrl).catch(() => undefined);
+    void contents.loadURL(shopUrl).catch(() => undefined);
+    await onShop;
+    await settled(tab.id, (current) => current.title === "shop" && current.elementNotes?.picking === false);
+    await waitForPinColor(contents, await cornerOf(contents, "#heading"));
+    recordCases("pins-follow-fast-navigation");
+
+    const shopPin = await cornerOf(contents, "#heading");
+    const images = await Promise.all([
+      runCauseEffect(host.screenshot(tab.id)),
+      runCauseEffect(host.screenshot(tab.id)),
+      runCauseEffect(host.screenshot(tab.id)),
+    ]);
+    for (const image of images)
+      assert.equal(
+        hasPinColor(nativeImage.createFromDataURL(image).crop(around(shopPin))),
+        false,
+        "A parallel agent screenshot shows a pin.",
+      );
+    await waitForPinColor(contents, shopPin);
+    recordCases("parallel-agent-screenshots-hide-pins");
+
+    let toolSequence = 0;
+    const toolParams = (tool: string, args: DynamicToolCallParams["arguments"]): DynamicToolCallParams => ({
+      namespace: "openbot_browser",
+      tool,
+      arguments: args,
+      ownerAgentId: "fixture-agent",
+      threadId: "fixture-thread",
+      turnId: "fixture-turn",
+      callId: `notes-${++toolSequence}`,
+    });
+    const snapshot = decodeSnapshot(
+      parseBrowserToolText(
+        await runCauseEffect(host.handleDynamicTool(toolParams("snapshot", { tabId: tab.id, image: "never" }))).then(
+          (result) => result.contentItems.flatMap((item) => (item.type === "inputText" ? [item.text] : [])).join(""),
+        ),
+      ),
+    );
+    const passwordRef = snapshot.elements.find((element) => element.name === "Password")?.ref;
+    assert(passwordRef, "The password field is missing from the snapshot.");
+    const protection = await runCauseEffect(
+      host.prepareSecret(
+        toolParams("submit_secret", {
+          tabId: tab.id,
+          method: "password",
+          submission: "on_input",
+          targets: [{ kind: "ref", ref: passwordRef, revision: snapshot.revision }],
+        }),
+      ),
+    );
+    await waitForPickerGone(contents);
+    recordCases("secret-entry-removes-pins");
+
+    const secretReload = lastLoad(shopUrl);
+    contents.reload();
+    await secretReload;
+    await waitForPaintedFrame(contents);
+    await waitForPaintedFrame(contents);
+    assert.equal(await pickerConnected(contents), false, "A page load during a secret entry drew pins.");
+    recordCases("page-load-during-secret-entry-keeps-pins-off");
+
+    protection.cancel();
+    await waitForPinColor(contents, await cornerOf(contents, "#heading"));
+    recordCases("cancelled-secret-entry-shows-pins-again");
+
     await runCauseEffect(host.changeElementNotes({ tabId: tab.id, kind: "start", labels: LABELS }));
     await settled(tab.id, (current) => current.elementNotes?.picking === true);
     await waitForPicker(contents);
@@ -317,6 +408,19 @@ async function waitForPaintedFrame(contents: WebContents): Promise<void> {
 }
 
 const decodePoint = Schema.decodeUnknownSync(Schema.Struct({ x: Schema.Number, y: Schema.Number }));
+
+const decodeSnapshot = Schema.decodeUnknownSync(
+  Schema.Struct({
+    revision: Schema.Number,
+    elements: Schema.Array(Schema.Struct({ ref: Schema.String, name: Schema.String })),
+  }),
+);
+
+async function waitForPickerGone(contents: WebContents): Promise<void> {
+  await contents.executeJavaScript(
+    `new Promise((resolve) => { const gone = () => (document.querySelector("openbot-element-picker") ? requestAnimationFrame(gone) : resolve()); gone(); })`,
+  );
+}
 
 async function pickerConnected(contents: WebContents): Promise<boolean> {
   return (await contents.executeJavaScript(`document.querySelector("openbot-element-picker") !== null`)) === true;

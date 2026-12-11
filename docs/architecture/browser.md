@@ -850,7 +850,10 @@ its pins have `pointer-events: none`, so page clicks, agent clicks and the acces
 pass through it. A click on a chip in the dock or on "Comment on elements" starts the picker again.
 After a page load or an in-page navigation, the host draws the pins of the current URL again. Send,
 the removal of the last note of the page, a secret entry and a secret document remove the layer.
-The agent screenshot (`screenshot` and the snapshot image) hides the layer while it captures the page.
+When a secret entry ends without a secret document (cancel, failure or a new page), the host draws
+the pins again. A page load during a secret entry draws no pins. The agent screenshot (`screenshot`
+and the snapshot image) hides the layer while it captures the page. A count of open captures per tab
+keeps the layer hidden until the last parallel capture ends, also when a page load comes between.
 
 The host keeps the notes of each tab in memory only, in `tab.elementNotes`. `BrowserTab` carries
 them as `elementNotes` (`{ picking, notes }`), and `browser-element-notes-changed` sends them to the
