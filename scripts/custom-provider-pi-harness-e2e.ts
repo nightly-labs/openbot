@@ -112,7 +112,7 @@ async function extensionFiles(directory: string): Promise<{ names: string[]; tex
   const names: string[] = [];
   let text = "";
   for (const folder of await readdir(directory).catch(() => [])) {
-    if (!folder.startsWith("openbot-pi-") && folder !== "pi-custom-endpoints") continue;
+    if (!folder.startsWith("openbot-pi-")) continue;
     for (const name of await readdir(join(directory, folder))) {
       names.push(`${folder}/${name}`);
       if (name.endsWith(".mjs")) text += await readFile(join(directory, folder, name), "utf8");
@@ -289,11 +289,7 @@ try {
   }
 
   await stopClients(clients);
-  assert.deepEqual(
-    (await extensionFiles(stateDirectory)).names.sort(),
-    ["pi-custom-endpoints/custom-endpoints.mjs", "pi-custom-endpoints/endpoints.json"],
-    "The client must remove its session extensions and keep the endpoint extension for async subagents.",
-  );
+  assert.deepEqual((await extensionFiles(stateDirectory)).names, [], "The client must remove the extension.");
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

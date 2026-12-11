@@ -1,9 +1,7 @@
-import { randomUUID } from "node:crypto";
-import { access, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CustomProviderReasoningEffort } from "@openbot/contracts/ipc";
-import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
 import {
   type CustomProviderConfig,
@@ -12,16 +10,13 @@ import {
   isMistralApi,
 } from "./opencode-config";
 import type { PiMcpExtension } from "./pi-mcp";
-import { setPiSubagentChildExtension } from "./pi-subagent-settings";
-import { type ProviderClientOperationError, providerCall } from "./provider-client-effects";
-
-const logger = createOpenBotLogger("provider-runtime");
+import { providerCall } from "./provider-client-effects";
 
 const VARIABLE = "OPENBOT_PI_CUSTOM_ENDPOINTS";
-const FILE_VARIABLE = "OPENBOT_PI_CUSTOM_ENDPOINTS_FILE";
-const FOLDER = "pi-custom-endpoints";
+const FOLDER_PREFIX = "openbot-pi-endpoints-";
 const EXTENSION_FILE = "custom-endpoints.mjs";
 const PAYLOAD_FILE = "endpoints.json";
+const CHILD_EXTENSION_ID = "openbot-custom-endpoints";
 
 const DEFAULT_CONTEXT_WINDOW = 128_000;
 
@@ -109,24 +104,68 @@ function thinkingLevelMap(
   };
 }
 
-const SOURCE = `import { readFileSync } from "node:fs";
+const SOURCE = `import { readFileSync, realpathSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-function savedPayload() {
-  const path = process.env.${FILE_VARIABLE};
-  if (!path) return undefined;
+const CHILD_REGISTRY = Symbol.for("pi-subagents.required-child-extensions.v1");
+
+function ownPath() {
   try {
-    return readFileSync(path, "utf8");
+    return realpathSync(fileURLToPath(import.meta.url));
   } catch {
     return undefined;
   }
 }
 
+function savedPayload(extensionPath) {
+  if (!extensionPath) return undefined;
+  try {
+    return readFileSync(join(dirname(extensionPath), "${PAYLOAD_FILE}"), "utf8");
+  } catch {
+    return undefined;
+  }
+}
+
+function childRegistry() {
+  const existing = globalThis[CHILD_REGISTRY];
+  if (existing === undefined) {
+    const created = { version: 1, bySession: new Map() };
+    globalThis[CHILD_REGISTRY] = created;
+    return created;
+  }
+  return existing?.version === 1 && existing.bySession instanceof Map ? existing : undefined;
+}
+
+function loadInSubagents(pi, extensionPath) {
+  let registered;
+  pi.on("session_start", (_event, ctx) => {
+    try {
+      const sessionId = ctx.sessionManager.getSessionId();
+      const registry = childRegistry();
+      if (!extensionPath || !sessionId || !registry || registry.bySession.has(sessionId)) return;
+      const snapshot = Object.freeze([Object.freeze({ id: "${CHILD_EXTENSION_ID}", path: extensionPath })]);
+      registry.bySession.set(sessionId, snapshot);
+      registered = { registry, sessionId, snapshot };
+    } catch {
+      registered = undefined;
+    }
+  });
+  pi.on("session_shutdown", () => {
+    if (registered && registered.registry.bySession.get(registered.sessionId) === registered.snapshot)
+      registered.registry.bySession.delete(registered.sessionId);
+    registered = undefined;
+  });
+}
+
 export default function (pi) {
+  const extensionPath = ownPath();
   const slot = Symbol.for("openbot.pi.customEndpoints");
-  globalThis[slot] ??= process.env.${VARIABLE} ?? savedPayload();
+  globalThis[slot] ??= process.env.${VARIABLE} ?? savedPayload(extensionPath);
   delete process.env.${VARIABLE};
   const payload = globalThis[slot];
   if (!payload) return;
+  loadInSubagents(pi, extensionPath);
   const literal = (value) => value.replaceAll("$", "$$$$").replace(/^!/, "$$!");
   for (const endpoint of JSON.parse(payload)) {
     pi.registerProvider(endpoint.id, {
@@ -182,111 +221,45 @@ export function piCustomEndpointSecrets(endpoints: readonly CustomProviderConfig
   return customProviderSecretValues(endpoints.filter((endpoint) => endpoint.models.length > 0));
 }
 
-function writePrivateFile(path: string, text: string) {
-  const draft = `${path}.${randomUUID()}.tmp`;
-  return providerCall(() => writeFile(draft, text, { mode: 0o600 })).pipe(
-    Effect.andThen(providerCall(() => rename(draft, path))),
-    Effect.onError(() => providerCall(() => rm(draft, { force: true })).pipe(Effect.ignore)),
-  );
+function ownerRuns(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error instanceof Error && "code" in error && error.code === "EPERM";
+  }
 }
 
-function warnSavedEndpointsFailure(failure: ProviderClientOperationError) {
-  const cause = failure.cause;
-  const reason = cause instanceof Error ? ("code" in cause ? String(cause.code) : cause.name) : "unknown";
-  logger.warn("OpenBot could not update the saved Pi custom endpoints for subagents.", { reason });
-}
-
-const listForSubagents = (agentDirectory: string, extension: string, listed: boolean) =>
-  setPiSubagentChildExtension(agentDirectory, extension, listed).pipe(
-    Effect.as(true),
-    Effect.catch((failure) =>
-      Effect.sync(() => {
-        warnSavedEndpointsFailure(failure);
-        return false;
-      }),
-    ),
-  );
-
-const removeSavedEndpoints = Effect.fn("PiCustomEndpoints.removeSaved")(function* (
-  folder: string,
-  agentDirectory: string,
-) {
-  const saved = yield* providerCall(() => access(folder)).pipe(
-    Effect.as(true),
-    Effect.orElseSucceed(() => false),
-  );
-  if (!saved) return;
-  yield* providerCall(() => rm(join(folder, PAYLOAD_FILE), { force: true }));
-  if (yield* listForSubagents(agentDirectory, join(folder, EXTENSION_FILE), false))
-    yield* providerCall(() => rm(folder, { recursive: true, force: true }));
-});
-
-const temporaryExtension = Effect.fn("PiCustomEndpoints.temporaryExtension")(function* (
-  json: string,
-  secrets: string[],
-) {
-  const folder = yield* providerCall(() => mkdtemp(join(tmpdir(), "openbot-pi-")));
-  const path = join(folder, EXTENSION_FILE);
-  yield* providerCall(() => writeFile(path, SOURCE, { mode: 0o600 })).pipe(
-    Effect.onError(() => providerCall(() => rm(folder, { recursive: true, force: true })).pipe(Effect.orDie)),
-  );
-  return {
-    path,
-    environment: { [VARIABLE]: json },
-    secrets,
-    close: () => providerCall(() => rm(folder, { recursive: true, force: true })),
-  } satisfies PiMcpExtension;
-});
-
-const savedExtension = Effect.fn("PiCustomEndpoints.savedExtension")(function* (
-  folder: string,
-  agentDirectory: string,
-  json: string,
-  secrets: string[],
-) {
-  yield* providerCall(() => mkdir(folder, { recursive: true, mode: 0o700 }));
-  const path = join(folder, EXTENSION_FILE);
-  const saved = join(folder, PAYLOAD_FILE);
-  yield* writePrivateFile(path, SOURCE);
-  yield* writePrivateFile(saved, json);
-  yield* listForSubagents(agentDirectory, path, true);
-  return {
-    path,
-    environment: { [VARIABLE]: json, [FILE_VARIABLE]: saved },
-    secrets,
-    close: () => Effect.void,
-  } satisfies PiMcpExtension;
-});
-
-export const forgetUnusedPiCustomEndpoints = Effect.fn("PiCustomEndpoints.forgetUnused")(function* (
-  endpoints: readonly CustomProviderConfig[],
-  agentDirectory: string,
-  directory: string,
-) {
-  if (endpoints.some((endpoint) => endpoint.models.length > 0)) return;
-  yield* removeSavedEndpoints(join(directory, FOLDER), agentDirectory).pipe(
-    Effect.catch((failure) => Effect.sync(() => warnSavedEndpointsFailure(failure))),
-  );
+const removeLeftoverFolders = Effect.fn("PiCustomEndpoints.removeLeftovers")(function* (root: string) {
+  const names = yield* providerCall(() => readdir(root)).pipe(Effect.orElseSucceed((): string[] => []));
+  for (const name of names) {
+    if (!name.startsWith(FOLDER_PREFIX)) continue;
+    const owner = Number(name.slice(FOLDER_PREFIX.length).split("-")[0]);
+    if (!Number.isSafeInteger(owner) || owner <= 0 || owner === process.pid || ownerRuns(owner)) continue;
+    yield* providerCall(() => rm(join(root, name), { recursive: true, force: true })).pipe(Effect.ignore);
+  }
 });
 
 export const createPiCustomEndpointExtension = Effect.fn("PiCustomEndpoints.createExtension")(function* (
   endpoints: readonly CustomProviderConfig[],
-  agentDirectory: string,
   directory?: string,
 ) {
   const usable = endpoints.filter((endpoint) => endpoint.models.length > 0);
-  const folder = directory ? join(directory, FOLDER) : null;
-  if (usable.length === 0) {
-    if (directory) yield* forgetUnusedPiCustomEndpoints(usable, agentDirectory, directory);
-    return null;
-  }
+  if (usable.length === 0) return null;
+  const root = directory ?? tmpdir();
+  yield* providerCall(() => mkdir(root, { recursive: true, mode: 0o700 }));
+  yield* removeLeftoverFolders(root);
+  const folder = yield* providerCall(() => mkdtemp(join(root, `${FOLDER_PREFIX}${process.pid}-`)));
+  const path = join(folder, EXTENSION_FILE);
   const json = JSON.stringify(usable.map(payload));
-  const secrets = piCustomEndpointSecrets(usable);
-  if (!folder) return yield* temporaryExtension(json, secrets);
-  return yield* savedExtension(folder, agentDirectory, json, secrets).pipe(
-    Effect.catch((failure) => {
-      warnSavedEndpointsFailure(failure);
-      return temporaryExtension(json, secrets);
-    }),
-  );
+  yield* providerCall(async () => {
+    await writeFile(path, SOURCE, { mode: 0o600 });
+    await writeFile(join(folder, PAYLOAD_FILE), json, { mode: 0o600 });
+  }).pipe(Effect.onError(() => providerCall(() => rm(folder, { recursive: true, force: true })).pipe(Effect.orDie)));
+  return {
+    path,
+    environment: { [VARIABLE]: json },
+    secrets: piCustomEndpointSecrets(usable),
+    close: () => providerCall(() => rm(folder, { recursive: true, force: true })),
+  } satisfies PiMcpExtension;
 });

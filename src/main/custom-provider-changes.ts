@@ -25,7 +25,6 @@ export interface CustomProviderChangeDependencies {
   customProviders: Pick<CustomProviderStore, "list" | "save" | "checkUpdate" | "update" | "remove">;
   providerRuntimes: Pick<ProviderRuntimeManager, "startCustomProviderHarness">;
   refreshModelReasoning?: () => Effect.Effect<boolean>;
-  forgetUnusedPiEndpoints?: () => Effect.Effect<void>;
 }
 
 export interface CustomProviderChanges {
@@ -45,7 +44,6 @@ export function createCustomProviderChanges({
   customProviders,
   providerRuntimes,
   refreshModelReasoning,
-  forgetUnusedPiEndpoints,
 }: CustomProviderChangeDependencies): CustomProviderChanges {
   const gate = Semaphore.makeUnsafe(1);
   const harnessOf = (id: string) => customProviders.list().find((provider) => provider.id === id)?.harness;
@@ -54,7 +52,6 @@ export function createCustomProviderChanges({
     previous: CustomProviderHarness | undefined,
   ) {
     const now = current ?? DEFAULT_CUSTOM_PROVIDER_HARNESS;
-    if (forgetUnusedPiEndpoints) yield* forgetUnusedPiEndpoints();
     const outcome: CustomProviderRestart = yield* service.reloadCustomProviderConfig(now);
     if (previous === undefined || previous === now) return outcome;
     const before = yield* service.reloadCustomProviderConfig(previous);
