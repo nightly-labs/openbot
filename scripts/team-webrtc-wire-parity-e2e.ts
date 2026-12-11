@@ -1,7 +1,16 @@
 import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { deflateRawSync, inflateRawSync } from "node:zlib";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
+import {
+  deflateTeamFrame,
+  FRAME_DEFLATE_MAX_INFLATED_BYTES,
+  FRAME_DEFLATE_MIN_BYTES,
+  inflateTeamFrame,
+} from "@openbot/contracts/team-protocol/frame-deflate-v1";
+import { encodeTeamWebRtcPayload, TeamWebRtcPayloadDecoder } from "@openbot/team-client/webrtc-framing";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build/team-webrtc-wire-parity-e2e");
@@ -451,7 +460,148 @@ function syncMismatches(results: Record<string, Outcome>): string[] {
   return mismatches;
 }
 
+const FRAME_HEADER_BYTES = 17;
+
+function chunkFrame(messageId: number, total: number, offset: number, type: number, chunk: Uint8Array): ArrayBuffer {
+  const frame = new Uint8Array(FRAME_HEADER_BYTES + chunk.byteLength);
+  const view = new DataView(frame.buffer);
+  view.setUint32(0, 0x4f425732);
+  view.setUint32(4, messageId);
+  view.setUint32(8, total);
+  view.setUint32(12, offset);
+  frame[16] = type;
+  frame.set(chunk, FRAME_HEADER_BYTES);
+  return frame.buffer;
+}
+
+function decodeAll(frames: ReadonlyArray<string | ArrayBuffer>): string | ArrayBuffer | undefined {
+  const decoder = new TeamWebRtcPayloadDecoder();
+  let result: string | ArrayBuffer | undefined;
+  for (const frame of frames) result = decoder.push(frame);
+  return result;
+}
+
+function wireBytes(frames: ReadonlyArray<string | ArrayBuffer>): number {
+  return frames.reduce(
+    (total, frame) => total + (typeof frame === "string" ? Buffer.byteLength(frame) : frame.byteLength),
+    0,
+  );
+}
+
+function frameTypes(frames: ReadonlyArray<string | ArrayBuffer>): number[] {
+  return [...new Set(frames.map((frame) => (typeof frame === "string" ? 0 : (new Uint8Array(frame)[16] ?? -1))))];
+}
+
+function rejects(run: () => unknown, pattern: RegExp): boolean {
+  try {
+    run();
+    return false;
+  } catch (error) {
+    return error instanceof Error && pattern.test(error.message);
+  }
+}
+
+function realisticJson(items: number): string {
+  return JSON.stringify({
+    version: 2,
+    type: "response",
+    requestId: "r-1",
+    result: {
+      status: 200,
+      body: {
+        messages: Array.from({ length: items }, (_, index) => ({
+          id: `msg-${index}`,
+          role: index % 2 === 0 ? "user" : "assistant",
+          text: `Message ${index}: the agent read the workspace files and wrote a short summary of the changes.`,
+          createdAt: 1_765_000_000_000 + index * 1_000,
+          attachments: [],
+        })),
+      },
+    },
+  });
+}
+
+function frameDeflateCases(): Record<string, boolean> {
+  const large = realisticJson(2_000);
+  const small = JSON.stringify({ version: 2, type: "event-ack", throughSequence: 12 });
+  const random = randomBytes(48 * 1024).toString("base64");
+  const results: Record<string, boolean> = {};
+  for (const maximum of [16 * 1024, 64 * 1024, 256 * 1024]) {
+    const plain = encodeTeamWebRtcPayload(large, maximum, 7);
+    const compressed = encodeTeamWebRtcPayload(large, maximum, 7, { deflate: true });
+    results[`round trip of a large JSON frame at ${maximum} bytes`] =
+      decodeAll(compressed) === large && frameTypes(compressed).join() === "3";
+    results[`deflate sends fewer bytes at ${maximum} bytes`] = wireBytes(compressed) < wireBytes(plain) / 4;
+    results[`deflate off keeps the released frames at ${maximum} bytes`] =
+      JSON.stringify(frameTypes(plain)) === JSON.stringify(maximum >= Buffer.byteLength(large) ? [0] : [1]) &&
+      decodeAll(plain) === large;
+  }
+  results["a frame under the threshold stays a raw string"] =
+    JSON.stringify(encodeTeamWebRtcPayload(small, 256 * 1024, 1, { deflate: true })) === JSON.stringify([small]) &&
+    Buffer.byteLength(small) < FRAME_DEFLATE_MIN_BYTES;
+  const randomFrames = encodeTeamWebRtcPayload(random, 256 * 1024, 1, { deflate: true });
+  results["base64 file text round trips and gets smaller"] =
+    decodeAll(randomFrames) === random && wireBytes(randomFrames) < Buffer.byteLength(random);
+  const binary = randomBytes(4096).buffer;
+  const binaryFrames = encodeTeamWebRtcPayload(binary, 1024, 1, { deflate: true });
+  results["binary payloads are not compressed"] = frameTypes(binaryFrames).join() === "2";
+  const bytes = new TextEncoder().encode(large);
+  results["fflate output inflates with node:zlib"] =
+    Buffer.from(inflateRawSync(deflateTeamFrame(bytes))).toString("utf8") === large;
+  results["node:zlib output inflates with the frame decoder"] =
+    new TextDecoder().decode(inflateTeamFrame(deflateRawSync(bytes, { level: 3 }))) === large;
+  const valid = deflateTeamFrame(bytes);
+  const corrupted = new Uint8Array(valid);
+  for (let index = 2; index < corrupted.byteLength; index += 7) corrupted[index] = (corrupted[index] ?? 0) ^ 0xff;
+  results["a corrupted compressed frame is refused"] = rejects(
+    () => decodeAll([chunkFrame(9, corrupted.byteLength, 0, 3, corrupted)]),
+    /invalid|larger/u,
+  );
+  const truncated = valid.subarray(0, Math.floor(valid.byteLength / 2));
+  results["a truncated compressed frame is refused"] = rejects(
+    () => decodeAll([chunkFrame(9, truncated.byteLength, 0, 3, truncated)]),
+    /invalid/u,
+  );
+  const bomb = deflateTeamFrame(new Uint8Array(64 * 1024 * 1024));
+  results["a compressed frame over 2 MiB is refused"] =
+    bomb.byteLength < 128 * 1024 &&
+    rejects(() => decodeAll([chunkFrame(9, bomb.byteLength, 0, 3, bomb)]), /larger than the protocol limit/u);
+  const limit = new Uint8Array(FRAME_DEFLATE_MAX_INFLATED_BYTES).fill(0x20);
+  const atLimit = deflateTeamFrame(limit);
+  const decodedAtLimit = decodeAll([chunkFrame(9, atLimit.byteLength, 0, 3, atLimit)]);
+  results["a compressed frame of exactly 2 MiB is accepted"] =
+    typeof decodedAtLimit === "string" && decodedAtLimit.length === FRAME_DEFLATE_MAX_INFLATED_BYTES;
+  const overLimit = deflateTeamFrame(new Uint8Array(FRAME_DEFLATE_MAX_INFLATED_BYTES + 1).fill(0x20));
+  results["a compressed frame of 2 MiB and one byte is refused"] = rejects(
+    () => decodeAll([chunkFrame(9, overLimit.byteLength, 0, 3, overLimit)]),
+    /larger than the protocol limit/u,
+  );
+  const invalidText = deflateTeamFrame(new Uint8Array([0xc3, 0x28, 0xa0, 0xa1]));
+  results["compressed text that is not UTF-8 is refused"] = rejects(
+    () => decodeAll([chunkFrame(9, invalidText.byteLength, 0, 3, invalidText)]),
+    /./u,
+  );
+  results["an unknown frame type is refused"] = rejects(
+    () => decodeAll([chunkFrame(9, valid.byteLength, 0, 4, valid)]),
+    /invalid/u,
+  );
+  const split = encodeTeamWebRtcPayload(large, 4 * 1024, 11, { deflate: true });
+  results["fragments of a compressed frame must be contiguous"] =
+    split.length > 2 &&
+    rejects(() => {
+      const decoder = new TeamWebRtcPayloadDecoder();
+      decoder.push(split[0] ?? "");
+      decoder.push(split[2] ?? "");
+    }, /contiguous/u);
+  return results;
+}
+
 mkdirSync(OUT, { recursive: true });
+const frameDeflate = frameDeflateCases();
+const frameDeflateFailures = Object.entries(frameDeflate)
+  .filter(([, passed]) => !passed)
+  .map(([name]) => name);
+writeFileSync(join(OUT, "frame-deflate.json"), `${JSON.stringify(frameDeflate, null, 2)}\n`);
 const after = await runCorpus(join(ROOT, "packages/contracts/src"));
 writeFileSync(join(OUT, "after.json"), `${JSON.stringify(after, null, 2)}\n`);
 const bodyless = bodylessMismatches(after);
@@ -489,9 +639,17 @@ const report = {
   errors: Object.values(after).filter((value) => "error" in value).length,
   bodylessMismatches: bodyless,
   syncMismatches: sync,
+  frameDeflateCases: Object.keys(frameDeflate).length,
+  frameDeflateFailures,
   before,
 };
 writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
 const summary = { ...report, before: before && { ...before, mismatches: before.mismatches.slice(0, 20) } };
 process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
-if (bodyless.length > 0 || sync.length > 0 || (before && before.mismatches.length > 0)) process.exit(1);
+if (
+  bodyless.length > 0 ||
+  sync.length > 0 ||
+  frameDeflateFailures.length > 0 ||
+  (before && before.mismatches.length > 0)
+)
+  process.exit(1);

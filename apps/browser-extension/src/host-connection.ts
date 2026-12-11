@@ -138,6 +138,7 @@ export async function createHostConnection(
     },
     clientProtocol: TEAM_WEB_CLIENT_PROTOCOL,
     clientKind: "extension",
+    wireSavings: true,
     conditionalReads: true,
     syncOnlyReload: true,
   });
