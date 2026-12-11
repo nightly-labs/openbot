@@ -20,7 +20,14 @@ import {
   TRANSPORT_PROGRESS_MIN_BYTES,
 } from "@openbot/team-client/remote-path-watch";
 import { TEAM_RELAY_DELAY_MS, TeamRelay } from "@openbot/team-client/team-relay";
-import { encodeTeamWebRtcPayload, TeamWebRtcPayloadDecoder } from "./team-webrtc-framing";
+import {
+  encodeTeamWebRtcPayload,
+  nextFileFramePacing,
+  TEAM_WEBRTC_FILE_FRAME_BYTES,
+  TEAM_WEBRTC_FILE_LOW_BYTES,
+  TEAM_WEBRTC_FILE_QUEUE_BYTES,
+  TeamWebRtcPayloadDecoder,
+} from "./team-webrtc-framing";
 import { isPrivateNetworkCandidate, privateNetworkSdp } from "./team-webrtc-private-network";
 
 export interface BridgeCommand {
@@ -111,6 +118,8 @@ interface PeerState {
   payloadDecoders: Partial<Record<"rpc" | "events" | "files" | "desktop", TeamWebRtcPayloadDecoder>>;
   egress: RTCDataChannel | null;
   egressChain: Promise<void>;
+  fileSendChain: Promise<void>;
+  nextFileSendAt: number;
   reconnectAttempt: number;
   reconnectTimer: number | null;
   turnRefreshTimer: number | null;
@@ -244,17 +253,25 @@ async function handleCommand(command: BridgeCommand): Promise<void> {
       const { channel, data } = command;
       if (!channel || data === undefined) throw new Error(sourceText("error.remote.channelNotOpen"));
       const deflate = command.deflate === true && (channel === "rpc" || channel === "events");
-      if (channel === "rpc") awaitRpcAnswer(state);
-      try {
-        if (state.relay?.open) await state.relay.send(channel, data, deflate);
-        else {
-          const rtc = state.channels[channel];
-          if (rtc?.readyState !== "open") throw new Error(sourceText("error.remote.channelNotOpen"));
-          await sendChannelPayload(state, rtc, data, deflate);
+      const send = async (): Promise<void> => {
+        if (state.relay?.open) return state.relay.send(channel, data, deflate);
+        const rtc = state.channels[channel];
+        if (state.closed || rtc?.readyState !== "open") throw new Error(sourceText("error.remote.channelNotOpen"));
+        await sendChannelPayload(state, channel, rtc, data, deflate);
+      };
+      if (channel === "files") {
+        // Send file payloads one at a time, so their paced frames never interleave.
+        const sent = state.fileSendChain.then(send);
+        state.fileSendChain = sent.catch(() => undefined);
+        await sent;
+      } else {
+        if (channel === "rpc") awaitRpcAnswer(state);
+        try {
+          await send();
+        } catch (error) {
+          if (channel === "rpc") stopAwaitingRpcAnswer(state);
+          throw error;
         }
-      } catch (error) {
-        if (channel === "rpc") stopAwaitingRpcAnswer(state);
-        throw error;
       }
     } else if (command.type === "open-egress") {
       const state = requirePeer(command.peerId);
@@ -364,6 +381,8 @@ function newPeerState(
     payloadDecoders: {},
     egress: null,
     egressChain: Promise.resolve(),
+    fileSendChain: Promise.resolve(),
+    nextFileSendAt: 0,
     reconnectAttempt: 0,
     reconnectTimer: null,
     turnRefreshTimer: null,
@@ -813,6 +832,8 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
         peerConnection: null,
         channels: {},
         payloadDecoders: {},
+        fileSendChain: Promise.resolve(),
+        nextFileSendAt: 0,
         reconnectTimer: null,
         turnRefreshTimer: null,
         turnRefreshDueAt: 0,
@@ -1202,7 +1223,8 @@ function bindDataChannel(
   channel: RTCDataChannel,
 ): void {
   channel.binaryType = "arraybuffer";
-  channel.bufferedAmountLowThreshold = DATA_CHANNEL_LOW_BYTES;
+  channel.bufferedAmountLowThreshold = kind === "files" ? TEAM_WEBRTC_FILE_LOW_BYTES : DATA_CHANNEL_LOW_BYTES;
+  if (kind === "files") state.nextFileSendAt = 0;
   state.channels[kind] = channel;
   state.payloadDecoders[kind]?.reset();
   const decoder = new TeamWebRtcPayloadDecoder();
@@ -1293,15 +1315,47 @@ function sdpFingerprint(sdp: string | undefined): string | undefined {
 
 async function sendChannelPayload(
   state: PeerState,
+  kind: "rpc" | "events" | "files" | "desktop",
   channel: RTCDataChannel,
   data: string | ArrayBuffer,
   deflate = false,
 ): Promise<void> {
   const maximumMessageSize = state.peerConnection?.sctp?.maxMessageSize ?? Number.POSITIVE_INFINITY;
-  for (const frame of encodeTeamWebRtcPayload(data, maximumMessageSize, undefined, { deflate })) {
-    await waitForWritableChannel(channel, DATA_CHANNEL_QUEUE_BYTES);
+  const paceBinaryFile = kind === "files" && !isString(data);
+  const frameLimit = paceBinaryFile ? Math.min(maximumMessageSize, TEAM_WEBRTC_FILE_FRAME_BYTES) : maximumMessageSize;
+  const queueBytes = kind === "files" ? TEAM_WEBRTC_FILE_QUEUE_BYTES : DATA_CHANNEL_QUEUE_BYTES;
+  for (const frame of encodeTeamWebRtcPayload(data, frameLimit, undefined, { deflate })) {
+    await waitForWritableChannel(channel, queueBytes);
+    if (paceBinaryFile && frame instanceof ArrayBuffer) {
+      const pacing = nextFileFramePacing(state.nextFileSendAt, performance.now(), frame.byteLength);
+      state.nextFileSendAt = pacing.nextSendAt;
+      if (pacing.delayMs > 0) await waitForFilePacing(state, channel, pacing.delayMs);
+    }
+    if (state.closed || channel.readyState !== "open") throw new Error(sourceText("error.remote.channelNotOpen"));
     sendQueued(channel, frame);
   }
+}
+
+function waitForFilePacing(state: PeerState, channel: RTCDataChannel, delayMs: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const stop = () => {
+      clearTimeout(timer);
+      channel.removeEventListener("close", onClose);
+    };
+    const onClose = () => {
+      stop();
+      reject(new Error(sourceText("error.remote.channelNotOpen")));
+    };
+    const timer = window.setTimeout(() => {
+      stop();
+      if (state.closed || channel.readyState !== "open") {
+        reject(new Error(sourceText("error.remote.channelNotOpen")));
+        return;
+      }
+      resolve();
+    }, delayMs);
+    channel.addEventListener("close", onClose, { once: true });
+  });
 }
 
 function sendQueued(channel: RTCDataChannel, data: string | ArrayBuffer): void {
