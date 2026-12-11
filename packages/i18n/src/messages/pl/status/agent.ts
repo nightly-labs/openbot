@@ -9,6 +9,8 @@ export const messages = {
   "status.agent.instructionsChanged": "Zaktualizował swoje instrukcje",
   "status.agent.modelSwitchedForLimit": "Osiągnięto limit użycia. Przełączono na {model}.",
   "status.agent.modelReturnedAfterLimit": "Limit użycia już nie obowiązuje. Przełączono z powrotem na {model}.",
+  "status.agent.modelTriedAfterLimit":
+    "Przełączono z powrotem na {model}, aby spróbować ponownie. Dostawca nie pokazał, czy limit użycia już nie obowiązuje.",
   "status.agent.routineSkippedRunOpen": "Pominięto: poprzednie uruchomienie jeszcze się nie zakończyło",
   "status.agent.routineSkippedUsageLimit": "Pominięto: osiągnięto limit użycia",
   "status.agent.modelSwitchedForError": "Błąd dostawcy. Przełączono na {model}.",

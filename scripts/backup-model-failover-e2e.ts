@@ -36,6 +36,7 @@ const failingFile = join(root, "failing.json");
 const refusedModelsFile = join(root, "refused-models.json");
 const usageWindowFile = join(root, "usage-window-end");
 const usageReadLog = join(root, "usage-reads.jsonl");
+const usageReadModeFile = join(root, "usage-read-mode");
 const claudeExecutable = join(root, "claude");
 const codexExecutable = join(root, "codex");
 const codexLog = join(root, "codex-turns.jsonl");
@@ -334,8 +335,15 @@ const answer = (request) => {
       const now = Math.floor(Date.now() / 1000);
       const windowEnd = Number(fs.readFileSync(${JSON.stringify(usageWindowFile)}, "utf8")) || null;
       const full = windowEnd === null ? !reset && !balanceOnly : now < windowEnd;
-      fs.appendFileSync(${JSON.stringify(usageReadLog)}, JSON.stringify({ at: Date.now(), full }) + "\\n");
-      return reply({ rateLimits: { limitId: "codex", primary: { usedPercent: full ? 100 : 0, windowDurationMins: 300, resetsAt: windowEnd ?? now + 3600 }, secondary: null }, rateLimitsByLimitId: null });
+      const mode = fs.existsSync(${JSON.stringify(usageReadModeFile)}) ? fs.readFileSync(${JSON.stringify(usageReadModeFile)}, "utf8") : "";
+      fs.appendFileSync(${JSON.stringify(usageReadLog)}, JSON.stringify({ at: Date.now(), full, mode }) + "\\n");
+      const answer = () => reply({ rateLimits: { limitId: "codex", primary: { usedPercent: full ? 100 : 0, windowDurationMins: 300, resetsAt: windowEnd ?? now + 3600 }, secondary: null }, rateLimitsByLimitId: null });
+      if (mode === "fail") return write({ id: request.id, error: { code: -32603, message: "Usage is not available now." } });
+      if (mode === "slow") return setTimeout(() => {
+        fs.appendFileSync(${JSON.stringify(usageReadLog)}, JSON.stringify({ at: Date.now(), full, mode: "slow-answer" }) + "\\n");
+        answer();
+      }, 15000);
+      return answer();
     }
     case "account/rateLimitResetCredit/consume": reset = true; return reply({ outcome: "reset" });
     case "model/list": return reply({ data: [{ model: ${JSON.stringify(CODEX_MODEL)}, displayName: "Codex" }] });
@@ -1573,6 +1581,66 @@ try {
       writeFileSync(usageWindowFile, "");
     }
   });
+
+  await check(
+    "a failed or slow usage read does not bring the agent back and does not stop its backup work",
+    async () => {
+      await restart();
+      const agent = await createCodex("Unread window", automaticBackups);
+      writeFileSync(usageWindowFile, String(Math.floor(Date.now() / 1000) + 5));
+      try {
+        const sent = send(agent.id, "usage-empty usage-window-balance case:unread-window");
+        await waitFor("the agent to move to its backup", () => agentOf(agent.id).provider === "claude", 30_000);
+        const outcome = await sent;
+        assert.equal(outcome.status, "completed", `The task completes on its backup: ${outcome.error}`);
+        writeFileSync(usageReadModeFile, "fail");
+        const restartedAt = Date.now();
+        await restart();
+        const failedRead = await waitFor(
+          "a failed usage read after the restart",
+          () =>
+            readLog<{ at: number; mode: string }>(usageReadLog).find(
+              (read) => read.mode === "fail" && read.at >= restartedAt,
+            ),
+          30_000,
+        );
+        const afterFail = await send(agent.id, "Next step case:unread-window-next");
+        assert.equal(afterFail.status, "completed", `The next message completes: ${afterFail.error}`);
+        assert.equal(agentOf(agent.id).provider, "claude", "A failed usage read does not bring the agent back.");
+        assert.deepEqual(
+          await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["usage-limit-ended"]),
+          [],
+          "The chat does not say that the limit ended.",
+        );
+        writeFileSync(usageReadModeFile, "slow");
+        const slowStartedAt = Date.now();
+        await restart();
+        const slowRead = await waitFor(
+          "a slow usage read after the next restart",
+          () =>
+            readLog<{ at: number; mode: string }>(usageReadLog).find(
+              (read) => read.mode === "slow" && read.at >= slowStartedAt,
+            ),
+          30_000,
+        );
+        const duringRead = await send(agent.id, "Work during the read case:unread-window-during");
+        const answeredAt = Date.now();
+        assert.equal(duringRead.status, "completed", `The message completes on the backup: ${duringRead.error}`);
+        assert.ok(answeredAt < slowRead.at + 15_000, "The backup answers while the usage read still runs.");
+        assert.equal(agentOf(agent.id).provider, "claude", "The backup does the work while the usage read runs.");
+        await waitFor("the agent to go back after the slow read", () => agentOf(agent.id).provider === "codex", 60_000);
+        const own =
+          service.listModels().find((option) => option.provider === "codex" && option.id === CODEX_MODEL)?.name ??
+          CODEX_MODEL;
+        const ended = await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["usage-limit-ended"]);
+        assert.deepEqual(ended, [sourceText("status.agent.modelReturnedAfterLimit", { model: `ChatGPT · ${own}` })]);
+        return { failedReadAt: failedRead.at, slowReadAt: slowRead.at, answeredAt, ended };
+      } finally {
+        writeFileSync(usageWindowFile, "");
+        writeFileSync(usageReadModeFile, "");
+      }
+    },
+  );
 
   await check("without a backup, a spent balance shows its reason in the chat", async () => {
     await restart();

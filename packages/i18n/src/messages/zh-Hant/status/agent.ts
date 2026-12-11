@@ -9,6 +9,7 @@ export const messages = {
   "status.agent.instructionsChanged": "更新了它的指令",
   "status.agent.modelSwitchedForLimit": "額度已用完，已切換到 {model}。",
   "status.agent.modelReturnedAfterLimit": "額度已恢復，已切回 {model}。",
+  "status.agent.modelTriedAfterLimit": "已切回 {model} 重試。供應商未顯示額度是否已恢復。",
   "status.agent.routineSkippedRunOpen": "已跳過：上一次執行尚未結束",
   "status.agent.routineSkippedUsageLimit": "已跳過：已達到使用額度上限",
   "status.agent.modelSwitchedForError": "供應商出錯，已切換到 {model}。",
