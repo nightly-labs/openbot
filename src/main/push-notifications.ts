@@ -407,7 +407,7 @@ export class PushNotificationService {
             agents,
             translate,
             level,
-            { reply: answer?.text ?? null, redact: redactText, routineName },
+            { reply: answer?.text ?? null, redact: redactText, routineName: routineName ?? null },
             eventChannel,
           ) ?? fixed)
         : fixed;
