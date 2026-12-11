@@ -1023,16 +1023,19 @@ try {
         !texts().some((text) => text.includes("/Users/ana")),
         "A local path reached WhatsApp in a stall reason.",
       );
-      const otherReason = message({ chat: OWNER_JID, fromMe: true, text: signIn });
-      phone.current().receive([otherReason]);
+      const otherReasons = [signIn, endpointStall, stalled].map((text) =>
+        message({ chat: OWNER_JID, fromMe: true, text }),
+      );
+      phone.current().receive(otherReasons);
       const later = message({ chat: OWNER_JID, fromMe: true, text: "after the other OpenBot's reason" });
       phone.current().receive([later]);
       await until(() => received(agents, OWNER_JID, later.key.id ?? ""), "the message after the other reason");
-      assert.equal(
-        received(agents, OWNER_JID, otherReason.key.id ?? ""),
-        false,
-        "Another OpenBot's reason was a request.",
-      );
+      for (const otherReason of otherReasons)
+        assert.equal(
+          received(agents, OWNER_JID, otherReason.key.id ?? ""),
+          false,
+          `Another OpenBot's reason was a request: ${otherReason.message?.conversation ?? ""}`,
+        );
       for (let index = 1; mailbox.unresolvedMessagingDeliveries(link.linkId).length < 2; index += 1) {
         const again = message({ chat: OWNER_JID, fromMe: true, text: `request again ${index}` });
         phone.current().receive([again]);

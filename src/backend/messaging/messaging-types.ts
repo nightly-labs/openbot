@@ -6,7 +6,7 @@ import type {
   TelegramCallParams,
   TelegramCallResult,
 } from "@openbot/contracts/signal-protocol/telegram-route";
-import { isFixedSourceText, matchingSourceKeys, sourceText } from "@openbot/i18n/source";
+import { isFixedSourceText, matchingSourceKeys, sourceText, sourceTextValues } from "@openbot/i18n/source";
 import { redactPostText } from "@openbot/logging";
 import { Context, type Effect, Schema } from "effect";
 import type { MessagingOperationFailed } from "./messaging-service";
@@ -50,28 +50,15 @@ export function chatFailureReason(error: string | null | undefined): string | nu
   return stallReason(error);
 }
 
-const TEXT_SLOT = "\u0000";
-const UNSAFE_PROVIDER_NAME = /[/\\\n\r]|^~/;
-
-function templateParts(text: string): { before: string; after: string } {
-  const [before = "", after = ""] = text.split(TEXT_SLOT);
-  return { before, after };
-}
-
-function filledValue(error: string, parts: { before: string; after: string }): string | null {
-  if (error.length <= parts.before.length + parts.after.length) return null;
-  if (!error.startsWith(parts.before) || !error.endsWith(parts.after)) return null;
-  return error.slice(parts.before.length, error.length - parts.after.length);
-}
+const UNSAFE_PROVIDER_NAME = /[/\\]|^~/;
 
 function stallReason(error: string): string | null {
-  const provider = filledValue(error, templateParts(sourceText("error.agent.turnStalled", { provider: TEXT_SLOT })));
-  if (provider !== null) {
+  const provider = sourceTextValues(error, "error.agent.turnStalled")?.provider;
+  if (provider !== undefined) {
     const safe = !UNSAFE_PROVIDER_NAME.test(provider) && redactPostText(provider) === provider;
     return safe ? error : sourceText("status.messaging.stalled");
   }
-  const step = filledValue(error, templateParts(sourceText("error.agent.stepStalled", { detail: TEXT_SLOT })));
-  return step === null ? null : sourceText("status.messaging.stalled");
+  return sourceTextValues(error, "error.agent.stepStalled") === null ? null : sourceText("status.messaging.stalled");
 }
 
 export interface InboundMessage {
