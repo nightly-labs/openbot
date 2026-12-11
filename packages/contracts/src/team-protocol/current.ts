@@ -92,6 +92,7 @@ import {
 } from "./browser-view-v1";
 import { BROWSING_MEMORY_CAPABILITY } from "./browsing-memory-v1";
 import { CACHE_EXPIRY_COMPACTION_CAPABILITY } from "./cache-expiry-compaction-v1";
+import { CAPABILITY_SESSION_CAPABILITY } from "./capability-session-v1";
 import { TEAM_CHANNEL_ATTENTION_CAPABILITY } from "./channel-attention-v1";
 import { CHANNEL_BROWSER_CAPABILITY } from "./channel-browser-v1";
 import { CHANNEL_COMPACT_AVAILABILITY_CAPABILITY } from "./channel-compact-availability-v1";
@@ -142,6 +143,7 @@ import {
 import { EVENTS_CAPABILITY } from "./events-v1";
 import { FEEDBACK_WITHDRAW_CAPABILITY } from "./feedback-withdraw-v1";
 import { FOCUS_USE_CAPABILITY } from "./focus-use-v1";
+import { FRAME_DEFLATE_CAPABILITY } from "./frame-deflate-v1";
 import { GEMINI_LIVE_VOICE_CAPABILITY } from "./gemini-live-voice-v1";
 import { GITHUB_SKILLS_CAPABILITY } from "./github-skills-v1";
 import { GOOGLE_APPS_USAGE_CAPABILITY } from "./google-apps-usage-v1";
@@ -1046,6 +1048,8 @@ const TEAM_CAPABILITY_REGISTRY = [
   [GEMINI_LIVE_VOICE_CAPABILITY, V10],
   [WORKFLOW_BUILDER_CAPABILITY, V10],
   [AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY, V10],
+  [CAPABILITY_SESSION_CAPABILITY, V10],
+  [FRAME_DEFLATE_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

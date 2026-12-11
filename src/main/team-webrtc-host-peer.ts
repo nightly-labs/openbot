@@ -16,6 +16,10 @@ import {
 } from "@openbot/contracts/team-protocol/attachment-dimensions-v1";
 import { browserViewStreamSessionId } from "@openbot/contracts/team-protocol/browser-view-v1";
 import { TEAM_PROTOCOL_CAPABILITY_LIMITS } from "@openbot/contracts/team-protocol/capability-limits";
+import {
+  CAPABILITIES_REQUIRED_CODE,
+  CAPABILITY_SESSION_CAPABILITY,
+} from "@openbot/contracts/team-protocol/capability-session-v1";
 import { CHANNEL_TASK_STARTS_CAPABILITY } from "@openbot/contracts/team-protocol/channel-task-starts-v1";
 import { readTeamClientKind, TEAM_CLIENT_KIND_HEADER } from "@openbot/contracts/team-protocol/client-kind-v1";
 import {
@@ -50,6 +54,7 @@ import {
   TEAM_VIDEO_GENERATION_CAPABILITY,
 } from "@openbot/contracts/team-protocol/current";
 import { toWireAgentKeysObjectForPath } from "@openbot/contracts/team-protocol/current-agent-keys";
+import { FRAME_DEFLATE_CAPABILITY } from "@openbot/contracts/team-protocol/frame-deflate-v1";
 import {
   INLINE_FILE_BODIES_CAPABILITY,
   INLINE_FILE_BODY_MAX_BYTES,
@@ -281,7 +286,13 @@ export class TeamWebRtcHostPeer {
       Layer.succeed(
         HostPeerTransport,
         HostPeerTransport.of({
-          send: (...args) => options.bridge.send(...args),
+          send: (peerId, channel, data) =>
+            options.bridge.send(
+              peerId,
+              channel,
+              data,
+              (channel === "rpc" || channel === "events") && this.#peerCapabilities.has(FRAME_DEFLATE_CAPABILITY),
+            ),
           fetch: (input, init) =>
             Effect.tryPromise({
               try: (signal) => fetch(input, { ...init, signal }),
@@ -802,13 +813,25 @@ export class TeamWebRtcHostPeer {
       return yield* new RemoteWorkflowError({
         cause: new GatewayError(503, "remote_disconnected", sourceText("error.remote.peerDisconnected")),
       });
+    if (input.capabilities === undefined && input.absent !== undefined)
+      return yield* new RemoteWorkflowError({
+        cause: new GatewayError(400, "protocol_error", "Invalid Team API protocol headers."),
+      });
+    const sessionCapabilities = this.#peerCapabilities.has(CAPABILITY_SESSION_CAPABILITY);
+    if (input.capabilities === undefined && !sessionCapabilities && this.#peerCapabilities.size > 0)
+      return yield* new RemoteWorkflowError({
+        cause: new GatewayError(428, CAPABILITIES_REQUIRED_CODE, "The client must send its capabilities again."),
+      });
     const baseline = input.capabilities?.includes(TEAM_CAPABILITY_BASELINE_CAPABILITY) ?? false;
     const lists = baseline ? readTeamCapabilitiesV10(input.capabilities, input.absent ?? []) : null;
     if (baseline && !lists)
       return yield* new RemoteWorkflowError({
         cause: new GatewayError(400, "protocol_error", "Invalid Team API protocol headers."),
       });
-    const peerCapabilities = new Set(lists ? expandTeamCapabilitiesV10(lists) : (input.capabilities ?? []));
+    const peerCapabilities =
+      input.capabilities === undefined && sessionCapabilities
+        ? this.#peerCapabilities
+        : new Set(lists ? expandTeamCapabilitiesV10(lists) : (input.capabilities ?? []));
     const protocol = webRtcPeerProtocol(peerCapabilities);
     if (protocol === null)
       return yield* new RemoteWorkflowError({
@@ -1041,10 +1064,11 @@ export class TeamWebRtcHostPeer {
       this.#eventsSocket.close();
       this.#eventResetPending = true;
     }
-    const socket = new webSockets.WebSocket(`ws://127.0.0.1:${this.#localApiPort}${TEAM_API_ROUTES.events}`, [
-      "openbot-team-v1",
-      `openbot-token.${token}`,
-    ]);
+    const socket = new webSockets.WebSocket(
+      `ws://127.0.0.1:${this.#localApiPort}${TEAM_API_ROUTES.events}`,
+      ["openbot-team-v1", `openbot-token.${token}`],
+      { perMessageDeflate: false },
+    );
     this.#eventsSocket = socket;
     socket.once("open", () => {
       this.#eventsReconnectAttempts = 0;

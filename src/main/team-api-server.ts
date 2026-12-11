@@ -694,6 +694,7 @@ import { routeWorkspaceDirectory } from "./team-api/route-workspace-directory";
 import { type TeamSyncViewer, teamSyncCollections, teamSyncViewerKey } from "./team-api/sync-collections";
 import { SyncHub } from "./team-api/sync-hub";
 import { type TeamSyncLogBody, type TeamSyncLogSources, teamSyncLogs, teamSyncPageMetas } from "./team-api/sync-logs";
+import { TEAM_API_WEBSOCKET_COMPRESSION } from "./team-api/websocket-compression";
 import { WorkflowPresenceRelay, type WorkflowPresenceSeat } from "./team-api/workflow-presence-relay";
 import { visibleWorkflowIds, workflowVisibleTo } from "./team-api/workflow-visibility";
 import { TeamStoreError } from "./team-store";
@@ -833,6 +834,7 @@ export class TeamApiServer {
   readonly #webSockets = new webSockets.WebSocketServer({
     noServer: true,
     maxPayload: EVENT_PAYLOAD_LIMIT,
+    perMessageDeflate: TEAM_API_WEBSOCKET_COMPRESSION,
     handleProtocols: (protocols) =>
       protocols.has(TEAM_PROTOCOL_V1_WEBSOCKET)
         ? TEAM_PROTOCOL_V1_WEBSOCKET
