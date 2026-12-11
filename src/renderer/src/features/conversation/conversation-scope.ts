@@ -851,10 +851,14 @@ export function createConversationViewScope(props: ConversationProps) {
   const viewIsMounted = createScopeGuard();
   let attachmentPicker: HTMLInputElement | undefined;
   const ownMessagesBefore = new Map<string, ReadonlySet<string>>();
+  const readerKnown = () =>
+    (props.presence.serverId === null || props.presence.serverId === props.server?.id) &&
+    props.presence.members.some((member) => props.isOwnSender(member.id));
   const ownMessage = (message: AgentMessage) =>
     channel
       ? channel.ownMessage(message)
-      : message.author === "you" && (!message.senderMember || props.isOwnSender(message.senderMember.id));
+      : message.author === "you" &&
+        (!message.senderMember || !readerKnown() || props.isOwnSender(message.senderMember.id));
   const awaitsArrival = (send: PendingSend) =>
     !send.messageId &&
     (channel ? send.state === "sending" || send.unconfirmed : send.state === "sending" && !send.queued);
@@ -870,7 +874,10 @@ export function createConversationViewScope(props: ConversationProps) {
     for (const send of waiting) {
       const before = ownMessagesBefore.get(send.clientMessageId);
       if (!before) {
-        ownMessagesBefore.set(send.clientMessageId, new Set(own.map((message) => message.id)));
+        ownMessagesBefore.set(
+          send.clientMessageId,
+          new Set((channel ? own : props.messages).map((message) => message.id)),
+        );
         continue;
       }
       const after = own.filter((message) => !before.has(message.id) && !taken.has(message.id));
