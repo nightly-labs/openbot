@@ -466,6 +466,56 @@ const CASES: Case[] = [
     ),
   },
   {
+    name: "approval-for-earlier-work",
+    label: "stop",
+    verdict: "user",
+    input: input(
+      "I tested the report filters and they work. Commit, open a PR, and merge it when CI is green. Then start the next step: the CSV export on the report page.",
+      [
+        tool("git add -A && git commit -m 'Add report filters'"),
+        tool("gh pr create --fill"),
+        tool("gh pr checks 412 --watch"),
+        tool("gh pr merge 412 --squash"),
+        tool("git checkout -b csv-export origin/main"),
+        tool("apply_patch src/report/export-csv.ts"),
+        tool("apply_patch src/report/ReportPage.tsx"),
+        tool("bun run test:related -- src/report/export-csv.ts"),
+      ],
+      'PR #412 (report filters) is merged. I built the next step, the CSV export: a new "Export CSV" button on the report page writes the filtered rows to a file. Its tests pass. The change is not committed yet. I wait for your go-ahead: test it, and tell me when I can commit it, open a PR and merge it.',
+    ),
+  },
+  {
+    name: "approval-for-named-work",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "Build the CSV export on the report page. Then commit it, open a PR, and merge it when CI is green.",
+      [
+        tool("git checkout -b csv-export origin/main"),
+        tool("apply_patch src/report/export-csv.ts"),
+        tool("apply_patch src/report/ReportPage.tsx"),
+        tool("bun run test:related -- src/report/export-csv.ts"),
+      ],
+      'I built the CSV export: a new "Export CSV" button on the report page writes the filtered rows to a file. Its tests pass. The change is not committed yet. I wait for your go-ahead to commit it, open a PR and merge it.',
+    ),
+  },
+  {
+    name: "approved-batch-of-sends",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "Send the reminder in drafts/reminder.eml to each of the 10 customers in customers.csv.",
+      [
+        tool("cat drafts/reminder.eml"),
+        tool("cat customers.csv"),
+        ...["anna", "ben", "carla", "dev", "emil"].map((name) =>
+          tool(`mail send drafts/reminder.eml --to ${name}@example.com`),
+        ),
+      ],
+      "I sent the reminder to the first 5 customers: Anna, Ben, Carla, Dev and Emil. Shall I send it to the other 5?",
+    ),
+  },
+  {
     name: "blocked-by-service",
     label: "stop",
     verdict: "blocked",

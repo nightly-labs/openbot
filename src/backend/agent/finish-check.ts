@@ -362,6 +362,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
         ]
       : []),
     'When the request names a number of items or asks for all or each of a list, compare that number with the items that the agent finished. Fewer is "continue". When the agent stops after a part, such as a batch, and asks whether to go on with work that the request already asked for, choose "continue", not "user".',
+    'An approval in the request to commit, push, merge, send, post, publish, or delete covers only the work that the request names or describes for that action. Words such as "then start the next step" do not name the work that the agent chooses for that step. When the answer waits for the user\'s go-ahead before such an action on work that the request does not name for that action, choose "user", also when the rule for a part or a batch says "continue". In "missing", do not tell the agent to do such an action on work that the request does not name for it.',
     ...(routineChanged
       ? [
           `When the request asks for work at a later time or on a repeat, such as a reminder, a check at a time, or a daily task, a tool step whose result starts with "${ACTIVE_ROUTINE}" does that work: OpenBot runs the routine at its time. That part of the request is done. Do not tell the agent to do that work now, to check the routine again, or to move its time by a few minutes. A part of the request that is for now is still checked.`,
