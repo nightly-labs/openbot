@@ -122,22 +122,29 @@ const ServerSettings = createSimpleContext({
         const canManage = server.kind === "local" ? hostStatus().configured : serverRoleCanAdminister(server);
         const canUseNetwork = server.kind === "local" || server.state === "online";
         const admin = serverAdminPort(server);
-        const [presence, members, invites] = await Promise.all([
+        const [presenceRead, members, invites] = await Promise.allSettled([
           admin.getPresence(),
           canManage && canUseNetwork ? admin.listMembers() : Promise.resolve(null),
           canManage && canUseNetwork ? admin.listInvites() : Promise.resolve([]),
         ]);
+        if (presenceRead.status === "rejected") throw presenceRead.reason;
+        const presence = presenceRead.value;
         if (request !== serverSettingsRequest || serverSettingsTargetId() !== serverId) return;
         const presenceById = new Map(presence.members.map((member) => [member.id, member]));
         setServerSettingsMembers(
-          (members ?? presence.members).map((member) => ({
+          ((members.status === "fulfilled" ? members.value : null) ?? presence.members).map((member) => ({
             ...member,
             online: presenceById.get(member.id)?.online ?? false,
             typingAgentId: presenceById.get(member.id)?.typingAgentId ?? null,
           })),
         );
-        setServerSettingsInvites(invites);
-        if (identityError) setServerSettingsError(identityError);
+        if (invites.status === "fulfilled") setServerSettingsInvites(invites.value);
+        const directoryFailure =
+          members.status === "rejected" ? members : invites.status === "rejected" ? invites : null;
+        if (directoryFailure) {
+          const text = currentText();
+          setServerSettingsError(text.errorMessage(directoryFailure.reason, text.t("server.settings.loadFailed")));
+        } else if (identityError) setServerSettingsError(identityError);
       } catch (error) {
         if (request === serverSettingsRequest && serverSettingsTargetId() === serverId) {
           const text = currentText();
