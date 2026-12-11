@@ -18,6 +18,7 @@ export const messages = {
   "prompt.question.typeAnswer": "Gib deine Antwort ein",
   "prompt.question.emptyTitle": "Keine offenen Fragen.",
   "prompt.question.emptyBody": "Der Agent fährt fort, wenn er eine weitere Entscheidung benötigt.",
+  "prompt.question.moreWaiting": "Eine weitere Frage wartet.",
   "prompt.approval.answerFailed": "Diese Genehmigungsanfrage konnte nicht beantwortet werden. Versuche es erneut.",
   "prompt.approval.grantFailed": "Die dauerhafte Genehmigung konnte nicht gespeichert werden. Versuche es erneut.",
   "prompt.approval.label": "Agentengenehmigung",

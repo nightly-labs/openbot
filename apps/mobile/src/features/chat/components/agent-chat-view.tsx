@@ -401,13 +401,20 @@ export function MobileChatView({
           );
     return lastUnreadLineIds.current;
   }, [unreadLineMessageId, conversation?.messages]);
-  const activePrompt = messages.findLast(
-    (message) =>
-      message.kind === "question" &&
-      !message.prompt.resolution &&
-      ((Boolean(conversation?.activeTurnId) && message.turnId === conversation?.activeTurnId) ||
-        hostAwaitsQuestion(threadWaits, agent.id, message.turnId, message.prompt.requestId)),
-  );
+  const activePrompt =
+    messages.find(
+      (message) =>
+        message.kind === "question" &&
+        !message.prompt.resolution &&
+        hostAwaitsQuestion(threadWaits, agent.id, message.turnId, message.prompt.requestId),
+    ) ??
+    messages.findLast(
+      (message) =>
+        message.kind === "question" &&
+        !message.prompt.resolution &&
+        Boolean(conversation?.activeTurnId) &&
+        message.turnId === conversation?.activeTurnId,
+    );
   const viewOnly = useAgentViewOnly(agent.serverId, agent.id);
   const messageDelete = useMessageDelete(agent.serverId, { kind: "agent", agentId: agent.id });
   const channelKey = useMemo(

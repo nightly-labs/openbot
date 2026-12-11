@@ -18,6 +18,7 @@ export const messages = {
   "prompt.question.typeAnswer": "Typ je antwoord",
   "prompt.question.emptyTitle": "Er wachten geen vragen.",
   "prompt.question.emptyBody": "De agent gaat verder wanneer hij een nieuwe beslissing nodig heeft.",
+  "prompt.question.moreWaiting": "Er wacht nog een vraag.",
   "prompt.approval.answerFailed": "Kan deze goedkeuring niet beantwoorden. Probeer het opnieuw.",
   "prompt.approval.grantFailed": "Kan de blijvende goedkeuring niet opslaan. Probeer het opnieuw.",
   "prompt.approval.label": "Goedkeuring voor agent",

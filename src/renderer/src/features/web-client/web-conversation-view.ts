@@ -59,14 +59,21 @@ export function createWebConversationView(options: {
     const thread = options.thread();
     return thread === undefined ? workspace.conversation()?.page : thread;
   };
+  const openPrompts = createMemo<PromptEvent[]>(() => {
+    if (workspace.state.status !== "online") return [];
+    const page = promptPage();
+    if (!page?.threadId) return [];
+    return workspace.state.prompts.filter(
+      (item) =>
+        item.agentId === page.agentId && item.threadId === page.threadId && !isAnswered(item.turnId, item.requestId),
+    );
+  });
+  const promptMoreWaiting = () => openPrompts().length > 1;
   const prompt = createMemo<PromptEvent | undefined>(() => {
     if (workspace.state.status !== "online") return;
     const page = promptPage();
     if (!page?.threadId) return;
-    const pending = workspace.state.prompts.findLast(
-      (item) =>
-        item.agentId === page.agentId && item.threadId === page.threadId && !isAnswered(item.turnId, item.requestId),
-    );
+    const pending = openPrompts()[0];
     if (pending) {
       const requestKey = promptRequestKey(pending.turnId, pending.requestId);
       const saved = page.messages.findLast((item) => messagePromptRequestKey(item) === requestKey);
@@ -168,6 +175,7 @@ export function createWebConversationView(options: {
     approval,
     alwaysAllowApproval,
     prompt,
+    promptMoreWaiting,
     promptUiBlock,
     messages,
     messageReferences,
