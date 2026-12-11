@@ -75,7 +75,9 @@ than the window. A reset, `sync-unavailable` or a failure clears the map.
 
 `SYNC_LIMITS` sets the bounds: 1,000 entries and 192 KiB in each chunk, 50,000 keys in a
 collection, 200 rows in a log window or page, 128 characters in a key, 1,024 characters in a log
-cursor (enough for the HTTP conversation page cursor), and 64 KiB of JSON in a log `meta`.
+cursor (enough for the HTTP conversation page cursor), and 1 MiB of JSON in a row or a log `meta`.
+A row or a `meta` that is larger than a chunk goes in its own chunk; the `meta` goes in the last
+chunk. Both fit in the 2 MiB WebRTC JSON frame.
 
 ## Host
 
@@ -301,7 +303,7 @@ does not subscribe to `conversation-meta.v1` or `channel-meta.v1`.
   `usage-limit-reached`, `runtime-snapshot` and `host-turn-limits-changed` for all channel logs.
 - `SyncLog.meta()` gives the last meta. The `decodeMeta` option of `log()` decodes it. A reset,
   `sync-unavailable` or a failure clears it.
-- The decoder refuses a `meta` that is not an object or that is larger than 64 KiB.
+- The decoder refuses a `meta` that is not an object or that is larger than 1 MiB.
 
 ## Clients
 

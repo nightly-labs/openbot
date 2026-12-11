@@ -169,7 +169,7 @@ const SYNC_SERVER_MESSAGES: ReadonlyArray<readonly [string, unknown]> = [
     },
   ],
   ["log-changes-meta", logChangesWithMeta(SYNC_LOG_META)],
-  ["bad-log-changes-meta-size", logChangesWithMeta({ text: "x".repeat(64 * 1_024) })],
+  ["bad-log-changes-meta-size", logChangesWithMeta({ text: "x".repeat(1_024 * 1_024) })],
   ["bad-log-changes-meta-list", logChangesWithMeta([SYNC_LOG_META])],
   [
     "log-page",

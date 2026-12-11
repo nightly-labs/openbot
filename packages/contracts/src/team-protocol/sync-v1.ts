@@ -17,7 +17,7 @@ export const SYNC_LIMITS = {
   rowBytes: 1_024 * 1_024,
   haveEntries: 50_000,
   logRows: 200,
-  metaBytes: 64 * 1_024,
+  metaBytes: 1_024 * 1_024,
 } as const;
 
 export type SyncKeyVersion = readonly [key: string, version: string];
