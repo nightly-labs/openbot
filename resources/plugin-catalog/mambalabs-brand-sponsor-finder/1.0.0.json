@@ -1,0 +1,46 @@
+{
+  "slug": "mambalabs-brand-sponsor-finder",
+  "name": "Brand Sponsor Finder",
+  "tagline": "Find brands that pay creators in a niche, from YouTube descriptions, podcast show notes",
+  "description": "Find brands that pay creators in a niche, from YouTube descriptions, podcast show notes, newsletters, event sponsor pages, partnership jobs, and creator programs, with evidence links. Runs. Brand Sponsor Finder runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "research",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-brand-sponsor-finder/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [{ "id": "prompt-run", "text": "Try Brand Sponsor Finder on an example." }],
+  "apps": [
+    {
+      "id": "app-mambalabs-brand-sponsor-finder",
+      "name": "Brand Sponsor Finder",
+      "description": "Brand Sponsor Finder over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-brand-sponsor-finder/main/logo.png",
+      "server": {
+        "name": "mambalabs-brand-sponsor-finder",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-brand-sponsor-finder@1.1.2"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-brand-sponsor-finder",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms",
+  "skills": []
+}

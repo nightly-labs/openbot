@@ -1,0 +1,51 @@
+{
+  "slug": "mambalabs-yahoo-finance-quotes-fundamentals",
+  "name": "Yahoo Finance Quotes Fundamentals",
+  "tagline": "Stock quotes, valuation ratios, financial statements, price history, and dividends per ticker",
+  "description": "Stock quotes, valuation ratios, financial statements, price history, and dividends per ticker. No Yahoo login or key. Runs. Yahoo Finance Quotes Fundamentals runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "research",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-yahoo-finance-quotes-fundamentals/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "prompt-run",
+      "text": "Try Yahoo Finance Quotes Fundamentals on an example."
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-mambalabs-yahoo-finance-quotes-fundamentals",
+      "name": "Yahoo Finance Quotes Fundamentals",
+      "description": "Yahoo Finance Quotes Fundamentals over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-yahoo-finance-quotes-fundamentals/main/logo.png",
+      "server": {
+        "name": "mambalabs-yahoo-finance-quotes-fundamentals",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-yahoo-finance-quotes-fundamentals@1.0.4"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-yahoo-finance-quotes-fundamentals",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms"
+}

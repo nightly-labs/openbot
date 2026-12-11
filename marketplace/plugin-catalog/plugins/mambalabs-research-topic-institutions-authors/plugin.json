@@ -1,0 +1,51 @@
+{
+  "slug": "mambalabs-research-topic-institutions-authors",
+  "name": "Research Topic Institutions Authors",
+  "tagline": "Turn a research topic into ranked institutions and authors from OpenAlex, with newest papers",
+  "description": "Turn a research topic into ranked institutions and authors from OpenAlex, with newest papers. Runs. Research Topic Institutions Authors runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "data-analytics",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-research-topic-institutions-authors/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "prompt-run",
+      "text": "Try Research Topic Institutions Authors on an example."
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-mambalabs-research-topic-institutions-authors",
+      "name": "Research Topic Institutions Authors",
+      "description": "Research Topic Institutions Authors over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-research-topic-institutions-authors/main/logo.png",
+      "server": {
+        "name": "mambalabs-research-topic-institutions-authors",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-research-topic-institutions-authors@1.0.3"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-research-topic-institutions-authors",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms"
+}

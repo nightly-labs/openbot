@@ -1,0 +1,46 @@
+{
+  "slug": "mambalabs-eventbrite-events-scraper",
+  "name": "Eventbrite Events Scraper",
+  "tagline": "Eventbrite events, organizers, and ticket prices by location, keyword, or URL",
+  "description": "Eventbrite events, organizers, and ticket prices by location, keyword, or URL. Runs. Eventbrite Events Scraper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "research",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-eventbrite-events-scraper/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [{ "id": "prompt-run", "text": "Try Eventbrite Events Scraper on an example." }],
+  "apps": [
+    {
+      "id": "app-mambalabs-eventbrite-events-scraper",
+      "name": "Eventbrite Events Scraper",
+      "description": "Eventbrite Events Scraper over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-eventbrite-events-scraper/main/logo.png",
+      "server": {
+        "name": "mambalabs-eventbrite-events-scraper",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-eventbrite-events-scraper@1.0.3"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-eventbrite-events-scraper",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms",
+  "skills": []
+}

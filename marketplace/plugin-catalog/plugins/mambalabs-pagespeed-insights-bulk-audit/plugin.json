@@ -1,0 +1,51 @@
+{
+  "slug": "mambalabs-pagespeed-insights-bulk-audit",
+  "name": "Pagespeed Insights Bulk Audit",
+  "tagline": "Bulk Lighthouse scores and Core Web Vitals on your own Google API key",
+  "description": "Bulk Lighthouse scores and Core Web Vitals on your own Google API key. Runs. Pagespeed Insights Bulk Audit runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "data-analytics",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-pagespeed-insights-bulk-audit/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "prompt-run",
+      "text": "Try Pagespeed Insights Bulk Audit on an example."
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-mambalabs-pagespeed-insights-bulk-audit",
+      "name": "Pagespeed Insights Bulk Audit",
+      "description": "Pagespeed Insights Bulk Audit over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-pagespeed-insights-bulk-audit/main/logo.png",
+      "server": {
+        "name": "mambalabs-pagespeed-insights-bulk-audit",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-pagespeed-insights-bulk-audit@1.0.3"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-pagespeed-insights-bulk-audit",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms"
+}

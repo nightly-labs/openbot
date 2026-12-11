@@ -1,0 +1,51 @@
+{
+  "slug": "mambalabs-whois-domain-lookup",
+  "name": "Whois Domain Lookup",
+  "tagline": "Registrar, creation and expiry dates, domain age, status, nameservers",
+  "description": "Registrar, creation and expiry dates, domain age, status, nameservers, and DNSSEC per domain from each registry's RDAP or WHOIS server. No key. Runs. Whois Domain Lookup runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "research",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-whois-domain-lookup/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "prompt-run",
+      "text": "Try Whois Domain Lookup on an example."
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-mambalabs-whois-domain-lookup",
+      "name": "Whois Domain Lookup",
+      "description": "Whois Domain Lookup over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-whois-domain-lookup/main/logo.png",
+      "server": {
+        "name": "mambalabs-whois-domain-lookup",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-whois-domain-lookup@1.0.2"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-whois-domain-lookup",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms"
+}
