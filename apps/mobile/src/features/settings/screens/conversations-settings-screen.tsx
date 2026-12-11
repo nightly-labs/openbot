@@ -11,6 +11,10 @@ import { SettingsPictureChoice } from "@/features/settings/components/settings-p
 import { ComposerPicture, SwipePicture } from "@/features/settings/components/settings-pictures";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import {
+  saveMessageTimestampsPreference,
+  useMessageTimestampsPreference,
+} from "@/features/settings/model/chat-details";
+import {
   type ChatSwipeAction,
   saveChatPullPreference,
   saveChatSwipePreference,
@@ -27,7 +31,7 @@ import type { SaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 import { END_X } from "@/shared/lib/text-direction";
 
-type ConversationSetting = "compactComposer" | "swipe" | "pull" | "largeFiles" | "photoQuality";
+type ConversationSetting = "compactComposer" | "swipe" | "pull" | "timestamps" | "largeFiles" | "photoQuality";
 
 type ConversationFailures = ReadonlyMap<ConversationSetting, unknown>;
 
@@ -59,6 +63,7 @@ export function ConversationsSettingsScreen() {
   const reduced = useReducedMotion();
   const chatSwipe = useChatSwipePreference();
   const chatPull = useChatPullPreference();
+  const messageTimestamps = useMessageTimestampsPreference();
   const largeFiles = useLargeFilePreference();
   const photoQuality = usePhotoQualityPreference();
   const chatSwipeLabel =
@@ -141,6 +146,17 @@ export function ConversationsSettingsScreen() {
             label={t("mobile.settings.conversations.pullInfo")}
             dark={dark}
             onValueChange={(enabled) => save("pull", saveChatPullPreference(enabled))}
+          />
+        </SettingsRow>
+      </SettingsSection>
+      <SettingsSection failure={failure("timestamps")} footer={t("mobile.settings.conversations.showTimestampsFooter")}>
+        <SettingsRow>
+          <SettingsSwitch
+            value={messageTimestamps.enabled}
+            disabled={!messageTimestamps.ready || messageTimestamps.saving}
+            label={t("mobile.settings.conversations.showTimestamps")}
+            dark={dark}
+            onValueChange={(enabled) => save("timestamps", saveMessageTimestampsPreference(enabled))}
           />
         </SettingsRow>
       </SettingsSection>

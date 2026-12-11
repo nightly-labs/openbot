@@ -144,6 +144,9 @@ export const messages = {
   "settings.compactMessageActions.title": "Компактные действия с сообщениями",
   "settings.compactMessageActions.description":
     "Показывает «Реакция», «Ответить» и «Ещё» рядом с сообщением, а время — между сообщениями. Если выключено, все действия и время показываются под каждым сообщением.",
+  "settings.showMessageTimestamps.title": "Показывать время сообщений",
+  "settings.showMessageTimestamps.description":
+    "Всегда показывать время рядом с каждым сообщением в чате на этом устройстве и в этом браузере без наведения курсора.",
   "settings.busyMessage.title": "Направлять агентов во время работы",
   "settings.busyMessage.description":
     "Новые сообщения попадают в текущую работу агента, а не в очередь. Если агент так не умеет, новые сообщения остаются в очереди.",

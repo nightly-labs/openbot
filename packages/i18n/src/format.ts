@@ -17,6 +17,24 @@ export interface AppFormat {
   diskSize: (bytes: number) => string;
 }
 
+export const messageTimeOptions: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
+
+export function sameDisplayedMessageMinute(
+  format: AppFormat,
+  first: string | undefined,
+  second: string | undefined,
+): boolean {
+  if (!first || !second) return false;
+  const a = new Date(first);
+  const b = new Date(second);
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate() &&
+    format.date(a, messageTimeOptions) === format.date(b, messageTimeOptions)
+  );
+}
+
 function fileSizeExponent(bytes: number, base = 1024): number {
   let exponent = 0;
   while (exponent < 4 && bytes >= base ** (exponent + 1)) exponent += 1;

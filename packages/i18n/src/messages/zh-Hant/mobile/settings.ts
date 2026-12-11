@@ -349,6 +349,9 @@ export const messages = {
     "在助手聊天中朝返回的反方向滑動會開啟此項。在訊息上同樣滑動會顯示訊息的時間。",
   "mobile.settings.conversations.pullInfo": "上拉檢視資訊",
   "mobile.settings.conversations.pullInfoFooter": "在聊天、頻道或討論串中越過最新訊息繼續上拉並鬆開，即可開啟其資訊。",
+  "mobile.settings.conversations.showTimestamps": "顯示訊息時間戳",
+  "mobile.settings.conversations.showTimestampsFooter":
+    "在每條訊息下方始終顯示時間。關閉後，仍可向左滑動或長按訊息檢視時間。",
   "mobile.settings.conversations.fullQualityPhotos": "以原始畫質傳送照片",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "關閉時，應用會發送每張照片的較小副本，長邊最多 2048 畫素，在慢速連線上更快送達。開啟後傳送原始照片。",
