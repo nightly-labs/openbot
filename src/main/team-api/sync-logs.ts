@@ -83,6 +83,13 @@ export function channelWaitsMark(sources: TeamSyncLogSources, channelId: string)
   const database = sources.database();
   if (!database) return null;
   const hash = createHash("sha256");
+  const channel = databaseRow(
+    cachedStatement(
+      database.connection,
+      "SELECT json_extract(channel_json, '$.name') AS name FROM projection_channels WHERE channel_id = ?",
+    ).get(channelId),
+  );
+  hash.update((channel && optionalStringColumn(channel, "name")) ?? "").update("\0");
   for (const row of databaseRows(
     cachedStatement(
       database.connection,
