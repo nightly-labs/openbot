@@ -41,6 +41,7 @@ import {
 } from "electron";
 import { localTimezone } from "../backend/agent/routine-tools";
 import { replaceInvalidLinuxSystemLanguages } from "../backend/browser-policy";
+import { isDamagedDatabaseFailure } from "../backend/database/database-check-worker";
 import { setDiskRestoreProbe } from "../backend/disk-restore";
 import { runCauseEffect } from "../backend/effect-boundary";
 import { LATEST_SCHEMA_VERSION, NewerDatabaseError } from "../backend/openbot-database-schema";
@@ -1322,14 +1323,12 @@ async function recoverFromStartLoop(): Promise<
     return { halt: haltServerStart("start_failed") };
   }
   logger.warn(`OpenBot ${summary.appVersion} is in a start loop. Showing the recovery window.`);
-  const databaseSchemaVersion = readDatabaseSchemaVersion(app.getPath("userData"));
-  const previousRelease = compatiblePreviousRelease({
-    summary,
-    databaseSchemaVersion,
-    appSchemaVersion: LATEST_SCHEMA_VERSION,
-  });
+  const databaseSchemaVersion = summary.damagedDatabase ? null : readDatabaseSchemaVersion(app.getPath("userData"));
+  const previousRelease = summary.damagedDatabase
+    ? null
+    : compatiblePreviousRelease({ summary, databaseSchemaVersion, appSchemaVersion: LATEST_SCHEMA_VERSION });
   logger.info(
-    `Recovery window: database schema ${databaseSchemaVersion ?? "unknown"}, last good version ${summary.lastGoodVersion ?? "none"} (schema ${summary.lastGoodSchemaVersion ?? "unknown"}), offered release: ${previousRelease ?? "latest"}.`,
+    `Recovery window: ${summary.damagedDatabase ? "damaged database, " : ""}database schema ${databaseSchemaVersion ?? "unknown"}, last good version ${summary.lastGoodVersion ?? "none"} (schema ${summary.lastGoodSchemaVersion ?? "unknown"}), offered release: ${previousRelease ?? "latest"}.`,
   );
   const locale = resolveLocale("system", app.getLocale());
   const recovery = openStartRecoveryWindow({
@@ -2181,7 +2180,8 @@ if (!hasSingleInstanceLock) {
       }
       const message = (error instanceof Error ? error.message : String(error)).replace(/[^\P{Cc}\n\t]/gu, "�");
       logger.error("OpenBot failed to start:", toLogValue(error));
-      if (!(error instanceof NewerDatabaseError)) startAttempts?.failed("error");
+      const damagedDatabase = isDamagedDatabaseFailure(error);
+      if (!(error instanceof NewerDatabaseError)) startAttempts?.failed("error", damagedDatabase);
       if (serverStartGuard) {
         const reason = startHaltReason(error);
         if (reason !== "newer_database" && !startAttempts?.failureLimitReached) {
@@ -2215,7 +2215,9 @@ if (!hasSingleInstanceLock) {
         }
         dialog.showErrorBox(
           translate("startup.failedTitle"),
-          translate("startup.failedBody", { message: localizeSourceText(message, locale) }),
+          damagedDatabase
+            ? translate("startup.damagedDataBody")
+            : translate("startup.failedBody", { message: localizeSourceText(message, locale) }),
         );
       }
       app.quit();
