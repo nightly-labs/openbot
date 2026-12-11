@@ -81,7 +81,7 @@ export function feedbackSender(auth: FeedbackAuth): AgentFeedback {
             return { id: followUp.id, question: followUp.question };
           },
         )
-        .pipe(Effect.catch(() => Effect.succeed(null))),
+        .pipe(Effect.catch(() => Effect.succeed("unavailable" as const))),
     similar: (title) =>
       auth.getState().status !== "signed_in"
         ? Effect.succeed([])

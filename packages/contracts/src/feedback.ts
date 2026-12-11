@@ -604,6 +604,15 @@ export function feedbackWithdrawnItemType(number: number): string {
   return feedbackItemType(FEEDBACK_WITHDRAWN_ITEM_TYPE_PREFIX, number);
 }
 
+export function feedbackRequest(message: ConversationMessage) {
+  if (message.author !== "system" || message.source !== "system" || message.status !== "completed") return null;
+  const match = /^feedback-request:([1-9]\d{0,15}):([1-9]\d{0,15}):([a-z]+)$/u.exec(message.itemType ?? "");
+  if (!match || !isOneOf(FEEDBACK_QUESTIONS, match[3])) return null;
+  const number = Number(match[1]);
+  const id = Number(match[2]);
+  return isIssueNumber(number) && isIssueNumber(id) ? { number, id, question: match[3] } : null;
+}
+
 export function feedbackSentIssue(message: ConversationMessage): FeedbackCardIssue | null {
   if (message.author !== "system" || message.source !== "system" || message.status !== "completed") return null;
   const itemType = message.itemType ?? "";

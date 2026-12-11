@@ -23,7 +23,7 @@ The service checks the last two pages of comments and verifies the account's own
 A reply from that account supersedes an earlier request. The app gets no comment text.
 
 The host checks recent reports when the chat is read or used. It checks one eligible report per read
-or send in up to 100 messages from the last 14 days. It caches checks for six hours per issue in memory.
+or send in up to 100 messages from the last 14 days. It caches checks for six hours per issue in memory. If the service is unavailable, the next chat visit can check again after five minutes.
 A user who does not return to the chat can miss a question.
 
 ## Quality review

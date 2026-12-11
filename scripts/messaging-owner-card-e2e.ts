@@ -34,6 +34,8 @@ const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 
+const { projectChatMessages } = await import("../apps/mobile/src/features/chat/model/chat-messages");
+
 const CALL_MARK = "FEEDBACK-CALL";
 const PERSON = { id: "local", name: "Alex" };
 const REFUSAL = "Only a person's message";
@@ -200,6 +202,8 @@ const report: {
 
 await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
 const sent: Feedback[] = [];
+const questionReady = Promise.withResolvers<void>();
+const checkedIssues: number[] = [];
 const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
@@ -214,7 +218,12 @@ const agents = new AgentService({
   feedback: {
     signedIn: () => true,
     similar: (title) => Effect.succeed(title === "Search unavailable" ? null : []),
-    followUp: (number) => Effect.succeed(number === 9001 ? { id: 901, question: "frequency" as const } : null),
+    followUp: (number) =>
+      Effect.promise(async () => {
+        checkedIssues.push(number);
+        await questionReady.promise;
+        return number === 9001 ? { id: 901, question: "frequency" as const } : null;
+      }),
     send: (feedback) =>
       Effect.sync(() => {
         sent.push(feedback);
@@ -401,10 +410,30 @@ try {
   );
   const notice = sourceText("status.agent.feedbackFrequency", { issue: "9001" });
   const original = await runCauseEffect(agents.readConversation(agent.id));
+  await runCauseEffect(agents.readConversationPageFor(agent.id, PERSON.id, undefined, 20));
+  pass("Background conversation reads do not contact GitHub", checkedIssues.length === 0);
+  await runCauseEffect(agents.readConversationPageFor(agent.id, PERSON.id, { type: "latest" }, 20, undefined, "chat"));
+  await waitFor("a check when the user opens the chat", () => checkedIssues.includes(9001));
+  await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "Continue with a different task." }, PERSON));
+  await waitFor("the later turn to finish", () => {
+    const rows = database.readConversation(agent.id, original.threadId).messages;
+    return (
+      rows.some((row) => row.text === "Continue with a different task.") &&
+      rows.at(-1)?.author === "assistant" &&
+      !agents.listQueue(agent.id).deliveries.some((item) => item.status === "running")
+    );
+  });
+  questionReady.resolve();
   await waitFor("the maintainer question in the original chat", () =>
     database.readConversation(agent.id, original.threadId).messages.some((message) => message.text === notice),
   );
-  const conversation = await runCauseEffect(agents.readConversation(agent.id));
+  const conversation = await runCauseEffect(agents.readConversationFor(agent.id, PERSON.id));
+  const last = projectChatMessages(conversation.messages).at(-1);
+  pass(
+    "The phone shows the question after the latest reply",
+    last?.kind === "notice" && last.notice === "feedback-request" && last.text === notice,
+  );
+  pass("The user and background reads share one check per report", checkedIssues.length === 1);
   pass(
     "The original chat receives the question once",
     conversation.messages.filter((message) => message.text === notice).length === 1,

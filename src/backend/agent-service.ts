@@ -7211,10 +7211,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   readConversation(agentId: string): Effect.Effect<ConversationSnapshot, AgentLifecycleFailed> {
-    return this.#reader.read(agentId).pipe(
-      Effect.tap((snapshot) => Effect.sync(() => this.#checkFeedback(snapshot))),
-      Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "readConversation", cause: failure.cause })),
-    );
+    return this.#reader
+      .read(agentId)
+      .pipe(
+        Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "readConversation", cause: failure.cause })),
+      );
   }
 
   readConversationFor(
@@ -7235,9 +7236,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     anchor?: ConversationPageAnchor,
     limit?: number,
     options?: ConversationMarkerExclusions,
+    purpose: "chat" | "background" = "background",
   ): Effect.Effect<ConversationPage, AgentLifecycleFailed> {
     return this.#reader.readPageFor(agentId, memberId, anchor, limit, options).pipe(
-      Effect.tap((snapshot) => Effect.sync(() => this.#checkFeedback(snapshot))),
+      Effect.tap((snapshot) =>
+        purpose === "chat" && (!anchor || anchor.type === "latest")
+          ? Effect.sync(() => this.#checkFeedback(snapshot))
+          : Effect.void,
+      ),
       Effect.mapError(
         (failure) => new AgentLifecycleFailed({ operation: "readConversationPageFor", cause: failure.cause }),
       ),
@@ -7655,9 +7661,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return this.#tasks.archivedPage(input.agentId, input.before);
   }
 
-  readTask(agentId: string, taskId: string): ConversationSnapshot {
+  readTask(agentId: string, taskId: string, purpose: "chat" | "background" = "background"): ConversationSnapshot {
     const snapshot = structuredClone(this.#tasks.read(agentId, taskId));
-    this.#checkFeedback(snapshot);
+    if (purpose === "chat") this.#checkFeedback(snapshot);
     return snapshot;
   }
 

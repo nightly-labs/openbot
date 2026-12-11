@@ -1430,12 +1430,14 @@ export class HostService extends EventEmitter<HostEvents> {
   }
 
   readAgentTask(agentId: string, taskId: string) {
-    return this.#options.agents.readTask(agentId, taskId);
+    return this.#options.agents.readTask(agentId, taskId, "chat");
   }
 
   readAgentConversationPage(agentId: string, anchor: ConversationPageAnchor = { type: "latest" }, limit = 50) {
     return remoteDecode(() => this.#currentAgentReaderId()).pipe(
-      Effect.flatMap((readerId) => this.#options.agents.readConversationPageFor(agentId, readerId, anchor, limit)),
+      Effect.flatMap((readerId) =>
+        this.#options.agents.readConversationPageFor(agentId, readerId, anchor, limit, undefined, "chat"),
+      ),
     );
   }
 

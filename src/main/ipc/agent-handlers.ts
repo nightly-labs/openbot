@@ -1509,7 +1509,7 @@ export function agentIpcHandlers({
         },
       }),
       readTask: scopedHandler(parseAgentTask, {
-        local: (parsed) => service.readTask(parsed.agentId, parsed.taskId),
+        local: (parsed) => service.readTask(parsed.agentId, parsed.taskId, "chat"),
         remote: (parsed, serverId) =>
           remoteTaskRequest(serverId, AGENT_TASKS_ROUTES.read, decodeRemoteTaskConversation, agentTaskBody(parsed)),
       }),

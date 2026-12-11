@@ -58,7 +58,9 @@ export async function routeAgentConversation(
     const anchor = pageAnchor(url);
     const exclusions = markerExclusionsForCapabilities(capabilities);
     for (let limit = pageLimit(url); ; limit = Math.floor(limit / 2)) {
-      const page = await runCauseEffect(agents.readConversationPageFor(agentId, member.id, anchor, limit, exclusions));
+      const page = await runCauseEffect(
+        agents.readConversationPageFor(agentId, member.id, anchor, limit, exclusions, "chat"),
+      );
       const bytes = Buffer.byteLength(JSON.stringify(page));
       if (bytes <= WEBRTC_FRAME_BODY_BUDGET) return json(200, page);
       if (limit === 1) {

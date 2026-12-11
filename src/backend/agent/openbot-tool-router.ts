@@ -433,7 +433,7 @@ export type AgentMessageSteer =
 
 export interface AgentFeedback {
   signedIn(): boolean;
-  followUp?(number: number): Effect.Effect<FeedbackFollowUp | null>;
+  followUp?(number: number): Effect.Effect<FeedbackFollowUp | null | "unavailable">;
   similar(title: string): Effect.Effect<SimilarFeedbackIssue[] | null>;
   send(feedback: Feedback): Effect.Effect<FeedbackSendResult, ToolOperationFailed>;
   withdraw(number: number): Effect.Effect<FeedbackWithdrawResult, ToolOperationFailed>;
@@ -1685,6 +1685,10 @@ export class OpenBotToolRouter {
         if (oldest !== undefined) this.#feedbackChecks.delete(oldest);
       }
       const request = yield* sender.followUp(issue.number);
+      if (request === "unavailable") {
+        this.#feedbackChecks.set(issue.number, now + 5 * 60000);
+        return;
+      }
       if (!request || !sender.signedIn()) return;
       const itemType = `feedback-request:${issue.number}:${request.id}:${request.question}`;
       const live = this.#conversation.ensureSnapshot(agentId, threadId);
@@ -1708,7 +1712,7 @@ export class OpenBotToolRouter {
                 : question === "surface"
                   ? sourceText("status.agent.feedbackSurface", params)
                   : sourceText("status.agent.feedbackRecovery", params);
-      this.#postSystemCard(agentId, threadId, message.turnId, {
+      this.#postSystemCard(agentId, threadId, undefined, {
         itemType,
         text,
         eventType: "feedback.requested",
@@ -2106,7 +2110,7 @@ export class OpenBotToolRouter {
       const label = this.#hooks.redactMcp(redactText(`openbot.${failure.tool}`));
       if (operation ? operation !== failure.tool : !related(`${label} ${failure.text}`)) continue;
       const note = failure.laterSuccess ? ", later call succeeded" : "";
-      lines.add(`${label} (${failure.count} failed${note}): ${failure.text}`);
+      lines.add(this.#hooks.redactMcp(redactText(`${label} (${failure.count} failed${note}): ${failure.text}`)));
     }
     for (const message of (snapshot?.messages ?? []).slice(-100).reverse()) {
       if (message.turnId !== turnId && !operation) continue;
@@ -4115,7 +4119,7 @@ export class OpenBotToolRouter {
   #postSystemCard(
     agentId: string,
     threadId: string,
-    turnId: string,
+    turnId: string | undefined,
     card: {
       itemType: string;
       text: string;
@@ -4131,7 +4135,7 @@ export class OpenBotToolRouter {
     const snapshot = structuredClone(this.#conversation.ensureSnapshot(agentId, threadId));
     const message: ConversationMessage = {
       id: randomUUID(),
-      turnId,
+      ...(turnId ? { turnId } : {}),
       author: "system",
       source: "system",
       status: "completed",

@@ -68,7 +68,7 @@ export async function routeAgentTasks(
   const taskId = stringField(body, "taskId");
   switch (url.pathname) {
     case AGENT_TASKS_ROUTES.read:
-      return json(200, conversationSnapshotForCapabilities(tasks.readTask(agentId, taskId), capabilities));
+      return json(200, conversationSnapshotForCapabilities(tasks.readTask(agentId, taskId, "chat"), capabilities));
     case AGENT_TASKS_ROUTES.send:
       return json(
         202,

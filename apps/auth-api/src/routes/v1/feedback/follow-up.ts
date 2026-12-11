@@ -24,7 +24,7 @@ export const Route = createFileRoute("/v1/feedback/follow-up")({
             const { number } = yield* readJsonObject(request);
             if (typeof number !== "number" || !Number.isSafeInteger(number) || number < 1)
               return apiError(400, "invalid_feedback", "The issue number is invalid.");
-            yield* enforceFeedbackSearchRateLimit(user.id);
+            yield* enforceFeedbackSearchRateLimit(user.id, "follow-up");
             const owner = yield* requestFeedbackOwner(user.id);
             const followUp = yield* requestGitHubInstallationTokens().feedbackFollowUp(
               FEEDBACK_REPOSITORY,
