@@ -2588,6 +2588,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       replay.currentUserMessageId = messageId;
       replay.currentUserItemId = null;
       replay.currentAgentItemId = null;
+      replay.currentThoughtPart = null;
     } else if (replay.currentTurnId === null) {
       replay.turnSequence += 1;
       replay.currentTurnId = `${notification.sessionId}:history:${String(replay.turnSequence).padStart(12, "0")}`;
@@ -2595,6 +2596,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       replay.currentUserMessageId = update.sessionUpdate === "user_message_chunk" ? messageId : null;
       replay.currentUserItemId = null;
       replay.currentAgentItemId = null;
+      replay.currentThoughtPart = null;
     } else if (update.sessionUpdate === "user_message_chunk" && replay.currentUserMessageId === null) {
       replay.currentUserMessageId = messageId;
     }
