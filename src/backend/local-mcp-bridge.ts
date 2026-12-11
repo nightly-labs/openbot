@@ -133,6 +133,9 @@ interface BridgeRoute {
   running: Map<RequestId, AbortController>;
   reached: boolean;
   tokens: string[];
+  // Per-member tokens: authorization with one of these names the exact
+  // calling member, unlike the shared route tokens above.
+  memberTokens: Map<BridgeMember, string>;
   sentBy: BridgeMember;
   listedAt: number | null;
   listedTimes: number[];
@@ -176,6 +179,9 @@ export class LocalMcpBridge {
       if (shared) {
         shared.namespace = namespace;
         shared.members.push(member);
+        const memberToken = randomBytes(32).toString("base64url");
+        shared.memberTokens.set(member, memberToken);
+        this.#routes.set(memberToken, shared);
         if (shared.dropped) this.#renewToken(shared, member);
         return shared;
       }
@@ -188,6 +194,7 @@ export class LocalMcpBridge {
         running: new Map(),
         reached: false,
         tokens: [token],
+        memberTokens: new Map([[member, token]]),
         sentBy: member,
         listedAt: null,
         listedTimes: [],
@@ -203,7 +210,9 @@ export class LocalMcpBridge {
         type: "http" as const,
         name: route.namespace.name,
         url: `http://127.0.0.1:${this.#port}/mcp`,
-        headers: [{ name: "Authorization", value: `Bearer ${route.tokens.at(-1)}` }],
+        headers: [
+          { name: "Authorization", value: `Bearer ${route.memberTokens.get(member) ?? route.tokens.at(-1)}` },
+        ],
       }));
     const current = servers();
     return {
@@ -255,6 +264,11 @@ export class LocalMcpBridge {
       },
       close: () => {
         for (const route of routes) {
+          const memberToken = route.memberTokens.get(member);
+          if (memberToken !== undefined) {
+            this.#routes.delete(memberToken);
+            route.memberTokens.delete(member);
+          }
           route.members = route.members.filter((candidate) => candidate !== member);
           if (route.members.length > 0) continue;
           for (const token of route.tokens) this.#routes.delete(token);
@@ -274,6 +288,9 @@ export class LocalMcpBridge {
     route.dropped = false;
     member.calledAt = null;
     this.#routes.set(token, route);
+    const memberToken = randomBytes(32).toString("base64url");
+    route.memberTokens.set(member, memberToken);
+    this.#routes.set(memberToken, route);
     if (route.shareKey !== null) this.#shared.set(route.shareKey, token);
   }
 
@@ -378,7 +395,7 @@ export class LocalMcpBridge {
       response.end(JSON.stringify({ error: "unauthorized" }));
       return;
     }
-    const { route, token } = authorized;
+    const { route, token, member: authedMember } = authorized;
     route.reached = true;
     const exchange = recordExchange(route, request, response, token === route.tokens.at(-1));
     if (request.method !== "POST") {
@@ -413,21 +430,25 @@ export class LocalMcpBridge {
         Effect.gen({ self: this }, function* (): Effect.fn.Return<CallToolResult, McpOperationError> {
           const caller = extra._meta?.[OPENCODE_SESSION_META];
           const inTurn = route.members.filter((candidate) => candidate.activeTurnId() !== null);
-          // Only the OpenCode harness sends OPENCODE_SESSION_META. Other
-          // provider harnesses never name their session, so an unnamed call
-          // used to fail outright whenever more than one member had an
-          // active turn ("The openbot call did not name its session.",
-          // MCP -32603). Fall back to the first in-turn member, and then
-          // to the most recent member, exactly as the single-turn case
-          // already did below.
+          // Caller identity, best first: the per-member token this request
+          // authorized with (exact), then the session id some harnesses
+          // send in _meta, then the in-turn fallback. Only the OpenCode
+          // harness sends OPENCODE_SESSION_META, so unnamed calls used to
+          // fail outright whenever more than one member had an active
+          // turn ("The openbot call did not name its session.", MCP
+          // -32603). Per-member tokens make that fallback a last resort
+          // for stale credentials instead of the normal path.
           const member =
-            route.members.find((candidate) => candidate.threadId === caller) ?? inTurn[0] ?? route.members.at(-1);
+            authedMember ??
+            route.members.find((candidate) => candidate.threadId === caller) ??
+            inTurn[0] ??
+            route.members.at(-1);
           if (!member) return yield* mcpFailure(new Error(`The ${route.namespace.name} session closed.`));
           const tool = member.namespaces
             .get(route.namespace.name)
             ?.tools.find((candidate) => candidate.name === params.name);
           if (!tool) return yield* mcpFailure(new Error(`Unknown ${route.namespace.name} tool: ${params.name}`));
-          if (token === route.tokens.at(-1)) member.calledAt = Date.now();
+          if (authedMember !== undefined || token === route.tokens.at(-1)) member.calledAt = Date.now();
           const abandoned = new AbortController();
           const abandon = () => abandoned.abort();
           const stopWaiting = () => abandoned.abort(PROVIDER_STOPPED_WAITING);
@@ -538,14 +559,27 @@ export class LocalMcpBridge {
     return server;
   }
 
-  #authorize(request: IncomingMessage): { route: BridgeRoute; token: string } | null {
+  #authorize(
+    request: IncomingMessage,
+  ): { route: BridgeRoute; token: string; member: BridgeMember | undefined } | null {
     const header = request.headers.authorization;
     if (!header?.startsWith("Bearer ")) return null;
     const candidate = header.slice(7);
     for (const [token, route] of this.#routes) {
       const left = Buffer.from(candidate);
       const right = Buffer.from(token);
-      if (left.length === right.length && timingSafeEqual(left, right)) return { route, token };
+      if (left.length === right.length && timingSafeEqual(left, right)) {
+        let member: BridgeMember | undefined;
+        for (const [candidateMember, memberToken] of route.memberTokens) {
+          const memberLeft = Buffer.from(candidate);
+          const memberRight = Buffer.from(memberToken);
+          if (memberLeft.length === memberRight.length && timingSafeEqual(memberLeft, memberRight)) {
+            member = candidateMember;
+            break;
+          }
+        }
+        return { route, token, member };
+      }
     }
     return null;
   }
