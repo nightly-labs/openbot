@@ -2119,8 +2119,9 @@ export function createRemoteTeamPeer(
           !checksConnection || (state.hostProtocol !== undefined && state.hostProtocol >= TEAM_PROTOCOL_V10)
             ? state.hostProtocol
             : undefined;
+        const baseCapabilities = teamCapabilitiesForProtocol(capabilityProtocol);
         const protocolCapabilities = [
-          ...teamCapabilitiesForProtocol(capabilityProtocol).filter(
+          ...baseCapabilities.filter(
             (capability) =>
               (options.conditionalReads || capability !== CONDITIONAL_READ_CAPABILITY) &&
               (checksConnection ||
@@ -2251,7 +2252,7 @@ export function createRemoteTeamPeer(
             }),
         );
         delivery?.complete();
-        if (!state.fullSnapshotRequested && protocolCapabilities !== TEAM_BOOTSTRAP_CAPABILITIES) {
+        if (!state.fullSnapshotRequested && baseCapabilities !== TEAM_BOOTSTRAP_CAPABILITIES) {
           state.fullSnapshotRequested = true;
           void runPeerEffect(sendEventControl(state, { type: "runtime-snapshot-request" })).catch(() => {
             state.fullSnapshotRequested = false;
