@@ -103,5 +103,22 @@ try {
 } finally {
   await site.close();
 }
+
+const siteWithoutAccountMethods = createTestHarness({
+  root,
+  workers: [{ configPath: "apps/landing/dist/server/wrangler.json", bindingOverrides: { ACCOUNT: "openbot-landing" } }],
+});
+try {
+  await siteWithoutAccountMethods.listen();
+  const landing = siteWithoutAccountMethods.getWorker();
+  for (const path of ["/pricing", "/credits", "/?ref=abcdefgh"]) {
+    const response = await landing.fetch(`https://openbot.run${path}`, { redirect: "manual" });
+    await check(response, `without account methods ${path}`, 200);
+    if (path === "/credits" || path === "/pricing") assert.equal(response.headers.get("cache-control"), "no-store");
+  }
+} finally {
+  await siteWithoutAccountMethods.close();
+}
+
 await mkdir(report, { recursive: true });
 await writeFile(join(report, "report.json"), JSON.stringify(checks, null, 2));
