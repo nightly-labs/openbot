@@ -17,7 +17,14 @@ import {
   REMOTE_REQUEST_MAX_WAIT_MILLISECONDS,
   TRANSPORT_PROGRESS_MIN_BYTES,
 } from "@openbot/team-client/remote-path-watch";
-import { encodeTeamWebRtcPayload, TeamWebRtcPayloadDecoder } from "./team-webrtc-framing";
+import {
+  encodeTeamWebRtcPayload,
+  nextFileFramePacing,
+  TEAM_WEBRTC_FILE_FRAME_BYTES,
+  TEAM_WEBRTC_FILE_LOW_BYTES,
+  TEAM_WEBRTC_FILE_QUEUE_BYTES,
+  TeamWebRtcPayloadDecoder,
+} from "./team-webrtc-framing";
 import { isPrivateNetworkCandidate, privateNetworkSdp } from "./team-webrtc-private-network";
 
 export interface BridgeCommand {
@@ -99,6 +106,8 @@ interface PeerState {
   payloadDecoders: Partial<Record<"rpc" | "events" | "files" | "desktop", TeamWebRtcPayloadDecoder>>;
   egress: RTCDataChannel | null;
   egressChain: Promise<void>;
+  fileSendChain: Promise<void>;
+  nextFileSendAt: number;
   reconnectAttempt: number;
   reconnectTimer: number | null;
   turnRefreshTimer: number | null;
@@ -205,6 +214,8 @@ async function handleCommand(command: BridgeCommand): Promise<void> {
         payloadDecoders: {},
         egress: null,
         egressChain: Promise.resolve(),
+        fileSendChain: Promise.resolve(),
+        nextFileSendAt: 0,
         reconnectAttempt: 0,
         reconnectTimer: null,
         turnRefreshTimer: null,
@@ -242,13 +253,23 @@ async function handleCommand(command: BridgeCommand): Promise<void> {
       else disconnectPeerConnection(state);
     } else if (command.type === "send") {
       const state = requirePeer(command.peerId);
-      const channel = command.channel ? state.channels[command.channel] : null;
-      if (channel?.readyState !== "open" || command.data === undefined)
+      const kind = command.channel;
+      const channel = kind ? state.channels[kind] : null;
+      if (!kind || channel?.readyState !== "open" || command.data === undefined)
         throw new Error(sourceText("error.remote.channelNotOpen"));
-      if (command.channel !== "rpc") await sendChannelPayload(state, channel, command.data);
+      const data = command.data;
+      if (kind === "files") {
+        const sent = state.fileSendChain.then(async () => {
+          if (state.closed || state.channels.files !== channel || channel.readyState !== "open")
+            throw new Error(sourceText("error.remote.channelNotOpen"));
+          await sendChannelPayload(state, kind, channel, data);
+        });
+        state.fileSendChain = sent.catch(() => undefined);
+        await sent;
+      } else if (kind !== "rpc") await sendChannelPayload(state, kind, channel, data);
       else {
         awaitRpcAnswer(state);
-        await sendChannelPayload(state, channel, command.data).catch((error: unknown) => {
+        await sendChannelPayload(state, kind, channel, data).catch((error: unknown) => {
           stopAwaitingRpcAnswer(state);
           throw error;
         });
@@ -595,6 +616,8 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
         peerConnection: null,
         channels: {},
         payloadDecoders: {},
+        fileSendChain: Promise.resolve(),
+        nextFileSendAt: 0,
         reconnectTimer: null,
         turnRefreshTimer: null,
         turnRefreshDueAt: 0,
@@ -812,7 +835,8 @@ function bindDataChannel(
   channel: RTCDataChannel,
 ): void {
   channel.binaryType = "arraybuffer";
-  channel.bufferedAmountLowThreshold = DATA_CHANNEL_LOW_BYTES;
+  channel.bufferedAmountLowThreshold = kind === "files" ? TEAM_WEBRTC_FILE_LOW_BYTES : DATA_CHANNEL_LOW_BYTES;
+  if (kind === "files") state.nextFileSendAt = 0;
   state.channels[kind] = channel;
   state.payloadDecoders[kind]?.reset();
   const decoder = new TeamWebRtcPayloadDecoder();
@@ -898,14 +922,46 @@ function sdpFingerprint(sdp: string | undefined): string | undefined {
 
 async function sendChannelPayload(
   state: PeerState,
+  kind: "rpc" | "events" | "files" | "desktop",
   channel: RTCDataChannel,
   data: string | ArrayBuffer,
 ): Promise<void> {
   const maximumMessageSize = state.peerConnection?.sctp?.maxMessageSize ?? Number.POSITIVE_INFINITY;
-  for (const frame of encodeTeamWebRtcPayload(data, maximumMessageSize)) {
-    await waitForWritableChannel(channel, DATA_CHANNEL_QUEUE_BYTES);
+  const paceBinaryFile = kind === "files" && !isString(data);
+  const frameLimit = paceBinaryFile ? Math.min(maximumMessageSize, TEAM_WEBRTC_FILE_FRAME_BYTES) : maximumMessageSize;
+  const queueBytes = kind === "files" ? TEAM_WEBRTC_FILE_QUEUE_BYTES : DATA_CHANNEL_QUEUE_BYTES;
+  for (const frame of encodeTeamWebRtcPayload(data, frameLimit)) {
+    await waitForWritableChannel(channel, queueBytes);
+    if (paceBinaryFile && frame instanceof ArrayBuffer) {
+      const pacing = nextFileFramePacing(state.nextFileSendAt, performance.now(), frame.byteLength);
+      state.nextFileSendAt = pacing.nextSendAt;
+      if (pacing.delayMs > 0) await waitForFilePacing(state, channel, pacing.delayMs);
+    }
+    if (state.closed || channel.readyState !== "open") throw new Error(sourceText("error.remote.channelNotOpen"));
     sendQueued(channel, frame);
   }
+}
+
+function waitForFilePacing(state: PeerState, channel: RTCDataChannel, delayMs: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const stop = () => {
+      clearTimeout(timer);
+      channel.removeEventListener("close", onClose);
+    };
+    const onClose = () => {
+      stop();
+      reject(new Error(sourceText("error.remote.channelNotOpen")));
+    };
+    const timer = window.setTimeout(() => {
+      stop();
+      if (state.closed || channel.readyState !== "open") {
+        reject(new Error(sourceText("error.remote.channelNotOpen")));
+        return;
+      }
+      resolve();
+    }, delayMs);
+    channel.addEventListener("close", onClose, { once: true });
+  });
 }
 
 function sendQueued(channel: RTCDataChannel, data: string | ArrayBuffer): void {
