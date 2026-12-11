@@ -134,6 +134,13 @@ function isForeignReasoningError(message: string): boolean {
   );
 }
 
+function isPinnedReasoningError(message: string): boolean {
+  return (
+    /\bencrypted payloads can only be replayed to the endpoint that created them\b/i.test(message) ||
+    /\bpinned to endpoint that produced the request.s encrypted payloads\b/i.test(message)
+  );
+}
+
 function isBlankHistoryText(message: string): boolean {
   return /\btext content blocks must (?:contain non-whitespace text|be non-empty)\b/i.test(message);
 }
@@ -285,6 +292,8 @@ export function refusedSessionFailure(
 ): string | null {
   if (isForeignReasoningError(message))
     return sourceText("error.provider.foreignReasoning", { provider: providerLabel(provider) });
+  if (isPinnedReasoningError(message))
+    return sourceText("error.provider.pinnedReasoning", { provider: providerLabel(provider) });
   if (isBlankHistoryText(message))
     return sourceText("error.provider.blankHistoryText", { provider: providerLabel(provider) });
   if (isCodexUnstoredItem(provider, message)) return sourceText("error.provider.codexHistoryItemMissing");
