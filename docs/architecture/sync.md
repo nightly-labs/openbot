@@ -383,8 +383,8 @@ load, so the first load reads the synced handles and does not send the same HTTP
   synced data. A `POST` that it does not know gets no scope. The next synced read of that scope
   sends one `sync-barrier` and waits for the answer, so the read includes the change of the write.
   `barrier()` gives `false` when no answer comes in time, when the send fails, or when the client
-  stops. Then the read uses HTTP, and the write stays pending, so the next read sends a new
-  barrier. The web client uses the same classifier and `WriteBarrierTracker`.
+  stops. On desktop and web, the read then uses HTTP, and the write stays pending, so the next read
+  sends a new barrier. The web client uses the same classifier and `WriteBarrierTracker`.
 - The rebuilt conversation page holds all rows of the log. When new messages arrive, it can hold
   more rows than the limit of the read. It is the same as the HTTP page with a limit of that number
   of rows.

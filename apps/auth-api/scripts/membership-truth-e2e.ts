@@ -227,10 +227,15 @@ try {
   const compareOwner = await assertOwner(COMPARE, "owner", "h-compare");
   await call(OFF, { op: "set-role-d1", membershipId: membershipId("h-compare", "a"), role: "admin" });
   const compareDiff = await listInvites(COMPARE, "a", "h-compare");
+  const revokedAt = Date.now();
+  await call(OFF, { op: "revoke-d1", membershipId: membershipId("h-compare", "b"), revokedAt });
+  const compareExtraNew = await listMembers(COMPARE, "b", "h-compare");
+  await call(OFF, { op: "revoke-d1", membershipId: membershipId("h-compare", "c"), revokedAt: revokedAt - 120_000 });
+  const compareExtra = await listMembers(COMPARE, "c", "h-compare");
   const compareAfter = await objectState("h-compare");
   const counts = (await call(OFF, { op: "flush-counts" })).counts ?? {};
   check(
-    "compare: the answer and the D1 role checks stay as in off, the object is asked, and the counter sink gets the differences",
+    "compare: the answer and the D1 role checks stay as in off, the object is asked, the counter sink gets the differences, and a recent removal counts as extra.new",
     compareUnsynced.ok &&
       compareSync.ok &&
       compareSame.ok &&
@@ -240,15 +245,21 @@ try {
       roleChecks(compareOwner) === 1 &&
       compareOwner.d1.length === 1 &&
       roleChecks(compareDiff) === 1 &&
-      compareAfter.membershipReads - compareBefore.membershipReads === 3 &&
+      denied(compareExtraNew) &&
+      denied(compareExtra) &&
+      compareAfter.membershipReads - compareBefore.membershipReads === 5 &&
       compareAfter.rowsWritten === compareBefore.rowsWritten &&
       (counts["membership.compare.unsynced"] ?? 0) >= 1 &&
       (counts["membership.compare.same"] ?? 0) >= 2 &&
-      (counts["membership.compare.diff.role"] ?? 0) >= 1,
+      (counts["membership.compare.diff.role"] ?? 0) >= 1 &&
+      (counts["membership.compare.extra.new"] ?? 0) >= 1 &&
+      (counts["membership.compare.extra"] ?? 0) >= 1,
     {
       sameMembers: summary(compareSame),
       sameOwner: summary(compareOwner),
       differentRole: summary(compareDiff),
+      removedNow: summary(compareExtraNew),
+      removedBefore: summary(compareExtra),
       objectReads: compareAfter.membershipReads - compareBefore.membershipReads,
       objectRowsWritten: compareAfter.rowsWritten - compareBefore.rowsWritten,
       counts,

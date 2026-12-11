@@ -2592,6 +2592,31 @@ A client connects to a live host with as few serial round trips as it can.
   only the Island preference, and the Island pages load at the same time as the main window.
 - After the WebRTC peer is `connected`, desktop main reads `/v1/compatibility` once
   (`refreshWebRtcCompatibility` forces the read). It does not read it twice in sequence.
+- Desktop main keeps the negotiated protocol of each host in memory, for WebRTC
+  (`TeamWebRtcClientTransport`) and for Direct HTTP and LAN (`RemoteServerClient`). With a kept
+  protocol of v10 or later, a reconnect sends the capability lists on the first compatibility read,
+  so it makes one read, not two. When the host answers without the `absent` list, the client reads
+  again with the lists. A WebRTC answer of 400 or 426 to the guessed read drops the kept protocol and
+  reads again. The end of a WebRTC session and `clear()` drop the kept protocols. The first connection
+  after a start has no kept protocol and still makes two reads.
+- The hidden WebRTC bridge window starts at app start when a joined `webrtc-v2` server is stored
+  (`warmBridge`). With no joined WebRTC server, nothing starts. The app teardown stops the bridge on
+  quit, as before.
+- The bridge keeps the ICE servers of the last Signal `ready` for each host, with their time. While
+  they are less than half of `SIGNAL_TURN_CREDENTIAL_TTL_SECONDS` old, desktop main sends
+  `prepare-signal` at the same time as the session and ticket steps. The bridge then makes the peer
+  connection, the 4 data channels and the offer, and gathers ICE candidates before the ticket comes.
+  `connect` adopts the prepared peer when the Signal URL and the ICE policy are the same, and sends
+  its offer at `ready`. Without fresh ICE servers, or after 30 s with no `connect`, the bridge
+  discards the prepared peer and makes a new one at `ready`.
+- When the host has `agents.v1` sync open, a connect does not read `GET /v1/agents`. It waits up to
+  15 s for the first synced agent list, publishes that list as the roster, and marks the `sync`
+  connect phase. A host without sync, or a sync that does not settle, uses the HTTP read as before.
+- A wake from sleep probes each WebRTC host with a 3 s compatibility read
+  (`REMOTE_WAKE_PROBE_TIMEOUT_MS`), not 15 s. With no answer, the client closes the path and
+  connects again at once. The event reconnect backoff starts at 0.5 s with 20% jitter.
+  `scripts/sync-handshake-latency-e2e.ts` measures the compatibility reads, the agent list reads,
+  the wake recovery and the reconnect time with a simulated 60 ms round trip.
 - The web app loads the workspace code at the same time as the session request.
 - The web client stores the negotiated host protocol in `localStorage`
   (`openbot.web.host-protocol:<account>:<host>`). It holds the protocol number only. When it has one,
