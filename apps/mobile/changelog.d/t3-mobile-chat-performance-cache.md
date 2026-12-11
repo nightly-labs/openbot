@@ -4,6 +4,7 @@
   small piece of a file on its own, so a download stayed near 1.4 MB/s also on fast Wi-Fi.
 - A streamed reply now shows the text as it arrives. Before, a long reply could show the last words
   more than 10 seconds after the agent wrote them.
+- Chats open faster, most on Android: the messages show during the open animation, not after it.
 - The phone keeps more chats ready to read without a connection: up to 30 agent chats and 12
   channels on Wi-Fi, and 10 and 4 on mobile data.
 
