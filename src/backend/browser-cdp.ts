@@ -1749,7 +1749,17 @@ export class BrowserCdpEngine {
               yield* dispatchShortcut(send, "ArrowDown", resolved.sessionId);
             }
           }
-          if (firstDesiredIndex !== selectedIndex) {
+          const keyedIndex =
+            firstDesiredIndex === selectedIndex
+              ? selectedIndex
+              : yield* this.#callOnNode(
+                  send,
+                  selectNodeId,
+                  "function() { return this.isConnected ? this.selectedIndex : -1; }",
+                  [],
+                  resolved.sessionId,
+                );
+          if (keyedIndex !== firstDesiredIndex) {
             yield* browserSync(() => assertBeforeDeadline(deadline));
             yield* this.#callOnNode(
               send,
