@@ -808,7 +808,7 @@ host sends it each time the open requests of an agent change, also when a reques
 and when the last one is answered (then `threads` is empty). A client that gets it shows the requests at
 once and stops the reads of the list on each event. When a read of the list started before the newest
 event, the client keeps the requests of the event. The event goes only to a socket that declares the
-capability, and only for an agent that the member can see. `AgentTasks.requestsChanged` sends it. A host
+capability, and only for an agent on which the member has `chat` (as the list route). `AgentTasks.requestsChanged` sends it. A host
 without the capability does not send it, and the client uses the reads above.
 
 The optional `agent-usage-limit-v1` capability (protocol 9 only) adds `POST /v1/agent-usage-limit/list`

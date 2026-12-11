@@ -2476,6 +2476,11 @@ export class TeamApiServer {
             ).has(agentId))
         )
           continue;
+        if (
+          optional.type === "agent-thread-requests-changed" &&
+          agentAccessRank(this.agentLevel(member, optional.requests.agentId)) < agentAccessRank("chat")
+        )
+          continue;
         outgoing = JSON.stringify(
           optional.type === "hidden-agents-changed"
             ? {
