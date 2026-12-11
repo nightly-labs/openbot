@@ -21498,7 +21498,7 @@ try {
         decoded.routines.some((routine) => routine.id === "channel-routine-daily") &&
         !decoded.routines.some((routine) => routine.id === "routine-hook") &&
         decoded.runs.length > 0 &&
-        list(field(ownerCalendar.body, "runs")).length === 0 &&
+        list(field(ownerCalendar.body, "history")).length === 0 &&
         list(field(ownerCalendar.body, "scheduled")).length > 0 &&
         isDeepStrictEqual(byId(decoded.routines), byId(expected.routines)) &&
         isDeepStrictEqual(byId(decoded.runs), byId(expected.runs)) &&

@@ -43,11 +43,22 @@ const routine = fields({
   schedule,
 });
 
-const run = fields({
-  id: string(256),
+const RUN_STATUSES = [
+  "scheduled",
+  "queued",
+  "running",
+  "needs-attention",
+  "succeeded",
+  "failed",
+  "interrupted",
+  "cancelled",
+] as const;
+
+const history = fields({
   routineId: identifier,
-  at: timestamp,
-  status: oneOf("scheduled", "queued", "running", "needs-attention", "succeeded", "failed", "interrupted", "cancelled"),
+  ids: list(string(256), ROUTINE_CALENDAR_LIMITS.runs),
+  times: list(count, ROUTINE_CALENDAR_LIMITS.runs),
+  statuses: list(oneOf(...RUN_STATUSES), ROUTINE_CALENDAR_LIMITS.runs),
 });
 
 const scheduled = fields({
@@ -57,7 +68,7 @@ const scheduled = fields({
 
 const calendar = fields({
   routines: list(routine, ROUTINE_CALENDAR_LIMITS.routines),
-  runs: list(run, ROUTINE_CALENDAR_LIMITS.runs),
+  history: list(history, ROUTINE_CALENDAR_LIMITS.routines),
   scheduled: list(scheduled, ROUTINE_CALENDAR_LIMITS.routines),
 });
 
@@ -74,55 +85,104 @@ export interface CompactRoutineCalendar {
   scheduled: { routineId: string; times: number[] }[];
 }
 
+interface RoutineCalendarWire {
+  routines: RoutineCalendar["routines"];
+  history: { routineId: string; ids: string[]; times: number[]; statuses: RoutineCalendarRun["status"][] }[];
+  scheduled: { routineId: string; times: number[] }[];
+}
+
 const INVALID_CALENDAR = "The host returned an invalid routine calendar.";
 
-export function compactRoutineCalendar(calendar: RoutineCalendar): CompactRoutineCalendar {
-  const runs: RoutineCalendarRun[] = [];
-  const times = new Map<string, number[]>();
-  for (const run of calendar.runs) {
-    if (run.status !== "scheduled") {
-      runs.push(run);
-      continue;
-    }
-    const at = Date.parse(run.at);
-    const list = times.get(run.routineId);
-    if (list) list.push(at);
-    else times.set(run.routineId, [at]);
+function gaps(times: readonly number[]): number[] {
+  return times.map((at, index) => at - (index === 0 ? 0 : (times[index - 1] ?? 0)));
+}
+
+function grouped<T>(items: readonly T[], routineIdOf: (item: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const routineId = routineIdOf(item);
+    const group = groups.get(routineId);
+    if (group) group.push(item);
+    else groups.set(routineId, [item]);
   }
+  return groups;
+}
+
+export function compactRoutineCalendar(calendar: RoutineCalendar): CompactRoutineCalendar {
+  const runs = calendar.runs.filter((run) => run.status !== "scheduled");
+  const scheduled = grouped(
+    calendar.runs.filter((run) => run.status === "scheduled"),
+    (run) => run.routineId,
+  );
   return {
     routines: calendar.routines,
     runs,
-    scheduled: [...times].map(([routineId, list]) => ({ routineId, times: list.sort((left, right) => left - right) })),
-  };
-}
-
-export function encodeRoutineCalendarWire(calendar: RoutineCalendar): CompactRoutineCalendar {
-  const compact = compactRoutineCalendar(calendar);
-  return {
-    ...compact,
-    scheduled: compact.scheduled.map(({ routineId, times }) => ({
+    scheduled: [...scheduled].map(([routineId, list]) => ({
       routineId,
-      times: times.map((at, index) => at - (index === 0 ? 0 : (times[index - 1] ?? 0))),
+      times: list.map((run) => Date.parse(run.at)).sort((left, right) => left - right),
     })),
   };
 }
 
-function scheduledTimes(value: unknown): { routineId: string; times: number[] } {
-  if (!isDynamicRecord(value) || !isString(value.routineId) || !Array.isArray(value.times))
-    throw new Error(INVALID_CALENDAR);
+export function encodeRoutineCalendarWire(calendar: RoutineCalendar): RoutineCalendarWire {
+  const compact = compactRoutineCalendar(calendar);
+  const history = grouped(
+    compact.runs.map((run) => ({ run, at: Date.parse(run.at) })).sort((left, right) => left.at - right.at),
+    ({ run }) => run.routineId,
+  );
+  return {
+    routines: compact.routines,
+    history: [...history].map(([routineId, list]) => ({
+      routineId,
+      ids: list.map(({ run }) => run.id),
+      times: gaps(list.map(({ at }) => at)),
+      statuses: list.map(({ run }) => run.status),
+    })),
+    scheduled: compact.scheduled.map(({ routineId, times }) => ({ routineId, times: gaps(times) })),
+  };
+}
+
+function absoluteTimes(value: unknown): number[] {
+  if (!Array.isArray(value)) throw new Error(INVALID_CALENDAR);
   const times: number[] = [];
   let at = 0;
-  for (const gap of value.times) {
+  for (const gap of value) {
     if (!isNumber(gap) || !Number.isSafeInteger(gap) || gap < 0) throw new Error(INVALID_CALENDAR);
     at += gap;
     times.push(at);
   }
-  return { routineId: value.routineId, times };
+  return times;
+}
+
+function scheduledTimes(value: unknown): { routineId: string; times: number[] } {
+  if (!isDynamicRecord(value) || !isString(value.routineId)) throw new Error(INVALID_CALENDAR);
+  return { routineId: value.routineId, times: absoluteTimes(value.times) };
+}
+
+function historyRuns(value: unknown): unknown[] {
+  if (
+    !isDynamicRecord(value) ||
+    !isString(value.routineId) ||
+    !Array.isArray(value.ids) ||
+    !Array.isArray(value.statuses)
+  )
+    throw new Error(INVALID_CALENDAR);
+  const routineId = value.routineId;
+  const { ids, statuses } = value;
+  const times = absoluteTimes(value.times);
+  if (ids.length !== times.length || statuses.length !== times.length) throw new Error(INVALID_CALENDAR);
+  return times.map((at, index) => ({
+    id: ids[index],
+    routineId,
+    at: new Date(at).toISOString(),
+    status: statuses[index],
+  }));
 }
 
 export function decodeCompactRoutineCalendar(value: unknown): CompactRoutineCalendar {
-  if (!isDynamicRecord(value) || !Array.isArray(value.scheduled)) throw new Error(INVALID_CALENDAR);
-  const fromHost = { routines: value.routines, runs: value.runs };
+  if (!isDynamicRecord(value) || !Array.isArray(value.history) || !Array.isArray(value.scheduled))
+    throw new Error(INVALID_CALENDAR);
+  const fromHost = { routines: value.routines, runs: value.history.flatMap(historyRuns) };
   if (!isRoutineCalendar(fromHost)) throw new Error(INVALID_CALENDAR);
   return { routines: fromHost.routines, runs: fromHost.runs, scheduled: value.scheduled.map(scheduledTimes) };
 }
