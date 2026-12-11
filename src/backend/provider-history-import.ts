@@ -4,6 +4,7 @@ import { Duration, Effect } from "effect";
 import { generatedMediaKind } from "./agent/image-generation";
 import {
   isFillerAnswer,
+  isNoResponseRequestedAnswer,
   isNoUpdateAnswer,
   isNoUpdateToolCall,
   isTextAnswer,
@@ -11,6 +12,7 @@ import {
   quietNarration,
   quietTeammateTurnDelivery,
   teammateRequest,
+  teammateUpdate,
 } from "./agent/routine-quiet-runs";
 import { mergeProviderHistoryMessages, messagesFromThreadItems, threadTurnBaseTime } from "./conversation-snapshots";
 import { databaseRow, decodeConversationMessageJson, requiredStringColumn } from "./database/database-rows";
@@ -242,11 +244,13 @@ function importCompletedTurn(
   fragment: ProviderHistoryFragment,
 ): Effect.Effect<number, ProviderClientOperationError> {
   return Effect.gen(function* () {
-    const routine =
-      fragment.status === undefined || fragment.status === "completed"
-        ? yield* routineTurnAnswers(input, fragment.turnId)
-        : "none";
-    const keep = routine === "none" ? null : keptRoutineMessage(routine, input.provider);
+    const answers = yield* routineTurnAnswers(input, fragment.turnId);
+    const routine = fragment.status === undefined || fragment.status === "completed" ? answers.routine : "none";
+    const routineKeep = routine === "none" ? null : keptRoutineMessage(routine, input.provider);
+    const keep = answers.teammateUpdatesOnly
+      ? (message: ConversationMessage) =>
+          (routineKeep === null ? [message] : routineKeep(message)).flatMap(withoutNoResponseRequested)
+      : routineKeep;
     const liveTurnId =
       fragment.liveTurnId ??
       (input.provider === "claude"
@@ -346,10 +350,15 @@ function maskedReply(message: ConversationMessage, redact: (text: string) => str
 
 type RoutineTurnAnswers = "none" | "answered" | "image" | "quiet" | "replied";
 
+interface TurnAnswers {
+  readonly routine: RoutineTurnAnswers;
+  readonly teammateUpdatesOnly: boolean;
+}
+
 function routineTurnAnswers(
   input: ProviderHistoryImportInput,
   turnId: string,
-): Effect.Effect<RoutineTurnAnswers, ProviderClientOperationError> {
+): Effect.Effect<TurnAnswers, ProviderClientOperationError> {
   const followsUpOwnAnswer = (delivery: DeliveryContext["delivery"]) => input.followsUpOwnAnswer?.(delivery) === true;
   return Effect.gen(function* () {
     let routine: boolean | undefined;
@@ -362,14 +371,27 @@ function routineTurnAnswers(
     let failureReported = false;
     let imageGenerated = false;
     let needsNoUpdate = false;
+    let teammateUpdates = true;
+    let userMessages = 0;
     let afterIndex = -1;
+    const answers = (routine: RoutineTurnAnswers): TurnAnswers => ({
+      routine,
+      teammateUpdatesOnly: teammateUpdates && userMessages > 0,
+    });
     while (true) {
       const page = yield* providerSync(() =>
         input.database.stagedProviderHistoryItems({ sessionId: input.sessionId, turnId, afterIndex, limit: 50 }),
       );
       for (const { item } of page) {
-        if (routine !== false && item.type === "userMessage" && typeof item.clientId === "string") {
-          const delivery = input.findDelivery(item.clientId)?.delivery;
+        const delivery =
+          item.type === "userMessage" && typeof item.clientId === "string"
+            ? input.findDelivery(item.clientId)?.delivery
+            : null;
+        if (delivery !== null) {
+          userMessages += 1;
+          teammateUpdates &&= delivery !== undefined && teammateUpdate(delivery);
+        }
+        if (routine !== false && delivery !== null) {
           const continuesQuietRun =
             delivery !== undefined &&
             input.quietTeammateThread === true &&
@@ -398,21 +420,30 @@ function routineTurnAnswers(
         if (isNoUpdateToolCall(item)) noUpdateCalled = true;
       }
       const last = page.at(-1);
-      if (routine === false) return "none";
+      if (routine === false && !teammateUpdates) return answers("none");
       if (page.length < 50 || !last || last.itemIndex <= afterIndex) break;
       afterIndex = last.itemIndex;
     }
-    if (!routine || (needsNoUpdate && !noUpdateCalled)) return "none";
-    if (failureReported) return "answered";
-    if (noUpdateCalled) return imageGenerated ? "image" : requestsOnly && replied && filler ? "replied" : "quiet";
+    if (!routine || (needsNoUpdate && !noUpdateCalled)) return answers("none");
+    if (failureReported) return answers("answered");
+    if (noUpdateCalled)
+      return answers(imageGenerated ? "image" : requestsOnly && replied && filler ? "replied" : "quiet");
     if (requestsOnly)
-      return imageGenerated || reported || (filler && !replied) || storedTurnReport(input, turnId)
-        ? "answered"
-        : filler
-          ? "replied"
-          : "quiet";
-    return markers > 0 && !reported && !filler && !imageGenerated ? "quiet" : "answered";
+      return answers(
+        imageGenerated || reported || (filler && !replied) || storedTurnReport(input, turnId)
+          ? "answered"
+          : filler
+            ? "replied"
+            : "quiet",
+      );
+    return answers(markers > 0 && !reported && !filler && !imageGenerated ? "quiet" : "answered");
   });
+}
+
+function withoutNoResponseRequested(message: ConversationMessage): ConversationMessage[] {
+  return message.author === "assistant" && isTextAnswer(message) && isNoResponseRequestedAnswer(message.text)
+    ? []
+    : [message];
 }
 
 function storedTurnReport(input: ProviderHistoryImportInput, turnId: string): boolean {

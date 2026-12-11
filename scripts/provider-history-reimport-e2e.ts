@@ -97,6 +97,33 @@ const fillerRequestDelivery = (id: string, turnId: string): DeliveryContext => (
 const fillerRepliedDelivery = fillerRequestDelivery(FILLER_REPLIED_DELIVERY_ID, "claude-filler-replied-turn");
 const fillerResultDelivery = fillerRequestDelivery(FILLER_RESULT_DELIVERY_ID, "claude-filler-result-turn");
 
+const PLACEHOLDER_RESULT_DELIVERY_ID = "teammate-placeholder-result-delivery";
+const PLACEHOLDER_USER_DELIVERY_ID = "user-placeholder-delivery";
+const PLACEHOLDER_UPDATE_DELIVERY_ID = "teammate-placeholder-update-delivery";
+const PLACEHOLDER_ANSWER = "No response requested.";
+const placeholderResultDelivery: DeliveryContext = {
+  ...teammateRequestDelivery,
+  delivery: {
+    ...fillerRequestDelivery(PLACEHOLDER_RESULT_DELIVERY_ID, "claude-placeholder-result-turn").delivery,
+    expectsReply: false,
+    replyToMessageId: "own-request-message",
+  },
+};
+const placeholderUpdateDelivery: DeliveryContext = {
+  ...teammateRequestDelivery,
+  delivery: {
+    ...fillerRequestDelivery(PLACEHOLDER_UPDATE_DELIVERY_ID, "claude-placeholder-update-turn").delivery,
+    expectsReply: false,
+  },
+};
+const placeholderUserDelivery: DeliveryContext = {
+  ...teammateRequestDelivery,
+  delivery: {
+    ...fillerRequestDelivery(PLACEHOLDER_USER_DELIVERY_ID, "claude-placeholder-user-turn").delivery,
+    sender: { kind: "user" },
+  },
+};
+
 interface Report {
   schemaVersion: 1;
   generatedAt: string;
@@ -151,7 +178,13 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
                       ? fillerRepliedDelivery
                       : deliveryId === FILLER_RESULT_DELIVERY_ID
                         ? fillerResultDelivery
-                        : null,
+                        : deliveryId === PLACEHOLDER_RESULT_DELIVERY_ID
+                          ? placeholderResultDelivery
+                          : deliveryId === PLACEHOLDER_USER_DELIVERY_ID
+                            ? placeholderUserDelivery
+                            : deliveryId === PLACEHOLDER_UPDATE_DELIVERY_ID
+                              ? placeholderUpdateDelivery
+                              : null,
           findMessageDelivery: () => null,
           redactModelText: redactPostText,
           quietRoutineDelivery: (deliveryId) => deliveryId === QUIET_DELIVERY_ID || deliveryId === FAILED_DELIVERY_ID,
@@ -470,7 +503,13 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
       .readConversation(agentId, threadId)
       .messages.find((message) => message.turnId === questionTurnId && message.text === QUESTION_ANSWER);
 
-    const importFillerTurn = async (sessionId: string, deliveryId: string, turnId: string, startedAt: number) => {
+    const importFillerTurn = async (
+      sessionId: string,
+      deliveryId: string,
+      turnId: string,
+      startedAt: number,
+      answer = FILLER_ANSWER,
+    ) => {
       const result = await runImport(sessionId, "claude", [
         {
           turnId,
@@ -480,7 +519,7 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
           complete: true,
           items: [
             { type: "userMessage", id: `${turnId}-prompt`, clientId: deliveryId, content: [] },
-            { type: "agentMessage", id: `${turnId}-answer`, text: FILLER_ANSWER, status: "completed" },
+            { type: "agentMessage", id: `${turnId}-answer`, text: answer, status: "completed" },
           ],
         },
       ]);
@@ -500,6 +539,27 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
       FILLER_RESULT_DELIVERY_ID,
       fillerResultDelivery.delivery.turnId ?? "",
       14,
+    );
+    const placeholderResult = await importFillerTurn(
+      "claude-placeholder-result-session",
+      PLACEHOLDER_RESULT_DELIVERY_ID,
+      placeholderResultDelivery.delivery.turnId ?? "",
+      15,
+      PLACEHOLDER_ANSWER,
+    );
+    const placeholderUpdate = await importFillerTurn(
+      "claude-placeholder-update-session",
+      PLACEHOLDER_UPDATE_DELIVERY_ID,
+      placeholderUpdateDelivery.delivery.turnId ?? "",
+      17,
+      PLACEHOLDER_ANSWER,
+    );
+    const placeholderUser = await importFillerTurn(
+      "claude-placeholder-user-session",
+      PLACEHOLDER_USER_DELIVERY_ID,
+      placeholderUserDelivery.delivery.turnId ?? "",
+      16,
+      PLACEHOLDER_ANSWER,
     );
 
     database.connection
@@ -578,6 +638,14 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
           fillerResult.answers.length === 1 &&
           fillerResult.answers[0]?.text === FILLER_ANSWER &&
           fillerResult.answers[0]?.itemType !== ROUTINE_QUIET_ANSWER_ITEM_TYPE,
+        claudeTeammateResultDropsNoResponseRequested:
+          placeholderResult.result.turns === 1 && placeholderResult.answers.length === 0,
+        claudeTeammateUpdateDropsNoResponseRequested:
+          placeholderUpdate.result.turns === 1 && placeholderUpdate.answers.length === 0,
+        claudeUserTurnKeepsNoResponseRequested:
+          placeholderUser.result.turns === 1 &&
+          placeholderUser.answers.length === 1 &&
+          placeholderUser.answers[0]?.text === PLACEHOLDER_ANSWER,
         unfinishedTurnImportsAgain: unfinished.turns === 1,
         importedCodexTurnsKeepOnlyHashes: compactedAfterFirst === 6,
         compactedRowIsHashOfItem: hashMatchesItem,
