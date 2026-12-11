@@ -228,7 +228,7 @@ async function runFallbackCase(
   code = "ABCD-EFGH",
   replyTo?: string,
   overflowMailboxes: 0 | 1 | 2 | 3 = 0,
-  options: { resend?: boolean; withoutBinding?: boolean; backupHost?: string } = {},
+  options: { withoutBinding?: boolean; backupHost?: string } = {},
 ): Promise<FallbackCaseReport & { sent: EmailMessageBuilder[] }> {
   const relay = await startRelay(behaviors);
   const handler = createEmailRelayHandler(relay.connector);
@@ -265,12 +265,7 @@ async function runFallbackCase(
   const startedAt = Date.now();
   try {
     const result = await Effect.runPromise(
-      Effect.result(
-        delivery.send(
-          { email: "user@example.com", code, expiresAt: Date.now() + 10 * 60_000 },
-          { resend: options.resend ?? false },
-        ),
-      ),
+      Effect.result(delivery.send({ email: "user@example.com", code, expiresAt: Date.now() + 10 * 60_000 })),
     );
     const report: FallbackCaseReport = {
       name,
@@ -643,103 +638,19 @@ try {
     /EMAIL_SMTP_HOST/u,
   );
 
-  const resendBackupFirst = await runFallbackCase(
-    "resend_through_backup_first",
-    ["normal"],
-    "accept",
-    "ABCD-EFGH",
-    undefined,
-    3,
-    { resend: true, backupHost: BACKUP_HOST },
-  );
-  report.cases.push(resendBackupFirst);
-  assert.equal(resendBackupFirst.result, "sent");
-  assert.equal(resendBackupFirst.fallbackSends, 0);
-  assert.deepEqual(resendBackupFirst.hosts, [BACKUP_HOST]);
-  assert.deepEqual(resendBackupFirst.mailFrom, [`<${OVERFLOW_2.username}>`]);
-  assert.deepEqual(resendBackupFirst.events, ["email_sent:accepted:overflow_2"]);
-
-  const resendPrimary = await runFallbackCase(
-    "resend_primary_after_backup_refusal",
-    ["auth_refused", "sender_limit", "auth_refused", "normal"],
-    "accept",
-    "ABCD-EFGH",
-    undefined,
-    3,
-    { resend: true, backupHost: BACKUP_HOST },
-  );
-  report.cases.push(resendPrimary);
-  assert.equal(resendPrimary.result, "sent");
-  assert.equal(resendPrimary.fallbackSends, 0);
-  assert.deepEqual(resendPrimary.hosts, [BACKUP_HOST, BACKUP_HOST, BACKUP_HOST, CONFIG.host]);
-  assert.deepEqual(resendPrimary.events, [
-    "email_sent:failed:overflow_2",
-    "email_sent:rate_limited:overflow_3",
-    "email_sent:failed:overflow",
-    "email_sent:accepted:primary",
-  ]);
-
-  const resendCloudflareLast = await runFallbackCase(
-    "resend_cloudflare_last",
-    ["auth_refused", "sender_limit", "auth_refused", "auth_refused"],
-    "daily_limit",
-    "ABCD-EFGH",
-    undefined,
-    3,
-    { resend: true, backupHost: BACKUP_HOST },
-  );
-  report.cases.push(resendCloudflareLast);
-  assert.equal(resendCloudflareLast.result, RATE_LIMITED_DELIVERY_ERROR, "a sender limit gives the retry countdown");
-  assert.deepEqual(resendCloudflareLast.events, [
-    "email_sent:failed:overflow_2",
-    "email_sent:rate_limited:overflow_3",
-    "email_sent:failed:overflow",
-    "email_sent:failed:primary",
-    "email_fallback_sent:failed:smtp_refused",
-  ]);
-
-  const resendUnknown = await runFallbackCase(
-    "resend_no_second_copy_after_unknown",
-    ["stall_after_data", "normal"],
-    "accept",
-    "ABCD-EFGH",
-    undefined,
-    3,
-    { resend: true, backupHost: BACKUP_HOST },
-  );
-  report.cases.push(resendUnknown);
-  assert.equal(resendUnknown.result, "smtp_delivery_unknown");
-  assert.equal(resendUnknown.connections, 1, "an unknown result must not send a second copy");
-  assert.equal(resendUnknown.fallbackSends, 0);
-  assert.deepEqual(resendUnknown.events, ["email_sent:unknown:overflow_2"]);
-
-  const resendWithoutBackups = await runFallbackCase(
-    "resend_without_backups",
+  const withoutBinding = await runFallbackCase(
+    "send_without_cloudflare_binding",
     ["normal"],
     "accept",
     "ABCD-EFGH",
     undefined,
     0,
-    { resend: true },
+    { withoutBinding: true },
   );
-  report.cases.push(resendWithoutBackups);
-  assert.equal(resendWithoutBackups.result, "sent");
-  assert.equal(resendWithoutBackups.fallbackSends, 0);
-  assert.deepEqual(resendWithoutBackups.events, ["email_sent:accepted:primary"]);
-
-  const resendWithoutBinding = await runFallbackCase(
-    "resend_without_cloudflare_binding",
-    ["normal"],
-    "accept",
-    "ABCD-EFGH",
-    undefined,
-    0,
-    { resend: true, withoutBinding: true },
-  );
-  report.cases.push(resendWithoutBinding);
-  assert.equal(resendWithoutBinding.result, "sent");
-  assert.equal(resendWithoutBinding.messages, 1);
-  assert.deepEqual(resendWithoutBinding.events, ["email_sent:accepted:primary"]);
+  report.cases.push(withoutBinding);
+  assert.equal(withoutBinding.result, "sent");
+  assert.equal(withoutBinding.messages, 1);
+  assert.deepEqual(withoutBinding.events, ["email_sent:accepted:primary"]);
 
   const firstSend = await runFallbackCase("first_send_keeps_smtp_first", ["normal"], "accept");
   report.cases.push(firstSend);

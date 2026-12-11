@@ -1,5 +1,5 @@
 import { Cause, Effect, Exit, Option, Result, Schema } from "effect";
-import type { AccountAnalytics, EmailFallbackReason, EmailKind, EmailMailbox, EmailResult } from "./account-analytics";
+import type { AccountAnalytics, EmailKind, EmailMailbox, EmailResult } from "./account-analytics";
 import {
   AMBIGUOUS_DELIVERY_ERRORS,
   AUTOMATED_EMAIL_HEADERS,
@@ -71,14 +71,7 @@ export function createEmailCodeDelivery(
   const senders = readEmailSenders(bindings);
   if (senders) {
     return {
-      send: (message, options) =>
-        deliver(
-          analytics,
-          "sign_in_code",
-          senders,
-          prepareEmailCode(message),
-          options?.resend ? "backup_first" : "primary_first",
-        ),
+      send: (message) => deliver(analytics, "sign_in_code", senders, prepareEmailCode(message)),
     };
   }
 
@@ -159,20 +152,15 @@ export function createLicenseEmailDelivery(
   return { send: (message) => deliver(analytics, "license", licenseSenders, prepareLicenseEmail(message)) };
 }
 
-type DeliveryOrder = "primary_first" | "backup_first";
-
 const deliver = Effect.fn("EmailDelivery.deliver")(function* (
   analytics: AccountAnalytics,
   kind: EmailKind,
   senders: EmailSenders,
   prepare: Effect.Effect<PreparedEmailMessage, SmtpFailure>,
-  order: DeliveryOrder = "primary_first",
 ): Effect.fn.Return<void, SmtpFailure | EmailDeliveryError> {
   const message = yield* prepareMessage(analytics, kind, senders, prepare);
   const startedAt = Date.now();
-  const smtp = yield* Effect.result(
-    sendThroughMailboxes(analytics, kind, smtpMailboxes(senders, order), message, startedAt),
-  );
+  const smtp = yield* Effect.result(sendThroughMailboxes(analytics, kind, smtpMailboxes(senders), message, startedAt));
   if (Result.isSuccess(smtp)) return;
   if (!senders.fallback || !canFallBack(smtp.failure.message)) return yield* smtp.failure;
   const remainingMs = EMAIL_CODE_DELIVERY_BUDGET_MS - (Date.now() - startedAt);
@@ -182,7 +170,6 @@ const deliver = Effect.fn("EmailDelivery.deliver")(function* (
     trackedFallback(
       analytics,
       kind,
-      "smtp_refused",
       sendThroughCloudflare(
         senders.fallback,
         senders.smtp.from,
@@ -195,9 +182,8 @@ const deliver = Effect.fn("EmailDelivery.deliver")(function* (
   return yield* AMBIGUOUS_DELIVERY_ERRORS.has(fallback.failure.message) ? fallback.failure : smtp.failure;
 });
 
-function smtpMailboxes(senders: EmailSenders, order: DeliveryOrder): SmtpMailbox[] {
-  const primary: SmtpMailbox = { mailbox: "primary", smtp: senders.smtp };
-  return order === "backup_first" ? [...senders.backups, primary] : [primary, ...senders.backups];
+function smtpMailboxes(senders: EmailSenders): SmtpMailbox[] {
+  return [{ mailbox: "primary", smtp: senders.smtp }, ...senders.backups];
 }
 
 const prepareMessage = Effect.fn("EmailDelivery.prepare")(function* (
@@ -316,11 +302,12 @@ function trackedSmtp<E extends { message: string }>(
 function trackedFallback<E extends { message: string }>(
   analytics: AccountAnalytics,
   kind: EmailKind,
-  reason: EmailFallbackReason,
   send: Effect.Effect<void, E>,
 ): Effect.Effect<void, E> {
   return Effect.onExit(send, (exit) =>
-    Effect.sync(() => analytics.track(null, { name: "email_fallback_sent", kind, result: sendResult(exit), reason })),
+    Effect.sync(() =>
+      analytics.track(null, { name: "email_fallback_sent", kind, result: sendResult(exit), reason: "smtp_refused" }),
+    ),
   );
 }
 
