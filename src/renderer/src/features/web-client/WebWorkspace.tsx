@@ -1197,6 +1197,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     return agentAccountChoice() ? accountUsage() : undefined;
   }
   const usageRows = createMemo(() => accountUsageProviderRows(accountUsage(), providerAdmin.status().providers, text));
+  async function refreshRailUsage() {
+    await Promise.all([
+      providerAdmin.hostAccounts.refreshUsage(),
+      usageReading.usageTargetKey() && usageReading.refreshUsage(),
+    ]);
+  }
   createUsageRefreshPoll({
     target: () => (usageReading.usageReady() ? usageReading.usageTargetKey() : null),
     refreshAtStart: false,
@@ -3445,6 +3451,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               onPinChange={layout.setRailPinned}
               creditModels={creditModels()}
               usageRows={usageRows()}
+              onRefreshUsage={refreshRailUsage}
               usagePace={{ shown: layout.usagePaceShown(), onChange: layout.setUsagePaceShown }}
               serverResources={serverResources()}
               onAgents={showAgentsPage}

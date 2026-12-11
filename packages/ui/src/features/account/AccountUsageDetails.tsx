@@ -133,7 +133,7 @@ export function AccountUsageDetails(props: {
   );
 }
 
-export function AccountUsageProviderPace(props: {
+export function AccountUsagePaceToggle(props: {
   row: AccountUsageProviderRow;
   name: string;
   now: number;
@@ -146,23 +146,34 @@ export function AccountUsageProviderPace(props: {
       (usageWindow) => usagePaceRemainingPercent(usageWindow.durationMins, usageWindow.resetsAt, props.now) !== null,
     );
   return (
+    <Show when={toggleShown() ? props.pace : undefined}>
+      {(pace) => (
+        <PaceToggle
+          label={t("account.usage.paceLines", { name: props.name })}
+          shown={pace().shown.includes(key())}
+          onChange={(shown) => pace().onChange(key(), shown)}
+        />
+      )}
+    </Show>
+  );
+}
+
+export function AccountUsageProviderPace(props: {
+  row: AccountUsageProviderRow;
+  name: string;
+  now: number;
+  pace: AccountUsagePaceChoice | undefined;
+}) {
+  return (
     <>
       <span class="account-usage-provider-heading">
         <strong class="account-usage-provider-name">{props.name}</strong>
-        <Show when={toggleShown() ? props.pace : undefined}>
-          {(pace) => (
-            <PaceToggle
-              label={t("account.usage.paceLines", { name: props.name })}
-              shown={pace().shown.includes(key())}
-              onChange={(shown) => pace().onChange(key(), shown)}
-            />
-          )}
-        </Show>
+        <AccountUsagePaceToggle {...props} />
       </span>
       <AccountUsageWindowList
         windows={props.row.windows}
         now={props.now}
-        paceShown={props.pace?.shown.includes(key()) === true}
+        paceShown={props.pace?.shown.includes(accountUsageRowKey(props.row))}
       />
     </>
   );
@@ -193,18 +204,7 @@ export function AccountUsageWindowList(props: {
               <span class="account-usage-window-label" title={usageWindow.label}>
                 {usageWindow.group?.window ?? usageWindow.label}
               </span>
-              <span class="account-usage-window-bar" aria-hidden="true">
-                <span class="account-usage-window-fill" style={{ "inline-size": `${usageWindow.remainingPercent}%` }} />
-                <Show
-                  when={
-                    props.paceShown
-                      ? usagePaceRemainingPercent(usageWindow.durationMins, usageWindow.resetsAt, props.now)
-                      : null
-                  }
-                >
-                  {(pace) => <span class="account-usage-window-pace" style={{ "inset-inline-start": `${pace()}%` }} />}
-                </Show>
-              </span>
+              <AccountUsageBar reading={usageWindow} paceShown={props.paceShown} now={props.now} />
               <strong class="account-usage-window-remaining">
                 {t("account.usage.window.remaining", {
                   percent: text.format.percent(usageWindow.remainingPercent / 100),
@@ -224,6 +224,27 @@ export function AccountUsageWindowList(props: {
           </>
         )}
       </For>
+    </span>
+  );
+}
+
+export function AccountUsageBar(props: {
+  reading: AccountUsageWindowRow;
+  now: number;
+  paceShown?: boolean | undefined;
+}) {
+  return (
+    <span class="account-usage-window-bar" aria-hidden="true">
+      <span class="account-usage-window-fill" style={{ "inline-size": `${props.reading.remainingPercent}%` }} />
+      <Show
+        when={
+          props.paceShown
+            ? usagePaceRemainingPercent(props.reading.durationMins, props.reading.resetsAt, props.now)
+            : null
+        }
+      >
+        {(pace) => <span class="account-usage-window-pace" style={{ "inset-inline-start": `${pace()}%` }} />}
+      </Show>
     </span>
   );
 }
