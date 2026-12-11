@@ -18,6 +18,7 @@ import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import { ChatBackdropSceneView } from "./chat-backdrop-scene";
 
 const MAX_COVER = 0.9;
+const PICTURE_HEADER_COVER = 0.85;
 
 export function useChatBackdropBase(): string | null {
   const dark = useUniwind().theme === "dark";
@@ -69,7 +70,8 @@ export function ChatBackdropLayer({ variant, active }: { variant: "chat" | "head
   if (choice === "none" || base === null) return null;
   const animate = active && foreground && !reducedMotion;
   const cover = (1 - strength) * MAX_COVER;
-  const scrim = variant === "header" ? cover * 0.5 : cover;
+  const pictureHeader = variant === "header" && (choice === "photo" || choice === "agent");
+  const scrim = pictureHeader ? PICTURE_HEADER_COVER : variant === "header" ? cover * 0.5 : cover;
   const scrimId = `${id}-scrim`;
   return (
     <View
@@ -97,7 +99,7 @@ export function ChatBackdropLayer({ variant, active }: { variant: "chat" | "head
             <Stop offset="0" stopColor={base} stopOpacity={scrim * 0.35} />
             <Stop offset="0.35" stopColor={base} stopOpacity={scrim} />
             <Stop offset="0.8" stopColor={base} stopOpacity={scrim} />
-            <Stop offset="1" stopColor={base} stopOpacity={scrim * 0.5} />
+            <Stop offset="1" stopColor={base} stopOpacity={pictureHeader ? scrim : scrim * 0.5} />
           </LinearGradient>
         </Defs>
         <Rect width="100%" height="100%" fill={`url(#${scrimId})`} />
