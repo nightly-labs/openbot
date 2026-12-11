@@ -32,11 +32,30 @@ import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 
 /** One part of a reply that waits to play. A null id is the signal that ends the playback thread. */
 private class SpeechPart(val id: String?, val samples: FloatArray, val sampleRate: Int, val generation: Int)
 
 private class WrittenPart(val id: String, val end: Long, val duration: Long, val generation: Int)
+
+private const val REPLY_GAIN_LIMIT = 2.2387211f
+private const val REPLY_PEAK_LIMIT = 0.8912509f
+private const val NEAR_SILENT_PEAK = 0.01f
+
+private fun withReplyGain(samples: FloatArray): FloatArray {
+  var peak = 0f
+  for (sample in samples) {
+    if (!sample.isFinite()) return samples
+    peak = max(peak, abs(sample))
+  }
+  if (peak < NEAR_SILENT_PEAK) return samples
+  val gain = min(REPLY_GAIN_LIMIT, REPLY_PEAK_LIMIT / peak)
+  if (gain <= 1f) return samples
+  return FloatArray(samples.size) { samples[it] * gain }
+}
 
 private class SpeechModelException : CodedException("ERR_SPEECH_MODEL", "The speech model could not load.", null)
 
@@ -374,7 +393,7 @@ class SpeechModule : Module() {
           sendEvent("onSpeechError", mapOf("id" to id, "code" to "inference-failed"))
           return@execute
         }
-        if (own == generation.get()) parts.put(SpeechPart(id, audio.samples, audio.sampleRate, own))
+        if (own == generation.get()) parts.put(SpeechPart(id, withReplyGain(audio.samples), audio.sampleRate, own))
       }
     }
 

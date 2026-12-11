@@ -48,6 +48,22 @@ private struct SpeechPart {
   let sampleRate: Double
 }
 
+private let replyGainLimit: Float = 2.2387211
+private let replyPeakLimit: Float = 0.8912509
+private let nearSilentPeak: Float = 0.01
+
+private func withReplyGain(_ samples: [Float]) -> [Float] {
+  var peak: Float = 0
+  for sample in samples {
+    guard sample.isFinite else { return samples }
+    peak = max(peak, abs(sample))
+  }
+  guard peak >= nearSilentPeak else { return samples }
+  let gain = min(replyGainLimit, replyPeakLimit / peak)
+  guard gain > 1 else { return samples }
+  return samples.map { $0 * gain }
+}
+
 private struct ScheduledPart {
   let token: Int
   let part: SpeechPart
@@ -1618,7 +1634,7 @@ public class SpeechModule: Module {
           self.sendEvent("onSpeechError", ["id": id, "code": "inference-failed"])
           return
         }
-        self.enqueue(SpeechPart(id: id, samples: audio.samples, sampleRate: audio.sampleRate), generation: own)
+        self.enqueue(SpeechPart(id: id, samples: withReplyGain(audio.samples), sampleRate: audio.sampleRate), generation: own)
       }
     }
 
