@@ -102,6 +102,7 @@ import { createConversationSearch } from "../backend/conversation-search";
 import { type CrmHandle, createCrm } from "../backend/crm/crm";
 import { CrmError } from "../backend/crm/crm-handle";
 import { stripeSource } from "../backend/crm/crm-stripe";
+import { DASHBOARD_PAGES_FILE, DashboardPagesStore } from "../backend/dashboard-pages-store";
 import { DashboardRefresher, dashboardCommandEnvironment } from "../backend/dashboard-refresher";
 import { DASHBOARD_FILE, DashboardStore } from "../backend/dashboard-store";
 import { diskRestoreEnded, diskRestoring } from "../backend/disk-restore";
@@ -268,6 +269,8 @@ import { type CustomAgentChanges, createCustomAgentChanges } from "./custom-agen
 import { CUSTOM_AGENTS_FILE, CustomAgentStore } from "./custom-agent-store";
 import { type CustomProviderChanges, createCustomProviderChanges } from "./custom-provider-changes";
 import { CustomProviderStore } from "./custom-provider-store";
+import { DASHBOARD_PAGE_PUBLISH_FOLDER, DashboardPagePublisher } from "./dashboard-page-publisher";
+import { DashboardPagesService } from "./dashboard-pages-service";
 import { DashboardService } from "./dashboard-service";
 import { whileDatabaseCheckWindowShows } from "./database-check-window";
 import { MCP_OAUTH_REDIRECT_URL } from "./deep-link-router";
@@ -720,6 +723,7 @@ const TEARDOWN_ORDER = {
   crm: 103.75,
   email: 103.8,
   dashboardRefresh: 103.9,
+  dashboardPagePublisher: 103.95,
   routineFeed: 104,
   mcpOAuthRedirect: 105,
   onePasswordConnector: 106,
@@ -805,6 +809,7 @@ export interface ApplicationServices {
   storageUsage: StorageUsageService;
   libraryFoldersService: LibraryFoldersService;
   dashboardService: DashboardService;
+  dashboardPagesService: DashboardPagesService;
   workflowFoldersService: WorkflowFoldersService;
   browser: BrowserHost;
   browserPictureInPicture: BrowserPictureInPicture;
@@ -1491,10 +1496,15 @@ export async function createApplicationServices({
     ),
   );
   performance.mark("openbot:services.skills");
-  const hostedSites = new HostedSiteDesktopService(centralAuth, () => {
-    const hostId = teamStore.getIdentity()?.serverId;
-    return hostId ? centralAuth.hostSiteCredential(hostId) : null;
-  });
+  const dashboardPages = new DashboardPagesStore(join(app.getPath("userData"), DASHBOARD_PAGES_FILE));
+  const hostedSites = new HostedSiteDesktopService(
+    centralAuth,
+    () => {
+      const hostId = teamStore.getIdentity()?.serverId;
+      return hostId ? centralAuth.hostSiteCredential(hostId) : null;
+    },
+    (siteId) => dashboardPages.clearPublicationForSite(siteId),
+  );
   const billing = new BillingDesktopService(centralAuth, openLink);
   const referral = new ReferralDesktopService(centralAuth, openLink);
   const license = new LicenseDesktopService(centralAuth, openLink);
@@ -1533,6 +1543,24 @@ export async function createApplicationServices({
       ),
   });
   const dashboardService = new DashboardService({ store: dashboard, refresher: dashboardRefresher });
+  await runCauseEffect(dashboardPages.initialize());
+  const dashboardPagesService = new DashboardPagesService(dashboardPages);
+  const dashboardPagePublisher = new DashboardPagePublisher({
+    store: dashboardPages,
+    sites: hostedSites,
+    folder: join(app.getPath("userData"), DASHBOARD_PAGE_PUBLISH_FOLDER),
+    apiOrigin: () => new URL(centralAuth.resolveApiUrl("/")).origin,
+    signedIn: () => centralAuth.hasSession(),
+    language,
+  });
+  dashboardPagesService.bindPublishing(dashboardPagePublisher);
+  dashboardPagePublisher.start();
+  centralAuth.on("changed", dashboardPagePublisher.resumeDeletes);
+  teardown.push(TEARDOWN_ORDER.dashboardPagePublisher, "the Dashboard page publisher", () => {
+    centralAuth.off("changed", dashboardPagePublisher.resumeDeletes);
+    dashboardPagePublisher.stop();
+    return Effect.runPromise(dashboardPagePublisher.whenIdle());
+  });
   const workflowFolders = new WorkflowFoldersStore(join(app.getPath("userData"), WORKFLOW_FOLDERS_FILE));
   await runCauseEffect(workflowFolders.initialize());
   const mailbox = new MailboxStore(app.getPath("userData"), store.sharedRoot, store.database);
@@ -2589,6 +2617,7 @@ export async function createApplicationServices({
     sidebarLayout,
     libraryFolders: libraryFoldersService.forAgents(),
     dashboard: dashboardService.forAgents(),
+    dashboardPages: dashboardPagesService.forAgents(),
     preferredModel: setupState.preferredModel,
     developmentDefaults: appVariant === "dev",
     credentials: {
@@ -3093,9 +3122,12 @@ export async function createApplicationServices({
   libraryFolders.onChanged(() => service.notifyLibraryFoldersChanged());
   workflowFolders.onChanged(() => service.notifyWorkflowFoldersChanged());
   dashboard.onChanged(() => service.notifyDashboardChanged(dashboard.cardCount()));
+  dashboardPages.onChanged(() => service.notifyDashboardPagesChanged());
+  dashboardPagesService.bindRoutines((agentId) => service.listRoutines(agentId));
   const livingAgentIds = new Set(service.listAgents().map((agent) => agent.id));
   await runCauseEffect(libraryFolders.reconcileAgents(livingAgentIds));
   await runCauseEffect(dashboard.reconcileAgents(livingAgentIds));
+  await runCauseEffect(dashboardPages.reconcileAgents(livingAgentIds));
   dashboardRefresher.start();
   teardown.push(TEARDOWN_ORDER.dashboardRefresh, "the Dashboard updates", () =>
     Effect.runPromise(dashboardRefresher.dispose()),
@@ -3832,6 +3864,7 @@ export async function createApplicationServices({
     storage: storageUsage,
     libraryFolders: libraryFoldersService,
     dashboard: dashboardService,
+    dashboardPages: dashboardPagesService,
     workflowFolders: workflowFoldersService,
     machine: machineAlerts,
     backgroundProcesses: {
@@ -5181,6 +5214,7 @@ export async function createApplicationServices({
     storageUsage,
     libraryFoldersService,
     dashboardService,
+    dashboardPagesService,
     workflowFoldersService,
     browser,
     browserPictureInPicture,

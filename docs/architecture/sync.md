@@ -107,15 +107,18 @@ of `null` for a key means that the row is gone for this viewer.
 2. `changed(name, keys?)` marks a collection. `name` can be a base (all parameters) or a full name.
    With `keys` and a `readKeys`, the hub reads only those keys. Otherwise it reads the full view.
    The hub reads in a microtask, once for each viewer key, diffs with the ledger, and pushes the
-   difference. An empty diff sends nothing.
+   difference. An empty diff sends nothing. In one flush, the hub gets the viewer of a connection
+   once, encodes each message to JSON once, and sends the same text to each connection that gets
+   the same change.
 3. `changedLog(name)` marks a log. For each subscriber, the hub calls `since` with the cursor that
    it sent last and pushes the result.
 4. Reads can be asynchronous. The hub runs the work of one connection in order, and a barrier
    answers only after the work that came before it.
 5. A read error sends `sync-unavailable` and drops the ledger.
 
-`TeamApiServer` calls `changed` and `flush` before it broadcasts a reload event, such as
-`channels-changed`. Thus a client that reloads on that event reads a current copy. An agent, access
+`TeamApiServer` marks the changes of an agent event, then calls `flush` one time before it
+broadcasts the event, such as `channels-changed`. Thus a client that reloads on that event reads a
+current copy. An agent, access
 or hidden-agent change marks all collections and logs, because these change what a viewer sees.
 The ledger is lost when the connection closes; the client subscribes again and gets the diff.
 
@@ -219,8 +222,8 @@ does not change a shown column (for example only `last_event_sequence`) records 
 delete of a thread or a channel deletes its change rows. The migration does not fill the table:
 the first window of each client is a `latest` read.
 
-The cursor is `<sequence>.<tag>`. The tag is 12 hex characters of the SHA-256 of the viewer key
-(`teamSyncViewerKey`), the scope and the owner. Thus a cursor of another viewer, another thread or
+The cursor is `<sequence>.<tag>`. The tag is 12 hex characters of the SHA-256 of the shared
+visibility key (`teamSyncSharedKey`), the scope and the owner. Thus a cursor of another viewer, another thread or
 another channel gets `reset`. `since` also answers `reset` for a cursor that does not parse, a
 sequence after the last change, or more than 1,000 changes after the cursor.
 
@@ -275,11 +278,15 @@ that is not in the page rows. Thus the client shows each quoted message, also fo
 Limits:
 
 - The host reads the meta with the same function as HTTP (`readConversationPageFor` with limit 1),
-  so each read also runs the mailbox reconcile.
-- The channel meta marks all channel metas on `channels-changed`, because `waits` depends on the
+  so each read also runs the mailbox reconcile. The agent log `since` reads the same limit-1 page
+  for its head, so a connection that has only the log also gets the reconciled rows.
+  `ConversationQueries` keeps the older count and `oldestAt` of a thread for each marker filter,
+  and reads them again only when the last change sequence of the thread changes.
+- `channels-changed` marks the meta of its channel only. It marks all channel metas when the tasks
+  or the assignments of that channel change (`channelWaitsMark`), because `waits` depends on the
   tasks of other channels. It also marks them on `usage-limit-reached`, `runtime-snapshot` (a usage
   limit ends) and `host-turn-limits-changed`, because `waits` depends on the usage limit and the
-  channel turn limit of each agent.
+  channel turn limit of each agent. The channel meta encodes the page without its messages.
 - HTTP halves a page or cuts long text to fit one WebRTC frame. Sync does not. The rebuilt page
   equals the HTTP page only when the HTTP page fits.
 - `since` does not refresh the queue positions of queued messages (`refreshQueuePositions`).
@@ -306,6 +313,27 @@ makes. They drop a released host reload event only when the same signal came fro
 2 seconds. A host event can come before the sync change, and then the read returns the old copy, so
 the later sync signal must not be dropped.
 
+### Web client host pool
+
+The web client keeps one background peer for each other shown server
+(`src/renderer/src/features/web-client/web-host-connections.ts`). A background peer with `sync-v1`
+subscribes only to `agents.v1` through `createAgentsSync`. A resync sends `have` and gets only the
+changed rows. A host without `sync-v1` keeps `GET /v1/agents`. A settings read waits for an agents
+sync that is in progress, and reads HTTP only when the sync is not synced.
+
+When the user opens a server that has an online background peer, `handOver` gives the peer, its
+host lock, its compatibility and its agents sync to the runtime. The peer answers `connect` with
+`kept: true`, so the runtime does not dial again and does not read `GET /v1/compatibility` again.
+`createClientSync` keeps the synced agents handle (`inherited`) and opens the other collections.
+The runtime gives the previous server to `demote` with its peer, lock, compatibility and agents
+handle (`keepAgents`), so a switch back is also instant. When the pool refuses the peer (the server
+is hidden, removed, resting or has a new key), the runtime closes it. When a kept peer is stale,
+`connect` dials again and the runtime reads the compatibility again. Sign-out closes the runtime and
+the pool, which close every peer and release every lock.
+
+The browser extension waits up to 2 seconds for the first sync (`ClientSync.ready`) before its first
+load, so the first load reads the synced handles and does not send the same HTTP reads.
+
 ### Desktop with a joined server
 
 - Each desktop spec has the same `name` as the shared spec. Its decoder sends the row through the
@@ -314,6 +342,14 @@ the later sync signal must not be dropped.
   the HTTP value.
 - A global collection opens when the server is online and the host has the capability that its
   route needs. A change of these capabilities opens the collections again.
+- `agents.v1`, `channels.v1`, `hidden-agents.v1`, `notification-levels.v1` and
+  `conversation-reads.v1` open on all servers. `sidebar-pins.v1`, `sidebar-layout.v1`,
+  `workflows.v1` and `crm-customers.v1` open only for a server that a window shows (the selected
+  server or the server of a chat window), or at the first IPC read of the collection. Thus a
+  desktop with many joined servers does not sync the large collections of servers that no window
+  shows. The synced copy stays in memory only.
+- The main process sorts a list once for each new synced copy and keeps the result until the next
+  change. The shared client also keeps its sorted copy until the next change.
 - A scoped collection (`routines.v1`, `queue.v1`) opens on the first IPC read for the agent. That
   read uses HTTP. Each server keeps at most `REMOTE_SYNC_SCOPES_PER_SERVER` (8) scopes per
   collection open, and releases the scope that was read least recently. A scope is also released
@@ -345,6 +381,23 @@ the later sync signal must not be dropped.
   event, and the event refresh does not read the conversation over HTTP while the scope has a
   rebuilt page. A rebuilt channel page sends `agent:sync-changed` with the log or meta name; the
   renderer then reads the channel again, as on `channels-changed`.
+- The log and meta changes of one page in the same task make one rebuild and one
+  `agent:sync-changed`. For a page change, the renderer reads only the channel page, not the channel
+  list.
+- The renderer reads a collection again once for each `agent:sync-changed`. When changes come while
+  a read runs, it reads one more time after that read.
+- After a reconnect to the same server, a host with `sync-v1` sends the synced collections again,
+  and the renderer reads them on `agent:sync-changed`. Thus the workspace load reads only the status,
+  the models and the browser state, not the agents, the read states, the sidebar, the hidden agents
+  or the notification levels. A host without `sync-v1` gets the full read.
+- The main process sends the agent events that only the selected server uses
+  (`conversation-page`, `conversation-invalidated`, `channels-changed`, `waits-changed`,
+  `usage-changed`, `thread-turn-completed`, `sidebar-pins-changed`, `sidebar-layout-changed` and
+  `hidden-agents-changed`) only to the windows that show that server. The preload still checks each
+  event.
+- A runtime snapshot request for a server waits for the answer. A second request for the same server
+  before the answer does nothing, for at most 10 seconds (`SNAPSHOT_REQUEST_WINDOW_MS`) and until
+  the connection closes. `getRuntimeSnapshot` asks only the server that the window names.
 
 ### Mobile
 
@@ -369,7 +422,10 @@ the later sync signal must not be dropped.
    function. Return `null` when the viewer does not have the capability that the route needs.
    Encode the value with `sources.response(...)` and the HTTP method and path, so that the row is
    the HTTP JSON. The per-flush cache key (`teamSyncViewerKey`) has the member, the role, the
-   protocol, all capabilities and the hidden agents, so viewers do not mix.
+   protocol, all capabilities and the hidden agents, so viewers do not mix. Set `shared: true` only
+   when the rows do not depend on the member: the hub then uses `teamSyncSharedKey` (the role, the
+   protocol, the capabilities and the hidden agents), and members with the same view share one
+   read and one encode.
 3. Call `changed(name)` or `changedLog(name)` where the data changes. When a broadcast event tells
    clients to reload, call `flush()` before the broadcast.
 4. In each client, read the handle when its status is `synced` and use HTTP for each other status.
@@ -426,3 +482,11 @@ channel sync, a live change, a drop and a reconnect that gets only the diff, a l
 that causes `event-reset` and a resubscribe, and the `agent-messages.v1` log before and after a
 reconnect. It does not run ICE, DTLS or Signal. The report is
 `.openbot-build/remote-server-sync-webrtc-e2e/report.json`.
+
+`bun scripts/web-multi-host-sync-e2e.ts` runs the real web runtime and host pool against scripted
+host peers. Each host serves `agents.v1` from a real `SyncHub`. It checks that a switch to a
+background server and back makes no dial and no compatibility read, that a background resync gets
+a `sync-v1` diff and not `GET /v1/agents`, that a host without `sync-v1` keeps HTTP, that a stale peer
+dials again, and that sign-out closes all peers. With `--baseline=<git ref>` it also runs the web
+client files of that ref and compares the switch time, HTTP calls and bytes. It does not run
+WebRTC, Signal or a real host. The report is `.openbot-build/web-multi-host-sync-e2e/report.json`.

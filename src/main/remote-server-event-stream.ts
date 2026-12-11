@@ -58,6 +58,7 @@ const REMOTE_HOST_RECENTLY_ONLINE_MS = 10 * 60_000;
 const HOSTED_SERVER_START_RETRY_MS = 5_000;
 const REMOTE_EVENT_HEALTHY_MS = 30_000;
 const REMOTE_EVENT_PAYLOAD_LIMIT = 1024 * 1024;
+const SNAPSHOT_REQUEST_WINDOW_MS = 10_000;
 const REMOTE_EVENT_INITIAL_BUFFER_LIMIT = 1_000;
 const REMOTE_EVENT_PROTOCOL = "openbot-events";
 const REMOTE_EVENT_SNAPSHOT_PROTOCOL = "openbot-events-v2";
@@ -157,6 +158,7 @@ export class RemoteEventStream {
   readonly #transportConnectedAt = new Map<string, number>();
   readonly #transportDrops = new Map<string, number>();
   readonly #startingHosts = new Set<string>();
+  readonly #snapshotRequests = new Map<string, number>();
   #appFocused = true;
   #enabled = false;
 
@@ -207,21 +209,28 @@ export class RemoteEventStream {
     this.#transportDrops.clear();
     this.#transportAttempts.clear();
     this.#authenticationPaused.clear();
+    this.#snapshotRequests.clear();
     yield* Scope.close(this.#scope, Exit.void);
   }).bind(this);
 
   readonly refreshRuntimeSnapshots = Effect.fn("RemoteEventStream.refreshRuntimeSnapshots")(function* (
     this: RemoteEventStream,
+    serverId?: string,
   ) {
     for (const server of this.#servers.servers) {
+      if ((serverId !== undefined && server.id !== serverId) || this.#snapshotRequested(server.id)) continue;
       if (server.transport === "webrtc-v2") {
         const transport = this.#transport;
-        if (transport)
+        if (transport) {
+          this.#snapshotRequests.set(server.id, Date.now());
           yield* Effect.forkIn(
-            transport.requestRuntimeSnapshot(server.id).pipe(Effect.catch(() => Effect.void)),
+            transport
+              .requestRuntimeSnapshot(server.id)
+              .pipe(Effect.catch(() => Effect.sync(() => this.#snapshotRequests.delete(server.id)))),
             this.#scope,
             { startImmediately: true },
           );
+        }
         continue;
       }
       const socket = this.#sockets.get(server.id);
@@ -229,17 +238,30 @@ export class RemoteEventStream {
         yield* this.ensure(server.id);
         continue;
       }
+      this.#snapshotRequests.set(server.id, Date.now());
       if (this.#supportsRuntimeSnapshots(server.id, socket)) {
         socket.send(encodeTeamProtocolV1CurrentClientEvent({ type: "runtime-snapshot-request" }));
       } else {
         yield* Effect.forkIn(
-          this.#agents.refreshAgentState(server.id).pipe(Effect.catch(() => Effect.void)),
+          this.#agents.refreshAgentState(server.id).pipe(
+            Effect.catch(() => Effect.void),
+            Effect.ensuring(Effect.sync(() => this.#snapshotRequests.delete(server.id))),
+          ),
           this.#scope,
           { startImmediately: true },
         );
       }
     }
   }).bind(this);
+
+  #snapshotRequested(serverId: string): boolean {
+    const requestedAt = this.#snapshotRequests.get(serverId);
+    return requestedAt !== undefined && Date.now() - requestedAt < SNAPSHOT_REQUEST_WINDOW_MS;
+  }
+
+  runtimeSnapshotReceived(serverId: string): void {
+    this.#snapshotRequests.delete(serverId);
+  }
 
   send(serverId: string, event: TeamProtocolV1CurrentClientEvent): void {
     const socket = this.#sockets.get(serverId);
@@ -287,6 +309,7 @@ export class RemoteEventStream {
   }
 
   transportDisconnected(serverId: string): void {
+    this.#snapshotRequests.delete(serverId);
     const connectedAt = this.#transportConnectedAt.get(serverId);
     this.#transportConnectedAt.delete(serverId);
     if (connectedAt === undefined) return;
@@ -435,6 +458,7 @@ export class RemoteEventStream {
     this.#controllers.get(serverId)?.abort();
     this.#controllers.delete(serverId);
     this.#sockets.delete(serverId);
+    this.#snapshotRequests.delete(serverId);
   }
 
   forget(serverId: string): void {
@@ -452,6 +476,7 @@ export class RemoteEventStream {
     this.#startingHosts.delete(serverId);
     this.#authenticationPaused.delete(serverId);
     this.#sockets.delete(serverId);
+    this.#snapshotRequests.delete(serverId);
   }
 
   readonly ensure = Effect.fn("RemoteEventStream.ensure")(function* (
@@ -717,6 +742,7 @@ export class RemoteEventStream {
             closed.code = event.code;
             if (this.#sockets.get(serverId) === socket) {
               this.#sockets.delete(serverId);
+              this.#snapshotRequests.delete(serverId);
             }
             if (opened && !this.#sockets.has(serverId)) this.#onEventsClosed(serverId);
             resolve();

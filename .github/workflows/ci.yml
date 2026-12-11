@@ -564,6 +564,10 @@ jobs:
       - name: Run the Team API routes E2E test
         run: bun run test:team-api-routes
 
+      - name: Check member access to agent messages and Dashboard pages
+        if: ${{ !cancelled() }}
+        run: bun run test:agent-message-access
+
       - name: Run the provider account events E2E test
         if: ${{ !cancelled() }}
         run: bun run test:provider-accounts-events
@@ -595,6 +599,10 @@ jobs:
       - name: Run the sync message logs E2E test
         if: ${{ !cancelled() }}
         run: bun run test:sync-log
+
+      - name: Run the conditional reads E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:conditional-read
 
       - name: Run the queue window E2E test
         if: ${{ !cancelled() }}
@@ -651,10 +659,12 @@ jobs:
           name: team-api-routes-e2e
           path: |
             .openbot-build/team-api-routes-e2e/
+            .openbot-build/agent-message-access-e2e/
             .openbot-build/crm-team-api-e2e/
             .openbot-build/watch-relay-host-e2e/
             .openbot-build/live-activity-send-window-e2e/
             .openbot-build/sync/
+            .openbot-build/conditional-read-bwr-e2e/
             .openbot-build/remote-server-sync-e2e/
             .openbot-build/remote-server-sync-webrtc-e2e/
             .openbot-build/release-version-comparator-e2e.json

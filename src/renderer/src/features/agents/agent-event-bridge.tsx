@@ -182,7 +182,7 @@ export function AgentEventBridge() {
   let promptListScope = 0;
   const endedDuringPromptListRead = new Set<string>();
   const askedDuringPromptListRead = new Set<string>();
-  let modelRefresh = 0;
+  let modelRead: "idle" | "reading" | "again" = "idle";
 
   function handleAgentEvent(event: AgentEvent) {
     if (
@@ -195,15 +195,7 @@ export function AgentEventBridge() {
     switch (event.type) {
       case "status":
         applyAgentStatus(event.status);
-        if (event.status.phase === "ready" || event.status.phase === "blocked") {
-          const request = ++modelRefresh;
-          void agentsPort()
-            .agent.listModels()
-            .then((models) => {
-              if (request === modelRefresh) setModelOptions(models);
-            })
-            .catch(() => undefined);
-        }
+        if (event.status.phase === "ready" || event.status.phase === "blocked") readModelOptions();
         return;
       case "usage-changed":
         applyAccountUsage(event.usage);
@@ -572,6 +564,25 @@ export function AgentEventBridge() {
     }
   }
 
+  function readModelOptions(): void {
+    if (modelRead !== "idle") {
+      modelRead = "again";
+      return;
+    }
+    modelRead = "reading";
+    void agentsPort()
+      .agent.listModels()
+      .then((models) => {
+        if (modelRead === "reading") setModelOptions(models);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        const again = modelRead === "again";
+        modelRead = "idle";
+        if (again) readModelOptions();
+      });
+  }
+
   function readListedPrompts(): void {
     if (promptListRead !== "idle") {
       promptListRead = "again";
@@ -666,33 +677,51 @@ export function AgentEventBridge() {
     applyRuntimeMessages(snapshot.latestMessages);
   }
 
-  function applySynced<Value>(serverId: string, read: Promise<Value>, apply: (value: Value) => void): void {
-    void read
+  function applySynced<Value>(serverId: string, read: Promise<Value>, apply: (value: Value) => void): Promise<void> {
+    return read
       .then((value) => {
         if (serverId === activeServerId()) flush(() => apply(value));
       })
       .catch(() => undefined);
   }
 
-  function reloadSyncedCollection(serverId: string, name: string): void {
+  function reloadSyncedCollection(serverId: string, name: string): Promise<void> {
     const agent = agentsPort().agent;
     const synced = parseSyncName(name);
     if (synced?.base === ROUTINES_SYNC_COLLECTION.name && synced.param !== null)
       refreshRoutineIds(synced.param, serverId);
-    else if (name === AGENTS_SYNC_COLLECTION.name) applySynced(serverId, agent.listAgents(serverId), applyStoredAgents);
+    else if (name === AGENTS_SYNC_COLLECTION.name)
+      return applySynced(serverId, agent.listAgents(serverId), applyStoredAgents);
     else if (name === CONVERSATION_READS_SYNC_COLLECTION.name) {
       const request = ++readRefresh;
-      applySynced(serverId, agent.listConversationReads(serverId), (reads) => {
+      return applySynced(serverId, agent.listConversationReads(serverId), (reads) => {
         if (request === readRefresh) applyConversationReads(reads);
       });
     } else if (name === SIDEBAR_LAYOUT_SYNC_COLLECTION.name)
-      applySynced(serverId, agent.getSidebarLayout(serverId), setSidebarLayout);
+      return applySynced(serverId, agent.getSidebarLayout(serverId), setSidebarLayout);
     else if (name === SIDEBAR_PINS_SYNC_COLLECTION.name)
-      applySynced(serverId, agent.getSidebarPins(serverId), (pins) => receiveServerPins(serverId, pins));
+      return applySynced(serverId, agent.getSidebarPins(serverId), (pins) => receiveServerPins(serverId, pins));
     else if (name === HIDDEN_AGENTS_SYNC_COLLECTION.name)
-      applySynced(serverId, agent.listHiddenAgents(serverId), (hidden) => applyUserHiddenAgents(hidden.agents));
+      return applySynced(serverId, agent.listHiddenAgents(serverId), (hidden) => applyUserHiddenAgents(hidden.agents));
     else if (name === NOTIFICATION_LEVELS_SYNC_COLLECTION.name)
-      applySynced(serverId, agent.listAgentNotificationLevels(serverId), applyOwnAgentLevels);
+      return applySynced(serverId, agent.listAgentNotificationLevels(serverId), applyOwnAgentLevels);
+    return Promise.resolve();
+  }
+
+  const syncedReloads = new Map<string, boolean>();
+
+  function queueSyncedReload(serverId: string, name: string): void {
+    const key = `${serverId}\n${name}`;
+    if (syncedReloads.has(key)) {
+      syncedReloads.set(key, true);
+      return;
+    }
+    syncedReloads.set(key, false);
+    void reloadSyncedCollection(serverId, name).finally(() => {
+      const again = syncedReloads.get(key) === true;
+      syncedReloads.delete(key);
+      if (again) queueSyncedReload(serverId, name);
+    });
   }
 
   onSettled(() => {
@@ -713,7 +742,7 @@ export function AgentEventBridge() {
       playAgentEventSound(event);
     });
     const stopSync = agentsPort().agent.onSyncChanged((change) => {
-      if (change.serverId === activeServerId()) reloadSyncedCollection(change.serverId, change.name);
+      if (change.serverId === activeServerId()) queueSyncedReload(change.serverId, change.name);
     });
     void agentsPort()
       .agent.getRuntimeSnapshot()
@@ -726,6 +755,7 @@ export function AgentEventBridge() {
       promptListScope += 1;
       unsubscribe();
       stopSync();
+      syncedReloads.clear();
       setAgentSpeechVoices(undefined);
       completedTurnByAgent.clear();
     };

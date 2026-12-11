@@ -25,7 +25,10 @@ function placeableAgent(file: StoredFileRow | undefined): string | null | undefi
 
 export function createMockStorage(
   onFoldersChanged: () => void = () => undefined,
-): Omit<StorageDesktopApi, "getDashboard" | "changeDashboard"> {
+): Omit<
+  StorageDesktopApi,
+  "getDashboard" | "changeDashboard" | "listDashboardPages" | "getDashboardPage" | "changeDashboardPages"
+> {
   let files = structuredClone([...FILES_ROWS, ...FILES_WORKFLOW_ROWS]);
   let breakdown = structuredClone(FILES_BREAKDOWN);
   let removableRuntimes = structuredClone(FILES_REMOVABLE_RUNTIMES);
