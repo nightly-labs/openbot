@@ -1508,10 +1508,14 @@ function SignInSection(props: SectionProps & { keyShown: boolean; runtimeMissing
       )
     );
   };
+  const hostSignInText = () => {
+    const hint = row().hostSignInHint();
+    return hint ? t(hint) : null;
+  };
   const messages = () =>
     [
       props.option.checkError ? sourceText(props.option.checkError) : null,
-      row().hostSignInHint() ? t("provider.gemini.hostSignIn") : null,
+      hostSignInText(),
       row().signingIn() ? t("provider.connecting.browserHint") : null,
     ].filter((text): text is string => Boolean(text));
   const error = () =>

@@ -48,6 +48,8 @@ export const messages = {
   "provider.status.off": "Wyłączony",
   "provider.gemini.hostSignIn":
     "Aby połączyć Gemini, otwórz OpenBot na hoście i wybierz „Połącz” w sekcji Ustawienia serwera > Dostawcy. Logowanie Google wymaga przeglądarki na tym hoście. Zdalne logowanie nie jest obsługiwane.",
+  "provider.devin.hostSignIn":
+    "Aby połączyć Devin, otwórz OpenBot na komputerze serwera i wybierz „Połącz” w sekcji Ustawienia serwera > Dostawcy.",
 
   "provider.key.free": "Darmowy",
 

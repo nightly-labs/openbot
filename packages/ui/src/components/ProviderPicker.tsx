@@ -459,9 +459,11 @@ export function ProviderPicker(props: ProviderPickerProps) {
                         </small>
                       </Show>
                       <Show when={hostSignInHint()}>
-                        <small class="provider-picker-email" role="status">
-                          {t("provider.gemini.hostSignIn")}
-                        </small>
+                        {(hint) => (
+                          <small class="provider-picker-email" role="status">
+                            {t(hint())}
+                          </small>
+                        )}
                       </Show>
                       <Show when={connectError() ?? statusMessage()}>
                         {(message) => (

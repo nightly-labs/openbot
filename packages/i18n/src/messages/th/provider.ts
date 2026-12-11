@@ -32,6 +32,8 @@ export const messages = {
   "provider.status.off": "ปิด",
   "provider.gemini.hostSignIn":
     "หากต้องการเชื่อมต่อ Gemini ให้เปิด OpenBot บนโฮสต์แล้วเลือก เชื่อมต่อ ใน การตั้งค่าเซิร์ฟเวอร์ > ผู้ให้บริการ การลงชื่อเข้าใช้ Google ต้องใช้เบราว์เซอร์บนโฮสต์นั้น ไม่รองรับการลงชื่อเข้าใช้ระยะไกล",
+  "provider.devin.hostSignIn":
+    "หากต้องการเชื่อมต่อ Devin ให้เปิด OpenBot บนคอมพิวเตอร์เซิร์ฟเวอร์แล้วเลือก เชื่อมต่อ ใน การตั้งค่าเซิร์ฟเวอร์ > ผู้ให้บริการ",
   "provider.key.free": "ฟรี",
   "provider.action.connect": "เชื่อมต่อ",
   "provider.action.reconnect": "เชื่อมต่อใหม่",
