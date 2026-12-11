@@ -54,10 +54,10 @@ export const messages = {
   "dashboard.doc.options": "Opciones de {title}",
   "dashboard.doc.openChat": "Abrir el chat con {agent}",
   "dashboard.doc.openChatShort": "Abrir chat",
-  "dashboard.doc.remove": "Eliminar panel",
+  "dashboard.doc.remove": "Eliminar página",
   "dashboard.doc.removeConfirm.title": "¿Eliminar «{title}»?",
   "dashboard.doc.removeConfirm.text":
-    "Esto elimina el panel para todos los miembros de este servidor. No se puede deshacer.",
+    "Se eliminará la página para todos los miembros de este servidor. No puedes deshacer esta acción.",
   "dashboard.doc.publish": "Publicar en la web",
   "dashboard.doc.unpublish": "Dejar de publicar",
   "dashboard.doc.copyPublicLink": "Copiar enlace público",

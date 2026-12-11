@@ -53,10 +53,9 @@ export const messages = defineMessages("dashboard", {
   "dashboard.doc.options": "Options for {title}",
   "dashboard.doc.openChat": "Open the chat with {agent}",
   "dashboard.doc.openChatShort": "Open chat",
-  "dashboard.doc.remove": "Delete dashboard",
+  "dashboard.doc.remove": "Delete page",
   "dashboard.doc.removeConfirm.title": "Delete “{title}”?",
-  "dashboard.doc.removeConfirm.text":
-    "This deletes the dashboard for all members of this server. You cannot undo this.",
+  "dashboard.doc.removeConfirm.text": "This deletes the page for all members of this server. You cannot undo this.",
   "dashboard.doc.publish": "Publish to the web",
   "dashboard.doc.unpublish": "Stop publishing",
   "dashboard.doc.copyPublicLink": "Copy public link",

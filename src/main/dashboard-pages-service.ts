@@ -81,7 +81,7 @@ export class DashboardPagesService {
         throw new DashboardPagePublishUnavailable();
       });
     yield* action.type === "publish"
-      ? publishing.publish(action.pageId, action.password, action.expectedUpdatedAt)
+      ? publishing.publish(action.pageId, action.password, action.expectedUpdatedAt, action.expectedPublishedAt)
       : publishing.unpublish(action.pageId);
     return this.#list(this.#store.getSnapshot(), options);
   }).bind(this);
@@ -105,8 +105,8 @@ export class DashboardPagesService {
       mutate: (change) => this.#mutate(change),
       removeAgent: (agentId) => store.removeAgent(agentId),
       canPublish: () => this.canPublish(),
-      publish: (pageId, password, expectedUpdatedAt) =>
-        this.#publishing?.publish(pageId, password, expectedUpdatedAt) ?? unavailable(),
+      publish: (pageId, password, expectedUpdatedAt, expectedPublishedAt) =>
+        this.#publishing?.publish(pageId, password, expectedUpdatedAt, expectedPublishedAt) ?? unavailable(),
       unpublish: (pageId) => this.#publishing?.unpublish(pageId) ?? unavailable(),
     };
   }

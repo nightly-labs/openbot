@@ -54,9 +54,10 @@ export const messages = {
   "dashboard.doc.options": "{title} seçenekleri",
   "dashboard.doc.openChat": "{agent} ile sohbeti aç",
   "dashboard.doc.openChatShort": "Sohbeti aç",
-  "dashboard.doc.remove": "Panoyu sil",
+  "dashboard.doc.remove": "Sayfayı sil",
   "dashboard.doc.removeConfirm.title": "“{title}” silinsin mi?",
-  "dashboard.doc.removeConfirm.text": "Bu, panoyu bu sunucunun tüm üyeleri için siler. Bu işlem geri alınamaz.",
+  "dashboard.doc.removeConfirm.text":
+    "Bu işlem sayfayı bu sunucunun tüm üyeleri için siler. Bu işlemi geri alamazsınız.",
   "dashboard.doc.publish": "Web'de yayımla",
   "dashboard.doc.unpublish": "Yayımlamayı durdur",
   "dashboard.doc.copyPublicLink": "Herkese açık bağlantıyı kopyala",

@@ -5,7 +5,7 @@ export interface DashboardPort {
     OpenBotDesktopApi["storage"],
     "getDashboard" | "changeDashboard" | "listDashboardPages" | "getDashboardPage" | "changeDashboardPages"
   >;
-  onDashboardChanged: (serverId: string, listener: (cards: number) => void) => () => void;
+  onDashboardChanged: (serverId: string, listener: (cards: number | null) => void) => () => void;
   onDashboardPagesChanged: (serverId: string, listener: () => void) => () => void;
   sendMessage: (serverId: string, agentId: string, text: string) => Promise<void>;
   htmlPages?: DashboardHtmlPages | undefined;
@@ -22,7 +22,9 @@ export function dashboardPort(): DashboardPort {
     storage: api.storage,
     onDashboardChanged: (serverId, listener) =>
       api.agent.onScopedEvent((scoped) => {
-        if (scoped.serverId === serverId && scoped.event.type === "dashboard-changed") listener(scoped.event.cards);
+        if (scoped.serverId !== serverId) return;
+        if (scoped.event.type === "dashboard-changed") listener(scoped.event.cards);
+        if (scoped.event.type === "agent-access-changed") listener(null);
       }),
     onDashboardPagesChanged(serverId, listener) {
       const stop = api.agent.onScopedEvent(({ serverId: source, event }) => {

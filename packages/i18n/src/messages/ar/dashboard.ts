@@ -68,9 +68,10 @@ export const messages = {
   "dashboard.doc.options": "خيارات {title}",
   "dashboard.doc.openChat": "افتح الدردشة مع {agent}",
   "dashboard.doc.openChatShort": "افتح الدردشة",
-  "dashboard.doc.remove": "احذف لوحة المعلومات",
+  "dashboard.doc.remove": "حذف الصفحة",
   "dashboard.doc.removeConfirm.title": "هل تريد حذف «{title}»؟",
-  "dashboard.doc.removeConfirm.text": "سيؤدي هذا إلى حذف لوحة المعلومات لكل أعضاء هذا الخادم. لا يمكن التراجع عن ذلك.",
+  "dashboard.doc.removeConfirm.text":
+    "سيؤدي هذا إلى حذف الصفحة لجميع أعضاء هذا الخادم. لا يمكنك التراجع عن هذا الإجراء.",
   "dashboard.doc.publish": "النشر على الويب",
   "dashboard.doc.unpublish": "إيقاف النشر",
   "dashboard.doc.copyPublicLink": "نسخ الرابط العام",

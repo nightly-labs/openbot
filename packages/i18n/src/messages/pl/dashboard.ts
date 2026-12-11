@@ -60,10 +60,10 @@ export const messages = {
   "dashboard.doc.options": "Opcje: {title}",
   "dashboard.doc.openChat": "Otwórz czat z {agent}",
   "dashboard.doc.openChatShort": "Otwórz czat",
-  "dashboard.doc.remove": "Usuń pulpit",
+  "dashboard.doc.remove": "Usuń stronę",
   "dashboard.doc.removeConfirm.title": "Usunąć „{title}”?",
   "dashboard.doc.removeConfirm.text":
-    "Pulpit zostanie usunięty dla wszystkich członków tego serwera. Tego nie można cofnąć.",
+    "Strona zostanie usunięta dla wszystkich członków tego serwera. Tej operacji nie można cofnąć.",
   "dashboard.doc.publish": "Opublikuj w sieci",
   "dashboard.doc.unpublish": "Zakończ publikowanie",
   "dashboard.doc.copyPublicLink": "Kopiuj publiczny link",

@@ -121,7 +121,7 @@ const kimiCallShape = {
 };
 
 const TOOL_SEARCH_DESCRIPTION =
-  "Find built-in tools by keywords or qualified name: queries (array) or query. Returns short descriptions, default 5, max 10; the best matches also give inputSchema and guidance. Run found tools with tool_call, not directly. Describe others before use.";
+  "Search by keyword or qualified name with queries (array) or query. Returns summaries (default 5, max 10), inputSchema and guidance for top matches. Describe other tools first. Use tool_call, never call directly.";
 
 function toolDefinitions(catalog: typeof BUILTIN_TOOL_CATALOG) {
   return [

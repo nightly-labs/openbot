@@ -37,6 +37,7 @@ function summaryFields(page: Omit<DashboardPageSummary, "html">): { [key: string
   if (page.sources !== undefined) json.sources = [...page.sources];
   if (page.nextRefreshAt !== undefined) json.nextRefreshAt = page.nextRefreshAt;
   if (page.publicUrl !== undefined) json.publicUrl = page.publicUrl;
+  if (page.publishedAt !== undefined) json.publishedAt = page.publishedAt;
   if (page.protected === true) json.protected = true;
   if (page.publicOutdated === true) json.publicOutdated = true;
   return json;
@@ -68,6 +69,7 @@ function actionJson(action: DashboardPageAction): TeamProtocolV2Json {
       type: action.type,
       pageId: action.pageId,
       ...(action.password === undefined ? {} : { password: action.password }),
+      ...(action.expectedPublishedAt === undefined ? {} : { expectedPublishedAt: action.expectedPublishedAt }),
       ...(action.expectedUpdatedAt === undefined ? {} : { expectedUpdatedAt: action.expectedUpdatedAt }),
     };
   if (action.type === "set-icon") return { type: action.type, pageId: action.pageId, icon: action.icon };

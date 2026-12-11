@@ -88,8 +88,9 @@ export class DashboardPagePublisher {
     pageId: string,
     password?: string | null,
     expectedUpdatedAt?: string,
+    expectedPublishedAt?: string | null,
   ): Effect.Effect<void, DashboardPagePublishFailure> {
-    return this.#serialized(this.#publishNow(pageId, password, expectedUpdatedAt));
+    return this.#serialized(this.#publishNow(pageId, password, expectedUpdatedAt, expectedPublishedAt));
   }
 
   remove(pageId: string): Effect.Effect<DashboardPagesSnapshot, DashboardPagePublishFailure> {
@@ -136,14 +137,18 @@ export class DashboardPagePublisher {
     pageId: string,
     password?: string | null,
     expectedUpdatedAt?: string,
+    expectedPublishedAt?: string | null,
   ): Effect.Effect<void, DashboardPagePublishFailure> {
     return Effect.gen({ self: this }, function* () {
       const page = this.#page(pageId);
       if (!page)
         return yield* new DashboardPagePublishFailure({ cause: new DashboardPageChangeRefused("unknown-page") });
-      if (expectedUpdatedAt !== undefined && expectedUpdatedAt !== page.updatedAt)
-        return yield* new DashboardPagePublishFailure({ cause: new DashboardPageChangeRefused("changed") });
       const previous = activeDashboardPublication(page);
+      if (
+        (expectedUpdatedAt !== undefined && expectedUpdatedAt !== page.updatedAt) ||
+        (expectedPublishedAt !== undefined && expectedPublishedAt !== (previous?.publishedAt ?? null))
+      )
+        return yield* new DashboardPagePublishFailure({ cause: new DashboardPageChangeRefused("changed") });
       const access: DashboardPageProtection | undefined = yield* this.#access(page, password);
       const rendered = publishedDashboardPage(page, this.#options.language);
       const contentHash = protectedContentHash(rendered.contentHash, access);

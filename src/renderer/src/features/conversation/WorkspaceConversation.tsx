@@ -21,6 +21,7 @@ import { unloadedHistory } from "@openbot/ui/features/conversation/ChatScrollRai
 import { sidebarAgentWaits } from "@openbot/ui/features/sidebar/sidebar-agent-states";
 import { useText } from "@openbot/ui/text";
 import { createMemo } from "solid-js";
+import { actionToast } from "../../action-toast";
 import { appPort } from "../../app-port";
 import { ProviderSignInDialogs } from "../../components/ProviderSignInDialogs";
 import { useNavigation } from "../../navigation";
@@ -49,6 +50,7 @@ import { useCustomAgents } from "../custom-agents/custom-agents-context";
 import { useCustomProviders } from "../custom-providers/custom-providers-context";
 import { serverHasDashboardPages } from "../dashboard/dashboard-access";
 import { requestDashboardPage } from "../dashboard/dashboard-pages-store";
+import { dashboardPort } from "../dashboard/dashboard-port";
 import { useRemoteDesktop } from "../remote-desktop/remote-desktop-context";
 import { useServerActions } from "../servers/server-actions";
 import {
@@ -206,9 +208,22 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     if (platform.landingPreview || !serverHasDashboardPages(server) || !server) return undefined;
     const serverId = server.id;
     return (pageId: string, trigger: HTMLElement | null) => {
+      if (platform.secondaryWindow) {
+        void dashboardPort()
+          .storage.getDashboardPage({ pageId }, serverId)
+          .then((page) => {
+            if (!page) {
+              actionToast.error(t("dashboard.error.pageDeleted"));
+              return;
+            }
+            requestDashboardPage(serverId, pageId);
+            return appPort().openDashboardWindow({ serverId });
+          })
+          .catch(() => actionToast.error(t("dashboard.error.load")));
+        return;
+      }
       requestDashboardPage(serverId, pageId);
-      if (platform.secondaryWindow) void appPort().openDashboardWindow({ serverId });
-      else usage.openDashboard(serverId, trigger);
+      usage.openDashboard(serverId, trigger);
     };
   };
   const windowPage = useWindowPage();

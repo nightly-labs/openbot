@@ -55,10 +55,10 @@ export const messages = {
   "dashboard.doc.options": "{title} のオプション",
   "dashboard.doc.openChat": "{agent} とのチャットを開く",
   "dashboard.doc.openChatShort": "チャットを開く",
-  "dashboard.doc.remove": "ダッシュボードを削除",
+  "dashboard.doc.remove": "ページを削除",
   "dashboard.doc.removeConfirm.title": "「{title}」を削除しますか?",
   "dashboard.doc.removeConfirm.text":
-    "このサーバーのすべてのメンバーに対してダッシュボードが削除されます。元に戻すことはできません。",
+    "このサーバーのすべてのメンバーに対してページを削除します。この操作は元に戻せません。",
   "dashboard.doc.publish": "ウェブに公開",
   "dashboard.doc.unpublish": "公開を停止",
   "dashboard.doc.copyPublicLink": "公開リンクをコピー",

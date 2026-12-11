@@ -83,6 +83,9 @@ export function createDashboardPagesStore(
         },
         () => {
           if (id !== run || request !== listRun) return;
+          setPages(NO_PAGES);
+          setMainPageId(null);
+          readPage(server, null);
           setListFailed(true);
           setCanPublish(false);
           setListed(false);
@@ -223,6 +226,7 @@ export function createDashboardPagesStore(
       type: "publish",
       pageId,
       expectedUpdatedAt: current.updatedAt,
+      expectedPublishedAt: current.publishedAt ?? null,
       ...(password === undefined ? {} : { password }),
     };
     settle(pageId, action, !wasPublished);

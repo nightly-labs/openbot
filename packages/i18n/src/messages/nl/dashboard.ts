@@ -54,10 +54,10 @@ export const messages = {
   "dashboard.doc.options": "Opties voor {title}",
   "dashboard.doc.openChat": "Chat met {agent} openen",
   "dashboard.doc.openChatShort": "Chat openen",
-  "dashboard.doc.remove": "Dashboard verwijderen",
+  "dashboard.doc.remove": "Pagina verwijderen",
   "dashboard.doc.removeConfirm.title": "‘{title}’ verwijderen?",
   "dashboard.doc.removeConfirm.text":
-    "Het dashboard wordt verwijderd voor alle leden van deze server. Dit kan niet ongedaan worden gemaakt.",
+    "Hiermee verwijder je de pagina voor alle leden van deze server. Je kunt dit niet ongedaan maken.",
   "dashboard.doc.publish": "Publiceren op het web",
   "dashboard.doc.unpublish": "Publicatie stoppen",
   "dashboard.doc.copyPublicLink": "Openbare link kopiëren",

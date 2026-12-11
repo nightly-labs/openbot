@@ -6,7 +6,8 @@
 - Ask a question about a page in the box at the bottom of the page. To change one part, click it
   first. The agent gets the part with your request and writes the page again.
 - Select a button to mark a choice. Select it again to clear it. Select Send to give the agent
-  your choices, comments and question together.
+  your choices, comments and question together. You can change tabs and return to your draft.
+  A message from an HTML page also waits for you to select Send.
 - A page can refresh on a schedule through a routine. The page shows when the next update is.
 - An agent can also write a Dashboard page as an HTML page, for example an interactive chart. Select
   text in it to ask the agent about that text.

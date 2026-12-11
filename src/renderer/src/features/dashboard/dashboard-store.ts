@@ -13,8 +13,6 @@ import { type DashboardPort, dashboardPort } from "./dashboard-port";
 
 const NO_CARDS: readonly DashboardCard[] = [];
 
-const lastSnapshots = new Map<string, DashboardSnapshot | null>();
-
 function keptCards(previous: DashboardSnapshot | null, next: DashboardSnapshot): DashboardSnapshot {
   if (!previous) return next;
   const before = new Map(previous.cards.map((card) => [card.id, card]));
@@ -60,7 +58,6 @@ export function createDashboardStore(serverId: () => string, calls: () => Dashbo
         setReady(true);
         return;
       }
-      lastSnapshots.set(server, answer);
       if (id !== run) return;
       host = answer;
       if (pending === 0) show(answer);
@@ -68,15 +65,19 @@ export function createDashboardStore(serverId: () => string, calls: () => Dashbo
     });
   }
 
-  createEffect(serverId, (server) => {
+  function reload() {
     run += 1;
     pending = 0;
     readWaits = false;
-    host = lastSnapshots.get(server) ?? null;
-    show(host);
-    setReady(lastSnapshots.has(server));
+    host = null;
+    show(null);
+    setReady(false);
     read();
-    return untrack(calls).onDashboardChanged(server, read);
+  }
+
+  createEffect(serverId, (server) => {
+    reload();
+    return untrack(calls).onDashboardChanged(server, (cards) => (cards === null ? reload() : read()));
   });
 
   function fail(error: unknown): void {
@@ -110,7 +111,6 @@ export function createDashboardStore(serverId: () => string, calls: () => Dashbo
     enqueue(async () => {
       try {
         const answer = await send(action, server);
-        lastSnapshots.set(server, answer);
         if (id !== run) return;
         pending -= 1;
         host = answer;

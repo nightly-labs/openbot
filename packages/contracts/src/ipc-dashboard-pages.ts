@@ -107,6 +107,7 @@ export interface DashboardPageSummary {
   sources?: string[];
   nextRefreshAt?: string;
   publicUrl?: string;
+  publishedAt?: string;
   protected?: true;
   publicOutdated?: true;
   updatedAt: string;
@@ -129,7 +130,13 @@ export type DashboardPageAction =
   | { type: "remove"; pageId: string }
   | { type: "set-main"; pageId: string }
   | { type: "set-icon"; pageId: string; icon: DashboardPageIcon | null }
-  | { type: "publish"; pageId: string; password?: string | null; expectedUpdatedAt?: string }
+  | {
+      type: "publish";
+      pageId: string;
+      password?: string | null;
+      expectedUpdatedAt?: string;
+      expectedPublishedAt?: string | null;
+    }
   | { type: "unpublish"; pageId: string };
 
 export type DashboardPageStoreAction = Extract<DashboardPageAction, { type: "remove" | "set-main" | "set-icon" }>;
@@ -413,7 +420,7 @@ export function dashboardPageSummary(page: DashboardPage, nextRefreshAt: string 
     ...(page.html === undefined ? {} : { html: true as const }),
     ...(page.sources === undefined ? {} : { sources: page.sources }),
     ...(nextRefreshAt === undefined ? {} : { nextRefreshAt }),
-    ...(publication === undefined ? {} : { publicUrl: publication.publicUrl }),
+    ...(publication === undefined ? {} : { publicUrl: publication.publicUrl, publishedAt: publication.publishedAt }),
     ...(publication?.access === undefined ? {} : { protected: true as const }),
     ...(dashboardPagePublicOutdated(page) ? { publicOutdated: true as const } : {}),
     updatedAt: page.updatedAt,
@@ -575,6 +582,7 @@ const VIEW_FIELDS = [
   "sources",
   "nextRefreshAt",
   "publicUrl",
+  "publishedAt",
   "protected",
   "publicOutdated",
   "updatedAt",
@@ -592,6 +600,10 @@ function decodeViewFields(input: DynamicRecord): Omit<DashboardPageSummary, "htm
   if (input.sources !== undefined) summary.sources = decodeSources(input.sources);
   if (input.nextRefreshAt !== undefined) summary.nextRefreshAt = time(input.nextRefreshAt, "dashboard page schedule");
   if (input.publicUrl !== undefined) summary.publicUrl = artifactUrl(input.publicUrl, "dashboard page link");
+  if (input.publishedAt !== undefined) {
+    if (!summary.publicUrl) invalid("dashboard publication");
+    summary.publishedAt = time(input.publishedAt, "dashboard publication time");
+  }
   if (input.protected !== undefined) {
     if (input.protected !== true || summary.publicUrl === undefined) invalid("dashboard page access");
     summary.protected = true;
@@ -670,9 +682,16 @@ function setIcon(value: unknown): DashboardPageIcon | null {
 }
 
 export function parseDashboardPageAction(value: unknown): DashboardPageAction {
-  const input = exact(value, ["type", "pageId", "password", "icon", "expectedUpdatedAt"], "dashboard page action");
+  const input = exact(
+    value,
+    ["type", "pageId", "password", "icon", "expectedUpdatedAt", "expectedPublishedAt"],
+    "dashboard page action",
+  );
   const pageId = identifier(input.pageId, "dashboard page");
-  if (input.type !== "publish" && (input.password !== undefined || input.expectedUpdatedAt !== undefined))
+  if (
+    input.type !== "publish" &&
+    (input.password !== undefined || input.expectedUpdatedAt !== undefined || input.expectedPublishedAt !== undefined)
+  )
     invalid("dashboard page action");
   if (input.type !== "set-icon" && input.icon !== undefined) invalid("dashboard page action");
   if (input.type === "remove") return { type: "remove", pageId };
@@ -682,6 +701,9 @@ export function parseDashboardPageAction(value: unknown): DashboardPageAction {
     const action = publishAction(pageId, input.password);
     if (input.expectedUpdatedAt !== undefined)
       action.expectedUpdatedAt = time(input.expectedUpdatedAt, "dashboard page time");
+    if (input.expectedPublishedAt !== undefined)
+      action.expectedPublishedAt =
+        input.expectedPublishedAt === null ? null : time(input.expectedPublishedAt, "dashboard publication time");
     return action;
   }
   if (input.type === "unpublish") return { type: "unpublish", pageId };

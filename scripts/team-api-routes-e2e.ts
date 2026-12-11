@@ -754,12 +754,12 @@ import { Deferred, Effect } from "effect";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { runClientBrowserTool, withClientTabs } from "../src/backend/agent/client-browser-tools";
 import { compactsOnRequest } from "../src/backend/agent/context-compaction";
-import { GeminiLiveVoice } from "../src/backend/agent/gemini-live-voice";
 import {
   type DashboardPageRoutine,
   type DashboardPageSaved,
   runDashboardPageTool,
 } from "../src/backend/agent/dashboard-page-tools";
+import { GeminiLiveVoice } from "../src/backend/agent/gemini-live-voice";
 import { ForbiddenAttentionAnswer, InactiveAttentionRequest } from "../src/backend/agent/inactive-attention-request";
 import type { LiveVoiceRelayed, LiveVoiceReply } from "../src/backend/agent/live-voice";
 import { SteerUnsupportedError } from "../src/backend/agent/queue-controls";
@@ -23708,8 +23708,15 @@ try {
     );
     await Effect.runPromise(iconEdit);
     const latest = dashboardPages.read("page-card");
-    await actPage(adaToken, { type: "publish", pageId: "page-card" });
+    await actPage(adaToken, {
+      type: "publish",
+      pageId: "page-card",
+      password: cardPassword,
+      expectedPublishedAt: null,
+    });
     const directSite = siteCalls.at(-1);
+    const beforeWithdrawal = dashboardPages.read("page-card");
+    assert.ok(beforeWithdrawal?.publishedAt);
     assert.ok(directSite && directSite.call === "publish");
     await Effect.runPromise(dashboardPagesStore.clearPublicationForSite(directSite.siteId));
     const afterSiteRemoval = await readPage(adaToken, "page-card");
@@ -23718,6 +23725,20 @@ try {
       field(field(afterSiteRemoval.body, "page"), "publicUrl") === undefined &&
         field(field(afterSiteRemoval.body, "page"), "title") === "New title",
       summary(afterSiteRemoval),
+    );
+    const beforeStaleRequest = siteCalls.length;
+    const staleUpdate = await actPage(adaToken, {
+      type: "publish",
+      pageId: "page-card",
+      expectedUpdatedAt: beforeWithdrawal.updatedAt,
+      expectedPublishedAt: beforeWithdrawal.publishedAt,
+    });
+    check(
+      "An update after withdrawal cannot publish a private page again",
+      staleUpdate.status === 409 &&
+        siteCalls.length === beforeStaleRequest &&
+        dashboardPages.read("page-card")?.publicUrl === undefined,
+      summary(staleUpdate),
     );
     const obsolete = pendingEdit();
     const releaseUpload = Deferred.makeUnsafe<void>();

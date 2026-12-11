@@ -63,6 +63,7 @@ import {
   onSettled,
   Show,
   Switch,
+  untrack,
 } from "solid-js";
 import { DashboardPageIconMenu } from "./DashboardPageIcon";
 import { createClock, relativeTime, upcomingTime } from "./dashboard-time";
@@ -70,6 +71,8 @@ import { createClock, relativeTime, upcomingTime } from "./dashboard-time";
 export type DashboardModelPicker = ComponentProps<typeof ProviderModelPicker>;
 
 export type DashboardPageDocumentProps = Readonly<{
+  readOnly: boolean;
+  draftState: ReturnType<typeof createDashboardPageDraft>;
   page: DashboardPageView;
   agentName: string | undefined;
   onSend: (text: string) => Promise<void>;
@@ -730,6 +733,7 @@ function PageMeta(props: { page: DashboardPageView; agent: string | undefined; n
 }
 
 function PageMenu(props: {
+  readOnly: boolean;
   title: string;
   agent: string | undefined;
   main: boolean;
@@ -820,17 +824,19 @@ function PageMenu(props: {
                 </DropdownMenu.Item>
               </Show>
             </Show>
-            <Show when={publicUrl() !== undefined && props.publishing?.busy !== true}>
-              <DropdownMenu.Item onSelect={() => setConfirmingUnpublish(true)}>
-                <EyeOff class="size-4" aria-hidden="true" />
-                <span>{t("dashboard.doc.unpublish")}</span>
+            <Show when={!props.readOnly}>
+              <Show when={publicUrl() !== undefined && props.publishing?.busy !== true}>
+                <DropdownMenu.Item onSelect={() => setConfirmingUnpublish(true)}>
+                  <EyeOff class="size-4" aria-hidden="true" />
+                  <span>{t("dashboard.doc.unpublish")}</span>
+                </DropdownMenu.Item>
+              </Show>
+              <DropdownMenu.Separator />
+              <DropdownMenu.Item class="ui-action-menu-danger" onSelect={() => setConfirming(true)}>
+                <Trash2 class="size-4" aria-hidden="true" />
+                <span>{t("dashboard.doc.remove")}</span>
               </DropdownMenu.Item>
             </Show>
-            <DropdownMenu.Separator />
-            <DropdownMenu.Item class="ui-action-menu-danger" onSelect={() => setConfirming(true)}>
-              <Trash2 class="size-4" aria-hidden="true" />
-              <span>{t("dashboard.doc.remove")}</span>
-            </DropdownMenu.Item>
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
@@ -851,7 +857,7 @@ function PageMenu(props: {
         onCancel={() => setConfirmingPublish(false)}
         onConfirm={(password) => {
           setConfirmingPublish(false);
-          props.publishing?.onPublish(password ?? undefined);
+          props.publishing?.onPublish(password);
         }}
         title={t("dashboard.doc.publishConfirm.title", { title: props.title })}
         description={t("dashboard.doc.publishConfirm.text")}
@@ -1035,14 +1041,32 @@ function PageStatus(props: { kind: StatusKind; agent: string; onOpenChat: (() =>
   );
 }
 
+export function createDashboardPageDraft() {
+  const waitTimers = new Set<number>();
+  return {
+    comments: createSignal<PageComment[]>([]),
+    choices: createSignal<PageChoice[]>([]),
+    status: createSignal<Status | null>(null),
+    draft: createSignal(""),
+    askOpen: createSignal(false),
+    waitTimers,
+    disposed: false,
+    dispose() {
+      this.disposed = true;
+      for (const timer of waitTimers) window.clearTimeout(timer);
+    },
+  };
+}
+
 export function DashboardPageDocument(props: DashboardPageDocumentProps) {
   const { t, format } = useText();
   const now = createClock();
   const document = createMemo(() => pageSections(props.page.markdown ?? ""));
   const intro = createMemo(() => pageRows(document().sections[0]?.parts ?? []));
   const panels = createMemo(() => pagePanels(document().sections.slice(1)));
-  const [comments, setComments] = createSignal<PageComment[]>([]);
-  const [choices, setChoices] = createSignal<PageChoice[]>([]);
+  const state = untrack(() => props.draftState);
+  const [comments, setComments] = state.comments;
+  const [choices, setChoices] = state.choices;
   const [editingId, setEditingId] = createSignal<string | null>(null);
   const [highlightId, setHighlightId] = createSignal<string | null>(null);
   const [commenting, setCommenting] = createSignal(false);
@@ -1052,17 +1076,12 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
   let selecting = false;
   const fades = createScrollFades();
   onSettled(() => fades.stop);
-  const [status, setStatus] = createSignal<Status | null>(null);
-  const [draft, setDraft] = createSignal("");
-  const [askOpen, setAskOpen] = createSignal(false);
+  const [status, setStatus] = state.status;
+  const [draft, setDraft] = state.draft;
+  const [askOpen, setAskOpen] = state.askOpen;
   let askInput: HTMLTextAreaElement | undefined;
   let askTrigger: HTMLButtonElement | undefined;
-  const waitTimers = new Set<number>();
-  let disposed = false;
-  onCleanup(() => {
-    disposed = true;
-    for (const timer of waitTimers) window.clearTimeout(timer);
-  });
+  const { waitTimers } = state;
 
   const agent = () => props.agentName ?? t("dashboard.doc.agentFallback");
   const isLive = (note: { pageId: string; updatedAt: string }) =>
@@ -1083,7 +1102,7 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
     const kind = shownStatus();
     return kind === "sending" || kind === "waiting";
   };
-  const composerShown = () => askOpen() || hasNotes() || busy();
+  const composerShown = () => !props.readOnly && (askOpen() || hasNotes() || busy());
   const canClose = () => !hasNotes() && !busy();
   const showAsk = (open: boolean) => {
     if (!open && shownStatus() === "failed") setStatus(null);
@@ -1118,7 +1137,7 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
   };
   const numbered = () => liveComments().filter((comment) => comment.text !== "");
   const commentController: Comments = {
-    active: commenting,
+    active: () => !props.readOnly && commenting(),
     frame: (element, part) => {
       frames.set(element, part);
       return () => frames.delete(element);
@@ -1233,6 +1252,7 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
   onCleanup(() => window.removeEventListener("keydown", leaveCommenting));
 
   const readSelection = (): SelectedQuote | null => {
+    if (props.readOnly) return null;
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed || selection.rangeCount === 0 || !content) return null;
     const range = selection.getRangeAt(0);
@@ -1298,7 +1318,7 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
     try {
       await props.onSend(text);
     } catch {
-      if (disposed) return;
+      if (state.disposed) return;
       setStatus({ kind: "failed", pageId, updatedAt });
       setComments((list) => list.map((item) => (item.sent === batch ? { ...item, sent: false } : item)));
       setChoices((list) => list.map((item) => (item.sent === batch ? { ...item, sent: false } : item)));
@@ -1306,7 +1326,7 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
       setAskOpen(true);
       return;
     }
-    if (disposed) return;
+    if (state.disposed) return;
     const waiting: Status = { kind: "waiting", pageId, updatedAt };
     setStatus(waiting);
     const timer = window.setTimeout(() => {
@@ -1318,17 +1338,14 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
     waitTimers.add(timer);
   };
 
-  const sendVisual = (text: string) => {
-    if (sending()) {
-      setDraft((current) => (current ? [current, text].join("\n") : text));
-      setAskOpen(true);
-      return;
-    }
-    void send(text, text, Symbol());
+  const draftVisual = (text: string) => {
+    setDraft((current) => (current ? [current, text].join("\n") : text));
+    setAskOpen(true);
   };
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
+    if (props.readOnly) return;
     const request = draft().trim();
     const notes = pending();
     const picked = pendingChoices();
@@ -1391,7 +1408,7 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
         agents={[]}
         onSelectAgent={() => undefined}
         onOpenLink={props.onOpenLink}
-        onAction={(action, label) => choose(part, raw, action, label)}
+        onAction={props.readOnly ? undefined : (action, label) => choose(part, raw, action, label)}
         actionState={actionState(part, raw)}
       />
     </div>
@@ -1451,20 +1468,23 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
   const ownActions = () => props.actionsMount === undefined;
   const actions = () => (
     <>
-      <AskTrigger
-        agent={agent()}
-        open={composerShown()}
-        onToggle={toggleAsk}
-        ref={(element) => {
-          askTrigger = element;
-        }}
-      />
-      <Show when={props.page.html === undefined}>
-        <CommentModeToggle on={commenting()} onToggle={toggleCommenting} />
+      <Show when={!props.readOnly}>
+        <AskTrigger
+          agent={agent()}
+          open={composerShown()}
+          onToggle={toggleAsk}
+          ref={(element) => {
+            askTrigger = element;
+          }}
+        />
+        <Show when={props.page.html === undefined}>
+          <CommentModeToggle on={commenting()} onToggle={toggleCommenting} />
+        </Show>
       </Show>
-      <Show when={props.page.updatedAt} keyed>
+      <Show when={`${props.page.updatedAt}/${props.page.publishedAt ?? ""}`} keyed>
         {(_version) => (
           <PageMenu
+            readOnly={props.readOnly}
             title={props.page.title}
             agent={props.agentName}
             main={props.main === true}
@@ -1516,8 +1536,8 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
                   html={props.htmlSource === undefined ? html() : undefined}
                   title={props.page.title}
                   onOpenLink={props.onOpenLink}
-                  onQuote={quoteVisual}
-                  onMessage={sendVisual}
+                  onQuote={props.readOnly ? undefined : quoteVisual}
+                  onMessage={props.readOnly ? undefined : draftVisual}
                   remoteContent={props.remoteContent}
                 />
               </div>

@@ -180,6 +180,7 @@ export function mockDashboardPages(): DashboardPageView[] {
       title: "Launch status",
       icon: "megaphone",
       html: LAUNCH_HTML,
+      publishedAt: minutesAgo(40),
       publicUrl: "https://openbot.run/artifacts/launch-status-4k2m9x7q1d",
       publicOutdated: true,
       updatedAt: minutesAgo(30),
@@ -217,7 +218,7 @@ function mockPublicUrl(pageId: string): string {
 
 function published(page: DashboardPageView, password: string | null | undefined): DashboardPageView {
   const { protected: wasProtected, publicOutdated: _publicOutdated, ...rest } = page;
-  const shown = { ...rest, publicUrl: mockPublicUrl(page.id) };
+  const shown = { ...rest, publicUrl: mockPublicUrl(page.id), publishedAt: new Date().toISOString() };
   const protectedPage = password === undefined ? wasProtected === true : password !== null;
   return protectedPage ? { ...shown, protected: true } : shown;
 }
@@ -243,16 +244,23 @@ export function createMockDashboardPages(
       else if (action.type === "set-icon")
         pages = pages.map((page) => (page.id === action.pageId ? withIcon(page, action.icon) : page));
       else if (action.type === "publish") {
+        const current = pages.find((page) => page.id === action.pageId);
         if (
-          action.expectedUpdatedAt !== undefined &&
-          pages.find((page) => page.id === action.pageId)?.updatedAt !== action.expectedUpdatedAt
+          (action.expectedUpdatedAt !== undefined && current?.updatedAt !== action.expectedUpdatedAt) ||
+          (action.expectedPublishedAt !== undefined && (current?.publishedAt ?? null) !== action.expectedPublishedAt)
         )
           throw new Error(sourceText("error.backend.dashboardPageChanged"));
         pages = pages.map((page) => (page.id === action.pageId ? published(page, action.password) : page));
       } else if (action.type === "unpublish")
         pages = pages.map((page) => {
           if (page.id !== action.pageId) return page;
-          const { publicUrl: _publicUrl, protected: _protected, publicOutdated: _outdated, ...rest } = page;
+          const {
+            publicUrl: _publicUrl,
+            publishedAt: _publishedAt,
+            protected: _protected,
+            publicOutdated: _outdated,
+            ...rest
+          } = page;
           return rest;
         });
       else pages = pages.filter((page) => page.id !== action.pageId);

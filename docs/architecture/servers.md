@@ -134,10 +134,12 @@ missing or unrelated site and 410 for a removed, blocked or expired report. The 
 again: the host records the page `updatedAt` of each publish in `published.pageUpdatedAt`, and the list
 and the read routes set `publicOutdated: true` while the page has changed since then. A new `publish`
 with no `password` field ("Update public page" in the page options) replaces the same site and keeps the
-protection. The host checks `expectedUpdatedAt` under the publication lock and returns 409 for a
-stale request. A matching content hash avoids a new upload. An older publication without the
+protection. The host checks `expectedUpdatedAt` and `expectedPublishedAt` under the publication lock.
+It returns 409 if the page or its public copy changed. A client sends `expectedPublishedAt: null`
+when there is no active public copy. A matching content hash avoids a new upload. An older publication without the
 `expiresAt` field needs one explicit update to register the report. An expired link disappears
-from reads. The next publication creates a new site and keeps the previous protection.
+from reads. The next publication creates a new site. An omitted password keeps the previous
+protection. The publication dialog asks for a new password or confirmation of public access.
 
 Any member with permission to change a page can stop publication. The host serializes publication,
 withdrawal and removal. It deletes the site before it removes the private page. If the site deletion

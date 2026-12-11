@@ -56,10 +56,10 @@ export const messages = {
   "dashboard.doc.options": "Optionen für {title}",
   "dashboard.doc.openChat": "Chat mit {agent} öffnen",
   "dashboard.doc.openChatShort": "Chat öffnen",
-  "dashboard.doc.remove": "Dashboard löschen",
+  "dashboard.doc.remove": "Seite löschen",
   "dashboard.doc.removeConfirm.title": "„{title}“ löschen?",
   "dashboard.doc.removeConfirm.text":
-    "Das Dashboard wird für alle Mitglieder dieses Servers gelöscht. Das kann nicht rückgängig gemacht werden.",
+    "Damit löschst du die Seite für alle Mitglieder dieses Servers. Das lässt sich nicht rückgängig machen.",
   "dashboard.doc.publish": "Im Web veröffentlichen",
   "dashboard.doc.unpublish": "Veröffentlichung beenden",
   "dashboard.doc.copyPublicLink": "Öffentlichen Link kopieren",

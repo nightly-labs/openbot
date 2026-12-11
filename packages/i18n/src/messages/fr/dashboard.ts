@@ -56,10 +56,10 @@ export const messages = {
   "dashboard.doc.options": "Options de {title}",
   "dashboard.doc.openChat": "Ouvrir le chat avec {agent}",
   "dashboard.doc.openChatShort": "Ouvrir le chat",
-  "dashboard.doc.remove": "Supprimer le tableau de bord",
+  "dashboard.doc.remove": "Supprimer la page",
   "dashboard.doc.removeConfirm.title": "Supprimer « {title} » ?",
   "dashboard.doc.removeConfirm.text":
-    "Le tableau de bord sera supprimé pour tous les membres de ce serveur. Cette action est irréversible.",
+    "Cette action supprime la page pour tous les membres de ce serveur. Elle est irréversible.",
   "dashboard.doc.publish": "Publier sur le web",
   "dashboard.doc.unpublish": "Arrêter la publication",
   "dashboard.doc.copyPublicLink": "Copier le lien public",

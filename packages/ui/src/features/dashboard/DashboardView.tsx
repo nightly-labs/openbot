@@ -43,8 +43,21 @@ import { MarkdownMessageText } from "@openbot/ui/features/conversation/MarkdownM
 import { PageHeader } from "@openbot/ui/features/window/PageHeader";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
-import { createMemo, createSignal, createUniqueId, For, flush, Match, onSettled, Show, Switch } from "solid-js";
 import {
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+  flush,
+  Match,
+  onCleanup,
+  onSettled,
+  Show,
+  Switch,
+} from "solid-js";
+import {
+  createDashboardPageDraft,
   type DashboardModelPicker,
   DashboardPageDocument,
   type DashboardPagePublishing,
@@ -58,6 +71,8 @@ export type { DashboardModelPicker, DashboardPageTabs };
 export type DashboardViewProps = Readonly<{
   cards: readonly DashboardCard[];
   loaded: boolean;
+  canChange?: ((agentId: string) => boolean) | undefined;
+  pagesEnabled?: boolean | undefined;
   pagesLoaded?: boolean | undefined;
   onRetryPages?: (() => void) | undefined;
   agentName: (agentId: string) => string | undefined;
@@ -736,6 +751,7 @@ function CardMeta(props: { agent: string | undefined; updated: string | undefine
 }
 
 function DashboardGridCard(props: {
+  canChange: boolean;
   card: DashboardCard;
   grid: DashboardGrid;
   now: () => number;
@@ -790,34 +806,38 @@ function DashboardGridCard(props: {
             <CardMeta agent={agent()} updated={updated()} request={props.card.request} />
           </div>
           <Show when={props.card.refresh}>{(refresh) => <RefreshMark failed={refresh().failure !== undefined} />}</Show>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            class="dashboard-grip"
-            aria-label={t("dashboard.card.move", { title: props.card.title })}
-            aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
-            onPointerDown={(event) => props.grid.startMove(event, props.card.id)}
-            onKeyDown={(event) => props.grid.moveKey(event, props.card.id)}
-          >
-            <GripVertical aria-hidden="true" />
-          </Button>
-          <CardMenu
-            card={props.card}
-            agent={agent()}
-            onSize={(cols, rows) => props.grid.resize(props.card, cols, rows)}
-            onAskUpdate={askUpdate()}
-            onRemove={() => props.grid.remove(props.card.id)}
-          />
+          <Show when={props.canChange}>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              class="dashboard-grip"
+              aria-label={t("dashboard.card.move", { title: props.card.title })}
+              aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+              onPointerDown={(event) => props.grid.startMove(event, props.card.id)}
+              onKeyDown={(event) => props.grid.moveKey(event, props.card.id)}
+            >
+              <GripVertical aria-hidden="true" />
+            </Button>
+            <CardMenu
+              card={props.card}
+              agent={agent()}
+              onSize={(cols, rows) => props.grid.resize(props.card, cols, rows)}
+              onAskUpdate={askUpdate()}
+              onRemove={() => props.grid.remove(props.card.id)}
+            />
+          </Show>
         </header>
         <CardBody card={props.card} height={height()} onOpenLink={props.onOpenLink} />
-        <Button
-          variant="ghost"
-          class="dashboard-resize"
-          aria-label={t("dashboard.card.resize", { title: props.card.title })}
-          aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
-          onPointerDown={(event) => props.grid.startResize(event, props.card)}
-          onKeyDown={(event) => props.grid.resizeKey(event, props.card)}
-        />
+        <Show when={props.canChange}>
+          <Button
+            variant="ghost"
+            class="dashboard-resize"
+            aria-label={t("dashboard.card.resize", { title: props.card.title })}
+            aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+            onPointerDown={(event) => props.grid.startResize(event, props.card)}
+            onKeyDown={(event) => props.grid.resizeKey(event, props.card)}
+          />
+        </Show>
       </article>
     </div>
   );
@@ -866,7 +886,7 @@ function DashboardSummary(props: {
   return <p class="dashboard-summary">{text()}</p>;
 }
 
-function DashboardEmpty() {
+function DashboardEmpty(props: { pagesEnabled: boolean }) {
   const { t } = useText();
   return (
     <div class="dashboard-empty">
@@ -877,7 +897,9 @@ function DashboardEmpty() {
       <p class="dashboard-empty-text">{t("dashboard.page.empty")}</p>
       <p class="dashboard-empty-label">{t("dashboard.empty.examples")}</p>
       <ul class="dashboard-empty-examples">
-        <For each={EXAMPLE_REQUESTS}>{(key) => <li>{t(key)}</li>}</For>
+        <For each={EXAMPLE_REQUESTS.filter((key) => props.pagesEnabled || key !== "dashboard.empty.example.page")}>
+          {(key) => <li>{t(key)}</li>}
+        </For>
       </ul>
     </div>
   );
@@ -890,7 +912,7 @@ function DashboardCards(props: DashboardViewProps & { grid: DashboardGrid; now: 
   return (
     <div class={["dashboard-scroll", fades.classes()]} ref={fades.bind} onScroll={fades.measure}>
       <Show when={empty()}>
-        <DashboardEmpty />
+        <DashboardEmpty pagesEnabled={props.pagesEnabled !== false} />
       </Show>
       <Show when={props.cards.length > 0}>
         <DashboardSummary cards={props.cards} now={props.now} agentName={props.agentName} />
@@ -905,6 +927,7 @@ function DashboardCards(props: DashboardViewProps & { grid: DashboardGrid; now: 
         <For each={props.grid.cards()} keyed={(card) => card.id}>
           {(card) => (
             <DashboardGridCard
+              canChange={props.canChange?.(card().agentId) !== false}
               card={card()}
               grid={props.grid}
               now={props.now}
@@ -920,8 +943,13 @@ function DashboardCards(props: DashboardViewProps & { grid: DashboardGrid; now: 
 }
 
 function DashboardPageArea(
-  props: DashboardViewProps & { page: DashboardPageView; actionsMount: HTMLElement | undefined },
+  props: DashboardViewProps & {
+    page: DashboardPageView;
+    draftFor: (id: string) => ReturnType<typeof createDashboardPageDraft>;
+    actionsMount: HTMLElement | undefined;
+  },
 ) {
+  const readOnly = () => props.canChange?.(props.page.agentId) === false;
   const openChat = () => {
     const open = props.onOpenAgentChat;
     if (!open) return undefined;
@@ -930,13 +958,13 @@ function DashboardPageArea(
   };
   const makeMain = () => {
     const make = props.onMakeMainPage;
-    if (!make) return undefined;
+    if (!make || readOnly()) return undefined;
     const pageId = props.page.id;
     return () => make(pageId);
   };
   const setIcon = () => {
     const set = props.onSetPageIcon;
-    if (!set) return undefined;
+    if (!set || readOnly()) return undefined;
     const pageId = props.page.id;
     return (icon: DashboardPageIcon | null) => set(pageId, icon);
   };
@@ -949,7 +977,7 @@ function DashboardPageArea(
     const publicUrl = props.page.publicUrl;
     if (props.canPublishPages !== true && publicUrl === undefined) return undefined;
     return {
-      canPublish: props.canPublishPages === true,
+      canPublish: !readOnly() && props.canPublishPages === true,
       busy: props.publishingPageId === pageId,
       publicUrl,
       protected: props.page.protected === true,
@@ -960,22 +988,32 @@ function DashboardPageArea(
     };
   };
   return (
-    <DashboardPageDocument
-      page={props.page}
-      agentName={props.agentName(props.page.agentId)}
-      onSend={(text) => props.onSendPageRequest?.(props.page, text) ?? Promise.resolve()}
-      onRemove={() => props.onRemovePage?.(props.page.id)}
-      main={props.page.id === props.mainPageId}
-      onMakeMain={makeMain()}
-      onSetIcon={setIcon()}
-      onOpenChat={openChat()}
-      onOpenLink={props.onOpenLink}
-      publishing={publishing()}
-      remoteContent={props.remoteContent}
-      htmlSource={props.pageSource}
-      actionsMount={props.actionsMount}
-      modelPicker={props.modelPicker?.(props.page.agentId)}
-    />
+    <Show when={readOnly() ? "read" : "write"} keyed>
+      {(mode) => (
+        <DashboardPageDocument
+          readOnly={mode === "read"}
+          draftState={mode === "read" ? createDashboardPageDraft() : props.draftFor(props.page.id)}
+          page={props.page}
+          agentName={props.agentName(props.page.agentId)}
+          onSend={(text) =>
+            readOnly() ? Promise.reject() : (props.onSendPageRequest?.(props.page, text) ?? Promise.resolve())
+          }
+          onRemove={() => {
+            if (!readOnly()) props.onRemovePage?.(props.page.id);
+          }}
+          main={props.page.id === props.mainPageId}
+          onMakeMain={makeMain()}
+          onSetIcon={setIcon()}
+          onOpenChat={openChat()}
+          onOpenLink={props.onOpenLink}
+          publishing={publishing()}
+          remoteContent={props.remoteContent}
+          htmlSource={props.pageSource}
+          actionsMount={props.actionsMount}
+          modelPicker={props.modelPicker?.(props.page.agentId)}
+        />
+      )}
+    </Show>
   );
 }
 
@@ -985,6 +1023,32 @@ export function DashboardView(props: DashboardViewProps) {
   const now = createClock();
   const pageClass = () => (props.class ? `dashboard-page ${props.class}` : "dashboard-page");
   const pages = () => props.pages ?? [];
+  const drafts = new Map<string, ReturnType<typeof createDashboardPageDraft>>();
+  function draftFor(id: string) {
+    const existing = drafts.get(id);
+    if (existing) return existing;
+    const draft = createDashboardPageDraft();
+    drafts.set(id, draft);
+    return draft;
+  }
+  createEffect(
+    () =>
+      new Set(
+        pages()
+          .filter((page) => props.canChange?.(page.agentId) !== false)
+          .map((page) => page.id),
+      ),
+    (ids) => {
+      for (const [id, draft] of drafts) {
+        if (ids.has(id)) continue;
+        draft.dispose();
+        drafts.delete(id);
+      }
+    },
+  );
+  onCleanup(() => {
+    for (const draft of drafts.values()) draft.dispose();
+  });
   const settled = () => props.loaded && props.pagesLoaded !== false;
   const hasCards = () => !props.loaded || props.cards.length > 0;
   const showCards = () => hasCards() || pages().length === 0;
@@ -1022,6 +1086,9 @@ export function DashboardView(props: DashboardViewProps) {
             </div>
           )}
         </Show>
+        <Show when={props.onRetryPages && props.loaded && props.pagesLoaded === false && props.cards.length > 0}>
+          <DashboardCards {...props} grid={grid} now={now} />
+        </Show>
         <Show when={settled() && !props.onRetryPages}>
           <Show
             when={activePage() === null}
@@ -1029,7 +1096,9 @@ export function DashboardView(props: DashboardViewProps) {
               <Show when={activePage()} keyed>
                 {(id) => (
                   <Show when={shownPage()?.id === id && shownPage()}>
-                    {(page) => <DashboardPageArea {...props} page={page()} actionsMount={actionsMount()} />}
+                    {(page) => (
+                      <DashboardPageArea {...props} draftFor={draftFor} page={page()} actionsMount={actionsMount()} />
+                    )}
                   </Show>
                 )}
               </Show>

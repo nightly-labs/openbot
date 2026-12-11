@@ -65,10 +65,10 @@ export const messages = {
   "dashboard.doc.options": "Параметры: {title}",
   "dashboard.doc.openChat": "Открыть чат с {agent}",
   "dashboard.doc.openChatShort": "Открыть чат",
-  "dashboard.doc.remove": "Удалить панель",
+  "dashboard.doc.remove": "Удалить страницу",
   "dashboard.doc.removeConfirm.title": "Удалить «{title}»?",
   "dashboard.doc.removeConfirm.text":
-    "Панель будет удалена для всех участников этого сервера. Это действие нельзя отменить.",
+    "Страница будет удалена для всех участников этого сервера. Это действие нельзя отменить.",
   "dashboard.doc.publish": "Опубликовать в интернете",
   "dashboard.doc.unpublish": "Снять с публикации",
   "dashboard.doc.copyPublicLink": "Копировать публичную ссылку",

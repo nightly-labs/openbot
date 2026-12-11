@@ -33,6 +33,7 @@ export interface AgentDashboardPages extends Pick<DashboardPagesStore, "getSnaps
     pageId: string,
     password?: string | null,
     expectedUpdatedAt?: string,
+    expectedPublishedAt?: string | null,
   ): Effect.Effect<void, DashboardPagePublishError>;
   unpublish(pageId: string): Effect.Effect<void, DashboardPagePublishError>;
 }
@@ -79,27 +80,12 @@ export const dashboardPageToolSchema = z.strictObject({
 });
 
 export const DASHBOARD_PAGE_TOOL_DESCRIPTION = [
-  "Keep pages on the user's Dashboard. Each page is one Markdown document or one HTML page that you own.",
-  "list gives the pageId, title, kind, sources, maker and public link of each page. read with pageId gives its markdown or html.",
-  "write with no pageId makes a new page and needs title and markdown or html. write with pageId changes the title, content, sources, routineId or icon that you give; the other fields stay. Give markdown or html, not both; the content that you give replaces the page content and its kind.",
-  "Use markdown for reports. Use html only for a page that needs its own layout or scripts, such as an interactive chart or a small tool: one self-contained document with inline CSS and scripts; a CDN library is permitted. It runs in a sandbox with no access to OpenBot.",
-  "OpenBot sets the theme variables on :root, dark or light: take each color from var(--foreground), var(--muted-foreground), var(--border), var(--card), var(--accent) or var(--chart-1) to var(--chart-6), give SVG text a fill, and leave html and body with no background. Check an html page with html_preview before you write it.",
-  "show with pageId puts a card for the page in the chat; its Open button opens the page in the Dashboard. Use it when you refer to a page that you did not write in this turn.",
-  "To name a page in an OpenBot chat reply, write its chatLink, [Title](dashboard:pageId). It shows as a chip that opens the page in the Dashboard. A page has no web address until it is published: do not give a URL for a page, and give its publicUrl only when the user asks for the public link.",
-  "publish with pageId puts the page on a public link that anyone with the link can open, and gives the link. A published page does not change when you write it again: the public link keeps the old version until you publish again. Publish only on a direct request from a server owner or admin in OpenBot. Never publish from a routine or a delegated task. Ask before you include private data.",
-  "With publish, password protects the public page: a password of 8 to 128 characters sets it, null removes it, and no password keeps the current protection. unpublish with pageId removes the public link.",
-  "remove deletes pageId. You can change, publish, unpublish or remove only the pages that you made.",
-  "In markdown, start with a summary of 1 or 2 sentences. Then use ## sections, tables, lists, links, and these blocks.",
-  "A ```stats block shows number tiles, one tile on each line: value | label | note | tone. note and tone are optional; tone is good or bad; up to 8 tiles.",
-  "A ```chart block shows a chart, with the same lines as in the chat.",
-  "Each ## section shows as a card with the heading as its title. Two short sections stand side by side; a section with a table, stats or 2 charts uses the full width. Use ### for a heading inside a card.",
-  'An action link [Label](action:id) shows as an outline button. With the title "primary" it shows as a filled button, for example [Skip](action:skip-inv-2081) [Approve](action:approve-inv-2081 "primary"). Give the main choice the title "primary" and put it last. Action ids have no spaces; use dashes. Put the action links at the end of a list item or a paragraph to show the buttons at the right of that item, for example in a list of items that need the user\'s OK.',
-  "A click on a button does not send a message. It marks the choice on the page, and the choices go to you with the next message that the user sends from the page.",
-  "When the user sends choices, comments on parts of the page or a question about it, you get a message that names the pageId. Read the page, do the work, then write the page again.",
-  "sources is up to 8 short names of the data that the page uses, such as Gmail or Stripe.",
-  `icon is the page icon in the Dashboard tabs, one of ${DASHBOARD_PAGE_ICONS.join(", ")}; null gives the default icon. Always give icon when you make a page: select the icon that fits the topic of the page best. Change the icon of a page later only when the user asks.`,
-  "To refresh a page on a schedule, make a routine that writes the page, and give its routineId; routineId null removes the link.",
-  "Make a page only when the user asks.",
+  "Dashboard reports. list, then read or show (chat card) by pageId. Link with chatLink [Title](dashboard:pageId). Give publicUrl only on request.",
+  "On request, write a new page with title, topic icon and markdown or html. With pageId, write replaces supplied fields only, including the whole content if given. Only change or remove your own pages. Name up to 8 sources. Link a refresh routine via routineId (null clears).",
+  "Markdown: summary, ## cards, tables, lists, chat chart blocks. In a fenced stats block give up to 8 lines: value | label | optional note | optional good or bad.",
+  'End items with [Skip](action:skip-42) [Approve](action:approve-42 "primary"). Choices and comments arrive on Send. Read, act and update the page.',
+  "For custom layouts use self-contained sandboxed HTML. Follow html_preview theme rules and preview first.",
+  "Only publish your page on a direct OpenBot owner or admin request, never from routines or delegated tasks. Ask before sharing private data. Anyone with the link can open the snapshot unless protected. Republish to update. password: 8-128 characters to set, omit to preserve, null to remove. unpublish revokes the link.",
 ].join(" ");
 
 type DashboardPageToolArguments = z.infer<typeof dashboardPageToolSchema>;
@@ -266,19 +252,21 @@ function publishPage(
   if (!mayPublish()) return Effect.succeed(openBotToolFailure(PUBLISH_NOT_PERMITTED));
   if (!pages.canPublish()) return Effect.succeed(openBotToolFailure(PUBLISH_UNAVAILABLE));
   const pageId = own.page.id;
-  return pages.publish(pageId, args.password, own.page.updatedAt).pipe(
-    Effect.map(() => {
-      const published = findPage(pages.getSnapshot(), pageId)?.published;
-      if (!published) return openBotToolFailure(PUBLISH_FAILED);
-      return openBotToolResult({
-        pageId,
-        published: true,
-        publicUrl: published.publicUrl,
-        passwordProtected: published.access !== undefined,
-      });
-    }),
-    Effect.catch(publishFailure),
-  );
+  return pages
+    .publish(pageId, args.password, own.page.updatedAt, activeDashboardPublication(own.page)?.publishedAt ?? null)
+    .pipe(
+      Effect.map(() => {
+        const published = findPage(pages.getSnapshot(), pageId)?.published;
+        if (!published) return openBotToolFailure(PUBLISH_FAILED);
+        return openBotToolResult({
+          pageId,
+          published: true,
+          publicUrl: published.publicUrl,
+          passwordProtected: published.access !== undefined,
+        });
+      }),
+      Effect.catch(publishFailure),
+    );
 }
 
 function unpublishPage(

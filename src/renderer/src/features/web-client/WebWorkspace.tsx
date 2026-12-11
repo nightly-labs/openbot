@@ -1634,6 +1634,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     onDashboardChanged: (_serverId, listener) =>
       workspace.onHostEvent((event) => {
         if (event.type === "dashboard-changed") listener(event.cards);
+        if (event.type === "agent-access-changed") listener(null);
       }),
     onDashboardPagesChanged(serverId, listener) {
       const refresh = () => {
@@ -3828,6 +3829,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                               <DashboardScreen
                                 serverId={serverId}
                                 port={dashboardCalls}
+                                server={server()}
+                                levels={hostAgentLevels}
                                 agentName={dashboardAgentName}
                                 onAskUpdate={(card) => askDashboardUpdate(serverId, card)}
                                 onOpenLink={(url) => void openWebLink(url)}
