@@ -305,6 +305,29 @@ To add the webhook, create it in Resend with the three events, then set the secr
 `bunx wrangler secret put RESEND_WEBHOOK_SECRET` and encrypt it into `.env.production`. The CI
 deploy keeps the current value when the GitHub secret is not set.
 
+Amazon SES sends its events through the SNS topic in the `SES_EVENTS_TOPIC_ARN` var to
+`/v1/email/ses/webhook`. The route uses the same suppression list and event count as Resend:
+
+- It accepts only messages from that topic, with SNS signature version 2. It loads the signing
+  certificate only from `https://sns.<topic region>.amazonaws.com/<name>.pem`, keeps the key in
+  memory, and refuses a message older than 1 hour. It stores each SNS message ID once
+  (`sns_<MessageId>`).
+- A signed subscription confirmation opens the `SubscribeURL` only when it goes to the same SNS
+  host and topic.
+- `Send` counts as a send, a `Permanent` bounce suppresses the address for 30 days, and a
+  `Complaint` suppresses it with no end. A transient bounce is not counted, because SES does not
+  count it in its bounce rate. The route reads configuration set events (`eventType`) and identity
+  notifications (`notificationType`).
+- Without the var, the route refuses all messages with `503 webhook_unavailable`.
+
+To connect SES in the region of the identity:
+
+1. Make the SNS topic `openbot-ses-events` and set its `SignatureVersion` attribute to `2`.
+2. Subscribe `https://openbot.run/v1/email/ses/webhook` to it over HTTPS with raw message delivery
+   off. The deployed route confirms the subscription.
+3. Make a configuration set with an SNS event destination for `SEND`, `BOUNCE` and `COMPLAINT` to
+   that topic, and make it the default configuration set of the `openbot.run` identity.
+
 Production does not open the SMTP socket itself. From some Cloudflare locations, such as FSD, a
 socket to the mail host fails at once (#4578). The production Worker sends each email through the
 `openbot-email-relay` Worker (`wrangler.email-relay.jsonc`) over the `EMAIL_RELAY` service binding.

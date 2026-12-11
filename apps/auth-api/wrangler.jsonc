@@ -57,6 +57,7 @@
     "EMAIL_FROM": "no_reply@openbot.run",
     "EMAIL_REPLY_TO": "hello@openbot.run",
     "EMAIL_LICENSE_REPLY_TO": "licenses@openbot.run",
+    "SES_EVENTS_TOPIC_ARN": "arn:aws:sns:us-east-1:578432323258:openbot-ses-events",
     "REMOTE_TICKET_KEY_ID": "openbot-remote-1",
     "REMOTE_SIGNAL_URL": "wss://signal.openbot.run/v1/signal",
     "CONTABO_POOL_AUTH_API_URL": "https://api.openbot.run",

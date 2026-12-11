@@ -1,11 +1,11 @@
 import { Effect, Option, Schema } from "effect";
 import { constantTimeEqual } from "./crypto";
-import { type MailAddressHash, type MailSuppressionReason, SUPPRESS_SQL } from "./mail-guard";
+import { eventTime, type MailDeliveryKind, recordMailDelivery } from "./mail-delivery-record";
+import type { MailAddressHash, MailSuppressionReason } from "./mail-guard";
 
 const SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
 const SECRET_PREFIX = "whsec_";
 const MAX_EVENT_ID_LENGTH = 128;
-const MAX_RECIPIENTS = 50;
 
 export class ResendWebhookError extends Schema.TaggedError<ResendWebhookError>()("ResendWebhookError", {
   status: Schema.Number,
@@ -25,9 +25,6 @@ const ResendEvent = Schema.Struct({
   }),
 });
 const decodeResendEvent = Schema.decodeUnknownOption(Schema.fromJsonString(ResendEvent));
-
-export const RECORD_DELIVERY_EVENT_SQL = `INSERT INTO mail_delivery_events(event_id, kind, occurred_at) VALUES (?1, ?2, ?3)
-  ON CONFLICT(event_id) DO NOTHING`;
 
 export interface ResendWebhookHeaders {
   readonly id: string | null;
@@ -58,20 +55,14 @@ export const handleResendWebhook = Effect.fn("ResendWebhook.handle")(function* (
   const kind = deliveryKind(event.value.type);
   if (kind === null) return "ignored" satisfies ResendWebhookOutcome;
   const reason = suppressionReason(event.value.type, event.value.data.bounce?.type);
-  const recipients = reason === null ? [] : recipientsOf(event.value.data.to);
-  const hashes = yield* Effect.forEach(recipients, (email) => dependencies.addressHash(email)).pipe(
-    Effect.mapError(() => storeFailure()),
-  );
-  const occurredAt = eventTime(event.value.created_at, now);
-  const { database } = dependencies;
-  yield* Effect.tryPromise({
-    try: () =>
-      database.batch([
-        ...hashes.map((hash) => database.prepare(SUPPRESS_SQL).bind(hash, reason, now, eventId)),
-        database.prepare(RECORD_DELIVERY_EVENT_SQL).bind(eventId, kind, occurredAt),
-      ]),
-    catch: storeFailure,
-  });
+  yield* recordMailDelivery(dependencies.database, dependencies.addressHash, {
+    eventId,
+    kind,
+    reason,
+    recipients: recipientsOf(event.value.data.to),
+    occurredAt: eventTime(event.value.created_at, now),
+    now,
+  }).pipe(Effect.mapError(storeFailure));
   return "recorded" satisfies ResendWebhookOutcome;
 });
 
@@ -125,7 +116,7 @@ function base64Bytes(value: string): Uint8Array<ArrayBuffer> | null {
   }
 }
 
-function deliveryKind(type: string): "sent" | "bounced" | "complained" | null {
+function deliveryKind(type: string): MailDeliveryKind | null {
   if (type === "email.sent") return "sent";
   if (type === "email.bounced") return "bounced";
   if (type === "email.complained") return "complained";
@@ -138,17 +129,6 @@ function suppressionReason(type: string, bounceType: string | undefined): MailSu
   return null;
 }
 
-function recipientsOf(to: string | readonly string[] | undefined): string[] {
-  const list = typeof to === "string" ? [to] : (to ?? []);
-  return [...new Set(list.map(bareAddress).filter((address) => address.includes("@")))].slice(0, MAX_RECIPIENTS);
-}
-
-function bareAddress(value: string): string {
-  const bracketed = /<([^<>]+)>\s*$/u.exec(value);
-  return (bracketed?.[1] ?? value).trim().toLowerCase();
-}
-
-function eventTime(createdAt: string | undefined, now: number): number {
-  const parsed = createdAt ? Date.parse(createdAt) : Number.NaN;
-  return Number.isFinite(parsed) && parsed <= now ? parsed : now;
+function recipientsOf(to: string | readonly string[] | undefined): readonly string[] {
+  return typeof to === "string" ? [to] : (to ?? []);
 }

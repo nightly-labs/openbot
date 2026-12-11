@@ -207,6 +207,7 @@ import { Route as V1AuthCompanyStartRouteImport } from './routes/v1/auth/company
 import { Route as V1AuthEmailStartRouteImport } from './routes/v1/auth/email/start'
 import { Route as V1AuthEmailVerifyRouteImport } from './routes/v1/auth/email/verify'
 import { Route as V1EmailResendWebhookRouteImport } from './routes/v1/email/resend/webhook'
+import { Route as V1EmailSesWebhookRouteImport } from './routes/v1/email/ses/webhook'
 import { Route as V1ExtensionSignInRequestsIndexRouteImport } from './routes/v1/extension-sign-in/requests/index'
 import { Route as V1MarketplaceAgentsIndexRouteImport } from './routes/v1/marketplace/agents/index'
 import { Route as V1MarketplaceAgentsAgentIdRouteImport } from './routes/v1/marketplace/agents/$agentId'
@@ -1326,6 +1327,11 @@ const V1EmailResendWebhookRoute = V1EmailResendWebhookRouteImport.update({
   path: '/v1/email/resend/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const V1EmailSesWebhookRoute = V1EmailSesWebhookRouteImport.update({
+  id: '/v1/email/ses/webhook',
+  path: '/v1/email/ses/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const V1ExtensionSignInRequestsIndexRoute =
   V1ExtensionSignInRequestsIndexRouteImport.update({
     id: '/v1/extension-sign-in/requests/',
@@ -2219,6 +2225,7 @@ export interface FileRoutesByFullPath {
   '/v1/auth/email/start': typeof V1AuthEmailStartRoute
   '/v1/auth/email/verify': typeof V1AuthEmailVerifyRoute
   '/v1/email/resend/webhook': typeof V1EmailResendWebhookRoute
+  '/v1/email/ses/webhook': typeof V1EmailSesWebhookRoute
   '/v1/marketplace/agents/$agentId': typeof V1MarketplaceAgentsAgentIdRouteWithChildren
   '/v1/marketplace/agents/mine': typeof V1MarketplaceAgentsMineRoute
   '/v1/me/billing/details': typeof V1MeBillingDetailsRoute
@@ -2538,6 +2545,7 @@ export interface FileRoutesByTo {
   '/v1/auth/email/start': typeof V1AuthEmailStartRoute
   '/v1/auth/email/verify': typeof V1AuthEmailVerifyRoute
   '/v1/email/resend/webhook': typeof V1EmailResendWebhookRoute
+  '/v1/email/ses/webhook': typeof V1EmailSesWebhookRoute
   '/v1/marketplace/agents/$agentId': typeof V1MarketplaceAgentsAgentIdRouteWithChildren
   '/v1/marketplace/agents/mine': typeof V1MarketplaceAgentsMineRoute
   '/v1/me/billing/details': typeof V1MeBillingDetailsRoute
@@ -2862,6 +2870,7 @@ export interface FileRoutesById {
   '/v1/auth/email/start': typeof V1AuthEmailStartRoute
   '/v1/auth/email/verify': typeof V1AuthEmailVerifyRoute
   '/v1/email/resend/webhook': typeof V1EmailResendWebhookRoute
+  '/v1/email/ses/webhook': typeof V1EmailSesWebhookRoute
   '/v1/marketplace/agents/$agentId': typeof V1MarketplaceAgentsAgentIdRouteWithChildren
   '/v1/marketplace/agents/mine': typeof V1MarketplaceAgentsMineRoute
   '/v1/me/billing/details': typeof V1MeBillingDetailsRoute
@@ -3183,6 +3192,7 @@ export interface FileRouteTypes {
     | '/v1/auth/email/start'
     | '/v1/auth/email/verify'
     | '/v1/email/resend/webhook'
+    | '/v1/email/ses/webhook'
     | '/v1/marketplace/agents/$agentId'
     | '/v1/marketplace/agents/mine'
     | '/v1/me/billing/details'
@@ -3502,6 +3512,7 @@ export interface FileRouteTypes {
     | '/v1/auth/email/start'
     | '/v1/auth/email/verify'
     | '/v1/email/resend/webhook'
+    | '/v1/email/ses/webhook'
     | '/v1/marketplace/agents/$agentId'
     | '/v1/marketplace/agents/mine'
     | '/v1/me/billing/details'
@@ -3825,6 +3836,7 @@ export interface FileRouteTypes {
     | '/v1/auth/email/start'
     | '/v1/auth/email/verify'
     | '/v1/email/resend/webhook'
+    | '/v1/email/ses/webhook'
     | '/v1/marketplace/agents/$agentId'
     | '/v1/marketplace/agents/mine'
     | '/v1/me/billing/details'
@@ -4073,6 +4085,7 @@ export interface RootRouteChildren {
   V1AuthEmailStartRoute: typeof V1AuthEmailStartRoute
   V1AuthEmailVerifyRoute: typeof V1AuthEmailVerifyRoute
   V1EmailResendWebhookRoute: typeof V1EmailResendWebhookRoute
+  V1EmailSesWebhookRoute: typeof V1EmailSesWebhookRoute
   V1MarketplaceAgentsAgentIdRoute: typeof V1MarketplaceAgentsAgentIdRouteWithChildren
   V1MarketplaceAgentsMineRoute: typeof V1MarketplaceAgentsMineRoute
   V1MobileAuthCompanyExchangeRoute: typeof V1MobileAuthCompanyExchangeRoute
@@ -5557,6 +5570,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof V1EmailResendWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/v1/email/ses/webhook': {
+      id: '/v1/email/ses/webhook'
+      path: '/v1/email/ses/webhook'
+      fullPath: '/v1/email/ses/webhook'
+      preLoaderRoute: typeof V1EmailSesWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/v1/extension-sign-in/requests/': {
       id: '/v1/extension-sign-in/requests/'
       path: '/v1/extension-sign-in/requests'
@@ -6895,6 +6915,7 @@ const rootRouteChildren: RootRouteChildren = {
   V1AuthEmailStartRoute: V1AuthEmailStartRoute,
   V1AuthEmailVerifyRoute: V1AuthEmailVerifyRoute,
   V1EmailResendWebhookRoute: V1EmailResendWebhookRoute,
+  V1EmailSesWebhookRoute: V1EmailSesWebhookRoute,
   V1MarketplaceAgentsAgentIdRoute: V1MarketplaceAgentsAgentIdRouteWithChildren,
   V1MarketplaceAgentsMineRoute: V1MarketplaceAgentsMineRoute,
   V1MobileAuthCompanyExchangeRoute: V1MobileAuthCompanyExchangeRoute,
