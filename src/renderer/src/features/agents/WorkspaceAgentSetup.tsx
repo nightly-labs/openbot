@@ -1,8 +1,13 @@
 import { TEAM_AGENT_CREATE_MODEL_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import { resolveCreationModel } from "@openbot/ui/features/agents/agent-creation-model";
-import { FIRST_AGENT_SUGGESTIONS, FirstAgentSetup } from "@openbot/ui/features/agents/FirstAgentSetup";
+import {
+  FIRST_AGENT_SUGGESTIONS,
+  type FirstAgentHost,
+  FirstAgentSetup,
+} from "@openbot/ui/features/agents/FirstAgentSetup";
 import { createEffect, createMemo } from "solid-js";
+import { usePlatform } from "../../platform";
 import { useProviders } from "../../providers";
 import { useAuth } from "../account/account-context";
 import { useCustomAgents } from "../custom-agents/custom-agents-context";
@@ -33,7 +38,15 @@ export function WorkspaceAgentSetup() {
   const { createAgent } = useAgentActions();
   const { setupState } = useSetup();
   const { customAgents } = useCustomAgents();
-  const { activeServer, activeServerSupportsCapability } = useServers();
+  const { servers, activeServer, activeServerSupportsCapability } = useServers();
+  const platform = usePlatform();
+  const host = createMemo((): FirstAgentHost | undefined => {
+    const server = activeServer();
+    const appInfo = platform.appInfo();
+    if (servers().length < 2 || !appInfo) return undefined;
+    if (server?.kind === "remote" && server.thisComputer !== true) return { kind: "server", name: server.name };
+    return appInfo.platform === "darwin" ? { kind: "thisMac" } : { kind: "thisComputer" };
+  });
   const {
     providerRuntimeStatuses,
     providerRuntimeDownloadsAvailable,
@@ -88,6 +101,7 @@ export function WorkspaceAgentSetup() {
   return (
     <FirstAgentSetup
       value={agentSetupDraft()}
+      host={host()}
       suggestions={FIRST_AGENT_SUGGESTIONS}
       mode={agentList().length === 0 ? "first" : "additional"}
       submitting={creatingAgent()}

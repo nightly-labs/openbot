@@ -7,6 +7,7 @@ import {
   createFirstAgentDraft,
   FIRST_AGENT_SUGGESTIONS,
   type FirstAgentDraft,
+  type FirstAgentHost,
   FirstAgentSetup,
 } from "@openbot/ui/features/agents/FirstAgentSetup";
 import { useText } from "@openbot/ui/text";
@@ -17,6 +18,7 @@ export function WebAgentSettings(props: {
   runtime: WebWorkspaceRuntime;
   capabilities: string[];
   first: boolean;
+  host?: FirstAgentHost | undefined;
   preference?: CreationPreference | null | undefined;
   customProviders?: readonly CustomProviderSummary[] | undefined;
   onManageProviders?: ((trigger: HTMLElement) => void) | undefined;
@@ -167,6 +169,7 @@ export function WebAgentSettings(props: {
   return (
     <FirstAgentSetup
       value={state.draft}
+      host={props.host}
       suggestions={FIRST_AGENT_SUGGESTIONS}
       mode={props.first ? "first" : "additional"}
       submitting={state.busy}
