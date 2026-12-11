@@ -795,7 +795,7 @@ jobs:
         run: bun run test:agent-waits-side-thread
 
       - name: Run the plan continuation E2E test
-        if: matrix.shard == 1 || matrix.shard == 0
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:plan-continuation
 
       - name: Run the browser takeover deadline E2E test
