@@ -197,10 +197,12 @@ function openbotGuidance(namespace: string, tool: string): string {
     case "start_task":
     case "message_task":
     case "close_task":
+    case "report_to_agent":
       return [
         "When a request has two or more independent parts that each take more than a few steps, such as research, a review or a build, start one openbot.start_task for each part in the same turn, so they run at the same time. Also use a task for long work when the user wants the chat free. Do quick parts yourself. Do not start a task for work that this turn needs next, or for work on the same files as another running task: tasks share your workspace. A task has its own browser tabs and no Computer Use, so keep desktop work in your own chat.",
         "Ask in the brief for a compact result. Tell the user in one sentence what runs, then end your turn. Do not wait for, poll or read a running task: its final answer comes back to this chat as a task report.",
-        "On a task report, give the user the result. While other tasks for the same request still run, give a partial result only when it is useful alone, and combine all results when the last one arrives. Use openbot.message_task to continue or correct a task, history_read with its taskId when a report is cut, and openbot.close_task to stop a task that is no longer needed. Leave finished tasks open.",
+        "In a task that your agent started, call openbot.report_to_agent when your agent needs something before your turn ends: kind result for a part of the result that it can use now, blocker when you cannot continue without help, question when you need an answer. Then keep working; an answer comes after your current turn.",
+        "On a task report or a task update, give the user the result. While other tasks for the same request still run, give a partial result only when it is useful alone, and combine all results when the last one arrives. Use openbot.message_task to continue or correct a task, history_read with its taskId when a report is cut, and openbot.close_task to stop a task that is no longer needed. Leave finished tasks open.",
       ].join("\n");
     case "request_api_key":
     case "list_api_keys":

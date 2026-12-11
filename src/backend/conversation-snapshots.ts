@@ -12,7 +12,12 @@ import {
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
-import { displayMessageReferences, type TeammatePrompt, teammatePrompts } from "./agent/delivery-content";
+import {
+  displayMessageReferences,
+  type TeammatePrompt,
+  teammatePrompts,
+  withoutTaskUpdateMark,
+} from "./agent/delivery-content";
 import {
   imageGenerationAspectRatio,
   imageGenerationFailure,
@@ -183,7 +188,7 @@ export function promptMessage(
     replyToMessageId: delivery?.replyToMessageId,
     attachments: delivery?.attachments,
     delivery: delivery ? { id: delivery.id, status: delivery.status, position: delivery.position } : undefined,
-    text: delivery?.text ?? row.text,
+    text: context?.senderTaskId ? withoutTaskUpdateMark(delivery?.text ?? row.text) : (delivery?.text ?? row.text),
     createdAt: delivery?.createdAt ?? row.createdAt,
     status: "completed",
     ...(delivery?.sender.kind === "agent"
