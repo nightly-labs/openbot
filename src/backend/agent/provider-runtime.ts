@@ -2742,8 +2742,7 @@ export class ProviderRuntime implements ProviderPort {
     );
     const wasAvailable = this.#status.providers?.find((row) => row.id === provider)?.state === "available";
     let installed = false;
-    let newCli: AgentCliInfo | null = null;
-    let restartPrevious = false;
+    const attempt: { cli: AgentCliInfo | null; notStarted: boolean } = { cli: null, notStarted: false };
     const replaced = yield* Effect.acquireUseRelease(
       providerStep(() => {
         if ((provider === "codex" && this.#codexLogin.pending) || this.#cliLogin.has(provider))
@@ -2768,7 +2767,7 @@ export class ProviderRuntime implements ProviderPort {
             return yield* new ProviderOperationFailed({
               cause: new Error(sourceText("error.provider.cliSelectFailed")),
             });
-          newCli = cli;
+          attempt.cli = cli;
           this.#notStartedExecutables.delete(cli.executable);
           yield* this.#reloadProviderCli(provider, cli, firstInstall);
           this.cancelProviderRestart(provider);
@@ -2789,20 +2788,17 @@ export class ProviderRuntime implements ProviderPort {
               else this.#bundledExecutables[provider] = previousExecutable;
             }
             const cause = error.cause;
-            const notStarted = newCli !== null && this.#notStartedExecutables.delete(newCli.executable);
-            restartPrevious = notStarted && restartsPrevious && !firstInstall && previousExecutable !== undefined;
-            const message = sourceText("error.provider.cliUpdateFailed", {
-              provider: providerLabel(provider),
-              reason:
-                notStarted && newCli
-                  ? sourceText("error.provider.cliVersionNotStarted", { version: newCli.version })
-                  : cause instanceof Error && matchingSourceKeys(cause.message).length > 0
+            attempt.notStarted = attempt.cli !== null && this.#notStartedExecutables.delete(attempt.cli.executable);
+            const failure = new Error(
+              sourceText("error.provider.cliUpdateFailed", {
+                provider: providerLabel(provider),
+                reason:
+                  cause instanceof Error && matchingSourceKeys(cause.message).length > 0
                     ? redactText(cause.message)
                     : sourceText("error.provider.tryAgain"),
-            });
-            const failure = notStarted
-              ? new ProviderCliVersionNotStartedError(message, { cause })
-              : new Error(message, { cause });
+              }),
+              { cause },
+            );
             this.#setProviderConnectionFailure(
               provider,
               failure,
@@ -2820,8 +2816,12 @@ export class ProviderRuntime implements ProviderPort {
           this.#hooks.onProviderResumed(provider);
         }),
     ).pipe(
-      Effect.tapError((failure) =>
-        restartPrevious ? this.#restartPreviousCli(provider, failure.cause, previousVersion) : Effect.void,
+      Effect.catch((failure) =>
+        attempt.notStarted && attempt.cli
+          ? this.#keepPreviousCli(provider, failure, attempt.cli.version, previousVersion, {
+              restart: restartsPrevious && !firstInstall && previousExecutable !== undefined,
+            })
+          : Effect.fail(failure),
       ),
     );
     if (!replaced) return null;
@@ -2834,18 +2834,29 @@ export class ProviderRuntime implements ProviderPort {
     return this.status();
   }, Effect.uninterruptible);
 
-  readonly #restartPreviousCli = Effect.fn("ProviderRuntime.restartPreviousCli")(function* (
+  readonly #keepPreviousCli = Effect.fn("ProviderRuntime.keepPreviousCli")(function* (
     this: ProviderRuntime,
     provider: AgentProvider,
-    failure: unknown,
+    failure: ProviderOperationFailed,
+    version: string,
     previousVersion: string | null,
+    { restart }: { restart: boolean },
   ) {
-    for (const driver of BUILT_IN_PROVIDER_DRIVERS) {
+    for (const driver of restart ? BUILT_IN_PROVIDER_DRIVERS : []) {
       const cliProvider = driver.cliProvider ?? driver.id;
       if (cliProvider !== provider || this.#off.has(driver.id) || this.#clients.has(driver.id)) continue;
       yield* this.#reprobeProvider(driver.id).pipe(Effect.ignore);
     }
-    if (this.#clients.has(provider)) this.#setProviderConnectionFailure(provider, failure, previousVersion, true);
+    if (!this.#clients.has(provider)) return yield* failure;
+    const kept = new ProviderCliVersionNotStartedError(
+      sourceText("error.provider.cliUpdateFailed", {
+        provider: providerLabel(provider),
+        reason: sourceText("error.provider.cliVersionNotStarted", { version }),
+      }),
+      { cause: failure.cause },
+    );
+    this.#setProviderConnectionFailure(provider, kept, previousVersion, true);
+    return yield* new ProviderOperationFailed({ cause: kept });
   });
 
   clientForAgent(agent: AgentSummary): AgentClient | null {
