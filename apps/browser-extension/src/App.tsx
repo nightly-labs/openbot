@@ -226,8 +226,8 @@ interface ServerState {
 }
 
 async function reportPanelWindow(port: chrome.runtime.Port): Promise<void> {
-  if (await chrome.tabs.getCurrent()) return;
-  const { id } = await chrome.windows.getCurrent();
+  const { id, type } = await chrome.windows.getCurrent();
+  if (type !== "popup" && (await chrome.tabs.getCurrent())) return;
   if (id !== undefined) port.postMessage(`${PANEL_WINDOW_MESSAGE}${id}`);
 }
 
