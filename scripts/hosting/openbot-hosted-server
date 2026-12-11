@@ -1,5 +1,9 @@
 #!/bin/bash
 set -euo pipefail
+if [ "${OPENBOT_SERVICE_UMASK:-}" = 1 ] && [ -z "${OPENBOT_APP_UMASK:-}" ]; then
+  OPENBOT_APP_UMASK=$(umask)
+  export OPENBOT_APP_UMASK
+fi
 umask 077
 
 service_openbot() {
@@ -207,7 +211,7 @@ export GNOME_KEYRING_CONTROL
 
 "$0" --watchdog "$XDG_RUNTIME_DIR/openbot.pid" "${XDG_CONFIG_HOME:-$HOME/.config}/OpenBot" 30 20 &
 
-openbot=(bash -c 'echo "$$" >"$XDG_RUNTIME_DIR/openbot.pid" && exec "$@"' openbot-hosted-server
+openbot=(bash -c 'echo "$$" >"$XDG_RUNTIME_DIR/openbot.pid" && umask "${OPENBOT_APP_UMASK:-077}" && unset OPENBOT_APP_UMASK && exec "$@"' openbot-hosted-server
   /opt/OpenBot/app/openbot --password-store=gnome-libsecret)
 if [ "$mode" = hosted ] && [ -e /etc/systemd/system/display-manager.service ]; then
   search=0
