@@ -100,6 +100,8 @@ export const messages = {
     "このエージェントのタスクが実行中です。プロバイダーを変更する前に、タスクの完了を待つか、タスクを停止してください。",
   "error.agent.waitBeforeClearContext":
     "新しいチャットを始める前に、実行中のターンとキューが終わるまでお待ちください。",
+  "error.agent.stopBeforeClearContext":
+    "エージェントが作業中か、キューにメッセージが待機しています。エージェントを停止して待機中のメッセージを削除するか、終わるまで待ってください。その後、新しいチャットを始めてください。",
   "error.agent.waitBeforeCompactContext":
     "コンテキストを圧縮する前に、実行中のターンとキューが終わるのを待ってください。",
   "error.agent.waitBeforeDeleteHistory": "履歴を削除する前に、実行中のターンとキューが終わるまでお待ちください。",

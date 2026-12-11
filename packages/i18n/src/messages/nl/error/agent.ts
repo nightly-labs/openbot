@@ -101,6 +101,8 @@ export const messages = {
     "Er draaien taken van deze agent. Wacht tot ze klaar zijn, of stop ze, voordat je de aanbieder wijzigt.",
   "error.agent.waitBeforeClearContext":
     "Wacht tot de actieve beurt en de wachtrij klaar zijn voordat je een nieuwe chat start.",
+  "error.agent.stopBeforeClearContext":
+    "De agent is bezig, of er wachten berichten in de wachtrij. Stop de agent en verwijder de wachtende berichten, of wacht tot hij klaar is. Start daarna een nieuwe chat.",
   "error.agent.waitBeforeCompactContext":
     "Wacht tot de actieve beurt en de wachtrij klaar zijn voordat je de context comprimeert.",
   "error.agent.waitBeforeDeleteHistory":

@@ -95,6 +95,8 @@ export const messages = {
     "Zadania tego agenta są uruchomione. Przed zmianą dostawcy poczekaj, aż się zakończą, albo je zatrzymaj.",
   "error.agent.waitBeforeClearContext":
     "Poczekaj, aż bieżąca tura i kolejka się zakończą, zanim rozpoczniesz nowy czat.",
+  "error.agent.stopBeforeClearContext":
+    "Agent pracuje albo w jego kolejce czekają wiadomości. Zatrzymaj agenta i usuń oczekujące wiadomości albo poczekaj, aż skończy. Potem rozpocznij nowy czat.",
   "error.agent.waitBeforeCompactContext": "Zanim skompaktujesz kontekst, poczekaj na koniec aktywnej tury i kolejki.",
   "error.agent.waitBeforeDeleteHistory": "Poczekaj, aż bieżąca tura i kolejka się zakończą, zanim usuniesz historię.",
   "error.agent.compactContextUnavailable": "Ten agent nie może teraz skompaktować kontekstu.",
