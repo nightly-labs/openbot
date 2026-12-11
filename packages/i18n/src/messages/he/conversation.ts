@@ -51,6 +51,7 @@ export const messages = {
   "conversation.header.modelsUnavailable": "מודלים זמינים לאחר שה-CLI של סוכן מתחבר.",
   "conversation.header.modelNextTurn": "אחרי התור הזה",
   "conversation.header.modelNextTurnDetail": "{running} מסיים את התור הזה. {next} מתחיל מהתור הבא.",
+  "conversation.header.modelSwitching": "מחליף…",
   "conversation.sidePanel.label": "פאנל צד",
   "conversation.sidePanel.open": "פתיחת פאנל הצד",
   "conversation.sidePanel.close": "סגירת פאנל הצד",

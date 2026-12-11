@@ -1651,7 +1651,7 @@ export function createConversationViewScope(props: ConversationProps) {
     viewIsMounted,
     saveAgentPatch,
   });
-  const { updateRuntimeSettings, selectAndConfirmModel, selectAndConfirmReasoning } = settings;
+  const { pendingAccountPick, updateRuntimeSettings, selectAndConfirmModel, selectAndConfirmReasoning } = settings;
   let scrollElement: HTMLDivElement | undefined;
   let virtualRoot: HTMLDivElement | undefined;
   let agentActivitySlot: HTMLDivElement | undefined;
@@ -3291,6 +3291,7 @@ export function createConversationViewScope(props: ConversationProps) {
     updateRuntimeSettings,
     scheduleUnreadDividerVisibilityUpdate,
     screenOpen,
+    pendingAccountPick,
     selectAndConfirmModel,
     selectAndConfirmReasoning,
     sendMessageSelection,

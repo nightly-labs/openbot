@@ -52,6 +52,7 @@ export const messages = {
   "conversation.header.modelsUnavailable": "助手 CLI 連線後即可選擇模型。",
   "conversation.header.modelNextTurn": "本輪結束後",
   "conversation.header.modelNextTurnDetail": "{running} 將完成本輪。{next} 從下一輪開始。",
+  "conversation.header.modelSwitching": "正在切換…",
   "conversation.sidePanel.label": "側邊面板",
   "conversation.sidePanel.open": "開啟側邊面板",
   "conversation.sidePanel.close": "關閉側邊面板",
