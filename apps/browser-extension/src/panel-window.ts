@@ -1,9 +1,10 @@
 const PANEL_PAGE = "sidepanel.html";
 const PANEL_WINDOW_SIZE = { width: 420, height: 720 };
-const ALL_WINDOWS = { windowTypes: ["normal", "popup", "panel", "app", "devtools"] } satisfies chrome.windows.Filter;
+const ALL_WINDOWS = { windowTypes: ["normal", "popup", "panel", "app"] } satisfies chrome.windows.Filter;
 
 const windowTypes = new Map<number, chrome.windows.WindowType>();
 let focusedWindowId: number | null = null;
+let openingPanelWindow: Promise<void> | null = null;
 
 function remember(window: chrome.windows.Window): chrome.windows.WindowType {
   if (window.id !== undefined) windowTypes.set(window.id, window.type);
@@ -40,14 +41,26 @@ async function fitPanelToOpenWindows(): Promise<void> {
   }
 }
 
-async function openPanelWindow(): Promise<void> {
-  const url = chrome.runtime.getURL(PANEL_PAGE);
+async function focusOpenPanelWindow(url: string): Promise<boolean> {
   for (const tab of await chrome.tabs.query({ url: [url] })) {
     if ((await windowType(tab.windowId)) !== "popup") continue;
     await chrome.windows.update(tab.windowId, { focused: true });
-    return;
+    return true;
   }
+  return false;
+}
+
+async function showPanelWindow(): Promise<void> {
+  const url = chrome.runtime.getURL(PANEL_PAGE);
+  if (await focusOpenPanelWindow(url).catch(() => false)) return;
   await chrome.windows.create({ url, type: "popup", focused: true, ...PANEL_WINDOW_SIZE });
+}
+
+function openPanelWindow(): Promise<void> {
+  openingPanelWindow ??= showPanelWindow().finally(() => {
+    openingPanelWindow = null;
+  });
+  return openingPanelWindow;
 }
 
 async function openPanelAfterLookup(): Promise<void> {
@@ -65,7 +78,7 @@ async function openPanelAfterLookup(): Promise<void> {
 export function openPanel(): void {
   const windowId = focusedWindowId;
   if (windowId !== null && windowTypes.get(windowId) === "normal") {
-    void chrome.sidePanel.open({ windowId }).catch(() => undefined);
+    void chrome.sidePanel.open({ windowId }).catch(() => openPanelWindow().catch(() => undefined));
     return;
   }
   void openPanelAfterLookup().catch(() => undefined);
