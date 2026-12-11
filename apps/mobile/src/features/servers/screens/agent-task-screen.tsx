@@ -29,7 +29,6 @@ import { ChatEndPullRing, useChatEndPull } from "@/features/chat/components/chat
 import { ChatHeader } from "@/features/chat/components/chat-header";
 import { ChatMessageList } from "@/features/chat/components/chat-message-list";
 import { DRAFT_THREAD_ID, useChatThreadMenu } from "@/features/chat/components/chat-thread-menu";
-import { useRowsAfterOpenTransition } from "@/features/chat/components/chat-view";
 import { useMarkThreadRead, useThreadOpeningUnread } from "@/features/chat/components/use-agent-thread-reads";
 import { useBranchThread } from "@/features/chat/components/use-branch-thread";
 import { useChatAttachments } from "@/features/chat/components/use-chat-attachments";
@@ -437,13 +436,12 @@ function AgentTaskChat({
   const menuProgress = useSharedValue(0);
   const [awaitingTurn, setAwaitingTurn] = useState(false);
   const ready = isDraft || Boolean(conversation.data);
-  const rowsShown = useRowsAfterOpenTransition();
   const lastUserId = messages.findLast((row) => row.kind === "message" && row.author === "user")?.id ?? null;
   const motion = useChatMotion(
     insets.top + 84,
     keyboardOffset,
-    ready && rowsShown,
-    rowsShown && messages.some(rowShown),
+    ready,
+    messages.some(rowShown),
     lastUserId,
     questionForm.question ? (questionForm.messageId ?? null) : null,
     focus !== null || opensAtUnread,
@@ -718,7 +716,6 @@ function AgentTaskChat({
           pullGesture={endPull.gesture}
           pullShift={endPull.shift}
           agents={serverAgents}
-          rowsShown={rowsShown}
           target={target}
           motion={motion}
           sending={sending}
