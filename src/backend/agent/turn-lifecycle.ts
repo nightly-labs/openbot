@@ -1743,12 +1743,21 @@ export class TurnLifecycle {
     });
   }
 
-  #channelsKeepForBackup(deliveries: readonly DeliveryContext[]): Effect.Effect<boolean> {
-    return Effect.gen({ self: this }, function* () {
-      if (deliveries.some(({ channelId }) => channelId === undefined)) return false;
-      for (const { delivery } of deliveries) if (!(yield* this.#hooks.keepChannelDelivery(delivery.id))) return false;
-      return true;
-    });
+  #keepsChannelTaskForBackup(
+    agentId: string,
+    turnId: string,
+    deliveries: readonly DeliveryContext[],
+    causeCode: CauseCode | undefined,
+  ): Effect.Effect<boolean> {
+    const [only] = deliveries;
+    if (
+      deliveries.length !== 1 ||
+      only?.channelId === undefined ||
+      causeCode === "empty_answer" ||
+      this.#answeredInTurn(agentId, turnId, only.delivery)
+    )
+      return Effect.succeed(false);
+    return this.#hooks.keepChannelDelivery(only.delivery.id);
   }
 
   #answeredInTurn(agentId: string, turnId: string, delivery: QueueDelivery): boolean {
@@ -3421,7 +3430,8 @@ export class TurnLifecycle {
         deliveries.length > 0 &&
         deliveries.every(({ delivery }) => !this.#failoverRetries.get(delivery.id)?.has(failedKey)) &&
         backupTakes() &&
-        (!channelTask || (yield* this.#channelsKeepForBackup(deliveries)));
+        (!channelTask ||
+          (yield* this.#keepsChannelTaskForBackup(agentId, turnId, deliveries, failover?.context.causeCode)));
       const answeredDeliveries = movesToBackup
         ? deliveries.filter(({ delivery }) => this.#answeredInTurn(agentId, turnId, delivery))
         : [];
