@@ -1036,10 +1036,13 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   let notificationFocusNonce = 0;
   const [keyboardFocusRequest, setKeyboardFocusRequest] = createSignal<number | null>(null);
   let keyboardFocusNonce = 0;
+  const [liveVoiceFocusRequest, setLiveVoiceFocusRequest] = createSignal<number | null>(null);
+  let liveVoiceFocusNonce = 0;
   createEffect(accountSettingsOpen, (open) => {
     if (open) return;
     setNotificationFocusRequest(null);
     setKeyboardFocusRequest(null);
+    setLiveVoiceFocusRequest(null);
   });
   function openNotificationSettings(serverId: string): void {
     setNotificationFocusRequest({ serverId, nonce: ++notificationFocusNonce });
@@ -1443,7 +1446,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     setHostPage(null);
     setMarketplaceOpen(true);
   }
-  const webVoiceSettings = () => ({ open: openAccountSettings, shown: accountSettingsOpen() });
+  const webVoiceSettings = () => ({ open: openLiveVoiceSettings, shown: accountSettingsOpen() });
+  function openLiveVoiceSettings() {
+    setLiveVoiceFocusRequest(++liveVoiceFocusNonce);
+    openAccountSettings();
+  }
   function openAccountSettings() {
     setMobilePane("conversation");
     setHostPage(null);
@@ -4170,6 +4177,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         notifications={notificationSettings}
                         notificationFocusRequest={notificationFocusRequest()}
                         keyboardFocusRequest={keyboardFocusRequest()}
+                        liveVoiceFocusRequest={liveVoiceFocusRequest()}
                         extensionSignInReloadKey={extensionSignInReloadKey()}
                         server={server()}
                         usage={usageCalls}
