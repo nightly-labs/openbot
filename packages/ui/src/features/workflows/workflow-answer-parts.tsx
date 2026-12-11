@@ -1,6 +1,6 @@
 import { type WORKFLOW_ANSWER_FIELD, WORKFLOW_CHECK_FIELD, type WorkflowAnswerProblem } from "@openbot/contracts/ipc";
 import type { AppTranslate } from "@openbot/i18n";
-import { ListChecks, Popover, Textarea, TriangleAlert } from "@openbot/ui";
+import { Button, ListChecks, Popover, Textarea, TriangleAlert } from "@openbot/ui";
 import { createSignal, For, Show, untrack } from "solid-js";
 import { useText } from "../../text";
 import { AnswerRows, answerRows } from "./workflow-answer-rows";
@@ -51,9 +51,7 @@ export function AnswerAction(props: { id: string; field: AnswerKey; locked: bool
   const board = useBoard();
   const { t } = useText();
   const [open, setOpen] = createSignal(false);
-  const [value, setValue] = useAnswerText(() => props.id, props.field);
   const check = () => props.field === WORKFLOW_CHECK_FIELD;
-  const names = () => (check() ? board.answerNames(props.id) : []);
   let trigger: HTMLButtonElement | undefined;
   return (
     <Show when={board.catalogs().answers === true}>
@@ -66,41 +64,133 @@ export function AnswerAction(props: { id: string; field: AnswerKey; locked: bool
         }}
         onClick={() => setOpen((current) => !current)}
       />
-      <Popover.Root open={open()} onOpenChange={setOpen} anchorRef={() => trigger} placement="bottom-start" gutter={8}>
-        <Popover.Portal>
-          <Popover.Content
-            class="ui-popover-menu-surface wfn-popover wfn-answer-popover"
-            data-wfn-portal=""
-            onInteractOutside={(event) => {
-              if (event.target instanceof Node && trigger?.contains(event.target)) event.preventDefault();
-            }}
-          >
-            <Popover.Title class="wfn-popover-title">
-              {check() ? t("workflow.check.title") : t("workflow.answer.title")}
-            </Popover.Title>
-            <Show
-              when={!check() && answerRows(untrack(value)) !== null}
-              fallback={
-                <Textarea
-                  class="wfn-input wfn-answer-input"
-                  aria-label={check() ? t("workflow.check.title") : t("workflow.answer.title")}
-                  placeholder={check() ? t("workflow.check.placeholder") : t("workflow.answer.placeholder")}
-                  readonly={props.locked}
-                  spellcheck={false}
-                  value={value()}
-                  onValueChange={setValue}
-                />
-              }
-            >
-              <AnswerRows value={value()} locked={props.locked} onChange={setValue} />
-            </Show>
-            <Show when={names().length > 0}>
-              <p class="wfn-answer-names">{t("workflow.check.fields", { names: names().join(", ") })}</p>
-            </Show>
-          </Popover.Content>
-        </Popover.Portal>
-      </Popover.Root>
+      <AnswerPopover
+        id={props.id}
+        field={props.field}
+        locked={props.locked}
+        open={open()}
+        onOpenChange={setOpen}
+        anchor={() => trigger}
+      />
     </Show>
+  );
+}
+
+export function CheckOffer(props: { id: string; locked: boolean }) {
+  const board = useBoard();
+  const { t } = useText();
+  const [open, setOpen] = createSignal(false);
+  const [check] = useAnswerText(() => props.id, WORKFLOW_CHECK_FIELD);
+  const offered = () =>
+    board.catalogs().answers === true &&
+    !props.locked &&
+    (open() || check().trim() === "") &&
+    board.answerNames(props.id).length > 0;
+  let trigger: HTMLButtonElement | undefined;
+  let node: HTMLElement | null = null;
+  const keepFocus = () => {
+    const active = document.activeElement;
+    const kept = active !== null && active !== document.body && active.isConnected;
+    if (kept && active.closest(".wfn-answer-popover") === null) return;
+    (trigger?.isConnected ? trigger : node)?.focus({ preventScroll: true });
+  };
+  return (
+    <Show when={offered()}>
+      <Button
+        class="wfn-check-offer"
+        variant="ghost"
+        size="xs"
+        aria-haspopup="dialog"
+        aria-expanded={open() ? "true" : "false"}
+        ref={(element: HTMLButtonElement) => {
+          trigger = element;
+        }}
+        onClick={() => {
+          node = trigger?.closest<HTMLElement>("[data-node-id]") ?? null;
+          setOpen((current) => !current);
+        }}
+      >
+        <ListChecks aria-hidden="true" />
+        {t("workflow.check.offer")}
+      </Button>
+      <AnswerPopover
+        id={props.id}
+        field={WORKFLOW_CHECK_FIELD}
+        locked={props.locked}
+        open={open()}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) requestAnimationFrame(keepFocus);
+        }}
+        anchor={() => trigger}
+        focusField
+      />
+    </Show>
+  );
+}
+
+function AnswerPopover(props: {
+  id: string;
+  field: AnswerKey;
+  locked: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  anchor: () => HTMLElement | undefined;
+  focusField?: boolean;
+}) {
+  const board = useBoard();
+  const { t } = useText();
+  const [value, setValue] = useAnswerText(() => props.id, props.field);
+  const check = () => props.field === WORKFLOW_CHECK_FIELD;
+  const names = () => (check() ? board.answerNames(props.id) : []);
+  return (
+    <Popover.Root
+      open={props.open}
+      onOpenChange={props.onOpenChange}
+      anchorRef={props.anchor}
+      placement="bottom-start"
+      gutter={8}
+    >
+      <Popover.Portal>
+        <Popover.Content
+          class="ui-popover-menu-surface wfn-popover wfn-answer-popover"
+          data-wfn-portal=""
+          ref={(element: HTMLElement) => {
+            if (props.focusField) requestAnimationFrame(() => element.querySelector("textarea")?.focus());
+          }}
+          onInteractOutside={(event) => {
+            if (event.target instanceof Node && props.anchor()?.contains(event.target)) event.preventDefault();
+          }}
+        >
+          <Popover.Title class="wfn-popover-title">
+            {check() ? t("workflow.check.title") : t("workflow.answer.title")}
+          </Popover.Title>
+          <Show
+            when={!check() && answerRows(untrack(value)) !== null}
+            fallback={
+              <Textarea
+                class="wfn-input wfn-answer-input"
+                aria-label={check() ? t("workflow.check.title") : t("workflow.answer.title")}
+                placeholder={check() ? t("workflow.check.placeholder") : t("workflow.answer.placeholder")}
+                readonly={props.locked}
+                spellcheck={false}
+                value={value()}
+                onValueChange={setValue}
+              />
+            }
+          >
+            <AnswerRows value={value()} locked={props.locked} onChange={setValue} />
+          </Show>
+          <Show when={check()}>
+            <p class="wfn-answer-names">
+              {names().length > 0
+                ? t("workflow.check.fields", { names: names().join(", ") })
+                : t("workflow.check.noFields")}
+            </p>
+          </Show>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 
