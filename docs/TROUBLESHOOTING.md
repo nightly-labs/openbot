@@ -269,6 +269,11 @@ the last version that opened. When that version cannot open the data, or when Op
 the window offers the latest version instead. An older version would only stop again with the
 message below.
 
+When SQLite reports that the database file is damaged, OpenBot says "The OpenBot data on this
+computer is damaged" and offers no version: another version cannot open a damaged file. OpenBot does
+not move, repair or delete the file. Do not delete the data folder. Quit OpenBot, make a copy of the
+whole folder, then export the diagnostics and send the file with your report.
+
 ## Security software stops OpenBot on Windows
 
 When security software stops the OpenBot window as it starts, OpenBot says "Security software on

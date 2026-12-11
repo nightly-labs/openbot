@@ -11,6 +11,7 @@ import {
   readlinkSync,
   rmSync,
   writeFileSync,
+  writeSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { TRANSLATED_LOCALES, translateFor } from "@openbot/i18n";
@@ -32,6 +33,8 @@ const instanceId = `wt-${createHash("sha256").update(`openbot:${NAME}:${ROOT}`).
 const profile = join(resolveDevelopmentAppDataRoot(), developmentUserDataName("app", instanceId));
 const attemptsPath = join(profile, START_ATTEMPTS_FILE);
 const databasePath = join(profile, "openbot.db");
+const DATABASE_SUFFIXES = ["", "-wal", "-shm"] as const;
+const savedDatabase = join(OUT, "saved-database");
 const NEWER_SCHEMA_VERSION = 9999;
 const LOOP_VERSION = "999.0.0";
 let appVersion: string | null = null;
@@ -44,6 +47,7 @@ const AttemptsFile = Schema.Struct({
   lastGoodVersion: Schema.NullOr(Schema.String),
   lastGoodSchemaVersion: Schema.optionalKey(Schema.NullOr(Schema.Number)),
   loopVersion: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  damagedDatabase: Schema.optionalKey(Schema.Boolean),
   attempt: Schema.NullOr(
     Schema.Struct({
       startedAt: Schema.Number,
@@ -98,6 +102,34 @@ function removeNewerSchemaRow(): void {
   try {
     sqlite(`DELETE FROM schema_migrations WHERE version = ${NEWER_SCHEMA_VERSION};`);
   } catch {}
+}
+
+function saveDatabase(): void {
+  mkdirSync(savedDatabase, { recursive: true });
+  for (const suffix of DATABASE_SUFFIXES) {
+    const copy = join(savedDatabase, `openbot.db${suffix}`);
+    rmSync(copy, { force: true });
+    if (existsSync(`${databasePath}${suffix}`)) copyFileSync(`${databasePath}${suffix}`, copy);
+  }
+}
+
+function restoreDatabase(): void {
+  if (!existsSync(join(savedDatabase, "openbot.db"))) return;
+  for (const suffix of DATABASE_SUFFIXES) {
+    const copy = join(savedDatabase, `openbot.db${suffix}`);
+    rmSync(`${databasePath}${suffix}`, { force: true });
+    if (existsSync(copy)) copyFileSync(copy, `${databasePath}${suffix}`);
+  }
+  rmSync(savedDatabase, { recursive: true, force: true });
+}
+
+function damageDatabaseHeader(): void {
+  const file = openSync(databasePath, "r+");
+  try {
+    writeSync(file, Buffer.alloc(16), 0, 16, 0);
+  } finally {
+    closeSync(file);
+  }
 }
 
 function startStack(
@@ -164,10 +196,12 @@ let recovery: {
 } | null = null;
 let newerData: string | null = null;
 let rendererStop: { firstLoadRetry: string; recoveryDialog: string } | null = null;
+let damagedData: { failure: Attempts; snapshot: string; screenshot: string } | null = null;
 let passed = false;
 let error: string | undefined;
 const stack: { running: ReturnType<typeof startStack> | null } = { running: null };
 try {
+  restoreDatabase();
   rmSync(attemptsPath, { force: true });
   rmSync(`${attemptsPath}.tmp`, { force: true });
 
@@ -397,6 +431,53 @@ try {
     loopVersion: null,
     attempt: null,
   }));
+
+  saveDatabase();
+  damageDatabaseHeader();
+  editAttempts((record) => ({ ...record, consecutiveFailures: 2, lastFailure: "error", damagedDatabase: false }));
+  const damagedStartedAt = Date.now();
+  stack.running = startStack(10, "none");
+  const damagedFailure = await waitFor("run 10 records a start that failed on damaged data", () => {
+    const attempts = startedAfter(damagedStartedAt);
+    return attempts?.attempt?.state === "failed" && attempts.damagedDatabase === true ? attempts : null;
+  });
+  assert.equal(damagedFailure.attempt?.failure, "error", "damaged data is a start error");
+  stopStack();
+  runs.push({ run: 10, mode: "none", exitCode: await stack.running.exit, attemptsAfter: readAttempts() });
+  stack.running = null;
+  const damaged = await windowRun(11);
+  assert.ok(
+    damaged.snapshot.includes(damaged.translate("startup.recoveryHintDamagedData")),
+    "the recovery window says that the data is damaged",
+  );
+  for (const key of [
+    "startup.recoveryPreviousVersion",
+    "startup.recoveryLatestVersion",
+    "startup.recoveryHint",
+    "startup.recoveryHintLatest",
+  ] as const)
+    assert.ok(!damaged.snapshot.includes(damaged.translate(key)), `the window for damaged data has no ${key}`);
+  damagedData = {
+    failure: damagedFailure,
+    snapshot: damaged.snapshot,
+    screenshot: capture("recovery-window-damaged.png"),
+  };
+  choose(damaged.translate("startup.recoveryQuit"));
+  const damagedExit = await damaged.running.exit;
+  stack.running = null;
+  const afterDamaged = readAttempts();
+  runs.push({ run: 11, mode: "none", exitCode: damagedExit, attemptsAfter: afterDamaged });
+  assert.equal(afterDamaged?.attempt?.state, "quitting", "Quit in the window for damaged data is a quit");
+  assert.equal(afterDamaged?.damagedDatabase, true, "the start keeps the damaged data class until a start finishes");
+  restoreDatabase();
+  editAttempts((record) => ({
+    ...record,
+    consecutiveFailures: 0,
+    lastFailure: null,
+    loopVersion: null,
+    damagedDatabase: false,
+    attempt: null,
+  }));
   passed = true;
 } catch (cause) {
   error = cause instanceof Error ? cause.message : String(cause);
@@ -405,6 +486,7 @@ try {
     stopStack();
     await stack.running.exit;
   }
+  restoreDatabase();
   removeNewerSchemaRow();
   writeFileSync(
     join(OUT, "report.json"),
@@ -418,6 +500,7 @@ try {
         recovery,
         newerData,
         rendererStop,
+        damagedData,
         error,
       },
       null,

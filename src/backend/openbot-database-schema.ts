@@ -112,6 +112,8 @@ export class NewerDatabaseError extends Error {
   }
 }
 
+export class DamagedDatabaseError extends Error {}
+
 function validateAppliedVersions(versions: number[]): void {
   const newestVersion = versions.at(-1) ?? 0;
   if (newestVersion > LATEST_SCHEMA_VERSION) {
@@ -195,5 +197,5 @@ export function assertQuickCheck(db: DatabaseSync): void {
 export function assertQuickCheckResult(problems: readonly unknown[]): void {
   if (problems.length === 1 && problems[0] === "ok") return;
   logger.error("The OpenBot database failed its integrity check.", { problems });
-  throw new Error(sourceText("error.backend.databaseIntegrity"));
+  throw new DamagedDatabaseError(sourceText("error.backend.databaseIntegrity"));
 }

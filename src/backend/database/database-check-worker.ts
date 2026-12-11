@@ -2,10 +2,12 @@ import { basename } from "node:path";
 import { Worker } from "node:worker_threads";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect } from "effect";
+import { DamagedDatabaseError } from "../openbot-database-schema";
 
 const logger = createOpenBotLogger("database-check");
 
 const DAMAGED_DATABASE_CODES: ReadonlySet<number> = new Set([11, 26]);
+const MAX_CAUSE_DEPTH = 8;
 
 const CHECK_WORKER_SOURCE = `
 const { DatabaseSync } = require("node:sqlite");
@@ -29,6 +31,17 @@ parentPort.postMessage(result);
 
 export function isDamagedDatabaseCode(code: number | undefined): boolean {
   return DAMAGED_DATABASE_CODES.has((code ?? 0) & 0xff);
+}
+
+export function isDamagedDatabaseFailure(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < MAX_CAUSE_DEPTH && typeof current === "object" && current !== null; depth += 1) {
+    if (current instanceof DamagedDatabaseError) return true;
+    if ("errcode" in current && typeof current.errcode === "number" && isDamagedDatabaseCode(current.errcode))
+      return true;
+    current = "cause" in current ? current.cause : undefined;
+  }
+  return false;
 }
 
 function checkResult(message: unknown, databasePath: string): readonly unknown[] | null {
