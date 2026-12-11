@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import type { BrowserElementNote, BrowserElementPickerLabels, BrowserTab } from "@openbot/contracts/ipc";
 import { redactText } from "@openbot/logging";
 import { Schema } from "effect";
-import { app, BrowserWindow, type WebContents, webContents } from "electron";
+import { app, BrowserWindow, nativeImage, type WebContents, webContents } from "electron";
 import { BrowserHost } from "../src/backend/browser-host";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 
@@ -196,6 +196,32 @@ async function main(): Promise<void> {
     );
     recordCases("escape-stops-picking-and-keeps-notes");
 
+    await waitForPaintedFrame(contents);
+    assert.equal(await pickerConnected(contents), true, "Escape removed the pins of the unsent notes.");
+    const pinPoint = await cornerOf(contents, "#heading");
+    assert.equal(hasPinColor(await contents.capturePage(around(pinPoint))), true, "The page shows no pin.");
+    recordCases("pins-stay-after-picking-stops");
+
+    assert.equal(
+      await contents.executeJavaScript(`document.elementFromPoint(${pinPoint.x}, ${pinPoint.y})?.localName ?? null`),
+      "h1",
+      "A pin takes page clicks after picking stops.",
+    );
+    recordCases("pins-let-page-clicks-through-after-picking-stops");
+
+    const agentImage = nativeImage.createFromDataURL(await runCauseEffect(host.screenshot(tab.id)));
+    assert.equal(hasPinColor(agentImage.crop(around(pinPoint))), false, "The agent screenshot shows a pin.");
+    await waitForPaintedFrame(contents);
+    assert.equal(hasPinColor(await contents.capturePage(around(pinPoint))), true, "The pins did not come back.");
+    recordCases("agent-screenshot-hides-pins");
+
+    contents.reload();
+    await settled(tab.id, (current) => current.title === "shop" && current.elementNotes?.picking === false);
+    await contents.executeJavaScript(
+      `new Promise((resolve) => { const seen = () => (document.querySelector("openbot-element-picker") ? resolve() : requestAnimationFrame(seen)); seen(); })`,
+    );
+    recordCases("pins-come-back-after-reload-without-picking");
+
     await runCauseEffect(host.changeElementNotes({ tabId: tab.id, kind: "start", labels: LABELS }));
     await settled(tab.id, (current) => current.elementNotes?.picking === true);
     await waitForPicker(contents);
@@ -211,6 +237,8 @@ async function main(): Promise<void> {
       ["Remove this button", "Say summer sale"],
     );
     await settled(tab.id, (current) => current.elementNotes === undefined);
+    await waitForPaintedFrame(contents);
+    assert.equal(await pickerConnected(contents), false, "Send left the pins on the page.");
     recordCases("take-gives-notes-and-clears-tab");
 
     const guardedUrl = `${origin}/guarded`;
@@ -281,6 +309,33 @@ async function waitForPaintedFrame(contents: WebContents): Promise<void> {
 }
 
 const decodePoint = Schema.decodeUnknownSync(Schema.Struct({ x: Schema.Number, y: Schema.Number }));
+
+async function pickerConnected(contents: WebContents): Promise<boolean> {
+  return (await contents.executeJavaScript(`document.querySelector("openbot-element-picker") !== null`)) === true;
+}
+
+async function cornerOf(contents: WebContents, selector: string): Promise<{ x: number; y: number }> {
+  return decodePoint(
+    await contents.executeJavaScript(
+      `(() => { const box = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: Math.round(box.left), y: Math.round(box.top) }; })()`,
+    ),
+  );
+}
+
+function around(point: { x: number; y: number }) {
+  return { x: point.x - 4, y: point.y - 4, width: 8, height: 8 };
+}
+
+function hasPinColor(image: Electron.NativeImage): boolean {
+  const pixels = image.toBitmap();
+  for (let index = 0; index + 3 < pixels.length; index += 4) {
+    const blue = pixels[index] ?? 0;
+    const green = pixels[index + 1] ?? 0;
+    const red = pixels[index + 2] ?? 0;
+    if (blue > 200 && red < 80 && green > 80 && green < 170) return true;
+  }
+  return false;
+}
 
 async function pickAndNote(contents: WebContents, selector: string, text: string): Promise<void> {
   await waitForPaintedFrame(contents);
