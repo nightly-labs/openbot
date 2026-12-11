@@ -12,6 +12,11 @@ import {
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import {
+  decodeRoutineCalendarResponse,
+  ROUTINE_CALENDAR_CAPABILITY,
+  ROUTINE_CALENDAR_ROUTES,
+} from "@openbot/contracts/team-protocol/routine-calendar-v1";
+import {
   decodeRemovedRoutineCheckScript,
   decodeRoutineCheckScripts,
   ROUTINE_CHECK_SCRIPTS_CAPABILITY,
@@ -174,7 +179,15 @@ export function routineIpcHandlers({
       }),
       routineCalendar: scopedHandler(parseRoutineCalendar, {
         local: (input) => calendar(input, localRoutineCalendarSource(service)),
-        remote: (input, serverId) => calendar(input, remoteCalendarSource(remoteServers, serverId)),
+        remote: (input, serverId) =>
+          remoteServers.supportsCapability(serverId, ROUTINE_CALENDAR_CAPABILITY)
+            ? runCauseEffect(
+                remoteServers.request(serverId, ROUTINE_CALENDAR_ROUTES.calendar, decodeRoutineCalendarResponse, {
+                  method: "POST",
+                  body: { from: input.from, to: input.to },
+                }),
+              )
+            : calendar(input, remoteCalendarSource(remoteServers, serverId)),
       }),
     },
   };

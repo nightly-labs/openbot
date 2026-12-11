@@ -1,4 +1,9 @@
 import { CHANNEL_CHATS_CAPABILITY, type RoutineCalendarOwner } from "@openbot/contracts/ipc";
+import {
+  decodeRoutineCalendarResponse,
+  ROUTINE_CALENDAR_CAPABILITY,
+  ROUTINE_CALENDAR_ROUTES,
+} from "@openbot/contracts/team-protocol/routine-calendar-v1";
 import { ROUTINES_ONCE_CAPABILITY } from "@openbot/contracts/team-protocol/routines-once-v1";
 import { runTeamEffect } from "@openbot/team-client";
 import { buildRoutineCalendar, type RoutineCalendarSource } from "@openbot/team-client/routine-calendar";
@@ -50,11 +55,18 @@ export function webScheduleSource(
 
   return {
     calendar: (input, serverId) =>
-      runTeamEffect(
-        buildRoutineCalendar({ from: new Date(input.from), to: new Date(input.to) }, new Date(), source(serverId)).pipe(
-          Effect.mapError((error) => error.cause),
-        ),
-      ),
+      workspace.state.capabilities.includes(ROUTINE_CALENDAR_CAPABILITY)
+        ? hostRequest(serverId)("POST", ROUTINE_CALENDAR_ROUTES.calendar, decodeRoutineCalendarResponse, {
+            from: input.from,
+            to: input.to,
+          })
+        : runTeamEffect(
+            buildRoutineCalendar(
+              { from: new Date(input.from), to: new Date(input.to) },
+              new Date(),
+              source(serverId),
+            ).pipe(Effect.mapError((error) => error.cause)),
+          ),
     onStale(serverId, stale) {
       const stopEvents = workspace.onHostEvent((event) => {
         if (workspace.state.host?.hostId === serverId && changesSchedule(event)) stale();
