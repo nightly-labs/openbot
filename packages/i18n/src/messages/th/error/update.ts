@@ -3,6 +3,8 @@ import type { messages as source } from "../../en/error/update";
 
 export const messages = {
   "error.update.unsupported": "อัปเดตใช้ได้ในแอปเดสก์ท็อปที่ติดตั้งแล้ว",
+  "error.update.reinstallToUpdate":
+    "สำเนา OpenBot นี้เสียหายและอัปเดตตัวเองไม่ได้ ดาวน์โหลด OpenBot แล้วเรียกใช้ตัวติดตั้งเพื่อซ่อมแซม เอเจนต์และแชตของคุณจะยังอยู่",
   "error.update.notReady": "อัปเดตยังไม่พร้อมติดตั้ง",
   "error.update.restartFailed": "OpenBot ไม่สามารถรีสตาร์ตเพื่อติดตั้งอัปเดตได้",
   "error.update.downloadStalled": "การดาวน์โหลดอัปเดตหยุดตอบสนอง ลองอีกครั้ง",

@@ -2,6 +2,8 @@ import { defineMessages } from "../../../message";
 
 export const messages = defineMessages("error.update", {
   "error.update.unsupported": "Updates are available in installed desktop builds.",
+  "error.update.reinstallToUpdate":
+    "This copy of OpenBot is damaged and cannot update itself. Download OpenBot and run the installer to repair it. Your agents and chats stay.",
   "error.update.notReady": "An update is not ready to install.",
   "error.update.restartFailed": "OpenBot could not restart to install the update.",
   "error.update.downloadStalled": "The update download stopped responding. Try again.",

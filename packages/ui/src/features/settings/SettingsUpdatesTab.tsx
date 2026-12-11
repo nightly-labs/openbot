@@ -158,19 +158,28 @@ export function SettingsUpdatesTab(props: SettingsUpdatesTabProps) {
           </ItemContent>
           <Show when={!managed()}>
             <ItemActions class="settings-modal-update-actions">
-              <Button
-                variant="outline"
-                type="button"
-                size="sm"
-                loading={props.store.presentation().busy}
-                loadingLabel={props.store.presentation().actionLabel}
-                disabled={!props.store.presentation().supported}
-                onClick={() => void props.store.runAction()}
+              <Show
+                when={props.store.reinstallOffered()}
+                fallback={
+                  <Button
+                    variant="outline"
+                    type="button"
+                    size="sm"
+                    loading={props.store.presentation().busy}
+                    loadingLabel={props.store.presentation().actionLabel}
+                    disabled={!props.store.presentation().supported}
+                    onClick={() => void props.store.runAction()}
+                  >
+                    {props.store.presentation().supported
+                      ? props.store.presentation().actionLabel
+                      : t("settings.updates.unavailable")}
+                  </Button>
+                }
               >
-                {props.store.presentation().supported
-                  ? props.store.presentation().actionLabel
-                  : t("settings.updates.unavailable")}
-              </Button>
+                <Button variant="outline" type="button" size="sm" onClick={() => props.store.openDownloadPage()}>
+                  {t("update.required.download")}
+                </Button>
+              </Show>
             </ItemActions>
           </Show>
         </Item>

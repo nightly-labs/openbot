@@ -3,6 +3,8 @@ import type { messages as source } from "../../en/error/update";
 
 export const messages = {
   "error.update.unsupported": "التحديثات متاحة في إصدارات سطح المكتب المثبّتة.",
+  "error.update.reinstallToUpdate":
+    "نسخة OpenBot هذه تالفة ولا يمكنها تحديث نفسها. نزّل OpenBot وشغّل المثبّت لإصلاحها. تبقى وكلاؤك ومحادثاتك.",
   "error.update.notReady": "لا يوجد تحديث جاهز للتثبيت.",
   "error.update.restartFailed": "تعذّر على OpenBot إعادة التشغيل لتثبيت التحديث.",
   "error.update.downloadStalled": "توقف تنزيل التحديث عن الاستجابة. حاول مرة أخرى.",
