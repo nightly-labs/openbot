@@ -161,8 +161,7 @@ export const messages = {
   "mobile.settings.appearance.backdrop.strength": "شدة الخلفية",
   "mobile.settings.appearance.backdrop.calm": "هادئة",
   "mobile.settings.appearance.backdrop.vivid": "زاهية",
-  "mobile.settings.appearance.backdrop.strengthFooter":
-    "تُبقي الخلفية الهادئة الردود الطويلة سهلة القراءة. يظهر معظمها في أعلى الشاشة الرئيسية.",
+  "mobile.settings.appearance.backdrop.strengthFooter": "تُبقي الخلفية الهادئة الردود الطويلة سهلة القراءة.",
   "mobile.settings.appearance.backdrop.previewQuestion": "هل يمكنك كتابة ملاحظة الإصدار؟",
   "mobile.settings.appearance.backdrop.previewAnswer":
     "إليك مسودة: الخلفية التي يعيّنها الوكيل تظهر الآن على هاتفك أيضًا.",

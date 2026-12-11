@@ -148,8 +148,7 @@ export const messages = {
   "mobile.settings.appearance.backdrop.strength": "背景の強さ",
   "mobile.settings.appearance.backdrop.calm": "控えめ",
   "mobile.settings.appearance.backdrop.vivid": "鮮やか",
-  "mobile.settings.appearance.backdrop.strengthFooter":
-    "控えめな背景にすると、長い返信も読みやすくなります。ホームの上部で最もよく見えます。",
+  "mobile.settings.appearance.backdrop.strengthFooter": "控えめな背景にすると、長い返信も読みやすくなります。",
   "mobile.settings.appearance.backdrop.previewQuestion": "リリースノートを書いてくれる？",
   "mobile.settings.appearance.backdrop.previewAnswer":
     "下書きです。エージェントが設定した背景が、スマートフォンにも表示されるようになりました。",

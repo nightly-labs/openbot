@@ -152,8 +152,7 @@ export const messages = {
   "mobile.settings.appearance.backdrop.strength": "Stärke des Hintergrunds",
   "mobile.settings.appearance.backdrop.calm": "Ruhig",
   "mobile.settings.appearance.backdrop.vivid": "Lebhaft",
-  "mobile.settings.appearance.backdrop.strengthFooter":
-    "Ein ruhiger Hintergrund hält lange Antworten gut lesbar. Oben auf dem Startbildschirm ist am meisten davon zu sehen.",
+  "mobile.settings.appearance.backdrop.strengthFooter": "Ein ruhiger Hintergrund hält lange Antworten gut lesbar.",
   "mobile.settings.appearance.backdrop.previewQuestion": "Kannst du die Release Notes schreiben?",
   "mobile.settings.appearance.backdrop.previewAnswer":
     "Hier ist ein Entwurf: Der Hintergrund, den ein Agent festlegt, erscheint jetzt auch auf deinem Telefon.",

@@ -147,8 +147,7 @@ export const messages = {
   "mobile.settings.appearance.backdrop.strength": "배경 강도",
   "mobile.settings.appearance.backdrop.calm": "차분함",
   "mobile.settings.appearance.backdrop.vivid": "선명함",
-  "mobile.settings.appearance.backdrop.strengthFooter":
-    "차분한 배경은 긴 답장을 읽기 쉽게 해요. 홈 위쪽에서 가장 잘 보여요.",
+  "mobile.settings.appearance.backdrop.strengthFooter": "차분한 배경은 긴 답장을 읽기 쉽게 해요.",
   "mobile.settings.appearance.backdrop.previewQuestion": "릴리스 노트 써 줄래?",
   "mobile.settings.appearance.backdrop.previewAnswer": "초안이에요. 에이전트가 설정한 배경이 이제 휴대폰에도 표시돼요.",
   "mobile.settings.appearance.chatBackground": "채팅 배경",

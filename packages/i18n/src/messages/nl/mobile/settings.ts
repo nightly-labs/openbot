@@ -148,8 +148,7 @@ export const messages = {
   "mobile.settings.appearance.backdrop.strength": "Achtergrondsterkte",
   "mobile.settings.appearance.backdrop.calm": "Rustig",
   "mobile.settings.appearance.backdrop.vivid": "Levendig",
-  "mobile.settings.appearance.backdrop.strengthFooter":
-    "Een rustige achtergrond houdt lange antwoorden goed leesbaar. Bovenaan Home zie je er het meeste van.",
+  "mobile.settings.appearance.backdrop.strengthFooter": "Een rustige achtergrond houdt lange antwoorden goed leesbaar.",
   "mobile.settings.appearance.backdrop.previewQuestion": "Kun je de release note schrijven?",
   "mobile.settings.appearance.backdrop.previewAnswer":
     "Hier is een concept: de achtergrond die een agent instelt, staat nu ook op je telefoon.",

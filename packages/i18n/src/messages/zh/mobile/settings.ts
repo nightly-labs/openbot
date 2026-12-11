@@ -143,7 +143,7 @@ export const messages = {
   "mobile.settings.appearance.backdrop.strength": "背景强度",
   "mobile.settings.appearance.backdrop.calm": "柔和",
   "mobile.settings.appearance.backdrop.vivid": "鲜明",
-  "mobile.settings.appearance.backdrop.strengthFooter": "柔和的背景让长回复易于阅读。主页顶部显示的背景最多。",
+  "mobile.settings.appearance.backdrop.strengthFooter": "柔和的背景让长回复易于阅读。",
   "mobile.settings.appearance.backdrop.previewQuestion": "你能写一下发布说明吗？",
   "mobile.settings.appearance.backdrop.previewAnswer": "这是草稿：助手设置的背景现在也会显示在你的手机上。",
   "mobile.settings.appearance.chatBackground": "聊天背景",

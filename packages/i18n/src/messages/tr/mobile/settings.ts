@@ -148,8 +148,7 @@ export const messages = {
   "mobile.settings.appearance.backdrop.strength": "Arka plan yoğunluğu",
   "mobile.settings.appearance.backdrop.calm": "Sakin",
   "mobile.settings.appearance.backdrop.vivid": "Canlı",
-  "mobile.settings.appearance.backdrop.strengthFooter":
-    "Sakin bir arka plan uzun yanıtları kolay okunur tutar. En çok Ana ekranın üst kısmında görünür.",
+  "mobile.settings.appearance.backdrop.strengthFooter": "Sakin bir arka plan uzun yanıtları kolay okunur tutar.",
   "mobile.settings.appearance.backdrop.previewQuestion": "Sürüm notunu yazabilir misin?",
   "mobile.settings.appearance.backdrop.previewAnswer":
     "İşte bir taslak: Bir ajanın ayarladığı arka plan artık telefonunuzda da görünüyor.",

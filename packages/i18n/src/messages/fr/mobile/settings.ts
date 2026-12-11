@@ -149,8 +149,7 @@ export const messages = {
   "mobile.settings.appearance.backdrop.strength": "Intensité de l’arrière-plan",
   "mobile.settings.appearance.backdrop.calm": "Doux",
   "mobile.settings.appearance.backdrop.vivid": "Vif",
-  "mobile.settings.appearance.backdrop.strengthFooter":
-    "Un arrière-plan doux garde les longues réponses lisibles. C’est en haut de l’accueil qu’il se voit le plus.",
+  "mobile.settings.appearance.backdrop.strengthFooter": "Un arrière-plan doux garde les longues réponses lisibles.",
   "mobile.settings.appearance.backdrop.previewQuestion": "Pouvez-vous rédiger la note de version ?",
   "mobile.settings.appearance.backdrop.previewAnswer":
     "Voici un brouillon : l’arrière-plan défini par un agent s’affiche maintenant aussi sur votre téléphone.",

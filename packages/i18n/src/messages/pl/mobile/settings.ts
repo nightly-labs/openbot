@@ -158,8 +158,7 @@ export const messages = {
   "mobile.settings.appearance.backdrop.strength": "Intensywność tła",
   "mobile.settings.appearance.backdrop.calm": "Spokojne",
   "mobile.settings.appearance.backdrop.vivid": "Żywe",
-  "mobile.settings.appearance.backdrop.strengthFooter":
-    "Spokojne tło ułatwia czytanie długich odpowiedzi. Najwięcej widać je u góry ekranu głównego.",
+  "mobile.settings.appearance.backdrop.strengthFooter": "Spokojne tło ułatwia czytanie długich odpowiedzi.",
   "mobile.settings.appearance.backdrop.previewQuestion": "Napiszesz informację o wydaniu?",
   "mobile.settings.appearance.backdrop.previewAnswer":
     "Oto szkic: tło ustawione przez agenta widać teraz także na telefonie.",

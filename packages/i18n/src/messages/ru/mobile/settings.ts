@@ -158,8 +158,7 @@ export const messages = {
   "mobile.settings.appearance.backdrop.strength": "Интенсивность фона",
   "mobile.settings.appearance.backdrop.calm": "Спокойный",
   "mobile.settings.appearance.backdrop.vivid": "Яркий",
-  "mobile.settings.appearance.backdrop.strengthFooter":
-    "Спокойный фон не мешает читать длинные ответы. Больше всего его видно вверху главного экрана.",
+  "mobile.settings.appearance.backdrop.strengthFooter": "Спокойный фон не мешает читать длинные ответы.",
   "mobile.settings.appearance.backdrop.previewQuestion": "Напишешь заметку о выпуске?",
   "mobile.settings.appearance.backdrop.previewAnswer":
     "Вот черновик: фон, который задаёт агент, теперь виден и на телефоне.",

@@ -149,8 +149,7 @@ export const messages = {
   "mobile.settings.appearance.backdrop.strength": "Intensità dello sfondo",
   "mobile.settings.appearance.backdrop.calm": "Tenue",
   "mobile.settings.appearance.backdrop.vivid": "Vivace",
-  "mobile.settings.appearance.backdrop.strengthFooter":
-    "Uno sfondo tenue mantiene leggibili le risposte lunghe. Si vede di più nella parte alta della Home.",
+  "mobile.settings.appearance.backdrop.strengthFooter": "Uno sfondo tenue mantiene leggibili le risposte lunghe.",
   "mobile.settings.appearance.backdrop.previewQuestion": "Puoi scrivere la nota di rilascio?",
   "mobile.settings.appearance.backdrop.previewAnswer":
     "Ecco una bozza: lo sfondo impostato da un agente ora appare anche sul tuo telefono.",

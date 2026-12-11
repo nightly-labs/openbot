@@ -152,8 +152,7 @@ export const messages = {
   "mobile.settings.appearance.backdrop.strength": "Intensidad del fondo",
   "mobile.settings.appearance.backdrop.calm": "Suave",
   "mobile.settings.appearance.backdrop.vivid": "Intenso",
-  "mobile.settings.appearance.backdrop.strengthFooter":
-    "Un fondo suave mantiene legibles las respuestas largas. Donde más se ve es en la parte superior de Inicio.",
+  "mobile.settings.appearance.backdrop.strengthFooter": "Un fondo suave mantiene legibles las respuestas largas.",
   "mobile.settings.appearance.backdrop.previewQuestion": "¿Puedes escribir la nota de versión?",
   "mobile.settings.appearance.backdrop.previewAnswer":
     "Aquí tienes un borrador: el fondo que elige un agente ahora también se ve en tu teléfono.",

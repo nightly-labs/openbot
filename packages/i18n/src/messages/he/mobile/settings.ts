@@ -146,8 +146,7 @@ export const messages = {
   "mobile.settings.appearance.backdrop.strength": "עוצמת הרקע",
   "mobile.settings.appearance.backdrop.calm": "עדין",
   "mobile.settings.appearance.backdrop.vivid": "עז",
-  "mobile.settings.appearance.backdrop.strengthFooter":
-    "רקע עדין שומר על תשובות ארוכות קריאות. בחלק העליון של מסך הבית רואים אותו הכי הרבה.",
+  "mobile.settings.appearance.backdrop.strengthFooter": "רקע עדין שומר על תשובות ארוכות קריאות.",
   "mobile.settings.appearance.backdrop.previewQuestion": "אפשר לכתוב את הערת הגרסה?",
   "mobile.settings.appearance.backdrop.previewAnswer": "הנה טיוטה: הרקע שסוכן מגדיר מוצג עכשיו גם בטלפון שלך.",
   "mobile.settings.appearance.chatBackground": "רקע הצ'אט",

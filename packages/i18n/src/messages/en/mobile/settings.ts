@@ -245,8 +245,7 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.appearance.backdrop.strength": "Backdrop strength",
   "mobile.settings.appearance.backdrop.calm": "Calm",
   "mobile.settings.appearance.backdrop.vivid": "Vivid",
-  "mobile.settings.appearance.backdrop.strengthFooter":
-    "A calm backdrop keeps long replies easy to read. The top of Home shows the most of it.",
+  "mobile.settings.appearance.backdrop.strengthFooter": "A calm backdrop keeps long replies easy to read.",
   "mobile.settings.appearance.backdrop.previewQuestion": "Can you write the release note?",
   "mobile.settings.appearance.backdrop.previewAnswer":
     "Here is a draft: the backdrop that an agent sets now shows on your phone too.",

@@ -239,8 +239,7 @@ export const messages = {
   "mobile.settings.appearance.backdrop.strength": "ความเข้มของฉากหลัง",
   "mobile.settings.appearance.backdrop.calm": "นุ่มนวล",
   "mobile.settings.appearance.backdrop.vivid": "สดใส",
-  "mobile.settings.appearance.backdrop.strengthFooter":
-    "ฉากหลังแบบนุ่มนวลช่วยให้อ่านคำตอบยาวได้ง่าย ส่วนบนของหน้าหลักจะแสดงฉากหลังมากที่สุด",
+  "mobile.settings.appearance.backdrop.strengthFooter": "ฉากหลังแบบนุ่มนวลช่วยให้อ่านคำตอบยาวได้ง่าย",
   "mobile.settings.appearance.backdrop.previewQuestion": "ช่วยเขียนบันทึกประจำรุ่นได้ไหม",
   "mobile.settings.appearance.backdrop.previewAnswer": "นี่คือฉบับร่าง: ฉากหลังที่เอเจนต์ตั้งไว้จะแสดงบนโทรศัพท์ของคุณด้วยแล้ว",
   "mobile.settings.appearance.chatBackground": "พื้นหลังแชท",

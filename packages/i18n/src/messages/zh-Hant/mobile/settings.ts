@@ -144,7 +144,7 @@ export const messages = {
   "mobile.settings.appearance.backdrop.strength": "背景強度",
   "mobile.settings.appearance.backdrop.calm": "柔和",
   "mobile.settings.appearance.backdrop.vivid": "鮮明",
-  "mobile.settings.appearance.backdrop.strengthFooter": "柔和的背景讓長回覆易於閱讀。主頁頂部顯示的背景最多。",
+  "mobile.settings.appearance.backdrop.strengthFooter": "柔和的背景讓長回覆易於閱讀。",
   "mobile.settings.appearance.backdrop.previewQuestion": "你能寫一下發布說明嗎？",
   "mobile.settings.appearance.backdrop.previewAnswer": "這是草稿：助手設定的背景現在也會顯示在你的手機上。",
   "mobile.settings.appearance.chatBackground": "聊天背景",
