@@ -143,6 +143,7 @@ export const messages = {
   "composer.error.editEnded": "La modification du message en attente est terminée.",
   "composer.error.keepAttachments": "Impossible de conserver ces pièces jointes avec la modification.",
   "composer.error.attachmentLimit": "Vous pouvez joindre au maximum {limit} fichiers.",
+  "composer.error.folderNotAttached": "Impossible de joindre des dossiers : {name}. Joignez les fichiers du dossier.",
   "composer.error.queuedUnavailable": "Ce message en attente n’est plus disponible.",
   "composer.error.holdQueued": "Impossible de réserver le message en attente pour le modifier.",
   "composer.error.cancelEdit": "Impossible d’annuler la modification du message en attente. Réessayez.",

@@ -140,6 +140,7 @@ export const messages = {
   "composer.error.editEnded": "De bewerking in de wachtrij is beëindigd.",
   "composer.error.keepAttachments": "Kan deze bijlagen niet bij de bewerking houden.",
   "composer.error.attachmentLimit": "Je kunt maximaal {limit} bestanden bijvoegen.",
+  "composer.error.folderNotAttached": "Mappen kun je niet bijvoegen: {name}. Voeg de bestanden uit de map toe.",
   "composer.error.queuedUnavailable": "Dit bericht in de wachtrij is niet meer beschikbaar.",
   "composer.error.holdQueued": "Kan het bericht in de wachtrij niet vasthouden om te bewerken.",
   "composer.error.cancelEdit": "Kan de bewerking in de wachtrij niet annuleren. Probeer het opnieuw.",

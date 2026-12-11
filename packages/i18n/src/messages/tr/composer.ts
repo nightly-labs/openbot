@@ -141,6 +141,7 @@ export const messages = {
   "composer.error.editEnded": "Kuyruk düzenlemesi sona erdi.",
   "composer.error.keepAttachments": "Bu ekler düzenlemeyle birlikte tutulamadı.",
   "composer.error.attachmentLimit": "En fazla {limit} dosya ekleyebilirsiniz.",
+  "composer.error.folderNotAttached": "Klasörler eklenemez: {name}. Klasördeki dosyaları ekleyin.",
   "composer.error.queuedUnavailable": "Kuyruktaki bu mesaj artık mevcut değil.",
   "composer.error.holdQueued": "Kuyruktaki mesaj düzenleme için bekletilemedi.",
   "composer.error.cancelEdit": "Kuyruk düzenlemesi iptal edilemedi. Tekrar deneyin.",

@@ -140,6 +140,7 @@ export const messages = {
   "composer.error.editEnded": "A edição da fila terminou.",
   "composer.error.keepAttachments": "Não foi possível manter estes anexos na edição.",
   "composer.error.attachmentLimit": "Você pode anexar no máximo {limit} arquivos.",
+  "composer.error.folderNotAttached": "Não é possível anexar pastas: {name}. Anexe os arquivos da pasta.",
   "composer.error.queuedUnavailable": "Esta mensagem na fila não está mais disponível.",
   "composer.error.holdQueued": "Não foi possível reservar a mensagem na fila para edição.",
   "composer.error.cancelEdit": "Não foi possível cancelar a edição da fila. Tente novamente.",

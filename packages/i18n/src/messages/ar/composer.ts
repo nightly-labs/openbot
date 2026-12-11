@@ -139,6 +139,7 @@ export const messages = {
   "composer.error.editEnded": "انتهى تعديل قائمة الانتظار.",
   "composer.error.keepAttachments": "تعذّر الاحتفاظ بهذه المرفقات مع التعديل.",
   "composer.error.attachmentLimit": "يمكنك إرفاق {limit} ملفات كحد أقصى.",
+  "composer.error.folderNotAttached": "لا يمكن إرفاق المجلدات: {name}. أرفق الملفات الموجودة في المجلد.",
   "composer.error.queuedUnavailable": "هذه الرسالة في قائمة الانتظار لم تعد متاحة.",
   "composer.error.holdQueued": "تعذّر تعليق الرسالة في قائمة الانتظار لتعديلها.",
   "composer.error.cancelEdit": "تعذّر إلغاء تعديل قائمة الانتظار. حاول مرة أخرى.",

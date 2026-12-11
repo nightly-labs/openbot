@@ -137,6 +137,7 @@ export const messages = {
   "composer.error.editEnded": "キューの編集は終了しました。",
   "composer.error.keepAttachments": "編集にこれらの添付ファイルを残せませんでした。",
   "composer.error.attachmentLimit": "添付できるファイルは最大 {limit} 個です。",
+  "composer.error.folderNotAttached": "フォルダーは添付できません: {name}。フォルダー内のファイルを添付してください。",
   "composer.error.queuedUnavailable": "このキューのメッセージはもう利用できません。",
   "composer.error.holdQueued": "編集のためにキューのメッセージを保留できませんでした。",
   "composer.error.cancelEdit": "キューの編集をキャンセルできませんでした。もう一度お試しください。",
