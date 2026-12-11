@@ -670,8 +670,9 @@ export class AgentTasks implements TaskLanes {
       );
     if (!queued) return openBotToolFailure(sourceText("error.backend.taskMessageFailed"));
     this.changed(caller.agentId);
+    const waitsForThread = publicHold(this.#hooks.hold(caller.agentId, task.taskId)) === "task-limit";
     this.#hooks.queued(caller.agentId);
-    return messagedTaskResult(task, running);
+    return messagedTaskResult(task, running, waitsForThread);
   });
 
   readonly #close = Effect.fn("AgentTasks.close")(function* (
@@ -1170,11 +1171,15 @@ function startedTaskResult(task: AgentThreadRecord, waiting: readonly string[]):
   });
 }
 
-function messagedTaskResult(task: AgentThreadRecord, running: boolean): OpenBotToolResponse {
+function messagedTaskResult(task: AgentThreadRecord, running: boolean, waitsForThread = false): OpenBotToolResponse {
   return openBotToolResult({
     taskId: task.taskId,
     title: task.title,
-    state: running ? "queued after the current turn of the task" : "sent",
+    state: waitsForThread
+      ? "queued until a parallel thread is free or the task ends a turn"
+      : running
+        ? "queued after the current turn of the task"
+        : "sent",
     note: "The task answers in its own conversation, and OpenBot sends that answer to your main chat as a task report. Continue with other work or end your turn.",
   });
 }
