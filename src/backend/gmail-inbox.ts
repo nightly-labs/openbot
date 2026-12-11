@@ -76,20 +76,36 @@ export const checkGmailInbox = Effect.fn("Gmail.checkInbox")(function* (
     return null;
   }
   if (previous.historyId === parsed.data.historyId) return null;
-  const result = yield* request(
-    `/history?historyTypes=messageAdded&maxResults=50&startHistoryId=${previous.historyId}`,
-  );
-  if (result.status === 404) {
-    yield* save(parsed.data.historyId);
-    return yield* Effect.fail(
-      new Error("Gmail history expired. Check missed mail manually. Tracking resumed from now."),
-    );
+  const query = new URLSearchParams({
+    historyTypes: "messageAdded",
+    maxResults: "50",
+    startHistoryId: previous.historyId,
+  });
+  // Filtered history pages can be empty even when later pages contain new mail.
+  let page: z.infer<typeof history>;
+  for (let attempt = 0; ; attempt++) {
+    // Fall back to unfiltered history to advance past long runs of label-only changes.
+    if (attempt === 5) {
+      query.delete("historyTypes");
+      query.delete("pageToken");
+    }
+    const result = yield* request(`/history?${query}`);
+    if (result.status === 404) {
+      yield* save(parsed.data.historyId);
+      return yield* Effect.fail(
+        new Error("Gmail history expired. Check missed mail manually. Tracking resumed from now."),
+      );
+    }
+    const parsedPage = history.safeParse(result.body);
+    if (result.status !== 200 || !parsedPage.success)
+      return yield* Effect.fail(new Error("Cannot read Gmail history."));
+    page = parsedPage.data;
+    if (!page.nextPageToken || page.history?.length || attempt === 5) break;
+    query.set("pageToken", page.nextPageToken);
   }
-  const page = history.safeParse(result.body);
-  if (result.status !== 200 || !page.success) return yield* Effect.fail(new Error("Cannot read Gmail history."));
-  const records = page.data.history ?? [];
+  const records = page.history ?? [];
   // A page can end before the mailbox high-water mark. Resume after its last complete record.
-  const next = page.data.nextPageToken ? records.at(-1)?.id : page.data.historyId;
+  const next = page.nextPageToken ? records.at(-1)?.id : page.historyId;
   if (!next) return yield* Effect.fail(new Error("Incomplete Gmail history page."));
   const ids = new Set<string>();
   for (const record of records) {

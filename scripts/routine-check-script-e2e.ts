@@ -601,8 +601,19 @@ async function gmailArrivals(): Promise<CaseDetails> {
     if (url.pathname === "/messages/b") return response.end(JSON.stringify({ id: "b", labelIds: ["INBOX"] }));
     if (url.pathname !== "/history") return response.writeHead(400).end();
     const start = url.searchParams.get("startHistoryId") ?? "";
-    starts.push(start);
+    const token = url.searchParams.get("pageToken");
+    starts.push(token ?? start);
     if (unavailable) return response.writeHead(503).end();
+    if (start === "120" && !token)
+      return response.end(JSON.stringify({ historyId: latest, nextPageToken: "second+/=" }));
+    if (token === "second+/=")
+      return response.end(JSON.stringify({ historyId: latest, history: [], nextPageToken: "third" }));
+    if (start === "120" && token !== "third") return response.writeHead(400).end();
+    if (start === "150") return response.end(JSON.stringify({ historyId: latest }));
+    if (start === "160") {
+      const changes = url.searchParams.has("historyTypes") ? { nextPageToken: "more" } : { history: [{ id: latest }] };
+      return response.end(JSON.stringify({ historyId: latest, ...changes }));
+    }
     const messages =
       start === "100"
         ? [
@@ -636,18 +647,27 @@ async function gmailArrivals(): Promise<CaseDetails> {
     const run = await scheduledRun(fixture, routine);
     assertWoke(run);
     assert.ok(run.deliveryId);
-    assert.deepEqual(starts, ["100", "120", "120"]);
+    assert.deepEqual(starts, ["100", "120", "120", "second+/=", "third"]);
     assert.equal(
       fixture.mailbox.getDelivery(run.deliveryId)?.delivery.text,
       `${routine.instruction}\n\nNew Gmail inbox message IDs: a, b`,
     );
     assert.equal(fixture.scriptRuns, 0);
-    const replay = await Effect.runPromise(
-      checkGmailInbox(fixture.root, routine.id, [{ name: "test", token: "fixture" }], {
-        apiUrl: `http://127.0.0.1:${address.port}`,
-      }),
-    );
-    assert.equal(replay, null);
+    const poll = () =>
+      Effect.runPromise(
+        checkGmailInbox(fixture.root, routine.id, [{ name: "test", token: "fixture" }], {
+          apiUrl: `http://127.0.0.1:${address.port}`,
+        }),
+      );
+    assert.equal(await poll(), null);
+    latest = "160";
+    assert.equal(await poll(), null);
+    assert.equal(await poll(), null);
+    assert.deepEqual(starts.slice(5), ["150"]);
+    latest = "170";
+    assert.equal(await poll(), null);
+    assert.equal(await poll(), null);
+    assert.deepEqual(starts.slice(6), ["160", "more", "more", "more", "more", "160"]);
     return details(fixture, run);
   } finally {
     server.close();

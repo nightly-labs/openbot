@@ -201,8 +201,8 @@ Ask the agent that has access to Gmail to create a repeating routine with
 signed-in Gmail account available to that agent. Use the schedule to choose the polling interval.
 Manual tests bypass the check.
 
-The first scheduled check records the mailbox history ID. Later checks read one page of additions
-and pass a batch of new inbox message IDs to the routine. The host stores a hash of the account
+The first scheduled check records the mailbox history ID. Later checks skip empty pages and read up to one batch of additions
+and pass new inbox message IDs to the routine. The host stores a hash of the account
 address and a history ID per routine. A changed account starts at its current history ID.
 An expired history ID fails one check and restarts tracking from the current mailbox.
 Other Gmail errors fail the check and keep the last checkpoint. A crash between queueing the
