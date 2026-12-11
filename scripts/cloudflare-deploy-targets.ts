@@ -31,7 +31,11 @@ function affects(target: Target, path: string): boolean {
   if (/^src\/lib\/landing-(content|page-text|route|workflow)\./.test(file)) return target === "landing";
   if (/^src\/routes\/(v[12]|api|scim|health)\//.test(file)) return target === "api";
   if (/^src\/routes\/(_|app-preview\.|.*\.tsx$)/.test(file)) return target === "landing";
-  if (/^src\/server\/(site-response|content-feed|page-markdown|page-cache|llms-txt|moved-content)\./.test(file)) {
+  if (
+    /^src\/server\/(landing-account|site-response|content-feed|page-markdown|page-cache|llms-txt|moved-content)\./.test(
+      file,
+    )
+  ) {
     return target === "landing";
   }
   if (

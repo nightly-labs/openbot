@@ -32,8 +32,8 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => {
         ...(account || landing ? { "./routeTree.gen": tree } : {}),
         ...(landing
           ? {
-              "../server/site-data": fileURLToPath(new URL("../landing/account.ts", import.meta.url)),
-              "./site-data": fileURLToPath(new URL("../landing/account.ts", import.meta.url)),
+              "../server/site-data": fileURLToPath(new URL("./src/server/landing-account.ts", import.meta.url)),
+              "./site-data": fileURLToPath(new URL("./src/server/landing-account.ts", import.meta.url)),
             }
           : {}),
         "@openbot/renderer-preview": rendererPreviewAlias,

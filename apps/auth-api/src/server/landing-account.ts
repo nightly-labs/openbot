@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
-import type AccountWorker from "../auth-api/src/account-entry";
-import type { siteData as localData } from "../auth-api/src/server/site-data";
+import type AccountWorker from "../account-entry";
+import type { siteData as localData } from "./site-data";
 
 declare global {
   namespace Cloudflare {
