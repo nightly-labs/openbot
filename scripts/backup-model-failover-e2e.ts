@@ -35,6 +35,7 @@ const turnLog = join(root, "claude-turns.jsonl");
 const failingFile = join(root, "failing.json");
 const refusedModelsFile = join(root, "refused-models.json");
 const usageWindowFile = join(root, "usage-window-end");
+const usageReadLog = join(root, "usage-reads.jsonl");
 const claudeExecutable = join(root, "claude");
 const codexExecutable = join(root, "codex");
 const codexLog = join(root, "codex-turns.jsonl");
@@ -333,6 +334,7 @@ const answer = (request) => {
       const now = Math.floor(Date.now() / 1000);
       const windowEnd = Number(fs.readFileSync(${JSON.stringify(usageWindowFile)}, "utf8")) || null;
       const full = windowEnd === null ? !reset && !balanceOnly : now < windowEnd;
+      fs.appendFileSync(${JSON.stringify(usageReadLog)}, JSON.stringify({ at: Date.now(), full }) + "\\n");
       return reply({ rateLimits: { limitId: "codex", primary: { usedPercent: full ? 100 : 0, windowDurationMins: 300, resetsAt: windowEnd ?? now + 3600 }, secondary: null }, rateLimitsByLimitId: null });
     }
     case "account/rateLimitResetCredit/consume": reset = true; return reply({ outcome: "reset" });
@@ -1524,6 +1526,48 @@ try {
       assert.deepEqual(ended, [sourceText("status.agent.modelReturnedAfterLimit", { model: `ChatGPT · ${own}` })]);
       assert.equal(agentOf(agent.id).usageLimitReturn, undefined, "Nothing is left to go back to.");
       return { notes, ended };
+    } finally {
+      writeFileSync(usageWindowFile, "");
+    }
+  });
+
+  await check("after a limit ends, the agent stays on its backup while the usage window is still full", async () => {
+    await restart();
+    const agent = await createCodex("Window still full", automaticBackups);
+    const limitEnd = Math.floor(Date.now() / 1000) + 5;
+    writeFileSync(usageWindowFile, String(limitEnd));
+    try {
+      const outcome = await send(agent.id, "usage-empty usage-window-balance case:window-still-full");
+      assert.equal(outcome.status, "completed", `The task completes on its backup: ${outcome.error}`);
+      assert.equal(agentOf(agent.id).provider, "claude", "The agent is on its backup model.");
+      const windowEnd = Math.floor(Date.now() / 1000) + 45;
+      writeFileSync(usageWindowFile, String(windowEnd));
+      const fullRead = await waitFor(
+        "a usage read after the limit ended",
+        () => readLog<{ at: number; full: boolean }>(usageReadLog).find((read) => read.at >= limitEnd * 1_000 + 30_000),
+        90_000,
+      );
+      assert.equal(fullRead.full, true, "The usage read still shows a full window.");
+      const next = await send(agent.id, "Next step case:window-still-full-next");
+      assert.equal(next.status, "completed", `The next message completes: ${next.error}`);
+      assert.equal(agentOf(agent.id).provider, "claude", "The agent stays on its backup while the window is full.");
+      assert.deepEqual(
+        await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["usage-limit-ended"]),
+        [],
+        "The chat does not say that the limit ended.",
+      );
+      await waitFor(
+        "the agent to go back after the window ends",
+        () => agentOf(agent.id).provider === "codex",
+        120_000,
+      );
+      const own =
+        service.listModels().find((option) => option.provider === "codex" && option.id === CODEX_MODEL)?.name ??
+        CODEX_MODEL;
+      const ended = await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["usage-limit-ended"]);
+      assert.deepEqual(ended, [sourceText("status.agent.modelReturnedAfterLimit", { model: `ChatGPT · ${own}` })]);
+      assert.ok(Date.now() >= windowEnd * 1_000, "The agent goes back only after the usage window ends.");
+      return { limitEnd, windowEnd, fullReadAt: fullRead.at, ended };
     } finally {
       writeFileSync(usageWindowFile, "");
     }

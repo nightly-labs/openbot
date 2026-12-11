@@ -100,6 +100,8 @@ export class UsageLimitGate {
   readonly #tries = new Map<string, string>();
   readonly #readReleased = new Map<string, number>();
   readonly #seen = new Set<string>();
+  readonly #unconfirmed = new Set<string>();
+  readonly #blockedAt = new Map<string, number>();
   readonly #returnHolds = new Map<string, ReturnHold>();
 
   constructor(options: UsageLimitGateOptions) {
@@ -156,7 +158,7 @@ export class UsageLimitGate {
 
   returnConfirmed(limit: UsageLimitKey): boolean {
     const key = limitKey(limit.provider, limit.accountId, limit.model);
-    if (this.#seen.has(key)) return true;
+    if (this.#seen.has(key) && !this.#unconfirmed.has(key)) return true;
     if (!this.#returnHolds.has(key)) {
       const hold: ReturnHold = { spent: false, resetsAt: null, timer: null };
       this.#returnHolds.set(key, hold);
@@ -232,6 +234,7 @@ export class UsageLimitGate {
     const turnModel = model ?? agent.model;
     const key = limitKey(provider, accountId, turnModel);
     const dropped = this.#forgetReturnHold(key);
+    this.#blocked(key, usageLimit || spent);
     if (this.#tries.get(agentId) === key) this.#tries.delete(agentId);
     const previous = this.#failures.get(key);
     if (previous) clearTimeout(previous.timer);
@@ -344,6 +347,7 @@ export class UsageLimitGate {
     const turnModel = model ?? agent.model;
     const key = limitKey(provider, accountId, turnModel);
     const dropped = this.#forgetReturnHold(key);
+    this.#blocked(key, true);
     const limit = this.#limits.get(key) ?? {
       provider,
       accountId,
@@ -402,17 +406,23 @@ export class UsageLimitGate {
     agentId: string,
     model: string | null = null,
     run?: RunAccount,
+    turnStartedAt: number | null = null,
   ) {
     const agent = this.#agent(agentId);
     if (!agent) return;
     const { provider, accountId } = run ?? runAccountOf(agent);
     const key = limitKey(provider, accountId, model ?? agent.model);
-    this.#readReleased.delete(key);
-    this.#refusals.delete(key);
-    this.#notOfferedStreaks.delete(key);
-    if (this.#forgetReturnHold(key)) yield* this.#hooks.released({ provider, accountId, model: model ?? agent.model });
-    if (this.#limits.has(key)) yield* this.#release(key);
-    if (this.#failures.has(key)) yield* this.#releaseFailure(key);
+    if (!this.#startedBeforeBlock(key, turnStartedAt)) {
+      this.#blockedAt.delete(key);
+      this.#unconfirmed.delete(key);
+      this.#readReleased.delete(key);
+      this.#refusals.delete(key);
+      this.#notOfferedStreaks.delete(key);
+      if (this.#forgetReturnHold(key))
+        yield* this.#hooks.released({ provider, accountId, model: model ?? agent.model });
+      if (this.#limits.has(key)) yield* this.#release(key);
+      if (this.#failures.has(key)) yield* this.#releaseFailure(key);
+    }
     if (this.#hooks.signInCoversAccount(provider)) {
       const account = limitKey(provider, accountId, "");
       for (const refusedKey of [...this.#refusals.keys()])
@@ -430,6 +440,8 @@ export class UsageLimitGate {
   ) {
     const account = limitKey(provider, accountId, "");
     for (const key of [...this.#readReleased.keys()]) if (key.startsWith(account)) this.#readReleased.delete(key);
+    for (const key of [...this.#unconfirmed]) if (key.startsWith(account)) this.#unconfirmed.delete(key);
+    for (const key of [...this.#blockedAt.keys()]) if (key.startsWith(account)) this.#blockedAt.delete(key);
     for (const key of [...this.#returnHolds.keys()])
       if (key.startsWith(account) && this.#forgetReturnHold(key))
         yield* this.#hooks.released({ provider, accountId, model: key.slice(account.length) });
@@ -463,6 +475,8 @@ export class UsageLimitGate {
     for (const hold of this.#returnHolds.values()) if (hold.timer) clearTimeout(hold.timer);
     this.#returnHolds.clear();
     this.#seen.clear();
+    this.#unconfirmed.clear();
+    this.#blockedAt.clear();
     this.#announced.clear();
     yield* Scope.close(this.#scope, Exit.void);
     this.#scope = Scope.makeUnsafe();
@@ -636,8 +650,19 @@ export class UsageLimitGate {
       return;
     }
     this.#forgetReturnHold(key);
+    this.#unconfirmed.delete(key);
     yield* this.#hooks.released({ provider: limit.provider, accountId: limit.accountId, model: limit.model });
   });
+
+  #blocked(key: string, needsUsageRead: boolean): void {
+    this.#blockedAt.set(key, Date.now());
+    if (needsUsageRead) this.#unconfirmed.add(key);
+  }
+
+  #startedBeforeBlock(key: string, turnStartedAt: number | null): boolean {
+    const blockedAt = this.#blockedAt.get(key);
+    return turnStartedAt !== null && blockedAt !== undefined && turnStartedAt < blockedAt;
+  }
 
   #forgetReturnHold(key: string): boolean {
     this.#seen.add(key);
