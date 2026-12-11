@@ -656,6 +656,7 @@ export interface BuiltInProviderDriver {
   signIn: ProviderSignIn;
   signInFiles?(): readonly string[];
   rechecksFirstSignInFailure?: boolean;
+  usesSavedSignInAfterFailedLogin?: boolean;
   codeSignIn?: ProviderCodeSignIn;
   accounts?: ProviderAccountSupport;
   signOut?: ProviderCliCommand;
@@ -902,6 +903,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
   {
     id: "claude",
     signIn: { kind: "cli-command", command: CLAUDE_SIGN_IN },
+    usesSavedSignInAfterFailedLogin: true,
     codeSignIn: { kind: "cli", flow: "paste", command: CLAUDE_CODE_SIGN_IN },
     accounts: {
       homeVariable: "CLAUDE_CONFIG_DIR",

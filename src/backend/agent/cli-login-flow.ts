@@ -1,5 +1,6 @@
 import type { ProviderCodeLoginStart } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
+import { createOpenBotLogger, redactText } from "@openbot/logging";
 import { Effect, Exit, Fiber, Schema, Scope } from "effect";
 import type { AgentClient, AgentProvider } from "./../agent-client";
 import type { AgentCliInfo } from "./../cli";
@@ -11,6 +12,8 @@ import { recordRestartActivity } from "../restart-activity";
 import { stopProcessTree } from "../windows-process-tree";
 import type { CliCodeLogin, CliCodeLoginFailed } from "./cli-code-login";
 import type { ProviderProcessFailed } from "./provider-status";
+
+const logger = createOpenBotLogger("cli-login");
 
 interface PendingCliLogin {
   child?: RunningProcess;
@@ -39,6 +42,7 @@ export interface CliLoginFlowOptions {
     account: NonNullable<AccountReadResult["account"]>,
     options: { isCurrent: () => boolean },
   ): Effect.Effect<void, CliLoginFailed>;
+  usesSavedSignInAfterFailedLogin(provider: AgentProvider): boolean;
   setConnecting(provider: AgentProvider): void;
   clearConnectionState(provider: AgentProvider): void;
   setFailure(provider: AgentProvider, error: unknown, version?: string | null): void;
@@ -95,7 +99,7 @@ export class CliLoginFlow {
         done.pipe(
           toCliLoginFailed,
           Effect.flatMap(() => this.#complete(provider, pending)),
-          Effect.catch((failure) => this.#fail(provider, pending, failure.cause).pipe(Effect.as(false))),
+          Effect.catch((failure) => this.#afterFailedLogin(provider, pending, failure.cause)),
           Effect.ensuring(Scope.close(scope, Exit.void)),
         ),
         this.#options.scope(),
@@ -188,20 +192,51 @@ export class CliLoginFlow {
     pending: PendingCliLogin,
   ) {
     if (this.#pending.get(provider) !== pending) return false;
-    return yield* Effect.gen({ self: this }, function* () {
-      const candidate = yield* this.#options.authenticate(provider, pending.cli);
-      if (this.#pending.get(provider) !== pending) {
-        yield* candidate.client.stop().pipe(toCliLoginFailed).pipe(Effect.ignore);
-        return false;
-      }
-      yield* this.#options.activate(provider, candidate.client, pending.cli, candidate.account, {
-        isCurrent: () => this.#pending.get(provider) === pending,
-      });
-      if (this.#pending.get(provider) !== pending) return false;
-      this.#pending.delete(provider);
-      return true;
-    }).pipe(Effect.catch((failure) => this.#fail(provider, pending, failure.cause).pipe(Effect.as(false))));
+    return yield* this.#connectSignedIn(provider, pending).pipe(
+      Effect.catch((failure) => this.#fail(provider, pending, failure.cause).pipe(Effect.as(false))),
+    );
   }, Effect.uninterruptible);
+
+  readonly #afterFailedLogin = Effect.fn("CliLogin.afterFailedLogin")(function* (
+    this: CliLoginFlow,
+    provider: AgentProvider,
+    pending: PendingCliLogin,
+    error: unknown,
+  ) {
+    if (this.#pending.get(provider) !== pending || !this.#options.usesSavedSignInAfterFailedLogin(provider)) {
+      yield* this.#fail(provider, pending, error);
+      return false;
+    }
+    yield* (pending.child ? stopProcessTree(pending.child) : Effect.void).pipe(Effect.ignore);
+    return yield* this.#connectSignedIn(provider, pending).pipe(
+      Effect.catch((failure) =>
+        Effect.sync(() =>
+          logger.info("The saved sign-in did not connect after a failed login.", {
+            provider,
+            reason: redactText(failure.cause instanceof Error ? failure.cause.message : String(failure.cause)),
+          }),
+        ).pipe(Effect.andThen(this.#fail(provider, pending, error)), Effect.as(false)),
+      ),
+    );
+  }, Effect.uninterruptible);
+
+  readonly #connectSignedIn = Effect.fn("CliLogin.connectSignedIn")(function* (
+    this: CliLoginFlow,
+    provider: AgentProvider,
+    pending: PendingCliLogin,
+  ) {
+    const candidate = yield* this.#options.authenticate(provider, pending.cli);
+    if (this.#pending.get(provider) !== pending) {
+      yield* candidate.client.stop().pipe(toCliLoginFailed).pipe(Effect.ignore);
+      return false;
+    }
+    yield* this.#options.activate(provider, candidate.client, pending.cli, candidate.account, {
+      isCurrent: () => this.#pending.get(provider) === pending,
+    });
+    if (this.#pending.get(provider) !== pending) return false;
+    this.#pending.delete(provider);
+    return true;
+  });
 
   readonly #fail = Effect.fn("CliLogin.fail")(function* (
     this: CliLoginFlow,
