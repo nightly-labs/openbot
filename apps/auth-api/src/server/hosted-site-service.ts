@@ -1,3 +1,4 @@
+import { DASHBOARD_ARTIFACT_DESCRIPTION } from "@openbot/contracts/artifact-links";
 import {
   type HostedSiteRouteManifest,
   hostedSiteBlockKey,
@@ -20,8 +21,13 @@ import {
   type DeploymentRow,
   deploymentResultIds,
   descriptiveSlug,
+  HOSTED_SITE_PAGE_SQL,
+  type HostedSitePageRow,
   type HostedSiteSummary,
+  hostedSiteHostname,
+  hostedSitePage,
   inactiveSiteError,
+  isHostedSiteLabel,
   mapSite,
   parseManifest,
   parseStoredSiteSummary,
@@ -235,7 +241,11 @@ export class HostedSiteService {
       }
       const room = bucketHasRoomSql(bucket, userId, null, now);
       const siteId = crypto.randomUUID();
-      const hostname = yield* this.uniqueHostnameEffect(`${request.title} ${request.description}`);
+      const hostname = yield* this.uniqueHostnameEffect(
+        request.description === DASHBOARD_ARTIFACT_DESCRIPTION
+          ? request.title
+          : `${request.title} ${request.description}`,
+      );
       const statements = [
         database
           .prepare(
@@ -675,6 +685,23 @@ export class HostedSiteService {
             );
           }),
       );
+    },
+    (operation) => operation.pipe(Effect.provide(HostedSiteStorage.layer(this.database, this.bucket))),
+  );
+
+  readonly page = Effect.fn("HostedSites.page")(
+    { self: this },
+    function* (label: string) {
+      const { database } = yield* HostedSiteStorage;
+      if (!isHostedSiteLabel(label)) return hostedSitePage("", null, this.now());
+      const hostname = hostedSiteHostname(label);
+      const row = yield* siteCall(() =>
+        database
+          .prepare(HOSTED_SITE_PAGE_SQL)
+          .bind(hostname, DASHBOARD_ARTIFACT_DESCRIPTION)
+          .first<HostedSitePageRow>(),
+      );
+      return hostedSitePage(hostname, row, this.now(), this.localSiteOrigin);
     },
     (operation) => operation.pipe(Effect.provide(HostedSiteStorage.layer(this.database, this.bucket))),
   );

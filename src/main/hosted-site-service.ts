@@ -87,6 +87,8 @@ export class HostedSiteDesktopService {
   constructor(
     private readonly auth: HostedSiteAuthClient,
     private readonly serverCredential: () => HostedSiteServerCredential | null = () => null,
+    private readonly onDeleted: (siteId: string) => Effect.Effect<void, { readonly cause: unknown }> = () =>
+      Effect.void,
   ) {}
 
   list(): Effect.Effect<HostedSiteList, HostedSiteFailure> {
@@ -192,7 +194,10 @@ export class HostedSiteDesktopService {
         { method: "DELETE", headers: { "Idempotency-Key": key, ...headers } },
         decodeDeleteResult,
       )
-      .pipe(toHostedSiteFailure);
+      .pipe(
+        Effect.tap(() => this.onDeleted(siteId)),
+        toHostedSiteFailure,
+      );
   }
 
   private readonly upload = Effect.fn("HostedSite.upload")(function* (

@@ -32,6 +32,7 @@ import { createChannelToolSchema, listChannelsToolSchema, updateChannelToolSchem
 import { setCommitCoAuthorToolSchema } from "./agent/commit-co-author-tool";
 import { CREDIT_MEDIA_TOOL_DEFINITIONS } from "./agent/credit-media-tools";
 import { CRM_TOOL_DEFINITIONS } from "./agent/crm-tool";
+import { DASHBOARD_PAGE_TOOL_DESCRIPTION, dashboardPageToolSchema } from "./agent/dashboard-page-tools";
 import { dashboardToolSchema } from "./agent/dashboard-tools";
 import { DATA_TOOL_DEFINITIONS } from "./agent/data-tools";
 import { deleteAgentToolSchema } from "./agent/delete-agent-tool";
@@ -404,6 +405,11 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     description:
       'Keep cards on the user\'s Dashboard. list gives each card\'s cardId, title, content and size; with cardId, its chart lines. add needs title and one of chart (the lines inside a ```chart block), number, numbers or text, and request, the user\'s words it answers. number takes an optional caption, change, and trend or progress. numbers is 2 to 4 related values. update changes title, request or content; move puts cardId before before, or last; resize sets cols and rows (1 to 4); remove deletes cardId. A size that does not fit is refused with the nearest one. refresh {command, everySeconds} runs the shell command in your workspace now and every everySeconds (10 to 86400), with no model turn, and shows its output: chart lines, a number with an optional caption on line 2, JSON of the number or numbers fields such as {"number":"7","trend":[3,7]}, or text. Use a routine for data that needs your judgment. refresh null stops it. Add or remove a card only when the user asks.',
     shape: dashboardToolSchema.shape,
+  },
+  {
+    name: "dashboard_page",
+    description: DASHBOARD_PAGE_TOOL_DESCRIPTION,
+    shape: dashboardPageToolSchema.shape,
   },
   {
     name: "html_preview",

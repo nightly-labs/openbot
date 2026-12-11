@@ -21,6 +21,7 @@ import { unloadedHistory } from "@openbot/ui/features/conversation/ChatScrollRai
 import { sidebarAgentWaits } from "@openbot/ui/features/sidebar/sidebar-agent-states";
 import { useText } from "@openbot/ui/text";
 import { createMemo } from "solid-js";
+import { appPort } from "../../app-port";
 import { ProviderSignInDialogs } from "../../components/ProviderSignInDialogs";
 import { useNavigation } from "../../navigation";
 import { usePlatform } from "../../platform";
@@ -46,6 +47,8 @@ import { useChannels } from "../channels/channels-context";
 import { useConnectors } from "../connectors/connectors-context";
 import { useCustomAgents } from "../custom-agents/custom-agents-context";
 import { useCustomProviders } from "../custom-providers/custom-providers-context";
+import { serverHasDashboardPages } from "../dashboard/dashboard-access";
+import { requestDashboardPage } from "../dashboard/dashboard-pages-store";
 import { useRemoteDesktop } from "../remote-desktop/remote-desktop-context";
 import { useServerActions } from "../servers/server-actions";
 import {
@@ -198,6 +201,16 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     activeServer()?.kind === "remote" && (!serverScope.loaded() || !conversations[activeAgent()?.id ?? ""]?.loaded);
   const panelAgentStatus = () => (remoteLoading() ? { ...agentStatus(), phase: "starting" as const } : agentStatus());
   const usage = useUsage();
+  const dashboardPageOpener = () => {
+    const server = activeServer();
+    if (platform.landingPreview || !serverHasDashboardPages(server) || !server) return undefined;
+    const serverId = server.id;
+    return (pageId: string, trigger: HTMLElement | null) => {
+      requestDashboardPage(serverId, pageId);
+      if (platform.secondaryWindow) void appPort().openDashboardWindow({ serverId });
+      else usage.openDashboard(serverId, trigger);
+    };
+  };
   const windowPage = useWindowPage();
   const mediaApproval = useDesktopMediaApproval();
   const auth = useAuth();
@@ -506,6 +519,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
           () => ({ platform: platform.appInfo()?.platform, chatWindow: platform.secondaryWindow }),
           openAppSettingRow,
         )}
+        onOpenDashboardPage={dashboardPageOpener()}
         onOpenMcpSignIn={(() => {
           const server = activeServer();
           if (!server || (server.kind === "remote" && !remoteMcpSignIn(server))) return undefined;

@@ -52,6 +52,7 @@ import { Route as HomeZhRouteImport } from './routes/_home/zh'
 import { Route as PricingPricingRouteImport } from './routes/_pricing/pricing'
 import { Route as TeamsTeamsRouteImport } from './routes/_teams/teams'
 import { Route as AgentsTemplateIdRouteImport } from './routes/agents/$templateId'
+import { Route as ArtifactsLabelRouteImport } from './routes/artifacts/$label'
 import { Route as BillingReturnRouteImport } from './routes/billing/return'
 import { Route as BrandIndexRouteImport } from './routes/brand/index'
 import { Route as BrandFileRouteImport } from './routes/brand/$file'
@@ -542,6 +543,11 @@ const TeamsTeamsRoute = TeamsTeamsRouteImport.update({
 const AgentsTemplateIdRoute = AgentsTemplateIdRouteImport.update({
   id: '/agents/$templateId',
   path: '/agents/$templateId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ArtifactsLabelRoute = ArtifactsLabelRouteImport.update({
+  id: '/artifacts/$label',
+  path: '/artifacts/$label',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BillingReturnRoute = BillingReturnRouteImport.update({
@@ -2071,6 +2077,7 @@ export interface FileRoutesByFullPath {
   '/pricing': typeof PricingPricingRoute
   '/teams': typeof TeamsTeamsRoute
   '/agents/$templateId': typeof AgentsTemplateIdRoute
+  '/artifacts/$label': typeof ArtifactsLabelRoute
   '/billing/return': typeof BillingReturnRoute
   '/brand/$file': typeof BrandFileRoute
   '/compare/$slug': typeof CompareSlugRoute
@@ -2391,6 +2398,7 @@ export interface FileRoutesByTo {
   '/pricing': typeof PricingPricingRoute
   '/teams': typeof TeamsTeamsRoute
   '/agents/$templateId': typeof AgentsTemplateIdRoute
+  '/artifacts/$label': typeof ArtifactsLabelRoute
   '/billing/return': typeof BillingReturnRoute
   '/brand/$file': typeof BrandFileRoute
   '/compare/$slug': typeof CompareSlugRoute
@@ -2715,6 +2723,7 @@ export interface FileRoutesById {
   '/_pricing/pricing': typeof PricingPricingRoute
   '/_teams/teams': typeof TeamsTeamsRoute
   '/agents/$templateId': typeof AgentsTemplateIdRoute
+  '/artifacts/$label': typeof ArtifactsLabelRoute
   '/billing/return': typeof BillingReturnRoute
   '/brand/$file': typeof BrandFileRoute
   '/compare/$slug': typeof CompareSlugRoute
@@ -3038,6 +3047,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/teams'
     | '/agents/$templateId'
+    | '/artifacts/$label'
     | '/billing/return'
     | '/brand/$file'
     | '/compare/$slug'
@@ -3358,6 +3368,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/teams'
     | '/agents/$templateId'
+    | '/artifacts/$label'
     | '/billing/return'
     | '/brand/$file'
     | '/compare/$slug'
@@ -3681,6 +3692,7 @@ export interface FileRouteTypes {
     | '/_pricing/pricing'
     | '/_teams/teams'
     | '/agents/$templateId'
+    | '/artifacts/$label'
     | '/billing/return'
     | '/brand/$file'
     | '/compare/$slug'
@@ -3988,6 +4000,7 @@ export interface RootRouteChildren {
   DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
   DotwellKnownJwksDotjsonRoute: typeof DotwellKnownJwksDotjsonRoute
   AgentsTemplateIdRoute: typeof AgentsTemplateIdRoute
+  ArtifactsLabelRoute: typeof ArtifactsLabelRoute
   BillingReturnRoute: typeof BillingReturnRoute
   BrandFileRoute: typeof BrandFileRoute
   CompareSlugRoute: typeof CompareSlugRoute
@@ -4483,6 +4496,13 @@ declare module '@tanstack/solid-router' {
       path: '/agents/$templateId'
       fullPath: '/agents/$templateId'
       preLoaderRoute: typeof AgentsTemplateIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/artifacts/$label': {
+      id: '/artifacts/$label'
+      path: '/artifacts/$label'
+      fullPath: '/artifacts/$label'
+      preLoaderRoute: typeof ArtifactsLabelRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/billing/return': {
@@ -6818,6 +6838,7 @@ const rootRouteChildren: RootRouteChildren = {
     DotwellKnownAppleAppSiteAssociationRoute,
   DotwellKnownJwksDotjsonRoute: DotwellKnownJwksDotjsonRoute,
   AgentsTemplateIdRoute: AgentsTemplateIdRoute,
+  ArtifactsLabelRoute: ArtifactsLabelRoute,
   BillingReturnRoute: BillingReturnRoute,
   BrandFileRoute: BrandFileRoute,
   CompareSlugRoute: CompareSlugRoute,

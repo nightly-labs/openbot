@@ -198,6 +198,23 @@ export function reportSiteText(t: AppTranslate) {
 
 export type ReportSiteText = ReturnType<typeof reportSiteText>;
 
+export function artifactPageText(t: AppTranslate, siteTitle: string) {
+  const title = siteTitle.trim() || t("sitePage.artifact.untitled");
+  return {
+    title,
+    pageTitle: t("sitePage.artifact.pageTitle", { title }),
+    madeWith: t("sitePage.artifact.madeWith"),
+    openInNewTab: t("sitePage.artifact.openInNewTab"),
+    unavailablePageTitle: t("sitePage.artifact.unavailablePageTitle"),
+    unavailableTitle: t("sitePage.artifact.unavailableTitle"),
+    goneBody: t("sitePage.artifact.goneBody"),
+    missingBody: t("sitePage.artifact.missingBody"),
+    home: t("sitePage.artifact.home"),
+  };
+}
+
+export type ArtifactPageText = ReturnType<typeof artifactPageText>;
+
 function pageErrorText(t: AppTranslate) {
   return {
     title: t("sitePage.error.title"),

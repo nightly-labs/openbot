@@ -17,6 +17,7 @@ import { CONVERSATION_MEMORY_CHANGES_ITEM_TYPE } from "./ipc-conversation-memory
 import { ROUTINE_QUIET_ANSWER_ITEM_TYPE } from "./ipc-conversation-messages";
 import { CONVERSATION_PLAN_ITEM_TYPE } from "./ipc-conversation-plan";
 import { CONVERSATION_SUBAGENTS_ITEM_TYPE } from "./ipc-conversation-subagents";
+import { DASHBOARD_PAGE_EVENT_ITEM_TYPE_PREFIX } from "./ipc-dashboard-pages";
 import { MARKETPLACE_SUGGESTION_ITEM_TYPE_PREFIX } from "./marketplace-suggestion-events";
 import { SETTING_LINK_ITEM_TYPE_PREFIX } from "./setting-links";
 import { SKILL_EVENT_ITEM_TYPE_PREFIX } from "./skill-conversation-events";
@@ -45,6 +46,7 @@ export const READ_EXCLUDED_ITEM_TYPE_PREFIXES = [
   MARKETPLACE_SUGGESTION_ITEM_TYPE_PREFIX,
   SETTING_LINK_ITEM_TYPE_PREFIX,
   GOOGLE_APPS_STOP_ITEM_TYPE_PREFIX,
+  DASHBOARD_PAGE_EVENT_ITEM_TYPE_PREFIX,
   MODEL_SWITCH_ITEM_TYPE_PREFIX,
   SIGN_IN_FAILURE_ITEM_TYPE_PREFIX,
 ] as const;

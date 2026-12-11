@@ -104,6 +104,65 @@ value and caption. The saved file has version 2 since these forms, so an older a
 does not set it aside as damaged. A refresh command gives a number form as one JSON object with
 `number` or `numbers`. The value text of the desktop card scales with the card size.
 
+The optional `dashboard-pages-v1` capability (`team-protocol/dashboard-pages-v1.ts`, protocol 10 only)
+adds Dashboard pages: Markdown or HTML reports that agents keep. `POST /v1/dashboard/pages` lists the pages
+without their Markdown, `POST /v1/dashboard/pages/read` gives one page (`{ page: null }` when the member
+cannot see it), and `POST /v1/dashboard/pages/actions` removes a page, makes it the main page, or publishes it. Only agents write pages, with the
+`openbot.dashboard_page` tool, and an agent changes or removes only its own pages. The host keeps the
+pages in `openbot-dashboard-pages-v1.json` in its user data (`src/backend/dashboard-pages-store.ts`);
+`src/main/dashboard-pages-service.ts` serves the `storage:list-dashboard-pages`,
+`storage:get-dashboard-page` and `storage:change-dashboard-pages` IPC and the routes. A page can link one
+routine of its agent; `nextRefreshAt` is the next run of that routine while it is active. Buttons,
+questions and block edits on a page are normal chat messages to its agent, so they need no route. The
+visibility and access rules, the 404 and 400 answers, the passive list and read routes, and the
+removal with the agent are the same as for cards. The `dashboard-pages-changed` event carries no data.
+The instance transfer does not carry the pages. An agent names a page in a reply with a Markdown link
+`[Title](dashboard:<pageId>)` (the tool results give it as `chatLink`). The chat shows it as a chip that
+opens the page; it is not a chat tag, so the protocol adapters do not change it, and an older client or
+the phone shows only the title.
+
+The `publish` action makes a page public as a hosted site (`src/main/dashboard-page-publisher.ts`). Only
+an owner or admin can publish, and only when the host is signed in to OpenBot; otherwise the route
+answers 403 or 409. The list sets `canPublish` for such a member. A Markdown page becomes one static
+HTML file with no scripts (`src/main/dashboard-page-static.ts`); an HTML page goes as it is. Both pass
+through `redactSecrets`. The host uploads the file with `HostedSiteDesktopService` and keeps the site ID
+and content hash in the page. The public link is `https://openbot.run/artifacts/<label>`, where `<label>`
+is the first label of the site hostname; the account service page at that path
+(`apps/auth-api/src/routes/artifacts/$label.tsx`) shows the site in a sandboxed frame, with 404 for an
+missing or unrelated site and 410 for a removed, blocked or expired report. The lookup requires the
+`DASHBOARD_ARTIFACT_DESCRIPTION` marker. It does not return the management description. A change to a published page does not upload it
+again: the host records the page `updatedAt` of each publish in `published.pageUpdatedAt`, and the list
+and the read routes set `publicOutdated: true` while the page has changed since then. A new `publish`
+with no `password` field ("Update public page" in the page options) replaces the same site and keeps the
+protection. The host checks `expectedUpdatedAt` under the publication lock and returns 409 for a
+stale request. A matching content hash avoids a new upload. An older publication without the
+`expiresAt` field needs one explicit update to register the report. An expired link disappears
+from reads. The next publication creates a new site and keeps the previous protection.
+
+Any member with permission to change a page can stop publication. The host serializes publication,
+withdrawal and removal. It deletes the site before it removes the private page. If the site deletion
+fails, the user can try again. A deletion through the host's site settings also clears the link.
+Agent removal saves outstanding site IDs in `pendingDeletes` in the same file write that removes
+the pages. The host retries these deletions at startup, at sign-in and on page changes.
+
+The `dashboard_page` tool also has `show`, `publish` and `unpublish`. `show` posts a
+`dashboard-page:shown:<pageId>` card in the agent's own chat for a visible page. The tool uses
+the access of all requesters, including for delegated work. Channels and external chats have no
+access. An agent can publish or withdraw only its own pages. Publication requires a signed-in host
+and a direct request from an owner or admin. A routine can edit a private page. It cannot publish.
+The agent uses the normal approval process for publication, withdrawal and page deletion. A
+password in chat stays in the tool trace. The host excludes it from logs and approval text.
+
+A `publish` action can have a `password` (8 to 128 characters after NFC): a text sets a new password,
+`null` removes it, and no field keeps the current one. A password on another action gets 400. The host
+derives a key with PBKDF2-SHA256 (600,000 iterations, 16-byte salt) and encrypts the page with
+AES-256-GCM (`src/main/dashboard-page-protection.ts`). It uploads an unlock page with the encrypted
+page, the salt, the IV and its texts in all translated languages; the visitor's browser derives the
+same key with WebCrypto and writes the decrypted page into the document. The site title is "Protected
+page". The page keeps `published.access` (`salt`, `key`) on the host only; the list and the read routes
+give only `protected: true`. The content hash includes the salt, so a new password uploads the page
+again, and an update with no password field keeps the key with a new IV.
+
 Mobile shows the Dashboard as a drawer tool (`apps/mobile/src/features/dashboard/`). As for Library,
 the row always shows; on a host without the capability the screen says that the server needs an update.
 The search shortcut shows only when the host has the capability. The screen shows the cards in one
