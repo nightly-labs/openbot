@@ -39,8 +39,8 @@ import { optionalPayload, requireString } from "./validation";
 
 const MAX_API_KEY_LENGTH = 512;
 
-function signInLinkAllowed(url: URL): boolean {
-  return url.protocol === "https:" || isGoogleLocalSignInPage(url);
+function signInLinkAllowed(provider: AgentProviderId, url: URL): boolean {
+  return url.protocol === "https:" || (provider === "antigravity" && isGoogleLocalSignInPage(url));
 }
 
 export interface ProviderIpcDependencies {
@@ -66,7 +66,7 @@ export function providerIpcHandlers({
         provider,
         async (value) => {
           const url = new URL(value);
-          if (!signInLinkAllowed(url)) throw new Error(sourceText("error.provider.httpsSignInLinkOnly"));
+          if (!signInLinkAllowed(provider, url)) throw new Error(sourceText("error.provider.httpsSignInLinkOnly"));
           signInPages.opened(provider, url.toString());
           await openLink(url.toString());
         },
@@ -145,7 +145,7 @@ export function providerIpcHandlers({
         runCauseEffect(
           service.connectProviderAccount(provider, accountId, async (value) => {
             const url = new URL(value);
-            if (!signInLinkAllowed(url)) throw new Error(sourceText("error.provider.httpsSignInLinkOnly"));
+            if (!signInLinkAllowed(provider, url)) throw new Error(sourceText("error.provider.httpsSignInLinkOnly"));
             await openLink(url.toString());
           }),
         ),

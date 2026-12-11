@@ -194,7 +194,15 @@ try {
   const strangePage = await signInThroughLocalPage("other-local-page", localAgent, "http://127.0.0.1:4173/settings");
   report.localPage.push(strangePage);
   assert.deepEqual(strangePage.opened, [], "another local page does not open");
-  assert.notEqual(strangePage.error, null, "another local page stops the sign-in");
+  assert.equal(
+    strangePage.error,
+    sourceText(
+      process.platform === "linux"
+        ? "error.provider.geminiBrowserUnavailable"
+        : "error.provider.geminiBrowserOpenFailed",
+    ),
+    "another local page stops the sign-in with the browser text",
+  );
 
   report.pageCheck = Object.fromEntries(
     [
