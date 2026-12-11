@@ -9,7 +9,7 @@ import { useConversationViewScope } from "./conversation-scope";
 import { openBrowserTabInMainWindow } from "./open-browser-tab-in-main-window";
 
 export function ConversationBrowserTabNotice() {
-  const { props, browserTabNotice, noticeBrowserTabs, openBrowserTakeoverTab } = useConversationViewScope();
+  const { props, browserTabNotice, noticeBrowserTabs, showBrowserTabInPanel } = useConversationViewScope();
   const { t } = useText();
   const tabTitle = useBrowserTabTitle();
   const platform = usePlatform();
@@ -19,7 +19,7 @@ export function ConversationBrowserTabNotice() {
     const chatWindow = platform.chatWindow;
     const agentId = props.agent?.id;
     if (chatWindow && agentId) openBrowserTabInMainWindow({ serverId: chatWindow.serverId, agentId, tabId: tab.id });
-    else openBrowserTakeoverTab(tab);
+    else showBrowserTabInPanel(tab);
   };
   return (
     <ComposerStackCard when={browserTabNotice()}>

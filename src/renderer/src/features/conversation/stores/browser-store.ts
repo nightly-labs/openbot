@@ -334,6 +334,16 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     if (owner && showTabInAgentChat(tab, owner.id)) deps.props.onSelectAgent(owner.id);
   }
 
+  function showBrowserTabInPanel(tab: BrowserTab) {
+    if (!browserTabs().some((entry) => entry.id === tab.id)) {
+      openBrowserTakeoverTab(tab);
+      return;
+    }
+    if (!browserInteractionAvailable() || closingBrowserTabIds.has(tab.id)) return;
+    activateBrowserTab(tab.id);
+    deps.panels.setActiveRightPanel("browser");
+  }
+
   function showTabInAgentChat(tab: BrowserTab, agentId: string): boolean {
     if (!browserInteractionAvailable() || closingBrowserTabIds.has(tab.id)) return false;
     deps.props.onActivateBrowserTab(tab.id);
@@ -947,6 +957,7 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     browserTakeoverResolution,
     respondToBrowserTakeover,
     openBrowserTakeoverTab,
+    showBrowserTabInPanel,
     openWaitingAgent,
     canOpenBrowserTakeoverTab,
     browserTabNotice,
