@@ -47,13 +47,19 @@ export function createWebConversationView(options: {
     };
   });
   const [answeredPrompt, setAnsweredPrompt] = createSignal<{ prompt: PromptEvent; presented: boolean }>();
-  const isAnswered = (turnId: string, requestId: string | number) => {
+  const [answeredRequests, setAnsweredRequests] = createSignal<ReadonlySet<string | null>>(new Set());
+  const isLastAnswered = (turnId: string, requestId: string | number) => {
     const answered = answeredPrompt()?.prompt;
     return answered?.turnId === turnId && String(answered.requestId) === String(requestId);
   };
+  const isAnswered = (turnId: string, requestId: string | number) =>
+    isLastAnswered(turnId, requestId) || answeredRequests().has(promptRequestKey(turnId, requestId));
   createEffect(
     () => ({ agentId: workspace.state.selectedId, hidden: options.hidden() }),
-    () => setAnsweredPrompt(undefined),
+    () => {
+      setAnsweredPrompt(undefined);
+      setAnsweredRequests(new Set<string | null>());
+    },
   );
   const promptPage = () => {
     const thread = options.thread();
@@ -147,11 +153,18 @@ export function createWebConversationView(options: {
   ): Promise<boolean> {
     const question = prompt();
     if (!question) return false;
+    const requestKey = promptRequestKey(question.turnId, question.requestId);
     setAnsweredPrompt({ prompt: question, presented: false });
+    setAnsweredRequests((current) => new Set(current).add(requestKey));
     try {
       await workspace.answer({ requestId: question.requestId, answers });
     } catch (error) {
       setAnsweredPrompt(undefined);
+      setAnsweredRequests((current) => {
+        const next = new Set(current);
+        next.delete(requestKey);
+        return next;
+      });
       if (!options?.onError) throw error;
       options.onError(error);
       return false;
@@ -160,7 +173,7 @@ export function createWebConversationView(options: {
   }
   function presentPromptResolution(turnId: string, requestId: string | number): void {
     const answered = answeredPrompt();
-    if (answered && isAnswered(turnId, requestId)) setAnsweredPrompt({ ...answered, presented: true });
+    if (answered && isLastAnswered(turnId, requestId)) setAnsweredPrompt({ ...answered, presented: true });
   }
   async function respondToApproval(decision: RespondToApprovalInput["decision"]): Promise<boolean> {
     const item = approval();
