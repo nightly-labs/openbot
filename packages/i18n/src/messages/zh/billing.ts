@@ -226,6 +226,10 @@ export const messages = {
   "billing.license.invite.title": "将用户添加到许可证？",
   "billing.license.invite.description": "该邀请会为你的许可证增加 1 位用户：每月多 {price}。",
   "billing.license.invite.confirm": "添加用户并邀请",
+  "billing.license.invite.linkDescription": "要让新成员通过此链接加入，请为你的许可证增加 1 位用户：每月多 {price}。",
+  "billing.license.invite.linkNote":
+    "已在使用你服务器的人可以通过链接加入，无需额外费用。许可证已满时，新成员无法通过此链接加入。",
+  "billing.license.invite.linkOnly": "仅创建链接",
   "billing.license.invite.oneUser":
     "你的许可证只包含 1 位用户。该邀请会将其改为 {users} 位用户的团队版：每月多 {price}。",
   "billing.license.invite.confirmTeam": "改为团队版并邀请",
