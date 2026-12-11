@@ -691,9 +691,15 @@ import { routeWorkflowBuilder } from "./team-api/route-workflow-builder";
 import { routeWorkflowFolders } from "./team-api/route-workflow-folders";
 import { routeWorkflows } from "./team-api/route-workflows";
 import { routeWorkspaceDirectory } from "./team-api/route-workspace-directory";
-import { type TeamSyncViewer, teamSyncCollections, teamSyncViewerKey } from "./team-api/sync-collections";
-import { SyncHub } from "./team-api/sync-hub";
-import { type TeamSyncLogBody, type TeamSyncLogSources, teamSyncLogs, teamSyncPageMetas } from "./team-api/sync-logs";
+import { type TeamSyncViewer, teamSyncCollections, teamSyncViewer } from "./team-api/sync-collections";
+import { SyncHub, type SyncHubViewer } from "./team-api/sync-hub";
+import {
+  channelWaitsMark,
+  type TeamSyncLogBody,
+  type TeamSyncLogSources,
+  teamSyncLogs,
+  teamSyncPageMetas,
+} from "./team-api/sync-logs";
 import { WorkflowPresenceRelay, type WorkflowPresenceSeat } from "./team-api/workflow-presence-relay";
 import { visibleWorkflowIds, workflowVisibleTo } from "./team-api/workflow-visibility";
 import { TeamStoreError } from "./team-store";
@@ -819,6 +825,7 @@ export class TeamApiServer {
   );
   #syncAgentsLoaded = false;
   #syncAgentShape: string | null = null;
+  readonly #channelWaitsMarks = new Map<string, string>();
   readonly #pendingLegacyConversationReads = new Map<string, PendingLegacyConversationRead>();
   #legacyConversationScope = Scope.makeUnsafe();
   #hostRestart: HostRestartEvent = { type: HOST_RESTART_EVENT, state: "none", version: null };
@@ -2305,6 +2312,7 @@ export class TeamApiServer {
     this.#hiddenAgentIdsMemo = null;
     this.#signalSync(broadcast);
     this.#signalSyncLog(broadcast);
+    this.#sync.flush();
     type EncodedPayload = { value: string | null; bytes: number };
     const filteredConversationPayloads = new Map<string, EncodedPayload>();
     let agents = () => {
@@ -2871,8 +2879,8 @@ export class TeamApiServer {
       },
     };
     this.#sync.open(client, {
-      send: (message) => {
-        if (client.readyState === webSockets.WebSocket.OPEN) client.send(JSON.stringify(message));
+      send: (_message, text) => {
+        if (client.readyState === webSockets.WebSocket.OPEN) client.send(text);
       },
       viewer: () => this.#syncViewer(connection),
     });
@@ -3564,7 +3572,6 @@ export class TeamApiServer {
       if (change === "all") this.#sync.changedAll();
       else this.#sync.changed(change.name, change.keys);
     }
-    this.#sync.flush();
   }
 
   #syncLogResponse(viewer: TeamSyncViewer, method: string, path: string, value: TeamSyncLogBody): unknown {
@@ -3595,10 +3602,19 @@ export class TeamApiServer {
     if (!change) return;
     if (change.log) this.#sync.changedLog(change.log);
     this.#sync.changed(change.meta);
-    this.#sync.flush();
+    if (event.type === "channels-changed" && this.#channelWaitsChanged(event.channelId))
+      this.#sync.changed(CHANNEL_PAGE_META_SYNC_COLLECTION.name);
   }
 
-  #syncViewer(connection: EventClientState): { key: string; value: TeamSyncViewer } {
+  #channelWaitsChanged(channelId: string): boolean {
+    const mark = channelWaitsMark(this.#syncLogSources, channelId);
+    const previous = this.#channelWaitsMarks.get(channelId);
+    if (mark === null) this.#channelWaitsMarks.delete(channelId);
+    else this.#channelWaitsMarks.set(channelId, mark);
+    return mark === null || mark !== previous;
+  }
+
+  #syncViewer(connection: EventClientState): SyncHubViewer<TeamSyncViewer> {
     const member = this.#connectionMember(connection);
     const viewer: TeamSyncViewer = {
       member,
@@ -3606,7 +3622,7 @@ export class TeamApiServer {
       hiddenAgentIds: this.hiddenAgentIds(eventProtocol(connection.capabilities), connection.capabilities, member),
       capabilities: connection.capabilities,
     };
-    return { key: teamSyncViewerKey(viewer), value: viewer };
+    return teamSyncViewer(viewer);
   }
 
   #connectionMember(connection: EventClientState): AccessMember {
@@ -4167,7 +4183,7 @@ function syncLogChange(event: AgentEvent): { log: string | null; meta: string } 
     case "channels-changed":
       return {
         log: syncName(CHANNEL_MESSAGES_SYNC_LOG.name, event.channelId),
-        meta: CHANNEL_PAGE_META_SYNC_COLLECTION.name,
+        meta: syncName(CHANNEL_PAGE_META_SYNC_COLLECTION.name, event.channelId),
       };
     default:
       return null;
