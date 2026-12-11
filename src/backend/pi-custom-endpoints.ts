@@ -1,7 +1,9 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { access, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CustomProviderReasoningEffort } from "@openbot/contracts/ipc";
+import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
 import {
   type CustomProviderConfig,
@@ -10,9 +12,16 @@ import {
   isMistralApi,
 } from "./opencode-config";
 import type { PiMcpExtension } from "./pi-mcp";
-import { providerCall } from "./provider-client-effects";
+import { setPiSubagentChildExtension } from "./pi-subagent-settings";
+import { type ProviderClientOperationError, providerCall } from "./provider-client-effects";
+
+const logger = createOpenBotLogger("provider-runtime");
 
 const VARIABLE = "OPENBOT_PI_CUSTOM_ENDPOINTS";
+const FILE_VARIABLE = "OPENBOT_PI_CUSTOM_ENDPOINTS_FILE";
+const FOLDER = "pi-custom-endpoints";
+const EXTENSION_FILE = "custom-endpoints.mjs";
+const PAYLOAD_FILE = "endpoints.json";
 
 const DEFAULT_CONTEXT_WINDOW = 128_000;
 
@@ -100,9 +109,21 @@ function thinkingLevelMap(
   };
 }
 
-const SOURCE = `export default function (pi) {
+const SOURCE = `import { readFileSync } from "node:fs";
+
+function savedPayload() {
+  const path = process.env.${FILE_VARIABLE};
+  if (!path) return undefined;
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return undefined;
+  }
+}
+
+export default function (pi) {
   const slot = Symbol.for("openbot.pi.customEndpoints");
-  globalThis[slot] ??= process.env.${VARIABLE};
+  globalThis[slot] ??= process.env.${VARIABLE} ?? savedPayload();
   delete process.env.${VARIABLE};
   const payload = globalThis[slot];
   if (!payload) return;
@@ -161,23 +182,89 @@ export function piCustomEndpointSecrets(endpoints: readonly CustomProviderConfig
   return customProviderSecretValues(endpoints.filter((endpoint) => endpoint.models.length > 0));
 }
 
-export const createPiCustomEndpointExtension = Effect.fn("PiCustomEndpoints.createExtension")(function* (
-  endpoints: readonly CustomProviderConfig[],
-  directory?: string,
+function writePrivateFile(path: string, text: string) {
+  const draft = `${path}.${randomUUID()}.tmp`;
+  return providerCall(() => writeFile(draft, text, { mode: 0o600 })).pipe(
+    Effect.andThen(providerCall(() => rename(draft, path))),
+    Effect.onError(() => providerCall(() => rm(draft, { force: true })).pipe(Effect.ignore)),
+  );
+}
+
+function warnSavedEndpointsFailure(failure: ProviderClientOperationError) {
+  const cause = failure.cause;
+  const reason = cause instanceof Error ? ("code" in cause ? String(cause.code) : cause.name) : "unknown";
+  logger.warn("OpenBot could not update the saved Pi custom endpoints for subagents.", { reason });
+}
+
+const listForSubagents = (agentDirectory: string, extension: string, listed: boolean) =>
+  setPiSubagentChildExtension(agentDirectory, extension, listed).pipe(
+    Effect.as(true),
+    Effect.catch((failure) =>
+      Effect.sync(() => {
+        warnSavedEndpointsFailure(failure);
+        return false;
+      }),
+    ),
+  );
+
+const removeSavedEndpoints = Effect.fn("PiCustomEndpoints.removeSaved")(function* (
+  folder: string,
+  agentDirectory: string,
 ) {
-  const usable = endpoints.filter((endpoint) => endpoint.models.length > 0);
-  if (usable.length === 0) return null;
-  const root = directory ?? tmpdir();
-  yield* providerCall(() => mkdir(root, { recursive: true, mode: 0o700 }));
-  const folder = yield* providerCall(() => mkdtemp(join(root, "openbot-pi-")));
-  const path = join(folder, "custom-endpoints.mjs");
+  const saved = yield* providerCall(() => access(folder)).pipe(
+    Effect.as(true),
+    Effect.orElseSucceed(() => false),
+  );
+  if (!saved) return;
+  yield* providerCall(() => rm(join(folder, PAYLOAD_FILE), { force: true }));
+  if (yield* listForSubagents(agentDirectory, join(folder, EXTENSION_FILE), false))
+    yield* providerCall(() => rm(folder, { recursive: true, force: true }));
+});
+
+const temporaryExtension = Effect.fn("PiCustomEndpoints.temporaryExtension")(function* (
+  json: string,
+  secrets: string[],
+) {
+  const folder = yield* providerCall(() => mkdtemp(join(tmpdir(), "openbot-pi-")));
+  const path = join(folder, EXTENSION_FILE);
   yield* providerCall(() => writeFile(path, SOURCE, { mode: 0o600 })).pipe(
     Effect.onError(() => providerCall(() => rm(folder, { recursive: true, force: true })).pipe(Effect.orDie)),
   );
   return {
     path,
-    environment: { [VARIABLE]: JSON.stringify(usable.map(payload)) },
-    secrets: piCustomEndpointSecrets(usable),
+    environment: { [VARIABLE]: json },
+    secrets,
     close: () => providerCall(() => rm(folder, { recursive: true, force: true })),
+  } satisfies PiMcpExtension;
+});
+
+export const createPiCustomEndpointExtension = Effect.fn("PiCustomEndpoints.createExtension")(function* (
+  endpoints: readonly CustomProviderConfig[],
+  agentDirectory: string,
+  directory?: string,
+) {
+  const usable = endpoints.filter((endpoint) => endpoint.models.length > 0);
+  const folder = directory ? join(directory, FOLDER) : null;
+  if (usable.length === 0) {
+    if (folder)
+      yield* removeSavedEndpoints(folder, agentDirectory).pipe(
+        Effect.catch((failure) => Effect.sync(() => warnSavedEndpointsFailure(failure))),
+      );
+    return null;
+  }
+  const json = JSON.stringify(usable.map(payload));
+  const secrets = piCustomEndpointSecrets(usable);
+  if (!folder) return yield* temporaryExtension(json, secrets);
+  yield* providerCall(() => mkdir(folder, { recursive: true, mode: 0o700 }));
+  const path = join(folder, EXTENSION_FILE);
+  const saved = join(folder, PAYLOAD_FILE);
+  yield* writePrivateFile(path, SOURCE);
+  yield* writePrivateFile(saved, json);
+  yield* listForSubagents(agentDirectory, path, true);
+  return {
+    path,
+    environment: { [VARIABLE]: json, [FILE_VARIABLE]: saved },
+    secrets,
+    close: () => Effect.void,
   } satisfies PiMcpExtension;
 });

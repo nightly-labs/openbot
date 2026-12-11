@@ -1,0 +1,3 @@
+### Fixed
+
+- A Pi agent on a custom endpoint model can now start background subagents with `pi-subagents`. Before, each background subagent stopped at once with "Model not found", because the custom endpoint was known only to the main Pi process. OpenBot now keeps the endpoint in a private file in its own folder, and adds its endpoint extension to `subagents.defaultSubagentOnlyExtensions` in the Pi settings. The other Pi settings and extensions do not change. When the last custom endpoint on Pi is removed, OpenBot removes the file and the setting. On a joined server, the server must also be on the new version.

@@ -48,7 +48,7 @@ import { createPiMcpExtension, type PiMcpExtension, piMcpServerKeys, piMcpStartF
 import { piMessageItems, piPrompt, piShellCommand, piText } from "./pi-messages";
 import { PI_REQUEST_TIMEOUT_MS, PiProcessClosedError, PiRpc } from "./pi-rpc";
 import { piWindowsShellArguments } from "./pi-windows-shell";
-import type { SpawnTarget } from "./process-confinement";
+import { piAgentDirectory, type SpawnTarget } from "./process-confinement";
 import {
   type AppServerNotification,
   type AppServerRequest,
@@ -636,7 +636,11 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     const directory = this.options.providerStateDirectory;
     if (!keyProvider) {
       const endpoints = this.options.customEndpoints?.() ?? [];
-      const extension = yield* createPiCustomEndpointExtension(endpoints, directory);
+      const extension = yield* createPiCustomEndpointExtension(
+        endpoints,
+        piAgentDirectory(this.#environment()),
+        directory,
+      );
       for (const secret of extension?.secrets ?? []) this.#secrets.add(secret);
       return extension;
     }
