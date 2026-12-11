@@ -63,6 +63,8 @@ export const messages = {
     "Oturum açma, doğrulama veya onayı tamamlamak için sayfayı açın. Ardından {name} ajanının devam etmesine izin verin.",
   "prompt.browser.openPage": "{title} sayfasını aç",
   "prompt.browser.openFailed": "Sayfa ana pencerede açılamadı. Yeniden deneyin.",
+  "prompt.browser.inTask.title": "“{task}” tarayıcıda seni bekliyor",
+  "prompt.browser.inTask.open": "Görevi aç",
   "prompt.browser.done": "Tamamladım",
   "prompt.browser.pageFallback": "Tarayıcı sayfası",
   "prompt.browser.hostFallback": "tarayıcı",

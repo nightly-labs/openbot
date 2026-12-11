@@ -69,6 +69,8 @@ export const messages = {
   "prompt.browser.pendingBody": "افتح الصفحة لإكمال تسجيل الدخول أو التحقق أو الموافقة. ثم دع {name} يتابع.",
   "prompt.browser.openPage": "فتح {title}",
   "prompt.browser.openFailed": "تعذّر فتح الصفحة في النافذة الرئيسية. حاول مرة أخرى.",
+  "prompt.browser.inTask.title": "«{task}» تحتاج إليك في المتصفح",
+  "prompt.browser.inTask.open": "فتح المهمة",
   "prompt.browser.done": "انتهيت",
   "prompt.browser.pageFallback": "صفحة المتصفح",
   "prompt.browser.hostFallback": "المتصفح",
