@@ -45,7 +45,7 @@ export function useQuestionPrompt(
   const [stored, setState] = useState(() => initialState(scope));
   const state = stored.scope === scope ? stored : (keptStates.current.get(scope) ?? initialState(scope));
   if (stored.scope !== scope) {
-    keptStates.current.set(stored.scope, { ...stored, pending: false });
+    keptStates.current.set(stored.scope, stored);
     setState(state);
   }
   const submitting = useRef(new Set<string>());
@@ -71,6 +71,8 @@ export function useQuestionPrompt(
           .filter((label) => state.picks[question.id]?.includes(label))
       : [];
     function update(change: Partial<PromptState>): void {
+      const kept = keptStates.current.get(scope);
+      if (kept) keptStates.current.set(scope, { ...kept, ...change });
       setState((current) => (current.scope === scope ? { ...current, ...change } : current));
     }
 

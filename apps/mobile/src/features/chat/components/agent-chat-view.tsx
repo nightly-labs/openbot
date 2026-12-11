@@ -410,8 +410,18 @@ export function MobileChatView({
   );
   const openPromptKey = JSON.stringify(openPrompts.map((message) => message.id));
   const openPromptIds = useMemo(() => new Set<string>(JSON.parse(openPromptKey)), [openPromptKey]);
-  const [selectedPromptId, selectPrompt] = useState<string | null>(null);
-  const activePrompt = openPrompts.find((message) => message.id === selectedPromptId) ?? openPrompts.at(-1);
+  const newestPrompt = openPrompts.at(-1);
+  const [promptSelection, setPromptSelection] = useState<{ promptId: string; newestId: string | undefined } | null>(
+    null,
+  );
+  const selectPrompt = useCallback(
+    (promptId: string) => setPromptSelection({ promptId, newestId: newestPrompt?.id }),
+    [newestPrompt?.id],
+  );
+  const activePrompt =
+    openPrompts.find(
+      (message) => message.id === promptSelection?.promptId && promptSelection.newestId === newestPrompt?.id,
+    ) ?? newestPrompt;
   const viewOnly = useAgentViewOnly(agent.serverId, agent.id);
   const messageDelete = useMessageDelete(agent.serverId, { kind: "agent", agentId: agent.id });
   const channelKey = useMemo(
