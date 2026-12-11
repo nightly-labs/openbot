@@ -115,6 +115,11 @@ export const messages = {
   "agentSettings.voice.liveFor": "Conversa por voz de {name}",
   "agentSettings.voice.spokenFor": "Respostas faladas de {name}",
   "agentSettings.voice.liveNote": "Mudanças em Conversa por voz valem a partir da próxima conversa.",
+  "agentSettings.voice.liveUnused.spoken":
+    "Só a Voz ao vivo do Codex usa esta voz. Suas conversas por voz agora usam a voz de Respostas faladas.",
+  "agentSettings.voice.liveUnused.gemini":
+    "Só a Voz ao vivo do Codex usa esta voz. Suas conversas por voz agora usam a Voz ao vivo do Gemini.",
+  "agentSettings.voice.liveUnused.open": "Configurações de voz",
   "agentSettings.voice.list.title": "Vozes dos agentes",
   "agentSettings.voice.list.search": "Buscar agentes",
   "agentSettings.voice.list.distinct": "Dar a cada agente uma voz própria",

@@ -39,6 +39,7 @@ import { useConnectors } from "./features/connectors/connectors-context";
 import { appendDraftText, EMPTY_DRAFT } from "./features/conversation/composer-draft";
 import { useConversationController } from "./features/conversation/conversation-controller-context";
 import { composerDraftKey } from "./features/conversation/conversation-keys";
+import { liveVoiceUnused } from "./features/conversation/voice-conversation-kind";
 import { desktopCrmHost } from "./features/crm/crm-port";
 import { useCustomAgents } from "./features/custom-agents/custom-agents-context";
 import { useCustomProviders } from "./features/custom-providers/custom-providers-context";
@@ -1046,7 +1047,15 @@ function ServerSettings() {
           hostDefaultProvider={{}}
           agentAccess={{ listAgents: () => appPort().agent.listAgents(server().id) }}
           serverAudit={{ listAgents: () => appPort().agent.listAgents(server().id) }}
-          agentDefaults={{ listAgents: () => appPort().agent.listAgents(server().id) }}
+          agentDefaults={{
+            listAgents: () => appPort().agent.listAgents(server().id),
+            liveVoiceUnused: () =>
+              liveVoiceUnused(
+                server(),
+                !server().active || codexLiveAccessOf(agentStatus().providers) !== "signIn",
+                {},
+              ),
+          }}
           initialSection={serverSettingsSection()}
           initialSectionRequest={serverSettingsOpenRequest()}
           onSectionChange={setServerSettingsShownSection}

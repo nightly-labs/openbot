@@ -120,6 +120,11 @@ export const messages = {
   "agentSettings.voice.liveFor": "שיחה קולית של {name}",
   "agentSettings.voice.spokenFor": "תשובות מוקראות של {name}",
   "agentSettings.voice.liveNote": "שינויים ב״שיחה קולית״ חלים מהשיחה הבאה.",
+  "agentSettings.voice.liveUnused.spoken":
+    "רק ״קול חי של Codex״ משתמש בקול הזה. השיחות הקוליות שלך משתמשות עכשיו בקול של ״תשובות מוקראות״.",
+  "agentSettings.voice.liveUnused.gemini":
+    "רק ״קול חי של Codex״ משתמש בקול הזה. השיחות הקוליות שלך משתמשות עכשיו ב״קול חי של Gemini״.",
+  "agentSettings.voice.liveUnused.open": "הגדרות קול",
   "agentSettings.voice.list.title": "קולות הסוכנים",
   "agentSettings.voice.list.search": "חיפוש סוכנים",
   "agentSettings.voice.list.distinct": "לתת לכל סוכן קול משלו",

@@ -136,6 +136,11 @@ export const messages = {
   "agentSettings.voice.liveFor": "Rozmowa głosowa: {name}",
   "agentSettings.voice.spokenFor": "Odpowiedzi czytane na głos: {name}",
   "agentSettings.voice.liveNote": "Zmiany w Rozmowie głosowej działają od następnej rozmowy.",
+  "agentSettings.voice.liveUnused.spoken":
+    "Tylko Głos na żywo Codex używa tego głosu. Twoje rozmowy głosowe używają teraz głosu z Odpowiedzi czytanych na głos.",
+  "agentSettings.voice.liveUnused.gemini":
+    "Tylko Głos na żywo Codex używa tego głosu. Twoje rozmowy głosowe używają teraz Głosu na żywo Gemini.",
+  "agentSettings.voice.liveUnused.open": "Ustawienia głosu",
   "agentSettings.voice.list.title": "Głosy agentów",
   "agentSettings.voice.list.search": "Szukaj agentów",
   "agentSettings.voice.list.distinct": "Daj każdemu agentowi inny głos",
