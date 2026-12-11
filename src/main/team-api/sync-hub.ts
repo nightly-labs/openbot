@@ -90,6 +90,7 @@ interface ClientState<Viewer> {
   readonly drop: () => void;
   readonly drainWaiters: (() => void)[];
   drainTimer: ReturnType<typeof setTimeout> | null;
+  drainObservedBuffered: number | null;
   closed: boolean;
 }
 
@@ -187,6 +188,7 @@ export class SyncHub<Viewer, Client> {
       },
       drainWaiters: [],
       drainTimer: null,
+      drainObservedBuffered: null,
       closed: false,
     });
   }
@@ -198,6 +200,7 @@ export class SyncHub<Viewer, Client> {
     state.closed = true;
     if (state.drainTimer) clearTimeout(state.drainTimer);
     state.drainTimer = null;
+    state.drainObservedBuffered = null;
     state.collections.clear();
     state.logs.clear();
     for (const resume of state.drainWaiters.splice(0)) resume();
@@ -332,27 +335,38 @@ export class SyncHub<Viewer, Client> {
     if (state.closed) return false;
     const buffered = bufferedBytes(state.port);
     if (buffered < SYNC_SLOW_CLIENT_BYTES || (!deferrable && buffered < SYNC_STALLED_CLIENT_BYTES)) return true;
-    this.#scheduleDrainCheck(state);
+    this.#scheduleDrainCheck(state, buffered);
     if (deferrable) return false;
     return new Promise<boolean>((resolve) => {
       state.drainWaiters.push(() => resolve(!state.closed));
     });
   }
 
-  #scheduleDrainCheck(state: ClientState<Viewer>): void {
+  #scheduleDrainCheck(state: ClientState<Viewer>, buffered: number): void {
     if (state.drainTimer) return;
-    const timer = setTimeout(() => {
-      state.drainTimer = null;
-      if (state.closed) return;
-      if (bufferedBytes(state.port) >= SYNC_STALLED_CLIENT_BYTES) {
-        state.drop();
-        return;
-      }
-      for (const resume of state.drainWaiters.splice(0)) resume();
-      this.#queuePending(state, readCache(), true);
-    }, SYNC_DRAIN_CHECK_MS);
+    state.drainObservedBuffered = buffered;
+    const timer = setTimeout(() => this.#checkDrain(state), SYNC_DRAIN_CHECK_MS);
     timer.unref?.();
     state.drainTimer = timer;
+  }
+
+  #checkDrain(state: ClientState<Viewer>): void {
+    state.drainTimer = null;
+    if (state.closed) return;
+    const previous = state.drainObservedBuffered;
+    const buffered = bufferedBytes(state.port);
+    const stalled = previous === null || buffered >= previous;
+    if (buffered >= SYNC_STALLED_CLIENT_BYTES && stalled) {
+      state.drop();
+      return;
+    }
+    if (buffered < SYNC_STALLED_CLIENT_BYTES) for (const resume of state.drainWaiters.splice(0)) resume();
+    if (buffered >= SYNC_SLOW_CLIENT_BYTES) {
+      this.#scheduleDrainCheck(state, buffered);
+      return;
+    }
+    state.drainObservedBuffered = null;
+    this.#queuePending(state, readCache(), true);
   }
 
   #batchCache(): ReadCache {

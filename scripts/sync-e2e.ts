@@ -83,6 +83,7 @@ import { SidebarPinStore } from "../src/main/sidebar-pin-store";
 import type { TeamApiAgentAccess, TeamApiBrowser, TeamApiOptions } from "../src/main/team-api/dependencies";
 import { TeamApiServer } from "../src/main/team-api-server";
 import { TeamStore } from "../src/main/team-store";
+import { syncHubCases } from "./sync-hub-cases";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/sync");
 const HOST_VERSION = "0.0.0-e2e";
@@ -633,6 +634,7 @@ const syncMessagesAfter = (socket: SyncSocket, from: number) =>
   socket.received.slice(from).filter((entry) => entry.sync);
 
 try {
+  for (const hubCase of syncHubCases) await step(hubCase.name, () => hubCase.run());
   await runCauseEffect(sidebar.initialize());
   await runCauseEffect(agentStore.initialize());
   await runCauseEffect(mailbox.initialize());
