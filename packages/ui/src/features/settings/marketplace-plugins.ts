@@ -31,9 +31,9 @@ export function isPluginAppConfig(config: McpServerConfig, app: MarketplacePlugi
   const server = app.server;
   if (config.transport !== server.transport) return false;
   if (server.transport === "http") {
-    if (mcpAccountFragment(config.url) === null && config.name !== server.name) return false;
     const url = withoutMcpAccountFragment(config.url);
     if (url === server.url) return true;
+    if (mcpAccountFragment(config.url) === null && config.name !== server.name) return false;
     const userLink = (server.auth ?? []).some((flow) => mcpFlowFields(flow).some((field) => field.url));
     if (userLink && isListingUrl(url, server.url)) return true;
     return (server.earlierUrls ?? []).some((earlier) => isListingUrl(url, earlier));
