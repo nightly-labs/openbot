@@ -1826,6 +1826,8 @@ export const messages = {
   "mobile.server.googleApps.stoppedCredits": "Google 應用呼叫已停止。伺服器沒有剩餘點數。",
   "mobile.server.googleApps.pricing":
     "此伺服器上的所有 Google 應用共享每月 {free} 次免費呼叫。之後，1 點數 = {perCredit} 次呼叫。一次搜尋計為 {search} 次呼叫。",
+  "mobile.server.googleApps.tierNotice":
+    "Google 將於 {date} 更改這些應用的政策。從該日期起，免費呼叫次數和價格可能會變化。",
   "mobile.server.googleApps.usageSection": "本月",
   "mobile.server.googleApps.freeCalls": "免費呼叫",
   "mobile.server.googleApps.ofFree": "{used} / {free}",

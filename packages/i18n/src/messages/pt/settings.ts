@@ -1137,4 +1137,6 @@ export const messages = {
   "settings.googleApps.apps.title": "Por app",
   "settings.googleApps.apps.description": "Todas as contas do Google e membros neste servidor.",
   "settings.googleApps.apps.bar": "{app}: {calls} em {month}",
+  "settings.googleApps.tierNotice":
+    "O Google muda a política para estes apps em {date}. A partir dessa data, as chamadas gratuitas e os preços podem mudar.",
 } as const satisfies PartialTranslation<typeof source>;

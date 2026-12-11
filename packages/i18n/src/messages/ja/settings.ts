@@ -1123,4 +1123,6 @@ export const messages = {
   "settings.googleApps.apps.title": "アプリ別",
   "settings.googleApps.apps.description": "このサーバーのすべての Google アカウントとメンバー。",
   "settings.googleApps.apps.bar": "{app}: {month} に {calls}",
+  "settings.googleApps.tierNotice":
+    "Google は {date} にこれらのアプリのポリシーを変更します。その日から、無料の呼び出し回数と料金が変わる可能性があります。",
 } as const satisfies PartialTranslation<typeof source>;

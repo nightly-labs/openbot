@@ -2017,6 +2017,8 @@ export const messages = {
     "Les appels aux applications Google sont arrêtés. Le serveur n’a plus de crédits.",
   "mobile.server.googleApps.pricing":
     "Toutes les applications Google de ce serveur partagent {free} appels gratuits par mois. Ensuite, 1 crédit = {perCredit} appels. Une recherche compte pour {search} appels.",
+  "mobile.server.googleApps.tierNotice":
+    "Google modifie sa politique pour ces apps le {date}. À cette date, les appels gratuits et les prix peuvent changer.",
   "mobile.server.googleApps.usageSection": "Ce mois-ci",
   "mobile.server.googleApps.freeCalls": "Appels gratuits",
   "mobile.server.googleApps.ofFree": "{used} sur {free}",

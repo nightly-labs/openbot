@@ -2200,6 +2200,8 @@ export const messages = {
     "Wywołania aplikacji Google zostały zatrzymane. Serwerowi skończyły się kredyty.",
   "mobile.server.googleApps.pricing":
     "Wszystkie aplikacje Google na tym serwerze dzielą {free} darmowych wywołań miesięcznie. Potem 1 kredyt = {perCredit} wywołań. Wyszukiwanie liczy się jako {search} wywołań.",
+  "mobile.server.googleApps.tierNotice":
+    "Google zmienia zasady dla tych aplikacji {date}. Od tego dnia darmowe wywołania i ceny mogą się zmienić.",
   "mobile.server.googleApps.usageSection": "Ten miesiąc",
   "mobile.server.googleApps.freeCalls": "Darmowe wywołania",
   "mobile.server.googleApps.ofFree": "{used} z {free}",

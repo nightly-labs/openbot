@@ -1923,6 +1923,8 @@ export const messages = {
   "mobile.server.googleApps.stoppedCredits": "Google 앱 호출이 중지됐어요. 서버에 남은 크레딧이 없어요.",
   "mobile.server.googleApps.pricing":
     "이 서버의 모든 Google 앱은 매월 {free}회의 무료 호출을 함께 써요. 그 후에는 1 크레딧 = {perCredit}회 호출이에요. 검색은 {search}회 호출로 계산돼요.",
+  "mobile.server.googleApps.tierNotice":
+    "Google은 {date}에 이 앱들의 정책을 변경합니다. 그날부터 무료 호출 수와 가격이 바뀔 수 있습니다.",
   "mobile.server.googleApps.usageSection": "이번 달",
   "mobile.server.googleApps.freeCalls": "무료 호출",
   "mobile.server.googleApps.ofFree": "{free}회 중 {used}회",

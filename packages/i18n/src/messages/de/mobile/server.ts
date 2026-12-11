@@ -2043,6 +2043,8 @@ export const messages = {
   "mobile.server.googleApps.stoppedCredits": "Google-App-Aufrufe sind gestoppt. Der Server hat keine Credits mehr.",
   "mobile.server.googleApps.pricing":
     "Alle Google-Apps auf diesem Server teilen sich {free} kostenlose Aufrufe pro Monat. Danach gilt: 1 Credit = {perCredit} Aufrufe. Eine Suche zählt als {search} Aufrufe.",
+  "mobile.server.googleApps.tierNotice":
+    "Google ändert am {date} seine Richtlinie für diese Apps. Ab diesem Datum können sich die kostenlosen Aufrufe und die Preise ändern.",
   "mobile.server.googleApps.usageSection": "Dieser Monat",
   "mobile.server.googleApps.freeCalls": "Kostenlose Aufrufe",
   "mobile.server.googleApps.ofFree": "{used} von {free}",

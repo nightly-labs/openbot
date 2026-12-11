@@ -1981,6 +1981,8 @@ export const messages = {
   "mobile.server.googleApps.stoppedCredits": "Google uygulaması çağrıları durdu. Sunucuda kredi kalmadı.",
   "mobile.server.googleApps.pricing":
     "Bu sunucudaki tüm Google uygulamaları ayda {free} ücretsiz çağrıyı paylaşır. Sonrasında 1 kredi = {perCredit} çağrı. Bir arama {search} çağrı sayılır.",
+  "mobile.server.googleApps.tierNotice":
+    "Google, {date} tarihinde bu uygulamalar için politikasını değiştiriyor. Bu tarihten itibaren ücretsiz çağrılar ve fiyatlar değişebilir.",
   "mobile.server.googleApps.usageSection": "Bu ay",
   "mobile.server.googleApps.freeCalls": "Ücretsiz çağrılar",
   "mobile.server.googleApps.ofFree": "{used} / {free}",

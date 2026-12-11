@@ -2193,6 +2193,8 @@ export const messages = {
   "mobile.server.googleApps.stoppedCredits": "Вызовы приложений Google остановлены. У сервера закончились кредиты.",
   "mobile.server.googleApps.pricing":
     "Все приложения Google на этом сервере делят {free} бесплатных вызовов в месяц. Дальше 1 кредит = {perCredit} вызовов. Поиск считается как {search} вызовов.",
+  "mobile.server.googleApps.tierNotice":
+    "Google меняет правила для этих приложений {date}. С этой даты бесплатные вызовы и цены могут измениться.",
   "mobile.server.googleApps.usageSection": "Этот месяц",
   "mobile.server.googleApps.freeCalls": "Бесплатные вызовы",
   "mobile.server.googleApps.ofFree": "{used} из {free}",

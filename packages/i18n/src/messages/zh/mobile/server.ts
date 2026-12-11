@@ -1823,6 +1823,8 @@ export const messages = {
   "mobile.server.googleApps.stoppedCredits": "Google 应用调用已停止。服务器没有剩余积分。",
   "mobile.server.googleApps.pricing":
     "此服务器上的所有 Google 应用共享每月 {free} 次免费调用。之后，1 积分 = {perCredit} 次调用。一次搜索计为 {search} 次调用。",
+  "mobile.server.googleApps.tierNotice":
+    "Google 将于 {date} 更改这些应用的政策。从该日期起，免费调用次数和价格可能会变化。",
   "mobile.server.googleApps.usageSection": "本月",
   "mobile.server.googleApps.freeCalls": "免费调用",
   "mobile.server.googleApps.ofFree": "{used} / {free}",

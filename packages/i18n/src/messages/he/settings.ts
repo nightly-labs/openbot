@@ -1133,4 +1133,6 @@ export const messages = {
   "settings.googleApps.apps.title": "לפי אפליקציה",
   "settings.googleApps.apps.description": "כל חשבונות Google והחברים בשרת הזה.",
   "settings.googleApps.apps.bar": "{app}: {calls} ב-{month}",
+  "settings.googleApps.tierNotice":
+    "Google משנה את המדיניות שלה לאפליקציות האלה ב-{date}. מתאריך זה, הקריאות החינמיות והמחירים עשויים להשתנות.",
 } as const satisfies PartialTranslation<typeof source>;

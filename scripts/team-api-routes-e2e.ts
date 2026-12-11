@@ -810,7 +810,7 @@ import { CustomProviderStore } from "../src/main/custom-provider-store";
 import { DashboardService } from "../src/main/dashboard-service";
 import { createEmailService } from "../src/main/email/email-service";
 import { githubSkillSource } from "../src/main/github-skill-source";
-import { GoogleAppsAllowance } from "../src/main/google-apps-allowance";
+import { GoogleAppsAllowance, type GoogleAppsCreditsClient } from "../src/main/google-apps-allowance";
 import { HostAgentLimitPreferenceStore, hostAgentLimitSetting } from "../src/main/host-agent-limit-preference-store";
 import type { HostEventsApi } from "../src/main/host-events-api";
 import { HostSignalHomeService, SIGNAL_HOME_PREFERENCE_FILE } from "../src/main/host-signal-home";
@@ -3726,35 +3726,36 @@ try {
     signerDown: false,
   };
   const googleAppsReceipt = (paidCredits: number) => (googleAppsAccount.signerDown ? null : `receipt-${paidCredits}`);
-  let googleAppsNow = new Date("2026-12-10T12:00:00.000Z");
+  const googleAppsNow = new Date("2026-12-10T12:00:00.000Z");
+  const googleAppsCreditsFake: GoogleAppsCreditsClient = {
+    hostId: () => "host-google-apps",
+    read: (_hostId, month) =>
+      Effect.sync(() => {
+        googleAppsAccount.reads += 1;
+        return {
+          month,
+          paidCredits: googleAppsAccount.paidCredits,
+          receipt: googleAppsReceipt(googleAppsAccount.paidCredits),
+        };
+      }),
+    buy: (_hostId, request) =>
+      Effect.sync(() => {
+        googleAppsAccount.buys += 1;
+        googleAppsAccount.requested.push(request.credits);
+        if (googleAppsAccount.spendableCredits < request.credits) return null;
+        googleAppsAccount.spendableCredits -= request.credits;
+        googleAppsAccount.paidCredits += request.credits;
+        return {
+          month: request.month,
+          paidCredits: googleAppsAccount.paidCredits,
+          receipt: googleAppsReceipt(googleAppsAccount.paidCredits),
+        };
+      }),
+  };
   const googleAppsAllowance = new GoogleAppsAllowance({
     path: join(root, "google-apps-usage.json"),
     now: () => googleAppsNow,
-    credits: {
-      hostId: () => "host-google-apps",
-      read: (_hostId, month) =>
-        Effect.sync(() => {
-          googleAppsAccount.reads += 1;
-          return {
-            month,
-            paidCredits: googleAppsAccount.paidCredits,
-            receipt: googleAppsReceipt(googleAppsAccount.paidCredits),
-          };
-        }),
-      buy: (_hostId, request) =>
-        Effect.sync(() => {
-          googleAppsAccount.buys += 1;
-          googleAppsAccount.requested.push(request.credits);
-          if (googleAppsAccount.spendableCredits < request.credits) return null;
-          googleAppsAccount.spendableCredits -= request.credits;
-          googleAppsAccount.paidCredits += request.credits;
-          return {
-            month: request.month,
-            paidCredits: googleAppsAccount.paidCredits,
-            receipt: googleAppsReceipt(googleAppsAccount.paidCredits),
-          };
-        }),
-    },
+    credits: googleAppsCreditsFake,
   });
   server = new TeamApiServer({
     appVersion: APP_VERSION,
@@ -14052,8 +14053,8 @@ try {
   {
     const setup = { token: adaToken, protocol: TEAM_PROTOCOL_V10, capabilities: [GOOGLE_APPS_USAGE_CAPABILITY] };
     const route = GOOGLE_APPS_USAGE_ROUTES;
-    let usageMonth = "2026-12";
-    let usageResetsAt = Date.UTC(2027, 0, 1);
+    const usageMonth = "2026-12";
+    const usageResetsAt = Date.UTC(2027, 0, 1);
     const usageOf = (
       calls: { gmail: number; calendar: number; drive: number },
       paidCredits: number,
@@ -14062,7 +14063,7 @@ try {
     ) => ({
       month: usageMonth,
       resetsAt: usageResetsAt,
-      freeCalls: 500,
+      freeCalls: 5000,
       callsPerCredit: 50,
       calls,
       paidCredits,
@@ -14075,35 +14076,22 @@ try {
     const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
     const fresh = await call("POST", route.usage, { ...setup, json: {} });
     check(
-      "the host advertises google-apps-usage-v1 to a protocol 10 peer only, and an admin reads 500 free calls, 50 calls per credit and the default limit of 500 credits",
+      "the host advertises google-apps-usage-v1 to a protocol 10 peer only, and an admin reads 5,000 free calls, 50 calls per credit and the default limit of 5,000 credits",
       list(field(newest.body, "capabilities")).includes(GOOGLE_APPS_USAGE_CAPABILITY) &&
         older.status === 200 &&
         !list(field(older.body, "capabilities")).includes(GOOGLE_APPS_USAGE_CAPABILITY) &&
-        isDeepStrictEqual(fresh.body, usageOf({ gmail: 0, calendar: 0, drive: 0 }, 0, 500, null)) &&
+        isDeepStrictEqual(fresh.body, usageOf({ gmail: 0, calendar: 0, drive: 0 }, 0, 5000, null)) &&
         GOOGLE_APPS_USAGE_CODECS.get(route.usage)?.response(200, fresh.body) !== undefined,
       [summary(newest), summary(older), summary(fresh)],
     );
-    const beforeCharges = await take("gmail", 600);
-    const uncharged = await call("POST", route.usage, { ...setup, json: {} });
-    check(
-      "before April 2027 the host counts the calls past the 500 free calls, but does not stop them or buy credits",
-      beforeCharges === null &&
-        googleAppsAccount.reads === 0 &&
-        googleAppsAccount.buys === 0 &&
-        isDeepStrictEqual(uncharged.body, usageOf({ gmail: 600, calendar: 0, drive: 0 }, 0, 500, null)),
-      [summary(uncharged), JSON.stringify(googleAppsAccount)],
-    );
-    googleAppsNow = new Date("2027-04-10T12:00:00.000Z");
-    usageMonth = "2027-04";
-    usageResetsAt = Date.UTC(2027, 4, 1);
-    const freeCalendar = await take("calendar", 490);
+    const freeCalendar = await take("calendar", 4990);
     const freeSearch = await take("gmail", 10);
     const afterFree = { ...googleAppsAccount };
     const firstPaid = await take("drive", 1);
     const secondBlock = await take("gmail", 99);
     const paid = await call("POST", route.usage, { ...setup, json: {} });
     check(
-      "the first 500 calls are free, then the host reads the paid credits once, buys 1 credit, and then blocks of 5 credits",
+      "the first 5,000 calls are free, then the host reads the paid credits once, buys 1 credit, and then blocks of 5 credits",
       freeCalendar === null &&
         freeSearch === null &&
         afterFree.reads === 0 &&
@@ -14112,7 +14100,7 @@ try {
         secondBlock === null &&
         googleAppsAccount.reads === 1 &&
         isDeepStrictEqual(googleAppsAccount.requested, [1, 5]) &&
-        isDeepStrictEqual(paid.body, usageOf({ gmail: 109, calendar: 490, drive: 1 }, 6, 500, null)),
+        isDeepStrictEqual(paid.body, usageOf({ gmail: 109, calendar: 4990, drive: 1 }, 6, 5000, null)),
       [summary(paid), JSON.stringify(googleAppsAccount)],
     );
     const fill = await take("calendar", 200);
@@ -14134,30 +14122,31 @@ try {
     check(
       "the host stops at the monthly limit, buys only up to a higher limit, reads a new receipt when a paid block came without one, buys 1 credit when the account has less than a block, stops when the account has no credits, and waits before it asks again",
       fill === null &&
-        isDeepStrictEqual(lowLimit.body, usageOf({ gmail: 109, calendar: 690, drive: 1 }, 6, 6, null)) &&
+        isDeepStrictEqual(lowLimit.body, usageOf({ gmail: 109, calendar: 5190, drive: 1 }, 6, 6, null)) &&
         overLimit === "limit" &&
-        isDeepStrictEqual(limited.body, usageOf({ gmail: 109, calendar: 690, drive: 1 }, 6, 6, "limit")) &&
-        isDeepStrictEqual(highLimit.body, usageOf({ gmail: 109, calendar: 690, drive: 1 }, 6, 8, null)) &&
+        isDeepStrictEqual(limited.body, usageOf({ gmail: 109, calendar: 5190, drive: 1 }, 6, 6, "limit")) &&
+        isDeepStrictEqual(highLimit.body, usageOf({ gmail: 109, calendar: 5190, drive: 1 }, 6, 8, null)) &&
         thirdBlock === null &&
         field(unsigned, "paidCredits") === 8 &&
         field(unsigned, "receipt") === "receipt-6" &&
         field(unsigned, "receiptPaid") === 6 &&
         googleAppsAccount.reads === 2 &&
-        isDeepStrictEqual(noLimit.body, usageOf({ gmail: 109, calendar: 690, drive: 2 }, 8, null, null)) &&
+        isDeepStrictEqual(noLimit.body, usageOf({ gmail: 109, calendar: 5190, drive: 2 }, 8, null, null)) &&
         fallback === null &&
         noCredits === "credits" &&
         isDeepStrictEqual(googleAppsAccount.requested, [1, 5, 2, 5, 1, 5, 1]) &&
         stillNoCredits === "credits" &&
         googleAppsAccount.buys === buysAtNoCredits &&
-        isDeepStrictEqual(emptyAccount.body, usageOf({ gmail: 209, calendar: 690, drive: 2 }, 9, null, "credits")) &&
+        isDeepStrictEqual(emptyAccount.body, usageOf({ gmail: 209, calendar: 5190, drive: 2 }, 9, null, "credits")) &&
         isDeepStrictEqual(saved, {
           version: 1,
-          month: "2027-04",
-          calls: { gmail: 209, calendar: 690, drive: 2 },
+          month: "2026-12",
+          calls: { gmail: 209, calendar: 5190, drive: 2 },
           paidCredits: 9,
           limitCredits: null,
           receipt: "receipt-9",
           receiptPaid: 9,
+          defaultLimit: 5000,
         }),
       [
         summary(lowLimit),
@@ -14200,7 +14189,7 @@ try {
     );
     await Effect.runPromise(
       googleAppsAllowance.receiveTransfer({
-        month: "2027-04",
+        month: "2026-12",
         calls: { gmail: 300, calendar: 900, drive: 0 },
         paidCredits: 4,
         limitCredits: 300,
@@ -14209,7 +14198,7 @@ try {
     const sameMonth = await call("POST", route.usage, { ...setup, json: {} });
     await Effect.runPromise(
       googleAppsAllowance.receiveTransfer({
-        month: "2027-03",
+        month: "2026-11",
         calls: { gmail: 9000, calendar: 9000, drive: 9000 },
         paidCredits: 99,
         limitCredits: null,
@@ -14218,9 +14207,35 @@ try {
     const oldMonth = await call("POST", route.usage, { ...setup, json: {} });
     check(
       "an instance transfer sets the limit, moves only the unpaid calls of this month and keeps the paid credits of this server, and ignores the counts of another month",
-      isDeepStrictEqual(sameMonth.body, usageOf({ gmail: 250, calendar: 750, drive: 2 }, 9, 300, null)) &&
-        isDeepStrictEqual(oldMonth.body, usageOf({ gmail: 250, calendar: 750, drive: 2 }, 9, null, null)),
+      isDeepStrictEqual(sameMonth.body, usageOf({ gmail: 250, calendar: 5190, drive: 2 }, 9, 300, null)) &&
+        isDeepStrictEqual(oldMonth.body, usageOf({ gmail: 250, calendar: 5190, drive: 2 }, 9, null, null)),
       [summary(sameMonth), summary(oldMonth)],
+    );
+    const storedLimit = async (name: string, stored: { limitCredits: number; defaultLimit?: number }) => {
+      const path = join(root, name);
+      writeFileSync(
+        path,
+        JSON.stringify({
+          version: 1,
+          month: "2026-12",
+          calls: { gmail: 0, calendar: 0, drive: 0 },
+          paidCredits: 0,
+          receipt: null,
+          receiptPaid: 0,
+          ...stored,
+        }),
+      );
+      const allowance = new GoogleAppsAllowance({ path, now: () => googleAppsNow, credits: googleAppsCreditsFake });
+      await Effect.runPromise(allowance.load());
+      return allowance.usage().limitCredits;
+    };
+    const releasedDefault = await storedLimit("google-apps-usage-0.88.json", { limitCredits: 500 });
+    const releasedOther = await storedLimit("google-apps-usage-0.88-other.json", { limitCredits: 200 });
+    const chosen = await storedLimit("google-apps-usage-chosen.json", { limitCredits: 500, defaultLimit: 5000 });
+    check(
+      "a usage file of v0.88.0 with the old default limit of 500 credits reads as 5,000, and other limits and a 500 limit set under the new default stay",
+      releasedDefault === 5000 && releasedOther === 200 && chosen === 500,
+      [String(releasedDefault), String(releasedOther), String(chosen)],
     );
   }
 

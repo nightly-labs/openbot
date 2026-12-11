@@ -1058,4 +1058,5 @@ export const messages = {
   "settings.googleApps.apps.title": "按应用",
   "settings.googleApps.apps.description": "此服务器上的所有 Google 账号和成员。",
   "settings.googleApps.apps.bar": "{app}：{month} {calls}",
+  "settings.googleApps.tierNotice": "Google 将于 {date} 更改这些应用的政策。从该日期起，免费调用次数和价格可能会变化。",
 } as const satisfies PartialTranslation<typeof source>;

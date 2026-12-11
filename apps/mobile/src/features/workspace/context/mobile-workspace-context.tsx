@@ -1,4 +1,3 @@
-import { googleAppsCharged, googleAppsMonth } from "@openbot/contracts/google-apps-usage";
 import {
   type AgentPendingRuntime,
   type AvatarColor,
@@ -3402,8 +3401,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         canReadMachineMetrics: (serverId) => administers(serverId, MACHINE_RESOURCES_CAPABILITY),
         canManageAgentMemoryLimit: (serverId) => administers(serverId, AGENT_MEMORY_LIMIT_CAPABILITY),
         canManageMediaApprovalCredits: (serverId) => administers(serverId, MEDIA_APPROVAL_CREDITS_CAPABILITY),
-        canManageGoogleAppsUsage: (serverId) =>
-          googleAppsCharged(googleAppsMonth(new Date())) && administers(serverId, GOOGLE_APPS_USAGE_CAPABILITY),
+        canManageGoogleAppsUsage: (serverId) => administers(serverId, GOOGLE_APPS_USAGE_CAPABILITY),
         canChooseCreditAsks: (serverId) => {
           const server = servers.find((candidate) => candidate.id === serverId);
           return Boolean(

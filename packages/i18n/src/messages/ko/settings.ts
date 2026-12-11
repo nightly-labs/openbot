@@ -1104,4 +1104,6 @@ export const messages = {
   "settings.googleApps.apps.title": "앱별",
   "settings.googleApps.apps.description": "이 서버의 모든 Google 계정과 멤버입니다.",
   "settings.googleApps.apps.bar": "{app}: {month} {calls}",
+  "settings.googleApps.tierNotice":
+    "Google은 {date}에 이 앱들의 정책을 변경합니다. 그날부터 무료 호출 수와 가격이 바뀔 수 있습니다.",
 } as const satisfies PartialTranslation<typeof source>;

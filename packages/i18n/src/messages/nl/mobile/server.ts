@@ -1967,6 +1967,8 @@ export const messages = {
     "Aanroepen naar Google-apps zijn gestopt. De server heeft geen credits meer.",
   "mobile.server.googleApps.pricing":
     "Alle Google-apps op deze server delen {free} gratis aanroepen per maand. Daarna geldt: 1 credit = {perCredit} aanroepen. Een zoekopdracht telt als {search} aanroepen.",
+  "mobile.server.googleApps.tierNotice":
+    "Google wijzigt op {date} zijn beleid voor deze apps. Vanaf die datum kunnen de gratis aanroepen en de prijzen veranderen.",
   "mobile.server.googleApps.usageSection": "Deze maand",
   "mobile.server.googleApps.freeCalls": "Gratis aanroepen",
   "mobile.server.googleApps.ofFree": "{used} van {free}",

@@ -2268,6 +2268,8 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.googleApps.stoppedCredits": "Google app calls stopped. The server has no credits left.",
   "mobile.server.googleApps.pricing":
     "All Google apps on this server share {free} free calls a month. After that, 1 credit = {perCredit} calls. A search counts as {search} calls.",
+  "mobile.server.googleApps.tierNotice":
+    "Google changes its policy for these apps on {date}. On that date, the free calls and the prices can change.",
   "mobile.server.googleApps.usageSection": "This month",
   "mobile.server.googleApps.freeCalls": "Free calls",
   "mobile.server.googleApps.ofFree": "{used} of {free}",

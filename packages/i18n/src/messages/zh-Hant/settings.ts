@@ -1059,4 +1059,5 @@ export const messages = {
   "settings.googleApps.apps.title": "按應用",
   "settings.googleApps.apps.description": "此伺服器上的所有 Google 帳號和成員。",
   "settings.googleApps.apps.bar": "{app}：{month} {calls}",
+  "settings.googleApps.tierNotice": "Google 將於 {date} 更改這些應用的政策。從該日期起，免費呼叫次數和價格可能會變化。",
 } as const satisfies PartialTranslation<typeof source>;

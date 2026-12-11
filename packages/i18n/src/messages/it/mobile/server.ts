@@ -1992,6 +1992,8 @@ export const messages = {
   "mobile.server.googleApps.stoppedCredits": "Le chiamate alle app Google sono ferme. Il server non ha più crediti.",
   "mobile.server.googleApps.pricing":
     "Tutte le app Google di questo server condividono {free} chiamate gratuite al mese. Dopo, 1 credito = {perCredit} chiamate. Una ricerca conta come {search} chiamate.",
+  "mobile.server.googleApps.tierNotice":
+    "Google cambia la sua policy per queste app il {date}. Da quella data, le chiamate gratuite e i prezzi possono cambiare.",
   "mobile.server.googleApps.usageSection": "Questo mese",
   "mobile.server.googleApps.freeCalls": "Chiamate gratuite",
   "mobile.server.googleApps.ofFree": "{used} di {free}",
