@@ -208,6 +208,8 @@ export const messages = {
     "Deze server heeft weinig geheugen. Je bericht wacht in de wachtrij en start zodra er geheugen vrij is. Met een groter abonnement krijgt de server meer geheugen.",
   "error.agent.lowMemoryServer":
     "Deze server heeft weinig geheugen. Je bericht wacht in de wachtrij en start zodra er geheugen vrij is.",
+  "error.agent.lowMemoryComputer":
+    "Deze computer heeft weinig geheugen. Je bericht wacht in de wachtrij en start zodra er geheugen vrij is. Sluit apps die je niet gebruikt om geheugen vrij te maken.",
   "error.agent.workspaceOnlyToolMissing":
     "Alleen werkruimte heeft {tool} nodig, maar OpenBot heeft dit niet gevonden. Installeer het, of kies Volledige toegang in de instellingen van de agent.",
   "error.agent.codexSandboxUnavailable":

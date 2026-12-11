@@ -308,6 +308,8 @@ export const messages = {
     "{provider} 在該伺服器記憶體不足時停止了。請減少同時工作的智慧體數量，然後重新發送訊息。",
   "error.provider.lowMemoryStoppedHosted":
     "{provider} 在該伺服器記憶體不足時停止了。請減少同時工作的智慧體數量，然後重新發送訊息。更大的方案可為伺服器提供更多記憶體。",
+  "error.provider.lowMemoryStoppedComputer":
+    "{provider} 在這台電腦記憶體不足時停止了。請減少同時工作的智慧體數量，然後重新發送訊息。",
   "error.provider.chatgptPageFailed": "OpenBot 無法開啟 ChatGPT 連線頁面。",
   "error.provider.noneReady": "沒有可用的助手供應商。",
   "error.provider.claudeTurnActive": "請等待目前 Claude 對話結束，再重新整理其上下文。",

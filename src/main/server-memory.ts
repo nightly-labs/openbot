@@ -4,7 +4,7 @@ import { getPriority, setPriority } from "node:os";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { Deferred, Effect, Schema } from "effect";
 import { causeHelpers } from "../backend/effect-boundary";
-import type { HostMemory, HostMemoryLevel } from "../backend/host-memory";
+import type { HostMemory, HostMemoryKind, HostMemoryLevel } from "../backend/host-memory";
 
 const SAMPLE_INTERVAL_MS = 5_000;
 const MIB = 1024 * 1024;
@@ -73,11 +73,11 @@ export class ServerMemory implements HostMemory {
   #oomKills: number | null = null;
   #shortAt: number | null = null;
 
-  readonly hostedPlan: boolean;
+  readonly host: Exclude<HostMemoryKind, "computer">;
 
   constructor(options: ServerMemoryOptions) {
     this.#options = options;
-    this.hostedPlan = options.hostedPlan;
+    this.host = options.hostedPlan ? "hosted" : "server";
   }
 
   start(): void {
@@ -117,7 +117,7 @@ export class ServerMemory implements HostMemory {
 
   browserTabLimit(): typeof SMALL_HOSTED_SERVER_BROWSER_TABS | typeof INPUT_LIMITS.browserTabs {
     const total = this.#sample?.total;
-    return this.hostedPlan && total !== undefined && total < SMALL_HOSTED_SERVER_BYTES
+    return this.host === "hosted" && total !== undefined && total < SMALL_HOSTED_SERVER_BYTES
       ? SMALL_HOSTED_SERVER_BROWSER_TABS
       : INPUT_LIMITS.browserTabs;
   }
