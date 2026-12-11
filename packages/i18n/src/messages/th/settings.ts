@@ -1110,4 +1110,6 @@ export const messages = {
   "settings.googleApps.apps.title": "ตามแอป",
   "settings.googleApps.apps.description": "บัญชี Google และสมาชิกทั้งหมดในเซิร์ฟเวอร์นี้",
   "settings.googleApps.apps.bar": "{app}: {calls} ใน{month}",
+  "settings.googleApps.tierNotice":
+    "Google จะเปลี่ยนนโยบายสำหรับแอปเหล่านี้ในวันที่ {date} ตั้งแต่วันนั้น จำนวนการเรียกใช้ฟรีและราคาอาจเปลี่ยนแปลง",
 } as const satisfies PartialTranslation<typeof source>;
