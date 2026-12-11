@@ -67,6 +67,12 @@ export const messages = {
     "所選的助手模型「{model}」不可用：{provider} 未列出該模型。請使用 {provider} 為該模型列出的以下值之一：{models}。",
   "error.agent.modelProviderMismatch": "所選模型不屬於該供應商。",
   "error.agent.modelNotListed": "模型「{model}」不可用。可用模型：{models}。",
+  "error.agent.modelEndpointLoading": "模型「{model}」暫時不可用。{reason}之後請重試。",
+  "error.agent.endpointLoading": "{runner} 會在目前任務結束後讀取此端點的最新更改。",
+  "error.agent.endpointWaitsForAgents":
+    "{runner} 在 {agents} 的聊天中仍有背景工作（背景命令或子代理）。{runner} 會在該工作結束時讀取此端點的最新更改，最遲在工作停止後 30 分鐘內。在 {settings} 中重新啟動 {runner} 會立即讀取更改並停止該工作。",
+  "error.agent.endpointWaitsForWork":
+    "{runner} 在自己的聊天中仍有背景工作（背景命令或子代理）。{runner} 會在該工作結束時讀取此端點的最新更改，最遲在工作停止後 30 分鐘內。在 {settings} 中重新啟動 {runner} 會立即讀取更改並停止該工作。",
   "error.agent.providerNotListed": "目前沒有可用的 {provider} 模型，請呼叫 list_models 檢視可用模型。",
   "error.agent.providerNotReady": "{provider} 現在無法執行：{reason} 使用者可在 {settings} 中解決。",
   "error.agent.providerOff": "{provider} 已關閉。使用者可在 {settings} 中開啟。",
