@@ -55,7 +55,7 @@ makes a version.
 | --- | --- | --- |
 | client → host | `sync-log-subscribe {log, after, limit}` | `after` is the last cursor that the client got, or `null`. `limit` is the size of the first window. |
 | client → host | `sync-log-older {log, id, before, limit}` | Ask for the page before the `before` cursor. |
-| host → client | `sync-log-changes {log, rows, deletes, cursor, reset, olderCursor, synced, references?}` | With `reset: true` (on the first chunk) the client drops its rows and keeps these (the newest window). Without it, the client applies the rows and deletes. Each chunk has `cursor` and `olderCursor`. `synced: true` on the last chunk. |
+| host → client | `sync-log-changes {log, rows, deletes, cursor, reset, olderCursor, synced, references?, meta?}` | With `reset: true` (on the first chunk) the client drops its rows and keeps these (the newest window). Without it, the client applies the rows and deletes. Each chunk has `cursor` and `olderCursor`. `synced: true` on the last chunk. `meta` is only on the last chunk, only with `sync-log-meta-v1` (see [Inline page meta](#inline-page-meta-sync-log-meta-v1)). |
 | host → client | `sync-log-page {log, id, rows, olderCursor, done, references?}` | The answer to `sync-log-older`. `done: true` on the last chunk. `olderCursor: null` means no older rows. |
 
 A log row is `{key, order, value}`. `order` is a string that the host makes; the client sorts by
@@ -75,7 +75,7 @@ than the window. A reset, `sync-unavailable` or a failure clears the map.
 
 `SYNC_LIMITS` sets the bounds: 1,000 entries and 192 KiB in each chunk, 50,000 keys in a
 collection, 200 rows in a log window or page, 128 characters in a key, 1,024 characters in a log
-cursor (enough for the HTTP conversation page cursor).
+cursor (enough for the HTTP conversation page cursor), and 64 KiB of JSON in a log `meta`.
 
 ## Host
 
@@ -286,6 +286,23 @@ Limits:
 - When the HTTP cursor is longer than 1,024 characters, the log uses its own older cursor.
 - Older channel pages are not rebuilt: use the log rows.
 
+### Inline page meta (`sync-log-meta-v1`)
+
+`sync-log-meta-v1` is an optional protocol 10 capability. With it, the host sends the page meta in
+the message log, so the rows and the meta of one page arrive in the same message. The client then
+does not subscribe to `conversation-meta.v1` or `channel-meta.v1`.
+
+- The host adds `meta` only for a viewer that sends `sync-log-meta-v1`. The value is the same row
+  as the meta collection of that viewer (`readState` is for the viewer).
+- `SyncHub` keeps the version of the last meta that it sent for each log subscription. It puts the
+  meta on the last chunk of a window and sends it only when it changed. A change of the meta only
+  sends `sync-log-changes` with `rows: []`, `deletes: []` and the new meta.
+- The host marks the log on each meta event: a turn start and end, a read mark of the agent, and
+  `usage-limit-reached`, `runtime-snapshot` and `host-turn-limits-changed` for all channel logs.
+- `SyncLog.meta()` gives the last meta. The `decodeMeta` option of `log()` decodes it. A reset,
+  `sync-unavailable` or a failure clears it.
+- The decoder refuses a `meta` that is not an object or that is larger than 64 KiB.
+
 ## Clients
 
 | Client | Owner of the sync client | Exposure |
@@ -345,6 +362,8 @@ the later sync signal must not be dropped.
   event, and the event refresh does not read the conversation over HTTP while the scope has a
   rebuilt page. A rebuilt channel page sends `agent:sync-changed` with the log or meta name; the
   renderer then reads the channel again, as on `channels-changed`.
+- When the host advertises `sync-log-meta-v1`, the scope opens only the log and rebuilds the page
+  from `log.meta()`. Without it, the scope opens the log and the meta collection.
 
 ### Mobile
 
@@ -357,6 +376,10 @@ the later sync signal must not be dropped.
   read uses the rebuilt page, cut to the mobile HTTP page shape. When the helper returns `null`,
   the read uses HTTP and a change does not refresh. Older pages and streaming deltas stay on HTTP
   and events.
+- When the host advertises `sync-log-meta-v1`, the screen does not hold the meta collection and
+  uses `log.meta()`. When the host gets the capability after an update, the meta collection
+  binding closes.
+- The web client and the extension (`createClientSync`) do the same.
 - `agents.v1` sorts by the `agentOrder` of the sidebar layout first. Then it keeps the previous
   order and puts new agents in front.
 
@@ -381,6 +404,10 @@ the later sync signal must not be dropped.
 `sync-v1` is an optional protocol 10 capability. A client sends sync messages only when the host
 advertises `sync-v1`. Hosts and clients without it keep the HTTP reads and the reload events.
 Removing those paths needs the 60-day support window.
+
+A client uses the inline meta only when the host advertises `sync-log-meta-v1`. With an older
+host, it keeps the meta collections. An older client does not send the capability, so the host
+does not add `meta` to its log messages.
 
 ## Check
 
@@ -415,8 +442,15 @@ hidden or unknown agent and a channel that the member cannot see, and `createSyn
 with `loadOlder` and a change to a loaded older row. It also rebuilds the latest agent and channel
 pages from the logs, the meta collections and the references, and compares them with the HTTP
 pages: at first, after a new message, a reaction, a turn start and end, a read mark and a quoted
-reply to a message outside the window, and for an older agent page with its references. The
-report is `.openbot-build/sync/log-report.json`.
+reply to a message outside the window, and for an older agent page with its references. A second
+page client uses `sync-log-meta-v1` and makes the same pages from the logs only. The check also
+sends the meta once in the first window, sends only the new meta for a turn start and end and for a
+channel wait refresh, and sends a read mark only to the reader. A client without the capability
+gets no meta. The report is `.openbot-build/sync/log-report.json`.
+
+`bun run test:remote-sync` also checks that the desktop with a `sync-log-meta-v1` host gets no
+meta collection messages, and that with a host that does not advertise it, the desktop subscribes
+to the meta collections.
 
 `bun run test:remote-sync-webrtc` (`scripts/remote-server-sync-webrtc-e2e.ts`) joins a host with
 `RemoteServerManager` over the `webrtc-v2` transport. Two loopback bridges carry the data channel

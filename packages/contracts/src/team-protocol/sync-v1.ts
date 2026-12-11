@@ -1,4 +1,4 @@
-import { isBoolean, isDynamicRecord, isString } from "../runtime-values";
+import { type DynamicRecord, isBoolean, isDynamicRecord, isString } from "../runtime-values";
 
 export const SYNC_CAPABILITY = "sync-v1";
 
@@ -17,6 +17,7 @@ export const SYNC_LIMITS = {
   rowBytes: 1_024 * 1_024,
   haveEntries: 50_000,
   logRows: 200,
+  metaBytes: 64 * 1_024,
 } as const;
 
 export type SyncKeyVersion = readonly [key: string, version: string];
@@ -59,6 +60,7 @@ export type SyncServerMessage =
       olderCursor: string | null;
       synced: boolean;
       references?: SyncLogReference[];
+      meta?: unknown;
     }
   | {
       type: "sync-log-page";
@@ -228,6 +230,23 @@ function logReferences(value: unknown): { references?: SyncLogReference[] } {
   return { references: list.map(({ key, value: entity }) => ({ key, value: entity })) };
 }
 
+function syncLogMetaBytes(meta: unknown): number | null {
+  if (!isDynamicRecord(meta)) return null;
+  try {
+    const json = JSON.stringify(meta);
+    return json === undefined ? null : new TextEncoder().encode(json).byteLength;
+  } catch {
+    return null;
+  }
+}
+
+function logMeta(value: DynamicRecord): { meta?: unknown } {
+  if (!Object.hasOwn(value, "meta") || value.meta === undefined) return {};
+  const bytes = syncLogMetaBytes(value.meta);
+  if (bytes === null || bytes > SYNC_LIMITS.metaBytes) throw invalidSyncMessage();
+  return { meta: value.meta };
+}
+
 export function decodeSyncServerMessage(value: unknown): SyncServerMessage | null {
   if (!isDynamicRecord(value)) return null;
   switch (value.type) {
@@ -257,6 +276,7 @@ export function decodeSyncServerMessage(value: unknown): SyncServerMessage | nul
         olderCursor: nullable(value.olderCursor ?? null, isCursor),
         synced: required(value.synced, isBoolean),
         ...logReferences(value.references),
+        ...logMeta(value),
       };
     case "sync-log-page":
       return {

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import {
   isSyncKey,
   parseSyncName,
@@ -31,6 +32,7 @@ export interface SyncLogWindow {
   readonly cursor: string;
   readonly olderCursor: string | null;
   readonly references?: readonly SyncLogReference[];
+  readonly meta?: unknown;
 }
 
 export interface SyncLogDiff {
@@ -38,6 +40,7 @@ export interface SyncLogDiff {
   readonly deletes: readonly string[];
   readonly cursor: string;
   readonly references?: readonly SyncLogReference[];
+  readonly meta?: unknown;
 }
 
 export interface SyncLogPage {
@@ -68,6 +71,13 @@ interface LogSubscription {
   readonly name: string;
   readonly param: string;
   cursor: string | null;
+  metaVersion: string | null;
+}
+
+interface LogMeta {
+  readonly value: unknown;
+  readonly version: string;
+  readonly bytes: number;
 }
 
 interface ClientState<Viewer> {
@@ -362,7 +372,7 @@ export class SyncHub<Viewer, Client> {
       state.queue.run(() => state.port.send({ type: "sync-unavailable", collection: name }));
       return;
     }
-    const subscription: LogSubscription = { name, param: target.param, cursor: null };
+    const subscription: LogSubscription = { name, param: target.param, cursor: null, metaVersion: null };
     state.logs.set(name, subscription);
     const viewer = () => state.port.viewer().value;
     state.queue.run(() =>
@@ -371,25 +381,17 @@ export class SyncHub<Viewer, Client> {
           then(log.latest(viewer(), subscription.param, message.limit), (window) => {
             if (!this.#live(state, subscription)) return;
             if (!window) return this.#unavailable(state, name);
-            subscription.cursor = window.cursor;
-            for (const chunk of logChunks(
-              name,
-              window.rows,
-              [],
-              window.cursor,
-              true,
-              window.olderCursor,
-              window.references,
-            ))
-              state.port.send(chunk);
+            this.#sendWindow(state, subscription, window);
           });
         if (!message.after) return latest();
         return then(log.since(viewer(), subscription.param, message.after), (diff) => {
           if (!this.#live(state, subscription)) return;
           if (diff === "reset") return latest();
           if (!diff) return this.#unavailable(state, name);
+          const meta = logMeta(diff.meta);
           subscription.cursor = diff.cursor;
-          for (const chunk of logChunks(name, diff.rows, diff.deletes, diff.cursor, false, null, diff.references))
+          subscription.metaVersion = meta?.version ?? null;
+          for (const chunk of logChunks(name, diff.rows, diff.deletes, diff.cursor, false, null, diff.references, meta))
             state.port.send(chunk);
         });
       }),
@@ -413,21 +415,14 @@ export class SyncHub<Viewer, Client> {
           return then(log.latest(viewer.value, subscription.param, SYNC_LIMITS.logRows), (window) => {
             if (!this.#live(state, subscription)) return;
             if (!window) return this.#unavailable(state, subscription.name);
-            subscription.cursor = window.cursor;
-            for (const chunk of logChunks(
-              subscription.name,
-              window.rows,
-              [],
-              window.cursor,
-              true,
-              window.olderCursor,
-              window.references,
-            ))
-              state.port.send(chunk);
+            this.#sendWindow(state, subscription, window);
           });
         }
-        if (result.cursor === cursor && result.rows.length === 0 && result.deletes.length === 0) return;
+        const meta = logMeta(result.meta);
+        const changedMeta = meta !== null && meta.version !== subscription.metaVersion ? meta : null;
+        if (result.cursor === cursor && result.rows.length === 0 && result.deletes.length === 0 && !changedMeta) return;
         subscription.cursor = result.cursor;
+        if (changedMeta) subscription.metaVersion = changedMeta.version;
         for (const chunk of logChunks(
           subscription.name,
           result.rows,
@@ -436,10 +431,28 @@ export class SyncHub<Viewer, Client> {
           false,
           null,
           result.references,
+          changedMeta,
         ))
           state.port.send(chunk);
       });
     });
+  }
+
+  #sendWindow(state: ClientState<Viewer>, subscription: LogSubscription, window: SyncLogWindow): void {
+    const meta = logMeta(window.meta);
+    subscription.cursor = window.cursor;
+    subscription.metaVersion = meta?.version ?? null;
+    for (const chunk of logChunks(
+      subscription.name,
+      window.rows,
+      [],
+      window.cursor,
+      true,
+      window.olderCursor,
+      window.references,
+      meta,
+    ))
+      state.port.send(chunk);
   }
 
   #older(state: ClientState<Viewer>, message: Extract<SyncClientMessage, { type: "sync-log-older" }>): void {
@@ -578,6 +591,7 @@ function chunked<Item, Chunk>(
   size: (item: Item) => number,
   create: () => Chunk,
   add: (chunk: Chunk, item: Item) => void,
+  trailingBytes = 0,
 ): Chunk[] {
   const chunks: Chunk[] = [create()];
   let count = 0;
@@ -594,6 +608,7 @@ function chunked<Item, Chunk>(
     count += 1;
     bytes += itemBytes;
   }
+  if (trailingBytes > 0 && count > 0 && bytes + trailingBytes > SYNC_LIMITS.chunkBytes) chunks.push(create());
   return chunks;
 }
 
@@ -663,6 +678,7 @@ function logChunks(
   reset: boolean,
   olderCursor: string | null,
   references?: readonly SyncLogReference[],
+  meta: LogMeta | null = null,
 ): SyncLogChanges[] {
   const chunks = chunked<LogItem, SyncLogChanges>(
     logItems(rows, deletes, references),
@@ -672,12 +688,27 @@ function logChunks(
       if ("delete" in item) chunk.deletes.push(item.delete);
       else addLogItem(chunk, item);
     },
+    meta ? meta.bytes + LOG_META_OVERHEAD_BYTES : 0,
   );
   const first = chunks[0];
   if (first) first.reset = reset;
   const last = chunks[chunks.length - 1];
-  if (last) last.synced = true;
+  if (last) {
+    last.synced = true;
+    if (meta) last.meta = meta.value;
+  }
   return chunks;
+}
+
+const LOG_META_OVERHEAD_BYTES = 16;
+
+function logMeta(value: unknown): LogMeta | null {
+  if (value === undefined) return null;
+  if (!isDynamicRecord(value)) throw new Error("Sync log meta is not a record.");
+  const json = JSON.stringify(value);
+  const bytes = Buffer.byteLength(json);
+  if (bytes > SYNC_LIMITS.metaBytes) throw new Error("Sync log meta is too large.");
+  return { value, version: syncVersion(json), bytes };
 }
 
 function pageChunks(log: string, id: string, page: SyncLogPage): SyncLogPageMessage[] {

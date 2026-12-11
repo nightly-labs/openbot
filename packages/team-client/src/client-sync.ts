@@ -43,6 +43,7 @@ import {
   type SyncLogSpec,
   WORKFLOWS_SYNC_COLLECTION,
 } from "@openbot/contracts/team-protocol/sync-collections";
+import { SYNC_LOG_META_CAPABILITY } from "@openbot/contracts/team-protocol/sync-log-meta-v1";
 import {
   AGENT_MESSAGES_SYNC_LOG,
   CHANNEL_MESSAGES_SYNC_LOG,
@@ -219,24 +220,29 @@ interface Watched<Entity> {
   stop(): void;
 }
 
-interface WatchedLog<Entity> {
-  handle: SyncLog<Entity>;
+interface WatchedLog<Entity, Meta = unknown> {
+  handle: SyncLog<Entity, Meta>;
   stop(): void;
+}
+
+interface PageScope<Row, Meta> {
+  messages: WatchedLog<Row, Meta> | null;
+  meta: Watched<Meta> | null;
 }
 
 interface AgentScope {
   agentId: string;
   queue: Watched<QueueSnapshot>;
   routines: Watched<Routine>;
-  messages: WatchedLog<ConversationMessage> | null;
+  messages: WatchedLog<ConversationMessage, ConversationPageMeta> | null;
   meta: Watched<ConversationPageMeta> | null;
   lastPage: ConversationPage | null;
 }
 
 interface ChannelScope {
   channelId: string;
-  messages: WatchedLog<ChannelMessage>;
-  meta: Watched<ChannelPageMeta>;
+  messages: WatchedLog<ChannelMessage, ChannelPageMeta>;
+  meta: Watched<ChannelPageMeta> | null;
   lastPage: ChannelPage | null;
 }
 
@@ -317,24 +323,34 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
     return { handle, stop };
   }
 
-  function watchLog<Entity>(
+  function watchLog<Entity, Meta>(
     spec: SyncLogSpec<Entity>,
     param: string,
     limit: number,
+    decodeMeta: ((value: unknown) => Meta) | undefined,
     changed: () => void,
-  ): WatchedLog<Entity> {
-    const handle = client.log(spec, param, { limit });
-    let baseline: { rows: readonly SyncLogEntry<Entity>[]; references: ReadonlyMap<string, Entity> } | null = null;
+  ): WatchedLog<Entity, Meta> {
+    const handle = client.log(spec, param, { limit, ...(decodeMeta ? { decodeMeta } : {}) });
+    let baseline: {
+      rows: readonly SyncLogEntry<Entity>[];
+      references: ReadonlyMap<string, Entity>;
+      meta: Meta | undefined;
+    } | null = null;
     const stop = handle.subscribe(() => {
       if (handle.status() !== "synced") return;
-      const next = { rows: handle.rows(), references: handle.references() };
+      const next = { rows: handle.rows(), references: handle.references(), meta: handle.meta() };
       const before = baseline;
       baseline = next;
       if (!before) {
         markRemoteSync(`sync:${spec.name}`);
         return;
       }
-      if (!sameRows(before.rows, next.rows) || changedKeys(before.references, next.references).length > 0) changed();
+      if (
+        !sameRows(before.rows, next.rows) ||
+        changedKeys(before.references, next.references).length > 0 ||
+        before.meta !== next.meta
+      )
+        changed();
     });
     return { handle, stop };
   }
@@ -400,12 +416,12 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
   }
 
   function conversationChanged(agentId: string): void {
-    const meta = scoped?.agentId === agentId ? snapshot(scoped.meta) : null;
+    const meta = scoped?.agentId === agentId ? pageMeta(scoped) : null;
     emit({ type: "conversation-invalidated", agentId, revision: meta?.revision ?? 0 });
   }
 
   function channelChanged(channelId: string): void {
-    const meta = channelScope?.channelId === channelId ? snapshot(channelScope.meta) : null;
+    const meta = channelScope?.channelId === channelId ? pageMeta(channelScope) : null;
     emit({ type: "channels-changed", channelId, revision: meta?.channel.revision ?? 0 });
   }
 
@@ -422,13 +438,15 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
     const queue = watch(QUEUE_SYNC_COLLECTION, agentId, () => emit({ type: "queue-invalidated", agentId }));
     const routines = watch(ROUTINES_SYNC_COLLECTION, agentId, () => emit({ type: "routines-changed", agentId }));
     const paged = has(CONVERSATION_PAGINATION_CAPABILITY);
+    const inline = has(SYNC_LOG_META_CAPABILITY);
     const changed = () => conversationChanged(agentId);
+    const decodeMeta = inline ? CONVERSATION_PAGE_META_SYNC_COLLECTION.decode : undefined;
     scoped = {
       agentId,
       queue,
       routines,
-      messages: paged ? watchLog(AGENT_MESSAGES_SYNC_LOG, agentId, CONVERSATION_LOG_LIMIT, changed) : null,
-      meta: paged ? watch(CONVERSATION_PAGE_META_SYNC_COLLECTION, agentId, changed) : null,
+      messages: paged ? watchLog(AGENT_MESSAGES_SYNC_LOG, agentId, CONVERSATION_LOG_LIMIT, decodeMeta, changed) : null,
+      meta: paged && !inline ? watch(CONVERSATION_PAGE_META_SYNC_COLLECTION, agentId, changed) : null,
       lastPage: null,
     };
   }
@@ -441,17 +459,26 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
       channelScope = null;
     }
     if (channelId === null) return;
+    const inline = has(SYNC_LOG_META_CAPABILITY);
     const changed = () => channelChanged(channelId);
+    const decodeMeta = inline ? CHANNEL_PAGE_META_SYNC_COLLECTION.decode : undefined;
     channelScope = {
       channelId,
-      messages: watchLog(CHANNEL_MESSAGES_SYNC_LOG, channelId, CHANNEL_LOG_LIMIT, changed),
-      meta: watch(CHANNEL_PAGE_META_SYNC_COLLECTION, channelId, changed),
+      messages: watchLog(CHANNEL_MESSAGES_SYNC_LOG, channelId, CHANNEL_LOG_LIMIT, decodeMeta, changed),
+      meta: inline ? null : watch(CHANNEL_PAGE_META_SYNC_COLLECTION, channelId, changed),
       lastPage: null,
     };
   }
 
-  function ready<Row, Meta>(scope: { messages: WatchedLog<Row> | null; meta: Watched<Meta> | null }): boolean {
-    return scope.messages?.handle.status() === "synced" && scope.meta?.handle.status() === "synced";
+  function pageMeta<Row, Meta>(scope: PageScope<Row, Meta>): Meta | null {
+    if (scope.meta) return snapshot(scope.meta);
+    const log = scope.messages?.handle;
+    return log?.status() === "synced" ? (log.meta() ?? null) : null;
+  }
+
+  function ready<Row, Meta>(scope: PageScope<Row, Meta>): boolean {
+    if (scope.messages?.handle.status() !== "synced") return false;
+    return scope.meta ? scope.meta.handle.status() === "synced" : scope.messages.handle.meta() !== undefined;
   }
 
   async function conversationPage(agentId: string): Promise<ConversationPage | null> {
@@ -459,7 +486,7 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
     if (disposed || scope?.agentId !== agentId || !ready(scope)) return null;
     await settled("messages", "conversation");
     const log = scope.messages?.handle;
-    const meta = snapshot(scope.meta);
+    const meta = pageMeta(scope);
     if (scoped !== scope || !log || !meta || !ready(scope)) return null;
     const page = conversationPageFromSync(
       log.rows().map((row) => row.entity),
@@ -475,7 +502,7 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
     const scope = channelScope;
     if (disposed || scope?.channelId !== channelId || !ready(scope)) return null;
     await settled("messages", "channel");
-    const meta = snapshot(scope.meta);
+    const meta = pageMeta(scope);
     if (channelScope !== scope || !meta || !ready(scope)) return null;
     const log = scope.messages.handle;
     const page = channelPageFromSync(

@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build/team-webrtc-wire-parity-e2e");
@@ -110,6 +111,21 @@ const RESPONSE_VALUES: ReadonlyArray<readonly [string, unknown]> = [
 ];
 
 const SYNC_VERSION = "AAAAAAAAAAAAAAAA";
+const SYNC_LOG_META = { agentId: "agent-1", revision: 3, readState: { lastReadMessageId: "msg-1" } };
+
+function logChangesWithMeta(meta: unknown) {
+  return {
+    type: "sync-log-changes",
+    log: "messages.v1:agent-1",
+    rows: [],
+    deletes: [],
+    cursor: "12.abc",
+    reset: false,
+    olderCursor: null,
+    synced: true,
+    meta,
+  };
+}
 const SYNC_CLIENT_MESSAGES: ReadonlyArray<readonly [string, unknown]> = [
   ["subscribe", { type: "sync-subscribe", collection: "agents.v1", have: [["agent-1", SYNC_VERSION]], more: false }],
   ["subscribe-no-more", { type: "sync-subscribe", collection: "agents.v1", have: [] }],
@@ -152,6 +168,9 @@ const SYNC_SERVER_MESSAGES: ReadonlyArray<readonly [string, unknown]> = [
       references: [{ key: "att-1", value: { name: "a.txt" } }],
     },
   ],
+  ["log-changes-meta", logChangesWithMeta(SYNC_LOG_META)],
+  ["bad-log-changes-meta-size", logChangesWithMeta({ text: "x".repeat(64 * 1_024) })],
+  ["bad-log-changes-meta-list", logChangesWithMeta([SYNC_LOG_META])],
   [
     "log-page",
     {
@@ -417,7 +436,7 @@ function syncExpectations(): ReadonlyArray<readonly [string, "ok" | "null" | "er
 }
 
 function syncMismatches(results: Record<string, Outcome>): string[] {
-  return syncExpectations()
+  const mismatches = syncExpectations()
     .filter(([key, expected]) => {
       const result = results[key];
       if (!result) return true;
@@ -425,6 +444,11 @@ function syncMismatches(results: Record<string, Outcome>): string[] {
       return expected !== (result.ok === null ? "null" : "ok");
     })
     .map(([key]) => key);
+  const metaKey = "sync-v1.decodeSyncServerMessage log-changes-meta";
+  const decoded = results[metaKey];
+  const kept = decoded && "ok" in decoded && isDynamicRecord(decoded.ok) ? decoded.ok.meta : undefined;
+  if (JSON.stringify(kept) !== JSON.stringify(SYNC_LOG_META)) mismatches.push(`${metaKey} meta`);
+  return mismatches;
 }
 
 mkdirSync(OUT, { recursive: true });

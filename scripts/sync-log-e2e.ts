@@ -31,6 +31,7 @@ import {
 import { teamHttpCodec } from "@openbot/contracts/team-protocol/http-codecs";
 import { MESSAGE_DELETE_CAPABILITY, MESSAGE_DELETE_ROUTES } from "@openbot/contracts/team-protocol/message-delete-v1";
 import { SYNC_SNAPSHOT_KEY, type SyncLogSpec } from "@openbot/contracts/team-protocol/sync-collections";
+import { SYNC_LOG_META_CAPABILITY } from "@openbot/contracts/team-protocol/sync-log-meta-v1";
 import {
   AGENT_MESSAGES_SYNC_LOG,
   CHANNEL_MESSAGES_SYNC_LOG,
@@ -77,6 +78,7 @@ const CAPABILITIES = [
   TEAM_HISTORY_EXTENT_CAPABILITY,
 ];
 const SYNC_CAPABILITIES = [...CAPABILITIES, SYNC_CAPABILITY];
+const META_CAPABILITIES = [...SYNC_CAPABILITIES, SYNC_LOG_META_CAPABILITY];
 const BASE_TIME = Date.UTC(2026, 10, 25, 10, 0, 0);
 const CHANNEL_SEED = 102;
 const BULK_CHANGES = 1_001;
@@ -209,6 +211,7 @@ type LogChanges = Extract<SyncServerMessage, { type: "sync-log-changes" }>;
 type LogPage = Extract<SyncServerMessage, { type: "sync-log-page" }>;
 type Unavailable = Extract<SyncServerMessage, { type: "sync-unavailable" }>;
 type Barrier = Extract<SyncServerMessage, { type: "sync-barrier" }>;
+type Changes = Extract<SyncServerMessage, { type: "sync-changes" }>;
 
 interface LogSocket {
   send(value: unknown): void;
@@ -224,9 +227,15 @@ interface LogWindow {
   reset: boolean;
   olderCursor: string | null;
   messages: number;
+  meta: unknown;
+  metaChunks: number;
 }
 
-async function openSync(token: string, onSync?: (message: SyncServerMessage) => void): Promise<LogSocket> {
+async function openSync(
+  token: string,
+  onSync?: (message: SyncServerMessage) => void,
+  capabilities: readonly string[] = SYNC_CAPABILITIES,
+): Promise<LogSocket> {
   const socket = new WebSocket(`ws://127.0.0.1:${port}${TEAM_API_ROUTES.events}`, [
     TEAM_PROTOCOL_V1_WEBSOCKET,
     `openbot-token.${token}`,
@@ -244,9 +253,7 @@ async function openSync(token: string, onSync?: (message: SyncServerMessage) => 
     socket.addEventListener("open", () => resolveOpen(), { once: true });
     socket.addEventListener("error", () => reject(new Error("The event socket did not open.")), { once: true });
   });
-  socket.send(
-    JSON.stringify({ type: "agent-event-scope", includeConversations: false, capabilities: SYNC_CAPABILITIES }),
-  );
+  socket.send(JSON.stringify({ type: "agent-event-scope", includeConversations: false, capabilities }));
   const next = <T extends SyncServerMessage>(match: (message: SyncServerMessage) => message is T): Promise<T> =>
     new Promise<T>((resolveNext) => {
       const take = () => {
@@ -291,15 +298,57 @@ async function logWindow(socket: LogSocket, log: string): Promise<LogWindow> {
   const deletes: string[] = [];
   let reset = false;
   let messages = 0;
+  let meta: unknown;
+  let metaChunks = 0;
   for (;;) {
     const message = await socket.next(changesOf(log));
     messages += 1;
     reset ||= message.reset;
     rows.push(...message.rows);
     deletes.push(...message.deletes);
+    if (Object.hasOwn(message, "meta")) {
+      metaChunks += 1;
+      meta = message.meta;
+    }
     if (message.synced)
-      return { rows, deletes, cursor: message.cursor, reset, olderCursor: message.olderCursor, messages };
+      return {
+        rows,
+        deletes,
+        cursor: message.cursor,
+        reset,
+        olderCursor: message.olderCursor,
+        messages,
+        meta,
+        metaChunks,
+      };
   }
+}
+
+async function collectionSnapshot(socket: LogSocket, collection: string): Promise<DynamicRecord> {
+  socket.send({ type: "sync-subscribe", collection, have: [], more: false });
+  let value: unknown;
+  for (;;) {
+    const message = await socket.next(
+      (incoming): incoming is Changes => incoming.type === "sync-changes" && incoming.collection === collection,
+    );
+    const upsert = message.upserts.find((entry) => entry.key === SYNC_SNAPSHOT_KEY);
+    if (upsert) value = upsert.value;
+    if (message.synced) return record(value, collection);
+  }
+}
+
+async function metaChange(socket: LogSocket, log: string, ready: (meta: DynamicRecord) => boolean) {
+  const seen: LogChanges[] = [];
+  for (;;) {
+    const message = await socket.next(changesOf(log));
+    seen.push(message);
+    if (isDynamicRecord(message.meta) && ready(message.meta)) return seen;
+  }
+}
+
+async function noLogChanges(socket: LogSocket, log: string): Promise<void> {
+  await socket.barrier();
+  assert.deepEqual(socket.take(changesOf(log)), [], `${log} got a change with no row change.`);
 }
 
 function subscribeLog(socket: LogSocket, log: string, limit: number, after: string | null = null): Promise<LogWindow> {
@@ -927,6 +976,47 @@ try {
   const agentMeta = pageClient.collection(CONVERSATION_PAGE_META_SYNC_COLLECTION, visibleAgent.id);
   const channelRows = pageClient.log(CHANNEL_MESSAGES_SYNC_LOG, "channel-visible", { limit: 100 });
   const channelMeta = pageClient.collection(CHANNEL_PAGE_META_SYNC_COLLECTION, "channel-visible");
+  const inlineSocket = await openSync(memberToken, (incoming) => inlineClient.receive(incoming), META_CAPABILITIES);
+  const inlineClient = createSyncClient({ send: async (outgoing) => inlineSocket.send(outgoing) });
+  clients.push(inlineClient);
+  const inlineAgentRows = inlineClient.log(AGENT_MESSAGES_SYNC_LOG, visibleAgent.id, {
+    limit: 2,
+    decodeMeta: CONVERSATION_PAGE_META_SYNC_COLLECTION.decode,
+  });
+  const inlineChannelRows = inlineClient.log(CHANNEL_MESSAGES_SYNC_LOG, "channel-visible", {
+    limit: 100,
+    decodeMeta: CHANNEL_PAGE_META_SYNC_COLLECTION.decode,
+  });
+  const inlinePagesMatch = async (label: string) => {
+    await inlineClient.barrier();
+    const agentMetaValue = inlineAgentRows.meta();
+    assert.ok(agentMetaValue, `${label}: the inline agent log has no meta.`);
+    const agent = conversationPageFromSync(
+      inlineAgentRows.rows().map((entry) => entry.entity),
+      agentMetaValue,
+      inlineAgentRows.references(),
+      { olderCursor: inlineAgentRows.olderCursor() },
+    );
+    assert.ok(agent, `${label}: the agent page cannot be rebuilt from the inline meta.`);
+    assert.deepEqual(
+      agent,
+      await httpAgentPage(inlineAgentRows.rows().length),
+      `${label}: the agent page from the inline meta differs from HTTP.`,
+    );
+    const channelMetaValue = inlineChannelRows.meta();
+    assert.ok(channelMetaValue, `${label}: the inline channel log has no meta.`);
+    const channel = channelPageFromSync(
+      inlineChannelRows.rows().map((entry) => entry.entity),
+      channelMetaValue,
+      { olderCursor: inlineChannelRows.olderCursor() },
+    );
+    assert.ok(channel, `${label}: the channel page cannot be rebuilt from the inline meta.`);
+    assert.deepEqual(
+      channel,
+      decodeChannelPage(await ok("POST", CHANNEL_ROUTES.read, memberToken, { channelId: "channel-visible" })),
+      `${label}: the channel page from the inline meta differs from HTTP.`,
+    );
+  };
   const rebuiltAgentPage = (newer = 0) => {
     const meta = agentMeta.get(SYNC_SNAPSHOT_KEY);
     if (!meta) return null;
@@ -964,6 +1054,7 @@ try {
       await ok("POST", CHANNEL_ROUTES.read, memberToken, { channelId: "channel-visible" }),
     );
     assert.deepEqual(channel, channelHttp, `${label}: the rebuilt channel page differs from HTTP.`);
+    await inlinePagesMatch(label);
     return {
       agentRows: agent.messages.length,
       revision: agent.revision,
@@ -976,6 +1067,12 @@ try {
 
   await step("page: the latest agent and channel pages rebuilt from sync equal the HTTP pages", async () => {
     pageClient.resubscribe();
+    inlineClient.resubscribe();
+    await until(inlineAgentRows, () => inlineAgentRows.status() === "synced" && inlineAgentRows.meta() !== undefined);
+    await until(
+      inlineChannelRows,
+      () => inlineChannelRows.status() === "synced" && inlineChannelRows.meta() !== undefined,
+    );
     await until(agentRows, () => agentRows.status() === "synced");
     await until(agentMeta, () => agentMeta.status() === "synced");
     await until(channelRows, () => channelRows.status() === "synced");
@@ -1029,6 +1126,7 @@ try {
     setTurn("turn-6");
     service.emit("event", { type: "turn-started", agentId: visibleAgent.id, threadId, turnId: "turn-6" });
     await until(agentMeta, () => agentMeta.get(SYNC_SNAPSHOT_KEY)?.activeTurnId === "turn-6");
+    await until(inlineAgentRows, () => inlineAgentRows.meta()?.activeTurnId === "turn-6");
     const started = await pagesMatch("turn start");
     setTurn(null);
     service.emit("event", {
@@ -1039,6 +1137,7 @@ try {
       status: "completed",
     });
     await until(agentMeta, () => agentMeta.get(SYNC_SNAPSHOT_KEY)?.activeTurnId === null);
+    await until(inlineAgentRows, () => inlineAgentRows.meta()?.activeTurnId === null);
     return { started, ended: await pagesMatch("turn end") };
   });
 
@@ -1046,6 +1145,7 @@ try {
     const before = agentMeta.get(SYNC_SNAPSHOT_KEY)?.readState?.throughMessageId ?? null;
     await ok("POST", TEAM_API_ROUTES.agent.conversationRead(visibleAgent.id), memberToken, { throughMessageId: "u5" });
     await until(agentMeta, () => agentMeta.get(SYNC_SNAPSHOT_KEY)?.readState?.throughMessageId === "u5");
+    await until(inlineAgentRows, () => inlineAgentRows.meta()?.readState?.throughMessageId === "u5");
     const result = await pagesMatch("read mark");
     assert.notEqual(before, "u5", "The read mark did not change.");
     return result;
@@ -1144,6 +1244,106 @@ try {
       "The text is not cut.",
     );
     return { sourceBytes: Buffer.byteLength(longText), rowBytes: bytes };
+  });
+
+  await step(
+    "meta: the first sync-log-meta-v1 windows carry the meta once, equal to the meta collections",
+    async () => {
+      const socket = await openSync(memberToken, undefined, META_CAPABILITIES);
+      const result: Record<string, { chunks: number; metaBytes: number }> = {};
+      for (const [log, collection] of [
+        [agentLog, syncName(CONVERSATION_PAGE_META_SYNC_COLLECTION.name, visibleAgent.id)],
+        [channelLog, syncName(CHANNEL_PAGE_META_SYNC_COLLECTION.name, "channel-visible")],
+      ] as const) {
+        const window = await subscribeLog(socket, log, 100);
+        assert.equal(window.metaChunks, 1, `${log} has the meta on ${window.metaChunks} chunks.`);
+        const snapshot = await collectionSnapshot(socket, collection);
+        assert.equal(JSON.stringify(window.meta), JSON.stringify(snapshot), `${log} meta differs from ${collection}.`);
+        result[log] = { chunks: window.messages, metaBytes: Buffer.byteLength(JSON.stringify(window.meta)) };
+      }
+      const legacy = await openSync(memberToken);
+      for (const log of [agentLog, channelLog]) {
+        const window = await subscribeLog(legacy, log, 100);
+        assert.equal(window.metaChunks, 0, `A client without ${SYNC_LOG_META_CAPABILITY} got the meta on ${log}.`);
+      }
+      return result;
+    },
+  );
+
+  const metaSocket = await openSync(memberToken, undefined, META_CAPABILITIES);
+  const ownerMetaSocket = await openSync(ownerToken, undefined, META_CAPABILITIES);
+  const legacySocket = await openSync(memberToken);
+  for (const socket of [metaSocket, ownerMetaSocket, legacySocket]) {
+    await subscribeLog(socket, agentLog, 100);
+    await subscribeLog(socket, channelLog, 100);
+  }
+
+  await step("meta: a turn start and a turn end send rows [], deletes [] and the new meta only", async () => {
+    const threadId = agentStore.ensureThreadIdNow(visibleAgent.id);
+    const setTurn = (activeTurnId: string | null) =>
+      database.persistConversationChanges({
+        agentId: visibleAgent.id,
+        threadId,
+        activeTurnId,
+        changedMessages: [],
+        eventType: "conversation.sync-log-e2e",
+      });
+    setTurn("turn-meta");
+    service.emit("event", { type: "turn-started", agentId: visibleAgent.id, threadId, turnId: "turn-meta" });
+    const started = await metaChange(metaSocket, agentLog, (meta) => meta.activeTurnId === "turn-meta");
+    await noLogChanges(legacySocket, agentLog);
+    setTurn(null);
+    service.emit("event", {
+      type: "turn-completed",
+      agentId: visibleAgent.id,
+      threadId,
+      turnId: "turn-meta",
+      status: "completed",
+    });
+    const ended = await metaChange(metaSocket, agentLog, (meta) => meta.activeTurnId === null);
+    for (const message of [...started, ...ended]) {
+      assert.deepEqual(message.rows, [], "A meta change sent rows.");
+      assert.deepEqual(message.deletes, [], "A meta change sent deletes.");
+      assert.equal(message.reset, false, "A meta change was a reset.");
+    }
+    await noLogChanges(legacySocket, agentLog);
+    return { started: started.length, ended: ended.length };
+  });
+
+  await step("meta: a read mark changes the meta of the reader only", async () => {
+    await ownerMetaSocket.barrier();
+    const ownerTurns = ownerMetaSocket.take(changesOf(agentLog));
+    assert.ok(ownerTurns.length > 0, "The owner did not get the turn meta changes.");
+    await ok("POST", TEAM_API_ROUTES.agent.conversationRead(visibleAgent.id), memberToken, { throughMessageId: "u7" });
+    const seen = await metaChange(
+      metaSocket,
+      agentLog,
+      (meta) => isDynamicRecord(meta.readState) && meta.readState.throughMessageId === "u7",
+    );
+    assert.ok(
+      seen.every((message) => message.rows.length === 0 && message.deletes.length === 0),
+      "A read mark sent rows.",
+    );
+    await noLogChanges(ownerMetaSocket, agentLog);
+    await noLogChanges(legacySocket, agentLog);
+    return { messages: seen.length };
+  });
+
+  await step("meta: a channel wait refresh sends rows [] and the new channel meta", async () => {
+    const store = service.channels.store;
+    const revision = store.update(store.get("channel-visible")).revision;
+    service.emit("event", { type: "host-turn-limits-changed" });
+    const seen = await metaChange(
+      metaSocket,
+      channelLog,
+      (meta) => isDynamicRecord(meta.channel) && meta.channel.revision === revision,
+    );
+    assert.ok(
+      seen.every((message) => message.rows.length === 0 && message.deletes.length === 0),
+      "A channel wait refresh sent rows.",
+    );
+    await noLogChanges(legacySocket, channelLog);
+    return { revision, messages: seen.length };
   });
 
   report.passed = true;

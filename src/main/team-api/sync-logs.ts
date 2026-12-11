@@ -15,6 +15,7 @@ import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { TEAM_HISTORY_EXTENT_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import { SETTING_LINK_MARKERS_CAPABILITY } from "@openbot/contracts/team-protocol/setting-link-markers-v1";
 import { SYNC_SNAPSHOT_KEY, type SyncLogSpec } from "@openbot/contracts/team-protocol/sync-collections";
+import { SYNC_LOG_META_CAPABILITY } from "@openbot/contracts/team-protocol/sync-log-meta-v1";
 import {
   AGENT_MESSAGES_SYNC_LOG,
   CHANNEL_MESSAGES_SYNC_LOG,
@@ -110,26 +111,32 @@ function conversationPageMeta(sources: TeamSyncLogSources): SyncHostCollection<T
     async read(viewer, agentId): Promise<SyncEntries | null> {
       if (agentId === null || !readableAgent(sources, viewer, agentId)) return null;
       const page = await readConversationPage(sources, viewer, agentId, { type: "latest" }, 1);
-      const body = sources.response(viewer, "GET", TEAM_API_ROUTES.agent.conversationPage(agentId), {
-        ...page,
-        messages: [],
-        references: {},
-      });
-      if (!isDynamicRecord(body)) throw new Error("Team sync conversation page is not a record.");
-      const meta = {
-        agentId,
-        threadId: body.threadId,
-        activeTurnId: body.activeTurnId,
-        revision: body.revision,
-        messageCount: (page.pageInfo.olderCount ?? 0) + page.messages.length,
-        oldestAt: page.pageInfo.oldestAt ?? null,
-        historyExtent: viewer.capabilities.has(TEAM_HISTORY_EXTENT_CAPABILITY),
-        ...(body.readState === undefined ? {} : { readState: body.readState }),
-      };
-      const decoded: ConversationPageMeta = CONVERSATION_PAGE_META_SYNC_COLLECTION.decode(meta);
-      return [[SYNC_SNAPSHOT_KEY, decoded]];
+      return [[SYNC_SNAPSHOT_KEY, conversationMeta(sources, viewer, page)]];
     },
   };
+}
+
+function conversationMeta(
+  sources: TeamSyncLogSources,
+  viewer: TeamSyncViewer,
+  page: ConversationPage,
+): ConversationPageMeta {
+  const body = sources.response(viewer, "GET", TEAM_API_ROUTES.agent.conversationPage(page.agentId), {
+    ...page,
+    messages: [],
+    references: {},
+  });
+  if (!isDynamicRecord(body)) throw new Error("Team sync conversation page is not a record.");
+  return CONVERSATION_PAGE_META_SYNC_COLLECTION.decode({
+    agentId: page.agentId,
+    threadId: body.threadId,
+    activeTurnId: body.activeTurnId,
+    revision: body.revision,
+    messageCount: (page.pageInfo.olderCount ?? 0) + page.messages.length,
+    oldestAt: page.pageInfo.oldestAt ?? null,
+    historyExtent: viewer.capabilities.has(TEAM_HISTORY_EXTENT_CAPABILITY),
+    ...(body.readState === undefined ? {} : { readState: body.readState }),
+  });
 }
 
 function channelPageMeta(sources: TeamSyncLogSources): SyncHostCollection<TeamSyncViewer> {
@@ -139,18 +146,31 @@ function channelPageMeta(sources: TeamSyncLogSources): SyncHostCollection<TeamSy
     read(viewer, channelId): SyncEntries | null {
       const channels = channelId === null ? null : readableChannels(sources, viewer, channelId);
       if (channelId === null || !channels) return null;
-      const page = channelReadPage(channels, channelId, undefined, {
-        capabilities: viewer.capabilities,
-        hiddenAgentIds: viewer.hiddenAgentIds,
-        channelHiddenAgentIds: channelHiddenAgentIds(viewer),
-      });
-      const body = sources.response(viewer, "POST", CHANNEL_ROUTES.read, page);
-      if (!isDynamicRecord(body)) throw new Error("Team sync channel page is not a record.");
-      const { messages: _messages, ...meta } = body;
-      CHANNEL_PAGE_META_SYNC_COLLECTION.decode(meta);
-      return [[SYNC_SNAPSHOT_KEY, meta]];
+      return [[SYNC_SNAPSHOT_KEY, channelMeta(sources, viewer, channels, channelId)]];
     },
   };
+}
+
+function channelMeta(
+  sources: TeamSyncLogSources,
+  viewer: TeamSyncViewer,
+  channels: TeamSyncChannels,
+  channelId: string,
+): DynamicRecord {
+  const page = channelReadPage(channels, channelId, undefined, {
+    capabilities: viewer.capabilities,
+    hiddenAgentIds: viewer.hiddenAgentIds,
+    channelHiddenAgentIds: channelHiddenAgentIds(viewer),
+  });
+  const body = sources.response(viewer, "POST", CHANNEL_ROUTES.read, page);
+  if (!isDynamicRecord(body)) throw new Error("Team sync channel page is not a record.");
+  const { messages: _messages, ...meta } = body;
+  CHANNEL_PAGE_META_SYNC_COLLECTION.decode(meta);
+  return meta;
+}
+
+function inlineMeta(viewer: TeamSyncViewer, read: () => unknown): { meta?: unknown } {
+  return viewer.capabilities.has(SYNC_LOG_META_CAPABILITY) ? { meta: read() } : {};
 }
 
 function agentMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncViewer> {
@@ -186,6 +206,7 @@ function agentMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncView
       return {
         ...pageRows(viewer, database.connection, page),
         cursor: queueCursor(changeCursor(through, cursorTag(viewer, "thread", page.threadId)), mark),
+        ...inlineMeta(viewer, () => conversationMeta(sources, viewer, page)),
       };
     },
     async older(viewer, agentId, before, limit): Promise<SyncLogPage | null> {
@@ -256,6 +277,7 @@ function agentMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncView
           rows,
         ),
         cursor: queueCursor(changeCursor(range.through, tag), mark),
+        ...inlineMeta(viewer, () => conversationMeta(sources, viewer, skeleton)),
       };
     },
   };
@@ -334,6 +356,7 @@ function channelMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncVi
       return {
         ...pageRows(viewer, channels, channelId, undefined, limit),
         cursor: changeCursor(through, cursorTag(viewer, "channel", channelId)),
+        ...inlineMeta(viewer, () => channelMeta(sources, viewer, channels, channelId)),
       };
     },
     older(viewer, channelId, before, limit): SyncLogPage | null {
@@ -371,7 +394,12 @@ function channelMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncVi
         channel: peerChannel(skeleton.channel),
         messages,
       });
-      return { rows, deletes: removedKeys(changed, rows), cursor: changeCursor(range.through, tag) };
+      return {
+        rows,
+        deletes: removedKeys(changed, rows),
+        cursor: changeCursor(range.through, tag),
+        ...inlineMeta(viewer, () => channelMeta(sources, viewer, channels, channelId)),
+      };
     },
   };
 }

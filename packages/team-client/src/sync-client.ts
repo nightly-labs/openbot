@@ -39,14 +39,20 @@ export interface SyncCollection<Entity> extends SyncHandle {
   mutate<Result>(mutation: SyncMutation<Entity, Result>): Promise<Result>;
 }
 
-export interface SyncLog<Entity> extends SyncHandle {
+export interface SyncLog<Entity, Meta = unknown> extends SyncHandle {
   rows(): readonly SyncLogEntry<Entity>[];
+  meta(): Meta | undefined;
   get(key: string): SyncLogEntry<Entity> | undefined;
   hasOlder(): boolean;
   olderCursor(): string | null;
   references(): ReadonlyMap<string, Entity>;
   loadOlder(limit?: number): Promise<void>;
   mutate<Result>(mutation: SyncLogMutation<Entity, Result>): Promise<Result>;
+}
+
+export interface SyncLogOptions<Meta> {
+  limit?: number;
+  decodeMeta?: (value: unknown) => Meta;
 }
 
 export interface SyncClientOptions {
@@ -57,7 +63,11 @@ export interface SyncClientOptions {
 
 export interface SyncClient {
   collection<Entity>(spec: SyncCollectionSpec<Entity>, param?: string | null): SyncCollection<Entity>;
-  log<Entity>(spec: SyncLogSpec<Entity>, param: string, options?: { limit?: number }): SyncLog<Entity>;
+  log<Entity, Meta = unknown>(
+    spec: SyncLogSpec<Entity>,
+    param: string,
+    options?: SyncLogOptions<Meta>,
+  ): SyncLog<Entity, Meta>;
   has(name: string): boolean;
   release(name: string): void;
   receive(message: SyncServerMessage): void;
@@ -306,11 +316,12 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
     return { runtime, handle };
   }
 
-  function createLog<Entity>(
+  function createLog<Entity, Meta>(
     spec: SyncLogSpec<Entity>,
     name: string,
     limit: number,
-  ): { runtime: Runtime; handle: SyncLog<Entity> } {
+    decodeMeta: ((value: unknown) => Meta) | undefined,
+  ): { runtime: Runtime; handle: SyncLog<Entity, Meta> } {
     const base = new Map<string, SyncLogEntry<Entity>>();
     const overlays = new Overlays<SyncLogEntry<Entity>>();
     const listeners = new Listeners();
@@ -327,6 +338,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
     let status: SyncStatus = "idle";
     let broken = false;
     let cursor: string | null = null;
+    let meta: Meta | undefined;
     let olderCursor: string | null = null;
     let complete = false;
     let awaitingReset = false;
@@ -396,6 +408,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       base.clear();
       references.clear();
       cursor = null;
+      meta = undefined;
       dropPages();
       sendQuietly({ type: "sync-unsubscribe", collection: name });
       changed();
@@ -420,10 +433,11 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       return loading;
     }
 
-    const handle: SyncLog<Entity> = {
+    const handle: SyncLog<Entity, Meta> = {
       name,
       status: () => status,
       rows,
+      meta: () => meta,
       get: view,
       hasOlder: () => status === "synced" && olderCursor !== null && !complete,
       olderCursor: () => olderCursor,
@@ -477,9 +491,11 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
         awaitingReset = false;
         let decoded: SyncLogEntry<Entity>[];
         let decodedReferences: (readonly [string, Entity])[];
+        let decodedMeta: { value: Meta } | null = null;
         try {
           decoded = decodeRows(message.rows);
           decodedReferences = decodeReferences(message.references);
+          if (decodeMeta && message.meta !== undefined) decodedMeta = { value: decodeMeta(message.meta) };
         } catch (error) {
           fail(error);
           return;
@@ -487,6 +503,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
         if (message.reset) {
           base.clear();
           references.clear();
+          meta = undefined;
           dropPages();
           olderCursor = message.olderCursor;
           complete = message.olderCursor === null;
@@ -502,6 +519,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
             base.set(entry.key, entry);
         }
         for (const [key, entity] of decodedReferences) references.set(key, entity);
+        if (decodedMeta) meta = decodedMeta.value;
         if (message.synced) {
           cursor = message.cursor;
           status = "synced";
@@ -513,6 +531,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
         base.clear();
         references.clear();
         cursor = null;
+        meta = undefined;
         dropPages();
         changed();
       },
@@ -542,8 +561,14 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
     collection<Entity>(spec: SyncCollectionSpec<Entity>, param?: string | null): SyncCollection<Entity> {
       return register(createCollection(spec, syncName(spec.name, param)));
     },
-    log<Entity>(spec: SyncLogSpec<Entity>, param: string, logOptions?: { limit?: number }): SyncLog<Entity> {
-      return register(createLog(spec, syncName(spec.name, param), boundedLimit(logOptions?.limit)));
+    log<Entity, Meta = unknown>(
+      spec: SyncLogSpec<Entity>,
+      param: string,
+      logOptions?: SyncLogOptions<Meta>,
+    ): SyncLog<Entity, Meta> {
+      return register(
+        createLog(spec, syncName(spec.name, param), boundedLimit(logOptions?.limit), logOptions?.decodeMeta),
+      );
     },
     has: (name) => runtimes.has(name),
     release(name: string): void {
