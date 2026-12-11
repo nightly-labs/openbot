@@ -53,7 +53,8 @@ export const messages = {
     "Sunshine moet herstarten. Beëindig actieve sessies voor extern bureaublad en controleer daarna opnieuw. Actieve sessies worden niet herstart.",
   "remoteDesktop.setup.showInFinder": "Toon Sunshine in Finder",
   "remoteDesktop.setup.liveTest": "Live verbindingstest",
-  "remoteDesktop.setup.liveTestLocal": "Test het beeld, de muis en het toetsenbord op deze Mac.",
+  "remoteDesktop.setup.liveTestLocal":
+    "Test het beeld op deze Mac. Open om de muis en het toetsenbord te testen op een andere computer de instellingen Extern bureaublad van deze Mac en klik op Extern bureaublad testen.",
   "remoteDesktop.setup.liveTestRemote":
     "De test opent een tijdelijk paneel op de server. Andere externe sessies moeten eerst stoppen. Invoer blijft binnen het paneel.",
   "remoteDesktop.setup.testSummary": "Video: {video} · Beeld: {picture} · Muis: {mouse} · Toetsenbord: {keyboard}",
@@ -68,8 +69,7 @@ export const messages = {
   "remoteDesktop.setup.videoFailed": "De videoverbinding van de test is mislukt.",
   "remoteDesktop.setup.inputInstructions":
     "Klik op het doel in het testpaneel en typ daarna {code}. Muis: {mouse}. Toetsenbord: {keyboard}.",
-  "remoteDesktop.setup.videoOnly":
-    "Alleen videotest. Voor het testen van muis en toetsenbord is de bijgewerkte Sunshine-runtime nodig.",
+  "remoteDesktop.setup.localVideoOnly": "Alleen beeldtest. Test muis en toetsenbord vanaf een andere computer.",
   "remoteDesktop.setup.pictureConfirmed": "Beeld bevestigd",
   "remoteDesktop.setup.seeDesktop": "Ik zie mijn bureaublad",
   "remoteDesktop.setup.seeTestPanel": "Ik zie het testpaneel",

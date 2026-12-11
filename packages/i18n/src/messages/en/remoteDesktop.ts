@@ -51,7 +51,8 @@ export const messages = defineMessages("remoteDesktop", {
     "Sunshine needs a restart. End active remote desktop sessions, then check again. Active sessions will not be restarted.",
   "remoteDesktop.setup.showInFinder": "Show Sunshine in Finder",
   "remoteDesktop.setup.liveTest": "Live connection test",
-  "remoteDesktop.setup.liveTestLocal": "Test the picture, mouse, and keyboard on this Mac.",
+  "remoteDesktop.setup.liveTestLocal":
+    "Test the picture on this Mac. To test the mouse and keyboard, open the Remote desktop settings of this Mac on another computer, then click Test remote desktop.",
   "remoteDesktop.setup.liveTestRemote":
     "The test opens a temporary panel on the server. Other remote sessions must end first. Input stays inside the panel.",
   "remoteDesktop.setup.testSummary": "Video: {video} · Picture: {picture} · Mouse: {mouse} · Keyboard: {keyboard}",
@@ -66,7 +67,7 @@ export const messages = defineMessages("remoteDesktop", {
   "remoteDesktop.setup.videoFailed": "The test video connection failed.",
   "remoteDesktop.setup.inputInstructions":
     "Click the target in the test panel, then type {code}. Mouse: {mouse}. Keyboard: {keyboard}.",
-  "remoteDesktop.setup.videoOnly": "Video test only. Mouse and keyboard testing needs the updated Sunshine runtime.",
+  "remoteDesktop.setup.localVideoOnly": "Picture test only. Test the mouse and keyboard from another computer.",
   "remoteDesktop.setup.pictureConfirmed": "Picture confirmed",
   "remoteDesktop.setup.seeDesktop": "I can see my desktop",
   "remoteDesktop.setup.seeTestPanel": "I can see the test panel",

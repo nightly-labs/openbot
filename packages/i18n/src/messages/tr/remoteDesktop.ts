@@ -52,7 +52,8 @@ export const messages = {
     "Sunshine yeniden başlatma gerektiriyor. Etkin uzak masaüstü oturumlarını sonlandırın, ardından tekrar kontrol edin. Etkin oturumlar yeniden başlatılmayacaktır.",
   "remoteDesktop.setup.showInFinder": "Sunshine'ı Finder'da göster",
   "remoteDesktop.setup.liveTest": "Canlı bağlantı testi",
-  "remoteDesktop.setup.liveTestLocal": "Bu Mac'te görüntüyü, fareyi ve klavyeyi test edin.",
+  "remoteDesktop.setup.liveTestLocal":
+    "Bu Mac'te görüntüyü test edin. Fareyi ve klavyeyi test etmek için başka bir bilgisayarda bu Mac'in Uzak masaüstü ayarlarını açın, ardından Uzak masaüstünü test et'e tıklayın.",
   "remoteDesktop.setup.liveTestRemote":
     "Test, sunucuda geçici bir panel açar. Önce diğer uzak oturumlar sonlandırılmalıdır. Girdi panelin içinde kalır.",
   "remoteDesktop.setup.testSummary": "Video: {video} · Görüntü: {picture} · Fare: {mouse} · Klavye: {keyboard}",
@@ -67,8 +68,7 @@ export const messages = {
   "remoteDesktop.setup.videoFailed": "Test video bağlantısı başarısız oldu.",
   "remoteDesktop.setup.inputInstructions":
     "Test panelindeki hedefe tıklayın, ardından {code} yazın. Fare: {mouse}. Klavye: {keyboard}.",
-  "remoteDesktop.setup.videoOnly":
-    "Yalnızca video testi. Fare ve klavye testi, güncellenmiş Sunshine çalışma zamanını gerektirir.",
+  "remoteDesktop.setup.localVideoOnly": "Yalnızca görüntü testi. Fare ve klavyeyi başka bilgisayardan deneyin.",
   "remoteDesktop.setup.pictureConfirmed": "Görüntü onaylandı",
   "remoteDesktop.setup.seeDesktop": "Masaüstümü görebiliyorum",
   "remoteDesktop.setup.seeTestPanel": "Test panelini görebiliyorum",

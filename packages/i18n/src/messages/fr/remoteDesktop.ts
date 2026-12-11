@@ -53,7 +53,8 @@ export const messages = {
     "Sunshine doit redémarrer. Terminez les sessions de bureau à distance actives, puis vérifiez à nouveau. Les sessions actives ne seront pas redémarrées.",
   "remoteDesktop.setup.showInFinder": "Afficher Sunshine dans le Finder",
   "remoteDesktop.setup.liveTest": "Test de connexion en direct",
-  "remoteDesktop.setup.liveTestLocal": "Testez l’image, la souris et le clavier sur ce Mac.",
+  "remoteDesktop.setup.liveTestLocal":
+    "Testez l’image sur ce Mac. Pour tester la souris et le clavier, ouvrez les réglages Bureau distant de ce Mac sur un autre ordinateur, puis cliquez sur Tester le bureau à distance.",
   "remoteDesktop.setup.liveTestRemote":
     "Le test ouvre un panneau temporaire sur le serveur. Les autres sessions à distance doivent d’abord se terminer. Les saisies restent dans le panneau.",
   "remoteDesktop.setup.testSummary": "Vidéo : {video} · Image : {picture} · Souris : {mouse} · Clavier : {keyboard}",
@@ -68,8 +69,7 @@ export const messages = {
   "remoteDesktop.setup.videoFailed": "La connexion vidéo de test a échoué.",
   "remoteDesktop.setup.inputInstructions":
     "Cliquez sur la cible du panneau de test, puis tapez {code}. Souris : {mouse}. Clavier : {keyboard}.",
-  "remoteDesktop.setup.videoOnly":
-    "Test vidéo uniquement. Le test de la souris et du clavier nécessite l’environnement Sunshine mis à jour.",
+  "remoteDesktop.setup.localVideoOnly": "Image seulement. Testez souris et clavier depuis un autre ordinateur.",
   "remoteDesktop.setup.pictureConfirmed": "Image confirmée",
   "remoteDesktop.setup.seeDesktop": "Je vois mon bureau",
   "remoteDesktop.setup.seeTestPanel": "Je vois le panneau de test",

@@ -54,7 +54,8 @@ export const messages = {
     "Sunshine muss neu gestartet werden. Beende aktive Remotedesktop-Sitzungen und prüfe erneut. Aktive Sitzungen werden nicht neu gestartet.",
   "remoteDesktop.setup.showInFinder": "Sunshine im Finder anzeigen",
   "remoteDesktop.setup.liveTest": "Live-Verbindungstest",
-  "remoteDesktop.setup.liveTestLocal": "Teste Bild, Maus und Tastatur auf diesem Mac.",
+  "remoteDesktop.setup.liveTestLocal":
+    "Teste das Bild auf diesem Mac. Um Maus und Tastatur zu testen, öffne auf einem anderen Computer die Einstellungen Remotedesktop dieses Macs und klicke auf Remotedesktop testen.",
   "remoteDesktop.setup.liveTestRemote":
     "Der Test öffnet ein temporäres Panel auf dem Server. Andere Remote-Sitzungen müssen zuerst beendet werden. Eingaben bleiben innerhalb des Panels.",
   "remoteDesktop.setup.testSummary": "Video: {video} · Bild: {picture} · Maus: {mouse} · Tastatur: {keyboard}",
@@ -69,8 +70,7 @@ export const messages = {
   "remoteDesktop.setup.videoFailed": "Die Test-Videoverbindung ist fehlgeschlagen.",
   "remoteDesktop.setup.inputInstructions":
     "Klicke auf das Ziel im Testpanel und tippe dann {code}. Maus: {mouse}. Tastatur: {keyboard}.",
-  "remoteDesktop.setup.videoOnly":
-    "Nur Videotest. Maus- und Tastaturtests benötigen die aktualisierte Sunshine-Laufzeitumgebung.",
+  "remoteDesktop.setup.localVideoOnly": "Nur Bildtest. Maus und Tastatur testest du von einem anderen Computer.",
   "remoteDesktop.setup.pictureConfirmed": "Bild bestätigt",
   "remoteDesktop.setup.seeDesktop": "Ich kann meinen Desktop sehen",
   "remoteDesktop.setup.seeTestPanel": "Ich kann das Testpanel sehen",
