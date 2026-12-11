@@ -1,5 +1,5 @@
 import { Effect, Option, Schema } from "effect";
-import { constantTimeEqual } from "./crypto";
+import { base64Bytes, constantTimeEqual } from "./crypto";
 import { eventTime, type MailDeliveryKind, recordMailDelivery } from "./mail-delivery-record";
 import type { MailAddressHash, MailSuppressionReason } from "./mail-guard";
 
@@ -106,14 +106,6 @@ const verifySignature = Effect.fn("ResendWebhook.verifySignature")(function* (
 function secretBytes(secret: string): Uint8Array<ArrayBuffer> | null {
   const value = secret.trim();
   return base64Bytes(value.startsWith(SECRET_PREFIX) ? value.slice(SECRET_PREFIX.length) : value);
-}
-
-function base64Bytes(value: string): Uint8Array<ArrayBuffer> | null {
-  try {
-    return Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
-  } catch {
-    return null;
-  }
 }
 
 function deliveryKind(type: string): MailDeliveryKind | null {

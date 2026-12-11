@@ -1,4 +1,5 @@
 import { Effect, Option, Schema } from "effect";
+import { base64Bytes } from "./crypto";
 import { eventTime, type MailDeliveryKind, recordMailDelivery } from "./mail-delivery-record";
 import type { MailAddressHash, MailSuppressionReason } from "./mail-guard";
 
@@ -264,14 +265,6 @@ const confirmSubscription = Effect.fn("SesWebhook.confirmSubscription")(function
     catch: () => unavailable("subscription_unavailable"),
   });
 });
-
-function base64Bytes(value: string): Uint8Array<ArrayBuffer> | null {
-  try {
-    return Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
-  } catch {
-    return null;
-  }
-}
 
 interface DerNode {
   readonly tag: number;

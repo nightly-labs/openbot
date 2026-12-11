@@ -8,10 +8,7 @@ export const RECORD_DELIVERY_EVENT_SQL = `INSERT INTO mail_delivery_events(event
 
 export type MailDeliveryKind = "sent" | "bounced" | "complained";
 
-export class MailDeliveryStoreError extends Schema.TaggedError<MailDeliveryStoreError>()(
-  "MailDeliveryStoreError",
-  {},
-) {}
+class MailDeliveryStoreError extends Schema.TaggedError<MailDeliveryStoreError>()("MailDeliveryStoreError", {}) {}
 
 export interface MailDeliveryRecord {
   readonly eventId: string;
