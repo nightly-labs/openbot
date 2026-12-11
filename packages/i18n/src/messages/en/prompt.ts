@@ -62,6 +62,8 @@ export const messages = defineMessages("prompt", {
     "Open the page to finish the sign-in, verification, or consent. Then let {name} continue.",
   "prompt.browser.openPage": "Open {title}",
   "prompt.browser.openFailed": "Could not open the page in the main window. Try again.",
+  "prompt.browser.inTask.title": "“{task}” needs you in the browser",
+  "prompt.browser.inTask.open": "Open task",
   "prompt.browser.done": "I’m done",
   "prompt.browser.pageFallback": "Browser page",
   "prompt.browser.hostFallback": "the browser",

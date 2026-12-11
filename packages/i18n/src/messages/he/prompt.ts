@@ -63,6 +63,8 @@ export const messages = {
     "יש לפתוח את הדף כדי להשלים התחברות, אימות או הסכמה. לאחר מכן אפשר לתת ל-{name} להמשיך.",
   "prompt.browser.openPage": "פתיחת {title}",
   "prompt.browser.openFailed": "לא ניתן היה לפתוח את הדף בחלון הראשי. יש לנסות שוב.",
+  "prompt.browser.inTask.title": "„{task}” דורשת את תשומת לבך בדפדפן",
+  "prompt.browser.inTask.open": "פתיחת המשימה",
   "prompt.browser.done": "סיימתי",
   "prompt.browser.pageFallback": "דף דפדפן",
   "prompt.browser.hostFallback": "הדפדפן",

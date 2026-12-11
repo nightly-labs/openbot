@@ -63,6 +63,8 @@ export const messages = {
     "Open de pagina om het inloggen, de verificatie of de toestemming af te ronden. Laat {name} daarna verdergaan.",
   "prompt.browser.openPage": "{title} openen",
   "prompt.browser.openFailed": "Kan de pagina niet openen in het hoofdvenster. Probeer het opnieuw.",
+  "prompt.browser.inTask.title": "‘{task}’ heeft je nodig in de browser",
+  "prompt.browser.inTask.open": "Taak openen",
   "prompt.browser.done": "Ik ben klaar",
   "prompt.browser.pageFallback": "Browserpagina",
   "prompt.browser.hostFallback": "de browser",

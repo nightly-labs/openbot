@@ -68,6 +68,8 @@ export const messages = {
     "Otwórz stronę, aby dokończyć logowanie, weryfikację lub wyrażenie zgody. Następnie pozwól agentowi {name} kontynuować.",
   "prompt.browser.openPage": "Otwórz: {title}",
   "prompt.browser.openFailed": "Nie udało się otworzyć strony w oknie głównym. Spróbuj ponownie.",
+  "prompt.browser.inTask.title": "„{task}” czeka na ciebie w przeglądarce",
+  "prompt.browser.inTask.open": "Otwórz zadanie",
   "prompt.browser.done": "Gotowe",
   "prompt.browser.pageFallback": "Strona przeglądarki",
   "prompt.browser.hostFallback": "przeglądarka",

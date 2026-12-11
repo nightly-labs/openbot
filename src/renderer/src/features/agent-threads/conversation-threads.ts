@@ -60,6 +60,10 @@ export function conversationThreads(input: ConversationThreadsInput): Conversati
         ? null
         : list.find((task) => task.id === activeId);
   const approval = open ? taskApproval(open, approvals) : undefined;
+  const takeoverTask =
+    open === undefined
+      ? list.find((task) => !tabs.hidden().has(task.id) && ofTaskThread(task, takeovers) !== undefined)
+      : undefined;
   const editable = tasks.editable();
   const olderMessages = (taskId: string): AgentThreadOlderMessages | undefined => {
     const older = tasks.olderMessages(taskId);
@@ -221,6 +225,10 @@ export function conversationThreads(input: ConversationThreadsInput): Conversati
       if (!(await tasks.loadMessage(agentId, taskId, messageId).catch(() => false))) return false;
       await tabs.openAt(agentId, taskId, messageId);
       return true;
+    },
+    takeoverTask: takeoverTask && {
+      title: takeoverTask.title,
+      onOpen: () => tabs.open(agentId, takeoverTask.id),
     },
   };
 }

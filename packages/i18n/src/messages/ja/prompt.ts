@@ -63,6 +63,8 @@ export const messages = {
     "ページを開いて、サインイン、確認、または同意を完了してください。その後、{name} に続行させてください。",
   "prompt.browser.openPage": "{title} を開く",
   "prompt.browser.openFailed": "メインウィンドウでページを開けませんでした。もう一度お試しください。",
+  "prompt.browser.inTask.title": "「{task}」がブラウザーで対応を待っています",
+  "prompt.browser.inTask.open": "タスクを開く",
   "prompt.browser.done": "完了しました",
   "prompt.browser.pageFallback": "ブラウザーのページ",
   "prompt.browser.hostFallback": "ブラウザー",

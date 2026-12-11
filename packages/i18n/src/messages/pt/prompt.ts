@@ -63,6 +63,8 @@ export const messages = {
     "Abra a página para concluir o login, a verificação ou o consentimento. Depois, deixe {name} continuar.",
   "prompt.browser.openPage": "Abrir {title}",
   "prompt.browser.openFailed": "Não foi possível abrir a página na janela principal. Tente novamente.",
+  "prompt.browser.inTask.title": "“{task}” precisa de você no navegador",
+  "prompt.browser.inTask.open": "Abrir tarefa",
   "prompt.browser.done": "Terminei",
   "prompt.browser.pageFallback": "Página do navegador",
   "prompt.browser.hostFallback": "o navegador",
