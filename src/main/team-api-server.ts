@@ -282,6 +282,7 @@ import { CUSTOM_AGENTS_CAPABILITY } from "@openbot/contracts/team-protocol/custo
 import { CUSTOM_PROVIDER_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-harness-choice-v1";
 import { CUSTOM_PROVIDER_HARNESS_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
+import { DASHBOARD_PAGES_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard-pages-v1";
 import { DASHBOARD_CAPABILITY, DASHBOARD_NUMBER_FORMS_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard-v1";
 import { EMAIL_DRAFTS_CAPABILITY } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
@@ -596,6 +597,7 @@ import { routeConversationUnreadFrom } from "./team-api/route-conversation-unrea
 import { routeCrm } from "./team-api/route-crm";
 import { routeCustomAgents } from "./team-api/route-custom-agents";
 import { dashboardAgentShown, routeDashboard } from "./team-api/route-dashboard";
+import { routeDashboardPages } from "./team-api/route-dashboard-pages";
 import { routeDirect } from "./team-api/route-direct";
 import { routeDiscordAccess } from "./team-api/route-discord-access";
 import { routeEmail } from "./team-api/route-email";
@@ -710,6 +712,7 @@ import {
   teamSyncLogs,
   teamSyncPageMetas,
 } from "./team-api/sync-logs";
+import { TEAM_API_WEBSOCKET_COMPRESSION, UNCOMPRESSED_EVENT_SEND } from "./team-api/websocket-compression";
 import { WorkflowPresenceRelay, type WorkflowPresenceSeat } from "./team-api/workflow-presence-relay";
 import { visibleWorkflowIds, workflowVisibleTo } from "./team-api/workflow-visibility";
 import { TeamStoreError } from "./team-store";
@@ -857,6 +860,7 @@ export class TeamApiServer {
   readonly #webSockets = new webSockets.WebSocketServer({
     noServer: true,
     maxPayload: EVENT_PAYLOAD_LIMIT,
+    perMessageDeflate: TEAM_API_WEBSOCKET_COMPRESSION,
     handleProtocols: (protocols) =>
       protocols.has(TEAM_PROTOCOL_V1_WEBSOCKET)
         ? TEAM_PROTOCOL_V1_WEBSOCKET
@@ -1237,7 +1241,7 @@ export class TeamApiServer {
     };
     for (const [client, connection] of this.#eventClients) {
       const payload = this.#encodeProviderEvent(event, connection.capabilities);
-      if (payload && client.readyState === webSockets.WebSocket.OPEN) client.send(payload);
+      if (payload && client.readyState === webSockets.WebSocket.OPEN) client.send(payload, UNCOMPRESSED_EVENT_SEND);
     }
   }
 
@@ -1260,7 +1264,7 @@ export class TeamApiServer {
       serverId: identity.serverId,
       enabled: setting.get().enabled,
     };
-    client.send(JSON.stringify(event));
+    client.send(JSON.stringify(event), UNCOMPRESSED_EVENT_SEND);
   }
 
   refreshAppearance(): void {
@@ -1276,7 +1280,7 @@ export class TeamApiServer {
       serverId: identity.serverId,
       appearance: identity.appearance,
     };
-    client.send(JSON.stringify(event));
+    client.send(JSON.stringify(event), UNCOMPRESSED_EVENT_SEND);
   }
 
   #sendHostRestart(client: Ws.WebSocket, connection: EventClientState): void {
@@ -1285,7 +1289,8 @@ export class TeamApiServer {
       !connection.capabilities.has(HOST_MEMBER_UPDATE_CAPABILITY)
     )
       return;
-    if (client.readyState === webSockets.WebSocket.OPEN) client.send(JSON.stringify(this.#hostRestart));
+    if (client.readyState === webSockets.WebSocket.OPEN)
+      client.send(JSON.stringify(this.#hostRestart), UNCOMPRESSED_EVENT_SEND);
   }
 
   #sendMachineAlert(memberId: string, event: MachineAlertEvent): void {
@@ -1295,7 +1300,7 @@ export class TeamApiServer {
         connection.capabilities.has(MACHINE_RESOURCES_CAPABILITY) &&
         client.readyState === webSockets.WebSocket.OPEN
       )
-        client.send(JSON.stringify(event));
+        client.send(JSON.stringify(event), UNCOMPRESSED_EVENT_SEND);
     }
   }
 
@@ -1307,7 +1312,7 @@ export class TeamApiServer {
         connection.capabilities.has(LIVE_VOICE_CAPABILITY) &&
         client.readyState === webSockets.WebSocket.OPEN
       )
-        client.send(payload);
+        client.send(payload, UNCOMPRESSED_EVENT_SEND);
     }
   }
 
@@ -1319,7 +1324,7 @@ export class TeamApiServer {
         connection.capabilities.has(GEMINI_LIVE_VOICE_CAPABILITY) &&
         client.readyState === webSockets.WebSocket.OPEN
       )
-        client.send(payload);
+        client.send(payload, UNCOMPRESSED_EVENT_SEND);
     }
   }
 
@@ -1333,7 +1338,7 @@ export class TeamApiServer {
         connection.capabilities.has(CLIENT_BROWSER_CAPABILITY) &&
         client.readyState === webSockets.WebSocket.OPEN
       ) {
-        client.send(payload);
+        client.send(payload, UNCOMPRESSED_EVENT_SEND);
         sent = true;
       }
     }
@@ -1359,7 +1364,10 @@ export class TeamApiServer {
         continue;
       const member = this.#connectionMember(connection);
       const hidden = this.hiddenAgentIds(eventProtocol(connection.capabilities), connection.capabilities, member);
-      client.send(JSON.stringify({ type: "agent-notification-levels-changed", ...levels.snapshot(memberId, hidden) }));
+      client.send(
+        JSON.stringify({ type: "agent-notification-levels-changed", ...levels.snapshot(memberId, hidden) }),
+        UNCOMPRESSED_EVENT_SEND,
+      );
     }
   }
 
@@ -1381,7 +1389,7 @@ export class TeamApiServer {
           ? new Set(visiblePeerChannels(channels, member, hidden).map((channel) => channel.id))
           : new Set<string>(),
       );
-      client.send(JSON.stringify({ type: "notification-rules-changed", rules: visible }));
+      client.send(JSON.stringify({ type: "notification-rules-changed", rules: visible }), UNCOMPRESSED_EVENT_SEND);
     }
   }
 
@@ -1405,6 +1413,7 @@ export class TeamApiServer {
           type: "sidebar-pins-changed",
           ...peerSidebarPins(pins.snapshot(memberId, hidden), connection.capabilities),
         }),
+        UNCOMPRESSED_EVENT_SEND,
       );
     }
   }
@@ -1413,7 +1422,8 @@ export class TeamApiServer {
     const machine = this.#options.machine;
     if (!machine || !connection.capabilities.has(MACHINE_RESOURCES_CAPABILITY)) return;
     if (client.readyState !== webSockets.WebSocket.OPEN) return;
-    for (const event of machine.pending(connection.memberId)) client.send(JSON.stringify(event));
+    for (const event of machine.pending(connection.memberId))
+      client.send(JSON.stringify(event), UNCOMPRESSED_EVENT_SEND);
   }
 
   #sendBrowserUserControl(client: Ws.WebSocket, connection: EventClientState): void {
@@ -1422,7 +1432,10 @@ export class TeamApiServer {
       .filter((tab) => tab.userControl)
       .map((tab) => tab.id);
     if (client.readyState !== webSockets.WebSocket.OPEN) return;
-    client.send(JSON.stringify(this.#eventFor(connection, { type: "browser-user-control-changed", tabIds })));
+    client.send(
+      JSON.stringify(this.#eventFor(connection, { type: "browser-user-control-changed", tabIds })),
+      UNCOMPRESSED_EVENT_SEND,
+    );
   }
 
   listDirectThreads(memberId: string): DirectThreadSummary[] {
@@ -1777,6 +1790,15 @@ export class TeamApiServer {
       )
         return;
       if (
+        (await routeDashboardPages(
+          context,
+          this.#options.dashboardPages,
+          hidden,
+          () => new Set(this.#options.agents.listAgents().map((agent) => agent.id)),
+        )) === "handled"
+      )
+        return;
+      if (
         (await routeAgentNotificationLevels(
           context,
           this.#options.agentNotificationLevels,
@@ -2077,6 +2099,7 @@ export class TeamApiServer {
       sidebarLayout: this.#options.sidebarLayout,
       libraryFolders: this.#options.libraryFolders,
       dashboard: this.#options.dashboard,
+      dashboardPages: this.#options.dashboardPages,
       duplicateAgent: (agentId, operationId) => this.#duplicateAgent(agentId, operationId),
       ...(this.#options.admin?.modelVisibility ? { visibleModels: this.#options.admin.modelVisibility } : {}),
     });
@@ -2595,7 +2618,7 @@ export class TeamApiServer {
           !connection.capabilities.has("hosted-site-event-markers") ||
           event.snapshot.messages.some((message) => !markerSupported(message.itemType, connection.capabilities)))
       ) {
-        const key = `${blockedKey}:${protocol}:${connection.capabilities.has("opencode")}:${connection.capabilities.has("routine-event-markers")}:${connection.capabilities.has("routine-run-event-markers")}:${connection.capabilities.has("hosted-site-event-markers")}:${connection.capabilities.has(SETTING_LINK_MARKERS_CAPABILITY)}:${connection.capabilities.has(ROUTINE_QUIET_ANSWERS_CAPABILITY)}:${connection.capabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_VAULT_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_LOCATION_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_HEALTH_CAPABILITY)}:${connection.capabilities.has(TEAM_NEAR_PAYMENT_CAPABILITY)}:${connection.capabilities.has(SKILL_LEARNING_CAPABILITY)}:${connection.capabilities.has(TEAM_PROMPT_DETAIL_CAPABILITY)}:${connection.capabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY)}:${connection.capabilities.has(ATTACHMENT_THUMBHASH_CAPABILITY)}:${encodingOptions.preserveSemanticTags}`;
+        const key = `${blockedKey}:${protocol}:${connection.capabilities.has("opencode")}:${connection.capabilities.has("routine-event-markers")}:${connection.capabilities.has("routine-run-event-markers")}:${connection.capabilities.has("hosted-site-event-markers")}:${connection.capabilities.has(SETTING_LINK_MARKERS_CAPABILITY)}:${connection.capabilities.has(DASHBOARD_PAGES_CAPABILITY)}:${connection.capabilities.has(ROUTINE_QUIET_ANSWERS_CAPABILITY)}:${connection.capabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_VAULT_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_LOCATION_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_HEALTH_CAPABILITY)}:${connection.capabilities.has(TEAM_NEAR_PAYMENT_CAPABILITY)}:${connection.capabilities.has(SKILL_LEARNING_CAPABILITY)}:${connection.capabilities.has(TEAM_PROMPT_DETAIL_CAPABILITY)}:${connection.capabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY)}:${connection.capabilities.has(ATTACHMENT_THUMBHASH_CAPABILITY)}:${encodingOptions.preserveSemanticTags}`;
         let filtered = filteredConversationPayloads.get(key);
         if (!filtered) {
           filtered = encodeEvent(
@@ -2627,7 +2650,7 @@ export class TeamApiServer {
         connection.heldStates.delete(event.type);
       }
       this.#sendHeldStates(client, connection);
-      client.send(outgoing);
+      client.send(outgoing, UNCOMPRESSED_EVENT_SEND);
       perfCount(`teamapi.send ${event.type}`);
       perfCount("teamapi.sendBytes", outgoing.length);
       if (event.type !== "turn-completed" || !supportsRuntimeSnapshots || connection.includeConversationEvents) {
@@ -2643,7 +2666,7 @@ export class TeamApiServer {
       );
       if (!completionSnapshot.value) continue;
       if (completionSnapshot.bytes > AGENT_RUNTIME_SNAPSHOT_BYTES_LIMIT) continue;
-      client.send(completionSnapshot.value);
+      client.send(completionSnapshot.value, UNCOMPRESSED_EVENT_SEND);
       perfCount("teamapi.completionSnapshot");
     }
   }
@@ -2683,7 +2706,7 @@ export class TeamApiServer {
     const held = [...connection.heldStates];
     connection.heldStates.clear();
     for (const [type, payload] of held) {
-      client.send(payload);
+      client.send(payload, UNCOMPRESSED_EVENT_SEND);
       perfCount(`teamapi.send ${type}`);
       perfCount("teamapi.sendBytes", payload.length);
     }
@@ -2694,7 +2717,7 @@ export class TeamApiServer {
     const hidden = this.hiddenAgentIds(eventProtocol(connection.capabilities), connection.capabilities, member);
     if (client.readyState !== webSockets.WebSocket.OPEN) return;
     const colors = visibleAgentColors(agentColorsOf(withoutWorkflowBuilder(this.#options.agents.listAgents())), hidden);
-    client.send(JSON.stringify({ type: "agent-colors-changed", ...colors }));
+    client.send(JSON.stringify({ type: "agent-colors-changed", ...colors }), UNCOMPRESSED_EVENT_SEND);
   }
 
   #broadcastAgentColors(): void {
@@ -2709,7 +2732,7 @@ export class TeamApiServer {
     const hidden = this.hiddenAgentIds(eventProtocol(connection.capabilities), connection.capabilities, member);
     if (client.readyState !== webSockets.WebSocket.OPEN) return;
     const voices = visibleAgentVoices(agentVoicesOf(withoutWorkflowBuilder(this.#options.agents.listAgents())), hidden);
-    client.send(JSON.stringify({ type: "agent-voices-changed", ...voices }));
+    client.send(JSON.stringify({ type: "agent-voices-changed", ...voices }), UNCOMPRESSED_EVENT_SEND);
   }
 
   #broadcastAgentVoices(): void {
@@ -2731,7 +2754,7 @@ export class TeamApiServer {
     const payload = JSON.stringify({ type: "chat-colors-changed", ...visibleChatColors(colors, hidden) });
     if (!force && payload === connection.chatColorsSent) return;
     connection.chatColorsSent = payload;
-    client.send(payload);
+    client.send(payload, UNCOMPRESSED_EVENT_SEND);
   }
 
   #broadcastChatColors(): void {
@@ -2747,25 +2770,37 @@ export class TeamApiServer {
       canGoForward: tab.canGoForward === true,
     }));
     if (client.readyState !== webSockets.WebSocket.OPEN) return;
-    client.send(JSON.stringify(this.#eventFor(connection, { type: "browser-page-state-changed", tabs })));
+    client.send(
+      JSON.stringify(this.#eventFor(connection, { type: "browser-page-state-changed", tabs })),
+      UNCOMPRESSED_EVENT_SEND,
+    );
   }
 
   #sendBrowserPermissions(client: Ws.WebSocket, connection: EventClientState): void {
     const requests = browserPermissionRequests(this.#options.browser.listTabs());
     if (client.readyState !== webSockets.WebSocket.OPEN) return;
-    client.send(JSON.stringify(this.#eventFor(connection, { type: "browser-permissions-changed", requests })));
+    client.send(
+      JSON.stringify(this.#eventFor(connection, { type: "browser-permissions-changed", requests })),
+      UNCOMPRESSED_EVENT_SEND,
+    );
   }
 
   #sendBrowserHttpSignIn(client: Ws.WebSocket, connection: EventClientState): void {
     const tabs = browserHttpSignInPrompts(this.#options.browser.listTabs());
     if (client.readyState !== webSockets.WebSocket.OPEN) return;
-    client.send(JSON.stringify(this.#eventFor(connection, { type: "browser-http-sign-in-changed", tabs })));
+    client.send(
+      JSON.stringify(this.#eventFor(connection, { type: "browser-http-sign-in-changed", tabs })),
+      UNCOMPRESSED_EVENT_SEND,
+    );
   }
 
   #sendBrowserElementNotes(client: Ws.WebSocket, connection: EventClientState): void {
     const tabs = browserElementNotes(this.#options.browser.listTabs());
     if (client.readyState !== webSockets.WebSocket.OPEN) return;
-    client.send(JSON.stringify(this.#eventFor(connection, { type: "browser-element-notes-changed", tabs })));
+    client.send(
+      JSON.stringify(this.#eventFor(connection, { type: "browser-element-notes-changed", tabs })),
+      UNCOMPRESSED_EVENT_SEND,
+    );
   }
 
   #eventFor(connection: EventClientState, event: AgentEvent, access?: () => EventAccess): AgentEvent {
@@ -2904,7 +2939,8 @@ export class TeamApiServer {
     const presenceSeat: WorkflowPresenceSeat = {
       memberId,
       deliver: (event: WorkflowSpotEvent) => {
-        if (client.readyState === webSockets.WebSocket.OPEN) client.send(JSON.stringify(event));
+        if (client.readyState === webSockets.WebSocket.OPEN)
+          client.send(JSON.stringify(event), UNCOMPRESSED_EVENT_SEND);
       },
     };
     this.#sync.open(client, {
@@ -3176,7 +3212,7 @@ export class TeamApiServer {
         {},
         this.#blockedAgentIds(this.#connectionMember(connection)),
       );
-      if (payload && client.readyState === webSockets.WebSocket.OPEN) client.send(payload);
+      if (payload && client.readyState === webSockets.WebSocket.OPEN) client.send(payload, UNCOMPRESSED_EVENT_SEND);
     }
   }
 
@@ -3215,7 +3251,7 @@ export class TeamApiServer {
         memberIds.includes(connection.memberId) &&
         client.readyState === webSockets.WebSocket.OPEN
       ) {
-        client.send(payload);
+        client.send(payload, UNCOMPRESSED_EVENT_SEND);
       }
     }
   }
@@ -3836,6 +3872,7 @@ export class TeamApiServer {
           return this.#options.libraryFolders !== undefined;
         if (capability === DASHBOARD_CAPABILITY || capability === DASHBOARD_NUMBER_FORMS_CAPABILITY)
           return this.#options.dashboard !== undefined;
+        if (capability === DASHBOARD_PAGES_CAPABILITY) return this.#options.dashboardPages !== undefined;
         if (capability === STORAGE_CHANNEL_CAPABILITY)
           return this.#options.storage !== undefined && this.#options.channels !== undefined;
         if (capability === MACHINE_RESOURCES_CAPABILITY) return this.#options.machine !== undefined;
@@ -4403,6 +4440,7 @@ function eventCapability(event: AgentEvent): TeamCurrentCapability | null {
   if (event.type === "provider-accounts-changed") return PROVIDER_ACCOUNTS_EVENTS_CAPABILITY;
   if (event.type === "library-folders-changed") return LIBRARY_FOLDERS_EVENTS_CAPABILITY;
   if (event.type === "dashboard-changed") return DASHBOARD_CAPABILITY;
+  if (event.type === "dashboard-pages-changed") return DASHBOARD_PAGES_CAPABILITY;
   if (event.type === "usage-credits-changed") return USAGE_CREDITS_CAPABILITY;
   if (event.type === "openbot-credits-changed") return OPENBOT_CREDITS_EVENTS_CAPABILITY;
   if (event.type === "turn-progress") return TEAM_AGENT_ACTIVITY_CAPABILITY;

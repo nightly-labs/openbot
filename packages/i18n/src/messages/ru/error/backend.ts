@@ -436,6 +436,11 @@ export const messages = {
   "error.backend.dashboardChart": "Диаграмма на карточке недопустима.",
   "error.backend.dashboardContent": "Заголовок или содержимое карточки пустые или слишком длинные.",
   "error.backend.dashboardRefresh": "Для автоматического обновления нужны команда и интервал от 10 секунд до 1 дня.",
+  "error.backend.dashboardPageLimit": "На Панели может быть только {limit} страниц.",
+  "error.backend.dashboardPageGone": "Страница не существует или уже удалена.",
+  "error.backend.dashboardPagePublishUnavailable": "Войдите в OpenBot, чтобы опубликовать страницу.",
+  "error.backend.dashboardPageContent":
+    "Заголовок или текст страницы пустые или слишком длинные, или её источники или рутина недопустимы.",
   "error.backend.workflowFolderLimit": "На сервере может быть не более {limit} папок рабочих процессов.",
   "error.backend.workflowFolderPlacementLimit": "В папках слишком много рабочих процессов.",
   "error.backend.sectionNameDuplicate": "Каждое название раздела должно быть уникальным.",
@@ -598,4 +603,5 @@ export const messages = {
     "OpenBot не удалось подключиться к https://{domain}. Проверьте DNS-запись и сертификат TLS, затем повторите попытку.",
   "error.backend.webhookDomainNotForwarded":
     "{domain} не отправляет запросы вебхуков без изменений на hooks.openbot.run. Проверьте прокси, затем повторите попытку.",
+  "error.backend.dashboardPageChanged": "Страница панели изменилась. Проверьте её и повторите попытку.",
 } as const satisfies PartialTranslation<typeof source>;

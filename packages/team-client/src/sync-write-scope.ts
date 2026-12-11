@@ -63,6 +63,7 @@ import { CUSTOM_AGENTS_ROUTES } from "@openbot/contracts/team-protocol/custom-ag
 import { CUSTOM_PROVIDER_EDIT_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-harness-choice-v1";
 import { CUSTOM_PROVIDER_HARNESS_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
+import { DASHBOARD_PAGES_ROUTES } from "@openbot/contracts/team-protocol/dashboard-pages-v1";
 import { DASHBOARD_ROUTES } from "@openbot/contracts/team-protocol/dashboard-v1";
 import { DISCORD_ACCESS_ROUTES } from "@openbot/contracts/team-protocol/discord-access-v1";
 import { EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
@@ -240,6 +241,8 @@ const PASSIVE_READ_POSTS: readonly string[] = [
   STORAGE_USER_FILES_ROUTES.disk,
   LIBRARY_FOLDERS_ROUTES.read,
   DASHBOARD_ROUTES.read,
+  DASHBOARD_PAGES_ROUTES.list,
+  DASHBOARD_PAGES_ROUTES.read,
   STORAGE_CHANNEL_ROUTES.files,
   MACHINE_RESOURCES_ROUTES.metrics,
   MACHINE_RESOURCES_ROUTES.alerts,

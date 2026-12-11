@@ -107,9 +107,26 @@
   max-width: 100%;
   color: var(--chart-foreground);
   font-weight: var(--openbot-weight-bold);
-  font-size: clamp(var(--openbot-text-xs), 19cqw, var(--openbot-text-display));
+  overflow: hidden;
+  font-size: clamp(
+    var(--openbot-text-xs),
+    min(19cqw, 150cqw / var(--radial-center-length)),
+    var(--openbot-text-display)
+  );
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.openbot-chart-radial-center-unit {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--chart-foreground);
+  font-weight: var(--openbot-weight-medium);
+  font-size: var(--openbot-text-xs);
+  line-height: var(--openbot-leading-xs);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -126,7 +143,11 @@
 }
 
 .openbot-chart-gauge-center .openbot-chart-radial-center-value {
-  font-size: clamp(var(--openbot-text-md), 20cqw, var(--openbot-text-display));
+  font-size: clamp(
+    var(--openbot-text-md),
+    min(20cqw, 150cqw / var(--radial-center-length)),
+    var(--openbot-text-display)
+  );
 }
 
 .openbot-chart-gauge-center .openbot-chart-radial-center-label {
@@ -142,6 +163,12 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.openbot-chart-radial-legend.is-fitted {
+  align-content: center;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 @container openbot-chart-radial (max-width: 419px) {

@@ -68,6 +68,7 @@ import type { ClientBrowserHub } from "../client-browser-hub";
 import type { ContextCompactionSizesControl } from "../context-compaction-sizes-preference-store";
 import type { CustomAgentChanges } from "../custom-agent-changes";
 import type { PeerCustomProviderChanges } from "../custom-provider-changes";
+import type { DashboardPagesService } from "../dashboard-pages-service";
 import type { DashboardService } from "../dashboard-service";
 import type { EmailOperations } from "../email/email-operations";
 import type { GitHubConnectorService } from "../github-connector-service";
@@ -338,6 +339,10 @@ export type TeamApiLibraryFolders = Pick<
   "snapshot" | "change" | "removeAgent" | "removeFiles" | "workflowFiles"
 >;
 export type TeamApiDashboard = Pick<DashboardService, "snapshot" | "cardCount" | "change" | "removeAgent">;
+export type TeamApiDashboardPages = Pick<
+  DashboardPagesService,
+  "list" | "read" | "change" | "removeAgent" | "canPublish"
+>;
 export type TeamApiWorkflowFolders = Pick<WorkflowFoldersService, "read" | "change">;
 export type TeamApiMachine = Pick<
   MachineAlertMonitor,
@@ -771,6 +776,7 @@ export interface TeamApiOptions {
   storage?: TeamApiStorage;
   libraryFolders?: TeamApiLibraryFolders;
   dashboard?: TeamApiDashboard;
+  dashboardPages?: TeamApiDashboardPages;
   workflowFolders?: TeamApiWorkflowFolders;
   machine?: TeamApiMachine;
   backgroundProcesses?: TeamApiBackgroundProcesses;

@@ -283,6 +283,14 @@
   color: var(--openbot-text-muted);
 }
 
+.agent-threads-tabs-area + .agent-threads-icon-button {
+  margin-inline-start: var(--openbot-space-1);
+}
+
+.agent-threads-header > .agent-threads-tabs-area + .agent-threads-icon-button {
+  margin-inline-start: 1px;
+}
+
 .agent-threads-switcher.ui-button {
   min-width: 0;
   max-width: 200px;
@@ -556,6 +564,23 @@
 
 .agent-threads-tabs[data-dragging] .agent-threads-tab-icon:has(.agent-threads-state) {
   opacity: 1;
+}
+
+[data-single] .agent-threads-tab .agent-threads-tab-close {
+  background: transparent;
+  pointer-events: none;
+}
+
+[data-single] .agent-threads-tab .agent-threads-tab-icon {
+  opacity: 0.7;
+}
+
+[data-single] .agent-threads-tab .agent-threads-tab-icon:has(.agent-threads-state) {
+  opacity: 1;
+}
+
+[data-single] .agent-threads-tab .agent-threads-tab-x {
+  display: none;
 }
 
 .agent-threads-header[data-drop-target] {
