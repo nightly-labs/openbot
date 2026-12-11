@@ -373,6 +373,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
         ]
       : []),
     'Do not ask for more than the request asked for. Do not choose "continue" for extra polish, a nice-to-have, or a risky action. When you are not sure whether the request asked for more work, choose "done".',
+    "In \"missing\", write only the work that is not done. Do not add a condition or a step that the request did not ask for, such as to ask the user, to get the user's confirmation, or to get approval before an action: the agent's own instructions and the user decide which actions need approval.",
     ...(earlier.length > 0
       ? [
           "Judge the earlier answers and the last answer together. When the agent did or checked what an earlier check said, or showed that it was not needed, do not ask for it again, also not in different words. Do not ask again for a step that the agent already did, unless a later change of the agent makes it necessary again.",
