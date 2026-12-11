@@ -342,6 +342,8 @@ export const messages = defineMessages("error.provider", {
     "{provider} stopped while this server was low on memory. Let fewer agents work at the same time, then send the message again.",
   "error.provider.lowMemoryStoppedHosted":
     "{provider} stopped while this server was low on memory. Let fewer agents work at the same time, then send the message again. A larger plan gives the server more memory.",
+  "error.provider.lowMemoryStoppedComputer":
+    "{provider} stopped while this computer was low on memory. Let fewer agents work at the same time, then send the message again.",
   "error.provider.chatgptPageFailed": "OpenBot could not open the ChatGPT connection page.",
   "error.provider.noneReady": "No agent provider is ready.",
   "error.provider.claudeTurnActive": "Wait for the active Claude turn before refreshing its context.",
