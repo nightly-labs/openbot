@@ -394,6 +394,14 @@ the rule because its 5 TB monthly traffic pack is too small for the China relay 
 two homes moves the host to the other home first; when both are down, the host goes between them, as
 it does between two near homes of the distance rule, because a host reports only one failed home.
 
+Production also sets `TH`, `VN`, `PH`, `HK`, `MY` and `ID` to `sg+jp`, with `sg` in
+`REMOTE_SIGNAL_SPREAD_HOMES`. On 2026-12-11, `sg` (4 cores, 6 GB) had 3,696 peers, 41% CPU steal, an
+event loop lag of up to 1.6 s and 1.5 GB of free memory, and the kernel stopped its Signal process for
+lack of memory on 2026-12-04. `jp` (6 cores, 16 GB) had 2,273 peers and 12 GB of free memory. The
+distance rule cannot move these hosts: Tokyo is more than 1000 km farther than Singapore for all of
+them except Manila and Hong Kong. The rendezvous hash moves about half of the hosts in these countries
+to `jp`, at about 40 to 70 ms more latency. Singapore and the countries of South Asia stay on `sg`.
+
 To revert the country rule, set `REMOTE_SIGNAL_HOME_COUNTRIES` to `""` in `apps/auth-api/wrangler.jsonc`
 and merge; CI deploys the Worker. Each host in China moves back to the distance rule at its next
 ticket, when its new home answers `/health/ready`, and its members follow. No host or database change
