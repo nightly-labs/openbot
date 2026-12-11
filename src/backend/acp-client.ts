@@ -428,6 +428,7 @@ interface AcpThread {
   mcpListed: boolean;
   mcpSentAt: number;
   mcpDropped: boolean;
+  toolsMissingWarning: boolean;
   relays: Effect.Effect<void>;
   relayed: RelayedMcpServers;
   activeTurn: AcpTurn | null;
@@ -2269,6 +2270,29 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               if (Result.isFailure(retried) || mcpDropped)
                 this.emit("diagnostic", `${this.#label} still did not load OpenBot's tools.`);
             }
+            const reopenLimit = this.#flavor.mcpReopenLimitMs;
+            let toolsMissingWarning = false;
+            if (reopenLimit !== undefined && mcp.dropped(sentAt, reopenLimit)) {
+              mcpServers = [...given, ...mcp.renew()];
+              const reopenedAt = Date.now();
+              mcpSentAt = reopenedAt;
+              const reopenMethod = this.#supportsSessionResume ? "resume" : "load";
+              const reopen = this.#restoreSessionEffect(
+                connection,
+                { sessionId: id, cwd, ...directories, mcpServers, ...meta },
+                reopenMethod,
+              );
+              const reopened = yield* Effect.result(
+                this.#boundSessionOpen(reopen, `session/${reopenMethod}`, sessionTransport),
+              );
+              toolsMissingWarning = Result.isFailure(reopened) || mcp.dropped(reopenedAt, reopenLimit);
+              logger.warn("An ACP agent opened a session without OpenBot's tools, so OpenBot opened it again.", {
+                provider: this.provider,
+                method: reopenMethod,
+                loaded: !toolsMissingWarning,
+                bridge: mcp.trace(sentAt),
+              });
+            }
             if (this.#flavor.mcpServersLoadWithSession && !mcp.reached())
               throw new Error(sourceText("error.provider.acpMcpNotLoaded", { provider: this.#label }));
             mcp.setThreadId(id);
@@ -2292,6 +2316,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               mcpListed: this.#listedInTime(mcp, sentAt, openedAt - sentAt),
               mcpSentAt,
               mcpDropped,
+              toolsMissingWarning,
               relays: closeRelays ?? Effect.void,
               relayed: relayedServers,
               activeTurn: null,
@@ -2997,6 +3022,17 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         ...(unprompted || wake ? { unprompted: true } : {}),
       },
     });
+    if (thread.toolsMissingWarning) {
+      thread.toolsMissingWarning = false;
+      this.emit("notification", {
+        method: "warning",
+        params: {
+          threadId: thread.id,
+          turnId: turn.id,
+          message: sourceText("error.provider.acpToolsMissingInChat", { provider: this.#label }),
+        },
+      });
+    }
     return turn;
   }
 

@@ -191,6 +191,7 @@ export interface AcpFlavor {
   mcpServersPerDirectory?: true;
   mcpServersLoadWithSession?: true;
   mcpConnectLimitMs?: number;
+  mcpReopenLimitMs?: number;
   mcpListLimit?: { ms: number; since: string };
   relayStdioMcpServers?: true | "unconfined";
   mcpServerFailure?(method: string, params: DynamicRecord): AcpMcpServerFailure | null;
@@ -572,6 +573,8 @@ const HERMES_MCP_SERVER_LIMIT = 16;
 
 const HERMES_SESSION_MCP_SINCE = "0.22.3";
 
+const HERMES_MCP_REOPEN_LIMIT_MS = 4_000;
+
 export const HERMES_ACP_FLAVOR: AcpFlavor = {
   loadInsteadOfResume: { missing: (response) => response.modes == null },
   reopenKeepsPrompts: true,
@@ -584,6 +587,7 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
   listedModelRefused: hermesModelUnresolved,
   mcpServerLimit: HERMES_MCP_SERVER_LIMIT,
   sessionProcessesBefore: HERMES_SESSION_MCP_SINCE,
+  mcpReopenLimitMs: HERMES_MCP_REOPEN_LIMIT_MS,
   setsConfigOnlyOnChange: true,
   resendsAnswer: true,
   subagentTools: ["delegate_task"],
@@ -814,6 +818,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     listedModelRefused: hermesModelUnresolved,
     mcpServerLimit: HERMES_MCP_SERVER_LIMIT,
     sessionProcessesBefore: HERMES_SESSION_MCP_SINCE,
+    mcpReopenLimitMs: HERMES_MCP_REOPEN_LIMIT_MS,
     setsConfigOnlyOnChange: true,
     resendsAnswer: true,
     turnFailure: (
