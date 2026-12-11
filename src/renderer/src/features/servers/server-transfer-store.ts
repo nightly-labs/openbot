@@ -50,26 +50,45 @@ const INITIAL: ServerTransferState = {
   importError: null,
 };
 
-const PREVIEW_KEPT_MS = 25 * 60_000;
+const SETTLED_KEPT_MS = 25 * 60_000;
 
 interface RunningImport {
   pending: Promise<InstanceTransferPreview | null>;
   settledAt: number | null;
 }
 
-const runningImports = new Map<string, RunningImport>();
+type ExportOutcome = Pick<ServerTransferState, "exportPhase" | "exportFileName" | "exportWarnings" | "exportError">;
 
-function currentImport(serverId: string): RunningImport | undefined {
-  const running = runningImports.get(serverId);
-  if (running?.settledAt != null && Date.now() - running.settledAt > PREVIEW_KEPT_MS) runningImports.delete(serverId);
-  return runningImports.get(serverId);
+interface RunningExport {
+  summary: InstanceTransferSummary | null;
+  pending: Promise<ExportOutcome>;
+  outcome: ExportOutcome | null;
+  settledAt: number | null;
+}
+
+const runningImports = new Map<string, RunningImport>();
+const runningExports = new Map<string, RunningExport>();
+
+function current<T extends { settledAt: number | null }>(running: Map<string, T>, serverId: string): T | undefined {
+  const entry = running.get(serverId);
+  if (entry?.settledAt != null && Date.now() - entry.settledAt > SETTLED_KEPT_MS) running.delete(serverId);
+  return running.get(serverId);
+}
+
+function restoredExport(running: RunningExport | undefined): Partial<ServerTransferState> {
+  if (!running) return {};
+  return { screen: "export", summary: running.summary, ...(running.outcome ?? { exportPhase: "exporting" }) };
 }
 
 export function createServerTransferStore(serverId: string, calls: ServerTransferCalls) {
-  const runningImport = currentImport(serverId);
-  const [state, setState] = createStore<ServerTransferState>(
-    runningImport ? { ...INITIAL, screen: "import", importPhase: "reading" } : { ...INITIAL },
-  );
+  const runningImport = current(runningImports, serverId);
+  const runningExport = current(runningExports, serverId);
+  if (runningExport?.outcome) runningExports.delete(serverId);
+  const [state, setState] = createStore<ServerTransferState>({
+    ...INITIAL,
+    ...restoredExport(runningExport),
+    ...(runningImport ? { screen: "import", importPhase: "reading" } : {}),
+  });
   let disposed = false;
   onCleanup(() => {
     disposed = true;
@@ -110,35 +129,56 @@ export function createServerTransferStore(serverId: string, calls: ServerTransfe
     });
   }
 
+  function followExport(running: RunningExport): void {
+    void running.pending.then((outcome) => {
+      running.outcome ??= outcome;
+      running.settledAt ??= Date.now();
+      if (disposed) return;
+      if (runningExports.get(serverId) === running) runningExports.delete(serverId);
+      setState((draft) => {
+        Object.assign(draft, outcome);
+      });
+    });
+  }
+
+  if (runningExport && !runningExport.outcome) followExport(runningExport);
+
   function exportFile(options: InstanceExportOptions): void {
+    if (runningExports.get(serverId)?.outcome === null) return;
     setState((draft) => {
       draft.exportPhase = "exporting";
       draft.exportError = null;
     });
-    void calls
+    const pending = calls
       .export(options, serverId)
-      .then((result) => {
+      .then((result): ExportOutcome => {
         desktopAnalytics.track("server_transfer_action", {
           action: "export",
           result: result.saved ? "succeeded" : "cancelled",
         });
-        setState((draft) => {
-          draft.exportPhase = result.saved ? "saved" : "options";
-          draft.exportFileName = result.fileName;
-          draft.exportWarnings = result.warnings;
-        });
+        return {
+          exportPhase: result.saved ? "saved" : "options",
+          exportFileName: result.fileName,
+          exportWarnings: result.warnings,
+          exportError: null,
+        };
       })
-      .catch((error: unknown) => {
+      .catch((error: unknown): ExportOutcome => {
         desktopAnalytics.track("server_transfer_action", {
           action: "export",
           result: "failed",
           failure_code: "export_failed",
         });
-        setState((draft) => {
-          draft.exportPhase = "options";
-          draft.exportError = message(error, "settings.transfer.export.failed");
-        });
+        return {
+          exportPhase: "options",
+          exportFileName: null,
+          exportWarnings: [],
+          exportError: message(error, "settings.transfer.export.failed"),
+        };
       });
+    const running: RunningExport = { summary: state.summary, pending, outcome: null, settledAt: null };
+    runningExports.set(serverId, running);
+    followExport(running);
   }
 
   const show = calls.showExport;
