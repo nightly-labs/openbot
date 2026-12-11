@@ -80,7 +80,7 @@ class Crm extends Context.Service<Crm, CrmShape>()("openbot/backend/Crm") {
             return next;
           }),
           apply: Effect.fn("Crm.apply")(function* (change, actor) {
-            const applied = yield* attempt(() => store.applyChange(change, actor));
+            const applied = yield* attempt(() => store.apply(change, actor));
             if (applied.result.ok) yield* Effect.sync(() => dependencies.changed(applied.customerIds));
             return applied.result;
           }),

@@ -623,11 +623,7 @@ export class CrmStore {
     ).map(decodeCrmCustomer);
   }
 
-  apply(change: CrmChange, actor: CrmActor): CrmApplyResult {
-    return this.applyChange(change, actor).result;
-  }
-
-  applyChange(change: CrmChange, actor: CrmActor): CrmAppliedChange {
+  apply(change: CrmChange, actor: CrmActor): CrmAppliedChange {
     if (!isCrmChange(change) || actor.kind !== "person") throw crmRefused("error.crm.invalidChange");
     const outcome = this.transaction((): CrmDecision => {
       if (change.kind === "proposal-decide") return this.#decide(change.proposalId, change.approve, actor);

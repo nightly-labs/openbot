@@ -8,5 +8,6 @@
 
 - After more than 1,000 changes in a chat, a connected client gets only the newest messages that it
   asked for, not a much larger window.
-- A client with a very slow connection is disconnected and connects again, so the server does not
-  keep a large queue of data for it.
+- A client with a slow connection gets live changes when its queue is sent. A client whose
+  connection stops is disconnected and connects again, so the server does not keep a large queue of
+  data for it.

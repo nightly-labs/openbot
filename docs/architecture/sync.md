@@ -119,10 +119,14 @@ interface SyncHostLog<Viewer> {
    answers only after the work that came before it.
 5. A read error sends `sync-unavailable` and drops the ledger.
 6. A slow client cannot make the host keep an unlimited queue. The transport gives the bytes that
-   wait to be sent (`bufferedAmount`). When a flush starts and more than 4 MiB wait, or when more
-   than 16 MiB wait after a chunk, the hub stops the work of that connection and the host closes
-   the socket (WebSocket close 1008, "Sync client is too slow"). The client connects again and
-   subscribes with its versions, so it gets only the diff.
+   wait to be sent (`bufferedAmount`). The hub reads it when a queued task of the connection starts,
+   not between the chunks of one response, so a large response to a fast client is not stopped
+   before the socket can send it. When 16 MiB or more wait, the hub stops the work of that
+   connection and the host closes the socket (WebSocket close 1008, "Sync client is too slow").
+   The client connects again and subscribes with its versions, so it gets only the diff. When 4 MiB
+   or more wait, the hub holds the live pushes of the connection: it keeps the changed keys and does
+   not move the versions or the log cursor. It reads `bufferedAmount` again every 100 ms and sends
+   the held changes when less than 4 MiB wait. A barrier sends the held changes before its answer.
 
 The host collections read the row key directly from the encoded wire row (`id`, `agentId` for
 `conversation-reads.v1`, `snapshot` for a snapshot) and check it with `isSyncKey`. The message logs
@@ -415,7 +419,8 @@ invalid host message.
 
 `src/main/team-api/sync-hub.test.ts` drives `SyncHub` with test collections and logs. It checks
 the `limit` of a live reset, the shared `latest` read, the shared subscribe read and its end after a
-change, the upserts and deletes of `readKeys`, and the close of a slow client.
+change, the upserts and deletes of `readKeys`, a large response above the hard mark, the close of a
+stalled client, and the held live pushes of a slow client.
 
 `bun run test:sync` (`scripts/sync-e2e.ts`) starts a host and checks the subscribe diff, the push
 before each reload event, an update, a visibility change, the barrier, a reconnect with `have` and

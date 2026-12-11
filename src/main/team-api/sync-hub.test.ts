@@ -1,5 +1,5 @@
 import type { SyncLogRow, SyncServerMessage } from "@openbot/contracts/team-protocol/sync-v1";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   SYNC_SLOW_CLIENT_BYTES,
   SYNC_STALLED_CLIENT_BYTES,
@@ -237,8 +237,54 @@ describe("SyncHub key-targeted refresh", () => {
 });
 
 describe("SyncHub slow clients", () => {
-  it("closes a client that stays behind and keeps other clients current", async () => {
-    const rows = new Map<string, unknown>([["a", { id: "a", name: "first" }]]);
+  function largeRows() {
+    return new Map<string, unknown>(
+      Array.from({ length: 200 }, (_, index) => [`row-${index}`, { id: `row-${index}`, text: "x".repeat(10_000) }]),
+    );
+  }
+
+  it("sends every chunk of one response when the buffer passes the hard mark during it", async () => {
+    const rows = largeRows();
+    const { collection } = tableCollection("items", rows);
+    const { connect } = createHub([collection]);
+    const fast = connect();
+    const healthy = connect();
+    fast.state.buffered = (sent) => (sent > 0 ? SYNC_STALLED_CLIENT_BYTES + 1 : 0);
+    fast.subscribe("items");
+    healthy.subscribe("items");
+    await healthy.barrier();
+    const fastChanges = collectionChanges(fast.messages);
+    expect(fastChanges.length).toBeGreaterThan(1);
+    expect(fastChanges).toEqual(collectionChanges(healthy.messages));
+    expect(fastChanges.at(-1)?.synced).toBe(true);
+    expect(fast.state.closed).toBe(false);
+  });
+
+  it("closes a client at the hard mark when its next queued task starts", async () => {
+    const rows = largeRows();
+    const { collection } = tableCollection("items", rows);
+    const { hub, connect } = createHub([collection]);
+    const stalled = connect();
+    const healthy = connect();
+    stalled.subscribe("items");
+    healthy.subscribe("items");
+    await healthy.barrier();
+    const stalledBefore = stalled.messages.length;
+    const healthyBefore = healthy.messages.length;
+    stalled.state.buffered = () => SYNC_STALLED_CLIENT_BYTES;
+    rows.set("row-0", { id: "row-0", text: "renamed" });
+    hub.changed("items", ["row-0"]);
+    await healthy.barrier();
+    expect(stalled.state.closed).toBe(true);
+    expect(stalled.messages.length).toBe(stalledBefore);
+    expect(collectionChanges(healthy.messages.slice(healthyBefore))).toHaveLength(1);
+  });
+
+  it("holds live pushes above the soft mark and sends every held change after the buffer drains", async () => {
+    const rows = new Map<string, unknown>([
+      ["a", { id: "a", name: "first" }],
+      ["b", { id: "b", name: "second" }],
+    ]);
     const { collection } = tableCollection("items", rows);
     const { hub, connect } = createHub([collection]);
     const slow = connect();
@@ -247,30 +293,37 @@ describe("SyncHub slow clients", () => {
     healthy.subscribe("items");
     await healthy.barrier();
     const slowBefore = slow.messages.length;
-    const healthyBefore = healthy.messages.length;
-    slow.state.buffered = () => SYNC_SLOW_CLIENT_BYTES + 1;
+    slow.state.buffered = () => SYNC_SLOW_CLIENT_BYTES;
     rows.set("a", { id: "a", name: "renamed" });
     hub.changed("items", ["a"]);
+    rows.delete("b");
+    hub.changed("items", ["b"]);
     await healthy.barrier();
-    expect(slow.state.closed).toBe(true);
     expect(slow.messages.length).toBe(slowBefore);
-    expect(collectionChanges(healthy.messages.slice(healthyBefore))).toHaveLength(1);
+    expect(slow.state.closed).toBe(false);
+    slow.state.buffered = () => 0;
+    await vi.waitFor(() => expect(collectionChanges(slow.messages.slice(slowBefore))).toHaveLength(1));
+    const [held] = collectionChanges(slow.messages.slice(slowBefore));
+    expect(held?.upserts.map((upsert) => [upsert.key, upsert.value])).toEqual([["a", { id: "a", name: "renamed" }]]);
+    expect(held?.deletes).toEqual(["b"]);
+    expect(slow.state.closed).toBe(false);
   });
 
-  it("stops sending chunks and closes a client above the hard mark", async () => {
-    const rows = new Map<string, unknown>(
-      Array.from({ length: 200 }, (_, index) => [`row-${index}`, { id: `row-${index}`, text: "x".repeat(10_000) }]),
-    );
+  it("sends held live pushes before a barrier answer above the soft mark", async () => {
+    const rows = new Map<string, unknown>([["a", { id: "a", name: "first" }]]);
     const { collection } = tableCollection("items", rows);
-    const { connect } = createHub([collection]);
-    const stalled = connect();
-    const healthy = connect();
-    stalled.state.buffered = (sent) => (sent > 0 ? SYNC_STALLED_CLIENT_BYTES + 1 : 0);
-    stalled.subscribe("items");
-    healthy.subscribe("items");
-    await healthy.barrier();
-    expect(collectionChanges(healthy.messages).length).toBeGreaterThan(1);
-    expect(stalled.messages).toHaveLength(1);
-    expect(stalled.state.closed).toBe(true);
+    const { hub, connect } = createHub([collection]);
+    const slow = connect();
+    slow.subscribe("items");
+    await slow.barrier();
+    const slowBefore = slow.messages.length;
+    slow.state.buffered = () => SYNC_SLOW_CLIENT_BYTES;
+    rows.set("a", { id: "a", name: "renamed" });
+    hub.changed("items", ["a"]);
+    await slow.barrier();
+    const after = slow.messages.slice(slowBefore);
+    expect(after.map((message) => message.type)).toEqual(["sync-changes", "sync-barrier"]);
+    expect(collectionChanges(after)[0]?.upserts[0]?.value).toEqual({ id: "a", name: "renamed" });
+    expect(slow.state.closed).toBe(false);
   });
 });
