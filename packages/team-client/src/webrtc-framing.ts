@@ -13,6 +13,23 @@ const MAXIMUM_BUFFERED_BYTES = 8 * 1024 * 1024;
 const ASSEMBLY_EXPIRY_MILLISECONDS = 30_000;
 const textEncoder = new TextEncoder();
 
+export const TEAM_WEBRTC_FILE_FRAME_BYTES = 16 * 1024;
+export const TEAM_WEBRTC_FILE_QUEUE_BYTES = 1024 * 1024;
+export const TEAM_WEBRTC_FILE_LOW_BYTES = 256 * 1024;
+const TEAM_WEBRTC_FILE_PACING_BYTES_PER_MILLISECOND = (3 * 1024 * 1024) / 1_000;
+
+export function nextFileFramePacing(
+  nextSendAt: number,
+  now: number,
+  frameBytes: number,
+): { delayMs: number; nextSendAt: number } {
+  const scheduledAt = Math.max(now, nextSendAt);
+  return {
+    delayMs: scheduledAt - now,
+    nextSendAt: scheduledAt + frameBytes / TEAM_WEBRTC_FILE_PACING_BYTES_PER_MILLISECOND,
+  };
+}
+
 interface Assembly {
   type: number;
   bytes: Uint8Array<ArrayBuffer>;

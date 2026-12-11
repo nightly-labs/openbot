@@ -137,7 +137,12 @@ import {
 } from "./remote-path-watch";
 import { startRemoteRequestDeadline } from "./remote-recovery";
 import { createTeamRequestId } from "./request-id";
-import { encodeTeamWebRtcPayload, TeamWebRtcPayloadDecoder } from "./webrtc-framing";
+import {
+  encodeTeamWebRtcPayload,
+  nextFileFramePacing,
+  TEAM_WEBRTC_FILE_FRAME_BYTES,
+  TeamWebRtcPayloadDecoder,
+} from "./webrtc-framing";
 
 export type RemoteTeamEvent = AgentEvent | TeamRealtimeEvent | LiveVoiceEvent;
 
@@ -439,6 +444,7 @@ interface PeerState {
   fullSnapshotRequested: boolean;
   lastAnswerAt: number;
   lastProgressAt: number;
+  nextFileSendAt: number;
   lastSignalClose: number | null;
   signalOpenedAt: number;
   offerSentAt: number | null;
@@ -1190,6 +1196,7 @@ export function createRemoteTeamPeer(
         fullSnapshotRequested: false,
         lastAnswerAt: 0,
         lastProgressAt: 0,
+        nextFileSendAt: 0,
         lastSignalClose: null,
         signalOpenedAt: 0,
         offerSentAt: null,
@@ -1685,6 +1692,7 @@ export function createRemoteTeamPeer(
   function bindChannel(state: PeerState, kind: ChannelKind, channel: RTCDataChannel, actions: ActionsRef): void {
     channel.binaryType = "arraybuffer";
     channel.bufferedAmountLowThreshold = 1024 * 1024;
+    if (kind === "files") state.nextFileSendAt = 0;
     state.channels[kind] = channel;
     state.decoders[kind] = new TeamWebRtcPayloadDecoder();
     let handled = Promise.resolve();
@@ -2395,8 +2403,19 @@ export function createRemoteTeamPeer(
       if (channel?.readyState !== "open")
         return yield* new RemotePeerError({ message: sourceText("error.remote.channelNotOpen") });
       const maximumMessageSize = state.connection?.sctp?.maxMessageSize ?? Number.POSITIVE_INFINITY;
-      for (const frame of yield* peerDecode(() => encodeTeamWebRtcPayload(data, maximumMessageSize))) {
+      const paceBinaryFile = kind === "files" && !isString(data);
+      const frameLimit = paceBinaryFile
+        ? Math.min(maximumMessageSize, TEAM_WEBRTC_FILE_FRAME_BYTES)
+        : maximumMessageSize;
+      for (const frame of yield* peerDecode(() => encodeTeamWebRtcPayload(data, frameLimit))) {
         yield* waitForWritable(state, channel);
+        if (paceBinaryFile && frame instanceof ArrayBuffer) {
+          const pacing = nextFileFramePacing(state.nextFileSendAt, Date.now(), frame.byteLength);
+          state.nextFileSendAt = pacing.nextSendAt;
+          if (pacing.delayMs > 0) yield* waitForFilePacing(state, channel, pacing.delayMs);
+        }
+        if (state.closed || channel.readyState !== "open")
+          return yield* new RemotePeerError({ message: sourceText("error.remote.channelNotOpen") });
         yield* Effect.try({
           try: () => {
             if (frame instanceof ArrayBuffer) channel.send(frame);
@@ -2408,6 +2427,39 @@ export function createRemoteTeamPeer(
             }),
         });
       }
+    })();
+  }
+
+  function waitForFilePacing(state: PeerState, channel: RTCDataChannel, delayMs: number) {
+    return Effect.fn("RemotePeer.waitForFilePacing")(function* () {
+      if (state.closed) return yield* new RemotePeerError({ message: sourceText("error.remote.serverDisconnected") });
+      if (channel.readyState !== "open")
+        return yield* new RemotePeerError({ message: sourceText("error.remote.channelNotOpen") });
+      return yield* Effect.callback<void, RemotePeerError>((resume) => {
+        const release = () => {
+          clearTimeout(timer);
+          state.abort.signal.removeEventListener("abort", onAbort);
+        };
+        const finish = (result: Effect.Effect<void, RemotePeerError>) => {
+          release();
+          resume(result);
+        };
+        const onAbort = () =>
+          finish(Effect.fail(new RemotePeerError({ message: sourceText("error.remote.serverDisconnected") })));
+        const timer = setTimeout(() => {
+          if (state.closed) {
+            finish(Effect.fail(new RemotePeerError({ message: sourceText("error.remote.serverDisconnected") })));
+            return;
+          }
+          if (channel.readyState !== "open") {
+            finish(Effect.fail(new RemotePeerError({ message: sourceText("error.remote.channelNotOpen") })));
+            return;
+          }
+          finish(Effect.void);
+        }, delayMs);
+        state.abort.signal.addEventListener("abort", onAbort, { once: true });
+        return Effect.sync(release);
+      });
     })();
   }
 
