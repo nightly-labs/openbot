@@ -767,6 +767,7 @@ export class AttentionRegistry {
   readonly #heldTakeoverResults = new Map<string, HeldTakeoverResult>();
   readonly #heldOwnerAnswers = new Map<string, HeldOwnerAnswer>();
   readonly #handedOverCalls = new Set<RequestId>();
+  readonly #loginChecks = new Map<string, { threadId: string; turnId: string; origin: string; pending?: boolean }>();
   readonly #scriptSkippedLogins = new Map<string, string>();
 
   constructor(options: AttentionRegistryOptions) {
@@ -1856,6 +1857,40 @@ export class AttentionRegistry {
     this.#holdApproval({ client, id: request.id, method: request.method, params: request.params, approval });
   }
 
+  readonly #checkLoginBeforeTakeover = Effect.fn("AttentionRegistry.checkLoginBeforeTakeover")(function* (
+    this: AttentionRegistry,
+    tab: BrowserTab,
+    params: DynamicToolCallParams,
+  ) {
+    const vault = this.#passwordVault;
+    const url = websiteUrl(tab.url);
+    if (!vault?.connected() || !url || !isWebProtocol(url) || tab.httpSignIn || !tab.ownerAgentId) return null;
+    const { turnId, threadId } = params;
+    const previous = this.#loginChecks.get(tab.id);
+    if (previous?.threadId === threadId && previous.turnId === turnId && previous.origin === url.origin)
+      return previous.pending ? browserTakeoverError("A saved login check is in progress. Wait for its result.") : null;
+    const check = { threadId, turnId, origin: url.origin, pending: true };
+    this.#loginChecks.set(tab.id, check);
+    const listed = yield* Effect.result(vault.loginsFor(url.origin, tab.ownerAgentId));
+    check.pending = false;
+    const current = this.#browser.listTabs().find((candidate) => candidate.id === tab.id);
+    if (
+      this.#loginChecks.get(tab.id) !== check ||
+      !current ||
+      current.ownerAgentId !== tab.ownerAgentId ||
+      websiteUrl(current.url)?.origin !== url.origin ||
+      !this.#browser.toolCanUseTab(params, tab.id)
+    )
+      return browserTakeoverError("The tab or turn changed. Check the current tab before you continue.");
+    if ([...this.#takeovers.values()].some((pending) => pending.request.tabId === tab.id))
+      return browserTakeoverError(TAKEOVER_ALREADY_WAITING);
+    const logins = Result.isFailure(listed) ? listed.failure.logins : listed.success;
+    if (!logins?.length || current.httpSignIn) return null;
+    return browserTakeoverError(
+      "No takeover started. This site has saved logins. For a sign-in, call openbot_browser.list_logins on this tab now. Use only the account for the task. Type its username and call submit_secret with its exact id as loginId for a password or authenticator code. Check the result and continue. If the step needs a person, such as a passkey, call request_takeover again.",
+    );
+  }).bind(this);
+
   readonly surfaceBrowserTakeover = Effect.fn("AttentionRegistry.surfaceBrowserTakeover")(function* (
     this: AttentionRegistry,
     client: AgentClient,
@@ -1919,6 +1954,18 @@ export class AttentionRegistry {
 
     const requestId = params.tool === "submit_secret" ? randomUUID() : request.id;
     const reason = getString(args, "reason");
+    if (params.tool === "submit_secret") {
+      const url = websiteUrl(tab.url);
+      if (url) this.#loginChecks.set(tabId, { threadId: publicThreadId, turnId, origin: url.origin });
+    } else if (tab.ownerAgentId === agentId && !isOneOf(BROWSER_TAKEOVER_REASONS, reason)) {
+      const next = yield* this.#checkLoginBeforeTakeover(tab, {
+        ...params,
+        threadId: publicThreadId,
+        ownerAgentId: agentId,
+      });
+      if (next) return next;
+      if (request.signal?.aborted || !client.running) return browserTakeoverExpiredResult();
+    }
     const takeover: BrowserTakeoverRequest = {
       requestId,
       agentId,
@@ -2480,6 +2527,8 @@ export class AttentionRegistry {
     const tab = this.#browser.listTabs().find((candidate) => candidate.id === tabId);
     if (!tab || tab.ownerAgentId !== params.ownerAgentId || !this.#browser.toolCanUseTab(params, tabId))
       return browserTakeoverError(sourceText("error.backend.browserTabNotFound"));
+    const url = websiteUrl(tab.url);
+    if (url) this.#loginChecks.set(tabId, { threadId: params.threadId, turnId: params.turnId, origin: url.origin });
     const listed = yield* Effect.result(
       this.#passwordVault
         ? this.#passwordVault.loginsFor(tab.url, tab.ownerAgentId ?? undefined)
@@ -2790,6 +2839,9 @@ export class AttentionRegistry {
   }
 
   clearForTurn(threadId: string, turnId: string, completed: boolean): void {
+    for (const [tabId, check] of this.#loginChecks) {
+      if (check.turnId === turnId) this.#loginChecks.delete(tabId);
+    }
     for (const [requestId, pending] of this.#prompts) {
       const pendingThreadId = getString(pending.params, "threadId");
       const pendingTurnId = getString(pending.params, "turnId");
@@ -3117,6 +3169,9 @@ export class AttentionRegistry {
     }
     for (const [key, held] of this.#heldTakeoverResults) {
       if (!tabs.some((tab) => tab.id === held.tabId)) this.#heldTakeoverResults.delete(key);
+    }
+    for (const tabId of this.#loginChecks.keys()) {
+      if (!tabs.some((tab) => tab.id === tabId)) this.#loginChecks.delete(tabId);
     }
     for (const tabId of this.#scriptSkippedLogins.keys()) {
       if (!tabs.some((tab) => tab.id === tabId)) this.#scriptSkippedLogins.delete(tabId);

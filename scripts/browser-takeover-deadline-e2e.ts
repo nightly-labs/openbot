@@ -5,13 +5,16 @@ import { join, resolve } from "node:path";
 import type { AgentEvent, BrowserTab, ConversationSnapshot } from "@openbot/contracts/ipc";
 import { type UiBlockSpec, uiBlockAnswersFromResponse } from "@openbot/contracts/ui-blocks";
 import { Effect } from "effect";
-import { AttentionRegistry } from "../src/backend/agent/attention-registry";
+import { AttentionRegistry, type AttentionRegistryOptions } from "../src/backend/agent/attention-registry";
 import { ownerCardWaitingResult, vaultRequestFormSpec } from "../src/backend/agent/prompts";
+import { DIRECT_BROWSER_TOOL_DEFINITIONS, discoverTools } from "../src/backend/agent/tool-catalog";
 import { CodexAppServerClient } from "../src/backend/app-server-client";
 import { browserFailure } from "../src/backend/browser-effects";
 import type { AgentScriptTab, PreparedBrowserSecret } from "../src/backend/browser-host";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { type AppServerRequest, PROVIDER_STOPPED_WAITING, type RequestId } from "../src/backend/protocol";
+import { OnePasswordConnectorService } from "../src/main/onepassword-connector-service";
+import { OnePasswordConnectorStore } from "../src/main/onepassword-connector-store";
 import { VaultService } from "../src/main/vault-service";
 import { VaultStore } from "../src/main/vault-store";
 
@@ -100,7 +103,7 @@ function preparedSecret(): PreparedBrowserSecret {
   };
 }
 
-const registry = new AttentionRegistry({
+const registryOptions: AttentionRegistryOptions = {
   conversation: {
     agentForThread: (threadId) => (threadId === THREAD ? AGENT : undefined),
     publicThreadId: (_agentId, threadId) => threadId,
@@ -137,7 +140,8 @@ const registry = new AttentionRegistry({
   emitError: () => {},
   emitRuntimeSnapshot: () => {},
   lateAnswerTarget: () => ({}),
-});
+};
+const registry = new AttentionRegistry(registryOptions);
 
 let nextRequest = 1;
 
@@ -961,6 +965,139 @@ try {
     const answer = await failedFill("turn-10", new Error(`ERR_ABORTED loading https://example.test/?code=${SECRET}`));
     assert.equal(answer.secureInput, "OpenBot could not finish entering the value. The page went to the user.");
     return answer;
+  });
+
+  await step("a premature takeover returns to the agent for a 1Password sign-in", async () => {
+    const store = new OnePasswordConnectorStore(join(OUT, "fixture.json"), {
+      encrypt: (value) => Buffer.from(value).reverse(),
+      decrypt: (value) => Buffer.from(value).reverse().toString(),
+    });
+    await runCauseEffect(store.write({ token: "fixture-token", accountId: null, connectedAt: 0 }));
+    const origin = "https://example.test";
+    const websites = [{ url: origin, autofillBehavior: "ExactDomain" }];
+    let onRead: (() => void) | undefined;
+    const login = { id: "fixture-login", title: "Test", category: "Login", websites };
+    const connector = new OnePasswordConnectorService({
+      store,
+      appVersion: "0.0.0",
+      hostName: "test",
+      cliInstall: null,
+      openExternal: async () => {},
+      createClient: async () => ({
+        vaults: { list: async () => [{ id: "test", title: "Shared with OpenBot" }] },
+        items: {
+          list: async () => [login],
+          get: async () => {
+            onRead?.();
+            return {
+              websites,
+              fields: [
+                { id: "username", fieldType: "Text", value: "test@example.test" },
+                { id: "password", fieldType: "Concealed", value: VAULT_SECRET },
+              ],
+            };
+          },
+        },
+      }),
+    });
+    const tab = tabs[0];
+    assert(tab);
+    const page = { ...tab };
+    const fills: string[] = [];
+    const vaultRegistry = new AttentionRegistry({
+      ...registryOptions,
+      passwordVault: connector,
+      browser: {
+        ...registryOptions.browser,
+        listTabs: () => [page],
+        prepareSecret: () =>
+          Effect.succeed({
+            ...preparedSecret(),
+            vaultFillable: true,
+            submit: (value) =>
+              Effect.sync(() => {
+                fills.push(value);
+                return "submitted" as const;
+              }),
+          }),
+      },
+    });
+    const turnId = "turn-1password";
+    const params = { threadId: THREAD, ownerAgentId: AGENT, turnId, callId: "login", namespace: "openbot_browser" };
+    const shown = count("browser-takeover-requested");
+    const handoff = async (turn: string, reason?: string) => {
+      const result = runCauseEffect(
+        vaultRegistry.surfaceBrowserTakeover(client, {
+          id: nextRequest++,
+          method: "item/tool/call",
+          params: { ...params, turnId: turn, tool: "request_takeover", arguments: { tabId: TAB, reason } },
+          answerBeforeMs: DEADLINE_MS,
+        }),
+      );
+      const answer = answerOf(await result);
+      if (answer.status === "waiting") vaultRegistry.clearForTurn(THREAD, turn, false);
+      return answer;
+    };
+    try {
+      const search = discoverTools(
+        { ...params, namespace: "openbot", tool: "tool_search", arguments: { query: "1Password" } },
+        "codex",
+      );
+      assert.ok(search.tools.some((tool) => tool.name === "openbot_browser.list_logins"));
+      const redirected = await handoff(turnId);
+      assert.equal(redirected.success, false);
+      assert.match(redirected.next ?? "", /list_logins/u);
+      assert.equal(vaultRegistry.runtimeAttention().pendingBrowserTakeovers.length, 0);
+      assert.deepEqual(fills, []);
+      const lookup = DIRECT_BROWSER_TOOL_DEFINITIONS.find((tool) => tool.name === "list_logins");
+      assert.ok(lookup, "Claude must be able to call list_logins directly");
+      const call = lookup.parse({ tabId: TAB });
+      const listed = await runCauseEffect(
+        vaultRegistry.listVaultLogins({ ...params, tool: call.tool, arguments: call.args }),
+      );
+      assert.ok(JSON.stringify(listed).includes(login.id));
+      const filled = await runCauseEffect(
+        vaultRegistry.surfaceBrowserTakeover(client, {
+          id: nextRequest++,
+          method: "item/tool/call",
+          params: {
+            ...params,
+            tool: "submit_secret",
+            arguments: {
+              tabId: TAB,
+              method: "password",
+              loginId: login.id,
+              targets: [{ kind: "css", selector: "#password" }],
+              submission: "enter",
+            },
+          },
+          answerBeforeMs: DEADLINE_MS,
+        }),
+      );
+      assert.equal(answerOf(filled).status, "completed");
+      assert.deepEqual(fills, [VAULT_SECRET]);
+      assert(!JSON.stringify([redirected, listed, filled]).includes(VAULT_SECRET));
+      assert.equal(count("browser-takeover-requested"), shown);
+      assert.equal((await handoff(turnId)).status, "waiting");
+      assert.equal((await handoff("turn-blocked", "sign-in-blocked")).status, "waiting");
+      assert.equal((await handoff("turn-passkey")).success, false);
+      assert.equal((await handoff("turn-passkey")).status, "waiting");
+      page.httpSignIn = { origin };
+      assert.equal((await handoff("turn-http")).status, "waiting");
+      delete page.httpSignIn;
+      onRead = () => {
+        page.url = "https://other.test";
+      };
+      const changed = await handoff("turn-changed");
+      assert.equal(changed.success, false);
+      assert.doesNotMatch(changed.next ?? "", /saved logins/u);
+      assert.equal((await handoff("turn-changed")).status, "waiting");
+      assert.equal(count("browser-takeover-requested") - shown, 5);
+      return { fills: fills.length, manualSteps: count("browser-takeover-requested") - shown };
+    } finally {
+      await runCauseEffect(connector.dispose());
+      await runCauseEffect(store.clear());
+    }
   });
 
   await step(
