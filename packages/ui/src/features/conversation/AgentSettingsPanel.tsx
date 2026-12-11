@@ -381,6 +381,13 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
     return draft.permission === "workspace" ? null : t(ACCESS_LABEL[draft.permission]);
   }
 
+  function workspaceNote(): string {
+    const provider = knownProvider();
+    return provider !== undefined && agentProviderDescriptor(provider).workspaceEnforcement === "tool-sandbox"
+      ? t("agentSettings.runtime.workspaceNoteClaude")
+      : t("agentSettings.runtime.workspaceNote");
+  }
+
   function workspaceEnforcementNote(provider: AgentProviderId): string {
     switch (agentProviderDescriptor(provider).workspaceEnforcement) {
       case "tool-sandbox":
@@ -1473,7 +1480,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                     </>
                   }
                 >
-                  {t("agentSettings.runtime.workspaceNote")}{" "}
+                  {workspaceNote()}{" "}
                   {agentForeignProvider() === undefined ? workspaceEnforcementNote(draft.runtime.provider) : null}{" "}
                   {t("agentSettings.runtime.workspaceUnlimited")}
                 </Show>
