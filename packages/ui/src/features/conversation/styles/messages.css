@@ -1471,6 +1471,29 @@ button.chat-action-target:active,
   gap: 10px;
 }
 
+.message-entry-agent .ui-bubble:not(.ui-bubble-variant-ghost):has(:is(.image-generation, .image-gallery)) {
+  width: fit-content;
+  max-width: var(--message-wide-bubble-width);
+}
+
+.message-entry-agent
+  .ui-bubble:not(.ui-bubble-variant-ghost):has(:is(.image-generation, .image-gallery))
+  > .ui-bubble-content {
+  width: 100%;
+}
+
+.message-entry-agent
+  .ui-bubble:not(.ui-bubble-variant-ghost)
+  .message-image-attachments:not(:has(.image-generation-fitted)) {
+  width: 420px;
+  max-width: 100%;
+}
+
+.message-entry-agent .ui-bubble:not(.ui-bubble-variant-ghost) .image-gallery {
+  width: 520px;
+  max-width: 100%;
+}
+
 .media-generation-stage {
   position: relative;
   width: 100%;
