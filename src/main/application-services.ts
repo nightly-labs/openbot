@@ -119,9 +119,12 @@ import { whatsAppDriver } from "../backend/messaging/whatsapp/whatsapp-driver";
 import { WhatsAppRuntime } from "../backend/messaging/whatsapp/whatsapp-runtime";
 import { WhatsAppAgentRuntime, whatsAppAgentDriver } from "../backend/messaging/whatsapp-agent/whatsapp-agent-driver";
 import { OpenBotDatabase } from "../backend/openbot-database";
+import { customProvidersOn } from "../backend/opencode-config";
 import { PASSWORD_MANAGER_BRANDS } from "../backend/password-vault";
 import { passwordVaultRouter } from "../backend/password-vault-router";
 import { perfTime } from "../backend/perf-probe-hooks";
+import { forgetUnusedPiCustomEndpoints } from "../backend/pi-custom-endpoints";
+import { piAgentDirectory } from "../backend/process-confinement";
 import { sweepProviderTemp } from "../backend/provider-temp";
 import { routineFlowRoutines } from "../backend/routine-flows/routine-flow-routines";
 import { RoutineFlowStore } from "../backend/routine-flows/routine-flow-store";
@@ -3364,6 +3367,12 @@ export async function createApplicationServices({
     customProviders,
     providerRuntimes,
     refreshModelReasoning: () => modelReasoning.refresh().pipe(Effect.map(({ changed }) => changed)),
+    forgetUnusedPiEndpoints: () =>
+      forgetUnusedPiCustomEndpoints(
+        customProvidersOn(() => modelReasoning.configs(), "pi")(),
+        piAgentDirectory(),
+        join(app.getPath("userData"), "provider-state"),
+      ),
   });
   modelReasoningWait = Effect.runFork(
     Effect.gen(function* () {

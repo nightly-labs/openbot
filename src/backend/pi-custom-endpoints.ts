@@ -258,6 +258,17 @@ const savedExtension = Effect.fn("PiCustomEndpoints.savedExtension")(function* (
   } satisfies PiMcpExtension;
 });
 
+export const forgetUnusedPiCustomEndpoints = Effect.fn("PiCustomEndpoints.forgetUnused")(function* (
+  endpoints: readonly CustomProviderConfig[],
+  agentDirectory: string,
+  directory: string,
+) {
+  if (endpoints.some((endpoint) => endpoint.models.length > 0)) return;
+  yield* removeSavedEndpoints(join(directory, FOLDER), agentDirectory).pipe(
+    Effect.catch((failure) => Effect.sync(() => warnSavedEndpointsFailure(failure))),
+  );
+});
+
 export const createPiCustomEndpointExtension = Effect.fn("PiCustomEndpoints.createExtension")(function* (
   endpoints: readonly CustomProviderConfig[],
   agentDirectory: string,
@@ -266,10 +277,7 @@ export const createPiCustomEndpointExtension = Effect.fn("PiCustomEndpoints.crea
   const usable = endpoints.filter((endpoint) => endpoint.models.length > 0);
   const folder = directory ? join(directory, FOLDER) : null;
   if (usable.length === 0) {
-    if (folder)
-      yield* removeSavedEndpoints(folder, agentDirectory).pipe(
-        Effect.catch((failure) => Effect.sync(() => warnSavedEndpointsFailure(failure))),
-      );
+    if (directory) yield* forgetUnusedPiCustomEndpoints(usable, agentDirectory, directory);
     return null;
   }
   const json = JSON.stringify(usable.map(payload));
