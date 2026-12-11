@@ -616,6 +616,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:remote-sync-webrtc
 
+      - name: Run the sync handshake latency E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:sync-handshake-latency
+
       - name: Run the account activity reporter E2E test
         if: ${{ !cancelled() }}
         run: bun run test:account-activity-reporter
