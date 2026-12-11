@@ -95,6 +95,7 @@ const VERSION_RETENTION_MS = 2 * 24 * 60 * 60 * 1000;
 const OWN_STAMP_PRECISION_MS = 1;
 const COMMIT_ATTEMPTS = 3;
 const DOWNLOAD_STALL_MS = 60_000;
+const VERSION_CHECK_TIMEOUT_MS = 120_000;
 const SMALL_FILE_ATTEMPT_MS = 30_000;
 const SMALL_FILE_RETRIES = 2;
 const TRANSIENT_NETWORK_CODES = new Set([
@@ -1784,11 +1785,23 @@ function runtimeVersionOutput(
   env: NodeJS.ProcessEnv,
   launchProcess: ProcessLaunch | null,
 ): Effect.Effect<{ stdout: string }, ProviderRuntimeFailure> {
-  if (launchProcess)
-    return launchedProcessOutput(launchProcess, { command: executable, args: ["--version"], env }).pipe(
-      toProviderRuntimeFailure,
-    );
-  return runtimeIO(() => execFileAsync(executable, ["--version"], { encoding: "utf8", env, windowsHide: true }));
+  const output = launchProcess
+    ? launchedProcessOutput(launchProcess, { command: executable, args: ["--version"], env }).pipe(
+        toProviderRuntimeFailure,
+      )
+    : runtimeIO((signal) =>
+        execFileAsync(executable, ["--version"], { encoding: "utf8", env, windowsHide: true, signal }),
+      );
+  return output.pipe(
+    Effect.timeoutOrElse({
+      duration: VERSION_CHECK_TIMEOUT_MS,
+      orElse: () => Effect.fail(new ProviderRuntimeFailure({ cause: versionCheckTimeout() })),
+    }),
+  );
+}
+
+function versionCheckTimeout(): DOMException {
+  return new DOMException("The runtime version check did not finish in time", "TimeoutError");
 }
 
 function unsupportedProcessorFailure(
