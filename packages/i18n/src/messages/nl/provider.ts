@@ -226,6 +226,12 @@ export const messages = {
   "provider.openrouterKey.descriptionHost":
     "Sla een OpenRouter-API-sleutel op de host op om de modellen van OpenRouter te gebruiken. OpenBot draait ze in de Pi CLI die het downloadt.",
   "provider.openrouterKey.label": "OpenRouter-API-sleutel",
+  "provider.minimaxKey.title": "MiniMax M Plan-API-sleutel",
+  "provider.minimaxKey.description":
+    "Sla een MiniMax M Plan-API-sleutel op deze computer op om de MiniMax-modellen te gebruiken. OpenBot draait ze in de MiniMax Code CLI.",
+  "provider.minimaxKey.descriptionHost":
+    "Sla een MiniMax M Plan-API-sleutel op de host op om de MiniMax-modellen te gebruiken. OpenBot draait ze in de MiniMax Code CLI.",
+  "provider.minimaxKey.label": "MiniMax M Plan-API-sleutel",
   "provider.openCodeKey.title": "Inloggen bij OpenCode Go",
   "provider.openCodeKey.description":
     "Gratis modellen hebben geen account nodig. Een sleutel ontgrendelt de betaalde Go-modellen.",

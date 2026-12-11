@@ -236,6 +236,12 @@ export const messages = {
   "provider.openrouterKey.descriptionHost":
     "אפשר לשמור מפתח OpenRouter API במארח כדי להשתמש במודלים ש-OpenRouter מספקת. OpenBot מריץ אותם ב-Pi CLI שהוא מוריד.",
   "provider.openrouterKey.label": "מפתח OpenRouter API",
+  "provider.minimaxKey.title": "מפתח MiniMax M Plan API",
+  "provider.minimaxKey.description":
+    "אפשר לשמור מפתח MiniMax M Plan API במחשב הזה כדי להשתמש במודלים של MiniMax. OpenBot מריץ אותם ב-MiniMax Code CLI.",
+  "provider.minimaxKey.descriptionHost":
+    "אפשר לשמור מפתח MiniMax M Plan API במארח כדי להשתמש במודלים של MiniMax. OpenBot מריץ אותם ב-MiniMax Code CLI.",
+  "provider.minimaxKey.label": "מפתח MiniMax M Plan API",
   "provider.openCodeKey.title": "התחברות ל-OpenCode Go",
   "provider.openCodeKey.description": "מודלים חינמיים לא דורשים חשבון. מפתח פותח את מודלי Go בתשלום.",
   "provider.openCodeKey.unreadable": "המפתח השמור אינו קריא. יש להדביק אותו שוב, או להסיר אותו.",

@@ -44,6 +44,7 @@ export const messages = {
   "onboarding.provider.devinAccount": "نماذج كثيرة مع حساب Devin",
   "onboarding.provider.copilotAccount": "نماذج كثيرة مع خطة Copilot",
   "onboarding.provider.mistralAccount": "نماذج Mistral مع حساب Mistral",
+  "onboarding.provider.minimaxPlan": "نماذج MiniMax مع M Plan أو مفتاح API",
   "onboarding.provider.hermesNous": "خطة Nous Portal أو إعداد Hermes الخاص بك",
   "onboarding.provider.inceptionKey": "نماذج Mercury مع مفتاح API من Inception",
   "onboarding.provider.deepseekKey": "نماذج DeepSeek مع مفتاح API من DeepSeek",

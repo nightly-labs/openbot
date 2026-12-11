@@ -254,6 +254,12 @@ export const messages = {
   "provider.openrouterKey.descriptionHost":
     "احفظ مفتاح OpenRouter API على المضيف لاستخدام النماذج التي يقدمها OpenRouter. يشغّلها OpenBot في Pi CLI الذي ينزّله.",
   "provider.openrouterKey.label": "مفتاح OpenRouter API",
+  "provider.minimaxKey.title": "مفتاح MiniMax M Plan API",
+  "provider.minimaxKey.description":
+    "احفظ مفتاح MiniMax M Plan API على هذا الحاسوب لاستخدام نماذج MiniMax. يشغّلها OpenBot في MiniMax Code CLI.",
+  "provider.minimaxKey.descriptionHost":
+    "احفظ مفتاح MiniMax M Plan API على المضيف لاستخدام نماذج MiniMax. يشغّلها OpenBot في MiniMax Code CLI.",
+  "provider.minimaxKey.label": "مفتاح MiniMax M Plan API",
   "provider.openCodeKey.title": "تسجيل الدخول إلى OpenCode Go",
   "provider.openCodeKey.description": "لا تحتاج النماذج المجانية إلى حساب. يفتح المفتاح نماذج Go المدفوعة.",
   "provider.openCodeKey.unreadable": "المفتاح المحفوظ غير قابل للقراءة. الصقه مرة أخرى، أو أزله.",

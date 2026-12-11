@@ -667,6 +667,10 @@ export const KIMI_ACP_FLAVOR: AcpFlavor = {
 
 export const KIMI_CLI_ACP_FLAVOR: AcpFlavor = { ...KIMI_ACP_FLAVOR, toolNameInTitle: true };
 
+export const MINIMAX_ACP_FLAVOR: AcpFlavor = {
+  authRequiredSignsOut: true,
+};
+
 export const DEVIN_ACP_FLAVOR: AcpFlavor = {
   sessionNotFound: (error) =>
     error.code === -32016 ? isRecord(error.data) && error.data["cognition.ai/errorKind"] === "session_not_found" : null,

@@ -1749,6 +1749,35 @@ the model gets all tools: about 230 KB of schemas with 142 catalog tools. `bun r
 (`HERMES_REPO`, `HERMES_PYTHON`) gives the tools of the real bridge to the tool search of a Hermes
 checkout and writes `.openbot-build/hermes-catalog-tools-e2e/report.json`.
 
+### MiniMax
+
+The MiniMax provider (id `minimax`) starts the user's own MiniMax Code CLI with `mcode acp`. OpenBot
+has no managed runtime for it: `mcode` is a Node application, and its official installer prepares
+the Node runtime that it needs. `resolveMinimaxCli` looks for `mcode` on the login-shell `PATH` and
+in the fixed user folders, and on Windows through `where.exe` as for the other native CLIs. It reads
+the version from `mcode --version`; `mcode 0.8.8` and newer are tested. `MINIMAX_STATE_PATHS` lets a
+confined process write `MINIMAX_HOME` (default `~/.minimax/mcode`) and protects its `config.yaml`,
+credentials and skills. A missing CLI is `not-installed`, and the row opens the `minimax-install`
+guide.
+
+Sign in is a key account. The user saves a MiniMax M Plan API key, and OpenBot checks it against
+MiniMax's own quota endpoint before it stores it. `accounts.keyEnvironment` passes the key to the
+`mcode acp` process as `MCODE_PROVIDER_API_KEY`, which the CLI takes out of the process environment
+at start, so the key never reaches a Bash child (`takeAcpAuthApiKeyFromEnvironment`). `MINIMAX_ENV`
+sets `MAVIS_REGION=en` for the global platform; a mainland-China account overrides it with the
+agent's own `MAVIS_REGION=cn` and `MINIMAX_API_BASE_URL=https://api.minimaxi.com`. A CLI sign-in,
+for a MiniMax account with OAuth, runs `mcode login --region global`; `sign out` runs
+`mcode logout`.
+
+MiniMax reports usage from `GET
+https://api.minimax.io/backend/account/token_plan/remains_percent` with the M Plan key as the
+bearer (`src/backend/minimax-usage.ts`). The 5-hour window is the primary ring and the weekly
+window the secondary one, with the reset times from the answer; a window with status `3` (no limit)
+shows no ring. A key that MiniMax refuses (`base_resp.status_code` other than `0`) fails the check.
+The usage page prices `MiniMax-M4`, `MiniMax-M3.1-Flash` and `MiniMax-M3` from MiniMax's own
+pricing page. `mcode acp` reports usage itself over ACP as well, so an in-session reading does not
+call the endpoint again.
+
 ### Custom agents
 
 The provider `acp` runs ACP programs that the user saves. The model id names the agent:

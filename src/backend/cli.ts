@@ -887,6 +887,7 @@ export const resolveMuseCli = (input?: CliResolveInput) => resolveNativeCli("mus
 export const resolveDevinCli = (input?: CliResolveInput) => resolveNativeCli("devin", input);
 export const resolveCopilotCli = (input?: CliResolveInput) => resolveNativeCli("copilot", input);
 export const resolveMistralCli = (input?: CliResolveInput) => resolveNativeCli("mistral", input);
+export const resolveMinimaxCli = (input?: CliResolveInput) => resolveNativeCli("minimax", input);
 
 function parsePiVersion(output: string): string {
   const match = output.trim().match(/(?:^|\s)v?(\d+\.\d+\.\d+)(?:[-+][\w.-]+)?(?:\s|$)/u);
@@ -928,7 +929,19 @@ function parseMistralVersion(output: string): string {
   return match[1] ?? match[0];
 }
 
+function parseMinimaxVersion(output: string): string {
+  const match = output.match(/\bmcode[ \t]+v?(\d+\.\d+\.\d+)\b/iu) ?? output.match(/\b\d+\.\d+\.\d+\b/u);
+  if (!match)
+    throw new CodexCliError(
+      sourceText("error.provider.nativeVersionUnreadable", { provider: "MiniMax Code" }),
+      "invalid",
+    );
+  return match[1] ?? match[0];
+}
+
 export const COPILOT_ENV: Readonly<Record<string, string>> = { COPILOT_AUTO_UPDATE: "false" };
+
+export const MINIMAX_ENV: Readonly<Record<string, string>> = { MAVIS_REGION: "en" };
 
 export const ANTIGRAVITY_UPDATE_ENV: Readonly<Record<string, string>> = { AGY_CLI_DISABLE_AUTO_UPDATE: "true" };
 
@@ -937,7 +950,7 @@ const VERSION_READ_ENV: Partial<Record<AgentProviderId, Readonly<Record<string, 
   antigravity: ANTIGRAVITY_UPDATE_ENV,
 };
 
-type NativeCliProvider = "pi" | "muse" | "devin" | "copilot" | "mistral" | "antigravity";
+type NativeCliProvider = "pi" | "muse" | "devin" | "copilot" | "mistral" | "minimax" | "antigravity";
 
 export const NATIVE_VERSION_PARSERS: Readonly<Record<NativeCliProvider, (output: string) => string>> = {
   pi: parsePiVersion,
@@ -945,6 +958,7 @@ export const NATIVE_VERSION_PARSERS: Readonly<Record<NativeCliProvider, (output:
   devin: parseDevinVersion,
   copilot: parseCopilotVersion,
   mistral: parseMistralVersion,
+  minimax: parseMinimaxVersion,
   antigravity: parseAntigravityVersion,
 };
 
@@ -1071,7 +1085,13 @@ export function chooseInstalledFirst<Cli extends AgentCliInfo, E>(
 }
 
 function cliCommandName(provider: AgentProviderId): string {
-  return provider === "cursor" ? "cursor-agent" : provider === "mistral" ? "vibe-acp" : provider;
+  return provider === "cursor"
+    ? "cursor-agent"
+    : provider === "mistral"
+      ? "vibe-acp"
+      : provider === "minimax"
+        ? "mcode"
+        : provider;
 }
 
 export function configuredCliPath(provider: AgentProviderId): string | null {
