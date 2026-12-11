@@ -4,7 +4,7 @@ import { Match, Switch } from "solid-js";
 import { UiChoiceBlock } from "./UiChoiceBlock";
 import { UiConfirmBlock } from "./UiConfirmBlock";
 import { UiFormBlock } from "./UiFormBlock";
-import type { UiBlockProps } from "./ui-block-support";
+import { ignoreEarlyPointerAnswers, type UiBlockProps, uiBlockState } from "./ui-block-support";
 
 export interface UiBlockingBlockProps extends Omit<UiBlockProps<UiBlockSpec>, "onRespond"> {
   onRespond: (response: UiBlockResponse, preview?: string) => void;
@@ -36,8 +36,9 @@ export function UiBlockingBlock(props: UiBlockingBlockProps) {
     get class() {
       return props.class;
     },
-    get elementRef() {
-      return props.elementRef;
+    elementRef(element: HTMLElement) {
+      ignoreEarlyPointerAnswers(element, () => uiBlockState(props).status === "pending");
+      props.elementRef?.(element);
     },
   };
   return (
