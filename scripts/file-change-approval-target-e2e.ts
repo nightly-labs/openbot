@@ -173,6 +173,18 @@ async function main(): Promise<void> {
     surfaceFileChangeApproval(registry, client, { changes: [{ path: join("src", "a.ts") }] }),
     null,
   );
+  expect(
+    "a path that leaves the folder with .. counts where it ends",
+    surfaceFileChangeApproval(registry, client, {
+      changes: [{ path: one }, { path: [PROJECT, "src", "..", "..", "..", "..", "etc", "x"].join(sep) }],
+    }),
+    null,
+  );
+  expect(
+    "a path that is too long to send shows no folder",
+    surfaceFileChangeApproval(registry, client, { changes: [{ path: join(PROJECT, "a".repeat(5_000)) }] }),
+    null,
+  );
   const codexRoot = join(PROJECT, "granted");
   expect(
     "a grantRoot from Codex is kept",

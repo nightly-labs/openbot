@@ -1,5 +1,6 @@
 import { homedir } from "node:os";
-import { dirname, isAbsolute, sep } from "node:path";
+import { dirname, isAbsolute, normalize, relative, sep } from "node:path";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { isString } from "@openbot/contracts/runtime-values";
 import { type AppServerNotification, getArray, getRecord, getString, isRecord } from "../protocol";
 
@@ -52,10 +53,11 @@ function startedChangePaths(item: unknown): string[] {
   );
 }
 
-function fileChangeTarget(paths: readonly string[]): string | null {
-  const unique = [...new Set(paths)];
+export function fileChangeTarget(paths: readonly string[]): string | null {
+  if (!paths.every((path) => isAbsolute(path))) return null;
+  const unique = [...new Set(paths.map((path) => normalize(path)))];
   const [first] = unique;
-  if (first === undefined || !unique.every((path) => isAbsolute(path))) return null;
+  if (first === undefined || first.length > INPUT_LIMITS.path) return null;
   if (unique.length === 1) return first;
   let folder = dirname(first);
   while (!unique.every((path) => path.startsWith(`${folder}${sep}`))) {
@@ -67,6 +69,10 @@ function fileChangeTarget(paths: readonly string[]): string | null {
 }
 
 function isWideFolder(folder: string): boolean {
-  const home = homedir();
-  return dirname(folder) === folder || home === folder || home.startsWith(`${folder}${sep}`);
+  const fromFolderToHome = relative(folder, homedir());
+  return (
+    dirname(folder) === folder ||
+    fromFolderToHome === "" ||
+    (!fromFolderToHome.startsWith("..") && !isAbsolute(fromFolderToHome))
+  );
 }
