@@ -207,6 +207,7 @@ function PreviewContent({ entry }: { entry: CodePreviewEntry }) {
         ) : entry.kind === "markdown" ? (
           <MarkdownPreview
             source={entry.source}
+            math={entry.math !== false}
             remoteContent={remoteContent}
             insets={{ top: headerBottom, bottom: insets.bottom }}
           />
@@ -402,20 +403,22 @@ function PageFailed({ file }: { file: NonNullable<CodePreviewEntry["file"]> }) {
 
 function MarkdownPreview({
   source,
+  math,
   remoteContent,
   insets,
 }: {
   source: string;
+  math: boolean;
   remoteContent: boolean;
   insets: { top: number; bottom: number };
 }) {
   const sides = useSafeAreaInsets();
   const text = useMemo(() => source.replace(/\r\n?/gu, "\n"), [source]);
-  const [series, setSeries] = useState(() => markdownPreviewSeries(text));
+  const [series, setSeries] = useState(() => markdownPreviewSeries(text, 0, {}, math));
   const readNext = () =>
     setSeries((current) => {
       if (current.next === null) return current;
-      const next = markdownPreviewSeries(text, current.next, current.definitions);
+      const next = markdownPreviewSeries(text, current.next, current.definitions, math);
       return { ...next, parts: [...current.parts, ...next.parts] };
     });
   return (
@@ -440,7 +443,14 @@ function MarkdownPreview({
           {item.kind === "code" ? (
             <ScrollingCodeBlock text={item.text} pieces={item.pieces} language={item.language} />
           ) : (
-            <ChatMarkdown body={item.source} color={undefined} finished selectable remoteContent={remoteContent} />
+            <ChatMarkdown
+              body={item.source}
+              color={undefined}
+              finished
+              selectable
+              math={math}
+              remoteContent={remoteContent}
+            />
           )}
         </View>
       )}

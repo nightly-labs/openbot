@@ -7,6 +7,7 @@ export interface CodePreviewEntry {
   title?: string;
   file?: { uri: string; name: string; mimeType: string };
   remoteContent?: boolean;
+  math?: boolean;
 }
 
 const ENTRY_LIMIT = 20;

@@ -76,12 +76,13 @@ export function markdownPreviewSeries(
   source: string,
   start = 0,
   known: Readonly<Record<string, string>> = {},
+  math = true,
 ): MarkdownPreviewSeries {
   let from = start;
   let definitions = known;
   for (;;) {
     const end = partEnd(source, from);
-    const tokens = parseChatMarkdownDocument(source.slice(from, end));
+    const tokens = parseChatMarkdownDocument(source.slice(from, end), math);
     const found = Object.entries(tokens.links).map(([label, link]) => [
       label,
       `[${label}]: <${link.href}>${link.title ? ` "${link.title.replaceAll('"', '\\"')}"` : ""}`,
