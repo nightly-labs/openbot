@@ -18,6 +18,8 @@ export const messages = {
   "error.billing.planCurrency": "תוכנית חדשה חייבת להשתמש במטבע של התוכניות האחרות שלך.",
   "error.billing.licenseUsersInUse": "ברישיון לא יכולים להיות פחות משתמשים מהאנשים שמשתמשים בו כעת.",
   "error.billing.licensePaymentFailed": "התשלום עבור המשתמשים שנוספו נכשל. יש לעדכן את אמצעי התשלום ולנסות שוב.",
+  "error.billing.licensePaymentConfirmation":
+    "הבנק צריך לאשר את התשלום עבור המשתמשים שנוספו. יש לעדכן את OpenBot ולנסות שוב.",
   "error.billing.licenseUnavailable": "רישיונות אינם זמינים כעת.",
   "error.billing.googleAppsHostRequired": "רק שרת OpenBot יכול לקנות קריאות לאפליקציות Google.",
   "error.billing.googleAppsRequestInvalid": "הבקשה לקריאות לאפליקציות Google אינה תקינה.",

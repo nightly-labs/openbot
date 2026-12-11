@@ -19,6 +19,8 @@ export const messages = {
   "error.billing.licenseUsersInUse": "라이선스 사용자 수는 현재 사용 중인 사람 수보다 적을 수 없어요.",
   "error.billing.licensePaymentFailed":
     "추가한 사용자의 결제에 실패했어요. 결제 수단을 업데이트한 후 다시 시도해 주세요.",
+  "error.billing.licensePaymentConfirmation":
+    "추가한 사용자의 결제를 은행에서 확인해야 해요. OpenBot을 업데이트한 후 다시 시도해 주세요.",
   "error.billing.licenseUnavailable": "지금은 라이선스를 사용할 수 없어요.",
   "error.billing.googleAppsHostRequired": "OpenBot 서버만 Google 앱 호출을 구매할 수 있습니다.",
   "error.billing.googleAppsRequestInvalid": "Google 앱 호출 요청이 잘못되었습니다.",

@@ -20,6 +20,8 @@ export const messages = {
     "В лицензии не может быть меньше пользователей, чем людей, которые сейчас ею пользуются.",
   "error.billing.licensePaymentFailed":
     "Оплата за добавленных пользователей не прошла. Обновите способ оплаты и попробуйте снова.",
+  "error.billing.licensePaymentConfirmation":
+    "Ваш банк должен подтвердить оплату за добавленных пользователей. Обновите OpenBot и попробуйте снова.",
   "error.billing.licenseUnavailable": "Лицензии сейчас недоступны.",
   "error.billing.googleAppsHostRequired": "Покупать вызовы приложений Google может только сервер OpenBot.",
   "error.billing.googleAppsRequestInvalid": "Запрос на вызовы приложений Google недействителен.",

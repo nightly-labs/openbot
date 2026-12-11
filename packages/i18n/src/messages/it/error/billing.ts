@@ -22,6 +22,8 @@ export const messages = {
   "error.billing.licenseUsersInUse": "La licenza non può avere meno utenti delle persone che la usano ora.",
   "error.billing.licensePaymentFailed":
     "Il pagamento per gli utenti aggiunti non è riuscito. Aggiorna il metodo di pagamento e riprova.",
+  "error.billing.licensePaymentConfirmation":
+    "La tua banca deve confermare il pagamento per gli utenti aggiunti. Aggiorna OpenBot e riprova.",
   "error.billing.licenseUnavailable": "Le licenze non sono disponibili ora.",
   "error.billing.googleAppsHostRequired": "Solo un server OpenBot può acquistare chiamate alle app Google.",
   "error.billing.googleAppsRequestInvalid": "La richiesta di chiamate alle app Google non è valida.",

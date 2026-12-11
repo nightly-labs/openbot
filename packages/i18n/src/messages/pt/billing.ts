@@ -174,6 +174,8 @@ export const messages = {
   },
   "billing.license.change.increase": "Você paga agora pelos usuários adicionados pelo resto deste mês.",
   "billing.license.change.increaseYear": "Você paga agora pelos usuários adicionados pelo resto deste ano.",
+  "billing.license.change.confirmPayment":
+    "Seu banco precisa confirmar o pagamento. Confirme na página que abriu. Depois, a licença recebe os novos usuários.",
   "billing.license.plan.teamDescription": "O Team atende de {min} a {max} usuários.",
   "billing.license.plan.yearDescription": "Pague por um ano e economize {percent}%.",
   "billing.license.plan.confirm": "Alterar plano",

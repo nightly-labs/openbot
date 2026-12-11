@@ -475,6 +475,10 @@ export function isStripeCheckoutUrl(value: unknown): value is string {
   return isHttpsPageOn(value, "checkout.stripe.com");
 }
 
+export function isStripeInvoiceUrl(value: unknown): value is string {
+  return isHttpsPageOn(value, "invoice.stripe.com");
+}
+
 export function parseBillingSessionUrl(value: unknown): string | null {
   return isDynamicRecord(value) && isStripeHostedUrl(value.url) ? value.url : null;
 }

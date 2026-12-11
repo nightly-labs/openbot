@@ -616,7 +616,7 @@ const handleBilling = Effect.fn("BrowserApi.handleBilling")(function* (
   if (path === "v1/me/license/users") {
     const input = parseLicenseUsersRequest(body);
     if (!input) return failure(400, "invalid_billing_request", "The billing request is invalid.");
-    return json(yield* billing.license.setUsers(user.id, input.users));
+    return json(yield* billing.license.setUsers(user.id, input.users, input.confirmPayment === true));
   }
   if (path === "v1/me/license/plan") {
     const input = parseLicensePlanRequest(body);

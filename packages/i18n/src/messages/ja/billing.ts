@@ -174,6 +174,8 @@ export const messages = {
   },
   "billing.license.change.increase": "追加したユーザーの今月の残り期間分を、今お支払いいただきます。",
   "billing.license.change.increaseYear": "追加したユーザーの今年の残り期間分を、今お支払いいただきます。",
+  "billing.license.change.confirmPayment":
+    "銀行による支払いの確認が必要です。開いたページで確認してください。確認後、新しいユーザーがライセンスに追加されます。",
   "billing.license.plan.teamDescription": "Team は {min}〜{max} ユーザー向けです。",
   "billing.license.plan.yearDescription": "1 年分をお支払いいただくと {percent}% お得です。",
   "billing.license.plan.confirm": "プランを変更",

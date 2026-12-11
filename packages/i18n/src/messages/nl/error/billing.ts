@@ -22,6 +22,8 @@ export const messages = {
     "De licentie kan niet minder gebruikers hebben dan het aantal mensen dat hem nu gebruikt.",
   "error.billing.licensePaymentFailed":
     "De betaling voor de toegevoegde gebruikers is mislukt. Werk de betaalmethode bij en probeer het opnieuw.",
+  "error.billing.licensePaymentConfirmation":
+    "Je bank moet de betaling voor de toegevoegde gebruikers bevestigen. Werk OpenBot bij en probeer het opnieuw.",
   "error.billing.licenseUnavailable": "Licenties zijn nu niet beschikbaar.",
   "error.billing.googleAppsHostRequired": "Alleen een OpenBot-server kan Google-app-aanroepen kopen.",
   "error.billing.googleAppsRequestInvalid": "Het verzoek voor Google-app-aanroepen is ongeldig.",

@@ -186,6 +186,8 @@ export const messages = {
   },
   "billing.license.change.increase": "За добавленных пользователей вы сейчас платите до конца этого месяца.",
   "billing.license.change.increaseYear": "За добавленных пользователей вы сейчас платите до конца этого года.",
+  "billing.license.change.confirmPayment":
+    "Ваш банк должен подтвердить оплату. Подтвердите её на открывшейся странице. Затем новые пользователи добавятся в лицензию.",
   "billing.license.plan.teamDescription": "Team рассчитан на {min}–{max} пользователей.",
   "billing.license.plan.yearDescription": "Оплатите год и сэкономьте {percent}%.",
   "billing.license.plan.confirm": "Сменить тариф",

@@ -23,7 +23,7 @@ export const Route = createFileRoute("/v1/me/license/users")({
             if (!billing) return apiError(503, "billing_unavailable", "Billing is not available.");
             const input = parseLicenseUsersRequest(yield* readJsonObject(request));
             if (!input) return apiError(400, "invalid_billing_request", "The billing request is invalid.");
-            return json(yield* billing.license.setUsers(user.id, input.users));
+            return json(yield* billing.license.setUsers(user.id, input.users, input.confirmPayment === true));
           }),
           billingErrorResponse,
         ),

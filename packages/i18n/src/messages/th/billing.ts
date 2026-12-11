@@ -161,6 +161,7 @@ export const messages = {
   "billing.license.change.customDescription": { other: "สำหรับผู้ใช้มากกว่า {count} คน เราจะตกลงราคาและเงื่อนไขกับคุณ" },
   "billing.license.change.increase": "คุณชำระค่าผู้ใช้ที่เพิ่มสำหรับช่วงที่เหลือของเดือนนี้ทันที",
   "billing.license.change.increaseYear": "คุณชำระค่าผู้ใช้ที่เพิ่มสำหรับช่วงที่เหลือของปีนี้ทันที",
+  "billing.license.change.confirmPayment": "ธนาคารต้องยืนยันการชำระเงิน ยืนยันในหน้าที่เปิดขึ้น จากนั้นไลเซนส์จะได้รับผู้ใช้ใหม่",
   "billing.license.plan.teamDescription": "Team สำหรับผู้ใช้ {min} ถึง {max} คน",
   "billing.license.plan.yearDescription": "ชำระรายปีและประหยัด {percent}%",
   "billing.license.plan.confirm": "เปลี่ยนแพ็กเกจ",
