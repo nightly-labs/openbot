@@ -513,7 +513,7 @@ import {
   configureAttachmentProtocol,
   configureServerLogoProtocols,
 } from "./session-configuration";
-import { readSetupState, writeSetupState } from "./setup-store";
+import { readSetupState, startupDatabaseState, writeSetupState } from "./setup-store";
 import { OWNER_PIN_KEY, SidebarPinStore } from "./sidebar-pin-store";
 import { SignInRelayClient } from "./sign-in-relay-client";
 import { agentPrintedLink, SignInRelayHost } from "./sign-in-relay-host";
@@ -1456,6 +1456,7 @@ export async function createApplicationServices({
   );
   const hostAgentLimit = hostAgentLimitSetting(hostAgentLimitPreference, () => store.agentCount());
   performance.mark("openbot:services.pre-store");
+  const databaseAtStartup = await Effect.runPromise(startupDatabaseState(store.database.path));
   await runCauseEffect(store.initialize());
   performance.mark("openbot:services.store");
   const closeDatabase = () => store.database.close();
@@ -1852,6 +1853,12 @@ export async function createApplicationServices({
     runCauseEffect(mcpAccessStore.load()),
     runCauseEffect(loadPreferences),
   ]);
+  logger.info("Loaded the local profile.", {
+    databaseAtStartup,
+    setupCompleted: setupState.completed,
+    hasAgents: store.agentCount() > 0,
+    server: Boolean(hostedServer || serverModeEnvironment || localServerChild),
+  });
   const analyticsPreference = await Effect.runPromise(
     readAnalyticsPreference(analyticsPreferenceFile, setupState.completed),
   );
