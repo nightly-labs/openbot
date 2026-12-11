@@ -483,16 +483,18 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     updateLocalSignIn(current.tabId, { pending: true, error: undefined });
     try {
       const result = await conversationPort().browser.finishLocalSignIn({ send: true });
+      const site = result?.site ?? current.site;
       if (!result?.signedIn) {
         updateLocalSignIn(current.tabId, {
+          site,
           pending: false,
           windowOpen: result !== null && current.windowOpen,
-          error: t("browser.signIn.notFound", { site: current.site }),
+          error: t("browser.signIn.notFound", { site }),
         });
         return;
       }
       setLocalSignIn(null);
-      toast.success(t("browser.signIn.sent", { site: current.site, server }));
+      toast.success(t("browser.signIn.sent", { site, server }));
       if (deps.props.browserTakeover?.tabId === current.tabId) void respondToBrowserTakeover("complete");
     } catch (error) {
       updateLocalSignIn(current.tabId, { pending: false, error: errorMessage(error, t("browser.signIn.failed")) });

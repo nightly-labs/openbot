@@ -28,6 +28,7 @@ import {
   preferredBrowserLanguageCodes,
   withoutFragment,
 } from "../backend/browser-policy";
+import { browserSignInOtherSite } from "./browser-sign-in-page";
 
 const COOKIE_LIMIT = 150;
 const COOKIE_TEXT_LIMIT = 4096;
@@ -51,15 +52,27 @@ export interface LocalSignInTarget {
   tabId: string;
 }
 
+export interface SignInServerTab<E> {
+  storage: boolean;
+  load: (url: string) => Effect.Effect<void, E>;
+  url: Effect.Effect<string | null, E>;
+  importSignIn: (cookies: BrowserSignInCookie[], storage: BrowserSignInStorage | null) => Effect.Effect<number, E>;
+}
+
+interface ReadStorage {
+  value: BrowserSignInStorage;
+  read: number;
+}
+
 interface PendingSignIn extends LocalSignInTarget {
   host: string;
   session: Session;
   window: BrowserWindow | null;
   ended: Deferred.Deferred<void, LocalSignInFailed>;
   storageTimer: ReturnType<typeof setTimeout> | null;
-  storage: BrowserSignInStorage | null;
+  storage: Map<string, ReadStorage>;
   storageReads: number;
-  storageRead: number;
+  lastPage: string | null;
   mainFrameRequestUrl: string | null;
   siteAsksForSignIn: boolean;
 }
@@ -117,6 +130,24 @@ export class LocalSignInWindows {
     return contents && !contents.isDestroyed() ? contents.getURL() : null;
   }
 
+  otherSite(): URL | null {
+    const pending = this.#pending;
+    const page = this.page() ?? pending?.lastPage;
+    return pending && page ? browserSignInOtherSite(page, pending.host) : null;
+  }
+
+  sendToOtherSite<E>(site: URL, tab: SignInServerTab<E>): Effect.Effect<number, E | LocalSignInFailed> {
+    return Effect.gen({ self: this }, function* () {
+      const cookies = yield* this.collect(site.hostname);
+      const storage = tab.storage ? yield* this.collectStorage(site.hostname) : null;
+      if (cookies.length === 0 && !storage?.entries.length) return 0;
+      yield* tab.load(`${site.origin}/`);
+      const loaded = yield* tab.url;
+      if (loaded === null || !URL.canParse(loaded) || new URL(loaded).hostname !== site.hostname) return 0;
+      return yield* tab.importSignIn(cookies, storage);
+    });
+  }
+
   readonly open = Effect.fn("LocalSignInWindows.open")(function* (
     this: LocalSignInWindows,
     target: LocalSignInTarget,
@@ -144,6 +175,7 @@ export class LocalSignInWindows {
 
   readonly collect = Effect.fn("LocalSignInWindows.collect")(function* (
     this: LocalSignInWindows,
+    host?: string,
   ): Effect.fn.Return<BrowserSignInCookie[], LocalSignInFailed> {
     const pending = this.#pending;
     if (!pending) return [];
@@ -154,15 +186,19 @@ export class LocalSignInWindows {
       catch: () => new LocalSignInFailed({ cause: new Error(sourceText("error.backend.browserSignInReadFailed")) }),
     });
     return cookies
-      .filter((cookie) => browserSignInCookieFitsHost(cookie.domain ?? "", pending.host))
+      .filter((cookie) => browserSignInCookieFitsHost(cookie.domain ?? "", host ?? pending.host))
       .flatMap((cookie) => signInCookie(cookie) ?? [])
       .slice(0, COOKIE_LIMIT);
   });
 
-  readonly collectStorage = Effect.fn("LocalSignInWindows.collectStorage")(function* (this: LocalSignInWindows) {
+  readonly collectStorage = Effect.fn("LocalSignInWindows.collectStorage")(function* (
+    this: LocalSignInWindows,
+    host?: string,
+  ) {
     const pending = this.#pending;
     if (!pending) return null;
-    return yield* Effect.promise(() => this.#readStorage(pending));
+    yield* Effect.promise(() => this.#readStorage(pending));
+    return pending.storage.get(host ?? pending.host)?.value ?? null;
   });
 
   readonly discard = Effect.fn("LocalSignInWindows.discard")(function* (this: LocalSignInWindows) {
@@ -194,9 +230,9 @@ export class LocalSignInWindows {
       window: null,
       ended: Deferred.makeUnsafe<void, LocalSignInFailed>(),
       storageTimer: null,
-      storage: null,
+      storage: new Map(),
       storageReads: 0,
-      storageRead: 0,
+      lastPage: null,
       mainFrameRequestUrl: null,
       siteAsksForSignIn: false,
     };
@@ -215,10 +251,11 @@ export class LocalSignInWindows {
     }, STORAGE_READ_DELAY_MS);
   }
 
-  async #readStorage(pending: PendingSignIn): Promise<BrowserSignInStorage | null> {
+  async #readStorage(pending: PendingSignIn): Promise<void> {
     const contents = pending.window?.webContents;
-    if (!contents || contents.isDestroyed() || !URL.canParse(contents.getURL())) return pending.storage;
-    if (new URL(contents.getURL()).hostname !== pending.host) return pending.storage;
+    if (!contents || contents.isDestroyed() || !URL.canParse(contents.getURL())) return;
+    const page = contents.getURL();
+    if (new URL(page).hostname !== pending.host && !browserSignInOtherSite(page, pending.host)) return;
     pending.storageReads += 1;
     const read = pending.storageReads;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -230,11 +267,9 @@ export class LocalSignInWindows {
     ]);
     clearTimeout(timer);
     const storage = signInStorage(result);
-    if (storage && this.#pending === pending && read > pending.storageRead) {
-      pending.storage = storage;
-      pending.storageRead = read;
-    }
-    return pending.storage;
+    if (!storage || this.#pending !== pending) return;
+    const host = new URL(storage.origin).hostname;
+    if (read > (pending.storage.get(host)?.read ?? 0)) pending.storage.set(host, { value: storage, read });
   }
 
   #openWindow(pending: PendingSignIn, url: string): void {
@@ -275,9 +310,14 @@ export class LocalSignInWindows {
       )
         pending.siteAsksForSignIn = true;
     });
-    contents.on("did-navigate", () => this.#scheduleStorageRead(pending));
-    contents.on("did-navigate-in-page", (_event, _url, isMainFrame) => {
-      if (isMainFrame) this.#scheduleStorageRead(pending);
+    contents.on("did-navigate", (_event, url) => {
+      pending.lastPage = url;
+      this.#scheduleStorageRead(pending);
+    });
+    contents.on("did-navigate-in-page", (_event, url, isMainFrame) => {
+      if (!isMainFrame) return;
+      pending.lastPage = url;
+      this.#scheduleStorageRead(pending);
     });
     contents.on("did-stop-loading", () => this.#scheduleStorageRead(pending));
     contents.on("did-fail-load", (_event, code, _description, _url, isMainFrame) => {

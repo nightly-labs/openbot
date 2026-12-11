@@ -4,10 +4,12 @@ import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import type { BrowserSignInCookie } from "@openbot/contracts/team-protocol/browser-sign-in-v1";
 import { redactText } from "@openbot/logging";
+import { Effect } from "effect";
 import { app, BrowserWindow, session, type WebContents, webContents } from "electron";
+import type { BrowserOperationError } from "../src/backend/browser-effects";
 import { BrowserHost } from "../src/backend/browser-host";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import { LocalSignInWindows } from "../src/main/local-sign-in-window";
+import { LocalSignInWindows, type SignInServerTab } from "../src/main/local-sign-in-window";
 
 function assertSandboxed(contents: WebContents, name: string): void {
   if (process.platform === "linux") return;
@@ -27,10 +29,43 @@ const runId = argument("run-id");
 const cases: string[] = [];
 const SESSION_VALUE = "fixture-session";
 const TOKEN_VALUE = "fixture-token";
+const APP_SESSION_VALUE = "fixture-app";
+const APP_TOKEN_VALUE = "fixture-app-token";
+let appOrigin = "";
+let identityOrigin = "";
+let appRootRedirects = false;
 
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://fixture");
   response.setHeader("Content-Type", "text/html; charset=utf-8");
+  const onApp = (request.headers.host ?? "").startsWith("localhost:");
+  const appSignedIn = (request.headers.cookie ?? "").split("; ").includes(`app=${APP_SESSION_VALUE}`);
+  if (!onApp && url.pathname === "/sso") {
+    response.writeHead(302, {
+      "Set-Cookie": "idp=fixture-idp; Path=/; HttpOnly",
+      Location: `${appOrigin}/callback?code=fixture-code&state=fixture-state`,
+    });
+    response.end();
+    return;
+  }
+  if (onApp && url.pathname === "/callback") {
+    response.setHeader("Set-Cookie", `app=${APP_SESSION_VALUE}; Path=/; HttpOnly`);
+    response.end(
+      `<!doctype html><meta charset="utf-8"><title>callback</title><script>localStorage.setItem("appToken", "${APP_TOKEN_VALUE}"); location.replace("/dashboard");</script>`,
+    );
+    return;
+  }
+  if (onApp && url.pathname === "/" && appRootRedirects && !appSignedIn) {
+    response.writeHead(302, { Location: `${identityOrigin}/sso-blocked` });
+    response.end();
+    return;
+  }
+  if (onApp && (url.pathname === "/" || url.pathname === "/dashboard")) {
+    response.end(
+      `<!doctype html><meta charset="utf-8"><title>${appSignedIn ? "app-signed-in" : "app-signed-out"}</title>`,
+    );
+    return;
+  }
   if (url.pathname === "/sign-in") {
     response.setHeader("Set-Cookie", [
       `session=${SESSION_VALUE}; Path=/; HttpOnly`,
@@ -100,6 +135,8 @@ async function main(): Promise<void> {
     assert(address && typeof address === "object", "Fixture server address missing.");
     const origin = `http://127.0.0.1:${address.port}`;
     const otherOrigin = `http://localhost:${address.port}`;
+    appOrigin = otherOrigin;
+    identityOrigin = origin;
     await app.whenReady();
     phase("electron-ready");
     window = new BrowserWindow({
@@ -297,6 +334,59 @@ async function main(): Promise<void> {
     await runCauseEffect(signIns.discard());
     recordCases("close-ends-wait", "close-keeps-session-for-done");
 
+    const beforeCross = new Set(webContents.getAllWebContents());
+    const crossTab = await runCauseEffect(host.open(`${origin}/sso-blocked`, "cross-thread", "fixture-agent"));
+    const crossContents = webContents.getAllWebContents().find((item) => !beforeCross.has(item));
+    assert(crossContents, "Missing the cross-site tab contents.");
+    const serverTab: SignInServerTab<BrowserOperationError> = {
+      storage: true,
+      load: (url) => host.loadUrl(crossTab.id, url),
+      url: Effect.sync(() => crossContents.getURL()),
+      importSignIn: (cookies, storage) =>
+        host.importSignIn(crossTab.id, cookies, storage).pipe(Effect.map((set) => set.cookies + set.storage)),
+    };
+    const crossCreated = nextWindow();
+    const crossOpened = runCauseEffect(signIns.open({ ...target, tabId: crossTab.id }, `${origin}/sso`));
+    const crossWindow = await crossCreated;
+    await titled(crossWindow.webContents, "app-signed-in");
+    assert.equal(new URL(crossWindow.webContents.getURL()).pathname, "/dashboard");
+    assert.equal(signIns.target()?.host, "127.0.0.1");
+    assert.deepEqual(names(await runCauseEffect(signIns.collect())), ["idp"]);
+    assert.equal(await runCauseEffect(signIns.collectStorage()), null);
+    assert.equal(signIns.otherSite()?.origin, otherOrigin);
+    assert.deepEqual(names(await runCauseEffect(signIns.collect("localhost"))), ["app"]);
+    assert.deepEqual((await runCauseEffect(signIns.collectStorage("localhost")))?.entries, [
+      { name: "appToken", value: APP_TOKEN_VALUE },
+    ]);
+    recordCases("other-site-found", "other-site-collect-own-host", "other-site-storage-read");
+
+    const crossClosed = closed(crossWindow);
+    crossWindow.close();
+    await crossClosed;
+    await crossOpened;
+    const site = signIns.otherSite();
+    assert(site, "A closed window lost the final page.");
+    assert.equal(site.origin, otherOrigin);
+    recordCases("other-site-kept-after-close");
+
+    appRootRedirects = true;
+    assert.equal(await runCauseEffect(signIns.sendToOtherSite(site, serverTab)), 0);
+    assert.equal(new URL(crossContents.getURL()).hostname, "127.0.0.1");
+    assert.deepEqual(await crossContents.session.cookies.get({ url: otherOrigin }).then(names), []);
+    recordCases("other-site-redirect-sends-nothing");
+
+    appRootRedirects = false;
+    const crossSignedIn = titled(crossContents, "app-signed-in");
+    assert.equal(await runCauseEffect(signIns.sendToOtherSite(site, serverTab)), 2);
+    await crossSignedIn;
+    assert.equal(crossContents.getURL(), `${otherOrigin}/`);
+    assert.deepEqual(await crossContents.session.cookies.get({ url: otherOrigin }).then(names), ["app"]);
+    assert.deepEqual(await crossContents.session.cookies.get({ name: "idp" }).then(names), []);
+    assert.equal(await crossContents.executeJavaScript('localStorage.getItem("appToken")'), APP_TOKEN_VALUE);
+    recordCases("other-site-loads-root-then-imports", "other-site-sets-own-cookies-and-storage");
+    await runCauseEffect(signIns.discard());
+    await runCauseEffect(host.close(crossTab.id));
+
     const report = {
       status: "passed",
       runId,
@@ -306,7 +396,7 @@ async function main(): Promise<void> {
       electron: process.versions.electron,
       cases,
       scope:
-        "Owned hidden native process, temporary profile, and loopback pages on two host names. The sign-in window on this computer and BrowserHost.importSignIn. No Team API transport, no remote host, no real site.",
+        "Owned hidden native process, temporary profile, and loopback pages on two host names. The sign-in window on this computer, a sign-in that ends on another site, and BrowserHost.importSignIn. No Team API transport, no remote host, no real site.",
     };
     await mkdir(dirname(reportPath), { recursive: true });
     await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);

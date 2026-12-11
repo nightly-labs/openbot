@@ -31,11 +31,13 @@ import {
 import {
   BROWSER_SIGN_IN_STORAGE_CAPABILITY,
   BROWSER_SIGN_IN_STORAGE_ROUTES,
+  type BrowserSignInStorage,
   decodeBrowserSignInStorageResult,
 } from "@openbot/contracts/team-protocol/browser-sign-in-storage-v1";
 import {
   BROWSER_SIGN_IN_CAPABILITY,
   BROWSER_SIGN_IN_ROUTES,
+  type BrowserSignInCookie,
   decodeBrowserSignInResult,
 } from "@openbot/contracts/team-protocol/browser-sign-in-v1";
 import {
@@ -56,6 +58,7 @@ import {
 import { TEAM_BROWSER_NAVIGATION_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
+import { Effect } from "effect";
 import type { IpcMainInvokeEvent, WebContents } from "electron";
 import type { BrowserHost } from "../../backend/browser-host";
 import { runCauseEffect } from "../../backend/effect-boundary";
@@ -63,7 +66,7 @@ import type { BrowserPictureInPicture } from "../browser-picture-in-picture";
 import { isBrowserSignedInPage } from "../browser-sign-in-page";
 import type { BrowserViewClient } from "../browser-view-client";
 import type { DetachedBrowserWindow } from "../detached-browser-window";
-import type { LocalSignInWindows } from "../local-sign-in-window";
+import type { LocalSignInTarget, LocalSignInWindows, SignInServerTab } from "../local-sign-in-window";
 import {
   decodeBrowserControlState,
   decodeBrowserDisplayState,
@@ -73,6 +76,7 @@ import {
 } from "../remote-device-decoding";
 import { acceptEmpty, decodeVoid } from "../remote-host-decoding";
 import type { RemoteServerManager } from "../remote-server-manager";
+import type { RemoteWorkflowError } from "../remote-service-effects";
 import {
   parseBrowserBounds,
   parseBrowserNavigate,
@@ -262,6 +266,37 @@ export function browserIpcHandlers({
       }),
     );
   };
+  const importSignInOnServer = (
+    target: LocalSignInTarget,
+    withStorage: boolean,
+    cookies: BrowserSignInCookie[],
+    storage: BrowserSignInStorage | null,
+  ) =>
+    withStorage
+      ? remoteServers
+          .request(target.serverId, BROWSER_SIGN_IN_STORAGE_ROUTES.import, decodeBrowserSignInStorageResult, {
+            method: "POST",
+            body: { tabId: target.tabId, cookies, storage },
+          })
+          .pipe(Effect.map((result) => result.cookies + result.storage))
+      : remoteServers
+          .request(target.serverId, BROWSER_SIGN_IN_ROUTES.import, decodeBrowserSignInResult, {
+            method: "POST",
+            body: { tabId: target.tabId, cookies },
+          })
+          .pipe(Effect.map((result) => result.cookies));
+  const signInServerTab = (target: LocalSignInTarget, withStorage: boolean): SignInServerTab<RemoteWorkflowError> => ({
+    storage: withStorage,
+    load: (url) =>
+      remoteServers.request(target.serverId, TEAM_API_ROUTES.browser.load, decodeVoid, {
+        method: "POST",
+        body: { tabId: target.tabId, url },
+      }),
+    url: remoteServers
+      .request(target.serverId, TEAM_API_ROUTES.browser.tabs, decodeBrowserTabs)
+      .pipe(Effect.map((tabs) => tabs.find((tab) => tab.id === target.tabId)?.url ?? null)),
+    importSignIn: (cookies, storage) => importSignInOnServer(target, withStorage, cookies, storage),
+  });
   const teachRequest = async <Result>(
     serverId: string,
     route: string,
@@ -448,22 +483,19 @@ export function browserIpcHandlers({
         const cookies = await runCauseEffect(localSignIn.collect());
         const withStorage = remoteServers.supportsCapability(target.serverId, BROWSER_SIGN_IN_STORAGE_CAPABILITY);
         const storage = withStorage ? await runCauseEffect(localSignIn.collectStorage()) : null;
-        if (cookies.length === 0 && !storage?.entries.length) return { cookies: 0, signedIn: false };
-        const set = withStorage
-          ? await runCauseEffect(
-              remoteServers.request(
-                target.serverId,
-                BROWSER_SIGN_IN_STORAGE_ROUTES.import,
-                decodeBrowserSignInStorageResult,
-                { method: "POST", body: { tabId: target.tabId, cookies, storage } },
-              ),
-            ).then((result) => result.cookies + result.storage)
-          : await runCauseEffect(
-              remoteServers.request(target.serverId, BROWSER_SIGN_IN_ROUTES.import, decodeBrowserSignInResult, {
-                method: "POST",
-                body: { tabId: target.tabId, cookies },
-              }),
-            ).then((result) => result.cookies);
+        const set =
+          cookies.length === 0 && !storage?.entries.length
+            ? 0
+            : await runCauseEffect(importSignInOnServer(target, withStorage, cookies, storage));
+        const otherSite = localSignIn.otherSite();
+        if (otherSite) {
+          const sent = remoteServers.supportsCapability(target.serverId, TEAM_BROWSER_NAVIGATION_CAPABILITY)
+            ? await runCauseEffect(localSignIn.sendToOtherSite(otherSite, signInServerTab(target, withStorage)))
+            : 0;
+          if (sent === 0) return { cookies: 0, signedIn: false, site: otherSite.hostname };
+          await runCauseEffect(localSignIn.discard());
+          return { cookies: set + sent, signedIn: true, site: otherSite.hostname };
+        }
         if (set === 0) return { cookies: 0, signedIn: false };
         await openSignedInPageOnServer(target).catch((error: unknown) =>
           logger.warn("Unable to open the signed-in page in the server tab", toLogValue(error)),
