@@ -112,6 +112,7 @@ import { CLAUDE_USER_SETUP_CAPABILITY } from "./claude-user-setup-v1";
 import { CLIENT_BROWSER_CAPABILITY } from "./client-browser-v1";
 import { CODEX_API_KEY_CAPABILITY } from "./codex-api-key-v1";
 import { COMPUTER_ACTIVITY_CAPABILITY } from "./computer-activity-v1";
+import { CONDITIONAL_READ_CAPABILITY, SYNC_ONLY_RELOAD_CAPABILITY } from "./conditional-read-v1";
 import { CONNECTORS_CAPABILITY } from "./connectors-v1";
 import { CONTEXT_COMPACT_CAPABILITY } from "./context-compact-v1";
 import { CONTEXT_COMPACTION_SIZES_CAPABILITY } from "./context-compaction-sizes-v1";
@@ -1051,6 +1052,8 @@ const TEAM_CAPABILITY_REGISTRY = [
   [DASHBOARD_NUMBER_FORMS_CAPABILITY, V10],
   [CAPABILITY_SESSION_CAPABILITY, V10],
   [FRAME_DEFLATE_CAPABILITY, V10],
+  [CONDITIONAL_READ_CAPABILITY, V10],
+  [SYNC_ONLY_RELOAD_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);
@@ -1061,6 +1064,10 @@ const TEAM_CAPABILITY_PLACEMENTS: ReadonlyMap<string, TeamCapabilityPlacement> =
 >(TEAM_CAPABILITY_REGISTRY);
 
 export type TeamCurrentCapability = (typeof TEAM_CURRENT_CAPABILITIES)[number];
+
+const TEAM_DESKTOP_CURRENT_CAPABILITIES: readonly TeamCurrentCapability[] = TEAM_CURRENT_CAPABILITIES.filter(
+  (capability) => capability !== SYNC_ONLY_RELOAD_CAPABILITY,
+);
 
 const TEAM_CURRENT_CAPABILITY_SET = new Set<string>(TEAM_CURRENT_CAPABILITIES);
 
@@ -1128,7 +1135,7 @@ export function teamWebRtcClientProtocol(
 
 export function teamCapabilitiesForProtocol(protocol: number | null | undefined): readonly TeamCurrentCapability[] {
   if (protocol === null || protocol === undefined || protocol < 7) return TEAM_BOOTSTRAP_CAPABILITIES;
-  if (protocol >= 10) return TEAM_CURRENT_CAPABILITIES;
+  if (protocol >= 10) return TEAM_DESKTOP_CURRENT_CAPABILITIES;
   if (protocol === 9) return TEAM_PROTOCOL_V10_BASELINE_CAPABILITIES;
   return protocol === 8 ? TEAM_PROTOCOL_V8_CURRENT_CAPABILITIES : TEAM_PROTOCOL_V7_CURRENT_CAPABILITIES;
 }

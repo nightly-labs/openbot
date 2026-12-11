@@ -288,7 +288,12 @@ import { runTeamEffect } from "@openbot/team-client";
 import type { AccountLiveHostList } from "@openbot/team-client/account-live";
 import { bytesToBase64 } from "@openbot/team-client/base64";
 import { createRemoteBrowserView, type RemoteBrowserView } from "@openbot/team-client/browser-view";
-import { type ClientSync, type ClientSyncOrder, createClientSync } from "@openbot/team-client/client-sync";
+import {
+  type AgentsSync,
+  type ClientSync,
+  type ClientSyncOrder,
+  createClientSync,
+} from "@openbot/team-client/client-sync";
 import { verifyEd25519Base64Url } from "@openbot/team-client/ed25519";
 import {
   RemoteDirectoryError,
@@ -354,7 +359,9 @@ import { agentPictureDataUrl, agentPicturePath, readAgentPicture } from "./web-a
 import { readWebHostCompatibility } from "./web-host-compatibility";
 import {
   createWebHostConnections,
+  type WebHostCompatibility,
   type WebHostConnections,
+  type WebHostDemotion,
   type WebHostNotice,
   type WebHostNotificationRules,
   type WebHostNotificationSettings,
@@ -411,6 +418,7 @@ interface WebOwnerTransfers {
 export interface WebWorkspaceRuntime {
   admin?: WebAdminRuntime;
   hosts?: WebHostConnections;
+  syncLive?(): boolean;
   browser: BrowserViewRuntime;
   browserTabs(): Promise<BrowserTab[]>;
   browserPreview?: (tabId: string) => Promise<BrowserPreview>;
@@ -704,6 +712,7 @@ export function createWebWorkspaceRuntime(
   const downloadProgress = new Map<string, RemoteDownloadWatch["onProgress"]>();
   let waitingHostId: string | null = null;
   let sync: { hostId: string; state: ClientSync; paused: boolean } | null = null;
+  const parkedAgents = new Map<string, AgentsSync>();
   let syncFocus: string | null = null;
   let syncChannelFocus: string | null = null;
   const channelListListeners = new Set<() => void>();
@@ -712,10 +721,25 @@ export function createWebWorkspaceRuntime(
     sync?.state.dispose();
     sync = null;
   }
-  function startSync(host: RemoteTeamHost, owner: typeof peer, hostCapabilities: readonly string[]): void {
+  function unpark(hostId: string): AgentsSync | null {
+    const parked = parkedAgents.get(hostId) ?? null;
+    parkedAgents.delete(hostId);
+    return parked;
+  }
+  function dropParkedAgents(): void {
+    for (const parked of parkedAgents.values()) parked.client.dispose();
+    parkedAgents.clear();
+  }
+  function startSync(
+    host: RemoteTeamHost,
+    owner: typeof peer,
+    hostCapabilities: readonly string[],
+    inherited: { agents: AgentsSync; live: boolean } | null,
+  ): void {
     stopSync();
     const hostId = host.hostId;
     const state = createClientSync({
+      ...(inherited ? { inherited } : {}),
       capabilities: hostCapabilities,
       role: host.role,
       focusedAgentId: syncFocus,
@@ -729,6 +753,7 @@ export function createWebWorkspaceRuntime(
         for (const listener of conversationReadsListeners) listener();
       },
     });
+    if (!state) inherited?.agents.client.dispose();
     sync = state ? { hostId, state, paused: false } : null;
   }
   function syncedRead<T>(read: (state: ClientSync) => T | null): T | null {
@@ -739,6 +764,9 @@ export function createWebWorkspaceRuntime(
     onConnectionUpdate: async (update) => {
       if (update.hostOffline) waitingHostId = update.hostId;
       else if (update.state !== "connecting") waitingHostId = null;
+      const parked = parkedAgents.get(update.hostId);
+      if (parked && update.state !== "online") parked.client.pause();
+      else if (parked && update.resync) parked.client.resubscribe();
       if (sync?.hostId === update.hostId) {
         if (update.state !== "online") {
           sync.paused = true;
@@ -764,6 +792,7 @@ export function createWebWorkspaceRuntime(
     },
     onSyncEvent: async (id, event) => {
       if (sync?.hostId === id) sync.state.receive(event);
+      else parkedAgents.get(id)?.client.receive(event);
     },
     onAccountProfileChanged: events.accountChanged,
     onAccountServersChanged: async () => events.serversChanged?.(),
@@ -781,6 +810,8 @@ export function createWebWorkspaceRuntime(
         hostProtocols,
         clientProtocol: TEAM_WEB_CLIENT_PROTOCOL,
         clientKind: "web",
+        conditionalReads: true,
+        syncOnlyReload: true,
       }),
       actions,
     };
@@ -810,7 +841,14 @@ export function createWebWorkspaceRuntime(
         channel: hostChannel,
         actions: sessionActions,
         createPeer: dependencies.createPeer,
-        peerOptions: { hostProtocols, clientProtocol: TEAM_WEB_CLIENT_PROTOCOL, clientKind: "web", wireSavings: true },
+        peerOptions: {
+          hostProtocols,
+          clientProtocol: TEAM_WEB_CLIENT_PROTOCOL,
+          clientKind: "web",
+          wireSavings: true,
+          conditionalReads: true,
+          syncOnlyReload: true,
+        },
         acquireHostLock: dependencies.acquireHostLock,
         pinHostKey: (host) => pinWebHostKey(accountId, host),
         onState: (hostId, state) => events.hostState?.(hostId, state),
@@ -845,6 +883,7 @@ export function createWebWorkspaceRuntime(
   let uploadGeneration = 0;
   let capabilities: string[] = [];
   let connectedHost: RemoteTeamHost | null = null;
+  let connectedCompatibility: WebHostCompatibility | null = null;
   const duplicateIds = retryOperationIds(() => crypto.randomUUID());
   const createOperationId = retryOperationIds(() => crypto.randomUUID());
   const completedDraftIdsByHost = new Map<string, Set<string>>();
@@ -1227,8 +1266,31 @@ export function createWebWorkspaceRuntime(
       releaseHostLock = null;
       lockedHostId = null;
       connectedHost = null;
+      connectedCompatibility = null;
       stopSync();
+      dropParkedAgents();
     }
+  }
+  function parkSelectedAgents(): void {
+    if (!sync || sync.hostId !== lockedHostId || sync.paused) return;
+    const kept = sync.state.keepAgents();
+    if (kept) parkedAgents.set(sync.hostId, kept);
+  }
+  function demotion(): WebHostDemotion | null {
+    const host = connectedHost;
+    const agentsSync = lockedHostId ? unpark(lockedHostId) : null;
+    if (!hosts || !host || host.hostId !== lockedHostId || !releaseHostLock || !connectedCompatibility) {
+      agentsSync?.client.dispose();
+      return null;
+    }
+    return {
+      host,
+      peer,
+      actions: peerActions,
+      releaseLock: releaseHostLock,
+      compatibility: connectedCompatibility,
+      agentsSync,
+    };
   }
   async function giveUpHost(hostId: string): Promise<void> {
     const attempt = connecting;
@@ -1240,25 +1302,36 @@ export function createWebWorkspaceRuntime(
   }
   async function connectHost(host: RemoteTeamHost, { takeOver = false, early }: WebConnectOptions): Promise<string[]> {
     try {
+      const switchingHost = lockedHostId !== host.hostId;
+      if (switchingHost) parkSelectedAgents();
       stopSync();
       await peer.cancelUpload().catch(() => undefined);
-      const switchingHost = lockedHostId !== host.hostId;
       const retryDraftCleanup = switchingHost && draftCleanupRetryHosts.has(host.hostId);
       if (switchingHost) await discardCompletedDrafts();
       await releaseLiveView();
       browserView.disconnect();
+      let handedCompatibility: WebHostCompatibility | null = null;
       if (switchingHost) {
+        const demoted = demotion();
         const previous = { peer, actions: peerActions, releaseLock: releaseHostLock };
         releaseHostLock = null;
         lockedHostId = null;
+        connectedHost = null;
+        connectedCompatibility = null;
         const handover = hosts?.handOver(host.hostId) ?? null;
         if (handover) {
           handover.actions.current = openedActions;
           handover.peer.setWaitForHost(true);
           ({ peer, actions: peerActions } = handover);
+          handedCompatibility = handover.compatibility;
+          if (handover.agentsSync) parkedAgents.set(host.hostId, handover.agentsSync);
         } else ({ peer, actions: peerActions } = createOpenedPeer());
-        retire(previous.peer, previous.actions, previous.releaseLock);
-        await hosts?.select(host.hostId);
+        const selecting = hosts?.select(host.hostId);
+        if (!demoted || !hosts?.demote(demoted)) {
+          demoted?.agentsSync?.client.dispose();
+          retire(previous.peer, previous.actions, previous.releaseLock);
+        }
+        await selecting;
         const release =
           handover?.releaseLock ??
           (await acquireOpenedWebHostLock(
@@ -1291,11 +1364,12 @@ export function createWebWorkspaceRuntime(
           currentText().t("webClient.error.connectionUnavailable"),
           result.ok ? null : (result.reference ?? null),
         );
-      const knownProtocol = savedHostProtocol(accountId, host.hostId);
+      const kept = result.kept === true;
+      const reused = kept ? handedCompatibility : null;
+      const knownProtocol = reused ? undefined : savedHostProtocol(accountId, host.hostId);
       if (knownProtocol !== undefined) early?.start();
-      const { support, negotiated } = await readWebHostCompatibility(() =>
-        request("GET", TEAM_API_ROUTES.compatibility),
-      );
+      const { support, negotiated } =
+        reused ?? (await readWebHostCompatibility(() => request("GET", TEAM_API_ROUTES.compatibility)));
       if (knownProtocol !== undefined && negotiated.protocol !== knownProtocol) early?.drop();
       if (negotiated.update) throw new WebHostIncompatibleError(support, negotiated.update);
       if (support.capabilities.includes(SERVER_SAFE_MODE_CAPABILITY))
@@ -1308,13 +1382,17 @@ export function createWebWorkspaceRuntime(
           ),
         );
       capabilities = support.capabilities;
-      startSync(host, peer, capabilities);
+      connectedCompatibility = { support, negotiated };
+      const inherited = unpark(host.hostId);
+      startSync(host, peer, capabilities, inherited ? { agents: inherited, live: kept } : null);
       if (retryDraftCleanup) await discardCompletedDrafts(host.hostId);
       return capabilities;
     } catch (error) {
       stopSync();
+      dropParkedAgents();
       capabilities = [];
       connectedHost = null;
+      connectedCompatibility = null;
       try {
         await peer.execute({ id: crypto.randomUUID(), type: "disconnect" });
       } finally {
@@ -1329,6 +1407,7 @@ export function createWebWorkspaceRuntime(
   return {
     admin,
     ...(hosts ? { hosts } : {}),
+    syncLive: () => Boolean(sync && sync.hostId === lockedHostId && !sync.paused),
     browser: {
       async startLiveView(tabId) {
         const currentGeneration = ++liveViewGeneration;
@@ -2255,7 +2334,9 @@ export function createWebWorkspaceRuntime(
       disposed = true;
       generation += 1;
       connectedHost = null;
+      connectedCompatibility = null;
       stopSync();
+      dropParkedAgents();
       channelListListeners.clear();
       conversationReadsListeners.clear();
       revokeLocalDraftPreviews([...localDraftPreviews.keys()]);

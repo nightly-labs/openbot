@@ -2,6 +2,7 @@ import type { ChannelSummary } from "@openbot/contracts/ipc";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
 import { AGENT_HIDDEN_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import { SIDEBAR_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
+import { SYNC_CAPABILITY } from "@openbot/contracts/team-protocol/sync-v1";
 import { createRemoteConnectionRecovery, type RemoteRecoveryStatus } from "@openbot/team-client/remote-recovery";
 import { markRemoteSync } from "@openbot/team-client/sync-profile";
 import { currentText } from "@openbot/ui/text";
@@ -170,6 +171,7 @@ const ServerScope = createSimpleContext({
 
     let loadGeneration = 0;
     let loadingSequence: number | undefined;
+    let fullLoad: { serverId: string; account: string | null; sequence: number | undefined } | undefined;
     async function loadWorkspace(): Promise<void> {
       loadingSequence = undefined;
       try {
@@ -191,34 +193,42 @@ const ServerScope = createSimpleContext({
       if (!isCurrent() || !transportReady()) return;
       if (server?.kind === "remote" && server.compatibility?.hostAppVersion) started(sequence);
       if (server?.kind === "remote") markRemoteSync("workspace-load");
-      loadedAccount = untrack(signedInAccount);
+      const account = untrack(signedInAccount);
+      const syncResumes =
+        server?.kind === "remote" &&
+        serverSupportsCapability(server, SYNC_CAPABILITY) &&
+        connection.hasContent &&
+        fullLoad?.serverId === serverId &&
+        fullLoad.account === account &&
+        fullLoad.sequence !== sequence;
+      loadedAccount = account;
       setConnection((draft) => {
         draft.failed = false;
         draft.failure = null;
         draft.loading = true;
       });
-      void loadPanels();
-      const [status, models, agents, reads] = await Promise.all([
+      void loadPanels(syncResumes);
+      const [status, models, synced] = await Promise.all([
         serversPort().agent.getStatus(serverId),
         serversPort().agent.listModels(serverId),
-        serversPort().agent.listAgents(serverId),
-        serversPort()
-          .agent.listConversationReads(serverId)
-          .catch(() => null),
+        syncResumes ? null : readSyncedWorkspace(serverId),
       ]);
       if (!isCurrent()) return;
       setAgentStatus(status);
       setModelOptions(models);
-      if (reads) applyConversationReads(reads);
-      applyStoredAgents(agents);
-      reconcileActiveServerPins(agents.map((agent) => agent.id));
+      if (synced?.reads) applyConversationReads(synced.reads);
+      if (synced) {
+        applyStoredAgents(synced.agents);
+        reconcileActiveServerPins(synced.agents.map((agent) => agent.id));
+      }
       setConnection((draft) => {
         draft.hasContent = true;
         draft.loading = false;
         draft.sequence = sequence;
       });
-      if (server?.kind === "remote" && loadedAccount)
-        saveRemoteWorkspaceFrame(loadedAccount, serverId, { agents, models });
+      fullLoad = { serverId, account, sequence };
+      if (server?.kind === "remote" && account)
+        saveRemoteWorkspaceFrame(account, serverId, synced ? { agents: synced.agents, models } : { models });
       void serversPort()
         .servers.getPresenceFor(serverId)
         .then((value) => {
@@ -229,7 +239,17 @@ const ServerScope = createSimpleContext({
       void refreshDirectConversation();
     }
 
-    async function loadPanels() {
+    async function readSyncedWorkspace(serverId: string) {
+      const [agents, reads] = await Promise.all([
+        serversPort().agent.listAgents(serverId),
+        serversPort()
+          .agent.listConversationReads(serverId)
+          .catch(() => null),
+      ]);
+      return { agents, reads };
+    }
+
+    async function loadPanels(syncResumes: boolean) {
       const generation = loadGeneration;
       const server = selectedServer();
       const sequence = server?.connectionSequence;
@@ -246,19 +266,21 @@ const ServerScope = createSimpleContext({
           });
       };
       const account = server?.kind === "remote" ? untrack(signedInAccount) : null;
-      const reads = [
-        loadSidebarLayout(server)
-          .then((value) => {
-            if (value && isCurrent()) {
-              setSidebarLayout((current) => (value.revision >= current.revision ? value : current));
-              if (account && server) saveRemoteWorkspaceFrame(account, server.id, { sidebarLayout: value });
-            }
-          })
-          .catch(failed),
-      ];
-      if (server && serverSupportsCapability(server, SIDEBAR_PINS_CAPABILITY))
+      const reads: Promise<void>[] = [];
+      if (!syncResumes)
+        reads.push(
+          loadSidebarLayout(server)
+            .then((value) => {
+              if (value && isCurrent()) {
+                setSidebarLayout((current) => (value.revision >= current.revision ? value : current));
+                if (account && server) saveRemoteWorkspaceFrame(account, server.id, { sidebarLayout: value });
+              }
+            })
+            .catch(failed),
+        );
+      if (!syncResumes && server && serverSupportsCapability(server, SIDEBAR_PINS_CAPABILITY))
         void syncActiveServerPins().catch(() => undefined);
-      if (server && serverSupportsCapability(server, AGENT_HIDDEN_CAPABILITY)) {
+      if (!syncResumes && server && serverSupportsCapability(server, AGENT_HIDDEN_CAPABILITY)) {
         reads.push(
           serversPort()
             .agent.listHiddenAgents(server.id)
@@ -270,7 +292,7 @@ const ServerScope = createSimpleContext({
             .catch(failed),
         );
       }
-      if (server && serverSupportsCapability(server, AGENT_NOTIFICATION_LEVELS_CAPABILITY)) {
+      if (!syncResumes && server && serverSupportsCapability(server, AGENT_NOTIFICATION_LEVELS_CAPABILITY)) {
         const appliedBefore = ownAgentLevelsApplied();
         void serversPort()
           .agent.listAgentNotificationLevels(server.id)
@@ -484,7 +506,7 @@ const ServerScope = createSimpleContext({
       },
     );
 
-    return { loaded, connection, frameChannels, retryPanels: loadPanels, retry: () => recovery.refresh() };
+    return { loaded, connection, frameChannels, retryPanels: () => loadPanels(false), retry: () => recovery.refresh() };
   },
 });
 

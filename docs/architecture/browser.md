@@ -373,7 +373,7 @@ submit 1657 → 300 ms, a click that loads data 310 ms without the data → 508 
 
 Four changes remove agent turns at the start of a browser task:
 
-- `open`, `list_tabs`, `snapshot`, `navigate`, `click`, `type` and `run_script` are direct tools
+- `open`, `list_tabs`, `list_logins`, `snapshot`, `navigate`, `click`, `type` and `run_script` are direct tools
   (`DIRECT_BROWSER_NAMES` in `tool-catalog.ts`). With only `open`, `list_tabs` and `run_script`
   direct, Claude Haiku called `mcp__openbot_browser__snapshot` or `__click` after the first result
   in 40 of 393 sessions, got "No such tool available", and used one more turn for `tool_call`. The
@@ -382,9 +382,10 @@ Four changes remove agent turns at the start of a browser task:
 - `open` returns the first snapshot of the new tab, as `navigate` does. A failed read returns the tab
   and a redacted `snapshotError`.
 - The first browser result in a thread brings the schema of `wait_for` and the guidance of `wait_for`
-  and of each direct browser tool (`browserToolsPrimer` in `tool-catalog.ts`), unless a search or
-  describe result already gave them. The direct tools are already in the tool list, so the primer
-  does not repeat their schemas. The developer
+  and of each direct browser tool except `list_logins` (`browserToolsPrimer` in `tool-catalog.ts`),
+  unless a search or describe result already gave them. The primer does not repeat the schemas
+  of direct tools. Claude can call `list_logins` directly on a sign-in page.
+  A description of `submit_secret` gives the detailed sign-in guidance. The developer
   instructions show the exact `tool_call` form for `open`, `list_tabs` and `snapshot`, so the agent
   can call one before any `tool_search`. Without the exact form, the agent guessed the argument shape.
 - The `run_script` helpers accept the forms that models write from other libraries:
@@ -971,6 +972,16 @@ routes. The account server's `browser` mobile feature flag turns the phone's bro
 version (`apps/auth-api/src/server/mobile-features-config.ts`).
 
 ## Secure browser authentication
+
+Before the first ordinary `request_takeover` on a tab, the host checks for saved logins that
+the agent can use on the current origin. It skips this check if the agent already called
+`list_logins` or `submit_secret` there in this turn. If a login matches, the host tells the
+agent to use `list_logins` and `submit_secret`. The check itself returns no account details
+and fills no fields. The host waits up to 15 seconds or the remaining provider time, whichever
+is shorter. If the check times out, the user can take over. During a login lookup the host
+asks the agent to wait for the result. The agent can request takeover again for a step that
+needs a person.
+A browser HTTP sign-in prompt and a `sign-in-blocked` request go directly to the user.
 
 `openbot_browser.submit_secret` uses the existing attention/takeover lifecycle with optional public
 secret-request metadata. The attention registry creates a fresh request ID and owns the pending

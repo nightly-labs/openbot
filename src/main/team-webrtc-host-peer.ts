@@ -23,6 +23,12 @@ import {
 import { CHANNEL_TASK_STARTS_CAPABILITY } from "@openbot/contracts/team-protocol/channel-task-starts-v1";
 import { readTeamClientKind, TEAM_CLIENT_KIND_HEADER } from "@openbot/contracts/team-protocol/client-kind-v1";
 import {
+  CONDITIONAL_READ_CAPABILITY,
+  CONDITIONAL_READ_NOT_MODIFIED,
+  isConditionalReadRevision,
+  isConditionalReadRoute,
+} from "@openbot/contracts/team-protocol/conditional-read-v1";
+import {
   AGENT_ERROR_LINK_CAPABILITY,
   AGENT_TURN_RETRY_CAPABILITY,
   BROWSER_SIGN_IN_CAPABILITY,
@@ -178,6 +184,7 @@ import {
   encodeRemoteDesktopSignalControl,
 } from "./remote-desktop-signal";
 import { RemoteWorkflowError, remoteCall, remoteDecode } from "./remote-service-effects";
+import { conditionalReadRevision } from "./team-api/conditional-read";
 import type { TeamStore } from "./team-store";
 import type { TeamWebRtcBridge } from "./team-webrtc-bridge";
 import { type ReceivedWebRtcFile, TeamFileTooLargeError, TeamWebRtcFileTransfer } from "./team-webrtc-file-transfer";
@@ -926,10 +933,13 @@ export class TeamWebRtcHostPeer {
                     : decoded,
                 );
               });
+    const forwardedCapabilities = [...this.#peerCapabilities].filter(
+      (capability) => capability !== CONDITIONAL_READ_CAPABILITY,
+    );
     const forwarded =
       protocol >= TEAM_PROTOCOL_V10
-        ? encodeTeamCapabilitiesV10([...this.#peerCapabilities])
-        : { capabilities: [...this.#peerCapabilities], absent: [] };
+        ? encodeTeamCapabilitiesV10(forwardedCapabilities)
+        : { capabilities: forwardedCapabilities, absent: [] };
     return yield* Effect.acquireUseRelease(
       HostPeerTransport.use((transport) =>
         transport.fetch(url, {
@@ -1032,9 +1042,8 @@ export class TeamWebRtcHostPeer {
             queueHoldSignIn: peerCapabilities.has(QUEUE_HOLD_SIGN_IN_CAPABILITY),
             queueWelcome: peerCapabilities.has(QUEUE_WELCOME_CAPABILITY),
           };
-          return yield* remoteDecode(() => ({
-            status: response.status,
-            body: withBlockExtensions(
+          const encoded = yield* remoteDecode(() =>
+            withBlockExtensions(
               peerCapabilities,
               body,
               sideRoute
@@ -1047,7 +1056,8 @@ export class TeamWebRtcHostPeer {
                     ? { ...decodeTeamProtocolSupportV9(body) }
                     : webRtcResponseEncoder(protocol)(input.method, input.path, response.status, body, responseOptions),
             ),
-          }));
+          );
+          return conditionalAnswer(input, url.pathname, peerCapabilities, response.status, encoded);
         }),
       (response) =>
         remoteCall(() => (response.body ? response.body.cancel() : Promise.resolve())).pipe(
@@ -1444,6 +1454,26 @@ interface HttpRequestPayload {
   capabilities?: string[];
   absent?: string[];
   client?: TeamProtocolV2Json;
+  ifRevision?: string;
+}
+
+function conditionalAnswer(
+  input: HttpRequestPayload,
+  pathname: string,
+  peerCapabilities: ReadonlySet<string>,
+  status: number,
+  body: TeamProtocolV2Json,
+): TeamProtocolV2Json {
+  if (
+    status !== 200 ||
+    !peerCapabilities.has(CONDITIONAL_READ_CAPABILITY) ||
+    !isConditionalReadRoute(input.method, pathname)
+  )
+    return { status, body };
+  const revision = conditionalReadRevision(JSON.stringify(body));
+  return input.ifRevision === revision
+    ? { status: CONDITIONAL_READ_NOT_MODIFIED, body: null, revision }
+    : { status, body, revision };
 }
 
 function declaredContentLength(header: string | null): number | undefined {
@@ -1503,7 +1533,8 @@ function isHttpRequest(value: TeamProtocolV2Json): value is TeamProtocolV2Json &
         value.absent.length <= TEAM_PROTOCOL_V10_ABSENT_LIMIT &&
         value.absent.every(isString))) &&
     (value.bodyTransferId === undefined || isString(value.bodyTransferId)) &&
-    (value.contentType === undefined || isString(value.contentType))
+    (value.contentType === undefined || isString(value.contentType)) &&
+    (value.ifRevision === undefined || isConditionalReadRevision(value.ifRevision))
   );
 }
 

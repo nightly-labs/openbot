@@ -45,6 +45,10 @@ import {
   WIRE_SAVINGS_CAPABILITIES,
 } from "@openbot/contracts/team-protocol/capability-session-v1";
 import type { TeamClientKind } from "@openbot/contracts/team-protocol/client-kind-v1";
+import {
+  CONDITIONAL_READ_CAPABILITY,
+  SYNC_ONLY_RELOAD_CAPABILITY,
+} from "@openbot/contracts/team-protocol/conditional-read-v1";
 import { FRAME_DEFLATE_CAPABILITY } from "@openbot/contracts/team-protocol/frame-deflate-v1";
 import { readInlineFileBody } from "@openbot/contracts/team-protocol/inline-file-bodies-v1";
 import type { LiveVoiceEvent } from "@openbot/contracts/team-protocol/live-voice-v1";
@@ -77,6 +81,13 @@ import { sourceText } from "@openbot/i18n/source";
 import { errorReference, referenceFrom } from "@openbot/user-errors/reference";
 import { Context, Deferred, Effect, Exit, Layer, ManagedRuntime, Result, Schema, Scope, Semaphore } from "effect";
 import { base64ToBytes, base64UrlToBytes, bytesToBase64Url } from "./base64";
+import {
+  type ConditionalRead,
+  type ConditionalReadCache,
+  conditionalReadCacheFor,
+  conditionalWire,
+  startConditionalRead,
+} from "./conditional-read";
 import { createEd25519Identity, type Ed25519Identity, signEd25519, verifyEd25519Pem } from "./ed25519";
 
 class CapabilitiesRequiredError extends Error {
@@ -394,6 +405,7 @@ interface PendingRequest {
   reject: (error: Error) => void;
   timer: ReturnType<typeof setTimeout>;
   profile: RemoteRequestProfile | null;
+  conditional: ConditionalRead | null;
 }
 
 interface PeerState {
@@ -555,9 +567,12 @@ export function createRemoteTeamPeer(
     clientProtocol?: TeamProtocolSupportV1["protocol"];
     clientKind?: TeamClientKind;
     wireSavings?: boolean;
+    conditionalReads?: boolean;
+    syncOnlyReload?: boolean;
   } = {},
 ) {
   const wireSavings = options.wireSavings === true;
+  const conditionalReads = new WeakMap<PeerState, ConditionalReadCache>();
   const runtime = ManagedRuntime.make(RemotePeerIO.layer(actions));
   const workScope = Scope.makeUnsafe();
   const running = new Set<Promise<unknown>>();
@@ -1868,9 +1883,21 @@ export function createRemoteTeamPeer(
             (error: unknown) => pending.reject(error instanceof Error ? error : peerError(error)),
           );
         } else {
+          const wire = conditionalWire(
+            pending.conditional,
+            frame.result.status,
+            frame.result.body,
+            frame.result.revision,
+          );
+          if (!wire) {
+            pending.reject(new Error("The host returned an invalid response."));
+            clearTimeout(pending.timer);
+            pendingRequests.delete(frame.requestId);
+            return;
+          }
           const sideRoute = teamSideRouteCodec(pending.path);
-          const status = frame.result.status;
-          const body = frame.result.body;
+          const status = wire.status;
+          const body = wire.body;
           if (pending.method === "GET" && pending.path === TEAM_API_ROUTES.compatibility && status === 200) {
             const host = yield* peerDecode(() => decodeTeamProtocolSupportExpanded(body));
             state.hostProtocol =
@@ -1879,7 +1906,7 @@ export function createRemoteTeamPeer(
             hostProtocols.set(state.hostId, state.hostProtocol);
           }
           pending.resolve({
-            status: frame.result.status,
+            status,
             body: sideRoute
               ? yield* peerDecode(() =>
                   withWireSideRouteExtensions(
@@ -2112,15 +2139,30 @@ export function createRemoteTeamPeer(
           !checksConnection || (state.hostProtocol !== undefined && state.hostProtocol >= TEAM_PROTOCOL_V10)
             ? state.hostProtocol
             : undefined;
-        const protocolCapabilities = teamCapabilitiesForProtocol(capabilityProtocol);
-        const sentCapabilities = protocolCapabilities.filter(
-          (capability) =>
-            (checksConnection ||
-              capability !== FILE_REQUEST_ID_CAPABILITY ||
-              state.hostCapabilities.includes(FILE_REQUEST_ID_CAPABILITY)) &&
-            (wireSavings || !WIRE_SAVINGS_CAPABILITIES.has(capability)),
-        );
-        const capabilityLists = teamCapabilityLists(capabilityProtocol, sentCapabilities);
+        const baseCapabilities = teamCapabilitiesForProtocol(capabilityProtocol);
+        const protocolCapabilities = [
+          ...baseCapabilities.filter(
+            (capability) =>
+              (options.conditionalReads || capability !== CONDITIONAL_READ_CAPABILITY) &&
+              (wireSavings || !WIRE_SAVINGS_CAPABILITIES.has(capability)) &&
+              (checksConnection ||
+                state.hostCapabilities.includes(FILE_REQUEST_ID_CAPABILITY) ||
+                capability !== FILE_REQUEST_ID_CAPABILITY),
+          ),
+          ...(options.syncOnlyReload && capabilityProtocol !== undefined && capabilityProtocol >= TEAM_PROTOCOL_V10
+            ? [SYNC_ONLY_RELOAD_CAPABILITY]
+            : []),
+        ];
+        const conditional =
+          options.conditionalReads && !upload
+            ? startConditionalRead(
+                conditionalReadCacheFor(conditionalReads, state),
+                method,
+                path,
+                JSON.stringify(payloadBody),
+              )
+            : null;
+        const capabilityLists = teamCapabilityLists(capabilityProtocol, protocolCapabilities);
         const capabilityListKey = teamCapabilityListKey(capabilityLists.capabilities, capabilityLists.absent);
         const sessionCapabilities = wireSavings && state.hostCapabilities.includes(CAPABILITY_SESSION_CAPABILITY);
         const omitCapabilities =
@@ -2138,6 +2180,7 @@ export function createRemoteTeamPeer(
               method,
               path,
               body: payloadBody,
+              ...(conditional?.held === undefined ? {} : { ifRevision: conditional.held.revision }),
               ...(bodyTransferId && upload ? { bodyTransferId, contentType: upload.mimeType } : {}),
               ...(omitCapabilities ? {} : capabilityLists),
               ...(options.clientKind ? { client: options.clientKind } : {}),
@@ -2202,6 +2245,7 @@ export function createRemoteTeamPeer(
               resolve,
               reject,
               profile: startRemoteRequest(method, path, payload),
+              conditional,
               timer: checksConnection
                 ? setTimeout(
                     checkPath,
@@ -2242,7 +2286,7 @@ export function createRemoteTeamPeer(
         );
         delivery?.complete();
         if (sessionCapabilities && peer === state) state.capabilityListAcknowledged = capabilityListKey;
-        if (!state.fullSnapshotRequested && protocolCapabilities !== TEAM_BOOTSTRAP_CAPABILITIES) {
+        if (!state.fullSnapshotRequested && baseCapabilities !== TEAM_BOOTSTRAP_CAPABILITIES) {
           state.fullSnapshotRequested = true;
           void runPeerEffect(sendEventControl(state, { type: "runtime-snapshot-request" })).catch(() => {
             state.fullSnapshotRequested = false;
