@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "7ad56fa63c9850bac7797e6d5093d0538a3a06f6d1e77794214680af7934ff65",
+  catalogSha256: "36ceeffc9e2e889cab37b6aedbe6e95b416997c33a6fbbc835c376a2d72d0407",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1135,6 +1135,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "1d5c2b01a8dc4eb6bbeb827c326d142829864fbee83b77d927b6d65f51937d50",
+    },
+    {
+      slug: "multigroupposter",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "a79ee3ea55a5daf62cd36288af1e116403f5bd2f203476ffe1dac2c21684ac81",
     },
     {
       slug: "mural",
@@ -8470,6 +8476,44 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.moomoo.com",
     privacyPolicyUrl: "https://www.moomoo.com/privacy",
     termsUrl: "https://www.moomoo.com/terms",
+    skills: [],
+  },
+  multigroupposter: {
+    slug: "multigroupposter",
+    name: "MultiGroupPoster",
+    tagline: "Post to your Facebook groups from Chrome",
+    description:
+      "MultiGroupPoster is a Chrome extension that posts to the Facebook groups you are a member of, from your own Chrome and your own Facebook account. Agents can list your saved group lists, or find your groups and save a new list. They can write the post with you, add photos or a video, and save it as a draft, publish it now, schedule it or set it to repeat. Before a post goes out, the agent shows a summary with the text, the list and the number of groups, and asks for your clear yes. Afterwards it reports the link to the post in each group, which groups wait for admin approval, and why a group failed. Sign in to your MultiGroupPoster account through the browser, or choose Try a demo account on the sign-in page to see sample lists without posting anything. Real posting needs the free MultiGroupPoster Chrome extension, signed in, with Chrome open. Each group's rules and Facebook's rules still apply, so review each post before you approve it.",
+    category: "automation",
+    creatorName: "MultiGroupPoster",
+    iconUrl: "https://mcp.multiplegroupposter.com/icon-512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-lists", text: "Which group lists do I have in MultiGroupPoster?" },
+      {
+        id: "prompt-draft",
+        text: "Write a post about my open house on Saturday and save it as a draft for my real estate groups.",
+      },
+      { id: "prompt-results", text: "Did my last post go out? Give me the links." },
+    ],
+    apps: [
+      {
+        id: "app-multigroupposter-mcp",
+        name: "MultiGroupPoster",
+        description:
+          "Group lists, posts with photos or a video, schedules and the result in each group, over MultiGroupPoster's MCP server with browser sign-in.",
+        iconUrl: "https://mcp.multiplegroupposter.com/icon-512.png",
+        server: {
+          name: "multigroupposter",
+          transport: "http",
+          url: "https://mcp.multiplegroupposter.com/mcp",
+          auth: [{ id: "multigroupposter-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://multiplegroupposter.com/?utm_source=openbot",
+    privacyPolicyUrl: "https://multiplegroupposter.com/privacy/",
+    termsUrl: "https://multiplegroupposter.com/terms/",
     skills: [],
   },
   mural: {

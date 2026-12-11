@@ -1119,6 +1119,12 @@
       "detailSha256": "1d5c2b01a8dc4eb6bbeb827c326d142829864fbee83b77d927b6d65f51937d50"
     },
     {
+      "slug": "multigroupposter",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "a79ee3ea55a5daf62cd36288af1e116403f5bd2f203476ffe1dac2c21684ac81"
+    },
+    {
       "slug": "mural",
       "version": "1.0.0",
       "featured": false,

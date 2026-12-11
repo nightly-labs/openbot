@@ -525,3 +525,27 @@ The agent works only on the apps of the signed-in Outer account, with the same r
 account. It can also delete apps, restore a database from a backup, set app secrets and custom
 domains, and add collaborators by email. Outer marks logs, database rows and diffs that can hold
 visitor text as untrusted.
+
+## MultiGroupPoster
+
+The listing connects to MultiGroupPoster's own MCP server at
+`https://mcp.multiplegroupposter.com/mcp` (<https://multiplegroupposter.com/ai-assistant/>). It
+answers 401 with a `Bearer` challenge. The protected-resource metadata names
+`https://mcp.multiplegroupposter.com`, which has dynamic client registration and client ID metadata
+documents with S256, so the user signs in through the browser and types no key. Registration
+accepts loopback redirects such as `http://127.0.0.1:28417/mcp-auth` and refuses
+`openbot://mcp-auth`. On the sign-in page, Try a demo account shows sample group lists and posts
+nothing.
+
+The server does not post by itself. It hands each post to the MultiGroupPoster Chrome extension,
+which posts from the user's own Chrome and Facebook account to the groups that the user is a member
+of. A post can wait in the extension as a draft until the user presses Publish, or go out now, on a
+schedule or on repeat after the user confirms a summary in the chat. Each group's rules and
+Facebook's rules still apply.
+
+Troubleshooting:
+
+- A post stays queued: Chrome is closed, or the extension is not installed or not signed in. Open
+  Chrome and sign in to the extension with the same account. The post then starts.
+- A group has no link yet: the group's admins approve posts first. The link appears after they
+  approve the post.
