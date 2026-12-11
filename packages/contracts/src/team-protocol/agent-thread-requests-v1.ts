@@ -58,3 +58,16 @@ export function withAgentThreadRequests(
   const byTask = new Map(requests.threads.map((entry) => [entry.taskId, entry.requests]));
   return { ...snapshot, tasks: snapshot.tasks.map((task) => ({ ...task, awaitedReplies: byTask.get(task.id) ?? [] })) };
 }
+
+export function agentThreadRequestsOf(snapshot: AgentTasksSnapshot): AgentThreadRequests {
+  return {
+    agentId: snapshot.agentId,
+    threads: snapshot.tasks
+      .flatMap((task) =>
+        task.awaitedReplies?.length
+          ? [{ taskId: task.id, requests: task.awaitedReplies.slice(0, AGENT_THREAD_REQUESTS_LIMIT) }]
+          : [],
+      )
+      .slice(0, AGENT_THREAD_REQUESTS_LIMIT),
+  };
+}
