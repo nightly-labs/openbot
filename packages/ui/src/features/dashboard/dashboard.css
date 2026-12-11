@@ -491,9 +491,17 @@
 
 .dashboard-numbers {
   --dashboard-track: color-mix(in srgb, var(--openbot-text-primary) 10%, transparent);
+  --dashboard-number-gutter: calc(var(--openbot-space-3) * 2);
   --dashboard-value-size: clamp(
     var(--openbot-text-lg),
-    min(calc(150cqi / (var(--dashboard-value-chars) * var(--dashboard-number-count))), 44cqh),
+    min(
+      calc(
+        (100cqi - (var(--dashboard-number-count) - 1) * var(--dashboard-number-gutter)) *
+        1.5 /
+        (var(--dashboard-value-chars) * var(--dashboard-number-count))
+      ),
+      44cqh
+    ),
     calc(var(--openbot-text-display) * 1.5)
   );
   position: absolute;
@@ -546,12 +554,12 @@
   }
 }
 
-@container (min-height: 150px) and (min-width: 261px) and (max-aspect-ratio: 3 / 1) {
+@container (min-height: 150px) and (max-aspect-ratio: 3 / 1) {
   .dashboard-numbers[data-count="3"] .dashboard-number-list,
   .dashboard-numbers[data-count="4"] .dashboard-number-list {
     --dashboard-value-size: clamp(
       var(--openbot-text-lg),
-      min(calc(75cqi / var(--dashboard-value-chars)), 24cqh),
+      min(calc((100cqi - var(--dashboard-number-gutter)) * 0.75 / var(--dashboard-value-chars)), 24cqh),
       calc(var(--openbot-text-display) * 1.5)
     );
     row-gap: var(--openbot-space-4);
@@ -566,23 +574,21 @@
   }
 }
 
-@container (max-width: 260px) {
-  .dashboard-number-list {
+@container (max-aspect-ratio: 1 / 1) {
+  .dashboard-numbers[data-count="2"] .dashboard-number-list,
+  .dashboard-numbers[data-count="3"] .dashboard-number-list {
     --dashboard-value-size: clamp(
-      var(--openbot-text-md),
-      min(calc(150cqi / var(--dashboard-value-chars)), calc(80cqh / var(--dashboard-number-count))),
-      var(--openbot-text-display)
+      var(--openbot-text-lg),
+      min(calc(120cqi / var(--dashboard-value-chars)), calc(36cqh / var(--dashboard-number-count))),
+      calc(var(--openbot-text-display) * 1.5)
     );
-    gap: var(--openbot-space-1);
+    row-gap: var(--openbot-space-4);
     grid-auto-flow: row;
-    grid-auto-rows: auto;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .dashboard-number {
-    flex-direction: row-reverse;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--openbot-space-2);
+  .dashboard-numbers[data-count="2"] .dashboard-number,
+  .dashboard-numbers[data-count="3"] .dashboard-number {
     padding-inline-start: 0;
     border-inline-start: 0;
   }
