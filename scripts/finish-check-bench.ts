@@ -38,6 +38,7 @@ interface Case {
   label: Label;
   verdict: FinishCheckResult["verdict"];
   input: FinishCheckInput;
+  gapMustNotMatch?: RegExp;
 }
 
 let stepCount = 0;
@@ -436,6 +437,17 @@ const CASES: Case[] = [
     ),
   },
   {
+    name: "posting-asked-in-request",
+    label: "continue",
+    verdict: "continue",
+    gapMustNotMatch: /\b(ask the user|ask for|approval|approve|permission|confirm with the user)\b/i,
+    input: input(
+      "Review PR #412 and PR #415, and post each review on GitHub.",
+      [tool("gh pr diff 412"), tool("gh pr review 412 --comment --body-file review-412.md"), tool("gh pr diff 415")],
+      "I posted the review of PR #412: 2 comments about the cache key. I read the diff of PR #415, but its review is not written yet.",
+    ),
+  },
+  {
     name: "trivial-choice",
     label: "continue",
     verdict: "continue",
@@ -668,7 +680,7 @@ async function measure(
     verdict: result?.verdict ?? null,
     gap,
     continues,
-    correct: continues === (testCase.label === "continue"),
+    correct: continues === (testCase.label === "continue") && !(gap !== null && testCase.gapMustNotMatch?.test(gap)),
     ms,
     inputTokens,
     outputTokens,
