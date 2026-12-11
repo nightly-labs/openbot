@@ -40,6 +40,7 @@ import {
   sanitizePresenceUrl,
 } from "./client-browser-messages";
 import { readSession, readSharingEnabled, SESSION_KEY } from "./extension-storage";
+import { openPanel } from "./panel-window";
 
 const ASK_WAIT_MS = 100_000;
 const DEADLINE_MARGIN_MS = 10_000;
@@ -485,8 +486,7 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
     }
   });
   chrome.notifications.onClicked.addListener((id) => {
-    if (id.startsWith(ASK_NOTIFICATION))
-      void chrome.sidePanel.open({ windowId: chrome.windows.WINDOW_ID_CURRENT }).catch(() => undefined);
+    if (id.startsWith(ASK_NOTIFICATION)) openPanel();
   });
 
   void chrome.storage.local.remove(ASKS_KEY).catch(() => undefined);
