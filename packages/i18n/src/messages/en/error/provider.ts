@@ -138,7 +138,10 @@ export const messages = defineMessages("error.provider", {
   "error.provider.headerNameDuplicate": "Two headers have the same name.",
   "error.provider.headerValueInvalid": "A header value is missing or too long.",
   "error.provider.headerValueMissing": "The header {name} needs a value.",
+  "error.provider.headerValueCharacter":
+    "The value of the header {name} has a hidden or special character. Type the value again.",
   "error.provider.apiKeyTooLong": "The API key is too long.",
+  "error.provider.apiKeyCharacter": "The API key has a hidden or special character. Type the key again.",
   "error.provider.localOnly": "Providers can only be changed on the computer that runs the agents.",
   "error.provider.keyRequired": "A provider key is required.",
   "error.provider.keyTooLong": "The provider key is too long.",
