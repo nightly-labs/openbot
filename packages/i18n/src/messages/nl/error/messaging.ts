@@ -21,6 +21,7 @@ export const messages = {
     "OpenBot kan vanaf deze computer geen beveiligde verbinding maken met zijn dienst. Beveiligingssoftware die HTTPS-verkeer controleert, of een verkeerde datum en tijd op deze computer, kan dit veroorzaken. Controleer ze en probeer het opnieuw.",
   "error.messaging.telegramServiceUnavailable": "OpenBot kan Telegram nu niet verbinden. Probeer het later opnieuw.",
   "error.messaging.whatsappNotConnected": "Dit WhatsApp-nummer is niet verbonden.",
+  "error.messaging.wechatNotConnected": "Deze WeChat-bot is niet verbonden.",
   "error.messaging.whatsappUnsupported": "Deze computer kan geen verbinding maken met WhatsApp.",
   "error.messaging.whatsappTooManySenders": "Een WhatsApp-nummer kan maximaal 200 contacten en groepen toestaan.",
   "error.messaging.whatsappNumberNotFound":

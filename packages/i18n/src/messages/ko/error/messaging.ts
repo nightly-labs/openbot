@@ -23,6 +23,7 @@ export const messages = {
   "error.messaging.telegramServiceUnavailable":
     "지금은 OpenBot이 Telegram을 연결할 수 없어요. 나중에 다시 시도해 주세요.",
   "error.messaging.whatsappNotConnected": "이 WhatsApp 번호가 연결되어 있지 않아요.",
+  "error.messaging.wechatNotConnected": "이 WeChat 봇이 연결되어 있지 않습니다.",
   "error.messaging.whatsappUnsupported": "이 컴퓨터는 WhatsApp에 연결할 수 없어요.",
   "error.messaging.whatsappTooManySenders": "WhatsApp 번호 하나에 연락처와 그룹을 최대 200개까지 허용할 수 있어요.",
   "error.messaging.whatsappNumberNotFound":

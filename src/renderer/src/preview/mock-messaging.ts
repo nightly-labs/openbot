@@ -15,7 +15,7 @@ import {
 import { sourceText } from "@openbot/i18n/source";
 import { clone } from "./mock-support";
 
-type WorkspacePlatform = Exclude<MessagingPlatform, "telegram" | "whatsapp" | "whatsapp-agent">;
+type WorkspacePlatform = Exclude<MessagingPlatform, "telegram" | "whatsapp" | "whatsapp-agent" | "wechat">;
 
 const PREVIEW_WORKSPACE = {
   slack: (count: number) => ({
@@ -228,6 +228,14 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
       return { agentId, sectionId: null };
     },
     getWhatsAppOverview: async () => clone({ connections: [...numbers.values()], accounts: [...accounts.values()] }),
+    getWeChatOverview: async () => ({ connections: [] }),
+    startWeChatLink: async () => ({ status: "idle", qr: null, workspaceId: null, error: null }),
+    getWeChatLinkState: async () => ({ status: "idle", qr: null, workspaceId: null, error: null }),
+    cancelWeChatLink: async () => undefined,
+    disconnectWeChatAccount: async () => undefined,
+    reconnectWeChatAccount: async () => undefined,
+    setWeChatEnabled: async () => undefined,
+    addWeChatOrchestrator: async () => ({ agentId: "preview-wechat-orchestrator", sectionId: null }),
     startWhatsAppLink: async (input) => {
       link = {
         input: clone(input),

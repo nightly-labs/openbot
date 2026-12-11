@@ -41,6 +41,7 @@ const PLATFORM_WORDS: Record<
     conversation: "in a direct chat",
     ownChat: "their private WhatsApp chat with you, as a WhatsApp agent",
   },
+  wechat: { name: "WeChat", workspace: "WeChat bot", conversation: "in a direct chat" },
 };
 const MENTION_GUIDANCE: Partial<Record<MessagingPlatform, string>> = {
   telegram:
