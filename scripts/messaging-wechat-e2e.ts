@@ -45,7 +45,8 @@ const report: { steps: Step[]; passed: boolean; unverified: string[] } = {
   steps: [],
   passed: false,
   unverified: [
-    "Real Tencent Weixin iLink servers: mocked fetch stands in for ilinkai.weixin.qq.com here (live QR + ping round-trip verified separately).",
+    "Real Tencent Weixin iLink servers: this run substitutes fetch responses for Tencent.",
+    "Desktop UI and OS secret storage: this run drives backend services with an in-memory credential store.",
     "A live model provider turn: no LLM provider runs, so orchestrator routing is verified via thread/mailbox delivery and adapter outbound send.",
   ],
 };
@@ -88,10 +89,15 @@ interface SentMessage {
 
 class FakeWeChatServer {
   qrShouldFail = false;
+  qrMalformed = false;
+  holdQrStatus = false;
+  finishQrStatus: ((status: WeChatQrStatusResponse) => void) | null = null;
   readonly qrStatusQueue: WeChatQrStatusResponse[] = [];
   readonly updatesQueue: Array<string> = [];
   readonly sentMessages: SentMessage[] = [];
+  readonly sendResponses: string[] = [];
   readonly seenUpdateUrls: string[] = [];
+  readonly seenUpdateBuffers: unknown[] = [];
   notifyStartCount = 0;
   notifyStopCount = 0;
   #pendingUpdateResolve: ((res: Response) => void) | null = null;
@@ -111,6 +117,7 @@ class FakeWeChatServer {
       const url = String(input);
       if (url.includes("/ilink/bot/get_bot_qrcode")) {
         if (this.qrShouldFail) throw new Error("network unavailable");
+        if (this.qrMalformed) return jsonResponse('{"qrcode":"missing-image"}');
         return jsonResponse(
           JSON.stringify({
             qrcode: "qr-e2e-code",
@@ -119,7 +126,11 @@ class FakeWeChatServer {
         );
       }
       if (url.includes("/ilink/bot/get_qrcode_status")) {
-        const next = this.qrStatusQueue.shift() ?? { status: "wait" };
+        const next = this.holdQrStatus
+          ? await new Promise<WeChatQrStatusResponse>((finish) => {
+              this.finishQrStatus = finish;
+            })
+          : (this.qrStatusQueue.shift() ?? { status: "wait" });
         return jsonResponse(JSON.stringify(next));
       }
       if (url.includes("/ilink/bot/msg/notifystart")) {
@@ -142,10 +153,12 @@ class FakeWeChatServer {
           text: typeof textItem?.text === "string" ? textItem.text : "",
           contextToken: typeof msg?.context_token === "string" ? msg.context_token : undefined,
         });
-        return jsonResponse('{"ret":0,"message_id":7533028729120328840}');
+        return jsonResponse(this.sendResponses.shift() ?? '{"ret":0,"message_id":7533028729120328840}');
       }
       if (url.includes("/ilink/bot/getupdates")) {
         this.seenUpdateUrls.push(url);
+        const body = JSON.parse(String(init?.body ?? "{}"));
+        this.seenUpdateBuffers.push(isDynamicRecord(body) ? body.get_updates_buf : undefined);
         const queued = this.updatesQueue.shift();
         if (queued !== undefined) return jsonResponse(queued);
         return await new Promise<Response>((resolveResponse, rejectResponse) => {
@@ -267,6 +280,33 @@ try {
       return state;
     });
 
+    await step("Malformed QR and denied verification do not link", async () => {
+      server.qrMalformed = true;
+      const malformed = await runCauseEffect(messaging.startWeChatLink());
+      assert.equal(malformed.status, "failed");
+      assert.equal(malformed.error, "unavailable");
+      server.qrMalformed = false;
+      server.qrStatusQueue.push({ status: "verify_code_blocked" });
+      await runCauseEffect(messaging.startWeChatLink());
+      await until(() => messaging.wechatLinkState().error === "refused", "verification refused");
+      assert.deepEqual(messaging.wechatOverview().connections, []);
+      assert.deepEqual(credentials.keys(), []);
+    });
+
+    await step("Cancel ignores a late QR confirmation", async () => {
+      server.holdQrStatus = true;
+      await runCauseEffect(messaging.startWeChatLink());
+      const finish = await until(() => server.finishQrStatus, "QR status request pending");
+      await runCauseEffect(messaging.cancelWeChatLink());
+      server.holdQrStatus = false;
+      server.finishQrStatus = null;
+      finish({ status: "confirmed", ilink_bot_id: BOT_ID, bot_token: BOT_TOKEN });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      assert.equal(messaging.wechatLinkState().status, "idle");
+      assert.deepEqual(messaging.wechatOverview().connections, []);
+      assert.deepEqual(credentials.keys(), []);
+    });
+
     await step("2. Expired QR transitions to timeout and cancel resets to idle", async () => {
       server.qrStatusQueue.push({ status: "expired" });
       const initial = await runCauseEffect(messaging.startWeChatLink());
@@ -334,7 +374,32 @@ try {
       const reply = await until(() => server.sentMessages.find((m) => m.toUserId === SENDER_ID), "no-agent reply sent");
       assert.equal(reply.text, sourceText("status.messaging.wechatNoAgent"));
       assert.equal(reply.contextToken, "ctx-no-agent");
+      await until(() => server.seenUpdateBuffers.includes("buf-1"), "next poll uses the updated cursor");
       return reply;
+    });
+
+    await step("Outbound posts split long text, redact secrets, preserve IDs, and report iLink errors", async () => {
+      const connection = agents.messaging.store.connections().find((record) => record.workspaceId === BOT_ID);
+      assert.ok(connection);
+      const post = (text: string) => runCauseEffect(agents.messaging.deliver(connection.connectionId, SENDER_ID, text));
+      const before = server.sentMessages.length;
+      const result = await post(`${"A".repeat(1_500)}\n\n${"B".repeat(1_500)} ${BOT_TOKEN}`);
+      assert.ok("posted" in result);
+      assert.ok("messageId" in result);
+      assert.equal(result.messageId, "7533028729120328840");
+      const chunks = server.sentMessages.slice(before);
+      assert.equal(chunks.length, 2);
+      assert.ok(chunks.every((m) => m.text.length <= 2_000 && m.contextToken === "ctx-no-agent"));
+      assert.ok(chunks[0]?.text.includes("A".repeat(1_500)));
+      assert.ok(chunks[1]?.text.includes("B".repeat(1_500)));
+      assert.ok(
+        chunks.every((m) => !m.text.includes(BOT_TOKEN)),
+        "outbound text must redact the bot token",
+      );
+      for (const response of ['{"ret":500}', `{"ret":0,"errcode":${WECHAT_STALE_TOKEN_ERRCODE}}`]) {
+        server.sendResponses.push(response);
+        assert.deepEqual(await post("rejected by iLink"), { failure: "unknown" });
+      }
     });
 
     let orchestratorId = "";
@@ -352,10 +417,11 @@ try {
     await step("6. Inbound 64-bit message_id routes to orchestrator and deduplicates repeats", async () => {
       const firstId = "7533028726268610312";
       const secondId = "7533028726268610313";
-      const message = (id: string) =>
-        `{"message_id":${id},"from_user_id":"${SENDER_ID}","message_type":1,"context_token":"ctx-orch-1","item_list":[{"type":1,"text_item":{"text":"ping from wechat"}}]}`;
+      const message = (id: string, type: number = WECHAT_MESSAGE_TYPE.USER) =>
+        `{"message_id":${id},"from_user_id":"${SENDER_ID}","message_type":${type},"context_token":"ctx-orch-1","item_list":[{"type":1,"text_item":{"text":"ping from wechat"}}]}`;
+      const echoId = "7533028726268610314";
       server.pushUpdateRaw(
-        `{"ret":0,"get_updates_buf":"buf-2","msgs":[${message(firstId)},${message(firstId)},${message(secondId)}]}`,
+        `{"ret":0,"get_updates_buf":"buf-2","msgs":[${message(echoId, WECHAT_MESSAGE_TYPE.BOT)},${message(firstId)},${message(firstId)},${message(secondId)}]}`,
       );
 
       const inbound = await until(() => {
@@ -367,8 +433,18 @@ try {
       const key = (id: string) => `messaging:${inbound.connectionId}:wechat:${BOT_ID}:${id}`;
       await until(() => agents.messaging.received(key(secondId)), "second exact 64-bit ID delivered");
       assert.ok(agents.messaging.received(key(firstId)), "first exact 64-bit ID delivered");
+      assert.ok(!agents.messaging.received(key(echoId)), "bot echo must be ignored");
       assert.equal(mailbox.unresolvedMessagingDeliveries(inbound.linkId).length, 2, "duplicate did not enqueue");
       return { acceptedMessages: 2, duplicateMessages: 1 };
+    });
+
+    await step("Polling recovers after a transient iLink error", async () => {
+      const state = () => messaging.wechatOverview().connections.find((c) => c.workspaceId === BOT_ID)?.state;
+      server.pushUpdateRaw('{"ret":503,"errmsg":"temporary"}');
+      await until(() => state() === "reconnecting", "transient error reported");
+      server.pushUpdateRaw('{"ret":0,"get_updates_buf":"recovered","msgs":[]}');
+      await until(() => state() === "connected", "poll recovers");
+      await until(() => server.seenUpdateBuffers.includes("recovered"), "recovered cursor reused");
     });
 
     await step("7. Pause and resume WeChat connection", async () => {
