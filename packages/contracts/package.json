@@ -420,6 +420,8 @@
     "./team-protocol/attachment-preview-v1": "./src/team-protocol/attachment-preview-v1.ts",
     "./team-protocol/attachment-ranges-v1": "./src/team-protocol/attachment-ranges-v1.ts",
     "./team-protocol/inline-file-bodies-v1": "./src/team-protocol/inline-file-bodies-v1.ts",
+    "./team-protocol/capability-session-v1": "./src/team-protocol/capability-session-v1.ts",
+    "./team-protocol/frame-deflate-v1": "./src/team-protocol/frame-deflate-v1.ts",
     "./team-protocol/attachment-thumbhash-v1": "./src/team-protocol/attachment-thumbhash-v1.ts",
     "./team-protocol/agent-thread-requests-v1": "./src/team-protocol/agent-thread-requests-v1.ts",
     "./team-protocol/agent-usage-limit-v1": "./src/team-protocol/agent-usage-limit-v1.ts",
