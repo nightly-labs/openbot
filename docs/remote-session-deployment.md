@@ -402,13 +402,15 @@ distance rule cannot move these hosts: Tokyo is more than 1000 km farther than S
 them except Manila and Hong Kong. The rendezvous hash moves about half of the hosts in these countries
 to `jp`, at about 40 to 70 ms more latency. Singapore and the countries of South Asia stay on `sg`.
 
-To revert the country rule, set `REMOTE_SIGNAL_HOME_COUNTRIES` to `""` in `apps/auth-api/wrangler.jsonc`
-and merge; CI deploys the Worker. Each host in China moves back to the distance rule at its next
-ticket, when its new home answers `/health/ready`, and its members follow. No host or database change
-is necessary. For a faster revert, set the same empty value in the Cloudflare dashboard (Workers,
-`openbot-auth-api`, Settings, Variables). The CI deploy uses `--keep-vars`, but a value in
-`wrangler.jsonc` replaces the dashboard value, so each later push to `main` puts the rule back until
-the empty value is merged.
+To revert the China rule, remove only the `CN=us+sfo` entry from `REMOTE_SIGNAL_HOME_COUNTRIES` in
+`apps/auth-api/wrangler.jsonc` and merge; CI deploys the Worker. Each host in China moves back to the
+distance rule at its next ticket, when its new home answers `/health/ready`, and its members follow.
+To revert the Southeast Asia rule, remove its six `sg+jp` entries and remove `sg` from
+`REMOTE_SIGNAL_SPREAD_HOMES`; the hosts in these countries go back to `sg` at their next ticket. Do not
+set the whole variable to `""`: that removes both rules. No host or database change is necessary. For
+a faster revert, set the same new value in the Cloudflare dashboard (Workers, `openbot-auth-api`,
+Settings, Variables). The CI deploy uses `--keep-vars`, but a value in `wrangler.jsonc` replaces the
+dashboard value, so each later push to `main` puts the old value back until the new value is merged.
 
 To roll back one machine, remove it from `REMOTE_SIGNAL_HOMES`, `REMOTE_SIGNAL_HOME_LOCATIONS`,
 `REMOTE_AUTH_WEBHOOK_URLS` and `REMOTE_SIGNAL_HOME_COUNTRIES` in one deploy. A home that stays in
