@@ -212,10 +212,12 @@ import {
   AGENT_THREAD_QUEUE_CAPABILITY,
   AGENT_THREAD_QUEUE_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-thread-queue-v1";
+import { AGENT_THREAD_READS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-reads-events-v1";
 import {
   AGENT_THREAD_REPLIES_CAPABILITY,
   AGENT_THREAD_REPLIES_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-thread-replies-v1";
+import { AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-requests-events-v1";
 import {
   AGENT_THREAD_REQUESTS_CAPABILITY,
   AGENT_THREAD_REQUESTS_ROUTES,
@@ -20722,6 +20724,113 @@ try {
         field(tasks.body, "tasks", 1, "id") === "task-idle" &&
         field(tasks.body, "tasks", 1, "awaitedReplies") === undefined,
       [summary(listed), summary(tasks)],
+    );
+    const openRequestsSocket = async (capabilities: string[]) => {
+      const socket = new WebSocket(`ws://127.0.0.1:${port}${TEAM_API_ROUTES.events}`, [
+        TEAM_PROTOCOL_V1_WEBSOCKET,
+        `openbot-token.${bobToken}`,
+      ]);
+      const seen: unknown[] = [];
+      const waiters = new Set<() => void>();
+      let scopeSeen = false;
+      socket.addEventListener("message", (message) => {
+        const value = JSON.parse(String(message.data));
+        if (isDynamicRecord(value) && value.type === "agent-thread-reads-changed") scopeSeen = true;
+        if (
+          isDynamicRecord(value) &&
+          (value.type === "agent-thread-requests-changed" || value.type === "conversation-invalidated")
+        ) {
+          seen.push(value);
+          for (const wake of waiters) wake();
+        }
+      });
+      await new Promise<void>((resolveOpen, reject) => {
+        socket.addEventListener("open", () => resolveOpen(), { once: true });
+        socket.addEventListener("error", () => reject(new Error("The event socket did not open.")), { once: true });
+      });
+      socket.send(
+        JSON.stringify({
+          type: "agent-event-scope",
+          includeConversations: false,
+          capabilities: [...capabilities, AGENT_THREAD_READS_EVENTS_CAPABILITY],
+        }),
+      );
+      for (let attempt = 0; attempt < 100 && !scopeSeen; attempt += 1) {
+        for (const listener of agentEventListeners)
+          listener({ type: "agent-thread-reads-changed", agentId: "agent-ada" });
+        await new Promise((resolveWait) => setTimeout(resolveWait, 50));
+      }
+      if (!scopeSeen) throw new Error("The event socket did not take its capabilities.");
+      const barrier = (revision: number) =>
+        new Promise<boolean>((resolveBarrier) => {
+          const arrived = () => seen.some((value) => isDynamicRecord(value) && value.revision === revision);
+          if (arrived()) return resolveBarrier(true);
+          const timer = setTimeout(() => {
+            waiters.delete(wake);
+            resolveBarrier(false);
+          }, 5_000);
+          const wake = () => {
+            if (!arrived()) return;
+            clearTimeout(timer);
+            waiters.delete(wake);
+            resolveBarrier(true);
+          };
+          waiters.add(wake);
+        });
+      return { socket, seen, barrier };
+    };
+    const emitAgentEvent = (event: AgentEvent) => {
+      for (const listener of agentEventListeners) listener(event);
+    };
+    const pushedRequests = {
+      agentId: "agent-ada",
+      threads: [
+        {
+          taskId: "task-idle",
+          requests: [{ messageId: "message-asked", recipientAgentId: "agent-grace", status: "running" as const }],
+        },
+      ],
+    };
+    const withEvents = await openRequestsSocket([AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY]);
+    const withoutEvents = await openRequestsSocket([]);
+    emitAgentEvent({ type: "conversation-invalidated", agentId: "agent-ada", revision: 91_000 });
+    const scoped = (await withEvents.barrier(91_000)) && (await withoutEvents.barrier(91_000));
+    emitAgentEvent({ type: "agent-thread-requests-changed", requests: pushedRequests });
+    emitAgentEvent({ type: "agent-thread-requests-changed", requests: { agentId: "agent-ada", threads: [] } });
+    emitAgentEvent({ type: "conversation-invalidated", agentId: "agent-ada", revision: 91_001 });
+    const settled = (await withEvents.barrier(91_001)) && (await withoutEvents.barrier(91_001));
+    withEvents.socket.close();
+    withoutEvents.socket.close();
+    const requestEvents = (seen: unknown[]) =>
+      seen.filter((value) => isDynamicRecord(value) && value.type === "agent-thread-requests-changed");
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const olderCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "a socket that declares agent-thread-requests-events-v1 gets each new request list of an agent, also an empty one, and a socket without it gets none",
+      scoped &&
+        settled &&
+        isDeepStrictEqual(requestEvents(withEvents.seen), [
+          { type: "agent-thread-requests-changed", requests: pushedRequests },
+          { type: "agent-thread-requests-changed", requests: { agentId: "agent-ada", threads: [] } },
+        ]) &&
+        requestEvents(withoutEvents.seen).length === 0 &&
+        list(field(compatibility.body, "capabilities")).includes(AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY) &&
+        !list(field(olderCompatibility.body, "capabilities")).includes(AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY),
+      [withEvents.seen, withoutEvents.seen, summary(compatibility)],
+    );
+    accessLevels = { revision: 99, everyone: { "agent-ada": "view" }, roles: [] };
+    const viewOnly = await openRequestsSocket([AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY]);
+    emitAgentEvent({ type: "conversation-invalidated", agentId: "agent-ada", revision: 91_002 });
+    const viewOnlyScoped = await viewOnly.barrier(91_002);
+    emitAgentEvent({ type: "agent-thread-requests-changed", requests: pushedRequests });
+    emitAgentEvent({ type: "conversation-invalidated", agentId: "agent-ada", revision: 91_003 });
+    const viewOnlySettled = viewOnlyScoped && (await viewOnly.barrier(91_003));
+    viewOnly.socket.close();
+    accessLevels = { revision: 100, everyone: {}, roles: [] };
+    check(
+      "a member who can only view the agent gets no request list event, as the thread requests route refuses that member",
+      viewOnlySettled && requestEvents(viewOnly.seen).length === 0,
+      viewOnly.seen,
     );
     queuedTaskHold = "sign-in";
     const olderHold = await call("POST", AGENT_TASKS_ROUTES.list, {
