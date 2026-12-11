@@ -1,4 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
+import { Socket } from "node:net";
+import type { Writable } from "node:stream";
 import type { RunningProcess } from "./process-launch";
 
 export const PROVIDER_PROCESS_GROUP = process.platform !== "win32";
@@ -46,10 +48,82 @@ function endGroupsOnQuit(): void {
 function endGroupOnQuit(leader: number): () => void {
   if (groupsToEndOnQuit.size === 0) process.once("exit", endGroupsOnQuit);
   groupsToEndOnQuit.add(leader);
+  watchGroupAfterCrash(leader);
   return () => {
-    if (!groupsToEndOnQuit.delete(leader) || groupsToEndOnQuit.size > 0) return;
+    if (!groupsToEndOnQuit.delete(leader)) return;
+    crashWatcherInput?.write(`-${leader}\n`);
+    if (groupsToEndOnQuit.size > 0) return;
     process.off("exit", endGroupsOnQuit);
   };
+}
+
+const CRASH_KILL_GRACE_SECONDS = 5;
+
+const CRASH_WATCH_SCRIPT = [
+  "set -f",
+  "tracked=''",
+  "while IFS= read -r line; do",
+  `  id=\${line#?}`,
+  "  case $id in ''|*[!0-9]*) continue ;; esac",
+  "  case $line in",
+  '    +*) tracked="$tracked $id:$(ps -o lstart= -p "$id" 2>/dev/null | tr -d \' \')" ;;',
+  `    -*) kept=""; for entry in $tracked; do [ "\${entry%%:*}" = "$id" ] || kept="$kept $entry"; done; tracked=$kept ;;`,
+  "  esac",
+  "done",
+  "groups=''",
+  "for entry in $tracked; do",
+  `  id=\${entry%%:*}`,
+  "  now=$(ps -o lstart= -p \"$id\" 2>/dev/null | tr -d ' ')",
+  `  [ -z "$now" ] || [ "$now" = "\${entry#*:}" ] || continue`,
+  '  groups="$groups $id"',
+  "done",
+  '[ -n "$groups" ] || exit 0',
+  "members() {",
+  '  ps -A -o pgid= -o pid= -o stat= -o lstart= | awk -v groups="$groups" \'BEGIN { n = split(groups, list, " "); for (i = 1; i <= n; i++) wanted[list[i]] = 1 } ($1 in wanted) && $3 !~ /^Z/ { $3 = ""; $1 = $1; print }\'',
+  "}",
+  "before=$(members)",
+  '[ -n "$before" ] || exit 0',
+  'for id in $groups; do kill -s TERM -- "-$id" 2>/dev/null; done',
+  'sleep "$1"',
+  'members | BEFORE="$before" awk \'BEGIN { n = split(ENVIRON["BEFORE"], lines, "\\n"); for (i = 1; i <= n; i++) seen[lines[i]] = 1 } ($0 in seen) { print $1 }\' | sort -u | while read -r id; do kill -s KILL -- "-$id" 2>/dev/null; done',
+].join("\n");
+
+let crashWatcherInput: Writable | null = null;
+
+function startCrashWatcher(): Writable | null {
+  try {
+    const watcher = spawn(
+      "/bin/sh",
+      ["-c", CRASH_WATCH_SCRIPT, "openbot-group-watch", String(CRASH_KILL_GRACE_SECONDS)],
+      {
+        detached: true,
+        stdio: ["pipe", "ignore", "ignore"],
+        env: { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", LC_ALL: "C" },
+      },
+    );
+    const input = watcher.stdin;
+    const stopped = () => {
+      if (crashWatcherInput === input) crashWatcherInput = null;
+    };
+    watcher.once("error", stopped);
+    watcher.once("exit", stopped);
+    input.on("error", stopped);
+    watcher.unref();
+    if (input instanceof Socket) input.unref();
+    return input;
+  } catch {
+    return null;
+  }
+}
+
+function watchGroupAfterCrash(leader: number): void {
+  if (!PROVIDER_PROCESS_GROUP) return;
+  if (crashWatcherInput) {
+    crashWatcherInput.write(`+${leader}\n`);
+    return;
+  }
+  crashWatcherInput = startCrashWatcher();
+  for (const tracked of groupsToEndOnQuit) crashWatcherInput?.write(`+${tracked}\n`);
 }
 
 type GroupReadFailure = Error & { code?: string | number | null; killed?: boolean; signal?: NodeJS.Signals | null };
