@@ -51,7 +51,7 @@ import type { SidePanelsState } from "./stores/panels-store";
 import { createPendingSendStore } from "./stores/pending-send-store";
 import type { SideQuestionState } from "./stores/side-question-store";
 import { createVoiceSessions } from "./stores/voice-session-store";
-import type { VoiceCloudStream } from "./stores/voice-store";
+import type { VoiceCloudStream, VoiceLanguageChoiceReason } from "./stores/voice-store";
 import type { VoiceStopNotice } from "./voice-status";
 
 export interface FeedbackFix {
@@ -283,7 +283,9 @@ export function createStableConversationState(
   const [voiceStopNotice, setVoiceStopNotice] = createSignal<(ConversationTarget & { notice: VoiceStopNotice }) | null>(
     null,
   );
-  const [voiceLanguageChoice, setVoiceLanguageChoice] = createSignal<ConversationTarget | null>(null);
+  const [voiceLanguageChoice, setVoiceLanguageChoice] = createSignal<
+    (ConversationTarget & { reason: VoiceLanguageChoiceReason }) | null
+  >(null);
   const [browserPipBounds, setBrowserPipBounds] = createSignal<BrowserBounds | null>(
     readStoredBounds(BROWSER_PIP_STORAGE_KEY),
   );

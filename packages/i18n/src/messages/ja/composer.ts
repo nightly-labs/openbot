@@ -119,6 +119,8 @@ export const messages = {
   "composer.voice.languageNotice":
     "音声入力は英語など 25 のヨーロッパ言語から言語を自動で判別します。ほかの言語の場合や、違う言語で書かれる場合は、大きなモデル（{size}）を使ってください。その場合、テキストは停止後に表示されます。",
   "composer.voice.languageNotice.action": "別の言語を話す",
+  "composer.voice.noSpeechLanguageNotice":
+    "音声が検出されませんでした。音声入力が分かるのは英語など 25 のヨーロッパ言語だけです。ほかの言語で話した場合は、大きなモデル（{size}）を使ってください。その場合、テキストは停止後に表示されます。",
   "composer.send.saveQueued": "キューのメッセージを保存",
   "composer.send.voice": "音声メッセージを送信",
   "composer.send.message": "メッセージを送信",

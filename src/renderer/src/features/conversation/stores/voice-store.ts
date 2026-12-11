@@ -106,10 +106,13 @@ export interface VoiceStoreDeps {
   setConversationError: (target: ConversationTarget, message: string) => void;
   viewIsMounted: () => boolean;
   setVoiceStopNotice?: (target: ConversationTarget, notice: VoiceStopNotice | null) => void;
-  offerVoiceLanguageChoice?: (target: ConversationTarget) => void;
+  offerVoiceLanguageChoice?: (target: ConversationTarget, reason: VoiceLanguageChoiceReason) => void;
+  withdrawNoSpeechLanguageChoice?: (target: ConversationTarget) => void;
   hooks: VoiceSubmitHooks;
   thread?: VoiceThreadHooks;
 }
+
+export type VoiceLanguageChoiceReason = "transcribed" | "noSpeech";
 
 interface VoiceThreadHooks {
   openDraftKey: () => string | undefined;
@@ -144,6 +147,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
         (threadKey !== undefined && deps.thread?.besideDraftKey?.() === threadKey));
     if (threadKey === undefined) {
       deps.setVoiceStopNotice?.(target, null);
+      deps.withdrawNoSpeechLanguageChoice?.(target);
       deps.clearConversationError(target);
       deps.setComposerError(null);
     }
@@ -422,6 +426,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
     const analytics = desktopAnalytics.scope();
     const audioDurationSeconds = deps.voiceElapsedSeconds();
     const startedAt = performance.now();
+    let noSpeech = false;
     try {
       await resources.voiceLiveRequest;
       const voice = conversationRuntime(deps.props).voice;
@@ -441,7 +446,10 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
         const rest = await voice.transcribe({ audio: samplesToWav(samples.subarray(segments.samples)) });
         result = { text: joinTranscriptText(segments.text, rest.text.trim()) };
       }
-      if (!result.text.trim()) throw new Error(currentText().t("composer.voice.noSpeechDetected"));
+      if (!result.text.trim()) {
+        noSpeech = true;
+        throw new Error(currentText().t("composer.voice.noSpeechDetected"));
+      }
       analytics.track("voice_transcription", {
         result: "succeeded",
         audio_duration_seconds: audioDurationSeconds,
@@ -492,7 +500,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
           deps.setComposerFocusRequest((current) => current + 1);
         }
       }
-      if (offerLanguageChoice) deps.offerVoiceLanguageChoice?.(recordingTarget);
+      if (offerLanguageChoice) deps.offerVoiceLanguageChoice?.(recordingTarget, "transcribed");
     } catch (error) {
       analytics.track("voice_transcription", {
         result: "failed",
@@ -503,6 +511,10 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
       if (!resources.voiceDisposed && threadKey !== undefined) deps.thread?.reportError(voiceTranscriptionError(error));
       else if (!resources.voiceDisposed) {
         const target = { agentId: targetAgentId, serverId: targetServerId };
+        if (noSpeech && offerLanguageChoice && deps.offerVoiceLanguageChoice) {
+          deps.offerVoiceLanguageChoice(target, "noSpeech");
+          return;
+        }
         deps.setConversationErrors((current) => ({
           ...current,
           [composerDraftKey(target)]: voiceTranscriptionError(error),

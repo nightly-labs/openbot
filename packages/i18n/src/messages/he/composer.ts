@@ -118,6 +118,8 @@ export const messages = {
   "composer.voice.languageNotice":
     "ההכתבה מזהה את השפה בעצמה, ב-25 שפות אירופיות כמו אנגלית. לשפה אחרת, או כשהמילים שלך יוצאות בשפה הלא נכונה, יש להשתמש במודל גדול יותר ({size}). הטקסט יופיע אז אחרי שעוצרים.",
   "composer.voice.languageNotice.action": "שפה אחרת",
+  "composer.voice.noSpeechLanguageNotice":
+    "לא זוהה דיבור. ההכתבה מכירה רק 25 שפות אירופיות, כמו אנגלית. אם דיברת בשפה אחרת, יש להשתמש במודל גדול יותר ({size}). הטקסט יופיע אז אחרי שעוצרים.",
   "composer.send.saveQueued": "שמירת ההודעה בתור",
   "composer.send.voice": "שליחת הודעה קולית",
   "composer.send.message": "שליחת הודעה",

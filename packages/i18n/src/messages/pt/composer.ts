@@ -122,6 +122,8 @@ export const messages = {
   "composer.voice.languageNotice":
     "O ditado detecta sozinho o idioma, entre 25 idiomas europeus como o inglês. Para outro idioma, ou quando suas palavras saem no idioma errado, use um modelo maior ({size}). O texto então aparece depois que você para.",
   "composer.voice.languageNotice.action": "Falo outro idioma",
+  "composer.voice.noSpeechLanguageNotice":
+    "Nenhuma fala foi detectada. O ditado conhece só 25 idiomas europeus, como o inglês. Se você falou outro idioma, use um modelo maior ({size}). O texto então aparece depois que você para.",
   "composer.send.saveQueued": "Salvar mensagem na fila",
   "composer.send.voice": "Enviar mensagem de voz",
   "composer.send.message": "Enviar mensagem",
