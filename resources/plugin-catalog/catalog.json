@@ -1155,6 +1155,12 @@
       "detailSha256": "b5f7415c7bfda2cf1ffcd04119f77fae828c884412435bed884ce81a13506337"
     },
     {
+      "slug": "ord1nary",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "b7bf2a062b991f273e780b9378b64012fc72420f260b5c2a26036a017a4a9811"
+    },
+    {
       "slug": "otter",
       "version": "1.0.0",
       "featured": false,
