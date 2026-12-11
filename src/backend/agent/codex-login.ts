@@ -92,6 +92,7 @@ export interface CodexLoginHost {
   isConnecting(): boolean;
   clearConnectionState(): void;
   setFailure(error: unknown, version?: string | null): void;
+  signedIn(): Effect.Effect<void>;
 }
 
 export class CodexLoginFlow {
@@ -233,7 +234,10 @@ export class CodexLoginFlow {
           isCurrent: () => this.#pending === pending,
         })
         .pipe(toCodexLoginFailed);
-      if (this.#pending === pending) this.#pending = null;
+      if (this.#pending === pending) {
+        this.#pending = null;
+        yield* this.#host.signedIn();
+      }
       end(pending, true);
     }).pipe(
       Effect.catch((failure) =>
