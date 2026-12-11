@@ -9,7 +9,6 @@ import { createPiCustomEndpointExtension } from "../src/backend/pi-custom-endpoi
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/pi-custom-endpoints-subagent");
 const KEY = "sk-e2e-subagent-key";
-const SECRET_VARIABLE = "OPENBOT_PI_CUSTOM_ENDPOINTS";
 const REGISTRY_KEY = "pi-subagents.required-child-extensions.v1";
 
 const CHILD_RUNNER = `const [extensionPath, mode] = process.argv.slice(2);
@@ -33,7 +32,6 @@ handlers.session_shutdown?.({ reason: "quit" }, ctx);
 const afterShutdown = registry?.bySession instanceof Map ? registry.bySession.has("parent-session") : false;
 process.stdout.write(JSON.stringify({
   registered,
-  secretLeft: process.env.${SECRET_VARIABLE} !== undefined,
   snapshot: snapshot ? [...snapshot] : null,
   frozen,
   afterShutdown,
@@ -42,7 +40,6 @@ process.stdout.write(JSON.stringify({
 
 interface ChildResult {
   registered: { id: string; apiKey: string; models: string[] }[];
-  secretLeft: boolean;
   snapshot: { id: string; path: string }[] | null;
   frozen: boolean | null;
   afterShutdown: boolean;
@@ -52,7 +49,6 @@ interface Report {
   passed: boolean;
   error?: string;
   asyncChild?: ChildResult;
-  mainProcess?: ChildResult;
   leftovers?: string[];
 }
 
@@ -101,7 +97,7 @@ try {
   const stateDirectory = join(root, "state");
   const runner = join(root, "child-runner.mjs");
   await writeFile(runner, CHILD_RUNNER);
-  const asyncEnvironment = environmentWithout([SECRET_VARIABLE], {});
+  const asyncEnvironment = environmentWithout(["OPENBOT_PI_CUSTOM_ENDPOINTS"], {});
 
   const crashLeftover = join(stateDirectory, "openbot-pi-endpoints-old123");
   const samePidLeftover = join(stateDirectory, `openbot-pi-endpoints-${process.pid}-old456`);
@@ -119,7 +115,7 @@ try {
     "Every copy that this process did not make must go, also one with the same PID after a container restart.",
   );
 
-  assert.deepEqual(Object.keys(extension.environment), [SECRET_VARIABLE], "No path variable may reach tool processes.");
+  assert.deepEqual(extension.environment, {}, "No endpoint data may go to the Pi environment or its tool processes.");
   assert.ok(!(await readFile(extension.path, "utf8")).includes(KEY), "The extension file must not hold the key.");
   const payload = join(extension.path, "..", "endpoints.json");
   assert.equal((await stat(payload)).mode & 0o777, 0o600, "Only the user may read the saved payload.");
@@ -137,17 +133,6 @@ try {
   assert.deepEqual(asyncChild.snapshot, [{ id: "openbot-custom-endpoints", path: extensionRealPath }]);
   assert.equal(asyncChild.frozen, true, "The registry snapshot must be frozen as pi-subagents expects.");
   assert.equal(asyncChild.afterShutdown, false, "A session shutdown must remove the registration.");
-
-  const mainProcess = await runChild(runner, extension.path, "fresh", {
-    ...asyncEnvironment,
-    [SECRET_VARIABLE]: extension.environment[SECRET_VARIABLE],
-  });
-  report.mainProcess = mainProcess;
-  assert.deepEqual(
-    mainProcess.registered.map((item) => item.id),
-    ["hades"],
-  );
-  assert.equal(mainProcess.secretLeft, false, "The extension must delete the payload variable.");
 
   const foreign = await runChild(runner, extension.path, "foreign-registry", asyncEnvironment);
   assert.deepEqual(

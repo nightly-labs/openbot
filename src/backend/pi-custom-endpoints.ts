@@ -12,7 +12,6 @@ import {
 import type { PiMcpExtension } from "./pi-mcp";
 import { providerCall } from "./provider-client-effects";
 
-const VARIABLE = "OPENBOT_PI_CUSTOM_ENDPOINTS";
 const FOLDER_PREFIX = "openbot-pi-endpoints-";
 const EXTENSION_FILE = "custom-endpoints.mjs";
 const PAYLOAD_FILE = "endpoints.json";
@@ -161,8 +160,7 @@ function loadInSubagents(pi, extensionPath) {
 export default function (pi) {
   const extensionPath = ownPath();
   const slot = Symbol.for("openbot.pi.customEndpoints");
-  globalThis[slot] ??= process.env.${VARIABLE} ?? savedPayload(extensionPath);
-  delete process.env.${VARIABLE};
+  globalThis[slot] ??= savedPayload(extensionPath);
   const payload = globalThis[slot];
   if (!payload) return;
   loadInSubagents(pi, extensionPath);
@@ -266,7 +264,7 @@ export const createPiCustomEndpointExtension = Effect.fn("PiCustomEndpoints.crea
   }).pipe(Effect.onError(() => removeFolder(folder).pipe(Effect.orDie)));
   return {
     path,
-    environment: { [VARIABLE]: json },
+    environment: {},
     secrets: piCustomEndpointSecrets(usable),
     close: () => removeFolder(folder),
   } satisfies PiMcpExtension;
