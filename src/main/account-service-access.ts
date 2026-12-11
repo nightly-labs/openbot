@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { sourceText } from "@openbot/i18n/source";
-import { app, net } from "electron";
+import { app } from "electron";
 import { CentralAuthManager, readCentralAuthApiUrl, readMobileConnectApiUrl } from "./central-auth-manager";
 import type { CompanySignInBrowser } from "./company-sign-in-browser";
 import {
@@ -9,6 +9,7 @@ import {
   type SecretStorage,
   type SecretStorageCipher,
 } from "./secret-storage-cipher";
+import { netFetchWithoutCredentials } from "./session-net-fetch";
 
 const CENTRAL_AUTH_FILE = "openbot-central-auth-v1.bin";
 
@@ -27,19 +28,8 @@ export function safeStorageCipher(
   return secretStorage().cipher(() => sourceText(unavailableKey));
 }
 
-async function accountServiceFetch(input: string | URL | Request, init?: RequestInit): Promise<Response> {
-  try {
-    return await net.fetch(input instanceof URL ? input.href : input, {
-      ...init,
-      credentials: "omit",
-      cache: "no-store",
-    });
-  } catch (error) {
-    if (!(error instanceof Error)) throw error;
-    const code = /^net::(ERR_[A-Z0-9_]+)$/u.exec(error.message)?.[1];
-    if (code === undefined) throw error;
-    throw new TypeError("fetch failed", { cause: Object.assign(error, { code }) });
-  }
+function accountServiceFetch(input: string | URL | Request, init?: RequestInit): Promise<Response> {
+  return netFetchWithoutCredentials(input instanceof URL ? input.href : input, init);
 }
 
 export function centralAuthApiUrl(): string {
