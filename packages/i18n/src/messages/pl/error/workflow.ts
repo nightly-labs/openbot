@@ -132,6 +132,8 @@ export const messages = {
     "Ten model Higgsfield wymaga planu Higgsfield. Wybierz plan na higgsfield.ai/pricing albo inny model.",
   "error.workflow.higgsfieldBlocked":
     "Higgsfield nie utworzył pliku, bo zatrzymała go kontrola treści. Zmień prompt lub obrazy wejściowe, a potem uruchom krok ponownie.",
+  "error.workflow.higgsfieldFramesWithReferences":
+    "Ten model Higgsfield nie może użyć klatki początkowej ani końcowej razem z materiałami referencyjnymi. Usuń klatki albo referencje, a potem uruchom krok ponownie.",
   "error.workflow.higgsfieldFailed": "Higgsfield nie mógł utworzyć pliku: {reason}",
   "error.workflow.higgsfieldTimeout":
     "Higgsfield nie skończył pliku na czas. Sprawdź swoją historię na higgsfield.ai, zanim uruchomisz krok ponownie.",

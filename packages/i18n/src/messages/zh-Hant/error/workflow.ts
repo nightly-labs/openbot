@@ -105,6 +105,8 @@ export const messages = {
     "此 Higgsfield 模型需要 Higgsfield 方案。請在 higgsfield.ai/pricing 選擇方案，或選擇其他模型。",
   "error.workflow.higgsfieldBlocked":
     "Higgsfield 的內容檢查攔截了該檔案，因此未生成。請修改提示詞或輸入圖片，然後再次執行該步驟。",
+  "error.workflow.higgsfieldFramesWithReferences":
+    "此 Higgsfield 模型不能將起始幀或結束幀與參考媒體一起使用。請移除幀或參考內容，然後重新執行此步驟。",
   "error.workflow.higgsfieldFailed": "Higgsfield 無法生成檔案：{reason}",
   "error.workflow.higgsfieldTimeout":
     "Higgsfield 未能按時完成檔案。再次執行該步驟前，請先檢視 higgsfield.ai 上的歷史記錄。",

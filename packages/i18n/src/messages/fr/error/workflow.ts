@@ -143,6 +143,8 @@ export const messages = {
     "Ce modèle Higgsfield nécessite un forfait Higgsfield. Choisissez un forfait sur higgsfield.ai/pricing, ou sélectionnez un autre modèle.",
   "error.workflow.higgsfieldBlocked":
     "Higgsfield n'a pas créé le fichier, car son contrôle de contenu l'a arrêté. Modifiez le prompt ou les images d'entrée, puis relancez l'étape.",
+  "error.workflow.higgsfieldFramesWithReferences":
+    "Ce modèle Higgsfield ne peut pas utiliser d'image de début ou de fin avec des médias de référence. Retirez les images ou les références, puis relancez l'étape.",
   "error.workflow.higgsfieldFailed": "Higgsfield n'a pas pu créer le fichier : {reason}",
   "error.workflow.higgsfieldTimeout":
     "Higgsfield n'a pas terminé le fichier à temps. Consultez votre historique sur higgsfield.ai avant de relancer l'étape.",

@@ -10,7 +10,12 @@ import {
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Duration, Effect } from "effect";
-import { type HiggsfieldCatalogEntry, type HiggsfieldPlan, higgsfieldCatalogEntry } from "./higgsfield-catalog";
+import {
+  framesConflictWithReferences,
+  type HiggsfieldCatalogEntry,
+  type HiggsfieldPlan,
+  higgsfieldCatalogEntry,
+} from "./higgsfield-catalog";
 import {
   callMediaTool,
   connectSignedIn,
@@ -80,6 +85,8 @@ function higgsfieldFailure(reason: string | null, answer: DynamicRecord | null =
     return mediaFail(sourceText("error.workflow.higgsfieldNeedsPlan"));
   if (answer?.upgrade_url !== undefined || answer?.recovery_tool === "show_plans_and_credits")
     return mediaFail(sourceText("error.workflow.higgsfieldNoCredits"));
+  if (reason && framesConflictWithReferences(reason))
+    return mediaFail(sourceText("error.workflow.higgsfieldFramesWithReferences"));
   return reason ? mediaFail(sourceText("error.workflow.higgsfieldFailed", { reason })) : mediaFailed();
 }
 
@@ -143,6 +150,8 @@ function chosenMode(specs: WorkflowMediaSpecs, plan: HiggsfieldPlan): string | n
   return value !== undefined && plan.modes && Object.hasOwn(plan.modes, value) ? value : null;
 }
 
+const isFrame = (media: { role: string }) => media.role === "start_image" || media.role === "end_image";
+
 function requestMedias(
   plan: HiggsfieldPlan,
   pictures: (role: MediaPictureRole) => string[],
@@ -160,7 +169,9 @@ function requestMedias(
           .map((value) => ({ value, role: target.role }))
       : [];
   };
-  return [...requestPictures(plan, media), ...clip("videos"), ...clip("audios")];
+  const sentPictures = requestPictures(plan, media);
+  if (plan.framesOnly && sentPictures.some(isFrame)) return sentPictures;
+  return [...sentPictures, ...clip("videos"), ...clip("audios")];
 }
 
 function requestPictures(
@@ -188,8 +199,7 @@ function requestPictures(
 
 function requestMode(plan: HiggsfieldPlan, medias: readonly { role: string }[]): string | undefined {
   if (!plan.mode) return undefined;
-  if (medias.some((media) => media.role === "start_image" || media.role === "end_image"))
-    return plan.mode.frames ?? plan.mode.text;
+  if (medias.some(isFrame)) return plan.mode.frames ?? plan.mode.text;
   return medias.length > 0 ? (plan.mode.references ?? plan.mode.text) : plan.mode.text;
 }
 
