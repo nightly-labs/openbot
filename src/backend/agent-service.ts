@@ -2361,6 +2361,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                 deliveryIds.includes(wait.requestMessageId) ||
                 (wait.wakeDeliveryId !== null && deliveryIds.includes(wait.wakeDeliveryId)),
             ),
+        wakesOnlyClosedWaits: (deliveryIds) =>
+          deliveryIds.every((deliveryId) => this.#routines.continuesWait(deliveryId)),
         routineAnswered: (agentId, deliveryId, answer) => {
           const agent = this.#store.get(agentId);
           const run = this.#routines.runForDelivery(deliveryId);
