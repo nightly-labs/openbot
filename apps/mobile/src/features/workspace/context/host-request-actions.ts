@@ -1644,19 +1644,21 @@ export function createHostRequestActions({
             ...(upcomingRunLimit === undefined ? {} : { upcomingRunLimit }),
           },
         );
-        return owners ? ownersCalendar(calendar, owners) : calendar;
+        if (calendar) return owners ? ownersCalendar(calendar, owners) : calendar;
       }
       return builtRoutineCalendar(input, serverId, owners, upcomingRunLimit);
     },
-    loadCompactRoutineCalendar: async (input, serverId) =>
-      has(serverId, ROUTINE_CALENDAR_CAPABILITY)
-        ? teamApi(serverId)(
+    loadCompactRoutineCalendar: async (input, serverId) => {
+      const fromHost = has(serverId, ROUTINE_CALENDAR_CAPABILITY)
+        ? await teamApi(serverId)(
             "POST",
             ROUTINE_CALENDAR_ROUTES.calendar,
             decodeCompactRoutineCalendar,
             hostCalendarRange(input),
           )
-        : compactRoutineCalendar(await builtRoutineCalendar(input, serverId)),
+        : null;
+      return fromHost ?? compactRoutineCalendar(await builtRoutineCalendar(input, serverId));
+    },
     loadHostAnalytics: (input, serverId) =>
       runTeamRequest(readHostAnalytics(teamApi(serverId), capabilities.get(serverId) ?? [], input)),
     searchMessages: (query, serverId, cursor) =>

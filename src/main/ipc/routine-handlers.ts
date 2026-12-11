@@ -179,15 +179,17 @@ export function routineIpcHandlers({
       }),
       routineCalendar: scopedHandler(parseRoutineCalendar, {
         local: (input) => calendar(input, localRoutineCalendarSource(service)),
-        remote: (input, serverId) =>
-          remoteServers.supportsCapability(serverId, ROUTINE_CALENDAR_CAPABILITY)
-            ? runCauseEffect(
+        remote: async (input, serverId) => {
+          const fromHost = remoteServers.supportsCapability(serverId, ROUTINE_CALENDAR_CAPABILITY)
+            ? await runCauseEffect(
                 remoteServers.request(serverId, ROUTINE_CALENDAR_ROUTES.calendar, decodeRoutineCalendarResponse, {
                   method: "POST",
                   body: { from: input.from, to: input.to },
                 }),
               )
-            : calendar(input, remoteCalendarSource(remoteServers, serverId)),
+            : null;
+          return fromHost ?? calendar(input, remoteCalendarSource(remoteServers, serverId));
+        },
       }),
     },
   };

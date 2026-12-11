@@ -54,19 +54,24 @@ export function webScheduleSource(
   }
 
   return {
-    calendar: (input, serverId) =>
-      workspace.state.capabilities.includes(ROUTINE_CALENDAR_CAPABILITY)
-        ? hostRequest(serverId)("POST", ROUTINE_CALENDAR_ROUTES.calendar, decodeRoutineCalendarResponse, {
+    calendar: async (input, serverId) => {
+      const fromHost = workspace.state.capabilities.includes(ROUTINE_CALENDAR_CAPABILITY)
+        ? await hostRequest(serverId)("POST", ROUTINE_CALENDAR_ROUTES.calendar, decodeRoutineCalendarResponse, {
             from: input.from,
             to: input.to,
           })
-        : runTeamEffect(
-            buildRoutineCalendar(
-              { from: new Date(input.from), to: new Date(input.to) },
-              new Date(),
-              source(serverId),
-            ).pipe(Effect.mapError((error) => error.cause)),
-          ),
+        : null;
+      return (
+        fromHost ??
+        runTeamEffect(
+          buildRoutineCalendar(
+            { from: new Date(input.from), to: new Date(input.to) },
+            new Date(),
+            source(serverId),
+          ).pipe(Effect.mapError((error) => error.cause)),
+        )
+      );
+    },
     onStale(serverId, stale) {
       const stopEvents = workspace.onHostEvent((event) => {
         if (workspace.state.host?.hostId === serverId && changesSchedule(event)) stale();

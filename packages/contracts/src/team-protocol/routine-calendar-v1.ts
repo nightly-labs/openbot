@@ -66,11 +66,16 @@ const scheduled = fields({
   times: list(count, ROUTINE_CALENDAR_LIMITS.runs),
 });
 
-const calendar = fields({
-  routines: list(routine, ROUTINE_CALENDAR_LIMITS.routines),
-  history: list(history, ROUTINE_CALENDAR_LIMITS.routines),
-  scheduled: list(scheduled, ROUTINE_CALENDAR_LIMITS.routines),
-});
+const calendar = fields(
+  {
+    routines: list(routine, ROUTINE_CALENDAR_LIMITS.routines),
+    history: list(history, ROUTINE_CALENDAR_LIMITS.routines),
+    scheduled: list(scheduled, ROUTINE_CALENDAR_LIMITS.routines),
+  },
+  { tooLarge: boolean },
+);
+
+export const ROUTINE_CALENDAR_TOO_LARGE = { routines: [], history: [], scheduled: [], tooLarge: true } as const;
 
 export const ROUTINE_CALENDAR_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   [
@@ -179,7 +184,8 @@ function historyRuns(value: unknown): unknown[] {
   }));
 }
 
-export function decodeCompactRoutineCalendar(value: unknown): CompactRoutineCalendar {
+export function decodeCompactRoutineCalendar(value: unknown): CompactRoutineCalendar | null {
+  if (isDynamicRecord(value) && value.tooLarge === true) return null;
   if (!isDynamicRecord(value) || !Array.isArray(value.history) || !Array.isArray(value.scheduled))
     throw new Error(INVALID_CALENDAR);
   const fromHost = { routines: value.routines, runs: value.history.flatMap(historyRuns) };
@@ -206,6 +212,7 @@ export function routineCalendarOfCompact(compact: CompactRoutineCalendar): Routi
   };
 }
 
-export function decodeRoutineCalendarResponse(value: unknown): RoutineCalendar {
-  return routineCalendarOfCompact(decodeCompactRoutineCalendar(value));
+export function decodeRoutineCalendarResponse(value: unknown): RoutineCalendar | null {
+  const compact = decodeCompactRoutineCalendar(value);
+  return compact ? routineCalendarOfCompact(compact) : null;
 }

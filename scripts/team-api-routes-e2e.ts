@@ -21466,7 +21466,12 @@ try {
       ...onCalendar,
       json: future,
     });
-    const decoded = decodeRoutineCalendarResponse(ownerCalendar.body);
+    const calendarOf = (body: Json | undefined) => {
+      const calendar = decodeRoutineCalendarResponse(body);
+      assert.ok(calendar, "The host said that the routine calendar is too large.");
+      return calendar;
+    };
+    const decoded = calendarOf(ownerCalendar.body);
     const archived = channels.store.archivedIds();
     const owners: RoutineCalendarOwner[] = [
       ...withoutWorkflowBuilder(fakeAgents.listAgents()).map(
@@ -21518,7 +21523,7 @@ try {
       ...onCalendar,
       json: { ...future, upcomingRunLimit: 1 },
     });
-    const limitedRuns = decodeRoutineCalendarResponse(limited.body).runs;
+    const limitedRuns = calendarOf(limited.body).runs;
     const history = callsOf("listRoutineRuns").slice(historyBefore);
     const channelHistory = callsOf("listChannelRoutineRuns").slice(channelHistoryBefore);
     check(
@@ -21539,7 +21544,7 @@ try {
       json: future,
     });
     accessLevels = { revision: 41, everyone: {}, roles: [] };
-    const blockedRoutines = decodeRoutineCalendarResponse(blocked.body).routines;
+    const blockedRoutines = calendarOf(blocked.body).routines;
     check(
       "a member without access to an agent gets no routine of that agent and no routine of a channel of only that agent",
       blocked.status === 200 &&
@@ -21549,6 +21554,41 @@ try {
             (routine.owner.kind === "channel" && routine.owner.channelId === "channel-once"),
         ),
       [summary(blocked)],
+    );
+
+    const releasedChannelRoutines = channelRoutineRecords;
+    const [template] = releasedChannelRoutines;
+    assert.ok(template, "The fake host has no channel routine.");
+    channelRoutineRecords = [
+      ...releasedChannelRoutines,
+      ...Array.from({ length: 12 }, (_, index): ChannelRoutine => {
+        const id = `channel-routine-often-${index}`;
+        return {
+          ...template,
+          id,
+          name: `Often ${index}`,
+          trigger: {
+            ...template.trigger,
+            id: `trigger-${id}`,
+            routineId: id,
+            schedule: { kind: "interval", amount: 3, unit: "minutes", anchorAt: new Date(start).toISOString() },
+          },
+        };
+      }),
+    ];
+    const large = await call("POST", ROUTINE_CALENDAR_ROUTES.calendar, {
+      token: owner.sessionToken,
+      ...onCalendar,
+      json: range(start, start + 44 * day),
+    });
+    channelRoutineRecords = releasedChannelRoutines;
+    check(
+      "a calendar over the WebRTC body budget answers tooLarge with no routines, so the client reads the routines one by one",
+      large.status === 200 &&
+        field(large.body, "tooLarge") === true &&
+        list(field(large.body, "routines")).length === 0 &&
+        decodeRoutineCalendarResponse(large.body) === null,
+      [summary(large)],
     );
   }
 

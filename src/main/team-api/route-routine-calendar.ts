@@ -10,6 +10,7 @@ import {
   encodeRoutineCalendarWire,
   ROUTINE_CALENDAR_CAPABILITY,
   ROUTINE_CALENDAR_ROUTES,
+  ROUTINE_CALENDAR_TOO_LARGE,
 } from "@openbot/contracts/team-protocol/routine-calendar-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { buildRoutineCalendar, type RoutineCalendarSource } from "@openbot/team-client/routine-calendar";
@@ -20,7 +21,7 @@ import { parseRoutineCalendar } from "../ipc/agent-inputs";
 import type { TeamApiAgents } from "./dependencies";
 import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
-import { readJson } from "./request-helpers";
+import { readJson, WEBRTC_FRAME_BODY_BUDGET } from "./request-helpers";
 import { seesChannel } from "./route-channels";
 
 export type RoutineCalendarAgents = Pick<
@@ -74,7 +75,11 @@ export async function routeRoutineCalendar(
   const calendar = await runCauseEffect(
     buildRoutineCalendar({ from: input.from, to: input.to }, new Date(), source, input.upcomingRunLimit),
   );
-  return json(200, encodeRoutineCalendarWire(calendar));
+  const wire = encodeRoutineCalendarWire(calendar);
+  return json(
+    200,
+    Buffer.byteLength(JSON.stringify(wire)) <= WEBRTC_FRAME_BODY_BUDGET ? wire : ROUTINE_CALENDAR_TOO_LARGE,
+  );
 }
 
 function calendarRequest(body: unknown): RoutineCalendarRequest {
