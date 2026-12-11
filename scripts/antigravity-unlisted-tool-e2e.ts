@@ -212,12 +212,11 @@ try {
   }
   assert.equal(report.forwarded.length, 2, "A refused name reaches no tool.");
 
-  for (const name of ["html_render", "openbot.html_render", "snapshot", "press", "made_up_tool"])
+  for (const name of ["openbot.html_render", "mcp__openbot__html_render", "html_render", "made_up_tool"])
     report.resolved[name] = resolvedName(name);
-  assert.equal(report.resolved.html_render, "openbot.html_render", "tool_call takes a plain OpenBot tool name.");
   assert.equal(report.resolved["openbot.html_render"], "openbot.html_render");
-  assert.equal(report.resolved.snapshot, null, "A plain browser tool name stays unresolved.");
-  assert.equal(report.resolved.press, null, "A plain browser tool name stays unresolved.");
+  assert.equal(report.resolved.mcp__openbot__html_render, "openbot.html_render");
+  assert.equal(report.resolved.html_render, null, "tool_call keeps asking for the qualified name.");
   assert.equal(report.resolved.made_up_tool, null);
   report.passed = true;
 } catch (error) {

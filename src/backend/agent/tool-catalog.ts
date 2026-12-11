@@ -494,21 +494,13 @@ function refusedCallError(params: DynamicToolCallParams, provider: AgentProvider
     : sourceText("error.agent.toolCallUnknownTool");
 }
 
-function plainOpenBotEntry(catalog: typeof BUILTIN_TOOL_CATALOG, name: string) {
-  if (name.includes(".")) return undefined;
-  const [match, other] = catalog.filter((tool) => tool.tool === name);
-  return match?.namespace === OPENBOT_DYNAMIC_TOOLS.name && !other ? match : undefined;
-}
-
 export function resolveDeferredTool(
   params: DynamicToolCallParams,
   provider: AgentProviderId,
 ): DynamicToolCallParams | null {
   const parsed = parseCall(params);
   if (!parsed.success) return null;
-  const catalog = catalogFor(provider);
-  const name = calledName(parsed.data);
-  const entry = catalogEntry(catalog, name) ?? plainOpenBotEntry(catalog, name);
+  const entry = catalogEntry(catalogFor(provider), calledName(parsed.data));
   if (!entry) return null;
   const args = withSchemaTypes(parsed.data.arguments, entry.inputSchema);
   return { ...params, namespace: entry.namespace, tool: entry.tool, arguments: args };

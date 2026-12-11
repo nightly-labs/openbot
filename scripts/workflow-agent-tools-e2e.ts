@@ -255,19 +255,11 @@ try {
     mcpName?.tool === "list_workflows" && JSON.stringify(mcpName.arguments) === "{}",
     mcpName,
   );
-  const bareName = resolveDeferredTool(params("tool_call", { name: "list_workflows", arguments: {} }), "acp");
+  const bareName = params("tool_call", { name: "list_workflows", arguments: {} });
+  const bareError = resolveDeferredTool(bareName, "acp") ? null : deferredCallArgumentsError(bareName, "acp");
   check(
-    "tool_call runs an OpenBot tool named without its namespace",
-    bareName?.namespace === "openbot" && bareName.tool === "list_workflows",
-    bareName,
-  );
-  const bareBrowserName = params("tool_call", { name: "press", arguments: {} });
-  const bareError = resolveDeferredTool(bareBrowserName, "acp")
-    ? null
-    : deferredCallArgumentsError(bareBrowserName, "acp");
-  check(
-    "tool_call names the catalog tool for a browser tool name without its namespace",
-    bareError?.includes("openbot_browser.press") === true,
+    "tool_call names the catalog tool for a name without its namespace",
+    bareError?.includes("openbot.list_workflows") === true,
     bareError,
   );
   const runsName = "openbot.read_workflow_runs";
