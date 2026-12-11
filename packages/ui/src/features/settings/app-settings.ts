@@ -43,6 +43,7 @@ export interface GeneralSettingsValue {
   taskSound: TaskSoundChoice;
   sendShortcut: SendShortcutMode;
   showAgentSteps: boolean;
+  showFileChanges: boolean;
   compactMessageActions: boolean;
   busyMessageMode: BusyMessageMode;
   agentDefaults: AgentDefaults;
@@ -80,6 +81,7 @@ export const DEFAULT_GENERAL_SETTINGS: GeneralSettingsValue = {
   taskSound: "classic",
   sendShortcut: "enter",
   showAgentSteps: false,
+  showFileChanges: true,
   compactMessageActions: true,
   busyMessageMode: DEFAULT_BUSY_MESSAGE_MODE,
   agentDefaults: DEFAULT_AGENT_DEFAULTS,

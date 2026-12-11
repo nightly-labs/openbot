@@ -142,6 +142,9 @@ export const messages = {
   "settings.showAgentSteps.title": "Ajan adımlarını göster",
   "settings.showAgentSteps.description":
     "Bu cihazda ve tarayıcıda her turun düşünme sürecini, araç adımlarını ve bellek değişikliklerini varsayılan olarak açar.",
+  "settings.showFileChanges.title": "Dosya değişikliklerini göster",
+  "settings.showFileChanges.description":
+    "Bir aracının Write ve Edit ile oluşturduğu veya düzenlediği dosyaları farklarıyla göster; adımlar daraltılmış olsa bile.",
   "settings.compactMessageActions.title": "Kompakt mesaj işlemleri",
   "settings.compactMessageActions.description":
     "Bir mesajın yanında Tepki ver, Yanıtla ve Daha fazla seçeneklerini, mesajların arasında da saati gösterir. Kapalıyken tüm işlemler ve saat her mesajın altında görünür.",

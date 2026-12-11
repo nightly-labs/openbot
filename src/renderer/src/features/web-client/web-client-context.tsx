@@ -729,7 +729,13 @@ export function createWebWorkspace(
             };
           });
           setStepLines((current) =>
-            appendTurnStepLine(current, event.turnId, cleanAgentMessageText(event.detail), event.error),
+            appendTurnStepLine(
+              current,
+              event.turnId,
+              cleanAgentMessageText(event.detail),
+              event.error,
+              event.fileChange,
+            ),
           );
         } else if (event.type === "turn-started") {
           setState((draft) => {

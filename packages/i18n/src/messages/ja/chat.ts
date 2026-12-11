@@ -36,6 +36,7 @@ export const messages = {
   "chat.steps.hide": "ステップを隠す",
   "chat.steps.showError": "エラーを表示",
   "chat.steps.hideError": "エラーを隠す",
+  "chat.steps.diff": "ファイルの変更",
   "chat.steps.list": "エージェントのステップ",
   "chat.steps.count": { other: "{count} ステップ" },
   "chat.steps.failed": { other: "{count} 件失敗" },

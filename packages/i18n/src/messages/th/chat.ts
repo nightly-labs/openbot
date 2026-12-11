@@ -36,6 +36,7 @@ export const messages = {
   "chat.steps.hide": "ซ่อนขั้นตอน",
   "chat.steps.showError": "แสดงข้อผิดพลาด",
   "chat.steps.hideError": "ซ่อนข้อผิดพลาด",
+  "chat.steps.diff": "การเปลี่ยนแปลงไฟล์",
   "chat.steps.list": "ขั้นตอนของเอเจนต์",
   "chat.steps.count": { other: "{count} ขั้นตอน" },
   "chat.steps.failed": { other: "ล้มเหลว {count}" },

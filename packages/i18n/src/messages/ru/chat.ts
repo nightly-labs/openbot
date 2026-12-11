@@ -41,6 +41,7 @@ export const messages = {
   "chat.steps.hide": "Скрыть шаги",
   "chat.steps.showError": "Показать ошибку",
   "chat.steps.hideError": "Скрыть ошибку",
+  "chat.steps.diff": "Изменения файла",
   "chat.steps.list": "Шаги агента",
   "chat.steps.count": { one: "{count} шаг", few: "{count} шага", many: "{count} шагов", other: "{count} шага" },
   "chat.steps.failed": {

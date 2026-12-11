@@ -84,6 +84,7 @@ import {
   subagentFor,
 } from "./agent/subagent-updates";
 import { claudeBridgedToolName, DIRECT_BROWSER_TOOL_DEFINITIONS, visibleToolDefinitions } from "./agent/tool-catalog";
+import { fileChangeFromArguments } from "./agent/tool-file-change";
 import { TurnContext } from "./agent/turn-context";
 import { USAGE_LIMIT_METHOD } from "./agent/usage-limit-gate";
 import {
@@ -3337,6 +3338,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       isRecord(message) && Array.isArray(message.recipientAgentIds)
         ? { recipientAgentIds: message.recipientAgentIds }
         : null;
+    const fileChange =
+      completed && failure === null && isRecord(input) ? fileChangeFromArguments(name, "", input) : null;
     this.emit("notification", {
       method: completed ? "item/completed" : "item/started",
       params: {
@@ -3362,6 +3365,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           ...(name === "Skill" && isRecord(input) && typeof input.skill === "string"
             ? { skill: input.skill.slice(0, INPUT_LIMITS.identifier) }
             : {}),
+          ...(fileChange ? { fileChange } : {}),
           ...(!completed && LABELLED_TOOLS.has(name) && isRecord(input) && typeof input.description === "string"
             ? { description: input.description.slice(0, TOOL_DESCRIPTION_LIMIT) }
             : {}),

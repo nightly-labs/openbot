@@ -309,7 +309,7 @@ export function AgentEventBridge() {
             ...(event.retry ? { retry: event.retry } : {}),
           };
         });
-        setTurnStepLines((current) => appendTurnStepLine(current, event.turnId, detail, event.error));
+        setTurnStepLines((current) => appendTurnStepLine(current, event.turnId, detail, event.error, event.fileChange));
         return;
       }
       case "queue-changed":

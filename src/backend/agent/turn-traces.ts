@@ -5,6 +5,7 @@ import {
   CONVERSATION_SUBAGENTS_ITEM_TYPE,
   CONVERSATION_TRACE_STEP_LIMIT,
   CONVERSATION_TRACE_TEXT_LIMIT,
+  type ConversationFileChange,
   type ConversationMessage,
   type ConversationTraceStep,
   type ConversationTraceStepKind,
@@ -41,6 +42,7 @@ export class TurnTraces {
       text?: string | null;
       command?: string | null;
       recipientAgentIds?: string[] | null;
+      fileChange?: ConversationFileChange | null;
       error?: string | null;
       tool?: string | null;
       result?: string | null;
@@ -64,6 +66,7 @@ export class TurnTraces {
       step.command = redactText(command).slice(0, CONVERSATION_TRACE_TEXT_LIMIT);
     if (kind === "tool" && step.recipientAgentIds === undefined && event.recipientAgentIds?.length)
       step.recipientAgentIds = [...event.recipientAgentIds];
+    if (kind === "tool" && step.fileChange === undefined && event.fileChange) step.fileChange = event.fileChange;
     if (kind === "tool" && step.error === undefined && event.error) step.error = event.error;
     if (event.completed && step.endedAt === null) step.endedAt = now;
     if (event.completed && event.failed) step.failed = true;

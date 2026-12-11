@@ -37,6 +37,7 @@ export const messages = {
   "chat.steps.hide": "收起步驟",
   "chat.steps.showError": "顯示錯誤",
   "chat.steps.hideError": "隱藏錯誤",
+  "chat.steps.diff": "檔案更改",
   "chat.steps.list": "助手的步驟",
   "chat.steps.count": {
     other: "共 {count} 步",

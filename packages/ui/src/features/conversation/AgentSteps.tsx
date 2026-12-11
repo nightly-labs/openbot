@@ -1,4 +1,4 @@
-import type { ConversationMemoryChange } from "@openbot/contracts/ipc";
+import type { ConversationFileChange, ConversationMemoryChange } from "@openbot/contracts/ipc";
 import { countConversationMemoryChanges } from "@openbot/contracts/ipc";
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import type { JSX } from "@solidjs/web";
@@ -9,12 +9,20 @@ import { Brain, ChevronRight, Puzzle, Sparkles } from "../../icons";
 import { type TextValue, useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
 import { ActivityShine } from "./ActivityShine";
+import { splitCellKind, splitDiffRows } from "./diff-split";
+import { useShowFileChanges } from "./file-change-preference";
 import { useDuration } from "./Subagents";
 import { type TraceKeyboard, type TraceSpan, TraceWaterfallDialog } from "./TraceWaterfall";
 
 export type AgentStep =
   | { id: string; kind: "thinking"; text: string }
-  | { id: string; kind: "progress"; text: string; error?: string | undefined }
+  | {
+      id: string;
+      kind: "progress";
+      text: string;
+      error?: string | undefined;
+      fileChange?: ConversationFileChange | undefined;
+    }
   | { id: string; kind: "memory"; change: ConversationMemoryChange }
   | { id: string; kind: "memory-summary"; text: string };
 
@@ -87,9 +95,11 @@ function StepBody(props: { step: AgentStep; newest: boolean }) {
   const text = useText();
   const failure = () => (props.step.kind === "progress" && props.step.error ? props.step : undefined);
   return (
-    <Show when={failure()} fallback={stepBody(props.step, props.newest, text)}>
-      {(step) => <FailedStep text={text.sourceText(step().text)} error={step().error} newest={props.newest} />}
-    </Show>
+    <div class="agent-step-body">
+      <Show when={failure()} fallback={stepBody(props.step, props.newest, text)}>
+        {(step) => <FailedStep text={text.sourceText(step().text)} error={step().error} newest={props.newest} />}
+      </Show>
+    </div>
   );
 }
 
@@ -123,6 +133,61 @@ function stepBody(step: AgentStep, newest: boolean, text: TextValue): JSX.Elemen
       {label}
       {newest && <ActivityShine text={label} />}
     </span>
+  );
+}
+
+function FileChangeDiff(props: { change: ConversationFileChange }) {
+  const { t } = useText();
+  const [open, setOpen] = createSignal(true);
+  const bodyId = createUniqueId();
+  const expanded = () => (open() ? "true" : "false");
+  const label = () => t("chat.steps.diff");
+  const rows = splitDiffRows(props.change.patch);
+  return (
+    <div class="agent-step-diff">
+      <Button
+        type="button"
+        variant="ghost"
+        class="agent-step-diff-toggle"
+        aria-expanded={expanded()}
+        aria-controls={open() ? bodyId : undefined}
+        aria-label={`${label()}: ${props.change.path}`}
+        onClick={() => setOpen(!open())}
+      >
+        <ChevronRight class="agent-steps-chevron" aria-hidden="true" />
+        <span class="agent-step-diff-path" dir="auto" title={props.change.path}>
+          {props.change.path}
+        </span>
+        <span class="agent-step-diff-stats" aria-hidden="true">
+          <span class="agent-step-diff-added">+{props.change.added}</span>
+          <span class="agent-step-diff-removed">−{props.change.removed}</span>
+        </span>
+      </Button>
+      <Show when={open()}>
+        <section class="agent-step-diff-panel" aria-label={label()}>
+          <div id={bodyId} class="agent-step-diff-body" tabindex="0" dir="ltr">
+            <For each={rows}>
+              {(row) =>
+                row.kind === "meta" ? (
+                  <div class="agent-step-diff-meta">{row.text}</div>
+                ) : (
+                  <>
+                    <div class="agent-step-diff-cell" data-side="old" data-kind={splitCellKind(row, "old")}>
+                      <span class="agent-step-diff-no">{row.oldNo ?? ""}</span>
+                      <span class="agent-step-diff-text">{row.oldText ?? ""}</span>
+                    </div>
+                    <div class="agent-step-diff-cell" data-side="new" data-kind={splitCellKind(row, "new")}>
+                      <span class="agent-step-diff-no">{row.newNo ?? ""}</span>
+                      <span class="agent-step-diff-text">{row.newText ?? ""}</span>
+                    </div>
+                  </>
+                )
+              }
+            </For>
+          </div>
+        </section>
+      </Show>
+    </div>
   );
 }
 
@@ -217,6 +282,7 @@ export interface AgentStepsFacts {
 export function AgentStepsDisclosure(props: {
   steps: readonly AgentStep[];
   defaultOpen: boolean;
+  showFileChanges?: boolean | undefined;
   trace?: AgentStepsTrace | undefined;
   facts?: AgentStepsFacts | undefined;
   list?: boolean | undefined;
@@ -230,6 +296,11 @@ export function AgentStepsDisclosure(props: {
   const [traceUsed, setTraceUsed] = createSignal(false);
   const open = () => props.list !== false && (choice() ?? props.defaultOpen);
   const thinkingOnly = () => isThinkingOnly(props.steps);
+  const fileChangesEnabled = useShowFileChanges();
+  const fileChanges = () =>
+    (props.showFileChanges ?? fileChangesEnabled())
+      ? props.steps.flatMap((step) => (step.kind === "progress" && step.fileChange ? [step.fileChange] : []))
+      : [];
   const [focus, setFocus] = createSignal<{ id: string } | null>(null);
   const isStep = (id: string) => props.steps.some((step) => step.id === id);
   const canSelectSpan = (id: string) =>
@@ -303,6 +374,11 @@ export function AgentStepsDisclosure(props: {
           </Button>
         </Show>
       </div>
+      <Show when={fileChanges().length > 0}>
+        <div class="agent-step-file-changes">
+          <For each={fileChanges()}>{(change) => <FileChangeDiff change={change} />}</For>
+        </div>
+      </Show>
       <Show when={traceUsed() && props.trace}>
         {(trace) => {
           const spans = createMemo(() => trace().spans());

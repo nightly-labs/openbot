@@ -132,6 +132,9 @@ export const messages = {
   "settings.sendShortcut.modEnterWin": "Ctrl+Enter 鍵傳送",
   "settings.showAgentSteps.title": "顯示智慧體的步驟",
   "settings.showAgentSteps.description": "在此裝置和瀏覽器上，預設展開每個回合的思考、工具步驟和記憶更改。",
+  "settings.showFileChanges.title": "顯示檔案更改",
+  "settings.showFileChanges.description":
+    "顯示智慧體使用 Write 和 Edit 建立或編輯的檔案及其差異，即使步驟已摺疊也會顯示。",
   "settings.compactMessageActions.title": "緊湊的訊息操作",
   "settings.compactMessageActions.description":
     "在訊息旁顯示「回應」「回覆」和「更多」，並在訊息之間顯示時間。關閉後，所有操作和時間都顯示在每條訊息下方。",

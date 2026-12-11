@@ -248,14 +248,29 @@ export function createTurnSteps(deps: {
     }
     const lines = deps.lines()?.[turnId] ?? [];
     for (const line of lines) {
-      timed.push({ step: { id: line.id, kind: "progress", text: line.text, error: line.error }, at: line.at });
+      timed.push({
+        step: {
+          id: line.id,
+          kind: "progress",
+          text: line.text,
+          error: line.error,
+          ...(line.fileChange ? { fileChange: line.fileChange } : {}),
+        },
+        at: line.at,
+      });
     }
     if (lines.length === 0) {
       for (const step of sources().traces.get(turnId)?.steps ?? []) {
         const at = Date.parse(step.startedAt);
         if (step.kind !== "tool" || !step.text?.trim() || !Number.isFinite(at)) continue;
         timed.push({
-          step: { id: `${turnId}:trace:${step.id}`, kind: "progress", text: step.text, error: step.error },
+          step: {
+            id: `${turnId}:trace:${step.id}`,
+            kind: "progress",
+            text: step.text,
+            error: step.error,
+            ...(step.fileChange ? { fileChange: step.fileChange } : {}),
+          },
           at,
         });
       }

@@ -43,6 +43,7 @@ export const messages = {
   "chat.steps.hide": "إخفاء الخطوات",
   "chat.steps.showError": "إظهار الخطأ",
   "chat.steps.hideError": "إخفاء الخطأ",
+  "chat.steps.diff": "تغييرات الملف",
   "chat.steps.list": "خطوات الوكيل",
   "chat.steps.count": {
     zero: "لا خطوات",

@@ -10,6 +10,11 @@ import {
 } from "@openbot/contracts/ipc";
 import type { MarketplaceListingLink } from "@openbot/contracts/marketplace-links";
 import type { AppTextKey } from "@openbot/i18n";
+import {
+  readShowFileChanges,
+  setShowFileChanges,
+  useShowFileChanges,
+} from "@openbot/ui/features/conversation/file-change-preference";
 import { DEFAULT_GENERAL_SETTINGS, type GeneralSettingsValue } from "@openbot/ui/features/settings/app-settings";
 import type { MobileInstallRequest } from "@openbot/ui/features/settings/SettingsMobileConnectTab";
 import { currentText } from "@openbot/ui/text";
@@ -141,6 +146,7 @@ const Settings = createSimpleContext({
         sendShortcut: readSendShortcutMode(),
         restoreLastWorkspace: readRestoreLastWorkspace(),
         showAgentSteps: readShowAgentSteps(),
+        showFileChanges: readShowFileChanges(),
         compactMessageActions: readCompactMessageActions(),
         soundFeedback: isActionSoundEnabled(),
         soundTheme: readActionSoundTheme(),
@@ -160,6 +166,15 @@ const Settings = createSimpleContext({
       (show) => {
         setGeneralSettings((current) =>
           current.showAgentSteps === show ? current : { ...current, showAgentSteps: show },
+        );
+      },
+    );
+    const showFileChanges = useShowFileChanges();
+    createEffect(
+      () => showFileChanges(),
+      (show) => {
+        setGeneralSettings((current) =>
+          current.showFileChanges === show ? current : { ...current, showFileChanges: show },
         );
       },
     );
@@ -256,6 +271,9 @@ const Settings = createSimpleContext({
       }
       if (previous.showAgentSteps !== value.showAgentSteps) {
         setShowAgentSteps(value.showAgentSteps);
+      }
+      if (previous.showFileChanges !== value.showFileChanges) {
+        setShowFileChanges(value.showFileChanges);
       }
       if (previous.restoreLastWorkspace !== value.restoreLastWorkspace) {
         writeRestoreLastWorkspace(value.restoreLastWorkspace);

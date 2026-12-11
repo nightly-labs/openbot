@@ -40,6 +40,7 @@ export const messages = {
   "chat.steps.hide": "הסתרת השלבים",
   "chat.steps.showError": "הצגת השגיאה",
   "chat.steps.hideError": "הסתרת השגיאה",
+  "chat.steps.diff": "שינויי קובץ",
   "chat.steps.list": "שלבי הסוכן",
   "chat.steps.count": { one: "שלב אחד", two: "שני שלבים", other: "{count} שלבים" },
   "chat.steps.failed": { one: "אחד נכשל", two: "שניים נכשלו", other: "{count} נכשלו" },

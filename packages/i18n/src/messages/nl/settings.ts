@@ -143,6 +143,9 @@ export const messages = {
   "settings.showAgentSteps.title": "Toon stappen van agents",
   "settings.showAgentSteps.description":
     "Open standaard het denkwerk, de toolstappen en de geheugenwijzigingen van elke beurt op dit apparaat en in deze browser.",
+  "settings.showFileChanges.title": "Bestandswijzigingen tonen",
+  "settings.showFileChanges.description":
+    "Toon bestanden die een agent met Write en Edit maakt of bewerkt, met hun verschillen, ook als stappen zijn ingeklapt.",
   "settings.compactMessageActions.title": "Compacte berichtacties",
   "settings.compactMessageActions.description":
     "Toont Reageren, Beantwoorden en Meer naast een bericht, en de tijd tussen berichten. Als dit uit staat, staan alle acties en de tijd onder elk bericht.",

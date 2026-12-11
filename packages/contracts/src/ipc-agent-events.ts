@@ -24,7 +24,11 @@ import {
 import { type AgentChatColorEntry, isChatColors, type MemberChatColorEntry } from "./ipc-chat-colors";
 import { type AgentPromptQuestion, isAgentPromptQuestion, isConversationMessage } from "./ipc-conversation-messages";
 import { CONVERSATION_SUBAGENT_TITLE_LIMIT } from "./ipc-conversation-subagents";
-import { CONVERSATION_TRACE_TEXT_LIMIT } from "./ipc-conversation-trace";
+import {
+  CONVERSATION_TRACE_TEXT_LIMIT,
+  type ConversationFileChange,
+  isConversationFileChange,
+} from "./ipc-conversation-trace";
 import {
   type ConversationPage,
   type ConversationSnapshot,
@@ -164,6 +168,7 @@ export type AgentEvent =
       running?: boolean;
       activity?: string;
       error?: string;
+      fileChange?: ConversationFileChange;
       retry?: TurnRetryWait;
     }
   | { type: "turn-started"; agentId: string; threadId: string; turnId: string; origin?: AgentTurnOrigin }
@@ -374,6 +379,7 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
         (value.running === undefined || typeof value.running === "boolean") &&
         (value.activity === undefined || isBoundedString(value.activity, INPUT_LIMITS.identifier)) &&
         (value.error === undefined || isBoundedString(value.error, CONVERSATION_TRACE_TEXT_LIMIT)) &&
+        (value.fileChange === undefined || isConversationFileChange(value.fileChange)) &&
         (value.retry === undefined || isTurnRetryWait(value.retry))
       );
     case "thread-turn-completed":

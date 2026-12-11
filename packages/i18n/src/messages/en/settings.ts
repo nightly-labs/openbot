@@ -138,6 +138,9 @@ export const messages = defineMessages("settings", {
   "settings.showAgentSteps.title": "Show agent steps",
   "settings.showAgentSteps.description":
     "Open the thinking, tool steps and memory changes of each turn by default on this device and browser.",
+  "settings.showFileChanges.title": "Show file changes",
+  "settings.showFileChanges.description":
+    "Show the files an agent creates or edits with Write and Edit, with their diff, even when steps are collapsed.",
   "settings.compactMessageActions.title": "Compact message actions",
   "settings.compactMessageActions.description":
     "Show React, Reply and More beside a message, and the time between messages. When this is off, every action and the time show under each message.",

@@ -10,6 +10,7 @@ import {
   type BrowserTab,
   CONVERSATION_PLAN_ITEM_TYPE,
   CONVERSATION_SUBAGENTS_ITEM_TYPE,
+  type ConversationFileChange,
   type ConversationMessage,
   type ConversationPlan,
   type ConversationSnapshot,
@@ -167,6 +168,7 @@ import {
   toolUsage,
   toThreadItem,
 } from "./thread-items";
+import { fileChangeFromToolItem } from "./tool-file-change";
 import { type ToolOutcome, TurnTraces, traceMessage } from "./turn-traces";
 import { collectProviderUsage } from "./usage-collection";
 import { type RunAccount, USAGE_LIMIT_METHOD, type UsageLimitGate } from "./usage-limit-gate";
@@ -4671,16 +4673,19 @@ export class TurnLifecycle {
       else openTools.add(item.id);
     }
     const failure = completed ? toolFailureText(item, (text) => this.#hooks.redactMcp(text)) : null;
-    this.#observeTraceStep(turnId, item, completed, toolProgress, failure);
-    if (toolProgress) {
+    const fileChange = completed && !failure ? fileChangeFromToolItem(item) : null;
+    this.#observeTraceStep(turnId, item, completed, toolProgress, failure, fileChange);
+    if (toolProgress || fileChange) {
       const activity = toolActivity(item, completed);
       this.#emitTurnProgress(
         agentId,
         this.#conversation.publicThreadId(agentId, threadId),
         turnId,
-        toolProgress,
+        toolProgress ?? sourceText("status.agent.changesReviewing"),
         activity,
         failure,
+        null,
+        fileChange,
       );
       return;
     }
@@ -4918,6 +4923,7 @@ export class TurnLifecycle {
     completed: boolean,
     toolProgress: string | null,
     failure: string | null,
+    fileChange: ConversationFileChange | null = null,
   ): void {
     if (!isString(item.id)) return;
     if (isToolItem(item)) {
@@ -4930,6 +4936,7 @@ export class TurnLifecycle {
         text: toolProgress,
         error: failure,
         ...toolTraceDetail(item),
+        fileChange,
         ...(this.#hooks.checkFinish === undefined
           ? {}
           : {
@@ -4977,6 +4984,7 @@ export class TurnLifecycle {
     activity: AgentStepActivity | null = null,
     error: string | null = null,
     retry: TurnRetryWait | null = null,
+    fileChange: ConversationFileChange | null = null,
   ): void {
     const running = (this.#runningTurns.get(turnId)?.openTools.size ?? 0) > 0;
     this.#hooks.emit({
@@ -4989,6 +4997,7 @@ export class TurnLifecycle {
       ...(activity ? { activity } : {}),
       ...(error ? { error } : {}),
       ...(retry ? { retry } : {}),
+      ...(fileChange ? { fileChange } : {}),
     });
   }
 }
