@@ -113,7 +113,9 @@ function VisualFrame(props: ChatVisualProps) {
   const [image, setImage] = createSignal<ImageLightboxOpening | null>(null);
   const [selection, setSelection] = createSignal<{ text: string; rect: ChatVisualRect } | null>(null);
   const [running, setRunning] = createSignal(false);
+  const [heldReply, setHeldReply] = createSignal<string | null>(null);
   let frame: HTMLIFrameElement | undefined;
+  let pageUsed = false;
   let box: HTMLDivElement | undefined;
   let expandButton: HTMLButtonElement | undefined;
   const staticPage = createMemo(() => props.remoteContent !== true && !running());
@@ -144,6 +146,8 @@ function VisualFrame(props: ChatVisualProps) {
       srcdoc={pageDocument()}
       style={filled() ? undefined : `height: ${chatVisualFrameHeight(reported(), props.height)}px`}
       onLoad={() => {
+        pageUsed = false;
+        setHeldReply(null);
         if (frame && untrack(theme)) frame.contentWindow?.postMessage(chatVisualThemeMessage(visualTheme(frame)), "*");
       }}
     />
@@ -194,7 +198,9 @@ function VisualFrame(props: ChatVisualProps) {
         setReported(message.height);
         return;
       case "focused":
-        if (document.activeElement === frame) props.onUse?.();
+        if (document.activeElement !== frame) return;
+        pageUsed = true;
+        props.onUse?.();
         return;
       case "open-link": {
         reply({});
@@ -217,7 +223,12 @@ function VisualFrame(props: ChatVisualProps) {
         reply({ mode: shown() ? "fullscreen" : "inline" });
         return;
       case "message":
-        if (!props.onMessage || !userActed()) return reply(null);
+        if (!props.onMessage) return reply(null);
+        if (!userActed()) {
+          if (pageUsed) setHeldReply(message.text);
+          return reply(null);
+        }
+        setHeldReply(null);
         exitFullscreen();
         props.onMessage(message.text);
         return reply({});
@@ -256,6 +267,11 @@ function VisualFrame(props: ChatVisualProps) {
         return;
       }
     }
+  };
+  const addHeldReply = (text: string) => {
+    setHeldReply(null);
+    exitFullscreen();
+    props.onMessage?.(text);
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === "Escape") dismiss();
@@ -334,6 +350,29 @@ function VisualFrame(props: ChatVisualProps) {
                 {t("chat.remoteContent.runPage")}
               </Button>
             </div>
+          </Show>
+          <Show when={heldReply()}>
+            {(text) => (
+              <section class="chat-visual-held-reply" aria-label={t("chat.visual.heldReply")} aria-live="polite">
+                <div class="chat-visual-held-reply-body">
+                  <span>{t("chat.visual.heldReply")}</span>
+                  <q class="chat-visual-held-reply-text">{text()}</q>
+                </div>
+                <Button variant="outline" size="sm" type="button" onClick={() => addHeldReply(text())}>
+                  {t("chat.visual.addToMessage")}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  type="button"
+                  aria-label={t("chat.visual.dismissHeldReply")}
+                  title={t("chat.visual.dismissHeldReply")}
+                  onClick={() => setHeldReply(null)}
+                >
+                  <CloseIcon />
+                </Button>
+              </section>
+            )}
           </Show>
         </div>
       </section>
