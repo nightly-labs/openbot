@@ -190,7 +190,7 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
   const questionCard = createThreadQuestionCard({
     agents: () => view.agents,
     onSelectAgent: (agentId) => view.onSelectAgent(agentId),
-    onOpenLink: (url) => void openExternalMessageUrl(url),
+    onOpenLink: (url) => void openExternalMessageUrl(url, { fromThread: true }),
   });
   const branch = () => {
     if (!view.threads?.onBranch) return undefined;
@@ -288,7 +288,7 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
             downloads={attachmentDownloads}
             onSend={(text) => sendSide(current().thread, text)}
             onStop={() => current().thread.onStop()}
-            onOpenLink={(url) => void openExternalMessageUrl(url)}
+            onOpenLink={(url) => void openExternalMessageUrl(url, { fromThread: true })}
             onOpenFile={(kind, agentId, path, asWritten) =>
               fromThread(() => openThreadFile(kind, agentId, path, asWritten))
             }
