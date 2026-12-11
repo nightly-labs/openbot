@@ -68,13 +68,15 @@ export const ROUTINE_CALENDAR_CODECS: ReadonlyMap<string, OptionalRouteCodec> = 
   ],
 ]);
 
-export interface RoutineCalendarWire {
+export interface CompactRoutineCalendar {
   routines: RoutineCalendar["routines"];
   runs: RoutineCalendarRun[];
   scheduled: { routineId: string; times: number[] }[];
 }
 
-export function encodeRoutineCalendarWire(calendar: RoutineCalendar): RoutineCalendarWire {
+const INVALID_CALENDAR = "The host returned an invalid routine calendar.";
+
+export function compactRoutineCalendar(calendar: RoutineCalendar): CompactRoutineCalendar {
   const runs: RoutineCalendarRun[] = [];
   const times = new Map<string, number[]>();
   for (const run of calendar.runs) {
@@ -90,33 +92,60 @@ export function encodeRoutineCalendarWire(calendar: RoutineCalendar): RoutineCal
   return {
     routines: calendar.routines,
     runs,
-    scheduled: [...times].map(([routineId, list]) => {
-      list.sort((left, right) => left - right);
-      return { routineId, times: list.map((at, index) => at - (index === 0 ? 0 : (list[index - 1] ?? 0))) };
-    }),
+    scheduled: [...times].map(([routineId, list]) => ({ routineId, times: list.sort((left, right) => left - right) })),
   };
 }
 
-function scheduledRuns(value: unknown): RoutineCalendarRun[] {
+export function encodeRoutineCalendarWire(calendar: RoutineCalendar): CompactRoutineCalendar {
+  const compact = compactRoutineCalendar(calendar);
+  return {
+    ...compact,
+    scheduled: compact.scheduled.map(({ routineId, times }) => ({
+      routineId,
+      times: times.map((at, index) => at - (index === 0 ? 0 : (times[index - 1] ?? 0))),
+    })),
+  };
+}
+
+function scheduledTimes(value: unknown): { routineId: string; times: number[] } {
   if (!isDynamicRecord(value) || !isString(value.routineId) || !Array.isArray(value.times))
-    throw new Error("The host returned an invalid routine calendar.");
-  const routineId = value.routineId;
-  const runs: RoutineCalendarRun[] = [];
+    throw new Error(INVALID_CALENDAR);
+  const times: number[] = [];
   let at = 0;
   for (const gap of value.times) {
-    if (!isNumber(gap) || !Number.isSafeInteger(gap) || gap < 0)
-      throw new Error("The host returned an invalid routine calendar.");
+    if (!isNumber(gap) || !Number.isSafeInteger(gap) || gap < 0) throw new Error(INVALID_CALENDAR);
     at += gap;
-    const iso = new Date(at).toISOString();
-    runs.push({ id: `${routineId}@${iso}`, routineId, at: iso, status: "scheduled" });
+    times.push(at);
   }
-  return runs;
+  return { routineId: value.routineId, times };
+}
+
+export function decodeCompactRoutineCalendar(value: unknown): CompactRoutineCalendar {
+  if (!isDynamicRecord(value) || !Array.isArray(value.scheduled)) throw new Error(INVALID_CALENDAR);
+  const fromHost = { routines: value.routines, runs: value.runs };
+  if (!isRoutineCalendar(fromHost)) throw new Error(INVALID_CALENDAR);
+  return { routines: fromHost.routines, runs: fromHost.runs, scheduled: value.scheduled.map(scheduledTimes) };
+}
+
+export function scheduledRunId(routineId: string, at: number): string {
+  return `${routineId}@${new Date(at).toISOString()}`;
+}
+
+export function routineCalendarOfCompact(compact: CompactRoutineCalendar): RoutineCalendar {
+  return {
+    routines: compact.routines,
+    runs: [
+      ...compact.runs,
+      ...compact.scheduled.flatMap(({ routineId, times }) =>
+        times.map((at): RoutineCalendarRun => {
+          const iso = new Date(at).toISOString();
+          return { id: `${routineId}@${iso}`, routineId, at: iso, status: "scheduled" };
+        }),
+      ),
+    ],
+  };
 }
 
 export function decodeRoutineCalendarResponse(value: unknown): RoutineCalendar {
-  if (!isDynamicRecord(value) || !Array.isArray(value.scheduled))
-    throw new Error("The host returned an invalid routine calendar.");
-  const fromHost = { routines: value.routines, runs: value.runs };
-  if (!isRoutineCalendar(fromHost)) throw new Error("The host returned an invalid routine calendar.");
-  return { routines: fromHost.routines, runs: [...fromHost.runs, ...value.scheduled.flatMap(scheduledRuns)] };
+  return routineCalendarOfCompact(decodeCompactRoutineCalendar(value));
 }

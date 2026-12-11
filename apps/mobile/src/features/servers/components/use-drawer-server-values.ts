@@ -50,7 +50,7 @@ export function useDrawerMemberCount(serverId: string): number | null {
 export function useDrawerServerValues(server: MobileServer | undefined, open: boolean): DrawerServerValues {
   const { t, format } = useText();
   const queryScope = useQueryScope();
-  const { loadRoutineCalendar, loadHostAnalytics } = useMobileWorkspaceActions();
+  const { loadRoutineCalendar, loadCompactRoutineCalendar, loadHostAnalytics } = useMobileWorkspaceActions();
   const serverId = server?.id ?? "";
   const memberCount = useDrawerMemberCount(serverId);
   const cached = useDrawerSnapshot(serverId);
@@ -71,8 +71,8 @@ export function useDrawerServerValues(server: MobileServer | undefined, open: bo
   useEffect(() => {
     if (!prefetchSchedule) return;
     const today = calendarDayOf(new Date(), phoneTimeZone(Date.now()));
-    void prefetchFirstScheduleWeeks(queryClient, queryScope, serverId, today, loadRoutineCalendar);
-  }, [prefetchSchedule, queryClient, queryScope, serverId, loadRoutineCalendar]);
+    void prefetchFirstScheduleWeeks(queryClient, queryScope, serverId, today, loadCompactRoutineCalendar);
+  }, [prefetchSchedule, queryClient, queryScope, serverId, loadCompactRoutineCalendar]);
   const routines = useQuery({
     queryKey: queryKeys.serverRoutines(queryScope, serverId, from, to),
     queryFn: () =>

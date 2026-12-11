@@ -222,6 +222,8 @@ import { PROVIDERS_ADMIN_CAPABILITY } from "@openbot/contracts/team-protocol/pro
 import { TEAM_QUEUE_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { REMOTE_CHAT_CONTENT_CAPABILITY } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
 import {
+  compactRoutineCalendar,
+  decodeCompactRoutineCalendar,
   decodeRoutineCalendarResponse,
   ROUTINE_CALENDAR_CAPABILITY,
   ROUTINE_CALENDAR_ROUTES,
@@ -550,6 +552,7 @@ type HostRequestActions = Pick<
   | "loadAgentRoutines"
   | "loadOnceAgentRoutines"
   | "loadRoutineCalendar"
+  | "loadCompactRoutineCalendar"
   | "listEventRoutines"
   | "saveEventRoutine"
   | "loadRoutineResultOptions"
@@ -976,6 +979,25 @@ export function createHostRequestActions({
       read.catch(() => routineReads.delete(key));
       return read.then(decode);
     };
+  const builtRoutineCalendar = (
+    input: RoutineCalendarInput,
+    serverId: string,
+    owners?: readonly RoutineCalendarOwner[],
+    upcomingRunLimit?: number,
+  ) =>
+    runTeamRequest(
+      buildRoutineCalendar(
+        { from: new Date(input.from), to: new Date(input.to) },
+        new Date(),
+        routineCalendarSource(
+          sharedRoutineReads(serverId, teamApi(serverId)),
+          has(serverId, CHANNEL_CHATS_CAPABILITY),
+          onceRoutines(serverId),
+          owners,
+        ),
+        upcomingRunLimit,
+      ),
+    );
   const routineResultsAdmin = (serverId: string) =>
     capabilityApi(serverId, ROUTINE_RESULTS_CAPABILITY, "mobile.agent.record.resultDestinationUnsupported");
   const checkScriptsAdmin = (serverId: string) =>
@@ -1636,20 +1658,17 @@ export function createHostRequestActions({
         );
         return owners ? ownersCalendar(calendar, owners) : calendar;
       }
-      return runTeamRequest(
-        buildRoutineCalendar(
-          { from: new Date(input.from), to: new Date(input.to) },
-          new Date(),
-          routineCalendarSource(
-            sharedRoutineReads(serverId, teamApi(serverId)),
-            has(serverId, CHANNEL_CHATS_CAPABILITY),
-            onceRoutines(serverId),
-            owners,
-          ),
-          upcomingRunLimit,
-        ),
-      );
+      return builtRoutineCalendar(input, serverId, owners, upcomingRunLimit);
     },
+    loadCompactRoutineCalendar: async (input, serverId) =>
+      has(serverId, ROUTINE_CALENDAR_CAPABILITY)
+        ? teamApi(serverId)(
+            "POST",
+            ROUTINE_CALENDAR_ROUTES.calendar,
+            decodeCompactRoutineCalendar,
+            hostCalendarRange(input),
+          )
+        : compactRoutineCalendar(await builtRoutineCalendar(input, serverId)),
     loadHostAnalytics: (input, serverId) =>
       runTeamRequest(readHostAnalytics(teamApi(serverId), capabilities.get(serverId) ?? [], input)),
     searchMessages: (query, serverId, cursor) =>
@@ -2239,7 +2258,7 @@ export function createHostRequestActions({
 
 const SHARED_ROUTINE_READ_MS = 15_000;
 
-function hostCalendarRange(input: RoutineCalendarInput): RoutineCalendarInput {
+function hostCalendarRange(input: RoutineCalendarInput): { from: string; to: string } {
   const from = Date.parse(input.from);
   return { from: input.from, to: new Date(Math.max(Date.parse(input.to), from + 1)).toISOString() };
 }

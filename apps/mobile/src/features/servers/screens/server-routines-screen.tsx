@@ -1,9 +1,5 @@
-import type {
-  RoutineCalendar,
-  RoutineCalendarRoutine,
-  RoutineCalendarRun,
-  RoutineCalendarRunStatus,
-} from "@openbot/contracts/ipc";
+import type { RoutineCalendarRoutine, RoutineCalendarRunStatus } from "@openbot/contracts/ipc";
+import { type CompactRoutineCalendar, scheduledRunId } from "@openbot/contracts/team-protocol/routine-calendar-v1";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import {
   addCalendarDays,
@@ -62,7 +58,7 @@ const STATUS_LABEL = {
 } as const satisfies Record<RunStatus, MobileTextKey>;
 
 interface Entry {
-  run: RoutineCalendarRun;
+  historyId: string | null;
   routine: RoutineCalendarRoutine;
   status: RunStatus;
   day: CalendarDay;
@@ -72,7 +68,7 @@ interface Entry {
 type WeekEntries = ReadonlyMap<CalendarDay, Entry[]>;
 
 const DAY_BUCKET_MS = 15 * 60_000;
-const weekEntriesCache = new WeakMap<RoutineCalendar, Map<string, WeekEntries>>();
+const weekEntriesCache = new WeakMap<CompactRoutineCalendar, Map<string, WeekEntries>>();
 
 function dayFinder(timeZone: string): (at: number) => CalendarDay {
   const days = new Map<number, CalendarDay>();
@@ -86,32 +82,42 @@ function dayFinder(timeZone: string): (at: number) => CalendarDay {
   };
 }
 
-function weekEntries(calendar: RoutineCalendar, weekStart: CalendarDay, timeZone: string): WeekEntries {
+function weekEntries(calendar: CompactRoutineCalendar, weekStart: CalendarDay, timeZone: string): WeekEntries {
   const key = `${timeZone}\n${weekStart}`;
   const cached = weekEntriesCache.get(calendar)?.get(key);
   if (cached) return cached;
   const ownDays = new Set(calendarDays(weekStart, 7));
   const routines = new Map(calendar.routines.map((routine) => [routine.id, routine]));
   const dayOf = dayFinder(timeZone);
-  const timed = calendar.runs.map((run) => ({ run, at: Date.parse(run.at) })).sort((left, right) => left.at - right.at);
   const byDay = new Map<CalendarDay, Entry[]>();
-  const pausedDays = new Set<string>();
-  for (const { run, at } of timed) {
-    const day = dayOf(at);
-    if (!ownDays.has(day)) continue;
+  const add = (entry: Entry) => {
+    const list = byDay.get(entry.day);
+    if (list) list.push(entry);
+    else byDay.set(entry.day, [entry]);
+  };
+  for (const run of calendar.runs) {
     const routine = routines.get(run.routineId);
     if (!routine) continue;
-    const status = runStatus(run.status, routine.active);
-    if (status === "paused") {
-      const pausedDay = `${routine.id}@${day}`;
-      if (pausedDays.has(pausedDay)) continue;
-      pausedDays.add(pausedDay);
-    }
-    const entry = { run, routine, status, day, at };
-    const list = byDay.get(day);
-    if (list) list.push(entry);
-    else byDay.set(day, [entry]);
+    const at = Date.parse(run.at);
+    const day = dayOf(at);
+    if (ownDays.has(day)) add({ historyId: run.id, routine, status: runStatus(run.status, routine.active), day, at });
   }
+  for (const { routineId, times } of calendar.scheduled) {
+    const routine = routines.get(routineId);
+    if (!routine) continue;
+    const status = runStatus("scheduled", routine.active);
+    let pausedDay: CalendarDay | null = null;
+    for (const at of times) {
+      const day = dayOf(at);
+      if (!ownDays.has(day)) continue;
+      if (status === "paused") {
+        if (day === pausedDay) continue;
+        pausedDay = day;
+      }
+      add({ historyId: null, routine, status, day, at });
+    }
+  }
+  for (const list of byDay.values()) list.sort((left, right) => left.at - right.at);
   const forCalendar = weekEntriesCache.get(calendar) ?? new Map<string, WeekEntries>();
   forCalendar.set(key, byDay);
   weekEntriesCache.set(calendar, forCalendar);
@@ -155,7 +161,7 @@ export function ServerRoutinesScreen() {
   const queryScope = useQueryScope();
   const server = useMobileWorkspaceSelector((workspace) => workspace.servers.find((item) => item.id === serverId));
   const agents = useMobileWorkspaceSelector((workspace) => workspace.agents);
-  const { loadRoutineCalendar } = useMobileWorkspaceActions();
+  const { loadCompactRoutineCalendar } = useMobileWorkspaceActions();
   const { channels } = useChannels(serverId);
   const online = server?.state === "online";
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -175,7 +181,7 @@ export function ServerRoutinesScreen() {
   const loadedWeeks = [sideWeeks[0] ?? firstWeek, ...neededWeeks, sideWeeks[1] ?? lastWeek];
   const needed = useQueries({
     queries: neededWeeks.map((weekStart) => ({
-      ...scheduleWeekQuery(queryScope, serverId, weekStart, loadRoutineCalendar),
+      ...scheduleWeekQuery(queryScope, serverId, weekStart, loadCompactRoutineCalendar),
       enabled: online,
     })),
   });
@@ -183,7 +189,7 @@ export function ServerRoutinesScreen() {
   const ready = neededData.length === needed.length;
   const sides = useQueries({
     queries: sideWeeks.map((weekStart) => ({
-      ...scheduleWeekQuery(queryScope, serverId, weekStart, loadRoutineCalendar),
+      ...scheduleWeekQuery(queryScope, serverId, weekStart, loadCompactRoutineCalendar),
       enabled: online && ready,
     })),
   });
@@ -232,9 +238,9 @@ export function ServerRoutinesScreen() {
   const longDay = (day: CalendarDay) => dayText(day, { weekday: "long", month: "long", day: "numeric" });
   const dayTitle = (day: CalendarDay) =>
     day === today ? t("mobile.server.routines.todayTitle", { day: longDay(day) }) : longDay(day);
-  const timeText = (at: string) => format.date(new Date(at), { hour: "numeric", minute: "2-digit", timeZone });
+  const timeText = (at: number) => format.date(new Date(at), { hour: "numeric", minute: "2-digit", timeZone });
   const upcomingWhen = (entry: Entry) => {
-    const time = timeText(entry.run.at);
+    const time = timeText(entry.at);
     if (entry.day === today) return t("mobile.server.routines.todayAt", { time });
     if (entry.day === addCalendarDays(today, 1)) return t("mobile.server.routines.tomorrowAt", { time });
     return t("mobile.server.routines.dayAt", {
@@ -282,7 +288,7 @@ export function ServerRoutinesScreen() {
     const owner = ownerOf(entry.routine);
     return (
       <SettingsRow
-        key={entry.run.id}
+        key={entry.historyId ?? scheduledRunId(entry.routine.id, entry.at)}
         leading={<StatusMark status={entry.status} />}
         trailing={owner.agents.length > 0 ? <AgentStack agents={owner.agents} serverId={serverId} /> : undefined}
         supportingText={
@@ -431,7 +437,7 @@ export function ServerRoutinesScreen() {
                 return (
                   <SettingsSection key={day} title={dayTitle(day)}>
                     {dayEntries.length > 0
-                      ? dayEntries.slice(0, WEEK_DAY_LIMIT).map((entry) => renderEntry(entry, timeText(entry.run.at)))
+                      ? dayEntries.slice(0, WEEK_DAY_LIMIT).map((entry) => renderEntry(entry, timeText(entry.at)))
                       : emptyRow("mobile.server.routines.dayEmpty")}
                     {hidden > 0 ? (
                       <SettingsRow
@@ -452,7 +458,7 @@ export function ServerRoutinesScreen() {
             ) : (
               <SettingsSection title={dayTitle(anchor)}>
                 {(entriesByDay.get(anchor) ?? []).length > 0
-                  ? (entriesByDay.get(anchor) ?? []).map((entry) => renderEntry(entry, timeText(entry.run.at)))
+                  ? (entriesByDay.get(anchor) ?? []).map((entry) => renderEntry(entry, timeText(entry.at)))
                   : emptyRow("mobile.server.routines.dayEmpty")}
               </SettingsSection>
             )}

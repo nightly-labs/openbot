@@ -83,7 +83,7 @@ function createRoutinesPerfProbe() {
     const current = workspace?.();
     if (!current || !scope) throw new Error("The workspace is not ready.");
     const today = calendarDayOf(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
-    void prefetchFirstScheduleWeeks(queryClient, scope, serverId, today, current.loadRoutineCalendar);
+    void prefetchFirstScheduleWeeks(queryClient, scope, serverId, today, current.loadCompactRoutineCalendar);
   };
 
   const open = async (serverId: string, latency: number, cold: boolean, prefetchMs: number | null = null) => {
@@ -108,9 +108,11 @@ function createRoutinesPerfProbe() {
     const frames = stopFrames();
     const totalRequests = requests;
     latencyMs = 0;
-    const calendars = queryClient.getQueriesData<{ routines: unknown[]; runs: unknown[] }>({
-      queryKey: ["server-routines"],
-    });
+    const calendars = queryClient.getQueriesData<{
+      routines: unknown[];
+      runs: unknown[];
+      scheduled?: { times: number[] }[];
+    }>({ queryKey: ["server-routines"] });
     return {
       latencyMs: latency,
       cold,
@@ -121,7 +123,13 @@ function createRoutinesPerfProbe() {
       shownRequests,
       requests: totalRequests,
       weeks: calendars.length,
-      runs: calendars.reduce((sum, [, data]) => sum + (data?.runs.length ?? 0), 0),
+      runs: calendars.reduce(
+        (sum, [, data]) =>
+          sum +
+          (data?.runs.length ?? 0) +
+          (data?.scheduled ?? []).reduce((count, { times }) => count + times.length, 0),
+        0,
+      ),
       routines: Math.max(0, ...calendars.map(([, data]) => data?.routines.length ?? 0)),
       ...frames,
     };

@@ -1,4 +1,5 @@
-import type { RoutineCalendar, RoutineCalendarInput } from "@openbot/contracts/ipc";
+import type { RoutineCalendarInput } from "@openbot/contracts/ipc";
+import type { CompactRoutineCalendar } from "@openbot/contracts/team-protocol/routine-calendar-v1";
 import { addCalendarDays, type CalendarDay, calendarWeekStart } from "@openbot/team-client/routine-calendar-dates";
 import type { QueryClient } from "@tanstack/react-query";
 import { type QueryScope, queryKeys } from "@/features/workspace/model/query-keys";
@@ -7,7 +8,7 @@ const DAY = 86_400_000;
 
 export const SCHEDULE_WEEK_STARTS_ON = 1;
 
-type LoadRoutineCalendar = (input: RoutineCalendarInput, serverId: string) => Promise<RoutineCalendar>;
+type LoadRoutineCalendar = (input: RoutineCalendarInput, serverId: string) => Promise<CompactRoutineCalendar>;
 
 function weekRange(weekStart: CalendarDay): RoutineCalendarInput {
   return {
@@ -24,7 +25,7 @@ export function scheduleWeekQuery(
 ) {
   const range = weekRange(weekStart);
   return {
-    queryKey: queryKeys.serverRoutines(queryScope, serverId, range.from, range.to),
+    queryKey: [...queryKeys.serverRoutines(queryScope, serverId, range.from, range.to), "week"],
     queryFn: () => load(range, serverId),
     retry: false,
     staleTime: 60_000,
