@@ -481,6 +481,9 @@ export const messages = {
   "error.provider.acpSignInStopped": "登入在完成之前就停止了。",
   "error.provider.geminiNoBrowserUseCode":
     "這台電腦沒有可用於 Google 登入的瀏覽器。請選擇「用驗證碼登入」，在任意裝置上開啟連結，然後貼上驗證碼。",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini 只能在執行它的電腦上顯示登入頁面。請選擇「用驗證碼登入」，在任意裝置上開啟連結，然後貼上驗證碼。",
+  "error.provider.geminiOtherDeviceAccount": "Gemini 只能在執行它的電腦上顯示登入頁面。請在那台電腦上新增此帳號。",
   "error.provider.geminiBrowserUnavailable":
     "Gemini 無法開啟登入頁面。請安裝瀏覽器與 xdg-utils，然後在該主機的桌面會話中連線。沒有桌面的伺服器無法完成該登入。",
   "error.provider.geminiBrowserOpenFailed": "Gemini 無法在瀏覽器中開啟登入頁面。請檢查預設瀏覽器，然後重新連線。",

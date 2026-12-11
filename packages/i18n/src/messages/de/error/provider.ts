@@ -553,6 +553,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "Die Anmeldung wurde vor dem Abschluss gestoppt.",
   "error.provider.geminiNoBrowserUseCode":
     "Dieser Computer hat keinen Browser für die Google-Anmeldung. Wähle „Mit Code anmelden“, öffne den Link auf einem beliebigen Gerät und füge dann den Code ein.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini zeigt seine Anmeldeseite nur auf dem Computer, auf dem es läuft. Wähle „Mit Code anmelden“, öffne den Link auf einem beliebigen Gerät und füge dann den Code ein.",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini zeigt seine Anmeldeseite nur auf dem Computer, auf dem es läuft. Füge dieses Konto auf diesem Computer hinzu.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini konnte die Anmeldeseite nicht öffnen. Installiere einen Browser und xdg-utils und verbinde dich dann aus einer Desktop-Sitzung auf diesem Host. Ein Server ohne Desktop kann diese Anmeldung nicht abschließen.",
   "error.provider.geminiBrowserOpenFailed":

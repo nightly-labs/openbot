@@ -1942,7 +1942,13 @@ export class ProviderRuntime implements ProviderPort {
               privateTemp: temp && { ...temp, provider: providerLabel(provider) },
               launchProcess: this.#credentials.launchProcess,
               ...(provider === "antigravity" && googleSignInByOpenBot(onHost)
-                ? { openSignInPage: { site: "google", open: openExternal } }
+                ? {
+                    openSignInPage: {
+                      site: "google",
+                      open: openExternal,
+                      ...(onHost ? { otherDevice: sourceText("error.provider.geminiOtherDeviceUseCode") } : {}),
+                    },
+                  }
                 : {}),
               ...(provider === "devin" && onHost && devinSignInPageRelayed()
                 ? { openSignInPage: { site: "devin", open: openExternal } }

@@ -529,6 +529,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "Вход прервался, не завершившись.",
   "error.provider.geminiNoBrowserUseCode":
     "На этом компьютере нет браузера для входа в Google. Выберите «Войти по коду», откройте ссылку на любом устройстве, затем вставьте код.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini может показать страницу входа только на компьютере, где он работает. Выберите «Войти по коду», откройте ссылку на любом устройстве, затем вставьте код.",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini может показать страницу входа только на компьютере, где он работает. Добавьте этот аккаунт на том компьютере.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini не удалось открыть страницу входа. Установите браузер и xdg-utils, затем подключитесь из сеанса рабочего стола на этом хосте. Сервер без рабочего стола не может завершить этот вход.",
   "error.provider.geminiBrowserOpenFailed":

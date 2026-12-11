@@ -26,6 +26,7 @@ import { decodeLiveVoiceAccount } from "@openbot/contracts/team-protocol/live-vo
 import { sourceText } from "@openbot/i18n/source";
 import { registerSecretValue } from "@openbot/logging";
 import { Effect } from "effect";
+import { isGoogleLocalSignInPage } from "../../backend/acp-sign-in";
 import { AgentLifecycleFailed, type AgentService } from "../../backend/agent-service";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { SignInRegion } from "../../backend/kimi-region";
@@ -37,6 +38,10 @@ import { handler, type IpcGroupHandlers, payloadHandler } from "./define-ipc-gro
 import { optionalPayload, requireString } from "./validation";
 
 const MAX_API_KEY_LENGTH = 512;
+
+function signInLinkAllowed(url: URL): boolean {
+  return url.protocol === "https:" || isGoogleLocalSignInPage(url);
+}
 
 export interface ProviderIpcDependencies {
   service: AgentService;
@@ -61,7 +66,7 @@ export function providerIpcHandlers({
         provider,
         async (value) => {
           const url = new URL(value);
-          if (url.protocol !== "https:") throw new Error(sourceText("error.provider.httpsSignInLinkOnly"));
+          if (!signInLinkAllowed(url)) throw new Error(sourceText("error.provider.httpsSignInLinkOnly"));
           signInPages.opened(provider, url.toString());
           await openLink(url.toString());
         },
@@ -140,7 +145,7 @@ export function providerIpcHandlers({
         runCauseEffect(
           service.connectProviderAccount(provider, accountId, async (value) => {
             const url = new URL(value);
-            if (url.protocol !== "https:") throw new Error(sourceText("error.provider.httpsSignInLinkOnly"));
+            if (!signInLinkAllowed(url)) throw new Error(sourceText("error.provider.httpsSignInLinkOnly"));
             await openLink(url.toString());
           }),
         ),
