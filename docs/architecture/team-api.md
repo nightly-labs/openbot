@@ -671,7 +671,7 @@ routine: `ids`, `times` and `statuses` of the runs that the host recorded in the
 (one entry for each routine: `times`). Each `times` list is in time order: the first number is a Unix
 time in milliseconds and each next number is the gap to the one before it. A scheduled run has the id
 `<routineId>@<ISO time>`. `decodeRoutineCalendarResponse` gives the released `RoutineCalendar` shape and
-`decodeCompactRoutineCalendar` keeps the scheduled times as numbers. Without the capability, the mobile
+`decodeCompactRoutineCalendar` keeps the scheduled times as numbers. When the encoded calendar is larger than the WebRTC body budget (`WEBRTC_FRAME_BODY_BUDGET`), the host answers `tooLarge: true` with empty lists, both decoders give `null`, and the client builds the calendar of that range from the per-routine routes. Without the capability, the mobile
 app, the desktop with a joined server and the web client build the calendar from the per-routine routes
 as before. The host route is `src/main/team-api/route-routine-calendar.ts`.
 
