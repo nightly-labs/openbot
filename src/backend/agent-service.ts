@@ -764,7 +764,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #liveVoice: LiveVoice;
   readonly #geminiLive: GeminiLiveVoice;
   readonly #liveVoiceRelayed = new Map<string, LiveVoiceRelayed>();
-  readonly #fromChrome = new Set<string>();
+  readonly #fromChrome = new Map<string, string | null>();
   readonly #closedQuestionNotes = new Map<string, { threadId: string; titles: readonly string[] }>();
   readonly #queue: QueueControls;
   readonly #attachments: AttachmentGateway;
@@ -1882,6 +1882,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             );
         }).pipe(toChannelOperationError),
       schedule: (agentId) => this.#drain.scheduleDrain(agentId),
+      fromChrome: (deliveryId, memberId) => this.#noteFromChrome(deliveryId, memberId),
       settleUnconfirmedStart: (deliveryId) => this.#drain.settleUnconfirmedStart(deliveryId),
       spareGeneration: () => this.#profileClients.hasSpare(),
       awaitDrain: (agentId) => this.#drain.taskFor(agentId)?.pipe(toChannelOperationError),
@@ -2543,6 +2544,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ...(options.agentFolders === undefined ? {} : { agentFolders: options.agentFolders }),
       ...(options.clientBrowser === undefined ? {} : { clientBrowser: options.clientBrowser }),
       fromChrome: (deliveryId) => this.#fromChrome.has(deliveryId),
+      chromeMember: (deliveryId) => this.#fromChrome.get(deliveryId) ?? undefined,
       ...(options.crm === undefined ? {} : { crm: options.crm }),
       ...(options.crmAgentVisibleToMembers === undefined
         ? {}
@@ -8206,7 +8208,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     fromChrome = false,
   ): Effect.fn.Return<QueuedMessageReceipt, AgentLifecycleFailed> {
     const receipt = yield* this.#sendMessageOnce(input, sender, timezone);
-    if (fromChrome) this.#noteFromChrome(receipt.deliveries.map((delivery) => delivery.id));
+    if (fromChrome) for (const delivery of receipt.deliveries) this.#noteFromChrome(delivery.id, null);
     return receipt;
   }).bind(this);
 
@@ -8233,9 +8235,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#attention.noteClosedQuestions(agentId, note.threadId, note.titles);
   }
 
-  #noteFromChrome(deliveryIds: readonly string[]): void {
-    for (const deliveryId of deliveryIds) this.#fromChrome.add(deliveryId);
-    for (const deliveryId of this.#fromChrome) {
+  #noteFromChrome(deliveryId: string, memberId: string | null): void {
+    this.#fromChrome.set(deliveryId, memberId);
+    for (const deliveryId of this.#fromChrome.keys()) {
       if (this.#fromChrome.size <= FROM_CHROME_LIMIT) break;
       this.#fromChrome.delete(deliveryId);
     }
