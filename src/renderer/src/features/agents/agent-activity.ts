@@ -5,6 +5,7 @@ import type { SidebarAgentState } from "@openbot/ui/features/sidebar/sidebar-typ
 import { createMemo } from "solid-js";
 import { useTurns } from "../../turns";
 import { useAgentTasks } from "../agent-tasks/agent-tasks-context";
+import { agentsWithBackgroundWork } from "../conversation/background-work-key";
 import { useConversation } from "../conversation/conversation-context";
 import { useServers } from "../servers/servers-context";
 import { attentionByAgent, keepEqualRecord } from "./agent-runtime-snapshot";
@@ -14,11 +15,26 @@ import { useAgents } from "./agents-context";
 export function createAgentActivity() {
   const { agentList, mutedAgentIds } = useAgents();
   const { activeServerSupportsCapability } = useServers();
-  const { activeTurns, subagentTurns, queues, failedTurns, usageLimits, pendingPrompts, pendingApprovals, approvals } =
-    useTurns();
+  const {
+    activeTurns,
+    subagentTurns,
+    backgroundWork,
+    queues,
+    failedTurns,
+    usageLimits,
+    pendingPrompts,
+    pendingApprovals,
+    approvals,
+  } = useTurns();
   const { unreadReplies, recentReplies } = useConversation();
   const agentTasks = useAgentTasks();
   const waits = createMemo(() => threadWaitsOf(pendingPrompts(), approvals()));
+  const backgroundAgentIds = createMemo(() =>
+    agentsWithBackgroundWork(
+      agentList().map((agent) => agent.id),
+      backgroundWork(),
+    ),
+  );
 
   const workingTurns = createMemo((previous?: Record<string, string | null>) => {
     const turns = { ...activeTurns() };
@@ -53,6 +69,7 @@ export function createAgentActivity() {
         mutedAgentIds: activeServerSupportsCapability(AGENT_NOTIFICATION_LEVELS_CAPABILITY)
           ? mutedAgentIds()
           : undefined,
+        backgroundAgentIds: backgroundAgentIds(),
       }),
     ),
   );
@@ -68,6 +85,7 @@ export function createAgentActivity() {
         pendingPrompts: attentionByAgent(pendingPrompts(), agentList()),
         pendingApprovals: pendingApprovals(),
         recentReplies: recentReplies(),
+        backgroundAgentIds: backgroundAgentIds(),
       }),
     ),
   );

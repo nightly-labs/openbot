@@ -268,7 +268,7 @@ import {
 } from "solid-js";
 import { matchesShortcut } from "../../keyboard-shortcut-preference";
 import { queuedDeliveriesInOrder } from "../../queue-reconciliation";
-import { backgroundWorkKey } from "../conversation/background-work-key";
+import { agentsWithBackgroundWork, backgroundWorkKey } from "../conversation/background-work-key";
 import "katex/contrib/copy-tex";
 import "../../selection-copy";
 import type { CreationPreference } from "@openbot/ui/features/agents/agent-creation-model";
@@ -2721,6 +2721,13 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       pendingApprovals: Object.fromEntries(
         workspace.state.approvals.filter(inAgentThread).map((approval) => [approval.agentId, approval]),
       ),
+      backgroundAgentIds:
+        workspace.state.status === "online"
+          ? agentsWithBackgroundWork(
+              workspace.state.agents.map((agent) => agent.id),
+              workspace.state.backgroundWork,
+            )
+          : undefined,
     };
   });
   const sidebarChannelWaitStates = createMemo(() =>

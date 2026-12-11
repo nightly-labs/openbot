@@ -24,6 +24,7 @@ export interface SidebarAgentStatesInput {
   failedTurns: Record<string, string | undefined>;
   usageLimits?: Record<string, number | null>;
   mutedAgentIds?: ReadonlySet<string> | undefined;
+  backgroundAgentIds?: ReadonlySet<string> | undefined;
 }
 
 export function isAgentWorking(
@@ -45,16 +46,26 @@ export function computeSidebarAgentStates(input: SidebarAgentStatesInput): Recor
     const marked = sidebarAgentWait(agentId, input) ?? routineBadge(agentId, input);
     if (marked) states[agentId] = marked;
     else if (isAgentWorking(agentId, input.activeTurns, input.queues)) states[agentId] = { kind: "working" };
-    else if (input.mutedAgentIds?.has(agentId)) continue;
     else {
-      const own = input.unreadReplies[agentId] ?? 0;
-      const inThreads = input.unreadThreadReplies?.[agentId] ?? 0;
-      if (own > 0) states[agentId] = { kind: "unread", count: own + inThreads };
-      else if (inThreads > 0) states[agentId] = { kind: "unread", count: inThreads, inThreads: true };
-      else if (input.recentReplies[agentId]) states[agentId] = { kind: "responded" };
+      const muted = input.mutedAgentIds?.has(agentId) === true;
+      const unread = muted ? undefined : unreadState(agentId, input);
+      if (unread) states[agentId] = unread;
+      else if (input.backgroundAgentIds?.has(agentId)) states[agentId] = { kind: "working" };
+      else if (!muted && input.recentReplies[agentId]) states[agentId] = { kind: "responded" };
     }
   }
   return states;
+}
+
+function unreadState(
+  agentId: string,
+  input: Pick<SidebarAgentStatesInput, "unreadReplies" | "unreadThreadReplies">,
+): SidebarAgentState | undefined {
+  const own = input.unreadReplies[agentId] ?? 0;
+  const inThreads = input.unreadThreadReplies?.[agentId] ?? 0;
+  if (own > 0) return { kind: "unread", count: own + inThreads };
+  if (inThreads > 0) return { kind: "unread", count: inThreads, inThreads: true };
+  return undefined;
 }
 
 export type SidebarAgentWait = Extract<SidebarAgentState, { kind: "waiting" | "limited" }>;
