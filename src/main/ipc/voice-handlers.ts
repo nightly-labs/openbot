@@ -62,6 +62,7 @@ import {
   parseVoiceSettings,
   parseVoiceStream,
   parseVoiceStreamAudio,
+  parseVoiceStreamFinish,
   parseVoiceTranscription,
 } from "./voice-inputs";
 
@@ -208,7 +209,7 @@ export function voiceIpcHandlers({
         (audio): Promise<void> => runCauseEffect(voice.appendStream(audio)),
       ),
       finishStream: payloadHandler(
-        parseVoiceStream,
+        parseVoiceStreamFinish,
         (stream): Promise<VoiceTranscriptionResult> => runCauseEffect(voice.finishStream(stream)),
       ),
       cancelStream: payloadHandler(parseVoiceStream, (stream): void => voice.cancelStream(stream)),
