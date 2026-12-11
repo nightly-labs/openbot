@@ -57,8 +57,15 @@ const config: KnipConfig = {
   ],
   workspaces: {
     ".": {
-      entry: ["scripts/**/*.ts", "tools/**/*.ts", "src/renderer/stories/prototype-support.tsx"],
-      project: ["src/**/*.{ts,tsx,css}", "scripts/**/*.ts", "tools/**/*.ts"],
+      entry: [
+        "apps/web/main.tsx",
+        "apps/web/vite.config.ts",
+        "scripts/**/*.ts",
+        "tools/**/*.ts",
+        "src/renderer/stories/prototype-support.tsx",
+      ],
+      project: ["apps/web/*.{ts,tsx}", "src/**/*.{ts,tsx,css}", "scripts/**/*.ts", "tools/**/*.ts"],
+      paths: { "@openbot/renderer-web": ["./src/renderer/src/features/web-client/WebApp.tsx"] },
       ignoreDependencies: [
         "@speed-highlight/core",
         "class-variance-authority",
