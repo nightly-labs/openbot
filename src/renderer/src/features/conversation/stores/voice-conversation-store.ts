@@ -566,7 +566,9 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
           clearSilentMicrophone();
         }
         digitalSilenceFor =
-          db > DIGITAL_SILENCE_DB || pushToTalk || step !== "listening" ? 0 : digitalSilenceFor + LEVEL_INTERVAL_MS;
+          db > DIGITAL_SILENCE_DB || current.spoke || pushToTalk || step !== "listening"
+            ? 0
+            : digitalSilenceFor + LEVEL_INTERVAL_MS;
         if (digitalSilenceFor >= SILENT_MICROPHONE_MS) showSilentMicrophone(current);
         const range = Math.max(MIN_RANGE_DB, peakDb - noiseDb - NOISE_MARGIN_DB);
         const loudness = Math.min(1, Math.max(0, (db - noiseDb - NOISE_MARGIN_DB) / range));

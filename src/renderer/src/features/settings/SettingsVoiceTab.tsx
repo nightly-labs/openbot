@@ -102,10 +102,10 @@ function flagFor(language: VoiceLanguage): string {
 
 type LiveVoiceChoice = CodexLiveVoice | "automatic";
 
-function pauseMilliseconds(input: string): number | null {
+function pauseMilliseconds(input: string, digits: ReadonlyMap<string, string>): number | null {
   const seconds = input
     .trim()
-    .replace(/[٠-٩]/gu, (digit) => String(digit.charCodeAt(0) - 0x660))
+    .replace(/./gu, (character) => digits.get(character) ?? character)
     .replace(/[,٫]/u, ".");
   if (!/^(?:\d+(?:\.\d{0,3})?|\.\d{1,3})$/u.test(seconds)) return null;
   const ms = Math.round(Number(seconds) * 1_000);
@@ -125,7 +125,15 @@ function VoicePauseControl(props: {
   const custom = () => props.value !== undefined && preset() === undefined;
   const triggerText = () =>
     custom() && props.value !== undefined ? label(props.value) : t("settings.voice.pause.custom");
-  const parsed = createMemo(() => pauseMilliseconds(draft() ?? ""));
+  const digits = createMemo(() => {
+    const map = new Map<string, string>();
+    for (let digit = 0; digit < 10; digit++) {
+      map.set(format.number(digit), String(digit));
+      map.set(String.fromCharCode(0x660 + digit), String(digit));
+    }
+    return map;
+  });
+  const parsed = createMemo(() => pauseMilliseconds(draft() ?? "", digits()));
   let input: HTMLInputElement | undefined;
 
   function save() {
@@ -187,7 +195,7 @@ function VoicePauseControl(props: {
                 save();
               }}
             />
-            <Popover.Description class="voice-pause-range" data-invalid={parsed() === null ? "" : undefined}>
+            <Popover.Description class="voice-pause-range">
               {t("settings.voice.pause.range", {
                 min: seconds(VOICE_TURN_PAUSE_LIMITS.minimum),
                 max: seconds(VOICE_TURN_PAUSE_LIMITS.maximum),

@@ -383,7 +383,7 @@
   font-size: var(--openbot-text-sm);
 }
 
-.voice-pause-range[data-invalid] {
+.voice-pause-popover [aria-invalid="true"] + .voice-pause-range {
   color: var(--openbot-danger);
 }
 
