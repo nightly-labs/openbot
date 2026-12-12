@@ -9,6 +9,7 @@ import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
 import { RequestTimeoutError } from "./agent-client";
 import type { SpawnTarget } from "./process-confinement";
+import { limitProcessOutputDrain } from "./process-launch";
 import {
   type ProviderClientOperationError,
   providerFailure,
@@ -64,6 +65,7 @@ export class PiRpc extends EventEmitter<{ record: [DynamicRecord]; diagnostic: [
     this.#child = child;
     registerProviderProcess(child, this.provider);
     endProcessGroupOnExit(child);
+    limitProcessOutputDrain(child);
     const decoder = new StringDecoder("utf8");
     let buffered = "";
     let extensionFailure: string | null = null;

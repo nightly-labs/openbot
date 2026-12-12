@@ -331,6 +331,14 @@ jobs:
         if: matrix.shard == 1 || matrix.shard == 0
         run: xvfb-run -a bun run test:browser-element-notes
 
+      - name: Check browser and GitHub tool result sizes
+        if: matrix.shard == 1 || matrix.shard == 0
+        run: xvfb-run -a bun run bench:tool-result-size
+
+      - name: Run the process launcher E2E
+        if: matrix.shard == 2 || matrix.shard == 0
+        run: xvfb-run -a bun run test:process-launcher
+
       - name: Run the agent browser session E2E
         if: matrix.shard == 2 || matrix.shard == 0
         run: xvfb-run -a bun run test:browser-agent-session
@@ -1606,6 +1614,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:pi-steer
 
+      - name: Check Pi steps and command measurements
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun scripts/pi-step-note-e2e.ts
+
       - name: Run the Pi idle release E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:pi-idle-release
@@ -1689,6 +1701,7 @@ jobs:
             .openbot-build/grok-question-e2e/
             .openbot-build/grok-partial-model-list-e2e/
             .openbot-build/pi-steer-e2e/
+            .openbot-build/pi-step-note-e2e/
             .openbot-build/pi-idle-release-e2e/
             .openbot-build/muse-instructions-once-e2e/
             .openbot-build/provider-conformance-e2e/

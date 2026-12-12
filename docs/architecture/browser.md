@@ -594,10 +594,10 @@ agents used 216k until a browser search also returned `run_script` (see
 [Providers](providers.md)); then 149k. These runs were before input actions returned a short status
 in place of a snapshot, so the token counts can be different now.
 
-Each turn sends the full context again, so the cost of a browser task comes from the number of turns,
-not from the size of one result. A smaller action result does not pay off unless it removes turns. The
-guidance in `agent/tool-guidance.ts` tells the agent that each call is a full model turn, to put the
-known steps in one `run_script`, and not to take a snapshot only to confirm a step. OpenBot keeps
+One model response can request several tools. Each new model request can include earlier results.
+The guidance in `agent/tool-guidance.ts` asks the agent to put known steps in one `run_script`.
+Use `finalSnapshot: false` when the returned value contains all the data the agent needs.
+Keep sign-in and approval steps separate. OpenBot keeps
 `openbot_browser` and does not use browser tools that attach to a CDP port: such a port also shows the
 OpenBot windows, and those tools do not have takeover, `submit_secret`, the vault or team tab control.
 
