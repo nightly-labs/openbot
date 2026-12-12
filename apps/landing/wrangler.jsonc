@@ -1,0 +1,29 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "openbot-landing",
+  "main": "./worker.ts",
+  "compatibility_date": "2026-08-18",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
+  "services": [{ "binding": "ACCOUNT", "service": "openbot-auth-api" }],
+  "assets": { "html_handling": "drop-trailing-slash" },
+  "routes": [
+    { "pattern": "openbot.run/", "zone_id": "bac5e044ba951c390229f0e93673ebd3" },
+    { "pattern": "openbot.run/assets/*", "zone_id": "bac5e044ba951c390229f0e93673ebd3" },
+    { "pattern": "openbot.run/asset-history.json*", "zone_id": "bac5e044ba951c390229f0e93673ebd3" },
+    { "pattern": "openbot.run/app-preview*", "zone_id": "bac5e044ba951c390229f0e93673ebd3" },
+    { "pattern": "openbot.run/guides*", "zone_id": "bac5e044ba951c390229f0e93673ebd3" },
+    { "pattern": "openbot.run/news*", "zone_id": "bac5e044ba951c390229f0e93673ebd3" },
+    { "pattern": "openbot.run/compare*", "zone_id": "bac5e044ba951c390229f0e93673ebd3" },
+    { "pattern": "openbot.run/providers*", "zone_id": "bac5e044ba951c390229f0e93673ebd3" },
+    { "pattern": "openbot.run/social/*", "zone_id": "bac5e044ba951c390229f0e93673ebd3" },
+    { "pattern": "openbot.run/favicon*", "zone_id": "bac5e044ba951c390229f0e93673ebd3" },
+    { "pattern": "openbot.run/icon-*", "zone_id": "bac5e044ba951c390229f0e93673ebd3" },
+    { "pattern": "openbot.run/site.webmanifest*", "zone_id": "bac5e044ba951c390229f0e93673ebd3" },
+    { "pattern": "openbot.run/email/*", "zone_id": "bac5e044ba951c390229f0e93673ebd3" },
+    { "pattern": "openbot.run/openbot-*", "zone_id": "bac5e044ba951c390229f0e93673ebd3" },
+    { "pattern": "openbot.run/robots.txt*", "zone_id": "bac5e044ba951c390229f0e93673ebd3" }
+  ]
+}

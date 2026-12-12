@@ -111,8 +111,8 @@ jobs:
           else
             echo "docs=false" >> "$GITHUB_OUTPUT"
           fi
-          lane_unless desktop '^(apps/(auth-api|browser-extension|mobile|mobile-updates|site-router|status)|docker|remote)/'
-          lane api '^(apps/(auth-api|site-router)|src/renderer|resources)/|^(apps/mobile/)?CHANGELOG\.md$'
+          lane_unless desktop '^(apps/(auth-api|landing|web|browser-extension|mobile|mobile-updates|site-router|status)|docker|remote)/'
+          lane api '^(apps/(auth-api|landing|web|site-router)|src/renderer|resources|marketplace)/|^scripts/cloudflare-|^(apps/mobile/)?CHANGELOG\.md$'
           lane remote '^(remote|scripts)/|^src/main/(team-webrtc-host-gateway|host-live-connection)\.ts$'
           lane storybook '^(src|apps/(auth-api|status)|\.storybook|resources|marketplace|build)/'
           lane schema '^(src/backend/|scripts/released-schema-fixtures\.ts$)'
@@ -2199,6 +2199,16 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Check the separate Cloudflare deployments
+        if: ${{ (github.event_name == 'pull_request') && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: |
+          node --import tsx apps/auth-api/scripts/cloudflare-frontends-e2e.ts --preview
+          bun run --cwd apps/auth-api build:account
+          bun scripts/auth-api-server-size.ts
+          bun run --cwd apps/auth-api build:landing
+          bun run --cwd apps/auth-api build:web
+          node --import tsx apps/auth-api/scripts/cloudflare-frontends-e2e.ts
+
       - name: Remember that this job passed
         if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
         uses: ./.github/actions/ci-pass
@@ -2266,7 +2276,7 @@ jobs:
     # Surfaces is the signal that this deploy is the thing about to break them.
     needs: [check, browser, tests-desktop, signal-e2e, team-api-routes-e2e, reverse-actions-e2e, provider-fakes-e2e, api, storybook, surfaces]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     environment: cloudflare-production
     # Template selection changes Worker settings. Do not race a Worker deployment.
     concurrency:
@@ -2278,9 +2288,27 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 64
 
-      # Production always has the home page beam. Without the key, the deploy stops here.
+      - name: Set up Bun
+        uses: ./.github/actions/setup-bun
+
+      - name: Select Cloudflare deployments
+        id: order
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="$(bash scripts/cloudflare-deployed-commit.sh openbot-auth-api)"
+          landing="$(bash scripts/cloudflare-deployed-commit.sh openbot-landing)"
+          web="$(bash scripts/cloudflare-deployed-commit.sh openbot-web)"
+          bun scripts/cloudflare-deploy-targets.ts "$api" "$landing" "$web" >> "$GITHUB_OUTPUT"
+
       - name: Check out the home page beam
+        if: steps.order.outputs.landing == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: nightly-labs/openbot-laser-flow
@@ -2288,51 +2316,26 @@ jobs:
           path: apps/auth-api/src/vendor/laser-flow
           persist-credentials: false
 
-      - name: Set up Bun
-        uses: ./.github/actions/setup-bun
-
-      # Main runs can finish out of order. Do not replace a newer commit in production with an older
-      # one. Each deploy writes its commit in the message of the Worker version, so production tells
-      # which commit it runs. A version with no commit, from a manual deploy, does not stop a deploy.
-      # To roll back, merge a revert.
-      - name: Skip when production has a newer commit
-        id: order
-        shell: bash
-        working-directory: apps/auth-api
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_DEPLOY_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          GH_TOKEN: ${{ github.token }}
+      - name: Build the account Worker
+        if: steps.order.outputs.api == 'true'
         run: |
-          wrangler=../../node_modules/.bin/wrangler
-          versions="$("$wrangler" deployments status --config wrangler.jsonc --json | jq -r '.versions[].version_id')"
-          deploy=true
-          for version in $versions; do
-            deployed="$("$wrangler" versions view "$version" --config wrangler.jsonc --json | jq -r '.annotations["workers/message"] // ""')"
-            [[ "$deployed" =~ ^[0-9a-f]{40}$ && "$deployed" != "$GITHUB_SHA" ]] || continue
-            status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$deployed?per_page=1" --jq .status)"
-            if [ "$status" = ahead ]; then
-              echo "::notice title=Deploy skipped::Production runs $deployed, which is newer than $GITHUB_SHA."
-              deploy=false
-            fi
-          done
-          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+          bun run --cwd apps/auth-api build:account
+          bun scripts/auth-api-server-size.ts
 
-      - name: Build production Worker
-        if: steps.order.outputs.deploy == 'true'
-        run: bun run api:build
+      - name: Build the public site
+        if: steps.order.outputs.landing == 'true'
+        run: |
+          bun run --cwd apps/auth-api build:landing
+          bun apps/auth-api/scripts/keep-previous-assets.ts --client=apps/landing/dist/client
 
-      - name: Check the Worker module size
-        if: steps.order.outputs.deploy == 'true'
-        run: bun scripts/auth-api-server-size.ts
-
-      # A deploy replaces every file under /assets/. Open tabs keep loading the files of their build.
-      - name: Keep the code files of earlier builds
-        if: steps.order.outputs.deploy == 'true'
-        run: bun apps/auth-api/scripts/keep-previous-assets.ts
+      - name: Build the browser app
+        if: steps.order.outputs.web == 'true'
+        run: |
+          bun run --cwd apps/auth-api build:web
+          bun apps/auth-api/scripts/keep-previous-assets.ts --client=apps/web/dist/app-assets --origin=https://openbot.run/app-assets/
 
       - name: Prepare runtime secrets
-        if: steps.order.outputs.deploy == 'true'
+        if: steps.order.outputs.api == 'true'
         id: runtime-secrets
         shell: bash
         env:
@@ -2453,8 +2456,22 @@ jobs:
           '
           echo "path=$secrets_path" >> "$GITHUB_OUTPUT"
 
+      - name: Deploy the public site
+        if: steps.order.outputs.landing == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: node_modules/.bin/wrangler deploy --config apps/landing/dist/server/wrangler.json --message "$GITHUB_SHA"
+
+      - name: Deploy the browser app
+        if: steps.order.outputs.web == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: node_modules/.bin/wrangler deploy --config apps/web/wrangler.jsonc --message "$GITHUB_SHA"
+
       - name: Apply production D1 migrations
-        if: steps.order.outputs.deploy == 'true'
+        if: steps.order.outputs.api == 'true'
         working-directory: apps/auth-api
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_DEPLOY_TOKEN }}
@@ -2462,7 +2479,7 @@ jobs:
         run: ../../node_modules/.bin/wrangler d1 migrations apply DB --remote --config wrangler.jsonc
 
       - name: Apply production billing D1 migrations
-        if: steps.order.outputs.deploy == 'true'
+        if: steps.order.outputs.api == 'true'
         working-directory: apps/auth-api
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_DEPLOY_TOKEN }}
@@ -2470,7 +2487,7 @@ jobs:
         run: ../../node_modules/.bin/wrangler d1 migrations apply BILLING_DB --remote --config wrangler.jsonc
 
       - name: Apply production apps D1 migrations
-        if: steps.order.outputs.deploy == 'true'
+        if: steps.order.outputs.api == 'true'
         working-directory: apps/auth-api
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_DEPLOY_TOKEN }}
@@ -2478,7 +2495,7 @@ jobs:
         run: ../../node_modules/.bin/wrangler d1 migrations apply APPS_DB --remote --config wrangler.jsonc
 
       - name: Apply production sign-in D1 migrations
-        if: steps.order.outputs.deploy == 'true'
+        if: steps.order.outputs.api == 'true'
         working-directory: apps/auth-api
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_DEPLOY_TOKEN }}
@@ -2486,7 +2503,7 @@ jobs:
         run: ../../node_modules/.bin/wrangler d1 migrations apply SIGNIN_DB --remote --config wrangler.jsonc
 
       - name: Deploy public site router
-        if: steps.order.outputs.deploy == 'true'
+        if: steps.order.outputs.api == 'true'
         working-directory: apps/site-router
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_SITE_ROUTER_DEPLOY_TOKEN }}
@@ -2495,7 +2512,7 @@ jobs:
 
       # The production Worker sends email through this Worker, so it must exist first.
       - name: Deploy email relay Worker
-        if: steps.order.outputs.deploy == 'true'
+        if: steps.order.outputs.api == 'true'
         working-directory: apps/auth-api
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_DEPLOY_TOKEN }}
@@ -2503,14 +2520,14 @@ jobs:
         run: ../../node_modules/.bin/wrangler deploy --config wrangler.email-relay.jsonc
 
       - name: Deploy objects Worker
-        if: steps.order.outputs.deploy == 'true'
+        if: steps.order.outputs.api == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: bun scripts/auth-api-objects-worker.ts "${{ steps.runtime-secrets.outputs.path }}" --message "$GITHUB_SHA"
 
       - name: Deploy production Worker
-        if: steps.order.outputs.deploy == 'true'
+        if: steps.order.outputs.api == 'true'
         working-directory: apps/auth-api
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_DEPLOY_TOKEN }}
@@ -2522,7 +2539,7 @@ jobs:
         run: rm -f "${{ steps.runtime-secrets.outputs.path }}"
 
       - name: Verify production deployment
-        if: steps.order.outputs.deploy == 'true'
+        if: steps.order.outputs.api == 'true' || steps.order.outputs.landing == 'true' || steps.order.outputs.web == 'true'
         shell: bash
         env:
           SITE_HOSTING_EXPECTED_ENABLED: ${{ vars.SITE_HOSTING_EXPECTED_ENABLED }}
@@ -2548,6 +2565,10 @@ jobs:
             fi
           }
           curl --fail --silent --show-error --retry 5 --retry-all-errors https://openbot.run/ >/dev/null
+          curl --fail --silent --show-error --retry 5 --retry-all-errors https://openbot.run/guides >/dev/null
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --dump-header "$verification_dir/app.headers" 'https://openbot.run/app?from=deploy' >/dev/null
+          require_header "$verification_dir/app.headers" '^cache-control:.*no-store' https://openbot.run/app
+          require_header "$verification_dir/app.headers" '^x-frame-options:.*DENY' https://openbot.run/app
           join_status="$(curl --silent --show-error --retry 5 --retry-all-errors \
             --max-redirs 0 --dump-header "$verification_dir/join.headers" \
             --output "$verification_dir/join.html" --write-out '%{http_code}' \
