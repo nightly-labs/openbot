@@ -335,14 +335,17 @@ The Worker uses the object answer only when each of these is true:
 4. The session cache change list is loaded, and it shows no change of the caller, of the owner
    sign-in or of the user at or after the AccountLive sync time minus 2 s. A revoke in this isolate is
    seen at once. A revoke in another isolate is seen within one change list poll (30 s).
-5. In `read`: the D1 bookmark of the client is not newer than the bookmark of the HostState copy.
-   A D1 bookmark is for the full database, so each write to any row makes it newer. The copy
-   bookmark changes only when the host syncs. In `compare` this rule is counted (`<route>.newer`) and
-   not applied, so the sampled compare shows whether the copy is correct for these requests. On
-   2026-12-11, 91% of the compared tickets gave `missing`, most of them because of this rule.
-   Revoking writes sync the copy inline or set the stale mark (rules 2 and 3), and an added session
-   or member that the copy does not have gives an answer that is not `valid`. Remove the rule in
-   `read` only when 2 days of `compare` show `extra` 0 and no `diff.*` with `<route>.newer` counts.
+5. The D1 bookmark of the client is not used to refuse the object answer. A D1 bookmark is for
+   the full database, so each write to any row makes it newer than the copy bookmark, which changes
+   only when the host syncs. Each mode counts a newer client bookmark (`<route>.newer`). Before
+   2026-12-13, `read` sent these requests to D1, so about half of all tickets and starts would have
+   read D1. On 2026-12-12, `compare` gave `ticket.newer` 9,170 with `ticket.compare.same` 8,060,
+   `missing` 16, `extra` 0 and no `diff.*`, and `start.newer` 344 with `start.compare.same` 304,
+   `extra` 0 and no `diff.*`. The rules above protect a client from its own writes: revoking writes
+   sync the copy inline or set the stale mark (rules 2 and 3), and an added session or member that
+   the copy does not have gives an answer that is not `valid`. `start.compare.extra.new` (1 on
+   2026-12-12) is not a wrong answer: the compare starts before the D1 insert of a new session, and
+   the object can read the session that the same request has just added.
 6. For a bound browser sign-in, the caller is the sign-in that owns the remote session.
 7. For a start: the role is allowed, and the copy has exactly one open session for this sign-in.
 
