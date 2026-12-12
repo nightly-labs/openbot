@@ -53,6 +53,7 @@ export interface HostConnectionEvents {
 export interface HostConnection {
   listHosts: () => Promise<RemoteTeamHost[]>;
   connect: (host: RemoteTeamHost) => Promise<string[]>;
+  disconnect: () => Promise<void>;
   request: TeamApiRequest;
   sendSync: (message: SyncClientMessage) => Promise<void>;
   download: (attachmentId: string) => Promise<HostFile>;
@@ -149,10 +150,15 @@ export async function createHostConnection(
     return result.body ?? null;
   }
 
-  async function connectTo(host: RemoteTeamHost): Promise<string[]> {
+  async function disconnect() {
     generation += 1;
-    if (connectedHostId !== null && connectedHostId !== host.hostId)
-      await peer.execute({ id: crypto.randomUUID(), type: "disconnect" });
+    connectedHostId = null;
+    await peer.execute({ id: crypto.randomUUID(), type: "disconnect" });
+  }
+
+  async function connectTo(host: RemoteTeamHost): Promise<string[]> {
+    if (connectedHostId !== null && connectedHostId !== host.hostId) await disconnect();
+    else generation += 1;
     connectedHostId = host.hostId;
     const pinned = await keys.get(host.hostId);
     if (pinned && pinned !== host.devicePublicKey)
@@ -199,6 +205,7 @@ export async function createHostConnection(
 
   return {
     listHosts: () => runTeamEffect(directory.listHosts()),
+    disconnect,
     async connect(host) {
       try {
         return await connectTo(host);

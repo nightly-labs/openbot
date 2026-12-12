@@ -413,6 +413,7 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
       const result = await open(entry.hostId, "fallback");
       if (result === "open" || result === "stale") return;
     }
+    const current = ++attempt;
     clearWorkspace();
     openedAs = "chosen";
     setView((draft) => {
@@ -421,7 +422,8 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
       draft.message = message;
       draft.offline = true;
     });
-    reconnects.waitForServer(initial.hostId);
+    await connection?.disconnect();
+    if (current === attempt) reconnects.waitForServer(initial.hostId);
   }
 
   function listServersAgain() {
@@ -498,6 +500,7 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
       port?.disconnect();
       window.removeEventListener("pagehide", leave);
       window.removeEventListener("online", networkBack);
+      attempt += 1;
       reconnects.stop();
       browserLink?.dispose();
       workspace()?.dispose();
