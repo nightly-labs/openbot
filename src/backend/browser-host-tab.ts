@@ -87,6 +87,7 @@ export interface BrowserHostTab {
   captureGeneration: number;
   loadGeneration: number;
   viewInvalidations: Set<() => void>;
+  viewSelectStyle?: Promise<string | undefined> | undefined;
   viewContextMenu: { deliver: (menu: BrowserViewContextMenu) => void; until: number } | null;
   visitedHost?: string | undefined;
   secret?: { origin: string; submitted: boolean; replaced: boolean; running: boolean } | undefined;
