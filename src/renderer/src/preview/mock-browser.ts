@@ -139,7 +139,7 @@ export function createMockBrowser(
       return clone(preview);
     },
     setVisible: async () => undefined,
-    startLiveView: async (tabId) => {
+    startLiveView: async ({ tabId }) => {
       emit(browserLiveViewListeners, { type: "stopped", tabId, reason: "The preview has no host to watch." });
     },
     stopLiveView: async () => undefined,
