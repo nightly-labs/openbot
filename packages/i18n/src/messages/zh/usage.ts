@@ -104,5 +104,6 @@ export const messages = {
   "usage.savings.apiKey": "API 密钥",
   "usage.savings.planPrice": "{plan} · {price}/月",
   "usage.savings.planSelect": "{provider} 计划",
+  "usage.savings.planNone": "选择你的计划",
   "usage.savings.hide": "隐藏节省金额",
 } as const satisfies PartialTranslation<typeof source>;

@@ -39,13 +39,6 @@ export const usageSubscriptionPlans = {
 export type UsageSavingsProvider = keyof typeof usageSubscriptionPlans;
 export type UsagePlanChoices = Partial<Record<UsageSavingsProvider, string>>;
 
-const DEFAULT_PLAN_IDS: Record<UsageSavingsProvider, string> = {
-  codex: "chatgpt-plus",
-  claude: "claude-pro",
-  antigravity: "google-ai-pro",
-  grok: "supergrok",
-};
-
 export function isUsageSavingsProvider(value: string): value is UsageSavingsProvider {
   return Object.hasOwn(usageSubscriptionPlans, value);
 }
@@ -54,9 +47,9 @@ export function usagePlanIds(provider: UsageSavingsProvider): string[] {
   return [...usageSubscriptionPlans[provider].map((plan) => plan.id), API_KEY_PLAN_ID];
 }
 
-export function usagePlanId(provider: UsageSavingsProvider, choices: UsagePlanChoices): string {
+export function usagePlanId(provider: UsageSavingsProvider, choices: UsagePlanChoices): string | null {
   const chosen = choices[provider];
-  return chosen && usagePlanIds(provider).includes(chosen) ? chosen : DEFAULT_PLAN_IDS[provider];
+  return chosen && usagePlanIds(provider).includes(chosen) ? chosen : null;
 }
 
 export function usageSubscriptionPlan(provider: UsageSavingsProvider, planId: string): UsageSubscriptionPlan | null {
@@ -65,7 +58,7 @@ export function usageSubscriptionPlan(provider: UsageSavingsProvider, planId: st
 
 export interface UsageProviderSavings {
   provider: UsageSavingsProvider;
-  planId: string;
+  planId: string | null;
   plan: UsageSubscriptionPlan | null;
   apiUsd: number;
   paidUsd: number;
@@ -123,7 +116,7 @@ export function usageSavings(result: HostAnalytics, choices: UsagePlanChoices) {
     .flatMap((row) => {
       if (!isUsageSavingsProvider(row.provider) || !row.cost) return [];
       const planId = usagePlanId(row.provider, choices);
-      const plan = usageSubscriptionPlan(row.provider, planId);
+      const plan = planId === null ? null : usageSubscriptionPlan(row.provider, planId);
       const apiUsd = row.cost;
       const paidUsd = plan ? plan.monthlyUsd * months : apiUsd;
       return [{ provider: row.provider, planId, plan, apiUsd, paidUsd, savedUsd: plan ? apiUsd - paidUsd : null }];

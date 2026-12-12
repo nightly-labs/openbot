@@ -97,6 +97,7 @@ function PlanSelect(props: { provider: UsageSavingsProvider } & PlanControls) {
     <Select<string>
       options={usagePlanIds(props.provider)}
       value={value()}
+      placeholder={text.t("usage.savings.planNone")}
       onChange={(next) => {
         if (next && next !== value()) props.onPlan(props.provider, next);
       }}
