@@ -436,6 +436,7 @@ import type { ServerRecapPerson } from "./database/server-recap";
 import { readServerRecapInWorker, readUsageReportInWorker } from "./database/usage-report-reader";
 import { reportOriginalFailure } from "./effect-boundary";
 import { GMAIL_MCP_URL } from "./gmail-drafts";
+import { checkGmailInbox, forgetGmailCursor } from "./gmail-inbox";
 import { type HostMemory, lowMemoryStopText } from "./host-memory";
 import type { SignInRegion } from "./kimi-region";
 import type { LinkWallet } from "./link-wallet";
@@ -1076,6 +1077,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         waitThread: (agentId, taskId) => this.#tasks.waitThread(agentId, taskId),
         queueHold: (agentId, taskId) =>
           taskId === null ? this.#drain.ownChatHold(agentId) : this.#drain.taskHold(agentId, taskId),
+        gmailInbox: (run) =>
+          this.#mcp
+            .accountTokens(GMAIL_MCP_URL, (id) => this.#mcpAgentAccess?.(id, run.agentId) ?? true)
+            .pipe(
+              Effect.mapError(() => new Error("Cannot connect to Gmail.")),
+              Effect.flatMap((accounts) => checkGmailInbox(store.database.userDataPath, run.routineId, accounts)),
+              Effect.timeout(55_000),
+              Effect.mapError((error) => new Error(error.message)),
+            ),
         checkScriptSkips: (run, checkScript) => {
           const agent = this.listAgents().find((entry) => entry.id === run.agentId);
           if (!agent) return Effect.succeed(false);
@@ -1093,7 +1103,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         },
         routineDeleted: (agentId, routineId) => {
           const keys = options.agentApiKeys;
-          const removeKey = keys ? removeWebhookSecretKey(keys, agentId, routineId) : Effect.void;
+          const removeKey = forgetGmailCursor(store.database.userDataPath, routineId).pipe(
+            Effect.ignore,
+            Effect.andThen(keys ? removeWebhookSecretKey(keys, agentId, routineId) : Effect.void),
+          );
           const thread = this.#tasks.threadOfRoutine(agentId, routineId);
           if (thread?.closedAt !== null) return removeKey;
           return this.closeTask({ agentId, taskId: thread.taskId }).pipe(
