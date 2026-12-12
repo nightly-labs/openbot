@@ -157,6 +157,8 @@ agents.
   of a reply chain that an agent answers. It keeps the others in memory only, and an agent can read
   the last of them with `messaging_history`. With privacy mode on, Telegram does not send a plain
   mention to a bot that is not an admin of the group.
+- When the agent's instructions say not to post in a chat, the agent stays quiet there. OpenBot then
+  deletes its "Working on it…" post, and nothing is posted.
 - 👀 means the message arrived. "Working on it…" is replaced by the answer. 👌, 💔 or 🫡 shows the end.
 - An answer or a post that mentions a person as `@username` or `@<user ID>` pings that person. An
   edit pings nobody, so an answer with a mention is a new message, and "Working on it…" is deleted.
