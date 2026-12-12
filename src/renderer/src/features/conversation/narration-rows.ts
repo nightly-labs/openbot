@@ -35,7 +35,7 @@ export function narrationRows(
   const lifted = answers === undefined ? new Set<string>() : liftedVisualIds(thinking, answer);
   for (const [index, body] of items.entries()) {
     const id = thinking.itemIds?.[index];
-    if (!id) continue;
+    if (!id || answer?.ids.has(id)) continue;
     const item = { id, text: body, streaming: thinking.itemStreaming?.[index] === true };
     if (!shownItem(item, provider, lifted) || !showsNarration(body, shown)) continue;
     const createdAt = thinking.itemCreatedAt?.[index];
