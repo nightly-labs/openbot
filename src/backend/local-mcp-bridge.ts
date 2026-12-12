@@ -44,6 +44,7 @@ export interface LocalMcpSession {
   setThreadId(threadId: string): void;
   reached(): boolean;
   dropped(sentAt: number, limitMs: number): boolean;
+  unlistedSince(sentAt: number): boolean;
   listedWithin(from: number, limitMs: number): boolean;
   calledSince(from: number): boolean;
   renew(): LocalMcpSession["servers"];
@@ -221,6 +222,15 @@ export class LocalMcpBridge {
             route.listedAt === null
               ? now - sentAt >= limitMs - DROP_JUDGE_MARGIN_MS
               : route.listedAt - sentAt >= limitMs;
+          dropped ||= route.dropped;
+        }
+        return dropped;
+      },
+      unlistedSince: (sentAt) => {
+        let dropped = false;
+        for (const route of routes) {
+          if (route.sentBy !== member || route.dropped) continue;
+          route.dropped = !route.listedTimes.some((at) => at >= sentAt);
           dropped ||= route.dropped;
         }
         return dropped;
