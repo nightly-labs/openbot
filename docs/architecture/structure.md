@@ -146,6 +146,16 @@ SolidJS, provider, Cloudflare, and application code; and the account server to d
   changes nothing in it.
   The guidance the agents read ships as the managed skill `resources/managed-skills/openbot-data`,
   beside site hosting and the skill creator, so the always-on prompt only names the tools.
+  The database host counts the UTF-8 bytes of the JSON before it adds a row. The tool masks secrets
+  and checks the size again. This does not change the stored values. `query_data` returns
+  complete rows, up to 500 rows and 32,000 bytes per page, including its paging instructions.
+  If `truncated` is true, keep the same unique `ORDER BY` and increase the SQL `OFFSET` by
+  `returnedRows`. Each page is a new query. If the rows can change between calls, use a stable
+  key and a condition such as `WHERE id > ? ORDER BY id`. Select fewer columns or use `substr()`
+  if a single row is too large.
+  The host holds the schema lock while it reads all catalog pages and their owners. A table cannot
+  be added or removed between those reads. If the table definitions are too long, `list_tables`
+  gives names, owners and row counts with a query to read the definition of one table.
 - Renderer signals and stores are projections for the current screen only. They are not durable
   state, and one concern is one record - a row of parallel signals over its fields lets a screen
   hold states the product does not have.
