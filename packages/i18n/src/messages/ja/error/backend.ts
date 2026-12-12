@@ -241,6 +241,10 @@ export const messages = {
   "error.backend.videoGenerationFailed": "動画の生成に失敗しました。",
   "error.backend.videoGenerationNoVideo": "動画の生成で動画が返されませんでした。",
   "error.backend.videoGenerationInterrupted": "動画の生成が中断されました。",
+  "error.backend.imageGenerationNoReason":
+    "プロバイダーは画像を作成せず、理由も示しませんでした。もう一度お試しください。",
+  "error.backend.imageGenerationNoImage": "画像の生成で画像が返されませんでした。",
+  "error.backend.imageGenerationInterrupted": "画像の生成が中断されました。",
   "error.backend.grokVideoNoQuota":
     "この Grok アカウントでは動画を作成できません。代わりにクレジットで動画を生成してください。",
   "error.backend.attachmentNotRegularFile": "添付できるのは通常のファイルだけです: {name}",
