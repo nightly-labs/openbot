@@ -297,6 +297,12 @@
       "detailSha256": "8697d90f79d5d0c84198497d55424078f81339fe9881d4124d6fba61cbe6df74"
     },
     {
+      "slug": "postdelegate",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "d279d6d914d8742e18decaa09275c0403e63dddddbb16a9b76af58e2c21091f3"
+    },
+    {
       "slug": "postiz",
       "version": "1.0.0",
       "featured": false,
