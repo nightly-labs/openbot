@@ -295,8 +295,7 @@ function describeProbeFailure(
   const otherAddress = signIn?.otherAddress();
   if (otherAddress) return sourceText("error.backend.mcpSignInOtherAddress", { url: otherAddress });
   if (signIn?.signInServerMissing()) return BEARER_KEY;
-  if (signIn && isRegistrationRefusal(error, signIn))
-    return signIn.registrationUnsupported() ? REGISTRATION_UNAVAILABLE : REGISTRATION_REFUSED;
+  if (signIn && isRegistrationRefusal(error, signIn)) return REGISTRATION_UNAVAILABLE;
   if (accountRefused) return sourceText("error.backend.mcpSignInAccountRefused");
   const status = httpStatus(error);
   if (signIn && status === 401) return sourceText("error.backend.mcpSignInNotAccepted");
@@ -854,8 +853,6 @@ function isProtocolMismatch(error: Error, code: string | null): boolean {
   if (error instanceof StreamableHTTPError) return error.code === -1 || error.code === 405;
   return error.name === "HTTPParserError" || (code?.startsWith("HPE_") ?? false);
 }
-
-const REGISTRATION_REFUSED = sourceText("error.backend.mcpRegistrationRefused");
 
 const REGISTRATION_UNAVAILABLE = sourceText("error.backend.mcpSignInAppNeeded");
 
