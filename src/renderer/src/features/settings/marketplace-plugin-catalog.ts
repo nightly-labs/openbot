@@ -7040,6 +7040,52 @@ const LAUNCHDARKLY: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/launchdarkly",
 };
 
+const LEAD_SCORER: MarketplacePluginDetail = {
+  id: "plugin-lead-scorer",
+  slug: "lead-scorer",
+  name: "Lead Scorer",
+  tagline: "Run B2B marketing and sales from your AI agent",
+  description:
+    "Watch market posts and comments, draft and schedule approved LinkedIn content, qualify prospects, and track sales opportunities through close. Sign in to your Lead Scorer workspace in the browser. Some enrichment tools use credits.",
+  category: "productivity",
+  creatorName: "NYMPHAR.AI",
+  iconUrl:
+    "https://raw.githubusercontent.com/nymphar-ai/lead-scorer-plugin/main/plugins/lead-scorer-outreach/assets/logo.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-market-watch", text: "Which posts and comments did my market watch collect this week?" },
+    { id: "prompt-company-lists", text: "Show me the company lists in my Lead Scorer workspace." },
+    {
+      id: "prompt-opportunities",
+      text: "Show the open opportunities and their next steps in my Lead Scorer workspace.",
+    },
+  ],
+  apps: [
+    {
+      id: "app-lead-scorer-mcp",
+      name: "Lead Scorer",
+      description:
+        "Market monitoring, content, prospect scoring, and opportunity tracking over MCP with browser sign-in.",
+      iconUrl:
+        "https://raw.githubusercontent.com/nymphar-ai/lead-scorer-plugin/main/plugins/lead-scorer-outreach/assets/logo.png",
+      server: {
+        name: "lead-scorer",
+        transport: "http",
+        url: "https://mcp.lead-scorer.com/mcp",
+        auth: [{ id: "lead-scorer-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://lead-scorer.com/mcp-server",
+  privacyPolicyUrl: "https://lead-scorer.com/privacy",
+  termsUrl: "https://lead-scorer.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/lead-scorer",
+};
+
 const LEMLIST: MarketplacePluginDetail = {
   id: "plugin-lemlist",
   slug: "lemlist",
@@ -11395,6 +11441,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   KRISP,
   LARK,
   LAUNCHDARKLY,
+  LEAD_SCORER,
   LEMLIST,
   LITTLEBIRD,
   LOCALMCP,

@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "40ba9e75827518bd719a7d79c7957cdd012cd0896081d9a7c12d74133fa0bab5",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1009,6 +1009,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "0c90faeb61463ad0a7e5ef1cb86d9b1478fad14c0f70cc8b410c788ac5a2b9c6",
+    },
+    {
+      slug: "lead-scorer",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "90b8976573719a0380d57af2c5d15f3e15949886f08c212cce5f21b6f48cd1c4",
     },
     {
       slug: "lemlist",
@@ -7725,6 +7731,46 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://launchdarkly.com",
     privacyPolicyUrl: "https://launchdarkly.com/policies/privacy/",
     termsUrl: "https://launchdarkly.com/terms-of-service/",
+    skills: [],
+  },
+  "lead-scorer": {
+    slug: "lead-scorer",
+    name: "Lead Scorer",
+    tagline: "Run B2B marketing and sales from your AI agent",
+    description:
+      "Watch market posts and comments, draft and schedule approved LinkedIn content, qualify prospects, and track sales opportunities through close. Sign in to your Lead Scorer workspace in the browser. Some enrichment tools use credits.",
+    category: "productivity",
+    creatorName: "NYMPHAR.AI",
+    iconUrl:
+      "https://raw.githubusercontent.com/nymphar-ai/lead-scorer-plugin/main/plugins/lead-scorer-outreach/assets/logo.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-market-watch", text: "Which posts and comments did my market watch collect this week?" },
+      { id: "prompt-company-lists", text: "Show me the company lists in my Lead Scorer workspace." },
+      {
+        id: "prompt-opportunities",
+        text: "Show the open opportunities and their next steps in my Lead Scorer workspace.",
+      },
+    ],
+    apps: [
+      {
+        id: "app-lead-scorer-mcp",
+        name: "Lead Scorer",
+        description:
+          "Market monitoring, content, prospect scoring, and opportunity tracking over MCP with browser sign-in.",
+        iconUrl:
+          "https://raw.githubusercontent.com/nymphar-ai/lead-scorer-plugin/main/plugins/lead-scorer-outreach/assets/logo.png",
+        server: {
+          name: "lead-scorer",
+          transport: "http",
+          url: "https://mcp.lead-scorer.com/mcp",
+          auth: [{ id: "lead-scorer-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://lead-scorer.com/mcp-server",
+    privacyPolicyUrl: "https://lead-scorer.com/privacy",
+    termsUrl: "https://lead-scorer.com/terms",
     skills: [],
   },
   lemlist: {
