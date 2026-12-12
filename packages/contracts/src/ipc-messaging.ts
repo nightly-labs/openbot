@@ -634,7 +634,7 @@ export function isWhatsAppGroupList(value: unknown): value is WhatsAppGroupList 
 
 export function parseWhatsAppPhoneNumber(value: unknown): string | null {
   if (typeof value !== "string") return null;
-  const digits = value.replace(/[\s()+-]/gu, "");
+  const digits = value.replace(/[\p{Cf}\p{Pd}\s()+.]/gu, "");
   return WHATSAPP_NUMBER.test(digits) ? digits : null;
 }
 
