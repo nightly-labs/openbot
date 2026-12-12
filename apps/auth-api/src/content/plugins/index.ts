@@ -41,6 +41,7 @@ import { ROBINHOOD_PLUGIN_GUIDE } from "./robinhood";
 import { SENTRY_PLUGIN_GUIDE } from "./sentry";
 import { STRIPE_PLUGIN_GUIDE } from "./stripe";
 import { SUNRA_PLUGIN_GUIDE } from "./sunra";
+import { THE_SEO_AGENT_PLUGIN_GUIDE } from "./the-seo-agent";
 import { TICKTICK_PLUGIN_GUIDE } from "./ticktick";
 import { TODOIST_PLUGIN_GUIDE } from "./todoist";
 import { TRELLO_PLUGIN_GUIDE } from "./trello";
@@ -95,6 +96,7 @@ const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   neon: NEON_PLUGIN_GUIDE,
   huggingface: HUGGINGFACE_PLUGIN_GUIDE,
   atlassian: ATLASSIAN_PLUGIN_GUIDE,
+  "the-seo-agent": THE_SEO_AGENT_PLUGIN_GUIDE,
 };
 
 export function findPluginGuide(slug: string): PluginGuide | null {
