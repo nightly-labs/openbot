@@ -12,6 +12,9 @@ import { makeGitWorkspace, removeRun } from "./claude-agent-harness";
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-routine-mcp-reconnect-e2e");
 const MODEL = "claude-haiku-5-5";
 const FAIL_MS = 8_000;
+const DOWN_MS = Number.POSITIVE_INFINITY;
+const SKIPPED_WAIT_MS = 5_000;
+const FULL_WAIT_MS = 25_000;
 const TURN_DEADLINE_MS = 180_000;
 const MARKER = "REPORT-16316-OK";
 const PROMPT =
@@ -19,7 +22,7 @@ const PROMPT =
   "If you cannot find or call that tool, reply UNAVAILABLE.";
 
 interface ScenarioReport {
-  scenario: "routine" | "chat";
+  scenario: "routine" | "chat" | "down-first" | "down-again";
   persistSession: boolean;
   threadStartMs: number;
   toolCalled: boolean;
@@ -84,12 +87,18 @@ function httpServer(url: string): McpServerConfig {
   };
 }
 
-async function runScenario(root: string, scenario: ScenarioReport["scenario"]): Promise<ScenarioReport> {
+type FakeServer = ReturnType<typeof fakeServer>;
+
+async function runScenario(
+  root: string,
+  scenario: ScenarioReport["scenario"],
+  server: FakeServer,
+): Promise<ScenarioReport> {
   const persistSession = scenario === "chat";
+  const logStart = server.log.length;
   const workspace = join(root, scenario);
   mkdirSync(workspace, { recursive: true });
   await makeGitWorkspace(workspace);
-  const server = fakeServer(FAIL_MS);
   const cli = await runCauseEffect(resolveClaudeCli());
   const client = new ClaudeAgentClient(
     cli,
@@ -113,7 +122,7 @@ async function runScenario(root: string, scenario: ScenarioReport["scenario"]): 
     toolCalled: false,
     answer: "",
     failedNotices: [],
-    serverLog: server.log,
+    serverLog: [],
     error: null,
   };
   let finish: () => void = () => {};
@@ -158,14 +167,27 @@ async function runScenario(root: string, scenario: ScenarioReport["scenario"]): 
     report.error = error instanceof Error ? error.message : String(error);
   } finally {
     await runCauseEffect(client.stop()).catch(() => undefined);
-    server.stop();
+    report.serverLog = server.log.slice(logStart);
   }
   return report;
 }
 
+async function withServer<T>(failForMs: number, run: (server: FakeServer) => Promise<T>): Promise<T> {
+  const server = fakeServer(failForMs);
+  try {
+    return await run(server);
+  } finally {
+    server.stop();
+  }
+}
+
 const root = await realpath(await mkdtemp(join(tmpdir(), "openbot-claude-routine-mcp-reconnect-e2e-")));
-const routine = await runScenario(root, "routine");
-const chat = await runScenario(root, "chat");
+const routine = await withServer(FAIL_MS, (server) => runScenario(root, "routine", server));
+const chat = await withServer(FAIL_MS, (server) => runScenario(root, "chat", server));
+const [downFirst, downAgain] = await withServer(DOWN_MS, async (server) => [
+  await runScenario(root, "down-first", server),
+  await runScenario(root, "down-again", server),
+]);
 await removeRun(root);
 await rm(root, { recursive: true, force: true });
 const passed =
@@ -175,8 +197,13 @@ const passed =
   routine.failedNotices.length === 0 &&
   routine.serverLog.some((line) => line.endsWith(" 502")) &&
   routine.serverLog.some((line) => line.endsWith(" initialize")) &&
-  chat.error === null;
-const result = { model: MODEL, failForMs: FAIL_MS, passed, routine, chat };
+  chat.error === null &&
+  downFirst.error === null &&
+  downFirst.threadStartMs >= FULL_WAIT_MS &&
+  downAgain.error === null &&
+  downAgain.threadStartMs < SKIPPED_WAIT_MS &&
+  downAgain.serverLog.length < downFirst.serverLog.length;
+const result = { model: MODEL, failForMs: FAIL_MS, passed, routine, chat, downFirst, downAgain };
 mkdirSync(OUT, { recursive: true });
 writeFileSync(join(OUT, "report.json"), `${JSON.stringify(result, null, 2)}\n`);
 process.stdout.write(`${JSON.stringify(result, null, 2)}\nReport: ${join(OUT, "report.json")}\n`);
