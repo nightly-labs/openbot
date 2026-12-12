@@ -240,6 +240,14 @@ export const messages = {
   "error.remote.serverNotLoaded": "Не удалось загрузить сервер. Повторите попытку.",
   "error.remote.localServerNotStarted":
     "Сервер на этом компьютере не запустился. Повторите попытку. Если он не запустится, перезапустите OpenBot на этом компьютере.",
+  "error.remote.restoreConflict":
+    "Некоторые файлы сервера отсутствуют или изменены. OpenBot не может безопасно восстановить сервер.",
+  "error.remote.localServerShared":
+    "Это локальное рабочее пространство использует другая учётная запись. Удалить его из этой учётной записи нельзя.",
+  "error.remote.localServerCleanupPending":
+    "Не удалось переместить все файлы сервера. OpenBot повторит попытку при следующем запуске.",
+  "error.remote.localServerBusy":
+    "Дождитесь завершения работы агентов, рабочих процессов и передачи файлов на этом компьютере. Затем повторите попытку.",
   "error.remote.localServerAccountRemovalFailed":
     "Сервер удалён на своём компьютере, но в аккаунте он ещё есть. Удалите его ещё раз, чтобы убрать из аккаунта.",
 } as const satisfies PartialTranslation<typeof source>;

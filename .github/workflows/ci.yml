@@ -765,6 +765,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:plugin-catalog
 
+      - name: Run the default server delete and restore E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun scripts/default-server-e2e.ts
+
       - name: Run the server mute and unmute E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:server-mute
@@ -1334,6 +1338,7 @@ jobs:
             .openbot-build/sign-in-relay-paste-e2e/
             .openbot-build/sign-in-relay-replay-e2e/
             .openbot-build/mcp-member-access-e2e/
+            .openbot-build/default-server-e2e/report.json
             .openbot-build/server-mute-e2e/
             .openbot-build/desktop-notifications-e2e/
             .openbot-build/push-notification-away-e2e/

@@ -131,6 +131,19 @@ export const messages = {
     "На этом компьютере может быть не больше {limit} серверов. Удалите один, чтобы создать новый.",
   "server.local.deleteConfirmTitle": "Удалить {name}?",
   "server.local.deleteConfirmDescription": "OpenBot остановит сервер и переместит его агентов, чаты и файлы в корзину.",
+  "server.local.deleteDefaultDescription":
+    "OpenBot перезапустится. Через 30 дней он переместит базу данных, чаты и папки агентов в системную корзину. Общие файлы, загрузки и другие серверы останутся на месте.",
+  "server.local.pairingHost": "Mobile Connect использует сервер {name}.",
+  "server.local.pairingUnavailable":
+    "Чтобы подключить телефон, выберите свой сервер или войдите в аккаунт на телефоне.",
+  "server.local.deletedDefault": "Удалённый локальный сервер",
+  "server.local.retention": "Сервер можно восстановить в течение 30 дней после удаления.",
+  "server.local.restore": "Восстановить",
+  "server.local.restoreDescription":
+    "OpenBot восстановит локальные файлы и перезапустится. Возможно, потребуется снова пригласить участников.",
+  "server.local.discard": "В корзину",
+  "server.local.discardDescription":
+    "OpenBot сейчас переместит файлы в системную корзину. После этого восстановить сервер в OpenBot будет нельзя.",
   "server.local.deleting": "Удаление сервера…",
   "server.local.deletedTitle": "{name} удалён",
   "server.install.title": "Новый сервер на другом компьютере",

@@ -134,6 +134,12 @@ export function createMockTeam(
     emit(remoteDesktopListeners, sessionsValue);
   }
 
+  function removeServer(serverId: string): void {
+    servers = servers.filter((server) => server.id !== serverId);
+    if (!servers.some((server) => server.active) && servers[0]) servers[0].active = true;
+    emit(serverListeners, servers);
+  }
+
   function setServerAppearance(serverId: string, appearance: ServerAppearance | null): void {
     servers = servers.map((server) => (server.id === serverId ? { ...server, appearance } : server));
     emit(serverListeners, servers);
@@ -227,7 +233,7 @@ export function createMockTeam(
       return clone(connected);
     },
     remove: async (serverId) => {
-      servers = servers.filter((server) => server.id !== serverId);
+      removeServer(serverId);
     },
     getPresence: async () => clone(presence),
     getPresenceFor: async () => clone(presence),
@@ -516,7 +522,18 @@ export function createMockTeam(
     },
   };
 
+  let deletedDefault: ServerSummary | undefined;
   const localServersApi: OpenBotDesktopApi["localServers"] = {
+    recoveryAvailable: async () => !!deletedDefault,
+    restoreDefault: async () => {
+      if (!deletedDefault) throw new Error("Server not found");
+      servers = [{ ...deletedDefault, active: true }, ...servers.map((server) => ({ ...server, active: false }))];
+      deletedDefault = undefined;
+      emit(serverListeners, servers);
+    },
+    discardDefault: async () => {
+      deletedDefault = undefined;
+    },
     create: async (name) => {
       const server: ServerSummary = {
         id: `local-server-${servers.length + 1}`,
@@ -541,8 +558,9 @@ export function createMockTeam(
       if (!servers.some((server) => server.id === serverId && server.thisComputer)) throw new Error("Server not found");
     },
     delete: async (serverId) => {
-      servers = servers.filter((server) => server.id !== serverId);
-      emit(serverListeners, servers);
+      const server = servers.find((candidate) => candidate.id === serverId);
+      if (server?.kind === "local") deletedDefault = server;
+      removeServer(serverId);
     },
   };
 

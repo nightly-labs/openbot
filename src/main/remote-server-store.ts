@@ -65,7 +65,10 @@ export class RemoteServerStore implements RemoteServerDirectory {
   #writes = Semaphore.makeUnsafe(1);
   #activeServerRevision = 0;
 
-  constructor(options: { path: string; cipher: TokenCipher }) {
+  readonly defaultServerDeleted: boolean;
+
+  constructor(options: { path: string; cipher: TokenCipher; defaultServerDeleted?: boolean }) {
+    this.defaultServerDeleted = options.defaultServerDeleted ?? false;
     this.#path = options.path;
     this.#cipher = options.cipher;
   }
@@ -87,10 +90,17 @@ export class RemoteServerStore implements RemoteServerDirectory {
     if (!stored)
       return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.serverListUnreadable")) });
     this.#state = stored;
+    this.#selectFallback();
   });
 
   get activeServerId(): string {
+    if (this.defaultServerDeleted && this.#state.activeServerId === LOCAL_SERVER_ID) return "";
     return this.#state.activeServerId;
+  }
+
+  #selectFallback(): void {
+    if (this.defaultServerDeleted && this.#state.activeServerId === LOCAL_SERVER_ID && this.#state.servers[0])
+      this.#state.activeServerId = this.#state.servers[0].id;
   }
 
   get activeServerRevision(): number {
@@ -189,6 +199,7 @@ export class RemoteServerStore implements RemoteServerDirectory {
     this.#state.servers = this.has(server.id)
       ? this.#state.servers.map((candidate) => (candidate.id === server.id ? server : candidate))
       : [...this.#state.servers, server];
+    this.#selectFallback();
     yield* this.persist();
   });
 
@@ -213,6 +224,7 @@ export class RemoteServerStore implements RemoteServerDirectory {
     this.#state.servers = this.#state.servers.filter((server) => server.id !== serverId);
     this.#state.browserEgressServerIds = this.#state.browserEgressServerIds.filter((id) => id !== serverId);
     if (this.#state.activeServerId === serverId) this.setActiveServerId(LOCAL_SERVER_ID);
+    this.#selectFallback();
     yield* this.persist();
   });
 
@@ -262,6 +274,7 @@ export class RemoteServerStore implements RemoteServerDirectory {
     if (this.#state.activeServerId !== LOCAL_SERVER_ID && !this.has(this.#state.activeServerId)) {
       this.setActiveServerId(LOCAL_SERVER_ID);
     }
+    this.#selectFallback();
     yield* this.persist();
   });
 

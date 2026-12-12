@@ -28,7 +28,7 @@ const LEAVE_TEXT = {
 } as const;
 
 export function LeaveServerDialog(props: {
-  server: Pick<ServerSummary, "name"> | null;
+  server: (Pick<ServerSummary, "name"> & Partial<Pick<ServerSummary, "kind">>) | null;
   onClose: () => void;
   removeOwned?: boolean;
   deleteLocal?: boolean;
@@ -54,13 +54,18 @@ export function LeaveServerDialog(props: {
       initialFocus="cancel"
       restoreFocusTarget={props.restoreFocusTarget}
       title={t(LEAVE_TEXT[mode()].title, { name: props.server?.name ?? "" })}
-      description={t(LEAVE_TEXT[mode()].description)}
+      description={
+        props.deleteLocal && props.server?.kind === "local"
+          ? t("server.local.deleteDefaultDescription")
+          : t(LEAVE_TEXT[mode()].description)
+      }
       confirmLabel={t(LEAVE_TEXT[mode()].confirm)}
       pendingLabel={t(LEAVE_TEXT[mode()].pending)}
       error={error() ?? undefined}
       onCancel={close}
       onConfirm={async () => {
         const name = props.server?.name ?? "";
+        const restarting = props.deleteLocal && props.server?.kind === "local";
         const done = LEAVE_TEXT[mode()].done;
         setError(null);
         try {
@@ -70,7 +75,7 @@ export function LeaveServerDialog(props: {
           return;
         }
         close();
-        toast.success(t(done, { name }));
+        if (!restarting) toast.success(t(done, { name }));
       }}
     />
   );

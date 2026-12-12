@@ -92,6 +92,7 @@
 @import "@openbot/ui/features/settings/hosted-servers.css";
 @import "@openbot/ui/features/settings/profile.css";
 @import "./features/computer-use/computer-use.css";
+@import "./features/servers/empty-workspace.css";
 @import "./features/servers/server-settings-modal.css";
 @import "./features/servers/server-mcp.css";
 @import "./features/servers/server-company-sign-in.css";

@@ -236,6 +236,14 @@ export const messages = {
   "error.remote.serverNotLoaded": "Nie udało się wczytać serwera. Spróbuj ponownie.",
   "error.remote.localServerNotStarted":
     "Serwer na tym komputerze się nie uruchomił. Spróbuj ponownie. Jeśli nadal się nie uruchamia, uruchom ponownie OpenBot na tym komputerze.",
+  "error.remote.restoreConflict":
+    "Brakuje niektórych plików serwera lub ich zawartość się zmieniła. OpenBot nie może bezpiecznie przywrócić serwera.",
+  "error.remote.localServerShared":
+    "Inne konto używa tego lokalnego obszaru roboczego. OpenBot nie może go usunąć z tego konta.",
+  "error.remote.localServerCleanupPending":
+    "Nie udało się przenieść wszystkich plików serwera. OpenBot spróbuje ponownie przy następnym uruchomieniu.",
+  "error.remote.localServerBusy":
+    "Poczekaj, aż agenci, przepływy pracy i transfery plików na tym komputerze zakończą działanie. Następnie spróbuj ponownie.",
   "error.remote.localServerAccountRemovalFailed":
     "Serwer został usunięty na swoim komputerze, ale konto nadal go pokazuje. Usuń go ponownie, aby usunąć go z konta.",
 } as const satisfies PartialTranslation<typeof source>;

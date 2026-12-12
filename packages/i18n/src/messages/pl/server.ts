@@ -132,6 +132,19 @@ export const messages = {
     "Na tym komputerze możesz mieć najwyżej {limit} serwerów. Skasuj jeden, aby utworzyć kolejny.",
   "server.local.deleteConfirmTitle": "Skasować: {name}?",
   "server.local.deleteConfirmDescription": "OpenBot zatrzyma serwer i przeniesie jego agentów, czaty i pliki do kosza.",
+  "server.local.deleteDefaultDescription":
+    "OpenBot uruchomi się ponownie. Zachowa bazę danych, czaty i foldery agentów przez 30 dni, a potem przeniesie je do kosza systemowego. Pliki udostępnione, pobrane pliki i inne serwery pozostaną na miejscu.",
+  "server.local.pairingHost": "Mobile Connect korzysta z serwera {name}.",
+  "server.local.pairingUnavailable":
+    "Aby sparować telefon, wybierz serwer, którego jesteś właścicielem, lub zaloguj się na telefonie.",
+  "server.local.deletedDefault": "Usunięty serwer lokalny",
+  "server.local.retention": "Serwer możesz przywrócić przez 30 dni od usunięcia.",
+  "server.local.restore": "Przywróć serwer",
+  "server.local.restoreDescription":
+    "OpenBot przywróci pliki lokalne i uruchomi się ponownie. Może być konieczne ponowne zaproszenie członków.",
+  "server.local.discard": "Przenieś do kosza",
+  "server.local.discardDescription":
+    "OpenBot przeniesie teraz pliki do kosza systemowego. Nie będzie można przywrócić tego serwera w OpenBot.",
   "server.local.deleting": "Kasowanie serwera…",
   "server.local.deletedTitle": "Skasowano: {name}",
   "server.install.title": "Nowy serwer na innym komputerze",
