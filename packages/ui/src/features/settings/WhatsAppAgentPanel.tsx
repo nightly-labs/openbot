@@ -20,7 +20,7 @@ import {
   ItemTitle,
   Link2Off,
   SettingsSection,
-  SwitchField,
+  SlidingTabs,
   TriangleAlert,
 } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
@@ -86,7 +86,7 @@ export function WhatsAppAgentPanel(
   props: IntegrationPageSlots & {
     setup: WhatsAppAgentSetupProps;
     hostName?: string | undefined;
-    legacySwitch: JSX.Element;
+    modeChoice: JSX.Element;
   },
 ) {
   const { t } = useText();
@@ -137,7 +137,7 @@ export function WhatsAppAgentPanel(
           </Button>
         </Show>
       }
-      lead={props.legacySwitch}
+      lead={props.modeChoice}
       readError={props.setup.loadError}
       onRetry={props.setup.onRetry}
       alert={
@@ -390,27 +390,27 @@ export function WhatsAppConnectorPanel(props: WhatsAppConnectorPanelProps) {
   );
   const legacy = () => legacyChoice() ?? firstMode() ?? false;
   const agentSetup = () => (legacy() ? undefined : props.agentSetup);
-  const legacySwitch = () => (
+  const modeChoice = () => (
     <Show when={props.agentSetup}>
-      <ItemGroup class="settings-modal-card">
-        <SwitchField
-          class="settings-modal-row"
-          checked={legacy()}
-          onChange={setLegacyChoice}
-          label={t("connector.whatsappAgent.legacyLabel")}
-          description={t("connector.whatsappAgent.legacyDescription")}
-        />
-      </ItemGroup>
+      <SlidingTabs.Root
+        value={legacy() ? "linked" : "agents"}
+        onChange={(value: string) => setLegacyChoice(value === "linked")}
+      >
+        <SlidingTabs.List aria-label={t("connector.whatsappAgent.modeLabel")}>
+          <SlidingTabs.Trigger value="agents">{t("connector.whatsappAgent.modeAgents")}</SlidingTabs.Trigger>
+          <SlidingTabs.Trigger value="linked">{t("connector.whatsappAgent.modeLinked")}</SlidingTabs.Trigger>
+        </SlidingTabs.List>
+      </SlidingTabs.Root>
     </Show>
   );
   return (
     <Show when={firstMode() !== null}>
-      <Show when={agentSetup()} fallback={<WhatsAppIntegrationPanel {...props} legacySwitch={legacySwitch()} />}>
+      <Show when={agentSetup()} fallback={<WhatsAppIntegrationPanel {...props} modeChoice={modeChoice()} />}>
         {(setup) => (
           <WhatsAppAgentPanel
             setup={setup()}
             hostName={props.hostName}
-            legacySwitch={legacySwitch()}
+            modeChoice={modeChoice()}
             tagline={props.tagline}
             intro={props.intro}
             details={props.details}

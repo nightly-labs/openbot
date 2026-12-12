@@ -110,7 +110,7 @@ export interface WhatsAppIntegrationPanelProps extends IntegrationPageSlots {
   onAnswerRequest: (workspaceId: string, code: string, approve: boolean) => void;
   loadError?: string | null | undefined;
   onRetry?: (() => void) | undefined;
-  legacySwitch?: JSX.Element;
+  modeChoice?: JSX.Element;
 }
 
 const WHATSAPP_TEXT = {
@@ -267,7 +267,7 @@ export function WhatsAppIntegrationPanel(props: WhatsAppIntegrationPanelProps) {
       loadError={props.loadError}
       onRetry={props.onRetry}
       onConnect={() => openDialog("number")}
-      lead={props.legacySwitch}
+      lead={props.modeChoice}
       disconnectAllSummary={disconnectAllSummary()}
       onDisconnectAll={props.onDisconnectAll}
       tagline={props.tagline}
