@@ -78,6 +78,15 @@ export function fileReferenceName(path: string): string {
   }
 }
 
+const ABSOLUTE_PATH = /^(?:~[/\\]|[/\\]|[A-Za-z]:[/\\])/u;
+
+export function isCodeSpanPathText(value: string): boolean {
+  const text = value.trim();
+  if (!/\s/u.test(text)) return true;
+  if (!ABSOLUTE_PATH.test(text) || /\s-+\p{L}/u.test(text)) return false;
+  return !/[/\\]s?bin[/\\]/u.test(text.split(/\s/u)[0] ?? "");
+}
+
 export function isFileReference(value: string): boolean {
   if (!value || /[\0\r\n]/u.test(value) || /[/\\]$/u.test(value)) return false;
   const name = fileReferenceName(value);
