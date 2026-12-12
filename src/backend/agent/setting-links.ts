@@ -364,10 +364,10 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
     words: "plan card confirm before start",
   },
   "agent.builtin-memory": {
-    title: "OpenBot memory",
-    place: `${AGENT} > Advanced`,
+    title: "Memory",
+    place: `${AGENT}, the Memory row in the Knows group`,
     about:
-      "Turn off OpenBot memory to use only a memory app that you connect, such as Mem0. The agent then does not read or save OpenBot memories. Saved memories stay.",
+      "Where this agent keeps its memory: OpenBot, Off, or a memory app that you connect, such as Mem0. With Off or an app, the agent does not read or save OpenBot memories. Saved memories stay.",
     words: "memory mem0 openviking provider external remember disable off",
   },
 };

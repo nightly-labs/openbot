@@ -18,7 +18,7 @@ export interface AgentSettingLinkRow {
   match: AppTextKey | null;
 }
 
-export const AGENT_SETTING_LINK_ROWS: Record<AgentSettingLinkId, AgentSettingLinkRow> = {
+const AGENT_SETTING_LINK_ROWS: Record<AgentSettingLinkId, AgentSettingLinkRow> = {
   "agent.model": { title: "agentSettings.runtime.model", page: null, match: "agentSettings.groups.brain" },
   "agent.backup-models": {
     title: "agentSettings.backupModels.title",
@@ -69,11 +69,23 @@ export const AGENT_SETTING_LINK_ROWS: Record<AgentSettingLinkId, AgentSettingLin
     match: "agentSettings.quickAcknowledgement.title",
   },
   "agent.builtin-memory": {
-    title: "agentSettings.builtinMemory.title",
-    page: "advanced",
-    match: "agentSettings.builtinMemory.title",
+    title: "agentSettings.memorySource.title",
+    page: null,
+    match: "agentSettings.memorySource.title",
   },
 };
+
+const ADVANCED_BUILTIN_MEMORY_ROW: AgentSettingLinkRow = {
+  title: "agentSettings.builtinMemory.title",
+  page: "advanced",
+  match: "agentSettings.builtinMemory.title",
+};
+
+export function agentSettingLinkRow(id: AgentSettingLinkId, advancedMemorySwitch: boolean): AgentSettingLinkRow {
+  return id === "agent.builtin-memory" && advancedMemorySwitch
+    ? ADVANCED_BUILTIN_MEMORY_ROW
+    : AGENT_SETTING_LINK_ROWS[id];
+}
 
 export function isAgentSettingLinkId(id: SettingLinkId): id is AgentSettingLinkId {
   return id.startsWith("agent.");
