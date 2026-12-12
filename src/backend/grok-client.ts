@@ -160,6 +160,8 @@ const GROK_FEATURE_SWITCHES: ReadonlyArray<{ key: string; env: string }> = [
   { key: "workflows.enabled", env: "GROK_WORKFLOWS" },
   { key: "features.turn_summary", env: "GROK_TURN_SUMMARY" },
   { key: "compat.claude.skills", env: "GROK_CLAUDE_SKILLS_ENABLED" },
+  { key: "compat.claude.mcps", env: "GROK_CLAUDE_MCPS_ENABLED" },
+  { key: "compat.cursor.mcps", env: "GROK_CURSOR_MCPS_ENABLED" },
 ];
 
 function grokFeatureEnvironment(env: NodeJS.ProcessEnv, home = homedir()): Record<string, string> {

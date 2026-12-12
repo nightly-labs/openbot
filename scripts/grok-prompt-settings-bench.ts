@@ -33,6 +33,8 @@ const OPENBOT_SETTINGS: Record<string, TomlValue> = {
   "workflows.enabled": true,
   "features.turn_summary": true,
   "compat.claude.skills": true,
+  "compat.claude.mcps": true,
+  "compat.cursor.mcps": true,
 };
 
 const REFERENCES: Variant[] = [
