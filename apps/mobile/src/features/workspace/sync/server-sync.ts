@@ -266,7 +266,7 @@ export class MobileServerSync {
           listeners.delete(listener);
         };
       },
-      barrier: () => owner?.barrier() ?? Promise.resolve(),
+      barrier: () => owner?.barrier().then(() => undefined) ?? Promise.resolve(),
       release: () => {
         if (released) return;
         released = true;

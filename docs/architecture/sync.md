@@ -404,6 +404,17 @@ load, so the first load reads the synced handles and does not send the same HTTP
   `channelPageFromSync` rebuilt, sent through the desktop HTTP pipeline. When the helper returns
   `null`, the read returns the last rebuilt page. Without a rebuilt page, the read uses HTTP. A
   conversation read with a limit less than 50 (the read state check) and all older pages use HTTP.
+- When the log holds more rows than the page limit (100 for an agent, 200 for a channel), the
+  client releases the log and opens a new window. Until the new window is synced, the read returns
+  the last rebuilt page. `sync-unavailable` on the log or the meta clears the page.
+- A local write (a request that is not `GET` and not a read `POST`) adds one to the write count of
+  its scope: `workflows`, `crm`, `channels`, `messages` or `workspace`
+  (`packages/team-client/src/sync-write-scope.ts`). The classifier lists each write route of the
+  synced data. A `POST` that it does not know gets no scope. The next synced read of that scope
+  sends one `sync-barrier` and waits for the answer, so the read includes the change of the write.
+  `barrier()` gives `false` when no answer comes in time, when the send fails, or when the client
+  stops. On desktop and web, the read then uses HTTP, and the write stays pending, so the next read
+  sends a new barrier. The web client uses the same classifier and `WriteBarrierTracker`.
 - The rebuilt conversation page holds all rows of the log. When new messages arrive, it can hold
   more rows than the limit of the read. It is the same as the HTTP page with a limit of that number
   of rows.

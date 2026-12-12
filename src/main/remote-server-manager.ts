@@ -470,6 +470,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       servers: this.#store,
       connections: this.#connections,
       transport: this.#webrtcTransport,
+      onWrite: (serverId, method, path) => this.sync.wrote(serverId, method, path),
     });
     this.#platform = Layer.succeed(
       RemoteRequest,
@@ -870,12 +871,17 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   ) {
     if (serverId === LOCAL_SERVER_ID || !this.supportsCapability(serverId, AGENT_NOTIFICATION_LEVELS_CAPABILITY))
       return this.cachedNotificationLevels(serverId);
-    const snapshot =
-      this.sync.notificationLevels.value(serverId) ??
-      (yield* this.request(serverId, AGENT_NOTIFICATION_LEVELS_ROUTES.read, decodeAgentNotificationLevelsFromHost, {
-        method: "POST",
-        body: {},
-      }));
+    const snapshot = yield* this.sync.settledOrRequest(
+      serverId,
+      "workspace",
+      "notification-levels",
+      () => this.sync.notificationLevels.value(serverId),
+      () =>
+        this.request(serverId, AGENT_NOTIFICATION_LEVELS_ROUTES.read, decodeAgentNotificationLevelsFromHost, {
+          method: "POST",
+          body: {},
+        }),
+    );
     this.#rememberLevels(serverId, snapshot);
     return snapshot;
   }).bind(this);
@@ -1976,9 +1982,13 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   listAgentConversationReads(
     serverId = this.#store.activeServerId,
   ): Effect.Effect<Record<string, ConversationReadState>, RemoteWorkflowError> {
-    const synced = this.sync.conversationReadRecord(serverId);
-    if (synced) return Effect.succeed(synced);
-    return this.request(serverId, TEAM_API_ROUTES.agents.conversationReads, decodeConversationReadStates);
+    return this.sync.settledOrRequest(
+      serverId,
+      "messages",
+      "conversation-reads",
+      () => this.sync.conversationReadRecord(serverId),
+      () => this.request(serverId, TEAM_API_ROUTES.agents.conversationReads, decodeConversationReadStates),
+    );
   }
 
   readAgentConversation(

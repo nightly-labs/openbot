@@ -98,6 +98,7 @@ export interface RemoteServerClientOptions {
   servers: RemoteServerLookup;
   connections: RemoteConnectionSink;
   transport: RemoteHostRequestTransport | null;
+  onWrite?(serverId: string, method: string, path: string): void;
 }
 
 export interface RemoteRequestInit {
@@ -113,12 +114,17 @@ export type RemoteRequestFn = <T>(
   init?: RemoteRequestInit,
 ) => Effect.Effect<T, RemoteWorkflowError>;
 
+function requestMethod(method: string | undefined, body: unknown): string {
+  return method ?? (body === undefined ? "GET" : "POST");
+}
+
 export class RemoteServerClient {
   readonly #appVersion: string | null;
   readonly #servers: RemoteServerLookup;
   readonly #connections: RemoteConnectionSink;
   readonly #transport: RemoteHostRequestTransport | null;
   readonly #compatibilityRequests = new Map<string, Deferred.Deferred<ServerCompatibility, RemoteWorkflowError>>();
+  readonly #onWrite: ((serverId: string, method: string, path: string) => void) | null;
   readonly #hostProtocols = new Map<string, number>();
   readonly #conditionalReads = new Map<string, ConditionalReadCache>();
 
@@ -127,6 +133,13 @@ export class RemoteServerClient {
     this.#servers = options.servers;
     this.#connections = options.connections;
     this.#transport = options.transport;
+    this.#onWrite = options.onWrite ?? null;
+  }
+
+  #noteWrite(serverId: string, method: string, path: string): Effect.Effect<void> {
+    return Effect.sync(() => {
+      if (method !== "GET") this.#onWrite?.(serverId, method, path);
+    });
   }
 
   readonly request = Effect.fn("RemoteClient.request")(function* <T>(
@@ -166,7 +179,10 @@ export class RemoteServerClient {
         ),
       );
       return addRemotePreviewUrls(value, server.id);
-    }).pipe(Effect.tapError(({ cause }) => Effect.sync(() => this.#connections.reportError(server.id, cause))));
+    }).pipe(
+      Effect.tapError(({ cause }) => Effect.sync(() => this.#connections.reportError(server.id, cause))),
+      Effect.ensuring(this.#noteWrite(server.id, requestMethod(init.method, init.body), path)),
+    );
   });
 
   readonly fetch = Effect.fn("RemoteClient.fetch")(function* (
@@ -251,6 +267,9 @@ export class RemoteServerClient {
         Effect.sync(() => {
           if (affectsConnection) this.#connections.reportError(server.id, cause);
         }),
+      ),
+      Effect.ensuring(
+        this.#noteWrite(server.id, requestMethod(init.method, init.body ?? undefined), new URL(input).pathname),
       ),
     );
   }).bind(this);
@@ -611,7 +630,7 @@ export class RemoteServerClient {
 
   private supportsAgentCreateModel(path: string, init: RemoteRequestInit, capabilities: readonly string[]): boolean {
     return (
-      isAgentCreateRoute(init.method ?? (init.body === undefined ? "GET" : "POST"), path) &&
+      isAgentCreateRoute(requestMethod(init.method, init.body), path) &&
       capabilities.includes(TEAM_AGENT_CREATE_MODEL_CAPABILITY)
     );
   }
