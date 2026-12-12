@@ -203,6 +203,8 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
 
   readonly speak = Effect.fn("VoiceSpeech.speak")(function* (this: VoiceSpeechService, input: SpeechInput) {
     const settings = this.#preferences.get();
+    if (input.localOnly && !isLocalSpeechModelId(settings.modelId))
+      return yield* new VoiceOperationError({ cause: new Error(sourceText("error.voice.speech.failed")) });
     const cloud = cloudSpeechModel(settings.modelId);
     if (cloud) {
       const key = this.#apiKeys[cloud.provider].get();
@@ -244,7 +246,7 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
         return yield* new VoiceOperationError({
           cause: new Error(status.message ?? sourceText("error.voice.speech.modelRequired")),
         });
-      return yield* this.#request(model, input.text, input.language ?? "", speakerId).pipe(
+      return yield* this.#request(model, { ...input, language: input.language ?? "" }, speakerId).pipe(
         Effect.mapError((error) => {
           logger.error(
             `Speech of ${input.text.length} characters failed after ${Date.now() - startedAt}ms.`,
@@ -276,7 +278,7 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
         if (this.#preferences.get().modelId !== model.modelId) return;
         const status = this.#runtimeMissing(model.modelId) ?? (yield* model.getStatus());
         if (status.phase !== "ready") return;
-        yield* this.#request(model, "", "en", 0, true).pipe(
+        yield* this.#request(model, { text: "", language: "en" }, 0, true).pipe(
           Effect.tap(() => Effect.sync(() => logger.info(`Speech model loaded in ${Date.now() - startedAt}ms.`))),
           Effect.catch((error) =>
             Effect.sync(() => logger.warn("Could not load the speech model in advance.", errorCategory(error.cause))),
@@ -332,8 +334,7 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
 
   #request(
     model: VoiceModelService<LocalSpeechModelId>,
-    text: string,
-    language: string,
+    input: { text: string; language: string; startOfVoiceReply?: boolean },
     speakerId: number,
     loadOnly = false,
   ): Effect.Effect<SpeechAudio, VoiceOperationError> {
@@ -354,8 +355,9 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
         engine: SPEECH_ENGINES[model.modelId],
         addonPath: this.#addonPath,
         modelDirectory: model.directory,
-        text,
-        language,
+        text: input.text,
+        language: input.language,
+        startOfVoiceReply: input.startOfVoiceReply === true,
         speakerId,
         loadOnly,
         numThreads: SPEECH_HOST_THREADS,

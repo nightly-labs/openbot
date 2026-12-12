@@ -428,6 +428,11 @@ export const messages = {
   "error.backend.dashboardContent": "Kartın başlığı veya içeriği boş ya da çok uzun.",
   "error.backend.dashboardRefresh":
     "Otomatik güncelleme için bir komut ve 10 saniye ile 1 gün arasında bir aralık gerekir.",
+  "error.backend.dashboardPageLimit": "Pano yalnızca {limit} sayfa tutabilir.",
+  "error.backend.dashboardPageGone": "Sayfa yok veya zaten kaldırılmış.",
+  "error.backend.dashboardPagePublishUnavailable": "Sayfa yayımlamak için OpenBot'ta oturum açın.",
+  "error.backend.dashboardPageContent":
+    "Sayfanın başlığı veya metni boş ya da çok uzun ya da kaynakları veya rutini geçersiz.",
   "error.backend.workflowFolderLimit": "Bir sunucuda en fazla {limit} iş akışı klasörü olabilir.",
   "error.backend.workflowFolderPlacementLimit": "Klasörlerde çok fazla iş akışı var.",
   "error.backend.sectionNameDuplicate": "Bölüm adları benzersiz olmalı.",
@@ -588,4 +593,5 @@ export const messages = {
     "OpenBot https://{domain} adresine ulaşamadı. DNS kaydını ve TLS sertifikasını denetleyip yeniden deneyin.",
   "error.backend.webhookDomainNotForwarded":
     "{domain}, webhook isteklerini değiştirmeden hooks.openbot.run adresine göndermiyor. Proxy'yi denetleyip yeniden deneyin.",
+  "error.backend.dashboardPageChanged": "Pano sayfası değişti. Kontrol edip tekrar deneyin.",
 } as const satisfies PartialTranslation<typeof source>;

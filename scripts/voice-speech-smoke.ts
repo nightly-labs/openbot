@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { fork } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -10,10 +11,12 @@ import {
   type SpeechAudio,
   type SpeechLanguage,
   type SpeechVoice,
+  VOICE_TURN_PAUSES,
 } from "@openbot/contracts/ipc";
 import { speechLanguageOf, writtenInChinese } from "@openbot/contracts/speech-language";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect, Result } from "effect";
+import { parseSpeechInput, parseSpeechSettings } from "../src/main/ipc/voice-inputs";
 import { SpeechPreferenceStore } from "../src/main/speech-preference-store";
 import { VoiceApiKeyStore } from "../src/main/voice-api-key-store";
 import { KOKORO_MODEL_DIRECTORY, SUPERTONIC_MODEL_DIRECTORY } from "../src/main/voice-model-service";
@@ -44,9 +47,18 @@ interface Sample {
   language: SpeechLanguage | null;
   voice: SpeechVoice;
   text: string;
+  startOfVoiceReply?: boolean;
 }
 
 const SAMPLES: readonly Sample[] = [
+  {
+    name: "voice-reply-en-f1",
+    modelId: SPEECH_MODEL_ID,
+    language: "en",
+    voice: "F1",
+    text: "Friday morning.",
+    startOfVoiceReply: true,
+  },
   {
     name: "en-f1",
     modelId: SPEECH_MODEL_ID,
@@ -67,6 +79,14 @@ const SAMPLES: readonly Sample[] = [
     language: null,
     voice: "F1",
     text: "我找到了两个失败的测试。它们都读取了旧的设置文件，所以我更新了测试数据，现在都通过了。",
+  },
+  {
+    name: "voice-reply-kokoro-zh-f1",
+    modelId: KOKORO_SPEECH_MODEL_ID,
+    language: null,
+    voice: "F1",
+    text: "星期五上午可以。",
+    startOfVoiceReply: true,
   },
   {
     name: "kokoro-zh-en-m1",
@@ -162,18 +182,23 @@ function wav({ pcm, sampleRate }: SpeechAudio): Uint8Array {
   return file;
 }
 
-function peak({ pcm }: SpeechAudio): number {
+function levels({ pcm, sampleRate }: SpeechAudio) {
   const view = new DataView(pcm.buffer, pcm.byteOffset, pcm.byteLength);
   let loudest = 0;
-  for (let offset = 0; offset + 1 < pcm.byteLength; offset += 2)
-    loudest = Math.max(loudest, Math.abs(view.getInt16(offset, true)));
-  return loudest / 32_768;
+  let onsetMs: number | undefined;
+  for (let offset = 0; offset + 1 < pcm.byteLength; offset += 2) {
+    const level = Math.abs(view.getInt16(offset, true)) / 32_768;
+    loudest = Math.max(loudest, level);
+    if (level >= 0.005) onsetMs ??= Math.round((offset * 500) / sampleRate);
+  }
+  return { loudest, onsetMs };
 }
 
 async function main(): Promise<void> {
   await mkdir(OUTPUT, { recursive: true });
   const preferencesDirectory = await mkdtemp(join(tmpdir(), "openbot-speech-smoke-"));
-  const preferences = new SpeechPreferenceStore(join(preferencesDirectory, "speech-preference.json"));
+  const preferencesPath = join(preferencesDirectory, "speech-preference.json");
+  const preferences = new SpeechPreferenceStore(preferencesPath);
   const speech = new VoiceSpeechService({
     resourcesRoot: RESOURCES_ROOT,
     modelDirectories: MODEL_DIRECTORIES,
@@ -186,6 +211,20 @@ async function main(): Promise<void> {
   });
   const results: unknown[] = [];
   try {
+    const defaultPauseMs = preferences.get().turnPauseMs;
+    if (defaultPauseMs !== 1_500) throw new Error("The default pause changed.");
+    const savedPauses: number[] = [];
+    for (const turnPauseMs of [99, 750.5, 10_001, Number.NaN, Number.POSITIVE_INFINITY, "750"]) {
+      assert.throws(() => parseSpeechSettings({ ...DEFAULT_SPEECH_SETTINGS, turnPauseMs }));
+    }
+    for (const turnPauseMs of [100, 750, 1_234, 10_000, ...VOICE_TURN_PAUSES]) {
+      await Effect.runPromise(speech.setSettings(parseSpeechSettings({ ...DEFAULT_SPEECH_SETTINGS, turnPauseMs })));
+      const restored = new SpeechPreferenceStore(preferencesPath);
+      await Effect.runPromise(restored.load());
+      const saved = restored.get().turnPauseMs;
+      if (saved !== turnPauseMs) throw new Error(`The saved pause changed from ${turnPauseMs} to ${saved} ms.`);
+      savedPauses.push(saved);
+    }
     const downloadMs: Partial<Record<LocalSpeechModelId, number>> = {};
     for (const sample of SAMPLES) {
       const detected = speechLanguageOf(sample.text, "en");
@@ -208,16 +247,26 @@ async function main(): Promise<void> {
         if (status.modelId !== sample.modelId || status.phase !== "ready")
           throw new Error(`${sample.modelId} is not ready: ${status.phase} ${status.message ?? ""}`);
         downloadMs[sample.modelId] = Date.now() - downloadStartedAt;
+        await Effect.runPromise(speech.warm());
       }
       const startedAt = Date.now();
-      const audio = await Effect.runPromise(speech.speak({ text: sample.text, language: sample.language }));
+      const input = parseSpeechInput({
+        text: sample.text,
+        language: sample.language,
+        startOfVoiceReply: sample.startOfVoiceReply,
+        localOnly: sample.startOfVoiceReply,
+      });
+      const audio = await Effect.runPromise(speech.speak(input));
       const synthesisMs = Date.now() - startedAt;
       const seconds = audio.pcm.byteLength / 2 / audio.sampleRate;
-      const loudest = peak(audio);
-      if (seconds < 1 || loudest < 0.05) throw new Error(`${sample.name} is silent or too short.`);
+      const { loudest, onsetMs } = levels(audio);
+      if (seconds < 1 || loudest < 0.05 || onsetMs === undefined)
+        throw new Error(`${sample.name} is silent or too short.`);
+      if (sample.startOfVoiceReply && (onsetMs < 20 || onsetMs > 80))
+        throw new Error(`${sample.name} needs a short pause before speech. Got ${onsetMs}ms.`);
       const file = join(OUTPUT, `${sample.name}.wav`);
       await writeFile(file, wav(audio));
-      results.push({ ...sample, file, sampleRate: audio.sampleRate, seconds, peak: loudest, synthesisMs });
+      results.push({ ...sample, file, sampleRate: audio.sampleRate, seconds, peak: loudest, synthesisMs, onsetMs });
       logger.info(`${sample.name}: ${seconds.toFixed(1)}s of audio in ${synthesisMs}ms.`);
     }
     const refusals = [];
@@ -231,7 +280,7 @@ async function main(): Promise<void> {
     }
     await writeFile(
       join(OUTPUT, "report.json"),
-      `${JSON.stringify({ ok: true, at: new Date().toISOString(), downloadMs, results, refusals }, null, 2)}\n`,
+      `${JSON.stringify({ ok: true, at: new Date().toISOString(), defaultPauseMs, savedPauses, downloadMs, results, refusals }, null, 2)}\n`,
     );
     logger.info(`Report: ${join(OUTPUT, "report.json")}`);
   } finally {

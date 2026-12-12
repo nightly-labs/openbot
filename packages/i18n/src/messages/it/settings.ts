@@ -849,6 +849,8 @@ export const messages = {
   "settings.voice.pause.description":
     "In una conversazione vocale, OpenBot invia le tue parole quando smetti di parlare per questo tempo. Scegli una pausa più lunga se parli lentamente o ti fermi a pensare. La voce dal vivo di Codex trova la fine da sola.",
   "settings.voice.pause.seconds": "{seconds} s",
+  "settings.voice.pause.custom": "Personalizzata",
+  "settings.voice.pause.range": "Inserisci un valore da {min} a {max} secondi.",
   "settings.voice.loadFailed": "Non è stato possibile leggere i modelli vocali.",
   "settings.voice.saveFailed": "Impossibile salvare l’impostazione vocale. Riprova.",
   "settings.voice.downloadFailed": "Non è stato possibile avviare il download. Riprova.",
@@ -1147,4 +1149,6 @@ export const messages = {
   "settings.googleApps.apps.title": "Per app",
   "settings.googleApps.apps.description": "Tutti gli account Google e i membri di questo server.",
   "settings.googleApps.apps.bar": "{app}: {calls} a {month}",
+  "settings.googleApps.tierNotice":
+    "Google cambia la sua policy per queste app il {date}. Da quella data, le chiamate gratuite e i prezzi possono cambiare.",
 } as const satisfies PartialTranslation<typeof source>;

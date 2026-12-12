@@ -55,6 +55,7 @@ import { agentAskedHere } from "../../agent-requests";
 import type { DesktopAnalyticsScope, WorkflowAnalyticsAction } from "../../analytics";
 import { webhookFailureCode } from "../../webhook-failure-code";
 import { createGitHubConnector } from "../connectors/github-connector";
+import { unavailableGitHubConnectorPort } from "../connectors/github-connector-port";
 import { workflowCache as cache, type StoredWorkflow } from "./workflow-cache";
 import type { WorkflowHost } from "./workflows-port";
 
@@ -360,8 +361,9 @@ export function createWorkflowsController(
       ? host.workflows.githubHistory(workflowId).catch(() => EMPTY_GITHUB_HISTORY)
       : Promise.resolve(EMPTY_GITHUB_HISTORY);
 
+  const unavailableGitHub = unavailableGitHubConnectorPort();
   const connector = createGitHubConnector(
-    () => host.githubConnector,
+    () => (host.githubManageSupported() ? host.githubConnector : unavailableGitHub),
     () => host.hostName(),
   );
   const [githubCatalog, setGitHubCatalog] = createSignal<WorkflowGitHubCatalog>();
@@ -371,7 +373,7 @@ export function createWorkflowsController(
   const askedOptions = new Set<string>();
   let catalogRead = 0;
   const readGitHubCatalog = () => {
-    if (!host.githubSupported()) return;
+    if (!host.githubManageSupported()) return;
     const request = ++catalogRead;
     host.workflows.githubCatalog().then(
       (next) => {
@@ -1006,7 +1008,7 @@ export function createWorkflowsController(
     options: (repository) => {
       const key = repository.toLowerCase();
       const known = githubOptions().get(key);
-      if (known || askedOptions.has(key) || !host.githubSupported()) return known;
+      if (known || askedOptions.has(key) || !host.githubManageSupported()) return known;
       askedOptions.add(key);
       host.workflows.githubOptions({ repository }).then(
         (next) => {

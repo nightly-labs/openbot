@@ -1,12 +1,17 @@
+import type { AccountLiveTopic } from "@openbot/contracts/account-live";
 import {
   AUTH_EVENT_STORE_HEADER,
   AUTH_EVENT_STORE_VERSION,
   AUTH_EVENT_STORED_HEADER,
 } from "@openbot/contracts/signal-protocol/auth-events";
 import { Effect } from "effect";
+import { NO_ACCOUNT_ANALYTICS } from "../src/server/account-analytics";
+import { withAccountLiveCredits } from "../src/server/account-live";
 import { ACTIVITY_COPY_GAP_MS } from "../src/server/activity-truth";
 import { REMOTE_AUTH_EVENT_DELIVERED } from "../src/server/auth-event-push";
+import { billingD1 } from "../src/server/billing-d1";
 import { D1AuthRepository } from "../src/server/d1-auth-repository";
+import { forgetD1SplitTruth } from "../src/server/d1-split-route";
 import { HostCopySink } from "../src/server/host-copy-sink-object";
 import { hostCopySinkName } from "../src/server/host-copy-sink-shard";
 import { HostCredentialCache } from "../src/server/host-credential-cache";
@@ -177,6 +182,7 @@ export interface ProbeActivityCopy {
 
 export class ProbeAccountLive extends MeasuredAccountLive {
   readonly #batches: number[];
+  readonly #changes: ProbeAccountChange[] = [];
 
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
     const batches: number[] = [];
@@ -189,6 +195,15 @@ export class ProbeAccountLive extends MeasuredAccountLive {
     const table = sql.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'truth_activity'").toArray();
     if (table.length === 0) return 0;
     return sql.exec<{ queued: number }>("SELECT COUNT(*) AS queued FROM truth_activity").one().queued;
+  }
+
+  override changed(topics: readonly AccountLiveTopic[], bookmark: string | null): number {
+    this.#changes.push({ topics: [...topics], bookmark });
+    return super.changed(topics, bookmark);
+  }
+
+  probeChanges(): ProbeAccountChange[] {
+    return this.#changes.splice(0);
   }
 
   async probeCopyActivity(): Promise<ProbeActivityCopy> {
@@ -209,6 +224,7 @@ type ProbeObject = "object" | "fast" | "switch" | "down";
 
 interface ProbeEnv {
   DB: D1Database;
+  BILLING_DB?: D1Database;
   HOST_STATE: DurableObjectNamespace<SourceHostState>;
   FAST_HOST_STATE: DurableObjectNamespace<FastOutboxHostState>;
   SWITCH_HOST_STATE: DurableObjectNamespace<SwitchHostState>;
@@ -246,7 +262,16 @@ export type ProbeRequest =
   | { op: "d1-notices"; userId: string }
   | { op: "register"; hostId: string; name: string }
   | { op: "plan-changed"; hostId: string }
-  | { op: "sink-names"; keys: string[] };
+  | { op: "sink-names"; keys: string[] }
+  | { op: "credit-change"; userId: string; billing: ProbeBillingTruth }
+  | { op: "account-changes"; userId: string };
+
+export type ProbeBillingTruth = "main" | "settled" | "held";
+
+export interface ProbeAccountChange {
+  topics: AccountLiveTopic[];
+  bookmark: string | null;
+}
 
 export interface ProbeOptions {
   source: string;
@@ -327,6 +352,47 @@ async function sinkBatches(env: ProbeEnv, keys: readonly string[]): Promise<numb
     names.map((name) => env.HOST_COPY_SINK.get(env.HOST_COPY_SINK.idFromName(name)).probeBatches()),
   );
   return batches.flat();
+}
+
+async function setBillingTruth(billing: D1Database, truth: ProbeBillingTruth): Promise<void> {
+  await billing
+    .prepare(
+      "UPDATE billing_d1_state SET truth = ?, closed = 0, reverse = 1, hold = ?, updated_at = 1, synced_at = 1 WHERE id = 1",
+    )
+    .bind(truth === "main" ? "main" : "billing", truth === "held" ? "probe-hold" : null)
+    .run();
+  forgetD1SplitTruth(billing);
+}
+
+async function creditChange(
+  request: Extract<ProbeRequest, { op: "credit-change" }>,
+  env: ProbeEnv,
+  context: ProbeContext,
+) {
+  const billing = env.BILLING_DB;
+  if (!billing) throw new Error("billing database unavailable");
+  await setBillingTruth(billing, request.billing);
+  const database = context.bindings.DB;
+  await billingD1({ DB: database, BILLING_DB: billing, BILLING_D1_MODE: "write" })
+    .prepare("SELECT COUNT(*) AS rows FROM credit_ledger WHERE user_id = ?")
+    .bind(request.userId)
+    .first();
+  const credits = withAccountLiveCredits(
+    NO_ACCOUNT_ANALYTICS,
+    {
+      DB: database,
+      BILLING_DB: billing,
+      ACCOUNT_LIVE: env.ACCOUNT_LIVE,
+      ...(env.TRUTH_ADD_BACK_CUTS === undefined ? {} : { TRUTH_ADD_BACK_CUTS: env.TRUTH_ADD_BACK_CUTS }),
+    },
+    context.schedule,
+  );
+  credits.track(request.userId, { name: "credit_action", action: "purchased", wallet: "personal", credits: 100 });
+  return { ok: true as const };
+}
+
+async function accountChanges(env: ProbeEnv, userId: string): Promise<ProbeAccountChange[]> {
+  return env.ACCOUNT_LIVE.get(env.ACCOUNT_LIVE.idFromName(userId)).probeChanges();
 }
 
 const NOTICES = `SELECT attempts, next_attempt_at FROM remote_auth_events
@@ -513,6 +579,10 @@ async function run(
     }
     case "sink-names":
       return { ok: true, names: request.keys.map(hostCopySinkName) };
+    case "credit-change":
+      return creditChange(request, env, context);
+    case "account-changes":
+      return { ok: true, changes: await accountChanges(env, request.userId) };
     case "d1-notices": {
       const rows = await env.DB.prepare(NOTICES)
         .bind(request.userId)

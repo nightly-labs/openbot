@@ -99,6 +99,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "Esta conexão não oferece suporte a pastas dentro de pastas.",
   "error.team.libraryFoldersUnsupported": "Esta conexão não oferece suporte a pastas da Biblioteca.",
   "error.team.dashboardUnsupported": "Esta conexão não oferece suporte ao Painel.",
+  "error.team.dashboardPagesUnsupported": "Esta conexão não oferece suporte às páginas do Painel.",
   "error.team.workflowFoldersUnsupported": "Esta conexão não oferece suporte a pastas de fluxos de trabalho.",
   "error.team.agentNotificationLevelsUnsupported":
     "Este servidor não pode guardar seu próprio nível de notificações para cada agente. Atualize o OpenBot no computador que o executa.",
@@ -158,6 +159,7 @@ export const messages = {
     "Esta conexão não oferece suporte ao tamanho de compactação deste provedor.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Esta conexão não oferece suporte à compactação antes de o cache expirar.",
+  "error.team.promptSuggestionsUnsupported": "Esta conexão não oferece suporte a sugestões da próxima mensagem.",
   "error.team.mediaApprovalCreditsUnsupported": "Esta conexão não oferece suporte ao limite de aprovação de créditos.",
   "error.team.mediaApprovalCreditsInvalid": "Digite um número inteiro de créditos de 0 a 100.000.",
   "error.team.googleAppsUsageUnsupported": "Esta conexão não oferece suporte ao uso dos apps do Google.",

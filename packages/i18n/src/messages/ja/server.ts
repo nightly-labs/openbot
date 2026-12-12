@@ -126,6 +126,19 @@ export const messages = {
   "server.local.deleteConfirmTitle": "{name} を削除しますか？",
   "server.local.deleteConfirmDescription":
     "OpenBot はサーバーを停止し、エージェント、チャット、ファイルをゴミ箱に移動します。",
+  "server.local.deleteDefaultDescription":
+    "OpenBot は再起動します。データベース、チャット、エージェントのフォルダは 30 日間保管した後、システムのゴミ箱に移動します。共有ファイル、ダウンロード、他のサーバーはそのまま残ります。",
+  "server.local.pairingHost": "Mobile Connect は {name} を使用します。",
+  "server.local.pairingUnavailable":
+    "自分が所有するサーバーを選択してスマートフォンをペアリングするか、スマートフォンでサインインしてください。",
+  "server.local.deletedDefault": "削除したローカルサーバー",
+  "server.local.retention": "削除後 30 日間はこのサーバーを復元できます。",
+  "server.local.restore": "サーバーを復元",
+  "server.local.restoreDescription":
+    "OpenBot はローカルファイルを復元して再起動します。メンバーの再招待が必要な場合があります。",
+  "server.local.discard": "ゴミ箱に移動",
+  "server.local.discardDescription":
+    "ファイルを今すぐシステムのゴミ箱に移動します。以後、OpenBot でこのサーバーを復元できなくなります。",
   "server.local.deleting": "サーバーを削除中…",
   "server.local.deletedTitle": "{name} を削除しました",
   "server.install.title": "別のコンピューター上の新しいサーバー",

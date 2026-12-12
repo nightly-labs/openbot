@@ -375,6 +375,10 @@ export const messages = {
   "error.backend.dashboardChart": "卡片上的图表无效。",
   "error.backend.dashboardContent": "卡片标题或内容为空或过长。",
   "error.backend.dashboardRefresh": "自动更新需要一个命令，以及 10 秒到 1 天之间的间隔。",
+  "error.backend.dashboardPageLimit": "仪表板最多只能有 {limit} 个页面。",
+  "error.backend.dashboardPageGone": "页面不存在或已被移除。",
+  "error.backend.dashboardPagePublishUnavailable": "请登录 OpenBot 以发布页面。",
+  "error.backend.dashboardPageContent": "页面标题或正文为空或过长，或者其来源或例行任务无效。",
   "error.backend.workflowFolderLimit": "一台服务器最多可有 {limit} 个工作流文件夹。",
   "error.backend.workflowFolderPlacementLimit": "文件夹中的工作流过多。",
   "error.backend.sectionNameDuplicate": "分区名称不能重复。",
@@ -516,4 +520,5 @@ export const messages = {
   "error.backend.webhookDomainUnreachable": "OpenBot 无法访问 https://{domain}。请检查 DNS 记录和 TLS 证书，然后重试。",
   "error.backend.webhookDomainNotForwarded":
     "{domain} 没有将 Webhook 请求原样发送到 hooks.openbot.run。请检查代理，然后重试。",
+  "error.backend.dashboardPageChanged": "仪表盘页面已更改。请检查后重试。",
 } as const satisfies PartialTranslation<typeof source>;

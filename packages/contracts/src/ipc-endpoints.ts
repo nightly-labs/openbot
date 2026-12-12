@@ -379,6 +379,12 @@ import type {
 } from "./ipc-custom-providers";
 import type { DashboardAction, DashboardSnapshot, DashboardWindowTarget } from "./ipc-dashboard";
 import type {
+  DashboardPageAction,
+  DashboardPageList,
+  DashboardPageRead,
+  DashboardPageView,
+} from "./ipc-dashboard-pages";
+import type {
   BrowserTakeoverPage,
   DynamicIslandAction,
   DynamicIslandGeometry,
@@ -591,6 +597,7 @@ import type {
 } from "./ipc-onepassword-connector";
 import type { PasswordManagerConnectInput, PasswordManagerId, PasswordManagerStatus } from "./ipc-password-managers";
 import type { PromptCacheTtl, PromptCacheTtlSetting } from "./ipc-prompt-cache";
+import type { PromptSuggestionsSetting } from "./ipc-prompt-suggestions";
 import type {
   DetectedModelServer,
   DiscoverModelsInput,
@@ -1033,6 +1040,7 @@ export const IPC_ENDPOINTS = {
     removeSpeechModel: request<undefined, SpeechModelStatus>()("voice:remove-speech-model"),
     speak: request<SpeechInput, SpeechAudio>()("voice:speak"),
     warmSpeech: request<undefined, void>()("voice:warm-speech"),
+    prepareAgent: scopedRequest<string, void>()("voice:prepare-agent"),
     keepRecording: request<VoiceTranscriptionInput, DraftAttachment>()("voice:keep-recording"),
     speechModelStatus: event<SpeechModelStatus>()("voice:speech-model-status"),
     getServer: request<undefined, VoiceServerSettings | null>()("voice:get-server"),
@@ -1452,6 +1460,10 @@ export const IPC_ENDPOINTS = {
     setCacheExpiryCompaction: scopedRequest<boolean, CacheExpiryCompactionSetting, "required">()(
       "host-admin:set-cache-expiry-compaction",
     ),
+    getPromptSuggestions: scopedQuery<PromptSuggestionsSetting, "required">()("host-admin:get-prompt-suggestions"),
+    setPromptSuggestions: scopedRequest<boolean, PromptSuggestionsSetting, "required">()(
+      "host-admin:set-prompt-suggestions",
+    ),
     getMediaApprovalCredits: scopedQuery<MediaApprovalCreditsSetting, "required">()(
       "host-admin:get-media-approval-credits",
     ),
@@ -1648,6 +1660,9 @@ export const IPC_ENDPOINTS = {
     createServerClaim: request<undefined, ServerClaim>()("hosted-servers:create-server-claim"),
   },
   localServers: {
+    recoveryAvailable: request<undefined, boolean>()("local-servers:recovery-available"),
+    restoreDefault: request<undefined, void>()("local-servers:restore-default"),
+    discardDefault: request<undefined, void>()("local-servers:discard-default"),
     create: request<string, ServerSummary>()("local-servers:create"),
     restart: request<string, void>()("local-servers:restart"),
     delete: request<string, void>()("local-servers:delete"),
@@ -1834,7 +1849,7 @@ export const IPC_ENDPOINTS = {
     listArchivedTasks: scopedRequest<ListArchivedAgentTasksInput, ArchivedAgentTasksPage>()(
       "agent:tasks:list-archived",
     ),
-    readTask: scopedRequest<AgentTaskInput, ConversationSnapshot>()("agent:tasks:read"),
+    readTask: scopedRequest<AgentTaskInput & { openingChat?: true }, ConversationSnapshot>()("agent:tasks:read"),
     readTaskPage: scopedRequest<ReadAgentTaskPageInput, AgentTaskPage>()("agent:tasks:read-page"),
     readTaskAround: scopedRequest<ReadAgentTaskAroundInput, AgentTaskWindow>()("agent:tasks:read-around"),
     startTask: scopedRequest<StartAgentTaskInput, AgentTask>()("agent:tasks:start"),
@@ -2273,6 +2288,13 @@ export const IPC_ENDPOINTS = {
     ),
     getDashboard: scopedQuery<DashboardSnapshot | null, "required">()("storage:get-dashboard"),
     changeDashboard: scopedRequest<DashboardAction, DashboardSnapshot, "required">()("storage:change-dashboard"),
+    listDashboardPages: scopedQuery<DashboardPageList | null, "required">()("storage:list-dashboard-pages"),
+    getDashboardPage: scopedRequest<DashboardPageRead, DashboardPageView | null, "required">()(
+      "storage:get-dashboard-page",
+    ),
+    changeDashboardPages: scopedRequest<DashboardPageAction, DashboardPageList, "required">()(
+      "storage:change-dashboard-pages",
+    ),
     getRemovableRuntimes: request<undefined, RemovableRuntimes>()("storage:get-removable-runtimes"),
     removeRemovableRuntimes: request<undefined, RemovableRuntimes>()("storage:remove-removable-runtimes"),
   },

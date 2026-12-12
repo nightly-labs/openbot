@@ -518,6 +518,12 @@ const report = Effect.fnUntraced(function* (
       status: "needs_sign_in",
       server,
       ...signInNeeded(servers, saved),
+      ...(server.transport === "http" && server.signedIn
+        ? {
+            observation:
+              "The saved connection is signed in, but this probe still needs authorization. Check for expired access or missing permissions before reporting a fault.",
+          }
+        : {}),
     });
   }
   const error = servers.redact(outcome.error);

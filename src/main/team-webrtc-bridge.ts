@@ -113,7 +113,7 @@ type BridgeCommand =
       privateNetwork?: boolean;
       waitForHost?: boolean;
     }
-  | { type: "prepare-signal"; peerId: string; signalUrl: string }
+  | { type: "prepare-signal"; peerId: string; signalUrl: string; iceTransportPolicy: "all" | "relay" }
   | { type: "move-signal"; peerId: string; signalUrl: string; token: string }
   | { type: "set-private-network"; peerId: string; privateNetwork: boolean }
   | {
@@ -129,7 +129,7 @@ type BridgeCommand =
       peerId: string;
     }
   | { type: "send-egress"; peerId: string; data: string | ArrayBuffer }
-  | { type: "send"; peerId: string; channel: TeamWebRtcChannel; data: string | ArrayBuffer };
+  | { type: "send"; peerId: string; channel: TeamWebRtcChannel; data: string | ArrayBuffer; deflate?: boolean };
 
 const COMMAND_TIMEOUT_MS = 15_000;
 const EGRESS_SEND_COMMAND_TIMEOUT_MS = 75_000;
@@ -207,7 +207,12 @@ export class TeamWebRtcBridge extends EventEmitter<TeamWebRtcBridgeEvents> {
     signalUrl: string,
   ) {
     yield* this.start();
-    yield* this.#command({ type: "prepare-signal", peerId, signalUrl });
+    yield* this.#command({
+      type: "prepare-signal",
+      peerId,
+      signalUrl,
+      iceTransportPolicy: this.#options.iceTransportPolicy ?? "all",
+    });
   }).bind(this);
 
   readonly disconnect = Effect.fn("TeamWebRtcBridge.disconnect")(function* (this: TeamWebRtcBridge, peerId: string) {
@@ -227,9 +232,12 @@ export class TeamWebRtcBridge extends EventEmitter<TeamWebRtcBridgeEvents> {
     peerId: string,
     channel: TeamWebRtcChannel,
     data: string | ArrayBuffer,
+    deflate = false,
   ) {
     yield* this.start();
-    yield* this.#command({ type: "send", peerId, channel, data });
+    yield* this.#command(
+      deflate ? { type: "send", peerId, channel, data, deflate } : { type: "send", peerId, channel, data },
+    );
   }).bind(this);
 
   readonly openEgress = Effect.fn("TeamWebRtcBridge.openEgress")(function* (this: TeamWebRtcBridge, peerId: string) {

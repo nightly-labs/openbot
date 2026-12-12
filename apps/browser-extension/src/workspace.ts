@@ -136,6 +136,7 @@ export const decodeAgents = guardedListDecoder(isClientAgentSummary, "agents");
 const decodeModels = guardedListDecoder(isClientAgentModelOption, "models");
 const SIDEBAR_LAYOUT_CAPABILITY = "sidebar-layout";
 const CHANNEL_READ_INTERVAL_MS = 250;
+const SYNC_FIRST_READ_MS = 2_000;
 
 const SHOWN_ITEM_TYPES: ReadonlySet<string | undefined> = new Set([
   undefined,
@@ -461,6 +462,7 @@ export function createWorkspace(
 
   async function load(): Promise<void> {
     try {
+      await sync?.ready(SYNC_FIRST_READ_MS);
       const [agents, colors, pins] = await Promise.all([
         sync?.agents() ?? request("GET", TEAM_API_ROUTES.agents.all, decodeAgents),
         has(AGENT_COLORS_CAPABILITY)

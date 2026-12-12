@@ -5,9 +5,12 @@ import {
   type DashboardCardBody,
   type DashboardRefreshFailure,
   dashboardChartSource,
+  decodeDashboardCardBody,
 } from "@openbot/contracts/ipc";
+import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
 import type { DashboardStore } from "./dashboard-store";
+import { limitProcessOutputDrain, releaseProcessOutput } from "./process-launch";
 import { PROVIDER_PROCESS_GROUP, readProcessGroupOutput } from "./provider-process-group";
 import { stopWindowsProcessTree } from "./windows-process-tree";
 
@@ -81,7 +84,11 @@ function runPowerShellCommand({ command, context, timeout, signal }: DashboardCo
         reject(timedOut ? Object.assign(error, { killed: true }) : error);
       },
     );
-    const stopTree = () => void Effect.runPromise(stopWindowsProcessTree(child).pipe(Effect.ignore));
+    limitProcessOutputDrain(child);
+    const stopTree = () => {
+      releaseProcessOutput(child);
+      void Effect.runPromise(stopWindowsProcessTree(child).pipe(Effect.ignore));
+    };
     const timer = setTimeout(() => {
       timedOut = true;
       stopTree();
@@ -113,13 +120,47 @@ function clip(text: string, limit: number): string {
   return text.length > limit ? text.slice(0, limit) : text;
 }
 
+function numberJson(output: string): DynamicRecord | null {
+  try {
+    const input = JSON.parse(output.trim());
+    return isDynamicRecord(input) && ("number" in input || "numbers" in input) ? input : null;
+  } catch {
+    return null;
+  }
+}
+
+function withNumberAsText(record: DynamicRecord, key: string): DynamicRecord {
+  const value = record[key];
+  return typeof value === "number" && Number.isFinite(value) ? { ...record, [key]: String(value) } : record;
+}
+
+function numberBodyFromJson(input: DynamicRecord): DashboardCardBody | null {
+  const { number, numbers, ...rest } = withNumberAsText(input, "number");
+  const items = Array.isArray(numbers)
+    ? numbers.map((item) => (isDynamicRecord(item) ? withNumberAsText(item, "value") : item))
+    : numbers;
+  try {
+    return decodeDashboardCardBody(
+      numbers === undefined ? { kind: "stat", value: number, ...rest } : { kind: "numbers", items, ...rest },
+    );
+  } catch {
+    return null;
+  }
+}
+
 function dashboardBodyFromOutput(previous: DashboardCardBody, output: string): DashboardCardBody | null {
   switch (previous.kind) {
     case "chart": {
       const source = dashboardChartSource(output).trim();
       return source ? { kind: "chart", source } : null;
     }
+    case "numbers": {
+      const json = numberJson(output);
+      return json ? numberBodyFromJson(json) : null;
+    }
     case "stat": {
+      const json = output.trimStart().startsWith("{") ? numberJson(output) : null;
+      if (json) return numberBodyFromJson(json);
       const [value, caption] = output
         .split(/\r?\n/u)
         .map((line) => line.trim())

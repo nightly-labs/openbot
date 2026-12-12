@@ -96,6 +96,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "Klasör içinde klasör bu bağlantı tarafından desteklenmiyor.",
   "error.team.libraryFoldersUnsupported": "Kitaplık klasörleri bu bağlantı tarafından desteklenmiyor.",
   "error.team.dashboardUnsupported": "Pano bu bağlantı tarafından desteklenmiyor.",
+  "error.team.dashboardPagesUnsupported": "Pano sayfaları bu bağlantı tarafından desteklenmiyor.",
   "error.team.workflowFoldersUnsupported": "Bu bağlantı iş akışı klasörlerini desteklemiyor.",
   "error.team.agentNotificationLevelsUnsupported":
     "Bu sunucu her ajan için kendi bildirim düzeyinizi saklayamıyor. Sunucuyu çalıştıran bilgisayarda OpenBot'u güncelleyin.",
@@ -152,6 +153,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "Bu bağlantı Claude sıkıştırma boyutunu desteklemiyor.",
   "error.team.contextCompactionSizesUnsupported": "Bu bağlantı bu sağlayıcının sıkıştırma boyutunu desteklemiyor.",
   "error.team.cacheExpiryCompactionUnsupported": "Bu bağlantı önbelleğin süresi dolmadan sıkıştırmayı desteklemiyor.",
+  "error.team.promptSuggestionsUnsupported": "Bu bağlantı sonraki mesaj önerilerini desteklemiyor.",
   "error.team.mediaApprovalCreditsUnsupported": "Bu bağlantı kredi onay sınırını desteklemiyor.",
   "error.team.mediaApprovalCreditsInvalid": "0 ile 100.000 arasında tam sayı olarak kredi girin.",
   "error.team.googleAppsUsageUnsupported": "Bu bağlantı Google uygulamaları kullanımını desteklemiyor.",

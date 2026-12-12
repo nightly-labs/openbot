@@ -126,6 +126,7 @@ export class AgentRoster {
           "agent_usage_checkpoints",
           "agent_usage_activity",
           "agent_usage_skill_loads",
+          "thread_file_history",
         ])
           db.prepare(`DELETE FROM ${table} WHERE agent_id = ?`).run(agentId);
         db.prepare(

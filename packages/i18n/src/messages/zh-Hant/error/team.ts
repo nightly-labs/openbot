@@ -94,6 +94,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "目前連線不支援資料夾巢狀。",
   "error.team.libraryFoldersUnsupported": "目前連線不支援檔案庫資料夾。",
   "error.team.dashboardUnsupported": "目前連線不支援儀表板。",
+  "error.team.dashboardPagesUnsupported": "目前連線不支援儀表板頁面。",
   "error.team.workflowFoldersUnsupported": "此連線不支援工作流資料夾。",
   "error.team.agentNotificationLevelsUnsupported":
     "此伺服器無法為每個助手儲存你自己的通知級別。請在執行它的電腦上更新 OpenBot。",
@@ -145,6 +146,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "此連線不支援 Claude 壓縮大小。",
   "error.team.contextCompactionSizesUnsupported": "此連線不支援此供應商的壓縮大小。",
   "error.team.cacheExpiryCompactionUnsupported": "此連線不支援在快取過期前壓縮。",
+  "error.team.promptSuggestionsUnsupported": "此連線不支援下一條訊息建議。",
   "error.team.mediaApprovalCreditsUnsupported": "此連線不支援點數審批額度。",
   "error.team.mediaApprovalCreditsInvalid": "請輸入 0 到 100,000 之間的整數點數。",
   "error.team.googleAppsUsageUnsupported": "此連線不支援 Google 應用用量。",

@@ -4,6 +4,7 @@ import type {
   CrmActor,
   CrmApplyResult,
   CrmChange,
+  CrmCustomer,
   CrmCustomerPage,
   CrmCustomerPageInput,
   CrmOverview,
@@ -23,6 +24,7 @@ export class CrmError extends Schema.TaggedError<CrmError>()("CrmError", {
 export interface CrmPeopleOperations {
   overview(): Effect.Effect<CrmOverview, CrmError>;
   customers(input: CrmCustomerPageInput): Effect.Effect<CrmCustomerPage, CrmError>;
+  customersByIds(customerIds: readonly string[]): Effect.Effect<CrmCustomer[], CrmError>;
   payments(input: CrmPaymentPageInput): Effect.Effect<CrmPaymentPage, CrmError>;
   activity(input: CrmActivityPageInput): Effect.Effect<CrmActivityPage, CrmError>;
   apply(change: CrmChange, actor: CrmActor): Effect.Effect<CrmApplyResult, CrmError>;

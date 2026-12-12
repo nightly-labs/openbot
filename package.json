@@ -276,7 +276,7 @@
     "test:browser:framer-live": "bun scripts/browser-smoke.ts --framer-live",
     "test:codex": "bun scripts/codex-doctor.ts --strict",
     "test:acp-directories": "bun scripts/acp-additional-directories-e2e.ts",
-    "test:acp-flavors": "bun scripts/acp-flavor-e2e.ts",
+    "test:acp-flavors": "bun scripts/acp-flavor-e2e.ts && bun scripts/acp-sign-in-errors-e2e.ts",
     "test:acp-subagents": "bun scripts/acp-subagents-e2e.ts",
     "test:process-launcher": "bun scripts/process-launcher-e2e.ts",
     "test:windows-launcher-acp-start": "bun scripts/windows-launcher-acp-start-e2e.ts",
@@ -329,7 +329,8 @@
     "test:codex-context-full": "bun scripts/codex-context-full-e2e.ts",
     "test:opencode-tool-trim": "bun scripts/opencode-tool-trim-e2e.ts",
     "smoke:opencode-agent": "bun scripts/opencode-agent-smoke.ts",
-    "test:muse-instructions-once": "bun scripts/muse-instructions-once-e2e.ts && bun run test:muse-signed-in-recursive-schema",
+    "test:muse-chat-drop": "bun scripts/muse-chat-drop-e2e.ts",
+    "test:muse-instructions-once": "bun scripts/muse-instructions-once-e2e.ts && bun run test:muse-signed-in-recursive-schema && bun run test:muse-chat-drop",
     "test:muse-signed-in-recursive-schema": "bun scripts/muse-signed-in-recursive-schema-e2e.ts",
     "test:provider-conformance": "bun scripts/provider-conformance-e2e.ts",
     "test:provider-cli-canary": "bun scripts/provider-cli-canary.ts",
@@ -548,20 +549,26 @@
     "test:remote-protocol": "bun remote/scripts/protocol-e2e.ts",
     "test:remote-sync": "bun scripts/remote-server-sync-e2e.ts",
     "test:remote-sync-webrtc": "bun scripts/remote-server-sync-webrtc-e2e.ts",
+    "test:sync-handshake-latency": "bun scripts/sync-handshake-latency-e2e.ts",
     "test:ipc-input": "bun scripts/ipc-input-e2e.ts",
     "test:automation-cli": "bun scripts/automation-cli-e2e.ts",
     "test:team-api-routes": "bun --preload ./scripts/team-api-routes-e2e-electron.mjs scripts/team-api-routes-e2e.ts",
     "test:crm-team-api": "bun scripts/crm-team-api-e2e.ts",
+    "test:dashboard-number-forms": "bun scripts/dashboard-number-forms-e2e.ts",
     "test:team-api-backpressure": "bun --preload ./scripts/team-api-routes-e2e-electron.mjs scripts/team-api-backpressure-e2e.ts",
     "test:team-legacy-clients": "bun scripts/team-api-legacy-clients-e2e.ts",
     "test:team-protocol-decoders": "bun scripts/team-protocol-decoder-e2e.ts",
     "test:team-protocol-v10": "bun scripts/team-protocol-v10-e2e.ts",
     "test:team-webrtc-wire-parity": "bun scripts/team-webrtc-wire-parity-e2e.ts",
+    "test:fast-sync-connect": "bun scripts/fast-sync-connect-e2e.ts",
     "test:remote-viewer-proxy": "bun scripts/remote-viewer-proxy-e2e.ts",
     "test:server-safe-mode": "bun scripts/server-safe-mode-e2e.ts",
     "test:team-session-revoke": "bun scripts/team-session-revoke-e2e.ts",
+    "test:conditional-read": "bun scripts/conditional-read-bwr-e2e.ts",
     "test:sync": "bun --preload ./scripts/team-api-routes-e2e-electron.mjs scripts/sync-e2e.ts",
     "test:sync-log": "bun --preload ./scripts/team-api-routes-e2e-electron.mjs scripts/sync-log-e2e.ts",
+    "test:mobile-server-sync": "bun --preload ./scripts/team-api-routes-e2e-electron.mjs scripts/mobile-server-sync-e2e.ts",
+    "test:mobile-workspace-cache": "bun scripts/mobile-workspace-cache-e2e.ts",
     "test:queue-window": "bun scripts/queue-window-e2e.ts",
     "test:web-sync": "bun scripts/web-sync-e2e.ts",
     "test:extension-sync": "bun scripts/browser-extension-sync-e2e.ts",
@@ -873,6 +880,7 @@
     "@expo/cli@58.1.20": "patches/@expo%2Fcli@58.1.20.patch",
     "@bacons/apple-targets@5.0.0": "patches/@bacons%2Fapple-targets@5.0.0.patch",
     "app-builder-lib@26.18.0": "patches/app-builder-lib@26.18.0.patch",
+    "node-gyp@12.4.0": "patches/node-gyp@12.4.0.patch",
     "lucide-solid@1.84.0": "patches/lucide-solid@1.84.0.patch",
     "lucide-react-native@1.84.0": "patches/lucide-react-native@1.84.0.patch",
     "expo-camera@58.0.14": "patches/expo-camera@58.0.14.patch",
@@ -901,11 +909,17 @@
     "@react-native/dev-middleware": {
       "ws": "7.5.14"
     },
+    "app-builder-lib": {
+      "tar": "8.1.6"
+    },
     "metro": {
       "ws": "7.5.14"
     },
     "miniflare": {
       "ws": "8.23.0"
+    },
+    "node-gyp": {
+      "tar": "8.1.6"
     },
     "react-devtools-core": {
       "ws": "7.5.14"

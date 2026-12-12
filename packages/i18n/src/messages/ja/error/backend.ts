@@ -452,6 +452,11 @@ export const messages = {
   "error.backend.dashboardChart": "カードのグラフが無効です。",
   "error.backend.dashboardContent": "カードのタイトルまたは内容が空か、長すぎます。",
   "error.backend.dashboardRefresh": "自動更新には、コマンドと 10 秒から 1 日までの間隔が必要です。",
+  "error.backend.dashboardPageLimit": "ダッシュボードに置けるページは {limit} 件までです。",
+  "error.backend.dashboardPageGone": "ページが存在しないか、すでに削除されています。",
+  "error.backend.dashboardPagePublishUnavailable": "ページを公開するには OpenBot にサインインしてください。",
+  "error.backend.dashboardPageContent":
+    "ページのタイトルまたは本文が空か長すぎます。または、ソースかルーティンが無効です。",
   "error.backend.workflowFolderLimit": "1 つのサーバーに置けるワークフローのフォルダーは {limit} 個までです。",
   "error.backend.workflowFolderPlacementLimit": "フォルダー内のワークフローが多すぎます。",
   "error.backend.sectionNameDuplicate": "セクション名は重複しないようにしてください。",
@@ -613,4 +618,6 @@ export const messages = {
     "OpenBot は https://{domain} に接続できませんでした。DNS レコードと TLS 証明書を確認して、もう一度お試しください。",
   "error.backend.webhookDomainNotForwarded":
     "{domain} は Webhook リクエストを変更せずに hooks.openbot.run へ送っていません。プロキシを確認して、もう一度お試しください。",
+  "error.backend.dashboardPageChanged":
+    "ダッシュボードのページが変更されました。内容を確認してもう一度お試しください。",
 } as const satisfies PartialTranslation<typeof source>;

@@ -1,5 +1,6 @@
 import {
   cloudSpeechModel,
+  isLocalSpeechModelId,
   localSpeechModel,
   localSpeechModelReads,
   type SpeechLanguage,
@@ -33,6 +34,14 @@ function speechModelStatus(): SpeechModelStatus | null {
 
 export function speechModelReady(): boolean {
   return speechModelStatus()?.phase === "ready" || voiceServer()?.routes.speech === true;
+}
+
+export function localSpeechReady(): boolean {
+  const model = speechModelStatus();
+  const server = voiceServer();
+  return (
+    server !== undefined && !server?.routes.speech && isLocalSpeechModelId(model?.modelId) && model?.phase === "ready"
+  );
 }
 
 export function speechModelMissing(): boolean {

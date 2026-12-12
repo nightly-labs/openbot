@@ -16,8 +16,18 @@ import {
 } from "@openbot/contracts/team-protocol/attachment-dimensions-v1";
 import { browserViewStreamSessionId } from "@openbot/contracts/team-protocol/browser-view-v1";
 import { TEAM_PROTOCOL_CAPABILITY_LIMITS } from "@openbot/contracts/team-protocol/capability-limits";
+import {
+  CAPABILITIES_REQUIRED_CODE,
+  CAPABILITY_SESSION_CAPABILITY,
+} from "@openbot/contracts/team-protocol/capability-session-v1";
 import { CHANNEL_TASK_STARTS_CAPABILITY } from "@openbot/contracts/team-protocol/channel-task-starts-v1";
 import { readTeamClientKind, TEAM_CLIENT_KIND_HEADER } from "@openbot/contracts/team-protocol/client-kind-v1";
+import {
+  CONDITIONAL_READ_CAPABILITY,
+  CONDITIONAL_READ_NOT_MODIFIED,
+  isConditionalReadRevision,
+  isConditionalReadRoute,
+} from "@openbot/contracts/team-protocol/conditional-read-v1";
 import {
   AGENT_ERROR_LINK_CAPABILITY,
   AGENT_TURN_RETRY_CAPABILITY,
@@ -50,6 +60,7 @@ import {
   TEAM_VIDEO_GENERATION_CAPABILITY,
 } from "@openbot/contracts/team-protocol/current";
 import { toWireAgentKeysObjectForPath } from "@openbot/contracts/team-protocol/current-agent-keys";
+import { FRAME_DEFLATE_CAPABILITY } from "@openbot/contracts/team-protocol/frame-deflate-v1";
 import {
   INLINE_FILE_BODIES_CAPABILITY,
   INLINE_FILE_BODY_MAX_BYTES,
@@ -82,7 +93,11 @@ import {
   withSkillSuggestionNames,
 } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import { STORAGE_WORKFLOW_FILES_CAPABILITY } from "@openbot/contracts/team-protocol/storage-workflow-files-v1";
-import { decodeSyncServerMessage, isSyncClientMessage } from "@openbot/contracts/team-protocol/sync-v1";
+import {
+  decodeSyncServerMessage,
+  isSyncClientMessage,
+  type SyncClientMessage,
+} from "@openbot/contracts/team-protocol/sync-v1";
 import {
   addUiBlockAutoAnswers,
   TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY,
@@ -157,7 +172,11 @@ import {
   TEAM_PROTOCOL_V10,
   TEAM_PROTOCOL_V10_ABSENT_LIMIT,
 } from "@openbot/contracts/team-protocol/v10";
-import { FILE_REQUEST_ID_CAPABILITY } from "@openbot/contracts/team-protocol/webrtc-framing";
+import {
+  FILE_REQUEST_ID_CAPABILITY,
+  type TeamProtocolV2CompatibilityRequest,
+  type TeamProtocolV2InlineCompatibility,
+} from "@openbot/contracts/team-protocol/webrtc-framing";
 import { WORKFLOW_SPOT_CONTROL } from "@openbot/contracts/team-protocol/workflow-presence-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
@@ -173,6 +192,7 @@ import {
   encodeRemoteDesktopSignalControl,
 } from "./remote-desktop-signal";
 import { RemoteWorkflowError, remoteCall, remoteDecode } from "./remote-service-effects";
+import { conditionalReadRevision } from "./team-api/conditional-read";
 import type { TeamStore } from "./team-store";
 import type { TeamWebRtcBridge } from "./team-webrtc-bridge";
 import { type ReceivedWebRtcFile, TeamFileTooLargeError, TeamWebRtcFileTransfer } from "./team-webrtc-file-transfer";
@@ -183,6 +203,7 @@ const webSockets: typeof Ws = requireModule(join(dirname(requireModule.resolve("
 const logger = createOpenBotLogger("team-webrtc-host-peer");
 const MAXIMUM_BUFFERED_EVENTS = 2_000;
 const MAXIMUM_PENDING_SYNC_CONTROLS = 256;
+const INLINE_COMPATIBILITY_REQUEST_ID = "auth-compatibility";
 const MAXIMUM_BUFFERED_EVENT_CHARACTERS = 32 * 1024 * 1024;
 const MAXIMUM_KEPT_RESPONSES = 1_000;
 const INLINE_FILE_BODY_PEER_BUDGET_BYTES = 256 * 1024;
@@ -281,7 +302,13 @@ export class TeamWebRtcHostPeer {
       Layer.succeed(
         HostPeerTransport,
         HostPeerTransport.of({
-          send: (...args) => options.bridge.send(...args),
+          send: (peerId, channel, data) =>
+            options.bridge.send(
+              peerId,
+              channel,
+              data,
+              (channel === "rpc" || channel === "events") && this.#peerCapabilities.has(FRAME_DEFLATE_CAPABILITY),
+            ),
           fetch: (input, init) =>
             Effect.tryPromise({
               try: (signal) => fetch(input, { ...init, signal }),
@@ -633,6 +660,11 @@ export class TeamWebRtcHostPeer {
       return yield* new RemoteWorkflowError({ cause: new Error("The WebRTC fingerprint binding is unavailable.") });
     this.#sessionBinding = { ...this.#peerBinding };
     this.#setPeerAuthenticated(peerId, true);
+    const compatibility = frame.compatibilityRequest
+      ? yield* this.#inlineCompatibility(frame.compatibilityRequest)
+      : undefined;
+    const initialSyncAccepted =
+      compatibility?.status === 200 && frame.sync !== undefined && this.#acceptInitialSync(frame.sync);
     yield* HostPeerTransport.use((transport) =>
       transport.send(
         peerId,
@@ -642,11 +674,50 @@ export class TeamWebRtcHostPeer {
           type: "auth-confirmed",
           clientNonce: frame.clientNonce,
           hostNonce: frame.hostNonce,
+          ...(compatibility ? { compatibility } : {}),
+          ...(initialSyncAccepted ? { initialSyncAccepted: true } : {}),
         }),
       ),
     );
     this.#pendingConnection = null;
   });
+
+  readonly #inlineCompatibility = Effect.fn("TeamHostPeer.inlineCompatibility")(function* (
+    this: TeamWebRtcHostPeer,
+    request: TeamProtocolV2CompatibilityRequest,
+  ): Effect.fn.Return<TeamProtocolV2InlineCompatibility | undefined, never, HostPeerTransport> {
+    const payload: TeamProtocolV2Json = {
+      method: "GET",
+      path: TEAM_API_ROUTES.compatibility,
+      body: null,
+      capabilities: request.capabilities,
+      ...(request.absent ? { absent: request.absent } : {}),
+      ...(request.client ? { client: request.client } : {}),
+    };
+    if (!isHttpRequest(payload)) return undefined;
+    const result = yield* this.#dispatchHttpEffect(payload, INLINE_COMPATIBILITY_REQUEST_ID).pipe(
+      Effect.catch(() => Effect.succeed(null)),
+    );
+    if (result === null || typeof result !== "object" || Array.isArray(result)) return undefined;
+    const { status, body } = result;
+    if (typeof status !== "number" || body === undefined) return undefined;
+    return { status, body };
+  });
+
+  #acceptInitialSync(sync: readonly SyncClientMessage[]): boolean {
+    if (!this.#localSessionToken) return false;
+    if (!this.#eventsSocket) this.#connectLocalEvents(this.#localSessionToken);
+    const socket = this.#eventsSocket;
+    if (!socket) return false;
+    const controls = sync.map((message) => JSON.stringify(message));
+    if (socket.readyState === webSockets.WebSocket.OPEN) {
+      for (const control of controls) socket.send(control);
+      return true;
+    }
+    if (this.#pendingSyncControls.length + controls.length > MAXIMUM_PENDING_SYNC_CONTROLS) return false;
+    this.#pendingSyncControls.push(...controls);
+    return true;
+  }
 
   readonly #handleRpc = Effect.fn("TeamHostPeer.handleRpc")(function* (
     this: TeamWebRtcHostPeer,
@@ -802,13 +873,25 @@ export class TeamWebRtcHostPeer {
       return yield* new RemoteWorkflowError({
         cause: new GatewayError(503, "remote_disconnected", sourceText("error.remote.peerDisconnected")),
       });
+    if (input.capabilities === undefined && input.absent !== undefined)
+      return yield* new RemoteWorkflowError({
+        cause: new GatewayError(400, "protocol_error", "Invalid Team API protocol headers."),
+      });
+    const sessionCapabilities = this.#peerCapabilities.has(CAPABILITY_SESSION_CAPABILITY);
+    if (input.capabilities === undefined && !sessionCapabilities && this.#peerCapabilities.size > 0)
+      return yield* new RemoteWorkflowError({
+        cause: new GatewayError(428, CAPABILITIES_REQUIRED_CODE, "The client must send its capabilities again."),
+      });
     const baseline = input.capabilities?.includes(TEAM_CAPABILITY_BASELINE_CAPABILITY) ?? false;
     const lists = baseline ? readTeamCapabilitiesV10(input.capabilities, input.absent ?? []) : null;
     if (baseline && !lists)
       return yield* new RemoteWorkflowError({
         cause: new GatewayError(400, "protocol_error", "Invalid Team API protocol headers."),
       });
-    const peerCapabilities = new Set(lists ? expandTeamCapabilitiesV10(lists) : (input.capabilities ?? []));
+    const peerCapabilities =
+      input.capabilities === undefined && sessionCapabilities
+        ? this.#peerCapabilities
+        : new Set(lists ? expandTeamCapabilitiesV10(lists) : (input.capabilities ?? []));
     const protocol = webRtcPeerProtocol(peerCapabilities);
     if (protocol === null)
       return yield* new RemoteWorkflowError({
@@ -903,10 +986,13 @@ export class TeamWebRtcHostPeer {
                     : decoded,
                 );
               });
+    const forwardedCapabilities = [...this.#peerCapabilities].filter(
+      (capability) => capability !== CONDITIONAL_READ_CAPABILITY,
+    );
     const forwarded =
       protocol >= TEAM_PROTOCOL_V10
-        ? encodeTeamCapabilitiesV10([...this.#peerCapabilities])
-        : { capabilities: [...this.#peerCapabilities], absent: [] };
+        ? encodeTeamCapabilitiesV10(forwardedCapabilities)
+        : { capabilities: forwardedCapabilities, absent: [] };
     return yield* Effect.acquireUseRelease(
       HostPeerTransport.use((transport) =>
         transport.fetch(url, {
@@ -1009,9 +1095,8 @@ export class TeamWebRtcHostPeer {
             queueHoldSignIn: peerCapabilities.has(QUEUE_HOLD_SIGN_IN_CAPABILITY),
             queueWelcome: peerCapabilities.has(QUEUE_WELCOME_CAPABILITY),
           };
-          return yield* remoteDecode(() => ({
-            status: response.status,
-            body: withBlockExtensions(
+          const encoded = yield* remoteDecode(() =>
+            withBlockExtensions(
               peerCapabilities,
               body,
               sideRoute
@@ -1024,7 +1109,8 @@ export class TeamWebRtcHostPeer {
                     ? { ...decodeTeamProtocolSupportV9(body) }
                     : webRtcResponseEncoder(protocol)(input.method, input.path, response.status, body, responseOptions),
             ),
-          }));
+          );
+          return conditionalAnswer(input, url.pathname, peerCapabilities, response.status, encoded);
         }),
       (response) =>
         remoteCall(() => (response.body ? response.body.cancel() : Promise.resolve())).pipe(
@@ -1041,10 +1127,11 @@ export class TeamWebRtcHostPeer {
       this.#eventsSocket.close();
       this.#eventResetPending = true;
     }
-    const socket = new webSockets.WebSocket(`ws://127.0.0.1:${this.#localApiPort}${TEAM_API_ROUTES.events}`, [
-      "openbot-team-v1",
-      `openbot-token.${token}`,
-    ]);
+    const socket = new webSockets.WebSocket(
+      `ws://127.0.0.1:${this.#localApiPort}${TEAM_API_ROUTES.events}`,
+      ["openbot-team-v1", `openbot-token.${token}`],
+      { perMessageDeflate: false },
+    );
     this.#eventsSocket = socket;
     socket.once("open", () => {
       this.#eventsReconnectAttempts = 0;
@@ -1420,6 +1507,26 @@ interface HttpRequestPayload {
   capabilities?: string[];
   absent?: string[];
   client?: TeamProtocolV2Json;
+  ifRevision?: string;
+}
+
+function conditionalAnswer(
+  input: HttpRequestPayload,
+  pathname: string,
+  peerCapabilities: ReadonlySet<string>,
+  status: number,
+  body: TeamProtocolV2Json,
+): TeamProtocolV2Json {
+  if (
+    status !== 200 ||
+    !peerCapabilities.has(CONDITIONAL_READ_CAPABILITY) ||
+    !isConditionalReadRoute(input.method, pathname)
+  )
+    return { status, body };
+  const revision = conditionalReadRevision(JSON.stringify(body));
+  return input.ifRevision === revision
+    ? { status: CONDITIONAL_READ_NOT_MODIFIED, body: null, revision }
+    : { status, body, revision };
 }
 
 function declaredContentLength(header: string | null): number | undefined {
@@ -1479,7 +1586,8 @@ function isHttpRequest(value: TeamProtocolV2Json): value is TeamProtocolV2Json &
         value.absent.length <= TEAM_PROTOCOL_V10_ABSENT_LIMIT &&
         value.absent.every(isString))) &&
     (value.bodyTransferId === undefined || isString(value.bodyTransferId)) &&
-    (value.contentType === undefined || isString(value.contentType))
+    (value.contentType === undefined || isString(value.contentType)) &&
+    (value.ifRevision === undefined || isConditionalReadRevision(value.ifRevision))
   );
 }
 

@@ -786,6 +786,8 @@ export const messages = {
   "settings.voice.pause.description":
     "在語音對話中，如果你在這段時間內沒有說話，OpenBot 會發送你的話。如果你說話較慢或會停下來思考，請選擇更長的停頓。Codex 即時語音會自行判斷結束。",
   "settings.voice.pause.seconds": "{seconds} 秒",
+  "settings.voice.pause.custom": "自定義",
+  "settings.voice.pause.range": "請輸入 {min} 到 {max} 秒之間的時長。",
   "settings.voice.loadFailed": "語音模型清單讀取失敗。",
   "settings.voice.saveFailed": "無法儲存語音設定。請重試。",
   "settings.voice.downloadFailed": "無法開始下載。請重試。",
@@ -1073,4 +1075,5 @@ export const messages = {
   "settings.googleApps.apps.title": "按應用",
   "settings.googleApps.apps.description": "此伺服器上的所有 Google 帳號和成員。",
   "settings.googleApps.apps.bar": "{app}：{month} {calls}",
+  "settings.googleApps.tierNotice": "Google 將於 {date} 更改這些應用的政策。從該日期起，免費呼叫次數和價格可能會變化。",
 } as const satisfies PartialTranslation<typeof source>;

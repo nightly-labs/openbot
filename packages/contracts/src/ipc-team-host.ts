@@ -99,6 +99,7 @@ export interface ServerSummary {
   customPlan?: CustomServerPlan;
   keyChangedAt?: number;
   thisComputer?: true;
+  mobileConnectAvailable?: true;
   hidden?: boolean;
   compatibility?: ServerCompatibility | null;
   issue?: ServerConnectionIssue | null;

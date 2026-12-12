@@ -127,6 +127,19 @@ export const messages = {
     "Puoi avere al massimo {limit} server su questo computer. Eliminane uno per crearne un altro.",
   "server.local.deleteConfirmTitle": "Eliminare {name}?",
   "server.local.deleteConfirmDescription": "OpenBot arresta il server e sposta i suoi agenti, chat e file nel cestino.",
+  "server.local.deleteDefaultDescription":
+    "OpenBot si riavvia. Conserva il database, le chat e le cartelle degli agenti per 30 giorni, poi li sposta nel cestino del sistema. I file condivisi, i download e gli altri server restano al loro posto.",
+  "server.local.pairingHost": "Mobile Connect usa {name}.",
+  "server.local.pairingUnavailable":
+    "Seleziona un server di tua proprietà per abbinare un telefono oppure accedi dal telefono.",
+  "server.local.deletedDefault": "Server locale eliminato",
+  "server.local.retention": "Puoi ripristinare il server entro 30 giorni dalla sua eliminazione.",
+  "server.local.restore": "Ripristina server",
+  "server.local.restoreDescription":
+    "OpenBot ripristina i file locali e si riavvia. Potrebbe essere necessario invitare di nuovo i membri.",
+  "server.local.discard": "Sposta nel cestino",
+  "server.local.discardDescription":
+    "OpenBot sposterà subito i file nel cestino del sistema. Non potrai più ripristinare questo server in OpenBot.",
   "server.local.deleting": "Eliminazione del server…",
   "server.local.deletedTitle": "{name} eliminato",
   "server.install.title": "Nuovo server su un altro computer",

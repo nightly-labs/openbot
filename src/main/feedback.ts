@@ -1,12 +1,13 @@
 import {
   bugReportPlatform,
+  FEEDBACK_QUESTIONS,
   type FeedbackFacts,
   type FeedbackHost,
   type SimilarFeedbackIssue,
 } from "@openbot/contracts/feedback";
 import type { CentralAuthState } from "@openbot/contracts/ipc";
 import { decodeRecord, requiredNumber, requiredString } from "@openbot/contracts/ipc-decoding";
-import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import { isDynamicRecord, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect } from "effect";
 import { app } from "electron";
@@ -40,11 +41,12 @@ interface FeedbackAuth {
 
 function similarIssues(value: unknown): SimilarFeedbackIssue[] {
   const answer = decodeRecord(value, "Similar issues");
-  if (!Array.isArray(answer.issues)) return [];
+  if (!Array.isArray(answer.issues)) throw new Error("Missing issues.");
   return answer.issues.flatMap((entry) => {
     if (!isDynamicRecord(entry)) return [];
     return [
       {
+        ...(entry.closed === true ? { closed: true } : {}),
         number: requiredNumber(entry, "number"),
         title: requiredString(entry, "title"),
         url: requiredString(entry, "url"),
@@ -57,20 +59,47 @@ function similarIssues(value: unknown): SimilarFeedbackIssue[] {
 export function feedbackSender(auth: FeedbackAuth): AgentFeedback {
   return {
     signedIn: () => auth.getState().status === "signed_in",
+    followUp: (number) =>
+      auth
+        .requestAuthorized(
+          "/v1/feedback/follow-up",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ number }),
+          },
+          (value) => {
+            const { followUp } = decodeRecord(value, "Feedback follow-up");
+            if (
+              !isDynamicRecord(followUp) ||
+              !isOneOf(FEEDBACK_QUESTIONS, followUp.question) ||
+              typeof followUp.id !== "number" ||
+              !Number.isSafeInteger(followUp.id) ||
+              followUp.id < 1
+            )
+              return null;
+            return { id: followUp.id, question: followUp.question };
+          },
+        )
+        .pipe(Effect.catch(() => Effect.succeed("unavailable" as const))),
     similar: (title) =>
       auth.getState().status !== "signed_in"
         ? Effect.succeed([])
         : auth
             .requestAuthorized(
               "/v1/feedback/similar",
-              { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title }) },
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ title, includeClosed: true }),
+              },
               similarIssues,
             )
             .pipe(
               Effect.catch((error) =>
                 Effect.sync(() => {
                   logger.warn("Similar issues could not be found.", { error: toLogValue(error) });
-                  return [];
+                  return null;
                 }),
               ),
             ),
@@ -83,7 +112,7 @@ export function feedbackSender(auth: FeedbackAuth): AgentFeedback {
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(feedback),
+              body: JSON.stringify({ ...feedback, commentOnly: feedback.sameAs !== null }),
             },
             (value) => {
               const issue = decodeRecord(value, "Feedback");
@@ -96,7 +125,9 @@ export function feedbackSender(auth: FeedbackAuth): AgentFeedback {
             },
           )
           .pipe(
-            Effect.catch((error) => {
+            Effect.catch((error): Effect.Effect<FeedbackSendResult, CentralAuthOperationError> => {
+              if (authApiErrorCode(error.cause) === "issue_not_open")
+                return Effect.succeed({ status: "closed" } as const);
               const limit = authApiRateLimit(error.cause);
               if (!limit) return Effect.fail(error);
               return Effect.succeed({

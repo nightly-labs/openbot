@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { HostConnectionError } from "../apps/browser-extension/src/host-connection-error";
 import { createReconnectLoop, type ReconnectTimers } from "../apps/browser-extension/src/reconnect-loop";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -11,8 +12,6 @@ function check(name: string, passed: boolean, detail?: unknown) {
   checks.push({ name, passed, ...(detail === undefined ? {} : { detail }) });
 }
 
-class Offline extends Error {}
-
 function createHarness(random: () => number) {
   const scheduled: { run: () => void; delayMs: number; cancelled: boolean }[] = [];
   const timers: ReconnectTimers = (run, delayMs) => {
@@ -22,7 +21,7 @@ function createHarness(random: () => number) {
       entry.cancelled = true;
     };
   };
-  let outcome: "offline" | "online" = "offline";
+  let outcome: "offline" | "server_off" | "unavailable" | "identity_changed" | "update_required" | "online" = "offline";
   let gate: Promise<void> | null = null;
   const attempts: string[] = [];
   const failures: unknown[] = [];
@@ -30,10 +29,10 @@ function createHarness(random: () => number) {
     async connectAgain(hostId, connected) {
       attempts.push(hostId);
       if (gate) await gate;
-      if (outcome === "offline") throw new Offline("offline");
+      if (outcome === "offline") throw new Error("offline");
+      if (outcome !== "online") throw new HostConnectionError(outcome, outcome);
       connected();
     },
-    retryable: (error) => error instanceof Offline,
     fail: (_hostId, error) => failures.push(error),
     timers,
     random,
@@ -54,7 +53,7 @@ function createHarness(random: () => number) {
     pending,
     fireNext,
     lastDelay: () => pending().at(-1)?.delayMs ?? null,
-    setOutcome: (next: "offline" | "online") => {
+    setOutcome: (next: typeof outcome) => {
       outcome = next;
     },
     hold() {
@@ -145,35 +144,47 @@ async function run() {
   });
 
   const off = createHarness(() => 0);
-  off.loop.retryLater("host");
+  off.loop.waitForServer("host");
   check("a later retry for a server that is off does not connect at once", off.attempts.length === 0, {
     attempts: off.attempts.length,
   });
-  check("a later retry waits the first fast delay", off.lastDelay() === 500, { delay: off.lastDelay() });
-  off.setOutcome("online");
+  check("a server that is off skips the four fast tries", off.lastDelay() === 15_000, { delay: off.lastDelay() });
+  off.setOutcome("server_off");
   await off.fireNext();
+  check("another offline answer doubles the wait", off.lastDelay() === 30_000, { delay: off.lastDelay() });
+  off.setOutcome("online");
+  off.loop.networkRestored("host");
+  await settle();
   check(
-    "the server connects at the later retry when it is on",
-    off.attempts.length === 1 && off.pending().length === 0,
+    "network recovery connects at once and cancels the wait for the server",
+    off.attempts.length === 2 && off.pending().length === 0,
     {
       attempts: off.attempts.length,
       pending: off.pending().length,
     },
   );
 
-  const fatal = createHarness(() => 0);
-  const failing = createReconnectLoop({
-    async connectAgain() {
-      throw new Error("revoked");
-    },
-    retryable: (error) => error instanceof Offline,
-    fail: (_hostId, error) => fatal.failures.push(error),
-    timers: () => () => {},
-  });
-  await failing.reconnect("host");
-  check("an error that is not retryable fails without a wait", fatal.failures.length === 1, {
-    failures: fatal.failures.length,
-  });
+  const interrupted = createHarness(() => 0);
+  interrupted.setOutcome("unavailable");
+  await interrupted.loop.reconnect("host");
+  check("a temporary connection failure keeps the fast retry", interrupted.lastDelay() === 500);
+  interrupted.setOutcome("server_off");
+  await interrupted.fireNext();
+  check("an offline answer during fast retries starts the cooldown", interrupted.lastDelay() === 15_000);
+  interrupted.loop.stop();
+  interrupted.setOutcome("online");
+  await interrupted.loop.reconnect("host");
+  check(
+    "a manual retry connects without waiting for the server timer",
+    interrupted.attempts.length === 3 && interrupted.pending().length === 0,
+  );
+
+  for (const problem of ["identity_changed", "update_required"] as const) {
+    const fatal = createHarness(() => 0);
+    fatal.setOutcome(problem);
+    await fatal.loop.reconnect("host");
+    check(`${problem} stops automatic retries`, fatal.failures.length === 1 && fatal.pending().length === 0);
+  }
 
   const passed = checks.every((entry) => entry.passed);
   await mkdir(OUT, { recursive: true });

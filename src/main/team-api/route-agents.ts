@@ -48,6 +48,7 @@ import type { ModelVisibility } from "../model-visibility";
 import type {
   TeamApiAgents,
   TeamApiDashboard,
+  TeamApiDashboardPages,
   TeamApiLibraryFolders,
   TeamApiOptions,
   TeamApiSidebarLayout,
@@ -83,6 +84,7 @@ export interface AgentRouteDependencies {
   sidebarLayout: Pick<TeamApiSidebarLayout, "getSnapshot" | "mutate" | "removeAgent" | "withProfileAssignment">;
   libraryFolders?: Pick<TeamApiLibraryFolders, "removeAgent"> | undefined;
   dashboard?: Pick<TeamApiDashboard, "removeAgent"> | undefined;
+  dashboardPages?: Pick<TeamApiDashboardPages, "removeAgent"> | undefined;
   duplicateAgent: (agentId: string, operationId: string) => Effect.Effect<DuplicateAgentResult, AgentDuplicationFailed>;
   visibleModels?: Pick<ModelVisibility, "picker">;
   hiddenAgentIds: ReadonlySet<string>;
@@ -107,6 +109,7 @@ export async function routeAgents(
     sidebarLayout,
     libraryFolders,
     dashboard,
+    dashboardPages,
     duplicateAgent,
     visibleModels,
     hiddenAgentIds,
@@ -313,6 +316,7 @@ export async function routeAgents(
       await runCauseEffect(sidebarLayout.removeAgent(agentId));
       if (libraryFolders) await runCauseEffect(libraryFolders.removeAgent(agentId));
       if (dashboard) await runCauseEffect(dashboard.removeAgent(agentId));
+      if (dashboardPages) await runCauseEffect(dashboardPages.removeAgent(agentId));
       return empty(204);
     }
     if (action === "avatar") {

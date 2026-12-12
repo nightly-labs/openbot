@@ -357,6 +357,7 @@ export const messages = {
   "mobile.agent.runtime.effort.xhigh": "مرتفع جدًا",
   "mobile.agent.runtime.effort.max": "أقصى",
   "mobile.agent.runtime.effort.ultra": "فائق",
+  "mobile.agent.runtime.effort.persistent": "مستمر",
   "mobile.agent.runtime.loadingModels": "جارٍ تحميل النماذج…",
   "mobile.agent.runtime.noModels": "لا نماذج متاحة لهذا المزوّد.",
   "mobile.agent.runtime.searchModels": "البحث في النماذج",

@@ -93,6 +93,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "当前连接不支持文件夹嵌套。",
   "error.team.libraryFoldersUnsupported": "当前连接不支持资料库文件夹。",
   "error.team.dashboardUnsupported": "当前连接不支持仪表板。",
+  "error.team.dashboardPagesUnsupported": "当前连接不支持仪表板页面。",
   "error.team.workflowFoldersUnsupported": "此连接不支持工作流文件夹。",
   "error.team.agentNotificationLevelsUnsupported":
     "此服务器无法为每个助手保存你自己的通知级别。请在运行它的电脑上更新 OpenBot。",
@@ -144,6 +145,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "此连接不支持 Claude 压缩大小。",
   "error.team.contextCompactionSizesUnsupported": "此连接不支持此提供商的压缩大小。",
   "error.team.cacheExpiryCompactionUnsupported": "此连接不支持在缓存过期前压缩。",
+  "error.team.promptSuggestionsUnsupported": "此连接不支持下一条消息建议。",
   "error.team.mediaApprovalCreditsUnsupported": "此连接不支持积分审批额度。",
   "error.team.mediaApprovalCreditsInvalid": "请输入 0 到 100,000 之间的整数积分。",
   "error.team.googleAppsUsageUnsupported": "此连接不支持 Google 应用用量。",

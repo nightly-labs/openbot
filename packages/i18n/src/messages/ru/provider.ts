@@ -198,6 +198,7 @@ export const messages = {
   "provider.effort.xhigh": "Очень высокий",
   "provider.effort.max": "Максимум",
   "provider.effort.ultra": "Ультра",
+  "provider.effort.persistent": "Непрерывный",
   "provider.museKey.title": "Ключ API Meta для Muse",
   "provider.museKey.description": "Сохраните ключ API Meta на хосте или войдите через CLI Muse.",
   "provider.museKey.label": "Ключ API Meta",
@@ -342,6 +343,11 @@ export const messages = {
   "provider.settings.cacheExpiryCompactionDescription":
     "Когда чат с контекстом от 100K токенов простаивает с кэшем на 1 час, агент сжимает контекст до истечения кэша. Тогда следующее сообщение не читает весь контекст заново без кэша.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "Не удалось загрузить настройку сжатия этого сервера.",
+  "provider.settings.suggestions": "Подсказки",
+  "provider.settings.promptSuggestions": "Предлагать следующее сообщение",
+  "provider.settings.promptSuggestionsDescription":
+    "После ответа Claude или Codex поле ввода показывает предложенное следующее сообщение. Нажмите Tab, чтобы использовать его. Каждая подсказка использует ещё один короткий запрос к модели.",
+  "provider.settings.promptSuggestionsLoadFailed": "Не удалось загрузить настройку подсказок этого сервера.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Использовать мою настройку Claude Code",
   "provider.settings.claudeUserSetupDescription":

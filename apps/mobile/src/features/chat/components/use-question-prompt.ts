@@ -110,8 +110,8 @@ export function useQuestionPrompt(
       );
     }
 
-    function answer(values: string[]): void {
-      if (disabled || !question || !prompt || submitting.current.has(scope)) return;
+    async function answer(values: string[]): Promise<boolean> {
+      if (disabled || !question || !prompt || submitting.current.has(scope)) return false;
       const answers = { ...state.answers, [question.id]: values };
       const next = nextUnansweredQuestion(prompt.questions, answers, state.index);
       update({
@@ -121,7 +121,7 @@ export function useQuestionPrompt(
         index: next ?? state.index,
         replyInChat: false,
       });
-      if (next === null) void submit(answers);
+      return next === null ? submit(answers) : false;
     }
 
     function togglePick(label: string): void {
@@ -132,8 +132,8 @@ export function useQuestionPrompt(
       update({ picks: { ...state.picks, [question.id]: picks }, failedAnswers: null });
     }
 
-    function answerText(text: string): void {
-      answer([...picked, text]);
+    function answerText(text: string): Promise<boolean> {
+      return answer([...picked, text]);
     }
 
     return {

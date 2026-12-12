@@ -120,6 +120,19 @@ export const messages = {
   "server.local.deleteConfirmTitle": "{name} wissen?",
   "server.local.deleteConfirmDescription":
     "OpenBot stopt de server en verplaatst de agents, chats en bestanden ervan naar de prullenbak.",
+  "server.local.deleteDefaultDescription":
+    "OpenBot start opnieuw op. Na 30 dagen verplaatst OpenBot de database, chats en agentmappen naar de prullenbak van het systeem. Gedeelde bestanden, downloads en andere servers blijven staan.",
+  "server.local.pairingHost": "Mobile Connect gebruikt {name}.",
+  "server.local.pairingUnavailable":
+    "Selecteer een eigen server om een telefoon te koppelen of meld je aan op je telefoon.",
+  "server.local.deletedDefault": "Verwijderde lokale server",
+  "server.local.retention": "Je kunt deze server tot 30 dagen na verwijdering herstellen.",
+  "server.local.restore": "Server herstellen",
+  "server.local.restoreDescription":
+    "OpenBot herstelt de lokale bestanden en start opnieuw op. Mogelijk moet je leden opnieuw uitnodigen.",
+  "server.local.discard": "Naar prullenbak",
+  "server.local.discardDescription":
+    "OpenBot verplaatst de bestanden nu naar de prullenbak van het systeem. Je kunt deze server daarna niet meer herstellen in OpenBot.",
   "server.local.deleting": "Server wissen…",
   "server.local.deletedTitle": "{name} gewist",
   "server.install.title": "Nieuwe server op een andere computer",

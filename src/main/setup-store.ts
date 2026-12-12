@@ -1,3 +1,4 @@
+import { stat } from "node:fs/promises";
 import {
   type AgentModelId,
   type AgentProviderId,
@@ -19,6 +20,18 @@ interface StoredSetup {
 }
 
 const EMPTY_SETUP: AppSetupState = { completed: false, preferredProvider: null, preferredModel: null };
+
+export const startupDatabaseState = Effect.fn("startupDatabaseState")(function* (path: string) {
+  return yield* Effect.tryPromise({
+    try: () => stat(path),
+    catch: (error) => (isMissingFileError(error) ? "missing" : "unknown"),
+  }).pipe(
+    Effect.match({
+      onFailure: (state) => state,
+      onSuccess: (file) => (file.size === 0 ? "empty" : "present"),
+    }),
+  );
+});
 
 export function readSetupState(path: string): Effect.Effect<AppSetupState, PreferenceFileFailure> {
   return readPreferenceFile(path, (parsed): AppSetupState => {

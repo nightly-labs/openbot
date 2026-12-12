@@ -38,5 +38,5 @@ export function iceCandidateRoute(
 }
 
 export function knownIceCandidateRoute(route: string | undefined): string {
-  return route && ICE_ROUTE.test(route) ? route : "unknown";
+  return route === "websocket" || (route && ICE_ROUTE.test(route)) ? route : "unknown";
 }
