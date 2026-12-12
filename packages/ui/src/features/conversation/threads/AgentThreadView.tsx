@@ -959,6 +959,8 @@ export function AgentThreadView(props: AgentThreadViewProps) {
               const card = createMemo(() => props.messageCard?.(message(), quoteSelection));
               const subagentGroup = () =>
                 props.subagents && message().kind === "subagents" ? message().subagents : undefined;
+              const memberAuthorShown = () =>
+                author(message()).kind === "member" ? !continuesRunIds().has(message().id) : undefined;
               const actionsBeside = () =>
                 author(message()).kind === "you" ||
                 (props.traceAbove !== undefined &&
@@ -1077,9 +1079,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                         <ChatMessageRow
                           message={message()}
                           author={author(message())}
-                          showAuthor={
-                            author(message()).kind === "member" ? !continuesRunIds().has(message().id) : undefined
-                          }
+                          showAuthor={memberAuthorShown()}
                           showFull={props.showFullMessage?.(message())}
                           agents={props.agents}
                           skills={props.skills}
