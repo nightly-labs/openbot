@@ -40,6 +40,10 @@ import { revokeRoutineWebhooks } from "./webhook-route-store";
 
 const SHOWN_MESSAGE_SQL =
   "(instr(message_json, '\"deleted\"') = 0 OR json_extract(message_json, '$.deleted') IS NOT 1)";
+export const OLDER_EXTENT_SQL = `SELECT COUNT(*) AS older_count,
+    (SELECT json_extract(message_json, '$.message.createdAt') FROM projection_channel_messages
+      WHERE channel_id = ? AND ${SHOWN_MESSAGE_SQL} ORDER BY sequence LIMIT 1) AS oldest_at
+  FROM projection_channel_messages WHERE channel_id = ? AND sequence < ? AND ${SHOWN_MESSAGE_SQL}`;
 const JSON_ESCAPED_CHARACTERS = /[^ !#-[\]-퟿-￿]/;
 
 function verbatimJsonPart(value: string): string {
@@ -723,16 +727,7 @@ export class ChannelStore {
   }
 
   olderExtent(channelId: string, before: number): { olderCount: number; oldestAt?: string } {
-    const row = databaseRow(
-      this.database.connection
-        .prepare(
-          `SELECT COUNT(*) AS older_count,
-             (SELECT json_extract(message_json, '$.message.createdAt') FROM projection_channel_messages
-              WHERE channel_id = ? AND ${SHOWN_MESSAGE_SQL} ORDER BY sequence LIMIT 1) AS oldest_at
-           FROM projection_channel_messages WHERE channel_id = ? AND sequence < ? AND ${SHOWN_MESSAGE_SQL}`,
-        )
-        .get(channelId, channelId, before),
-    );
+    const row = databaseRow(this.database.connection.prepare(OLDER_EXTENT_SQL).get(channelId, channelId, before));
     const oldestAt = row ? optionalStringColumn(row, "oldest_at") : null;
     return { olderCount: row ? requiredNumberColumn(row, "older_count") : 0, ...(oldestAt ? { oldestAt } : {}) };
   }
