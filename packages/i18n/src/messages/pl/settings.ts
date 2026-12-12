@@ -577,6 +577,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "Moje ostatnie pół roku z OpenBot",
   "settings.profile.activity.title": "Aktywność na tym komputerze",
+  "settings.profile.activity.serverTitle": "Aktywność – {server}",
   "settings.profile.activity.activeDays": {
     one: "{count} aktywny dzień w ostatnim roku",
     few: "{count} aktywne dni w ostatnim roku",
@@ -620,6 +621,60 @@ export const messages = {
   "settings.profile.account.title": "Konto",
   "settings.profile.email.title": "E-mail",
   "settings.profile.email.description": "Służy do logowania w OpenBot.",
+  "settings.profile.deletion.title": "Usuń konto",
+  "settings.profile.deletion.description":
+    "OpenBot usunie Twoje konto {days} dni po potwierdzeniu. Do tego czasu możesz to anulować.",
+  "settings.profile.deletion.paidPlans": {
+    one: "Płacisz za {count} plan. Anuluj go w sekcji Rozliczenia i poczekaj, aż skończy się opłacony okres.",
+    few: "Płacisz za {count} plany. Anuluj je w sekcji Rozliczenia i poczekaj, aż skończą się opłacone okresy.",
+    many: "Płacisz za {count} planów. Anuluj je w sekcji Rozliczenia i poczekaj, aż skończą się opłacone okresy.",
+    other: "Płacisz za {count} planu. Anuluj je w sekcji Rozliczenia i poczekaj, aż skończą się opłacone okresy.",
+  },
+  "settings.profile.deletion.sharedServers": {
+    one: "Masz {count} serwer, z którego korzystają inne osoby. Usuń inne osoby lub przekaż serwer nowemu właścicielowi.",
+    few: "Masz {count} serwery, z których korzystają inne osoby. Usuń inne osoby lub przekaż serwery nowym właścicielom.",
+    many: "Masz {count} serwerów, z których korzystają inne osoby. Usuń inne osoby lub przekaż serwery nowym właścicielom.",
+    other:
+      "Masz {count} serwera, z których korzystają inne osoby. Usuń inne osoby lub przekaż serwery nowym właścicielom.",
+  },
+  "settings.profile.deletion.openBilling": "Otwórz Rozliczenia",
+  "settings.profile.deletion.action": "Usuń konto",
+  "settings.profile.deletion.scheduledTitle": "Usunięcie zaplanowane",
+  "settings.profile.deletion.daysLeft": {
+    one: "Za {count} dzień",
+    few: "Za {count} dni",
+    many: "Za {count} dni",
+    other: "Za {count} dnia",
+  },
+  "settings.profile.deletion.scheduledDescription": "OpenBot usunie Twoje konto {date}.",
+  "settings.profile.deletion.scheduledBlocked":
+    "Jeśli w tym dniu nadal będziesz płacić za plan lub mieć serwer, z którego korzystają inne osoby, OpenBot anuluje usunięcie.",
+  "settings.profile.deletion.cancel": "Anuluj usunięcie",
+  "settings.profile.deletion.cancelled": "Usunięcie konta zostało anulowane. Twoje konto zostaje.",
+  "settings.profile.deletion.loadFailed": "Nie udało się wczytać stanu usuwania konta.",
+  "settings.profile.deletion.scheduleFailed": "Nie udało się zaplanować usunięcia konta. Spróbuj ponownie.",
+  "settings.profile.deletion.scheduleBlocked":
+    "Nie możesz teraz usunąć konta. Płacisz za plan lub masz serwer, z którego korzystają inne osoby.",
+  "settings.profile.deletion.cancelFailed": "Nie udało się anulować usunięcia konta. Spróbuj ponownie.",
+  "settings.profile.deletion.dialog.title": "Usunąć konto?",
+  "settings.profile.deletion.dialog.description":
+    "OpenBot usunie Twoje konto {days} dni po potwierdzeniu. Do tego czasu możesz to anulować.",
+  "settings.profile.deletion.dialog.timeline": "Co się stanie",
+  "settings.profile.deletion.dialog.today": "Dzisiaj",
+  "settings.profile.deletion.dialog.todayDetail":
+    "Usunięcie zostanie zaplanowane. Twoje logowanie pozostaje aktywne, a usunięcie możesz anulować w Ustawieniach.",
+  "settings.profile.deletion.dialog.endDetail": "OpenBot usuwa konto. Po tej dacie nie można go odzyskać.",
+  "settings.profile.deletion.dialog.deleted": "Usunięte",
+  "settings.profile.deletion.dialog.deletedProfile": "Twój profil, nazwa i zdjęcie",
+  "settings.profile.deletion.dialog.deletedSessions": "Twoje logowania na wszystkich komputerach i telefonach",
+  "settings.profile.deletion.dialog.deletedServers":
+    "Połączenie Twoich serwerów z OpenBot, Twoje członkostwa i otwarte zaproszenia",
+  "settings.profile.deletion.dialog.kept": "Zachowane",
+  "settings.profile.deletion.dialog.keptLocal":
+    "Agenci, czaty i pliki na Twoich komputerach i serwerach. Nigdy ich nie opuściły.",
+  "settings.profile.deletion.dialog.keptInvoices": "Faktury, ponieważ wymaga tego prawo.",
+  "settings.profile.deletion.dialog.hold": "Przytrzymaj, aby usunąć konto",
+  "settings.profile.deletion.dialog.holdHint": "Przytrzymaj przycisk przez 2 sekundy.",
   "settings.profile.sessions.title": "Sesje konta",
   "settings.profile.sessions.description":
     "Sesje pozostają zalogowane, dopóki się nie wylogujesz lub ich nie odłączysz. Odłączenie kończy też aktywne zdalne połączenia tego konta.",
@@ -681,9 +736,9 @@ export const messages = {
     "OpenBot uruchamia się ponownie z pobraną aktualizacją, gdy agenci są bezczynni. Członkowie twoich serwerów zostają na krótko rozłączeni.",
   "settings.updates.idleRestart.title": "Uruchom ponownie OpenBot",
   "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot uruchomi się ponownie, gdy żaden agent nie będzie pracować. Nowe uruchomienia rutyn czekają do tego czasu.",
+    "OpenBot uruchamia się ponownie, gdy żaden agent nie pracuje. Do tego czasu rutyny nadal się wykonują.",
   "settings.updates.idleRestart.updateDescription":
-    "OpenBot zainstaluje {target}, gdy żaden agent nie będzie pracować. Nowe uruchomienia rutyn czekają do tego czasu.",
+    "OpenBot instaluje {target}, gdy żaden agent nie pracuje. Do tego czasu rutyny nadal się wykonują.",
   "settings.updates.idleRestart.relaunch": "Uruchom ponownie, gdy bezczynny",
   "settings.updates.idleRestart.update": "Zainstaluj, gdy bezczynny",
   "settings.updates.allowRemote.title": "Zezwalaj członkom serwera na aktualizacje",
@@ -809,8 +864,8 @@ export const messages = {
   "settings.voice.language.description": "Język, w którym mówisz. Automatycznie rozpoznaje go z nagrania.",
   "settings.voice.language.modelLanguages":
     "Język, którym mówisz. Ten model zna tylko te języki i nie rozpoznaje języka sam.",
-  "settings.voice.language.modelDetects":
-    "Parakeet sam rozpoznaje język mowy. Aby ustawić język, użyj Whisper, Cohere lub ElevenLabs.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet sam rozpoznaje język mowy. Jeśli pisze w złym języku, wybierz tutaj swój język. Dyktowanie użyje wtedy Whisper large-v3 turbo ({size}), a tekst pojawi się dopiero po zatrzymaniu.",
   "settings.voice.language.englishOnly":
     "Bark rozpoznaje tylko angielski. Aby ustawić język, użyj Whisper, Cohere lub ElevenLabs.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -846,8 +901,15 @@ export const messages = {
     "Rozmowy głosowe z każdym agentem używają głosu na żywo OpenAI z Twoim logowaniem Codex. Twój głos, Twoje prośby i odpowiedzi agenta trafiają do OpenAI.",
   "settings.voice.speech.codexLive.serverDescription":
     "Rozmowy głosowe z każdym agentem używają głosu na żywo OpenAI z logowaniem Codex serwera. Twój głos, Twoje prośby i odpowiedzi agenta trafiają do OpenAI.",
+  "settings.voice.geminiLive.title": "Głos na żywo Gemini",
+  "settings.voice.geminiLive.description":
+    "Rozmowy głosowe z każdym agentem używają Gemini 4 Live z Twoim kluczem API Gemini. Twój głos, Twoje prośby i odpowiedzi agenta trafiają do Google.",
+  "settings.voice.geminiLive.serverDescription":
+    "Rozmowy głosowe z każdym agentem używają Gemini 4 Live z kluczem API Gemini serwera. Twój głos, Twoje prośby i odpowiedzi agenta trafiają do Google.",
   "settings.voice.speech.speed.title": "Szybkość",
   "settings.voice.speech.voice.title": "Głos",
+  "settings.voice.speech.voice.description":
+    "Działa od następnej rozmowy głosowej. Agent z własnym głosem go zachowuje.",
   "settings.voice.speech.voice.female": "Głos żeński {number}",
   "settings.voice.speech.voice.male": "Głos męski {number}",
   "settings.voice.speech.voice.listen": "Odsłuchaj",
@@ -855,13 +917,13 @@ export const messages = {
   "settings.voice.speech.sample": "Cześć. Tak będą brzmieć Twoje odpowiedzi.",
   "settings.voice.speech.listenFailed": "Nie udało się odtworzyć próbki.",
   "settings.voice.live.section": "Głos na żywo",
-  "settings.voice.talk.section": "Rozmowa głosowa",
-  "settings.voice.talkKey.title": "Klawisz do mówienia",
-  "settings.voice.talkKey.description": "Przytrzymaj te klawisze, aby mówić w rozmowie głosowej.",
-  "settings.voice.talkKey.change": "Zmień klawisz do mówienia",
-  "settings.voice.talkKey.recording": "Naciśnij klawisze",
-  "settings.voice.talkKey.refused": "Dodaj jeszcze jeden klawisz",
-  "settings.voice.talkKey.reset": "Przywróć",
+  "settings.voice.talk.section": "Rozmowy głosowe",
+  "settings.voice.talkKey.title": "Klawisz „naciśnij i mów”",
+  "settings.voice.talkKey.description": "Przytrzymaj te klawisze, kiedy chcesz mówić podczas rozmowy głosowej.",
+  "settings.voice.talkKey.change": "Zmień klawisz „naciśnij i mów”",
+  "settings.voice.talkKey.recording": "Wciśnij klawisze",
+  "settings.voice.talkKey.refused": "Dodaj kolejny klawisz",
+  "settings.voice.talkKey.reset": "Resetuj",
   "settings.tab.keyboard.title": "Klawiatura",
   "settings.tab.keyboard.description": "Zmień skróty klawiszowe na tym urządzeniu.",
   "settings.shortcuts.section": "Skróty",
@@ -1061,6 +1123,8 @@ export const messages = {
   "settings.transfer.copy.new": "Nowy",
   "settings.transfer.copy.notCopied":
     "Ich kanały, przepływy rutyn, przepływy pracy i folder współdzielony też są kopiowane. Klucze API, logowania, konektory i historia czatów nie są kopiowane. Skonfiguruj je ponownie na drugim serwerze.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "Ich kanały, przepływy rutyn i przepływy pracy też są kopiowane. Klucze API, logowania, konektory i historia czatów nie są kopiowane. Skonfiguruj je ponownie na drugim serwerze.",
   "settings.transfer.copy.submit": {
     one: "Kopiuj {count} agenta",
     few: "Kopiuj {count} agentów",
@@ -1086,4 +1150,56 @@ export const messages = {
   "settings.profile.extensionSignIn.snoozedOff": "Ukryte, dopóki nie włączysz ich ponownie.",
   "settings.profile.extensionSignIn.turnOn": "Włącz ponownie",
   "settings.profile.extensionSignIn.failed": "Nie udało się ponownie włączyć próśb o logowanie.",
+  "settings.googleApps.title": "Aplikacje Google",
+  "settings.googleApps.description": "Wywołania, które agenci wysyłają do Gmaila, Kalendarza Google i Dysku Google.",
+  "settings.googleApps.loadFailed": "Nie udało się wczytać użycia aplikacji Google.",
+  "settings.googleApps.month.title": "Ten miesiąc",
+  "settings.googleApps.month.description":
+    "Wszystkie aplikacje Google na tym serwerze dzielą {free} bezpłatnych wywołań miesięcznie. Potem 1 kredyt = {perCredit} wywołań. Wyszukiwanie liczy się jako {search} wywołań.",
+  "settings.googleApps.month.calls": "Wywołania: {month}",
+  "settings.googleApps.calls": {
+    one: "{amount} wywołanie",
+    few: "{amount} wywołania",
+    many: "{amount} wywołań",
+    other: "{amount} wywołania",
+  },
+  "settings.googleApps.credits": {
+    one: "{amount} kredyt",
+    few: "{amount} kredyty",
+    many: "{amount} kredytów",
+    other: "{amount} kredytu",
+  },
+  "settings.googleApps.bar.pace": "do tej pory · około {amount} do {date}",
+  "settings.googleApps.bar.summary": "{used} do tej pory, około {paced} do {date}",
+  "settings.googleApps.bar.need": "Około {credits} na miesiąc: {month}",
+  "settings.googleApps.bar.freeEnough": "Bezpłatne wywołania wystarczą na miesiąc: {month}",
+  "settings.googleApps.bar.free": "Bezpłatne",
+  "settings.googleApps.bar.credits": "Kredyty",
+  "settings.googleApps.bar.expected": "Prognoza",
+  "settings.googleApps.bar.overLimit": "Ponad limit",
+  "settings.googleApps.bar.noCredits": "Brak kredytów",
+  "settings.googleApps.bar.limit": "Limit",
+  "settings.googleApps.bar.of": "{used} z {total}",
+  "settings.googleApps.bar.setLimit": "Ustaw limit na {amount}",
+  "settings.googleApps.balance.title": "Kredyty serwera",
+  "settings.googleApps.balance.empty": "Brak kredytów. Wywołania aplikacji Google są zatrzymane.",
+  "settings.googleApps.balance.enough": "Przy tym tempie wystarczy na miesiąc: {month}.",
+  "settings.googleApps.balance.runsOut": "Przy tym tempie skończą się około {date}.",
+  "settings.googleApps.limit.title": "Miesięczny limit kredytów",
+  "settings.googleApps.limit.description":
+    "Gdy serwer osiągnie limit, wywołania aplikacji Google zatrzymają się do {date}.",
+  "settings.googleApps.limit.value": "Limit",
+  "settings.googleApps.limit.valueDescription":
+    "1 kredyt = {perCredit} wywołań, więc {credits} = {calls} po bezpłatnych wywołaniach.",
+  "settings.googleApps.limit.unit": "kredytów miesięcznie",
+  "settings.googleApps.stopped.limitTitle": "Aplikacje Google zatrzymane na ten miesiąc",
+  "settings.googleApps.stopped.limit": "Serwer osiągnął limit: {credits}. Podnieś limit albo poczekaj do {date}.",
+  "settings.googleApps.stopped.creditsTitle": "Aplikacje Google zatrzymane",
+  "settings.googleApps.stopped.credits":
+    "Serwer nie ma już kredytów. Kup kredyty albo poczekaj do {date} na nowe bezpłatne wywołania.",
+  "settings.googleApps.apps.title": "Według aplikacji",
+  "settings.googleApps.apps.description": "Wszystkie konta Google i członkowie na tym serwerze.",
+  "settings.googleApps.apps.bar": "{app}: {calls} ({month})",
+  "settings.googleApps.tierNotice":
+    "Google zmienia zasady dla tych aplikacji {date}. Od tego dnia darmowe wywołania i ceny mogą się zmienić.",
 } as const satisfies PartialTranslation<typeof source>;

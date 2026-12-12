@@ -1,4 +1,5 @@
 import type { AgentProviderId, AgentProviderRef } from "@openbot/contracts/agent-providers";
+import type { GoogleApp, GoogleAppsStop } from "@openbot/contracts/google-apps-usage";
 import type {
   AgentAccess,
   AgentExchangeSummary,
@@ -20,6 +21,7 @@ import type {
   ConversationReaction,
   ConversationSubagent,
   ConversationTurnTrace,
+  DashboardPageEventAction,
   HostedSiteConversationEvent,
   ImageGenerationInfo,
   InstalledSkill,
@@ -146,6 +148,8 @@ export type ChatActionMarkerModel =
     }
   | { kind: "marketplace-suggestion"; appId: string; timestamp: string }
   | { kind: "setting-link"; settingId: SettingLinkId; timestamp: string }
+  | { kind: "google-apps-stop"; stop: GoogleAppsStop; app: GoogleApp; timestamp: string }
+  | { kind: "dashboard-page"; action: DashboardPageEventAction; pageId: string; title: string; timestamp: string }
   | (SkillSuggestionEvent & { kind: "skill-suggestion"; timestamp: string })
   | { kind: "mcp-sign-in"; mcpServerId: string; timestamp: string }
   | { kind: "server-install"; name: string | null; expiresAt: number; timestamp: string }

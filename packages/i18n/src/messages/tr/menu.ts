@@ -2,14 +2,15 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/menu";
 
 export const messages = {
-  "menu.stopAllAgents": "Tüm ajanları durdur",
-  "menu.checkForUpdates": "Güncellemeleri Denetle…",
-  "menu.preferences": "Ayarlar…",
+  "menu.stopAllAgents": "Bütün ajanları durdur",
+  "menu.checkForUpdates": "Güncellemeleri Kontrol Et…",
+  "menu.preferences": "Tercihler…",
   "menu.actualSize": "Gerçek Boyut",
   "menu.zoomIn": "Yakınlaştır",
   "menu.zoomOut": "Uzaklaştır",
   "menu.closeDeveloperTools": "Geliştirici araçlarını kapat",
-  "menu.copyLink": "Bağlantıyı Kopyala",
+  "menu.copyEmailAddress": "E-posta Adresini Kopyala",
+  "menu.copyLink": "Linki Kopyala",
   "menu.copyImage": "Görüntüyü Kopyala",
   "menu.quit": "OpenBot'tan çık",
   "menu.quitConfirmTitle": "OpenBot'tan çıkılsın mı?",

@@ -30,11 +30,13 @@ import { sameAgentsApartFromMessage } from "@/features/workspace/model/directory
 import { showsOnline } from "@/features/workspace/model/server-status";
 import { hostAwaitsQuestion } from "@/features/workspace/model/thread-waits";
 import { currentText, useText } from "@/shared/lib/text";
+import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import {
   chatRowIndex,
   keptIdSet,
   latestReadBoundaryMessage,
   projectChatMessages,
+  withCompactionMarker,
   withFailureReasons,
   withQuestionContext,
 } from "../model/chat-messages";
@@ -49,7 +51,7 @@ import { ChatView } from "./chat-view";
 import { useAgentBackdrops } from "./use-agent-backdrops";
 import { useBranchThread } from "./use-branch-thread";
 import { useChatQueue } from "./use-chat-queue";
-import { useComposerContextMeter } from "./use-context-usage";
+import { useComposerContextMeter, useContextCompaction } from "./use-context-usage";
 import { useCoveredByScreen } from "./use-covered-by-screen";
 import { useMessageDelete } from "./use-message-delete";
 import { useMessagePins } from "./use-message-pins";
@@ -83,6 +85,9 @@ export function MobileChatView({
     return showsOnline(item) && current.canMarkUnreadFrom(agent.serverId);
   });
   const isFocused = useIsFocused();
+  const foreground = useAppForeground();
+  const viewingChat = useRef(false);
+  viewingChat.current = isFocused && foreground;
   const firstUnreadMessageId = useAgentFirstUnreadMessageId(agent.id);
   const respondToPrompt = useCallback(
     (agentId: string, input: RespondToPromptInput) => workspace().respondToPrompt(agentId, input),
@@ -212,9 +217,10 @@ export function MobileChatView({
     return live.length > 0 ? [...projected, ...live] : projected;
   }, [online, threadId, projected, threadWaits, agent.id]);
   const agentError = useAgentError(agent.serverId, agent.id);
+  const compaction = useContextCompaction({ serverId: agent.serverId, agentId: agent.id }, threadId);
   const messages = useMemo(
-    () => withFailureReasons(withLiveQuestions, queue.deliveries, agentError),
-    [withLiveQuestions, queue.deliveries, agentError],
+    () => withCompactionMarker(withFailureReasons(withLiveQuestions, queue.deliveries, agentError), compaction),
+    [withLiveQuestions, queue.deliveries, agentError, compaction],
   );
   const [historyLoadFailed, setHistoryLoadFailed] = useState(false);
   const [catchingUp, setCatchingUp] = useState(false);
@@ -246,7 +252,7 @@ export function MobileChatView({
       const kept = Boolean(conversationStore.get(agent.id));
       if (kept) setCatchingUp(true);
       try {
-        await loadConversation(agent.id, agent.serverId);
+        await loadConversation(agent.id, agent.serverId, viewingChat.current);
       } finally {
         if (kept && request.current === id) setCatchingUp(false);
       }
@@ -399,13 +405,27 @@ export function MobileChatView({
           );
     return lastUnreadLineIds.current;
   }, [unreadLineMessageId, conversation?.messages]);
-  const activePrompt = messages.findLast(
+  const openPrompts = messages.filter(
     (message) =>
       message.kind === "question" &&
       !message.prompt.resolution &&
       ((Boolean(conversation?.activeTurnId) && message.turnId === conversation?.activeTurnId) ||
         hostAwaitsQuestion(threadWaits, agent.id, message.turnId, message.prompt.requestId)),
   );
+  const openPromptKey = JSON.stringify(openPrompts.map((message) => message.id));
+  const openPromptIds = useMemo(() => new Set<string>(JSON.parse(openPromptKey)), [openPromptKey]);
+  const newestPrompt = openPrompts.at(-1);
+  const [promptSelection, setPromptSelection] = useState<{ promptId: string; newestId: string | undefined } | null>(
+    null,
+  );
+  const selectPrompt = useCallback(
+    (promptId: string) => setPromptSelection({ promptId, newestId: newestPrompt?.id }),
+    [newestPrompt?.id],
+  );
+  const activePrompt =
+    openPrompts.find(
+      (message) => message.id === promptSelection?.promptId && promptSelection.newestId === newestPrompt?.id,
+    ) ?? newestPrompt;
   const viewOnly = useAgentViewOnly(agent.serverId, agent.id);
   const messageDelete = useMessageDelete(agent.serverId, { kind: "agent", agentId: agent.id });
   const channelKey = useMemo(
@@ -514,6 +534,8 @@ export function MobileChatView({
       unreadLineMessageIds={unreadLineMessageIds}
       sendToChannel={sendToChannel}
       questionForm={questionForm}
+      onSelectQuestion={selectPrompt}
+      selectableQuestionIds={openPromptIds}
       activityAccessory={activityAccessory}
       threadMenu={threadMenu}
       contextMeter={contextMeter}
@@ -523,6 +545,7 @@ export function MobileChatView({
       markRead={markRead}
       fetchHistory={fetchHistory}
       hasOlder={conversation?.pageInfo.hasOlder ?? false}
+      olderCursor={conversation?.pageInfo.olderCursor ?? null}
       olderLoading={conversation?.olderLoading ?? false}
       olderError={conversation?.olderError ?? false}
       loadOlder={loadOlder}

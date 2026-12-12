@@ -233,16 +233,16 @@ and a `__DEV__` build redeems it without confirmation only when its account serv
 or private-network `http:` origin. Release builds always use the confirmed flow.
 Plugin links open their validated public page in the in-app browser. Unsupported links show a
 safe fallback. On iOS the share extension sends a share by itself, without the app: it shows the
-agents, and a hidden web view runs `share-sender.html`, a build of the Team client
+agents and the channels, and a hidden web view runs `share-sender.html`, a build of the Team client
 (`apps/mobile/src/features/share/extension/share-sender.ts`) that connects, uploads the files and
 sends the message. The extension makes every account service request itself and refuses any other
-origin. It reads the servers in the app's order, the agents with their avatar pictures, the accent
+origin. It reads the servers in the app's order, the agents with their avatar pictures, the channels, the accent
 and the localized text that `ShareExtensionSync` writes to the App Group, and the session from a
 keychain group that only the app and the extension share. The app donates `INSendMessageIntent`
 for each agent it sends to, with its avatar, so the share sheet offers those agents first. With no data, the app lock on, a share that one message cannot hold, or a failed send that the
 user gives to the app, the extension opens `openbot://expo-sharing` as before. Android always uses that
 path. The share waits in native storage through sign-in. The share
-sheet moves its files into the app cache, the user chooses an agent, and that chat's composer gets the
+sheet moves its files into the app cache, the user chooses an agent or a channel, and that chat's composer gets the
 text and files, which follow the attachment rules above. The phone reads the response headers of a
 shared link; a link to an image of at most 10 MB is downloaded and comes as a file instead of the link. Permanent invitation metadata comes from the shared Team client; revocation stops
 new joins without removing existing members.
@@ -372,8 +372,13 @@ Worker runs it once more on a `first-primary` session and sends that answer, so 
 does not have yet does not cause a refusal. A refusal from an upstream service, after replica reads that
 found their rows, is sent at once and does not call that service again. Other methods use a `first-primary` session. In them, the bearer check of the session and the
 checks above read the replica first, and read the primary when the replica has no row. The own account
-(`/v1/me` and the browser session) without a bookmark, the bearer check of billing, license, credits
-and checkout writes, sign-in codes, host tickets, credit holds and charges, invitation and owner transfer accept, and Stripe webhook dedupe still read the primary.
+(`/v1/me` and the browser session) without a bookmark, and the other session checks that ask for the
+primary, also read the replica first while the session change list of the isolate is loaded (its last
+primary read is less than 60 s old). They read the primary when the replica has no row, when the list
+or this isolate shows a recent change of the session or its user, or when the list is not loaded. So
+a session revoked in another isolate can pass for the replica lag, but not after the list shows the
+revocation (at most about 60 s). The bearer check of billing, license, credits
+and checkout writes, the team and mobile sign-in tickets and the mobile connect link (they make a new session), sign-in codes, host tickets, credit holds and charges, invitation and owner transfer accept, and Stripe webhook dedupe still read the primary.
 `apps/auth-api/scripts/d1-replica-reads-all-e2e.ts` counts primary and replica statements for each
 request type.
 Session endings and access changes use a durable D1 outbox. Cloudflare sends each revocation to Signal
@@ -398,6 +403,11 @@ Protocol v1 remains frozen for compatibility fixtures, but its public HTTP, WebS
 Tunnel transport is retired. The old public endpoints return `host_update_required`.
 
 The desktop client starts each remote connection with `GET /v1/compatibility`. The response contains the host application version, the minimum and maximum Team API protocol versions, and host capabilities. The client selects the highest protocol in the shared range. Application SemVer does not select or reject a protocol.
+
+On a WebRTC connection, the client can put this read into the `auth-complete` sign-in frame
+(`compatibilityRequest`). The host answers it in `auth-confirmed` (`compatibility`) only after the
+client proof and the nonces are correct. A host that does not know the field drops it, and the client
+then makes the read as before. See [Sync in the sign-in step](sync.md#sync-in-the-sign-in-step).
 
 The first released Team API protocol is `1`. All later HTTP requests include `OpenBot-Protocol-Version` and `OpenBot-App-Version`. The event socket uses the `openbot-team-v1` WebSocket subprotocol. A host without the compatibility endpoint is treated as an old host and is blocked. A request without the required protocol headers is treated as an old client and is blocked.
 
@@ -439,6 +449,29 @@ GET, a DELETE, the routine test POST and the remote viewer routes) is in
 WebRTC, the host reads the protocol of an `http.request` from the capability markers. A request
 with no marker comes from a release before v0.7.0, and the host refuses it with status 426 and
 `client_update_required`, as the HTTP gate refuses a request with no protocol header.
+
+Two optional capabilities make the WebRTC traffic smaller. The client sends each of them only when
+the host declares it, and mobile sends neither.
+
+- `capability-session-v1` (`capability-session-v1.ts`): the client sends its full `capabilities`
+  and `absent` lists in one request, then omits them on the next requests of the same connection.
+  The host keeps the last full list of the peer and applies it to a request with no list. A list in
+  a request always wins. A request with `absent` and no `capabilities` gets `protocol_error`. When
+  the host has no list for a peer that declared `capability-session-v1`, it answers 428 with
+  `capabilities_required`. When it has no list at all, it keeps the released 426
+  `client_update_required` answer. The client sends the request again with the full list after
+  either answer. A request that has a body transfer, and a compatibility read, always carry the
+  list. The client forgets that the host has its list when it connects and when it disconnects.
+- `frame-deflate-v1` (`frame-deflate-v1.ts`): frame type 3 is raw deflate of the JSON text, with
+  the same 17-byte header. A peer compresses a frame on the `rpc` and `events` channels only when
+  the other peer declared the capability, the JSON is 1024 bytes or more, and the result is smaller.
+  The receiver inflates it with a bound of 2 MiB. A malformed or larger frame is a protocol error.
+
+The host sends no file bytes inline in binary frames (`inline-file-binary-v1` is not used): deflate
+removes most of the base64 overhead of an inline file. The direct WebSocket of `/v1/events`
+negotiates permessage-deflate (`src/main/team-api/websocket-compression.ts`: messages of 1024 bytes
+or more, level 3, 10 parallel jobs). `scripts/wire-bwr-bench.ts` measures the saved bytes and writes
+`.openbot-build/wire-bwr-bench/report.json`.
 
 ### Server safe mode
 
@@ -752,6 +785,15 @@ same mute (the client's Undo and the switch in the Credits rail hover card).
 `openbot-credit-asks-muted-v1.json`. An older client shows the hold as a plain approval card: Allow
 continues and Decline skips.
 
+The optional `credits-hold-own-v1` capability (protocol 10 only) lets the server owner pay a held call
+with the owner's own credits. Only a desktop host can do this: it is signed in with the owner's account,
+and a dedicated server is not. For an owner whose client has the capability, the read and the hold
+answer give `own`: the owner's own credits that the held models can use, only when they cover `cost`.
+`POST /v1/agent-approvals/media/hold/own` (`agentId`, `requestId`) checks the own credits again and
+gives `{ hold }`: `null` when the calls continue and the account service charges the owner's personal
+wallet, else the hold. A member gets 403. The `own` action is not accepted on
+`POST /v1/agent-approvals/media/hold`.
+
 The optional `provider-environment-v1` capability (protocol 9 only) adds
 `POST /v1/admin/host/provider-environment` (`provider`: `claude`, `codex` or `antigravity`) and
 `POST /v1/admin/host/provider-environment/update` (`provider`, `variables`: at most 32 of `name`,
@@ -782,10 +824,20 @@ back yet: the message id, the agent it went to, and its state (`queued`, `starti
 thread shows them as "Waiting for replies", as the agent's own chat does. A member who can send the
 agent a message can use it: a visible agent (else 404) and `chat` on it (else 403). The released
 `agent-tasks-changed` event has no requests, so a client reads the list again when a thread becomes
-idle (a turn can have sent a request), when a thread with requests changes its state (an answer or a
-note for a failed request starts the thread), and on each event while a request is `queued` (it can
-start or be cancelled with no change of the thread's state). `src/main/team-api/route-agent-thread-requests.ts` owns it. Without the
+idle (a turn can have sent a request), and on each event while a thread has requests (an answer can
+come while the thread runs, with no change of its state). The client keeps at most one read of the
+list in flight for each agent and one read after it. When an event comes during a read, the client
+still keeps the requests from the newest read. `src/main/team-api/route-agent-thread-requests.ts` owns it. Without the
 capability a thread shows no requests.
+
+The optional `agent-thread-requests-events-v1` capability (protocol 10 only) adds the
+`agent-thread-requests-changed` event (`requests`: the same `agentId` and `threads` as the list above). The
+host sends it each time the open requests of an agent change, also when a request starts in a running turn
+and when the last one is answered (then `threads` is empty). A client that gets it shows the requests at
+once and stops the reads of the list on each event. When a read of the list started before the newest
+event, the client keeps the requests of the event. The event goes only to a socket that declares the
+capability, and only for an agent on which the member has `chat` (as the list route). `AgentTasks.requestsChanged` sends it. A host
+without the capability does not send it, and the client uses the reads above.
 
 The optional `agent-usage-limit-v1` capability (protocol 9 only) adds `POST /v1/agent-usage-limit/list`
 (empty body) and `POST /v1/agent-usage-limit/switch` (`agentId`, `provider`, `model`,

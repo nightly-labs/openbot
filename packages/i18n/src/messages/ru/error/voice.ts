@@ -2,16 +2,23 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/voice";
 
 export const messages = {
-  "error.voice.downloadFailed": "Не удалось загрузить голосовую модель. Повторите попытку.",
-  "error.voice.downloadStopped": "Загрузка голосовой модели остановлена.",
+  "error.voice.downloadFailed": "Не удалось скачать голосовую модель. Повторите попытку.",
+  "error.voice.downloadUnreachable":
+    "OpenBot не удалось подключиться к huggingface.co, чтобы загрузить голосовую модель. Проверьте подключение к интернету и настройки прокси, затем повторите попытку.",
+  "error.voice.downloadDiskSpace":
+    "Недостаточно свободного места на диске для голосовой модели. Освободите место, затем повторите попытку.",
+  "error.voice.downloadDamaged": "Загруженная голосовая модель повреждена. Повторите попытку.",
+  "error.voice.downloadUnavailable":
+    "huggingface.co сейчас не может отправить голосовую модель. Повторите попытку позже.",
+  "error.voice.downloadStopped": "Скачивание голосовой модели остановлено.",
   "error.voice.removeBusy": "Дождитесь окончания расшифровки голоса, затем удалите модель.",
   "error.voice.removeFailed": "Не удалось удалить голосовую модель. Повторите попытку.",
-  "error.voice.runtimeUnavailable": "Локальная расшифровка голоса недоступна на этой платформе.",
-  "error.voice.modelUnavailable": "Голосовая модель недоступна.",
-  "error.voice.transcriptionTimedOut": "Время расшифровки голоса истекло.",
+  "error.voice.runtimeUnavailable": "На этой платформе локальное распознавание голоса недоступно.",
+  "error.voice.modelUnavailable": "Модель для голоса недоступна.",
+  "error.voice.transcriptionTimedOut": "Время ожидания расшифровки голоса истекло.",
   "error.voice.prepareRequired":
-    "Локальная расшифровка голоса недоступна. Выполните `bun run voice:prepare` и перезапустите OpenBot.",
-  "error.voice.transcriptionFailed": "OpenBot не смог расшифровать эту запись.",
+    "Локальное распознавание голоса недоступно. Запустите `bun run voice:prepare` и перезапустите OpenBot.",
+  "error.voice.transcriptionFailed": "OpenBot не удалось расшифровать эту запись.",
   "error.voice.videoModelMissing":
     "В разделе «Настройки» → «Голос» не настроена модель распознавания речи для записей.",
   "error.voice.videoModelMissingServer":
@@ -46,6 +53,16 @@ export const messages = {
   "error.voice.live.refused":
     "Запуск живого голоса отклонён на стороне OpenAI. Повторите попытку позже или выключите живой голос в Настройках, чтобы говорить голосом.",
   "error.voice.live.off": "Живой голос Codex выключен. Включите его в Настройки → Голос.",
+  "error.voice.geminiLive.off": "Живой голос Gemini выключен. Включите его в Настройки → Голос.",
+  "error.voice.geminiLive.serverKeyRequired":
+    "На этом сервере нет ключа Gemini API. Владелец или администратор добавляет его в разделе Настройки сервера → Настройки агентов по умолчанию.",
+  "error.voice.geminiLive.serverKeyRejected":
+    "Google не принял ключ Gemini API этого сервера. Владелец или администратор меняет его в разделе Настройки сервера → Настройки агентов по умолчанию.",
+  "error.voice.geminiLive.unavailable": "Этот ключ Gemini API не может использовать Gemini 4 Live.",
+  "error.voice.geminiLive.failed": "Не удалось запустить живой голос Gemini: {reason}",
+  "error.voice.geminiLive.badAnswer": "Google прислал ответ, который OpenBot не может прочитать. Попробуйте ещё раз.",
+  "error.voice.geminiLive.connectionLost":
+    "Живой голос Gemini потерял соединение. Включите микрофон, чтобы запустить его снова.",
   "error.voice.server.modelUnsupported":
     "{host} не может распознавать речь с моделью {model}. В Настройки → Голос выберите другую модель диктовки для голосового сервера.",
 } as const satisfies PartialTranslation<typeof source>;

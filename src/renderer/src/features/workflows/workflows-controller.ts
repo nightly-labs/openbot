@@ -2,6 +2,7 @@ import {
   type AgentAccessLevels,
   applyWorkflowFolderAction,
   graphAgentIds,
+  isWorkflowBuilderAgentId,
   type StoredFileRow,
   WORKFLOW_AUTO_VERSION_INTERVAL_MS,
   type WorkflowDetail,
@@ -43,7 +44,11 @@ import type {
   WorkflowTelegramChat,
 } from "@openbot/ui/features/workflows/workflow-model";
 import type { WorkflowOwnSpot } from "@openbot/ui/features/workflows/workflow-presence";
-import { EMPTY_WORKFLOW_RUN_VIEW, sameWorkflowStep } from "@openbot/ui/features/workflows/workflow-run-view";
+import {
+  EMPTY_WORKFLOW_RUN_VIEW,
+  WORKFLOW_RUN_PAGE as RUN_PAGE,
+  sameWorkflowStep,
+} from "@openbot/ui/features/workflows/workflow-run-view";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, onSettled, untrack } from "solid-js";
 import { agentAskedHere } from "../../agent-requests";
@@ -53,7 +58,6 @@ import { createGitHubConnector } from "../connectors/github-connector";
 import { workflowCache as cache, type StoredWorkflow } from "./workflow-cache";
 import type { WorkflowHost } from "./workflows-port";
 
-const RUN_PAGE = 20;
 const CACHED_WORKFLOWS = 20;
 const SAVE_DELAY_MS = 400;
 const REFRESH_DELAY_MS = 50;
@@ -99,6 +103,8 @@ export interface WorkflowRequest {
 }
 
 type WorkflowBase = { revision: number; graph: WorkflowGraph; readOnly?: true };
+
+export type OwnSaveListener = (workflowId: string, from: WorkflowGraph, to: WorkflowGraph) => void;
 
 type WorkflowsControllerProps = Omit<WorkflowCanvasProps, "workflow" | "features" | "frame" | "readOnly" | "catalogs">;
 
@@ -327,6 +333,11 @@ export function createWorkflowsController(
   let saving: { workflowId: string; json: string } | undefined;
   let failedSaves = 0;
   const ownEvents = new Map<string, number>();
+  const ownSaveListeners = new Set<OwnSaveListener>();
+  const onOwnSave = (listener: OwnSaveListener) => {
+    ownSaveListeners.add(listener);
+    return () => ownSaveListeners.delete(listener);
+  };
   const heldEvents = new Map<string, number>();
   const countOf = (counts: Map<string, number>, workflowId: string) => counts.get(workflowId) ?? 0;
   const addCount = (counts: Map<string, number>, workflowId: string, by: number) => {
@@ -427,7 +438,7 @@ export function createWorkflowsController(
       github,
     };
     if (newer && idle && agentId !== undefined && shown) {
-      playBuild(workflowId, agentId, shown.graph);
+      if (!isWorkflowBuilderAgentId(agentId)) playBuild(workflowId, agentId, shown.graph);
       show(value);
       reset(next);
       return next;
@@ -523,6 +534,7 @@ export function createWorkflowsController(
       return;
     }
     bases.set(workflowId, { revision, graph: edit.graph });
+    for (const listener of ownSaveListeners) listener(workflowId, from.graph, edit.graph);
     const sameTriggers = triggerJson(from.graph) === triggerJson(edit.graph);
     const touch = sameTriggers ? touchLibrary(workflowId, stepCount(edit.graph) - stepCount(from.graph)) : undefined;
     putDetail(workflowId, (detail) => ({
@@ -1197,6 +1209,7 @@ export function createWorkflowsController(
     uploadPicture,
     downloadMedia,
     readOnly: () => lock() !== undefined,
+    onOwnSave,
     spots,
     github,
     props,

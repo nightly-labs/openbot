@@ -13,6 +13,7 @@ import type { ClaudeCliInfo } from "../src/backend/cli";
 import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-usage-resume-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-claude-usage-resume-"));
@@ -71,9 +72,14 @@ const turn = (message) => {
     if (requests % 2 === 0) usage.cache_creation_input_tokens = ${CACHE_WRITE};
     const last = index === prompts.length - 1;
     const content = last ? [{ type: "text", text: "Done." }] : [{ type: "tool_use", id: "tool_" + id, name: "Read", input: {} }];
-    for (const copy of [{ ...usage, output_tokens: 1 }, usage])
+    const shown = requests % 2 === 1 ? { input_tokens: usage.input_tokens, output_tokens: 1 } : usage;
+    const frame = (event) => write({ type: "stream_event", event, parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() });
+    frame({ type: "message_start", message: { id, usage: { ...shown, output_tokens: 1 } } });
+    for (const copy of [{ ...shown, output_tokens: 1 }, shown])
       write({ type: "assistant", message: { id, type: "message", role: "assistant", model: ${JSON.stringify(CLAUDE_MODEL)},
         content, stop_reason: null, usage: copy }, parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() });
+    const final = requests % 2 === 1 ? usage : { input_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, output_tokens: usage.output_tokens };
+    frame({ type: "message_delta", delta: { stop_reason: last ? "end_turn" : "tool_use" }, usage: final });
     total.inputTokens += usage.input_tokens;
     total.cacheReadInputTokens += usage.cache_read_input_tokens;
     total.cacheCreationInputTokens += usage.cache_creation_input_tokens ?? 0;
@@ -231,8 +237,7 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 
 function spawns(): { pid: number; resume: string | null; sessionId: string }[] {
   try {
-    return readFileSync(spawnLog, "utf8")
-      .split("\n")
+    return completeLines(readFileSync(spawnLog, "utf8"))
       .filter(Boolean)
       .map((line) => JSON.parse(line));
   } catch {

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { CreditMediaGenerationKind } from "@openbot/contracts/credit-media";
 import type { FeedbackPhone } from "@openbot/contracts/feedback";
+import type { UiBlockHealthRequest } from "@openbot/contracts/health";
 import type {
   AgentApproval,
   AgentApprovalKind,
@@ -110,7 +111,9 @@ import {
   API_KEY_FIELD_ID,
   API_KEY_SCOPE_AGENT,
   API_KEY_SCOPE_FIELD_ID,
+  apiKeyLateAnswerText,
   apiKeyPromptResult,
+  apiKeyWaitingResult,
   approvalPermissions,
   browserTakeoverError,
   browserTakeoverExpiredResult,
@@ -118,12 +121,17 @@ import {
   browserTakeoverReleasedResult,
   browserTakeoverResult,
   browserTakeoverWaitingResult,
+  type ConfirmedActionOutput,
+  closedQuestionTitle,
   commandText,
+  confirmedActionPromptResult,
   declinedMcpElicitationText,
   detachedPromptResult,
   dynamicPromptResult,
   editedPreviewQuestions,
   expiredPromptResult,
+  healthAnswered,
+  healthPromptResult,
   lateAnswerText,
   locationPromptResult,
   MCP_TOOL_CONSENT_ALLOW_ONCE,
@@ -162,7 +170,6 @@ interface PendingPrompt {
   detach?: { target: LateAnswerTarget; timer?: ReturnType<typeof setTimeout> };
   detached?: LateAnswerTarget;
   detachedAt?: number;
-  expireTimer?: ReturnType<typeof setTimeout>;
   subagent?: true;
 }
 
@@ -195,6 +202,7 @@ function plainBlock(
     !block.vault &&
     !block.apiKey &&
     !block.location &&
+    !block.health &&
     auto === undefined &&
     !questions.some((question) => question.isSecret)
   );
@@ -215,7 +223,9 @@ export interface SurfacedUiBlock {
   spec: UiBlockSpec;
   apiKey?: { name: string; vault?: boolean };
   vault?: { kind: UiVaultRequestKind };
+  confirmed?: { actionId: string; run: () => Effect.Effect<ConfirmedActionOutput, { readonly cause: unknown }> };
   location?: true;
+  health?: UiBlockHealthRequest;
 }
 
 export interface PromptResponder {
@@ -241,6 +251,7 @@ export interface CreditsHoldWallet {
   agentsAllowed: () => boolean;
   enableAgents: () => Effect.Effect<void, unknown>;
   balance: () => Effect.Effect<number | null>;
+  own: () => Effect.Effect<number | null>;
 }
 
 export type CreditAnswerVia = "local" | "remote" | "automatic";
@@ -249,17 +260,48 @@ function answerVia(responder: ApprovalResponder | undefined): CreditAnswerVia {
   return responder ? "remote" : "local";
 }
 
+function toolAnswer(
+  decision: ToolApprovalDecision,
+  responder?: ApprovalResponder,
+  choice?: MediaApprovalChoice,
+): ToolAnswer {
+  return {
+    decision,
+    via: answerVia(responder),
+    ...(responder?.phone ? { phone: responder.phone } : {}),
+    ...(choice && decision === "accept" ? { choice } : {}),
+  };
+}
+
+function ownerCardCall(
+  approval: AgentApproval,
+  request: AppServerRequest,
+): Omit<OwnerCardCall, "providerRequestId"> | null {
+  if (request.answerBeforeMs === undefined || !isDynamicToolCall(request.params)) return null;
+  const { threadId, turnId, tool } = request.params;
+  const card = [approval.command, approval.reason];
+  const scope = [approval.agentId, threadId, turnId, tool];
+  return {
+    key: JSON.stringify([...scope, request.params.arguments ?? null, card]),
+    scope: JSON.stringify(scope),
+    threadId,
+    turnId,
+  };
+}
+
 export interface CreditsHoldAnswer {
   action: "continue" | "skip" | "mute";
   responder?: ApprovalResponder;
   via?: CreditAnswerVia;
   enabled?: boolean;
+  own?: boolean;
   stopped?: boolean;
 }
 
 interface PendingCreditsHold {
   call: CreditsHoldCall;
   balance: number | null;
+  own: number | null;
   wallet: CreditsHoldWallet;
   answer: (answer: CreditsHoldAnswer) => void;
 }
@@ -267,6 +309,10 @@ interface PendingCreditsHold {
 function respondsAsAdmin(responder: ApprovalResponder | undefined): boolean {
   if (!responder) return true;
   return responder.person?.canAdminister ?? responder.owner;
+}
+
+function respondsAsOwner(responder: ApprovalResponder | undefined): boolean {
+  return responder?.owner ?? true;
 }
 
 function creditsSum(values: readonly number[]): number {
@@ -287,9 +333,32 @@ interface PendingApproval {
   alwaysAsk?: boolean;
   ownerOnly?: boolean;
   needsPhone?: boolean;
+  ownerCall?: OwnerCardCall;
+}
+
+interface OwnerCardCall {
+  key: string;
+  scope: string;
+  threadId: string;
+  turnId: string;
+  providerRequestId: RequestId;
+  waiting?: true;
 }
 
 export type ToolApprovalDecision = "accept" | "decline" | "cancel";
+
+interface ToolAnswer {
+  decision: ToolApprovalDecision;
+  phone?: FeedbackPhone;
+  choice?: MediaApprovalChoice;
+  via?: CreditAnswerVia;
+}
+
+interface HeldOwnerAnswer {
+  threadId: string;
+  turnId: string;
+  answer: ToolAnswer;
+}
 
 interface MediaApprovalAnswer {
   readonly decision: ToolApprovalDecision;
@@ -351,8 +420,15 @@ const MCP_TOOL_CONSENT_UNANSWERABLE = {
 const TAKEOVER_TAB_ID_MISSING = "Give tabId: the id of the tab, from open or list_tabs.";
 const TAKEOVER_TAB_OF_OTHER_CHAT =
   "This chat cannot use this tab. Open the page in this chat with open, then call this tool with the new tabId.";
+const TAKEOVER_LOGIN_CHECK_LIMIT_MS = 15_000;
 const USER_ANSWER_LIMIT_MS = 10 * 60_000;
 const DETACHED_QUESTION_RESTART_HOLD_MS = 24 * 60 * 60_000;
+const CLOSED_QUESTION_CHAT_LIMIT = 200;
+const CLOSED_QUESTIONS_PER_CHAT = 5;
+
+function closedQuestionKey(agentId: string, publicThreadId: string): string {
+  return `${agentId}\u0000${publicThreadId}`;
+}
 const TAKEOVER_ALREADY_WAITING = "A takeover of this tab already waits for the user. Wait for it to return.";
 const VAULT_UNAVAILABLE = "No Vault is available on this computer. Ask the user.";
 const ROUTINE_SAVED_LOGIN_NOT_FILLED =
@@ -686,9 +762,13 @@ export class AttentionRegistry {
   readonly #sendLateAnswer: NonNullable<AttentionRegistryOptions["sendLateAnswer"]>;
   readonly #userAnswerLimitMs: number;
   readonly #prompts = new Map<RequestId, PendingPrompt>();
+  readonly #closedQuestions = new Map<string, string[]>();
   readonly #approvals = new Map<RequestId, PendingApproval>();
   readonly #takeovers = new Map<RequestId, PendingBrowserTakeover>();
   readonly #heldTakeoverResults = new Map<string, HeldTakeoverResult>();
+  readonly #heldOwnerAnswers = new Map<string, HeldOwnerAnswer>();
+  readonly #handedOverCalls = new Set<RequestId>();
+  readonly #loginChecks = new Map<string, { threadId: string; turnId: string; origin: string; pending?: boolean }>();
   readonly #scriptSkippedLogins = new Map<string, string>();
 
   constructor(options: AttentionRegistryOptions) {
@@ -742,10 +822,15 @@ export class AttentionRegistry {
     return structuredClone(pending.media);
   }
 
-  pendingCreditsHold(agentId: string, requestId: RequestId, canEnable: boolean): CreditsHold | undefined {
+  pendingCreditsHold(
+    agentId: string,
+    requestId: RequestId,
+    canEnable: boolean,
+    owner: boolean,
+  ): CreditsHold | undefined {
     const pending = this.#approvals.get(requestId);
     if (!pending?.creditsHold || pending.approval.agentId !== agentId) return undefined;
-    return this.#creditsHoldSummary(pending, pending.creditsHold, canEnable);
+    return this.#creditsHoldSummary(pending, pending.creditsHold, canEnable, owner);
   }
 
   #creditsHoldGroup(pending: PendingApproval): PendingApproval[] {
@@ -759,17 +844,26 @@ export class AttentionRegistry {
     );
   }
 
-  #creditsHoldSummary(pending: PendingApproval, hold: PendingCreditsHold, canEnable: boolean): CreditsHold {
+  #creditsHoldSummary(
+    pending: PendingApproval,
+    hold: PendingCreditsHold,
+    canEnable: boolean,
+    owner: boolean,
+  ): CreditsHold {
     const calls = this.#creditsHoldGroup(pending).flatMap((other) =>
       other.creditsHold ? [other.creditsHold.call] : [],
     );
+    const reason = hold.wallet.agentsAllowed() ? "balance" : "agentsOff";
+    const cost = creditsSum(calls.map((call) => call.cost));
+    const own = owner && reason === "balance" && hold.own !== null && hold.own >= cost ? hold.own : null;
     return {
-      reason: hold.wallet.agentsAllowed() ? "balance" : "agentsOff",
+      reason,
       images: calls.filter((call) => call.kind === "image").length,
       videos: calls.filter((call) => call.kind === "video").length,
-      cost: creditsSum(calls.map((call) => call.cost)),
+      cost,
       balance: hold.balance,
       canEnable,
+      ...(own === null ? {} : { own }),
     };
   }
 
@@ -796,9 +890,12 @@ export class AttentionRegistry {
         throw new InactiveAttentionRequest(sourceText("error.backend.approvalInactive"));
       if (input.action === "enable" && !respondsAsAdmin(responder))
         throw new ForbiddenAttentionAnswer(sourceText("error.backend.creditsHoldAdminOnly"));
+      if (input.action === "own" && !respondsAsOwner(responder))
+        throw new ForbiddenAttentionAnswer(sourceText("error.backend.approvalOwnerOnly"));
       return { pending: value, hold: value.creditsHold };
     });
     const canEnable = respondsAsAdmin(responder);
+    const owner = respondsAsOwner(responder);
     const via = automatic ? "automatic" : answerVia(responder);
     if (input.action === "skip" || input.action === "mute") {
       this.#resolveCreditsHolds(this.#creditsHoldGroup(pending), {
@@ -810,18 +907,20 @@ export class AttentionRegistry {
     }
     if (input.action === "enable" && !hold.wallet.agentsAllowed())
       yield* hold.wallet.enableAgents().pipe(Effect.mapError((cause) => new AttentionOperationFailed({ cause })));
-    if (!hold.wallet.agentsAllowed()) return this.#creditsHoldSummary(pending, hold, canEnable);
-    const balance = yield* hold.wallet.balance();
+    if (!hold.wallet.agentsAllowed()) return this.#creditsHoldSummary(pending, hold, canEnable, owner);
     const group = this.#creditsHoldGroup(pending);
     const cost = creditsSum(group.flatMap((other) => (other.creditsHold ? [other.creditsHold.call.cost] : [])));
-    if (balance !== null && balance < cost) {
-      for (const other of group) if (other.creditsHold) other.creditsHold.balance = balance;
-      return this.#creditsHoldSummary(pending, hold, canEnable);
+    const paying = input.action === "own" ? "own" : "balance";
+    const balance = yield* hold.wallet[paying]();
+    if ((paying === "own" && balance === null) || (balance !== null && balance < cost)) {
+      for (const other of group) if (other.creditsHold) other.creditsHold[paying] = balance;
+      return this.#creditsHoldSummary(pending, hold, canEnable, owner);
     }
     this.#resolveCreditsHolds(group, {
       action: "continue",
       via,
       ...(input.action === "enable" ? { enabled: true } : {}),
+      ...(paying === "own" ? { own: true } : {}),
       ...(responder ? { responder } : {}),
     });
     return null;
@@ -868,6 +967,30 @@ export class AttentionRegistry {
       kinds.push("answer");
     if ([...this.#takeovers.values()].some((pending) => pending.request.agentId === agentId)) kinds.push("browser");
     return kinds;
+  }
+
+  waitsForPersonInTurn(agentId: string, turnId: string): boolean {
+    return (
+      [...this.#prompts.values()].some(
+        (pending) =>
+          pending.agentId === agentId &&
+          pending.turnId === turnId &&
+          pending.detached === undefined &&
+          pending.autoAnswer === undefined &&
+          pending.subagent !== true,
+      ) ||
+      [...this.#approvals.values()].some(
+        (pending) => pending.approval.agentId === agentId && pending.approval.turnId === turnId,
+      ) ||
+      [...this.#takeovers.values()].some(
+        (pending) =>
+          pending.request.agentId === agentId &&
+          pending.request.turnId === turnId &&
+          !pending.detached &&
+          !pending.released &&
+          pending.subagent !== true,
+      )
+    );
   }
 
   hasAttentionForTurn(threadId: string, turnId: string): boolean {
@@ -996,10 +1119,12 @@ export class AttentionRegistry {
   ) {
     const saved = yield* this.#saveApiKeyAnswer(input, responder);
     const savedItem = yield* this.#saveVaultAnswer(input, responder);
+    const done = yield* this.#runConfirmedAction(input, responder);
     yield* attentionStep(() => {
       const pending = this.#prompts.get(input.requestId);
       if (saved && pending !== saved.pending) return;
       if (savedItem && pending !== savedItem.pending) return;
+      if (done && pending !== done.pending) return;
       if (!pending) throw new InactiveAttentionRequest(sourceText("error.backend.promptInactive"));
       const edit = pending.uiBlock
         ? uiConfirmPreviewEdit(pending.uiBlock.spec, input.answers)
@@ -1014,32 +1139,35 @@ export class AttentionRegistry {
       const preview = uiBlockResponse ? edit.preview : undefined;
       this.#routines.markRunningForTurn(getString(pending.params, "turnId"));
 
-      const result = pending.uiBlock?.apiKey
-        ? apiKeyPromptResult(pending.uiBlock.blockId, saved?.key ?? null)
-        : pending.uiBlock?.vault
-          ? vaultPromptResult(pending.uiBlock.blockId, savedItem?.item ?? null)
-          : pending.uiBlock?.location
-            ? locationPromptResult(pending.uiBlock.blockId, uiBlockResponse)
-            : pending.uiBlock
-              ? uiBlockPromptResult(
-                  uiBlockResponse
-                    ? { status: "answered", blockId: pending.uiBlock.blockId, response: uiBlockResponse, preview }
-                    : { status: "skipped", blockId: pending.uiBlock.blockId },
-                )
-              : pending.responseKind === "dynamic-tool"
-                ? dynamicPromptResult(pending.questions, answers)
-                : pending.responseKind === "mcp-elicitation"
-                  ? mcpElicitationResult(pending.params, answers)
-                  : {
-                      answers: Object.fromEntries(
-                        Object.entries(answers).map(([id, values]) => [id, { answers: values }]),
-                      ),
-                    };
+      const result = done
+        ? confirmedActionPromptResult(done.pending.uiBlock?.blockId ?? "", done.output)
+        : pending.uiBlock?.apiKey
+          ? apiKeyPromptResult(pending.uiBlock.blockId, saved?.key ?? null)
+          : pending.uiBlock?.vault
+            ? vaultPromptResult(pending.uiBlock.blockId, savedItem?.item ?? null)
+            : pending.uiBlock?.location
+              ? locationPromptResult(pending.uiBlock.blockId, uiBlockResponse)
+              : pending.uiBlock?.health
+                ? healthPromptResult(pending.uiBlock.blockId, pending.uiBlock.health, uiBlockResponse)
+                : pending.uiBlock
+                  ? uiBlockPromptResult(
+                      uiBlockResponse
+                        ? { status: "answered", blockId: pending.uiBlock.blockId, response: uiBlockResponse, preview }
+                        : { status: "skipped", blockId: pending.uiBlock.blockId },
+                    )
+                  : pending.responseKind === "dynamic-tool"
+                    ? dynamicPromptResult(pending.questions, answers)
+                    : pending.responseKind === "mcp-elicitation"
+                      ? mcpElicitationResult(pending.params, answers)
+                      : {
+                          answers: Object.fromEntries(
+                            Object.entries(answers).map(([id, values]) => [id, { answers: values }]),
+                          ),
+                        };
       if (!pending.detached) pending.client.respond(pending.id, result);
       this.#prompts.delete(input.requestId);
       clearTimeout(pending.autoAnswer?.timer);
       clearTimeout(pending.detach?.timer);
-      clearTimeout(pending.expireTimer);
       this.#emitInputResolved("prompt", input.requestId, pending.agentId);
       try {
         if (pending.uiBlock) {
@@ -1056,6 +1184,10 @@ export class AttentionRegistry {
             }).slice(0, UI_BLOCK_LIMITS.outcome);
           else if (pending.uiBlock.location && uiBlockResponse)
             state.outcome = sourceText("status.agent.location.shared").slice(0, UI_BLOCK_LIMITS.outcome);
+          else if (pending.uiBlock.health && healthAnswered(pending.uiBlock.health, uiBlockResponse))
+            state.outcome = sourceText(
+              pending.uiBlock.health.action === "read" ? "status.agent.health.shared" : "status.agent.health.saved",
+            ).slice(0, UI_BLOCK_LIMITS.outcome);
           else if (saved && saved.created !== null)
             state.outcome = sourceText(saved.created ? "status.agent.vaultAdded" : "status.agent.vaultUpdated", {
               name: saved.key.name,
@@ -1077,9 +1209,11 @@ export class AttentionRegistry {
       }
       const lateAnswer = !pending.detached
         ? ""
-        : pending.uiBlock?.vault
-          ? vaultLateAnswerText(pending.uiBlock.spec.title ?? "", savedItem ? savedItem.item.name : null)
-          : lateAnswerText(editedPreviewQuestions(pending.questions, pending.uiBlock?.spec, preview), answers);
+        : pending.uiBlock?.apiKey
+          ? apiKeyLateAnswerText(pending.uiBlock.spec.title ?? "", saved?.key ?? null)
+          : pending.uiBlock?.vault
+            ? vaultLateAnswerText(pending.uiBlock.spec.title ?? "", savedItem ? savedItem.item.name : null)
+            : lateAnswerText(editedPreviewQuestions(pending.questions, pending.uiBlock?.spec, preview), answers);
       if (pending.detached && lateAnswer)
         this.#sendLateAnswer(pending.agentId, pending.detached, lateAnswer, responder?.sender);
       this.#emitRuntimeSnapshot();
@@ -1181,6 +1315,37 @@ export class AttentionRegistry {
     return { pending: answer.pending, item, saved };
   });
 
+  readonly #runConfirmedAction = Effect.fn("AttentionRegistry.runConfirmedAction")(function* (
+    this: AttentionRegistry,
+    input: RespondToPromptInput,
+    responder: PromptResponder | undefined,
+  ) {
+    const answer = yield* attentionStep(() => {
+      const pending = this.#prompts.get(input.requestId);
+      const confirmed = pending?.uiBlock?.confirmed;
+      if (!pending?.uiBlock || !confirmed) return null;
+      if (pending.saving) throw new Error(sourceText("error.backend.uiBlockActionRunning"));
+      const edit = uiConfirmPreviewEdit(pending.uiBlock.spec, input.answers);
+      if (!edit) return null;
+      const response = uiBlockAnswer(pending.uiBlock.spec, edit.answers, responder);
+      if (response?.actionId !== confirmed.actionId) return null;
+      if (responder && !responder.privileged)
+        throw new ForbiddenAttentionAnswer(sourceText("error.backend.uiBlockActionNotAllowed"));
+      pending.saving = true;
+      return { pending, run: confirmed.run };
+    });
+    if (!answer) return null;
+    const output = yield* answer.run().pipe(
+      toAttentionOperationFailed,
+      Effect.ensuring(
+        Effect.sync(() => {
+          answer.pending.saving = false;
+        }),
+      ),
+    );
+    return { pending: answer.pending, output };
+  });
+
   readonly respondToMediaApproval = Effect.fn("AttentionRegistry.respondToMediaApproval")(function* (
     this: AttentionRegistry,
     input: RespondToMediaApprovalInput,
@@ -1201,17 +1366,23 @@ export class AttentionRegistry {
   ) {
     const held = this.#approvals.get(input.requestId);
     if (held?.creditsHold) {
+      const turnsAgentsOn =
+        input.decision === "accept" && !held.creditsHold.wallet.agentsAllowed() && respondsAsAdmin(responder);
       const still = yield* this.respondToCreditsHold(
         {
           agentId: held.approval.agentId,
           requestId: input.requestId,
-          action: input.decision === "accept" ? "continue" : "skip",
+          action: input.decision === "accept" ? (turnsAgentsOn ? "enable" : "continue") : "skip",
         },
         responder,
       );
       if (still)
         yield* attentionStep(() => {
-          throw new ForbiddenAttentionAnswer(sourceText("error.backend.creditsHoldShort"));
+          throw new ForbiddenAttentionAnswer(
+            sourceText(
+              still.reason === "agentsOff" ? "error.backend.creditsHoldAgentsOff" : "error.backend.creditsHoldShort",
+            ),
+          );
         });
       return;
     }
@@ -1426,15 +1597,17 @@ export class AttentionRegistry {
     }
   }
 
-  #holdApproval(pending: Omit<PendingApproval, "executionThreadId">): void {
+  #holdApproval(pending: Omit<PendingApproval, "executionThreadId">): PendingApproval {
     const executionThreadId = pending.approval.threadId;
     const approval = {
       ...pending.approval,
       threadId: this.#approvalChatThread(pending.approval.agentId, executionThreadId),
     };
-    this.#approvals.set(pending.id, { ...pending, approval, executionThreadId });
+    const held = { ...pending, approval, executionThreadId };
+    this.#approvals.set(pending.id, held);
     this.#routines.markNeedsAttention(approval.turnId);
     this.#emit({ type: "approval", approval });
+    return held;
   }
 
   approvalExecutionThreadId(requestId: RequestId): string | undefined {
@@ -1471,10 +1644,15 @@ export class AttentionRegistry {
     client: AgentClient,
     request: AppServerRequest,
     approval: AgentApproval,
-    options: { readonly alwaysAsk?: boolean; readonly ownerOnly?: boolean } = {},
+    options: { readonly alwaysAsk?: boolean; readonly ownerOnly?: boolean; readonly callAgain?: boolean } = {},
   ) {
     return (yield* this.#awaitToolAnswer(client, request, approval, options)).decision;
   }).bind(this);
+
+  lateNoteSender(agentId: string, publicThreadId: string): ((text: string) => void) | null {
+    const target = this.#lateAnswerTarget(agentId, publicThreadId);
+    return target ? (text) => this.#sendLateAnswer(agentId, target, text, undefined) : null;
+  }
 
   readonly awaitMediaApproval = Effect.fn("AttentionRegistry.awaitMediaApproval")(function* (
     this: AttentionRegistry,
@@ -1494,7 +1672,7 @@ export class AttentionRegistry {
     client: AgentClient,
     request: AppServerRequest,
     approval: AgentApproval,
-    hold: { call: CreditsHoldCall; balance: number | null; wallet: CreditsHoldWallet },
+    hold: { call: CreditsHoldCall; balance: number | null; own: number | null; wallet: CreditsHoldWallet },
   ) {
     if (request.signal?.aborted) return { action: "skip" } satisfies CreditsHoldAnswer;
     const answer = Deferred.makeUnsafe<CreditsHoldAnswer>();
@@ -1523,7 +1701,11 @@ export class AttentionRegistry {
     request: AppServerRequest,
     approval: AgentApproval,
   ) {
-    return yield* this.#awaitToolAnswer(client, request, approval, { ownerOnly: true, needsPhone: true });
+    return yield* this.#awaitToolAnswer(client, request, approval, {
+      ownerOnly: true,
+      needsPhone: true,
+      callAgain: true,
+    });
   }).bind(this);
 
   readonly #awaitToolAnswer = Effect.fn("AttentionRegistry.awaitToolAnswer")(function* (
@@ -1536,40 +1718,93 @@ export class AttentionRegistry {
       readonly ownerOnly?: boolean;
       readonly needsPhone?: boolean;
       readonly media?: MediaApprovalOffer;
+      readonly callAgain?: boolean;
     },
   ) {
     if (request.signal?.aborted) return { decision: "cancel" } as const;
     const alwaysAsk = options.alwaysAsk || options.ownerOnly;
     if (!alwaysAsk && this.#answersForAgent(approval.agentId)) return { decision: "accept" } as const;
-    const answer = Deferred.makeUnsafe<{
-      decision: ToolApprovalDecision;
-      phone?: FeedbackPhone;
-      choice?: MediaApprovalChoice;
-      via?: CreditAnswerVia;
-    }>();
-    this.#holdApproval({
-      client,
-      id: request.id,
-      method: TOOL_APPROVAL_METHOD,
-      params: request.params,
-      approval,
-      decide: (decision, responder, choice) =>
-        Deferred.doneUnsafe(
-          answer,
-          Effect.succeed({
-            decision,
-            via: answerVia(responder),
-            ...(responder?.phone ? { phone: responder.phone } : {}),
-            ...(choice && decision === "accept" ? { choice } : {}),
-          }),
-        ),
-      ...(options.media ? { media: options.media } : {}),
-      ...(alwaysAsk ? { alwaysAsk: true } : {}),
-      ...(options.ownerOnly ? { ownerOnly: true } : {}),
-      ...(options.needsPhone ? { needsPhone: true } : {}),
-    });
-    return yield* Deferred.await(answer);
+    const call = options.ownerOnly && options.callAgain ? ownerCardCall(approval, request) : null;
+    if (call) {
+      const held = this.#heldOwnerAnswers.get(call.key);
+      if (held) {
+        this.#heldOwnerAnswers.delete(call.key);
+        return held.answer;
+      }
+    }
+    const answer = Deferred.makeUnsafe<ToolAnswer>();
+    const decide: PendingApproval["decide"] = (decision, responder, choice) =>
+      Deferred.doneUnsafe(answer, Effect.succeed(toolAnswer(decision, responder, choice)));
+    const ownerCall = call ? { ...call, providerRequestId: request.id } : undefined;
+    const waiting = call
+      ? [...this.#approvals.values()].find(
+          (pending) => pending.ownerCall?.waiting && pending.ownerCall.key === call.key,
+        )
+      : undefined;
+    if (call && !waiting) this.#closeReplacedOwnerCards(call.scope);
+    const pending = waiting
+      ? Object.assign(waiting, { client, decide, ownerCall })
+      : this.#holdApproval({
+          client,
+          id: request.id,
+          method: TOOL_APPROVAL_METHOD,
+          params: request.params,
+          approval,
+          decide,
+          ...(options.media ? { media: options.media } : {}),
+          ...(alwaysAsk ? { alwaysAsk: true } : {}),
+          ...(options.ownerOnly ? { ownerOnly: true } : {}),
+          ...(options.needsPhone ? { needsPhone: true } : {}),
+          ...(ownerCall ? { ownerCall } : {}),
+        });
+    const handOver =
+      ownerCall && request.answerBeforeMs !== undefined
+        ? setTimeout(() => this.#handOverOwnerCard(pending, request.id), request.answerBeforeMs)
+        : undefined;
+    return yield* Deferred.await(answer).pipe(Effect.ensuring(Effect.sync(() => clearTimeout(handOver))));
   }).bind(this);
+
+  #handOverOwnerCard(pending: PendingApproval, requestId: RequestId): void {
+    const call = pending.ownerCall;
+    if (!call || call.waiting || call.providerRequestId !== requestId || this.#approvals.get(pending.id) !== pending)
+      return;
+    const answerCall = pending.decide;
+    call.waiting = true;
+    pending.decide = (decision, responder, choice) => {
+      this.#heldOwnerAnswers.set(call.key, {
+        threadId: call.threadId,
+        turnId: call.turnId,
+        answer: toolAnswer(decision, responder, choice),
+      });
+    };
+    this.#handedOverCalls.add(requestId);
+    answerCall?.("cancel");
+  }
+
+  #closeReplacedOwnerCards(scope: string): void {
+    let closed = false;
+    for (const pending of [...this.#approvals.values()]) {
+      if (!pending.ownerCall?.waiting || pending.ownerCall.scope !== scope) continue;
+      this.#approvals.delete(pending.id);
+      this.#cancelApproval(pending);
+      this.#heldOwnerAnswers.delete(pending.ownerCall.key);
+      closed = true;
+    }
+    if (closed) this.#emitRuntimeSnapshot();
+  }
+
+  takeOwnerCardHandOver(requestId: RequestId): boolean {
+    return this.#handedOverCalls.delete(requestId);
+  }
+
+  #approvalOfCall(client: AgentClient, requestId: RequestId): PendingApproval | undefined {
+    for (const pending of this.#approvals.values()) {
+      if (pending.client !== client) continue;
+      const call = pending.ownerCall;
+      if (call ? !call.waiting && call.providerRequestId === requestId : pending.id === requestId) return pending;
+    }
+    return undefined;
+  }
 
   readonly surfaceHostedSiteApproval = Effect.fn("AttentionRegistry.surfaceHostedSiteApproval")(function* (
     this: AttentionRegistry,
@@ -1623,6 +1858,51 @@ export class AttentionRegistry {
     this.#holdApproval({ client, id: request.id, method: request.method, params: request.params, approval });
   }
 
+  readonly #checkLoginBeforeTakeover = Effect.fn("AttentionRegistry.checkLoginBeforeTakeover")(function* (
+    this: AttentionRegistry,
+    tab: BrowserTab,
+    params: DynamicToolCallParams,
+    answerBeforeMs: number | undefined,
+  ) {
+    const vault = this.#passwordVault;
+    const url = websiteUrl(tab.url);
+    if (!vault?.connected() || !url || !isWebProtocol(url) || tab.httpSignIn || !tab.ownerAgentId) return null;
+    const { turnId, threadId } = params;
+    const previous = this.#loginChecks.get(tab.id);
+    if (previous?.threadId === threadId && previous.turnId === turnId && previous.origin === url.origin)
+      return previous.pending ? browserTakeoverError("A saved login check is in progress. Wait for its result.") : null;
+    const check = { threadId, turnId, origin: url.origin, pending: true };
+    this.#loginChecks.set(tab.id, check);
+    const listed = yield* Effect.result(vault.loginsFor(url.origin, tab.ownerAgentId)).pipe(
+      Effect.timeoutOrElse({
+        duration: Math.min(answerBeforeMs ?? Infinity, TAKEOVER_LOGIN_CHECK_LIMIT_MS),
+        orElse: () => Effect.succeed(null),
+      }),
+      Effect.ensuring(
+        Effect.sync(() => {
+          check.pending = false;
+        }),
+      ),
+    );
+    const current = this.#browser.listTabs().find((candidate) => candidate.id === tab.id);
+    if (
+      this.#loginChecks.get(tab.id) !== check ||
+      !current ||
+      current.ownerAgentId !== tab.ownerAgentId ||
+      websiteUrl(current.url)?.origin !== url.origin ||
+      !this.#browser.toolCanUseTab(params, tab.id)
+    )
+      return browserTakeoverError("The tab or turn changed. Check the current tab before you continue.");
+    if ([...this.#takeovers.values()].some((pending) => pending.request.tabId === tab.id))
+      return browserTakeoverError(TAKEOVER_ALREADY_WAITING);
+    if (!listed || current.httpSignIn) return null;
+    const logins = Result.isFailure(listed) ? listed.failure.logins : listed.success;
+    if (!logins?.length) return null;
+    return browserTakeoverError(
+      "No takeover started. This site has saved logins. For a sign-in, call openbot_browser.list_logins on this tab now. Use only the account for the task. Type its username and call submit_secret with its exact id as loginId for a password or authenticator code. Check the result and continue. If the step needs a person, such as a passkey, call request_takeover again.",
+    );
+  }).bind(this);
+
   readonly surfaceBrowserTakeover = Effect.fn("AttentionRegistry.surfaceBrowserTakeover")(function* (
     this: AttentionRegistry,
     client: AgentClient,
@@ -1648,6 +1928,7 @@ export class AttentionRegistry {
       this.#heldTakeoverResults.delete(heldKey);
       if (held.turnId === turnId) return held.result;
     }
+    let answerBeforeMs = request.answerBeforeMs;
     const waiting = [...this.#takeovers].find(([, pending]) => pending.request.tabId === tabId);
     if (waiting) {
       const [waitingId, pending] = waiting;
@@ -1665,7 +1946,7 @@ export class AttentionRegistry {
         else delete pending.subagent;
         this.#routines.markNeedsAttention(turnId);
         this.#emitRuntimeSnapshot();
-        return yield* this.#awaitBrowserTakeover(waitingId, pending, request, call.completion, Effect.void);
+        return yield* this.#awaitBrowserTakeover(waitingId, pending, answerBeforeMs, call.completion, Effect.void);
       }
       if (
         !pending.detached ||
@@ -1679,13 +1960,31 @@ export class AttentionRegistry {
       pending.providerRequestId = request.id;
       pending.resolve = call.resolve;
       delete pending.detached;
-      return yield* this.#awaitBrowserTakeover(waitingId, pending, request, call.completion, Effect.void);
+      return yield* this.#awaitBrowserTakeover(waitingId, pending, answerBeforeMs, call.completion, Effect.void);
     }
     if (params.tool === "request_takeover" && this.#messagingRequestTurn(agentId, turnId))
       return browserTakeoverError(MESSAGING_REQUEST_CARD_REFUSED);
 
     const requestId = params.tool === "submit_secret" ? randomUUID() : request.id;
     const reason = getString(args, "reason");
+    if (params.tool === "submit_secret") {
+      const url = websiteUrl(tab.url);
+      if (url) this.#loginChecks.set(tabId, { threadId: publicThreadId, turnId, origin: url.origin });
+    } else if (tab.ownerAgentId === agentId && !isOneOf(BROWSER_TAKEOVER_REASONS, reason)) {
+      const started = Date.now();
+      const next = yield* this.#checkLoginBeforeTakeover(
+        tab,
+        {
+          ...params,
+          threadId: publicThreadId,
+          ownerAgentId: agentId,
+        },
+        answerBeforeMs,
+      );
+      if (answerBeforeMs !== undefined) answerBeforeMs = Math.max(0, answerBeforeMs - (Date.now() - started));
+      if (next) return next;
+      if (request.signal?.aborted || !client.running) return browserTakeoverExpiredResult();
+    }
     const takeover: BrowserTakeoverRequest = {
       requestId,
       agentId,
@@ -1785,20 +2084,20 @@ export class AttentionRegistry {
         }
       }
     });
-    return yield* this.#awaitBrowserTakeover(requestId, pending, request, call.completion, show);
+    return yield* this.#awaitBrowserTakeover(requestId, pending, answerBeforeMs, call.completion, show);
   }).bind(this);
 
   #awaitBrowserTakeover<E, R>(
     requestId: RequestId,
     pending: PendingBrowserTakeover,
-    request: AppServerRequest,
+    answerBeforeMs: number | undefined,
     completion: Deferred.Deferred<DynamicToolResult>,
     show: Effect.Effect<void, E, R>,
   ): Effect.Effect<DynamicToolResult, E, R> {
     const detach =
-      request.answerBeforeMs === undefined
+      answerBeforeMs === undefined
         ? undefined
-        : setTimeout(() => this.#detachBrowserTakeover(requestId, pending), request.answerBeforeMs);
+        : setTimeout(() => this.#detachBrowserTakeover(requestId, pending), answerBeforeMs);
     const release = setTimeout(
       () => this.#releaseBrowserTakeover(requestId, pending),
       Math.max(0, pending.releaseAt - Date.now()),
@@ -2247,10 +2546,19 @@ export class AttentionRegistry {
     const tab = this.#browser.listTabs().find((candidate) => candidate.id === tabId);
     if (!tab || tab.ownerAgentId !== params.ownerAgentId || !this.#browser.toolCanUseTab(params, tabId))
       return browserTakeoverError(sourceText("error.backend.browserTabNotFound"));
+    const url = websiteUrl(tab.url);
+    const check = { threadId: params.threadId, turnId: params.turnId, origin: url?.origin ?? "", pending: true };
+    if (url) this.#loginChecks.set(tabId, check);
     const listed = yield* Effect.result(
       this.#passwordVault
         ? this.#passwordVault.loginsFor(tab.url, tab.ownerAgentId ?? undefined)
         : Effect.succeed(null),
+    ).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          check.pending = false;
+        }),
+      ),
     );
     const unreadable = Result.isFailure(listed) ? listed.failure.sources : undefined;
     if (Result.isFailure(listed) && !unreadable) {
@@ -2366,6 +2674,7 @@ export class AttentionRegistry {
       ...(block.vault ? { vault: { kind: block.vault.kind } } : {}),
       ...(block.apiKey?.vault ? { apiKey: true } : {}),
       ...(block.location ? { location: true } : {}),
+      ...(block.health ? { health: block.health } : {}),
     });
     if (!threadId || !turnId || !agentId || !publicThreadId || !uiBlock || !validPromptQuestions(questions)) {
       client.respond(request.id, {
@@ -2411,7 +2720,7 @@ export class AttentionRegistry {
       ...(autoAnswerTimer ? { autoAnswer: autoAnswerTimer } : {}),
       ...(request.subagent ? { subagent: true as const } : {}),
     };
-    if (block.vault || (plainBlock(block, auto, questions) && providerStopsCall(request)))
+    if (block.vault || ((block.apiKey || plainBlock(block, auto, questions)) && providerStopsCall(request)))
       this.#scheduleDetach(request, pending);
     this.#prompts.set(request.id, pending);
     this.#routines.markNeedsAttention(turnId);
@@ -2556,6 +2865,9 @@ export class AttentionRegistry {
   }
 
   clearForTurn(threadId: string, turnId: string, completed: boolean): void {
+    for (const [tabId, check] of this.#loginChecks) {
+      if (check.turnId === turnId) this.#loginChecks.delete(tabId);
+    }
     for (const [requestId, pending] of this.#prompts) {
       const pendingThreadId = getString(pending.params, "threadId");
       const pendingTurnId = getString(pending.params, "turnId");
@@ -2577,6 +2889,9 @@ export class AttentionRegistry {
     }
     for (const [key, held] of this.#heldTakeoverResults) {
       if (held.threadId === threadId && held.turnId === turnId) this.#heldTakeoverResults.delete(key);
+    }
+    for (const [key, held] of this.#heldOwnerAnswers) {
+      if (held.threadId === threadId && held.turnId === turnId) this.#heldOwnerAnswers.delete(key);
     }
   }
 
@@ -2602,7 +2917,9 @@ export class AttentionRegistry {
     for (const [requestId, pending] of this.#prompts) {
       if (!pending.detached || pending.saving) continue;
       if (pending.agentId !== agentId || pending.publicThreadId !== publicThreadId) continue;
-      if (this.#closeForUserMessage(requestId, pending)) changed = true;
+      if (!this.#closeForUserMessage(requestId, pending)) continue;
+      this.#noteClosedPrompt(pending);
+      changed = true;
     }
     if (changed) this.#emitRuntimeSnapshot();
     for (const [requestId, pending] of this.#takeovers) {
@@ -2636,6 +2953,7 @@ export class AttentionRegistry {
       if (pending.agentId !== agentId || pending.publicThreadId !== publicThreadId) continue;
       if (routineQuestion && !this.#routines.runsTurn(pending.turnId)) continue;
       this.#expirePrompt(requestId, pending);
+      this.#noteClosedPrompt(pending);
       changed = true;
     }
     if (changed) this.#emitRuntimeSnapshot();
@@ -2662,8 +2980,43 @@ export class AttentionRegistry {
   clearPrompts(client?: AgentClient): void {
     for (const [requestId, pending] of this.#prompts) {
       if (client && (pending.client !== client || pending.detached)) continue;
-      this.#expirePrompt(requestId, pending);
+      this.#expirePrompt(requestId, pending, client !== undefined || !this.#recoveredAtStart(pending));
     }
+  }
+
+  #recoveredAtStart(pending: PendingPrompt): boolean {
+    return (
+      pending.detached !== undefined &&
+      pending.detached.taskId === undefined &&
+      !pending.subagent &&
+      pending.responseKind !== "mcp-elicitation"
+    );
+  }
+
+  noteClosedQuestions(agentId: string, publicThreadId: string, titles: readonly string[]): void {
+    if (titles.length === 0) return;
+    const key = closedQuestionKey(agentId, publicThreadId);
+    const closed = [...(this.#closedQuestions.get(key) ?? []), ...titles].slice(-CLOSED_QUESTIONS_PER_CHAT);
+    this.#closedQuestions.delete(key);
+    this.#closedQuestions.set(key, closed);
+    for (const oldest of this.#closedQuestions.keys()) {
+      if (this.#closedQuestions.size <= CLOSED_QUESTION_CHAT_LIMIT) break;
+      this.#closedQuestions.delete(oldest);
+    }
+  }
+
+  takeClosedQuestions(agentId: string, publicThreadId: string): string[] {
+    const key = closedQuestionKey(agentId, publicThreadId);
+    const closed = this.#closedQuestions.get(key) ?? [];
+    this.#closedQuestions.delete(key);
+    return closed;
+  }
+
+  #noteClosedPrompt(pending: PendingPrompt): void {
+    if (pending.subagent || pending.responseKind === "mcp-elicitation") return;
+    this.noteClosedQuestions(pending.agentId, pending.publicThreadId, [
+      closedQuestionTitle(pending.questions, pending.uiBlock !== undefined),
+    ]);
   }
 
   cancelRequest(client: AgentClient, requestId: RequestId, providerStoppedWaiting = false): void {
@@ -2676,10 +3029,10 @@ export class AttentionRegistry {
       }
       changed = true;
     }
-    const approval = this.#approvals.get(requestId);
-    if (approval?.client === client) {
+    const approval = this.#approvalOfCall(client, requestId);
+    if (approval) {
       this.#routines.markRunningForTurn(approval.approval.turnId);
-      this.#approvals.delete(requestId);
+      this.#approvals.delete(approval.id);
       this.#cancelApproval(approval);
       changed = true;
     }
@@ -2709,15 +3062,6 @@ export class AttentionRegistry {
 
   #limitQuestion(request: AppServerRequest, pending: PendingPrompt): void {
     if (!pending.questions.some((question) => question.isSecret)) this.#scheduleDetach(request, pending);
-    if (pending.detach) return;
-    pending.expireTimer = setTimeout(() => this.#expireUnanswered(request.id, pending), this.#userAnswerLimitMs);
-  }
-
-  #expireUnanswered(requestId: RequestId, pending: PendingPrompt): void {
-    if (this.#prompts.get(requestId) !== pending || pending.saving) return;
-    this.#routines.markRunningForTurn(pending.turnId);
-    this.#expirePrompt(requestId, pending);
-    this.#emitRuntimeSnapshot();
   }
 
   detachPromptsOf(provider: AgentProvider): void {
@@ -2727,7 +3071,8 @@ export class AttentionRegistry {
   }
 
   #detachForLateAnswer(requestId: RequestId, pending: PendingPrompt): boolean {
-    if (pending.saving || pending.questions.some((question) => question.isSecret)) return false;
+    const savesOnlyOnHost = pending.uiBlock?.apiKey !== undefined || pending.uiBlock?.vault !== undefined;
+    if (pending.saving || (!savesOnlyOnHost && pending.questions.some((question) => question.isSecret))) return false;
     const target = this.#lateAnswerTarget(pending.agentId, pending.publicThreadId);
     return target !== null && this.#detachPrompt(requestId, pending, target);
   }
@@ -2741,7 +3086,12 @@ export class AttentionRegistry {
     this.#routines.markRunningForTurn(pending.turnId);
     if (pending.client.running) {
       try {
-        pending.client.respond(pending.id, detachedPromptResult(pending.responseKind));
+        pending.client.respond(
+          pending.id,
+          pending.uiBlock?.apiKey
+            ? apiKeyWaitingResult(pending.uiBlock.blockId)
+            : detachedPromptResult(pending.responseKind),
+        );
       } catch (error) {
         logger.warn("Unable to answer a detached prompt", { error: toLogValue(error) });
       }
@@ -2750,7 +3100,7 @@ export class AttentionRegistry {
     return true;
   }
 
-  #expirePrompt(requestId: RequestId, pending: PendingPrompt): void {
+  #expirePrompt(requestId: RequestId, pending: PendingPrompt, persist = true): void {
     this.#closePrompt(
       requestId,
       pending,
@@ -2759,6 +3109,7 @@ export class AttentionRegistry {
         : expiredPromptResult(pending.responseKind),
       { status: "expired" },
       { status: "expired" },
+      persist,
     );
   }
 
@@ -2768,11 +3119,11 @@ export class AttentionRegistry {
     result: unknown,
     resolution: AgentPromptResolution,
     uiBlockState: UiBlockState | undefined,
+    persist = true,
   ): void {
     this.#prompts.delete(requestId);
     clearTimeout(pending.autoAnswer?.timer);
     clearTimeout(pending.detach?.timer);
-    clearTimeout(pending.expireTimer);
     this.#emitInputResolved("prompt", requestId, pending.agentId);
     if (pending.client.running && !pending.detached) {
       try {
@@ -2781,6 +3132,7 @@ export class AttentionRegistry {
         logger.warn("Unable to answer a closed prompt", { error: toLogValue(error) });
       }
     }
+    if (!persist) return;
     try {
       this.#resolvePersistedPrompt(pending, resolution, uiBlockState);
     } catch (error) {
@@ -2843,6 +3195,9 @@ export class AttentionRegistry {
     }
     for (const [key, held] of this.#heldTakeoverResults) {
       if (!tabs.some((tab) => tab.id === held.tabId)) this.#heldTakeoverResults.delete(key);
+    }
+    for (const tabId of this.#loginChecks.keys()) {
+      if (!tabs.some((tab) => tab.id === tabId)) this.#loginChecks.delete(tabId);
     }
     for (const tabId of this.#scriptSkippedLogins.keys()) {
       if (!tabs.some((tab) => tab.id === tabId)) this.#scriptSkippedLogins.delete(tabId);

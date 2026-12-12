@@ -1,9 +1,13 @@
 import { createEffect, createRoot, createSignal, getOwner, runWithOwner } from "solid-js";
 import type { createCodexLiveConversation } from "./codex-live-conversation-store";
+import type { createGeminiLiveConversation } from "./gemini-live-conversation-store";
 import type { createVoiceConversation } from "./voice-conversation-store";
 
-export type VoiceConversationKind = "transcribed" | "codex-live";
-type VoiceConversation = ReturnType<typeof createCodexLiveConversation> | ReturnType<typeof createVoiceConversation>;
+export type VoiceConversationKind = "transcribed" | "codex-live" | "gemini-live";
+type VoiceConversation =
+  | ReturnType<typeof createCodexLiveConversation>
+  | ReturnType<typeof createGeminiLiveConversation>
+  | ReturnType<typeof createVoiceConversation>;
 
 interface VoiceSession {
   readonly agentId: string;
@@ -58,8 +62,9 @@ export function createVoiceSessions() {
       session = next;
       return next.conversation;
     },
-    end(kind: VoiceConversationKind): void {
-      if (session?.kind === kind) end();
+    activeAgentId,
+    release(): void {
+      end();
     },
   };
 }

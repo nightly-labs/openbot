@@ -14,6 +14,7 @@ import {
   parseSaveAgentProfile,
   type SidebarLayoutAction,
   WORKFLOWS_USAGE_ID,
+  withoutWorkflowBuilder,
 } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import {
@@ -47,6 +48,7 @@ import type { ModelVisibility } from "../model-visibility";
 import type {
   TeamApiAgents,
   TeamApiDashboard,
+  TeamApiDashboardPages,
   TeamApiLibraryFolders,
   TeamApiOptions,
   TeamApiSidebarLayout,
@@ -82,6 +84,7 @@ export interface AgentRouteDependencies {
   sidebarLayout: Pick<TeamApiSidebarLayout, "getSnapshot" | "mutate" | "removeAgent" | "withProfileAssignment">;
   libraryFolders?: Pick<TeamApiLibraryFolders, "removeAgent"> | undefined;
   dashboard?: Pick<TeamApiDashboard, "removeAgent"> | undefined;
+  dashboardPages?: Pick<TeamApiDashboardPages, "removeAgent"> | undefined;
   duplicateAgent: (agentId: string, operationId: string) => Effect.Effect<DuplicateAgentResult, AgentDuplicationFailed>;
   visibleModels?: Pick<ModelVisibility, "picker">;
   hiddenAgentIds: ReadonlySet<string>;
@@ -106,6 +109,7 @@ export async function routeAgents(
     sidebarLayout,
     libraryFolders,
     dashboard,
+    dashboardPages,
     duplicateAgent,
     visibleModels,
     hiddenAgentIds,
@@ -248,7 +252,7 @@ export async function routeAgents(
     });
   }
   if (method === "GET" && url.pathname === TEAM_API_ROUTES.agents.all) {
-    return json(200, agents.listAgents());
+    return json(200, withoutWorkflowBuilder(agents.listAgents()));
   }
   if (method === "GET" && url.pathname === TEAM_API_ROUTES.agents.conversationReads) {
     return json(200, visibleConversationReads(agents, member.id, capabilities, hiddenAgentIds));
@@ -312,6 +316,7 @@ export async function routeAgents(
       await runCauseEffect(sidebarLayout.removeAgent(agentId));
       if (libraryFolders) await runCauseEffect(libraryFolders.removeAgent(agentId));
       if (dashboard) await runCauseEffect(dashboard.removeAgent(agentId));
+      if (dashboardPages) await runCauseEffect(dashboardPages.removeAgent(agentId));
       return empty(204);
     }
     if (action === "avatar") {
@@ -370,7 +375,7 @@ export async function routeAgents(
     await runCauseEffect(
       agents.respondToApproval(
         { requestId, decision: approvalDecision(body.decision) },
-        { owner: member.role === "owner" },
+        { owner: member.role === "owner", person: { id: member.id, canAdminister: canAdministerServer(member.role) } },
       ),
     ).catch(refusedPromptAnswer);
     return empty(204);

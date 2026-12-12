@@ -13,6 +13,7 @@ import type {
 import {
   AGENT_WELCOME_ITEM_TYPE,
   CHANNEL_RESUME_ITEM_TYPE,
+  DASHBOARD_PAGE_EVENT_ITEM_TYPE_PREFIX,
   HOSTED_SITE_EVENT_ITEM_TYPE_PREFIX,
   isAttachmentSummary,
   MARKETPLACE_SUGGESTION_ITEM_TYPE_PREFIX,
@@ -59,10 +60,20 @@ export interface ConversationMarkerExclusions {
   excludeHostedSiteEvents?: boolean;
   excludeRoutineQuietAnswers?: boolean;
   excludeSettingLinks?: boolean;
+  excludeDashboardPageEvents?: boolean;
 }
+
+interface ThreadExtent {
+  readonly sequence: number;
+  readonly keyedCount: number;
+  readonly oldestAt: string | null;
+}
+
+const THREAD_EXTENT_CACHE_LIMIT = 256;
 
 export class ConversationQueries {
   readonly #core: DatabaseCore;
+  readonly #threadExtents = new Map<string, ThreadExtent>();
   #searchStateLoaded = false;
   #messageSearchBackfilled = false;
   #backfillAfterRowid = 0;
@@ -421,17 +432,20 @@ export class ConversationQueries {
   ): ConversationMessage[] {
     if (!threadId) return [];
     const rows = databaseRows(
-      this.#core.connection
-        .prepare(
+      this.#core
+        .statement(
           `SELECT message_json FROM projection_thread_messages
            WHERE thread_id = ?
              AND EXISTS (SELECT 1 FROM projection_threads AS owner WHERE owner.thread_id = projection_thread_messages.thread_id AND owner.agent_id = ?)
              AND (
                (? IS NOT NULL AND turn_id = ? AND status = 'streaming')
-               OR json_type(message_json, '$.questionPrompt.resolution') = 'null'
+               OR instr(message_json, '"questionPrompt"') > 0
+                  AND json_type(message_json, '$.questionPrompt.resolution') = 'null'
                   AND json_type(message_json, '$.questionPrompt') = 'object'
-               OR json_extract(message_json, '$.nearPayment.state') = 'sending'
-               OR json_extract(message_json, '$.itemType') = 'subagents'
+               OR instr(message_json, '"nearPayment"') > 0
+                  AND json_extract(message_json, '$.nearPayment.state') = 'sending'
+               OR instr(message_json, '"subagents"') > 0
+                  AND json_extract(message_json, '$.itemType') = 'subagents'
                   AND EXISTS (
                     SELECT 1 FROM json_each(message_json, '$.subagents')
                     WHERE json_extract(value, '$.status') = 'running'
@@ -482,15 +496,14 @@ export class ConversationQueries {
     const referenceIds = [...referenceIdSet];
     const references: Record<string, ConversationMessage> = {};
     if (referenceIds.length > 0) {
-      const placeholders = referenceIds.map(() => "?").join(", ");
       const referenceRows = databaseRows(
-        this.#core.connection
-          .prepare(
+        this.#core
+          .statement(
             `SELECT message_id, message_json FROM projection_thread_messages
-             WHERE thread_id = ? AND message_id IN (${placeholders})
+             WHERE thread_id = ? AND message_id IN (SELECT value FROM json_each(?))
              ${conversationMarkerSqlFilter(options)}`,
           )
-          .all(threadId, ...referenceIds),
+          .all(threadId, JSON.stringify(referenceIds)),
       );
       for (const row of referenceRows) {
         references[requiredStringColumn(row, "message_id")] = decodeConversationMessageJson(
@@ -499,9 +512,11 @@ export class ConversationQueries {
       }
     }
     const first = rows[0];
-    const older = first
-      ? this.#conversationRowsBefore(threadId, conversationRowCursor(first), options)
-      : { count: 0, oldestAt: null };
+    const older = !first
+      ? { count: 0, oldestAt: null }
+      : anchor.type === "latest"
+        ? this.#latestRowsBefore(threadId, rows, options)
+        : this.#conversationRowsBefore(threadId, conversationRowCursor(first), options);
     const hasOlder = older.count > 0;
     return {
       agentId,
@@ -533,8 +548,8 @@ export class ConversationQueries {
     const row = this.#messageOrderRow(threadId, messageId);
     if (!row) return false;
     const next = databaseRow(
-      this.#core.connection
-        .prepare(
+      this.#core
+        .statement(
           `${ORDERED_THREAD_MESSAGES}
            SELECT 1 AS found FROM ordered
            WHERE (${ORDER_KEY_COLUMNS}) > (?, ?, ?, ?, ?, ?, ?)
@@ -548,8 +563,8 @@ export class ConversationQueries {
 
   #messageOrderRow(threadId: string, messageId: string): DynamicRecord | null {
     return databaseRow(
-      this.#core.connection
-        .prepare(
+      this.#core
+        .statement(
           `${ORDERED_THREAD_MESSAGES}
            SELECT ${ORDER_KEY_COLUMNS} FROM ordered WHERE message_id = ?`,
         )
@@ -690,12 +705,12 @@ export class ConversationQueries {
     if (rows.length === 0) return [];
     const json = new Map(
       databaseRows(
-        this.#core.connection
-          .prepare(
+        this.#core
+          .statement(
             `SELECT message_id, message_json FROM projection_thread_messages
-             WHERE thread_id = ? AND message_id IN (${rows.map(() => "?").join(", ")})`,
+             WHERE thread_id = ? AND message_id IN (SELECT value FROM json_each(?))`,
           )
-          .all(threadId, ...rows.map((row) => requiredStringColumn(row, "message_id"))),
+          .all(threadId, JSON.stringify(rows.map((row) => requiredStringColumn(row, "message_id")))),
       ).map((row) => [requiredStringColumn(row, "message_id"), requiredStringColumn(row, "message_json")]),
     );
     return rows.map((row) => ({ ...row, message_json: json.get(requiredStringColumn(row, "message_id")) }));
@@ -799,6 +814,43 @@ export class ConversationQueries {
       groupId: row ? requiredStringColumn(row, "group_id") : `message:${cursor.messageId}`,
       turnRank: row ? requiredNumberColumn(row, "turn_rank") : 0,
     };
+  }
+
+  #latestRowsBefore(
+    threadId: string,
+    rows: readonly DynamicRecord[],
+    exclusions: ConversationMarkerExclusions,
+  ): { count: number; oldestAt: string | null } {
+    const extent = this.#threadExtent(threadId, exclusions);
+    const keyedRows = rows.filter((row) => optionalStringColumn(row, "group_start") !== null).length;
+    return { count: Math.max(extent.keyedCount - keyedRows, 0), oldestAt: extent.oldestAt };
+  }
+
+  #threadExtent(threadId: string, exclusions: ConversationMarkerExclusions): Omit<ThreadExtent, "sequence"> {
+    const routineFilter = conversationMarkerSqlFilter(exclusions);
+    const key = `${threadId}\n${routineFilter}`;
+    const sequence = this.#core.connection.isTransaction ? null : this.threadMessageChangeSequence(threadId);
+    const known = sequence === null ? undefined : this.#threadExtents.get(key);
+    if (known && known.sequence === sequence) return known;
+    const row = databaseRow(
+      this.#core
+        .statement(
+          `SELECT COUNT(group_start) AS keyed_count,
+             (SELECT created_at FROM projection_thread_messages WHERE thread_id = ? ${routineFilter}
+              ORDER BY created_at, ordinal, message_id LIMIT 1) AS oldest_at
+           FROM projection_thread_messages
+           WHERE thread_id = ? ${routineFilter}`,
+        )
+        .get(threadId, threadId),
+    );
+    const extent = {
+      keyedCount: row ? requiredNumberColumn(row, "keyed_count") : 0,
+      oldestAt: row ? optionalStringColumn(row, "oldest_at") : null,
+    };
+    if (sequence === null) return extent;
+    if (this.#threadExtents.size >= THREAD_EXTENT_CACHE_LIMIT) this.#threadExtents.clear();
+    this.#threadExtents.set(key, { sequence, ...extent });
+    return extent;
   }
 
   #conversationRowsBefore(
@@ -916,6 +968,9 @@ export function conversationMarkerSqlFilter(exclusions: ConversationMarkerExclus
       : "",
     exclusions.excludeRoutineQuietAnswers ? `AND COALESCE(item_type, '') != '${ROUTINE_QUIET_ANSWER_ITEM_TYPE}'` : "",
     exclusions.excludeSettingLinks ? `AND COALESCE(item_type, '') NOT LIKE '${SETTING_LINK_ITEM_TYPE_PREFIX}%'` : "",
+    exclusions.excludeDashboardPageEvents
+      ? `AND COALESCE(item_type, '') NOT LIKE '${DASHBOARD_PAGE_EVENT_ITEM_TYPE_PREFIX}%'`
+      : "",
   ]
     .filter(Boolean)
     .join("\n");

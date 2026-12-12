@@ -1,4 +1,5 @@
 import type { CreditsState } from "@openbot/contracts/credits";
+import type { MachineMetrics } from "@openbot/contracts/ipc";
 import { accountUsageProviderRows } from "@openbot/ui/features/account/account-usage-view";
 import { creditsRailWallet } from "@openbot/ui/features/credits/credits-store";
 import { RailMoveCreditsDialog } from "@openbot/ui/features/credits/MoveCreditsDialog";
@@ -21,6 +22,29 @@ import { createMockCredits } from "../src/preview/mock-credits";
 import { STORY_SERVERS } from "./fixtures";
 
 const nowSeconds = Math.floor(Date.now() / 1_000);
+
+const GB = 1024 ** 3;
+
+type ServerLoad = "normal" | "warning" | "high";
+
+const SERVER_LOADS = {
+  normal: { memoryAvailableGb: 4.6, cpuPercent: 23 },
+  warning: { memoryAvailableGb: 1.5, cpuPercent: 61 },
+  high: { memoryAvailableGb: 0.4, cpuPercent: 93 },
+} as const satisfies Record<ServerLoad, { memoryAvailableGb: number; cpuPercent: number }>;
+
+function serverMetrics(load: ServerLoad): MachineMetrics {
+  return {
+    diskUsedBytes: 31 * GB,
+    diskFreeBytes: 45 * GB,
+    diskTotalBytes: 76 * GB,
+    memoryAvailableBytes: Math.round(SERVER_LOADS[load].memoryAvailableGb * GB),
+    memoryTotalBytes: 8 * GB,
+    cpuPercent: SERVER_LOADS[load].cpuPercent,
+    cpuMillicores: 4000,
+    checkedAt: "2026-12-11T12:00:00.000Z",
+  };
+}
 
 const usageRows = accountUsageProviderRows({
   limits: [
@@ -152,6 +176,7 @@ function RailPreview(props: {
   onCreditMove?: () => void;
   hiddenItems?: readonly PageRailHideableItem[];
   crm?: boolean;
+  serverLoad?: ServerLoad;
 }) {
   const { t } = useText();
   const [current, setCurrent] = createSignal<PageRailPage | null>("agents");
@@ -189,6 +214,11 @@ function RailPreview(props: {
               setPaceShown((keys) => (shown ? [...keys, key] : keys.filter((other) => other !== key))),
           }}
           customAgentUsage={props.customAgentUsage}
+          serverResources={
+            props.serverLoad
+              ? { title: "Hetzner VPS", metrics: serverMetrics(props.serverLoad), onOpenChange: fn() }
+              : undefined
+          }
           mediaCredits={props.mediaCredits}
           onMediaCredits={fn()}
           onAgents={() => setCurrent("agents")}
@@ -381,4 +411,20 @@ export const MediaCreditsLow: Story = {
 
 export const CrmMenu: Story = {
   args: { crm: true },
+};
+
+export const ServerResources: Story = {
+  args: { serverLoad: "normal", hiddenItems: [] },
+};
+
+export const ServerResourcesHiddenUntilHigh: Story = {
+  args: { serverLoad: "normal", hiddenItems: ["serverResources"] },
+};
+
+export const ServerResourcesWarning: Story = {
+  args: { serverLoad: "warning", hiddenItems: [] },
+};
+
+export const ServerResourcesHigh: Story = {
+  args: { serverLoad: "high", hiddenItems: ["serverResources"] },
 };

@@ -6,6 +6,7 @@ import type { AccountLive } from "./account-live-object";
 import type { ApnsProviderToken } from "./apns-provider-token-object";
 import type { AuthStoreError } from "./d1-auth-repository";
 import type { EmailDeliveryError } from "./email-delivery";
+import type { HostCopySink } from "./host-copy-sink-object";
 import type { HostState } from "./host-state-object";
 import { observedD1 } from "./observed-d1";
 import type { SmtpContactMessage, SmtpFailure, SmtpLicenseMessage, SmtpWelcomeMessage } from "./smtp-email-delivery";
@@ -20,6 +21,11 @@ export interface WorkerBindings {
   BILLING_D1_COMPARE_SAMPLE?: string;
   BILLING_D1_BACKFILL_ROWS?: string;
   BILLING_D1_REPLICA_READS?: string;
+  APPS_DB?: D1Database;
+  APPS_D1_MODE?: string;
+  APPS_D1_COMPARE_SAMPLE?: string;
+  APPS_D1_BACKFILL_ROWS?: string;
+  APPS_D1_REPLICA_READS?: string;
   SIGNIN_DB?: D1Database;
   SIGNIN_D1_MODE?: string;
   SIGNIN_D1_MAIN_READS?: string;
@@ -88,6 +94,7 @@ export interface WorkerBindings {
   REMOTE_SIGNAL_HOME_LOCATIONS?: string;
   REMOTE_SIGNAL_HOME_COUNTRIES?: string;
   REMOTE_SIGNAL_SPREAD_HOMES?: string;
+  REMOTE_SIGNAL_REBALANCE_HOMES?: string;
   REMOTE_AUTH_WEBHOOK_URL?: string;
   REMOTE_AUTH_WEBHOOK_URLS?: string;
   REMOTE_AUTH_WEBHOOK_SECRET?: string;
@@ -98,10 +105,8 @@ export interface WorkerBindings {
   HOST_TRUTH_SWEEP?: string;
   HOST_TRUTH_READ_WAIT_MS?: string;
   HOST_TRUTH_SOURCE?: string;
-  HOST_LIVE_MODE?: string;
   HOST_LIVE_PUSH?: string;
   ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
-  ACCOUNT_LIVE_MODE?: string;
   ACCOUNT_LIVE_TICKETS?: string;
   ACCOUNT_LIVE_HOSTS?: string;
   HOST_LIST_COPY_MODE?: string;
@@ -115,6 +120,7 @@ export interface WorkerBindings {
   SESSION_TRUTH_COMPARE_SAMPLE?: string;
   SESSION_TRUTH_SWEEP_USERS?: string;
   SESSION_TRUTH_READ_WAIT_MS?: string;
+  SESSION_TRUTH_FAR_READ_WAIT_MS?: string;
   ACTIVITY_TRUTH_MODE?: string;
   TICKET_TRUTH_MODE?: string;
   MEMBERSHIP_TRUTH_MODE?: string;
@@ -122,6 +128,7 @@ export interface WorkerBindings {
   TICKET_TRUTH_READ_WAIT_MS?: string;
   APNS_PROVIDER_TOKEN?: DurableObjectNamespace<ApnsProviderToken>;
   TRUTH_COUNTERS?: DurableObjectNamespace<TruthCounterSink>;
+  HOST_COPY_SINK?: DurableObjectNamespace<HostCopySink>;
   TRUTH_COUNTER_SINK?: string;
   TRUTH_LOCAL_CACHE?: string;
   TRUTH_LOCAL_CACHE_TTL_S?: string;
@@ -135,7 +142,6 @@ export interface WorkerBindings {
   TRUTH_ADD_BACK_CUTS?: string;
   SESSION_FEED_SHARED?: string;
   TRUTH_OBJECT_RESTORE?: string;
-  SIGNAL_INGRESS_HOME_MODE?: string;
   SIGNAL_ENTRY_ZONE_ID?: string;
   SIGNAL_ENTRY_DNS_TOKEN?: string;
   SLACK_ROUTE_PRIVATE_JWK?: string;
@@ -154,6 +160,8 @@ export interface WorkerBindings {
   TELEGRAM_BOT_USERNAME?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
+  RESEND_WEBHOOK_SECRET?: string;
+  SES_EVENTS_TOPIC_ARN?: string;
   VIES_REQUESTER_VAT_ID?: string;
   LICENSE_TRIAL_END?: string;
   BILLING_COUNTRY_REQUIRED?: string;

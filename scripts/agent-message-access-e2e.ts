@@ -7,6 +7,7 @@ import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import { z } from "zod";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-message-access-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-message-access-"));
@@ -21,6 +22,8 @@ process.env.CODEX_HOME = join(home, ".codex");
 process.env.OPENBOT_CODEX_PATH = fakeCodex;
 mkdirSync(home, { recursive: true });
 
+const { DashboardPagesStore } = await import("../src/backend/dashboard-pages-store");
+const { DashboardPagesService } = await import("../src/main/dashboard-pages-service");
 const { AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
@@ -168,8 +171,7 @@ function toolLogs(): ToolLog[] {
   } catch {
     return [];
   }
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 }
@@ -199,7 +201,12 @@ const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
 const hidden: { agentId: string | null } = { agentId: null };
+const pages = new DashboardPagesStore(join(userData, "pages.json"));
+const dashboard = new DashboardPagesService(pages);
+let autoApprove = true;
 const agents = new AgentService({
+  dashboardPages: dashboard.forAgents(),
+  personCanAdminister: (personId) => personId === PERSON.id,
   store,
   mailbox,
   browser,
@@ -210,9 +217,14 @@ const agents = new AgentService({
   channelPersonAgentLevel: (personId, agentId) =>
     personId === MEMBER.id && agentId === hidden.agentId ? "none" : "chat",
   approvalAutomation: {
-    autoApproves: () => true,
+    autoApproves: () => autoApprove,
     set: () => Effect.succeed({ defaultAutoApprove: true, autoApproveOverrides: {} }),
   },
+});
+
+const approvals: { requestId: string | number; reason: string | null }[] = [];
+agents.on("event", (event) => {
+  if (event.type === "approval") approvals.push({ requestId: event.approval.requestId, reason: event.approval.reason });
 });
 
 function idle(agentId: string) {
@@ -246,6 +258,15 @@ try {
   const helper = await create("Helper");
   const secret = await create("Secret");
   hidden.agentId = secret.id;
+  await runCauseEffect(pages.initialize());
+  for (const [id, agentId] of [
+    ["private", secret.id],
+    ["visible", lead.id],
+  ] as const) {
+    await runCauseEffect(
+      pages.mutate({ type: "write", page: { id, agentId, title: id, markdown: `Report for ${id}` } }),
+    );
+  }
   const listedIds = (text: string) =>
     listedAgents
       .parse(JSON.parse(text))
@@ -255,6 +276,23 @@ try {
   writeFileSync(
     planFile,
     JSON.stringify({
+      "member-pages": { tool: "dashboard_page", args: { action: "list" } },
+      "member-read": { tool: "dashboard_page", args: { action: "read", pageId: "private" } },
+      "member-show": { tool: "dashboard_page", args: { action: "show", pageId: "private" } },
+      "member-publish": { tool: "dashboard_page", args: { action: "publish", pageId: "visible" } },
+      "person-remove": { tool: "dashboard_page", args: { action: "remove", pageId: "visible" } },
+      "remove-changed": { tool: "dashboard_page", args: { action: "remove", pageId: "visible" } },
+      "remove-unchanged": { tool: "dashboard_page", args: { action: "remove", pageId: "visible" } },
+      "person-publish": {
+        tool: "dashboard_page",
+        args: { action: "publish", pageId: "visible", password: "example-unlock-phrase" },
+      },
+      "person-read": { tool: "dashboard_page", args: { action: "read", pageId: "private" } },
+      "member-delegate": {
+        tool: "send_message",
+        args: { recipientAgentIds: [helper.id], text: "STEP:helper-read", expectsReply: false },
+      },
+      "helper-read": { tool: "dashboard_page", args: { action: "read", pageId: "private" } },
       "member-list": { tool: "list_agents", args: {} },
       "person-list": { tool: "list_agents", args: {} },
       "member-send-secret": {
@@ -285,6 +323,91 @@ try {
     }),
   );
 
+  for (const step of [
+    "member-pages",
+    "member-read",
+    "member-show",
+    "member-publish",
+    "member-delegate",
+    "person-read",
+  ]) {
+    await runCauseEffect(
+      agents.sendMessage({ agentId: lead.id, text: `STEP:${step}` }, step === "person-read" ? PERSON : MEMBER),
+    );
+    const reply = await stepResult(step);
+    await idle(lead.id);
+    if (step === "member-pages")
+      pass(
+        "The member sees only the visible page",
+        reply.success && reply.text.includes("visible") && !reply.text.includes("private"),
+      );
+    else if (step === "person-read")
+      pass("The local user can read the hidden report", reply.success && reply.text.includes("Report for private"));
+    else if (step === "member-publish")
+      pass("The member cannot publish", !reply.success && reply.text.includes("server owner or admin"));
+    else if (step === "member-delegate") {
+      const delegated = await stepResult("helper-read");
+      await idle(helper.id);
+      pass(
+        "Delegation preserves the page access limits",
+        reply.success && !delegated.success && delegated.text.includes("No Dashboard page"),
+      );
+    } else pass(`${step} does not reveal the hidden page`, !reply.success && reply.text.includes("No Dashboard page"));
+  }
+  autoApprove = false;
+  await runCauseEffect(agents.sendMessage({ agentId: lead.id, text: "STEP:person-publish" }, PERSON));
+  const approval = await waitFor("publication approval", () => approvals[0]);
+  await runCauseEffect(agents.respondToApproval({ requestId: approval.requestId, decision: "decline" }));
+  const declined = await stepResult("person-publish");
+  await idle(lead.id);
+  pass(
+    "The owner can decline publication without exposing the password",
+    approval.reason?.includes("visible") === true &&
+      !approval.reason.includes("example-unlock-phrase") &&
+      !declined.success &&
+      declined.text.includes("declined") &&
+      !declined.text.includes("example-unlock-phrase"),
+  );
+  await runCauseEffect(agents.sendMessage({ agentId: lead.id, text: "STEP:person-remove" }, PERSON));
+  const removal = await waitFor("deletion approval", () => approvals[1]);
+  await runCauseEffect(agents.respondToApproval({ requestId: removal.requestId, decision: "decline" }));
+  const kept = await stepResult("person-remove");
+  await idle(lead.id);
+  pass(
+    "The approval names the deletion and declining keeps the page",
+    removal.reason?.includes("Delete") === true &&
+      removal.reason.includes("visible") &&
+      !kept.success &&
+      dashboard.read("visible")?.title === "visible",
+  );
+  await runCauseEffect(agents.sendMessage({ agentId: lead.id, text: "STEP:remove-changed" }, PERSON));
+  const stale = await waitFor("approval before a change to the target", () => approvals[2]);
+  await runCauseEffect(
+    pages.mutate({ type: "write", page: { id: "visible", agentId: lead.id, title: "visible", markdown: "Updated" } }),
+  );
+  await runCauseEffect(agents.respondToApproval({ requestId: stale.requestId, decision: "accept" }));
+  const refused = await stepResult("remove-changed");
+  await idle(lead.id);
+  pass(
+    "Approval for the previous version cannot delete the changed page",
+    !refused.success && refused.text.includes("Dashboard changed") && dashboard.read("visible")?.markdown === "Updated",
+  );
+  await runCauseEffect(agents.sendMessage({ agentId: lead.id, text: "STEP:remove-unchanged" }, PERSON));
+  const current = await waitFor("approval before a change to another page", () => approvals[3]);
+  await runCauseEffect(
+    pages.mutate({
+      type: "write",
+      page: { id: "private", agentId: secret.id, title: "private", markdown: "Other update" },
+    }),
+  );
+  await runCauseEffect(agents.respondToApproval({ requestId: current.requestId, decision: "accept" }));
+  const removed = await stepResult("remove-unchanged");
+  await idle(lead.id);
+  pass(
+    "An update to another page does not cancel deletion of the approved page",
+    removed.success && dashboard.read("visible") === null && dashboard.read("private")?.markdown === "Other update",
+  );
+  autoApprove = true;
   await runCauseEffect(agents.sendMessage({ agentId: lead.id, text: "STEP:member-list" }, MEMBER));
   const memberList = await stepResult("member-list");
   await idle(lead.id);

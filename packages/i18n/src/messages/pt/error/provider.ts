@@ -24,30 +24,30 @@ export const messages = {
   "error.provider.acpOwnMcpServerFailed":
     "O {provider} não conseguiu iniciar o servidor MCP {name}, então a resposta parou. Este servidor está nas suas próprias configurações do {provider}, não no OpenBot. Remova ou repare o servidor lá e depois inicie um novo chat.",
   "error.provider.endpointsReadOnly":
-    "Os endpoints salvos foram gravados por uma versão mais recente do OpenBot, ou o arquivo não pode ser lido. Atualize o OpenBot para alterá-los.",
+    "Os endpoints salvos foram gravados por uma versão mais nova do OpenBot, ou o arquivo não pode ser lido. Atualize o OpenBot para alterá-los.",
   "error.provider.endpointNoSecureStorage":
-    "Este computador não tem armazenamento seguro, por isso não é possível salvar uma chave de API ou um cabeçalho. Remova esses dados ou use um endpoint que não exija credenciais.",
+    "Este computador não tem armazenamento seguro, então uma chave de API ou um cabeçalho não pode ser salvo. Remova-os ou use um endpoint que não precise de credenciais.",
   "error.provider.endpointDuplicate":
-    "Já existe um endpoint salvo com este ID de provedor. Remova-o primeiro ou use outro ID.",
-  "error.provider.endpointNotSaved": "Este endpoint não está salvo. Atualize a lista e tente novamente.",
+    "Já há um endpoint salvo com este ID de provedor. Remova-o antes ou use outro ID.",
+  "error.provider.endpointNotSaved": "Este endpoint não está salvo. Atualize a lista e tente de novo.",
   "error.provider.endpointKeyForNewAddress":
-    "O endereço aponta para outro servidor ou outra porta. Digite a chave de API e os cabeçalhos novamente para evitar que os dados salvos sejam enviados a ele.",
+    "O endereço tem um novo host ou porta. Digite a chave de API e os cabeçalhos de novo, para que os salvos não sejam enviados a ele.",
   "error.provider.endpointSecretUnreadable":
-    "Este computador não consegue ler a chave de API e os cabeçalhos salvos. Digite a chave de API e os cabeçalhos novamente para que nenhum deles seja perdido.",
-  "error.provider.discoveryTimeout": "{host} não respondeu a tempo.",
-  "error.provider.discoveryUnreachable": "O OpenBot não conseguiu se conectar a {host}.",
-  "error.provider.discoveryRedirect": "{host} enviou um redirecionamento. Digite o endereço final do servidor.",
-  "error.provider.discoveryRefused": "{host} recusou a solicitação. Verifique a chave de API e os cabeçalhos.",
-  "error.provider.discoveryHttp": "{host} respondeu com HTTP {status}.",
-  "error.provider.discoveryTooLarge": "A lista de modelos de {host} é muito grande.",
-  "error.provider.discoveryInvalid": "{host} não enviou uma lista de modelos compatível com OpenAI.",
+    "Este computador não consegue ler a chave de API e os cabeçalhos salvos. Digite a chave de API e os cabeçalhos de novo, para que nenhum deles se perca.",
+  "error.provider.discoveryTimeout": "{host} demorou demais para responder.",
+  "error.provider.discoveryUnreachable": "O OpenBot não pôde se conectar a {host}.",
+  "error.provider.discoveryRedirect": "{host} enviou um redirecionamento. Informe o endereço final do servidor.",
+  "error.provider.discoveryRefused": "{host} negou a solicitação. Confira a chave de API e os cabeçalhos.",
+  "error.provider.discoveryHttp": "{host} retornou HTTP {status}.",
+  "error.provider.discoveryTooLarge": "A lista de modelos de {host} é grande demais.",
+  "error.provider.discoveryInvalid": "{host} não enviou uma lista de modelos compatível com a OpenAI.",
   "error.provider.detectionSettingsReadOnly":
-    "As configurações de detecção foram gravadas por uma versão mais recente do OpenBot, ou o arquivo não pode ser lido. Atualize o OpenBot para alterá-las.",
+    "As configurações de detecção foram gravadas por uma versão mais nova do OpenBot, ou o arquivo não pode ser lido. Atualize o OpenBot para alterá-las.",
   "error.provider.detectionEntryInvalid":
-    "Um endereço deve ser uma URL http:// ou https:// sem senha, e uma pasta deve ser um caminho absoluto.",
-  "error.provider.detectionEntriesTooMany": "Há endereços ou pastas demais.",
-  "error.provider.credentialFileUnreadable": "O arquivo de credenciais do provedor não pode ser lido.",
-  "error.provider.credentialFileTooLarge": "O arquivo de credenciais do provedor é muito grande.",
+    "Os endereços devem ser URLs http:// ou https:// sem senha, e as pastas devem ter caminho absoluto.",
+  "error.provider.detectionEntriesTooMany": "Endereços ou pastas em excesso.",
+  "error.provider.credentialFileUnreadable": "O arquivo de credenciais do provedor está ilegível.",
+  "error.provider.credentialFileTooLarge": "O arquivo de credenciais do provedor é grande demais.",
   "error.provider.environmentNameInvalid":
     "{name} não é um nome de variável válido. Use letras, dígitos e _, sem começar com um dígito.",
   "error.provider.environmentNameReserved": "O OpenBot define {name} para este provedor. Remova esta variável.",
@@ -56,135 +56,135 @@ export const messages = {
   "error.provider.environmentTooMany": "Um provedor pode ter no máximo {limit} variáveis.",
   "error.provider.environmentSecretsTooLarge":
     "Os valores sensíveis são longos demais juntos. Salve valores mais curtos ou menos valores.",
-  "error.provider.archiveSpecialFile":
-    "O arquivo compactado do ambiente de execução contém um link ou arquivo especial.",
-  "error.provider.archiveUnsafePath": "O arquivo compactado do ambiente de execução contém um caminho inseguro.",
-  "error.provider.runtimeSpecialFile": "O ambiente de execução contém um link ou arquivo especial.",
-  "error.provider.codexArchivePath": "O arquivo compactado do Codex tem um caminho inesperado.",
-  "error.provider.codexVersionUnexpected": "Versão inesperada do ambiente de execução do Codex.",
-  "error.provider.claudeArchivePath": "O arquivo compactado do Claude tem um caminho inesperado.",
-  "error.provider.claudePackageMismatch": "O pacote do Claude não corresponde ao catálogo de ambientes de execução.",
-  "error.provider.claudeChecksum": "A soma de verificação do ambiente de execução do Claude não corresponde.",
-  "error.provider.claudeLicenseChecksum": "A soma de verificação da licença do Claude não corresponde.",
-  "error.provider.opencodeArchivePath": "O arquivo compactado do OpenCode tem um caminho inesperado.",
-  "error.provider.opencodePackageMismatch":
-    "O pacote do OpenCode não corresponde ao catálogo de ambientes de execução.",
-  "error.provider.opencodeChecksum": "A soma de verificação do ambiente de execução do OpenCode não corresponde.",
-  "error.provider.opencodeLicenseChecksum": "A soma de verificação da licença do OpenCode não corresponde.",
-  "error.provider.grokChecksum": "A soma de verificação do ambiente de execução do Grok não corresponde.",
-  "error.provider.grokLicenseChecksum": "A soma de verificação da licença do Grok não corresponde.",
-  "error.provider.grokNoticesChecksum": "A soma de verificação dos avisos do Grok não corresponde.",
-  "error.provider.bunArchivePath": "O arquivo compactado do Bun tem um caminho inesperado.",
-  "error.provider.bunPackageMismatch": "O pacote do Bun não corresponde ao catálogo de ambientes de execução.",
-  "error.provider.bunChecksum": "A soma de verificação do ambiente de execução do Bun não corresponde.",
-  "error.provider.bunLicenseChecksum": "A soma de verificação da licença do Bun não corresponde.",
-  "error.provider.bunxDamaged": "O executor do gerenciador de pacotes do Bun está ausente ou danificado.",
+  "error.provider.archiveSpecialFile": "O arquivo do ambiente de execução contém um link ou arquivo especial.",
+  "error.provider.archiveUnsafePath": "O arquivo do ambiente de execução contém um caminho inseguro.",
+  "error.provider.runtimeSpecialFile": "O runtime contém um link ou arquivo especial.",
+  "error.provider.codexArchivePath": "O arquivo do Codex tem um caminho inesperado.",
+  "error.provider.codexVersionUnexpected": "Versão inesperada do runtime do Codex.",
+  "error.provider.claudeArchivePath": "O arquivo do Claude tem um caminho inesperado.",
+  "error.provider.claudePackageMismatch": "O pacote do Claude não corresponde ao catálogo de runtimes.",
+  "error.provider.claudeChecksum": "Checksum do ambiente de execução do Claude não confere.",
+  "error.provider.claudeLicenseChecksum": "Checksum da licença do Claude não confere.",
+  "error.provider.opencodeArchivePath": "O arquivo do OpenCode tem um caminho inesperado.",
+  "error.provider.opencodePackageMismatch": "O pacote do OpenCode não corresponde ao catálogo de runtimes.",
+  "error.provider.opencodeChecksum": "Checksum do ambiente de execução do OpenCode não confere.",
+  "error.provider.opencodeLicenseChecksum": "Checksum da licença do OpenCode não confere.",
+  "error.provider.grokChecksum": "Checksum do ambiente de execução do Grok não confere.",
+  "error.provider.grokLicenseChecksum": "Checksum da licença do Grok não confere.",
+  "error.provider.grokNoticesChecksum": "Checksum dos avisos do Grok não confere.",
+  "error.provider.bunArchivePath": "O arquivo do Bun tem um caminho inesperado.",
+  "error.provider.bunPackageMismatch": "O pacote do Bun não corresponde ao catálogo de runtimes.",
+  "error.provider.bunChecksum": "Checksum do ambiente de execução do Bun não confere.",
+  "error.provider.bunLicenseChecksum": "Checksum da licença do Bun não confere.",
+  "error.provider.bunxDamaged": "O executor do gerenciador de pacotes Bun está ausente ou danificado.",
   "error.provider.releaseSourcesUnreachable":
-    "O OpenBot não conseguiu acessar as fontes de versões dos provedores. Verifique a conexão e tente novamente.",
+    "O OpenBot não conseguiu acessar as fontes de versões do provedor. Verifique a conexão e tente novamente.",
   "error.provider.runtimesUnsupported":
-    "Os ambientes de execução dos provedores não estão disponíveis nesta plataforma.",
-  "error.provider.closing": "O OpenBot está fechando.",
+    "Os ambientes de execução de provedores não estão disponíveis nesta plataforma.",
+  "error.provider.closing": "O OpenBot está sendo encerrado.",
   "error.provider.removeWhileOn": "Desative o provedor antes de remover o download dele.",
   "error.provider.removeWhileDownloading": "Aguarde o fim do download e depois remova.",
   "error.provider.removeIncomplete": "Um programa usa arquivos desta CLI. Feche-o e tente de novo.",
   "error.provider.removeDownloadsFailed": "Não foi possível remover os downloads da CLI de {providers}.",
-  "error.provider.cliOverride": "Remova a substituição explícita do caminho da CLI antes de atualizar pelo OpenBot.",
-  "error.provider.runtimeUpdateIncomplete": "A atualização do ambiente de execução não foi concluída.",
-  "error.provider.downloadHttp": "O download do ambiente de execução falhou com HTTP {status}.",
-  "error.provider.downloadNoData": "O download do ambiente de execução não retornou dados.",
+  "error.provider.cliOverride": "Remova a substituição explícita do caminho da CLI antes de atualizar no OpenBot.",
+  "error.provider.runtimeUpdateIncomplete": "A atualização do runtime não foi concluída.",
+  "error.provider.downloadHttp": "O download do runtime falhou com HTTP {status}.",
+  "error.provider.downloadNoData": "O download do runtime não retornou dados.",
   "error.provider.downloadStalled":
     "O download parou porque nenhum dado chegou durante um minuto. Verifique a conexão com a internet e tente novamente.",
   "error.provider.downloadUnreachable":
     "O OpenBot não conseguiu baixar um arquivo do ambiente de execução. Verifique a conexão com a internet e tente novamente.",
-  "error.provider.downloadSize": "O download do ambiente de execução tem um tamanho inesperado.",
-  "error.provider.downloadIntegrity": "O download do ambiente de execução falhou na verificação de integridade.",
+  "error.provider.downloadSize": "O download do runtime tem um tamanho inesperado.",
+  "error.provider.downloadIntegrity": "O download do runtime falhou na verificação de integridade.",
   "error.provider.runtimeReplacing":
-    "Não foi possível instalar o ambiente de execução porque outra instância está substituindo-o.",
+    "Não foi possível instalar o ambiente de execução porque outra instância o está substituindo.",
   "error.provider.runtimeFilesInUse":
     "Não foi possível instalar o ambiente de execução porque outro programa está com os arquivos dele abertos. Feche esse programa e tente de novo.",
   "error.provider.runtimeInstallFailed":
     "O download terminou, mas o OpenBot não conseguiu instalar os arquivos. Um antivírus ou outro programa pode bloqueá-los. Tente novamente.",
   "error.provider.runtimeSetupFailed": "O OpenBot não conseguiu concluir a configuração. Tente novamente.",
-  "error.provider.metadataHttp": "O download dos metadados do ambiente de execução falhou com HTTP {status}.",
-  "error.provider.metadataIntegrity": "Os metadados do ambiente de execução falharam na verificação de integridade.",
-  "error.provider.diskSpace": "Não há espaço livre em disco suficiente para este provedor.",
-  "error.provider.unexpectedVersion": "O ambiente de execução do provedor retornou uma versão inesperada.",
-  "error.provider.metadataNoData": "O download dos metadados do ambiente de execução não retornou dados.",
-  "error.provider.metadataTooLarge": "Os metadados do ambiente de execução são muito grandes.",
+  "error.provider.metadataHttp": "O download dos metadados do runtime falhou com HTTP {status}.",
+  "error.provider.metadataIntegrity": "Os metadados do runtime falharam na verificação de integridade.",
+  "error.provider.diskSpace": "Falta espaço livre em disco para este provedor.",
+  "error.provider.unexpectedVersion": "O runtime do provedor retornou uma versão inesperada.",
+  "error.provider.metadataNoData": "O download dos metadados do runtime não retornou dados.",
+  "error.provider.metadataTooLarge": "Os metadados do ambiente de execução são grandes demais.",
   "error.provider.requestFailed": "O OpenBot não conseguiu baixar {url}. {reason}",
-  "error.provider.installRecordMismatch": "O registro de instalação do ambiente de execução não corresponde.",
-  "error.provider.runtimeChecksum": "A soma de verificação do ambiente de execução do provedor não corresponde.",
-  "error.provider.codexReleaseShape": "A versão do Codex tem um formato inesperado.",
-  "error.provider.codexReleaseNoDownload": "A versão do Codex não tem um download verificável para este computador.",
-  "error.provider.claudeReleaseShape": "A versão do Claude tem um formato inesperado.",
-  "error.provider.grokReleaseVersion": "A versão publicada do Grok tem um número de versão inesperado.",
-  "error.provider.blockedListShape": "A lista de versões bloqueadas tem um formato inesperado.",
-  "error.provider.releaseNoDownload": "A versão de {name} não tem um download verificável.",
-  "error.provider.releaseSizeUnknown": "O download da versão não tem um tamanho conhecido.",
-  "error.provider.releaseMetadataNotObject": "Os metadados da versão não são um objeto JSON.",
-  "error.provider.releaseCheckHttp": "A verificação de versões falhou com HTTP {status}.",
-  "error.provider.releaseMetadataTooLarge": "Os metadados da versão são muito grandes.",
-  "error.provider.idInvalid": "Um ID de provedor deve conter letras minúsculas, dígitos, `-` ou `_`.",
-  "error.provider.baseUrlInvalid": "A URL base não é uma URL.",
-  "error.provider.baseUrlProtocol": "A URL base deve começar com http:// ou https://.",
+  "error.provider.installRecordMismatch": "O registro de instalação do ambiente de execução não confere.",
+  "error.provider.runtimeChecksum": "Checksum do ambiente de execução do provedor não confere.",
+  "error.provider.codexReleaseShape": "O formato da versão do Codex é inesperado.",
+  "error.provider.codexReleaseNoDownload": "A versão do Codex não tem download verificável para este computador.",
+  "error.provider.claudeReleaseShape": "O formato da versão do Claude é inesperado.",
+  "error.provider.grokReleaseVersion": "A versão do Grok tem um número de versão inesperado.",
+  "error.provider.blockedListShape": "O formato da lista de versões bloqueadas é inesperado.",
+  "error.provider.releaseNoDownload": "A versão do {name} não tem download verificável.",
+  "error.provider.releaseSizeUnknown": "O download da versão não tem tamanho conhecido.",
+  "error.provider.releaseMetadataNotObject": "Os metadados da versão não formam um objeto JSON.",
+  "error.provider.releaseCheckHttp": "A verificação da versão falhou com HTTP {status}.",
+  "error.provider.releaseMetadataTooLarge": "Os metadados da versão são grandes demais.",
+  "error.provider.idInvalid": "Um ID de provedor deve ter letras minúsculas, dígitos, `-` ou `_`.",
+  "error.provider.baseUrlInvalid": "A URL base não é uma URL válida.",
+  "error.provider.baseUrlProtocol": "A URL base precisa começar com http:// ou https://.",
   "error.provider.baseUrlCredentials":
-    "A URL base não deve conter nome de usuário nem senha. Coloque a credencial em um cabeçalho.",
-  "error.provider.modelsRequired": "É necessário informar pelo menos um modelo.",
-  "error.provider.modelsTooMany": "Há modelos demais.",
-  "error.provider.modelIdCharacter": "Um ID de modelo contém um caractere inválido.",
-  "error.provider.modelIdDuplicate": "Dois modelos têm o mesmo ID.",
+    "A URL base não pode conter nome de usuário nem senha. Coloque a credencial em um cabeçalho.",
+  "error.provider.modelsRequired": "É preciso pelo menos um modelo.",
+  "error.provider.modelsTooMany": "Modelos em excesso.",
+  "error.provider.modelIdCharacter": "Um ID de modelo tem um caractere que não pode ser usado.",
+  "error.provider.modelIdDuplicate": "Há dois modelos com o mesmo ID.",
   "error.provider.contextWindowInvalid":
     "A janela de contexto de um modelo deve ser um número inteiro de tokens entre {min} e {max}.",
   "error.provider.maxOutputInvalid":
     "A saída máxima de um modelo deve ser um número inteiro de tokens entre {min} e {max}.",
   "error.provider.reasoningEffortsInvalid": "Os níveis de esforço de um modelo não são válidos.",
   "error.provider.inputsInvalid": "Os tipos de entrada de um modelo não são válidos.",
-  "error.provider.headersTooMany": "Há cabeçalhos demais.",
-  "error.provider.headerNameCharacter": "O nome de um cabeçalho contém um caractere não permitido pelo HTTP.",
-  "error.provider.headerNameTooLong": "O nome de um cabeçalho é muito longo.",
-  "error.provider.headerNameDuplicate": "Dois cabeçalhos têm o mesmo nome.",
-  "error.provider.headerValueInvalid": "O valor de um cabeçalho está ausente ou é muito longo.",
+  "error.provider.headersTooMany": "Cabeçalhos em excesso.",
+  "error.provider.headerNameCharacter": "Um nome de cabeçalho tem um caractere que o HTTP não permite.",
+  "error.provider.headerNameTooLong": "Um nome de cabeçalho é longo demais.",
+  "error.provider.headerNameDuplicate": "Há dois cabeçalhos com o mesmo nome.",
+  "error.provider.headerValueInvalid": "Um valor de cabeçalho está ausente ou é longo demais.",
   "error.provider.headerValueMissing": "Digite um valor para o cabeçalho {name}.",
-  "error.provider.apiKeyTooLong": "A chave de API é muito longa.",
-  "error.provider.localOnly": "Os provedores só podem ser alterados no computador que executa os agentes.",
-  "error.provider.keyRequired": "É necessário informar uma chave de provedor.",
-  "error.provider.keyTooLong": "A chave do provedor é muito longa.",
+  "error.provider.apiKeyTooLong": "A chave de API é longa demais.",
+  "error.provider.localOnly": "Os provedores só podem ser alterados no computador em que os agentes rodam.",
+  "error.provider.keyRequired": "A chave do provedor é obrigatória.",
+  "error.provider.keyTooLong": "A chave do provedor é longa demais.",
   "error.provider.keyInvalidCharacters":
     "A chave do provedor contém um espaço ou um caractere que uma chave não pode conter.",
-  "error.provider.noModel": "O provedor selecionado não tem nenhum modelo disponível.",
-  "error.provider.noModelNamed": "{provider} não tem nenhum modelo disponível.",
+  "error.provider.noModel": "O provedor selecionado não tem modelo disponível.",
+  "error.provider.noModelNamed": "{provider} não tem modelo disponível.",
   "error.provider.acpModelsNotLoaded": "O {provider} não conseguiu carregar os modelos. Envie sua mensagem de novo.",
   "error.provider.acpNoModels":
-    "A CLI ACP não anunciou nenhum modelo ACP. O OpenBot não vai escolher um modelo alternativo por suposição.",
-  "error.provider.endpointRemoveBusy": "Aguarde o turno ativo e a fila terminarem antes de remover este endpoint.",
+    "A CLI ACP não anunciou nenhum modelo ACP. O OpenBot não vai adivinhar um modelo reserva.",
+  "error.provider.endpointRemoveBusy": "Antes de remover este endpoint, aguarde o fim do turno ativo e da fila.",
   "error.provider.codexOutdated": "A CLI do Codex {version} é muito antiga. O OpenBot exige 0.156.0 ou posterior.",
-  "error.provider.codexNotStarted": "A CLI do Codex foi encontrada, mas não foi possível iniciá-la.",
+  "error.provider.codexNotStarted": "A CLI do Codex foi encontrada, mas não pôde ser iniciada.",
   "error.provider.codexNotStartedHint":
-    "A CLI do Codex foi encontrada, mas não foi possível iniciá-la. Execute `codex --version` em um novo terminal.",
+    "A CLI do Codex foi encontrada, mas não pôde ser iniciada. Execute `codex --version` em um novo terminal.",
   "error.provider.codexManagedNotStarted":
     "O ChatGPT foi baixado, mas não foi possível iniciá-lo. Baixe-o novamente no OpenBot.",
-  "error.provider.codexMissing": "O ChatGPT não foi baixado. Baixe-o no OpenBot para continuar.",
-  "error.provider.claudeOutdated": "O Claude Code {version} é muito antigo. O OpenBot exige 2.1.232 ou posterior.",
-  "error.provider.claudeNotStarted": "A CLI do Claude foi encontrada, mas não foi possível iniciá-la.",
+  "error.provider.codexMissing": "O ChatGPT ainda não foi baixado. Baixe-o no OpenBot para continuar.",
+  "error.provider.claudeOutdated":
+    "O Claude Code {version} é antigo demais. O OpenBot exige a versão 2.1.232 ou mais nova.",
+  "error.provider.claudeNotStarted": "A CLI do Claude foi encontrada, mas não pôde ser iniciada.",
   "error.provider.claudeNotStartedHint":
-    "A CLI do Claude foi encontrada, mas não foi possível iniciá-la. Execute `claude --version` em um novo terminal.",
+    "A CLI do Claude foi encontrada, mas não pôde ser iniciada. Execute `claude --version` em um novo terminal.",
   "error.provider.claudeManagedNotStarted":
     "O Claude foi baixado, mas não foi possível iniciá-lo. Baixe-o novamente no OpenBot.",
-  "error.provider.claudeMissing": "O Claude não foi baixado. Baixe-o no OpenBot para continuar.",
-  "error.provider.grokOutdated": "A CLI do Grok {version} é muito antiga. O OpenBot exige 1.0.5 ou posterior.",
-  "error.provider.grokNotStarted": "A CLI do Grok foi encontrada, mas não foi possível iniciá-la.",
+  "error.provider.claudeMissing": "O Claude ainda não foi baixado. Baixe-o no OpenBot para continuar.",
+  "error.provider.grokOutdated":
+    "A CLI do Grok {version} é antiga demais. O OpenBot exige a versão 1.0.5 ou mais nova.",
+  "error.provider.grokNotStarted": "A CLI do Grok foi encontrada, mas não pôde ser iniciada.",
   "error.provider.grokNotStartedHint":
-    "A CLI do Grok foi encontrada, mas não foi possível iniciá-la. Execute `grok --version` em um novo terminal.",
-  "error.provider.grokMissing": "O Grok não foi baixado. Baixe-o no OpenBot para continuar.",
-  "error.provider.opencodeNotStarted": "O OpenCode não conseguiu iniciar. Execute `opencode --version` em um terminal.",
-  "error.provider.opencodeMissing": "O OpenCode não foi baixado. Baixe-o no OpenBot para continuar.",
-  "error.provider.codexVersionUnreadable": "Não foi possível ler a versão da CLI do Codex.",
-  "error.provider.claudeVersionUnreadable": "Não foi possível ler a versão da CLI do Claude.",
-  "error.provider.grokVersionUnreadable": "Não foi possível ler a versão da CLI do Grok.",
-  "error.provider.opencodeVersionUnreadable": "Não foi possível ler a versão da CLI do OpenCode.",
-  "error.provider.bunVersionUnreadable": "Não foi possível ler a versão do ambiente de execução do Bun.",
-  "error.provider.connectBeforeProfile": "Conecte o provedor selecionado antes de gerar um perfil.",
-  "error.provider.cliNotReady": "A CLI de {provider} não está pronta ou não está autenticada.",
+    "A CLI do Grok foi encontrada, mas não pôde ser iniciada. Execute `grok --version` em um novo terminal.",
+  "error.provider.grokMissing": "O Grok ainda não foi baixado. Baixe-o no OpenBot para continuar.",
+  "error.provider.opencodeNotStarted": "O OpenCode não pôde iniciar. Execute `opencode --version` em um terminal.",
+  "error.provider.opencodeMissing": "O OpenCode ainda não foi baixado. Baixe-o no OpenBot para continuar.",
+  "error.provider.codexVersionUnreadable": "Falha ao ler a versão da CLI do Codex.",
+  "error.provider.claudeVersionUnreadable": "Falha ao ler a versão da CLI do Claude.",
+  "error.provider.grokVersionUnreadable": "Falha ao ler a versão da CLI do Grok.",
+  "error.provider.opencodeVersionUnreadable": "Falha ao ler a versão da CLI do OpenCode.",
+  "error.provider.bunVersionUnreadable": "Falha ao ler a versão do runtime do Bun.",
+  "error.provider.connectBeforeProfile": "Antes de gerar um perfil, conecte o provedor selecionado.",
+  "error.provider.cliNotReady": "A CLI de {provider} não está pronta ou conectada.",
   "error.provider.cliTimedOut":
     "{provider} não respondeu a tempo. O computador pode estar ocupado. O OpenBot tentará de novo.",
   "error.provider.cliTimedOutRefresh":
@@ -212,28 +212,30 @@ export const messages = {
     "{provider} não iniciou várias vezes seguidas. O OpenBot tentará novamente na próxima mensagem ou rotina. Para tentar agora, atualize os provedores.",
   "error.provider.tempDiskSpace":
     "{provider} precisa de pelo menos 1 GB de espaço livre em disco para iniciar. Libere espaço e depois atualize os provedores.",
-  "error.provider.noCodeSignIn": "Não é possível entrar em {provider} com um código.",
+  "error.provider.noCodeSignIn": "Não é possível entrar no {provider} com um código.",
   "error.provider.codeLoginNoLink": "O provedor não mostrou um link de login. Tente novamente.",
   "error.provider.hostSignInEnded": "O login em {provider} não foi concluído. Tente novamente.",
   "error.provider.codeLoginNotWaiting": "Nenhum login está aguardando um código. Inicie o login novamente.",
   "error.provider.codeLoginBadCode": "Cole o código mostrado na página de login.",
   "error.provider.codeLoginRefused": "O provedor não aceitou o código. Inicie o login novamente.",
   "error.provider.codeLoginUnsupported":
-    "Este servidor não permite entrar com um código colado. Entre pelo navegador no computador do servidor.",
+    "Este servidor não pode entrar com um código colado. Entre no computador do servidor, no navegador dele.",
   "error.provider.claudeLoginNotSaved":
     "O Claude não conseguiu salvar o login no Mac. Reinicie o Mac que executa o OpenBot e conecte o Claude novamente.",
-  "error.provider.cliBusyRetry": "A CLI de {provider} está executando um turno. Aguarde o término e tente novamente.",
+  "error.provider.cliBusyRetry":
+    "A CLI de {provider} está trabalhando em um turno. Aguarde ela terminar e tente novamente.",
   "error.provider.cliSigningIn": "A CLI de {provider} está entrando na conta. Conclua ou cancele o login e atualize.",
-  "error.provider.cliBusyUpdate": "A CLI de {provider} está executando um turno. Aguarde o término e atualize.",
-  "error.provider.cliSelectFailed": "O OpenBot não conseguiu selecionar a CLI instalada e gerenciada.",
-  "error.provider.noAuthenticatedAccount": "{provider} não retornou uma conta autenticada.",
+  "error.provider.cliBusyUpdate": "A CLI de {provider} está trabalhando em um turno. Aguarde ela terminar e atualize.",
+  "error.provider.cliSelectFailed": "O OpenBot não conseguiu selecionar a CLI gerenciada instalada.",
+  "error.provider.noAuthenticatedAccount": "O {provider} não retornou uma conta autenticada.",
   "error.provider.codexModelProvider":
     "O Codex neste computador usa outro provedor de modelos, e esse provedor não usa login do ChatGPT nem chave de API da OpenAI. Os agentes do ChatGPT já podem usar esse provedor. Para usar sua conta do ChatGPT, volte o provedor de modelos do Codex para OpenAI.",
   "error.provider.signInExpired": "Seu login em {provider} expirou. Entre novamente para continuar.",
-  "error.provider.cliActivateFailed": "O OpenBot não conseguiu ativar a CLI gerenciada.",
+  "error.provider.cliActivateFailed": "O OpenBot não pôde ativar a CLI gerenciada.",
   "error.provider.noMainlandChinaSignIn": "{provider} não tem login para a China continental.",
   "error.provider.cliNewVersionNotStarted": "A nova versão não foi iniciada.",
-  "error.provider.cliBusyReconnect": "A CLI de {provider} está executando um turno. Aguarde o término e reconecte.",
+  "error.provider.cliBusyReconnect":
+    "A CLI de {provider} está trabalhando em um turno. Aguarde ela terminar e reconecte.",
   "error.provider.cliBusySignOut":
     "A CLI do {provider} está processando um turno. Aguarde terminar e depois desconecte.",
   "error.provider.opencodeCredentialsRejected":
@@ -273,14 +275,16 @@ export const messages = {
   "error.provider.opencodeGoRequestRefused":
     "O OpenCode Go recusou a solicitação. Uma nova chave de API não resolve isso. Seu plano do OpenCode Go pode não estar ativo, ou o OpenCode Go pode bloquear sua rede: alguns serviços bloqueiam VPNs, proxies ou alguns países. Verifique se o seu plano está ativo no OpenCode Console ou desative a VPN e tente novamente. Você também pode escolher outro modelo.",
   "error.provider.opencodeServiceFailure":
-    "O OpenCode não conseguiu concluir este turno porque seu serviço local falhou. Tente novamente. Se o erro continuar, reconecte o OpenCode em Configurações.",
+    "O OpenCode não conseguiu concluir este turno porque o serviço local dele falhou. Tente novamente. Se o erro continuar, reconecte o OpenCode em Configurações.",
+  "error.provider.opencodeStorageFailure":
+    "O OpenCode não conseguiu salvar este turno no próprio armazenamento, então o turno parou. Envie sua mensagem novamente. Se isso acontecer com frequência, deixe menos agentes do OpenCode trabalhando ao mesmo tempo e verifique se o disco tem espaço livre.",
   "error.provider.opencodeEventTooLarge":
     "O OpenCode parou porque um agente abriu um arquivo grande demais para ele. Isso parou o trabalho de todos os agentes do OpenCode ao mesmo tempo. Envie sua mensagem novamente. Peça aos seus agentes que não abram arquivos maiores que cerca de 7 MB.",
   "error.provider.opencodeStillStarting": "O OpenCode não terminou de carregar a tempo. O OpenBot vai tentar de novo.",
   "error.provider.opencodeRateLimited":
-    "O provedor do modelo recusou a solicitação por causa do limite de requisições. Aguarde alguns minutos ou escolha outro modelo e tente novamente.\n{detail}",
+    "O provedor do modelo recusou a solicitação por causa do limite de taxa dele. Aguarde alguns minutos ou escolha outro modelo e tente novamente.\n{detail}",
   "error.provider.opencodeBilling":
-    "O provedor do modelo recusou a solicitação por causa da cobrança da conta. Aguardar não resolve isso. Adicione uma forma de pagamento ou saldo à conta do provedor, ou escolha outro modelo.\n{detail}",
+    "O provedor do modelo recusou a solicitação por causa da cobrança da conta. Esperar não resolve. Adicione uma forma de pagamento ou fundos na conta do provedor, ou escolha outro modelo.\n{detail}",
   "error.provider.opencodeInvalidUpload":
     "O provedor de modelos do OpenCode reportou uma requisição de upload inválida. Escolha outro modelo e continue. Verifique as rotinas salvas antes de recriá-las.\n{detail}",
   "error.provider.opencodeUnreadableContent":
@@ -289,10 +293,12 @@ export const messages = {
     "O servidor do modelo ficou sem memória para esta conversa. Comece uma nova conversa, ou carregue o modelo com um contexto menor e informe a mesma janela nas configurações do provedor no OpenBot.",
   "error.provider.opencodeContextTooSmall":
     "Esta conversa não cabe na janela de contexto do modelo. No Ollama ou no LM Studio, carregue o modelo com um contexto maior e informe a mesma janela nas configurações do provedor no OpenBot. Ou escolha um modelo maior.",
+  "error.provider.opencodeTokensPerMinuteTooSmall":
+    "O plano do provedor do modelo aceita só {limit} tokens por minuto. Esta mensagem precisa de {requested} tokens, porque também contém as instruções e as ferramentas do agente. Aguardar ou enviar uma mensagem mais curta não resolve isso. Escolha outro modelo, ou um plano maior na conta do provedor.",
   "error.provider.opencodeFreeLimit":
     "Os modelos gratuitos do OpenCode atingiram o limite de uso. Todos os modelos gratuitos compartilham esse limite. Para continuar, cole uma chave do OpenCode Go nas configurações do OpenCode ou escolha um modelo de outro provedor.",
   "error.provider.opencodeProviderFailed":
-    "Ocorreu uma falha no provedor do modelo. Sua conexão não é a causa. Tente novamente mais tarde ou escolha outro modelo.\n{detail}",
+    "O provedor do modelo falhou do lado dele. Sua conexão não é a causa. Tente mais tarde ou escolha outro modelo.\n{detail}",
   "error.provider.opencodeModelUnavailable":
     "Este modelo não está disponível para você. Escolha outro modelo para este agente.\n{detail}",
   "error.provider.opencodeIncompleteReply":
@@ -308,7 +314,7 @@ export const messages = {
   "error.provider.opencodeSafetyBlocked":
     "O provedor do modelo bloqueou esta mensagem por causa das regras de segurança dele. Envie sua solicitação de novo com outras palavras. Se ele também bloquear suas próximas mensagens, inicie um novo chat ou escolha outro modelo.",
   "error.provider.opencodeNetwork":
-    "O OpenCode não conseguiu se conectar ao provedor do modelo. Verifique a conexão de rede do computador que executa o OpenBot e tente novamente.\n{detail}",
+    "O OpenCode não conseguiu se conectar ao provedor do modelo. Verifique a conexão de rede do computador que executa o OpenBot e tente de novo.\n{detail}",
   "error.provider.codexStateBusy":
     "O ChatGPT ainda está preparando o histórico local após uma inicialização anterior. Aguarde alguns minutos e tente novamente.",
   "error.provider.codexWorkspaceMissing":
@@ -347,22 +353,26 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} encerrou o turno sem resposta. No canal, clique em Continuar para executar a tarefa novamente, ou em Reatribuir para passá-la a outro membro.",
   "error.provider.acpProcessStopped": "{provider} parou antes de responder. Envie a mensagem novamente.",
-  "error.provider.chatgptPageFailed": "O OpenBot não conseguiu abrir a página de conexão do ChatGPT.",
-  "error.provider.noneReady": "Nenhum provedor de agentes está pronto.",
-  "error.provider.claudeTurnActive": "Aguarde o turno ativo do Claude terminar antes de atualizar seu contexto.",
+  "error.provider.lowMemoryStopped":
+    "{provider} parou enquanto este servidor estava com pouca memória. Deixe menos agentes trabalhando ao mesmo tempo e depois envie a mensagem novamente.",
+  "error.provider.lowMemoryStoppedHosted":
+    "{provider} parou enquanto este servidor estava com pouca memória. Deixe menos agentes trabalhando ao mesmo tempo e depois envie a mensagem novamente. Um plano maior oferece mais memória ao servidor.",
+  "error.provider.chatgptPageFailed": "O OpenBot não pôde abrir a página de conexão do ChatGPT.",
+  "error.provider.noneReady": "Nenhum provedor de agente está pronto.",
+  "error.provider.claudeTurnActive": "Aguarde o turno ativo do Claude antes de atualizar o contexto dele.",
   "error.provider.codexLoginRequired": "O Codex exige login com uma assinatura do ChatGPT. Execute `codex login`.",
-  "error.provider.cliUpdateFailed": "O OpenBot não conseguiu atualizar a CLI de {provider}. {reason}",
-  "error.provider.tryAgain": "Tente novamente.",
-  "error.provider.noAgentProcess": "{provider} não tem nenhum processo em execução para este agente.",
-  "error.provider.stoppedBeforeAgentProcess": "{provider} parou antes de o processo do agente iniciar.",
+  "error.provider.cliUpdateFailed": "O OpenBot não pôde atualizar a CLI do {provider}. {reason}",
+  "error.provider.tryAgain": "Tente de novo.",
+  "error.provider.noAgentProcess": "O {provider} não tem nenhum processo em execução para este agente.",
+  "error.provider.stoppedBeforeAgentProcess": "O {provider} parou antes de o processo do agente iniciar.",
   "error.provider.archiveUnreadable":
-    "O arquivo compactado do ambiente de execução não pode ser lido ou usa um formato incompatível.",
-  "error.provider.antigravityMissing": "O Gemini não foi baixado. Baixe-o no OpenBot para continuar.",
-  "error.provider.antigravityNotStarted": "O servidor do Gemini foi encontrado, mas não é possível ler sua versão.",
+    "O arquivo do ambiente de execução não pode ser lido ou usa um formato não compatível.",
+  "error.provider.antigravityMissing": "O Gemini ainda não foi baixado. Baixe-o no OpenBot para continuar.",
+  "error.provider.antigravityNotStarted": "O servidor do Gemini foi encontrado, mas a versão dele não pode ser lida.",
   "error.provider.antigravityOverrideInvalid":
     "O servidor do Gemini em OPENBOT_ANTIGRAVITY_PATH não existe ou não é executável. Corrija o caminho ou remova a variável e reinicie o OpenBot.",
-  "error.provider.antigravityVersionUnreadable": "Não foi possível ler a versão do servidor do Gemini.",
-  "error.provider.antigravitySignIn": "Entre com o Google para usar o Gemini.",
+  "error.provider.antigravityVersionUnreadable": "Falha ao ler a versão do servidor do Gemini.",
+  "error.provider.antigravitySignIn": "Faça login com o Google para usar o Gemini.",
   "error.provider.antigravityModelAtCapacity":
     "O Google não tem capacidade livre para este modelo do Gemini agora. A cota do seu plano não é a causa. Tente novamente em alguns minutos ou escolha outro modelo.\n{detail}",
   "error.provider.antigravityRateLimited":
@@ -400,17 +410,21 @@ export const messages = {
     "O serviço do Grok está ocupado ou com um erro. Tente novamente em alguns minutos ou escolha outro modelo.",
   "error.provider.grokConnectionFailed":
     "O Grok não consegue se conectar ao serviço dele. Verifique sua conexão com a internet e envie a mensagem novamente.",
+  "error.provider.grokRefused":
+    "O modelo do Grok recusou esta solicitação. Altere a solicitação ou escolha outro modelo para este agente e tente novamente.\n{detail}",
   "error.provider.antigravityRemoteWindowsSignIn":
     "Em um host Windows, o Gemini abre a página do Google no próprio host. Conecte o Gemini no computador host.",
-  "error.provider.cursorArchivePath": "O arquivo compactado do Cursor contém um arquivo inesperado.",
-  "error.provider.cursorChecksum": "A soma de verificação do ambiente de execução do Cursor não corresponde.",
-  "error.provider.cursorReleaseShape": "A versão do Cursor tem um formato inesperado.",
-  "error.provider.cursorMissing": "O Cursor não foi baixado. Baixe-o no OpenBot para continuar.",
-  "error.provider.cursorNotStarted": "O agente do Cursor foi encontrado, mas não é possível ler sua versão.",
-  "error.provider.cursorVersionUnreadable": "Não foi possível ler a versão do agente do Cursor.",
-  "error.provider.cursorSignIn": "Entre com o Cursor ou defina CURSOR_API_KEY para usar o Cursor.",
+  "error.provider.cursorArchivePath": "O arquivo do Cursor tem um arquivo inesperado.",
+  "error.provider.cursorChecksum": "Checksum do ambiente de execução do Cursor não confere.",
+  "error.provider.cursorReleaseShape": "O formato da versão do Cursor é inesperado.",
+  "error.provider.cursorMissing": "O Cursor ainda não foi baixado. Baixe-o no OpenBot para continuar.",
+  "error.provider.cursorNotStarted": "O agente do Cursor foi encontrado, mas a versão dele não pode ser lida.",
+  "error.provider.cursorVersionUnreadable": "Falha ao ler a versão do agente do Cursor.",
+  "error.provider.cursorSignIn": "Faça login com o Cursor ou defina CURSOR_API_KEY para usar o Cursor.",
   "error.provider.cursorSignInUnusable":
     "O Cursor não conseguiu se conectar ao servidor com o seu login. Verifique sua conexão com a internet e entre no Cursor novamente.",
+  "error.provider.copilotAccountRefused":
+    "O GitHub não permite que esta conta use a CLI do Copilot. Entrar novamente não resolve. Peça ao administrador da sua organização no GitHub para ativar a política da CLI do Copilot ou verifique seu plano do Copilot.",
   "error.provider.cursorNoModels":
     'O Cursor não enviou a lista de modelos. Escolha "Conectar" para entrar no Cursor de novo. Se esta mensagem continuar, confira se o seu plano do Cursor inclui modelos.',
   "error.provider.geminiNoModels":
@@ -448,6 +462,8 @@ export const messages = {
     "O Hermes recusou esta mensagem antes de começar. Envie-a de novo. Se o Hermes recusar todas as mensagens, reinicie o OpenBot no computador que executa este agente.",
   "error.provider.hermesConnectionLost":
     "O Hermes perdeu a conexão durante esta mensagem, então não sabe se o trabalho terminou. Confira o que o agente fez antes de enviar a mensagem de novo.",
+  "error.provider.hermesModelSwitchFailed":
+    "O Hermes não conseguiu mudar para esse modelo. Verifique os nomes do modelo e do provedor na sua mensagem ou escolha um modelo para este agente no seletor de modelos.",
   "error.provider.copilotThinkingRejected":
     "O GitHub Copilot não conseguiu usar este modelo: o modelo não aceitou a configuração de raciocínio. Selecione outro modelo para este agente e envie a mensagem de novo.",
   "error.provider.copilotAnswerIncomplete":
@@ -455,6 +471,10 @@ export const messages = {
   "error.provider.usageLimitReached": "A conta atingiu seu limite de uso.",
   "error.provider.claudeContextFull":
     "Este chat ficou longo demais para o Claude. O OpenBot iniciou uma nova sessão do Claude Code com o histórico do chat. Tente novamente.",
+  "error.provider.codexContextFull":
+    "Este chat ficou longo demais para o {provider}. O OpenBot iniciou uma nova sessão do {provider} com o histórico recente do chat. Envie sua mensagem de novo. Se esta mensagem aparecer de novo, abra as configurações do agente e inicie um novo chat.",
+  "error.provider.codexContextRestarted":
+    "Este chat ficou longo demais para o {provider}. O OpenBot iniciou uma nova sessão do {provider} com o histórico recente do chat e enviou sua mensagem de novo.",
   "error.provider.claudeApiKeyNoCredit":
     "A chave de API da Anthropic não tem crédito de API. Um plano do Claude não paga as solicitações feitas com uma chave de API. Adicione crédito no Anthropic Console, ou entre no Claude em Configurações e selecione a conta do Claude no menu de modelos do agente.",
   "error.provider.claudeAccountNoCredit":
@@ -466,7 +486,7 @@ export const messages = {
   "error.provider.claudeServiceBlocked":
     "O serviço do Claude bloqueou esta solicitação. Normalmente é um problema rápido do lado do Claude, não da sua conta. Envie a mensagem de novo em alguns minutos.",
   "error.provider.foreignReasoning":
-    "{provider} não aceitou o raciocínio anterior neste chat porque ele foi recebido por outra conta ou chave de API. O OpenBot iniciou uma nova sessão de {provider} com o histórico do chat. Tente novamente.",
+    "{provider} não aceitou o raciocínio anterior neste chat, porque uma conta ou chave de API diferente o recebeu. O OpenBot iniciou uma nova sessão de {provider} com o histórico do chat. Tente novamente.",
   "error.provider.blankHistoryText":
     "O modelo não aceitou este chat porque o histórico salvo tem uma mensagem vazia. O OpenBot iniciou uma nova sessão de {provider} com o histórico do chat. Tente novamente.",
   "error.provider.codexHistoryItemMissing":
@@ -507,11 +527,13 @@ export const messages = {
     "O Muse não conseguiu iniciar um servidor MCP e bloqueou o MCP nesta sessão. O OpenBot iniciou uma nova sessão do Muse com o histórico do chat. Tente novamente. Se o erro continuar, desative o Uso do computador ou o servidor MCP que falhou para este agente.",
   "error.provider.claudeSessionMissing":
     "O Claude Code não encontrou a sessão salva deste chat. O OpenBot iniciou uma nova sessão do Claude Code com o histórico do chat. Tente novamente.",
+  "error.provider.claudeMcpHistoryRefused":
+    "O modelo não conseguiu ler uma chamada de ferramenta anterior neste chat. O OpenBot iniciou uma nova sessão do Claude Code com o histórico do chat. Tente novamente. Se o erro continuar, selecione outro modelo.",
   "error.provider.opencodeSessionMissing":
     "O OpenCode não encontrou a sessão salva deste chat. O OpenBot iniciou uma nova sessão do OpenCode com o histórico do chat. Tente novamente.",
   "error.provider.sessionTurnLimit":
     "O serviço do modelo permite apenas um número fixo de turnos por sessão, e este chat chegou a ele. O OpenBot iniciou uma nova sessão do {provider} com o histórico do chat. Tente novamente.",
-  "error.provider.grokSignIn": "Execute `grok login` ou defina XAI_API_KEY para usar o Grok.",
+  "error.provider.grokSignIn": "Rode `grok login` ou defina XAI_API_KEY para usar o Grok.",
   "error.provider.acpSignInNoStart":
     "O provedor não iniciou, então o login não pôde começar. Tente de novo ou reinicie o OpenBot.",
   "error.provider.acpSignInTimedOut": "O tempo do login esgotou.",
@@ -553,39 +575,37 @@ export const messages = {
     "O serviço do modelo recusou a solicitação. Escolha outro modelo ou verifique seu acesso a este modelo no serviço.",
   "error.provider.modelServiceRefusedReason":
     "O serviço do modelo recusou a solicitação: {reason}. Escolha outro modelo ou verifique seu acesso a este modelo no serviço.",
-  "error.provider.messageTooLarge": "O OpenBot interrompeu {provider} porque enviou uma mensagem maior que {limit} MB.",
+  "error.provider.messageTooLarge": "O OpenBot parou {provider} porque ele enviou uma mensagem maior que {limit} MB.",
   "error.provider.customAgentIdInvalid":
-    "Um ID de agente deve conter letras minúsculas, dígitos ou `-`, e não pode ser o ID de um provedor integrado.",
+    "Um ID de agente deve ter letras minúsculas, dígitos ou `-`, e não pode ser o ID de um provedor integrado.",
   "error.provider.customAgentEnvInvalid":
-    "Um nome de variável deve conter letras, dígitos ou `_` e não pode começar com um dígito. Use cada nome uma única vez, com no máximo 16 nomes.",
+    "Um nome de variável deve ter letras, dígitos ou `_`, e não pode começar com um dígito. Use cada nome uma vez, no máximo 16 nomes.",
   "error.provider.customAgentUsagePromptInvalid":
     "Um comando de uso deve ser uma única linha com no máximo 256 caracteres.",
   "error.provider.customAgentCommandInvalid":
-    "O comando deve ser um caminho completo, um caminho que comece com ~/ ou um nome de comando sem espaços.",
-  "error.provider.customAgentArgsInvalid":
-    "Um argumento não pode conter uma quebra de linha. Use no máximo 32 argumentos.",
+    "O comando deve ser um caminho completo, um caminho que começa com ~/ ou um nome de comando sem espaços.",
+  "error.provider.customAgentArgsInvalid": "Um argumento não pode conter quebra de linha. Use no máximo 32 argumentos.",
   "error.provider.customAgentWindowsScript":
-    "Um comando .cmd ou .bat só aceita letras, números e - _ . , : = @ + / \\ em seus argumentos.",
-  "error.provider.customAgentNotFound":
-    "O OpenBot não consegue encontrar {command}. Digite o caminho completo do comando.",
-  "error.provider.customAgentCheckTimedOut": "O agente não respondeu em 20 segundos.",
-  "error.provider.customAgentCheckStopped": "O agente parou antes de responder.",
-  "error.provider.customAgentProtocolVersion": "O agente usa a versão {version} do ACP. O OpenBot usa a versão 1.",
-  "error.provider.customAgentCheckFailed": "O agente não respondeu como um agente ACP.",
+    "Um comando .cmd ou .bat só aceita letras, números e - _ . , : = @ + / \\ nos argumentos.",
+  "error.provider.customAgentNotFound": "O OpenBot não encontra {command}. Digite o caminho completo do comando.",
+  "error.provider.customAgentCheckTimedOut": "O agente ficou 20 segundos sem responder.",
+  "error.provider.customAgentCheckStopped": "O agente parou antes de dar uma resposta.",
+  "error.provider.customAgentProtocolVersion": "O agente usa o ACP versão {version}. O OpenBot usa a versão 1.",
+  "error.provider.customAgentCheckFailed": "O agente não respondeu como agente ACP.",
   "error.provider.customAgentRemoveBusy":
-    "Aguarde o turno ativo e a fila terminarem antes de remover este agente personalizado.",
-  "error.provider.customAgentNone": "Nenhum agente personalizado está salvo.",
-  "error.provider.customAgentMissing": "Este agente personalizado não está salvo agora. Escolha outro modelo.",
-  "error.provider.customAgentSignIn": "Entre com o comando do próprio agente e tente novamente.",
+    "Antes de remover este agente personalizado, aguarde o fim do turno ativo e da fila.",
+  "error.provider.customAgentNone": "Não há agente personalizado salvo.",
+  "error.provider.customAgentMissing": "Este agente personalizado não está salvo no momento. Escolha outro modelo.",
+  "error.provider.customAgentSignIn": "Entre com o próprio comando do agente e tente novamente.",
   "error.provider.customAgentsReadOnly":
-    "Os agentes personalizados salvos foram gravados por uma versão mais recente do OpenBot, ou o arquivo não pode ser lido. Atualize o OpenBot para alterá-los.",
+    "Os agentes personalizados salvos foram gravados por uma versão mais nova do OpenBot, ou o arquivo não pode ser lido. Atualize o OpenBot para alterá-los.",
   "error.provider.customAgentNoSecureStorage":
-    "Este computador não tem armazenamento seguro, por isso não é possível salvar os valores das variáveis de ambiente. Remova-os e tente novamente.",
-  "error.provider.customAgentNotSaved": "Este agente personalizado não está salvo. Atualize a lista e tente novamente.",
+    "Este computador não tem armazenamento seguro, então os valores de ambiente não podem ser salvos. Remova-os e tente novamente.",
+  "error.provider.customAgentNotSaved": "Este agente personalizado não está salvo. Atualize a lista e tente de novo.",
   "error.provider.customAgentWorkspaceOnly": "{reason}. «Espaço de trabalho» bloqueia isso. Tente «Acesso completo».",
   "error.provider.customAgentModelsNotListed": "{agent} não listou seus modelos. {reason}",
-  "error.provider.customAgentTooMany": "Você pode salvar no máximo {count} agentes personalizados.",
-  "error.provider.customAgentEnvValueMissing": "Digite um valor para {name}.",
+  "error.provider.customAgentTooMany": "O limite é de {count} agentes personalizados salvos.",
+  "error.provider.customAgentEnvValueMissing": "Insira um valor para {name}.",
   "error.provider.off": "{provider} está desligado no OpenBot. Ligue-o nas configurações de provedor primeiro.",
   "error.provider.inUse": "Um agente usa {provider}. Mude o modelo dele antes de desligar este provedor.",
   "error.provider.useBusy": "Aguarde a verificação ou o login do provedor terminar e tente de novo.",

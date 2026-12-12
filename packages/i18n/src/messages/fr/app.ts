@@ -67,6 +67,9 @@ export const messages = {
   "app.rail.showItem": "Afficher {name}",
   "app.rail.itemHidden": "Élément masqué : {name}",
   "app.rail.itemHiddenHint": "Faites un clic droit sur la barre pour l’afficher de nouveau.",
+  "app.rail.serverResourcesAlways": "Toujours afficher l’usage du serveur",
+  "app.rail.serverResourcesWhenHigh": "Afficher l’usage du serveur seulement s’il est élevé",
+  "app.rail.serverResourcesPin": "Toujours afficher dans la barre",
   "app.rail.settingsNotice": "Réglages. {notice}",
   "app.rail.more": "Plus",
   "app.rail.pinPage": "Épingler {name} à la barre",
@@ -104,6 +107,7 @@ export const messages = {
   "app.socialFollow.redditTitle": "Comment j’utilise OpenBot",
   "app.rail.usageRings": "Utilisation de {name} : {windows}. Ouvrir l’utilisation",
   "app.rail.usageUnavailable": "Utilisation de {name} indisponible. Ouvrir l’utilisation",
+  "app.rail.usageVerifyAccount": "Google doit vérifier {name}. Ouvrir l’utilisation",
   "app.rail.customAgentUsage": "Utilisation de {name}. Ouvrir l’utilisation",
   "app.rail.moreUsage": {
     one: "{count} autre compte. Ouvrir l’utilisation",

@@ -1,6 +1,9 @@
 import { ATTACHMENT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AgentAccessLevels,
+  type AgentTaskInput,
+  type ConversationSnapshot,
+  type DraftAttachment,
   MESSAGING_LIMITS,
   type OpenBotDesktopApi,
   type ServerSummary,
@@ -17,6 +20,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { ATTACHMENT_PREVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import { WORKFLOWS_SYNC_COLLECTION } from "@openbot/contracts/team-protocol/sync-collections";
+import { WORKFLOW_BUILDER_CAPABILITY } from "@openbot/contracts/team-protocol/workflow-builder-v1";
 import { WORKFLOW_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/workflow-folders-v1";
 import {
   WORKFLOW_PRESENCE_CAPABILITY,
@@ -47,6 +51,7 @@ import {
   hostGitHubConnectorPort,
 } from "../connectors/github-connector-port";
 import { serverCanAdminister, serverRoleCanAdminister, serverSupportsCapability } from "../servers/server-capabilities";
+import { isTaskEvent, type TaskEvent } from "../tasks/tasks-port";
 
 type WorkflowsApi = OpenBotDesktopApi["workflows"];
 type NoInputMethod = "list" | "githubCatalog" | "mediaProviders" | "mediaCredits" | "mediaCatalog" | "folders";
@@ -56,9 +61,19 @@ type BoundWorkflowsApi = {
   ) => ReturnType<WorkflowsApi[Name]>;
 } & { [Name in NoInputMethod]: () => ReturnType<WorkflowsApi[Name]> };
 
+interface WorkflowBuilderPort {
+  read(input: AgentTaskInput): Promise<ConversationSnapshot>;
+  stop(input: AgentTaskInput): Promise<void>;
+  onEvent(apply: (event: TaskEvent) => void, reload: () => void): () => void;
+  importFiles(files: readonly File[]): Promise<DraftAttachment[]>;
+  discardFile(attachmentId: string): Promise<void>;
+}
+
 export interface WorkflowHost {
   workflows: BoundWorkflowsApi;
-  onChanged(changed: (workflowId: string | null, agentId?: string) => void): () => void;
+  builderSupported(): boolean;
+  builder: WorkflowBuilderPort;
+  onChanged(changed: (workflowId: string | null, agentId?: string, fromSync?: boolean) => void): () => void;
   places(): Promise<WorkflowPlace[]>;
   channels(): Promise<WorkflowChannel[]>;
   discordServers(): Promise<WorkflowDiscordServer[]>;
@@ -216,6 +231,40 @@ export function desktopWorkflowHost(serverId: string, server: () => ServerSummar
       folders: () => api().folders(serverId),
       folderAction: (action) => api().folderAction(action, serverId),
       setSpot: (input) => api().setSpot(input, serverId),
+      builderOpen: (input) => api().builderOpen(input, serverId),
+      builderSend: (input) => api().builderSend(input, serverId),
+      builderRuntime: (input) => api().builderRuntime(input, serverId),
+    },
+    builderSupported: () => local() || serverSupportsCapability(server(), WORKFLOW_BUILDER_CAPABILITY),
+    builder: {
+      read: (input) => window.openbot.agent.readTask(input, serverId),
+      stop: (input) => window.openbot.agent.stopTask(input, serverId),
+      onEvent(apply, reload) {
+        const unsubscribe = window.openbot.agent.onScopedEvent((scoped) => {
+          if (scoped.serverId === serverId && isTaskEvent(scoped.event)) apply(scoped.event);
+        });
+        let online = true;
+        const reconnect = window.openbot.servers.onEvent((servers) => {
+          const now = servers.some((entry) => entry.id === serverId && entry.state === "online");
+          if (now && !online) reload();
+          online = now;
+        });
+        return () => {
+          unsubscribe();
+          reconnect();
+        };
+      },
+      async importFiles(files) {
+        const data = await Promise.all(
+          files.map(async (file) => ({
+            name: file.name,
+            mimeType: file.type || "application/octet-stream",
+            bytes: new Uint8Array(await file.arrayBuffer()),
+          })),
+        );
+        return window.openbot.agent.importAttachmentData(data, serverId);
+      },
+      discardFile: (attachmentId) => window.openbot.agent.discardDraftAttachment(attachmentId, serverId),
     },
     onChanged(changed) {
       const unsubscribe = window.openbot.agent.onScopedEvent((scoped) => {

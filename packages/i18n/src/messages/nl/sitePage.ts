@@ -38,7 +38,7 @@ export const messages = {
   "sitePage.connect.failure.exchange": "{name} heeft de verbinding niet bevestigd. Probeer het opnieuw.",
   "sitePage.connect.failure.enterprise": "Verbind één Slack-werkruimte, niet een hele organisatie.",
   "sitePage.connect.failure.takenSlack":
-    "Een andere OpenBot-server beantwoordt deze Slack-werkruimte al. Verbreek daar de verbinding en probeer het opnieuw.",
+    "Een andere OpenBot-server beantwoordt deze Slack-werkruimte al. Verbreek daar de verbinding, of vraag een Slack-beheerder om de OpenBot-app uit de werkruimte te verwijderen. Probeer het daarna opnieuw.",
   "sitePage.connect.failure.takenDiscord":
     "Een andere OpenBot-server beantwoordt deze Discord-server al. Verbreek daar de verbinding en probeer het opnieuw.",
   "sitePage.connect.failure.unavailable": "OpenBot kan nu geen verbinding maken met {name}. Probeer het later opnieuw.",
@@ -110,6 +110,11 @@ export const messages = {
   "sitePage.report.sentTitle": "Melding verstuurd",
   "sitePage.report.sentBody": "Bedankt. We hebben je melding ontvangen.",
   "sitePage.report.home": "Naar de startpagina",
+  "sitePage.artifact.unavailablePageTitle": "Artefact niet beschikbaar — OpenBot",
+  "sitePage.artifact.unavailableTitle": "Dit artefact is niet beschikbaar",
+  "sitePage.artifact.goneBody": "De eigenaar heeft het verwijderd, het is verlopen of OpenBot heeft het geblokkeerd.",
+  "sitePage.artifact.missingBody": "De link is niet juist. Vraag de eigenaar om een nieuwe link.",
+  "sitePage.artifact.home": "Naar de startpagina",
   "sitePage.pricing.title": "OpenBot-prijzen",
   "sitePage.pricing.description":
     "Gehoste servers en een licentie voor teams. Voor persoonlijk gebruik op je eigen computer is OpenBot gratis.",

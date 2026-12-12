@@ -374,7 +374,7 @@ export const messages = {
     "あなたの「自分にメッセージ」チャットと、許可した人だけが書き込めます。それ以外の人には返信しません。オフにすると、OpenBot は知らない人にコードを返信します。",
   "connector.whatsapp.workingMessage": "「対応しています…」メッセージ",
   "connector.whatsapp.workingMessageDescription":
-    "エージェントの作業中に OpenBot が送信し、その後、回答に置き換えます。前のリクエストを待っているリクエストには、待機中のメッセージも送信します。個人の番号では、あなたの「自分にメッセージ」チャットだけがこれらのメッセージを受け取ります。回答だけを送信するにはオフにしてください。",
+    "エージェントの作業中に OpenBot が送信し、その後、回答に置き換えます。前のリクエストを待っているリクエストには、待機中のメッセージも送信します。これらのメッセージを受け取るのは、あなたの「自分にメッセージ」チャットだけです。ほかのチャットやグループには送信しません。回答だけを送信するにはオフにしてください。",
   "connector.whatsapp.statusReactions": "ステータスのリアクション",
   "connector.whatsapp.statusReactionsDescription":
     "メッセージが届くと OpenBot が 👀 で、回答の準備ができると ✅ でリアクションします。リアクションを送信しないにはオフにしてください。",
@@ -456,6 +456,8 @@ export const messages = {
   "connector.whatsapp.senderAccess": "{name} のアクセス",
   "connector.whatsapp.senderReplies": "仕事を頼める",
   "connector.whatsapp.senderReadOnly": "読み取り専用",
+  "connector.whatsapp.senderMentions": "メンションのみ",
+  "connector.whatsapp.senderEveryMessage": "すべてのメッセージ",
   "connector.whatsapp.addContact": "連絡先を追加",
   "connector.whatsapp.addGroup": "グループを追加",
   "connector.whatsapp.contactTitle": "連絡先を追加",

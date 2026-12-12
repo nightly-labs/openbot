@@ -1,7 +1,7 @@
 {
   "name": "@openbot/mobile",
-  "main": "expo-router/entry",
-  "version": "1.4.16",
+  "main": "index.ts",
+  "version": "1.4.17",
   "expo": {
     "install": {
       "exclude": [
@@ -14,13 +14,20 @@
           "expo-background-task",
           "expo-task-manager",
           "unimodules-app-loader"
+        ],
+        "buildFromSource": [
+          "expo-camera"
         ]
       },
       "android": {
         "buildFromSource": [
           "expo-splash-screen",
           "expo-ui",
-          "expo-image"
+          "expo-image",
+          "expo-camera",
+          "expo-background-task",
+          "expo-image-loader",
+          "expo-document-picker"
         ]
       }
     }

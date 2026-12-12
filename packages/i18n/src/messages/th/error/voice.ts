@@ -3,6 +3,11 @@ import type { messages as source } from "../../en/error/voice";
 
 export const messages = {
   "error.voice.downloadFailed": "ดาวน์โหลดโมเดลเสียงไม่สำเร็จ ลองอีกครั้ง",
+  "error.voice.downloadUnreachable":
+    "OpenBot เชื่อมต่อ huggingface.co เพื่อดาวน์โหลดโมเดลเสียงไม่ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตและการตั้งค่าพร็อกซี แล้วลองอีกครั้ง",
+  "error.voice.downloadDiskSpace": "พื้นที่ดิสก์ว่างไม่เพียงพอสำหรับโมเดลเสียง เพิ่มพื้นที่ว่าง แล้วลองอีกครั้ง",
+  "error.voice.downloadDamaged": "ไฟล์โมเดลเสียงที่ดาวน์โหลดเสียหาย ลองอีกครั้ง",
+  "error.voice.downloadUnavailable": "huggingface.co ส่งโมเดลเสียงไม่ได้ในขณะนี้ ลองอีกครั้งภายหลัง",
   "error.voice.downloadStopped": "การดาวน์โหลดโมเดลเสียงถูกหยุดแล้ว",
   "error.voice.removeBusy": "รอให้การถอดเสียงเสร็จก่อน แล้วจึงลบโมเดล",
   "error.voice.removeFailed": "ลบโมเดลเสียงไม่สำเร็จ ลองอีกครั้ง",
@@ -42,6 +47,15 @@ export const messages = {
   "error.voice.live.unavailable": "OpenAI เริ่มเสียงสดไม่สำเร็จ ปัญหาอยู่ที่ฝั่ง OpenAI ลองอีกครั้งในภายหลัง",
   "error.voice.live.refused": "OpenAI ปฏิเสธการเริ่มเสียงสด ลองอีกครั้งในภายหลัง หรือปิดเสียงสดในการตั้งค่าเพื่อพูดด้วยเสียง",
   "error.voice.live.off": "เสียงสดของ Codex ปิดอยู่ เปิดได้ใน การตั้งค่า → เสียง",
+  "error.voice.geminiLive.off": "เสียงสดของ Gemini ปิดอยู่ เปิดได้ใน การตั้งค่า → เสียง",
+  "error.voice.geminiLive.serverKeyRequired":
+    "เซิร์ฟเวอร์นี้ไม่มี Gemini API key เจ้าของหรือผู้ดูแลเพิ่มได้ใน การตั้งค่าเซิร์ฟเวอร์ → ค่าเริ่มต้นของเอเจนต์",
+  "error.voice.geminiLive.serverKeyRejected":
+    "Google ไม่ยอมรับ Gemini API key ของเซิร์ฟเวอร์นี้ เจ้าของหรือผู้ดูแลเปลี่ยนได้ใน การตั้งค่าเซิร์ฟเวอร์ → ค่าเริ่มต้นของเอเจนต์",
+  "error.voice.geminiLive.unavailable": "Gemini API key นี้ใช้ Gemini 4 Live ไม่ได้",
+  "error.voice.geminiLive.failed": "เริ่มเสียงสดของ Gemini ไม่สำเร็จ: {reason}",
+  "error.voice.geminiLive.badAnswer": "Google ส่งคำตอบที่ OpenBot อ่านไม่ได้ ลองอีกครั้ง",
+  "error.voice.geminiLive.connectionLost": "เสียงสดของ Gemini ขาดการเชื่อมต่อ เปิดไมโครโฟนเพื่อเริ่มใหม่",
   "error.voice.server.routeOff": "เซิร์ฟเวอร์เสียงยังไม่ได้ตั้งค่าสำหรับการใช้งานนี้ ตรวจสอบ การตั้งค่า → เสียง",
   "error.voice.server.keyRefused": "{host} ปฏิเสธคีย์ API",
   "error.voice.server.invalidAnswer": "{host} ไม่ได้ส่งคำตอบที่เข้ากันได้กับ OpenAI",

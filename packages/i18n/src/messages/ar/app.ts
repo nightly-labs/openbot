@@ -67,6 +67,9 @@ export const messages = {
   "app.rail.showItem": "إظهار {name}",
   "app.rail.itemHidden": "تم إخفاء {name}",
   "app.rail.itemHiddenHint": "انقر بزر الماوس الأيمن على الشريط لإظهاره مرة أخرى.",
+  "app.rail.serverResourcesAlways": "إظهار استخدام الخادم دائمًا",
+  "app.rail.serverResourcesWhenHigh": "إظهار استخدام الخادم عند ارتفاعه فقط",
+  "app.rail.serverResourcesPin": "الإظهار دائمًا في الشريط",
   "app.rail.settingsNotice": "الإعدادات. {notice}",
   "app.rail.more": "المزيد",
   "app.rail.pinPage": "تثبيت {name} في الشريط",
@@ -104,6 +107,7 @@ export const messages = {
   "app.socialFollow.redditTitle": "كيف أستخدم OpenBot",
   "app.rail.usageRings": "استخدام {name}: {windows}. فتح الاستخدام",
   "app.rail.usageUnavailable": "استخدام {name} غير متاح. فتح الاستخدام",
+  "app.rail.usageVerifyAccount": "يجب أن تتحقق Google من {name}. فتح الاستخدام",
   "app.rail.customAgentUsage": "استخدام {name}. فتح الاستخدام",
   "app.rail.moreUsage": {
     zero: "لا حسابات أخرى. فتح الاستخدام",

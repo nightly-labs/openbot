@@ -2,13 +2,14 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/menu";
 
 export const messages = {
-  "menu.stopAllAgents": "停止所有助手",
-  "menu.checkForUpdates": "检查更新…",
+  "menu.stopAllAgents": "停止所有智能体",
+  "menu.checkForUpdates": "检查是否有更新…",
   "menu.preferences": "设置…",
-  "menu.actualSize": "实际大小",
+  "menu.actualSize": "原始大小",
   "menu.zoomIn": "放大",
   "menu.zoomOut": "缩小",
   "menu.closeDeveloperTools": "关闭开发者工具",
+  "menu.copyEmailAddress": "复制邮箱地址",
   "menu.copyLink": "复制链接",
   "menu.copyImage": "复制图片",
   "menu.quit": "退出 OpenBot",

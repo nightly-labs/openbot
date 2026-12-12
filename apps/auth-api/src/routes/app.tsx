@@ -1,17 +1,12 @@
 import { createFileRoute } from "@tanstack/solid-router";
 import { WEB_APPEARANCE_BOOT_SCRIPT } from "../../../../src/renderer/src/features/web-client/web-appearance-boot";
+import { WEB_HEADERS, WEB_TITLE } from "../../../web/metadata";
 
 export const Route = createFileRoute("/app")({
+  ssr: false,
   head: () => ({
-    meta: [{ title: "OpenBot web" }, { name: "robots", content: "noindex, nofollow" }],
+    meta: [{ title: WEB_TITLE }, { name: "robots", content: WEB_HEADERS["X-Robots-Tag"] }],
     scripts: [{ children: WEB_APPEARANCE_BOOT_SCRIPT }],
   }),
-  headers: () => ({
-    "Cache-Control": "no-store",
-    "X-Robots-Tag": "noindex, nofollow",
-    "Referrer-Policy": "no-referrer",
-    "Permissions-Policy": "camera=(), geolocation=(), microphone=(self), payment=(), usb=()",
-    "Content-Security-Policy": "frame-ancestors 'none'; img-src 'self' data: blob: https:",
-    "X-Frame-Options": "DENY",
-  }),
+  headers: () => WEB_HEADERS,
 });

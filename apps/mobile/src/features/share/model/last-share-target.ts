@@ -3,9 +3,11 @@ import * as SecureStore from "expo-secure-store";
 import { useEffect, useState } from "react";
 import { accountScope } from "@/shared/lib/account-scope";
 
-export interface ShareTarget {
-  serverId: string;
-  agentId: string;
+export type ShareTarget = { serverId: string; agentId: string } | { serverId: string; channelId: string };
+
+export function sameShareTarget(a: ShareTarget | null, b: ShareTarget): boolean {
+  if (!a || a.serverId !== b.serverId) return false;
+  return "agentId" in a ? "agentId" in b && a.agentId === b.agentId : "channelId" in b && a.channelId === b.channelId;
 }
 
 function lastShareTargetKey(apiUrl: string, userId: string): string {
@@ -16,8 +18,10 @@ async function loadLastShareTarget(apiUrl: string, userId: string): Promise<Shar
   try {
     const value = JSON.parse((await SecureStore.getItemAsync(lastShareTargetKey(apiUrl, userId))) ?? "null");
     if (!isDynamicRecord(value)) return null;
-    const { serverId, agentId } = value;
-    return isString(serverId) && isString(agentId) ? { serverId, agentId } : null;
+    const { serverId, agentId, channelId } = value;
+    if (!isString(serverId)) return null;
+    if (isString(agentId)) return { serverId, agentId };
+    return isString(channelId) ? { serverId, channelId } : null;
   } catch {
     return null;
   }

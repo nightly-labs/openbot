@@ -46,6 +46,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "העתקת אבחון",
   "provider.action.cancelRestart": "ביטול ההפעלה מחדש",
   "provider.restartPending": "יופעל מחדש אחרי שהמשימות הנוכחיות ייעצרו",
+  "provider.endpointWait.title": "שינויי נקודות קצה ממתינים",
+  "provider.endpointWait.agents":
+    "{name} יקרא את שינויי נקודות הקצה כשעבודת הרקע של {agents} תיעצר, עד 30 דקות אחרי שהעבודה הזו נרגעת.",
+  "provider.endpointWait.background":
+    "{name} יקרא את שינויי נקודות הקצה כשעבודת הרקע של הסוכנים שלו תיעצר, עד 30 דקות אחרי שהעבודה הזו נרגעת.",
+  "provider.endpointWait.restart": "הפעלה מחדש קוראת אותם עכשיו ועוצרת את העבודה הזו.",
+  "provider.picker.customPendingBackground":
+    "המודלים של נקודות הקצה שלך עדיין לא נטענו. הספק יקרא אותם כשעבודת הרקע של הסוכנים שלו תיעצר. הגדרות שרת > ספקים מציג אילו סוכנים.",
   "provider.action.install": "התקנה",
   "provider.action.signIn": "התחברות",
   "provider.action.apiKey": "מפתח API",
@@ -367,7 +375,7 @@ export const messages = {
   "provider.settings.promptCacheLoadFailed": "לא ניתן לטעון את זמן מטמון ההנחיות של השרת הזה.",
   "provider.settings.cacheExpiryCompaction": "לכווץ לפני שהמטמון פג",
   "provider.settings.cacheExpiryCompactionDescription":
-    "כשצ׳אט עם הקשר של 200K טוקנים או יותר לא פעיל עם מטמון של שעה, הסוכן מכווץ את ההקשר לפני שהמטמון פג. כך ההודעה הבאה לא קוראת שוב את כל ההקשר בלי מטמון.",
+    "כשצ׳אט עם הקשר של 100K טוקנים או יותר לא פעיל עם מטמון של שעה, הסוכן מכווץ את ההקשר לפני שהמטמון פג. כך ההודעה הבאה לא קוראת שוב את כל ההקשר בלי מטמון.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "לא ניתן לטעון את הגדרת הכיווץ של השרת הזה.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "שימוש בהגדרות Claude Code שלי",
@@ -380,7 +388,10 @@ export const messages = {
   "provider.settings.compactWindow": "כיווץ צ׳אטים ב־",
   "provider.settings.compactWindowDescription":
     "Claude Code מסכם את התורות הישנים של צ׳אט כשהצ׳אט מגיע לגודל הזה. נמוך יותר שומר על תורות מהירים וזולים. גבוה יותר שומר יותר פרטים. מודל עם חלון קטן יותר מכווץ במגבלה שלו.",
+  "provider.settings.compactWindowOpenBotDescription":
+    "OpenBot מסכם את התורות הישנים של צ׳אט כשהצ׳אט מגיע לגודל הזה. נמוך יותר שומר על תורות מהירים וזולים. גבוה יותר שומר יותר פרטים. מודל עם חלון קטן יותר מכווץ במגבלה שלו.",
   "provider.settings.compactWindowDefault": "ברירת המחדל של Claude Code",
+  "provider.settings.compactWindowModelLimit": "מגבלת המודל",
   "provider.settings.compactWindowTokens": "{size} טוקנים",
   "provider.settings.compactWindowLoadFailed": "לא ניתן לטעון את גודל הכיווץ של השרת הזה.",
   "provider.settings.environment": "סביבה",

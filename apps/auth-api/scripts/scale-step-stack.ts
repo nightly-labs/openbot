@@ -169,12 +169,19 @@ export async function startStack(
           { name: "ACCOUNT_LIVE", class_name: "ScaleAccountLive" },
           { name: "APNS_PROVIDER_TOKEN", class_name: "ScaleApnsProviderToken" },
           { name: "TRUTH_COUNTERS", class_name: "ScaleTruthCounterSink" },
+          { name: "HOST_COPY_SINK", class_name: "ScaleHostCopySink" },
         ],
       },
       migrations: [
         {
           tag: "scale-step-v1",
-          new_sqlite_classes: ["ScaleHostState", "ScaleAccountLive", "ScaleApnsProviderToken", "ScaleTruthCounterSink"],
+          new_sqlite_classes: [
+            "ScaleHostState",
+            "ScaleAccountLive",
+            "ScaleApnsProviderToken",
+            "ScaleTruthCounterSink",
+            "ScaleHostCopySink",
+          ],
         },
       ],
       r2_buckets: ["AVATARS", "SKILLS", "SITES"].map((binding) => ({
@@ -206,6 +213,15 @@ export async function startStack(
     experimental: { disableExperimentalWarning: true },
   });
   return { origin: `http://${worker.address}:${worker.port}`, worker, work } satisfies Stack;
+}
+
+export async function forgetOwners(stack: Stack, tokens: readonly string[]): Promise<void> {
+  const response = await fetch(`${stack.origin}/__scale/forget-owners`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ tokenHashes: tokens.map(tokenHash) }),
+  });
+  if (!response.ok) throw new Error(`The probe answered ${response.status} to forget-owners.`);
 }
 
 export async function control(stack: Stack, path: "counts" | "reset"): Promise<ScaleCounts> {

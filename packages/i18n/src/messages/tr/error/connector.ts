@@ -2,18 +2,18 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/connector";
 
 export const messages = {
-  "error.connector.githubUnavailable": "OpenBot'un bu derlemesinde GitHub Uygulaması yok.",
+  "error.connector.githubUnavailable": "OpenBot'un bu yapısında GitHub Uygulaması bulunmuyor.",
   "error.connector.githubDenied": "GitHub oturum açma isteği reddedildi.",
-  "error.connector.githubCodeExpired": "GitHub kodunun süresi doldu. GitHub'a tekrar bağlanın.",
-  "error.connector.githubDeviceFlowDisabled": "GitHub Uygulaması cihazla oturum açmaya izin vermiyor.",
-  "error.connector.githubClientUnknown": "GitHub bu GitHub Uygulamasının İstemci Kimliğini (Client ID) bilmiyor.",
-  "error.connector.githubUnexpected": "GitHub beklenmeyen bir yanıt gönderdi: {detail}",
-  "error.connector.githubUnreachable": "OpenBot GitHub'a ulaşamıyor: {detail}",
+  "error.connector.githubCodeExpired": "GitHub kodunun süresi doldu. GitHub'a yeniden bağlanın.",
+  "error.connector.githubDeviceFlowDisabled": "GitHub Uygulaması, cihaz üzerinden girişe izin vermiyor.",
+  "error.connector.githubClientUnknown": "GitHub, bu GitHub Uygulamasının İstemci Kimliğini tanımıyor.",
+  "error.connector.githubUnexpected": "GitHub beklenmedik bir yanıt verdi: {detail}",
+  "error.connector.githubUnreachable": "OpenBot, GitHub'a ulaşamıyor: {detail}",
   "error.connector.githubOffline":
     "OpenBot GitHub'a ulaşamıyor. OpenBot'u çalıştıran bilgisayarın veya sunucunun internet bağlantısını ve DNS ayarlarını kontrol edin, sonra tekrar deneyin.",
-  "error.connector.githubExpired": "GitHub bağlantısının süresi doldu. GitHub'a tekrar bağlanın.",
-  "error.connector.githubFileUnreadable": "GitHub bağlantı dosyası okunamıyor.",
-  "error.connector.githubFileTooLarge": "GitHub bağlantı dosyası çok büyük.",
+  "error.connector.githubExpired": "GitHub bağlantısının süresi doldu. GitHub'a yeniden bağlanın.",
+  "error.connector.githubFileUnreadable": "GitHub bağlantı dosyası okunamadı.",
+  "error.connector.githubFileTooLarge": "GitHub bağlantı dosyası fazla büyük.",
   "error.connector.nearSignIn": "Kripto cüzdanı kullanmak için OpenBot'ta oturum açın.",
   "error.connector.nearServiceUnavailable": "Kripto cüzdan hizmeti kullanılamıyor. Daha sonra tekrar deneyin.",
   "error.connector.nearWalletNotFound": "Bu cüzdan bu OpenBot hesabına veya sunucusuna ait değil.",
@@ -91,6 +91,8 @@ export const messages = {
     "Bu sunucuya Bitwarden CLI yüklenemedi. Ağ bağlantısını kontrol edin, sonra tekrar bağlanın.",
   "error.connector.bitwardenCliCannotStart":
     "Bitwarden CLI bu sunucuda başlamadı. Tekrar bağlanın. Yine başlamazsa Yardım > Sorun bildir'i seçin.",
+  "error.connector.bitwardenCliOutdated":
+    "Bitwarden, bu sunucudaki Bitwarden CLI'yı çok eski olduğu için reddetti. Bu sunucuda OpenBot'u güncelleyin, sonra yeniden bağlanın. bw'yi bu sunucuya kendiniz kurduysanız onu da güncelleyin.",
   "error.connector.bitwardenFileUnreadable": "Bitwarden bağlantı dosyası okunamıyor.",
   "error.connector.passwordManagerUnknown": "OpenBot bu parola yöneticisini tanımıyor.",
   "error.connector.passwordManagerMethod": "Bu parola yöneticisi bu yolla bağlanamaz.",

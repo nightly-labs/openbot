@@ -3,6 +3,11 @@ import type { messages as source } from "../../en/error/voice";
 
 export const messages = {
   "error.voice.downloadFailed": "לא ניתן להוריד את מודל הקול. יש לנסות שוב.",
+  "error.voice.downloadUnreachable":
+    "OpenBot לא הצליח להתחבר ל-huggingface.co כדי להוריד את מודל הקול. יש לבדוק את חיבור האינטרנט ואת הגדרות ה-Proxy ולנסות שוב.",
+  "error.voice.downloadDiskSpace": "אין מספיק שטח דיסק פנוי בשביל מודל הקול. יש לפנות מקום ולנסות שוב.",
+  "error.voice.downloadDamaged": "ההורדה של מודל הקול פגומה. יש לנסות שוב.",
+  "error.voice.downloadUnavailable": "huggingface.co לא יכול לשלוח את מודל הקול כרגע. יש לנסות שוב מאוחר יותר.",
   "error.voice.downloadStopped": "הורדת מודל הקול הופסקה.",
   "error.voice.removeBusy": "יש להמתין לסיום תמלול הקול ואז להסיר את המודל.",
   "error.voice.removeFailed": "לא ניתן להסיר את מודל הקול. יש לנסות שוב.",
@@ -43,6 +48,16 @@ export const messages = {
   "error.voice.live.refused":
     "OpenAI סירבה להפעיל קול חי. יש לנסות שוב מאוחר יותר, או לכבות את הקול החי בהגדרות כדי לדבר בקול.",
   "error.voice.live.off": "הקול החי של Codex כבוי. אפשר להפעיל אותו בהגדרות ← קול.",
+  "error.voice.geminiLive.off": "הקול החי של Gemini כבוי. אפשר להפעיל אותו בהגדרות ← קול.",
+  "error.voice.geminiLive.serverKeyRequired":
+    "בשרת הזה אין מפתח Gemini API. הבעלים או מנהל יכולים להוסיף אותו בהגדרות השרת ← ברירות מחדל של סוכנים.",
+  "error.voice.geminiLive.serverKeyRejected":
+    "Google לא קיבל את מפתח Gemini API של השרת הזה. הבעלים או מנהל יכולים לשנות אותו בהגדרות השרת ← ברירות מחדל של סוכנים.",
+  "error.voice.geminiLive.unavailable": "מפתח Gemini API הזה לא יכול להשתמש ב-Gemini 4 Live.",
+  "error.voice.geminiLive.failed": "לא ניתן היה להפעיל את הקול החי של Gemini: {reason}",
+  "error.voice.geminiLive.badAnswer": "Google שלחה תשובה ש-OpenBot לא יכול לקרוא. אפשר לנסות שוב.",
+  "error.voice.geminiLive.connectionLost":
+    "הקול החי של Gemini איבד את החיבור. יש לבטל את השתקת המיקרופון כדי להפעיל אותו שוב.",
   "error.voice.server.routeOff": "שרת הקול לא הוגדר לכך. יש לבדוק את הגדרות ← קול.",
   "error.voice.server.keyRefused": "{host} דחה את מפתח ה-API.",
   "error.voice.server.invalidAnswer": "{host} לא שלח תשובה תואמת OpenAI.",

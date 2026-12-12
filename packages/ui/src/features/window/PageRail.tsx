@@ -1,6 +1,6 @@
 import { AppLogo, type AppLogoVariant, ProviderLogo } from "@openbot/brand";
 import type { CreditMediaModel } from "@openbot/contracts/credit-media";
-import { usagePaceRemainingPercent, usageTone } from "@openbot/team-client/plan-limits";
+import { usageTone } from "@openbot/team-client/plan-limits";
 import {
   AppWindow,
   Bot,
@@ -28,17 +28,16 @@ import {
   toast,
   Waypoints,
 } from "@openbot/ui";
-import { AccountUsageDetails, AccountUsageWindowList } from "@openbot/ui/features/account/AccountUsageDetails";
-import {
-  type AccountUsagePaceChoice,
-  type AccountUsageProviderRow,
-  accountUsageRowKey,
-} from "@openbot/ui/features/account/account-usage-view";
+import { AccountUsageWindowList } from "@openbot/ui/features/account/AccountUsageDetails";
+import type { AccountUsagePaceChoice, AccountUsageProviderRow } from "@openbot/ui/features/account/account-usage-view";
 import { useText } from "@openbot/ui/text";
 import { Dynamic, type JSX } from "@solidjs/web";
-import { createMemo, createSignal, For, onCleanup, onSettled, Show } from "solid-js";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { CreditIcon } from "../credits/CreditIcon";
 import { CreditsRailChip } from "../credits/CreditsRailChip";
+import { RailServerResources, type RailServerResourcesData } from "./RailServerResources";
+
+import { RailUsage, usageRingLayout } from "./RailUsage";
 
 interface RailMenuItem {
   label: string;
@@ -147,193 +146,6 @@ function RailButton(props: {
         </MotionTooltip>
       )}
     </Show>
-  );
-}
-
-function UsageCard(props: { rows: AccountUsageProviderRow[]; pace: AccountUsagePaceChoice | undefined }) {
-  const { t } = useText();
-  return (
-    <AccountUsageDetails
-      rows={props.rows}
-      loading={false}
-      error={null}
-      refreshActive={false}
-      refreshDisabled
-      onRefresh={() => undefined}
-      title={<h2 class="account-usage-popover-title">{t("account.usage.title")}</h2>}
-      pace={props.pace}
-    />
-  );
-}
-
-const RING = { size: 34, stroke: 2.25, spacing: 4.5, paceTick: 3.75, paceClockMs: 30_000 };
-
-function paceTick(radius: number, pacePercent: number) {
-  const angle = (pacePercent / 100) * 2 * Math.PI;
-  const point = (distance: number) => ({
-    x: RING.size / 2 + distance * Math.cos(angle),
-    y: RING.size / 2 + distance * Math.sin(angle),
-  });
-  const inner = point(radius - RING.paceTick / 2);
-  const outer = point(radius + RING.paceTick / 2);
-  return { x1: inner.x, y1: inner.y, x2: outer.x, y2: outer.y };
-}
-
-function UsageRings(props: {
-  row: AccountUsageProviderRow;
-  shared: readonly AccountUsageProviderRow[];
-  accounts: readonly AccountUsageProviderRow[];
-  pace: AccountUsagePaceChoice | undefined;
-  onOpen: (button: HTMLElement) => void;
-}) {
-  const { t, format } = useText();
-  const rows = () => [props.row, ...props.shared, ...props.accounts];
-  const label = () =>
-    unavailable()
-      ? t("app.rail.usageUnavailable", { name: format.list(rows().map((row) => row.name)) })
-      : t("app.rail.usageRings", {
-          name: format.list(rows().map((row) => row.name)),
-          windows: rows()
-            .flatMap((row) => row.windows)
-            .map((window) => t("account.usage.row.window", { window: window.label, percent: window.remainingPercent }))
-            .join(", "),
-        });
-  const ringRow = () => {
-    const drawn = [props.row, ...props.shared];
-    const read = drawn.filter((row) => !row.readFailed);
-    return (read.length > 0 ? read : drawn).reduce((lowest, row) =>
-      (row.remainingPercent ?? 100) < (lowest.remainingPercent ?? 100) ? row : lowest,
-    );
-  };
-  const windows = () => [...ringRow().ringWindows].reverse().slice(0, 2);
-  const paceShown = () =>
-    [props.row, ...props.shared].some((row) => props.pace?.shown.includes(accountUsageRowKey(row)) === true);
-  const unavailable = () => props.row.readFailed && windows().length === 0;
-  const outerRadius = (RING.size - RING.stroke) / 2;
-  const [now, setNow] = createSignal(Date.now());
-  const clock = window.setInterval(() => setNow(Date.now()), RING.paceClockMs);
-  onCleanup(() => window.clearInterval(clock));
-  return (
-    <RailButton
-      label={label()}
-      card={() => <UsageCard rows={rows()} pace={props.pace} />}
-      class="window-rail-usage"
-      onClick={props.onOpen}
-    >
-      <svg class="window-rail-usage-ring" viewBox={`0 0 ${RING.size} ${RING.size}`} fill="none" aria-hidden="true">
-        <For each={windows()} keyed={false}>
-          {(window, index) => (
-            <g>
-              <circle
-                class="window-rail-usage-track"
-                cx={RING.size / 2}
-                cy={RING.size / 2}
-                r={outerRadius - index * RING.spacing}
-                stroke-width={RING.stroke}
-              />
-              <Show when={window().remainingPercent > 0}>
-                <circle
-                  class="window-rail-usage-arc"
-                  data-usage-tone={window().tone}
-                  cx={RING.size / 2}
-                  cy={RING.size / 2}
-                  r={outerRadius - index * RING.spacing}
-                  stroke-width={RING.stroke}
-                  stroke-linecap="round"
-                  pathLength={100}
-                  stroke-dasharray={`${window().remainingPercent} 100`}
-                />
-              </Show>
-              <Show
-                when={paceShown() ? usagePaceRemainingPercent(window().durationMins, window().resetsAt, now()) : null}
-              >
-                {(pace) => {
-                  const tick = () => paceTick(outerRadius - index * RING.spacing, pace());
-                  return (
-                    <line
-                      class="window-rail-usage-pace"
-                      x1={tick().x1}
-                      y1={tick().y1}
-                      x2={tick().x2}
-                      y2={tick().y2}
-                      stroke-width={1.5}
-                      stroke-linecap="round"
-                    />
-                  );
-                }}
-              </Show>
-            </g>
-          )}
-        </For>
-        <Show when={unavailable()}>
-          <circle
-            class="window-rail-usage-track"
-            cx={RING.size / 2}
-            cy={RING.size / 2}
-            r={outerRadius}
-            stroke-width={RING.stroke}
-            pathLength={100}
-            stroke-dasharray="4 6"
-          />
-        </Show>
-      </svg>
-      <ProviderLogo provider={props.row.provider} class="window-rail-usage-logo" />
-    </RailButton>
-  );
-}
-
-interface UsageRing {
-  row: AccountUsageProviderRow;
-  shared: AccountUsageProviderRow[];
-  accounts: AccountUsageProviderRow[];
-}
-
-function ringLeft(ring: UsageRing): number {
-  return Math.min(...[ring.row, ...ring.shared].map((row) => row.remainingPercent ?? 100));
-}
-
-function mostLeftRing(rings: readonly UsageRing[]): UsageRing {
-  const read = rings.filter((ring) => !ring.row.readFailed);
-  return (read.length > 0 ? read : rings).reduce((best, ring) => (ringLeft(ring) > ringLeft(best) ? ring : best));
-}
-
-function providerRings(rings: readonly UsageRing[]): UsageRing[] {
-  const byProvider = new Map<AccountUsageProviderRow["provider"], UsageRing[]>();
-  for (const ring of rings) byProvider.set(ring.row.provider, [...(byProvider.get(ring.row.provider) ?? []), ring]);
-  return [...byProvider.values()].map((group) => {
-    const best = mostLeftRing(group);
-    const others = group.filter((ring) => ring !== best);
-    return { ...best, accounts: others.flatMap((ring) => [ring.row, ...ring.shared, ...ring.accounts]) };
-  });
-}
-
-function MoreUsageRings(props: {
-  rings: readonly UsageRing[];
-  pace: AccountUsagePaceChoice | undefined;
-  onOpen: (button: HTMLElement) => void;
-}) {
-  const { t } = useText();
-  const rows = () => props.rings.flatMap((ring) => [ring.row, ...ring.shared, ...ring.accounts]);
-  return (
-    <RailButton
-      label={t("app.rail.moreUsage", { count: rows().length })}
-      card={() => <UsageCard rows={rows()} pace={props.pace} />}
-      class="window-rail-usage window-rail-usage-more"
-      onClick={props.onOpen}
-    >
-      <svg class="window-rail-usage-ring" viewBox={`0 0 ${RING.size} ${RING.size}`} fill="none" aria-hidden="true">
-        <circle
-          class="window-rail-usage-track"
-          cx={RING.size / 2}
-          cy={RING.size / 2}
-          r={(RING.size - RING.stroke) / 2}
-          stroke-width={RING.stroke}
-        />
-      </svg>
-      <span class="window-rail-usage-count" aria-hidden="true">
-        {t("app.rail.moreUsageCount", { count: rows().length })}
-      </span>
-    </RailButton>
   );
 }
 
@@ -524,8 +336,9 @@ export const PAGE_RAIL_PINNABLE_PAGES = [
 ] as const satisfies readonly PageRailPage[];
 export type PageRailPinnablePage = (typeof PAGE_RAIL_PINNABLE_PAGES)[number];
 
-export const PAGE_RAIL_HIDEABLE_ITEMS = ["credits", "marketplace", "help"] as const;
+export const PAGE_RAIL_HIDEABLE_ITEMS = ["credits", "marketplace", "help", "serverResources"] as const;
 export type PageRailHideableItem = (typeof PAGE_RAIL_HIDEABLE_ITEMS)[number];
+export const PAGE_RAIL_HIDDEN_BY_DEFAULT: ReadonlySet<PageRailHideableItem> = new Set(["serverResources"]);
 
 export interface PageRailProps {
   hidden: boolean;
@@ -533,6 +346,7 @@ export interface PageRailProps {
   pinned: readonly PageRailPinnablePage[];
   onPinChange: (page: PageRailPinnablePage, pinned: boolean) => void;
   usageRows: readonly AccountUsageProviderRow[];
+  onRefreshUsage?: (() => Promise<void>) | undefined;
   usagePace?: AccountUsagePaceChoice | undefined;
   customAgentUsage?: readonly CustomAgentUsageRailRow[] | undefined;
   mediaCredits?: readonly MediaCreditsRailRow[] | undefined;
@@ -569,6 +383,7 @@ export interface PageRailProps {
   settingsNotice?: string | undefined;
   help: JSX.Element;
   server?: JSX.Element;
+  serverResources?: RailServerResourcesData | null | undefined;
   logo?: { variant: AppLogoVariant; href?: string | undefined } | undefined;
 }
 
@@ -651,6 +466,7 @@ function RailItemsMenu(props: {
   items: readonly { id: PageRailHideableItem; label: string }[];
   hidden: (item: PageRailHideableItem) => boolean;
   onHiddenChange: (item: PageRailHideableItem, hidden: boolean) => void;
+  serverResources: boolean;
 }) {
   const { t } = useText();
   const hide = (item: { id: PageRailHideableItem; label: string }) => {
@@ -681,6 +497,22 @@ function RailItemsMenu(props: {
             </Show>
           )}
         </For>
+        <Show when={props.serverResources}>
+          <Show
+            when={props.hidden("serverResources")}
+            fallback={
+              <ContextMenu.Item onSelectAfterClose={() => props.onHiddenChange("serverResources", true)}>
+                <EyeOff class="agent-context-icon size-4" aria-hidden="true" />
+                <span>{t("app.rail.serverResourcesWhenHigh")}</span>
+              </ContextMenu.Item>
+            }
+          >
+            <ContextMenu.Item onSelectAfterClose={() => props.onHiddenChange("serverResources", false)}>
+              <Eye class="agent-context-icon size-4" aria-hidden="true" />
+              <span>{t("app.rail.serverResourcesAlways")}</span>
+            </ContextMenu.Item>
+          </Show>
+        </Show>
       </ContextMenu.Content>
     </ContextMenu.Portal>
   );
@@ -711,22 +543,8 @@ function RailLogo(props: { variant: AppLogoVariant; href: string | undefined }) 
 
 export function PageRail(props: PageRailProps) {
   const { t } = useText();
-  const rings = createMemo((): UsageRing[] => {
-    const rows = props.usageRows.filter((row) => row.reportsUsage && (row.windows.length > 0 || row.readFailed));
-    const owner = (row: AccountUsageProviderRow) =>
-      rows.find((other) => other.accountId === null && other.provider === row.sharedQuotaWith);
-    return rows
-      .filter((row) => !owner(row))
-      .map((row) => ({ row, shared: rows.filter((other) => owner(other) === row), accounts: [] }));
-  });
   const [ringSlots, setRingSlots] = createSignal(START_RING_PLACES);
-  const ringLayout = createMemo(() => {
-    if (rings().length <= ringSlots()) return { shown: rings(), more: [] };
-    const all = providerRings(rings());
-    if (all.length <= ringSlots()) return { shown: all, more: [] };
-    const kept = new Set([...all].sort((a, b) => ringLeft(a) - ringLeft(b)).slice(0, ringSlots() - 1));
-    return { shown: all.filter((ring) => kept.has(ring)), more: all.filter((ring) => !kept.has(ring)) };
-  });
+  const ringLayout = createMemo(() => usageRingLayout(props.usageRows, ringSlots()));
   let rail: HTMLElement | undefined;
   let pageGroup: HTMLElement | undefined;
   let railEnd: HTMLElement | undefined;
@@ -829,6 +647,10 @@ export function PageRail(props: PageRailProps) {
     return list;
   });
   const shown = (item: PageRailHideableItem) => !props.hiddenItems?.includes(item);
+  const serverResourcesAlwaysChange = () => {
+    const onHiddenChange = props.onHiddenChange;
+    return onHiddenChange ? (always: boolean) => onHiddenChange("serverResources", !always) : undefined;
+  };
   const hideableItems = () => [
     ...(props.onCredits ? [{ id: "credits" as const, label: t("app.rail.credits") }] : []),
     ...(props.onMarketplace ? [{ id: "marketplace" as const, label: t("app.rail.marketplace") }] : []),
@@ -886,19 +708,33 @@ export function PageRail(props: PageRailProps) {
               endGroup = element;
             }}
           >
-            <For each={ringLayout().shown} keyed={(ring) => accountUsageRowKey(ring.row)}>
+            <Show when={props.serverResources}>
+              {(resources) => (
+                <RailServerResources
+                  resources={resources()}
+                  always={shown("serverResources")}
+                  onAlwaysChange={serverResourcesAlwaysChange()}
+                />
+              )}
+            </Show>
+            <For each={ringLayout().shown} keyed={(ring) => ring.provider}>
               {(ring) => (
-                <UsageRings
-                  row={ring().row}
-                  shared={ring().shared}
-                  accounts={ring().accounts}
+                <RailUsage
+                  groups={[ring()]}
                   pace={props.usagePace}
                   onOpen={props.onUsage}
+                  onRefresh={props.onRefreshUsage}
                 />
               )}
             </For>
-            <Show when={ringLayout().more.length > 0}>
-              <MoreUsageRings rings={ringLayout().more} pace={props.usagePace} onOpen={props.onUsage} />
+            <Show when={ringLayout().more.length}>
+              <RailUsage
+                groups={ringLayout().more}
+                overflow
+                pace={props.usagePace}
+                onOpen={props.onUsage}
+                onRefresh={props.onRefreshUsage}
+              />
             </Show>
             <For each={props.customAgentUsage ?? []} keyed={(row) => row.id}>
               {(row) => <CustomAgentUsageButton row={row()} onOpen={props.onUsage} />}
@@ -960,6 +796,7 @@ export function PageRail(props: PageRailProps) {
             items={hideableItems()}
             hidden={(item) => !shown(item)}
             onHiddenChange={(item, hidden) => onHiddenChange()(item, hidden)}
+            serverResources={props.serverResources != null}
           />
         )}
       </Show>

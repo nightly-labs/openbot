@@ -75,7 +75,7 @@ async function keepPreviousAssets(options: { origin: string; clientDir: string }
 }
 
 async function readLiveHistory(origin: string, now: number): Promise<AssetHistory | null> {
-  const url = new URL(`/${ASSET_HISTORY_FILE}?deploy=${now}`, origin);
+  const url = new URL(`${ASSET_HISTORY_FILE}?deploy=${now}`, origin);
   let response: Response;
   try {
     response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
@@ -98,7 +98,7 @@ async function readLiveHistory(origin: string, now: number): Promise<AssetHistor
 
 async function downloadAsset(origin: string, name: string): Promise<Uint8Array | "missing" | "failed"> {
   try {
-    const response = await fetch(new URL(`/assets/${encodeURIComponent(name)}`, origin), {
+    const response = await fetch(new URL(`assets/${encodeURIComponent(name)}`, origin), {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (response.status === 404) return "missing";

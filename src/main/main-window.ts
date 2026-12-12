@@ -332,13 +332,7 @@ export function createMainWindowController({
 
     window.once("ready-to-show", () => {
       performance.mark("openbot:window-ready");
-      if (
-        !windowsKeptHidden &&
-        shouldShowDevelopmentWindow({
-          remoteRole: developmentRemoteRole,
-          testClientEnabled: developmentTestClientEnabled,
-        })
-      ) {
+      if (startWindowsShow(developmentRemoteRole, developmentTestClientEnabled)) {
         if (backgroundWindows) window.showInactive();
         else window.show();
       }
@@ -750,6 +744,11 @@ function attachAppInput(
     Menu.buildFromTemplate(
       items.map((item) => {
         if (item.kind === "separator") return { type: "separator" } as const;
+        if (item.kind === "copy-email")
+          return {
+            label: t("menu.copyEmailAddress"),
+            click: () => clipboard.writeText(item.address),
+          };
         if (item.kind === "copy-link")
           return {
             label: t("menu.copyLink"),
@@ -1070,6 +1069,13 @@ export function openWindowsInBackground(): void {
 
 export function windowsOpenInBackground(): boolean {
   return backgroundWindows;
+}
+
+export function startWindowsShow(
+  remoteRole: Parameters<typeof shouldShowDevelopmentWindow>[0]["remoteRole"],
+  testClientEnabled: boolean,
+): boolean {
+  return !windowsKeptHidden && shouldShowDevelopmentWindow({ remoteRole, testClientEnabled });
 }
 
 export function keepWindowsHidden(): void {

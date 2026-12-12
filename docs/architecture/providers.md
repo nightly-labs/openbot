@@ -372,8 +372,11 @@ OpenBot unloads a session that has no turn, keeps its identity, and resumes it a
   (`IdleThreadPool` in `src/backend/idle-thread-pool.ts`). The client opens it again from the session.
   An Antigravity turn that ends while one of its tool calls still runs, such as a daemon command, holds
   the session's process (`AcpThread.workHold`, #9551). No idle release closes it, and the provider
-  process stays, until the session does not change for 30 minutes, or for 4 hours at most. When memory
-  is low, `releaseQuietBackgroundThreads` closes a held session that did not change for 10 minutes.
+  process stays, until the session does not change for 30 minutes, or for 4 hours at most. A command
+  that is not a daemon holds the session while it runs, also with no output, until Antigravity reports
+  its end, a Stop, or 4 hours after it started (#23225). Its wake in the agent's own chat waits as long.
+  When memory is low, `releaseQuietBackgroundThreads` closes a held session that did not change for
+  10 minutes.
   When Antigravity loads a session again, it can tell the agent that a server restart stopped its
   subagents and background tasks, also when nothing ran (#15853). So when OpenBot stops a session
   with no turn and no held work, the next prompt to that session starts with a note
@@ -394,6 +397,10 @@ OpenBot unloads a session that has no turn, keeps its identity, and resumes it a
   up to `mcp_optional_startup_grace_ms` (10 s) for each slow server. So `ProviderRuntime` stops an
   idle Codex app server 30 minutes after its last use, not after the 10 minutes of the other
   provider CLIs (#16388). A Workspace only Codex process still stops after 10 minutes.
+- A message to a provider CLI that stopped for idleness is stored at once
+  (`ProviderRuntime.wakesAfterIdleStop`), and the drain starts the CLI again, so the chat shows the
+  agent working during the start. After a failed start, or after any other stop, a send waits for
+  the start and returns its error (#26012). `scripts/opencode-idle-wake-send-e2e.ts` checks both.
 - When the memory of a server is critical, `MemoryHold` releases every idle session of each kind at once.
 - A routine session is ephemeral and is not released.
 - Outside Windows, the Claude, Codex and Pi CLIs start as the leaders of their own process groups
@@ -516,6 +523,25 @@ starts the download without a restart. An explicit
 does. `bun run test:server-incomplete-codex` (CI runs it in `test:provider-update-busy`) checks
 these decisions with the real runtime manager and resolver. It calls the tracker directly, so it
 does not cover the agent-list event or the server kinds.
+
+The start-up check verifies each installed copy, and a copy that fails is downloaded again. A file
+can also go away while OpenBot runs: a cleanup of AppData or an antivirus program can remove
+`codex-code-mode-host` and leave the `codex` program, which Windows keeps while it runs. Codex then
+fails each command, and the resolver does not check OpenBot's own copy for this file. When an
+agent starts a turn (`turn-started`), and at each provider status event,
+`repairDamagedCopies` checks the files that a descriptor lists in
+`requiredFiles` (Codex: the code-mode host and `rg`), for a ready copy that is in use and has no
+`OPENBOT_*_PATH`. When one is missing, it downloads the same release again, or the newer release
+that the release check knows. It runs the release lookup first when the known release is older,
+and it never installs an older release: without a release that is not older, it only logs. The
+commit puts back only the missing files in the existing folder, each one through a temporary name
+and a rename, so it does not rename a folder whose program runs, and the provider update path
+restarts Codex when it is idle. The turn that starts the repair can still fail its commands. Each
+copy gets one repair attempt per run, so a file that an antivirus program removes again does not
+start a download loop; Settings then shows the copy as ready, or the download error and Retry when
+the download failed, and the next start checks it again. `bun run test:provider-runtime-repair` (CI
+runs it in `test:provider-update-busy`) checks the repair, the folder that stays, the restart and
+the limit.
 
 Installed runtimes live in one store per computer, `appData/OpenBot/provider-runtimes`, which is the
 path the packaged app always used: its `userData` is `appData/OpenBot`. Development profiles differ
@@ -993,8 +1019,10 @@ failure or a lost network comes sooner, and each of its notices keeps the turn o
 
 A provider failure, such as the 502 or 504 of an overloaded endpoint, gets 10 attempts in about 90 s.
 `retryUpdate` of `OPENCODE_ACP_FLAVOR` shows each retry after a provider failure (`provider.internal`),
-a timeout or a lost connection as the turn's status, with the attempt number: OpenCode does not say
-how many attempts it makes. The first output after it replaces the status. When OpenCode gives up, a
+a timeout, a lost connection or a rate limit (`provider.rate-limit`) as the turn's status, with the
+attempt number: OpenCode does not say how many attempts it makes. A rate limit can make OpenCode wait
+for the provider's retry-after time, up to 15 minutes for each attempt, so without this status the chat
+showed only that it waited (#22155). The first output after it replaces the status. When OpenCode gives up, a
 `provider.internal` error shows `error.provider.opencodeProviderFailed`, also when its text matches
 no OpenCode 1 pattern (#10129).
 
@@ -1171,8 +1199,11 @@ The ACP server reports no plan usage. The CLI's headless `/usage` command does, 
 terms (clause 6, rewritten about 2026-11-30) permit the unmodified CLI in headless mode. So for CLI
 1.5.16 and later (`antigravityReportsUsage`; T3 Code testers confirmed the command on 1.5.16, 1.5.18
 and 1.5.20, and an older CLI may run it as a billed prompt) the driver's `readRateLimits`
-(`src/backend/antigravity-usage.ts`) runs
-`agy -p /usage --output-format json --print-timeout 20s --log-file <null device>`. The command ignores
+(`src/backend/antigravity-usage.ts`) runs the CLI's read-only `agy usage --json` on CLI 1.5.22 and
+later (`antigravityHasUsageCommand`). CLI 1.5.16 to 1.5.21 run
+`agy -p /usage --output-format json --print-timeout 20s --log-file <private home>/agy-usage.log`. The
+log file is not the null device: on Windows the CLI cannot make a folder for `\\.\nul`, so the read
+gave no usage. A signed-out `agy usage` exits with "Please sign in", which is a sign-in prompt too. The command ignores
 `GEMINI_HOME` and refuses `--gemini-dir`: it reads `$HOME/.gemini/antigravity-cli` (on Windows
 `USERPROFILE`). So each run gets a new private home, and its `antigravity-cli/antigravity-oauth-token`
 is a symbolic link (on Windows a hard link when a symbolic link is refused) to the account's own token
@@ -1181,7 +1212,15 @@ file. OpenBot does not read or copy the token; the CLI reads its own file. The r
 signed-out CLI prints a sign-in link and opens no browser, and none of the `AGY_*`, `GEMINI_*`,
 `GOOGLE_*` and `SSH_*` variables of the app. A sign-in prompt on stdout or stderr stops the run at
 once. A sign-in prompt, a timeout or an answer with no usage is a failed read, so the usage gate keeps
-the last reading and waits before the next read. The
+the last reading and waits before the next read. The log line names only the failure (`sign-in`,
+`verify-account` or `other`) and the exit code, never the output: a verification answer holds a link
+with a one-time token. When Google must verify the account ("Eligibility check failed", "Verify your
+account"), the account's usage is `readFailed` with `readFailedReason: "accountVerification"`, in
+place of the last reading, and the ring and the usage details say that Google must verify the account.
+Another failed read that is not a sign-in prompt or a timeout shows `readFailed` only when the account
+has no reading. A good reading, a sign-out and the removal of the account clear the failure. The
+reason reaches joined clients with `usage-read-failed-reason-v1`; a peer without it gets only
+`readFailed`. The
 private home is deleted after the run. With no token file in the account's folder (a saved key, or a
 sign-in that the CLI kept in the OS keyring) there is no reading.
 
@@ -1191,12 +1230,15 @@ and `gemini-carbon-*` to their own groups, and `3p-*` to the Claude and GPT grou
 `usageQuotaForModel` finds the pool of an agent's model. The 5-hour bucket is the primary window and
 the weekly one the secondary. A disabled bucket is left out. A reset before 2000 (Google sends
 1970-01-01 for a full pool) and the rolling reset of an untouched bucket are not shown. A reading is
-kept for 60 s for each token file, its inode and its change time, so a new sign-in reads again. If an answer has `num_turns` above 0 or a `conversation_id`, the CLI
+kept for 60 s for each token file, its inode and its change time, so a new sign-in reads again, and
+a window that resets in that time reads again too. If an answer has `num_turns` above 0 or a `conversation_id`, the CLI
 ran `/usage` as a billed prompt: OpenBot stops reading usage with that executable until it restarts.
 `scripts/antigravity-usage-e2e.ts` checks these cases with a fake CLI.
 
-An idle account, and an idle default provider, start no process to read their usage
-(`usageLeavesSession`): they keep the reading of their last process until a window of it resets. A Gemini account is never in an account pool
+An idle account, and an idle default provider, start no agent process to read their usage
+(`usageLeavesSession`): they keep the reading of their last process until a window of it resets. Then
+`readIdleUsage` runs only the usage command, with the usage gate's pacing, so the ring stays. When a read
+fails, the host does not show a kept reading with a window that reset after that reading was taken. A Gemini account is never in an account pool
 (`poolsProviderAccounts`): Google's forum answer says that it can suspend accounts that a tool
 switches automatically. `ProviderAccounts.pool` ignores a Gemini pool that an older version saved,
 and `setPool` refuses to turn one on (`error.provider.accountPoolUnsupported`) but turns one off.
@@ -1334,6 +1376,11 @@ hover card lists the Cursor reading too, and the ring draws the reading with the
 `readCursorUsage` directly, as it does for OpenCode, so it does not start the CLI for a reading.
 `scripts/cursor-usage-e2e.ts` covers it.
 
+The Grok reading comes from `_x.ai/billing`, the personal billing of the signed-in account. When
+`_x.ai/auth/info` gives a `teamName`, the team sets the limits and that billing does not apply, so the
+Grok client gives no reading, as the Grok CLI shows no usage for a team account.
+`scripts/grok-team-usage-e2e.ts` covers it.
+
 Team API v1–v5 do not know `cursor`. The host hides Cursor agents, models, status, and sign-in
 state from peers on those versions, and the `providers-v1` to `providers-v3` routes omit it. A route
 that reads an agent ID from the body answers 404 for a hidden agent (`requireVisibleBodyAgent`). A
@@ -1346,9 +1393,8 @@ lets an owner or admin download the host's Cursor runtime and sign it in from an
 
 The Cline provider (id `cline`) starts the Cline CLI with `cline --acp`. The runtime manager
 downloads the npm platform package `@cline/cli-<os>-<arch>` and stages all of it except
-`package.json`: the CLI finds `extensions/plugin-sandbox-bootstrap.js` next to its `bin` folder. The
-npm packages have no license file, so staging downloads `LICENSE` from the `cli-v<version>` tag and
-checks the pinned hash. `resolveClineCli` refuses a CLI older than 3.0.68.
+`package.json`. OpenBot checks the CLI and its third-party notices against their pinned hashes.
+It also downloads `LICENSE` from the `cli-v<version>` tag and checks its pinned hash. `resolveClineCli` refuses a CLI older than 3.0.68.
 
 By default the CLI runs its sessions in a hub process that it detaches and that other Cline
 processes share. That process outlives OpenBot and is outside a Workspace only sandbox, so every

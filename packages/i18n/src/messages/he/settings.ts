@@ -555,6 +555,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "ששת החודשים האחרונים שלי עם OpenBot",
   "settings.profile.activity.title": "פעילות במחשב הזה",
+  "settings.profile.activity.serverTitle": "פעילות ב-{server}",
   "settings.profile.activity.activeDays": {
     one: "יום פעיל אחד בשנה האחרונה",
     two: "שני ימים פעילים בשנה האחרונה",
@@ -591,6 +592,50 @@ export const messages = {
   "settings.profile.account.title": "חשבון",
   "settings.profile.email.title": "אימייל",
   "settings.profile.email.description": "משמש להתחברות ל-OpenBot.",
+  "settings.profile.deletion.title": "מחיקת החשבון",
+  "settings.profile.deletion.description":
+    "OpenBot מוחק את החשבון שלך {days} ימים אחרי האישור. עד אז אפשר לבטל את המחיקה.",
+  "settings.profile.deletion.paidPlans": {
+    one: "יש לך תוכנית אחת בתשלום. יש לבטל אותה בחיוב ולהמתין עד שתקופת התשלום שלה תסתיים.",
+    two: "יש לך שתי תוכניות בתשלום. יש לבטל אותן בחיוב ולהמתין עד שתקופת התשלום שלהן תסתיים.",
+    other: "יש לך {count} תוכניות בתשלום. יש לבטל אותן בחיוב ולהמתין עד שתקופת התשלום שלהן תסתיים.",
+  },
+  "settings.profile.deletion.sharedServers": {
+    one: "יש לך שרת אחד שאנשים אחרים משתמשים בו. יש להסיר את האנשים האחרים, או להעביר את השרת לבעלים חדשים.",
+    two: "יש לך שני שרתים שאנשים אחרים משתמשים בהם. יש להסיר את האנשים האחרים, או להעביר את השרתים לבעלים חדשים.",
+    other: "יש לך {count} שרתים שאנשים אחרים משתמשים בהם. יש להסיר את האנשים האחרים, או להעביר את השרתים לבעלים חדשים.",
+  },
+  "settings.profile.deletion.openBilling": "פתיחת חיוב",
+  "settings.profile.deletion.action": "מחיקת החשבון",
+  "settings.profile.deletion.scheduledTitle": "המחיקה מתוזמנת",
+  "settings.profile.deletion.daysLeft": { one: "בעוד יום אחד", two: "בעוד יומיים", other: "בעוד {count} ימים" },
+  "settings.profile.deletion.scheduledDescription": "OpenBot ימחק את החשבון שלך ב-{date}.",
+  "settings.profile.deletion.scheduledBlocked":
+    "אם בתאריך הזה עדיין יש לך תוכנית בתשלום או שרת שאנשים אחרים משתמשים בו, OpenBot מבטל את המחיקה.",
+  "settings.profile.deletion.cancel": "ביטול המחיקה",
+  "settings.profile.deletion.cancelled": "מחיקת החשבון בוטלה. החשבון שלך נשאר.",
+  "settings.profile.deletion.loadFailed": "לא ניתן לטעון את מצב מחיקת החשבון.",
+  "settings.profile.deletion.scheduleFailed": "לא ניתן לתזמן את מחיקת החשבון. יש לנסות שוב.",
+  "settings.profile.deletion.scheduleBlocked":
+    "אי אפשר למחוק את החשבון עכשיו. יש לך תוכנית בתשלום או שרת שאנשים אחרים משתמשים בו.",
+  "settings.profile.deletion.cancelFailed": "לא ניתן לבטל את מחיקת החשבון. יש לנסות שוב.",
+  "settings.profile.deletion.dialog.title": "למחוק את החשבון שלך?",
+  "settings.profile.deletion.dialog.description":
+    "OpenBot מוחק את החשבון שלך {days} ימים אחרי האישור. עד אז אפשר לבטל את המחיקה.",
+  "settings.profile.deletion.dialog.timeline": "מה קורה",
+  "settings.profile.deletion.dialog.today": "היום",
+  "settings.profile.deletion.dialog.todayDetail": "המחיקה מתוזמנת. החשבון נשאר מחובר, ואפשר לבטל את המחיקה בהגדרות.",
+  "settings.profile.deletion.dialog.endDetail": "OpenBot מוחק את החשבון. אחרי התאריך הזה אי אפשר לשחזר אותו.",
+  "settings.profile.deletion.dialog.deleted": "נמחק",
+  "settings.profile.deletion.dialog.deletedProfile": "הפרופיל, השם והתמונה שלך",
+  "settings.profile.deletion.dialog.deletedSessions": "ההתחברויות שלך בכל המחשבים והטלפונים",
+  "settings.profile.deletion.dialog.deletedServers":
+    "החיבור של השרתים שלך ל-OpenBot, החברויות שלך וההזמנות הפתוחות שלך",
+  "settings.profile.deletion.dialog.kept": "נשמר",
+  "settings.profile.deletion.dialog.keptLocal": "סוכנים, צ'אטים וקבצים במחשבים ובשרתים שלך. הם אף פעם לא יצאו מהם.",
+  "settings.profile.deletion.dialog.keptInvoices": "חשבוניות, כי החוק מחייב אותן.",
+  "settings.profile.deletion.dialog.hold": "לחיצה ארוכה למחיקת החשבון",
+  "settings.profile.deletion.dialog.holdHint": "יש להחזיק את הכפתור לחוץ במשך 2 שניות.",
   "settings.profile.sessions.title": "סשנים של החשבון",
   "settings.profile.sessions.description":
     "סשנים נשארים מחוברים עד להתנתקות או לניתוק שלהם. ניתוק מסיים גם את החיבורים המרוחקים הפעילים של החשבון הזה.",
@@ -646,10 +691,9 @@ export const messages = {
   "settings.updates.autoInstall.description":
     "OpenBot מופעל מחדש לתוך עדכון שהורד כשהסוכנים אינם פעילים. חברים בשרתים שלך מנותקים לזמן קצר.",
   "settings.updates.idleRestart.title": "הפעלה מחדש של OpenBot",
-  "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot מופעל מחדש כשאף סוכן אינו עובד. הרצות שגרה חדשות ממתינות עד אז.",
+  "settings.updates.idleRestart.relaunchDescription": "OpenBot מופעל מחדש כשאף סוכן לא עובד. שגרות ממשיכות לרוץ עד אז.",
   "settings.updates.idleRestart.updateDescription":
-    "OpenBot מתקין את {target} כשאף סוכן אינו עובד. הרצות שגרה חדשות ממתינות עד אז.",
+    "OpenBot מתקין את {target} כשאף סוכן לא עובד. שגרות ממשיכות לרוץ עד אז.",
   "settings.updates.idleRestart.relaunch": "הפעלה מחדש במצב סרק",
   "settings.updates.idleRestart.update": "התקנה במצב סרק",
   "settings.updates.allowRemote.title": "אישור עדכונים מחברי שרת",
@@ -764,8 +808,8 @@ export const messages = {
   "settings.voice.language.description": "השפה שבה מדברים. אוטומטי מזהה אותה מההקלטה.",
   "settings.voice.language.modelLanguages":
     "השפה שבה מדברים. המודל הזה מכיר רק את השפות האלה ואינו מזהה את השפה בעצמו.",
-  "settings.voice.language.modelDetects":
-    "Parakeet מזהה בעצמו את השפה המדוברת. כדי להגדיר שפה, יש להשתמש ב-Whisper, ב-Cohere או ב-ElevenLabs.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet מזהה בעצמו את השפה המדוברת. אם הוא כותב בשפה הלא נכונה, יש לבחור כאן את השפה שלך. ההכתבה תשתמש אז ב-Whisper large-v3 turbo ({size}), והטקסט יופיע רק אחרי שעוצרים.",
   "settings.voice.language.englishOnly":
     "Bark מזהה אנגלית בלבד. כדי להגדיר שפה, יש להשתמש ב-Whisper, ב-Cohere או ב-ElevenLabs.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -800,8 +844,14 @@ export const messages = {
     "שיחות קוליות עם כל סוכן משתמשות בקול החי של OpenAI עם ההתחברות שלך ל-Codex. הקול שלך, הבקשות שלך והתשובות של הסוכן נשלחים ל-OpenAI.",
   "settings.voice.speech.codexLive.serverDescription":
     "שיחות קוליות עם כל סוכן משתמשות בקול החי של OpenAI עם ההתחברות של השרת ל-Codex. הקול שלך, הבקשות שלך והתשובות של הסוכן נשלחים ל-OpenAI.",
+  "settings.voice.geminiLive.title": "קול חי של Gemini",
+  "settings.voice.geminiLive.description":
+    "שיחות קוליות עם כל סוכן משתמשות ב-Gemini 4 Live עם מפתח Gemini API שלך. הקול שלך, הבקשות שלך והתשובות של הסוכן נשלחים ל-Google.",
+  "settings.voice.geminiLive.serverDescription":
+    "שיחות קוליות עם כל סוכן משתמשות ב-Gemini 4 Live עם מפתח Gemini API של השרת. הקול שלך, הבקשות שלך והתשובות של הסוכן נשלחים ל-Google.",
   "settings.voice.speech.speed.title": "מהירות",
   "settings.voice.speech.voice.title": "קול",
+  "settings.voice.speech.voice.description": "חל מהשיחה הקולית הבאה שלכם. סוכן עם קול משלו שומר עליו.",
   "settings.voice.speech.voice.female": "קול נשי {number}",
   "settings.voice.speech.voice.male": "קול גברי {number}",
   "settings.voice.speech.voice.listen": "האזנה",
@@ -809,12 +859,12 @@ export const messages = {
   "settings.voice.speech.sample": "שלום. כך יישמעו התשובות שלך.",
   "settings.voice.speech.listenFailed": "לא ניתן להשמיע את הדוגמה.",
   "settings.voice.live.section": "קול חי",
-  "settings.voice.talk.section": "שיחה קולית",
-  "settings.voice.talkKey.title": "מקש לחיצה לדיבור",
-  "settings.voice.talkKey.description": "החזיקו את המקשים האלה כדי לדבר בשיחה קולית.",
-  "settings.voice.talkKey.change": "שינוי מקש הלחיצה לדיבור",
-  "settings.voice.talkKey.recording": "הקישו על המקשים",
-  "settings.voice.talkKey.refused": "הוסיפו מקש נוסף",
+  "settings.voice.talk.section": "שיחת קול",
+  "settings.voice.talkKey.title": "מקש ללחיצה ודיבור",
+  "settings.voice.talkKey.description": "החזק את המקשים האלה לחוצים כדי לדבר בשיחה קולית.",
+  "settings.voice.talkKey.change": "שינוי המקש ללחיצה ודיבור",
+  "settings.voice.talkKey.recording": "לחץ על המקשים",
+  "settings.voice.talkKey.refused": "הוסף עוד מקש",
   "settings.voice.talkKey.reset": "איפוס",
   "settings.tab.keyboard.title": "מקלדת",
   "settings.tab.keyboard.description": "שנו את קיצורי המקלדת במכשיר הזה.",
@@ -1022,6 +1072,8 @@ export const messages = {
   "settings.transfer.copy.new": "חדש",
   "settings.transfer.copy.notCopied":
     "גם הערוצים שלהם, זרימות השגרה, תהליכי העבודה ותיקיית Shared מועתקים. מפתחות API, התחברויות, מחברים והיסטוריית צ׳אט לא מועתקים. יש להגדיר אותם מחדש בשרת השני.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "גם הערוצים שלהם, זרימות השגרה ותהליכי העבודה מועתקים. מפתחות API, התחברויות, מחברים והיסטוריית צ׳אט לא מועתקים. יש להגדיר אותם מחדש בשרת השני.",
   "settings.transfer.copy.submit": { one: "העתקת סוכן אחד", two: "העתקת שני סוכנים", other: "העתקת {count} סוכנים" },
   "settings.transfer.copy.duplicatesTitle": "להעתיק סוכנים כפולים?",
   "settings.transfer.copy.duplicatesDescription":
@@ -1041,4 +1093,45 @@ export const messages = {
   "settings.profile.extensionSignIn.snoozedOff": "מוסתרות עד שיופעלו מחדש.",
   "settings.profile.extensionSignIn.turnOn": "הפעלה מחדש",
   "settings.profile.extensionSignIn.failed": "לא ניתן היה להפעיל מחדש את בקשות ההתחברות.",
+  "settings.googleApps.title": "אפליקציות Google",
+  "settings.googleApps.description": "קריאות שסוכנים שולחים ל-Gmail, ליומן Google ול-Google Drive.",
+  "settings.googleApps.loadFailed": "לא ניתן לטעון את השימוש באפליקציות Google.",
+  "settings.googleApps.month.title": "החודש",
+  "settings.googleApps.month.description":
+    "כל אפליקציות Google בשרת הזה חולקות {free} קריאות חינמיות בחודש. אחר כך, קרדיט 1 = {perCredit} קריאות. חיפוש נספר כ-{search} קריאות.",
+  "settings.googleApps.month.calls": "קריאות: {month}",
+  "settings.googleApps.calls": { one: "קריאה אחת", two: "{amount} קריאות", other: "{amount} קריאות" },
+  "settings.googleApps.credits": { one: "קרדיט אחד", two: "{amount} קרדיטים", other: "{amount} קרדיטים" },
+  "settings.googleApps.bar.pace": "עד עכשיו · בערך {amount} עד {date}",
+  "settings.googleApps.bar.summary": "{used} עד עכשיו, בערך {paced} עד {date}",
+  "settings.googleApps.bar.need": "בערך {credits} לחודש {month}",
+  "settings.googleApps.bar.freeEnough": "הקריאות החינמיות מספיקות לחודש {month}",
+  "settings.googleApps.bar.free": "חינם",
+  "settings.googleApps.bar.credits": "קרדיטים",
+  "settings.googleApps.bar.expected": "צפוי",
+  "settings.googleApps.bar.overLimit": "מעל המגבלה",
+  "settings.googleApps.bar.noCredits": "אין קרדיטים",
+  "settings.googleApps.bar.limit": "מגבלה",
+  "settings.googleApps.bar.of": "{used} מתוך {total}",
+  "settings.googleApps.bar.setLimit": "הגדרת מגבלה ל-{amount}",
+  "settings.googleApps.balance.title": "קרדיטים של השרת",
+  "settings.googleApps.balance.empty": "לא נשארו קרדיטים. הקריאות לאפליקציות Google הופסקו.",
+  "settings.googleApps.balance.enough": "מספיק לחודש {month} בקצב הזה.",
+  "settings.googleApps.balance.runsOut": "ייגמרו בערך ב-{date} בקצב הזה.",
+  "settings.googleApps.limit.title": "מגבלת קרדיטים חודשית",
+  "settings.googleApps.limit.description": "כשהשרת מגיע למגבלה, הקריאות לאפליקציות Google נעצרות עד {date}.",
+  "settings.googleApps.limit.value": "מגבלה",
+  "settings.googleApps.limit.valueDescription":
+    "קרדיט 1 = {perCredit} קריאות, כך ש-{credits} = {calls} אחרי הקריאות החינמיות.",
+  "settings.googleApps.limit.unit": "קרדיטים בחודש",
+  "settings.googleApps.stopped.limitTitle": "אפליקציות Google הופסקו לחודש הזה",
+  "settings.googleApps.stopped.limit": "השרת הגיע למגבלה של {credits}. אפשר להעלות את המגבלה או לחכות עד {date}.",
+  "settings.googleApps.stopped.creditsTitle": "אפליקציות Google הופסקו",
+  "settings.googleApps.stopped.credits":
+    "לשרת לא נשארו קרדיטים. אפשר לקנות קרדיטים או לחכות עד {date} לקריאות חינמיות חדשות.",
+  "settings.googleApps.apps.title": "לפי אפליקציה",
+  "settings.googleApps.apps.description": "כל חשבונות Google והחברים בשרת הזה.",
+  "settings.googleApps.apps.bar": "{app}: {calls} ב-{month}",
+  "settings.googleApps.tierNotice":
+    "Google משנה את המדיניות שלה לאפליקציות האלה ב-{date}. מתאריך זה, הקריאות החינמיות והמחירים עשויים להשתנות.",
 } as const satisfies PartialTranslation<typeof source>;

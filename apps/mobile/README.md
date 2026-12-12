@@ -355,6 +355,16 @@ start, and iOS suspends the app soon after the intent returns.
   runs the hidden intent Talk with Agent, which starts a voice conversation with that agent as Talk
   to Agent does. The message button of an agent runs the hidden intent Message Agent: it asks for
   the text and sends it to that agent as Send Message does, and the app does not open.
+- The waveform button of the "Ask your agent" Home Screen widget (`OpenBotAgentActions`) runs Talk
+  with Agent for the agent of Settings > Shortcuts, so the app does not open. A widget button runs
+  its intent in the widget extension, but iOS runs an `AudioRecordingIntent` or a
+  `LiveActivityIntent` in the app when the app has an intent with the same name. So
+  `plugins/with-widget-intents.js` adds a copy of Talk with Agent that does nothing
+  (`plugins/widget-intents`) to the widget extension. The `expo-widgets` patch gives the `target` of
+  a widget `Button` to the class `ExpoWidgetsIntentButtons` of that extension, which makes the intent
+  button. Before iOS 26 the button is a link that opens the app and starts the call there. The other
+  buttons of the widget open the chat and focus the composer, open the camera or the photos, or
+  start dictation.
 - Open Agent opens the app on the chat of the agent of Settings > Shortcuts. With no agent, it opens
   Settings > Shortcuts. It uses the same `ShortcutBridge` path as the card buttons.
 - Talk to Agent starts a voice conversation with the agent of Settings > Shortcuts. The user can
@@ -557,7 +567,17 @@ stays in the input. When enabled, the native menu on the plus button opens Files
 no separate paste button. The native multiline input grows to five lines, then scrolls internally;
 its height limit follows the system font scale. Large text pasted into the input becomes a text attachment.
 Photos, videos and other files pasted into the input become attachments through the local
-`modules/composer-paste` native module; Expo Go does not have it and pastes text only. Mobile uploads
+`modules/composer-paste` native module; Expo Go does not have it and pastes text only. On iPhone, the chat camera
+scans paper documents in its own preview: a patch of `expo-camera` finds the page in the preview with
+Vision (`documentDetection`, `onDocumentDetected`) and straightens each photo
+(`CameraView.correctDocumentAsync`). Android uses `CameraView.scanDocumentAsync` (the ML Kit document
+scanner of Google Play services). The same patch adds `zoomFactor`, `exposureBias` and
+`onCameraRangeChanged` for the dial. On iPhone it also adds Camera Control: `cameraControls` gives the
+system zoom and exposure sliders and the pickers, `onCameraControlChanged` sends their changes, and
+`captureButton` with `onCaptureButton` takes a photo when Camera Control or a volume button is pressed
+(`AVCaptureEventInteraction`). The iOS build uses precompiled Expo modules (`EXPO_USE_PRECOMPILED_MODULES`), which ignore a
+patch, so `expo.autolinking.ios.buildFromSource` and `expo.autolinking.android.buildFromSource` in
+`package.json` list `expo-camera`. Add each Expo module that a native patch changes to both lists. Mobile uploads
 use the released file-transfer protocol and are limited to 10 MB per file. Sending dismisses the
 keyboard. The gesture area covers the chat and uses the measured composer height for dismissal.
 The installed Keyboard Controller content-inset hit-test workaround enables scrolling in blank space.
@@ -601,6 +621,49 @@ screen content commits. `paintMs` adds two animation frames.
 
 The first run of each screen is in `cold`. `warm` has the other runs. Compare runs on the same
 simulator, with the same data and the same bundle mode.
+
+### Load with many agents
+
+`scripts/mobile-agent-load-perf-e2e.ts` (`bun run perf:mobile-agent-load`) measures the JavaScript
+work of the app with many agents. It reads `src/features/screen-metrics/workload-probe.ts` over the
+Metro inspector. The probe has the same switch as the screen open probe and sends no data.
+
+- Start: it starts the app again `--startups=<n>` times with the `--relaunch=<command>` command and
+  records the blocked frame time, the longest frame and a CPU profile of the first 20 seconds.
+- Idle: blocked frames and CPU time in 5 seconds with no events.
+- Event storms: it sends agent events (turn start, progress, reply text, turn end) for 1, 10 and 100
+  agents through the same handler as the events from the server, and records the CPU time per event.
+
+It writes `.openbot-build/mobile-agent-load-perf/<label>.json` and one `.cpuprofile` file for each
+step. Use `--metro=<url>`, `--device=<inspector device name>` and `--baseline=<earlier report>`.
+
+A Release build has no inspector. Build it with `EXPO_PUBLIC_OPENBOT_SCREEN_METRICS=1` and
+`EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL=http://127.0.0.1:<port>`, and run the script with
+`--control=<port>`. The app then asks the script for the next step over HTTP after it shows the agent
+list. On Android, run `adb reverse tcp:<port> tcp:<port>` first. This mode records the blocked frame
+time and the wall time, but no CPU profile. `--startups-only` skips the event storms.
+For a host with many agents, seed the development profile with `bun run dev:seed --scale=agents:96`.
+
+### Chat open, media and streaming
+
+`scripts/mobile-chat-perf-e2e.ts` measures a Release build through
+`src/features/screen-metrics/chat-perf-probe.ts`. It has the same switch as the probes above and
+uses the same control channel. Build the app with `EXPO_PUBLIC_OPENBOT_SCREEN_METRICS=1` and
+`EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL=http://127.0.0.1:<port>`, then run
+`bun scripts/mobile-chat-perf-e2e.ts --control=<port> --relaunch=<command> --settle-ms=3000`.
+
+- Chat open: the time until the rows of 5 agent chats and 3 channels show, and until the server
+  page arrives, for the first and the second open.
+- Media: the download time of the files `perf-small.png`, `perf-medium.png` and `perf-large.mp4`
+  in the chat `scale-001`. Add them to a seeded profile with your own data.
+- Model files: the time of a speech model file download from HuggingFace (`--platform=android`
+  uses the Android download call).
+- Streaming: a reply of 300 words at 50 words per second, sent through the event handler. The report
+  has the time until the first word shows and the time after the last word arrived until it shows.
+
+`--offline` opens the chats with the host stopped, and `--once` skips the second open. Use
+`--agents=` and `--channels=` to choose the chats and `--baseline=<earlier report>` to compare.
+It writes `.openbot-build/mobile-chat-perf/<label>.json`.
 
 ## EAS
 
@@ -809,7 +872,7 @@ accepts versionCodes up to `2100000000`. The Wear OS build stops when the phone 
 
 With `wear` selected, the workflow also builds the Wear OS app (`wear-production` profile) and
 uploads it to the Wear OS track of the same testing track:
-`wear:qa` for `internal` and `wear:alpha` for `alpha`. The Wear OS form factor and that track must
+`wear:internal` for `internal` and `wear:alpha` for `alpha`. The Wear OS form factor and that track must
 exist in Play Console first; else Google Play answers `Track not found`. A failed Wear OS upload does
 not stop the build record or the APK of the phone bundle. Upload the `android-wear-*` artifact in Play
 Console, on the Wear OS track, to avoid a new build.

@@ -39,6 +39,13 @@ routes. The avatar upload is the one write that is not JSON; the origin and `X-O
 checks still apply. `web-account.ts` makes these calls, and the Profile tab of the web Settings dialog
 (`WebAccountSettings.tsx`) shows them.
 
+For the live browser view, the host acknowledges each Chrome frame immediately. It decodes the
+base64 data only for frames that the frame pacer selects. The gateway keeps the last frame sent
+on each connection. If the viewer has acknowledged that frame, the gateway skips a new frame
+with the same JPEG bytes and the same viewport size. A change in size must reach the viewer
+because the host uses the frame size to calculate click coordinates. A new connection always
+gets its first frame.
+
 An owner or admin gets the host controls of a desktop remote admin. Shared components keep their
 desktop port as the default and take injected calls: `web-server-settings.ts` gives
 `ServerSettingsModal` the host identity and storage routes through
@@ -144,8 +151,10 @@ When the system list has such a value, the main process sets `LANGUAGE` at `read
 first window, to the valid languages of the list, or to the app locale (`en_US`) when none is valid.
 A `C.UTF-8` server then gives pages `["en-US","en"]`. A list with only valid languages stays as it
 is. Child processes inherit the new `LANGUAGE`. Requests to `accounts.google.com`
-keep the `Electron/` token because Google rejects the account identifier step without it. This
-exception does not change the page identity or the identity sent to other sites.
+add an `OpenBot/<app version>` token: Google rejects the account identifier step with no added
+token, and it treats an `Electron/` token as an old browser and refuses the Gemini sign-in (#12477).
+`bun run test:browser --scenario=identity --google-live` checks both. This exception does not change
+the page identity or the identity sent to other sites.
 Electron provides native `navigator.userAgentData` but no client-hint request headers. On HTTPS and
 loopback HTTP, the host supplies the brand list, desktop flag, and platform hints. The brand list must
 be the same as `navigator.userAgentData.brands`, with the GREASE brand and its order (Chromium
@@ -162,7 +171,11 @@ The tab preload (`src/preload/browser-page.ts`) makes page values agree with Chr
 the screen position, `window.chrome` and the passkey dialog. It also makes `window.print()` do
 nothing in each window that it installs in: the page, a frame that loads, and a blank frame that the
 page reaches through `contentWindow` or `contentDocument`. Thus a page in an agent tab cannot open the
-system Print dialog over the app, also not for a person in takeover. A blank frame that the page
+system Print dialog over the app, also not for a person in takeover. In the same windows,
+`navigator.setAppBadge()` and `navigator.clearAppBadge()` do nothing. Each tab session also registers
+a service worker preload (`src/preload/browser-service-worker.ts`) that does the same in the service
+workers of a site. Electron sends these calls to the badge of the OpenBot app icon (the Dock on
+macOS), and no web page must change it. A blank frame that the page
 reaches only by index or name (`frames[0]`) is not covered. Each replaced function is a Proxy that
 reads as native code. Its `setPrototypeOf` trap throws `Cyclic __proto__ value` as a native function
 does, because V8 stops that check at a Proxy and bot checks find a Proxy that way. CDP calls do not
@@ -184,6 +197,12 @@ agent tool results expose `openerTabId` while that relationship is live. Indepen
 tabs survive parent closure; dependent popups close with the parent. Closing a popup returns to its
 opener. Saved popup URLs omit OAuth callback credentials. Popup state is not restored as a live
 JavaScript relationship after an app restart.
+The host has one selected tab. A tab that a person opens becomes the selected tab. A tab that an
+agent opens, and a popup of a tab that nobody watches, become the selected tab only while no person
+watches a page: no shown native view and no running live view. Otherwise they stay in the
+background, so an agent does not take the page that a person uses. A popup of the watched tab still
+becomes the selected tab. The check is the `agent-tab-background` scenario of `bun run test:browser`;
+its report is `.openbot-build/browser-agent-tab-background-report.json`.
 Connected pages in a native opener group can retain references to each other's documents, including
 a document that received a secret. The browser blocks that access between sites, so a secure input
 card is available in a connected tab only when no frame in another live connected tab has the
@@ -191,7 +210,7 @@ secret's site. The host checks this when the card opens and again before the fil
 requires human takeover. The site check uses the last two host labels, which can refuse two sites
 under one public suffix but cannot allow one site. Independent tabs remain eligible for secure input. Account selection without secret entry remains automated.
 Agents use `list_tabs` after sign-in actions and inspect the new tab before continuing. Secure input
-and takeover still handle passwords, codes, CAPTCHA, and passkeys. Blocked requests produce a
+and takeover still handle passwords, codes, passkeys, and a CAPTCHA that the agent could not solve. Blocked requests produce a
 reason without including authentication URLs or request data.
 Agent instructions keep the viewport stable during sign-in and require fresh targets after page
 changes or covered-target errors. X Google sign-in starts on the landing page after cookie consent.
@@ -227,10 +246,14 @@ All reads of one document share the 15 seconds: a read with a shorter timeout, s
 leaves the rest for the next read and reports `checking`, whose `next` asks for a snapshot. A
 check that stays after the full wait reads as `needs-user` at once.
 The snapshot then has a `challenge` field with `status` (`cleared`, `checking`, `click-once`,
-`needs-user` or `blocked`), the vendor, the wait, and `next`, the step that the agent takes. A check
-that needs a person asks for `request_takeover` (in a routine run, a report). A block asks for a
-report. Each `next` also tells the agent not to solve, reload, or retry the check, so the guidance
-needs no separate rule.
+`needs-user` or `blocked`), the vendor, the wait, and `next`, the step that the agent takes. For a check
+that needs a person, the agent first tries to solve it from a screenshot on a task that the user
+asked for, also in a routine run: it picks the images, moves the slider, or types the characters in
+the picture, and never types other data that the page asks for. After 3 tries that fail, when a
+screenshot is refused, or when the model cannot see the picture, it asks for `request_takeover` (in
+a routine run, a report). A block asks for a report. The `next` texts tell the agent not to reload
+the check, and the needs-user text also forbids a solver service, so the guidance needs no separate
+rule.
 
 Many checks of the Turnstile, reCAPTCHA and hCaptcha widgets pass with one click on their checkbox.
 The script finds the frame of a widget of the normal size in the viewport and gives the checkbox
@@ -244,10 +267,10 @@ a bot, so the read that would offer its checkbox first waits up to 3 seconds for
 read of a document that still needs a person then has `click-once` and a `point` target in place of `needs-user`. The agent clicks it with the
 ordinary `click` tool, so ownership, user control and the cursor stay the same. The next read of
 that document waits up to 6 seconds for the check to pass; a visible image puzzle or a block ends the
-wait at once, because only a person solves a puzzle. Later reads of the document ask for a person
+wait at once, because a click does not solve a puzzle. Later reads of the document ask for a person
 and do not offer the click again. A widget whose response field has a token passed: neither its
 frame nor the generic phrases count then, because the page keeps its text. The host never solves a
-puzzle and sends no page data to a solver service. The idea and the vendor
+puzzle and sends no page data to a solver service: only the agent's model reads the screenshot. The idea and the vendor
 list come from anomalyco/browse; the code is our own.
 
 `bun run bench:browser-tools --tasks=challenge-interstitial,challenge-interactive` measures it with
@@ -343,7 +366,12 @@ The session `webRequest` hooks of `BrowserHost` feed the request count (`Browser
 repeat of a URL that already finished after the action does not count, so a polling page does not
 keep the wait open. `open` and `navigate` also end at `dom-ready` (`navigateAndWait` with
 `end: "ready"`) and then settle. The page keeps loading its images after the result: the action
-does not stop a page that settled. Before, the wait ended at `did-stop-loading`, after all images,
+does not stop a page that settled. When the current document has arrived but does not reach
+`dom-ready` before the deadline, the settle wait and the load of a saved tab after a restart
+(`BrowserCdpEngine.navigate`) leave it loading too, so a page that its own slow script draws does not
+stay white. They stop only a document that has not arrived. The settle wait waits for `dom-ready` one
+time per document (`#readyWaitTimedOutDocument`), so the next actions on a page that never gets ready
+do not each wait for their full timeout. Before, the wait ended at `did-stop-loading`, after all images,
 then waited for a new 250 ms DOM quiet, and did not wait for a fetch that a click started. A local
 fixture with a 1.2-second image and a 300 ms fetch (`.openbot-build/internal-speed/`, 5 runs,
 medians): `open` 1360 → 298 ms, `navigate` 1587 → 284 ms, a link click 1693 → 355 ms, typing with
@@ -352,7 +380,7 @@ submit 1657 → 300 ms, a click that loads data 310 ms without the data → 508 
 
 Four changes remove agent turns at the start of a browser task:
 
-- `open`, `list_tabs`, `snapshot`, `navigate`, `click`, `type` and `run_script` are direct tools
+- `open`, `list_tabs`, `list_logins`, `snapshot`, `navigate`, `click`, `type` and `run_script` are direct tools
   (`DIRECT_BROWSER_NAMES` in `tool-catalog.ts`). With only `open`, `list_tabs` and `run_script`
   direct, Claude Haiku called `mcp__openbot_browser__snapshot` or `__click` after the first result
   in 40 of 393 sessions, got "No such tool available", and used one more turn for `tool_call`. The
@@ -361,9 +389,10 @@ Four changes remove agent turns at the start of a browser task:
 - `open` returns the first snapshot of the new tab, as `navigate` does. A failed read returns the tab
   and a redacted `snapshotError`.
 - The first browser result in a thread brings the schema of `wait_for` and the guidance of `wait_for`
-  and of each direct browser tool (`browserToolsPrimer` in `tool-catalog.ts`), unless a search or
-  describe result already gave them. The direct tools are already in the tool list, so the primer
-  does not repeat their schemas. The developer
+  and of each direct browser tool except `list_logins` (`browserToolsPrimer` in `tool-catalog.ts`),
+  unless a search or describe result already gave them. The primer does not repeat the schemas
+  of direct tools. Claude can call `list_logins` directly on a sign-in page.
+  A description of `submit_secret` gives the detailed sign-in guidance. The developer
   instructions show the exact `tool_call` form for `open`, `list_tabs` and `snapshot`, so the agent
   can call one before any `tool_search`. Without the exact form, the agent guessed the argument shape.
 - The `run_script` helpers accept the forms that models write from other libraries:
@@ -722,7 +751,12 @@ becomes one stream of the channel (`browser-egress-mux.ts`). The client resolves
 and connects only to a public address (`isPublicAddress`), on any port; it refuses loopback,
 private, link-local, carrier-grade NAT, multicast and reserved addresses, so the server cannot reach
 the member's network. When the member's app is closed or stops sharing, the computer is offline:
-its connections fail with 502, there is no direct fallback, and the list shows it offline. Stop
+its connections fail with 502, there is no direct fallback, and the list shows it offline. The page
+error then names the member and says to open OpenBot on that computer or to change the proxy to
+Automatic. When the client cannot resolve or reach a site, the relay keeps that reason for the host
+(`siteRefusal`), so the page error is about the site and the proxy is not marked as failing. When the
+channel closes while the peer stays connected, the client opens it again with backoff (1 s, doubled
+up to 60 s, reset after a channel that stayed open 30 s) while sharing is on. Stop
 sharing closes the channel; the row stays until an admin deletes it. Neither end logs a target or
 a byte. Only an owner or an admin can share, because the routes are `browser-proxies-v1` admin routes.
 
@@ -747,8 +781,8 @@ refusal in `AgentService` stays beside it rather than being folded in: it also c
 | Cancelled, interrupted, or failed | Stay open. Completion clears the control session only. |
 | Retry | Same thread and agent, so the same tabs are still reachable. |
 | Restart | Restored from the browser's own state file. A tab loads its page only when a person shows it or an agent uses it, the selected tab too. |
-| Not shown and idle 2 min | Stays open and loaded, but its page is frozen with `Page.setWebLifecycleState`: timers, animation and scripts stop. The next use (agent call, preview, live view, takeover or recording) makes it active again first. A tab with an open dialog or a pending restore is not frozen. |
-| Idle 15 min (5 min when memory is low) | Stays open, but its page unloads and its renderer process ends. The next use loads the page again. |
+| Not shown and idle 2 min | Stays open and loaded, but its page is frozen with `Page.setWebLifecycleState`: timers, animation and scripts stop. The next use (agent call, preview, live view, takeover or recording) makes it active again first. A tab that a page opened (a `target=_blank` link or `window.open`) is frozen too. A tab with an open dialog or a pending restore, a tab with a live link to its opener, and a tab that has such a linked tab are not frozen. On Linux a hidden tab stays visible to its page, so only the freeze stops its media. |
+| Idle 15 min (5 min when memory is low) | Stays open, but its page unloads and its renderer process ends. The next use loads the page again. A tab that a page opened does not unload. |
 | More than 3 idle tabs loaded | The least recently used ones beyond 3 sleep as above once they are idle for 2 min. A tab in use (shown to a person, busy, held, recording, playing audio, or with a secret) does not count. |
 | Agent deleted | That agent's tabs are closed, including a legacy tab holding only its thread id. Its own browser session is cleared. |
 | Browser profile changed | That agent's tabs are closed. Its next tab opens in the profile it chose. Both profiles keep their data. |
@@ -817,6 +851,17 @@ removes secrets from the text with the tab's `scrubText`, and the limits are in
 `BROWSER_ELEMENT_NOTE_LIMITS`. A secret tab or a tab with a typed secret cannot pick. An agent
 input action on the tab (`act`, an input tool or step, `fill_card`) stops the picker first, so the
 picker does not catch the agent's clicks and keys. The notes stay.
+
+When the picker stops and the page has unsent notes, the numbered pins stay on the page as a passive
+layer, so the user can still see which elements the notes refer to. The passive layer is `inert` and
+its pins have `pointer-events: none`, so page clicks, agent clicks and the accessibility snapshot
+pass through it. A click on a chip in the dock or on "Comment on elements" starts the picker again.
+After a page load or an in-page navigation, the host draws the pins of the current URL again. Send,
+the removal of the last note of the page, a secret entry and a secret document remove the layer.
+When a secret entry ends without a secret document (cancel, failure or a new page), the host draws
+the pins again. A page load during a secret entry draws no pins. The agent screenshot (`screenshot`
+and the snapshot image) hides the layer while it captures the page. A count of open captures per tab
+keeps the layer hidden until the last parallel capture ends, also when a page load comes between.
 
 The host keeps the notes of each tab in memory only, in `tab.elementNotes`. `BrowserTab` carries
 them as `elementNotes` (`{ picking, notes }`), and `browser-element-notes-changed` sends them to the
@@ -935,6 +980,16 @@ version (`apps/auth-api/src/server/mobile-features-config.ts`).
 
 ## Secure browser authentication
 
+Before the first ordinary `request_takeover` on a tab, the host checks for saved logins that
+the agent can use on the current origin. It skips this check if the agent already called
+`list_logins` or `submit_secret` there in this turn. If a login matches, the host tells the
+agent to use `list_logins` and `submit_secret`. The check itself returns no account details
+and fills no fields. The host waits up to 15 seconds or the remaining provider time, whichever
+is shorter. If the check times out, the user can take over. During a login lookup the host
+asks the agent to wait for the result. The agent can request takeover again for a step that
+needs a person.
+A browser HTTP sign-in prompt and a `sign-in-blocked` request go directly to the user.
+
 `openbot_browser.submit_secret` uses the existing attention/takeover lifecycle with optional public
 secret-request metadata. The attention registry creates a fresh request ID and owns the pending
 response. The secret travels through a dedicated typed IPC endpoint or the optional
@@ -980,7 +1035,7 @@ load diagnostic for it, and does not save such an address. Otherwise it loads th
 URL with GET to replace the document without replaying a form POST. Failure retains protection and falls back to takeover. A new document releases it and
 clears navigation history; manual takeover
 completion alone cannot release it. Secrets are not retried. Authentication inside unsupported frames,
-unclear OAuth account selection, CAPTCHA (after the one checkbox click that a snapshot offers),
+unclear OAuth account selection, a CAPTCHA that the agent could not solve,
 passkeys, and a payment confirmation that the agent cannot complete, such as approval in a bank app,
 use takeover.
 

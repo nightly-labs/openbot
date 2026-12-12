@@ -71,6 +71,11 @@ adding a module or moving ownership between workspaces.
   older than 24 hours. The extension deletes the previews older than 24 hours when it stores a new
   one, so a preview stays longer only while no reply arrives and the app stays closed. Sign-out,
   session expiry and server removal delete them.
+  The iPhone share extension keeps the names of the servers, agents and channels, the agent pictures
+  and the servers' public keys in the App Group (`apps/mobile/src/features/share/model/share-extension.ts`),
+  so it can send a share without the app. Sign-out and session expiry delete them, and server
+  removal removes the data of that server. The channel names were decided by the developer on
+  2026-12-08.
   The paired Apple Watch keeps a copy of the agents, their states and the requests they wait on, and
   of the channels with the start of their last message (`apps/mobile/src/features/watch/`), also with
   the app lock on. It gets them from the iPhone app or

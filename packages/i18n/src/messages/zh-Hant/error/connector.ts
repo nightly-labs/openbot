@@ -3,18 +3,18 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/connector";
 
 export const messages = {
-  "error.connector.githubUnavailable": "該版本的 OpenBot 不包含 GitHub App。",
-  "error.connector.githubDenied": "GitHub 登入被拒絕。",
-  "error.connector.githubCodeExpired": "GitHub 驗證碼已過期，請重新連線 GitHub。",
-  "error.connector.githubDeviceFlowDisabled": "該 GitHub App 不允許使用裝置碼登入。",
-  "error.connector.githubClientUnknown": "GitHub 不認識該 GitHub App 的用戶端 ID。",
-  "error.connector.githubUnexpected": "GitHub 返回了意外的響應：{detail}",
-  "error.connector.githubUnreachable": "OpenBot 無法連線 GitHub：{detail}",
+  "error.connector.githubUnavailable": "此版本的 OpenBot 沒有 GitHub App。",
+  "error.connector.githubDenied": "GitHub 拒絕了這次登入。",
+  "error.connector.githubCodeExpired": "GitHub 驗證碼已過期。請重新連線 GitHub。",
+  "error.connector.githubDeviceFlowDisabled": "該 GitHub App 不允許裝置登入。",
+  "error.connector.githubClientUnknown": "GitHub 無法識別此 GitHub App 的用戶端 ID。",
+  "error.connector.githubUnexpected": "GitHub 給出了意料之外的答覆：{detail}",
+  "error.connector.githubUnreachable": "OpenBot 連不上 GitHub：{detail}",
   "error.connector.githubOffline":
     "OpenBot 無法連線 GitHub。請檢查執行 OpenBot 的電腦或伺服器的網路連線和 DNS 設定，然後重試。",
-  "error.connector.githubExpired": "GitHub 連線已過期，請重新連線 GitHub。",
-  "error.connector.githubFileUnreadable": "GitHub 連線檔案無法讀取。",
-  "error.connector.githubFileTooLarge": "GitHub 連線檔案過大。",
+  "error.connector.githubExpired": "GitHub 連線已過期。請重新連線 GitHub。",
+  "error.connector.githubFileUnreadable": "無法讀取 GitHub 連線檔案。",
+  "error.connector.githubFileTooLarge": "GitHub 連線檔案太大。",
   "error.connector.nearSignIn": "請登入 OpenBot 以使用加密錢包。",
   "error.connector.nearServiceUnavailable": "加密錢包服務不可用。請稍後重試。",
   "error.connector.nearWalletNotFound": "該錢包不屬於此 OpenBot 帳戶或伺服器。",
@@ -46,41 +46,43 @@ export const messages = {
   "error.connector.nearRuleFull": "一條付款規則最多可以有 {limit} 個收款方。",
   "error.connector.nearRulesFull": "錢包最多可以有 {limit} 條付款規則。",
   "error.connector.onePasswordCliMissing":
-    "OpenBot 找不到 1Password CLI。請安裝它並在 1Password 應用中開啟整合，或改用服務帳號令牌。",
-  "error.connector.onePasswordCliInstallFailed": "OpenBot 無法安裝 1Password CLI，請檢查網路連線後重試。",
-  "error.connector.onePasswordCliSignedOut": "1Password CLI 未登入。請在 1Password 應用中開啟整合後重新連線。",
+    "OpenBot 找不到 1Password CLI。請安裝它並在 1Password 應用中開啟其整合，或使用服務帳戶令牌。",
+  "error.connector.onePasswordCliInstallFailed": "OpenBot 無法安裝 1Password CLI。請檢查網路連線後重試。",
+  "error.connector.onePasswordCliSignedOut": "1Password CLI 尚未登入。請在 1Password 應用中開啟其整合，然後重新連線。",
   "error.connector.onePasswordAppUnreachable":
     "OpenBot 無法連線到 1Password 應用。請開啟 1Password 並解鎖。在「設定 > 開發者」中確認已開啟「與 1Password CLI 整合」，然後重試。",
-  "error.connector.onePasswordCliFailed": "1Password CLI 執行失敗：{detail}",
+  "error.connector.onePasswordCliFailed": "1Password CLI 失敗：{detail}",
   "error.connector.onePasswordCliForbidden":
     "你的 1Password 帳戶不允許你建立共享保險庫或服務帳號。請向帳戶的所有者或管理員申請此權限，或向他們索取服務帳號令牌，然後點選「使用令牌」。",
-  "error.connector.onePasswordUnexpected": "1Password 返回了意外的響應：{detail}",
-  "error.connector.onePasswordTokenRejected": "1Password 未接受該服務帳號令牌。",
+  "error.connector.onePasswordUnexpected": "1Password 給出了意料之外的答覆：{detail}",
+  "error.connector.onePasswordTokenRejected": "1Password 不接受該服務帳戶令牌。",
   "error.connector.onePasswordUnreachable": "OpenBot 無法連線到 1Password，請檢查網路連線後重試。",
   "error.connector.onePasswordRateLimited": "1Password 收到的請求過多，請等待幾分鐘後重試。",
   "error.connector.onePasswordRequestLimit":
     "1Password 收到的服務帳號請求過多。請在 1 小時後重試。如果仍然失敗，說明你的 1Password 帳號已達到每日上限：請在 24 小時後重試。你帳號中的所有服務帳號都計入此上限。",
-  "error.connector.onePasswordNoVault": "該服務帳號無法讀取任何保險庫。請授予其保險庫存取權限後重試。",
+  "error.connector.onePasswordNoVault": "該服務帳戶無法讀取任何保險庫。請授予它某個保險庫的存取權限，然後重試。",
   "error.connector.onePasswordReadFailed":
     "OpenBot 無法讀取你在 1Password 中的登入資訊。請斷開 1Password，然後重新連線。",
-  "error.connector.onePasswordFileUnreadable": "1Password 連線檔案無法讀取。",
-  "error.connector.onePasswordFileTooLarge": "1Password 連線檔案過大。",
+  "error.connector.onePasswordFileUnreadable": "無法讀取 1Password 連線檔案。",
+  "error.connector.onePasswordFileTooLarge": "1Password 連線檔案太大。",
   "error.connector.bitwardenFailed":
-    "無法讀取 Bitwarden。請安裝 bw CLI、登入並解鎖，然後建立一個名為 Shared with OpenBot 的資料夾，用新的會話金鑰連線。",
+    "無法讀取 Bitwarden。請安裝 bw CLI，登入並解鎖它，並建立一個名為 Shared with OpenBot 的資料夾。然後用新的會話金鑰連線。",
   "error.connector.bitwardenCliMissing":
     "OpenBot 找不到 Bitwarden CLI。請安裝 bw，確認它在新終端中可以執行，然後重新連線。",
   "error.connector.bitwardenFolderMissing":
     "Bitwarden 必須只有一個名為 Shared with OpenBot 的資料夾。請建立它或刪除多餘的資料夾，然後重新連線。",
-  "error.connector.bitwardenHostInput": "請填寫 HTTPS 伺服器地址、API 金鑰的 client_id 和 client_secret，以及主密碼。",
+  "error.connector.bitwardenHostInput": "輸入 HTTPS 伺服器地址、API 金鑰的 client_id 和 client_secret，以及主密碼。",
   "error.connector.bitwardenHostFailed":
-    "無法在該伺服器上開啟 Bitwarden。請檢查伺服器地址、API 金鑰和主密碼，並確認有一個資料夾名為 Shared with OpenBot，然後重新連線。",
+    "無法在該伺服器上開啟 Bitwarden。請檢查伺服器地址、API 金鑰和主密碼，並確認有一個資料夾名為 Shared with OpenBot。然後重新連線。",
   "error.connector.bitwardenHostSignInFailed":
     "無法在該伺服器上登入 Bitwarden。請檢查伺服器地址和 API 金鑰，然後重新連線。",
   "error.connector.bitwardenHostUnlockFailed": "無法在該伺服器上解鎖 Bitwarden。請檢查主密碼，然後重新連線。",
-  "error.connector.bitwardenCliInstallFailed": "無法在該伺服器上安裝 Bitwarden CLI。請檢查它的網路連線，然後重新連線。",
+  "error.connector.bitwardenCliInstallFailed": "無法在此伺服器上安裝 Bitwarden CLI。請檢查它的網路連線，然後重新連線。",
   "error.connector.bitwardenCliCannotStart":
     "Bitwarden CLI 未能在該伺服器上啟動。請重新連線。如果仍然無法啟動，請選擇 幫助 > 回饋問題。",
-  "error.connector.bitwardenFileUnreadable": "Bitwarden 連線檔案無法讀取。",
+  "error.connector.bitwardenCliOutdated":
+    "此伺服器上的 Bitwarden CLI 版本過舊，Bitwarden 拒絕了它。請更新此伺服器上的 OpenBot，然後重新連線。如果你在此伺服器上自行安裝了 bw，也請更新它。",
+  "error.connector.bitwardenFileUnreadable": "無法讀取 Bitwarden 連線檔案。",
   "error.connector.passwordManagerUnknown": "OpenBot 不支援此密碼管理器。",
   "error.connector.passwordManagerMethod": "此密碼管理器不能以這種方式連線。",
   "error.connector.passwordManagerNoSignIn": "沒有開啟的登入頁面。請重新連線。",

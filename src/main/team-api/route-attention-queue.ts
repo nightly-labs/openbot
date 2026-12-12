@@ -1,4 +1,4 @@
-import { agentAccessRank } from "@openbot/contracts/ipc";
+import { agentAccessRank, isWorkflowBuilderAgentId } from "@openbot/contracts/ipc";
 import {
   ATTENTION_QUEUE_CAPABILITY,
   ATTENTION_QUEUE_ROUTES,
@@ -23,7 +23,12 @@ export async function routeAttentionQueue(
     agents
       .listAgents()
       .map((agent) => agent.id)
-      .filter((agentId) => !hiddenAgentIds.has(agentId) && agentAccessRank(context.agentLevel(agentId)) > 0),
+      .filter(
+        (agentId) =>
+          !hiddenAgentIds.has(agentId) &&
+          !isWorkflowBuilderAgentId(agentId) &&
+          agentAccessRank(context.agentLevel(agentId)) > 0,
+      ),
   );
   return json(200, {
     items: inFrame(agents.attentionQueue(shownAgentIds, member.id, markerExclusionsForCapabilities(capabilities))),

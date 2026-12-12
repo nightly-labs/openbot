@@ -105,6 +105,9 @@ export function createClientBrowserLink(options: {
             title: t("extension.browser.notification.title", { agent: event.agentName }),
             body: t("extension.browser.notification.body"),
             working: t("extension.browser.overlay.working", { agent: event.agentName }),
+            takeOver: t("island.action.takeOver"),
+            userControl: t("browser.userControl.status"),
+            done: t("prompt.browser.done"),
           },
         }),
       );

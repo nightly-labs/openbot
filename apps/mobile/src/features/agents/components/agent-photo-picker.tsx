@@ -1,12 +1,14 @@
 import type { RemoteFileUpload } from "@openbot/team-client/remote-peer";
 import type { Href } from "expo-router";
-import { Button, Typography } from "heroui-native";
+import { Button } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import ImagePlus from "lucide-react-native/icons/image-plus";
 import Trash2 from "lucide-react-native/icons/trash";
 import { useRef, useState } from "react";
+import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
 import { pickAvatarPhoto } from "@/shared/lib/pick-avatar-photo";
+import type { SaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 export interface AgentPhotoDraft extends RemoteFileUpload {
@@ -29,17 +31,17 @@ export function AgentPhotoPicker({
   const { t, errorMessage } = useText();
   const foreground = useThemeColor("foreground");
   const pending = useRef(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<SaveFailure | null>(null);
   async function choose() {
     if (disabled || pending.current) return;
     pending.current = true;
     onBusyChange(true);
-    setError(null);
+    setFailure(null);
     try {
       const photo = await pickAvatarPhoto(cropRoute);
       if (photo) onChange({ uri: photo.uri, name: photo.name, mimeType: photo.mimeType, base64: photo.base64 });
     } catch (cause) {
-      setError(errorMessage(cause, t("mobile.agent.photo.openFailed")));
+      setFailure({ message: errorMessage(cause, t("mobile.agent.photo.openFailed")), cause });
     } finally {
       pending.current = false;
       onBusyChange(false);
@@ -67,18 +69,14 @@ export function AgentPhotoPicker({
           isDisabled={disabled}
           onPress={() => {
             void haptics.selection();
-            setError(null);
+            setFailure(null);
             onChange(null);
           }}
         >
           <Trash2 color={foreground} size={20} />
         </Button>
       ) : null}
-      {error ? (
-        <Typography.Paragraph accessibilityRole="alert" align="center" className="w-full text-danger-text">
-          {error}
-        </Typography.Paragraph>
-      ) : null}
+      <SaveError failure={failure} align="center" className="w-full" />
     </>
   );
 }

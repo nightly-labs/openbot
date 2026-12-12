@@ -561,6 +561,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "OpenBot과 함께한 지난 6개월",
   "settings.profile.activity.title": "이 컴퓨터의 활동",
+  "settings.profile.activity.serverTitle": "{server}의 활동",
   "settings.profile.activity.activeDays": {
     other: "지난 1년간 활동한 날 {count}일",
   },
@@ -593,6 +594,47 @@ export const messages = {
   "settings.profile.account.title": "계정",
   "settings.profile.email.title": "이메일",
   "settings.profile.email.description": "OpenBot에 로그인할 때 사용해요.",
+  "settings.profile.deletion.title": "계정 삭제",
+  "settings.profile.deletion.description":
+    "확인 후 {days}일이 지나면 OpenBot이 계정을 삭제해요. 그전까지는 취소할 수 있어요.",
+  "settings.profile.deletion.paidPlans": {
+    other: "{count}개의 요금제를 결제 중이에요. 결제에서 취소하고 결제한 기간이 끝날 때까지 기다려 주세요.",
+  },
+  "settings.profile.deletion.sharedServers": {
+    other:
+      "다른 사람이 사용하는 서버를 {count}개 소유하고 있어요. 다른 사람을 제거하거나 서버를 새 소유자에게 넘겨주세요.",
+  },
+  "settings.profile.deletion.openBilling": "결제 열기",
+  "settings.profile.deletion.action": "계정 삭제",
+  "settings.profile.deletion.scheduledTitle": "삭제 예약됨",
+  "settings.profile.deletion.daysLeft": { other: "{count}일 후" },
+  "settings.profile.deletion.scheduledDescription": "OpenBot이 {date}에 계정을 삭제해요.",
+  "settings.profile.deletion.scheduledBlocked":
+    "그날에도 요금제를 결제 중이거나 다른 사람이 사용하는 서버를 소유하고 있으면 OpenBot이 삭제를 취소해요.",
+  "settings.profile.deletion.cancel": "삭제 취소",
+  "settings.profile.deletion.cancelled": "계정 삭제가 취소됐어요. 계정은 그대로 유지돼요.",
+  "settings.profile.deletion.loadFailed": "계정 삭제 상태를 불러올 수 없어요.",
+  "settings.profile.deletion.scheduleFailed": "계정 삭제를 예약할 수 없어요. 다시 시도해 주세요.",
+  "settings.profile.deletion.scheduleBlocked":
+    "지금은 계정을 삭제할 수 없어요. 요금제를 결제 중이거나 다른 사람이 사용하는 서버를 소유하고 있어요.",
+  "settings.profile.deletion.cancelFailed": "계정 삭제를 취소할 수 없어요. 다시 시도해 주세요.",
+  "settings.profile.deletion.dialog.title": "계정을 삭제할까요?",
+  "settings.profile.deletion.dialog.description":
+    "확인 후 {days}일이 지나면 OpenBot이 계정을 삭제해요. 그전까지는 취소할 수 있어요.",
+  "settings.profile.deletion.dialog.timeline": "진행 과정",
+  "settings.profile.deletion.dialog.today": "오늘",
+  "settings.profile.deletion.dialog.todayDetail": "삭제가 예약돼요. 로그인 상태는 유지되고, 설정에서 취소할 수 있어요.",
+  "settings.profile.deletion.dialog.endDetail": "OpenBot이 계정을 삭제해요. 이날 이후에는 되돌릴 수 없어요.",
+  "settings.profile.deletion.dialog.deleted": "삭제되는 항목",
+  "settings.profile.deletion.dialog.deletedProfile": "프로필, 이름, 사진",
+  "settings.profile.deletion.dialog.deletedSessions": "모든 컴퓨터와 휴대폰의 로그인",
+  "settings.profile.deletion.dialog.deletedServers": "서버와 OpenBot의 연결, 멤버십, 대기 중인 초대",
+  "settings.profile.deletion.dialog.kept": "유지되는 항목",
+  "settings.profile.deletion.dialog.keptLocal":
+    "컴퓨터와 서버에 있는 에이전트, 채팅, 파일. 이 데이터는 그곳을 벗어난 적이 없어요.",
+  "settings.profile.deletion.dialog.keptInvoices": "청구서. 법에 따라 보관해야 해요.",
+  "settings.profile.deletion.dialog.hold": "길게 눌러 계정 삭제",
+  "settings.profile.deletion.dialog.holdHint": "버튼을 2초 동안 누르고 있으세요.",
   "settings.profile.sessions.title": "계정 세션",
   "settings.profile.sessions.description":
     "세션은 로그아웃하거나 연결을 해제할 때까지 로그인 상태로 유지돼요. 연결을 해제하면 이 계정의 활성 원격 연결도 종료돼요.",
@@ -652,9 +694,9 @@ export const messages = {
     "에이전트가 유휴 상태일 때 OpenBot이 다운로드한 업데이트로 다시 시작해요. 서버 멤버의 연결이 잠시 끊겨요.",
   "settings.updates.idleRestart.title": "OpenBot 다시 시작",
   "settings.updates.idleRestart.relaunchDescription":
-    "작업 중인 에이전트가 없을 때 OpenBot이 다시 시작돼요. 새 루틴 실행은 그때까지 기다려요.",
+    "에이전트가 작업하지 않을 때 OpenBot이 다시 시작돼요. 그때까지 루틴은 계속 실행돼요.",
   "settings.updates.idleRestart.updateDescription":
-    "작업 중인 에이전트가 없을 때 OpenBot이 {target}을(를) 설치해요. 새 루틴 실행은 그때까지 기다려요.",
+    "에이전트가 작업하지 않을 때 OpenBot이 {target}을(를) 설치해요. 그때까지 루틴은 계속 실행돼요.",
   "settings.updates.idleRestart.relaunch": "유휴 상태일 때 다시 시작",
   "settings.updates.idleRestart.update": "유휴 상태일 때 설치",
   "settings.updates.allowRemote.title": "서버 멤버의 업데이트 허용",
@@ -762,8 +804,8 @@ export const messages = {
   "settings.voice.language.section": "언어",
   "settings.voice.language.description": "말하는 언어예요. 자동을 선택하면 녹음에서 언어를 찾아내요.",
   "settings.voice.language.modelLanguages": "말하는 언어예요. 이 모델은 이 언어들만 알고, 언어를 스스로 찾지 않아요.",
-  "settings.voice.language.modelDetects":
-    "Parakeet는 말하는 언어를 스스로 찾아내요. 언어를 지정하려면 Whisper, Cohere 또는 ElevenLabs를 사용해 주세요.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet는 말하는 언어를 스스로 찾아내요. 다른 언어로 적힌다면 여기에서 언어를 선택해 주세요. 그러면 받아쓰기는 Whisper large-v3 turbo({size})를 사용하고, 텍스트는 멈춘 뒤에만 나타나요.",
   "settings.voice.language.englishOnly":
     "Bark는 영어만 인식해요. 언어를 지정하려면 Whisper, Cohere 또는 ElevenLabs를 사용해 주세요.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -799,8 +841,15 @@ export const messages = {
     "모든 에이전트와의 음성 대화는 Codex 로그인으로 OpenAI 라이브 음성을 사용해요. 음성, 요청, 에이전트의 답변은 OpenAI로 전송돼요.",
   "settings.voice.speech.codexLive.serverDescription":
     "모든 에이전트와의 음성 대화는 서버의 Codex 로그인으로 OpenAI 라이브 음성을 사용해요. 음성, 요청, 에이전트의 답변은 OpenAI로 전송돼요.",
+  "settings.voice.geminiLive.title": "Gemini 라이브 음성",
+  "settings.voice.geminiLive.description":
+    "모든 에이전트와의 음성 대화는 Gemini API 키로 Gemini 4 Live를 사용해요. 음성, 요청, 에이전트의 답변은 Google로 전송돼요.",
+  "settings.voice.geminiLive.serverDescription":
+    "모든 에이전트와의 음성 대화는 서버의 Gemini API 키로 Gemini 4 Live를 사용해요. 음성, 요청, 에이전트의 답변은 Google로 전송돼요.",
   "settings.voice.speech.speed.title": "속도",
   "settings.voice.speech.voice.title": "음성",
+  "settings.voice.speech.voice.description":
+    "다음 음성 대화부터 적용됩니다. 자기 음성이 있는 에이전트는 그 음성을 유지합니다.",
   "settings.voice.speech.voice.female": "여성 음성 {number}",
   "settings.voice.speech.voice.male": "남성 음성 {number}",
   "settings.voice.speech.voice.listen": "듣기",
@@ -808,13 +857,13 @@ export const messages = {
   "settings.voice.speech.sample": "안녕하세요. 답변은 이런 소리로 들려요.",
   "settings.voice.speech.listenFailed": "샘플을 재생할 수 없어요.",
   "settings.voice.live.section": "라이브 음성",
-  "settings.voice.talk.section": "음성 대화",
-  "settings.voice.talkKey.title": "눌러서 말하기 키",
-  "settings.voice.talkKey.description": "음성 대화에서 말하려면 이 키를 누르고 있으세요.",
-  "settings.voice.talkKey.change": "눌러서 말하기 키 변경",
-  "settings.voice.talkKey.recording": "키를 누르세요",
-  "settings.voice.talkKey.refused": "키를 하나 더 추가하세요",
-  "settings.voice.talkKey.reset": "재설정",
+  "settings.voice.talk.section": "음성으로 대화",
+  "settings.voice.talkKey.title": "누르고 말하기 키",
+  "settings.voice.talkKey.description": "음성 대화에서 말하려면 이 키를 길게 눌러요.",
+  "settings.voice.talkKey.change": "누르고 말하기 키 바꾸기",
+  "settings.voice.talkKey.recording": "키를 눌러 주세요",
+  "settings.voice.talkKey.refused": "키를 하나 더 추가해 주세요",
+  "settings.voice.talkKey.reset": "초기화",
   "settings.tab.keyboard.title": "키보드",
   "settings.tab.keyboard.description": "이 기기의 키보드 단축키를 변경합니다.",
   "settings.shortcuts.section": "단축키",
@@ -1000,6 +1049,8 @@ export const messages = {
   "settings.transfer.copy.new": "새로 추가",
   "settings.transfer.copy.notCopied":
     "에이전트의 채널, 루틴 흐름, 워크플로, 공유 폴더도 복사돼요. API 키, 로그인, 커넥터, 채팅 기록은 복사되지 않아요. 다른 서버에서 다시 설정하세요.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "에이전트의 채널, 루틴 흐름, 워크플로도 복사돼요. API 키, 로그인, 커넥터, 채팅 기록은 복사되지 않아요. 다른 서버에서 다시 설정하세요.",
   "settings.transfer.copy.submit": { other: "에이전트 {count}개 복사" },
   "settings.transfer.copy.duplicatesTitle": "중복된 에이전트를 복사할까요?",
   "settings.transfer.copy.duplicatesDescription":
@@ -1015,4 +1066,44 @@ export const messages = {
   "settings.profile.extensionSignIn.snoozedOff": "다시 켤 때까지 숨김",
   "settings.profile.extensionSignIn.turnOn": "다시 켜기",
   "settings.profile.extensionSignIn.failed": "로그인 요청을 다시 켜지 못했어요.",
+  "settings.googleApps.title": "Google 앱",
+  "settings.googleApps.description": "에이전트가 Gmail, Google 캘린더, Google 드라이브에 보내는 호출입니다.",
+  "settings.googleApps.loadFailed": "Google 앱 사용량을 불러올 수 없습니다.",
+  "settings.googleApps.month.title": "이번 달",
+  "settings.googleApps.month.description":
+    "이 서버의 모든 Google 앱은 매달 무료 호출 {free}회를 함께 사용합니다. 그 후에는 1크레딧 = {perCredit}회입니다. 검색은 {search}회로 계산합니다.",
+  "settings.googleApps.month.calls": "{month} 호출",
+  "settings.googleApps.calls": { other: "{amount}회" },
+  "settings.googleApps.credits": { other: "크레딧 {amount}개" },
+  "settings.googleApps.bar.pace": "지금까지 · {date}까지 약 {amount}",
+  "settings.googleApps.bar.summary": "지금까지 {used}, {date}까지 약 {paced}",
+  "settings.googleApps.bar.need": "{month}에 약 {credits}",
+  "settings.googleApps.bar.freeEnough": "{month}에는 무료 호출로 충분합니다",
+  "settings.googleApps.bar.free": "무료",
+  "settings.googleApps.bar.credits": "크레딧",
+  "settings.googleApps.bar.expected": "예상",
+  "settings.googleApps.bar.overLimit": "한도 초과",
+  "settings.googleApps.bar.noCredits": "크레딧 없음",
+  "settings.googleApps.bar.limit": "한도",
+  "settings.googleApps.bar.of": "{used} / {total}",
+  "settings.googleApps.bar.setLimit": "한도를 {amount}(으)로 설정",
+  "settings.googleApps.balance.title": "서버 크레딧",
+  "settings.googleApps.balance.empty": "크레딧이 없습니다. Google 앱 호출이 중지되었습니다.",
+  "settings.googleApps.balance.enough": "이 속도면 {month}에 충분합니다.",
+  "settings.googleApps.balance.runsOut": "이 속도면 {date}쯤 소진됩니다.",
+  "settings.googleApps.limit.title": "월간 크레딧 한도",
+  "settings.googleApps.limit.description": "서버가 한도에 도달하면 {date}까지 Google 앱 호출이 중지됩니다.",
+  "settings.googleApps.limit.value": "한도",
+  "settings.googleApps.limit.valueDescription": "1크레딧 = {perCredit}회이므로 무료 호출 후 {credits} = {calls}입니다.",
+  "settings.googleApps.limit.unit": "크레딧/월",
+  "settings.googleApps.stopped.limitTitle": "이번 달 Google 앱 중지됨",
+  "settings.googleApps.stopped.limit": "서버가 한도 {credits}에 도달했습니다. 한도를 올리거나 {date}까지 기다리세요.",
+  "settings.googleApps.stopped.creditsTitle": "Google 앱 중지됨",
+  "settings.googleApps.stopped.credits":
+    "서버에 크레딧이 없습니다. 크레딧을 구매하거나 새 무료 호출이 생기는 {date}까지 기다리세요.",
+  "settings.googleApps.apps.title": "앱별",
+  "settings.googleApps.apps.description": "이 서버의 모든 Google 계정과 멤버입니다.",
+  "settings.googleApps.apps.bar": "{app}: {month} {calls}",
+  "settings.googleApps.tierNotice":
+    "Google은 {date}에 이 앱들의 정책을 변경합니다. 그날부터 무료 호출 수와 가격이 바뀔 수 있습니다.",
 } as const satisfies PartialTranslation<typeof source>;

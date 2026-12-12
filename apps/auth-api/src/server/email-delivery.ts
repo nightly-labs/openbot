@@ -52,14 +52,14 @@ export type EmailDeliveryBindings = Pick<
   | "EMAIL_DELIVERY_WEBHOOK_SECRET"
 >;
 
-interface OverflowMailbox {
+interface SmtpMailbox {
   mailbox: EmailMailbox;
   smtp: SmtpEmailConfig;
 }
 
 interface EmailSenders {
   smtp: SmtpEmailConfig;
-  overflow: OverflowMailbox[];
+  backups: SmtpMailbox[];
   fallback: SendEmail | null;
   inbox: string;
 }
@@ -70,7 +70,9 @@ export function createEmailCodeDelivery(
 ): EmailCodeDelivery | null {
   const senders = readEmailSenders(bindings);
   if (senders) {
-    return { send: (message) => deliver(analytics, "sign_in_code", senders, prepareEmailCode(message)) };
+    return {
+      send: (message) => deliver(analytics, "sign_in_code", senders, prepareEmailCode(message)),
+    };
   }
 
   const webhookUrl = bindings.EMAIL_DELIVERY_WEBHOOK_URL?.trim();
@@ -156,18 +158,9 @@ const deliver = Effect.fn("EmailDelivery.deliver")(function* (
   senders: EmailSenders,
   prepare: Effect.Effect<PreparedEmailMessage, SmtpFailure>,
 ): Effect.fn.Return<void, SmtpFailure | EmailDeliveryError> {
-  const prepared = yield* Effect.result(prepare);
-  if (Result.isFailure(prepared)) {
-    analytics.track(null, { name: "email_sent", kind, result: "failed", mailbox: "primary" });
-    return yield* prepared.failure;
-  }
-  const message = withInboxReply(senders, prepared.success);
+  const message = yield* prepareMessage(analytics, kind, senders, prepare);
   const startedAt = Date.now();
-  const primary = yield* Effect.result(
-    trackedSmtp(analytics, kind, "primary", sendPrivateEmail(senders.smtp, message)),
-  );
-  if (Result.isSuccess(primary)) return;
-  const smtp = yield* Effect.result(sendThroughOverflow(analytics, kind, senders, message, primary.failure, startedAt));
+  const smtp = yield* Effect.result(sendThroughMailboxes(analytics, kind, smtpMailboxes(senders), message, startedAt));
   if (Result.isSuccess(smtp)) return;
   if (!senders.fallback || !canFallBack(smtp.failure.message)) return yield* smtp.failure;
   const remainingMs = EMAIL_CODE_DELIVERY_BUDGET_MS - (Date.now() - startedAt);
@@ -189,35 +182,62 @@ const deliver = Effect.fn("EmailDelivery.deliver")(function* (
   return yield* AMBIGUOUS_DELIVERY_ERRORS.has(fallback.failure.message) ? fallback.failure : smtp.failure;
 });
 
-const sendThroughOverflow = Effect.fn("EmailDelivery.overflow")(function* (
+function smtpMailboxes(senders: EmailSenders): SmtpMailbox[] {
+  return [{ mailbox: "primary", smtp: senders.smtp }, ...senders.backups];
+}
+
+const prepareMessage = Effect.fn("EmailDelivery.prepare")(function* (
   analytics: AccountAnalytics,
   kind: EmailKind,
   senders: EmailSenders,
+  prepare: Effect.Effect<PreparedEmailMessage, SmtpFailure>,
+): Effect.fn.Return<PreparedEmailMessage, SmtpFailure> {
+  const prepared = yield* Effect.result(prepare);
+  if (Result.isFailure(prepared)) {
+    analytics.track(null, { name: "email_sent", kind, result: "failed", mailbox: "primary" });
+    return yield* prepared.failure;
+  }
+  return withInboxReply(senders, prepared.success);
+});
+
+function withinBudget<E>(
+  send: Effect.Effect<void, E>,
+  remainingMs: number,
+): Effect.Effect<void, E | EmailDeliveryError> {
+  return send.pipe(
+    Effect.timeoutOrElse({
+      duration: remainingMs,
+      orElse: () => Effect.fail(new EmailDeliveryError({ message: "email_delivery_unknown" })),
+    }),
+  );
+}
+
+const sendThroughMailboxes = Effect.fn("EmailDelivery.mailboxes")(function* (
+  analytics: AccountAnalytics,
+  kind: EmailKind,
+  mailboxes: SmtpMailbox[],
   message: PreparedEmailMessage,
-  primaryFailure: SmtpFailure,
   startedAt: number,
 ): Effect.fn.Return<void, SmtpFailure | EmailDeliveryError> {
-  if (primaryFailure.message !== RATE_LIMITED_DELIVERY_ERROR) return yield* primaryFailure;
-  for (const overflow of senders.overflow) {
+  const failures: Array<SmtpFailure | EmailDeliveryError> = [];
+  for (const { mailbox, smtp } of mailboxes) {
     const remainingMs = EMAIL_CODE_DELIVERY_BUDGET_MS - (Date.now() - startedAt);
-    if (remainingMs < MIN_SEND_MS) break;
+    if (failures.length > 0 && remainingMs < MIN_SEND_MS) break;
+    const send = sendPrivateEmail(smtp, message);
     const sent = yield* Effect.result(
-      trackedSmtp(
-        analytics,
-        kind,
-        overflow.mailbox,
-        sendPrivateEmail(overflow.smtp, message).pipe(
-          Effect.timeoutOrElse({
-            duration: remainingMs,
-            orElse: () => Effect.fail(new EmailDeliveryError({ message: "email_delivery_unknown" })),
-          }),
-        ),
-      ),
+      trackedSmtp(analytics, kind, mailbox, failures.length === 0 ? send : withinBudget(send, remainingMs)),
     );
     if (Result.isSuccess(sent)) return;
-    if (AMBIGUOUS_DELIVERY_ERRORS.has(sent.failure.message)) return yield* sent.failure;
+    if (
+      failures.length === 0 ? !canFallBack(sent.failure.message) : AMBIGUOUS_DELIVERY_ERRORS.has(sent.failure.message)
+    ) {
+      return yield* sent.failure;
+    }
+    failures.push(sent.failure);
   }
-  return yield* primaryFailure;
+  const reported = failures.find((failure) => failure.message === RATE_LIMITED_DELIVERY_ERROR) ?? failures[0];
+  if (!reported) return yield* new EmailDeliveryError({ message: "email_delivery_unknown" });
+  return yield* reported;
 });
 
 function canFallBack(message: string): boolean {
@@ -285,7 +305,9 @@ function trackedFallback<E extends { message: string }>(
   send: Effect.Effect<void, E>,
 ): Effect.Effect<void, E> {
   return Effect.onExit(send, (exit) =>
-    Effect.sync(() => analytics.track(null, { name: "email_fallback_sent", kind, result: sendResult(exit) })),
+    Effect.sync(() =>
+      analytics.track(null, { name: "email_fallback_sent", kind, result: sendResult(exit), reason: "smtp_refused" }),
+    ),
   );
 }
 
@@ -301,42 +323,41 @@ function sendResult(exit: Exit.Exit<void, { message: string }>): EmailResult {
 function readEmailSenders(bindings: EmailDeliveryBindings): EmailSenders | null {
   const smtp = readSmtpConfig(bindings);
   if (!smtp) return null;
-  const inbox = bindings.EMAIL_REPLY_TO?.trim() || smtp.from;
-  return { smtp, overflow: readOverflowMailboxes(bindings, smtp), fallback: bindings.EMAIL_FALLBACK ?? null, inbox };
+  return {
+    smtp: smtp.primary,
+    backups: readBackupMailboxes(bindings, smtp.backup),
+    fallback: bindings.EMAIL_FALLBACK ?? null,
+    inbox: bindings.EMAIL_REPLY_TO?.trim() || smtp.primary.from,
+  };
 }
 
-function readOverflowMailboxes(bindings: EmailDeliveryBindings, primary: SmtpEmailConfig): OverflowMailbox[] {
+function readBackupMailboxes(bindings: EmailDeliveryBindings, backup: SmtpEmailConfig): SmtpMailbox[] {
   return [
-    readOverflowMailbox(
+    readBackupMailbox(
       "overflow_2",
       bindings.EMAIL_SMTP_OVERFLOW_2_USERNAME,
       bindings.EMAIL_SMTP_OVERFLOW_2_PASSWORD,
-      primary,
+      backup,
     ),
-    readOverflowMailbox(
+    readBackupMailbox(
       "overflow_3",
       bindings.EMAIL_SMTP_OVERFLOW_3_USERNAME,
       bindings.EMAIL_SMTP_OVERFLOW_3_PASSWORD,
-      primary,
+      backup,
     ),
-    readOverflowMailbox(
-      "overflow",
-      bindings.EMAIL_SMTP_OVERFLOW_USERNAME,
-      bindings.EMAIL_SMTP_OVERFLOW_PASSWORD,
-      primary,
-    ),
+    readBackupMailbox("overflow", bindings.EMAIL_SMTP_OVERFLOW_USERNAME, bindings.EMAIL_SMTP_OVERFLOW_PASSWORD, backup),
   ].flat();
 }
 
-function readOverflowMailbox(
+function readBackupMailbox(
   mailbox: EmailMailbox,
   rawUsername: string | undefined,
   password: string | undefined,
-  primary: SmtpEmailConfig,
-): OverflowMailbox[] {
+  backup: SmtpEmailConfig,
+): SmtpMailbox[] {
   const username = rawUsername?.trim();
   if (!username || !password) return [];
-  return [{ mailbox, smtp: { ...primary, username, password, from: username } }];
+  return [{ mailbox, smtp: { ...backup, username, password, from: username } }];
 }
 
 function withInboxReply(senders: EmailSenders, message: PreparedEmailMessage): PreparedEmailMessage {
@@ -344,7 +365,7 @@ function withInboxReply(senders: EmailSenders, message: PreparedEmailMessage): P
   return { ...message, replyTo: senders.inbox };
 }
 
-function readSmtpConfig(bindings: EmailDeliveryBindings): SmtpEmailConfig | null {
+function readSmtpConfig(bindings: EmailDeliveryBindings): { primary: SmtpEmailConfig; backup: SmtpEmailConfig } | null {
   const values = {
     host: bindings.EMAIL_SMTP_HOST?.trim(),
     port: bindings.EMAIL_SMTP_PORT?.trim(),
@@ -364,12 +385,18 @@ function readSmtpConfig(bindings: EmailDeliveryBindings): SmtpEmailConfig | null
   ) {
     throw new Error("SMTP email delivery configuration is incomplete.");
   }
-  return {
-    host: values.host,
+  const hosts = values.host.split(",").map((host) => host.trim());
+  const [primaryHost, backupHost = primaryHost] = hosts;
+  if (!primaryHost || !backupHost || hosts.length > 2) {
+    throw new Error("EMAIL_SMTP_HOST must name one host, or a primary host and a backup host.");
+  }
+  const primary: SmtpEmailConfig = {
+    host: primaryHost,
     port: Number(values.port),
     username: values.username,
     password: values.password,
     from: values.from,
     ...(bindings.EMAIL_RELAY ? { relay: bindings.EMAIL_RELAY } : {}),
   };
+  return { primary, backup: { ...primary, host: backupHost } };
 }

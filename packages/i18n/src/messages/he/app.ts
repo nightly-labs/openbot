@@ -67,6 +67,9 @@ export const messages = {
   "app.rail.showItem": "הצגת {name}",
   "app.rail.itemHidden": "הפריט {name} הוסתר",
   "app.rail.itemHiddenHint": "אפשר ללחוץ לחיצה ימנית על הסרגל כדי להציג אותו שוב.",
+  "app.rail.serverResourcesAlways": "תמיד להציג את ניצול השרת",
+  "app.rail.serverResourcesWhenHigh": "להציג את ניצול השרת רק כשהוא גבוה",
+  "app.rail.serverResourcesPin": "תמיד להציג בסרגל",
   "app.rail.settingsNotice": "הגדרות. {notice}",
   "app.rail.more": "עוד",
   "app.rail.pinPage": "הצמדת {name} לסרגל",
@@ -104,6 +107,7 @@ export const messages = {
   "app.socialFollow.redditTitle": "איך אני משתמש ב-OpenBot",
   "app.rail.usageRings": "שימוש ב-{name}: {windows}. פתיחת השימוש",
   "app.rail.usageUnavailable": "השימוש ב-{name} לא זמין. פתיחת השימוש",
+  "app.rail.usageVerifyAccount": "נדרש אימות של {name} ב-Google. פתיחת השימוש",
   "app.rail.customAgentUsage": "שימוש ב-{name}. פתיחת השימוש",
   "app.rail.moreUsage": {
     one: "חשבון נוסף אחד. פתיחת השימוש",

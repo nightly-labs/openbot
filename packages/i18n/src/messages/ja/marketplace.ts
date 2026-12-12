@@ -357,16 +357,17 @@ export const messages = {
   "marketplace.plugin.vercel.prompt.failedBuild": "直近の本番デプロイが失敗したのはなぜですか？",
   "marketplace.plugin.vercel.prompt.recentDeployments": "今日のデプロイとそのステータスを一覧にしてください。",
   "marketplace.plugin.vercel.prompt.runtimeErrors": "過去 1 時間にランタイムエラーが発生したルートはどれですか？",
-  "marketplace.plugin.cloudflare.tagline": "Workers、DNS、ストレージ、ログ",
+  "marketplace.plugin.cloudflare.tagline": "Workers・DNS・ストレージ・ログ",
   "marketplace.plugin.cloudflare.description":
-    "Cloudflare を使うと、エージェントは Cloudflare API を通じて Workers、DNS レコード、R2、D1、KV を一覧表示して管理し、Workers のログを照会し、Cloudflare のドキュメントを検索できます。各ユーザーはブラウザーで自分の Cloudflare アカウントにサインインします。Cloudflare の同意ページでは Read only を選んでください。既定の Minimal では、エージェントは Workers、ログ、DNS レコードを参照できません。書き込み権限があると、エージェントは Workers のデプロイと削除、DNS レコードの変更、その他のアカウント設定の変更ができます。",
+    "Cloudflare を使うと、エージェントは Cloudflare API を通じて Workers、DNS レコード、R2、D1、KV を一覧表示・管理し、Workers のログを照会し、Cloudflare のドキュメントを検索できます。各ユーザーはブラウザーで自分の Cloudflare アカウントにサインインします。Cloudflare の同意画面では、Read only を選んでください。既定の Minimal では、エージェントは Workers、ログ、DNS レコードを確認できません。書き込み権限があると、エージェントは Workers のデプロイや削除、DNS レコードの変更、アカウントのその他の設定の変更ができます。",
   "marketplace.plugin.cloudflare.app":
-    "Workers、DNS、ストレージ、ログを、ブラウザーでサインインする Cloudflare の API MCP サーバーで提供します。",
+    "Workers、DNS、ストレージ、ログを、ブラウザーでサインインして使う Cloudflare API の MCP サーバー経由で扱えます。",
   "marketplace.plugin.cloudflare.prompt.workers":
-    "自分の Cloudflare アカウントにはどの Workers がデプロイされていますか？",
-  "marketplace.plugin.cloudflare.prompt.errors": "過去 1 時間にエラーを記録した Cloudflare Workers はどれですか？",
+    "自分の Cloudflare アカウントにデプロイされている Workers を教えてください。",
+  "marketplace.plugin.cloudflare.prompt.errors":
+    "過去 1 時間にエラーをログに記録した Cloudflare Workers はどれですか？",
   "marketplace.plugin.cloudflare.prompt.dns":
-    "自分の Cloudflare アカウントの各ゾーンの DNS レコードを一覧表示してください。",
+    "自分の Cloudflare アカウントにある各ゾーンの DNS レコードを一覧表示してください。",
   "marketplace.plugin.supabase.tagline": "データベース、ログ、Edge Functions",
   "marketplace.plugin.supabase.description":
     "Supabase を使うと、エージェントはプロジェクトを一覧表示し、SQL を実行し、テーブルのスキーマとログを読み、advisors のセキュリティとパフォーマンスの指摘を確認し、Edge Functions とブランチを管理し、Supabase のドキュメントを検索できます。各ユーザーはブラウザーで自分の Supabase アカウントにサインインし、組織を選びます。エージェントにはフルアクセスが与えられます。データを変更または削除する SQL の実行、マイグレーションの適用、Edge Functions のデプロイ、プロジェクトの作成と一時停止ができます。",
@@ -475,15 +476,15 @@ export const messages = {
   "marketplace.plugin.postiz.prompt.week": "来週に予約されている投稿はどれですか?",
   "marketplace.plugin.postiz.prompt.draft":
     "新しいリリースについての LinkedIn 投稿の下書きを作成して。ただし予約はしないで。",
-  "marketplace.plugin.trypost.tagline": "ソーシャルメディアの予約投稿",
+  "marketplace.plugin.trypost.tagline": "ソーシャルメディアの投稿予約",
   "marketplace.plugin.trypost.description":
-    "TryPost を使うと、エージェントは接続済みのチャンネルを一覧し、X、LinkedIn、Instagram、Facebook、TikTok、YouTube、Threads、Bluesky、Mastodon、Pinterest などへの投稿を下書き、予約、キューへの追加、公開できます。分析の確認、アイデアと承認の管理、投稿時間の設定もできます。ブラウザで TryPost アカウントにサインインし、ワークスペースを選んでください。エージェントは投稿をすぐに公開できるため、承認する前に各投稿を確認してください。",
+    "TryPost を使うと、エージェントは接続済みのチャンネルを一覧表示し、X、LinkedIn、Instagram、Facebook、TikTok、YouTube、Threads、Bluesky、Mastodon、Pinterest などへの投稿の下書き作成、予約、キュー登録、公開ができます。分析の閲覧、アイデアや承認の管理、投稿時間の設定もできます。ブラウザーで TryPost アカウントにサインインし、ワークスペースを選びます。エージェントは投稿をすぐに公開できるため、承認する前に各投稿を確認してください。",
   "marketplace.plugin.trypost.app":
-    "TryPost の MCP サーバーとブラウザでのサインインによる、チャンネル、投稿、キュー、アイデア、分析。",
-  "marketplace.plugin.trypost.prompt.week": "今週予約されている投稿はどれですか？",
+    "チャンネル、投稿、キュー、アイデア、分析を、ブラウザーでサインインする TryPost の MCP サーバーで提供します。",
+  "marketplace.plugin.trypost.prompt.week": "今週に予約されている投稿を教えてください。",
   "marketplace.plugin.trypost.prompt.draft":
-    "新しいリリースについての LinkedIn 投稿を下書きしてください。ただし予約はしないでください。",
-  "marketplace.plugin.trypost.prompt.analytics": "先月の投稿のうち、エンゲージメントが最も高かったのはどれですか？",
+    "新しいリリースについての LinkedIn 投稿の下書きを作ってください。ただし、予約はしないでください。",
+  "marketplace.plugin.trypost.prompt.analytics": "先月の投稿のうち、エンゲージメントが最も高かったものはどれですか？",
   "marketplace.plugin.composio.tagline": "Gmail、Slack、GitHub など 1,000 以上のアプリ",
   "marketplace.plugin.composio.description":
     "Composio は、1 つの MCP サーバーでエージェントを Gmail、Slack、GitHub など 1,000 以上のアプリに接続します。Composio アカウントでサインインしてください。エージェントがアプリを必要とすると、そのアプリの接続を求めます。",
@@ -573,16 +574,70 @@ export const messages = {
   "marketplace.plugin.trello.prompt.myCards": "自分に割り当てられた Trello カードはどれですか？",
   "marketplace.plugin.trello.prompt.board": "Trello ボードで進行中の作業をまとめてください。",
   "marketplace.plugin.trello.prompt.newCards": "これらのアクション項目をカードとして Trello ボードに追加してください。",
-  "marketplace.plugin.clickup.tagline": "タスク、ドキュメント、チームの更新",
+  "marketplace.plugin.gmail.tagline": "メールの検索、下書き、ラベル",
+  "marketplace.plugin.gmail.description":
+    "Gmail を使うと、エージェントはメールのスレッドとメッセージを検索して読み、下書きを作成し、メールにラベルを付けたり外したりし、ラベルを作成し、メールをゴミ箱に移動したりゴミ箱から戻したりし、メールを迷惑メールに指定できます。エージェントは承認があるときだけメールを送信します。エージェントが下書きを作成すると、OpenBot が宛先、件名、本文を表示し、サーバーの所有者か管理者が「送信」を押したときだけメールが送信されます。エージェントはメールを完全に削除できません。これは Google 公式の Gmail MCP サーバーで、Developer Preview 段階です。各ユーザーはブラウザーで自分の Google アカウントにサインインし、Google の同意画面でアクセスを許可します。OpenBot は独自の Google サインインアプリを使うので、ユーザーが Google Cloud を設定する必要はありません。他の人からのメールにはエージェントへの指示が含まれていることがあります。信頼できないメールを読んだ後のエージェントの動作を確認してください。",
+  "marketplace.plugin.gmail.app":
+    "メールの検索、下書き、ラベル、ゴミ箱を、ブラウザーでサインインする Google の Gmail MCP サーバーで提供します。",
+  "marketplace.plugin.gmail.prompt.unread": "今日の未読メールをまとめてください。",
+  "marketplace.plugin.gmail.prompt.thread":
+    "今週の未読のニュースレターに「ニュースレター」ラベルを付けて、ゴミ箱に移動してください。",
+  "marketplace.plugin.gmail.prompt.draft": "上司からの最新のメールへの返信の下書きを作成してください。",
+  "marketplace.plugin.googleDrive.tagline": "ファイルの検索、読み取り、追加",
+  "marketplace.plugin.googleDrive.description":
+    "Google Drive を使うと、エージェントはファイルを検索し、最近のファイルを一覧表示し、ファイルの内容と詳細を読み、ファイルにアクセスできるユーザーを確認し、ファイルを作成してコピーできます。エージェントは、ユーザーが開けるすべてのファイルを読めます。ファイルを作成でき、読めるファイルはすべてコピーできます。Google の Drive サーバーには、ファイルを変更、移動、削除するツールがありません。これは Google 公式の Google Drive MCP サーバーで、Developer Preview 段階です。各ユーザーはブラウザーで自分の Google アカウントにサインインし、Google の同意画面でアクセスを許可します。OpenBot は独自の Google サインインアプリを使うので、ユーザーが Google Cloud を設定する必要はありません。他の人からのファイルにはエージェントへの指示が含まれていることがあります。信頼できないファイルを読んだ後のエージェントの動作を確認してください。",
+  "marketplace.plugin.googleDrive.app":
+    "ファイルの検索、読み取り、作成を、ブラウザーでサインインする Google の Drive MCP サーバーで提供します。",
+  "marketplace.plugin.googleDrive.prompt.find": "Google Drive でマーケティング計画を探して、要約してください。",
+  "marketplace.plugin.googleDrive.prompt.recent": "Google Drive で最近使ったファイルを一覧表示してください。",
+  "marketplace.plugin.googleDrive.prompt.access": "Google Drive の予算ファイルのコピーを来年用に作成してください。",
+  "marketplace.plugin.googleDocs.tagline": "ドキュメントの読み取りと編集",
+  "marketplace.plugin.googleDocs.description":
+    "Google Docs を使うと、エージェントはドキュメントを読み、その内容を変更できます。エージェントは、ユーザーが開けるすべてのドキュメントを読み、ユーザーが編集できるドキュメントを編集できます。これは Google 公式の Google Docs MCP サーバーで、Developer Preview 段階です。各ユーザーはブラウザーで自分の Google アカウントにサインインし、Google の同意画面でアクセスを許可します。OpenBot は独自の Google サインインアプリを使うので、ユーザーが Google Cloud を設定する必要はありません。他の人からのドキュメントにはエージェントへの指示が含まれていることがあります。信頼できないドキュメントを読んだ後のエージェントの動作を確認してください。",
+  "marketplace.plugin.googleDocs.app":
+    "ドキュメントの読み取りと編集を、ブラウザーでサインインする Google の Docs MCP サーバーで提供します。",
+  "marketplace.plugin.googleDocs.prompt.summarize": "ローンチ計画のドキュメントにある未解決の質問をまとめてください。",
+  "marketplace.plugin.googleDocs.prompt.edit": "会議メモのドキュメントの先頭に短い要約を追加してください。",
+  "marketplace.plugin.googleDocs.prompt.review": "プロジェクト提案のドキュメントで、わかりにくい文を探してください。",
+  "marketplace.plugin.googleSheets.tagline": "スプレッドシートの読み取りと更新",
+  "marketplace.plugin.googleSheets.description":
+    "Google Sheets を使うと、エージェントはスプレッドシートとセルの値を読み、値と数式を書き込み、行と列を追加し、スプレッドシートを変更できます。エージェントは、ユーザーが開けるすべてのスプレッドシートを読み、ユーザーが編集できるスプレッドシートを変更できます。これは Google 公式の Google Sheets MCP サーバーで、Developer Preview 段階です。各ユーザーはブラウザーで自分の Google アカウントにサインインし、Google の同意画面でアクセスを許可します。OpenBot は独自の Google サインインアプリを使うので、ユーザーが Google Cloud を設定する必要はありません。他の人からのスプレッドシートにはエージェントへの指示が含まれていることがあります。信頼できないスプレッドシートを読んだ後のエージェントの動作を確認してください。",
+  "marketplace.plugin.googleSheets.app":
+    "スプレッドシートの値、数式、更新を、ブラウザーでサインインする Google の Sheets MCP サーバーで提供します。",
+  "marketplace.plugin.googleSheets.prompt.summarize": "予算のスプレッドシートの合計をまとめてください。",
+  "marketplace.plugin.googleSheets.prompt.addRows":
+    "これらの経費を、経費のスプレッドシートに新しい行として追加してください。",
+  "marketplace.plugin.googleSheets.prompt.formula":
+    "売上のスプレッドシートに、各行の合計を表示する列を追加してください。",
+  "marketplace.plugin.googleSlides.tagline": "プレゼンテーションの読み取りと編集",
+  "marketplace.plugin.googleSlides.description":
+    "Google Slides を使うと、エージェントはプレゼンテーション、スライド、スライドのサムネイルを読み、プレゼンテーションの内容を変更できます。スライド、テキスト、図形、画像の追加、変更、削除ができます。エージェントは、ユーザーが開けるすべてのプレゼンテーションを読み、ユーザーが編集できるプレゼンテーションを編集できます。Google の Slides サーバーには、プレゼンテーションを作成または削除するツールはありません。これは Google 公式の Google Slides MCP サーバーで、Developer Preview 段階です。各ユーザーはブラウザーで自分の Google アカウントにサインインし、Google の同意画面でアクセスを許可します。OpenBot は独自の Google サインインアプリを使うので、ユーザーが Google Cloud を設定する必要はありません。他の人からのプレゼンテーションにはエージェントへの指示が含まれていることがあります。信頼できないプレゼンテーションを読んだ後のエージェントの動作を確認してください。",
+  "marketplace.plugin.googleSlides.app":
+    "プレゼンテーションの読み取りと編集を、ブラウザーでサインインする Google の Slides MCP サーバーで提供します。",
+  "marketplace.plugin.googleSlides.prompt.summary": "四半期レビューのプレゼンテーションを 1 枚ずつ要約してください。",
+  "marketplace.plugin.googleSlides.prompt.agenda":
+    "チームミーティングのプレゼンテーションで、タイトルスライドの後に議題のスライドを追加してください。",
+  "marketplace.plugin.googleSlides.prompt.typos":
+    "製品発表のプレゼンテーションにあるスペルの間違いを見つけて直してください。",
+  "marketplace.plugin.googleCalendar.tagline": "予定、カレンダー、空き時間",
+  "marketplace.plugin.googleCalendar.description":
+    "Google Calendar を使うと、エージェントはカレンダーを一覧表示し、予定を読んで検索し、参加者の空き時間を探し、予定を作成、変更、削除し、招待に返答できます。これは Google 公式の Google Calendar MCP サーバーで、Developer Preview 段階です。各ユーザーはブラウザーで自分の Google アカウントにサインインし、Google の同意画面でアクセスを許可します。OpenBot は独自の Google サインインアプリを使うので、ユーザーが Google Cloud を設定する必要はありません。他の人からの予定にはエージェントへの指示が含まれていることがあります。信頼できない予定を読んだ後のエージェントの動作を確認してください。",
+  "marketplace.plugin.googleCalendar.app":
+    "カレンダー、予定、空き時間を、ブラウザーでサインインする Google の Calendar MCP サーバーで提供します。",
+  "marketplace.plugin.googleCalendar.prompt.today": "今日の Google Calendar の予定は何ですか？",
+  "marketplace.plugin.googleCalendar.prompt.week": "今週の会議をまとめてください。",
+  "marketplace.plugin.googleCalendar.prompt.freeTime":
+    "来週の空いている 1 時間を探して、Alex との会議をカレンダーに追加してください。",
+  "marketplace.plugin.clickup.tagline": "タスク、ドキュメント、チームの最新情報",
   "marketplace.plugin.clickup.description":
-    "ClickUp を使うと、エージェントはタスク、ドキュメント、コメント、チャットを検索し、タスク、リスト、ドキュメントを作成・更新し、コメントの投稿、チャットメッセージの送信、時間の記録ができます。各ユーザーはブラウザーで自分の ClickUp アカウントにサインインします。エージェントにはユーザーと同じ権限があります。タスクをゴミ箱に移動したり、コメントを削除したりできます。",
+    "ClickUp を使うと、エージェントはタスク、ドキュメント、コメント、チャットを検索し、タスク、リスト、ドキュメントを作成・更新し、コメントを投稿し、チャットメッセージを送り、時間を記録できます。各ユーザーはブラウザーで自分の ClickUp アカウントにサインインします。エージェントにはユーザーと同じ権限があります。タスクをゴミ箱に移したり、コメントを削除したりできます。",
   "marketplace.plugin.clickup.app":
-    "タスク、ドキュメント、コメント、チャット、時間記録。ClickUp の MCP サーバーをブラウザーでのサインインで使います。",
-  "marketplace.plugin.clickup.prompt.findTasks": "今週が期限の未完了の ClickUp タスクを探してください。",
+    "タスク、ドキュメント、コメント、チャット、時間の記録を、ブラウザーでサインインする ClickUp の MCP サーバーで提供します。",
+  "marketplace.plugin.clickup.prompt.findTasks": "今週が期限の、自分の未完了の ClickUp タスクを探してください。",
   "marketplace.plugin.clickup.prompt.createTask":
-    "これらのアクション項目で ClickUp タスクを作成し、私に割り当ててください。",
+    "これらのアクション項目の ClickUp タスクを作成して、自分に割り当ててください。",
   "marketplace.plugin.clickup.prompt.summarizeDoc":
-    "ClickUp で最新のプロジェクト更新を探し、未解決の質問を要約してください。",
+    "ClickUp で最新のプロジェクト更新を探して、未解決の質問を要約してください。",
   "marketplace.plugin.coinbase.tagline": "暗号資産の価格、ポートフォリオ、取引",
   "marketplace.plugin.coinbase.description":
     "Coinbase を使うと、エージェントは Coinbase Advanced Trade の価格、残高、ポートフォリオ、注文、手数料を読み取り、注文のプレビューと発注、資産間の交換、ポートフォリオ間の資金移動ができます。各ユーザーはブラウザで自分の Coinbase アカウントにサインインします。エージェントにはユーザーと同じ権限があります。注文と交換には実際の資金が使われ、エージェントは USDC 残高から x402 リクエストの支払いもできます。",

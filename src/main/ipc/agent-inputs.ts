@@ -339,6 +339,10 @@ export function parseUpdateRoutine(value: unknown): UpdateRoutineInput {
     optionalMissedPolicy(value.missedPolicy),
     optionalRunPlace(value.runIn),
   );
+  if (value.checkScript !== undefined) {
+    if (value.checkScript !== null) throw new Error("checkScript can only be removed.");
+    parsed.checkScript = null;
+  }
   if (Object.keys(parsed).length === 2) throw new Error("A routine update is required.");
   return parsed;
 }
@@ -488,6 +492,7 @@ export function parseReadConversationPage(value: unknown): ReadConversationPageI
   return {
     agentId,
     ...(anchor === undefined ? {} : { anchor }),
+    ...(value.openingChat === true ? { openingChat: true } : {}),
     limit: parsePageLimit(value.limit),
   };
 }
@@ -625,6 +630,11 @@ export function parseRunQueuedMessageAsTask(value: unknown): RunQueuedMessageAsT
     agentId: requireString(value.agentId, "agentId"),
     deliveryId: requireString(value.deliveryId, "deliveryId"),
   };
+}
+
+export function parseReadAgentTask(value: unknown): AgentTaskInput & { openingChat?: true } {
+  const task = parseAgentTask(value);
+  return isObject(value) && value.openingChat === true ? { ...task, openingChat: true } : task;
 }
 
 export function parseAgentTask(value: unknown): AgentTaskInput {

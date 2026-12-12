@@ -42,6 +42,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "Diagnose kopiëren",
   "provider.action.cancelRestart": "Herstart annuleren",
   "provider.restartPending": "Herstart nadat de huidige taken stoppen",
+  "provider.endpointWait.title": "Endpointwijzigingen wachten",
+  "provider.endpointWait.agents":
+    "{name} leest je endpointwijzigingen wanneer het achtergrondwerk van {agents} stopt, tot 30 minuten nadat dat werk stil wordt.",
+  "provider.endpointWait.background":
+    "{name} leest je endpointwijzigingen wanneer het achtergrondwerk van zijn agents stopt, tot 30 minuten nadat dat werk stil wordt.",
+  "provider.endpointWait.restart": "Herstarten leest ze nu en stopt dat werk.",
+  "provider.picker.customPendingBackground":
+    "De modellen van je endpoints zijn nog niet geladen. De provider leest ze wanneer het achtergrondwerk van zijn agents stopt. Serverinstellingen > Providers toont welke agents.",
   "provider.action.install": "Installeren",
   "provider.action.signIn": "Inloggen",
   "provider.action.apiKey": "API-sleutel",
@@ -352,7 +360,7 @@ export const messages = {
   "provider.settings.promptCacheLoadFailed": "Kan de promptcachetijd van deze server niet laden.",
   "provider.settings.cacheExpiryCompaction": "Comprimeren voordat de cache verloopt",
   "provider.settings.cacheExpiryCompactionDescription":
-    "Als een chat met 200K of meer tokens context inactief is met een cache van 1 uur, comprimeert de agent de context voordat de cache verloopt. Dan leest het volgende bericht niet de hele context opnieuw zonder cache.",
+    "Als een chat met 100K of meer tokens context inactief is met een cache van 1 uur, comprimeert de agent de context voordat de cache verloopt. Dan leest het volgende bericht niet de hele context opnieuw zonder cache.",
   "provider.settings.cacheExpiryCompactionLoadFailed":
     "De compressie-instelling van deze server kon niet worden geladen.",
   "provider.settings.claudeSetup": "Claude Code",
@@ -366,7 +374,10 @@ export const messages = {
   "provider.settings.compactWindow": "Chats comprimeren bij",
   "provider.settings.compactWindowDescription":
     "Claude Code vat de oudere beurten van een chat samen wanneer de chat deze grootte bereikt. Lager houdt beurten snel en goedkoop. Hoger bewaart meer details. Een model met een kleiner venster comprimeert bij zijn eigen limiet.",
+  "provider.settings.compactWindowOpenBotDescription":
+    "OpenBot vat de oudere beurten van een chat samen wanneer de chat deze grootte bereikt. Lager houdt beurten snel en goedkoop. Hoger bewaart meer details. Een model met een kleiner venster comprimeert bij zijn eigen limiet.",
   "provider.settings.compactWindowDefault": "Standaard van Claude Code",
+  "provider.settings.compactWindowModelLimit": "Modellimiet",
   "provider.settings.compactWindowTokens": "{size} tokens",
   "provider.settings.compactWindowLoadFailed": "Kan de compressiegrootte van deze server niet laden.",
   "provider.settings.environment": "Omgeving",

@@ -67,6 +67,9 @@ export const messages = {
   "app.rail.showItem": "{name} einblenden",
   "app.rail.itemHidden": "{name} ausgeblendet",
   "app.rail.itemHiddenHint": "Klicke mit der rechten Maustaste auf die Leiste, um es wieder einzublenden.",
+  "app.rail.serverResourcesAlways": "Serverauslastung immer zeigen",
+  "app.rail.serverResourcesWhenHigh": "Serverauslastung nur bei hoher Last zeigen",
+  "app.rail.serverResourcesPin": "Immer in der Leiste zeigen",
   "app.rail.settingsNotice": "Einstellungen. {notice}",
   "app.rail.more": "Mehr",
   "app.rail.pinPage": "{name} an die Leiste anheften",
@@ -104,6 +107,7 @@ export const messages = {
   "app.socialFollow.redditTitle": "Wie ich OpenBot nutze",
   "app.rail.usageRings": "Nutzung von {name}: {windows}. Nutzung öffnen",
   "app.rail.usageUnavailable": "Nutzung von {name} nicht verfügbar. Nutzung öffnen",
+  "app.rail.usageVerifyAccount": "Google muss {name} bestätigen. Nutzung öffnen",
   "app.rail.customAgentUsage": "Nutzung von {name}. Nutzung öffnen",
   "app.rail.moreUsage": {
     one: "{count} weiteres Konto. Nutzung öffnen",

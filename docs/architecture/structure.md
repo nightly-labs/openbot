@@ -4,7 +4,9 @@
 
 ```text
 apps/
-  auth-api/          Public web and /app browser entry, accounts, memberships, connection tickets, and billing
+  auth-api/          Accounts, memberships, connection tickets, billing and shared TanStack route sources
+  landing/           Public site Worker, static article generation and the account service binding
+  web/               Static browser app at /app and its own assets
   browser-extension/ Chrome side panel (Manifest V3) that chats with the agents of a joined server, as the phone app does, and sends X posts to the X agent
   discord-app/       Developer Portal settings of the OpenBot Discord app (no code)
   mobile/            Expo React Native client for remote team hosts
@@ -16,7 +18,7 @@ apps/
 packages/
   ui/                Shared SolidJS controls and primitive styles for desktop, web, and Storybook
   brand/             Shared logos, avatars, and design tokens
-  charts/            SolidJS charts (adapted from bklit-ui) for Storybook and the chart blocks in chat replies
+  charts/            SolidJS charts (adapted from bklit-ui) for Storybook, chat replies and the mobile Dashboard WebView
   contracts/         Process and network boundary types, limits, and pure validation
   i18n/              Message catalogs, translate and format functions for desktop, shared UI and mobile
   logging/           ts-log Logger interface plus the redacting console/file implementation

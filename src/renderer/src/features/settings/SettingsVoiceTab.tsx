@@ -6,6 +6,7 @@ import {
   type DictationKeyProvider,
   ELEVENLABS_SPEECH_VOICES,
   ELEVENLABS_VOICE_MODEL_ID,
+  GEMINI_LIVE_PROVIDER_NAME,
   isElevenLabsSpeechVoice,
   isSpeechVoice,
   isVoiceModelId,
@@ -25,6 +26,7 @@ import {
   type VoiceModelId,
   type VoiceModelInfo,
   WHISPER_LANGUAGES,
+  whisperModelBytes,
   XAI_SPEECH_VOICES,
 } from "@openbot/contracts/ipc";
 import { shortVoiceServerModel, voiceServerHost } from "@openbot/contracts/voice-server";
@@ -74,7 +76,6 @@ const VOICE_OPTIONS: Record<"local" | SpeechKeyProvider, string[]> = {
 };
 
 const FIXED_LANGUAGE: Partial<Record<VoiceModelInfo["id"], { language: VoiceLanguage; description: AppTextKey }>> = {
-  "parakeet-tdt-0.6b-v3": { language: AUTOMATIC_VOICE_LANGUAGE, description: "settings.voice.language.modelDetects" },
   "parakeet-ultra": { language: AUTOMATIC_VOICE_LANGUAGE, description: "settings.voice.language.findsItself" },
   "qwen3-asr-0.6b": { language: AUTOMATIC_VOICE_LANGUAGE, description: "settings.voice.language.findsItself" },
   "sense-voice-small": { language: AUTOMATIC_VOICE_LANGUAGE, description: "settings.voice.language.findsItself" },
@@ -134,8 +135,10 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
     const model = activeModel();
     return model && !model.supportsLanguage && !serverDictates() ? FIXED_LANGUAGE[model.id] : undefined;
   };
+  const parakeetFindsLanguage = () => !serverDictates() && settings()?.modelId === "parakeet-tdt-0.6b-v3";
   const modelLanguages = createMemo(() => (serverDictates() ? undefined : activeModel()?.languages));
   const shownLanguage = (): VoiceLanguage | null => {
+    if (parakeetFindsLanguage()) return AUTOMATIC_VOICE_LANGUAGE;
     const fixed = fixedLanguage();
     if (fixed) return fixed.language;
     const model = activeModel();
@@ -144,11 +147,18 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
     return model && !serverDictates() ? modelLanguage(model, saved) : saved;
   };
   const languageDescription = (): string => {
+    if (parakeetFindsLanguage())
+      return t("settings.voice.language.parakeetChoose", { size: format.fileSize(whisperModelBytes()) });
     const fixed = fixedLanguage();
     if (fixed) return t(fixed.description);
     return t(modelLanguages() ? "settings.voice.language.modelLanguages" : "settings.voice.language.description");
   };
-  const languageLocked = () => !settings() || (!serverDictates() && activeModel()?.supportsLanguage === false);
+  const languageLocked = () =>
+    !settings() || (!serverDictates() && activeModel()?.supportsLanguage === false && !parakeetFindsLanguage());
+  const chooseLanguage = (language: VoiceLanguage) => {
+    if (parakeetFindsLanguage()) props.store.useModelForLanguage("whisper-turbo", language);
+    else props.store.setLanguage(language);
+  };
   const languageName = (language: VoiceLanguage) =>
     language === AUTOMATIC_VOICE_LANGUAGE ? t("settings.voice.language.automatic") : t(VOICE_LANGUAGE_NAME[language]);
   const languageOptions = createMemo((): VoiceLanguage[] => {
@@ -421,7 +431,7 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
                 class="settings-modal-select"
                 options={languageOptions()}
                 value={shownLanguage()}
-                onChange={(next) => next && next !== shownLanguage() && props.store.setLanguage(next)}
+                onChange={(next) => next && next !== shownLanguage() && chooseLanguage(next)}
                 disabled={languageLocked()}
                 placement="bottom-end"
                 itemComponent={(selectProps) => (
@@ -442,7 +452,7 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
           <Show when={cloudProvider()} keyed>
             {(provider) => (
               <VoiceKeyRow
-                provider={provider}
+                providerName={VOICE_KEY_PROVIDER_NAMES[provider]}
                 saved={cloudKeySaved()}
                 onSave={(key) => saveCloudKey(provider, key)}
                 onRemove={() => removeCloudKey(provider)}
@@ -524,7 +534,7 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
           <Show when={speechCloud()?.provider} keyed>
             {(provider) => (
               <VoiceKeyRow
-                provider={provider}
+                providerName={VOICE_KEY_PROVIDER_NAMES[provider]}
                 saved={speechKeySaved(provider)}
                 onSave={(key) => props.store.saveSpeechApiKey(provider, key)}
                 onRemove={() => void props.store.removeSpeechApiKey(provider)}
@@ -599,6 +609,7 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
             <Item class="settings-modal-row">
               <ItemContent>
                 <ItemTitle>{t("settings.voice.speech.voice.title")}</ItemTitle>
+                <ItemDescription>{t("settings.voice.speech.voice.description")}</ItemDescription>
               </ItemContent>
               <ItemActions>
                 <Select<LiveVoiceChoice>
@@ -633,6 +644,22 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
                 />
               )}
             </Show>
+          </Show>
+          <SwitchField
+            data-settings-row="settings.voice.geminiLive.title"
+            checked={speech().settings?.geminiLive ?? false}
+            disabled={!speech().settings}
+            onChange={(checked) => props.store.setGeminiLive(checked)}
+            label={t("settings.voice.geminiLive.title")}
+            description={t("settings.voice.geminiLive.description")}
+          />
+          <Show when={speech().settings?.geminiLive}>
+            <VoiceKeyRow
+              providerName={GEMINI_LIVE_PROVIDER_NAME}
+              saved={props.store.state.geminiLiveKey}
+              onSave={(key) => props.store.saveGeminiLiveKey(key)}
+              onRemove={() => void props.store.removeGeminiLiveKey()}
+            />
           </Show>
         </ItemGroup>
       </SettingsSection>

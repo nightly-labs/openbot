@@ -64,6 +64,7 @@ export const messages = defineMessages("error.team", {
     "This connection does not support a new conversation or compaction in a channel.",
   "error.team.channelPictureUnsupported": "Channel pictures are not supported by this connection.",
   "error.team.channelDeleteUnsupported": "Channel deletion is not supported by this connection.",
+  "error.team.routineCheckScriptsUnsupported": "Routine check scripts are not supported by this connection.",
   "error.team.historyDeleteUnsupported": "Deleting the history is not supported by this connection.",
   "error.team.channelTaskCancelUnsupported": "Cancelling channel tasks is not supported by this connection.",
   "error.team.membersCannotDeleteChannels": "Members cannot delete channels.",
@@ -93,6 +94,7 @@ export const messages = defineMessages("error.team", {
   "error.team.sidebarFoldersUnsupported": "Folders in folders are not supported by this connection.",
   "error.team.libraryFoldersUnsupported": "Library folders are not supported by this connection.",
   "error.team.dashboardUnsupported": "The Dashboard is not supported by this connection.",
+  "error.team.dashboardPagesUnsupported": "Dashboard pages are not supported by this connection.",
   "error.team.workflowFoldersUnsupported": "Workflow folders are not supported by this connection.",
   "error.team.agentNotificationLevelsUnsupported":
     "This server cannot keep your own notification level for each agent. Update OpenBot on the computer that runs it.",
@@ -112,6 +114,8 @@ export const messages = defineMessages("error.team", {
   "error.team.sideQuestionUnsupported": "Side questions are not supported by this connection.",
   "error.team.liveVoiceUnsupported":
     "This server does not support Codex live voice. Update OpenBot on the computer that runs it.",
+  "error.team.geminiLiveVoiceUnsupported":
+    "This server does not support Gemini live voice. Update OpenBot on the computer that runs it.",
   "error.team.voiceTranscriptionUnsupported":
     "This server does not support dictation. Update OpenBot on the computer that runs it.",
   "error.team.clientBrowserUnsupported":
@@ -151,10 +155,14 @@ export const messages = defineMessages("error.team", {
   "error.team.promptCacheTtlUnsupported": "The prompt cache time is not supported by this connection.",
   "error.team.claudeUserSetupUnsupported": "This connection does not support the Claude Code setup switch.",
   "error.team.claudeCompactWindowUnsupported": "This connection does not support the Claude compaction size.",
+  "error.team.contextCompactionSizesUnsupported":
+    "This connection does not support the compaction size for this provider.",
   "error.team.cacheExpiryCompactionUnsupported":
     "This connection does not support compaction before the cache expires.",
   "error.team.mediaApprovalCreditsUnsupported": "This connection does not support the credit approval limit.",
   "error.team.mediaApprovalCreditsInvalid": "Enter a whole number of credits from 0 to 100,000.",
+  "error.team.googleAppsUsageUnsupported": "This connection does not support Google app usage.",
+  "error.team.googleAppsLimitInvalid": "Enter a whole number of credits from 0 to 100,000, or turn off the limit.",
   "error.team.providerEnvironmentUnsupported": "This connection does not support provider variables.",
   "error.team.modelVisibilityUnsupported": "The model list is not supported by this connection.",
   "error.team.providerDefaultUnsupported": "The default provider is not supported by this connection.",
@@ -191,6 +199,8 @@ export const messages = defineMessages("error.team", {
   "error.team.profileGenerationUnsupported": "Profile generation is not supported by this client.",
   "error.team.searchQueryRequired": "A valid search query is required.",
   "error.team.agentAnalyticsUnsupported": "Agent analytics is not supported by this client.",
+  "error.team.serverRecapUnsupported": "Your Year with OpenBot is not supported by this client.",
+  "error.team.serverRecapUnavailable": "Your Year with OpenBot is not available for this year.",
   "error.team.membersCannotDeleteAgents": "Members cannot delete agents.",
   "error.team.membersCannotHideAgents": "Members cannot hide or restore agents.",
   "error.team.avatarType": "Choose a PNG, JPEG, or WebP image.",
@@ -213,6 +223,7 @@ export const messages = defineMessages("error.team", {
   "error.team.signInRelayUsed": "This sign-in was already sent.",
   "error.team.signInRelayMismatch": "This address is not from this sign-in.",
   "error.team.signInRelayLinkUnknown": "No agent on this server showed this sign-in link.",
+  "error.team.hostSharedInstructionsUnsupported": "About me and the rules are not supported by this connection.",
   "error.team.hostPersonalityUnsupported": "The server personality is not supported by this connection.",
   "error.team.agentWaitsUnsupported": "Open waits are not supported by this connection.",
   "error.team.pendingApprovalUnsupported": "Reading a whole approval is not supported by this connection.",

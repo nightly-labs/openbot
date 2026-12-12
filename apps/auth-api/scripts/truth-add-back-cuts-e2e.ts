@@ -5,7 +5,17 @@ import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { type Unstable_DevWorker, unstable_dev } from "wrangler";
 import type { HostTruthOutboxRow } from "../src/server/host-truth-object";
-import type { D1Session, ProbeFlush, ProbeObjectState, ProbeOptions, ProbeRequest } from "./host-truth-source-worker";
+import type {
+  D1Session,
+  ProbeActivity,
+  ProbeAlarmCopy,
+  ProbeFlush,
+  ProbeNotice,
+  ProbeObjectState,
+  ProbeOptions,
+  ProbeRequest,
+  SignalCall,
+} from "./host-truth-source-worker";
 
 const run = promisify(execFile);
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -18,13 +28,39 @@ const FAR_FUTURE = 4_102_444_800_000;
 const FEED_POLL_PASSED_MS = 31_000;
 const OBJECT_CLASSES = ["SourceHostState", "FastOutboxHostState", "SwitchHostState", "DownHostState"] as const;
 const FEED_TABLE = /\bauth_session_changes\b/u;
+const OWNER_READ = /\b(auth_sessions|session_token_directory)\b/u;
+const OLD_USE_AT = 86_400_000;
 
-const USERS = ["owner", "a", "b", "c", "d", "e", "f"] as const;
-const HOSTS = ["h-ticket", "h-remove", "h-flush", "h-revoke", "h-retry"] as const;
+const CANDIDATES = 24;
+const candidates = (prefix: string) => Array.from({ length: CANDIDATES }, (_, index) => `${prefix}${index + 1}`);
+const BATCH_CANDIDATES = candidates("h-batch-");
+const ACTIVITY_CANDIDATES = candidates("act-");
+const BATCH_REVOKE = "h-batch-revoke";
+const BATCH_MEMBER = "h-batch-member";
+const ACTIVITY_REVOKED = "act-revoked";
+const COPY_FAIL_TRIGGER = "probe_copy_fail";
+const ACTIVITY_FAIL_TRIGGER = "probe_activity_fail";
+
+const USERS = ["owner", "a", "b", "c", "d", "e", "f", "g", "h", "i"] as const;
+const HOSTS = [
+  "h-ticket",
+  "h-remove",
+  "h-flush",
+  "h-revoke",
+  "h-retry",
+  "h-owner",
+  "h-members",
+  "h-members-down",
+  BATCH_REVOKE,
+  BATCH_MEMBER,
+  ...BATCH_CANDIDATES,
+];
 
 type SideName = "cuts" | "old";
 
-const SIDES: Record<SideName, string> = { cuts: "ticket,flush", old: "off" };
+const ALL_CUTS = "ticket,flush,notices,start,owner,batch,activity,list,members";
+
+const SIDES: Record<SideName, string> = { cuts: ALL_CUTS, old: "off" };
 
 interface D1Call {
   session: string;
@@ -44,14 +80,21 @@ interface ProbeResult {
   ok: boolean;
   code?: string;
   status?: number;
+  retryAfter?: string | null;
   sessionId?: string;
   sessions?: D1Session[];
   endedSessions?: string[];
   flush?: ProbeFlush;
   object?: ProbeObjectState;
   retry?: RetryResult;
+  alarm?: ProbeAlarmCopy;
+  activity?: ProbeActivity;
+  notices?: ProbeNotice[];
+  rows?: Record<string, string | number | null>[];
+  names?: string[];
   d1: D1Call[];
   backgroundD1: D1Call[];
+  signal: SignalCall[];
 }
 
 interface Check {
@@ -83,6 +126,13 @@ function seedSql(usedAt: number): string {
         `INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at) VALUES (${quote(membershipId(hostId, userId))}, ${quote(hostId)}, ${quote(userId)}, ${quote(userId === "owner" ? "owner" : "member")}, 'active', 1, 1);`,
       );
     }
+  }
+  for (const userId of [...ACTIVITY_CANDIDATES, ACTIVITY_REVOKED]) {
+    const revokedAt = userId === ACTIVITY_REVOKED ? 1 : "NULL";
+    rows.push(
+      `INSERT INTO users(id, identity_key, email, name, created_at, updated_at) VALUES (${quote(userId)}, ${quote(`email:${userId}@example.test`)}, ${quote(`${userId}@example.test`)}, ${quote(userId)}, 1, 1);`,
+      `INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at, revoked_at) VALUES (${quote(`auth-${userId}`)}, ${quote(userId)}, ${quote(signInHash(userId))}, ${FAR_FUTURE}, 1, ${OLD_USE_AT}, ${revokedAt});`,
+    );
   }
   rows.push(
     `INSERT INTO licenses(stripe_subscription_id, user_id, stripe_customer_id, users, currency, status, current_period_end, cancel_at_period_end, updated_at) VALUES ('sub-license', 'owner', 'cus-owner', 50, 'eur', 'active', ${FAR_FUTURE}, 0, 1);`,
@@ -123,11 +173,23 @@ async function startProbe(side: SideName, cuts: string): Promise<Unstable_DevWor
           { name: "FAST_HOST_STATE", class_name: "FastOutboxHostState" },
           { name: "SWITCH_HOST_STATE", class_name: "SwitchHostState" },
           { name: "DOWN_HOST_STATE", class_name: "DownHostState" },
-          { name: "ACCOUNT_LIVE", class_name: "MeasuredAccountLive" },
+          { name: "ACCOUNT_LIVE", class_name: "ProbeAccountLive" },
+          { name: "HOST_COPY_SINK", class_name: "ProbeHostCopySink" },
         ],
       },
-      migrations: [{ tag: "truth-add-back-cuts-v1", new_sqlite_classes: [...OBJECT_CLASSES, "MeasuredAccountLive"] }],
-      vars: { ...(await ticketKeys()), HOST_TRUTH_SOURCE: "object", TRUTH_ADD_BACK_CUTS: cuts },
+      migrations: [
+        {
+          tag: "truth-add-back-cuts-v1",
+          new_sqlite_classes: [...OBJECT_CLASSES, "ProbeAccountLive", "ProbeHostCopySink"],
+        },
+      ],
+      vars: {
+        ...(await ticketKeys()),
+        HOST_TRUTH_SOURCE: "object",
+        SESSION_TRUTH_MODE: "read",
+        ACTIVITY_TRUTH_MODE: "object",
+        TRUTH_ADD_BACK_CUTS: cuts,
+      },
     }),
   );
   const env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
@@ -170,7 +232,66 @@ function mainReads(result: ProbeResult): string[] {
 const once = (events: readonly string[], sessionId: string | undefined) =>
   sessionId !== undefined && events.filter((id) => id === sessionId).length === 1;
 
-const statements = (flush: ProbeFlush | undefined) => (flush?.batches ?? []).reduce((sum, size) => sum + size, 0);
+const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
+
+const statements = (flush: ProbeFlush | undefined) => sum(flush?.batches ?? []);
+
+const alarmStatements = (alarm: ProbeAlarmCopy | undefined) =>
+  alarm ? sum(alarm.hosts.flatMap((host) => host.batches)) + sum(alarm.sink) : Number.NaN;
+
+const activityStatements = (activity: ProbeActivity | undefined) =>
+  activity ? sum(activity.objects.flatMap((object) => object.batches)) + sum(activity.sink) : Number.NaN;
+
+function ownerReads(result: ProbeResult): string[] {
+  return [...result.d1, ...result.backgroundD1]
+    .map((call) => call.sql)
+    .filter((sql) => /^\s*(SELECT|WITH)\b/iu.test(sql) && OWNER_READ.test(sql));
+}
+
+const SESSIONS_OBJECT: ProbeOptions = { ...OBJECT, sessions: "object" };
+const SIGNAL_STORES: ProbeOptions = { ...OBJECT, signal: "stored", authEventPush: "on" };
+const SIGNAL_DOWN: ProbeOptions = { ...OBJECT, signal: "down", authEventPush: "on" };
+const SIGNAL_STORES_PUSH_OFF: ProbeOptions = { ...OBJECT, signal: "stored" };
+const MEMBERS_FROM_OBJECT: ProbeOptions = { ...SIGNAL_STORES, memberships: "read", hostListCopy: "on" };
+const MEMBERS_FROM_D1: ProbeOptions = { ...SIGNAL_STORES, hostListCopy: "on" };
+const MEMBERS_OBJECT_DOWN: ProbeOptions = { ...MEMBERS_FROM_OBJECT, object: "down" };
+const ACTIVE_MEMBERS_READ = /\bSELECT user_id FROM remote_memberships WHERE host_id = \? AND status = 'active'/u;
+
+function activeMemberReads(result: ProbeResult): string[] {
+  return [...result.d1, ...result.backgroundD1].map((call) => call.sql).filter((sql) => ACTIVE_MEMBERS_READ.test(sql));
+}
+
+function serverNoticeUsers(result: ProbeResult): string[] {
+  return result.signal
+    .filter((sent) => sent.type === "account-servers-changed")
+    .map((sent) => sent.userId ?? "")
+    .sort();
+}
+
+interface ShardPick {
+  hosts: string[];
+  retry: string;
+  neighbor: string;
+}
+
+async function sameShard(
+  call: ReturnType<typeof caller>,
+  ids: readonly string[],
+  key: (id: string) => string,
+): Promise<ShardPick> {
+  const names = (await call(OBJECT, { op: "sink-names", keys: ids.map(key) })).names ?? [];
+  const groups = new Map<string, string[]>();
+  for (const [index, id] of ids.entries()) {
+    const name = names[index] ?? "";
+    const group = [...(groups.get(name) ?? []), id];
+    groups.set(name, group);
+    const [first, second, third, fourth, retry, neighbor] = group;
+    if (first && second && third && fourth && retry && neighbor) {
+      return { hosts: [first, second, third, fourth], retry, neighbor };
+    }
+  }
+  throw new Error("No sink shard holds 6 candidates.");
+}
 
 interface FlushRows {
   open: number;
@@ -190,6 +311,14 @@ async function runSide(side: SideName): Promise<SideResult> {
   };
   const worker = await startProbe(side, SIDES[side]);
   const call = caller(worker);
+  const batchShard = await sameShard(call, BATCH_CANDIDATES, (id) => id);
+  const activityShard = await sameShard(call, ACTIVITY_CANDIDATES, (id) => `auth-${id}`);
+  const BATCH_HOSTS = batchShard.hosts;
+  const BATCH_RETRY = batchShard.retry;
+  const BATCH_NEIGHBOR = batchShard.neighbor;
+  const ACTIVITY_USERS = activityShard.hosts;
+  const ACTIVITY_RETRY = activityShard.retry;
+  const ACTIVITY_NEIGHBOR = activityShard.neighbor;
   const start = (userId: string, hostId: string) =>
     call(OBJECT, { op: "start", userId, hostId, authSessionHash: signInHash(userId) });
   const ticket = (options: ProbeOptions, userId: string, sessionId: string | undefined) =>
@@ -198,6 +327,14 @@ async function runSide(side: SideName): Promise<SideResult> {
     call(OBJECT, { op: "end", userId, sessionId: sessionId ?? "", authSessionHash: signInHash(userId) });
   const sessions = async (hostId: string) => (await call(OBJECT, { op: "d1-sessions", hostId })).sessions ?? [];
   const events = async (hostId: string) => (await call(OBJECT, { op: "d1-events", hostId })).endedSessions ?? [];
+  const d1 = (sql: string, binds: (string | number)[] = []) => call(OBJECT, { op: "d1", sql, binds });
+  const lastUsed = async (userIds: readonly string[]) => {
+    const rows =
+      (await d1("SELECT id, last_used_at, revoked_at FROM auth_sessions WHERE id LIKE 'auth-act-%'")).rows ?? [];
+    return userIds.map((userId) => rows.find((row) => row.id === `auth-${userId}`) ?? null);
+  };
+  const objectStart = (userId: string, hashUser = userId) =>
+    call(SESSIONS_OBJECT, { op: "start", userId, hostId: "h-owner", authSessionHash: signInHash(hashUser) });
   const warmTicket = async (userId: string, sessionId: string | undefined) => {
     await ticket(OBJECT, userId, sessionId);
     return ticket(OBJECT, userId, sessionId);
@@ -338,6 +475,320 @@ async function runSide(side: SideName): Promise<SideResult> {
         once(retried.retry.endedSessions, "retry-session") &&
         retryRows.some((row) => row.session_id === "retry-session" && row.ended_at !== null),
       { retry: retried.retry, d1Sessions: retryRows },
+    );
+
+    const batchStarts: ProbeResult[] = [];
+    for (const hostId of BATCH_HOSTS) batchStarts.push(await start("a", hostId));
+    const batchCopy = await call(OBJECT, { op: "alarm-copy", hostIds: BATCH_HOSTS });
+    const batchRows = (await Promise.all(BATCH_HOSTS.map(sessions))).flat();
+    const batchEvents = (await Promise.all(BATCH_HOSTS.map(events))).flat();
+    check(
+      "batch cut: the alarm copies of 4 hosts on one sink shard send one D1 statement",
+      true,
+      batchStarts.every((started) => started.ok) && alarmStatements(batchCopy.alarm) === 1,
+      { hosts: batchCopy.alarm?.hosts, sink: batchCopy.alarm?.sink },
+    );
+    check(
+      "batch cut: the shared copy writes each open session, empties each outbox and sends no end event",
+      false,
+      batchStarts.every((started) =>
+        batchRows.some((row) => row.session_id === started.sessionId && row.ended_at === null),
+      ) &&
+        batchEvents.length === 0 &&
+        (batchCopy.alarm?.hosts.every((host) => host.pending.count === 0) ?? false),
+      {
+        d1Sessions: batchRows,
+        endedSessions: batchEvents,
+        pending: batchCopy.alarm?.hosts.map((host) => host.pending.count),
+      },
+    );
+
+    const batchKeep = await start("a", BATCH_REVOKE);
+    const batchGone = await start("i", BATCH_REVOKE);
+    await call(OBJECT, { op: "revoke-sign-in", userId: "i" });
+    const batchRevokeCopy = await call(OBJECT, { op: "alarm-copy", hostIds: [BATCH_REVOKE] });
+    const batchRevokeRows = await sessions(BATCH_REVOKE);
+    const batchRevokeEvents = await events(BATCH_REVOKE);
+    await call(OBJECT, { op: "alarm-copy", hostIds: [BATCH_REVOKE] });
+    const batchRevokeEventsAgain = await events(BATCH_REVOKE);
+    check(
+      "batch cut: a session whose sign-in is revoked before the alarm copy is closed and gets one end event",
+      false,
+      batchKeep.ok &&
+        batchGone.ok &&
+        batchRevokeRows.some((row) => row.session_id === batchGone.sessionId && row.ended_at !== null) &&
+        batchRevokeRows.some((row) => row.session_id === batchKeep.sessionId && row.ended_at === null) &&
+        once(batchRevokeEvents, batchGone.sessionId) &&
+        batchRevokeEventsAgain.length === batchRevokeEvents.length,
+      { alarm: batchRevokeCopy.alarm, d1Sessions: batchRevokeRows, endedSessions: batchRevokeEventsAgain },
+    );
+
+    const memberStart = await start("b", BATCH_MEMBER);
+    await d1("UPDATE remote_memberships SET status = 'revoked', updated_at = ? WHERE membership_id = ?", [
+      Date.now(),
+      membershipId(BATCH_MEMBER, "b"),
+    ]);
+    const memberCopy = await call(OBJECT, { op: "alarm-copy", hostIds: [BATCH_MEMBER] });
+    const memberRows = await sessions(BATCH_MEMBER);
+    const memberEvents = await events(BATCH_MEMBER);
+    check(
+      "batch cut: a session whose membership is removed before the alarm copy is closed and gets one end event",
+      false,
+      memberStart.ok &&
+        memberRows.some((row) => row.session_id === memberStart.sessionId && row.ended_at !== null) &&
+        once(memberEvents, memberStart.sessionId),
+      { alarm: memberCopy.alarm, d1Sessions: memberRows, endedSessions: memberEvents },
+    );
+
+    const retryStart = await start("a", BATCH_RETRY);
+    const neighborStart = await start("b", BATCH_NEIGHBOR);
+    await d1(
+      `CREATE TRIGGER ${COPY_FAIL_TRIGGER} BEFORE INSERT ON remote_sessions WHEN NEW.host_id = '${BATCH_RETRY}' BEGIN SELECT RAISE(ABORT, 'probe'); END`,
+    );
+    const failedCopy = await call(OBJECT, { op: "alarm-copy", hostIds: [BATCH_RETRY, BATCH_NEIGHBOR] });
+    const failedObject = (await call(OBJECT, { op: "object", hostId: BATCH_RETRY })).object;
+    const failedRows = await sessions(BATCH_RETRY);
+    const neighborRows = await sessions(BATCH_NEIGHBOR);
+    await d1(`DROP TRIGGER ${COPY_FAIL_TRIGGER}`);
+    await call(OBJECT, { op: "flush", hostId: BATCH_RETRY });
+    const retriedRows = await sessions(BATCH_RETRY);
+    check(
+      "batch cut: a failed copy keeps its rows and its alarm, does not stop another host in the same window, and the retry copies the rows",
+      false,
+      retryStart.ok &&
+        neighborStart.ok &&
+        failedRows.length === 0 &&
+        (failedObject?.pending.count ?? 0) > 0 &&
+        typeof failedObject?.alarmAt === "number" &&
+        neighborRows.some((row) => row.session_id === neighborStart.sessionId && row.ended_at === null) &&
+        retriedRows.some((row) => row.session_id === retryStart.sessionId && row.ended_at === null),
+      {
+        alarm: failedCopy.alarm,
+        object: failedObject,
+        d1Failed: failedRows,
+        d1Neighbor: neighborRows,
+        d1Retried: retriedRows,
+      },
+    );
+
+    const usedAt = Date.now();
+    const activityCopy = await call(OBJECT, { op: "activity-copy", userIds: ACTIVITY_USERS, usedAt });
+    const activityRows = await lastUsed([...ACTIVITY_USERS, ACTIVITY_RETRY, ACTIVITY_NEIGHBOR]);
+    check(
+      "activity cut: the activity copies of 4 accounts on one sink shard send one D1 statement",
+      true,
+      activityStatements(activityCopy.activity) === 1,
+      { activity: activityCopy.activity },
+    );
+    check(
+      "activity cut: the shared copy writes the use time of each account and no other account",
+      false,
+      activityRows.slice(0, ACTIVITY_USERS.length).every((row) => row?.last_used_at === usedAt) &&
+        activityRows.slice(ACTIVITY_USERS.length).every((row) => row?.last_used_at === OLD_USE_AT) &&
+        (activityCopy.activity?.objects.every((object) => object.queued === 0) ?? false),
+      { activity: activityCopy.activity, rows: activityRows },
+    );
+
+    const revokedCopy = await call(OBJECT, { op: "activity-copy", userIds: [ACTIVITY_REVOKED], usedAt });
+    const [revokedRow] = await lastUsed([ACTIVITY_REVOKED]);
+    check("activity cut: the copy does not restore a revoked sign-in", false, revokedRow?.revoked_at === 1, {
+      activity: revokedCopy.activity,
+      row: revokedRow,
+    });
+
+    await d1(
+      `CREATE TRIGGER ${ACTIVITY_FAIL_TRIGGER} BEFORE UPDATE ON auth_sessions WHEN NEW.id = 'auth-${ACTIVITY_RETRY}' BEGIN SELECT RAISE(ABORT, 'probe'); END`,
+    );
+    const failedActivity = await call(OBJECT, {
+      op: "activity-copy",
+      userIds: [ACTIVITY_RETRY, ACTIVITY_NEIGHBOR],
+      usedAt,
+    });
+    await d1(`DROP TRIGGER ${ACTIVITY_FAIL_TRIGGER}`);
+    const [failedActivityRow, neighborActivityRow] = await lastUsed([ACTIVITY_RETRY, ACTIVITY_NEIGHBOR]);
+    const [failedObjectCopy] = failedActivity.activity?.objects ?? [];
+    check(
+      "activity cut: a failed copy keeps the use queued with an alarm and does not stop another account in the same window",
+      false,
+      failedActivityRow?.last_used_at === OLD_USE_AT &&
+        (failedObjectCopy?.queued ?? 0) > 0 &&
+        typeof failedObjectCopy?.alarmAt === "number" &&
+        neighborActivityRow?.last_used_at === usedAt,
+      { activity: failedActivity.activity, rows: [failedActivityRow, neighborActivityRow] },
+    );
+
+    const hidden = await call(SIGNAL_STORES, { op: "hide-host", userId: "a", hostId: "h-ticket", hidden: true });
+    const hiddenNotices = (await call(OBJECT, { op: "d1-notices", userId: "a" })).notices ?? [];
+    check(
+      "notices cut: a server list notice that Signal stores writes no D1 row",
+      true,
+      hidden.ok && hiddenNotices.length === 0,
+      { ok: hidden.ok, code: hidden.code, notices: hiddenNotices, signal: hidden.signal },
+    );
+    check(
+      "notices cut: Signal gets the server list notice for that user only",
+      false,
+      hidden.signal.some((sent) => sent.type === "account-servers-changed" && sent.userId === "a") &&
+        hidden.signal.filter((sent) => sent.type === "account-servers-changed").every((sent) => sent.userId === "a"),
+      { signal: hidden.signal },
+    );
+
+    const pushOff = await call(SIGNAL_STORES_PUSH_OFF, {
+      op: "hide-host",
+      userId: "a",
+      hostId: "h-ticket",
+      hidden: false,
+    });
+    const pushOffNotices = (await call(OBJECT, { op: "d1-notices", userId: "a" })).notices ?? [];
+    check(
+      "notices cut: with AUTH_EVENT_PUSH off, the notice keeps its D1 row",
+      false,
+      pushOff.ok && pushOffNotices.length === hiddenNotices.length + 1,
+      { ok: pushOff.ok, code: pushOff.code, before: hiddenNotices, notices: pushOffNotices, signal: pushOff.signal },
+    );
+
+    const down = await call(SIGNAL_DOWN, { op: "hide-host", userId: "b", hostId: "h-ticket", hidden: true });
+    const downNotices = (await call(OBJECT, { op: "d1-notices", userId: "b" })).notices ?? [];
+    check(
+      "notices cut: when Signal does not store the notice, a D1 row keeps it for a retry",
+      false,
+      down.ok && downNotices.length === 1 && downNotices.every((notice) => notice.retry),
+      { ok: down.ok, notices: downNotices, signal: down.signal },
+    );
+
+    const removedBefore = (await call(OBJECT, { op: "d1-notices", userId: "c" })).notices ?? [];
+    const removedHide = await call(SIGNAL_STORES, { op: "hide-host", userId: "c", hostId: "h-remove", hidden: true });
+    const removedNotices = (await call(OBJECT, { op: "d1-notices", userId: "c" })).notices ?? [];
+    check(
+      "notices cut: a removed member cannot change the server list and gets no notice",
+      false,
+      !removedHide.ok && removedHide.signal.length === 0 && removedNotices.length === removedBefore.length,
+      {
+        ok: removedHide.ok,
+        code: removedHide.code,
+        before: removedBefore,
+        notices: removedNotices,
+        signal: removedHide.signal,
+      },
+    );
+
+    await call(MEMBERS_FROM_OBJECT, { op: "register", hostId: "h-members", name: "h-members warm" });
+    const removedMember = await call(OBJECT, {
+      op: "remove-member",
+      hostId: "h-members",
+      membershipId: membershipId("h-members", "c"),
+    });
+    const registered = await call(MEMBERS_FROM_OBJECT, { op: "register", hostId: "h-members", name: "h-members 1" });
+    check(
+      "members cut: a host register reads no active member list from D1",
+      true,
+      registered.ok && activeMemberReads(registered).length === 0,
+      { ok: registered.ok, code: registered.code, reads: activeMemberReads(registered) },
+    );
+    const activeMembers = USERS.filter((userId) => userId !== "c").sort();
+    check(
+      "members cut: each active member gets the server list notice and a removed member does not",
+      false,
+      removedMember.ok &&
+        registered.ok &&
+        JSON.stringify(serverNoticeUsers(registered)) === JSON.stringify(activeMembers),
+      { removed: removedMember.ok, ok: registered.ok, notices: serverNoticeUsers(registered), expected: activeMembers },
+    );
+    const planned = await call(MEMBERS_FROM_OBJECT, { op: "plan-changed", hostId: "h-members" });
+    check(
+      "members cut: a plan change does not sync HostState first, so it keeps the D1 member read",
+      false,
+      planned.ok &&
+        activeMemberReads(planned).length === 1 &&
+        JSON.stringify(serverNoticeUsers(planned)) === JSON.stringify(activeMembers),
+      { ok: planned.ok, code: planned.code, reads: activeMemberReads(planned), notices: serverNoticeUsers(planned) },
+    );
+    const registeredD1 = await call(MEMBERS_FROM_D1, { op: "register", hostId: "h-members", name: "h-members 2" });
+    check(
+      "members cut: without MEMBERSHIP_TRUTH_MODE read, a host register keeps the D1 member read",
+      false,
+      registeredD1.ok &&
+        activeMemberReads(registeredD1).length === 1 &&
+        JSON.stringify(serverNoticeUsers(registeredD1)) === JSON.stringify(activeMembers),
+      { ok: registeredD1.ok, reads: activeMemberReads(registeredD1), notices: serverNoticeUsers(registeredD1) },
+    );
+    const registeredDown = await call(MEMBERS_OBJECT_DOWN, {
+      op: "register",
+      hostId: "h-members-down",
+      name: "h-members-down 1",
+    });
+    const planDown = await call(MEMBERS_OBJECT_DOWN, { op: "plan-changed", hostId: "h-members-down" });
+    const downResult = {
+      register: {
+        ok: registeredDown.ok,
+        code: registeredDown.code,
+        reads: activeMemberReads(registeredDown),
+        notices: serverNoticeUsers(registeredDown),
+      },
+      plan: {
+        ok: planDown.ok,
+        status: planDown.status,
+        code: planDown.code,
+        retryAfter: planDown.retryAfter,
+        reads: activeMemberReads(planDown),
+      },
+    };
+    check(
+      side === "cuts"
+        ? "members cut: with HostState down, a register succeeds, sends no notice and reads no member list from D1, and a plan change reads the members from D1"
+        : "members cut off: with HostState down, a register and a plan change read the members from D1",
+      false,
+      side === "cuts"
+        ? registeredDown.ok &&
+            downResult.register.reads.length === 0 &&
+            downResult.register.notices.length === 0 &&
+            planDown.ok &&
+            downResult.plan.reads.length === 1
+        : registeredDown.ok &&
+            planDown.ok &&
+            downResult.register.reads.length === 1 &&
+            downResult.plan.reads.length === 1,
+      downResult,
+    );
+
+    const startWarm = await objectStart("g");
+    const startAgain = await objectStart("g");
+    check(
+      "start cut: a warm session start reads no sign-in owner from D1",
+      true,
+      startWarm.ok && startAgain.ok && ownerReads(startAgain).length === 0,
+      { warm: startWarm.ok, again: startAgain.ok, code: startAgain.code, ownerReads: ownerReads(startAgain) },
+    );
+    const startRevoke = await call(SESSIONS_OBJECT, { op: "revoke-account-session", userId: "g" });
+    const startRevoked = await objectStart("g");
+    check("start cut: a revoked sign-in cannot start a session", false, startRevoke.ok && !startRevoked.ok, {
+      revoke: startRevoke.ok,
+      start: { ok: startRevoked.ok, code: startRevoked.code },
+    });
+
+    const ownerWarm = await objectStart("h");
+    await call(OBJECT, { op: "forget-owners" });
+    const ownerHit = await objectStart("h");
+    check(
+      "owner cut: after the isolate forgets the owner, a session start reads no owner from D1",
+      true,
+      ownerWarm.ok && ownerHit.ok && ownerReads(ownerHit).length === 0,
+      { warm: ownerWarm.ok, hit: ownerHit.ok, code: ownerHit.code, ownerReads: ownerReads(ownerHit) },
+    );
+    await call(OBJECT, { op: "forget-owners" });
+    const ownerOther = await objectStart("a", "h");
+    check("owner cut: another user gets no session with the sign-in of a shared owner entry", false, !ownerOther.ok, {
+      ok: ownerOther.ok,
+      code: ownerOther.code,
+    });
+    const ownerRevoke = await call(SESSIONS_OBJECT, { op: "revoke-account-session", userId: "h" });
+    await call(OBJECT, { op: "forget-owners" });
+    const ownerRevoked = await objectStart("h");
+    check(
+      "owner cut: a revoked sign-in stays refused after a shared owner hit",
+      false,
+      ownerRevoke.ok && !ownerRevoked.ok,
+      { revoke: ownerRevoke.ok, start: { ok: ownerRevoked.ok, code: ownerRevoked.code } },
     );
   } finally {
     await worker.stop();

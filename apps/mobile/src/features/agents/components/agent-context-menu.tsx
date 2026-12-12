@@ -1,8 +1,8 @@
 import { agentNotificationLevelMap } from "@openbot/contracts/ipc";
 import type { MobileTranslate } from "@openbot/i18n/mobile";
 import { type Href, Link, router } from "expo-router";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { useUniwind } from "uniwind";
 import { useChatFolderPin } from "@/features/agents/components/use-chat-folder-pin";
 import { useChatPinToggle } from "@/features/agents/components/use-chat-pin-toggle";
@@ -23,9 +23,12 @@ import { canToggleChatPin } from "@/features/workspace/model/agent-pins";
 import { type MenuAction, type MenuComponentRef, MenuView } from "@/shared/components/menu-view";
 import { copyWithHaptic } from "@/shared/lib/clipboard";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 
-function useAgentMenuActions(agent: MobileAgent, sectionMenuMounted = true) {
+type AgentMenuTarget = Pick<MobileAgent, "id" | "serverId" | "name">;
+
+function useAgentMenuActions(agent: AgentMenuTarget, sectionMenuMounted = true) {
   const workspace = useMobileWorkspaceReader();
   const { toggleAgentPin } = useChatPinToggle();
   const sectionMenu = useChatSectionMenu(agent.serverId, agent.id, sectionMenuMounted);
@@ -48,33 +51,36 @@ function useAgentMenuActions(agent: MobileAgent, sectionMenuMounted = true) {
   const actionPending = useRef(false);
   const { t } = useText();
 
-  async function runAgentAction(action: "delete" | "duplicate"): Promise<void> {
-    if (actionPending.current) return;
-    actionPending.current = true;
-    try {
-      if (action === "delete") await workspace().deleteAgent(agent.id, agent.serverId);
-      else await workspace().duplicateAgent(agent.id);
-      void haptics.notification();
-    } catch (error) {
-      void haptics.notification("error");
-      const text = currentText();
-      showFailureAlert(
-        error,
-        "agent",
-        text.t(action === "delete" ? "mobile.agent.menu.deleteFailed" : "mobile.agent.menu.duplicateFailed"),
-        text.errorMessage(error, text.t("mobile.agent.menu.actionFailed")),
-      );
-    } finally {
-      actionPending.current = false;
-    }
-  }
+  const { id: agentId, serverId, name } = agent;
+  const runAgentAction = useCallback(
+    async (action: "delete" | "duplicate") => {
+      if (actionPending.current) return;
+      actionPending.current = true;
+      try {
+        if (action === "delete") await workspace().deleteAgent(agentId, serverId);
+        else await workspace().duplicateAgent(agentId);
+        void haptics.notification();
+      } catch (error) {
+        const text = currentText();
+        showFailureAlert(
+          error,
+          "agent",
+          text.t(action === "delete" ? "mobile.agent.menu.deleteFailed" : "mobile.agent.menu.duplicateFailed"),
+          text.errorMessage(error, text.t("mobile.agent.menu.actionFailed")),
+        );
+      } finally {
+        actionPending.current = false;
+      }
+    },
+    [workspace, agentId, serverId],
+  );
 
-  const handlePin = () => toggleAgentPin(agent.id);
+  const handlePin = useCallback(() => toggleAgentPin(agentId), [toggleAgentPin, agentId]);
 
-  const handleCopyId = () => copyWithHaptic(agent.id);
+  const handleCopyId = useCallback(() => copyWithHaptic(agentId), [agentId]);
 
-  const handleDelete = () => {
-    Alert.alert(t("mobile.agent.menu.deleteTitle", { name: agent.name }), t("mobile.agent.menu.deleteBody"), [
+  const handleDelete = useCallback(() => {
+    showConfirmSheet(t("mobile.agent.menu.deleteTitle", { name }), t("mobile.agent.menu.deleteBody"), [
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("common.delete"),
@@ -84,23 +90,22 @@ function useAgentMenuActions(agent: MobileAgent, sectionMenuMounted = true) {
         },
       },
     ]);
-  };
+  }, [t, name, runAgentAction]);
 
-  const handleRead = () => {
-    if (isUnread) workspace().markAgentRead(agent.id);
-    else workspace().markAgentUnread(agent.id);
+  const handleRead = useCallback(() => {
+    if (isUnread) workspace().markAgentRead(agentId);
+    else workspace().markAgentUnread(agentId);
     void haptics.selection();
-  };
-  const handleMute = () => {
+  }, [isUnread, workspace, agentId]);
+  const handleMute = useCallback(() => {
     void haptics.selection();
     const level = isMuted ? null : "nothing";
-    const undo = showAgentNotificationLevel(agent.serverId, agent.id, level);
+    const undo = showAgentNotificationLevel(serverId, agentId, level);
     workspace()
-      .setAgentNotificationLevel({ agentId: agent.id, level }, agent.serverId)
-      .then((snapshot) => setSyncedNotificationLevels(agent.serverId, snapshot))
+      .setAgentNotificationLevel({ agentId, level }, serverId)
+      .then((snapshot) => setSyncedNotificationLevels(serverId, snapshot))
       .catch((error: unknown) => {
         undo();
-        void haptics.notification("error");
         const text = currentText();
         showFailureAlert(
           error,
@@ -109,16 +114,18 @@ function useAgentMenuActions(agent: MobileAgent, sectionMenuMounted = true) {
           text.errorMessage(error, text.t("mobile.agent.notifications.failedBody")),
         );
       });
-  };
-  const handleHide = () => {
-    workspace().hideAgent(agent.id);
+  }, [isMuted, serverId, agentId, workspace]);
+  const handleHide = useCallback(() => {
+    workspace().hideAgent(agentId);
     void haptics.impact();
-  };
-  const handleInfo = () =>
-    router.push({ pathname: "/agent-info/[agentId]", params: { agentId: agent.id, serverId: agent.serverId } });
-  const handleDuplicate = () => {
+  }, [workspace, agentId]);
+  const handleInfo = useCallback(
+    () => router.push({ pathname: "/agent-info/[agentId]", params: { agentId, serverId } }),
+    [agentId, serverId],
+  );
+  const handleDuplicate = useCallback(() => {
     void runAgentAction("duplicate");
-  };
+  }, [runAgentAction]);
   return {
     isPinned,
     isUnread,

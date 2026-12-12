@@ -24,6 +24,7 @@ import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, For, Show, untrack } from "solid-js";
 import { MenuMark } from "./EmailParts";
+import { EMAIL_READER_INPUTS } from "./email-html";
 import type { EmailChosenTemplate, EmailModel } from "./email-model";
 
 export const EMAIL_DESIGN_NAMES = {
@@ -268,6 +269,7 @@ export function EmailTemplatePreview(props: {
   pictureUrl: (id: string) => string | null;
   card?: EmailSignatureCard | null;
   class?: string;
+  onReaderInput?: (() => void) | undefined;
 }): JSX.Element {
   const card = () => {
     const chosen = props.card;
@@ -283,7 +285,7 @@ export function EmailTemplatePreview(props: {
       picture: designPicture(props.style.picture, props.pictureUrl),
       card: card(),
     }).html;
-  return <EmailHtmlPreview html={html()} class={props.class} />;
+  return <EmailHtmlPreview html={html()} class={props.class} onReaderInput={props.onReaderInput} />;
 }
 
 export function EmailCardPreview(props: {
@@ -301,7 +303,11 @@ export function EmailCardPreview(props: {
   return <EmailHtmlPreview html={html()} />;
 }
 
-export function EmailHtmlPreview(props: { html: string; class?: string | undefined }): JSX.Element {
+export function EmailHtmlPreview(props: {
+  html: string;
+  class?: string | undefined;
+  onReaderInput?: (() => void) | undefined;
+}): JSX.Element {
   const { t } = useText();
   const [height, setHeight] = createSignal<number | null>(null);
   let frame: HTMLIFrameElement | undefined;
@@ -340,6 +346,9 @@ export function EmailHtmlPreview(props: { html: string; class?: string | undefin
         const document = event.currentTarget.contentDocument;
         loaded = true;
         document?.addEventListener("load", () => setHeight(contentHeight(document)), true);
+        for (const type of EMAIL_READER_INPUTS) {
+          document?.addEventListener(type, () => props.onReaderInput?.(), { passive: true });
+        }
         show(props.html);
       }}
     />

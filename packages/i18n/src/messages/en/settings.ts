@@ -562,6 +562,7 @@ export const messages = defineMessages("settings", {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "My last six months with OpenBot",
   "settings.profile.activity.title": "Activity on this computer",
+  "settings.profile.activity.serverTitle": "Activity on {server}",
   "settings.profile.activity.activeDays": {
     one: "{count} active day in the past year",
     other: "{count} active days in the past year",
@@ -596,6 +597,50 @@ export const messages = defineMessages("settings", {
   "settings.profile.account.title": "Account",
   "settings.profile.email.title": "Email",
   "settings.profile.email.description": "Used to sign in to OpenBot.",
+  "settings.profile.deletion.title": "Delete account",
+  "settings.profile.deletion.description":
+    "OpenBot deletes your account {days} days after you confirm. You can cancel it until then.",
+  "settings.profile.deletion.paidPlans": {
+    one: "You pay for {count} plan. Cancel it in Billing, and wait until its paid time ends.",
+    other: "You pay for {count} plans. Cancel them in Billing, and wait until their paid time ends.",
+  },
+  "settings.profile.deletion.sharedServers": {
+    one: "You own {count} server that other people use. Remove the other people, or give the server to a new owner.",
+    other: "You own {count} servers that other people use. Remove the other people, or give the servers to new owners.",
+  },
+  "settings.profile.deletion.openBilling": "Open Billing",
+  "settings.profile.deletion.action": "Delete account",
+  "settings.profile.deletion.scheduledTitle": "Deletion scheduled",
+  "settings.profile.deletion.daysLeft": { one: "In {count} day", other: "In {count} days" },
+  "settings.profile.deletion.scheduledDescription": "OpenBot deletes your account on {date}.",
+  "settings.profile.deletion.scheduledBlocked":
+    "If you still pay for a plan or own a server that other people use on that date, OpenBot cancels the deletion.",
+  "settings.profile.deletion.cancel": "Cancel deletion",
+  "settings.profile.deletion.cancelled": "Account deletion is cancelled. Your account stays.",
+  "settings.profile.deletion.loadFailed": "Could not load the account deletion status.",
+  "settings.profile.deletion.scheduleFailed": "Could not schedule the account deletion. Please try again.",
+  "settings.profile.deletion.scheduleBlocked":
+    "You cannot delete the account now. You pay for a plan or own a server that other people use.",
+  "settings.profile.deletion.cancelFailed": "Could not cancel the account deletion. Please try again.",
+  "settings.profile.deletion.dialog.title": "Delete your account?",
+  "settings.profile.deletion.dialog.description":
+    "OpenBot deletes your account {days} days after you confirm. Until then, you can cancel it.",
+  "settings.profile.deletion.dialog.timeline": "What happens",
+  "settings.profile.deletion.dialog.today": "Today",
+  "settings.profile.deletion.dialog.todayDetail":
+    "The deletion is scheduled. You stay signed in, and you can cancel it in Settings.",
+  "settings.profile.deletion.dialog.endDetail": "OpenBot deletes the account. You cannot get it back after this date.",
+  "settings.profile.deletion.dialog.deleted": "Deleted",
+  "settings.profile.deletion.dialog.deletedProfile": "Your profile, name and picture",
+  "settings.profile.deletion.dialog.deletedSessions": "Your sign-ins on all computers and phones",
+  "settings.profile.deletion.dialog.deletedServers":
+    "The connection of your servers to OpenBot, your memberships and your open invitations",
+  "settings.profile.deletion.dialog.kept": "Kept",
+  "settings.profile.deletion.dialog.keptLocal":
+    "Agents, chats and files on your computers and servers. They never left them.",
+  "settings.profile.deletion.dialog.keptInvoices": "Invoices, because the law requires them.",
+  "settings.profile.deletion.dialog.hold": "Hold to delete account",
+  "settings.profile.deletion.dialog.holdHint": "Keep the button pressed for 2 seconds.",
   "settings.profile.sessions.title": "Account sessions",
   "settings.profile.sessions.description":
     "Sessions stay signed in until you log out or disconnect them. Disconnecting also ends this account's active remote connections.",
@@ -654,9 +699,9 @@ export const messages = defineMessages("settings", {
     "OpenBot restarts into a downloaded update when the agents are idle. Members of your servers are disconnected for a short time.",
   "settings.updates.idleRestart.title": "Restart OpenBot",
   "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot restarts when no agent works. New routine runs wait until then.",
+    "OpenBot restarts when no agent works. Routines continue to run until then.",
   "settings.updates.idleRestart.updateDescription":
-    "OpenBot installs {target} when no agent works. New routine runs wait until then.",
+    "OpenBot installs {target} when no agent works. Routines continue to run until then.",
   "settings.updates.idleRestart.relaunch": "Restart when idle",
   "settings.updates.idleRestart.update": "Install when idle",
   "settings.updates.allowRemote.title": "Allow updates from server members",
@@ -766,8 +811,8 @@ export const messages = defineMessages("settings", {
   "settings.voice.language.description": "The language that you speak. Automatic finds it from the recording.",
   "settings.voice.language.modelLanguages":
     "The language that you speak. This model knows only these languages and does not find the language itself.",
-  "settings.voice.language.modelDetects":
-    "Parakeet finds the spoken language itself. To set a language, use Whisper, Cohere or ElevenLabs.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet finds the spoken language itself. If it writes the wrong language, select your language here. Dictation then uses Whisper large-v3 turbo ({size}), and the text shows only after you stop.",
   "settings.voice.language.englishOnly":
     "Bark recognizes English only. To set a language, use Whisper, Cohere or ElevenLabs.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -824,8 +869,15 @@ export const messages = defineMessages("settings", {
     "Voice conversations with any agent use OpenAI live voice with your Codex sign-in. Your voice, your requests and the agent's replies go to OpenAI.",
   "settings.voice.speech.codexLive.serverDescription":
     "Voice conversations with any agent use OpenAI live voice with the Codex sign-in of the server. Your voice, your requests and the agent's replies go to OpenAI.",
+  "settings.voice.geminiLive.title": "Gemini live voice",
+  "settings.voice.geminiLive.description":
+    "Voice conversations with any agent use Gemini 4 Live with your Gemini API key. Your voice, your requests and the agent's replies go to Google.",
+  "settings.voice.geminiLive.serverDescription":
+    "Voice conversations with any agent use Gemini 4 Live with the Gemini API key of the server. Your voice, your requests and the agent's replies go to Google.",
   "settings.voice.speech.speed.title": "Speed",
   "settings.voice.speech.voice.title": "Voice",
+  "settings.voice.speech.voice.description":
+    "Applies to your next voice conversation. An agent with its own voice keeps it.",
   "settings.voice.speech.voice.female": "Female voice {number}",
   "settings.voice.speech.voice.male": "Male voice {number}",
   "settings.voice.speech.voice.listen": "Listen",
@@ -1054,6 +1106,8 @@ export const messages = defineMessages("settings", {
   "settings.transfer.copy.new": "New",
   "settings.transfer.copy.notCopied":
     "Their channels, routine flows, workflows, and the Shared folder are copied too. API keys, sign-ins, connectors, and chat history are not copied. Set them up again on the other server.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "Their channels, routine flows, and workflows are copied too. API keys, sign-ins, connectors, and chat history are not copied. Set them up again on the other server.",
   "settings.transfer.copy.submit": { one: "Copy {count} agent", other: "Copy {count} agents" },
   "settings.transfer.copy.duplicatesTitle": "Copy duplicate agents?",
   "settings.transfer.copy.duplicatesDescription":
@@ -1072,4 +1126,46 @@ export const messages = defineMessages("settings", {
   "settings.profile.extensionSignIn.snoozedOff": "Hidden until you turn them back on.",
   "settings.profile.extensionSignIn.turnOn": "Turn back on",
   "settings.profile.extensionSignIn.failed": "Could not turn sign-in requests back on.",
+  "settings.googleApps.title": "Google apps",
+  "settings.googleApps.description": "Calls that agents make to Gmail, Google Calendar and Google Drive.",
+  "settings.googleApps.loadFailed": "Could not load the Google apps usage.",
+  "settings.googleApps.month.title": "This month",
+  "settings.googleApps.month.description":
+    "All Google apps on this server share {free} free calls a month. After that, 1 credit = {perCredit} calls. A search counts as {search} calls.",
+  "settings.googleApps.month.calls": "Calls in {month}",
+  "settings.googleApps.calls": { one: "{amount} call", other: "{amount} calls" },
+  "settings.googleApps.credits": { one: "{amount} credit", other: "{amount} credits" },
+  "settings.googleApps.bar.pace": "so far · about {amount} by {date}",
+  "settings.googleApps.bar.summary": "{used} so far, about {paced} by {date}",
+  "settings.googleApps.bar.need": "About {credits} for {month}",
+  "settings.googleApps.bar.freeEnough": "Free calls are enough for {month}",
+  "settings.googleApps.bar.free": "Free",
+  "settings.googleApps.bar.credits": "Credits",
+  "settings.googleApps.bar.expected": "Expected",
+  "settings.googleApps.bar.overLimit": "Over limit",
+  "settings.googleApps.bar.noCredits": "No credits",
+  "settings.googleApps.bar.limit": "Limit",
+  "settings.googleApps.bar.of": "{used} of {total}",
+  "settings.googleApps.bar.setLimit": "Set limit to {amount}",
+  "settings.googleApps.balance.title": "Server credits",
+  "settings.googleApps.balance.empty": "No credits left. Google app calls stopped.",
+  "settings.googleApps.balance.enough": "Enough for {month} at this pace.",
+  "settings.googleApps.balance.runsOut": "Runs out about {date} at this pace.",
+  "settings.googleApps.limit.title": "Monthly credit limit",
+  "settings.googleApps.limit.description": "When the server reaches the limit, Google app calls stop until {date}.",
+  "settings.googleApps.limit.value": "Limit",
+  "settings.googleApps.limit.valueDescription":
+    "1 credit = {perCredit} calls, so {credits} = {calls} after the free calls.",
+  "settings.googleApps.limit.unit": "credits a month",
+  "settings.googleApps.stopped.limitTitle": "Google apps stopped for this month",
+  "settings.googleApps.stopped.limit":
+    "The server reached its limit of {credits}. Raise the limit, or wait until {date}.",
+  "settings.googleApps.stopped.creditsTitle": "Google apps stopped",
+  "settings.googleApps.stopped.credits":
+    "The server has no credits left. Buy credits, or wait until {date} for new free calls.",
+  "settings.googleApps.apps.title": "By app",
+  "settings.googleApps.apps.description": "All Google accounts and members on this server.",
+  "settings.googleApps.apps.bar": "{app}: {calls} in {month}",
+  "settings.googleApps.tierNotice":
+    "Google changes its policy for these apps on {date}. On that date, the free calls and the prices can change.",
 });

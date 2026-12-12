@@ -2,7 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/search";
 
 export const messages = {
-  "mobile.search.clear": "Очистить поиск",
+  "mobile.search.clear": "Сбросить поиск",
   "mobile.search.close": "Закрыть поиск",
   "mobile.search.goTo": "Перейти",
   "mobile.search.placeholder": "Поиск или @, чтобы начать ветку",
@@ -33,15 +33,14 @@ export const messages = {
   "mobile.search.clearFilter": "Сбросить фильтр",
   "mobile.search.seeAll": "Показать все",
   "mobile.search.seeAllLabel": "Показать все: {section}",
-  "mobile.search.emptyTitle": "Ничего не найдено",
-  "mobile.search.emptyBody": "Попробуйте другой запрос.",
+  "mobile.search.emptyTitle": "Совпадений нет",
+  "mobile.search.emptyBody": "Измените запрос.",
   "mobile.search.hintTitle": "Поиск сообщений",
   "mobile.search.hintBody": "Введите слово из сообщения в чате с агентом.",
   "mobile.search.loading": "Поиск…",
   "mobile.search.failedTitle": "Не удалось загрузить все результаты",
-  "mobile.search.errorBody": "Проверьте подключение к этому компьютеру и повторите попытку.",
-  "mobile.search.retry": "Повторить",
-  "mobile.search.showMore": "Показать ещё",
+  "mobile.search.errorBody": "Проверьте связь с этим компьютером и попробуйте ещё раз.",
+  "mobile.search.showMore": "Показать ещё сообщения",
   "mobile.search.showMoreFiles": "Показать ещё файлы",
   "mobile.search.youWrote": "Вы: {text}",
   "mobile.search.authorText": "{author}: {text}",

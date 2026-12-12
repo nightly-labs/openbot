@@ -25,6 +25,7 @@ export interface LaunchBenchAppOptions {
   logger: Logger;
   environment?: Record<string, string>;
   logPath?: string;
+  chromiumSwitches?: string[];
 }
 
 function electronExecutable(projectRoot: string): string {
@@ -74,7 +75,12 @@ export async function launchBenchApp(options: LaunchBenchAppOptions): Promise<Be
     const linuxCi = process.platform === "linux" && process.env.CI === "true";
     const spawned = spawn(
       executable,
-      [`--inspect=127.0.0.1:${inspectorPort}`, ...(linuxCi ? ["--no-sandbox"] : []), projectRoot],
+      [
+        `--inspect=127.0.0.1:${inspectorPort}`,
+        ...(linuxCi ? ["--no-sandbox"] : []),
+        ...(options.chromiumSwitches ?? []),
+        projectRoot,
+      ],
       {
         cwd: projectRoot,
         detached: true,

@@ -22,6 +22,7 @@ import {
   untrack,
 } from "solid-js";
 import { normalizedSearchText, snippetAround } from "../../components/global-search-text";
+import { plainTextDirectionOverride } from "../../content-direction";
 import type {
   ComposerAgent,
   ComposerBrowserTab,
@@ -45,6 +46,7 @@ import {
   insertPlainText,
   isEditCommandRunning,
   mentionTokenAtCaretBoundary,
+  moveRangeOutOfText,
   placeCaretAtChildOffset,
   placeCaretAtEnd,
   placeSerializedCaret,
@@ -142,6 +144,7 @@ interface ComposerEditorProps {
 }
 
 export type { ComposerPasteResult, ComposerSelection } from "./composer-dom";
+export { insertAtSelection, insertPastedText } from "./composer-dom";
 
 export interface QuoteRequest {
   id: number;
@@ -801,12 +804,13 @@ export function ComposerEditor(props: ComposerEditorProps) {
     const offset = savedCaret !== null && savedCaret <= value.length ? savedCaret : value.length;
     const range = rangeFromTextOffsets(editor, offset, offset);
     if (!range) return;
+    moveRangeOutOfText(range);
     const trailingSpace = document.createTextNode(" ");
     range.insertNode(trailingSpace);
     range.insertNode(createQuoteToken(messageId, text));
     const beforeCaret = value.slice(0, offset);
     if (beforeCaret && !/\s$/u.test(beforeCaret)) range.insertNode(document.createTextNode(" "));
-    range.setStartAfter(trailingSpace);
+    range.setStart(trailingSpace, trailingSpace.length);
     range.collapse(true);
     const selection = window.getSelection();
     selection?.removeAllRanges();
@@ -1116,6 +1120,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
       <div
         ref={(element) => (editor = element)}
         class="composer-editor-surface"
+        dir={plainTextDirectionOverride(props.value)}
         contenteditable={props.disabled ? "false" : "true"}
         role="textbox"
         tabindex={props.disabled ? -1 : 0}

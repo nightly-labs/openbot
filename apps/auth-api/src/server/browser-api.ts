@@ -28,6 +28,7 @@ import { type DynamicRecord, isBoolean, isNumber, isString } from "@openbot/cont
 import { sourceText } from "@openbot/i18n/source";
 import { Cause, Effect } from "effect";
 import { type AccountAttribution, requestFirstTouch } from "./account-attribution";
+import type { AccountDeletion } from "./account-deletion";
 import {
   type AuthService,
   AuthServiceError,
@@ -70,6 +71,7 @@ export interface BrowserApiServices {
     | "verifyEmailCode"
     | "authenticate"
     | "enforceTeamInviteRateLimit"
+    | "ensureReceivesMail"
     | "updateAnalytics"
     | "updateChatColor"
     | "updateName"
@@ -132,6 +134,7 @@ export interface BrowserApiServices {
     | "referralCredit"
   > | null;
   referrals: () => Pick<Referrals, "page">;
+  accountDeletion: () => AccountDeletion;
   avatarBucket: () => R2Bucket;
   hostedSites: () => Pick<HostedSiteService, "list" | "delete">;
   sourceIp: (request: Request) => string;
@@ -194,6 +197,11 @@ export function browserSessionToken(request: Request): string | null {
 
 const METHODS: ReadonlySet<string> = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
 const AVATAR_PATH = "v1/me/avatar";
+const ACCOUNT_DELETION_ACTIONS: Partial<Record<string, "status" | "schedule" | "cancel">> = {
+  GET: "status",
+  POST: "schedule",
+  DELETE: "cancel",
+};
 
 function browserWriteContentTypeAllowed(request: Request, path: string): boolean {
   const contentType = request.headers.get("Content-Type")?.toLowerCase() ?? "";
@@ -518,6 +526,10 @@ const handleAccount = Effect.fn("BrowserApi.handleAccount")(function* (
     return json(yield* removeAccountAvatar(services.auth, services.avatarBucket(), token, user));
   if (path === "v1/me/sessions" && request.method === "GET")
     return json({ sessions: yield* services.auth.listAccountSessions(token) });
+  if (path === "v1/me/deletion") {
+    const action = ACCOUNT_DELETION_ACTIONS[request.method];
+    if (action) return json(yield* services.accountDeletion()[action](user.id));
+  }
   if (path === "v2/server-claims" && request.method === "POST")
     return json(yield* services.auth.createServerClaimForUser(user.id));
   if (path.startsWith("v1/me/billing") || path.startsWith("v1/me/license"))

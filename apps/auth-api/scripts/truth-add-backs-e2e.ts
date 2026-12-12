@@ -1,8 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { HOST_COPY_SINK_SHARDS, HOST_COPY_WINDOW_MS, hostCopySinkName } from "../src/server/host-copy-sink-shard";
 import {
   control,
+  forgetOwners,
   insert,
   localVars,
   neutralVars,
@@ -57,6 +59,7 @@ type EventName =
   | "checkFirst"
   | "checkOther"
   | "checkAgain"
+  | "checkColo"
   | "hostList"
   | "hostListAgain"
   | "hostListExpired"
@@ -73,7 +76,15 @@ type EventName =
   | "logout"
   | "alarmFlush";
 
-type ProfileKind = "reference" | "noise" | "interim" | "switch" | "combined" | "cut" | "combinedCut";
+type ProfileKind =
+  | "reference"
+  | "noise"
+  | "interim"
+  | "switch"
+  | "combined"
+  | "cut"
+  | "combinedCut"
+  | "combinedAllCuts";
 
 interface Profile {
   readonly name: string;
@@ -92,6 +103,10 @@ const HOST_LIST_COPY_VARS = { HOST_LIST_COPY_MODE: "on" };
 const MEMBERSHIP_READ_VARS = { MEMBERSHIP_TRUTH_MODE: "read" };
 const EXTENSION_LIST_VARS = { EXTENSION_SIGN_IN_LIST_MODE: "object" };
 const ADD_BACK_CUT_VARS = { TRUTH_ADD_BACK_CUTS: "ticket,flush" };
+const ALL_ADD_BACK_CUT_VARS = {
+  TRUTH_ADD_BACK_CUTS: "ticket,flush,notices,start,owner,batch,activity,list,members",
+  AUTH_EVENT_PUSH: "on",
+};
 const ALL_SWITCH_VARS = {
   ...HOST_OBJECT_VARS,
   ...SESSION_OBJECT_VARS,
@@ -175,10 +190,25 @@ const PROFILES: readonly Profile[] = [
     reference: "baseline",
     kind: "combinedCut",
   },
+  {
+    name: "allSwitchesAllCuts",
+    label:
+      "All switches together with TRUTH_ADD_BACK_CUTS=ticket,flush,notices,start,owner,batch,activity,list,members",
+    vars: { ...ALL_SWITCH_VARS, ...ALL_ADD_BACK_CUT_VARS },
+    reference: "baseline",
+    kind: "combinedAllCuts",
+  },
 ];
+
+function profileCuts(profile: Profile): ReadonlySet<string> {
+  return new Set((profile.vars.TRUTH_ADD_BACK_CUTS ?? "").split(","));
+}
+
+const ACTIVITY_COPY_EVENT: EventName = "checkFirst";
 
 interface EventRate {
   readonly perMinute: number;
+  readonly perMinuteAt10x?: number;
   readonly source: string;
 }
 
@@ -208,6 +238,30 @@ function alarmFlushRate(): EventRate {
   return {
     perMinute: hostsWithChange / FLUSH_WINDOW_MINUTES,
     source: `${round(changes, 0)} session starts and ends a minute spread over ${ACTIVE_HOSTS} active hosts (not confirmed), at most one flush per host each ${FLUSH_WINDOW_MINUTES} min`,
+  };
+}
+
+function sinkWindowsPerMinute(copiesPerMinute: number): number {
+  const window = HOST_COPY_WINDOW_MS / 1_000;
+  const perShardPerSecond = copiesPerMinute / (60 * HOST_COPY_SINK_SHARDS);
+  return (HOST_COPY_SINK_SHARDS * 60 * perShardPerSecond) / (1 + perShardPerSecond * window);
+}
+
+function activityWindowRate(): EventRate {
+  const copies = DAY_FIRST_USES_PER_MINUTE;
+  return {
+    perMinute: sinkWindowsPerMinute(copies),
+    perMinuteAt10x: sinkWindowsPerMinute(copies * SCALE),
+    source: `HostCopySink activity windows: ${copies} activity copies/min (${copies * SCALE} at 10x, upper bound) over ${HOST_COPY_SINK_SHARDS} shards, one window of ${HOST_COPY_WINDOW_MS} ms from the first copy, Poisson copies`,
+  };
+}
+
+function sinkWindowRate(): EventRate {
+  const copies = alarmFlushRate().perMinute;
+  return {
+    perMinute: sinkWindowsPerMinute(copies),
+    perMinuteAt10x: sinkWindowsPerMinute(copies * SCALE),
+    source: `HostCopySink windows: ${round(copies, 0)} copies/min (${round(copies * SCALE, 0)} at 10x) over ${HOST_COPY_SINK_SHARDS} shards, one window of ${HOST_COPY_WINDOW_MS} ms from the first copy, Poisson copies`,
   };
 }
 
@@ -462,6 +516,20 @@ const EVENTS: readonly EventPlan[] = [
     },
   },
   {
+    name: "checkColo",
+    group: "check",
+    expected: 200,
+    before: (stack, seed) =>
+      forgetOwners(
+        stack,
+        seed.checkUsers.map((user) => user.tokenA),
+      ),
+    send: (stack, seed, index) => {
+      const user = userAt(seed.checkUsers, index);
+      return issue(stack, "checkColo", user, user.tokenA);
+    },
+  },
+  {
     name: "hostList",
     group: "remote",
     expected: 200,
@@ -624,6 +692,7 @@ interface EventMeasure {
   readonly events: Fingerprint;
   readonly copies: Fingerprint;
   readonly perEvent: { readonly events: number; readonly copies: number; readonly total: number };
+  readonly copyShards: number;
 }
 
 function roleOf(session: D1Session, access: D1Access): Role {
@@ -662,11 +731,16 @@ function round(value: number, digits = 2): number {
   return Math.round(value * factor) / factor;
 }
 
-async function copyTruth(stack: Stack, hosts: readonly string[], users: readonly string[]): Promise<void> {
+async function copyTruth(
+  stack: Stack,
+  hosts: readonly string[],
+  users: readonly string[],
+  alarm = false,
+): Promise<void> {
   const response = await fetch(`${stack.origin}/__scale/copy`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ hosts, users }),
+    body: JSON.stringify({ hosts, users, alarm }),
   });
   if (!response.ok) throw new Error(`The copy control answered ${response.status}.`);
   await response.arrayBuffer();
@@ -719,6 +793,7 @@ async function measure(stack: Stack, seed: Seed, plan: EventPlan, cadence: Caden
       copies: round(copiesPerEvent),
       total: round(eventsPerEvent + copiesPerEvent),
     },
+    copyShards: new Set(seed.checkUsers.map((user) => hostCopySinkName(`${user.id}-a`))).size,
   };
 }
 
@@ -740,6 +815,7 @@ async function prepare(stack: Stack, seed: Seed): Promise<void> {
 
 interface FlushMeasure {
   readonly hosts: number;
+  readonly sinkShards: number;
   readonly fingerprint: Fingerprint;
   readonly perHost: number;
 }
@@ -761,9 +837,15 @@ async function measureFlush(stack: Stack, seed: Seed): Promise<FlushMeasure> {
     stack,
     hosts,
     seed.remoteUsers.map((user) => user.id),
+    true,
   );
   const fingerprint = countsFingerprint(await settledCounts(stack));
-  return { hosts: hosts.length, fingerprint, perHost: round(primaryEquivalent(fingerprint) / hosts.length) };
+  return {
+    hosts: hosts.length,
+    sinkShards: new Set(hosts.map(hostCopySinkName)).size,
+    fingerprint,
+    perHost: round(primaryEquivalent(fingerprint) / hosts.length),
+  };
 }
 
 async function runProfile(
@@ -810,6 +892,8 @@ interface AddedClass {
 
 interface Comparison {
   readonly event: EventName;
+  readonly unit: "event" | "sinkWindow";
+  readonly copyUnit: "event" | "sinkWindow";
   readonly valid: boolean;
   readonly addBack: number;
   readonly eventsAddBack: number;
@@ -846,13 +930,18 @@ function classTotals(print: Fingerprint): Map<string, ClassTotal> {
   return totals;
 }
 
-function addedClasses(phase: AddedClass["phase"], profile: Fingerprint, reference: Fingerprint) {
+function addedClasses(
+  phase: AddedClass["phase"],
+  profile: Fingerprint,
+  reference: Fingerprint,
+  units: number = GROUP_SIZE,
+) {
   const known = classTotals(reference);
   const added: AddedClass[] = [];
   let addBack = 0;
   let addBackWithoutFloor = 0;
   for (const [name, total] of classTotals(profile)) {
-    const perEvent = (total.weighted - (known.get(name)?.weighted ?? 0)) / GROUP_SIZE;
+    const perEvent = (total.weighted - (known.get(name)?.weighted ?? 0)) / units;
     if (perEvent <= 0) continue;
     const counted = perEvent >= NOISE_FLOOR;
     addBackWithoutFloor += perEvent;
@@ -862,35 +951,42 @@ function addedClasses(phase: AddedClass["phase"], profile: Fingerprint, referenc
   return { added, addBack, addBackWithoutFloor };
 }
 
-function compareFlush(run: ProfileRun, reference: ProfileRun): Comparison[] {
+function compareFlush(run: ProfileRun, reference: ProfileRun, cuts: ReadonlySet<string>): Comparison[] {
   if (!run.flush || !reference.flush) return [];
-  const copies = addedClasses("copies", run.flush.fingerprint, reference.flush.fingerprint);
+  const batched = cuts.has("batch");
+  const units = batched ? run.flush.sinkShards : run.flush.hosts;
+  const copies = addedClasses("copies", run.flush.fingerprint, reference.flush.fingerprint, units);
   return [
     {
       event: "alarmFlush",
+      unit: batched ? "sinkWindow" : "event",
+      copyUnit: batched ? "sinkWindow" : "event",
       valid: true,
       addBack: round(copies.addBack),
       eventsAddBack: 0,
       copiesAddBack: round(copies.addBack),
       addBackWithoutFloor: round(copies.addBackWithoutFloor),
-      net: round(run.flush.perHost - reference.flush.perHost),
+      net: round(((run.flush.perHost - reference.flush.perHost) * run.flush.hosts) / units),
       added: copies.added.toSorted((left, right) => right.perEvent - left.perEvent),
     },
   ];
 }
 
-function compare(run: ProfileRun, reference: ProfileRun): Comparison[] {
-  return [...compareEvents(run, reference), ...compareFlush(run, reference)];
+function compare(run: ProfileRun, reference: ProfileRun, cuts: ReadonlySet<string>): Comparison[] {
+  return [...compareEvents(run, reference, cuts), ...compareFlush(run, reference, cuts)];
 }
 
-function compareEvents(run: ProfileRun, reference: ProfileRun): Comparison[] {
+function compareEvents(run: ProfileRun, reference: ProfileRun, cuts: ReadonlySet<string>): Comparison[] {
   return run.events.map((measured) => {
     const known = reference.events.find((event) => event.event === measured.event);
     if (!known) throw new Error(`The reference has no ${measured.event}.`);
+    const windowed = cuts.has("activity") && measured.event === ACTIVITY_COPY_EVENT;
     const events = addedClasses("events", measured.events, known.events);
-    const copies = addedClasses("copies", measured.copies, known.copies);
+    const copies = addedClasses("copies", measured.copies, known.copies, windowed ? measured.copyShards : GROUP_SIZE);
     return {
       event: measured.event,
+      unit: "event" as const,
+      copyUnit: windowed ? ("sinkWindow" as const) : ("event" as const),
       valid: measured.passed && known.passed,
       addBack: round(events.addBack + copies.addBack),
       eventsAddBack: round(events.addBack),
@@ -918,6 +1014,8 @@ interface Projection {
   readonly addBackPerMinuteAt10x: number;
   readonly netPerMinute: number;
   readonly valid: boolean;
+  readonly unit: Comparison["unit"];
+  readonly copyUnit: Comparison["copyUnit"];
 }
 
 function sessionCheckRate(baseline: ProfileRun): EventRate | null {
@@ -947,10 +1045,18 @@ function project(
   cadence: Cadence,
 ): Projection[] {
   return comparisons.flatMap((comparison) => {
-    const rate = rateFor(comparison.event, checkRate, cadence);
+    const rate = comparison.unit === "sinkWindow" ? sinkWindowRate() : rateFor(comparison.event, checkRate, cadence);
     if (!rate) return [];
-    const copyRate = COPY_RATES[comparison.event] ?? rate;
+    const copyRate =
+      comparison.copyUnit === "sinkWindow"
+        ? comparison.event === ACTIVITY_COPY_EVENT
+          ? activityWindowRate()
+          : rate
+        : (COPY_RATES[comparison.event] ?? rate);
     const addBackPerMinute = comparison.eventsAddBack * rate.perMinute + comparison.copiesAddBack * copyRate.perMinute;
+    const addBackPerMinuteAt10x =
+      comparison.eventsAddBack * (rate.perMinuteAt10x ?? rate.perMinute * SCALE) +
+      comparison.copiesAddBack * (copyRate.perMinuteAt10x ?? copyRate.perMinute * SCALE);
     const rateSource = copyRate === rate ? rate.source : `events: ${rate.source}; copies: ${copyRate.source}`;
     return [
       {
@@ -966,9 +1072,11 @@ function project(
         copiesPerMinute: round(copyRate.perMinute, 0),
         rateSource,
         addBackPerMinute: round(addBackPerMinute, 0),
-        addBackPerMinuteAt10x: round(addBackPerMinute * SCALE, 0),
+        addBackPerMinuteAt10x: round(addBackPerMinuteAt10x, 0),
         netPerMinute: round(comparison.net * rate.perMinute, 0),
         valid: comparison.valid,
+        unit: comparison.unit,
+        copyUnit: comparison.copyUnit,
       },
     ];
   });
@@ -1028,7 +1136,7 @@ async function main(): Promise<void> {
     const run = runs.get(profile.name);
     const reference = profile.reference ? runs.get(profile.reference) : undefined;
     if (!run || !reference) continue;
-    const compared = compare(run, reference);
+    const compared = compare(run, reference, profileCuts(profile));
     comparisons[profile.name] = compared;
     if (profile.kind !== "noise") projections.push(...project(profile, compared, checkRate, cadence));
   }
@@ -1039,6 +1147,10 @@ async function main(): Promise<void> {
   const interim = totalOf("interim");
   const afterCuts = afterCutsTotal(projections, profiles);
   const combinedAfterCuts = totalOf("combinedCut");
+  const combinedAllCuts = totalOf("combinedAllCuts");
+  const combinedAllCutsAt10x = projections
+    .filter((row) => row.kind === "combinedAllCuts")
+    .reduce((sum, row) => sum + row.addBackPerMinuteAt10x, 0);
   const failures = [...runs.values()].flatMap((run) =>
     run.events
       .filter((event) => !event.passed)
@@ -1091,6 +1203,8 @@ async function main(): Promise<void> {
           afterCutsPerMinuteAt10x: Math.round(afterCuts * SCALE),
           combinedAfterCutsPerMinute: Math.round(combinedAfterCuts),
           combinedAfterCutsPerMinuteAt10x: Math.round(combinedAfterCuts * SCALE),
+          combinedAllCutsPerMinute: Math.round(combinedAllCuts),
+          combinedAllCutsPerMinuteAt10x: Math.round(combinedAllCutsAt10x),
         },
         projections,
         failures,
@@ -1118,6 +1232,11 @@ async function main(): Promise<void> {
   if (profiles.some((profile) => profile.kind === "combinedCut")) {
     console.log(
       `All switches together with the cuts: ${Math.round(combinedAfterCuts)} q/min today, ${Math.round(combinedAfterCuts * SCALE)} q/min at 10x.`,
+    );
+  }
+  if (profiles.some((profile) => profile.kind === "combinedAllCuts")) {
+    console.log(
+      `All switches together with all cuts: ${Math.round(combinedAllCuts)} q/min today, ${Math.round(combinedAllCutsAt10x)} q/min at 10x.`,
     );
   }
   console.log(`Cadence: ${cadence}.`);

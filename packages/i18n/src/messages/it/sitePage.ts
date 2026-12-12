@@ -38,7 +38,7 @@ export const messages = {
   "sitePage.connect.failure.exchange": "{name} non ha confermato la connessione. Riprova.",
   "sitePage.connect.failure.enterprise": "Connetti un workspace Slack, non un’intera organizzazione.",
   "sitePage.connect.failure.takenSlack":
-    "Un altro server OpenBot risponde già in questo workspace Slack. Disconnettilo su quel server, poi riprova.",
+    "Un altro server OpenBot risponde già in questo workspace Slack. Disconnettilo su quel server, oppure chiedi a un amministratore di Slack di rimuovere l'app OpenBot dal workspace. Poi riprova.",
   "sitePage.connect.failure.takenDiscord":
     "Un altro server OpenBot risponde già su questo server Discord. Disconnettilo su quel server, poi riprova.",
   "sitePage.connect.failure.unavailable": "OpenBot non può connettersi a {name} ora. Riprova più tardi.",
@@ -108,6 +108,11 @@ export const messages = {
   "sitePage.report.sentTitle": "Segnalazione inviata",
   "sitePage.report.sentBody": "Grazie. Abbiamo ricevuto la tua segnalazione.",
   "sitePage.report.home": "Vai alla pagina iniziale",
+  "sitePage.artifact.unavailablePageTitle": "Artefatto non disponibile — OpenBot",
+  "sitePage.artifact.unavailableTitle": "Questo artefatto non è disponibile",
+  "sitePage.artifact.goneBody": "Il proprietario l’ha eliminato, è scaduto oppure OpenBot l’ha bloccato.",
+  "sitePage.artifact.missingBody": "Il link non è corretto. Chiedi un nuovo link al proprietario.",
+  "sitePage.artifact.home": "Vai alla pagina iniziale",
   "sitePage.pricing.title": "Prezzi di OpenBot",
   "sitePage.pricing.description":
     "Server ospitati e una licenza per i team. OpenBot è gratuito per uso personale sul tuo computer.",

@@ -27,6 +27,7 @@ export const messages = defineMessages("status.agent", {
   "status.agent.modelSwitchedForNoLicense":
     "Google says that your account cannot use {previous}. Switched to {model}. To try it again, select it.",
   "status.agent.modelReturnedAfterError": "Switched back to {model} after the provider error.",
+  "status.agent.modelReturnedWhenListed": "{model} is available again. Switched back to it.",
   "status.agent.modelSwitchedForRemovedModel": "{previous} is no longer available. Switched to {model}.",
   "status.agent.marketplaceSuggested": "Suggested a Marketplace app: {app}.",
   "status.agent.settingShown": "Showed a setting: {setting}.",
@@ -44,6 +45,10 @@ export const messages = defineMessages("status.agent", {
   "status.agent.creditVideoApproval": "Generate a video with {model}. This uses {credits} credits.",
   "status.agent.creditMediaChannel":
     "The result shows in the channel {channel}, and each member of this server who reads the channel can see it.",
+  "status.agent.creditVideoLateShown": "The video that you started is ready, and it shows in the chat.",
+  "status.agent.creditImageLateShown": "The image that you started is ready, and it shows in the chat.",
+  "status.agent.creditMediaLateFile": "Its file is {file}",
+  "status.agent.creditMediaLateFailed": "The video or image that you started was not made. {reason}",
   "status.agent.creditsHoldBalance": "This uses {credits} credits, and the balance is {balance} credits.",
   "status.agent.creditsHoldAgentsOff": "Agents on this server cannot use credits.",
   "status.agent.screenCapturePermissionNext": "macOS can then ask you to allow Screen Recording for OpenBot.",
@@ -60,6 +65,18 @@ export const messages = defineMessages("status.agent", {
   "status.agent.sendIdea": "This becomes a public GitHub issue. Your name is not shown.",
   "status.agent.feedbackRecentErrors": "Recent errors in the chat:",
   "status.agent.feedbackSameAs": "Adds to issue #{issue}",
+  "status.agent.feedbackError":
+    "OpenBot support asks about issue #{issue}. What error did you see? Reply here to add details.",
+  "status.agent.feedbackFrequency":
+    "OpenBot support asks about issue #{issue}. How often does this happen? Reply here to add details.",
+  "status.agent.feedbackRecovery":
+    "OpenBot support asks about issue #{issue}. What happened when you tried to continue? Reply here to add details.",
+  "status.agent.feedbackRegression":
+    "OpenBot support asks about issue #{issue}. In which version did this last work? Reply here to add details.",
+  "status.agent.feedbackSteps":
+    "OpenBot support asks about issue #{issue}. What did you do just before the problem? Reply here to add details.",
+  "status.agent.feedbackSurface":
+    "OpenBot support asks about issue #{issue}. Did this happen in the desktop app, on the web or on your phone? Reply here to add details.",
   "status.agent.feedbackSent": "Sent to the OpenBot team: {title}",
   "status.agent.feedbackWithdrawn": "Removed from GitHub: {title}",
   "status.agent.feedbackWithdrawCommand": "Remove report #{issue} from GitHub",
@@ -80,6 +97,7 @@ export const messages = defineMessages("status.agent", {
   "status.agent.browserProfileOwn": "Give {agents} each a browser profile of its own. Their open tabs close.",
   "status.agent.addFolders": "Let {agent} change files in {folders}.",
   "status.agent.newAgentFolders": "Make the agent {agent} and let it change files in {folders}.",
+  "status.agent.feedbackPreparing": "Preparing your feedback…",
   "status.agent.feedbackSending": "Sending your feedback to the OpenBot team…",
   "status.agent.workflowDelete": "Delete the workflow {title} with its runs and versions. Its open steps stop.",
   "status.agent.deleteAgents": "Delete {agents} with their chats and files. You cannot undo this.",
@@ -175,6 +193,12 @@ export const messages = defineMessages("status.agent", {
   "status.agent.location.placeholder": "City, address or place",
   "status.agent.location.submit": "Share",
   "status.agent.location.shared": "Location shared",
+  "status.agent.health.field": "Apple Health",
+  "status.agent.health.readPlaceholder": "Open this chat on your iPhone to share",
+  "status.agent.health.writePlaceholder": "Open this chat on your iPhone to save",
+  "status.agent.health.submit": "Send",
+  "status.agent.health.shared": "Health data shared",
+  "status.agent.health.saved": "Saved to Apple Health",
   "status.agent.vaultExpiryHint": "MM/YY",
   "status.agent.vaultField.website": "Website",
   "status.agent.vaultField.username": "Username or email",
@@ -197,12 +221,26 @@ export const messages = defineMessages("status.agent", {
   "status.agent.planContinues": "The plan has open steps. The agent continues ({current} of {limit}).",
   "status.agent.planStopped": "The agent stopped with open steps in its plan. Send a message to continue.",
   "status.agent.turnStopped": "The agent stopped.",
+  "status.agent.restartStopped": "OpenBot restarted before the agent finished. Send a message to continue.",
+  "status.agent.restartContinues": "OpenBot restarted before the agent finished. The agent continues.",
   "status.agent.continuationLimitReached":
     "The agent stopped before the request was done. It cannot continue by itself again. Send a message to continue.",
   "status.agent.compactionContinues":
     "The connection stopped while the agent compacted its context. The agent continues.",
   "status.agent.providerExitContinues": "The agent stopped before it finished its answer. The agent continues.",
   "status.agent.branchTitle": "Branched chat",
+  "status.agent.gmailSend.title": "Send this email?",
+  "status.agent.gmailSend.from": "From",
+  "status.agent.gmailSend.to": "To",
+  "status.agent.gmailSend.cc": "Cc",
+  "status.agent.gmailSend.bcc": "Bcc",
+  "status.agent.gmailSend.subject": "Subject",
+  "status.agent.gmailSend.attachments": "Attachments",
+  "status.agent.gmailSend.noSubject": "(no subject)",
+  "status.agent.gmailSend.bodyCut": "The email is longer. Open the draft in Gmail to read all of it.",
+  "status.agent.gmailSend.textVersion": "Mail apps that show only plain text show this version:",
+  "status.agent.gmailSend.send": "Send email",
+  "status.agent.gmailSend.cancel": "Don't send",
   "status.agent.importedChatTitle": "Imported chat",
   "status.agent.takeoverLateCompleted":
     "I finished the browser takeover in tab {tabId}. Take a fresh snapshot and continue.",

@@ -1,10 +1,10 @@
 {
-  "version": "0.85.0",
+  "version": "0.88.0",
   "highlights": [
-    "Update each joined server to this version too, so that the new request card, the retry card and many fixes work there.",
-    "Agent questions and approvals now show in one card above the message box, and you can answer them with the keyboard.",
-    "Agents click, type and open pages faster in the browser and in your Chrome, and use fewer tokens when they read a page again.",
-    "When a Claude provider is busy, a card lets you retry the same turn or move it to another model.",
-    "Servers with many agents respond faster, and a long message search no longer stops the app."
+    "Update your joined server to 0.88.0 to use the new server features.",
+    "Chat with the workflow builder next to the workflow canvas, and see each step that it changes.",
+    "Talk to any agent with Gemini Live voice: turn it on in Settings > Voice and add your Gemini API key.",
+    "The Usage page shows how much your ChatGPT, Claude, Gemini and Grok plans save compared with API prices.",
+    "A long chat no longer gets slow after you scroll far up and back down."
   ]
 }

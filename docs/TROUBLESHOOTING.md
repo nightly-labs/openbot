@@ -91,7 +91,8 @@ process crash on a server writes `gpu-crash.json` and turns off WebGL at the nex
 also renders on the CPU when it blocks the GPU driver, for example in a remote desktop.
 
 When OpenBot renders on the CPU, dialogs and panels do not blur what is behind them, agent
-avatars do not move, and a theme change does not show its sweep. These effects used the most CPU time.
+avatars do not move, a theme change does not show its sweep, and the chat does not fade its top and
+bottom edges. These effects used the most CPU time.
 The agents' browser keeps WebGL on the CPU (SwiftShader), so sites such as CapCut and the Figma editor
 still open.
 
@@ -234,6 +235,40 @@ sqlite3 "$HOME/Library/Application Support/OpenBot/openbot.db" \
 Any row means the messages are still on disk and are recoverable. Report the output with the details
 below, and keep the folder where it is until then.
 
+## Facebook shows "App inactive" when you connect Meta Ads
+
+Facebook cannot give your account access through that sign-in app. A new password or a
+reinstallation of OpenBot will not change the app status. Check the
+[Meta Ads issue](https://github.com/nightly-labs/openbot/issues/13492) for updates.
+
+If your organization has its own approved Meta app, ask its administrator to check the
+[sign-in app and callback address](architecture/integrations.md#add-an-application).
+Do not post a sign-in link, code or access token in the issue.
+
+## Use a site where you already signed in to Chrome
+
+1. In the OpenBot Chrome extension, open **Settings** and turn on **Share browser tabs**.
+   Agents can see open tab titles and addresses without query parameters.
+2. Ask the agent to use the open tab. Check the site and the agent before you select **Allow once**.
+   Select **Deny** if you do not recognize the request.
+3. To stop sharing, turn off **Share browser tabs**. To remove an earlier site approval, open
+   **Shared tabs** and remove the site.
+
+## OpenBot shows setup again or your agents are missing
+
+1. Check that you opened the same computer account and the same OpenBot server as before.
+   If you used a joined server, select that server in the server list.
+2. If the agents are still missing, quit OpenBot. Keep the application data and workspace folders
+   intact. Do not reset the app or replace `openbot.db`. The workspace folders alone cannot restore
+   the agents, chats and routines.
+3. In `logs/main/main.log`, find `Loaded the local profile.` for the affected start. Compare it
+   with the previous start if available. `databaseAtStartup` tells you if the database file was
+   present, empty or missing before OpenBot opened it. `unknown` means the check failed.
+   `setupCompleted` refers only to the setup preferences. A value of `false` does not mean that
+   the database is empty.
+4. Report the app version, the time of the restart and the values from that log entry. Older versions
+   can have no entry. Keep your database, private paths, full logs and chat text out of the report.
+
 ## OpenBot will not start and names a stored agent profile
 
 The message reads `Stored agent profile <id> has an unreadable "<field>" value`. Your data is intact:
@@ -267,6 +302,11 @@ version changed. OpenBot reads the newest change in your data, without a write, 
 the last version that opened. When that version cannot open the data, or when OpenBot is not sure,
 the window offers the latest version instead. An older version would only stop again with the
 message below.
+
+When SQLite reports that the database file is damaged, OpenBot says "The OpenBot data on this
+computer is damaged" and offers no version: another version cannot open a damaged file. OpenBot does
+not move, repair or delete the file. Do not delete the data folder. Quit OpenBot, make a copy of the
+whole folder, then export the diagnostics and send the file with your report.
 
 ## Security software stops OpenBot on Windows
 
@@ -403,7 +443,8 @@ remove `~/.codex` or `~/.claude` unless you intentionally want to manage CLI log
 
 Quit OpenBot. On macOS remove `OpenBot.app` from Applications; on Windows use the installer's
 uninstaller; on Linux delete the AppImage, `~/.local/share/applications/openbot.desktop`,
-`~/.local/share/icons/openbot.png`, and `/etc/apparmor.d/openbot` if you installed the profile. If
+`~/.local/share/icons/hicolor/256x256/apps/openbot.png`, `~/.local/share/icons/openbot.png`, and
+`/etc/apparmor.d/openbot` if you installed the profile. If
 you also want to remove local OpenBot data, follow the reset steps above. Agent CLIs and their data
 are independent and are not removed with OpenBot.
 

@@ -67,6 +67,9 @@ export const messages = {
   "app.rail.showItem": "Pokaż {name}",
   "app.rail.itemHidden": "Ukryto: {name}",
   "app.rail.itemHiddenHint": "Kliknij pasek prawym przyciskiem myszy, aby pokazać go ponownie.",
+  "app.rail.serverResourcesAlways": "Zawsze pokazuj użycie serwera",
+  "app.rail.serverResourcesWhenHigh": "Pokazuj użycie serwera tylko, gdy jest wysokie",
+  "app.rail.serverResourcesPin": "Zawsze pokazuj na pasku",
   "app.rail.settingsNotice": "Ustawienia. {notice}",
   "app.rail.more": "Więcej",
   "app.rail.pinPage": "Przypnij {name} do paska",
@@ -104,6 +107,7 @@ export const messages = {
   "app.socialFollow.redditTitle": "Jak używam OpenBota",
   "app.rail.usageRings": "Użycie {name}: {windows}. Otwórz użycie",
   "app.rail.usageUnavailable": "Użycie {name} niedostępne. Otwórz użycie",
+  "app.rail.usageVerifyAccount": "Google musi zweryfikować {name}. Otwórz użycie",
   "app.rail.customAgentUsage": "Użycie {name}. Otwórz użycie",
   "app.rail.moreUsage": {
     one: "Jeszcze {count} konto. Otwórz użycie",

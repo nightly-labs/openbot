@@ -1,6 +1,8 @@
+import { DASHBOARD_ARTIFACT_DESCRIPTION } from "@openbot/contracts/artifact-links";
 import { Effect } from "effect";
 import { zipSync } from "fflate";
 import { AgentMarketplace } from "../src/server/agent-marketplace";
+import { assetKey } from "../src/server/hosted-site-records";
 import { HostedSiteService } from "../src/server/hosted-site-service";
 import { SkillMarketplace } from "../src/server/skill-marketplace";
 import type { AuthUser } from "../src/server/types";
@@ -25,15 +27,19 @@ export interface SeedIds {
 }
 
 export type ProbeRequest =
-  | { op: "seed-skill"; name: string }
+  | { op: "seed-skill"; name: string; description?: string }
   | { op: "seed-agent"; name: string }
+  | { op: "publish-report"; body: string }
+  | { op: "artifact"; label: string }
   | { op: "skills-list" }
+  | { op: "skills-search"; query: string }
   | { op: "skills-get"; skillId: string }
   | { op: "skills-page"; slug: string }
   | { op: "skills-summaries"; skillIds: string[] }
   | { op: "skills-mine" }
   | { op: "skills-verify"; skillId: string; verified: boolean }
   | { op: "agents-list" }
+  | { op: "agents-search"; query: string }
   | { op: "agents-listing"; agentId: string }
   | { op: "agents-mine" }
   | { op: "agents-feature"; agentId: string; featured: boolean }
@@ -58,9 +64,9 @@ const PROBE_USER: AuthUser = {
 
 const CONDITIONAL_RECORD = /^INSERT INTO site_upload_files\(.*\) SELECT /u;
 
-function skillArchive(name: string): Uint8Array {
+function skillArchive(name: string, description = "Checks catalog reads."): Uint8Array {
   return zipSync({
-    "SKILL.md": new TextEncoder().encode(`---\nname: ${name}\ndescription: Checks catalog reads.\n---\nUse it.\n`),
+    "SKILL.md": new TextEncoder().encode(`---\nname: ${name}\ndescription: ${description}\n---\nUse it.\n`),
   });
 }
 
@@ -99,7 +105,8 @@ class EndUploadStatement implements D1PreparedStatement {
     return this.statement.run<T>();
   }
 
-  all<T>(): Promise<D1Result<T>> {
+  async all<T>(): Promise<D1Result<T>> {
+    await this.endUpload();
     return this.statement.all<T>();
   }
 
@@ -171,7 +178,7 @@ async function run(env: ProbeEnv, database: D1Database, options: ProbeOptions, r
         Effect.gen(function* () {
           const submitted = yield* skills.submit({
             user: PROBE_USER,
-            archive: skillArchive(request.name),
+            archive: skillArchive(request.name, request.description),
             category: "productivity",
             icon: null,
           });
@@ -192,8 +199,50 @@ async function run(env: ProbeEnv, database: D1Database, options: ProbeOptions, r
           return { agentId: submitted.agentId };
         }),
       );
+    case "publish-report":
+      return outcome(
+        Effect.gen(function* () {
+          const scope = { kind: "account", userId: "report-owner" } as const;
+          const file = {
+            path: "index.html",
+            size: new TextEncoder().encode(request.body).byteLength,
+            mimeType: "text/html",
+          };
+          const { uploadId } = yield* sites.createUpload(
+            scope,
+            {
+              title: "Weekly report",
+              description: DASHBOARD_ARTIFACT_DESCRIPTION,
+              framework: "vanilla",
+              spaFallback: false,
+              siteId: null,
+              files: [file],
+            },
+            "report-upload",
+          );
+          yield* sites.uploadFile(scope.userId, uploadId, file.path, uploadRequest(request.body, file.mimeType));
+          const site = yield* sites.activate(scope.userId, uploadId, "report-activate");
+          const label = site.hostname.split(".")[0] ?? "";
+          const live = yield* sites.page(label);
+          const stored = yield* Effect.promise(async () =>
+            (await env.SITES.get(assetKey(site.id, uploadId, file.path)))?.text(),
+          );
+          yield* sites.delete(scope, site.id, "report-delete");
+          const stopped = yield* sites.page(label);
+          return (
+            live.state === "active" &&
+            live.url === `https://${site.hostname}/` &&
+            stored === request.body &&
+            stopped.state === "gone"
+          );
+        }),
+      );
+    case "artifact":
+      return outcome(sites.page(request.label));
     case "skills-list":
       return listOutcome(skills.list({}), (value) => value.skills);
+    case "skills-search":
+      return listOutcome(skills.list({ query: request.query }), (value) => value.skills);
     case "skills-get":
       return outcome(skills.get(request.skillId));
     case "skills-page":
@@ -206,6 +255,8 @@ async function run(env: ProbeEnv, database: D1Database, options: ProbeOptions, r
       return outcome(skills.setVerified(request.skillId, request.verified));
     case "agents-list":
       return listOutcome(agents.list({}), (value) => value.agents);
+    case "agents-search":
+      return listOutcome(agents.list({ query: request.query }), (value) => value.agents);
     case "agents-listing":
       return outcome(agents.getListing(request.agentId));
     case "agents-mine":

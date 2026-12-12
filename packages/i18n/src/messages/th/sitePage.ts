@@ -32,7 +32,7 @@ export const messages = {
   "sitePage.connect.failure.exchange": "{name} ไม่ได้ยืนยันการเชื่อมต่อ ลองอีกครั้ง",
   "sitePage.connect.failure.enterprise": "เชื่อมต่อเวิร์กสเปซ Slack ทีละหนึ่งเวิร์กสเปซ ไม่ใช่ทั้งองค์กร",
   "sitePage.connect.failure.takenSlack":
-    "มีเซิร์ฟเวอร์ OpenBot อื่นตอบเวิร์กสเปซ Slack นี้อยู่แล้ว ยกเลิกการเชื่อมต่อบนเซิร์ฟเวอร์นั้นก่อน แล้วลองอีกครั้ง",
+    "มีเซิร์ฟเวอร์ OpenBot อื่นตอบเวิร์กสเปซ Slack นี้อยู่แล้ว ยกเลิกการเชื่อมต่อบนเซิร์ฟเวอร์นั้น หรือขอให้ผู้ดูแล Slack ลบแอป OpenBot ออกจากเวิร์กสเปซ แล้วลองอีกครั้ง",
   "sitePage.connect.failure.takenDiscord":
     "มีเซิร์ฟเวอร์ OpenBot อื่นตอบเซิร์ฟเวอร์ Discord นี้อยู่แล้ว ยกเลิกการเชื่อมต่อบนเซิร์ฟเวอร์นั้นก่อน แล้วลองอีกครั้ง",
   "sitePage.connect.failure.unavailable": "OpenBot ไม่สามารถเชื่อมต่อ {name} ได้ในขณะนี้ ลองอีกครั้งภายหลัง",
@@ -101,6 +101,11 @@ export const messages = {
   "sitePage.report.sentTitle": "ส่งรายงานแล้ว",
   "sitePage.report.sentBody": "ขอบคุณ เราได้รับรายงานของคุณแล้ว",
   "sitePage.report.home": "ไปที่หน้าแรก",
+  "sitePage.artifact.unavailablePageTitle": "ผลงานไม่พร้อมใช้งาน — OpenBot",
+  "sitePage.artifact.unavailableTitle": "ผลงานนี้ไม่พร้อมใช้งาน",
+  "sitePage.artifact.goneBody": "เจ้าของลบแล้ว หมดอายุแล้ว หรือ OpenBot บล็อกไว้",
+  "sitePage.artifact.missingBody": "ลิงก์ไม่ถูกต้อง ขอลิงก์ใหม่จากเจ้าของ",
+  "sitePage.artifact.home": "ไปที่หน้าแรก",
   "sitePage.credits.title": "ค่าเครดิตของ OpenBot",
   "sitePage.credits.description": "จำนวนเครดิตที่โมเดลภาพ วิดีโอ อวตาร การแก้ไข และเสียงแต่ละตัวใช้ใน OpenBot",
   "sitePage.credits.heading": "เครดิตใช้ทำอะไรได้บ้าง",

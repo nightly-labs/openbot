@@ -32,7 +32,7 @@ export const messages = {
   "sitePage.connect.failure.exchange": "لم يؤكد {name} الاتصال. أعد المحاولة.",
   "sitePage.connect.failure.enterprise": "اربط مساحة عمل Slack واحدة، لا مؤسسة كاملة.",
   "sitePage.connect.failure.takenSlack":
-    "يوجد خادم OpenBot آخر يرد بالفعل على مساحة عمل Slack هذه. افصله على ذلك الخادم، ثم أعد المحاولة.",
+    "يوجد خادم OpenBot آخر يرد بالفعل على مساحة عمل Slack هذه. افصله على ذلك الخادم، أو اطلب من مسؤول Slack إزالة تطبيق OpenBot من مساحة العمل. ثم أعد المحاولة.",
   "sitePage.connect.failure.takenDiscord":
     "يوجد خادم OpenBot آخر يرد بالفعل على خادم Discord هذا. افصله على ذلك الخادم، ثم أعد المحاولة.",
   "sitePage.connect.failure.unavailable": "لا يمكن لـ OpenBot الاتصال بـ {name} الآن. أعد المحاولة لاحقًا.",
@@ -101,6 +101,11 @@ export const messages = {
   "sitePage.report.sentTitle": "أُرسل البلاغ",
   "sitePage.report.sentBody": "شكرًا. تلقّينا بلاغك.",
   "sitePage.report.home": "الانتقال إلى الصفحة الرئيسية",
+  "sitePage.artifact.unavailablePageTitle": "العنصر غير متاح — OpenBot",
+  "sitePage.artifact.unavailableTitle": "هذا العنصر غير متاح",
+  "sitePage.artifact.goneBody": "حذفه المالك، أو انتهت صلاحيته، أو حظره OpenBot.",
+  "sitePage.artifact.missingBody": "الرابط غير صحيح. اطلب من المالك رابطًا جديدًا.",
+  "sitePage.artifact.home": "الانتقال إلى الصفحة الرئيسية",
   "sitePage.pricing.title": "أسعار OpenBot",
   "sitePage.pricing.description": "خوادم مستضافة وترخيص للفرق. OpenBot مجاني للاستخدام الشخصي على حاسوبك.",
   "sitePage.pricing.imageAlt": "فريق صغير. أفكار لامعة. ثلاثة وكلاء من OpenBot تحت قبة زجاجية",

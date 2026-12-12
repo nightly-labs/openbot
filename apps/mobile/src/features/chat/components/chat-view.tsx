@@ -3,12 +3,9 @@ import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { ConversationMessage } from "@openbot/contracts/ipc";
 import { markdownPlainText } from "@openbot/contracts/markdown-preview-text";
 import { serializeSelectionInstruction } from "@openbot/contracts/selection-instruction";
-import { type CauseCode, classifyFailure, type FailureProperties } from "@openbot/telemetry";
 import { useQueryClient } from "@tanstack/react-query";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { router, useIsFocused } from "expo-router";
-import type { NativeStackNavigationProp } from "expo-router/native-stack";
-import { type ParamListBase, useNavigation } from "expo-router/react-navigation";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import ArrowDown from "lucide-react-native/icons/arrow-down";
@@ -20,7 +17,7 @@ import Animated, { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 import { MobileConversationAnalytics } from "@/features/analytics/conversation";
-import { reportMobileNotification } from "@/features/analytics/failure-reports";
+import { showFailureAlertWithContext } from "@/features/analytics/failure-reports";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { useBrowserFeature } from "@/features/browser/components/use-browser-feature";
 import { channelRecipient } from "@/features/channels/model/channel-draft";
@@ -89,6 +86,7 @@ import type { ChatTarget } from "../model/chat-target";
 import { getComposerDraft, useComposerDraftSetter } from "../model/composer-drafts";
 import {
   deleteComposerFiles,
+  takeComposerAction,
   takeComposerFocus,
   takeComposerRequest,
   useComposerRequest,
@@ -123,8 +121,13 @@ import { ChatSelectionBar } from "./chat-selection-bar";
 import { addPastedFiles, ChatDropTarget } from "./composer-paste-target";
 import { type ComposerVoice, liveVoice } from "./composer-voice";
 import type { ChatQueueController } from "./use-chat-queue";
-import { useComposerDictation, useComposerDictationWithSettings } from "./use-composer-dictation";
+import {
+  openDictationSettings,
+  useComposerDictation,
+  useComposerDictationWithSettings,
+} from "./use-composer-dictation";
 import type { LiveChannel, LiveConversation } from "./use-live-conversation";
+import { modelCaptureAvailable } from "./use-model-dictation";
 import { useVoiceDictationAvailable } from "./use-voice-dictation";
 
 export interface ChatViewProps {
@@ -163,6 +166,7 @@ export interface ChatViewProps {
   };
   questionForm?: QuestionPromptController;
   onSelectQuestion?: (messageId: string) => void;
+  selectableQuestionIds?: ReadonlySet<string>;
   needsAction?: boolean;
   channelLeadAgentId?: string | null;
   channelTurnSummaries?: ReadonlyMap<string, TurnStepsSummary>;
@@ -176,6 +180,7 @@ export interface ChatViewProps {
   markRead: () => void;
   fetchHistory: () => void;
   hasOlder: boolean;
+  olderCursor: string | number | null;
   olderLoading: boolean;
   olderError: boolean;
   loadOlder: () => void;
@@ -225,8 +230,6 @@ function outboxRow(outbox: OutboxStore, message: OutboxMessage): ChatBubbleMessa
   return row;
 }
 
-const OPEN_TRANSITION_DEADLINE_MS = 700;
-
 const NO_TURN_IDS: readonly string[] = [];
 
 function turnIdsOf(messages: readonly ConversationMessage[]): string[] {
@@ -238,23 +241,6 @@ function turnIdsOf(messages: readonly ConversationMessage[]): string[] {
 function keptTurnIds(next: readonly string[], previous: readonly string[]): readonly string[] {
   if (next.length === 0) return NO_TURN_IDS;
   return next.length === previous.length && next.every((id, index) => id === previous[index]) ? previous : next;
-}
-
-export function useRowsAfterOpenTransition(): boolean {
-  const navigation = useNavigation<NativeStackNavigationProp<ParamListBase>>();
-  const [shown, setShown] = useState(!isAndroid);
-  useEffect(() => {
-    if (shown) return;
-    const unsubscribe = navigation.addListener("transitionEnd", (event) => {
-      if (!event.data.closing) setShown(true);
-    });
-    const deadline = setTimeout(() => setShown(true), OPEN_TRANSITION_DEADLINE_MS);
-    return () => {
-      unsubscribe();
-      clearTimeout(deadline);
-    };
-  }, [navigation, shown]);
-  return shown;
 }
 
 export function ChatView({
@@ -290,6 +276,7 @@ export function ChatView({
   sendToChannel,
   questionForm,
   onSelectQuestion,
+  selectableQuestionIds,
   needsAction = false,
   channelLeadAgentId = null,
   channelTurnSummaries,
@@ -303,6 +290,7 @@ export function ChatView({
   markRead,
   fetchHistory,
   hasOlder,
+  olderCursor,
   olderLoading,
   olderError,
   loadOlder,
@@ -351,6 +339,12 @@ export function ChatView({
     return { agentId, agentIds: memberIds, ...(request ? { tabId: request.tabId } : {}) };
   }, [target, chatBrowserRequests, channelLeadAgentId]);
   const isFocused = useIsFocused();
+  const shownHere = useRef({ focused: isFocused, targetId: target.id });
+  shownHere.current = { focused: isFocused, targetId: target.id };
+  const stillShown = useCallback(
+    (targetId: string) => shownHere.current.focused && shownHere.current.targetId === targetId,
+    [],
+  );
   const foregroundVisit = useAppForeground();
   const [conversationAnalytics] = useState(() => new MobileConversationAnalytics(mobileAnalytics));
   const appActive = useAppActive();
@@ -386,23 +380,11 @@ export function ChatView({
     },
     [setSharedDraft],
   );
-  const [sendError, setSendError] = useState<{
-    agentId: string;
-    message: string;
-    cause: CauseCode;
-    context: Partial<Pick<FailureProperties, "provider" | "model">>;
-  } | null>(null);
   const failureAgent = target.kind === "agent" ? serverAgents.find((agent) => agent.id === target.id) : undefined;
   const failureContext = useMemo(
     () => (failureAgent ? { provider: failureAgent.provider, model: failureAgent.model } : {}),
     [failureAgent],
   );
-  const reportedError = useRef<typeof sendError>(null);
-  useEffect(() => {
-    if (!isFocused || !sendError || sendError.agentId !== target.id || reportedError.current === sendError) return;
-    reportedError.current = sendError;
-    reportMobileNotification({ code: sendError.cause }, "turn", "banner", sendError.context);
-  }, [isFocused, sendError, target.id]);
   const [sendRetryVersion, setSendRetryVersion] = useState(0);
   const queryClient = useQueryClient();
   const [skillPickerVersion, setSkillPickerVersion] = useState(0);
@@ -495,11 +477,18 @@ export function ChatView({
     : (agentAnswerlessSummaries ?? channelTurnSummaries);
   const rowShown = useChatRowShown(turnSummaries);
   const thinkingAgentId = target.kind === "agent" ? target.id : null;
+  const thinkingChannelId = target.kind === "channel" ? target.id : null;
+  const opensTurns = thinkingAgentId !== null || thinkingChannelId !== null;
   const openTurn = useCallback(
     (turnId: string) => {
       if (thinkingAgentId) router.push({ pathname: "/turn-thinking", params: { agentId: thinkingAgentId, turnId } });
+      else if (thinkingChannelId)
+        router.push({
+          pathname: "/turn-thinking",
+          params: { channelId: thinkingChannelId, serverId: target.serverId, turnId },
+        });
     },
-    [thinkingAgentId],
+    [thinkingAgentId, thinkingChannelId, target.serverId],
   );
   const openMemoryChanges = useCallback(
     (messageId: string) => {
@@ -691,12 +680,11 @@ export function ChatView({
         setAwaitingTurn(true);
       }
   }, [outboxMessages, target.kind]);
-  const rowsShown = useRowsAfterOpenTransition();
   const motion = useChatMotion(
     insets.top + 84,
     keyboardOffset,
-    ready && rowsShown,
-    rowsShown && messages.some(rowShown),
+    ready,
+    messages.some(rowShown),
     lastUserId,
     questionForm?.question ? (questionForm.messageId ?? null) : null,
     holdOpening,
@@ -725,6 +713,27 @@ export function ChatView({
   const writable = canSend && !readOnly && !notice;
   const voiceMissing = !speechNative;
   const composerDictation = useComposerDictationWithSettings(dictation);
+  const composerAction = useComposerRequest((state) => state.action);
+  const { openCamera, choosePhotos } = attachments;
+  useEffect(() => {
+    if (!isFocused || !writable || !composerAction) return;
+    if (composerAction.action === "dictate" && !(serverOnline && composerDictation.available)) return;
+    const action = takeComposerAction({ kind: target.kind, serverId: target.serverId, id: target.id });
+    if (action === "camera") openCamera();
+    else if (action === "photos") void choosePhotos();
+    else if (action === "dictate") composerDictation.start();
+  }, [
+    isFocused,
+    writable,
+    serverOnline,
+    composerAction,
+    composerDictation,
+    openCamera,
+    choosePhotos,
+    target.kind,
+    target.serverId,
+    target.id,
+  ]);
   const gptLiveChosen = useVoiceSettings((state) => state.gptLive);
   const serverLiveVoice = useMobileWorkspaceSelector((current) => current.canUseLiveVoice(target.serverId));
   const gptLiveMissing = useGptLiveMissing(target.serverId);
@@ -733,8 +742,9 @@ export function ChatView({
   }, [isFocused, target.serverId]);
   const gptLiveAvailable =
     target.kind === "agent" && gptLiveChosen && serverLiveVoice && liveVoiceWebRtc !== null && !gptLiveMissing;
+  const voiceDictationAvailable = useVoiceDictationAvailable();
   const phoneLiveAvailable =
-    useVoiceDictationAvailable() && Boolean(speechNative) && (conversation !== null || liveChannel !== null);
+    voiceDictationAvailable && Boolean(speechNative) && (conversation !== null || liveChannel !== null);
   const call = useVoiceCallFor(outboxKey);
   const callMode = useVoiceCallModeFor(outboxKey);
   useEffect(() => (isFocused ? showVoiceCallChat(outboxKey) : undefined), [isFocused, outboxKey]);
@@ -780,9 +790,11 @@ export function ChatView({
     spoke: liveSpoke,
   } = live;
   const voiceName = voiceAgent?.name ?? target.name;
-  const liveVoiceMissing = voiceMissing && (conversation !== null || liveChannel !== null);
+  const liveVoiceSetup =
+    (voiceMissing || (!voiceDictationAvailable && modelCaptureAvailable())) &&
+    (conversation !== null || liveChannel !== null);
   const composerVoice = useMemo((): ComposerVoice | undefined => {
-    if (!liveAvailable && !liveOpen && !liveVoiceMissing) return undefined;
+    if (!liveAvailable && !liveOpen && !liveVoiceSetup) return undefined;
     const source = {
       available: liveAvailable,
       open: liveOpen,
@@ -801,9 +813,8 @@ export function ChatView({
       caption: liveCaption,
       spoke: liveSpoke,
     };
-    const openSettings = () => router.push("/settings/voice");
     if (!liveAvailable && !liveOpen)
-      return { ...liveVoice(source, voiceName, t), available: true, start: openSettings };
+      return { ...liveVoice(source, voiceName, t), available: true, start: openDictationSettings };
     return {
       ...liveVoice(source, voiceName, t),
       start: () => (usesGptLive || replyVoiceReady() ? liveStart() : showReplyVoiceMissing()),
@@ -827,7 +838,7 @@ export function ChatView({
     liveSpoke,
     voiceName,
     usesGptLive,
-    liveVoiceMissing,
+    liveVoiceSetup,
     t,
   ]);
   const voiceAgentId = voiceAgent?.id;
@@ -852,7 +863,11 @@ export function ChatView({
   const secretRequest =
     showBrowserRequests && !dictating && !attachments.menuOpen ? chatBrowserRequests.find(asksForSecret) : undefined;
   const secretQuestion =
-    !secretRequest && !dictating && !attachments.menuOpen && questionForm?.question?.isSecret
+    !secretRequest &&
+    !dictating &&
+    !attachments.menuOpen &&
+    questionForm?.question?.isSecret &&
+    !questionForm.buttonsOnly
       ? questionForm
       : undefined;
   const dark = useColorScheme() === "dark";
@@ -972,47 +987,48 @@ export function ChatView({
   const requestStop = useMemo(() => {
     if (!stopTurn || !activeTurnId) return undefined;
     const turnId = activeTurnId;
+    const targetId = target.id;
     return () => {
       setStoppingTurnId(turnId);
-      setSendError(null);
       void haptics.impact();
       stopTurn(turnId).catch((error: unknown) => {
-        void haptics.notification("error");
         setStoppingTurnId((current) => (current === turnId ? null : current));
-        setSendError({
-          cause: classifyFailure(error),
-          context: failureContext,
-          agentId: target.id,
-          message: errorMessage(error, t("mobile.chat.composer.stopFailed")),
-        });
+        if (!stillShown(targetId)) return;
+        showFailureAlertWithContext(
+          error,
+          "turn",
+          failureContext,
+          t("mobile.chat.composer.stopFailed"),
+          errorMessage(error, t("mobile.chat.tryAgain")),
+        );
       });
     };
-  }, [stopTurn, activeTurnId, target.id, errorMessage, t, failureContext]);
+  }, [stopTurn, activeTurnId, target.id, errorMessage, t, failureContext, stillShown]);
 
-  function sendMessage(value: string): void {
-    if (!canSend) return;
+  function sendMessage(value: string): boolean | Promise<boolean> {
+    if (!canSend) return false;
     const body = value.trim();
     const files = attachments.items;
-    if (!body && files.length === 0) return;
+    if (!body && files.length === 0) return false;
     if (files.length > INPUT_LIMITS.attachments) {
       const message = t("mobile.chat.attachment.limit", { limit: INPUT_LIMITS.attachments });
-      void haptics.notification("error");
-      setSendError({
-        cause: classifyFailure(new Error(message)),
-        context: failureContext,
-        agentId: target.id,
+      showFailureAlertWithContext(
+        new Error(message),
+        "turn",
+        failureContext,
+        t("mobile.chat.attachment.addFailed"),
         message,
-      });
-      return;
+      );
+      return false;
     }
     if (answersQuestion && questionForm && files.length === 0) {
-      if (!body || questionForm.disabled) return;
+      if (!body || questionForm.disabled) return false;
       Keyboard.dismiss();
       void haptics.impact();
       setDraft("");
-      questionForm.answerText(mentionDraft(body).text);
+      const submitted = questionForm.answerText(mentionDraft(body).text);
       for (const id of takeEditedMessages()) void outbox.cancel(id);
-      return;
+      return submitted;
     }
 
     setDraft("");
@@ -1030,6 +1046,7 @@ export function ChatView({
       deliver(body, submittedReply ? hostMessageId(submittedReply.id) : null, files, replaces);
     }
     attachments.clear();
+    return true;
   }
 
   function takeEditedMessages(): string[] {
@@ -1048,7 +1065,6 @@ export function ChatView({
     files: typeof attachments.items,
     replaces: readonly string[] = [],
   ): OutboxMessage {
-    setSendError(null);
     setSelection(null);
     if (detached) showLatest(false);
     if (!sendsToQueue && ready) motion.beginSend();
@@ -1090,16 +1106,18 @@ export function ChatView({
   const editOutboxMessage = useRef<(clientMessageId: string) => Promise<void>>(async () => {});
   editOutboxMessage.current = async (clientMessageId) => {
     let restored: OutboxDraft | null;
+    const targetId = target.id;
     try {
       restored = await outbox.edit(clientMessageId);
     } catch (error) {
-      void haptics.notification("error");
-      setSendError({
-        cause: classifyFailure(error),
-        context: failureContext,
-        agentId: target.id,
-        message: errorMessage(error, t("mobile.chat.outbox.editFailed")),
-      });
+      if (!stillShown(targetId)) return;
+      showFailureAlertWithContext(
+        error,
+        "turn",
+        failureContext,
+        t("mobile.chat.outbox.editFailed"),
+        errorMessage(error, t("mobile.chat.tryAgain")),
+      );
       return;
     }
     if (!restored) return;
@@ -1269,7 +1287,6 @@ export function ChatView({
                 pullGesture={endPull.gesture}
                 pullShift={endPull.shift}
                 agents={serverAgents}
-                rowsShown={rowsShown}
                 target={target}
                 motion={motion}
                 sending={Boolean(sendingMessage)}
@@ -1294,12 +1311,13 @@ export function ChatView({
                 appActive={appActive}
                 activeTurnId={activeTurnId}
                 turnSummaries={turnSummaries}
-                onOpenTurn={thinkingAgentId ? openTurn : undefined}
+                onOpenTurn={opensTurns ? openTurn : undefined}
                 onOpenSubagents={thinkingAgentId ? openSubagents : undefined}
                 onOpenMemoryChanges={thinkingAgentId ? openMemoryChanges : undefined}
                 onKeepWorking={target.kind === "agent" && writable ? keepWorking : undefined}
                 questionForm={questionForm?.messageId ? questionForm : undefined}
                 onSelectQuestion={readOnly ? undefined : onSelectQuestion}
+                selectableQuestionIds={selectableQuestionIds}
                 activityAccessory={activityAccessory}
                 approvals={readOnly ? undefined : approvals}
                 browserRequests={chatBrowserRequests}
@@ -1312,6 +1330,7 @@ export function ChatView({
                 messageAliases={messageAliases}
                 referenceMessages={referenceMessages}
                 hasOlder={hasOlder}
+                olderCursor={olderCursor}
                 olderLoading={olderLoading}
                 olderError={olderError}
                 onLoadOlder={loadOlder}
@@ -1413,19 +1432,6 @@ export function ChatView({
                       />
                     ))
                   : null}
-                {sendError?.agentId === target.id ? (
-                  <Typography.Paragraph
-                    accessibilityRole="alert"
-                    className="py-2 text-danger-text"
-                    style={{
-                      backgroundColor: chatBackground,
-                      paddingLeft: insets.left + 16,
-                      paddingRight: insets.right + 16,
-                    }}
-                  >
-                    {sendError.message}
-                  </Typography.Paragraph>
-                ) : null}
                 {outboxSnapshot.storageFailed && outboxMessages.length ? (
                   <Typography.Paragraph
                     accessibilityRole="alert"

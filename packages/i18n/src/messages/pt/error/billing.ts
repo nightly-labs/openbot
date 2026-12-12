@@ -22,6 +22,12 @@ export const messages = {
   "error.billing.licensePaymentFailed":
     "O pagamento dos usuários adicionados falhou. Atualize a forma de pagamento e tente novamente.",
   "error.billing.licenseUnavailable": "As licenças não estão disponíveis agora.",
+  "error.billing.googleAppsHostRequired": "Só um servidor OpenBot pode comprar chamadas de apps do Google.",
+  "error.billing.googleAppsRequestInvalid": "A solicitação de chamadas de apps do Google é inválida.",
+  "error.billing.googleAppsMonthInvalid":
+    "Você só pode comprar chamadas de apps do Google para este mês ou o mês passado.",
+  "error.billing.googleAppsBlockReleased":
+    "Esta compra de chamadas de apps do Google foi interrompida. Envie de novo com um novo ID de solicitação.",
   "error.billing.mediaContentRefused":
     "A verificação de segurança do modelo recusou o prompt ou as imagens. Ela costuma recusar pessoas reais, personagens famosos, marcas, violência e conteúdo adulto. Altere-os e tente de novo. Nenhum crédito foi usado.",
   "error.billing.licenseOneUser": "Esta licença é para 1 usuário. Mude para Team para adicionar usuários.",
@@ -33,9 +39,9 @@ export const messages = {
   "error.billing.vatIdInvalid":
     "O sistema de IVA da UE não conhece este número de IVA. Verifique o número ou continue sem número de IVA.",
   "error.billing.vatUnavailable": "O pagamento não está disponível agora. Tente mais tarde.",
-  "error.billing.invalidRequest": "A solicitação de cobrança é inválida.",
-  "error.billing.invalidResponse": "A resposta de cobrança é inválida.",
-  "error.billing.notStripePage": "A página de cobrança não é uma página do Stripe.",
+  "error.billing.invalidRequest": "A solicitação de faturamento é inválida.",
+  "error.billing.invalidResponse": "A resposta de faturamento é inválida.",
+  "error.billing.notStripePage": "A página de cobrança não é uma página da Stripe.",
   "error.billing.customServerOfferMissing": "Este servidor não tem um plano para pagar.",
   "error.billing.checkoutUnavailable": "O pagamento não pode começar agora. Tente novamente em um minuto.",
 } as const satisfies PartialTranslation<typeof source>;

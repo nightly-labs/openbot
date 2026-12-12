@@ -2,11 +2,13 @@ import { ACCOUNT_LIVE_BROWSER_PATH, ACCOUNT_LIVE_PATH, hostLiveHostId } from "@o
 import { Effect, Result } from "effect";
 import { routeRequest as routeHostedSiteRequest } from "../../../site-router/src/index";
 import { passkeyWalletHostResponse } from "../lib/near-sign-csp";
-import { OPENBOT_SECURITY_HEADERS, OPENBOT_SITE_URL } from "../lib/site-metadata";
+import { OPENBOT_SITE_URL } from "../lib/site-metadata";
 import { checkAccessToken, isAccessToken } from "./access-tokens";
 import { sendAccountActivitySnapshots } from "./account-activity";
 import { createAccountAnalytics, createAccountEventDelivery } from "./account-analytics";
+import { createAccountDeletion } from "./account-deletion-runtime";
 import { withAccountLiveCredits } from "./account-live";
+import { applyAppsHostChanges, appsD1, appsD1Main, tickAppsD1 } from "./apps-d1";
 import {
   type AuthRetentionResult,
   pruneExpiredAuthData,
@@ -26,6 +28,7 @@ import { CreditAudit } from "./credit-audit";
 import { CreditBalanceSnapshots } from "./credit-balance-snapshots";
 import { CreditGrants } from "./credit-grants";
 import { CreditMediaService } from "./credit-media-service";
+import { D1AuthRepository } from "./d1-auth-repository";
 import { withD1RequestSession } from "./d1-request-session";
 import { runApiEffect } from "./effect-runtime";
 import { retryPendingHostTruthSyncs, sweepPendingHostTruth } from "./host-truth";
@@ -34,22 +37,25 @@ import { createHostedPoolAlert } from "./hosted-pool-alert";
 import { readHostedPool } from "./hosted-pool-snapshot";
 import type { HostedServerBindings } from "./hosted-server-service";
 import { HostedSiteService } from "./hosted-site-service";
+import { checkMailReputation } from "./mail-reputation-alert";
 import { enforceMarketplaceIngress, MarketplaceRateLimitError } from "./marketplace-request-policy";
 import { mediaGatewayFromBinding } from "./media-gateway";
 import { flushMembershipTruthCounts } from "./membership-truth";
 import { d1OverloadedRecently, observedD1 } from "./observed-d1";
-import { sharedPageCache } from "./page-cache";
-import { pageMarkdownResponse } from "./page-markdown";
 import {
   deliverDueRemoteAuthEvents,
+  notifyAccountProfileChanged,
   type RemoteAuthEventBindings,
   RemoteControlPlane,
   type RemoteFailure,
+  remoteSessionEndPush,
   retryPendingHostStateInvalidations,
   withRequestAuthEventLeases,
 } from "./remote-control-plane";
+import { withRequestContinent } from "./request-continent";
 import { SalesAnalyticsDelivery } from "./sales-analytics-delivery";
 import {
+  sessionTruth,
   sessionTruthPruneUsers,
   syncSessionTruthUsers,
   tickSessionTruthMinute,
@@ -59,9 +65,14 @@ import { checkSignalEntry, SIGNAL_ENTRY_CRON, type SignalEntryBindings } from ".
 import { flushSigninD1Counts, pruneSigninD1, type SigninD1Settings } from "./signin-d1";
 import { flushTicketTruthCounts } from "./ticket-truth";
 import { tokenOwnerReadsOn } from "./token-owner-reads";
+import { withStrictTransportSecurity } from "./transport-security";
 import type { WorkerBindings } from "./types";
 
-type WorkerFetch = (request: Request) => Response | Promise<Response>;
+type WorkerFetch = (
+  request: Request,
+  bindings: WorkerFetchBindings,
+  context?: WorkerExecutionContext,
+) => Response | Promise<Response>;
 type AuthDataPruner = typeof pruneExpiredAuthData;
 type RetentionLogger = (result: AuthRetentionResult) => void;
 type WorkerExecutionContext = Pick<ExecutionContext, "waitUntil">;
@@ -78,9 +89,7 @@ type WorkerFetchBindings = Pick<WorkerBindings, "MARKETPLACE_INGRESS_RATE_LIMITE
       | "SITE_REPORT_HASH_SECRET"
       | "CF_VERSION_METADATA"
       | "ACCOUNT_LIVE"
-      | "ACCOUNT_LIVE_MODE"
       | "HOST_STATE"
-      | "HOST_LIVE_MODE"
       | "HOST_LIVE_PUSH"
     >
   >;
@@ -177,16 +186,9 @@ export function createWorkerHandler(
       ),
     );
     if (earlyResponse) return earlyResponse;
-    const markdown = await pageMarkdownResponse(request, fetchHandler);
-    if (markdown) return markdown;
-    const sharedPage = sharedPageCache(request, bindings.CF_VERSION_METADATA?.id, context);
-    const cachedPage = await sharedPage?.cached();
-    if (cachedPage) return cachedPage;
-    const response = Promise.resolve(fetchHandler(request)).then((result) => {
-      const finished = withOverloadRetryAfter(permanentTrailingSlashRedirect(request, result));
-      sharedPage?.remember(finished);
-      return finished;
-    });
+    const response = Promise.resolve(fetchHandler(request, bindings, context)).then((result) =>
+      withOverloadRetryAfter(permanentTrailingSlashRedirect(request, result)),
+    );
     if (context && isEmailSignInStart(request)) {
       context.waitUntil(
         response.then(
@@ -201,8 +203,10 @@ export function createWorkerHandler(
   return {
     async fetch(request: Request, workerBindings: WorkerFetchBindings, context?: WorkerExecutionContext) {
       return withStrictTransportSecurity(
-        await withRequestAuthEventLeases(() =>
-          withD1RequestSession(request, workerBindings.DB, () => handleFetch(request, workerBindings, context)),
+        await withRequestContinent(request, () =>
+          withRequestAuthEventLeases(() =>
+            withD1RequestSession(request, workerBindings.DB, () => handleFetch(request, workerBindings, context)),
+          ),
         ),
       );
     },
@@ -218,6 +222,10 @@ export function createWorkerHandler(
             | "BILLING_DB"
             | "BILLING_D1_MODE"
             | "BILLING_D1_BACKFILL_ROWS"
+            | "APPS_DB"
+            | "APPS_D1_MODE"
+            | "APPS_D1_BACKFILL_ROWS"
+            | "AVATARS"
           > &
             SignalEntryBindings
         > &
@@ -231,6 +239,11 @@ export function createWorkerHandler(
           runApiEffect(Effect.exit(deliverRemoteAuthEvents(bindings, controller.scheduledTime))),
           runApiEffect(Effect.exit(tickBillingD1(bindings, controller.scheduledTime))),
           runApiEffect(flushSigninD1Counts(bindings, controller.scheduledTime)),
+          runApiEffect(
+            Effect.exit(
+              applyAppsHostChanges(bindings).pipe(Effect.andThen(tickAppsD1(bindings, controller.scheduledTime))),
+            ),
+          ),
           runApiEffect(
             tickSessionTruthMinute(bindings, controller.scheduledTime).pipe(
               Effect.andThen(tickSessionTruthSweep(bindings, controller.scheduledTime)),
@@ -280,7 +293,17 @@ export function createWorkerHandler(
           [
             Effect.exit(hostingThenRetention),
             Effect.exit(
-              bindings.SITES ? new HostedSiteService(bindings.DB, bindings.SITES).cleanup(now) : Effect.succeed(null),
+              bindings.SITES
+                ? new HostedSiteService(
+                    appsD1(bindings),
+                    bindings.SITES,
+                    Date.now,
+                    undefined,
+                    undefined,
+                    false,
+                    appsD1Main(bindings),
+                  ).cleanup(now)
+                : Effect.succeed(null),
             ),
             Effect.exit(tickSalesAnalytics(bindings, now)),
             Effect.exit(tickHostedPool(bindings, now)),
@@ -290,6 +313,8 @@ export function createWorkerHandler(
             Effect.exit(tickCreditGrants(bindings, now)),
             Effect.exit(tickCreditBalanceSnapshots(bindings, now)),
             Effect.exit(tickAccountActivity(bindings, now)),
+            Effect.exit(Effect.suspend(() => tickAccountDeletion(bindings, now))),
+            Effect.exit(tickMailReputation(bindings, now)),
           ],
           { concurrency: "unbounded" },
         ).pipe(
@@ -305,6 +330,8 @@ export function createWorkerHandler(
               grantsExit,
               snapshotsExit,
               activityExit,
+              deletionExit,
+              mailReputationExit,
             ]) =>
               Effect.all([
                 retentionExit,
@@ -317,6 +344,8 @@ export function createWorkerHandler(
                 grantsExit,
                 snapshotsExit,
                 activityExit,
+                deletionExit,
+                mailReputationExit,
               ]),
           ),
         ),
@@ -334,15 +363,6 @@ type SessionTruthBindingKey =
   | "SESSION_TRUTH_SWEEP_USERS"
   | "TRUTH_COUNTERS"
   | "TRUTH_COUNTER_SINK";
-
-const STRICT_TRANSPORT_SECURITY = "Strict-Transport-Security";
-
-function withStrictTransportSecurity(response: Response): Response {
-  if (response.status === 101 || response.headers.has(STRICT_TRANSPORT_SECURITY)) return response;
-  const copy = new Response(response.body, response);
-  copy.headers.set(STRICT_TRANSPORT_SECURITY, OPENBOT_SECURITY_HEADERS[STRICT_TRANSPORT_SECURITY]);
-  return copy;
-}
 
 async function runSignalEntryCheck(bindings: Partial<SignalEntryBindings>): Promise<void> {
   const result = await Effect.runPromise(
@@ -397,7 +417,7 @@ const tickReferralCredit = Effect.fn("ReferralCredit.tick")(function* (bindings:
 
 type AnalyticsBindings = Pick<
   WorkerBindings,
-  "DB" | "OPENPANEL_CLIENT_ID" | "OPENPANEL_CLIENT_SECRET" | "ACCOUNT_LIVE" | "ACCOUNT_LIVE_MODE"
+  "DB" | "OPENPANEL_CLIENT_ID" | "OPENPANEL_CLIENT_SECRET" | "ACCOUNT_LIVE"
 >;
 
 function tickAnalytics(bindings: AnalyticsBindings) {
@@ -615,6 +635,54 @@ function tickHostedServers(
   );
 }
 
+function tickAccountDeletion(
+  bindings: RemoteAuthEventBindings &
+    Partial<Pick<WorkerBindings, HostedServerTickBindingKey | SessionTruthBindingKey | "AVATARS">>,
+  now: number,
+) {
+  const scheduled: Effect.Effect<void, unknown>[] = [];
+  const later = (work: Effect.Effect<void, unknown>) => {
+    scheduled.push(work);
+  };
+  let remote: RemoteControlPlane | null = null;
+  const deletion = createAccountDeletion({
+    database: bindings.DB,
+    repository: new D1AuthRepository(bindings.DB, {
+      sessionTruth: sessionTruth(bindings, later),
+      remoteSessionEnds: remoteSessionEndPush(bindings, later),
+    }),
+    remote: () => {
+      remote ??= new RemoteControlPlane(bindings, { schedule: later });
+      return remote;
+    },
+    avatars: bindings.AVATARS ?? null,
+    profileChanged: (userId) => notifyAccountProfileChanged(bindings, userId, later),
+  });
+  return deletion.tick(now).pipe(
+    Effect.tap((result) =>
+      Effect.sync(() => {
+        if (Object.values(result).some(Boolean)) console.info("Account deletion check completed.", result);
+      }),
+    ),
+    Effect.ensuring(
+      Effect.suspend(() =>
+        Effect.forEach(
+          scheduled,
+          (work) =>
+            work.pipe(Effect.catch(() => Effect.sync(() => console.warn("Account deletion follow-up failed.")))),
+          { discard: true },
+        ),
+      ),
+    ),
+    Effect.catch(() =>
+      Effect.sync(() => {
+        console.warn("Account deletion check failed.");
+        return null;
+      }),
+    ),
+  );
+}
+
 function serveLocalHostedSite(
   request: Request,
   bindings: Partial<Pick<WorkerBindings, "SITES" | "SITE_LOCAL_ORIGIN">>,
@@ -664,6 +732,18 @@ function isEmailSignInStart(request: Request): boolean {
 }
 
 const AUTH_RETENTION_MINUTE = 35;
+const MAIL_REPUTATION_MINUTE = 5;
+
+const tickMailReputation = Effect.fn("MailReputation.tick")(function* (
+  bindings: Pick<WorkerBindings, "DB"> & Partial<Pick<WorkerBindings, "HOSTED_POOL_ALERT_WEBHOOK_URL">>,
+  now: number,
+) {
+  if (new Date(now).getUTCMinutes() !== MAIL_REPUTATION_MINUTE) return;
+  const alert = createHostedPoolAlert(bindings.HOSTED_POOL_ALERT_WEBHOOK_URL, (input, init) => fetch(input, init));
+  yield* checkMailReputation(bindings.DB, alert, now).pipe(
+    Effect.catch(() => Effect.sync(() => console.warn("Mail reputation check failed."))),
+  );
+});
 
 function isAuthRetentionRun(scheduledTime: number): boolean {
   return new Date(scheduledTime).getUTCMinutes() === AUTH_RETENTION_MINUTE;

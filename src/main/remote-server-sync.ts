@@ -31,6 +31,7 @@ import {
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { CRM_CAPABILITY, CRM_ROUTES } from "@openbot/contracts/team-protocol/crm-v1";
 import { type TeamCurrentCapability, teamCapabilitiesForProtocol } from "@openbot/contracts/team-protocol/current";
+import { QUEUE_WELCOME_CAPABILITY } from "@openbot/contracts/team-protocol/queue-welcome-v1";
 import {
   SIDEBAR_FOLDERS_CAPABILITY,
   SIDEBAR_FOLDERS_ROUTES,
@@ -53,6 +54,7 @@ import {
   WORKFLOWS_SYNC_COLLECTION,
   wireSyncBody,
 } from "@openbot/contracts/team-protocol/sync-collections";
+import { SYNC_LOG_META_CAPABILITY } from "@openbot/contracts/team-protocol/sync-log-meta-v1";
 import {
   AGENT_MESSAGES_SYNC_LOG,
   CHANNEL_MESSAGES_SYNC_LOG,
@@ -74,6 +76,7 @@ import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { decodeRemoteCrmCustomerPage } from "@openbot/team-client/crm-decoding";
 import { createSyncClient, type SyncClient, type SyncCollection, type SyncLog } from "@openbot/team-client/sync-client";
 import { channelPageFromSync, conversationPageFromSync } from "@openbot/team-client/sync-pages";
+import { type SyncWriteScope, WriteBarrierTracker } from "@openbot/team-client/sync-write-scope";
 import { decodeRemoteWorkflowList } from "@openbot/team-client/workflow-decoding";
 import { Effect } from "effect";
 import {
@@ -95,6 +98,7 @@ const REMOTE_SYNC_SCOPES_PER_SERVER = 8;
 export const REMOTE_SYNC_CONVERSATION_ROWS = 50;
 const REMOTE_SYNC_CONVERSATION_PAGE_ROWS = 100;
 const REMOTE_SYNC_CHANNEL_ROWS = 100;
+const REMOTE_SYNC_CHANNEL_PAGE_ROWS = 200;
 
 const SYNC_HOST_PROTOCOL = TEAM_PROTOCOL_V10;
 const SYNC_HOST_CAPABILITIES = teamCapabilitiesForProtocol(SYNC_HOST_PROTOCOL);
@@ -103,6 +107,7 @@ export interface RemoteServerSyncOptions {
   supports(serverId: string, capability: TeamCurrentCapability): boolean;
   send(serverId: string, message: SyncClientMessage): Promise<void>;
   onChanged(serverId: string, name: string): void;
+  focused(serverId: string): boolean;
 }
 
 export interface ConversationReadRow {
@@ -122,8 +127,24 @@ type DesktopSpec<Entity> = (serverId: string) => SyncCollectionSpec<Entity>;
 interface RemoteSyncRegistration {
   readonly name: string;
   readonly capability: TeamCurrentCapability;
-  open(serverId: string, client: SyncClient, changed: (name: string) => void): void;
+  open(
+    serverId: string,
+    client: SyncClient,
+    changed: (name: string) => void,
+    supports: (capability: TeamCurrentCapability) => boolean,
+  ): void;
+  activate?(serverId: string): void;
   close(serverId: string): void;
+}
+
+interface PendingList {
+  readonly client: SyncClient;
+  readonly changed: (name: string) => void;
+}
+
+interface ArrangedList<Entity> {
+  readonly source: readonly Entity[];
+  readonly values: readonly Entity[];
 }
 
 interface HttpRow {
@@ -132,8 +153,17 @@ interface HttpRow {
   readonly body: unknown;
 }
 
-function decodeAsHttp<Body>(row: HttpRow, decode: (value: unknown) => Body): Body {
-  return decodeRemoteBody(row.method, row.path, 200, row.body, SYNC_HOST_PROTOCOL, SYNC_HOST_CAPABILITIES, decode);
+function decodeAsHttp<Body>(row: HttpRow, decode: (value: unknown) => Body, queueWelcome = false): Body {
+  return decodeRemoteBody(
+    row.method,
+    row.path,
+    200,
+    row.body,
+    SYNC_HOST_PROTOCOL,
+    SYNC_HOST_CAPABILITIES,
+    decode,
+    queueWelcome,
+  );
 }
 
 function withRemotePreviewUrls<Entity>(spec: SyncCollectionSpec<Entity>, serverId: string): SyncCollectionSpec<Entity> {
@@ -197,42 +227,53 @@ class PrependedOrder {
   }
 }
 
+interface RemoteSyncedListOptions {
+  readonly order?: PrependedOrder;
+  readonly lazy?: boolean;
+}
+
+const LAZY: RemoteSyncedListOptions = { lazy: true };
+
 class RemoteSyncedList<Entity> implements RemoteSyncRegistration {
   readonly name: string;
   readonly capability: TeamCurrentCapability;
   readonly #spec: DesktopSpec<Entity>;
   readonly #order: PrependedOrder | null;
+  readonly #lazy: boolean;
   readonly #handles = new Map<string, SyncCollection<Entity>>();
+  readonly #pending = new Map<string, PendingList>();
+  readonly #arranged = new Map<string, ArrangedList<Entity>>();
   readonly #listeners = new Set<(serverId: string, values: readonly Entity[]) => void>();
 
   constructor(
     name: string,
     capability: TeamCurrentCapability,
     spec: DesktopSpec<Entity>,
-    order: PrependedOrder | null = null,
+    options: RemoteSyncedListOptions = {},
   ) {
     this.name = name;
     this.capability = capability;
     this.#spec = spec;
-    this.#order = order;
+    this.#order = options.order ?? null;
+    this.#lazy = options.lazy ?? false;
   }
 
   open(serverId: string, client: SyncClient, changed: (name: string) => void): void {
-    const spec = this.#spec(serverId);
-    const handle = client.collection(withRemotePreviewUrls(spec, serverId));
-    handle.subscribe(() => {
-      const status = handle.status();
-      if (status === "unavailable") this.#order?.forget(serverId);
-      if (status !== "synced") return;
-      const values = this.#arrange(serverId, handle, spec);
-      for (const listener of this.#listeners) listener(serverId, values);
-      changed(handle.name);
-    });
-    this.#handles.set(serverId, handle);
+    if (this.#lazy) this.#pending.set(serverId, { client, changed });
+    else this.#start(serverId, client, changed);
+  }
+
+  activate(serverId: string): void {
+    const pending = this.#pending.get(serverId);
+    if (!pending) return;
+    this.#pending.delete(serverId);
+    this.#start(serverId, pending.client, pending.changed);
   }
 
   close(serverId: string): void {
     this.#handles.delete(serverId);
+    this.#pending.delete(serverId);
+    this.#arranged.delete(serverId);
     this.#order?.forget(serverId);
   }
 
@@ -240,18 +281,60 @@ class RemoteSyncedList<Entity> implements RemoteSyncRegistration {
     this.#listeners.add(listener);
   }
 
+  isOpen(serverId: string): boolean {
+    return this.#handles.has(serverId);
+  }
+
+  settled(serverId: string): Effect.Effect<boolean> {
+    return Effect.callback<boolean>((resume) => {
+      const handle = this.#handles.get(serverId);
+      if (!handle) return resume(Effect.succeed(false));
+      const check = () => {
+        const status = handle.status();
+        if (status === "synced") resume(Effect.succeed(true));
+        else if (status !== "syncing") resume(Effect.succeed(false));
+      };
+      const unsubscribe = handle.subscribe(check);
+      check();
+      return Effect.sync(unsubscribe);
+    });
+  }
+
   values(serverId: string): Entity[] | null {
+    this.activate(serverId);
     const handle = this.#handles.get(serverId);
     if (handle?.status() !== "synced") return null;
-    return this.#arrange(serverId, handle, this.#spec(serverId));
+    return [...this.#arrange(serverId, handle, this.#spec(serverId).key)];
   }
 
   value(serverId: string): Entity | null {
     return this.values(serverId)?.[0] ?? null;
   }
 
-  #arrange(serverId: string, handle: SyncCollection<Entity>, spec: SyncCollectionSpec<Entity>): Entity[] {
-    return this.#order ? this.#order.arrange(serverId, handle.values(), spec.key) : [...handle.values()];
+  #start(serverId: string, client: SyncClient, changed: (name: string) => void): void {
+    const spec = this.#spec(serverId);
+    const handle = client.collection(withRemotePreviewUrls(spec, serverId));
+    handle.subscribe(() => {
+      const status = handle.status();
+      if (status === "unavailable") {
+        this.#order?.forget(serverId);
+        this.#arranged.delete(serverId);
+      }
+      if (status !== "synced") return;
+      const values = this.#arrange(serverId, handle, spec.key);
+      for (const listener of this.#listeners) listener(serverId, values);
+      changed(handle.name);
+    });
+    this.#handles.set(serverId, handle);
+  }
+
+  #arrange(serverId: string, handle: SyncCollection<Entity>, key: (entity: Entity) => string): readonly Entity[] {
+    const source = handle.values();
+    const cached = this.#arranged.get(serverId);
+    if (cached?.source === source) return cached.values;
+    const values = this.#order ? this.#order.arrange(serverId, source, key) : source;
+    this.#arranged.set(serverId, { source, values });
+    return values;
   }
 }
 
@@ -344,12 +427,16 @@ interface RemoteSyncedPagesOptions<Row, Meta, Page> {
 interface PageScope<Row, Page> {
   page: Page | null;
   log: SyncLog<Row>;
+  rewindowing: boolean;
+  changes: Set<string>;
   synced(): boolean;
+  current(): Page | null;
 }
 
 interface PagedServer<Row, Page> {
   readonly client: SyncClient;
   readonly changed: (name: string) => void;
+  readonly inlineMeta: boolean;
   readonly scopes: Map<string, PageScope<Row, Page>>;
 }
 
@@ -370,8 +457,18 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
     this.#options = options;
   }
 
-  open(serverId: string, client: SyncClient, changed: (name: string) => void): void {
-    this.#servers.set(serverId, { client, changed, scopes: new Map() });
+  open(
+    serverId: string,
+    client: SyncClient,
+    changed: (name: string) => void,
+    supports: (capability: TeamCurrentCapability) => boolean,
+  ): void {
+    this.#servers.set(serverId, {
+      client,
+      changed,
+      inlineMeta: supports(SYNC_LOG_META_CAPABILITY),
+      scopes: new Map(),
+    });
   }
 
   close(serverId: string): void {
@@ -389,12 +486,11 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
       if (server.scopes.size <= REMOTE_SYNC_SCOPES_PER_SERVER) break;
       this.#release(server, oldest);
     }
-    return scope.synced() ? scope.page : null;
+    return scope.current();
   }
 
   isSynced(serverId: string, param: string): boolean {
-    const scope = this.#servers.get(serverId)?.scopes.get(param);
-    return scope?.synced() === true && scope.page !== null;
+    return (this.#servers.get(serverId)?.scopes.get(param)?.current() ?? null) !== null;
   }
 
   onPage(listener: (serverId: string, param: string, page: Page) => void): void {
@@ -408,32 +504,63 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
   }
 
   #subscribe(serverId: string, server: PagedServer<Row, Page>, param: string): PageScope<Row, Page> {
-    const meta = server.client.collection(this.#options.meta, param);
-    const openLog = () => {
-      const log = server.client.log(this.#options.log, param, { limit: this.#options.rows });
-      log.subscribe(rebuild(log.name));
-      return log;
+    const meta = server.inlineMeta ? null : server.client.collection(this.#options.meta, param);
+    const openLog = (): SyncLog<Row, Meta> => {
+      const opened = server.client.log<Row, Meta>(
+        this.#options.log,
+        param,
+        meta === null
+          ? { limit: this.#options.rows, decodeMeta: this.#options.meta.decode }
+          : { limit: this.#options.rows },
+      );
+      opened.subscribe(() => {
+        if (scope.log === opened) schedule(opened.name);
+      });
+      return opened;
     };
-    const rebuild = (name: string) => () => {
-      if (this.#tooLong(scope.log)) {
-        server.client.release(scope.log.name);
-        scope.page = null;
-        scope.log = openLog();
+    const keepLatest = (name: string | undefined): boolean => {
+      const snapshot = scope.synced() ? (meta === null ? log.meta() : meta.get(SYNC_SNAPSHOT_KEY)) : undefined;
+      const page = snapshot === undefined ? null : this.#build(serverId, param, log, snapshot);
+      if (page === null) return false;
+      scope.page = page;
+      for (const listener of this.#listeners) listener(serverId, param, page);
+      if (name !== undefined) server.changed(name);
+      return true;
+    };
+    const rebuild = () => {
+      const [name] = scope.changes;
+      scope.changes.clear();
+      if (server.scopes.get(param) !== scope || this.#servers.get(serverId) !== server) return;
+      if (this.#tooLong(log)) {
+        keepLatest(name);
+        server.client.release(log.name);
+        scope.rewindowing = scope.page !== null;
+        log = openLog();
+        scope.log = log;
         return;
       }
-      const snapshot = scope.synced() ? meta.get(SYNC_SNAPSHOT_KEY) : undefined;
-      const page = snapshot === undefined ? null : this.#build(serverId, param, scope.log, snapshot);
-      scope.page = page;
-      if (page === null) return;
-      for (const listener of this.#listeners) listener(serverId, param, page);
-      server.changed(name);
+      if (log.status() === "unavailable" || meta?.status() === "unavailable") {
+        scope.page = null;
+        scope.rewindowing = false;
+        return;
+      }
+      if (keepLatest(name)) scope.rewindowing = false;
     };
+    const schedule = (name: string) => {
+      if (scope.changes.size === 0) queueMicrotask(rebuild);
+      scope.changes.add(name);
+    };
+    let log = openLog();
     const scope: PageScope<Row, Page> = {
       page: null,
-      log: openLog(),
-      synced: () => scope.log.status() === "synced" && meta.status() === "synced",
+      log,
+      rewindowing: false,
+      changes: new Set(),
+      synced: () => log.status() === "synced" && (meta === null || meta.status() === "synced"),
+      current: () =>
+        scope.synced() || (scope.rewindowing && (meta === null || meta.status() === "synced")) ? scope.page : null,
     };
-    meta.subscribe(rebuild(meta.name));
+    meta?.subscribe(() => schedule(meta.name));
     return scope;
   }
 
@@ -453,7 +580,7 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
   #release(server: PagedServer<Row, Page>, param: string): void {
     server.scopes.delete(param);
     server.client.release(syncName(this.name, param));
-    server.client.release(syncName(this.#options.meta.name, param));
+    if (!server.inlineMeta) server.client.release(syncName(this.#options.meta.name, param));
   }
 }
 
@@ -465,6 +592,7 @@ interface WireChannelPageMeta {
 interface ServerSync {
   readonly client: SyncClient;
   readonly names: string;
+  readonly writes: WriteBarrierTracker;
   online: boolean;
 }
 
@@ -472,7 +600,6 @@ export class RemoteServerSync {
   readonly #options: RemoteServerSyncOptions;
   readonly #servers = new Map<string, ServerSync>();
   readonly #registrations: RemoteSyncRegistration[] = [];
-  readonly #channelRevisions = new Map<string, Map<string, number>>();
 
   readonly channels = this.#list(
     new RemoteSyncedList<ChannelSummary>(CHANNELS_SYNC_COLLECTION.name, CHANNEL_CHATS_CAPABILITY, () =>
@@ -498,7 +625,7 @@ export class RemoteServerSync {
               decodeAsHttp({ method: "GET", path: TEAM_API_ROUTES.agents.all, body: [row] }, decodeAgentSummaries),
             ),
         ),
-      new PrependedOrder(),
+      { order: new PrependedOrder() },
     ),
   );
 
@@ -511,25 +638,34 @@ export class RemoteServerSync {
   );
 
   readonly sidebarPins = this.#list(
-    new RemoteSyncedList<SidebarPinsSnapshot>(SIDEBAR_PINS_SYNC_COLLECTION.name, SIDEBAR_PINS_CAPABILITY, () =>
-      snapshotSpec(SIDEBAR_PINS_SYNC_COLLECTION, (row) =>
-        decodeAsHttp({ method: "POST", path: SIDEBAR_PINS_ROUTES.read, body: row }, decodeSidebarPinsFromHost),
-      ),
+    new RemoteSyncedList<SidebarPinsSnapshot>(
+      SIDEBAR_PINS_SYNC_COLLECTION.name,
+      SIDEBAR_PINS_CAPABILITY,
+      () =>
+        snapshotSpec(SIDEBAR_PINS_SYNC_COLLECTION, (row) =>
+          decodeAsHttp({ method: "POST", path: SIDEBAR_PINS_ROUTES.read, body: row }, decodeSidebarPinsFromHost),
+        ),
+      LAZY,
     ),
   );
 
   readonly sidebarLayout = this.#list(
-    new RemoteSyncedList<SidebarLayoutSnapshot>(SIDEBAR_LAYOUT_SYNC_COLLECTION.name, SYNC_CAPABILITY, (serverId) => {
-      const folders = this.#options.supports(serverId, SIDEBAR_FOLDERS_CAPABILITY);
-      return snapshotSpec(SIDEBAR_LAYOUT_SYNC_COLLECTION, (row) =>
-        decodeAsHttp(
-          folders
-            ? { method: "POST", path: SIDEBAR_FOLDERS_ROUTES.read, body: row }
-            : { method: "GET", path: TEAM_API_ROUTES.sidebarLayout.state, body: row },
-          decodeSidebarLayoutSnapshot,
-        ),
-      );
-    }),
+    new RemoteSyncedList<SidebarLayoutSnapshot>(
+      SIDEBAR_LAYOUT_SYNC_COLLECTION.name,
+      SYNC_CAPABILITY,
+      (serverId) => {
+        const folders = this.#options.supports(serverId, SIDEBAR_FOLDERS_CAPABILITY);
+        return snapshotSpec(SIDEBAR_LAYOUT_SYNC_COLLECTION, (row) =>
+          decodeAsHttp(
+            folders
+              ? { method: "POST", path: SIDEBAR_FOLDERS_ROUTES.read, body: row }
+              : { method: "GET", path: TEAM_API_ROUTES.sidebarLayout.state, body: row },
+            decodeSidebarLayoutSnapshot,
+          ),
+        );
+      },
+      LAZY,
+    ),
   );
 
   readonly notificationLevels = this.#list(
@@ -581,43 +717,55 @@ export class RemoteServerSync {
   );
 
   readonly workflows = this.#list(
-    new RemoteSyncedList<WorkflowSummary>(WORKFLOWS_SYNC_COLLECTION.name, WORKFLOWS_CAPABILITY, () =>
-      listSpec<WorkflowSummary>(
-        WORKFLOWS_SYNC_COLLECTION,
-        (workflow) => workflow.id,
-        (row) =>
-          single(
-            decodeAsHttp(
-              { method: "POST", path: WORKFLOWS_ROUTES.list, body: { workflows: [row] } },
-              decodeRemoteWorkflowList,
+    new RemoteSyncedList<WorkflowSummary>(
+      WORKFLOWS_SYNC_COLLECTION.name,
+      WORKFLOWS_CAPABILITY,
+      () =>
+        listSpec<WorkflowSummary>(
+          WORKFLOWS_SYNC_COLLECTION,
+          (workflow) => workflow.id,
+          (row) =>
+            single(
+              decodeAsHttp(
+                { method: "POST", path: WORKFLOWS_ROUTES.list, body: { workflows: [row] } },
+                decodeRemoteWorkflowList,
+              ),
             ),
-          ),
-        newestFirst,
-      ),
+          newestFirst,
+        ),
+      LAZY,
     ),
   );
 
   readonly crmCustomers = this.#list(
-    new RemoteSyncedList<CrmCustomer>(CRM_CUSTOMERS_SYNC_COLLECTION.name, CRM_CAPABILITY, () =>
-      listSpec(
-        CRM_CUSTOMERS_SYNC_COLLECTION,
-        (customer) => customer.id,
-        (row) =>
-          single(
-            decodeAsHttp(
-              { method: "POST", path: CRM_ROUTES.customers, body: { customers: [row], next: null } },
-              decodeRemoteCrmCustomerPage,
-            ).customers,
-          ),
-        (left, right) => left.number - right.number,
-      ),
+    new RemoteSyncedList<CrmCustomer>(
+      CRM_CUSTOMERS_SYNC_COLLECTION.name,
+      CRM_CAPABILITY,
+      () =>
+        listSpec(
+          CRM_CUSTOMERS_SYNC_COLLECTION,
+          (customer) => customer.id,
+          (row) =>
+            single(
+              decodeAsHttp(
+                { method: "POST", path: CRM_ROUTES.customers, body: { customers: [row], next: null } },
+                decodeRemoteCrmCustomerPage,
+              ).customers,
+            ),
+          (left, right) => left.number - right.number,
+        ),
+      LAZY,
     ),
   );
 
   readonly queues = this.#list(
-    new RemoteSyncedScopes<QueueSnapshot>(QUEUE_SYNC_COLLECTION.name, SYNC_CAPABILITY, (_serverId, agentId) =>
+    new RemoteSyncedScopes<QueueSnapshot>(QUEUE_SYNC_COLLECTION.name, SYNC_CAPABILITY, (serverId, agentId) =>
       snapshotSpec(QUEUE_SYNC_COLLECTION, (row) =>
-        decodeAsHttp({ method: "GET", path: TEAM_API_ROUTES.agent.queue(agentId), body: row }, decodeQueueSnapshot),
+        decodeAsHttp(
+          { method: "GET", path: TEAM_API_ROUTES.agent.queue(agentId), body: row },
+          decodeQueueSnapshot,
+          this.#options.supports(serverId, QUEUE_WELCOME_CAPABILITY),
+        ),
       ),
     ),
   );
@@ -631,6 +779,7 @@ export class RemoteServerSync {
       build: (agentId, log, meta) => {
         const page = conversationPageFromSync(logEntities(log), meta, log.references(), {
           olderCursor: log.olderCursor(),
+          limit: REMOTE_SYNC_CONVERSATION_PAGE_ROWS,
         });
         if (!page) return null;
         const path = TEAM_API_ROUTES.agent.conversationPage(agentId);
@@ -648,6 +797,7 @@ export class RemoteServerSync {
         return { wire: row, meta };
       }),
       rows: REMOTE_SYNC_CHANNEL_ROWS,
+      maxRows: REMOTE_SYNC_CHANNEL_PAGE_ROWS,
       build: (_channelId, log, { wire, meta }) => {
         const page = channelPageFromSync(logEntities(log), meta, { olderCursor: log.olderCursor() });
         if (!page) return null;
@@ -670,43 +820,44 @@ export class RemoteServerSync {
     this.channels.onSynced((serverId, channels) => {
       const ids = new Set(channels.map((channel) => channel.id));
       this.channelPages.retain(serverId, ids);
-      const revisions = this.#channelRevisions.get(serverId);
-      if (revisions) {
-        for (const channelId of [...revisions.keys()]) if (!ids.has(channelId)) revisions.delete(channelId);
-        if (revisions.size === 0) this.#channelRevisions.delete(serverId);
-      }
-    });
-    this.channelPages.onPage((serverId, channelId, page) => {
-      const revisions = this.#channelRevisions.get(serverId);
-      const required = revisions?.get(channelId);
-      if (required !== undefined && page.channel.revision >= required) {
-        revisions?.delete(channelId);
-        if (revisions?.size === 0) this.#channelRevisions.delete(serverId);
-      }
     });
   }
 
-  noteChannelRevision(serverId: string, channelId: string, revision: number): void {
-    if (!this.#servers.has(serverId)) return;
-    let revisions = this.#channelRevisions.get(serverId);
-    if (!revisions) {
-      revisions = new Map();
-      this.#channelRevisions.set(serverId, revisions);
-    }
-    const previous = revisions.get(channelId);
-    if (previous === undefined || revision > previous) revisions.set(channelId, revision);
+  wrote(serverId: string, method: string, path: string): void {
+    this.#servers.get(serverId)?.writes.noteWrite(method, path);
+  }
+
+  settled<Value>(
+    serverId: string,
+    scope: SyncWriteScope | readonly SyncWriteScope[],
+    reader: string,
+    read: () => Value | null,
+  ): Effect.Effect<Value | null> {
+    return Effect.suspend(() => {
+      const entry = this.#servers.get(serverId);
+      const value = read();
+      if (value === null || !entry?.writes.pending(scope, reader)) return Effect.succeed(value);
+      if (!entry.online) return Effect.succeed(null);
+      return Effect.promise(() => entry.writes.settle(scope, reader, () => entry.client.barrier())).pipe(
+        Effect.map((settled) => (settled && this.#servers.get(serverId) === entry ? read() : null)),
+      );
+    });
+  }
+
+  settledOrRequest<Value, Failure>(
+    serverId: string,
+    scope: SyncWriteScope | readonly SyncWriteScope[],
+    reader: string,
+    read: () => Value | null,
+    request: () => Effect.Effect<Value, Failure>,
+  ): Effect.Effect<Value, Failure> {
+    return this.settled(serverId, scope, reader, read).pipe(
+      Effect.flatMap((synced) => syncedOrRequest(synced, request)),
+    );
   }
 
   latestChannelPage(serverId: string, channelId: string): ChannelPage | null {
-    const page = this.channelPages.latest(serverId, channelId);
-    if (!page) return null;
-    const revisions = this.#channelRevisions.get(serverId);
-    const required = revisions?.get(channelId);
-    if (required === undefined) return page;
-    if (page.channel.revision < required) return null;
-    revisions?.delete(channelId);
-    if (revisions?.size === 0) this.#channelRevisions.delete(serverId);
-    return page;
+    return this.channelPages.latest(serverId, channelId);
   }
 
   latestConversationPage(
@@ -733,20 +884,31 @@ export class RemoteServerSync {
     return { customers, next: rows.length > CRM_LIMITS.page ? (customers.at(-1)?.number ?? null) : null };
   }
 
-  online(serverId: string): void {
+  activate(serverId: string): void {
+    if (!this.#servers.has(serverId)) return;
+    for (const registration of this.#registrations) registration.activate?.(serverId);
+  }
+
+  prepareOnline(serverId: string): SyncClientMessage[] {
+    const entry = this.#servers.get(serverId);
+    return entry && !entry.online ? entry.client.prepareResubscribe() : [];
+  }
+
+  online(serverId: string, initialSyncAccepted = false): void {
     const enabled = this.#options.supports(serverId, SYNC_CAPABILITY)
       ? this.#registrations.filter((registration) => this.#options.supports(serverId, registration.capability))
       : [];
     const names = [
       ...enabled.map((registration) => registration.name),
       String(this.#options.supports(serverId, SIDEBAR_FOLDERS_CAPABILITY)),
+      String(this.#options.supports(serverId, SYNC_LOG_META_CAPABILITY)),
     ].join("\n");
     const current = this.#servers.get(serverId);
     if (current && current.names !== names) this.forget(serverId);
     if (enabled.length === 0) return;
     const entry = this.#servers.get(serverId) ?? this.#open(serverId, enabled, names);
     entry.online = true;
-    entry.client.resubscribe();
+    if (!entry.client.resumePrepared(initialSyncAccepted)) entry.client.resubscribe();
   }
 
   offline(serverId: string): void {
@@ -758,7 +920,9 @@ export class RemoteServerSync {
 
   reset(serverId: string): void {
     const entry = this.#servers.get(serverId);
-    if (entry?.online) entry.client.resubscribe();
+    if (!entry) return;
+    entry.writes.clear();
+    if (entry.online) entry.client.resubscribe();
   }
 
   receive(serverId: string, message: SyncServerMessage): void {
@@ -766,10 +930,10 @@ export class RemoteServerSync {
   }
 
   forget(serverId: string): void {
-    this.#channelRevisions.delete(serverId);
     const entry = this.#servers.get(serverId);
     if (!entry) return;
     this.#servers.delete(serverId);
+    entry.writes.clear();
     for (const registration of this.#registrations) registration.close(serverId);
     entry.client.dispose();
   }
@@ -789,9 +953,15 @@ export class RemoteServerSync {
       onError: (error) => logger.warn("Remote sync stopped for a collection:", toLogValue(error)),
     });
     for (const registration of enabled)
-      registration.open(serverId, client, (name) => this.#options.onChanged(serverId, name));
-    const entry: ServerSync = { client, names, online: false };
+      registration.open(
+        serverId,
+        client,
+        (name) => this.#options.onChanged(serverId, name),
+        (capability) => this.#options.supports(serverId, capability),
+      );
+    const entry: ServerSync = { client, names, writes: new WriteBarrierTracker(), online: false };
     this.#servers.set(serverId, entry);
+    if (this.#options.focused(serverId)) this.activate(serverId);
     return entry;
   }
 }

@@ -83,6 +83,10 @@ export function syncEventQueries(
   }
   applyTaskEvent(queryClient, scope, serverId, event);
   if (event.type === "runtime-snapshot") void refreshAgentUsageLimits(queryClient, scope, serverId);
+  if (event.type === "agent-voices-changed") {
+    queryClient.setQueryData(queryKeys.agentVoices(scope, serverId), event.agents);
+    return;
+  }
   if (event.type === "usage-changed") {
     queryClient.setQueryData<PlanLimits>(queryKeys.planLimits(scope, serverId), (current) =>
       current ? { ...current, usage: withUsageEvent(current.usage, event.usage) } : current,
@@ -133,6 +137,9 @@ export function syncEventQueries(
   if (event.type === "library-folders-changed") {
     void queryClient.invalidateQueries({ queryKey: queryKeys.serverLibraryFolders(scope, serverId) });
   }
+  if (event.type === "dashboard-changed") {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.serverDashboard(scope, serverId) });
+  }
   if (event.type === "host-turn-limits-changed") {
     void queryClient.invalidateQueries({ queryKey: queryKeys.serverTurnLimits(scope, serverId) });
     return;
@@ -168,7 +175,22 @@ export function syncEventQueries(
     void queryClient.invalidateQueries({ queryKey: queryKeys.workflowList(scope, serverId) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.workflow(scope, serverId, event.workflowId) });
   }
-  if (event.type === "agents-changed") invalidateAgentsChangedQueries(queryClient, scope, serverId);
+  if (event.type === "agents-changed") scheduleAgentsChangedQueries(queryClient, scope, serverId);
+}
+
+const AGENTS_CHANGED_QUERIES_MS = 250;
+const scheduledAgentsChanged = new WeakMap<QueryClient, Set<string>>();
+
+function scheduleAgentsChangedQueries(queryClient: QueryClient, scope: QueryScope, serverId: string): void {
+  const scheduled = scheduledAgentsChanged.get(queryClient) ?? new Set<string>();
+  scheduledAgentsChanged.set(queryClient, scheduled);
+  const id = JSON.stringify([...scope, serverId]);
+  if (scheduled.has(id)) return;
+  scheduled.add(id);
+  setTimeout(() => {
+    scheduled.delete(id);
+    invalidateAgentsChangedQueries(queryClient, scope, serverId);
+  }, AGENTS_CHANGED_QUERIES_MS);
 }
 
 export function invalidateAgentsChangedQueries(queryClient: QueryClient, scope: QueryScope, serverId: string): void {

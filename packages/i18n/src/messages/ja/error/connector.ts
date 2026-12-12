@@ -93,6 +93,8 @@ export const messages = {
     "このサーバーに Bitwarden CLI をインストールできませんでした。ネットワーク接続を確認してから、もう一度接続してください。",
   "error.connector.bitwardenCliCannotStart":
     "このサーバーで Bitwarden CLI が起動しませんでした。もう一度接続してください。それでも起動しない場合は、ヘルプ > 問題を報告 を選んでください。",
+  "error.connector.bitwardenCliOutdated":
+    "このサーバーの Bitwarden CLI が古すぎるため、Bitwarden に拒否されました。このサーバーの OpenBot を更新してから、もう一度接続してください。このサーバーに自分で bw をインストールした場合は、それも更新してください。",
   "error.connector.bitwardenFileUnreadable": "Bitwarden の接続ファイルを読み取れません。",
   "error.connector.passwordManagerUnknown": "OpenBot はこのパスワードマネージャーに対応していません。",
   "error.connector.passwordManagerMethod": "このパスワードマネージャーはこの方法では接続できません。",

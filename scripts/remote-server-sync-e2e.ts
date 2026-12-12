@@ -32,8 +32,16 @@ import {
   TEAM_PROTOCOL_VERSION_HEADER,
   teamCapabilitiesForProtocol,
 } from "@openbot/contracts/team-protocol";
+import { AGENT_HIDDEN_ROUTES } from "@openbot/contracts/team-protocol/agent-hidden-v1";
+import { AGENT_NOTIFICATION_LEVELS_ROUTES } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
+import { AGENT_SESSION_SETTINGS_ROUTES } from "@openbot/contracts/team-protocol/agent-session-settings-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
+import { CONTEXT_COMPACT_ROUTES } from "@openbot/contracts/team-protocol/context-compact-v1";
+import { CONTEXT_RESET_ROUTES } from "@openbot/contracts/team-protocol/context-reset-v1";
+import { CRM_ROUTES } from "@openbot/contracts/team-protocol/crm-v1";
+import { FOCUS_USE_ROUTES } from "@openbot/contracts/team-protocol/focus-use-v1";
 import { MESSAGE_DELETE_ROUTES } from "@openbot/contracts/team-protocol/message-delete-v1";
+import { SIDEBAR_FOLDERS_ROUTES } from "@openbot/contracts/team-protocol/sidebar-folders-v1";
 import { SIDEBAR_PINS_ROUTES } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import {
   AGENTS_SYNC_COLLECTION,
@@ -43,6 +51,7 @@ import {
   SIDEBAR_PINS_SYNC_COLLECTION,
   WORKFLOWS_SYNC_COLLECTION,
 } from "@openbot/contracts/team-protocol/sync-collections";
+import { SYNC_LOG_META_CAPABILITY } from "@openbot/contracts/team-protocol/sync-log-meta-v1";
 import {
   AGENT_MESSAGES_SYNC_LOG,
   CHANNEL_MESSAGES_SYNC_LOG,
@@ -52,6 +61,13 @@ import {
 import { SYNC_CAPABILITY, type SyncServerMessage, syncName } from "@openbot/contracts/team-protocol/sync-v1";
 import { WORKFLOWS_ROUTES } from "@openbot/contracts/team-protocol/workflows-v1";
 import { createFormat, translateFor } from "@openbot/i18n";
+import { createSyncClient } from "@openbot/team-client/sync-client";
+import {
+  classifySyncWriteScope,
+  READ_POSTS,
+  type SyncWriteScope,
+  WriteBarrierTracker,
+} from "@openbot/team-client/sync-write-scope";
 import { decodeRemoteWorkflowList } from "@openbot/team-client/workflow-decoding";
 import { plugin } from "bun";
 import { Effect } from "effect";
@@ -153,6 +169,7 @@ plugin({
 const realFetch = globalThis.fetch;
 const httpCalls = new Map<string, number>();
 const legacyPorts = new Set<string>();
+const noLogMetaPorts = new Set<string>();
 
 function callKey(port: string | number, method: string, path: string): string {
   return `${port} ${method} ${path}`;
@@ -162,11 +179,11 @@ function httpCallCount(port: string | number, method: string, path: string): num
   return httpCalls.get(callKey(port, method, path)) ?? 0;
 }
 
-async function withoutSync(response: Response): Promise<Response> {
+async function withoutCapability(response: Response, removed: string): Promise<Response> {
   const body = await response.json();
   const capabilities = isDynamicRecord(body) && Array.isArray(body.capabilities) ? body.capabilities : null;
   assert.ok(isDynamicRecord(body) && capabilities, "The compatibility answer has no capability list.");
-  const stripped = { ...body, capabilities: capabilities.filter((capability) => capability !== SYNC_CAPABILITY) };
+  const stripped = { ...body, capabilities: capabilities.filter((capability) => capability !== removed) };
   return new Response(JSON.stringify(stripped), {
     status: response.status,
     headers: { "content-type": "application/json" },
@@ -180,9 +197,10 @@ globalThis.fetch = Object.assign(
     const call = callKey(url.port, method, url.pathname);
     httpCalls.set(call, (httpCalls.get(call) ?? 0) + 1);
     const response = await realFetch(input, init);
-    return url.pathname === TEAM_API_ROUTES.compatibility && legacyPorts.has(url.port)
-      ? withoutSync(response)
-      : response;
+    if (url.pathname !== TEAM_API_ROUTES.compatibility) return response;
+    if (legacyPorts.has(url.port)) return withoutCapability(response, SYNC_CAPABILITY);
+    if (noLogMetaPorts.has(url.port)) return withoutCapability(response, SYNC_LOG_META_CAPABILITY);
+    return response;
   },
   { preconnect: realFetch.preconnect },
 );
@@ -389,16 +407,64 @@ function recordSync(manager: Manager): SyncServerMessage[] {
   return received;
 }
 
-function holdSync(manager: Manager): () => void {
+interface HeldSync {
+  held(): SyncServerMessage[];
+  deliver(selected: (message: SyncServerMessage) => boolean): number;
+  release(): void;
+}
+
+function holdSync(manager: Manager): HeldSync {
   const held: [string, SyncServerMessage][] = [];
   const receive = manager.sync.receive;
+  const pass = (serverId: string, message: SyncServerMessage) => receive.call(manager.sync, serverId, message);
   manager.sync.receive = (serverId, message) => {
     held.push([serverId, message]);
   };
-  return () => {
-    manager.sync.receive = receive;
-    for (const [serverId, message] of held) manager.sync.receive(serverId, message);
+  return {
+    held: () => held.map(([, message]) => message),
+    deliver(selected) {
+      const chosen = held.filter(([, message]) => selected(message));
+      for (const entry of chosen) {
+        held.splice(held.indexOf(entry), 1);
+        pass(...entry);
+      }
+      return chosen.length;
+    },
+    release() {
+      manager.sync.receive = receive;
+      for (const entry of held.splice(0)) pass(...entry);
+    },
   };
+}
+
+function heldBarrier(manager: Manager, hold: HeldSync): Promise<true> {
+  return until(manager, () => (hold.held().some((message) => message.type === "sync-barrier") ? true : null));
+}
+
+async function readAfterHeldWrite<Value>(
+  manager: Manager,
+  serverId: string,
+  read: DesktopRead<Value>,
+  hold: HeldSync,
+  scope: SyncWriteScope | readonly SyncWriteScope[],
+  reader: string,
+): Promise<Value> {
+  let answered = false;
+  const reading = runCauseEffect(
+    manager.sync.settledOrRequest(
+      serverId,
+      scope,
+      reader,
+      () => read.synced(manager, serverId),
+      () => read.http(manager, serverId),
+    ),
+  ).finally(() => {
+    answered = true;
+  });
+  await heldBarrier(manager, hold);
+  assert.equal(answered, false, `The ${read.name} read did not wait for the sync barrier.`);
+  hold.release();
+  return reading;
 }
 
 function until<T>(manager: Manager, read: () => T | null | undefined): Promise<T> {
@@ -578,6 +644,151 @@ async function joinedManager(file: string, apiPort: number, token: string): Prom
 }
 
 try {
+  await step("Each write gets the scope of the synced data that it changes, and a read gets none", async () => {
+    const posts = [...READ_POSTS].filter((path) => classifySyncWriteScope("POST", path) !== null);
+    assert.deepEqual(posts, [], "A read POST gets a write scope.");
+    assert.equal(classifySyncWriteScope("GET", TEAM_API_ROUTES.agents.all), null);
+    assert.equal(classifySyncWriteScope("POST", FOCUS_USE_ROUTES.ping), null);
+    assert.equal(classifySyncWriteScope("POST", AGENT_SESSION_SETTINGS_ROUTES.read), null);
+    assert.equal(classifySyncWriteScope("POST", "/v1/no-such-route"), null, "An unknown POST gets a write scope.");
+    const cases: [string, SyncWriteScope][] = [
+      [WORKFLOWS_ROUTES.create, "workflows"],
+      [CRM_ROUTES.apply, "crm"],
+      [CHANNEL_ROUTES.command, "channels"],
+      [CHANNEL_ROUTES.delete, "channels"],
+      [TEAM_API_ROUTES.agent.reactions("agent-1"), "messages"],
+      [TEAM_API_ROUTES.agent.conversation("agent-1"), "messages"],
+      [TEAM_API_ROUTES.agent.queue("agent-1"), "messages"],
+      [CONTEXT_RESET_ROUTES.clear, "messages"],
+      [CONTEXT_COMPACT_ROUTES.compact, "messages"],
+      [CONTEXT_COMPACT_ROUTES.compactTask, "messages"],
+      [TEAM_API_ROUTES.agent.routines("agent-1"), "workspace"],
+      [TEAM_API_ROUTES.agents.all, "workspace"],
+      [AGENT_SESSION_SETTINGS_ROUTES.set, "workspace"],
+      [AGENT_HIDDEN_ROUTES.set, "workspace"],
+      [SIDEBAR_PINS_ROUTES.set, "workspace"],
+      [SIDEBAR_FOLDERS_ROUTES.actions, "workspace"],
+      [AGENT_NOTIFICATION_LEVELS_ROUTES.set, "workspace"],
+    ];
+    for (const [path, scope] of cases) assert.deepEqual([path, classifySyncWriteScope("POST", path)], [path, scope]);
+    assert.equal(classifySyncWriteScope("POST", `${CHANNEL_ROUTES.read}?limit=10`), null);
+    assert.equal(classifySyncWriteScope("POST", `${CONTEXT_RESET_ROUTES.clear}?agent=1`), "messages");
+    assert.equal(classifySyncWriteScope("DELETE", `${TEAM_API_ROUTES.agent.queue("agent-1")}?item=1#top`), "messages");
+    return { readPosts: READ_POSTS.size, writes: cases.length };
+  });
+
+  await step(
+    "A sync barrier that times out or cannot be sent gives false, and the read stays pending and uses HTTP",
+    async () => {
+      const silent = createSyncClient({ send: async () => undefined, barrierTimeoutMs: 50 });
+      assert.equal(await silent.barrier(), false, "A barrier with no reply did not give false.");
+      const broken = createSyncClient({
+        send: () => Promise.reject(new Error("closed")),
+        barrierTimeoutMs: 5_000,
+      });
+      assert.equal(await broken.barrier(), false, "A barrier that could not be sent did not give false.");
+      const sent: string[] = [];
+      const answering = createSyncClient({
+        send: async (message) => {
+          if (message.type === "sync-barrier") sent.push(message.id);
+        },
+        barrierTimeoutMs: 5_000,
+      });
+      const answered = answering.barrier();
+      assert.equal(sent.length, 1);
+      answering.receive({ type: "sync-barrier", id: sent[0] ?? "" });
+      assert.equal(await answered, true, "An answered barrier did not give true.");
+      silent.dispose();
+      assert.equal(await silent.barrier(), false, "A barrier after dispose did not give false.");
+      const disposing = createSyncClient({ send: async () => undefined, barrierTimeoutMs: 5_000 });
+      const running = disposing.barrier();
+      disposing.dispose();
+      assert.equal(await running, false, "A barrier that dispose stopped did not give false.");
+
+      const tracker = new WriteBarrierTracker();
+      let httpReads = 0;
+      const read = (client: typeof silent) =>
+        runCauseEffect(
+          Effect.promise(() => tracker.settle("crm", "crm", () => client.barrier())).pipe(
+            Effect.flatMap((settled) =>
+              syncedOrRequest(settled ? "synced" : null, () =>
+                Effect.sync(() => {
+                  httpReads += 1;
+                  return "http";
+                }),
+              ),
+            ),
+          ),
+        );
+      tracker.noteWrite("POST", CRM_ROUTES.apply);
+      const timedOut = createSyncClient({ send: async () => undefined, barrierTimeoutMs: 50 });
+      assert.equal(await read(timedOut), "http", "A read after a timed-out barrier did not use HTTP.");
+      assert.equal(tracker.pending("crm", "crm"), true, "A timed-out barrier marked the reader settled.");
+      assert.equal(await read(broken), "http", "A read after a failed barrier send did not use HTTP.");
+      assert.equal(tracker.pending("crm", "crm"), true, "A failed barrier send marked the reader settled.");
+      assert.equal(
+        await tracker.settle("crm", "crm", () => {
+          throw new Error("closed");
+        }),
+        false,
+      );
+      assert.equal(tracker.pending("crm", "crm"), true, "A throwing barrier marked the reader settled.");
+      const replying = createSyncClient({
+        send: async (message) => {
+          if (message.type === "sync-barrier")
+            queueMicrotask(() => replying.receive({ type: "sync-barrier", id: message.id }));
+        },
+        barrierTimeoutMs: 5_000,
+      });
+      assert.equal(await read(replying), "synced", "A read after an answered barrier did not use the synced copy.");
+      assert.equal(tracker.pending("crm", "crm"), false, "An answered barrier did not mark the reader settled.");
+      assert.equal(httpReads, 2);
+
+      let barriers = 0;
+      const counted = async () => {
+        barriers += 1;
+        return true;
+      };
+      tracker.noteWrite("POST", TEAM_API_ROUTES.agent.reactions("agent-1"));
+      assert.equal(await tracker.settle("messages", "conversation", counted), true);
+      assert.equal(await tracker.settle("messages", "conversation", counted), true);
+      assert.equal(barriers, 1, "A settled reader made a second barrier.");
+      assert.equal(await tracker.settle("messages", "queue", counted), true);
+      assert.equal(barriers, 2, "A second reader did not make its own barrier.");
+      tracker.noteWrite("POST", CHANNEL_ROUTES.read);
+      assert.equal(tracker.writes("channels"), 0, "A read POST counted as a write.");
+
+      let release = (_answered: boolean) => {};
+      const gate = new Promise<boolean>((done) => {
+        release = done;
+      });
+      let shared = 0;
+      const gated = () => {
+        shared += 1;
+        return gate;
+      };
+      tracker.noteWrite("POST", WORKFLOWS_ROUTES.create);
+      const first = tracker.settle("workflows", "workflows", gated);
+      const second = tracker.settle("workflows", "workflows", gated);
+      release(true);
+      assert.deepEqual(await Promise.all([first, second]), [true, true]);
+      assert.equal(shared, 1, "Two concurrent reads of one reader made two barriers.");
+
+      let releaseLate = (_answered: boolean) => {};
+      const late = new Promise<boolean>((done) => {
+        releaseLate = done;
+      });
+      tracker.noteWrite("POST", WORKFLOWS_ROUTES.create);
+      const cleared = tracker.settle("workflows", "workflows", () => late);
+      tracker.clear();
+      releaseLate(true);
+      assert.equal(await cleared, false, "A barrier from before clear marked the reader settled.");
+      tracker.noteWrite("POST", WORKFLOWS_ROUTES.create);
+      assert.equal(tracker.pending("workflows", "workflows"), true);
+      return { httpReads, barriers, shared };
+    },
+  );
+
   const setup = await step(
     "Start a host with one channel, pins and workflows, and join it through a proxy",
     async () => {
@@ -1114,7 +1325,8 @@ try {
   await step("channel-messages.v1: a read right after a channel send never returns a stale synced page", async () => {
     const before = channelRead.synced(manager, serverId);
     assert.ok(before, "The channel page is not synced before send.");
-    const releaseSync = holdSync(manager);
+    const httpBefore = httpCallCount(proxyKey, channelRead.method, channelRead.path);
+    const hold = holdSync(manager);
     const text = "Fresh channel send.";
     const sent = await runCauseEffect(
       manager.request(serverId, CHANNEL_ROUTES.command, decodeChannel, {
@@ -1135,14 +1347,19 @@ try {
       before.channel.revision,
       "The synced channel page changed while sync messages were held.",
     );
-    manager.sync.noteChannelRevision(serverId, sent.id, sent.revision);
-    assert.equal(
-      channelRead.synced(manager, serverId),
-      null,
-      "latestChannelPage returned a synced page older than the sent channel revision.",
+    const after = await readAfterHeldWrite(
+      manager,
+      serverId,
+      channelRead,
+      hold,
+      ["channels", "messages"],
+      "channel-page",
     );
-    const after = await readThroughSync(channelRead, manager, serverId);
-    releaseSync();
+    assert.equal(
+      httpCallCount(proxyKey, channelRead.method, channelRead.path),
+      httpBefore,
+      "The post-send channel read used HTTP instead of the sync barrier.",
+    );
     assert.ok(
       after.channel.revision >= sent.revision,
       `Post-send channel read returned stale revision ${after.channel.revision} < ${sent.revision}.`,
@@ -1173,6 +1390,70 @@ try {
       syncedRevision: synced.channel.revision,
     };
   });
+
+  await step(
+    "agent-messages.v1: a read right after a reaction waits for the sync barrier and returns the reaction with no HTTP page call",
+    async () => {
+      const before = await syncedEqualsHttp(manager, serverId, conversationRead);
+      const httpBefore = httpCallCount(proxyKey, conversationRead.method, conversationRead.path);
+      const hold = holdSync(manager);
+      const emoji = "🎉";
+      await runCauseEffect(
+        manager.request(serverId, TEAM_API_ROUTES.agent.reactions(agentId), noBody, {
+          method: "POST",
+          body: { agentId, messageId: "sync-u1", emoji },
+        }),
+      );
+      assert.deepStrictEqual(
+        conversationRead.synced(manager, serverId),
+        before,
+        "The synced conversation page changed while sync messages were held.",
+      );
+      const after = await readAfterHeldWrite(
+        manager,
+        serverId,
+        conversationRead,
+        hold,
+        "messages",
+        "conversation-page",
+      );
+      const httpPageCalls = httpCallCount(proxyKey, conversationRead.method, conversationRead.path) - httpBefore;
+      assert.equal(httpPageCalls, 0, "The post-reaction conversation read used HTTP instead of the sync barrier.");
+      const reactions = after.messages.find((message) => message.id === "sync-u1")?.reactions ?? [];
+      assert.ok(
+        reactions.some((reaction) => reaction.emoji === emoji),
+        "The post-reaction conversation read missed the reaction.",
+      );
+      return { httpPageCalls, reactions: reactions.length };
+    },
+  );
+
+  await step(
+    "agent-messages.v1: while the message log is ahead of the page meta, the client keeps the last synced page",
+    async () => {
+      const before = await syncedEqualsHttp(manager, serverId, conversationRead);
+      const hold = holdSync(manager);
+      const skewed = conversationMessage("sync-skew", "assistant", "Log before meta.");
+      const isLogChange = (message: SyncServerMessage) =>
+        message.type === "sync-log-changes" && message.log === conversationRead.name;
+      writeAgentMessages([skewed]);
+      await until(manager, () => (hold.held().some(isLogChange) ? true : null));
+      const delivered = hold.deliver(isLogChange);
+      const during = conversationRead.synced(manager, serverId);
+      hold.release();
+      assert.deepStrictEqual(during, before, "The client dropped the synced page while the log was ahead of the meta.");
+      const after = await until(manager, () => {
+        const page = conversationRead.synced(manager, serverId);
+        return page?.messages.some((message) => message.id === skewed.id) ? page : null;
+      });
+      await syncedEqualsHttp(manager, serverId, conversationRead);
+      return {
+        logChangesFirst: delivered,
+        keptMessages: during?.messages.length,
+        afterMessages: after.messages.length,
+      };
+    },
+  );
 
   await step("Message logs: offline, then online, the client gets only the diff", async () => {
     blockProxy();
@@ -1229,6 +1510,15 @@ try {
       const batchSize = 10;
       const shown: number[] = [];
       let reopened = false;
+      let emptyReads = 0;
+      let keptWhileRewindowing = 0;
+      const isNewWindow = (message: SyncServerMessage) =>
+        message.type === "sync-log-changes" && message.log === conversationRead.name && message.reset;
+      const receive = manager.sync.receive;
+      manager.sync.receive = (id, message) => {
+        receive.call(manager.sync, id, message);
+        if (id === serverId && conversationRead.synced(manager, serverId) === null) emptyReads += 1;
+      };
       for (let batch = 0; batch < 12 && !reopened; batch += 1) {
         const written = Array.from({ length: batchSize }, (_, index) => {
           const number = batch * batchSize + index;
@@ -1238,19 +1528,175 @@ try {
             `Long chat message ${number}.`,
           );
         });
+        const hold = holdSync(manager);
+        let newWindowHeld = false;
+        const beforeNewWindow = (message: SyncServerMessage) => {
+          newWindowHeld ||= isNewWindow(message);
+          return !newWindowHeld;
+        };
         writeAgentMessages(written);
         const newest = written.at(-1)?.id;
         const page = await until(manager, () => {
+          hold.deliver(beforeNewWindow);
           const synced = conversationRead.synced(manager, serverId);
           return synced?.messages.at(-1)?.id === newest ? synced : null;
         });
+        const rewindowing = page.pageInfo.hasOlder && page.pageInfo.olderCursor === null;
+        if (rewindowing) {
+          await until(manager, () => {
+            hold.deliver(beforeNewWindow);
+            return newWindowHeld ? true : null;
+          });
+          const kept = conversationRead.synced(manager, serverId);
+          keptWhileRewindowing = kept?.messages.length ?? 0;
+          assert.equal(
+            kept?.messages.at(-1)?.id,
+            newest,
+            "The kept page did not show the message that passed 100 messages while the client opened a new window.",
+          );
+        }
+        hold.release();
         assert.ok(page.messages.length <= 100, `The synced page has ${page.messages.length} messages.`);
-        reopened = shown.length > 0 && page.messages.length < (shown.at(-1) ?? 0);
-        shown.push(page.messages.length);
+        if (!rewindowing) {
+          reopened = shown.length > 0 && page.messages.length < (shown.at(-1) ?? 0);
+          shown.push(page.messages.length);
+          continue;
+        }
+        const windowed = await until(manager, () => {
+          const synced = conversationRead.synced(manager, serverId);
+          return synced?.pageInfo.olderCursor && synced.messages.at(-1)?.id === newest ? synced : null;
+        });
+        reopened = true;
+        shown.push(windowed.messages.length);
       }
+      manager.sync.receive = receive;
       assert.ok(reopened, "The client did not open a new window after 100 messages.");
+      assert.ok(keptWhileRewindowing > 0, "The client did not keep the newest page while it opened a new window.");
+      assert.equal(emptyReads, 0, "The synced conversation page was empty while the client opened a new window.");
       const final = await syncedEqualsHttp(manager, serverId, conversationRead);
-      return { messagesWritten: shown.length * batchSize, messagesShownPerBatch: shown, final: final.messages.length };
+      return {
+        messagesWritten: shown.length * batchSize,
+        messagesShownPerBatch: shown,
+        keptWhileRewindowing,
+        final: final.messages.length,
+        emptyReads,
+      };
+    },
+  );
+
+  await step(
+    "workflows.v1: when the sync barrier gets no reply, the desktop read uses HTTP and stays pending",
+    async () => {
+      await syncedEqualsHttp(manager, serverId, workflowList);
+      const reader = "workflows-barrier-timeout";
+      const settledOrRequest = () =>
+        runCauseEffect(
+          manager.sync.settledOrRequest(
+            serverId,
+            "workflows",
+            reader,
+            () => workflowList.synced(manager, serverId),
+            () => workflowList.http(manager, serverId),
+          ),
+        );
+      const httpBefore = httpCallCount(proxyKey, workflowList.method, workflowList.path);
+      manager.sync.wrote(serverId, "POST", WORKFLOWS_ROUTES.create);
+      const hold = holdSync(manager);
+      const reading = settledOrRequest();
+      await heldBarrier(manager, hold);
+      const value = await reading;
+      hold.release();
+      const httpReads = httpCallCount(proxyKey, workflowList.method, workflowList.path) - httpBefore;
+      assert.equal(httpReads, 1, "The read after a barrier with no reply did not use HTTP.");
+      assert.deepStrictEqual(value, workflowList.synced(manager, serverId));
+      const retryBefore = httpCallCount(proxyKey, workflowList.method, workflowList.path);
+      const again = holdSync(manager);
+      const retry = settledOrRequest();
+      await heldBarrier(manager, again);
+      again.release();
+      assert.deepStrictEqual(await retry, workflowList.synced(manager, serverId));
+      const retryHttpReads = httpCallCount(proxyKey, workflowList.method, workflowList.path) - retryBefore;
+      assert.equal(retryHttpReads, 0, "The retry read after an answered barrier used HTTP.");
+      return { httpReads, retryBarrier: true, retryHttpReads };
+    },
+  );
+
+  const collectionMessages = (messages: readonly SyncServerMessage[], collection: string) =>
+    messages.filter(
+      (message) =>
+        (message.type === "sync-changes" || message.type === "sync-unavailable") && message.collection === collection,
+    ).length;
+  const inlineMetaMessages = (messages: readonly SyncServerMessage[], log: string) =>
+    messages.filter((message) => message.type === "sync-log-changes" && message.log === log && message.meta).length;
+
+  await step(
+    "sync-log-meta-v1: the desktop subscribes to the message logs only and takes the page meta from them",
+    async () => {
+      assert.equal(manager.supportsCapability(serverId, SYNC_LOG_META_CAPABILITY), true);
+      const conversation = await syncedEqualsHttp(manager, serverId, conversationRead);
+      const channel = await syncedEqualsHttp(manager, serverId, channelRead);
+      const metaCollectionMessages = {
+        conversation: collectionMessages(received, conversationMeta),
+        channel: collectionMessages(received, channelMeta),
+      };
+      assert.deepEqual(
+        metaCollectionMessages,
+        { conversation: 0, channel: 0 },
+        "The desktop subscribed to a page meta collection.",
+      );
+      const inlineMeta = {
+        conversation: inlineMetaMessages(received, conversationRead.name),
+        channel: inlineMetaMessages(received, channelRead.name),
+      };
+      assert.ok(inlineMeta.conversation > 0, "The agent log sent no meta.");
+      assert.ok(inlineMeta.channel > 0, "The channel log sent no meta.");
+      return {
+        metaCollectionMessages,
+        inlineMeta,
+        messagesShown: { conversation: conversation.messages.length, channel: channel.messages.length },
+      };
+    },
+  );
+
+  await step(
+    "sync-log-meta-v1: with a host that does not advertise it, the desktop subscribes to the page meta collections",
+    async () => {
+      const hostKey = String(hostPort);
+      noLogMetaPorts.add(hostKey);
+      const fallback = await joinedManager("remote-servers-no-log-meta.json", hostPort, token);
+      const fallbackReceived = recordSync(fallback);
+      await until(fallback, () => (fallback.supportsCapability(serverId, SYNC_CAPABILITY) ? true : null));
+      assert.equal(fallback.supportsCapability(serverId, SYNC_LOG_META_CAPABILITY), false);
+      await readThroughSync(conversationRead, fallback, serverId);
+      await readThroughSync(channelRead, fallback, serverId);
+      const conversation = await syncedEqualsHttp(fallback, serverId, conversationRead);
+      const channel = await syncedEqualsHttp(fallback, serverId, channelRead);
+      const metaCollectionMessages = {
+        conversation: collectionMessages(fallbackReceived, conversationMeta),
+        channel: collectionMessages(fallbackReceived, channelMeta),
+      };
+      assert.ok(metaCollectionMessages.conversation > 0, "The desktop did not subscribe to the conversation meta.");
+      assert.ok(metaCollectionMessages.channel > 0, "The desktop did not subscribe to the channel meta.");
+      const answer = conversationMessage("sync-no-log-meta", "assistant", "Written for the fallback.");
+      writeAgentMessages([answer]);
+      const changed = await until(fallback, () => {
+        const page = conversationRead.synced(fallback, serverId);
+        return page?.messages.at(-1)?.id === answer.id ? page : null;
+      });
+      const httpPage = await readOverHttp(conversationRead, fallback, serverId);
+      assert.deepStrictEqual(
+        changed.messages.slice(-httpPage.messages.length),
+        httpPage.messages,
+        "The fallback page messages differ from HTTP.",
+      );
+      assert.equal(changed.activeTurnId, httpPage.activeTurnId);
+      await runCauseEffect(fallback.stop());
+      noLogMetaPorts.delete(hostKey);
+      return {
+        metaCollectionMessages,
+        messagesShown: { conversation: conversation.messages.length, channel: channel.messages.length },
+        changedNewestSameAsHttp: true,
+      };
     },
   );
 

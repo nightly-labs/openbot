@@ -17,6 +17,7 @@ import {
 } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-missing-session-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-claude-missing-session-"));
@@ -203,8 +204,7 @@ function claudeSpawns(): { pid: number; resume: string | null; sessionId: string
   } catch {
     return [];
   }
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter(Boolean)
     .map((line) => spawnEntry(JSON.parse(line)));
 }

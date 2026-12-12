@@ -36,7 +36,7 @@ export const messages = defineMessages("sitePage", {
   "sitePage.connect.failure.exchange": "{name} did not confirm the connection. Try again.",
   "sitePage.connect.failure.enterprise": "Connect one Slack workspace, not a whole organization.",
   "sitePage.connect.failure.takenSlack":
-    "Another OpenBot server already answers this Slack workspace. Disconnect it on that server, then try again.",
+    "Another OpenBot server already answers this Slack workspace. Disconnect it on that server, or ask a Slack admin to remove the OpenBot app from the workspace. Then try again.",
   "sitePage.connect.failure.takenDiscord":
     "Another OpenBot server already answers this Discord server. Disconnect it on that server, then try again.",
   "sitePage.connect.failure.unavailable": "OpenBot cannot connect to {name} now. Try again later.",
@@ -105,6 +105,11 @@ export const messages = defineMessages("sitePage", {
   "sitePage.report.sentTitle": "Report sent",
   "sitePage.report.sentBody": "Thanks. We received your report.",
   "sitePage.report.home": "Go to the home page",
+  "sitePage.artifact.unavailablePageTitle": "Artifact not available — OpenBot",
+  "sitePage.artifact.unavailableTitle": "This artifact is not available",
+  "sitePage.artifact.goneBody": "The owner deleted it, it expired, or OpenBot blocked it.",
+  "sitePage.artifact.missingBody": "The link is not correct. Ask the owner for a new link.",
+  "sitePage.artifact.home": "Go to the home page",
   "sitePage.credits.title": "OpenBot credit costs",
   "sitePage.credits.description": "How many credits each image, video, avatar, edit and audio model uses in OpenBot.",
   "sitePage.credits.heading": "What credits buy",
