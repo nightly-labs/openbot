@@ -119,7 +119,7 @@ import type { AgentTasks } from "../agent-tasks/agent-tasks";
 import type { AgentWaits } from "../agent-waits/agent-waits";
 import { attachmentCall, attachmentFailure } from "../attachment-effects";
 import { repairBrowserToolInput } from "../browser-tool-input";
-import { OPENBOT_BROWSER_NAMESPACE } from "../browser-tools";
+import { OPENBOT_BROWSER_NAMESPACE, TEXT_ONLY_MODEL_IMAGE_NOTE } from "../browser-tools";
 import type { ChannelService } from "../channel-service";
 import type { CrmHandle } from "../crm/crm";
 import type { ProviderSession } from "../database/provider-sessions";
@@ -502,6 +502,17 @@ function listedDescription(description: string): string {
     .trimEnd()}…`;
 }
 
+function withoutImages(result: DynamicToolResult): DynamicToolResult {
+  if (!result.contentItems.some((item) => item.type === "inputImage")) return result;
+  return {
+    ...result,
+    contentItems: [
+      ...result.contentItems.filter((item) => item.type !== "inputImage"),
+      { type: "inputText", text: TEXT_ONLY_MODEL_IMAGE_NOTE },
+    ],
+  };
+}
+
 function captureFailure(failure: ScreenCaptureFailed) {
   return openBotToolFailure(failure.reason);
 }
@@ -614,6 +625,7 @@ export interface OpenBotToolRouterOptions {
   codexSubagentParent?: ((childThreadId: string) => CodexSubagentParent | undefined) | undefined;
   clientBrowser?: ClientBrowser | null | undefined;
   fromChrome?: ((deliveryId: string) => boolean) | undefined;
+  modelReadsImages?: ((provider: string, model: string) => Effect.Effect<boolean | undefined>) | undefined;
   hooks: OpenBotToolRouterHooks;
 }
 
@@ -681,6 +693,7 @@ export class OpenBotToolRouter {
   readonly #browser: AgentBrowserHost;
   readonly #browserUploads: BrowserUploads;
   readonly #clientBrowser: ClientBrowser | null;
+  readonly #modelReadsImages: (provider: string, model: string) => Effect.Effect<boolean | undefined>;
   readonly #fromChrome: (deliveryId: string) => boolean;
   readonly #attachments: AttachmentGateway;
   readonly #channels: ChannelService;
@@ -761,6 +774,7 @@ export class OpenBotToolRouter {
     this.#browser = options.browser;
     this.#browserUploads = options.browserUploads;
     this.#clientBrowser = options.clientBrowser ?? null;
+    this.#modelReadsImages = options.modelReadsImages ?? (() => Effect.succeed(undefined));
     this.#fromChrome = options.fromChrome ?? (() => false);
     this.#attachments = options.attachments;
     this.#channels = options.channels;
@@ -1045,6 +1059,21 @@ export class OpenBotToolRouter {
               const signal = toolRequest.signal;
               if (signal?.aborted) return;
               const agent = this.#conversation.requireKnownAgent(agentId);
+              const textOnlyModel = yield* this.#textOnlyModel(agentId, toolRequest.params.turnId);
+              if (
+                textOnlyModel &&
+                toolRequest.params.tool === "screenshot" &&
+                !(isRecord(callArgs) && callArgs.save === true)
+              ) {
+                client.respond(
+                  toolRequest.id,
+                  this.#withBrowserPrimer(toolRequest.params.threadId, {
+                    success: true,
+                    contentItems: [{ type: "inputText", text: TEXT_ONLY_MODEL_IMAGE_NOTE }],
+                  }),
+                );
+                return;
+              }
               const result = yield* runClientBrowserTool(
                 this.#clientBrowser,
                 this.#chromeRequesters(agentId, toolRequest.params.turnId),
@@ -1060,7 +1089,10 @@ export class OpenBotToolRouter {
                 Effect.raceFirst(requestAborted(signal)),
               );
               if (signal?.aborted || !client.running) return;
-              client.respond(toolRequest.id, this.#withBrowserPrimer(toolRequest.params.threadId, result));
+              client.respond(
+                toolRequest.id,
+                this.#withBrowserPrimer(toolRequest.params.threadId, textOnlyModel ? withoutImages(result) : result),
+              );
               return;
             }
             if (this.#vaultItems && VAULT_ITEM_TOOLS.has(toolRequest.params.tool)) yield* this.#vaultItems.reload();
@@ -1123,15 +1155,20 @@ export class OpenBotToolRouter {
                 default: {
                   const linkVault = yield* this.#attention.linkCardVault(client, toolRequest, params);
                   if (linkVault && !("secret" in linkVault)) return linkVault;
+                  const textOnlyModel = yield* this.#textOnlyModel(agentId, params.turnId);
                   const result = yield* this.#browser.handleDynamicTool(params, {
                     onUserControl: userControl,
                     cardVault: linkVault ?? this.#attention.cardVault(client, toolRequest, params),
+                    textOnlyModel,
                   });
                   if (params.tool === "list_tabs")
                     return withClientTabs(result, this.#clientBrowser, this.#chromeRequesters(agentId, params.turnId));
-                  if (params.tool !== "screenshot") return result;
                   const workspacePath = () => this.#conversation.requireKnownAgent(agentId).workspacePath;
-                  return yield* saveBrowserScreenshot(workspacePath, params.arguments, result);
+                  const finished =
+                    params.tool === "screenshot"
+                      ? yield* saveBrowserScreenshot(workspacePath, params.arguments, result)
+                      : result;
+                  return textOnlyModel ? withoutImages(finished) : finished;
                 }
               }
             });
@@ -3772,6 +3809,14 @@ export class OpenBotToolRouter {
         (this.#tasks.isPersonThread(agentId, executionThreadId) &&
           !this.#messaging.store.linkForThread(executionThreadId) &&
           !this.#channels.store.channelForThread(executionThreadId)))
+    );
+  }
+
+  #textOnlyModel(agentId: string, turnId: string): Effect.Effect<boolean> {
+    const agent = this.#store.get(agentId);
+    if (!agent) return Effect.succeed(false);
+    return this.#modelReadsImages(agent.provider, this.#drain.modelForTurn(agentId, turnId) ?? agent.model).pipe(
+      Effect.map((reads) => reads === false),
     );
   }
 
