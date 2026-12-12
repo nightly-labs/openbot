@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { serializeChatTagReference } from "@openbot/contracts/chat-tag-references";
-import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
+import { AGENT_PROVIDERS, CONVERSATION_SNAPSHOT_MESSAGE_LIMIT, type ConversationMessage } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import { z } from "zod";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -252,6 +252,54 @@ async function create(name: string) {
   );
   await idle(agent.id);
   return agent;
+}
+
+async function checkPreviewOutsideSnapshot() {
+  const { id: agentId } = await runCauseEffect(
+    store.createAgent({ name: "Reporter", description: "Writes reports.", avatarSeed: "reporter", avatarHue: null }),
+  );
+  const threadId = store.ensureThreadIdNow(agentId);
+  const request = "Check the last two reports.";
+  const answer = "Both reports are complete.";
+  const count = CONVERSATION_SNAPSHOT_MESSAGE_LIMIT * 2;
+  const message = (index: number, author: ConversationMessage["author"], text: string): ConversationMessage => ({
+    id: `report-${index}`,
+    author,
+    text,
+    createdAt: new Date(index * 1000).toISOString(),
+    status: "completed",
+  });
+  const reply = message(count + 1, "assistant", answer);
+  database.persistConversationChanges({
+    agentId,
+    threadId,
+    activeTurnId: null,
+    changedMessages: [
+      message(0, "user", request),
+      ...Array.from({ length: count }, (_, index) => ({
+        ...message(index + 1, "assistant", "Checking the report."),
+        itemType: "commentary",
+      })),
+      reply,
+    ],
+    eventType: "conversation.updated",
+  });
+  await runCauseEffect(store.updatePreview(agentId, answer));
+  const recent = database.readConversationPage(
+    agentId,
+    threadId,
+    { type: "latest" },
+    CONVERSATION_SNAPSHOT_MESSAGE_LIMIT,
+  );
+  assert.ok(recent.pageInfo.hasOlder && recent.messages.every((item) => item.text !== request));
+  await Effect.runPromise(
+    agents.deleteConversationMessage({ agentId, messageId: reply.id }, { memberId: null, deleteAny: true }),
+  );
+  pass(
+    "A request outside the recent chat pages replaces the deleted reply",
+    database.listAgents().find((agent) => agent.id === agentId)?.preview === request &&
+      store.get(agentId)?.preview === request,
+  );
 }
 
 async function checkDeletedPreviews() {
@@ -565,6 +613,7 @@ try {
   );
 
   await checkDeletedPreviews();
+  await checkPreviewOutsideSnapshot();
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

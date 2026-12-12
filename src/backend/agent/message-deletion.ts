@@ -96,14 +96,15 @@ export class MessageDeletion {
         : withDashboardPageLinkTitles(item.text);
     const latest = current.messages.findLast(isPreviewMessage);
     const deletingLatest = latest?.id === message.id;
-    const next = deletingLatest
+    const cached = deletingLatest
       ? current.messages.findLast((item) => item.id !== message.id && isPreviewMessage(item))
       : latest;
-    const empty = current.messages.length === 1 && current.messages[0]?.id === message.id;
+    const next =
+      cached ?? this.#store.database.findLastConversationMessage(current.agentId, current.threadId, isPreviewMessage);
     return this.#store.stageDeletedPreview(
       current.agentId,
       next ? preview(next) : "",
-      deletingLatest || empty ? undefined : preview(message),
+      deletingLatest || !next ? undefined : preview(message),
     );
   }
 
