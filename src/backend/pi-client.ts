@@ -301,6 +301,13 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     logger.info("Pi has nothing to compact, so the session is already compact.", { provider: this.provider });
   });
 
+  #outputLimitText(modelProvider: string | null): string {
+    const endpoint =
+      !this.options.keyProvider &&
+      (this.options.customEndpoints?.() ?? []).some((candidate) => candidate.id === modelProvider);
+    return sourceText(endpoint ? "error.provider.outputLimitNoAnswerEndpoint" : "error.provider.outputLimitNoAnswer");
+  }
+
   #contextTooSmall(reason: string): string {
     logger.warn("A Pi request does not fit the model's context window.", {
       provider: this.provider,
@@ -1183,8 +1190,19 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         if (toolsWillRun && item.type === "dynamicToolCall") continue;
         this.#notify("item/completed", thread, { item });
       }
-      turn.failure = stop === "error" ? this.#failureText(getString(message, "errorMessage")) : null;
-      turn.failureCause = stop === "error" ? piFailureCause(getString(message, "errorMessage")) : null;
+      const outputLimitReached = stop === "length" && !piMessageAnswers(message);
+      turn.failure =
+        stop === "error"
+          ? this.#failureText(getString(message, "errorMessage"))
+          : outputLimitReached
+            ? this.#outputLimitText(getString(message, "provider"))
+            : null;
+      turn.failureCause =
+        stop === "error"
+          ? piFailureCause(getString(message, "errorMessage"))
+          : outputLimitReached
+            ? "provider_internal_error"
+            : null;
       if (stop === "aborted") turn.stopped = true;
     } else if (record.type === "tool_execution_start" || record.type === "tool_execution_end") {
       const id = getString(record, "toolCallId");
@@ -1591,6 +1609,14 @@ function piRefusalReason(body: string): string | null {
   return reason.length <= PI_REFUSAL_REASON_LIMIT
     ? reason
     : `${reason.slice(0, PI_REFUSAL_REASON_LIMIT - 1).trimEnd()}…`;
+}
+
+function piMessageAnswers(message: unknown): boolean {
+  return getArray(message, "content").some(
+    (block) =>
+      isRecord(block) &&
+      (block.type === "toolCall" || (block.type === "text" && isString(block.text) && !!block.text.trim())),
+  );
 }
 
 function piFailureCause(message: string | null): CauseCode {
