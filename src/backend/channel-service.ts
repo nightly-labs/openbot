@@ -952,20 +952,9 @@ export class ChannelService {
           item.ownerAgentId && !continued.some((entry) => entry.id === item.id) ? [item.ownerAgentId] : [],
         ),
       );
-      const releaseQuestions = this.hooks.releaseQuestions;
-      if (queuedFor.size && releaseQuestions)
-        yield* Effect.gen({ self: this }, function* () {
-          const blocked = (yield* channelSync(() => this.store.assignments(current.id))).filter(
-            (item) => item.state === "running" && queuedFor.has(item.agentId),
-          );
-          for (const { agentId, turnId, requestMessageId } of blocked) {
-            if (!turnId || !requestMessageId) continue;
-            const request = yield* channelSync(() => this.store.message(current.id, requestMessageId));
-            if (request?.author.kind !== "member" || request.author.id !== actor.id) continue;
-            const { threadId } = yield* channelSync(() => this.store.context(current.id, agentId));
-            yield* channelSync(() => releaseQuestions(agentId, threadId, turnId));
-          }
-        }).pipe(Effect.catch((failure) => Effect.sync(() => this.hooks.error(failure.cause))));
+      yield* this.#releaseQuestions(current.id, queuedFor, actor.id, null).pipe(
+        Effect.catch((failure) => Effect.sync(() => this.hooks.error(failure.cause))),
+      );
       yield* this.interruptTasks(
         current.id,
         affected.filter((item) => !continued.some((entry) => entry.id === item.id)),
@@ -1452,6 +1441,7 @@ export class ChannelService {
           task = { ...task, ownerAgentId: onlyMember };
           yield* channelSync(() => this.store.update(channel, { tasks: [task] }));
           channel = yield* channelSync(() => this.store.get(channelId));
+          yield* this.#releaseRoutedQuestions(channelId, [task]);
         }
       }
       if (!task.ownerAgentId) {
@@ -1749,6 +1739,7 @@ export class ChannelService {
           );
           if (this.#tryTasks.has(task.id)) for (const sibling of siblings) this.#tryTasks.add(sibling.id);
           this.publish(channelId);
+          yield* this.#releaseRoutedQuestions(channelId, [task, ...siblings]);
           if (siblings.length) this.#wakeAgain.add(channelId);
           channel = channelResult(yield* Effect.result(channelSync(() => this.store.get(channelId))));
         } catch (error) {
@@ -3776,6 +3767,63 @@ export class ChannelService {
       } ${CHANNEL_LANGUAGE_RULE}`,
     };
   }).bind(this);
+
+  readonly #releaseQuestions = Effect.fn("ChannelService.releaseQuestions")(function* (
+    this: ChannelService,
+    channelId: string,
+    agentIds: ReadonlySet<string>,
+    personId: string,
+    shownBeforeSequence: number | null,
+  ): Effect.fn.Return<void, ChannelOperationError> {
+    const releaseQuestions = this.hooks.releaseQuestions;
+    if (!agentIds.size || !releaseQuestions) return;
+    const blocked = (yield* channelSync(() => this.store.assignments(channelId))).filter(
+      (item) => item.state === "running" && agentIds.has(item.agentId),
+    );
+    for (const { agentId, turnId, requestMessageId } of blocked) {
+      if (!turnId || !requestMessageId) continue;
+      const request = yield* channelSync(() => this.store.message(channelId, requestMessageId));
+      if (request?.author.kind !== "member" || request.author.id !== personId) continue;
+      if (
+        shownBeforeSequence !== null &&
+        !(yield* channelSync(() =>
+          this.#questionShown(channelId, agentId, turnId, request.sequence, shownBeforeSequence),
+        ))
+      )
+        continue;
+      const { threadId } = yield* channelSync(() => this.store.context(channelId, agentId));
+      yield* channelSync(() => releaseQuestions(agentId, threadId, turnId));
+    }
+  });
+
+  readonly #releaseRoutedQuestions = Effect.fn("ChannelService.releaseRoutedQuestions")(function* (
+    this: ChannelService,
+    channelId: string,
+    tasks: readonly ChannelTask[],
+  ): Effect.fn.Return<void> {
+    const [first] = tasks;
+    if (!first) return;
+    yield* Effect.gen({ self: this }, function* () {
+      const request = yield* channelSync(() => this.store.message(channelId, first.requestMessageId));
+      const person = requestPerson(request);
+      if (!request || !person) return;
+      const owners = new Set(tasks.flatMap((item) => (item.ownerAgentId ? [item.ownerAgentId] : [])));
+      yield* this.#releaseQuestions(channelId, owners, person.id, request.sequence);
+    }).pipe(Effect.catch((failure) => Effect.sync(() => this.hooks.error(failure.cause))));
+  });
+
+  #questionShown(channelId: string, agentId: string, turnId: string, after: number, before: number): boolean {
+    return this.store
+      .messagesMentioning(channelId, after, [turnId])
+      .some(
+        (entry) =>
+          entry.sequence < before &&
+          entry.author.kind === "agent" &&
+          entry.author.id === agentId &&
+          entry.message.turnId === turnId &&
+          entry.message.questionPrompt?.resolution === null,
+      );
+  }
 
   readonly #steerEffect = Effect.fn("ChannelService.steer")(function* (
     this: ChannelService,
