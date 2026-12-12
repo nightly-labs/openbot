@@ -1,8 +1,10 @@
 import { resolve } from "node:path";
 import { chromium } from "playwright-core";
 
+const scenarios = ["direct", "blocked", "rejected", "stalled", "answer-failed", "both-failed"] as const;
+
 interface DesktopConnection {
-  scenario: "direct" | "blocked" | "rejected" | "stalled";
+  scenario: (typeof scenarios)[number];
   signalUrl: string;
   host: string;
   client: string;
@@ -23,7 +25,7 @@ async function connectDesktop({ scenario, signalUrl, host, client }: DesktopConn
   const messages: BridgeMessage[] = [];
   const next = (type: string, peerId?: string) =>
     new Promise<BridgeMessage>((resolveMessage, reject) => {
-      const timer = setTimeout(() => reject(new Error(`Missing desktop event ${type}`)), 10_000);
+      const timer = setTimeout(() => reject(new Error(`Missing desktop event ${type} for ${scenario}`)), 10_000);
       const check = () => {
         const match = messages.find((event) => event.type === type && (!peerId || event.peerId === peerId));
         if (!match) return;
@@ -48,11 +50,25 @@ async function connectDesktop({ scenario, signalUrl, host, client }: DesktopConn
     });
   connect("host", host);
   await next("signal-ready", "host");
-  if (scenario === "rejected")
+  if (scenario === "answer-failed")
+    RTCPeerConnection.prototype.createAnswer = () => Promise.reject<never>(new Error("RTC answer failed"));
+  if (scenario === "both-failed") {
+    const sendFrame = WebSocket.prototype.send;
+    WebSocket.prototype.send = function (data) {
+      if (new URL(this.url).pathname === "/v1/team-relay") this.close();
+      else sendFrame.call(this, data);
+    };
+  }
+  if (scenario === "rejected" || scenario === "both-failed")
     RTCPeerConnection.prototype.createOffer = () => Promise.reject<never>(new Error("RTC initialization failed"));
   if (scenario === "stalled") RTCPeerConnection.prototype.createOffer = () => new Promise<never>(() => {});
   connect("client", client);
   const incoming = await next("incoming-peer");
+  if (scenario === "both-failed") {
+    await next("peer-disconnected", "client");
+    if (messages.some((event) => event.type === "peer-connected")) throw new Error("A failed relay connected.");
+    return "The client detected failure of both paths";
+  }
   const caller = await next("peer-connected", "client");
   if (caller.localFingerprint?.startsWith("team-relay-v1:") !== (scenario !== "direct"))
     throw new Error("The client chose the wrong connection.");
@@ -67,6 +83,13 @@ async function connectDesktop({ scenario, signalUrl, host, client }: DesktopConn
   if ((await next("data", incoming.peerId)).data !== "first") throw new Error("The RPC changed.");
   send({ type: "send", peerId: incoming.peerId, channel: "events", data: "response" });
   if ((await next("data", "client")).data !== "response") throw new Error("The event changed.");
+  if (scenario === "stalled") {
+    messages.length = 0;
+    window.dispatchEvent(new Event("online"));
+    await next("signal-ready", "client");
+    send({ type: "send", peerId: "client", channel: "rpc", data: "after refresh" });
+    if ((await next("data", incoming.peerId)).data !== "after refresh") throw new Error("The relay did not recover.");
+  }
   send({ type: "set-private-network", peerId: "host", privateNetwork: true });
   await next("peer-disconnected", incoming.peerId);
   send({ type: "disconnect", peerId: "client" });
@@ -86,7 +109,7 @@ export async function checkDesktopRelay(signalUrl: string, tickets: () => Promis
   const browser = await chromium.launch({ channel: "chrome" });
   const results: string[] = [];
   try {
-    for (const scenario of ["direct", "blocked", "rejected", "stalled"] as const) {
+    for (const scenario of scenarios) {
       const page = await browser.newPage();
       const health = new URL("/health/ready", signalUrl);
       health.protocol = "http:";

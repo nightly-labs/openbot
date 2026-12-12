@@ -19,7 +19,7 @@ const PING = 254;
 const PONG = 253;
 const KEEPALIVE_MS = 20_000;
 const WINDOW_BYTES = 512 * 1024;
-const ACK_BYTES = 128 * 1024;
+const ACK_BYTES = 16 * 1024;
 const TAG_BYTES = 16;
 const TEXT = 128;
 const encoder = new TextEncoder();
@@ -33,7 +33,7 @@ interface RelayOptions {
   connected: (binding: { localFingerprint: string; remoteFingerprint: string }) => void;
   data: (channel: Channel, data: string | ArrayBuffer) => void;
   progress?: (received: number) => void;
-  lost: () => void;
+  lost: (selected: boolean) => void;
 }
 
 class Direction {
@@ -98,7 +98,12 @@ export class TeamRelay {
     this.#deadline = setTimeout(() => this.#fail(), 20_000);
     socket.binaryType = "arraybuffer";
     socket.onopen = () => {
-      if (!this.#closed) socket.send(options.grant);
+      if (this.#closed) return;
+      try {
+        socket.send(options.grant);
+      } catch {
+        this.#fail();
+      }
     };
     socket.onmessage = ({ data }) => {
       if (this.#closed) return;
@@ -130,9 +135,9 @@ export class TeamRelay {
   }
 
   #fail(): void {
-    const lost = this.open;
+    if (this.#closed) return;
     this.close();
-    if (lost) this.#options.lost();
+    this.#options.lost(this.#selected);
   }
 
   #select() {

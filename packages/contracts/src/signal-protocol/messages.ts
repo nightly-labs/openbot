@@ -170,6 +170,7 @@ export type SignalClientMessage =
   | SignalRelayMessage;
 
 export type SignalServerMessage =
+  | { type: "team-relay-unavailable"; version: SignalProtocolVersion; connectionId: string }
   | { type: "team-relay-grant"; version: SignalProtocolVersion; connectionId: string; grant: string }
   | { type: "account-profile-changed"; version: SignalProtocolVersion }
   | { type: "account-servers-changed"; version: SignalProtocolVersion }
@@ -187,6 +188,7 @@ export type SignalServerMessage =
   | { type: "sessions-ended"; version: SignalProtocolVersion; sessionIds: string[] }
   | {
       type: "peer-ready";
+      teamRelay?: boolean;
       version: SignalProtocolVersion;
       connectionId: string;
       sessionId: string;

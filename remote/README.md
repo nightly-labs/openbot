@@ -36,11 +36,14 @@ validation window.
 
 The host and client each set `teamRelay: true` in the Signal hello. A host in private network
 mode omits this field. Signal offers `team-relay-v1` in the client's `ready` message only if
-both peers support it and the process has room. Older peers keep the WebRTC path.
+both peers support it and the process has room. Signal also sets `teamRelay` on the host's
+`peer-ready` message so the host can wait for the relay if WebRTC setup fails. Older peers keep
+the WebRTC path.
 
 1. The client sends `team-relay-request` with its active connection ID. Signal issues one pair of
    grants per connection. It sends a different random grant to each peer on its authenticated
-   control socket. Only the grant digests stay in memory.
+   control socket. Only the grant digests stay in memory. If the last slot was taken before
+   the request arrived, Signal replies with `team-relay-unavailable`. WebRTC can still connect.
 2. Both peers open `WSS /v1/team-relay` on the same Signal server as their control sockets.
    Each sends its grant in the first text frame within 5 seconds. Each grant works once.
    Both must arrive within 20 seconds of issue. Never put a grant in a URL or log.

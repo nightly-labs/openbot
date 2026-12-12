@@ -1067,8 +1067,11 @@ export class SignalService {
         }
         if (connection.relayRequested) return;
         const grants = this.teamRelays.issue(connection.id, () => this.#teamRelayHost(peer, connection) === host);
-        if (!grants) return;
         connection.relayRequested = true;
+        if (!grants) {
+          this.#send(socket, { type: "team-relay-unavailable", version: 1, connectionId: connection.id });
+          return;
+        }
         const grant = { type: "team-relay-grant", version: 1, connectionId: connection.id } as const;
         this.#send(connection.host, { ...grant, grant: grants.host });
         this.#send(connection.client, { ...grant, grant: grants.client });
@@ -2011,12 +2014,15 @@ export class SignalService {
     return this.#isRevoked(host.claims) || this.#isRevoked(client.claims) ? null : host;
   }
 
+  #canOfferTeamRelay(peer: AuthenticatedPeer): boolean {
+    const connection = peer.connectionId && this.#connections.get(peer.connectionId);
+    return Boolean(connection && this.teamRelays.available && this.#teamRelayHost(peer, connection));
+  }
+
   #capabilities(peer: AuthenticatedPeer): { capabilities?: string[] } {
     if (peer.peer !== "ingress") {
       const capabilities = peer.goAway ? [SIGNAL_GO_AWAY_CAPABILITY, SIGNAL_RESUME_FROM_CAPABILITY] : [];
-      const connection = peer.connectionId && this.#connections.get(peer.connectionId);
-      if (connection && this.teamRelays.available && this.#teamRelayHost(peer, connection))
-        capabilities.push(SIGNAL_TEAM_RELAY_CAPABILITY);
+      if (this.#canOfferTeamRelay(peer)) capabilities.push(SIGNAL_TEAM_RELAY_CAPABILITY);
       return capabilities.length ? { capabilities } : {};
     }
     const capabilities = [
@@ -2512,6 +2518,7 @@ export class SignalService {
           type: "peer-ready",
           version: 1,
           connectionId,
+          ...(this.#canOfferTeamRelay(peer) ? { teamRelay: true } : {}),
           sessionId: claims.sessionId,
           userId: claims.userId,
           membershipId: claims.membershipId,
@@ -2907,6 +2914,7 @@ export class SignalService {
           type: "peer-ready",
           version: 1,
           connectionId,
+          ...(this.#canOfferTeamRelay(client) ? { teamRelay: true } : {}),
           sessionId: client.claims.sessionId,
           userId: client.claims.userId,
           membershipId: client.claims.membershipId,

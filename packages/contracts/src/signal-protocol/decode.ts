@@ -38,6 +38,8 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
   const version = SIGNAL_PROTOCOL_VERSION;
   const kind = value.type;
   switch (kind) {
+    case "team-relay-unavailable":
+      return { type: kind, version, connectionId: identifier(value.connectionId) };
     case "team-relay-grant":
       return {
         type: kind,
@@ -80,6 +82,7 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
         role: memberRole(value.role),
         sessionExpiresAt: timestamp(value.sessionExpiresAt),
         resumed: flag(value.resumed),
+        ...(value.teamRelay === true ? { teamRelay: true } : {}),
       };
     case "error":
       return {

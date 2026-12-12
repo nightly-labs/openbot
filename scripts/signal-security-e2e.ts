@@ -974,6 +974,7 @@ async function checkEncryptedTeamConnection(changeBinding: boolean) {
       JSON.parse(await host.next((frame) => frame.includes('"peer-ready"'), "phone peer")),
     );
     expect(ready?.type === "peer-ready" && ready.sessionId === sessionId, "The phone reached a different session.");
+    expect(ready.teamRelay === true, "The host was not told that the client supports the relay.");
     const grant = await teamRelayGrant(host, ready.connectionId);
     let binding: { localFingerprint: string; remoteFingerprint: string } | undefined;
     let signed = false;
@@ -1057,6 +1058,23 @@ async function checkEncryptedTeamConnection(changeBinding: boolean) {
     expect(await withDeadline(received.promise, "encrypted stream receive"), "Stream data changed.");
     relay.close();
     await withDeadline(disconnected.promise, "phone detects relay loss");
+    authenticated = false;
+    const retry = phone.execute({ type: "connect", id: randomUUID(), hostId, hostPublicKey });
+    const retryReady = decodeSignalServerMessage(
+      JSON.parse(
+        await host.next(
+          (frame) => frame.includes('"peer-ready"') && !frame.includes(ready.connectionId),
+          "phone retry",
+        ),
+      ),
+    );
+    expect(retryReady?.type === "peer-ready" && retryReady.teamRelay === true, "The retry did not get a new relay.");
+    const retryHost = await joinTeamRelay(await teamRelayGrant(host, retryReady.connectionId));
+    await retryHost.next((frame) => frame === SIGNAL_TEAM_RELAY_READY, "phone retry ready");
+    retryHost.socket.send(new Uint8Array(32));
+    const refused = await withDeadline(retry, "phone rejects an invalid relay key before the connection deadline");
+    expect(!refused.ok && !authenticated, "The phone accepted an invalid relay key.");
+    await withDeadline(retryHost.closed, "invalid relay key closes the socket");
   } finally {
     relay?.close();
     await phone.dispose();
@@ -1072,7 +1090,7 @@ try {
   await check("A phone without WebRTC verifies both relay keys and receives a large binary stream", async () => {
     await checkEncryptedTeamConnection(false);
     await checkEncryptedTeamConnection(true);
-    return "The phone verified the signatures, received 1 MiB, detected a closed relay and refused a changed binding.";
+    return "The phone received 1 MiB, detected relay loss, retried and refused an invalid key and a changed binding.";
   });
 
   await check("An encrypted Team record cannot be sent back to its sender", async () => {
@@ -1130,7 +1148,10 @@ try {
       await client.next((frame) => frame.includes('"permission_denied"'), "legacy grant refused");
       client.socket.send(JSON.stringify({ type: "ice-restart", version: 1, connectionId, channel: "team" }));
       await host.next((frame) => frame.includes('"ice-restart"'), "legacy ICE restart");
-      expect(!host.frames.some((frame) => frame.includes("team-relay")), "A legacy pair received a relay frame.");
+      expect(
+        !host.frames.some((frame) => frame.includes("team-relay") || frame.includes("teamRelay")),
+        "A legacy pair received a relay frame.",
+      );
       client.socket.close();
       host.socket.close();
     }
