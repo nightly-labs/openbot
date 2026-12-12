@@ -6,9 +6,14 @@
   you speak. Supertonic starts the first phrase with a shorter pause.
   **For early chat loading on a joined server, update OpenBot on the server.**
 - GPT live voice can answer simple questions directly. These exchanges stay out of your chat.
-  Your agent handles requests about your chats, files and tasks. OpenBot can load an idle Codex
-  chat while you speak. The voice can also summarize longer replies without a second model call.
+  Your agent handles requests about your chats, files and tasks. The voice can also summarize
+  longer replies without a second model call.
   **For a joined server, update OpenBot on the server.**
+
+### Fixed
+
+- If you saved a voice server while OpenBot loaded the model list, **Settings → Voice** could
+  show the old selection. It now keeps the server you saved.
 
 ### Security
 

@@ -385,15 +385,19 @@ queue. If Codex starts an automatic text turn on the temporary voice thread, the
 that turn. The agent keeps its own thread, tools and permissions.
 
 At the first words, the host can load an idle Codex chat on its existing connection. This step
-does not start an agent turn. The host waits for a handoff before it sends a request. It ignores
-differences in letter case, spaces and sentence endings when it compares the request with the
-open transcript. For other differences it waits up to 2 seconds for a match or the final words.
+does not start an agent turn. The host waits for a handoff before it sends a request. It can use
+the final transcript immediately. If the transcript is still open, the host waits up to 2 seconds
+for the final words. It can send the request sooner if the words match the handoff and have not
+changed for 0.5 seconds. The comparison ignores letter case, spaces and sentence endings.
+The host uses the order in which the user and voice started to speak. A progress update for an
+earlier request does not end a new request.
 
 The host sends updates and answers to `thread/realtime/appendSpeech`. It asks the voice to read short
 answers exactly. For longer answers the voice gives a short summary. If the quoted answer and its
 label exceed 4,000 UTF-8 bytes, the host asks a separate Codex session for a summary first. This
 keeps the end of the answer in the input to the summary. The full answer stays in the chat. The
-host removes secrets before it requests a summary and before it sends text for speech.
+host removes secrets before it requests a summary and before it sends text for speech. If the
+request fails, the voice reads a short error instead of a summary.
 
 Each member has at most one session; a new start ends the earlier one of that member, and the local
 user's session stays. The host sends the `live-voice` event (transcript parts and the end) only to the

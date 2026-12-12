@@ -92,6 +92,7 @@ function shortAnswer(text: string): string | null {
 
 const HEARD_LINE_LIMIT = 20;
 const USER_LINE_WAIT_MS = 2_000;
+const MATCH_SETTLE_MS = 500;
 const transcriptKey = (text: string) =>
   text
     .trim()
@@ -166,9 +167,18 @@ export interface LiveVoiceHooks {
 
 interface OpenUserLine {
   text: string;
-  expected: string | null;
+  updatedAt: number;
   given: boolean;
-  readonly ready: Deferred.Deferred<void>;
+  changed: Deferred.Deferred<void>;
+}
+
+interface SpokenLine {
+  readonly text: string;
+  readonly label?: "Final answer" | "Long answer";
+}
+
+function speechInput({ label, text }: SpokenLine): string {
+  return label ? `${label}: ${JSON.stringify(text)}` : text;
 }
 
 interface DeliveryUpdates {
@@ -185,7 +195,9 @@ interface LiveSession {
   readonly client: AgentClient;
   readonly cwd: string;
   threadId: string | null;
-  readonly heard: { readonly userLines: number; readonly line: LiveVoiceLine }[];
+  readonly heard: { readonly userLines: number; readonly line: LiveVoiceLine & { fromAgent?: boolean } }[];
+  readonly agentSpeech: string[];
+  assistantLine: number | null;
   userLine: OpenUserLine | null;
   userLines: number;
   lastAsk: SentAsk | null;
@@ -249,6 +261,8 @@ export class LiveVoice {
       cwd,
       threadId: null,
       heard: [],
+      agentSpeech: [],
+      assistantLine: null,
       userLine: null,
       userLines: 0,
       lastAsk: null,
@@ -349,7 +363,7 @@ export class LiveVoice {
       if (session.agentId !== event.agentId || !session.threadId) continue;
       if (session.answeredTurns.has(event.turnId)) continue;
       const answer = this.#hooks.answer(event.agentId, event.threadId, event.turnId);
-      if (answer) this.#sayAnswer(session, answer, event.turnId);
+      if (answer) this.#sayAnswer(session, { success: true, text: answer, turnId: event.turnId });
     }
   }
 
@@ -425,24 +439,24 @@ export class LiveVoice {
     userLines: number,
     pending: OpenUserLine | null,
   ) {
-    if (pending && !pending.given) {
-      pending.expected = transcriptKey(text);
-      if (!pending.expected || transcriptKey(pending.text) !== pending.expected)
-        yield* Deferred.await(pending.ready).pipe(Effect.timeoutOption(USER_LINE_WAIT_MS));
-    }
+    const expected = transcriptKey(text);
+    const matched = pending && !pending.given && transcriptKey(pending.text) === expected;
+    if (pending && !pending.given)
+      yield* settleTranscript(session, pending, expected).pipe(Effect.timeoutOption(USER_LINE_WAIT_MS));
     if (!session.threadId) return;
     const last = session.lastAsk;
     const entries = session.heard.filter((entry) => entry.userLines <= userLines);
     const heard = entries.map((entry) => entry.line);
     const partial = takePartial(session, pending);
-    if (partial) heard.push(partial);
+    if (partial) heard.splice(entries.findLastIndex((entry) => entry.userLines < userLines) + 1, 0, partial);
     if (last?.awaitingTranscript) {
       const first = heard.findIndex((line) => line.role === "user");
       const line = heard[first];
       if (line && last.words.has(requestWords(line.text))) heard.splice(first, 1);
     }
     const said = heard
-      .slice(heard.findLastIndex((line) => line.role === "assistant") + 1)
+      .slice(heard.findLastIndex((line) => line.role === "assistant" && !line.fromAgent) + 1)
+      .filter((line) => line.role === "user")
       .map((line) => line.text)
       .join("\n");
     if (!text && !said) return;
@@ -452,7 +466,9 @@ export class LiveVoice {
     session.heard.splice(0, entries.length);
     const since = Date.now();
     const waits = this.#hooks.busy(session.agentId);
-    const request = !text || (repeated && said) ? said : text;
+    const updated = matched && transcriptKey(said) !== expected;
+    const extended = words && requestWords(said).startsWith(`${words} `);
+    const request = !text || (said && (repeated || updated || extended)) ? said : text;
     const relayed: LiveVoiceRelayed = {
       shown: this.#hooks.redactForAgent(said || text),
       request: this.#hooks.redactForAgent(request),
@@ -468,14 +484,15 @@ export class LiveVoice {
           session.heard.unshift(...entries);
           session.heard.splice(0, session.heard.length - HEARD_LINE_LIMIT);
           const cause = failure.cause;
-          this.#sayAnswer(session, cause instanceof Error ? cause.message : String(cause));
+          this.#sayAnswer(session, { success: false, text: cause instanceof Error ? cause.message : String(cause) });
         },
         onSuccess: (deliveryId) => {
           if (!session.threadId) return;
           session.lastAsk = { words: new Set([words, requestWords(request)]), awaitingTranscript: !said, deliveryId };
           session.updates.set(deliveryId, { since, texts: new Set(), speech: new Set() });
           this.#answerSettled(session);
-          if (waits && session.updates.has(deliveryId)) this.#say(session, Effect.succeed(QUEUED_NOTICE), false);
+          if (waits && session.updates.has(deliveryId))
+            this.#say(session, Effect.succeed({ text: QUEUED_NOTICE }), false);
         },
       }),
     );
@@ -487,14 +504,15 @@ export class LiveVoice {
       const reply = this.#hooks.reply(session.agentId, deliveryId);
       if (!reply) continue;
       this.#dropUpdates(session, deliveryId);
-      this.#sayAnswer(session, reply.text, reply.turnId);
+      this.#sayAnswer(session, reply);
     }
   }
 
-  #sayAnswer(session: LiveSession, text: string, turnId?: string): void {
+  #sayAnswer(session: LiveSession, reply: LiveVoiceReply): void {
+    const { turnId } = reply;
     if (turnId && session.answeredTurns.has(turnId)) return;
     if (turnId) session.answeredTurns.add(turnId);
-    this.#say(session, this.#speech(session.agentId, text));
+    this.#say(session, this.#speech(session.agentId, reply));
   }
 
   #sayUpdates(snapshot: ConversationSnapshot): void {
@@ -515,7 +533,8 @@ export class LiveVoice {
             continue;
           session.readUpdates.add(message.id);
           if (Date.parse(message.createdAt) < updates.since || !showsNarration(message.text, updates.texts)) continue;
-          const fiber = this.#say(session, Effect.succeed(speechTextFromMarkdown(this.#hooks.redact(message.text))));
+          const text = speechTextFromMarkdown(this.#hooks.redact(message.text));
+          const fiber = this.#say(session, Effect.succeed({ text }));
           updates.speech.add(fiber);
           fiber.addObserver(() => updates.speech.delete(fiber));
         }
@@ -530,14 +549,15 @@ export class LiveVoice {
     for (const fiber of updates.speech) Effect.runFork(Fiber.interrupt(fiber));
   }
 
-  #speech(agentId: string, answer: string): Effect.Effect<string> {
-    const redacted = this.#hooks.redact(answer);
-    const final = (text: string) => `Final answer: ${JSON.stringify(this.#hooks.redact(text))}`;
+  #speech(agentId: string, reply: LiveVoiceReply): Effect.Effect<SpokenLine> {
+    const redacted = this.#hooks.redact(reply.text);
+    const final = (text: string): SpokenLine => ({ label: "Final answer", text });
     const speech = shortAnswer(redacted);
     if (speech) return Effect.succeed(final(speech));
+    if (!reply.success) return Effect.succeed(final(sourceText("error.team.requestFailed")));
     if (redacted.length <= SPEECH_LIMIT_BYTES) {
-      const long = `Long answer: ${JSON.stringify(redacted)}`;
-      if (Buffer.byteLength(long) <= SPEECH_LIMIT_BYTES) return Effect.succeed(long);
+      const long: SpokenLine = { label: "Long answer", text: redacted };
+      if (Buffer.byteLength(speechInput(long)) <= SPEECH_LIMIT_BYTES) return Effect.succeed(long);
     }
     return this.#hooks.summarize(agentId, summaryPrompt(redacted)).pipe(
       Effect.map((summary) => summary.trim() || LONG_ANSWER_FALLBACK),
@@ -551,17 +571,24 @@ export class LiveVoice {
     );
   }
 
-  #say(session: LiveSession, text: Effect.Effect<string>, ordered = true): Fiber.Fiber<void> {
-    const say = text.pipe(
-      Effect.flatMap((speech) => {
+  #say(session: LiveSession, speech: Effect.Effect<SpokenLine>, ordered = true): Fiber.Fiber<void> {
+    const say = speech.pipe(
+      Effect.flatMap((line) => {
         const threadId = session.threadId;
-        if (!speech || !threadId || !this.#sessions.has(session.id)) return Effect.void;
+        if (!line.text || !threadId || !this.#sessions.has(session.id)) return Effect.void;
+        const text = this.#hooks.redact(line.text);
+        const input = this.#hooks.redact(speechInput({ ...line, text }));
         return session.client
-          .request("thread/realtime/appendSpeech", { threadId, text: this.#hooks.redact(speech) }, decodeRecordResponse)
+          .request("thread/realtime/appendSpeech", { threadId, text: input }, decodeRecordResponse)
           .pipe(
-            Effect.catch((failure) =>
-              Effect.sync(() => logger.warn("Live voice could not say an answer.", { error: failure })),
-            ),
+            Effect.match({
+              onSuccess: () => {
+                if (line.label === "Long answer") return;
+                session.agentSpeech.push(requestWords(text));
+                if (session.agentSpeech.length > HEARD_LINE_LIMIT) session.agentSpeech.shift();
+              },
+              onFailure: (failure) => logger.warn("Live voice could not say an answer.", { error: failure }),
+            }),
           );
       }),
     );
@@ -657,30 +684,64 @@ export class LiveVoice {
   }
 }
 
+const settleTranscript = Effect.fn("LiveVoice.settleTranscript")(function* (
+  session: LiveSession,
+  pending: OpenUserLine,
+  expected: string,
+) {
+  while (session.userLine === pending) {
+    const changed = Deferred.await(pending.changed);
+    if (!expected || transcriptKey(pending.text) !== expected) {
+      yield* changed;
+      continue;
+    }
+    const remaining = pending.updatedAt + MATCH_SETTLE_MS - performance.now();
+    if (remaining <= 0) return;
+    yield* changed.pipe(Effect.timeoutOption(Math.ceil(remaining)));
+  }
+});
+
 function trackTranscript(session: LiveSession, role: LiveVoiceLine["role"], final: boolean, text: string): void {
   const clean = text.trim();
   if (!final) {
-    if (role !== "user") return;
+    if (role === "assistant") {
+      if (clean) session.assistantLine ??= session.userLines;
+      return;
+    }
     if (!session.userLine) {
       if (!clean) return;
       session.userLines += 1;
-      session.userLine = { text: "", expected: null, given: false, ready: Deferred.makeUnsafe<void>() };
+      session.userLine = { text, updatedAt: performance.now(), given: false, changed: Deferred.makeUnsafe<void>() };
+      return;
     }
     const line = session.userLine;
     line.text += text;
-    if (line.expected && transcriptKey(line.text) === line.expected) Deferred.doneUnsafe(line.ready, Effect.void);
+    if (clean) {
+      line.updatedAt = performance.now();
+      const changed = line.changed;
+      line.changed = Deferred.makeUnsafe<void>();
+      Deferred.doneUnsafe(changed, Effect.void);
+    }
     return;
   }
   const pending = role === "user" ? session.userLine : null;
   if (role === "user" && !pending && clean) session.userLines += 1;
-  if (clean && !pending?.given && session.userLines > 0) {
-    session.heard.push({ userLines: session.userLines, line: { role, text: clean } });
+  const userLines = role === "assistant" ? (session.assistantLine ?? session.userLines) : session.userLines;
+  if (role === "assistant") session.assistantLine = null;
+  const words = clean || pending?.text.trim();
+  if (words && !pending?.given && userLines > 0) {
+    const index = role === "assistant" ? session.agentSpeech.indexOf(requestWords(words)) : -1;
+    if (index >= 0) session.agentSpeech.splice(0, index + 1);
+    const at = session.heard.findLastIndex((entry) =>
+      role === "assistant" ? entry.userLines <= userLines : entry.userLines < userLines,
+    );
+    session.heard.splice(at + 1, 0, { userLines, line: { role, text: words, fromAgent: index >= 0 } });
     if (session.heard.length > HEARD_LINE_LIMIT) session.heard.shift();
   }
   if (pending) {
     if (clean) pending.text = clean;
     session.userLine = null;
-    Deferred.doneUnsafe(pending.ready, Effect.void);
+    Deferred.doneUnsafe(pending.changed, Effect.void);
   }
 }
 

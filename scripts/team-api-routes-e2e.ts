@@ -19018,6 +19018,7 @@ try {
     const capabilities = [LIVE_VOICE_CAPABILITY];
     const v9 = { capabilities, protocol: TEAM_PROTOCOL_V9 };
     const starts = () => callsOf("startLiveVoice").length;
+    const current = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
     const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: 8 });
     check(
@@ -19027,6 +19028,12 @@ try {
       [summary(compatibility), list(field(older.body, "capabilities")).length],
     );
     const start = { agentId: "agent-ada", sdp: "offer-1", voice: "maple" };
+    check(
+      "only protocol 10 clients can prepare a voice agent on the host",
+      list(field(current.body, "capabilities")).includes(VOICE_AGENT_PREPARE_CAPABILITY) &&
+        !list(field(compatibility.body, "capabilities")).includes(VOICE_AGENT_PREPARE_CAPABILITY),
+      summary(current),
+    );
     const prepare = (agentId: string, capabilities: string[] = [VOICE_AGENT_PREPARE_CAPABILITY]) =>
       call("POST", VOICE_AGENT_PREPARE_ROUTE, {
         token: bobToken,

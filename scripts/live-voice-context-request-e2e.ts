@@ -3,6 +3,7 @@ import { EventEmitter, on, once } from "node:events";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { AgentSummary, VoiceLiveEvent } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { redactSecrets } from "@openbot/logging";
 import { Deferred, Effect, Schema } from "effect";
 import { LiveVoice, type LiveVoiceRelayed, type LiveVoiceReply } from "../src/backend/agent/live-voice";
@@ -125,10 +126,10 @@ class VoiceServer extends EventEmitter<ClientEvents> implements AgentClient {
     });
   }
 
-  voiceSays(text: string) {
+  voiceSays(text: string, final = true) {
     this.emit("notification", {
-      method: "thread/realtime/transcript/done",
-      params: { threadId: THREAD, role: "assistant", text },
+      method: final ? "thread/realtime/transcript/done" : "thread/realtime/transcript/delta",
+      params: { threadId: THREAD, role: "assistant", ...(final ? { text } : { delta: text }) },
     });
   }
 
@@ -251,10 +252,9 @@ try {
 
   server.userSays("Where is ", false);
   server.userSays("my train?", false);
-  const trainReply = server.speechAfter(() => server.handoff("train", "where is  my train"));
+  await server.speechAfter(() => server.handoff("train", "where is  my train"));
   assert.equal(delivered[4]?.shown, "Where is my train?");
   assert.equal(delivered[4]?.request, "where is  my train");
-  await trainReply;
   server.userSays(" ", false);
   server.userSays("Where is my train?");
   server.handoff("train-repeat", "Where is my train?");
@@ -271,6 +271,7 @@ try {
   assert.match(queued, /queue/);
   server.handoff("check-again", "Check the booking.");
   busy = false;
+  server.userSays("And my seat.");
   const progress = await server.speechAfter(() =>
     voice.observe({
       type: "conversation",
@@ -296,10 +297,12 @@ try {
   assert.equal(progress, "Checking redacted.");
   assert.ok(!server.answers.includes(progress));
   const next = once(server, "delivery", { signal: AbortSignal.timeout(5_000) });
-  server.userSays("And my seat.");
-  server.handoff("seat", "And my seat.");
+  server.voiceSays(progress);
+  server.handoff("seat", "Check the booking.");
   await next;
   assert.equal(delivered.length, 8);
+  assert.equal(delivered.at(-1)?.request, "And my seat.");
+  assert.equal(delivered.at(-1)?.shown, "And my seat.");
   answer = { success: true, text: "Seat 12.", turnId: "agent-turn" };
   assert.equal(await server.speechAfter(completed), "Seat 12.");
   completed();
@@ -433,6 +436,58 @@ try {
     ],
   });
   server.userSays("Find private-value in my notes.");
+
+  server.userSays("Call Marta", false);
+  const beforeQualifier = delivered.length;
+  const qualified = server.speechAfter(() => server.handoff("qualified", "Call Marta"));
+  assert.equal(delivered.length, beforeQualifier);
+  server.userSays(" at five.", false);
+  server.userSays("Call Marta at five.");
+  await qualified;
+  assert.equal(delivered.length, beforeQualifier + 1);
+  assert.equal(delivered.at(-1)?.shown, "Call Marta at five.");
+  assert.equal(delivered.at(-1)?.request, "Call Marta at five.");
+
+  server.userSays("Send the draft", false);
+  const correction = server.speechAfter(() => server.handoff("correction", "Send the draft."));
+  server.userSays("Do not send the draft.");
+  await correction;
+  assert.equal(delivered.at(-1)?.shown, "Do not send the draft.");
+  assert.equal(delivered.at(-1)?.request, "Do not send the draft.");
+
+  server.userSays("Capital of Italy?", false);
+  server.voiceSays("Rome.");
+  server.userSays("Capital of Italy?");
+  server.userSays("Open my file.");
+  await server.speechAfter(() => server.handoff("file-after-rome", RELAY_CONTEXT_COPY));
+  assert.deepEqual(delivered.at(-1), {
+    shown: "Open my file.",
+    request: "Open my file.",
+    heard: [
+      { role: "user", text: "Capital of Italy?" },
+      { role: "assistant", text: "Rome." },
+      { role: "user", text: "Open my file." },
+    ],
+  });
+
+  server.userSays("Capital of Spain?");
+  server.voiceSays("Mad", false);
+  server.userSays("Open my notes.");
+  server.voiceSays("Madrid.");
+  await server.speechAfter(() => server.handoff("interrupted", RELAY_CONTEXT_COPY));
+  assert.equal(delivered.at(-1)?.shown, "Open my notes.");
+  assert.equal(delivered.at(-1)?.request, "Open my notes.");
+
+  const beforeErrors = summaries.length;
+  const failed = sourceText("error.team.requestFailed");
+  server.userSays("Check my seat.");
+  sendError = new Error("Cannot send private-value. ".repeat(40));
+  assert.equal(await server.speechAfter(() => server.handoff("cannot-send", "Check my seat.")), failed);
+  sendError = null;
+  answer = { success: false, text: "Cannot find private-value. ".repeat(400) };
+  assert.equal(await server.speechAfter(() => server.handoff("cannot-find", "Check my seat.")), failed);
+  assert.equal(summaries.length, beforeErrors);
+  assert.equal(delivered.at(-1)?.shown, "Check my seat.");
 
   const beforeStop = delivered.length;
   server.userSays("Unfinished", false);

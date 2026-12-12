@@ -244,6 +244,10 @@ try {
     saved,
   );
   check("the saved settings do not hold the key", !JSON.stringify(saved).includes(KEY));
+  await page
+    .getByRole("button", { name: t("settings.voice.recognition.changeLabel"), exact: true })
+    .and(page.locator(":enabled"))
+    .waitFor();
   const summary = (await serverSection(page).innerText()).replace(/\s+/gu, " ");
   check(
     "the Voice tab shows the server, its models and its voice",
