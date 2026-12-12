@@ -2081,6 +2081,20 @@ clients offer it for Claude only there: on this computer by its platform, and on
 `providers-v3`, which only a host that can run a pasted code advertises. Mobile
 does not offer it yet: the phone signs an account in on the page that the host relays.
 
+An added Gemini account signs in with the same `agy acp --login` link and code as the default
+account (`ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN`, piped input, so it runs on every platform). This
+computer offers it on Linux and Windows. A host on any platform advertises the
+`antigravity-account-code-sign-in-v1` marker (Team API v10) with the providers admin, and the
+desktop with a joined server, the web client and mobile then show "Add account with code" and
+"Log in with code" for Gemini through the released `provider-account-code-v1` routes. A host before
+the marker has the same sign-in (since v0.79.0), but a client cannot know it, so the clients hide the
+action there (#27061). When the CLI cannot open a browser on the host ("No browser is available here" or
+"couldn't open a web browser"), the ACP sign-in fails with `error.provider.geminiNoBrowserUseCode`.
+When the browser sign-in of an account comes from another device, the host stops before it opens a
+page and names the code action: `error.provider.geminiOtherDeviceAccount` ("Add account with code")
+for a new account, `error.provider.geminiOtherDeviceUseCode` ("Log in with code") for an account
+that is already added.
+
 ### Disconnect the own sign-in
 
 Settings > Providers shows **Disconnect** in the ⋯ menu of the connected own sign-in of Claude,

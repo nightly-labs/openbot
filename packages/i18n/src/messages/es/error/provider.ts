@@ -546,7 +546,7 @@ export const messages = {
   "error.provider.geminiOtherDeviceUseCode":
     "Gemini solo puede mostrar su página de inicio de sesión en el equipo que lo ejecuta. Elige «Usar código», abre el enlace en cualquier dispositivo y pega el código.",
   "error.provider.geminiOtherDeviceAccount":
-    "Gemini solo puede mostrar su página de inicio de sesión en el equipo que lo ejecuta. Añade esta cuenta en ese equipo.",
+    "Gemini solo puede mostrar su página de inicio de sesión en el equipo que lo ejecuta. Elige «Añadir cuenta con código», abre el enlace en cualquier dispositivo y pega el código.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini no pudo abrir la página de inicio de sesión. Instala un navegador y xdg-utils, y conéctate desde una sesión de escritorio en este host. Un servidor sin escritorio no puede completar este inicio de sesión.",
   "error.provider.geminiBrowserOpenFailed":
