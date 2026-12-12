@@ -730,7 +730,11 @@ export function ConversationTimeline() {
     const watch = props.serverInstall;
     return marker.kind === "server-install" && watch ? { marker, watch } : undefined;
   };
-  const virtualMessageRows = createMemo(() => messageVirtualizer.getVirtualItems());
+  const virtualMessageRows = createMemo(() => {
+    const rows = messageVirtualizer.getVirtualItems();
+    const shown = timelineIndexById();
+    return rows.every((row) => shown.has(row.key)) ? rows : rows.filter((row) => shown.has(row.key));
+  });
   let timelineScrollElement: HTMLDivElement | undefined;
   const subagentDock = createSubagentDock({
     rows: timelineMessages,
