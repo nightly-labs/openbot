@@ -90,21 +90,17 @@ function webAgentTasksPort(
   };
   return {
     listTasks: async (agentId) => {
-      const snapshot = await run((host) =>
-        untrack(branchable)
-          ? Effect.gen(function* () {
-              const tasks = yield* listAgentTasks(host, agentId);
-              return withAgentThreadBranches(tasks, yield* listAgentThreadBranches(host, agentId));
-            })
-          : listAgentTasks(host, agentId),
-      );
-      const withRequests = untrack(requested)
-        ? withAgentThreadRequests(
-            snapshot,
-            await request()("POST", AGENT_THREAD_REQUESTS_ROUTES.list, decodeThreadRequests, { agentId }),
-          )
-        : snapshot;
-      return untrack(queued) ? withAgentThreadQueues(withRequests, await readQueues(agentId)) : withRequests;
+      const [tasks, branches, requests, queues] = await Promise.all([
+        run((host) => listAgentTasks(host, agentId)),
+        untrack(branchable) ? run((host) => listAgentThreadBranches(host, agentId)) : Promise.resolve(null),
+        untrack(requested)
+          ? request()("POST", AGENT_THREAD_REQUESTS_ROUTES.list, decodeThreadRequests, { agentId })
+          : Promise.resolve(null),
+        untrack(queued) ? readQueues(agentId) : Promise.resolve(null),
+      ]);
+      const withBranches = branches ? withAgentThreadBranches(tasks, branches) : tasks;
+      const withRequests = requests ? withAgentThreadRequests(withBranches, requests) : withBranches;
+      return queues ? withAgentThreadQueues(withRequests, queues) : withRequests;
     },
     get queue() {
       return queued() ? queue : undefined;
@@ -145,7 +141,9 @@ function webAgentTasksPort(
 }
 
 export function createWebAgentThreads(options: {
-  workspace: Pick<WebWorkspace, "state" | "onHostEvent" | "onHostResync">;
+  workspace: Pick<WebWorkspace, "onHostEvent" | "onHostResync"> & {
+    state: Pick<WebWorkspace["state"], "selectedId" | "capabilities"> & { host: { hostId: string } | null };
+  };
   hostId: string;
   request: () => TeamApiRequest;
 }) {

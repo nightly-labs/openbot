@@ -2827,6 +2827,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     return () => compactContext(agent.id);
   });
   const [selectedWaits, setSelectedWaits] = createSignal<AgentWaitsSnapshot | null>(null);
+  const cachedWaits = new Map<string, AgentWaitsSnapshot>();
   let waitsRequest = 0;
   const loadSelectedWaits = (agentId: string | null, supported: boolean) => {
     waitsRequest += 1;
@@ -2836,27 +2837,47 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       setSelectedWaits(null);
       return;
     }
+    const cached = cachedWaits.get(agentId);
+    if (cached) setSelectedWaits(cached);
     void listWaits(agentId).then(
       (snapshot) => {
+        cachedWaits.set(agentId, snapshot);
         if (request === waitsRequest) setSelectedWaits(snapshot);
       },
       () => {
-        if (request === waitsRequest) setSelectedWaits(null);
+        if (request === waitsRequest && !cached) setSelectedWaits(null);
       },
     );
   };
   const waitsKey = createMemo(
-    () => ({
-      agentId: workspace.state.selectedId ?? null,
-      turnId: workspace.conversation()?.page?.activeTurnId ?? null,
-      supported: workspace.state.capabilities.includes(AGENT_WAITS_CAPABILITY),
-    }),
+    () => {
+      const page = workspace.conversation()?.page;
+      return {
+        agentId: workspace.state.selectedId ?? null,
+        turnId: page?.activeTurnId ?? null,
+        ready: workspace.state.status === "online" && Boolean(page),
+        supported: workspace.state.capabilities.includes(AGENT_WAITS_CAPABILITY),
+      };
+    },
     {
       equals: (before, after) =>
-        before.agentId === after.agentId && before.turnId === after.turnId && before.supported === after.supported,
+        before.agentId === after.agentId &&
+        before.turnId === after.turnId &&
+        before.ready === after.ready &&
+        before.supported === after.supported,
     },
   );
-  createEffect(waitsKey, ({ agentId, supported }) => loadSelectedWaits(agentId, supported));
+  createEffect(waitsKey, ({ agentId, ready, supported }) => {
+    if (!agentId || !supported) {
+      loadSelectedWaits(null, false);
+      return;
+    }
+    if (!ready) {
+      setSelectedWaits(cachedWaits.get(agentId) ?? null);
+      return;
+    }
+    loadSelectedWaits(agentId, true);
+  });
   const visibleWaits = () => {
     const snapshot = selectedWaits();
     return snapshot && snapshot.agentId === workspace.state.selectedId ? snapshot.waits : undefined;
@@ -2972,8 +2993,9 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     routines: RoutineFields[];
     current: boolean;
   } | null>(null);
+  const cachedRoutines = new Map<string, RoutineFields[]>();
   let routinesRequest = 0;
-  function loadSelectedRoutines(agentId: string | null): void {
+  function loadSelectedRoutines(agentId: string | null, force = false): void {
     routinesRequest += 1;
     const request = routinesRequest;
     const api = runtime.routines;
@@ -2981,9 +3003,15 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       setSelectedRoutines(null);
       return;
     }
+    const cached = cachedRoutines.get(agentId);
+    if (!force && cached) {
+      setSelectedRoutines({ agentId, routines: cached, current: true });
+      return;
+    }
     setSelectedRoutines((snapshot) => (snapshot?.agentId === agentId ? { ...snapshot, current: false } : null));
     void api.listRoutines(agentId).then(
       (routines) => {
+        cachedRoutines.set(agentId, routines);
         if (request === routinesRequest) setSelectedRoutines({ agentId, routines, current: true });
       },
       () => undefined,
@@ -2993,12 +3021,23 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     () => (workspace.state.status === "online" ? (workspace.state.selectedId ?? null) : null),
     (agentId) => loadSelectedRoutines(agentId),
   );
-  onSettled(() =>
-    runtime.routines?.onEvent((event) => {
-      if (event.type === "routines-changed" && event.agentId === untrack(() => workspace.state.selectedId))
-        loadSelectedRoutines(event.agentId);
-    }),
-  );
+  onSettled(() => {
+    const stopRoutines = runtime.routines?.onEvent((event) => {
+      if (event.type !== "routines-changed") return;
+      cachedRoutines.delete(event.agentId);
+      if (event.agentId === untrack(() => workspace.state.selectedId)) loadSelectedRoutines(event.agentId, true);
+    });
+    const stopResync = workspace.onHostResync(() => {
+      cachedRoutines.clear();
+      cachedWaits.clear();
+      const agentId = untrack(() => workspace.state.selectedId);
+      if (agentId && untrack(() => workspace.state.status) === "online") loadSelectedRoutines(agentId, true);
+    });
+    return () => {
+      stopRoutines?.();
+      stopResync();
+    };
+  });
   const routineSnapshot = () => {
     const snapshot = selectedRoutines();
     return snapshot && snapshot.agentId === workspace.state.selectedId ? snapshot : undefined;
@@ -3204,6 +3243,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   createEffect(
     () => workspace.state.host?.hostId,
     () => {
+      cachedRoutines.clear();
+      cachedWaits.clear();
       usageReading.reset();
       view.reset();
       setCreating(false);
@@ -4756,7 +4797,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   loaded={Boolean(workspace.conversation()?.page)}
                   hasOlder={workspace.conversation()?.page?.pageInfo.hasOlder}
                   unloadedHistory={unloadedHistory(workspace.conversation()?.page?.pageInfo)}
-                  loadingOlder={workspace.conversation()?.loading}
+                  loadingOlder={workspace.conversation()?.olderLoading === true}
                   olderError={workspace.conversation()?.olderError ?? null}
                   activeTurnId={workspace.conversation()?.page?.activeTurnId}
                   activityDetail={

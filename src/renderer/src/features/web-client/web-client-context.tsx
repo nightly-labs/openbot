@@ -153,6 +153,7 @@ interface WebConversation {
   draft: string;
   attachments: AttachmentSummary[];
   loading: boolean;
+  olderLoading?: boolean;
   error?: string | null;
   trimmed?: boolean;
   olderError?: string | null;
@@ -160,17 +161,23 @@ interface WebConversation {
 }
 
 const LATEST_PAGE_SIZE = 50;
+const INITIAL_PAGE_SIZE = 24;
 const OPEN_CHAT_RETAINED_MESSAGES = LATEST_PAGE_SIZE * 3;
 const PRELOADED_AGENTS = 3;
+const PREFETCHED_AGENTS = 20;
 const PRELOAD_CONCURRENCY = 2;
 const EVENT_READS_INTERVAL_MS = 1_000;
 
 function trimToLatestPage(conversation: WebConversation): void {
   const page = conversation.page;
   if (!page) return;
-  conversation.trimmed = true;
+  const wasAround = conversation.around === true;
   conversation.around = false;
-  if (page.messages.length <= LATEST_PAGE_SIZE) return;
+  if (page.messages.length <= LATEST_PAGE_SIZE) {
+    if (wasAround) conversation.trimmed = true;
+    return;
+  }
+  conversation.trimmed = true;
   const kept = page.messages.slice(-LATEST_PAGE_SIZE);
   const removedById = new Map(page.messages.slice(0, -LATEST_PAGE_SIZE).map((message) => [message.id, message]));
   const references: Record<string, ConversationMessage> = {};
@@ -356,6 +363,24 @@ export function createWebWorkspace(
   const conversationReads = new Map<string, number>();
   const aroundReads = new Map<string, number>();
   const heldDeltas = new Map<string, Array<Extract<AgentEvent, { type: "conversation-delta" }>>>();
+  let selectionFrameTimer: ReturnType<typeof setTimeout> | null = null;
+  let cancelIdlePrefetch: (() => void) | null = null;
+  function stopBackgroundTimers(): void {
+    if (selectionFrameTimer !== null) {
+      clearTimeout(selectionFrameTimer);
+      selectionFrameTimer = null;
+    }
+    cancelIdlePrefetch?.();
+    cancelIdlePrefetch = null;
+  }
+  function scheduleSaveSelectedAgent(targetHostId: string, id: string): void {
+    if (selectionFrameTimer !== null) clearTimeout(selectionFrameTimer);
+    selectionFrameTimer = setTimeout(() => {
+      selectionFrameTimer = null;
+      if (disposed || hostId !== targetHostId || selectedId !== id || state.status !== "online") return;
+      saveRemoteWorkspaceFrame(props.accountId, targetHostId, { selectedAgentId: id });
+    }, 0);
+  }
   const hostEventListeners = new Set<(event: AgentEvent | TeamRealtimeEvent) => void>();
   const hostResyncListeners = new Set<() => void>();
   let resyncedGeneration = -1;
@@ -1341,6 +1366,7 @@ export function createWebWorkspace(
       });
   }
   function clearRevokedWorkspace(): void {
+    stopBackgroundTimers();
     if (hostId) {
       deleteRemoteWorkspaceFrame(props.accountId, hostId);
       void deleteSavedServerPictures(props.accountId, hostId);
@@ -1450,6 +1476,7 @@ export function createWebWorkspace(
     return promise;
   }
   async function connectWorkspace(host: RemoteTeamHost, opened: boolean, takeOver: boolean) {
+    stopBackgroundTimers();
     const current = ++generation;
     const sameHost = hostId === host.hostId;
     const keepWorkspace = sameHost && state.workspaceLoaded;
@@ -1651,10 +1678,15 @@ export function createWebWorkspace(
         markRemoteSync("conversation-ready");
       }
       if (disposed || current !== generation) return;
-      void preloadRecent(
-        recentAgentIds.filter((id) => id !== first?.id && agents.some((agent) => agent.id === id)),
-        current,
+      const hidden = new Set(state.userHiddenAgents.map((entry) => entry.agentId));
+      const orderedIds = [
+        ...recentAgentIds,
+        ...agents.filter((agent) => !hidden.has(agent.id)).map((agent) => agent.id),
+      ];
+      const uniqueIds = [...new Set(orderedIds)].filter(
+        (id) => id !== first?.id && agents.some((agent) => agent.id === id),
       );
+      void preloadRecent(uniqueIds, current);
       loadQueues(agents.flatMap((agent) => (agent.id === first?.id ? [] : [agent.id])));
     } catch (error) {
       if (disposed || current !== generation) return;
@@ -1778,7 +1810,11 @@ export function createWebWorkspace(
       });
   }
 
-  async function load(id: string, older = false, openingChat = false) {
+  function latestPageSize(id: string) {
+    return (state.reads[id]?.unreadCount ?? 0) > 0 ? LATEST_PAGE_SIZE : INITIAL_PAGE_SIZE;
+  }
+
+  async function load(id: string, older = false, openingChat = false, limitOverride?: number) {
     const current = generation;
     const previous = state.conversations[id];
     if (older && previous?.trimmed) {
@@ -1787,9 +1823,15 @@ export function createWebWorkspace(
     }
     const before = older ? (previous?.page?.pageInfo.olderCursor ?? undefined) : undefined;
     if (older && !before) return;
+    if (older)
+      setState((draft) => {
+        const item = draft.conversations[id];
+        if (item) item.olderLoading = true;
+      });
     conversationReads.set(id, (conversationReads.get(id) ?? 0) + 1);
+    const limit = limitOverride ?? (older ? LATEST_PAGE_SIZE : latestPageSize(id));
     try {
-      const page = await runtime.conversation(id, before, false, openingChat);
+      const page = await runtime.conversation(id, before, false, openingChat, limit);
       if (disposed || current !== generation) return;
       if (page.agentId !== id) throw new Error(currentText().t("webClient.error.otherConversation"));
       setState((draft) => {
@@ -1798,6 +1840,22 @@ export function createWebWorkspace(
         const old = item.page?.threadId === page.threadId ? item.page : null;
         if (old && page.revision < old.revision) return;
         if (older && (item.trimmed || old?.pageInfo.olderCursor !== before)) return;
+        if (
+          !older &&
+          old &&
+          !item.trimmed &&
+          !item.around &&
+          page.revision === old.revision &&
+          page.messages.length === old.messages.length &&
+          (page.readState === undefined ? old.readState === undefined : sameReadState(old.readState, page.readState))
+        ) {
+          if (page.readState) draft.reads[id] = page.readState;
+          item.loading = false;
+          item.olderLoading = false;
+          item.error = null;
+          item.olderError = null;
+          return;
+        }
         const merge = older ? "older" : old && !item.trimmed ? "latest" : "replace";
         const around = !older && merge === "latest" && item.around === true && page.pageInfo.hasOlder;
         const resolvedRequests = new Set(
@@ -1834,6 +1892,7 @@ export function createWebWorkspace(
         if (!older && draft.selectedId === id) item.trimmed = false;
         if (!older && !around) item.around = false;
         item.loading = false;
+        item.olderLoading = false;
         item.error = null;
         item.olderError = null;
       });
@@ -1846,6 +1905,7 @@ export function createWebWorkspace(
           const item = draft.conversations[id];
           if (!item) return;
           item.loading = false;
+          item.olderLoading = false;
           if (older) item.olderError = currentText().errorMessage(error, currentText().t("chat.history.olderFailed"));
           else item.error = currentText().t("webClient.error.requestFailed");
         });
@@ -2026,9 +2086,9 @@ export function createWebWorkspace(
   async function select(id: string, openingChat = false) {
     const current = generation;
     selectedId = id;
+    runtime.focusSync?.(id);
     if (partialQueues.has(id)) loadQueue(id);
-    if (state.status === "online" && state.host)
-      saveRemoteWorkspaceFrame(props.accountId, state.host.hostId, { selectedAgentId: id });
+    if (state.status === "online" && state.host) scheduleSaveSelectedAgent(state.host.hostId, id);
     setState((draft) => {
       const previous = draft.selectedId;
       if (previous && previous !== id) {
@@ -2052,23 +2112,68 @@ export function createWebWorkspace(
       report(error);
     }
   }
+  async function preloadOne(id: string, current: number): Promise<void> {
+    if (
+      disposed ||
+      current !== generation ||
+      state.conversations[id]?.page ||
+      state.userHiddenAgents.some((entry) => entry.agentId === id)
+    )
+      return;
+    setState((draft) => {
+      draft.conversations[id] ??= { page: null, draft: "", attachments: [], loading: false, trimmed: true };
+    });
+    try {
+      await load(id, false, false, INITIAL_PAGE_SIZE);
+    } catch {}
+  }
+  function scheduleIdlePrefetch(ids: readonly string[], current: number): void {
+    cancelIdlePrefetch?.();
+    cancelIdlePrefetch = null;
+    if (ids.length === 0 || typeof window.requestIdleCallback !== "function") return;
+    const queue = [...ids];
+    let stopped = false;
+    let idleHandle: number | undefined;
+    const next = () => {
+      if (stopped || disposed || current !== generation) return;
+      const id = queue.shift();
+      if (!id) {
+        cancelIdlePrefetch = null;
+        return;
+      }
+      idleHandle = window.requestIdleCallback(() => {
+        idleHandle = undefined;
+        if (stopped || disposed || current !== generation || document.hidden) {
+          cancelIdlePrefetch = null;
+          return;
+        }
+        if (state.conversations[id]?.page) {
+          next();
+          return;
+        }
+        void preloadOne(id, current).finally(next);
+      });
+    };
+    cancelIdlePrefetch = () => {
+      stopped = true;
+      if (idleHandle !== undefined) window.cancelIdleCallback(idleHandle);
+    };
+    next();
+  }
   async function preloadRecent(ids: readonly string[], current: number) {
-    const pending = ids.slice(0, PRELOADED_AGENTS);
+    const immediate = ids.slice(0, PRELOADED_AGENTS);
+    const deferred = ids.slice(PRELOADED_AGENTS, PREFETCHED_AGENTS);
     let next = 0;
     const worker = async () => {
-      while (next < pending.length) {
+      while (next < immediate.length) {
         if (disposed || current !== generation) return;
-        const id = pending[next++];
+        const id = immediate[next++];
         if (!id || state.conversations[id]) continue;
-        setState((draft) => {
-          draft.conversations[id] ??= { page: null, draft: "", attachments: [], loading: false, trimmed: true };
-        });
-        try {
-          await load(id);
-        } catch {}
+        await preloadOne(id, current);
       }
     };
-    await Promise.all(Array.from({ length: Math.min(PRELOAD_CONCURRENCY, pending.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(PRELOAD_CONCURRENCY, immediate.length) }, worker));
+    if (!disposed && current === generation) scheduleIdlePrefetch(deferred, current);
   }
   let readsLoad: { generation: number; promise: Promise<void> } | null = null;
   let pendingReads = false;
@@ -2442,6 +2547,7 @@ export function createWebWorkspace(
     return () => {
       disposed = true;
       generation += 1;
+      stopBackgroundTimers();
       if (readsTimer) clearTimeout(readsTimer);
       readsTimer = null;
       recovery.dispose();
