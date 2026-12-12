@@ -570,10 +570,9 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
         const level = loudness * loudness;
         shown += (level - shown) * (level > shown ? 0.7 : 0.45);
         const value = shown;
-        if (step === "listening")
-          setState((draft) => {
-            draft.levels = [...draft.levels.slice(1), value];
-          });
+        setState((draft) => {
+          draft.levels = [...draft.levels.slice(1), value];
+        });
         silentFor = loudness >= SPEECH_LOUDNESS ? 0 : silentFor + LEVEL_INTERVAL_MS;
         if (
           !current.spoke &&

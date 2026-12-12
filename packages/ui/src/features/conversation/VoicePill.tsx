@@ -96,6 +96,7 @@ export function VoicePill(props: VoicePillProps) {
   const downloadProgress = () => (props.phase === "starting" ? (props.downloadProgress ?? null) : null);
   const downloading = () => downloadProgress() !== null;
   const hearing = () => props.phase === "listening" && !props.muted;
+  const micOpen = () => (props.phase === "listening" || props.phase === "thinking") && !props.muted;
   const micOff = () => props.muted && !push();
   const live = () =>
     !micOff() && (props.phase === "listening" || props.phase === "thinking" || props.phase === "speaking");
@@ -329,7 +330,7 @@ export function VoicePill(props: VoicePillProps) {
         <div class="voice-pill-talk-slot" data-downloading={downloading() ? "" : undefined} ref={slot}>
           <div class="voice-pill-wave" inert={push() ? true : undefined} ref={wave}>
             <VoiceWaveform
-              levels={!push() && (hearing() || props.phase === "speaking") ? props.levels.slice(-PILL_LEVELS) : []}
+              levels={!push() && (micOpen() || props.phase === "speaking") ? props.levels.slice(-PILL_LEVELS) : []}
               class="voice-pill-waveform"
             />
           </div>
