@@ -997,20 +997,28 @@ export function createMarketplaceController(
 
   let serversRead = 0;
   let signInsRead = 0;
-  const [serversReadFor, setServersReadFor] = createSignal<string | null>(null);
+  const [serversSettled, setServersSettled] = createSignal<{ serverId: string; read: boolean } | null>(null);
+  const serversReadFor = () => {
+    const settled = serversSettled();
+    return settled?.read ? settled.serverId : null;
+  };
   async function readServers(serverId: string) {
     const request = ++serversRead;
     const signInRequest = ++signInsRead;
-    setServersReadFor(null);
+    setServersSettled(null);
     const [configs, states] = await Promise.all([
       run(() => calls().mcp.listMcpServers(serverId)),
       listSignIns(serverId),
     ]);
-    if (!configs || request !== serversRead) return;
-    setServers(configs);
-    if (signInRequest === signInsRead) setSignIns(states);
-    setServersReadFor(serverId);
+    if (request !== serversRead) return;
+    if (configs) {
+      setServers(configs);
+      if (signInRequest === signInsRead) setSignIns(states);
+    }
+    setServersSettled({ serverId, read: Boolean(configs) });
   }
+  const pluginServersPending = () =>
+    Boolean(props.pluginServerId) && serversSettled()?.serverId !== props.pluginServerId;
   function listSignIns(serverId: string): Promise<Record<string, McpSignInState>> {
     return calls()
       .mcp.listMcpSignIns(serverId)
@@ -1276,7 +1284,7 @@ export function createMarketplaceController(
     if (props.pluginServerId !== serverId) return next;
     serversRead += 1;
     setServers(next);
-    setServersReadFor(serverId);
+    setServersSettled({ serverId, read: true });
     void readSignIns(serverId);
     return next;
   }
@@ -1471,6 +1479,7 @@ export function createMarketplaceController(
     mark(key, true);
     const analytics = desktopAnalytics.scope();
     const installed = await run(async () => {
+      setServers(await calls().mcp.listMcpServers(serverId));
       const replacing = new Map<string, McpServerConfig>();
       for (const app of plugin.apps) {
         const other = otherRowNamed(app);
@@ -1861,7 +1870,7 @@ export function createMarketplaceController(
 
     apps,
     canConnectApps: () => Boolean(props.pluginServerId),
-    appsBlocked: () => props.pluginsBlocked,
+    appsBlocked: () => props.pluginsBlocked ?? (pluginServersPending() ? { reason: "checking" } : undefined),
     appBusy: (id) => Boolean(busy[`app:${id}`]) || connector(id)?.busy() === true,
     connectApp: (app) => installPlugin(app.plugin),
     reconnectApp: (app, appId, accountId) => reconnectPluginApp(app.plugin, appId, accountId),
