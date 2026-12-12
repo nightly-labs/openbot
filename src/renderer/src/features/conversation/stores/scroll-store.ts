@@ -50,6 +50,7 @@ import { conversationOwnerId } from "./composer-store";
 
 const PROMPT_SEND_HOLD_MS = 2000;
 const LATEST_REST_MS = 1500;
+const RELEASE_MIN_ROWS = 150;
 
 interface ScrollElements {
   scrollElement: () => HTMLDivElement | undefined;
@@ -454,7 +455,8 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     (scrolledAt) => {
       if (scrolledAt === null) return;
       const timer = setTimeout(() => {
-        if (deps.sticky.getStickToLatest()) deps.props.onRestAtLatest?.(deps.sticky.getStickToLatest);
+        if (deps.sticky.getStickToLatest() && untrack(timelineMessages).length > RELEASE_MIN_ROWS)
+          deps.props.onRestAtLatest?.(deps.sticky.getStickToLatest);
       }, LATEST_REST_MS);
       return () => clearTimeout(timer);
     },

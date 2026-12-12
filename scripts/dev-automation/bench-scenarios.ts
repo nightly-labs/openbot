@@ -1567,6 +1567,58 @@ function longChatReturn(): Scenario {
   };
 }
 
+const FOLDED_IDLE_MS = 12 * SECOND;
+
+interface IdleHeights {
+  changes: number;
+  drops: number;
+  remaining: number;
+}
+
+function idleHeights(milliseconds: number): string {
+  return `new Promise((resolve) => {
+    const scroller = document.querySelector(${json(CHAT_SCROLL)});
+    let height = scroller.scrollHeight;
+    let changes = 0;
+    let drops = 0;
+    const timer = setInterval(() => {
+      if (scroller.scrollHeight !== height) changes += 1;
+      if (scroller.scrollHeight < height) drops += 1;
+      height = scroller.scrollHeight;
+    }, 100);
+    setTimeout(() => {
+      clearInterval(timer);
+      resolve({ changes, drops, remaining: Math.round(scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight) });
+    }, ${milliseconds});
+  })`;
+}
+
+function foldedChatIdle(): Scenario {
+  const agent = scaleAgent(1);
+  return {
+    id: "s4-folded-chat-idle",
+    description:
+      "Open a long chat where the agent answers each message with many empty answers, stay at the newest message and idle; the chat must not load and release older pages again and again",
+    seed: scaled("agents:1,messages:300,quietAnswers:40"),
+    act: async (context) => {
+      await openAgent(context, agent);
+      await chatSettled(context);
+      await context.wait(3 * SECOND);
+      const idle = await context.evaluate<IdleHeights>(idleHeights(FOLDED_IDLE_MS));
+      context.record({
+        "foldedIdle.heightChanges": idle.changes,
+        "foldedIdle.heightDrops": idle.drops,
+        "foldedIdle.remaining": idle.remaining,
+      });
+      if (idle.changes > 0) {
+        throw new Error(
+          `The idle chat changed its height ${idle.changes} times and released rows ${idle.drops} times in ${FOLDED_IDLE_MS / SECOND} s.`,
+        );
+      }
+    },
+  };
+}
+
 export const SCENARIOS: Scenario[] = [
   {
     id: "s0-smoke",
@@ -1781,6 +1833,7 @@ export const SCENARIOS: Scenario[] = [
   toolChat({ size: "huge", messages: 40, steps: false, tools: HUGE_TOOL_STEPS, outputLines: HUGE_OUTPUT_LINES }),
   toolChat({ size: "huge", messages: 40, steps: true, tools: HUGE_TOOL_STEPS, outputLines: HUGE_OUTPUT_LINES }),
   longChatReturn(),
+  foldedChatIdle(),
   streaming("claude"),
   streaming("opencode"),
   streaming("grok"),
