@@ -81,12 +81,13 @@ import {
 } from "@openbot/contracts/ipc-events";
 import { withoutMcpAccountFragment } from "@openbot/contracts/mcp-accounts";
 import { isDynamicRecord, isOneOf } from "@openbot/contracts/runtime-values";
+import { INSTANCE_TRANSFER_CHUNKS_V1_LIMITS } from "@openbot/contracts/team-protocol/instance-transfer-chunks-v1";
 import { INSTANCE_TRANSFER_REMOTE_BYTES } from "@openbot/contracts/team-protocol/instance-transfer-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { copyManifestBytes, copyTail, ZIP_TAIL_BYTES, zipDirectory } from "@openbot/team-client/instance-transfer-copy";
 import { Cause, Deferred, Effect, Exit, Result } from "effect";
-import { Zip, ZipPassThrough, zipSync } from "fflate";
+import { zipSync } from "fflate";
 import { isMissingFileError } from "../backend/file-errors";
 import { isPathInside } from "../backend/path-containment";
 import type { ImportedRoutineRun } from "../backend/routine-store";
@@ -156,17 +157,27 @@ import { parseHostIdentity } from "./ipc/server-inputs";
 import { OWNERSHIP_MARKER } from "./managed-skill-service";
 import { readPackFolders } from "./skill-marketplace-service";
 import { isUnsafeArchivePath, normalizedFiles } from "./skill-package";
+import { type TransferZipEntry, TransferZipWriter } from "./transfer-zip-writer";
 
 const ARCHIVE: ArchiveLimits = {
   files: INSTANCE_TRANSFER_LIMITS.files,
-  bytes: { limit: INSTANCE_TRANSFER_LIMITS.archiveBytes, tooLarge: sourceText("error.import.transferTooLarge") },
+  bytes: { limit: INSTANCE_TRANSFER_LIMITS.archiveBytes, tooLarge: sourceText("error.import.transferOverLimit") },
+  expandedTooLarge: sourceText("error.import.transferOverLimit"),
+  invalid: sourceText("error.import.transferNotFile"),
+};
+const V1_ARCHIVE: ArchiveLimits = {
+  files: INSTANCE_TRANSFER_CHUNKS_V1_LIMITS.files,
+  bytes: {
+    limit: INSTANCE_TRANSFER_CHUNKS_V1_LIMITS.archiveBytes,
+    tooLarge: sourceText("error.import.transferTooLarge"),
+  },
   expandedTooLarge: sourceText("error.import.transferTooLarge"),
   invalid: sourceText("error.import.transferNotFile"),
 };
 const SHARED_DATA = "data";
 const SHARED_TRANSFERS = "transfers";
 const REMOTE_ARCHIVE: ArchiveLimits = {
-  files: INSTANCE_TRANSFER_LIMITS.files,
+  files: INSTANCE_TRANSFER_CHUNKS_V1_LIMITS.files,
   bytes: { limit: INSTANCE_TRANSFER_REMOTE_BYTES, tooLarge: sourceText("error.import.transferRemoteTooLarge") },
   expandedTooLarge: sourceText("error.import.transferRemoteTooLarge"),
   invalid: sourceText("error.import.transferNotFile"),
@@ -339,7 +350,8 @@ export class InstanceTransferService {
       },
       stage: (path, owner) => this.#stageFile(path, owner, true, ARCHIVE),
       staged: (token) => this.#staged.has(token),
-      exportTo: (path, input, exporter) => this.exportTo(path, input, ARCHIVE, exporter),
+      exportTo: (path, input, exporter, size) =>
+        this.exportTo(path, input, size === "large" ? ARCHIVE : V1_ARCHIVE, exporter),
     });
   }
 
@@ -424,7 +436,7 @@ export class InstanceTransferService {
         skills.push(folder);
         for (const file of skill.files) {
           bytes += file.size;
-          entries.push({ name: `${folder}/${file.name}`, read: () => readFile(file.path) });
+          entries.push({ name: `${folder}/${file.name}`, path: file.path });
         }
       }
 
@@ -437,7 +449,7 @@ export class InstanceTransferService {
             bytes += file.size;
             entries.push({
               name: `${files}/${file.name}`,
-              read: () => readFile(file.path),
+              path: file.path,
               executable: file.executable,
             });
           }
@@ -586,7 +598,7 @@ export class InstanceTransferService {
         bytes += file.size;
         entries.push({
           name: `${SHARED_FOLDER}/${file.name}`,
-          read: () => readFile(file.path),
+          path: file.path,
           executable: file.executable,
         });
       }
@@ -625,7 +637,7 @@ export class InstanceTransferService {
     entries.unshift({ name: INSTANCE_TRANSFER_MANIFEST, read: () => Promise.resolve(manifestBytes) });
     return {
       write: (path: string) =>
-        writeZipEffect(path, entries).pipe(
+        writeZipEffect(path, entries, limits).pipe(
           Effect.map((gone) => ({
             saved: true,
             fileName: basename(path),
@@ -2144,49 +2156,22 @@ export interface PreparedExport {
   write(path: string): Effect.Effect<InstanceExportResult, ArchiveOperationError>;
 }
 
-interface ZipEntry {
-  name: string;
-  read: () => Promise<Uint8Array>;
-  executable?: boolean;
-}
+type ZipEntry = TransferZipEntry;
 
 const writeZipEffect = Effect.fn("InstanceTransfer.writeZip")(function* (
   path: string,
   entries: ReadonlyArray<ZipEntry>,
+  limits: ArchiveLimits,
 ): Effect.fn.Return<number, ArchiveOperationError> {
   const part = `${path}.part`;
+  const maxBytes = limits.bytes?.limit ?? Number.POSITIVE_INFINITY;
   return yield* archiveCall(async () => {
     let gone = 0;
     const handle = await open(part, "w");
     try {
-      let pending = Promise.resolve();
-      let error: unknown = null;
-      const zip = new Zip((failure, chunk) => {
-        if (failure) error = failure;
-        else pending = pending.then(() => handle.write(chunk).then(() => undefined));
-      });
-      for (const entry of entries) {
-        let data: Uint8Array;
-        try {
-          data = await entry.read();
-        } catch (cause) {
-          if (!isMissingFileError(cause)) throw cause;
-          gone += 1;
-          continue;
-        }
-        const file = new ZipPassThrough(entry.name);
-        if (entry.executable !== undefined) {
-          file.os = 3;
-          file.attrs = (entry.executable ? 0o100755 : 0o100644) * 0x10000;
-        }
-        zip.add(file);
-        file.push(data, true);
-        await pending;
-        if (error) throw error;
-      }
-      zip.end();
-      await pending;
-      if (error) throw error;
+      const zip = new TransferZipWriter(handle, maxBytes, () => new Error(limits.expandedTooLarge));
+      for (const entry of entries) if (!(await zip.add(entry))) gone += 1;
+      await zip.finish();
     } finally {
       await handle.close();
     }

@@ -6,7 +6,10 @@ import {
   INSTANCE_TRANSFER_LIMITS,
   type InstanceTransferPreview,
 } from "@openbot/contracts/ipc";
-import { INSTANCE_TRANSFER_CHUNK_BYTES } from "@openbot/contracts/team-protocol/instance-transfer-chunks-v1";
+import {
+  INSTANCE_TRANSFER_CHUNK_BYTES,
+  INSTANCE_TRANSFER_CHUNKS_V1_LIMITS,
+} from "@openbot/contracts/team-protocol/instance-transfer-chunks-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Deferred, Effect, Exit } from "effect";
 import { diskSpace } from "../backend/storage-usage";
@@ -23,7 +26,16 @@ export interface InstanceTransferChunkFiles {
     path: string,
     input: ExportInstanceInput,
     exporter: string,
+    size: InstanceTransferSize,
   ) => Effect.Effect<{ warnings: readonly string[] }, ArchiveOperationError>;
+}
+
+export type InstanceTransferSize = "v1" | "large";
+
+function sizeLimit(size: InstanceTransferSize): { bytes: number; tooLarge: string } {
+  return size === "large"
+    ? { bytes: INSTANCE_TRANSFER_LIMITS.archiveBytes, tooLarge: sourceText("error.import.transferOverLimit") }
+    : { bytes: INSTANCE_TRANSFER_CHUNKS_V1_LIMITS.archiveBytes, tooLarge: sourceText("error.import.transferTooLarge") };
 }
 
 interface Upload {
@@ -136,10 +148,11 @@ export class InstanceTransferChunks {
     this: InstanceTransferChunks,
     input: { size: number; sha256: string },
     owner: string,
+    size: InstanceTransferSize = "v1",
   ): Effect.fn.Return<InstanceTransferUploadState, ArchiveOperationError> {
     if (input.size === 0) return yield* archiveFailure(new Error(sourceText("error.import.transferNotFile")));
-    if (input.size > INSTANCE_TRANSFER_LIMITS.archiveBytes)
-      return yield* archiveFailure(new Error(sourceText("error.import.transferTooLarge")));
+    const limit = sizeLimit(size);
+    if (input.size > limit.bytes) return yield* archiveFailure(new Error(limit.tooLarge));
     for (const [uploadId, finish] of this.#finishes) {
       if (finish.size !== input.size || finish.sha256 !== input.sha256) continue;
       if (this.#finished(uploadId, owner))
@@ -292,15 +305,18 @@ export class InstanceTransferChunks {
     this: InstanceTransferChunks,
     input: ExportInstanceInput,
     owner: string,
+    size: InstanceTransferSize = "v1",
   ): Effect.fn.Return<InstanceTransferExportState, ArchiveOperationError> {
     for (const current of [...this.#exports.values()]) if (current.owner === owner) yield* this.#dropExport(current);
     const directory = yield* this.files.directory();
     const id = randomUUID();
     const path = join(directory, `${id}.zip`);
     const hashed = yield* Effect.gen({ self: this }, function* () {
-      const { warnings } = yield* this.files.exportTo(path, input, owner);
-      const { size } = yield* archiveCall(() => stat(path));
-      return { size, warnings, ...(yield* archiveCall(() => hashParts(path, size))) };
+      const { warnings } = yield* this.files.exportTo(path, input, owner, size);
+      const info = yield* archiveCall(() => stat(path));
+      const limit = sizeLimit(size);
+      if (info.size > limit.bytes) return yield* archiveFailure(new Error(limit.tooLarge));
+      return { size: info.size, warnings, ...(yield* archiveCall(() => hashParts(path, info.size))) };
     }).pipe(Effect.tapError(() => archiveCall(() => rm(path, { force: true })).pipe(Effect.ignore)));
     const entry: Export = {
       id,
