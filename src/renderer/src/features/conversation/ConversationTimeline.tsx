@@ -52,7 +52,6 @@ import { VoicePlayer } from "@openbot/ui/features/conversation/VoicePlayer";
 import { teamMemberName } from "@openbot/ui/features/team/TeamPersonAvatar";
 import { NearPaymentRecordCard } from "@openbot/ui/features/vault/NearPaymentRecordCard";
 import { useText } from "@openbot/ui/text";
-import { Portal } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, Loading, onSettled, Show, untrack } from "solid-js";
 import { useShowAgentSteps } from "../../agent-steps-preference";
 import { planItems, planTitle, replacedPlanIds } from "../../app-message-projection";
@@ -255,10 +254,7 @@ export function ConversationTimeline() {
     toggleSubagentPanel,
     sideThreadOpen,
     messagePins,
-    requestsInboxBody,
   } = useConversationViewScope();
-  const [inlineRequestsMount, setInlineRequestsMount] = createSignal<HTMLDivElement>();
-  const requestsMount = () => requestsInboxBody() ?? inlineRequestsMount();
   const ChannelMessageStatus = channel?.MessageStatus;
   const { t, format } = useText();
   const controller = useConversationController();
@@ -1912,70 +1908,53 @@ export function ConversationTimeline() {
             <Show when={!compactionBefore()}>
               <CompactionMarker />
             </Show>
-            <div class="conversation-live-requests" ref={setInlineRequestsMount} />
-            <Show when={requestsMount()}>
-              {(mount) => (
-                <Portal mount={mount()}>
-                  <div class="requests-inbox-item">
-                    <Show when={!sideThreadOpen()}>
-                      <ConversationQuestionPrompt
-                        elementRef={setRequiredInteractionElement}
-                        registerComposerAnswer={registerPromptComposerAnswer}
-                        onUnsavedKeyChange={keepUnsavedKey}
-                      />
-                    </Show>
-                  </div>
-                  <div class="requests-inbox-item">
-                    <Show keyed when={props.approval ?? heldFeedback() ?? answeredApproval()}>
-                      {(approval) => {
-                        const payment = heldNearPayment(approval);
-                        return (
-                          <Loading>
-                            <Show when={payment()} fallback={approvalCard(approval)}>
-                              {(pending) => (
-                                <NearPaymentCard
-                                  payment={pending()}
-                                  status={nearWallet.state.status}
-                                  actions={nearWallet.actions}
-                                  onApprove={() => approve(approval)}
-                                  onReject={() => props.onRespondToApproval("decline")}
-                                  onHold={holdAnswered(approval)}
-                                />
-                              )}
-                            </Show>
-                          </Loading>
-                        );
-                      }}
-                    </Show>
-                  </div>
-                  <div class="requests-inbox-item">
-                    <Show when={props.usageLimitAsk}>
-                      {(ask) => (
-                        <UsageLimitAskCard
-                          provider={ask().provider}
-                          model={ask().model}
-                          agentName={ask().agentName}
-                          resetsAt={ask().resetsAt}
-                          options={ask().options}
-                          workspaceOnlyNote={ask().workspaceOnlyNote}
-                          onSend={ask().onSend}
-                          onWait={ask().onWait}
+            <Show when={!sideThreadOpen()}>
+              <div class={{ "question-prompt-with-author": Boolean(channel) }}>
+                <ConversationQuestionPrompt
+                  elementRef={setRequiredInteractionElement}
+                  registerComposerAnswer={registerPromptComposerAnswer}
+                  onUnsavedKeyChange={keepUnsavedKey}
+                />
+              </div>
+            </Show>
+            <Show keyed when={props.approval ?? heldFeedback() ?? answeredApproval()}>
+              {(approval) => {
+                const payment = heldNearPayment(approval);
+                return (
+                  <Loading>
+                    <Show when={payment()} fallback={approvalCard(approval)}>
+                      {(pending) => (
+                        <NearPaymentCard
+                          payment={pending()}
+                          status={nearWallet.state.status}
+                          actions={nearWallet.actions}
+                          onApprove={() => approve(approval)}
+                          onReject={() => props.onRespondToApproval("decline")}
+                          onHold={holdAnswered(approval)}
                         />
                       )}
                     </Show>
-                  </div>
-                  <div class="requests-inbox-item">
-                    <Show when={!sideThreadOpen()}>
-                      <ConversationBrowserTakeover />
-                    </Show>
-                  </div>
-                  <div class="requests-inbox-item">
-                    <Show when={!sideThreadOpen()}>
-                      <ConversationBrowserLocation />
-                    </Show>
-                  </div>
-                </Portal>
+                  </Loading>
+                );
+              }}
+            </Show>
+            <Show when={props.usageLimitAsk}>
+              {(ask) => (
+                <UsageLimitAskCard
+                  provider={ask().provider}
+                  model={ask().model}
+                  agentName={ask().agentName}
+                  resetsAt={ask().resetsAt}
+                  options={ask().options}
+                  workspaceOnlyNote={ask().workspaceOnlyNote}
+                  onSend={ask().onSend}
+                  onWait={ask().onWait}
+                />
               )}
+            </Show>
+            <Show when={!sideThreadOpen()}>
+              <ConversationBrowserTakeover />
+              <ConversationBrowserLocation />
             </Show>
             <div
               class="agent-activity-slot"
