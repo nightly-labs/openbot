@@ -2407,8 +2407,13 @@ restored or due archive is deleted.
 2. `sync` makes a new `age` X25519 key, starts a multipart upload in `openbot-pool-archive-eu` with the
    operator key, and sends the machine only the `age` recipient and a presigned URL for each 100 MiB
    part. The machine runs `move-from-boat.sh export - | age -r <recipient>`, cuts the result into parts,
-   and uploads each part with `curl`. The data does not go through the operator's computer, and the
-   machine gets no B2 key.
+   and uploads each part with `curl`, 4 parts at a time (`PARALLEL_PARTS`). The machine keeps at most 5
+   parts (500 MiB) on its disk. One part at a time from a US machine to B2 EU Central was about 0.5 MB/s
+   (2026-12-11), so a 3 GB archive took more than 1 hour. The data does not go through the operator's
+   computer, and the machine gets no B2 key.
+   Before the upload, `sync` aborts each incomplete multipart upload in the bucket that started more than
+   6 hours ago (`UPLOAD_URL_SECONDS`). Its part URLs expired, so it cannot complete. A stopped `sync`
+   leaves such an upload.
 3. `sync` checks that the ETag of each part is its MD5, completes the upload, and checks the size of
    the object. Then it writes the row in `hosted_server_archives` with the `age` identity encrypted with
    `HOSTED_ARCHIVE_KEY_SECRET` (AES-256-GCM, `v1.<IV>.<sealed>`, the server ID and object key as
