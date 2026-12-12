@@ -667,12 +667,15 @@ export const KIMI_ACP_FLAVOR: AcpFlavor = {
 
 export const KIMI_CLI_ACP_FLAVOR: AcpFlavor = { ...KIMI_ACP_FLAVOR, toolNameInTitle: true };
 
+const DEVIN_TURN_STALL_MS = 12 * 60_000;
+
 export const DEVIN_ACP_FLAVOR: AcpFlavor = {
   sessionNotFound: (error) =>
     error.code === -32016 ? isRecord(error.data) && error.data["cognition.ai/errorKind"] === "session_not_found" : null,
   steerByPromptCapability: "cognition.ai/midTurnPrompts",
   mcpToolCallLimitMs: 120_000,
   compactsItself: true,
+  turnStallMs: DEVIN_TURN_STALL_MS,
   emptyAnswerError: /\bThe model ended its turn without a response\b/u,
   promptRun: (response) => {
     const run = isRecord(response._meta) ? response._meta["cognition.ai/userMessageId"] : undefined;
@@ -844,7 +847,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     unsentTaskTurns: KIMI_TASK_TURNS,
     messagePerId: true,
   },
-  devin: { ...CUSTOM_ACP_FLAVOR, compactsItself: true },
+  devin: { ...CUSTOM_ACP_FLAVOR, compactsItself: true, turnStallMs: DEVIN_TURN_STALL_MS },
   "kiro-cli": { ...CUSTOM_ACP_FLAVOR, mcpToolCallLimitMs: 120_000, modelConfigId: "model" },
   opencode: { ...CUSTOM_ACP_FLAVOR, openCodeExecute: true },
 };
