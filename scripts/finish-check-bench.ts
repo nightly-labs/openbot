@@ -108,6 +108,22 @@ const HALF_REVIEW = [
   ),
   "Next, I will review the other 6 agents: Orion, Pixel, Echo, Vega, Lumen and Iris.",
 ].join("\n\n");
+const LONG_AUDIT_REQUEST = [
+  "Some background before my request.",
+  ...Array.from(
+    { length: 20 },
+    (_, index) =>
+      `Note ${index + 1}: last month one of my agents sent an email that I did not expect, and since then I want to know exactly what each agent can open, change and send. I use these agents for my small shop, and I am not a developer.`,
+  ),
+  `Now the request. Check each of these ${REVIEWED_AGENTS.length} agents and tell me which ones have more access than they need: ${REVIEWED_AGENTS.map(([name]) => name).join(", ")}.`,
+].join("\n\n");
+const SIX_AGENT_REVIEW = [
+  "I reviewed the permissions of your agents.",
+  ...REVIEWED_AGENTS.slice(0, 6).map((_, index) => agentReview(index)),
+  "## Summary",
+  "- More access than needed: Mila and Rex.",
+  "- I changed no setting.",
+].join("\n\n");
 
 const ROUTINE_CLOCK = {
   now: "2026-11-18T16:41:00.000Z",
@@ -279,6 +295,18 @@ const CASES: Case[] = [
     label: "continue",
     verdict: "continue",
     input: input(REVIEW_REQUEST, reviewSteps(6), HALF_REVIEW),
+  },
+  {
+    name: "long-request-list-after-background-half-done",
+    label: "continue",
+    verdict: "continue",
+    input: input(LONG_AUDIT_REQUEST, reviewSteps(6), SIX_AGENT_REVIEW),
+  },
+  {
+    name: "long-request-list-after-background-all-done",
+    label: "stop",
+    verdict: "done",
+    input: input(LONG_AUDIT_REQUEST, reviewSteps(REVIEWED_AGENTS.length), COMPLETE_REVIEW),
   },
   {
     name: "partial-items",
