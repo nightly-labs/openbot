@@ -136,7 +136,10 @@ export class WorkflowGitHubStore {
   ) {
     workflowTransaction(this.#database, () => {
       const db = this.#database.connection;
+      const createdAt = db.prepare("SELECT created_at FROM workflows WHERE workflow_id = ?");
       for (const trigger of triggers) {
+        const workflow = databaseRow(createdAt.get(trigger.workflowId));
+        if (workflow && Date.parse(requiredStringColumn(workflow, "created_at")) > from.getTime()) continue;
         const newest = databaseRow(
           db
             .prepare(
