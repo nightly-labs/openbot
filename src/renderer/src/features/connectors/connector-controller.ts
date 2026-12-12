@@ -17,6 +17,7 @@ export interface ConnectorController {
   readonly detail: ConnectorDetail;
   readonly connect?: (() => void) | undefined;
   reload: () => void;
+  readonly refreshStatus?: (() => void) | undefined;
   watch: () => () => void;
 }
 

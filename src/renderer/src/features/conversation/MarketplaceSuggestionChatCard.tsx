@@ -9,7 +9,7 @@ import {
 } from "@openbot/ui/features/conversation/MarketplaceSuggestionCard";
 import { isPluginAppConfig } from "@openbot/ui/features/settings/marketplace-plugins";
 import { useText } from "@openbot/ui/text";
-import { createMemo } from "solid-js";
+import { createMemo, onSettled } from "solid-js";
 import type { ConnectorRegistry } from "../connectors/connector-registry";
 import { marketplacePlugins } from "../settings/marketplace-plugin-source";
 import { localizedPlugin } from "../settings/marketplace-plugin-text";
@@ -35,6 +35,10 @@ export function MarketplaceSuggestionChatCard(props: MarketplaceSuggestionChatCa
     const id = props.appId;
     return isConnectorId(id) ? (props.connectors?.get(id) ?? { id, access: "hidden" as const }) : undefined;
   };
+  onSettled(() => {
+    const entry = connector();
+    if (entry?.access === "available") entry.controller.refreshStatus?.();
+  });
   const listing = () => {
     const entry = connector();
     return entry ? CONNECTOR_LISTINGS[entry.id] : undefined;
