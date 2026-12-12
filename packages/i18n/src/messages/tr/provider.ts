@@ -192,6 +192,7 @@ export const messages = {
   "provider.effort.xhigh": "Çok yüksek",
   "provider.effort.max": "En yüksek",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.persistent": "Kalıcı",
 
   "provider.museKey.title": "Muse için Meta API anahtarı",
   "provider.museKey.description":

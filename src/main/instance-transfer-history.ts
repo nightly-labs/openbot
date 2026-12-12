@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  AGENT_IMPORT_LIMITS,
   type AttachmentSummary,
   type Channel,
   type ChannelMessage,
@@ -144,6 +145,7 @@ export const importHistory = Effect.fn("InstanceTransfer.importHistory")(functio
     () =>
       Effect.gen(function* () {
         const files = yield* extractMessageFiles(archive, index.files, directory);
+        const keepAvailableFiles = availableMessageFiles(files, input.agentName, warnings);
         let failed = 0;
         for (const thread of index.threads) {
           const result = yield* Effect.result(
@@ -151,7 +153,7 @@ export const importHistory = Effect.fn("InstanceTransfer.importHistory")(functio
               const messages: ConversationMessage[] = [];
               for (const part of thread.parts) {
                 const bytes = (yield* readEntriesEffect(archive, [part], PART_MAX_BYTES))[part];
-                messages.push(...decodePart(bytes));
+                messages.push(...decodePart(bytes).map(keepAvailableFiles));
               }
               if (messages.length === 0) return;
               yield* agents
@@ -220,6 +222,34 @@ const extractMessageFiles = Effect.fn("InstanceTransfer.extractMessageFiles")(fu
   );
   return extracted;
 });
+
+function availableMessageFiles(files: ReadonlyMap<string, HistoryFile>, name: string, warnings: string[]) {
+  const missing = new Set<string>();
+  const available = (file: AttachmentSummary) => {
+    if (files.has(file.id)) return true;
+    if (!missing.has(file.id) && warnings.length < AGENT_IMPORT_LIMITS.warnings) {
+      missing.add(file.id);
+      warnings.push(
+        sourceText("error.import.fileSkipped", {
+          name,
+          file: file.name,
+          reason: sourceText("error.attachment.unavailable"),
+        }),
+      );
+    }
+    return false;
+  };
+  return (message: ConversationMessage): ConversationMessage => {
+    if (!message.attachments && !message.voiceRecording) return message;
+    const { attachments, voiceRecording, ...rest } = message;
+    const kept = attachments?.filter(available);
+    return {
+      ...rest,
+      ...(kept?.length ? { attachments: kept } : {}),
+      ...(voiceRecording && available(voiceRecording) ? { voiceRecording } : {}),
+    };
+  };
+}
 
 function decodeIndex(
   bytes: Uint8Array | undefined,
@@ -295,6 +325,8 @@ export type ChannelFile = IndexFile;
 
 interface ImportChannelInput {
   channelId: string;
+  channelName: string;
+  warnings: string[];
   parts: readonly string[];
   files: readonly ChannelFile[];
   prefix: string;
@@ -376,6 +408,7 @@ const importChannelParts = Effect.fn("InstanceTransfer.importChannelParts")(func
     input.files.filter((file) => file.path.startsWith(input.prefix)),
     directory,
   );
+  const keepAvailableFiles = availableMessageFiles(files, input.channelName, input.warnings);
   const threads = new Map<string, string>();
   const threadOf = (agentId: string) => {
     let threadId = threads.get(agentId);
@@ -406,7 +439,7 @@ const importChannelParts = Effect.fn("InstanceTransfer.importChannelParts")(func
           reactions: _reactions,
           exchange: _exchange,
           ...message
-        } = entry.message;
+        } = keepAvailableFiles(entry.message);
         const senderAgentId = message.senderAgentId ? input.agentIds.get(message.senderAgentId) : undefined;
         const replyTo = message.replyToMessageId ? ids.get(message.replyToMessageId) : undefined;
         const {

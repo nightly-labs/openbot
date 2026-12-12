@@ -483,7 +483,7 @@ protocol.registerSchemesAsPrivileged([
   },
   {
     scheme: "openbot-visual",
-    privileges: { standard: true, secure: true },
+    privileges: { standard: true, secure: true, stream: true },
   },
   {
     scheme: "openbot-remote-visual",

@@ -15,7 +15,8 @@ const outcome = {
 const seconds = (value: unknown) => isNumber(value) && Number.isFinite(value) && value >= 0 && value <= 86_400;
 const candidate = "(?:host|srflx|prflx|relay|unknown)/(?:udp|tcp|tls|unknown)";
 const ICE_ROUTE = new RegExp(`^${candidate} -> ${candidate}$`, "u");
-const iceRoute = (value: unknown): value is string => isString(value) && ICE_ROUTE.test(value);
+export const isConnectionRoute = (value: unknown): value is string =>
+  value === "websocket" || (isString(value) && ICE_ROUTE.test(value));
 const voice = { server_kind: ["remote"], transcription: ["local", "cloud"] } as const;
 
 export const MOBILE_EVENTS = {
@@ -35,6 +36,16 @@ export const MOBILE_EVENTS = {
     action: ["connect", "reconnect", "lost"],
     ...outcome,
     stage: ["preferences", "connection", "compatibility", "agents", "reads"],
+    failure_phase: [
+      "before_signal",
+      "signal_socket",
+      "signal",
+      "host_unavailable",
+      "ice",
+      "channels",
+      "auth",
+      "after_auth",
+    ],
     signal_socket_ms: duration,
     signal_ms: duration,
     channels_ms: duration,
@@ -43,7 +54,7 @@ export const MOBILE_EVENTS = {
     bridge_ms: duration,
     compatibility_ms: duration,
     launch_ms: duration,
-    route: iceRoute,
+    route: isConnectionRoute,
     vpn: ["off", "on", "proxy", "unknown"],
     transport: ["native", "web_view"],
   },

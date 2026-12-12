@@ -182,6 +182,7 @@ export const messages = {
   "provider.effort.xhigh": "超高",
   "provider.effort.max": "最大",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.persistent": "持续",
   "provider.museKey.title": "用于 Muse 的 Meta API 密钥",
   "provider.museKey.description": "可以在主机上保存 Meta API 密钥，也可以用 Muse CLI 登录。",
   "provider.museKey.label": "Meta API 密钥",

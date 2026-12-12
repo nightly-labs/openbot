@@ -1524,7 +1524,12 @@ has no `127.0.0.1` callback and no device code (`localCodeSignIn: null`). A clie
 gives the page and opens no browser, and its `complete` polls Mistral until the user finishes there.
 That is the code sign-in of a joined server (`acp-delegated` in `provider-drivers.ts`): the host gives
 the page as a `link` on the released providers-v8 `codeLoginStart`, and a client offers it only on a
-host with `mistral-code-sign-in-v1`. The
+host with `mistral-code-sign-in-v1`. Vibe 3.2.2 signs in with OIDC. On a host with a display (a
+server runs OpenBot on Xvfb), its automatic choice gives a page that returns to
+`http://127.0.0.1:8766/callback` on the host, which the user's device cannot open (#28165). So this
+sign-in sets `VIBE_CLI_OIDC_FLOW=device`: the page is Mistral's device page with the code filled in.
+Vibe 3.2.1 and earlier use OIDC only when `VIBE_CLI_OIDC_ENABLED` is on, so by default they keep the
+console page and the variable changes nothing. The
 sign-in saves an API key in the system keychain (`ai.mistral.vibe`, `MISTRAL_API_KEY`), or in
 `$VIBE_HOME/.env` when there is no keychain, and can write the provider and console address to
 `config.toml`. `MISTRAL_API_KEY` in OpenBot's environment also signs in. A signed-out process answers
@@ -2080,6 +2085,20 @@ for Claude's own sign-in, only a Linux computer can run it (`pasteCodeSignInSupp
 clients offer it for Claude only there: on this computer by its platform, and on a joined server by
 `providers-v3`, which only a host that can run a pasted code advertises. Mobile
 does not offer it yet: the phone signs an account in on the page that the host relays.
+
+An added Gemini account signs in with the same `agy acp --login` link and code as the default
+account (`ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN`, piped input, so it runs on every platform). This
+computer offers it on Linux and Windows. A host on any platform advertises the
+`antigravity-account-code-sign-in-v1` marker (Team API v10) with the providers admin, and the
+desktop with a joined server, the web client and mobile then show "Add account with code" and
+"Log in with code" for Gemini through the released `provider-account-code-v1` routes. A host before
+the marker has the same sign-in (since v0.79.0), but a client cannot know it, so the clients hide the
+action there (#27061). When the CLI cannot open a browser on the host ("No browser is available here" or
+"couldn't open a web browser"), the ACP sign-in fails with `error.provider.geminiNoBrowserUseCode`.
+When the browser sign-in of an account comes from another device, the host stops before it opens a
+page and names the code action: `error.provider.geminiOtherDeviceAccount` ("Add account with code")
+for a new account, `error.provider.geminiOtherDeviceUseCode` ("Log in with code") for an account
+that is already added.
 
 ### Disconnect the own sign-in
 

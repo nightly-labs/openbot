@@ -1,19 +1,6 @@
-import type { ConversationPage, ConversationPageInfo } from "@openbot/contracts/ipc";
+import type { ConversationPage } from "@openbot/contracts/ipc";
 
 export type ConversationPageMerge = "replace" | "older" | "latest";
-
-export function keepsEarlierMessages(
-  loaded: readonly { id: string }[],
-  previous: ConversationPageInfo | undefined,
-  first: { id: string } | undefined,
-  next: ConversationPageInfo,
-): boolean {
-  if (!previous || !first || !next.hasOlder || (previous.olderCursor && previous.olderCursor === next.olderCursor))
-    return false;
-  const prefix = loaded.findIndex((message) => message.id === first.id);
-  if (prefix <= 0) return false;
-  return next.olderCount === undefined || next.olderCount >= (previous.olderCount ?? 0) + prefix;
-}
 
 export function mergeConversationPage<Message extends { id: string }>(
   loaded: readonly Message[],

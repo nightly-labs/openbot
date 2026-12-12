@@ -2,6 +2,7 @@ import type { RemoteConnectionStage } from "@openbot/team-client";
 import type { RemoteTeamDiagnostic } from "@openbot/team-client/remote-peer";
 import type { PhoneVpnState } from "@/features/support/model/phone-network";
 import type { MobileAnalytics } from "./analytics-core";
+import { isConnectionRoute, type MobileEventProperties } from "./events";
 import { appStartTime } from "./startup-timing";
 
 type StepTime = "signal_socket_ms" | "signal_ms" | "channels_ms" | "auth_ms";
@@ -37,6 +38,41 @@ interface AttemptSteps {
   readonly times: Partial<Record<StepTime | PhaseTime, number>>;
   readonly launch: { launch_ms?: number };
   route?: string;
+  waitingForHost?: boolean;
+  peerConnected?: boolean;
+}
+
+type FailurePhase = NonNullable<MobileEventProperties<"mobile_connection_action">["failure_phase"]>;
+
+function failurePhase(steps: AttemptSteps, stage: RemoteConnectionStage, reference: string | null): FailurePhase {
+  const { times } = steps;
+  if (stage === "preferences") return "before_signal";
+  if (stage !== "connection" || times.auth_ms !== undefined) return "after_auth";
+  if (reference === "signal/host_unavailable" || steps.waitingForHost) return "host_unavailable";
+  if (
+    reference === "signal/no_ice_servers" ||
+    reference === "timeout/connect/ice" ||
+    reference?.startsWith("webrtc/ice/")
+  )
+    return "ice";
+  if (reference === "timeout/connect/signal" || reference?.startsWith("signal/"))
+    return times.signal_socket_ms === undefined ? "signal_socket" : "signal";
+  if (
+    reference === "timeout/connect/auth" ||
+    reference === "webrtc/channel/sign_in_closed" ||
+    times.channels_ms !== undefined
+  )
+    return "auth";
+  if (
+    reference === "timeout/connect/channels" ||
+    reference?.startsWith("webrtc/channel/") ||
+    steps.peerConnected ||
+    steps.route === "websocket"
+  )
+    return "channels";
+  if (times.signal_ms !== undefined) return "ice";
+  if (times.signal_socket_ms !== undefined) return "signal";
+  return times.ticket_ms === undefined ? "before_signal" : "signal_socket";
 }
 
 export type ConnectionTransport = "native" | "web_view";
@@ -58,13 +94,14 @@ export class MobileConnectionAnalytics {
     const steps: AttemptSteps = { started, times: {}, launch: firstLaunchTime(started) };
     this.steps = steps;
     const action = this.everConnected ? "reconnect" : "connect";
-    return (result: "succeeded" | "failed", stage: RemoteConnectionStage) => {
+    return (result: "succeeded" | "failed", stage: RemoteConnectionStage, reference: string | null = null) => {
       if (this.steps === steps) this.steps = null;
       if (result === "succeeded") {
         this.analytics.retryReports();
         this.connected = true;
         this.everConnected = true;
       }
+      if (reference === "websocket/closed") steps.route = "websocket";
       scope.track("mobile_connection_action", {
         action,
         result,
@@ -75,7 +112,9 @@ export class MobileConnectionAnalytics {
         ...(steps.route ? { route: steps.route } : {}),
         vpn: this.vpn(),
         transport: this.transport,
-        ...(result === "failed" ? { failure_code: "connection_failed" } : {}),
+        ...(result === "failed"
+          ? { failure_code: "connection_failed", failure_phase: failurePhase(steps, stage, reference) }
+          : {}),
       });
     };
   }
@@ -84,9 +123,11 @@ export class MobileConnectionAnalytics {
     const steps = this.steps;
     if (!steps) return;
     if (step === "route") {
-      if (detail) steps.route = detail;
+      if (isConnectionRoute(detail)) steps.route = detail;
       return;
     }
+    if (step === "host-waiting" || step === "signal-ready") steps.waitingForHost = step === "host-waiting";
+    if (step === "peer-state") steps.peerConnected = detail === "connected";
     const time = STEP_TIMES.get(step);
     if (time) steps.times[time] = performance.now() - steps.started;
   }
@@ -97,13 +138,15 @@ export class MobileConnectionAnalytics {
     steps.times[PHASE_TIMES[phase]] ??= performance.now() - steps.started;
   }
 
-  lost(): void {
+  lost(reference?: string): void {
     if (!this.connected) return;
     this.connected = false;
     this.analytics.track("mobile_connection_action", {
       action: "lost",
       result: "failed",
       failure_code: "connection_failed",
+      failure_phase: "after_auth",
+      ...(reference === "websocket/closed" ? { route: "websocket" } : {}),
       vpn: this.vpn(),
       transport: this.transport,
     });

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { lstat, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, join, relative, sep } from "node:path";
 import { type AgentProviderId, MANAGED_SKILL_FOLDERS } from "@openbot/contracts/agent-providers";
 import { AVATAR_IMAGE_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
@@ -89,7 +89,6 @@ import { copyManifestBytes, copyTail, ZIP_TAIL_BYTES, zipDirectory } from "@open
 import { Cause, Deferred, Effect, Exit, Result } from "effect";
 import { zipSync } from "fflate";
 import { isMissingFileError } from "../backend/file-errors";
-import { isPathInside } from "../backend/path-containment";
 import type { ImportedRoutineRun } from "../backend/routine-store";
 import { diskSpace } from "../backend/storage-usage";
 import {
@@ -97,7 +96,6 @@ import {
   type ArchiveLimits,
   avatarImage,
   extractEntryEffect,
-  isUnsafeEntry,
   MANIFEST_MAX_BYTES,
   readArchiveEffect,
   readAtEffect,
@@ -152,6 +150,7 @@ import {
   readServerPreferences,
   type TransferServerPreferencePort,
 } from "./instance-transfer-server-preferences";
+import { checkImportSpace, isSharedData, sharedFileTarget, type TransferStorage } from "./instance-transfer-space";
 import { exportWorkflows, importWorkflows, type TransferWorkflowPort } from "./instance-transfer-workflows";
 import { parseAvatarImage } from "./ipc/avatar-inputs";
 import { parseHostIdentity } from "./ipc/server-inputs";
@@ -175,8 +174,6 @@ const V1_ARCHIVE: ArchiveLimits = {
   expandedTooLarge: sourceText("error.import.transferTooLarge"),
   invalid: sourceText("error.import.transferNotFile"),
 };
-const SHARED_DATA = "data";
-const SHARED_TRANSFERS = "transfers";
 const REMOTE_ARCHIVE: ArchiveLimits = {
   files: INSTANCE_TRANSFER_CHUNKS_V1_LIMITS.files,
   bytes: { limit: INSTANCE_TRANSFER_REMOTE_BYTES, tooLarge: sourceText("error.import.transferRemoteTooLarge") },
@@ -277,11 +274,10 @@ interface TransferWebhookRoutine {
   runIn?: string;
 }
 
-export interface InstanceTransferOptions {
+export interface InstanceTransferOptions extends TransferStorage {
   agents: InstanceTransferAgents;
   skills: AgentImportSkills;
   settings: InstanceTransferSettings;
-  sharedRoot: string;
   channelActor: () => ChannelActor;
   preferences?: TransferPreferencePort;
   serverPreferences?: TransferServerPreferencePort;
@@ -1205,6 +1201,20 @@ export class InstanceTransferService {
     if (archive.fingerprint !== staged.fingerprint)
       return yield* archiveFailure(new Error(sourceText("error.import.exportChanged")));
 
+    const uploads = this.options.uploadDirectory;
+    const scratch = uploads
+      ? yield* this.#prepareUploadDirectory(uploads).pipe(
+          Effect.as(uploads),
+          Effect.catch((error) =>
+            Effect.sync(() => {
+              logger.warn("The transfer upload folder could not be prepared.", toLogValue(error.cause));
+              return tmpdir();
+            }),
+          ),
+        )
+      : tmpdir();
+    yield* checkImportSpace(archive, staged.manifest, input, this.options, scratch);
+
     const warnings: string[] = [];
     const settings = input.includeSettings ? staged.manifest.settings : null;
     if (settings) yield* this.#applyProviders(settings, warnings);
@@ -1232,18 +1242,6 @@ export class InstanceTransferService {
         agentIds.set(agent.key, result.success.id);
       }
     }
-    const uploads = this.options.uploadDirectory;
-    const scratch = uploads
-      ? yield* this.#prepareUploadDirectory(uploads).pipe(
-          Effect.as(uploads),
-          Effect.catch((error) =>
-            Effect.sync(() => {
-              logger.warn("The transfer upload folder could not be prepared.", toLogValue(error.cause));
-              return tmpdir();
-            }),
-          ),
-        )
-      : tmpdir();
     for (const agent of selected) {
       const agentId = agentIds.get(agent.key);
       if (!agentId || !agent.history) continue;
@@ -1498,15 +1496,14 @@ export class InstanceTransferService {
     warnings: string[],
   ) {
     const files = [...archive.entries.values()].filter((entry) => entry.name.startsWith(`${folder}/`));
-    const base = resolve(this.options.sharedRoot);
+    const { sharedRoot } = this.options;
     let kept = 0;
     if (files.length)
       yield* withArchive(archive.path, (handle) =>
         Effect.gen(function* () {
           for (const entry of files) {
-            const inner = entry.name.slice(folder.length + 1);
-            const target = resolve(base, inner);
-            if (isUnsafeEntry(inner) || isSharedData(inner) || !isPathInside(base, target)) continue;
+            const target = sharedFileTarget(sharedRoot, entry.name.slice(folder.length + 1));
+            if (!target) continue;
             const written = yield* Effect.result(
               Effect.gen(function* () {
                 yield* archiveCall(() => mkdir(dirname(target), { recursive: true }));
@@ -1687,6 +1684,8 @@ export class InstanceTransferService {
             const lead = source.lead ? agentIds.get(source.lead) : undefined;
             yield* importChannelMessages(archive, port.channels, {
               channelId: channel.id,
+              channelName: source.name,
+              warnings,
               parts: source.messages,
               files: decodeChannelFiles(source.files, channelPrefix(source.key)),
               prefix: channelPrefix(source.key),
@@ -2146,11 +2145,6 @@ function importRuns(
 
 function transferRoutines(agent: TransferAgent): TransferAgent["routines"] {
   return [...agent.routines, ...(agent.oneTimeRoutines ?? [])];
-}
-
-function isSharedData(name: string): boolean {
-  const lower = name.toLowerCase();
-  return [SHARED_DATA, SHARED_TRANSFERS].some((folder) => lower === folder || lower.startsWith(`${folder}/`));
 }
 
 export interface PreparedExport {

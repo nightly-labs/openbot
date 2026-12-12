@@ -536,7 +536,7 @@ export const messages = {
   "error.provider.geminiOtherDeviceUseCode":
     "Gemini 로그인 페이지는 Gemini를 실행하는 컴퓨터에서만 열 수 있어요. ‘코드로 로그인’을 선택하고 아무 기기에서 링크를 연 다음 코드를 붙여넣어 주세요.",
   "error.provider.geminiOtherDeviceAccount":
-    "Gemini 로그인 페이지는 Gemini를 실행하는 컴퓨터에서만 열 수 있어요. 그 컴퓨터에서 이 계정을 추가해 주세요.",
+    "Gemini 로그인 페이지는 Gemini를 실행하는 컴퓨터에서만 열 수 있어요. ‘코드로 계정 추가’를 선택하고 아무 기기에서 링크를 연 다음 코드를 붙여넣어 주세요.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini가 로그인 페이지를 열 수 없었어요. 브라우저와 xdg-utils를 설치한 후 이 호스트의 데스크톱 세션에서 연결하세요. 데스크톱이 없는 서버에서는 이 로그인을 완료할 수 없어요.",
   "error.provider.geminiBrowserOpenFailed":

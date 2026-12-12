@@ -39,6 +39,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import {
   canAdministerServer,
+  keepsEarlierMessages,
   NO_AGENT_VOICE,
   openExchangesOutside,
   withAgentVoiceChange,
@@ -97,7 +98,6 @@ import {
 import { backgroundWorkKey } from "../conversation/background-work-key";
 import { messagePromptRequestKey, promptRequestKey } from "../conversation/conversation-keys";
 import {
-  keepsEarlierMessages,
   mergeConversationPage,
   mergeReplyOriginals,
   missingReplyOriginals,

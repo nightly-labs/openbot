@@ -526,7 +526,7 @@ export const messages = defineMessages("error.provider", {
   "error.provider.geminiOtherDeviceUseCode":
     "Gemini can show its sign-in page only on the computer that runs it. Choose Log in with code, open the link on any device, then paste the code.",
   "error.provider.geminiOtherDeviceAccount":
-    "Gemini can show its sign-in page only on the computer that runs it. Add this account on that computer.",
+    "Gemini can show its sign-in page only on the computer that runs it. Choose Add account with code, open the link on any device, then paste the code.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini could not open the sign-in page. Install a browser and xdg-utils, then connect from a desktop session on this host. A server with no desktop cannot complete this sign-in.",
   "error.provider.geminiBrowserOpenFailed":
