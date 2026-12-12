@@ -256,6 +256,25 @@ const turn = (message) => {
     result({ is_error: true, result: ${JSON.stringify(REFUSED_REQUEST)} });
     return;
   }
+  if (input.includes("overloaded-") && model === ${JSON.stringify(PRIMARY)}) {
+    const recovers = input.includes("overloaded-blip");
+    const retry = (attempt) => {
+      if (attempt > (recovers ? 2 : 3)) {
+        if (!recovers) return;
+        assistant("Done.");
+        result({ is_error: false, result: "Done." });
+        return;
+      }
+      write({ type: "system", subtype: "api_retry", attempt, max_retries: 10, retry_delay_ms: 50, error_status: 529,
+        error: "overloaded", session_id: sessionId, uuid: randomUUID() });
+      setTimeout(() => retry(attempt + 1), 50);
+    };
+    if (!recovers)
+      endOnInterrupt = () => result({ subtype: "error_during_execution", is_error: true, terminal_reason: "aborted_streaming",
+        errors: ["Request was aborted."] });
+    retry(1);
+    return;
+  }
   if (fails) {
     if (acts) assistant("Partial answer.");
     result({ is_error: true, result: drops ? ${JSON.stringify(CONNECTION_ERROR)} : ${JSON.stringify(PROVIDER_ERROR)} });
@@ -274,6 +293,7 @@ const turn = (message) => {
 const taken = new Set();
 const saved = new Set(previous.map((row) => row.uuid));
 let heldOnce = false;
+let endOnInterrupt = null;
 const lifecycle = (uuid, state) =>
   process.stdout.write(JSON.stringify({ type: "command_lifecycle", command_uuid: uuid, state, uuid: randomUUID(), session_id: sessionId }) + "\\n");
 let buffer = "";
@@ -295,6 +315,11 @@ process.stdin.on("data", (chunk) => {
       }
       if (message.request?.subtype === "set_model") model = message.request.model ?? model;
       write({ type: "control_response", response: { subtype: "success", request_id: message.request_id, response: {} } });
+      if (message.request?.subtype === "interrupt" && endOnInterrupt) {
+        const end = endOnInterrupt;
+        endOnInterrupt = null;
+        end();
+      }
     } else if (message.type === "user" && !taken.has(message.uuid)) {
       taken.add(message.uuid);
       const held = !heldOnce && line.includes("session-holds");
@@ -999,6 +1024,45 @@ try {
     failing([]);
     await restart();
     return { ran: ran.map((turn) => turn.model), shown };
+  });
+
+  await check("a Claude model that stays overloaded moves to the backup model during its retries", async () => {
+    const overloaded = await withBackup("Overloaded");
+    const since = events.length;
+    const before = turns().length;
+    const outcome = await send(overloaded.id, "overloaded-wait: answer the question.");
+    assert.equal(outcome.status, "completed", `The message completes on the backup: ${outcome.error}`);
+    assert.deepEqual(
+      turns()
+        .slice(before)
+        .map((turn) => turn.model),
+      [PRIMARY, BACKUP],
+      "The message ran on the own model, then on the backup.",
+    );
+    const moved = agentOf(overloaded.id);
+    assert.equal(moved.model, BACKUP, "The agent is on the backup model.");
+    assert.equal(moved.usageLimitReturn?.model, PRIMARY, "The agent can go back to its own model.");
+    assert.deepEqual(errorsFor(overloaded.id, since), [], "No capacity notice or error shows.");
+    await restart();
+    return { outcome, model: moved.model };
+  });
+
+  await check("a Claude model that recovers after two overloaded retries keeps its model", async () => {
+    const recovered = await withBackup("Recovered");
+    const since = events.length;
+    const before = turns().length;
+    const outcome = await send(recovered.id, "overloaded-blip: answer the question.");
+    assert.equal(outcome.status, "completed", `The message completes: ${outcome.error}`);
+    assert.deepEqual(
+      turns()
+        .slice(before)
+        .map((turn) => turn.model),
+      [PRIMARY],
+      "Only the own model runs the message.",
+    );
+    assert.equal(agentOf(recovered.id).model, PRIMARY, "The agent stays on its own model.");
+    assert.deepEqual(errorsFor(recovered.id, since), [], "No capacity notice or error shows.");
+    return outcome;
   });
 
   await check("a request that the model refuses before work moves the agent to its backup model", async () => {
