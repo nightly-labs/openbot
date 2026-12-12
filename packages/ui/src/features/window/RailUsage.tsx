@@ -1,7 +1,7 @@
 import { ProviderLogo } from "@openbot/brand";
 import { agentProviderName, poolsProviderAccounts } from "@openbot/contracts/ipc";
 import { planLimitWindowKind, usagePaceRemainingPercent } from "@openbot/team-client/plan-limits";
-import { Button, buttonVariants, ChartArea, Layers, Popover, RefreshCw, toast } from "@openbot/ui";
+import { Button, ChartArea, Layers, RefreshCw, toast } from "@openbot/ui";
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { useText } from "../../text";
 import { AccountUsageBar, AccountUsagePaceToggle, AccountUsageWindowList } from "../account/AccountUsageDetails";
@@ -13,6 +13,7 @@ import {
   accountUsageRowLabel,
   formatUsageResetIn,
 } from "../account/account-usage-view";
+import { createRailHoverCard, RailHoverCardPopover } from "./rail-hover-card";
 
 type Row = AccountUsageProviderRow;
 type Pace = AccountUsagePaceChoice | undefined;
@@ -388,7 +389,7 @@ function ProviderSection(props: UsageActions & { rows: Row[]; first: Row; now: n
 
 export function RailUsage(props: UsageActions & { groups: ProviderUsage[]; overflow?: boolean }) {
   const { t } = useText();
-  const [open, setOpen] = createSignal(false);
+  const card = createRailHoverCard();
   const [now, setNow] = createSignal(Date.now());
   onSettled(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30000);
@@ -417,16 +418,21 @@ export function RailUsage(props: UsageActions & { groups: ProviderUsage[]; overf
         .join(", "),
     });
   };
-  let trigger: HTMLElement | undefined;
+  const overview = () => sections().some((rows) => rows.length > 1);
   return (
-    <Popover.Root placement="right-end" gutter={12} open={open()} onOpenChange={setOpen}>
-      <Popover.Trigger
-        ref={(element) => {
-          trigger = element;
-        }}
-        class={`${buttonVariants({ variant: "ghost" })} window-rail-button window-rail-usage window-rail-provider`}
+    <>
+      <Button
+        ref={card.setAnchor}
+        variant="ghost"
+        type="button"
+        class="window-rail-button window-rail-usage window-rail-provider"
         aria-label={label()}
+        aria-haspopup="dialog"
+        aria-expanded={card.open() ? "true" : "false"}
         data-provider={props.groups[0]?.provider}
+        onPointerEnter={card.enter}
+        onPointerLeave={card.leave}
+        onClick={card.press}
       >
         <Show
           when={!props.overflow && props.groups[0]}
@@ -438,34 +444,32 @@ export function RailUsage(props: UsageActions & { groups: ProviderUsage[]; overf
         >
           {(group) => <UsageRing group={group()} pace={props.pace} now={now()} />}
         </Show>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          class="ui-popover-menu-surface usage-rail-panel"
-          data-view={sections().some((rows) => rows.length > 1) ? "overview" : "single"}
-        >
-          <Popover.Title class="sr-only">{t("account.usage.title")}</Popover.Title>
-          <For each={sections()} keyed={(rows) => rows[0]?.provider}>
-            {(rows) => (
-              <Show when={rows()[0]}>
-                {(first) => (
-                  <ProviderSection
-                    rows={rows()}
-                    first={first()}
-                    now={now()}
-                    pace={props.pace}
-                    onRefresh={props.onRefresh}
-                    onOpen={(button) => {
-                      setOpen(false);
-                      props.onOpen(trigger ?? button);
-                    }}
-                  />
-                )}
-              </Show>
-            )}
-          </For>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+      </Button>
+      <RailHoverCardPopover
+        card={card}
+        class={overview() ? "usage-rail-panel usage-rail-overview" : "usage-rail-panel"}
+        title={t("account.usage.title")}
+      >
+        <For each={sections()} keyed={(rows) => rows[0]?.provider}>
+          {(rows) => (
+            <Show when={rows()[0]}>
+              {(first) => (
+                <ProviderSection
+                  rows={rows()}
+                  first={first()}
+                  now={now()}
+                  pace={props.pace}
+                  onRefresh={props.onRefresh}
+                  onOpen={(button) => {
+                    card.close();
+                    props.onOpen(card.anchor() ?? button);
+                  }}
+                />
+              )}
+            </Show>
+          )}
+        </For>
+      </RailHoverCardPopover>
+    </>
   );
 }
