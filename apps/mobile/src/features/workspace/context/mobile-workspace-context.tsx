@@ -1347,6 +1347,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       const capabilities = serverCapabilities.current.get(serverId) ?? keptCapabilities.current.get(serverId) ?? null;
       const warmedAgentIds = conversationStore.warmedAgentIds();
       const warmedConversations = new Set(agents.map((agent) => agent.id).filter((id) => warmedAgentIds.has(id)));
+      const channels = channelStore.peek(serverId);
       const warmedChannels = new Set(channelStore.warmedChannelIds(serverId));
       const syncState = {
         collections: serverSync.collectionVersions(serverId, WORKSPACE_CACHE_SYNC_COLLECTIONS),
@@ -1361,8 +1362,12 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         sidebarByServerRef.current[serverId]?.layout,
         capabilities,
         drawerSnapshot(serverId),
-        channelStore.peek(serverId),
-        ...agents.map((agent) => conversationStore.get(agent.id)),
+        channels?.channels,
+        channels?.pages,
+        ...agents.map((agent) => {
+          const current = conversationStore.get(agent.id);
+          return current?.detached ? conversationStore.cachedPage(agent.id) : current;
+        }),
       ];
       const previous = persistedInputs.current.get(serverId);
       if (previous?.length === inputs.length && previous.every((input, index) => input === inputs[index])) return;
@@ -1417,6 +1422,14 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
   flushDelayedCacheWrites.current = () => {
     for (const serverId of [...delayedCacheWrites.current.keys()]) flushServerCache(serverId);
   };
+  useEffect(() => {
+    const releases = servers
+      .filter((server) => server.state === "online")
+      .map(({ id }) => channelStore.subscribeCachedChannels(id, persistServer));
+    return () => {
+      for (const release of releases) release();
+    };
+  }, [channelStore, persistServer, servers]);
   useEffect(() => {
     if (!foreground) flushDelayedCacheWrites.current();
   }, [foreground]);
@@ -1567,9 +1580,10 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         attach,
       );
       refreshOpenExchanges(agentId, serverId);
+      if (serverId && generation === loadGeneration.current) persistServer(serverId);
       return page;
     },
-    [request, conversationStore, refreshOpenExchanges, syncCollections, latestPageSize],
+    [request, conversationStore, refreshOpenExchanges, syncCollections, latestPageSize, persistServer],
   );
   const loadLatestMessages = useCallback(
     async (agentId: string, serverId?: string) => {
@@ -1578,7 +1592,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     [loadConversation],
   );
   const loadConversationAround = useCallback(
-    async (agentId: string, messageId: string, serverId = activeServerIdRef.current) => {
+    async (agentId: string, messageId: string, serverId: string, stillFocused: () => boolean) => {
       const generation = loadGeneration.current;
       const page = await request(
         "GET",
@@ -1588,9 +1602,9 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         serverId,
       );
       if (page.agentId !== agentId) throw new Error("The server returned a page for another conversation.");
-      const current =
-        generation === loadGeneration.current && Boolean(serverId) && !removedServers.current.has(serverId ?? "");
-      if (!current || !page.messages.some((message) => message.id === messageId)) return false;
+      if (generation !== loadGeneration.current || removedServers.current.has(serverId) || !stillFocused())
+        return false;
+      if (!page.messages.some((message) => message.id === messageId)) return false;
       conversationStore.applyAround(page);
       return true;
     },
@@ -2356,6 +2370,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         if (conversationStore.get(event.page.agentId)) {
           conversationStore.applyPage(event.page);
           refreshOpenExchanges(event.page.agentId, serverId);
+          persistServer(serverId);
         }
       } else if (event.type === "conversation-invalidated") {
         if (
@@ -2391,6 +2406,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       loadConversation,
       loadFinishedChat,
       refreshOpenExchanges,
+      persistServer,
       replaceServerAgents,
       conversationStore,
       refreshConversationReads,
