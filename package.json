@@ -276,7 +276,7 @@
     "test:browser:framer-live": "bun scripts/browser-smoke.ts --framer-live",
     "test:codex": "bun scripts/codex-doctor.ts --strict",
     "test:acp-directories": "bun scripts/acp-additional-directories-e2e.ts",
-    "test:acp-flavors": "bun scripts/acp-flavor-e2e.ts",
+    "test:acp-flavors": "bun scripts/acp-flavor-e2e.ts && bun scripts/acp-sign-in-errors-e2e.ts",
     "test:acp-subagents": "bun scripts/acp-subagents-e2e.ts",
     "test:process-launcher": "bun scripts/process-launcher-e2e.ts",
     "test:windows-launcher-acp-start": "bun scripts/windows-launcher-acp-start-e2e.ts",

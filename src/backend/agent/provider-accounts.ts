@@ -360,7 +360,15 @@ export class ProviderAccounts {
             ...(added ? {} : { logout: true }),
             privateTemp: this.#host.signInTemp(provider),
             launchProcess: this.#host.launchProcess,
-            ...(googleSignInByOpenBot(onHost) ? { openSignInPage: { site: "google", open: openExternal } } : {}),
+            ...(googleSignInByOpenBot(onHost)
+              ? {
+                  openSignInPage: {
+                    site: "google",
+                    open: openExternal,
+                    ...(onHost ? { otherDevice: sourceText("error.provider.geminiOtherDeviceAccount") } : {}),
+                  },
+                }
+              : {}),
           });
           return yield* login.done;
         }
