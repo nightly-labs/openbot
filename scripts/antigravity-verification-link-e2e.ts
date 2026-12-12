@@ -17,8 +17,6 @@ const appData = join(home, ".gemini", "antigravity-acp");
 const ACCESS_TOKEN = "fake-verification-access-token";
 const ANSWER_LINK = "https://accounts.google.com/signin/continue?sarp=1&scc=1&plt=from-answer";
 const LOG_LINK = "https://accounts.google.com/v3/signin/continue?sarp=1&scc=1&plt=from-log";
-const FALLBACK_LINK =
-  "https://accounts.google.com/signin/continue?sarp=1&scc=1&continue=https://developers.google.com/gemini-code-assist/auth/auth_success_gemini";
 const VALIDATION_LOG = `E 403 retrieveUserQuotaSummary ${JSON.stringify(
   JSON.stringify({
     error: {
@@ -269,11 +267,7 @@ try {
   await runCauseEffect(agents.initialize());
 
   const warning = await runCase("warning answer", "WARN-VERIFY");
-  assert.equal(
-    warning.error?.link,
-    FALLBACK_LINK,
-    "With no link in the answer or the log, the button opens Google's verification page.",
-  );
+  assert.equal(warning.error?.link, null, "With no link in the answer or the log, no button opens a link.");
   warning.passed = true;
 
   const plain = await runCase("plain answer with a link", "PLAIN-VERIFY");
@@ -281,7 +275,7 @@ try {
   plain.passed = true;
 
   const rpc = await runCase("JSON-RPC error", "RPC-VERIFY");
-  assert.equal(rpc.error?.link, FALLBACK_LINK, "A refused prompt with no link opens Google's verification page.");
+  assert.equal(rpc.error?.link, null, "A refused prompt with no link shows no button that opens a link.");
   rpc.passed = true;
 
   const stopped = await runCase("stopped turn", "STOPPED-TURN", STOPPED_MESSAGE);
