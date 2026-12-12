@@ -467,6 +467,7 @@ import type { HostPersonality } from "./ipc-host-personality";
 import type { HostReleaseStatus } from "./ipc-host-release";
 import type { HostSharedInstructions } from "./ipc-host-shared-instructions";
 import type { HostSignalHomeSettings } from "./ipc-host-signal-home";
+import type { HostSystemPrompts } from "./ipc-host-system-prompts";
 import type { HostTimezoneSettings } from "./ipc-host-timezone";
 import type { HostTurnLimits, HostTurnLimitsInput } from "./ipc-host-turn-limits";
 import type {
@@ -664,6 +665,7 @@ import type {
   InstalledSkill,
   InstallLocalSkillInput,
   InstallSkillInput,
+  InstallSkillmdSkillInput,
   LibrarySkill,
   LocalSkillRevisionInput,
   MarketplaceSkillDetail,
@@ -673,6 +675,8 @@ import type {
   SaveSkillSuggestionInput,
   SaveSkillSuggestionResult,
   SetEnabledSkillInput,
+  SkillmdSkillPage,
+  SkillmdSkillQuery,
   SkillPackagePreview,
   SkillSubmission,
   SubmitSkillInput,
@@ -1138,6 +1142,8 @@ export const IPC_ENDPOINTS = {
     choosePackage: request<undefined, SkillPackagePreview | null>()("skills:choose-package"),
     submit: request<SubmitSkillInput, SkillSubmission>()("skills:submit"),
     listInstalled: request<string, InstalledSkill[]>()("skills:list-installed"),
+    skillmdSearch: request<SkillmdSkillQuery | undefined, SkillmdSkillPage>()("skills:skillmd-search"),
+    skillmdInstall: request<InstallSkillmdSkillInput, InstalledSkill>()("skills:skillmd-install"),
     install: request<InstallSkillInput, InstalledSkill>()("skills:install"),
     uninstall: request<UninstallSkillInput, void>()("skills:uninstall"),
     setEnabled: request<SetEnabledSkillInput, InstalledSkill>()("skills:set-enabled"),
@@ -1430,6 +1436,10 @@ export const IPC_ENDPOINTS = {
     getSharedInstructions: scopedQuery<HostSharedInstructions, "required">()("host-admin:get-shared-instructions"),
     setSharedInstructions: scopedRequest<HostSharedInstructions, HostSharedInstructions, "required">()(
       "host-admin:set-shared-instructions",
+    ),
+    getSystemPrompts: scopedQuery<HostSystemPrompts, "required">()("host-admin:get-system-prompts"),
+    setSystemPrompts: scopedRequest<HostSystemPrompts, HostSystemPrompts, "required">()(
+      "host-admin:set-system-prompts",
     ),
     getAgentMemoryLimit: scopedQuery<HostAgentMemoryLimit, "required">()("host-admin:get-agent-memory-limit"),
     setAgentMemoryLimit: scopedRequest<number, HostAgentMemoryLimit, "required">()("host-admin:set-agent-memory-limit"),

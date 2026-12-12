@@ -34,6 +34,8 @@ import {
   type MarketplaceSkillPage,
   parseGithubSkillId,
   SKILL_DESCRIPTION_MAX_LENGTH,
+  type SkillmdSkillPage,
+  type SkillmdSkillSummary,
   type SkillPackagePreview,
   type SkillSubmission,
   toAgentTemplateSnapshot,
@@ -73,6 +75,27 @@ export function decodeSkillPage(value: unknown): MarketplaceSkillPage {
   const page = decodeRecord(value, "marketplace page");
   if (!Array.isArray(page.skills)) throw new Error("Invalid marketplace skills.");
   return { skills: page.skills.map(decodeSkillSummary), nextCursor: nullableString(page, "nextCursor") };
+}
+
+export function decodeSkillmdSkillPage(value: unknown): SkillmdSkillPage {
+  const page = decodeRecord(value, "SkillMD page");
+  if (!Array.isArray(page.skills)) throw new Error("Invalid SkillMD skills.");
+  return {
+    skills: page.skills.map(decodeSkillmdSkillSummary),
+    nextOffset: page.nextOffset === null ? null : requiredNumber(page, "nextOffset"),
+  };
+}
+
+function decodeSkillmdSkillSummary(value: unknown): SkillmdSkillSummary {
+  const item = decodeRecord(value, "SkillMD skill");
+  if (item.verified !== true) throw new Error("Invalid SkillMD verification.");
+  return {
+    slug: requiredString(item, "slug"),
+    name: requiredString(item, "name"),
+    description: requiredString(item, "description"),
+    category: requiredString(item, "category"),
+    verified: true,
+  };
 }
 
 export function decodeNullablePluginCatalog(value: unknown): PluginCatalog | null {

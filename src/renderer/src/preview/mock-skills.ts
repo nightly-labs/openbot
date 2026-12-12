@@ -61,6 +61,37 @@ export function mockSkillPage(
   return clone({ skills: ordered.slice(start, end), nextCursor: end < ordered.length ? String(end) : null });
 }
 
+const SKILLMD_SKILLS = [
+  {
+    slug: "anthropic/pdf",
+    name: "pdf",
+    description: "Read, extract, merge, split and create PDF files.",
+    category: "Docs & Writing",
+    verified: true,
+  },
+  {
+    slug: "anthropic/docx",
+    name: "docx",
+    description: "Create, read and edit Word documents with tracked changes.",
+    category: "Docs & Writing",
+    verified: true,
+  },
+  {
+    slug: "anthropic/frontend-design",
+    name: "frontend-design",
+    description: "Guides distinctive, intentional visual design for web interfaces.",
+    category: "Design & Media",
+    verified: true,
+  },
+  {
+    slug: "anthropic/xlsx",
+    name: "xlsx",
+    description: "Create and edit spreadsheets with formulas and charts.",
+    category: "Data & Analytics",
+    verified: true,
+  },
+] as const;
+
 const GITHUB_COMMIT = "c5d8b1e2f4a6c8e0b2d4f6a8c0e2b4d6f8a0c2e4";
 const GITHUB_SKILLS: readonly (readonly [string, string])[] = [
   ["docx", "Creates, edits and reads Word documents, with tracked changes and comments."],
@@ -196,6 +227,39 @@ export function createMockSkills(options: MockSkillsOptions, onChanged: (agentId
       };
       writeInstalled(agentId, [...readInstalledSkills(agentId).filter((item) => item.skillId !== skillId), installed]);
       return clone(installed);
+    },
+    skillmdSearch: async (query = {}) => {
+      const text = (query.query ?? "").trim().toLowerCase();
+      const matches = text
+        ? SKILLMD_SKILLS.filter((skill) =>
+            `${skill.name} ${skill.description} ${skill.category}`.toLowerCase().includes(text),
+          )
+        : SKILLMD_SKILLS;
+      const offset = query.offset ?? 0;
+      const limit = query.limit ?? 30;
+      return clone({
+        skills: matches.slice(offset, offset + limit),
+        nextOffset: offset + limit < matches.length ? offset + limit : null,
+      });
+    },
+    skillmdInstall: async ({ agentId, slug }) => {
+      const found = SKILLMD_SKILLS.find((skill) => skill.slug === slug);
+      if (!found) throw new Error("Skill not found.");
+      const existing = localSkills.find((skill) => skill.slug === found.name);
+      if (existing) return skills.localInstall({ agentId, skillId: existing.id, revision: existing.version });
+      const skill = {
+        ...storyReleaseNotesSkill(),
+        id: `local-skill-${crypto.randomUUID()}`,
+        name: found.name,
+        slug: found.name,
+        description: found.description,
+        creatorName: "Local",
+        version: 1,
+        versionId: "1",
+      };
+      localSkills.push(skill);
+      localRevisions.set(`${skill.id}:1`, skill);
+      return skills.localInstall({ agentId, skillId: skill.id, revision: 1 });
     },
     list: async (query) => mockSkillPage(marketplaceSkills, query),
     get: async (skillId) => {

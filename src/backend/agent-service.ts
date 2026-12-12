@@ -174,6 +174,7 @@ import {
   DEFAULT_RESPONSE_STYLE,
   GITHUB_CONNECTOR_MCP_SERVER_NAME,
   type HostSharedInstructions,
+  type HostSystemPrompts,
   isContextResetMarker,
   isCustomProviderHarness,
   type MacPermissionId,
@@ -611,6 +612,7 @@ export interface AgentServiceOptions {
   busyMessageMode?: () => BusyMessageMode;
   responseStyle?: () => ResponseStyle;
   sharedInstructions?: () => HostSharedInstructions;
+  systemPrompts?: () => HostSystemPrompts;
   agentMemoryLimit?: () => number;
   memoryReviewInterval?: () => number;
   timezone?: () => string;
@@ -1694,6 +1696,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ...(options.computerUseForegroundInput ? { computerUseForegroundInput: true } : {}),
       ...(options.responseStyle ? { responseStyle: options.responseStyle } : {}),
       ...(options.sharedInstructions ? { sharedInstructions: options.sharedInstructions } : {}),
+      ...(options.systemPrompts ? { systemPrompts: options.systemPrompts } : {}),
       memoryReview: () => this.#memoryReview.running(),
       skillRevision: () => options.skillLearning?.() === "automatic",
       sectionTeammates: (agentId) => this.sectionTeammates(agentId),
@@ -2776,6 +2779,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   sharedInstructionsChanged(): void {
+    for (const agent of this.#store.list()) this.#conversation.unloadAgentThreads(agent.id);
+  }
+
+  systemPromptsChanged(): void {
     for (const agent of this.#store.list()) this.#conversation.unloadAgentThreads(agent.id);
   }
 

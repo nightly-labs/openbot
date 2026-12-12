@@ -32,6 +32,7 @@ import type {
   IdleRestartTarget,
   InstallMarketplaceAgentInput,
   InstallSkillInput,
+  InstallSkillmdSkillInput,
   MacAutomationTarget,
   MacPermissionId,
   MarketplaceAgentQuery,
@@ -54,6 +55,7 @@ import type {
   SetAppLogoColorPreferenceInput,
   SetDynamicIslandInteractiveInput,
   SetEnabledSkillInput,
+  SkillmdSkillQuery,
   SubmitMarketplaceAgentInput,
   SubmitSkillInput,
   UninstallSkillInput,
@@ -576,6 +578,26 @@ export function parseInstallSkill(input: unknown): InstallSkillInput {
     skillId: requireSkillId(input.skillId),
     ...(input.versionId === undefined ? {} : { versionId: requireString(input.versionId, "versionId") }),
     ...(input.replaceModified === true ? { replaceModified: true } : {}),
+  };
+}
+
+export function parseSkillmdSearch(input: unknown): SkillmdSkillQuery {
+  if (!isObject(input)) throw new Error("Invalid SkillMD search.");
+  if (input.query !== undefined && !isString(input.query)) throw new Error("Invalid SkillMD search text.");
+  if (input.offset !== undefined && !isNumber(input.offset)) throw new Error("Invalid SkillMD search offset.");
+  if (input.limit !== undefined && !isNumber(input.limit)) throw new Error("Invalid SkillMD search limit.");
+  return {
+    ...(isString(input.query) ? { query: input.query.slice(0, 200) } : {}),
+    ...(isNumber(input.offset) ? { offset: input.offset } : {}),
+    ...(isNumber(input.limit) ? { limit: input.limit } : {}),
+  };
+}
+
+export function parseInstallSkillmd(input: unknown): InstallSkillmdSkillInput {
+  if (!isObject(input)) throw new Error("Invalid SkillMD installation.");
+  return {
+    agentId: requireString(input.agentId, "agentId"),
+    slug: requireString(input.slug, "slug", 200),
   };
 }
 

@@ -9,12 +9,15 @@ import type {
   GithubSkillSource,
   InstalledSkill,
   InstallSkillInput,
+  InstallSkillmdSkillInput,
   LibrarySkill,
   MarketplaceAgentSkill,
   MarketplaceSkillDetail,
   MarketplaceSkillPage,
   MarketplaceSkillQuery,
   SetEnabledSkillInput,
+  SkillmdSkillPage,
+  SkillmdSkillQuery,
   SkillPackagePreview,
   SkillSubmission,
   SubmitSkillInput,
@@ -55,6 +58,7 @@ import {
   normalizedFiles,
   readSkillArchive,
 } from "./skill-package";
+import { downloadSkillmdBundle, fetchSkillmdDetail, searchSkillmd } from "./skillmd-marketplace";
 
 const DRAFT_LIFETIME_MS = 30 * 60 * 1000;
 const CATALOG_VERSION_LIFETIME = "10 minutes";
@@ -313,6 +317,47 @@ export class SkillMarketplaceService {
       if (!input.skillId.startsWith("local-skill-"))
         yield* Cache.set(this.#catalogVersions, input.skillId, detail.version);
       return yield* this.installResolved(agent, detail, bundle, input.replaceModified);
+    });
+  }
+
+  searchSkillmd(query: SkillmdSkillQuery = {}): Effect.Effect<SkillmdSkillPage, SkillMarketplaceFailure> {
+    return Effect.tryPromise({
+      try: () => searchSkillmd(query),
+      catch: (cause) => new SkillMarketplaceFailure({ cause }),
+    });
+  }
+
+  installSkillmd(input: InstallSkillmdSkillInput): Effect.Effect<InstalledSkill, SkillMarketplaceFailure> {
+    return Effect.gen({ self: this }, function* (): Effect.fn.Return<InstalledSkill, SkillMarketplaceFailure> {
+      const agent = yield* skillSync(() => this.requireAgent(input.agentId));
+      const library = this.requireLocalLibrary();
+      const detail = yield* Effect.tryPromise({
+        try: () => fetchSkillmdDetail(input.slug),
+        catch: (cause) => new SkillMarketplaceFailure({ cause }),
+      });
+      if (!detail.verified)
+        return yield* new SkillMarketplaceFailure({
+          cause: new Error(sourceText("error.skill.skillmdNotVerified")),
+        });
+      const bundle = yield* Effect.tryPromise({
+        try: () => downloadSkillmdBundle(detail.bundleUrl),
+        catch: (cause) => new SkillMarketplaceFailure({ cause }),
+      });
+      const archive = yield* skillSync(() => inspectArchive(bundle));
+      const existing = (yield* library.list().pipe(toSkillMarketplaceFailure)).find(
+        (skill) => skill.slug === archive.slug,
+      );
+      if (existing) {
+        const stored = yield* library.bundle(existing.id, existing.version).pipe(toSkillMarketplaceFailure);
+        const same = yield* skillSync(() => sameSkillFiles(normalizedFiles(stored), normalizedFiles(bundle)));
+        if (!same)
+          return yield* new SkillMarketplaceFailure({
+            cause: new Error(sourceText("error.skill.localNameTaken")),
+          });
+        return yield* this.installLocal({ agentId: agent.id, skillId: existing.id, revision: existing.version });
+      }
+      const skill = yield* library.createFromBundle(bundle).pipe(toSkillMarketplaceFailure);
+      return yield* this.installLocal({ agentId: agent.id, skillId: skill.id, revision: skill.version });
     });
   }
 
@@ -1213,6 +1258,16 @@ const pathExists = Effect.fn("SkillMarketplace.pathExists")((path: string) =>
 
 function sha256(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
+}
+
+function sameSkillFiles(left: Record<string, Uint8Array>, right: Record<string, Uint8Array>): boolean {
+  const names = Object.keys(left);
+  if (names.length !== Object.keys(right).length) return false;
+  return names.every((name) => {
+    const current = left[name];
+    const other = right[name];
+    return current !== undefined && other !== undefined && Buffer.from(current).equals(other);
+  });
 }
 
 function decodeSubmissions(value: unknown): SkillSubmission[] {

@@ -218,6 +218,7 @@ export const messages = {
   "error.team.signInRelayMismatch": "Este endereço não é deste login.",
   "error.team.signInRelayLinkUnknown": "Nenhum agente deste servidor mostrou este link de login.",
   "error.team.hostSharedInstructionsUnsupported": "Esta conexão não oferece suporte a Sobre mim e às regras.",
+  "error.team.hostSystemPromptsUnsupported": "Esta conexão não suporta prompts de sistema personalizados.",
   "error.team.hostPersonalityUnsupported": "Esta conexão não suporta a personalidade do servidor.",
   "error.team.agentWaitsUnsupported": "Esta conexão não suporta esperas abertas.",
   "error.team.pendingApprovalUnsupported": "Esta conexão não permite ler uma aprovação completa.",

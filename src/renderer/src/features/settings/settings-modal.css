@@ -405,6 +405,28 @@
   padding-inline-start: var(--openbot-space-8);
 }
 
+.marketplace-v2-search {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+
+.marketplace-v2-search > svg {
+  position: absolute;
+  inset-inline-start: var(--openbot-space-2);
+  width: var(--openbot-icon-sm);
+  height: var(--openbot-icon-sm);
+  color: var(--openbot-text-muted);
+  pointer-events: none;
+}
+
+.marketplace-v2-search > .ui-input {
+  width: 100%;
+  padding-inline-start: var(--openbot-space-8);
+}
+
 .voice-model-sheet-body {
   display: flex;
   min-height: 0;

@@ -1635,6 +1635,11 @@ Network traffic can also occur when:
   commit, the file list and each `SKILL.md`, and when the user adds a skill, the files of that skill
   folder. The requests carry the repository, the folder and the commit, and no other user data. The
   skill is kept with the agent like a Marketplace skill;
+- a user searches **Experimental → Marketplace V2**. The computer that runs OpenBot asks
+  `api.skillmd.com` for skills, sending the search text, the page offset and the page size, and no
+  account data. When the user installs a skill, it downloads that skill's bundle from the same
+  service and keeps it with the agent like a local skill. This page works only on the computer that
+  runs OpenBot, never on a joined server;
 - an owner or admin connects Stripe on the CRM page. The computer that runs OpenBot, or the joined
   server, sends the restricted key to `api.stripe.com` and reads the account name, customers,
   subscriptions, invoices and products of that Stripe account, when the key is connected,

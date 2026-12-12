@@ -7,6 +7,7 @@ import {
   decodeMachineAlertSettings,
   type HostPersonality,
   type HostSharedInstructions,
+  type HostSystemPrompts,
   type HostTurnLimitsInput,
   isClaudeCompactWindowTokens,
   isPromptCacheTtl,
@@ -33,6 +34,7 @@ import {
 } from "./ipc/app-inputs";
 import { parseServerPersonality } from "./server-personality-preference-store";
 import { parseServerSharedInstructions } from "./server-shared-instructions-preference-store";
+import { parseServerSystemPrompts } from "./server-system-prompts-preference-store";
 import { parseServerTimezone } from "./server-timezone-preference-store";
 
 interface Preference<T> {
@@ -44,6 +46,7 @@ export interface TransferServerPreferencePort {
   timezone: Preference<string | null>;
   personality: Preference<HostPersonality>;
   sharedInstructions: Preference<HostSharedInstructions>;
+  systemPrompts: Preference<HostSystemPrompts>;
   busyMessageMode: Preference<BusyMessageModePreference>;
   agentDefaults: Preference<AgentDefaults>;
   memoryLimit: Preference<AgentMemoryLimitPreference>;
@@ -152,6 +155,7 @@ function savers(
     timezone: (value) => save(port.timezone, parseTimezone, value),
     personality: (value) => save(port.personality, parseServerPersonality, value),
     sharedInstructions: (value) => save(port.sharedInstructions, parseServerSharedInstructions, value),
+    systemPrompts: (value) => save(port.systemPrompts, parseServerSystemPrompts, value),
     busyMessageMode: (value) => save(port.busyMessageMode, parseBusyMessageModePreference, value),
     agentDefaults: (value) => save(port.agentDefaults, parseAgentDefaults, value),
     memoryLimit: (value) => save(port.memoryLimit, parseAgentMemoryLimitPreference, value),
@@ -177,6 +181,7 @@ const KEYS: readonly (keyof TransferServerPreferencePort)[] = [
   "timezone",
   "personality",
   "sharedInstructions",
+  "systemPrompts",
   "busyMessageMode",
   "agentDefaults",
   "memoryLimit",
@@ -201,6 +206,7 @@ export function readServerPreferences(port: TransferServerPreferencePort, owner:
     timezone: port.timezone.get(),
     personality: port.personality.get(),
     sharedInstructions: port.sharedInstructions.get(),
+    systemPrompts: port.systemPrompts.get(),
     busyMessageMode: port.busyMessageMode.get(),
     agentDefaults: port.agentDefaults.get(),
     memoryLimit: port.memoryLimit.get(),

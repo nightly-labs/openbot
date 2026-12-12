@@ -66,6 +66,30 @@ export interface MarketplaceSkillQuery {
   limit?: number;
 }
 
+export interface SkillmdSkillSummary {
+  slug: string;
+  name: string;
+  description: string;
+  category: string;
+  verified: boolean;
+}
+
+export interface SkillmdSkillPage {
+  skills: SkillmdSkillSummary[];
+  nextOffset: number | null;
+}
+
+export interface SkillmdSkillQuery {
+  query?: string | undefined;
+  offset?: number | undefined;
+  limit?: number | undefined;
+}
+
+export interface InstallSkillmdSkillInput {
+  agentId: string;
+  slug: string;
+}
+
 export interface SkillSubmission {
   showCreatorAvatar?: boolean;
   id: string;
