@@ -561,11 +561,9 @@ async function workspaceOnlyToolRefusesUnconfinedScript(): Promise<CaseDetails> 
     if (canConfineProcesses()) {
       assert.equal(created?.success, true, "A confined host accepts the check script.");
       assert.equal(updated?.success, true, "A confined host accepts the check script.");
-      return details(
-        fixture,
-        latestRun(fixture, routine),
-        "This platform confines the script, so the tool accepts it.",
-      );
+      const skipped = await scheduledRun(fixture, routine);
+      assertSkipped(skipped);
+      return details(fixture, skipped, "This platform confines the script, so the tool accepts it.");
     }
     const refusal = sourceText("error.backend.routineCheckScriptNeedsFullAccess");
     assert.equal(created?.success, false, "create_routine refuses a script that cannot run.");

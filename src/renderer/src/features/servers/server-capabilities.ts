@@ -63,6 +63,7 @@ export function serverSupportsCapability(
       capability === "email-drafts-v1" ||
       capability === "email-signature-cards-v1" ||
       capability === "mac-apps-limit-v1" ||
+      capability === "workspace-only-process-limit-v1" ||
       capability === "ui-block-preview-edit-v1" ||
       capability === "vault-v2" ||
       capability === "vault-v3" ||
