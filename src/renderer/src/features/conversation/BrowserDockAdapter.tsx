@@ -122,7 +122,7 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
 
   const island = createMemo((): BrowserIslandContent | null => {
     const request = takeover();
-    if (request?.secret) return { kind: "secret", request };
+    if (request?.secret && !request.secret.requiresReload) return { kind: "secret", request };
     if (request) return { kind: "activity", control: "request" };
     if (adapterProps.tab?.userControl) return { kind: "activity", control: "user" };
     const approvalCard = approval();
