@@ -1079,9 +1079,20 @@ export class OpenBotToolRouter {
               return;
             }
             if (this.#vaultItems && VAULT_ITEM_TOOLS.has(toolRequest.params.tool)) yield* this.#vaultItems.reload();
+            const { tool } = toolRequest.params;
+            if (
+              (tool === "request_vault_item" ||
+                tool === "save_vault_item" ||
+                tool === "delete_vault_item" ||
+                tool === "submit_secret") &&
+              !this.#channelThreadAcceptsWrites(this.#conversation.publicThreadId(agentId, toolRequest.params.threadId))
+            ) {
+              client.respond(toolRequest.id, openBotToolFailure(sourceText("error.backend.channelAssignmentChanged")));
+              return;
+            }
             if (toolRequest.params.tool === "request_takeover" || toolRequest.params.tool === "submit_secret") {
               const result = yield* this.#attention.surfaceBrowserTakeover(client, toolRequest);
-              if (client.running) client.respond(toolRequest.id, result);
+              if (result && client.running) client.respond(toolRequest.id, result);
               return;
             }
             if (toolRequest.params.tool === "request_vault_item") {
@@ -1433,6 +1444,11 @@ export class OpenBotToolRouter {
     const apiKeys = this.#apiKeys;
     if (!apiKeys) return openBotToolFailure("This OpenBot server cannot save API keys.");
     if (this.#vaultItems) yield* this.#vaultItems.reload();
+    if (
+      params.tool !== "list_api_keys" &&
+      !this.#channelThreadAcceptsWrites(this.#conversation.publicThreadId(agentId, params.threadId))
+    )
+      return openBotToolFailure(sourceText("error.backend.channelAssignmentChanged"));
     const failed = (failure: { cause: unknown }) =>
       Effect.succeed(
         openBotToolFailure(
@@ -1554,15 +1570,18 @@ export class OpenBotToolRouter {
         "save_api_key does not work in an external chat. Ask the user to add the key in Server settings > Vault.",
       );
     const channelId = this.#channels.store.channelForThread(threadId);
+    let assertCanSave: (() => void) | undefined;
     if (channelId) {
-      if (
-        !(yield* this.#channels
-          .localRequestHolds(channelId, agentId, params.turnId, key)
-          .pipe(Effect.catch(() => Effect.succeed(false))))
-      )
+      const guard = yield* toolStep(() =>
+        this.#channels.localKeySaveGuard(channelId, agentId, params.turnId, key),
+      ).pipe(Effect.catch(() => Effect.succeed(null)));
+      if (!guard)
         return openBotToolFailure(
           "In a channel, you can save only a key that this computer's user wrote in the request that started your task. Call request_api_key: the user types the key in a form.",
         );
+      assertCanSave = () => {
+        if (!guard()) throw new Error("The channel assignment is no longer active.");
+      };
       const existing = yield* Effect.result(apiKeys.list(agentId));
       if (Result.isFailure(existing) || existing.success.some((entry) => entry.name === name))
         return openBotToolFailure(
@@ -1575,7 +1594,9 @@ export class OpenBotToolRouter {
     const vault = this.#vaultItems;
     if (!vault?.ready()) return openBotToolFailure(vaultClosedText(vault?.status()));
     const agentName = this.#store.list().find((candidate) => candidate.id === agentId)?.name;
-    const saved = yield* Effect.result(vault.saveApiKey({ name, key, notes }, { id: agentId, name: agentName }, false));
+    const saved = yield* Effect.result(
+      vault.saveApiKey({ name, key, notes }, { id: agentId, name: agentName }, false, assertCanSave),
+    );
     if (Result.isFailure(saved)) {
       const { cause } = saved.failure;
       logger.warn("Unable to save an API key in the Vault for an agent", { error: toLogValue(cause) });
@@ -2479,6 +2500,27 @@ export class OpenBotToolRouter {
       return yield* this.#messaging.tool(link, params.turnId, params.callId, params.tool, params.arguments);
     }
     const channelId = this.#channels.store.channelForThread(executionThreadId);
+    const liveChannelRequester = channelId
+      ? this.#channels.turnRequester(channelId, senderAgentId, params.turnId)
+      : null;
+    const channelRequester = liveChannelRequester ? yield* Effect.cached(liveChannelRequester) : null;
+    const requestedByOwner = channelRequester
+      ? channelRequester.pipe(Effect.map((requester) => requester.kind === "local"))
+      : Effect.sync(() => this.#requestedByPerson(senderAgentId, params.turnId, executionThreadId));
+    const channelAssignmentStillHolds =
+      channelRequester && liveChannelRequester
+        ? Effect.gen(function* () {
+            const original = yield* channelRequester;
+            const current = yield* liveChannelRequester;
+            return (
+              !request.signal?.aborted &&
+              original.kind === "local" &&
+              current.kind === "local" &&
+              current.assignmentId === original.assignmentId &&
+              current.taskRevision === original.taskRevision
+            );
+          })
+        : undefined;
     if (channelId && (params.tool.startsWith("channel_") || params.tool === "send_message")) {
       if (params.tool === "send_message") {
         if (!sendsOnlyToSelf(params.arguments, senderAgentId))
@@ -2913,8 +2955,12 @@ export class OpenBotToolRouter {
           ? "This run reported that the task could not be done. A failure is not a stop condition, so this routine stays on. Give your answer as usual."
           : "This run ended with nothing to report. Nothing to report is not a stop condition, so this routine stays on. This is not a failure: do not report one. End your turn now.",
       );
-    const routineResult = yield* this.#routines.handleTool(params, senderAgentId, () =>
-      this.#requestedByPerson(senderAgentId, params.turnId, executionThreadId),
+    const routineResult = yield* this.#routines.handleTool(
+      params,
+      senderAgentId,
+      requestedByOwner,
+      channelAssignmentStillHolds,
+      channelId ? () => !request.signal?.aborted && this.#channels.acceptsWrites(channelId) : undefined,
     );
     const pausedRoutine =
       runPause !== null && routineResult?.success
@@ -2971,14 +3017,27 @@ export class OpenBotToolRouter {
         this.#mailbox.findDeliveriesByTurn(senderAgentId, params.turnId).map(({ delivery }) => delivery.id),
       );
 
-    if (
-      WORKFLOW_CHANGE_TOOL_NAMES.has(params.tool) &&
-      !this.#requestedInPersonChat(senderAgentId, params.turnId, executionThreadId)
-    )
-      return openBotToolFailure(
-        "Only a person's message, in your OpenBot chat or a thread they opened, can change, delete or run a workflow. This turn did not start with one, and an answer to ask_user or ask_ui does not change that. Do not retry in this turn: ask the user to send the request there as a new message.",
-      );
     if (WORKFLOW_TOOL_NAMES.has(params.tool)) {
+      const requester = channelRequester ? yield* channelRequester : null;
+      const fromRemoteChannelMember =
+        requester !== null && (requester.kind === "remote" || this.#fromRemoteMember(senderAgentId, params.turnId));
+      if (WORKFLOW_CHANGE_TOOL_NAMES.has(params.tool)) {
+        if (requester && (fromRemoteChannelMember || requester.kind !== "local"))
+          return openBotToolFailure(
+            fromRemoteChannelMember
+              ? "Only a person's message from the local owner can change, delete or run a workflow in a channel. Ask the team member to use Workflows."
+              : "Only a person's message from the local owner can change, delete or run a workflow in a channel. Ask the owner to send a new request.",
+          );
+        if (!requester && !this.#requestedInPersonChat(senderAgentId, params.turnId, executionThreadId))
+          return openBotToolFailure(
+            "Only a person's message, in your OpenBot chat or a thread they opened, can change, delete or run a workflow. This turn did not start with one, and an answer to ask_user or ask_ui does not change that. Do not retry in this turn: ask the user to send the request there as a new message.",
+          );
+      }
+      if (fromRemoteChannelMember)
+        return openBotToolFailure(
+          "A team member's message cannot read workflows in a channel. Ask the member to use Workflows.",
+        );
+      if (requester?.kind === "inactive") return openBotToolFailure("The channel assignment is no longer active.");
       const workflowResult = yield* handleWorkflowTool(
         params.tool,
         params.arguments,
@@ -3004,13 +3063,20 @@ export class OpenBotToolRouter {
                 grantRoot: null,
                 permissions: null,
               },
-              { alwaysAsk: true },
+              requester?.kind === "local"
+                ? {
+                    ownerOnly: true,
+                    callAgain: true,
+                    retryScope: JSON.stringify([requester.assignmentId, requester.taskRevision]),
+                  }
+                : { alwaysAsk: true },
             )
             .pipe(
-              Effect.map((decision) => decision === "accept"),
+              Effect.map((decision) => decision === "accept" && !request.signal?.aborted),
               toToolOperationFailed,
             ),
-        this.#turnMemberAccess(senderAgentId, params.turnId),
+        requester ? null : this.#turnMemberAccess(senderAgentId, params.turnId),
+        channelAssignmentStillHolds,
       );
       if (workflowResult) return workflowResult;
     }
@@ -3986,6 +4052,11 @@ export class OpenBotToolRouter {
     return { success: false, contentItems: [{ type: "inputText", text }] };
   }
 
+  #channelThreadAcceptsWrites(threadId: string): boolean {
+    const channelId = this.#channels.store.channelForThread(threadId);
+    return channelId === null || this.#channels.acceptsWrites(channelId);
+  }
+
   #remoteMember(messageId: string): boolean {
     const member = this.#mailbox.senderMember(messageId);
     return member !== undefined && (this.#channels.hooks.remotePerson?.(member.id) ?? false);
@@ -4597,9 +4668,10 @@ export class OpenBotToolRouter {
       }
       if (!isString(args.text) || (args.text.trim().length === 0 && paths.length === 0))
         throw new Error("text is required.");
-      const requesterIds = yield* this.#channels
-        .remoteRequesterIds(channelId, senderAgentId, params.turnId)
-        .pipe(toToolOperationFailed);
+      const requester = yield* this.#channels.turnRequester(channelId, senderAgentId, params.turnId);
+      if (requester.kind === "inactive" || (requester.kind === "remote" && requester.hasUnidentifiedControl))
+        return openBotToolFailure("This channel assignment cannot send a note to your main chat.");
+      const requesterIds = requester.kind === "remote" ? requester.requesterIds : [];
       const receipt = yield* this.#mailbox
         .enqueue({
           sender: { kind: "agent", agentId: senderAgentId },

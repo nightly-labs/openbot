@@ -67,6 +67,7 @@ import type { AgentScriptTab, PreparedBrowserSecret } from "../browser-host";
 import type { BrowserCardVault } from "../browser-tool-actions";
 import { repairBrowserToolInput } from "../browser-tool-input";
 import { type BrowserToolArguments, parseBrowserToolCall } from "../browser-tools";
+import type { ChannelPromptAnswerGuard, ChannelPromptKind, PromptAnswerAuthority } from "../channel-service";
 import { causeHelpers } from "../effect-boundary";
 import { LINK_CARD_ID_PREFIX, type LinkWallet } from "../link-wallet";
 import type { NearPaymentResult, NearWallet } from "../near-wallet";
@@ -165,6 +166,7 @@ interface PendingPrompt {
   messageId: string;
   questions: AgentPromptQuestion[];
   uiBlock?: SurfacedUiBlock;
+  credentialGuard?: ChannelPromptAnswerGuard | null;
   saving?: boolean;
   autoAnswer?: { state: UiBlockAutoAnswer; timer: ReturnType<typeof setTimeout> };
   detach?: { target: LateAnswerTarget; timer?: ReturnType<typeof setTimeout> };
@@ -230,6 +232,8 @@ export interface SurfacedUiBlock {
 
 export interface PromptResponder {
   sender?: ConversationMessageSender;
+  authority?: PromptAnswerAuthority;
+  stillAuthorized?: () => boolean;
   privileged: boolean;
   automatic?: boolean;
 }
@@ -276,6 +280,7 @@ function toolAnswer(
 function ownerCardCall(
   approval: AgentApproval,
   request: AppServerRequest,
+  retryScope: string | undefined,
 ): Omit<OwnerCardCall, "providerRequestId"> | null {
   if (request.answerBeforeMs === undefined || !isDynamicToolCall(request.params)) return null;
   const { threadId, turnId, tool } = request.params;
@@ -286,6 +291,7 @@ function ownerCardCall(
     scope: JSON.stringify(scope),
     threadId,
     turnId,
+    retryScope,
   };
 }
 
@@ -341,6 +347,7 @@ interface OwnerCardCall {
   scope: string;
   threadId: string;
   turnId: string;
+  retryScope: string | undefined;
   providerRequestId: RequestId;
   waiting?: true;
 }
@@ -357,6 +364,7 @@ interface ToolAnswer {
 interface HeldOwnerAnswer {
   threadId: string;
   turnId: string;
+  retryScope: string | undefined;
   answer: ToolAnswer;
 }
 
@@ -611,6 +619,7 @@ interface PendingBrowserTakeover {
   providerRequestId: RequestId;
   secret?: PreparedBrowserSecret | undefined;
   submitting?: boolean;
+  credentialGuard?: ChannelPromptAnswerGuard | null;
   vaultLoginId?: string;
   vaultSkipped?: string;
   personCompleted?: true;
@@ -621,7 +630,7 @@ interface PendingBrowserTakeover {
   pageReloaded?: true;
   params: DynamicToolCallParams;
   request: BrowserTakeoverRequest;
-  resolve: (result: DynamicToolResult) => void;
+  resolve: (result: DynamicToolResult | null) => void;
   releaseAt: number;
   detached?: true;
   released?: LateAnswerTarget;
@@ -640,8 +649,8 @@ interface HeldTakeoverResult {
 }
 
 function takeoverCall() {
-  const completion = Deferred.makeUnsafe<DynamicToolResult>();
-  const resolve = (result: DynamicToolResult) => {
+  const completion = Deferred.makeUnsafe<DynamicToolResult | null>();
+  const resolve = (result: DynamicToolResult | null) => {
     Deferred.doneUnsafe(completion, Effect.succeed(result));
   };
   return { completion, resolve };
@@ -679,7 +688,8 @@ export interface AttentionBrowserHost {
 type AttentionConversation = Pick<
   ConversationRuntime,
   "agentForThread" | "emitConversation" | "ensureSnapshot" | "publicThreadId"
->;
+> &
+  Partial<Pick<ConversationRuntime, "channelForThread">>;
 
 export interface AttentionRegistryOptions {
   conversation: AttentionConversation;
@@ -706,6 +716,12 @@ export interface AttentionRegistryOptions {
   linkWallet?: LinkWallet | null | undefined;
   nearWallet?: NearWallet | null | undefined;
   agentName?(agentId: string): string | undefined;
+  promptAnswerGuard?(
+    agentId: string,
+    threadId: string,
+    turnId: string,
+    kind: ChannelPromptKind,
+  ): ChannelPromptAnswerGuard | null;
   noteVaultChange?(agentId: string, threadId: string, turnId: string, text: string): void;
   apiKeys?: AgentApiKeys | null | undefined;
   codexSubagentParent?(childThreadId: string): CodexSubagentParent | undefined;
@@ -755,6 +771,7 @@ export class AttentionRegistry {
   readonly #linkWallet: LinkWallet | null;
   readonly #nearWallet: NearWallet | null;
   readonly #agentName: (agentId: string) => string | undefined;
+  readonly #promptAnswerGuard: NonNullable<AttentionRegistryOptions["promptAnswerGuard"]>;
   readonly #noteVaultChange: (agentId: string, threadId: string, turnId: string, text: string) => void;
   readonly #apiKeys: AgentApiKeys | null;
   readonly #codexSubagentParent: (childThreadId: string) => CodexSubagentParent | undefined;
@@ -791,6 +808,7 @@ export class AttentionRegistry {
     this.#linkWallet = options.linkWallet ?? null;
     this.#nearWallet = options.nearWallet ?? null;
     this.#agentName = options.agentName ?? (() => undefined);
+    this.#promptAnswerGuard = options.promptAnswerGuard ?? (() => () => true);
     this.#noteVaultChange = options.noteVaultChange ?? (() => undefined);
     this.#apiKeys = options.apiKeys ?? null;
     this.#lateAnswerTarget = options.lateAnswerTarget ?? (() => null);
@@ -1044,7 +1062,10 @@ export class AttentionRegistry {
           throw new InactiveAttentionRequest(sourceText("error.backend.promptInactive"));
         });
       }
-      return yield* this.respondToPrompt({ requestId: pending.id, answers: input.answers }, { privileged: false });
+      return yield* this.respondToPrompt(
+        { requestId: pending.id, answers: input.answers },
+        { authority: "local-script", privileged: false },
+      );
     }
     const pending = [...this.#approvals.values()].find(
       (entry) => entry.approval.agentId === agentId && this.#localHandles.get(entry) === input.requestId,
@@ -1117,14 +1138,8 @@ export class AttentionRegistry {
     input: RespondToPromptInput,
     responder?: PromptResponder,
   ) {
-    const saved = yield* this.#saveApiKeyAnswer(input, responder);
-    const savedItem = yield* this.#saveVaultAnswer(input, responder);
-    const done = yield* this.#runConfirmedAction(input, responder);
-    yield* attentionStep(() => {
+    const { pending, answers, uiBlockResponse, preview, requireCurrent } = yield* attentionStep(() => {
       const pending = this.#prompts.get(input.requestId);
-      if (saved && pending !== saved.pending) return;
-      if (savedItem && pending !== savedItem.pending) return;
-      if (done && pending !== done.pending) return;
       if (!pending) throw new InactiveAttentionRequest(sourceText("error.backend.promptInactive"));
       const edit = pending.uiBlock
         ? uiConfirmPreviewEdit(pending.uiBlock.spec, input.answers)
@@ -1137,10 +1152,33 @@ export class AttentionRegistry {
       }
       const uiBlockResponse = pending.uiBlock ? uiBlockAnswer(pending.uiBlock.spec, answers, responder) : null;
       const preview = uiBlockResponse ? edit.preview : undefined;
-      this.#routines.markRunningForTurn(getString(pending.params, "turnId"));
+      const guard =
+        pending.credentialGuard === undefined
+          ? this.#promptAnswerGuard(pending.agentId, pending.publicThreadId, pending.turnId, "ordinary")
+          : pending.credentialGuard;
+      const requireCurrent = (stage: "write" | "deliver") => {
+        if (
+          this.#prompts.get(input.requestId) !== pending ||
+          responder?.stillAuthorized?.() === false ||
+          !guard?.(responder?.authority ?? "owner", stage)
+        )
+          throw new InactiveAttentionRequest(sourceText("error.backend.promptInactive"));
+      };
+      requireCurrent("write");
+      return { pending, answers, uiBlockResponse, preview, requireCurrent };
+    });
+    const assertCurrent = () => requireCurrent("write");
+    const assertCanSave =
+      responder?.stillAuthorized || this.#conversation.channelForThread?.(pending.publicThreadId)
+        ? assertCurrent
+        : undefined;
+    const saved = yield* this.#saveApiKeyAnswer(pending, answers, uiBlockResponse, assertCanSave);
+    const savedItem = yield* this.#saveVaultAnswer(pending, uiBlockResponse, assertCanSave);
 
+    const done = yield* this.#runConfirmedAction(pending, uiBlockResponse, responder, assertCurrent);
+    yield* attentionStep(() => {
       const result = done
-        ? confirmedActionPromptResult(done.pending.uiBlock?.blockId ?? "", done.output)
+        ? confirmedActionPromptResult(pending.uiBlock?.blockId ?? "", done.output)
         : pending.uiBlock?.apiKey
           ? apiKeyPromptResult(pending.uiBlock.blockId, saved?.key ?? null)
           : pending.uiBlock?.vault
@@ -1164,6 +1202,8 @@ export class AttentionRegistry {
                             Object.entries(answers).map(([id, values]) => [id, { answers: values }]),
                           ),
                         };
+      requireCurrent("deliver");
+      this.#routines.markRunningForTurn(getString(pending.params, "turnId"));
       if (!pending.detached) pending.client.respond(pending.id, result);
       this.#prompts.delete(input.requestId);
       clearTimeout(pending.autoAnswer?.timer);
@@ -1222,18 +1262,19 @@ export class AttentionRegistry {
 
   readonly #saveApiKeyAnswer = Effect.fn("AttentionRegistry.saveApiKeyAnswer")(function* (
     this: AttentionRegistry,
-    input: RespondToPromptInput,
-    responder: PromptResponder | undefined,
+    pending: PendingPrompt,
+    answers: RespondToPromptInput["answers"],
+    response: UiBlockResponse | null,
+    assertCanSave: (() => void) | undefined,
   ) {
     const answer = yield* attentionStep(() => {
-      const pending = this.#prompts.get(input.requestId);
-      const apiKey = pending?.uiBlock?.apiKey;
-      if (!pending?.uiBlock || !apiKey) return null;
+      const apiKey = pending.uiBlock?.apiKey;
+      if (!apiKey) return null;
       if (pending.saving) throw new Error(sourceText("error.backend.apiKeySaving"));
-      const values = uiBlockAnswer(pending.uiBlock.spec, input.answers, responder)?.values;
+      const values = response?.values;
       const answered = values?.[API_KEY_FIELD_ID];
       const value = typeof answered === "string" ? answered.trim() : "";
-      const typed = value !== "" || input.answers[API_KEY_FIELD_ID]?.some((answer) => answer.trim() !== "");
+      const typed = value !== "" || answers[API_KEY_FIELD_ID]?.some((answer) => answer.trim() !== "");
       if (!typed) return null;
       if (value === "") throw new Error(sourceText("error.backend.apiKeyAnswerUnreadable"));
       if (!this.#apiKeys) throw new Error(sourceText("error.backend.apiKeySaveFailed"));
@@ -1241,69 +1282,57 @@ export class AttentionRegistry {
       if (toVault && !this.#vaultItems) throw new Error(sourceText("error.vault.unavailable"));
       pending.saving = true;
       return {
-        pending,
         apiKeys: this.#apiKeys,
-        vaultItems: toVault ? this.#vaultItems : null,
+        toVault,
         name: apiKey.name,
         value,
       };
     });
     if (!answer) return null;
-    const { pending, apiKeys, vaultItems, name, value } = answer;
-    const save: Effect.Effect<{ key: SavedApiKey; created: boolean | null }, AttentionOperationFailed> = vaultItems
-      ? Effect.gen({ self: this }, function* () {
-          const saved = yield* vaultItems
-            .saveApiKey({ name, key: value }, this.#vaultAgent(pending.agentId), false)
-            .pipe(toAttentionOperationFailed);
-          yield* apiKeys.remove(pending.agentId, name).pipe(toAttentionOperationFailed);
-          const keys = yield* apiKeys.list(pending.agentId).pipe(toAttentionOperationFailed);
-          const key = keys.find((entry) => entry.name === name && entry.source === "vault");
-          if (!key)
-            return yield* new AttentionOperationFailed({
-              cause: new Error(sourceText("error.backend.apiKeySaveFailed")),
-            });
-          return { key, created: saved.created };
-        })
-      : apiKeys.save(this.#vaultAgent(pending.agentId), name, value).pipe(
+    const { apiKeys, toVault, name, value } = answer;
+    const agent = this.#vaultAgent(pending.agentId);
+    const save: Effect.Effect<{ key: SavedApiKey; created: boolean | null }, AttentionOperationFailed> = toVault
+      ? apiKeys.saveShared(agent, name, value, assertCanSave).pipe(toAttentionOperationFailed)
+      : apiKeys.save(agent, name, value, assertCanSave).pipe(
           toAttentionOperationFailed,
           Effect.map((key) => ({ key, created: null })),
         );
-    const saved = yield* save.pipe(
+    return yield* save.pipe(
       Effect.ensuring(
         Effect.sync(() => {
           pending.saving = false;
         }),
       ),
     );
-    return { pending, ...saved };
   });
 
   readonly #saveVaultAnswer = Effect.fn("AttentionRegistry.saveVaultAnswer")(function* (
     this: AttentionRegistry,
-    input: RespondToPromptInput,
-    responder: PromptResponder | undefined,
+    pending: PendingPrompt,
+    response: UiBlockResponse | null,
+    assertCanSave: (() => void) | undefined,
   ) {
     const answer = yield* attentionStep(() => {
-      const pending = this.#prompts.get(input.requestId);
-      const vault = pending?.uiBlock?.vault;
-      if (!pending?.uiBlock || !vault) return null;
+      const vault = pending.uiBlock?.vault;
+      if (!vault) return null;
       if (pending.saving) throw new Error(sourceText("error.backend.vaultItemSaving"));
-      const response = uiBlockAnswer(pending.uiBlock.spec, input.answers, responder);
       const item = response?.values ? enteredVaultItem(vault.kind, response.values) : null;
       if (!item) return null;
       if (!this.#vaultItems) throw new Error(sourceText("error.vault.unavailable"));
       pending.saving = true;
-      return { pending, vaultItems: this.#vaultItems, item };
+      return { vaultItems: this.#vaultItems, item };
     });
     if (!answer) return null;
-    const item = yield* answer.vaultItems.addEntered(answer.item, this.#vaultAgent(answer.pending.agentId)).pipe(
-      toAttentionOperationFailed,
-      Effect.ensuring(
-        Effect.sync(() => {
-          answer.pending.saving = false;
-        }),
-      ),
-    );
+    const item = yield* answer.vaultItems
+      .addEntered(answer.item, this.#vaultAgent(pending.agentId), assertCanSave)
+      .pipe(
+        toAttentionOperationFailed,
+        Effect.ensuring(
+          Effect.sync(() => {
+            pending.saving = false;
+          }),
+        ),
+      );
     const digits = answer.item.kind === "card" ? (answer.item.number ?? "").replace(/\D/gu, "") : "";
     const brand = digits ? cardBrand(digits) : null;
     const saved: UiVaultSavedItem = {
@@ -1312,38 +1341,37 @@ export class AttentionRegistry {
       ...(brand ? { brand } : {}),
       ...(digits ? { last4: digits.slice(-4) } : {}),
     };
-    return { pending: answer.pending, item, saved };
+    return { item, saved };
   });
 
   readonly #runConfirmedAction = Effect.fn("AttentionRegistry.runConfirmedAction")(function* (
     this: AttentionRegistry,
-    input: RespondToPromptInput,
+    pending: PendingPrompt,
+    response: UiBlockResponse | null,
     responder: PromptResponder | undefined,
+    assertCurrent: () => void,
   ) {
     const answer = yield* attentionStep(() => {
-      const pending = this.#prompts.get(input.requestId);
-      const confirmed = pending?.uiBlock?.confirmed;
-      if (!pending?.uiBlock || !confirmed) return null;
+      const confirmed = pending.uiBlock?.confirmed;
+      if (!confirmed) return null;
       if (pending.saving) throw new Error(sourceText("error.backend.uiBlockActionRunning"));
-      const edit = uiConfirmPreviewEdit(pending.uiBlock.spec, input.answers);
-      if (!edit) return null;
-      const response = uiBlockAnswer(pending.uiBlock.spec, edit.answers, responder);
       if (response?.actionId !== confirmed.actionId) return null;
       if (responder && !responder.privileged)
         throw new ForbiddenAttentionAnswer(sourceText("error.backend.uiBlockActionNotAllowed"));
+      assertCurrent();
       pending.saving = true;
-      return { pending, run: confirmed.run };
+      return confirmed.run;
     });
     if (!answer) return null;
-    const output = yield* answer.run().pipe(
+    const output = yield* answer().pipe(
       toAttentionOperationFailed,
       Effect.ensuring(
         Effect.sync(() => {
-          answer.pending.saving = false;
+          pending.saving = false;
         }),
       ),
     );
-    return { pending: answer.pending, output };
+    return { output };
   });
 
   readonly respondToMediaApproval = Effect.fn("AttentionRegistry.respondToMediaApproval")(function* (
@@ -1470,6 +1498,7 @@ export class AttentionRegistry {
     this: AttentionRegistry,
     input: LocalBrowserSecretResponse,
     vaultCode?: string,
+    stillAuthorized?: () => boolean,
   ) {
     const { pending, secret } = yield* attentionStep(() => {
       const value = this.#takeovers.get(input.requestId);
@@ -1478,6 +1507,21 @@ export class AttentionRegistry {
       if (value.submitting) throw new Error(sourceText("error.backend.authSubmitting"));
       return { pending: value, secret: value.secret };
     });
+    const guard = pending.credentialGuard;
+    const turnId = pending.request.turnId;
+    const guarded = guard !== undefined || stillAuthorized !== undefined;
+    const assertCurrent = () => {
+      if (
+        this.#takeovers.get(input.requestId) !== pending ||
+        pending.secret !== secret ||
+        pending.request.turnId !== turnId ||
+        pending.credentialGuard !== guard ||
+        stillAuthorized?.() === false ||
+        (guard !== undefined && !guard?.("owner", "write"))
+      )
+        throw new InactiveAttentionRequest(sourceText("error.backend.authRequestInactive"));
+    };
+    if (input.decision === "submit") yield* attentionStep(assertCurrent);
     if (input.decision === "cancel") {
       secret.cancel();
       pending.personCancelled = true;
@@ -1488,32 +1532,56 @@ export class AttentionRegistry {
       secret.cancel();
     } else {
       pending.submitting = true;
-      const outcome = yield* secret.submit(input.secret, pending.vaultLoginId !== undefined, vaultCode).pipe(
-        Effect.catch((error) =>
-          Effect.sync(() => {
-            const reason = secureInputFailure(error) ?? "";
-            logger.warn("Unable to complete the secure browser input", { reason: reason || "unknown" });
-            pending.secureInputFailed = reason;
-            return "takeover" as const;
-          }),
-        ),
+      const settled = yield* Effect.gen({ self: this }, function* () {
+        const outcome = yield* secret.submit(input.secret, pending.vaultLoginId !== undefined, vaultCode).pipe(
+          Effect.catch((error) =>
+            Effect.sync(() => {
+              const reason = secureInputFailure(error) ?? "";
+              logger.warn("Unable to complete the secure browser input", { reason: reason || "unknown" });
+              pending.secureInputFailed = reason;
+              return "takeover" as const;
+            }),
+          ),
+        );
+        if (this.#takeovers.get(input.requestId) !== pending) return true;
+        if (outcome !== "submitted") return false;
+        yield* Effect.gen({ self: this }, function* () {
+          const vault = pending.vaultLoginId
+            ? `OpenBot filled saved login ${pending.vaultLoginId}; the user did not type it.`
+            : input.saveToVault && secret.request.method === "password"
+              ? yield* this.#saveTypedPassword(
+                  pending,
+                  secret.request.origin,
+                  input.secret,
+                  guarded ? assertCurrent : undefined,
+                )
+              : undefined;
+          yield* attentionStep(() => {
+            if (guarded) assertCurrent();
+            if (this.#takeovers.get(input.requestId) === pending)
+              this.#resolveBrowserTakeover(input.requestId, pending, "complete", vault);
+          });
+        }).pipe(
+          Effect.tapError(({ cause }) =>
+            Effect.sync(() => {
+              if (
+                cause instanceof InactiveAttentionRequest &&
+                this.#takeovers.get(input.requestId) === pending &&
+                pending.secret === secret
+              )
+                this.#resolveBrowserTakeover(input.requestId, pending, "discard");
+            }),
+          ),
+        );
+        return true;
+      }).pipe(
         Effect.ensuring(
           Effect.sync(() => {
             pending.submitting = false;
           }),
         ),
       );
-      if (this.#takeovers.get(input.requestId) !== pending) return;
-      if (outcome === "submitted") {
-        const vault = pending.vaultLoginId
-          ? `OpenBot filled saved login ${pending.vaultLoginId}; the user did not type it.`
-          : input.saveToVault && secret.request.method === "password"
-            ? yield* this.#saveTypedPassword(pending, secret.request.origin, input.secret)
-            : undefined;
-        if (this.#takeovers.get(input.requestId) !== pending) return;
-        this.#resolveBrowserTakeover(input.requestId, pending, "complete", vault);
-        return;
-      }
+      if (settled) return;
       if (pending.vaultLoginId !== undefined && this.#routines.runsTurn(pending.request.turnId)) {
         const reason = pending.secureInputFailed ? ` ${pending.secureInputFailed}` : "";
         pending.resolve(
@@ -1644,7 +1712,12 @@ export class AttentionRegistry {
     client: AgentClient,
     request: AppServerRequest,
     approval: AgentApproval,
-    options: { readonly alwaysAsk?: boolean; readonly ownerOnly?: boolean; readonly callAgain?: boolean } = {},
+    options: {
+      readonly alwaysAsk?: boolean;
+      readonly ownerOnly?: boolean;
+      readonly callAgain?: boolean;
+      readonly retryScope?: string;
+    } = {},
   ) {
     return (yield* this.#awaitToolAnswer(client, request, approval, options)).decision;
   }).bind(this);
@@ -1719,17 +1792,18 @@ export class AttentionRegistry {
       readonly needsPhone?: boolean;
       readonly media?: MediaApprovalOffer;
       readonly callAgain?: boolean;
+      readonly retryScope?: string;
     },
   ) {
     if (request.signal?.aborted) return { decision: "cancel" } as const;
     const alwaysAsk = options.alwaysAsk || options.ownerOnly;
     if (!alwaysAsk && this.#answersForAgent(approval.agentId)) return { decision: "accept" } as const;
-    const call = options.ownerOnly && options.callAgain ? ownerCardCall(approval, request) : null;
+    const call = options.ownerOnly && options.callAgain ? ownerCardCall(approval, request, options.retryScope) : null;
     if (call) {
       const held = this.#heldOwnerAnswers.get(call.key);
       if (held) {
         this.#heldOwnerAnswers.delete(call.key);
-        return held.answer;
+        return held.retryScope === call.retryScope ? held.answer : ({ decision: "cancel" } as const);
       }
     }
     const answer = Deferred.makeUnsafe<ToolAnswer>();
@@ -1741,6 +1815,10 @@ export class AttentionRegistry {
           (pending) => pending.ownerCall?.waiting && pending.ownerCall.key === call.key,
         )
       : undefined;
+    if (call && waiting && waiting.ownerCall?.retryScope !== call.retryScope) {
+      this.#closeReplacedOwnerCards(call.scope);
+      return { decision: "cancel" } as const;
+    }
     if (call && !waiting) this.#closeReplacedOwnerCards(call.scope);
     const pending = waiting
       ? Object.assign(waiting, { client, decide, ownerCall })
@@ -1774,6 +1852,7 @@ export class AttentionRegistry {
       this.#heldOwnerAnswers.set(call.key, {
         threadId: call.threadId,
         turnId: call.turnId,
+        retryScope: call.retryScope,
         answer: toolAnswer(decision, responder, choice),
       });
     };
@@ -1940,6 +2019,8 @@ export class AttentionRegistry {
         pending.providerRequestId = request.id;
         pending.params = params;
         pending.request.turnId = turnId;
+        if (params.tool === "submit_secret" && this.#conversation.channelForThread?.(publicThreadId))
+          pending.credentialGuard = this.#promptAnswerGuard(agentId, publicThreadId, turnId, "credential");
         pending.releaseAt = Date.now() + this.#userAnswerLimitMs;
         pending.resolve = call.resolve;
         if (request.subagent) pending.subagent = true;
@@ -2001,6 +2082,9 @@ export class AttentionRegistry {
       providerRequestId: request.id,
       params,
       request: takeover,
+      ...(params.tool === "submit_secret" && this.#conversation.channelForThread?.(publicThreadId)
+        ? { credentialGuard: this.#promptAnswerGuard(agentId, publicThreadId, turnId, "credential") }
+        : {}),
       resolve: call.resolve,
       releaseAt: Date.now() + this.#userAnswerLimitMs,
       ...(request.subagent ? { subagent: true as const } : {}),
@@ -2091,9 +2175,9 @@ export class AttentionRegistry {
     requestId: RequestId,
     pending: PendingBrowserTakeover,
     answerBeforeMs: number | undefined,
-    completion: Deferred.Deferred<DynamicToolResult>,
+    completion: Deferred.Deferred<DynamicToolResult | null>,
     show: Effect.Effect<void, E, R>,
-  ): Effect.Effect<DynamicToolResult, E, R> {
+  ): Effect.Effect<DynamicToolResult | null, E, R> {
     const detach =
       answerBeforeMs === undefined
         ? undefined
@@ -2139,7 +2223,7 @@ export class AttentionRegistry {
     let held = false;
     pending.detached = true;
     pending.resolve = (result) => {
-      if (held) return;
+      if (held || !result) return;
       held = true;
       this.#heldTakeoverResults.set(heldTakeoverKey(tabId, threadId), { tabId, threadId, turnId, result });
     };
@@ -2500,6 +2584,7 @@ export class AttentionRegistry {
     pending: PendingBrowserTakeover,
     origin: string,
     password: string,
+    assertCanSave?: () => void,
   ) {
     const vault = this.#vaultItems;
     if (!vault) return "The password was not saved: no Vault is available.";
@@ -2518,12 +2603,15 @@ export class AttentionRegistry {
         : undefined;
     const username = chosen?.username ?? args?.username;
     const saved = yield* Effect.result(
-      vault.saveLogin({ origin, username: username ?? "", password }, this.#vaultAgent(agentId)),
+      vault.saveLogin({ origin, username: username ?? "", password }, this.#vaultAgent(agentId), assertCanSave),
     );
     if (Result.isFailure(saved)) {
+      if (saved.failure.cause instanceof InactiveAttentionRequest)
+        return yield* new AttentionOperationFailed({ cause: saved.failure.cause });
       logger.warn("Unable to save the typed password in the Vault", { error: toLogValue(saved.failure.cause) });
       return "The password was not saved in the Vault.";
     }
+    if (assertCanSave) yield* attentionStep(assertCanSave);
     const { id, name, created, changed } = saved.success;
     if (changed)
       this.#noteVaultChange(
@@ -2717,6 +2805,9 @@ export class AttentionRegistry {
       messageId,
       questions,
       uiBlock: block,
+      ...(block.apiKey || block.vault
+        ? { credentialGuard: this.#promptAnswerGuard(agentId, publicThreadId, turnId, "credential") }
+        : {}),
       ...(autoAnswerTimer ? { autoAnswer: autoAnswerTimer } : {}),
       ...(request.subagent ? { subagent: true as const } : {}),
     };
@@ -3349,7 +3440,7 @@ export class AttentionRegistry {
   #resolveBrowserTakeover(
     requestId: RequestId,
     pending: PendingBrowserTakeover,
-    decision: RespondToBrowserTakeoverInput["decision"],
+    decision: RespondToBrowserTakeoverInput["decision"] | "discard",
     vault?: string,
   ): void {
     pending.secret?.cancel();
@@ -3374,6 +3465,10 @@ export class AttentionRegistry {
       agentId: pending.request.agentId,
     });
     this.#emitRuntimeSnapshot();
+    if (decision === "discard") {
+      pending.resolve(null);
+      return;
+    }
     const vaultNote = vault ?? (pending.vaultNotSaved ? TYPED_PASSWORD_NOT_SAVED : undefined);
     if (pending.released && (decision === "complete" || pending.personCancelled)) {
       const lateText = sourceText(

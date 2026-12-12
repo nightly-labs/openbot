@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { renameSync } from "node:fs";
 import { mkdir, open, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { sourceText } from "@openbot/i18n/source";
@@ -10,6 +11,7 @@ export interface VersionedJsonFile {
 
 export interface WriteJsonFileOptions {
   createDirectory?: boolean;
+  beforeCommit?: (() => void) | undefined;
 }
 
 export function writeJsonFileAtomically<Content extends VersionedJsonFile>(
@@ -82,6 +84,19 @@ function writeInPlace(path: string, content: string | Uint8Array): Promise<void>
   return write;
 }
 
+function commitFile(temporaryPath: string, path: string, beforeCommit?: () => void) {
+  const failed = (cause: unknown) => new AtomicFileWriteError({ operation: "rename", cause });
+  return beforeCommit
+    ? Effect.try({
+        try: () => {
+          beforeCommit();
+          renameSync(temporaryPath, path);
+        },
+        catch: failed,
+      })
+    : Effect.tryPromise({ try: () => rename(temporaryPath, path), catch: failed });
+}
+
 export const writeFileAtomically = Effect.fn("AtomicFile.write")(function* (
   path: string,
   content: string | Uint8Array,
@@ -93,7 +108,7 @@ export const writeFileAtomically = Effect.fn("AtomicFile.write")(function* (
       catch: (cause) => new AtomicFileWriteError({ operation: "directory", cause }),
     });
   }
-  if (inPlacePaths.has(path))
+  if (!options.beforeCommit && inPlacePaths.has(path))
     return yield* Effect.tryPromise({
       try: () => writeInPlace(path, content),
       catch: (cause) => new AtomicFileWriteError({ operation: "write", cause }),
@@ -107,20 +122,17 @@ export const writeFileAtomically = Effect.fn("AtomicFile.write")(function* (
           catch: (cause) => new AtomicFileWriteError({ operation: "write", cause }),
         });
         for (let attempt = 0; ; attempt += 1) {
-          const renamed = yield* Effect.result(
-            Effect.tryPromise({
-              try: () => rename(temporaryPath, path),
-              catch: (cause) => new AtomicFileWriteError({ operation: "rename", cause }),
-            }),
-          );
+          const renamed = yield* Effect.result(commitFile(temporaryPath, path, options.beforeCommit));
           if (Result.isSuccess(renamed)) return;
           if (!isHeldTargetError(renamed.failure.cause)) return yield* renamed.failure;
           const wait = HELD_TARGET_WAITS_MS[attempt];
-          if (wait === undefined)
+          if (wait === undefined) {
+            if (options.beforeCommit) return yield* renamed.failure;
             return yield* Effect.tryPromise({
               try: () => writeInPlace(path, content),
               catch: (cause) => new AtomicFileWriteError({ operation: "write", cause }),
             });
+          }
           yield* Effect.sleep(wait);
         }
       }),

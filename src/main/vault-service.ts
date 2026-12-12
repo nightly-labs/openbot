@@ -557,6 +557,7 @@ export class VaultService {
     this: VaultService,
     login: VaultTypedLogin,
     agent: VaultAgent,
+    assertCanSave?: () => void,
   ) {
     const website = vaultWebsite(login.origin);
     if (!website || login.username.length > VAULT_TEXT_LIMIT) return yield* vaultError("error.vault.websiteInvalid");
@@ -603,7 +604,7 @@ export class VaultService {
         changed: true,
       };
       return { ...record, logins: replaceOrAdd(record.logins, stored) };
-    });
+    }, assertCanSave);
     return outcome.saved ?? (yield* vaultError("error.vault.itemMissing"));
   });
 
@@ -612,6 +613,7 @@ export class VaultService {
     apiKey: VaultAgentApiKey,
     agent: VaultAgent,
     only: boolean,
+    assertCanSave?: () => void,
   ) {
     const outcome: { saved: (VaultAgentResult & { created: boolean }) | null } = { saved: null };
     yield* this.#change((record) => {
@@ -637,7 +639,7 @@ export class VaultService {
       const saved = itemName(next.record, next.id);
       outcome.saved = saved && { ...saved, created: !existing };
       return next.record;
-    });
+    }, assertCanSave);
     return outcome.saved ?? (yield* vaultError("error.vault.itemMissing"));
   });
 
@@ -659,6 +661,7 @@ export class VaultService {
     this: VaultService,
     item: VaultEnteredItem,
     agent: VaultAgent,
+    assertCanSave?: () => void,
   ) {
     const outcome: { saved: VaultAgentResult | null } = { saved: null };
     yield* this.#change((record) => {
@@ -666,7 +669,7 @@ export class VaultService {
       const next = this.#putNew(record, input, (login) => vaultItemAllows(login, agent.id), agent.name);
       outcome.saved = itemName(next.record, next.id);
       return next.record;
-    });
+    }, assertCanSave);
     return outcome.saved ?? (yield* vaultError("error.vault.itemMissing"));
   });
 
@@ -743,10 +746,10 @@ export class VaultService {
     approveCardFill: (cardId, page, frames) => this.#approveCardFill(cardId, page, frames),
     save: (change, agent) => this.#agentSave(change, agent),
     delete: (id, agentId) => this.#agentDelete(id, agentId),
-    saveLogin: (login, agent) => this.#saveTypedLogin(login, agent),
-    saveApiKey: (apiKey, agent, only) => this.#saveApiKey(apiKey, agent, only),
+    saveLogin: (login, agent, assertCanSave) => this.#saveTypedLogin(login, agent, assertCanSave),
+    saveApiKey: (apiKey, agent, only, assertCanSave) => this.#saveApiKey(apiKey, agent, only, assertCanSave),
     removeAgentApiKey: (agentId, name) => this.#removeAgentApiKey(agentId, name),
-    addEntered: (item, agent) => this.#addEntered(item, agent),
+    addEntered: (item, agent, assertCanSave) => this.#addEntered(item, agent, assertCanSave),
   };
 
   #allows(item: { readonly agents?: readonly string[] }, agentId: string | undefined): boolean {
@@ -900,11 +903,12 @@ export class VaultService {
   readonly #change = Effect.fn("VaultService.change")(function* (
     this: VaultService,
     change: (record: VaultRecord) => VaultRecord,
+    assertCanSave?: () => void,
   ) {
     if (this.#status === "unavailable") return yield* vaultError("error.vault.unavailable");
     if (this.#status === "unreadable") return yield* vaultError("error.vault.unreadable");
     const before = this.#store.read();
-    const next = yield* this.#store.update(change);
+    const next = yield* this.#store.update(change, assertCanSave);
     if (next === before) return;
     registerSecrets(next);
     this.#emit();

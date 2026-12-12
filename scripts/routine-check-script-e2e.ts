@@ -329,7 +329,7 @@ async function refusePathNames(): Promise<CaseDetails> {
           arguments: { routineId: routine.id, checkScript: "../skip.sh" },
         },
         fixture.agentId,
-        () => false,
+        Effect.succeed(false),
       ),
     );
     assert.ok(result && JSON.stringify(result).includes("scripts"), "The agent tool refuses a path.");
@@ -357,7 +357,7 @@ async function agentToolSetsAndRemoves(): Promise<CaseDetails> {
             arguments: { routineId: routine.id, checkScript },
           },
           fixture.agentId,
-          () => false,
+          Effect.succeed(false),
         ),
       );
     await update("feed-check.sh");
@@ -404,7 +404,7 @@ async function otherAgentCannotSetScript(): Promise<CaseDetails> {
             arguments: args,
           },
           other.id,
-          () => false,
+          Effect.succeed(false),
         ),
       );
     const updated = await call("update_routine", {

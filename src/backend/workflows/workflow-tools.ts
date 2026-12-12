@@ -779,6 +779,7 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
   scheduleTimezone: string | undefined,
   confirmDelete: (title: string) => Effect.Effect<boolean, ToolOperationFailed>,
   member: WorkflowMemberAccess | null = null,
+  channelAssignmentStillHolds?: Effect.Effect<boolean>,
 ) {
   if (!WORKFLOW_TOOL_NAMES.has(tool)) return null;
   if (!workflows) return yield* new ToolOperationFailed({ cause: new Error("Workflows are unavailable.") });
@@ -814,6 +815,7 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
     workflowId: string,
     ops: readonly WorkflowOp[],
     tidy: boolean,
+    title: string | undefined,
   ) {
     let detail = yield* workflows.get(workflowId);
     for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -822,8 +824,9 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
       const problem = graphProblem(applied.graph) ?? answers.refusal ?? memberChange(detail.graph, applied.graph);
       if (problem) return yield* toolStep(() => refuse(problem));
       const result = yield* workflows.saveGraph(
-        { workflowId, baseRevision: detail.revision, graph: applied.graph },
+        { workflowId, baseRevision: detail.revision, graph: applied.graph, ...(title === undefined ? {} : { title }) },
         callerId,
+        channelAssignmentStillHolds,
       );
       if (result.ok) return { revision: result.revision, ids: applied.ids, notes: answers.notes };
       detail = result.conflict;
@@ -877,7 +880,11 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
         const answers = newAnswerProblems(empty, applied);
         const problem = graphProblem(applied.graph) ?? answers.refusal ?? memberChange(empty, applied.graph);
         if (problem) return openBotToolFailure(problem);
-        const created = yield* workflows.create({ title: input.title, graph: applied.graph }, callerId);
+        const created = yield* workflows.create(
+          { title: input.title, graph: applied.graph },
+          callerId,
+          channelAssignmentStillHolds,
+        );
         return openBotToolResult({
           workflowId: created.summary.id,
           revision: created.revision,
@@ -886,9 +893,12 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
         });
       }
       yield* usable(workflowId, "manage");
-      const saved = ops.length > 0 || tidy ? yield* save(workflowId, ops, tidy) : null;
-      if (input.title !== undefined) yield* workflows.rename({ workflowId, title: input.title });
-      if (!saved) return openBotToolResult({ workflowId });
+      if (ops.length === 0 && !tidy) {
+        if (input.title !== undefined)
+          yield* workflows.rename({ workflowId, title: input.title }, channelAssignmentStillHolds);
+        return openBotToolResult({ workflowId });
+      }
+      const saved = yield* save(workflowId, ops, tidy, input.title);
       return openBotToolResult({
         workflowId,
         revision: saved.revision,
@@ -902,7 +912,7 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
       if (!(yield* confirmDelete(detail.summary.title)))
         return openBotToolFailure("The user declined the delete. Do not try again unless they ask.");
       yield* usable(input.workflowId, "manage");
-      yield* workflows.remove(input.workflowId);
+      yield* workflows.remove(input.workflowId, channelAssignmentStillHolds);
       return openBotToolResult({ removed: input.workflowId });
     }
     if (tool === "run_workflow") {
@@ -911,11 +921,14 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
       if (input.only) {
         if (input.fromNodeId === undefined) return openBotToolFailure("only needs fromNodeId.");
         if (input.input !== undefined) return openBotToolFailure("only takes no input. Leave out input.");
-        const step = yield* workflows.runStep({
-          workflowId: input.workflowId,
-          nodeId: input.fromNodeId,
-          requestId: callKey,
-        });
+        const step = yield* workflows.runStep(
+          {
+            workflowId: input.workflowId,
+            nodeId: input.fromNodeId,
+            requestId: callKey,
+          },
+          channelAssignmentStillHolds,
+        );
         return openBotToolResult({ stepId: step.id, status: step.status });
       }
       if (input.input !== undefined && input.fromNodeId !== undefined) {
@@ -932,6 +945,7 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
           ...(input.fromNodeId === undefined ? {} : { fromNodeId: input.fromNodeId }),
         },
         input.input,
+        channelAssignmentStillHolds,
       );
       return openBotToolResult({ runId: detail.run.id, number: detail.run.number, status: detail.run.status });
     }

@@ -5,6 +5,7 @@ import {
   isWorkflowNode,
   nodeAgentId,
   type RoutineSchedule,
+  type SaveWorkflowGraphInput,
   WORKFLOW_AUTO_VERSION_INTERVAL_MS,
   WORKFLOW_FORMAT,
   WORKFLOW_MAX_VERSIONS,
@@ -72,6 +73,8 @@ export interface WorkflowStoreOptions {
   createId?: () => string;
   nextDueAt?: (schedule: RoutineSchedule, timezone: string | null, now: Date) => string | null;
 }
+
+export type WorkflowGraphEdit = SaveWorkflowGraphInput & { title?: string };
 
 export class WorkflowStore {
   readonly #database: OpenBotDatabase;
@@ -151,11 +154,15 @@ export class WorkflowStore {
   }
 
   rename(workflowId: string, title: string, now = new Date()): WorkflowSummary {
+    this.#setTitle(workflowId, title, now);
+    return this.#requireDetail(workflowId).summary;
+  }
+
+  #setTitle(workflowId: string, title: string, now: Date): void {
     const result = this.#database.connection
       .prepare("UPDATE workflows SET title = ?, updated_at = ? WHERE workflow_id = ?")
       .run(title.trim(), now.toISOString(), workflowId);
     if (Number(result.changes) === 0) throw missing();
-    return this.#requireDetail(workflowId).summary;
   }
 
   setPaused(workflowId: string, paused: boolean, now = new Date()): WorkflowSummary {
@@ -204,7 +211,7 @@ export class WorkflowStore {
     });
   }
 
-  saveGraph(workflowId: string, baseRevision: number, graph: WorkflowGraph, now = new Date()): WorkflowSaveResult {
+  saveGraph({ workflowId, baseRevision, graph, title }: WorkflowGraphEdit, now = new Date()): WorkflowSaveResult {
     assertRunnable(graph);
     return this.#transaction(() => {
       const revision = this.#revision(workflowId);
@@ -217,6 +224,7 @@ export class WorkflowStore {
       const last = this.#lastVersionAt(workflowId);
       if (last === null || now.getTime() - last >= WORKFLOW_AUTO_VERSION_INTERVAL_MS)
         this.#addVersion(workflowId, next, "auto", graph, now);
+      if (title !== undefined) this.#setTitle(workflowId, title, now);
       return { ok: true, revision: next };
     });
   }

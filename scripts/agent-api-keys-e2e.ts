@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { lstat, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -8,6 +9,7 @@ import { type UiBlockSpec, uiBlockAnswersFromResponse } from "@openbot/contracts
 import { redactText } from "@openbot/logging";
 import { Effect } from "effect";
 import { AttentionRegistry, type PromptResponder } from "../src/backend/agent/attention-registry";
+import { InactiveAttentionRequest } from "../src/backend/agent/inactive-attention-request";
 import {
   API_KEY_FIELD_ID,
   API_KEY_SCOPE_AGENT,
@@ -576,6 +578,74 @@ try {
     assert.equal(await readFile(join(folder, "notes.txt"), "utf8"), "e2e-agent-notes");
   });
 
+  await step("a plain key replaces a Vault copy safely when the Vault is closed", async () => {
+    const keyRoot = join(root, "closed-vault-api-keys");
+    const folder = join(keyRoot, AGENT);
+    const name = "DEPLOY_TOKEN";
+    const otherName = "OTHER_TOKEN";
+    const path = join(folder, name);
+    const otherPath = join(folder, otherName);
+    const record = join(folder, ".openbot-keys");
+    const vaultPath = join(root, "openbot-vault-closed.json");
+    const agent = { id: AGENT, name: undefined };
+    let available = true;
+    const vault = new VaultService({
+      store: new VaultStore(vaultPath, REVERSING_CIPHER),
+      canPersist: () => available,
+    });
+    const refuseLink = () => Promise.reject(new Error("No symbolic links"));
+    const keys = new AgentApiKeys(keyRoot, vault.items, refuseLink);
+    await Effect.runPromise(vault.load());
+    await mkdir(folder, { recursive: true, mode: 0o700 });
+    await Effect.runPromise(keys.save(agent, name, VAULT_KEY));
+    await Effect.runPromise(keys.save(agent, otherName, NEW_VAULT_KEY));
+    assert.equal(await readFile(record, "utf8"), `${name}\n${otherName}\n`);
+    const storedVault = await readFile(vaultPath);
+    available = false;
+    assert.equal(await Effect.runPromise(vault.load()), "unavailable");
+
+    let authorized = true;
+    await assert.rejects(
+      runCauseEffect(
+        keys.save(agent, name, KEY, () => {
+          if (!authorized) throw new InactiveAttentionRequest();
+          authorized = false;
+        }),
+      ),
+      InactiveAttentionRequest,
+    );
+    assert.equal(await readFile(path, "utf8"), VAULT_KEY);
+    assert.equal(await readFile(record, "utf8"), `${name}\n${otherName}\n`);
+
+    await assert.rejects(
+      runCauseEffect(
+        keys.save(agent, name, KEY, () => {
+          if (!existsSync(path)) throw new InactiveAttentionRequest();
+        }),
+      ),
+      InactiveAttentionRequest,
+    );
+    await assert.rejects(lstat(path), { code: "ENOENT" });
+    assert.equal(await readFile(otherPath, "utf8"), NEW_VAULT_KEY);
+    assert.equal(await readFile(record, "utf8"), `${otherName}\n`);
+
+    await rm(otherPath);
+    const restarted = new AgentApiKeys(keyRoot, vault.items, refuseLink);
+    assert.deepEqual(await Effect.runPromise(restarted.save(agent, name, KEY)), { name, path });
+    assert.deepEqual(await Effect.runPromise(restarted.save(agent, otherName, NEW_KEY)), {
+      name: otherName,
+      path: otherPath,
+    });
+    await Effect.runPromise(restarted.syncVault());
+    assert.deepEqual(await Effect.runPromise(restarted.list(AGENT)), [
+      { name, path },
+      { name: otherName, path: otherPath },
+    ]);
+    assert.equal(await readFile(path, "utf8"), KEY);
+    assert.equal(await readFile(otherPath, "utf8"), NEW_KEY);
+    assert.deepEqual(await readFile(vaultPath), storedVault);
+  });
+
   await step("logins, cards and contacts for chosen agents reach only those agents", async () => {
     const path = join(root, "openbot-vault-scope.json");
     const open = async () => {
@@ -814,10 +884,26 @@ try {
 
       await Effect.runPromise(keys.save({ id: AGENT, name: "Coder" }, "DEPLOY_TOKEN", KEY));
       assert.deepEqual(vault.items.apiKeys(AGENT), [{ name: "DEPLOY_TOKEN", value: KEY, own: true }]);
+      const legacyFolder = join(root, "form-api-keys", AGENT);
+      const legacyPath = join(legacyFolder, "DEPLOY_TOKEN");
+      await mkdir(legacyFolder, { recursive: true, mode: 0o700 });
+      await rm(legacyPath, { force: true });
+      await writeFile(legacyPath, KEY, { mode: 0o600 });
       const { id, spec } = ask("DEPLOY_TOKEN", "turn-vault-1");
       const values = { [API_KEY_FIELD_ID]: ` ${VAULT_KEY}\n`, [API_KEY_SCOPE_FIELD_ID]: "All agents (Vault)" };
       const answers = uiBlockAnswersFromResponse(spec, { actionId: "submit", values });
-      await respond(id, answers, MEMBER);
+      let syncedAfterSave: Promise<void> | undefined;
+      const unsubscribeSync = vault.onChanged(() => {
+        syncedAfterSave ??= Effect.runPromise(keys.syncVault());
+      });
+      try {
+        await respond(id, answers, MEMBER);
+        assert.ok(syncedAfterSave);
+        await syncedAfterSave;
+        await assert.rejects(lstat(legacyPath), { code: "ENOENT" });
+      } finally {
+        unsubscribeSync();
+      }
       const vaultPath = join(root, "form-api-keys", ".vault", AGENT, "DEPLOY_TOKEN");
       const result = agentAnswer(formClient.answers.get(id));
       assert.deepEqual(result, {
@@ -843,6 +929,34 @@ try {
       assert.ok(!JSON.stringify(events).includes(VAULT_KEY), "the key is in an event");
       assert.ok(!JSON.stringify(snapshot).includes(VAULT_KEY), "the key is in the stored conversation");
 
+      await step("a revoked session cannot remove the legacy key after a shared Vault save", async () => {
+        const name = "LEGACY_DEPLOY_TOKEN";
+        const folder = join(root, "form-api-keys", AGENT);
+        const path = join(folder, name);
+        await mkdir(folder, { recursive: true, mode: 0o700 });
+        await writeFile(path, KEY, { mode: 0o600 });
+        let authorized = true;
+        const unsubscribe = vault.onChanged(() => {
+          authorized = false;
+        });
+        const form = ask(name, "revoked-shared-save");
+        try {
+          await assert.rejects(
+            respond(form.id, uiBlockAnswersFromResponse(form.spec, { actionId: "submit", values }), {
+              ...MEMBER,
+              stillAuthorized: () => authorized,
+            }),
+            InactiveAttentionRequest,
+          );
+          assert.equal(authorized, false);
+          assert.equal(await readFile(path, "utf8"), KEY);
+          assert.ok(vault.items.sharedApiKeys().some((key) => key.name === name && key.value === VAULT_KEY));
+          assert.ok(!formClient.answers.has(form.id));
+        } finally {
+          unsubscribe();
+          formRegistry.cancelRequest(formClient, form.id);
+        }
+      });
       return { result };
     },
   );

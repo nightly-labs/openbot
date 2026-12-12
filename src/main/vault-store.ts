@@ -122,17 +122,25 @@ export class VaultStore {
     return this.#record;
   }
 
-  update(change: (current: VaultRecord) => VaultRecord): Effect.Effect<VaultRecord, PasswordVaultError> {
+  update(
+    change: (current: VaultRecord) => VaultRecord,
+    assertCanSave?: () => void,
+  ): Effect.Effect<VaultRecord, PasswordVaultError> {
     return this.#serialize(
       Effect.gen({ self: this }, function* () {
-        const next = yield* vaultDecode(() => change(this.#record));
+        const next = yield* vaultDecode(() => {
+          assertCanSave?.();
+          return change(this.#record);
+        });
         if (next === this.#record) return next;
         const encrypted = yield* vaultDecode(() => this.#cipher.encrypt(JSON.stringify(next)).toString("base64"));
         if (encrypted.length + 32 > MAX_VAULT_ENVELOPE_BYTES)
           return yield* new PasswordVaultError({ cause: new Error(sourceText("error.vault.tooLarge")) });
-        yield* writeJsonFileAtomically(this.#path, { version: 1, record: encrypted }, { createDirectory: true }).pipe(
-          Effect.mapError(({ cause }) => new PasswordVaultError({ cause })),
-        );
+        yield* writeJsonFileAtomically(
+          this.#path,
+          { version: 1, record: encrypted },
+          { createDirectory: true, beforeCommit: assertCanSave },
+        ).pipe(Effect.mapError(({ cause }) => new PasswordVaultError({ cause })));
         this.#record = next;
         return next;
       }),
