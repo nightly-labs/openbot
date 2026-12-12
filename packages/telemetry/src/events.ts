@@ -62,7 +62,7 @@ const FailureProperties = Schema.Struct({
   ...NotificationMetadata.fields,
   area: Schema.optional(Schema.Literal("agent")),
   reasoning_effort: Schema.optional(
-    Schema.Literals(["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"]),
+    Schema.Literals(["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra", "persistent"]),
   ),
   severity: Schema.Literals(["error", "warning"]),
   presentation: Schema.optional(Schema.Literals(["toast", "banner", "alert"])),

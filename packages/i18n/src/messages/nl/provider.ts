@@ -177,6 +177,7 @@ export const messages = {
   "provider.effort.xhigh": "Extra hoog",
   "provider.effort.max": "Max",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.persistent": "Doorlopend",
   "provider.museKey.title": "Meta-API-sleutel voor Muse",
   "provider.museKey.description": "Sla een Meta-API-sleutel op de host op, of log in met de Muse CLI.",
   "provider.museKey.label": "Meta-API-sleutel",

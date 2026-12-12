@@ -222,7 +222,7 @@ export const FALLBACK_MODELS: AgentModelOption[] = [
     name: "GPT-6.3 Astra",
     description: "Most capable and intuitive model.",
     defaultReasoningEffort: "medium",
-    supportedReasoningEfforts: ["low", "medium", "high", "xhigh", "max", "ultra"],
+    supportedReasoningEfforts: ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"],
   },
   {
     provider: "codex",

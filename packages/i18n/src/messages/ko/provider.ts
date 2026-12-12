@@ -183,6 +183,7 @@ export const messages = {
   "provider.effort.xhigh": "매우 높음",
   "provider.effort.max": "최대",
   "provider.effort.ultra": "울트라",
+  "provider.effort.persistent": "지속",
 
   "provider.museKey.title": "Muse용 Meta API 키",
   "provider.museKey.description": "호스트에 Meta API 키를 저장하거나 Muse CLI로 로그인하세요.",
