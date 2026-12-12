@@ -13,6 +13,8 @@ export const messages = {
   "extension.signIn.tipFirewall": "ファイアウォールで Chrome を許可してください。",
   "extension.signIn.connected": "OpenBot に接続しました",
   "extension.home.settings": "設定",
+  "extension.chat.queued": "待機中",
+  "extension.chat.sendNowFailed": "今はメッセージを送信できませんでした。エージェントの作業が終わると届きます。",
   "extension.browser.shareTabs": "ブラウザのタブを共有",
   "extension.browser.shareTabsDescription":
     "開いているタブのタイトルとクエリパラメーターを除いたアドレスをエージェントに表示し、タブを使う前に確認します。",

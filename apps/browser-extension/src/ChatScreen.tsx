@@ -1,5 +1,5 @@
 import type { ClientAgentSummary } from "@openbot/contracts/ipc";
-import { ArrowLeft, Check, ChevronDown, Plus, Settings } from "@openbot/ui";
+import { ArrowLeft, Button, Check, ChevronDown, Plus, Settings } from "@openbot/ui";
 import { QuestionPromptBubble } from "@openbot/ui/components/QuestionPromptBubble";
 import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
 import { AgentActivityIndicator, nextAgentActivityLabel } from "@openbot/ui/features/conversation/AgentActivity";
@@ -12,7 +12,7 @@ import { avatarAgent, bubbleColors, composerAgents, lookProfile } from "./agent-
 import { ChatComposer } from "./ChatComposer";
 import { createMenuPresence } from "./menu-presence";
 import { stickToBottom } from "./stick-to-bottom";
-import { isChatMessage, type OpenChat, type Workspace } from "./workspace";
+import { isChatMessage, type OpenChat, queuedMessageAction, queuedUserDelivery, type Workspace } from "./workspace";
 
 const SLIDE_MS = 340;
 const ROWS_WHILE_SLIDING = 12;
@@ -251,6 +251,25 @@ function ChatView(props: ChatScreenProps & { chat: OpenChat; agent: ClientAgentS
                       />
                     </div>
                   </Show>
+                </Show>
+                <Show when={queuedUserDelivery(props.chat, message())}>
+                  {(delivery) => (
+                    <div class="ch-queued">
+                      <span>{t("extension.chat.queued")}</span>
+                      <Show when={queuedMessageAction(props.chat, delivery().id)}>
+                        {(action) => (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={props.chat.queueAction !== null}
+                            onClick={() => void props.workspace.sendQueuedNow(delivery().id)}
+                          >
+                            {t(action() === "steer" ? "queue.item.steer" : "queue.item.sendNow")}
+                          </Button>
+                        )}
+                      </Show>
+                    </div>
+                  )}
                 </Show>
               </>
             )}

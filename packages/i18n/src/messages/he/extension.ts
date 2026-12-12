@@ -13,6 +13,8 @@ export const messages = {
   "extension.signIn.tipFirewall": "אפשר ל-Chrome לעבור דרך חומת האש.",
   "extension.signIn.connected": "מחובר ל-OpenBot",
   "extension.home.settings": "הגדרות",
+  "extension.chat.queued": "בתור",
+  "extension.chat.sendNowFailed": "לא ניתן לשלוח את ההודעה עכשיו. הסוכן יקבל אותה כשיסיים.",
   "extension.browser.shareTabs": "שיתוף לשוניות דפדפן",
   "extension.browser.shareTabsDescription":
     "אפשר לסוכנים לראות כותרות וכתובות של לשוניות פתוחות ללא פרמטרים של שאילתה, ולבקש אישור לפני שימוש בלשונית.",
