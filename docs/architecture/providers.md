@@ -858,9 +858,13 @@ credits) stay, and their guidance sends an agent to them when it has no media to
 
 A key keeps the tools only when its provider can pay for image or video models.
 `readOpenCodeMediaProviders` reads OpenCode's own catalog from `opencode.db` (kv
-`models-dev:v3:catalog` in 2.4, `models-dev:v2:catalog` in 2.2 and 2.3; the v3 `body` is a JSON
-string) and keeps the providers that have a model of type `image` or `video`, with their `env` key
-names. A provider entry or a model entry that does not decode is skipped. The result is cached
+`models-dev:v7:catalog` in 2.5.1, `models-dev:v3:catalog` in 2.4, `models-dev:v2:catalog` in 2.2 and
+2.3; the v3 `body` is a JSON string; the v7 `base` is base64 gzip of a list of providers, each with
+`info.id`, a `models` list and its `environment` key names) and keeps the providers that have a model
+of type `image` or `video`, with their key names. Without the v7 reader, OpenCode 2.5.1 fell back
+to the rule for no catalog, so any key kept OpenCode's image tool, and an OpenAI-compatible custom
+endpoint with the id `alibaba` sent each image request to its chat address, with HTTP 404 (#28018).
+When the user also has a real key for that image provider, the tool stays on and the 404 can stay. A provider entry or a model entry that does not decode is skipped. The result is cached
 until the catalog `digest` changes, and only when the catalog row has the same `digest` as its
 `:meta` row. A Zen key (`opencode`, `OPENCODE_API_KEY`) always counts. Before OpenCode stores a
 catalog (its first start, or `OPENCODE_DB=:memory:`), or when the catalog cannot be read, the check
