@@ -15,6 +15,7 @@ export interface MemoryHoldHooks {
 export interface MemoryHoldOptions {
   memory: HostMemory | null;
   chosenTurnLimit?: () => number | "unlimited" | null;
+  automaticTurnLimit?: () => number | null;
   hooks: MemoryHoldHooks;
 }
 
@@ -23,6 +24,7 @@ const SLOT_RETRY_INTERVAL = Duration.seconds(5);
 export class MemoryHold {
   readonly #memory: HostMemory | null;
   readonly #chosenTurnLimit: () => number | "unlimited" | null;
+  readonly #automaticTurnLimit: () => number | null;
   readonly #hooks: MemoryHoldHooks;
   #scope = Scope.makeUnsafe();
   readonly #told = new Set<string>();
@@ -34,6 +36,7 @@ export class MemoryHold {
   constructor(options: MemoryHoldOptions) {
     this.#memory = options.memory;
     this.#chosenTurnLimit = options.chosenTurnLimit ?? (() => null);
+    this.#automaticTurnLimit = options.automaticTurnLimit ?? (() => options.memory?.turnLimit() ?? null);
     this.#hooks = options.hooks;
   }
 
@@ -41,7 +44,7 @@ export class MemoryHold {
     if (this.#unsubscribe) return;
     if (!this.#memory) {
       const retry = Effect.sync(() => {
-        if (typeof this.#chosenTurnLimit() === "number") this.#hooks.retryWaiting();
+        if (this.turnLimit() !== null) this.#hooks.retryWaiting();
       }).pipe(
         Effect.repeat(Schedule.spaced(SLOT_RETRY_INTERVAL)),
         Effect.forkIn(this.#scope, { startImmediately: true }),
@@ -82,7 +85,7 @@ export class MemoryHold {
   turnLimit(): number | null {
     const chosen = this.#chosenTurnLimit();
     if (chosen === "unlimited") return null;
-    return chosen ?? this.#memory?.turnLimit() ?? null;
+    return chosen ?? this.#automaticTurnLimit();
   }
 
   readonly #sampled = Effect.fn("MemoryHold.sampled")(function* (this: MemoryHold) {
