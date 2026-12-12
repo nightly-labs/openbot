@@ -57,6 +57,7 @@ interface Download {
   digest: string;
   complete: boolean;
   allowed: boolean;
+  requestId: string | undefined;
   timer: ReturnType<typeof setTimeout>;
 }
 
@@ -96,8 +97,11 @@ export function createRemoteFileReceiver<E, R>(
   send: (data: string) => Effect.Effect<void, E, R>,
   isRequestPending: (requestId: string) => boolean = () => true,
   nativeDigest: () => NativeDownloadDigest | null = () => null,
+  stalled: (requestId: string | undefined, cancel: Effect.Effect<void, FileTransferError, R>) => void = () => undefined,
+  paused: () => boolean = () => false,
 ) {
   const downloads = new Map<string, Download>();
+  const cancelled = new Set<string>();
   const allowances = new Set<DownloadAllowance>();
   const waiters = new Map<
     string,
@@ -128,8 +132,20 @@ export function createRemoteFileReceiver<E, R>(
       ended.delete(old);
     }
   }
+  function rememberCancelled(id: string) {
+    cancelled.add(id);
+    for (const old of cancelled) {
+      if (cancelled.size <= 32) break;
+      cancelled.delete(old);
+    }
+  }
   function expire(id: string) {
+    const entry = downloads.get(id);
+    const stopped = entry !== undefined && !entry.complete;
+    if (stopped && paused()) return touch(id);
     fail(id, sourceText("error.remote.downloadTimeout"));
+    if (!stopped) return;
+    stalled(entry.requestId, cancelInactive(id).pipe(Effect.tap(() => Effect.sync(() => rememberCancelled(id)))));
   }
   function touch(id: string) {
     const entry = downloads.get(id);
@@ -227,7 +243,7 @@ export function createRemoteFileReceiver<E, R>(
       const chunk = yield* Effect.try({ try: () => decodeTeamProtocolV2FileChunk(data), catch: fileTransferError });
       const entry = downloads.get(chunk.transferId);
       if (!entry) {
-        yield* cancelInactive(chunk.transferId);
+        if (!cancelled.has(chunk.transferId)) yield* cancelInactive(chunk.transferId);
         return true;
       }
       if (chunk.offset < entry.received && chunk.offset + chunk.bytes.length <= entry.received) return true;
@@ -357,6 +373,7 @@ export function createRemoteFileReceiver<E, R>(
         digest: frame.sha256,
         complete: false,
         allowed: allowance !== undefined,
+        requestId: frame.requestId,
         timer: setTimeout(() => expire(frame.transferId), 60_000),
       });
       touch(frame.transferId);
