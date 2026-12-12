@@ -59,7 +59,7 @@ import {
 import { runCauseEffect } from "../backend/effect-boundary";
 import { sha256File } from "../backend/file-hash";
 import { type McpToolRuntimes, NO_MCP_TOOL_RUNTIMES } from "../backend/mcp-provider-shapes";
-import type { ProcessLaunch } from "../backend/process-launch";
+import { limitProcessOutputDrain, type ProcessLaunch } from "../backend/process-launch";
 import { launchedProcessOutput } from "../backend/process-launch-output";
 import { measureTree } from "../backend/storage-usage";
 import type { HermesInstaller } from "./hermes-installer";
@@ -1730,9 +1730,11 @@ function runtimeVersionOutput(
     ? launchedProcessOutput(launchProcess, { command: executable, args: ["--version"], env }).pipe(
         toProviderRuntimeFailure,
       )
-    : runtimeIO((signal) =>
-        execFileAsync(executable, ["--version"], { encoding: "utf8", env, windowsHide: true, signal }),
-      );
+    : runtimeIO((signal) => {
+        const read = execFileAsync(executable, ["--version"], { encoding: "utf8", env, windowsHide: true, signal });
+        limitProcessOutputDrain(read.child);
+        return read;
+      });
   return output.pipe(
     Effect.timeoutOrElse({
       duration: VERSION_CHECK_TIMEOUT_MS,

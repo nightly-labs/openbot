@@ -234,6 +234,21 @@ agent can give to the user. With no key it answers 503, and the desktop keeps th
   session to its token. A tool call with `owner` and `repo` arguments uses that repository's bot
   token. The port and the secret stay in the encrypted record, so a resumed Codex session keeps its
   URL and header.
+  The proxy limits each tool result to 40,000 bytes of UTF-8 JSON, including the cursor notice.
+  `openbot_read_result_page` reads the next part from host memory. It checks the current account
+  and repository credentials on the host. It never repeats the original operation. The cache holds
+  up to 8 MiB of serialized results for five minutes. It drops the oldest entries first.
+  A change of credentials or a confirmed loss of repository access removes the affected pages.
+  A single sign-on refusal removes the pages for that owner. A late reply cannot restore them.
+  If a session expires, the proxy checks for a loss of access before it tries the call again.
+  An error for one missing issue does not clear the repository. Disconnecting clears the cache.
+  A structured value that fits usually stays on the first page. A larger value comes as JSON text
+  in parts. If the client requires a structured value, the first page reports a delivery error and
+  says if the operation succeeded. A non-text block that cannot fit requires a smaller request.
+  Codex can show only the structured value of a direct tool reply. It requests text pages with
+  the local `x-openbot-github-text-pages` header. The proxy omits the output schema for that client.
+  On a split reply, it sends the JSON as text with the other parts and the cursor. The header stays
+  on the host. A small reply is unchanged.
 - `gh` has one token for each host, so it acts as the user.
 
 A pull request that an agent opens with a bot token has `openbotgit[bot]` as its author, so the user

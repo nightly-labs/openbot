@@ -122,7 +122,7 @@ const kimiCallShape = {
 };
 
 const TOOL_SEARCH_DESCRIPTION =
-  "Search by keyword or qualified name with queries (array) or query. Returns summaries (default 5, max 10), inputSchema and guidance for top matches. Describe other tools first. Use tool_call, never call directly.";
+  "Search by keyword or qualified name with queries (array) or query. Returns summaries (default 5, max 10) and top schemas. Describe only missing schemas. Run with tool_call, never directly.";
 
 function toolDefinitions(catalog: typeof BUILTIN_TOOL_CATALOG) {
   return [
@@ -134,7 +134,7 @@ function toolDefinitions(catalog: typeof BUILTIN_TOOL_CATALOG) {
     },
     {
       name: "tool_describe",
-      description: "Load schemas and guidance for up to ten qualified tool names. Pass names, or one name.",
+      description: "Load missing schemas and guidance together. Pass up to ten qualified names or one name.",
       shape: describeShape,
     },
     {
@@ -192,7 +192,7 @@ const ANTIGRAVITY_DISCOVERY_TOOLS: DynamicToolNamespace["tools"] = [
   {
     type: "function",
     name: "tool_call",
-    description: "Run a catalog tool.",
+    description: "Run a catalog tool or a missing MCP tool.",
     inputSchema: {
       type: "object",
       properties: {

@@ -7,6 +7,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import type { RequestOptions } from "@modelcontextprotocol/sdk/shared/protocol.js";
 import {
   CallToolRequestSchema,
+  type CallToolResult,
   ErrorCode,
   GetPromptRequestSchema,
   ListPromptsRequestSchema,
@@ -27,8 +28,9 @@ import {
   isNetworkFailure,
   networkFailureCode,
 } from "../backend/mcp-probe";
-import { cutModelText, MCP_RESULT_MORE, MCP_RESULT_TEXT_LIMIT } from "../backend/model-text-limit";
+import { GITHUB_TEXT_PAGES_HEADER } from "../backend/mcp-provider-shapes";
 import { GitHubOperationError, githubCall, toGitHubOperationError } from "./github-effects";
+import { GITHUB_PAGE_TOOL, GITHUB_RESULT_BYTES, GitHubMcpResults, type GitHubResultAccess } from "./github-mcp-results";
 
 const logger = createOpenBotLogger("github-mcp-proxy");
 
@@ -74,9 +76,16 @@ interface Upstream {
   ready: Effect.Effect<void, GitHubOperationError>;
 }
 
+interface ActiveTool extends GitHubResultAccess {
+  revoked: boolean;
+}
+
 export class GitHubMcpProxy {
   readonly #options: GitHubMcpProxyOptions;
   readonly #upstreams = new Map<string, Upstream>();
+  readonly #results = new GitHubMcpResults();
+  readonly #activeTools = new Set<ActiveTool>();
+  readonly #textTools = new WeakMap<Client, Set<string>>();
   #server: HttpServer | null = null;
   #port: number | null = null;
 
@@ -105,11 +114,19 @@ export class GitHubMcpProxy {
 
   readonly retain = Effect.fn("GitHubMcpProxy.retain")(function* (this: GitHubMcpProxy, tokens: ReadonlySet<string>) {
     const removed: Client[] = [];
+    const retained = new Map<Client, string>();
     for (const [token, upstream] of this.#upstreams) {
-      if (tokens.has(token)) continue;
+      if (tokens.has(token)) {
+        retained.set(upstream.client, token);
+        continue;
+      }
       this.#upstreams.delete(token);
       removed.push(upstream.client);
     }
+    this.#invalidatePages((access) => {
+      const userToken = retained.get(access.user);
+      return !userToken || !this.#pageAllowed(userToken, access);
+    });
     yield* Effect.forEach(removed, (client) => githubCall(() => client.close()).pipe(Effect.catch(() => Effect.void)), {
       concurrency: "unbounded",
     });
@@ -167,7 +184,7 @@ export class GitHubMcpProxy {
       response.end(JSON.stringify({ error: "github_not_connected" }));
       return;
     }
-    const mcp = yield* this.#serverForEffect(userToken).pipe(
+    const mcp = yield* this.#serverForEffect(userToken, request.headers[GITHUB_TEXT_PAGES_HEADER] === "1").pipe(
       Effect.catch(({ cause: error }) =>
         Effect.sync(() => {
           logUnreachable(error);
@@ -212,6 +229,7 @@ export class GitHubMcpProxy {
   readonly #serverForEffect = Effect.fn("GitHubMcpProxy.serverFor")(function* (
     this: GitHubMcpProxy,
     userToken: string,
+    textPages: boolean,
   ): Effect.fn.Return<Server, GitHubOperationError> {
     const user = yield* this.#upstream(userToken);
     const capabilities = user.getServerCapabilities() ?? {};
@@ -229,21 +247,43 @@ export class GitHubMcpProxy {
     );
     const forward = <T>(token: string, call: (client: Client) => Promise<T>) => runCauseEffect(this.#call(token, call));
     mcp.setRequestHandler(ListToolsRequestSchema, ({ params }, extra) =>
-      forward(userToken, (client) => client.listTools(params, requestOptions(extra.signal))).then((result) => ({
-        ...result,
-        tools: result.tools.filter(isModelVisible),
-      })),
+      forward(userToken, async (client) => {
+        const result = await client.listTools(params, requestOptions(extra.signal));
+        const tools = result.tools.filter((tool) => isModelVisible(tool) && tool.name !== GITHUB_PAGE_TOOL.name);
+        const textTools = this.#textTools.get(client) ?? new Set<string>();
+        for (const tool of tools) {
+          if (tool.outputSchema) textTools.delete(tool.name);
+          else textTools.add(tool.name);
+        }
+        this.#textTools.set(client, textTools);
+        if (!params?.cursor) tools.push(GITHUB_PAGE_TOOL);
+        return { ...result, tools: textPages ? tools.map(({ outputSchema: _schema, ...tool }) => tool) : tools };
+      }),
     );
     mcp.setRequestHandler(CallToolRequestSchema, ({ params }, extra) => {
       const args = params.arguments;
+      if (params.name === GITHUB_PAGE_TOOL.name)
+        return this.#results.read(args?.cursor, (access) => this.#pageAllowed(userToken, access));
       const owner = isDynamicRecord(args) && isString(args.owner) ? args.owner : null;
       const name = isDynamicRecord(args) && isString(args.repo) ? args.repo : null;
-      const token = (owner && name && this.#options.botToken(owner, name)) || userToken;
+      const token = this.#toolToken(userToken, owner, name);
+      const access = { user, source: user, owner, name, revoked: false };
       return runCauseEffect(
         Effect.gen({ self: this }, function* () {
-          const result = yield* this.#call(token, (client) =>
-            client.callTool(params, undefined, requestOptions(extra.signal)),
+          const result = yield* this.#call(
+            token,
+            (client) => {
+              access.source = client;
+              if (token === userToken) access.user = client;
+              this.#activeTools.add(access);
+              return client.callTool(params, undefined, requestOptions(extra.signal));
+            },
+            access,
           ).pipe(
+            Effect.catchIf(
+              () => access.revoked,
+              () => Effect.succeed(null),
+            ),
             Effect.catchIf(
               ({ cause }) => isNetworkFailure(cause),
               ({ cause }) =>
@@ -253,21 +293,36 @@ export class GitHubMcpProxy {
                 }),
             ),
           );
+          if (access.revoked) return accessChangedResult();
           if (result === null) return unreachableToolResult();
+          if (!isToolResult(result))
+            return {
+              isError: true,
+              content: [{ type: "text", text: "GitHub returned an unsupported reply. Do not repeat a write." }],
+            };
           if (params.name === "create_repository") addRepositoryCreationHint(result);
-          const singleSignOn = owner !== null && isSingleSignOnRefused(result);
-          if (singleSignOn) addHint(result, singleSignOnHint(owner));
-          const unseen =
-            !singleSignOn &&
+          if (owner && isSingleSignOnRefused(result)) {
+            this.#revokePages(access.user, owner, null);
+            return accessFailure(result, singleSignOnHint(owner));
+          }
+          if (
             token === userToken &&
             owner &&
             name &&
             isNotFoundOrRefused(result) &&
-            (yield* this.#options.canRead(owner, name, extra.signal)) === false;
-          if (unseen) addHint(result, notVisibleHint(`${owner}/${name}`));
-          boundTextContent(result);
-          return result;
-        }),
+            (yield* this.#options.canRead(owner, name, extra.signal)) === false
+          ) {
+            this.#revokePages(access.user, owner, name);
+            return accessFailure(result, notVisibleHint(`${owner}/${name}`));
+          }
+          if (access.revoked || !this.#pageAllowed(userToken, access)) return accessChangedResult();
+          const format = textPages
+            ? "text"
+            : this.#textTools.get(access.user)?.has(params.name)
+              ? "optional"
+              : "structured";
+          return this.#results.first(result, format, access);
+        }).pipe(Effect.ensuring(Effect.sync(() => this.#activeTools.delete(access)))),
       );
     });
     if (capabilities.prompts) {
@@ -294,10 +349,36 @@ export class GitHubMcpProxy {
     return mcp;
   });
 
+  #toolToken(userToken: string, owner: string | null, name: string | null): string {
+    return (owner && name && this.#options.botToken(owner, name)) || userToken;
+  }
+
+  #pageAllowed(userToken: string, { user, source, owner, name }: GitHubResultAccess): boolean {
+    return (
+      this.#upstreams.get(userToken)?.client === user &&
+      this.#upstreams.get(this.#toolToken(userToken, owner, name))?.client === source
+    );
+  }
+
+  #revokePages(user: Client, owner: string, name: string | null): void {
+    this.#invalidatePages(
+      (entry) =>
+        entry.user === user &&
+        entry.owner?.toLowerCase() === owner.toLowerCase() &&
+        (name === null || entry.name?.toLowerCase() === name.toLowerCase()),
+    );
+  }
+
+  #invalidatePages(matches: (access: GitHubResultAccess) => boolean): void {
+    this.#results.clear(matches);
+    for (const active of this.#activeTools) if (matches(active)) active.revoked = true;
+  }
+
   readonly #call = Effect.fn("GitHubMcpProxy.call")(function* <T>(
     this: GitHubMcpProxy,
     token: string,
     call: (client: Client) => Promise<T>,
+    active?: ActiveTool,
   ): Effect.fn.Return<T, GitHubOperationError> {
     const client = yield* this.#upstream(token);
     return yield* githubCall(() => call(client)).pipe(
@@ -307,7 +388,9 @@ export class GitHubMcpProxy {
           if (isRefused(error)) yield* this.#options.refused(token);
           if (!(error instanceof StreamableHTTPError && error.code === 404)) return yield* failure;
           yield* this.#drop(token, client);
+          if (active?.revoked) return yield* failure;
           const replacement = yield* this.#upstream(token);
+          if (active?.revoked) return yield* failure;
           return yield* githubCall(() => call(replacement));
         }),
       ),
@@ -343,6 +426,7 @@ export class GitHubMcpProxy {
     const upstream = this.#upstreams.get(token);
     if (upstream?.client !== client) return;
     this.#upstreams.delete(token);
+    this.#results.clear(({ user, source }) => user === client || source === client);
     yield* githubCall(() => client.close()).pipe(Effect.catch(() => Effect.void));
   });
 
@@ -391,7 +475,7 @@ function addRepositoryCreationHint(result: Awaited<ReturnType<Client["callTool"]
   const refused = result.content.some(
     (item) => isDynamicRecord(item) && isString(item.text) && item.text.includes(MISSING_PERMISSION),
   );
-  if (refused) result.content.push({ type: "text", text: REPOSITORY_CREATION_HINT });
+  if (refused) addHint(result, REPOSITORY_CREATION_HINT);
 }
 
 function errorTexts(result: Awaited<ReturnType<Client["callTool"]>>): string[] {
@@ -419,17 +503,30 @@ function unreachableToolResult(): Awaited<ReturnType<Client["callTool"]>> {
   return { isError: true, content: [{ type: "text", text: GITHUB_TOOL_SERVER_UNREACHABLE }] };
 }
 
-function addHint(result: Awaited<ReturnType<Client["callTool"]>>, hint: string): void {
-  if (Array.isArray(result.content)) result.content.push({ type: "text", text: hint });
+function accessChangedResult(): CallToolResult {
+  return {
+    isError: true,
+    content: [{ type: "text", text: "GitHub access changed. The reply is unavailable. Do not repeat a write." }],
+  };
 }
 
-function boundTextContent(result: Awaited<ReturnType<Client["callTool"]>>): void {
-  if (!Array.isArray(result.content)) return;
-  result.content = result.content.map((item) => {
-    if (!isDynamicRecord(item) || item.type !== "text" || !isString(item.text)) return item;
-    const cut = cutModelText(item.text, MCP_RESULT_TEXT_LIMIT, MCP_RESULT_MORE);
-    return cut ? { ...item, text: `${cut.text}\n${cut.note}` } : item;
-  });
+function addHint(result: Awaited<ReturnType<Client["callTool"]>>, hint: string): void {
+  if (Array.isArray(result.content)) result.content.unshift({ type: "text", text: hint });
+}
+
+function accessFailure(result: CallToolResult, hint: string): CallToolResult {
+  addHint(result, hint);
+  if (Buffer.byteLength(JSON.stringify(result)) <= GITHUB_RESULT_BYTES) return result;
+  const guidance = { isError: true, content: result.content.slice(0, 1) };
+  if (Buffer.byteLength(JSON.stringify(guidance)) <= GITHUB_RESULT_BYTES) return guidance;
+  return {
+    isError: true,
+    content: [{ type: "text", text: "GitHub refused access. Check the repository and sign-in." }],
+  };
+}
+
+function isToolResult(result: Awaited<ReturnType<Client["callTool"]>>): result is CallToolResult {
+  return Array.isArray(result.content);
 }
 
 function requestOptions(signal: AbortSignal): RequestOptions {

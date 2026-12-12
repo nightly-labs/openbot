@@ -1,3 +1,4 @@
+import type { ChildProcess } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
 
 export interface ProcessLaunchOptions {
@@ -39,9 +40,24 @@ export interface StreamedProcess extends RunningProcess {
 
 export interface LaunchedProcess extends StreamedProcess {
   readonly killed: boolean;
+  releaseOutput?(): void;
 }
 
 export type ProcessLaunch = (options: ProcessLaunchOptions) => LaunchedProcess;
+
+export const PROCESS_OUTPUT_DRAIN_MS = 250;
+
+export function releaseProcessOutput(child: Pick<ChildProcess, "stdout" | "stderr">): void {
+  child.stdout?.destroy();
+  child.stderr?.destroy();
+}
+
+export function limitProcessOutputDrain(child: ChildProcess): void {
+  child.once("exit", () => {
+    const timer = setTimeout(() => releaseProcessOutput(child), PROCESS_OUTPUT_DRAIN_MS);
+    child.once("close", () => clearTimeout(timer));
+  });
+}
 
 export function stopUnspawned(child: RunningProcess): boolean {
   if (child.pid !== undefined) return false;
