@@ -35,6 +35,12 @@ const PLAIN_MODEL = "plain-model";
 const VISION_MODEL = "vision-model";
 const TEXT_MODEL = "text-model";
 const VENDOR_MODEL = "@cf/openai/gpt-oss-120b";
+const REFUSED_MODEL = "refused-model";
+const INVALID_INPUT_MODEL = "invalid-input-model";
+const REFUSALS: Readonly<Record<string, string>> = {
+  [REFUSED_MODEL]: "The provider rejected the request.",
+  [INVALID_INPUT_MODEL]: "Invalid input",
+};
 const READ_PDF = "Read report.pdf.";
 const PDF = Buffer.from(
   "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n" +
@@ -157,6 +163,12 @@ const server = createServer((request: IncomingMessage, response: ServerResponse)
         return;
       }
     }
+    const refusal = model ? REFUSALS[model] : undefined;
+    if (refusal) {
+      response.writeHead(400, { "content-type": "application/json" });
+      response.end(JSON.stringify({ error: { message: refusal, type: "invalid_request_error" } }));
+      return;
+    }
     if (stream && read.userText?.includes(READ_PDF)) {
       response.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
       response.write(readCall(model ?? "", pdfPath));
@@ -248,6 +260,8 @@ try {
       { id: TEXT_MODEL, name: "Text model", inputs: [] },
       { id: PLAIN_MODEL, name: "Plain model" },
       { id: VENDOR_MODEL, name: VENDOR_MODEL },
+      { id: REFUSED_MODEL, name: "Refused model" },
+      { id: INVALID_INPUT_MODEL, name: "Invalid input model" },
     ],
   };
   const reasoning = createModelReasoningSupport(() => [endpoint]);
@@ -364,6 +378,25 @@ try {
     assert.equal(request.reasoningEffort, "max", `${EFFORT_MODEL} must send the effort of the turn.`);
   }
 
+  const refusedThread = await startThread(client, { cwd: workspace, model: `${ENDPOINT}/${REFUSED_MODEL}` });
+  const refusedTurn = await runTurn(client, refusedThread, { text: "Say one word.", timeoutMs: 120_000 });
+  report.turns.push(refusedTurn);
+  assert.equal(
+    refusedTurn.error,
+    sourceText("error.provider.customEndpointRequestRefused", {
+      provider: "Spark",
+      detail: REFUSALS[REFUSED_MODEL] ?? "",
+    }),
+  );
+  const invalidInputThread = await startThread(client, { cwd: workspace, model: `${ENDPOINT}/${INVALID_INPUT_MODEL}` });
+  const invalidInputTurn = await runTurn(client, invalidInputThread, { text: "Say one word.", timeoutMs: 120_000 });
+  report.turns.push(invalidInputTurn);
+  assert.match(
+    invalidInputTurn.error ?? "",
+    /\bInternal error: Invalid input$/u,
+    "A refused input must keep the text that starts a new OpenCode session.",
+  );
+
   const noEffortModel = getArray(listed, "data").find(
     (model) => getString(model, "model") === `${ENDPOINT}/${NO_EFFORT_MODEL}`,
   );
@@ -443,6 +476,7 @@ try {
     VISION_MODEL,
     TEXT_MODEL,
     VENDOR_MODEL,
+    ...Object.keys(REFUSALS),
     ...budgets.map(([model]) => model),
   ]);
   const others = report.requests.filter(

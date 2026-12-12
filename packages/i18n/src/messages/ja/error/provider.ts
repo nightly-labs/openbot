@@ -262,6 +262,8 @@ export const messages = {
     "エンドポイント「{provider}」には API キーが必要です。サーバー設定 → プロバイダーでキーを追加してから、もう一度お試しください。",
   "error.provider.customEndpointEffortRefused":
     "エンドポイント「{provider}」がこのモデルの推論の強さを拒否しました。サーバー設定 → プロバイダーで「{provider}」を編集してください。推論の強さでは、このモデルが受け付ける強さだけを残すか、推論なしを選んでください。そのあと、もう一度お試しください。",
+  "error.provider.customEndpointRequestRefused":
+    "エンドポイント「{provider}」がこのリクエストを拒否しました。別のモデルを選ぶか、エンドポイントのサーバーを確認してください。その後、もう一度お試しください。\n{detail}",
   "error.provider.customEndpointNotFound":
     "OpenBot がエンドポイント「{provider}」のアドレス {host} を見つけられません。サーバー設定 → プロバイダーでベース URL を確認してください。アドレスが正しい場合は、OpenBot を実行しているコンピューターのネットワーク接続を確認してください。そのあと、もう一度お試しください。\n{detail}",
   "error.provider.customEndpointRefused":
