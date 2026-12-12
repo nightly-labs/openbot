@@ -305,7 +305,11 @@ function AccountPage({
       ) : offNote && (signInAgain || codeSignIn) ? (
         <SettingsNote>{offNote}</SettingsNote>
       ) : signInAgain || codeSignIn ? (
-        <SettingsSection footer={t("mobile.server.providers.relayHint")}>
+        <SettingsSection
+          footer={t(
+            signInAgain === "code" ? "mobile.server.providers.connectHint" : "mobile.server.providers.relayHint",
+          )}
+        >
           {signInAgain ? (
             <SettingsRow
               disclosure={false}
