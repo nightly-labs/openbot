@@ -1,4 +1,4 @@
-import type { CrmActor, CrmCustomerPage, CrmOverview } from "@openbot/contracts/ipc";
+import type { CrmActor, CrmCustomer, CrmCustomerPage, CrmOverview } from "@openbot/contracts/ipc";
 import { CRM_CAPABILITY, CRM_ROUTES } from "@openbot/contracts/team-protocol/crm-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
@@ -39,6 +39,13 @@ async function run<A>(operation: Effect.Effect<A, CrmError>): Promise<A> {
 
 export function crmCustomerPage(crm: Pick<TeamApiCrm, "customers">, after: number | null): Promise<CrmCustomerPage> {
   return run(crm.customers(after === null ? {} : { after }));
+}
+
+export function crmCustomersByIds(
+  crm: Pick<TeamApiCrm, "customersByIds">,
+  customerIds: readonly string[],
+): Promise<CrmCustomer[]> {
+  return run(crm.customersByIds(customerIds));
 }
 
 function bytesOf(value: unknown): number {

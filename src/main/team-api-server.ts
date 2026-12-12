@@ -482,6 +482,7 @@ import { AgentDuplicationFailed, duplicateAgentIntoLayout } from "../backend/age
 import { AgentMemorySelectionError } from "../backend/agent-memory-store";
 import { AgentHostLimitError } from "../backend/agent-store";
 import { AgentThreadLimitError } from "../backend/agent-tasks/agent-tasks";
+import { crmChangedCustomerIds } from "../backend/crm/crm-changed-event";
 import { runCauseEffect } from "../backend/effect-boundary";
 import { McpServerError } from "../backend/mcp-server-store";
 import { perfCount } from "../backend/perf-probe-hooks";
@@ -719,6 +720,7 @@ import { TeamStoreError } from "./team-store";
 import type { WatchRelayTeamApi } from "./watch-relay-commands";
 
 const EVENT_PAYLOAD_LIMIT = 256 * 1_024;
+const SLOW_SYNC_CLIENT_CLOSE_REASON = "Sync client is too slow";
 const LATEST_STATE_EVENT_TYPES: ReadonlySet<AgentEvent["type"]> = new Set([
   "browser-changed",
   "browser-control-changed",
@@ -2948,6 +2950,8 @@ export class TeamApiServer {
         if (client.readyState === webSockets.WebSocket.OPEN) client.send(text);
       },
       viewer: () => this.#syncViewer(connection),
+      bufferedAmount: () => client.bufferedAmount,
+      close: () => client.close(1008, SLOW_SYNC_CLIENT_CLOSE_REASON),
     });
     client.on("error", () => {});
     if (connection.capabilities.has("agent-runtime-snapshots")) {
@@ -4278,6 +4282,11 @@ function agentRowSyncChange(agentId: string): SyncChange {
   return { name: AGENTS_SYNC_COLLECTION.name, keys: [agentId] };
 }
 
+function crmSyncChanges(customerIds: readonly string[] | null): readonly SyncChange[] {
+  if (customerIds === null) return [{ name: CRM_CUSTOMERS_SYNC_COLLECTION.name }];
+  return customerIds.length ? [{ name: CRM_CUSTOMERS_SYNC_COLLECTION.name, keys: customerIds }] : [];
+}
+
 function agentSyncShape(agents: readonly Pick<AgentSummary, "id" | "threadId" | "hiddenAt">[]): string {
   const rows = agents.map((agent) => JSON.stringify([agent.id, agent.threadId, agent.hiddenAt ?? null]));
   return JSON.stringify(rows.sort());
@@ -4289,13 +4298,13 @@ function syncChanges(event: AgentEvent): readonly SyncChange[] {
     case "hidden-agents-changed":
       return ["all"];
     case "channels-changed":
-      return [{ name: CHANNELS_SYNC_COLLECTION.name }];
+      return [{ name: CHANNELS_SYNC_COLLECTION.name, keys: [event.channelId] }];
     case "sidebar-layout-changed":
       return [{ name: SIDEBAR_LAYOUT_SYNC_COLLECTION.name }];
     case "workflows-changed":
-      return [{ name: WORKFLOWS_SYNC_COLLECTION.name }];
+      return [{ name: WORKFLOWS_SYNC_COLLECTION.name, keys: [event.workflowId] }];
     case "crm-changed":
-      return [{ name: CRM_CUSTOMERS_SYNC_COLLECTION.name }];
+      return crmSyncChanges(crmChangedCustomerIds(event));
     case "routines-changed":
       return [{ name: `${ROUTINES_SYNC_COLLECTION.name}:${event.agentId}` }];
     case "queue-changed":
