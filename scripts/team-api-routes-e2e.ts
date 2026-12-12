@@ -165,6 +165,7 @@ import {
   AGENT_IMPORT_V2_ROUTES,
   agentImportV2ChunkPath,
 } from "@openbot/contracts/team-protocol/agent-import-v2";
+import { AGENT_INSTALL_CAPABILITY, AGENT_INSTALL_ROUTES } from "@openbot/contracts/team-protocol/agent-install-v1";
 import {
   AGENT_INSTRUCTIONS_CAPABILITY,
   AGENT_INSTRUCTIONS_ROUTES,
@@ -232,6 +233,7 @@ import {
   AGENT_THREAD_UNREAD_ROUTE,
 } from "@openbot/contracts/team-protocol/agent-thread-unread-v1";
 import { AGENT_THREADS_CAPABILITY, AGENT_THREADS_ROUTES } from "@openbot/contracts/team-protocol/agent-threads-v1";
+import { AGENT_UPDATE_CAPABILITY, AGENT_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/agent-update-v1";
 import {
   AGENT_USAGE_LIMIT_CAPABILITY,
   AGENT_USAGE_LIMIT_ROUTES,
@@ -799,7 +801,9 @@ import { createAgentFolders } from "../src/main/agent-folders";
 import { createAgentHostSettings } from "../src/main/agent-host-settings";
 import { AgentImportService } from "../src/main/agent-import-service";
 import { createAgentInstructionsFiles } from "../src/main/agent-instructions-files";
+import { AgentMarketplaceFailure } from "../src/main/agent-marketplace-service";
 import { AgentNotificationLevelStore } from "../src/main/agent-notification-level-store";
+import { AgentTemplateFailure } from "../src/main/agent-template-service";
 import {
   type BitwardenCliRunner,
   BitwardenConnectorService,
@@ -1184,6 +1188,13 @@ const OPENCODE_CATALOG = {
 const SPENT_WEEK = { usedPercent: 100, windowDurationMins: 10_080, resetsAt: 1_900_000_000 };
 
 const THREAD_LIMIT_START_TEXT = "A new topic";
+
+function installFailure(id: string): Error {
+  if (id === "known") return new Error(sourceText("error.marketplace.differentListing"));
+  if (id === "templated") return new Error(sourceText("error.skill.tooManyFiles", { limit: 200 }));
+  if (id === "offline") return new TypeError("fetch failed");
+  return new Error(`SQLITE_CONSTRAINT: UNIQUE constraint failed: agents.name (${id})`);
+}
 
 function unused(name: string): () => never {
   return () => {
@@ -3825,6 +3836,15 @@ try {
     skills: chatSkills,
     admin: {
       skills: githubSkillsAdmin,
+      marketplaceAgents: {
+        install: (input) => Effect.fail(new AgentMarketplaceFailure({ cause: installFailure(input.listingId) })),
+      },
+      agentTemplates: {
+        install: (input) => Effect.fail(new AgentTemplateFailure({ cause: installFailure(input.templateId) })),
+        preview: unused("agentTemplates.preview"),
+        publish: unused("agentTemplates.publish"),
+        unpublish: unused("agentTemplates.unpublish"),
+      },
       modelVisibility: new ModelVisibility({
         path: join(root, "model-visibility.json"),
         catalog: new ModelReleaseCatalog({ XDG_CACHE_HOME: join(root, "cache") }, root),
@@ -7395,6 +7415,53 @@ try {
       "an admin turns the pool off again",
       offAgain.status === 200 && isDeepStrictEqual(cleared.body, { pools: [] }),
       [summary(offAgain), summary(cleared)],
+    );
+  }
+
+  {
+    const v9 = { capabilities: [AGENT_INSTALL_CAPABILITY, AGENT_UPDATE_CAPABILITY], protocol: TEAM_PROTOCOL_V9 };
+    const routes = [AGENT_INSTALL_ROUTES.marketplace, AGENT_INSTALL_ROUTES.template, AGENT_UPDATE_ROUTES.marketplace];
+    const install = (route: string, id: string) =>
+      call("POST", route, {
+        token: adaToken,
+        json:
+          route === AGENT_INSTALL_ROUTES.template
+            ? { templateId: id, timezone: "UTC", expectedUpdatedAt: "2026-12-09T00:00:00.000Z" }
+            : { listingId: id, agentId: "agent-ada", timezone: "UTC", receiptId: `receipt-${id}` },
+        ...v9,
+      });
+    const loggedBefore = logged.length;
+    const replies: { route: string; known: Reply; templated: Reply; offline: Reply; broken: Reply }[] = [];
+    for (const [index, route] of routes.entries())
+      replies.push({
+        route,
+        known: await install(route, "known"),
+        templated: await install(route, "templated"),
+        offline: await install(route, "offline"),
+        broken: await install(route, `broken-${index}`),
+      });
+    const faults = logged.slice(loggedBefore).filter((line) => line.includes("Team API request failed"));
+    check(
+      "a known agent install failure keeps 409 with its reason on each install route, and an unexpected one is logged on the host and gets a generic 500",
+      faults.length === routes.length &&
+        replies.every(
+          ({ known, templated, offline, broken }, index) =>
+            errorIs(known, 409, sourceText("error.marketplace.differentListing")) &&
+            errorIs(templated, 409, sourceText("error.skill.tooManyFiles", { limit: 200 })) &&
+            errorIs(offline, 409, "fetch failed") &&
+            errorIs(broken, 500, sourceText("error.team.requestFailed")) &&
+            faults.some((line) => line.includes(`UNIQUE constraint failed: agents.name (broken-${index})`)),
+        ),
+      {
+        replies: replies.map(({ route, known, templated, offline, broken }) => ({
+          route,
+          known: summary(known),
+          templated: summary(templated),
+          offline: summary(offline),
+          broken: summary(broken),
+        })),
+        faults,
+      },
     );
   }
 
