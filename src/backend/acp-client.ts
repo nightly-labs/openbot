@@ -518,7 +518,9 @@ interface HistoryReplay {
   draining: boolean;
   done: Promise<void>;
   resolveDone: () => void;
-  ended: Promise<void>;
+  holdsSession: boolean;
+  released: Promise<void>;
+  resolveReleased: () => void;
   pending: number;
   error: unknown;
 }
@@ -874,9 +876,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const done = new Promise<void>((resolve) => {
       resolveDone = resolve;
     });
-    let resolveEnded!: () => void;
-    const ended = new Promise<void>((resolve) => {
-      resolveEnded = resolve;
+    let resolveReleased!: () => void;
+    const released = new Promise<void>((resolve) => {
+      resolveReleased = resolve;
     });
     const controller = new AbortController();
     const replay: HistoryReplay = {
@@ -900,7 +902,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       draining: false,
       done,
       resolveDone,
-      ended,
+      holdsSession: true,
+      released,
+      resolveReleased,
       pending: 0,
       error: null,
     };
@@ -922,6 +926,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         );
       } catch (error) {
         if (error instanceof MissingAcpSessionError) {
+          yield* this.#releaseHistoryReplay(request.threadId, replay);
           if (stored && durableReplay) yield* readStored(request);
           return;
         }
@@ -929,6 +934,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       }
       this.#finishHistoryTurn(replay);
       this.#finishHistoryReplay(replay);
+      yield* this.#releaseHistoryReplay(request.threadId, replay);
       yield* Effect.promise(() => replay.done);
       if (replay.error) return yield* providerFailure(replay.error);
       if (durableReplay && (!request.providerOnly || replay.hasUpdates)) {
@@ -941,12 +947,27 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     } finally {
       controller.abort();
       if (!replay.sourceDone) this.#abortHistoryReplay(replay);
-      this.#historyReplays.delete(request.threadId);
-      resolveEnded();
-      const thread = this.#threads.get(request.threadId);
-      if (thread && !thread.activeTurn) yield* this.#threads.markIdle(thread);
+      if (this.#historyReplays.get(request.threadId) === replay) this.#historyReplays.delete(request.threadId);
+      yield* this.#releaseHistoryReplay(request.threadId, replay);
     }
   });
+
+  readonly #releaseHistoryReplay = Effect.fn("AcpAgentClient.releaseHistoryReplay")(function* (
+    this: AcpAgentClient,
+    threadId: string,
+    replay: HistoryReplay,
+  ) {
+    if (!replay.holdsSession) return;
+    replay.holdsSession = false;
+    replay.resolveReleased();
+    const thread = this.#threads.get(threadId);
+    if (thread && !thread.activeTurn) yield* this.#threads.markIdle(thread);
+  });
+
+  #heldHistoryReplay(threadId: string): HistoryReplay | undefined {
+    const replay = this.#historyReplays.get(threadId);
+    return replay?.holdsSession ? replay : undefined;
+  }
 
   get #label(): string {
     return this.options.label ?? agentProviderName(this.provider);
@@ -2803,12 +2824,14 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   ): Effect.fn.Return<{ turn: { id: string; status: string }; turnId?: string }, ProviderClientOperationError> {
     yield* this.#threads.wake(threadId).pipe(toProviderClientOperationError);
     for (;;) {
-      const reading = this.#historyReplays.get(threadId);
+      const reading = this.#heldHistoryReplay(threadId);
       if (!reading) break;
-      const ended = yield* Effect.promise(() => reading.ended).pipe(
-        Effect.timeoutOption(this.options.turnStallMs ?? ACP_TURN_STALL_MS),
-      );
-      if (Option.isNone(ended)) break;
+      const limit = this.options.turnStallMs ?? ACP_TURN_STALL_MS;
+      const released = yield* Effect.promise(() => reading.released).pipe(Effect.timeoutOption(limit));
+      if (Option.isSome(released)) continue;
+      const held = this.#threads.get(threadId);
+      if (held && !held.activeTurn) held.needsResume = true;
+      return yield* this.#sessionOpenTimedOut("session/load", limit);
     }
     let thread = yield* providerSync(() => this.#requireThread(threadId));
     yield* this.#awaitBackgroundReplay(thread);
@@ -3786,7 +3809,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         this.#privateAnswer?.push(update.content.text);
       return;
     }
-    const replay = this.#historyReplays.get(notification.sessionId);
+    const replay = this.#heldHistoryReplay(notification.sessionId);
     if (replay) {
       this.#historyUpdate(replay, notification);
       return;
@@ -5348,7 +5371,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     while (Date.now() < wake.until) {
       yield* Effect.sleep(ACP_BACKGROUND_POLL_MS);
       if (this.#selfWakes.get(thread) !== wake) return;
-      if (thread.activeTurn || this.#openingTurns.has(thread.id)) {
+      if (thread.activeTurn || this.#openingTurns.has(thread.id) || this.#heldHistoryReplay(thread.id)) {
         before = undefined;
         changedAt = null;
         continue;
@@ -5366,7 +5389,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       }
       if (wake.commands && Date.now() - changedAt < ACP_OWN_REPLY_WAIT_MS) continue;
       if (this.#selfWakes.get(thread) !== wake) return;
-      if (thread.activeTurn || this.#openingTurns.has(thread.id)) {
+      if (thread.activeTurn || this.#openingTurns.has(thread.id) || this.#heldHistoryReplay(thread.id)) {
         before = undefined;
         changedAt = null;
         continue;
@@ -5465,7 +5488,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       if (turn) turn.refusedTool = true;
       return { outcome: { outcome: "cancelled" } };
     }
-    if (this.#historyReplays.has(params.sessionId)) return { outcome: { outcome: "cancelled" } };
+    if (this.#heldHistoryReplay(params.sessionId)) return { outcome: { outcome: "cancelled" } };
     const thread = this.#threads.get(params.sessionId);
     if (thread?.needsResume && !thread.activeTurn) return { outcome: { outcome: "cancelled" } };
     const turn = thread?.activeTurn;
@@ -5575,7 +5598,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const own = [this.#flavor.userQuestions, this.#flavor.planApproval].find(
       (request) => request?.method === method.replace(/^_/u, ""),
     );
-    if (sessionId && this.#historyReplays.has(sessionId)) return own ? own.reply([], {}) : {};
+    if (sessionId && this.#heldHistoryReplay(sessionId)) return own ? own.reply([], {}) : {};
     const thread = sessionId ? this.#threads.get(sessionId) : undefined;
     const asked = own
       ? (own.questions?.(params) ?? getArray(params, "questions").filter(isRecord)).map((question, index) => ({
@@ -5629,7 +5652,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     params: DynamicRecord,
   ): Effect.fn.Return<DynamicRecord, ProviderClientOperationError> {
     const sessionId = getString(params, "sessionId") ?? [...this.#threads.ids()][0];
-    if (sessionId && this.#historyReplays.has(sessionId)) return { outcome: "cancel" };
+    if (sessionId && this.#heldHistoryReplay(sessionId)) return { outcome: "cancel" };
     const turn = sessionId ? this.#threads.get(sessionId)?.activeTurn : undefined;
     const serverName = getString(params, "serverName");
     const openServerCalls =
@@ -5724,7 +5747,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     detachAfterMs: number | undefined,
     subagent: boolean,
   ): Effect.fn.Return<DynamicToolResult, ProviderClientOperationError> {
-    if (this.#historyReplays.has(params.threadId)) {
+    if (this.#heldHistoryReplay(params.threadId)) {
       return { success: false, contentItems: [{ type: "inputText", text: "History replay cannot execute tools." }] };
     }
     const turn = this.#threads.get(params.threadId)?.activeTurn;
