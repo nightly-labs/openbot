@@ -9,10 +9,13 @@ import {
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
-import { Context, Effect, Layer, Schema } from "effect";
+import { Clock, Context, Effect, Layer, Schema } from "effect";
 import { readLimitedBody } from "../backend/limited-body";
+import { ollamaModelCapabilities } from "./model-reasoning-probe";
 
 const MODEL_LIST_BODY_LIMIT = 1024 * 1024;
+
+const OLLAMA_SHOW_MARGIN_MS = 100;
 
 interface ModelServerTarget {
   baseUrl: string;
@@ -77,6 +80,7 @@ export const probeModels = Effect.fn("ModelServerProbe.probe")(function* (
   if (target.apiKey) headers.set("Authorization", `Bearer ${target.apiKey}`);
   const unavailable = () =>
     new ModelServerUnavailable({ message: sourceText("error.provider.discoveryUnreachable", { host }) });
+  const startedAt = yield* Clock.currentTimeMillis;
   return yield* Effect.acquireUseRelease(
     Effect.sync(() => new AbortController()),
     (controller) =>
@@ -106,7 +110,12 @@ export const probeModels = Effect.fn("ModelServerProbe.probe")(function* (
             () => new InvalidModelList({ message: sourceText("error.provider.discoveryInvalid", { host }) }),
           ),
         );
-        return parseModelList(envelope.data);
+        const elapsed = (yield* Clock.currentTimeMillis) - startedAt;
+        return yield* withOllamaInputs(
+          target,
+          parseModelList(envelope.data),
+          timeoutMs - elapsed - OLLAMA_SHOW_MARGIN_MS,
+        );
       }).pipe(
         Effect.timeoutOrElse({
           duration: timeoutMs,
@@ -116,6 +125,28 @@ export const probeModels = Effect.fn("ModelServerProbe.probe")(function* (
       ),
     (controller) => Effect.sync(() => controller.abort()),
   );
+});
+
+function ollamaInputs(capabilities: readonly string[]): CustomProviderInputKind[] {
+  return capabilities.includes("vision") ? ["image"] : [];
+}
+
+const withOllamaInputs = Effect.fn("ModelServerProbe.ollamaInputs")(function* (
+  target: ModelServerTarget,
+  models: DetectedModel[],
+  budgetMs: number,
+) {
+  const unknown = models.filter((model) => model.inputs === undefined).map(({ id }) => id);
+  if (unknown.length === 0 || budgetMs <= 0) return models;
+  const found = yield* ollamaModelCapabilities(target, unknown).pipe(
+    Effect.timeoutOrElse({ duration: budgetMs, orElse: () => Effect.succeed(null) }),
+    Effect.orElseSucceed(() => null),
+  );
+  if (found === null) return models;
+  return models.map((model) => {
+    const capabilities = found.get(model.id);
+    return model.inputs === undefined && capabilities ? { ...model, inputs: ollamaInputs(capabilities) } : model;
+  });
 });
 
 export class ModelServerProbe extends Context.Service<
