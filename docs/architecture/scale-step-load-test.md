@@ -10,7 +10,7 @@ Durable Objects. It does not deploy, call or change a Cloudflare Worker or a rem
 node_modules/.bin/tsx apps/auth-api/scripts/scale-step-load-e2e.ts run
 node_modules/.bin/tsx apps/auth-api/scripts/scale-step-load-e2e.ts run --set SESSION_TRUTH_SOURCE=object --set HOST_TRUTH_SOURCE=object
 node_modules/.bin/tsx apps/auth-api/scripts/scale-step-load-e2e.ts run --steps=10,20,40 --step-seconds=15 --users=200
-node_modules/.bin/tsx apps/auth-api/scripts/scale-step-load-e2e.ts run --replica-primary-share=0.4
+node_modules/.bin/tsx apps/auth-api/scripts/scale-step-load-e2e.ts run --replica-primary-share=0.13
 node_modules/.bin/tsx apps/auth-api/scripts/scale-step-load-e2e.ts cleanup
 ```
 
@@ -26,7 +26,7 @@ queries that the truth switches add.
 | `--steps=<rps,...>` | `10,20,40` | Request rate of each step. |
 | `--step-seconds=<n>` | `15` | Length of each step. |
 | `--users=<n>` | `200` | Synthetic users. Hosts are users / 5; each user has up to 3 memberships. |
-| `--replica-primary-share=<0..1>` | `0.4` | Part of the `replica` reads that the primary serves in production. See [Replica share](#replica-share). |
+| `--replica-primary-share=<0..1>` | `0.13` | Part of the `replica` reads that the primary serves in production. See [Replica share](#replica-share). |
 
 The report is `.openbot-build/scale-step-load/report.json`. The exit code is 1 when a projection
 criterion fails, or when the `peak` run or the `candidate` run has an error response or a Worker
@@ -95,24 +95,25 @@ The eight routes are 43.5 % of the production requests. The table is `WEIGHTS` i
 ### Replica share
 
 The roles above are the session labels that the code asks for. Production D1 counts a query by the
-instance that served it. In the 2026-12-02 production role data, about 40 % of the reads in a
-`first-unconstrained` session ran on the primary. Local D1 has no replica and marks each query as
+instance that served it. In the per-query data of the 2026-12-11 peak hour
+(`d1QueriesAdaptiveGroups` by query and role), about 13 % of the reads of the query texts that ran
+on both roles ran on the primary (2,053 of 16,074 q/min). In the 2026-12-02 production role data,
+the share was about 40 %. Local D1 has no replica and marks each query as
 served by the primary (`served_by_primary: true`), so the probe cannot read the instance.
 
-The primary criteria count each `replica` read as `DEFAULT_REPLICA_PRIMARY_SHARE` (0.4, or
+The primary criteria count each `replica` read as `DEFAULT_REPLICA_PRIMARY_SHARE` (0.13, or
 `--replica-primary-share`) of a primary query: `primary + share × replica`. The `peak` profile and
 the `candidate` profile use the same share, so the remainder gets smaller by the share of the peak
 replica reads. The report also gives the primary values with share 0 (session label only) in
 `sessionLabelCriteria`. They do not gate.
 
-So a candidate that moves a primary read into a `first-unconstrained` session saves 0.6 of a
-primary query, not 1. A candidate that removes a replica read saves 0.4 of a primary query.
+So a candidate that moves a primary read into a `first-unconstrained` session saves 0.87 of a
+primary query, not 1. A candidate that removes a replica read saves 0.13 of a primary query.
 Bookmark reads keep their own role: the share is not applied to them.
 
-The default stays 0.4. In the per-query data of the 2026-12-11 peak hour
-(`d1QueriesAdaptiveGroups` by query and role), about 13 % of the reads of the query texts that ran
-on both roles ran on the primary (2,053 of 16,074 q/min). The runs with the 2026-12-11 baseline use
-`--replica-primary-share=0.13`.
+The runs of 2026-12-05 and earlier used the share 0.4 with the 2026-12-02 baseline. Use the share
+of the same day as the baseline: the remainder subtracts the covered `peak` value from the measured
+primary, and a share that is too high makes the remainder too small.
 
 ### Projection
 
@@ -307,8 +308,8 @@ change before a candidate can pass.
 - Crons and queues do not run. Their queries are in the remainder.
 - The load clients send no D1 bookmark header.
 - The probe counts a query by the session that the code asks for. The [replica share](#replica-share)
-  corrects the primary criteria with one fixed share for all routes. Not confirmed: the share of 0.4
-  comes from the 2026-12-02 production role data only, and the real share can change with the
+  corrects the primary criteria with one fixed share for all routes. Not confirmed: the share of 0.13
+  comes from the 2026-12-11 peak hour only, and the real share can change with the
   load, the region of the client and replica lag. The per-route tables show the session labels.
 - Synthetic billing users have no Stripe customer. Their credit rows come from the welcome grant in
   the warm-up.

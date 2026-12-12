@@ -79,7 +79,7 @@ const PEAK_VARS: Record<string, string> = {
   TRUTH_OBJECT_RESTORE: "off",
 };
 const HALF_PLATEAU = { primary: 11_500, all: 22_000 };
-const DEFAULT_REPLICA_PRIMARY_SHARE = 0.4;
+const DEFAULT_REPLICA_PRIMARY_SHARE = 0.13;
 const DEFAULT_STEPS = [10, 20, 40];
 const DEFAULT_STEP_SECONDS = 15;
 const DEFAULT_USERS = 200;
@@ -836,7 +836,7 @@ const LIMITS = [
   "Crons do not run. Their D1 queries are in the remainder, which comes from the production peak and the peak profile.",
   "D1 queries made inside Durable Objects go to the 'objects' bucket and are spread over the covered requests.",
   "The load clients send no D1 bookmark header, so all GET reads start with first-unconstrained.",
-  "Local D1 has no replica and marks each query as served by the primary. The primary criteria count each first-unconstrained read as replicaPrimaryShare of a primary query, from the 2026-12-02 production role data. sessionLabelCriteria count by the session label only and do not gate.",
+  "Local D1 has no replica and marks each query as served by the primary. The primary criteria count each first-unconstrained read as replicaPrimaryShare of a primary query, from the per-query role data of the 2026-12-11 production peak hour. sessionLabelCriteria count by the session label only and do not gate.",
   "The billing D1 has no production peak in the plan, so its remainder is 0.",
   "The probe Worker blocks all outbound fetch and counts it in blockedOutboundFetches. A route that calls Stripe sees a network error.",
   "Vars that hold URLs, SMTP hosts or domains point to scale-step.invalid, and secrets are random local values, so the local Worker sends nothing to production services.",
