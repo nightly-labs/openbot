@@ -63,7 +63,7 @@ Reject stale reports and incomplete runs. Count task failures in the result.
    prediction that you can check. Estimate the largest possible gain from that change.
    If it cannot meet the minimum, investigate a larger cost first.
    If you add a cache, test an update and invalidation as well as a hit.
-2. Start from the best verified version. Track the exact edits for this attempt.
+2. Start from the best candidate so far. Track the exact edits for this attempt.
    Change one cause. Keep the workload, scoring, checks and limits fixed. Never skip
    required work, move it past the timer or special-case the fixture.
 3. Check behavior and repeat the measurement. Compare with the best version so far.
@@ -87,8 +87,9 @@ continuing. A changed workload or unrelated change to the measured path needs a 
 Repeat the original workload to confirm the gain. Compare the reserved workload with
 its own baseline to check for regressions.
 Run only the relevant E2E and changed-file checks. Include affected clients and reverse
-actions. If a gain disappears or a check fails, return to the last verified version.
-If nothing qualifies, leave the starting edits intact.
+actions. If a gain disappears or a check fails, repeat these final checks on an earlier
+candidate. Keep only a version that passes both workloads and all required checks.
+If none passes before the budget ends, undo only your experiment edits.
 
 Report the before and after values with units, sample counts, spread and absolute change.
 Give the percentage when the baseline is nonzero. State what you kept, what you rejected,

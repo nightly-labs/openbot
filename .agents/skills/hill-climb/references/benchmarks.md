@@ -56,9 +56,13 @@ address via `--api`. Keep transport and latency fixed. Inspect `waterfall.md` un
 `--compare`. Keep cold starts separate from reloads. Desktop reloads and restarts
 require `--allow-mutations`.
 
-For streamed replies, read `scripts/joined-stream-perf-e2e.ts` first. The prepared
-fake Codex avoids provider calls. The measured run changes the agent model and sends
-a message. Use only a designated test agent in this worktree.
+For streamed replies, `bun run perf:joined-stream --prepare` writes fake Codex and
+prints the start command. It does not change a running host. Before a measured run,
+confirm that this worktree's host started with the printed environment, including
+`OPENBOT_CODEX_PATH`. The log file alone proves only that preparation ran.
+If you cannot confirm the host setup, skip the run to avoid a real provider call.
+The run changes the model and sends a message. Specify a test agent with `--agent`
+and the local API address with `--api` before using `--allow-mutations`.
 
 For provider work, inspect the matching `bench:*-prompt-settings` script before estimating
 cost. Some desktop scenarios also run real CLIs. Prefer a local replay for payload size.
