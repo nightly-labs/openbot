@@ -252,6 +252,14 @@ export const messages = {
   "marketplace.plugin.hindsight.prompt.retain": "把這個對話中的決定和未解決的問題保留到 Hindsight。",
   "marketplace.plugin.hindsight.prompt.reflect": "反思我在 Hindsight 中的記憶：你在我上個月的工作中看到了哪些規律？",
   "marketplace.plugin.hindsight.hint.apiKey": "在 Hindsight Cloud 的 Connect 頁面建立金鑰。",
+  "marketplace.plugin.mnemoverse.tagline": "可以評分和共享的記憶",
+  "marketplace.plugin.mnemoverse.description":
+    "Mnemoverse 為智慧體提供託管的長期記憶。智慧體儲存一個偏好或決定，之後用一個普通問題就能找到。同一個帳號可以在 ChatGPT、Claude、Cursor 和 VS Code 中使用。把找回的記憶評為有幫助或有誤導，會改變下一次返回結果的順序。共享房間讓多個人的助手讀寫同一份記憶。在智慧體設定中關閉「OpenBot 記憶」後，Mnemoverse 就成為該智慧體唯一的記憶。Mnemoverse 接收的是智慧體儲存的內容和它用來搜尋的問題。",
+  "marketplace.plugin.mnemoverse.app": "在你的 Mnemoverse 帳號中儲存、搜尋和評價記憶。",
+  "marketplace.plugin.mnemoverse.prompt.recall": "開始之前，在 Mnemoverse 裡查一下上次關於這個專案做了什麼決定。",
+  "marketplace.plugin.mnemoverse.prompt.save": "把這次對話中的每個決定分別作為一條記憶儲存到 Mnemoverse。",
+  "marketplace.plugin.mnemoverse.prompt.rate": "在 Mnemoverse 裡給這次對話用到的記憶評分：哪些有幫助，哪些是錯的。",
+  "marketplace.plugin.mnemoverse.hint.apiKey": "在 console.mnemoverse.com 建立金鑰。",
   "marketplace.plugin.figma.tagline": "設計稿與原型",
   "marketplace.plugin.figma.description":
     "Figma 讓智慧體讀取設計檔案、檢查元件、樣式和變數，並把可用於生產的規格交給工程師。它連線這台電腦上 Figma 桌面應用中的 MCP 伺服器。該伺服器目前只能讀取設計，寫入支援正在開發中。",

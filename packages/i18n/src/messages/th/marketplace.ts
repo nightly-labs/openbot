@@ -258,6 +258,14 @@ export const messages = {
   "marketplace.plugin.hindsight.prompt.retain": "เก็บการตัดสินใจและคำถามที่ยังค้างจากเธรดนี้ไว้ใน Hindsight",
   "marketplace.plugin.hindsight.prompt.reflect": "ทบทวนความจำ Hindsight ของฉัน: คุณเห็นรูปแบบอะไรในงานเดือนที่ผ่านมาของฉัน",
   "marketplace.plugin.hindsight.hint.apiKey": "สร้างคีย์ในหน้า Connect ของ Hindsight Cloud",
+  "marketplace.plugin.mnemoverse.tagline": "ความจำที่ให้คะแนนและแชร์ได้",
+  "marketplace.plugin.mnemoverse.description":
+    "Mnemoverse คือความจำระยะยาวบนคลาวด์สำหรับเอเจนต์ AI เอเจนต์บันทึกความชอบหรือการตัดสินใจ แล้วค้นเจอภายหลังด้วยคำถามธรรมดา บัญชีเดียวกันใช้ได้ใน ChatGPT, Claude, Cursor และ VS Code การให้คะแนนความจำที่ค้นเจอว่ามีประโยชน์หรือชวนให้เข้าใจผิดจะเปลี่ยนลำดับผลลัพธ์ในครั้งถัดไป ห้องที่แชร์ให้ผู้ช่วยของหลายคนอ่านและเขียนความจำชุดเดียวกันได้ หากปิด “ความจำของ OpenBot” ในการตั้งค่าของเอเจนต์ Mnemoverse จะเป็นความจำเดียวของเอเจนต์นั้น Mnemoverse จะได้รับสิ่งที่เอเจนต์บันทึกและคำถามที่ใช้ค้นหา",
+  "marketplace.plugin.mnemoverse.app": "บันทึก ค้นหา และให้คะแนนความจำในบัญชี Mnemoverse ของคุณ",
+  "marketplace.plugin.mnemoverse.prompt.recall": "ก่อนเริ่ม ช่วยดูใน Mnemoverse ว่าครั้งที่แล้วฉันตัดสินใจอะไรไว้เกี่ยวกับโปรเจกต์นี้",
+  "marketplace.plugin.mnemoverse.prompt.save": "บันทึกการตัดสินใจแต่ละข้อจากแชทนี้ลงใน Mnemoverse แยกเป็นความจำคนละรายการ",
+  "marketplace.plugin.mnemoverse.prompt.rate": "ให้คะแนนความจำที่ใช้ในแชทนี้ใน Mnemoverse ว่าข้อไหนช่วยได้และข้อไหนผิด",
+  "marketplace.plugin.mnemoverse.hint.apiKey": "สร้างคีย์ที่ console.mnemoverse.com",
   "marketplace.plugin.figma.tagline": "งานออกแบบและโปรโตไทป์",
   "marketplace.plugin.figma.description":
     "Figma ช่วยให้เอเจนต์อ่านไฟล์ออกแบบ ตรวจดูคอมโพเนนต์ สไตล์ และตัวแปร และส่งสเปกสำหรับการผลิตให้วิศวกร ปลั๊กอินนี้เชื่อมต่อกับเซิร์ฟเวอร์ MCP ในแอปเดสก์ท็อป Figma บนคอมพิวเตอร์เครื่องนี้ เซิร์ฟเวอร์อ่านงานออกแบบได้อย่างเดียว การเขียนกำลังอยู่ระหว่างพัฒนา",
