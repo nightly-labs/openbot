@@ -514,7 +514,8 @@ The three production builds use `build:account`, `build:landing` and `build:web`
 The local server, test deployment and pull request preview still use one route tree. The production
 builds generate their own route trees under `.openbot-build/`. Keep the page sources here so the
 preview and production use the same routes. The preview and the static browser app use the same
-page component to load the renderer and the saved language.
+page component to load the renderer and the saved language. The pull request preview has no email
+password. Use it to check the signed-out screen. Use the local development server to test email sign-in.
 
 CI checks the files in each commit since the last deployment of each Worker. It includes reverted
 changes so that a late job cannot publish them again. If the deployment is older than the 64 commits

@@ -2183,6 +2183,7 @@ jobs:
       - name: Check the separate Cloudflare deployments
         if: ${{ (github.event_name == 'pull_request') && (matrix.shard == 1 || matrix.shard == 0) }}
         run: |
+          node --import tsx apps/auth-api/scripts/cloudflare-frontends-e2e.ts --preview
           bun run --cwd apps/auth-api build:account
           bun scripts/auth-api-server-size.ts
           bun run --cwd apps/auth-api build:landing

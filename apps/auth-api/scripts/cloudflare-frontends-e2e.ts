@@ -15,6 +15,21 @@ async function check(response: Pick<Response, "status" | "text">, path: string, 
   return response.text();
 }
 
+if (process.argv.includes("--preview")) {
+  const preview = createTestHarness({ root, workers: [{ configPath: "apps/auth-api/dist/server/wrangler.json" }] });
+  try {
+    await preview.listen();
+    const response = await preview.getWorker().fetch("https://preview.example.test/api/browser/session");
+    const body = await check(response, "/api/browser/session", 401);
+    assert.match(body, /"sign_in_required"/u);
+  } finally {
+    await preview.close();
+  }
+  await mkdir(report, { recursive: true });
+  await writeFile(join(report, "preview.json"), JSON.stringify(checks, null, 2));
+  process.exit(0);
+}
+
 const web = createTestHarness({ root, workers: [{ configPath: "apps/web/wrangler.jsonc" }] });
 try {
   const { url } = await web.listen();
