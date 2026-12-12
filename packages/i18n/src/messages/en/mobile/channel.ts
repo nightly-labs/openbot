@@ -70,6 +70,7 @@ export const messages = defineMessages("mobile.channel", {
   "mobile.channel.form.instructions": "Instructions",
   "mobile.channel.form.instructionsPlaceholder": "What will this channel work on?",
   "mobile.channel.form.agents": "Agents",
+  "mobile.channel.form.parallelJobs": "Parallel jobs",
   "mobile.channel.form.noAgents": "No agents on this server.",
   "mobile.channel.form.removeUnavailable": "Remove unavailable agent",
   "mobile.channel.form.lead": "Lead agent",

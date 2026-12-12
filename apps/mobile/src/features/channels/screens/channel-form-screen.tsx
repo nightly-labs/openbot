@@ -8,6 +8,7 @@ import { useThemeColor } from "heroui-native/hooks";
 import BookBookmark from "lucide-react-native/icons/book-bookmark";
 import CalendarClock from "lucide-react-native/icons/calendar-clock";
 import Crown from "lucide-react-native/icons/crown";
+import Layers from "lucide-react-native/icons/layers";
 import Pencil from "lucide-react-native/icons/pencil";
 import Trash2 from "lucide-react-native/icons/trash";
 import Users from "lucide-react-native/icons/users";
@@ -43,6 +44,7 @@ import type { MobileChannelStore } from "../model/channel-store";
 const AVATAR_SIZE = 112;
 
 const EMPTY_DRAFT: ChannelDraft = { name: "", title: "", instructions: "", members: [], leadAgentId: null };
+const PARALLEL_JOB_OPTIONS = ["1", "2", "3", "4", "5", "6", "7", "8"].map((value) => ({ value, label: value }));
 
 export function ChannelFormScreen({ create = false }: { create?: boolean }) {
   const { t } = useText();
@@ -125,11 +127,12 @@ function ChannelForm({
     instructions: base.instructions,
     members: base.members,
     leadAgentId: base.leadAgentId,
+    parallelJobs: base.parallelJobs,
     ...edits,
   };
   if (!draft.members.some((member) => member.agentId === draft.leadAgentId))
     draft.leadAgentId = draft.members[0]?.agentId ?? null;
-  const dirty = (["name", "title", "instructions", "members", "leadAgentId"] as const).some(
+  const dirty = (["name", "title", "instructions", "members", "leadAgentId", "parallelJobs"] as const).some(
     (key) => JSON.stringify(draft[key]) !== JSON.stringify(base[key]),
   );
   const valid = isChannelDraft(draft);
@@ -337,6 +340,24 @@ function ChannelForm({
             <Typography.Paragraph>{t("mobile.channel.form.lead")}</Typography.Paragraph>
           </SettingsRow>
         ) : null}
+        <SettingsRow
+          leading={<RowIcon icon={Layers} />}
+          trailing={
+            <SettingsPicker
+              value={String(draft.parallelJobs ?? 1)}
+              options={PARALLEL_JOB_OPTIONS}
+              enabled={!disabled}
+              dark={theme === "dark"}
+              label={t("mobile.channel.form.parallelJobs")}
+              onChange={(value) => {
+                void haptics.selection();
+                setEdits((current) => ({ ...current, parallelJobs: Number(value) }));
+              }}
+            />
+          }
+        >
+          <Typography.Paragraph>{t("mobile.channel.form.parallelJobs")}</Typography.Paragraph>
+        </SettingsRow>
       </SettingsSection>
       {!create && !channel?.archived ? (
         <SettingsSection>
