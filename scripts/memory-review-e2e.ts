@@ -1262,6 +1262,46 @@ try {
     },
   );
 
+  await check("automatic: a revision that the secret filter would change asks the user", async () => {
+    const filtered = await createAgent("Filtered");
+    const saves = learned.length;
+    const count = reviews().length;
+    writer({
+      description: "How the user wants release notes.",
+      instructions: [
+        "Write release notes as a short list.",
+        "```python",
+        "prompt_tokens = None",
+        'body = {"model": model,',
+        '        "stream": True}',
+        "```",
+        "## Check",
+        "Count the tokens of each answer.",
+      ].join("\n"),
+    });
+    control({
+      operations: [],
+      skill: {
+        action: "update",
+        signal: "technique",
+        skillId: LOCAL_SKILL_ID,
+        name: "Notes",
+        message: "Change the notes with the token count?",
+      },
+    });
+    try {
+      await chat(filtered.id, 2, "Filtered tokens");
+      await reviewed(count + 1);
+      const question = await waitFor("the question after a filtered revision", () => suggestionLines(filtered.id)[0]);
+      assert.equal(question.itemType, `skill-suggestion:update:${LOCAL_SKILL_ID}`);
+      assert.equal(learnedLines(filtered.id).length, 0, "No saved skill shows.");
+      assert.equal(learned.length, saves, "Nothing was saved.");
+      return { questions: suggestionLines(filtered.id).length };
+    } finally {
+      control({ operations: [] });
+    }
+  });
+
   await check("off: a review does not look for skills", async () => {
     skillLearningMode = "off";
     const quiet = await createAgent("Quiet");
