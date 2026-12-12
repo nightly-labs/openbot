@@ -12,6 +12,7 @@ import { installFakeAgent, runTurn, startThread, stopClients, type TurnResult } 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/cursor-stream-closed-e2e");
 const QUOTED_ANSWER = "Cursor said: Error: RetriableError: WritableIterable is closed";
 const INTERNAL_FAILURE = "Error: RetriableError: [internal] The agent loop failed.";
+const QUOTED_STALL = "Cursor said: Error: RetriableError: Connection stalled";
 
 interface CanceledTurn extends TurnResult {
   causeCode: string | null;
@@ -25,6 +26,13 @@ interface Report {
   canceledReject?: CanceledTurn;
   canceledRecovered?: TurnResult;
   internal?: TurnResult;
+  stalledChunk?: CanceledTurn;
+  stalledRepeatedlyChunk?: CanceledTurn;
+  keepaliveChunk?: CanceledTurn;
+  stalledReject?: CanceledTurn;
+  keepaliveReject?: CanceledTurn;
+  stalledRecovered?: TurnResult;
+  stalledQuote?: TurnResult;
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-cursor-stream-closed-e2e-"));
@@ -85,6 +93,59 @@ try {
   assert.equal(report.canceledRecovered.reply, "Done.", "Cursor recovered, so the reply is the answer.");
   assert.equal(report.canceledRecovered.status, "completed", "A turn that continues after the error completes.");
   assert.equal(report.canceledRecovered.error, null, "A recovered turn reports no error.");
+
+  report.stalledChunk = await runWithCause("stalled-chunk-case");
+  assert.equal(report.stalledChunk.reply, "Checking the deploy.", "The reply keeps the answer and drops the stall.");
+  assert.equal(report.stalledChunk.status, "failed", "A stalled connection fails the turn.");
+  assert.equal(report.stalledChunk.error, connectionLost, "A stall says that Cursor lost its connection.");
+  assert.equal(report.stalledChunk.causeCode, "network", "A stalled connection is a network failure.");
+
+  report.stalledRepeatedlyChunk = await runWithCause("stalled-repeatedly-chunk-case");
+  assert.equal(report.stalledRepeatedlyChunk.reply, "", "A repeated stall is not the answer.");
+  assert.equal(report.stalledRepeatedlyChunk.status, "failed", "A repeated stall fails the turn.");
+  assert.equal(
+    report.stalledRepeatedlyChunk.error,
+    connectionLost,
+    "A repeated stall says that Cursor lost its connection.",
+  );
+  assert.equal(report.stalledRepeatedlyChunk.causeCode, "network", "A repeated stall is a network failure.");
+
+  report.keepaliveChunk = await runWithCause("keepalive-chunk-case");
+  assert.equal(report.keepaliveChunk.reply, "", "A keepalive timeout is not the answer.");
+  assert.equal(report.keepaliveChunk.status, "failed", "A keepalive timeout fails the turn.");
+  assert.equal(
+    report.keepaliveChunk.error,
+    connectionLost,
+    "A keepalive timeout says that Cursor lost its connection.",
+  );
+  assert.equal(report.keepaliveChunk.causeCode, "network", "A keepalive timeout is a network failure.");
+
+  report.stalledReject = await runWithCause("stalled-reject-case");
+  assert.equal(report.stalledReject.status, "failed", "A refused prompt with a stall fails the turn.");
+  assert.equal(report.stalledReject.error, connectionLost, "The refused stall says that Cursor lost its connection.");
+  assert.equal(report.stalledReject.causeCode, "network", "A refused prompt with a stall is a network failure.");
+
+  report.keepaliveReject = await runWithCause("keepalive-reject-case");
+  assert.equal(report.keepaliveReject.status, "failed", "A refused prompt with a keepalive timeout fails the turn.");
+  assert.equal(
+    report.keepaliveReject.error,
+    connectionLost,
+    "The refused timeout says that Cursor lost its connection.",
+  );
+  assert.equal(report.keepaliveReject.causeCode, "network", "A refused keepalive timeout is a network failure.");
+
+  report.stalledRecovered = await runTurn(client, thread, { text: "stalled-recovered-case" });
+  assert.equal(
+    report.stalledRecovered.reply,
+    "Deployed.",
+    "Cursor recovered from the stall, so the reply is the answer.",
+  );
+  assert.equal(report.stalledRecovered.status, "completed", "A turn that continues after a stall completes.");
+  assert.equal(report.stalledRecovered.error, null, "A turn that recovered from a stall reports no error.");
+
+  report.stalledQuote = await runTurn(client, thread, { text: "stalled-quote-case" });
+  assert.equal(report.stalledQuote.reply, QUOTED_STALL, "An answer that quotes a stall keeps it.");
+  assert.equal(report.stalledQuote.status, "completed", "The turn that quotes a stall completes.");
 
   report.internal = await runTurn(client, thread, { text: "internal-case" });
   assert.equal(report.internal.reply.trim(), INTERNAL_FAILURE, "An internal Cursor failure keeps its text.");
