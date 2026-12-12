@@ -34,8 +34,8 @@ export interface SyncBindingOptions {
 export interface SyncLogBindingOptions<Meta> {
   limit?: number;
   requires?: readonly string[];
+  maxRows?: number;
   decodeMeta?: (value: unknown) => Meta;
-  fresh?: boolean;
 }
 
 export interface SyncSeedEntry {
@@ -186,7 +186,6 @@ export class MobileServerSync {
   ): SyncBinding<SyncLog<Entity, Meta>> {
     const name = syncName(spec.name, param);
     const { decodeMeta } = options;
-    if (options.fresh) this.#servers.get(serverId)?.logSeeds.delete(name);
     return this.#bind(
       serverId,
       name,
@@ -197,6 +196,7 @@ export class MobileServerSync {
           server.logSeeds.delete(name);
           return client.log(spec, param, {
             limit: options.limit,
+            maxRows: options.maxRows,
             initial,
             ...(decodeMeta ? { decodeMeta } : {}),
           });
@@ -249,14 +249,16 @@ export class MobileServerSync {
     for (const scope of syncWriteScopes(method, path)) server.writes[scope] += 1;
   }
 
-  async settle(serverId: string, scope: SyncWriteScope): Promise<void> {
+  async settle(serverId: string, scope: SyncWriteScope): Promise<boolean> {
     const server = this.#servers.get(serverId);
     const client = server?.client;
-    if (!server || !client || server.settled[scope] >= server.writes[scope]) return;
+    if (!server || !client || server.settled[scope] >= server.writes[scope]) return true;
     const target = { ...server.writes };
-    await client.barrier();
+    const answered = await client.barrier();
+    if (!answered) return false;
     for (const settled of SYNC_WRITE_SCOPES)
       server.settled[settled] = Math.max(server.settled[settled], target[settled]);
+    return true;
   }
 
   configure(serverId: string, capabilities: readonly string[], send: SendSync): void {
