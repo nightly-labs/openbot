@@ -170,6 +170,13 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
       "Voice conversations with any agent use OpenAI live voice with a Codex sign-in (a ChatGPT account). The voice, the requests and the replies go to OpenAI.",
     words: "realtime live conversation talk openai chatgpt cloud speech to speech",
   },
+  "voice.gemini-live": {
+    title: "Gemini live voice",
+    place: `${APP} > Voice`,
+    about:
+      "Voice conversations with any agent use Gemini 4 Live with the user's Gemini API key, which the user adds below the switch. The voice, the requests and the replies go to Google.",
+    words: "realtime live conversation talk google gemini api key cloud speech to speech",
+  },
   "voice.server": {
     title: "Voice server",
     place: `${APP} > Voice`,
@@ -557,6 +564,14 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
       "Only the owner or an admin changes these rows; a member asks the owner. How many threads of an agent run at the same time; the others wait. An agent's Parallel threads on Default uses the server's Parallel threads per agent, which is 4 until it is changed. Parallel threads per agent applies to each agent with no limit of its own, and Threads at the same time limits all agent threads of the server; more threads use more memory. A provider that runs one turn at a time runs one thread at a time.",
     words: "parallel concurrent concurrency simultaneous simultaneously threads task tasks",
     foundWithoutServerWord: ["parallel", "concurrent", "concurrency", "simultaneous", "simultaneously"],
+  },
+  {
+    title: "Gemini live voice key of a server",
+    place: `On a computer: ${SERVER_SETTINGS} > Agent defaults > Gemini live voice.`,
+    about:
+      "Only the owner or an admin of a server on another computer. The Gemini API key that voice conversations with Gemini 4 Live use on this server. The voice, the requests and the replies go to Google. On the user's own computer, the key is in Settings > Voice > Gemini live voice.",
+    words: "gemini live voice realtime conversation google api key",
+    foundWithoutServerWord: ["gemini"],
   },
   {
     title: "Skill learning",

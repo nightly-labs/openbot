@@ -28,6 +28,7 @@ export const SETTING_LINK_SCOPES = {
   "voice.speech-speed": "app",
   "voice.talk-key": "app",
   "voice.codex-live": "app",
+  "voice.gemini-live": "app",
   "voice.server": "app",
   "phones.devices": "app",
   "app.launch-at-login": "app",
