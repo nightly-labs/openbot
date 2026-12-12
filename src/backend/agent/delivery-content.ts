@@ -620,7 +620,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
             `A stop that the user asked for is not a failure. When the user paused this routine, or asked to stop or skip this run, and did not turn it on again, do not do the task and do not call the ${ROUTINE_REPORT_FAILURE_TOOL} tool: call the ${ROUTINE_NO_UPDATE_TOOL} tool instead of a written answer.`,
           ]),
       `When the task could not be done, call the ${ROUTINE_REPORT_FAILURE_TOOL} tool with a short reason, then give your answer as usual.`,
-      ...(testRun || sources.workflowStepFeedsWork ? [] : [ROUTINE_REPORT_FORMAT_LINE]),
+      ...(testRun || sources.workflowStepFeedsWork || sources.skippedRoutineRuns ? [] : [ROUTINE_REPORT_FORMAT_LINE]),
       ROUTINE_LANGUAGE_LINE,
       ROUTINE_TASK_START,
       displayText,
