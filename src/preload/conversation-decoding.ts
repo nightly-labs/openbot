@@ -91,7 +91,8 @@ export function decodeFilePreview(value: unknown): FilePreview {
     !isString(preview.mimeType) ||
     !isFilePreviewKind(preview.previewKind) ||
     (preview.bytes !== null && !(preview.bytes instanceof Uint8Array)) ||
-    (preview.pageUrl !== undefined && !isFilePreviewPageUrl(preview.pageUrl))
+    (preview.pageUrl !== undefined && !isFilePreviewPageUrl(preview.pageUrl)) ||
+    (preview.revealOnly !== undefined && preview.revealOnly !== true)
   ) {
     throw new Error("Invalid file preview response.");
   }
@@ -102,6 +103,7 @@ export function decodeFilePreview(value: unknown): FilePreview {
     previewKind: preview.previewKind,
     bytes: preview.bytes,
     ...(preview.pageUrl === undefined ? {} : { pageUrl: preview.pageUrl }),
+    ...(preview.revealOnly === true ? { revealOnly: true } : {}),
   };
 }
 

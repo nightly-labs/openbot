@@ -23,6 +23,8 @@ export const messages = {
   "preview.unsupported.title": "L’anteprima non è disponibile",
   "preview.unsupported.description": "Questo tipo di file può essere aperto nella sua app predefinita.",
   "preview.unsupported.openExternally": "Apri con un’altra app",
+  "preview.unsupported.revealDescription": "Per sicurezza, OpenBot non apre questo file. Aprilo dalla sua cartella.",
+  "preview.unsupported.showInFolder": "Mostra nella cartella",
   "preview.tooLarge.title": "File troppo grande per l'anteprima",
   "preview.tooLarge.description":
     "L'anteprima arriva fino a 100 MB. Puoi aprire questo file con la sua app predefinita.",

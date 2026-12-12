@@ -38,6 +38,13 @@ describe("file preview page decoding", () => {
     }
   });
 
+  it("keeps the show-in-folder mark from main and rejects any other value", () => {
+    expect(decodeFilePreview({ ...preview, revealOnly: true })).toEqual({ ...preview, revealOnly: true });
+    for (const value of [false, "true", 1, null]) {
+      expect(() => decodeFilePreview({ ...preview, revealOnly: value })).toThrow("Invalid file preview response.");
+    }
+  });
+
   it("gives a backdrop page only an isolated preview address, or null when the page store is full", () => {
     expect(decodeOptionalFilePreviewPageUrl(pageUrl)).toBe(pageUrl);
     expect(decodeOptionalFilePreviewPageUrl(null)).toBeNull();

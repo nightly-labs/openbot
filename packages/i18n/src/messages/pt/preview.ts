@@ -23,6 +23,8 @@ export const messages = {
   "preview.unsupported.title": "Pré-visualização indisponível",
   "preview.unsupported.description": "Este tipo de arquivo pode ser aberto no aplicativo padrão dele.",
   "preview.unsupported.openExternally": "Abrir em outro app",
+  "preview.unsupported.revealDescription": "Por segurança, o OpenBot não abre este arquivo. Abra-o pela pasta dele.",
+  "preview.unsupported.showInFolder": "Mostrar na pasta",
   "preview.tooLarge.title": "Arquivo grande demais para a prévia",
   "preview.tooLarge.description": "A prévia vai até 100 MB. Você pode abrir este arquivo no aplicativo padrão.",
   "preview.spreadsheet.readFailed": "Falha ao ler esta planilha.",

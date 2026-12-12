@@ -22,6 +22,8 @@ export const messages = defineMessages("preview", {
   "preview.unsupported.title": "Preview unavailable",
   "preview.unsupported.description": "This file type can be opened in its default application.",
   "preview.unsupported.openExternally": "Open externally",
+  "preview.unsupported.revealDescription": "For safety, OpenBot does not open this file. Open it from its folder.",
+  "preview.unsupported.showInFolder": "Show in folder",
   "preview.tooLarge.title": "File too large to preview",
   "preview.tooLarge.description": "Previews stop at 100 MB. You can open this file in its default application.",
   "preview.spreadsheet.readFailed": "Could not read this spreadsheet.",

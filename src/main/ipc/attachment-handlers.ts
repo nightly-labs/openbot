@@ -18,6 +18,7 @@ import {
   type DownloadAttachmentsInput,
   decodeWorkspaceDirectory,
   type FileAction,
+  type FilePreview,
   type ImportAttachmentsInput,
   LOCAL_SERVER_ID,
   type OpenAttachmentInput,
@@ -287,16 +288,17 @@ export function attachmentIpcHandlers({
         local: async (parsed) => {
           const generation = filePreviewPages.generation;
           const sharedFile = await runCauseEffect(service.resolveSharedFile(parsed.path, { followLinks: true }));
-          return runCauseEffect(
+          const preview = await runCauseEffect(
             localFilePreview(sharedFile.path, sharedFile.name, sharedFile.size, generation, parsed.maxBytes),
           );
+          return withRevealOnly(preview, !isOpenableAttachmentName(sharedFile.path));
         },
         remote: async (parsed, serverId) => {
           const generation = filePreviewPages.generation;
           const downloaded = await runCauseEffect(
             remoteServers.downloadSharedFile(parsed.path, serverId, parsed.maxBytes),
           );
-          return filePreviewFromBytes(downloaded.name, downloaded.bytes, generation);
+          return remoteFilePreview(downloaded, generation);
         },
       }),
       previewWorkspaceFile: scopedHandler(parsePreviewWorkspaceFile, {
@@ -305,9 +307,10 @@ export function attachmentIpcHandlers({
           const workspaceFile = await runCauseEffect(
             service.resolveLocalWorkspaceFile(parsed.agentId, parsed.path, { exactPath: parsed.exactPath === true }),
           );
-          return runCauseEffect(
+          const preview = await runCauseEffect(
             localFilePreview(workspaceFile.path, workspaceFile.name, workspaceFile.size, generation, parsed.maxBytes),
           );
+          return withRevealOnly(preview, !workspaceFile.insideWorkspace);
         },
         remote: async (parsed, serverId) => {
           const generation = filePreviewPages.generation;
@@ -320,7 +323,7 @@ export function attachmentIpcHandlers({
               parsed.exactPath === true,
             ),
           );
-          return filePreviewFromBytes(downloaded.name, downloaded.bytes, generation);
+          return remoteFilePreview(downloaded, generation);
         },
       }),
     },
@@ -412,6 +415,15 @@ async function openPath(path: string): Promise<void> {
   }
   const error = await shell.openPath(path);
   if (error) throw new Error(error);
+}
+
+function withRevealOnly(preview: FilePreview, revealOnly: boolean): FilePreview {
+  return revealOnly ? { ...preview, revealOnly: true } : preview;
+}
+
+function remoteFilePreview(downloaded: { name: string; bytes: Uint8Array }, generation: number): FilePreview {
+  const preview = filePreviewFromBytes(downloaded.name, downloaded.bytes, generation);
+  return withRevealOnly(preview, !isOpenableAttachmentName(downloaded.name));
 }
 
 async function openOrRevealPath(path: string): Promise<void> {

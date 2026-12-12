@@ -23,6 +23,9 @@ export const messages = {
   "preview.unsupported.title": "Podgląd niedostępny",
   "preview.unsupported.description": "Ten typ pliku można otworzyć w domyślnej aplikacji.",
   "preview.unsupported.openExternally": "Otwórz zewnętrznie",
+  "preview.unsupported.revealDescription":
+    "Ze względów bezpieczeństwa OpenBot nie otwiera tego pliku. Otwórz go z jego folderu.",
+  "preview.unsupported.showInFolder": "Pokaż w folderze",
   "preview.tooLarge.title": "Plik jest za duży na podgląd",
   "preview.tooLarge.description": "Podgląd działa do 100 MB. Możesz otworzyć ten plik w domyślnej aplikacji.",
   "preview.spreadsheet.readFailed": "Nie udało się odczytać tego arkusza kalkulacyjnego.",

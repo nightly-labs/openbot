@@ -23,6 +23,9 @@ export const messages = {
   "preview.unsupported.title": "Aperçu indisponible",
   "preview.unsupported.description": "Vous pouvez ouvrir ce type de fichier dans son application par défaut.",
   "preview.unsupported.openExternally": "Ouvrir en externe",
+  "preview.unsupported.revealDescription":
+    "Par sécurité, OpenBot n'ouvre pas ce fichier. Ouvrez-le depuis son dossier.",
+  "preview.unsupported.showInFolder": "Afficher dans le dossier",
   "preview.tooLarge.title": "Fichier trop volumineux pour l'aperçu",
   "preview.tooLarge.description":
     "L'aperçu s'arrête à 100 Mo. Vous pouvez ouvrir ce fichier dans son application par défaut.",
