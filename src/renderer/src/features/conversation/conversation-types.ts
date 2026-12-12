@@ -47,6 +47,7 @@ import type { SidePanelPane } from "@openbot/ui/features/conversation/SidePanel"
 import type { AgentThreadOlderMessages } from "@openbot/ui/features/conversation/threads/AgentThreadView";
 import type { ThreadHeaderProps, ThreadItem } from "@openbot/ui/features/conversation/threads/thread-types";
 import type { SidebarAgentWait } from "@openbot/ui/features/sidebar/sidebar-agent-states";
+import type { SidebarWaitReason } from "@openbot/ui/features/sidebar/sidebar-types";
 import type { JSX } from "@solidjs/web";
 import type { ConnectorRegistry } from "../connectors/connector-registry";
 import type { HostGoogleAppsUsageCalls } from "../servers/google-apps-usage-store";
@@ -352,6 +353,13 @@ export interface ConversationThreads {
   onOpenRoutineRun: (routineId: string, messageId: string) => Promise<boolean>;
   focusMessage: { taskId: string; messageId: string; nonce: number } | null;
   onOpenMessage: (taskId: string | null, messageId: string) => Promise<boolean>;
+  waiting: WaitingThread | undefined;
+}
+
+export interface WaitingThread {
+  title: string;
+  reason: SidebarWaitReason;
+  onOpen: () => void;
 }
 
 interface ThreadQueueActions {

@@ -1,5 +1,5 @@
 import type { AgentApproval, AgentContextState, AgentEvent, AgentTask } from "@openbot/contracts/ipc";
-import { isAgentTaskActive, taskApproval } from "@openbot/team-client/agent-tasks";
+import { isAgentTaskActive, isAgentTaskOpen, plainTaskTitle, taskApproval } from "@openbot/team-client/agent-tasks";
 import type { AgentThreadOlderMessages } from "@openbot/ui/features/conversation/threads/AgentThreadView";
 import {
   activeThreadId,
@@ -15,6 +15,7 @@ import type {
   ConversationThreads,
   PromptAnswerOptions,
   SideThread,
+  WaitingThread,
 } from "../conversation/conversation-types";
 import type { AgentThreadTabsState } from "./agent-thread-tabs";
 
@@ -222,6 +223,29 @@ export function conversationThreads(input: ConversationThreadsInput): Conversati
       await tabs.openAt(agentId, taskId, messageId);
       return true;
     },
+    waiting: waitingThread(list, { approvals, prompts, takeovers }, tabs, agentId),
+  };
+}
+
+function waitingThread(
+  list: readonly AgentTask[],
+  waits: ThreadWaits,
+  tabs: AgentThreadTabsState,
+  agentId: string,
+): WaitingThread | undefined {
+  const besideChat = tabs.sideIds(agentId);
+  const waiting = list
+    .filter((task) => isAgentTaskOpen(task) && !tabs.hidden().has(task.id) && !besideChat.includes(task.id))
+    .flatMap((task) => {
+      const reason = taskWaitsFor(task, waits);
+      return reason ? [{ task, reason }] : [];
+    })
+    .sort((left, right) => right.task.updatedAt.localeCompare(left.task.updatedAt))[0];
+  if (!waiting) return undefined;
+  return {
+    title: plainTaskTitle(waiting.task.title),
+    reason: waiting.reason,
+    onOpen: () => tabs.open(agentId, waiting.task.id),
   };
 }
 
