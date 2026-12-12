@@ -515,7 +515,7 @@
         "SERVER_WALLET_CACHE": "off",
         "TOKEN_OWNER_READS": "off",
         "HOSTED_SERVER_D1_CUTS": "off",
-        "TRUTH_ADD_BACK_CUTS": "list-store,hosted-list,claim,hosted-lifecycle",
+        "TRUTH_ADD_BACK_CUTS": "list-store,hosted-list,claim,hosted-lifecycle,credits",
         "TRUTH_OBJECT_RESTORE": "on",
         "EXTENSION_SIGN_IN_LIST_MODE": "off",
         "CATALOG_CACHE": "off",

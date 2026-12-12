@@ -3,6 +3,7 @@ import type { ExtensionSignInRequests } from "@openbot/contracts/extension-sign-
 import { Effect } from "effect";
 import type { AccountAnalytics, AccountAnalyticsEvent, CreditActionEvent } from "./account-analytics";
 import type { AccountLive } from "./account-live-object";
+import { settledD1SplitTruth } from "./d1-split-route";
 import { type TruthAddBackCutBindings, truthAddBackCuts } from "./truth-add-back-cuts";
 
 export const ACCOUNT_LIVE_ACCOUNT_HEADER = "x-openbot-live-account";
@@ -255,9 +256,22 @@ export function primaryBookmark(database: D1Database): Effect.Effect<string | nu
   }).pipe(Effect.catch(() => Effect.succeed(null)));
 }
 
+type CreditBookmarkBindings = AccountLiveBindings & {
+  readonly DB: D1Database;
+  readonly BILLING_DB?: D1Database | undefined;
+};
+
+function creditsOnBillingD1(bindings: CreditBookmarkBindings): boolean {
+  return (
+    bindings.BILLING_DB !== undefined &&
+    truthAddBackCuts(bindings).has("credits") &&
+    settledD1SplitTruth(bindings.BILLING_DB)
+  );
+}
+
 export function withAccountLiveCredits(
   analytics: AccountAnalytics,
-  bindings: AccountLiveBindings & { readonly DB: D1Database },
+  bindings: CreditBookmarkBindings,
   schedule: (work: Effect.Effect<void>) => void,
 ): AccountAnalytics {
   const live = accountLiveStore(bindings);
@@ -266,8 +280,9 @@ export function withAccountLiveCredits(
     track: (accountId, event) => {
       analytics.track(accountId, event);
       if (!accountId || !changesCredits(event)) return;
+      const bookmark = creditsOnBillingD1(bindings) ? Effect.succeed(null) : primaryBookmark(bindings.DB);
       schedule(
-        primaryBookmark(bindings.DB).pipe(
+        bookmark.pipe(
           Effect.flatMap((bookmark) => live.changed([{ userId: accountId, topics: ["credits"] }], bookmark)),
           Effect.asVoid,
         ),

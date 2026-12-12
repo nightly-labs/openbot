@@ -7,8 +7,10 @@ import { type Unstable_DevWorker, unstable_dev } from "wrangler";
 import type { HostTruthOutboxRow } from "../src/server/host-truth-object";
 import type {
   D1Session,
+  ProbeAccountChange,
   ProbeActivity,
   ProbeAlarmCopy,
+  ProbeBillingTruth,
   ProbeFlush,
   ProbeNotice,
   ProbeObjectState,
@@ -22,6 +24,7 @@ const ROOT = resolve(import.meta.dirname, "../../..");
 const APP = join(ROOT, "apps", "auth-api");
 const OUT = join(ROOT, ".openbot-build", "truth-add-back-cuts");
 const MIGRATIONS = join(APP, "migrations");
+const BILLING_MIGRATIONS = join(APP, "migrations-billing");
 const ENTRY = join(APP, "scripts", "host-truth-source-worker.ts");
 const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
 const FAR_FUTURE = 4_102_444_800_000;
@@ -58,7 +61,7 @@ const HOSTS = [
 
 type SideName = "cuts" | "old";
 
-const ALL_CUTS = "ticket,flush,notices,start,owner,batch,activity,list,members";
+const ALL_CUTS = "ticket,flush,notices,start,owner,batch,activity,list,members,credits";
 
 const SIDES: Record<SideName, string> = { cuts: ALL_CUTS, old: "off" };
 
@@ -92,6 +95,7 @@ interface ProbeResult {
   notices?: ProbeNotice[];
   rows?: Record<string, string | number | null>[];
   names?: string[];
+  changes?: ProbeAccountChange[];
   d1: D1Call[];
   backgroundD1: D1Call[];
   signal: SignalCall[];
@@ -166,6 +170,12 @@ async function startProbe(side: SideName, cuts: string): Promise<Unstable_DevWor
       define: { "import.meta.env.PROD": "false", "import.meta.env.DEV": "true", "import.meta.env.SSR": "true" },
       d1_databases: [
         { binding: "DB", database_name: "openbot-auth", database_id: `cuts-${side}`, migrations_dir: MIGRATIONS },
+        {
+          binding: "BILLING_DB",
+          database_name: "openbot-billing",
+          database_id: `billing-${side}`,
+          migrations_dir: BILLING_MIGRATIONS,
+        },
       ],
       durable_objects: {
         bindings: [
@@ -195,6 +205,7 @@ async function startProbe(side: SideName, cuts: string): Promise<Unstable_DevWor
   const env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
   const wrangler = (args: string[]) => run(WRANGLER, args, { cwd: work, env, maxBuffer: 64 * 1024 * 1024 });
   await wrangler(["d1", "migrations", "apply", "openbot-auth", "--local", "--persist-to", state, "-c", config]);
+  await wrangler(["d1", "migrations", "apply", "openbot-billing", "--local", "--persist-to", state, "-c", config]);
   const seed = join(work, "seed.sql");
   await writeFile(seed, seedSql(Date.now()));
   await wrangler(["d1", "execute", "openbot-auth", "--local", "--persist-to", state, "-c", config, "--file", seed]);
@@ -292,6 +303,16 @@ async function sameShard(
   }
   throw new Error("No sink shard holds 6 candidates.");
 }
+
+const CREDIT_BOOKMARK_READ = /^SELECT 1$/u;
+
+function creditBookmarkReads(result: ProbeResult): number {
+  return result.backgroundD1.filter((call) => call.session === "first-primary" && CREDIT_BOOKMARK_READ.test(call.sql))
+    .length;
+}
+
+const creditsDelivered = (changes: readonly ProbeAccountChange[]) =>
+  changes.length === 1 && JSON.stringify(changes[0]?.topics) === JSON.stringify(["credits"]);
 
 interface FlushRows {
   open: number;
@@ -790,6 +811,38 @@ async function runSide(side: SideName): Promise<SideResult> {
       ownerRevoke.ok && !ownerRevoked.ok,
       { revoke: ownerRevoke.ok, start: { ok: ownerRevoked.ok, code: ownerRevoked.code } },
     );
+
+    const creditChange = async (billing: ProbeBillingTruth) => {
+      const userId = `credit-${billing}`;
+      const changed = await call(OBJECT, { op: "credit-change", userId, billing });
+      const changes = (await call(OBJECT, { op: "account-changes", userId })).changes ?? [];
+      return { ok: changed.ok, code: changed.code, bookmarkReads: creditBookmarkReads(changed), changes };
+    };
+    const settledCredits = await creditChange("settled");
+    check(
+      "credits cut: with a settled billing D1 truth, a credit change reads no main D1 bookmark",
+      true,
+      settledCredits.ok && settledCredits.bookmarkReads === 0,
+      settledCredits,
+    );
+    check(
+      "credits cut: with a settled billing D1 truth, AccountLive still gets the credits change",
+      false,
+      settledCredits.ok && creditsDelivered(settledCredits.changes),
+      settledCredits,
+    );
+    for (const billing of ["main", "held"] as const) {
+      const credits = await creditChange(billing);
+      check(
+        `credits cut: with billing D1 truth ${billing}, a credit change keeps the main D1 bookmark`,
+        false,
+        credits.ok &&
+          credits.bookmarkReads === 1 &&
+          creditsDelivered(credits.changes) &&
+          credits.changes[0]?.bookmark !== null,
+        credits,
+      );
+    }
   } finally {
     await worker.stop();
   }
