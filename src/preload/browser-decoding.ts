@@ -75,7 +75,11 @@ export function decodeBrowserBounds(value: unknown): BrowserBounds {
 export function decodeBrowserLocalSignInResult(value: unknown): BrowserLocalSignInResult | null {
   if (value === null) return null;
   const result = decodeRecord(value, "browser sign-in result");
-  return { cookies: requiredNumber(result, "cookies"), signedIn: requiredBoolean(result, "signedIn") };
+  return {
+    cookies: requiredNumber(result, "cookies"),
+    signedIn: requiredBoolean(result, "signedIn"),
+    ...(isString(result.site) ? { site: result.site } : {}),
+  };
 }
 
 export function decodeBrowserLiveViewEvent(value: unknown): BrowserLiveViewEvent {
