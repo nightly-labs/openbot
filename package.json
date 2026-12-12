@@ -479,7 +479,7 @@
     "test:question-steer-order": "bun scripts/question-steer-order-e2e.ts",
     "test:waiting-turn-slots": "bun scripts/waiting-turn-slots-e2e.ts",
     "test:steer-before-turn-id": "bun scripts/steer-before-turn-id-e2e.ts",
-    "test:provider-session-reuse": "bun scripts/provider-session-reuse-e2e.ts",
+    "test:provider-session-reuse": "bun scripts/provider-session-reuse-e2e.ts && bun scripts/provider-group-crash-e2e.ts",
     "test:claude-cache": "bun scripts/claude-cache-e2e.ts",
     "bench:claude-prompt-settings": "bun scripts/claude-prompt-settings-bench.ts",
     "smoke:claude-agent": "bun scripts/claude-agent-smoke.ts",
