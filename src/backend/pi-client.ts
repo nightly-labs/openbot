@@ -11,7 +11,7 @@ import { createOpenBotLogger, type LogValue, redactSecrets, redactText } from "@
 import { type CauseCode, classifyFailure, httpStatusCause, structuredCause } from "@openbot/telemetry";
 import { Cause, Effect, Exit, Option, Schema, Scope, Semaphore } from "effect";
 import { CONTEXT_COMPACTION_THRESHOLD } from "./agent/context-compaction";
-import { withoutTurnContext } from "./agent/developer-instructions";
+import { withoutEchoedTurnContext, withoutTurnContext } from "./agent/developer-instructions";
 import { secretElicitationField } from "./agent/prompts";
 import { isContextTooSmallFailure, isPiCompactionNoOp } from "./agent/provider-diagnostics";
 import { waitForSuccessfulProcess } from "./agent/provider-status";
@@ -1075,7 +1075,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     const unended = `${turn.id}:message:${turn.messageIndex}:`;
     for (const [id, item] of turn.items) {
       if (!id.startsWith(unended) || item.type !== "agentMessage" || !item.text?.trim()) continue;
-      const answer: ThreadItem = { ...item, phase: "final_answer" };
+      const answer: ThreadItem = { ...item, text: withoutEchoedTurnContext(item.text), phase: "final_answer" };
       turn.items.set(id, answer);
       this.#notify("item/completed", thread, { item: answer });
     }
