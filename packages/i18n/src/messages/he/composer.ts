@@ -115,6 +115,7 @@ export const messages = {
   "composer.voice.limitSoon": "ההקלטה תיעצר בעוד {seconds} שניות.",
   "composer.voice.limitReached": "ההקלטה נעצרה במגבלה של 10 דקות. מה שנאמר נמצא בהודעה.",
   "composer.voice.microphoneStopped": "המיקרופון הפסיק לפעול. מה שנאמר עד אז נמצא בהודעה.",
+  "composer.voice.endNotTranscribed": "OpenBot לא הצליח לתמלל את סוף ההקלטה. הטקסט שלפני כן נמצא בהודעה.",
   "composer.voice.languageNotice":
     "ההכתבה מזהה את השפה בעצמה, ב-25 שפות אירופיות כמו אנגלית. לשפה אחרת, או כשהמילים שלך יוצאות בשפה הלא נכונה, יש להשתמש במודל גדול יותר ({size}). הטקסט יופיע אז אחרי שעוצרים.",
   "composer.voice.languageNotice.action": "שפה אחרת",

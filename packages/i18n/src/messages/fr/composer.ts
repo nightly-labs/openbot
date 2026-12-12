@@ -122,6 +122,8 @@ export const messages = {
   "composer.voice.limitReached":
     "L’enregistrement s’est arrêté à la limite de 10 minutes. Ce que vous avez dit est dans le message.",
   "composer.voice.microphoneStopped": "Le micro s’est arrêté. Ce que vous avez dit jusque-là est dans le message.",
+  "composer.voice.endNotTranscribed":
+    "OpenBot n’a pas pu transcrire la fin de cet enregistrement. Le texte d’avant est dans le message.",
   "composer.voice.languageNotice":
     "La dictée détecte seule la langue, parmi 25 langues européennes comme l’anglais. Pour une autre langue, ou si vos mots sortent dans la mauvaise langue, utilisez un modèle plus grand ({size}). Le texte s’affiche alors après l’arrêt.",
   "composer.voice.languageNotice.action": "Je parle une autre langue",

@@ -114,6 +114,8 @@ export const messages = defineMessages("composer", {
   "composer.voice.limitSoon": "Recording stops in {seconds} seconds.",
   "composer.voice.limitReached": "Recording stopped at the 10-minute limit. What you said is in the message.",
   "composer.voice.microphoneStopped": "The microphone stopped. What you said until then is in the message.",
+  "composer.voice.endNotTranscribed":
+    "OpenBot could not transcribe the end of this recording. The text from before that is in the message.",
   "composer.voice.languageNotice":
     "Dictation finds the language itself, in 25 European languages such as English. For another language, or when your words come out in the wrong language, use a larger model ({size}). The text then shows after you stop.",
   "composer.voice.languageNotice.action": "I speak another language",

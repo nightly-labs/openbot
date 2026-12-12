@@ -120,6 +120,7 @@ export const messages = {
   "composer.voice.limitSoon": "Kayıt {seconds} saniye içinde duracak.",
   "composer.voice.limitReached": "Kayıt 10 dakika sınırında durdu. Söyledikleriniz mesajda.",
   "composer.voice.microphoneStopped": "Mikrofon durdu. O ana kadar söyledikleriniz mesajda.",
+  "composer.voice.endNotTranscribed": "OpenBot bu kaydın sonunu yazıya dökemedi. Ondan önceki metin mesajda.",
   "composer.voice.languageNotice":
     "Dikte, İngilizce gibi 25 Avrupa dilinde dili kendisi bulur. Başka bir dil için ya da sözleriniz yanlış dilde çıkarsa daha büyük bir model ({size}) kullanın. Metin o zaman durduktan sonra görünür.",
   "composer.voice.languageNotice.action": "Başka bir dil konuşuyorum",
