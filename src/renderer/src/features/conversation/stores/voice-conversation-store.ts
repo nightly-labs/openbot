@@ -31,7 +31,7 @@ import { microphoneName, silentMicrophoneText, voiceCaptureError, voiceTranscrip
 import type { VoiceSend } from "./composer-actions";
 
 const LEVEL_INTERVAL_MS = 80;
-const SPEECH_LOUDNESS = 0.3;
+const SPEECH_ABOVE_NOISE_DB = 9.6;
 const SPEECH_START_MS = 240;
 const REPLY_SPEECH_LOUDNESS = 0.5;
 const REPLY_SPEECH_START_MS = 400;
@@ -574,7 +574,8 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
           setState((draft) => {
             draft.levels = [...draft.levels.slice(1), value];
           });
-        silentFor = loudness >= SPEECH_LOUDNESS ? 0 : silentFor + LEVEL_INTERVAL_MS;
+        const speaking = db - noiseDb >= SPEECH_ABOVE_NOISE_DB;
+        silentFor = speaking ? 0 : silentFor + LEVEL_INTERVAL_MS;
         if (
           !current.spoke &&
           !(pushToTalk && talking) &&
@@ -583,7 +584,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
         )
           restartRecording(current);
         const replying = step === "waiting" && reading() !== null;
-        if (loudness >= (replying ? REPLY_SPEECH_LOUDNESS : SPEECH_LOUDNESS)) {
+        if (replying ? loudness >= REPLY_SPEECH_LOUDNESS : speaking) {
           loudFor += LEVEL_INTERVAL_MS;
           quietFor = 0;
           if (loudFor >= (replying ? REPLY_SPEECH_START_MS : SPEECH_START_MS) && !current.spoke) {
