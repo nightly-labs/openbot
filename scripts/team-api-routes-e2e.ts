@@ -17557,10 +17557,10 @@ try {
         uploads().length === 0,
       [summary(largeExportUnsupported), summary(largeExportMember), summary(largeExport)],
     );
-    const largeBegin = () =>
+    const largeBegin = (json: typeof fullCopyInput = fullCopyInput) =>
       call("POST", INSTANCE_TRANSFER_LARGE_ROUTES.exportBegin, {
         token: adaToken,
-        json: fullCopyInput,
+        json,
         capabilities: [...fullCopyCapabilities, INSTANCE_TRANSFER_LARGE_CAPABILITY],
       });
     const [firstBegin, repeatedBegin] = await Promise.all([largeBegin(), largeBegin()]);
@@ -17571,6 +17571,26 @@ try {
     const afterReadId = field(afterReadBegin.body, "exportId");
     if (typeof afterReadId === "string")
       await partsCall(adaToken, INSTANCE_TRANSFER_CHUNKS_ROUTES.exportDone, { exportId: afterReadId });
+    const otherInput = { ...fullCopyInput, includeServerPreferences: false };
+    const [otherBegin, queuedBegin, queuedRetryBegin] = await Promise.all([
+      largeBegin(otherInput),
+      largeBegin(),
+      largeBegin(),
+    ]);
+    const queuedId = field(queuedBegin.body, "exportId");
+    for (const exportId of [field(otherBegin.body, "exportId"), queuedId])
+      if (typeof exportId === "string")
+        await partsCall(adaToken, INSTANCE_TRANSFER_CHUNKS_ROUTES.exportDone, { exportId });
+    check(
+      "large transfers: two same export starts that wait for another export of the same admin give one export and do not write two",
+      otherBegin.status === 200 &&
+        queuedBegin.status === 200 &&
+        queuedRetryBegin.status === 200 &&
+        typeof queuedId === "string" &&
+        field(queuedRetryBegin.body, "exportId") === queuedId &&
+        uploads().length === 0,
+      [summary(otherBegin), summary(queuedBegin), summary(queuedRetryBegin)],
+    );
     check(
       "large transfers: a retried export start after the export is ready and before a part is read gives that export, and a start after a part read makes a new export",
       retryBegin.status === 200 &&

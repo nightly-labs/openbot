@@ -317,9 +317,12 @@ export class InstanceTransferChunks {
     size: InstanceTransferSize = "v1",
   ): Effect.fn.Return<InstanceTransferExportState, ArchiveOperationError> {
     const key = JSON.stringify([size, input]);
-    const preparing = this.#preparing.get(owner);
-    if (preparing?.key === key) return yield* Deferred.await(preparing.result);
-    if (preparing) yield* Deferred.await(preparing.result).pipe(Effect.ignore);
+    let preparing = this.#preparing.get(owner);
+    while (preparing) {
+      if (preparing.key === key) return yield* Deferred.await(preparing.result);
+      yield* Deferred.await(preparing.result).pipe(Effect.ignore);
+      preparing = this.#preparing.get(owner);
+    }
     const unread = [...this.#exports.values()].find(
       (current) => current.owner === owner && current.key === key && !current.read,
     );
