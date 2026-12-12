@@ -4,6 +4,7 @@ import {
   type BusyMessageModePreference,
   type ContextCompactionSize,
   decodeContextCompactionSizes,
+  decodeHostCrossChannelRead,
   decodeMachineAlertSettings,
   type HostPersonality,
   type HostSharedInstructions,
@@ -52,6 +53,7 @@ export interface TransferServerPreferencePort {
   promptCacheTtl: Preference<PromptCacheTtl>;
   ownerNotificationLevel: Preference<ServerNotificationLevel | null>;
   browsingMemory: Preference<{ enabled: boolean }>;
+  crossChannelRead: Preference<{ enabled: boolean }>;
   claudeUserSetup: Preference<boolean>;
   cacheExpiryCompaction: Preference<boolean>;
   mediaApprovalCredits: Preference<MediaApprovalCreditsSetting>;
@@ -160,6 +162,7 @@ function savers(
     promptCacheTtl: (value) => save(port.promptCacheTtl, parsePromptCacheTtl, value),
     ownerNotificationLevel: (value) => save(port.ownerNotificationLevel, parseNotificationLevel, value),
     browsingMemory: (value) => save(port.browsingMemory, parseBrowsingMemory, value),
+    crossChannelRead: (value) => save(port.crossChannelRead, decodeHostCrossChannelRead, value),
     claudeUserSetup: (value) => save(port.claudeUserSetup, parseBoolean, value),
     cacheExpiryCompaction: (value) => save(port.cacheExpiryCompaction, parseBoolean, value),
     mediaApprovalCredits: (value) => save(port.mediaApprovalCredits, parseMediaApprovalCredits, value),
@@ -185,6 +188,7 @@ const KEYS: readonly (keyof TransferServerPreferencePort)[] = [
   "promptCacheTtl",
   "ownerNotificationLevel",
   "browsingMemory",
+  "crossChannelRead",
   "claudeUserSetup",
   "cacheExpiryCompaction",
   "mediaApprovalCredits",
@@ -208,6 +212,7 @@ export function readServerPreferences(port: TransferServerPreferencePort, owner:
     skillLearning: port.skillLearning.get(),
     promptCacheTtl: port.promptCacheTtl.get(),
     browsingMemory: port.browsingMemory.get(),
+    crossChannelRead: port.crossChannelRead.get(),
     claudeUserSetup: port.claudeUserSetup.get(),
     cacheExpiryCompaction: port.cacheExpiryCompaction.get(),
     mediaApprovalCredits: port.mediaApprovalCredits.get(),

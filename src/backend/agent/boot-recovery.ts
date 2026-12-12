@@ -68,6 +68,7 @@ export interface BootRecoveryHooks {
   turnFailed?(agentId: string, turnId: string): void;
   continuesAfterProviderExit?(agentId: string, turnId: string, deliveryIds: readonly string[]): boolean;
   retriesAfterRestart?(deliveryId: string): boolean;
+  remotePerson?(personId: string): boolean;
   questionsClosed?(agentId: string, threadId: string, titles: readonly string[]): void;
 }
 
@@ -441,7 +442,7 @@ export class BootRecovery {
         terminal === "interrupted" &&
         target !== null &&
         (yield* this.#mailbox
-          .requeueAfterRestart(id, routineRetries.has(id), personRetries.has(id))
+          .requeueAfterRestart(id, routineRetries.has(id), personRetries.has(id), this.#hooks.remotePerson)
           .pipe(toBootRecoveryFailed))
       )
         requeued.add(id);

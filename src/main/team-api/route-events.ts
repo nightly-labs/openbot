@@ -103,7 +103,7 @@ export async function routeEvents(
         );
         if (hidden) throw new HttpError(404, sourceText("error.backend.routineGone"));
       }
-      return json(200, await runEventsEffect(events.saveRoutine(routine)));
+      return json(200, await runEventsEffect(events.saveRoutine(routine, member.id)));
     }
     case ROUTINE_RECOVERY_ROUTES.listRuns:
       return json(200, await runEventsEffect(events.listRoutineRuns(input(parseListEventRoutineRuns))));
@@ -111,7 +111,7 @@ export async function routeEvents(
       await runEventsEffect(events.deleteRoutine(input(parseEventRoutineRef)));
       return json(200, {});
     case EVENTS_ROUTES.testRoutine:
-      await runEventsEffect(events.testRoutine(input(parseEventRoutineRef)));
+      await runEventsEffect(events.testRoutine(input(parseEventRoutineRef), member.id));
       return json(200, {});
     case EVENTS_ROUTES.rotateSecret:
       return json(200, await runEventsEffect(events.rotateSecret(input(parseEventRoutineRef))));
@@ -121,7 +121,7 @@ export async function routeEvents(
     case WEBHOOK_AGENT_SECRET_ROUTES.give:
       return json(200, await runEventsEffect(events.giveSecretToAgent(input(parseEventRoutineRef))));
     case WEBHOOK_TESTS_ROUTES.send:
-      return json(200, await runEventsEffect(events.sendTestEvent(input(parseEventRoutineRef))));
+      return json(200, await runEventsEffect(events.sendTestEvent(input(parseEventRoutineRef), member.id)));
     case WEBHOOK_DOMAIN_ROUTES.settings:
       return json(200, await runEventsEffect(events.getWebhookDomain()));
     case WEBHOOK_DOMAIN_ROUTES.update:

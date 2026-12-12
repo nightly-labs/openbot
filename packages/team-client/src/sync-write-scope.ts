@@ -59,6 +59,7 @@ import { CONNECTORS_ROUTES } from "@openbot/contracts/team-protocol/connectors-v
 import { CONTEXT_COMPACTION_SIZES_ROUTES } from "@openbot/contracts/team-protocol/context-compaction-sizes-v1";
 import { CONVERSATION_FILE_SEARCH_ROUTES } from "@openbot/contracts/team-protocol/conversation-file-search-v1";
 import { CRM_ROUTES } from "@openbot/contracts/team-protocol/crm-v1";
+import { CROSS_CHANNEL_READ_ROUTES } from "@openbot/contracts/team-protocol/cross-channel-read-v1";
 import { CUSTOM_AGENTS_ROUTES } from "@openbot/contracts/team-protocol/custom-agents-v1";
 import { CUSTOM_PROVIDER_EDIT_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-harness-choice-v1";
@@ -198,6 +199,7 @@ const PASSIVE_READ_POSTS: readonly string[] = [
   MEMORY_REVIEW_ROUTES.settings,
   SKILL_LEARNING_ROUTES.settings,
   BROWSING_MEMORY_ROUTES.settings,
+  CROSS_CHANNEL_READ_ROUTES.settings,
   PROMPT_CACHE_TTL_ROUTES.settings,
   CLAUDE_COMPACT_WINDOW_ROUTES.settings,
   CONTEXT_COMPACTION_SIZES_ROUTES.settings,

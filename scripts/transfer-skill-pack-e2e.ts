@@ -197,6 +197,8 @@ try {
         ids: () => [],
         get: () => assert.fail("The instance has no channels."),
         messages: () => [],
+        tasks: () => [],
+        assignments: () => [],
         update: () => assert.fail("The instance has no channels."),
         context: () => assert.fail("The instance has no channels."),
       },

@@ -161,10 +161,13 @@ export function routineListInstruction(instruction: string) {
   } as const;
 }
 
-export function openBotToolResult(value: unknown): OpenBotToolResponse {
+export function openBotToolResult(value: unknown, redact?: (text: string) => string): OpenBotToolResponse {
+  const text = redact
+    ? JSON.stringify(value, (_key, item: unknown) => (typeof item === "string" ? redact(item) : item))
+    : JSON.stringify(value);
   return {
     success: true,
-    contentItems: [{ type: "inputText", text: JSON.stringify(value) }],
+    contentItems: [{ type: "inputText", text }],
   };
 }
 

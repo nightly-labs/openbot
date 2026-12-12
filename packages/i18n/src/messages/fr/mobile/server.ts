@@ -2044,4 +2044,10 @@ export const messages = {
   "mobile.server.googleApps.app.gmail": "Gmail",
   "mobile.server.googleApps.app.calendar": "Google Calendar",
   "mobile.server.googleApps.app.drive": "Google Drive",
+  "mobile.server.settings.crossChannelRead": "Lire les autres canaux",
+  "mobile.server.settings.crossChannelReadDescription":
+    "Autorise les agents à lire les messages, instructions, pièces jointes et souvenirs partagés des autres canaux. Les discussions externes restent bloquées et les canaux isolés gardent leurs souvenirs privés.",
+  "mobile.server.settings.crossChannelReadLoadFailed": "Impossible de charger le réglage de lecture des canaux.",
+  "mobile.server.settings.crossChannelReadUnsupported":
+    "Mettez à jour OpenBot sur ce serveur pour modifier la lecture des canaux ici.",
 } as const satisfies PartialTranslation<typeof source>;

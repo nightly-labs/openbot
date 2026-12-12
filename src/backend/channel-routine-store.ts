@@ -7,11 +7,13 @@ import type {
 } from "@openbot/contracts/ipc";
 import type { OpenBotDatabase } from "./openbot-database";
 import {
+  addRoutineRequesters,
   type DueRoutine,
   type ImportedRoutineRun,
   type OwnedRoutine,
   type OwnedRoutineRun,
   type ReceivedWebhookEvent,
+  type RoutineRecordInput,
   type RoutineRunStart,
   RoutineStore,
   type WebhookReceiveResult,
@@ -39,14 +41,22 @@ export class ChannelRoutineStore extends RoutineStore {
     return routine ? toChannelRoutine(routine) : null;
   }
 
-  create(input: CreateChannelRoutineInput, now = new Date()): ChannelRoutine {
+  create(input: CreateChannelRoutineInput, now = new Date(), requesterIds?: readonly string[]): ChannelRoutine {
     const { channelId, ...fields } = input;
-    return toChannelRoutine(this.createRoutine(channelId, fields, now));
+    return toChannelRoutine(this.createRoutine(channelId, { ...fields, requesterIds }, now));
   }
 
-  update(input: UpdateChannelRoutineInput, now = new Date()): ChannelRoutine {
+  update(input: UpdateChannelRoutineInput, now = new Date(), requesterIds?: readonly string[]): ChannelRoutine {
     const { channelId, ...fields } = input;
-    return toChannelRoutine(this.updateRoutine(channelId, fields, now));
+    const requesters = addRoutineRequesters(this.routineRequesterIds(input.routineId), requesterIds);
+    return toChannelRoutine(this.updateRoutine(channelId, { ...fields, requesterIds: requesters }, now));
+  }
+
+  override saveRecord(channelId: string, routineId: string | undefined, input: RoutineRecordInput, now = new Date()) {
+    const requesterIds = routineId
+      ? addRoutineRequesters(this.routineRequesterIds(routineId), input.requesterIds)
+      : input.requesterIds;
+    return super.saveRecord(channelId, routineId, { ...input, requesterIds }, now);
   }
 
   importRuns(channelId: string, routineId: string, runs: readonly ImportedRoutineRun[]): string[] {
@@ -79,8 +89,12 @@ export class ChannelRoutineStore extends RoutineStore {
     triggerId: string | null,
     start: RoutineRunStart,
     scheduledFor: string,
+    testRequesterId?: string,
   ): ChannelRoutineRun {
-    return toChannelRun(this.createRunRow(runSource(routine), triggerId, start, scheduledFor));
+    const saved = this.routineRequesterIds(routine.id);
+    const requesterIds =
+      start === "test" ? addRoutineRequesters(saved, testRequesterId ? [testRequesterId] : undefined) : saved;
+    return toChannelRun(this.createRunRow(runSource(routine), triggerId, start, scheduledFor, requesterIds));
   }
 
   receiveWebhook(

@@ -34,6 +34,7 @@ interface RetainedLog<Entity, Meta, Page> {
   lastPage: Page | null;
   notified: Page | null;
   reopening: boolean;
+  resetVersion: number;
   stopLog(): void;
   stopMeta(): void;
 }
@@ -45,6 +46,7 @@ interface MessageLogOptions<Entity, Meta, Page> {
   openMeta(sync: MobileServerSync, serverId: string, id: string): SyncBinding<SyncCollection<Meta>>;
   build(log: SyncLog<Entity, Meta>, meta: Meta): Page | null;
   changed(serverId: string, id: string, page: Page): void;
+  reset?(serverId: string, id: string, version: number): void;
 }
 
 function retainedId(serverId: string, id: string): string {
@@ -75,6 +77,7 @@ class SyncedMessageLogs<Entity, Meta, Page> {
         lastPage: null,
         notified: null,
         reopening: false,
+        resetVersion: 0,
         stopLog: log.subscribe(notify),
         stopMeta: meta.subscribe(notify),
       };
@@ -136,6 +139,16 @@ class SyncedMessageLogs<Entity, Meta, Page> {
     const entry = this.#retained.get(retainedId(serverId, id));
     if (!entry) return;
     const log = entry.log.current();
+    const resetVersion = log?.resetVersion() ?? 0;
+    const reset = this.#options.reset;
+    const invalidated = reset && resetVersion > 0 && resetVersion !== entry.resetVersion;
+    entry.resetVersion = resetVersion;
+    if (invalidated) {
+      entry.lastPage = null;
+      entry.notified = null;
+      entry.reopening = false;
+      reset(serverId, id, resetVersion);
+    }
     if (log?.status() === "synced" && log.rows().length > this.#options.maxRows) {
       this.#reopen(serverId, id, entry);
       return;
@@ -143,7 +156,7 @@ class SyncedMessageLogs<Entity, Meta, Page> {
     const page = this.page(serverId, id);
     if (!page || page === entry.notified) return;
     entry.notified = page;
-    this.#options.changed(serverId, id, page);
+    if (!invalidated) this.#options.changed(serverId, id, page);
   }
 
   #reopen(serverId: string, id: string, entry: RetainedLog<Entity, Meta, Page>): void {
@@ -152,6 +165,10 @@ class SyncedMessageLogs<Entity, Meta, Page> {
     entry.log.release();
     entry.log = this.#options.openLog(this.#sync, serverId, id, true);
     entry.stopLog = entry.log.subscribe(() => this.#notify(serverId, id));
+  }
+
+  resetVersion(serverId: string, id: string): number | undefined {
+    return this.#retained.get(retainedId(serverId, id))?.log.current()?.resetVersion() || undefined;
   }
 }
 
@@ -204,7 +221,7 @@ export type ChannelLogs = SyncedMessageLogs<ChannelMessage, ChannelPageMeta, Cha
 
 export function createChannelLogs(
   sync: MobileServerSync,
-  changed: (serverId: string, channelId: string, page: ChannelPage) => void,
+  changed: (serverId: string, channelId: string, resetVersion?: number) => void,
 ): ChannelLogs {
   return new SyncedMessageLogs(sync, {
     scope: "channels",
@@ -226,8 +243,9 @@ export function createChannelLogs(
       channelPageFromSync(
         log.rows().map((row) => row.entity),
         meta,
-        { olderCursor: log.olderCursor() },
+        { olderCursor: log.olderCursor(), syncResetVersion: log.resetVersion() },
       ),
-    changed,
+    changed: (serverId, channelId) => changed(serverId, channelId),
+    reset: changed,
   });
 }

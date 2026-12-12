@@ -2293,4 +2293,9 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.googleApps.app.gmail": "Gmail",
   "mobile.server.googleApps.app.calendar": "Google Calendar",
   "mobile.server.googleApps.app.drive": "Google Drive",
+  "mobile.server.settings.crossChannelRead": "Read other channels",
+  "mobile.server.settings.crossChannelReadDescription":
+    "Allow agents to read messages, instructions, attachments, and shared memories of other channels. External chats stay blocked, and isolated channels keep their memories private.",
+  "mobile.server.settings.crossChannelReadLoadFailed": "Could not load the channel reading setting.",
+  "mobile.server.settings.crossChannelReadUnsupported": "Update OpenBot on this server to change channel reading here.",
 });

@@ -443,6 +443,8 @@ export interface WebWorkspaceRuntime {
     onPictures?(listener: () => void): () => void;
     onListChanged?(listener: () => void): () => void;
     focusSync?(channelId: string | null): void;
+    syncResetVersion?(channelId: string): number | undefined;
+    prepareHistory?(channelId: string): Promise<void>;
   };
   currentMemberId?: () => Promise<string>;
   respondToTakeover(input: RespondToBrowserTakeoverInput): Promise<void>;
@@ -745,6 +747,7 @@ export function createWebWorkspaceRuntime(
       role: host.role,
       focusedAgentId: syncFocus,
       focusedChannelId: syncChannelFocus,
+      revalidateChannelHistoryOnOpen: true,
       send: (message) => owner.sendSync(message),
       emit: (event) => events.event(hostId, event),
       channelsChanged: () => {
@@ -1157,6 +1160,14 @@ export function createWebWorkspaceRuntime(
   async function syncedChannelPage(input: ChannelReadInput): Promise<ChannelPage | null> {
     if (input.beforeSequence !== undefined || syncChannelFocus !== input.channelId) return null;
     return syncedRead((state) => state.channelPage(input.channelId));
+  }
+  function channelSyncResetVersion(channelId: string): number | undefined {
+    if (syncChannelFocus !== channelId) return undefined;
+    return syncedRead((state) => state.channelResetVersion(channelId) ?? null) ?? undefined;
+  }
+  function focusChannelSync(channelId: string | null): void {
+    syncChannelFocus = channelId;
+    sync?.state.focusChannel(channelId);
   }
   const channelPictures = new Map<string, ChannelPicture>();
   const pictureListeners = new Set<() => void>();
@@ -1572,10 +1583,12 @@ export function createWebWorkspaceRuntime(
           channelListListeners.delete(listener);
         };
       },
-      focusSync(channelId) {
-        syncChannelFocus = channelId;
-        sync?.state.focusChannel(channelId);
+      focusSync: focusChannelSync,
+      async prepareHistory(channelId) {
+        focusChannelSync(channelId);
+        await syncedRead((state) => state.prepareChannelHistory(channelId));
       },
+      syncResetVersion: channelSyncResetVersion,
       onPictures(listener) {
         pictureListeners.add(listener);
         return () => {
@@ -1583,9 +1596,13 @@ export function createWebWorkspaceRuntime(
         };
       },
       async readChannel(input) {
-        const page = (await syncedChannelPage(input)) ?? (await channels.readChannel(input));
+        const syncedPage = await syncedChannelPage(input);
+        const syncResetVersion =
+          !syncedPage && input.beforeSequence === undefined ? channelSyncResetVersion(input.channelId) : undefined;
+        const page = syncedPage ?? (await channels.readChannel(input));
         return {
           ...page,
+          ...(syncResetVersion === undefined ? {} : { syncResetVersion }),
           channel: await withChannelPicture(page.channel),
           messages: page.messages.map((entry) => {
             const attachments = entry.message.attachments;

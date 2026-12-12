@@ -12,7 +12,9 @@ import {
   type AgentMemoryLimit,
   type AgentSummary,
   type BusyMessageMode,
+  type ChannelMessage,
   type ContextCompactionSize,
+  channelRoutingConversationEventItemType,
   DEFAULT_AGENT_DEFAULTS,
   DEFAULT_MACHINE_ALERT_SETTINGS,
   DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING,
@@ -21,6 +23,7 @@ import {
   type MediaApprovalCreditsSetting,
   type MemoryReviewInterval,
   type PromptCacheTtl,
+  parseChannelRoutingConversationEventItemType,
   type ResponseStyle,
   type ServerNotificationLevel,
   type SkillLearningMode,
@@ -28,8 +31,9 @@ import {
   WORKFLOW_UNLINKED_CONNECTION,
 } from "@openbot/contracts/ipc";
 import { copiedTransferUpload } from "@openbot/team-client/team-api-requests";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { CHANNEL_REPLY_ID_PREFIX } from "../src/backend/channel-replies";
 import type { GoogleAppsState } from "../src/main/google-apps-allowance";
 import { completeLines } from "./complete-lines";
 
@@ -46,13 +50,16 @@ mkdirSync(home, { recursive: true });
 
 const { AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
+const { channelMessageAgentsVisible } = await import("../src/backend/channel-service");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const { HISTORY_IMPORTED_EVENT } = await import("../src/backend/agent-history-transfer");
 const { InstanceTransferService } = await import("../src/main/instance-transfer-service");
 type MemberPreferences<Id> = import("../src/main/instance-transfer-service").MemberPreferences<Id>;
-const { INSTANCE_TRANSFER_MANIFEST } = await import("../src/main/instance-transfer-manifest");
+const { INSTANCE_TRANSFER_FORMAT, INSTANCE_TRANSFER_MANIFEST, INSTANCE_TRANSFER_VERSION } = await import(
+  "../src/main/instance-transfer-manifest"
+);
 const { LocalSkillLibrary } = await import("../src/main/local-skill-library");
 const { WorkflowStore } = await import("../src/backend/workflows/workflow-store");
 const { workflowScheduleDueAt } = await import("../src/backend/workflows/workflow-triggers");
@@ -239,6 +246,7 @@ function profile(name: string) {
     promptCacheTtl: PromptCacheTtl;
     ownerNotificationLevel: ServerNotificationLevel | null;
     browsingMemory: { enabled: boolean };
+    crossChannelRead: { enabled: boolean };
     claudeUserSetup: boolean;
     cacheExpiryCompaction: boolean;
     mediaApprovalCredits: MediaApprovalCreditsSetting;
@@ -260,6 +268,7 @@ function profile(name: string) {
     promptCacheTtl: "5m",
     ownerNotificationLevel: null,
     browsingMemory: { enabled: true },
+    crossChannelRead: { enabled: false },
     claudeUserSetup: false,
     cacheExpiryCompaction: true,
     mediaApprovalCredits: DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING,
@@ -331,6 +340,7 @@ function profile(name: string) {
       promptCacheTtl: preference("promptCacheTtl"),
       ownerNotificationLevel: preference("ownerNotificationLevel"),
       browsingMemory: preference("browsingMemory"),
+      crossChannelRead: preference("crossChannelRead"),
       claudeUserSetup: preference("claudeUserSetup"),
       cacheExpiryCompaction: preference("cacheExpiryCompaction"),
       mediaApprovalCredits: preference("mediaApprovalCredits"),
@@ -592,10 +602,209 @@ try {
       { id: "local", name: "You" },
     ),
   );
-  const sourceChannelMessages = await waitFor("an agent answer in the channel", () => {
-    const messages = source.agents.channels.store.messages(channel.id);
-    return messages.some((entry) => entry.author.kind === "agent" && entry.message.status === "completed") && messages;
+  await waitFor("an agent answer in the channel", () =>
+    source.agents.channels.store
+      .messages(channel.id)
+      .some((entry) => entry.author.kind === "agent" && entry.message.status === "completed"),
+  );
+  const handoffMessageId = randomUUID();
+  const handoffText = "Editor: Check the front page.";
+  source.agents.channels.store.captureMessage(source.agents.channels.store.get(channel.id), {
+    id: handoffMessageId,
+    channelId: channel.id,
+    sequence: 0,
+    taskId: null,
+    superseded: false,
+    author: { kind: "agent", id: writer.id, name: writer.name },
+    handoffRecipientAgentId: editor.id,
+    message: {
+      id: handoffMessageId,
+      author: "system",
+      text: handoffText,
+      status: "completed",
+      createdAt: new Date().toISOString(),
+    },
   });
+  const liveTask = source.agents.channels.store.tasks(channel.id)[0];
+  assert.ok(liveTask);
+  const syntheticText = "Send the front page to the newsroom.";
+  const unknownRecipientText = "This handoff has an unavailable recipient.";
+  const routingText = "Editor is assigned the front page.";
+  const legacyText = "This old imported routing reference has no confirmed destination.";
+  for (const [text, author, itemType, taskId, handoffRecipientAgentIds] of [
+    [
+      syntheticText,
+      { kind: "member", id: `agent:${writer.id}`, name: writer.name },
+      undefined,
+      liveTask.id,
+      [writer.id, editor.id],
+    ],
+    [
+      unknownRecipientText,
+      { kind: "member", id: `agent:${writer.id}`, name: writer.name },
+      undefined,
+      liveTask.id,
+      [editor.id, randomUUID()],
+    ],
+    [
+      routingText,
+      { kind: "agent", id: writer.id, name: writer.name },
+      channelRoutingConversationEventItemType("assigned", editor.id),
+      liveTask.id,
+    ],
+    [
+      legacyText,
+      { kind: "agent", id: writer.id, name: writer.name },
+      channelRoutingConversationEventItemType("assigned", editor.id),
+      null,
+    ],
+  ] as const) {
+    const id = randomUUID();
+    source.agents.channels.store.captureMessage(source.agents.channels.store.get(channel.id), {
+      id,
+      channelId: channel.id,
+      sequence: 0,
+      taskId,
+      superseded: false,
+      author,
+      ...(handoffRecipientAgentIds ? { handoffRecipientAgentIds: [...handoffRecipientAgentIds] } : {}),
+      message: {
+        id,
+        author: itemType ? "system" : "user",
+        text,
+        status: "completed",
+        createdAt: new Date().toISOString(),
+        ...(itemType ? { itemType } : {}),
+      },
+    });
+  }
+  const addReply = (entry: {
+    id: string;
+    text: string;
+    author: AgentSummary;
+    replyToMessageId?: string;
+    turnId?: string;
+    commentary?: true;
+    taskId?: string;
+  }) => {
+    const { id, text, author, replyToMessageId, turnId, commentary, taskId } = entry;
+    const saved: ChannelMessage = {
+      id,
+      channelId: channel.id,
+      sequence: 0,
+      author: { kind: "agent", id: author.id, name: author.name },
+      taskId: taskId ?? null,
+      superseded: false,
+      message: {
+        id,
+        author: "assistant",
+        text,
+        status: "completed",
+        createdAt: new Date().toISOString(),
+        ...(replyToMessageId ? { replyToMessageId } : {}),
+        ...(turnId ? { turnId } : {}),
+        ...(commentary ? { itemType: "commentary" } : {}),
+      },
+    };
+    source.agents.channels.store.captureMessage(source.agents.channels.store.get(channel.id), saved);
+    return saved;
+  };
+  const directedTarget = addReply({ id: randomUUID(), text: "Editor's channel request.", author: editor });
+  const directedRequest = addReply({
+    id: `${CHANNEL_REPLY_ID_PREFIX}${randomUUID()}`,
+    text: "A directed reply for the editor.",
+    author: writer,
+    replyToMessageId: directedTarget.id,
+  });
+  const orphanedAnswer = addReply({
+    id: randomUUID(),
+    text: "An answer with no copy of its directed request.",
+    author: writer,
+    replyToMessageId: `${CHANNEL_REPLY_ID_PREFIX}${randomUUID()}`,
+  });
+  const directedTurnId = randomUUID();
+  const directedTaskId = randomUUID();
+  const legacyCommentary = addReply({
+    id: randomUUID(),
+    text: "Commentary of the editor's directed answer.",
+    author: editor,
+    turnId: directedTurnId,
+    commentary: true,
+    taskId: directedTaskId,
+  });
+  const commentaryPath = join(root, "legacy-reply-notes.txt");
+  await writeFile(commentaryPath, "A legacy commentary attachment.");
+  const commentaryFiles = await runCauseEffect(
+    source.mailbox.commitChannelAttachments({
+      channelId: channel.id,
+      messageId: legacyCommentary.id,
+      text: legacyCommentary.message.text,
+      draftIds: [],
+      sourcePaths: [commentaryPath],
+    }),
+  );
+  source.agents.channels.store.captureMessage(source.agents.channels.store.get(channel.id), {
+    ...legacyCommentary,
+    message: { ...legacyCommentary.message, attachments: commentaryFiles.attachments },
+  });
+  await runCauseEffect(commentaryFiles.accept);
+  const ambiguousCommentary = addReply({
+    id: randomUUID(),
+    text: "Commentary with a mismatched author on the directed turn.",
+    author: writer,
+    turnId: directedTurnId,
+    commentary: true,
+  });
+  const directedAnswer = addReply({
+    id: randomUUID(),
+    text: "The editor's directed answer.",
+    author: editor,
+    turnId: directedTurnId,
+    replyToMessageId: directedRequest.id,
+  });
+  const lateCommentary = addReply({
+    id: randomUUID(),
+    text: "Late commentary of the editor's directed answer.",
+    author: editor,
+    turnId: randomUUID(),
+    commentary: true,
+    taskId: directedTaskId,
+  });
+  source.agents.channels.store.update(source.agents.channels.store.get(channel.id), {
+    tasks: [
+      {
+        ...liveTask,
+        id: directedTaskId,
+        parentTaskId: liveTask.id,
+        ownerAgentId: editor.id,
+        requestMessageId: directedTarget.id,
+        sourceMessageIds: [directedRequest.id, directedTarget.id],
+        revision: 1,
+        state: "completed",
+        dependencies: [],
+      },
+    ],
+    assignments: [
+      {
+        id: randomUUID(),
+        channelId: channel.id,
+        taskId: directedTaskId,
+        agentId: editor.id,
+        taskRevision: 0,
+        requestMessageId: directedRequest.id,
+        resources: [],
+        awaitedTaskIds: [],
+        pendingRevision: null,
+        pendingOutcome: null,
+        throughSequence: 0,
+        summaryVersion: 0,
+        deliveryId: null,
+        turnId: directedTurnId,
+        state: "completed",
+      },
+    ],
+  });
+  const sourceChannelMessages = source.agents.channels.store.messages(channel.id);
 
   const hooked = await runCauseEffect(
     source.events.saveRoutine({
@@ -700,6 +909,7 @@ try {
     promptCacheTtl: "1h",
     ownerNotificationLevel: "needs-me",
     browsingMemory: { enabled: false },
+    crossChannelRead: { enabled: true },
     claudeUserSetup: true,
     cacheExpiryCompaction: false,
     mediaApprovalCredits: {
@@ -810,11 +1020,13 @@ try {
   assert.ok(manifestBytes, "The file has no manifest.");
   const manifest: {
     agents: { name: string; preferences?: { hidden?: boolean; hiddenWorks?: boolean } }[];
+    channels?: { name: string; messages?: string[] }[];
     serverPreferences?: {
       timezone?: unknown;
       promptCacheTtl?: unknown;
       ownerNotificationLevel?: unknown;
       claudeCompactWindow?: unknown;
+      crossChannelRead?: { enabled?: unknown };
     };
     settings?: { workflows?: { title: string; format?: unknown; graph: unknown }[] };
   } = JSON.parse(new TextDecoder().decode(manifestBytes));
@@ -883,7 +1095,8 @@ try {
   pass(
     "the file has the server preferences",
     manifest.serverPreferences?.timezone === "Europe/Warsaw" &&
-      manifest.serverPreferences.ownerNotificationLevel === "needs-me",
+      manifest.serverPreferences.ownerNotificationLevel === "needs-me" &&
+      manifest.serverPreferences.crossChannelRead?.enabled === true,
     JSON.stringify(manifest.serverPreferences),
   );
   if (manifest.serverPreferences) {
@@ -900,6 +1113,21 @@ try {
     JSON.stringify([filePreferences("Archivist"), filePreferences("Keeper")]),
   );
   delete filePreferences("Archivist")?.hiddenWorks;
+  const archivedParts = manifest.channels?.find(({ name }) => name === channel.name)?.messages;
+  const firstReplyPart = archivedParts?.[0];
+  assert.ok(archivedParts && firstReplyPart && archive[firstReplyPart] && archivedParts.length === 1);
+  const archivedReplies: ChannelMessage[] = JSON.parse(new TextDecoder().decode(archive[firstReplyPart]));
+  const legacyArchiveRow = archivedReplies.find(({ id }) => id === legacyCommentary.id);
+  const answerIndex = archivedReplies.findIndex(({ id }) => id === directedAnswer.id);
+  assert.equal(legacyArchiveRow?.message.replyToMessageId, directedRequest.id);
+  assert.ok(legacyArchiveRow?.taskId === null && answerIndex > archivedReplies.indexOf(legacyArchiveRow));
+  delete legacyArchiveRow.message.replyToMessageId;
+  const laterReplyPart = firstReplyPart.replace(/messages-1\.json$/u, "messages-2.json");
+  assert.notEqual(laterReplyPart, firstReplyPart);
+  const encodeReplyPart = (rows: readonly ChannelMessage[]) => new TextEncoder().encode(JSON.stringify(rows));
+  archive[firstReplyPart] = encodeReplyPart(archivedReplies.slice(0, answerIndex));
+  archive[laterReplyPart] = encodeReplyPart(archivedReplies.slice(answerIndex));
+  archivedParts.push(laterReplyPart);
   archive[INSTANCE_TRANSFER_MANIFEST] = new TextEncoder().encode(JSON.stringify(manifest));
   await writeFile(file, zipSync(archive));
   pass(
@@ -936,6 +1164,7 @@ try {
     released.serverPreferences.timezone === null &&
       released.serverPreferences.personality.responseStyle === "natural" &&
       released.serverPreferences.sharedInstructions.rules === "" &&
+      !released.serverPreferences.crossChannelRead.enabled &&
       released.identity.saved.length === 0 &&
       !released.identity.name.endsWith("source") &&
       !releasedResult.warnings.some((warning) => warning.includes("server preference")),
@@ -965,6 +1194,42 @@ try {
     targetClaudeSize === 200_000,
     String(targetClaudeSize),
   );
+
+  released.serverPreferences.crossChannelRead = { enabled: true };
+  for (const { name, timezone, preferences, warns } of [
+    { name: "older", timezone: "Europe/Warsaw", preferences: {}, warns: false },
+    { name: "invalid", timezone: "Europe/Paris", preferences: { crossChannelRead: { enabled: "false" } }, warns: true },
+  ]) {
+    const compatibilityFile = join(root, `${name}-preferences.zip`);
+    const compatibilityManifest = {
+      format: INSTANCE_TRANSFER_FORMAT,
+      version: INSTANCE_TRANSFER_VERSION,
+      source: { appVersion: "e2e", exportedAt: null },
+      agents: [],
+      settings: null,
+      shared: null,
+      signedIn: [],
+      serverPreferences: { timezone, ...preferences },
+    };
+    await writeFile(
+      compatibilityFile,
+      zipSync({ [INSTANCE_TRANSFER_MANIFEST]: new TextEncoder().encode(JSON.stringify(compatibilityManifest)) }),
+    );
+    const { token } = await runCauseEffect(released.transfer.stage(compatibilityFile));
+    const { warnings } = await runCauseEffect(
+      released.transfer.apply({ token, keys: [], includeSettings: false, includeServerPreferences: true }),
+    );
+    pass(
+      `the ${name} file applies its time zone and keeps the Read other channels setting`,
+      released.serverPreferences.timezone === timezone && released.serverPreferences.crossChannelRead.enabled,
+    );
+    pass(
+      `the ${name} file gives the expected warning`,
+      warnings.some((warning) => warning.startsWith("1 server preference in the file")) === warns,
+      JSON.stringify(warnings),
+    );
+  }
+
   const targetSkills = await runCauseEffect(target.library.list());
   const factCheck = targetSkills.filter((skill) => skill.slug === "fact-check");
   pass(
@@ -1157,6 +1422,122 @@ try {
   );
   pass("a member who is not on the new server gets nothing", !target.members.has("account-bob"));
   const newChannelMessages = target.agents.channels.store.messages(newChannel.id);
+  const copiedReply = (entry: ChannelMessage) =>
+    newChannelMessages.find(({ message }) => message.text === entry.message.text);
+  const copiedReplyTarget = copiedReply(directedTarget);
+  const copiedRequest = copiedReply(directedRequest);
+  const copiedAnswer = copiedReply(directedAnswer);
+  const copiedOrphan = copiedReply(orphanedAnswer);
+  const copiedCommentary = copiedReply(legacyCommentary);
+  const copiedAmbiguous = copiedReply(ambiguousCommentary);
+  const copiedLateCommentary = copiedReply(lateCommentary);
+  assert.ok(
+    copiedReplyTarget &&
+      copiedRequest &&
+      copiedAnswer &&
+      copiedOrphan &&
+      copiedCommentary &&
+      copiedAmbiguous &&
+      copiedLateCommentary,
+  );
+  const channelHooks = target.agents.channels.hooks;
+  const originalChannelHooks = {
+    remotePerson: channelHooks.remotePerson,
+    remotePersonActive: channelHooks.remotePersonActive,
+    personCanAdminister: channelHooks.personCanAdminister,
+    personAgentLevel: channelHooks.personAgentLevel,
+  };
+  const scopedMember = "copy-member";
+  const editorMember = "copy-editor-member";
+  const allAgentsMember = "copy-all-agents-member";
+  const remotePerson = (id: string) => [scopedMember, editorMember, allAgentsMember].includes(id);
+  Object.assign(channelHooks, {
+    remotePerson,
+    remotePersonActive: remotePerson,
+    personCanAdminister: () => false,
+    personAgentLevel: (id: string, agentId: string) =>
+      (id === scopedMember && agentId === newEditor.id) || (id === editorMember && agentId === newWriter.id)
+        ? "none"
+        : "chat",
+  });
+  const commentaryAttachment = copiedCommentary.message.attachments?.[0];
+  assert.ok(commentaryAttachment);
+  const readCommentaryFile = (id: string) =>
+    target.agents.channels.readCrossChannelHistory(newChannel.id, { attachmentId: commentaryAttachment.id }, [id]);
+  const [restrictedHistory, editorHistory, ownerHistory, allAgentsHistory, blockedFile, allowedFile] =
+    await runCauseEffect(
+      Effect.all([
+        target.agents.channels.readCrossChannelHistory(newChannel.id, {}, [scopedMember]),
+        target.agents.channels.readCrossChannelHistory(newChannel.id, {}, [editorMember]),
+        target.agents.channels.readCrossChannelHistory(newChannel.id, {}, ["local"]),
+        target.agents.channels.readCrossChannelHistory(newChannel.id, {}, [allAgentsMember]),
+        Effect.result(readCommentaryFile(editorMember)),
+        Effect.result(readCommentaryFile(allAgentsMember)),
+      ]).pipe(Effect.ensuring(Effect.sync(() => Object.assign(channelHooks, originalChannelHooks)))),
+    );
+  pass(
+    "a legacy archive recovers directed commentary across parts and hides ambiguous commentary and restricted files",
+    copiedCommentary.message.replyToMessageId === copiedRequest.id &&
+      "messages" in allAgentsHistory &&
+      allAgentsHistory.messages.some(({ id }) => id === copiedCommentary.id) &&
+      !allAgentsHistory.messages.some(({ id }) => id === copiedAmbiguous.id) &&
+      "messages" in ownerHistory &&
+      ownerHistory.messages.some(({ id }) => id === copiedAmbiguous.id) &&
+      Result.isFailure(blockedFile) &&
+      Result.isSuccess(allowedFile) &&
+      "name" in allowedFile.success &&
+      allowedFile.success.name === "legacy-reply-notes.txt",
+  );
+  pass(
+    "instance import keeps directed reply links and an unresolved reply stays hidden",
+    copiedRequest.id !== directedRequest.id &&
+      copiedRequest.id.startsWith(CHANNEL_REPLY_ID_PREFIX) &&
+      copiedRequest.message.replyToMessageId === copiedReplyTarget.id &&
+      copiedAnswer.message.replyToMessageId === copiedRequest.id &&
+      copiedCommentary.message.replyToMessageId === copiedRequest.id &&
+      copiedLateCommentary.message.replyToMessageId === copiedRequest.id &&
+      copiedOrphan.message.replyToMessageId?.startsWith(CHANNEL_REPLY_ID_PREFIX) === true &&
+      "messages" in restrictedHistory &&
+      !restrictedHistory.messages.some(({ id }) => [copiedRequest.id, copiedAnswer.id, copiedOrphan.id].includes(id)) &&
+      "messages" in editorHistory &&
+      editorHistory.messages.some(({ id }) => id === copiedReplyTarget.id) &&
+      !editorHistory.messages.some(({ id }) => id === copiedCommentary.id || id === copiedLateCommentary.id) &&
+      "messages" in ownerHistory &&
+      ownerHistory.messages.some(({ id }) => id === copiedLateCommentary.id),
+  );
+  pass(
+    "channel handoff visibility follows the copied recipient",
+    newChannelMessages.find(({ message }) => message.text === handoffText)?.handoffRecipientAgentId === newEditor.id,
+  );
+  const copiedSynthetic = newChannelMessages.find(({ message }) => message.text === syntheticText);
+  const copiedUnknownRecipient = newChannelMessages.find(({ message }) => message.text === unknownRecipientText);
+  const copiedRouting = newChannelMessages.find(({ message }) => message.text === routingText);
+  const copiedLegacy = newChannelMessages.find(({ message }) => message.text === legacyText);
+  pass(
+    "channel history remaps synthetic senders, all handoff recipients, and routing targets to copied agents",
+    copiedSynthetic?.author.id === `agent:${newWriter.id}` &&
+      copiedSynthetic.importedAgentReferencesResolved === true &&
+      copiedSynthetic.handoffRecipientAgentIds?.join() === [newWriter.id, newEditor.id].join() &&
+      parseChannelRoutingConversationEventItemType(copiedRouting?.message.itemType)?.agentId === newEditor.id &&
+      copiedRouting?.importedAgentReferencesResolved === true,
+  );
+  const knowsBoth = (id: string) => id === newWriter.id || id === newEditor.id;
+  pass(
+    "restricted readers need all copied recipients and cannot see a handoff with an unresolved recipient",
+    copiedSynthetic !== undefined &&
+      !channelMessageAgentsVisible(copiedSynthetic, (id) => id === newWriter.id, true) &&
+      channelMessageAgentsVisible(copiedSynthetic, knowsBoth, true) &&
+      copiedUnknownRecipient?.handoffRecipientAgentIds === null &&
+      copiedUnknownRecipient.importedAgentReferencesResolved === undefined &&
+      !channelMessageAgentsVisible(copiedUnknownRecipient, knowsBoth, true) &&
+      channelMessageAgentsVisible(copiedUnknownRecipient, knowsBoth, false),
+  );
+  pass(
+    "copying a legacy taskless routing event does not certify its agent ID",
+    copiedLegacy !== undefined &&
+      copiedLegacy.importedAgentReferencesResolved === undefined &&
+      parseChannelRoutingConversationEventItemType(copiedLegacy.message.itemType) === null,
+  );
   const channelFile = newChannelMessages.flatMap((entry) => entry.message.attachments ?? []).at(0);
   const sourceChannelFile = sourceChannelMessages.flatMap((entry) => entry.message.attachments ?? []).at(0);
   const storedChannelFile = channelFile ? await runCauseEffect(target.mailbox.resolveAttachment(channelFile.id)) : null;
@@ -1178,7 +1559,7 @@ try {
     newChannelMessages.every((entry) =>
       entry.author.kind === "agent"
         ? [newWriter.id, newEditor.id].includes(entry.author.id)
-        : entry.author.kind !== "member" || entry.author.id === "local",
+        : entry.author.kind !== "member" || entry.author.id === "local" || entry.author.id === `agent:${newWriter.id}`,
     ),
   );
   const newSummary = target.agents.channels.store.list("local").find((item) => item.id === newChannel.id);

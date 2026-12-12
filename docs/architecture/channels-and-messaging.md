@@ -661,6 +661,10 @@ the person asks for another member or for help, or when a part clearly needs ano
   meaning as `historyScope`. The host filters before any text goes to the model
   (`historyVisibility`, `channel-history-scope.ts`). A filtered read checks at most 2,000 messages
   (`CHANNEL_HISTORY_SCAN_LIMIT`); `olderCursor` continues from the last checked message.
+  The same filters apply to an explicit `channelId`, including message parts and attachment reads.
+  The server checks requester access before it resolves the filter IDs. A filtered page omits
+  current task summaries and saved memories, which do not have a matching history position.
+  A task with a stored history scope can name its current channel but cannot read another channel.
 - Before a turn, the drain gives `ContextCompaction.expectInput` the size of the message text (4
   characters a token). Attachments and images are not in this estimate. When the last usage and that
   text are over 80% of the window, the session compacts first.

@@ -1948,4 +1948,10 @@ export const messages = {
   "mobile.server.googleApps.app.gmail": "Gmail",
   "mobile.server.googleApps.app.calendar": "Google Calendar",
   "mobile.server.googleApps.app.drive": "Google Drive",
+  "mobile.server.settings.crossChannelRead": "다른 채널 읽기",
+  "mobile.server.settings.crossChannelReadDescription":
+    "에이전트가 다른 채널의 메시지, 지침, 첨부 파일, 공유 메모리를 읽을 수 있게 합니다. 외부 채팅은 계속 차단되며, 격리된 채널의 메모리는 비공개로 유지됩니다.",
+  "mobile.server.settings.crossChannelReadLoadFailed": "채널 읽기 설정을 불러오지 못했습니다.",
+  "mobile.server.settings.crossChannelReadUnsupported":
+    "여기에서 채널 읽기를 변경하려면 이 서버의 OpenBot을 업데이트하세요.",
 } as const satisfies PartialTranslation<typeof source>;

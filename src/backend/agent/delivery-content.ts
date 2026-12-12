@@ -944,7 +944,12 @@ export function renderHandoffMessage(
   return [`[${message.createdAt}] ${message.author}${sender}:`, body, attachmentMetadata].filter(Boolean).join("\n");
 }
 
-function personLabel(sender: ConversationMessageSender): string {
-  const name = redactSecrets(sender.name.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ").trim());
-  return !name || isEmailAddress(name) ? `member ${sender.id}` : `${JSON.stringify(name)} (member ${sender.id})`;
+export function personNameForModel(name: string): string | null {
+  const shown = redactSecrets(name.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ").trim());
+  return !shown || isEmailAddress(shown) ? null : shown;
+}
+
+export function personLabel(sender: ConversationMessageSender): string {
+  const name = personNameForModel(sender.name);
+  return name === null ? `member ${sender.id}` : `${JSON.stringify(name)} (member ${sender.id})`;
 }

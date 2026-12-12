@@ -4,6 +4,7 @@ import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { type Accessor, Show } from "solid-js";
 import { ServerBrowsingMemorySetting } from "./ServerBrowsingMemorySetting";
+import { ServerCrossChannelReadSetting } from "./ServerCrossChannelReadSetting";
 import { ServerMemoryLimitSetting } from "./ServerMemoryLimitSetting";
 import { ServerMemoryReviewSetting } from "./ServerMemoryReviewSetting";
 import { ServerSkillLearningSetting } from "./ServerSkillLearningSetting";
@@ -24,7 +25,9 @@ export function createServerMemorySection(host: ServerSettingsSectionHost): Serv
   const memoryReview = () => (canSet("memory-review-v1") ? props.memoryReview : undefined);
   const skillLearning = () => (canSet("skill-learning-v1") ? props.skillLearning : undefined);
   const browsingMemory = () => (canSet("browsing-memory-v1") ? props.browsingMemory : undefined);
-  const available = () => Boolean(memoryLimit() || memoryReview() || skillLearning() || browsingMemory());
+  const crossChannelRead = () => (canSet("cross-channel-read-v1") ? props.crossChannelRead : undefined);
+  const available = () =>
+    Boolean(memoryLimit() || memoryReview() || skillLearning() || browsingMemory() || crossChannelRead());
 
   function Panel() {
     return (
@@ -83,6 +86,20 @@ export function createServerMemorySection(host: ServerSettingsSectionHost): Serv
               </Show>
             </ItemGroup>
           </SettingsSection>
+        </Show>
+        <Show when={crossChannelRead()}>
+          {(options) => (
+            <SettingsSection title={t("server.settings.channelsCard")}>
+              <ItemGroup class="settings-modal-card">
+                <ServerCrossChannelReadSetting
+                  {...options()}
+                  serverId={props.server.id}
+                  disabled={Boolean(busy())}
+                  run={run}
+                />
+              </ItemGroup>
+            </SettingsSection>
+          )}
         </Show>
       </>
     );

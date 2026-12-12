@@ -1,4 +1,5 @@
 import type { SyncCollectionSpec, SyncLogSpec } from "@openbot/contracts/team-protocol/sync-collections";
+import { CHANNEL_MESSAGES_SYNC_LOG } from "@openbot/contracts/team-protocol/sync-logs";
 import {
   isSyncKey,
   isSyncVersion,
@@ -90,6 +91,7 @@ export interface SyncLog<Entity, Meta = unknown> extends SyncHandle {
   get(key: string): SyncLogEntry<Entity> | undefined;
   hasOlder(): boolean;
   olderCursor(): string | null;
+  resetVersion(): number;
   references(): ReadonlyMap<string, Entity>;
   loadOlder(limit?: number, options?: SyncLogLoadOptions): Promise<void>;
   checkpoint(): SyncLogCheckpoint<Entity> | null;
@@ -164,6 +166,7 @@ interface PendingPage<Entity> {
 const DEFAULT_BARRIER_TIMEOUT_MS = 10_000;
 const DEFERRED_SEND_LIMIT = 4_096;
 const DEFAULT_LOG_LIMIT = 50;
+let lastLogResetVersion = 0;
 
 function compareEntries(left: SyncLogEntry<unknown>, right: SyncLogEntry<unknown>): number {
   if (left.order !== right.order) return left.order < right.order ? -1 : 1;
@@ -499,6 +502,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
     let cursor: string | null = null;
     let meta: Meta | undefined;
     let olderCursor: string | null = null;
+    let resetVersion = 0;
     let complete = false;
     let awaitingReset = false;
     let hasLoadedOlder = false;
@@ -601,6 +605,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       discardBatch();
       base.clear();
       references.clear();
+      resetVersion = ++lastLogResetVersion;
       cursor = null;
       meta = undefined;
       dropPages("closed");
@@ -695,7 +700,13 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       batch.cursor = message.cursor;
     }
 
+    const invalidateOnResetStart = spec.name === CHANNEL_MESSAGES_SYNC_LOG.name;
+
     function commitReset(batch: PendingLogBatch<Entity, Meta>): void {
+      if (!invalidateOnResetStart) {
+        resetVersion = ++lastLogResetVersion;
+        dropPages("reset");
+      }
       base = new Map(batch.rows);
       references = new Map(batch.references);
       meta = batch.meta ? batch.meta.value : undefined;
@@ -703,7 +714,6 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       complete = batch.olderCursor === null;
       hasLoadedOlder = false;
       rewindowing = false;
-      dropPages("reset");
     }
 
     function commitDiff(batch: PendingLogBatch<Entity, Meta>): void {
@@ -761,6 +771,17 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
         fail(new Error("Sync log change batch is too large."));
         return;
       }
+      if (message.reset && invalidateOnResetStart) {
+        resetVersion = ++lastLogResetVersion;
+        status = "syncing";
+        cursor = null;
+        base.clear();
+        references.clear();
+        meta = undefined;
+        olderCursor = null;
+        dropPages("reset");
+        if (!message.synced) changed();
+      }
       if (!message.synced) return;
       pending = null;
       if (batch.reset) commitReset(batch);
@@ -779,6 +800,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       get: view,
       hasOlder: () => status === "synced" && olderCursor !== null && !complete,
       olderCursor: () => olderCursor,
+      resetVersion: () => resetVersion,
       references: referenceView,
       loadOlder,
       checkpoint,
@@ -812,6 +834,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
         discardBatch();
         base.clear();
         references.clear();
+        resetVersion = ++lastLogResetVersion;
         cursor = null;
         meta = undefined;
         dropPages("offline");

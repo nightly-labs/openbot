@@ -113,7 +113,7 @@ import {
   withoutWorkflowBuilder,
   workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
-import { isOneOf, isString } from "@openbot/contracts/runtime-values";
+import { type DynamicRecord, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { isUiBlockId, normalizeUiBlockSpec } from "@openbot/contracts/ui-blocks";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, maskIdentifiers, redactText, registerSecretValue, toLogValue } from "@openbot/logging";
@@ -617,6 +617,7 @@ export interface OpenBotToolRouterOptions {
   crm?: (() => CrmHandle | null) | undefined;
   crmAgentVisibleToMembers?: ((agentId: string) => boolean) | undefined;
   personCanAdminister?: ((personId: string) => boolean) | undefined;
+  crossChannelReadEnabled?: () => boolean;
   mcpServerOwners?: McpServerOwnerHooks | undefined;
   apiKeys?: AgentApiKeys | null | undefined;
   gmailAccounts?: (() => Effect.Effect<GmailAccountToken[], McpOperationError>) | null | undefined;
@@ -743,6 +744,7 @@ export class OpenBotToolRouter {
   readonly #crm: () => CrmHandle | null;
   readonly #crmAgentVisibleToMembers: (agentId: string) => boolean;
   readonly #personCanAdminister: (personId: string) => boolean;
+  readonly #crossChannelReadEnabled: () => boolean;
   readonly #mcpServerOwners: McpServerOwnerHooks | null;
   readonly #apiKeys: AgentApiKeys | null;
   readonly #gmailAccounts: (() => Effect.Effect<GmailAccountToken[], McpOperationError>) | null;
@@ -820,6 +822,7 @@ export class OpenBotToolRouter {
     this.#crm = options.crm ?? (() => null);
     this.#crmAgentVisibleToMembers = options.crmAgentVisibleToMembers ?? (() => true);
     this.#personCanAdminister = options.personCanAdminister ?? (() => true);
+    this.#crossChannelReadEnabled = options.crossChannelReadEnabled ?? (() => false);
     this.#mcpServerOwners = options.mcpServerOwners ?? null;
     this.#apiKeys = options.apiKeys ?? null;
     this.#gmailAccounts = options.gmailAccounts ?? null;
@@ -2479,6 +2482,22 @@ export class OpenBotToolRouter {
       return yield* this.#messaging.tool(link, params.turnId, params.callId, params.tool, params.arguments);
     }
     const channelId = this.#channels.store.channelForThread(executionThreadId);
+    if (params.tool === "channel_history") {
+      const args = isRecord(params.arguments) ? params.arguments : {};
+      const requested = args.channelId;
+      if (requested !== undefined && (!isString(requested) || requested.length > INPUT_LIMITS.identifier))
+        return openBotToolFailure("Provide a valid channelId from openbot.list_channels.");
+      const targetId = requested?.trim() || null;
+      if (channelId === null || (targetId !== null && targetId !== channelId))
+        return yield* this.#readCrossChannelHistory(
+          senderAgentId,
+          executionThreadId,
+          params.turnId,
+          channelId,
+          targetId,
+          args,
+        );
+    }
     if (channelId && (params.tool.startsWith("channel_") || params.tool === "send_message")) {
       if (params.tool === "send_message") {
         if (!sendsOnlyToSelf(params.arguments, senderAgentId))
@@ -2487,6 +2506,16 @@ export class OpenBotToolRouter {
           );
         return yield* this.#sendNoteToOwnChat(params, senderAgentId, channelId);
       }
+      const requested = isRecord(params.arguments) ? params.arguments.channelId : undefined;
+      if (
+        params.tool !== "channel_history" &&
+        requested !== undefined &&
+        (!isString(requested) || requested.trim() !== channelId)
+      )
+        return openBotToolFailure(
+          "Channel tools can only change the active channel. Omit channelId or use the active channel ID.",
+        );
+      const redact = params.tool === "channel_history" ? this.#hooks.redactMcpForAgent : undefined;
       return openBotToolResult(
         yield* this.#channels.tool(
           channelId,
@@ -2495,7 +2524,9 @@ export class OpenBotToolRouter {
           params.callId,
           params.tool,
           params.arguments,
+          redact,
         ),
+        redact,
       );
     }
     if (params.tool.startsWith("channel_")) {
@@ -2535,20 +2566,25 @@ export class OpenBotToolRouter {
     }
     if (params.tool === "send_to_channel") {
       if (channelId) return openBotToolFailure("Use channel_assign or channel_transfer for channel work.");
+      const senderTaskId = this.#tasks.taskForThread(executionThreadId);
       if (
         this.#messaging.store.linkForThread(executionThreadId) ||
-        this.#mailbox.answersMessagingRequest(senderAgentId, params.turnId)
+        this.#mailbox.turnServesExternalChat(senderAgentId, params.turnId) ||
+        (senderTaskId && this.#mailbox.taskRequestOrigin(senderTaskId) === "external-chat")
       )
         return openBotToolFailure(
           "This request came from an external chat, and a channel result cannot go back to it. Ask the channel members with send_message instead, then answer the one who asked.",
         );
       const args = sendToChannelToolSchema.parse(params.arguments, { reportInput: true });
-      const senderTaskId = this.#tasks.taskForThread(executionThreadId);
+      const verified =
+        !this.#mailbox.turnHasUnverifiedRequester(senderAgentId, params.turnId) &&
+        this.#mailbox.findDeliveriesByTurn(senderAgentId, params.turnId).length > 0;
       const channel = yield* this.#channels.handoff({
         operationId: toolCallIdempotencyKey(params),
         channelId: args.channelId,
         senderAgentId,
         ...(senderTaskId ? { senderTaskId } : {}),
+        ...(verified ? { requesterIds: this.#memberRequesters(senderAgentId, params.turnId) } : {}),
         text: args.text,
         recipientAgentIds: args.recipientAgentIds ?? [],
         sourcePaths: args.paths ?? [],
@@ -2793,7 +2829,7 @@ export class OpenBotToolRouter {
     }
 
     if (params.tool === "create_agent")
-      return yield* this.#createAgent(params, senderAgentId, () =>
+      return yield* this.#createAgent(params, senderAgentId, { threadId: executionThreadId, channelId }, () =>
         this.#folderToolRequest(client, request, params, senderAgentId),
       );
 
@@ -3074,6 +3110,7 @@ export class OpenBotToolRouter {
       inExecutionThread:
         this.#conversation.isExecutionThread(callerThreadId) &&
         !(callerTaskId !== null && this.#tasks.isRoutineThread(callerTaskId)),
+      linkedExternalChat: this.#messaging.store.linkForThread(callerThreadId) !== null,
       requesterIds: this.#memberRequesters(senderAgentId, params.turnId),
     };
     const waitResult = this.#waits.handleTool(params, {
@@ -4020,18 +4057,45 @@ export class OpenBotToolRouter {
     return { turnDeliveries, messagingReturn, senderTaskId };
   }
 
-  #memberRequesters(agentId: string, turnId: string): string[] {
-    const ids = new Set<string>();
-    for (const { delivery } of this.#mailbox.findDeliveriesByTurn(agentId, turnId)) {
-      if (delivery.sender.kind === "agent") {
-        for (const id of this.#mailbox.requesterIds(delivery.messageId)) ids.add(id);
-        continue;
-      }
-      const member = this.#mailbox.senderMember(delivery.messageId);
-      if (member && this.#remoteMember(delivery.messageId)) ids.add(member.id);
-    }
-    return [...ids];
+  #memberRequesters(agentId: string, turnId: string, taskId: string | null = null): string[] {
+    return this.#mailbox.turnRequesterIds(agentId, turnId, taskId, this.#channels.hooks.remotePerson);
   }
+
+  readonly #readCrossChannelHistory = Effect.fn("OpenBotToolRouter.readCrossChannelHistory")(function* (
+    this: OpenBotToolRouter,
+    agentId: string,
+    threadId: string,
+    turnId: string,
+    channelId: string | null,
+    targetId: string | null,
+    args: DynamicRecord,
+  ) {
+    if (!this.#crossChannelReadEnabled())
+      return openBotToolFailure(
+        channelId === null
+          ? "Reading other channels is off on this server. Channel tools work only inside a channel task unless an owner or admin turns on reading other channels in Server Settings. To give work to a channel from this chat, use openbot.list_channels and openbot.send_to_channel."
+          : "Reading other channels is off on this server. Ask an owner or admin to turn it on in Server Settings, or omit channelId to read this channel.",
+      );
+    if (this.#messaging.store.linkForThread(threadId) || this.#mailbox.turnServesExternalChat(agentId, turnId))
+      return openBotToolFailure("External chats cannot read other OpenBot channels.");
+    if (!targetId) return openBotToolFailure("Provide channelId from openbot.list_channels to read another channel.");
+    if (this.#mailbox.turnHasUnverifiedRequester(agentId, turnId))
+      return openBotToolFailure("This request has no verified requester for reading another channel.");
+    if (channelId === null && !this.#mailbox.findDeliveriesByTurn(agentId, turnId).length)
+      return openBotToolFailure("Read another channel during an active turn.");
+
+    const requesters = new Set(this.#memberRequesters(agentId, turnId));
+    if (channelId !== null)
+      for (const id of yield* this.#channels.historyRequesterIds(channelId, agentId, turnId, "cross-channel"))
+        requesters.add(id);
+    const history = yield* this.#channels.readCrossChannelHistory(
+      targetId,
+      args,
+      [...requesters],
+      this.#hooks.redactMcpForAgent,
+    );
+    return openBotToolResult(history, this.#hooks.redactMcpForAgent);
+  });
 
   #reachableAgents(senderAgentId: string, requesterIds: readonly string[]): AgentSummary[] {
     return this.#peerAgents(senderAgentId).filter(
@@ -4228,6 +4292,7 @@ export class OpenBotToolRouter {
       this: OpenBotToolRouter,
       params: DynamicToolCallParams,
       senderAgentId: string,
+      { threadId, channelId }: { threadId: string; channelId: string | null },
       folderRequest: () => AgentFolderToolRequest,
     ): Effect.fn.Return<OpenBotToolResponse, ToolOperationFailed> {
       const args = createAgentToolSchema.parse(params.arguments, { reportInput: true });
@@ -4261,6 +4326,35 @@ export class OpenBotToolRouter {
               ),
             );
       if (folderPlan?.kind === "answer") return folderPlan.response;
+      const { turnId } = params;
+      const { turnDeliveries, messagingReturn, senderTaskId } = this.#turnRequestContext(
+        senderAgentId,
+        turnId,
+        params.threadId,
+      );
+      const requesterIds = new Set(this.#memberRequesters(senderAgentId, turnId, senderTaskId));
+      let taskRequestOrigin = this.#messaging.store.linkForThread(threadId)
+        ? "external-chat"
+        : this.#mailbox.turnRequestOrigin(senderAgentId, turnId, senderTaskId);
+      if (channelId === null && senderTaskId === null && turnDeliveries.length === 0)
+        taskRequestOrigin ??= "unverified-channel-return";
+      if (channelId !== null) {
+        const channelRequesters = yield* Effect.result(
+          this.#channels.historyRequesterIds(channelId, senderAgentId, turnId),
+        );
+        if (Result.isSuccess(channelRequesters)) {
+          for (const id of channelRequesters.success) requesterIds.add(id);
+        } else {
+          taskRequestOrigin ??= "unverified-channel-return";
+        }
+      }
+      const request: TeammateRequestSender = {
+        agentId: senderAgentId,
+        requesterIds: [...requesterIds],
+        ...(messagingReturn ? { messagingReturn } : {}),
+        ...(senderTaskId ? { senderTaskId } : {}),
+        ...(taskRequestOrigin ? { taskRequestOrigin } : {}),
+      };
       let folderNotes = folderPlan?.notes ?? [];
       let foldersAdded: string[] = [];
       const requested = named ?? inherited;
@@ -4270,13 +4364,6 @@ export class OpenBotToolRouter {
       const limits: Pick<UpdateAgentInput, "access" | "computerUse"> = {
         ...(workspaceAccessEnforced(caller) ? { access: "workspace" } : {}),
         ...(agentComputerUseEnabled(caller) ? {} : { computerUse: false }),
-      };
-      const { messagingReturn, senderTaskId } = this.#turnRequestContext(senderAgentId, params.turnId, params.threadId);
-      const request: TeammateRequestSender = {
-        agentId: senderAgentId,
-        requesterIds: this.#memberRequesters(senderAgentId, params.turnId),
-        ...(messagingReturn ? { messagingReturn } : {}),
-        ...(senderTaskId ? { senderTaskId } : {}),
       };
       const create = (assign?: (agentId: string) => Effect.Effect<SidebarLayoutSnapshot, StoredStateFailure>) =>
         this.#hooks.createAgent(
@@ -4597,14 +4684,26 @@ export class OpenBotToolRouter {
       }
       if (!isString(args.text) || (args.text.trim().length === 0 && paths.length === 0))
         throw new Error("text is required.");
-      const requesterIds = yield* this.#channels
+      const remoteRequesters = yield* this.#channels
         .remoteRequesterIds(channelId, senderAgentId, params.turnId)
         .pipe(toToolOperationFailed);
+      const requesters = yield* Effect.result(
+        this.#channels.historyRequesterIds(channelId, senderAgentId, params.turnId),
+      );
+      const requesterIds = new Set([...remoteRequesters, ...this.#memberRequesters(senderAgentId, params.turnId)]);
+      let taskRequestOrigin = this.#mailbox.turnRequestOrigin(senderAgentId, params.turnId);
+      if (Result.isSuccess(requesters)) {
+        for (const id of requesters.success) requesterIds.add(id);
+      } else {
+        taskRequestOrigin ??= "unverified-channel-return";
+      }
       const receipt = yield* this.#mailbox
         .enqueue({
           sender: { kind: "agent", agentId: senderAgentId },
           senderChannelId: channelId,
-          ...(requesterIds.length > 0 ? { requesterIds } : {}),
+          ...(Result.isSuccess(requesters) && !taskRequestOrigin ? { channelRequesterHistoryVerified: true } : {}),
+          requesterIds: [...requesterIds],
+          ...(taskRequestOrigin ? { taskRequestOrigin } : {}),
           recipientAgentIds: [senderAgentId],
           text: args.text,
           sourcePaths: paths,
@@ -4652,7 +4751,12 @@ export class OpenBotToolRouter {
         throw new Error("Duplicate recipients are not allowed.");
       }
       if (recipientValues.includes(senderAgentId)) throw new Error("An agent cannot message itself.");
-      const requesterIds = this.#memberRequesters(senderAgentId, params.turnId);
+      const { turnDeliveries, messagingReturn, senderTaskId } = this.#turnRequestContext(
+        senderAgentId,
+        params.turnId,
+        params.threadId,
+      );
+      const requesterIds = this.#memberRequesters(senderAgentId, params.turnId, senderTaskId);
       const agents = this.#reachableAgents(senderAgentId, requesterIds);
       const known = new Map(agents.map((agent) => [agent.id, agent]));
       for (const recipient of recipientValues) {
@@ -4683,11 +4787,6 @@ export class OpenBotToolRouter {
         throw new Error("expectsReply must be a boolean.");
       }
 
-      const { turnDeliveries, messagingReturn, senderTaskId } = this.#turnRequestContext(
-        senderAgentId,
-        params.turnId,
-        params.threadId,
-      );
       const replyReference =
         replyToMessageId
           ?.trim()
@@ -4732,10 +4831,14 @@ export class OpenBotToolRouter {
       const taskId = answerTaskId && this.#tasks.threadId(answerTaskId) !== null ? answerTaskId : undefined;
       const messaging = this.#mailbox.answerReturn(answeredRequestIds, recipientValues);
       const text = params.arguments.text;
+      const taskRequestOrigin =
+        this.#mailbox.turnRequestOrigin(senderAgentId, params.turnId, senderTaskId) ??
+        (senderTaskId === null && turnDeliveries.length === 0 ? "unverified-channel-return" : undefined);
       const receipt = yield* this.#mailbox
         .enqueue({
           sender: { kind: "agent", agentId: senderAgentId },
-          ...(requesterIds.length > 0 ? { requesterIds } : {}),
+          ...(requesterIds.length > 0 || turnDeliveries.length > 0 ? { requesterIds } : {}),
+          ...(taskRequestOrigin ? { taskRequestOrigin } : {}),
           recipientAgentIds: recipientValues,
           text,
           sourcePaths: paths,

@@ -443,6 +443,7 @@ import {
   KEPT_DRAFT_SWEEP_INTERVAL_MS,
   type MailboxStore,
   MESSAGING_LANE,
+  type TaskRequestOrigin,
   type TeammateRequestSender,
 } from "./mailbox-store";
 import { toMcpOperationError } from "./mcp-effects";
@@ -618,6 +619,8 @@ export interface AgentServiceOptions {
   extraRoutineSources?: () => Iterable<RoutineDueSource>;
   channelPersonAgentLevel?: (personId: string, agentId: string) => AgentAccessLevel;
   channelRemotePerson?: (personId: string) => boolean;
+  channelRemotePersonActive?: (personId: string) => boolean;
+  crossChannelReadEnabled?: () => boolean;
   deleteWithRevokedApproval?: (
     agentId: string,
     remove: () => Effect.Effect<void, AgentRemovalFailed>,
@@ -662,6 +665,7 @@ function enqueuedSender(sender: ConversationMessageSender | TeammateRequestSende
     requesterIds: sender.requesterIds,
     ...(sender.messagingReturn ? { messagingReturn: sender.messagingReturn } : {}),
     ...(sender.senderTaskId ? { senderTaskId: sender.senderTaskId } : {}),
+    ...(sender.taskRequestOrigin ? { taskRequestOrigin: sender.taskRequestOrigin } : {}),
   };
 }
 
@@ -1750,6 +1754,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         },
         quietRunDelivery: (deliveryId) => this.#routines.quietRunForDelivery(deliveryId),
         retriesAfterRestart: (deliveryId) => this.#routines.retriesAfterRestart(deliveryId),
+        ...(options.channelRemotePerson ? { remotePerson: options.channelRemotePerson } : {}),
         isRoutineThread: (threadId) => this.#tasks.isRoutineThreadId(threadId),
         executionThreads: () => [...this.channels.store.executionThreads(), ...this.messaging.store.executionThreads()],
         taskThreads: () => this.#tasks.executionThreads(),
@@ -1990,10 +1995,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       memoriesChanged: (channelId) => this.#emit({ type: "channel-memories-changed", channelId }),
       ...(options.channelPersonAgentLevel ? { personAgentLevel: options.channelPersonAgentLevel } : {}),
       ...(options.channelRemotePerson ? { remotePerson: options.channelRemotePerson } : {}),
+      ...(options.channelRemotePersonActive ? { remotePersonActive: options.channelRemotePersonActive } : {}),
+      ...(options.personCanAdminister ? { personCanAdminister: options.personCanAdminister } : {}),
+      redactHistory: (text) => this.#mcp.redactForAgent(text),
       routines: {
         list: (channelId) => this.#channelRoutines.list(channelId),
-        create: (input) => this.#channelRoutines.create(input),
-        update: (input) => this.#channelRoutines.update(input),
+        create: (input, requesterIds) => this.#channelRoutines.create(input, requesterIds),
+        update: (input, requesterIds) => this.#channelRoutines.update(input, requesterIds),
         delete: (input) => this.#channelRoutines.delete(input),
         timezone: options.timezone ?? localTimezone,
       },
@@ -2483,6 +2491,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       attachments: this.#attachments,
       channels: this.channels,
       messaging: this.messaging,
+      ...(options.crossChannelReadEnabled === undefined
+        ? {}
+        : { crossChannelReadEnabled: options.crossChannelReadEnabled }),
       hostedSites: this.#hostedSites,
       routines: this.#routines,
       memories: this.#memories,
@@ -3122,6 +3133,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     text: string;
     sourcePaths?: readonly string[];
     idempotencyKey: string;
+    taskRequestOrigin?: TaskRequestOrigin;
   }): Effect.Effect<string, AgentLifecycleFailed> {
     return this.#routines
       .enqueueHandoff(input)
@@ -3207,21 +3219,24 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return this.#channelRoutines.list(channelId);
   }
 
-  createChannelRoutine(input: CreateChannelRoutineInput): ChannelRoutine {
-    return this.#channelRoutines.create(input);
+  createChannelRoutine(input: CreateChannelRoutineInput, requesterId?: string): ChannelRoutine {
+    return this.#channelRoutines.create(input, requesterId === undefined ? undefined : [requesterId]);
   }
 
-  updateChannelRoutine(input: UpdateChannelRoutineInput): ChannelRoutine {
-    return this.#channelRoutines.update(input);
+  updateChannelRoutine(input: UpdateChannelRoutineInput, requesterId?: string): ChannelRoutine {
+    return this.#channelRoutines.update(input, requesterId === undefined ? undefined : [requesterId]);
   }
 
   deleteChannelRoutine(input: DeleteChannelRoutineInput): void {
     this.#channelRoutines.delete(input);
   }
 
-  testChannelRoutine(input: TestChannelRoutineInput): Effect.Effect<ChannelRoutineRun, AgentLifecycleFailed> {
+  testChannelRoutine(
+    input: TestChannelRoutineInput,
+    requesterId?: string,
+  ): Effect.Effect<ChannelRoutineRun, AgentLifecycleFailed> {
     return this.#channelRoutines
-      .test(input)
+      .test(input, {}, requesterId)
       .pipe(
         Effect.mapError(
           (failure) => new AgentLifecycleFailed({ operation: "testChannelRoutine", cause: failure.cause }),
@@ -9138,11 +9153,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return models;
   }
 
-  retryTurn(input: RetryTurnInput): Effect.Effect<void, AgentLifecycleFailed> {
-    return this.#retryTurn(input);
+  retryTurn(input: RetryTurnInput, requesterId: string | null = null): Effect.Effect<void, AgentLifecycleFailed> {
+    return this.#retryTurn(input, requesterId);
   }
 
-  readonly #retryTurn = Effect.fn("AgentService.retryTurn")(function* (this: AgentService, input: RetryTurnInput) {
+  readonly #retryTurn = Effect.fn("AgentService.retryTurn")(function* (
+    this: AgentService,
+    input: RetryTurnInput,
+    requesterId: string | null,
+  ) {
     const agent = yield* this.#store
       .existing(input.agentId)
       .pipe(Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "retryTurn", cause: failure.cause })));
@@ -9172,7 +9191,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       });
     }
     const requeued = yield* this.#turn
-      .requeueFailedTurn(agent.id, agent.threadId, input.turnId)
+      .requeueFailedTurn(agent.id, agent.threadId, input.turnId, requesterId, this.channels.hooks.remotePerson)
       .pipe(Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "retryTurn", cause: failure })));
     if (!requeued)
       return yield* new AgentLifecycleFailed({

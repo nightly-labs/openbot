@@ -3,12 +3,16 @@ import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
   type AttachmentSummary,
+  CHANNEL_ROUTING_EVENT_ITEM_TYPE_PREFIX,
   type Channel,
   type ChannelMessage,
+  type ChannelTask,
   type ConversationMessage,
+  channelRoutingConversationEventItemType,
   fitAgentTaskTitle,
   isChannelMessage,
   isConversationMessage,
+  parseChannelRoutingConversationEventItemType,
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
@@ -20,6 +24,13 @@ import type {
   ImportHistoryThreadInput,
 } from "../backend/agent-history-transfer";
 import { messageFiles, withRoutineCopies } from "../backend/agent-history-transfer";
+import {
+  CHANNEL_REPLY_ID_PREFIX,
+  channelReplyTurnRequestId,
+  channelReplyTurnRequests,
+} from "../backend/channel-replies";
+import { channelHandoffAuthorId, channelHandoffSenderAgentId } from "../backend/channel-service";
+import type { ChannelAssignment } from "../backend/channel-store";
 import type { MailboxStore } from "../backend/mailbox-store";
 import { type ArchiveFile, extractEntryEffect, readEntriesEffect, withArchive } from "./agent-archive";
 import { type ArchiveOperationError, archiveCall, archiveFailure } from "./archive-effects";
@@ -28,6 +39,7 @@ const PART_MESSAGES = 200;
 const PART_MAX_BYTES = 64 * 1024 * 1024;
 const TITLE_SOURCES = ["auto", "agent", "user"] as const;
 const ORIGINS = ["user", "agent"] as const;
+const NO_AGENT_KEYS: ReadonlyMap<string, string> = new Map();
 
 export interface TransferHistoryAgents {
   readTransferHistory(agentId: string): HistoryThread[];
@@ -284,6 +296,8 @@ export interface TransferChannelHistory {
   store: {
     get(channelId: string): Channel;
     messages(channelId: string, before?: number, limit?: number): ChannelMessage[];
+    tasks(channelId: string): ChannelTask[];
+    assignments(channelId: string): ChannelAssignment[];
     update(channel: Channel, changes: { messages: ChannelMessage[] }, operationId?: string): Channel;
     context(channelId: string, agentId: string): { threadId: string };
   };
@@ -317,13 +331,29 @@ export const exportChannelMessages = Effect.fn("InstanceTransfer.exportChannelMe
   agentKeys: ReadonlyMap<string, string>,
   entries: HistoryEntry[],
 ): Effect.fn.Return<{ parts: string[]; files: ChannelFile[]; bytes: number }> {
+  const tasks = new Map(channels.store.tasks(channelId).map((task) => [task.id, task]));
+  const turnRequests = channelReplyTurnRequests(channels.store.assignments(channelId));
   const messages = channels.store.messages(channelId).flatMap((entry): ChannelMessage[] => {
-    if (entry.author.kind === "agent") {
-      const key = agentKeys.get(entry.author.id);
-      if (!key) return [];
-      entry = { ...entry, author: { ...entry.author, id: key } };
-    }
-    return [{ ...entry, taskId: null, message: exportedMessage(entry.message, agentKeys) }];
+    const relatedAgentKeys = entry.taskId !== null || entry.importedAgentReferencesResolved ? agentKeys : NO_AGENT_KEYS;
+    const author = remapChannelAuthor(entry, entry.author.kind === "agent" ? agentKeys : relatedAgentKeys);
+    if (!author) return [];
+    const { importedAgentReferencesResolved: _resolved, ...message } = entry;
+    const replyToMessageId =
+      !entry.id.startsWith(CHANNEL_REPLY_ID_PREFIX) &&
+      !entry.message.replyToMessageId?.startsWith(CHANNEL_REPLY_ID_PREFIX) &&
+      entry.taskId
+        ? (turnRequests(entry) ?? channelReplyTurnRequestId(entry, tasks.get(entry.taskId) ?? null))
+        : undefined;
+    const exported = exportedMessage(entry.message, agentKeys);
+    return [
+      {
+        ...message,
+        author,
+        taskId: null,
+        ...remapChannelRecipients(entry, agentKeys),
+        message: remapChannelRouting(replyToMessageId ? { ...exported, replyToMessageId } : exported, relatedAgentKeys),
+      },
+    ];
   });
   const files: ChannelFile[] = [];
   const fileIds = new Set<string>();
@@ -347,6 +377,58 @@ export const exportChannelMessages = Effect.fn("InstanceTransfer.exportChannelMe
   return { parts, files, bytes };
 });
 
+function remapChannelAuthor(
+  entry: ChannelMessage,
+  agentIds: ReadonlyMap<string, string>,
+): ChannelMessage["author"] | null {
+  if (entry.author.kind === "agent") {
+    const id = agentIds.get(entry.author.id);
+    return id ? { ...entry.author, id } : null;
+  }
+  const sender = channelHandoffSenderAgentId(entry);
+  return sender ? { ...entry.author, id: channelHandoffAuthorId(agentIds.get(sender) ?? "") } : entry.author;
+}
+
+function remapChannelRecipients(
+  entry: ChannelMessage,
+  agentIds: ReadonlyMap<string, string>,
+): Pick<ChannelMessage, "handoffRecipientAgentId" | "handoffRecipientAgentIds"> {
+  const { handoffRecipientAgentId: recipient, handoffRecipientAgentIds: recipients } = entry;
+  return {
+    ...(recipient === undefined
+      ? {}
+      : { handoffRecipientAgentId: recipient === null ? null : (agentIds.get(recipient) ?? null) }),
+    ...(recipients === undefined
+      ? {}
+      : { handoffRecipientAgentIds: recipients === null ? null : remapChannelRecipientList(recipients, agentIds) }),
+  };
+}
+
+function remapChannelRecipientList(
+  recipients: readonly string[],
+  agentIds: ReadonlyMap<string, string>,
+): string[] | null {
+  const mapped: string[] = [];
+  for (const recipient of recipients) {
+    const id = agentIds.get(recipient);
+    if (!id) return null;
+    mapped.push(id);
+  }
+  return mapped;
+}
+
+function remapChannelRouting(message: ConversationMessage, agentIds: ReadonlyMap<string, string>): ConversationMessage {
+  const routing = parseChannelRoutingConversationEventItemType(message.itemType);
+  if (!routing) return message;
+  const target = agentIds.get(routing.agentId);
+  return {
+    ...message,
+    itemType: target
+      ? channelRoutingConversationEventItemType(routing.action, target)
+      : `${CHANNEL_ROUTING_EVENT_ITEM_TYPE_PREFIX}${routing.action}:`,
+  };
+}
+
 function jsonPart(value: readonly unknown[]): { bytes: number; read: HistoryEntry["read"] } {
   return {
     bytes: Buffer.byteLength(JSON.stringify(value)),
@@ -365,6 +447,119 @@ export const importChannelMessages = Effect.fn("InstanceTransfer.importChannelMe
     () => importChannelParts(archive, channels, input, directory),
     () => archiveCall(() => rm(directory, { recursive: true, force: true })).pipe(Effect.ignore),
   );
+});
+
+const readChannelPart = Effect.fn("InstanceTransfer.readChannelPart")(function* (archive: ArchiveFile, part: string) {
+  const bytes = (yield* readEntriesEffect(archive, [part], PART_MAX_BYTES))[part];
+  return parsed(bytes, (value) => (Array.isArray(value) ? value.filter(isChannelMessage) : []), []);
+});
+
+const archiveReplyScope = Effect.fn("InstanceTransfer.archiveReplyScope")(function* (
+  archive: ArchiveFile,
+  parts: readonly string[],
+) {
+  const rows = new Map<
+    string,
+    {
+      author: string;
+      channelId: string;
+      id: string;
+      order: number;
+      replyTo: string | null | undefined;
+      turnId: string | undefined;
+      answer: boolean;
+    }
+  >();
+  const duplicate = new Set<string>();
+  const duplicateTurns = new Set<string>();
+  const directedTurns = new Set<string>();
+  const directedAuthors = new Set<string>();
+  const unboundDirectedAuthors = new Set<string>();
+  const scopes = new Map<string, { requestId: string; verified: boolean } | null>();
+  const key = (...values: string[]) => JSON.stringify(values);
+  let order = 0;
+  for (const part of parts) {
+    for (const entry of yield* readChannelPart(archive, part)) {
+      if (entry.author.kind !== "agent") continue;
+      const {
+        channelId,
+        id,
+        author: { id: author },
+        message: { author: role, turnId, replyToMessageId, itemType },
+      } = entry;
+      const rowKey = key(channelId, id);
+      const earlier = rows.get(rowKey);
+      if (earlier) {
+        duplicate.add(rowKey);
+        if (earlier.turnId) duplicateTurns.add(key(channelId, earlier.turnId, earlier.author));
+        if (turnId) duplicateTurns.add(key(channelId, turnId, author));
+      } else {
+        rows.set(rowKey, {
+          author,
+          channelId,
+          id,
+          order: order++,
+          replyTo: replyToMessageId,
+          turnId,
+          answer: role === "assistant" && itemType !== "commentary",
+        });
+      }
+      const sendsReply = id.startsWith(CHANNEL_REPLY_ID_PREFIX);
+      if (!sendsReply && !replyToMessageId?.startsWith(CHANNEL_REPLY_ID_PREFIX)) continue;
+      const authorKey = key(channelId, author);
+      directedAuthors.add(authorKey);
+      if (!turnId) {
+        unboundDirectedAuthors.add(authorKey);
+        continue;
+      }
+      directedTurns.add(key(channelId, turnId));
+      const turnKey = key(channelId, turnId, author);
+      const scope = scopes.get(turnKey);
+      if (sendsReply || !replyToMessageId || (scope !== undefined && scope?.requestId !== replyToMessageId))
+        scopes.set(turnKey, null);
+      else if (scope === undefined) scopes.set(turnKey, { requestId: replyToMessageId, verified: false });
+    }
+  }
+  for (const [rowKey, row] of rows) {
+    const requested = row.replyTo;
+    if (row.id.startsWith(CHANNEL_REPLY_ID_PREFIX) || !requested || !row.turnId || !row.answer) continue;
+    const turnKey = key(row.channelId, row.turnId, row.author);
+    const scope = scopes.get(turnKey);
+    if (scope?.requestId !== requested || duplicateTurns.has(turnKey)) continue;
+    const requestKey = key(row.channelId, requested);
+    const request = rows.get(requestKey);
+    const targetKey = request?.replyTo ? key(row.channelId, request.replyTo) : null;
+    const target = targetKey ? rows.get(targetKey) : undefined;
+    if (
+      request &&
+      target &&
+      targetKey &&
+      request.answer &&
+      request.order < row.order &&
+      target.order < request.order &&
+      target.author === row.author &&
+      request.author !== row.author &&
+      !duplicate.has(rowKey) &&
+      !duplicate.has(requestKey) &&
+      !duplicate.has(targetKey)
+    )
+      scope.verified = true;
+  }
+  return (entry: ChannelMessage): string | null | undefined => {
+    if (
+      entry.author.kind !== "agent" ||
+      entry.message.itemType !== "commentary" ||
+      entry.message.replyToMessageId?.startsWith(CHANNEL_REPLY_ID_PREFIX)
+    )
+      return undefined;
+    const { turnId } = entry.message;
+    const authorKey = key(entry.channelId, entry.author.id);
+    if (!turnId) return directedAuthors.has(authorKey) ? null : undefined;
+    if (!directedTurns.has(key(entry.channelId, turnId)))
+      return unboundDirectedAuthors.has(authorKey) ? null : undefined;
+    const scope = scopes.get(key(entry.channelId, turnId, entry.author.id));
+    return scope?.verified ? scope.requestId : null;
+  };
 });
 
 const importChannelParts = Effect.fn("InstanceTransfer.importChannelParts")(function* (
@@ -388,53 +583,74 @@ const importChannelParts = Effect.fn("InstanceTransfer.importChannelParts")(func
     return threadId;
   };
   const ids = new Map<string, string>();
-  for (const part of input.parts) {
-    if (!part.startsWith(input.prefix) || part.includes("..")) continue;
-    const bytes = (yield* readEntriesEffect(archive, [part], PART_MAX_BYTES))[part];
-    const batch = parsed(bytes, (value) => (Array.isArray(value) ? value.filter(isChannelMessage) : []), []).flatMap(
-      (entry): ChannelMessage[] => {
-        let author = entry.author;
-        if (author.kind === "agent") {
-          const agentId = input.agentIds.get(author.id);
-          if (!agentId) return [];
-          author = { ...author, id: agentId };
-        } else if (author.kind === "member" && author.id === input.exporter)
-          author = { kind: "member", ...input.actor };
-        const id = randomUUID();
-        ids.set(entry.id, id);
-        const {
-          delivery: _delivery,
-          reaction: _reaction,
-          reactions: _reactions,
-          exchange: _exchange,
-          ...message
-        } = entry.message;
-        const senderAgentId = message.senderAgentId ? input.agentIds.get(message.senderAgentId) : undefined;
-        const replyTo = message.replyToMessageId ? ids.get(message.replyToMessageId) : undefined;
-        const {
-          senderAgentId: _sender,
-          replyToMessageId: _reply,
-          ...rest
-        } = withRoutineCopies(message, input.routineIds, input.runIds);
-        return [
-          {
+  const copyId = (sourceId: string): string => {
+    const saved = ids.get(sourceId);
+    if (saved) return saved;
+    const id = sourceId.startsWith(CHANNEL_REPLY_ID_PREFIX)
+      ? `${CHANNEL_REPLY_ID_PREFIX}${randomUUID()}`
+      : randomUUID();
+    ids.set(sourceId, id);
+    return id;
+  };
+  const parts = input.parts.filter((part) => part.startsWith(input.prefix) && !part.includes(".."));
+  const replyScope = yield* archiveReplyScope(archive, parts);
+  const unresolvedReplyId = `${CHANNEL_REPLY_ID_PREFIX}${randomUUID()}`;
+  for (const part of parts) {
+    const batch = (yield* readChannelPart(archive, part)).flatMap((entry): ChannelMessage[] => {
+      let author = remapChannelAuthor(entry, input.agentIds);
+      if (!author) return [];
+      if (
+        author.kind === "member" &&
+        entry.author.id === input.exporter &&
+        !entry.author.id.startsWith(channelHandoffAuthorId(""))
+      )
+        author = { kind: "member", ...input.actor };
+      const id = copyId(entry.id);
+      const {
+        delivery: _delivery,
+        reaction: _reaction,
+        reactions: _reactions,
+        exchange: _exchange,
+        ...message
+      } = entry.message;
+      const senderAgentId = message.senderAgentId ? input.agentIds.get(message.senderAgentId) : undefined;
+      const scope = replyScope(entry);
+      const sourceReply = scope === null ? unresolvedReplyId : (scope ?? message.replyToMessageId);
+      const replyTo = sourceReply
+        ? (ids.get(sourceReply) ?? (sourceReply.startsWith(CHANNEL_REPLY_ID_PREFIX) ? copyId(sourceReply) : undefined))
+        : undefined;
+      const recipients = remapChannelRecipients(entry, input.agentIds);
+      const {
+        senderAgentId: _sender,
+        replyToMessageId: _reply,
+        ...rest
+      } = remapChannelRouting(withRoutineCopies(message, input.routineIds, input.runIds), input.agentIds);
+      const handoff = channelHandoffSenderAgentId({ ...entry, author });
+      const routing = parseChannelRoutingConversationEventItemType(rest.itemType);
+      return [
+        {
+          id,
+          channelId: input.channelId,
+          sequence: 0,
+          author,
+          taskId: null,
+          superseded: entry.superseded,
+          ...((handoff || routing) &&
+          recipients.handoffRecipientAgentId !== null &&
+          recipients.handoffRecipientAgentIds !== null
+            ? { importedAgentReferencesResolved: true }
+            : {}),
+          ...recipients,
+          message: {
+            ...rest,
             id,
-            channelId: input.channelId,
-            sequence: 0,
-            author,
-            taskId: null,
-            superseded: entry.superseded,
-            message: {
-              ...rest,
-              id,
-              status: rest.status === "streaming" ? "interrupted" : rest.status,
-              ...(senderAgentId ? { senderAgentId } : {}),
-              ...(replyTo ? { replyToMessageId: replyTo } : {}),
-            },
+            status: rest.status === "streaming" ? "interrupted" : rest.status,
+            ...(senderAgentId ? { senderAgentId } : {}),
+            ...(replyTo ? { replyToMessageId: replyTo } : {}),
           },
-        ];
-      },
-    );
+        },
+      ];
+    });
     if (batch.length === 0) continue;
     const staged: string[] = [];
     yield* Effect.gen(function* () {
