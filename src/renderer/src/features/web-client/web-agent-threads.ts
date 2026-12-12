@@ -141,9 +141,7 @@ function webAgentTasksPort(
 }
 
 export function createWebAgentThreads(options: {
-  workspace: Pick<WebWorkspace, "onHostEvent" | "onHostResync"> & {
-    state: Pick<WebWorkspace["state"], "selectedId" | "capabilities"> & { host: { hostId: string } | null };
-  };
+  workspace: Pick<WebWorkspace, "state" | "onHostEvent" | "onHostResync">;
   hostId: string;
   request: () => TeamApiRequest;
 }) {

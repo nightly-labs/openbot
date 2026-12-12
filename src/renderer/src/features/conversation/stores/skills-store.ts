@@ -1,42 +1,24 @@
-import type { InstalledSkill, ServerSummary } from "@openbot/contracts/ipc";
+import type { InstalledSkill } from "@openbot/contracts/ipc";
 import { SKILLS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/skills-events-v1";
 import { createEffect, createMemo, createSignal, untrack } from "solid-js";
 import { agentSkillCalls } from "../../../skills-port";
-import type { ConversationRuntime } from "../conversation-runtime";
+import { conversationRuntime } from "../conversation-runtime";
+import type { ConversationProps } from "../conversation-types";
 import { installedSkillsRequestKey } from "../installed-skills-source";
 
 const SKILL_AGENT_ID_SEPARATOR = "\u0001";
 
-export interface SkillsStoreProps {
-  channel?: unknown;
-  mentionAgents?: readonly { id: string }[] | undefined;
-  agent?: { id: string } | null | undefined;
-  server?: ServerSummary | undefined;
-  skillsMarketplaceOpen?: boolean | undefined;
-  activeTurnId?: string | null | undefined;
-  runtime?:
-    | {
-        agent: Pick<ConversationRuntime["agent"], "listInstalledSkills">;
-        admin?:
-          | {
-              skills: Pick<NonNullable<ConversationRuntime["admin"]>["skills"], "onChanged">;
-            }
-          | undefined;
-      }
-    | undefined;
-}
-
 export interface SkillsStoreDeps {
-  props: SkillsStoreProps;
+  props: ConversationProps;
   settingsOpen: () => boolean;
 }
 
-function skillAgentIds(props: SkillsStoreProps): string[] {
+function skillAgentIds(props: ConversationProps): string[] {
   if (props.channel) return [...new Set((props.mentionAgents ?? []).map((agent) => agent.id))].sort();
   return props.agent?.id ? [props.agent.id] : [];
 }
 
-function skillChanges(props: SkillsStoreProps) {
+function skillChanges(props: ConversationProps) {
   return props.runtime ? props.runtime.admin?.skills.onChanged : agentSkillCalls().onChanged;
 }
 
@@ -185,8 +167,8 @@ export function createSkillsStore(deps: SkillsStoreDeps) {
       return;
     }
     failedInstalledSkillsAttempt = undefined;
-    const agentApi = deps.props.runtime?.agent ?? window.openbot.agent;
-    void Promise.allSettled(toFetch.map((agentId) => agentApi.listInstalledSkills(agentId))).then((results) => {
+    const runtime = conversationRuntime(deps.props);
+    void Promise.allSettled(toFetch.map((agentId) => runtime.agent.listInstalledSkills(agentId))).then((results) => {
       if (request !== installedSkillsRequest) return;
       results.forEach((result, index) => {
         if (result.status === "fulfilled") skillsByAgent.set(toFetch[index] ?? "", result.value);
