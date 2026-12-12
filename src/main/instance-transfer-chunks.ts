@@ -66,6 +66,9 @@ interface PreparingExport {
 interface Export {
   id: string;
   owner: string;
+  key: string;
+  state: InstanceTransferExportState;
+  read: boolean;
   path: string;
   size: number;
   timer: NodeJS.Timeout;
@@ -317,9 +320,16 @@ export class InstanceTransferChunks {
     const preparing = this.#preparing.get(owner);
     if (preparing?.key === key) return yield* Deferred.await(preparing.result);
     if (preparing) yield* Deferred.await(preparing.result).pipe(Effect.ignore);
+    const unread = [...this.#exports.values()].find(
+      (current) => current.owner === owner && current.key === key && !current.read,
+    );
+    if (unread) {
+      unread.timer.refresh();
+      return unread.state;
+    }
     const entry: PreparingExport = { key, result: Deferred.makeUnsafe() };
     this.#preparing.set(owner, entry);
-    return yield* this.#prepareExport(input, owner, size).pipe(
+    return yield* this.#prepareExport(input, owner, size, key).pipe(
       Effect.onExit((exit) =>
         Effect.sync(() => {
           Deferred.doneUnsafe(entry.result, exit);
@@ -334,6 +344,7 @@ export class InstanceTransferChunks {
     input: ExportInstanceInput,
     owner: string,
     size: InstanceTransferSize,
+    key: string,
   ): Effect.fn.Return<InstanceTransferExportState, ArchiveOperationError> {
     for (const current of [...this.#exports.values()]) if (current.owner === owner) yield* this.#dropExport(current);
     const directory = yield* this.files.directory();
@@ -346,17 +357,7 @@ export class InstanceTransferChunks {
       if (info.size > limit.bytes) return yield* archiveFailure(new Error(limit.tooLarge));
       return { size: info.size, warnings, ...(yield* archiveCall(() => hashParts(path, info.size))) };
     }).pipe(Effect.tapError(() => archiveCall(() => rm(path, { force: true })).pipe(Effect.ignore)));
-    const entry: Export = {
-      id,
-      owner,
-      path,
-      size: hashed.size,
-      timer: setTimeout(() => {
-        if (this.#exports.get(id) === entry) void Effect.runPromise(this.#dropExport(entry));
-      }, IDLE_TTL_MS).unref(),
-    };
-    this.#exports.set(id, entry);
-    return {
+    const state: InstanceTransferExportState = {
       exportId: id,
       size: hashed.size,
       sha256: hashed.sha256,
@@ -364,6 +365,20 @@ export class InstanceTransferChunks {
       chunks: hashed.chunks,
       warnings: hashed.warnings.slice(0, 200).map((warning) => warning.slice(0, 500)),
     };
+    const entry: Export = {
+      id,
+      owner,
+      key,
+      state,
+      read: false,
+      path,
+      size: hashed.size,
+      timer: setTimeout(() => {
+        if (this.#exports.get(id) === entry) void Effect.runPromise(this.#dropExport(entry));
+      }, IDLE_TTL_MS).unref(),
+    };
+    this.#exports.set(id, entry);
+    return state;
   }).bind(this);
 
   readonly exportPart = Effect.fn("InstanceTransferChunks.exportPart")(function* (
@@ -375,6 +390,7 @@ export class InstanceTransferChunks {
     const entry = this.#exports.get(exportId);
     if (!entry || entry.owner !== owner) return yield* closed();
     if (!Number.isSafeInteger(index) || index < 0 || index >= partCount(entry.size)) return yield* invalidPart();
+    entry.read = true;
     entry.timer.refresh();
     return {
       path: entry.path,

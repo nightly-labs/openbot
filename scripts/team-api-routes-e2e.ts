@@ -17565,8 +17565,25 @@ try {
       });
     const [firstBegin, repeatedBegin] = await Promise.all([largeBegin(), largeBegin()]);
     const joinedId = field(firstBegin.body, "exportId");
-    if (typeof joinedId === "string")
-      await partsCall(adaToken, INSTANCE_TRANSFER_CHUNKS_ROUTES.exportDone, { exportId: joinedId });
+    const retryBegin = await largeBegin();
+    const retryPart = typeof joinedId === "string" ? await readPart(adaToken, joinedId, 0) : null;
+    const afterReadBegin = await largeBegin();
+    const afterReadId = field(afterReadBegin.body, "exportId");
+    if (typeof afterReadId === "string")
+      await partsCall(adaToken, INSTANCE_TRANSFER_CHUNKS_ROUTES.exportDone, { exportId: afterReadId });
+    check(
+      "large transfers: a retried export start after the export is ready and before a part is read gives that export, and a start after a part read makes a new export",
+      retryBegin.status === 200 &&
+        typeof joinedId === "string" &&
+        field(retryBegin.body, "exportId") === joinedId &&
+        retryPart !== null &&
+        retryPart.bytes.length > 0 &&
+        afterReadBegin.status === 200 &&
+        typeof afterReadId === "string" &&
+        afterReadId !== joinedId &&
+        uploads().length === 0,
+      [summary(retryBegin), summary(afterReadBegin)],
+    );
     check(
       "large transfers: a repeated export start from the same admin while the export is in progress waits for that export and does not start a second one",
       firstBegin.status === 200 &&
