@@ -411,6 +411,7 @@ import {
   type HistoryThread,
   type ImportHistoryThreadInput,
 } from "./agent-history-transfer";
+import { agentScopeLowMemoryStopText } from "./agent-process-scope";
 import type { AgentStore } from "./agent-store";
 import { type AgentTaskBranchFailed, AgentTasks } from "./agent-tasks/agent-tasks";
 import { type AgentThreadRecord, AgentThreadStore } from "./agent-threads/agent-thread-store";
@@ -1261,7 +1262,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             yield* this.#warmGenerations.ownerStopped(client);
             yield* this.#turn.interruptTurnsOf(client);
           }),
-        lowMemoryStopText: (provider) => lowMemoryStopText(hostMemory, agentProviderDescriptor(provider).displayName),
+        lowMemoryStopText: (provider) => {
+          const name = agentProviderDescriptor(provider).displayName;
+          return lowMemoryStopText(hostMemory, name) ?? agentScopeLowMemoryStopText(name);
+        },
         onAgentClientLost: (agentId, client, lowMemoryStop) =>
           Effect.gen({ self: this }, function* () {
             this.#attention.clearPrompts(client);
