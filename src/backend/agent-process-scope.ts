@@ -94,7 +94,7 @@ const startAgentScope = Effect.fn("AgentProcessScope.start")(function* (pid: num
         userManagerCgroup = null;
         logger.info(
           "Agent processes stay in the OpenBot scope: systemd did not start a scope for them.",
-          toLogValue(error),
+          toLogValue(error.cause),
         );
       }),
     ),
