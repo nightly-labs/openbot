@@ -293,7 +293,7 @@ export const messages = {
   "mobile.workflow.github.event.issue.closed": "이슈 닫힘",
   "mobile.workflow.github.event.issue.labeled": "이슈에 레이블 추가됨",
   "mobile.workflow.github.event.pr.opened": "풀 리퀘스트 열림",
-  "mobile.workflow.github.event.pr.updated": "새 커밋",
+  "mobile.workflow.github.event.pr.updated": "풀 리퀘스트의 새 커밋",
   "mobile.workflow.github.event.pr.reviewRequested": "리뷰 요청됨",
   "mobile.workflow.github.event.pr.reviewSubmitted": "리뷰 제출됨",
   "mobile.workflow.github.event.pr.checksFailed": "검사 실패",

@@ -409,7 +409,7 @@ export const messages = {
   "workflow.github.event.issue.closed": "Задача закрыта",
   "workflow.github.event.issue.labeled": "Задача помечена",
   "workflow.github.event.pr.opened": "Пул-реквест открыт",
-  "workflow.github.event.pr.updated": "Новые коммиты",
+  "workflow.github.event.pr.updated": "Коммиты в пул-реквесте",
   "workflow.github.event.pr.reviewRequested": "Запрошено ревью",
   "workflow.github.event.pr.reviewSubmitted": "Ревью отправлено",
   "workflow.github.event.pr.checksFailed": "Проверки не прошли",

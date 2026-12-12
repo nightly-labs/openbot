@@ -294,7 +294,7 @@ export const messages = defineMessages("mobile.workflow", {
   "mobile.workflow.github.event.issue.closed": "Issue closed",
   "mobile.workflow.github.event.issue.labeled": "Issue labeled",
   "mobile.workflow.github.event.pr.opened": "Pull request opened",
-  "mobile.workflow.github.event.pr.updated": "New commits",
+  "mobile.workflow.github.event.pr.updated": "Pull request commits",
   "mobile.workflow.github.event.pr.reviewRequested": "Review requested",
   "mobile.workflow.github.event.pr.reviewSubmitted": "Review submitted",
   "mobile.workflow.github.event.pr.checksFailed": "Checks failed",

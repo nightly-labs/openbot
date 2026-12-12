@@ -377,7 +377,7 @@ export const messages = {
   "workflow.github.event.issue.closed": "Issue geschlossen",
   "workflow.github.event.issue.labeled": "Issue gelabelt",
   "workflow.github.event.pr.opened": "Pull Request geöffnet",
-  "workflow.github.event.pr.updated": "Neue Commits",
+  "workflow.github.event.pr.updated": "Pull-Request-Commits",
   "workflow.github.event.pr.reviewRequested": "Review angefordert",
   "workflow.github.event.pr.reviewSubmitted": "Review abgegeben",
   "workflow.github.event.pr.checksFailed": "Checks fehlgeschlagen",

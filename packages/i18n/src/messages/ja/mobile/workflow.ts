@@ -300,7 +300,7 @@ export const messages = {
   "mobile.workflow.github.event.issue.closed": "Issue のクローズ",
   "mobile.workflow.github.event.issue.labeled": "Issue へのラベル付け",
   "mobile.workflow.github.event.pr.opened": "プルリクエストの作成",
-  "mobile.workflow.github.event.pr.updated": "新しいコミット",
+  "mobile.workflow.github.event.pr.updated": "プルリクエストへの新しいコミット",
   "mobile.workflow.github.event.pr.reviewRequested": "レビューの依頼",
   "mobile.workflow.github.event.pr.reviewSubmitted": "レビューの送信",
   "mobile.workflow.github.event.pr.checksFailed": "チェックの失敗",

@@ -374,7 +374,7 @@ export const messages = {
   "workflow.github.event.issue.closed": "议题已关闭",
   "workflow.github.event.issue.labeled": "议题已添加标签",
   "workflow.github.event.pr.opened": "拉取请求已创建",
-  "workflow.github.event.pr.updated": "新提交",
+  "workflow.github.event.pr.updated": "拉取请求中的新提交",
   "workflow.github.event.pr.reviewRequested": "已请求审查",
   "workflow.github.event.pr.reviewSubmitted": "已提交审查",
   "workflow.github.event.pr.checksFailed": "检查失败",

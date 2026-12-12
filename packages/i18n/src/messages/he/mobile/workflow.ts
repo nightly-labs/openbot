@@ -297,7 +297,7 @@ export const messages = {
   "mobile.workflow.github.event.issue.closed": "בעיה נסגרה",
   "mobile.workflow.github.event.issue.labeled": "בעיה סומנה בתווית",
   "mobile.workflow.github.event.pr.opened": "Pull request נפתח",
-  "mobile.workflow.github.event.pr.updated": "commits חדשים",
+  "mobile.workflow.github.event.pr.updated": "commits ב-Pull request",
   "mobile.workflow.github.event.pr.reviewRequested": "התבקשה סקירה",
   "mobile.workflow.github.event.pr.reviewSubmitted": "סקירה נשלחה",
   "mobile.workflow.github.event.pr.checksFailed": "הבדיקות נכשלו",

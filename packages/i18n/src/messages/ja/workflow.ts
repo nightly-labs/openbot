@@ -374,7 +374,7 @@ export const messages = {
   "workflow.github.event.issue.closed": "Issue のクローズ",
   "workflow.github.event.issue.labeled": "Issue へのラベル付け",
   "workflow.github.event.pr.opened": "プルリクエストの作成",
-  "workflow.github.event.pr.updated": "新しいコミット",
+  "workflow.github.event.pr.updated": "プルリクエストへの新しいコミット",
   "workflow.github.event.pr.reviewRequested": "レビューの依頼",
   "workflow.github.event.pr.reviewSubmitted": "レビューの送信",
   "workflow.github.event.pr.checksFailed": "チェックの失敗",
