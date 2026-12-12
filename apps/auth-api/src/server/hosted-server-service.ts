@@ -103,6 +103,7 @@ const TICK_BATCH_SIZE = 20;
 const UNPAID_RETENTION_MS = 24 * 60 * 60_000;
 const SETUP_RETRY_AFTER_MS = 10 * 60_000;
 const CREATE_LOST_AFTER_MS = 10 * 60_000;
+const START_LOST_AFTER_MS = 30 * 60_000;
 const POOL_HOST_PATTERN = /^(?:leaseweb|contabo):\d{1,20}$/u;
 const MOVE_STATES: ReadonlySet<HostedServerState> = new Set([
   "stopping",
@@ -1715,6 +1716,18 @@ export class HostedServerService {
           .all<HostedServerRow>(),
       );
       result.reconciled = yield* run(stuck.results, (row) => this.#refresh(row));
+      const lostStarts = yield* hostedCall(() =>
+        dependencies.database
+          .prepare(
+            `SELECT ${ROW_COLUMNS} FROM hosted_servers
+         WHERE desired_state = 'running' AND operator_host IS NULL AND provider_sandbox_id IS NOT NULL
+           AND observed_error IS NULL AND move_started_at IS NULL AND NOT ${ARCHIVED_SQL} AND start_requested_at <= ?
+           AND (observed_state IN ('creating', 'starting') OR (observed_state = 'waking' AND lease_until <= ?)) LIMIT ?`,
+          )
+          .bind(now - START_LOST_AFTER_MS, now - START_LOST_AFTER_MS + LEASE_TTL_SECONDS * 1000, TICK_BATCH_SIZE)
+          .all<HostedServerRow>(),
+      );
+      yield* run(lostStarts.results, (row) => this.#failLostStart(row, now));
       const resizing = yield* hostedCall(() =>
         dependencies.database
           .prepare(
@@ -2365,6 +2378,37 @@ export class HostedServerService {
     dependencies.schedule(this.#poolAlert(text));
   });
 
+  readonly #failLostStart = Effect.fn("HostedServerService.failLostStart")(function* (
+    this: HostedServerService,
+    row: HostedServerRow,
+    now: number,
+  ): Effect.fn.Return<void, HostedFailure, HostedServerDependencies> {
+    const dependencies = yield* HostedServerDependencies;
+    const failed = yield* hostedCall(() =>
+      dependencies.database
+        .prepare(
+          `UPDATE hosted_servers SET observed_state = 'error', observed_error = 'start_failed', updated_at = ?
+           WHERE server_id = ? AND desired_state = 'running' AND operator_host IS NULL AND observed_state = ?
+             AND observed_error IS NULL AND start_requested_at = ? AND lease_until IS ?`,
+        )
+        .bind(now, row.server_id, row.observed_state, row.start_requested_at, row.lease_until)
+        .run(),
+    );
+    if (failed.meta.changes !== 1) return;
+    console.warn("Hosted server did not start in time.", { serverId: row.server_id, state: row.observed_state });
+    this.#track(row, {
+      name: "hosted_server_action",
+      action: "setup_failed",
+      plan: row.plan,
+      error: "start_failed",
+      machine: "boat",
+    });
+    const waited = row.start_requested_at === null ? "" : ` for ${elapsedText(now - row.start_requested_at)}`;
+    yield* this.#alertPool(
+      `🛑 **Start lost** · ${row.plan} server · ${row.server_id.slice(0, 8)} · ${row.observed_state}${waited} · check the machine`,
+    );
+  });
+
   readonly #leavePoolMachine = Effect.fn("HostedServerService.leavePoolMachine")(function* (
     this: HostedServerService,
     row: HostedServerRow,
@@ -3007,6 +3051,8 @@ export class HostedServerService {
     const dependencies = yield* HostedServerDependencies;
     if (row.desired_state === "deleted") return false;
     if (row.provider_event_at !== null && eventAt < row.provider_event_at) return false;
+    const lostStart = row.observed_state === "error" && row.observed_error === "start_failed";
+    if (lostStart && !isUsable(state) && state !== "error" && state !== "cancelled") return false;
     let observed = row.observed_state;
     let error = row.observed_error;
     const failingStop = stopFailing && isUsable(state);

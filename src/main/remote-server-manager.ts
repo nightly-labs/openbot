@@ -149,9 +149,10 @@ import { createHostPresenceRouter } from "@openbot/team-client/account-live-pres
 import { createFocusUsePing } from "@openbot/team-client/focus-use";
 import { followHostKeyHandovers } from "@openbot/team-client/host-key-handover";
 import {
-  HOSTED_HOST_READY_LIMIT_MS,
   HOSTED_START_FAILED_READS,
   HOSTED_START_POLL_MS,
+  HOSTED_START_TOTAL_LIMIT_MS,
+  hostedStartLimitMs,
   hostedStartStep,
   WAKE_RECONNECT_STATES,
 } from "@openbot/team-client/hosted-server-wake";
@@ -377,7 +378,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   #thisComputerMembersChanged: (serverId: string) => void = () => undefined;
   readonly #hostedServers: HostedServerWakeHooks | null;
   readonly #hostedStartAt = new Map<string, number>();
-  readonly #hostedRunningSince = new Map<string, number>();
+  readonly #hostedStartPhase = new Map<string, { limitMs: number; since: number }>();
   readonly #hostedFailedReads = new Map<string, number>();
   readonly #hostedWakePending = new Set<string>();
   readonly #hostedStartRevision = new Map<string, number>();
@@ -1753,10 +1754,13 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   #applyHostedStartStep(serverId: string, step: HostedServerStartStep, movingTo?: BillingPlanId): boolean {
     const startedAt = this.#hostedStartAt.get(serverId);
     if (startedAt === undefined) return false;
-    if (step !== "openbot") this.#hostedRunningSince.delete(serverId);
-    else if (!this.#hostedRunningSince.has(serverId)) this.#hostedRunningSince.set(serverId, Date.now());
-    const runningSince = this.#hostedRunningSince.get(serverId);
-    if (runningSince !== undefined && Date.now() - runningSince >= HOSTED_HOST_READY_LIMIT_MS) {
+    const limitMs = hostedStartLimitMs(step);
+    let phase = this.#hostedStartPhase.get(serverId);
+    if (phase?.limitMs !== limitMs) {
+      phase = { limitMs, since: Date.now() };
+      this.#hostedStartPhase.set(serverId, phase);
+    }
+    if (Date.now() - phase.since >= limitMs || Date.now() - startedAt >= HOSTED_START_TOTAL_LIMIT_MS) {
       this.#expireHostedStart(serverId);
       return false;
     }
@@ -1812,6 +1816,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       if (status.sleeping) {
         this.#connections.setHostedSleep(serverId, "sleeping");
       } else {
+        if (status.error !== "plan_ended") this.#hostedStartExpired.add(serverId);
         this.#connections.setHostedSleep(serverId, null);
         this.#connections.setHostedIssue(serverId, status.error === "plan_ended" ? "plan_ended" : "wake_failed");
         if (status.error === "plan_ended") this.#events.suspendReconnect(serverId);
@@ -1907,7 +1912,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     clearTimeout(this.#hostedStartTimers.get(serverId));
     this.#hostedStartTimers.delete(serverId);
     this.#hostedStartAt.delete(serverId);
-    this.#hostedRunningSince.delete(serverId);
+    this.#hostedStartPhase.delete(serverId);
     this.#hostedFailedReads.delete(serverId);
     this.#connections.setHostedStart(serverId, null);
     this.#webrtcTransport?.setWaitForHost(serverId, false);
