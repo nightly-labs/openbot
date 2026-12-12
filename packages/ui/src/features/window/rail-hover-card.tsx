@@ -12,30 +12,47 @@ function movesToRail(event: PointerEvent): boolean {
   return event.relatedTarget instanceof Element && event.relatedTarget.closest(RAIL_GROUP) !== null;
 }
 
+let activeCardClose: (() => void) | undefined;
+
 export function createRailHoverCard() {
   const [open, setOpen] = createSignal(false);
   const [pressed, setPressed] = createSignal(false);
   let anchor: HTMLElement | undefined;
   let content: HTMLElement | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const show = () => {
+    if (activeCardClose !== close) activeCardClose?.();
+    activeCardClose = close;
+    setOpen(true);
+  };
+  const hide = () => {
+    if (activeCardClose === close) activeCardClose = undefined;
+    if (content?.contains(document.activeElement)) anchor?.focus();
+    setPressed(false);
+    setOpen(false);
+  };
+  const close = () => {
+    clearTimeout(timer);
+    hide();
+  };
   const settle = (value: boolean, delay: number) => {
     clearTimeout(timer);
-    timer = setTimeout(() => setOpen(value), delay);
+    timer = setTimeout(value ? show : hide, delay);
   };
-  onCleanup(() => clearTimeout(timer));
+  onCleanup(() => {
+    clearTimeout(timer);
+    if (activeCardClose === close) activeCardClose = undefined;
+  });
   const place = (): MotionPlace | undefined => {
     const group = anchor?.closest(RAIL_GROUP);
     return anchor && group ? { trigger: anchor, group } : undefined;
   };
-  const close = () => {
-    clearTimeout(timer);
-    setPressed(false);
-    setOpen(false);
-  };
+  const inAnchor = (target: EventTarget | null) => target instanceof Node && anchor?.contains(target) === true;
   return {
     open,
     place,
     close,
+    inAnchor,
     anchor: () => anchor,
     setAnchor: (element: HTMLElement) => {
       anchor = element;
@@ -52,11 +69,14 @@ export function createRailHoverCard() {
       if (!pressed()) settle(false, movesToRail(event) ? 0 : CLOSE_DELAY);
     },
     press: () => {
+      if (open() && pressed()) {
+        close();
+        return;
+      }
       clearTimeout(timer);
-      const next = !(open() && pressed());
-      setPressed(next);
-      setOpen(next);
-      if (next) queueMicrotask(() => content?.querySelector<HTMLElement>("button, input")?.focus());
+      setPressed(true);
+      show();
+      queueMicrotask(() => content?.querySelector<HTMLElement>("button, input")?.focus());
     },
   };
 }
@@ -76,10 +96,11 @@ function RailHoverCardContent(props: { card: RailHoverCard; class: string; title
       aria-labelledby={titleId}
       onOpenAutoFocus={(event: Event) => event.preventDefault()}
       onCloseAutoFocus={(event: Event) => event.preventDefault()}
-      onFocusOutside={(event: Event) => event.preventDefault()}
+      onFocusOutside={(event: CustomEvent<{ originalEvent: FocusEvent }>) => {
+        if (props.card.inAnchor(event.detail.originalEvent.target)) event.preventDefault();
+      }}
       onPointerDownOutside={(event: CustomEvent<{ originalEvent: PointerEvent }>) => {
-        const target = event.detail.originalEvent.target;
-        if (target instanceof Node && props.card.anchor()?.contains(target)) event.preventDefault();
+        if (props.card.inAnchor(event.detail.originalEvent.target)) event.preventDefault();
       }}
       onPointerEnter={props.card.keep}
       onPointerLeave={props.card.leave}
