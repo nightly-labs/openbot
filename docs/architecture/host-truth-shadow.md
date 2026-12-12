@@ -495,7 +495,7 @@ sessions, the revoke trigger) stay on D1 and reach the object through the inline
 ### Add-back cuts
 
 `TRUTH_ADD_BACK_CUTS` (`truth-add-back-cuts.ts`) lowers the main D1 queries that the object source
-adds back. It is `list` in production (from 2026-12-07), `list-store,hosted-list,claim` in env.test and `off` in env.preview
+adds back. It is `list,notices` in production (`list` from 2026-12-07, `notices` from 2026-12-12), `list-store,hosted-list,claim` in env.test and `off` in env.preview
 of `wrangler.jsonc`. The value is `on` (all cuts), `off`, or a list of
 cut names separated by commas:
 
