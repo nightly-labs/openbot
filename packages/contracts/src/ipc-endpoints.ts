@@ -1648,6 +1648,9 @@ export const IPC_ENDPOINTS = {
     createServerClaim: request<undefined, ServerClaim>()("hosted-servers:create-server-claim"),
   },
   localServers: {
+    recoveryAvailable: request<undefined, boolean>()("local-servers:recovery-available"),
+    restoreDefault: request<undefined, void>()("local-servers:restore-default"),
+    discardDefault: request<undefined, void>()("local-servers:discard-default"),
     create: request<string, ServerSummary>()("local-servers:create"),
     restart: request<string, void>()("local-servers:restart"),
     delete: request<string, void>()("local-servers:delete"),

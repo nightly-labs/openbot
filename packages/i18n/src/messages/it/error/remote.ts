@@ -239,6 +239,12 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot non è riuscito a caricare il server. Riprova.",
   "error.remote.localServerNotStarted":
     "Il server su questo computer non si è avviato. Riprova. Se non si avvia, riavvia OpenBot su questo computer.",
+  "error.remote.restoreConflict":
+    "Alcuni file del server mancano o sono stati modificati. OpenBot non può ripristinare il server in sicurezza.",
+  "error.remote.localServerShared":
+    "Un altro account usa questo spazio di lavoro locale. OpenBot non può eliminarlo da questo account.",
+  "error.remote.localServerBusy":
+    "Prima di eliminare il server, attendi che gli agenti su questo computer finiscano o arrestali.",
   "error.remote.localServerAccountRemovalFailed":
     "Il server è eliminato sul suo computer, ma l’account lo elenca ancora. Eliminalo di nuovo per rimuoverlo dall’account.",
 } as const satisfies PartialTranslation<typeof source>;

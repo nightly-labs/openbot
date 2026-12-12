@@ -242,6 +242,12 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot はサーバーを読み込めませんでした。もう一度お試しください。",
   "error.remote.localServerNotStarted":
     "このコンピューターのサーバーが起動しませんでした。もう一度お試しください。起動しない場合は、このコンピューターで OpenBot を再起動してください。",
+  "error.remote.restoreConflict":
+    "一部のサーバーファイルが存在しないか、変更されています。OpenBot はサーバーを安全に復元できません。",
+  "error.remote.localServerShared":
+    "別のアカウントがこのローカルワークスペースを使用しています。このアカウントからは削除できません。",
+  "error.remote.localServerBusy":
+    "このコンピューターのエージェントが終了するのを待つか、停止してからサーバーを削除してください。",
   "error.remote.localServerAccountRemovalFailed":
     "サーバーはそのコンピュータで削除されましたが、アカウントにはまだ表示されています。アカウントから外すには、もう一度削除してください。",
 } as const satisfies PartialTranslation<typeof source>;

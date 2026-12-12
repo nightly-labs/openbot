@@ -125,7 +125,8 @@ const ServerScope = createSimpleContext({
     const selectedServer = () => servers().find((candidate) => candidate.id === activeServerId());
     const transportReady = () => {
       const server = selectedServer();
-      if (server?.kind !== "remote") return true;
+      if (!server) return false;
+      if (server.kind !== "remote") return true;
       return server.state === "online" && centralAuth().status !== "loading" && !server.capabilitiesPending;
     };
     const loaded = () =>
@@ -328,6 +329,7 @@ const ServerScope = createSimpleContext({
     onSettled(() => {
       const handleGlobalSearchShortcut = (event: KeyboardEvent) => {
         if (
+          !selectedServer() ||
           !matchesShortcut(event, "globalSearch") ||
           centralAuth().status !== "signed_in" ||
           setupState()?.completed !== true

@@ -234,6 +234,12 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot sunucuyu yükleyemedi. Tekrar deneyin.",
   "error.remote.localServerNotStarted":
     "Bu bilgisayardaki sunucu başlamadı. Tekrar deneyin. Başlamazsa OpenBot'u bu bilgisayarda yeniden başlatın.",
+  "error.remote.restoreConflict":
+    "Bazı sunucu dosyaları eksik veya değişmiş. OpenBot sunucuyu güvenli bir şekilde geri yükleyemiyor.",
+  "error.remote.localServerShared":
+    "Bu yerel çalışma alanını başka bir hesap kullanıyor. OpenBot bu alanı bu hesaptan silemez.",
+  "error.remote.localServerBusy":
+    "Sunucuyu silmeden önce bu bilgisayardaki ajanların işlerini bitirmesini bekleyin veya ajanları durdurun.",
   "error.remote.localServerAccountRemovalFailed":
     "Sunucu kendi bilgisayarında silindi ancak hesap onu hâlâ listeliyor. Hesaptan kaldırmak için yeniden silin.",
 } as const satisfies PartialTranslation<typeof source>;

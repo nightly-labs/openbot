@@ -72,8 +72,7 @@ export function ServerActionItems(
   const { t, format } = useText();
   const muteDescription = () => serverMuteDescription(props.server, t, format);
   const canLeave = () => Boolean(props.onLeave) && props.server.kind === "remote" && props.server.role !== "owner";
-  const canDelete = () =>
-    Boolean(props.onDelete) && props.server.kind === "remote" && Boolean(props.canDelete?.(props.server.id));
+  const canDelete = () => Boolean(props.onDelete) && Boolean(props.canDelete?.(props.server.id));
   const canRemove = () =>
     Boolean(props.onRemove) &&
     props.server.kind === "remote" &&

@@ -400,6 +400,13 @@ export class TeamStore {
     return this.#state?.members.find((member) => member.id === memberId)?.accountId ?? null;
   }
 
+  assertDefaultServerOwner(user: CentralAuthUser): void {
+    if (this.#unreadableFile || this.#readOnly) throw new TeamStoreError(sourceText("error.team.serverFileUnreadable"));
+    if (this.#file.hosts.some((host) => host !== this.#state))
+      throw new TeamStoreError(sourceText("error.remote.localServerShared"));
+    if (this.#state) this.assertOwnerAccount(user);
+  }
+
   assertOwnerAccount(user: CentralAuthUser): void {
     const owner = this.#state?.members.find((member) => member.role === "owner");
     if (!owner?.email) {

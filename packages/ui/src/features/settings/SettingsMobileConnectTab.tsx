@@ -33,6 +33,7 @@ export type { MobileInstallRequest };
 
 interface SettingsMobileConnectTabProps {
   store: SettingsMobileConnectStore;
+  pairingDescription?: string | undefined;
   canCreateTicket: boolean;
   canCancelTicket: boolean;
   canManageLink: boolean;
@@ -75,7 +76,7 @@ export function SettingsMobileConnectTab(props: SettingsMobileConnectTabProps) {
   return (
     <SettingsSection
       title={t("settings.mobileConnect.phones.title")}
-      description={t("settings.mobileConnect.phones.description")}
+      description={props.pairingDescription ?? t("settings.mobileConnect.phones.description")}
       actions={
         <>
           <Show when={props.store.state.devices.loading}>
