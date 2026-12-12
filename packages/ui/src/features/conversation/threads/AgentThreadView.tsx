@@ -8,6 +8,7 @@ import type {
   InstalledSkill,
   QueueDelivery,
   ResponseStyle,
+  TeamPresenceMember,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import { isAgentTaskActive } from "@openbot/team-client/agent-tasks";
@@ -85,6 +86,7 @@ import {
 import { SubagentGroup } from "@openbot/ui/features/conversation/Subagents";
 import type { SendShortcut } from "@openbot/ui/features/conversation/send-shortcut";
 import { ComposerVoiceControls, type VoicePhase } from "@openbot/ui/features/conversation/VoiceRecordingMorph";
+import { teamMemberName } from "@openbot/ui/features/team/TeamPersonAvatar";
 import { type TextValue, useText } from "@openbot/ui/text";
 import { userErrorKeepsDetails } from "@openbot/user-errors";
 import type { JSX } from "@solidjs/web";
@@ -212,6 +214,8 @@ export interface AgentThreadViewProps {
   limit: number;
   agent: AgentProfile;
   agents: AgentProfile[];
+  isOwnSender?: ((senderId: string) => boolean) | undefined;
+  members?: readonly TeamPresenceMember[] | undefined;
   messages: readonly AgentMessage[];
   skills?: InstalledSkill[] | undefined;
   skillsLoadFailed?: boolean | undefined;
@@ -595,7 +599,21 @@ export function AgentThreadView(props: AgentThreadViewProps) {
       setSending(false);
     }
   };
+  const otherSender = (message: AgentMessage) => {
+    const sender = message.author === "you" ? message.senderMember : undefined;
+    return sender && props.isOwnSender && !props.isOwnSender(sender.id) ? sender : undefined;
+  };
   const author = (message: AgentMessage): ChatMessageAuthor => {
+    const memberSender = otherSender(message);
+    if (memberSender) {
+      const member = props.members?.find((candidate) => candidate.id === memberSender.id);
+      return {
+        kind: "member",
+        name: (member ? teamMemberName(member) : memberSender.name.trim()) || t("chat.message.memberFallback"),
+        avatarSeed: memberSender.id,
+        chatColor: member?.chatColor,
+      };
+    }
     if (message.author === "you")
       return ownMessageAuthor({
         name: t("chat.message.you"),
@@ -759,11 +777,18 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     message.questionPrompt === undefined &&
     !agentMessageMarker(message) &&
     !changeMarker(message);
-  const senderRunRow = (message: AgentMessage) => ({
-    author: message.author === "agent" ? `agent:${message.senderAgentId ?? props.agent.id}` : message.author,
-    ...(message.createdAt === undefined ? {} : { createdAt: message.createdAt }),
-    ...(message.turnId === undefined ? {} : { turnId: message.turnId }),
-  });
+  const senderRunRow = (message: AgentMessage) => {
+    const sender = otherSender(message);
+    return {
+      author: sender
+        ? `member:${sender.id}`
+        : message.author === "agent"
+          ? `agent:${message.senderAgentId ?? props.agent.id}`
+          : message.author,
+      ...(message.createdAt === undefined ? {} : { createdAt: message.createdAt }),
+      ...(message.turnId === undefined ? {} : { turnId: message.turnId }),
+    };
+  };
   const timeMarkers = createMemo(() => {
     const labels = new Map<string, string>();
     const gap = props.compactMessageActions === false ? {} : { gapMs: CHAT_TIME_GAP_MS };
@@ -1052,6 +1077,9 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                         <ChatMessageRow
                           message={message()}
                           author={author(message())}
+                          showAuthor={
+                            author(message()).kind === "member" ? !continuesRunIds().has(message().id) : undefined
+                          }
                           showFull={props.showFullMessage?.(message())}
                           agents={props.agents}
                           skills={props.skills}
