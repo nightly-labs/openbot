@@ -287,7 +287,7 @@ export const messages = {
   "agentSettings.backgroundTasks.modelDescription":
     "バックグラウンド実行優先がオフでも、新規開始のバックグラウンドタスクに使用されます。",
   "agentSettings.backgroundTasks.followMain": "メインチャットに合わせる",
-  "agentSettings.backgroundTasks.chooseModel": "モデルを選択",
+  "agentSettings.backgroundTasks.valueDefault": "デフォルト",
   "agentSettings.backgroundTasks.valuePrefer": "バックグラウンド優先",
   "agentSettings.backgroundTasks.valuePreferWithModel": "バックグラウンド優先 · {model}",
 } as const satisfies PartialTranslation<typeof source>;

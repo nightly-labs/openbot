@@ -296,7 +296,7 @@ export const messages = {
   "agentSettings.backgroundTasks.modelDescription":
     "Se usa para tareas en segundo plano nuevas incluso si la ejecución en segundo plano está desactivada.",
   "agentSettings.backgroundTasks.followMain": "Seguir chat principal",
-  "agentSettings.backgroundTasks.chooseModel": "Elegir modelo",
+  "agentSettings.backgroundTasks.valueDefault": "Predeterminada",
   "agentSettings.backgroundTasks.valuePrefer": "Preferir segundo plano",
   "agentSettings.backgroundTasks.valuePreferWithModel": "Preferir segundo plano · {model}",
 } as const satisfies PartialTranslation<typeof source>;

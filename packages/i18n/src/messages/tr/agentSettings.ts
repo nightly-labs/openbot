@@ -286,7 +286,7 @@ export const messages = {
   "agentSettings.backgroundTasks.modelDescription":
     "Arka planda yürütme kapalı olsa bile yeni başlatılan arka plan görevleri için kullanılır.",
   "agentSettings.backgroundTasks.followMain": "Ana sohbeti izle",
-  "agentSettings.backgroundTasks.chooseModel": "Model seç",
+  "agentSettings.backgroundTasks.valueDefault": "Varsayılan",
   "agentSettings.backgroundTasks.valuePrefer": "Arka planı tercih et",
   "agentSettings.backgroundTasks.valuePreferWithModel": "Arka planı tercih et · {model}",
 } as const satisfies PartialTranslation<typeof source>;

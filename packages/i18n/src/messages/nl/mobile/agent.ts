@@ -801,6 +801,7 @@ export const messages = {
   "mobile.agent.backgroundTasks.modelFooter":
     "Wordt gebruikt voor nieuwe achtergrondtaken, ook als achtergrond uitvoeren uitstaat.",
   "mobile.agent.backgroundTasks.followMain": "Volg hoofdchat",
+  "mobile.agent.backgroundTasks.valueDefault": "Standaard",
   "mobile.agent.backgroundTasks.valuePrefer": "Achtergrond voorkeur",
   "mobile.agent.backgroundTasks.valuePreferWithModel": "Achtergrond voorkeur · {model}",
   "mobile.agent.backgroundTasks.readFailed": "Kon instellingen voor achtergrondtaken niet laden.",

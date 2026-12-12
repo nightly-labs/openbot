@@ -297,7 +297,7 @@ export const messages = {
   "agentSettings.backgroundTasks.modelDescription":
     "Wird für neu gestartete Hintergrundaufgaben verwendet, auch wenn die Hintergrundausführung aus ist.",
   "agentSettings.backgroundTasks.followMain": "Wie Hauptchat",
-  "agentSettings.backgroundTasks.chooseModel": "Modell wählen",
+  "agentSettings.backgroundTasks.valueDefault": "Standard",
   "agentSettings.backgroundTasks.valuePrefer": "Hintergrund bevorzugen",
   "agentSettings.backgroundTasks.valuePreferWithModel": "Hintergrund bevorzugen · {model}",
 } as const satisfies PartialTranslation<typeof source>;

@@ -280,14 +280,13 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.runtime.workspaceEnforcedProcess":
     "The whole {provider} process runs in a sandbox, so a write outside fails. Available on macOS only.",
   "agentSettings.backgroundTasks.title": "Background tasks",
-  "agentSettings.backgroundTasks.preferTitle": "Prefer background execution",
+  "agentSettings.backgroundTasks.preferTitle": "Prefer background tasks",
   "agentSettings.backgroundTasks.preferDescription":
-    "Start self-contained actionable requests as background tasks so main chat stays free.",
+    "Let the agent work in a separate thread so you can keep chatting.",
   "agentSettings.backgroundTasks.modelTitle": "Background model",
-  "agentSettings.backgroundTasks.modelDescription":
-    "Used for newly started background tasks even when prefer background execution is off.",
+  "agentSettings.backgroundTasks.modelDescription": "Changing the model only affects new background tasks.",
   "agentSettings.backgroundTasks.followMain": "Follow main chat",
-  "agentSettings.backgroundTasks.chooseModel": "Choose model",
-  "agentSettings.backgroundTasks.valuePrefer": "Prefer background",
-  "agentSettings.backgroundTasks.valuePreferWithModel": "Prefer background · {model}",
+  "agentSettings.backgroundTasks.valueDefault": "Default",
+  "agentSettings.backgroundTasks.valuePrefer": "Preferred",
+  "agentSettings.backgroundTasks.valuePreferWithModel": "Preferred · {model}",
 });

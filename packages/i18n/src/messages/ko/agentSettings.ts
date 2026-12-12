@@ -275,7 +275,7 @@ export const messages = {
   "agentSettings.backgroundTasks.modelDescription":
     "백그라운드 실행 우선이 꺼져 있어도 새로 시작하는 백그라운드 작업에 사용됩니다.",
   "agentSettings.backgroundTasks.followMain": "메인 채팅 따르기",
-  "agentSettings.backgroundTasks.chooseModel": "모델 선택",
+  "agentSettings.backgroundTasks.valueDefault": "기본값",
   "agentSettings.backgroundTasks.valuePrefer": "백그라운드 우선",
   "agentSettings.backgroundTasks.valuePreferWithModel": "백그라운드 우선 · {model}",
 } as const satisfies PartialTranslation<typeof source>;

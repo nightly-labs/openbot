@@ -787,6 +787,7 @@ export const messages = {
   "mobile.agent.backgroundTasks.modelFooter":
     "バックグラウンド実行優先がオフでも、新規開始のバックグラウンドタスクに使用されます。",
   "mobile.agent.backgroundTasks.followMain": "メインチャットに合わせる",
+  "mobile.agent.backgroundTasks.valueDefault": "デフォルト",
   "mobile.agent.backgroundTasks.valuePrefer": "バックグラウンド優先",
   "mobile.agent.backgroundTasks.valuePreferWithModel": "バックグラウンド優先 · {model}",
   "mobile.agent.backgroundTasks.readFailed": "バックグラウンドタスク設定を読み込めませんでした。",

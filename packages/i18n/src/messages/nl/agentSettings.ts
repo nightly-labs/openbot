@@ -284,7 +284,7 @@ export const messages = {
   "agentSettings.backgroundTasks.modelDescription":
     "Wordt gebruikt voor nieuwe achtergrondtaken, ook als achtergrond uitvoeren uitstaat.",
   "agentSettings.backgroundTasks.followMain": "Volg hoofdchat",
-  "agentSettings.backgroundTasks.chooseModel": "Kies model",
+  "agentSettings.backgroundTasks.valueDefault": "Standaard",
   "agentSettings.backgroundTasks.valuePrefer": "Achtergrond voorkeur",
   "agentSettings.backgroundTasks.valuePreferWithModel": "Achtergrond voorkeur · {model}",
 } as const satisfies PartialTranslation<typeof source>;

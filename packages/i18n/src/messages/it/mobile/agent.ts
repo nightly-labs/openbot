@@ -825,6 +825,7 @@ export const messages = {
   "mobile.agent.backgroundTasks.modelFooter":
     "Usato per le nuove attività in background anche se l’esecuzione in background è disattivata.",
   "mobile.agent.backgroundTasks.followMain": "Segui la chat principale",
+  "mobile.agent.backgroundTasks.valueDefault": "Predefinita",
   "mobile.agent.backgroundTasks.valuePrefer": "Preferisci background",
   "mobile.agent.backgroundTasks.valuePreferWithModel": "Preferisci background · {model}",
   "mobile.agent.backgroundTasks.readFailed": "Impossibile caricare le impostazioni delle attività in background.",

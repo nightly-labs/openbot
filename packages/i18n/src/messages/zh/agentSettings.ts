@@ -270,12 +270,12 @@ export const messages = {
   "agentSettings.runtime.workspaceEnforcedProcess":
     "整个 {provider} 进程都在沙盒中运行，因此在外部写入会失败。仅适用于 macOS。",
   "agentSettings.backgroundTasks.title": "后台任务",
-  "agentSettings.backgroundTasks.preferTitle": "优先后台执行",
-  "agentSettings.backgroundTasks.preferDescription": "将可独立完成的操作请求作为后台任务启动，让主对话保持畅通。",
+  "agentSettings.backgroundTasks.preferTitle": "优先在后台处理",
+  "agentSettings.backgroundTasks.preferDescription": "助手会尽量把任务交给独立话题处理，你可以继续聊天。",
   "agentSettings.backgroundTasks.modelTitle": "后台模型",
-  "agentSettings.backgroundTasks.modelDescription": "即使关闭“优先后台执行”，新启动的后台任务也会使用此模型。",
+  "agentSettings.backgroundTasks.modelDescription": "更换模型只会影响新建的后台任务。",
   "agentSettings.backgroundTasks.followMain": "跟随主对话",
-  "agentSettings.backgroundTasks.chooseModel": "选择模型",
+  "agentSettings.backgroundTasks.valueDefault": "默认",
   "agentSettings.backgroundTasks.valuePrefer": "优先后台",
   "agentSettings.backgroundTasks.valuePreferWithModel": "优先后台 · {model}",
 } as const satisfies PartialTranslation<typeof source>;

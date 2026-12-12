@@ -293,7 +293,7 @@ export const messages = {
   "agentSettings.backgroundTasks.modelDescription":
     "Utilisé pour les nouvelles tâches en arrière-plan même si le mode arrière-plan est désactivé.",
   "agentSettings.backgroundTasks.followMain": "Suivre le chat principal",
-  "agentSettings.backgroundTasks.chooseModel": "Choisir un modèle",
+  "agentSettings.backgroundTasks.valueDefault": "Par défaut",
   "agentSettings.backgroundTasks.valuePrefer": "Arrière-plan",
   "agentSettings.backgroundTasks.valuePreferWithModel": "Arrière-plan · {model}",
 } as const satisfies PartialTranslation<typeof source>;

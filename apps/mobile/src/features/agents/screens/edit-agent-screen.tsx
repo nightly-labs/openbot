@@ -570,8 +570,8 @@ function AgentForm({
             >
               <Typography.Paragraph>{t("mobile.agent.runtime.model")}</Typography.Paragraph>
             </SettingsRow>
-            <AgentBackupModelsRow agent={agent} server={host} available={available} />
             <AgentBackgroundWorkerRow agent={agent} server={host} available={available} />
+            <AgentBackupModelsRow agent={agent} server={host} available={available} />
             <AgentLiveVoiceRow agent={agent} />
           </SettingsSection>
           <SettingsSection title={t("mobile.agent.groups.knows")}>

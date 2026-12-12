@@ -808,6 +808,7 @@ export const messages = {
   "mobile.agent.backgroundTasks.modelFooter":
     "Arka planda yürütme kapalı olsa bile yeni başlatılan arka plan görevleri için kullanılır.",
   "mobile.agent.backgroundTasks.followMain": "Ana sohbeti izle",
+  "mobile.agent.backgroundTasks.valueDefault": "Varsayılan",
   "mobile.agent.backgroundTasks.valuePrefer": "Arka planı tercih et",
   "mobile.agent.backgroundTasks.valuePreferWithModel": "Arka planı tercih et · {model}",
   "mobile.agent.backgroundTasks.readFailed": "Arka plan görevi ayarları yüklenemedi.",

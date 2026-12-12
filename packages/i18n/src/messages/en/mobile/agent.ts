@@ -772,14 +772,13 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.record.changeFailedTitle": "Could not change the routine",
   "mobile.agent.record.resultDestination.saveFailedTitle": "Could not change where answers go",
   "mobile.agent.backgroundTasks.title": "Background tasks",
-  "mobile.agent.backgroundTasks.preferTitle": "Prefer background execution",
-  "mobile.agent.backgroundTasks.preferFooter":
-    "Start self-contained actionable requests as background tasks so main chat stays free.",
+  "mobile.agent.backgroundTasks.preferTitle": "Prefer background tasks",
+  "mobile.agent.backgroundTasks.preferFooter": "Let the agent work in a separate thread so you can keep chatting.",
   "mobile.agent.backgroundTasks.modelTitle": "Background model",
-  "mobile.agent.backgroundTasks.modelFooter":
-    "Used for newly started background tasks even when prefer background execution is off.",
+  "mobile.agent.backgroundTasks.modelFooter": "Changing the model only affects new background tasks.",
   "mobile.agent.backgroundTasks.followMain": "Follow main chat",
-  "mobile.agent.backgroundTasks.valuePrefer": "Prefer background",
-  "mobile.agent.backgroundTasks.valuePreferWithModel": "Prefer background · {model}",
+  "mobile.agent.backgroundTasks.valueDefault": "Default",
+  "mobile.agent.backgroundTasks.valuePrefer": "Preferred",
+  "mobile.agent.backgroundTasks.valuePreferWithModel": "Preferred · {model}",
   "mobile.agent.backgroundTasks.readFailed": "Could not load background task settings.",
 });

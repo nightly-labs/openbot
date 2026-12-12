@@ -882,6 +882,7 @@ export const messages = {
   "mobile.agent.backgroundTasks.modelTitle": "نموذج الخلفية",
   "mobile.agent.backgroundTasks.modelFooter": "يُستخدم للمهام الخلفية الجديدة حتى عند إيقاف تفضيل التنفيذ في الخلفية.",
   "mobile.agent.backgroundTasks.followMain": "اتّباع المحادثة الرئيسية",
+  "mobile.agent.backgroundTasks.valueDefault": "افتراضي",
   "mobile.agent.backgroundTasks.valuePrefer": "تفضيل الخلفية",
   "mobile.agent.backgroundTasks.valuePreferWithModel": "تفضيل الخلفية · {model}",
   "mobile.agent.backgroundTasks.readFailed": "تعذر تحميل إعدادات المهام الخلفية.",

@@ -240,7 +240,7 @@ export function AgentBackgroundWorkerRow(props: AgentHostFieldsProps) {
         ? t("mobile.agent.backgroundTasks.valuePrefer")
         : current.workerModel
           ? current.workerModel.model
-          : t("mobile.agent.backgroundTasks.followMain")
+          : t("mobile.agent.backgroundTasks.valueDefault")
     : undefined;
   return (
     <SettingsRow

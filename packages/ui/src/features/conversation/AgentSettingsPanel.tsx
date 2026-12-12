@@ -923,7 +923,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
     if (draft.preferBackgroundTasks && model) return t("agentSettings.backgroundTasks.valuePreferWithModel", { model });
     if (draft.preferBackgroundTasks) return t("agentSettings.backgroundTasks.valuePrefer");
     if (model) return model;
-    return t("agentSettings.backgroundTasks.followMain");
+    return t("agentSettings.backgroundTasks.valueDefault");
   };
 
   async function savePreferBackgroundTasks(next: boolean): Promise<void> {
@@ -1415,17 +1415,6 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                   onFastModeChange={props.onFastModeChange}
                 />
               </SettingsLinkGroup>
-              <Show when={props.backupModelsEditable}>
-                <SettingsLinkGroup inset>
-                  <SettingsLinkRow
-                    ref={pageRowRef("backup-models")}
-                    icon={<ArrowLeftRight aria-hidden="true" />}
-                    label={t("agentSettings.backupModels.title")}
-                    value={backupModelsSummary()}
-                    onClick={() => openPage("backup-models")}
-                  />
-                </SettingsLinkGroup>
-              </Show>
               <Show when={props.backgroundWorkerEditable}>
                 <SettingsLinkGroup inset>
                   <SettingsLinkRow
@@ -1434,6 +1423,17 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                     label={t("agentSettings.backgroundTasks.title")}
                     value={backgroundTasksSummary()}
                     onClick={() => openPage("background-tasks")}
+                  />
+                </SettingsLinkGroup>
+              </Show>
+              <Show when={props.backupModelsEditable}>
+                <SettingsLinkGroup inset>
+                  <SettingsLinkRow
+                    ref={pageRowRef("backup-models")}
+                    icon={<ArrowLeftRight aria-hidden="true" />}
+                    label={t("agentSettings.backupModels.title")}
+                    value={backupModelsSummary()}
+                    onClick={() => openPage("backup-models")}
                   />
                 </SettingsLinkGroup>
               </Show>
@@ -1608,7 +1608,6 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                 workerModel={draft.workerModel}
                 ownProvider={draft.runtime.provider}
                 ownModel={draft.runtime.model}
-                ownModelName={ownModelName()}
                 ownReasoningEffort={draft.runtime.reasoningEffort}
                 ownProviderAccountId={agentNextProviderAccountId(props.agent)}
                 agentStatus={props.agentStatus}

@@ -808,6 +808,7 @@ export const messages = {
   "mobile.agent.backgroundTasks.modelFooter":
     "Wird für neu gestartete Hintergrundaufgaben verwendet, auch wenn die Hintergrundausführung aus ist.",
   "mobile.agent.backgroundTasks.followMain": "Wie Hauptchat",
+  "mobile.agent.backgroundTasks.valueDefault": "Standard",
   "mobile.agent.backgroundTasks.valuePrefer": "Hintergrund bevorzugen",
   "mobile.agent.backgroundTasks.valuePreferWithModel": "Hintergrund bevorzugen · {model}",
   "mobile.agent.backgroundTasks.readFailed": "Einstellungen für Hintergrundaufgaben konnten nicht geladen werden.",

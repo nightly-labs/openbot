@@ -772,6 +772,7 @@ export const messages = {
   "mobile.agent.backgroundTasks.modelFooter":
     "백그라운드 실행 우선이 꺼져 있어도 새로 시작하는 백그라운드 작업에 사용됩니다.",
   "mobile.agent.backgroundTasks.followMain": "메인 채팅 따르기",
+  "mobile.agent.backgroundTasks.valueDefault": "기본값",
   "mobile.agent.backgroundTasks.valuePrefer": "백그라운드 우선",
   "mobile.agent.backgroundTasks.valuePreferWithModel": "백그라운드 우선 · {model}",
   "mobile.agent.backgroundTasks.readFailed": "백그라운드 작업 설정을 불러오지 못했습니다.",

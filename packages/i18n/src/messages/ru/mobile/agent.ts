@@ -869,6 +869,7 @@ export const messages = {
   "mobile.agent.backgroundTasks.modelFooter":
     "Используется для новых фоновых задач, даже если фоновое выполнение отключено.",
   "mobile.agent.backgroundTasks.followMain": "Как в основном чате",
+  "mobile.agent.backgroundTasks.valueDefault": "По умолчанию",
   "mobile.agent.backgroundTasks.valuePrefer": "Фон приоритетнее",
   "mobile.agent.backgroundTasks.valuePreferWithModel": "Фон приоритетнее · {model}",
   "mobile.agent.backgroundTasks.readFailed": "Не удалось загрузить настройки фоновых задач.",

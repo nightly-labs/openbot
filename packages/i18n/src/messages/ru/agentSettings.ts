@@ -334,7 +334,7 @@ export const messages = {
   "agentSettings.backgroundTasks.modelDescription":
     "Используется для новых фоновых задач, даже если фоновое выполнение отключено.",
   "agentSettings.backgroundTasks.followMain": "Как в основном чате",
-  "agentSettings.backgroundTasks.chooseModel": "Выбрать модель",
+  "agentSettings.backgroundTasks.valueDefault": "По умолчанию",
   "agentSettings.backgroundTasks.valuePrefer": "Фон приоритетнее",
   "agentSettings.backgroundTasks.valuePreferWithModel": "Фон приоритетнее · {model}",
 } as const satisfies PartialTranslation<typeof source>;

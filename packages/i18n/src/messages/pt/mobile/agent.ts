@@ -819,6 +819,7 @@ export const messages = {
   "mobile.agent.backgroundTasks.modelFooter":
     "Usado em novas tarefas em segundo plano mesmo quando a execução em segundo plano está desativada.",
   "mobile.agent.backgroundTasks.followMain": "Seguir chat principal",
+  "mobile.agent.backgroundTasks.valueDefault": "Padrão",
   "mobile.agent.backgroundTasks.valuePrefer": "Preferir segundo plano",
   "mobile.agent.backgroundTasks.valuePreferWithModel": "Preferir segundo plano · {model}",
   "mobile.agent.backgroundTasks.readFailed": "Não foi possível carregar as configurações de tarefas em segundo plano.",

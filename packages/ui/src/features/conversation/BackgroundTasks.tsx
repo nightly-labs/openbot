@@ -10,11 +10,10 @@ import {
   DEFAULT_PROVIDER_ACCOUNT_ID,
   type ProviderRuntimeStatus,
 } from "@openbot/contracts/ipc";
-import { Button, Cpu, Switch, Text } from "@openbot/ui";
+import { Cpu, Layers, Switch, Text } from "@openbot/ui";
 import { ProviderModelPicker } from "@openbot/ui/components/ProviderModelPicker";
 import { findModelOption } from "@openbot/ui/components/provider-accounts";
 import { SettingsLinkGroup } from "@openbot/ui/components/SettingsPanel";
-import { createSignal, Show } from "solid-js";
 import { useText } from "../../text";
 
 export interface BackgroundTasksPageProps {
@@ -22,7 +21,6 @@ export interface BackgroundTasksPageProps {
   workerModel: AgentWorkerModel | null;
   ownProvider: AgentProviderId;
   ownModel: AgentModelId;
-  ownModelName: string;
   ownReasoningEffort: AgentReasoningEffort;
   ownProviderAccountId?: string | null | undefined;
   agentStatus: AgentStatus;
@@ -42,8 +40,6 @@ export interface BackgroundTasksPageProps {
 
 export function BackgroundTasksPage(props: BackgroundTasksPageProps) {
   const { t } = useText();
-  const [choosing, setChoosing] = createSignal(false);
-  const showingPicker = () => props.workerModel !== null || choosing();
   const activeProvider = () => props.workerModel?.provider ?? props.ownProvider;
   const activeModel = () => props.workerModel?.model ?? props.ownModel;
   const activeAccountId = () =>
@@ -75,7 +71,6 @@ export function BackgroundTasksPage(props: BackgroundTasksPageProps) {
       accountId === null || accountId === undefined || accountId === DEFAULT_PROVIDER_ACCOUNT_ID
         ? undefined
         : accountId;
-    setChoosing(false);
     props.onWorkerModelChange({
       provider,
       model,
@@ -93,82 +88,76 @@ export function BackgroundTasksPage(props: BackgroundTasksPageProps) {
     pickWorkerModel(activeModel(), activeProvider(), activeAccountId(), effort);
   }
 
-  function followMainChat(): void {
-    setChoosing(false);
-    if (props.workerModel !== null) props.onWorkerModelChange(null);
+  function setFollowMain(follow: boolean): void {
+    if (follow) props.onWorkerModelChange(null);
+    else pickWorkerModel(props.ownModel, props.ownProvider, props.ownProviderAccountId, props.ownReasoningEffort);
   }
 
   return (
     <div class="backup-models-page">
-      <div class="agent-settings-notifications">
-        <div>
-          <strong>{t("agentSettings.backgroundTasks.preferTitle")}</strong>
-          <span>{t("agentSettings.backgroundTasks.preferDescription")}</span>
+      <Text as="p" variant="body-sm" tone="secondary" class="backup-models-intro">
+        {t("agentSettings.backgroundTasks.preferDescription")}
+      </Text>
+      <SettingsLinkGroup inset class="agent-settings-runtime-rows">
+        <div class="agent-settings-switch-row">
+          <span class="settings-link-label">
+            <span class="settings-link-icon">
+              <Layers aria-hidden="true" />
+            </span>
+            {t("agentSettings.backgroundTasks.preferTitle")}
+          </span>
+          <Switch
+            size="sm"
+            aria-label={t("agentSettings.backgroundTasks.preferTitle")}
+            checked={props.preferBackgroundTasks}
+            onChange={props.onPreferBackgroundTasksChange}
+          />
         </div>
-        <Switch
-          size="sm"
-          aria-label={t("agentSettings.backgroundTasks.preferTitle")}
-          checked={props.preferBackgroundTasks}
-          onChange={(next) => props.onPreferBackgroundTasksChange(next)}
-        />
-      </div>
+      </SettingsLinkGroup>
       <SettingsLinkGroup
         inset
         class="agent-settings-runtime-rows"
         title={t("agentSettings.backgroundTasks.modelTitle")}
       >
-        <Show
-          when={showingPicker()}
-          fallback={
-            <div class="agent-settings-notifications">
-              <div>
-                <strong>{t("agentSettings.backgroundTasks.followMain")}</strong>
-                <span>{props.ownModelName}</span>
-              </div>
-              <Button variant="outline" size="sm" type="button" onClick={() => setChoosing(true)}>
-                {t("agentSettings.backgroundTasks.chooseModel")}
-              </Button>
-            </div>
-          }
-        >
-          <ProviderModelPicker
-            variant="field"
-            icon={
-              <span class="settings-link-icon">
-                <Cpu aria-hidden="true" />
-              </span>
-            }
-            ariaLabel={t("agentSettings.backgroundTasks.modelTitle")}
-            provider={activeProvider()}
-            value={activeModel()}
-            agentStatus={props.agentStatus}
-            modelOptions={props.modelOptions}
-            runtimeStatuses={props.runtimeStatuses}
-            customProviders={props.customProviders}
-            customAgents={props.customAgents}
-            onDownloadProvider={props.onDownloadProvider}
-            onCancelProviderDownload={props.onCancelProviderDownload}
-            onConnectProvider={props.onConnectProvider}
-            canConnectProvider={props.canConnectProvider}
-            onManageProviders={props.onManageProviders}
-            disabledReason={t("agentSettings.runtime.modelUnavailable")}
-            accountChoice
-            providerAccountId={activeAccountId()}
-            workspaceOnly={props.workspaceOnly}
-            onChange={(nextModel, provider, accountId, effort) =>
-              pickWorkerModel(nextModel, provider, accountId, effort)
-            }
-            reasoningEffort={activeEffort()}
-            onReasoningEffortChange={(effort) => {
-              if (effort !== activeEffort() || props.workerModel === null) changeWorkerEffort(effort);
-            }}
+        <div class="agent-settings-switch-row">
+          <span class="settings-link-label">{t("agentSettings.backgroundTasks.followMain")}</span>
+          <Switch
+            size="sm"
+            aria-label={t("agentSettings.backgroundTasks.followMain")}
+            checked={props.workerModel === null}
+            onChange={setFollowMain}
           />
-          <div class="agent-settings-notifications">
-            <Button variant="ghost" size="sm" type="button" onClick={followMainChat}>
-              {t("agentSettings.backgroundTasks.followMain")}
-            </Button>
-          </div>
-        </Show>
+        </div>
+        <ProviderModelPicker
+          variant="field"
+          icon={
+            <span class="settings-link-icon">
+              <Cpu aria-hidden="true" />
+            </span>
+          }
+          ariaLabel={t("agentSettings.backgroundTasks.modelTitle")}
+          provider={activeProvider()}
+          value={activeModel()}
+          agentStatus={props.agentStatus}
+          modelOptions={props.modelOptions}
+          runtimeStatuses={props.runtimeStatuses}
+          customProviders={props.customProviders}
+          customAgents={props.customAgents}
+          onDownloadProvider={props.onDownloadProvider}
+          onCancelProviderDownload={props.onCancelProviderDownload}
+          onConnectProvider={props.onConnectProvider}
+          canConnectProvider={props.canConnectProvider}
+          onManageProviders={props.onManageProviders}
+          disabledReason={t("agentSettings.runtime.modelUnavailable")}
+          accountChoice
+          providerAccountId={activeAccountId()}
+          workspaceOnly={props.workspaceOnly}
+          onChange={(nextModel, provider, accountId, effort) => pickWorkerModel(nextModel, provider, accountId, effort)}
+          reasoningEffort={activeEffort()}
+          onReasoningEffortChange={(effort) => {
+            if (effort !== activeEffort() || props.workerModel === null) changeWorkerEffort(effort);
+          }}
+        />
       </SettingsLinkGroup>
       <Text as="p" class="agent-settings-runtime-note" variant="caption" tone="muted">
         {t("agentSettings.backgroundTasks.modelDescription")}

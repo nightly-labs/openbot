@@ -324,7 +324,7 @@ export const messages = {
   "agentSettings.backgroundTasks.modelDescription":
     "Używany dla nowo uruchamianych zadań w tle nawet gdy opcja wykonywania w tle jest wyłączona.",
   "agentSettings.backgroundTasks.followMain": "Jak główny czat",
-  "agentSettings.backgroundTasks.chooseModel": "Wybierz model",
+  "agentSettings.backgroundTasks.valueDefault": "Domyślny",
   "agentSettings.backgroundTasks.valuePrefer": "Preferuj tło",
   "agentSettings.backgroundTasks.valuePreferWithModel": "Preferuj tło · {model}",
 } as const satisfies PartialTranslation<typeof source>;

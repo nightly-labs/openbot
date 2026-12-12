@@ -262,7 +262,7 @@ export const messages = {
   "agentSettings.backgroundTasks.modelTitle": "โมเดลเบื้องหลัง",
   "agentSettings.backgroundTasks.modelDescription": "ใช้กับงานเบื้องหลังที่เริ่มใหม่แม้จะปิดการเน้นทำงานเบื้องหลังไว้",
   "agentSettings.backgroundTasks.followMain": "ตามแชตหลัก",
-  "agentSettings.backgroundTasks.chooseModel": "เลือกโมเดล",
+  "agentSettings.backgroundTasks.valueDefault": "ค่าเริ่มต้น",
   "agentSettings.backgroundTasks.valuePrefer": "เน้นเบื้องหลัง",
   "agentSettings.backgroundTasks.valuePreferWithModel": "เน้นเบื้องหลัง · {model}",
 } as const satisfies PartialTranslation<typeof source>;

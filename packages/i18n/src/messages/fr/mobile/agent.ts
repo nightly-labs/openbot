@@ -815,6 +815,7 @@ export const messages = {
   "mobile.agent.backgroundTasks.modelFooter":
     "Utilisé pour les nouvelles tâches en arrière-plan même si le mode arrière-plan est désactivé.",
   "mobile.agent.backgroundTasks.followMain": "Suivre le chat principal",
+  "mobile.agent.backgroundTasks.valueDefault": "Par défaut",
   "mobile.agent.backgroundTasks.valuePrefer": "Arrière-plan",
   "mobile.agent.backgroundTasks.valuePreferWithModel": "Arrière-plan · {model}",
   "mobile.agent.backgroundTasks.readFailed": "Impossible de charger les réglages des tâches en arrière-plan.",

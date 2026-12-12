@@ -746,6 +746,7 @@ export const messages = {
   "mobile.agent.backgroundTasks.modelTitle": "โมเดลเบื้องหลัง",
   "mobile.agent.backgroundTasks.modelFooter": "ใช้กับงานเบื้องหลังที่เริ่มใหม่แม้จะปิดการเน้นทำงานเบื้องหลังไว้",
   "mobile.agent.backgroundTasks.followMain": "ตามแชตหลัก",
+  "mobile.agent.backgroundTasks.valueDefault": "ค่าเริ่มต้น",
   "mobile.agent.backgroundTasks.valuePrefer": "เน้นเบื้องหลัง",
   "mobile.agent.backgroundTasks.valuePreferWithModel": "เน้นเบื้องหลัง · {model}",
   "mobile.agent.backgroundTasks.readFailed": "ไม่สามารถโหลดการตั้งค่างานเบื้องหลังได้",

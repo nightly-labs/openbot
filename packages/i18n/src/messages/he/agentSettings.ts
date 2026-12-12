@@ -287,7 +287,7 @@ export const messages = {
   "agentSettings.backgroundTasks.modelTitle": "מודל רקע",
   "agentSettings.backgroundTasks.modelDescription": "משמש למשימות רקע חדשות גם כשהעדפת הרצה ברקע כבויה.",
   "agentSettings.backgroundTasks.followMain": "כמו בצ׳אט הראשי",
-  "agentSettings.backgroundTasks.chooseModel": "בחר מודל",
+  "agentSettings.backgroundTasks.valueDefault": "ברירת מחדל",
   "agentSettings.backgroundTasks.valuePrefer": "העדפת רקע",
   "agentSettings.backgroundTasks.valuePreferWithModel": "העדפת רקע · {model}",
 } as const satisfies PartialTranslation<typeof source>;

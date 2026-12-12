@@ -343,7 +343,7 @@ export const messages = {
   "agentSettings.backgroundTasks.modelDescription":
     "يُستخدم للمهام الخلفية الجديدة حتى عند إيقاف تفضيل التنفيذ في الخلفية.",
   "agentSettings.backgroundTasks.followMain": "اتّباع المحادثة الرئيسية",
-  "agentSettings.backgroundTasks.chooseModel": "اختيار نموذج",
+  "agentSettings.backgroundTasks.valueDefault": "افتراضي",
   "agentSettings.backgroundTasks.valuePrefer": "تفضيل الخلفية",
   "agentSettings.backgroundTasks.valuePreferWithModel": "تفضيل الخلفية · {model}",
 } as const satisfies PartialTranslation<typeof source>;

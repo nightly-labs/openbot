@@ -792,6 +792,7 @@ export const messages = {
   "mobile.agent.backgroundTasks.modelTitle": "מודל רקע",
   "mobile.agent.backgroundTasks.modelFooter": "משמש למשימות רקע חדשות גם כשהעדפת הרצה ברקע כבויה.",
   "mobile.agent.backgroundTasks.followMain": "כמו בצ׳אט הראשי",
+  "mobile.agent.backgroundTasks.valueDefault": "ברירת מחדל",
   "mobile.agent.backgroundTasks.valuePrefer": "העדפת רקע",
   "mobile.agent.backgroundTasks.valuePreferWithModel": "העדפת רקע · {model}",
   "mobile.agent.backgroundTasks.readFailed": "לא ניתן לטעון את הגדרות משימות הרקע.",
