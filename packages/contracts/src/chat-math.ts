@@ -9,9 +9,22 @@ const DISPLAY_DELIMITERS = [
   ["\\[", "\\]"],
 ] as const;
 
+const AMOUNT_BEFORE_DOLLAR = /(?:^|\d)[ \u00a0\u2009\u202f]?$/u;
+const TEXT_AFTER_AMOUNT_DOLLAR = /^(?:[\s,.;:!?)\]}]|$)/u;
+
 export function chatMathStart(source: string): number | undefined {
-  const index = source.search(/\$|\\[([]/u);
-  return index === -1 ? undefined : index;
+  for (const match of source.matchAll(/\$|\\[([]/gu)) {
+    if (!isAmountDollar(source, match.index)) return match.index;
+  }
+  return undefined;
+}
+
+function isAmountDollar(source: string, index: number): boolean {
+  return (
+    source[index] === "$" &&
+    AMOUNT_BEFORE_DOLLAR.test(source.slice(Math.max(0, index - 2), index)) &&
+    TEXT_AFTER_AMOUNT_DOLLAR.test(source.slice(index + 1, index + 2))
+  );
 }
 
 export function inlineChatMath(source: string): ChatMath | null {
