@@ -223,6 +223,7 @@ export const messages = {
   "mobile.chat.question.confirmAction": "Potwierdzić: {action}?",
   "mobile.chat.question.confirmAccept": "Potwierdź",
   "mobile.chat.question.holdHint": "Przytrzymaj przycisk, aby potwierdzić.",
+  "mobile.chat.question.adminOnly": "Tylko właściciel serwera lub administrator może wybrać tę akcję.",
   "mobile.chat.question.preview": "Podgląd",
   "mobile.chat.question.showAllPreview": "Pokaż całość",
   "mobile.chat.question.copyPreviewFailed": "Nie można skopiować wersji roboczej",

@@ -241,6 +241,7 @@ export const messages = {
   "mobile.chat.question.confirmAction": "تأكيد: {action}؟",
   "mobile.chat.question.confirmAccept": "تأكيد",
   "mobile.chat.question.holdHint": "المس الزر مع الاستمرار للتأكيد.",
+  "mobile.chat.question.adminOnly": "يمكن لمالك الخادم أو المسؤول فقط اختيار هذا الإجراء.",
   "mobile.chat.question.preview": "معاينة",
   "mobile.chat.question.showAllPreview": "عرض الكل",
   "mobile.chat.question.copyPreviewFailed": "تعذّر نسخ المسودة",

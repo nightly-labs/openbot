@@ -160,6 +160,7 @@ export const messages = {
   "mobile.chat.question.confirmAction": "確認: {action}?",
   "mobile.chat.question.confirmAccept": "確認",
   "mobile.chat.question.holdHint": "ボタンを長押しして確認します。",
+  "mobile.chat.question.adminOnly": "この操作を選べるのはサーバーのオーナーまたは管理者だけです。",
   "mobile.chat.question.preview": "プレビュー",
   "mobile.chat.question.showAllPreview": "すべて表示",
   "mobile.chat.question.copyPreviewFailed": "下書きをコピーできませんでした",

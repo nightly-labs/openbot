@@ -160,6 +160,7 @@ export const messages = {
   "mobile.chat.question.confirmAction": "Onayla: {action}?",
   "mobile.chat.question.confirmAccept": "Onayla",
   "mobile.chat.question.holdHint": "Onaylamak için düğmeyi basılı tutun.",
+  "mobile.chat.question.adminOnly": "Bu işlemi yalnızca sunucu sahibi veya bir yönetici seçebilir.",
   "mobile.chat.question.preview": "Önizleme",
   "mobile.chat.question.showAllPreview": "Tümünü göster",
   "mobile.chat.question.copyPreviewFailed": "Taslak kopyalanamadı",

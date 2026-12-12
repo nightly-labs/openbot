@@ -80,6 +80,7 @@ export function ConversationQuestionPrompt(props: {
                   elementRef={(element) => props.elementRef?.(element)}
                   onAnswer={answer}
                   canEditPreview={serverSupportsCapability(view.server, UI_BLOCK_PREVIEW_EDIT_CAPABILITY)}
+                  privilegedActionsAllowed={!(view.server?.kind === "remote" && view.server.role === "member")}
                   onUnsentPreviewChange={keepUnsentPromptAnswer}
                   onUnsavedKeyChange={props.onUnsavedKeyChange}
                   onAnswered={presentResolution}

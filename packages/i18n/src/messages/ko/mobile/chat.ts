@@ -159,6 +159,7 @@ export const messages = {
   "mobile.chat.question.confirmAction": "{action}을(를) 확인할까요?",
   "mobile.chat.question.confirmAccept": "확인",
   "mobile.chat.question.holdHint": "버튼을 길게 눌러 확인하세요.",
+  "mobile.chat.question.adminOnly": "서버 소유자 또는 관리자만 이 작업을 선택할 수 있어요.",
   "mobile.chat.question.preview": "미리 보기",
   "mobile.chat.question.showAllPreview": "모두 보기",
   "mobile.chat.question.copyPreviewFailed": "초안을 복사할 수 없습니다",

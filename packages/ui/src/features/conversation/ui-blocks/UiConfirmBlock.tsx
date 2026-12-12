@@ -5,6 +5,7 @@ import {
   type UiActionStyle,
   type UiBlockResponse,
   type UiConfirmBlock as UiConfirmSpec,
+  uiBlockActionIsPrivileged,
   uiConfirmPreviewEditable,
 } from "@openbot/contracts/ui-blocks";
 import { Button, NativeSelect, Textarea } from "@openbot/ui";
@@ -30,6 +31,7 @@ export interface UiConfirmBlockProps extends Omit<UiBlockProps<UiConfirmSpec>, "
   renderPreview?: ((markdown: string) => JSX.Element) | undefined;
   canEditPreview?: boolean | undefined;
   onDraftChange?: ((draft: string | undefined) => void) | undefined;
+  privilegedActionsAllowed?: boolean | undefined;
 }
 
 function actionStyle(action: UiAction): UiActionStyle {
@@ -108,6 +110,7 @@ function countdownClock(totalSeconds: number): string {
 export function UiConfirmBlock(props: UiConfirmBlockProps) {
   const { t } = useText();
   const hintId = createUniqueId();
+  const refusedId = createUniqueId();
   const state = () => uiBlockState(props);
   const frozen = () => state().status !== "pending";
   const locked = () => frozen() || props.disabled === true || props.busy === true;
@@ -115,7 +118,10 @@ export function UiConfirmBlock(props: UiConfirmBlockProps) {
   const holdsPrimary = () => props.spec.danger === true || props.spec.confirmHold !== undefined;
   const isHeld = (action: UiAction) =>
     actionStyle(action) === "danger" || (holdsPrimary() && actionStyle(action) === "primary");
-  const anyHeld = () => props.spec.actions.some(isHeld);
+  const allowed = (action: UiAction) =>
+    props.privilegedActionsAllowed !== false || !uiBlockActionIsPrivileged(props.spec, action.id);
+  const anyHeld = () => props.spec.actions.some((action) => isHeld(action) && allowed(action));
+  const anyRefused = () => props.spec.actions.some((action) => !allowed(action));
   const autoAnswer = () => state().autoAnswer;
   const [now, setNow] = createSignal(Date.now());
   createEffect(
@@ -156,7 +162,7 @@ export function UiConfirmBlock(props: UiConfirmBlockProps) {
   let confirmButton: HTMLButtonElement | undefined;
 
   function askAgain(action: UiAction): void {
-    if (locked()) return;
+    if (locked() || !allowed(action)) return;
     setConfirming(action);
     flush();
     confirmButton?.focus();
@@ -185,7 +191,7 @@ export function UiConfirmBlock(props: UiConfirmBlockProps) {
   }
 
   function respond(action: UiAction): void {
-    if (locked() || blankDraft()) return;
+    if (locked() || blankDraft() || !allowed(action)) return;
     setConfirming(undefined);
     if (opensEditor(action)) {
       startEditing();
@@ -216,8 +222,8 @@ export function UiConfirmBlock(props: UiConfirmBlockProps) {
               <UiHoldButton
                 holdMs={holdMs()}
                 variant={BUTTON_VARIANT[actionStyle(action)]}
-                disabled={locked() || blankDraft()}
-                describedBy={hintId}
+                disabled={locked() || blankDraft() || !allowed(action)}
+                describedBy={allowed(action) ? hintId : refusedId}
                 ref={(element) => actionButtons.set(action.id, element)}
                 onComplete={() => respond(action)}
                 onClickWithoutHold={() => askAgain(action)}
@@ -230,7 +236,8 @@ export function UiConfirmBlock(props: UiConfirmBlockProps) {
                 type="button"
                 size="sm"
                 variant={BUTTON_VARIANT[actionStyle(action)]}
-                disabled={locked() || blankDraft()}
+                disabled={locked() || blankDraft() || !allowed(action)}
+                aria-describedby={allowed(action) ? undefined : refusedId}
                 ref={(element: HTMLButtonElement) => {
                   actionButtons.set(action.id, element);
                 }}
@@ -336,6 +343,11 @@ export function UiConfirmBlock(props: UiConfirmBlockProps) {
             </div>
           </fieldset>
         )}
+      </Show>
+      <Show when={!frozen() && anyRefused()}>
+        <p id={refusedId} class="ui-block-hint">
+          {t("error.backend.uiBlockActionNotAllowed")}
+        </p>
       </Show>
       <Show when={!frozen() && !confirming() && anyHeld()}>
         <p id={hintId} class="ui-block-hint">

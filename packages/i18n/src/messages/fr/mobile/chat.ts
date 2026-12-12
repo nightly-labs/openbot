@@ -162,6 +162,7 @@ export const messages = {
   "mobile.chat.question.confirmAction": "Confirmer : {action} ?",
   "mobile.chat.question.confirmAccept": "Confirmer",
   "mobile.chat.question.holdHint": "Maintenez le bouton enfoncé pour confirmer.",
+  "mobile.chat.question.adminOnly": "Seul le propriétaire du serveur ou un administrateur peut choisir cette action.",
   "mobile.chat.question.preview": "Aperçu",
   "mobile.chat.question.showAllPreview": "Tout afficher",
   "mobile.chat.question.copyPreviewFailed": "Impossible de copier le brouillon",

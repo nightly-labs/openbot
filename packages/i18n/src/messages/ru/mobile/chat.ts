@@ -220,6 +220,7 @@ export const messages = {
   "mobile.chat.question.confirmAction": "Подтвердить: {action}?",
   "mobile.chat.question.confirmAccept": "Подтвердить",
   "mobile.chat.question.holdHint": "Удерживайте кнопку, чтобы подтвердить.",
+  "mobile.chat.question.adminOnly": "Это действие может выбрать только владелец или админ сервера.",
   "mobile.chat.question.preview": "Предпросмотр",
   "mobile.chat.question.showAllPreview": "Показать всё",
   "mobile.chat.question.copyPreviewFailed": "Не удалось скопировать черновик",
