@@ -961,6 +961,10 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                 props.subagents && message().kind === "subagents" ? message().subagents : undefined;
               const memberAuthorShown = () =>
                 author(message()).kind === "member" ? !continuesRunIds().has(message().id) : undefined;
+              const referencedAuthorName = () => {
+                const quoted = referenced(message());
+                return quoted && otherSender(quoted) ? author(quoted).name : undefined;
+              };
               const actionsBeside = () =>
                 author(message()).kind === "you" ||
                 (props.traceAbove !== undefined &&
@@ -1097,6 +1101,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                           macWindowControls={props.macWindowControls}
                           remoteContent={props.remoteContent}
                           referencedMessage={referenced(message())}
+                          referencedAuthorName={referencedAuthorName()}
                           onOpenReference={() => {
                             const id = message().replyToMessageId;
                             if (id) showMessage(id);
