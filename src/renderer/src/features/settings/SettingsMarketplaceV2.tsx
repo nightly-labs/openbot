@@ -44,7 +44,7 @@ export function SettingsMarketplaceV2(props: {
   createEffect(
     () => props.serverId,
     (serverId) => {
-      generation += 1;
+      const current = ++generation;
       setAgents([]);
       setAgentId(null);
       setSkills([]);
@@ -53,11 +53,15 @@ export function SettingsMarketplaceV2(props: {
       setInstalled(new Set<string>());
       void window.openbot.agent.listAgents(serverId).then(
         (loaded) => {
+          if (current !== generation) return;
           setAgents(loaded);
           setAgentId(loaded[0]?.id ?? null);
           void search(true);
         },
-        (cause: unknown) => setError(errorMessage(cause, t("settings.experimental.marketplaceV2.loadFailed"))),
+        (cause: unknown) => {
+          if (current === generation)
+            setError(errorMessage(cause, t("settings.experimental.marketplaceV2.loadFailed")));
+        },
       );
     },
   );
