@@ -47,8 +47,9 @@ export interface SelectionActionsPosition {
 
 export function messageTextSelection(selection: Selection | null): MessageTextSelection | null {
   if (selection?.rangeCount !== 1 || selection.isCollapsed) return null;
-  const range = selection.getRangeAt(0);
-  if (range.collapsed) return null;
+  const selected = selection.getRangeAt(0);
+  const range = selectedTextRange(selected);
+  if (!range) return null;
   const startBlock = messageTextBlock(range.startContainer);
   const endBlock = messageTextBlock(range.endContainer);
   if (!startBlock || startBlock !== endBlock) return null;
@@ -57,8 +58,56 @@ export function messageTextSelection(selection: Selection | null): MessageTextSe
     .toString()
     .replace(/\u00a0/gu, " ")
     .trim();
-  if (!messageId || !text || rangeIntersectsInteractiveContent(range, startBlock)) return null;
-  return { messageId, text, range: range.cloneRange() };
+  if (!messageId || !text || rangeIntersectsInteractiveContent(selected, startBlock)) return null;
+  return { messageId, text, range };
+}
+
+function selectedTextRange(range: Range): Range | null {
+  const walker = document.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT);
+  const first = nearestSelectedText(range, textAtOrAfter(walker, range.startContainer, range.startOffset), () =>
+    walker.nextNode(),
+  );
+  const last =
+    first &&
+    nearestSelectedText(range, textAtOrBefore(walker, range.endContainer, range.endOffset), () =>
+      walker.previousNode(),
+    );
+  if (!first || !last) return null;
+  const narrowed = range.cloneRange();
+  if (first !== range.startContainer) narrowed.setStart(first, 0);
+  if (last !== range.endContainer) narrowed.setEnd(last, last.length);
+  return narrowed;
+}
+
+function nearestSelectedText(range: Range, start: Node | null, step: () => Node | null): Text | null {
+  for (let node = start; node instanceof Text && range.intersectsNode(node); node = step()) {
+    if (selectedPart(range, node).trim()) return node;
+  }
+  return null;
+}
+
+function textAtOrAfter(walker: TreeWalker, container: Node, offset: number): Node | null {
+  walker.currentNode = container;
+  if (container instanceof Text) return container;
+  const child = container.childNodes[offset];
+  if (!child) return walker.nextSibling();
+  walker.currentNode = child;
+  return child instanceof Text ? child : walker.nextNode();
+}
+
+function textAtOrBefore(walker: TreeWalker, container: Node, offset: number): Node | null {
+  walker.currentNode = container;
+  if (container instanceof Text) return container;
+  const child = container.childNodes[offset - 1];
+  if (!child) return walker.previousNode();
+  walker.currentNode = child;
+  return child instanceof Text ? child : (walker.lastChild() ?? walker.previousNode());
+}
+
+function selectedPart(range: Range, text: Text): string {
+  const start = text === range.startContainer ? range.startOffset : 0;
+  const end = text === range.endContainer ? range.endOffset : text.length;
+  return text.data.slice(start, end);
 }
 
 export function selectionActionsPosition(
