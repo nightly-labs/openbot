@@ -430,6 +430,8 @@ export const messages = defineMessages("settings", {
   "settings.experimental.systemPrompts.save": "Save",
   "settings.experimental.systemPrompts.reset": "Reset",
   "settings.experimental.systemPrompts.loadFailed": "The system prompts could not be loaded.",
+  "settings.experimental.systemPrompts.unsupported":
+    "This server does not support custom system prompts. Update the server to use them.",
   "settings.experimental.systemPrompts.saveFailed": "The system prompts could not be saved.",
   "settings.tab.billing.title": "Billing",
   "settings.tab.billing.description": "License, server plans, payment method and invoices.",
