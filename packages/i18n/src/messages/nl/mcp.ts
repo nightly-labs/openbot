@@ -107,6 +107,13 @@ export const messages = {
   "mcp.panel.useAddress": "Dit adres gebruiken",
   "mcp.panel.signInTo": "Inloggen bij {name}",
   "mcp.panel.noSignInNeeded": "{name} heeft geen inlog nodig. Het werkt al.",
+  "mcp.panel.signInAppNeeded":
+    "De inlogserver kan OpenBot niet als app registreren. Voeg een inlog-app toe in het onderdeel Inlog-app om in te loggen.",
+  "mcp.panel.signInAppNeededTools": {
+    one: "De server antwoordt en heeft {count} tool. De inlogserver kan OpenBot niet als app registreren. Voeg een inlog-app toe in het onderdeel Inlog-app om in te loggen.",
+    other:
+      "De server antwoordt en heeft {count} tools. De inlogserver kan OpenBot niet als app registreren. Voeg een inlog-app toe in het onderdeel Inlog-app om in te loggen.",
+  },
   "mcp.panel.signInWaiting": {
     one: "Rond het inloggen af in je browser. OpenBot stopt met wachten na {count} minuut.",
     other: "Rond het inloggen af in je browser. OpenBot stopt met wachten na {count} minuten.",

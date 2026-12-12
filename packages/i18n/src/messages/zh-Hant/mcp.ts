@@ -101,6 +101,12 @@ export const messages = {
   "mcp.panel.useAddress": "使用此地址",
   "mcp.panel.signInTo": "登入到 {name}",
   "mcp.panel.noSignInNeeded": "{name} 無需登入，可以直接使用。",
+  "mcp.panel.signInAppNeeded": "登入伺服器無法將 OpenBot 註冊為應用。要登入，請在「登入應用」部分新增登入應用。",
+  "mcp.panel.signInAppNeededTools": {
+    one: "伺服器有響應，共有 {count} 個工具。登入伺服器無法將 OpenBot 註冊為應用。要登入，請在「登入應用」部分新增登入應用。",
+    other:
+      "伺服器有響應，共有 {count} 個工具。登入伺服器無法將 OpenBot 註冊為應用。要登入，請在「登入應用」部分新增登入應用。",
+  },
   "mcp.panel.signInWaiting": {
     other: "請在瀏覽器中完成登入。{count} 分鐘後 OpenBot 將停止等待。",
   },

@@ -110,6 +110,13 @@ export const messages = {
   "mcp.panel.useAddress": "Diese Adresse nutzen",
   "mcp.panel.signInTo": "Bei {name} anmelden",
   "mcp.panel.noSignInNeeded": "{name} braucht keine Anmeldung. Es funktioniert bereits.",
+  "mcp.panel.signInAppNeeded":
+    "Der Anmeldeserver kann OpenBot nicht als Anwendung registrieren. Füge zum Anmelden im Bereich Anmelde-App eine Anmelde-App hinzu.",
+  "mcp.panel.signInAppNeededTools": {
+    one: "Der Server antwortet und hat {count} Werkzeug. Sein Anmeldeserver kann OpenBot nicht als Anwendung registrieren. Füge zum Anmelden im Bereich Anmelde-App eine Anmelde-App hinzu.",
+    other:
+      "Der Server antwortet und hat {count} Werkzeuge. Sein Anmeldeserver kann OpenBot nicht als Anwendung registrieren. Füge zum Anmelden im Bereich Anmelde-App eine Anmelde-App hinzu.",
+  },
   "mcp.panel.signInWaiting": {
     one: "Schließe die Anmeldung im Browser ab. OpenBot wartet höchstens {count} Minute.",
     other: "Schließe die Anmeldung im Browser ab. OpenBot wartet höchstens {count} Minuten.",
