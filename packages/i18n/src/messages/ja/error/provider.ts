@@ -708,6 +708,7 @@ export const messages = {
   "error.provider.museRequestUnsupported": "この Muse サーバーのリクエストには対応していません。",
   "error.provider.museConnectionFailed":
     "Muse への接続に失敗しました。保存された履歴を復元するには、会話を再開してください。",
+  "error.provider.museChatStopped": "この返信の途中で Muse が停止しました。メッセージをもう一度送信してください。",
   "error.provider.museUnknownSession": "不明な Muse セッションです。",
   "error.provider.museInvalidToolResult": "OpenBot ツールの結果が無効です。",
   "error.provider.museMcpRequired": "Muse はセッションの MCP サーバーに対応している必要があります。",

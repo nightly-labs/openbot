@@ -639,6 +639,7 @@ export const messages = {
   "error.provider.museHistoryRequired": "يجب أن يحتفظ Muse بسجل الجلسة.",
   "error.provider.museRequestUnsupported": "طلب خادم Muse غير مدعوم.",
   "error.provider.museConnectionFailed": "فشل اتصال Muse. استأنف المحادثة لاستعادة سجلها المحفوظ.",
+  "error.provider.museChatStopped": "توقف Muse أثناء هذا الرد. أرسل رسالتك مرة أخرى.",
   "error.provider.museUnknownSession": "جلسة Muse غير معروفة.",
   "error.provider.museInvalidToolResult": "نتيجة أداة OpenBot غير صالحة.",
   "error.provider.museMcpRequired": "يجب أن يدعم Muse خوادم MCP للجلسة.",

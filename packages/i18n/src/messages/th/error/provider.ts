@@ -608,6 +608,7 @@ export const messages = {
   "error.provider.museHistoryRequired": "Muse ต้องเก็บประวัติเซสชันไว้",
   "error.provider.museRequestUnsupported": "ไม่รองรับคำขอจากเซิร์ฟเวอร์ Muse นี้",
   "error.provider.museConnectionFailed": "เชื่อมต่อ Muse ไม่สำเร็จ กลับไปทำบทสนทนาต่อเพื่อกู้คืนประวัติที่บันทึกไว้",
+  "error.provider.museChatStopped": "Muse หยุดทำงานระหว่างตอบกลับนี้ ส่งข้อความของคุณอีกครั้ง",
   "error.provider.museUnknownSession": "ไม่รู้จักเซสชัน Muse",
   "error.provider.museInvalidToolResult": "ผลลัพธ์เครื่องมือ OpenBot ไม่ถูกต้อง",
   "error.provider.museMcpRequired": "Muse ต้องรองรับเซิร์ฟเวอร์ MCP ของเซสชัน",

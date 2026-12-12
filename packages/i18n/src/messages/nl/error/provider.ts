@@ -686,6 +686,7 @@ export const messages = {
   "error.provider.museRequestUnsupported": "Niet-ondersteund serververzoek van Muse.",
   "error.provider.museConnectionFailed":
     "Verbinding met Muse is mislukt. Hervat het gesprek om de opgeslagen geschiedenis te herstellen.",
+  "error.provider.museChatStopped": "Muse is tijdens dit antwoord gestopt. Stuur je bericht opnieuw.",
   "error.provider.museUnknownSession": "Onbekende Muse-sessie.",
   "error.provider.museInvalidToolResult": "Ongeldig resultaat van een OpenBot-tool.",
   "error.provider.museMcpRequired": "Muse moet MCP-servers per sessie ondersteunen.",

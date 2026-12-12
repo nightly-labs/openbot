@@ -662,6 +662,7 @@ export const messages = defineMessages("error.provider", {
   "error.provider.museRequestUnsupported": "Unsupported Muse server request.",
   "error.provider.museConnectionFailed":
     "Muse connection failed. Resume the conversation to recover its saved history.",
+  "error.provider.museChatStopped": "Muse stopped during this reply. Send your message again.",
   "error.provider.museUnknownSession": "Unknown Muse session.",
   "error.provider.museInvalidToolResult": "Invalid OpenBot tool result.",
   "error.provider.museMcpRequired": "Muse must support session MCP servers.",

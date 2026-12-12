@@ -683,6 +683,7 @@ export const messages = {
   "error.provider.museRequestUnsupported": "Desteklenmeyen Muse sunucu isteği.",
   "error.provider.museConnectionFailed":
     "Muse bağlantısı başarısız oldu. Kayıtlı geçmişini kurtarmak için konuşmayı sürdürün.",
+  "error.provider.museChatStopped": "Muse bu yanıt sırasında durdu. Mesajınızı yeniden gönderin.",
   "error.provider.museUnknownSession": "Bilinmeyen Muse oturumu.",
   "error.provider.museInvalidToolResult": "Geçersiz OpenBot aracı sonucu.",
   "error.provider.museMcpRequired": "Muse oturum MCP sunucularını desteklemelidir.",
