@@ -204,13 +204,15 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
   "app.keep-awake": {
     title: "Keep this computer awake",
     place: `${APP} > App behavior`,
-    about: "Prevent sleep while agents work, so routines and long tasks continue.",
+    about:
+      "Prevent sleep while agents work, so routines and long tasks continue. Only in the OpenBot desktop app on macOS and Windows: the desktop app on Linux does not have it, and there the card has no Open button.",
     words: "sleep caffeinate prevent sleep idle lid power",
   },
   "app.keep-awake-on-battery": {
     title: "Also on battery",
     place: `${APP} > App behavior`,
-    about: "Keep the computer awake also when it is not plugged in.",
+    about:
+      "Keep the computer awake also when it is not plugged in. Only in the OpenBot desktop app on macOS and Windows: the desktop app on Linux does not have it.",
     words: "battery power sleep",
   },
   "island.show": {
