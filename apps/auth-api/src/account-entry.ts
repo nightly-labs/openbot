@@ -35,8 +35,8 @@ export default class AccountWorker extends WorkerEntrypoint<WorkerBindings & { L
     return handler.scheduled(controller, this.env);
   }
 
-  async #read<Value>(load: () => Promise<Value>) {
-    const { value } = await withD1ReplicaReads(this.env.DB, null, load);
+  async #read<Value>(load: () => Promise<Value>, isMissing: (value: Value) => boolean = (value) => value === null) {
+    const { value } = await withD1ReplicaReads(this.env.DB, null, load, isMissing);
     return value;
   }
 
@@ -50,16 +50,19 @@ export default class AccountWorker extends WorkerEntrypoint<WorkerBindings & { L
     return this.#read(siteData.readMarketplaceSitemapListings);
   }
   hostedArtifact(label: string) {
-    return siteData.hostedArtifact(label);
+    return this.#read(
+      () => siteData.hostedArtifact(label),
+      (page) => page.state === "missing",
+    );
   }
   agentTemplate(id: string) {
-    return siteData.agentTemplate(id);
+    return this.#read(() => siteData.agentTemplate(id));
   }
   agentListing(id: string) {
-    return siteData.agentListing(id);
+    return this.#read(() => siteData.agentListing(id));
   }
   skill(slug: string) {
-    return siteData.skill(slug);
+    return this.#read(() => siteData.skill(slug));
   }
   referral(code: string) {
     return this.#read(() => siteData.referral(code));
