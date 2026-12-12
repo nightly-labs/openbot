@@ -130,6 +130,19 @@ export const messages = {
   "server.local.deleteConfirmTitle": "Supprimer {name} ?",
   "server.local.deleteConfirmDescription":
     "OpenBot arrête le serveur et place ses agents, discussions et fichiers dans la corbeille.",
+  "server.local.deleteDefaultDescription":
+    "OpenBot redémarre. Il conserve la base de données, les discussions et les dossiers des agents pendant 30 jours, puis les place dans la corbeille du système. Les fichiers partagés, les téléchargements et les autres serveurs restent en place.",
+  "server.local.pairingHost": "Mobile Connect utilise {name}.",
+  "server.local.pairingUnavailable":
+    "Choisissez un serveur qui vous appartient pour associer un téléphone ou connectez-vous sur votre téléphone.",
+  "server.local.deletedDefault": "Serveur local supprimé",
+  "server.local.retention": "Vous pouvez restaurer ce serveur pendant 30 jours après sa suppression.",
+  "server.local.restore": "Restaurer le serveur",
+  "server.local.restoreDescription":
+    "OpenBot restaure les fichiers locaux et redémarre. Vous devrez peut-être réinviter les membres.",
+  "server.local.discard": "Mettre à la corbeille",
+  "server.local.discardDescription":
+    "OpenBot va placer les fichiers dans la corbeille du système. Vous ne pourrez plus restaurer ce serveur dans OpenBot.",
   "server.local.deleting": "Suppression du serveur…",
   "server.local.deletedTitle": "{name} supprimé",
   "server.install.title": "Nouveau serveur sur un autre ordinateur",

@@ -199,6 +199,7 @@ export class TeamStore {
   #writeChain: Deferred.Deferred<void> | null = null;
   #unreadableFile = false;
   #readOnly = false;
+  #defaultServerDeleted = false;
 
   constructor(path: string, legacyPath: string | null = null) {
     this.#path = path;
@@ -398,6 +399,21 @@ export class TeamStore {
 
   getMemberAccountId(memberId: string): string | null {
     return this.#state?.members.find((member) => member.id === memberId)?.accountId ?? null;
+  }
+
+  readonly withDefaultServerDeletion = Effect.fn("TeamStore.withDefaultServerDeletion")(
+    function* (this: TeamStore, save: Effect.Effect<void, RemoteWorkflowError>) {
+      yield* save;
+      this.#defaultServerDeleted = true;
+    },
+    (operation) => this.#queueWrite(operation),
+  ).bind(this);
+
+  assertDefaultServerOwner(user: CentralAuthUser): void {
+    if (this.#unreadableFile || this.#readOnly) throw new TeamStoreError(sourceText("error.team.serverFileUnreadable"));
+    if (this.#file.hosts.some((host) => host !== this.#state))
+      throw new TeamStoreError(sourceText("error.remote.localServerShared"));
+    if (this.#state) this.assertOwnerAccount(user);
   }
 
   assertOwnerAccount(user: CentralAuthUser): void {
@@ -1537,13 +1553,26 @@ export class TeamStore {
       });
     }
     const snapshot = structuredClone(this.#file);
+    yield* this.#queueWrite(
+      Effect.gen({ self: this }, function* () {
+        const content = yield* remoteDecode(() => `${JSON.stringify(snapshot)}\n`);
+        yield* TeamStoreFiles.use((files) => files.write(this.#path, content));
+      }),
+    );
+  });
+
+  readonly #queueWrite = Effect.fn("TeamStore.queueWrite")(function* <R>(
+    this: TeamStore,
+    operation: Effect.Effect<void, RemoteWorkflowError, R>,
+  ) {
     const previous = this.#writeChain;
     const pending = Deferred.makeUnsafe<void>();
     this.#writeChain = pending;
     yield* Effect.gen({ self: this }, function* () {
       if (previous) yield* Deferred.await(previous);
-      const content = yield* remoteDecode(() => `${JSON.stringify(snapshot)}\n`);
-      yield* TeamStoreFiles.use((files) => files.write(this.#path, content));
+      if (this.#defaultServerDeleted)
+        return yield* new RemoteWorkflowError({ cause: new TeamStoreError(sourceText("error.team.serverNotActive")) });
+      yield* operation;
     }).pipe(
       Effect.ensuring(
         Effect.gen({ self: this }, function* () {
@@ -1552,7 +1581,7 @@ export class TeamStore {
         }),
       ),
     );
-  });
+  }, Effect.uninterruptible);
 }
 
 export function fingerprint(publicKey: string): string {

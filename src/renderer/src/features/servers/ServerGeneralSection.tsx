@@ -109,7 +109,15 @@ export function createServerGeneralSection(host: ServerSettingsSectionHost): Ser
   };
   const visibleNameError = () => (panels.identity.nameTouched ? nameError() : null);
   const canLeave = () => Boolean(props.onLeaveServer) && !local() && props.server.role !== "owner";
-  const canRemove = () => Boolean(props.onRemoveServer) && !local() && props.server.role === "owner";
+  const deleteLocal = () => local() || props.server.thisComputer === true;
+  const canRemove = () => Boolean(props.onRemoveServer) && (local() || props.server.role === "owner");
+  const removalTitle = () => (deleteLocal() ? t("server.rail.delete") : t("server.settings.removeTitle"));
+  const removalDescription = () => {
+    if (local()) return t("server.local.deleteDefaultDescription");
+    return props.server.thisComputer
+      ? t("server.local.deleteConfirmDescription")
+      : t("server.settings.removeDescription");
+  };
   const canRotateKey = () => Boolean(props.onRotateHostKey) && (local() ? published() : actionsAvailable());
   const keyChangedAt = () => props.server.keyChangedAt;
   const canSetRemoteChatContent = () =>
@@ -529,12 +537,12 @@ export function createServerGeneralSection(host: ServerSettingsSectionHost): Ser
           </SettingsSection>
         </Show>
         <Show when={canRemove()}>
-          <SettingsSection title={t("server.settings.removeTitle")}>
+          <SettingsSection title={removalTitle()}>
             <ItemGroup class="settings-modal-card">
               <Item>
                 <ItemContent>
-                  <ItemTitle>{t("server.settings.removeTitle")}</ItemTitle>
-                  <ItemDescription>{t("server.settings.removeDescription")}</ItemDescription>
+                  <ItemTitle>{removalTitle()}</ItemTitle>
+                  <ItemDescription>{removalDescription()}</ItemDescription>
                 </ItemContent>
                 <ItemActions>
                   <Button
@@ -548,7 +556,7 @@ export function createServerGeneralSection(host: ServerSettingsSectionHost): Ser
                       })
                     }
                   >
-                    {t("server.settings.removeTitle")}
+                    {removalTitle()}
                   </Button>
                 </ItemActions>
               </Item>
@@ -565,6 +573,7 @@ export function createServerGeneralSection(host: ServerSettingsSectionHost): Ser
         <LeaveServerDialog
           server={props.server}
           removeOwned={canRemove()}
+          deleteLocal={deleteLocal() && canRemove()}
           onClose={() =>
             setPanels((state) => {
               state.confirmLeave = false;

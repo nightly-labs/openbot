@@ -490,23 +490,49 @@ counts in each location separately, so it cannot hold a total. Without SMTP the 
 
 ## Cloudflare deployment
 
-Create the D1 database and replace the placeholder `database_id` in
-`wrangler.jsonc`. Apply remote migrations and set delivery secrets through
-Wrangler. Then deploy the Worker.
+Production uses three deployments. They share the repository and the `openbot.run` origin.
 
-```bash
-bun run api:migrate:remote
-bun run api:deploy
-```
+| Worker | Requests | Output |
+| --- | --- | --- |
+| `openbot-web` | `/app`, `/app-assets/*` and the Apple touch icon | `apps/web/dist` |
+| `openbot-landing` | Public pages, `/app-preview`, `/assets/*`, article images and feeds | `apps/landing/dist` |
+| `openbot-auth-api` | `/api/*`, `/v1/*`, `/v2/*`, OAuth, SCIM, health, `/.well-known/*` and checkout returns | `apps/auth-api/dist` |
 
+The account Worker keeps the original wildcard route and custom domains. It sends other page requests
+to `LANDING`. The more specific Cloudflare routes serve static files directly. The `/app-preview*`
+route takes precedence over `/app*`. A query string on `/app` stays in the browser. The browser
+continues to use the same origin for its session cookie and `/api/browser/*` requests.
+
+The site builds HTML for news, guides, comparisons and provider pages from the public content lists.
+It keeps the home page dynamic for language and referral selection. It gets current prices, public
+listings, credits, referrals and public dashboard link status through the `ACCOUNT` service binding.
+The public site and the browser app have no bindings to the account databases or signing keys.
+Keep the public read methods compatible when the Workers run
+different versions. Add a method before a page uses it. Remove a method after all callers stop using it.
+
+The three production builds use `build:account`, `build:landing` and `build:web` in this directory.
+The local server, test deployment and pull request preview still use one route tree. The production
+builds generate their own route trees under `.openbot-build/`. Keep the page sources here so the
+preview and production use the same routes. The preview and the static browser app use the same
+page component to load the renderer and the saved language. The pull request preview has no email
+password. Use it to check the signed-out screen. Use the local development server to test email sign-in.
+
+CI checks the files in each commit since the last deployment of each Worker. It includes reverted
+changes so that a late job cannot publish them again. If the deployment is older than the 64 commits
+in the checkout, CI publishes that Worker. It skips newer deployments.
+The first deployment needs the existing account Worker. CI publishes the
+site first, then the static app, then the account Worker with its new site binding. Keep the
+site and app routes in place when you roll back an individual deployment. To roll back the first
+split, first restore the previous account Worker, then remove the new route assignments. Check
+`/app`, `/app-preview`, `/join`, `/pricing`, `/guides` and `/health/live` after a change.
+
+`bun run api:deploy` deploys the account service only. It needs the public site Worker in production.
 The service applies limits per email, per IP, per challenge, and per resend.
 
-A deploy replaces every file under `/assets/`. Before a production deploy, CI and `bun run api:deploy`
-run `scripts/keep-previous-assets.ts`. It copies the files of the builds that were live in the last
-24 hours from `https://openbot.run` into the new build, so a tab that is open during a deploy can
-still load code. The site keeps the list of these files in `/asset-history.json`. When the list or a
-file cannot be read, the deploy continues with fewer files, and such a tab reloads when it next loads
-code.
+Before a site or browser app deployment, CI runs `scripts/keep-previous-assets.ts`. It keeps
+previous code files for 24 hours so an open tab can still load them. Each deployment keeps its
+own list at `/asset-history.json` or `/app-assets/asset-history.json`. If a file is missing,
+the browser can reload the page to get the new code.
 
 ## Hosted sites
 

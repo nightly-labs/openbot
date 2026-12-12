@@ -5,7 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
-import { teamCapabilitiesForProtocol, teamCapabilityLists } from "@openbot/contracts/team-protocol/current";
+import {
+  TEAM_WEB_CLIENT_PROTOCOL,
+  teamCapabilitiesForProtocol,
+  teamCapabilityLists,
+} from "@openbot/contracts/team-protocol/current";
 import type { SyncClientMessage } from "@openbot/contracts/team-protocol/sync-v1";
 import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import {
@@ -196,6 +200,11 @@ function requestPath(data: string): string | null {
   const frame = jsonRecord(data);
   if (frame?.type !== "request" || !isDynamicRecord(frame.payload)) return null;
   return isString(frame.payload.path) ? frame.payload.path : null;
+}
+
+function requestHasCapabilities(data: string): boolean {
+  const frame = jsonRecord(data);
+  return frame?.type === "request" && isDynamicRecord(frame.payload) && frame.payload.capabilities !== undefined;
 }
 
 class HostLoopbackBridge extends TeamWebRtcBridge {
@@ -688,6 +697,7 @@ interface FastSyncReport {
     desktop: Awaited<ReturnType<typeof measureDesktopEarlyEvents>>;
     shared: Awaited<ReturnType<typeof measureSharedPeerEarlyEvents>>;
   };
+  inlineCapabilityAck?: Awaited<ReturnType<typeof measureSharedPeerInlineCapabilities>>;
   reductions?: { reconnectOpenToSynced: number; reconnectCutToSynced: number; coldConnect: number };
   security?: Awaited<ReturnType<typeof runSecurityCase>>[];
   checks?: Check[];
@@ -862,6 +872,11 @@ async function measureMode(host: HostContext, mode: Mode) {
         confirmation?.type === "auth-confirmed" ? (confirmation.compatibility?.status ?? null) : null,
       initialSyncAccepted: confirmation?.type === "auth-confirmed" ? confirmation.initialSyncAccepted === true : false,
       compatibilityRequests: toHost.filter((frame) => requestPath(frame.data) === TEAM_API_ROUTES.compatibility).length,
+      nonCompatibilityRequests: toHost.filter((frame) => {
+        const path = requestPath(frame.data);
+        return path !== null && path !== TEAM_API_ROUTES.compatibility;
+      }).length,
+      requestsWithCapabilities: toHost.filter((frame) => requestHasCapabilities(frame.data)).length,
       eventSubscribes: toHost.flatMap((frame) => {
         const collection = syncSubscribeCollection(frame.data);
         return collection ? [collection] : [];
@@ -1030,6 +1045,102 @@ async function measureSharedPeerEarlyEvents(host: HostContext) {
   return outcome;
 }
 
+async function measureSharedPeerInlineCapabilities(host: HostContext) {
+  const signal = Bun.serve<{ id: number }>({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch(request, bunServer) {
+      if (bunServer.upgrade(request, { data: { id: 1 } })) return undefined;
+      return new Response("upgrade required", { status: 426 });
+    },
+    websocket: {
+      message(socket: ServerWebSocket<{ id: number }>, message) {
+        const frame = jsonRecord(String(message));
+        if (frame?.type === "hello")
+          socket.send(
+            JSON.stringify({
+              type: "ready",
+              version: 1,
+              connectionId: "shared-inline-cap-connection",
+              resumeToken: "shared-inline-cap-resume",
+              iceServers: [{ urls: "stun:127.0.0.1:9" }],
+            }),
+          );
+        if (frame?.type === "offer")
+          socket.send(
+            JSON.stringify({
+              type: "answer",
+              version: 1,
+              connectionId: "shared-inline-cap-connection",
+              channel: "team",
+              sdp: sdpWithFingerprint(SHARED_HOST_FINGERPRINT),
+            }),
+          );
+      },
+    },
+  });
+  const link = new SharedHostLink(host);
+  sharedLink = link;
+  let knownProtocol: number | undefined = TEAM_PROTOCOL_V10;
+  const peer = createRemoteTeamPeer(
+    {
+      current: {
+        async getBootstrap(_hostId, clientPublicKey) {
+          const sessionId = randomUUID();
+          const ticket = `ticket-${randomUUID()}`;
+          const claims = { ...ownerClaims(host, clientPublicKey), sessionId };
+          link.tickets.set(ticket, claims);
+          link.claims = claims;
+          return { sessionId, signalUrl: `ws://127.0.0.1:${signal.port}/`, ticket };
+        },
+        async endSession() {},
+        async onConnectionUpdate() {},
+        async onTeamEvent() {},
+        async onSyncEvent() {},
+      },
+    },
+    {
+      clientProtocol: TEAM_WEB_CLIENT_PROTOCOL,
+      clientKind: "web",
+      wireSavings: true,
+      conditionalReads: true,
+      syncOnlyReload: true,
+      hostProtocols: {
+        get: () => knownProtocol,
+        set: (_hostId, protocol) => {
+          knownProtocol = protocol;
+        },
+      },
+    },
+  );
+  const connected = await peer.execute({
+    id: "shared-inline-connect",
+    type: "connect",
+    hostId: host.serverId,
+    hostPublicKey: host.publicKey,
+  });
+  const firstRead = await peer.execute({
+    id: "shared-inline-read",
+    type: "request",
+    method: "GET",
+    path: TEAM_API_ROUTES.agents.all,
+    body: null,
+  });
+  const rpcRequests = link.toHost.filter((frame) => frame.channel === "rpc" && requestPath(frame.data) !== null);
+  const outcome = {
+    connectedOk: connected.ok,
+    readOk: firstRead.ok,
+    readStatus: firstRead.status ?? null,
+    rpcRequests: rpcRequests.length,
+    requestsWithCapabilities: rpcRequests.filter((frame) => requestHasCapabilities(frame.data)).length,
+  };
+  await Promise.race([peer.dispose().catch(() => undefined), delay(SECURITY_WAIT_MS)]);
+  await link.close();
+  sharedLink = null;
+  signal.stop(true);
+  return outcome;
+}
+
 interface SecurityCase {
   name: string;
   expectAccepted: boolean;
@@ -1184,7 +1295,9 @@ try {
   result.outage = outage;
   const desktopEarly = await measureDesktopEarlyEvents(host);
   const sharedEarly = await measureSharedPeerEarlyEvents(host);
+  const sharedInlineCaps = await measureSharedPeerInlineCapabilities(host);
   result.earlyEvents = { desktop: desktopEarly, shared: sharedEarly };
+  result.inlineCapabilityAck = sharedInlineCaps;
   check(
     "desktop reads events that arrive before auth-confirmed and syncs",
     desktopEarly.earlyEvents > 0 && desktopEarly.dials === 1,
@@ -1238,6 +1351,25 @@ try {
         compatibilityRequests,
       })),
     ),
+  );
+  check(
+    "fast reconnects omit capability lists on post-auth requests",
+    fast.reconnects.every((run) => run.nonCompatibilityRequests > 0 && run.requestsWithCapabilities === 0),
+    JSON.stringify(
+      fast.reconnects.map(({ nonCompatibilityRequests, requestsWithCapabilities }) => ({
+        nonCompatibilityRequests,
+        requestsWithCapabilities,
+      })),
+    ),
+  );
+  check(
+    "shared peer with wireSavings omits capability list on first RPC after inline auth-confirmed",
+    sharedInlineCaps.connectedOk &&
+      sharedInlineCaps.readOk &&
+      sharedInlineCaps.readStatus === 200 &&
+      sharedInlineCaps.rpcRequests === 1 &&
+      sharedInlineCaps.requestsWithCapabilities === 0,
+    JSON.stringify(sharedInlineCaps),
   );
   check(
     "fast reconnects do not subscribe twice",

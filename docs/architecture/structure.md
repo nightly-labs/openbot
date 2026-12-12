@@ -4,7 +4,9 @@
 
 ```text
 apps/
-  auth-api/          Public web and /app browser entry, accounts, memberships, connection tickets, and billing
+  auth-api/          Accounts, memberships, connection tickets, billing and shared TanStack route sources
+  landing/           Public site Worker, static article generation and the account service binding
+  web/               Static browser app at /app and its own assets
   browser-extension/ Chrome side panel (Manifest V3) that chats with the agents of a joined server, as the phone app does, and sends X posts to the X agent
   discord-app/       Developer Portal settings of the OpenBot Discord app (no code)
   mobile/            Expo React Native client for remote team hosts

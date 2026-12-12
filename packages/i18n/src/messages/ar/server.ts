@@ -128,6 +128,17 @@ export const messages = {
   "server.local.limitReached": "يمكن أن يكون لديك {limit} خادم كحد أقصى على هذا الحاسوب. احذف واحدًا لإنشاء آخر.",
   "server.local.deleteConfirmTitle": "هل تريد حذف {name}؟",
   "server.local.deleteConfirmDescription": "يوقف OpenBot الخادم وينقل وكلاءه ودردشاته وملفاته إلى سلة المهملات.",
+  "server.local.deleteDefaultDescription":
+    "يُعاد تشغيل OpenBot. يحتفظ بقاعدة البيانات والمحادثات ومجلدات الوكلاء لمدة 30 يومًا ثم ينقلها إلى سلة مهملات النظام. تبقى الملفات المشتركة والتنزيلات والخوادم الأخرى في مكانها.",
+  "server.local.pairingHost": "يستخدم Mobile Connect الخادم {name}.",
+  "server.local.pairingUnavailable": "اختر خادمًا تملكه لإقران هاتف أو سجّل الدخول من هاتفك.",
+  "server.local.deletedDefault": "الخادم المحلي المحذوف",
+  "server.local.retention": "يمكنك استعادة هذا الخادم خلال 30 يومًا من حذفه.",
+  "server.local.restore": "استعادة الخادم",
+  "server.local.restoreDescription": "يستعيد OpenBot الملفات المحلية ثم يعيد التشغيل. قد تحتاج إلى دعوة الأعضاء مجددًا.",
+  "server.local.discard": "نقل إلى المهملات",
+  "server.local.discardDescription":
+    "سينقل OpenBot الملفات الآن إلى سلة مهملات النظام. لن تتمكن بعد ذلك من استعادة هذا الخادم في OpenBot.",
   "server.local.deleting": "جارٍ حذف الخادم…",
   "server.local.deletedTitle": "تم حذف {name}",
   "server.install.title": "خادم جديد على كمبيوتر آخر",

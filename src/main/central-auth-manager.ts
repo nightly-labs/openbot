@@ -269,7 +269,8 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
   readonly #listedTransfers = new ListedOwnerTransfers();
   #listedTransfersToken: string | null = null;
   #liveHostList: (() => Effect.Effect<unknown>) | null = null;
-  #mobileConnectLink: StoredMobileConnectLink | null = null;
+  #mobileConnectLinks = new Map<string, StoredMobileConnectLink>();
+  #mobileTicket: { host: MobileConnectHostBinding; session: string | null } | null = null;
   #sessionWrites = Semaphore.makeUnsafe(1);
   #sessionAccountId: string | null = null;
   #remoteTicketJwks: Effect.Effect<
@@ -480,6 +481,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       this: CentralAuthManager,
       host: MobileConnectHostBinding,
     ): Effect.fn.Return<MobileConnectTicket, CentralAuthOperationError, CentralAuthTransport> {
+      const session = this.#sessionToken;
       const requestedAt = Date.now();
       const result = yield* this.#authorizedRequestEffect(
         "/v1/mobile-auth/ticket",
@@ -497,6 +499,11 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
           cause: new Error("The account service returned an invalid Mobile Connect ticket."),
         });
       }
+      if (session !== this.#sessionToken)
+        return yield* new CentralAuthOperationError({
+          cause: new Error(sourceText("error.auth.accountChangedDuringRegister")),
+        });
+      this.#mobileTicket = { host, session };
       return {
         qrData: createMobileConnectUrl({ apiUrl: this.#options.mobileConnectApiUrl, ticket: result.ticket, host }),
         expiresAt,
@@ -510,18 +517,21 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       this: CentralAuthManager,
       host: MobileConnectHostBinding | null,
     ): Effect.fn.Return<void, CentralAuthOperationError, CentralAuthTransport> {
-      if (!host) return;
+      const ticket = this.#mobileTicket;
+      const binding = ticket && ticket.session === this.#sessionToken ? ticket.host : host;
+      if (!binding) return;
       yield* this.#authorizedRequestEffect(
-        `/v1/mobile-auth/ticket?host=${encodeURIComponent(host.hostId)}`,
+        `/v1/mobile-auth/ticket?host=${encodeURIComponent(binding.hostId)}`,
         { method: "DELETE" },
         () => undefined,
       );
+      if (this.#mobileTicket === ticket) this.#mobileTicket = null;
     },
     (operation) => this.#owned(operation),
   ).bind(this);
 
   getMobileConnectLink(host: MobileConnectHostBinding | null): MobileConnectLink | null {
-    const stored = this.#mobileConnectLink;
+    const stored = host && this.#mobileConnectLinks.get(host.hostId);
     if (
       !stored ||
       !host ||
@@ -554,10 +564,12 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
         });
       }
       const stored = { host, token: result.link, createdAt: result.createdAt };
-      if (this.#sessionToken === sessionToken) {
-        this.#mobileConnectLink = stored;
-        yield* this.#writeStoredSession();
-      }
+      if (this.#sessionToken !== sessionToken)
+        return yield* new CentralAuthOperationError({
+          cause: new Error(sourceText("error.auth.accountChangedDuringRegister")),
+        });
+      this.#mobileConnectLinks.set(host.hostId, stored);
+      yield* this.#writeStoredSession();
       return this.#mobileConnectLinkView(stored);
     },
     (operation) => this.#owned(operation),
@@ -568,15 +580,15 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       this: CentralAuthManager,
       host: MobileConnectHostBinding | null,
     ): Effect.fn.Return<void, CentralAuthOperationError, CentralAuthTransport> {
-      const hostId = this.#mobileConnectLink?.host.hostId ?? host?.hostId;
+      const hostId = host?.hostId;
       if (!hostId) return;
+      const links = this.#mobileConnectLinks;
       yield* this.#authorizedRequestEffect(
         `/v1/mobile-auth/link?host=${encodeURIComponent(hostId)}`,
         { method: "DELETE" },
         () => undefined,
       );
-      if (this.#mobileConnectLink?.host.hostId !== hostId) return;
-      this.#mobileConnectLink = null;
+      if (this.#mobileConnectLinks !== links || !links.delete(hostId)) return;
       yield* this.#writeStoredSession();
     },
     (operation) => this.#owned(operation),
@@ -2183,7 +2195,8 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
           this.#teamHostTokens.clear();
         }
         this.#sessionToken = session.sessionToken;
-        this.#mobileConnectLink = null;
+        this.#mobileConnectLinks = new Map();
+        this.#mobileTicket = null;
         sessionApplied = true;
         yield* this.#writeStoredSession();
         return this.#setState({
@@ -2509,17 +2522,18 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       const machineToken = this.#teamHostTokens.get(hostKey);
       const previousHostTokens = new Map(this.#teamHostTokens);
       const previousToken = this.#sessionToken;
-      const previousMobileConnectLink = this.#mobileConnectLink;
+      const previousMobileConnectLinks = this.#mobileConnectLinks;
       this.#teamHostTokens.clear();
       if (machineToken) this.#teamHostTokens.set(hostKey, machineToken);
       this.#sessionToken = session.sessionToken;
-      this.#mobileConnectLink = null;
+      this.#mobileConnectLinks = new Map();
+      this.#mobileTicket = null;
       const stored = yield* this.#writeStoredSession({ required: true }).pipe(Effect.result);
       if (Result.isFailure(stored)) {
         this.#teamHostTokens.clear();
         for (const [key, token] of previousHostTokens) this.#teamHostTokens.set(key, token);
         this.#sessionToken = previousToken;
-        this.#mobileConnectLink = previousMobileConnectLink;
+        this.#mobileConnectLinks = previousMobileConnectLinks;
         return yield* new CentralAuthOperationError({ cause: stored.failure.cause });
       }
       if (previousToken && previousToken !== session.sessionToken) this.#accessTokens.forget(previousToken);
@@ -2538,13 +2552,14 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       this.#teamHostTokens.clear();
     }
     const previousToken = this.#sessionToken;
-    const previousMobileConnectLink = this.#mobileConnectLink;
+    const previousMobileConnectLinks = this.#mobileConnectLinks;
     this.#sessionToken = session.sessionToken;
-    this.#mobileConnectLink = null;
+    this.#mobileConnectLinks = new Map();
+    this.#mobileTicket = null;
     const stored = yield* this.#writeStoredSession({ required: true }).pipe(Effect.result);
     if (Result.isFailure(stored)) {
       this.#sessionToken = previousToken;
-      this.#mobileConnectLink = previousMobileConnectLink;
+      this.#mobileConnectLinks = previousMobileConnectLinks;
       return yield* new CentralAuthOperationError({ cause: stored.failure.cause });
     }
     if (previousToken && previousToken !== session.sessionToken) this.#accessTokens.forget(previousToken);
@@ -2904,7 +2919,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
         version: 2,
         sessionToken,
         teamHostTokens: Object.fromEntries(this.#teamHostTokens),
-        ...(this.#mobileConnectLink ? { mobileConnectLink: this.#mobileConnectLink } : {}),
+        ...(this.#mobileConnectLinks.size ? { mobileConnectLinks: [...this.#mobileConnectLinks.values()] } : {}),
         ...(user ? { user } : {}),
       });
       const encrypted = yield* authDecode(() => this.#options.encrypt(value).toString("base64"));
@@ -2967,7 +2982,8 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     this.#sessionUser = null;
     this.#sessionAccountId = null;
     this.#teamHostTokens.clear();
-    this.#mobileConnectLink = null;
+    this.#mobileConnectLinks = new Map();
+    this.#mobileTicket = null;
     this.#listedTransfers.clear();
     this.#listedTransfersToken = null;
   }
@@ -2978,7 +2994,8 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     if (!value.trimStart().startsWith("{")) {
       this.#sessionToken = value;
       this.#teamHostTokens.clear();
-      this.#mobileConnectLink = null;
+      this.#mobileConnectLinks = new Map();
+      this.#mobileTicket = null;
       return;
     }
     const stored = JSON.parse(value);
@@ -2994,7 +3011,13 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
         }
       }
     }
-    this.#mobileConnectLink = restoreMobileConnectLink(stored.mobileConnectLink);
+    this.#mobileConnectLinks = new Map();
+    for (const value of Array.isArray(stored.mobileConnectLinks)
+      ? stored.mobileConnectLinks
+      : [stored.mobileConnectLink]) {
+      const link = restoreMobileConnectLink(value);
+      if (link) this.#mobileConnectLinks.set(link.host.hostId, link);
+    }
     try {
       const user = decodeCentralAuthUser(stored.user);
       this.#sessionUser = { token: stored.sessionToken, user };

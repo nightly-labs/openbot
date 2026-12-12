@@ -33,6 +33,7 @@ export type { MobileInstallRequest };
 
 interface SettingsMobileConnectTabProps {
   store: SettingsMobileConnectStore;
+  pairingDescription?: string | undefined;
   canCreateTicket: boolean;
   canCancelTicket: boolean;
   canManageLink: boolean;
@@ -75,7 +76,7 @@ export function SettingsMobileConnectTab(props: SettingsMobileConnectTabProps) {
   return (
     <SettingsSection
       title={t("settings.mobileConnect.phones.title")}
-      description={t("settings.mobileConnect.phones.description")}
+      description={props.pairingDescription ?? t("settings.mobileConnect.phones.description")}
       actions={
         <>
           <Show when={props.store.state.devices.loading}>
@@ -221,7 +222,7 @@ function PhoneCard(props: { store: SettingsMobileConnectStore; device: MobileCon
 function LinkCard(props: { store: SettingsMobileConnectStore; onOpen: () => void }) {
   const { t, format } = useText();
   const link = () => props.store.state.link;
-  const phones = () => props.store.state.devices.devices.filter((device) => device.via === "link").length;
+  const phones = props.store.linkedPhoneCount;
   return (
     <div class="settings-mobile-link-card-slot" data-settings-row="settings.mobileConnect.link.title">
       <Show
