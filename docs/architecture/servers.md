@@ -2430,6 +2430,20 @@ the server as a joined server with `thisComputer: true`. `kind` stays `"remote"`
   failed). After the desktop app changes or removes a member, it writes `members` without a request,
   and the child syncs it and closes the sessions that the directory no longer allows. The sync keeps
   the child's owner row (`passwordOwner`), because the desktop app logs in with its username.
+- **Logo, shape and color.** The child has no account session, so the desktop app saves them on the
+  account for it (#26271). The child writes the line `OPENBOT_LOCAL_SERVER_IDENTITY` with the logo
+  (version, type and base64 bytes, or `null` when removed) and the appearance (or `null` when reset)
+  to stdout. It writes the fields that changed after each Server settings change, and both fields
+  after each `publish`, so a change made while the desktop app was signed out reaches the account at
+  the next sign-in or start. The desktop app checks the picture, then calls
+  `PUT`/`DELETE /v2/remote/hosts/:id/logo` with the child's logo version and
+  `PUT /v2/remote/hosts/:id/appearance` for the server ID of the child's ready line, in the account
+  step lock. It writes only while the server is published for the signed-in account. While the
+  sign-in state settles (`loading`, or `error` with `auth_api_unavailable`), it keeps the change and
+  tries again later. A failed write
+  is tried again as a failed registration is (1 s, doubled up to 60 s, or the `Retry-After` of a
+  429), and a final 4xx answer stops it. A later change replaces a waiting one.
+  `bun scripts/local-server-publish-retry-e2e.ts` checks it with a real child process.
 - **Directory.** The account then lists the server. `reconcileWebRtcHosts` leaves out every server
   that `setThisComputerServers` names, so the desktop app keeps its loopback entry. Other computers
   and phones of the account list it as a WebRTC server.
@@ -2456,8 +2470,7 @@ Limits:
 - While the desktop app is signed out or closed, only this computer can connect: members reach the
   server only while the desktop app runs and is signed in.
 - The child has no account session, so an owner that ends a device's session from the child's Server
-  settings does not end it on the account service. The account has the name of the child's last start,
-  and no logo of the child.
+  settings does not end it on the account service. The account has the name of the child's last start.
 - The provider CLI sign-ins in the home folder (`~/.codex`, `~/.claude`) and `~/.agents/skills` are
   shared with the other servers.
 - Not confirmed: the memory of each child, the agent browser in a child with no window, and which

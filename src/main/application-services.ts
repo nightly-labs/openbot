@@ -4633,6 +4633,12 @@ export async function createApplicationServices({
                 Effect.catch((error) => (isHostNotOnAccount(error.cause) ? Effect.void : Effect.fail(error))),
                 toRemoteWorkflowError,
               ),
+            updateLogo: (hostId, logo) =>
+              centralAuth
+                .updateRemoteHostLogo(hostId, logo?.image ?? null, logo?.version)
+                .pipe(Effect.asVoid, toRemoteWorkflowError),
+            updateAppearance: (hostId, appearance) =>
+              centralAuth.updateRemoteHostAppearance(hostId, appearance).pipe(toRemoteWorkflowError),
             apiOrigin: new URL(centralAuth.resolveApiUrl("/")).origin,
             requestAuthorized: (path, init) =>
               centralAuth.requestAuthorized(path, init, (value) => value).pipe(toRemoteWorkflowError),
@@ -4681,6 +4687,7 @@ export async function createApplicationServices({
         teamStore,
         host,
         writeReady: (line) => process.stdout.write(line),
+        writeIdentity: (line) => process.stdout.write(line),
         members: localServerMembers,
         marketplace: localServerMarketplace,
         readCommands: (onLine) => {
