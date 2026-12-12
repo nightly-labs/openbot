@@ -1,5 +1,6 @@
 import { sourceText } from "@openbot/i18n/source";
 import type { CauseCode } from "@openbot/telemetry";
+import { getString } from "../protocol";
 
 export function isMcpSubsystemDiagnostic(message: string): boolean {
   if (/openbot/i.test(message)) return false;
@@ -141,6 +142,23 @@ const RUST_LOG_RECORD =
 
 export function isRustLogBelowErrorDiagnostic(message: string): boolean {
   return RUST_LOG_RECORD.test(message);
+}
+
+const STRUCTURED_LOG_BELOW_ERROR_LEVELS = new Set(["trace", "debug", "info", "warn", "warning"]);
+
+function structuredLogLevel(message: string): string | null {
+  if (!message.startsWith("{") || !message.endsWith("}")) return null;
+  try {
+    const record = JSON.parse(message);
+    return getString(record, "level") ?? getString(record, "severity");
+  } catch {
+    return null;
+  }
+}
+
+export function isStructuredLogBelowErrorDiagnostic(message: string): boolean {
+  const level = structuredLogLevel(message.trim());
+  return level !== null && STRUCTURED_LOG_BELOW_ERROR_LEVELS.has(level.toLowerCase());
 }
 
 const NODE_PROCESS_WARNING_RECORD =
