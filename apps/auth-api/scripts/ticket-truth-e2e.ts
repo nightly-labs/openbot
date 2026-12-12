@@ -285,11 +285,12 @@ try {
   });
   const bookmarkCounts = await countDelta();
   check(
-    "mode read: a client bookmark newer than the object copy sends the ticket to D1",
+    "mode read: a client bookmark newer than the object copy is counted, and the objects answer the ticket",
     newerBookmark.ok &&
       newerBookmark.sessionId === mainSession &&
-      newerBookmark.d1.length > 0 &&
-      (bookmarkCounts["ticket.fallback.bookmark"] ?? 0) >= 1,
+      newerBookmark.d1.length === 0 &&
+      (bookmarkCounts["ticket.newer"] ?? 0) >= 1 &&
+      bookmarkCounts["ticket.fallback.bookmark"] === undefined,
     { ticket: summary(newerBookmark), counts: bookmarkCounts },
   );
 
@@ -299,12 +300,12 @@ try {
   });
   const startBookmarkCounts = await countDelta();
   check(
-    "mode read: a start that falls back to D1 reads the replica first, as in mode off",
+    "mode read: a client bookmark newer than the object copy is counted, and the objects answer the start",
     newerStart.ok &&
       newerStart.sessionId === mainSession &&
-      newerStart.d1.length > 0 &&
-      newerStart.d1.every((call) => call.session !== "primary") &&
-      (startBookmarkCounts["start.fallback.bookmark"] ?? 0) >= 1,
+      newerStart.d1.length === 0 &&
+      (startBookmarkCounts["start.newer"] ?? 0) >= 1 &&
+      startBookmarkCounts["start.fallback.bookmark"] === undefined,
     { start: summary(newerStart), counts: startBookmarkCounts },
   );
 
@@ -316,12 +317,14 @@ try {
   });
   const compareBookmarkCounts = await countDelta();
   check(
-    "mode compare: a client bookmark newer than the object copy is counted, and the sample still compares the objects",
+    "mode compare: a client bookmark newer than the object copy is counted, the start reads the replica first, and the sample still compares the objects",
     newerCompareTicket.ok &&
       newerCompareTicket.sessionId === mainSession &&
       newerCompareTicket.d1.length > 0 &&
       newerCompareStart.ok &&
       newerCompareStart.sessionId === mainSession &&
+      newerCompareStart.d1.length > 0 &&
+      newerCompareStart.d1.every((call) => call.session !== "primary") &&
       (compareBookmarkCounts["ticket.newer"] ?? 0) >= 1 &&
       (compareBookmarkCounts["start.newer"] ?? 0) >= 1 &&
       (compareBookmarkCounts["ticket.compare.same"] ?? 0) >= 1 &&
