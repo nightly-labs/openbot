@@ -20,6 +20,7 @@ const PHASE_PROPERTIES = [
   "channels_ms",
   "auth_ms",
   "compatibility_ms",
+  "sync_ms",
   "first_request_ms",
 ];
 

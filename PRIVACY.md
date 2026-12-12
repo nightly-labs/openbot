@@ -23,6 +23,27 @@ connection. A hosted site belongs to the server that published it. When the comp
 OpenBot is a registered server, its site requests to the account Worker also send that server's id and
 machine token. The account Worker already holds both, and uses them only to find the server and its
 plan's site limit.
+A Dashboard page stays on the host. Members with access to the agent can read it. An owner or
+admin can publish a copy or ask the agent to publish its own page in a direct OpenBot chat. The
+host removes known secret formats and uploads one HTML file to the account Worker. Anyone with
+the public link or the site address can open an unprotected copy. The `openbot.run/artifacts/`
+link redirects visitors to the report on its own `openbot.site` address. The redirect asks search
+engines to exclude it. A visitor's browser can contact other sites to load images
+or scripts that the report uses.
+
+Edits stay private until an owner or admin updates the public copy. Changing or removing a password
+also uploads the current page. A site expires 30 days after its last upload. When a member stops
+publication or removes the page, the host deletes the site first. If you remove an agent while the
+host is offline, its public sites can stay online. The host keeps their site IDs and tries to
+delete the sites again at startup or sign-in.
+
+For a password-protected page, the host derives a key from the password with PBKDF2-SHA256. It
+encrypts the page with AES-256-GCM and uploads the encrypted content and an unlock page. The site
+title is "Protected page". If you add a password later, the address can still contain words from
+the original title. The visitor's browser decrypts the page. The host keeps the key and salt for
+later updates. The publication form does not send the password to the account Worker. If you give
+the password to an agent in chat, the chat and the model provider also receive it.
+
 A Grok Bot export that a member imports into a joined server, from the desktop app or the browser, goes
 to the computer that runs that server through the same encrypted host connection, not through the
 account Worker. The host keeps the file only until the import ends, is cancelled, or expires.
@@ -1278,9 +1299,10 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
 - The 1Password connection (Marketplace > 1Password) is kept in
   `~/Library/Application Support/OpenBot/openbot-onepassword-connector-v1.json`, encrypted by the
   operating system's secret storage. It holds the service account token and the account ID only.
-  OpenBot keeps the list of logins (titles and web addresses) in memory, never on disk. A password
-  or a one-time code is read from 1Password when the browser fills it, goes only to that page, and
-  is never sent to an agent, a provider, a log or a team member. The token and each filled value
+  OpenBot keeps the list of logins (titles and web addresses) in memory, never on disk. Before
+  asking you to take over a browser tab, OpenBot can check 1Password for a login for that site.
+  Only the browser fills a password or a one-time code on the matching page. OpenBot never sends
+  either value to an agent, a provider, a log or a team member. The token and each filled value
   are redacted from logs, exports and diagnostics. An owner or admin of a joined server can paste a
   service account token for that server in Marketplace › Apps › 1Password. The token goes once, over the
   encrypted connection, to the server, which keeps it in the same file on its own disk. The

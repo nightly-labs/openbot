@@ -104,6 +104,7 @@ export interface RemoteServerSyncOptions {
   supports(serverId: string, capability: TeamCurrentCapability): boolean;
   send(serverId: string, message: SyncClientMessage): Promise<void>;
   onChanged(serverId: string, name: string): void;
+  focused(serverId: string): boolean;
 }
 
 export interface ConversationReadRow {
@@ -124,7 +125,18 @@ interface RemoteSyncRegistration {
   readonly name: string;
   readonly capability: TeamCurrentCapability;
   open(serverId: string, client: SyncClient, changed: (name: string) => void): void;
+  activate?(serverId: string): void;
   close(serverId: string): void;
+}
+
+interface PendingList {
+  readonly client: SyncClient;
+  readonly changed: (name: string) => void;
+}
+
+interface ArrangedList<Entity> {
+  readonly source: readonly Entity[];
+  readonly values: readonly Entity[];
 }
 
 interface HttpRow {
@@ -207,42 +219,53 @@ class PrependedOrder {
   }
 }
 
+interface RemoteSyncedListOptions {
+  readonly order?: PrependedOrder;
+  readonly lazy?: boolean;
+}
+
+const LAZY: RemoteSyncedListOptions = { lazy: true };
+
 class RemoteSyncedList<Entity> implements RemoteSyncRegistration {
   readonly name: string;
   readonly capability: TeamCurrentCapability;
   readonly #spec: DesktopSpec<Entity>;
   readonly #order: PrependedOrder | null;
+  readonly #lazy: boolean;
   readonly #handles = new Map<string, SyncCollection<Entity>>();
+  readonly #pending = new Map<string, PendingList>();
+  readonly #arranged = new Map<string, ArrangedList<Entity>>();
   readonly #listeners = new Set<(serverId: string, values: readonly Entity[]) => void>();
 
   constructor(
     name: string,
     capability: TeamCurrentCapability,
     spec: DesktopSpec<Entity>,
-    order: PrependedOrder | null = null,
+    options: RemoteSyncedListOptions = {},
   ) {
     this.name = name;
     this.capability = capability;
     this.#spec = spec;
-    this.#order = order;
+    this.#order = options.order ?? null;
+    this.#lazy = options.lazy ?? false;
   }
 
   open(serverId: string, client: SyncClient, changed: (name: string) => void): void {
-    const spec = this.#spec(serverId);
-    const handle = client.collection(withRemotePreviewUrls(spec, serverId));
-    handle.subscribe(() => {
-      const status = handle.status();
-      if (status === "unavailable") this.#order?.forget(serverId);
-      if (status !== "synced") return;
-      const values = this.#arrange(serverId, handle, spec);
-      for (const listener of this.#listeners) listener(serverId, values);
-      changed(handle.name);
-    });
-    this.#handles.set(serverId, handle);
+    if (this.#lazy) this.#pending.set(serverId, { client, changed });
+    else this.#start(serverId, client, changed);
+  }
+
+  activate(serverId: string): void {
+    const pending = this.#pending.get(serverId);
+    if (!pending) return;
+    this.#pending.delete(serverId);
+    this.#start(serverId, pending.client, pending.changed);
   }
 
   close(serverId: string): void {
     this.#handles.delete(serverId);
+    this.#pending.delete(serverId);
+    this.#arranged.delete(serverId);
     this.#order?.forget(serverId);
   }
 
@@ -250,18 +273,60 @@ class RemoteSyncedList<Entity> implements RemoteSyncRegistration {
     this.#listeners.add(listener);
   }
 
+  isOpen(serverId: string): boolean {
+    return this.#handles.has(serverId);
+  }
+
+  settled(serverId: string): Effect.Effect<boolean> {
+    return Effect.callback<boolean>((resume) => {
+      const handle = this.#handles.get(serverId);
+      if (!handle) return resume(Effect.succeed(false));
+      const check = () => {
+        const status = handle.status();
+        if (status === "synced") resume(Effect.succeed(true));
+        else if (status !== "syncing") resume(Effect.succeed(false));
+      };
+      const unsubscribe = handle.subscribe(check);
+      check();
+      return Effect.sync(unsubscribe);
+    });
+  }
+
   values(serverId: string): Entity[] | null {
+    this.activate(serverId);
     const handle = this.#handles.get(serverId);
     if (handle?.status() !== "synced") return null;
-    return this.#arrange(serverId, handle, this.#spec(serverId));
+    return [...this.#arrange(serverId, handle, this.#spec(serverId).key)];
   }
 
   value(serverId: string): Entity | null {
     return this.values(serverId)?.[0] ?? null;
   }
 
-  #arrange(serverId: string, handle: SyncCollection<Entity>, spec: SyncCollectionSpec<Entity>): Entity[] {
-    return this.#order ? this.#order.arrange(serverId, handle.values(), spec.key) : [...handle.values()];
+  #start(serverId: string, client: SyncClient, changed: (name: string) => void): void {
+    const spec = this.#spec(serverId);
+    const handle = client.collection(withRemotePreviewUrls(spec, serverId));
+    handle.subscribe(() => {
+      const status = handle.status();
+      if (status === "unavailable") {
+        this.#order?.forget(serverId);
+        this.#arranged.delete(serverId);
+      }
+      if (status !== "synced") return;
+      const values = this.#arrange(serverId, handle, spec.key);
+      for (const listener of this.#listeners) listener(serverId, values);
+      changed(handle.name);
+    });
+    this.#handles.set(serverId, handle);
+  }
+
+  #arrange(serverId: string, handle: SyncCollection<Entity>, key: (entity: Entity) => string): readonly Entity[] {
+    const source = handle.values();
+    const cached = this.#arranged.get(serverId);
+    if (cached?.source === source) return cached.values;
+    const values = this.#order ? this.#order.arrange(serverId, source, key) : source;
+    this.#arranged.set(serverId, { source, values });
+    return values;
   }
 }
 
@@ -354,6 +419,7 @@ interface RemoteSyncedPagesOptions<Row, Meta, Page> {
 interface PageScope<Row, Page> {
   page: Page | null;
   log: SyncLog<Row>;
+  changes: Set<string>;
   synced(): boolean;
 }
 
@@ -421,10 +487,13 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
     const meta = server.client.collection(this.#options.meta, param);
     const openLog = () => {
       const log = server.client.log(this.#options.log, param, { limit: this.#options.rows });
-      log.subscribe(rebuild(log.name));
+      log.subscribe(() => schedule(log.name));
       return log;
     };
-    const rebuild = (name: string) => () => {
+    const rebuild = () => {
+      const [name] = scope.changes;
+      scope.changes.clear();
+      if (server.scopes.get(param) !== scope || this.#servers.get(serverId) !== server) return;
       if (this.#tooLong(scope.log)) {
         server.client.release(scope.log.name);
         scope.page = null;
@@ -436,14 +505,19 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
       scope.page = page;
       if (page === null) return;
       for (const listener of this.#listeners) listener(serverId, param, page);
-      server.changed(name);
+      if (name !== undefined) server.changed(name);
+    };
+    const schedule = (name: string) => {
+      if (scope.changes.size === 0) queueMicrotask(rebuild);
+      scope.changes.add(name);
     };
     const scope: PageScope<Row, Page> = {
       page: null,
       log: openLog(),
+      changes: new Set(),
       synced: () => scope.log.status() === "synced" && meta.status() === "synced",
     };
-    meta.subscribe(rebuild(meta.name));
+    meta.subscribe(() => schedule(meta.name));
     return scope;
   }
 
@@ -508,7 +582,7 @@ export class RemoteServerSync {
               decodeAsHttp({ method: "GET", path: TEAM_API_ROUTES.agents.all, body: [row] }, decodeAgentSummaries),
             ),
         ),
-      new PrependedOrder(),
+      { order: new PrependedOrder() },
     ),
   );
 
@@ -521,25 +595,34 @@ export class RemoteServerSync {
   );
 
   readonly sidebarPins = this.#list(
-    new RemoteSyncedList<SidebarPinsSnapshot>(SIDEBAR_PINS_SYNC_COLLECTION.name, SIDEBAR_PINS_CAPABILITY, () =>
-      snapshotSpec(SIDEBAR_PINS_SYNC_COLLECTION, (row) =>
-        decodeAsHttp({ method: "POST", path: SIDEBAR_PINS_ROUTES.read, body: row }, decodeSidebarPinsFromHost),
-      ),
+    new RemoteSyncedList<SidebarPinsSnapshot>(
+      SIDEBAR_PINS_SYNC_COLLECTION.name,
+      SIDEBAR_PINS_CAPABILITY,
+      () =>
+        snapshotSpec(SIDEBAR_PINS_SYNC_COLLECTION, (row) =>
+          decodeAsHttp({ method: "POST", path: SIDEBAR_PINS_ROUTES.read, body: row }, decodeSidebarPinsFromHost),
+        ),
+      LAZY,
     ),
   );
 
   readonly sidebarLayout = this.#list(
-    new RemoteSyncedList<SidebarLayoutSnapshot>(SIDEBAR_LAYOUT_SYNC_COLLECTION.name, SYNC_CAPABILITY, (serverId) => {
-      const folders = this.#options.supports(serverId, SIDEBAR_FOLDERS_CAPABILITY);
-      return snapshotSpec(SIDEBAR_LAYOUT_SYNC_COLLECTION, (row) =>
-        decodeAsHttp(
-          folders
-            ? { method: "POST", path: SIDEBAR_FOLDERS_ROUTES.read, body: row }
-            : { method: "GET", path: TEAM_API_ROUTES.sidebarLayout.state, body: row },
-          decodeSidebarLayoutSnapshot,
-        ),
-      );
-    }),
+    new RemoteSyncedList<SidebarLayoutSnapshot>(
+      SIDEBAR_LAYOUT_SYNC_COLLECTION.name,
+      SYNC_CAPABILITY,
+      (serverId) => {
+        const folders = this.#options.supports(serverId, SIDEBAR_FOLDERS_CAPABILITY);
+        return snapshotSpec(SIDEBAR_LAYOUT_SYNC_COLLECTION, (row) =>
+          decodeAsHttp(
+            folders
+              ? { method: "POST", path: SIDEBAR_FOLDERS_ROUTES.read, body: row }
+              : { method: "GET", path: TEAM_API_ROUTES.sidebarLayout.state, body: row },
+            decodeSidebarLayoutSnapshot,
+          ),
+        );
+      },
+      LAZY,
+    ),
   );
 
   readonly notificationLevels = this.#list(
@@ -591,36 +674,44 @@ export class RemoteServerSync {
   );
 
   readonly workflows = this.#list(
-    new RemoteSyncedList<WorkflowSummary>(WORKFLOWS_SYNC_COLLECTION.name, WORKFLOWS_CAPABILITY, () =>
-      listSpec<WorkflowSummary>(
-        WORKFLOWS_SYNC_COLLECTION,
-        (workflow) => workflow.id,
-        (row) =>
-          single(
-            decodeAsHttp(
-              { method: "POST", path: WORKFLOWS_ROUTES.list, body: { workflows: [row] } },
-              decodeRemoteWorkflowList,
+    new RemoteSyncedList<WorkflowSummary>(
+      WORKFLOWS_SYNC_COLLECTION.name,
+      WORKFLOWS_CAPABILITY,
+      () =>
+        listSpec<WorkflowSummary>(
+          WORKFLOWS_SYNC_COLLECTION,
+          (workflow) => workflow.id,
+          (row) =>
+            single(
+              decodeAsHttp(
+                { method: "POST", path: WORKFLOWS_ROUTES.list, body: { workflows: [row] } },
+                decodeRemoteWorkflowList,
+              ),
             ),
-          ),
-        newestFirst,
-      ),
+          newestFirst,
+        ),
+      LAZY,
     ),
   );
 
   readonly crmCustomers = this.#list(
-    new RemoteSyncedList<CrmCustomer>(CRM_CUSTOMERS_SYNC_COLLECTION.name, CRM_CAPABILITY, () =>
-      listSpec(
-        CRM_CUSTOMERS_SYNC_COLLECTION,
-        (customer) => customer.id,
-        (row) =>
-          single(
-            decodeAsHttp(
-              { method: "POST", path: CRM_ROUTES.customers, body: { customers: [row], next: null } },
-              decodeRemoteCrmCustomerPage,
-            ).customers,
-          ),
-        (left, right) => left.number - right.number,
-      ),
+    new RemoteSyncedList<CrmCustomer>(
+      CRM_CUSTOMERS_SYNC_COLLECTION.name,
+      CRM_CAPABILITY,
+      () =>
+        listSpec(
+          CRM_CUSTOMERS_SYNC_COLLECTION,
+          (customer) => customer.id,
+          (row) =>
+            single(
+              decodeAsHttp(
+                { method: "POST", path: CRM_ROUTES.customers, body: { customers: [row], next: null } },
+                decodeRemoteCrmCustomerPage,
+              ).customers,
+            ),
+          (left, right) => left.number - right.number,
+        ),
+      LAZY,
     ),
   );
 
@@ -747,6 +838,11 @@ export class RemoteServerSync {
     return { customers, next: rows.length > CRM_LIMITS.page ? (customers.at(-1)?.number ?? null) : null };
   }
 
+  activate(serverId: string): void {
+    if (!this.#servers.has(serverId)) return;
+    for (const registration of this.#registrations) registration.activate?.(serverId);
+  }
+
   prepareOnline(serverId: string): SyncClientMessage[] {
     const entry = this.#servers.get(serverId);
     return entry && !entry.online ? entry.client.prepareResubscribe() : [];
@@ -811,6 +907,7 @@ export class RemoteServerSync {
       registration.open(serverId, client, (name) => this.#options.onChanged(serverId, name));
     const entry: ServerSync = { client, names, online: false };
     this.#servers.set(serverId, entry);
+    if (this.#options.focused(serverId)) this.activate(serverId);
     return entry;
   }
 }

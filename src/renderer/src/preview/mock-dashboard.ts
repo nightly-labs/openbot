@@ -210,6 +210,59 @@ export const MOCK_DASHBOARD: DashboardSnapshot = {
   ],
 };
 
+const USAGE_REQUEST = "지금 내가 오픈봇 사용하는 통계를 대시보드로 만들어줘";
+const USAGE_DAYS = Array.from({ length: 30 }, (_, index) => index);
+const DAILY_ACTIVITY = chart(
+  ["type: line", "title: 하루 활동 추이"],
+  "day,내 메시지,봇 작업",
+  USAGE_DAYS.map((day) => `${isoDay(63 + day)},${wave(5, day, 30, 1.6)},${wave(6, day, 90, 12)}`),
+);
+const BUSIEST_AGENTS = chart(["type: bar", "title: 가장 바쁜 봇 TOP 8", "horizontal: true"], "봇,작업", [
+  "PM봇,2610",
+  "트윗마스터봇,720",
+  "고도개발봇,700",
+  "코드리뷰봇,340",
+  "디자이너봇,285",
+  "X 성장 코치,272",
+  "게임아트봇,215",
+  "게임개발자봇,150",
+]);
+const MODEL_TOKENS = chart(["type: pie", "title: 모델별 토큰 사용", "unit: M tokens"], "model,tokens", [
+  "claude-opus-5-5,7893.7",
+  "opencode-go/deepseek-v4,2814.8",
+  "commandcode/deepseek-v4-pro,2297.5",
+  "claude-sonnet-5-5,1349.3",
+  "gemini-4-neon,878.2",
+  "claude-fable-5-2,110.7",
+]);
+const ACTIVE_HOURS = chart(
+  ["type: bar", "title: 내가 주로 쓰는 시간대"],
+  "hour,메시지",
+  Array.from(
+    { length: 24 },
+    (_, hour) => `${String(hour).padStart(2, "0")}시,${wave(hour, hour, 50, 0) + (hour >= 6 ? 30 : 0)}`,
+  ),
+);
+
+export const MOCK_DASHBOARD_USAGE: DashboardSnapshot = {
+  revision: 1,
+  cards: [
+    card(
+      "usage-messages",
+      "chief",
+      "이번 달 내 메시지",
+      { kind: "stat", value: "1263", caption: "최근 30일 내 메시지 · 봇 33개 사용" },
+      1,
+      1,
+      USAGE_REQUEST,
+    ),
+    card("usage-daily", "chief", "하루 활동 추이", DAILY_ACTIVITY, 3, 2, USAGE_REQUEST),
+    card("usage-agents", "chief", "가장 바쁜 봇 TOP 8", BUSIEST_AGENTS, 2, 2, USAGE_REQUEST),
+    card("usage-models", "chief", "모델별 토큰 사용", MODEL_TOKENS, 2, 2, USAGE_REQUEST),
+    card("usage-hours", "chief", "내가 주로 쓰는 시간대", ACTIVE_HOURS, 4, 2, USAGE_REQUEST),
+  ],
+};
+
 const ALL_CHARTS: readonly [string, string, DashboardCardBody][] = [
   ["line", "chief", RUNS],
   ["area", "chief", SPEND],

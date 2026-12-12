@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { lstat, open, readdir, readFile, realpath } from "node:fs/promises";
 import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { DASHBOARD_ARTIFACT_DESCRIPTION } from "@openbot/contracts/artifact-links";
 import {
   checkHostedSitePath,
   HOSTED_SITE_ACCOUNT_LIMIT,
@@ -87,6 +88,8 @@ export class HostedSiteDesktopService {
   constructor(
     private readonly auth: HostedSiteAuthClient,
     private readonly serverCredential: () => HostedSiteServerCredential | null = () => null,
+    private readonly onSiteDetached: (siteId: string) => Effect.Effect<void, { readonly cause: unknown }> = () =>
+      Effect.void,
   ) {}
 
   list(): Effect.Effect<HostedSiteList, HostedSiteFailure> {
@@ -122,7 +125,9 @@ export class HostedSiteDesktopService {
     input: ReplaceHostedSiteInput,
     allowedRoots?: readonly string[],
   ): Effect.Effect<HostedSiteSummary, HostedSiteFailure> {
-    return this.upload(input, input.siteId, allowedRoots);
+    const upload = this.upload(input, input.siteId, allowedRoots);
+    if (input.description === DASHBOARD_ARTIFACT_DESCRIPTION) return upload;
+    return upload.pipe(Effect.tap(() => this.onSiteDetached(input.siteId).pipe(toHostedSiteFailure)));
   }
 
   delete(siteId: string): Effect.Effect<void, HostedSiteFailure> {
@@ -192,7 +197,10 @@ export class HostedSiteDesktopService {
         { method: "DELETE", headers: { "Idempotency-Key": key, ...headers } },
         decodeDeleteResult,
       )
-      .pipe(toHostedSiteFailure);
+      .pipe(
+        Effect.tap(() => this.onSiteDetached(siteId)),
+        toHostedSiteFailure,
+      );
   }
 
   private readonly upload = Effect.fn("HostedSite.upload")(function* (

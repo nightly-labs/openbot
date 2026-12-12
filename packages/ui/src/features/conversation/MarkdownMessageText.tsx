@@ -8,8 +8,10 @@ import {
   inlineChatMath,
 } from "@openbot/contracts/chat-math";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import { dashboardPageActionId, dashboardPageLinkId } from "@openbot/contracts/ipc";
 import { markdownImageName } from "@openbot/contracts/markdown-preview-text";
-import { Button, Checkbox, Image as ImageIcon } from "@openbot/ui";
+import { Button, Check, Checkbox, Image as ImageIcon, LayoutDashboard } from "@openbot/ui";
+import { ReferenceChip } from "@openbot/ui/reference-chip";
 import { Dynamic } from "@solidjs/web";
 import { Marked, type Token, type Tokens, type TokensList } from "marked";
 import markedCjkFriendly from "marked-cjk-friendly";
@@ -39,7 +41,13 @@ type MarkdownMessageTextProps = Omit<RichMessageTextProps, "showCitationFooter">
   onOpenImage?: ((image: HTMLImageElement) => void) | undefined;
   excerpt?: boolean | undefined;
   document?: boolean | undefined;
+  onAction?: ((action: string, label: string) => void) | undefined;
+  actionState?: ((action: string) => MarkdownActionState | undefined) | undefined;
 };
+
+export type MarkdownActionState = "chosen" | "other";
+
+const PRIMARY_ACTION_TITLE = "primary";
 
 type MarkdownContentProps = Omit<
   MarkdownMessageTextProps,
@@ -235,6 +243,38 @@ function lexInlineTokens(body: string): Token[] {
   return tokens;
 }
 
+export interface MarkdownBlock {
+  type: string;
+  raw: string;
+  lang: string | undefined;
+  text: string;
+}
+
+export interface MarkdownBlocksOfBody {
+  blocks: MarkdownBlock[];
+  definitions: string;
+}
+
+function linkDefinitionLines(links: TokensList["links"]): string {
+  return Object.entries(links)
+    .map(([label, link]) => {
+      const title = link.title ? ` "${link.title.replaceAll('"', "&quot;")}"` : "";
+      return `[${label}]: <${link.href ?? ""}>${title}`;
+    })
+    .join("\n");
+}
+
+export function markdownBlocks(body: string): MarkdownBlocksOfBody {
+  const tokens = lexBlockTokens(body, true);
+  const blocks = tokens.flatMap((token): MarkdownBlock[] => {
+    if (token.type === "space" || token.type === "def") return [];
+    const lang = token.type === "code" && typeof token.lang === "string" ? token.lang.trim() : undefined;
+    const text = "text" in token && typeof token.text === "string" ? token.text : token.raw;
+    return [{ type: token.type, raw: token.raw.trim(), lang, text }];
+  });
+  return { blocks, definitions: linkDefinitionLines(tokens.links) };
+}
+
 export function MarkdownMessageText(props: MarkdownMessageTextProps) {
   let streamed: StreamedTokens | undefined;
   const tokens = createMemo(() => {
@@ -274,6 +314,8 @@ export function MarkdownMessageText(props: MarkdownMessageTextProps) {
       onOpenTag: props.onOpenTag,
       linkFavicons: props.linkFavicons,
       remoteContent: props.remoteContent,
+      onAction: props.onAction,
+      actionState: props.actionState,
       fileDirectory: fileDirectory(),
     }),
   );
@@ -735,6 +777,42 @@ function MarkdownInline(props: {
             if (!tokenIs(token, "link")) return token.raw;
             if (item.semanticTag) {
               return <RichText body={item.semanticTag} content={props.content} streamingTailAfter={after()} />;
+            }
+            const dashboardPageId = dashboardPageLinkId(token.href);
+            if (dashboardPageId !== null) {
+              return (
+                <ReferenceChip
+                  kind="dashboard"
+                  name={markdownInlinePlainText(token.tokens) || token.text}
+                  class="message-reference-chip"
+                  icon={<LayoutDashboard />}
+                  onClick={
+                    props.content.onOpenTag ? () => props.content.onOpenTag?.("dashboard", dashboardPageId) : undefined
+                  }
+                />
+              );
+            }
+            const onAction = props.content.onAction;
+            const action = onAction ? dashboardPageActionId(token.href) : null;
+            if (onAction && action !== null) {
+              const label = markdownInlinePlainText(token.tokens) || token.text;
+              const state = () => props.content.actionState?.(action);
+              return (
+                <Button
+                  class="markdown-action"
+                  variant={token.title === PRIMARY_ACTION_TITLE ? "default" : "outline"}
+                  size="xs"
+                  type="button"
+                  aria-pressed={props.content.actionState ? (state() === "chosen" ? "true" : "false") : undefined}
+                  data-action-state={state()}
+                  onClick={() => onAction(action, label)}
+                >
+                  <Show when={state() === "chosen"}>
+                    <Check aria-hidden="true" />
+                  </Show>
+                  {label}
+                </Button>
+              );
             }
             const url = safeBrowserUrl(token.href);
             const written = writtenLinkTarget(token);

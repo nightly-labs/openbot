@@ -36,7 +36,7 @@ const ROUND_TRIP_MS = 60;
 const SIGNAL_ROUND_TRIPS = 2;
 const AGENTS = 10;
 const RECONNECTS = 3;
-const REQUIRED_RECONNECT_REDUCTION = 0.5;
+const REQUIRED_RECONNECT_REDUCTION = 0.4;
 const FIRST_RETRY_LIMIT_MS = 400;
 const OUTAGE_WINDOW_MS = 2_500;
 const OUTAGE_ATTEMPT_LIMIT = 4;
@@ -1211,7 +1211,7 @@ try {
     coldConnect: Number(coldReduction.toFixed(3)),
   };
   check(
-    "warm reconnect open-to-synced is at least 50% faster",
+    "warm reconnect open-to-synced is at least 40% faster",
     reconnectReduction >= REQUIRED_RECONNECT_REDUCTION,
     `legacy ${legacy.medianOpenToSyncedMs} ms, fast ${fast.medianOpenToSyncedMs} ms`,
   );

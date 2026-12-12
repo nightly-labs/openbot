@@ -379,6 +379,12 @@ import type {
 } from "./ipc-custom-providers";
 import type { DashboardAction, DashboardSnapshot, DashboardWindowTarget } from "./ipc-dashboard";
 import type {
+  DashboardPageAction,
+  DashboardPageList,
+  DashboardPageRead,
+  DashboardPageView,
+} from "./ipc-dashboard-pages";
+import type {
   BrowserTakeoverPage,
   DynamicIslandAction,
   DynamicIslandGeometry,
@@ -2273,6 +2279,13 @@ export const IPC_ENDPOINTS = {
     ),
     getDashboard: scopedQuery<DashboardSnapshot | null, "required">()("storage:get-dashboard"),
     changeDashboard: scopedRequest<DashboardAction, DashboardSnapshot, "required">()("storage:change-dashboard"),
+    listDashboardPages: scopedQuery<DashboardPageList | null, "required">()("storage:list-dashboard-pages"),
+    getDashboardPage: scopedRequest<DashboardPageRead, DashboardPageView | null, "required">()(
+      "storage:get-dashboard-page",
+    ),
+    changeDashboardPages: scopedRequest<DashboardPageAction, DashboardPageList, "required">()(
+      "storage:change-dashboard-pages",
+    ),
     getRemovableRuntimes: request<undefined, RemovableRuntimes>()("storage:get-removable-runtimes"),
     removeRemovableRuntimes: request<undefined, RemovableRuntimes>()("storage:remove-removable-runtimes"),
   },

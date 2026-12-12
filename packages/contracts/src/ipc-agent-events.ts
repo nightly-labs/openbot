@@ -102,6 +102,7 @@ export type AgentEvent =
   | { type: "provider-accounts-changed"; parts: ProviderAccountsReload }
   | { type: "library-folders-changed" }
   | { type: "dashboard-changed"; cards: number }
+  | { type: "dashboard-pages-changed" }
   | { type: "workflow-folders-changed" }
   | { type: "usage-credits-changed" }
   | { type: "openbot-credits-changed" }
@@ -266,6 +267,7 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
     case "dashboard-changed":
       return isNumber(value.cards) && Number.isSafeInteger(value.cards) && value.cards >= 0;
     case "crm-changed":
+    case "dashboard-pages-changed":
     case "email-changed":
     case "email-templates-changed":
     case "vault-changed":

@@ -12,6 +12,7 @@ export const referenceChipClasses = {
 
 const CHIP_KIND_LABELS = {
   agent: "chat.reference.kind.agent",
+  dashboard: "chat.reference.kind.dashboard",
   mcp: "chat.reference.kind.mcp",
   plugin: "chat.reference.kind.plugin",
   quote: "chat.reference.kind.quote",
@@ -22,6 +23,7 @@ const CHIP_KIND_LABELS = {
 
 const CHIP_OPEN_LABELS = {
   agent: "chat.reference.open.agent",
+  dashboard: "chat.reference.open.dashboard",
   mcp: "chat.reference.open.mcp",
   plugin: "chat.reference.open.plugin",
   quote: "chat.reference.open.quote",
@@ -30,7 +32,7 @@ const CHIP_OPEN_LABELS = {
   thread: "chat.reference.open.thread",
 } as const satisfies Record<ReferenceChipKind, string>;
 
-export type ReferenceChipKind = "agent" | "mcp" | "plugin" | "quote" | "skill" | "tab" | "thread";
+export type ReferenceChipKind = "agent" | "dashboard" | "mcp" | "plugin" | "quote" | "skill" | "tab" | "thread";
 
 export function ReferenceChip(props: {
   name: string;
