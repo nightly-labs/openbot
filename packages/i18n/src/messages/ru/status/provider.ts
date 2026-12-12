@@ -13,6 +13,8 @@ export const messages = {
     "Сервер {provider} перегружен или вернул ошибку. Повтор {attempt} из {maxAttempts}.",
   "status.provider.retryUnreachableAgain": "{provider} не может подключиться к своему серверу и пробует снова.",
   "status.provider.retryServerErrorAgain": "Сервер {provider} перегружен или вернул ошибку. {provider} пробует снова.",
+  "status.provider.retryEmptyAnswer": "Модель отправила {provider} пустой ответ. Повтор {attempt} из {maxAttempts}.",
+  "status.provider.retryEmptyAnswerAgain": "Модель отправила {provider} пустой ответ. {provider} пробует снова.",
   "status.provider.modelRetryUnreachable":
     "{provider} не может подключиться к поставщику модели. Новая попытка: {attempt}.",
   "status.provider.modelRetryServerError":

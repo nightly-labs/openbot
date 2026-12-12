@@ -15,6 +15,10 @@ export const messages = {
     "{provider} kan geen verbinding maken met zijn server en probeert het opnieuw.",
   "status.provider.retryServerErrorAgain":
     "De server van {provider} is bezet of heeft een fout. {provider} probeert het opnieuw.",
+  "status.provider.retryEmptyAnswer":
+    "Het model stuurde {provider} een leeg antwoord. Poging {attempt} van {maxAttempts}.",
+  "status.provider.retryEmptyAnswerAgain":
+    "Het model stuurde {provider} een leeg antwoord. {provider} probeert het opnieuw.",
   "status.provider.modelRetryUnreachable":
     "{provider} kan geen verbinding maken met de modelaanbieder. Nieuwe poging: {attempt}.",
   "status.provider.modelRetryServerError":

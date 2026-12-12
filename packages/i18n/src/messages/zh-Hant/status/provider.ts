@@ -12,6 +12,8 @@ export const messages = {
   "status.provider.retryServerError": "{provider} 伺服器繁忙或出錯。第 {attempt}/{maxAttempts} 次重試。",
   "status.provider.retryUnreachableAgain": "{provider} 無法連線到其伺服器，正在重試。",
   "status.provider.retryServerErrorAgain": "{provider} 伺服器繁忙或出錯。{provider} 正在重試。",
+  "status.provider.retryEmptyAnswer": "模型向 {provider} 傳送了空回覆。第 {attempt}/{maxAttempts} 次重試。",
+  "status.provider.retryEmptyAnswerAgain": "模型向 {provider} 傳送了空回覆。{provider} 正在重試。",
   "status.provider.modelRetryUnreachable": "{provider} 無法連線到模型供應商。正在重試：第 {attempt} 次。",
   "status.provider.modelRetryServerError": "模型供應商繁忙或出錯。{provider} 正在重試：第 {attempt} 次。",
   "status.provider.modelRetryOutOfMemory":
