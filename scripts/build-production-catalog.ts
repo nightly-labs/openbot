@@ -23,6 +23,9 @@ const logger = createOpenBotLogger("build-production-catalog");
 const scriptRoot = dirname(fileURLToPath(import.meta.url));
 const projectRoot = resolve(scriptRoot, "..");
 const sourceRoot = join(projectRoot, "marketplace", "production-catalog");
+const skillmdBundlesRoot = process.env.SKILLMD_BUNDLES
+  ? resolve(process.env.SKILLMD_BUNDLES)
+  : join(projectRoot, ".openbot-build", "skillmd-bundles");
 const defaultOutput = join(projectRoot, "out", "marketplace-production");
 const zipTimestamp = new Date("1980-01-01T00:00:00.000Z");
 const dependencyPattern =
@@ -54,7 +57,22 @@ type SkillSpec = {
   category: SkillCategory;
   featured: boolean;
   tags?: string[];
-} & ({ source: "openbot" } | { source: UpstreamProvider; upstreamSkill: string; pack?: Pack });
+} & (
+  | { source: "openbot" }
+  | { source: UpstreamProvider; upstreamSkill: string; pack?: Pack }
+  | {
+      source: "skillmd";
+      sourceSlug: string;
+      bundle: string;
+      bundleSha256: string;
+      files: string[];
+      license: string;
+      sourceRepo: string;
+      commitSha: string;
+      name: string;
+      description: string;
+    }
+);
 
 interface AgentSpec {
   category: SkillCategory;
@@ -94,7 +112,7 @@ interface BuiltSkill {
   recommended: boolean;
   recommendedRank: number | null;
   tags: string[];
-  license: "Apache-2.0" | "MIT" | "PolyForm-Noncommercial-1.0.0";
+  license: string;
   source:
     | { provider: "openbot"; url: string }
     | {
@@ -103,7 +121,8 @@ interface BuiltSkill {
         repository: string;
         commit: string;
         url: string;
-      };
+      }
+    | { provider: "skillmd"; repository: string; commit: string; url: string };
 }
 
 export async function buildProductionCatalog(outputArgument?: string): Promise<string> {
@@ -121,12 +140,52 @@ export async function buildProductionCatalog(outputArgument?: string): Promise<s
     const builtSkills: BuiltSkill[] = [];
 
     for (const skill of spec.skills) {
-      const pack = skill.source === "openbot" ? undefined : skill.pack;
-      const archive =
-        skill.source !== "openbot" && pack
-          ? await packArchive(pack, spec.sources[skill.source])
-          : await promptArchive(skill, skill.source === "openbot" ? openbotLicense : license, spec.sources);
-      const preview = inspectGeneratedArchive(archive, pack !== undefined);
+      if (skill.source === "skillmd") {
+        const archive = await readFile(join(skillmdBundlesRoot, skill.bundle));
+        if (sha256(archive) !== skill.bundleSha256) {
+          throw new Error(`SkillMD bundle ${skill.bundle} does not match its checksum.`);
+        }
+        if (!/^[a-z0-9][a-z0-9-]{0,63}$/u.test(skill.slug)) {
+          throw new Error(`SkillMD entry has an invalid slug: ${skill.slug}.`);
+        }
+        const bundle = `skills/${skill.slug}.zip`;
+        await writeFile(join(staging, bundle), archive);
+        const icon = `skills/${skill.slug}.icon.svg`;
+        const artwork = utf8Bytes(createCategoryIcon(skill.category));
+        await writeFile(join(staging, icon), artwork);
+        builtSkills.push({
+          id: skillId(skill.slug),
+          versionId: skillVersionId(skill.slug, version, skill.bundleSha256),
+          icon,
+          iconSha256: sha256(artwork),
+          slug: skill.slug,
+          name: skill.name,
+          description: skill.description,
+          category: skill.category,
+          version,
+          bundle,
+          bundleSha256: skill.bundleSha256,
+          files: skill.files,
+          featured: false,
+          recommended: false,
+          recommendedRank: null,
+          tags: skillTags(skill),
+          license: skill.license,
+          source: {
+            provider: "skillmd",
+            repository: skill.sourceRepo,
+            commit: skill.commitSha,
+            url: `https://skillmd.com/skills/${skill.sourceSlug}`,
+          },
+        });
+        continue;
+      }
+      const source = skill.source;
+      let archive: Uint8Array;
+      if (source === "openbot") archive = await promptArchive(skill, openbotLicense, spec.sources);
+      else if (skill.pack) archive = await packArchive(skill.pack, spec.sources[source]);
+      else archive = await promptArchive(skill, license, spec.sources);
+      const preview = inspectGeneratedArchive(archive, skill.source !== "openbot" && skill.pack !== undefined);
       if (preview.slug !== skill.slug) {
         throw new Error(`Skill folder ${skill.slug} does not match its SKILL.md name (${preview.slug}).`);
       }
@@ -206,7 +265,11 @@ export function validateSkillMarkdown(slug: string, markdown: string): void {
   }
 }
 
-async function promptArchive(skill: SkillSpec, license: string, sources: CatalogSpec["sources"]): Promise<Uint8Array> {
+async function promptArchive(
+  skill: Exclude<SkillSpec, { source: "skillmd" }>,
+  license: string,
+  sources: CatalogSpec["sources"],
+): Promise<Uint8Array> {
   const markdown = await readFile(join(sourceRoot, "skills", skill.slug, "SKILL.md"), "utf8");
   validateSkillMarkdown(skill.slug, markdown);
   const notice =
@@ -484,6 +547,49 @@ function buildAgent(agent: AgentSpec, skills: BuiltSkill[], version: number) {
   };
 }
 
+async function loadSkillmdSpec(): Promise<SkillSpec[]> {
+  const path = join(sourceRoot, "skillmd.json");
+  if (!(await pathExists(path))) return [];
+  const raw = JSON.parse(await readFile(path, "utf8"));
+  if (!Array.isArray(raw)) throw new Error("The SkillMD manifest must be an array.");
+  return raw.map(parseSkillmdSpec);
+}
+
+function parseSkillmdSpec(value: unknown): SkillSpec {
+  if (
+    !isDynamicRecord(value) ||
+    !isString(value.slug) ||
+    !isString(value.name) ||
+    !isString(value.description) ||
+    !isSkillCategory(value.category) ||
+    !isString(value.license) ||
+    !isString(value.bundle) ||
+    !isString(value.bundleSha256) ||
+    !Array.isArray(value.files) ||
+    !value.files.every(isString) ||
+    !isString(value.sourceRepo) ||
+    !isString(value.commitSha)
+  ) {
+    throw new Error("The SkillMD manifest contains an invalid entry.");
+  }
+  return {
+    slug: value.slug.replaceAll("/", "-"),
+    sourceSlug: value.slug,
+    category: value.category,
+    featured: false,
+    tags: [value.category],
+    source: "skillmd",
+    bundle: value.bundle,
+    bundleSha256: value.bundleSha256,
+    files: value.files,
+    license: value.license,
+    sourceRepo: value.sourceRepo,
+    commitSha: value.commitSha,
+    name: value.name,
+    description: value.description,
+  };
+}
+
 async function loadCatalogSpec(): Promise<CatalogSpec> {
   const raw = JSON.parse(await readFile(join(sourceRoot, "catalog.json"), "utf8"));
   if (!isDynamicRecord(raw) || raw.schemaVersion !== 1 || !isString(raw.catalogVersion)) {
@@ -494,7 +600,7 @@ async function loadCatalogSpec(): Promise<CatalogSpec> {
     throw new Error("Production catalog skills, packs and agents must be arrays.");
   }
   const packs = await Promise.all(raw.packs.map(parsePackSpec).map(packSkillSpec));
-  const skills = [...raw.skills.map(parseSkillSpec), ...packs];
+  const skills = [...raw.skills.map(parseSkillSpec), ...packs, ...(await loadSkillmdSpec())];
   const duplicateSkill = skills.find((skill, index) => skills.findIndex((item) => item.slug === skill.slug) !== index);
   if (duplicateSkill) throw new Error(`Duplicate production skill slug: ${duplicateSkill.slug}.`);
   const agents = raw.agents.map(parseAgentSpec);
@@ -667,7 +773,9 @@ function createUpstreamNotices(spec: CatalogSpec, skills: BuiltSkill[]): string 
       ? `- **${skill.slug}** — original OpenBot team instructions; PolyForm Noncommercial 1.0.0.`
       : skill.source.provider === "cursor"
         ? `- **${skill.slug}** — copy of [${skill.source.upstreamSkill}](${skill.source.url}) from cursor commit \`${skill.source.commit}\`, with pstack skill names prefixed; MIT.`
-        : `- **${skill.slug}** — derivative of [${skill.source.upstreamSkill}](${skill.source.url}) from ${skill.source.provider} commit \`${skill.source.commit}\`.`,
+        : skill.source.provider === "skillmd"
+          ? `- **${skill.slug}** — audited SkillMD skill from ${skill.source.repository} at commit \`${skill.source.commit}\`; license in the bundle.`
+          : `- **${skill.slug}** — derivative of [${skill.source.upstreamSkill}](${skill.source.url}) from ${skill.source.provider} commit \`${skill.source.commit}\`.`,
   );
   return `# Upstream Notices\n\nThis catalog contains original OpenBot team skills under PolyForm Noncommercial 1.0.0, derivatives from the pinned OpenAI and Anthropic repositories under Apache License 2.0, and the skills of the pinned Cursor pstack plugin, with their names prefixed, under the MIT License. Each bundle includes its applicable license and notice.\n\n${entries.join("\n")}\n\nCatalog version: \`${spec.catalogVersion}\`\n`;
 }
