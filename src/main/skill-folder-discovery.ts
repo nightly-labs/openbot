@@ -17,7 +17,7 @@ import { OWNERSHIP_MARKER } from "./managed-skill-service";
 const WORKSPACE_SKILL_FOLDERS = [
   ...new Set(AGENT_PROVIDER_DESCRIPTORS.flatMap((descriptor) => descriptor.skillFolders)),
 ];
-const MAX_SKILLS_PER_FOLDER = 200;
+const MAX_FOLDER_SKILLS = 500;
 const MAX_SKILL_FILE_BYTES = 256 * 1024;
 
 export const listFolderSkills = Effect.fn("SkillFolder.listFolderSkills")(function* (
@@ -26,7 +26,7 @@ export const listFolderSkills = Effect.fn("SkillFolder.listFolderSkills")(functi
 ): Effect.fn.Return<InstalledSkill[], ArchiveOperationError> {
   const reads = agentProviderDescriptor(agent.provider).skillFolders;
   const skills: InstalledSkill[] = [];
-  for (const [slug, folders] of yield* skillFoldersEffect(agent.workspacePath, exclude)) {
+  for (const [slug, folders] of yield* skillFoldersEffect(agent.workspacePath, exclude, reads)) {
     const readable = folders.find((folder) => reads.includes(folder));
     const folder = readable ?? folders[0] ?? reads[0];
     const skill = yield* readFolderSkillEffect(agent.workspacePath, folder, slug);
@@ -70,9 +70,10 @@ export const listHomeFolderSkills = Effect.fn("SkillFolder.listHomeFolderSkills"
 const skillFoldersEffect = Effect.fn("SkillFolder.skillFolders")(function* (
   root: string,
   exclude: ReadonlySet<string>,
+  readFolders: readonly string[],
 ): Effect.fn.Return<Map<string, string[]>, ArchiveOperationError> {
   const found = new Map<string, string[]>();
-  for (const folder of WORKSPACE_SKILL_FOLDERS) {
+  for (const folder of new Set([...readFolders, ...WORKSPACE_SKILL_FOLDERS])) {
     let entries: Dirent[];
     try {
       entries = archiveResult(
@@ -84,9 +85,9 @@ const skillFoldersEffect = Effect.fn("SkillFolder.skillFolders")(function* (
     const names = entries
       .map((entry) => entry.name)
       .filter((name) => !name.startsWith(".") && !name.includes(".openbot-") && !exclude.has(name))
-      .sort()
-      .slice(0, MAX_SKILLS_PER_FOLDER);
+      .sort();
     for (const name of names) {
+      if (found.size === MAX_FOLDER_SKILLS && !found.has(name)) continue;
       const directory = join(root, folder, name);
       try {
         if (!archiveResult(yield* Effect.result(archiveCall(() => stat(directory)))).isDirectory()) continue;
