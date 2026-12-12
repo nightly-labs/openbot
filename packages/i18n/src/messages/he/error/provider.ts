@@ -188,7 +188,7 @@ export const messages = {
   "error.provider.acpStartTimedOut": "{provider} לא סיים להתחיל תוך {seconds} שניות. ייתכן שהמחשב עמוס.",
   "error.provider.acpModelsTimedOut": "{provider} לא הציג את המודלים שלו תוך {seconds} שניות. ייתכן שהמחשב עמוס.",
   "error.provider.acpChatUnsupported":
-    "{provider} לא יכול להתחיל צ'אט. הגרסה הזו של {provider} לא תומכת בצ'אטים ב-OpenBot. פתחו את ספקים, בחרו את {provider} והסירו אותו. אפשר להתקין אותו שוב כשהיוצר שלו יפרסם גרסה חדשה.",
+    "{provider} לא יכול להתחיל צ׳אט. הגרסה הזו של {provider} לא תומכת בצ׳אטים ב-OpenBot. יש לפתוח את ספקים, לבחור את {provider} ולהסיר אותו. אפשר להתקין אותו שוב כשהיוצר שלו יפרסם גרסה חדשה.",
   "error.provider.startStopped":
     "{provider} לא התחיל כמה פעמים ברצף, ולכן OpenBot הפסיק לנסות. יש לרענן את הספקים כדי לנסות שוב.",
   "error.provider.startPaused":
