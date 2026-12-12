@@ -201,8 +201,20 @@ export const ManyRoutinesDay: Story = {
   args: { ...ManyRoutines.args, initialView: "day" },
 };
 
+const OVERLAPPING_ROUTINES: StoryRoutine[] = [
+  ...ROUTINES,
+  routine("standup-notes", "Standup notes", [research], { kind: "weekdays", time: "09:00" }),
+  routine("crm-sync", "CRM sync", [sales], { kind: "weekdays", time: "14:00" }),
+  routine("support-queue", "Support queue", [chief], { kind: "weekdays", time: "14:00" }),
+  routine("metrics-pulse", "Metrics pulse", [research], { kind: "weekdays", time: "14:10" }),
+];
+
 export const ManyRoutinesMonth: Story = {
   args: { ...ManyRoutines.args, initialView: "month" },
+};
+
+export const OverlappingRuns: Story = {
+  args: { routines: OVERLAPPING_ROUTINES, runs: runsFor(OVERLAPPING_ROUTINES, NOW, WARSAW) },
 };
 
 export const NoRunsThisWeek: Story = { args: { runs: [] } };
