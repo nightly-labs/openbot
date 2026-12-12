@@ -384,6 +384,23 @@ old, changed or expired copies have a budget of 600 for each isolate in 60 s. Ab
 read uses the cached answer or gets the 503 (`billing.read.budget`). So an object outage or a cold
 start cannot send an unbounded number of reads to D1.
 
+### Difference recheck
+
+A writer syncs the copy after its commit, in `waitUntil`. A compare in another isolate can read the
+truth before that sync arrives, and then sees a copy that looks valid but is earlier than the write.
+So when the compare finds a difference, it waits 4 s (longer than the sync limit of 2 s plus the
+stale mark limit of 1 s) and reads the copy again:
+
+- `billing.compare.different.race`: the copy is now `stale` or `changed`, or its read time is later.
+  A later write arrived in that time, so the difference was a write in flight. The compare does not
+  sync; the writer did.
+- `billing.compare.different` with `billing.diff.<field>`: no later write arrived, or the second
+  read failed. This is a write that did not send its notice, or a write whose sync and stale mark
+  both failed (`billing.stale.failed`). Find the cause. The compare syncs the copy from the truth.
+
+The wait is in `waitUntil` and does not delay the answer. A copy that only became `old` or
+`expired` during the wait counts as `different`.
+
 ### Counters
 
 In `session_truth_counters`. The rows that show a problem are written at once:
@@ -393,7 +410,7 @@ out with the `*/1` cron, or after 300 s (60 s with the counter sink object).
 
 | Prefix | Values |
 | --- | --- |
-| `billing.compare.` | `same`, `different`, `newer`, `missing`, `stale`, `old`, `changed`, `expired`, `truth_failed`, `object_failed` |
+| `billing.compare.` | `same`, `different`, `different.race`, `newer`, `missing`, `stale`, `old`, `changed`, `expired`, `truth_failed`, `object_failed` |
 | `billing.diff.` | `balance_tenths`, `welcome_tenths`, `expiring_tenths`, `expiring_at`, `welcome_issued` |
 | `billing.read.` | `object`, `missing`, `stale`, `old`, `changed`, `expired`, `budget`, `truth_failed`, `object_failed`, `cached`, `unavailable` |
 | `billing.sync.` | `written`, `refreshed`, `confirmed`, `older`, `unsure`, `marked_stale` |
@@ -411,7 +428,9 @@ out with the `*/1` cron, or after 300 s (60 s with the counter sink object).
 
 1. `off`. No object call.
 2. `compare`, with sample 10 or more. Look at `billing.compare.*` for some days. Each
-   `billing.compare.different` needs a cause.
+   `billing.compare.different` needs a cause. `billing.compare.different.race` is a write in flight
+   and needs no cause. In `read`, the same window shows the value before the write for some
+   milliseconds.
 3. `compare` with sample 1 for one day.
 4. `read`. Look at `billing.read.object` against the fallbacks, and at `billing.read.unavailable`.
 5. To go back, set `off` (or `compare`) in `wrangler.jsonc` and merge. Deploys use `--keep-vars`,

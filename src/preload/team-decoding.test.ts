@@ -38,6 +38,7 @@ import {
   decodeScopedDirectTyping,
   decodeScopedTeamPresence,
   decodeServer,
+  decodeServerRecoveryAvailable,
   decodeServers,
   decodeTeamInvites,
   decodeTeamMember,
@@ -45,6 +46,12 @@ import {
   decodeTeamPresenceSnapshot,
   decodeTeamSessions,
 } from "./team-decoding";
+
+it("rejects malformed server recovery responses", () => {
+  expect(decodeServerRecoveryAvailable(false)).toBe(false);
+  expect(decodeServerRecoveryAvailable(true)).toBe(true);
+  for (const value of ["true", 1, {}, null, undefined]) expect(() => decodeServerRecoveryAvailable(value)).toThrow();
+});
 
 const hostStatus = {
   phase: "online",
@@ -159,6 +166,10 @@ const remoteServer = {
   connectionSequence: 2,
 } satisfies ServerSummary;
 
+it("rejects a malformed Mobile Connect flag", () => {
+  expect(() => decodeServer({ ...remoteServer, mobileConnectAvailable: "true" })).toThrow();
+});
+
 const invitePreview = {
   serverId: "server-1",
   serverName: "Studio",
@@ -251,6 +262,11 @@ describe("team decoders", () => {
       } satisfies RemoteDesktopConnectResult,
     ],
     ["local server", decodeServer, localServer],
+    [
+      "server available for Mobile Connect",
+      decodeServer,
+      { ...remoteServer, role: "owner", mobileConnectAvailable: true },
+    ],
     ["server list", decodeServers, [localServer, remoteServer]],
     ["server without a connection issue", decodeServer, { ...remoteServer, compatibility: null, issue: null }],
     ["server with a failed hosted start", decodeServer, { ...remoteServer, hostedIssue: "wake_failed" }],

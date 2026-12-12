@@ -28,20 +28,17 @@ const CHANNEL_SYNC_LOG_ROWS = 200;
 type LogBinding<Entity, Meta> = SyncBinding<SyncLog<Entity, Meta>>;
 
 interface RetainedLog<Entity, Meta, Page> {
-  log: LogBinding<Entity, Meta>;
-  meta: SyncBinding<SyncCollection<Meta>>;
+  readonly log: LogBinding<Entity, Meta>;
+  readonly meta: SyncBinding<SyncCollection<Meta>>;
   count: number;
-  lastPage: Page | null;
   notified: Page | null;
-  reopening: boolean;
-  stopLog(): void;
-  stopMeta(): void;
+  readonly stopLog: () => void;
+  readonly stopMeta: () => void;
 }
 
 interface MessageLogOptions<Entity, Meta, Page> {
   scope: SyncWriteScope;
-  maxRows: number;
-  openLog(sync: MobileServerSync, serverId: string, id: string, fresh: boolean): LogBinding<Entity, Meta>;
+  openLog(sync: MobileServerSync, serverId: string, id: string): LogBinding<Entity, Meta>;
   openMeta(sync: MobileServerSync, serverId: string, id: string): SyncBinding<SyncCollection<Meta>>;
   build(log: SyncLog<Entity, Meta>, meta: Meta): Page | null;
   changed(serverId: string, id: string, page: Page): void;
@@ -66,15 +63,13 @@ class SyncedMessageLogs<Entity, Meta, Page> {
     let entry = this.#retained.get(key);
     if (!entry) {
       const notify = () => this.#notify(serverId, id);
-      const log = this.#options.openLog(this.#sync, serverId, id, false);
+      const log = this.#options.openLog(this.#sync, serverId, id);
       const meta = this.#options.openMeta(this.#sync, serverId, id);
       entry = {
         log,
         meta,
         count: 0,
-        lastPage: null,
         notified: null,
-        reopening: false,
         stopLog: log.subscribe(notify),
         stopMeta: meta.subscribe(notify),
       };
@@ -91,7 +86,6 @@ class SyncedMessageLogs<Entity, Meta, Page> {
       this.#retained.delete(key);
       retained.stopLog();
       retained.stopMeta();
-      retained.lastPage = null;
       retained.notified = null;
       retained.log.release();
       retained.meta.release();
@@ -103,55 +97,28 @@ class SyncedMessageLogs<Entity, Meta, Page> {
     if (!entry) return undefined;
     const log = entry.log.current();
     const meta = entry.meta.current();
-    if (meta?.status() === "unavailable" || log?.status() === "unavailable" || (!log && !entry.reopening)) {
-      entry.lastPage = null;
-      entry.reopening = false;
-      return undefined;
-    }
-    if (!log) return entry.lastPage ?? undefined;
-    if (log.status() !== "synced") return entry.reopening ? (entry.lastPage ?? undefined) : undefined;
+    if (log?.status() !== "synced" || meta?.status() === "unavailable") return undefined;
     const inline = log.meta();
     let snapshot: Meta | undefined;
-    if (inline !== undefined) {
-      snapshot = inline;
-    } else {
-      if (meta?.status() !== "synced") return entry.reopening ? (entry.lastPage ?? undefined) : undefined;
-      snapshot = meta.get(SYNC_SNAPSHOT_KEY);
-    }
+    if (inline !== undefined) snapshot = inline;
+    else if (meta?.status() === "synced") snapshot = meta.get(SYNC_SNAPSHOT_KEY);
     if (snapshot === undefined) return undefined;
-    const page = this.#options.build(log, snapshot);
-    if (!page) return entry.reopening ? entry.lastPage : null;
-    entry.lastPage = page;
-    entry.reopening = false;
-    return page;
+    return this.#options.build(log, snapshot);
   }
 
   async read(serverId: string, id: string): Promise<Page | null> {
     if (this.page(serverId, id) === undefined) return null;
-    await this.#sync.settle(serverId, this.#options.scope);
+    if (!(await this.#sync.settle(serverId, this.#options.scope))) return null;
     return this.page(serverId, id) ?? null;
   }
 
   #notify(serverId: string, id: string): void {
     const entry = this.#retained.get(retainedId(serverId, id));
     if (!entry) return;
-    const log = entry.log.current();
-    if (log?.status() === "synced" && log.rows().length > this.#options.maxRows) {
-      this.#reopen(serverId, id, entry);
-      return;
-    }
     const page = this.page(serverId, id);
     if (!page || page === entry.notified) return;
     entry.notified = page;
     this.#options.changed(serverId, id, page);
-  }
-
-  #reopen(serverId: string, id: string, entry: RetainedLog<Entity, Meta, Page>): void {
-    entry.reopening = true;
-    entry.stopLog();
-    entry.log.release();
-    entry.log = this.#options.openLog(this.#sync, serverId, id, true);
-    entry.stopLog = entry.log.subscribe(() => this.#notify(serverId, id));
   }
 }
 
@@ -175,11 +142,10 @@ export function createConversationLogs(
 ): ConversationLogs {
   return new SyncedMessageLogs(sync, {
     scope: "messages",
-    maxRows: CONVERSATION_SYNC_LOG_ROWS,
-    openLog: (server, serverId, agentId, fresh) =>
+    openLog: (server, serverId, agentId) =>
       server.bindLog(serverId, AGENT_MESSAGES_SYNC_LOG, agentId, {
         limit: CONVERSATION_SYNC_LOG_LIMIT,
-        fresh,
+        maxRows: CONVERSATION_SYNC_LOG_ROWS,
         decodeMeta: CONVERSATION_PAGE_META_SYNC_COLLECTION.decode,
       }),
     openMeta: (server, serverId, agentId) =>
@@ -208,12 +174,11 @@ export function createChannelLogs(
 ): ChannelLogs {
   return new SyncedMessageLogs(sync, {
     scope: "channels",
-    maxRows: CHANNEL_SYNC_LOG_ROWS,
-    openLog: (server, serverId, channelId, fresh) =>
+    openLog: (server, serverId, channelId) =>
       server.bindLog(serverId, CHANNEL_MESSAGES_SYNC_LOG, channelId, {
         limit: CHANNEL_SYNC_LOG_LIMIT,
+        maxRows: CHANNEL_SYNC_LOG_ROWS,
         requires: [CHANNEL_CHATS_CAPABILITY],
-        fresh,
         decodeMeta: CHANNEL_PAGE_META_SYNC_COLLECTION.decode,
       }),
     openMeta: (server, serverId, channelId) =>

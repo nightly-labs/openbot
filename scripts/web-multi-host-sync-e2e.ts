@@ -252,11 +252,12 @@ function compatibility(host: FakeHost): TeamProtocolV2Json {
 function createHostNetwork(hosts: readonly FakeHost[]) {
   const byId = new Map(hosts.map((host) => [host.info.hostId, host]));
   const created: FakePeer[] = [];
+  const createdOptions: Array<Parameters<typeof createRemoteTeamPeer>[1]> = [];
   const open = new Set<FakePeer>();
   const dropped = new Set<FakePeer>();
   let peerSerial = 0;
 
-  function createPeer(actions: ActionsRef): FakePeer {
+  function createPeer(actions: ActionsRef, peerOptions?: Parameters<typeof createRemoteTeamPeer>[1]): FakePeer {
     const id = `peer-${++peerSerial}`;
     let host: FakeHost | null = null;
     let online = false;
@@ -351,6 +352,7 @@ function createHostNetwork(hosts: readonly FakeHost[]) {
       networkChanged() {},
     };
     created.push(peer);
+    createdOptions.push(peerOptions);
     actionsOf.set(peer, actions);
     return peer;
   }
@@ -358,6 +360,7 @@ function createHostNetwork(hosts: readonly FakeHost[]) {
   return {
     createPeer,
     created,
+    createdOptions,
     open,
     peerOf(hostId: string): FakePeer | null {
       return [...(byId.get(hostId)?.peers ?? [])][0] ?? null;
@@ -501,6 +504,12 @@ async function scenario(createWebWorkspaceRuntime: CreateRuntime, current: boole
   });
   const alphaPeer = network.peerOf("alpha");
   record("opening a connected background host promotes its peer", firstOpen.dials === 0, firstOpen);
+  if (current)
+    record(
+      "all web peers enable wireSavings",
+      network.createdOptions.length > 0 && network.createdOptions.every((options) => options?.wireSavings === true),
+      network.createdOptions.map((options) => ({ wireSavings: options?.wireSavings ?? false })),
+    );
 
   const betaPeer = network.peerOf("beta");
   const peersBeforeSwitch = network.created.length;

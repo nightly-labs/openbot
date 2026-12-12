@@ -170,13 +170,17 @@ a malformed message (close 1003).
   `spec.compare`), `entries()` (each key with its version and row), `get(key)`,
   `subscribe(listener)` and `mutate(...)`. Status is `idle`, `syncing`, `synced`, `stale` or
   `unavailable`.
-- `log(spec, param, {limit, initial?})` returns a handle: `status()`, `rows()` (sorted by `order`,
+- `log(spec, param, {limit, maxRows?, initial?})` returns a handle: `status()`, `rows()` (sorted by `order`,
   then key), `hasOlder()`, `loadOlder(limit)`, `checkpoint()`, `subscribe(listener)` and
   `mutate(...)`. `checkpoint()` returns the rows, references and cursors only when the handle is
   `synced` and has a cursor.
 - `initial` puts saved entries or a saved log checkpoint into the new handle. The client checks
   them first and starts empty when they are not valid. The handle shows them, stays `idle` until
   the host answers, and sends them as `have` or `after`. Only mobile passes `initial`.
+- `maxRows` sets the largest log window. When a diff makes the log hold more rows than `maxRows`,
+  the client sends `sync-log-subscribe {after: null, limit}` in the background. The handle stays
+  `synced` and keeps its rows until the reset arrives, and the reset then replaces the rows. The
+  client does not open a new window after `loadOlder`, or while an older page or a new window loads.
 - `release(name)` unsubscribes from one name and frees its handle.
 - `resubscribe()` subscribes each handle again: a collection sends `have`, a log sends `after`.
   Call it when the connection is online, and after an event reset.
@@ -191,6 +195,30 @@ a malformed message (close 1003).
   server and the web client. Use `mutate` only in a client that owns its overlay.
 - A row that does not decode, or a key that does not match its row, sets the handle to
   `unavailable` and unsubscribes. The caller then uses HTTP.
+
+### Chunks of an old subscription
+
+A batch can have more than one chunk. The host sends all chunks of one batch in one synchronous
+loop through the queue of the connection, so they are together on the wire. When the client
+subscribes again while a batch arrives, the last chunks of the old batch can come after the new
+subscribe. `subscribe` clears the partial batch, so these chunks start a new partial batch, and it
+commits on the chunk with `synced: true`. The client does not drop them:
+
+- `sync-v1` has no subscription ID, and a protocol change needs the support window.
+- A barrier cannot mark the start of the new answer. The hub answers `sync-barrier` after the next
+  flush (`setImmediate`), but queues the answer of a subscribe at once. Thus a barrier that the
+  client sends before the subscribe can come after the answer.
+- The desktop and the web client call `resubscribe()` on a new transport without `pause()`. A rule
+  that drops the chunks after a subscribe would then drop the answer, and the handle would stay
+  `syncing`.
+
+The old chunks do no harm in almost all cases. The host answers the new subscribe from the `have`
+or the `after` that the client sent, so it sends each change after that point again. A log that
+waits for a reset (no cursor) drops chunks that are not a reset. `pause()` clears the partial batch,
+and a `stale` handle ignores messages. The client opens a new log window only after a batch
+commits. One case can stay wrong until the next change of the key: a collection key that an old
+chunk adds, and that the host deletes before it reads the subscribe with no flush between. The new
+diff does not send the delete, because the key was not in `have`.
 
 ## Collections and logs
 
@@ -372,7 +400,8 @@ The web client and the browser extension share `createClientSync`
 (`packages/team-client/src/client-sync.ts`). It opens the collections and logs, turns each change
 into the released agent event, and counts the writes that the next read must wait for. It keeps one
 agent scope and one channel scope. The web client moves the channel scope only when the user
-selects a channel. A prefetch of another channel page does not move it.
+selects a channel. A prefetch of another channel page does not move it. The conversation log has `maxRows` 100 and
+the channel log has `maxRows` 200, so a log that stays open does not grow without a limit.
 
 The web client and the browser extension always deliver a reload signal that a synced handle
 makes. They drop a released host reload event only when the same signal came from sync in the last
@@ -440,20 +469,22 @@ load, so the first load reads the synced handles and does not send the same HTTP
   `channelPageFromSync` rebuilt, sent through the desktop HTTP pipeline. When the helper returns
   `null`, the read returns the last rebuilt page. Without a rebuilt page, the read uses HTTP. A
   conversation read with a limit less than 50 (the read state check) and all older pages use HTTP.
-- When the log holds more rows than the page limit (100 for an agent, 200 for a channel), the
-  client releases the log and opens a new window. Until the new window is synced, the read returns
-  the last rebuilt page. `sync-unavailable` on the log or the meta clears the page.
+- The log has `maxRows` 100 for an agent and 200 for a channel. When it holds more rows, the sync
+  client opens a new window in the background (see [Client](#client)). The log stays `synced`, so
+  the read returns a page rebuilt from the current rows. The conversation page is cut to the 100
+  newest rows (`limit` of `conversationPageFromSync`). `sync-unavailable` on the log or the meta
+  clears the page.
 - A local write (a request that is not `GET` and not a read `POST`) adds one to the write count of
   its scope: `workflows`, `crm`, `channels`, `messages` or `workspace`
   (`packages/team-client/src/sync-write-scope.ts`). The classifier lists each write route of the
   synced data. A `POST` that it does not know gets no scope. The next synced read of that scope
   sends one `sync-barrier` and waits for the answer, so the read includes the change of the write.
   `barrier()` gives `false` when no answer comes in time, when the send fails, or when the client
-  stops. On desktop and web, the read then uses HTTP, and the write stays pending, so the next read
-  sends a new barrier. The web client uses the same classifier and `WriteBarrierTracker`.
-- The rebuilt conversation page holds all rows of the log. When new messages arrive, it can hold
-  more rows than the limit of the read. It is the same as the HTTP page with a limit of that number
-  of rows.
+  stops. On desktop, web and mobile, the read then uses HTTP, and the write stays pending, so the
+  next read sends a new barrier. The web client uses the same classifier and `WriteBarrierTracker`.
+- The rebuilt conversation page holds all rows of the log, up to 100. When new messages arrive, it
+  can hold more rows than the limit of the read. It is the same as the HTTP page with a limit of
+  that number of rows.
 - A new rebuilt conversation page goes to the renderer as the released `conversation-page` agent
   event, and the event refresh does not read the conversation over HTTP while the scope has a
   rebuilt page. A rebuilt channel page sends `agent:sync-changed` with the log or meta name; the
@@ -495,7 +526,8 @@ load, so the first load reads the synced handles and does not send the same HTTP
   scopes (`write-scopes.ts`): `workflows`, `messages`, `channels` or `workspace`. A write to
   another route counts in all scopes. A read waits for one barrier only when its scope has a write
   that a barrier did not cover yet. Another read uses the synced copy at once. One barrier covers
-  all scopes up to the counts from before it.
+  all scopes up to the counts from before it. When `settle` gives `false` (no barrier answer), the
+  read uses HTTP and the write stays pending, as on desktop and web.
 - A chat screen holds `agent-messages.v1` (limit 50) and `conversation-meta.v1` of its agent. A
   channel screen holds `channel-messages.v1` (limit 100) and `channel-meta.v1`. The latest-page
   read uses the rebuilt page, cut to the mobile HTTP page shape. When the helper returns `null`,
@@ -505,9 +537,9 @@ load, so the first load reads the synced handles and does not send the same HTTP
   uses `log.meta()`. When the host gets the capability after an update, the meta collection
   binding closes.
 - The web client and the extension (`createClientSync`) do the same.
-- A conversation log that holds more than 100 rows, or a channel log that holds more than 200
-  rows, opens again without a cursor. Until the new log is `synced`, the read uses the last
-  rebuilt page.
+- The conversation log has `maxRows` 100 and the channel log has `maxRows` 200. The sync client
+  opens a new window in the background, and the read uses the page rebuilt from the current rows
+  until the reset arrives.
 - The encrypted workspace cache saves the collection versions (`syncVersions` in
   `~workspace.bin`) and the log checkpoints (`syncLogs` in `~pages.bin`). It saves only the
   versions of `agents.v1` and `channels.v1` (`WORKSPACE_CACHE_SYNC_COLLECTIONS`), so a change in
@@ -575,8 +607,9 @@ does not add `meta` to its log messages.
 
 CI runs `test:sync`, `test:sync-log`, `test:remote-sync` (the desktop with a joined server) and
 `test:remote-sync-webrtc` (the same over the WebRTC transport) and `test:mobile-server-sync` (the
-mobile sync client against a host) in the Team API routes E2E job when desktop code changes. `test:web-sync` and `test:extension-sync` need a dev stack and run only by
-hand. `test:team-webrtc-wire-parity` decodes valid and invalid sync messages as WebRTC frames
+mobile sync client against a host) in the Team API routes E2E job when desktop code changes. The
+job also runs when `apps/mobile/src/features/workspace/sync/` changes (the `mobile_sync` lane).
+`test:web-sync` and `test:extension-sync` need a dev stack and run only by hand. `test:team-webrtc-wire-parity` decodes valid and invalid sync messages as WebRTC frames
 (client messages in `event-control` frames, host messages in `event` frames) and with the
 `sync-v1.ts` decoders, and fails when one is accepted or refused incorrectly. It also decodes valid and
 invalid `auth-complete` and `auth-confirmed` frames with the sign-in fields, and with `--before` it

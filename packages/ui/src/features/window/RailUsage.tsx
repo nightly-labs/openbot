@@ -1,7 +1,7 @@
 import { ProviderLogo } from "@openbot/brand";
 import { agentProviderName, poolsProviderAccounts } from "@openbot/contracts/ipc";
 import { planLimitWindowKind, usagePaceRemainingPercent } from "@openbot/team-client/plan-limits";
-import { Button, buttonVariants, ChartArea, Layers, MotionTooltip, Popover, RefreshCw, toast } from "@openbot/ui";
+import { Button, buttonVariants, ChartArea, Layers, Popover, RefreshCw, toast } from "@openbot/ui";
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { useText } from "../../text";
 import { AccountUsageBar, AccountUsagePaceToggle, AccountUsageWindowList } from "../account/AccountUsageDetails";
@@ -420,27 +420,25 @@ export function RailUsage(props: UsageActions & { groups: ProviderUsage[]; overf
   let trigger: HTMLElement | undefined;
   return (
     <Popover.Root placement="right-end" gutter={12} open={open()} onOpenChange={setOpen}>
-      <MotionTooltip content={label()} suppressed={open()}>
-        <Popover.Trigger
-          ref={(element) => {
-            trigger = element;
-          }}
-          class={`${buttonVariants({ variant: "ghost" })} window-rail-button window-rail-usage window-rail-provider`}
-          aria-label={label()}
-          data-provider={props.groups[0]?.provider}
+      <Popover.Trigger
+        ref={(element) => {
+          trigger = element;
+        }}
+        class={`${buttonVariants({ variant: "ghost" })} window-rail-button window-rail-usage window-rail-provider`}
+        aria-label={label()}
+        data-provider={props.groups[0]?.provider}
+      >
+        <Show
+          when={!props.overflow && props.groups[0]}
+          fallback={
+            <span class="window-rail-usage-count" aria-hidden="true">
+              {t("app.rail.moreUsageCount", { count: count() })}
+            </span>
+          }
         >
-          <Show
-            when={!props.overflow && props.groups[0]}
-            fallback={
-              <span class="window-rail-usage-count" aria-hidden="true">
-                {t("app.rail.moreUsageCount", { count: count() })}
-              </span>
-            }
-          >
-            {(group) => <UsageRing group={group()} pace={props.pace} now={now()} />}
-          </Show>
-        </Popover.Trigger>
-      </MotionTooltip>
+          {(group) => <UsageRing group={group()} pace={props.pace} now={now()} />}
+        </Show>
+      </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
           class="ui-popover-menu-surface usage-rail-panel"

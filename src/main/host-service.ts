@@ -144,6 +144,7 @@ interface MemberAuditActor {
 type ForwardedApiOptions = ConstructorParameters<typeof TeamApiServer>[0];
 
 interface HostServiceOptions {
+  defaultServerDeleted?: boolean;
   onMemberUse?: ForwardedApiOptions["onMemberUse"];
   onClientMessage?: ForwardedApiOptions["onClientMessage"];
   channels?: ChannelService;
@@ -902,6 +903,8 @@ export class HostService extends EventEmitter<HostEvents> {
       input: ConfigureHostInput,
       background = false,
     ): Effect.fn.Return<HostStatus, RemoteWorkflowError> {
+      if (this.#options.defaultServerDeleted)
+        return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.localServerNotFound")) });
       const optionalRegisterRemoteHost = this.#options.registerRemoteHost;
       const optionalUpdateRemoteHostLogo = this.#options.updateRemoteHostLogo;
       const account = yield* remoteDecode(() => this.#options.getSignedInUser());
@@ -1061,7 +1064,7 @@ export class HostService extends EventEmitter<HostEvents> {
   );
 
   readonly register = Effect.fn("HostService.register")(function* (this: HostService) {
-    if (this.#boundAccountId !== this.#signedInAccountId()) return;
+    if (this.#options.defaultServerDeleted || this.#boundAccountId !== this.#signedInAccountId()) return;
     if (!this.#options.store.configured) {
       yield* this.configure({ serverName: "OpenBot" }, true);
       return;

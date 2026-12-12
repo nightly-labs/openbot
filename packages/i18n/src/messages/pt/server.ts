@@ -129,6 +129,19 @@ export const messages = {
   "server.local.deleteConfirmTitle": "Excluir {name}?",
   "server.local.deleteConfirmDescription":
     "O OpenBot para o servidor e move os agentes, chats e arquivos dele para a lixeira.",
+  "server.local.deleteDefaultDescription":
+    "O OpenBot reinicia. Ele mantém o banco de dados, as conversas e as pastas dos agentes por 30 dias e depois os envia para a lixeira do sistema. Os arquivos compartilhados, os downloads e os outros servidores permanecem no lugar.",
+  "server.local.pairingHost": "O Mobile Connect usa {name}.",
+  "server.local.pairingUnavailable":
+    "Selecione um servidor seu para parear um celular ou entre na sua conta pelo celular.",
+  "server.local.deletedDefault": "Servidor local excluído",
+  "server.local.retention": "Você pode restaurar este servidor por 30 dias após a exclusão.",
+  "server.local.restore": "Restaurar servidor",
+  "server.local.restoreDescription":
+    "O OpenBot restaura os arquivos locais e reinicia. Talvez você precise convidar os membros novamente.",
+  "server.local.discard": "Mover para a lixeira",
+  "server.local.discardDescription":
+    "O OpenBot moverá os arquivos para a lixeira do sistema agora. Você não poderá mais restaurar este servidor no OpenBot.",
   "server.local.deleting": "Excluindo servidor…",
   "server.local.deletedTitle": "{name} excluído",
   "server.install.title": "Novo servidor em outro computador",

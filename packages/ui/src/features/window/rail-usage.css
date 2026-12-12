@@ -36,7 +36,7 @@
   width: calc(11 * var(--openbot-space-8));
   max-height: calc(100vh - var(--openbot-space-8));
   overflow: auto;
-  border-radius: var(--openbot-radius-xl);
+  border-radius: var(--ui-menu-radius);
   padding: var(--openbot-space-3) var(--rail-pad) 0;
 }
 
@@ -58,7 +58,7 @@
 }
 
 .usage-rail-panel .usage-rail-heading .ui-button {
-  border-radius: var(--openbot-radius-lg);
+  border-radius: var(--ui-menu-item-radius);
   color: var(--usage-rail-muted);
 }
 
@@ -231,7 +231,7 @@
 }
 
 .usage-rail-panel .usage-rail-entry[data-open="true"] {
-  border-radius: var(--openbot-radius-md);
+  border-radius: var(--ui-menu-item-radius);
   background: var(--openbot-glass-surface-hover);
   color: var(--openbot-text-primary);
 }

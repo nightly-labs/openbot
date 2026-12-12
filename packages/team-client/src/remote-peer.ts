@@ -475,6 +475,7 @@ interface PeerState {
   capabilityListAcknowledged: string | null;
   hostProtocolRead?: Deferred.Deferred<void>;
   inlineCompatibilityProtocol: number | undefined | null;
+  inlineCompatibilityListKey: string | null;
   inlineCompatibility: { status: number; body: TeamProtocolV2Json } | null;
   earlyEvents: string[] | null;
   earlyEventCharacters: number;
@@ -1236,6 +1237,7 @@ export function createRemoteTeamPeer(
         hostProtocol: hostProtocols.get(hostId),
         hostCapabilities: saved?.sessionId === bootstrap.sessionId ? saved.hostCapabilities : [],
         inlineCompatibilityProtocol: null,
+        inlineCompatibilityListKey: null,
         inlineCompatibility: null,
         earlyEvents: null,
         earlyEventCharacters: 0,
@@ -2103,10 +2105,15 @@ export function createRemoteTeamPeer(
     try {
       const encoded = encodeTeamProtocolV2Frame({ ...completion, compatibilityRequest });
       state.inlineCompatibilityProtocol = protocol;
+      state.inlineCompatibilityListKey = teamCapabilityListKey(
+        compatibilityRequest.capabilities,
+        compatibilityRequest.absent,
+      );
       state.earlyEvents = [];
       state.earlyEventCharacters = 0;
       return encoded;
     } catch {
+      state.inlineCompatibilityListKey = null;
       return encodeTeamProtocolV2Frame(completion);
     }
   }
@@ -2117,6 +2124,12 @@ export function createRemoteTeamPeer(
       state.hostProtocol = teamWebRtcClientProtocol(host.protocol, clientProtocol).protocol ?? host.protocol.maximum;
       state.hostCapabilities = teamCapabilitiesVisibleToProtocol(host.capabilities, state.hostProtocol);
       hostProtocols.set(state.hostId, state.hostProtocol);
+      if (
+        wireSavings &&
+        state.hostCapabilities.includes(CAPABILITY_SESSION_CAPABILITY) &&
+        state.inlineCompatibilityListKey
+      )
+        state.capabilityListAcknowledged = state.inlineCompatibilityListKey;
       state.inlineCompatibility = {
         status: 200,
         body: yield* peerDecode(() =>

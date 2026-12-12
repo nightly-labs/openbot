@@ -2358,8 +2358,53 @@ the tiers used the same lookup key. The license terms allow 3 devices for each u
 
 The desktop can run more servers on the same computer. Each one is a separate workspace: its own
 `openbot.db`, agents, chats, workspace folders, server settings, MCP servers and browser data. App
-preferences and the account sign-in stay with the desktop. The first server, "Local", does not
-change.
+preferences and the account sign-in stay with the desktop. The desktop creates the first server, "Local", on a new profile.
+
+### Delete and restore the default server
+
+On the computer that stores the workspace, use **Server settings → General → Delete server** or
+the server menu. OpenBot checks the owner before deletion and recovery. It blocks deletion when
+another account has a host in this workspace. Deletion and restoration restart the installed app.
+In development, start the dev stack again. Wait for agents, workflows and file transfers on
+this computer to finish first. Only the desktop can move these local files and restart the app.
+These operations have no Team API route.
+
+Before restart, `DefaultServer` saves `openbot-default-server-deleted-v1.json` in the desktop
+profile. The record identifies the owner, the files and the recovery period. After shutdown,
+the next start moves the database, server records, messaging credentials, provider history
+and managed agent folders to private recovery folders on the same volumes. It skips symbolic
+links, replacement files and external workspaces.
+Shared files, downloads, other servers, account sign-in and app settings stay in place.
+The desktop requests removal from the account when the owner signs in. It excludes the host
+from directory sync while removal is pending.
+
+The desktop uses a separate store in `desktop-client` and cannot publish the deleted server.
+It keeps the selected joined server or selects the first remaining server. With no servers,
+the user can restore the default server, create a server, join one or open account settings.
+New local servers run as separate processes.
+
+For 30 days, the owner can select **Your settings → General → Restore server** on this computer.
+OpenBot checks all destination paths before it moves the files back. If a move stops partway,
+select Restore server again to continue. OpenBot registers the restored host for its owner.
+Account changes such as removal of memberships and invitations can require new invitations.
+
+The owner can select **Move to Trash** to end recovery early. Otherwise, the first start after
+30 days moves the files to the system Trash. An interrupted restore keeps the files until the
+owner finishes the restore or selects Move to Trash. A failed cleanup resumes at the next start.
+The deletion record prevents automatic creation of another default server.
+
+### Mobile Connect
+
+Mobile Connect can use the selected server if the account owns it and the desktop has its
+trusted fingerprint. A server on this computer must complete account registration first.
+Otherwise, the desktop uses its default server if it still exists. With no eligible server,
+the phone can still sign in through the account. The account service checks ownership and
+the fingerprint before it issues a code or link. The desktop stores links by server in the
+protected session. The account service identifies the host of each permanent link in the phone
+list. The desktop uses that host to count phones and show new connections for the selected link.
+Cancellation uses the server that issued the ticket.
+
+### Additional servers
 
 Each extra server is a headless child process of the same binary (`src/main/local-server-child.ts`).
 `LocalServers` (`src/main/local-servers/local-servers.ts`) starts it with its own `--user-data-dir`
@@ -2442,13 +2487,13 @@ the server as a joined server with `thisComputer: true`. `kind` stays `"remote"`
   started and was registered, so the phone reads its server list again and finds the new server.
   A delete from the phone runs the desktop delete and answers after the account removal. The phone
   shows Delete server for such a server, through its computer's server, which must be online. It shows
-  no Remove server for the desktop app's own server, which the app registers again at each start.
+  no Remove server for the desktop app's own server. Only the desktop can delete that server.
   The phone knows both kinds after the computer's server was online in that session.
 
 Limits:
 
 - A user can create at most `LOCAL_SERVER_LIMIT` (5) servers on this computer, in addition to
-  "Local", because each one is a full OpenBot process that runs all the time. `LocalServers.create`
+  "Local" if it still exists. Each one is a full OpenBot process that runs all the time. `LocalServers.create`
   refuses one more with `error.remote.localServerLimit`. The create dialog tells the user before
   they type a name.
 - A child server is reached as a joined server. Features behind `kind === "local"`, such as
