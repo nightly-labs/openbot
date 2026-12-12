@@ -78,6 +78,8 @@ export const messages = defineMessages("composer", {
   "composer.voice.starting": "Starting voice recording",
   "composer.voice.requesting": "Requesting microphone access",
   "composer.voice.transcribing": "Transcribing voice prompt",
+  "composer.voice.transcribingPlaceholder": "Transcribing your recording…",
+  "composer.voice.textAfterStop": "Your text appears here when you stop recording.",
   "composer.voice.start": "Create prompt with voice",
   "composer.voice.blocked": "Microphone access is blocked. Allow OpenBot to use the microphone in system settings.",
   "composer.voice.noMicrophone": "No microphone is available.",

@@ -77,6 +77,8 @@ export const messages = {
   "composer.voice.starting": "음성 녹음 시작 중",
   "composer.voice.requesting": "마이크 접근 권한 요청 중",
   "composer.voice.transcribing": "음성 프롬프트 받아쓰는 중",
+  "composer.voice.transcribingPlaceholder": "녹음을 받아쓰는 중…",
+  "composer.voice.textAfterStop": "녹음을 멈추면 여기에 텍스트가 표시됩니다.",
   "composer.voice.start": "음성으로 프롬프트 만들기",
   "composer.voice.blocked": "마이크 접근이 차단되어 있어요. 시스템 설정에서 OpenBot의 마이크 사용을 허용해 주세요.",
   "composer.voice.noMicrophone": "사용할 수 있는 마이크가 없어요.",

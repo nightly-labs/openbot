@@ -72,6 +72,8 @@ export const messages = {
   "composer.voice.starting": "正在开始语音录制",
   "composer.voice.requesting": "正在申请麦克风权限",
   "composer.voice.transcribing": "正在转写语音指令",
+  "composer.voice.transcribingPlaceholder": "正在转写录音…",
+  "composer.voice.textAfterStop": "停止录音后，文字会显示在这里。",
   "composer.voice.start": "用语音创建指令",
   "composer.voice.blocked": "麦克风权限已被阻止。请在系统设置中允许 OpenBot 使用麦克风。",
   "composer.voice.noMicrophone": "找不到可用的麦克风。",

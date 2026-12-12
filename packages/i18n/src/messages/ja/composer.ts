@@ -79,6 +79,8 @@ export const messages = {
   "composer.voice.starting": "音声録音を開始しています",
   "composer.voice.requesting": "マイクへのアクセスを要求しています",
   "composer.voice.transcribing": "音声プロンプトを文字起こししています",
+  "composer.voice.transcribingPlaceholder": "録音を文字起こししています…",
+  "composer.voice.textAfterStop": "録音を停止すると、ここにテキストが表示されます。",
   "composer.voice.start": "音声でプロンプトを作成",
   "composer.voice.blocked":
     "マイクへのアクセスがブロックされています。システム設定で OpenBot にマイクの使用を許可してください。",

@@ -94,6 +94,7 @@ export interface VoiceStoreDeps {
   voiceElapsedSeconds: () => number;
   setVoiceElapsedSeconds: (seconds: number) => void;
   setVoiceLiveTranscript: (transcript: VoiceLiveTranscript | null) => void;
+  setVoiceLivePreview?: (livePreview: boolean) => void;
   voiceThreadKey: () => string | undefined;
   setVoiceThreadKey: (key: string | undefined) => void;
   setVoiceLevels: (levels: number[]) => void;
@@ -168,6 +169,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
         }),
         voice.prepareModel(),
       ]);
+      deps.setVoiceLivePreview?.(livePreview);
       if (resources.voiceDisposed || resources.voiceRequestGeneration !== generation) return;
       if (modelStatus.phase !== "ready") {
         deps.setVoicePhase("idle");

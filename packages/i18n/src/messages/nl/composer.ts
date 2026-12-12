@@ -84,6 +84,8 @@ export const messages = {
   "composer.voice.starting": "Spraakopname starten",
   "composer.voice.requesting": "Toegang tot microfoon vragen",
   "composer.voice.transcribing": "Gesproken prompt uitschrijven",
+  "composer.voice.transcribingPlaceholder": "Opname uitschrijven…",
+  "composer.voice.textAfterStop": "De tekst verschijnt hier als je de opname stopt.",
   "composer.voice.start": "Prompt inspreken",
   "composer.voice.blocked":
     "Toegang tot de microfoon is geblokkeerd. Geef OpenBot toegang tot de microfoon in de systeeminstellingen.",

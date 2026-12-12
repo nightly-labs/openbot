@@ -73,6 +73,8 @@ export const messages = {
   "composer.voice.starting": "กำลังเริ่มบันทึกเสียง",
   "composer.voice.requesting": "กำลังขอสิทธิ์เข้าถึงไมโครโฟน",
   "composer.voice.transcribing": "กำลังถอดความพรอมต์เสียง",
+  "composer.voice.transcribingPlaceholder": "กำลังถอดความการบันทึก…",
+  "composer.voice.textAfterStop": "ข้อความจะแสดงที่นี่เมื่อคุณหยุดบันทึก",
   "composer.voice.start": "สร้างพรอมต์ด้วยเสียง",
   "composer.voice.blocked": "การเข้าถึงไมโครโฟนถูกบล็อก อนุญาตให้ OpenBot ใช้ไมโครโฟนในการตั้งค่าระบบ",
   "composer.voice.noMicrophone": "ไม่มีไมโครโฟนให้ใช้",

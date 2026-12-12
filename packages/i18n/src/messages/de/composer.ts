@@ -83,6 +83,8 @@ export const messages = {
   "composer.voice.starting": "Sprachaufnahme wird gestartet",
   "composer.voice.requesting": "Mikrofonzugriff wird angefordert",
   "composer.voice.transcribing": "Sprachanweisung wird transkribiert",
+  "composer.voice.transcribingPlaceholder": "Aufnahme wird transkribiert…",
+  "composer.voice.textAfterStop": "Der Text erscheint hier, wenn du die Aufnahme beendest.",
   "composer.voice.start": "Anweisung per Sprache erstellen",
   "composer.voice.blocked":
     "Der Mikrofonzugriff ist gesperrt. Erlaube OpenBot in den Systemeinstellungen den Zugriff auf das Mikrofon.",

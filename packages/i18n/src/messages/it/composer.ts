@@ -82,6 +82,8 @@ export const messages = {
   "composer.voice.starting": "Avvio della registrazione vocale",
   "composer.voice.requesting": "Richiesta dell’accesso al microfono",
   "composer.voice.transcribing": "Trascrizione del prompt vocale in corso",
+  "composer.voice.transcribingPlaceholder": "Trascrizione della registrazione…",
+  "composer.voice.textAfterStop": "Il testo compare qui quando interrompi la registrazione.",
   "composer.voice.start": "Crea un prompt a voce",
   "composer.voice.blocked":
     "L’accesso al microfono è bloccato. Consenti a OpenBot di usare il microfono nelle impostazioni di sistema.",
