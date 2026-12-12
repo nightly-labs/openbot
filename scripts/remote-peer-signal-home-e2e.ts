@@ -90,6 +90,7 @@ const server = Bun.serve<SocketData>({
       const hello = JSON.parse(String(message));
       if (hello.type !== "hello") return;
       record({ kind: "hello", socket: socket.data.id, home: socket.data.home, at: performance.now() });
+      if (socket.data.home === "moved" || socket.data.home === "changed") return;
       if (socket.data.home === "closed") {
         socket.close(1011);
         return;
@@ -202,6 +203,9 @@ async function mobileFailures() {
   for (const [home, phase, cause] of [
     ["ticket/401", "before_signal", "authentication"],
     ["ticket/429", "before_signal", "rate_limit"],
+    ["directory", "before_signal", "network"],
+    ["moved", "signal", "network"],
+    ["changed", "signal", "network"],
     ["refused/host_unavailable", "host_unavailable", "unknown"],
     ["refused/authentication_required", "signal", "authentication"],
     ["refused/permission_denied", "signal", "permission"],
@@ -217,6 +221,8 @@ async function mobileFailures() {
       async getBootstrap() {
         if (home.startsWith("ticket/"))
           throw Object.assign(new Error("private ticket error"), { status: Number(home.slice("ticket/".length)) });
+        if (home === "directory")
+          throw Object.assign(new Error("private directory error"), { reference: "network/directory" });
         trace.phase("ticket");
         return { sessionId: "private-session", signalUrl: homeUrl(home), ticket: "private-ticket" };
       },
@@ -232,7 +238,14 @@ async function mobileFailures() {
     const peer = createRemoteTeamPeer({ current: actions }, { clientKind: "phone" });
     const finish = trace.attempt();
     try {
+      const start = events.length;
       const attempt = peer.execute({ id: "connect", type: "connect", hostId: HOST_ID, hostPublicKey: "host-key" });
+      if (home === "moved" || home === "changed") {
+        const hello = await within(nextEvent((event) => event.kind === "hello" && event.home === home, start));
+        if (!hello) throw new Error("The phone did not open Signal before the network changed.");
+        if (home === "moved") peer.networkMoved();
+        else peer.networkChanged();
+      }
       if (home === "refused/rate_limited") {
         if ((await within(limited.promise)) === null) throw new Error("Signal did not report the rate limit.");
         await peer.execute({ id: "disconnect", type: "disconnect" });
@@ -249,7 +262,7 @@ async function mobileFailures() {
           (event.launch_ms !== undefined) === first &&
           (event.signal_socket_ms !== undefined) === (phase === "signal" || phase === "host_unavailable") &&
           event.signal_ms === undefined &&
-          !/private|signal\/|http\/|host-e2e|phone@example/u.test(JSON.stringify(event)),
+          !/private|signal\/|http\/|network\/|host-e2e|phone@example/u.test(JSON.stringify(event)),
         { phase: event?.failure_phase, cause: event?.cause_code },
       );
       first = false;

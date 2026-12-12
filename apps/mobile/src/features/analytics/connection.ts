@@ -48,7 +48,7 @@ function connectionCause(reference: string | null | undefined): CauseCode {
   if (reference?.startsWith("timeout/")) return "timeout";
   if (
     reference === "websocket/closed" ||
-    reference === "network/fetch" ||
+    reference?.startsWith("network/") ||
     reference === "signal/close" ||
     reference?.startsWith("signal/close/") ||
     reference?.startsWith("webrtc/ice/") ||
