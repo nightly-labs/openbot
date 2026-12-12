@@ -148,6 +148,7 @@ import {
   type McpServerSource,
   type McpToolRuntimeSource,
   mcpAgentParam,
+  stdioMcpServerNames,
   usableMcpServers,
 } from "./mcp-provider-shapes";
 import { type StdioMcpRelay, startStdioMcpRelay } from "./mcp-stdio-relay";
@@ -490,6 +491,8 @@ interface ThreadRuntime {
   refusedTurn: { turnId: string; promptUuid: string } | null;
   verifyingDrop: boolean;
   mcpRecovery: ClaudeMcpRecovery | null;
+  stdioMcpServers: readonly string[];
+  stdioMcpUsedAt: number | null;
 }
 
 interface ClaudeMcpRecovery {
@@ -508,6 +511,12 @@ const CLAUDE_THREAD_IDLE_RELEASE_MS = 5 * 60_000;
 const CLAUDE_IDLE_THREAD_LIMIT = 1;
 
 const CLAUDE_BACKGROUND_QUIET_RELEASE_MS = 30 * 60_000;
+
+const CLAUDE_STDIO_MCP_HOLD_RELEASE_MS = 30 * 60_000;
+
+const CLAUDE_STDIO_MCP_HOLD_MAX_MS = 4 * 60 * 60_000;
+
+const CLAUDE_STDIO_MCP_HOLD_QUIET_RELEASE_MS = 10 * 60_000;
 
 const CLAUDE_STOP_CONFIRM_MS = 10_000;
 
@@ -861,8 +870,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   readonly #threads = new IdleThreadPool<ThreadRuntime, ThreadConfig>({
     scope: () => this.#scope,
     releaseAfterMs: CLAUDE_THREAD_IDLE_RELEASE_MS,
+    heldReleaseAfterMs: CLAUDE_STDIO_MCP_HOLD_RELEASE_MS,
     idleLimit: CLAUDE_IDLE_THREAD_LIMIT,
     canRelease: (runtime) => runtime.config.persistSession && runtime.backgroundTasks === 0,
+    held: (runtime) => holdsStdioMcpServers(runtime),
     snapshot: (runtime) => runtime.config,
     dispose: (runtime) => this.#closeRuntime(runtime),
     reopen: (threadId, config) => this.#reopenThread(threadId, config),
@@ -1038,10 +1049,28 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         backgroundTasks: runtime.backgroundTasks,
         quietForMinutes: Math.floor((now - runtime.lastOutputAt) / 60_000),
       });
+    const quietHolds = yield* this.#threads.releaseWhere(
+      (runtime) =>
+        holdsStdioMcpServers(runtime) &&
+        runtime.backgroundTasks === 0 &&
+        runtime.idleSince > 0 &&
+        now - runtime.idleSince >= CLAUDE_STDIO_MCP_HOLD_QUIET_RELEASE_MS,
+    );
+    for (const runtime of quietHolds)
+      queryLogger.warn("Closed an idle Claude thread that kept its MCP servers open, because memory is low.", {
+        threadId: runtime.id,
+        quietForMinutes: Math.floor((now - runtime.idleSince) / 60_000),
+      });
   });
 
   canReleaseProcess(): boolean {
-    return !this.runsBackgroundWork();
+    return (
+      !this.runsBackgroundWork() &&
+      ![...this.#threads.ids()].some((id) => {
+        const runtime = this.#threads.get(id);
+        return runtime !== undefined && holdsStdioMcpServers(runtime);
+      })
+    );
   }
 
   runsBackgroundWork(): boolean {
@@ -2177,6 +2206,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         handoff && Object.keys(handoff.servers).length > 0
           ? { servers: new Set(Object.keys(handoff.servers)), retries: new Map(), running: false, primed: false }
           : null,
+      stdioMcpServers: usable ? stdioMcpServerNames(usable) : [],
+      stdioMcpUsedAt: null,
     };
     runtime.consume = yield* Effect.forkIn(this.#consume(runtime), this.#scope, { startImmediately: true });
     const initialization = mcpConfigFile ? claudeQuery.initializationResult?.() : undefined;
@@ -2987,6 +3018,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
 
     if (message.type === "assistant" && message.parent_tool_use_id && message.uuid) {
       if (message.error === "rate_limit") this.#holdSubagentLimit(runtime, message);
+      markStdioMcpUse(runtime, messageToolCalls(message.message));
       this.#emitSubagents(
         runtime,
         foldClaudeSubagentMessage(runtime.subagents, message.parent_tool_use_id, message.uuid, message.message),
@@ -3041,6 +3073,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         this.#reconcileText(runtime, [...turn.assistantMessages.values()].join(""));
       }
       const toolCalls = messageToolCalls(message.message);
+      markStdioMcpUse(runtime, toolCalls);
       if (toolCalls.length > 0) {
         turn.ranTools = true;
         this.#flushNarration(runtime);
@@ -4512,6 +4545,21 @@ function readWriteAreas(params: unknown): string[] | null {
   return isRecord(params) && Array.isArray(params.writeAreas)
     ? params.writeAreas.filter((value): value is string => isString(value))
     : null;
+}
+
+function holdsStdioMcpServers(runtime: ThreadRuntime): boolean {
+  return (
+    runtime.config.persistSession &&
+    runtime.stdioMcpUsedAt !== null &&
+    Date.now() - runtime.stdioMcpUsedAt < CLAUDE_STDIO_MCP_HOLD_MAX_MS
+  );
+}
+
+function markStdioMcpUse(runtime: ThreadRuntime, toolCalls: readonly { name: string }[]): void {
+  if (
+    toolCalls.some((toolCall) => runtime.stdioMcpServers.some((server) => toolCall.name.startsWith(`mcp__${server}__`)))
+  )
+    runtime.stdioMcpUsedAt = Date.now();
 }
 
 function threadConfigKey({ writeAreas: _, ...config }: ThreadConfig, withModel: boolean): string {
