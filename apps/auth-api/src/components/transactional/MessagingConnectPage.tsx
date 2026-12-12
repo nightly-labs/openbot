@@ -110,7 +110,7 @@ export function MessagingConnectPage(props: {
       return;
     }
     setOpenUrl(target);
-    fallback.arm();
+    fallback.armUntilBlur();
     window.location.assign(target);
   });
 

@@ -42,12 +42,17 @@ export class RelayedMessagingInstalls {
     const pending = this.#pending.get(nonce);
     if (pending?.platform !== platform) return false;
     this.#pending.delete(nonce);
-    return yield* this.#remote.request(
-      pending.serverId,
-      CONNECTORS_ROUTES.messagingComplete,
-      (value) => requiredBoolean(decodeRecord(value, "Messaging install"), "accepted"),
-      { method: "POST", body: { platform, nonce, grant } },
-    );
+    const restore = () => this.#pending.set(nonce, pending);
+    const accepted = yield* this.#remote
+      .request(
+        pending.serverId,
+        CONNECTORS_ROUTES.messagingComplete,
+        (value) => requiredBoolean(decodeRecord(value, "Messaging install"), "accepted"),
+        { method: "POST", body: { platform, nonce, grant } },
+      )
+      .pipe(Effect.tapError(() => Effect.sync(restore)));
+    if (!accepted) restore();
+    return accepted;
   });
 
   #prune(): void {
