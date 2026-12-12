@@ -41,6 +41,10 @@ interface ApprovedRow {
   installs: number;
   featured: number;
   verified: number;
+  recommended: number;
+  tags_json: string | null;
+  source_json: string | null;
+  audited_at: number | null;
   name: string;
   description: string;
   category: string;
@@ -96,6 +100,8 @@ export class SkillMarketplace {
     category?: string | undefined;
     featured?: boolean;
     verified?: boolean | undefined;
+    recommended?: boolean;
+    tag?: string | undefined;
     sort?: MarketplaceSkillSort | undefined;
     cursor?: string | undefined;
     limit?: number;
@@ -124,6 +130,11 @@ export class SkillMarketplace {
         }
         if (input.featured) clauses.push("skills.featured = 1");
         if (input.verified !== undefined) clauses.push(`skills.verified = ${input.verified ? 1 : 0}`);
+        if (input.recommended) clauses.push("skills.recommended = 1");
+        if (input.tag) {
+          clauses.push("EXISTS (SELECT 1 FROM json_each(coalesce(skills.tags_json, '[]')) WHERE json_each.value = ?)");
+          values.push(input.tag);
+        }
         const limit = normalizeMarketplaceLimit(input.limit);
         const order = skillListOrder(input.sort, input.cursor);
         if (order.clause) {
@@ -133,7 +144,7 @@ export class SkillMarketplace {
         values.push(limit + 1);
         const result = yield* marketplaceCall(() =>
           bindings.DB.prepare(
-            `SELECT skills.id, skills.slug, skills.installs, skills.featured, skills.verified, skills.updated_at,
+            `SELECT skills.id, skills.slug, skills.installs, skills.featured, skills.verified, skills.recommended, skills.tags_json, skills.source_json, skills.audited_at, skills.updated_at,
               versions.id AS version_id, versions.name, versions.description, versions.category,
               versions.version, versions.bundle_sha256, versions.files_json, versions.icon_key,
               skills.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
@@ -211,7 +222,7 @@ export class SkillMarketplace {
         const bindings = yield* MarketplaceStorage;
         const result = yield* marketplaceCall(() =>
           bindings.DB.prepare(
-            `SELECT skills.id, skills.slug, skills.installs, skills.featured, skills.verified, skills.updated_at,
+            `SELECT skills.id, skills.slug, skills.installs, skills.featured, skills.verified, skills.recommended, skills.tags_json, skills.source_json, skills.audited_at, skills.updated_at,
               versions.id AS version_id, versions.name, versions.description, versions.category,
               versions.version, versions.bundle_sha256, versions.files_json, versions.icon_key,
               skills.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
@@ -794,7 +805,7 @@ export class SkillMarketplace {
 
         return yield* marketplaceCall(() =>
           bindings.DB.prepare(
-            `SELECT skills.id, skills.slug, skills.installs, skills.featured, skills.verified, skills.updated_at,
+            `SELECT skills.id, skills.slug, skills.installs, skills.featured, skills.verified, skills.recommended, skills.tags_json, skills.source_json, skills.audited_at, skills.updated_at,
               versions.id AS version_id, versions.name, versions.description, versions.category,
               versions.version, versions.bundle_key, versions.bundle_sha256, versions.files_json, versions.icon_key, versions.card_key,
               skills.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
@@ -820,7 +831,7 @@ export class SkillMarketplace {
 
         return yield* marketplaceCall(() =>
           bindings.DB.prepare(
-            `SELECT skills.id, skills.slug, skills.installs, skills.featured, skills.verified, skills.updated_at,
+            `SELECT skills.id, skills.slug, skills.installs, skills.featured, skills.verified, skills.recommended, skills.tags_json, skills.source_json, skills.audited_at, skills.updated_at,
               versions.name, versions.description, versions.category, versions.version,
               versions.id AS version_id, versions.bundle_key, versions.bundle_sha256,
               versions.files_json, versions.icon_key, skills.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
@@ -1045,6 +1056,7 @@ function skillListOrder(
 }
 
 function publicSummary(row: ApprovedRow) {
+  const origin = sourceFields(row.source_json);
   return {
     id: row.id,
     slug: row.slug,
@@ -1057,9 +1069,36 @@ function publicSummary(row: ApprovedRow) {
     installs: row.installs,
     featured: row.featured === 1,
     verified: row.verified === 1,
+    recommended: row.recommended === 1,
+    ...(row.tags_json ? { tags: stringArray(row.tags_json) } : {}),
+    ...(origin.source ? { source: origin.source } : {}),
+    ...(origin.license ? { license: origin.license } : {}),
     iconUrl: iconUrl(row),
     updatedAt: new Date(row.updated_at).toISOString(),
   };
+}
+
+function sourceFields(value: string | null): { source?: string; license?: string } {
+  if (!value) return {};
+  try {
+    const parsed = JSON.parse(value);
+    if (!isDynamicRecord(parsed)) return {};
+    return {
+      ...(isString(parsed.kind) ? { source: parsed.kind } : {}),
+      ...(isString(parsed.license) ? { license: parsed.license } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
+function stringArray(value: string): string[] {
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => isString(item)) : [];
+  } catch {
+    return [];
+  }
 }
 function submission(row: SubmissionRow) {
   return {

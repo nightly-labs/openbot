@@ -236,6 +236,7 @@ function presentationDatabase(): DatabaseSync {
   database.exec(migration("0019_marketplace_presentation.sql"));
   database.exec(migration("0042_marketplace_skill_verified.sql"));
   database.exec(migration("0045_marketplace_verified_agents_and_cards.sql"));
+  database.exec(migration("0107_marketplace_skill_sources.sql"));
   database.exec(appsUserProfilesView());
   database.exec("UPDATE users SET avatar_url = '/v1/avatars/user-1?v=one'");
   return database;

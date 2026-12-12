@@ -22,6 +22,7 @@ import {
   Search,
   ShieldCheck,
   SlidingTabs,
+  Sparkles,
   Text,
 } from "@openbot/ui";
 import { SkillGradient } from "@openbot/ui/skill-gradient";
@@ -181,10 +182,21 @@ export function VerifiedMark(props: { on: boolean }) {
   );
 }
 
+export function RecommendedMark(props: { on: boolean }) {
+  const { t } = useText();
+  return (
+    <Show when={props.on}>
+      <Sparkles class="marketplace-skill-verified" aria-hidden="true" />
+      <span class="marketplace-visually-hidden">{t("marketplace.skills.recommended")}</span>
+    </Show>
+  );
+}
+
 function LibraryRow(props: {
   name: string;
   iconUrl: string | null | undefined;
   verified: boolean;
+  recommended?: boolean;
   line: string | undefined;
   fallback: string;
   onOpen: () => void;
@@ -206,6 +218,7 @@ function LibraryRow(props: {
         <span class="marketplace-skill-name">
           <span class="marketplace-app-row-name">{props.name}</span>
           <VerifiedMark on={props.verified} />
+          <RecommendedMark on={props.recommended === true} />
         </span>
         <span class={{ "marketplace-app-row-tagline": true, "marketplace-skill-attention": props.line !== undefined }}>
           {props.line ?? props.fallback}
@@ -227,6 +240,7 @@ function OwnRows(props: { scope: MarketplaceScope; rows: SkillRows; skills: read
             name={skill().name}
             iconUrl={props.rows.listingOf(skill().skillId)?.iconUrl}
             verified={props.rows.listingOf(skill().skillId)?.verified === true}
+            recommended={props.rows.listingOf(skill().skillId)?.recommended === true}
             line={words.stateOn(skill().skillId, version(skill().skillId))}
             fallback={words.restingLine(skill())}
             onOpen={() => props.rows.open(skill().skillId)}
@@ -260,6 +274,7 @@ function CatalogRows(props: { scope: MarketplaceScope; rows: SkillRows; skills: 
             name={skill().name}
             iconUrl={skill().iconUrl}
             verified={skill().verified === true}
+            recommended={skill().recommended === true}
             line={undefined}
             fallback={skill().description}
             onOpen={() => props.rows.open(skill().id)}
