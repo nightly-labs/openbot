@@ -811,6 +811,7 @@ export function createWebWorkspaceRuntime(
         hostProtocols,
         clientProtocol: TEAM_WEB_CLIENT_PROTOCOL,
         clientKind: "web",
+        wireSavings: true,
         conditionalReads: true,
         syncOnlyReload: true,
       }),
