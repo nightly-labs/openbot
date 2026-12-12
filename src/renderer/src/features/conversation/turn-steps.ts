@@ -1,10 +1,8 @@
 import { liftedVisualItemIds, narrationKey } from "@openbot/contracts/conversation-narration";
 import { analyticsTokens, type ConversationTurnTrace } from "@openbot/contracts/ipc";
 import { markdownPreviewSource, markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
-import type { AgentMessage } from "@openbot/ui/data";
-import type { AgentStep, AgentStepsFacts } from "@openbot/ui/features/conversation/AgentSteps";
+import type { AgentMessage, AgentStep, AgentStepsFacts, TraceSpan } from "@openbot/ui/data";
 import { silentAgentAnswer } from "@openbot/ui/features/conversation/new-message-tally";
-import type { TraceSpan } from "@openbot/ui/features/conversation/TraceWaterfall";
 import { createMemo } from "solid-js";
 import type { TurnStepLines } from "./turn-step-lines";
 

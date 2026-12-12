@@ -2,23 +2,51 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { ConversationMessage } from "@openbot/contracts/ipc";
-import {
-  MARKDOWN_PREVIEW_SOURCE_LIMIT,
-  markdownPreviewSource,
-  markdownPreviewText,
-} from "@openbot/contracts/markdown-preview-text";
+import { MARKDOWN_PREVIEW_SOURCE_LIMIT, markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
+import { createRoot } from "solid-js";
 import {
   parseFinishedChatMarkdown,
   parseStreamingChatMarkdown,
   walkChatMarkdown,
 } from "../apps/mobile/src/features/chat/model/chat-markdown-parser";
 import { turnThinkingSteps } from "../apps/mobile/src/features/chat/model/turn-thinking";
+import { createTurnSteps } from "../src/renderer/src/features/conversation/turn-steps";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/thinking-step-long-text-e2e");
 const REPORTED_ROW_CHARACTERS = 655_000;
 const PREVIEW_DEADLINE_MS = 2_000;
 
 const repeated = (unit: string) => unit.repeat(Math.ceil(REPORTED_ROW_CHARACTERS / unit.length));
+
+function desktopThought(text: string): string {
+  return createRoot((dispose) => {
+    try {
+      const items = [text];
+      const steps = createTurnSteps({
+        messages: () => [
+          {
+            id: "thought",
+            turnId: "long-step",
+            author: "agent",
+            kind: "thinking",
+            body: "",
+            time: "10:00",
+            items,
+            itemIds: ["thought"],
+          },
+        ],
+        lines: () => undefined,
+        activeTurnId: () => null,
+      });
+      const [step] = steps.stepsOfTurn("long-step");
+      assert.ok(step?.kind === "thinking");
+      assert.equal(items[0], text, "the desktop preview changed the original message");
+      return step.text;
+    } finally {
+      dispose();
+    }
+  });
+}
 
 const longThoughts: Record<string, string> = {
   closingTagLines: `I will call the tool now.\n<tool_call>\n${repeated("</tool_call>\n")}`,
@@ -52,7 +80,9 @@ const report: { limit: number; long: CaseReport[]; short: { text: string; previe
 try {
   for (const [name, thought] of Object.entries(longThoughts)) {
     const started = performance.now();
-    const source = markdownPreviewSource(thought);
+    const source = desktopThought(thought);
+    assert.ok(source.length <= MARKDOWN_PREVIEW_SOURCE_LIMIT + 1, `${name}: the step source is not limited`);
+    assert.ok(source.length >= MARKDOWN_PREVIEW_SOURCE_LIMIT && thought.startsWith(source.slice(0, -1)));
     const preview = markdownPreviewText(source);
     const milliseconds = Math.round(performance.now() - started);
     const message: ConversationMessage = {
@@ -85,13 +115,12 @@ try {
       endsWithEllipsis: preview.endsWith("…"),
     };
     report.long.push(result);
-    assert.ok(source.length <= MARKDOWN_PREVIEW_SOURCE_LIMIT + 1, `${name}: the step source is not limited`);
     assert.ok(result.endsWithEllipsis, `${name}: the cut thinking step does not end with an ellipsis`);
     assert.ok(milliseconds < PREVIEW_DEADLINE_MS, `${name}: the thinking step preview took ${milliseconds} ms`);
     assert.ok(phoneMilliseconds < PREVIEW_DEADLINE_MS, `${name}: the phone parser took ${phoneMilliseconds} ms`);
   }
   for (const thought of shortThoughts) {
-    assert.equal(markdownPreviewSource(thought), thought, "a short thinking step changed");
+    assert.equal(desktopThought(thought), thought, "a short thinking step changed");
     report.short.push({ text: thought, preview: markdownPreviewText(thought) });
   }
   assert.equal(report.short[0]?.preview, "Ask @Research about x^2 and chart.png.");
