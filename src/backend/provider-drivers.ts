@@ -1099,7 +1099,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         mcpEndpoint: context.mcpEndpoint,
         mcpReconnect: context.mcpReconnect,
         readRateLimits: () =>
-          readOpenCodeGoUsage(context.apiKey("opencode")).pipe(
+          readOpenCodeGoUsage(context.apiKey("opencode"), { ...process.env, ...context.agentEnvironment?.() }).pipe(
             Effect.mapError((failure) => providerFailure(failure.cause)),
           ),
         steer: steerAcpSession,
@@ -1234,7 +1234,9 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           ? { savedKeyRefusedMessage: () => sourceText("error.provider.accountKeyRefused", { provider: "Cursor" }) }
           : {
               readRateLimits: () =>
-                readCursorUsage().pipe(Effect.mapError((failure) => providerFailure(failure.cause))),
+                readCursorUsage({ ...process.env, ...context.agentEnvironment?.() }).pipe(
+                  Effect.mapError((failure) => providerFailure(failure.cause)),
+                ),
             }),
         servesModel: context.servesModel,
         mcpServers: context.mcpServers,
