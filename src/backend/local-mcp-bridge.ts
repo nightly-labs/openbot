@@ -83,6 +83,8 @@ const DROP_JUDGE_MARGIN_MS = 2_000;
 
 const LISTED_TIMES_KEPT = 16;
 
+const CHILD_SESSIONS_KEPT = 512;
+
 const LOCAL_MCP_KEEP_ALIVE_MS = 95_000;
 
 const EXCHANGES_KEPT = 12;
@@ -148,6 +150,7 @@ export class LocalMcpBridge {
   #closing: Deferred.Deferred<void, McpOperationError> | null = null;
   readonly #routes = new Map<string, BridgeRoute>();
   readonly #shared = new Map<string, string>();
+  readonly #childSessionRoots = new Map<string, string>();
   #trafficEvents: Array<{ at: number; kind: TrafficKind }> = [];
   readonly #silentSockets = new Map<Socket, number>();
 
@@ -254,6 +257,8 @@ export class LocalMcpBridge {
         };
       },
       close: () => {
+        for (const [child, root] of this.#childSessionRoots)
+          if (root === member.threadId) this.#childSessionRoots.delete(child);
         for (const route of routes) {
           route.members = route.members.filter((candidate) => candidate !== member);
           if (route.members.length > 0) continue;
@@ -264,6 +269,16 @@ export class LocalMcpBridge {
       },
     };
   });
+
+  linkChildSession(childSessionId: string, rootSessionId: string): void {
+    if (childSessionId === rootSessionId) return;
+    this.#childSessionRoots.delete(childSessionId);
+    this.#childSessionRoots.set(childSessionId, rootSessionId);
+    for (const oldest of this.#childSessionRoots.keys()) {
+      if (this.#childSessionRoots.size <= CHILD_SESSIONS_KEPT) break;
+      this.#childSessionRoots.delete(oldest);
+    }
+  }
 
   #renewToken(route: BridgeRoute, member: BridgeMember): void {
     const token = randomBytes(32).toString("base64url");
@@ -282,6 +297,7 @@ export class LocalMcpBridge {
     this.#closes += 1;
     this.#routes.clear();
     this.#shared.clear();
+    this.#childSessionRoots.clear();
     this.#trafficEvents = [];
     this.#silentSockets.clear();
     const closing = Deferred.makeUnsafe<void, McpOperationError>();
@@ -359,6 +375,15 @@ export class LocalMcpBridge {
     );
   });
 
+  #namedMember(route: BridgeRoute, caller: unknown): BridgeMember | undefined {
+    if (typeof caller !== "string") return undefined;
+    const root = this.#childSessionRoots.get(caller);
+    return (
+      route.members.find((candidate) => candidate.threadId === caller) ??
+      (root === undefined ? undefined : route.members.find((candidate) => candidate.threadId === root))
+    );
+  }
+
   readonly #handle = Effect.fn("LocalMcpBridge.handle")(function* (
     this: LocalMcpBridge,
     request: IncomingMessage,
@@ -412,11 +437,11 @@ export class LocalMcpBridge {
       runCauseEffect(
         Effect.gen({ self: this }, function* (): Effect.fn.Return<CallToolResult, McpOperationError> {
           const caller = extra._meta?.[OPENCODE_SESSION_META];
+          const named = this.#namedMember(route, caller);
           const inTurn = route.members.filter((candidate) => candidate.activeTurnId() !== null);
-          if (inTurn.length > 1 && !route.members.some((candidate) => candidate.threadId === caller))
+          if (inTurn.length > 1 && !named)
             return yield* mcpFailure(new Error(`The ${route.namespace.name} call did not name its session.`));
-          const member =
-            route.members.find((candidate) => candidate.threadId === caller) ?? inTurn[0] ?? route.members.at(-1);
+          const member = named ?? inTurn[0] ?? route.members.at(-1);
           if (!member) return yield* mcpFailure(new Error(`The ${route.namespace.name} session closed.`));
           const tool = member.namespaces
             .get(route.namespace.name)
