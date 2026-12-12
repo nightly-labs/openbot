@@ -709,6 +709,8 @@
     "cua-driver:doctor": "bun scripts/cua-driver-doctor.ts",
     "skills:review": "bun scripts/review-skills.ts",
     "marketplace:seed:local": "bun scripts/publish-production-catalog.ts --local --apply",
+    "marketplace:publish:local": "bun scripts/publish-production-catalog.ts --local --apply",
+    "marketplace:skillmd:export": "bun scripts/export-skillmd-skills.ts",
     "marketplace:build": "bun scripts/build-production-catalog.ts",
     "marketplace:build:plugins": "bun scripts/build-plugin-catalog.ts",
     "marketplace:publish:production": "bun scripts/publish-production-catalog.ts",

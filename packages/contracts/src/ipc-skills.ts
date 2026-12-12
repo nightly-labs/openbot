@@ -36,6 +36,10 @@ export interface MarketplaceSkillSummary {
   installs: number;
   featured: boolean;
   verified?: boolean;
+  recommended?: boolean;
+  source?: string;
+  license?: string | null;
+  tags?: string[];
   iconUrl: string | null;
   updatedAt: string;
 }
@@ -61,6 +65,8 @@ export interface MarketplaceSkillQuery {
   category?: SkillCategory;
   featured?: boolean;
   verified?: boolean | undefined;
+  recommended?: boolean;
+  tag?: string | undefined;
   sort?: MarketplaceSkillSort | undefined;
   cursor?: string | undefined;
   limit?: number;
@@ -252,6 +258,8 @@ export function marketplaceQueryParams(query: MarketplaceSkillQuery): URLSearchP
   if (query.category) params.set("category", query.category);
   if (query.featured) params.set("featured", "true");
   if (query.verified !== undefined) params.set("verified", String(query.verified));
+  if (query.recommended) params.set("recommended", "true");
+  if (query.tag) params.set("tag", query.tag);
   if (query.sort) params.set("sort", query.sort);
   if (query.cursor) params.set("cursor", query.cursor);
   if (query.limit) params.set("limit", String(query.limit));
@@ -288,6 +296,11 @@ function isMarketplaceSkillSummary(value: unknown): value is MarketplaceSkillSum
     isNumber(value.installs) &&
     isBoolean(value.featured) &&
     (value.iconUrl === null || isString(value.iconUrl)) &&
+    (value.recommended === undefined || isBoolean(value.recommended)) &&
+    (value.source === undefined || isString(value.source)) &&
+    (value.license === undefined || value.license === null || isString(value.license)) &&
+    (value.tags === undefined ||
+      (Array.isArray(value.tags) && value.tags.length <= 20 && value.tags.every((tag) => isString(tag)))) &&
     isString(value.updatedAt)
   );
 }

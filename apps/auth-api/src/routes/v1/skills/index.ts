@@ -40,6 +40,8 @@ export const Route = createFileRoute("/v1/skills/")({
                 category,
                 featured: url.searchParams.get("featured") === "true",
                 verified: verifiedParam === null ? undefined : verifiedParam === "true",
+                recommended: url.searchParams.get("recommended") === "true",
+                ...(url.searchParams.get("tag") ? { tag: url.searchParams.get("tag") ?? undefined } : {}),
                 sort,
                 cursor: url.searchParams.get("cursor") ?? undefined,
                 limit: parseMarketplaceLimit(url.searchParams.get("limit")),
