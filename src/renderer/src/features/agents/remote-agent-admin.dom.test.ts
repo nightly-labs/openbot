@@ -133,18 +133,24 @@ describe("createRemoteAgentAdmin", () => {
     expect(admin.computerUse()).toBe(true);
     expect(admin.fastMode()).toBe(true);
     expect(admin.settings()?.access).toBe("full");
-    await vi.waitFor(() => expect(calls.getAgentAdminSettings).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() => {
+      expect(calls.getAgentAdminSettings).toHaveBeenCalledTimes(3);
+      expect(calls.getAgentHostSettings).toHaveBeenCalledTimes(3);
+      expect(calls.getAgentNewChat).toHaveBeenCalledTimes(3);
+      expect(calls.getAgentPlanCard).toHaveBeenCalledTimes(3);
+    });
 
-    expect(calls.getAgentHostSettings).toHaveBeenCalledTimes(2);
     expect(calls.getAgentBackupModels).toHaveBeenCalledTimes(2);
-    expect(calls.getAgentNewChat).toHaveBeenCalledTimes(2);
-    expect(calls.getAgentPlanCard).toHaveBeenCalledTimes(2);
     expect(calls.getAgentBuiltinMemory).toHaveBeenCalledTimes(2);
     expect(calls.getAgentFastMode).toHaveBeenCalledTimes(2);
     expect(observedReads).toBe(beforeRevisit + 1);
 
     setTarget({ server: remoteServer(), agentId: "a1", updatedAt: "2026-12-01T01:00:00.000Z" });
-    await vi.waitFor(() => expect(calls.getAgentHostSettings).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() => {
+      expect(calls.getAgentBackupModels).toHaveBeenCalledTimes(3);
+      expect(calls.getAgentBuiltinMemory).toHaveBeenCalledTimes(3);
+      expect(calls.getAgentFastMode).toHaveBeenCalledTimes(3);
+    });
 
     dispose();
   });
@@ -165,12 +171,12 @@ describe("createRemoteAgentAdmin", () => {
       createRemoteAgentAdmin(target, () => calls);
     });
 
-    await vi.waitFor(() => expect(calls.getAgentHostSettings).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(calls.getAgentBackupModels).toHaveBeenCalledTimes(1));
 
     setTarget({ server: remoteServer("offline"), agentId: "a1", updatedAt: "t1" });
     flush();
     setTarget({ server: remoteServer("online"), agentId: "a1", updatedAt: "t1" });
-    await vi.waitFor(() => expect(calls.getAgentHostSettings).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(calls.getAgentBackupModels).toHaveBeenCalledTimes(2));
 
     dispose();
   });
@@ -223,6 +229,59 @@ describe("createRemoteAgentAdmin", () => {
     resolveRefetch({ allowNewChat: true });
     await vi.waitFor(() => expect(calls.getAgentHostSettings).toHaveBeenCalledTimes(2));
     expect(admin.allowNewChat()).toBe(false);
+
+    dispose();
+  });
+
+  it("discards stale in-flight fetches on switch or disconnect and retries failed versioned reads", async () => {
+    let resolveStaleBackup!: (value: { backupModels: null; usageLimitReturn: null }) => void;
+    const calls = mockCalls();
+    let a1BackupReads = 0;
+    calls.getAgentBackupModels = vi.fn((agentId) => {
+      if (agentId !== "a1") return Promise.resolve({ backupModels: null, usageLimitReturn: null });
+      a1BackupReads += 1;
+      if (a1BackupReads === 1) return Promise.resolve({ backupModels: null, usageLimitReturn: null });
+      if (a1BackupReads === 2)
+        return new Promise<{ backupModels: null; usageLimitReturn: null }>((resolve) => {
+          resolveStaleBackup = resolve;
+        });
+      if (a1BackupReads === 3) return Promise.reject(new Error("transient"));
+      return Promise.resolve({ backupModels: null, usageLimitReturn: null });
+    });
+
+    let dispose = () => {};
+    let setTarget!: (value: { server: ServerSummary; agentId: string; updatedAt: string | null } | null) => void;
+
+    createRoot((cleanup) => {
+      dispose = cleanup;
+      const [target, updateTarget] = createSignal<{
+        server: ServerSummary;
+        agentId: string;
+        updatedAt: string | null;
+      } | null>({ server: remoteServer("online", 0), agentId: "a1", updatedAt: "t1" });
+      setTarget = updateTarget;
+      createRemoteAgentAdmin(target, () => calls);
+    });
+
+    await vi.waitFor(() => expect(a1BackupReads).toBe(1));
+
+    setTarget({ server: remoteServer("online", 0), agentId: "a1", updatedAt: "t2" });
+    flush();
+    expect(a1BackupReads).toBe(2);
+
+    setTarget({ server: remoteServer("online", 0), agentId: "a2", updatedAt: "t1" });
+    flush();
+    resolveStaleBackup({ backupModels: null, usageLimitReturn: null });
+    await Promise.resolve();
+
+    setTarget({ server: remoteServer("online", 0), agentId: "a1", updatedAt: "t2" });
+    await vi.waitFor(() => expect(a1BackupReads).toBe(3));
+    await Promise.resolve();
+
+    setTarget({ server: remoteServer("online", 0), agentId: "a2", updatedAt: "t1" });
+    flush();
+    setTarget({ server: remoteServer("online", 0), agentId: "a1", updatedAt: "t2" });
+    await vi.waitFor(() => expect(a1BackupReads).toBe(4));
 
     dispose();
   });

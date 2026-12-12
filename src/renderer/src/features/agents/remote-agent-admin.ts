@@ -54,7 +54,7 @@ const MAX_CACHED_AGENTS = 64;
 interface CachedAgentAdmin {
   serverId: string;
   connectionKey: string;
-  updatedAt: string | null;
+  updatedAt?: string | null;
   settings?: AgentAdminSettings;
   hostSettings?: AgentHostSettings;
   backupModels?: AgentBackupModelSettings;
@@ -173,9 +173,8 @@ export function createRemoteAgentAdmin(
     const current = untrack(selection);
     const existing = cache.get(requestKey);
     const connectionKey = current?.serverId === serverId ? current.connectionKey : (existing?.connectionKey ?? "0");
-    const updatedAt = current?.requestKey === requestKey ? current.updatedAt : (existing?.updatedAt ?? null);
     const base: CachedAgentAdmin =
-      existing && existing.connectionKey === connectionKey ? existing : { serverId, connectionKey, updatedAt };
+      existing && existing.connectionKey === connectionKey ? existing : { serverId, connectionKey };
     touchCache(requestKey, { ...base, [field]: value });
     bumpCache();
   }
@@ -206,7 +205,7 @@ export function createRemoteAgentAdmin(
     const rawCached = cache.get(requestKey);
     const cached = rawCached && rawCached.connectionKey === connectionKey ? rawCached : undefined;
     if (rawCached && !cached) cache.delete(requestKey);
-    const versionMatches = cached !== undefined && cached.updatedAt === updatedAt;
+    const versionMatches = cached !== undefined && cached.updatedAt !== undefined && cached.updatedAt === updatedAt;
     if (cached) touchCache(requestKey, cached);
 
     const api = calls();
@@ -219,10 +218,10 @@ export function createRemoteAgentAdmin(
     const fastModeGen = ++fastModeReadGeneration;
 
     const needAdmin = current.admin;
-    const needHost = current.host && !(versionMatches && cached.hostSettings !== undefined);
+    const needHost = current.host;
     const needBackup = current.backup && !(versionMatches && cached.backupModels !== undefined);
-    const needNewChat = current.newChat && !(versionMatches && cached.newChat !== undefined);
-    const needPlanCard = current.planCard && !(versionMatches && cached.planCard !== undefined);
+    const needNewChat = current.newChat;
+    const needPlanCard = current.planCard;
     const needBuiltinMemory = current.builtinMemory && !(versionMatches && cached.builtinMemory !== undefined);
     const needFastMode = current.fastMode && !(versionMatches && cached.fastMode !== undefined);
 
@@ -241,11 +240,21 @@ export function createRemoteAgentAdmin(
       settled(needBuiltinMemory ? api.getAgentBuiltinMemory(agentId, serverId) : null),
       settled(needFastMode ? api.getAgentFastMode(agentId, serverId) : null),
     ]).then(([settings, hostSettings, backupModels, newChat, planCard, builtinMemory, fastMode]) => {
+      if (generation !== readGeneration) return;
       const prior = cache.get(requestKey);
-      const entry: CachedAgentAdmin =
-        prior && prior.connectionKey === connectionKey
-          ? { ...prior, updatedAt }
-          : { serverId, connectionKey, updatedAt };
+      const sameConnection = prior !== undefined && prior.connectionKey === connectionKey;
+      const versionComplete =
+        (!needBackup || backupModels !== null || backupGen !== backupReadGeneration) &&
+        (!needBuiltinMemory || builtinMemory !== null || builtinMemoryGen !== builtinMemoryReadGeneration) &&
+        (!needFastMode || fastMode !== null || fastModeGen !== fastModeReadGeneration);
+      const nextUpdatedAt = versionComplete
+        ? updatedAt
+        : sameConnection && prior.updatedAt !== updatedAt
+          ? prior.updatedAt
+          : undefined;
+      const entry: CachedAgentAdmin = sameConnection
+        ? { ...prior, updatedAt: nextUpdatedAt }
+        : { serverId, connectionKey, updatedAt: nextUpdatedAt };
       let changed = false;
       if (settings !== null && adminGen === adminReadGeneration) {
         if (!sameJson(entry.settings, settings)) changed = true;
@@ -276,7 +285,7 @@ export function createRemoteAgentAdmin(
         entry.fastMode = fastMode;
       }
       touchCache(requestKey, entry);
-      if (changed && generation === readGeneration) bumpCache();
+      if (changed) bumpCache();
     });
   });
 

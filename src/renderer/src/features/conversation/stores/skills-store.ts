@@ -1,24 +1,42 @@
-import type { InstalledSkill } from "@openbot/contracts/ipc";
+import type { InstalledSkill, ServerSummary } from "@openbot/contracts/ipc";
 import { SKILLS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/skills-events-v1";
 import { createEffect, createMemo, createSignal, untrack } from "solid-js";
 import { agentSkillCalls } from "../../../skills-port";
-import { conversationRuntime } from "../conversation-runtime";
-import type { ConversationProps } from "../conversation-types";
+import type { ConversationRuntime } from "../conversation-runtime";
 import { installedSkillsRequestKey } from "../installed-skills-source";
 
 const SKILL_AGENT_ID_SEPARATOR = "\u0001";
 
+export interface SkillsStoreProps {
+  channel?: unknown;
+  mentionAgents?: readonly { id: string }[] | undefined;
+  agent?: { id: string } | null | undefined;
+  server?: ServerSummary | undefined;
+  skillsMarketplaceOpen?: boolean | undefined;
+  activeTurnId?: string | null | undefined;
+  runtime?:
+    | {
+        agent: Pick<ConversationRuntime["agent"], "listInstalledSkills">;
+        admin?:
+          | {
+              skills: Pick<NonNullable<ConversationRuntime["admin"]>["skills"], "onChanged">;
+            }
+          | undefined;
+      }
+    | undefined;
+}
+
 export interface SkillsStoreDeps {
-  props: ConversationProps;
+  props: SkillsStoreProps;
   settingsOpen: () => boolean;
 }
 
-function skillAgentIds(props: ConversationProps): string[] {
+function skillAgentIds(props: SkillsStoreProps): string[] {
   if (props.channel) return [...new Set((props.mentionAgents ?? []).map((agent) => agent.id))].sort();
   return props.agent?.id ? [props.agent.id] : [];
 }
 
-function skillChanges(props: ConversationProps) {
+function skillChanges(props: SkillsStoreProps) {
   return props.runtime ? props.runtime.admin?.skills.onChanged : agentSkillCalls().onChanged;
 }
 
@@ -60,6 +78,7 @@ export function createSkillsStore(deps: SkillsStoreDeps) {
       const [serverId = "", connectionSequenceText, serverState = "online"] = source.split("\0");
       const connectionSequence = Number(connectionSequenceText);
       if (skillsServerId !== serverId || skillsConnectionSequence !== connectionSequence || serverState !== "online") {
+        installedSkillsRequest += 1;
         skillsByAgent = new Map();
         skillsServerId = serverId;
         skillsConnectionSequence = connectionSequence;
@@ -86,17 +105,27 @@ export function createSkillsStore(deps: SkillsStoreDeps) {
       });
     },
   );
-  const refreshSource = createMemo(() => {
-    const server = deps.props.server;
-    const eventsSupported =
-      server?.kind !== "remote" || server.compatibility?.capabilities.includes(SKILLS_EVENTS_CAPABILITY) === true;
-    return {
-      key: `${installedSkillsSource()}\0${installedSkillsReload()}\0${deps.props.activeTurnId ?? ""}\0${deps.settingsOpen()}`,
-      connectionSequence: server?.connectionSequence ?? 0,
-      eventsSupported: eventsSupported && skillChanges(deps.props) !== undefined,
-    };
-  });
-  createEffect(refreshSource, ({ key: source, connectionSequence, eventsSupported }) => {
+  const refreshSource = createMemo(
+    () => {
+      const server = deps.props.server;
+      const eventsSupported =
+        server?.kind !== "remote" || server.compatibility?.capabilities.includes(SKILLS_EVENTS_CAPABILITY) === true;
+      return {
+        key: `${installedSkillsSource()}\0${installedSkillsReload()}\0${deps.props.activeTurnId ?? ""}\0${deps.settingsOpen()}`,
+        connectionSequence: server?.connectionSequence ?? 0,
+        online: server?.kind !== "remote" || server.state === "online",
+        eventsSupported: eventsSupported && skillChanges(deps.props) !== undefined,
+      };
+    },
+    {
+      equals: (before, after) =>
+        before.key === after.key &&
+        before.connectionSequence === after.connectionSequence &&
+        before.online === after.online &&
+        before.eventsSupported === after.eventsSupported,
+    },
+  );
+  createEffect(refreshSource, ({ key: source, connectionSequence, online, eventsSupported }) => {
     const request = ++installedSkillsRequest;
     const [
       serverId = "",
@@ -146,6 +175,7 @@ export function createSkillsStore(deps: SkillsStoreDeps) {
       setInstalledSkillsLoadFailed(false);
       return;
     }
+    if (!online) return;
     const canReuseCache = !forcedReload && !settingsOpened && !turnFinished && eventsSupported;
     const toFetch = canReuseCache ? agentIds.filter((agentId) => !skillsByAgent.has(agentId)) : agentIds;
     if (toFetch.length === 0) {
@@ -155,8 +185,8 @@ export function createSkillsStore(deps: SkillsStoreDeps) {
       return;
     }
     failedInstalledSkillsAttempt = undefined;
-    const runtime = conversationRuntime(deps.props);
-    void Promise.allSettled(toFetch.map((agentId) => runtime.agent.listInstalledSkills(agentId))).then((results) => {
+    const agentApi = deps.props.runtime?.agent ?? window.openbot.agent;
+    void Promise.allSettled(toFetch.map((agentId) => agentApi.listInstalledSkills(agentId))).then((results) => {
       if (request !== installedSkillsRequest) return;
       results.forEach((result, index) => {
         if (result.status === "fulfilled") skillsByAgent.set(toFetch[index] ?? "", result.value);
