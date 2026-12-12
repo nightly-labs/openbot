@@ -13,10 +13,53 @@ import { ProviderRuntimeFailure, runtimeIO } from "./provider-runtime-effects";
 const execFileAsync = promisify(execFile);
 
 const MAX_ARCHIVE_LIST_BYTES = 16 * 1024 * 1024;
-export function tarExecutable(): string {
+function tarExecutable(): string {
   if (process.platform !== "win32") return "tar";
   return join(process.env.SystemRoot ?? process.env.windir ?? "C:\\Windows", "System32", "tar.exe");
 }
+
+async function windowsTarFromStdin(
+  args: readonly string[],
+  archive: string,
+  cwd: string | undefined,
+  signal: AbortSignal,
+): Promise<{ stdout: string }> {
+  const source = (await open(archive, "r")).createReadStream();
+  const run = execFileAsync(tarExecutable(), args, {
+    ...(cwd === undefined ? {} : { cwd }),
+    encoding: "utf8",
+    maxBuffer: MAX_ARCHIVE_LIST_BYTES,
+    signal,
+  });
+  const input = run.child.stdin;
+  if (!input) {
+    source.destroy();
+    return run;
+  }
+  const feedEndsWithTar = pipeline(source, input, { signal }).then(
+    () => null,
+    () => null,
+  );
+  const [{ stdout }] = await Promise.all([run, feedEndsWithTar]);
+  return { stdout };
+}
+
+export const listArchive = Effect.fn("ProviderArchive.listArchive")(function* (
+  archive: string,
+  options: { verbose?: boolean } = {},
+): Effect.fn.Return<string, ProviderRuntimeFailure> {
+  const flags = options.verbose ? "-tvzf" : "-tzf";
+  const { stdout } = yield* runtimeIO((signal) =>
+    process.platform === "win32"
+      ? windowsTarFromStdin([flags, "-"], archive, undefined, signal)
+      : execFileAsync(tarExecutable(), [flags, archive], {
+          encoding: "utf8",
+          maxBuffer: MAX_ARCHIVE_LIST_BYTES,
+          signal,
+        }),
+  );
+  return stdout;
+});
 export function archiveEntryName(name: string): string {
   return name.replace(/^(?:\.\/)+/u, "");
 }
@@ -38,21 +81,9 @@ export const assertSafeArchive = Effect.fn("ProviderArchive.assertSafeArchive")(
   message: string,
   options: { links?: boolean } = {},
 ): Effect.fn.Return<void, ProviderRuntimeFailure> {
-  const [{ stdout: namesValue }, { stdout: detailsValue }] = yield* Effect.all(
-    [
-      runtimeIO((signal) =>
-        execFileAsync(tarExecutable(), ["-tzf", path], { encoding: "utf8", maxBuffer: MAX_ARCHIVE_LIST_BYTES, signal }),
-      ),
-      runtimeIO((signal) =>
-        execFileAsync(tarExecutable(), ["-tvzf", path], {
-          encoding: "utf8",
-          maxBuffer: MAX_ARCHIVE_LIST_BYTES,
-          signal,
-        }),
-      ),
-    ],
-    { concurrency: "unbounded" },
-  );
+  const [namesValue, detailsValue] = yield* Effect.all([listArchive(path), listArchive(path, { verbose: true })], {
+    concurrency: "unbounded",
+  });
   const names = namesValue.split(/\r?\n/u).filter(Boolean);
   const details = detailsValue.split(/\r?\n/u).filter(Boolean);
   const unsafeEntry = (line: string, index: number) => {
@@ -89,11 +120,13 @@ export const extractArchive = Effect.fn("ProviderArchive.extractArchive")(functi
   destination: string,
 ): Effect.fn.Return<void, ProviderRuntimeFailure> {
   yield* runtimeIO((signal) =>
-    execFileAsync(tarExecutable(), ["-xzf", archive, "-C", destination, "--no-same-owner"], {
-      encoding: "utf8",
-      maxBuffer: MAX_ARCHIVE_LIST_BYTES,
-      signal,
-    }),
+    process.platform === "win32"
+      ? windowsTarFromStdin(["-xzf", "-", "--no-same-owner"], archive, destination, signal)
+      : execFileAsync(tarExecutable(), ["-xzf", archive, "-C", destination, "--no-same-owner"], {
+          encoding: "utf8",
+          maxBuffer: MAX_ARCHIVE_LIST_BYTES,
+          signal,
+        }),
   );
 });
 
