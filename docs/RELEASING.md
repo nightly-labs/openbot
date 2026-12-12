@@ -778,7 +778,11 @@ Supertonic 3 int8 voice model, which reads replies aloud, is downloaded the same
 user turns on Read replies aloud or selects Download in the Spoken replies section. Its eight pinned
 files go in `runtimes/supertonic-3-int8`. The speech host, `voice-speech-host.js`, is a separate
 utility process that loads the same addon. Its weights are under OpenRAIL-M; the license is in
-`build/licenses/Supertone-Supertonic-3-LICENSE`.
+`build/licenses/Supertone-Supertonic-3-LICENSE`. The optional Kokoro v1.1 int8 voice model, which
+reads Chinese and English replies aloud, is downloaded the same way when the user selects it in the
+Spoken replies section. Its nine pinned files (about 176 MB) go in
+`runtimes/kokoro-int8-multi-lang-v1_1`. It is under Apache 2.0; the license is in
+`build/licenses/Kokoro-82M-v1.1-zh-LICENSE`.
 
 The release workflow stops if the macOS update ZIP, the Windows NSIS installer, or the Linux AppImage
 is larger than 700 MiB, or if the DMG is larger than 750 MiB. It also stops if update metadata has a wrong size or SHA-512, if

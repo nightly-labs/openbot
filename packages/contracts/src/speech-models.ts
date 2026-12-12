@@ -280,3 +280,65 @@ export const SUPERTONIC_MODEL_FILES: readonly SpeechModelFile[] = [
 ];
 
 export const SUPERTONIC_DENOISING_STEPS = 8;
+
+const KOKORO_MODEL_REVISION = "1355334be009ccce397060ee639a874137a128fa";
+const KOKORO_MODEL_BASE_URL = `https://huggingface.co/csukuangfj/kokoro-int8-multi-lang-v1_1/resolve/${KOKORO_MODEL_REVISION}`;
+
+export const KOKORO_MODEL_DIRECTORY = "kokoro-int8-multi-lang-v1_1";
+
+export const KOKORO_MODEL_FILES: readonly SpeechModelFile[] = [
+  {
+    name: "model.int8.onnx",
+    url: `${KOKORO_MODEL_BASE_URL}/model.int8.onnx`,
+    bytes: 114_203_914,
+    sha256: "05d793700b0b507f760c183c0e39bdd6a97b43d32fdc7bf7b54a5179f1b11222",
+  },
+  {
+    name: "voices.bin",
+    url: `${KOKORO_MODEL_BASE_URL}/voices.bin`,
+    bytes: 53_790_720,
+    sha256: "e64a5a581d8c2a350d848f51c3121657cd83aa07ed6109172177345874a7244c",
+  },
+  {
+    name: "tokens.txt",
+    url: `${KOKORO_MODEL_BASE_URL}/tokens.txt`,
+    bytes: 1_111,
+    sha256: "931ab2df2400cd65d580a22402024c2347ced8ae9ea300e545144b1aacc48e14",
+  },
+  {
+    name: "lexicon-us-en.txt",
+    url: `${KOKORO_MODEL_BASE_URL}/lexicon-us-en.txt`,
+    bytes: 5_956_885,
+    sha256: "7daaab53a181be9885b853a8582bf1838186317e5dadacbcef9c426d6fa0da14",
+  },
+  {
+    name: "lexicon-zh.txt",
+    url: `${KOKORO_MODEL_BASE_URL}/lexicon-zh.txt`,
+    bytes: 2_120_131,
+    sha256: "fea060803db3e59193987f1a3436f56917bda09f3b3595b6588e46ae60cebf93",
+  },
+  {
+    name: "phone-zh.fst",
+    url: `${KOKORO_MODEL_BASE_URL}/phone-zh.fst`,
+    bytes: 88_630,
+    sha256: "1ac2b6fa56b1442320c4de7db08353bab8963a2b57f365eebcdd3a2d3562f8d7",
+  },
+  {
+    name: "date-zh.fst",
+    url: `${KOKORO_MODEL_BASE_URL}/date-zh.fst`,
+    bytes: 59_154,
+    sha256: "eb8aa079ae3cb81d8f4404992f39d61a0cb990947512b5b8d1e54d1f6980e718",
+  },
+  {
+    name: "number-zh.fst",
+    url: `${KOKORO_MODEL_BASE_URL}/number-zh.fst`,
+    bytes: 64_482,
+    sha256: "743f402181fcfebf76cc2f0546b71fa26476e626fbe4e460fb7b4c3a7a8bd5bd",
+  },
+  {
+    name: "LICENSE",
+    url: `${KOKORO_MODEL_BASE_URL}/LICENSE`,
+    bytes: 11_358,
+    sha256: "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+  },
+];

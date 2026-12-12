@@ -6,6 +6,7 @@ import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import type { LocalSpeechModelId, LocalVoiceModelId, VoiceModelStatus } from "@openbot/contracts/ipc";
 import {
+  KOKORO_MODEL_FILES,
   PARAKEET_MODEL_FILES,
   PARAKEET_ULTRA_MODEL_FILES,
   PARAKEET_UNIFIED_MODEL_FILES,
@@ -123,6 +124,7 @@ const COHERE_TRANSCRIBE_MODEL_FILES: readonly VoiceModelFile[] = [
 type DownloadedModelId = LocalVoiceModelId | LocalSpeechModelId;
 
 export {
+  KOKORO_MODEL_DIRECTORY,
   PARAKEET_MODEL_DIRECTORY,
   PARAKEET_MODEL_FILES,
   PARAKEET_ULTRA_MODEL_DIRECTORY,
@@ -145,6 +147,7 @@ const VOICE_MODEL_FILES: Record<DownloadedModelId, readonly VoiceModelFile[]> = 
   "sense-voice-small": SENSE_VOICE_MODEL_FILES,
   "zipformer-thai": ZIPFORMER_THAI_MODEL_FILES,
   "supertonic-3": SUPERTONIC_MODEL_FILES,
+  "kokoro-v1.1-zh": KOKORO_MODEL_FILES,
 };
 
 const RETIRED_MODEL_FILES: Partial<Record<DownloadedModelId, readonly string[]>> = {

@@ -893,6 +893,8 @@ export const messages = {
   "settings.voice.apiKey.removeFailed": "Nie udało się usunąć klucza API. Spróbuj ponownie.",
   "settings.voice.speech.section": "Odpowiedzi czytane na głos",
   "settings.voice.speech.model.description": "Czyta odpowiedzi na głos na tym komputerze, w 31 językach.",
+  "settings.voice.speech.model.kokoro.description":
+    "Czyta odpowiedzi na głos na tym komputerze, po chińsku i angielsku, także wymieszane w jednej odpowiedzi.",
   "settings.voice.speech.readReplies.title": "Czytaj odpowiedzi na głos",
   "settings.voice.speech.readReplies.description":
     "Gdy dyktujesz wiadomość, odpowiedź jest czytana na głos. Aby ją zatrzymać, zacznij dyktować ponownie.",

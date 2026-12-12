@@ -1,4 +1,11 @@
-import { cloudSpeechModel, type SpeechModelStatus } from "@openbot/contracts/ipc";
+import {
+  cloudSpeechModel,
+  localSpeechModel,
+  localSpeechModelReads,
+  type SpeechLanguage,
+  type SpeechModelStatus,
+} from "@openbot/contracts/ipc";
+import { writtenInChinese } from "@openbot/contracts/speech-language";
 import { createSignal } from "solid-js";
 import { speechPort } from "./speech-port";
 import { voiceServer } from "./voice-server";
@@ -34,7 +41,14 @@ export function speechModelMissing(): boolean {
   return (phase === "missing" || phase === "error") && server !== undefined && server?.routes.speech !== true;
 }
 
-export function speechModelFindsLanguage(): boolean {
+export function speechModelLanguage(
+  text: string,
+  detected: SpeechLanguage | null,
+): { language: SpeechLanguage | null } | undefined {
   const modelId = speechModelStatus()?.modelId;
-  return modelId !== undefined && cloudSpeechModel(modelId) !== undefined;
+  if (modelId !== undefined && cloudSpeechModel(modelId)) return { language: detected };
+  const local = modelId === undefined ? undefined : localSpeechModel(modelId);
+  if (!local) return detected ? { language: detected } : undefined;
+  if (detected) return localSpeechModelReads(local, detected) ? { language: detected } : undefined;
+  return local.readsChinese && writtenInChinese(text) ? { language: null } : undefined;
 }

@@ -14,7 +14,7 @@ import { speechTextFromMarkdown } from "@openbot/contracts/speech-text";
 import { toast } from "@openbot/ui";
 import { currentText } from "@openbot/ui/text";
 import { desktopAnalytics } from "../../analytics";
-import { followSpeechModel, speechModelFindsLanguage } from "./speech-model";
+import { followSpeechModel, speechModelLanguage } from "./speech-model";
 import {
   loadRecording,
   pauseSpeech,
@@ -510,10 +510,9 @@ function speechInput(markdown: string, fallback: SpeechLanguage, voice?: SpeechV
   if (!text) return undefined;
   const spoken = voice ? { voice } : {};
   const language = speechLanguageOf(text, fallback);
-  if (language) return { text, language, ...spoken };
-  if (voiceServer()?.routes.speech) return { text, language: fallback, ...spoken };
-  if (speechModelFindsLanguage()) return { text, language: null, ...spoken };
-  return undefined;
+  if (voiceServer()?.routes.speech) return { text, language: language ?? fallback, ...spoken };
+  const readable = speechModelLanguage(text, language);
+  return readable ? { text, ...readable, ...spoken } : undefined;
 }
 
 async function speak(

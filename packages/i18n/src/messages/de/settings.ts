@@ -876,6 +876,8 @@ export const messages = {
   "settings.voice.apiKey.removeFailed": "Der API-Schlüssel konnte nicht entfernt werden. Versuche es erneut.",
   "settings.voice.speech.section": "Gesprochene Antworten",
   "settings.voice.speech.model.description": "Liest Antworten auf diesem Computer vor, in 31 Sprachen.",
+  "settings.voice.speech.model.kokoro.description":
+    "Liest Antworten auf diesem Computer vor, auf Chinesisch und Englisch, auch gemischt in einer Antwort.",
   "settings.voice.speech.readReplies.title": "Antworten vorlesen",
   "settings.voice.speech.readReplies.description":
     "Wenn du eine Nachricht diktierst, wird die Antwort vorgelesen. Diktiere erneut, um sie zu stoppen.",

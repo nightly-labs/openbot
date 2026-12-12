@@ -1,6 +1,11 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { VoiceSpeechFailure, VoiceSpeechRequest, VoiceSpeechResponse } from "./voice-speech-protocol";
+import type {
+  VoiceSpeechEngine,
+  VoiceSpeechFailure,
+  VoiceSpeechRequest,
+  VoiceSpeechResponse,
+} from "./voice-speech-protocol";
 
 const DENOISING_STEPS = 8;
 const VIETNAMESE_MODEL_SPEED = 1.4;
@@ -10,27 +15,40 @@ const REPLY_GAIN_LIMIT = 10 ** (7 / 20);
 const REPLY_PEAK_LIMIT = 10 ** (-1 / 20);
 const NEAR_SILENT_PEAK = 0.01;
 
+interface SupertonicModelConfig {
+  supertonic: {
+    durationPredictor: string;
+    textEncoder: string;
+    vectorEstimator: string;
+    vocoder: string;
+    ttsJson: string;
+    unicodeIndexer: string;
+    voiceStyle: string;
+  };
+}
+
+interface KokoroModelConfig {
+  kokoro: {
+    model: string;
+    voices: string;
+    tokens: string;
+    lexicon: string;
+  };
+}
+
 interface TtsConfig {
-  model: {
-    supertonic: {
-      durationPredictor: string;
-      textEncoder: string;
-      vectorEstimator: string;
-      vocoder: string;
-      ttsJson: string;
-      unicodeIndexer: string;
-      voiceStyle: string;
-    };
+  model: (SupertonicModelConfig | KokoroModelConfig) & {
     numThreads: number;
     provider: string;
     debug: number;
   };
+  ruleFsts?: string;
   maxNumSentences: number;
 }
 
 interface GenerationRequest {
   text: string;
-  generationConfig: { sid: number; speed: number; numSteps: number; extra: { lang: string } };
+  generationConfig: { sid: number; speed: number; numSteps?: number; extra?: { lang: string } };
   enableExternalBuffer: false;
 }
 
@@ -94,25 +112,45 @@ function providerFor(addonPath: string, sessionConfig: string): string {
   return `cpu:${sessionConfig}`;
 }
 
+function supertonicModel(file: (name: string) => string): SupertonicModelConfig {
+  return {
+    supertonic: {
+      durationPredictor: file("duration_predictor.int8.onnx"),
+      textEncoder: file("text_encoder.int8.onnx"),
+      vectorEstimator: file("vector_estimator.int8.onnx"),
+      vocoder: file("vocoder.int8.onnx"),
+      ttsJson: file("tts.json"),
+      unicodeIndexer: file("unicode_indexer.bin"),
+      voiceStyle: file("voice.bin"),
+    },
+  };
+}
+
+function kokoroModel(file: (name: string) => string): KokoroModelConfig {
+  return {
+    kokoro: {
+      model: file("model.int8.onnx"),
+      voices: file("voices.bin"),
+      tokens: file("tokens.txt"),
+      lexicon: [file("lexicon-us-en.txt"), file("lexicon-zh.txt")].join(","),
+    },
+  };
+}
+
 function ttsConfig(request: VoiceSpeechRequest): TtsConfig {
   const file = (name: string) => join(request.modelDirectory, name);
-  return {
-    model: {
-      supertonic: {
-        durationPredictor: file("duration_predictor.int8.onnx"),
-        textEncoder: file("text_encoder.int8.onnx"),
-        vectorEstimator: file("vector_estimator.int8.onnx"),
-        vocoder: file("vocoder.int8.onnx"),
-        ttsJson: file("tts.json"),
-        unicodeIndexer: file("unicode_indexer.bin"),
-        voiceStyle: file("voice.bin"),
-      },
-      numThreads: request.numThreads,
-      provider: providerFor(request.addonPath, request.sessionConfig),
-      debug: 0,
-    },
-    maxNumSentences: 1,
+  const runtime = {
+    numThreads: request.numThreads,
+    provider: providerFor(request.addonPath, request.sessionConfig),
+    debug: 0,
   };
+  if (request.engine === "kokoro")
+    return {
+      model: { ...kokoroModel(file), ...runtime },
+      ruleFsts: [file("phone-zh.fst"), file("date-zh.fst"), file("number-zh.fst")].join(","),
+      maxNumSentences: 1,
+    };
+  return { model: { ...supertonicModel(file), ...runtime }, maxNumSentences: 1 };
 }
 
 async function createTts(request: VoiceSpeechRequest, key: string): Promise<LoadedTts> {
@@ -125,7 +163,13 @@ async function createTts(request: VoiceSpeechRequest, key: string): Promise<Load
 }
 
 function ttsFor(request: VoiceSpeechRequest): Promise<LoadedTts> {
-  const key = [request.addonPath, request.modelDirectory, request.numThreads, request.sessionConfig].join("\n");
+  const key = [
+    request.engine,
+    request.addonPath,
+    request.modelDirectory,
+    request.numThreads,
+    request.sessionConfig,
+  ].join("\n");
   if (loading?.key === key) return loading.promise;
   const promise = createTts(request, key);
   loading = { key, promise };
@@ -155,8 +199,14 @@ function toPcm(samples: Float32Array): Uint8Array {
   return new Uint8Array(pcm.buffer);
 }
 
-function modelSpeed(language: string) {
-  return language === "vi" ? VIETNAMESE_MODEL_SPEED : 1;
+function generationConfig(request: VoiceSpeechRequest): GenerationRequest["generationConfig"] {
+  if (request.engine === "kokoro") return { sid: request.speakerId, speed: 1 };
+  return {
+    sid: request.speakerId,
+    speed: request.language === "vi" ? VIETNAMESE_MODEL_SPEED : 1,
+    numSteps: DENOISING_STEPS,
+    extra: { lang: request.language },
+  };
 }
 
 async function speak(request: VoiceSpeechRequest): Promise<{ pcm: Uint8Array; sampleRate: number }> {
@@ -165,12 +215,7 @@ async function speak(request: VoiceSpeechRequest): Promise<{ pcm: Uint8Array; sa
   try {
     const audio = await addon.offlineTtsGenerateAsyncWithConfig(tts, {
       text: request.text,
-      generationConfig: {
-        sid: request.speakerId,
-        speed: modelSpeed(request.language),
-        numSteps: DENOISING_STEPS,
-        extra: { lang: request.language },
-      },
+      generationConfig: generationConfig(request),
       enableExternalBuffer: false,
     });
     return { pcm: toPcm(audio.samples), sampleRate: audio.sampleRate };
@@ -179,12 +224,18 @@ async function speak(request: VoiceSpeechRequest): Promise<{ pcm: Uint8Array; sa
   }
 }
 
+function isEngine(value: unknown): value is VoiceSpeechEngine {
+  return value === "supertonic" || value === "kokoro";
+}
+
 function isRequest(value: unknown): value is VoiceSpeechRequest {
   return (
     typeof value === "object" &&
     value !== null &&
     "id" in value &&
     typeof value.id === "number" &&
+    "engine" in value &&
+    isEngine(value.engine) &&
     "addonPath" in value &&
     typeof value.addonPath === "string" &&
     "modelDirectory" in value &&

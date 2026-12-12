@@ -2,7 +2,7 @@ import {
   type ConversationMessage,
   DEFAULT_SPEECH_SETTINGS,
   LOCAL_SERVER_ID,
-  SPEECH_MODEL,
+  localSpeechModel,
   type SpeechModelStatus,
   VOICE_AUDIO_LIMITS,
   VOICE_MODELS,
@@ -283,8 +283,9 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     dictationStatuses: VoiceModelStatus[] | null,
   ): void {
     downloads.length = 0;
-    if (speechModel?.modelId === SPEECH_MODEL.id && speechModel.phase !== "ready")
-      downloads.push({ modelId: speechModel.modelId, bytes: SPEECH_MODEL.bytes, share: 0 });
+    const localSpeech = speechModel ? localSpeechModel(speechModel.modelId) : undefined;
+    if (speechModel && localSpeech && speechModel.phase !== "ready")
+      downloads.push({ modelId: speechModel.modelId, bytes: localSpeech.bytes, share: 0 });
     const dictation = VOICE_MODELS.find((candidate) => candidate.id === dictationModelId);
     const dictationStatus = dictationStatuses?.find((status) => status.modelId === dictationModelId);
     if (dictation?.kind === "local" && dictationStatus && dictationStatus.phase !== "ready")

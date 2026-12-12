@@ -833,6 +833,8 @@ export const messages = {
   "settings.voice.apiKey.removeFailed": "API 키를 삭제할 수 없어요. 다시 시도해 주세요.",
   "settings.voice.speech.section": "음성 답변",
   "settings.voice.speech.model.description": "이 컴퓨터에서 답변을 31개 언어로 소리 내어 읽어줘요.",
+  "settings.voice.speech.model.kokoro.description":
+    "이 컴퓨터에서 답변을 중국어와 영어로 소리 내어 읽어줘요. 한 답변에 섞여 있어도 읽어요.",
   "settings.voice.speech.readReplies.title": "답변 소리 내어 읽기",
   "settings.voice.speech.readReplies.description":
     "음성으로 메시지를 입력하면 답변을 소리 내어 읽어줘요. 다시 음성 입력을 하면 멈춰요.",

@@ -837,6 +837,8 @@ export const messages = {
   "settings.voice.apiKey.removeFailed": "לא ניתן להסיר את מפתח ה-API. יש לנסות שוב.",
   "settings.voice.speech.section": "תשובות מוקראות",
   "settings.voice.speech.model.description": "מקריא תשובות בקול במחשב הזה, ב-31 שפות.",
+  "settings.voice.speech.model.kokoro.description":
+    "מקריא תשובות בקול במחשב הזה, בסינית ובאנגלית, גם כשהן מעורבות בתשובה אחת.",
   "settings.voice.speech.readReplies.title": "הקראת תשובות בקול",
   "settings.voice.speech.readReplies.description": "כשמכתיבים הודעה, התשובה מוקראת בקול. הכתבה נוספת עוצרת אותה.",
   "settings.voice.speech.codexLive.title": "קול חי של Codex",

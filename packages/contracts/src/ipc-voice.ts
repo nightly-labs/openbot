@@ -443,7 +443,9 @@ export function modelLanguage(model: VoiceModelInfo, language: VoiceLanguage): V
 }
 
 export const SPEECH_MODEL_ID = "supertonic-3";
-export type LocalSpeechModelId = typeof SPEECH_MODEL_ID;
+export const KOKORO_SPEECH_MODEL_ID = "kokoro-v1.1-zh";
+export const LOCAL_SPEECH_MODEL_IDS = [SPEECH_MODEL_ID, KOKORO_SPEECH_MODEL_ID] as const;
+export type LocalSpeechModelId = (typeof LOCAL_SPEECH_MODEL_IDS)[number];
 
 export const SPEECH_KEY_PROVIDERS = ["elevenlabs", "xai"] as const;
 export type SpeechKeyProvider = (typeof SPEECH_KEY_PROVIDERS)[number];
@@ -469,7 +471,7 @@ export const CLOUD_SPEECH_MODEL_IDS = [
 ] as const;
 export type CloudSpeechModelId = (typeof CLOUD_SPEECH_MODEL_IDS)[number];
 
-export const SPEECH_MODEL_IDS = [SPEECH_MODEL_ID, ...CLOUD_SPEECH_MODEL_IDS] as const;
+export const SPEECH_MODEL_IDS = [...LOCAL_SPEECH_MODEL_IDS, ...CLOUD_SPEECH_MODEL_IDS] as const;
 export type SpeechModelId = (typeof SPEECH_MODEL_IDS)[number];
 
 export interface CloudSpeechModelInfo {
@@ -501,6 +503,12 @@ export const SPEECH_MODEL = {
   id: SPEECH_MODEL_ID,
   name: "Supertonic 3",
   bytes: 145_296_838,
+} as const;
+
+export const KOKORO_SPEECH_MODEL = {
+  id: KOKORO_SPEECH_MODEL_ID,
+  name: "Kokoro v1.1",
+  bytes: 176_296_385,
 } as const;
 
 export const SPEECH_VOICES = ["F1", "F2", "F3", "F4", "F5", "M1", "M2", "M3", "M4", "M5"] as const;
@@ -540,6 +548,27 @@ export const SPEECH_LANGUAGES = [
   "vi",
 ] as const;
 export type SpeechLanguage = (typeof SPEECH_LANGUAGES)[number];
+
+export interface LocalSpeechModelInfo {
+  id: LocalSpeechModelId;
+  name: string;
+  bytes: number;
+  languages: readonly SpeechLanguage[];
+  readsChinese: boolean;
+}
+
+export const LOCAL_SPEECH_MODELS: readonly LocalSpeechModelInfo[] = [
+  { ...SPEECH_MODEL, languages: SPEECH_LANGUAGES, readsChinese: false },
+  { ...KOKORO_SPEECH_MODEL, languages: ["en"], readsChinese: true },
+];
+
+export function localSpeechModel(id: SpeechModelId): LocalSpeechModelInfo | undefined {
+  return LOCAL_SPEECH_MODELS.find((model) => model.id === id);
+}
+
+export function localSpeechModelReads(model: LocalSpeechModelInfo, language: SpeechLanguage | null): boolean {
+  return language === null ? model.readsChinese : model.languages.includes(language);
+}
 
 export const SPEECH_SPEEDS = [0.75, 1, 1.25, 1.5, 2] as const;
 export type SpeechSpeed = (typeof SPEECH_SPEEDS)[number];
@@ -704,6 +733,10 @@ export function isSpeechVoice(value: unknown): value is SpeechVoice {
 
 export function isSpeechModelId(value: unknown): value is SpeechModelId {
   return isOneOf(SPEECH_MODEL_IDS, value);
+}
+
+export function isLocalSpeechModelId(value: unknown): value is LocalSpeechModelId {
+  return isOneOf(LOCAL_SPEECH_MODEL_IDS, value);
 }
 
 export function isSpeechKeyProvider(value: unknown): value is SpeechKeyProvider {

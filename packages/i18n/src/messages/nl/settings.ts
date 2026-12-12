@@ -854,6 +854,8 @@ export const messages = {
   "settings.voice.apiKey.removeFailed": "Kan de API-sleutel niet verwijderen. Probeer het opnieuw.",
   "settings.voice.speech.section": "Gesproken antwoorden",
   "settings.voice.speech.model.description": "Leest antwoorden voor op deze computer, in 31 talen.",
+  "settings.voice.speech.model.kokoro.description":
+    "Leest antwoorden voor op deze computer, in het Chinees en Engels, ook gemengd in één antwoord.",
   "settings.voice.speech.readReplies.title": "Lees antwoorden voor",
   "settings.voice.speech.readReplies.description":
     "Als je een bericht dicteert, wordt het antwoord voorgelezen. Dicteer opnieuw om het te stoppen.",

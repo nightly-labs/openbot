@@ -848,6 +848,8 @@ export const messages = {
   "settings.voice.apiKey.removeFailed": "API キーを削除できませんでした。もう一度お試しください。",
   "settings.voice.speech.section": "音声での返信",
   "settings.voice.speech.model.description": "このコンピューター上で返信を読み上げます。31 言語に対応しています。",
+  "settings.voice.speech.model.kokoro.description":
+    "このコンピューター上で返信を読み上げます。中国語と英語に対応し、1 つの返信に混ざっていても読めます。",
   "settings.voice.speech.readReplies.title": "返信を読み上げる",
   "settings.voice.speech.readReplies.description":
     "メッセージを音声入力すると、返信が読み上げられます。止めるには、もう一度音声入力してください。",
