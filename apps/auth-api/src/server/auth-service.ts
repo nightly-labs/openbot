@@ -253,7 +253,7 @@ export class AuthService {
       }
 
       const storeReviewCode = storeReviewCodeFor(dependencies.storeReviewSignIn, email);
-      if (!storeReviewCode) yield* admitSignInCode(dependencies, email, now);
+      const repeatToday = storeReviewCode ? false : yield* admitSignInCode(dependencies, email, now);
       const code =
         storeReviewCode ??
         (dependencies.exposeDevelopmentCode ? yield* developmentOneTimeCode(challengeId) : generateOneTimeCode());
@@ -277,7 +277,7 @@ export class AuthService {
       const delivery = dependencies.delivery;
       const deliveryResult = yield* Effect.result(
         delivery && storeReviewCode === null
-          ? delivery.send({ email, code, expiresAt }).pipe(Effect.mapError(safeDeliveryError))
+          ? delivery.send({ email, code, expiresAt }, { repeatToday }).pipe(Effect.mapError(safeDeliveryError))
           : Effect.void,
       );
       if (Result.isFailure(deliveryResult)) {
@@ -1095,6 +1095,7 @@ const admitSignInCode = Effect.fn("AuthService.admitSignInCode")(function* (
       admission.retryAfterSeconds,
     );
   }
+  return admission.repeatToday;
 });
 
 const enforceSourceIpLimit = Effect.fn("AuthService.enforceSourceIpLimit")(function* (

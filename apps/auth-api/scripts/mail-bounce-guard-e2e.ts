@@ -159,6 +159,7 @@ try {
   const webhookSecret = randomSecret();
   let clock = START;
   const sent: string[] = [];
+  const repeatRoutes: boolean[] = [];
   let sourceIndex = 0;
   const nextSourceIp = () => {
     sourceIndex += 1;
@@ -166,14 +167,21 @@ try {
   };
   const auth = new AuthService({
     repository: new D1AuthRepository(database),
-    delivery: { send: (message) => Effect.sync(() => void sent.push(message.email)) },
+    delivery: {
+      send: (message, options) =>
+        Effect.sync(() => {
+          sent.push(message.email);
+          repeatRoutes.push(options?.repeatToday ?? false);
+        }),
+    },
     now: () => clock,
     mailGuard,
   });
   const signIn = async (email: string) => {
     const before = sent.length;
     const result = await outcome(auth.startEmailSignIn(email, nextSourceIp()));
-    return { result, delivered: sent.length > before };
+    const delivered = sent.length > before;
+    return { result, delivered, repeatToday: delivered ? repeatRoutes.at(-1) : undefined };
   };
   const countRows = async (sql: string, ...values: unknown[]) =>
     (
@@ -597,14 +605,22 @@ try {
 
   const capped = "capped@gmail.com";
   const capResults: Outcome[] = [];
+  const capRoutes: Array<boolean | undefined> = [];
   for (let attempt = 0; attempt < 10; attempt += 1) {
     clock += 16 * 60_000;
-    capResults.push((await signIn(capped)).result);
+    const attemptResult = await signIn(capped);
+    capResults.push(attemptResult.result);
+    capRoutes.push(attemptResult.repeatToday);
   }
   check(
     "sign-in sends 10 codes to one address in one UTC day",
     capResults.every((result) => result.accepted),
     capResults.filter((result) => !result.accepted),
+  );
+  check(
+    "only the first code of the day takes the normal route; each later code that day is a repeat",
+    capRoutes[0] === false && capRoutes.slice(1).every((repeat) => repeat === true),
+    capRoutes,
   );
   clock += 16 * 60_000;
   const eleventh = await signIn(capped);
@@ -620,6 +636,7 @@ try {
   clock = Math.ceil(clock / DAY_MS) * DAY_MS + 60_000;
   const nextDay = await signIn(capped);
   check("the cap starts again on the next UTC day", nextDay.result.accepted && nextDay.delivered, nextDay.result);
+  check("the first code of the next UTC day is not a repeat", nextDay.repeatToday === false, nextDay);
   const capHash = await Effect.runPromise(addressHash(capped));
   check(
     "the daily count is stored per address hash and day",
@@ -644,6 +661,13 @@ try {
       )) === 0,
     failedSend,
   );
+  clock += 2 * 60_000;
+  const afterFailedSend = await signIn(failing);
+  check(
+    "a code after a failed send is not a repeat",
+    afterFailedSend.result.accepted && afterFailedSend.repeatToday === false,
+    afterFailedSend,
+  );
 
   await database.prepare("ALTER TABLE mail_suppressions RENAME TO mail_suppressions_offline").run();
   const failOpen = await Effect.runPromise(mailGuard.admitSignInCode("bounce@gmail.com", clock));
@@ -651,7 +675,7 @@ try {
   await database.prepare("ALTER TABLE mail_suppressions_offline RENAME TO mail_suppressions").run();
   check(
     "the guard lets the send continue when its D1 query fails",
-    failOpen.kind === "allowed" && !failOpenInvite,
+    failOpen.kind === "allowed" && !failOpen.repeatToday && !failOpenInvite,
     failOpen,
   );
 

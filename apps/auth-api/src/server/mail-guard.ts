@@ -8,7 +8,7 @@ const DAILY_SIGN_IN_CODE_LIMIT = 10;
 const ADDRESS_HASH_LABEL = "openbot-mail-guard-v1";
 
 type MailAdmission =
-  | { readonly kind: "allowed" }
+  | { readonly kind: "allowed"; readonly repeatToday: boolean }
   | { readonly kind: "suppressed" }
   | { readonly kind: "daily_limit"; readonly retryAfterSeconds: number };
 
@@ -20,7 +20,7 @@ export interface MailGuard {
 
 export const allowEveryRecipient: MailGuard = {
   isSuppressed: () => Effect.succeed(false),
-  admitSignInCode: () => Effect.succeed({ kind: "allowed" }),
+  admitSignInCode: () => Effect.succeed({ kind: "allowed", repeatToday: false }),
   releaseSignInCode: () => Effect.void,
 };
 
@@ -104,10 +104,12 @@ export function createD1MailGuard(database: D1Database, addressHash: MailAddress
         const counted = yield* query(() =>
           database.prepare(COUNT_SIGN_IN_CODE_SQL).bind(hash, day).first<{ sends: number }>(),
         );
-        if ((counted?.sends ?? 0) <= DAILY_SIGN_IN_CODE_LIMIT) return { kind: "allowed" } satisfies MailAdmission;
+        const sends = counted?.sends ?? 0;
+        if (sends <= DAILY_SIGN_IN_CODE_LIMIT)
+          return { kind: "allowed", repeatToday: sends > 1 } satisfies MailAdmission;
         const retryAfterSeconds = Math.max(1, Math.ceil(((day + 1) * DAY_MS - now) / 1_000));
         return { kind: "daily_limit", retryAfterSeconds } satisfies MailAdmission;
-      }).pipe(failOpen<MailAdmission>({ kind: "allowed" }, "sign-in admission")),
+      }).pipe(failOpen<MailAdmission>({ kind: "allowed", repeatToday: false }, "sign-in admission")),
     releaseSignInCode: (email, now) =>
       addressHash(email).pipe(
         Effect.flatMap((hash) =>

@@ -1088,7 +1088,9 @@ recipient.
 When the SMTP provider surely did not send a message, for example because its sending limit is
 spent, the OpenBot mailboxes at Namecheap Private Email send the same message instead, from their own
 address (such as `signin@openbot.run`). When they also surely did not send it, Cloudflare Email
-Service sends it. A new sign-in code goes through the services in the same order.
+Service sends it. When your address already got a sign-in code on the same day (UTC), a new sign-in
+code goes through Cloudflare Email Service first, and through the other services when Cloudflare
+surely did not send it.
 Each service that sends receives the same recipient address and message content. OpenBot does not
 use the next service after an unconfirmed send, so you do not get the same message twice.
 
