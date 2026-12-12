@@ -676,16 +676,22 @@ the next role check syncs it inline or refuses.
 The counters go to the host counter rows (`host_truth_differences`, or the counter sink) with the
 prefix `membership.`:
 
-- `membership.compare.<kind>`: `same`, `missing`, `extra`, `extra.lag`, `extra.new`, `diff.id`,
-  `diff.role`, `unsynced`, `stale`, `slow`, `failed`.
-  - When the object has a membership that the request D1 read does not have, the compare reads the
-    row from the D1 primary (any status) before it counts.
+- `membership.compare.<kind>`: `same`, `missing`, `missing.lag`, `missing.new`, `extra`,
+  `extra.lag`, `extra.new`, `diff.id`, `diff.role`, `unsynced`, `stale`, `slow`, `failed`.
+  - When the object and the request D1 read do not agree on the membership (`extra` or `missing`),
+    the compare reads the row from the D1 primary (any status) before it counts.
   - `extra.lag`: the primary row is active and is the same as the object. The request read a
     replica that was late.
   - `extra.new`: the primary row was removed less than 60 s ago. In `compare`, the writer syncs the
     object in `waitUntil`, so a role check soon after a removal can come before the sync.
-  - `extra`: all other cases, which include a row that the primary does not have. The gate to
-    `read` stays `extra` 0.
+  - `extra`: all other cases, which include a row that the primary does not have.
+  - `missing.lag`: the primary row is not active. The request read a
+    replica that was late, and the object is correct.
+  - `missing.new`: the primary row is active and changed less than 60 s ago. In `compare`, the
+    writer syncs the object in `waitUntil`. In `read`, a membership change syncs the object before
+    the response (`hostChanged` gives `revoking`), so this race does not occur.
+  - `missing`: all other cases, and also a failed primary read. In `read`, this member gets 403.
+  - The gate to `read` is 2 days with `extra` 0, `missing` 0 and no `diff.*`.
 - `membership.read.object`, `membership.read.cache`, `membership.read.unavailable`.
 - `membership.members.object`, `membership.members.unavailable` (the `members` add-back cut).
 
