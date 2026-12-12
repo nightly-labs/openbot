@@ -96,11 +96,16 @@ try {
       }),
     ),
   );
-  assert.deepEqual(opened, [ONBOARDING_PAGE], "the Antigravity onboarding page opens in the browser");
-  assert.ok(
-    exit._tag === "Failure" && exit.cause.toString().includes(sourceText("error.provider.acpSignInTimedOut")),
-    "the onboarding sign-in waits for the browser instead of failing",
-  );
+  const openedOnce = opened.length === 1 && opened[0] === ONBOARDING_PAGE;
+  const waited =
+    exit._tag === "Failure" && exit.cause.toString().includes(sourceText("error.provider.acpSignInTimedOut"));
+  const error = !openedOnce
+    ? "Expected the Antigravity onboarding page to open unchanged exactly once."
+    : !waited
+      ? "Expected sign-in to wait for the browser."
+      : null;
+  report.cases.push({ mode: "onboarding", error, passed: error === null });
+  assert.equal(error, null);
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
