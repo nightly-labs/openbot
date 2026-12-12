@@ -32,6 +32,7 @@ import { createChannelToolSchema, listChannelsToolSchema, updateChannelToolSchem
 import { setCommitCoAuthorToolSchema } from "./agent/commit-co-author-tool";
 import { CREDIT_MEDIA_TOOL_DEFINITIONS } from "./agent/credit-media-tools";
 import { CRM_TOOL_DEFINITIONS } from "./agent/crm-tool";
+import { DASHBOARD_PAGE_TOOL_DESCRIPTION, dashboardPageToolSchema } from "./agent/dashboard-page-tools";
 import { dashboardToolSchema } from "./agent/dashboard-tools";
 import { DATA_TOOL_DEFINITIONS } from "./agent/data-tools";
 import { deleteAgentToolSchema } from "./agent/delete-agent-tool";
@@ -104,17 +105,14 @@ interface OpenBotToolDefinition {
 }
 
 const VISUAL_PAGE_RULES = [
-  "Write one self-contained HTML document with inline <style> and <script>. With remote content off, scripts and CDN/http(s) files wait for a Run page click; local paths never load.",
-  "The page runs in a sandbox: it cannot use cookies, storage or pop-up windows. A click on an http(s) link opens the link in the user's browser.",
-  "The frame has no border and sits on the chat background, as wide as the reply column (about 360px on phones). Leave html and body with no background, use a fluid width and no outer card or banner title: the page is part of your reply.",
-  "Give charts fixed pixel heights. Let the content set the page height; do not use 100vh or height:100% on html or body. The frame cuts what is outside the page box, so highlight a box with its border, not an outline or an outer shadow.",
-  "OpenBot sets these CSS variables on :root from the app theme, which is dark on the desktop: --background (transparent), --foreground, --muted-foreground, --muted, --card, --card-foreground, --border, --accent, --destructive, --success, --chart-1 to --chart-6, --radius, --font-sans, --font-mono. The base style sets the body font and color from them.",
+  "One HTML document, inline CSS and scripts. With remote content off, scripts and CDN/http(s) loads wait for Run page. No local paths, cookies, storage or popups. Web links open externally.",
+  "Fluid reply width (360px on phones), transparent html/body, no outer card or banner. Use fixed px chart heights and natural page height, never 100vh or 100% height. Edges clip: use borders, not outlines or shadows.",
+  "Theme on :root (dark on desktop), body font/color supplied: --background (transparent), --foreground, --muted-foreground, --muted, --card, --card-foreground, --border, --accent, --destructive, --success, --chart-1 to --chart-6, --radius, --font-sans, --font-mono.",
 ].join(" ");
 
 const VISUAL_PAGE_ACTIONS = [
-  "For a choice, a form or a game, call openbotPage.sendMessage(text) from a click: OpenBot puts the text in the user's message box, and the user sends it.",
-  `openbotPage.setContext(text) from a click keeps the page state as a quote in the user's message box, so you read it with the next message; up to ${CHAT_VISUAL_CONTEXT_LIMIT} characters, and empty text removes it.`,
-  "OpenBot gives each page a full-screen button and opens a clicked image large, so do not build them. The mobile app runs page scripts but has no openbotPage, so check that window.openbotPage exists before you call it.",
+  "On click, openbotPage.sendMessage(text) drafts a message for the user to send.",
+  `openbotPage.setContext(text) on click quotes state with the next message (max ${CHAT_VISUAL_CONTEXT_LIMIT} characters, empty clears). Check window.openbotPage first: mobile runs scripts without it. Full screen and image zoom are built in.`,
 ].join(" ");
 
 export const htmlRenderToolSchema = z.object({
@@ -402,17 +400,22 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "dashboard",
     description:
-      "Keep cards on the user's Dashboard, a 4-column grid in its own tab. list gives the cardId, title, content and size of each card; with cardId, also its chart lines. add needs title and one of chart (the lines inside a ```chart block), number (optional caption) or text; give request, the user's words that the card answers. update changes title, request or content; move puts cardId before before, or last; resize sets cols and rows (1 to 4); remove deletes cardId. A size that does not fit the chart is refused with the nearest size that fits. refresh {command, everySeconds} keeps a card current with no model turn: OpenBot runs the shell command in your workspace at once and every everySeconds (10 to 86400), and puts its output in the card: chart lines, a number with an optional caption on line 2, or text. Use it for CPU use or an API call with curl and jq; use a routine for data that needs your judgment. refresh null stops it. Add or remove a card only when the user asks.",
+      'Dashboard cards. list includes chart lines with cardId. Only add or remove on request. add needs title, request (user words) and chart (chart block lines), number (optional caption, change, trend or progress), numbers (2-4 values) or text. By cardId: update title/request/content, move before another card or last, resize cols/rows 1-4 (errors suggest nearest fit), remove. refresh {command,everySeconds} runs in your workspace now and every 10-86400 seconds without a model turn. Output chart lines, number with optional caption on line 2, JSON like {"number":"7","trend":[3,7]} or numbers fields, or text. Use routines for judgment. refresh null stops.',
     shape: dashboardToolSchema.shape,
   },
   {
+    name: "dashboard_page",
+    description: DASHBOARD_PAGE_TOOL_DESCRIPTION,
+    shape: dashboardPageToolSchema.shape,
+  },
+  {
     name: "html_preview",
-    description: `Draw an HTML page out of view and get a screenshot, the content height and the console output. The user does not see it. Use it to check a page before you call html_render, and correct what the screenshot or the console shows. ${VISUAL_PAGE_RULES}`,
+    description: `Privately preview HTML before html_render. Check the screenshot, height and console and fix errors. ${VISUAL_PAGE_RULES}`,
     shape: htmlPreviewToolSchema.shape,
   },
   {
     name: "html_render",
-    description: `Show a finished HTML page (chart, table, diagram, collage, mockup) in this conversation, above your final text reply; call it before you write that reply. The user already sees the page, so the reply must not announce it or restate it: add only what the page does not say. In a channel, each member who reads the channel sees it. OpenBot fits the frame to the page height. A height lower than the page caps the frame, and the rest scrolls in it. ${VISUAL_PAGE_RULES} ${VISUAL_PAGE_ACTIONS}`,
+    description: `Show HTML in chat before your final reply. All channel readers see it. Add only new information in the reply. Frame fits content unless height caps it for scrolling. ${VISUAL_PAGE_RULES} ${VISUAL_PAGE_ACTIONS}`,
     shape: htmlRenderToolSchema.shape,
   },
   {

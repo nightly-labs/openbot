@@ -52,6 +52,7 @@ import { Route as HomeZhRouteImport } from './routes/_home/zh'
 import { Route as PricingPricingRouteImport } from './routes/_pricing/pricing'
 import { Route as TeamsTeamsRouteImport } from './routes/_teams/teams'
 import { Route as AgentsTemplateIdRouteImport } from './routes/agents/$templateId'
+import { Route as ArtifactsLabelRouteImport } from './routes/artifacts/$label'
 import { Route as BillingReturnRouteImport } from './routes/billing/return'
 import { Route as BrandIndexRouteImport } from './routes/brand/index'
 import { Route as BrandFileRouteImport } from './routes/brand/$file'
@@ -207,6 +208,7 @@ import { Route as V1AuthCompanyStartRouteImport } from './routes/v1/auth/company
 import { Route as V1AuthEmailStartRouteImport } from './routes/v1/auth/email/start'
 import { Route as V1AuthEmailVerifyRouteImport } from './routes/v1/auth/email/verify'
 import { Route as V1EmailResendWebhookRouteImport } from './routes/v1/email/resend/webhook'
+import { Route as V1EmailSesWebhookRouteImport } from './routes/v1/email/ses/webhook'
 import { Route as V1ExtensionSignInRequestsIndexRouteImport } from './routes/v1/extension-sign-in/requests/index'
 import { Route as V1MarketplaceAgentsIndexRouteImport } from './routes/v1/marketplace/agents/index'
 import { Route as V1MarketplaceAgentsAgentIdRouteImport } from './routes/v1/marketplace/agents/$agentId'
@@ -541,6 +543,11 @@ const TeamsTeamsRoute = TeamsTeamsRouteImport.update({
 const AgentsTemplateIdRoute = AgentsTemplateIdRouteImport.update({
   id: '/agents/$templateId',
   path: '/agents/$templateId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ArtifactsLabelRoute = ArtifactsLabelRouteImport.update({
+  id: '/artifacts/$label',
+  path: '/artifacts/$label',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BillingReturnRoute = BillingReturnRouteImport.update({
@@ -1326,6 +1333,11 @@ const V1EmailResendWebhookRoute = V1EmailResendWebhookRouteImport.update({
   path: '/v1/email/resend/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const V1EmailSesWebhookRoute = V1EmailSesWebhookRouteImport.update({
+  id: '/v1/email/ses/webhook',
+  path: '/v1/email/ses/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const V1ExtensionSignInRequestsIndexRoute =
   V1ExtensionSignInRequestsIndexRouteImport.update({
     id: '/v1/extension-sign-in/requests/',
@@ -2065,6 +2077,7 @@ export interface FileRoutesByFullPath {
   '/pricing': typeof PricingPricingRoute
   '/teams': typeof TeamsTeamsRoute
   '/agents/$templateId': typeof AgentsTemplateIdRoute
+  '/artifacts/$label': typeof ArtifactsLabelRoute
   '/billing/return': typeof BillingReturnRoute
   '/brand/$file': typeof BrandFileRoute
   '/compare/$slug': typeof CompareSlugRoute
@@ -2219,6 +2232,7 @@ export interface FileRoutesByFullPath {
   '/v1/auth/email/start': typeof V1AuthEmailStartRoute
   '/v1/auth/email/verify': typeof V1AuthEmailVerifyRoute
   '/v1/email/resend/webhook': typeof V1EmailResendWebhookRoute
+  '/v1/email/ses/webhook': typeof V1EmailSesWebhookRoute
   '/v1/marketplace/agents/$agentId': typeof V1MarketplaceAgentsAgentIdRouteWithChildren
   '/v1/marketplace/agents/mine': typeof V1MarketplaceAgentsMineRoute
   '/v1/me/billing/details': typeof V1MeBillingDetailsRoute
@@ -2384,6 +2398,7 @@ export interface FileRoutesByTo {
   '/pricing': typeof PricingPricingRoute
   '/teams': typeof TeamsTeamsRoute
   '/agents/$templateId': typeof AgentsTemplateIdRoute
+  '/artifacts/$label': typeof ArtifactsLabelRoute
   '/billing/return': typeof BillingReturnRoute
   '/brand/$file': typeof BrandFileRoute
   '/compare/$slug': typeof CompareSlugRoute
@@ -2538,6 +2553,7 @@ export interface FileRoutesByTo {
   '/v1/auth/email/start': typeof V1AuthEmailStartRoute
   '/v1/auth/email/verify': typeof V1AuthEmailVerifyRoute
   '/v1/email/resend/webhook': typeof V1EmailResendWebhookRoute
+  '/v1/email/ses/webhook': typeof V1EmailSesWebhookRoute
   '/v1/marketplace/agents/$agentId': typeof V1MarketplaceAgentsAgentIdRouteWithChildren
   '/v1/marketplace/agents/mine': typeof V1MarketplaceAgentsMineRoute
   '/v1/me/billing/details': typeof V1MeBillingDetailsRoute
@@ -2707,6 +2723,7 @@ export interface FileRoutesById {
   '/_pricing/pricing': typeof PricingPricingRoute
   '/_teams/teams': typeof TeamsTeamsRoute
   '/agents/$templateId': typeof AgentsTemplateIdRoute
+  '/artifacts/$label': typeof ArtifactsLabelRoute
   '/billing/return': typeof BillingReturnRoute
   '/brand/$file': typeof BrandFileRoute
   '/compare/$slug': typeof CompareSlugRoute
@@ -2862,6 +2879,7 @@ export interface FileRoutesById {
   '/v1/auth/email/start': typeof V1AuthEmailStartRoute
   '/v1/auth/email/verify': typeof V1AuthEmailVerifyRoute
   '/v1/email/resend/webhook': typeof V1EmailResendWebhookRoute
+  '/v1/email/ses/webhook': typeof V1EmailSesWebhookRoute
   '/v1/marketplace/agents/$agentId': typeof V1MarketplaceAgentsAgentIdRouteWithChildren
   '/v1/marketplace/agents/mine': typeof V1MarketplaceAgentsMineRoute
   '/v1/me/billing/details': typeof V1MeBillingDetailsRoute
@@ -3029,6 +3047,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/teams'
     | '/agents/$templateId'
+    | '/artifacts/$label'
     | '/billing/return'
     | '/brand/$file'
     | '/compare/$slug'
@@ -3183,6 +3202,7 @@ export interface FileRouteTypes {
     | '/v1/auth/email/start'
     | '/v1/auth/email/verify'
     | '/v1/email/resend/webhook'
+    | '/v1/email/ses/webhook'
     | '/v1/marketplace/agents/$agentId'
     | '/v1/marketplace/agents/mine'
     | '/v1/me/billing/details'
@@ -3348,6 +3368,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/teams'
     | '/agents/$templateId'
+    | '/artifacts/$label'
     | '/billing/return'
     | '/brand/$file'
     | '/compare/$slug'
@@ -3502,6 +3523,7 @@ export interface FileRouteTypes {
     | '/v1/auth/email/start'
     | '/v1/auth/email/verify'
     | '/v1/email/resend/webhook'
+    | '/v1/email/ses/webhook'
     | '/v1/marketplace/agents/$agentId'
     | '/v1/marketplace/agents/mine'
     | '/v1/me/billing/details'
@@ -3670,6 +3692,7 @@ export interface FileRouteTypes {
     | '/_pricing/pricing'
     | '/_teams/teams'
     | '/agents/$templateId'
+    | '/artifacts/$label'
     | '/billing/return'
     | '/brand/$file'
     | '/compare/$slug'
@@ -3825,6 +3848,7 @@ export interface FileRouteTypes {
     | '/v1/auth/email/start'
     | '/v1/auth/email/verify'
     | '/v1/email/resend/webhook'
+    | '/v1/email/ses/webhook'
     | '/v1/marketplace/agents/$agentId'
     | '/v1/marketplace/agents/mine'
     | '/v1/me/billing/details'
@@ -3976,6 +4000,7 @@ export interface RootRouteChildren {
   DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
   DotwellKnownJwksDotjsonRoute: typeof DotwellKnownJwksDotjsonRoute
   AgentsTemplateIdRoute: typeof AgentsTemplateIdRoute
+  ArtifactsLabelRoute: typeof ArtifactsLabelRoute
   BillingReturnRoute: typeof BillingReturnRoute
   BrandFileRoute: typeof BrandFileRoute
   CompareSlugRoute: typeof CompareSlugRoute
@@ -4073,6 +4098,7 @@ export interface RootRouteChildren {
   V1AuthEmailStartRoute: typeof V1AuthEmailStartRoute
   V1AuthEmailVerifyRoute: typeof V1AuthEmailVerifyRoute
   V1EmailResendWebhookRoute: typeof V1EmailResendWebhookRoute
+  V1EmailSesWebhookRoute: typeof V1EmailSesWebhookRoute
   V1MarketplaceAgentsAgentIdRoute: typeof V1MarketplaceAgentsAgentIdRouteWithChildren
   V1MarketplaceAgentsMineRoute: typeof V1MarketplaceAgentsMineRoute
   V1MobileAuthCompanyExchangeRoute: typeof V1MobileAuthCompanyExchangeRoute
@@ -4470,6 +4496,13 @@ declare module '@tanstack/solid-router' {
       path: '/agents/$templateId'
       fullPath: '/agents/$templateId'
       preLoaderRoute: typeof AgentsTemplateIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/artifacts/$label': {
+      id: '/artifacts/$label'
+      path: '/artifacts/$label'
+      fullPath: '/artifacts/$label'
+      preLoaderRoute: typeof ArtifactsLabelRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/billing/return': {
@@ -5555,6 +5588,13 @@ declare module '@tanstack/solid-router' {
       path: '/v1/email/resend/webhook'
       fullPath: '/v1/email/resend/webhook'
       preLoaderRoute: typeof V1EmailResendWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/v1/email/ses/webhook': {
+      id: '/v1/email/ses/webhook'
+      path: '/v1/email/ses/webhook'
+      fullPath: '/v1/email/ses/webhook'
+      preLoaderRoute: typeof V1EmailSesWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/v1/extension-sign-in/requests/': {
@@ -6798,6 +6838,7 @@ const rootRouteChildren: RootRouteChildren = {
     DotwellKnownAppleAppSiteAssociationRoute,
   DotwellKnownJwksDotjsonRoute: DotwellKnownJwksDotjsonRoute,
   AgentsTemplateIdRoute: AgentsTemplateIdRoute,
+  ArtifactsLabelRoute: ArtifactsLabelRoute,
   BillingReturnRoute: BillingReturnRoute,
   BrandFileRoute: BrandFileRoute,
   CompareSlugRoute: CompareSlugRoute,
@@ -6895,6 +6936,7 @@ const rootRouteChildren: RootRouteChildren = {
   V1AuthEmailStartRoute: V1AuthEmailStartRoute,
   V1AuthEmailVerifyRoute: V1AuthEmailVerifyRoute,
   V1EmailResendWebhookRoute: V1EmailResendWebhookRoute,
+  V1EmailSesWebhookRoute: V1EmailSesWebhookRoute,
   V1MarketplaceAgentsAgentIdRoute: V1MarketplaceAgentsAgentIdRouteWithChildren,
   V1MarketplaceAgentsMineRoute: V1MarketplaceAgentsMineRoute,
   V1MobileAuthCompanyExchangeRoute: V1MobileAuthCompanyExchangeRoute,

@@ -1082,6 +1082,11 @@ so a joined server signs in through its relay (`sign-in-relay-v1`). A host witho
 Sign in on the card. Continue sends a message that tells the agent
 to test again. A saved change reaches the agents from their next turn.
 
+The finish check can also run when an agent reports a block or asks the user to sign in
+without using a tool. The check compares the request with the work and the answer. It can
+return a specific next step if a permitted method or an independent part of the task remains.
+A report of a block alone cannot authorize an action or start a retry.
+
 When its own tools fail, the agent checks its teammates. When a teammate reports that it is blocked
 or waits for the user, the requester does not repeat that work or send the same request again; it
 gives the user the blocker and the unblock action. A blocked task reply adds a fourth line,

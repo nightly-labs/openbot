@@ -2161,6 +2161,10 @@ export const messages = {
   "mobile.server.dashboard.moveUp": "Выше",
   "mobile.server.dashboard.moveDown": "Ниже",
   "mobile.server.dashboard.chartUnavailable": "Не удаётся показать график.",
+  "mobile.server.dashboard.up": "Рост",
+  "mobile.server.dashboard.down": "Снижение",
+  "mobile.server.dashboard.flat": "Без изменений",
+  "mobile.server.dashboard.trend": "Динамика",
   "mobile.server.dashboard.autoUpdate": "Обновляется автоматически",
   "mobile.server.dashboard.autoUpdateFailed": "Последнее автоматическое обновление не удалось",
   "mobile.server.dashboard.source": "{agent} · «{request}»",
@@ -2194,6 +2198,8 @@ export const messages = {
   "mobile.server.googleApps.stoppedCredits": "Вызовы приложений Google остановлены. У сервера закончились кредиты.",
   "mobile.server.googleApps.pricing":
     "Все приложения Google на этом сервере делят {free} бесплатных вызовов в месяц. Дальше 1 кредит = {perCredit} вызовов. Поиск считается как {search} вызовов.",
+  "mobile.server.googleApps.tierNotice":
+    "Google меняет правила для этих приложений {date}. С этой даты бесплатные вызовы и цены могут измениться.",
   "mobile.server.googleApps.usageSection": "Этот месяц",
   "mobile.server.googleApps.freeCalls": "Бесплатные вызовы",
   "mobile.server.googleApps.ofFree": "{used} из {free}",

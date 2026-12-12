@@ -1957,6 +1957,10 @@ export const messages = {
   "mobile.server.dashboard.moveUp": "Yukarı taşı",
   "mobile.server.dashboard.moveDown": "Aşağı taşı",
   "mobile.server.dashboard.chartUnavailable": "Grafik gösterilemiyor.",
+  "mobile.server.dashboard.up": "Artış",
+  "mobile.server.dashboard.down": "Düşüş",
+  "mobile.server.dashboard.flat": "Değişiklik yok",
+  "mobile.server.dashboard.trend": "Eğilim",
   "mobile.server.dashboard.autoUpdate": "Otomatik olarak güncellenir",
   "mobile.server.dashboard.autoUpdateFailed": "Son otomatik güncelleme başarısız oldu",
   "mobile.server.dashboard.source": "{agent} · “{request}”",
@@ -1979,6 +1983,8 @@ export const messages = {
   "mobile.server.googleApps.stoppedCredits": "Google uygulaması çağrıları durdu. Sunucuda kredi kalmadı.",
   "mobile.server.googleApps.pricing":
     "Bu sunucudaki tüm Google uygulamaları ayda {free} ücretsiz çağrıyı paylaşır. Sonrasında 1 kredi = {perCredit} çağrı. Bir arama {search} çağrı sayılır.",
+  "mobile.server.googleApps.tierNotice":
+    "Google, {date} tarihinde bu uygulamalar için politikasını değiştiriyor. Bu tarihten itibaren ücretsiz çağrılar ve fiyatlar değişebilir.",
   "mobile.server.googleApps.usageSection": "Bu ay",
   "mobile.server.googleApps.freeCalls": "Ücretsiz çağrılar",
   "mobile.server.googleApps.ofFree": "{used} / {free}",

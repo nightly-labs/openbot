@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
 import {
   CHAT_BACKDROP_ITEM_TYPE,
@@ -86,6 +87,8 @@ import {
   COMPUTER_USE_MCP_SERVER_ID,
   channelAllowsBrowser,
   channelBrowserAgent,
+  dashboardPageEvent,
+  dashboardPageEventItemType,
   isMessageReaction,
   isPasswordManagerId,
   isSettingLinkId,
@@ -215,6 +218,12 @@ import {
   LIST_MEDIA_MODELS_TOOL,
 } from "./credit-media-tools";
 import { CRM_TOOL_NAMES, handleCrmTool } from "./crm-tool";
+import {
+  type AgentDashboardPages,
+  type DashboardPageSaved,
+  dashboardPageToolSchema,
+  runDashboardPageTool,
+} from "./dashboard-page-tools";
 import { type AgentDashboard, dashboardToolSchema, runDashboardTool } from "./dashboard-tools";
 import { handleDataTool } from "./data-tools";
 import { handleDeleteAgentTool } from "./delete-agent-tool";
@@ -568,6 +577,7 @@ export interface OpenBotToolRouterOptions {
   sidebarLayout: AgentSidebar | null;
   libraryFolders: AgentLibraryFolders | null;
   dashboard?: AgentDashboard | null | undefined;
+  dashboardPages?: AgentDashboardPages | null | undefined;
   localSkillTools?: (() => LocalSkillTools) | undefined;
   routineFlowTools?: (() => RoutineFlowTools) | undefined;
   workflowTools?: (() => WorkflowTools) | undefined;
@@ -686,6 +696,7 @@ export class OpenBotToolRouter {
   readonly #sidebarLayout: AgentSidebar | null;
   readonly #libraryFolders: AgentLibraryFolders | null;
   readonly #dashboard: AgentDashboard | null;
+  readonly #dashboardPages: AgentDashboardPages | null;
   readonly #localSkillTools: (() => LocalSkillTools) | undefined;
   readonly #routineFlowTools: (() => RoutineFlowTools) | undefined;
   readonly #workflowTools: (() => WorkflowTools) | undefined;
@@ -765,6 +776,7 @@ export class OpenBotToolRouter {
     this.#sidebarLayout = options.sidebarLayout;
     this.#libraryFolders = options.libraryFolders;
     this.#dashboard = options.dashboard ?? null;
+    this.#dashboardPages = options.dashboardPages ?? null;
     this.#localSkillTools = options.localSkillTools;
     this.#routineFlowTools = options.routineFlowTools;
     this.#workflowTools = options.workflowTools;
@@ -1217,6 +1229,7 @@ export class OpenBotToolRouter {
               tool === "list_library_folders" ||
               tool === "organize_library" ||
               tool === "dashboard" ||
+              tool === "dashboard_page" ||
               tool === "send_message" ||
               tool === "messaging_post" ||
               tool === "web_search" ||
@@ -2445,6 +2458,81 @@ export class OpenBotToolRouter {
       return yield* runDashboardTool(dashboard, senderAgentId, args, randomUUID);
     }
 
+    if (params.tool === "dashboard_page") {
+      const args = dashboardPageToolSchema.parse(params.arguments ?? {});
+      if (
+        this.#messaging.store.linkForThread(executionThreadId) ||
+        this.#channels.store.channelForThread(executionThreadId) ||
+        this.#mailbox.turnServesExternalChat(senderAgentId, params.turnId)
+      )
+        return openBotToolFailure("Dashboard pages are private to OpenBot. Ask in a direct OpenBot chat.");
+      const pages = this.#dashboardPages;
+      if (!pages) return openBotToolFailure("Dashboard pages are not available on this OpenBot.");
+      const access = this.#turnMemberAccess(senderAgentId, params.turnId);
+      const known = new Set(this.#hooks.listAgents().map((agent) => agent.id));
+      const visible = (id: string) => !access || (access.agentLevel(id) !== "none" && (access.admin || known.has(id)));
+      const mayPublish = () => this.#requestedByAdministrator(senderAgentId, params.turnId, executionThreadId);
+      const target = pages.getSnapshot().pages.find((page) => page.id === args.pageId);
+      if (
+        access &&
+        agentAccessRank(access.agentLevel(senderAgentId)) < agentAccessRank("chat") &&
+        !["list", "read", "show"].includes(args.action)
+      )
+        return openBotToolFailure("The requester cannot change this Dashboard page.");
+      if (
+        target?.agentId === senderAgentId &&
+        visible(senderAgentId) &&
+        ((args.action === "publish" && mayPublish()) ||
+          args.action === "remove" ||
+          (target.published && args.action === "unpublish"))
+      ) {
+        const title = redactText(target.title);
+        const protectedPage =
+          args.password === undefined ? target.published?.access !== undefined : args.password !== null;
+        const reason =
+          args.action === "remove"
+            ? sourceText("status.site.deleteDashboard", { title })
+            : args.action === "unpublish"
+              ? sourceText("status.site.stopDashboard", { title })
+              : protectedPage
+                ? sourceText("status.site.publishLockedDashboard", { title })
+                : sourceText("status.site.publishDashboard", { title });
+        const decision = yield* this.#attention.awaitToolApproval(client, request, {
+          requestId: request.id,
+          agentId: senderAgentId,
+          threadId: executionThreadId,
+          turnId: params.turnId,
+          kind: "permissions",
+          command: null,
+          cwd: null,
+          reason,
+          grantRoot: null,
+          permissions: null,
+        });
+        if (decision !== "accept") return openBotToolFailure("The Dashboard change was declined.");
+        const current = pages.getSnapshot().pages.find((page) => page.id === target.id);
+        if (
+          current?.agentId !== target.agentId ||
+          current.createdAt !== target.createdAt ||
+          current.updatedAt !== target.updatedAt ||
+          !isDeepStrictEqual(current.published, target.published)
+        )
+          return openBotToolFailure("The Dashboard changed. Review the page again before you retry.");
+      }
+      return yield* runDashboardPageTool(
+        pages,
+        senderAgentId,
+        args,
+        this.#routines.listFor(senderAgentId),
+        randomUUID,
+        {
+          onSaved: (saved) => this.#postDashboardPageCard(senderAgentId, executionThreadId, params.turnId, saved),
+          mayPublish,
+          visible,
+        },
+      );
+    }
+
     if (params.tool === "list_agents") {
       const unresolved = this.#mailbox.unresolvedAgentIds();
       const openWaits = this.#waits.countByAgent();
@@ -2736,7 +2824,7 @@ export class OpenBotToolRouter {
               Effect.map((decision) => decision === "accept"),
               toToolOperationFailed,
             ),
-        this.#workflowMemberAccess(senderAgentId, params.turnId),
+        this.#turnMemberAccess(senderAgentId, params.turnId),
       );
       if (workflowResult) return workflowResult;
     }
@@ -3771,7 +3859,7 @@ export class OpenBotToolRouter {
     );
   }
 
-  #workflowMemberAccess(agentId: string, turnId: string): WorkflowMemberAccess | null {
+  #turnMemberAccess(agentId: string, turnId: string): WorkflowMemberAccess | null {
     const memberIds = this.#memberRequesters(agentId, turnId);
     if (memberIds.length === 0) return null;
     return {
@@ -3818,6 +3906,30 @@ export class OpenBotToolRouter {
     });
   }
 
+  #postDashboardPageCard(agentId: string, threadId: string, turnId: string, saved: DashboardPageSaved): boolean {
+    if (this.#channels.store.channelForThread(threadId) || this.#messaging.store.linkForThread(threadId)) return false;
+    if (saved.action === "updated" && this.#routineTurn(agentId, turnId)) return false;
+    const itemType = dashboardPageEventItemType(saved.action, saved.pageId);
+    if (!itemType) return false;
+    const shown = this.#conversation
+      .ensureSnapshot(agentId, threadId)
+      .messages.some((message) => message.turnId === turnId && dashboardPageEvent(message)?.pageId === saved.pageId);
+    if (shown) return true;
+    this.#postSystemCard(agentId, threadId, turnId, {
+      itemType,
+      text: saved.title,
+      eventType: "dashboard_page.shown",
+      detail: { pageId: saved.pageId },
+    });
+    return true;
+  }
+
+  #routineTurn(agentId: string, turnId: string): boolean {
+    return this.#mailbox
+      .findDeliveriesByTurn(agentId, turnId)
+      .some(({ delivery }) => delivery.sender.kind === "routine");
+  }
+
   #postSystemCard(
     agentId: string,
     threadId: string,
@@ -3826,7 +3938,12 @@ export class OpenBotToolRouter {
       itemType: string;
       text: string;
       eventType: string;
-      detail: { appId: string } | { mcpServerId: string } | { settingId: string } | Record<string, never>;
+      detail:
+        | { appId: string }
+        | { mcpServerId: string }
+        | { settingId: string }
+        | { pageId: string }
+        | Record<string, never>;
     },
   ): void {
     const snapshot = structuredClone(this.#conversation.ensureSnapshot(agentId, threadId));

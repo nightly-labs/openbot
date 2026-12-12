@@ -23,7 +23,7 @@ import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { AGENT_USAGE_LIMIT_ROUTES, type AgentUsageLimits } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
 import { AGENT_WAITS_ROUTES, decodeAgentWaitsResponse } from "@openbot/contracts/team-protocol/agent-waits-v1";
 import { PROVIDER_MODEL_SOURCE_ROUTES } from "@openbot/contracts/team-protocol/provider-model-source-v1";
-import { Deferred, Effect, Result } from "effect";
+import { Clock, Deferred, Duration, Effect, Result } from "effect";
 import { decodeAgentSummaries, decodeQueueSnapshot, decodeRemoteAgentUsageLimits } from "./remote-agent-decoding";
 import { decodeConversationPageFromHost } from "./remote-conversation-decoding";
 import type { RemoteRequestFn } from "./remote-server-client";
@@ -40,7 +40,11 @@ interface QueueRefresh {
 }
 
 const FALLBACK_CONVERSATION_LIMIT = 1;
+const MODEL_SOURCE_READ_INTERVAL_MS = 1_000;
+const USAGE_LIMIT_READ_INTERVAL_MS = 1_000;
+const WAITS_READ_INTERVAL_MS = 500;
 const INVALIDATED_CONVERSATION_LIMIT = 50;
+const AGENT_STATE_REFRESH_CONCURRENCY = 4;
 
 export interface RemoteEventRefreshOptions {
   request: RemoteRequestFn;
@@ -157,11 +161,11 @@ export class RemoteEventRefresh {
     } else if (event.type === "status" && this.#hasModelSources(serverId)) {
       this.#statuses.set(serverId, event.status);
       this.#emitStatus(serverId, bufferedLive);
-      yield* this.#refreshModelSources(serverId);
+      yield* this.#refreshModelSources(serverId, bufferedLive ? 0 : MODEL_SOURCE_READ_INTERVAL_MS);
     } else if (event.type === "runtime-snapshot" && this.#hasUsageLimits(serverId)) {
       this.#runtimeSnapshots.set(serverId, event.snapshot);
       this.#emitRuntimeSnapshot(serverId, bufferedLive);
-      yield* this.#refreshUsageLimits(serverId);
+      yield* this.#refreshUsageLimits(serverId, bufferedLive ? 0 : USAGE_LIMIT_READ_INTERVAL_MS);
     } else {
       if (event.type === "browser-changed")
         this.#browserStates.set(serverId, { tabs: event.tabs, activeTabId: event.activeTabId });
@@ -173,7 +177,7 @@ export class RemoteEventRefresh {
       else this.#emit(serverId, remoteEvent);
     }
     if ((event.type === "turn-started" || event.type === "turn-completed") && this.#hasAgentWaits(serverId)) {
-      yield* this.#refreshWaits(serverId, event.agentId);
+      yield* this.#refreshWaits(serverId, event.agentId, bufferedLive ? 0 : WAITS_READ_INTERVAL_MS);
     }
   }).bind(this);
 
@@ -237,7 +241,7 @@ export class RemoteEventRefresh {
           this.#emit(serverId, { type: "conversation", snapshot });
           this.#emit(serverId, { type: "queue-changed", snapshot: queue });
         }).pipe(Effect.catch(() => Effect.void)),
-      { concurrency: "unbounded", discard: true },
+      { concurrency: AGENT_STATE_REFRESH_CONCURRENCY, discard: true },
     );
   }).bind(this);
 
@@ -262,6 +266,16 @@ export class RemoteEventRefresh {
       ),
     );
   }).bind(this);
+
+  publishSyncedRoster(serverId: string, agents: ClientAgentSummary[]): void {
+    if (!this.#hasServer(serverId)) return;
+    this.#rosterLoads.delete(serverId);
+    this.#emitRoster(serverId, agents);
+  }
+
+  rememberSyncedRoster(serverId: string, agents: readonly ClientAgentSummary[]): void {
+    if (this.#agentRosters.has(serverId)) this.#agentRosters.set(serverId, [...agents]);
+  }
 
   withAgentColors(serverId: string, agents: ClientAgentSummary[]): ClientAgentSummary[] {
     if (!this.#agentColors.has(serverId) && !this.#agentChatColors.has(serverId) && !this.#agentVoices.has(serverId))
@@ -337,6 +351,7 @@ export class RemoteEventRefresh {
   readonly #refreshModelSources = Effect.fn("RemoteEvents.refreshModelSources")(function* (
     this: RemoteEventRefresh,
     serverId: string,
+    intervalMs: number,
   ) {
     const pending = this.#modelSourceReads.get(serverId);
     if (pending) {
@@ -348,6 +363,7 @@ export class RemoteEventRefresh {
     yield* Effect.gen({ self: this }, function* () {
       do {
         read.dirty = false;
+        const startedAt = yield* Clock.currentTimeMillis;
         const result = yield* this.#request(serverId, PROVIDER_MODEL_SOURCE_ROUTES.list, decodeProviderModelSources, {
           method: "POST",
           body: {},
@@ -360,7 +376,8 @@ export class RemoteEventRefresh {
         const previous = this.#modelSources.get(serverId);
         this.#modelSources.set(serverId, result.success);
         if (JSON.stringify(previous ?? []) !== JSON.stringify(result.success)) this.#emitStatus(serverId);
-      } while (read.dirty);
+        yield* waitForInterval(startedAt, intervalMs);
+      } while (read.dirty && this.#modelSourceReads.get(serverId) === read);
     }).pipe(
       Effect.ensuring(
         Effect.sync(() => {
@@ -373,6 +390,7 @@ export class RemoteEventRefresh {
   readonly #refreshUsageLimits = Effect.fn("RemoteEvents.refreshUsageLimits")(function* (
     this: RemoteEventRefresh,
     serverId: string,
+    intervalMs: number,
   ) {
     const pending = this.#usageLimitReads.get(serverId);
     if (pending) {
@@ -384,6 +402,7 @@ export class RemoteEventRefresh {
     yield* Effect.gen({ self: this }, function* () {
       do {
         read.dirty = false;
+        const startedAt = yield* Clock.currentTimeMillis;
         const result = yield* this.#request(serverId, AGENT_USAGE_LIMIT_ROUTES.list, decodeRemoteAgentUsageLimits, {
           method: "POST",
           body: {},
@@ -396,7 +415,8 @@ export class RemoteEventRefresh {
         const previous = this.#usageLimits.get(serverId);
         this.#usageLimits.set(serverId, result.success);
         if (JSON.stringify(previous) !== JSON.stringify(result.success)) this.#emitRuntimeSnapshot(serverId);
-      } while (read.dirty);
+        yield* waitForInterval(startedAt, intervalMs);
+      } while (read.dirty && this.#usageLimitReads.get(serverId) === read);
     }).pipe(
       Effect.ensuring(
         Effect.sync(() => {
@@ -458,6 +478,7 @@ export class RemoteEventRefresh {
     this.#runtimeSnapshots.clear();
     this.#usageLimits.clear();
     this.#usageLimitReads.clear();
+    this.#modelSourceReads.clear();
     this.#generations.clear();
     this.#conversations.clear();
     this.#queues.clear();
@@ -513,6 +534,7 @@ export class RemoteEventRefresh {
     serverId: string,
     agentId: string,
     read: Effect.Effect<AgentEvent, RemoteWorkflowError>,
+    intervalMs: number,
   ) {
     const key = `${serverId}\0${agentId}`;
     const pending = reads.get(key);
@@ -525,6 +547,7 @@ export class RemoteEventRefresh {
     yield* Effect.gen({ self: this }, function* () {
       do {
         request.dirty = false;
+        const startedAt = yield* Clock.currentTimeMillis;
         const result = yield* read.pipe(Effect.result);
         if (Result.isFailure(result)) {
           if (request.dirty) continue;
@@ -532,7 +555,8 @@ export class RemoteEventRefresh {
         }
         if (!this.#hasServer(serverId)) return;
         this.#emit(serverId, result.success);
-      } while (request.dirty);
+        yield* waitForInterval(startedAt, intervalMs);
+      } while (request.dirty && reads.get(key) === request);
     }).pipe(
       Effect.ensuring(
         Effect.sync(() => {
@@ -551,10 +575,11 @@ export class RemoteEventRefresh {
       this.#request(serverId, TEAM_API_ROUTES.agent.queue(agentId), decodeQueueSnapshot).pipe(
         Effect.map((snapshot): AgentEvent => ({ type: "queue-changed", snapshot })),
       ),
+      0,
     );
   }
 
-  #refreshWaits(serverId: string, agentId: string) {
+  #refreshWaits(serverId: string, agentId: string, intervalMs: number) {
     return this.#refreshAgentRead(
       this.#waitReads,
       serverId,
@@ -563,6 +588,7 @@ export class RemoteEventRefresh {
         method: "POST",
         body: { agentId },
       }).pipe(Effect.map((snapshot): AgentEvent => ({ type: "waits-changed", snapshot }))),
+      intervalMs,
     );
   }
 
@@ -580,6 +606,13 @@ export class RemoteEventRefresh {
     this.#generations.set(serverId, generation);
     return generation;
   }
+}
+
+function waitForInterval(startedAt: number, intervalMs: number) {
+  return Effect.gen(function* () {
+    const remaining = startedAt + intervalMs - (yield* Clock.currentTimeMillis);
+    if (remaining > 0) yield* Effect.sleep(Duration.millis(remaining));
+  });
 }
 
 function withAgentColor(agent: ClientAgentSummary, color: AvatarColor | undefined): ClientAgentSummary {

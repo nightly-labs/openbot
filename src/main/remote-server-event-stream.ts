@@ -41,6 +41,7 @@ import {
 import { decodeTeamProtocolV8BaseCurrentEvent } from "@openbot/contracts/team-protocol/v8-base-adapter";
 import type { WorkflowSpotControl } from "@openbot/contracts/team-protocol/workflow-presence-v1";
 import { sourceText } from "@openbot/i18n/source";
+import { REMOTE_WAKE_PROBE_TIMEOUT_MS } from "@openbot/team-client/remote-recovery";
 import { referenceFrom } from "@openbot/user-errors";
 import { Effect, Exit, Result, Scope } from "effect";
 import { RemoteProtocolError, RemoteRequestError } from "./remote-server-errors";
@@ -48,16 +49,20 @@ import { requestJson } from "./remote-server-http";
 import type { RemoteServerDirectory, StoredRemoteServerView } from "./remote-server-store";
 import { RemoteWorkflowError, remoteDecode } from "./remote-service-effects";
 
-const REMOTE_EVENT_RECONNECT_BASE_MS = 1_000;
+const REMOTE_EVENT_RECONNECT_BASE_MS = 500;
 const REMOTE_EVENT_RECONNECT_MAX_MS = 5 * 60_000;
 const REMOTE_HOST_OFFLINE_FOCUS_RETRY_MS = 60_000;
 const REMOTE_EVENT_RECONNECT_JITTER = 0.2;
+const REMOTE_EVENT_RECONNECT_FLOOR_MS = Math.round(
+  REMOTE_EVENT_RECONNECT_BASE_MS * (1 - REMOTE_EVENT_RECONNECT_JITTER),
+);
 const REMOTE_HOST_OFFLINE_RETRY_MS = 5 * 60_000;
 const REMOTE_HOST_OFFLINE_UNFOCUSED_RETRY_MS = 15 * 60_000;
 const REMOTE_HOST_RECENTLY_ONLINE_MS = 10 * 60_000;
 const HOSTED_SERVER_START_RETRY_MS = 5_000;
 const REMOTE_EVENT_HEALTHY_MS = 30_000;
 const REMOTE_EVENT_PAYLOAD_LIMIT = 1024 * 1024;
+const SNAPSHOT_REQUEST_WINDOW_MS = 10_000;
 const REMOTE_EVENT_INITIAL_BUFFER_LIMIT = 1_000;
 const REMOTE_EVENT_PROTOCOL = "openbot-events";
 const REMOTE_EVENT_SNAPSHOT_PROTOCOL = "openbot-events-v2";
@@ -91,7 +96,7 @@ export interface RemoteEventAgentState {
 
 export interface RemoteEventLiveTransport {
   connect(hostId: string): Effect.Effect<void, RemoteWorkflowError>;
-  retry(hostId: string): Effect.Effect<void, RemoteWorkflowError>;
+  retry(hostId: string, probeTimeoutMs?: number): Effect.Effect<void, RemoteWorkflowError>;
   isConnected(hostId: string): boolean;
   isWaitingForHost(hostId: string): boolean;
   requestRuntimeSnapshot(hostId: string): Effect.Effect<void, RemoteWorkflowError>;
@@ -157,6 +162,7 @@ export class RemoteEventStream {
   readonly #transportConnectedAt = new Map<string, number>();
   readonly #transportDrops = new Map<string, number>();
   readonly #startingHosts = new Set<string>();
+  readonly #snapshotRequests = new Map<string, number>();
   #appFocused = true;
   #enabled = false;
 
@@ -207,21 +213,28 @@ export class RemoteEventStream {
     this.#transportDrops.clear();
     this.#transportAttempts.clear();
     this.#authenticationPaused.clear();
+    this.#snapshotRequests.clear();
     yield* Scope.close(this.#scope, Exit.void);
   }).bind(this);
 
   readonly refreshRuntimeSnapshots = Effect.fn("RemoteEventStream.refreshRuntimeSnapshots")(function* (
     this: RemoteEventStream,
+    serverId?: string,
   ) {
     for (const server of this.#servers.servers) {
+      if ((serverId !== undefined && server.id !== serverId) || this.#snapshotRequested(server.id)) continue;
       if (server.transport === "webrtc-v2") {
         const transport = this.#transport;
-        if (transport)
+        if (transport) {
+          this.#snapshotRequests.set(server.id, Date.now());
           yield* Effect.forkIn(
-            transport.requestRuntimeSnapshot(server.id).pipe(Effect.catch(() => Effect.void)),
+            transport
+              .requestRuntimeSnapshot(server.id)
+              .pipe(Effect.catch(() => Effect.sync(() => this.#snapshotRequests.delete(server.id)))),
             this.#scope,
             { startImmediately: true },
           );
+        }
         continue;
       }
       const socket = this.#sockets.get(server.id);
@@ -229,17 +242,30 @@ export class RemoteEventStream {
         yield* this.ensure(server.id);
         continue;
       }
+      this.#snapshotRequests.set(server.id, Date.now());
       if (this.#supportsRuntimeSnapshots(server.id, socket)) {
         socket.send(encodeTeamProtocolV1CurrentClientEvent({ type: "runtime-snapshot-request" }));
       } else {
         yield* Effect.forkIn(
-          this.#agents.refreshAgentState(server.id).pipe(Effect.catch(() => Effect.void)),
+          this.#agents.refreshAgentState(server.id).pipe(
+            Effect.catch(() => Effect.void),
+            Effect.ensuring(Effect.sync(() => this.#snapshotRequests.delete(server.id))),
+          ),
           this.#scope,
           { startImmediately: true },
         );
       }
     }
   }).bind(this);
+
+  #snapshotRequested(serverId: string): boolean {
+    const requestedAt = this.#snapshotRequests.get(serverId);
+    return requestedAt !== undefined && Date.now() - requestedAt < SNAPSHOT_REQUEST_WINDOW_MS;
+  }
+
+  runtimeSnapshotReceived(serverId: string): void {
+    this.#snapshotRequests.delete(serverId);
+  }
 
   send(serverId: string, event: TeamProtocolV1CurrentClientEvent): void {
     const socket = this.#sockets.get(serverId);
@@ -287,6 +313,7 @@ export class RemoteEventStream {
   }
 
   transportDisconnected(serverId: string): void {
+    this.#snapshotRequests.delete(serverId);
     const connectedAt = this.#transportConnectedAt.get(serverId);
     this.#transportConnectedAt.delete(serverId);
     if (connectedAt === undefined) return;
@@ -435,6 +462,7 @@ export class RemoteEventStream {
     this.#controllers.get(serverId)?.abort();
     this.#controllers.delete(serverId);
     this.#sockets.delete(serverId);
+    this.#snapshotRequests.delete(serverId);
   }
 
   forget(serverId: string): void {
@@ -452,6 +480,7 @@ export class RemoteEventStream {
     this.#startingHosts.delete(serverId);
     this.#authenticationPaused.delete(serverId);
     this.#sockets.delete(serverId);
+    this.#snapshotRequests.delete(serverId);
   }
 
   readonly ensure = Effect.fn("RemoteEventStream.ensure")(function* (
@@ -472,7 +501,10 @@ export class RemoteEventStream {
       const transport = this.#transport;
       if (transport)
         yield* Effect.forkIn(
-          (checkLiveConnection ? transport.retry(serverId) : transport.connect(serverId)).pipe(
+          (checkLiveConnection
+            ? transport.retry(serverId, REMOTE_WAKE_PROBE_TIMEOUT_MS)
+            : transport.connect(serverId)
+          ).pipe(
             Effect.catch(() =>
               Effect.sync(() => {
                 if (!transport.isWaitingForHost(serverId)) this.scheduleReconnect(serverId);
@@ -533,7 +565,7 @@ export class RemoteEventStream {
     const jitter = exponentialDelay * REMOTE_EVENT_RECONNECT_JITTER * (Math.random() * 2 - 1);
     const delay = this.#startingHosts.has(serverId)
       ? HOSTED_SERVER_START_RETRY_MS
-      : Math.min(maximumDelay, Math.max(REMOTE_EVENT_RECONNECT_BASE_MS, Math.round(exponentialDelay + jitter)));
+      : Math.min(maximumDelay, Math.max(REMOTE_EVENT_RECONNECT_FLOOR_MS, Math.round(exponentialDelay + jitter)));
     const timer = setTimeout(() => {
       this.#reconnectTimers.delete(serverId);
       this.#offlineHosts.delete(serverId);
@@ -717,6 +749,7 @@ export class RemoteEventStream {
             closed.code = event.code;
             if (this.#sockets.get(serverId) === socket) {
               this.#sockets.delete(serverId);
+              this.#snapshotRequests.delete(serverId);
             }
             if (opened && !this.#sockets.has(serverId)) this.#onEventsClosed(serverId);
             resolve();

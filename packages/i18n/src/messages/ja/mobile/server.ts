@@ -1946,6 +1946,10 @@ export const messages = {
   "mobile.server.dashboard.moveUp": "上へ移動",
   "mobile.server.dashboard.moveDown": "下へ移動",
   "mobile.server.dashboard.chartUnavailable": "グラフを表示できません。",
+  "mobile.server.dashboard.up": "上昇",
+  "mobile.server.dashboard.down": "下降",
+  "mobile.server.dashboard.flat": "変化なし",
+  "mobile.server.dashboard.trend": "推移",
   "mobile.server.dashboard.autoUpdate": "自動で更新されます",
   "mobile.server.dashboard.autoUpdateFailed": "前回の自動更新に失敗しました",
   "mobile.server.dashboard.source": "{agent} · 「{request}」",
@@ -1971,6 +1975,8 @@ export const messages = {
     "Google アプリの呼び出しが停止しました。サーバーのクレジットが残っていません。",
   "mobile.server.googleApps.pricing":
     "このサーバーのすべての Google アプリで、毎月 {free} 回の無料呼び出しを共有します。その後は 1 クレジット = {perCredit} 回です。検索は {search} 回として数えます。",
+  "mobile.server.googleApps.tierNotice":
+    "Google は {date} にこれらのアプリのポリシーを変更します。その日から、無料の呼び出し回数と料金が変わる可能性があります。",
   "mobile.server.googleApps.usageSection": "今月",
   "mobile.server.googleApps.freeCalls": "無料呼び出し",
   "mobile.server.googleApps.ofFree": "{free} 回中 {used} 回",

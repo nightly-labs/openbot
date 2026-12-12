@@ -509,7 +509,7 @@
 }
 
 .message-action-button svg circle:not(:first-child),
-.message-action-button svg:has(circle:nth-child(3)) circle {
+.message-action-button svg:has(circle:nth-child(3)) circle:where([r]) {
   fill: currentColor;
   stroke: none;
 }

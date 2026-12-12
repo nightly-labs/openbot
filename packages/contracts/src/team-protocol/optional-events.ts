@@ -19,6 +19,7 @@ import { type ChatColorsEvent, chatColorsEvent } from "./chat-colors-v1";
 import { type ClientBrowserCommandEvent, clientBrowserCommandEvent } from "./client-browser-v1";
 import { withAgentTaskDeltaItemType } from "./conversation-delta-item-type-v1";
 import { type CrmEvent, crmEvent } from "./crm-v1";
+import { type DashboardPagesEvent, dashboardPagesEvent } from "./dashboard-pages-v1";
 import { type DashboardEvent, dashboardEvent } from "./dashboard-v1";
 import {
   type EmailEvent,
@@ -82,6 +83,7 @@ export type OptionalTeamEvent =
   | AgentTasksEvent
   | ChannelEvent
   | DashboardEvent
+  | DashboardPagesEvent
   | HostAppearanceEvent
   | RemoteChatContentEvent
   | HostRestartEvent
@@ -139,6 +141,7 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     agentTasksEvent(value) ??
     channelEvent(value) ??
     dashboardEvent(value) ??
+    dashboardPagesEvent(value) ??
     hostAppearanceEvent(value) ??
     remoteChatContentEvent(value) ??
     hostRestartEvent(value) ??

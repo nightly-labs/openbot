@@ -117,6 +117,7 @@ export interface ConversationProps {
   onOpenMarketplace?: (() => void) | undefined;
   onOpenMarketplaceApp?: ((request: { appId: string; connect: boolean }) => void) | undefined;
   appSettingOpener?: ((settingId: AppSettingLinkId) => (() => void) | undefined) | undefined;
+  onOpenDashboardPage?: ((pageId: string, trigger: HTMLElement | null) => void) | undefined;
   connectors?: ConnectorRegistry | undefined;
   onOpenMcpSignIn?: ((mcpServerId: string, trigger: HTMLElement | null) => void) | undefined;
   onOpenGoogleAppsSettings?: (() => void) | undefined;

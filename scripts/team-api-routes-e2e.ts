@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash, randomBytes } from "node:crypto";
+import { createDecipheriv, createHash, pbkdf2Sync, randomBytes } from "node:crypto";
 import { EventEmitter } from "node:events";
 import {
   existsSync,
@@ -17,6 +17,7 @@ import { connect } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { join, parse, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { itemTypeCountsAsUnread } from "@openbot/contracts/conversation-read";
 import type { CreditMediaModel } from "@openbot/contracts/credit-media";
 import { ATTACHMENT_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
@@ -50,6 +51,9 @@ import {
   DEFAULT_AGENT_DEFAULTS,
   DEFAULT_MCP_SERVER_ACCESS,
   DEFAULT_VOICE_SETTINGS,
+  dashboardPageEvent,
+  dashboardPageEventItemType,
+  dashboardPageLinkId,
   decodeHostPasswordManagerList,
   decodeHostPasswordManagerStatus,
   decodeHostProviderAccountModels,
@@ -66,6 +70,7 @@ import {
   type GeminiLiveEvent,
   type HermesImportPreview,
   type HiddenAgentsSnapshot,
+  type HostedSiteSummary,
   INSTANCE_TRANSFER_LIMITS,
   isAccountUsage,
   isConnectWhatsAppAgentResult,
@@ -388,7 +393,15 @@ import {
   CUSTOM_PROVIDER_HARNESS_CODECS,
   CUSTOM_PROVIDER_HARNESS_ROUTES,
 } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
-import { DASHBOARD_CAPABILITY, DASHBOARD_ROUTES } from "@openbot/contracts/team-protocol/dashboard-v1";
+import {
+  DASHBOARD_PAGES_CAPABILITY,
+  DASHBOARD_PAGES_ROUTES,
+} from "@openbot/contracts/team-protocol/dashboard-pages-v1";
+import {
+  DASHBOARD_CAPABILITY,
+  DASHBOARD_NUMBER_FORMS_CAPABILITY,
+  DASHBOARD_ROUTES,
+} from "@openbot/contracts/team-protocol/dashboard-v1";
 import { EMAIL_DRAFTS_CAPABILITY, EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_CAPABILITY,
@@ -736,14 +749,20 @@ import {
 import { WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/workspace-only-process-limit-v1";
 import { parseTwoStepKey, twoStepCode } from "@openbot/contracts/two-step-code";
 import { UI_CONFIRM_PREVIEW_ANSWER_ID } from "@openbot/contracts/ui-blocks";
+import { translateFor } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { planLimitRows } from "@openbot/team-client/plan-limits";
 import { RoutineInputError } from "@openbot/team-client/routine-schedule";
-import { Effect } from "effect";
+import { Deferred, Effect } from "effect";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { runClientBrowserTool, withClientTabs } from "../src/backend/agent/client-browser-tools";
 import { compactsOnRequest } from "../src/backend/agent/context-compaction";
+import {
+  type DashboardPageRoutine,
+  type DashboardPageSaved,
+  runDashboardPageTool,
+} from "../src/backend/agent/dashboard-page-tools";
 import { GeminiLiveVoice } from "../src/backend/agent/gemini-live-voice";
 import { ForbiddenAttentionAnswer, InactiveAttentionRequest } from "../src/backend/agent/inactive-attention-request";
 import type { LiveVoiceRelayed, LiveVoiceReply } from "../src/backend/agent/live-voice";
@@ -758,6 +777,7 @@ import type { BrowserTabSession } from "../src/backend/browser-state";
 import { ChannelImages } from "../src/backend/channel-images";
 import { ChannelService } from "../src/backend/channel-service";
 import { ConversationSearchBusy, ConversationSearchTimedOut } from "../src/backend/conversation-search";
+import { DASHBOARD_PAGES_FILE, DashboardPagesStore } from "../src/backend/dashboard-pages-store";
 import { DashboardRefresher, dashboardCommandEnvironment } from "../src/backend/dashboard-refresher";
 import { DASHBOARD_FILE, DashboardStore } from "../src/backend/dashboard-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -813,15 +833,19 @@ import {
 } from "../src/main/context-compaction-sizes-preference-store";
 import { createCustomProviderChanges } from "../src/main/custom-provider-changes";
 import { CustomProviderStore } from "../src/main/custom-provider-store";
+import { DashboardPagePublisher, type DashboardPageSites } from "../src/main/dashboard-page-publisher";
+import { withPageTheme } from "../src/main/dashboard-page-static";
+import { DashboardPagesService } from "../src/main/dashboard-pages-service";
 import { DashboardService } from "../src/main/dashboard-service";
 import { createEmailService } from "../src/main/email/email-service";
 import { githubSkillSource } from "../src/main/github-skill-source";
-import { GoogleAppsAllowance } from "../src/main/google-apps-allowance";
+import { GoogleAppsAllowance, type GoogleAppsCreditsClient } from "../src/main/google-apps-allowance";
 import { HostAgentLimitPreferenceStore, hostAgentLimitSetting } from "../src/main/host-agent-limit-preference-store";
 import type { HostEventsApi } from "../src/main/host-events-api";
 import { HostSignalHomeService, SIGNAL_HOME_PREFERENCE_FILE } from "../src/main/host-signal-home";
 import { HostTurnLimitsPreferenceStore } from "../src/main/host-turn-limits-preference-store";
 import { HostVoiceModelService, type VoiceModels } from "../src/main/host-voice-model";
+import { HostedSiteFailure } from "../src/main/hosted-site-service";
 import {
   INSTANCE_TRANSFER_FORMAT,
   INSTANCE_TRANSFER_MANIFEST,
@@ -1506,6 +1530,23 @@ const dashboardRefresher = new DashboardRefresher({
   context: () => Effect.succeed({ cwd: root, env: dashboardCommandEnvironment(null) }),
 });
 const dashboard = new DashboardService({ store: dashboardStore, refresher: dashboardRefresher });
+const dashboardPagesStore = new DashboardPagesStore(join(root, DASHBOARD_PAGES_FILE));
+const dashboardPages = new DashboardPagesService(dashboardPagesStore);
+const dashboardPageRoutine: DashboardPageRoutine = {
+  id: "routine-ada-report",
+  name: "Weekly report",
+  active: true,
+  trigger: {
+    id: "trigger-ada-report",
+    routineId: "routine-ada-report",
+    schedule: { kind: "daily", time: "08:00" },
+    nextRunAt: "2026-12-09T08:00:00.000Z",
+    createdAt: "2026-11-01T08:00:00.000Z",
+    updatedAt: "2026-11-01T08:00:00.000Z",
+  },
+};
+const dashboardPageRoutines = (agentId: string) => (agentId === "agent-ada" ? [dashboardPageRoutine] : []);
+dashboardPages.bindRoutines(dashboardPageRoutines);
 
 const routineRecordTimes = { createdAt: "2026-11-01T08:00:00.000Z", updatedAt: "2026-11-01T08:00:00.000Z" };
 let routineRecords: OwnedRoutineRecord[] = [
@@ -3678,6 +3719,10 @@ try {
     for (const listener of agentEventListeners)
       listener({ type: "dashboard-changed", cards: dashboardStore.cardCount() });
   });
+  await Effect.runPromise(dashboardPagesStore.initialize());
+  dashboardPagesStore.onChanged(() => {
+    for (const listener of agentEventListeners) listener({ type: "dashboard-pages-changed" });
+  });
   const agentFolders = createAgentFolders({
     service: {
       listAgents: () => agents,
@@ -3732,35 +3777,36 @@ try {
     signerDown: false,
   };
   const googleAppsReceipt = (paidCredits: number) => (googleAppsAccount.signerDown ? null : `receipt-${paidCredits}`);
-  let googleAppsNow = new Date("2026-12-10T12:00:00.000Z");
+  const googleAppsNow = new Date("2026-12-10T12:00:00.000Z");
+  const googleAppsCreditsFake: GoogleAppsCreditsClient = {
+    hostId: () => "host-google-apps",
+    read: (_hostId, month) =>
+      Effect.sync(() => {
+        googleAppsAccount.reads += 1;
+        return {
+          month,
+          paidCredits: googleAppsAccount.paidCredits,
+          receipt: googleAppsReceipt(googleAppsAccount.paidCredits),
+        };
+      }),
+    buy: (_hostId, request) =>
+      Effect.sync(() => {
+        googleAppsAccount.buys += 1;
+        googleAppsAccount.requested.push(request.credits);
+        if (googleAppsAccount.spendableCredits < request.credits) return null;
+        googleAppsAccount.spendableCredits -= request.credits;
+        googleAppsAccount.paidCredits += request.credits;
+        return {
+          month: request.month,
+          paidCredits: googleAppsAccount.paidCredits,
+          receipt: googleAppsReceipt(googleAppsAccount.paidCredits),
+        };
+      }),
+  };
   const googleAppsAllowance = new GoogleAppsAllowance({
     path: join(root, "google-apps-usage.json"),
     now: () => googleAppsNow,
-    credits: {
-      hostId: () => "host-google-apps",
-      read: (_hostId, month) =>
-        Effect.sync(() => {
-          googleAppsAccount.reads += 1;
-          return {
-            month,
-            paidCredits: googleAppsAccount.paidCredits,
-            receipt: googleAppsReceipt(googleAppsAccount.paidCredits),
-          };
-        }),
-      buy: (_hostId, request) =>
-        Effect.sync(() => {
-          googleAppsAccount.buys += 1;
-          googleAppsAccount.requested.push(request.credits);
-          if (googleAppsAccount.spendableCredits < request.credits) return null;
-          googleAppsAccount.spendableCredits -= request.credits;
-          googleAppsAccount.paidCredits += request.credits;
-          return {
-            month: request.month,
-            paidCredits: googleAppsAccount.paidCredits,
-            receipt: googleAppsReceipt(googleAppsAccount.paidCredits),
-          };
-        }),
-    },
+    credits: googleAppsCreditsFake,
   });
   server = new TeamApiServer({
     appVersion: APP_VERSION,
@@ -3771,6 +3817,7 @@ try {
     agentImport,
     libraryFolders,
     dashboard,
+    dashboardPages,
     store,
     agents: fakeAgents,
     agentTasks: fakeAgentTasks,
@@ -9959,6 +10006,7 @@ try {
               excludeHostedSiteEvents: true,
               excludeRoutineQuietAnswers: true,
               excludeSettingLinks: true,
+              excludeDashboardPageEvents: true,
             },
           ],
         ]),
@@ -14168,8 +14216,8 @@ try {
   {
     const setup = { token: adaToken, protocol: TEAM_PROTOCOL_V10, capabilities: [GOOGLE_APPS_USAGE_CAPABILITY] };
     const route = GOOGLE_APPS_USAGE_ROUTES;
-    let usageMonth = "2026-12";
-    let usageResetsAt = Date.UTC(2027, 0, 1);
+    const usageMonth = "2026-12";
+    const usageResetsAt = Date.UTC(2027, 0, 1);
     const usageOf = (
       calls: { gmail: number; calendar: number; drive: number },
       paidCredits: number,
@@ -14178,7 +14226,7 @@ try {
     ) => ({
       month: usageMonth,
       resetsAt: usageResetsAt,
-      freeCalls: 500,
+      freeCalls: 5000,
       callsPerCredit: 50,
       calls,
       paidCredits,
@@ -14191,35 +14239,22 @@ try {
     const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
     const fresh = await call("POST", route.usage, { ...setup, json: {} });
     check(
-      "the host advertises google-apps-usage-v1 to a protocol 10 peer only, and an admin reads 500 free calls, 50 calls per credit and the default limit of 500 credits",
+      "the host advertises google-apps-usage-v1 to a protocol 10 peer only, and an admin reads 5,000 free calls, 50 calls per credit and the default limit of 5,000 credits",
       list(field(newest.body, "capabilities")).includes(GOOGLE_APPS_USAGE_CAPABILITY) &&
         older.status === 200 &&
         !list(field(older.body, "capabilities")).includes(GOOGLE_APPS_USAGE_CAPABILITY) &&
-        isDeepStrictEqual(fresh.body, usageOf({ gmail: 0, calendar: 0, drive: 0 }, 0, 500, null)) &&
+        isDeepStrictEqual(fresh.body, usageOf({ gmail: 0, calendar: 0, drive: 0 }, 0, 5000, null)) &&
         GOOGLE_APPS_USAGE_CODECS.get(route.usage)?.response(200, fresh.body) !== undefined,
       [summary(newest), summary(older), summary(fresh)],
     );
-    const beforeCharges = await take("gmail", 600);
-    const uncharged = await call("POST", route.usage, { ...setup, json: {} });
-    check(
-      "before April 2027 the host counts the calls past the 500 free calls, but does not stop them or buy credits",
-      beforeCharges === null &&
-        googleAppsAccount.reads === 0 &&
-        googleAppsAccount.buys === 0 &&
-        isDeepStrictEqual(uncharged.body, usageOf({ gmail: 600, calendar: 0, drive: 0 }, 0, 500, null)),
-      [summary(uncharged), JSON.stringify(googleAppsAccount)],
-    );
-    googleAppsNow = new Date("2027-04-10T12:00:00.000Z");
-    usageMonth = "2027-04";
-    usageResetsAt = Date.UTC(2027, 4, 1);
-    const freeCalendar = await take("calendar", 490);
+    const freeCalendar = await take("calendar", 4990);
     const freeSearch = await take("gmail", 10);
     const afterFree = { ...googleAppsAccount };
     const firstPaid = await take("drive", 1);
     const secondBlock = await take("gmail", 99);
     const paid = await call("POST", route.usage, { ...setup, json: {} });
     check(
-      "the first 500 calls are free, then the host reads the paid credits once, buys 1 credit, and then blocks of 5 credits",
+      "the first 5,000 calls are free, then the host reads the paid credits once, buys 1 credit, and then blocks of 5 credits",
       freeCalendar === null &&
         freeSearch === null &&
         afterFree.reads === 0 &&
@@ -14228,7 +14263,7 @@ try {
         secondBlock === null &&
         googleAppsAccount.reads === 1 &&
         isDeepStrictEqual(googleAppsAccount.requested, [1, 5]) &&
-        isDeepStrictEqual(paid.body, usageOf({ gmail: 109, calendar: 490, drive: 1 }, 6, 500, null)),
+        isDeepStrictEqual(paid.body, usageOf({ gmail: 109, calendar: 4990, drive: 1 }, 6, 5000, null)),
       [summary(paid), JSON.stringify(googleAppsAccount)],
     );
     const fill = await take("calendar", 200);
@@ -14250,30 +14285,31 @@ try {
     check(
       "the host stops at the monthly limit, buys only up to a higher limit, reads a new receipt when a paid block came without one, buys 1 credit when the account has less than a block, stops when the account has no credits, and waits before it asks again",
       fill === null &&
-        isDeepStrictEqual(lowLimit.body, usageOf({ gmail: 109, calendar: 690, drive: 1 }, 6, 6, null)) &&
+        isDeepStrictEqual(lowLimit.body, usageOf({ gmail: 109, calendar: 5190, drive: 1 }, 6, 6, null)) &&
         overLimit === "limit" &&
-        isDeepStrictEqual(limited.body, usageOf({ gmail: 109, calendar: 690, drive: 1 }, 6, 6, "limit")) &&
-        isDeepStrictEqual(highLimit.body, usageOf({ gmail: 109, calendar: 690, drive: 1 }, 6, 8, null)) &&
+        isDeepStrictEqual(limited.body, usageOf({ gmail: 109, calendar: 5190, drive: 1 }, 6, 6, "limit")) &&
+        isDeepStrictEqual(highLimit.body, usageOf({ gmail: 109, calendar: 5190, drive: 1 }, 6, 8, null)) &&
         thirdBlock === null &&
         field(unsigned, "paidCredits") === 8 &&
         field(unsigned, "receipt") === "receipt-6" &&
         field(unsigned, "receiptPaid") === 6 &&
         googleAppsAccount.reads === 2 &&
-        isDeepStrictEqual(noLimit.body, usageOf({ gmail: 109, calendar: 690, drive: 2 }, 8, null, null)) &&
+        isDeepStrictEqual(noLimit.body, usageOf({ gmail: 109, calendar: 5190, drive: 2 }, 8, null, null)) &&
         fallback === null &&
         noCredits === "credits" &&
         isDeepStrictEqual(googleAppsAccount.requested, [1, 5, 2, 5, 1, 5, 1]) &&
         stillNoCredits === "credits" &&
         googleAppsAccount.buys === buysAtNoCredits &&
-        isDeepStrictEqual(emptyAccount.body, usageOf({ gmail: 209, calendar: 690, drive: 2 }, 9, null, "credits")) &&
+        isDeepStrictEqual(emptyAccount.body, usageOf({ gmail: 209, calendar: 5190, drive: 2 }, 9, null, "credits")) &&
         isDeepStrictEqual(saved, {
           version: 1,
-          month: "2027-04",
-          calls: { gmail: 209, calendar: 690, drive: 2 },
+          month: "2026-12",
+          calls: { gmail: 209, calendar: 5190, drive: 2 },
           paidCredits: 9,
           limitCredits: null,
           receipt: "receipt-9",
           receiptPaid: 9,
+          defaultLimit: 5000,
         }),
       [
         summary(lowLimit),
@@ -14316,7 +14352,7 @@ try {
     );
     await Effect.runPromise(
       googleAppsAllowance.receiveTransfer({
-        month: "2027-04",
+        month: "2026-12",
         calls: { gmail: 300, calendar: 900, drive: 0 },
         paidCredits: 4,
         limitCredits: 300,
@@ -14325,7 +14361,7 @@ try {
     const sameMonth = await call("POST", route.usage, { ...setup, json: {} });
     await Effect.runPromise(
       googleAppsAllowance.receiveTransfer({
-        month: "2027-03",
+        month: "2026-11",
         calls: { gmail: 9000, calendar: 9000, drive: 9000 },
         paidCredits: 99,
         limitCredits: null,
@@ -14334,9 +14370,35 @@ try {
     const oldMonth = await call("POST", route.usage, { ...setup, json: {} });
     check(
       "an instance transfer sets the limit, moves only the unpaid calls of this month and keeps the paid credits of this server, and ignores the counts of another month",
-      isDeepStrictEqual(sameMonth.body, usageOf({ gmail: 250, calendar: 750, drive: 2 }, 9, 300, null)) &&
-        isDeepStrictEqual(oldMonth.body, usageOf({ gmail: 250, calendar: 750, drive: 2 }, 9, null, null)),
+      isDeepStrictEqual(sameMonth.body, usageOf({ gmail: 250, calendar: 5190, drive: 2 }, 9, 300, null)) &&
+        isDeepStrictEqual(oldMonth.body, usageOf({ gmail: 250, calendar: 5190, drive: 2 }, 9, null, null)),
       [summary(sameMonth), summary(oldMonth)],
+    );
+    const storedLimit = async (name: string, stored: { limitCredits: number; defaultLimit?: number }) => {
+      const path = join(root, name);
+      writeFileSync(
+        path,
+        JSON.stringify({
+          version: 1,
+          month: "2026-12",
+          calls: { gmail: 0, calendar: 0, drive: 0 },
+          paidCredits: 0,
+          receipt: null,
+          receiptPaid: 0,
+          ...stored,
+        }),
+      );
+      const allowance = new GoogleAppsAllowance({ path, now: () => googleAppsNow, credits: googleAppsCreditsFake });
+      await Effect.runPromise(allowance.load());
+      return allowance.usage().limitCredits;
+    };
+    const releasedDefault = await storedLimit("google-apps-usage-0.88.json", { limitCredits: 500 });
+    const releasedOther = await storedLimit("google-apps-usage-0.88-other.json", { limitCredits: 200 });
+    const chosen = await storedLimit("google-apps-usage-chosen.json", { limitCredits: 500, defaultLimit: 5000 });
+    check(
+      "a usage file of v0.88.0 with the old default limit of 500 credits reads as 5,000, and other limits and a 500 limit set under the new default stay",
+      releasedDefault === 5000 && releasedOther === 200 && chosen === 500,
+      [String(releasedDefault), String(releasedOther), String(chosen)],
     );
   }
 
@@ -22963,6 +23025,56 @@ try {
         !JSON.stringify(failed.body).includes("exit 3"),
       [summary(updated), summary(failed), updatedRun, failedRun],
     );
+
+    const formsRead = (token: string) =>
+      call("POST", DASHBOARD_ROUTES.read, {
+        protocol: TEAM_PROTOCOL_V10,
+        capabilities: [DASHBOARD_CAPABILITY, DASHBOARD_NUMBER_FORMS_CAPABILITY],
+        token,
+        json: {},
+      });
+    const jsonOutput = (value: Json) => `printf '%s\\n' '${JSON.stringify(value)}'`;
+    const change = { text: "12%", direction: "up", tone: "good" };
+    const trend = [3, 5, 4, 8];
+    const items = [
+      { value: "42", label: "Leads" },
+      { value: "6", label: "Deals" },
+    ];
+    const statRun = await autoUpdate(jsonOutput({ number: "1,240", caption: "this week", change, trend }));
+    const statWithForms = await formsRead(bobToken);
+    const statPlain = await read(bobToken);
+    const numbersRun = await autoUpdate(jsonOutput({ numbers: items }));
+    const numbersWithForms = await formsRead(bobToken);
+    const numbersPlain = await read(bobToken);
+    const badRun = await autoUpdate(jsonOutput({ number: "1", trend: [1] }));
+    check(
+      "a refresh command gives the number forms as JSON, a client with dashboard-number-forms-v1 gets them, and an older client gets a plain number",
+      list(field(compatibility.body, "capabilities")).includes(DASHBOARD_NUMBER_FORMS_CAPABILITY) &&
+        !list(field(withoutCompatibility.body, "capabilities")).includes(DASHBOARD_NUMBER_FORMS_CAPABILITY) &&
+        statRun === "ok" &&
+        isDeepStrictEqual(field(shownCard(statWithForms), "body"), {
+          kind: "stat",
+          value: "1,240",
+          caption: "this week",
+          change,
+          trend,
+        }) &&
+        isDeepStrictEqual(field(shownCard(statPlain), "body"), {
+          kind: "stat",
+          value: "1,240",
+          caption: "↑ 12% · this week",
+        }) &&
+        numbersRun === "ok" &&
+        isDeepStrictEqual(field(shownCard(numbersWithForms), "body"), { kind: "numbers", items }) &&
+        isDeepStrictEqual(field(shownCard(numbersPlain), "body"), {
+          kind: "stat",
+          value: "42",
+          caption: "Leads · 6 Deals",
+        }) &&
+        badRun === "output" &&
+        isDeepStrictEqual(storedCard("card-ada")?.body, { kind: "numbers", items }),
+      [summary(statWithForms), summary(statPlain), summary(numbersWithForms), summary(numbersPlain), badRun],
+    );
     await Effect.runPromise(dashboardRefresher.dispose());
 
     const isDashboardChanged = (event: DynamicRecord) =>
@@ -22987,6 +23099,900 @@ try {
         barrier &&
         !withoutEvents.events.some(isDashboardChanged),
       [summary(removed), withoutEvents.events.map((event) => event.type)],
+    );
+  }
+
+  {
+    const use = { protocol: TEAM_PROTOCOL_V10, capabilities: [DASHBOARD_PAGES_CAPABILITY] };
+    const listPages = (token: string) => call("POST", DASHBOARD_PAGES_ROUTES.list, { ...use, token, json: {} });
+    const readPage = (token: string, pageId: string) =>
+      call("POST", DASHBOARD_PAGES_ROUTES.read, { ...use, token, json: { pageId } });
+    const actPage = (token: string, json: Json) =>
+      call("POST", DASHBOARD_PAGES_ROUTES.actions, { ...use, token, json });
+    const pageIds = (reply: Reply) => list(field(reply.body, "pages")).map((page) => field(page, "id"));
+    let nextPageNumber = 0;
+    const tool = async (agentId: string, args: Parameters<typeof runDashboardPageTool>[2]) => {
+      const response = await Effect.runPromise(
+        runDashboardPageTool(
+          dashboardPages.forAgents(),
+          agentId,
+          args,
+          dashboardPageRoutines(agentId),
+          () => `page-${++nextPageNumber}`,
+        ),
+      );
+      const text = response.contentItems[0]?.type === "inputText" ? response.contentItems[0].text : "{}";
+      const parsed = JSON.parse(text);
+      return { success: response.success, result: isDynamicRecord(parsed) ? parsed : {} };
+    };
+
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    assert.ok(channelHost?.port, "The channel host of the Dashboard pages check does not run.");
+    const withoutPages = await call("GET", TEAM_API_ROUTES.compatibility, {
+      base: `http://127.0.0.1:${channelHost.port}`,
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const noCapability = await call("POST", DASHBOARD_PAGES_ROUTES.list, { token: bobToken, json: {} });
+    check(
+      "the host advertises dashboard-pages-v1 to a protocol 10 peer only, a host without Dashboard pages does not, and a client without it gets 400",
+      list(field(compatibility.body, "capabilities")).includes(DASHBOARD_PAGES_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(DASHBOARD_PAGES_CAPABILITY) &&
+        !list(field(withoutPages.body, "capabilities")).includes(DASHBOARD_PAGES_CAPABILITY) &&
+        errorIs(noCapability, 400, sourceText("error.team.dashboardPagesUnsupported")),
+      [summary(compatibility), summary(withoutPages), summary(noCapability)],
+    );
+
+    const markdown =
+      'Signups grew this week.\n\n```stats\n1,204 | Signups | +12% | good\n```\n\n[Approve](action:approve-week "primary")';
+    const written = await tool("agent-ada", {
+      action: "write",
+      title: "Weekly report",
+      markdown,
+      sources: ["Stripe"],
+      routineId: dashboardPageRoutine.id,
+    });
+    const otherAgent = await tool("agent-oc", { action: "write", pageId: "page-1", title: "Taken", markdown: "No." });
+    const foreignRoutine = await tool("agent-oc", {
+      action: "write",
+      title: "Revenue",
+      markdown: "Revenue is flat.",
+      routineId: dashboardPageRoutine.id,
+    });
+    const otherPage = await tool("agent-oc", { action: "write", title: "Revenue", markdown: "Revenue is flat." });
+    const otherRemove = await tool("agent-oc", { action: "remove", pageId: "page-1" });
+    check(
+      "an agent writes a page with a routine of its own and is told to give it an icon, and another agent cannot change it, remove it or link a routine that is not its own",
+      written.success &&
+        written.result.pageId === "page-1" &&
+        written.result.created === true &&
+        written.result.nextRefreshAt === dashboardPageRoutine.trigger.nextRunAt &&
+        String(written.result.next).includes("This page has no icon.") &&
+        !otherAgent.success &&
+        !foreignRoutine.success &&
+        otherPage.success &&
+        otherPage.result.pageId === "page-2" &&
+        !otherRemove.success &&
+        dashboardPagesStore.getSnapshot().pages.find((page) => page.id === "page-1")?.title === "Weekly report",
+      [written, otherAgent, foreignRoutine, otherPage, otherRemove],
+    );
+
+    const listed = await listPages(bobToken);
+    const opened = await readPage(bobToken, "page-1");
+    const missing = await readPage(bobToken, "page-missing");
+    const shownPage = field(opened.body, "page");
+    check(
+      "a member lists the pages with their schedule and reads the full Markdown of one page",
+      listed.status === 200 &&
+        isDeepStrictEqual(pageIds(listed), ["page-1", "page-2"]) &&
+        field(list(field(listed.body, "pages"))[0], "nextRefreshAt") === dashboardPageRoutine.trigger.nextRunAt &&
+        field(list(field(listed.body, "pages"))[0], "markdown") === undefined &&
+        opened.status === 200 &&
+        field(shownPage, "markdown") === markdown &&
+        isDeepStrictEqual(field(shownPage, "sources"), ["Stripe"]) &&
+        missing.status === 200 &&
+        field(missing.body, "page") === null,
+      [summary(listed), summary(opened), summary(missing)],
+    );
+
+    const unchanged = await tool("agent-ada", { action: "write", pageId: "page-1", markdown });
+    const revisionAfterSameWrite = dashboardPagesStore.getSnapshot().revision;
+    const cleared = await tool("agent-ada", { action: "write", pageId: "page-1", routineId: null });
+    check(
+      "a write that changes nothing keeps the revision, and routineId null removes the schedule",
+      unchanged.success &&
+        unchanged.result.updated === true &&
+        revisionAfterSameWrite === 2 &&
+        cleared.success &&
+        cleared.result.nextRefreshAt === undefined &&
+        dashboardPages.list().pages.find((page) => page.id === "page-1")?.nextRefreshAt === undefined,
+      [unchanged, cleared, revisionAfterSameWrite],
+    );
+
+    const madeMain = await actPage(bobToken, { type: "set-main", pageId: "page-2" });
+    const listedMain = await listPages(bobToken);
+    const unknownMain = await actPage(bobToken, { type: "set-main", pageId: "page-missing" });
+    check(
+      "a member makes a page the main dashboard, the list names it, and an unknown page gives 404",
+      madeMain.status === 200 &&
+        field(madeMain.body, "mainPageId") === "page-2" &&
+        field(listedMain.body, "mainPageId") === "page-2" &&
+        dashboardPagesStore.getSnapshot().mainPageId === "page-2" &&
+        errorIs(unknownMain, 404, sourceText("error.backend.dashboardPageGone")),
+      [summary(madeMain), summary(listedMain), summary(unknownMain)],
+    );
+
+    const updatedBeforeIcon = dashboardPagesStore.getSnapshot().pages.find((page) => page.id === "page-1")?.updatedAt;
+    const agentIcon = await tool("agent-ada", { action: "write", pageId: "page-1", icon: "chart" });
+    const iconSet = await actPage(bobToken, { type: "set-icon", pageId: "page-2", icon: "briefcase" });
+    const iconRead = await readPage(bobToken, "page-2");
+    const keptIcon = await tool("agent-oc", { action: "write", pageId: "page-2", title: "Revenue now" });
+    const badIcon = await actPage(bobToken, { type: "set-icon", pageId: "page-2", icon: "rocket-ship" });
+    const iconOnMain = await actPage(bobToken, { type: "set-main", pageId: "page-2", icon: "star" });
+    const iconCleared = await actPage(bobToken, { type: "set-icon", pageId: "page-1", icon: null });
+    const iconOf = (reply: Reply, pageId: string) =>
+      field(
+        list(field(reply.body, "pages")).find((page) => field(page, "id") === pageId),
+        "icon",
+      );
+    check(
+      "an agent gives its page an icon without a new page time, a member sets and clears a page icon, a later write keeps it, and an unknown icon gives 400",
+      agentIcon.success &&
+        !String(agentIcon.result.next).includes("This page has no icon.") &&
+        updatedBeforeIcon !== undefined &&
+        dashboardPagesStore.getSnapshot().pages.find((page) => page.id === "page-1")?.updatedAt === updatedBeforeIcon &&
+        iconSet.status === 200 &&
+        iconOf(iconSet, "page-1") === "chart" &&
+        iconOf(iconSet, "page-2") === "briefcase" &&
+        field(field(iconRead.body, "page"), "icon") === "briefcase" &&
+        keptIcon.success &&
+        dashboardPagesStore.getSnapshot().pages.find((page) => page.id === "page-2")?.icon === "briefcase" &&
+        badIcon.status === 400 &&
+        iconOnMain.status === 400 &&
+        iconCleared.status === 200 &&
+        iconOf(iconCleared, "page-1") === undefined &&
+        dashboardPagesStore.getSnapshot().pages.find((page) => page.id === "page-1")?.icon === undefined,
+      [
+        agentIcon,
+        summary(iconSet),
+        summary(iconRead),
+        keptIcon,
+        summary(badIcon),
+        summary(iconOnMain),
+        summary(iconCleared),
+      ],
+    );
+
+    const isPagesChanged = (event: DynamicRecord) => event.type === "dashboard-pages-changed";
+    const withEvents = await openEventSocket([DASHBOARD_PAGES_CAPABILITY]);
+    const withoutEvents = await openEventSocket(null);
+    const removed = await actPage(bobToken, { type: "remove", pageId: "page-2" });
+    const changeArrived = await withEvents.arrived(isPagesChanged, 5_000);
+    for (const listener of agentEventListeners)
+      listener({ type: "conversation-invalidated", agentId: "agent-ada", revision: 94_000 });
+    const barrier = await withoutEvents.arrived(
+      (event) => event.type === "conversation-invalidated" && event.revision === 94_000,
+      5_000,
+    );
+    withEvents.socket.close();
+    withoutEvents.socket.close();
+    const unknown = await actPage(bobToken, { type: "remove", pageId: "page-2" });
+    const badAction = await actPage(bobToken, { type: "write", pageId: "page-1" });
+    check(
+      "a member removes the main page, the list has no main page after it, the change reaches a client with dashboard-pages-v1 only, and an unknown page gives 404",
+      removed.status === 200 &&
+        isDeepStrictEqual(pageIds(removed), ["page-1"]) &&
+        field(removed.body, "mainPageId") === undefined &&
+        dashboardPagesStore.getSnapshot().mainPageId === undefined &&
+        changeArrived &&
+        barrier &&
+        !withoutEvents.events.some(isPagesChanged) &&
+        errorIs(unknown, 404, sourceText("error.backend.dashboardPageGone")) &&
+        badAction.status === 400 &&
+        dashboardPagesStore.getSnapshot().pages.length === 1,
+      [summary(removed), summary(unknown), summary(badAction), withoutEvents.events.map((event) => event.type)],
+    );
+
+    type SiteCall = { call: "publish" | "replace" | "delete"; siteId: string; html: string; roots: readonly string[] };
+    const siteCalls: SiteCall[] = [];
+    const siteWaiters: (() => void)[] = [];
+    const siteHostnames = new Map<string, string>();
+    const recordSite = (entry: SiteCall) => {
+      siteCalls.push(entry);
+      for (const wake of siteWaiters.splice(0)) wake();
+    };
+    const siteCallCount = (count: number) =>
+      new Promise<boolean>((resolve) => {
+        const timer = setTimeout(() => resolve(false), 10_000);
+        const wait = () => {
+          if (siteCalls.length >= count) {
+            clearTimeout(timer);
+            resolve(true);
+          } else siteWaiters.push(wait);
+        };
+        wait();
+      });
+    const fakeSite = (id: string, title: string): HostedSiteSummary => {
+      const hostname =
+        siteHostnames.get(id) ?? `${title.toLowerCase().replaceAll(/[^a-z0-9]+/gu, "-")}-a1b2c3d4e5.openbot.site`;
+      siteHostnames.set(id, hostname);
+      return {
+        id,
+        hostname,
+        url: `https://${hostname}`,
+        title,
+        description: title,
+        framework: "vanilla",
+        status: "active",
+        fileCount: 1,
+        size: 1,
+        expiresAt: null,
+        updatedAt: new Date().toISOString(),
+        serverId: null,
+      };
+    };
+    const sitePage = (sourcePath: string) => readFileSync(join(sourcePath, "index.html"), "utf8");
+    let refuseDelete = false;
+    let holdUpload: Effect.Effect<void> = Effect.void;
+    const fakeSites: DashboardPageSites = {
+      publish: (input, roots = []) =>
+        Effect.sync(() => {
+          const site = fakeSite(`site-${siteCalls.length + 1}`, input.title);
+          recordSite({ call: "publish", siteId: site.id, html: sitePage(input.sourcePath), roots });
+          return site;
+        }).pipe(Effect.tap(() => holdUpload)),
+      replace: (input, roots = []) =>
+        Effect.sync(() => {
+          recordSite({ call: "replace", siteId: input.siteId, html: sitePage(input.sourcePath), roots });
+          return fakeSite(input.siteId, input.title);
+        }),
+      delete: (siteId) =>
+        refuseDelete
+          ? Effect.fail(new HostedSiteFailure({ cause: new Error("Offline") }))
+          : Effect.sync(() => recordSite({ call: "delete", siteId, html: "", roots: [] })),
+    };
+    const artifactFolder = join(root, "dashboard-artifacts");
+    let hostSignedIn = false;
+    const publisher = new DashboardPagePublisher({
+      store: dashboardPagesStore,
+      sites: fakeSites,
+      folder: artifactFolder,
+      apiOrigin: () => "https://api.openbot.run",
+      signedIn: () => hostSignedIn,
+      language: { locale: "en", translate: translateFor("en") },
+    });
+
+    const noPublisher = await actPage(adaToken, { type: "publish", pageId: "page-1" });
+    dashboardPages.bindPublishing(publisher);
+    publisher.start();
+    const signedOut = await actPage(adaToken, { type: "publish", pageId: "page-1" });
+    const signedOutList = await listPages(adaToken);
+    hostSignedIn = true;
+    const memberPublish = await actPage(bobToken, { type: "publish", pageId: "page-1" });
+    const memberList = await listPages(bobToken);
+    const adminList = await listPages(adaToken);
+    check(
+      "a host that is not signed in refuses a publish with 409, a member gets 403 and no publish option, and an admin gets the publish option",
+      errorIs(noPublisher, 409, sourceText("error.backend.dashboardPagePublishUnavailable")) &&
+        errorIs(signedOut, 409, sourceText("error.backend.dashboardPagePublishUnavailable")) &&
+        field(signedOutList.body, "canPublish") === undefined &&
+        errorIs(memberPublish, 403, sourceText("error.team.adminRequired")) &&
+        field(memberList.body, "canPublish") === undefined &&
+        field(adminList.body, "canPublish") === true &&
+        siteCalls.length === 0,
+      [summary(noPublisher), summary(signedOut), summary(memberPublish), summary(memberList), summary(adminList)],
+    );
+
+    const secret = "ghp_e2eDashboardSecret1234567890";
+    await tool("agent-ada", {
+      action: "write",
+      pageId: "page-1",
+      markdown: `${markdown}\n\nKey: ${secret}\n\n<script>alert(1)</script>`,
+    });
+    const published = await actPage(adaToken, { type: "publish", pageId: "page-1" });
+    const firstUpload = siteCalls[0];
+    const publicUrl = "https://openbot.run/artifacts/weekly-report-a1b2c3d4e5";
+    const publishedSummary = list(field(published.body, "pages")).find((page) => field(page, "id") === "page-1");
+    const publishedRead = await readPage(bobToken, "page-1");
+    check(
+      "an admin publishes a Markdown page: the host uploads one static page in the host language with its sources line, no secret, no script and no action link, removes the temporary folder, and every member sees the public link",
+      published.status === 200 &&
+        field(publishedSummary, "publicUrl") === publicUrl &&
+        field(field(publishedRead.body, "page"), "publicUrl") === publicUrl &&
+        firstUpload?.call === "publish" &&
+        isDeepStrictEqual(firstUpload.roots, [artifactFolder]) &&
+        firstUpload.html.includes("1,204") &&
+        firstUpload.html.includes("Sources: Stripe") &&
+        firstUpload.html.includes('<html lang="en" dir="ltr">') &&
+        firstUpload.html.includes('class="action primary"') &&
+        firstUpload.html.includes("Content-Security-Policy") &&
+        !firstUpload.html.includes(secret) &&
+        !firstUpload.html.includes("<script>") &&
+        !firstUpload.html.includes("action:approve-week") &&
+        readdirSync(artifactFolder).length === 0 &&
+        !JSON.stringify(publishedRead.body).includes(secret) &&
+        dashboardPagesStore.getSnapshot().pages.find((page) => page.id === "page-1")?.published?.siteId === "site-1",
+      [summary(published), summary(publishedRead), firstUpload?.html.slice(0, 400)],
+    );
+
+    const beforeAgentChange = siteCalls.length;
+    const agentChange = await tool("agent-ada", {
+      action: "write",
+      pageId: "page-1",
+      markdown: "Signups grew 20% this week.",
+    });
+    const uploadsAfterChange = siteCalls.length - beforeAgentChange;
+    const outdatedList = await listPages(bobToken);
+    const outdatedRead = await readPage(bobToken, "page-1");
+    const stale = await actPage(adaToken, {
+      type: "publish",
+      pageId: "page-1",
+      password: null,
+      expectedUpdatedAt: String(field(publishedSummary, "updatedAt")),
+    });
+    const multiline = await actPage(adaToken, { type: "publish", pageId: "page-1", password: "cannot\nunlock" });
+    check(
+      "The host refuses a stale publication and a password that the unlock field cannot enter",
+      stale.status === 409 && multiline.status === 400 && siteCalls.length === beforeAgentChange,
+      [summary(stale), summary(multiline)],
+    );
+    const updatePublic = await actPage(adaToken, { type: "publish", pageId: "page-1" });
+    const replaced = siteCalls[beforeAgentChange];
+    check(
+      "when the agent changes a published page, the host uploads nothing, members and the agent see that the public copy is older, and an admin's publish replaces the same site at the same link",
+      agentChange.success &&
+        agentChange.result.publicCopyOutdated === true &&
+        String(agentChange.result.next).includes("Publish the page again only when the user asks") &&
+        uploadsAfterChange === 0 &&
+        field(list(field(outdatedList.body, "pages"))[0], "publicOutdated") === true &&
+        field(list(field(outdatedList.body, "pages"))[0], "publicUrl") === publicUrl &&
+        field(field(outdatedRead.body, "page"), "publicOutdated") === true &&
+        updatePublic.status === 200 &&
+        replaced?.call === "replace" &&
+        replaced.siteId === "site-1" &&
+        replaced.html.includes("Signups grew 20%") &&
+        field(list(field(updatePublic.body, "pages"))[0], "publicOutdated") === undefined &&
+        field(list(field(updatePublic.body, "pages"))[0], "publicUrl") === publicUrl,
+      [agentChange, uploadsAfterChange, summary(outdatedList), summary(updatePublic), replaced?.call],
+    );
+
+    const unpublished = await actPage(bobToken, { type: "unpublish", pageId: "page-1" });
+    const deleteCall = siteCalls.at(-1);
+    check(
+      "a member stops the publication: the host deletes the site and the page has no public link",
+      unpublished.status === 200 &&
+        deleteCall?.call === "delete" &&
+        deleteCall.siteId === "site-1" &&
+        field(list(field(unpublished.body, "pages"))[0], "publicUrl") === undefined &&
+        dashboardPagesStore.getSnapshot().pages.find((page) => page.id === "page-1")?.published === undefined,
+      [summary(unpublished), deleteCall],
+    );
+
+    const both = await tool("agent-ada", { action: "write", title: "Both", markdown: "A", html: "<p>B</p>" });
+    const htmlPage = await tool("agent-ada", {
+      action: "write",
+      title: "Launch status",
+      html: "<!doctype html><p>Launch is on <b>Dec 18</b></p>",
+    });
+    const htmlList = await listPages(bobToken);
+    const htmlRead = await readPage(bobToken, String(htmlPage.result.pageId));
+    const htmlPublished = await actPage(adaToken, { type: "publish", pageId: String(htmlPage.result.pageId) });
+    const htmlUpload = siteCalls.at(-1);
+    const htmlSummary = list(field(htmlList.body, "pages")).find(
+      (page) => field(page, "id") === htmlPage.result.pageId,
+    );
+    check(
+      "an agent writes an HTML page but not Markdown and HTML together, members read the HTML, and a publish uploads the page as it is",
+      !both.success &&
+        htmlPage.success &&
+        field(htmlSummary, "html") === true &&
+        field(field(htmlRead.body, "page"), "html") === "<!doctype html><p>Launch is on <b>Dec 18</b></p>" &&
+        field(field(htmlRead.body, "page"), "markdown") === undefined &&
+        htmlPublished.status === 200 &&
+        htmlUpload?.call === "publish" &&
+        htmlUpload.html === withPageTheme("<!doctype html><p>Launch is on <b>Dec 18</b></p>"),
+      [both, htmlPage, summary(htmlList), summary(htmlRead), summary(htmlPublished)],
+    );
+
+    const htmlPageId = String(htmlPage.result.pageId);
+    const openSealed = (html: string | undefined, password: string): string | undefined => {
+      const sealedJson = /<script id="sealed" type="application\/json">([^<]*)<\/script>/u.exec(html ?? "")?.[1];
+      if (sealedJson === undefined) return undefined;
+      const payload: Json = JSON.parse(sealedJson);
+      const bytes = (key: string) => Buffer.from(String(field(payload, key)), "base64");
+      try {
+        const key = pbkdf2Sync(
+          password.normalize("NFC"),
+          bytes("salt"),
+          Number(field(payload, "iterations")),
+          32,
+          "sha256",
+        );
+        const data = bytes("data");
+        const decipher = createDecipheriv("aes-256-gcm", key, bytes("iv"));
+        decipher.setAuthTag(data.subarray(-16));
+        return Buffer.concat([decipher.update(data.subarray(0, -16)), decipher.final()]).toString("utf8");
+      } catch {
+        return undefined;
+      }
+    };
+    const storedAccess = () =>
+      dashboardPagesStore.getSnapshot().pages.find((page) => page.id === htmlPageId)?.published?.access;
+    const htmlSummaryOf = (reply: Reply) =>
+      list(field(reply.body, "pages")).find((page) => field(page, "id") === htmlPageId);
+    const password = "Launch room 2026";
+    const tooShort = await actPage(adaToken, { type: "publish", pageId: htmlPageId, password: "short" });
+    const passwordOnUnpublish = await actPage(adaToken, { type: "unpublish", pageId: htmlPageId, password });
+    const memberProtect = await actPage(bobToken, { type: "publish", pageId: htmlPageId, password });
+    const protectCount = siteCalls.length + 1;
+    const protectedReply = await actPage(adaToken, { type: "publish", pageId: htmlPageId, password });
+    const protectedUpload = siteCalls[protectCount - 1];
+    const protectedRead = await readPage(bobToken, htmlPageId);
+    const firstAccess = storedAccess();
+    const storedFile = readFileSync(join(root, DASHBOARD_PAGES_FILE), "utf8");
+    check(
+      "an admin sets a page password: the host replaces the site with a locked page that only the right password opens, members see only that the page is protected, and the host keeps no password",
+      tooShort.status === 400 &&
+        passwordOnUnpublish.status === 400 &&
+        errorIs(memberProtect, 403, sourceText("error.team.adminRequired")) &&
+        protectedReply.status === 200 &&
+        field(htmlSummaryOf(protectedReply), "protected") === true &&
+        field(htmlSummaryOf(protectedReply), "access") === undefined &&
+        field(field(protectedRead.body, "page"), "protected") === true &&
+        field(field(protectedRead.body, "page"), "access") === undefined &&
+        protectedUpload?.call === "replace" &&
+        protectedUpload.siteId === htmlUpload?.siteId &&
+        !protectedUpload.html.includes("Dec 18") &&
+        !protectedUpload.html.includes(password) &&
+        openSealed(protectedUpload.html, password) ===
+          withPageTheme("<!doctype html><p>Launch is on <b>Dec 18</b></p>") &&
+        openSealed(protectedUpload.html, "Launch room 2025") === undefined &&
+        firstAccess !== undefined &&
+        !storedFile.includes(password),
+      [
+        summary(tooShort),
+        summary(passwordOnUnpublish),
+        summary(memberProtect),
+        summary(protectedReply),
+        summary(protectedRead),
+        protectedUpload?.html.slice(0, 300),
+      ],
+    );
+
+    const protectedChangeCount = siteCalls.length;
+    await tool("agent-ada", {
+      action: "write",
+      pageId: htmlPageId,
+      html: "<!doctype html><p>Launch moved to <b>Jan 8</b></p>",
+    });
+    const protectedUploadsAfterChange = siteCalls.length - protectedChangeCount;
+    const protectedUpdate = await actPage(adaToken, { type: "publish", pageId: htmlPageId });
+    const protectedReplaced = siteCalls[protectedChangeCount];
+    const keptCount = siteCalls.length;
+    const keptReply = await actPage(adaToken, { type: "publish", pageId: htmlPageId });
+    check(
+      "when the agent changes a protected page, the host uploads nothing; an update with no password field replaces it with the same password, and a second update with no change uploads nothing",
+      protectedUploadsAfterChange === 0 &&
+        protectedUpdate.status === 200 &&
+        protectedReplaced?.call === "replace" &&
+        openSealed(protectedReplaced.html, password) ===
+          withPageTheme("<!doctype html><p>Launch moved to <b>Jan 8</b></p>") &&
+        storedAccess()?.salt === firstAccess?.salt &&
+        field(htmlSummaryOf(protectedUpdate), "publicOutdated") === undefined &&
+        keptReply.status === 200 &&
+        siteCalls.length === keptCount &&
+        field(htmlSummaryOf(keptReply), "protected") === true,
+      [protectedUploadsAfterChange, protectedReplaced?.call, summary(protectedUpdate), summary(keptReply)],
+    );
+
+    const newPassword = "Second launch key";
+    const changeCount = siteCalls.length + 1;
+    const changed = await actPage(adaToken, { type: "publish", pageId: htmlPageId, password: newPassword });
+    const changedUpload = siteCalls[changeCount - 1];
+    const removeCount = siteCalls.length + 1;
+    const unprotected = await actPage(adaToken, { type: "publish", pageId: htmlPageId, password: null });
+    const unprotectedUpload = siteCalls[removeCount - 1];
+    check(
+      "an admin changes the password, then removes it: the old password stops working, and the page is public again at the same link",
+      changed.status === 200 &&
+        changedUpload?.call === "replace" &&
+        openSealed(changedUpload.html, newPassword) ===
+          withPageTheme("<!doctype html><p>Launch moved to <b>Jan 8</b></p>") &&
+        openSealed(changedUpload.html, password) === undefined &&
+        storedAccess()?.salt !== firstAccess?.salt &&
+        unprotected.status === 200 &&
+        unprotectedUpload?.call === "replace" &&
+        unprotectedUpload.html === withPageTheme("<!doctype html><p>Launch moved to <b>Jan 8</b></p>") &&
+        field(htmlSummaryOf(unprotected), "protected") === undefined &&
+        field(htmlSummaryOf(unprotected), "publicUrl") === field(htmlSummaryOf(changed), "publicUrl") &&
+        storedAccess() === undefined,
+      [summary(changed), summary(unprotected), changedUpload?.call, unprotectedUpload?.call],
+    );
+
+    publisher.stop();
+    const closedCount = siteCalls.length;
+    await tool("agent-ada", {
+      action: "write",
+      pageId: htmlPageId,
+      html: "<!doctype html><p>Launch moved to <b>Jan 15</b></p>",
+    });
+    const uploadsWhileClosed = siteCalls.length - closedCount;
+    const restarted = new DashboardPagePublisher({
+      store: dashboardPagesStore,
+      sites: fakeSites,
+      folder: artifactFolder,
+      apiOrigin: () => "https://api.openbot.run",
+      signedIn: () => hostSignedIn,
+      language: { locale: "en", translate: translateFor("en") },
+    });
+    dashboardPages.bindPublishing(restarted);
+    restarted.start();
+    const uploadsAtStart = siteCalls.length - closedCount;
+    const afterStart = await listPages(adaToken);
+    restarted.stop();
+    dashboardPages.bindPublishing(publisher);
+    publisher.start();
+    check(
+      "when a published page changes while the host is closed, the next start uploads nothing and the page shows that the public copy is older",
+      uploadsWhileClosed === 0 &&
+        uploadsAtStart === 0 &&
+        field(htmlSummaryOf(afterStart), "publicOutdated") === true &&
+        field(htmlSummaryOf(afterStart), "publicUrl") !== undefined,
+      [uploadsWhileClosed, uploadsAtStart, summary(afterStart)],
+    );
+
+    refuseDelete = true;
+    const offline = await Effect.runPromise(
+      Effect.result(dashboardPages.change({ type: "remove", pageId: htmlPageId })),
+    );
+    const afterFailure = await readPage(bobToken, htmlPageId);
+    check(
+      "A failed public site deletion keeps the page and its link for a retry",
+      offline._tag === "Failure" && typeof field(field(afterFailure.body, "page"), "publicUrl") === "string",
+      summary(afterFailure),
+    );
+    refuseDelete = false;
+    const htmlSiteId = htmlUpload?.siteId;
+    const deleteCount = siteCalls.length + 1;
+    const removedPublished = await actPage(bobToken, { type: "remove", pageId: String(htmlPage.result.pageId) });
+    const orphanDeleted = await siteCallCount(deleteCount);
+    publisher.stop();
+    check(
+      "when a member removes a published page, the host deletes its site",
+      removedPublished.status === 200 &&
+        orphanDeleted &&
+        siteCalls.at(-1)?.call === "delete" &&
+        siteCalls.at(-1)?.siteId === htmlSiteId,
+      [summary(removedPublished), siteCalls.at(-1)],
+    );
+
+    const savedPages: DashboardPageSaved[] = [];
+    const agentTool = async (
+      agentId: string,
+      args: Parameters<typeof runDashboardPageTool>[2],
+      carded: boolean,
+      mayPublish = true,
+    ) => {
+      const response = await Effect.runPromise(
+        runDashboardPageTool(
+          dashboardPages.forAgents(),
+          agentId,
+          args,
+          dashboardPageRoutines(agentId),
+          () => "page-card",
+          {
+            onSaved: (saved) => {
+              savedPages.push(saved);
+              return carded;
+            },
+            mayPublish: () => mayPublish,
+          },
+        ),
+      );
+      const text = response.contentItems[0]?.type === "inputText" ? response.contentItems[0].text : "{}";
+      const parsed = JSON.parse(text);
+      return { success: response.success, result: isDynamicRecord(parsed) ? parsed : {}, json: parseJson(text) };
+    };
+    const cardTool = async (args: Parameters<typeof runDashboardPageTool>[2], carded: boolean) =>
+      (await agentTool("agent-ada", args, carded)).result;
+    const cardCreated = await cardTool(
+      { action: "write", title: "Launch plan", markdown: "Launch is on track." },
+      true,
+    );
+    const cardUpdated = await cardTool(
+      { action: "write", pageId: "page-card", title: "Launch plan v2", markdown: "Launch moved." },
+      false,
+    );
+    const createdItemType = dashboardPageEventItemType("created", "page-card");
+    const cardMessage = {
+      id: "dashboard-card",
+      author: "system",
+      source: "system",
+      status: "completed",
+      createdAt: new Date().toISOString(),
+      itemType: createdItemType ?? undefined,
+      text: "Launch plan",
+    } satisfies ConversationMessage;
+    check(
+      "a Dashboard page write reports the saved page for its chat card, the card item type reads back, and the agent gets the card note only when the card shows",
+      isDeepStrictEqual(savedPages, [
+        { pageId: "page-card", title: "Launch plan", action: "created" },
+        { pageId: "page-card", title: "Launch plan v2", action: "updated" },
+      ]) &&
+        typeof cardCreated.next === "string" &&
+        cardUpdated.next === undefined &&
+        isDeepStrictEqual(dashboardPageEvent(cardMessage), { action: "created", pageId: "page-card" }) &&
+        dashboardPageEventItemType("updated", "x".repeat(128)) === null &&
+        !itemTypeCountsAsUnread(createdItemType ?? undefined),
+      [savedPages, cardCreated, cardUpdated, createdItemType],
+    );
+
+    savedPages.length = 0;
+    const shownCard = await agentTool("agent-oc", { action: "show", pageId: "page-card" }, true);
+    const shownNowhere = await agentTool("agent-oc", { action: "show", pageId: "page-card" }, false);
+    const shownUnknown = await agentTool("agent-oc", { action: "show", pageId: "no-page" }, true);
+    check(
+      "an agent shows any Dashboard page as a card in its chat, and gets an error when the chat cannot show it or the page does not exist",
+      shownCard.success &&
+        shownCard.result.shown === true &&
+        typeof shownCard.result.next === "string" &&
+        !shownNowhere.success &&
+        !shownUnknown.success &&
+        isDeepStrictEqual(savedPages, [
+          { pageId: "page-card", title: "Launch plan v2", action: "shown" },
+          { pageId: "page-card", title: "Launch plan v2", action: "shown" },
+        ]) &&
+        dashboardPageEvent({ ...cardMessage, itemType: dashboardPageEventItemType("shown", "page-card") ?? undefined })
+          ?.action === "shown",
+      [shownCard, shownNowhere, shownUnknown, savedPages],
+    );
+
+    const otherAgentListed = await agentTool("agent-oc", { action: "list" }, true);
+    const listedCardPage = list(field(otherAgentListed.json, "pages")).find(
+      (page) => field(page, "pageId") === "page-card",
+    );
+    check(
+      "the write, show and list results give the agent a chat link that the chat reads back as a Dashboard page chip, and other hrefs are not page links",
+      cardCreated.chatLink === "[Launch plan](dashboard:page-card)" &&
+        shownCard.result.chatLink === "[Launch plan v2](dashboard:page-card)" &&
+        field(listedCardPage, "chatLink") === "[Launch plan v2](dashboard:page-card)" &&
+        dashboardPageLinkId("dashboard:page-card") === "page-card" &&
+        dashboardPageLinkId("dashboard:") === null &&
+        dashboardPageLinkId("dashboard:page card") === null &&
+        dashboardPageLinkId("https://example.com/dashboard:page-card") === null &&
+        dashboardPageLinkId("action:page-card") === null,
+      [cardCreated.chatLink, shownCard.result.chatLink, listedCardPage],
+    );
+
+    const cardPassword = "Card room 2026";
+    const agentCallsBefore = siteCalls.length;
+    const notAdmin = await agentTool("agent-ada", { action: "publish", pageId: "page-card" }, true, false);
+    const notOwner = await agentTool("agent-oc", { action: "publish", pageId: "page-card" }, true);
+    const shortPassword = await agentTool(
+      "agent-ada",
+      { action: "publish", pageId: "page-card", password: "short" },
+      true,
+    );
+    const notPublished = await agentTool("agent-ada", { action: "unpublish", pageId: "page-card" }, true);
+    const refusedCalls = siteCalls.length - agentCallsBefore;
+    const agentPublished = await agentTool(
+      "agent-ada",
+      { action: "publish", pageId: "page-card", password: cardPassword },
+      true,
+    );
+    const agentUpload = siteCalls.at(-1);
+    const beforeRewrite = siteCalls.length;
+    const agentRewrite = await agentTool(
+      "agent-ada",
+      { action: "write", pageId: "page-card", markdown: "Launch is next week." },
+      false,
+    );
+    const rewriteUploads = siteCalls.length - beforeRewrite;
+    const agentListed = await agentTool("agent-ada", { action: "list" }, false);
+    const listedCard = list(field(agentListed.json, "pages")).find((page) => field(page, "pageId") === "page-card");
+    const agentOpened = await agentTool("agent-ada", { action: "publish", pageId: "page-card", password: null }, true);
+    const openedUpload = siteCalls.at(-1);
+    const agentUnpublished = await agentTool("agent-ada", { action: "unpublish", pageId: "page-card" }, true);
+    const unpublishCall = siteCalls.at(-1);
+    check(
+      "an agent publishes its own page with a password, updates the public page with the password removed, and unpublishes it, but only for a page it made, with a valid password and when the requesters can administer the server",
+      !notAdmin.success &&
+        !notOwner.success &&
+        !shortPassword.success &&
+        !notPublished.success &&
+        refusedCalls === 0 &&
+        agentPublished.success &&
+        agentPublished.result.published === true &&
+        agentPublished.result.passwordProtected === true &&
+        typeof agentPublished.result.publicUrl === "string" &&
+        agentUpload?.call === "publish" &&
+        openSealed(agentUpload.html, cardPassword)?.includes("Launch moved") === true &&
+        agentRewrite.result.publicCopyOutdated === true &&
+        rewriteUploads === 0 &&
+        field(listedCard, "publicCopyOutdated") === true &&
+        field(listedCard, "publicPasswordProtected") === true &&
+        agentOpened.success &&
+        agentOpened.result.passwordProtected === false &&
+        openedUpload?.call === "replace" &&
+        openedUpload.html.includes("Launch is next week.") &&
+        agentUnpublished.success &&
+        agentUnpublished.result.published === false &&
+        unpublishCall?.call === "delete" &&
+        dashboardPagesStore.getSnapshot().pages.find((page) => page.id === "page-card")?.published === undefined,
+      [notAdmin, notOwner, shortPassword, notPublished, agentPublished, agentRewrite, agentOpened, agentUnpublished],
+    );
+    const pendingEdit = () =>
+      runDashboardPageTool(
+        dashboardPages.forAgents(),
+        "agent-ada",
+        { action: "write", pageId: "page-card", icon: "briefcase" },
+        [],
+        () => "unused",
+      );
+    const iconEdit = pendingEdit();
+    await agentTool(
+      "agent-ada",
+      { action: "write", pageId: "page-card", title: "New title", html: "<p>Fresh report</p>" },
+      false,
+    );
+    await Effect.runPromise(iconEdit);
+    const latest = dashboardPages.read("page-card");
+    await actPage(adaToken, {
+      type: "publish",
+      pageId: "page-card",
+      password: cardPassword,
+      expectedPublishedAt: null,
+    });
+    const directSite = siteCalls.at(-1);
+    const beforeWithdrawal = dashboardPages.read("page-card");
+    assert.ok(beforeWithdrawal?.publishedAt);
+    assert.ok(directSite && directSite.call === "publish");
+    await Effect.runPromise(dashboardPagesStore.clearPublicationForSite(directSite.siteId));
+    const afterSiteRemoval = await readPage(adaToken, "page-card");
+    check(
+      "Removing a hosted site from Settings withdraws its Dashboard link and keeps the private page",
+      field(field(afterSiteRemoval.body, "page"), "publicUrl") === undefined &&
+        field(field(afterSiteRemoval.body, "page"), "title") === "New title",
+      summary(afterSiteRemoval),
+    );
+    const beforeStaleRequest = siteCalls.length;
+    const staleUpdate = await actPage(adaToken, {
+      type: "publish",
+      pageId: "page-card",
+      expectedUpdatedAt: beforeWithdrawal.updatedAt,
+      expectedPublishedAt: beforeWithdrawal.publishedAt,
+    });
+    check(
+      "An update after withdrawal cannot publish a private page again",
+      staleUpdate.status === 409 &&
+        siteCalls.length === beforeStaleRequest &&
+        dashboardPages.read("page-card")?.publicUrl === undefined,
+      summary(staleUpdate),
+    );
+    const obsolete = pendingEdit();
+    const releaseUpload = Deferred.makeUnsafe<void>();
+    holdUpload = Deferred.await(releaseUpload);
+    const callsBeforeRace = siteCalls.length;
+    const racingPublish = actPage(adaToken, { type: "publish", pageId: "page-card" });
+    assert.ok(await siteCallCount(callsBeforeRace + 1));
+    const racingRemove = Effect.runPromise(dashboardPages.change({ type: "remove", pageId: "page-card" }));
+    await Effect.runPromise(Deferred.succeed(releaseUpload, undefined));
+    holdUpload = Effect.void;
+    const publishedBeforeRemoval = await racingPublish;
+    await racingRemove;
+    const race = siteCalls.slice(callsBeforeRace);
+    check(
+      "Removal during upload deletes the new public site before the private page disappears",
+      publishedBeforeRemoval.status === 200 &&
+        race.length === 2 &&
+        race[0]?.call === "publish" &&
+        race[1]?.call === "delete" &&
+        race[0].siteId === race[1].siteId &&
+        dashboardPages.read("page-card") === null,
+      race.map((entry) => entry.call),
+    );
+    const lateResult = await Effect.runPromise(obsolete);
+    check(
+      "A queued icon change keeps the newest title and content and cannot restore a deleted page",
+      latest?.icon === "briefcase" &&
+        latest.title === "New title" &&
+        latest.html === "<p>Fresh report</p>" &&
+        !lateResult.success &&
+        dashboardPages.read("page-card") === null,
+      latest?.title,
+    );
+
+    const orphan = await tool("agent-oc", { action: "write", title: "Temporary report", markdown: "Private figures" });
+    const orphanId = String(orphan.result.pageId);
+    await actPage(adaToken, { type: "publish", pageId: orphanId, password: cardPassword });
+    const old = dashboardPagesStore.getSnapshot().pages.find((page) => page.id === orphanId)?.published;
+    assert.ok(old);
+    const { expiresAt: _expiry, ...earlierPublication } = old;
+    await Effect.runPromise(
+      dashboardPagesStore.mutate({ type: "set-publication", pageId: orphanId, publication: earlierPublication }),
+    );
+    const beforeRefresh = dashboardPages.read(orphanId);
+    await actPage(adaToken, { type: "publish", pageId: orphanId });
+    const refreshedSite = siteCalls.at(-1);
+    check(
+      "An earlier report needs one explicit update at the same link with the same password",
+      beforeRefresh?.publicOutdated === true &&
+        refreshedSite?.call === "replace" &&
+        refreshedSite.siteId === old.siteId &&
+        openSealed(refreshedSite.html, cardPassword)?.includes("Private figures") === true &&
+        dashboardPages.read(orphanId)?.publicOutdated === undefined,
+      refreshedSite?.call,
+    );
+    await Effect.runPromise(
+      dashboardPagesStore.mutate({
+        type: "set-publication",
+        pageId: orphanId,
+        publication: { ...old, expiresAt: "2000-01-01T00:00:00Z" },
+      }),
+    );
+    const expired = await readPage(adaToken, orphanId);
+    const expiredTool = await tool("agent-oc", { action: "read", pageId: orphanId });
+    await actPage(adaToken, { type: "publish", pageId: orphanId });
+    const renewed = siteCalls.at(-1);
+    check(
+      "An expired link disappears from page and agent reads. Explicit publication uses a new site and keeps the password",
+      field(field(expired.body, "page"), "publicUrl") === undefined &&
+        !JSON.stringify(expiredTool).includes(old.publicUrl) &&
+        renewed?.call === "publish" &&
+        renewed.siteId !== old.siteId &&
+        openSealed(renewed.html, cardPassword)?.includes("Private figures") === true,
+      summary(expired),
+    );
+    hostSignedIn = false;
+    await Effect.runPromise(dashboardPages.removeAgent("agent-oc"));
+    const reloaded = new DashboardPagesStore(join(root, DASHBOARD_PAGES_FILE));
+    await Effect.runPromise(reloaded.initialize());
+    const pending = reloaded.pendingDeletes();
+    const nextDelete = siteCalls.length + 1;
+    const cleanup = new DashboardPagePublisher({
+      store: reloaded,
+      sites: fakeSites,
+      folder: artifactFolder,
+      apiOrigin: () => "https://api.openbot.run",
+      signedIn: () => hostSignedIn,
+      language: { locale: "en", translate: translateFor("en") },
+    });
+    cleanup.start();
+    hostSignedIn = true;
+    cleanup.resumeDeletes();
+    const resumed = await siteCallCount(nextDelete);
+    await Effect.runPromise(cleanup.whenIdle());
+    cleanup.stop();
+    check(
+      "An offline agent removal keeps only the site ID and resumes site deletion after restart and sign-in",
+      pending.length === 1 &&
+        pending[0] === renewed?.siteId &&
+        resumed &&
+        siteCalls.at(-1)?.call === "delete" &&
+        siteCalls.at(-1)?.siteId === renewed?.siteId &&
+        !reloaded.pendingDeletes().length &&
+        !reloaded.getSnapshot().pages.some((page) => page.id === orphanId),
+      [pending.length, resumed],
+    );
+
+    const cardPagePath = `${TEAM_API_ROUTES.agent.conversationPage("agent-ada")}?around=dashboard-card`;
+    const cardExclusion = () => {
+      const options = callsOf("readConversationPageFor").at(-1)?.[4];
+      return options && typeof options === "object" && "excludeDashboardPageEvents" in options
+        ? options.excludeDashboardPageEvents
+        : undefined;
+    };
+    const withPageCards = await call("GET", cardPagePath, { ...use, token: bobToken });
+    const withPageCardsExcluded = cardExclusion();
+    const withoutPageCards = await call("GET", cardPagePath, { token: bobToken, protocol: TEAM_PROTOCOL_V10 });
+    const withoutPageCardsExcluded = cardExclusion();
+    check(
+      "a conversation page keeps the Dashboard page cards only for a client with dashboard-pages-v1",
+      withPageCards.status === 200 &&
+        withPageCardsExcluded === false &&
+        withoutPageCards.status === 200 &&
+        withoutPageCardsExcluded === true,
+      [summary(withPageCards), withPageCardsExcluded, summary(withoutPageCards), withoutPageCardsExcluded],
     );
   }
 

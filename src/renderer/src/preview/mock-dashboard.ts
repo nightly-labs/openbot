@@ -4,6 +4,7 @@ import {
   type DashboardCardBody,
   type DashboardSnapshot,
   dashboardNearestSize,
+  dashboardSizeFits,
   type StorageDesktopApi,
 } from "@openbot/contracts/ipc";
 
@@ -125,7 +126,12 @@ export const MOCK_DASHBOARD: DashboardSnapshot = {
         "runs-week",
         "chief",
         "Runs this week",
-        { kind: "stat", value: "412", caption: "Up 18% from last week" },
+        {
+          kind: "stat",
+          value: "412",
+          caption: "vs last week",
+          change: { text: "18%", direction: "up", tone: "good" },
+        },
         1,
         1,
       ),
@@ -135,10 +141,53 @@ export const MOCK_DASHBOARD: DashboardSnapshot = {
       "spend-month",
       "chief",
       "Spend this month",
-      { kind: "stat", value: "$84.20", caption: "Of a $120 budget" },
+      {
+        kind: "stat",
+        value: "$84.20",
+        caption: "Of a $120 budget",
+        progress: { value: 84.2, max: 120, shape: "bar" },
+      },
       1,
       1,
       "Show what we spent this month",
+    ),
+    card(
+      "replies-trend",
+      "sales",
+      "Replies per day",
+      {
+        kind: "stat",
+        value: "27",
+        change: { text: "4 fewer", direction: "down", tone: "bad" },
+        trend: [18, 22, 31, 29, 35, 33, 31, 27],
+      },
+      2,
+      1,
+      "Track replies each day",
+    ),
+    card(
+      "tasks-done",
+      "chief",
+      "Tasks done",
+      { kind: "stat", value: "68%", caption: "34 of 50", progress: { value: 34, max: 50, shape: "ring" } },
+      1,
+      1,
+    ),
+    card(
+      "pipeline",
+      "sales",
+      "Pipeline",
+      {
+        kind: "numbers",
+        items: [
+          { value: "42", label: "Leads" },
+          { value: "17", label: "Calls" },
+          { value: "6", label: "Deals" },
+          { value: "$18.4k", label: "Won" },
+        ],
+      },
+      2,
+      1,
     ),
     card(
       "sales-note",
@@ -158,6 +207,59 @@ export const MOCK_DASHBOARD: DashboardSnapshot = {
     card("token-share", "chief", "Token share", SHARE, 2, 2),
     card("outbound", "sales", "Outbound emails", OUTBOUND, 2, 2, "Track the outbound funnel"),
     card("spend-week", "chief", "Spend per week", SPEND, 2, 2),
+  ],
+};
+
+const USAGE_REQUEST = "지금 내가 오픈봇 사용하는 통계를 대시보드로 만들어줘";
+const USAGE_DAYS = Array.from({ length: 30 }, (_, index) => index);
+const DAILY_ACTIVITY = chart(
+  ["type: line", "title: 하루 활동 추이"],
+  "day,내 메시지,봇 작업",
+  USAGE_DAYS.map((day) => `${isoDay(63 + day)},${wave(5, day, 30, 1.6)},${wave(6, day, 90, 12)}`),
+);
+const BUSIEST_AGENTS = chart(["type: bar", "title: 가장 바쁜 봇 TOP 8", "horizontal: true"], "봇,작업", [
+  "PM봇,2610",
+  "트윗마스터봇,720",
+  "고도개발봇,700",
+  "코드리뷰봇,340",
+  "디자이너봇,285",
+  "X 성장 코치,272",
+  "게임아트봇,215",
+  "게임개발자봇,150",
+]);
+const MODEL_TOKENS = chart(["type: pie", "title: 모델별 토큰 사용", "unit: M tokens"], "model,tokens", [
+  "claude-opus-5-5,7893.7",
+  "opencode-go/deepseek-v4,2814.8",
+  "commandcode/deepseek-v4-pro,2297.5",
+  "claude-sonnet-5-5,1349.3",
+  "gemini-4-neon,878.2",
+  "claude-fable-5-2,110.7",
+]);
+const ACTIVE_HOURS = chart(
+  ["type: bar", "title: 내가 주로 쓰는 시간대"],
+  "hour,메시지",
+  Array.from(
+    { length: 24 },
+    (_, hour) => `${String(hour).padStart(2, "0")}시,${wave(hour, hour, 50, 0) + (hour >= 6 ? 30 : 0)}`,
+  ),
+);
+
+export const MOCK_DASHBOARD_USAGE: DashboardSnapshot = {
+  revision: 1,
+  cards: [
+    card(
+      "usage-messages",
+      "chief",
+      "이번 달 내 메시지",
+      { kind: "stat", value: "1263", caption: "최근 30일 내 메시지 · 봇 33개 사용" },
+      1,
+      1,
+      USAGE_REQUEST,
+    ),
+    card("usage-daily", "chief", "하루 활동 추이", DAILY_ACTIVITY, 3, 2, USAGE_REQUEST),
+    card("usage-agents", "chief", "가장 바쁜 봇 TOP 8", BUSIEST_AGENTS, 2, 2, USAGE_REQUEST),
+    card("usage-models", "chief", "모델별 토큰 사용", MODEL_TOKENS, 2, 2, USAGE_REQUEST),
+    card("usage-hours", "chief", "내가 주로 쓰는 시간대", ACTIVE_HOURS, 4, 2, USAGE_REQUEST),
   ],
 };
 
@@ -188,6 +290,86 @@ export const MOCK_DASHBOARD_ALL_CHARTS: DashboardSnapshot = {
     const size = dashboardNearestSize(body, 2, 2) ?? { cols: 2, rows: 2 };
     return card(id, agentId, chartTitle(body), body, size.cols, size.rows);
   }),
+};
+
+const NUMBER_FORMS: readonly [string, string, DashboardCardBody][] = [
+  ["plain", "Leads found", { kind: "stat", value: "1,240", caption: "Since Monday" }],
+  [
+    "change",
+    "Runs this week",
+    { kind: "stat", value: "412", caption: "vs last week", change: { text: "18%", direction: "up", tone: "good" } },
+  ],
+  [
+    "long",
+    "Revenue this year",
+    {
+      kind: "stat",
+      value: "$1,284,930",
+      caption: "Before tax",
+      change: { text: "3.2%", direction: "down", tone: "bad" },
+    },
+  ],
+  [
+    "bar",
+    "Spend this month",
+    { kind: "stat", value: "$84.20", caption: "Of a $120 budget", progress: { value: 84.2, max: 120, shape: "bar" } },
+  ],
+  [
+    "ring",
+    "Tasks done",
+    { kind: "stat", value: "68%", caption: "34 of 50", progress: { value: 34, max: 50, shape: "ring" } },
+  ],
+  [
+    "trend",
+    "Replies per day",
+    {
+      kind: "stat",
+      value: "27",
+      caption: "Last 8 days",
+      change: { text: "4 fewer", direction: "down", tone: "bad" },
+      trend: [18, 22, 31, 29, 35, 33, 31, 27],
+    },
+  ],
+  [
+    "pair",
+    "Inbox",
+    {
+      kind: "numbers",
+      items: [
+        { value: "128", label: "Unread" },
+        { value: "9", label: "Flagged" },
+      ],
+    },
+  ],
+  [
+    "four",
+    "Pipeline",
+    {
+      kind: "numbers",
+      items: [
+        { value: "42", label: "Leads" },
+        { value: "17", label: "Calls" },
+        { value: "6", label: "Deals" },
+        { value: "$18.4k", label: "Won" },
+      ],
+    },
+  ],
+];
+
+const NUMBER_FORM_SIZES: readonly [number, number][] = [
+  [1, 1],
+  [2, 1],
+  [1, 2],
+  [2, 2],
+];
+
+export const MOCK_DASHBOARD_NUMBER_FORMS: DashboardSnapshot = {
+  revision: 1,
+  cards: NUMBER_FORM_SIZES.flatMap(([cols, rows]) =>
+    NUMBER_FORMS.filter(([, , body]) => dashboardSizeFits(body, cols, rows)).map(([id, title, body]) =>
+      card(`${id}-${cols}x${rows}`, "chief", `${title} ${cols}×${rows}`, body, cols, rows),
+    ),
+  ),
 };
 
 export function createMockDashboard(

@@ -44,7 +44,7 @@ function renamable(props: ThreadHeaderProps, thread: ThreadItem | undefined): bo
 
 function ThreadTab(props: {
   thread: ThreadItem;
-  icon: (() => JSX.Element) | undefined;
+  icon: ((id: string) => JSX.Element) | undefined;
   menuOpen: boolean;
   onClose: () => void;
   onMove: (step: -1 | 1) => void;
@@ -105,7 +105,11 @@ function ThreadTab(props: {
         }}
       >
         <span class="agent-threads-tab-icon">
-          <ThreadTabIcon status={props.thread.status} unread={props.thread.unread} idle={props.icon} />
+          <ThreadTabIcon
+            status={props.thread.status}
+            unread={props.thread.unread}
+            idle={() => props.icon?.(props.thread.id)}
+          />
         </span>
         <X class="agent-threads-tab-x" />
       </span>
