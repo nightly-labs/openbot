@@ -111,6 +111,9 @@ export const messages = {
   "error.team.sideQuestionUnsupported": "此连接不支持顺带提问。",
   "error.team.liveVoiceUnsupported": "该服务器不支持 Codex 实时语音，请更新运行它的电脑上的 OpenBot。",
   "error.team.geminiLiveVoiceUnsupported": "该服务器不支持 Gemini 实时语音，请更新运行它的电脑上的 OpenBot。",
+  "error.team.voiceTranscriptionUnsupported": "该服务器不支持听写。请在运行它的电脑上更新 OpenBot。",
+  "error.team.clientBrowserUnsupported": "该服务器不支持共享 Chrome 标签页。请在运行它的电脑上更新 OpenBot。",
+  "error.team.clientBrowserCommandUnknown": "助手不再等待这个 Chrome 操作。",
   "error.team.routineFlowsUnsupported": "该服务器不支持自动化任务流程。请在运行它的电脑上更新 OpenBot。",
   "error.team.routineCanvasTooLarge":
     "该自动化任务画布太大，无法发送到此设备。请在运行该服务器的电脑上缩短自动化任务的指令。",
@@ -183,6 +186,8 @@ export const messages = {
   "error.team.profileGenerationUnsupported": "此客户端不支持生成资料。",
   "error.team.searchQueryRequired": "需要有效的搜索关键词。",
   "error.team.agentAnalyticsUnsupported": "此客户端不支持助手分析。",
+  "error.team.serverRecapUnsupported": "该客户端不支持你的 OpenBot 年度回顾。",
+  "error.team.serverRecapUnavailable": "该年份没有你的 OpenBot 年度回顾。",
   "error.team.membersCannotDeleteAgents": "成员不能删除智能体。",
   "error.team.membersCannotHideAgents": "成员不能隐藏或恢复智能体。",
   "error.team.avatarType": "请选用 PNG、JPEG 或 WebP 格式的图片。",

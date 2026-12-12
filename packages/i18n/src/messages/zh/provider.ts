@@ -193,7 +193,15 @@ export const messages = {
     "在主机上保存 Gemini API 密钥。保存后会替代 Google 账号登录。若要用 Google 登录，请先移除密钥，再在 Gemini 行上选择“连接”。",
   "provider.geminiKey.label": "Gemini API 密钥",
   "provider.claudeKey.title": "Anthropic API 密钥",
+  "provider.claudeKey.description":
+    "在主机上保存 Anthropic API 密钥。Anthropic 按该密钥的 API 额度对每个请求计费，而不是按你的 Claude 套餐。如需为某个助手使用它，请在该助手的模型菜单中选择 API 密钥账号。Claude 未登录时，所有助手都使用该密钥。",
   "provider.claudeKey.label": "Anthropic API 密钥",
+  "provider.codexKey.title": "使用 OpenAI API 密钥登录",
+  "provider.codexKey.description":
+    "Codex 会把密钥保存在这台电脑上。OpenAI 按该密钥对每个请求计费，而不是按你的 ChatGPT 套餐。如需重新使用该套餐，请断开账号并连接 ChatGPT。",
+  "provider.codexKey.descriptionHost":
+    "Codex 会把密钥保存在主机上。OpenAI 按该密钥对每个请求计费，而不是按你的 ChatGPT 套餐。如需重新使用该套餐，请断开账号并连接 ChatGPT。",
+  "provider.codexKey.label": "OpenAI API 密钥",
   "provider.codexAccountKey.description":
     "Codex 将密钥保存在这台电脑上，仅供此账号使用。OpenAI 按密钥对每个请求计费，而不是按 ChatGPT 套餐。其他账号不受影响。",
   "provider.codexAccountKey.descriptionHost":
@@ -334,6 +342,11 @@ export const messages = {
   "provider.settings.geminiKeyInUse": "Gemini 使用此密钥，而不是你的 Google AI 套餐。不会显示该套餐的用量。",
   "provider.settings.geminiKeyReplacesAccount":
     "已保存的 Gemini API 密钥代替 Google 登录使用。要使用 Google 套餐及其模型，请删除该密钥。",
+  "provider.settings.claudeKeyInUse":
+    "Anthropic 按该密钥的 API 额度计费，而不是按你的 Claude 套餐。请在助手的模型菜单中选择 API 密钥账号。Claude 未登录时，所有助手都使用该密钥。",
+  "provider.settings.codexKeyInUse":
+    "ChatGPT 使用该密钥，而不是你的 ChatGPT 套餐。OpenAI 按该密钥对每个请求计费。套餐的用量不会显示。",
+  "provider.settings.codexKeyAlternative": "或者使用 OpenAI API 密钥登录。OpenAI 按该密钥对每个请求计费。",
   "provider.settings.museKeyInUse": "Muse 使用此密钥，而不是你的登录。要使用你的登录，请移除该密钥。",
   "provider.settings.addKey": "新增密钥",
   "provider.settings.changeKey": "更改密钥",

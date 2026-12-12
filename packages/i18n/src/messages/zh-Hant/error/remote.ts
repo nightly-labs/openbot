@@ -220,6 +220,9 @@ export const messages = {
   "error.remote.localServerShared": "另一個帳號正在使用這個本機工作區。OpenBot 無法透過目前帳號刪除它。",
   "error.remote.localServerCleanupPending": "OpenBot 未能移動所有伺服器檔案。下次啟動時將重試。",
   "error.remote.localServerBusy": "請等待這台電腦上的助手、工作流和檔案傳輸完成，然後重試。",
+  "error.remote.localServerNotFound": "該伺服器不在這台電腦上。",
   "error.remote.localServerAccountRemovalFailed":
     "伺服器已在其電腦上刪除，但帳戶中仍列出它。請再次刪除以將其從帳戶中移除。",
+  "error.remote.localServerLimit": "這台電腦上最多可以有 {limit} 台伺服器。請刪除一台後再建立新的。",
+  "error.remote.localServersReadOnly": "該版本的 OpenBot 無法讀取這台電腦上的伺服器清單。請更新 OpenBot。",
 } as const satisfies PartialTranslation<typeof source>;

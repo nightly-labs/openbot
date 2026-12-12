@@ -190,6 +190,9 @@ export const messages = {
   "error.backend.agentIdUnknown": "沒有 ID 為 {id} 的助手。請用 openbot.list_agents 取得 ID，然後重試。",
   "error.backend.agentIdNear":
     "沒有 ID 為 {id} 的助手。助手 {name} 的 ID {nearId} 幾乎相同。如果你指的是該助手，請用它的 ID 重試。",
+  "error.backend.replyReferenceUnknown":
+    "replyToMessageId {id} 沒有對應的訊息。請使用你所回覆訊息的 Message ID，或省略 replyToMessageId。",
+  "error.backend.replyReferenceRequests": "本輪中來自這些收件人的訊息：{ids}。",
   "error.backend.attachBetween": "附加 1 到 {limit} 個檔案。",
   "error.backend.attachmentNotFile": "附件不是一個檔案：{path}",
   "error.backend.generatedImageTooLarge": "生成的圖片超過 100 MB 的上限。",
@@ -339,8 +342,20 @@ export const messages = {
     "{provider} 無法取得 GitHub 工具，因為 GitHub 沒有響應。請在 市場、應用 中開啟 GitHub，如果它提示，請重新連線。然後開始新的聊天再試一次。",
   "error.backend.computerUseNotStarted":
     "{provider} 無法啟動 Computer Use，所以智慧體現在無法使用其他應用。請開始新的聊天再試一次。如果再次失敗，請重新啟動 OpenBot，並在 設定、Computer Use 中檢查設定。",
+  "error.backend.mcpAppReconnect":
+    "ChatGPT 上的 {name} 要求你重新登入。請在 ChatGPT 上重新連線 {name}，然後再次詢問助手。",
+  "error.backend.mcpAppAutoReview":
+    "助手的存取權限為「先詢問」或「完全訪問」時，該 ChatGPT 應用無法執行。該應用需要 Codex 的自動審批審核，OpenBot 暫不支援。你可以在助手設定中把存取權限改為「僅限工作區」，然後再次詢問助手。",
+  "error.backend.mcpServerSignInPage":
+    "MCP 伺服器 {name} 要求你在網頁上登入。OpenBot 不會為伺服器開啟該頁面，因此拒絕了請求。請在「市場」的「應用」中開啟 {name} 並登入，然後再次詢問助手。",
+  "error.backend.mcpServerRequestDeclined": "MCP 伺服器 {name} 提出了 OpenBot 無法顯示的請求，因此 OpenBot 拒絕了它。",
+  "error.backend.mcpRequestDeclined": "某個 MCP 伺服器提出了 OpenBot 無法顯示的請求，因此 OpenBot 拒絕了它。",
   "error.backend.mcpOAuthProxyUnavailable": "OpenBot 無法為該伺服器啟動本機登入連線。請重新啟動 OpenBot 後重試。",
   "error.backend.mcpOAuthSignInNeeded": "該 MCP 伺服器的登入已結束。使用者必須在 OpenBot 中重新登入。",
+  "error.backend.mcpOAuthRequestRefused":
+    "MCP 伺服器拒絕了該請求，但對它的登入仍然有效。可能是該帳號無權使用該工具，或登入時沒有授予全部所需權限。使用者可以在該服務中檢查帳號的方案和權限，或在 OpenBot 中重新登入該伺服器，並允許它請求的所有權限。",
+  "error.backend.mcpOAuthScopeNeeded":
+    "該請求需要 MCP 伺服器獲得比目前登入更多的權限。該登入會保留給其他工具使用。使用者必須在 OpenBot 中重新登入該伺服器，並允許它請求的權限。",
   "error.backend.mcpServerUnreachable": "OpenBot 無法連線該伺服器。請檢查 URL 和你的網路。",
   "error.backend.mcpServerCertificateUntrusted":
     "OpenBot 不信任該伺服器的安全證書。請確認執行 OpenBot 的電腦信任此證書。如果你是在 OpenBot 啟動後才信任它的，請在那台電腦上退出 OpenBot，然後重新開啟。",
@@ -477,6 +492,13 @@ export const messages = {
   "error.backend.browserViewProtected": "認證期間，瀏覽器檢視受到保護。",
   "error.backend.browserPreviewPageChanged": "預覽期間瀏覽器頁面發生了變化。請重試。",
   "error.backend.browserInputProtected": "認證期間，瀏覽器輸入受到保護。",
+  "error.backend.browserClickMoved":
+    "沒有點選任何內容。指標靠近時，頁面移動了目標，點選落到了 {element} 上。請重新取得快照。",
+  "error.backend.browserTypingFocusMoved": "輸入前，頁面把焦點從目標移開了。沒有輸入任何內容。請重新取得快照。",
+  "error.backend.browserTypingFocusMovedWhileTyping":
+    "文字輸入完成前，頁面把焦點移開了。輸入框中只有文字的前半部分。請重新取得快照並檢查輸入框，然後再輸入。",
+  "error.backend.browserTypingSubmitSkipped":
+    "文字已在輸入框中，但頁面把焦點移開了，所以沒有傳送 Enter。不要再次輸入這段文字。請重新取得快照。",
   "error.backend.mcpServerHttpCredentials": "該伺服器返回了 {status}。請檢查 API 金鑰或其他憑據。",
   "error.backend.mcpServerHttpUrl": "該伺服器返回了 {status}。請檢查 URL。連結可能有誤、已過期或已被刪除。",
   "error.backend.mcpServerTemporaryFailure": "{host} 目前出現問題。請幾分鐘後再試。",

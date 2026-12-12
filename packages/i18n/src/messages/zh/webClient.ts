@@ -26,6 +26,12 @@ export const messages = {
   "webClient.phoneApp.ios": "下载 iPhone 版",
   "webClient.phoneApp.android": "下载 Android 版",
   "webClient.phoneApp.continue": "在浏览器中继续",
+  "webClient.extension.title": "允许 OpenBot 扩展程序？",
+  "webClient.extension.description":
+    "之后，该浏览器中的 OpenBot 扩展程序可以使用 {email}：你的服务器、助手和对话。你可以在账号的设备列表中结束授权。",
+  "webClient.extension.allow": "允许",
+  "webClient.extension.failed": "扩展程序未登录。请从扩展程序重试。",
+  "webClient.extension.done": "你可以关闭该标签页，回到扩展程序。",
   "webClient.notice.connecting": "正在与你的服务器建立连接",
   "webClient.notice.findingHosts": "正在寻找你的服务器",
   "webClient.notice.hostsFailed": "你的服务器加载失败",

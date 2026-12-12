@@ -219,6 +219,9 @@ export const messages = {
   "error.remote.localServerShared": "另一个账号正在使用这个本地工作区。OpenBot 无法通过当前账号删除它。",
   "error.remote.localServerCleanupPending": "OpenBot 未能移动所有服务器文件。下次启动时将重试。",
   "error.remote.localServerBusy": "请等待这台电脑上的助手、工作流和文件传输完成，然后重试。",
+  "error.remote.localServerNotFound": "该服务器不在这台电脑上。",
   "error.remote.localServerAccountRemovalFailed":
     "服务器已在其电脑上删除，但账户中仍列出它。请再次删除以将其从账户中移除。",
+  "error.remote.localServerLimit": "这台电脑上最多可以有 {limit} 台服务器。请删除一台后再创建新的。",
+  "error.remote.localServersReadOnly": "该版本的 OpenBot 无法读取这台电脑上的服务器列表。请更新 OpenBot。",
 } as const satisfies PartialTranslation<typeof source>;
