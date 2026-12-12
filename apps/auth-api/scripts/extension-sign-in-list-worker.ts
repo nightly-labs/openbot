@@ -156,8 +156,7 @@ function service(
     ...env,
     DB: observedD1(database),
     EXTENSION_SIGN_IN_LIST_MODE: clock.mode === "off" ? "off" : "object",
-    TRUTH_ADD_BACK_CUTS: clock.mode === "replica" || clock.mode === "store" ? "list" : "off",
-    EXTENSION_SIGN_IN_LIST_STORE: clock.mode === "store" ? "on" : "off",
+    TRUTH_ADD_BACK_CUTS: clock.mode === "replica" ? "list" : clock.mode === "store" ? "list,list-store" : "off",
     AUTH_EXPOSE_DEVELOPMENT_CODE: "true",
   };
   const schedule = (work: Effect.Effect<void>) => {

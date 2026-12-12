@@ -25,7 +25,6 @@ export interface AccountLiveBindings extends TruthAddBackCutBindings {
   readonly ACCOUNT_LIVE_SIGN_IN_STATE?: string;
   readonly HOST_LIST_COPY_MODE?: string;
   readonly EXTENSION_SIGN_IN_LIST_MODE?: string;
-  readonly EXTENSION_SIGN_IN_LIST_STORE?: string;
 }
 
 export function accountLiveTicketsOn(bindings: AccountLiveBindings): boolean {
@@ -193,7 +192,7 @@ function signInListCacheOn(bindings: AccountLiveBindings): boolean {
 }
 
 function signInListStoreOn(bindings: AccountLiveBindings): boolean {
-  return signInListCacheOn(bindings) && bindings.EXTENSION_SIGN_IN_LIST_STORE?.trim() === "on";
+  return signInListCacheOn(bindings) && truthAddBackCuts(bindings).has("list-store");
 }
 
 function signInListMissReads(bindings: AccountLiveBindings): SignInListMissReads {
