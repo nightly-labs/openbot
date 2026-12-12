@@ -131,7 +131,9 @@ describe("channel shown messages index migration", () => {
     expect(olderExtentPlan(db).some((detail) => detail.includes(INDEX))).toBe(false);
     migrateToIndex(db);
     expect([olderExtent(db, 6), olderExtent(db, 4), olderExtent(db, 2)]).toEqual(before);
-    expect(olderExtentPlan(db).filter((detail) => detail.includes(`USING INDEX ${INDEX}`))).toHaveLength(2);
+    expect(
+      olderExtentPlan(db).filter((detail) => /USING (COVERING )?INDEX channel_messages_shown_sequence\b/.test(detail)),
+    ).toHaveLength(2);
   });
 
   it("rolls back the index and the marker after a late failure, then retries", () => {

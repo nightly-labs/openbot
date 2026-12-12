@@ -21,7 +21,6 @@ const SETTLED_TASKS = 3_000;
 const SNAPSHOT_HISTORY = 2_000;
 const RUNS = 5;
 const ANSWER_BODY = " Details of the earlier work.".repeat(50);
-const SHOWN_MESSAGES_INDEX = "channel_messages_shown_sequence";
 const EXTENT_CURSOR = HISTORY_MESSAGES - 50;
 
 const agent = (id: string, name: string): AgentSummary => ({
@@ -274,7 +273,8 @@ try {
   };
   assert.equal(extent.olderCount, EXTENT_CURSOR - 1, "The channel did not count every older message.");
   assert.equal(
-    report.olderExtent.plan.filter((detail) => detail.includes(`USING INDEX ${SHOWN_MESSAGES_INDEX}`)).length,
+    report.olderExtent.plan.filter((detail) => /USING (COVERING )?INDEX channel_messages_shown_sequence\b/.test(detail))
+      .length,
     2,
     "The older message count does not read through the index of shown messages.",
   );
