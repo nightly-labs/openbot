@@ -142,10 +142,11 @@ export function createRemoteFileReceiver<E, R>(
   function expire(id: string) {
     const entry = downloads.get(id);
     const stopped = entry !== undefined && !entry.complete;
-    if (stopped && paused()) return touch(id);
+    if (stopped && !waiters.has(id) && paused()) return touch(id);
     fail(id, sourceText("error.remote.downloadTimeout"));
     if (!stopped) return;
-    stalled(entry.requestId, cancelInactive(id).pipe(Effect.tap(() => Effect.sync(() => rememberCancelled(id)))));
+    rememberCancelled(id);
+    stalled(entry.requestId, cancelInactive(id).pipe(Effect.tapError(() => Effect.sync(() => cancelled.delete(id)))));
   }
   function touch(id: string) {
     const entry = downloads.get(id);
@@ -447,6 +448,7 @@ export function createRemoteFileReceiver<E, R>(
     clear() {
       for (const id of downloads.keys()) remove(id);
       ended.clear();
+      cancelled.clear();
       for (const waiter of waiters.values()) {
         clearTimeout(waiter.timer);
         waiter.reject(new Error(sourceText("error.remote.attachmentConnectionClosed")));
