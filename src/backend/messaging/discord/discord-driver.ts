@@ -224,6 +224,10 @@ class DiscordAdapter implements MessagingAdapter {
     return firstId;
   });
 
+  fileBytesLimit(): number {
+    return DISCORD_UPLOAD_BYTES_LIMIT;
+  }
+
   readonly upload = Effect.fnUntraced(function* (
     this: DiscordAdapter,
     target: MessageTarget,

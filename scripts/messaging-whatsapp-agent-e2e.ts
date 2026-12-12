@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, truncateSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -542,6 +542,20 @@ try {
       const mediaId = image.image?.id ?? "";
       assert.deepEqual(Buffer.from(platform.media.get(mediaId)?.bytes ?? []), PNG, "The uploaded bytes changed.");
       return { mediaId, messages: platform.sent.slice(sent).map((entry) => entry.type) };
+    });
+
+    await step("files: a file over the WhatsApp limit refuses the post before any part is sent", async () => {
+      const path = join(root, "archive.zip");
+      writeFileSync(path, "");
+      truncateSync(path, WHATSAPP_AGENT_LIMITS.fileBytes + 1);
+      const sent = platform.sent.length;
+      const result = await post(agents, muse, { place: OWNER, text: "Here is the archive", files: [path] }, [
+        { name: "archive.zip", path, mimeType: "application/zip" },
+      ]);
+      assert.equal(result.success, false, result.text);
+      assert.match(result.text, /archive\.zip is larger than 16 MB, the WhatsApp limit/);
+      assert.equal(platform.sent.length, sent, "A part of the post was sent.");
+      return { error: result.text };
     });
 
     await step("inbound file: a voice note is downloaded with the key and given to the agent", async () => {
