@@ -169,8 +169,8 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
         }),
         voice.prepareModel(),
       ]);
-      deps.setVoiceLivePreview?.(livePreview);
       if (resources.voiceDisposed || resources.voiceRequestGeneration !== generation) return;
+      deps.setVoiceLivePreview?.(livePreview);
       if (modelStatus.phase !== "ready") {
         deps.setVoicePhase("idle");
         deps.setVoiceModelProgress(null);
