@@ -1,22 +1,28 @@
 import { type ChildProcess, execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { type FSWatcher, readFileSync, watch } from "node:fs";
 import { promisify } from "node:util";
+import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
-import { Effect, Schema } from "effect";
+import { Effect, Fiber, Schedule, Schema } from "effect";
 
 const logger = createOpenBotLogger("agent-process-scope");
 const execFileAsync = promisify(execFile);
 
 const USER_MANAGER_CGROUP = /^0::(\/.*\/user@\d+\.service)\//mu;
 const OOM_KILLS = /^oom_kill (\d+)$/mu;
-const HOST_VM_STAT = "/proc/vmstat";
 const AGENT_SCOPE_SLICE = "app.slice";
 const SCOPE_START_TIMEOUT_MS = 5_000;
-const SHORTAGE_WINDOW_MS = 60_000;
+const SCOPE_WATCH_TRIES = 40;
+const SCOPE_WATCH_INTERVAL = "50 millis";
+const OOM_EXIT_WINDOW_MS = 10_000;
 
 class AgentScopeStartFailed extends Schema.TaggedError<AgentScopeStartFailed>()("AgentScopeStartFailed", {
+  cause: Schema.Defect(),
+}) {}
+
+class AgentScopeWatchFailed extends Schema.TaggedError<AgentScopeWatchFailed>()("AgentScopeWatchFailed", {
   cause: Schema.Defect(),
 }) {}
 
@@ -33,28 +39,26 @@ export function placeInAgentProcessScope(child: ChildProcess): void {
   const manager = userManagerCgroup;
   if (manager === null || pid === undefined) return;
   const unit = `openbot-agent-${pid}-${randomBytes(4).toString("hex")}.scope`;
-  const scopeEvents = `/sys/fs/cgroup${manager}/${AGENT_SCOPE_SLICE}/${unit}/memory.events`;
-  const hostKillsAtStart = readOomKills(HOST_VM_STAT);
-  Effect.runFork(startAgentScope(pid, unit));
+  const oomKills = scopeOomKills(`/sys/fs/cgroup${manager}/${AGENT_SCOPE_SLICE}/${unit}/memory.events`);
+  const placing = Effect.runFork(
+    startAgentScope(pid, unit).pipe(Effect.flatMap((started) => (started ? oomKills.watch : Effect.void))),
+  );
   child.once("exit", (_code, signal) => {
-    if (signal !== "SIGKILL") return;
-    const scopeKills = readOomKills(scopeEvents);
-    const hostKills = readOomKills(HOST_VM_STAT);
-    const killedForMemory =
-      scopeKills !== null
-        ? scopeKills > 0
-        : hostKills !== null && hostKillsAtStart !== null && hostKills > hostKillsAtStart;
-    if (killedForMemory) shortageAt = Date.now();
+    Effect.runFork(Fiber.interrupt(placing));
+    if (signal === "SIGKILL" && oomKills.roseJustNow()) shortageAt = Date.now();
+    oomKills.close();
   });
 }
 
 export function agentScopeLowMemoryStopText(provider: string): string | null {
-  if (shortageAt === null || Date.now() - shortageAt > SHORTAGE_WINDOW_MS) return null;
+  const at = shortageAt;
+  shortageAt = null;
+  if (at === null || Date.now() - at > OOM_EXIT_WINDOW_MS) return null;
   return sourceText("error.provider.lowMemoryStoppedComputer", { provider });
 }
 
 const startAgentScope = Effect.fn("AgentProcessScope.start")(function* (pid: number, unit: string) {
-  yield* Effect.tryPromise({
+  return yield* Effect.tryPromise({
     try: (signal) =>
       execFileAsync(
         "busctl",
@@ -88,18 +92,59 @@ const startAgentScope = Effect.fn("AgentProcessScope.start")(function* (pid: num
       ),
     catch: (cause) => new AgentScopeStartFailed({ cause }),
   }).pipe(
+    Effect.as(true),
     Effect.catch((error) =>
       Effect.sync(() => {
-        if (userManagerCgroup === null || !isRunning(pid)) return;
-        userManagerCgroup = null;
-        logger.info(
-          "Agent processes stay in the OpenBot scope: systemd did not start a scope for them.",
-          toLogValue(error.cause),
-        );
+        stopUsingScopesAfter(pid, error);
+        return false;
       }),
     ),
   );
 });
+
+function stopUsingScopesAfter(pid: number, error: AgentScopeStartFailed): void {
+  const timedOut = isDynamicRecord(error.cause) && error.cause.killed === true;
+  if (userManagerCgroup === null || timedOut || !isRunning(pid)) return;
+  userManagerCgroup = null;
+  logger.info(
+    "Agent processes stay in the OpenBot scope: systemd did not start a scope for them.",
+    toLogValue(error.cause),
+  );
+}
+
+function scopeOomKills(events: string) {
+  let seen = 0;
+  let seenAt: number | null = null;
+  let watcher: FSWatcher | null = null;
+  const look = () => {
+    const kills = readOomKills(events);
+    if (kills === null || kills <= seen) return;
+    seen = kills;
+    seenAt = Date.now();
+  };
+  const watchEvents = Effect.try({
+    try: () => watch(events, look),
+    catch: (cause) => new AgentScopeWatchFailed({ cause }),
+  }).pipe(
+    Effect.retry({ times: SCOPE_WATCH_TRIES, schedule: Schedule.spaced(SCOPE_WATCH_INTERVAL) }),
+    Effect.flatMap((opened) =>
+      Effect.sync(() => {
+        watcher = opened;
+        opened.on("error", () => opened.close());
+        look();
+      }),
+    ),
+    Effect.catch(() => Effect.void),
+  );
+  return {
+    watch: watchEvents,
+    roseJustNow: () => {
+      look();
+      return seenAt !== null && Date.now() - seenAt <= OOM_EXIT_WINDOW_MS;
+    },
+    close: () => watcher?.close(),
+  };
+}
 
 function isRunning(pid: number): boolean {
   try {

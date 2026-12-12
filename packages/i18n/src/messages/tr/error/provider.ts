@@ -352,7 +352,7 @@ export const messages = {
   "error.provider.lowMemoryStoppedHosted":
     "{provider}, bu sunucunun belleği azken durdu. Aynı anda daha az ajanın çalışmasını sağlayın, sonra mesajı yeniden gönderin. Daha büyük bir plan sunucuya daha fazla bellek sağlar.",
   "error.provider.lowMemoryStoppedComputer":
-    "{provider}, bu bilgisayarın belleği bittiği için durdu. OpenBot onu yeniden başlatır. Aynı anda daha az ajanın çalışmasını sağlayın, sonra mesajı yeniden gönderin.",
+    "{provider}, bu bilgisayarın belleği bittiği için durdu. Aynı anda daha az ajanın çalışmasını sağlayın, sonra mesajı yeniden gönderin.",
   "error.provider.chatgptPageFailed": "ChatGPT bağlantı sayfası OpenBot tarafından açılamadı.",
   "error.provider.noneReady": "Hazır bir ajan sağlayıcısı yok.",
   "error.provider.claudeTurnActive": "Bağlamını yenilemeden önce etkin Claude turunu bekleyin.",

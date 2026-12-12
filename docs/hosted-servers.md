@@ -883,7 +883,10 @@ process into its own scope, `app.slice/openbot-agent-<pid>-<id>.scope`, with `OO
 (`src/backend/agent-process-scope.ts`). An OOM kill in that scope then does not stop the scope of the
 app, which has the default `OOMPolicy=stop`. Scopes take `OOMPolicy` from systemd 253; on an older
 systemd, or when `busctl` fails, the provider stays in the app scope. When a provider stops with
-SIGKILL and its scope counted an OOM kill, the chat says that the computer ran out of memory.
+SIGKILL and its scope counted a new OOM kill in the 10 s before (OpenBot watches the scope's
+`memory.events`), the chat says that the computer ran out of memory. A `busctl` timeout skips only that
+process; other failures keep all later providers in the app scope for the session. A child that a
+provider starts before the move (about 10 to 30 ms) stays in the app scope.
 `scripts/agent-process-scope-e2e.ts` checks this on a user manager with systemd 253 or later.
 
 The unit (`openbot.service`):

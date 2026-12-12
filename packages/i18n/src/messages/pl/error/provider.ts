@@ -348,7 +348,7 @@ export const messages = {
   "error.provider.lowMemoryStoppedHosted":
     "{provider} zatrzymał się, gdy na tym serwerze brakowało pamięci. Pozwól pracować mniejszej liczbie agentów naraz, a potem wyślij wiadomość ponownie. Większy plan daje serwerowi więcej pamięci.",
   "error.provider.lowMemoryStoppedComputer":
-    "{provider} zatrzymał się, bo na tym komputerze zabrakło pamięci. OpenBot uruchomi go ponownie. Pozwól pracować mniejszej liczbie agentów naraz, a potem wyślij wiadomość ponownie.",
+    "{provider} zatrzymał się, bo na tym komputerze zabrakło pamięci. Pozwól pracować mniejszej liczbie agentów naraz, a potem wyślij wiadomość ponownie.",
   "error.provider.chatgptPageFailed": "Nie udało się otworzyć strony połączenia ChatGPT.",
   "error.provider.noneReady": "Żaden dostawca agentów nie jest gotowy.",
   "error.provider.claudeTurnActive": "Zaczekaj na zakończenie aktywnej tury Claude, zanim odświeżysz jego kontekst.",
