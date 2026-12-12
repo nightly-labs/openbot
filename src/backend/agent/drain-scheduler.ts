@@ -1402,6 +1402,39 @@ export class DrainScheduler {
               this.#providerTurnHolds.add(laneKey({ agentId: delivery.recipientAgentId, taskId: laneId }));
             return;
           }
+          if (
+            providerStartFailed &&
+            error instanceof ProviderSignInError &&
+            this.#accountSignedOut(requestedRun) &&
+            !channelDelivery &&
+            !messagingDelivery &&
+            this.#hooks.mayFailOver(delivery.recipientAgentId)
+          ) {
+            this.#usageLimits.failed(
+              delivery.recipientAgentId,
+              requestedModel,
+              null,
+              false,
+              true,
+              false,
+              error.message,
+              false,
+              false,
+              requestedRun,
+            );
+            if (this.#hooks.mayFailOver(delivery.recipientAgentId)) {
+              logger.warn("The agent's provider account is signed out. The agent moves to its backup model.", {
+                agentId: delivery.recipientAgentId,
+                model: requestedModel,
+              });
+              for (const item of batch)
+                yield* this.#mailbox.restoreQueued(item.delivery.id).pipe(toDeliveryStartFailed);
+              this.#mailboxSync.emitQueue(delivery.recipientAgentId);
+              if (!this.#hooks.followUsageLimit(delivery.recipientAgentId))
+                this.#providerTurnHolds.add(laneKey({ agentId: delivery.recipientAgentId, taskId: laneId }));
+              return;
+            }
+          }
           const sessionStartTimedOut = isRequestTimeout(error, "thread/start");
           const sessionOpenTimedOut = sessionStartTimedOut || error instanceof ProviderSessionOpenTimedOutError;
           if (
@@ -1819,6 +1852,17 @@ export class DrainScheduler {
     if (signInText || classifyUserError(error) === "auth")
       return sourceText("error.provider.signInExpired", { provider: providerLabel(provider) });
     return null;
+  }
+
+  #accountSignedOut(run: RunAccount | undefined): boolean {
+    const accountId = run?.accountId;
+    if (!run || !accountId) return false;
+    return (
+      this.#providers
+        .status()
+        .providers?.find((status) => status.id === run.provider)
+        ?.accounts?.some((account) => account.id === accountId && account.state === "signed-out") === true
+    );
   }
 
   #waitsForSignIn(delivery: DeliveryContext["delivery"] | undefined): boolean {
