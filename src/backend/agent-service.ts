@@ -7894,7 +7894,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ),
       );
     const starting = this.#runnableStartingChoice();
-    return starting ? yield* this.#landOnStartingChoice(created, starting) : created;
+    if (!starting) return created;
+    return yield* this.#landOnStartingChoice(created, starting).pipe(
+      Effect.catch((failure) =>
+        Effect.sync(() => {
+          logger.warn("Could not set the starting model of the workflow builder.", toLogValue(failure.cause));
+          return created;
+        }),
+      ),
+    );
   }).bind(this);
 
   readonly #runnableWorkflowBuilder = Effect.fn("AgentService.runnableWorkflowBuilder")(function* (
@@ -7902,8 +7910,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   ): Effect.fn.Return<AgentSummary, AgentLifecycleFailed> {
     const builder = yield* this.#workflowBuilder();
     const providers = this.getStatus().providers ?? [];
-    if (builder.pendingRuntime || this.#runsTurn(builder.id) || providerCanRun(builder.provider, providers))
-      return builder;
+    const providerOff = providers.some((row) => row.id === builder.provider && row.off === true);
+    if (!providerOff || builder.pendingRuntime || this.#runsTurn(builder.id)) return builder;
     const starting = this.#runnableStartingChoice();
     if (!starting || !providerCanRun(starting.provider, providers)) return builder;
     return yield* this.updateAgent({

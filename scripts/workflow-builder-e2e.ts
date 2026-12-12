@@ -752,6 +752,7 @@ try {
       assert.equal(response.status, 200, JSON.stringify(response.body));
       return response;
     };
+    await waitFor("no running builder turn", () => agents.getRuntimeSnapshot().activeTurns.length === 0);
     const blocked = await call("POST", PROVIDER_USE_ROUTES.set, {
       token: ownerToken,
       body: { provider: "codex", on: false },
