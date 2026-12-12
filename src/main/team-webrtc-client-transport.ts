@@ -45,7 +45,10 @@ import { TEAM_PROTOCOL_V9 } from "@openbot/contracts/team-protocol/v9";
 import { encodeTeamProtocolV9WebRtcHttpRequest } from "@openbot/contracts/team-protocol/v9-webrtc-adapter";
 import { hasTeamProtocolV10Lists, TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import { decodeTeamProtocolV10WebRtcHttpResponse } from "@openbot/contracts/team-protocol/v10-webrtc-adapter";
-import { FILE_REQUEST_ID_CAPABILITY } from "@openbot/contracts/team-protocol/webrtc-framing";
+import {
+  FILE_REQUEST_ID_CAPABILITY,
+  TEAM_PROTOCOL_V2_INITIAL_SYNC_LIMIT,
+} from "@openbot/contracts/team-protocol/webrtc-framing";
 import { WORKFLOW_SPOT_CONTROL, type WorkflowSpotControl } from "@openbot/contracts/team-protocol/workflow-presence-v1";
 import { sourceText } from "@openbot/i18n/source";
 import {
@@ -100,9 +103,11 @@ const HOST_WAIT_RETRY_CHECK_MILLISECONDS = 30_000;
 const HOST_ARRIVAL_TICKET_MARGIN_MILLISECONDS = 60_000;
 const TYPING_REFRESH_MILLISECONDS = 2_000;
 const SIGNAL_HOLD_LIMIT_MILLISECONDS = 70_000;
+const EARLY_EVENT_FRAME_LIMIT = 1_024;
+const EARLY_EVENT_CHARACTER_LIMIT = 8 * 1024 * 1024;
 
 interface TeamWebRtcClientTransportEvents {
-  connected: [hostId: string];
+  connected: [hostId: string, initialSyncAccepted?: boolean];
   disconnected: [hostId: string];
   event: [hostId: string, event: AgentEvent | TeamRealtimeEvent];
   sync: [hostId: string, message: SyncServerMessage];
@@ -221,6 +226,9 @@ interface ActiveHost {
     started: boolean;
     completed: boolean;
     hostNonce: string | null;
+    inline: boolean;
+    earlyEvents: string[];
+    earlyEventCharacters: number;
   } | null;
 }
 
@@ -282,6 +290,8 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
   >();
   readonly #knownHostProtocol = new Map<string, number>();
   readonly #conditionalReads = new Map<string, ConditionalReadCache>();
+  readonly #inlineCompatibility = new Map<string, TeamProtocolV2Json>();
+  #initialSync: ((hostId: string) => SyncClientMessage[]) | null = null;
   readonly #active = new Map<string, ActiveHost>();
   readonly #retainedSessions = new Map<string, RetainedSession>();
   readonly #connectRetries = new Map<string, { failure: RemoteWorkflowError; failures: number; retryAt: number }>();
@@ -545,11 +555,16 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     return this.#owned(this.#ensureConnected(hostId, true));
   }
 
+  provideInitialSync(provider: (hostId: string) => SyncClientMessage[]): void {
+    this.#initialSync = provider;
+  }
+
   retry(hostId: string, probeTimeoutMs?: number): Effect.Effect<void, RemoteWorkflowError> {
     return this.#owned(
       Effect.gen({ self: this }, function* () {
         const checked = this.#active.get(hostId);
         if (checked) this.#checkHostHomeOnRetry(hostId, checked);
+        this.#inlineCompatibility.delete(hostId);
         if (checked?.connected) {
           const answer = yield* this.requestResponse(
             hostId,
@@ -713,37 +728,41 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
         const refusedBy = this.#active.get(hostId);
         const progress = init.fileProgress;
         const watch = progress ? this.#files.watchIncoming(hostId, progress.size, progress.onProgress) : null;
-        const envelope = yield* this.#exchange(hostId, requestId, frame, profile, remainingMs).pipe(
-          Effect.catchIf(
-            (error) => !bodyTransferId && isClosedChannelError(error.cause),
-            () =>
-              Effect.gen({ self: this }, function* () {
-                if (refusedBy?.connected && this.#active.get(hostId) === refusedBy) this.#onDisconnected(hostId);
-                yield* this.#ensureConnected(hostId);
-                return yield* this.#exchange(hostId, requestId, frame, profile, timeoutMs);
-              }),
-          ),
-          Effect.catchIf(
-            (error) => omitCapabilities && isCapabilitiesRequiredError(error.cause),
-            () =>
-              Effect.gen({ self: this }, function* () {
+        const inlineEnvelope =
+          method === "GET" && path === "/v1/compatibility" ? this.#takeInlineCompatibility(hostId) : undefined;
+        const envelope =
+          inlineEnvelope ??
+          (yield* this.#exchange(hostId, requestId, frame, profile, remainingMs).pipe(
+            Effect.catchIf(
+              (error) => !bodyTransferId && isClosedChannelError(error.cause),
+              () =>
+                Effect.gen({ self: this }, function* () {
+                  if (refusedBy?.connected && this.#active.get(hostId) === refusedBy) this.#onDisconnected(hostId);
+                  yield* this.#ensureConnected(hostId);
+                  return yield* this.#exchange(hostId, requestId, frame, profile, timeoutMs);
+                }),
+            ),
+            Effect.catchIf(
+              (error) => omitCapabilities && isCapabilitiesRequiredError(error.cause),
+              () =>
+                Effect.gen({ self: this }, function* () {
+                  const active = this.#active.get(hostId);
+                  if (active) active.capabilityListAcknowledged = null;
+                  const retryId = crypto.randomUUID();
+                  const retry = yield* remoteDecode(() => encodeRequest(retryId, true));
+                  return yield* this.#exchange(hostId, retryId, retry, profile, timeoutMs);
+                }),
+            ),
+            Effect.tap(() =>
+              Effect.sync(() => {
                 const active = this.#active.get(hostId);
-                if (active) active.capabilityListAcknowledged = null;
-                const retryId = crypto.randomUUID();
-                const retry = yield* remoteDecode(() => encodeRequest(retryId, true));
-                return yield* this.#exchange(hostId, retryId, retry, profile, timeoutMs);
+                if (active?.connected && this.#sendsSessionCapabilities(hostId))
+                  active.capabilityListAcknowledged = capabilityListKey;
               }),
-          ),
-          Effect.tap(() =>
-            Effect.sync(() => {
-              const active = this.#active.get(hostId);
-              if (active?.connected && this.#sendsSessionCapabilities(hostId))
-                active.capabilityListAcknowledged = capabilityListKey;
-            }),
-          ),
-          Effect.onInterrupt(() => watch?.stop ?? Effect.void),
-          Effect.onError(() => Effect.sync(() => watch?.end(null))),
-        );
+            ),
+            Effect.onInterrupt(() => watch?.stop ?? Effect.void),
+            Effect.onError(() => Effect.sync(() => watch?.end(null))),
+          ));
         watch?.end(
           isDynamicRecord(envelope) && isDynamicRecord(envelope.file) && isString(envelope.file.transferId)
             ? envelope.file.transferId
@@ -826,27 +845,36 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
           addPromptQuestionDetails(body, wire.body);
         }
         addAttachmentDimensions(body, wire.body);
-        if (method === "GET" && path === "/v1/compatibility" && status === 200) {
-          const support = yield* remoteDecode(() => decodeTeamProtocolSupportExpanded(body));
-          const protocol = Math.min(support.protocol.maximum, LOCAL_TEAM_PROTOCOL.maximum);
-          this.#knownHostProtocol.set(hostId, protocol);
-          this.#hostSupport.set(hostId, {
-            protocol,
-            ...(protocol < TEAM_PROTOCOL_V10 || hasTeamProtocolV10Lists(body)
-              ? { queueWelcome: supportsQueueWelcome(protocol, support.capabilities) }
-              : {}),
-            ...(protocol >= TEAM_PROTOCOL_V10
-              ? {
-                  sessionCapabilities: support.capabilities.includes(CAPABILITY_SESSION_CAPABILITY),
-                  deflate: support.capabilities.includes(FRAME_DEFLATE_CAPABILITY),
-                }
-              : {}),
-          });
-        }
+        if (method === "GET" && path === "/v1/compatibility" && status === 200)
+          yield* remoteDecode(() => this.#learnHostSupport(hostId, body));
         return { status: wire.status, body, ...(file ? { file } : {}) };
       }).pipe(Effect.onExit((exit) => Effect.sync(() => profile?.end(exit)))),
     );
   }).bind(this);
+
+  #learnHostSupport(hostId: string, body: TeamProtocolV2Json): void {
+    const support = decodeTeamProtocolSupportExpanded(body);
+    const protocol = Math.min(support.protocol.maximum, LOCAL_TEAM_PROTOCOL.maximum);
+    this.#knownHostProtocol.set(hostId, protocol);
+    this.#hostSupport.set(hostId, {
+      protocol,
+      ...(protocol < TEAM_PROTOCOL_V10 || hasTeamProtocolV10Lists(body)
+        ? { queueWelcome: supportsQueueWelcome(protocol, support.capabilities) }
+        : {}),
+      ...(protocol >= TEAM_PROTOCOL_V10
+        ? {
+            sessionCapabilities: support.capabilities.includes(CAPABILITY_SESSION_CAPABILITY),
+            deflate: support.capabilities.includes(FRAME_DEFLATE_CAPABILITY),
+          }
+        : {}),
+    });
+  }
+
+  #takeInlineCompatibility(hostId: string): TeamProtocolV2Json | undefined {
+    const envelope = this.#inlineCompatibility.get(hostId);
+    this.#inlineCompatibility.delete(hostId);
+    return envelope;
+  }
 
   #compatibilityListProtocol(hostId: string): number | undefined {
     const protocol = this.#hostSupport.get(hostId)?.protocol ?? this.#knownHostProtocol.get(hostId);
@@ -992,6 +1020,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     this.#sessionsDroppedForRefusedTicket.delete(hostId);
     this.#closes.set(hostId, (this.#closes.get(hostId) ?? 0) + 1);
     this.#hostSupport.delete(hostId);
+    this.#inlineCompatibility.delete(hostId);
     if (session === "end") this.#knownHostProtocol.delete(hostId);
     this.#conditionalReads.delete(hostId);
     this.#lastAnswerAt.delete(hostId);
@@ -1115,6 +1144,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     active.connecting = done;
     this.#retainedSessions.delete(hostId);
     this.#hostSupport.delete(hostId);
+    this.#inlineCompatibility.delete(hostId);
     this.#conditionalReads.delete(hostId);
     this.#active.set(hostId, active);
     const closes = this.#closes.get(hostId) ?? 0;
@@ -1376,6 +1406,9 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
       started: false,
       completed: false,
       hostNonce: null,
+      inline: false,
+      earlyEvents: [],
+      earlyEventCharacters: 0,
     };
     const failConnect = (failure: RemoteWorkflowError) =>
       Effect.gen({ self: this }, function* () {
@@ -1723,7 +1756,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     );
   });
 
-  #finishConnected(hostId: string, active: ActiveHost): void {
+  #finishConnected(hostId: string, active: ActiveHost, initialSyncAccepted: boolean): void {
     this.#files.setPeerAuthenticated(hostId, true);
     this.#connectRetries.delete(hostId);
     this.#sessionsDroppedForRefusedTicket.delete(hostId);
@@ -1740,7 +1773,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
         throughSequence: this.#lastEventSequence.get(hostId) ?? 0,
       }),
     );
-    this.emit("connected", hostId);
+    this.emit("connected", hostId, initialSyncAccepted);
   }
 
   readonly #onDisconnected = (hostId: string): void => {
@@ -1752,6 +1785,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
       );
     this.#files.setPeerAuthenticated(hostId, false);
     active.connected = false;
+    this.#inlineCompatibility.delete(hostId);
     active.capabilityListAcknowledged = null;
     this.#lastEventSequence.delete(hostId);
     const ackTimer = this.#eventAckTimers.get(hostId);
@@ -1780,6 +1814,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     if (!active) return;
     const authFrame = isString(data) && channel === "rpc" ? authenticationFrame(data) : null;
     if (!active?.connected && authFrame?.type !== "auth-ready" && authFrame?.type !== "auth-confirmed") {
+      if (channel === "events" && isString(data) && holdEarlyEvent(active, data)) return;
       this.#failProtocol(hostId, "The host sent data before end-to-end authentication.");
       return;
     }
@@ -1841,18 +1876,12 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
       }
       authentication.completed = true;
       authentication.hostNonce = frame.hostNonce;
-      yield* TeamClientBridge.use((bridge) =>
-        bridge.send(
-          hostId,
-          "rpc",
-          encodeTeamProtocolV2Frame({
-            version: 2,
-            type: "auth-complete",
-            clientNonce: authentication.clientNonce,
-            hostNonce: frame.hostNonce,
-          }),
-        ),
+      authentication.inline = true;
+      const sync = this.#initialSync?.(hostId) ?? [];
+      const completion = yield* remoteDecode(() =>
+        encodeAuthenticationCompletion(authentication.clientNonce, frame.hostNonce, sync),
       );
+      yield* TeamClientBridge.use((bridge) => bridge.send(hostId, "rpc", completion));
     }).pipe(
       Effect.catch(() =>
         Effect.sync(() => {
@@ -1878,7 +1907,27 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
       this.#failProtocol(hostId, "The host returned an invalid authentication confirmation.");
       return;
     }
-    this.#finishConnected(hostId, active);
+    const compatibility = frame.compatibility?.status === 200 ? frame.compatibility : undefined;
+    if (compatibility) {
+      try {
+        this.#learnHostSupport(
+          hostId,
+          decodeTeamProtocolV10WebRtcHttpResponse("GET", "/v1/compatibility", 200, compatibility.body, undefined),
+        );
+      } catch {
+        this.#failProtocol(hostId, "The host returned an invalid authentication confirmation.");
+        return;
+      }
+      this.#inlineCompatibility.set(hostId, { status: compatibility.status, body: compatibility.body });
+    }
+    const early = authentication.earlyEvents;
+    authentication.earlyEvents = [];
+    authentication.earlyEventCharacters = 0;
+    this.#finishConnected(hostId, active, compatibility !== undefined && frame.initialSyncAccepted === true);
+    for (const data of early) {
+      if (this.#active.get(hostId) !== active || !active.connected) return;
+      this.#handleEvent(hostId, data);
+    }
   }
 
   #handleRpc(hostId: string, data: string): void {
@@ -2088,4 +2137,47 @@ function isClosedChannelError(error: unknown): boolean {
 
 function isEndedSessionError(error: unknown): boolean {
   return error instanceof Error && "status" in error && (error.status === 403 || error.status === 404);
+}
+
+function holdEarlyEvent(active: ActiveHost, data: string): boolean {
+  const authentication = active.authentication;
+  if (
+    !authentication?.inline ||
+    authentication.earlyEvents.length >= EARLY_EVENT_FRAME_LIMIT ||
+    authentication.earlyEventCharacters + data.length > EARLY_EVENT_CHARACTER_LIMIT
+  )
+    return false;
+  authentication.earlyEvents.push(data);
+  authentication.earlyEventCharacters += data.length;
+  return true;
+}
+
+function encodeAuthenticationCompletion(
+  clientNonce: string,
+  hostNonce: string,
+  sync: readonly SyncClientMessage[],
+): string {
+  const frame = {
+    version: 2,
+    type: "auth-complete",
+    clientNonce,
+    hostNonce,
+    compatibilityRequest: {
+      ...teamCapabilityLists(
+        TEAM_PROTOCOL_V10,
+        teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).filter(
+          (capability) => capability !== FILE_REQUEST_ID_CAPABILITY,
+        ),
+      ),
+      client: "desktop",
+    },
+  } as const;
+  if (sync.length > 0 && sync.length <= TEAM_PROTOCOL_V2_INITIAL_SYNC_LIMIT) {
+    try {
+      return encodeTeamProtocolV2Frame({ ...frame, sync: [...sync] });
+    } catch {
+      return encodeTeamProtocolV2Frame(frame);
+    }
+  }
+  return encodeTeamProtocolV2Frame(frame);
 }

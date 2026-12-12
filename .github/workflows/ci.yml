@@ -734,6 +734,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:team-webrtc-wire-parity
 
+      - name: Run the fast sync connect E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        run: bun run test:fast-sync-connect
+
       - name: Run the remote viewer proxy E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:remote-viewer-proxy
@@ -1319,6 +1323,7 @@ jobs:
             .openbot-build/team-api-backpressure-e2e/
             .openbot-build/team-protocol-v10-e2e/
             .openbot-build/team-webrtc-wire-parity-e2e/
+            .openbot-build/fast-sync-connect-e2e/
             .openbot-build/remote-viewer-proxy-e2e/
             .openbot-build/server-safe-mode-e2e/
             .openbot-build/team-session-revoke-e2e/

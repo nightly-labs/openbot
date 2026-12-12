@@ -29,6 +29,13 @@ export const REMOTE_RETRY_COOLDOWN_MS = 15_000;
 export const REMOTE_RETRY_COOLDOWN_MAX_MS = 5 * 60_000;
 export const REMOTE_WAKE_PROBE_TIMEOUT_MS = 3_000;
 const REMOTE_RETRY_JITTER = 0.2;
+const REMOTE_LIVE_DROP_RETRY_MIN_MS = 50;
+const REMOTE_LIVE_DROP_RETRY_SPREAD_MS = 100;
+const REMOTE_HEALTHY_CONNECTION_MS = 30_000;
+
+function liveDropRetryDelay(): number {
+  return REMOTE_LIVE_DROP_RETRY_MIN_MS + Math.round(Math.random() * REMOTE_LIVE_DROP_RETRY_SPREAD_MS);
+}
 
 function remoteCooldown(cooldowns: number): number {
   return Math.min(REMOTE_RETRY_COOLDOWN_MS * 2 ** cooldowns, REMOTE_RETRY_COOLDOWN_MAX_MS);
@@ -210,6 +217,8 @@ export function createRemoteConnectionRecovery(
   let attempt = 0;
   let cooldowns = 0;
   let hostAwayFailures = 0;
+  let liveDropRetries = 0;
+  let onlineAt = 0;
   let presenceOffline = false;
   let lastAttemptAt = 0;
   let retryAt: number | null = null;
@@ -338,6 +347,7 @@ export function createRemoteConnectionRecovery(
             else if (interrupted) again = true;
             else {
               online = true;
+              onlineAt = Date.now();
               presenceOffline = false;
               attempt = 0;
               cooldowns = 0;
@@ -373,13 +383,16 @@ export function createRemoteConnectionRecovery(
     },
     offline(error?: unknown) {
       if (disposed) return;
+      if (online && Date.now() - onlineAt >= REMOTE_HEALTHY_CONNECTION_MS) liveDropRetries = 0;
       online = false;
       checkOnReturn = false;
       if (error !== undefined) onError(error);
       retryRequested = true;
       if (retryAt === null && (!running || checking)) {
         if (running) attempt = 0;
-        retryAt = Date.now();
+        retryAt =
+          Date.now() + (liveDropRetries === 0 ? liveDropRetryDelay() : remoteRetryDelay(liveDropRetries, cooldowns));
+        liveDropRetries += 1;
       }
       scheduleRetry();
     },

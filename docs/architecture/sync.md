@@ -537,6 +537,30 @@ load, so the first load reads the synced handles and does not send the same HTTP
    Keep the HTTP path while a host in the support window does not serve the name.
 5. Add the steps to `scripts/sync-e2e.ts`, or to `scripts/sync-log-e2e.ts` for a log.
 
+## Sync in the sign-in step
+
+On a WebRTC connection, a desktop client sends its first sync messages in the `auth-complete` frame
+(`sync`, at most `TEAM_PROTOCOL_V2_INITIAL_SYNC_LIMIT` (256) messages). The frame then also has a
+`compatibilityRequest` with the capability lists and the client kind. The host reads these fields
+only after it verified the client Ed25519 proof and the two nonces, and after it opened the session.
+It then makes the `GET /v1/compatibility` read itself and returns the result as `compatibility` in
+`auth-confirmed`. When the result has status 200, the host sends the sync messages to its event
+socket and sets `initialSyncAccepted: true`. The client then does not send the same subscribe
+messages again on the `events` channel.
+
+- A host that does not know the fields drops them, and its `auth-confirmed` has no `compatibility`.
+  The client then reads `GET /v1/compatibility` and sends the subscribe messages on the `events`
+  channel, as before. An older client does not send the fields, and the host answers as before.
+- A malformed field closes the connection, as a malformed sign-in frame does.
+- WebRTC channels do not keep an order between them. Thus the client keeps the `events` frames that
+  arrive before `auth-confirmed` (at most 1,024 frames or 8 MiB) and reads them after it.
+- The shared peer (`packages/team-client/src/remote-peer.ts`) of the web client, the extension and
+  the phone app makes a new sync client after each compatibility read. It sends only
+  `compatibilityRequest`, and uses the returned `compatibility` instead of the read.
+- After a live connection drops, the first new connection starts after 50–150 ms. Later attempts
+  wait 500 ms, then 1 s, 2 s and more, up to the same limits as before. A connection that drops
+  again in less than 30 s does not get the short first wait.
+
 ## Compatibility
 
 `sync-v1` is an optional protocol 10 capability. A client sends sync messages only when the host
@@ -554,7 +578,13 @@ CI runs `test:sync`, `test:sync-log`, `test:remote-sync` (the desktop with a joi
 mobile sync client against a host) in the Team API routes E2E job when desktop code changes. `test:web-sync` and `test:extension-sync` need a dev stack and run only by
 hand. `test:team-webrtc-wire-parity` decodes valid and invalid sync messages as WebRTC frames
 (client messages in `event-control` frames, host messages in `event` frames) and with the
-`sync-v1.ts` decoders, and fails when one is accepted or refused incorrectly.
+`sync-v1.ts` decoders, and fails when one is accepted or refused incorrectly. It also decodes valid and
+invalid `auth-complete` and `auth-confirmed` frames with the sign-in fields, and with `--before` it
+checks that the older decoders accept them. `test:fast-sync-connect` connects a desktop client
+through a 60 ms loopback link with and without the sign-in fields. It checks that a reconnect is at
+least 50% faster from the open channel to the synced agents, that the first retry is fast, that a
+down host gets no tight retry loop, and that the host refuses the fields without a valid sign-in.
+The report is `.openbot-build/fast-sync-connect-e2e/report.json`.
 The `event` frame decoder accepts any JSON payload: only `decodeSyncServerMessage` refuses an
 invalid host message.
 

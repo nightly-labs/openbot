@@ -93,7 +93,11 @@ import {
   withSkillSuggestionNames,
 } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import { STORAGE_WORKFLOW_FILES_CAPABILITY } from "@openbot/contracts/team-protocol/storage-workflow-files-v1";
-import { decodeSyncServerMessage, isSyncClientMessage } from "@openbot/contracts/team-protocol/sync-v1";
+import {
+  decodeSyncServerMessage,
+  isSyncClientMessage,
+  type SyncClientMessage,
+} from "@openbot/contracts/team-protocol/sync-v1";
 import {
   addUiBlockAutoAnswers,
   TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY,
@@ -168,7 +172,11 @@ import {
   TEAM_PROTOCOL_V10,
   TEAM_PROTOCOL_V10_ABSENT_LIMIT,
 } from "@openbot/contracts/team-protocol/v10";
-import { FILE_REQUEST_ID_CAPABILITY } from "@openbot/contracts/team-protocol/webrtc-framing";
+import {
+  FILE_REQUEST_ID_CAPABILITY,
+  type TeamProtocolV2CompatibilityRequest,
+  type TeamProtocolV2InlineCompatibility,
+} from "@openbot/contracts/team-protocol/webrtc-framing";
 import { WORKFLOW_SPOT_CONTROL } from "@openbot/contracts/team-protocol/workflow-presence-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
@@ -195,6 +203,7 @@ const webSockets: typeof Ws = requireModule(join(dirname(requireModule.resolve("
 const logger = createOpenBotLogger("team-webrtc-host-peer");
 const MAXIMUM_BUFFERED_EVENTS = 2_000;
 const MAXIMUM_PENDING_SYNC_CONTROLS = 256;
+const INLINE_COMPATIBILITY_REQUEST_ID = "auth-compatibility";
 const MAXIMUM_BUFFERED_EVENT_CHARACTERS = 32 * 1024 * 1024;
 const MAXIMUM_KEPT_RESPONSES = 1_000;
 const INLINE_FILE_BODY_PEER_BUDGET_BYTES = 256 * 1024;
@@ -651,6 +660,11 @@ export class TeamWebRtcHostPeer {
       return yield* new RemoteWorkflowError({ cause: new Error("The WebRTC fingerprint binding is unavailable.") });
     this.#sessionBinding = { ...this.#peerBinding };
     this.#setPeerAuthenticated(peerId, true);
+    const compatibility = frame.compatibilityRequest
+      ? yield* this.#inlineCompatibility(frame.compatibilityRequest)
+      : undefined;
+    const initialSyncAccepted =
+      compatibility?.status === 200 && frame.sync !== undefined && this.#acceptInitialSync(frame.sync);
     yield* HostPeerTransport.use((transport) =>
       transport.send(
         peerId,
@@ -660,11 +674,50 @@ export class TeamWebRtcHostPeer {
           type: "auth-confirmed",
           clientNonce: frame.clientNonce,
           hostNonce: frame.hostNonce,
+          ...(compatibility ? { compatibility } : {}),
+          ...(initialSyncAccepted ? { initialSyncAccepted: true } : {}),
         }),
       ),
     );
     this.#pendingConnection = null;
   });
+
+  readonly #inlineCompatibility = Effect.fn("TeamHostPeer.inlineCompatibility")(function* (
+    this: TeamWebRtcHostPeer,
+    request: TeamProtocolV2CompatibilityRequest,
+  ): Effect.fn.Return<TeamProtocolV2InlineCompatibility | undefined, never, HostPeerTransport> {
+    const payload: TeamProtocolV2Json = {
+      method: "GET",
+      path: TEAM_API_ROUTES.compatibility,
+      body: null,
+      capabilities: request.capabilities,
+      ...(request.absent ? { absent: request.absent } : {}),
+      ...(request.client ? { client: request.client } : {}),
+    };
+    if (!isHttpRequest(payload)) return undefined;
+    const result = yield* this.#dispatchHttpEffect(payload, INLINE_COMPATIBILITY_REQUEST_ID).pipe(
+      Effect.catch(() => Effect.succeed(null)),
+    );
+    if (result === null || typeof result !== "object" || Array.isArray(result)) return undefined;
+    const { status, body } = result;
+    if (typeof status !== "number" || body === undefined) return undefined;
+    return { status, body };
+  });
+
+  #acceptInitialSync(sync: readonly SyncClientMessage[]): boolean {
+    if (!this.#localSessionToken) return false;
+    if (!this.#eventsSocket) this.#connectLocalEvents(this.#localSessionToken);
+    const socket = this.#eventsSocket;
+    if (!socket) return false;
+    const controls = sync.map((message) => JSON.stringify(message));
+    if (socket.readyState === webSockets.WebSocket.OPEN) {
+      for (const control of controls) socket.send(control);
+      return true;
+    }
+    if (this.#pendingSyncControls.length + controls.length > MAXIMUM_PENDING_SYNC_CONTROLS) return false;
+    this.#pendingSyncControls.push(...controls);
+    return true;
+  }
 
   readonly #handleRpc = Effect.fn("TeamHostPeer.handleRpc")(function* (
     this: TeamWebRtcHostPeer,
