@@ -83,6 +83,7 @@ const REMOTE_CONNECT_PHASE_PROPERTIES = [
   ["channels", "channels_ms"],
   ["auth", "auth_ms"],
   ["compatibility", "compatibility_ms"],
+  ["sync", "sync_ms"],
   ["first-request", "first_request_ms"],
 ] as const satisfies readonly (readonly [RemoteConnectPhase, string])[];
 const REMOTE_CONNECT_ENUMS = {
@@ -482,6 +483,7 @@ const HOST_ALLOWLIST = {
     "channels_ms",
     "auth_ms",
     "compatibility_ms",
+    "sync_ms",
     "first_request_ms",
     "total_ms",
     "wait_ms",

@@ -71,6 +71,7 @@ type ProbeOperation =
   | { op: "accept"; userId: string; token: string }
   | { op: "delete-host"; userId: string; hostId: string }
   | { op: "set-role-d1"; membershipId: string; role: RemoteMemberRole }
+  | { op: "revoke-d1"; membershipId: string; revokedAt: number }
   | { op: "object"; hostId: string }
   | { op: "flush-counts" };
 
@@ -130,6 +131,13 @@ async function run(plane: RemoteControlPlane, request: ProbeRequest, env: ProbeE
     case "set-role-d1":
       await env.DB.prepare("UPDATE remote_memberships SET role = ? WHERE membership_id = ?")
         .bind(request.role, request.membershipId)
+        .run();
+      return { ok: true };
+    case "revoke-d1":
+      await env.DB.prepare(
+        "UPDATE remote_memberships SET status = 'revoked', removed_at = ?1, updated_at = ?1 WHERE membership_id = ?2",
+      )
+        .bind(request.revokedAt, request.membershipId)
         .run();
       return { ok: true };
     case "object":

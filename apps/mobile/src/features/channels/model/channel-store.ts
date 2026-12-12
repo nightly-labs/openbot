@@ -507,7 +507,7 @@ export class MobileChannelStore {
   }
   private async listChannels(serverId: string, entry: Entry): Promise<ChannelSummary[]> {
     const binding = entry.channelsSync;
-    if (binding?.current()?.status() === "synced") await this.sync?.settle(serverId);
+    if (binding?.current()?.status() === "synced") await this.sync?.settle(serverId, "channels");
     const synced = binding?.current();
     if (synced?.status() === "synced") return [...synced.values()];
     const channels = await this.request("GET", CHANNEL_ROUTES.list, decodeChannelSummaries, undefined, serverId);

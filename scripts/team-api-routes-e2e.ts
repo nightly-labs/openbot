@@ -19,6 +19,7 @@ import { join, parse, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { itemTypeCountsAsUnread } from "@openbot/contracts/conversation-read";
 import type { CreditMediaModel } from "@openbot/contracts/credit-media";
+import { FEEDBACK_CHECK_CAPABILITY, feedbackChatPath } from "@openbot/contracts/feedback";
 import { ATTACHMENT_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AccountUsageLimit,
@@ -2169,8 +2170,8 @@ const fakeAgents: TeamApiAgents = {
       ],
       readState: { unreadCount: 0, firstUnreadMessageId: null, throughMessageId: "quiet-report" },
     }),
-  readConversationPageFor: (agentId, memberId, anchor, limit, options) => {
-    record("readConversationPageFor", agentId, memberId, anchor, limit, options);
+  readConversationPageFor: (agentId, memberId, anchor, limit, options, purpose) => {
+    record("readConversationPageFor", agentId, memberId, anchor, limit, options, purpose);
     const shown = anchor?.type === "around" && anchor.messageId !== "message-gone";
     return Effect.succeed({
       agentId,
@@ -2504,8 +2505,8 @@ const fakeAgentTasks: TeamApiAgentTasks = {
     };
     return { agentId, tasks: [task("task-queued", queue), asking], limit: 10 };
   },
-  readTask: (agentId, taskId) => {
-    record("readTask", [agentId, taskId]);
+  readTask: (agentId, taskId, purpose) => {
+    record("readTask", [agentId, taskId], purpose);
     return {
       agentId,
       threadId: "thread-multi-select",
@@ -23883,6 +23884,33 @@ try {
   }
 
   {
+    for (const [opening, supported, expected] of [
+      [false, true, "background"],
+      [true, false, "background"],
+      [true, true, "chat"],
+    ] as const) {
+      const options = {
+        token: owner.sessionToken,
+        protocol: TEAM_PROTOCOL_V10,
+        capabilities: [AGENT_TASKS_CAPABILITY, ...(supported ? [FEEDBACK_CHECK_CAPABILITY] : [])],
+      };
+      const page = await call(
+        "GET",
+        feedbackChatPath(`${TEAM_API_ROUTES.agent.conversationPage("agent-ada")}?limit=20`, opening),
+        options,
+      );
+      const task = await call("POST", feedbackChatPath(AGENT_TASKS_ROUTES.read, opening), {
+        ...options,
+        json: { agentId: "agent-ada", taskId: "task-idle" },
+      });
+      const pagePurpose = callsOf("readConversationPageFor").at(-1)?.[5];
+      const taskPurpose = callsOf("readTask").at(-1)?.[1];
+      check(
+        `Only a chat visit with feedback checks enabled can request a question (visit ${opening}, support ${supported})`,
+        page.status === 200 && task.status === 200 && pagePurpose === expected && taskPurpose === expected,
+        [summary(page), summary(task), pagePurpose, taskPurpose],
+      );
+    }
     const capabilities = [FEEDBACK_WITHDRAW_CAPABILITY];
     const ownerToken = owner.sessionToken;
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });

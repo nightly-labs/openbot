@@ -676,11 +676,11 @@ export function createAgentTasks(options: AgentTasksOptions) {
     return totals;
   });
 
-  function openTask(agentId: string, taskId: string): void {
+  function openTask(agentId: string, taskId: string, openingChat = true): void {
     const request = (readRequests.get(taskId) ?? 0) + 1;
     readRequests.set(taskId, request);
     void port()
-      .readTask({ agentId, taskId })
+      .readTask({ agentId, taskId, ...(openingChat ? { openingChat: true } : {}) })
       .then((snapshot) => {
         if (!scopeIsCurrent()) return;
         if (readRequests.get(taskId) !== request) {
@@ -986,7 +986,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
       void loadTasks(agentId).then((loaded) => {
         if (!loaded) return;
         for (const [taskId, conversation] of Object.entries(state.conversations)) {
-          if (conversation.agentId === agentId) openTask(agentId, taskId);
+          if (conversation.agentId === agentId) openTask(agentId, taskId, false);
         }
       });
     }

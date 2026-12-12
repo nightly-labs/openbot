@@ -39,6 +39,13 @@ routes. The avatar upload is the one write that is not JSON; the origin and `X-O
 checks still apply. `web-account.ts` makes these calls, and the Profile tab of the web Settings dialog
 (`WebAccountSettings.tsx`) shows them.
 
+For the live browser view, the host acknowledges each Chrome frame immediately. It decodes the
+base64 data only for frames that the frame pacer selects. The gateway keeps the last frame sent
+on each connection. If the viewer has acknowledged that frame, the gateway skips a new frame
+with the same JPEG bytes and the same viewport size. A change in size must reach the viewer
+because the host uses the frame size to calculate click coordinates. A new connection always
+gets its first frame.
+
 An owner or admin gets the host controls of a desktop remote admin. Shared components keep their
 desktop port as the default and take injected calls: `web-server-settings.ts` gives
 `ServerSettingsModal` the host identity and storage routes through

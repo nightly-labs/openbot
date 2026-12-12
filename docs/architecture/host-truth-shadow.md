@@ -676,8 +676,16 @@ the next role check syncs it inline or refuses.
 The counters go to the host counter rows (`host_truth_differences`, or the counter sink) with the
 prefix `membership.`:
 
-- `membership.compare.<kind>`: `same`, `missing`, `extra`, `diff.id`, `diff.role`, `unsynced`,
-  `stale`, `slow`, `failed`.
+- `membership.compare.<kind>`: `same`, `missing`, `extra`, `extra.lag`, `extra.new`, `diff.id`,
+  `diff.role`, `unsynced`, `stale`, `slow`, `failed`.
+  - When the object has a membership that the request D1 read does not have, the compare reads the
+    row from the D1 primary (any status) before it counts.
+  - `extra.lag`: the primary row is active and is the same as the object. The request read a
+    replica that was late.
+  - `extra.new`: the primary row was removed less than 60 s ago. In `compare`, the writer syncs the
+    object in `waitUntil`, so a role check soon after a removal can come before the sync.
+  - `extra`: all other cases, which include a row that the primary does not have. The gate to
+    `read` stays `extra` 0.
 - `membership.read.object`, `membership.read.cache`, `membership.read.unavailable`.
 - `membership.members.object`, `membership.members.unavailable` (the `members` add-back cut).
 
