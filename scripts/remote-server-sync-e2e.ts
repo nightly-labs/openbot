@@ -35,6 +35,8 @@ import {
 import { AGENT_HIDDEN_ROUTES } from "@openbot/contracts/team-protocol/agent-hidden-v1";
 import { AGENT_NOTIFICATION_LEVELS_ROUTES } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
 import { AGENT_SESSION_SETTINGS_ROUTES } from "@openbot/contracts/team-protocol/agent-session-settings-v1";
+import { AGENT_THREAD_READS_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-reads-v1";
+import { AGENT_THREAD_UNREAD_ROUTE } from "@openbot/contracts/team-protocol/agent-thread-unread-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { CONTEXT_COMPACT_ROUTES } from "@openbot/contracts/team-protocol/context-compact-v1";
 import { CONTEXT_RESET_ROUTES } from "@openbot/contracts/team-protocol/context-reset-v1";
@@ -650,6 +652,7 @@ try {
     assert.equal(classifySyncWriteScope("GET", TEAM_API_ROUTES.agents.all), null);
     assert.equal(classifySyncWriteScope("POST", FOCUS_USE_ROUTES.ping), null);
     assert.equal(classifySyncWriteScope("POST", AGENT_SESSION_SETTINGS_ROUTES.read), null);
+    assert.equal(classifySyncWriteScope("POST", AGENT_THREAD_UNREAD_ROUTE), null, "The unread thread list is a write.");
     assert.equal(classifySyncWriteScope("POST", "/v1/no-such-route"), null, "An unknown POST gets a write scope.");
     const cases: [string, SyncWriteScope][] = [
       [WORKFLOWS_ROUTES.create, "workflows"],
@@ -662,6 +665,7 @@ try {
       [CONTEXT_RESET_ROUTES.clear, "messages"],
       [CONTEXT_COMPACT_ROUTES.compact, "messages"],
       [CONTEXT_COMPACT_ROUTES.compactTask, "messages"],
+      [AGENT_THREAD_READS_ROUTES.mark, "messages"],
       [TEAM_API_ROUTES.agent.routines("agent-1"), "workspace"],
       [TEAM_API_ROUTES.agents.all, "workspace"],
       [AGENT_SESSION_SETTINGS_ROUTES.set, "workspace"],
