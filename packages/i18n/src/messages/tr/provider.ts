@@ -243,6 +243,12 @@ export const messages = {
   "provider.openrouterKey.descriptionHost":
     "OpenRouter modellerini kullanmak için ana makineye bir OpenRouter API anahtarı kaydedin. OpenBot bunları indirdiği Pi CLI'da çalıştırır.",
   "provider.openrouterKey.label": "OpenRouter API anahtarı",
+  "provider.minimaxKey.title": "MiniMax M Plan API anahtarı",
+  "provider.minimaxKey.description":
+    "MiniMax modellerini kullanmak için bu bilgisayara bir MiniMax M Plan API anahtarı kaydedin. OpenBot bunları MiniMax Code CLI'da çalıştırır.",
+  "provider.minimaxKey.descriptionHost":
+    "MiniMax modellerini kullanmak için ana makineye bir MiniMax M Plan API anahtarı kaydedin. OpenBot bunları MiniMax Code CLI'da çalıştırır.",
+  "provider.minimaxKey.label": "MiniMax M Plan API anahtarı",
   "provider.openCodeKey.title": "OpenCode Go'da oturum açın",
   "provider.openCodeKey.description":
     "Ücretsiz modeller için hesap gerekmez. Bir anahtar, ücretli Go modellerinin kilidini açar.",

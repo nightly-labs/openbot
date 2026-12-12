@@ -247,6 +247,12 @@ export const messages = {
   "provider.openrouterKey.descriptionHost":
     "Сохраните ключ API OpenRouter на хосте, чтобы использовать модели OpenRouter. OpenBot запускает их в загруженном Pi CLI.",
   "provider.openrouterKey.label": "API-ключ OpenRouter",
+  "provider.minimaxKey.title": "API-ключ MiniMax M Plan",
+  "provider.minimaxKey.description":
+    "Сохраните API-ключ MiniMax M Plan на этом компьютере, чтобы использовать модели MiniMax. OpenBot запускает их в MiniMax Code CLI.",
+  "provider.minimaxKey.descriptionHost":
+    "Сохраните API-ключ MiniMax M Plan на хосте, чтобы использовать модели MiniMax. OpenBot запускает их в MiniMax Code CLI.",
+  "provider.minimaxKey.label": "API-ключ MiniMax M Plan",
   "provider.openCodeKey.title": "Войти в OpenCode Go",
   "provider.openCodeKey.description": "Для бесплатных моделей аккаунт не нужен. Ключ открывает платные модели Go.",
   "provider.openCodeKey.unreadable": "Сохранённый ключ прочитать не удаётся. Вставьте его заново или удалите.",

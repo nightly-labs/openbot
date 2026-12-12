@@ -236,6 +236,12 @@ export const messages = {
   "provider.openrouterKey.descriptionHost":
     "Salve uma chave de API do OpenRouter no host para usar os modelos do OpenRouter. O OpenBot os executa na CLI do Pi que ele baixa.",
   "provider.openrouterKey.label": "Chave de API do OpenRouter",
+  "provider.minimaxKey.title": "Chave de API do MiniMax M Plan",
+  "provider.minimaxKey.description":
+    "Salve uma chave de API do MiniMax M Plan neste computador para usar os modelos da MiniMax. O OpenBot os executa na CLI do MiniMax Code.",
+  "provider.minimaxKey.descriptionHost":
+    "Salve uma chave de API do MiniMax M Plan no host para usar os modelos da MiniMax. O OpenBot os executa na CLI do MiniMax Code.",
+  "provider.minimaxKey.label": "Chave de API do MiniMax M Plan",
   "provider.openCodeKey.title": "Fazer login no OpenCode Go",
   "provider.openCodeKey.description":
     "Os modelos gratuitos não precisam de conta. Uma chave libera os modelos pagos do Go.",

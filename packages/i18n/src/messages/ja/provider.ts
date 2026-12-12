@@ -235,6 +235,12 @@ export const messages = {
   "provider.openrouterKey.descriptionHost":
     "OpenRouter のモデルを使うには、ホストに OpenRouter API キーを保存します。OpenBot はダウンロードした Pi CLI でモデルを実行します。",
   "provider.openrouterKey.label": "OpenRouter API キー",
+  "provider.minimaxKey.title": "MiniMax M Plan API キー",
+  "provider.minimaxKey.description":
+    "MiniMax モデルを使うには、このコンピューターに MiniMax M Plan API キーを保存します。OpenBot は MiniMax Code CLI でモデルを実行します。",
+  "provider.minimaxKey.descriptionHost":
+    "MiniMax モデルを使うには、ホストに MiniMax M Plan API キーを保存します。OpenBot は MiniMax Code CLI でモデルを実行します。",
+  "provider.minimaxKey.label": "MiniMax M Plan API キー",
 
   "provider.openCodeKey.title": "OpenCode Go にサインイン",
   "provider.openCodeKey.description": "無料モデルにアカウントは不要です。キーがあると有料の Go モデルを使えます。",

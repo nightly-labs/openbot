@@ -429,6 +429,10 @@
   --openbot-provider-current: var(--openbot-text-primary);
 }
 
+[data-provider="minimax"] {
+  --openbot-provider-current: #e2167e;
+}
+
 [data-provider="acp"] {
   --openbot-provider-current: var(--openbot-text-primary);
 }
