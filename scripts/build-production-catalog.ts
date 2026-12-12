@@ -10,6 +10,7 @@ import {
   isAvatarHue,
   isSkillCategory,
   type MarketplaceAgentRoutine,
+  SKILL_CATEGORIES,
   type SkillCategory,
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
@@ -52,6 +53,7 @@ type SkillSpec = {
   slug: string;
   category: SkillCategory;
   featured: boolean;
+  tags?: string[];
 } & ({ source: "openbot" } | { source: UpstreamProvider; upstreamSkill: string; pack?: Pack });
 
 interface AgentSpec {
@@ -89,6 +91,9 @@ interface BuiltSkill {
   bundleSha256: string;
   files: string[];
   featured: boolean;
+  recommended: boolean;
+  recommendedRank: number | null;
+  tags: string[];
   license: "Apache-2.0" | "MIT" | "PolyForm-Noncommercial-1.0.0";
   source:
     | { provider: "openbot"; url: string }
@@ -145,6 +150,9 @@ export async function buildProductionCatalog(outputArgument?: string): Promise<s
         bundleSha256,
         files: preview.files,
         featured: skill.featured,
+        recommended: false,
+        recommendedRank: null,
+        tags: skillTags(skill),
         license: skillLicense(skill.source),
         source:
           skill.source === "openbot"
@@ -166,7 +174,7 @@ export async function buildProductionCatalog(outputArgument?: string): Promise<s
       schemaVersion: spec.schemaVersion,
       catalogVersion: spec.catalogVersion,
       sources: spec.sources,
-      skills: builtSkills,
+      skills: markRecommended(builtSkills),
     };
     const agents = {
       schemaVersion: spec.schemaVersion,
@@ -375,6 +383,37 @@ function skillLicense(source: SkillSpec["source"]): BuiltSkill["license"] {
   return source === "cursor" ? "MIT" : "Apache-2.0";
 }
 
+const RECOMMENDED_SKILL_COUNT = 100;
+
+function skillTags(skill: SkillSpec): string[] {
+  const words = skill.slug.split("-").filter((word) => word.length > 2);
+  return [...new Set([skill.category, ...(skill.tags ?? []), ...words])].slice(0, 20);
+}
+
+function markRecommended(skills: BuiltSkill[]): BuiltSkill[] {
+  const byCategory = new Map<SkillCategory, BuiltSkill[]>();
+  for (const skill of skills) {
+    const list = byCategory.get(skill.category) ?? [];
+    list.push(skill);
+    byCategory.set(skill.category, list);
+  }
+  let rank = 0;
+  for (let round = 0; rank < RECOMMENDED_SKILL_COUNT; round += 1) {
+    let added = false;
+    for (const category of SKILL_CATEGORIES) {
+      const skill = byCategory.get(category)?.[round];
+      if (!skill) continue;
+      skill.recommended = true;
+      skill.recommendedRank = rank + 1;
+      rank += 1;
+      added = true;
+      if (rank === RECOMMENDED_SKILL_COUNT) break;
+    }
+    if (!added) break;
+  }
+  return skills;
+}
+
 function inspectGeneratedArchive(archive: Uint8Array, vendored: boolean) {
   if (archive.byteLength === 0 || archive.byteLength > 10 * 1024 * 1024) {
     throw new Error("Generated skill archive exceeds the marketplace size limit.");
@@ -557,7 +596,9 @@ function parseSkillSpec(value: unknown): SkillSpec {
     !isSkillCategory(value.category) ||
     (value.source !== "openai" && value.source !== "anthropic" && value.source !== "openbot") ||
     (value.source !== "openbot" && !isString(value.upstreamSkill)) ||
-    (value.featured !== undefined && typeof value.featured !== "boolean")
+    (value.featured !== undefined && typeof value.featured !== "boolean") ||
+    (value.tags !== undefined &&
+      (!Array.isArray(value.tags) || value.tags.length > 20 || !value.tags.every((tag) => isString(tag))))
   ) {
     throw new Error("Production catalog contains an invalid skill.");
   }
@@ -565,6 +606,7 @@ function parseSkillSpec(value: unknown): SkillSpec {
     slug: value.slug,
     category: value.category,
     featured: value.featured === true,
+    ...(Array.isArray(value.tags) ? { tags: value.tags } : {}),
   };
   if (value.source === "openbot") return { ...base, source: "openbot" };
   if (!isString(value.upstreamSkill)) throw new Error("Upstream skill is required.");
