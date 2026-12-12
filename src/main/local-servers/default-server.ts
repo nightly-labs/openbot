@@ -32,7 +32,7 @@ type Deletion = typeof deletion.Type;
 const decode = Schema.decodeUnknownSync(deletion);
 
 export interface DefaultServerOwner {
-  team: Pick<TeamStore, "getIdentity" | "assertDefaultServerOwner">;
+  team: Pick<TeamStore, "getIdentity" | "assertDefaultServerOwner" | "withDefaultServerDeletion">;
   user: () => CentralAuthUser;
   agents: () => readonly Pick<AgentSummary, "id" | "workspacePath">[];
   busy: () => boolean;
@@ -211,7 +211,7 @@ export class DefaultServer {
       });
       this.#restarting = true;
     },
-    (operation) => this.#writes.withPermit(operation),
+    (operation, actions) => this.#writes.withPermit(actions.team.withDefaultServerDeletion(operation)),
   );
 
   readonly load = Effect.fn("DefaultServer.load")(function* (this: DefaultServer) {

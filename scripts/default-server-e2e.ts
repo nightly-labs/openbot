@@ -148,7 +148,16 @@ await runCauseEffect(team.activateAccount(owner));
 permitted = true;
 await assert.rejects(runCauseEffect(local.delete(LOCAL_SERVER_ID, "device")));
 assert.equal(before.deleted, false);
-await runCauseEffect(local.delete(LOCAL_SERVER_ID));
+let deletionChecks = 0;
+await assert.rejects(
+  runCauseEffect(before.request({ ...actions, busy: () => ++deletionChecks === 2 }, () => false)),
+  /agents/u,
+);
+await Promise.all([
+  runCauseEffect(team.setEnabledOnLaunch(published.serverId, true)),
+  runCauseEffect(local.delete(LOCAL_SERVER_ID)),
+]);
+await assert.rejects(runCauseEffect(team.syncRemoteDirectory(published.serverId, [])), /no longer the active/u);
 await assert.rejects(runCauseEffect(local.delete(LOCAL_SERVER_ID)));
 assert.equal(restarts, 1);
 await assert.rejects(routeToServer(LOCAL_SERVER_ID, routes));
@@ -166,6 +175,7 @@ assert.equal(first.cleanupPending, false);
 assert.equal(failures, 0);
 assert.equal(moved.size, 0);
 assert.ok(!existsSync(databasePath));
+assert.ok(!existsSync(join(userData, TEAM_STORE_FILE)));
 assert.ok(!existsSync(history));
 assert.ok(!existsSync(join(userData, credentialsFile)));
 assert.equal(await readFile(replaced, "utf8"), "new");
@@ -286,6 +296,7 @@ const restoredTeam = new TeamStore(join(userData, TEAM_STORE_FILE));
 await runCauseEffect(restoredTeam.initialize());
 await runCauseEffect(restoredTeam.activateAccount(owner));
 assert.equal(restoredTeam.getIdentity()?.serverId, published.serverId);
+assert.equal(restoredTeam.getIdentity()?.enabledOnLaunch, true);
 await runCauseEffect(restored.request({ ...actions, team: restoredTeam }, () => false));
 const retained = desktop();
 await runCauseEffect(retained.load());
@@ -348,6 +359,7 @@ await writeFile(
     {
       passed: true,
       restoredAgent: true,
+      lateDirectorySyncBlocked: true,
       restoredMessagingCredentials: true,
       restoredProviderHistory: true,
       interruptedRestore: true,
