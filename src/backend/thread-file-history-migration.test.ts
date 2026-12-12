@@ -1,7 +1,11 @@
 // @vitest-environment node
 import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
-import { agentThreadFileHistory, saveThreadFileHistory } from "./database/thread-file-history";
+import {
+  agentThreadFileHistory,
+  saveThreadFileHistory,
+  THREAD_FILE_HISTORY_THREAD_LIMIT,
+} from "./database/thread-file-history";
 import { LATEST_SCHEMA_VERSION, migrateOpenBotDatabase, NewerDatabaseError } from "./openbot-database-schema";
 
 const databases: DatabaseSync[] = [];
@@ -137,6 +141,26 @@ describe("thread file history migration", () => {
       { threadId: "thread-1", agentId: "chief", paths, folders: ["/home/ola/game"] },
     ]);
     expectHealthy(db, LATEST_SCHEMA_VERSION);
+  });
+
+  it("keeps only the newest chats of an agent", () => {
+    const db = new DatabaseSync(":memory:");
+    databases.push(db);
+    migrateOpenBotDatabase(db);
+    const savedAt = (index: number) => new Date(Date.parse(NOW) + index * 1000).toISOString();
+    for (let index = 0; index < THREAD_FILE_HISTORY_THREAD_LIMIT + 2; index += 1) {
+      saveThreadFileHistory(
+        db,
+        { threadId: `thread-${index}`, agentId: "chief", paths: [`/tmp/${index}.py`], folders: [] },
+        savedAt(index),
+      );
+    }
+    saveThreadFileHistory(db, { threadId: "other-thread", agentId: "other", paths: ["/tmp/a.py"], folders: [] }, NOW);
+    const kept = agentThreadFileHistory(db, "chief").map((history) => history.threadId);
+    expect(kept).toHaveLength(THREAD_FILE_HISTORY_THREAD_LIMIT);
+    expect(kept[0]).toBe("thread-2");
+    expect(kept.at(-1)).toBe(`thread-${THREAD_FILE_HISTORY_THREAD_LIMIT + 1}`);
+    expect(agentThreadFileHistory(db, "other").map((history) => history.threadId)).toEqual(["other-thread"]);
   });
 
   it("adds the empty table to a new database", () => {

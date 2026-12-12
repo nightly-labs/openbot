@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { createOpenBotLogger } from "@openbot/logging";
-import type { StoredThreadFileHistory } from "../database/thread-file-history";
+import { type StoredThreadFileHistory, THREAD_FILE_HISTORY_THREAD_LIMIT } from "../database/thread-file-history";
 import { getArray, getString, isRecord } from "../protocol";
 import { COMMAND_SEPARATOR, shownFileCommands } from "./skill-loads";
 
@@ -140,6 +140,7 @@ export class ThreadFileHistory {
     if (!recordedPaths && !recordedFolders) return;
     this.#threads.delete(threadId);
     this.#threads.set(threadId, history);
+    this.#dropOldestThreads(agentId);
     this.#persist("save", () => this.#store().saveThreadFileHistory({ threadId, ...history }));
   }
 
@@ -158,6 +159,11 @@ export class ThreadFileHistory {
       .filter(([id, history]) => id !== threadId && history.agentId === agentId)
       .flatMap(([, history]) => history[kind]);
     return preferred?.agentId === agentId ? [...others, ...preferred[kind]] : others;
+  }
+
+  #dropOldestThreads(agentId: string): void {
+    const agentThreads = [...this.#threads].filter(([, history]) => history.agentId === agentId);
+    for (const [threadId] of agentThreads.slice(0, -THREAD_FILE_HISTORY_THREAD_LIMIT)) this.#threads.delete(threadId);
   }
 
   #load(agentId: string): void {
@@ -202,15 +208,13 @@ export class ThreadFileHistory {
 
 function append(list: string[], paths: unknown, limit: number): boolean {
   if (!Array.isArray(paths)) return false;
-  let recorded = false;
+  const before = list.join("\0");
   for (const path of paths) {
     if (typeof path !== "string" || !isAbsolute(path)) continue;
     const previous = list.indexOf(path);
-    if (previous !== -1 && previous === list.length - 1) continue;
     if (previous !== -1) list.splice(previous, 1);
     list.push(path);
     if (list.length > limit) list.shift();
-    recorded = true;
   }
-  return recorded;
+  return list.join("\0") !== before;
 }
