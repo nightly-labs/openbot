@@ -9,6 +9,8 @@ const SESSION_CONFIG_PATTERN = /^(?:[a-z0-9-]+\.cfg)?$/u;
 const REPLY_GAIN_LIMIT = 10 ** (7 / 20);
 const REPLY_PEAK_LIMIT = 10 ** (-1 / 20);
 const NEAR_SILENT_PEAK = 0.01;
+const EDGE_SILENCE_RATIO = 10 ** (-40 / 20);
+const EDGE_SILENCE_SECONDS = 0.15;
 
 interface TtsConfig {
   model: {
@@ -145,6 +147,19 @@ function replyGain(samples: Float32Array): number {
   return Math.max(1, Math.min(REPLY_GAIN_LIMIT, REPLY_PEAK_LIMIT / peak));
 }
 
+function withShortEdgeSilence(samples: Float32Array, sampleRate: number): Float32Array {
+  let peak = 0;
+  for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
+  if (!Number.isFinite(peak) || peak < NEAR_SILENT_PEAK) return samples;
+  const quiet = peak * EDGE_SILENCE_RATIO;
+  let first = 0;
+  while (first < samples.length && Math.abs(samples[first] ?? 0) < quiet) first += 1;
+  let last = samples.length - 1;
+  while (last > first && Math.abs(samples[last] ?? 0) < quiet) last -= 1;
+  const kept = Math.round(EDGE_SILENCE_SECONDS * sampleRate);
+  return samples.subarray(Math.max(0, first - kept), Math.min(samples.length, last + 1 + kept));
+}
+
 function toPcm(samples: Float32Array): Uint8Array {
   const gain = replyGain(samples);
   const pcm = new Int16Array(samples.length);
@@ -173,7 +188,7 @@ async function speak(request: VoiceSpeechRequest): Promise<{ pcm: Uint8Array; sa
       },
       enableExternalBuffer: false,
     });
-    return { pcm: toPcm(audio.samples), sampleRate: audio.sampleRate };
+    return { pcm: toPcm(withShortEdgeSilence(audio.samples, audio.sampleRate)), sampleRate: audio.sampleRate };
   } catch {
     throw new HostFailure("inference-failed");
   }
