@@ -230,8 +230,8 @@ export class CuaDriverRuntime {
     return this.#tap.onSessionsChanged(listener);
   }
 
-  stopAgentComputerUse(agentId: string): Effect.Effect<void> {
-    return this.#tap.stopAgent(agentId);
+  stopAgentComputerUse(agentId: string): void {
+    this.#tap.stopAgent(agentId);
   }
 
   agentTurnStarted(agentId: string, threadId: string): void {

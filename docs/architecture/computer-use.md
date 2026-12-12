@@ -142,18 +142,23 @@ submenu. "Stop all Computer Use" shows when 2 or more agents work. The tray stay
 active, also when the app does not keep running in the background.
 
 A stop (`stopAgentComputerUse`) does not stop the turn and does not reset the agent or its thread.
-The tap sends `session_end` for the agent's driver sessions on a separate connection, and keeps the
-proxy's sockets open: when the tap closes them, the proxy stops and the provider gets
-"Not connected". Each later tool call of that agent gets a local refusal
+The tap keeps the proxy's sockets open: when the tap closes them, the proxy stops and the provider
+gets "Not connected". Each later tool call of that agent gets a local refusal
 (`error.computerUse.stoppedByUser`) in answer order, and does not reach the driver. The agent
 reads the refusal and continues without Computer Use. The tap follows the agent's running threads
 from the `turn-started` and `turn-completed` events. A stop applies to the threads that run at the
 time of the stop, and ends when the last of them completes without a continuation. Another thread
 of the same agent that ends does not end the stop. When the agent runs no turn, a stop does nothing,
-so a late menu click cannot refuse the next turn. When the stop ends, at the
-agent's next tool call, the tap first sends `start_session` with the old session ID on the proxy's
-connection, which revives the session, and drops that answer. A `session_begin` from another
-connection does not revive it.
+so a late menu click cannot refuse the next turn. When the stop ends, the agent's next call goes to
+the driver as before.
+
+A stop sends nothing to the driver, so the agent's driver sessions stay as they are until the agent
+ends them or the driver does. The driver reads its `session_end` method as "this proxy has closed":
+it ends every session of that connection and then refuses each session label from it, also in
+`start_session`. Only the unnamed session can start again. An agent that used a label then got
+"session 'read' has ended" at each call after the stop, and the advice in that refusal failed too
+(#25276). `scripts/computer-use-stop-e2e.ts` drives one agent with a session label and checks that
+it works again after the stop.
 
 A stop stays on the host. A joined server's agent uses the server's display, which the client user
 does not see. The chat Stop of the client already stops that turn through the Team API. A client
