@@ -837,6 +837,8 @@ export const messages = {
   "settings.voice.pause.description":
     "Sesli konuşmada, bu kadar süre konuşmadığınızda OpenBot sözlerinizi gönderir. Yavaş konuşuyorsanız veya düşünmek için duruyorsanız daha uzun bir duraklama seçin. Codex canlı ses sonu kendisi bulur.",
   "settings.voice.pause.seconds": "{seconds} sn",
+  "settings.voice.pause.custom": "Özel",
+  "settings.voice.pause.range": "{min} ile {max} saniye arasında bir değer girin.",
   "settings.voice.loadFailed": "Ses modelleri okunamadı.",
   "settings.voice.saveFailed": "Ses ayarı kaydedilemedi. Tekrar deneyin.",
   "settings.voice.downloadFailed": "İndirme başlatılamadı. Tekrar deneyin.",

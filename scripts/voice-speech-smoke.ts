@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { fork } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -149,7 +150,10 @@ async function main(): Promise<void> {
     const defaultPauseMs = preferences.get().turnPauseMs;
     if (defaultPauseMs !== 1_500) throw new Error("The default pause changed.");
     const savedPauses: number[] = [];
-    for (const turnPauseMs of VOICE_TURN_PAUSES) {
+    for (const turnPauseMs of [99, 750.5, 10_001, Number.NaN, Number.POSITIVE_INFINITY, "750"]) {
+      assert.throws(() => parseSpeechSettings({ ...DEFAULT_SPEECH_SETTINGS, turnPauseMs }));
+    }
+    for (const turnPauseMs of [100, 750, 1_234, 10_000, ...VOICE_TURN_PAUSES]) {
       await Effect.runPromise(speech.setSettings(parseSpeechSettings({ ...DEFAULT_SPEECH_SETTINGS, turnPauseMs })));
       const restored = new SpeechPreferenceStore(preferencesPath);
       await Effect.runPromise(restored.load());

@@ -1,7 +1,8 @@
 ### Changed
 
-- In **Settings → Voice → Pause before sending**, you can now select 0.5 or 1 second.
-  The default stays at 1.5 seconds. This setting does not affect GPT live voice.
+- In **Settings → Voice → Pause before sending**, select a preset or use **Custom** to enter
+  0.1 to 10 seconds. The new presets are 0.5 and 1 second. The default stays at 1.5 seconds.
+  This setting does not affect GPT live voice.
 - In a voice conversation, OpenBot can load the local voice and an idle Codex chat while
   you speak. Supertonic starts the first phrase with a shorter pause.
   **For early chat loading on a joined server, update OpenBot on the server.**

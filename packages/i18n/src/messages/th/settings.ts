@@ -783,6 +783,8 @@ export const messages = {
   "settings.voice.pause.description":
     "ในบทสนทนาด้วยเสียง OpenBot จะส่งคำพูดของคุณเมื่อคุณหยุดพูดนานเท่านี้ เลือกช่วงหยุดที่นานขึ้นหากคุณพูดช้าหรือหยุดคิด เสียงสดของ Codex จะตรวจหาจุดจบเอง",
   "settings.voice.pause.seconds": "{seconds} วินาที",
+  "settings.voice.pause.custom": "กำหนดเอง",
+  "settings.voice.pause.range": "ป้อนระยะเวลาตั้งแต่ {min} ถึง {max} วินาที",
   "settings.voice.loadFailed": "ไม่สามารถอ่านโมเดลเสียง",
   "settings.voice.saveFailed": "ไม่สามารถบันทึกการตั้งค่าเสียง ลองอีกครั้ง",
   "settings.voice.downloadFailed": "ไม่สามารถเริ่มดาวน์โหลด ลองอีกครั้ง",
