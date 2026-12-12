@@ -152,6 +152,7 @@ import {
   readServerPreferences,
   type TransferServerPreferencePort,
 } from "./instance-transfer-server-preferences";
+import { checkImportSpace } from "./instance-transfer-space";
 import { exportWorkflows, importWorkflows, type TransferWorkflowPort } from "./instance-transfer-workflows";
 import { parseAvatarImage } from "./ipc/avatar-inputs";
 import { parseHostIdentity } from "./ipc/server-inputs";
@@ -309,6 +310,7 @@ export interface InstanceTransferOptions {
   };
   appVersion: string;
   uploadDirectory?: string;
+  diskSpace?: typeof diskSpace;
   timezone?: () => string;
   now?: () => Date;
 }
@@ -1205,6 +1207,20 @@ export class InstanceTransferService {
     if (archive.fingerprint !== staged.fingerprint)
       return yield* archiveFailure(new Error(sourceText("error.import.exportChanged")));
 
+    const uploads = this.options.uploadDirectory;
+    const scratch = uploads
+      ? yield* this.#prepareUploadDirectory(uploads).pipe(
+          Effect.as(uploads),
+          Effect.catch((error) =>
+            Effect.sync(() => {
+              logger.warn("The transfer upload folder could not be prepared.", toLogValue(error.cause));
+              return tmpdir();
+            }),
+          ),
+        )
+      : tmpdir();
+    yield* checkImportSpace(archive, staged.manifest, input, this.options.sharedRoot, scratch, this.options.diskSpace);
+
     const warnings: string[] = [];
     const settings = input.includeSettings ? staged.manifest.settings : null;
     if (settings) yield* this.#applyProviders(settings, warnings);
@@ -1232,18 +1248,6 @@ export class InstanceTransferService {
         agentIds.set(agent.key, result.success.id);
       }
     }
-    const uploads = this.options.uploadDirectory;
-    const scratch = uploads
-      ? yield* this.#prepareUploadDirectory(uploads).pipe(
-          Effect.as(uploads),
-          Effect.catch((error) =>
-            Effect.sync(() => {
-              logger.warn("The transfer upload folder could not be prepared.", toLogValue(error.cause));
-              return tmpdir();
-            }),
-          ),
-        )
-      : tmpdir();
     for (const agent of selected) {
       const agentId = agentIds.get(agent.key);
       if (!agentId || !agent.history) continue;
@@ -1687,6 +1691,8 @@ export class InstanceTransferService {
             const lead = source.lead ? agentIds.get(source.lead) : undefined;
             yield* importChannelMessages(archive, port.channels, {
               channelId: channel.id,
+              channelName: source.name,
+              warnings,
               parts: source.messages,
               files: decodeChannelFiles(source.files, channelPrefix(source.key)),
               prefix: channelPrefix(source.key),

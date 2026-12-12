@@ -51,6 +51,7 @@ const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const { HISTORY_IMPORTED_EVENT } = await import("../src/backend/agent-history-transfer");
 const { InstanceTransferService } = await import("../src/main/instance-transfer-service");
+const { FREE_SPACE_MARGIN_BYTES } = await import("../src/main/instance-transfer-chunks");
 type MemberPreferences<Id> = import("../src/main/instance-transfer-service").MemberPreferences<Id>;
 const { INSTANCE_TRANSFER_MANIFEST } = await import("../src/main/instance-transfer-manifest");
 const { LocalSkillLibrary } = await import("../src/main/local-skill-library");
@@ -186,7 +187,7 @@ function codexLog(): Array<{ method: string; params: unknown }> {
   }
 }
 
-function profile(name: string) {
+function profile(name: string, disk?: { freeBytes: number }) {
   const userData = join(root, name, "user-data");
   const profileHome = join(root, name, "home");
   mkdirSync(profileHome, { recursive: true });
@@ -291,6 +292,7 @@ function profile(name: string) {
   });
   const transfer = new InstanceTransferService({
     agents,
+    ...(disk ? { diskSpace: () => Effect.succeed({ freeBytes: disk.freeBytes, totalBytes: disk.freeBytes }) } : {}),
     skills: { library: () => library, installLocal: () => Effect.void },
     sharedSkills: {
       list: () =>
@@ -432,6 +434,63 @@ function idle(agents: InstanceType<typeof AgentService>, agentId: string) {
 }
 
 const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+
+async function checkIncompleteTransfer(file: string, archive: Record<string, Uint8Array>) {
+  const { zipSync } = await import("fflate");
+  const entries = Object.entries(archive).filter(([name]) => name !== INSTANCE_TRANSFER_MANIFEST);
+  const expanded = entries.reduce((sum, [, bytes]) => sum + bytes.length, 0);
+  const disk = { freeBytes: FREE_SPACE_MARGIN_BYTES + expanded };
+  const host = profile("limited", disk);
+  await runCauseEffect(host.agents.initialize());
+  const original = host.agents.listAgents().map((agent) => agent.id);
+  const apply = async (path: string) => {
+    const preview = await runCauseEffect(host.transfer.stage(path));
+    return runCauseEffect(
+      host.transfer.apply({
+        token: preview.token,
+        keys: preview.agents.map((agent) => agent.key),
+        includeSettings: true,
+        includeServerPreferences: true,
+      }),
+    );
+  };
+  await assert.rejects(apply(file), /not enough free disk space/);
+  assert.deepEqual(
+    host.agents.listAgents().map((agent) => agent.id),
+    original,
+  );
+  pass(
+    "the host checks temporary space before it creates agents or changes settings",
+    host.identity.saved.length === 0,
+  );
+
+  disk.freeBytes = Number.MAX_SAFE_INTEGER;
+  const incomplete = join(root, "missing-files.zip");
+  const kept = Object.entries(archive).filter(
+    ([name]) => !name.includes("/history/files/") && !(name.startsWith("channels/") && name.includes("/files/")),
+  );
+  await writeFile(incomplete, zipSync(Object.fromEntries(kept)));
+  const result = await apply(incomplete);
+  const writer = result.agents.find((agent) => agent.name === "Writer");
+  const newsroom = host.agents.channels.store.list("local").find((channel) => channel.name === "Newsroom");
+  assert.ok(writer && newsroom);
+  const note = host.agents
+    .readTransferHistory(writer.id)
+    .flatMap((thread) => thread.messages)
+    .find((message) => message.text === `Remember: ${HISTORY_MARK}.`);
+  const layout = host.agents.channels.store
+    .messages(newsroom.id)
+    .find((entry) => entry.message.text === "Plan the front page.");
+  pass(
+    "the chat keeps the text and reports the missing file",
+    Boolean(note && !note.attachments?.length) && result.warnings.some((warning) => warning.includes("shelf-note.txt")),
+  );
+  pass(
+    "the channel keeps the text and reports the missing file",
+    Boolean(layout && !layout.message.attachments?.length) &&
+      result.warnings.some((warning) => warning.includes("front-page-layout.txt")),
+  );
+}
 
 try {
   await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
@@ -911,6 +970,7 @@ try {
     !Object.keys(archive).some((name) => name.toLowerCase().startsWith("shared/transfers/")),
   );
 
+  await checkIncompleteTransfer(file, archive);
   const preview = await runCauseEffect(target.transfer.stage(file));
   pass("preview offers each agent", preview.agents.length === 4);
   const published: { channelId: string; revision: number }[] = [];

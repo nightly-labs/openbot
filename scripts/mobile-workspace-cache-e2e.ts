@@ -6,6 +6,7 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/p
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { CHANNEL_CHATS_CAPABILITY, decodeChannelPage, decodeChannelSummaries } from "@openbot/contracts/ipc";
 import { AGENTS_SYNC_COLLECTION, CHANNELS_SYNC_COLLECTION } from "@openbot/contracts/team-protocol/sync-collections";
 import { AGENT_MESSAGES_SYNC_LOG, CHANNEL_MESSAGES_SYNC_LOG } from "@openbot/contracts/team-protocol/sync-logs";
 import { syncName } from "@openbot/contracts/team-protocol/sync-v1";
@@ -141,6 +142,10 @@ plugin({
       },
     }));
     build.onResolve({ filter: /^@\// }, ({ path }) => ({ path: require.resolve(join(MOBILE_SRC, path.slice(2))) }));
+    build.onLoad({ filter: /agent-avatar-cache\.ts$/ }, () => ({
+      loader: "object",
+      exports: { savedChannelImage: () => null, saveChannelImage: async () => {} },
+    }));
     build.onLoad({ filter: /shared[/\\]lib[/\\]format-updated-at\.ts$/ }, () => ({
       loader: "object",
       exports: { formatUpdatedAt: (value: string) => value },
@@ -504,6 +509,45 @@ await check("new code reads the released format after an upgrade", async () => {
     conversations: pages.conversations.length,
     channelPages: pages.channelPages.length,
   };
+});
+
+await check("a channel refresh removes a deleted first message from the released cache", async () => {
+  const { MobileChannelStore } = await import(
+    pathToFileURL(join(MOBILE_SRC, "features/channels/model/channel-store.ts")).href
+  );
+  const head = await currentCache.read(SERVER_ID);
+  const pages = await head?.readPages();
+  assert.ok(head?.channels && pages?.channelPages.length);
+  const saved = decodeChannelPage(pages.channelPages[0]);
+  const channelId = saved.channel.id;
+  const channels = decodeChannelSummaries(head.channels);
+  const latest = { ...saved, messages: saved.messages.slice(1) };
+  const store = new MobileChannelStore(async (method: string) => (method === "GET" ? channels : latest));
+  const serverId = "8f0c2c4e-6b1f-4f0e-9d55-cache0000003";
+  store.restore(serverId, [CHANNEL_CHATS_CAPABILITY], channels, [saved]);
+  const writes: Promise<boolean>[] = [];
+  const stopSaving = store.subscribeCachedChannels(serverId, (id: string) => {
+    writes.push(currentCache.write(id, { ...value, conversations: [], channels: store.cachedChannels(id) }));
+  });
+  const leave = store.observe(serverId, channelId);
+  try {
+    await store.refresh(serverId, channelId);
+    const refreshed = decodeChannelPage(store.channelView(serverId, channelId).page);
+    assert.deepEqual(refreshed.messages, latest.messages);
+    await Promise.all(writes);
+    const offline = await (await currentCache.read(serverId))?.readPages();
+    const cached = decodeChannelPage(offline?.channelPages[0]);
+    assert.deepEqual(cached.messages, latest.messages);
+    const count = writes.length;
+    await store.refresh(serverId, channelId);
+    assert.equal(writes.length, count);
+    return { before: saved.messages.length, after: cached.messages.length };
+  } finally {
+    stopSaving();
+    leave();
+    store.dispose();
+    await currentCache.remove(serverId);
+  }
 });
 
 await check("the first new write replaces the released file with the split files", async () => {

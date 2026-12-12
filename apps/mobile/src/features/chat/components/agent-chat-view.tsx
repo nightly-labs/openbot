@@ -282,6 +282,7 @@ export function MobileChatView({
       }
       if (pending?.unread) {
         await readLatest();
+        if (request.current !== id || focusRef.current?.messageId !== pending.messageId) return;
         if (!stored() && !(await loadConversationAround(agent.id, pending.messageId, agent.serverId))) {
           if (request.current === id) setFocus(null);
           return;
@@ -515,6 +516,9 @@ export function MobileChatView({
       ) : null,
     [workChannel, workActivity, agent.id, agent.serverId, signInProvider],
   );
+  const waitingForUnread = focus?.unread && !focus.loaded && online;
+  const canPlaceFocus =
+    focus && (focus.loaded || conversation?.messages.some((message) => message.id === focus.messageId));
   return (
     <ChatView
       target={target}
@@ -553,7 +557,7 @@ export function MobileChatView({
       onPromptSuggestionUsed={clearPromptSuggestion}
       threadId={threadId}
       approvals={approvals}
-      readBoundary={latest ? `${latest.id}:${latest.status}` : null}
+      readBoundary={latest && !waitingForUnread ? `${latest.id}:${latest.status}` : null}
       markRead={markRead}
       fetchHistory={fetchHistory}
       hasOlder={conversation?.pageInfo.hasOlder ?? false}
@@ -562,8 +566,8 @@ export function MobileChatView({
       olderError={conversation?.olderError ?? false}
       loadOlder={loadOlder}
       focusMessageId={focus && (!focus.unread || focus.loaded) ? focus.messageId : null}
-      focusUnread={focus?.unread ?? false}
-      holdOpening={focus !== null && online}
+      focusUnread={focus?.unread === true && !waitingForUnread}
+      holdOpening={online && Boolean(canPlaceFocus)}
       catchingUp={catchingUp}
       onFocusPlaced={clearFocus}
       detached={detached}
