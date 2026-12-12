@@ -632,6 +632,10 @@ function heldTakeoverKey(tabId: string, threadId: string): string {
   return JSON.stringify([tabId, threadId]);
 }
 
+function declinedThreadKey(agentId: string, threadId: string): string {
+  return JSON.stringify([agentId, threadId]);
+}
+
 interface HeldTakeoverResult {
   tabId: string;
   threadId: string;
@@ -764,6 +768,7 @@ export class AttentionRegistry {
   readonly #prompts = new Map<RequestId, PendingPrompt>();
   readonly #closedQuestions = new Map<string, string[]>();
   readonly #approvals = new Map<RequestId, PendingApproval>();
+  readonly #userDeclinedThreads = new Set<string>();
   readonly #takeovers = new Map<RequestId, PendingBrowserTakeover>();
   readonly #heldTakeoverResults = new Map<string, HeldTakeoverResult>();
   readonly #heldOwnerAnswers = new Map<string, HeldOwnerAnswer>();
@@ -991,6 +996,10 @@ export class AttentionRegistry {
           pending.subagent !== true,
       )
     );
+  }
+
+  takeUserDecline(agentId: string, threadId: string): boolean {
+    return this.#userDeclinedThreads.delete(declinedThreadKey(agentId, threadId));
   }
 
   hasAttentionForTurn(threadId: string, turnId: string): boolean {
@@ -1420,9 +1429,17 @@ export class AttentionRegistry {
       }
       pending.client.respond(
         pending.id,
-        approvalReply(pending.method, pending.params, input.decision, "The user declined this action."),
+        approvalReply(
+          pending.method,
+          pending.params,
+          input.decision,
+          "The user declined this action. Do not try it again or in another way.",
+        ),
       );
     }
+    const declinedThreadId = getString(pending.params, "threadId") ?? getString(pending.params, "conversationId");
+    if (input.decision === "decline" && declinedThreadId)
+      this.#userDeclinedThreads.add(declinedThreadKey(pending.approval.agentId, declinedThreadId));
     this.#approvals.delete(input.requestId);
     this.#emitInputResolved("approval", input.requestId, pending.approval.agentId);
     this.#emitRuntimeSnapshot();
