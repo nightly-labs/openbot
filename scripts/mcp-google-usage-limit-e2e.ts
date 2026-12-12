@@ -401,13 +401,14 @@ try {
     return `${searchesInLimit} calls answered with HTTP 500 used the limit; the next call got the limit message`;
   });
 
-  await step("before April 2027 the daily meter counts the calls but does not stop them", async () => {
+  await step("before April 2027 the daily meter also stops calls over the limit", async () => {
     const usage = new GoogleMcpUsage(() => new Date("2026-12-09T12:00:00Z"));
     const meter = usage.meter(SHARED_ROW, SHARED_ROW, true);
     assert.ok(meter);
-    assert.equal(Effect.runSync(meter.take(Array(searchesInLimit * 2).fill("search_threads"))), null);
-    assert.equal(usage.report(SHARED_ROW).units, GOOGLE_MCP_FREE_DAILY_UNITS * 2);
-    return `${searchesInLimit * 2} searches on 2026-12-09 were not refused, and the meter counted ${GOOGLE_MCP_FREE_DAILY_UNITS * 2} units`;
+    assert.equal(Effect.runSync(meter.take(Array(searchesInLimit).fill("search_threads"))), null);
+    assert.equal(Effect.runSync(meter.take(["search_threads"]))?.message, DAILY_LIMIT);
+    assert.equal(usage.report(SHARED_ROW).units, GOOGLE_MCP_FREE_DAILY_UNITS);
+    return `${searchesInLimit} searches on 2026-12-09 passed, the next got the limit message, and the meter counted ${GOOGLE_MCP_FREE_DAILY_UNITS} units`;
   });
 
   await step("the limit starts again on the next day in Pacific time", async () => {

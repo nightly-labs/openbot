@@ -1,7 +1,7 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { LocalServers } from "../local-servers/local-servers";
-import { type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
+import { handler, type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
 import { requireString } from "./validation";
 
 export interface LocalServerIpcDependencies {
@@ -17,6 +17,9 @@ export function localServerIpcHandlers({
   };
   return {
     localServers: {
+      recoveryAvailable: handler(() => localServers?.recoveryAvailable() ?? false),
+      restoreDefault: handler(() => runCauseEffect(available().recoverDefault("restore"))),
+      discardDefault: handler(() => runCauseEffect(available().recoverDefault("discard"))),
       create: payloadHandler(
         (value) => requireString(value, "name", INPUT_LIMITS.serverName),
         (name) => runCauseEffect(available().create(name)),

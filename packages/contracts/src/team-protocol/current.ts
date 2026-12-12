@@ -1,3 +1,4 @@
+import { FEEDBACK_CHECK_CAPABILITY } from "../feedback";
 import { BROWSER_SECRET_CAPABILITY } from "../ipc-browser-secret";
 import { CHANNEL_DELETE_CAPABILITY, CHANNEL_TASK_CANCEL_CAPABILITY } from "../ipc-chat-channels";
 import { MCP_SERVERS_CAPABILITY } from "../ipc-mcp-servers";
@@ -46,6 +47,7 @@ import { AGENT_THREAD_QUEUE_CAPABILITY } from "./agent-thread-queue-v1";
 import { AGENT_THREAD_READS_EVENTS_CAPABILITY } from "./agent-thread-reads-events-v1";
 import { AGENT_THREAD_READS_CAPABILITY } from "./agent-thread-reads-v1";
 import { AGENT_THREAD_REPLIES_CAPABILITY } from "./agent-thread-replies-v1";
+import { AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY } from "./agent-thread-requests-events-v1";
 import { AGENT_THREAD_REQUESTS_CAPABILITY } from "./agent-thread-requests-v1";
 import { AGENT_THREAD_UNREAD_CAPABILITY } from "./agent-thread-unread-v1";
 import { AGENT_THREADS_CAPABILITY } from "./agent-threads-v1";
@@ -91,6 +93,7 @@ import {
 } from "./browser-view-v1";
 import { BROWSING_MEMORY_CAPABILITY } from "./browsing-memory-v1";
 import { CACHE_EXPIRY_COMPACTION_CAPABILITY } from "./cache-expiry-compaction-v1";
+import { CAPABILITY_SESSION_CAPABILITY } from "./capability-session-v1";
 import { TEAM_CHANNEL_ATTENTION_CAPABILITY } from "./channel-attention-v1";
 import { CHANNEL_BROWSER_CAPABILITY } from "./channel-browser-v1";
 import { CHANNEL_COMPACT_AVAILABILITY_CAPABILITY } from "./channel-compact-availability-v1";
@@ -110,6 +113,7 @@ import { CLAUDE_USER_SETUP_CAPABILITY } from "./claude-user-setup-v1";
 import { CLIENT_BROWSER_CAPABILITY } from "./client-browser-v1";
 import { CODEX_API_KEY_CAPABILITY } from "./codex-api-key-v1";
 import { COMPUTER_ACTIVITY_CAPABILITY } from "./computer-activity-v1";
+import { CONDITIONAL_READ_CAPABILITY, SYNC_ONLY_RELOAD_CAPABILITY } from "./conditional-read-v1";
 import { CONNECTORS_CAPABILITY } from "./connectors-v1";
 import { CONTEXT_COMPACT_CAPABILITY } from "./context-compact-v1";
 import { CONTEXT_COMPACTION_SIZES_CAPABILITY } from "./context-compaction-sizes-v1";
@@ -124,7 +128,8 @@ import { CUSTOM_AGENTS_CAPABILITY } from "./custom-agents-v1";
 import { CUSTOM_PROVIDER_EDIT_CAPABILITY } from "./custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY } from "./custom-provider-harness-choice-v1";
 import { CUSTOM_PROVIDER_HARNESS_CAPABILITY } from "./custom-provider-harness-v1";
-import { DASHBOARD_CAPABILITY } from "./dashboard-v1";
+import { DASHBOARD_PAGES_CAPABILITY } from "./dashboard-pages-v1";
+import { DASHBOARD_CAPABILITY, DASHBOARD_NUMBER_FORMS_CAPABILITY } from "./dashboard-v1";
 import { DISCORD_ACCESS_CAPABILITY } from "./discord-access-v1";
 import { EMAIL_DRAFTS_CAPABILITY } from "./email-drafts-v1";
 import {
@@ -141,6 +146,7 @@ import {
 import { EVENTS_CAPABILITY } from "./events-v1";
 import { FEEDBACK_WITHDRAW_CAPABILITY } from "./feedback-withdraw-v1";
 import { FOCUS_USE_CAPABILITY } from "./focus-use-v1";
+import { FRAME_DEFLATE_CAPABILITY } from "./frame-deflate-v1";
 import { GEMINI_LIVE_VOICE_CAPABILITY } from "./gemini-live-voice-v1";
 import { GITHUB_SKILLS_CAPABILITY } from "./github-skills-v1";
 import { GOOGLE_APPS_USAGE_CAPABILITY } from "./google-apps-usage-v1";
@@ -207,6 +213,7 @@ import { PLUGIN_CATALOG_CAPABILITY } from "./plugin-catalog-v1";
 import { PROMPT_CACHE_TTL_CAPABILITY, PROMPT_CACHE_TTL_PI_CAPABILITY } from "./prompt-cache-ttl-v1";
 import { TEAM_PROMPT_DETAIL_CAPABILITY } from "./prompt-detail-v1";
 import { TEAM_PROMPT_MULTI_SELECT_CAPABILITY } from "./prompt-multi-select-v1";
+import { PROMPT_SUGGESTION_CAPABILITY } from "./prompt-suggestion-v1";
 import { PROVIDER_ACCOUNT_CODE_CAPABILITY } from "./provider-account-code-v1";
 import { PROVIDER_ACCOUNT_API_KEYS_CAPABILITY, PROVIDER_ACCOUNT_KEYS_CAPABILITY } from "./provider-account-keys-v1";
 import { PROVIDER_ACCOUNT_MODELS_CAPABILITY } from "./provider-account-models-v1";
@@ -278,6 +285,7 @@ import { STORAGE_DISK_CAPABILITY } from "./storage-disk-v1";
 import { STORAGE_USER_FILES_CAPABILITY } from "./storage-user-files-v1";
 import { STORAGE_WORKFLOW_FILES_CAPABILITY } from "./storage-workflow-files-v1";
 import { TEAM_SUBAGENTS_CAPABILITY } from "./subagents-v1";
+import { SYNC_LOG_META_CAPABILITY } from "./sync-log-meta-v1";
 import { SYNC_CAPABILITY } from "./sync-v1";
 import { THREAD_MESSAGE_SEARCH_CAPABILITY } from "./thread-message-search-v1";
 import { TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY } from "./ui-block-auto-answer-v1";
@@ -475,8 +483,10 @@ export {
   CUSTOM_PROVIDER_HARNESS_CAPABILITY,
   CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY,
   DASHBOARD_CAPABILITY,
+  DASHBOARD_PAGES_CAPABILITY,
   DISCORD_ACCESS_CAPABILITY,
   EVENTS_CAPABILITY,
+  FEEDBACK_CHECK_CAPABILITY,
   FEEDBACK_WITHDRAW_CAPABILITY,
   FOCUS_USE_CAPABILITY,
   HOST_ADMIN_CAPABILITY,
@@ -575,6 +585,7 @@ export {
   STORAGE_DISK_CAPABILITY,
   STORAGE_USER_FILES_CAPABILITY,
   SYNC_CAPABILITY,
+  SYNC_LOG_META_CAPABILITY,
   TEAM_BROWSER_NAVIGATION_CAPABILITY,
   TEAM_BROWSER_VIEW_CAPABILITY,
   TEAM_BROWSER_VIEW_CLIPBOARD_CAPABILITY,
@@ -1044,6 +1055,16 @@ const TEAM_CAPABILITY_REGISTRY = [
   [GOOGLE_APPS_USAGE_CAPABILITY, V10],
   [GEMINI_LIVE_VOICE_CAPABILITY, V10],
   [WORKFLOW_BUILDER_CAPABILITY, V10],
+  [AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY, V10],
+  [DASHBOARD_NUMBER_FORMS_CAPABILITY, V10],
+  [CAPABILITY_SESSION_CAPABILITY, V10],
+  [FRAME_DEFLATE_CAPABILITY, V10],
+  [CONDITIONAL_READ_CAPABILITY, V10],
+  [SYNC_ONLY_RELOAD_CAPABILITY, V10],
+  [DASHBOARD_PAGES_CAPABILITY, V10],
+  [SYNC_LOG_META_CAPABILITY, V10],
+  [FEEDBACK_CHECK_CAPABILITY, V10],
+  [PROMPT_SUGGESTION_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);
@@ -1054,6 +1075,10 @@ const TEAM_CAPABILITY_PLACEMENTS: ReadonlyMap<string, TeamCapabilityPlacement> =
 >(TEAM_CAPABILITY_REGISTRY);
 
 export type TeamCurrentCapability = (typeof TEAM_CURRENT_CAPABILITIES)[number];
+
+const TEAM_DESKTOP_CURRENT_CAPABILITIES: readonly TeamCurrentCapability[] = TEAM_CURRENT_CAPABILITIES.filter(
+  (capability) => capability !== SYNC_ONLY_RELOAD_CAPABILITY,
+);
 
 const TEAM_CURRENT_CAPABILITY_SET = new Set<string>(TEAM_CURRENT_CAPABILITIES);
 
@@ -1121,7 +1146,7 @@ export function teamWebRtcClientProtocol(
 
 export function teamCapabilitiesForProtocol(protocol: number | null | undefined): readonly TeamCurrentCapability[] {
   if (protocol === null || protocol === undefined || protocol < 7) return TEAM_BOOTSTRAP_CAPABILITIES;
-  if (protocol >= 10) return TEAM_CURRENT_CAPABILITIES;
+  if (protocol >= 10) return TEAM_DESKTOP_CURRENT_CAPABILITIES;
   if (protocol === 9) return TEAM_PROTOCOL_V10_BASELINE_CAPABILITIES;
   return protocol === 8 ? TEAM_PROTOCOL_V8_CURRENT_CAPABILITIES : TEAM_PROTOCOL_V7_CURRENT_CAPABILITIES;
 }

@@ -95,6 +95,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "이 연결에서는 폴더 안의 폴더를 지원하지 않아요.",
   "error.team.libraryFoldersUnsupported": "이 연결에서는 라이브러리 폴더를 지원하지 않아요.",
   "error.team.dashboardUnsupported": "이 연결에서는 대시보드를 지원하지 않아요.",
+  "error.team.dashboardPagesUnsupported": "이 연결에서는 대시보드 페이지를 지원하지 않아요.",
   "error.team.workflowFoldersUnsupported": "이 연결은 워크플로 폴더를 지원하지 않아요.",
   "error.team.agentNotificationLevelsUnsupported":
     "이 서버는 에이전트별 알림 수준을 저장할 수 없어요. 서버를 실행하는 컴퓨터에서 OpenBot을 업데이트하세요.",
@@ -150,6 +151,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "이 연결은 Claude 압축 크기를 지원하지 않아요.",
   "error.team.contextCompactionSizesUnsupported": "이 연결은 이 제공자의 압축 크기를 지원하지 않아요.",
   "error.team.cacheExpiryCompactionUnsupported": "이 연결은 캐시가 만료되기 전 압축을 지원하지 않아요.",
+  "error.team.promptSuggestionsUnsupported": "이 연결은 다음 메시지 제안을 지원하지 않습니다.",
   "error.team.mediaApprovalCreditsUnsupported": "이 연결은 크레딧 승인 한도를 지원하지 않아요.",
   "error.team.mediaApprovalCreditsInvalid": "0에서 100,000 사이의 정수로 크레딧을 입력해 주세요.",
   "error.team.googleAppsUsageUnsupported": "이 연결은 Google 앱 사용량을 지원하지 않아요.",

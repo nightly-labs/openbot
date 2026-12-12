@@ -116,6 +116,7 @@ export function serverSupportsCapability(
       capability === "prompt-cache-ttl-v1" ||
       capability === "prompt-cache-ttl-pi-v1" ||
       capability === "cache-expiry-compaction-v1" ||
+      capability === "prompt-suggestion-v1" ||
       capability === "media-approval-credits-v1" ||
       capability === "google-apps-usage-v1" ||
       capability === "model-visibility-v1" ||
@@ -199,6 +200,7 @@ export function serverSupportsCapability(
       capability === "agent-voices-v1" ||
       capability === "host-update-early-access-v1" ||
       capability === "dashboard-v1" ||
+      capability === "dashboard-pages-v1" ||
       capability === "provider-accounts-events-v1") &&
     server?.kind === "remote"
   ) {

@@ -102,6 +102,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "Esta conexión no permite carpetas dentro de carpetas.",
   "error.team.libraryFoldersUnsupported": "Esta conexión no permite carpetas de la Biblioteca.",
   "error.team.dashboardUnsupported": "Esta conexión no permite el Panel.",
+  "error.team.dashboardPagesUnsupported": "Esta conexión no permite las páginas del Panel.",
   "error.team.workflowFoldersUnsupported": "Esta conexión no admite carpetas de flujos de trabajo.",
   "error.team.agentNotificationLevelsUnsupported":
     "Este servidor no puede guardar tu propio nivel de notificaciones para cada agente. Actualiza OpenBot en el ordenador que lo ejecuta.",
@@ -159,6 +160,7 @@ export const messages = {
   "error.team.contextCompactionSizesUnsupported":
     "Esta conexión no admite el tamaño de compactación de este proveedor.",
   "error.team.cacheExpiryCompactionUnsupported": "Esta conexión no admite compactar antes de que caduque la caché.",
+  "error.team.promptSuggestionsUnsupported": "Esta conexión no admite sugerencias del siguiente mensaje.",
   "error.team.mediaApprovalCreditsUnsupported": "Esta conexión no admite el límite de aprobación de créditos.",
   "error.team.mediaApprovalCreditsInvalid": "Introduce un número entero de créditos entre 0 y 100.000.",
   "error.team.googleAppsUsageUnsupported": "Esta conexión no admite el uso de las apps de Google.",

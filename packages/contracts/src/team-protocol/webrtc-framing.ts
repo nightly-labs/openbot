@@ -1,4 +1,5 @@
 import { type DynamicRecord, isBoolean, isDynamicRecord, isNumber, isString } from "../runtime-values";
+import { TEAM_PROTOCOL_CAPABILITY_LIMITS } from "./capability-limits";
 import { decodeSyncClientMessage, type SyncClientMessage } from "./sync-v1";
 import { type WorkflowSpotControl, workflowSpotControl } from "./workflow-presence-v1";
 
@@ -16,6 +17,8 @@ export const TEAM_PROTOCOL_V2_MAX_BINARY_FRAME_BYTES = 64 * 1024;
 export const TEAM_PROTOCOL_V2_MAX_JSON_FRAME_BYTES = 2 * 1024 * 1024;
 export const TEAM_PROTOCOL_V2_BUFFERED_AMOUNT_HIGH_WATER = 4 * 1024 * 1024;
 export const TEAM_PROTOCOL_V2_BUFFERED_AMOUNT_LOW_WATER = 1 * 1024 * 1024;
+export const TEAM_PROTOCOL_V2_INITIAL_SYNC_LIMIT = 256;
+export const TEAM_PROTOCOL_V2_INLINE_CAPABILITY_LIMIT = TEAM_PROTOCOL_CAPABILITY_LIMITS[10];
 
 export type TeamProtocolV2Json =
   | null
@@ -47,8 +50,33 @@ export type TeamProtocolV2AuthFrame =
       signature: string;
     }
   | { version: 2; type: "auth-ready"; clientNonce: string; hostNonce: string; signature: string }
-  | { version: 2; type: "auth-complete"; clientNonce: string; hostNonce: string }
-  | { version: 2; type: "auth-confirmed"; clientNonce: string; hostNonce: string };
+  | {
+      version: 2;
+      type: "auth-complete";
+      clientNonce: string;
+      hostNonce: string;
+      compatibilityRequest?: TeamProtocolV2CompatibilityRequest;
+      sync?: SyncClientMessage[];
+    }
+  | {
+      version: 2;
+      type: "auth-confirmed";
+      clientNonce: string;
+      hostNonce: string;
+      compatibility?: TeamProtocolV2InlineCompatibility;
+      initialSyncAccepted?: true;
+    };
+
+export interface TeamProtocolV2CompatibilityRequest {
+  capabilities: string[];
+  absent?: string[];
+  client?: string;
+}
+
+export interface TeamProtocolV2InlineCompatibility {
+  status: number;
+  body: TeamProtocolV2Json;
+}
 
 export type TeamProtocolV2EventFrame =
   | { version: 2; type: "event"; sequence: number; payload: TeamProtocolV2Json }
@@ -150,14 +178,82 @@ export function decodeTeamProtocolV2AuthFrame(value: string | unknown): TeamProt
     base64url(frame.clientNonce, 16, 128) &&
     base64url(frame.hostNonce, 16, 128)
   ) {
-    return {
-      version: 2,
-      type: frame.type,
-      clientNonce: frame.clientNonce,
-      hostNonce: frame.hostNonce,
-    };
+    const nonces = { clientNonce: frame.clientNonce, hostNonce: frame.hostNonce };
+    if (frame.type === "auth-complete")
+      return { version: 2, type: "auth-complete", ...nonces, ...authCompleteFields(frame) };
+    return { version: 2, type: "auth-confirmed", ...nonces, ...authConfirmedFields(frame) };
   }
   throw invalid("auth frame");
+}
+
+function authCompleteFields(frame: DynamicRecord): {
+  compatibilityRequest?: TeamProtocolV2CompatibilityRequest;
+  sync?: SyncClientMessage[];
+} {
+  const fields: { compatibilityRequest?: TeamProtocolV2CompatibilityRequest; sync?: SyncClientMessage[] } = {};
+  if (frame.compatibilityRequest !== undefined)
+    fields.compatibilityRequest = compatibilityRequest(frame.compatibilityRequest);
+  if (frame.sync !== undefined) {
+    if (
+      !Array.isArray(frame.sync) ||
+      frame.sync.length > TEAM_PROTOCOL_V2_INITIAL_SYNC_LIMIT ||
+      fields.compatibilityRequest === undefined
+    )
+      throw invalid("auth frame");
+    fields.sync = frame.sync.map(initialSyncMessage);
+  }
+  return fields;
+}
+
+function initialSyncMessage(value: unknown): SyncClientMessage {
+  const message = decodeSyncClientMessage(value);
+  if (!message) throw invalid("auth frame");
+  return message;
+}
+
+function compatibilityRequest(value: unknown): TeamProtocolV2CompatibilityRequest {
+  if (
+    !isDynamicRecord(value) ||
+    !stringList(value.capabilities, TEAM_PROTOCOL_V2_INLINE_CAPABILITY_LIMIT) ||
+    (value.absent !== undefined && !stringList(value.absent, TEAM_PROTOCOL_CAPABILITY_LIMITS[9])) ||
+    (value.client !== undefined && !operation(value.client))
+  )
+    throw invalid("auth frame");
+  return {
+    capabilities: [...value.capabilities],
+    ...(value.absent === undefined ? {} : { absent: [...value.absent] }),
+    ...(value.client === undefined ? {} : { client: value.client }),
+  };
+}
+
+function authConfirmedFields(frame: DynamicRecord): {
+  compatibility?: TeamProtocolV2InlineCompatibility;
+  initialSyncAccepted?: true;
+} {
+  const fields: { compatibility?: TeamProtocolV2InlineCompatibility; initialSyncAccepted?: true } = {};
+  if (frame.compatibility !== undefined) {
+    const compatibility = frame.compatibility;
+    if (
+      !isDynamicRecord(compatibility) ||
+      !isNumber(compatibility.status) ||
+      !Number.isSafeInteger(compatibility.status) ||
+      compatibility.status < 100 ||
+      compatibility.status > 599 ||
+      !Object.hasOwn(compatibility, "body") ||
+      !isJson(compatibility.body)
+    )
+      throw invalid("auth frame");
+    fields.compatibility = { status: compatibility.status, body: compatibility.body };
+  }
+  if (frame.initialSyncAccepted !== undefined) {
+    if (frame.initialSyncAccepted !== true || fields.compatibility === undefined) throw invalid("auth frame");
+    fields.initialSyncAccepted = true;
+  }
+  return fields;
+}
+
+function stringList(value: unknown, maximum: number): value is string[] {
+  return Array.isArray(value) && value.length <= maximum && value.every((item) => text(item, 128));
 }
 
 export function decodeTeamProtocolV2EventFrame(value: string | unknown): TeamProtocolV2EventFrame {

@@ -13,13 +13,13 @@ import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
 import { DashboardChart } from "./dashboard-chart";
+import { DashboardNumbers, DashboardStat } from "./dashboard-number";
 
 const CHART_HEIGHT = 200;
 const TALL_CHART_HEIGHT = 280;
 const MENU_BUTTON_SIZE = 32;
 const MARK_SIZE = 16;
 const SCROLLED_CHARTS = new Set(["heatmap", "gantt"]);
-const STAT_VALUE_STYLE = { ...typeScale.taskHeading, fontVariant: ["tabular-nums" as const] };
 
 export interface CardTitleAccessibility {
   actions: readonly AccessibilityActionInfo[];
@@ -151,23 +151,9 @@ function CardBody({ card }: { card: DashboardCard }) {
   const body = card.body;
   switch (body.kind) {
     case "stat":
-      return (
-        <View className="gap-0.5">
-          <Typography.Paragraph
-            className="font-semibold"
-            style={STAT_VALUE_STYLE}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            {body.value}
-          </Typography.Paragraph>
-          {body.caption ? (
-            <Typography.Paragraph className="text-grouped-secondary" style={typeScale.caption}>
-              {body.caption}
-            </Typography.Paragraph>
-          ) : null}
-        </View>
-      );
+      return <DashboardStat stat={body} title={card.title} />;
+    case "numbers":
+      return <DashboardNumbers numbers={body} />;
     case "text":
       return <ChatMarkdown body={body.text} color={foreground} compact finished selectable={false} />;
     case "chart":
@@ -207,7 +193,7 @@ export function DashboardCardView({
       <CardHeader
         card={card}
         actions={actions}
-        showSource={card.body.kind !== "stat"}
+        showSource={card.body.kind !== "stat" && card.body.kind !== "numbers"}
         titleAccessibility={titleAccessibility}
       />
       <CardBody card={card} />

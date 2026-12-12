@@ -65,7 +65,7 @@ export function createDashboardStore(serverId: () => string, calls: () => Dashbo
     });
   }
 
-  createEffect(serverId, (server) => {
+  function reload() {
     run += 1;
     pending = 0;
     readWaits = false;
@@ -73,7 +73,11 @@ export function createDashboardStore(serverId: () => string, calls: () => Dashbo
     show(null);
     setReady(false);
     read();
-    return untrack(calls).onDashboardChanged(server, read);
+  }
+
+  createEffect(serverId, (server) => {
+    reload();
+    return untrack(calls).onDashboardChanged(server, (cards) => (cards === null ? reload() : read()));
   });
 
   function fail(error: unknown): void {

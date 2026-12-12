@@ -1,5 +1,6 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import type { FeedbackPhone } from "@openbot/contracts/feedback";
+import { feedbackChatPath } from "@openbot/contracts/feedback";
 import {
   type AgentApproval,
   type AgentImportPreview,
@@ -383,8 +384,14 @@ export const listArchivedAgentTasks = Effect.fn("TeamClient.listArchivedAgentTas
 export const readAgentTask = Effect.fn("TeamClient.readAgentTask")(function* (
   request: TeamApiRequest,
   { agentId, taskId }: AgentTaskInput,
+  openingChat = false,
 ): Effect.fn.Return<ConversationSnapshot, TeamRequestError> {
-  return yield* teamCall(() => request("POST", AGENT_TASKS_ROUTES.read, decodeTaskConversation, { agentId, taskId }));
+  return yield* teamCall(() =>
+    request("POST", feedbackChatPath(AGENT_TASKS_ROUTES.read, openingChat), decodeTaskConversation, {
+      agentId,
+      taskId,
+    }),
+  );
 });
 
 export const readAgentThreadPage = Effect.fn("TeamClient.readAgentThreadPage")(function* (

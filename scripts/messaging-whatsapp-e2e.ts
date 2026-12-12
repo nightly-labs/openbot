@@ -996,16 +996,46 @@ try {
       await failTurn("turn-provider-text", "Claude Code failed: /home/ana/.claude/settings.json is not valid.");
       await until(() => generalPosts() > before, "the general text");
       assert.ok(!texts().some((text) => text.includes("/home/ana")), "The provider's own text reached WhatsApp.");
-      const otherReason = message({ chat: OWNER_JID, fromMe: true, text: signIn });
-      phone.current().receive([otherReason]);
+      const failNewTurn = async (turnId: string, error: string) => {
+        const request = message({ chat: OWNER_JID, fromMe: true, text: `request for ${turnId}` });
+        phone.current().receive([request]);
+        await until(() => received(agents, OWNER_JID, request.key.id ?? ""), `the request for ${turnId}`);
+        await failTurn(turnId, error);
+      };
+      const endpointStall = sourceText("error.agent.turnStalled", { provider: "My Lab" });
+      await failNewTurn("turn-endpoint-stalled", endpointStall);
+      await until(() => texts().includes(endpointStall), "the stall reason that names the endpoint (#28693)");
+      const stalled = sourceText("status.messaging.stalled");
+      const stalledPosts = () => texts().filter((text) => text === stalled).length;
+      const beforePathName = stalledPosts();
+      await failNewTurn(
+        "turn-path-named-stall",
+        sourceText("error.agent.turnStalled", { provider: "/Users/ana/models/local" }),
+      );
+      await until(() => stalledPosts() > beforePathName, "the stall text without a path-like endpoint name");
+      const beforeStep = stalledPosts();
+      await failNewTurn(
+        "turn-step-stalled",
+        sourceText("error.agent.stepStalled", { detail: "Read /Users/ana/OpenBot/Agents/agent-1/AGENTS.md" }),
+      );
+      await until(() => stalledPosts() > beforeStep, "the stall text without the step detail");
+      assert.ok(
+        !texts().some((text) => text.includes("/Users/ana")),
+        "A local path reached WhatsApp in a stall reason.",
+      );
+      const otherReasons = [signIn, endpointStall, stalled].map((text) =>
+        message({ chat: OWNER_JID, fromMe: true, text }),
+      );
+      phone.current().receive(otherReasons);
       const later = message({ chat: OWNER_JID, fromMe: true, text: "after the other OpenBot's reason" });
       phone.current().receive([later]);
       await until(() => received(agents, OWNER_JID, later.key.id ?? ""), "the message after the other reason");
-      assert.equal(
-        received(agents, OWNER_JID, otherReason.key.id ?? ""),
-        false,
-        "Another OpenBot's reason was a request.",
-      );
+      for (const otherReason of otherReasons)
+        assert.equal(
+          received(agents, OWNER_JID, otherReason.key.id ?? ""),
+          false,
+          `Another OpenBot's reason was a request: ${otherReason.message?.conversation ?? ""}`,
+        );
       for (let index = 1; mailbox.unresolvedMessagingDeliveries(link.linkId).length < 2; index += 1) {
         const again = message({ chat: OWNER_JID, fromMe: true, text: `request again ${index}` });
         phone.current().receive([again]);

@@ -308,6 +308,29 @@ try {
     { start: summary(newerStart), counts: startBookmarkCounts },
   );
 
+  const newerCompareTicket = await ticket("compare", "member", mainSession, {
+    bookmark: "ffffffff-ffffffffffffffff-00000000",
+  });
+  const newerCompareStart = await start("compare", "member", "h-main", {
+    bookmark: "ffffffff-ffffffffffffffff-00000000",
+  });
+  const compareBookmarkCounts = await countDelta();
+  check(
+    "mode compare: a client bookmark newer than the object copy is counted, and the sample still compares the objects",
+    newerCompareTicket.ok &&
+      newerCompareTicket.sessionId === mainSession &&
+      newerCompareTicket.d1.length > 0 &&
+      newerCompareStart.ok &&
+      newerCompareStart.sessionId === mainSession &&
+      (compareBookmarkCounts["ticket.newer"] ?? 0) >= 1 &&
+      (compareBookmarkCounts["start.newer"] ?? 0) >= 1 &&
+      (compareBookmarkCounts["ticket.compare.same"] ?? 0) >= 1 &&
+      (compareBookmarkCounts["start.compare.same"] ?? 0) >= 1 &&
+      compareBookmarkCounts["ticket.fallback.bookmark"] === undefined &&
+      compareBookmarkCounts["start.fallback.bookmark"] === undefined,
+    { ticket: summary(newerCompareTicket), start: summary(newerCompareStart), counts: compareBookmarkCounts },
+  );
+
   const synced = await readySession("rev-synced", "h-revoke");
   const revokeSynced = await call("read", { op: "revoke-sign-in", token: signInToken("rev-synced") }, READ);
   const afterRevokeSynced = await ticket("read", "rev-synced", synced.sessionId, READ);

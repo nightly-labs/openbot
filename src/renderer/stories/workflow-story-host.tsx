@@ -160,6 +160,7 @@ export function storyWorkflowHost(workflows: readonly StoryWorkflow[]): Workflow
     slackWorkspaces: async () => [],
     agentLevels: async () => null,
     githubSupported: () => true,
+    githubManageSupported: () => true,
     mediaSupported: () => true,
     clipsSupported: () => true,
     mediaAccountSupported: () => true,

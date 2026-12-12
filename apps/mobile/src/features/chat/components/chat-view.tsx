@@ -166,12 +166,15 @@ export interface ChatViewProps {
   };
   questionForm?: QuestionPromptController;
   onSelectQuestion?: (messageId: string) => void;
+  selectableQuestionIds?: ReadonlySet<string>;
   needsAction?: boolean;
   channelLeadAgentId?: string | null;
   channelTurnSummaries?: ReadonlyMap<string, TurnStepsSummary>;
   activityAccessory?: ReactNode;
   threadMenu?: ChatThreadMenu;
   contextMeter?: ComposerContextMeter;
+  promptSuggestion?: string | null;
+  onPromptSuggestionUsed?: () => void;
   threadId?: string | null;
   channelThreadIds?: ReadonlySet<string> | null;
   approvals?: readonly PendingApproval[];
@@ -275,12 +278,15 @@ export function ChatView({
   sendToChannel,
   questionForm,
   onSelectQuestion,
+  selectableQuestionIds,
   needsAction = false,
   channelLeadAgentId = null,
   channelTurnSummaries,
   activityAccessory,
   threadMenu,
   contextMeter,
+  promptSuggestion = null,
+  onPromptSuggestionUsed,
   threadId = null,
   channelThreadIds = null,
   approvals,
@@ -1003,11 +1009,11 @@ export function ChatView({
     };
   }, [stopTurn, activeTurnId, target.id, errorMessage, t, failureContext, stillShown]);
 
-  function sendMessage(value: string): void {
-    if (!canSend) return;
+  function sendMessage(value: string): boolean | Promise<boolean> {
+    if (!canSend) return false;
     const body = value.trim();
     const files = attachments.items;
-    if (!body && files.length === 0) return;
+    if (!body && files.length === 0) return false;
     if (files.length > INPUT_LIMITS.attachments) {
       const message = t("mobile.chat.attachment.limit", { limit: INPUT_LIMITS.attachments });
       showFailureAlertWithContext(
@@ -1017,16 +1023,16 @@ export function ChatView({
         t("mobile.chat.attachment.addFailed"),
         message,
       );
-      return;
+      return false;
     }
     if (answersQuestion && questionForm && files.length === 0) {
-      if (!body || questionForm.disabled) return;
+      if (!body || questionForm.disabled) return false;
       Keyboard.dismiss();
       void haptics.impact();
       setDraft("");
-      questionForm.answerText(mentionDraft(body).text);
+      const submitted = questionForm.answerText(mentionDraft(body).text);
       for (const id of takeEditedMessages()) void outbox.cancel(id);
-      return;
+      return submitted;
     }
 
     setDraft("");
@@ -1044,6 +1050,7 @@ export function ChatView({
       deliver(body, submittedReply ? hostMessageId(submittedReply.id) : null, files, replaces);
     }
     attachments.clear();
+    return true;
   }
 
   function takeEditedMessages(): string[] {
@@ -1314,6 +1321,7 @@ export function ChatView({
                 onKeepWorking={target.kind === "agent" && writable ? keepWorking : undefined}
                 questionForm={questionForm?.messageId ? questionForm : undefined}
                 onSelectQuestion={readOnly ? undefined : onSelectQuestion}
+                selectableQuestionIds={selectableQuestionIds}
                 activityAccessory={activityAccessory}
                 approvals={readOnly ? undefined : approvals}
                 browserRequests={chatBrowserRequests}
@@ -1561,6 +1569,8 @@ export function ChatView({
                     voicePalette={palette}
                     voiceAvatar={voiceAvatar}
                     contextMeter={contextMeter}
+                    promptSuggestion={answersQuestion || selection ? null : promptSuggestion}
+                    onPromptSuggestionUsed={onPromptSuggestionUsed}
                   />
                 )}
               </Animated.View>

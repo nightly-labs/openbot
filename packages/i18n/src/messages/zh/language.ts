@@ -166,7 +166,7 @@ export const messages = {
   "language.region.pk": "巴基斯坦",
   "language.region.pl": "波兰",
   "language.region.pr": "波多黎各",
-  "language.region.ps": "巴勒斯坦领土",
+  "language.region.ps": "巴勒斯坦地区",
   "language.region.pt": "葡萄牙",
   "language.region.py": "巴拉圭",
   "language.region.qa": "卡塔尔",
