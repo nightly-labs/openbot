@@ -7,33 +7,22 @@ export function ImportGrokBotAgents() {
   return (
     <>
       <p>
-        You can bring your Grok Bot agents into OpenBot without rebuilding their setup one by one. An export agent in
-        Grok Bot packs the agents you choose into a ZIP file. OpenBot reads that file, shows a preview and creates the
-        selected agents.
+        You can copy your Grok Bot agents into OpenBot with a ZIP file. An export agent prepares the file in Grok Bot.
+        Then OpenBot shows you what it found so you can choose which agents and channels to import.
       </p>
 
       <p>
-        The import can carry instructions, avatars, skills, routines, memories and optional workspace files. Group chats
-        can become OpenBot channels. Original chat transcripts are not transferred: the export agent saves important
-        facts from them as memories instead.
+        The export can include instructions, avatars, skills, scheduled routines, memories and selected workspace files.
+        Group chats can become channels with their members and shared instructions. The export can save selected facts
+        from conversations as memories. The original messages stay in Grok Bot.
       </p>
 
-      <h2>Before you start</h2>
+      <h2>1. Open Import on the destination server</h2>
 
       <p>
-        Update OpenBot and decide where the agents should live: on this computer or on an OpenBot server you have
-        joined. The import goes into the server whose settings you open.
-      </p>
-
-      <p>
-        You will also need access to your agents in Grok Bot and somewhere to save the export file. You can keep using
-        the originals while you check the copies in OpenBot.
-      </p>
-
-      <h2>1. Open Import in OpenBot</h2>
-
-      <p>
-        Open <strong>Server settings → Import</strong>, then choose <strong>Grok Bot</strong>.
+        In the OpenBot desktop app, select the computer or server where you want the copied agents to live. Open{" "}
+        <strong>Server settings → Import → Grok Bot</strong>. You can also select the finished ZIP in the browser or
+        mobile app if the connected server supports import.
       </p>
       <ArticleImage
         src={importSource}
@@ -43,15 +32,12 @@ export function ImportGrokBotAgents() {
         caption="Choose Grok Bot as the import source in OpenBot."
       />
 
-      <p>
-        The page shows the export instructions and a card for <strong>OpenBot export</strong>. Select{" "}
-        <strong>Open the export agent</strong>. This opens the Grok Bot page for <strong>Migrator by OpenBot</strong>,
-        the agent prepared for this job.
-      </p>
+      <h2>2. Add the export agent in Grok Bot</h2>
 
       <p>
-        Add it to Grok Bot. It is a separate export agent; you do not need to replace the instructions of an agent you
-        already use.
+        Leave <strong>Install the agent</strong> selected and choose <strong>Open the export agent</strong>. On the{" "}
+        <strong>Migrator by OpenBot</strong> page, choose <strong>Add to Grok Bot</strong>. In the app, select{" "}
+        <strong>Add Bot</strong> if Grok Bot shows that button.
       </p>
       <ArticleImage
         src={addMigrator}
@@ -61,9 +47,17 @@ export function ImportGrokBotAgents() {
         caption="Add Migrator by OpenBot to Grok Bot."
       />
 
-      <h2>2. Ask the export agent to prepare your agents</h2>
+      <h3>Set up the export agent yourself</h3>
 
-      <p>Send this message in the export agent's Grok Bot conversation:</p>
+      <p>
+        If you prefer to set it up yourself, choose <strong>Set it up yourself</strong> in OpenBot. Copy or save the
+        supplied <code>SKILL.md</code> and add it as a skill to a new Grok Bot agent used for this export. The export
+        leaves out the export agent and its skill.
+      </p>
+
+      <h2>3. Request and save the ZIP</h2>
+
+      <p>Send this message to the export agent in Grok Bot.</p>
 
       <blockquote>
         <p>Export my agents for OpenBot</p>
@@ -77,139 +71,66 @@ export function ImportGrokBotAgents() {
       />
 
       <p>
-        It should list the agents and group chats it finds, then ask which ones you want and whether to include
-        workspace files. Choose a small set for your first import if you would like to check the result before moving
-        the rest.
+        Choose the agents and group chats you want and decide whether to include workspace files. The export skill
+        instructs the agent to exclude passwords, API keys and other secrets. Use the export summary to check what the
+        agent included and what it could not read.
       </p>
 
       <p>
-        Including files brings the selected working documents along. Leaving them out makes a smaller export. The export
-        skill tells the agent to exclude credential files, passwords, tokens and other secrets; keep these out of any
-        material you include.
+        In <strong>Downloads</strong>, look for the completed ZIP whose name starts with <code>openbot-export-</code>.
+        Keep it zipped so you can select the file in OpenBot. If you see a temporary <code>.zip.part</code> file, wait
+        for the export to finish.
       </p>
 
-      <p>The export agent leaves itself out of the archive. It also leaves out its own export skill.</p>
-
-      <h2>3. Save the ZIP file</h2>
-
-      <p>
-        When the export finishes, the agent should give you one file in <strong>Downloads</strong>, named like{" "}
-        <code>openbot-export-2026-10-27.zip</code>. The date in the name depends on when you export it.
-      </p>
-
-      <p>
-        Use the completed ZIP file. Do not unzip it or select a temporary <code>.zip.part</code> file.
-      </p>
-
-      <p>
-        Read the export agent's summary of what it included and anything it could not read. If an important agent or
-        file is missing, ask it to correct the export before continuing.
-      </p>
-
-      <h2>4. Review the export in OpenBot</h2>
+      <h2>4. Review the agents and channels before importing</h2>
 
       <p>
         Return to <strong>Server settings → Import → Grok Bot</strong> and select <strong>Choose export file</strong>.
+        OpenBot shows counts for skills, routines, memories and files. Select the agents you want. To import a channel,
+        select the channel and at least one of its members.
       </p>
 
       <p>
-        OpenBot shows the agents before importing them, with counts for items such as skills, routines, memories and
-        files. If the export includes group chats, review the channels too. A channel needs at least one of its agents
-        selected to be imported.
+        Check <strong>Some items will not move</strong> if it appears, then select the import button with your selected
+        counts. If an agent already has the same name, <strong>Import duplicates</strong> adds a separate copy with its
+        own chats, files and memories.
+      </p>
+
+      <h2>5. Check the imported setup</h2>
+
+      <p>
+        In <strong>Import finished</strong>, open an imported agent and review its instructions, memories and skills.
+        Included workspace files are in the <code>imported/</code> folder inside its workspace. If the export agent
+        shortened long instructions, check <code>imported/INSTRUCTIONS.md</code> for the full text.
       </p>
 
       <p>
-        Select the agents and channels you want. Read any warnings about items that will not move, then use the Import
-        button showing your selected counts.
+        Choose a provider and model in OpenBot and connect the provider if it needs sign-in. Your Grok Bot sign-in and
+        subscription stay with the original service.
       </p>
 
       <p>
-        If a matching agent name already exists, OpenBot asks you to confirm the duplicate. A ZIP import creates a
-        separate agent; it does not update the existing one.
-      </p>
-
-      <h2>5. Check the result</h2>
-
-      <p>
-        The <strong>Import finished</strong> screen lists what was imported and anything that was skipped. Open an
-        imported agent and check its instructions, memories, skills and routines.
+        Review which routines are enabled and confirm their times and time zones. Tasks that start from an event, such
+        as an incoming email or webhook, need to be set up again in OpenBot. Check the export summary and{" "}
+        <code>imported/EVENT-TASKS.md</code> if the export included that file.
       </p>
 
       <p>
-        Workspace files included in the export are placed in an <code>imported/</code> folder inside that agent's
-        OpenBot workspace. If the original instructions were long, the export may keep a short version in the
-        instructions and put the full text in <code>imported/INSTRUCTIONS.md</code>.
-      </p>
-
-      <p>
-        Choose the provider and model you want to use in OpenBot, and complete any sign-in it requires. Moving an
-        agent's setup does not transfer a Grok Bot subscription or sign-in session.
-      </p>
-
-      <p>
-        Review enabled routines and their times before relying on them. Then give the agent one small task, such as:
-      </p>
-
-      <blockquote>
-        <p>
-          Read your imported instructions and memories, list the files you can find in imported/, and tell me what needs
-          setting up before you continue my work. Do not send or publish anything.
-        </p>
-      </blockquote>
-
-      <h2>What moves, and what stays behind?</h2>
-
-      <p>
-        The export is designed to carry the agent's name, role, instructions, avatar, skills, supported routines and
-        memories. Selected working files are optional. Group-chat setup, membership and saved facts can become channels
-        and channel memories.
-      </p>
-
-      <p>
-        The original conversations do not become OpenBot chat history. Memories are a summary of selected facts, so
-        check that the preferences, decisions and unfinished work you care about are represented correctly. Provider
-        access and external services may need to be connected again.
-      </p>
-
-      <p>
-        For an import into this computer, OpenBot reads the ZIP locally. For a joined server, the ZIP is sent through
-        the encrypted host connection to the computer running that server. If a remote export is too large, try fewer
-        agents or leave workspace files out.
+        Give the copied agent one small task. For example, ask it to open one imported file and tell you which skills,
+        sign-ins or services it needs to continue its work.
       </p>
 
       <h2>If the import does not work</h2>
 
       <p>
-        If you cannot find the Grok Bot source, check that OpenBot is up to date and that you opened the settings of the
-        intended server.
+        If you cannot find <strong>Import</strong>, check that the destination server is online and up to date. If
+        OpenBot rejects the ZIP, ask the export agent to rebuild it with the OpenBot export skill.
       </p>
 
       <p>
-        If the ZIP is rejected, ask the export agent to rebuild it using the OpenBot export skill. It needs the OpenBot
-        import format; a general backup of the Grok Bot workspace is not the same file.
-      </p>
-
-      <p>
-        If only part of an import succeeds, read <strong>Not imported</strong> and the warnings before trying again.
-        Select the missing agents on a retry so you do not create extra copies of agents that already arrived.
-      </p>
-
-      <h2>Frequently asked questions</h2>
-
-      <p>
-        <strong>Will I keep all my chat history?</strong> No. The export agent turns important facts into memories.
-        Original messages and their full conversation history are not imported.
-      </p>
-
-      <p>
-        <strong>Can I move only one agent?</strong> Yes. Choose it when preparing the export or select only that agent
-        in OpenBot's preview.
-      </p>
-
-      <p>
-        <strong>What if I cannot install the ready export agent?</strong> OpenBot also offers{" "}
-        <strong>Set it up yourself</strong>. Copy or save the supplied <code>SKILL.md</code>, add it to a separate
-        export agent in Grok Bot, then send the same export message.
+        If a server import fails because the export is too large, try fewer agents or leave workspace files out. If some
+        agents already imported, check <strong>Not imported</strong> and the warnings, then select the missing agents
+        when you retry.
       </p>
     </>
   );

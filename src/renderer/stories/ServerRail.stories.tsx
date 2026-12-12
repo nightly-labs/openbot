@@ -14,7 +14,7 @@ const args: Parameters<typeof ServerRail>[0] = {
   onOpenSettings: fn(),
   onLeave: fn(),
   onDelete: fn(),
-  canDelete: (serverId) => serverId === "6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f",
+  canDelete: (serverId) => serverId === "local" || serverId === "6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f",
 };
 
 const MANY_SERVERS = createManyServers();
@@ -91,6 +91,15 @@ export const OfflineRemote: Story = {
     servers: STORY_SERVERS.map((server) =>
       server.kind === "remote" ? { ...server, state: "offline" as const } : server,
     ),
+  },
+};
+
+export const RemoteOnly: Story = {
+  args: {
+    servers: STORY_SERVERS.filter((server) => server.kind === "remote").map((server, index) => ({
+      ...server,
+      active: index === 0,
+    })),
   },
 };
 

@@ -12,6 +12,7 @@ import Earth from "lucide-react-native/icons/earth";
 import Fingerprint from "lucide-react-native/icons/fingerprint-pattern";
 import HardDrive from "lucide-react-native/icons/hard-drive";
 import KeyRound from "lucide-react-native/icons/key-round";
+import LayoutGrid from "lucide-react-native/icons/layout-grid";
 import RadioTower from "lucide-react-native/icons/radio-tower";
 import RefreshCcw from "lucide-react-native/icons/refresh-ccw";
 import RefreshCw from "lucide-react-native/icons/refresh-cw";
@@ -45,6 +46,7 @@ import { TrailingValue } from "@/features/servers/components/trailing-value";
 import { SERVER_ROLE_LABEL_KEYS } from "@/features/servers/model/server-role";
 import { canRestartServer, useOwnerHostedServerIds } from "@/features/servers/model/server-settings-access";
 import { timeZoneLabel } from "@/features/servers/model/time-zones";
+import { googleAppsMonthView, useGoogleAppsUsage } from "@/features/servers/model/use-google-apps-usage";
 import { useLockedAction } from "@/features/servers/model/use-locked-action";
 import { useServerBrowserProfiles } from "@/features/servers/model/use-server-browser-profiles";
 import { useServerProviders } from "@/features/servers/model/use-server-providers";
@@ -163,6 +165,7 @@ export function ServerAiSection({ serverId }: { serverId: string }) {
   return (
     <SettingsSection title={t("mobile.server.settings.aiSection")}>
       <ServerProvidersRow serverId={serverId} />
+      <ServerGoogleAppsRow serverId={serverId} />
     </SettingsSection>
   );
 }
@@ -557,6 +560,30 @@ function ServerProvidersRow({ serverId }: { serverId: string }) {
       onPress={() => router.push({ pathname: "/server-settings/providers", params: { serverId } })}
     >
       <Typography.Paragraph>{t("mobile.server.settings.providers")}</Typography.Paragraph>
+    </SettingsRow>
+  );
+}
+
+function ServerGoogleAppsRow({ serverId }: { serverId: string }) {
+  const available = useServerFlag(serverId, "canManageGoogleAppsUsage");
+  return available ? <GoogleAppsLinkRow serverId={serverId} /> : null;
+}
+
+function GoogleAppsLinkRow({ serverId }: { serverId: string }) {
+  const { t, format } = useText();
+  const usage = useGoogleAppsUsage(serverId).value;
+  const total = usage ? googleAppsMonthView(usage, Date.now()).total : null;
+  return (
+    <SettingsRow
+      leading={<RowIcon icon={LayoutGrid} />}
+      trailing={
+        total === null ? undefined : (
+          <TrailingValue value={t("mobile.server.googleApps.calls", { count: total, amount: format.number(total) })} />
+        )
+      }
+      onPress={() => router.push({ pathname: "/server-settings/google-apps", params: { serverId } })}
+    >
+      <Typography.Paragraph>{t("mobile.server.route.googleApps")}</Typography.Paragraph>
     </SettingsRow>
   );
 }

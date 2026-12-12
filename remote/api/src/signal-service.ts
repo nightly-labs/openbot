@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { googleAppsTierChanged } from "@openbot/contracts/google-apps-usage";
 import type { DiscordDelivery } from "@openbot/contracts/signal-protocol/discord-api";
 import { DISCORD_ROUTE_GUILDS_LIMIT, type DiscordRouteGuild } from "@openbot/contracts/signal-protocol/discord-route";
 import {
@@ -156,6 +157,7 @@ export interface RemoteTokenProvider {
   verifyWebhookRoute?(token: string, hostId: string): Effect.Effect<WebhookRouteTicket, RemoteTokenError>;
   validateWebhookRoute?(hostId: string, routes: WebhookRoute[]): Effect.Effect<string[], RemoteTokenError>;
   verifyGitHubRoute?(token: string, hostId: string): Effect.Effect<GitHubRoute, RemoteTokenError>;
+  verifyGoogleAppsReceipt?(token: string, hostId: string, month: string): Effect.Effect<number, RemoteTokenError>;
   verifyWatchTicket?(token: string): Effect.Effect<WatchTicketClaims, RemoteTokenError>;
   revokeHost?(hostId: string, authEpoch: number): void;
   revokeSession?(sessionId: string): void;
@@ -1311,7 +1313,8 @@ export class SignalService {
     const unitsToday = Math.max(known ?? 0, usage.units);
     if (known !== undefined || this.#googleMcpUnits.size < MAXIMUM_GOOGLE_MCP_ACCOUNTS)
       this.#googleMcpUnits.set(key, unitsToday);
-    const grewOverLimit = known !== undefined && known >= dailyUnits && usage.units > known;
+    const grewOverLimit =
+      googleAppsTierChanged(day.slice(0, 7)) && known !== undefined && known >= dailyUnits && usage.units > known;
     return { dailyUnits, unitsToday, overLimit: grewOverLimit };
   }
 

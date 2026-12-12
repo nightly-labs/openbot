@@ -1,5 +1,32 @@
 [
   {
+    "version": "0.88.0",
+    "date": "2026-12-10",
+    "notices": ["Yeni sunucu özelliklerini kullanmak için katıldığınız sunucuyu 0.88.0 sürümüne güncelleyin."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "İş akışı tuvalinin yanında iş akışı oluşturucusuyla sohbet edin. Hangi adımları seçtiğinizi bilir ve değiştirdiği her adımı gösterir.",
+          "Gemini Live sesiyle herhangi bir ajanla konuşun. Ayarlar › Ses bölümünden açın ve Gemini API anahtarınızı ekleyin.",
+          "Kullanım sayfası, ChatGPT, Claude, Gemini ve Grok planlarınızın API fiyatlarına kıyasla ne kadar tasarruf ettirdiğini gösterir.",
+          "Hesabınızı Ayarlar › Profil bölümünden silin. Silmeyi 30 gün içinde iptal edebilirsiniz."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": ["E-posta adresinizin alan adında yazım hatası varsa oturum açma formu düzeltilmiş adresi gösterir."]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Uzun bir sohbet, yukarı çok kaydırıp geri aşağı indikten sonra artık yavaşlamaz.",
+          "OpenBot yeniden başlatıldığında veya çöktüğünde, bir ajan mesajınız üzerinde çalışırken, ajan artık işine devam eder."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.87.0",
     "date": "2026-12-08",
     "notices": ["Yeni sunucu özelliklerini kullanmak için katıldığınız sunucuyu 0.87.0 sürümüne güncelleyin."],

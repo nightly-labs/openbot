@@ -1,4 +1,8 @@
 import {
+  type GeminiLiveAsk,
+  type GeminiLiveKeyInput,
+  type GeminiLiveStart,
+  type GeminiLiveStop,
   isCodexLiveVoice,
   isDictationKeyProvider,
   isElevenLabsSpeechVoice,
@@ -34,6 +38,12 @@ import {
   type VoiceTranscriptionInput,
 } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
+import {
+  decodeGeminiLiveVoiceAsk,
+  decodeGeminiLiveVoiceKey,
+  decodeGeminiLiveVoiceStart,
+  decodeGeminiLiveVoiceStop,
+} from "@openbot/contracts/team-protocol/gemini-live-voice-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { parseBaseUrl } from "./custom-provider-inputs";
 import { isObject } from "./validation";
@@ -150,6 +160,7 @@ export function parseSpeechSettings(input: unknown): SpeechSettings {
     !isSpeechSpeed(input.speed) ||
     typeof input.codexLive !== "boolean" ||
     !(input.codexLiveVoice === null || isCodexLiveVoice(input.codexLiveVoice)) ||
+    typeof input.geminiLive !== "boolean" ||
     !isVoiceTurnPause(input.turnPauseMs)
   ) {
     throw new Error("Speech settings need a known model, voice, speed and pause.");
@@ -163,8 +174,25 @@ export function parseSpeechSettings(input: unknown): SpeechSettings {
     speed: input.speed,
     codexLive: input.codexLive,
     codexLiveVoice: input.codexLiveVoice,
+    geminiLive: input.geminiLive,
     turnPauseMs: input.turnPauseMs,
   };
+}
+
+export function parseGeminiLiveStart(input: unknown): GeminiLiveStart {
+  return { agentId: decodeGeminiLiveVoiceStart(input) };
+}
+
+export function parseGeminiLiveAsk(input: unknown): GeminiLiveAsk {
+  return decodeGeminiLiveVoiceAsk(input);
+}
+
+export function parseGeminiLiveStop(input: unknown): GeminiLiveStop {
+  return { sessionId: decodeGeminiLiveVoiceStop(input) };
+}
+
+export function parseGeminiLiveKey(input: unknown): GeminiLiveKeyInput {
+  return { key: decodeGeminiLiveVoiceKey(input) };
 }
 
 export function parseVoiceLiveStart(input: unknown): VoiceLiveStart {

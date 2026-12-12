@@ -1360,6 +1360,10 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "10 万トークン以上のコンテキストを持つチャットが 1 時間のキャッシュでアイドル状態のとき、エージェントはキャッシュの期限切れ前にコンテキストを圧縮します。これにより、次のメッセージはキャッシュなしでコンテキスト全体を読み直しません。",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "このサーバーの圧縮設定を読み込めませんでした。",
+  "mobile.server.providers.promptSuggestions": "次のメッセージを提案",
+  "mobile.server.providers.promptSuggestionsHint":
+    "Claude または Codex の返信の後、入力欄に次のメッセージの候補が表示されます。提案ごとに短いモデルリクエストが 1 回増えます。",
+  "mobile.server.providers.promptSuggestionsLoadFailed": "このサーバーの提案設定を読み込めませんでした。",
   "mobile.server.providers.compactWindow": "チャットを圧縮するサイズ",
   "mobile.server.providers.compactWindowHint":
     "チャットがこのサイズに達すると、Claude Code は古いターンを要約します。小さくするとターンが速く安くなります。大きくすると詳細が多く残ります。ウィンドウが小さいモデルは、その上限で圧縮します。",
@@ -1946,6 +1950,10 @@ export const messages = {
   "mobile.server.dashboard.moveUp": "上へ移動",
   "mobile.server.dashboard.moveDown": "下へ移動",
   "mobile.server.dashboard.chartUnavailable": "グラフを表示できません。",
+  "mobile.server.dashboard.up": "上昇",
+  "mobile.server.dashboard.down": "下降",
+  "mobile.server.dashboard.flat": "変化なし",
+  "mobile.server.dashboard.trend": "推移",
   "mobile.server.dashboard.autoUpdate": "自動で更新されます",
   "mobile.server.dashboard.autoUpdateFailed": "前回の自動更新に失敗しました",
   "mobile.server.dashboard.source": "{agent} · 「{request}」",
@@ -1954,4 +1962,44 @@ export const messages = {
   "mobile.server.dashboard.changeFailed": "ダッシュボードの変更は保存されませんでした。",
   "mobile.server.dashboard.tryAgain": "もう一度お試しください。",
   "mobile.server.providers.updateAllFailedTitle": "一部のアップデートを開始できませんでした",
+  "mobile.server.route.googleApps": "Google アプリ",
+  "mobile.server.googleApps.unsupported":
+    "このサーバーは Google アプリの使用量を表示できません。サーバーの OpenBot を更新してください。",
+  "mobile.server.googleApps.loadFailed": "Google アプリの使用量を読み込めませんでした。",
+  "mobile.server.googleApps.loading": "Google アプリの使用量を読み込んでいます…",
+  "mobile.server.googleApps.limitSaveFailed": "月間クレジット上限を保存できませんでした。もう一度お試しください。",
+  "mobile.server.googleApps.calls": { other: "{amount} 回" },
+  "mobile.server.googleApps.credits": { other: "{amount} クレジット" },
+  "mobile.server.googleApps.usedOf": "今月 {allowance} 回中 {used} 回",
+  "mobile.server.googleApps.pace": "このペースでは {date} までに約 {calls}",
+  "mobile.server.googleApps.resets": "新しい無料呼び出しは {date} に始まります。",
+  "mobile.server.googleApps.stoppedLimit":
+    "Google アプリの呼び出しが停止しました。サーバーが月間クレジット上限に達しました。",
+  "mobile.server.googleApps.stoppedCredits":
+    "Google アプリの呼び出しが停止しました。サーバーのクレジットが残っていません。",
+  "mobile.server.googleApps.pricing":
+    "このサーバーのすべての Google アプリで、毎月 {free} 回の無料呼び出しを共有します。その後は 1 クレジット = {perCredit} 回です。検索は {search} 回として数えます。",
+  "mobile.server.googleApps.tierNotice":
+    "Google は {date} にこれらのアプリのポリシーを変更します。その日から、無料の呼び出し回数と料金が変わる可能性があります。",
+  "mobile.server.googleApps.usageSection": "今月",
+  "mobile.server.googleApps.freeCalls": "無料呼び出し",
+  "mobile.server.googleApps.ofFree": "{free} 回中 {used} 回",
+  "mobile.server.googleApps.paidCredits": "使用したクレジット",
+  "mobile.server.googleApps.creditsSection": "サーバーのクレジット",
+  "mobile.server.googleApps.balance": "残高",
+  "mobile.server.googleApps.addCredits": "クレジットを追加",
+  "mobile.server.googleApps.addCreditsHint": "アカウントのクレジットをこのサーバーに移します。",
+  "mobile.server.googleApps.limitSection": "月間クレジット上限",
+  "mobile.server.googleApps.limit": "月間クレジット上限",
+  "mobile.server.googleApps.limitAmount": "上限",
+  "mobile.server.googleApps.creditsUnit": "クレジット",
+  "mobile.server.googleApps.limitOn":
+    "サーバーが 1 か月に {limit} を使うと、Google アプリの呼び出しは {date} まで停止します。",
+  "mobile.server.googleApps.limitOff":
+    "上限なし。Google アプリの呼び出しは、サーバーのクレジットがなくなるまで使います。",
+  "mobile.server.googleApps.limitInvalid": "0 から {max} までの整数を入力してください。",
+  "mobile.server.googleApps.appsSection": "アプリ別",
+  "mobile.server.googleApps.app.gmail": "Gmail",
+  "mobile.server.googleApps.app.calendar": "Google Calendar",
+  "mobile.server.googleApps.app.drive": "Google Drive",
 } as const satisfies PartialTranslation<typeof source>;

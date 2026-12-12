@@ -4,7 +4,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { createServer as createNetServer } from "node:net";
 import { resolve } from "node:path";
+import { googleAppsMonth, googleAppsTierChanged } from "@openbot/contracts/google-apps-usage";
 import {
+  GOOGLE_APPS_RECEIPT_AUDIENCE,
   GOOGLE_MCP_DAILY_UNITS_HEADER,
   GOOGLE_MCP_FREE_DAILY_UNITS,
   GOOGLE_MCP_UNITS_TODAY_HEADER,
@@ -17,6 +19,7 @@ import { Effect } from "effect";
 import { exportJWK, SignJWT } from "jose";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { GOOGLE_MCP_SCOPES } from "../src/backend/google-mcp-sign-in";
+import type { GoogleAppsMeter } from "../src/backend/google-mcp-usage";
 import { McpOAuth, type McpOAuthRecord } from "../src/backend/mcp-oauth-provider";
 import { type GoogleHost, googleSignIn } from "../src/main/google-token-broker";
 
@@ -28,6 +31,7 @@ const CLIENT_ID = "123456789012-e2ebroker.apps.googleusercontent.com";
 const CLIENT_SECRET = `GOCSPX-${randomBytes(18).toString("base64url")}`;
 const CODE = `4/0e2e-${randomBytes(12).toString("base64url")}`;
 const REFRESH_TOKEN = `1//e2e-${randomBytes(12).toString("base64url")}`;
+const HOST_ID = "host-google-e2e";
 
 interface Check {
   name: string;
@@ -119,7 +123,7 @@ async function hostTicket(googleMcpDailyUnits?: number): Promise<string> {
     ...(googleMcpDailyUnits ? { googleMcpDailyUnits } : {}),
     jti: randomUUID(),
     sessionId: `session-${randomUUID()}`,
-    hostId: "host-google-e2e",
+    hostId: HOST_ID,
     userId: "owner-e2e",
     membershipId: "host-google-e2e:host",
     role: "host",
@@ -133,6 +137,27 @@ async function hostTicket(googleMcpDailyUnits?: number): Promise<string> {
     .setIssuedAt(now - 5)
     .setExpirationTime(now + 300)
     .sign(privateKey);
+}
+
+async function appsReceipt(
+  claims: { hid?: string; month?: string; paid: number },
+  options: { audience?: string; expiresIn?: number } = {},
+): Promise<string> {
+  const now = Math.floor(Date.now() / 1_000);
+  return new SignJWT({
+    hid: claims.hid ?? HOST_ID,
+    month: claims.month ?? googleAppsMonth(new Date()),
+    paid: claims.paid,
+  })
+    .setProtectedHeader({ alg: "ES256", kid: "e2e-1" })
+    .setAudience(options.audience ?? GOOGLE_APPS_RECEIPT_AUDIENCE)
+    .setIssuedAt(now - 5)
+    .setExpirationTime(now + (options.expiresIn ?? 300))
+    .sign(privateKey);
+}
+
+function appsMeter(report: ReturnType<GoogleAppsMeter["report"]>): GoogleAppsMeter {
+  return { take: () => Effect.succeed(null), give: () => Effect.void, report: () => report };
 }
 
 function startOldSignal(port: number, bodies: string[]): Promise<Server> {
@@ -284,7 +309,10 @@ try {
       expect(usage !== undefined, "The host has no Google use counter.");
       expect(usage.dailyUnits === GOOGLE_MCP_FREE_DAILY_UNITS, `limit: ${usage.dailyUnits}`);
       const meter = usage.meter(SERVER_URL, SERVER_URL, true);
-      expect(meter !== null && meter.take(Array(21).fill("list_events")) === null, "The meter refused 21 calls.");
+      expect(
+        meter !== null && Effect.runSync(meter.take(Array(21).fill("list_events"))) === null,
+        "The meter refused 21 calls.",
+      );
       expireAccessToken(records);
       expect((await runCauseEffect(oauth.accessToken(SERVER_URL))) !== null, "No token after the refresh.");
       const restartedRecords = new Map(records);
@@ -319,38 +347,49 @@ try {
       }
     });
 
-    await check("Signal refuses a token only when use grows past the limit of the ticket", async () => {
-      const calls = googleCalls.length;
-      const day = googleMcpDay(new Date());
-      const post = async (account: string, limit: number, units: number) =>
-        fetch(`http://127.0.0.1:${signalPort}${GOOGLE_OAUTH_TOKEN_PATH}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${await hostTicket(limit)}` },
-          body: JSON.stringify({
-            grant: "refresh_token",
-            clientId: CLIENT_ID,
-            refreshToken: REFRESH_TOKEN,
-            usage: { account, day, units },
-          }),
-        });
-      const grows = "0123456789abcdef0123456789abcdef";
-      const atLimit = await post(grows, 20, 20);
-      expect(atLimit.status === 200, `status at the limit: ${atLimit.status}`);
-      const over = await post(grows, 20, 21);
-      const body = await over.json();
-      expect(over.status === 429 && body.code === "daily_limit", `over the limit: ${over.status} ${body.code}`);
-      expect(over.headers.get(GOOGLE_MCP_DAILY_UNITS_HEADER) === "20", "No limit header.");
-      expect(over.headers.get(GOOGLE_MCP_UNITS_TODAY_HEADER) === "21", "No units header.");
-      const same = await post(grows, 20, 21);
-      expect(same.status === 200, `the same count again: ${same.status}`);
-      const lowered = "fedcba9876543210fedcba9876543210";
-      const before = await post(lowered, 5_000, 400);
-      const after = await post(lowered, 20, 400);
-      expect(before.status === 200 && after.status === 200, `lowered limit: ${before.status}, ${after.status}`);
-      expect(after.headers.get(GOOGLE_MCP_DAILY_UNITS_HEADER) === "20", "The lowered limit was not sent.");
-      expect(googleCalls.length === calls + 4, `Google got ${googleCalls.length - calls} requests, not 4.`);
-      return "20 of 20 passed; 21 got 429 daily_limit with both headers; 21 again passed; 400 units passed after the limit went from 5000 to 20, with limit 20 in the answer";
-    });
+    await check(
+      "Signal refuses a token when use grows past the limit of the ticket, from April 2027 only",
+      async () => {
+        const calls = googleCalls.length;
+        const day = googleMcpDay(new Date());
+        const charged = googleAppsTierChanged(day.slice(0, 7));
+        const post = async (account: string, limit: number, units: number) =>
+          fetch(`http://127.0.0.1:${signalPort}${GOOGLE_OAUTH_TOKEN_PATH}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${await hostTicket(limit)}` },
+            body: JSON.stringify({
+              grant: "refresh_token",
+              clientId: CLIENT_ID,
+              refreshToken: REFRESH_TOKEN,
+              usage: { account, day, units },
+            }),
+          });
+        const grows = "0123456789abcdef0123456789abcdef";
+        const atLimit = await post(grows, 20, 20);
+        expect(atLimit.status === 200, `status at the limit: ${atLimit.status}`);
+        const over = await post(grows, 20, 21);
+        const overCode = over.ok ? null : (await over.json()).code;
+        expect(
+          charged ? over.status === 429 && overCode === "daily_limit" : over.status === 200,
+          `over the limit on ${day}: ${over.status} ${overCode}`,
+        );
+        expect(over.headers.get(GOOGLE_MCP_DAILY_UNITS_HEADER) === "20", "No limit header.");
+        expect(over.headers.get(GOOGLE_MCP_UNITS_TODAY_HEADER) === "21", "No units header.");
+        const same = await post(grows, 20, 21);
+        expect(same.status === 200, `the same count again: ${same.status}`);
+        const lowered = "fedcba9876543210fedcba9876543210";
+        const before = await post(lowered, 5_000, 400);
+        const after = await post(lowered, 20, 400);
+        expect(before.status === 200 && after.status === 200, `lowered limit: ${before.status}, ${after.status}`);
+        expect(after.headers.get(GOOGLE_MCP_DAILY_UNITS_HEADER) === "20", "The lowered limit was not sent.");
+        const reached = charged ? 4 : 5;
+        expect(
+          googleCalls.length === calls + reached,
+          `Google got ${googleCalls.length - calls} requests, not ${reached}.`,
+        );
+        return `on ${day}: 20 of 20 passed; 21 of 20 got ${over.status}${overCode ? ` ${overCode}` : ""} with both headers; 21 again passed; 400 units passed after the limit went from 5000 to 20, with limit 20 in the answer`;
+      },
+    );
 
     await check("Signal refuses a use report with an address or an extra key", async () => {
       const calls = googleCalls.length;
@@ -376,6 +415,99 @@ try {
       return "400 for an address, an extra key and a negative count; Google got no request";
     });
 
+    await check(
+      "Signal refuses a token when the month count is past the free calls and the paid calls of the receipt, from April 2027 on its own clock",
+      async () => {
+        const calls = googleCalls.length;
+        const month = googleAppsMonth(new Date());
+        const charged = googleAppsTierChanged(month);
+        const refusal = charged ? "429 monthly_limit" : "200";
+        const post = async (apps: unknown) =>
+          fetch(`http://127.0.0.1:${signalPort}${GOOGLE_OAUTH_TOKEN_PATH}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${await hostTicket()}` },
+            body: JSON.stringify({ grant: "refresh_token", clientId: CLIENT_ID, refreshToken: REFRESH_TOKEN, apps }),
+          });
+        const outcome = async (apps: unknown) => {
+          const answer = await post(apps);
+          const body = answer.ok ? null : await answer.json();
+          return `${answer.status}${body ? ` ${body.code}` : ""}`;
+        };
+        const paidTwo = await appsReceipt({ paid: 2 });
+        const results = {
+          earlierMonth: await outcome({ month: "2027-03", calls: 100_000 }),
+          free: await outcome({ month, calls: 5000 }),
+          overFree: await outcome({ month, calls: 5001 }),
+          paid: await outcome({ month, calls: 5100, receipt: paidTwo }),
+          overPaid: await outcome({ month, calls: 5101, receipt: paidTwo }),
+          otherHost: await outcome({ month, calls: 5100, receipt: await appsReceipt({ hid: "host-other", paid: 2 }) }),
+          otherMonth: await outcome({ month, calls: 5100, receipt: await appsReceipt({ month: "2020-01", paid: 2 }) }),
+          ticketAudience: await outcome({
+            month,
+            calls: 5100,
+            receipt: await appsReceipt({ paid: 2 }, { audience: REMOTE_TICKET_AUDIENCE }),
+          }),
+          expired: await outcome({ month, calls: 5100, receipt: await appsReceipt({ paid: 2 }, { expiresIn: -60 }) }),
+          badMonth: await outcome({ month: "2026-13", calls: 1 }),
+          extraKey: await outcome({ month, calls: 1, account: "someone@gmail.com" }),
+        };
+        const expected = {
+          earlierMonth: refusal,
+          free: "200",
+          overFree: refusal,
+          paid: "200",
+          overPaid: refusal,
+          otherHost: refusal,
+          otherMonth: refusal,
+          ticketAudience: refusal,
+          expired: refusal,
+          badMonth: "400 invalid_request",
+          extraKey: "400 invalid_request",
+        };
+        expect(JSON.stringify(results) === JSON.stringify(expected), `results: ${JSON.stringify(results)}`);
+        const reached = Object.values(expected).filter((answer) => answer === "200").length;
+        expect(
+          googleCalls.length === calls + reached,
+          `Google got ${googleCalls.length - calls} requests, not ${reached}.`,
+        );
+        return `${month}: ${JSON.stringify(results)}`;
+      },
+    );
+
+    await check("The host sends the month count and the receipt, and a refusal gets the monthly sentence", async () => {
+      const month = googleAppsMonth(new Date());
+      const charged = googleAppsTierChanged(month);
+      const refresh = async (report: ReturnType<GoogleAppsMeter["report"]>) => {
+        const pages: string[] = [];
+        const metered = oauthWith(new Map(), withTicket, pages);
+        try {
+          metered.googleMcpUsage?.useAppsMeter(appsMeter(report));
+          const { attempt, page } = await openPage(metered, pages);
+          expect(metered.receiveAuthorizationCode(page.searchParams.get("state") ?? "", CODE), "No sign-in waited.");
+          return await runCauseEffect(attempt.complete()).then(
+            () => "token",
+            (error: unknown) => (error instanceof Error ? error.message : String(error)),
+          );
+        } finally {
+          await runCauseEffect(metered.close());
+        }
+      };
+      const calls = googleCalls.length;
+      const paid = await refresh({ month, calls: 5050, receipt: await appsReceipt({ paid: 1 }) });
+      expect(paid === "token", `with a receipt: ${paid}`);
+      expect(googleCalls.length === calls + 1, "Google got no code exchange with a receipt.");
+      const refused = await refresh({ month, calls: 5001 });
+      expect(
+        charged ? refused.includes(sourceText("error.backend.googleAppsMonthlyLimit")) : refused === "token",
+        `over the free calls in ${month}: ${refused}`,
+      );
+      expect(
+        googleCalls.length === calls + (charged ? 1 : 2),
+        "Google got a code exchange over the free calls, or none in a free month.",
+      );
+      return `${month}: 5050 calls with 1 paid credit: ${paid}; 5001 calls with no receipt: ${refused}`;
+    });
+
     await check("A Signal that does not know the use report still gives tokens", async () => {
       const bodies: string[] = [];
       const old = await startOldSignal(oldSignalPort, bodies);
@@ -390,6 +522,7 @@ try {
         expect((await runCauseEffect(oauthOnOld.accessToken(SERVER_URL))) !== null, "No token after the refresh.");
         expect(bodies.length === 2, `requests: ${bodies.length}`);
         expect(bodies[0]?.includes('"usage"') === true && bodies[1]?.includes('"usage"') === false, "Bad order.");
+        expect(bodies[1]?.includes('"apps"') === false, "The retry still sent the month count.");
         return "the first request with use got 400 invalid_request; the second without it got a token";
       } finally {
         await runCauseEffect(oauthOnOld.close());

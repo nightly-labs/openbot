@@ -1,6 +1,7 @@
 import {
   decodeWorkflowSummary,
   isOpenBotCreditBalance,
+  isWorkflowBuilderSession,
   isWorkflowDetail,
   isWorkflowFields,
   isWorkflowFileHostExport,
@@ -108,6 +109,10 @@ function mapped<T>(map: (value: unknown) => unknown, decode: (value: unknown) =>
 }
 
 export const decodeRemoteWorkflowSummary = decodeWorkflowSummary;
+export const decodeRemoteWorkflowBuilderSession = guardedDecoder(
+  isWorkflowBuilderSession,
+  "remote workflow builder session",
+);
 export const decodeRemoteWorkflowDetail = mapped(detail, guardedDecoder(isWorkflowDetail, "remote workflow"));
 export const decodeRemoteWorkflowFileExport = guardedDecoder(isWorkflowFileHostExport, "remote workflow file");
 export function decodeRemoteWorkflowVersionGraph(value: unknown) {

@@ -12,11 +12,23 @@ const Presence = createSimpleContext({
     const { centralAuth } = useAuth();
     const [teamPresence, setTeamPresence] = createSignal<TeamPresenceSnapshot>(EMPTY_TEAM_PRESENCE);
 
+    const { activeServer } = useServers();
+    const sessionUsername = createMemo(() => {
+      const server = activeServer();
+      return server?.kind === "remote" ? server.username?.trim().toLowerCase() || undefined : undefined;
+    });
+
     const currentTeamMember = createMemo(() => {
+      const members = teamPresence().members;
+      const username = sessionUsername();
+      const sessionMember = username
+        ? members.find((member) => member.username.trim().toLowerCase() === username)
+        : undefined;
+      if (sessionMember) return sessionMember;
       const state = centralAuth();
       if (state.status !== "signed_in") return undefined;
       const email = state.user.email.trim().toLowerCase();
-      return teamPresence().members.find(
+      return members.find(
         (member) => member.email?.trim().toLowerCase() === email || member.username.trim().toLowerCase() === email,
       );
     });
@@ -27,7 +39,6 @@ const Presence = createSimpleContext({
       return teamPresence().members.filter((member) => member.id !== currentMemberId && !member.disabled);
     });
 
-    const { activeServer } = useServers();
     const readerMemberId = createMemo((): string | null => {
       const matched = currentTeamMember()?.id;
       if (matched) return matched;

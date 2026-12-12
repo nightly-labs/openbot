@@ -1,6 +1,5 @@
 import {
   type ClientAgentSummary,
-  INSTANCE_TRANSFER_LIMITS,
   type InstanceTransferUploadProgress,
   resolveRemoteInstanceTransferResult,
 } from "@openbot/contracts/ipc";
@@ -14,6 +13,7 @@ import {
   discardInstanceTransfer,
   downloadInstanceTransfer,
   finishInstanceTransferExport,
+  instanceTransferSizeRefusal,
   loadInstanceTransferSummary,
   readInstanceTransferExportPart,
   sha256Hex,
@@ -34,6 +34,7 @@ export function createWebInstanceTransferCalls(options: {
   saveFile: (file: { name: string; base64: string } | { name: string; blob: Blob }) => void;
   fullCopy: (serverId: string) => boolean;
   sendsParts: (serverId: string) => boolean;
+  large: (serverId: string) => boolean;
 }): ServerTransferCalls {
   const progressListeners = new Set<(progress: InstanceTransferUploadProgress) => void>();
   return {
@@ -60,8 +61,9 @@ export function createWebInstanceTransferCalls(options: {
       if (!file) return null;
       if (file.size === 0) throw new Error(currentText().t("error.import.chooseZip"));
       if (options.sendsParts(serverId)) {
-        if (file.size > INSTANCE_TRANSFER_LIMITS.archiveBytes)
-          throw new Error(currentText().t("error.import.transferTooLarge"));
+        const large = options.large(serverId);
+        const refusal = instanceTransferSizeRefusal(file.size, large);
+        if (refusal) throw new Error(currentText().t(refusal));
         return runTeamEffect(
           stageInstanceTransferInParts(
             request,
@@ -74,6 +76,7 @@ export function createWebInstanceTransferCalls(options: {
             (sent, total) => {
               for (const listener of progressListeners) listener({ serverId, sent, total });
             },
+            large,
           ).pipe(Effect.mapError((error) => error.cause)),
         );
       }
@@ -112,7 +115,9 @@ async function exportInParts(
 ) {
   const request = options.request(serverId);
   const file = await runTeamEffect(
-    beginInstanceTransferFullCopy(request, input).pipe(Effect.mapError((error) => error.cause)),
+    beginInstanceTransferFullCopy(request, input, options.large(serverId)).pipe(
+      Effect.mapError((error) => error.cause),
+    ),
   );
   try {
     const parts: Blob[] = [];

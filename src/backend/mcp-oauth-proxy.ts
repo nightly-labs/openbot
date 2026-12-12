@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { once } from "node:events";
 import { createServer, type Server as HttpServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { GoogleAppsStopEvent } from "@openbot/contracts/google-apps-stop-events";
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, registerSecretValue, toLogValue } from "@openbot/logging";
@@ -55,6 +56,7 @@ export interface McpOAuthProxyOptions {
   refresh: (url: string, rejected: string) => Effect.Effect<string | null, McpOperationError>;
   scopeRefused: (url: string, rejected: string, scope: string | null) => Effect.Effect<void, McpOperationError>;
   signInEnded: (url: string) => boolean;
+  googleAppsStopped?: (agentKey: string, stop: GoogleAppsStopEvent) => void;
   client?: McpOAuthProxyClient;
 }
 
@@ -240,17 +242,18 @@ export class McpOAuthProxy {
     const client = this.#options.client;
     const body = read && client ? yield* mcpSync(() => withClientInfo(read, request, client, agentKey)) : read;
     const tools = target.meter ? toolCallNames(body) : [];
-    const overLimit = target.meter && tools.length > 0 ? target.meter.take(tools) : null;
+    const overLimit = target.meter && tools.length > 0 ? yield* target.meter.take(tools) : null;
     if (overLimit) {
-      logger.warn("An MCP server reached the daily tool call limit of this account.");
-      return answerRequests(response, body, overLimit);
+      logger.warn("An MCP server reached a tool call limit of this server.");
+      if (overLimit.stop && agentKey) this.#options.googleAppsStopped?.(agentKey, overLimit.stop);
+      return answerRequests(response, body, overLimit.message);
     }
-    const giveBack = () => Effect.sync(() => target.meter?.give(tools));
+    const giveBack = () => (target.meter ? target.meter.give(tools) : Effect.void);
     const { answer: upstream, token } = yield* this.#forward(target, request, method, body, controller).pipe(
       Effect.tapError(giveBack),
     );
     if (upstream instanceof Response && upstream.status === 429 && target.meter && tools.length > 0) {
-      target.meter.give(tools);
+      yield* target.meter.give(tools);
       yield* discard(upstream);
       logger.warn("Google limited the tool calls of an MCP server.");
       return answerRequests(response, body, target.meter.limitedMessage);

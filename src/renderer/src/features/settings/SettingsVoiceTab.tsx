@@ -6,6 +6,7 @@ import {
   type DictationKeyProvider,
   ELEVENLABS_SPEECH_VOICES,
   ELEVENLABS_VOICE_MODEL_ID,
+  GEMINI_LIVE_PROVIDER_NAME,
   isElevenLabsSpeechVoice,
   isSpeechVoice,
   isVoiceModelId,
@@ -451,7 +452,7 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
           <Show when={cloudProvider()} keyed>
             {(provider) => (
               <VoiceKeyRow
-                provider={provider}
+                providerName={VOICE_KEY_PROVIDER_NAMES[provider]}
                 saved={cloudKeySaved()}
                 onSave={(key) => saveCloudKey(provider, key)}
                 onRemove={() => removeCloudKey(provider)}
@@ -533,7 +534,7 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
           <Show when={speechCloud()?.provider} keyed>
             {(provider) => (
               <VoiceKeyRow
-                provider={provider}
+                providerName={VOICE_KEY_PROVIDER_NAMES[provider]}
                 saved={speechKeySaved(provider)}
                 onSave={(key) => props.store.saveSpeechApiKey(provider, key)}
                 onRemove={() => void props.store.removeSpeechApiKey(provider)}
@@ -643,6 +644,22 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
                 />
               )}
             </Show>
+          </Show>
+          <SwitchField
+            data-settings-row="settings.voice.geminiLive.title"
+            checked={speech().settings?.geminiLive ?? false}
+            disabled={!speech().settings}
+            onChange={(checked) => props.store.setGeminiLive(checked)}
+            label={t("settings.voice.geminiLive.title")}
+            description={t("settings.voice.geminiLive.description")}
+          />
+          <Show when={speech().settings?.geminiLive}>
+            <VoiceKeyRow
+              providerName={GEMINI_LIVE_PROVIDER_NAME}
+              saved={props.store.state.geminiLiveKey}
+              onSave={(key) => props.store.saveGeminiLiveKey(key)}
+              onRemove={() => void props.store.removeGeminiLiveKey()}
+            />
           </Show>
         </ItemGroup>
       </SettingsSection>

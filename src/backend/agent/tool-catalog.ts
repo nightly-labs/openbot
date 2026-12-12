@@ -47,6 +47,7 @@ const BROWSER_SCRIPT_TOOL = requireTool(`${OPENBOT_BROWSER_NAMESPACE}.run_script
 const DIRECT_BROWSER_NAMES: ReadonlySet<string> = new Set([
   "open",
   "list_tabs",
+  "list_logins",
   "snapshot",
   "navigate",
   "click",
@@ -121,7 +122,7 @@ const kimiCallShape = {
 };
 
 const TOOL_SEARCH_DESCRIPTION =
-  "Find built-in tools by keywords or qualified name: queries (array) or query. Returns short descriptions, default 5, max 10; the best matches also give inputSchema and guidance. Run found tools with tool_call, not directly. Describe others before use.";
+  "Search by keyword or qualified name with queries (array) or query. Returns summaries (default 5, max 10), inputSchema and guidance for top matches. Describe other tools first. Use tool_call, never call directly.";
 
 function toolDefinitions(catalog: typeof BUILTIN_TOOL_CATALOG) {
   return [
@@ -337,9 +338,9 @@ const WORKFLOW_TOOLS = BUILTIN_TOOL_CATALOG.filter(
 );
 
 const BROWSER_PRIMER_TOOLS = ["wait_for"].map((tool) => requireTool(`${OPENBOT_BROWSER_NAMESPACE}.${tool}`));
-const DIRECT_BROWSER_CATALOG = [...DIRECT_BROWSER_NAMES].map((tool) =>
-  requireTool(`${OPENBOT_BROWSER_NAMESPACE}.${tool}`),
-);
+const DIRECT_BROWSER_CATALOG = [...DIRECT_BROWSER_NAMES]
+  .filter((tool) => tool !== "list_logins")
+  .map((tool) => requireTool(`${OPENBOT_BROWSER_NAMESPACE}.${tool}`));
 
 export function browserToolsPrimer() {
   return {

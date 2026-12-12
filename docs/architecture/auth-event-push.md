@@ -164,4 +164,8 @@ temporary triggers. The report is in `.openbot-build/auth-event-push/report.json
   `auth-event-push-object-host.ts` in a Node process): the object sends the end from its alarm and
   the Worker sends nothing; an object that stops (`ctx.abort`) after the end commit still sends it;
   a home that is down gets one pending D1 row, and the delivery sends it later.
+- A host register in workerd, with `HOST_LIST_COPY_MODE` `on` and the `notices` cut off: without the
+  `claim` cut of `TRUTH_ADD_BACK_CUTS`, it makes 2 claim `UPDATE`s and 1 leased event `SELECT`.
+  With the cut, it makes 1 claim `UPDATE` and no leased event `SELECT`. In the two runs, each home
+  gets the new `auth_epoch` once, and each D1 row is delivered.
 - Mode `off`: the rows are written and delivered as before, and Signal journals nothing.

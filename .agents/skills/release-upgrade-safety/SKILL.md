@@ -259,3 +259,19 @@ Then state the stops explicitly. Any one of these means **the version is not cut
 
 If every gate passes, say so and hand off: `docs/RELEASING.md` owns the publish — the preflight
 checklist, the compatibility matrix, signing, notarization, the canary update and the size gates.
+
+## Step 4 — no main merges after the version bump
+
+After you make the release branch and run `bun run release:patch` (or `release:minor`,
+`release:major`) on it, the release range is fixed. Do not merge, rebase or pull `origin/main` into
+that branch again, and do not use "Update branch" on its pull request. This rule applies also when
+GitHub shows the branch as behind `main` and when CI must run again. Each main merge adds commits
+that no gate audited, and starts the CI of the pull request again.
+
+- When a conflict with `main` blocks the merge of the preparation, stop and ask the developer.
+- Commits that land on `main` before the preparation merges still go into the tag: the repository
+  uses squash merges, and `release.yml` requires the tag commit on `origin/main`. Tell the developer
+  this. Before the tag, audit `git log <audited sha>..<preparation merge sha>` with the gates. Keep
+  their `changelog.d` files for the next release. Do not run `release:patch` again: it bumps the
+  version again.
+- Tag the merge commit of the preparation, not a later `origin/main`.

@@ -1,4 +1,5 @@
 import type { AttachmentSupport } from "@openbot/contracts/attachment-files";
+import type { GoogleAppsLimitUpdate, GoogleAppsUsage } from "@openbot/contracts/google-apps-usage";
 import type {
   AddAgentFolderInput,
   AddedAgent,
@@ -506,6 +507,9 @@ export interface MobileWorkspaceContextValue {
     update: MediaApprovalCreditsUpdate,
     serverId: string,
   ) => Promise<MediaApprovalCreditsSetting>;
+  canManageGoogleAppsUsage: (serverId: string) => boolean;
+  loadGoogleAppsUsage: (serverId: string) => Promise<GoogleAppsUsage>;
+  setGoogleAppsLimit: (update: GoogleAppsLimitUpdate, serverId: string) => Promise<GoogleAppsUsage>;
   canChooseCreditAsks: (serverId: string) => boolean;
   canRetryTurn: (serverId: string) => boolean;
   canRetryTurnOnModel: (serverId: string) => boolean;
@@ -886,7 +890,11 @@ export interface MobileWorkspaceContextValue {
   keepWorkflowPicture: (draftId: string, serverId: string) => Promise<{ fileId: string }>;
   loadAgentTasks: (agentId: string, serverId: string) => Promise<AgentTasksSnapshot>;
   loadAttentionQueue: (serverId: string) => Promise<AttentionQueueSnapshot>;
-  loadAgentTaskConversation: (input: AgentTaskInput, serverId: string) => Promise<ConversationSnapshot>;
+  loadAgentTaskConversation: (
+    input: AgentTaskInput,
+    serverId: string,
+    openingChat?: boolean,
+  ) => Promise<ConversationSnapshot>;
   loadOlderAgentTaskMessages: (input: ReadAgentTaskPageInput, serverId: string) => Promise<AgentTaskPage>;
   startAgentTask: (
     input: { agentId: string; text: string; attachmentDraftIds?: string[]; clientMessageId: string },
@@ -908,7 +916,7 @@ export interface MobileWorkspaceContextValue {
   setMessagePinned: (input: SetMessagePinnedInput, serverId: string) => Promise<PinnedMessagesSnapshot>;
   askSideQuestion: (input: AskSideQuestionInput, serverId: string) => Promise<string>;
   respondToTaskPrompt: (input: RespondToPromptInput, serverId: string) => Promise<void>;
-  loadConversation: (agentId: string, serverId?: string) => Promise<ConversationSnapshot>;
+  loadConversation: (agentId: string, serverId?: string, openingChat?: boolean) => Promise<ConversationSnapshot>;
   loadConversationAround: (agentId: string, messageId: string, serverId?: string) => Promise<boolean>;
   loadLatestMessages: (agentId: string, serverId?: string) => Promise<void>;
   loadOlderMessages: (agentId: string, serverId?: string) => Promise<void>;
@@ -1027,6 +1035,7 @@ type ServerCheckKey =
   | "canReadMachineMetrics"
   | "canManageAgentMemoryLimit"
   | "canManageMediaApprovalCredits"
+  | "canManageGoogleAppsUsage"
   | "canChooseCreditAsks"
   | "canRetryTurn"
   | "canRetryTurnOnModel"

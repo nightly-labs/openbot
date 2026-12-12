@@ -2,14 +2,14 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/shared";
 
 export const messages = {
-  "mobile.shared.crop.choose": "Scegli",
-  "mobile.shared.crop.label": "Ritaglio della foto",
-  "mobile.shared.crop.hint": "Trascina per spostare la foto. Pizzica per ingrandirla.",
-  "mobile.shared.splash.loading": "Caricamento dell'account",
-  "mobile.shared.photo.openFailed": "Impossibile aprire questa foto. Riprova.",
+  "mobile.shared.crop.choose": "Conferma",
+  "mobile.shared.crop.label": "Ritaglia la foto",
+  "mobile.shared.crop.hint": "Trascina per spostare la foto. Pizzica per ridimensionarla.",
+  "mobile.shared.splash.loading": "Caricamento dell’account",
+  "mobile.shared.photo.openFailed": "Non è stato possibile aprire questa foto. Riprova.",
   "mobile.shared.photo.tooLarge":
-    "OpenBot non è riuscito a rendere questa foto abbastanza piccola. Scegli una foto più semplice.",
-  "mobile.shared.save.changes": "Salva modifiche",
+    "OpenBot non è riuscito a rimpicciolire abbastanza questa foto. Scegli una foto più semplice.",
+  "mobile.shared.save.changes": "Salva le modifiche",
   "mobile.shared.permission.openSettings": "Apri Impostazioni",
   "mobile.shared.permission.notNow": "Non ora",
   "mobile.shared.permission.camera.title": "L’accesso alla fotocamera è disattivato",

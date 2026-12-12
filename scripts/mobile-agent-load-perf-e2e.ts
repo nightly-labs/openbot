@@ -1,10 +1,12 @@
 import { execFile } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { type DynamicRecord, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger } from "@openbot/logging";
 import WebSocket from "ws";
+import { ControlChannel } from "./mobile-probe-control";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build", "mobile-agent-load-perf");
@@ -309,6 +311,62 @@ async function commit(): Promise<string | null> {
   return result?.stdout.trim() || null;
 }
 
+async function controlMain(port: number, label: string, relaunch: string | null, startups: number, storms: boolean) {
+  const channel = await ControlChannel.listen(port);
+  logger.info(`Control channel on port ${port}. Start the app with EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL set.`);
+  const startupSamples: DynamicRecord[] = [];
+  for (let index = 0; index < startups && relaunch; index += 1) {
+    const previousBoot = channel.bootAt;
+    await run("/bin/sh", ["-c", relaunch]);
+    await channel.waitListed(previousBoot);
+    const deadline = Date.now() + READY_TIMEOUT_MS;
+    let info = await channel.call("info");
+    while (!(isDynamicRecord(info.startup) && info.startup.done === true) && Date.now() < deadline) {
+      await new Promise((done) => setTimeout(done, 1_000));
+      info = await channel.call("info");
+    }
+    startupSamples.push({ bootToListMs: info.bootToListMs, ...(isDynamicRecord(info.startup) ? info.startup : {}) });
+    logger.info(`Startup ${index + 1}: ${JSON.stringify(startupSamples.at(-1))}`);
+  }
+  await channel.waitListed(0);
+  const info = await channel.call("info");
+  logger.info(`Probe ready with ${info.agents} agents.`);
+  await new Promise((done) => setTimeout(done, 3_000));
+  const idle = await channel.call("frames", IDLE_WINDOW_MS);
+  logger.info(`Idle: ${JSON.stringify(idle)}`);
+  const results: DynamicRecord[] = [];
+  for (const storm of storms ? STORMS : []) {
+    const result = await channel.call("storm", {
+      agents: storm.agents,
+      events: storm.events,
+      batch: storm.batch,
+      fromEnd: storm.fromEnd === true,
+    });
+    results.push({ name: storm.name, ...result });
+    logger.info(
+      `${storm.name}: wall ${result.totalMs} ms, blocked ${result.blockedMs} ms, batch p90 ${result.batchP90Ms} ms, max ${result.batchMaxMs} ms`,
+    );
+    await new Promise((done) => setTimeout(done, 2_000));
+  }
+  const idleAfter = await channel.call("frames", IDLE_WINDOW_MS);
+  channel.close();
+  const report = {
+    label,
+    mode: "release",
+    createdAt: new Date().toISOString(),
+    commit: await commit(),
+    agents: info.agents,
+    startup: startupSamples,
+    idle,
+    idleAfter,
+    storms: results,
+  };
+  const file = join(OUT, `${label}.json`);
+  writeFileSync(file, `${JSON.stringify(report, null, 2)}\n`);
+  logger.info(`Report: ${file}`);
+  process.exit(0);
+}
+
 async function main() {
   const metro = option("metro") ?? "http://127.0.0.1:8081";
   const deviceName = option("device");
@@ -316,6 +374,9 @@ async function main() {
   const relaunch = option("relaunch");
   const startups = Number(option("startups") ?? (relaunch ? "3" : "0"));
   mkdirSync(OUT, { recursive: true });
+  const control = option("control");
+  if (control)
+    return controlMain(Number(control), label, relaunch, startups, !process.argv.includes("--startups-only"));
 
   const startupSamples: DynamicRecord[] = [];
   for (let index = 0; index < startups && relaunch; index += 1) {

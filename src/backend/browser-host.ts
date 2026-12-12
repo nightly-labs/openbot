@@ -262,6 +262,7 @@ const OPEN_REDIRECT_WAIT_MS = 5_000;
 const AGENT_OPEN_LOAD_TIMEOUT_MS = 30_000;
 const AGENT_OPEN_SETTLE_MS = 5_000;
 const SIGN_IN_STORAGE_WRITE_TIMEOUT_MS = 5_000;
+const SIGN_IN_STORAGE_WORLD = 1_021;
 const SERVICE_WORKER_CLEAR_WAIT_MS = 10_000;
 const OPEN_REDIRECT_READS = 2;
 const TOOL_QUEUE_WAIT_MS = 120_000;
@@ -1412,10 +1413,11 @@ export class BrowserHost {
     const stored =
       storage && storage.entries.length > 0 && storage.origin === page.origin
         ? yield* browserCall(() =>
-            tab.contents.executeJavaScript(
-              `((origin, entries) => { if (location.origin !== origin) return 0; let set = 0; for (const [name, value] of entries) { try { localStorage.setItem(name, value); set += 1; } catch {} } return set; })(${JSON.stringify(storage.origin)}, ${JSON.stringify(storage.entries.map((entry) => [entry.name, entry.value]))})`,
-              true,
-            ),
+            tab.contents.executeJavaScriptInIsolatedWorld(SIGN_IN_STORAGE_WORLD, [
+              {
+                code: `((origin, entries) => { if (location.origin !== origin) return 0; let set = 0; for (const [name, value] of entries) { try { localStorage.setItem(name, value); set += 1; } catch {} } return set; })(${JSON.stringify(storage.origin)}, ${JSON.stringify(storage.entries.map((entry) => [entry.name, entry.value]))})`,
+              },
+            ]),
           ).pipe(
             Effect.timeoutOption(SIGN_IN_STORAGE_WRITE_TIMEOUT_MS),
             Effect.map((set) => (Option.isSome(set) && isNumber(set.value) ? set.value : 0)),
@@ -1859,6 +1861,7 @@ export class BrowserHost {
       );
     const protection = { origin: url.origin, submitted: false, replaced: false, running: false };
     tab.secret = protection;
+    this.#elementNotes.secretChanged(tab);
     stopCookieBanners(tab.contents);
     this.#syncAttachedView();
     return yield* Effect.gen({ self: this }, function* () {
@@ -1927,6 +1930,7 @@ export class BrowserHost {
             tab.secret = undefined;
             this.#syncAttachedView();
             this.#emitChanged();
+            this.#elementNotes.secretChanged(tab);
           }
         },
         submit: (secret: string, vault: boolean, code?: string) =>
@@ -2052,6 +2056,7 @@ export class BrowserHost {
                     this.#syncAttachedView();
                   }
                   this.#emitChanged();
+                  this.#elementNotes.secretChanged(tab);
                 }),
               ),
             );
@@ -2063,6 +2068,7 @@ export class BrowserHost {
         Effect.gen({ self: this }, function* () {
           tab.secret = undefined;
           this.#syncAttachedView();
+          this.#elementNotes.secretChanged(tab);
           const reason = error.cause instanceof Error ? ` ${error.cause.message.replace(/\.?\s*$/u, ".")}` : "";
           return yield* browserFailure(
             new Error(`Secure authentication is unavailable.${reason} Correct the request, or use browser takeover.`),
@@ -2474,7 +2480,7 @@ export class BrowserHost {
         yield* browserSync(() => this.#requireNoKeptPassword(tab, "Browser screenshot"));
         const image = yield* boundEngineOperation(
           tab,
-          tab.engine.screenshot(target, Date.now() + 10_000, true),
+          this.#elementNotes.withoutPassivePins(tab, tab.engine.screenshot(target, Date.now() + 10_000, true)),
           10_000,
           "Browser screenshot timed out.",
           keepQueueBlocked,
@@ -2845,7 +2851,7 @@ export class BrowserHost {
               undefined,
               undefined,
               (read) =>
-                Effect.gen(function* () {
+                Effect.gen({ self: this }, function* () {
                   const recommended =
                     mode === "auto" && read.recommendImage && !tab.filledCard && !tab.secretShown && !tab.keptSecrets;
                   const imageCurrent = hasCurrentImage(tab);
@@ -2864,7 +2870,7 @@ export class BrowserHost {
                   }
                   const image = yield* boundEngineOperation(
                     tab,
-                    tab.engine.screenshot(undefined, undefined, true),
+                    this.#elementNotes.withoutPassivePins(tab, tab.engine.screenshot(undefined, undefined, true)),
                     10_000,
                     "Browser screenshot timed out.",
                     keepQueueBlocked,

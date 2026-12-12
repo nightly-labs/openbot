@@ -42,6 +42,11 @@ const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/u;
 
 const columnKey = (index: number) => `c${index}`;
 
+function suffixUnit(unit: string): string | undefined {
+  if (unit === "" || CURRENCY_CODES.has(unit) || PERCENT_UNIT.test(unit) || PREFIX_SYMBOL.test(unit)) return undefined;
+  return unit;
+}
+
 function unitFormat(unit: string): ChartValueFormat {
   if (unit === "") return defaultFormatValue;
   if (CURRENCY_CODES.has(unit)) {
@@ -257,6 +262,7 @@ export function ChatChart(props: ChatChartProps) {
           innerRadius={0.62}
           {...sideLegendSize(props.fit)}
           formatValue={format()}
+          centerUnit={suffixUnit(props.spec.unit)}
         />
       </Match>
       <Match when={props.spec.type === "funnel"}>

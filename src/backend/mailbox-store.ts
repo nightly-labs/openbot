@@ -55,6 +55,7 @@ export type { ExportedAttachmentFile, GeneratedAttachmentSource } from "./attach
 import { isEmptyStoredFile, parseStoredJson } from "./atomic-json-file";
 import { routineNameInLimit } from "./database/legacy-conversation-message";
 import { type MailboxRowLookup, mailboxReactionRowKey } from "./database/mailbox-projection";
+import { withTransaction } from "./database/sqlite-transaction";
 import { MailboxDeliveryGate } from "./mailbox-delivery-gate";
 import { runIdOrigins } from "./message-run-ids";
 import type { OpenBotDatabase } from "./openbot-database";
@@ -1664,8 +1665,17 @@ export class MailboxStore {
     }
   }, Effect.uninterruptible).bind(this);
 
-  deleteShownMessage(agentId: string, shownMessageId: string): Effect.Effect<"busy" | "deleted", StoredStateFailure> {
-    return this.deleteShownMessages(agentId, [shownMessageId], `mailbox:message-deleted:${agentId}:${shownMessageId}`);
+  deleteShownMessage(
+    agentId: string,
+    shownMessageId: string,
+    writeDeletion?: () => () => void,
+  ): Effect.Effect<"busy" | "deleted", StoredStateFailure> {
+    return this.deleteShownMessages(
+      agentId,
+      [shownMessageId],
+      `mailbox:message-deleted:${agentId}:${shownMessageId}`,
+      writeDeletion,
+    );
   }
 
   deleteShownMessages = Effect.fn("MailboxStore.deleteShownMessages")(function* (
@@ -1673,6 +1683,7 @@ export class MailboxStore {
     agentId: string,
     shownMessageIds: readonly string[],
     commandPrefix = `mailbox:history-deleted:${agentId}`,
+    writeDeletion?: () => () => void,
   ): Effect.fn.Return<"busy" | "deleted", StoredStateFailure> {
     try {
       const shown = new Set(shownMessageIds);
@@ -1710,7 +1721,13 @@ export class MailboxStore {
         (reaction) =>
           (reaction.agentId === agentId && shown.has(reaction.messageId)) || removedMessageIds.has(reaction.messageId),
       );
-      if (personal.length === 0 && reactions.length === 0) return "deleted";
+      if (personal.length === 0 && reactions.length === 0) {
+        if (writeDeletion) {
+          const publish = withTransaction(this.#database.connection, writeDeletion);
+          publish();
+        }
+        return "deleted";
+      }
       const previous = structuredClone(this.#state);
       const previousChanges = this.#snapshotChanges();
       const deletions: string[] = [];
@@ -1737,13 +1754,22 @@ export class MailboxStore {
       this.#state.reactions = this.#state.reactions.filter((reaction) => !removedReactions.has(reaction));
       for (const reaction of reactions)
         this.#changes.reactionKeys.add(mailboxReactionRowKey(reaction.agentId, reaction.messageId, reaction.actor));
+      let publish: (() => void) | undefined;
       try {
-        this.#persist("mailbox.message-deleted", `${commandPrefix}:${randomUUID()}`, deletions);
+        const persist = () => this.#persist("mailbox.message-deleted", `${commandPrefix}:${randomUUID()}`, deletions);
+        if (writeDeletion) {
+          publish = withTransaction(this.#database.connection, () => {
+            persist();
+            return writeDeletion();
+          });
+          this.#clearChanges();
+        } else persist();
       } catch (error) {
         this.#state = previous;
         this.#restoreChanges(previousChanges);
         throw error;
       }
+      publish?.();
       yield* this.#drainFileDeletionOutboxEffect();
       return "deleted";
     } catch (cause) {

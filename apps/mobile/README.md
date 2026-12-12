@@ -636,7 +636,34 @@ Metro inspector. The probe has the same switch as the screen open probe and send
 
 It writes `.openbot-build/mobile-agent-load-perf/<label>.json` and one `.cpuprofile` file for each
 step. Use `--metro=<url>`, `--device=<inspector device name>` and `--baseline=<earlier report>`.
+
+A Release build has no inspector. Build it with `EXPO_PUBLIC_OPENBOT_SCREEN_METRICS=1` and
+`EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL=http://127.0.0.1:<port>`, and run the script with
+`--control=<port>`. The app then asks the script for the next step over HTTP after it shows the agent
+list. On Android, run `adb reverse tcp:<port> tcp:<port>` first. This mode records the blocked frame
+time and the wall time, but no CPU profile. `--startups-only` skips the event storms.
 For a host with many agents, seed the development profile with `bun run dev:seed --scale=agents:96`.
+
+### Chat open, media and streaming
+
+`scripts/mobile-chat-perf-e2e.ts` measures a Release build through
+`src/features/screen-metrics/chat-perf-probe.ts`. It has the same switch as the probes above and
+uses the same control channel. Build the app with `EXPO_PUBLIC_OPENBOT_SCREEN_METRICS=1` and
+`EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL=http://127.0.0.1:<port>`, then run
+`bun scripts/mobile-chat-perf-e2e.ts --control=<port> --relaunch=<command> --settle-ms=3000`.
+
+- Chat open: the time until the rows of 5 agent chats and 3 channels show, and until the server
+  page arrives, for the first and the second open.
+- Media: the download time of the files `perf-small.png`, `perf-medium.png` and `perf-large.mp4`
+  in the chat `scale-001`. Add them to a seeded profile with your own data.
+- Model files: the time of a speech model file download from HuggingFace (`--platform=android`
+  uses the Android download call).
+- Streaming: a reply of 300 words at 50 words per second, sent through the event handler. The report
+  has the time until the first word shows and the time after the last word arrived until it shows.
+
+`--offline` opens the chats with the host stopped, and `--once` skips the second open. Use
+`--agents=` and `--channels=` to choose the chats and `--baseline=<earlier report>` to compare.
+It writes `.openbot-build/mobile-chat-perf/<label>.json`.
 
 ## EAS
 

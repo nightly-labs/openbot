@@ -31,14 +31,6 @@ import { ResultWave } from "./ResultWave";
 import { type AnswerStep, answerTransition } from "./result-waves";
 import { UiBlockCard } from "./ui-blocks/UiBlockCard";
 
-const APPROVAL_KEY_DECISIONS: Record<string, "accept" | "decline"> = { "1": "accept", "2": "decline" };
-
-function typingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable || target instanceof HTMLTextAreaElement) return true;
-  return target instanceof HTMLInputElement && target.type !== "radio" && target.type !== "checkbox";
-}
-
 export function ApprovalCard(props: {
   approval: AgentApproval;
   onApprove: () => Promise<boolean>;
@@ -135,14 +127,6 @@ export function ApprovalCard(props: {
       hold.release();
     }
   };
-  const answerKey = (event: KeyboardEvent) => {
-    if (event.defaultPrevented || submitting() || event.metaKey || event.ctrlKey || event.altKey) return;
-    if (typingTarget(event.target)) return;
-    const decision = APPROVAL_KEY_DECISIONS[event.key];
-    if (!decision || (decision === "accept" && cut())) return;
-    event.preventDefault();
-    void submit(decision);
-  };
   const alwaysAllow = async () => {
     const grant = props.onAlwaysAllow;
     if (!grant || submitting()) return;
@@ -194,7 +178,6 @@ export function ApprovalCard(props: {
           <Show when={genericCard()}>
             <UiBlockCard
               class="approval-card"
-              elementRef={(element) => element.addEventListener("keydown", answerKey)}
               status="pending"
               title={cardTitle()}
               subtitle={cardSubtitle()}
@@ -209,7 +192,6 @@ export function ApprovalCard(props: {
                     disabled={submitting()}
                     data-cuelume-tap="close"
                     data-cuelume-emphasis="normal"
-                    aria-keyshortcuts="2"
                     onClick={() => void submit("decline")}
                   >
                     {t("prompt.approval.deny")}
@@ -232,7 +214,6 @@ export function ApprovalCard(props: {
                       size="sm"
                       type="button"
                       disabled={submitting()}
-                      aria-keyshortcuts="1"
                       onClick={() => void submit("accept")}
                     >
                       {t("prompt.approval.allow")}

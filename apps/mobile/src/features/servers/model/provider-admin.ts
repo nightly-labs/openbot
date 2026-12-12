@@ -32,6 +32,7 @@ import {
   MANAGED_RUNTIME_PROVIDERS,
   type PromptCacheTtl,
   type PromptCacheTtlSetting,
+  type PromptSuggestionsSetting,
   type ProviderAccountCodeLoginStart,
   type ProviderAccountCodeLoginStatus,
   type ProviderAccountPoolStrategy,
@@ -75,6 +76,7 @@ import {
   PROMPT_CACHE_TTL_CAPABILITY,
   PROMPT_CACHE_TTL_PI_CAPABILITY,
 } from "@openbot/contracts/team-protocol/prompt-cache-ttl-v1";
+import { PROMPT_SUGGESTION_CAPABILITY } from "@openbot/contracts/team-protocol/prompt-suggestion-v1";
 import { PROVIDER_ACCOUNT_CODE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-code-v1";
 import {
   PROVIDER_ACCOUNT_API_KEYS_CAPABILITY,
@@ -133,6 +135,7 @@ import {
   getHostContextCompactionSizes,
   getHostModelVisibility,
   getHostPromptCacheTtl,
+  getHostPromptSuggestions,
   getHostProviderDefault,
   getHostProviderEnvironment,
   getProviderApiKeyState,
@@ -152,6 +155,7 @@ import {
   setHostContextCompactionSize,
   setHostModelVisibility,
   setHostPromptCacheTtl,
+  setHostPromptSuggestions,
   setHostProviderDefault,
   setHostProviderEnvironment,
   setLiveVoiceAccount,
@@ -587,6 +591,13 @@ export function createProviderAdmin(request: TeamApiRequest, capabilities: reado
           read: (): Promise<CacheExpiryCompactionSetting> => runTeamRequest(getHostCacheExpiryCompaction(request)),
           set: (enabled: boolean): Promise<CacheExpiryCompactionSetting> =>
             runTeamRequest(setHostCacheExpiryCompaction(request, enabled)),
+        }
+      : null,
+    promptSuggestions: has(PROMPT_SUGGESTION_CAPABILITY)
+      ? {
+          read: (): Promise<PromptSuggestionsSetting> => runTeamRequest(getHostPromptSuggestions(request)),
+          set: (enabled: boolean): Promise<PromptSuggestionsSetting> =>
+            runTeamRequest(setHostPromptSuggestions(request, enabled)),
         }
       : null,
     compactWindow: compactWindowAdmin(request, has),

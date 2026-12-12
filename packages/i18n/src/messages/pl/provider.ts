@@ -347,6 +347,11 @@ export const messages = {
   "provider.settings.cacheExpiryCompactionDescription":
     "Gdy czat z kontekstem 100K lub więcej tokenów jest nieaktywny z pamięcią podręczną na 1 godzinę, agent kompaktuje kontekst przed jej wygaśnięciem. Wtedy następna wiadomość nie czyta całego kontekstu ponownie bez pamięci podręcznej.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "Nie udało się wczytać ustawienia kompaktowania tego serwera.",
+  "provider.settings.suggestions": "Sugestie",
+  "provider.settings.promptSuggestions": "Sugeruj następną wiadomość",
+  "provider.settings.promptSuggestionsDescription":
+    "Po odpowiedzi Claude lub Codex pole wiadomości pokazuje sugerowaną następną wiadomość. Naciśnij Tab, aby jej użyć. Każda sugestia zużywa jedno dodatkowe krótkie zapytanie do modelu.",
+  "provider.settings.promptSuggestionsLoadFailed": "Nie udało się wczytać ustawienia sugestii tego serwera.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Używaj mojej konfiguracji Claude Code",
   "provider.settings.claudeUserSetupDescription":

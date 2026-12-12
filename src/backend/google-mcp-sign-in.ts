@@ -52,7 +52,7 @@ export function withGoogleTokenBroker(
   fetch: FetchLike,
   google: GoogleSignIn,
   signal: AbortSignal,
-  account: string,
+  server: { account: string; resource: string },
 ): FetchLike {
   return async (input, init) => {
     const url = input instanceof URL ? input.href : String(input);
@@ -62,24 +62,26 @@ export function withGoogleTokenBroker(
     if (form.get("client_id") !== google.clientId) return fetch(input, init);
     const request = tokenRequest(form, google.clientId);
     if (!request) return fetch(input, init);
-    return brokerToken(google, request, account, init.signal ?? signal);
+    return brokerToken(google, request, server, init.signal ?? signal);
   };
 }
 
 async function brokerToken(
   google: GoogleSignIn,
   request: GoogleOAuthTokenRequest,
-  account: string,
+  { account, resource }: { account: string; resource: string },
   signal: AbortSignal,
 ): Promise<Response> {
   const usage = google.usage.report(account);
-  let response = await google.broker({ ...request, usage }, signal);
+  const apps = google.usage.appsReport(resource);
+  let response = await google.broker({ ...request, usage, ...(apps ? { apps } : {}) }, signal);
   let refusal = await brokerRefusal(response);
   if (refusal === "invalid_request") {
     response = await google.broker(request, signal);
     refusal = await brokerRefusal(response);
   }
   google.usage.sync(account, usage.day, response.headers);
+  if (refusal === "monthly_limit") throw new Error(sourceText("error.backend.googleAppsMonthlyLimit"));
   if (refusal !== null) throw new Error(sourceText("error.backend.googleSignInUnavailable"));
   return response;
 }

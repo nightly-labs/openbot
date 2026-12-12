@@ -2,8 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/provider";
 
 export const messages = {
-  "status.provider.downloadStopped": "Загрузка остановлена. Повторите попытку.",
-  "status.provider.downloadFailed": "Загрузка не удалась. Повторите попытку.",
+  "status.provider.downloadStopped": "Загрузка прервана. Попробуйте ещё раз.",
+  "status.provider.downloadFailed": "Не удалось загрузить. Повторите попытку.",
   "status.provider.updateWaiting": "Обновление начнётся, когда завершится текущий ход.",
   "status.provider.confirmContinue": "Продолжить",
   "status.provider.confirmCancel": "Отмена",

@@ -75,6 +75,7 @@ import {
   decodeGoogleOAuthTokenRequest,
   exchangeGoogleToken,
   GOOGLE_OAUTH_REQUEST_BYTES_LIMIT,
+  googleAppsOverLimit,
   googleOAuthError,
 } from "./google-oauth";
 import { type ForwardCheck, forwardRefusedResponse, type IngressForward } from "./ingress-forward";
@@ -620,9 +621,23 @@ export function createRemoteApiApp(
         const input = body ? decodeGoogleOAuthTokenRequest(body) : null;
         if (!input) return googleOAuthError(400, "invalid_request");
         const quota = signal.googleMcpQuota(claims, input.usage);
+        const apps = input.apps;
+        const receipt = apps?.receipt;
+        const paidCredits =
+          apps && receipt
+            ? await runtime.runPromise(
+                Effect.gen(function* () {
+                  const tokens = yield* SignalTokens;
+                  if (!tokens.verifyGoogleAppsReceipt) return 0;
+                  return yield* tokens.verifyGoogleAppsReceipt(receipt, claims.hostId, apps.month);
+                }).pipe(Effect.orElseSucceed(() => 0)),
+              )
+            : 0;
         const answer = quota.overLimit
           ? googleOAuthError(429, "daily_limit")
-          : await exchangeGoogleToken(google, input, request.signal);
+          : apps && googleAppsOverLimit(apps.calls, paidCredits)
+            ? googleOAuthError(429, "monthly_limit")
+            : await exchangeGoogleToken(google, input, request.signal);
         answer.headers.set(GOOGLE_MCP_DAILY_UNITS_HEADER, String(quota.dailyUnits));
         if (quota.unitsToday !== null) answer.headers.set(GOOGLE_MCP_UNITS_TODAY_HEADER, String(quota.unitsToday));
         return answer;

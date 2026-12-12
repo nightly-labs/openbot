@@ -69,6 +69,10 @@ export const messages = {
   "error.import.transferEmpty": "파일에 에이전트도 설정도 없어요.",
   "error.import.transferTooLarge":
     "이전 파일은 2 GB 이하, 파일 50,000개 이하여야 해요. 워크스페이스 파일을 끄거나 에이전트를 더 적게 내보내 주세요.",
+  "error.import.transferOverLimit":
+    "이전 파일은 64 GB 이하, 파일 500,000개 이하여야 해요. 워크스페이스 파일을 끄거나 에이전트를 더 적게 내보내 주세요.",
+  "error.import.transferHostUpdate":
+    "이 서버는 2 GB 이하, 파일 50,000개 이하의 이전 파일만 받아요. 더 큰 파일을 보내려면 서버를 업데이트해 주세요.",
   "error.import.transferAgentInvalid": "파일의 에이전트 {number}이(가) 올바르지 않아서 건너뛰었어요.",
   "error.import.transferSettingsInvalid": "파일의 앱 설정이 올바르지 않아서 가져오지 않았어요.",
   "error.import.transferModelMissing":

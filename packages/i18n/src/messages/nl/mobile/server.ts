@@ -1357,6 +1357,10 @@ export const messages = {
     "Als een chat met 100K of meer tokens context inactief is met een cache van 1 uur, comprimeert de agent de context voordat de cache verloopt. Dan leest het volgende bericht niet de hele context opnieuw zonder cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "De compressie-instelling van deze server kon niet worden geladen.",
+  "mobile.server.providers.promptSuggestions": "Volgend bericht voorstellen",
+  "mobile.server.providers.promptSuggestionsHint":
+    "Na een antwoord van Claude of Codex toont het invoerveld een voorgesteld volgend bericht. Elke suggestie gebruikt één extra korte modelaanvraag.",
+  "mobile.server.providers.promptSuggestionsLoadFailed": "Kan de suggestie-instelling van deze server niet laden.",
   "mobile.server.providers.compactWindow": "Chats comprimeren bij",
   "mobile.server.providers.compactWindowHint":
     "Claude Code vat de oudere beurten van een chat samen wanneer de chat deze grootte bereikt. Lager houdt beurten snel en goedkoop. Hoger bewaart meer details. Een model met een kleiner venster comprimeert bij zijn eigen limiet.",
@@ -1943,6 +1947,10 @@ export const messages = {
   "mobile.server.dashboard.moveUp": "Omhoog",
   "mobile.server.dashboard.moveDown": "Omlaag",
   "mobile.server.dashboard.chartUnavailable": "De grafiek kan niet worden getoond.",
+  "mobile.server.dashboard.up": "Gestegen",
+  "mobile.server.dashboard.down": "Gedaald",
+  "mobile.server.dashboard.flat": "Ongewijzigd",
+  "mobile.server.dashboard.trend": "Verloop",
   "mobile.server.dashboard.autoUpdate": "Wordt automatisch bijgewerkt",
   "mobile.server.dashboard.autoUpdateFailed": "De laatste automatische update is mislukt",
   "mobile.server.dashboard.source": "{agent} · ‘{request}’",
@@ -1950,4 +1958,44 @@ export const messages = {
   "mobile.server.dashboard.changeFailed": "De wijziging aan het dashboard is niet opgeslagen.",
   "mobile.server.dashboard.tryAgain": "Probeer het opnieuw.",
   "mobile.server.providers.updateAllFailedTitle": "Sommige updates zijn niet gestart",
+  "mobile.server.route.googleApps": "Google-apps",
+  "mobile.server.googleApps.unsupported":
+    "Deze server kan het gebruik van Google-apps niet tonen. Werk OpenBot op de server bij.",
+  "mobile.server.googleApps.loadFailed": "Kan het gebruik van Google-apps niet laden.",
+  "mobile.server.googleApps.loading": "Gebruik van Google-apps laden…",
+  "mobile.server.googleApps.limitSaveFailed": "Kan de maandelijkse creditlimiet niet opslaan. Probeer het opnieuw.",
+  "mobile.server.googleApps.calls": { one: "{amount} aanroep", other: "{amount} aanroepen" },
+  "mobile.server.googleApps.credits": { one: "{amount} credit", other: "{amount} credits" },
+  "mobile.server.googleApps.usedOf": "{used} van {allowance} aanroepen deze maand",
+  "mobile.server.googleApps.pace": "In dit tempo: ongeveer {calls} tot {date}",
+  "mobile.server.googleApps.resets": "Nieuwe gratis aanroepen beginnen op {date}.",
+  "mobile.server.googleApps.stoppedLimit":
+    "Aanroepen naar Google-apps zijn gestopt. De server heeft zijn maandelijkse creditlimiet bereikt.",
+  "mobile.server.googleApps.stoppedCredits":
+    "Aanroepen naar Google-apps zijn gestopt. De server heeft geen credits meer.",
+  "mobile.server.googleApps.pricing":
+    "Alle Google-apps op deze server delen {free} gratis aanroepen per maand. Daarna geldt: 1 credit = {perCredit} aanroepen. Een zoekopdracht telt als {search} aanroepen.",
+  "mobile.server.googleApps.tierNotice":
+    "Google wijzigt op {date} zijn beleid voor deze apps. Vanaf die datum kunnen de gratis aanroepen en de prijzen veranderen.",
+  "mobile.server.googleApps.usageSection": "Deze maand",
+  "mobile.server.googleApps.freeCalls": "Gratis aanroepen",
+  "mobile.server.googleApps.ofFree": "{used} van {free}",
+  "mobile.server.googleApps.paidCredits": "Gebruikte credits",
+  "mobile.server.googleApps.creditsSection": "Servercredits",
+  "mobile.server.googleApps.balance": "Saldo",
+  "mobile.server.googleApps.addCredits": "Credits toevoegen",
+  "mobile.server.googleApps.addCreditsHint": "Verplaats credits van je account naar deze server.",
+  "mobile.server.googleApps.limitSection": "Maandelijkse creditlimiet",
+  "mobile.server.googleApps.limit": "Maandelijkse creditlimiet",
+  "mobile.server.googleApps.limitAmount": "Limiet",
+  "mobile.server.googleApps.creditsUnit": "credits",
+  "mobile.server.googleApps.limitOn":
+    "Als de server in een maand {limit} gebruikt, stoppen aanroepen naar Google-apps tot {date}.",
+  "mobile.server.googleApps.limitOff":
+    "Geen limiet. Aanroepen naar Google-apps gebruiken servercredits tot er geen meer over zijn.",
+  "mobile.server.googleApps.limitInvalid": "Typ een geheel getal van 0 tot {max}.",
+  "mobile.server.googleApps.appsSection": "Per app",
+  "mobile.server.googleApps.app.gmail": "Gmail",
+  "mobile.server.googleApps.app.calendar": "Google Calendar",
+  "mobile.server.googleApps.app.drive": "Google Drive",
 } as const satisfies PartialTranslation<typeof source>;

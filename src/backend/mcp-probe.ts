@@ -395,7 +395,7 @@ const connectAndCountModernEffect = Effect.fnUntraced(function* (server: Resolve
       capabilities: {},
       versionNegotiation: { mode: { pin: MODERN_PROTOCOL_VERSION } },
     });
-    const transport = new ModernHttpTransport(new URL(server.config.url), {
+    const transport = new ModernHttpTransport(new URL(handoffUrl(server)), {
       requestInit: { headers: mcpHandoffHeaders(server) },
     });
     return { client, transport, connect: (signal) => client.connect(transport, { signal }) };
@@ -546,7 +546,7 @@ function createTransport(
     const headers = authProvider
       ? Object.fromEntries(config.headers.map(({ key, value }) => [key, value]))
       : mcpHandoffHeaders(server);
-    return new StreamableHTTPClientTransport(new URL(config.url), {
+    return new StreamableHTTPClientTransport(new URL(authProvider ? config.url : handoffUrl(server)), {
       fetch: signIn
         ? signIn.watchRegistration(
             botProtectionRefusingFetch(secureOAuthFetch({ resource: config.url, mcpTraffic: true })),
@@ -565,6 +565,10 @@ function createTransport(
       ...mcpLaunchEnvironment(server),
     },
   });
+}
+
+function handoffUrl(server: ResolvedMcpServer): string {
+  return server.proxied ? server.url : server.config.url;
 }
 
 function challengeRecordingFetch(onChallenge: (challenge: McpChallenge) => void): FetchLike {

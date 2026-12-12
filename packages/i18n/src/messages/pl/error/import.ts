@@ -62,6 +62,10 @@ export const messages = {
   "error.import.transferEmpty": "Plik nie zawiera agentów ani ustawień.",
   "error.import.transferTooLarge":
     "Plik przeniesienia musi mieć mniej niż 2 GB i 50 000 plików. Wyłącz pliki obszaru roboczego albo wyeksportuj mniej agentów.",
+  "error.import.transferOverLimit":
+    "Plik przeniesienia musi mieć mniej niż 64 GB i 500 000 plików. Wyłącz pliki obszaru roboczego albo wyeksportuj mniej agentów.",
+  "error.import.transferHostUpdate":
+    "Ten serwer przyjmuje pliki przeniesienia mniejsze niż 2 GB i z mniej niż 50 000 plików. Zaktualizuj serwer, aby wysłać większy plik.",
   "error.import.transferAgentInvalid": "Agent nr {number} w pliku jest nieprawidłowy, więc zostaje pominięty.",
   "error.import.transferSettingsInvalid":
     "Ustawienia aplikacji w pliku są nieprawidłowe, więc nie zostaną zaimportowane.",

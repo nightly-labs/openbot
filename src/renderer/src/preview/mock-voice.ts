@@ -4,6 +4,7 @@ import {
   DEFAULT_VOICE_SETTINGS,
   type DictationKeyProvider,
   ELEVENLABS_VOICE_MODEL_ID,
+  type GeminiLiveEvent,
   isLocalVoiceModelId,
   type OpenBotDesktopApi,
   SPEECH_MODEL_ID,
@@ -21,6 +22,7 @@ import {
   type VoiceSettings,
   type VoiceStreamTranscript,
 } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { clone, type Listener, type MockRuntime } from "./mock-support";
 
 export interface MockVoiceOptions {
@@ -79,6 +81,8 @@ export function createMockVoice(options: MockVoiceOptions, { emit, schedule }: M
   const serverListeners = new Set<Listener<VoiceServerSettings | null>>();
   const liveListeners = new Set<Listener<VoiceLiveEvent>>();
   const liveAnswerers = new Map<string, RTCPeerConnection>();
+  const geminiListeners = new Set<Listener<GeminiLiveEvent>>();
+  let geminiKeySaved = false;
   let xaiKeySaved = options.xaiKeySaved ?? false;
   const keySaved = (provider: SpeechKeyProvider) =>
     provider === "xai" ? xaiKeySaved : ready.has(ELEVENLABS_VOICE_MODEL_ID);
@@ -299,6 +303,20 @@ export function createMockVoice(options: MockVoiceOptions, { emit, schedule }: M
     onLiveEvent: (listener) => {
       liveListeners.add(listener);
       return () => liveListeners.delete(listener);
+    },
+    getGeminiLiveStatus: async () => ({ available: geminiKeySaved }),
+    setGeminiLiveKey: async ({ key }) => {
+      geminiKeySaved = key !== null;
+      return { available: geminiKeySaved };
+    },
+    startGeminiLive: async () => {
+      throw new Error(sourceText("error.voice.speech.providerUnreachable", { provider: "Google" }));
+    },
+    askGeminiLive: async () => undefined,
+    stopGeminiLive: async () => undefined,
+    onGeminiLiveEvent: (listener) => {
+      geminiListeners.add(listener);
+      return () => geminiListeners.delete(listener);
     },
   };
   return { voice };

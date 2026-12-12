@@ -107,6 +107,11 @@ export const messages = {
   "sitePage.report.sentTitle": "Zgłoszenie wysłane",
   "sitePage.report.sentBody": "Dziękujemy. Otrzymaliśmy Twoje zgłoszenie.",
   "sitePage.report.home": "Przejdź do strony głównej",
+  "sitePage.artifact.unavailablePageTitle": "Artefakt niedostępny — OpenBot",
+  "sitePage.artifact.unavailableTitle": "Ten artefakt jest niedostępny",
+  "sitePage.artifact.goneBody": "Właściciel go usunął, wygasł lub OpenBot go zablokował.",
+  "sitePage.artifact.missingBody": "Link jest nieprawidłowy. Poproś właściciela o nowy link.",
+  "sitePage.artifact.home": "Przejdź do strony głównej",
   "sitePage.pricing.title": "Cennik OpenBot",
   "sitePage.pricing.description":
     "Hostowane serwery i licencja dla zespołów. OpenBot jest darmowy do użytku osobistego na własnym komputerze.",

@@ -543,6 +543,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "El inicio de sesión se detuvo antes de completarse.",
   "error.provider.geminiNoBrowserUseCode":
     "Este equipo no tiene un navegador para iniciar sesión en Google. Elige «Usar código», abre el enlace en cualquier dispositivo y pega el código.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini solo puede mostrar su página de inicio de sesión en el equipo que lo ejecuta. Elige «Usar código», abre el enlace en cualquier dispositivo y pega el código.",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini solo puede mostrar su página de inicio de sesión en el equipo que lo ejecuta. Añade esta cuenta en ese equipo.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini no pudo abrir la página de inicio de sesión. Instala un navegador y xdg-utils, y conéctate desde una sesión de escritorio en este host. Un servidor sin escritorio no puede completar este inicio de sesión.",
   "error.provider.geminiBrowserOpenFailed":
@@ -692,6 +696,7 @@ export const messages = {
   "error.provider.museRequestUnsupported": "Solicitud del servidor de Muse no admitida.",
   "error.provider.museConnectionFailed":
     "Falló la conexión con Muse. Reanuda la conversación para recuperar su historial guardado.",
+  "error.provider.museChatStopped": "Muse se detuvo durante esta respuesta. Envía tu mensaje de nuevo.",
   "error.provider.museUnknownSession": "Sesión de Muse desconocida.",
   "error.provider.museInvalidToolResult": "Resultado de herramienta de OpenBot no válido.",
   "error.provider.museMcpRequired": "Muse debe admitir servidores MCP de sesión.",

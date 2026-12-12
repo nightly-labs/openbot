@@ -1,0 +1,37 @@
+.window-rail-card {
+  z-index: var(--openbot-layer-popover);
+  transform-origin: var(--kb-popover-content-transform-origin);
+  animation: ui-menu-in var(--ui-submenu-duration) var(--ui-submenu-ease) both;
+}
+
+.window-rail-card:not([data-expanded]) {
+  animation: ui-menu-out var(--ui-submenu-duration) var(--ui-submenu-ease) both;
+}
+
+.window-rail-card:is([data-menu-hold], [data-menu-moving], [data-menu-swap-out]) {
+  overflow: hidden;
+}
+
+.window-rail-card:is([data-menu-hold], [data-menu-swap-in], [data-menu-swap-out]) {
+  animation: none;
+}
+
+.window-rail-card[data-menu-handoff] {
+  animation: none;
+  opacity: 0;
+}
+
+.window-rail-card[data-menu-swap-out] {
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .window-rail-card,
+  .window-rail-card:not([data-expanded]) {
+    transition: none;
+    animation: none;
+  }
+}

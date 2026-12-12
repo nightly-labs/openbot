@@ -3,7 +3,6 @@ import { type FileHandle, open, rename, rm } from "node:fs/promises";
 import {
   decodeRemoteInstanceTransferPreview,
   type ExportInstanceInput,
-  INSTANCE_TRANSFER_LIMITS,
   type InstanceTransferPreview,
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
@@ -12,9 +11,14 @@ import {
   INSTANCE_TRANSFER_CHUNKS_ROUTES,
 } from "@openbot/contracts/team-protocol/instance-transfer-chunks-v1";
 import { INSTANCE_TRANSFER_FULL_COPY_ROUTES } from "@openbot/contracts/team-protocol/instance-transfer-full-copy-v1";
+import { INSTANCE_TRANSFER_LARGE_ROUTES } from "@openbot/contracts/team-protocol/instance-transfer-large-v1";
 import { INSTANCE_TRANSFER_REMOTE_BYTES } from "@openbot/contracts/team-protocol/instance-transfer-v1";
 import { sourceText } from "@openbot/i18n/source";
-import { decodeInstanceTransferExportState, fullCopyExportBody } from "@openbot/team-client/team-api-requests";
+import {
+  decodeInstanceTransferExportState,
+  fullCopyExportBody,
+  instanceTransferSizeRefusal,
+} from "@openbot/team-client/team-api-requests";
 import { Effect, Schedule } from "effect";
 import { type ArchiveOperationError, archiveCall, archiveFailure } from "./archive-effects";
 import { readFully, sha256Hex, writeFully } from "./instance-transfer-chunks";
@@ -127,19 +131,21 @@ export const uploadTransferInParts = Effect.fn("RemoteInstanceTransfer.upload")(
   serverId: string,
   path: string,
   onProgress?: (sent: number, total: number) => void,
+  large = false,
 ): Effect.fn.Return<InstanceTransferPreview, TransferError> {
   const handle = yield* archiveCall(() => open(path, "r"));
   return yield* Effect.gen(function* () {
     const info = yield* archiveCall(() => handle.stat());
     if (!info.isFile() || info.size === 0)
       return yield* archiveFailure(new Error(sourceText("error.import.chooseZip")));
-    if (info.size > INSTANCE_TRANSFER_LIMITS.archiveBytes)
-      return yield* archiveFailure(new Error(sourceText("error.import.transferTooLarge")));
+    const refusal = instanceTransferSizeRefusal(info.size, large);
+    if (refusal) return yield* archiveFailure(new Error(sourceText(refusal)));
     const { size } = info;
     const sha256 = yield* archiveCall(() =>
       hashFile(handle, size, Buffer.allocUnsafe(Math.min(INSTANCE_TRANSFER_CHUNK_BYTES, size))),
     );
-    const upload = yield* remote.request(serverId, INSTANCE_TRANSFER_CHUNKS_ROUTES.uploadBegin, decodeUploadState, {
+    const begin = large ? INSTANCE_TRANSFER_LARGE_ROUTES.uploadBegin : INSTANCE_TRANSFER_CHUNKS_ROUTES.uploadBegin;
+    const upload = yield* remote.request(serverId, begin, decodeUploadState, {
       method: "POST",
       body: { size, sha256 },
       timeoutMs: AGENT_IMPORT_UPLOAD_TIMEOUT_MS,
@@ -172,8 +178,11 @@ export const uploadTransferInParts = Effect.fn("RemoteInstanceTransfer.upload")(
   }).pipe(Effect.ensuring(archiveCall(() => handle.close()).pipe(Effect.ignore)));
 });
 
-function transferExportBegin(input: ExportInstanceInput, fullCopy: boolean) {
-  return fullCopy
+export type TransferExportRoute = "chunks" | "fullCopy" | "large";
+
+function transferExportBegin(input: ExportInstanceInput, route: TransferExportRoute) {
+  if (route === "large") return { route: INSTANCE_TRANSFER_LARGE_ROUTES.exportBegin, body: fullCopyExportBody(input) };
+  return route === "fullCopy"
     ? { route: INSTANCE_TRANSFER_FULL_COPY_ROUTES.exportBegin, body: fullCopyExportBody(input) }
     : { route: INSTANCE_TRANSFER_CHUNKS_ROUTES.exportBegin, body: input };
 }
@@ -183,9 +192,9 @@ export const downloadTransferInParts = Effect.fn("RemoteInstanceTransfer.downloa
   serverId: string,
   input: ExportInstanceInput,
   destination: string,
-  fullCopy = false,
+  route: TransferExportRoute = "chunks",
 ): Effect.fn.Return<{ warnings: string[] }, TransferError> {
-  const begin = transferExportBegin(input, fullCopy);
+  const begin = transferExportBegin(input, route);
   const file = yield* remote.request(serverId, begin.route, decodeExportState, {
     method: "POST",
     body: begin.body,

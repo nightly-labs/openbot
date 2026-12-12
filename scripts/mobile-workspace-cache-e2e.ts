@@ -6,6 +6,9 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/p
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { AGENTS_SYNC_COLLECTION, CHANNELS_SYNC_COLLECTION } from "@openbot/contracts/team-protocol/sync-collections";
+import { AGENT_MESSAGES_SYNC_LOG, CHANNEL_MESSAGES_SYNC_LOG } from "@openbot/contracts/team-protocol/sync-logs";
+import { syncName } from "@openbot/contracts/team-protocol/sync-v1";
 import { createOpenBotLogger } from "@openbot/logging";
 import { plugin } from "bun";
 
@@ -17,6 +20,7 @@ const MODEL_DIR = join(MOBILE_SRC, "features", "workspace", "model");
 const CACHE_SOURCE = "apps/mobile/src/features/workspace/model/workspace-cache.ts";
 const SCOPE = "https://e2e.openbot.test:user-e2e";
 const SERVER_ID = "8f0c2c4e-6b1f-4f0e-9d55-cache0000001";
+const ONE_FILE_FORMAT_COMMIT = "0992c6f5662502cc085df1548d3a92e13d566dd1";
 const ROUNDS = 7;
 const AGENTS = 60;
 const MESSAGES_PER_PAGE = 50;
@@ -30,7 +34,7 @@ const SIGNAL_HOME = {
     { id: "us", latencyMs: null },
   ],
 };
-const MAX_CACHE_JSON = 3 * 1024 * 1024;
+const MAX_CACHE_JSON = 6 * 1024 * 1024;
 const require = createRequire(import.meta.url);
 const logger = createOpenBotLogger("mobile-workspace-cache-e2e");
 
@@ -141,6 +145,10 @@ plugin({
       loader: "object",
       exports: { formatUpdatedAt: (value: string) => value },
     }));
+    build.onLoad({ filter: /shared[/\\]lib[/\\]text\.ts$/ }, () => ({
+      loader: "object",
+      exports: { currentText: () => ({ format: {} }) },
+    }));
   },
 });
 
@@ -149,11 +157,35 @@ interface CachedPages {
   channelPages: unknown[];
 }
 
+interface SeedEntry {
+  key: string;
+  version: string;
+  value: unknown;
+}
+
+interface SeedLog {
+  cursor: string;
+  olderCursor: string | null;
+  complete: boolean;
+  rows: { key: string; order: string; value: unknown }[];
+  references: { key: string; value: unknown }[];
+}
+
+interface SyncState {
+  collections: ReadonlyMap<string, readonly SeedEntry[]>;
+  logs: ReadonlyMap<string, SeedLog>;
+}
+
+interface SplitPages extends CachedPages {
+  syncLogs?: ReadonlyMap<string, SeedLog>;
+}
+
 interface SplitRead {
   agents: { id: string }[];
   drawer: { memberCount?: number; signalHome?: unknown } | null;
   channels: unknown[] | null;
-  readPages(): Promise<CachedPages | null>;
+  syncCollections?: ReadonlyMap<string, readonly SeedEntry[]>;
+  readPages(): Promise<SplitPages | null>;
 }
 
 interface LegacyRead {
@@ -164,7 +196,7 @@ interface LegacyRead {
 
 interface CacheApi<Read> {
   read(serverId: string): Promise<Read | null>;
-  write(serverId: string, value: unknown): Promise<boolean>;
+  write(serverId: string, value: unknown, warmed?: unknown, sync?: SyncState): Promise<boolean>;
   remove(serverId: string): Promise<void>;
   retain(serverIds: readonly string[]): Promise<void>;
   readHosts(): Promise<unknown[] | null>;
@@ -174,9 +206,10 @@ interface CacheApi<Read> {
 interface CacheModule<Read> {
   createWorkspaceCache(scope: string): CacheApi<Read> | null;
   deleteWorkspaceCaches(): Promise<void>;
+  WORKSPACE_CACHE_SYNC_COLLECTIONS?: ReadonlySet<string>;
 }
 
-function releasedBase() {
+function splitReleasedBase() {
   const git = (...args: string[]) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8" }).trim();
   try {
     return git("merge-base", "HEAD", "origin/main");
@@ -195,9 +228,9 @@ async function loadCopiedModule<Read>(source: string, folder: string): Promise<C
   return import(pathToFileURL(target).href);
 }
 
-function loadReleasedModule(base: string) {
-  const source = execFileSync("git", ["show", `${base}:${CACHE_SOURCE}`], { cwd: ROOT, encoding: "utf8" });
-  return loadCopiedModule<LegacyRead>(source, "released");
+function loadReleasedModule<Read>(commit: string, folder: string) {
+  const source = execFileSync("git", ["show", `${commit}:${CACHE_SOURCE}`], { cwd: ROOT, encoding: "utf8" });
+  return loadCopiedModule<Read>(source, folder);
 }
 
 async function loadCurrentWithoutTextDecoder() {
@@ -241,8 +274,8 @@ function channel(index: number) {
   };
 }
 
-function workspaceValue() {
-  const agents = Array.from({ length: AGENTS }, (_, index) => ({
+function workspaceValue(agentCount = AGENTS) {
+  const agents = Array.from({ length: agentCount }, (_, index) => ({
     id: `agent-${index}`,
     name: `Agent ${index}`,
     title: "Helper",
@@ -290,6 +323,72 @@ function workspaceValue() {
   };
 }
 
+const STALE_AGENT = "agent-5";
+const STALE_LOG_AGENT = "agent-1";
+const BUDGET_SERVER_ID = "8f0c2c4e-6b1f-4f0e-9d55-cache0000002";
+
+function order(index: number) {
+  return String(index).padStart(6, "0");
+}
+
+function syncStateOf(source: ReturnType<typeof workspaceValue>): SyncState {
+  const collections = new Map<string, SeedEntry[]>([
+    [
+      AGENTS_SYNC_COLLECTION.name,
+      source.agents.map((agent, index) => ({
+        key: agent.id,
+        version: `agent-v${index}`,
+        value: agent.id === STALE_AGENT ? { ...agent, name: "Renamed later" } : agent,
+      })),
+    ],
+    [
+      CHANNELS_SYNC_COLLECTION.name,
+      source.channels.channels.map((summary, index) => ({
+        key: summary.id,
+        version: `channel-v${index}`,
+        value: summary,
+      })),
+    ],
+  ]);
+  const logs = new Map<string, SeedLog>();
+  for (const page of source.conversations) {
+    logs.set(syncName(AGENT_MESSAGES_SYNC_LOG.name, page.agentId), {
+      cursor: `1.${page.agentId}`,
+      olderCursor: null,
+      complete: true,
+      rows: page.messages.map((entry, index) => ({
+        key: entry.id,
+        order: order(index),
+        value: page.agentId === STALE_LOG_AGENT && index === 0 ? { ...entry, text: "Edited later" } : entry,
+      })),
+      references: [],
+    });
+  }
+  for (const page of source.channels.pages) {
+    logs.set(syncName(CHANNEL_MESSAGES_SYNC_LOG.name, page.channel.id), {
+      cursor: `2.${page.channel.id}`,
+      olderCursor: `older.${page.channel.id}`,
+      complete: false,
+      rows: page.messages.map((entry, index) => ({ key: entry.id, order: order(index), value: entry })),
+      references: [],
+    });
+  }
+  return { collections, logs };
+}
+
+function keptLogNames(pages: SplitPages) {
+  return [
+    ...pages.conversations.map((page) => syncName(AGENT_MESSAGES_SYNC_LOG.name, page.agentId)),
+    ...pages.channelPages.map((page) => {
+      assert.ok(
+        typeof page === "object" && page && "channel" in page && typeof page.channel === "object" && page.channel,
+      );
+      assert.ok("id" in page.channel && typeof page.channel.id === "string");
+      return syncName(CHANNEL_MESSAGES_SYNC_LOG.name, page.channel.id);
+    }),
+  ].filter((name) => name !== syncName(AGENT_MESSAGES_SYNC_LOG.name, STALE_LOG_AGENT));
+}
+
 const HOSTS = [
   {
     hostId: SERVER_ID,
@@ -309,6 +408,11 @@ async function accountFolder() {
 async function listedFiles() {
   const folder = await accountFolder();
   return existsSync(folder) ? (await readdir(folder)).sort() : [];
+}
+
+async function sealedPlainLength(name: string) {
+  const sealed = Buffer.from(await readFile(join(await accountFolder(), name), "utf8"), "base64");
+  return sealed.length - 12 - 16;
 }
 
 async function fileSize(name: string) {
@@ -349,13 +453,15 @@ async function check(name: string, run: () => Promise<unknown>) {
 await rm(OUT, { recursive: true, force: true });
 await mkdir(FILES, { recursive: true });
 
-const base = releasedBase();
-const released = await loadReleasedModule(base);
+const base = splitReleasedBase();
+const released = await loadReleasedModule<LegacyRead>(ONE_FILE_FORMAT_COMMIT, "released-one-file");
+const releasedSplit = await loadReleasedModule<SplitRead>(base, "released-split");
 const current: CacheModule<SplitRead> = await import(pathToFileURL(join(MODEL_DIR, "workspace-cache.ts")).href);
 const value = workspaceValue();
 const withoutTextDecoder = await loadCurrentWithoutTextDecoder();
 const releasedCache: CacheApi<LegacyRead> = required(released.createWorkspaceCache(SCOPE));
 const currentCache: CacheApi<SplitRead> = required(current.createWorkspaceCache(SCOPE));
+const releasedSplitCache: CacheApi<SplitRead> = required(releasedSplit.createWorkspaceCache(SCOPE));
 
 const timings: Record<
   | "releasedFullRead"
@@ -457,7 +563,7 @@ await check("the chunk fallback without TextDecoder decodes the same split cache
   return { conversations };
 });
 
-await check("the split cache keeps the same pages as the released cache", async () => {
+await check("the split cache keeps every page that the released one-file cache keeps", async () => {
   const legacyFolder = await accountFolder();
   const releasedRead = await (async () => {
     const isolated = released.createWorkspaceCache(`${SCOPE}:compare`);
@@ -468,23 +574,119 @@ await check("the split cache keeps the same pages as the released cache", async 
   const head = await currentCache.read(SERVER_ID);
   const pages = await head?.readPages();
   assert.ok(releasedRead && pages);
-  assert.deepEqual(
-    pages.conversations.map((page) => page.agentId).sort(),
-    releasedRead.conversations.map((page) => page.agentId).sort(),
-  );
-  assert.equal(pages.channelPages.length, releasedRead.channels?.pages.length ?? 0);
+  const splitAgents = new Set(pages.conversations.map((page) => page.agentId));
+  const missing = releasedRead.conversations.filter((page) => !splitAgents.has(page.agentId));
+  assert.deepEqual(missing, [], "The split cache dropped a page that the released cache keeps.");
+  assert.ok(pages.channelPages.length >= (releasedRead.channels?.pages.length ?? 0));
   const compareFolder = join(dirname(legacyFolder), createHash("sha256").update(`${SCOPE}:compare`).digest("hex"));
   await rm(compareFolder, { recursive: true, force: true });
   return { conversations: pages.conversations.length, channelPages: pages.channelPages.length };
 });
 
-await check("the split files stay within the released 3 MB limit", async () => {
+await check("the split files stay within the 6 MB limit", async () => {
   const head = await currentCache.read(SERVER_ID);
   const pages = await head?.readPages();
   assert.ok(head && pages);
   const plainLength = JSON.stringify(head).length + JSON.stringify(pages).length;
   assert.ok(plainLength <= MAX_CACHE_JSON * 1.05, `The cache holds ${plainLength} characters.`);
   return { decodedJsonCharacters: plainLength };
+});
+
+await check(
+  "sync versions and log checkpoints round trip with the saved entities, and a changed entity drops its pair",
+  async () => {
+    const state = syncStateOf(value);
+    assert.equal(await currentCache.write(SERVER_ID, value, undefined, state), true);
+    const head = await currentCache.read(SERVER_ID);
+    assert.ok(head, "The workspace part was not read.");
+    const agentSeeds = head.syncCollections?.get(AGENTS_SYNC_COLLECTION.name) ?? [];
+    assert.equal(agentSeeds.length, AGENTS - 1);
+    assert.equal(
+      agentSeeds.some((entry) => entry.key === STALE_AGENT),
+      false,
+      "A changed agent kept its version.",
+    );
+    const savedAgents = new Map(
+      (state.collections.get(AGENTS_SYNC_COLLECTION.name) ?? []).map((entry) => [entry.key, entry]),
+    );
+    for (const entry of agentSeeds) {
+      assert.equal(entry.version, savedAgents.get(entry.key)?.version);
+      assert.deepEqual(
+        entry.value,
+        value.agents.find((agent) => agent.id === entry.key),
+      );
+    }
+    assert.equal(head.syncCollections?.get(CHANNELS_SYNC_COLLECTION.name)?.length, CHANNELS);
+    const pages = await head.readPages();
+    assert.ok(pages?.syncLogs, "The pages part was not read.");
+    const expected = keptLogNames(pages);
+    const savedLogs = pages.syncLogs;
+    assert.deepEqual([...savedLogs.keys()].sort(), [...expected].sort());
+    for (const name of expected) {
+      const saved = savedLogs.get(name);
+      const written = state.logs.get(name);
+      assert.ok(saved && written, `The checkpoint ${name} is missing.`);
+      assert.equal(saved.cursor, written.cursor);
+      assert.equal(saved.olderCursor, written.olderCursor);
+      assert.equal(saved.complete, written.complete);
+      assert.deepEqual(saved.rows, written.rows, `The rows of ${name} differ.`);
+    }
+    return { agentVersions: agentSeeds.length, checkpoints: savedLogs.size, droppedLog: STALE_LOG_AGENT };
+  },
+);
+
+await check("the cache saves and restores only the collections that the sync snapshot keeps", async () => {
+  const kept = current.WORKSPACE_CACHE_SYNC_COLLECTIONS;
+  assert.ok(kept, "The cache does not name the collections that it saves.");
+  const state = syncStateOf(value);
+  const collections = new Map(state.collections);
+  collections.set("queue.v1", [{ key: "queue-item", version: "queue-v1", value: { id: "queue-item" } }]);
+  collections.set("conversation-reads.v1", [{ key: "agent-0", version: "read-v1", value: { id: "agent-0" } }]);
+  assert.equal(await currentCache.write(SERVER_ID, value, undefined, { ...state, collections }), true);
+  const head = await currentCache.read(SERVER_ID);
+  assert.deepEqual([...(head?.syncCollections?.keys() ?? [])].sort(), [...kept].sort());
+  return { collections: [...kept] };
+});
+
+await check("the released split bundle reads and replaces the files that have the sync fields (rollback)", async () => {
+  await currentCache.write(SERVER_ID, value, undefined, syncStateOf(value));
+  const read = await releasedSplitCache.read(SERVER_ID);
+  assert.ok(read, "The released split bundle did not read the new files.");
+  assert.equal(read.agents.length, AGENTS);
+  assert.equal(read.channels?.length, CHANNELS);
+  const pages = await read.readPages();
+  assert.equal(pages?.conversations.length, value.conversations.length);
+  assert.equal(pages?.channelPages.length, CHANNELS);
+  await releasedSplitCache.retain([SERVER_ID]);
+  assert.deepEqual(await listedFiles(), [`${SERVER_ID}~pages.bin`, `${SERVER_ID}~workspace.bin`]);
+  assert.equal(await releasedSplitCache.write(SERVER_ID, value), true);
+  const after = await currentCache.read(SERVER_ID);
+  assert.equal(after?.syncCollections?.size, 0);
+  assert.equal((await after?.readPages())?.syncLogs?.size, 0);
+  return { releasedBase: base, conversations: pages?.conversations.length };
+});
+
+await check("the sync fields count in the 6 MB limit, and a page that does not fit drops its checkpoint", async () => {
+  const big = workspaceValue(AGENTS * 2 + 10);
+  try {
+    assert.equal(await currentCache.write(BUDGET_SERVER_ID, big, undefined, syncStateOf(big)), true);
+    const plain =
+      (await sealedPlainLength(`${BUDGET_SERVER_ID}~workspace.bin`)) +
+      (await sealedPlainLength(`${BUDGET_SERVER_ID}~pages.bin`));
+    assert.ok(plain <= MAX_CACHE_JSON + 1024, `The cache holds ${plain} characters.`);
+    const pages = await (await currentCache.read(BUDGET_SERVER_ID))?.readPages();
+    assert.ok(pages?.syncLogs, "The pages part was not read.");
+    assert.ok(pages.conversations.length < big.conversations.length, "The test data did not reach the limit.");
+    assert.deepEqual([...pages.syncLogs.keys()].sort(), [...keptLogNames(pages)].sort());
+    return {
+      plainCharacters: plain,
+      keptConversations: pages.conversations.length,
+      conversations: big.conversations.length,
+      checkpoints: pages.syncLogs.size,
+    };
+  } finally {
+    await currentCache.remove(BUDGET_SERVER_ID);
+  }
 });
 
 await check("a released bundle finds nothing after the new write and does not throw (rollback)", async () => {
@@ -580,7 +782,7 @@ await check("sign-out with the new bundle deletes the split files and the key", 
 
 const report = {
   generatedAt: new Date().toISOString(),
-  releasedBase: base,
+  releasedBase: { oneFile: ONE_FILE_FORMAT_COMMIT, split: base },
   runtime: `bun ${Bun.version}`,
   textDecoder: typeof TextDecoder === "function",
   rounds: ROUNDS,
@@ -603,7 +805,8 @@ const report = {
   passed: checks.every((entry) => entry.passed),
 };
 await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-await rm(join(OUT, "released"), { recursive: true, force: true });
+await rm(join(OUT, "released-one-file"), { recursive: true, force: true });
+await rm(join(OUT, "released-split"), { recursive: true, force: true });
 await rm(join(OUT, "current-without-text-decoder"), { recursive: true, force: true });
 await rm(FILES, { recursive: true, force: true });
 for (const entry of checks) {

@@ -1424,6 +1424,11 @@ export const messages = {
     "Wenn ein Chat mit 100K oder mehr Tokens Kontext mit einem 1-Stunden-Cache inaktiv ist, komprimiert der Agent den Kontext, bevor der Cache abläuft. Dann liest die nächste Nachricht nicht den ganzen Kontext erneut ohne Cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Die Komprimierungseinstellung dieses Servers konnte nicht geladen werden.",
+  "mobile.server.providers.promptSuggestions": "Nächste Nachricht vorschlagen",
+  "mobile.server.providers.promptSuggestionsHint":
+    "Nach einer Antwort von Claude oder Codex zeigt das Eingabefeld einen Vorschlag für die nächste Nachricht. Jeder Vorschlag braucht eine weitere kurze Modellanfrage.",
+  "mobile.server.providers.promptSuggestionsLoadFailed":
+    "Die Vorschlagseinstellung dieses Servers konnte nicht geladen werden.",
   "mobile.server.providers.compactWindow": "Chats komprimieren bei",
   "mobile.server.providers.compactWindowHint":
     "Claude Code fasst die älteren Runden eines Chats zusammen, wenn der Chat diese Größe erreicht. Weniger hält Runden schnell und günstig. Mehr behält mehr Details. Ein Modell mit kleinerem Fenster komprimiert an seiner eigenen Grenze.",
@@ -2018,6 +2023,10 @@ export const messages = {
   "mobile.server.dashboard.moveUp": "Nach oben verschieben",
   "mobile.server.dashboard.moveDown": "Nach unten verschieben",
   "mobile.server.dashboard.chartUnavailable": "Das Diagramm kann nicht angezeigt werden.",
+  "mobile.server.dashboard.up": "Gestiegen",
+  "mobile.server.dashboard.down": "Gesunken",
+  "mobile.server.dashboard.flat": "Unverändert",
+  "mobile.server.dashboard.trend": "Verlauf",
   "mobile.server.dashboard.autoUpdate": "Aktualisiert sich automatisch",
   "mobile.server.dashboard.autoUpdateFailed": "Die letzte automatische Aktualisierung ist fehlgeschlagen",
   "mobile.server.dashboard.source": "{agent} · „{request}“",
@@ -2026,4 +2035,44 @@ export const messages = {
   "mobile.server.dashboard.changeFailed": "Die Änderung am Dashboard wurde nicht gespeichert.",
   "mobile.server.dashboard.tryAgain": "Versuche es erneut.",
   "mobile.server.providers.updateAllFailedTitle": "Einige Updates wurden nicht gestartet",
+  "mobile.server.route.googleApps": "Google-Apps",
+  "mobile.server.googleApps.unsupported":
+    "Dieser Server kann die Nutzung der Google-Apps nicht anzeigen. Aktualisiere OpenBot auf dem Server.",
+  "mobile.server.googleApps.loadFailed": "Die Nutzung der Google-Apps konnte nicht geladen werden.",
+  "mobile.server.googleApps.loading": "Nutzung der Google-Apps wird geladen…",
+  "mobile.server.googleApps.limitSaveFailed":
+    "Das monatliche Credit-Limit konnte nicht gespeichert werden. Versuche es erneut.",
+  "mobile.server.googleApps.calls": { one: "{amount} Aufruf", other: "{amount} Aufrufe" },
+  "mobile.server.googleApps.credits": { one: "{amount} Credit", other: "{amount} Credits" },
+  "mobile.server.googleApps.usedOf": "{used} von {allowance} Aufrufen in diesem Monat",
+  "mobile.server.googleApps.pace": "Bei diesem Tempo: etwa {calls} bis {date}",
+  "mobile.server.googleApps.resets": "Neue kostenlose Aufrufe gibt es ab {date}.",
+  "mobile.server.googleApps.stoppedLimit":
+    "Google-App-Aufrufe sind gestoppt. Der Server hat sein monatliches Credit-Limit erreicht.",
+  "mobile.server.googleApps.stoppedCredits": "Google-App-Aufrufe sind gestoppt. Der Server hat keine Credits mehr.",
+  "mobile.server.googleApps.pricing":
+    "Alle Google-Apps auf diesem Server teilen sich {free} kostenlose Aufrufe pro Monat. Danach gilt: 1 Credit = {perCredit} Aufrufe. Eine Suche zählt als {search} Aufrufe.",
+  "mobile.server.googleApps.tierNotice":
+    "Google ändert am {date} seine Richtlinie für diese Apps. Ab diesem Datum können sich die kostenlosen Aufrufe und die Preise ändern.",
+  "mobile.server.googleApps.usageSection": "Dieser Monat",
+  "mobile.server.googleApps.freeCalls": "Kostenlose Aufrufe",
+  "mobile.server.googleApps.ofFree": "{used} von {free}",
+  "mobile.server.googleApps.paidCredits": "Verbrauchte Credits",
+  "mobile.server.googleApps.creditsSection": "Server-Credits",
+  "mobile.server.googleApps.balance": "Guthaben",
+  "mobile.server.googleApps.addCredits": "Credits hinzufügen",
+  "mobile.server.googleApps.addCreditsHint": "Verschiebe Credits von deinem Konto auf diesen Server.",
+  "mobile.server.googleApps.limitSection": "Monatliches Credit-Limit",
+  "mobile.server.googleApps.limit": "Monatliches Credit-Limit",
+  "mobile.server.googleApps.limitAmount": "Limit",
+  "mobile.server.googleApps.creditsUnit": "Credits",
+  "mobile.server.googleApps.limitOn":
+    "Wenn der Server in einem Monat {limit} verbraucht, stoppen Google-App-Aufrufe bis {date}.",
+  "mobile.server.googleApps.limitOff":
+    "Kein Limit. Google-App-Aufrufe verbrauchen Server-Credits, bis keine mehr übrig sind.",
+  "mobile.server.googleApps.limitInvalid": "Gib eine ganze Zahl von 0 bis {max} ein.",
+  "mobile.server.googleApps.appsSection": "Nach App",
+  "mobile.server.googleApps.app.gmail": "Gmail",
+  "mobile.server.googleApps.app.calendar": "Google Calendar",
+  "mobile.server.googleApps.app.drive": "Google Drive",
 } as const satisfies PartialTranslation<typeof source>;

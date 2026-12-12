@@ -35,7 +35,14 @@ serveFakeAcpAgent({
     const prompt = request.params.prompt?.map((part) => part.text ?? "").join("") ?? "";
     const message = (messageId: string, text: string) =>
       peer.update(sessionId, { sessionUpdate: "agent_message_chunk", messageId, content: { type: "text", text } });
-    if (prompt.includes("tagged")) {
+    const thought = (messageId: string, text: string) =>
+      peer.update(sessionId, { sessionUpdate: "agent_thought_chunk", messageId, content: { type: "text", text } });
+    if (prompt.includes("parts")) {
+      for (const text of ["**Step", " one**"]) thought("m-parts:reasoning:0", text);
+      thought("m-parts:reasoning:1", "**Step two**");
+      thought("m-parts:reasoning:2", "\n\n**Step three**");
+      message("m-parts", "Done.");
+    } else if (prompt.includes("tagged")) {
       for (const text of ["\n<thi", "nking>Plan the", " reply.</thin", "king>\n", "\nClean answer."])
         message("m-tagged", text);
     } else if (prompt.includes("messages")) {

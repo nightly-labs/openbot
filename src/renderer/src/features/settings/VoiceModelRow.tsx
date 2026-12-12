@@ -1,9 +1,4 @@
-import {
-  type SpeechModelStatus,
-  VOICE_KEY_PROVIDER_NAMES,
-  type VoiceKeyProvider,
-  type VoiceModelStatus,
-} from "@openbot/contracts/ipc";
+import { type SpeechModelStatus, VOICE_KEY_PROVIDER_NAMES, type VoiceModelStatus } from "@openbot/contracts/ipc";
 import {
   Button,
   Download,
@@ -175,7 +170,7 @@ function modelFullName(choice: ModelChoice<string> | undefined): string {
 }
 
 interface VoiceKeyRowProps {
-  provider: VoiceKeyProvider;
+  providerName: string;
   saved: boolean;
   onSave: (key: string) => Promise<boolean>;
   onRemove: () => void;
@@ -184,7 +179,7 @@ interface VoiceKeyRowProps {
 export function VoiceKeyRow(props: VoiceKeyRowProps) {
   const { t } = useText();
   const [key, setKey] = createStore({ draft: "", saving: false });
-  const provider = () => VOICE_KEY_PROVIDER_NAMES[props.provider];
+  const provider = () => props.providerName;
   const label = () => t("settings.voice.apiKey.providerLabel", { provider: provider() });
   const save = async () => {
     const draft = key.draft.trim();

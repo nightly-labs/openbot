@@ -533,6 +533,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "로그인이 완료되기 전에 중단되었어요.",
   "error.provider.geminiNoBrowserUseCode":
     "이 컴퓨터에는 Google 로그인에 쓸 브라우저가 없어요. ‘코드로 로그인’을 선택하고 아무 기기에서 링크를 연 다음 코드를 붙여넣어 주세요.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini 로그인 페이지는 Gemini를 실행하는 컴퓨터에서만 열 수 있어요. ‘코드로 로그인’을 선택하고 아무 기기에서 링크를 연 다음 코드를 붙여넣어 주세요.",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini 로그인 페이지는 Gemini를 실행하는 컴퓨터에서만 열 수 있어요. 그 컴퓨터에서 이 계정을 추가해 주세요.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini가 로그인 페이지를 열 수 없었어요. 브라우저와 xdg-utils를 설치한 후 이 호스트의 데스크톱 세션에서 연결하세요. 데스크톱이 없는 서버에서는 이 로그인을 완료할 수 없어요.",
   "error.provider.geminiBrowserOpenFailed":
@@ -676,6 +680,7 @@ export const messages = {
   "error.provider.museHistoryRequired": "Muse는 세션 기록을 유지해야 해요.",
   "error.provider.museRequestUnsupported": "지원하지 않는 Muse 서버 요청이에요.",
   "error.provider.museConnectionFailed": "Muse 연결에 실패했어요. 대화를 재개해서 저장된 기록을 복구하세요.",
+  "error.provider.museChatStopped": "이 답변 중에 Muse가 멈췄어요. 메시지를 다시 보내 주세요.",
   "error.provider.museUnknownSession": "알 수 없는 Muse 세션이에요.",
   "error.provider.museInvalidToolResult": "올바르지 않은 OpenBot 도구 결과예요.",
   "error.provider.museMcpRequired": "Muse는 세션 MCP 서버를 지원해야 해요.",

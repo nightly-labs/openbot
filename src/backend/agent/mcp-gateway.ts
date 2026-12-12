@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { isAbsolute } from "node:path";
+import type { GoogleAppsStopEvent } from "@openbot/contracts/google-apps-stop-events";
 import type {
   McpServerConfig,
   McpSignInAppInput,
@@ -80,6 +81,7 @@ export interface McpServiceSignIn {
 
 export interface McpGatewayHooks {
   emitError(code: string, error: unknown): void;
+  googleAppsStopped?(agentId: string, stop: GoogleAppsStopEvent): void;
   refreshAllAgentRuntimes(timing: RuntimeRefreshTiming): Effect.Effect<void, McpGatewayFailed>;
 }
 
@@ -135,6 +137,10 @@ export class McpGateway {
       refresh: (url, rejected) => (oauth ? oauth.refreshAccessToken(url, rejected) : Effect.succeed(null)),
       scopeRefused: (url, rejected, scope) => (oauth ? oauth.recordScopeRefusal(url, rejected, scope) : Effect.void),
       signInEnded: (url) => !oauth?.signedIn(url),
+      googleAppsStopped: (agentKey, stop) => {
+        const agentId = agents?.().find((agent) => mcpOAuthProxyAgentKey(agent.id) === agentKey)?.id;
+        if (agentId) this.#hooks.googleAppsStopped?.(agentId, stop);
+      },
       ...(credentials.appVersion
         ? {
             client: {
@@ -460,12 +466,14 @@ export class McpGateway {
     config: McpServerConfig,
     name: string,
     args: McpToolArguments,
+    agentId?: string,
   ) {
     const meter = this.#googleMeter(config);
-    const overLimit = meter?.take([name]) ?? null;
+    const overLimit = meter ? yield* meter.take([name]) : null;
     if (overLimit) {
-      this.#logger.warn("An MCP server reached the daily tool call limit of this account.");
-      return { error: overLimit };
+      this.#logger.warn("An MCP server reached a tool call limit of this server.");
+      if (overLimit.stop && agentId) this.#hooks.googleAppsStopped?.(agentId, overLimit.stop);
+      return { error: overLimit.message };
     }
     const github = config.id === GITHUB_CONNECTOR_MCP_SERVER_ID ? yield* this.#githubAuthorization() : null;
     const stored = this.#oauth;
@@ -490,10 +498,10 @@ export class McpGateway {
             }
           : undefined,
     ).pipe(
-      Effect.tapError(() => Effect.sync(() => meter?.give([name]))),
+      Effect.tapError(() => (meter ? meter.give([name]) : Effect.void)),
       toMcpGatewayFailed,
     );
-    if (meter && "error" in outcome && (outcome.status === 429 || outcome.answered !== true)) meter.give([name]);
+    if (meter && "error" in outcome && (outcome.status === 429 || outcome.answered !== true)) yield* meter.give([name]);
     if (meter && "status" in outcome && outcome.status === 429) {
       this.#logger.warn("Google limited the tool calls of an MCP server.");
       return { error: meter.limitedMessage };

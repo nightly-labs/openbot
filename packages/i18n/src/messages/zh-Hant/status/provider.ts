@@ -3,11 +3,11 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/provider";
 
 export const messages = {
-  "status.provider.downloadStopped": "下載已停止，請重試。",
-  "status.provider.downloadFailed": "下載失敗，請重試。",
-  "status.provider.updateWaiting": "目前輪次結束後開始更新。",
-  "status.provider.confirmContinue": "繼續",
-  "status.provider.confirmCancel": "取消",
+  "status.provider.downloadStopped": "下載已停止。請重試。",
+  "status.provider.downloadFailed": "下載失敗。請重試。",
+  "status.provider.updateWaiting": "目前回合結束後，更新才會開始。",
+  "status.provider.confirmContinue": "繼續操作",
+  "status.provider.confirmCancel": "取消操作",
   "status.provider.retryUnreachable": "{provider} 無法連線到其伺服器。第 {attempt}/{maxAttempts} 次重試。",
   "status.provider.retryServerError": "{provider} 伺服器繁忙或出錯。第 {attempt}/{maxAttempts} 次重試。",
   "status.provider.retryUnreachableAgain": "{provider} 無法連線到其伺服器，正在重試。",

@@ -2,7 +2,7 @@ import { ACCOUNT_LIVE_BROWSER_PATH, ACCOUNT_LIVE_PATH, hostLiveHostId } from "@o
 import { Effect, Result } from "effect";
 import { routeRequest as routeHostedSiteRequest } from "../../../site-router/src/index";
 import { passkeyWalletHostResponse } from "../lib/near-sign-csp";
-import { OPENBOT_SECURITY_HEADERS, OPENBOT_SITE_URL } from "../lib/site-metadata";
+import { OPENBOT_SITE_URL } from "../lib/site-metadata";
 import { checkAccessToken, isAccessToken } from "./access-tokens";
 import { sendAccountActivitySnapshots } from "./account-activity";
 import { createAccountAnalytics, createAccountEventDelivery } from "./account-analytics";
@@ -42,8 +42,6 @@ import { enforceMarketplaceIngress, MarketplaceRateLimitError } from "./marketpl
 import { mediaGatewayFromBinding } from "./media-gateway";
 import { flushMembershipTruthCounts } from "./membership-truth";
 import { d1OverloadedRecently, observedD1 } from "./observed-d1";
-import { sharedPageCache } from "./page-cache";
-import { pageMarkdownResponse } from "./page-markdown";
 import {
   deliverDueRemoteAuthEvents,
   notifyAccountProfileChanged,
@@ -67,9 +65,14 @@ import { checkSignalEntry, SIGNAL_ENTRY_CRON, type SignalEntryBindings } from ".
 import { flushSigninD1Counts, pruneSigninD1, type SigninD1Settings } from "./signin-d1";
 import { flushTicketTruthCounts } from "./ticket-truth";
 import { tokenOwnerReadsOn } from "./token-owner-reads";
+import { withStrictTransportSecurity } from "./transport-security";
 import type { WorkerBindings } from "./types";
 
-type WorkerFetch = (request: Request) => Response | Promise<Response>;
+type WorkerFetch = (
+  request: Request,
+  bindings: WorkerFetchBindings,
+  context?: WorkerExecutionContext,
+) => Response | Promise<Response>;
 type AuthDataPruner = typeof pruneExpiredAuthData;
 type RetentionLogger = (result: AuthRetentionResult) => void;
 type WorkerExecutionContext = Pick<ExecutionContext, "waitUntil">;
@@ -183,16 +186,9 @@ export function createWorkerHandler(
       ),
     );
     if (earlyResponse) return earlyResponse;
-    const markdown = await pageMarkdownResponse(request, fetchHandler);
-    if (markdown) return markdown;
-    const sharedPage = sharedPageCache(request, bindings.CF_VERSION_METADATA?.id, context);
-    const cachedPage = await sharedPage?.cached();
-    if (cachedPage) return cachedPage;
-    const response = Promise.resolve(fetchHandler(sharedPage?.render ?? request)).then((result) => {
-      const finished = withOverloadRetryAfter(permanentTrailingSlashRedirect(request, result));
-      sharedPage?.remember(finished);
-      return finished;
-    });
+    const response = Promise.resolve(fetchHandler(request, bindings, context)).then((result) =>
+      withOverloadRetryAfter(permanentTrailingSlashRedirect(request, result)),
+    );
     if (context && isEmailSignInStart(request)) {
       context.waitUntil(
         response.then(
@@ -367,15 +363,6 @@ type SessionTruthBindingKey =
   | "SESSION_TRUTH_SWEEP_USERS"
   | "TRUTH_COUNTERS"
   | "TRUTH_COUNTER_SINK";
-
-const STRICT_TRANSPORT_SECURITY = "Strict-Transport-Security";
-
-function withStrictTransportSecurity(response: Response): Response {
-  if (response.status === 101 || response.headers.has(STRICT_TRANSPORT_SECURITY)) return response;
-  const copy = new Response(response.body, response);
-  copy.headers.set(STRICT_TRANSPORT_SECURITY, OPENBOT_SECURITY_HEADERS[STRICT_TRANSPORT_SECURITY]);
-  return copy;
-}
 
 async function runSignalEntryCheck(bindings: Partial<SignalEntryBindings>): Promise<void> {
   const result = await Effect.runPromise(

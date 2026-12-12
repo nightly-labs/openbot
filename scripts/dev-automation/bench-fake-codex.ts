@@ -11,8 +11,6 @@ export interface FakeCodexOptions {
   corpus?: FakeCodexCorpus;
   reasoning?: boolean;
   commands?: boolean | number;
-  asks?: boolean;
-  version?: string;
 }
 
 export interface FakeCodex {
@@ -97,7 +95,7 @@ const MARKDOWN_PIECES = MARKDOWN_CORPUS.match(/\S+\s*|\s+/gu) ?? [];
 const FAKE_CODEX = `#!/usr/bin/env node
 const fs = require("node:fs");
 if (process.argv.includes("--version")) {
-  process.stdout.write("codex-cli " + (process.env.OPENBOT_BENCH_CODEX_VERSION || "0.160.1") + "\\n");
+  process.stdout.write("codex-cli 0.160.1\\n");
   process.exit(0);
 }
 const LOG = process.env.OPENBOT_BENCH_CODEX_LOG;
@@ -107,9 +105,6 @@ const MARKDOWN = process.env.OPENBOT_BENCH_CODEX_CORPUS === "markdown";
 const REASONING = process.env.OPENBOT_BENCH_CODEX_REASONING === "1";
 const COMMAND_COUNT = Number(process.env.OPENBOT_BENCH_CODEX_COMMANDS || "0");
 const COMMANDS = COMMAND_COUNT > 0;
-const ASKS = process.env.OPENBOT_BENCH_CODEX_ASKS === "1";
-const ASK_KINDS = ["question", "approval", "step"];
-const ASK_TAIL = "\\n\\nThe last line before the ask: I need an answer from you.";
 const REASONING_DELTAS = 40;
 const COMMAND_OUTPUT_DELTAS = 4;
 const MARKDOWN_PIECES = ${JSON.stringify(MARKDOWN_PIECES)};
@@ -130,38 +125,6 @@ let threads = 0;
 let turns = 0;
 let sideProcess = false;
 const running = new Map();
-const waitingAsks = new Map();
-let askRequests = 0;
-const askPlan = (params) => {
-  if (!ASKS) return [];
-  const match = /\\[asks:([a-z,]+)\\]/u.exec(JSON.stringify(params.input || []));
-  return match ? match[1].split(",").filter((kind) => ASK_KINDS.includes(kind)) : [];
-};
-const askMessage = (kind, threadId, turnId) => {
-  const id = 9000 + (++askRequests);
-  const itemId = "ask-" + turnId + "-" + id;
-  if (kind === "approval")
-    return { id, method: "item/commandExecution/requestApproval", params: { threadId, turnId, itemId, command: "npm run deploy -- --target staging", cwd: "/tmp", reason: "Deploy the build to staging." } };
-  if (kind === "step")
-    return { id, method: "item/tool/requestUserInput", params: { threadId, turnId, itemId, questions: [{ id: "api-access-" + id, header: "Step", question: "Open [the API settings](https://example.com/settings/api) and turn on API access. Then choose Done.", options: [{ label: "Done", description: "API access is on." }] }] } };
-  return { id, method: "item/tool/requestUserInput", params: { threadId, turnId, itemId, questions: [{ id: "target-" + id, header: "Target", question: "Which environment should I deploy to?", options: [{ label: "Staging", description: "The test environment." }, { label: "Production", description: "The live environment." }, { label: "Preview", description: "A short-lived copy." }] }] } };
-};
-const sendAsk = (turnId, turn) => {
-  const kind = turn.asks.shift();
-  const message = askMessage(kind, turn.threadId, turnId);
-  turn.waiting = message.id;
-  waitingAsks.set(message.id, turnId);
-  write(message);
-  log({ askSent: message.id, kind, turnId, threadId: turn.threadId, at: Date.now() });
-};
-const answered = (message) => {
-  const turnId = waitingAsks.get(message.id);
-  if (turnId === undefined) return;
-  waitingAsks.delete(message.id);
-  log({ askAnswered: message.id, turnId, result: message.result ?? null, error: message.error ?? null, at: Date.now() });
-  const turn = running.get(turnId);
-  if (turn && turn.waiting === message.id) turn.waiting = null;
-};
 process.stdout.on("error", (error) => {
   if (error.code === "EPIPE") process.exit(0);
   throw error;
@@ -220,9 +183,9 @@ const commandSteps = (threadId, turnId) => {
   }
   return steps;
 };
-const stream = (threadId, turnId, asks) => {
+const stream = (threadId, turnId) => {
   const itemId = "message-" + turnId;
-  const turn = { threadId, itemId, text: "", sent: 0, reasoningDeltas: 0, commandOutputDeltas: 0, timer: undefined, asks, waiting: null, tailSent: false };
+  const turn = { threadId, itemId, text: "", sent: 0, reasoningDeltas: 0, commandOutputDeltas: 0, timer: undefined };
   running.set(turnId, turn);
   const startMessage = () => write({ method: "item/started", params: { threadId, turnId, item: { type: "agentMessage", id: itemId, text: "", phase: "final_answer" } } });
   const steps = [...(REASONING ? reasoningSteps(threadId, turnId) : []), ...(COMMANDS ? commandSteps(threadId, turnId) : [])];
@@ -233,16 +196,7 @@ const stream = (threadId, turnId, asks) => {
   turn.timer = setInterval(() => {
     const step = steps.shift();
     if (step) return step(turn);
-    if (turn.sent >= DELTAS) {
-      if (turn.waiting !== null) return;
-      if (turn.asks.length > 0 && !turn.tailSent) {
-        turn.tailSent = true;
-        turn.text += ASK_TAIL;
-        return write({ method: "item/agentMessage/delta", params: { threadId: turn.threadId, turnId, itemId: turn.itemId, delta: ASK_TAIL } });
-      }
-      if (turn.asks.length > 0) return sendAsk(turnId, turn);
-      return finish(turnId, "completed");
-    }
+    if (turn.sent >= DELTAS) return finish(turnId, "completed");
     const delta = nextDelta(turn.sent);
     turn.sent += 1;
     turn.text += delta;
@@ -286,7 +240,7 @@ const answer = (message) => {
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       if (sideProcess) return answerSideTurn(params.threadId, turnId);
-      return stream(params.threadId, turnId, askPlan(params));
+      return stream(params.threadId, turnId);
     }
     case "turn/interrupt": {
       if (!running.has(params.turnId)) return write({ id: message.id, error: { code: -32600, message: "No active turn." } });
@@ -308,7 +262,6 @@ process.stdin.on("data", (chunk) => {
     if (!line) continue;
     const message = JSON.parse(line);
     if (message.method && message.id !== undefined) answer(message);
-    else if (!message.method && message.id !== undefined) answered(message);
   }
 });
 process.stdin.on("end", () => process.exit(0));
@@ -334,8 +287,6 @@ export async function writeFakeCodex(directory: string, options: FakeCodexOption
       OPENBOT_BENCH_CODEX_CORPUS: options.corpus ?? "words",
       OPENBOT_BENCH_CODEX_REASONING: options.reasoning ? "1" : "0",
       OPENBOT_BENCH_CODEX_COMMANDS: String(options.commands === true ? DEFAULT_COMMAND_COUNT : options.commands || 0),
-      OPENBOT_BENCH_CODEX_ASKS: options.asks ? "1" : "0",
-      ...(options.version ? { OPENBOT_BENCH_CODEX_VERSION: options.version } : {}),
     },
   };
 }
