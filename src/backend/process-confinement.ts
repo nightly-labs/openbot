@@ -341,6 +341,18 @@ export function customAgentStatePaths(): ProviderStatePaths {
   return { writable: [], protected: [] };
 }
 
+const WRITE_DENIED = /\bEPERM\b|operation not permitted|attempt to write a readonly database/iu;
+
+export function isDeniedWriteLine(message: string): boolean {
+  return WRITE_DENIED.test(message);
+}
+
+export const WORKSPACE_ONLY_HINT = sourceText("error.provider.customAgentWorkspaceOnly", { reason: "" });
+
+export function withWorkspaceOnlyHint(message: string): string {
+  return sourceText("error.provider.customAgentWorkspaceOnly", { reason: message.trimEnd().replace(/\.$/u, "") });
+}
+
 export function piAgentDirectory(env: NodeJS.ProcessEnv = process.env, home = homedir()): string {
   return env.PI_CODING_AGENT_DIR?.trim() || join(home, ".pi", "agent");
 }
