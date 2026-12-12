@@ -14,7 +14,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import { speechTextFromMarkdown } from "@openbot/contracts/speech-text";
 import { isFixedSourceText, matchingSourceKeys, sourceText, sourceTextValues } from "@openbot/i18n/source";
-import { createOpenBotLogger } from "@openbot/logging";
+import { createOpenBotLogger, REDACTED_UNSCANNED } from "@openbot/logging";
 import { Deferred, Effect, Fiber, Schema, Semaphore } from "effect";
 import type { AgentClient } from "../agent-client";
 import {
@@ -618,6 +618,8 @@ export class LiveVoice {
     if (isFixedSourceText(message)) return failure;
     const fullReason = sourceTextValues(message, "error.voice.live.failed")?.reason ?? this.#hooks.redact(message);
     logger.warn("Codex could not start live voice.", { reason: fullReason.slice(0, REASON_LIMIT) });
+    if (fullReason.trim() === REDACTED_UNSCANNED)
+      return liveFailure(sourceText("error.voice.live.startFailedNoReason"));
     const reason = Array.from(fullReason).slice(0, START_REASON_LIMIT).join("");
     return liveFailure(sourceText("error.voice.live.startFailed", { reason }));
   }
