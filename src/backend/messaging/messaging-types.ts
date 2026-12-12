@@ -85,6 +85,7 @@ interface InboundQuote {
   sentAt: string;
   messageId?: string;
   files?: InboundFile[];
+  ownPost?: boolean;
 }
 
 interface InboundActionBase {

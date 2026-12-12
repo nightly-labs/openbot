@@ -1483,6 +1483,15 @@ export class MessagingService {
       this.#agents.listAgents().some((agent) => agent.id === ping.agentId)
         ? ping.agentId
         : null;
+    const whatsappDirect = live.record.platform === "whatsapp" && message.isDirect;
+    const pending = whatsappDirect
+      ? (store
+          .pings(live.record.connectionId, message.platformChannelId, message.threadKey)
+          .find(
+            (candidate) =>
+              candidate.userId === message.authorId && (!existing || candidate.createdAt > existing.updatedAt),
+          ) ?? null)
+      : null;
     if (message.requiresLink && (pings.length ? !ping : !existing)) return;
     const dedupKey = `${live.record.connectionId}:${message.dedupKey}`;
     if (this.#recent.has(dedupKey)) return;
@@ -1540,11 +1549,9 @@ export class MessagingService {
     );
     const named = withMentionNames(message.text, mentioned);
     const quote = message.replyTo;
-    const replyTo = quote
-      ? { authorName: quote.authorName, text: withMentionNames(quote.text, mentioned), sentAt: quote.sentAt }
-      : ping && !existing
-        ? { authorName: this.#pingAuthor(live.record, ping.agentId), text: ping.text, sentAt: ping.createdAt }
-        : null;
+    const contextPing = whatsappDirect ? pending : existing ? null : ping;
+    const usedPing =
+      contextPing && (!quote || (quote.ownPost && quotesPost(contextPing.text, quote.text))) ? contextPing : null;
     if (live.record.platform === "discord" && !message.isDirect && !existing) {
       const workflows = yield* this.#threads.workflowMention({
         connectionId: live.record.connectionId,
@@ -1617,6 +1624,11 @@ export class MessagingService {
       yield* adapter.post(message.target, { text: sourceText(noAgent) }).pipe(toMessagingOperationFailed);
       return;
     }
+    const replyTo = usedPing
+      ? { authorName: this.#pingAuthor(usedPing.agentId, agentId), text: usedPing.text, sentAt: usedPing.createdAt }
+      : quote
+        ? { authorName: quote.authorName, text: withMentionNames(quote.text, mentioned), sentAt: quote.sentAt }
+        : null;
     const staging = join(this.#downloadsRoot, randomUUID());
     yield* Effect.acquireUseRelease(
       Effect.succeed(staging),
@@ -1692,6 +1704,13 @@ export class MessagingService {
             yield* this.#react(live, message.target, message.platformMessageId, "failed", true);
             return;
           }
+          if (whatsappDirect && usedPing && !result.merged)
+            yield* this.#threads.forgetPing(
+              live.record.connectionId,
+              message.platformChannelId,
+              message.threadKey,
+              usedPing.userId,
+            );
           if (!result.merged) this.#targets.set(key, message.target);
           yield* this.#react(live, message.target, message.platformMessageId, "received", true);
           if (result.waiting)
@@ -1730,9 +1749,9 @@ export class MessagingService {
     return allowed.some((role) => roles.has(role.id));
   }
 
-  #pingAuthor(record: MessagingConnectionRecord, agentId: string): string {
-    if (agentId === (this.#orchestrator(record) ?? agentId)) return "OpenBot, a post of yours";
-    const name = this.#agents.listAgents().find((agent) => agent.id === agentId)?.name;
+  #pingAuthor(posterId: string, receiverId: string): string {
+    if (posterId === receiverId) return "OpenBot, a post of yours";
+    const name = this.#agents.listAgents().find((agent) => agent.id === posterId)?.name;
     return name ? `OpenBot, a post by your teammate ${name}` : "OpenBot";
   }
 
@@ -2781,6 +2800,17 @@ function refusal(failure: MessagingAdapterError): string {
       ? cause.code
       : "no_answer";
   return `The platform refused the call: ${code}. Check the connection and place ids with openbot.messaging_list_places.`;
+}
+
+const QUOTE_MATCH_CHARACTERS = 60;
+
+function postLetters(text: string): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+function quotesPost(post: string, quoted: string): boolean {
+  const start = postLetters(quoted).slice(0, QUOTE_MATCH_CHARACTERS);
+  return start.length > 0 && postLetters(post).includes(start);
 }
 
 function roleName(name: string): string {

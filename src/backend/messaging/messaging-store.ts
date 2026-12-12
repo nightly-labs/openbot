@@ -283,6 +283,15 @@ export class MessagingStore {
     }));
   }
 
+  deletePing(connectionId: string, platformChannelId: string, threadKey: string, userId: string): void {
+    this.#database.connection
+      .prepare(
+        `DELETE FROM projection_messaging_pings
+         WHERE connection_id = ? AND platform_channel_id = ? AND thread_key = ? AND user_id = ?`,
+      )
+      .run(connectionId, platformChannelId, threadKey, userId);
+  }
+
   link(linkId: string): MessagingLink | null {
     const row = databaseRow(
       this.#database.connection.prepare("SELECT * FROM projection_messaging_threads WHERE link_id = ?").get(linkId),

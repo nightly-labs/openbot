@@ -529,6 +529,7 @@ export class MessagingThreads {
     yield* Effect.try(() => {
       const { connectionId, platformChannelId, threadKey } = input;
       if (
+        this.store.connection(connectionId)?.platform !== "whatsapp" &&
         this.store.linkByKey(connectionId, platformChannelId, threadKey) &&
         !this.store.pings(connectionId, platformChannelId, threadKey).length
       )
@@ -538,6 +539,24 @@ export class MessagingThreads {
       Effect.catch((failure) =>
         Effect.sync(() =>
           logger.warn("A ping was not recorded.", {
+            error: failure.cause instanceof Error ? failure.cause.name : "unknown",
+          }),
+        ),
+      ),
+    );
+  });
+
+  readonly forgetPing = Effect.fn("MessagingThreads.forgetPing")(function* (
+    this: MessagingThreads,
+    connectionId: string,
+    platformChannelId: string,
+    threadKey: string,
+    userId: string,
+  ) {
+    yield* Effect.try(() => this.store.deletePing(connectionId, platformChannelId, threadKey, userId)).pipe(
+      Effect.catch((failure) =>
+        Effect.sync(() =>
+          logger.warn("A used ping was not deleted.", {
             error: failure.cause instanceof Error ? failure.cause.name : "unknown",
           }),
         ),

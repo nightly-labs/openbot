@@ -193,7 +193,9 @@ export async function whatsAppInbound(
   const replyTo =
     quotedId && contextInfo?.quotedMessage && !repliesToMe
       ? quoteOf(contextInfo, { rawChat, chatJid, quotedId, isGroup }, context)
-      : null;
+      : quotedId && contextInfo?.quotedMessage && repliesToPost && !isGroup
+        ? ownPostQuote(contextInfo.quotedMessage, quotedId, context)
+        : null;
   const inbound: InboundMessage = {
     dedupKey: `${chatJid}:${id}`,
     platformChannelId: chatJid,
@@ -457,6 +459,20 @@ function quoteOf(
     sentAt: new Date(context.now).toISOString(),
     messageId: where.quotedId,
     files,
+  };
+}
+
+function ownPostQuote(quotedMessage: proto.IMessage, quotedId: string, context: WhatsAppInboundContext) {
+  const quoted = normalizeMessageContent(quotedMessage);
+  const text = quoted ? textOf(businessMessage(quoted) ?? quoted) : "";
+  if (!text) return null;
+  return {
+    authorName: "OpenBot",
+    text,
+    mentionedUserIds: [],
+    sentAt: new Date(context.now).toISOString(),
+    messageId: quotedId,
+    ownPost: true,
   };
 }
 
