@@ -625,6 +625,7 @@ export const messages = {
   "error.provider.inceptionSignIn": "请添加 Inception API 密钥后继续。",
   "error.provider.deepseekSignIn": "请添加 DeepSeek API 密钥以继续。",
   "error.provider.openrouterSignIn": "请添加 OpenRouter API 密钥以继续。",
+  "error.provider.trustedrouterSignIn": "请添加 TrustedRouter API 密钥以继续。",
   "error.provider.terminalLoginFailed": "无法打开登录终端。请在此主机上打开提供商的 CLI 并在那里登录，然后刷新提供商。",
   "error.provider.nativeArchiveInvalid": "该服务商的下载内容不包含有效的安装包。",
   "error.provider.nativeChecksum": "该服务商的安装未通过完整性检查。",

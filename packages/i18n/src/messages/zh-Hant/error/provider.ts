@@ -626,6 +626,7 @@ export const messages = {
   "error.provider.inceptionSignIn": "請新增 Inception API 金鑰後繼續。",
   "error.provider.deepseekSignIn": "請新增 DeepSeek API 金鑰以繼續。",
   "error.provider.openrouterSignIn": "請新增 OpenRouter API 金鑰以繼續。",
+  "error.provider.trustedrouterSignIn": "請新增 TrustedRouter API 金鑰以繼續。",
   "error.provider.terminalLoginFailed":
     "無法開啟登入終端。請在此主機上開啟供應商的 CLI 並在那裡登入，然後重新整理供應商。",
   "error.provider.nativeArchiveInvalid": "該供應商的下載內容不包含有效的安裝包。",

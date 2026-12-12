@@ -223,11 +223,17 @@ export const messages = {
     "บันทึกคีย์ API ของ DeepSeek บนโฮสต์เพื่อใช้โมเดล DeepSeek OpenBot จะเรียกใช้โมเดลเหล่านี้ใน Pi CLI ที่ดาวน์โหลดมา",
   "provider.deepseekKey.label": "คีย์ API ของ DeepSeek",
   "provider.openrouterKey.title": "คีย์ API ของ OpenRouter",
+  "provider.trustedrouterKey.title": "คีย์ API ของ TrustedRouter",
   "provider.openrouterKey.description":
     "บันทึกคีย์ API ของ OpenRouter บนคอมพิวเตอร์เครื่องนี้เพื่อใช้โมเดลที่ OpenRouter ให้บริการ OpenBot จะเรียกใช้โมเดลเหล่านี้ใน Pi CLI ที่ดาวน์โหลดมา",
   "provider.openrouterKey.descriptionHost":
     "บันทึกคีย์ API ของ OpenRouter บนโฮสต์เพื่อใช้โมเดลที่ OpenRouter ให้บริการ OpenBot จะเรียกใช้โมเดลเหล่านี้ใน Pi CLI ที่ดาวน์โหลดมา",
+  "provider.trustedrouterKey.description":
+    "บันทึกคีย์ API ของ TrustedRouter บนคอมพิวเตอร์เครื่องนี้เพื่อใช้โมเดลที่ TrustedRouter ให้บริการ OpenBot จะเรียกใช้โมเดลเหล่านี้ใน Pi CLI ที่ดาวน์โหลดมา",
+  "provider.trustedrouterKey.descriptionHost":
+    "บันทึกคีย์ API ของ TrustedRouter บนโฮสต์เพื่อใช้โมเดลที่ TrustedRouter ให้บริการ OpenBot จะเรียกใช้โมเดลเหล่านี้ใน Pi CLI ที่ดาวน์โหลดมา",
   "provider.openrouterKey.label": "คีย์ API ของ OpenRouter",
+  "provider.trustedrouterKey.label": "คีย์ API ของ TrustedRouter",
   "provider.openCodeKey.title": "ลงชื่อเข้าใช้ OpenCode Go",
   "provider.openCodeKey.description": "โมเดลฟรีไม่ต้องมีบัญชี คีย์จะปลดล็อกโมเดล Go แบบชำระเงิน",
   "provider.openCodeKey.unreadable": "อ่านคีย์ที่บันทึกไว้ไม่ได้ วางคีย์อีกครั้ง หรือลบออก",
