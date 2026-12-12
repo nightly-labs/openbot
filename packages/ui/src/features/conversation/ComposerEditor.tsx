@@ -939,7 +939,9 @@ export function ComposerEditor(props: ComposerEditorProps) {
 
   function shownSuggestion(): string | null {
     const suggestion = props.suggestion?.trim();
-    return suggestion && !props.value && !dictating() && (props.attachments?.length ?? 0) === 0 ? suggestion : null;
+    return suggestion && !props.disabled && !props.value && !dictating() && (props.attachments?.length ?? 0) === 0
+      ? suggestion
+      : null;
   }
 
   function acceptSuggestion(suggestion: string) {

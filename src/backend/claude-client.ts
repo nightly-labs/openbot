@@ -3149,6 +3149,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
 
     if (message.type !== "result") return;
     runtime.nextTurnId = null;
+    if (!runtime.activeTurn) runtime.lastCompletedTurnId = null;
     if (runtime.activeTurn) {
       runtime.activeTurn.modelStep = "idle";
       this.#releaseHeldSteers(runtime, false);
