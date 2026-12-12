@@ -45,6 +45,7 @@ import {
   type AcpModel,
   currentModelFromSessionSetup,
   modelsFromSessionSetup,
+  withChatSupport,
 } from "./acp-configuration";
 import { AcpConnection, type AcpConnectionOptions } from "./acp-connection";
 import {
@@ -2235,7 +2236,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               currentModelId = currentModelFromSessionSetup(response);
               listsModels = modelsFromSessionSetup(response).length > 0;
             } else {
-              const created = providerCall(() => connection().newSession({ cwd, ...directories, mcpServers, ...meta }));
+              const created = withChatSupport(
+                providerCall(() => connection().newSession({ cwd, ...directories, mcpServers, ...meta })),
+                this.#label,
+              );
               const response = providerResult(
                 yield* Effect.result(afterSignInRead(this.#boundSessionOpen(created, "session/new", sessionTransport))),
               );

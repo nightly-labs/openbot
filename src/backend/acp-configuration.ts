@@ -191,7 +191,10 @@ export class AcpConfiguration {
       let longestAttemptMs = 0;
       return Effect.suspend(() => {
         attemptStartedAt = Date.now();
-        return providerCall(() => connection.newSession({ cwd, mcpServers: [] }));
+        return withChatSupport(
+          providerCall(() => connection.newSession({ cwd, mcpServers: [] })),
+          this.options.label(),
+        );
       }).pipe(
         Effect.retry({
           while: (failure) => {
@@ -608,6 +611,21 @@ const METHOD_NOT_FOUND = -32601;
 
 export function isMethodNotFound(error: unknown): boolean {
   return error instanceof RequestError && error.code === METHOD_NOT_FOUND;
+}
+
+export function withChatSupport<A>(
+  newSession: Effect.Effect<A, ProviderClientOperationError>,
+  provider: string,
+): Effect.Effect<A, ProviderClientOperationError> {
+  return newSession.pipe(
+    Effect.mapError((failure) =>
+      isMethodNotFound(failure.cause)
+        ? providerFailure(
+            new RequestError(METHOD_NOT_FOUND, sourceText("error.provider.acpChatUnsupported", { provider })),
+          )
+        : failure,
+    ),
+  );
 }
 
 function closeLater<A, E>(close: Effect.Effect<A, E>, delayMs: number | undefined): Effect.Effect<A, E> {
