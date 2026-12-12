@@ -8,6 +8,8 @@ export const messages = {
   "status.agent.instructionsChanged": "지침을 업데이트했어요",
   "status.agent.modelSwitchedForLimit": "사용 한도에 도달했어요. {model}(으)로 전환했어요.",
   "status.agent.modelReturnedAfterLimit": "사용 한도가 끝났어요. {model}(으)로 다시 전환했어요.",
+  "status.agent.modelTriedAfterLimit":
+    "다시 시도하려고 {model}(으)로 전환했어요. 사용 한도가 끝났는지 제공자가 알려주지 않았어요.",
   "status.agent.routineSkippedRunOpen": "건너뜀: 이전 실행이 아직 끝나지 않았음",
   "status.agent.routineSkippedUsageLimit": "건너뜀: 사용 한도에 도달함",
   "status.agent.modelSwitchedForError": "제공자 오류가 발생했어요. {model}(으)로 전환했어요.",

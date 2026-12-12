@@ -1907,6 +1907,25 @@ Two holds move an agent:
   after it goes back. The return is marked `cause: "provider-error"`, so the notes read
   `model-switch:provider-error` and `model-switch:provider-error-ended`.
 
+`ModelRecovery` (`src/backend/agent/model-recovery.ts`) decides when an agent goes back after a usage
+limit or a spent balance. Only positive proof lets it go back:
+
+- a turn on the model that started after the block and completed;
+- a fresh usage reading of the model's group below 100 %;
+- the reset time that the provider stated, after it passes, when no newer reading shows a full
+  window;
+- a user action: a usage reset, a new key or a new sign-in.
+
+No reading, a failed reading and a timeout are not proof. The return read runs beside the backup's
+work and never holds the queue; it waits up to 35 s. A provider with a usage reader is read again
+after 5 and 10 minutes. When no reading comes, the agent goes back for one try after the hold, and
+the note reads `status.agent.modelTriedAfterLimit`. A limit with no reset time holds the model for
+10 minutes, then 20, 40 and up to 4 hours while the limit comes back with no proof between. A held
+reading of a full window also keeps the model out of the backup order of other agents; a missing
+reading does not. The state stays in memory, so after a restart the first return reads the usage
+again and counts the restart as the start of a first 10 minute hold. The holds of the gate also stay
+in memory: after a restart, held work runs once on the limited model before the limit holds it again.
+
 A turn that wrote text or ran a tool fails with its error, as with no backup. Tasks, channel tasks,
 a refused `turn/start`, and a provider that fails to start do not fail over. A message runs again at
 most once for each model that failed it, so a move that cannot happen shows the error on the next
