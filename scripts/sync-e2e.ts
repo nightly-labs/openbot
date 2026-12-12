@@ -12,6 +12,7 @@ import {
   type AgentNotificationLevelsSnapshot,
   CHANNEL_CHATS_CAPABILITY,
   CHANNEL_DELETE_CAPABILITY,
+  type CrmSettings,
   type SidebarPinsSnapshot,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
@@ -82,6 +83,7 @@ import { SidebarPinStore } from "../src/main/sidebar-pin-store";
 import type { TeamApiAgentAccess, TeamApiBrowser, TeamApiOptions } from "../src/main/team-api/dependencies";
 import { TeamApiServer } from "../src/main/team-api-server";
 import { TeamStore } from "../src/main/team-store";
+import { syncHubCases } from "./sync-hub-cases";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/sync");
 const HOST_VERSION = "0.0.0-e2e";
@@ -316,6 +318,10 @@ let agents: AgentService | null = null;
 let workflows: WorkflowsHandle | null = null;
 let crm: CrmHandle | null = null;
 let crmCustomerReads = 0;
+let crmKeyedReads = 0;
+let crmSettings: CrmSettings = { enabled: false };
+let workflowListReads = 0;
+const channelKeyedReads: string[][] = [];
 let port = 0;
 
 type Received = { type: string; sync: SyncServerMessage | null };
@@ -628,6 +634,7 @@ const syncMessagesAfter = (socket: SyncSocket, from: number) =>
   socket.received.slice(from).filter((entry) => entry.sync);
 
 try {
+  for (const hubCase of syncHubCases) await step(hubCase.name, () => hubCase.run());
   await runCauseEffect(sidebar.initialize());
   await runCauseEffect(agentStore.initialize());
   await runCauseEffect(mailbox.initialize());
@@ -659,6 +666,12 @@ try {
     timezone: () => "UTC",
   });
   agents = service;
+  const channelStore = service.channels.store;
+  const channelSummaries = channelStore.summaries.bind(channelStore);
+  channelStore.summaries = (memberId, channelIds) => {
+    channelKeyedReads.push([...channelIds]);
+    return channelSummaries(memberId, channelIds);
+  };
   workflows = await Effect.runPromise(
     createWorkflows({
       store: new WorkflowStore({ database, nextDueAt: workflowScheduleDueAt(() => "UTC") }),
@@ -680,7 +693,20 @@ try {
       timezone: () => "UTC",
     }),
   );
-  crm = await Effect.runPromise(createCrm({ database, changed: () => service.notifyCrmChanged() }));
+  crm = await Effect.runPromise(
+    createCrm({
+      database,
+      settings: {
+        get: () => crmSettings,
+        set: (settings) =>
+          Effect.sync(() => {
+            crmSettings = { enabled: settings.enabled };
+            return crmSettings;
+          }),
+      },
+      changed: (customerIds) => service.notifyCrmChanged(customerIds),
+    }),
+  );
   const createInvite: TeamApiOptions["createInvite"] = (input) =>
     Effect.gen(function* () {
       const identity = team.getIdentity();
@@ -730,6 +756,10 @@ try {
     },
     workflows: {
       ...workflows,
+      listWithGraphs: () => {
+        workflowListReads += 1;
+        return workflows?.listWithGraphs() ?? Effect.die(new Error("The workflows are closed."));
+      },
       rotateWorkflowSecret: () => Effect.die(new Error("No webhook secret rotates in this check.")),
     },
     crm: {
@@ -737,6 +767,10 @@ try {
       customers: (input) => {
         crmCustomerReads += 1;
         return crm?.customers(input) ?? Effect.die(new Error("The CRM is closed."));
+      },
+      customersByIds: (customerIds) => {
+        crmKeyedReads += 1;
+        return crm?.customersByIds(customerIds) ?? Effect.die(new Error("The CRM is closed."));
       },
     },
   });
@@ -796,8 +830,13 @@ try {
 
   await step("update: a rename sends only the changed channel with a new version", async () => {
     const previous = ledger.get("channel-visible");
+    const keyedFrom = channelKeyedReads.length;
     await saveChannel(ownerToken, "channel-visible", true, { name: "visible-renamed", members: [visibleAgent.id] });
     const diff = await live.diff();
+    assert.ok(
+      channelKeyedReads.slice(keyedFrom).some((ids) => isDeepStrictEqual(ids, ["channel-visible"])),
+      "The rename did not read only the renamed channel.",
+    );
     assert.deepEqual([...diff.upserts.keys()], ["channel-visible"]);
     const version = diff.upserts.get("channel-visible")?.version;
     assert.ok(version && version !== previous, "The version did not change.");
@@ -1261,11 +1300,16 @@ try {
       sameRows(WORKFLOWS_SYNC_COLLECTION, await subscribe(owner, WORKFLOWS), await readWorkflows(ownerToken));
       sameRows(WORKFLOWS_SYNC_COLLECTION, await subscribe(member, WORKFLOWS), await readWorkflows(memberToken));
       const memberFrom = member.received.length;
+      const listFrom = workflowListReads;
       const detail = record(await ok("POST", WORKFLOWS_ROUTES.create, ownerToken, { title: "Sync check" }), "workflow");
       const workflowId = text(record(detail.summary, "workflow summary").id, "workflow id");
       const eventAt = await arrived(member, memberFrom, "workflows-changed");
       const ownerPush = await owner.settled(WORKFLOWS);
       const memberPush = await member.settled(WORKFLOWS);
+      const createListReads = workflowListReads - listFrom;
+      assert.equal(createListReads, 0, "A new workflow made sync read every workflow.");
+      assert.deepEqual(upsertKeys(ownerPush), [workflowId]);
+      assert.deepEqual(upsertKeys(memberPush), [workflowId]);
       assert.ok(ownerPush.upserts.has(workflowId), "The owner did not get the new workflow.");
       assert.ok(memberPush.upserts.has(workflowId), "The member did not get the new workflow.");
       const memberHttp = await readWorkflows(memberToken);
@@ -1273,14 +1317,16 @@ try {
         isDeepStrictEqual(memberPush.upserts.get(workflowId)?.value, memberHttp.get(workflowId)),
         "The synced workflow differs from HTTP.",
       );
+      const deleteFrom = workflowListReads;
       await ok("POST", WORKFLOWS_ROUTES.delete, ownerToken, { workflowId });
       await arrived(member, memberFrom + eventAt + 1, "workflows-changed");
       assert.deepEqual((await member.settled(WORKFLOWS)).deletes, [workflowId]);
       assert.deepEqual((await owner.settled(WORKFLOWS)).deletes, [workflowId]);
+      assert.equal(workflowListReads - deleteFrom, 0, "A workflow delete made sync read every workflow.");
       const old = await openSync(memberToken, without(WORKFLOWS_CAPABILITY));
       await unavailable(old, WORKFLOWS);
       await Promise.all([owner.close(), member.close(), old.close()]);
-      return { workflowId, eventAt, ownerMessages: ownerPush.messages };
+      return { workflowId, eventAt, ownerMessages: ownerPush.messages, createListReads };
     },
   );
 
@@ -1296,6 +1342,8 @@ try {
         );
       sameRows(CRM_CUSTOMERS_SYNC_COLLECTION, await subscribe(owner, CUSTOMERS), await readCustomers());
       const from = owner.received.length;
+      const fullFrom = crmCustomerReads;
+      const keyedFrom = crmKeyedReads;
       const created = record(
         await ok("POST", CRM_ROUTES.apply, ownerToken, {
           kind: "customer-create",
@@ -1307,19 +1355,69 @@ try {
       const eventAt = await arrived(owner, from, "crm-changed");
       const pushed = await owner.settled(CUSTOMERS);
       assert.deepEqual(upsertKeys(pushed), [customerId]);
+      assert.equal(crmCustomerReads - fullFrom, 0, "A new customer made sync read every customer.");
+      assert.ok(crmKeyedReads > keyedFrom, "A new customer did not read the changed customer by its ID.");
       const http = await readCustomers();
       assert.ok(
         isDeepStrictEqual(pushed.upserts.get(customerId)?.value, http.get(customerId)),
         "The synced customer differs from HTTP.",
       );
       const deleteFrom = owner.received.length;
+      const deleteReadsFrom = crmCustomerReads;
       await ok("POST", CRM_ROUTES.apply, ownerToken, { kind: "customer-delete", customerId });
       await arrived(owner, deleteFrom, "crm-changed");
       assert.deepEqual((await owner.settled(CUSTOMERS)).deletes, [customerId]);
+      assert.equal(crmCustomerReads - deleteReadsFrom, 0, "A customer delete made sync read every customer.");
       const member = await openSync(memberToken, SYNC_CAPABILITIES);
       await unavailable(member, CUSTOMERS);
       await Promise.all([owner.close(), member.close()]);
       return { customerId, eventAt };
+    },
+  );
+
+  await step(
+    "crm: an agent proposal sends crm-changed and reads no customer, and its approval updates only that customer",
+    async () => {
+      const CUSTOMERS = CRM_CUSTOMERS_SYNC_COLLECTION.name;
+      assert.ok(crm, "The CRM is closed.");
+      await ok("POST", CRM_ROUTES.setSettings, ownerToken, { enabled: true });
+      await ok("POST", CRM_ROUTES.apply, ownerToken, { kind: "agent-access", agentIds: [visibleAgent.id] });
+      const created = record(
+        await ok("POST", CRM_ROUTES.apply, ownerToken, {
+          kind: "customer-create",
+          customer: { name: "Proposal customer", currency: "EUR", statusId: "customer", notes: "" },
+        }),
+        "customer",
+      );
+      const customerId = text(created.id, "customer id");
+      const owner = await openSync(ownerToken, SYNC_CAPABILITIES);
+      await subscribe(owner, CUSTOMERS);
+      const from = owner.received.length;
+      const fullFrom = crmCustomerReads;
+      const keyedFrom = crmKeyedReads;
+      const { proposalId } = await Effect.runPromise(
+        crm.agentPropose(visibleAgent.id, {
+          change: { kind: "customer-update", customerId, patch: { name: "Proposed name" } },
+          reason: "Sync check",
+          threadId: null,
+        }),
+      );
+      await arrived(owner, from, "crm-changed");
+      await quiet(owner, from, CUSTOMERS);
+      const proposalReads = crmCustomerReads - fullFrom + (crmKeyedReads - keyedFrom);
+      assert.equal(proposalReads, 0, "An agent proposal made sync read the CRM customers.");
+      const decideFrom = owner.received.length;
+      await ok("POST", CRM_ROUTES.apply, ownerToken, { kind: "proposal-decide", proposalId, approve: true });
+      await arrived(owner, decideFrom, "crm-changed");
+      const approved = await owner.settled(CUSTOMERS);
+      assert.deepEqual(upsertKeys(approved), [customerId]);
+      assert.equal(record(approved.upserts.get(customerId)?.value, "customer").name, "Proposed name");
+      assert.equal(crmCustomerReads - fullFrom, 0, "An approved proposal made sync read every customer.");
+      await ok("POST", CRM_ROUTES.apply, ownerToken, { kind: "customer-delete", customerId });
+      await owner.settled(CUSTOMERS);
+      await ok("POST", CRM_ROUTES.setSettings, ownerToken, { enabled: false });
+      await owner.close();
+      return { customerId, proposalId, proposalReads };
     },
   );
 
@@ -1503,6 +1601,35 @@ try {
       return { reads: routes.length, events: [...new Set(events)].sort() };
     },
   );
+
+  await step("parity: the key that the host reads from each wire row is the key of the decoded row", async () => {
+    const owner = await openSync(ownerToken, SYNC_CAPABILITIES);
+    const specs: SyncCollectionSpec<unknown>[] = [
+      CHANNELS_SYNC_COLLECTION,
+      AGENTS_SYNC_COLLECTION,
+      CONVERSATION_READS_SYNC_COLLECTION,
+      HIDDEN_AGENTS_SYNC_COLLECTION,
+      SIDEBAR_PINS_SYNC_COLLECTION,
+      NOTIFICATION_LEVELS_SYNC_COLLECTION,
+      SIDEBAR_LAYOUT_SYNC_COLLECTION,
+      WORKFLOWS_SYNC_COLLECTION,
+      CRM_CUSTOMERS_SYNC_COLLECTION,
+    ];
+    const counts: { [collection: string]: number } = {};
+    for (const spec of specs) {
+      const diff = await subscribe(owner, spec.name);
+      for (const [key, entry] of diff.upserts)
+        assert.equal(spec.key(spec.decode(entry.value)), key, `The ${spec.name} wire key ${key} differs.`);
+      counts[spec.name] = diff.upserts.size;
+    }
+    const routines = `${ROUTINES_SYNC_COLLECTION.name}:${visibleAgent.id}`;
+    const routineRows = await subscribe(owner, routines);
+    for (const [key, entry] of routineRows.upserts)
+      assert.equal(ROUTINES_SYNC_COLLECTION.key(ROUTINES_SYNC_COLLECTION.decode(entry.value)), key);
+    counts[routines] = routineRows.upserts.size;
+    await owner.close();
+    return counts;
+  });
 
   report.passed = true;
 } catch (error) {

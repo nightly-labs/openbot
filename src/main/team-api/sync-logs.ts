@@ -13,7 +13,7 @@ import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { TEAM_HISTORY_EXTENT_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import { SETTING_LINK_MARKERS_CAPABILITY } from "@openbot/contracts/team-protocol/setting-link-markers-v1";
-import { SYNC_SNAPSHOT_KEY, type SyncLogSpec } from "@openbot/contracts/team-protocol/sync-collections";
+import { SYNC_SNAPSHOT_KEY } from "@openbot/contracts/team-protocol/sync-collections";
 import { SYNC_LOG_META_CAPABILITY } from "@openbot/contracts/team-protocol/sync-log-meta-v1";
 import {
   AGENT_MESSAGES_SYNC_LOG,
@@ -39,7 +39,7 @@ import type { OpenBotDatabase } from "../../backend/openbot-database";
 import type { TeamApiAgents } from "./dependencies";
 import { markerExclusionsForCapabilities, messageTextCut } from "./request-helpers";
 import { channelReadPage, channelVisible, peerChannel, shownChannelMessage } from "./route-channels";
-import { type TeamSyncViewer, teamSyncSharedKey } from "./sync-collections";
+import { type TeamSyncViewer, teamSyncSharedKey, wireRowKey } from "./sync-collections";
 import type { SyncEntries, SyncHostCollection, SyncHostLog, SyncLogDiff, SyncLogPage, SyncLogWindow } from "./sync-hub";
 
 type TeamSyncChannels = Pick<ChannelService, "store" | "taskWaits" | "startingTaskIds">;
@@ -505,12 +505,12 @@ function agentRows(
     messages: page.messages.map(fittedMessage),
     references: Object.fromEntries(Object.entries(page.references).map(([id, item]) => [id, fittedMessage(item)])),
   });
-  const rows = encodedRows(AGENT_MESSAGES_SYNC_LOG, body, (message) => {
-    const order = orders.get(message.id);
+  const rows = encodedRows(body, (_message, key) => {
+    const order = orders.get(key);
     if (!order) throw new Error("Team sync log message has no order.");
     return order.order;
   });
-  return { rows, references: encodedReferences(AGENT_MESSAGES_SYNC_LOG, body) };
+  return { rows, references: encodedReferences(body) };
 }
 
 function fittedMessage(message: ConversationMessage): ConversationMessage {
@@ -518,11 +518,11 @@ function fittedMessage(message: ConversationMessage): ConversationMessage {
   return bytes <= ROW_BODY_BUDGET ? message : messageTextCut([message], bytes - ROW_BODY_BUDGET)(message);
 }
 
-function encodedReferences<Entity>(spec: SyncLogSpec<Entity>, body: unknown): SyncLogReference[] {
+function encodedReferences(body: unknown): SyncLogReference[] {
   if (!isDynamicRecord(body) || !isDynamicRecord(body.references))
     throw new Error("Team sync log page has no references.");
   return Object.entries(body.references).map(([key, value]) => {
-    if (spec.key(spec.decode(value)) !== key) throw new Error("Team sync log reference has a different key.");
+    if (wireRowKey(value, "id") !== key) throw new Error("Team sync log reference has a different key.");
     return { key, value };
   });
 }
@@ -532,18 +532,22 @@ function channelRows(sources: TeamSyncLogSources, viewer: TeamSyncViewer, page: 
     ...page,
     messages: page.messages.map((item) => ({ ...item, message: fittedMessage(item.message) })),
   });
-  return encodedRows(CHANNEL_MESSAGES_SYNC_LOG, body, (message) => orderNumber(message.sequence));
+  return encodedRows(body, (message) => orderNumber(wireSequence(message)));
 }
 
-function encodedRows<Entity>(
-  spec: SyncLogSpec<Entity>,
-  body: unknown,
-  order: (entity: Entity) => string,
-): SyncLogRow[] {
+function wireSequence(message: DynamicRecord): number {
+  const sequence = message.sequence;
+  if (typeof sequence !== "number" || !Number.isInteger(sequence))
+    throw new Error("Team sync log message has no valid sequence.");
+  return sequence;
+}
+
+function encodedRows(body: unknown, order: (message: DynamicRecord, key: string) => string): SyncLogRow[] {
   if (!isDynamicRecord(body) || !Array.isArray(body.messages)) throw new Error("Team sync log page has no messages.");
   return body.messages.map((value: unknown) => {
-    const entity = spec.decode(value);
-    return { key: spec.key(entity), order: order(entity), value };
+    const key = wireRowKey(value, "id");
+    if (!isDynamicRecord(value)) throw new Error("Team sync log message is not a record.");
+    return { key, order: order(value, key), value };
   });
 }
 

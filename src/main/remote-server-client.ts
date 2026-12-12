@@ -98,6 +98,7 @@ export interface RemoteServerClientOptions {
   servers: RemoteServerLookup;
   connections: RemoteConnectionSink;
   transport: RemoteHostRequestTransport | null;
+  onWrite?(serverId: string, method: string, path: string): void;
 }
 
 export interface RemoteRequestInit {
@@ -113,12 +114,18 @@ export type RemoteRequestFn = <T>(
   init?: RemoteRequestInit,
 ) => Effect.Effect<T, RemoteWorkflowError>;
 
+function requestMethod(method: string | undefined, body: unknown): string {
+  return method ?? (body === undefined ? "GET" : "POST");
+}
+
 export class RemoteServerClient {
   readonly #appVersion: string | null;
   readonly #servers: RemoteServerLookup;
   readonly #connections: RemoteConnectionSink;
   readonly #transport: RemoteHostRequestTransport | null;
   readonly #compatibilityRequests = new Map<string, Deferred.Deferred<ServerCompatibility, RemoteWorkflowError>>();
+  readonly #onWrite: ((serverId: string, method: string, path: string) => void) | null;
+  readonly #hostProtocols = new Map<string, number>();
   readonly #conditionalReads = new Map<string, ConditionalReadCache>();
 
   constructor(options: RemoteServerClientOptions) {
@@ -126,6 +133,13 @@ export class RemoteServerClient {
     this.#servers = options.servers;
     this.#connections = options.connections;
     this.#transport = options.transport;
+    this.#onWrite = options.onWrite ?? null;
+  }
+
+  #noteWrite(serverId: string, method: string, path: string): Effect.Effect<void> {
+    return Effect.sync(() => {
+      if (method !== "GET") this.#onWrite?.(serverId, method, path);
+    });
   }
 
   readonly request = Effect.fn("RemoteClient.request")(function* <T>(
@@ -165,7 +179,10 @@ export class RemoteServerClient {
         ),
       );
       return addRemotePreviewUrls(value, server.id);
-    }).pipe(Effect.tapError(({ cause }) => Effect.sync(() => this.#connections.reportError(server.id, cause))));
+    }).pipe(
+      Effect.tapError(({ cause }) => Effect.sync(() => this.#connections.reportError(server.id, cause))),
+      Effect.ensuring(this.#noteWrite(server.id, requestMethod(init.method, init.body), path)),
+    );
   });
 
   readonly fetch = Effect.fn("RemoteClient.fetch")(function* (
@@ -250,6 +267,9 @@ export class RemoteServerClient {
         Effect.sync(() => {
           if (affectsConnection) this.#connections.reportError(server.id, cause);
         }),
+      ),
+      Effect.ensuring(
+        this.#noteWrite(server.id, requestMethod(init.method, init.body ?? undefined), new URL(input).pathname),
       ),
     );
   }).bind(this);
@@ -381,7 +401,19 @@ export class RemoteServerClient {
     apiUrl: string,
   ): Effect.fn.Return<ServerCompatibility, RemoteWorkflowError> {
     if (!this.#appVersion) return assumedCompatibility(this.#appVersion);
-    const host = yield* this.#readCompatibilityEffect(apiUrl, 7, TEAM_BOOTSTRAP_CAPABILITIES);
+    const remembered = this.#hostProtocols.get(apiUrl);
+    if (remembered !== undefined) {
+      const guessed = yield* this.#readCompatibilityEffect(apiUrl, remembered, teamCapabilitiesForProtocol(remembered));
+      const negotiated = highestCommonTeamProtocol(LOCAL_TEAM_PROTOCOL, guessed.support.protocol);
+      if (negotiated !== null && negotiated > 7) {
+        this.#hostProtocols.set(apiUrl, negotiated);
+        if (negotiated === remembered && (negotiated < TEAM_PROTOCOL_V10 || guessed.lists))
+          return negotiatedCompatibility(this.#appVersion, guessed.support, negotiated);
+        return yield* this.#readCurrentCompatibility(apiUrl, guessed.support, negotiated);
+      }
+      this.#hostProtocols.delete(apiUrl);
+    }
+    const { support: host } = yield* this.#readCompatibilityEffect(apiUrl, 7, TEAM_BOOTSTRAP_CAPABILITIES);
     const negotiatedProtocol = highestCommonTeamProtocol(LOCAL_TEAM_PROTOCOL, host.protocol);
     if (negotiatedProtocol === null) {
       if (teamProtocolUpdateDirection(LOCAL_TEAM_PROTOCOL, host.protocol) === "client_update_required") {
@@ -394,6 +426,16 @@ export class RemoteServerClient {
       });
     }
     if (negotiatedProtocol <= 7) return negotiatedCompatibility(this.#appVersion, host, negotiatedProtocol);
+    this.#hostProtocols.set(apiUrl, negotiatedProtocol);
+    return yield* this.#readCurrentCompatibility(apiUrl, host, negotiatedProtocol);
+  }).bind(this);
+
+  readonly #readCurrentCompatibility = Effect.fn("RemoteClient.readCurrentCompatibility")(function* (
+    this: RemoteServerClient,
+    apiUrl: string,
+    host: TeamProtocolSupportV9,
+    negotiatedProtocol: number,
+  ): Effect.fn.Return<ServerCompatibility, RemoteWorkflowError> {
     const current = yield* this.#readCompatibilityEffect(
       apiUrl,
       negotiatedProtocol,
@@ -401,7 +443,7 @@ export class RemoteServerClient {
     );
     return negotiatedCompatibility(
       this.#appVersion,
-      { ...host, capabilities: current.capabilities },
+      { ...host, capabilities: current.support.capabilities },
       negotiatedProtocol,
     );
   }).bind(this);
@@ -411,9 +453,9 @@ export class RemoteServerClient {
     apiUrl: string,
     protocol: number,
     capabilities: readonly TeamCurrentCapability[],
-  ): Effect.fn.Return<TeamProtocolSupportV9, RemoteWorkflowError> {
+  ): Effect.fn.Return<{ support: TeamProtocolSupportV9; lists: boolean }, RemoteWorkflowError> {
     const attempt4 = yield* Effect.gen({ self: this }, function* () {
-      return yield* requestJson(apiUrl, TEAM_API_ROUTES.compatibility, decodeTeamProtocolSupportExpanded, {
+      return yield* requestJson(apiUrl, TEAM_API_ROUTES.compatibility, decodeCompatibilityAnswer, {
         protocol,
         capabilities,
       }).pipe(
@@ -548,6 +590,7 @@ export class RemoteServerClient {
 
   clear(): void {
     this.#compatibilityRequests.clear();
+    this.#hostProtocols.clear();
     this.#conditionalReads.clear();
   }
 
@@ -587,7 +630,7 @@ export class RemoteServerClient {
 
   private supportsAgentCreateModel(path: string, init: RemoteRequestInit, capabilities: readonly string[]): boolean {
     return (
-      isAgentCreateRoute(init.method ?? (init.body === undefined ? "GET" : "POST"), path) &&
+      isAgentCreateRoute(requestMethod(init.method, init.body), path) &&
       capabilities.includes(TEAM_AGENT_CREATE_MODEL_CAPABILITY)
     );
   }
@@ -596,6 +639,10 @@ export class RemoteServerClient {
     if (!this.#transport) throw new Error(sourceText("error.remote.webRtcUnavailable"));
     return this.#transport;
   }
+}
+
+function decodeCompatibilityAnswer(value: unknown): { support: TeamProtocolSupportV9; lists: boolean } {
+  return { support: decodeTeamProtocolSupportExpanded(value), lists: hasTeamProtocolV10Lists(value) };
 }
 
 function decodeOrProtocolError<T>(

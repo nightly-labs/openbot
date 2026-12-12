@@ -902,6 +902,28 @@ try {
     return { changed: BULK_CHANGES, rows: window.rows.length };
   });
 
+  await step(
+    "reset: a live reset after more than 1000 changes sends no more rows than the subscriber limit",
+    async () => {
+      const bulkLog = syncName(AGENT_MESSAGES_SYNC_LOG.name, bulkAgent.id);
+      const view = new LogView();
+      view.apply(await subscribeLog(live, bulkLog, 10));
+      writeAgentMessages(
+        bulkAgent.id,
+        Array.from({ length: BULK_CHANGES }, (_, index) =>
+          message(`r${index + 1}`, "user", 20 + BULK_CHANGES + index, `Live bulk ${index}.`),
+        ),
+      );
+      const seen = await follow(live, bulkLog, view, (messages) => messages.some((item) => item.reset));
+      const resetAt = seen.findIndex((item) => item.reset);
+      const resetRows = seen.slice(resetAt).flatMap((item) => item.rows);
+      assert.ok(resetRows.length <= 10, `The live reset sent ${resetRows.length} rows for a limit of 10.`);
+      sameAsHttp(AGENT_MESSAGES_SYNC_LOG, view.ordered(), (await agentPage(memberToken, bulkAgent.id, 10)).messages);
+      live.send({ type: "sync-unsubscribe", collection: bulkLog });
+      return { changed: BULK_CHANGES, rows: resetRows.length, messages: seen.length };
+    },
+  );
+
   await step("since: a new channel message and a channel delete arrive", async () => {
     captureChannelMessages("channel-visible", [{ id: "c-new", body: "New channel message." }]);
     const added = await follow(live, channelLog, channelView, (messages) =>

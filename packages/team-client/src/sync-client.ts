@@ -39,6 +39,29 @@ export interface SyncCollection<Entity> extends SyncHandle {
   mutate<Result>(mutation: SyncMutation<Entity, Result>): Promise<Result>;
 }
 
+export type SyncLogAbortReason = "timeout" | "aborted" | "reset" | "offline" | "closed";
+
+export class SyncLogAbortError extends Error {
+  readonly reason: SyncLogAbortReason;
+
+  constructor(reason: SyncLogAbortReason) {
+    super(`Sync log page request ended: ${reason}.`);
+    this.name = "SyncLogAbortError";
+    this.reason = reason;
+  }
+}
+
+export interface SyncLogLoadOptions {
+  signal?: AbortSignal;
+  timeoutMs?: number;
+}
+
+export interface SyncLogOptions<Meta = unknown> {
+  limit?: number;
+  maxRows?: number;
+  decodeMeta?: (value: unknown) => Meta;
+}
+
 export interface SyncLog<Entity, Meta = unknown> extends SyncHandle {
   rows(): readonly SyncLogEntry<Entity>[];
   meta(): Meta | undefined;
@@ -46,18 +69,14 @@ export interface SyncLog<Entity, Meta = unknown> extends SyncHandle {
   hasOlder(): boolean;
   olderCursor(): string | null;
   references(): ReadonlyMap<string, Entity>;
-  loadOlder(limit?: number): Promise<void>;
+  loadOlder(limit?: number, options?: SyncLogLoadOptions): Promise<void>;
   mutate<Result>(mutation: SyncLogMutation<Entity, Result>): Promise<Result>;
-}
-
-export interface SyncLogOptions<Meta> {
-  limit?: number;
-  decodeMeta?: (value: unknown) => Meta;
 }
 
 export interface SyncClientOptions {
   send(message: SyncClientMessage): Promise<void>;
   barrierTimeoutMs?: number;
+  pageTimeoutMs?: number;
   onError?(error: unknown): void;
 }
 
@@ -73,7 +92,7 @@ export interface SyncClient {
   receive(message: SyncServerMessage): void;
   resubscribe(): void;
   pause(): void;
-  barrier(): Promise<void>;
+  barrier(): Promise<boolean>;
   dispose(): void;
 }
 
@@ -86,8 +105,31 @@ interface Runtime {
 }
 
 interface PendingBarrier {
-  resolve(): void;
+  resolve(answered: boolean): void;
   timer: ReturnType<typeof setTimeout>;
+}
+
+interface PendingCollectionBatch<Entity> {
+  readonly upserts: Map<string, { version: string; entity: Entity }>;
+  readonly deletes: Set<string>;
+}
+
+interface PendingLogBatch<Entity, Meta> {
+  readonly reset: boolean;
+  readonly olderCursor: string | null;
+  readonly rows: Map<string, SyncLogEntry<Entity>>;
+  readonly deletes: Set<string>;
+  readonly references: Map<string, Entity>;
+  meta: { value: Meta } | null;
+  cursor: string;
+}
+
+interface PendingPage<Entity> {
+  readonly rows: SyncLogEntry<Entity>[];
+  readonly references: (readonly [string, Entity])[];
+  resolve(): void;
+  reject(error: Error): void;
+  cleanup(): void;
 }
 
 const DEFAULT_BARRIER_TIMEOUT_MS = 10_000;
@@ -100,6 +142,11 @@ function compareEntries(left: SyncLogEntry<unknown>, right: SyncLogEntry<unknown
 
 function boundedLimit(limit: number | undefined): number {
   return Math.max(1, Math.min(SYNC_LIMITS.logRows, Math.floor(limit ?? DEFAULT_LOG_LIMIT)));
+}
+
+function windowRows(limit: number, maxRows: number | undefined): number | null {
+  if (maxRows === undefined || !Number.isFinite(maxRows)) return null;
+  return Math.max(limit, Math.floor(maxRows));
 }
 
 class Listeners {
@@ -128,6 +175,10 @@ class Overlays<Value> {
     return this.#byKey.keys();
   }
 
+  isEmpty(): boolean {
+    return this.#byKey.size === 0;
+  }
+
   apply(key: string, value: Value | undefined): Value | undefined {
     let current = value;
     for (const overlay of this.#byKey.get(key) ?? []) current = overlay(current);
@@ -148,6 +199,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
   const runtimes = new Map<string, Runtime>();
   const barriers = new Map<string, PendingBarrier>();
   const barrierTimeoutMs = options.barrierTimeoutMs ?? DEFAULT_BARRIER_TIMEOUT_MS;
+  const pageTimeoutMs = options.pageTimeoutMs ?? DEFAULT_BARRIER_TIMEOUT_MS;
   let nextRequest = 0;
   let started = false;
   let disposed = false;
@@ -173,20 +225,20 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
     void send(message).catch(() => undefined);
   }
 
-  function settleBarrier(id: string): void {
+  function settleBarrier(id: string, answered: boolean): void {
     const pending = barriers.get(id);
     if (!pending) return;
     barriers.delete(id);
     clearTimeout(pending.timer);
-    pending.resolve();
+    pending.resolve(answered);
   }
 
-  function barrier(): Promise<void> {
-    if (disposed) return Promise.resolve();
+  function barrier(): Promise<boolean> {
+    if (disposed) return Promise.resolve(false);
     const id = requestId("b");
-    return new Promise<void>((resolve) => {
-      barriers.set(id, { resolve, timer: setTimeout(() => settleBarrier(id), barrierTimeoutMs) });
-      send({ type: "sync-barrier", id }).catch(() => settleBarrier(id));
+    return new Promise<boolean>((resolve) => {
+      barriers.set(id, { resolve, timer: setTimeout(() => settleBarrier(id, false), barrierTimeoutMs) });
+      send({ type: "sync-barrier", id }).catch(() => settleBarrier(id, false));
     });
   }
 
@@ -218,6 +270,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
     const listeners = new Listeners();
     let status: SyncStatus = "idle";
     let broken = false;
+    let pending: PendingCollectionBatch<Entity> | null = null;
     let snapshot: readonly Entity[] | null = null;
 
     function changed(): void {
@@ -229,13 +282,19 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       return overlays.apply(key, base.get(key)?.entity);
     }
 
-    function values(): readonly Entity[] {
-      if (snapshot) return snapshot;
+    function viewList(): Entity[] {
+      if (overlays.isEmpty()) return Array.from(base.values(), (entry) => entry.entity);
       const list: Entity[] = [];
       for (const key of new Set([...base.keys(), ...overlays.keys()])) {
         const entity = view(key);
         if (entity !== undefined) list.push(entity);
       }
+      return list;
+    }
+
+    function values(): readonly Entity[] {
+      if (snapshot) return snapshot;
+      const list = viewList();
       if (spec.compare) list.sort(spec.compare);
       snapshot = list;
       return list;
@@ -245,8 +304,16 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       report(error);
       broken = true;
       status = "unavailable";
+      pending = null;
       base.clear();
       sendQuietly({ type: "sync-unsubscribe", collection: name });
+      changed();
+    }
+
+    function commit(batch: PendingCollectionBatch<Entity>): void {
+      for (const key of batch.deletes) base.delete(key);
+      for (const [key, entry] of batch.upserts) base.set(key, entry);
+      status = "synced";
       changed();
     }
 
@@ -268,6 +335,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
     const runtime: Runtime = {
       subscribe() {
         if (broken) return;
+        pending = null;
         if (base.size > SYNC_LIMITS.haveEntries) base.clear();
         status = "syncing";
         const have: SyncKeyVersion[] = [...base].map(([key, entry]) => [key, entry.version] as const);
@@ -281,7 +349,8 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
         changed();
       },
       receive(message) {
-        if (message.type !== "sync-changes" || status === "unavailable" || status === "idle") return;
+        if (message.type !== "sync-changes" || status === "unavailable" || status === "idle" || status === "stale")
+          return;
         const decoded: { key: string; version: string; entity: Entity }[] = [];
         try {
           for (const upsert of message.upserts) {
@@ -293,23 +362,39 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
           fail(error);
           return;
         }
-        for (const key of message.deletes) base.delete(key);
-        for (const entry of decoded) base.set(entry.key, { version: entry.version, entity: entry.entity });
-        if (message.synced) status = "synced";
-        changed();
+        pending ??= { upserts: new Map(), deletes: new Set() };
+        const batch = pending;
+        for (const key of message.deletes) {
+          batch.upserts.delete(key);
+          batch.deletes.add(key);
+        }
+        for (const entry of decoded) {
+          batch.deletes.delete(entry.key);
+          batch.upserts.set(entry.key, { version: entry.version, entity: entry.entity });
+        }
+        if (batch.upserts.size + batch.deletes.size > SYNC_LIMITS.haveEntries) {
+          fail(new Error("Sync change batch is too large."));
+          return;
+        }
+        if (!message.synced) return;
+        pending = null;
+        commit(batch);
       },
       unavailable() {
         status = "unavailable";
+        pending = null;
         base.clear();
         changed();
       },
       pause() {
+        pending = null;
         if (status !== "synced" && status !== "syncing") return;
         status = "stale";
         changed();
       },
       close() {
         status = "idle";
+        pending = null;
         listeners.clear();
       },
     };
@@ -320,21 +405,14 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
     spec: SyncLogSpec<Entity>,
     name: string,
     limit: number,
+    maxRows: number | null,
     decodeMeta: ((value: unknown) => Meta) | undefined,
   ): { runtime: Runtime; handle: SyncLog<Entity, Meta> } {
-    const base = new Map<string, SyncLogEntry<Entity>>();
+    let base = new Map<string, SyncLogEntry<Entity>>();
+    let references = new Map<string, Entity>();
     const overlays = new Overlays<SyncLogEntry<Entity>>();
     const listeners = new Listeners();
-    const references = new Map<string, Entity>();
-    const pages = new Map<
-      string,
-      {
-        rows: SyncLogEntry<Entity>[];
-        references: (readonly [string, Entity])[];
-        resolve(): void;
-        reject(error: Error): void;
-      }
-    >();
+    const pages = new Map<string, PendingPage<Entity>>();
     let status: SyncStatus = "idle";
     let broken = false;
     let cursor: string | null = null;
@@ -342,6 +420,9 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
     let olderCursor: string | null = null;
     let complete = false;
     let awaitingReset = false;
+    let hasLoadedOlder = false;
+    let rewindowing = false;
+    let pending: PendingLogBatch<Entity, Meta> | null = null;
     let loading: Promise<void> | null = null;
     let snapshot: readonly SyncLogEntry<Entity>[] | null = null;
     let referenceSnapshot: ReadonlyMap<string, Entity> | null = null;
@@ -361,13 +442,19 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       return overlays.apply(key, base.get(key));
     }
 
-    function rows(): readonly SyncLogEntry<Entity>[] {
-      if (snapshot) return snapshot;
+    function viewList(): SyncLogEntry<Entity>[] {
+      if (overlays.isEmpty()) return [...base.values()];
       const list: SyncLogEntry<Entity>[] = [];
       for (const key of new Set([...base.keys(), ...overlays.keys()])) {
         const entry = view(key);
         if (entry !== undefined) list.push(entry);
       }
+      return list;
+    }
+
+    function rows(): readonly SyncLogEntry<Entity>[] {
+      if (snapshot) return snapshot;
+      const list = viewList();
       list.sort(compareEntries);
       snapshot = list;
       return list;
@@ -395,42 +482,200 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       });
     }
 
-    function dropPages(): void {
-      for (const page of pages.values()) page.resolve();
-      pages.clear();
+    function settlePage(id: string, error: SyncLogAbortError | null): void {
+      const page = pages.get(id);
+      if (!page) return;
+      pages.delete(id);
+      page.cleanup();
+      if (error) page.reject(error);
+      else page.resolve();
+    }
+
+    function dropPages(reason: SyncLogAbortReason): void {
+      for (const id of [...pages.keys()]) settlePage(id, new SyncLogAbortError(reason));
       loading = null;
+    }
+
+    function discardBatch(): void {
+      pending = null;
+      rewindowing = false;
     }
 
     function fail(error: unknown): void {
       report(error);
       broken = true;
       status = "unavailable";
+      discardBatch();
       base.clear();
       references.clear();
       cursor = null;
       meta = undefined;
-      dropPages();
+      dropPages("closed");
       sendQuietly({ type: "sync-unsubscribe", collection: name });
       changed();
     }
 
-    function loadOlder(pageLimit?: number): Promise<void> {
-      if (loading) return loading;
-      if (status !== "synced" || olderCursor === null || complete) return Promise.resolve();
-      const id = requestId("p");
-      const before = olderCursor;
-      loading = new Promise<void>((resolve, reject) => {
-        pages.set(id, { rows: [], references: [], resolve, reject });
+    function startLoad(
+      id: string,
+      before: string,
+      pageLimit: number | undefined,
+      options: SyncLogLoadOptions,
+    ): Promise<void> {
+      return new Promise<void>((resolve, reject) => {
+        const signal = options.signal;
+        const onAbort = () => settlePage(id, new SyncLogAbortError("aborted"));
+        const timer = setTimeout(
+          () => settlePage(id, new SyncLogAbortError("timeout")),
+          options.timeoutMs ?? pageTimeoutMs,
+        );
+        signal?.addEventListener("abort", onAbort, { once: true });
+        const cleanup = () => {
+          clearTimeout(timer);
+          signal?.removeEventListener("abort", onAbort);
+        };
+        pages.set(id, { rows: [], references: [], resolve, reject, cleanup });
         send({ type: "sync-log-older", log: name, id, before, limit: boundedLimit(pageLimit ?? limit) }).catch(
           (error: unknown) => {
+            if (!pages.has(id)) return;
             pages.delete(id);
+            cleanup();
             reject(error instanceof Error ? error : new Error("Sync request failed."));
           },
         );
-      }).finally(() => {
-        loading = null;
       });
-      return loading;
+    }
+
+    function loadOlder(pageLimit?: number, options: SyncLogLoadOptions = {}): Promise<void> {
+      if (loading) return loading;
+      if (olderCursor === null || complete) return Promise.resolve();
+      if (status !== "synced") return Promise.reject(new SyncLogAbortError("offline"));
+      if (options.signal?.aborted) return Promise.reject(new SyncLogAbortError("aborted"));
+      const request = startLoad(requestId("p"), olderCursor, pageLimit, options).finally(() => {
+        if (loading === request) loading = null;
+      });
+      loading = request;
+      void request.catch(() => undefined);
+      return request;
+    }
+
+    function receivePage(message: Extract<SyncServerMessage, { type: "sync-log-page" }>): void {
+      const page = pages.get(message.id);
+      if (!page) return;
+      try {
+        page.rows.push(...decodeRows(message.rows));
+        page.references.push(...decodeReferences(message.references));
+      } catch (error) {
+        fail(error);
+        return;
+      }
+      if (!message.done) return;
+      for (const entry of page.rows) {
+        if (base.has(entry.key)) continue;
+        base.set(entry.key, entry);
+        hasLoadedOlder = true;
+      }
+      for (const [key, entity] of page.references) references.set(key, entity);
+      olderCursor = message.olderCursor;
+      complete = message.olderCursor === null;
+      settlePage(message.id, null);
+      changed();
+    }
+
+    function addToBatch(
+      batch: PendingLogBatch<Entity, Meta>,
+      message: Extract<SyncServerMessage, { type: "sync-log-changes" }>,
+      decoded: readonly SyncLogEntry<Entity>[],
+      decodedReferences: readonly (readonly [string, Entity])[],
+      decodedMeta: { value: Meta } | null,
+    ): void {
+      for (const key of message.deletes) {
+        batch.rows.delete(key);
+        batch.references.delete(key);
+        batch.deletes.add(key);
+      }
+      for (const entry of decoded) {
+        batch.rows.set(entry.key, entry);
+        if (batch.references.has(entry.key)) batch.references.set(entry.key, entry.entity);
+      }
+      for (const [key, entity] of decodedReferences) batch.references.set(key, entity);
+      if (decodedMeta) batch.meta = decodedMeta;
+      batch.cursor = message.cursor;
+    }
+
+    function commitReset(batch: PendingLogBatch<Entity, Meta>): void {
+      base = new Map(batch.rows);
+      references = new Map(batch.references);
+      meta = batch.meta ? batch.meta.value : undefined;
+      olderCursor = batch.olderCursor;
+      complete = batch.olderCursor === null;
+      hasLoadedOlder = false;
+      rewindowing = false;
+      dropPages("reset");
+    }
+
+    function commitDiff(batch: PendingLogBatch<Entity, Meta>): void {
+      for (const key of batch.deletes) {
+        base.delete(key);
+        references.delete(key);
+      }
+      const oldest = complete ? null : oldestOrder();
+      for (const entry of batch.rows.values()) {
+        if (references.has(entry.key)) references.set(entry.key, entry.entity);
+        if (oldest === null || base.has(entry.key) || entry.order >= oldest) base.set(entry.key, entry);
+      }
+      for (const [key, entity] of batch.references) references.set(key, entity);
+      if (batch.meta) meta = batch.meta.value;
+    }
+
+    function rewindowIfLong(): void {
+      if (maxRows === null || base.size <= maxRows || hasLoadedOlder || loading || rewindowing) return;
+      rewindowing = true;
+      send({ type: "sync-log-subscribe", log: name, after: null, limit }).catch(() => {
+        rewindowing = false;
+      });
+    }
+
+    function receiveChanges(message: Extract<SyncServerMessage, { type: "sync-log-changes" }>): void {
+      if (pending === null && awaitingReset && !message.reset) return;
+      if (pending !== null && message.reset) {
+        fail(new Error("Sync log reset is not the first chunk of a batch."));
+        return;
+      }
+      let decoded: SyncLogEntry<Entity>[];
+      let decodedReferences: (readonly [string, Entity])[];
+      let decodedMeta: { value: Meta } | null = null;
+      try {
+        decoded = decodeRows(message.rows);
+        decodedReferences = decodeReferences(message.references);
+        if (decodeMeta && message.meta !== undefined) decodedMeta = { value: decodeMeta(message.meta) };
+      } catch (error) {
+        fail(error);
+        return;
+      }
+      awaitingReset = false;
+      pending ??= {
+        reset: message.reset,
+        olderCursor: message.olderCursor,
+        rows: new Map(),
+        deletes: new Set(),
+        references: new Map(),
+        meta: null,
+        cursor: message.cursor,
+      };
+      const batch = pending;
+      addToBatch(batch, message, decoded, decodedReferences, decodedMeta);
+      if (batch.rows.size + batch.deletes.size + batch.references.size > SYNC_LIMITS.haveEntries) {
+        fail(new Error("Sync log change batch is too large."));
+        return;
+      }
+      if (!message.synced) return;
+      pending = null;
+      if (batch.reset) commitReset(batch);
+      else commitDiff(batch);
+      cursor = batch.cursor;
+      status = "synced";
+      changed();
+      if (!batch.reset) rewindowIfLong();
     }
 
     const handle: SyncLog<Entity, Meta> = {
@@ -456,94 +701,39 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
     const runtime: Runtime = {
       subscribe() {
         if (broken) return;
+        discardBatch();
         status = "syncing";
         awaitingReset = cursor === null;
-        dropPages();
+        dropPages("offline");
         sendQuietly({ type: "sync-log-subscribe", log: name, after: cursor, limit });
         changed();
       },
       receive(message) {
         if (status === "unavailable" || status === "idle" || status === "stale") return;
-        if (message.type === "sync-log-page") {
-          const page = pages.get(message.id);
-          if (!page) return;
-          try {
-            page.rows.push(...decodeRows(message.rows));
-            page.references.push(...decodeReferences(message.references));
-          } catch (error) {
-            pages.delete(message.id);
-            page.resolve();
-            fail(error);
-            return;
-          }
-          if (!message.done) return;
-          pages.delete(message.id);
-          for (const entry of page.rows) if (!base.has(entry.key)) base.set(entry.key, entry);
-          for (const [key, entity] of page.references) references.set(key, entity);
-          olderCursor = message.olderCursor;
-          complete = message.olderCursor === null;
-          page.resolve();
-          changed();
-          return;
-        }
-        if (message.type !== "sync-log-changes") return;
-        if (awaitingReset && !message.reset) return;
-        awaitingReset = false;
-        let decoded: SyncLogEntry<Entity>[];
-        let decodedReferences: (readonly [string, Entity])[];
-        let decodedMeta: { value: Meta } | null = null;
-        try {
-          decoded = decodeRows(message.rows);
-          decodedReferences = decodeReferences(message.references);
-          if (decodeMeta && message.meta !== undefined) decodedMeta = { value: decodeMeta(message.meta) };
-        } catch (error) {
-          fail(error);
-          return;
-        }
-        if (message.reset) {
-          base.clear();
-          references.clear();
-          meta = undefined;
-          dropPages();
-          olderCursor = message.olderCursor;
-          complete = message.olderCursor === null;
-        }
-        for (const key of message.deletes) {
-          base.delete(key);
-          references.delete(key);
-        }
-        const oldest = complete ? null : oldestOrder();
-        for (const entry of decoded) {
-          if (references.has(entry.key)) references.set(entry.key, entry.entity);
-          if (message.reset || oldest === null || base.has(entry.key) || entry.order >= oldest)
-            base.set(entry.key, entry);
-        }
-        for (const [key, entity] of decodedReferences) references.set(key, entity);
-        if (decodedMeta) meta = decodedMeta.value;
-        if (message.synced) {
-          cursor = message.cursor;
-          status = "synced";
-        }
-        changed();
+        if (message.type === "sync-log-page") receivePage(message);
+        else if (message.type === "sync-log-changes") receiveChanges(message);
       },
       unavailable() {
         status = "unavailable";
+        discardBatch();
         base.clear();
         references.clear();
         cursor = null;
         meta = undefined;
-        dropPages();
+        dropPages("offline");
         changed();
       },
       pause() {
+        discardBatch();
         if (status !== "synced" && status !== "syncing") return;
         status = "stale";
-        dropPages();
+        dropPages("offline");
         changed();
       },
       close() {
         status = "idle";
-        dropPages();
+        discardBatch();
+        dropPages("closed");
         listeners.clear();
       },
     };
@@ -566,8 +756,15 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       param: string,
       logOptions?: SyncLogOptions<Meta>,
     ): SyncLog<Entity, Meta> {
+      const limit = boundedLimit(logOptions?.limit);
       return register(
-        createLog(spec, syncName(spec.name, param), boundedLimit(logOptions?.limit), logOptions?.decodeMeta),
+        createLog(
+          spec,
+          syncName(spec.name, param),
+          limit,
+          windowRows(limit, logOptions?.maxRows),
+          logOptions?.decodeMeta,
+        ),
       );
     },
     has: (name) => runtimes.has(name),
@@ -582,7 +779,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       if (disposed) return;
       switch (message.type) {
         case "sync-barrier":
-          settleBarrier(message.id);
+          settleBarrier(message.id, true);
           return;
         case "sync-unavailable":
           runtimes.get(message.collection)?.unavailable();
@@ -609,7 +806,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
     dispose(): void {
       if (disposed) return;
       disposed = true;
-      for (const id of [...barriers.keys()]) settleBarrier(id);
+      for (const id of [...barriers.keys()]) settleBarrier(id, false);
       for (const runtime of runtimes.values()) runtime.close();
     },
   };
