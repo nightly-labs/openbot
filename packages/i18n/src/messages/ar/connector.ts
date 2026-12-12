@@ -226,6 +226,12 @@ export const messages = {
   "connector.discord.connectStepReturn": "يتابع مربع الحوار هذا عندما ينتهي Discord",
   "connector.discord.connectInDiscord": "الربط في Discord",
   "connector.discord.connectWaiting": "في انتظار Discord. أكمل التفويض في المتصفح.",
+  "connector.messaging.pasteLinkLabel": "الرابط من صفحة المتصفح",
+  "connector.messaging.pasteLinkHint":
+    "لم يُفتح OpenBot من المتصفح؟ في تلك الصفحة، اختر نسخ الرابط، ثم الصق الرابط هنا.",
+  "connector.messaging.pasteLinkFinish": "إنهاء الاتصال",
+  "connector.messaging.pasteLinkFailed":
+    "لم يعمل هذا الرابط. انسخ الرابط مرة أخرى من صفحة المتصفح، أو أغلق هذه النافذة واتصل من جديد.",
   "connector.discord.agentStepTitle": "إضافة Discord Orchestrator",
   "connector.discord.agentStepDescription":
     "يجيب هذا الوكيل الجديد عن كل ما يرسله الأشخاص إلى @OpenBot في {workspace}.",

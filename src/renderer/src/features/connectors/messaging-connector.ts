@@ -41,6 +41,7 @@ export interface MessagingApi {
   discordAccess: (workspaceId: string) => Promise<DiscordAccess>;
   discordRoles: (workspaceId: string) => Promise<DiscordRoleList>;
   setDiscordAccess: (workspaceId: string, allowedRoles: MessagingRole[]) => Promise<DiscordAccess>;
+  finishInstall?: ((link: string) => Promise<boolean>) | undefined;
 }
 
 export function localMessagingApi(messaging: () => MessagingDesktopApi = () => window.openbot.messaging): MessagingApi {
@@ -84,6 +85,7 @@ export function localMessagingApi(messaging: () => MessagingDesktopApi = () => w
     discordAccess: (workspaceId) => messaging().getDiscordAccess({ workspaceId }),
     discordRoles: (workspaceId) => messaging().listDiscordRoles({ workspaceId }),
     setDiscordAccess: (workspaceId, allowedRoles) => messaging().setDiscordAccess({ workspaceId, allowedRoles }),
+    finishInstall: (link) => messaging().finishMessagingInstall({ link }),
   };
 }
 
@@ -278,6 +280,14 @@ export function createMessagingConnector(
     };
 
   const connect = () => run(() => api.connect({ platform }), "connect_started");
+  const finishInstall = api.finishInstall;
+  const finishLink = finishInstall
+    ? async (link: string) => {
+        const finished = await finishInstall(link).catch(() => false);
+        if (finished) reload();
+        return finished;
+      }
+    : undefined;
   const discordAccess: DiscordAccessControl = {
     allowed: (workspaceId) => access.allowed[workspaceId] ?? null,
     loadRoles: async (workspaceId) => (await api.discordRoles(workspaceId)).roles,
@@ -322,6 +332,7 @@ export function createMessagingConnector(
         },
         onRetry: reload,
         onConnectWorkspace: connect,
+        onFinishLink: finishLink,
         onDisconnectWorkspace: shared.disconnect,
         onDisconnectAll: shared.disconnectAll,
         onReconnect: shared.reconnect,

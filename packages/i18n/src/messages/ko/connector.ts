@@ -178,6 +178,12 @@ export const messages = {
   "connector.discord.connectStepReturn": "Discord에서 마치면 이 대화상자가 이어져요",
   "connector.discord.connectInDiscord": "Discord에서 연결",
   "connector.discord.connectWaiting": "Discord 대기 중이에요. 브라우저에서 승인을 마쳐 주세요.",
+  "connector.messaging.pasteLinkLabel": "브라우저 페이지의 링크",
+  "connector.messaging.pasteLinkHint":
+    "브라우저에서 OpenBot이 열리지 않았나요? 그 페이지에서 링크 복사를 선택한 다음 여기에 링크를 붙여넣으세요.",
+  "connector.messaging.pasteLinkFinish": "연결 완료",
+  "connector.messaging.pasteLinkFailed":
+    "이 링크가 작동하지 않았습니다. 브라우저 페이지에서 링크를 다시 복사하거나, 이 창을 닫고 다시 연결하세요.",
   "connector.discord.agentStepTitle": "Discord 오케스트레이터 추가",
   "connector.discord.agentStepDescription": "이 새 에이전트가 {workspace}에서 @OpenBot에 보내는 모든 요청에 답해요.",
   "connector.discord.orchestratorName": "Discord 오케스트레이터",

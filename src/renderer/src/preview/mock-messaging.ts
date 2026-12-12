@@ -174,6 +174,7 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
     reconnectSlackWorkspace: slack.reconnect,
     setSlackEnabled: slack.setEnabled,
     addSlackOrchestrator: slack.addOrchestrator,
+    finishMessagingInstall: async () => false,
     getDiscordOverview: discord.overview,
     connectDiscordGuild: discord.connect,
     disconnectDiscordGuild: discord.disconnect,

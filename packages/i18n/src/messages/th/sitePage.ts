@@ -42,6 +42,8 @@ export const messages = {
   "sitePage.connect.restartHint": "ใน OpenBot ให้เปิด {marketplace} แล้ว {apps} แล้ว {name} จากนั้นเลือก {connect}",
   "sitePage.connect.notOpened":
     "เปิด OpenBot แล้วลองอีกครั้ง หากไม่มี OpenBot ในคอมพิวเตอร์เครื่องนี้ ให้ดาวน์โหลดแล้วเชื่อมต่อ {name} จากแอป",
+  "sitePage.connect.notOpenedCopy":
+    "ถ้า OpenBot เปิดอยู่ ให้เลือก คัดลอกลิงก์ แล้ววางลิงก์ในหน้าต่าง {name} ใน OpenBot ถ้าไม่มี OpenBot ในคอมพิวเตอร์เครื่องนี้ ให้ดาวน์โหลดแล้วเชื่อมต่อ {name} จากแอป",
   "sitePage.openApp.title": "ไม่มีอะไรเปิดขึ้นมาใช่ไหม",
   "sitePage.openApp.dismiss": "ไว้ทีหลัง",
   "sitePage.billing.pageTitle": "การเรียกเก็บเงินของ OpenBot",

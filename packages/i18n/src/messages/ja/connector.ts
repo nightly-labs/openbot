@@ -196,6 +196,12 @@ export const messages = {
   "connector.discord.connectStepReturn": "Discord での操作が終わると、このダイアログが続行します",
   "connector.discord.connectInDiscord": "Discord で接続",
   "connector.discord.connectWaiting": "Discord を待っています。ブラウザーで認証を完了してください。",
+  "connector.messaging.pasteLinkLabel": "ブラウザーのページのリンク",
+  "connector.messaging.pasteLinkHint":
+    "ブラウザーから OpenBot が開きませんでしたか？そのページで「リンクをコピー」を選び、ここにリンクを貼り付けてください。",
+  "connector.messaging.pasteLinkFinish": "接続を完了",
+  "connector.messaging.pasteLinkFailed":
+    "このリンクは使えませんでした。ブラウザーのページからもう一度リンクをコピーするか、このウィンドウを閉じて接続し直してください。",
   "connector.discord.agentStepTitle": "Discord Orchestrator を追加",
   "connector.discord.agentStepDescription":
     "この新しいエージェントは、{workspace} で @OpenBot に送られたすべてのメッセージに回答します。",

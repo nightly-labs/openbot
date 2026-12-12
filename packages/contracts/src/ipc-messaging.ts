@@ -103,6 +103,10 @@ export interface HostDiscordAccessInput {
 
 export type HostSetDiscordAccessInput = SetDiscordAccessInput;
 
+export interface FinishMessagingInstallInput {
+  link: string;
+}
+
 export type SlackOverview = MessagingOverview;
 export type SlackWorkspaceInput = MessagingWorkspaceInput;
 export type SetSlackEnabledInput = SetMessagingEnabledInput;

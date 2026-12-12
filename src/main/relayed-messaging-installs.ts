@@ -1,6 +1,7 @@
 import { decodeRecord, requiredBoolean } from "@openbot/contracts/ipc-decoding";
 import { CONNECTORS_ROUTES } from "@openbot/contracts/team-protocol/connectors-v1";
 import { Effect } from "effect";
+import type { MessagingService } from "../backend/messaging/messaging-service";
 import type { ResponseDecoder } from "./remote-host-decoding";
 import type { RemoteRequestInit } from "./remote-server-client";
 import type { RemoteWorkflowError } from "./remote-service-effects";
@@ -53,4 +54,20 @@ export class RelayedMessagingInstalls {
     const now = Date.now();
     for (const [nonce, pending] of this.#pending) if (pending.expiresAt < now) this.#pending.delete(nonce);
   }
+}
+
+export function completeMessagingInstall(
+  messaging: Pick<MessagingService, "completeSlackWorkspace" | "completeDiscordGuild">,
+  relayed: RelayedMessagingInstalls,
+  platform: RelayedPlatform,
+  nonce: string,
+  grant: string,
+) {
+  const completed =
+    platform === "slack"
+      ? messaging.completeSlackWorkspace(nonce, grant)
+      : messaging.completeDiscordGuild(nonce, grant);
+  return completed.pipe(
+    Effect.flatMap((accepted) => (accepted ? Effect.succeed(true) : relayed.forward(platform, nonce, grant))),
+  );
 }

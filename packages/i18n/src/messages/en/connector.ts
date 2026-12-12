@@ -191,6 +191,12 @@ export const messages = defineMessages("connector", {
   "connector.discord.connectStepReturn": "This dialog continues when Discord is done",
   "connector.discord.connectInDiscord": "Connect in Discord",
   "connector.discord.connectWaiting": "Waiting for Discord. Finish the authorization in your browser.",
+  "connector.messaging.pasteLinkLabel": "Link from the browser page",
+  "connector.messaging.pasteLinkHint":
+    "Did OpenBot not open from the browser? On that page, select Copy link, then paste the link here.",
+  "connector.messaging.pasteLinkFinish": "Finish connection",
+  "connector.messaging.pasteLinkFailed":
+    "This link did not work. Copy the link again from the browser page, or close this window and connect again.",
   "connector.discord.agentStepTitle": "Add the Discord Orchestrator",
   "connector.discord.agentStepDescription":
     "This new agent answers everything that people send to @OpenBot in {workspace}.",

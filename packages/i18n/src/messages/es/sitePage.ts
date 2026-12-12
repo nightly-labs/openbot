@@ -48,6 +48,8 @@ export const messages = {
   "sitePage.connect.restartHint": "En OpenBot, abre {marketplace}, luego {apps}, luego {name}, y selecciona {connect}.",
   "sitePage.connect.notOpened":
     "Inicia OpenBot y vuelve a intentarlo. Si OpenBot no está en este ordenador, descárgalo y conecta {name} desde la app.",
+  "sitePage.connect.notOpenedCopy":
+    "Si OpenBot está abierto, selecciona Copiar enlace y pega el enlace en la ventana de {name} en OpenBot. Si OpenBot no está en este equipo, descárgalo y conecta {name} desde la app.",
   "sitePage.openApp.title": "¿No se abrió nada?",
   "sitePage.openApp.dismiss": "Ahora no",
   "sitePage.billing.pageTitle": "Facturación de OpenBot",

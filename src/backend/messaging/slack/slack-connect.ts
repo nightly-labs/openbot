@@ -34,7 +34,9 @@ export class SlackConnect {
     const pending = this.#pending.get(nonce);
     if (!pending) return null;
     this.#pending.delete(nonce);
-    return yield* connectIo(() => openSlackWorkspaceGrant(pending.privateKey, nonce, grant));
+    return yield* connectIo(() => openSlackWorkspaceGrant(pending.privateKey, nonce, grant)).pipe(
+      Effect.tapError(() => Effect.sync(() => this.#pending.set(nonce, pending))),
+    );
   });
 
   readonly unlink = Effect.fnUntraced(function* (this: SlackConnect, workspaceId: string) {

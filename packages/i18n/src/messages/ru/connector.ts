@@ -215,6 +215,12 @@ export const messages = {
   "connector.discord.connectStepReturn": "Когда Discord закончит, это окно продолжит работу",
   "connector.discord.connectInDiscord": "Подключить через Discord",
   "connector.discord.connectWaiting": "Ждём Discord. Завершите авторизацию в браузере.",
+  "connector.messaging.pasteLinkLabel": "Ссылка со страницы в браузере",
+  "connector.messaging.pasteLinkHint":
+    "OpenBot не открылся из браузера? На той странице выберите «Копировать ссылку» и вставьте ссылку сюда.",
+  "connector.messaging.pasteLinkFinish": "Завершить подключение",
+  "connector.messaging.pasteLinkFailed":
+    "Эта ссылка не сработала. Скопируйте ссылку ещё раз со страницы в браузере или закройте это окно и подключитесь снова.",
   "connector.discord.agentStepTitle": "Добавьте Discord Orchestrator",
   "connector.discord.agentStepDescription":
     "Этот новый агент отвечает на всё, что люди отправляют @OpenBot на сервере {workspace}.",

@@ -116,7 +116,11 @@ const context = createSimpleContext({
           onePassword: () => onePassword,
           bitwarden: () => bitwarden,
           passwordManagers: () => passwordManagers,
-          messaging: hostMessagingApi(() => target()?.id),
+          messaging: hostMessagingApi(
+            () => target()?.id,
+            () => window.openbot.messaging,
+            (link) => window.openbot.messaging.finishMessagingInstall({ link }),
+          ),
           whatsapp: () => whatsapp,
           whatsappAgent,
         },

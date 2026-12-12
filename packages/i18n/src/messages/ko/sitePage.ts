@@ -46,6 +46,8 @@ export const messages = {
     "OpenBot에서 {marketplace}, {apps}, {name}을(를) 차례로 열고 {connect}을(를) 선택해 주세요.",
   "sitePage.connect.notOpened":
     "OpenBot을 실행한 다음 다시 시도해 주세요. 이 컴퓨터에 OpenBot이 없다면 다운로드해서 앱에서 {name}을(를) 연결해 주세요.",
+  "sitePage.connect.notOpenedCopy":
+    "OpenBot이 열려 있으면 링크 복사를 선택한 다음 OpenBot의 {name} 창에 링크를 붙여넣으세요. 이 컴퓨터에 OpenBot이 없으면 다운로드한 다음 앱에서 {name}을(를) 연결하세요.",
   "sitePage.openApp.title": "아무것도 열리지 않았나요?",
   "sitePage.openApp.dismiss": "나중에",
   "sitePage.billing.pageTitle": "OpenBot 결제",

@@ -79,6 +79,7 @@ export function messagingConnectText(t: AppTranslate, platform: WebMessagingInst
       connect,
     }),
     openAppFallback: openAppFallbackText(t, t("sitePage.connect.notOpened", { name })),
+    openAppFallbackCopy: openAppFallbackText(t, t("sitePage.connect.notOpenedCopy", { name })),
   };
 }
 
@@ -92,7 +93,14 @@ function openAppFallbackText(t: AppTranslate, body: string) {
     windows: downloadFor("windows"),
     linux: downloadFor("linux"),
   };
-  return { title: t("sitePage.openApp.title"), body, dismiss: t("sitePage.openApp.dismiss"), download };
+  return {
+    title: t("sitePage.openApp.title"),
+    body,
+    dismiss: t("sitePage.openApp.dismiss"),
+    download,
+    copyLink: t("sitePage.marketplace.copyLink"),
+    copied: t("sitePage.marketplace.copied"),
+  };
 }
 
 export type OpenAppFallbackText = ReturnType<typeof openAppFallbackText>;

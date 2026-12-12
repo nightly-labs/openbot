@@ -61,7 +61,8 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { MessagingService } from "../../backend/messaging/messaging-service";
-import type { RelayedMessagingInstalls } from "../relayed-messaging-installs";
+import { parseDeepLink } from "../deep-link-router";
+import { completeMessagingInstall, type RelayedMessagingInstalls } from "../relayed-messaging-installs";
 import type { ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteRequestInit } from "../remote-server-client";
 import type { RemoteWorkflowError } from "../remote-service-effects";
@@ -72,6 +73,7 @@ import {
   parseAnswerWhatsAppRequestInput,
   parseConnectTelegramChatInput,
   parseConnectWhatsAppAgentInput,
+  parseFinishMessagingInstallInput,
   parseHostAddMessagingOrchestratorInput,
   parseHostMessagingConnectInput,
   parseHostMessagingPlatformInput,
@@ -96,9 +98,11 @@ interface MessagingIpcDependencies {
     MessagingService,
     | "slackOverview"
     | "connectSlackWorkspace"
+    | "completeSlackWorkspace"
     | "disconnectSlackWorkspace"
     | "discordOverview"
     | "connectDiscordGuild"
+    | "completeDiscordGuild"
     | "disconnectDiscordGuild"
     | "reconnect"
     | "setEnabled"
@@ -138,7 +142,7 @@ interface MessagingIpcDependencies {
       init?: RemoteRequestInit,
     ): Effect.Effect<T, RemoteWorkflowError>;
   };
-  relayedInstalls: Pick<RelayedMessagingInstalls, "remember">;
+  relayedInstalls: RelayedMessagingInstalls;
   openExternal: (url: string) => Promise<void>;
 }
 
@@ -148,6 +152,9 @@ const decodePage = (value: unknown): { url: string | null; nonce: string | null 
 };
 
 const decodeEmpty = (): null => null;
+
+const INSTALL_NONCE_LIMIT = 128;
+const INSTALL_GRANT_LIMIT = 16_384;
 
 const decodeDiscordAccess = (value: unknown): DiscordAccess => {
   if (!isDiscordAccess(value)) throw new Error("Invalid Discord access response.");
@@ -226,6 +233,14 @@ export function messagingIpcHandlers({
     if (platform !== "telegram" && page.nonce !== null) relayedInstalls.remember(platform, page.nonce, serverId);
     await openExternal(address);
   }
+  const finishInstall = (link: string): Promise<boolean> => {
+    const install = parseDeepLink(link);
+    if (install?.kind !== "slack-workspace" && install?.kind !== "discord-guild") return Promise.resolve(false);
+    if (install.nonce.length > INSTALL_NONCE_LIMIT || install.grant.length > INSTALL_GRANT_LIMIT)
+      return Promise.resolve(false);
+    const platform = install.kind === "slack-workspace" ? "slack" : "discord";
+    return runCauseEffect(completeMessagingInstall(messaging, relayedInstalls, platform, install.nonce, install.grant));
+  };
   const overview = (platform: ConnectorMessagingPlatform) =>
     platform === "slack"
       ? messaging.slackOverview()
@@ -249,6 +264,7 @@ export function messagingIpcHandlers({
       addSlackOrchestrator: payloadHandler(parseAddMessagingOrchestratorInput, (input) =>
         runCauseEffect(messaging.addOrchestrator("slack", input)),
       ),
+      finishMessagingInstall: payloadHandler(parseFinishMessagingInstallInput, ({ link }) => finishInstall(link)),
       getDiscordOverview: handler(() => messaging.discordOverview()),
       connectDiscordGuild: handler(() => runCauseEffect(Effect.asVoid(messaging.connectDiscordGuild(true)))),
       disconnectDiscordGuild: payloadHandler(parseMessagingWorkspaceInput, ({ workspaceId }) =>
