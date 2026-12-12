@@ -37,6 +37,7 @@ const match = (number: number, title: string) => ({
   title,
   html_url: `https://github.com/${repo}/issues/${number}`,
 });
+const longTitle = "Conversation disappears during workspace synchronization following restart of chat";
 const github = new GitHubInstallationTokens({
   clientId: "test",
   privateKey: key,
@@ -50,13 +51,24 @@ const github = new GitHubInstallationTokens({
     const query = new URL(url).searchParams.get("q");
     if (query?.includes("is:open"))
       return Response.json({
-        items: [match(5, "iOS setup"), match(17, "[Bug]: MCP 403 on iOS via VPN"), match(8, "Chat missing")],
+        items: [
+          match(5, "iOS setup"),
+          match(17, "[Bug]: MCP 403 on iOS via VPN"),
+          match(8, "Chat missing"),
+          match(23, longTitle),
+        ],
       });
     if (query?.includes("is:closed"))
       return Response.json({ items: [match(14, "MCP 403 on iOS via VPN"), match(9, "VPN settings")] });
     throw new Error("Unexpected request");
   },
 });
+assert.equal(feedbackSearchTerms(longTitle).length, 6);
+const chat = await Effect.runPromise(github.searchIssues(repo, feedbackSearchTerms("Chat")));
+assert.deepEqual(
+  chat.map((item) => item.number),
+  [8, 23],
+);
 const openOnly = await Effect.runPromise(github.searchIssues(repo, feedbackSearchTerms("iOS VPN MCP 403")));
 assert.deepEqual(
   openOnly.map((item) => item.number),
@@ -106,6 +118,7 @@ writeFileSync(
   JSON.stringify(
     {
       results,
+      chat,
       verifiedRequest: true,
       ignored: [
         "outside reporter",

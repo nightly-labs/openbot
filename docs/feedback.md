@@ -22,8 +22,12 @@ Only a GitHub organization member or owner can request a question this way.
 The service checks the last two pages of comments and verifies the account's owner mark.
 A reply from that account supersedes an earlier request. The app gets no comment text.
 
-The host checks recent reports when the chat is read or used. It checks one eligible report per read
-or send in up to 100 messages from the last 14 days. It caches checks for six hours per issue in memory. If the service is unavailable, the next chat visit can check again after five minutes.
+The host can check one recent report when a user opens a chat or sends a message in it.
+A notification, a preload or a background refresh does not request a check. On a joined server,
+both ends must support `feedback-check-v1` for the visit to request a check. If the client
+opens a cached chat without a host request, the next user message can still start a check.
+The host checks up to 100 messages from the last 14 days. It keeps the result for six hours
+per issue in memory. If the service is unavailable, it can try again after five minutes.
 A user who does not return to the chat can miss a question.
 
 ## Quality review

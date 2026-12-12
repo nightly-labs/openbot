@@ -4,6 +4,12 @@ import { isDynamicRecord, isOneOf, isString } from "./runtime-values";
 
 const ISSUE_FORM = "https://github.com/nightly-labs/openbot/issues/new?template=";
 
+export const FEEDBACK_CHECK_CAPABILITY = "feedback-check-v1";
+
+export function feedbackChatPath(path: string, openingChat: boolean): string {
+  return openingChat ? `${path}${path.includes("?") ? "&" : "?"}chat=1` : path;
+}
+
 export const FEEDBACK_REPOSITORY = "nightly-labs/openbot";
 
 export const FEEDBACK_KINDS = ["bug", "idea"] as const;
@@ -391,13 +397,17 @@ export function feedbackComment(feedback: Feedback): string {
 
 const TECHNICAL_TERM = /^(?:api|mcp|ios|vpn|ssh|cli|dns|acp|tcp|udp|tls|url|cpu|gpu|pdf|sso|otp|[45]\d{2})$/u;
 
-export function feedbackSearchTerms(title: string): string[] {
+export function feedbackTitleWords(title: string): string[] {
   const words = title
     .normalize("NFKC")
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => TECHNICAL_TERM.test(word) || (word.length >= 4 && !SEARCH_STOP_WORDS.has(word)));
-  return [...new Set(words)]
+  return [...new Set(words)];
+}
+
+export function feedbackSearchTerms(title: string): string[] {
+  return feedbackTitleWords(title)
     .sort((a, b) => Number(TECHNICAL_TERM.test(b)) - Number(TECHNICAL_TERM.test(a)) || b.length - a.length)
     .slice(0, 6);
 }

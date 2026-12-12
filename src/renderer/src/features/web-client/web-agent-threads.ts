@@ -1,3 +1,4 @@
+import { FEEDBACK_CHECK_CAPABILITY } from "@openbot/contracts/feedback";
 import type { ConversationSnapshot } from "@openbot/contracts/ipc";
 import { guardedDecoder } from "@openbot/contracts/ipc-decoding";
 import { AGENT_ARCHIVED_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-archived-threads-v1";
@@ -73,6 +74,7 @@ function webAgentTasksPort(
   branchable: () => boolean,
   queued: () => boolean,
   requested: () => boolean,
+  checksFeedback: () => boolean,
 ): AgentTasksPort {
   const run = async <A>(call: (request: TeamApiRequest) => Effect.Effect<A, TeamRequestError>) =>
     runTeamEffect(call(request()).pipe(Effect.mapError((error) => error.cause)));
@@ -108,7 +110,12 @@ function webAgentTasksPort(
       return queued() ? queue : undefined;
     },
     listArchivedTasks: (input) => run((host) => listArchivedAgentTasks(host, input)),
-    readTask: (input) => run((host) => readAgentTask(host, input).pipe(Effect.map(withoutPreviewUrls))),
+    readTask: (input) =>
+      run((host) =>
+        readAgentTask(host, input, input.openingChat === true && untrack(checksFeedback)).pipe(
+          Effect.map(withoutPreviewUrls),
+        ),
+      ),
     readTaskPage: (input) =>
       run((host) =>
         readAgentThreadPage(host, input).pipe(
@@ -146,7 +153,9 @@ export function createWebAgentThreads(options: {
   const branchable = () => workspace.state.capabilities.includes(AGENT_THREAD_BRANCHES_CAPABILITY);
   const queued = () => workspace.state.capabilities.includes(AGENT_THREAD_QUEUE_CAPABILITY);
   const requested = () => workspace.state.capabilities.includes(AGENT_THREAD_REQUESTS_CAPABILITY);
-  const port = webAgentTasksPort(options.request, branchable, queued, requested);
+  const port = webAgentTasksPort(options.request, branchable, queued, requested, () =>
+    workspace.state.capabilities.includes(FEEDBACK_CHECK_CAPABILITY),
+  );
   const tasks = createAgentTasks({
     port: () => port,
     activeAgentId: () => workspace.state.selectedId ?? undefined,

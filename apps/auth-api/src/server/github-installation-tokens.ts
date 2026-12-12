@@ -1,4 +1,4 @@
-import { FEEDBACK_QUESTIONS, type FeedbackFollowUp, feedbackSearchTerms } from "@openbot/contracts/feedback";
+import { FEEDBACK_QUESTIONS, type FeedbackFollowUp, feedbackTitleWords } from "@openbot/contracts/feedback";
 import {
   GITHUB_ROUTE_EVENTS,
   GITHUB_ROUTE_REPOSITORIES_LIMIT,
@@ -184,7 +184,7 @@ function rankFeedbackIssues(
 ): GitHubSimilarIssue[] {
   const candidates = items.flatMap((item) => {
     if (item.pull_request !== undefined) return [];
-    const words = feedbackSearchTerms(item.title);
+    const words = feedbackTitleWords(item.title);
     if (!terms.some((term) => words.includes(term))) return [];
     return [{ item, words, roots: new Set(words.map(wordRoot)) }];
   });

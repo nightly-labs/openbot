@@ -5,6 +5,7 @@ import { basename, dirname, join } from "node:path";
 import type { AccountLivePresence } from "@openbot/contracts/account-live";
 import { isValidAvatarImage } from "@openbot/contracts/avatar-images";
 import type { BillingPlanId } from "@openbot/contracts/billing";
+import { FEEDBACK_CHECK_CAPABILITY, feedbackChatPath } from "@openbot/contracts/feedback";
 import { type InviteLinkOptions, type InviteLinkPayload, parseInviteUrl } from "@openbot/contracts/invite-links";
 import type {
   AgentEvent,
@@ -1974,10 +1975,14 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     anchor: ConversationPageAnchor = { type: "latest" },
     limit = 50,
     serverId = this.#store.activeServerId,
+    openingChat = false,
   ): Effect.Effect<ConversationPage, RemoteWorkflowError> {
     return this.request(
       serverId,
-      `${TEAM_API_ROUTES.agent.conversationPage(agentId)}${pageQuery(anchor, limit)}`,
+      feedbackChatPath(
+        `${TEAM_API_ROUTES.agent.conversationPage(agentId)}${pageQuery(anchor, limit)}`,
+        openingChat && this.supportsCapability(serverId, FEEDBACK_CHECK_CAPABILITY),
+      ),
       decodeConversationPageFromHost,
     );
   }

@@ -7222,12 +7222,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     agentId: string,
     memberId: string,
   ): Effect.Effect<ConversationWithReadState, AgentLifecycleFailed> {
-    return this.#reader.readFor(agentId, memberId).pipe(
-      Effect.tap((snapshot) => Effect.sync(() => this.#checkFeedback(snapshot))),
-      Effect.mapError(
-        (failure) => new AgentLifecycleFailed({ operation: "readConversationFor", cause: failure.cause }),
-      ),
-    );
+    return this.#reader
+      .readFor(agentId, memberId)
+      .pipe(
+        Effect.mapError(
+          (failure) => new AgentLifecycleFailed({ operation: "readConversationFor", cause: failure.cause }),
+        ),
+      );
   }
 
   readConversationPageFor(

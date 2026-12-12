@@ -410,7 +410,8 @@ try {
   );
   const notice = sourceText("status.agent.feedbackFrequency", { issue: "9001" });
   const original = await runCauseEffect(agents.readConversation(agent.id));
-  await runCauseEffect(agents.readConversationPageFor(agent.id, PERSON.id, undefined, 20));
+  await runCauseEffect(agents.readConversationFor(agent.id, PERSON.id));
+  await runCauseEffect(agents.readConversationPageFor(agent.id, PERSON.id, { type: "latest" }, 20));
   pass("Background conversation reads do not contact GitHub", checkedIssues.length === 0);
   await runCauseEffect(agents.readConversationPageFor(agent.id, PERSON.id, { type: "latest" }, 20, undefined, "chat"));
   await waitFor("a check when the user opens the chat", () => checkedIssues.includes(9001));

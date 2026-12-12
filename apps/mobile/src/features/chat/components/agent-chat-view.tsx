@@ -30,6 +30,7 @@ import { sameAgentsApartFromMessage } from "@/features/workspace/model/directory
 import { showsOnline } from "@/features/workspace/model/server-status";
 import { hostAwaitsQuestion } from "@/features/workspace/model/thread-waits";
 import { currentText, useText } from "@/shared/lib/text";
+import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import {
   chatRowIndex,
   keptIdSet,
@@ -84,6 +85,9 @@ export function MobileChatView({
     return showsOnline(item) && current.canMarkUnreadFrom(agent.serverId);
   });
   const isFocused = useIsFocused();
+  const foreground = useAppForeground();
+  const viewingChat = useRef(false);
+  viewingChat.current = isFocused && foreground;
   const firstUnreadMessageId = useAgentFirstUnreadMessageId(agent.id);
   const respondToPrompt = useCallback(
     (agentId: string, input: RespondToPromptInput) => workspace().respondToPrompt(agentId, input),
@@ -248,7 +252,7 @@ export function MobileChatView({
       const kept = Boolean(conversationStore.get(agent.id));
       if (kept) setCatchingUp(true);
       try {
-        await loadConversation(agent.id, agent.serverId);
+        await loadConversation(agent.id, agent.serverId, viewingChat.current);
       } finally {
         if (kept && request.current === id) setCatchingUp(false);
       }
