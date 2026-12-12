@@ -1,4 +1,4 @@
 ### Fixed
 
-- When you turn off status reactions for a linked WhatsApp number, OpenBot no longer sends an
-  empty reaction after a reply. This also applies to groups that send every message to the agent.
+- OpenBot removes a WhatsApp status reaction only if it sent one. This stops empty reactions
+  when status reactions are off or a group sends every message to the agent.

@@ -56,7 +56,12 @@ import { createRoutineResults, resultText } from "../src/backend/routine-results
 import { SidebarLayoutStore } from "../src/backend/sidebar-layout-store";
 import { parseStartWhatsAppLinkInput, parseWhatsAppSenderInput } from "../src/main/ipc/messaging-inputs";
 
-const OUT = resolve(import.meta.dirname, "../.openbot-build/messaging-whatsapp-e2e");
+const reactionsOnly = process.argv.includes("--reactions-only");
+const OUT = resolve(
+  import.meta.dirname,
+  "../.openbot-build",
+  reactionsOnly ? "messaging-whatsapp-reactions-e2e" : "messaging-whatsapp-e2e",
+);
 const REPORT = join(OUT, "report.json");
 const root = await mkdtemp(join(tmpdir(), "openbot-whatsapp-e2e-"));
 const userData = join(root, "user-data");
@@ -67,6 +72,7 @@ const OWNER = "48600100200";
 const OWNER_JID = `${OWNER}@s.whatsapp.net`;
 const OWNER_LID = "777001";
 const FRIEND = "48600100300";
+const MENU_CONTACT = "48600100888";
 const UNCONFIRMED_CONTACT = "48600117557";
 const STRANGER = "48600100400";
 const LID_FRIEND = "48600100500";
@@ -99,12 +105,16 @@ const report: { steps: Step[]; passed: boolean; unverified: string[] } = {
   passed: false,
   unverified: [
     "The real WhatsApp servers and the Signal sessions: a fake socket stands in for Baileys. scripts/whatsapp-signal-e2e.ts checks the crypto; only a live smoke with two phones proves interop.",
-    "An agent turn: no provider runs, so no answer is posted. Status posts, answers and approvals of a real turn use the same adapter calls that the steps make directly.",
+    "No provider runs. The test supplies the agent events and answers.",
     "Media download, also the download of a file at arrival: it needs WhatsApp's media servers. A file that the step writes stands in for the saved copy.",
   ],
 };
 
 async function step(name: string, run: () => Promise<unknown>): Promise<void> {
+  if (!reactionsOnly) await reactionStep(name, run);
+}
+
+async function reactionStep(name: string, run: () => Promise<unknown>): Promise<void> {
   const entry: Step = { name, passed: false };
   report.steps.push(entry);
   try {
@@ -451,6 +461,7 @@ async function boot<T>(use: (services: Booted) => Promise<T>): Promise<T> {
     credentials,
     drivers: [whatsAppDriver({ runtime })],
     downloadsRoot: join(userData, "messaging-downloads"),
+    statusPath: join(userData, "messaging-status.json"),
     whatsapp: runtime,
     sidebar,
   });
@@ -581,7 +592,7 @@ async function linkState(messaging: MessagingService, done: (state: WhatsAppLink
   }, label);
 }
 
-try {
+async function run() {
   await step("pure rules: close codes, backoff, chunks and formatting", async () => {
     assert.equal(closeDecision(401, false, false, true), "fatal");
     assert.equal(closeDecision(403, false, false, true), "fatal");
@@ -641,7 +652,7 @@ try {
       return { error: failed.error };
     });
 
-    await step("link by QR code: the scan pairs, WhatsApp restarts, and the number connects", async () => {
+    await reactionStep("link by QR code: the scan pairs, WhatsApp restarts, and the number connects", async () => {
       assert.throws(() => parseStartWhatsAppLinkInput({ method: "code", phoneNumber: "12", ownNumber: true }));
       const started = await runCauseEffect(
         messaging.startWhatsAppLink(parseStartWhatsAppLinkInput({ method: "qr", ownNumber: true })),
@@ -727,7 +738,7 @@ try {
       return { agent: "Sales", ownChat: "setup text" };
     });
 
-    await step("orchestrator: one WhatsApp Orchestrator answers new conversations", async () => {
+    await reactionStep("orchestrator: one WhatsApp Orchestrator answers new conversations", async () => {
       const added = await runCauseEffect(messaging.addWhatsAppOrchestrator({}));
       const agent = agents.listAgents().find((candidate) => candidate.id === added.agentId);
       assert.equal(agent?.name, "WhatsApp Orchestrator");
@@ -1342,7 +1353,7 @@ try {
     });
 
     let groupThreadKey = "";
-    await step(
+    await reactionStep(
       "groups: only an allowed group, only a mention starts a conversation, and a reply continues it",
       async () => {
         const groups = await runCauseEffect(messaging.listWhatsAppGroups(OWNER));
@@ -1488,10 +1499,10 @@ try {
       agents.messaging.event({ type: "turn-completed", ...turn, status: "completed" }, scope);
     };
 
-    await step(
+    await reactionStep(
       "direct turns: a quiet answer sends no status, and disabled reactions send no removal (#26493, #29272)",
       async () => {
-        const contact = "48600100888";
+        const contact = MENU_CONTACT;
         const chat = `${contact}@s.whatsapp.net`;
         await runCauseEffect(messaging.addWhatsAppSender(OWNER, { id: contact, kind: "contact", name: "Rafa" }));
         const reacted = (messageId: string, text: string) =>
@@ -1508,7 +1519,15 @@ try {
         const quietId = quiet.key.id ?? "";
         await finishMessage(chat, quietId, "turn-direct-no-reply", "NO_REPLY");
         await until(() => reacted(quietId, ""), "the removed 👀 of the quiet direct turn");
+        const startedOn = message({ chat, text: "Check the menu." });
+        phone.current().receive([startedOn]);
+        const startedOnId = startedOn.key.id ?? "";
+        await until(() => reacted(startedOnId, "👀"), "the reaction before the switch goes off");
         await runCauseEffect(messaging.setWhatsAppStatusReactions(OWNER, false));
+        await finishMessage(chat, startedOnId, "turn-switch-off", "I checked the menu.");
+        await until(() => phone.textsTo(chat).includes("I checked the menu."), "the answer after the switch goes off");
+        assert.ok(reacted(startedOnId, ""), "A request kept its received reaction after the switch went off.");
+        assert.ok(!reacted(startedOnId, "✅"), "A request got a new reaction after the switch went off.");
         const menu = message({ chat, text: "Select a menu option." });
         phone.current().receive([menu]);
         await finishMessage(chat, menu.key.id ?? "", "turn-direct-menu", "NO_REPLY");
@@ -1518,7 +1537,22 @@ try {
         await until(() => phone.textsTo(chat).includes("The first option."), "the answer with reactions off");
         assert.ok(!phone.reactedTo(menu.key.id), "A quiet turn sent a reaction with reactions off.");
         assert.ok(!phone.reactedTo(choice.key.id), "An answered turn sent a reaction with reactions off.");
+        const startedOff = message({ chat, text: "Check again." });
+        phone.current().receive([startedOff]);
+        const startedOffId = startedOff.key.id ?? "";
+        await until(() => received(agents, chat, startedOffId), "the request before the switch goes on");
         await runCauseEffect(messaging.setWhatsAppStatusReactions(OWNER, true));
+        await finishMessage(chat, startedOffId, "turn-switch-on", "NO_REPLY");
+        const refused = message({ chat, text: "Check the menu again." });
+        const refusedId = refused.key.id ?? "";
+        phone.refused.set(chat, "463");
+        try {
+          phone.current().receive([refused]);
+          await until(() => reacted(refusedId, "👀"), "the refused reaction");
+        } finally {
+          phone.refused.delete(chat);
+        }
+        await finishMessage(chat, refusedId, "turn-refused-reaction", "NO_REPLY");
         const asked = message({ chat, text: "what time is it?" });
         phone.current().receive([asked]);
         const askedId = asked.key.id ?? "";
@@ -1537,10 +1571,12 @@ try {
         );
         assert.deepEqual(
           texts,
-          ["The first option.", "It is noon."],
+          ["I checked the menu.", "The first option.", "It is noon."],
           "The direct chat got a status, waiting or notice post.",
         );
         assert.ok(!toChat.some((sent) => "delete" in sent.content), "OpenBot deleted a message in the direct chat.");
+        assert.ok(!phone.reactedTo(startedOffId), "A quiet turn cleared a reaction that was never sent.");
+        assert.ok(!reacted(refusedId, ""), "A quiet turn cleared a reaction that WhatsApp refused.");
         assert.ok(!reacted(quietId, "✅"), "A quiet direct turn got the done reaction.");
         assert.ok(reacted(quietId, "👀") && reacted(askedId, "👀"), "A direct message did not get 👀.");
         return { directSends: toChat.length };
@@ -2022,7 +2058,7 @@ try {
       },
     );
 
-    await step(
+    await reactionStep(
       "every message: a group set to every message gives each message to one conversation, with no reaction (#6241)",
       async () => {
         const id = connectionId(agents);
@@ -2866,6 +2902,57 @@ try {
       },
     );
   });
+  if (reactionsOnly) {
+    await reactionStep("restart: cancel a request with both marked and unmarked messages", async () => {
+      const chat = `${MENU_CONTACT}@s.whatsapp.net`;
+      const marked = "IN-RESTART-MARKED";
+      const unmarked = "IN-RESTART-UNMARKED";
+      const merged = "IN-RESTART-MERGED";
+      await boot(async ({ agents, messaging, runtime }) => {
+        await until(() => connection(messaging)?.state === "connected", "the connection for the pending request");
+        const handle = runtime.get(credentials.get(connectionId(agents))?.storeId ?? "");
+        assert.ok(handle);
+        phone.current().receive([message({ chat, id: marked, text: "Check the menu." })]);
+        await until(() => phone.reactedTo(marked), "the first received reaction");
+        await runCauseEffect(messaging.setWhatsAppStatusReactions(OWNER, false));
+        phone.current().receive([message({ chat, id: unmarked, text: "Check the prices." })]);
+        await until(() => received(agents, chat, unmarked), "the request with reactions off");
+        await runCauseEffect(messaging.setWhatsAppStatusReactions(OWNER, true));
+        phone.current().receive([message({ chat, id: merged, text: "Also check the hours." })]);
+        await until(() => {
+          const sent = phone.sent.find(({ content }) => "react" in content && content.react.key?.id === merged);
+          return sent && handle.store.hasOutbound(sent.id);
+        }, "WhatsApp to confirm the reaction on the merged message");
+        await runCauseEffect(messaging.setWhatsAppStatusReactions(OWNER, false));
+      });
+      const from = phone.sent.length;
+      await boot(async ({ agents, messaging, mailbox }) => {
+        await until(() => connection(messaging)?.state === "connected", "the connection after the restart");
+        const link = agents.messaging.store.linkByKey(connectionId(agents), chat, "dm");
+        assert.ok(link);
+        const requests = mailbox.unresolvedMessagingDeliveries(link.linkId);
+        assert.equal(requests.length, 2);
+        assert.ok(
+          requests.some(({ delivery }) => mailbox.messagingOrigin(delivery.id)?.mergedMessageIds?.includes(merged)),
+        );
+        await runCauseEffect(agents.messaging.stop(link.linkId, MENU_CONTACT));
+        const reactions = () =>
+          phone.sent
+            .slice(from)
+            .flatMap(({ jid, content }) =>
+              jid === chat && "react" in content ? [[content.react.key?.id, content.react.text]] : [],
+            );
+        await until(() => reactions().length >= 2, "both received reactions removed after restart");
+        assert.deepEqual(reactions(), [
+          [marked, ""],
+          [merged, ""],
+        ]);
+        assert.ok(!phone.reactedTo(unmarked), "The unmarked message got a reaction.");
+      });
+      return { cleared: 2, skipped: 1 };
+    });
+    return;
+  }
   clockOffset = 0;
 
   const crash = await (async () => {
@@ -3239,7 +3326,10 @@ try {
       }
     },
   );
+}
 
+try {
+  await run();
   report.passed = true;
 } finally {
   mkdirSync(OUT, { recursive: true });
