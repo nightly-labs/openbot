@@ -1550,15 +1550,18 @@ const sharedWebhookUrls = lastBuilt(
   remoteAuthWebhookUrls,
 );
 
+type LeasedAuthEventRow = RemoteAuthEventRow & { created_at: number };
+
 interface AuthEventLeases {
   readonly ids: string[];
+  readonly rows: LeasedAuthEventRow[];
   unleased: boolean;
 }
 
 const requestAuthEventLeases = new AsyncLocalStorage<AuthEventLeases>();
 
 export function withRequestAuthEventLeases<T>(run: () => T): T {
-  return requestAuthEventLeases.run({ ids: [], unleased: false }, run);
+  return requestAuthEventLeases.run({ ids: [], rows: [], unleased: false }, run);
 }
 
 export function inRequestAuthEventLeases(): boolean {
@@ -1616,7 +1619,7 @@ export class RemoteControlPlane {
   readonly #billing: D1Database;
   readonly #appsHostChanges: boolean;
   readonly #signer: RemoteTicketSigner;
-  readonly #ownAuthEvents: AuthEventLeases = { ids: [], unleased: false };
+  readonly #ownAuthEvents: AuthEventLeases = { ids: [], rows: [], unleased: false };
   readonly #hostCredentials: HostCredentialCache;
 
   constructor(
@@ -1900,8 +1903,9 @@ export class RemoteControlPlane {
         Effect.mapError((error) => (error instanceof RemoteControlPlaneError ? error : new RemoteOperationError({}))),
       );
       const membershipId = ownerMembershipId;
+      const returnsEvent = dependencies.addBackCuts.has("claim");
       const [, hostWrite, , ...events] = yield* ownerMembershipWrite(() =>
-        dependencies.database.batch([
+        dependencies.database.batch<LeasedAuthEventRow>([
           dependencies.database
             .prepare(
               `DELETE FROM remote_host_key_handovers WHERE host_id = ? AND EXISTS(
@@ -1936,16 +1940,20 @@ export class RemoteControlPlane {
            WHERE remote_memberships.role != 'owner' OR remote_memberships.status != 'active'`,
             )
             .bind(membershipId, user.id, now, now, hostId, user.id),
-          this.#authEpochEventStatement(hostId, now, user.id),
+          this.#authEpochEventStatement(hostId, now, user.id, undefined, returnsEvent),
           ...(existing?.machine_token_hash
             ? []
             : [this.#authEventStatement({ type: "account-servers-changed", userId: user.id }, now)]),
         ]),
       ).pipe(Effect.tapError((error) => this.#countOwnerMembershipConflict(error, membershipId, user.id, now)));
+      const returned = returnsEvent ? (events[0]?.results ?? []) : [];
+      this.#authEvents().rows.push(...returned);
       this.#hostCredentials.forget(hostId);
       yield* this.#hostChanged(hostId);
       yield* this.#closeHostSockets(hostId, machineTokenHash);
-      if ([hostWrite, ...events].some((result) => (result?.meta.changes ?? 0) !== 1)) {
+      const written = [hostWrite, ...events].map((result) => result?.meta.changes ?? 0);
+      if (returnsEvent) written[1] = returned.length;
+      if (written.some((changes) => changes !== 1)) {
         return yield* new RemoteControlPlaneError(403, "host_owner_mismatch", "This host belongs to another account.");
       }
       yield* this.#flushAuthEvents();
@@ -6559,13 +6567,17 @@ export class RemoteControlPlane {
     now: number,
     ownerUserId?: string,
     condition?: SqlCondition,
+    returned = false,
   ): D1PreparedStatement {
-    const lease = this.#leaseAuthEvent(now);
+    const lease = returned
+      ? { eventId: crypto.randomUUID(), until: now + AUTH_EVENT_CLAIM_MS }
+      : this.#leaseAuthEvent(now);
+    const returning = returned ? " RETURNING event_id, payload, attempts, pending_targets, created_at" : "";
     return this.#database
       .prepare(
         `INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at, attempted_at)
          SELECT ?, json_object('type', 'remote-auth-changed', 'hostId', host_id, 'authEpoch', auth_epoch), ?, 0, ?, ?
-         FROM remote_hosts WHERE host_id = ? AND (? IS NULL OR owner_user_id = ?)${condition ? ` AND ${condition.sql}` : ""}`,
+         FROM remote_hosts WHERE host_id = ? AND (? IS NULL OR owner_user_id = ?)${condition ? ` AND ${condition.sql}` : ""}${returning}`,
       )
       .bind(
         lease.eventId,
@@ -6586,8 +6598,10 @@ export class RemoteControlPlane {
     const dependencies = yield* RemoteDependencies;
     const authEvents = this.#authEvents();
     const leasedEventIds = authEvents.ids.splice(0);
+    const leasedRows = authEvents.rows.splice(0);
     const claimDue = authEvents.unleased;
     authEvents.unleased = false;
+    if (dependencies.addBackCuts.has("claim") && !claimDue && leasedEventIds.length + leasedRows.length === 0) return;
     const delivery = Effect.suspend(() =>
       deliverRemoteAuthEvents({
         database: dependencies.database,
@@ -6599,6 +6613,7 @@ export class RemoteControlPlane {
         fetch: dependencies.fetch,
         now: dependencies.now(),
         leasedEventIds,
+        leasedRows,
         claimDue,
         truthSynced,
       }),
@@ -7115,6 +7130,7 @@ const deliverRemoteAuthEvents = Effect.fn("RemoteControlPlane.deliverAuthEvents"
   fetch: RemoteFetch;
   now: number;
   leasedEventIds?: readonly string[];
+  leasedRows?: readonly LeasedAuthEventRow[];
   claimDue?: boolean;
   truthSynced?: readonly string[];
   claimOnlyWhenReplicaShowsDue?: boolean;
@@ -7124,7 +7140,8 @@ const deliverRemoteAuthEvents = Effect.fn("RemoteControlPlane.deliverAuthEvents"
   const hostTruth = input.hostTruth ?? null;
   if (webhookUrls.length === 0 && !accountLive && !hostTruth) return;
   const leasedEventIds = input.leasedEventIds ?? [];
-  const leased =
+  const leasedRows = input.leasedRows ?? [];
+  const selected =
     leasedEventIds.length === 0
       ? []
       : ((yield* remoteCall(() =>
@@ -7134,9 +7151,12 @@ const deliverRemoteAuthEvents = Effect.fn("RemoteControlPlane.deliverAuthEvents"
                WHERE event_id IN (SELECT value FROM json_each(?)) ORDER BY created_at`,
             )
             .bind(JSON.stringify(leasedEventIds))
-            .all<RemoteAuthEventRow & { created_at: number }>(),
+            .all<LeasedAuthEventRow>(),
         )).results ?? []);
-  const claimDirectly = input.claimDue === true || (leasedEventIds.length === 0 && !input.claimOnlyWhenReplicaShowsDue);
+  const leased = [...leasedRows, ...selected];
+  const claimDirectly =
+    input.claimDue === true ||
+    (leasedEventIds.length === 0 && leasedRows.length === 0 && !input.claimOnlyWhenReplicaShowsDue);
   const pollReplica =
     !claimDirectly && (input.claimOnlyWhenReplicaShowsDue === true || authEventRetries.due(input.now));
   if (claimDirectly || pollReplica) authEventRetries.forget(input.now);

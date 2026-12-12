@@ -492,8 +492,8 @@ sessions, the revoke trigger) stay on D1 and reach the object through the inline
 ### Add-back cuts
 
 `TRUTH_ADD_BACK_CUTS` (`truth-add-back-cuts.ts`) lowers the main D1 queries that the object source
-adds back. It is `list` in production (from 2026-12-07) and `off` in each test environment of
-`wrangler.jsonc`. The value is `on`, `off`, or a list of
+adds back. It is `list` in production (from 2026-12-07), `claim` in `env.test` and `off` in the
+preview environment of `wrangler.jsonc`. The value is `on`, `off`, or a list of
 cut names separated by commas:
 
 - **`ticket`.** With the object source and `TICKET_TRUTH_MODE` `read`, a session ticket asks the
@@ -564,6 +564,16 @@ cut names separated by commas:
   bookmark, so a request that was just made shows at once and an answered request goes away. When
   AccountLive has no bookmark (a new or evicted object), the read uses the request replica session,
   as with the mode off. `apps/auth-api/scripts/extension-sign-in-list-e2e.ts` checks it.
+- **`claim`.** This cut lowers the primary statements of the `remote_auth_events` delivery
+  (`remote-control-plane.ts`). A flush (`#flushAuthEvents`) that has no leased event and no unleased
+  row does not claim. Before the cut, each such flush ran one claim `UPDATE` on the primary. A host
+  register made one such flush after the flush of the member notice. Due rows and rows with an
+  expired lease stay for the `*/1` cron, as before. Also, a host register gets its
+  `remote-auth-changed` row back from its batch (`INSERT ... RETURNING`), so the delivery does not
+  read the row again by event ID. The row is still in the same batch as the `auth_epoch` increase,
+  and the request sends it at once. When the isolate stops before the send, the lease ends after 2
+  minutes and the cron sends the row, as before the cut. `bun run test:auth-event-push` checks a
+  register with the cut on and off.
 
 `apps/auth-api/scripts/truth-add-back-cuts-e2e.ts` (`bun run test:truth-add-back-cuts`) runs the same
 checks with the cuts on and off. With the cuts on, a warm ticket makes no main D1 read and an open
