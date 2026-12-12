@@ -228,7 +228,10 @@ returned. The response has three arrays:
 
 An approval has `requestId`, `agentId`, `threadId`, `turnId`, `kind`, `command`, `cwd`, `reason`,
 `grantRoot`, and `permissions`. Show the full details to the person before accepting it. Text is
-secret-redacted. A browser takeover has only `requestId` and `requiresOpenBot: true`.
+secret-redacted. For a `file-change` approval, `grantRoot` is the place that the change writes to,
+when OpenBot knows it: the folder that the provider asks to write in, the one changed file, or the
+folder that holds all changed files. It is `null` when OpenBot does not know the place. It is only a
+description: accepting the approval allows the same change with or without it. A browser takeover has only `requestId` and `requiresOpenBot: true`.
 A secret question, or a question whose IDs or choice labels need redaction, has
 `requiresOpenBot: true` and an empty `questions` array.
 Direct the person to the agent in OpenBot for these requests.

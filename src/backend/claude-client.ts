@@ -44,6 +44,7 @@ import { Deferred, Effect, Exit, Fiber, Option, Schema, Scope, Semaphore } from 
 import { z } from "zod";
 import { advertisedZodShape } from "./agent/advertised-json-schema";
 import { isTurnContextBlock } from "./agent/developer-instructions";
+import { fileChangeTarget } from "./agent/file-change-targets";
 import { USER_LANGUAGE_LINE } from "./agent/openbot-personality";
 import {
   PLAN_APPROVE,
@@ -3955,6 +3956,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         turnId: this.#threads.get(threadId)?.activeTurn?.id ?? randomUUID(),
         itemId: toolUseId,
         reason: sourceText("status.agent.claudeWriteOutside", { path }),
+        grantRoot: fileChangeTarget([path]),
       }),
     ).pipe(toProviderClientOperationError);
     if (isRecord(result) && result.decision === "accept") return { behavior: "allow", updatedInput: toolInput };
