@@ -164,6 +164,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.routineGone": "This routine no longer exists.",
   "error.backend.routineCheckScriptInvalid":
     "The check script must be the name of a file in the agent's scripts folder.",
+  "error.backend.routineCheckScriptNeedsFullAccess":
+    "This server cannot run a check script for an agent with Workspace only access, so each scheduled run would start the agent. Leave checkScript out, or ask the user to choose Full access in the agent settings.",
   "error.backend.routineRunGone": "This routine run no longer exists.",
   "error.backend.routineRunFailedNoReason":
     "The run stopped with an error, but no reason came with it. Open the run to see what the agent did.",

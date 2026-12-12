@@ -144,6 +144,8 @@ export const messages = {
   "error.backend.memoryGone": "這條記憶已不存在。",
   "error.backend.routineGone": "這個自動化任務已不存在。",
   "error.backend.routineCheckScriptInvalid": "檢查指令碼必須是智慧體 scripts 資料夾中的檔名。",
+  "error.backend.routineCheckScriptNeedsFullAccess":
+    "此伺服器無法為「僅限工作區」存取權限的智慧體執行檢查指令碼，因此每次計劃執行都會啟動智慧體。請省略 checkScript，或請使用者在智慧體設定中選擇「完全訪問」。",
   "error.backend.routineRunGone": "該自動化任務的此次執行已不存在。",
   "error.backend.routineRunFailedNoReason": "執行因錯誤而停止，但沒有收到原因。開啟這次執行，檢視智慧體做了什麼。",
   "error.backend.turnNotStarted": "供應商沒有開始這一輪。",

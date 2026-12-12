@@ -84,10 +84,14 @@ const resolveScript = Effect.fn("routineCheckScript.resolve")(function* (workspa
   return realScript;
 });
 
+export function routineCheckScriptCannotRun(agent: Pick<AgentSummary, "access">): boolean {
+  return workspaceAccessEnforced(agent) && !canConfineProcesses();
+}
+
 function spawnTarget(run: RoutineCheckScriptRun, script: string): SpawnTarget | null {
   const target: SpawnTarget = cliSpawnTarget(script, []);
   if (!workspaceAccessEnforced(run.agent)) return target;
-  if (!canConfineProcesses()) return null;
+  if (routineCheckScriptCannotRun(run.agent)) return null;
   try {
     return confineSpawnTarget(
       target,

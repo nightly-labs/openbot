@@ -179,6 +179,8 @@ export const messages = {
   "error.backend.routineGone": "Deze routine bestaat niet meer.",
   "error.backend.routineCheckScriptInvalid":
     "Het controlescript moet de naam zijn van een bestand in de scriptmap van de agent.",
+  "error.backend.routineCheckScriptNeedsFullAccess":
+    "Deze server kan geen controlescript uitvoeren voor een agent met toegang Alleen werkruimte, dus elke geplande run zou de agent starten. Laat checkScript weg, of vraag de gebruiker Volledige toegang te kiezen in de agentinstellingen.",
   "error.backend.routineRunGone": "Deze routine-uitvoering bestaat niet meer.",
   "error.backend.routineRunFailedNoReason":
     "De run is gestopt met een fout, maar zonder reden. Open de run om te zien wat de agent deed.",

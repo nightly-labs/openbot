@@ -170,6 +170,8 @@ export const messages = {
   "error.backend.memoryGone": "Bu anı artık yok.",
   "error.backend.routineGone": "Bu rutin artık yok.",
   "error.backend.routineCheckScriptInvalid": "Kontrol betiği, ajanın betik klasöründeki bir dosyanın adı olmalıdır.",
+  "error.backend.routineCheckScriptNeedsFullAccess":
+    "Bu sunucu, Sadece çalışma alanı erişimi olan bir ajan için kontrol betiği çalıştıramaz, bu yüzden her zamanlanmış çalıştırma ajanı başlatır. checkScript'i çıkarın veya kullanıcıdan ajan ayarlarında Tam erişim'i seçmesini isteyin.",
   "error.backend.routineRunGone": "Bu rutin çalıştırması artık mevcut değil.",
   "error.backend.routineRunFailedNoReason":
     "Çalıştırma bir hatayla durdu, ancak bir neden gelmedi. Ajanın ne yaptığını görmek için çalıştırmayı açın.",

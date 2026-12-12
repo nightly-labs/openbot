@@ -180,6 +180,8 @@ export const messages = {
   "error.backend.routineGone": "La routine non esiste più.",
   "error.backend.routineCheckScriptInvalid":
     "Lo script di controllo deve essere il nome di un file nella cartella degli script dell'agente.",
+  "error.backend.routineCheckScriptNeedsFullAccess":
+    "Questo server non può eseguire uno script di controllo per un agente con accesso Limitato al workspace, quindi ogni esecuzione pianificata avvierebbe l’agente. Ometti checkScript o chiedi all’utente di scegliere Accesso totale nelle impostazioni dell’agente.",
   "error.backend.routineRunGone": "Questa esecuzione della routine non esiste più.",
   "error.backend.routineRunFailedNoReason":
     "L’esecuzione si è fermata con un errore, ma senza un motivo. Apri l’esecuzione per vedere cosa ha fatto l’agente.",

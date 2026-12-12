@@ -142,6 +142,8 @@ export const messages = {
   "error.backend.memoryGone": "ความจำนี้ไม่มีอยู่แล้ว",
   "error.backend.routineGone": "งานประจำนี้ไม่มีอยู่แล้ว",
   "error.backend.routineCheckScriptInvalid": "สคริปต์ตรวจสอบต้องเป็นชื่อไฟล์ในโฟลเดอร์สคริปต์ของเอเจนต์",
+  "error.backend.routineCheckScriptNeedsFullAccess":
+    "เซิร์ฟเวอร์นี้เรียกใช้สคริปต์ตรวจสอบให้เอเจนต์ที่มีสิทธิ์เฉพาะเวิร์กสเปซไม่ได้ ดังนั้นทุกการเรียกใช้ตามกำหนดเวลาจะเริ่มเอเจนต์ ให้เว้น checkScript ไว้ หรือขอให้ผู้ใช้เลือกเข้าถึงเต็มรูปแบบในการตั้งค่าเอเจนต์",
   "error.backend.routineRunGone": "การรันงานประจำนี้ไม่มีอยู่แล้ว",
   "error.backend.routineRunFailedNoReason": "การรันหยุดพร้อมข้อผิดพลาด แต่ไม่มีเหตุผลแจ้งมา เปิดการรันเพื่อดูว่าเอเจนต์ทำอะไรไปบ้าง",
   "error.backend.turnNotStarted": "ผู้ให้บริการไม่ได้เริ่มรอบนี้",

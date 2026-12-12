@@ -153,6 +153,8 @@ export const messages = {
   "error.backend.memoryGone": "הזיכרון הזה כבר אינו קיים.",
   "error.backend.routineGone": "השגרה הזו כבר אינה קיימת.",
   "error.backend.routineCheckScriptInvalid": "סקריפט הבדיקה חייב להיות שם של קובץ בתיקיית הסקריפטים של הסוכן.",
+  "error.backend.routineCheckScriptNeedsFullAccess":
+    "השרת הזה לא יכול להריץ סקריפט בדיקה לסוכן עם גישת סביבת עבודה בלבד, ולכן כל הרצה מתוזמנת תפעיל את הסוכן. השמיטו את checkScript, או בקשו מהמשתמש לבחור גישה מלאה בהגדרות הסוכן.",
   "error.backend.routineRunGone": "הרצת השגרה הזו כבר אינה קיימת.",
   "error.backend.routineRunFailedNoReason":
     "ההרצה נעצרה עם שגיאה, אך לא התקבלה סיבה. פתחו את ההרצה כדי לראות מה הסוכן עשה.",
