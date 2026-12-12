@@ -1194,7 +1194,7 @@ export class ChannelService {
     assignments: readonly ChannelAssignment[],
   ): boolean {
     const root = tasks.get(task.rootTaskId);
-    if (root && (root.state === "paused" || root.state === "failed" || root.state === "cancelled")) return true;
+    if (stopped(root)) return true;
     return (
       assignments.some(
         (assignment) =>
@@ -1445,7 +1445,7 @@ export class ChannelService {
       let task = candidateTask;
       const rootId = task.rootTaskId;
       const root = yield* channelSync(() => this.store.task(channelId, rootId));
-      if (root && (root.state === "paused" || root.state === "failed" || root.state === "cancelled")) continue;
+      if (stopped(root)) continue;
       if (!task.ownerAgentId) {
         const [onlyMember, ...otherMembers] = this.eligibleMembers(channel);
         if (onlyMember && otherMembers.length === 0) {
@@ -2031,10 +2031,28 @@ export class ChannelService {
     return !this.store.hasAgentAssignmentInState(agentId, ACTIVE_ASSIGNMENT_STATES);
   }
 
-  hasActiveWork(): boolean {
-    return (
-      this.store.hasAssignmentInState(ACTIVE_ASSIGNMENT_STATES) || this.store.hasTaskInState(["queued", "running"])
-    );
+  hasActiveWork(waitsForLimitReset: (agentId: string) => boolean = () => false): boolean {
+    if (this.store.hasAssignmentInState(ACTIVE_ASSIGNMENT_STATES)) return true;
+    const archived = this.store.archivedIds();
+    return this.store
+      .channelIdsWithTaskInState(["queued"])
+      .filter((id) => !archived.has(id) && !this.#deletedChannels.has(id))
+      .some((channelId) => {
+        const tasks = this.store.tasks(channelId);
+        const progresses = progressesWithoutLiveWork(tasks, (task) =>
+          this.#startWaitsForLimit(task, waitsForLimitReset),
+        );
+        return tasks.some((task) => task.state === "queued" && progresses(task));
+      });
+  }
+
+  #startWaitsForLimit(task: ChannelTask, waitsForLimitReset: (agentId: string) => boolean): boolean {
+    if (task.ownerAgentId) return waitsForLimitReset(task.ownerAgentId);
+    const channel = this.store.get(task.channelId);
+    const [onlyMember, ...otherMembers] = this.eligibleMembers(channel);
+    if (onlyMember && otherMembers.length === 0) return waitsForLimitReset(onlyMember);
+    const lead = channel.leadAgentId;
+    return lead !== null && (waitsForLimitReset(lead) || this.hooks.failedOver?.(lead) === true);
   }
 
   queueHold(agentId: string): QueueHold | null {
@@ -2096,7 +2114,7 @@ export class ChannelService {
       const agentId = task.ownerAgentId;
       if (task.state !== "queued" || !agentId || this.hooks.usageLimited?.(agentId)) return [];
       const root = byId.get(task.rootTaskId);
-      if (root && (root.state === "paused" || root.state === "failed" || root.state === "cancelled")) return [];
+      if (stopped(root)) return [];
       if (assignments.some((assignment) => assignment.taskId === task.id)) return [];
       if (task.dependencies.some((id) => !dependencySettled(id))) return [];
       if (assignments.some((assignment) => assignment.agentId === agentId)) {
@@ -4288,6 +4306,36 @@ export function channelResultId(assignment: ChannelAssignment): string {
 
 function settled(task: ChannelTask, state: string = task.state): boolean {
   return state === "completed" || (state === "failed" && isReplyTask(task));
+}
+
+function stopped(task: ChannelTask | null | undefined): boolean {
+  return task?.state === "paused" || task?.state === "failed" || task?.state === "cancelled";
+}
+
+function progressesWithoutLiveWork(
+  tasks: readonly ChannelTask[],
+  startWaitsForLimit: (task: ChannelTask) => boolean,
+): (task: ChannelTask) => boolean {
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  const known = new Map<string, boolean>();
+  const progresses = (task: ChannelTask): boolean => {
+    const cached = known.get(task.id);
+    if (cached !== undefined) return cached;
+    known.set(task.id, false);
+    const result = mayProgress(task);
+    known.set(task.id, result);
+    return result;
+  };
+  const mayProgress = (task: ChannelTask): boolean => {
+    if (settled(task)) return true;
+    if (stopped(byId.get(task.rootTaskId))) return false;
+    if (task.state !== "queued" && task.state !== "waiting") return false;
+    const dependencies = task.dependencies.map((id) => byId.get(id));
+    if (dependencies.some((dependency) => !dependency || !progresses(dependency))) return false;
+    if (task.state === "queued") return !startWaitsForLimit(task);
+    return dependencies.some((dependency) => dependency && !settled(dependency));
+  };
+  return progresses;
 }
 
 function releasedParent(tasks: readonly ChannelTask[], task: ChannelTask, state: string): ChannelTask[] {
