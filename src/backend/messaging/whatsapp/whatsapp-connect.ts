@@ -126,6 +126,7 @@ export class WhatsAppConnect implements WhatsAppPolicy {
         if (state === "open" && handle.store.linked) this.#hooks.dispatch(this.#finish(link, key, input.ownNumber));
         else if (state === "logged_out" || state === "replaced") this.#hooks.dispatch(this.#fail(link, "refused"));
         else if (state === "unreachable") this.#hooks.dispatch(this.#fail(link, "unavailable"));
+        else if (state === "declined") this.#hooks.dispatch(this.#fail(link, "declined"));
         else if (state === "stopped" && !link.finishing) this.#hooks.dispatch(this.#fail(link, "timeout"));
       }),
     );

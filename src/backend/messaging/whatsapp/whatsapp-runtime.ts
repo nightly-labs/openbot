@@ -1,11 +1,11 @@
-import { existsSync, readdirSync, rmSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { WhatsAppAuthStore } from "@openbot/whatsapp/auth-store";
 import type { SocketConfig, WAVersion } from "@openbot/whatsapp/baileys";
 import type { WhatsAppHistory } from "./whatsapp-archive";
 import { WhatsAppChatState } from "./whatsapp-chats";
 import { isReadOnlyChat, type WhatsAppSenderRules } from "./whatsapp-senders";
-import { WhatsAppSession, type WhatsAppSocketFactory } from "./whatsapp-session";
+import { WhatsAppSession, type WhatsAppSocketFactory, type WhatsAppVersionMemory } from "./whatsapp-session";
 
 export interface WhatsAppPolicy {
   rules(workspaceId: string): WhatsAppSenderRules;
@@ -24,11 +24,12 @@ export interface WhatsAppRuntimeOptions {
   root: string;
   createSocket: WhatsAppSocketFactory;
   makeSignalRepository: SocketConfig["makeSignalRepository"];
-  fetchVersion?: () => Promise<WAVersion | null>;
+  fetchVersion?: (timeoutMs: number) => Promise<WAVersion | null>;
   now?: () => number;
 }
 
 const PART_FILE_MAX_AGE_MS = 60 * 60_000;
+const VERSION_FILE = "web-version.json";
 
 const NO_RULES: WhatsAppSenderRules = {
   ownNumber: true,
@@ -42,6 +43,23 @@ export class WhatsAppRuntime {
   readonly #options: WhatsAppRuntimeOptions;
   readonly #open = new Map<string, WhatsAppConnectionHandle>();
   #policy: WhatsAppPolicy = { rules: () => NO_RULES, pairing: () => null, history: () => null };
+  #rememberedVersion: string | undefined;
+  readonly #versionMemory: WhatsAppVersionMemory = {
+    read: () => {
+      try {
+        return readFileSync(join(this.#options.root, VERSION_FILE), "utf8");
+      } catch {
+        return undefined;
+      }
+    },
+    remember: (version) => {
+      if (version === this.#rememberedVersion) return;
+      try {
+        writeFileSync(join(this.#options.root, VERSION_FILE), version, { mode: 0o600 });
+        this.#rememberedVersion = version;
+      } catch {}
+    },
+  };
 
   constructor(options: WhatsAppRuntimeOptions) {
     this.#options = options;
@@ -120,6 +138,7 @@ export class WhatsAppRuntime {
       createSocket: this.#options.createSocket,
       makeSignalRepository: this.#options.makeSignalRepository,
       pairing,
+      versionMemory: this.#versionMemory,
       readOnly: (jid) => this.#readOnly(store, jid),
       ...(this.#options.fetchVersion ? { fetchVersion: this.#options.fetchVersion } : {}),
       ...(this.#options.now ? { now: this.#options.now } : {}),

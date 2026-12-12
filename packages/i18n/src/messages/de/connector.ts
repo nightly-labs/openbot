@@ -444,6 +444,8 @@ export const messages = {
     "WhatsApp hat die Verknüpfung abgelehnt. Warte ein paar Minuten und versuche es dann erneut.",
   "connector.whatsapp.failedBusy": "Eine andere Verknüpfung läuft. Warte, bis sie endet, und versuche es dann erneut.",
   "connector.whatsapp.failedUnavailable": "OpenBot kann WhatsApp nicht erreichen. Prüfe die Internetverbindung.",
+  "connector.whatsapp.failedDeclined":
+    "WhatsApp hat die Verbindung von OpenBot nicht angenommen. Warte ein paar Minuten und versuche es dann erneut.",
   "connector.whatsapp.tryAgain": "Wiederholen",
   "connector.whatsapp.agentStepTitle": "WhatsApp-Orchestrator hinzufügen",
   "connector.whatsapp.agentStepDescription":
