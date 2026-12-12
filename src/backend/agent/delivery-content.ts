@@ -28,6 +28,7 @@ import {
   ROUTINE_LANGUAGE_LINE,
   ROUTINE_REPORT_FORMAT_LINE,
   TEAMMATE_REQUEST_LANGUAGE_LINE,
+  TEAMMATE_RESULT_FORMAT_LINE,
   USER_LANGUAGE_LINE,
 } from "./openbot-personality";
 import { closedQuestionsNote } from "./prompts";
@@ -348,11 +349,13 @@ function userFramedTeammateText(
       `${teammate} answered your message through OpenBot:`,
       displayText,
       "Give the result to the user naturally, starting with the teammate's name. Send the teammate no acknowledgement; when the status is partial or blocked, finish or follow up the open part yourself.",
+      TEAMMATE_RESULT_FORMAT_LINE,
       USER_LANGUAGE_LINE,
     ].join("\n");
   if (delivery.expectsReply === false)
     return [
       `${teammate} sent you this message through OpenBot. It needs no answer: send the teammate no reply or acknowledgement, but tell the user each new result or finding for their work.`,
+      TEAMMATE_RESULT_FORMAT_LINE,
       steersQuietTurn
         ? `When nothing in it is new for the user, call the ${ROUTINE_NO_UPDATE_TOOL} tool instead of a written answer.`
         : null,
@@ -527,6 +530,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
             : repeatsResult && !externalChatResult
               ? `This replies to a message you sent, but ${senderName} already sent you a result for it, and you already handled that result. Compare the two. When this one has new information, give the user only what is new, in a few words, starting with the teammate's name. When it has nothing new, call the ${ROUTINE_NO_UPDATE_TOOL} tool instead of a written answer: the user already has this result.`
               : `This replies to a message you sent. ${externalChatResult ?? "Give the result to the user naturally, starting with the teammate's name."}`,
+          ...(repeatsResult && !externalChatResult ? [] : [TEAMMATE_RESULT_FORMAT_LINE]),
           "For partial or blocked work, you still own the request: finish the rest yourself, with a follow-up, or with a better teammate; do not repeat a failed call unchanged. Give the user the blocker and its Unblock action only when the user must act. When OpenBot has a plugin for the service and it is not in your tools, call openbot.suggest_marketplace_app and end your answer with the next field of its result.",
           `Reply to the teammate only for another requested action or new information that unblocks its work, with replyToMessageId "${delivery.messageId}", never with the same request or an acknowledgement.`,
           USER_LANGUAGE_LINE,
@@ -535,6 +539,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
         ? [
             NO_ANSWER_LINE,
             "Use it if it changes your work, and continue. Send the sender no reply, acknowledgement or result: OpenBot sends it nothing back. Tell the user each new result or finding for their work.",
+            TEAMMATE_RESULT_FORMAT_LINE,
             sources.externalChat
               ? `OpenBot posts your written answer in the external chat of this turn. When nothing in it is new for the people in that chat, answer only ${QUIET_ANSWER}: nothing is posted.`
               : `When nothing in it is new for the user, call the ${ROUTINE_NO_UPDATE_TOOL} tool instead of a written answer.`,
