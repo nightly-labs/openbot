@@ -66,7 +66,7 @@ interface DockWindow {
   extent?: AgentDockExtent | null;
   reportedExtent?: AgentDockExtent | null;
   interactive?: boolean;
-  keyboard?: boolean;
+  keyboard: boolean;
   inputShapeTimer?: ReturnType<typeof setTimeout> | undefined;
 }
 
@@ -179,12 +179,16 @@ export class AgentDockWindowController {
     entry.interactive = input.interactive;
     if (this.#options.windowKind !== "x11") this.#letPointerThrough(entry);
     const keyboard = input.keyboard === true;
-    window.setFocusable(keyboard);
-    if (keyboard && !entry.keyboard && !window.isFocused()) {
-      window.focus();
-      if (this.#options.windowKind === "x11") forceActivateX11Window(window);
-    }
+    if (!this.#setKeyboard(entry, keyboard) || !keyboard || window.isFocused()) return;
+    window.focus();
+    if (this.#options.windowKind === "x11") forceActivateX11Window(window);
+  }
+
+  #setKeyboard(entry: DockWindow, keyboard: boolean): boolean {
+    if (entry.keyboard === keyboard) return false;
     entry.keyboard = keyboard;
+    if (!entry.window.isDestroyed()) entry.window.setFocusable(keyboard);
+    return true;
   }
 
   setInputRegion(rendererId: number, rects: AgentDockInputRect[]): void {
@@ -430,7 +434,7 @@ export class AgentDockWindowController {
     return Effect.try({
       try: () => {
         const window = this.#options.createWindow(this.#boundsFor(display));
-        const entry: DockWindow = { window, rendererId: window.webContents.id, displayId: display.id };
+        const entry: DockWindow = { window, rendererId: window.webContents.id, displayId: display.id, keyboard: false };
         this.#windows.push(entry);
         const owned = () => this.#windows.includes(entry) && !window.isDestroyed();
         window.setHasShadow(false);
@@ -534,7 +538,7 @@ export class AgentDockWindowController {
   }
 
   #release(entry: DockWindow): void {
-    entry.keyboard = false;
+    this.#setKeyboard(entry, false);
     if (this.#drag?.rendererId === entry.rendererId) this.#drag = null;
     if (this.#chatOwner !== entry.rendererId) return;
     this.#chatOwner = null;
