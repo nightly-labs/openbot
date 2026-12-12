@@ -333,7 +333,7 @@ import {
   hostedServerStorageGb,
 } from "./hosted-server-bootstrap";
 import { HostedServerDesktopService, withHostingDeveloperKey } from "./hosted-server-service";
-import { HostedServerStartRetry } from "./hosted-server-start-retry";
+import { HostedServerStartRetry, launchPublishRetryDelayMs } from "./hosted-server-start-retry";
 import { HostedSiteDesktopService } from "./hosted-site-service";
 import {
   CONTAINER_UPDATE_PATHS,
@@ -5109,14 +5109,20 @@ export async function createApplicationServices({
       Effect.runPromise(hostedServerActivity.stop()),
     );
   } else if (!serverModeEnvironment && !localServerChild) {
+    const accountServiceUnavailable = () => {
+      const auth = centralAuth.getState();
+      return auth.status === "error" && auth.issue.code === "auth_api_unavailable";
+    };
     const launchPublishRetry = new HostedServerStartRetry({
       hostPhase: () => host.getStatus().phase,
+      canStart: () =>
+        shouldAutoStartHost({ ...host.getStatus(), remoteRole: developmentRemoteRole }) &&
+        (centralAuth.getState().status === "signed_in" || accountServiceUnavailable()),
+      isOnline: () => net.isOnline(),
+      retryDelayMs: launchPublishRetryDelayMs,
       startHost: () =>
         Effect.gen(function* () {
-          if (!shouldAutoStartHost({ ...host.getStatus(), remoteRole: developmentRemoteRole })) return;
-          const auth = centralAuth.getState();
-          if (auth.status === "error" && auth.issue.code === "auth_api_unavailable")
-            yield* centralAuth.retry().pipe(toRemoteWorkflowError);
+          if (accountServiceUnavailable()) yield* centralAuth.retry().pipe(toRemoteWorkflowError);
           if (centralAuth.getState().status !== "signed_in") return;
           return yield* host.start(true);
         }),
