@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { isIP } from "node:net";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -656,6 +656,7 @@ export interface BuiltInProviderDriver {
   signIn: ProviderSignIn;
   signInFiles?(): readonly string[];
   rechecksFirstSignInFailure?: boolean;
+  hasSavedSignIn?(): boolean;
   codeSignIn?: ProviderCodeSignIn;
   accounts?: ProviderAccountSupport;
   signOut?: ProviderCliCommand;
@@ -1132,6 +1133,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     id: "antigravity",
     signIn: ANTIGRAVITY_SIGN_IN,
     rechecksFirstSignInFailure: true,
+    hasSavedSignIn: () => existsSync(join(antigravityAppDataDir(process.env), ANTIGRAVITY_TOKEN_FILE)),
     codeSignIn: { kind: "cli", flow: "paste", command: ANTIGRAVITY_CODE_SIGN_IN },
     accounts: {
       homeVariable: "GEMINI_HOME",
