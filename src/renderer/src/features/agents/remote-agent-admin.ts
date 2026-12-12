@@ -54,7 +54,7 @@ const MAX_CACHED_AGENTS = 64;
 interface CachedAgentAdmin {
   serverId: string;
   connectionKey: string;
-  updatedAt?: string | null;
+  updatedAt?: string | null | undefined;
   settings?: AgentAdminSettings;
   hostSettings?: AgentHostSettings;
   backupModels?: AgentBackupModelSettings;
