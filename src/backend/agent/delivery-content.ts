@@ -874,6 +874,17 @@ export function combinedPromptInput(
   return [{ type: "text", text }, ...inputs.flatMap((items) => items.filter((item) => item.type !== "text"))];
 }
 
+export function requestPreview(
+  text: string,
+  attachments: Array<{ id: string; name: string }>,
+  agents: AgentSummary[],
+): string {
+  return (
+    displayMessageReferences(text, attachments, agentNamesById(agents), { fileHeadings: false }) ||
+    attachments.map((item) => item.name).join(", ")
+  );
+}
+
 export function displayMessageReferences(
   text: string,
   attachments: Array<{ id: string; name: string }>,

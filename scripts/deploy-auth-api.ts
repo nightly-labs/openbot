@@ -4,7 +4,13 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { readFcmServiceAccount } from "../apps/auth-api/src/server/android-notification-relay";
-import { bindBuiltMainToObjects, builtConfigPath, deployObjectsWorker, objectSecrets } from "./auth-api-objects-worker";
+import {
+  bindBuiltMainToObjects,
+  builtConfigPath,
+  deployObjectsWorker,
+  objectSecrets,
+  objectsWrangler,
+} from "./auth-api-objects-worker";
 import { assertServerModuleSize } from "./auth-api-server-size";
 
 const logger = createOpenBotLogger("deploy-auth-api");
@@ -82,10 +88,12 @@ async function main(): Promise<void> {
       label: "Email relay deployment",
     });
   }
+  const environment = { ...process.env };
+  delete environment.CLOUDFLARE_API_TOKEN;
   await deployObjectsWorker(
     apiRoot,
     objectSecrets((name) => (process.env[name]?.trim() ? requiredSecret(name) : undefined)),
-    (args, label) => run(wranglerExecutable, args, { label }),
+    objectsWrangler(projectRoot, apiRoot, environment),
     [],
   );
   await deployMainWorker();

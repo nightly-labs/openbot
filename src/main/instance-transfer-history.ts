@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
   type AttachmentSummary,
@@ -23,6 +23,7 @@ import { messageFiles, withRoutineCopies } from "../backend/agent-history-transf
 import type { MailboxStore } from "../backend/mailbox-store";
 import { type ArchiveFile, extractEntryEffect, readEntriesEffect, withArchive } from "./agent-archive";
 import { type ArchiveOperationError, archiveCall, archiveFailure } from "./archive-effects";
+import type { TransferZipEntry } from "./transfer-zip-writer";
 
 const PART_MESSAGES = 200;
 const PART_MAX_BYTES = 64 * 1024 * 1024;
@@ -40,10 +41,7 @@ export interface TransferHistoryAgents {
   ): Effect.Effect<void, AgentHistoryTransferFailed>;
 }
 
-export interface HistoryEntry {
-  name: string;
-  read: () => Promise<Uint8Array>;
-}
+export type HistoryEntry = TransferZipEntry;
 
 interface IndexThread {
   main: boolean;
@@ -197,7 +195,7 @@ const addMessageFiles = Effect.fn("InstanceTransfer.addMessageFiles")(function* 
     const path = `${folder}${files.length + 1}`;
     files.push({ id: attachment.id, path, name: file.name, mimeType: file.mimeType });
     bytes += attachment.size;
-    entries.push({ name: path, read: () => readFile(file.path) });
+    entries.push({ name: path, path: file.path });
   }
   return bytes;
 });
@@ -347,7 +345,7 @@ export const exportChannelMessages = Effect.fn("InstanceTransfer.exportChannelMe
   return { parts, files, bytes };
 });
 
-function jsonPart(value: readonly unknown[]): { bytes: number; read: HistoryEntry["read"] } {
+function jsonPart(value: readonly unknown[]): { bytes: number; read: () => Promise<Uint8Array> } {
   return {
     bytes: Buffer.byteLength(JSON.stringify(value)),
     read: () => Promise.resolve(new TextEncoder().encode(JSON.stringify(value))),

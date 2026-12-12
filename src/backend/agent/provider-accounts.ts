@@ -360,7 +360,15 @@ export class ProviderAccounts {
             ...(added ? {} : { logout: true }),
             privateTemp: this.#host.signInTemp(provider),
             launchProcess: this.#host.launchProcess,
-            ...(googleSignInByOpenBot(onHost) ? { openSignInPage: { site: "google", open: openExternal } } : {}),
+            ...(googleSignInByOpenBot(onHost)
+              ? {
+                  openSignInPage: {
+                    site: "google",
+                    open: openExternal,
+                    ...(onHost ? { otherDevice: sourceText("error.provider.geminiOtherDeviceAccount") } : {}),
+                  },
+                }
+              : {}),
           });
           return yield* login.done;
         }
@@ -1337,7 +1345,9 @@ function signInCause(error: unknown): ProviderSignInError | null {
 }
 
 export function defaultUsageModel(provider: AgentProviderId): string | undefined {
-  return provider === "codex" ? undefined : agentProviderDescriptor(provider).defaultModel || undefined;
+  return provider === "codex" || provider === "antigravity"
+    ? undefined
+    : agentProviderDescriptor(provider).defaultModel || undefined;
 }
 
 function removalKey(provider: AgentProviderId, accountId: string): string {

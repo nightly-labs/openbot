@@ -530,6 +530,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "Вход прервался до завершения.",
   "error.provider.geminiNoBrowserUseCode":
     "На этом компьютере нет браузера для входа в Google. Выберите «Войти по коду», откройте ссылку на любом устройстве, затем вставьте код.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini может показать страницу входа только на компьютере, где он работает. Выберите «Войти по коду», откройте ссылку на любом устройстве, затем вставьте код.",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini может показать страницу входа только на компьютере, где он работает. Добавьте этот аккаунт на том компьютере.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini не удалось открыть страницу входа. Установите браузер и xdg-utils, затем подключитесь из сеанса рабочего стола на этом хосте. Сервер без рабочего стола не может завершить этот вход.",
   "error.provider.geminiBrowserOpenFailed":
@@ -677,6 +681,7 @@ export const messages = {
   "error.provider.museRequestUnsupported": "Неподдерживаемый запрос сервера Muse.",
   "error.provider.museConnectionFailed":
     "Не удалось подключиться к Muse. Возобновите диалог, чтобы восстановить его сохранённую историю.",
+  "error.provider.museChatStopped": "Muse остановился во время этого ответа. Отправьте сообщение ещё раз.",
   "error.provider.museUnknownSession": "Неизвестная сессия Muse.",
   "error.provider.museInvalidToolResult": "Некорректный результат инструмента OpenBot.",
   "error.provider.museMcpRequired": "Muse должен поддерживать серверы MCP для сессии.",

@@ -507,6 +507,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "توقف تسجيل الدخول قبل اكتماله.",
   "error.provider.geminiNoBrowserUseCode":
     "لا يوجد متصفح على هذا الكمبيوتر لتسجيل الدخول إلى Google. اختر «تسجيل الدخول برمز»، وافتح الرابط على أي جهاز، ثم الصق الرمز.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "لا يعرض Gemini صفحة تسجيل الدخول إلا على الكمبيوتر الذي يشغّله. اختر «تسجيل الدخول برمز»، وافتح الرابط على أي جهاز، ثم الصق الرمز.",
+  "error.provider.geminiOtherDeviceAccount":
+    "لا يعرض Gemini صفحة تسجيل الدخول إلا على الكمبيوتر الذي يشغّله. أضف هذا الحساب على ذلك الكمبيوتر.",
   "error.provider.geminiBrowserUnavailable":
     "تعذّر على Gemini فتح صفحة تسجيل الدخول. ثبّت متصفحًا وxdg-utils، ثم اتصل من جلسة سطح مكتب على هذا المضيف. لا يمكن لخادم بلا سطح مكتب إكمال تسجيل الدخول هذا.",
   "error.provider.geminiBrowserOpenFailed":
@@ -639,6 +643,7 @@ export const messages = {
   "error.provider.museHistoryRequired": "يجب أن يحتفظ Muse بسجل الجلسة.",
   "error.provider.museRequestUnsupported": "طلب خادم Muse غير مدعوم.",
   "error.provider.museConnectionFailed": "فشل اتصال Muse. استأنف المحادثة لاستعادة سجلها المحفوظ.",
+  "error.provider.museChatStopped": "توقف Muse أثناء هذا الرد. أرسل رسالتك مرة أخرى.",
   "error.provider.museUnknownSession": "جلسة Muse غير معروفة.",
   "error.provider.museInvalidToolResult": "نتيجة أداة OpenBot غير صالحة.",
   "error.provider.museMcpRequired": "يجب أن يدعم Muse خوادم MCP للجلسة.",

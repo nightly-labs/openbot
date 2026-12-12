@@ -539,6 +539,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "Oturum açma, tamamlanmadan durdu.",
   "error.provider.geminiNoBrowserUseCode":
     "Bu bilgisayarda Google ile oturum açmak için tarayıcı yok. “Kodla oturum aç”ı seçin, bağlantıyı herhangi bir cihazda açın, sonra kodu yapıştırın.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini oturum açma sayfasını yalnızca onu çalıştıran bilgisayarda gösterebilir. “Kodla oturum aç”ı seçin, bağlantıyı herhangi bir cihazda açın, sonra kodu yapıştırın.",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini oturum açma sayfasını yalnızca onu çalıştıran bilgisayarda gösterebilir. Bu hesabı o bilgisayarda ekleyin.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini oturum açma sayfasını açamadı. Bir tarayıcı ve xdg-utils yükleyin, ardından bu ana makinede bir masaüstü oturumundan bağlanın. Masaüstü olmayan bir sunucu bu oturum açma işlemini tamamlayamaz.",
   "error.provider.geminiBrowserOpenFailed":
@@ -683,6 +687,7 @@ export const messages = {
   "error.provider.museRequestUnsupported": "Desteklenmeyen Muse sunucu isteği.",
   "error.provider.museConnectionFailed":
     "Muse bağlantısı başarısız oldu. Kayıtlı geçmişini kurtarmak için konuşmayı sürdürün.",
+  "error.provider.museChatStopped": "Muse bu yanıt sırasında durdu. Mesajınızı yeniden gönderin.",
   "error.provider.museUnknownSession": "Bilinmeyen Muse oturumu.",
   "error.provider.museInvalidToolResult": "Geçersiz OpenBot aracı sonucu.",
   "error.provider.museMcpRequired": "Muse oturum MCP sunucularını desteklemelidir.",

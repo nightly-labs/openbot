@@ -482,6 +482,9 @@ export const messages = {
   "error.provider.acpSignInStopped": "登入在完成前已中止。",
   "error.provider.geminiNoBrowserUseCode":
     "這台電腦沒有可用於 Google 登入的瀏覽器。請選擇「用驗證碼登入」，在任意裝置上開啟連結，然後貼上驗證碼。",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini 只能在執行它的電腦上顯示登入頁面。請選擇「用驗證碼登入」，在任意裝置上開啟連結，然後貼上驗證碼。",
+  "error.provider.geminiOtherDeviceAccount": "Gemini 只能在執行它的電腦上顯示登入頁面。請在那台電腦上新增此帳號。",
   "error.provider.geminiBrowserUnavailable":
     "Gemini 無法開啟登入頁面。請安裝瀏覽器和 xdg-utils，然後在這台主機的桌面會話中連線。沒有桌面的伺服器無法完成此登入。",
   "error.provider.geminiBrowserOpenFailed": "Gemini 無法在瀏覽器中開啟登入頁面。請檢查預設瀏覽器，然後重新連線。",
@@ -600,6 +603,7 @@ export const messages = {
   "error.provider.museHistoryRequired": "Muse 需要保留會話歷史。",
   "error.provider.museRequestUnsupported": "Muse 伺服器請求不受支援。",
   "error.provider.museConnectionFailed": "Muse 連線失敗。請恢復該對話，以找回它已儲存的歷史。",
+  "error.provider.museChatStopped": "Muse 在這次回覆中停止了。請重新發送你的訊息。",
   "error.provider.museUnknownSession": "找不到這個 Muse 會話。",
   "error.provider.museInvalidToolResult": "OpenBot 工具結果無效。",
   "error.provider.museMcpRequired": "Muse 需要支援會話級別的 MCP 伺服器。",

@@ -8,12 +8,19 @@ const END = 0x06054b50;
 const END_BYTES = 22;
 const ZIP64_LOCATOR = 0x07064b50;
 const ZIP64_LOCATOR_BYTES = 20;
+const ZIP64_END = 0x06064b50;
+const ZIP64_END_BYTES = 56;
+const ZIP64_EXTRA = 0x0001;
+const ZIP64_VERSION = 45;
 const CENTRAL = 0x02014b50;
 const CENTRAL_BYTES = 46;
 const LOCAL = 0x04034b50;
 const LOCAL_BYTES = 30;
-export const ZIP_TAIL_BYTES = END_BYTES + 0xffff;
+const END_SCAN_BYTES = END_BYTES + 0xffff;
+export const ZIP_TAIL_BYTES = END_SCAN_BYTES + ZIP64_LOCATOR_BYTES + ZIP64_END_BYTES;
 const UINT32_MAX = 0xffffffff;
+const UINT32_RANGE = 0x100000000;
+const UINT16_MAX = 0xffff;
 const UTF8_NAME = 0x800;
 const DOS_DATE = 0x21;
 
@@ -74,15 +81,26 @@ function usesCopiedItems(workflow: unknown, agentKeys: ReadonlySet<string>, chan
 
 export function zipDirectory(tail: Uint8Array, tailStart: number): { offset: number; bytes: number } | null {
   const view = dataView(tail);
-  const first = Math.max(0, tail.length - ZIP_TAIL_BYTES);
+  const first = Math.max(0, tail.length - END_SCAN_BYTES);
   let end = tail.length - END_BYTES;
   while (end >= first && view.getUint32(end, true) !== END) end -= 1;
   if (end < first) return null;
   const locator = end - ZIP64_LOCATOR_BYTES;
-  if (locator >= 0 && view.getUint32(locator, true) === ZIP64_LOCATOR) return null;
+  if (locator >= 0 && view.getUint32(locator, true) === ZIP64_LOCATOR) return zip64Directory(view, locator, tailStart);
   const bytes = view.getUint32(end + 12, true);
   const offset = view.getUint32(end + 16, true);
   if (offset + bytes > tailStart + end) return null;
+  return { offset, bytes };
+}
+
+function zip64Directory(view: DataView, locator: number, tailStart: number): { offset: number; bytes: number } | null {
+  const recordOffset = getUint64(view, locator + 8);
+  if (recordOffset === null) return null;
+  const record = recordOffset - tailStart;
+  if (record < 0 || record + ZIP64_END_BYTES > locator || view.getUint32(record, true) !== ZIP64_END) return null;
+  const bytes = getUint64(view, record + 40);
+  const offset = getUint64(view, record + 48);
+  if (bytes === null || offset === null || offset + bytes > recordOffset) return null;
   return { offset, bytes };
 }
 
@@ -101,20 +119,58 @@ function centralRecords(directory: Uint8Array): CentralRecord[] | null {
   for (let offset = 0; offset < directory.length; ) {
     if (offset + CENTRAL_BYTES > directory.length || view.getUint32(offset, true) !== CENTRAL) return null;
     const nameBytes = view.getUint16(offset + 28, true);
-    const next =
-      offset + CENTRAL_BYTES + nameBytes + view.getUint16(offset + 30, true) + view.getUint16(offset + 32, true);
+    const extraStart = offset + CENTRAL_BYTES + nameBytes;
+    const extraEnd = extraStart + view.getUint16(offset + 30, true);
+    const next = extraEnd + view.getUint16(offset + 32, true);
     if (next > directory.length) return null;
+    const sizes = wideSizes(view, offset, extraStart, extraEnd);
+    if (!sizes) return null;
     records.push({
-      name: new TextDecoder().decode(directory.subarray(offset + CENTRAL_BYTES, offset + CENTRAL_BYTES + nameBytes)),
+      name: new TextDecoder().decode(directory.subarray(offset + CENTRAL_BYTES, extraStart)),
       record: directory.subarray(offset, next),
       method: view.getUint16(offset + 10, true),
       crc: view.getUint32(offset + 16, true),
-      compressedSize: view.getUint32(offset + 20, true),
-      localHeaderOffset: view.getUint32(offset + 42, true),
+      ...sizes,
     });
     offset = next;
   }
   return records;
+}
+
+function wideSizes(
+  view: DataView,
+  record: number,
+  extraStart: number,
+  extraEnd: number,
+): { compressedSize: number; localHeaderOffset: number } | null {
+  const size = view.getUint32(record + 24, true);
+  let compressedSize: number | null = view.getUint32(record + 20, true);
+  let localHeaderOffset: number | null = view.getUint32(record + 42, true);
+  if (size !== UINT32_MAX && compressedSize !== UINT32_MAX && localHeaderOffset !== UINT32_MAX)
+    return { compressedSize, localHeaderOffset };
+  const extra = zip64Extra(view, extraStart, extraEnd);
+  if (!extra) return null;
+  let field = extra.start;
+  const take = () => {
+    const value = field + 8 <= extra.end ? getUint64(view, field) : null;
+    field += 8;
+    return value;
+  };
+  if (size === UINT32_MAX && take() === null) return null;
+  if (compressedSize === UINT32_MAX) compressedSize = take();
+  if (localHeaderOffset === UINT32_MAX) localHeaderOffset = take();
+  if (compressedSize === null || localHeaderOffset === null) return null;
+  return { compressedSize, localHeaderOffset };
+}
+
+function zip64Extra(view: DataView, start: number, end: number): { start: number; end: number } | null {
+  for (let offset = start; offset + 4 <= end; ) {
+    const fieldEnd = offset + 4 + view.getUint16(offset + 2, true);
+    if (fieldEnd > end) return null;
+    if (view.getUint16(offset, true) === ZIP64_EXTRA) return { start: offset + 4, end: fieldEnd };
+    offset = fieldEnd;
+  }
+  return null;
 }
 
 export function copyTail(directory: Uint8Array, offset: number, manifest: Uint8Array): Uint8Array | null {
@@ -137,32 +193,61 @@ export function copyTail(directory: Uint8Array, offset: number, manifest: Uint8A
   localView.setUint16(26, name.length, true);
   local.set(name, LOCAL_BYTES);
 
-  const central = new Uint8Array(CENTRAL_BYTES + name.length);
+  const wideOffset = offset >= UINT32_MAX;
+  const central = new Uint8Array(CENTRAL_BYTES + name.length + (wideOffset ? 12 : 0));
   const centralView = dataView(central);
   centralView.setUint32(0, CENTRAL, true);
-  centralView.setUint16(4, 20, true);
-  centralView.setUint16(6, 20, true);
+  centralView.setUint16(4, wideOffset ? ZIP64_VERSION : 20, true);
+  centralView.setUint16(6, wideOffset ? ZIP64_VERSION : 20, true);
   centralView.setUint16(8, UTF8_NAME, true);
   centralView.setUint16(14, DOS_DATE, true);
   centralView.setUint32(16, crc, true);
   centralView.setUint32(20, manifest.length, true);
   centralView.setUint32(24, manifest.length, true);
   centralView.setUint16(28, name.length, true);
-  centralView.setUint32(42, offset, true);
+  centralView.setUint32(42, Math.min(offset, UINT32_MAX), true);
   central.set(name, CENTRAL_BYTES);
+  if (wideOffset) {
+    const extra = CENTRAL_BYTES + name.length;
+    centralView.setUint16(30, 12, true);
+    centralView.setUint16(extra, ZIP64_EXTRA, true);
+    centralView.setUint16(extra + 2, 8, true);
+    setUint64(centralView, extra + 4, offset);
+  }
 
   const directoryOffset = offset + local.length + manifest.length;
   const directoryBytes = kept.reduce((total, { record }) => total + record.length, central.length);
-  if (directoryOffset + directoryBytes > UINT32_MAX) return null;
-  const count = Math.min(kept.length + 1, 0xffff);
-  const end = new Uint8Array(END_BYTES);
-  const endView = dataView(end);
-  endView.setUint32(0, END, true);
-  endView.setUint16(8, count, true);
-  endView.setUint16(10, count, true);
-  endView.setUint32(12, directoryBytes, true);
-  endView.setUint32(16, directoryOffset, true);
+  const count = kept.length + 1;
+  const end = zipEnd(count, directoryBytes, directoryOffset);
+  if (!end) return null;
   return concat([local, manifest, ...kept.map(({ record }) => record), central, end]);
+}
+
+function zipEnd(count: number, directoryBytes: number, directoryOffset: number): Uint8Array | null {
+  const wide = count >= UINT16_MAX || directoryBytes >= UINT32_MAX || directoryOffset >= UINT32_MAX;
+  if (!Number.isSafeInteger(directoryOffset + directoryBytes)) return null;
+  const zip64 = wide ? ZIP64_END_BYTES + ZIP64_LOCATOR_BYTES : 0;
+  const end = new Uint8Array(zip64 + END_BYTES);
+  const view = dataView(end);
+  if (wide) {
+    view.setUint32(0, ZIP64_END, true);
+    setUint64(view, 4, ZIP64_END_BYTES - 12);
+    view.setUint16(12, ZIP64_VERSION, true);
+    view.setUint16(14, ZIP64_VERSION, true);
+    setUint64(view, 24, count);
+    setUint64(view, 32, count);
+    setUint64(view, 40, directoryBytes);
+    setUint64(view, 48, directoryOffset);
+    view.setUint32(ZIP64_END_BYTES, ZIP64_LOCATOR, true);
+    setUint64(view, ZIP64_END_BYTES + 8, directoryOffset + directoryBytes);
+    view.setUint32(ZIP64_END_BYTES + 16, 1, true);
+  }
+  view.setUint32(zip64, END, true);
+  view.setUint16(zip64 + 8, Math.min(count, UINT16_MAX), true);
+  view.setUint16(zip64 + 10, Math.min(count, UINT16_MAX), true);
+  view.setUint32(zip64 + 12, Math.min(directoryBytes, UINT32_MAX), true);
+  view.setUint32(zip64 + 16, Math.min(directoryOffset, UINT32_MAX), true);
+  return end;
 }
 
 export interface TransferFileReader {
@@ -194,6 +279,16 @@ export function copyTransfer(file: TransferFileReader): { offset: number; tail: 
   const manifest = copyManifestBytes(stored);
   const tail = manifest && copyTail(directory, location.offset, manifest);
   return tail ? { offset: location.offset, tail } : null;
+}
+
+function getUint64(view: DataView, offset: number): number | null {
+  const value = view.getUint32(offset + 4, true) * UINT32_RANGE + view.getUint32(offset, true);
+  return Number.isSafeInteger(value) ? value : null;
+}
+
+function setUint64(view: DataView, offset: number, value: number): void {
+  view.setUint32(offset, value % UINT32_RANGE, true);
+  view.setUint32(offset + 4, Math.floor(value / UINT32_RANGE), true);
 }
 
 function dataView(bytes: Uint8Array): DataView {

@@ -523,6 +523,10 @@ export const messages = defineMessages("error.provider", {
   "error.provider.acpSignInStopped": "The sign-in stopped before it was complete.",
   "error.provider.geminiNoBrowserUseCode":
     "This computer has no browser for the Google sign-in. Choose Log in with code, open the link on any device, then paste the code.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini can show its sign-in page only on the computer that runs it. Choose Log in with code, open the link on any device, then paste the code.",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini can show its sign-in page only on the computer that runs it. Add this account on that computer.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini could not open the sign-in page. Install a browser and xdg-utils, then connect from a desktop session on this host. A server with no desktop cannot complete this sign-in.",
   "error.provider.geminiBrowserOpenFailed":
@@ -662,6 +666,7 @@ export const messages = defineMessages("error.provider", {
   "error.provider.museRequestUnsupported": "Unsupported Muse server request.",
   "error.provider.museConnectionFailed":
     "Muse connection failed. Resume the conversation to recover its saved history.",
+  "error.provider.museChatStopped": "Muse stopped during this reply. Send your message again.",
   "error.provider.museUnknownSession": "Unknown Muse session.",
   "error.provider.museInvalidToolResult": "Invalid OpenBot tool result.",
   "error.provider.museMcpRequired": "Muse must support session MCP servers.",

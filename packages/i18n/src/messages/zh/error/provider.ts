@@ -481,6 +481,9 @@ export const messages = {
   "error.provider.acpSignInStopped": "登录在完成前已中止。",
   "error.provider.geminiNoBrowserUseCode":
     "这台电脑没有可用于 Google 登录的浏览器。请选择“用验证码登录”，在任意设备上打开链接，然后粘贴验证码。",
+  "error.provider.geminiOtherDeviceUseCode":
+    "Gemini 只能在运行它的电脑上显示登录页面。请选择“用验证码登录”，在任意设备上打开链接，然后粘贴验证码。",
+  "error.provider.geminiOtherDeviceAccount": "Gemini 只能在运行它的电脑上显示登录页面。请在那台电脑上添加此账号。",
   "error.provider.geminiBrowserUnavailable":
     "Gemini 无法打开登录页面。请安装浏览器和 xdg-utils，然后在这台主机的桌面会话中连接。没有桌面的服务器无法完成此登录。",
   "error.provider.geminiBrowserOpenFailed": "Gemini 无法在浏览器中打开登录页面。请检查默认浏览器，然后重新连接。",
@@ -599,6 +602,7 @@ export const messages = {
   "error.provider.museHistoryRequired": "Muse 需要保留会话历史。",
   "error.provider.museRequestUnsupported": "Muse 服务器请求不受支持。",
   "error.provider.museConnectionFailed": "Muse 连接失败。请恢复该对话，以找回它已保存的历史。",
+  "error.provider.museChatStopped": "Muse 在这次回复中停止了。请重新发送你的消息。",
   "error.provider.museUnknownSession": "找不到这个 Muse 会话。",
   "error.provider.museInvalidToolResult": "OpenBot 工具结果无效。",
   "error.provider.museMcpRequired": "Muse 需要支持会话级别的 MCP 服务器。",

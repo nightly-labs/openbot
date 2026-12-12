@@ -1724,10 +1724,13 @@ id and no task, and the person who exported becomes the person who imports. Impo
 channels are marked read for the importing person.
 
 `InstanceTransferService` (`src/main/instance-transfer-service.ts`) writes the archive one file at a
-time, stored and not compressed, to `<name>.zip.part`, and renames it when it is complete. Import uses
-the same reader and checks as the agent import (`src/main/agent-archive.ts`): the file stays under a
-single-use token with the SHA-256 of its central directory, under 2 GB and 50,000 files, because the
-writer does not write ZIP64. `apply` first adds the custom providers that are missing. It never saves a custom ACP agent:
+time, stored and not compressed, to `<name>.zip.part`, and renames it when it is complete. The writer
+(`src/main/transfer-zip-writer.ts`) writes ZIP64 when the file needs it. It reads a file over 1 MiB
+from disk in parts of 1 MiB and gives it a ZIP64 local extra field, so it can write the sizes after
+the data. Older releases read these files, because their reader takes the sizes from the central
+directory. Import uses the same reader and checks as the agent import (`src/main/agent-archive.ts`):
+the file stays under a single-use token with the SHA-256 of its central directory, under 64 GB and
+500,000 files (`INSTANCE_TRANSFER_LIMITS`). `apply` first adds the custom providers that are missing. It never saves a custom ACP agent:
 a saved custom agent starts its command to list its models, so a warning names the agent and its command,
 and the user adds it again after checking it. The models of an added provider are not listed yet: a save does not wait for
 model discovery, and the provider has no key until the user enters it. So an agent on such a model starts
