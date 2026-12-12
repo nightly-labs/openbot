@@ -503,6 +503,10 @@ to `LANDING`. The more specific Cloudflare routes serve static files directly. T
 route takes precedence over `/app*`. A query string on `/app` stays in the browser. The browser
 continues to use the same origin for its session cookie and `/api/browser/*` requests.
 
+The production account build uses `@openbot/i18n/source-english` for API messages. It excludes
+the browser translation loader from the server router. The landing site and browser app keep
+the translated catalogs. The combined development server keeps its normal language settings.
+
 The site builds HTML for news, guides, comparisons and provider pages from the public content lists.
 It keeps the home page dynamic for language and referral selection. It gets current prices, public
 listings, credits, referrals and public dashboard link status through the `ACCOUNT` service binding.

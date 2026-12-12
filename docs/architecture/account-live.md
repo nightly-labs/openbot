@@ -138,21 +138,21 @@ With `SESSION_TRUTH_MODE` set to `off`, no sync occurs, and so no push.
   after the response, with no outbox and no retry. When it fails, D1 still has the request: the
   clients read the list again at a window focus and when the mobile app returns to the foreground.
   A client that does not know the message ignores it.
-- How a client finds a sign-in request that arrived while its socket was closed depends on the
-  Worker setting `ACCOUNT_LIVE_SIGN_IN_STATE`:
-  - Not `on` (production default): the object writes 0 rows for the notice, and the clients read
-    the list again at each `state` message. Measured on 2026-12-04: this was 6.5% of all Worker
-    requests, the same count as the socket upgrades.
-  - `on`: the `state` message lists the feature `sign-in-requests`. The object keeps the time of
-    the last notice in `sign_in_notice.at` (3 rows for the first notice of a user: the table one
-    time, then the time; 1 row for each later notice; 0 rows for an upgrade or a reconnect). At an
-    upgrade, when that time is less than `EXTENSION_SIGN_IN_TTL_MS` (5 min) ago, the object sends
-    `{type: "sign-in-requests"}` after `state`. A client that sees the feature does not read the
-    list at `state`; an older client ignores the feature and reads the list at `state` as before.
-    A notice that fails to reach the object is not kept, so a client that reconnects later finds
-    that request only at a window focus or a foreground start. Rollback: remove the setting.
-    Not confirmed: the request cut in production, until the setting is on and the clients are
-    released.
+- When `EXTENSION_SIGN_IN_LIST_MODE=object`, sign-in replay is on by default. This includes
+  production. The optional setting `ACCOUNT_LIVE_SIGN_IN_STATE` overrides the default.
+  - With replay off, the object writes no rows for the notice. Clients read the list at each
+    `state` message.
+  - With replay on, `state` lists the feature `sign-in-requests`. Clients that know this feature
+    skip the list read at `state`. Older clients still read the list.
+    The object keeps the time of the last notice in `sign_in_notice.at`. The first notice writes
+    3 rows. Each later notice writes 1 row. A reconnect writes no rows. If the last notice is
+    less than 5 min old (`EXTENSION_SIGN_IN_TTL_MS`), the object sends it again after `state`.
+    If the notice never reached the object, desktop and web check for the request on window
+    focus. They limit these checks to one per minute. The phone checks when the app returns
+    to the foreground. Without one of these events, a missed request can expire.
+  - To stop replay, revert the default in `account-live.ts` or set `ACCOUNT_LIVE_SIGN_IN_STATE=off`
+    if the environment has space for a variable. Deploy the account Worker. The change applies
+    to new connections.
 - A member of a server gets no `credits` message when the server wallet changes. Only the user who
   made the credit action gets one.
 - Without `REMOTE_AUTH_WEBHOOK_SECRET`, the dispatch sends no webhook. When the mode is `on`, it
@@ -301,6 +301,11 @@ Browser extension:
   the 15 minutes end, after a sign-in, or after a server error that can come from an old list
   (`identity_changed` or `unavailable`). An offline server (`server_off`) and `update_required` keep
   the list. Sign-out deletes it.
+- When Signal reports `signal/host_unavailable`, the extension skips the four short retries.
+  The first automatic retry for that server waits 15 to 18 seconds. The base delay then
+  doubles to a maximum of 5 minutes. Jitter adds up to 20%. If all visible servers are offline,
+  the panel tries each once, then waits to retry the saved server. A manual retry or a network
+  recovery can start a connection at once. Other temporary errors keep the short retries.
 - The side panel does not read this copy. Each time it opens or lists again, it loads the list,
   so a new server shows at once, and it saves the new list for the offscreen document.
 - `scripts/browser-extension-retry-e2e.ts` checks it: the side panel sends 1 list request, 6 send

@@ -40,7 +40,8 @@ export function hostListCopyOn(bindings: AccountLiveBindings): boolean {
 }
 
 export function accountLiveSignInStateOn(bindings: AccountLiveBindings): boolean {
-  return bindings.ACCOUNT_LIVE_SIGN_IN_STATE?.trim() === "on";
+  const setting = bindings.ACCOUNT_LIVE_SIGN_IN_STATE?.trim();
+  return setting === undefined ? signInListCacheOn(bindings) : setting === "on";
 }
 
 export function accountLiveFeatures(bindings: AccountLiveBindings): AccountLiveFeature[] {

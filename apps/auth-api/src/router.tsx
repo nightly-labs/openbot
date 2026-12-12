@@ -18,6 +18,7 @@ export function getRouter() {
       textCatalog: router.state.matches.map((match) => textCatalogOf(match.loaderData)).find(Boolean),
     }),
     hydrate: async (data: { textCatalog?: string | undefined }) => {
+      if (import.meta.env.SSR) return;
       const locale = data.textCatalog;
       if (!locale || locale === "en") return;
       const { loadLocale, TRANSLATED_LOCALES } = await import("@openbot/i18n");

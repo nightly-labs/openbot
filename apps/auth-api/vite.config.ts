@@ -30,6 +30,7 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => {
       dedupe: ["solid-js", "@solidjs/web", "@solidjs/signals"],
       alias: {
         ...(account || landing ? { "./routeTree.gen": tree } : {}),
+        ...(account ? { "@openbot/i18n/source": "@openbot/i18n/source-english" } : {}),
         ...(landing
           ? {
               "../server/site-data": fileURLToPath(new URL("./src/server/landing-account.ts", import.meta.url)),

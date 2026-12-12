@@ -162,7 +162,7 @@ function buildAuthService(bindings: WorkerBindings): AuthService {
   return new AuthService({
     repository: authRepository(bindings),
     accessTokenSecret: bindings.SITE_REPORT_HASH_SECRET,
-    accessTokenLifetimeMs: accessTokenLifetimeMs(bindings.ACCESS_TOKEN_LIFETIME_MINUTES),
+    accessTokenLifetimeMs: accessTokenLifetimeMs(bindings),
     delivery: exposeDevelopmentCode ? null : createEmailCodeDelivery(bindings, analytics),
     exposeDevelopmentCode,
     storeReviewSignIn: readStoreReviewSignIn(bindings.STORE_REVIEW_EMAIL, bindings.STORE_REVIEW_CODE),

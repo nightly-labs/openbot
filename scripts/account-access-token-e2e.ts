@@ -272,6 +272,27 @@ try {
   );
 
   from = await sentCount(after);
+  const activityPath = "/v2/hosting/servers/host-1/activity";
+  await runCauseEffect(
+    afterManager.requestAuthorized(
+      activityPath,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ inUse: true, nextRunAt: null }),
+      },
+      identity,
+    ),
+  );
+  await runCauseEffect(afterManager.requestAuthorized("/v1/me", { method: "GET" }, identity));
+  const activity = await sentSince(after, from);
+  check(
+    "a hosted server reports activity once and keeps its access token for the next account request",
+    sameShape(activity, [`POST ${activityPath} session 204`, "GET /v1/me access 200"]),
+    shapeOf(activity),
+  );
+
+  from = await sentCount(after);
   await after.control({ expireNextAccess: true });
   const expiredResult = await runCauseEffect(afterManager.requestAuthorized("/v1/me", { method: "GET" }, identity));
   const expiredSent = await sentSince(after, from);
@@ -551,17 +572,20 @@ try {
     ["GET", "/v1/mobile-auth/devices?includeDesktop=true"],
     ["POST", "/v1/mobile-auth/session/revoke"],
     ["POST", "/v2/remote/sessions/"],
+    ["POST", "/v2/hosting/servers/host-2/activity/"],
   ];
   const accessPaths = [
     ["GET", "/v1/me"],
     ["PUT", "/v1/me/analytics"],
     ["GET", "/v2/remote/hosts/"],
     ["POST", "/v2/hosting/servers/x/wake"],
+    ["GET", "/v2/hosting/servers/x/activity"],
+    ["POST", "/v2/remote/hosts/x/live-activity"],
     ["POST", "/v2/remote/sessions/session-1/ticket"],
     ["POST", "/v2/remote/sessions/session-1/end"],
   ];
   check(
-    "sign-out, account delete, email change, billing, license, the session list and the remote session start are session-token paths",
+    "hosted activity and session operations use the session token and leave other routes unchanged",
     sessionOnlyPaths.every(([method, path]) => requiresAccountSessionToken(path ?? "", method)) &&
       accessPaths.every(([method, path]) => !requiresAccountSessionToken(path ?? "", method)),
   );

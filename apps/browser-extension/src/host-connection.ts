@@ -36,22 +36,12 @@ import {
   readHostProtocols,
   saveHostProtocol,
 } from "./extension-storage";
+import { HostConnectionError, hostProblem } from "./host-connection-error";
 
 const FILE_DOWNLOAD: RemoteLargeDownload = { maxBytes: TEAM_PROTOCOL_V2_MAX_FILE_BYTES };
 const TRANSCRIPTION_TIMEOUT_MS = 125_000;
 
-type HostProblem = "identity_changed" | "update_required" | "unavailable" | "server_off";
-
 const SERVER_OFF_REFERENCE = "signal/host_unavailable";
-
-class HostConnectionError extends Error {
-  constructor(
-    readonly problem: HostProblem,
-    message: string,
-  ) {
-    super(message);
-  }
-}
 
 export interface HostConnectionEvents {
   event: (event: RemoteTeamEvent) => void;
@@ -254,18 +244,9 @@ function serverOffText(host: RemoteTeamHost): string {
     : t("server.connection.computerOffline", { name: host.name });
 }
 
-export function canRetryConnection(error: unknown): boolean {
-  return !(error instanceof HostConnectionError) || error.problem === "unavailable" || error.problem === "server_off";
-}
-
-export function isServerOff(error: unknown): boolean {
-  return error instanceof HostConnectionError && error.problem === "server_off";
-}
-
 function listMayBeStale(error: unknown): boolean {
-  return (
-    error instanceof HostConnectionError && (error.problem === "identity_changed" || error.problem === "unavailable")
-  );
+  const problem = hostProblem(error);
+  return problem === "identity_changed" || problem === "unavailable";
 }
 
 export function isRefusedSession(error: unknown): boolean {

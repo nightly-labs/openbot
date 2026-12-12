@@ -19,7 +19,7 @@ export { MeasuredAccountLive };
 
 export class SignInStateAccountLive extends MeasuredAccountLive {
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
-    super(ctx, { ...env, ACCOUNT_LIVE_SIGN_IN_STATE: "on" });
+    super(ctx, { ...env, EXTENSION_SIGN_IN_LIST_MODE: "object" });
   }
 }
 
@@ -31,7 +31,12 @@ export class TicketsOffAccountLive extends AccountLive {
 
 export class HostsOffAccountLive extends AccountLive {
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
-    super(ctx, { ...env, ACCOUNT_LIVE_HOSTS: "off" });
+    super(ctx, {
+      ...env,
+      ACCOUNT_LIVE_HOSTS: "off",
+      EXTENSION_SIGN_IN_LIST_MODE: "object",
+      ACCOUNT_LIVE_SIGN_IN_STATE: "off",
+    });
   }
 }
 
