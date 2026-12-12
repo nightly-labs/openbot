@@ -460,6 +460,10 @@
   border-radius: var(--openbot-radius-pill);
 }
 
+.voice-pill-mode-hint {
+  display: flex;
+}
+
 .voice-pill-modes .ui-sliding-tabs-pill,
 .voice-pill-modes .voice-pill-mode {
   border-radius: var(--openbot-radius-pill);

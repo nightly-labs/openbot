@@ -374,11 +374,15 @@ export function VoicePill(props: VoicePillProps) {
           <SlidingTabs.List class="voice-pill-modes" aria-label={t("conversation.voice.talkMode")}>
             <For each={TALK_MODES}>
               {(mode) => (
-                <SlidingTabs.Trigger value={mode} class="voice-pill-mode" aria-label={t(TALK_MODE_LABELS[mode])}>
-                  <Show when={mode === "push"} fallback={<AudioLines aria-hidden="true" />}>
-                    <Hand aria-hidden="true" />
-                  </Show>
-                </SlidingTabs.Trigger>
+                <LabelTooltip content={t(TALK_MODE_LABELS[mode])} class="voice-pill-tooltip">
+                  <LabelTooltipTrigger as="div" class="voice-pill-mode-hint">
+                    <SlidingTabs.Trigger value={mode} class="voice-pill-mode" aria-label={t(TALK_MODE_LABELS[mode])}>
+                      <Show when={mode === "push"} fallback={<AudioLines aria-hidden="true" />}>
+                        <Hand aria-hidden="true" />
+                      </Show>
+                    </SlidingTabs.Trigger>
+                  </LabelTooltipTrigger>
+                </LabelTooltip>
               )}
             </For>
           </SlidingTabs.List>
