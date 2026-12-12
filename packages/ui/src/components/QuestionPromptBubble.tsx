@@ -339,6 +339,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
       if (answerOf(question).length > 0) goOn(page);
       return;
     }
+    if (moveChoiceFocus(event)) return;
     if (event.key.length !== 1) return;
     const optionIndex = event.key.toUpperCase().charCodeAt(0) - 65;
     const option = options[optionIndex];
@@ -684,4 +685,17 @@ function scrollingAncestor(element: HTMLElement): HTMLElement | undefined {
     if (/auto|scroll/.test(getComputedStyle(node).overflowY)) return node;
   }
   return undefined;
+}
+
+const CHOICE_FOCUS_STEP: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+
+function moveChoiceFocus(event: KeyboardEvent): boolean {
+  const step = CHOICE_FOCUS_STEP[event.key];
+  const target = event.target;
+  if (!step || !(target instanceof HTMLInputElement) || !(event.currentTarget instanceof HTMLElement)) return false;
+  const choices = [...event.currentTarget.querySelectorAll<HTMLInputElement>(".question-prompt-options input")];
+  const next = choices[choices.indexOf(target) + step];
+  event.preventDefault();
+  next?.focus();
+  return true;
 }
