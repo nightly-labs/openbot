@@ -306,7 +306,12 @@ try {
   }
   const unknown = await route("unknown cause", "ROUTE-FAIL cause:unknown", lead.id, writer.id, true);
   assert.equal(unknown.ownerAgentId, lead.id, "unknown cause: the lead takes the request.");
-  assert.notEqual(unknown.state, "running", "unknown cause: the lead's own turn ends.");
+  assert.equal(unknown.state, "failed", "unknown cause: the lead's own turn ends as failed.");
+  assert.equal(
+    unknown.error,
+    "The upstream service refused the call.",
+    "unknown cause: the task shows the provider's reason from the lead's own turn.",
+  );
   assert.deepEqual(unknown.coordinatorMessages, [], "unknown cause: the Coordinator posts no notice.");
   report.passed = true;
 } catch (error) {
