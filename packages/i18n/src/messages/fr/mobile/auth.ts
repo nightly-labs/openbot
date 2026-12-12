@@ -72,8 +72,6 @@ export const messages = {
   "mobile.auth.email.error.tooManyAttempts": "Trop de codes incorrects. Envoyez un nouveau code.",
   "mobile.auth.email.error.verifyFailed": "OpenBot n’a pas pu vérifier le code. Réessayez.",
   "mobile.auth.error.sessionEnded": "Votre session a pris fin. Reconnectez-vous.",
-  "mobile.auth.sessionEnded.title": "Vous êtes déconnecté",
-  "mobile.auth.sessionEnded.signIn": "Se connecter",
   "mobile.auth.error.connectionInProgress": "Une autre connexion est en cours. Attendez qu’elle se termine.",
   "mobile.auth.error.invalidCode": "Ce n’est pas un code OpenBot Mobile Connect valide.",
   "mobile.auth.error.codeOutdated": "Générez un nouveau code Mobile Connect dans une app de bureau à jour.",

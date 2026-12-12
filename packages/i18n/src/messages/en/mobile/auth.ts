@@ -70,8 +70,6 @@ export const messages = defineMessages("mobile.auth", {
   "mobile.auth.email.error.tooManyAttempts": "Too many incorrect codes. Send a new code.",
   "mobile.auth.email.error.verifyFailed": "OpenBot could not verify the code. Try again.",
   "mobile.auth.error.sessionEnded": "Your session has ended. Sign in again.",
-  "mobile.auth.sessionEnded.title": "You are signed out",
-  "mobile.auth.sessionEnded.signIn": "Sign in",
   "mobile.auth.error.connectionInProgress": "Another connection is in progress. Wait for it to finish.",
   "mobile.auth.error.invalidCode": "This is not a valid OpenBot Mobile Connect code.",
   "mobile.auth.error.codeOutdated": "Generate a new Mobile Connect code in an updated desktop app.",

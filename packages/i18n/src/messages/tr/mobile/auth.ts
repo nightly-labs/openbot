@@ -71,8 +71,6 @@ export const messages = {
   "mobile.auth.email.error.tooManyAttempts": "Çok fazla yanlış kod. Yeni bir kod gönderin.",
   "mobile.auth.email.error.verifyFailed": "OpenBot kodu doğrulayamadı. Tekrar deneyin.",
   "mobile.auth.error.sessionEnded": "Oturumunuz sona erdi. Tekrar oturum açın.",
-  "mobile.auth.sessionEnded.title": "Oturumunuz kapalı",
-  "mobile.auth.sessionEnded.signIn": "Oturum aç",
   "mobile.auth.error.connectionInProgress": "Başka bir bağlantı sürüyor. Bitmesini bekleyin.",
   "mobile.auth.error.invalidCode": "Bu, geçerli bir OpenBot Mobile Connect kodu değil.",
   "mobile.auth.error.codeOutdated": "Güncel bir masaüstü uygulamasında yeni bir Mobile Connect kodu oluşturun.",

@@ -51,7 +51,6 @@ export const messages = {
   "mobile.appLock.lock.signOutTitle": "ออกจากระบบ OpenBot ไหม",
   "mobile.appLock.lock.signOutBody":
     "การดำเนินการนี้จะนำการล็อกแอปออกและออกจากระบบบนโทรศัพท์เครื่องนี้ เชื่อมต่อใหม่โดยสแกนรหัสใหม่จาก OpenBot บนแอปเดสก์ท็อปของคุณ",
-  "mobile.appLock.lock.signedOut": "ป้อน PIN ผิดหลายครั้งเกินไป OpenBot ได้ออกจากระบบบนโทรศัพท์เครื่องนี้แล้ว",
   "mobile.appLock.lock.delete": "ลบตัวเลข",
   "mobile.appLock.lock.progress": { other: "ป้อนแล้ว {count} จาก 4 หลัก" },
 } as const satisfies PartialTranslation<typeof source>;
