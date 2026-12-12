@@ -171,6 +171,7 @@ import type {
   ProviderHistoryRequest,
   ReadProviderHistory,
 } from "./provider-history";
+import { isSlashCommandText } from "./slash-command";
 import { TimeoutError } from "./with-timeout";
 
 const logger = createOpenBotLogger("acp-client");
@@ -486,8 +487,6 @@ const ACP_SESSION_IDLE_RELEASE_MS = 5 * 60_000;
 export const ACP_SESSION_PROCESS_START_TIMEOUT_MS = 180_000;
 
 const ACP_INSTRUCTIONS_REFRESH_PROMPTS = 10;
-
-const SLASH_COMMAND = /^\/[^\s/]+(?:\s|$)/u;
 
 const ACP_COMPACTION_CONTEXT_RATIO = 0.6;
 
@@ -2824,7 +2823,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     yield* providerSync(() => this.#requireServedModel(thread));
     thread.promptsSinceInstructions += 1;
     const first = blocks[0];
-    const command = first?.type === "text" && SLASH_COMMAND.test(first.text);
+    const command = first?.type === "text" && isSlashCommandText(first.text);
     const sendInstructions =
       !command &&
       thread.developerInstructions &&
