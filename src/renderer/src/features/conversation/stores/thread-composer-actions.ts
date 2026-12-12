@@ -33,6 +33,7 @@ export interface ThreadComposerActionsDeps {
   setPastePreviews: (update: (current: readonly PastePreview[]) => readonly PastePreview[]) => void;
   draftLocked?: ((key: string) => boolean) | undefined;
   keepsAttachment?: ((id: string) => boolean) | undefined;
+  uploadFailed?: ((key: string) => boolean) | undefined;
 }
 
 export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
@@ -59,6 +60,11 @@ export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
       if (!pending.length) return;
       await Promise.all(pending);
     }
+  }
+
+  async function uploadsReady(key: string | undefined): Promise<boolean> {
+    await importsEnded(key);
+    return key === undefined || !deps.uploadFailed?.(key);
   }
 
   function openDraftKey(): string | undefined {
@@ -138,16 +144,15 @@ export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
     discard(unreferenced, serverId);
   }
 
-  function claimImport(requestId: string, serverId: string): boolean {
-    const key = openDraftKey();
-    if (!key) return false;
+  function claimImport(requestId: string, serverId: string, key = openDraftKey()): string | undefined {
+    if (!key) return;
     if (!deps.props.threads?.acceptsFiles) {
       refuseFiles();
-      return false;
+      return;
     }
-    if (currentConversationTarget(deps.props)?.serverId !== serverId) return false;
+    if (currentConversationTarget(deps.props)?.serverId !== serverId) return;
     trackImport(requestId, key);
-    return true;
+    return key;
   }
 
   function addFiles(
@@ -241,7 +246,7 @@ export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
     key = openDraftKey(),
   ): Promise<boolean> {
     const target = currentConversationTarget(deps.props);
-    await importsEnded(key);
+    if (!(await uploadsReady(key))) return false;
     const images = key ? rowImages(key) : [];
     const typedText = key ? draft(key).text.trim() : typed;
     const text = typedText || images.map((image) => serializeAttachmentReference(image.name, image.id)).join(" ");
@@ -284,6 +289,7 @@ export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
     claimImport,
     releaseImport,
     importsEnded,
+    uploadsReady,
     setText,
     setReply,
     send,
