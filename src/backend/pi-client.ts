@@ -15,6 +15,7 @@ import { withoutTurnContext } from "./agent/developer-instructions";
 import { secretElicitationField } from "./agent/prompts";
 import { isContextTooSmallFailure, isPiCompactionNoOp } from "./agent/provider-diagnostics";
 import { waitForSuccessfulProcess } from "./agent/provider-status";
+import { unlistedCatalogToolCall } from "./agent/tool-catalog";
 import { TurnContext } from "./agent/turn-context";
 import {
   type AgentClient,
@@ -695,6 +696,8 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         getArray(params, "dynamicTools").filter(isNamespace),
         () => thread?.turn?.id ?? null,
         (call, signal, detachAfterMs) => this.#callTool(call, signal, detachAfterMs),
+        undefined,
+        unlistedCatalogToolCall(this.provider),
       )
       .pipe(toProviderClientOperationError);
     this.#starting.add(rpc);

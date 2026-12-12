@@ -15,6 +15,7 @@ import { Deferred, Effect, Exit, Fiber, Option, Result, Schema, Scope } from "ef
 import { ACP_SESSION_PROCESS_START_TIMEOUT_MS } from "./acp-client";
 import { shownFailureDetail } from "./acp-flavor";
 import { secretElicitationField } from "./agent/prompts";
+import { unlistedCatalogToolCall } from "./agent/tool-catalog";
 import { TurnContext } from "./agent/turn-context";
 import { USAGE_LIMIT_METHOD } from "./agent/usage-limit-gate";
 import { type AgentClient, type AgentProvider, type DiagnosticOrigin, RequestTimeoutError } from "./agent-client";
@@ -568,6 +569,8 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
                   : Effect.fail(providerFailure(new Error(sourceText("error.provider.museInvalidToolResult")))),
               ),
             ),
+        undefined,
+        unlistedCatalogToolCall(this.provider),
       )
       .pipe(toProviderClientOperationError);
     const setup = Effect.gen({ self: this }, function* () {
