@@ -28,7 +28,7 @@ import {
 import type { SpawnTarget } from "./process-confinement";
 import { type ProcessLaunch, type StreamedProcess, stopUnspawned } from "./process-launch";
 import { type ProviderClientOperationError, providerCall, providerFailure } from "./provider-client-effects";
-import { endProcessGroupOnExit, PROVIDER_PROCESS_GROUP } from "./provider-process-group";
+import { endProcessGroupOnExit, PROVIDER_PROCESS_GROUP, withParentDeathSignal } from "./provider-process-group";
 import { stopWindowsProcessTree } from "./windows-process-tree";
 
 export interface StdioMcpLaunch {
@@ -337,7 +337,8 @@ function spawnServer(launch: StdioMcpLaunch, target: SpawnTarget): ServerProcess
     });
     return { child, forceStop: () => child.kill("SIGKILL") };
   }
-  const child = spawn(target.command, target.args, {
+  const parentDeathTarget = withParentDeathSignal(target.command, target.args, { cwd: launch.cwd, env: launch.env });
+  const child = spawn(parentDeathTarget.command, parentDeathTarget.args, {
     ...(launch.cwd ? { cwd: launch.cwd } : {}),
     env: launch.env,
     stdio: ["pipe", "pipe", "pipe"],

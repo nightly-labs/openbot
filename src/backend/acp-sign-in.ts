@@ -15,7 +15,7 @@ import {
   providerFailure,
   signInReason,
 } from "./provider-client-effects";
-import { endProcessGroupOnExit, PROVIDER_PROCESS_GROUP } from "./provider-process-group";
+import { endProcessGroupOnExit, PROVIDER_PROCESS_GROUP, withParentDeathSignal } from "./provider-process-group";
 import { type ProviderTempOptions, spawnWithProviderTemp } from "./provider-temp";
 import { stopProcessTree } from "./windows-process-tree";
 
@@ -97,7 +97,8 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
               env: childEnv,
               windowsVerbatimArguments: target.windowsVerbatimArguments,
             });
-          const spawned = spawn(target.command, target.args, {
+          const launch = withParentDeathSignal(target.command, target.args, { env: childEnv });
+          const spawned = spawn(launch.command, launch.args, {
             cwd: process.cwd(),
             env: childEnv,
             windowsVerbatimArguments: target.windowsVerbatimArguments,

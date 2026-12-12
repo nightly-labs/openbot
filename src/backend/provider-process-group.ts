@@ -1,9 +1,58 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import { accessSync, constants, statSync } from "node:fs";
+import { delimiter, join, resolve } from "node:path";
 import type { RunningProcess } from "./process-launch";
 
 export const PROVIDER_PROCESS_GROUP = process.platform !== "win32";
 
 const GROUP_KILL_GRACE_MS = 2_000;
+
+const PARENT_DEATH_LAUNCHERS = ["/usr/bin/setpriv", "/bin/setpriv"];
+const PARENT_DEATH_SIGNAL_ARGS = ["--pdeathsig", "TERM", "--"];
+const LAUNCHER_PROBE_TIMEOUT_MS = 2_000;
+
+let parentDeathLauncher: string | null | undefined;
+
+function launcherWorks(launcher: string): boolean {
+  const probe = spawnSync(launcher, [...PARENT_DEATH_SIGNAL_ARGS, "/bin/sh", "-c", ":"], {
+    stdio: "ignore",
+    timeout: LAUNCHER_PROBE_TIMEOUT_MS,
+  });
+  return probe.status === 0;
+}
+
+function findParentDeathLauncher(): string | null {
+  if (parentDeathLauncher === undefined)
+    parentDeathLauncher = process.platform === "linux" ? (PARENT_DEATH_LAUNCHERS.find(launcherWorks) ?? null) : null;
+  return parentDeathLauncher;
+}
+
+function isExecutableFile(path: string): boolean {
+  try {
+    accessSync(path, constants.X_OK);
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
+function resolvesToExecutable(command: string, cwd: string, env: NodeJS.ProcessEnv | undefined): boolean {
+  if (command.includes("/")) return isExecutableFile(resolve(cwd, command));
+  return (env?.PATH ?? process.env.PATH ?? "")
+    .split(delimiter)
+    .some((directory) => directory !== "" && isExecutableFile(join(resolve(cwd, directory), command)));
+}
+
+export function withParentDeathSignal(
+  command: string,
+  args: readonly string[],
+  options: { cwd?: string | undefined; env?: NodeJS.ProcessEnv | undefined },
+): { command: string; args: string[] } {
+  const launcher = findParentDeathLauncher();
+  if (launcher === null || !resolvesToExecutable(command, options.cwd ?? process.cwd(), options.env))
+    return { command, args: [...args] };
+  return { command: launcher, args: [...PARENT_DEATH_SIGNAL_ARGS, command, ...args] };
+}
 
 function signalProcessGroup(leader: number, signal: NodeJS.Signals): boolean {
   try {
