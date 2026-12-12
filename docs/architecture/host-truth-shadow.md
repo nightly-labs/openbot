@@ -499,7 +499,7 @@ sessions, the revoke trigger) stay on D1 and reach the object through the inline
 ### Add-back cuts
 
 `TRUTH_ADD_BACK_CUTS` (`truth-add-back-cuts.ts`) lowers the main D1 queries that the object source
-adds back. It is `list` in production (from 2026-12-07), `list-store,hosted-list,claim,hosted-lifecycle,credits` in env.test and `off` in env.preview
+adds back. It is `list,notices,list-store,hosted-list,claim,hosted-lifecycle,credits` in production (`list` from 2026-12-07, the others from 2026-12-12), `list-store,hosted-list,claim,hosted-lifecycle,credits` in env.test and `off` in env.preview
 of `wrangler.jsonc`. The value is `on` (all cuts), `off`, or a list of
 cut names separated by commas:
 
@@ -574,7 +574,7 @@ cut names separated by commas:
 - **`list-store`.** With `EXTENSION_SIGN_IN_LIST_MODE` `object`, AccountLive keeps an empty extension
   sign-in list in SQLite (`sign_in_list`, 1 row) for 24 h, so a list after an eviction or a
   hibernation does not read D1. Each sign-in notice clears it, and a poll of a waiting request that
-  the list does not show clears it too. The cut is off in production and on in env.test. See
+  the list does not show clears it too. The cut is on in production (from 2026-12-12) and in env.test. See
   [Stored empty list](extension-sign-in.md#stored-empty-list).
 - **`hosted-list`.** The hosted server list (`GET /v2/hosting/servers/`) keeps the servers of each
   owner in the colo Cache API for 5 s. See
@@ -590,7 +590,7 @@ cut names separated by commas:
   minutes and the cron sends the row, as before the cut. `bun run test:auth-event-push` checks a
   register with the cut on and off.
 - **`hosted-lifecycle`.** The hosted server activity report and the pool machine poll make fewer
-  main D1 queries. The cut is off in production and on in env.test. See
+  main D1 queries. The cut is on in production (from 2026-12-12) and in env.test. See
   [Activity report and pool poll](hosted-server-d1-cuts.md#activity-report-and-pool-poll).
 - **`credits`.** A credit action that changes a balance tells AccountLive about the `credits` topic
   (`withAccountLiveCredits` in `account-live.ts`). Without the cut, the Worker first reads `SELECT 1`
@@ -602,8 +602,8 @@ cut names separated by commas:
   apply to them. A credit action does not write the main D1 rows that the credits state reads
   (`billing_subscriptions`, `licenses`, `remote_hosts`, `remote_memberships`). A null bookmark does not
   change the bookmark of AccountLive or of the client. When the truth is `main`, has a hold, is not
-  settled, or is not in the isolate cache, the Worker reads the bookmark as before. The cut is off in
-  production and on in env.test.
+  settled, or is not in the isolate cache, the Worker reads the bookmark as before. The cut is on in
+  production (from 2026-12-12) and in env.test.
 
 `apps/auth-api/scripts/truth-add-back-cuts-e2e.ts` (`bun run test:truth-add-back-cuts`) runs the same
 checks with the cuts on and off. With the cuts on, a warm ticket makes no main D1 read and an open

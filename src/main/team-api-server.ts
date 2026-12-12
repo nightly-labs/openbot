@@ -370,10 +370,12 @@ import { PUSH_NOTIFICATION_VOICE_CALL_CAPABILITY } from "@openbot/contracts/team
 import { PUSH_NOTIFICATION_WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-workflows-v1";
 import { QUEUE_HOLD_CAPABILITY, QUEUE_HOLD_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/queue-hold-v1";
 import { QUEUE_WELCOME_CAPABILITY } from "@openbot/contracts/team-protocol/queue-welcome-v1";
+import { TEAM_REASONING_EFFORTS_CAPABILITY } from "@openbot/contracts/team-protocol/reasoning-efforts-v1";
 import {
-  TEAM_REASONING_EFFORTS_CAPABILITY,
-  withLegacyReasoningEfforts,
-} from "@openbot/contracts/team-protocol/reasoning-efforts-v1";
+  TEAM_PERSISTENT_REASONING_CAPABILITY,
+  teamPeerReasoningEfforts,
+  withPeerReasoningEfforts,
+} from "@openbot/contracts/team-protocol/reasoning-efforts-v2";
 import {
   REMOTE_CHAT_CONTENT_CAPABILITY,
   REMOTE_CHAT_CONTENT_EVENT,
@@ -2189,7 +2191,7 @@ export class TeamApiServer {
     const hidden = new Set(providerHidden ?? hiddenProviderAgentIds(this.#options.agents.listAgents(), protocol));
     for (const id of blocked) hidden.add(id);
     const visible = protocol === 1 ? legacyProviderView(value, hidden) : hiddenAgentView(value, hidden, protocol);
-    return capabilities.has(TEAM_REASONING_EFFORTS_CAPABILITY) ? visible : withLegacyReasoningEfforts(visible);
+    return withPeerReasoningEfforts(visible, teamPeerReasoningEfforts(capabilities));
   }
 
   #encodeProviderEvent(
@@ -2386,7 +2388,7 @@ export class TeamApiServer {
     const taskHidden = new Map<string, Set<string>>();
     const taskHiddenFor = (capabilities: ReadonlySet<string>) => {
       const protocol = eventProtocol(capabilities);
-      const key = `${protocol}:${capabilities.has(TEAM_REASONING_EFFORTS_CAPABILITY)}:${supportsTeamSemanticTags(capabilities)}`;
+      const key = `${protocol}:${teamPeerReasoningEfforts(capabilities)}:${supportsTeamSemanticTags(capabilities)}`;
       let hidden = taskHidden.get(key);
       if (!hidden) {
         hidden = this.#hiddenAgentIdsOf(agents(), protocol, capabilities);
@@ -3397,8 +3399,8 @@ export class TeamApiServer {
             )
         : value;
     const effortValue =
-      status < 400 && !route.capabilities.has(TEAM_REASONING_EFFORTS_CAPABILITY)
-        ? withLegacyReasoningEfforts(visibleValue)
+      status < 400
+        ? withPeerReasoningEfforts(visibleValue, teamPeerReasoningEfforts(route.capabilities))
         : visibleValue;
     const sideRoute = teamSideRouteCodec(route.path);
     const encoded = sideRoute
@@ -3441,7 +3443,7 @@ export class TeamApiServer {
     capabilities: ReadonlySet<string>,
   ): Set<string> {
     const codec = teamHttpCodec(protocol);
-    const efforts = capabilities.has(TEAM_REASONING_EFFORTS_CAPABILITY);
+    const efforts = teamPeerReasoningEfforts(capabilities);
     const options = { preserveSemanticTags: supportsTeamSemanticTags(capabilities) };
     const cacheKey = `${protocol}:${efforts}:${options.preserveSemanticTags}`;
     const previous = this.#representableAgents.get(cacheKey);
@@ -3454,7 +3456,7 @@ export class TeamApiServer {
       if (representable === null) {
         representable = true;
         try {
-          const listed = efforts ? [agent] : withLegacyReasoningEfforts([agent]);
+          const listed = withPeerReasoningEfforts([agent], efforts);
           codec.encodeResponse("GET", TEAM_API_ROUTES.agents.all, 200, listed, options);
         } catch {
           representable = false;
@@ -4374,6 +4376,7 @@ function eventProtocol(capabilities: ReadonlySet<string>): 1 | 4 | 5 | 6 | 7 | 8
 
 const EVENT_ENCODING_CAPABILITIES = [
   TEAM_REASONING_EFFORTS_CAPABILITY,
+  TEAM_PERSISTENT_REASONING_CAPABILITY,
   "browser-secret-handoff",
   BROWSER_SIGN_IN_CAPABILITY,
   BROWSER_VAULT_SKIP_CAPABILITY,

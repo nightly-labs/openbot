@@ -183,7 +183,7 @@ export const ServerConnection = memo(function ServerConnection({
       if (update.hostOffline && activeRef.current) onUnavailableRef.current?.(hostId);
       if (update.state === "online" && update.lostAfterMs !== undefined) lostAfterMs.current = update.lostAfterMs;
       if (update.state === "offline") {
-        if (activeRef.current && !backgroundRef.current) analytics.lost();
+        if (activeRef.current && !backgroundRef.current) analytics.lost(update.reference);
         if (update.code === "session_revoked") {
           if (activeRef.current) void onMembershipChangedRef.current?.().catch(() => undefined);
           else membershipRefreshPending.current = true;
@@ -335,11 +335,11 @@ export const ServerConnection = memo(function ServerConnection({
             supportLog.add("info", "connection", `${hostId} attempt ${attempt} loaded (${Date.now() - started} ms)`);
           },
           (error) => {
+            const reference = errorReference(error);
             if (initiatingContext.isCurrent()) {
-              finish?.("failed", initiatingContext.stage);
+              finish?.("failed", initiatingContext.stage, reference);
               onUnavailableRef.current?.(hostId);
             }
-            const reference = errorReference(error);
             supportLog.add(
               "warn",
               "connection",

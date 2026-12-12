@@ -105,8 +105,8 @@ cause is the time between two lists of one user, not a slow or failed object:
 
 The `list-store` cut of `TRUTH_ADD_BACK_CUTS` adds a stored list. It works only with
 `EXTENSION_SIGN_IN_LIST_MODE=object`. The env.test value has `list-store`, but env.test has
-`EXTENSION_SIGN_IN_LIST_MODE` `off`, so the cut has no effect there. The production value is
-`list`, so the stored list is off in production. The cut uses the existing var, because the
+`EXTENSION_SIGN_IN_LIST_MODE` `off`, so the cut has no effect there. The production value has
+`list-store` from 2026-12-12, so the stored list is on in production. The cut uses the existing var, because the
 production Worker has 128 text bindings, and that is the Cloudflare limit
 ([Production limits](../../apps/auth-api/AGENTS.md#production-limits-and-diagnosis)).
 

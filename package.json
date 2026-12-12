@@ -880,6 +880,7 @@
     "@expo/cli@58.1.20": "patches/@expo%2Fcli@58.1.20.patch",
     "@bacons/apple-targets@5.0.0": "patches/@bacons%2Fapple-targets@5.0.0.patch",
     "app-builder-lib@26.18.0": "patches/app-builder-lib@26.18.0.patch",
+    "node-gyp@12.4.0": "patches/node-gyp@12.4.0.patch",
     "lucide-solid@1.84.0": "patches/lucide-solid@1.84.0.patch",
     "lucide-react-native@1.84.0": "patches/lucide-react-native@1.84.0.patch",
     "expo-camera@58.0.14": "patches/expo-camera@58.0.14.patch",
@@ -908,11 +909,17 @@
     "@react-native/dev-middleware": {
       "ws": "7.5.14"
     },
+    "app-builder-lib": {
+      "tar": "8.1.6"
+    },
     "metro": {
       "ws": "7.5.14"
     },
     "miniflare": {
       "ws": "8.23.0"
+    },
+    "node-gyp": {
+      "tar": "8.1.6"
     },
     "react-devtools-core": {
       "ws": "7.5.14"

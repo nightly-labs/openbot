@@ -6,6 +6,7 @@ import {
   type ConversationPageInfo,
   type ConversationReadState,
   type ConversationSnapshot,
+  keepsEarlierMessages,
   openExchangesOutside,
 } from "@openbot/contracts/ipc";
 import { THREAD_MESSAGE_SEARCH_PAGE_LIMIT } from "@openbot/contracts/team-protocol/thread-message-search-v1";
@@ -47,12 +48,7 @@ import {
   messagePromptRequestKey,
   promptRequestKey,
 } from "./conversation-keys";
-import {
-  keepsEarlierMessages,
-  mergeConversationPage,
-  mergeReplyOriginals,
-  windowedSnapshotMessages,
-} from "./conversation-merge";
+import { mergeConversationPage, mergeReplyOriginals, windowedSnapshotMessages } from "./conversation-merge";
 import { conversationPort } from "./conversation-port";
 import {
   decideAgentAutoRead,

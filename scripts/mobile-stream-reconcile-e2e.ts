@@ -4,6 +4,7 @@ import type { AgentEvent, ConversationMessage, ConversationPage } from "@openbot
 import { createOpenBotLogger } from "@openbot/logging";
 import { replyCatchUpStep } from "../apps/mobile/src/features/chat/model/reply-catch-up";
 import { createStreamRevealPool } from "../apps/mobile/src/features/chat/model/stream-reveal-pool";
+import { decodeConversationPage } from "../apps/mobile/src/features/workspace/model/conversation";
 import { MobileConversationStore } from "../apps/mobile/src/features/workspace/model/conversation-store";
 
 type Delta = Extract<AgentEvent, { type: "conversation-delta" }>;
@@ -404,8 +405,84 @@ async function commentaryDeltaDuringLoad() {
   return { itemTypeDuringLoad: duringLoad?.itemType ?? null };
 }
 
+async function refreshSavedHistory() {
+  const store = new MobileConversationStore(createFrames().schedule);
+  const first = { ...userMessage, id: "first" };
+  const last = { ...userMessage, id: "last" };
+  const next = { ...userMessage, id: "next" };
+  const older = { ...userMessage, id: "older" };
+  const ids = () =>
+    store
+      .get(AGENT)
+      ?.messages.map((message) => message.id)
+      .join(",");
+  store.restore({ ...page(1, [first, last]), references: { first } });
+  const leave = store.subscribe(AGENT, () => {});
+  await store.loadLatest(
+    AGENT,
+    async () => page(2, [last]),
+    () => true,
+  );
+  check(
+    "a complete refresh removes the first deleted message and its reference",
+    ids() === "last" && !store.cachedPage(AGENT)?.references.first,
+  );
+  const partial = (revision: number, olderCount: number) =>
+    decodeConversationPage({
+      ...page(revision, [next]),
+      pageInfo: { hasOlder: true, olderCount, olderCursor: `cursor-${revision}` },
+    });
+  store.applyPage(partial(3, 2));
+  await store.loadOlder(
+    AGENT,
+    async () => page(3, [first, last]),
+    () => true,
+  );
+  store.applyPage(partial(4, 2));
+  check("a refresh keeps the loaded prefix when the host still has it", ids() === "first,last,next");
+  store.applyPage(partial(5, 1));
+  check("a smaller count discards an obsolete prefix", ids() === "next");
+  store.applyAround(page(5, [older]));
+  const cached = store.cachedPage(AGENT);
+  const restart = new MobileConversationStore(createFrames().schedule);
+  if (cached) restart.restore(decodeConversationPage(cached));
+  check(
+    "a restart while reading an older message keeps the recent page",
+    restart.get(AGENT)?.messages[0]?.id === next.id,
+  );
+  const incoming = { ...userMessage, id: "incoming" };
+  store.applyPage({ ...partial(6, 1), messages: [next, incoming], references: { next } });
+  check("a new recent page does not move the reader", ids() === "older");
+  store.applyPage(page(5, [last]));
+  check(
+    "a late response does not replace newer saved history",
+    store.cachedPage(AGENT)?.revision === 6 && ids() === "older",
+  );
+  store.removeMessage(AGENT, next.id);
+  const updated = store.cachedPage(AGENT);
+  check(
+    "a deletion also updates the saved page while the reader is elsewhere",
+    updated?.messages.length === 1 && updated.messages[0]?.id === incoming.id && !updated.references.next,
+  );
+  leave();
+  check("leaving the older message restores the new page", ids() === "incoming");
+  const previous = new MobileConversationStore(createFrames().schedule);
+  const saved = Array.from({ length: 50 }, (_, index) => ({ ...userMessage, id: String(index + 51) }));
+  previous.restore({ ...page(7, saved), pageInfo: { hasOlder: true, olderCursor: "51" } });
+  await previous.loadLatest(
+    AGENT,
+    async () => ({ ...page(8, saved.slice(-24)), pageInfo: { hasOlder: true, olderCursor: "77", olderCount: 75 } }),
+    () => true,
+  );
+  check(
+    "a shorter refresh cannot restore a deleted row from a cache without counts",
+    previous.cachedPage(AGENT)?.messages[0]?.id === "77",
+  );
+}
+
 async function run() {
   await mkdir(OUT, { recursive: true });
+  await refreshSavedHistory();
   const stream = await streamWithInvalidation();
   const commentary = await commentaryDeltaDuringLoad();
   const newerPage = await newerPageDropsOldDeltas();
