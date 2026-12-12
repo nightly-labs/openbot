@@ -84,3 +84,51 @@ on the server. The Worker setting `EXTENSION_SIGN_IN_LIST_MODE` selects it (`obj
   both modes on a local Worker: the D1 query count of each list, create, approve, deny, expiry,
   snooze, a lost notice, a stale read, and 0 object rows.
 - Not confirmed: the query cut in production, until the setting is `object` there.
+
+### Stored empty list
+
+Measured on 2026-12-11 from 13:50 to 14:50 UTC, with `object` and the `list` cut in production: the
+list route got about 1,862 `GET` requests a minute, and the list query ran about 1,692 times a minute
+on replicas and 167 times a minute on the primary. Thus almost each list was an object miss. The
+cause is the time between two lists of one user, not a slow or failed object:
+
+- In one minute, 525 of 537 sampled list requests came from different IP addresses. In 10 minutes,
+  6,062 sampled requests came from 4,119 addresses. A desktop reads the list at a window focus at
+  most each 60 s, and at a socket notice. Thus one user reads the list each few minutes, and the
+  60 s list in memory is always old.
+- `AccountLive` uses WebSocket hibernation, so the object also loses the list in memory when it is
+  idle.
+- The object calls did not fail: `AccountLive` RPC had about 18 `clientDisconnected` a minute of
+  about 7,250.
+- Sign-in writes are rare: about 0.1 `start` a minute and less than 1 answer a minute. Thus almost each list is
+  empty and does not change.
+
+The `list-store` cut of `TRUTH_ADD_BACK_CUTS` adds a stored list. It works only with
+`EXTENSION_SIGN_IN_LIST_MODE=object`. The env.test value has `list-store`, but env.test has
+`EXTENSION_SIGN_IN_LIST_MODE` `off`, so the cut has no effect there. The production value is
+`list`, so the stored list is off in production. The cut uses the existing var, because the
+production Worker has 128 text bindings, and that is the Cloudflare limit
+([Production limits](../../apps/auth-api/AGENTS.md#production-limits-and-diagnosis)).
+
+- With `list-store`: when D1 gives an empty list (no request and no snooze), the object keeps it in SQLite
+  (`sign_in_list`, 1 row) for 24 h. It keeps the bookmark of the last notice in the same row. The
+  stored list stays after an eviction or a hibernation. A list with a request or a snooze stays in
+  memory for 60 s only, as before.
+- Each sign-in notice clears the stored list (1 row write). A miss of an empty list writes 1 row, and
+  the first one writes 3 rows (the table and the row). A list from the stored list writes 0 rows.
+- A lost notice: only a lost `start` notice can make the stored list wrong, because only a new
+  request changes an empty list. The extension polls each 2 s while the request waits. With `list-store`,
+  each poll of a waiting request asks the object to check it (`signInPending`). When the list in the
+  object does not show the request, the object clears the list and tells the sockets, as a notice
+  does. Thus a request stays hidden for at most one poll that gets to the object, not 60 s. When the
+  object does not answer the list read, the Worker reads D1. When no extension polls, nothing can
+  get the sign-in code, so a hidden request has no effect.
+- Expected saving at the measured peak: about 1,800 D1 queries a minute (each list of a user in the
+  last 24 h). The cost is 1 object row write a day for each user that reads the list, and 1 object
+  call for each poll of a waiting request (at most about 6 a minute).
+- `bun run test:extension-sign-in-list` checks the `store` mode
+  (`TRUTH_ADD_BACK_CUTS=list,list-store`): 0 D1 reads 10 min and 23 h after the
+  first list, 0 D1 reads after an eviction, a D1 read after 24 h, the row writes, a new request after
+  a notice and after an eviction, the repair of a lost notice at the next poll, and a snooze that
+  stays in memory only.
+- Not confirmed: the saving in production, until the production value has `list-store`.
