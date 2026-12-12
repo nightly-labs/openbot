@@ -117,26 +117,6 @@ export function channelWorkingTurns(page: ChannelPage, stopped: Set<string>): st
   return [...newest.values()];
 }
 
-export function firstUnreadChannelMessageId(
-  entries: readonly ChannelMessage[],
-  unreadCount: number,
-  isOwnSender: (memberId: string) => boolean,
-): string | null {
-  if (unreadCount <= 0) return null;
-  const shown = entries.filter((entry) => !foldedEntry(entry));
-  let remaining = unreadCount;
-  for (let index = shown.length - 1; index >= 0; index -= 1) {
-    const entry = shown[index];
-    if (!entry) continue;
-    const message = channelConversationMessage(entry);
-    const own = message.author === "you" && (!message.senderMember || isOwnSender(message.senderMember.id));
-    if (own || message.actionMarker || message.kind === "plan" || message.itemType === "subagents") continue;
-    remaining -= 1;
-    if (remaining === 0) return entry.id;
-  }
-  return shown[0]?.id ?? null;
-}
-
 export function channelWorkers(
   page: ChannelPage,
   agents: readonly AgentProfile[],
