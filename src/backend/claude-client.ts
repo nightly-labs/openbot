@@ -2516,7 +2516,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   #holdSubagentLimit(runtime: ThreadRuntime, message: ClaudeStreamMessage): void {
     const text = messageText(message.message);
     const refusal = claudeUsageLimitRefusal(message);
-    if (isSpentBalanceDiagnostic(text) || (!refusal && !isPlanLimitDiagnostic(text))) return;
+    if (
+      (isSpentBalanceDiagnostic(text) && !isUpcomingReset(refusal?.resetsAt)) ||
+      (!refusal && !isPlanLimitDiagnostic(text))
+    )
+      return;
     if (runtime.activeTurn && !runtime.activeTurn.unprompted) return;
     runtime.subagentLimit = {
       resetsAt: refusal?.resetsAt ?? null,
@@ -3000,11 +3004,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       const text = messageText(message.message);
       if (message.error === "rate_limit") {
         const refusal = claudeUsageLimitRefusal(message);
-        if (isSpentBalanceDiagnostic(text)) {
+        const resetsAt = refusal?.resetsAt ?? turn.usageLimit?.resetsAt ?? null;
+        if (isSpentBalanceDiagnostic(text) && !isUpcomingReset(resetsAt)) {
           turn.usageLimit = null;
           turn.balanceSpent = true;
         } else if (turn.usageLimit || refusal || isPlanLimitDiagnostic(text)) {
-          turn.usageLimit = { resetsAt: refusal?.resetsAt ?? turn.usageLimit?.resetsAt ?? null, text: text || null };
+          turn.usageLimit = { resetsAt, text: text || null };
           return;
         }
       }
@@ -3210,7 +3215,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         limit &&
         !interrupted &&
         (limit.text !== null || limitError) &&
-        !isSpentBalanceDiagnostic(limit.text ?? `${errors.join("\n")}\n${fallback}`)
+        (isUpcomingReset(limit.resetsAt) ||
+          !isSpentBalanceDiagnostic(limit.text ?? `${errors.join("\n")}\n${fallback}`))
       ) {
         this.emit("notification", {
           method: USAGE_LIMIT_METHOD,
@@ -4415,6 +4421,10 @@ function claudeUsageLimitRefusal(message: ClaudeStreamMessage): { resetsAt: numb
   const info = params && isDynamicRecord(params.rate_limit_info) ? params.rate_limit_info : null;
   if (message.api_error !== "usage_limit_reached" && info?.status !== "rejected") return null;
   return { resetsAt: claudeResetSeconds(info?.resetsAt) };
+}
+
+function isUpcomingReset(resetsAt: number | null | undefined): resetsAt is number {
+  return typeof resetsAt === "number" && resetsAt * 1_000 > Date.now();
 }
 
 function claudeResetSeconds(value: unknown): number | null {
