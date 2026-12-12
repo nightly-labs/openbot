@@ -23,6 +23,7 @@ import { createEffect, createSignal, Show } from "solid-js";
 export function SettingsExperimentalTab(props: {
   serverId: string;
   disabled?: boolean;
+  supported?: boolean;
   selectMount?: HTMLElement | undefined;
 }) {
   const { t, errorMessage } = useText();
@@ -43,6 +44,7 @@ export function SettingsExperimentalTab(props: {
       setSelected(null);
       setText("");
       setError(null);
+      if (props.supported === false) return;
       void Promise.all([
         window.openbot.hostAdmin.getSystemPrompts(serverId),
         window.openbot.agent.listAgents(serverId),
@@ -110,75 +112,88 @@ export function SettingsExperimentalTab(props: {
 
   return (
     <SettingsSection title={t("settings.experimental.systemPrompts.title")}>
-      <Show when={prompts()}>
-        {(current) => (
+      <Show
+        when={props.supported !== false}
+        fallback={
           <ItemGroup class="settings-modal-card">
-            <SwitchField
-              checked={current().enabled}
-              onChange={toggle}
-              disabled={props.disabled || saving()}
-              label={t("settings.experimental.systemPrompts.enable")}
-              description={t("settings.experimental.systemPrompts.description")}
-            />
-            <Show when={providers().length > 0 && selected()}>
-              <Item class="settings-modal-row">
-                <ItemContent>
-                  <ItemTitle>{t("settings.experimental.systemPrompts.provider")}</ItemTitle>
-                </ItemContent>
-                <ItemActions>
-                  <Select<AgentProviderId>
-                    class="settings-modal-select"
-                    options={[...providers()]}
-                    value={selected() ?? undefined}
-                    disabled={props.disabled || saving()}
-                    onChange={choose}
-                    itemComponent={(item) => (
-                      <SelectItem item={item.item}>{providerLabel(item.item.rawValue)}</SelectItem>
-                    )}
-                  >
-                    <SelectTrigger size="sm" aria-label={t("settings.experimental.systemPrompts.provider")}>
-                      <SelectValue<AgentProviderId>>{(state) => providerLabel(state.selectedOption())}</SelectValue>
-                    </SelectTrigger>
-                    <SelectContent mount={props.selectMount} />
-                  </Select>
-                </ItemActions>
-              </Item>
-              <Item class="settings-modal-row">
-                <ItemContent>
-                  <ItemTitle>{t("settings.experimental.systemPrompts.text")}</ItemTitle>
-                </ItemContent>
-                <ResizableTextarea
-                  class="settings-instructions-input"
-                  rows="6"
-                  aria-label={t("settings.experimental.systemPrompts.text")}
-                  resizeLabel={t("settings.experimental.systemPrompts.text")}
-                  value={text()}
-                  disabled={props.disabled || saving()}
-                  onValueChange={setText}
-                />
-              </Item>
-              <Item class="settings-modal-row">
-                <ItemActions>
-                  <Button size="sm" disabled={props.disabled || saving()} onClick={save}>
-                    {t("settings.experimental.systemPrompts.save")}
-                  </Button>
-                  <Button size="sm" variant="ghost" disabled={props.disabled || saving()} onClick={reset}>
-                    {t("settings.experimental.systemPrompts.reset")}
-                  </Button>
-                </ItemActions>
-              </Item>
-            </Show>
+            <Item class="settings-modal-row">
+              <ItemContent>
+                <ItemDescription>{t("settings.experimental.systemPrompts.unsupported")}</ItemDescription>
+              </ItemContent>
+            </Item>
           </ItemGroup>
-        )}
-      </Show>
-      <Show when={error()}>
-        <ItemGroup class="settings-modal-card">
-          <Item class="settings-modal-row">
-            <ItemContent>
-              <ItemDescription>{error()}</ItemDescription>
-            </ItemContent>
-          </Item>
-        </ItemGroup>
+        }
+      >
+        <Show when={prompts()}>
+          {(current) => (
+            <ItemGroup class="settings-modal-card">
+              <SwitchField
+                checked={current().enabled}
+                onChange={toggle}
+                disabled={props.disabled || saving()}
+                label={t("settings.experimental.systemPrompts.enable")}
+                description={t("settings.experimental.systemPrompts.description")}
+              />
+              <Show when={providers().length > 0 && selected()}>
+                <Item class="settings-modal-row">
+                  <ItemContent>
+                    <ItemTitle>{t("settings.experimental.systemPrompts.provider")}</ItemTitle>
+                  </ItemContent>
+                  <ItemActions>
+                    <Select<AgentProviderId>
+                      class="settings-modal-select"
+                      options={[...providers()]}
+                      value={selected() ?? undefined}
+                      disabled={props.disabled || saving()}
+                      onChange={choose}
+                      itemComponent={(item) => (
+                        <SelectItem item={item.item}>{providerLabel(item.item.rawValue)}</SelectItem>
+                      )}
+                    >
+                      <SelectTrigger size="sm" aria-label={t("settings.experimental.systemPrompts.provider")}>
+                        <SelectValue<AgentProviderId>>{(state) => providerLabel(state.selectedOption())}</SelectValue>
+                      </SelectTrigger>
+                      <SelectContent mount={props.selectMount} />
+                    </Select>
+                  </ItemActions>
+                </Item>
+                <Item class="settings-modal-row">
+                  <ItemContent>
+                    <ItemTitle>{t("settings.experimental.systemPrompts.text")}</ItemTitle>
+                  </ItemContent>
+                  <ResizableTextarea
+                    class="settings-instructions-input"
+                    rows="6"
+                    aria-label={t("settings.experimental.systemPrompts.text")}
+                    resizeLabel={t("settings.experimental.systemPrompts.text")}
+                    value={text()}
+                    disabled={props.disabled || saving()}
+                    onValueChange={setText}
+                  />
+                </Item>
+                <Item class="settings-modal-row">
+                  <ItemActions>
+                    <Button size="sm" disabled={props.disabled || saving()} onClick={save}>
+                      {t("settings.experimental.systemPrompts.save")}
+                    </Button>
+                    <Button size="sm" variant="ghost" disabled={props.disabled || saving()} onClick={reset}>
+                      {t("settings.experimental.systemPrompts.reset")}
+                    </Button>
+                  </ItemActions>
+                </Item>
+              </Show>
+            </ItemGroup>
+          )}
+        </Show>
+        <Show when={props.supported !== false && error()}>
+          <ItemGroup class="settings-modal-card">
+            <Item class="settings-modal-row">
+              <ItemContent>
+                <ItemDescription>{error()}</ItemDescription>
+              </ItemContent>
+            </Item>
+          </ItemGroup>
+        </Show>
       </Show>
     </SettingsSection>
   );
