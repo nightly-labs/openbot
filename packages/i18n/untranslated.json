@@ -1490,6 +1490,23 @@
   "error.backend.uiBlockAnswerInvalid": ["de", "es", "fr", "it", "ja", "pl", "pt", "tr"],
   "error.backend.vaultItemSaving": ["de", "es", "fr", "it", "ja", "ko", "pl", "pt", "ru", "tr"],
   "error.backend.webhookTestFailed": ["de", "es", "fr", "it", "ja", "pl", "pt", "ru", "tr"],
+  "error.backend.webhookTestHeld": [
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "he",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "ru",
+    "th",
+    "tr",
+    "zh"
+  ],
   "error.backend.webhookTestUnavailable": ["de", "es", "fr", "it", "ja", "pl", "pt", "ru", "tr"],
   "error.billing.creditCodeAttempts": [
     "ar",
