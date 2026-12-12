@@ -1,5 +1,5 @@
 import type { OpenBotDesktopApi } from "@openbot/contracts/ipc";
-import type { ProviderPromptSuggestions } from "@openbot/ui/features/settings/ProviderSettingsPage";
+import type { ProviderSwitchSetting } from "@openbot/ui/features/settings/ProviderSettingsPage";
 import { useText } from "@openbot/ui/text";
 import { createHostSetting } from "./host-setting-state";
 
@@ -19,7 +19,7 @@ export interface ProviderPromptSuggestionsSource extends HostPromptSuggestionsOp
 export function createProviderPromptSuggestions(
   source: () => ProviderPromptSuggestionsSource | undefined,
   status: () => unknown,
-): () => ProviderPromptSuggestions | undefined {
+): () => ProviderSwitchSetting | undefined {
   const { t } = useText();
   const calls = (): HostPromptSuggestionsCalls => source()?.calls ?? window.openbot.hostAdmin;
   const setting = createHostSetting<boolean, boolean>({
@@ -29,7 +29,7 @@ export function createProviderPromptSuggestions(
     save: async (enabled, serverId) => (await calls().setPromptSuggestions(enabled, serverId)).enabled,
     loadFailed: () => t("provider.settings.promptSuggestionsLoadFailed"),
   });
-  const suggestions: ProviderPromptSuggestions = {
+  const suggestions: ProviderSwitchSetting = {
     get value() {
       return setting.state.value;
     },

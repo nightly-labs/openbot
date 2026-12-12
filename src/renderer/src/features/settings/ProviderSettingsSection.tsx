@@ -58,9 +58,9 @@ import {
   type ProviderEnvironmentControl,
   type ProviderModelVisibilityControl,
   type ProviderPromptCache,
-  type ProviderPromptSuggestions,
   type ProviderSettingsDetail,
   ProviderSettingsPage,
+  type ProviderSwitchSetting,
 } from "@openbot/ui/features/settings/ProviderSettingsPage";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
@@ -120,7 +120,7 @@ interface ProviderSettingsSectionProps {
   onDetailChange?: ((detail: ProviderSettingsDetail | null) => void) | undefined;
   promptCache?: ProviderPromptCache | undefined;
   claudeUserSetup?: ProviderClaudeUserSetup | undefined;
-  promptSuggestions?: ProviderPromptSuggestions | undefined;
+  promptSuggestions?: ProviderSwitchSetting | undefined;
   compactionSize?: ((provider: AgentProviderId) => ProviderCompactionSize | undefined) | undefined;
   environment?: ((provider: AgentProviderId) => ProviderEnvironmentControl | undefined) | undefined;
   modelVisibility?: ((provider: AgentProviderId) => ProviderModelVisibilityControl) | undefined;
