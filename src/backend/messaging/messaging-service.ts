@@ -661,8 +661,10 @@ export class MessagingService {
     reaction: StatusReaction,
     on: boolean,
   ): Effect.Effect<void> {
-    if (on && this.#whatsapp?.statusReactions(live.record.connectionId) === false) return Effect.void;
-    if (on && this.#whatsapp?.everyMessageGroup(live.record.connectionId, target.platformChannelId)) return Effect.void;
+    if (live.record.platform === "whatsapp") {
+      if (this.#whatsapp?.statusReactions(live.record.connectionId) === false) return Effect.void;
+      if (this.#whatsapp?.everyMessageGroup(live.record.connectionId, target.platformChannelId)) return Effect.void;
+    }
     return live.adapter.react(target, messageId, reaction, on).pipe(Effect.catch(() => Effect.void));
   }
 

@@ -1099,8 +1099,13 @@ try {
           (sent) =>
             sent.jid === OWNER_JID && "text" in sent.content && sent.content.text === text && !("edit" in sent.content),
         ).length;
-      const finishTurn = async (turnId: string, answer: string) => {
-        const request = mailbox.unresolvedMessagingDeliveries(link.linkId)[0];
+      const finishTurn = async (turnId: string, answer: string, messageId?: string) => {
+        const request = mailbox
+          .unresolvedMessagingDeliveries(link.linkId)
+          .find(
+            (entry) =>
+              messageId === undefined || mailbox.messagingOrigin(entry.delivery.id)?.platformMessageId === messageId,
+          );
         assert.ok(request, "No request waits in the owner's chat.");
         await runCauseEffect(mailbox.markStarting(request.delivery.id));
         const scope = Effect.runSync(Scope.make());
@@ -1144,16 +1149,18 @@ try {
       const messages = database.readConversation(link.agentId, link.threadId).messages;
       assert.equal(messages.at(-1)?.id, notice?.id, "The line is not after the refused answer.");
       assert.equal(connection(messaging)?.state, "connected", "A refused answer changed the connection state.");
-      await refill("refused request again");
-
       const lateAnswer = "Your invoice is ready.";
       const failureText = sourceText("status.messaging.failed");
       const failuresBefore = posts(failureText);
       await runCauseEffect(messaging.setWhatsAppWorkingMessage(OWNER, false));
-      phone.dropText = lateAnswer;
-      phone.refused.set(OWNER_JID, "463");
       try {
-        await finishTurn("turn-refused-after-close", lateAnswer);
+        const lateRequest = message({ chat: OWNER_JID, fromMe: true, text: "Send the invoice." });
+        const lateId = lateRequest.key.id ?? "";
+        phone.current().receive([lateRequest]);
+        await until(() => received(agents, OWNER_JID, lateId), "the request with status posts off");
+        phone.dropText = lateAnswer;
+        phone.refused.set(OWNER_JID, "463");
+        await finishTurn("turn-refused-after-close", lateAnswer, lateId);
         await until(
           () => posts(failureText) > failuresBefore,
           "the failure notice in place of the lost answer",
@@ -1168,7 +1175,9 @@ try {
       assert.equal(notices().length, 2, "A refusal after a closed socket did not add exactly one line.");
       assert.equal(notices().at(-1)?.text, sourceText("status.messaging.whatsappNotDelivered"));
       assert.ok(
-        phone.lost.some((sent) => "text" in sent.content && sent.content.text === lateAnswer),
+        phone.lost.some(
+          (sent) => "text" in sent.content && !("edit" in sent.content) && sent.content.text === lateAnswer,
+        ),
         "The socket did not drop the first send of the answer.",
       );
       await refill("refused after close again");
@@ -1453,37 +1462,38 @@ try {
       return { groupSends: toGroup.length };
     });
 
+    const finishMessage = async (chat: string, messageId: string, turnId: string, answer: string) => {
+      await until(() => received(agents, chat, messageId), `the incoming message ${messageId}`);
+      const link = agents.messaging.store.linkByKey(connectionId(agents), chat, "dm");
+      assert.ok(link, "No conversation for the chat.");
+      const request = mailbox
+        .unresolvedMessagingDeliveries(link.linkId)
+        .find((entry) => mailbox.messagingOrigin(entry.delivery.id)?.platformMessageId === messageId);
+      assert.ok(request, "No request waits in the chat.");
+      await runCauseEffect(mailbox.markStarting(request.delivery.id));
+      const scope = Effect.runSync(Scope.make());
+      const turn = { agentId: link.agentId, threadId: link.threadId, turnId };
+      agents.messaging.event({ type: "turn-started", ...turn }, scope);
+      const snapshot = database.readConversation(link.agentId, link.threadId);
+      snapshot.messages.push({
+        id: `${turnId}:answer`,
+        turnId,
+        author: "assistant",
+        text: answer,
+        createdAt: new Date().toISOString(),
+        status: "completed",
+      });
+      database.persistStreamingMessage({ snapshot, messageId: `${turnId}:answer`, eventType: "item.completed" });
+      await runCauseEffect(mailbox.markTerminal(request.delivery.id, "completed", null));
+      agents.messaging.event({ type: "turn-completed", ...turn, status: "completed" }, scope);
+    };
+
     await step(
-      "direct quiet turn: a contact of a dedicated number gets no status post, no deleted message and no ✅ (#26493)",
+      "direct turns: a quiet answer sends no status, and disabled reactions send no removal (#26493, #29272)",
       async () => {
         const contact = "48600100888";
         const chat = `${contact}@s.whatsapp.net`;
         await runCauseEffect(messaging.addWhatsAppSender(OWNER, { id: contact, kind: "contact", name: "Rafa" }));
-        const finish = async (messageId: string, turnId: string, answer: string) => {
-          await until(() => received(agents, chat, messageId), `the direct message ${messageId}`);
-          const link = agents.messaging.store.linkByKey(connectionId(agents), chat, "dm");
-          assert.ok(link, "No conversation for the direct chat.");
-          const request = mailbox
-            .unresolvedMessagingDeliveries(link.linkId)
-            .find((entry) => mailbox.messagingOrigin(entry.delivery.id)?.platformMessageId === messageId);
-          assert.ok(request, "No request waits in the direct chat.");
-          await runCauseEffect(mailbox.markStarting(request.delivery.id));
-          const scope = Effect.runSync(Scope.make());
-          const turn = { agentId: link.agentId, threadId: link.threadId, turnId };
-          agents.messaging.event({ type: "turn-started", ...turn }, scope);
-          const snapshot = database.readConversation(link.agentId, link.threadId);
-          snapshot.messages.push({
-            id: `${turnId}:answer`,
-            turnId,
-            author: "assistant",
-            text: answer,
-            createdAt: new Date().toISOString(),
-            status: "completed",
-          });
-          database.persistStreamingMessage({ snapshot, messageId: `${turnId}:answer`, eventType: "item.completed" });
-          await runCauseEffect(mailbox.markTerminal(request.delivery.id, "completed", null));
-          agents.messaging.event({ type: "turn-completed", ...turn, status: "completed" }, scope);
-        };
         const reacted = (messageId: string, text: string) =>
           phone.sent.some(
             (sent) =>
@@ -1496,12 +1506,23 @@ try {
         const quiet = message({ chat, text: "just chatting, nothing for you" });
         phone.current().receive([quiet]);
         const quietId = quiet.key.id ?? "";
-        await finish(quietId, "turn-direct-no-reply", "NO_REPLY");
+        await finishMessage(chat, quietId, "turn-direct-no-reply", "NO_REPLY");
         await until(() => reacted(quietId, ""), "the removed 👀 of the quiet direct turn");
+        await runCauseEffect(messaging.setWhatsAppStatusReactions(OWNER, false));
+        const menu = message({ chat, text: "Select a menu option." });
+        phone.current().receive([menu]);
+        await finishMessage(chat, menu.key.id ?? "", "turn-direct-menu", "NO_REPLY");
+        const choice = message({ chat, text: "Which option?" });
+        phone.current().receive([choice]);
+        await finishMessage(chat, choice.key.id ?? "", "turn-direct-choice", "The first option.");
+        await until(() => phone.textsTo(chat).includes("The first option."), "the answer with reactions off");
+        assert.ok(!phone.reactedTo(menu.key.id), "A quiet turn sent a reaction with reactions off.");
+        assert.ok(!phone.reactedTo(choice.key.id), "An answered turn sent a reaction with reactions off.");
+        await runCauseEffect(messaging.setWhatsAppStatusReactions(OWNER, true));
         const asked = message({ chat, text: "what time is it?" });
         phone.current().receive([asked]);
         const askedId = asked.key.id ?? "";
-        await finish(askedId, "turn-direct-answer", "It is noon.");
+        await finishMessage(chat, askedId, "turn-direct-answer", "It is noon.");
         await until(() => reacted(askedId, "✅"), "the done reaction of the answered direct turn");
         await until(
           () =>
@@ -1514,7 +1535,11 @@ try {
         const texts = toChat.flatMap((sent) =>
           "text" in sent.content && typeof sent.content.text === "string" ? [sent.content.text] : [],
         );
-        assert.deepEqual(texts, ["It is noon."], "The direct chat got a status, waiting or notice post.");
+        assert.deepEqual(
+          texts,
+          ["The first option.", "It is noon."],
+          "The direct chat got a status, waiting or notice post.",
+        );
         assert.ok(!toChat.some((sent) => "delete" in sent.content), "OpenBot deleted a message in the direct chat.");
         assert.ok(!reacted(quietId, "✅"), "A quiet direct turn got the done reaction.");
         assert.ok(reacted(quietId, "👀") && reacted(askedId, "👀"), "A direct message did not get 👀.");
@@ -2051,6 +2076,10 @@ try {
               .some((context) => mailbox.messagingOrigin(context.delivery.id)?.platformMessageId === first.key.id),
           "An unmentioned stop in the group cancelled the author's request.",
         );
+
+        await finishMessage(GROUP, first.key.id ?? "", "turn-every-message", "The shop opens at nine.");
+        await until(() => phone.textsTo(GROUP).includes("The shop opens at nine."), "the group answer");
+        assert.ok(!phone.reactedTo(first.key.id), "The group got a reaction on completion.");
 
         await runCauseEffect(messaging.setWhatsAppSenderReadOnly(OWNER, GROUP, true));
         assert.equal(group()?.everyMessage, false, "A read-only group still answers every message.");
