@@ -230,7 +230,7 @@ agent can give to the user. With no key it answers 503, and the desktop keeps th
   `provider-state/github/repositories`, or else the computer's own git login,
   or else the user token.
 - MCP: `src/main/github-mcp-proxy.ts` is a loopback MCP server with a secret bearer. It forwards to
-  `api.githubcopilot.com/mcp/` with one upstream client for each token, because GitHub binds an MCP
+  `api.githubcopilot.com/mcp/` with one current client for each token, because GitHub binds an MCP
   session to its token. A tool call with `owner` and `repo` arguments uses that repository's bot
   token. The port and the secret stay in the encrypted record, so a resumed Codex session keeps its
   URL and header.
@@ -242,8 +242,10 @@ agent can give to the user. With no key it answers 503, and the desktop keeps th
   A change of credentials or a confirmed loss of repository access removes the affected pages.
   A single sign-on refusal removes the pages for that owner. Both types of access loss also
   remove search pages that can include the repository. A late reply cannot restore the pages.
-  The proxy stops affected calls that still wait for a connection. HTTP 401 closes the client.
-  If a session expires, the proxy checks for a loss of access before it tries the call again.
+  The proxy stops affected calls that still wait for a connection. HTTP 401 closes all clients for
+  the refused token. If a session expires, the proxy checks access before it retries that call.
+  Other calls on the old client can finish. The proxy closes it when the last call ends.
+  Pending pages stay available while the account and repository credentials stay the same.
   An error for one missing issue does not clear the repository. Disconnecting clears the cache.
   A structured value that fits usually stays on the first page. A larger value comes as JSON text
   in parts. If the client requires a structured value, the first page reports a delivery error and

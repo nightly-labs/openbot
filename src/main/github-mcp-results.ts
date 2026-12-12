@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { CallToolResult, ContentBlock, Tool } from "@modelcontextprotocol/sdk/types.js";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { redactSecrets, toSecretSafeValue } from "@openbot/logging";
@@ -23,8 +22,8 @@ const MAX_PENDING_BYTES = 8 * 1024 * 1024;
 const PAGE_LIFETIME_MS = 5 * 60_000;
 
 export interface GitHubResultAccess {
-  user: Client;
-  source: Client;
+  user: symbol;
+  source: symbol;
   owner: string | null;
   name: string | null;
 }

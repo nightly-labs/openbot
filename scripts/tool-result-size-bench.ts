@@ -146,6 +146,12 @@ async function measureGitHubProxy(): Promise<Record<string, number>> {
   const expire = Promise.withResolvers<void>();
   const connecting = Promise.withResolvers<void>();
   const connectNow = Promise.withResolvers<void>();
+  const writes = ["installation", "user", "revoked"].map((scenario) => ({
+    scenario,
+    started: Promise.withResolvers<void>(),
+    release: Promise.withResolvers<void>(),
+  }));
+  let writeCount = 0;
   let refusals = 0;
   let rejectCall = false;
   let canRead: boolean | null = null;
@@ -185,6 +191,7 @@ async function measureGitHubProxy(): Promise<Record<string, number>> {
     mcp.setRequestHandler(ListToolsRequestSchema, () => ({
       tools: [
         { name: "list_issues", description: "Lists issues.", inputSchema: { type: "object" } },
+        { name: "issue_write", description: "Creates an issue.", inputSchema: { type: "object" } },
         { name: "search_issues", description: "Searches issues.", inputSchema: { type: "object" } },
         { name: "create_repository", description: "Creates a repository.", inputSchema: { type: "object" } },
         {
@@ -197,6 +204,12 @@ async function measureGitHubProxy(): Promise<Record<string, number>> {
     mcp.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
       calls += 1;
       const current = reply;
+      if (params.name === "issue_write") {
+        const write = writes[writeCount++];
+        assert.ok(write);
+        write.started.resolve();
+        await write.release.promise;
+      }
       if (params.arguments?.state === "pending") {
         started.resolve();
         await release.promise;
@@ -358,7 +371,7 @@ async function measureGitHubProxy(): Promise<Record<string, number>> {
     expiredSession = "immediate";
     const refreshed = await read("list_issues", otherRepo);
     assert.ok(refreshed.cursor && !expiredSession);
-    assert.equal((await next(beforeRefresh.cursor)).result.isError, true);
+    assert.ok((await collect(beforeRefresh)).text === UPSTREAM_TEXT, "A session refresh lost a pending page.");
     assert.ok((await next(restored.cursor)).cursor);
     repositoryTokens.set("example/second", "other-installation");
     const shared = await read("list_issues", { owner: "example", repo: "second" });
@@ -371,6 +384,7 @@ async function measureGitHubProxy(): Promise<Record<string, number>> {
     repositoryTokens.delete("example/second");
     repositoryTokens.set("example/other", "new-installation");
     await Effect.runPromise(proxy.retain(new Set([token, "new-installation"])));
+    assert.equal((await next(beforeRefresh.cursor)).result.isError, true);
     assert.equal((await next(refreshed.cursor)).result.isError, true);
     assert.equal((await collect(restored)).text, UPSTREAM_TEXT);
     expiredSession = "pending";
@@ -448,7 +462,33 @@ async function measureGitHubProxy(): Promise<Record<string, number>> {
     assert.ok(!JSON.stringify(masked.result).includes(secret), "Mask the resource and its metadata.");
     assert.equal(accessCalls, 11, "Page reads must not repeat GitHub operations.");
     assert.equal(calls, beforeDisconnect + 5);
+    const beforeWrites = calls;
+    for (const write of writes) {
+      reply = { content: [{ type: "text", text: `Created issue. ${UPSTREAM_TEXT}` }] };
+      const writing = read("issue_write", { ...otherRepo, method: "create", title: "Test" });
+      await waitForUpstream(write.started.promise, writing);
+      expiredSession = "immediate";
+      reply = { content: [{ type: "text", text: "Refreshed" }] };
+      const fresh = await read("list_issues", write.scenario === "user" ? privateRepo : otherRepo);
+      assert.equal(fresh.texts.join(""), "Refreshed");
+      if (write.scenario === "revoked") {
+        rejectCall = true;
+        await assert.rejects(read("list_issues", otherRepo));
+      }
+      write.release.resolve();
+      const created = await writing;
+      if (write.scenario === "revoked") {
+        assert.ok(created.result.isError && !created.cursor && !created.texts.join("").includes("Created issue."));
+        continue;
+      }
+      assert.ok(!created.result.isError && created.cursor, "A session refresh lost the reply to a successful write.");
+      assert.ok((await collect(created)).text === `Created issue. ${UPSTREAM_TEXT}`, "The write reply lost data.");
+    }
+    assert.equal(writeCount, writes.length);
+    assert.equal(refusals, 3);
+    assert.equal(calls, beforeWrites + 2 * writes.length);
     return {
+      githubMcpWritesDuringRefresh: writeCount,
       githubMcpUpstreamTextChars: UPSTREAM_TEXT.length,
       githubMcpProxiedTextChars: first.result.content.reduce(
         (sum, item) => sum + (item.type === "text" ? item.text.length : 0),
@@ -464,6 +504,7 @@ async function measureGitHubProxy(): Promise<Record<string, number>> {
     release.resolve();
     expire.resolve();
     connectNow.resolve();
+    for (const write of writes) write.release.resolve();
     await textClient.close();
     await client.close();
     await Effect.runPromise(proxy.stop());
