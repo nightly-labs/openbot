@@ -26,6 +26,7 @@ import {
 import { DRAFT_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread-types";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, onSettled, Show } from "solid-js";
+import { useChatBubbleStyle } from "../../chat-bubble-style-preference";
 import { currentDevicePlatform } from "../../send-shortcut-preference";
 import { windowExtent, windowShape } from "../../window-shape";
 import { importPastedFiles } from "../conversation/stores/composer-actions";
@@ -486,6 +487,7 @@ export function AgentDockSurface() {
 
   const serverId = createMemo(() => presentation()?.serverId ?? null);
   const voice = createAgentDockVoice(() => serverId() ?? "local");
+  const bubbleStyle = useChatBubbleStyle();
   createEffect(serverId, () => {
     chatOpen = false;
     shelfShown = false;
@@ -597,6 +599,7 @@ export function AgentDockSurface() {
               void perform({ type: "new-thread", serverId: server, agentId: seat.id }).catch(() => undefined)
             }
             answers={answersFor(server)}
+            bubbleStyle={bubbleStyle()}
             agents={agents()}
             onSelectAgent={(agentId) =>
               void perform({ type: "open-agent", serverId: server, agentId }).catch(() => undefined)
