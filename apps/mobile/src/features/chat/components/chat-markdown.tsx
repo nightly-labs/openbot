@@ -632,7 +632,7 @@ function inline(tokens: Token[], parentPresentation: TextPresentation): ReactNod
       const open = () => openMessageLink(url);
       return (
         <Text key={offset} style={presentation.style} accessibilityRole="link" accessibilityHint={url} onPress={open}>
-          {tokenIs(token, "link") ? (
+          {tokenIs(token, "link") && Platform.OS !== "android" ? (
             <>
               <ChatLinkIcon
                 url={url}
