@@ -253,6 +253,8 @@ export const messages = {
     "Der Modellanbieter „{provider}“ hat die Anfrage abgelehnt. OpenCode hat einen Schlüssel für diesen Anbieter, daher kann dein Netzwerk die Ursache sein: Manche Anbieter sperren VPNs, Proxys oder einige Länder. Schalte das VPN aus oder nutze ein anderes Netzwerk und versuche es dann erneut. Wenn der Fehler bleibt, ist der Schlüssel eventuell falsch: Führe `opencode auth login` in einem Terminal aus und gib den Schlüssel erneut ein.",
   "error.provider.opencodeProviderKeyRefused":
     "Der Modellanbieter „{provider}“ hat den API-Schlüssel abgelehnt, den OpenCode für ihn hat. Führe `opencode auth login` in einem Terminal aus und gib den richtigen Schlüssel für diesen Anbieter ein. Versuche es dann erneut.",
+  "error.provider.opencodeProviderKeyOutdated":
+    "Der Modellanbieter „{provider}“ hat den Schlüssel abgelehnt, den das von OpenBot heruntergeladene OpenCode für ihn hat. Dieser Schlüssel ist eine alte Kopie. Dein installiertes OpenCode hat einen neueren Schlüssel für diesen Anbieter. Wenn die OpenCode-Einstellungen „Installierte nutzen“ zeigen, wähle es aus. Versuche es dann erneut.",
   "error.provider.opencodeFreeModelRefused":
     "OpenCode hat dieses kostenlose Modell abgelehnt. Manche kostenlosen Modelle sind nicht in jedem Land verfügbar. Wähle ein anderes Modell mit der Markierung „Kostenlos“ oder füge einen OpenCode-Go-Schlüssel in den OpenCode-Einstellungen ein und wähle ein OpenCode-Go-Modell.",
   "error.provider.customEndpointKeyRefused":

@@ -234,6 +234,8 @@ export const messages = defineMessages("error.provider", {
     'The model provider "{provider}" refused the request. OpenCode has a key for this provider, so the cause can be your network: some providers block VPNs, proxies or some countries. Turn off the VPN or use a different network, then try again. If the error continues, the key can be incorrect: run `opencode auth login` in a terminal and enter the key again.',
   "error.provider.opencodeProviderKeyRefused":
     'The model provider "{provider}" refused the API key that OpenCode has for it. Run `opencode auth login` in a terminal and enter the correct key for this provider. Then try again.',
+  "error.provider.opencodeProviderKeyOutdated":
+    'The model provider "{provider}" refused the key that OpenBot\'s downloaded OpenCode has for it. That key is an old copy. Your installed OpenCode has a newer key for this provider. If the OpenCode settings show "Use installed version", select it. Then try again.',
   "error.provider.opencodeFreeModelRefused":
     "OpenCode refused this free model. Some free models are not available in every country. Choose a different model with the Free label, or paste an OpenCode Go key in the OpenCode settings and choose an OpenCode Go model.",
   "error.provider.customEndpointKeyRefused":

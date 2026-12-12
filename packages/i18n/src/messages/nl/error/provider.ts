@@ -244,6 +244,8 @@ export const messages = {
     "De modelaanbieder \"{provider}\" heeft het verzoek geweigerd. OpenCode heeft een sleutel voor deze aanbieder, dus je netwerk kan de oorzaak zijn: sommige aanbieders blokkeren VPN's, proxy's of bepaalde landen. Zet de VPN uit of gebruik een ander netwerk en probeer het opnieuw. Als de fout blijft, is de sleutel mogelijk onjuist: voer `opencode auth login` uit in een terminal en voer de sleutel opnieuw in.",
   "error.provider.opencodeProviderKeyRefused":
     'De modelaanbieder "{provider}" heeft de API-sleutel geweigerd die OpenCode voor deze aanbieder heeft. Voer `opencode auth login` uit in een terminal en voer de juiste sleutel voor deze aanbieder in. Probeer het daarna opnieuw.',
+  "error.provider.opencodeProviderKeyOutdated":
+    'De modelaanbieder "{provider}" weigerde de sleutel die de door OpenBot gedownloade OpenCode ervoor heeft. Die sleutel is een oude kopie. Je geïnstalleerde OpenCode heeft een nieuwere sleutel voor deze aanbieder. Als de OpenCode-instellingen "Geïnstalleerde gebruiken" tonen, kies dat. Probeer het daarna opnieuw.',
   "error.provider.opencodeFreeModelRefused":
     "OpenCode heeft dit gratis model geweigerd. Sommige gratis modellen zijn niet in elk land beschikbaar. Kies een ander model met het label Gratis, of plak een OpenCode Go-sleutel in de OpenCode-instellingen en kies een OpenCode Go-model.",
   "error.provider.customEndpointKeyRefused":
