@@ -76,7 +76,11 @@ import {
   type MessageMenuItemsProps,
 } from "@openbot/ui/features/conversation/MessageRendering";
 import { emptyEndedAnswerLabel } from "@openbot/ui/features/conversation/new-message-tally";
-import { type ChatBubbleStyle, ownMessageAuthor } from "@openbot/ui/features/conversation/own-bubble";
+import {
+  type ChatBubbleStyle,
+  memberMessageAuthor,
+  ownMessageAuthor,
+} from "@openbot/ui/features/conversation/own-bubble";
 import { QueuePanel } from "@openbot/ui/features/conversation/QueuePanel";
 import { countOpenRequests, RequestsInbox } from "@openbot/ui/features/conversation/requests/RequestsInbox";
 import {
@@ -86,7 +90,6 @@ import {
 import { SubagentGroup } from "@openbot/ui/features/conversation/Subagents";
 import type { SendShortcut } from "@openbot/ui/features/conversation/send-shortcut";
 import { ComposerVoiceControls, type VoicePhase } from "@openbot/ui/features/conversation/VoiceRecordingMorph";
-import { teamMemberName } from "@openbot/ui/features/team/TeamPersonAvatar";
 import { type TextValue, useText } from "@openbot/ui/text";
 import { userErrorKeepsDetails } from "@openbot/user-errors";
 import type { JSX } from "@solidjs/web";
@@ -605,15 +608,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
   };
   const author = (message: AgentMessage): ChatMessageAuthor => {
     const memberSender = otherSender(message);
-    if (memberSender) {
-      const member = props.members?.find((candidate) => candidate.id === memberSender.id);
-      return {
-        kind: "member",
-        name: (member ? teamMemberName(member) : memberSender.name.trim()) || t("chat.message.memberFallback"),
-        avatarSeed: memberSender.id,
-        chatColor: member?.chatColor,
-      };
-    }
+    if (memberSender) return memberMessageAuthor(memberSender, props.members ?? [], t("chat.message.memberFallback"));
     if (message.author === "you")
       return ownMessageAuthor({
         name: t("chat.message.you"),
