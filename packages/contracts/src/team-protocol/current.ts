@@ -161,6 +161,7 @@ import { HOST_RELEASE_CAPABILITY } from "./host-release-v1";
 import { HOST_RESTART_CAPABILITY } from "./host-restart-v1";
 import { HOST_SHARED_INSTRUCTIONS_CAPABILITY } from "./host-shared-instructions-v1";
 import { HOST_SIGNAL_HOME_CAPABILITY } from "./host-signal-home-v1";
+import { HOST_SYSTEM_PROMPTS_CAPABILITY } from "./host-system-prompts-v1";
 import { HOST_TIMEZONE_CAPABILITY } from "./host-timezone-v1";
 import { HOST_TURN_LIMITS_EVENTS_CAPABILITY } from "./host-turn-limits-events-v1";
 import { HOST_TURN_LIMITS_CAPABILITY } from "./host-turn-limits-v1";
@@ -1046,6 +1047,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [WEBHOOK_DOMAIN_CAPABILITY, V10],
   [EMAIL_MULTI_ACCOUNT_CAPABILITY, V10],
   [HOST_SHARED_INSTRUCTIONS_CAPABILITY, V10],
+  [HOST_SYSTEM_PROMPTS_CAPABILITY, V10],
   [CREDITS_HOLD_OWN_CAPABILITY, V10],
   [AGENT_THREAD_UNREAD_CAPABILITY, V10],
   [USAGE_LIMIT_EVENT_CAPABILITY, V10],

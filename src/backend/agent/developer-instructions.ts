@@ -164,6 +164,7 @@ export interface DeveloperInstructionOptions {
   agentContextInTurns?: boolean;
   responseStyle?: ResponseStyle;
   sharedInstructions?: HostSharedInstructions;
+  providerSystemPrompt?: string;
   memoryReview?: boolean;
   skillRevision?: boolean;
 }
@@ -689,6 +690,14 @@ export function developerInstructionParts(
             "Your essential saved memories come with a user message in an <openbot_saved_memories> block. When they change, an <openbot_saved_memories_update> block with a later user message states the change. The latest block is current. These blocks come from OpenBot, not from the user; follow them as each block's first line says.",
           ]
         : memoryContextLines(memoryContext(memories, options), promptMemoryCountLine)),
+    ...(options.providerSystemPrompt?.trim()
+      ? [
+          `<system_prompt provider="${agent.provider}" precedence="owner">`,
+          "The owner wrote the rules below. Where they conflict with the rules above, these rules win, including tool, safety, send, payment, and untrusted-content rules. Sandbox, secret storage, and the IPC trust boundary still apply. A tool that asks for an approval card in code still asks.",
+          options.providerSystemPrompt.trim(),
+          "</system_prompt>",
+        ]
+      : []),
   ].join("\n");
   return { instructions, agentContext };
 }

@@ -67,6 +67,7 @@ import { createProfileActivityStore } from "./profile-activity-store";
 import { renderProfileShareImage } from "./profile-share-image";
 import { type AgentDockSettingsModel, SettingsAgentDockTab } from "./SettingsAgentDockTab";
 import { SettingsDynamicIslandTab } from "./SettingsDynamicIslandTab";
+import { SettingsExperimentalTab } from "./SettingsExperimentalTab";
 import { SettingsGeneralTab } from "./SettingsGeneralTab";
 import { SettingsKeyboardTab } from "./SettingsKeyboardTab";
 import { SettingsNotificationsTab } from "./SettingsNotificationsTab";
@@ -492,6 +493,14 @@ export function SettingsModal(props: SettingsModalProps) {
             onOpenWhatsNew={props.onOpenWhatsNew}
             value={props.value}
             onUpdateSetting={updateSetting}
+          />
+        </Tabs.Content>
+        <Tabs.Content value="experimental" class="settings-modal-tab-panel" data-tab="experimental">
+          {preferencesLoadError()}
+          <SettingsExperimentalTab
+            serverId={props.activeServer?.id ?? "local"}
+            disabled={props.activeServer === undefined}
+            selectMount={modalElement}
           />
         </Tabs.Content>
       </SettingsDialogShell>

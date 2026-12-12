@@ -509,6 +509,7 @@ import { ServerMode, type ServerModeEnvironment } from "./server-mode";
 import { ServerPersonalityPreferenceStore } from "./server-personality-preference-store";
 import { ServerSetupPage } from "./server-setup-page";
 import { ServerSharedInstructionsPreferenceStore } from "./server-shared-instructions-preference-store";
+import { ServerSystemPromptsPreferenceStore } from "./server-system-prompts-preference-store";
 import { SERVER_TIMEZONE_PREFERENCE_FILE, ServerTimezonePreferenceStore } from "./server-timezone-preference-store";
 import { SERVER_USAGE_PATH, ServerUsageReporter } from "./server-usage-reporter";
 import {
@@ -628,6 +629,7 @@ const HOST_TURN_LIMITS_PREFERENCE_FILE = "openbot-host-turn-limits-v1.json";
 const HOST_AGENT_LIMIT_PREFERENCE_FILE = "openbot-host-agent-limit-v1.json";
 const SERVER_PERSONALITY_PREFERENCE_FILE = "openbot-server-personality-v1.json";
 const SERVER_SHARED_INSTRUCTIONS_PREFERENCE_FILE = "openbot-server-shared-instructions-v1.json";
+const SERVER_SYSTEM_PROMPTS_PREFERENCE_FILE = "openbot-server-system-prompts-v1.json";
 const PROMPT_CACHE_TTL_PREFERENCE_FILE = "openbot-prompt-cache-ttl-v1.json";
 const CLAUDE_USER_SETUP_PREFERENCE_FILE = "openbot-claude-user-setup-v1.json";
 const CACHE_EXPIRY_COMPACTION_PREFERENCE_FILE = "openbot-cache-expiry-compaction-v1.json";
@@ -860,6 +862,7 @@ export interface ApplicationServices {
   hostAgentLimit: HostAgentLimitSetting;
   serverPersonality: ServerPersonalityPreferenceStore;
   serverSharedInstructions: ServerSharedInstructionsPreferenceStore;
+  serverSystemPrompts: ServerSystemPromptsPreferenceStore;
   promptCacheTtl: PromptCacheTtlPreferenceStore;
   claudeUserSetup: ClaudeUserSetupControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
@@ -1782,6 +1785,9 @@ export async function createApplicationServices({
   const serverSharedInstructions = new ServerSharedInstructionsPreferenceStore(
     join(app.getPath("userData"), SERVER_SHARED_INSTRUCTIONS_PREFERENCE_FILE),
   );
+  const serverSystemPrompts = new ServerSystemPromptsPreferenceStore(
+    join(app.getPath("userData"), SERVER_SYSTEM_PROMPTS_PREFERENCE_FILE),
+  );
   const promptCacheTtl = new PromptCacheTtlPreferenceStore(
     join(app.getPath("userData"), PROMPT_CACHE_TTL_PREFERENCE_FILE),
   );
@@ -1856,6 +1862,7 @@ export async function createApplicationServices({
       hostTurnLimits.load(),
       serverPersonality.load(),
       serverSharedInstructions.load(),
+      serverSystemPrompts.load(),
       promptCacheTtl.load(),
       claudeUserSetup.load(),
       cacheExpiryCompaction.load(),
@@ -2704,6 +2711,7 @@ export async function createApplicationServices({
     skillLearner: () => localSkillLearner(skills),
     responseStyle: () => serverPersonality.responseStyle(),
     sharedInstructions: () => serverSharedInstructions.get(),
+    systemPrompts: () => serverSystemPrompts.get(),
     timezone: () => serverTimezone.effective(),
     chosenTimezone: () => serverTimezone.get().timezone,
     extraRoutineSources: () => (workflowTriggers ? [workflowTriggers] : []),
@@ -2736,6 +2744,7 @@ export async function createApplicationServices({
   );
   serverPersonality.onChange(() => service.responseStyleChanged());
   serverSharedInstructions.onChange(() => service.sharedInstructionsChanged());
+  serverSystemPrompts.onChange(() => service.systemPromptsChanged());
   hostTurnLimits.onChange(() => service.turnLimitsChanged());
   let skillRevision = skillLearning.get().mode === "automatic";
   skillLearning.onChange(({ mode }) => {
@@ -3586,6 +3595,10 @@ export async function createApplicationServices({
         get: () => serverSharedInstructions.get(),
         set: (instructions) => serverSharedInstructions.set(instructions),
       },
+      systemPrompts: {
+        get: () => serverSystemPrompts.get(),
+        set: (prompts) => serverSystemPrompts.set(prompts),
+      },
       busyMessageMode: { get: () => busyMessageMode.get(), set: (mode) => busyMessageMode.set(mode) },
       agentDefaults: {
         get: () => agentDefaults.get(),
@@ -3997,6 +4010,7 @@ export async function createApplicationServices({
       ...(serverModeEnvironment && !hostedServer ? { ownerTransfer: true as const } : {}),
       personality: serverPersonality,
       sharedInstructions: serverSharedInstructions,
+      systemPrompts: serverSystemPrompts,
       memoryLimit: agentMemoryLimitSetting,
       memoryReview,
       skillLearning,
@@ -5266,6 +5280,7 @@ export async function createApplicationServices({
     hostAgentLimit,
     serverPersonality,
     serverSharedInstructions,
+    serverSystemPrompts,
     promptCacheTtl,
     claudeUserSetup: claudeUserSetupSetting,
     cacheExpiryCompaction: cacheExpiryCompactionSetting,

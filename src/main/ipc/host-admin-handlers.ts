@@ -17,6 +17,7 @@ import {
   decodeHostSharedInstructions,
   decodeHostSignalHomeSettings,
   decodeHostSkillLearning,
+  decodeHostSystemPrompts,
   decodeHostTimezoneSettings,
   decodeHostTurnLimits,
   decodeHostUpdateEarlyAccess,
@@ -29,6 +30,7 @@ import {
   type HostAgentLimitInput,
   type HostPersonality,
   type HostSharedInstructions,
+  type HostSystemPrompts,
   type HostTurnLimitsInput,
   type HostUpdateSettingsChange,
   type HostUpdateStatus,
@@ -133,6 +135,10 @@ import {
   HOST_SIGNAL_HOME_CAPABILITY,
   HOST_SIGNAL_HOME_ROUTES,
 } from "@openbot/contracts/team-protocol/host-signal-home-v1";
+import {
+  HOST_SYSTEM_PROMPTS_CAPABILITY,
+  HOST_SYSTEM_PROMPTS_ROUTES,
+} from "@openbot/contracts/team-protocol/host-system-prompts-v1";
 import { HOST_TIMEZONE_CAPABILITY, HOST_TIMEZONE_ROUTES } from "@openbot/contracts/team-protocol/host-timezone-v1";
 import {
   HOST_TURN_LIMITS_CAPABILITY,
@@ -208,6 +214,10 @@ import {
   parseServerSharedInstructions,
   type ServerSharedInstructionsPreferenceStore,
 } from "../server-shared-instructions-preference-store";
+import {
+  parseServerSystemPrompts,
+  type ServerSystemPromptsPreferenceStore,
+} from "../server-system-prompts-preference-store";
 import { parseServerTimezone, type ServerTimezonePreferenceStore } from "../server-timezone-preference-store";
 import type { SkillLearningPreferenceStore } from "../skill-learning-preference-store";
 import { parseAgentMemoryLimitPreference, parseHostUpdateSettings, parseMemoryReviewPreference } from "./app-inputs";
@@ -243,6 +253,7 @@ interface HostAdminIpcDependencies {
   hostAgentLimit: Pick<HostAgentLimitSetting, "get" | "set">;
   serverPersonality: Pick<ServerPersonalityPreferenceStore, "get" | "set">;
   serverSharedInstructions: Pick<ServerSharedInstructionsPreferenceStore, "get" | "set">;
+  serverSystemPrompts: Pick<ServerSystemPromptsPreferenceStore, "get" | "set">;
   agentMemoryLimit: AgentMemoryLimitSetting;
   memoryReview: MemoryReviewPreferenceStore;
   skillLearning: SkillLearningPreferenceStore;
@@ -278,6 +289,7 @@ export function hostAdminIpcHandlers({
   hostAgentLimit,
   serverPersonality,
   serverSharedInstructions,
+  serverSystemPrompts,
   agentMemoryLimit,
   memoryReview,
   skillLearning,
@@ -357,6 +369,11 @@ export function hostAdminIpcHandlers({
     return runCauseEffect(
       remoteServers.request(serverId, route, decodeHostSharedInstructions, { method: "POST", body }),
     );
+  }
+  function remoteSystemPrompts(serverId: string, route: string, body: Record<string, never> | HostSystemPrompts) {
+    if (!remoteServers.supportsCapability(serverId, HOST_SYSTEM_PROMPTS_CAPABILITY))
+      throw new Error(sourceText("error.team.hostSystemPromptsUnsupported"));
+    return runCauseEffect(remoteServers.request(serverId, route, decodeHostSystemPrompts, { method: "POST", body }));
   }
   function remoteMemoryLimit(serverId: string, route: string, body: { limit?: number }) {
     if (!remoteServers.supportsCapability(serverId, AGENT_MEMORY_LIMIT_CAPABILITY))
@@ -674,6 +691,14 @@ export function hostAdminIpcHandlers({
         local: (instructions) => runCauseEffect(serverSharedInstructions.set(instructions)),
         remote: (instructions, serverId) =>
           remoteSharedInstructions(serverId, HOST_SHARED_INSTRUCTIONS_ROUTES.update, instructions),
+      }),
+      getSystemPrompts: scopedQueryHandler({
+        local: () => serverSystemPrompts.get(),
+        remote: (serverId) => remoteSystemPrompts(serverId, HOST_SYSTEM_PROMPTS_ROUTES.settings, {}),
+      }),
+      setSystemPrompts: scopedHandler(parseServerSystemPrompts, {
+        local: (prompts) => runCauseEffect(serverSystemPrompts.set(prompts)),
+        remote: (prompts, serverId) => remoteSystemPrompts(serverId, HOST_SYSTEM_PROMPTS_ROUTES.update, prompts),
       }),
       getAgentMemoryLimit: scopedQueryHandler({
         local: () => hostAgentMemoryLimit(agentMemoryLimit.get()),

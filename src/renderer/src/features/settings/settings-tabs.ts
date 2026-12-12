@@ -4,6 +4,7 @@ import {
   Bell,
   CircleArrowDown,
   CreditCard,
+  FlaskConical,
   Gift,
   Keyboard,
   Mic,
@@ -34,6 +35,7 @@ export type SettingsTab =
   | "referral"
   | "mobile-connect"
   | "updates"
+  | "experimental"
   | "hosted-servers";
 
 type SettingsRow = {
@@ -270,6 +272,19 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
       { titleKey: "settings.updates.earlyAccess.title", descriptionKey: "settings.updates.earlyAccess.description" },
       { titleKey: "settings.updates.allowRemote.title", descriptionKey: "settings.updates.allowRemote.description" },
       { titleKey: "settings.updates.managed.title", descriptionKey: "settings.updates.managed.description" },
+    ],
+  },
+  {
+    value: "experimental",
+    titleKey: "settings.tab.experimental.title",
+    descriptionKey: "settings.tab.experimental.description",
+    icon: FlaskConical,
+    group: "settings.sections.group.thisComputer",
+    rows: [
+      {
+        titleKey: "settings.experimental.systemPrompts.title",
+        descriptionKey: "settings.experimental.systemPrompts.description",
+      },
     ],
   },
   {

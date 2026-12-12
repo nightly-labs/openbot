@@ -224,6 +224,7 @@ export const messages = defineMessages("error.team", {
   "error.team.signInRelayMismatch": "This address is not from this sign-in.",
   "error.team.signInRelayLinkUnknown": "No agent on this server showed this sign-in link.",
   "error.team.hostSharedInstructionsUnsupported": "About me and the rules are not supported by this connection.",
+  "error.team.hostSystemPromptsUnsupported": "The custom system prompts are not supported by this connection.",
   "error.team.hostPersonalityUnsupported": "The server personality is not supported by this connection.",
   "error.team.agentWaitsUnsupported": "Open waits are not supported by this connection.",
   "error.team.pendingApprovalUnsupported": "Reading a whole approval is not supported by this connection.",
