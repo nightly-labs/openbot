@@ -54,6 +54,7 @@ const config: KnipConfig = {
     "import",
     "systemd-run",
     "unshare",
+    "perl",
   ],
   workspaces: {
     ".": {

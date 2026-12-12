@@ -318,7 +318,7 @@ already in its server list. Remove a phone from the account in the desktop app, 
 ## Remove
 
 `sudo openbot uninstall` signs out, then removes the service, the units, the AppArmor profile, the
-`openbot` command and the server files in `/opt/OpenBot`. It keeps the home folder of the service user
+`needrestart` rule, the `openbot` command and the server files in `/opt/OpenBot`. It keeps the home folder of the service user
 and the keyring in `/srv/openbot-hosted`. The keyring has the key of the encrypted data in that home
 folder, so keep or delete the two together. `/srv/openbot-keyring` has a copy of the keyring that only
 root can read: the server restores it when an agent damages the keyring (see
@@ -362,6 +362,14 @@ and each start of OpenBot add one rule to `/etc/apparmor.d/local/bwrap-userns-re
 capabilities from the programs that `bwrap` starts, and the Claude sandbox ("Workspace only") needs
 `CAP_SYS_ADMIN` there. With the rule, those programs keep the profile of `bwrap`, for all users of
 the computer. `sudo openbot uninstall` removes the rule.
+
+When the computer has `needrestart` (the default on Ubuntu Server), the install and each start of
+OpenBot write `/etc/needrestart/conf.d/50-openbot.conf`, as on a hosted server (see
+[Leaseweb VPS](hosted-servers.md#leaseweb-vps)). Without it, an automatic security update of a library that
+OpenBot uses restarts `openbot.service` at once, also while agents work, and each client reconnects.
+With it, OpenBot keeps the old library until its next restart or update. When the file exists
+already, OpenBot does not change it. `sudo openbot uninstall` removes the file only when it has the
+OpenBot line and nothing else.
 
 With `mode` set to `self`, `openbot-hosted-server` does not wait for a claim or for a boat desktop.
 It starts a D-Bus session with an unlocked keyring, as on a hosted server, and runs OpenBot under
