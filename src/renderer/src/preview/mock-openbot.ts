@@ -2547,6 +2547,18 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         await api.agent.updateAgent(input);
         return api.agent.getAgentPlanCard(input.agentId);
       },
+      getAgentBackgroundWorker: async (agentId) => {
+        const agent = agents.find((candidate) => candidate.id === agentId);
+        if (!agent) throw new Error("Agent not found");
+        return {
+          preferBackgroundTasks: agent.preferBackgroundTasks === true,
+          workerModel: agent.workerModel ?? null,
+        };
+      },
+      updateAgentBackgroundWorker: async (input) => {
+        await api.agent.updateAgent(input);
+        return api.agent.getAgentBackgroundWorker(input.agentId);
+      },
       getAgentBuiltinMemory: async (agentId) => {
         const agent = agents.find((candidate) => candidate.id === agentId);
         if (!agent) throw new Error("Agent not found");
@@ -2949,6 +2961,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           allowAutomation,
           allowNewChat,
           quickAcknowledgement,
+          preferBackgroundTasks,
+          workerModel,
           chatColor,
           liveVoice,
           spokenVoice,
@@ -2967,6 +2981,10 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         }
         if (backupModels === null) delete updated.backupModels;
         else if (backupModels) updated.backupModels = backupModels;
+        if (preferBackgroundTasks === null || preferBackgroundTasks === false) delete updated.preferBackgroundTasks;
+        else if (preferBackgroundTasks === true) updated.preferBackgroundTasks = true;
+        if (workerModel === null) delete updated.workerModel;
+        else if (workerModel) updated.workerModel = workerModel;
         if (providerAccountId === null || (updates.provider && !providerAccountId)) delete updated.providerAccountId;
         else if (providerAccountId) updated.providerAccountId = providerAccountId;
         if (busyMessageMode === null) delete updated.busyMessageMode;

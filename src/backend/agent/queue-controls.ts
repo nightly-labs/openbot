@@ -1,5 +1,6 @@
 import { agentSteersTurns } from "@openbot/contracts/agent-providers";
 import type {
+  AgentSummary,
   ConversationMessageSender,
   QueueDelivery,
   QueueSnapshot,
@@ -38,6 +39,7 @@ export interface QueueControlsHooks {
   closedQuestions(deliveryId: string): readonly string[];
   turnSession(turnId: string): string | undefined;
   asksUserInTurn(agentId: string, threadId: string, turnId: string): boolean;
+  threadRuntime?(agent: AgentSummary, threadId: string): AgentSummary;
 }
 
 export interface QueueControlsOptions {
@@ -250,12 +252,16 @@ export class QueueControls {
     input: SteerQueuedMessageInput,
     busyModeSteer = false,
   ) {
-    const agent = yield* this.#store.existing(input.agentId).pipe(toQueueOperationFailed);
-    const { client, session, snapshot, context, turnId, routineTurn, publicThreadId, turnModel } = yield* queueStep(
-      () => {
-        const client = this.#providers.requireReadyClientForAgent(agent);
+    const storedAgent = yield* this.#store.existing(input.agentId).pipe(toQueueOperationFailed);
+    const { agent, client, session, snapshot, context, turnId, routineTurn, publicThreadId, turnModel } =
+      yield* queueStep(() => {
         const taskThreadId = this.#hooks.taskThreadId(input.deliveryId);
-        const publicThreadId = taskThreadId ?? agent.threadId;
+        const publicThreadId = taskThreadId ?? storedAgent.threadId;
+        const agent =
+          publicThreadId && this.#hooks.threadRuntime
+            ? this.#hooks.threadRuntime(storedAgent, publicThreadId)
+            : storedAgent;
+        const client = this.#providers.requireReadyClientForAgent(agent);
         const routineSession = publicThreadId ? this.#conversation.routineSession(agent.id, publicThreadId) : undefined;
         const snapshot = this.#conversation.ensureSnapshot(agent.id, taskThreadId ?? agent.threadId);
         const activeTurnSession = snapshot.activeTurnId ? this.#hooks.turnSession(snapshot.activeTurnId) : undefined;
@@ -278,9 +284,8 @@ export class QueueControls {
         const turnModel = this.#drain.modelForTurn(agent.id, turnId) ?? agent.model;
         if (!this.#endpoints.servesClient(turnModel, client.provider, this.#providers.configRevision(client)))
           throw new Error(REMOVED_ENDPOINT_MESSAGE);
-        return { client, session, snapshot, context, turnId, routineTurn, publicThreadId, turnModel };
-      },
-    );
+        return { agent, client, session, snapshot, context, turnId, routineTurn, publicThreadId, turnModel };
+      });
     if (routineTurn) {
       yield* this.#mailbox.markSteerFallback(input.deliveryId, "steer-failed").pipe(toQueueOperationFailed);
       this.#mailboxSync.emitQueue(agent.id);

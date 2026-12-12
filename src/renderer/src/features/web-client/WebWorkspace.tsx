@@ -19,6 +19,7 @@ import {
   type ClientAgentModelOption,
   canAdministerServer,
   type DashboardCard,
+  decodeAgentBackgroundWorkerSettings,
   decodeAgentBackupModelSettings,
   decodeAgentBuiltinMemorySettings,
   decodeAgentDefaultsOverview,
@@ -46,6 +47,7 @@ import {
 import type { PricingOrder } from "@openbot/contracts/license";
 import type { MarketplaceListingLink } from "@openbot/contracts/marketplace-links";
 import { AGENT_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-access-v1";
+import { AGENT_BACKGROUND_WORKER_ROUTES } from "@openbot/contracts/team-protocol/agent-background-worker-v1";
 import { AGENT_BACKUP_MODELS_ROUTES } from "@openbot/contracts/team-protocol/agent-backup-models-v1";
 import { AGENT_BUILTIN_MEMORY_ROUTES } from "@openbot/contracts/team-protocol/agent-builtin-memory-v1";
 import { AGENT_DEFAULTS_ROUTES } from "@openbot/contracts/team-protocol/agent-defaults-v1";
@@ -1328,6 +1330,32 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
           agentId,
           quickAcknowledgement,
         }),
+      getAgentBackgroundWorker: (agentId, serverId) =>
+        hostRequest(serverId)("POST", AGENT_BACKGROUND_WORKER_ROUTES.settings, decodeAgentBackgroundWorkerSettings, {
+          agentId,
+        }),
+      updateAgentBackgroundWorker: ({ agentId, preferBackgroundTasks, workerModel }, serverId) =>
+        hostRequest(serverId)("POST", AGENT_BACKGROUND_WORKER_ROUTES.update, decodeAgentBackgroundWorkerSettings, {
+          agentId,
+          ...(preferBackgroundTasks === undefined ? {} : { preferBackgroundTasks }),
+          ...(workerModel === undefined
+            ? {}
+            : {
+                workerModel:
+                  workerModel === null
+                    ? null
+                    : {
+                        provider: workerModel.provider,
+                        model: workerModel.model,
+                        ...(workerModel.providerAccountId === undefined
+                          ? {}
+                          : { providerAccountId: workerModel.providerAccountId }),
+                        ...(workerModel.reasoningEffort === undefined
+                          ? {}
+                          : { reasoningEffort: workerModel.reasoningEffort }),
+                      },
+              }),
+        }),
       getAgentBuiltinMemory: (agentId, serverId) =>
         hostRequest(serverId)("POST", AGENT_BUILTIN_MEMORY_ROUTES.settings, decodeAgentBuiltinMemorySettings, {
           agentId,
@@ -1376,6 +1404,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     const busyMessageMode = remoteAgentAdmin.busyMessageMode();
     const backupModels = remoteAgentAdmin.backupModels();
     const usageLimitReturn = remoteAgentAdmin.usageLimitReturn();
+    const preferBackgroundTasks = remoteAgentAdmin.preferBackgroundTasks();
+    const workerModel = remoteAgentAdmin.workerModel();
     const quickAcknowledgement = remoteAgentAdmin.quickAcknowledgement();
     const memory = remoteAgentAdmin.memory();
     const fastMode = remoteAgentAdmin.fastMode();
@@ -1390,6 +1420,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
           ...(busyMessageMode ? { busyMessageMode } : {}),
           ...(backupModels ? { backupModels } : {}),
           ...(usageLimitReturn ? { usageLimitReturn } : {}),
+          ...(preferBackgroundTasks === undefined ? {} : { preferBackgroundTasks }),
+          ...(workerModel === undefined ? {} : { workerModel: workerModel ?? undefined }),
           ...(quickAcknowledgement === undefined ? {} : { quickAcknowledgement }),
           ...(memory === undefined ? {} : { memory }),
           ...(typeof fastMode === "boolean" ? { fastMode, ultrafast } : {}),
@@ -4862,6 +4894,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   mediaApproval={mediaApproval}
                   agentAutoApproves={remoteAgentAdmin.autoApproves()}
                   remoteBackupModelsLoaded={remoteAgentAdmin.backupModels() !== undefined}
+                  remoteBackgroundWorkerLoaded={remoteAgentAdmin.backgroundWorkerLoaded()}
                   remotePlanCardLoaded={remoteAgentAdmin.quickAcknowledgement() !== undefined}
                   remoteBuiltinMemoryLoaded={remoteAgentAdmin.memory() !== undefined}
                   remoteComputerUseLoaded={remoteAgentAdmin.computerUse() !== undefined}

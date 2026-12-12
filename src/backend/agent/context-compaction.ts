@@ -118,6 +118,7 @@ export interface ContextCompactionOptions {
   compacted?(threadId: string): void;
   reported?(threadId: string, report: ContextCompactionReport): void;
   compactBeforeCacheExpiry?(agentId: string, threadId: string): void;
+  threadRuntime?(agent: AgentSummary, threadId: string): AgentSummary;
 }
 
 export function compactsOnRequest(mode: AgentClient["contextCompaction"]): boolean {
@@ -159,6 +160,7 @@ export class ContextCompaction {
   readonly #loadSession: ContextCompactionOptions["loadSession"];
   readonly #rotatesSession: ContextCompactionOptions["rotatesSession"];
   readonly #compactionMode: (agent: AgentSummary) => AgentClient["contextCompaction"];
+  readonly #threadRuntime: (agent: AgentSummary, threadId: string) => AgentSummary;
   readonly #isStopping: () => boolean;
   readonly #compactionSize: (provider: AgentClient["provider"]) => number | null;
   readonly #budgets = new Map<string, ThreadContextBudget>();
@@ -202,6 +204,7 @@ export class ContextCompaction {
     this.#loadSession = options.loadSession;
     this.#rotatesSession = options.rotatesSession;
     this.#compactionMode = options.runningCompactionMode ?? (() => undefined);
+    this.#threadRuntime = options.threadRuntime ?? ((agent) => agent);
     this.#isStopping = options.isStopping;
     this.#cacheExpiry = new CacheExpiryCompaction({
       usedTokens: (threadId) => this.#display.get(threadId)?.usage?.usedTokens ?? null,
@@ -232,7 +235,8 @@ export class ContextCompaction {
     const agents = new Map(this.#store.list().map((agent) => [agent.id, agent]));
     return threads
       .flatMap(({ id: agentId, threadId }) => {
-        const agent = agents.get(agentId);
+        const stored = agents.get(agentId);
+        const agent = stored ? this.#threadRuntime(stored, threadId) : undefined;
         const offersCompaction = agent !== undefined && this.#compactsTaskOnRequest(agent);
         if (!agent || (this.#display.size === 0 && !offersCompaction)) return [];
         const session = this.#store.database.activeProviderSession(threadId, agent.provider);

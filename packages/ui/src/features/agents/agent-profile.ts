@@ -27,6 +27,8 @@ export function toAgentProfile(stored: ClientAgentSummary): AgentProfile {
     ...(stored.browserProfileId === undefined ? {} : { browserProfileId: stored.browserProfileId }),
     ...(stored.busyMessageMode === undefined ? {} : { busyMessageMode: stored.busyMessageMode }),
     ...(stored.taskLimit === undefined ? {} : { taskLimit: stored.taskLimit }),
+    ...(stored.preferBackgroundTasks === undefined ? {} : { preferBackgroundTasks: stored.preferBackgroundTasks }),
+    ...(stored.workerModel === undefined ? {} : { workerModel: stored.workerModel }),
     ...(stored.backupModels === undefined ? {} : { backupModels: stored.backupModels }),
     ...(stored.additionalFolders === undefined ? {} : { additionalFolders: stored.additionalFolders }),
     ...(stored.excludedFolders === undefined ? {} : { excludedFolders: stored.excludedFolders }),

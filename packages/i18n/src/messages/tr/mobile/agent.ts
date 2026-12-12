@@ -800,4 +800,16 @@ export const messages = {
   "mobile.agent.runtime.modelsFailed": "Modeller yüklenemedi.",
   "mobile.agent.record.changeFailedTitle": "Rutin değiştirilemedi",
   "mobile.agent.record.resultDestination.saveFailedTitle": "Yanıtların gideceği yer değiştirilemedi",
+  "mobile.agent.backgroundTasks.title": "Arka plan görevleri",
+  "mobile.agent.backgroundTasks.preferTitle": "Arka planda yürütmeyi tercih et",
+  "mobile.agent.backgroundTasks.preferFooter":
+    "Bağımsız eylem isteklerini arka plan görevi olarak başlatır, böylece ana sohbet serbest kalır.",
+  "mobile.agent.backgroundTasks.modelTitle": "Arka plan modeli",
+  "mobile.agent.backgroundTasks.modelFooter":
+    "Arka planda yürütme kapalı olsa bile yeni başlatılan arka plan görevleri için kullanılır.",
+  "mobile.agent.backgroundTasks.followMain": "Ana sohbeti izle",
+  "mobile.agent.backgroundTasks.valueDefault": "Varsayılan",
+  "mobile.agent.backgroundTasks.valuePrefer": "Arka planı tercih et",
+  "mobile.agent.backgroundTasks.valuePreferWithModel": "Arka planı tercih et · {model}",
+  "mobile.agent.backgroundTasks.readFailed": "Arka plan görevi ayarları yüklenemedi.",
 } as const satisfies PartialTranslation<typeof source>;

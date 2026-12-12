@@ -9,6 +9,7 @@ import type {
   AgentAdminSettings,
   AgentAnalytics,
   AgentAnalyticsInput,
+  AgentBackgroundWorkerSettings,
   AgentBackupModelSettings,
   AgentBrowserProfile,
   AgentBuiltinMemorySettings,
@@ -186,6 +187,7 @@ import type {
   StorageUsage,
   UninstallSkillInput,
   UpdateAgentAdminSettingsInput,
+  UpdateAgentBackgroundWorkerInput,
   UpdateAgentBackupModelsInput,
   UpdateAgentBrowserProfileInput,
   UpdateAgentBuiltinMemoryInput,
@@ -760,6 +762,12 @@ export interface MobileWorkspaceContextValue {
   canManageAgentBackupModels: (serverId: string) => boolean;
   loadAgentBackupModels: (agentId: string, serverId: string) => Promise<AgentBackupModelSettings | null>;
   updateAgentBackupModels: (input: UpdateAgentBackupModelsInput, serverId: string) => Promise<AgentBackupModelSettings>;
+  canManageAgentBackgroundWorker: (serverId: string) => boolean;
+  loadAgentBackgroundWorker: (agentId: string, serverId: string) => Promise<AgentBackgroundWorkerSettings | null>;
+  updateAgentBackgroundWorker: (
+    input: UpdateAgentBackgroundWorkerInput,
+    serverId: string,
+  ) => Promise<AgentBackgroundWorkerSettings>;
   canManageAgentTaskLimit: (serverId: string) => boolean;
   loadAgentTaskLimit: (agentId: string, serverId: string) => Promise<AgentTaskLimitSettings | null>;
   updateAgentTaskLimit: (input: UpdateAgentTaskLimitInput, serverId: string) => Promise<AgentTaskLimitSettings>;
@@ -1090,6 +1098,7 @@ type ServerCheckKey =
   | "canManageAgentAccess"
   | "canManageAgentHostSettings"
   | "canManageAgentBackupModels"
+  | "canManageAgentBackgroundWorker"
   | "canManageAgentTaskLimit"
   | "canManageAgentNewChat"
   | "canManageAgentPlanCard"

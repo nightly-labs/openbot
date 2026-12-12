@@ -1,5 +1,6 @@
 import type {
   AgentAdminSettings,
+  AgentBackgroundWorkerSettings,
   AgentBackupModelSettings,
   AgentBackupModels,
   AgentBuiltinMemorySettings,
@@ -8,13 +9,16 @@ import type {
   AgentNewChatSettings,
   AgentPlanCardSettings,
   AgentUsageLimitReturn,
+  AgentWorkerModel,
   BusyMessageMode,
   ServerSummary,
   UpdateAgentAdminSettingsInput,
+  UpdateAgentBackgroundWorkerInput,
   UpdateAgentHostSettingsInput,
   UpdateAgentInput,
 } from "@openbot/contracts/ipc";
 import { AGENT_ADMIN_CAPABILITY } from "@openbot/contracts/team-protocol/agent-admin-v1";
+import { AGENT_BACKGROUND_WORKER_CAPABILITY } from "@openbot/contracts/team-protocol/agent-background-worker-v1";
 import { AGENT_BACKUP_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-backup-models-v1";
 import { AGENT_BUILTIN_MEMORY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-builtin-memory-v1";
 import { AGENT_FAST_MODE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-fast-mode-v1";
@@ -39,6 +43,8 @@ export type RemoteAgentAdminCalls = Pick<
   | "updateAgentNewChat"
   | "getAgentPlanCard"
   | "updateAgentPlanCard"
+  | "getAgentBackgroundWorker"
+  | "updateAgentBackgroundWorker"
   | "getAgentBuiltinMemory"
   | "updateAgentBuiltinMemory"
   | "getAgentFastMode"
@@ -60,6 +66,8 @@ interface RemoteAgentAdminState {
   newChat: AgentNewChatSettings | null;
   planCardKey: string | null;
   planCard: AgentPlanCardSettings | null;
+  backgroundWorkerKey: string | null;
+  backgroundWorker: AgentBackgroundWorkerSettings | null;
   builtinMemoryKey: string | null;
   builtinMemory: AgentBuiltinMemorySettings | null;
   fastModeKey: string | null;
@@ -81,6 +89,8 @@ export function createRemoteAgentAdmin(
     newChat: null,
     planCardKey: null,
     planCard: null,
+    backgroundWorkerKey: null,
+    backgroundWorker: null,
     builtinMemoryKey: null,
     builtinMemory: null,
     fastModeKey: null,
@@ -219,6 +229,40 @@ export function createRemoteAgentAdmin(
         .getAgentPlanCard(current.agentId, current.server.id)
         .then((settings) => {
           if (generation === planCardReadGeneration) acceptPlanCard(requestKey, settings);
+        })
+        .catch(() => undefined);
+    },
+  );
+  const backgroundWorkerKey = createMemo(() => {
+    const current = target();
+    if (current?.server.kind !== "remote" || !serverCanAdminister(current.server, AGENT_BACKGROUND_WORKER_CAPABILITY))
+      return null;
+    return JSON.stringify([current.server.id, current.agentId]);
+  });
+  function acceptBackgroundWorker(requestKey: string, settings: AgentBackgroundWorkerSettings): void {
+    if (backgroundWorkerKey() !== requestKey) return;
+    setState((draft) => {
+      draft.backgroundWorkerKey = requestKey;
+      draft.backgroundWorker = settings;
+    });
+  }
+  let backgroundWorkerReadGeneration = 0;
+  createEffect(
+    createMemo(() => JSON.stringify([backgroundWorkerKey(), target()?.updatedAt])),
+    () => {
+      const requestKey = untrack(backgroundWorkerKey);
+      const generation = ++backgroundWorkerReadGeneration;
+      if (untrack(() => state.backgroundWorkerKey) !== requestKey)
+        setState((draft) => {
+          draft.backgroundWorkerKey = null;
+          draft.backgroundWorker = null;
+        });
+      const current = untrack(target);
+      if (!requestKey || !current) return;
+      calls()
+        .getAgentBackgroundWorker(current.agentId, current.server.id)
+        .then((settings) => {
+          if (generation === backgroundWorkerReadGeneration) acceptBackgroundWorker(requestKey, settings);
         })
         .catch(() => undefined);
     },
@@ -364,6 +408,24 @@ export function createRemoteAgentAdmin(
       if (planCardKey() === JSON.stringify([server.id, agentId])) planCardReadGeneration += 1;
       acceptPlanCard(JSON.stringify([server.id, agentId]), settings);
     },
+    backgroundWorkerLoaded: (): boolean =>
+      state.backgroundWorkerKey !== null && state.backgroundWorkerKey === backgroundWorkerKey(),
+    preferBackgroundTasks: (): boolean | undefined =>
+      state.backgroundWorkerKey !== null && state.backgroundWorkerKey === backgroundWorkerKey()
+        ? state.backgroundWorker?.preferBackgroundTasks
+        : undefined,
+    workerModel: (): AgentWorkerModel | null | undefined =>
+      state.backgroundWorkerKey !== null && state.backgroundWorkerKey === backgroundWorkerKey()
+        ? state.backgroundWorker?.workerModel
+        : undefined,
+    async updateBackgroundWorker(input: UpdateAgentBackgroundWorkerInput): Promise<void> {
+      const server = target()?.server;
+      if (server?.kind !== "remote" || !serverCanAdminister(server, AGENT_BACKGROUND_WORKER_CAPABILITY))
+        throw new Error(currentText().t("agent.error.adminOnly"));
+      const settings = await calls().updateAgentBackgroundWorker(input, server.id);
+      if (backgroundWorkerKey() === JSON.stringify([server.id, input.agentId])) backgroundWorkerReadGeneration += 1;
+      acceptBackgroundWorker(JSON.stringify([server.id, input.agentId]), settings);
+    },
     memory: (): boolean | undefined =>
       state.builtinMemoryKey !== null && state.builtinMemoryKey === builtinMemoryKey()
         ? state.builtinMemory?.memory
@@ -414,6 +476,7 @@ export async function updateRemoteAgent(
     | "updateBackupModels"
     | "updateNewChat"
     | "updatePlanCard"
+    | "updateBackgroundWorker"
     | "updateBuiltinMemory"
     | "updateFastMode"
   >,
@@ -428,6 +491,8 @@ export async function updateRemoteAgent(
     backupModels,
     allowNewChat,
     quickAcknowledgement,
+    preferBackgroundTasks,
+    workerModel,
     memory,
     fastMode,
     ultrafast,
@@ -448,6 +513,12 @@ export async function updateRemoteAgent(
   if (backupModels !== undefined) await admin.updateBackupModels(agentId, backupModels);
   if (allowNewChat !== undefined) await admin.updateNewChat(agentId, allowNewChat);
   if (quickAcknowledgement !== undefined) await admin.updatePlanCard(agentId, quickAcknowledgement);
+  if (preferBackgroundTasks !== undefined || workerModel !== undefined)
+    await admin.updateBackgroundWorker({
+      agentId,
+      ...(preferBackgroundTasks === undefined ? {} : { preferBackgroundTasks: preferBackgroundTasks === true }),
+      ...(workerModel === undefined ? {} : { workerModel }),
+    });
   if (memory !== undefined) await admin.updateBuiltinMemory(agentId, memory);
   if (fastMode !== undefined) await admin.updateFastMode(agentId, fastMode, ultrafast === true);
   if (Object.keys(fields).length) await updateProfile({ agentId, ...fields });

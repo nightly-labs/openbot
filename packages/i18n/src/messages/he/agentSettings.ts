@@ -281,4 +281,13 @@ export const messages = {
   "agentSettings.browserProfile.movedNote": "ההתחברויות לאתרים נשארות בפרופיל הישן. הסוכן צריך להתחבר שוב לאתרים האלה.",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "כל התהליך של {provider} פועל בארגז חול, ולכן כתיבה בחוץ נכשלת. זמין רק ב-macOS.",
+  "agentSettings.backgroundTasks.title": "משימות רקע",
+  "agentSettings.backgroundTasks.preferTitle": "העדפת הרצה ברקע",
+  "agentSettings.backgroundTasks.preferDescription": "מתחיל בקשות עצמאיות כמשימות רקע כדי שהצ׳אט הראשי יישאר פנוי.",
+  "agentSettings.backgroundTasks.modelTitle": "מודל רקע",
+  "agentSettings.backgroundTasks.modelDescription": "משמש למשימות רקע חדשות גם כשהעדפת הרצה ברקע כבויה.",
+  "agentSettings.backgroundTasks.followMain": "כמו בצ׳אט הראשי",
+  "agentSettings.backgroundTasks.valueDefault": "ברירת מחדל",
+  "agentSettings.backgroundTasks.valuePrefer": "העדפת רקע",
+  "agentSettings.backgroundTasks.valuePreferWithModel": "העדפת רקע · {model}",
 } as const satisfies PartialTranslation<typeof source>;

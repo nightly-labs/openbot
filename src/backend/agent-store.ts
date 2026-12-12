@@ -33,6 +33,7 @@ import {
   type AgentSessionSettingOverrides,
   type AgentSummary,
   type AgentUsageLimitReturn,
+  type AgentWorkerModel,
   type AvatarColor,
   type AvatarHue,
   type AvatarImageInput,
@@ -56,6 +57,7 @@ import {
   isAgentSessionSettingResets,
   isAgentTaskLimit,
   isAgentUsageLimitReturn,
+  isAgentWorkerModel,
   isAvatarColor,
   isAvatarHue,
   isAvatarSeed,
@@ -99,6 +101,8 @@ type PersistedStoredAgent = Omit<StoredAgent, "avatarUrl" | "provider" | "access
   allowAutomation?: boolean;
   allowNewChat?: boolean;
   quickAcknowledgement?: boolean;
+  preferBackgroundTasks?: boolean;
+  workerModel?: AgentWorkerModel;
   ownBrowserSession?: boolean;
   browserProfileId?: string;
   fastMode?: boolean;
@@ -446,6 +450,8 @@ export class AgentStore {
       if (source.busyMessageMode) record.busyMessageMode = source.busyMessageMode;
       if (source.taskLimit !== undefined) record.taskLimit = source.taskLimit;
       if (source.backupModels) record.backupModels = structuredClone(source.backupModels);
+      if (source.preferBackgroundTasks) record.preferBackgroundTasks = true;
+      if (source.workerModel) record.workerModel = structuredClone(source.workerModel);
       if (source.browserProfileId !== undefined) {
         record.browserProfileId = source.browserProfileId;
         record.ownBrowserSession = true;
@@ -789,6 +795,17 @@ export class AgentStore {
         if (!isBoolean(input.quickAcknowledgement)) throw new Error("Invalid quick acknowledgement value.");
         next.quickAcknowledgement = input.quickAcknowledgement;
       }
+      if (input.preferBackgroundTasks === null) delete next.preferBackgroundTasks;
+      else if (input.preferBackgroundTasks !== undefined) {
+        if (!isBoolean(input.preferBackgroundTasks)) throw new Error("Invalid background task preference.");
+        if (input.preferBackgroundTasks) next.preferBackgroundTasks = true;
+        else delete next.preferBackgroundTasks;
+      }
+      if (input.workerModel === null) delete next.workerModel;
+      else if (input.workerModel !== undefined) {
+        if (!isAgentWorkerModel(input.workerModel)) throw new Error("Invalid background worker model.");
+        next.workerModel = structuredClone(input.workerModel);
+      }
       if (input.ownBrowserSession !== undefined) {
         if (!isBoolean(input.ownBrowserSession)) throw new Error("Invalid browser session value.");
         next.ownBrowserSession = input.ownBrowserSession;
@@ -923,6 +940,8 @@ export class AgentStore {
       if (next.allowAutomation === undefined) delete agent.allowAutomation;
       if (next.allowNewChat === undefined) delete agent.allowNewChat;
       if (next.quickAcknowledgement === undefined) delete agent.quickAcknowledgement;
+      if (next.preferBackgroundTasks === undefined) delete agent.preferBackgroundTasks;
+      if (next.workerModel === undefined) delete agent.workerModel;
       if (next.memory === undefined) delete agent.memory;
       if (next.memorySource === undefined) delete agent.memorySource;
       if (next.ultrafast === undefined) delete agent.ultrafast;
@@ -947,6 +966,8 @@ export class AgentStore {
         if (previous.allowAutomation === undefined) delete agent.allowAutomation;
         if (previous.allowNewChat === undefined) delete agent.allowNewChat;
         if (previous.quickAcknowledgement === undefined) delete agent.quickAcknowledgement;
+        if (previous.preferBackgroundTasks === undefined) delete agent.preferBackgroundTasks;
+        if (previous.workerModel === undefined) delete agent.workerModel;
         if (previous.memory === undefined) delete agent.memory;
         if (previous.memorySource === undefined) delete agent.memorySource;
         if (previous.ultrafast === undefined) delete agent.ultrafast;
@@ -1951,6 +1972,8 @@ function isStoredAgent(value: unknown): value is PersistedStoredAgent {
     (record.allowAutomation === undefined || isBoolean(record.allowAutomation)) &&
     (record.allowNewChat === undefined || isBoolean(record.allowNewChat)) &&
     (record.quickAcknowledgement === undefined || isBoolean(record.quickAcknowledgement)) &&
+    (record.preferBackgroundTasks === undefined || isBoolean(record.preferBackgroundTasks)) &&
+    (record.workerModel === undefined || isAgentWorkerModel(record.workerModel)) &&
     (record.memory === undefined || record.memory === false) &&
     (record.memorySource === undefined || isAgentMemorySource(record.memorySource)) &&
     (record.ownBrowserSession === undefined || isBoolean(record.ownBrowserSession)) &&
@@ -2028,6 +2051,16 @@ function readStoredAgent(value: unknown): ReadStoredAgent | UnreadableStoredAgen
     value.quickAcknowledgement === undefined || isBoolean(value.quickAcknowledgement)
       ? value.quickAcknowledgement
       : reset("quickAcknowledgement", undefined);
+  const preferBackgroundTasks =
+    value.preferBackgroundTasks === undefined || isBoolean(value.preferBackgroundTasks)
+      ? value.preferBackgroundTasks === true
+        ? true
+        : undefined
+      : reset("preferBackgroundTasks", undefined);
+  const workerModel =
+    value.workerModel === undefined || isAgentWorkerModel(value.workerModel)
+      ? value.workerModel
+      : reset("workerModel", undefined);
   const memory = value.memory === undefined || value.memory === false ? value.memory : reset("memory", undefined);
   const memorySource =
     value.memorySource === undefined || isAgentMemorySource(value.memorySource)
@@ -2138,6 +2171,8 @@ function readStoredAgent(value: unknown): ReadStoredAgent | UnreadableStoredAgen
     ...(allowAutomation === undefined ? {} : { allowAutomation }),
     ...(allowNewChat === undefined ? {} : { allowNewChat }),
     ...(quickAcknowledgement === undefined ? {} : { quickAcknowledgement }),
+    ...(preferBackgroundTasks === undefined ? {} : { preferBackgroundTasks }),
+    ...(workerModel === undefined ? {} : { workerModel }),
     ...(memory === undefined ? {} : { memory }),
     ...(memorySource === undefined ? {} : { memorySource }),
     ...(ownBrowserSession === undefined ? {} : { ownBrowserSession }),

@@ -267,4 +267,15 @@ export const messages = {
     "사이트 로그인 정보는 이전 프로필에 남아요. 에이전트가 이 사이트에 다시 로그인해야 해요.",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "{provider} 프로세스 전체가 샌드박스에서 실행되므로 밖에 쓰면 실패해요. macOS에서만 사용할 수 있어요.",
+  "agentSettings.backgroundTasks.title": "백그라운드 작업",
+  "agentSettings.backgroundTasks.preferTitle": "백그라운드 실행 우선",
+  "agentSettings.backgroundTasks.preferDescription":
+    "독립적인 실행 요청을 백그라운드 작업으로 시작해 메인 채팅을 비워 둡니다.",
+  "agentSettings.backgroundTasks.modelTitle": "백그라운드 모델",
+  "agentSettings.backgroundTasks.modelDescription":
+    "백그라운드 실행 우선이 꺼져 있어도 새로 시작하는 백그라운드 작업에 사용됩니다.",
+  "agentSettings.backgroundTasks.followMain": "메인 채팅 따르기",
+  "agentSettings.backgroundTasks.valueDefault": "기본값",
+  "agentSettings.backgroundTasks.valuePrefer": "백그라운드 우선",
+  "agentSettings.backgroundTasks.valuePreferWithModel": "백그라운드 우선 · {model}",
 } as const satisfies PartialTranslation<typeof source>;

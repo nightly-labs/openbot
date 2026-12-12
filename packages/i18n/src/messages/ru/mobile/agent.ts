@@ -861,4 +861,16 @@ export const messages = {
   "mobile.agent.runtime.modelsFailed": "Не удалось загрузить модели.",
   "mobile.agent.record.changeFailedTitle": "Не удалось изменить регулярную задачу",
   "mobile.agent.record.resultDestination.saveFailedTitle": "Не удалось изменить, куда отправлять ответы",
+  "mobile.agent.backgroundTasks.title": "Фоновые задачи",
+  "mobile.agent.backgroundTasks.preferTitle": "Предпочитать фоновое выполнение",
+  "mobile.agent.backgroundTasks.preferFooter":
+    "Запускает самостоятельные поручения как фоновые задачи, оставляя основной чат свободным.",
+  "mobile.agent.backgroundTasks.modelTitle": "Фоновая модель",
+  "mobile.agent.backgroundTasks.modelFooter":
+    "Используется для новых фоновых задач, даже если фоновое выполнение отключено.",
+  "mobile.agent.backgroundTasks.followMain": "Как в основном чате",
+  "mobile.agent.backgroundTasks.valueDefault": "По умолчанию",
+  "mobile.agent.backgroundTasks.valuePrefer": "Фон приоритетнее",
+  "mobile.agent.backgroundTasks.valuePreferWithModel": "Фон приоритетнее · {model}",
+  "mobile.agent.backgroundTasks.readFailed": "Не удалось загрузить настройки фоновых задач.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -858,4 +858,16 @@ export const messages = {
   "mobile.agent.runtime.modelsFailed": "Nie udało się wczytać modeli.",
   "mobile.agent.record.changeFailedTitle": "Nie udało się zmienić rutyny",
   "mobile.agent.record.resultDestination.saveFailedTitle": "Nie udało się zmienić miejsca odpowiedzi",
+  "mobile.agent.backgroundTasks.title": "Zadania w tle",
+  "mobile.agent.backgroundTasks.preferTitle": "Preferuj wykonywanie w tle",
+  "mobile.agent.backgroundTasks.preferFooter":
+    "Uruchamia samodzielne polecenia jako zadania w tle, aby główny czat pozostał wolny.",
+  "mobile.agent.backgroundTasks.modelTitle": "Model w tle",
+  "mobile.agent.backgroundTasks.modelFooter":
+    "Używany dla nowo uruchamianych zadań w tle nawet gdy opcja wykonywania w tle jest wyłączona.",
+  "mobile.agent.backgroundTasks.followMain": "Jak główny czat",
+  "mobile.agent.backgroundTasks.valueDefault": "Domyślny",
+  "mobile.agent.backgroundTasks.valuePrefer": "Preferuj tło",
+  "mobile.agent.backgroundTasks.valuePreferWithModel": "Preferuj tło · {model}",
+  "mobile.agent.backgroundTasks.readFailed": "Nie udało się wczytać ustawień zadań w tle.",
 } as const satisfies PartialTranslation<typeof source>;

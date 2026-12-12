@@ -875,4 +875,15 @@ export const messages = {
   "mobile.agent.runtime.modelsFailed": "تعذّر تحميل النماذج.",
   "mobile.agent.record.changeFailedTitle": "تعذّر تغيير المهمة الدورية",
   "mobile.agent.record.resultDestination.saveFailedTitle": "تعذّر تغيير وجهة الإجابات",
+  "mobile.agent.backgroundTasks.title": "المهام الخلفية",
+  "mobile.agent.backgroundTasks.preferTitle": "تفضيل التنفيذ في الخلفية",
+  "mobile.agent.backgroundTasks.preferFooter":
+    "ابدأ الطلبات القابلة للتنفيذ المستقلة كمهام خلفية لتبقى المحادثة الرئيسية متاحة.",
+  "mobile.agent.backgroundTasks.modelTitle": "نموذج الخلفية",
+  "mobile.agent.backgroundTasks.modelFooter": "يُستخدم للمهام الخلفية الجديدة حتى عند إيقاف تفضيل التنفيذ في الخلفية.",
+  "mobile.agent.backgroundTasks.followMain": "اتّباع المحادثة الرئيسية",
+  "mobile.agent.backgroundTasks.valueDefault": "افتراضي",
+  "mobile.agent.backgroundTasks.valuePrefer": "تفضيل الخلفية",
+  "mobile.agent.backgroundTasks.valuePreferWithModel": "تفضيل الخلفية · {model}",
+  "mobile.agent.backgroundTasks.readFailed": "تعذر تحميل إعدادات المهام الخلفية.",
 } as const satisfies PartialTranslation<typeof source>;

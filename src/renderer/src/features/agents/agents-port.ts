@@ -15,6 +15,8 @@ export interface AgentsPort {
     | "updateAgentNewChat"
     | "getAgentPlanCard"
     | "updateAgentPlanCard"
+    | "getAgentBackgroundWorker"
+    | "updateAgentBackgroundWorker"
     | "getAgentBuiltinMemory"
     | "updateAgentBuiltinMemory"
     | "getAgentFastMode"

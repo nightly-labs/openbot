@@ -16,6 +16,7 @@ import {
   type AgentProviderId,
   type AgentReasoningEffort,
   type AgentStatus,
+  type AgentWorkerModel,
   type AvatarColor,
   type AvatarHue,
   type AvatarImageInput,
@@ -28,6 +29,7 @@ import {
   agentPermissionLevel,
   agentPermissionLevels,
   agentPermissionUpdate,
+  agentPreferBackgroundTasksEnabled,
   agentQuickAcknowledgementEnabled,
   type BusyMessageMode,
   type ClientAgentModelOption,
@@ -53,6 +55,7 @@ import {
   ErrorReference,
   IconButton,
   Input,
+  Layers,
   Pencil,
   Popover,
   RotateCcw,
@@ -134,6 +137,7 @@ import {
   revealSettingRow,
   waitForSettingRow,
 } from "./agent-setting-links";
+import { BackgroundTasksPage } from "./BackgroundTasks";
 import { type BackupModelPicker, BackupModelsPage } from "./BackupModels";
 
 export interface AgentRuntimeSettings {
@@ -169,6 +173,7 @@ export interface AgentSettingsPanelProps {
   busyMessageDefaultIsHost?: boolean;
   backupModelsEditable?: boolean;
   backupModelEffortEditable?: boolean;
+  backgroundWorkerEditable?: boolean;
   folders?: AgentFolderCalls | undefined;
   usageLimited?: ((choice: AgentModelChoice) => boolean) | undefined;
   providerFailed?: ((choice: AgentModelChoice) => boolean) | undefined;
@@ -257,6 +262,8 @@ interface AgentSettingsDraft {
   browserProfileMoved: boolean;
   busyMessage: BusyMessageChoice;
   backupModels: AgentBackupModels | null;
+  preferBackgroundTasks: boolean;
+  workerModel: AgentWorkerModel | null;
   confirmingPermission: AgentPermissionLevel | null;
   runtime: AgentRuntimeSettings;
   saveError: string | null;
@@ -296,6 +303,8 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
     browserProfileMoved: false,
     busyMessage: "default",
     backupModels: null,
+    preferBackgroundTasks: false,
+    workerModel: null,
     confirmingPermission: null,
     runtime: untrack(() => ({ ...props.runtimeSettings })),
     saveError: null,
@@ -453,6 +462,8 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
           browserProfile,
           agent.busyMessageMode ?? "default",
           JSON.stringify(agent.backupModels ?? null),
+          String(agentPreferBackgroundTasksEnabled(agent)),
+          JSON.stringify(agent.workerModel ?? null),
           runtimeSettings.provider,
           runtimeSettings.model,
           runtimeSettings.reasoningEffort,
@@ -497,6 +508,8 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
           if (agentChanged) state.browserProfileMoved = false;
           state.busyMessage = agent.busyMessageMode ?? "default";
           state.backupModels = agent.backupModels ?? null;
+          state.preferBackgroundTasks = agentPreferBackgroundTasksEnabled(agent);
+          state.workerModel = agent.workerModel ?? null;
           if (agentChanged) state.confirmingPermission = null;
           state.runtime.provider = runtimeSettings.provider;
           state.runtime.model = runtimeSettings.model;
@@ -895,6 +908,50 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
     const count = draft.backupModels?.order.length ?? 0;
     return count > 0 ? t("agentSettings.backupModels.valueCount", { mode, count }) : mode;
   };
+
+  const workerModelName = () => {
+    const worker = draft.workerModel;
+    if (!worker) return null;
+    return (
+      findModelOption(props.modelOptions, props.agentStatus.providers, worker.provider, worker.model)?.name ??
+      worker.model
+    );
+  };
+
+  const backgroundTasksSummary = () => {
+    const model = workerModelName();
+    if (draft.preferBackgroundTasks && model) return t("agentSettings.backgroundTasks.valuePreferWithModel", { model });
+    if (draft.preferBackgroundTasks) return t("agentSettings.backgroundTasks.valuePrefer");
+    if (model) return model;
+    return t("agentSettings.backgroundTasks.valueDefault");
+  };
+
+  async function savePreferBackgroundTasks(next: boolean): Promise<void> {
+    const agentId = props.agent.id;
+    setDraft((state) => {
+      state.preferBackgroundTasks = next;
+    });
+    if (await saveAgentPatch({ preferBackgroundTasks: next }, agentId)) return;
+    if (!disposed && props.agent.id === agentId && draft.preferBackgroundTasks === next) {
+      setDraft((state) => {
+        state.preferBackgroundTasks = !next;
+      });
+    }
+  }
+
+  async function saveWorkerModel(next: AgentWorkerModel | null): Promise<void> {
+    const agentId = props.agent.id;
+    const previous = draft.workerModel;
+    setDraft((state) => {
+      state.workerModel = next;
+    });
+    if (await saveAgentPatch({ workerModel: next }, agentId)) return;
+    if (!disposed && props.agent.id === agentId && draft.workerModel === next) {
+      setDraft((state) => {
+        state.workerModel = previous;
+      });
+    }
+  }
 
   const defaultBusyMessageMode = () => props.defaultBusyMessageMode ?? DEFAULT_BUSY_MESSAGE_MODE;
   const defaultBusyMessageLabels = () =>
@@ -1358,6 +1415,17 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                   onFastModeChange={props.onFastModeChange}
                 />
               </SettingsLinkGroup>
+              <Show when={props.backgroundWorkerEditable}>
+                <SettingsLinkGroup inset>
+                  <SettingsLinkRow
+                    ref={pageRowRef("background-tasks")}
+                    icon={<Layers aria-hidden="true" />}
+                    label={t("agentSettings.backgroundTasks.title")}
+                    value={backgroundTasksSummary()}
+                    onClick={() => openPage("background-tasks")}
+                  />
+                </SettingsLinkGroup>
+              </Show>
               <Show when={props.backupModelsEditable}>
                 <SettingsLinkGroup inset>
                   <SettingsLinkRow
@@ -1532,6 +1600,29 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                 }}
                 picker={backupModelPicker()}
                 onChange={(next) => void saveBackupModels(next)}
+              />
+            </Show>
+            <Show when={page() === "background-tasks"}>
+              <BackgroundTasksPage
+                preferBackgroundTasks={draft.preferBackgroundTasks}
+                workerModel={draft.workerModel}
+                ownProvider={draft.runtime.provider}
+                ownModel={draft.runtime.model}
+                ownReasoningEffort={draft.runtime.reasoningEffort}
+                ownProviderAccountId={agentNextProviderAccountId(props.agent)}
+                agentStatus={props.agentStatus}
+                modelOptions={props.modelOptions}
+                runtimeStatuses={props.providerRuntimeStatuses}
+                customProviders={props.customProviders}
+                customAgents={props.customAgents}
+                onDownloadProvider={props.onDownloadProvider}
+                onCancelProviderDownload={props.onCancelProviderDownload}
+                onConnectProvider={props.onConnectProvider}
+                canConnectProvider={props.canConnectProvider}
+                onManageProviders={props.onManageProviders}
+                workspaceOnly={workspaceAccessEnforced(props.agent)}
+                onPreferBackgroundTasksChange={(next) => void savePreferBackgroundTasks(next)}
+                onWorkerModelChange={(next) => void saveWorkerModel(next)}
               />
             </Show>
             <Show when={page() === "advanced"}>

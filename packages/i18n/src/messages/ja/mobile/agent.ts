@@ -779,4 +779,16 @@ export const messages = {
   "mobile.agent.runtime.modelsFailed": "モデルを読み込めませんでした。",
   "mobile.agent.record.changeFailedTitle": "ルーティンを変更できませんでした",
   "mobile.agent.record.resultDestination.saveFailedTitle": "回答の送信先を変更できませんでした",
+  "mobile.agent.backgroundTasks.title": "バックグラウンドタスク",
+  "mobile.agent.backgroundTasks.preferTitle": "バックグラウンド実行を優先",
+  "mobile.agent.backgroundTasks.preferFooter":
+    "独立した実行依頼をバックグラウンドタスクとして開始し、メインチャットを空けておきます。",
+  "mobile.agent.backgroundTasks.modelTitle": "バックグラウンドモデル",
+  "mobile.agent.backgroundTasks.modelFooter":
+    "バックグラウンド実行優先がオフでも、新規開始のバックグラウンドタスクに使用されます。",
+  "mobile.agent.backgroundTasks.followMain": "メインチャットに合わせる",
+  "mobile.agent.backgroundTasks.valueDefault": "デフォルト",
+  "mobile.agent.backgroundTasks.valuePrefer": "バックグラウンド優先",
+  "mobile.agent.backgroundTasks.valuePreferWithModel": "バックグラウンド優先 · {model}",
+  "mobile.agent.backgroundTasks.readFailed": "バックグラウンドタスク設定を読み込めませんでした。",
 } as const satisfies PartialTranslation<typeof source>;

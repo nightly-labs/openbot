@@ -807,4 +807,16 @@ export const messages = {
   "mobile.agent.runtime.modelsFailed": "Impossible de charger les modèles.",
   "mobile.agent.record.changeFailedTitle": "Impossible de modifier la routine",
   "mobile.agent.record.resultDestination.saveFailedTitle": "Impossible de modifier la destination des réponses",
+  "mobile.agent.backgroundTasks.title": "Tâches en arrière-plan",
+  "mobile.agent.backgroundTasks.preferTitle": "Privilégier l’arrière-plan",
+  "mobile.agent.backgroundTasks.preferFooter":
+    "Lance les demandes autonomes en arrière-plan pour garder le chat principal disponible.",
+  "mobile.agent.backgroundTasks.modelTitle": "Modèle d’arrière-plan",
+  "mobile.agent.backgroundTasks.modelFooter":
+    "Utilisé pour les nouvelles tâches en arrière-plan même si le mode arrière-plan est désactivé.",
+  "mobile.agent.backgroundTasks.followMain": "Suivre le chat principal",
+  "mobile.agent.backgroundTasks.valueDefault": "Par défaut",
+  "mobile.agent.backgroundTasks.valuePrefer": "Arrière-plan",
+  "mobile.agent.backgroundTasks.valuePreferWithModel": "Arrière-plan · {model}",
+  "mobile.agent.backgroundTasks.readFailed": "Impossible de charger les réglages des tâches en arrière-plan.",
 } as const satisfies PartialTranslation<typeof source>;

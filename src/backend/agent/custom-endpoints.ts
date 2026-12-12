@@ -129,7 +129,12 @@ export class CustomEndpoints {
     if (preference.model !== null) keys.add(choiceKey(preference.provider, preference.model));
     for (const agent of this.#store.list()) {
       keys.add(choiceKey(providerForAgent(agent), agent.model));
-      for (const choice of [agent.usageLimitReturn, agent.pendingRuntime, ...(agent.backupModels?.order ?? [])])
+      for (const choice of [
+        agent.usageLimitReturn,
+        agent.pendingRuntime,
+        agent.workerModel,
+        ...(agent.backupModels?.order ?? []),
+      ])
         if (choice) keys.add(choiceKey(choice.provider, choice.model));
     }
     return keys;

@@ -335,4 +335,15 @@ export const messages = {
     "تبقى عمليات تسجيل الدخول إلى المواقع في ملف التعريف القديم. يجب أن يسجّل الوكيل الدخول إلى هذه المواقع مرة أخرى.",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "تعمل عملية {provider} كاملةً في بيئة معزولة، لذا تفشل الكتابة خارجها. متاح على macOS فقط.",
+  "agentSettings.backgroundTasks.title": "المهام الخلفية",
+  "agentSettings.backgroundTasks.preferTitle": "تفضيل التنفيذ في الخلفية",
+  "agentSettings.backgroundTasks.preferDescription":
+    "ابدأ الطلبات القابلة للتنفيذ المستقلة كمهام خلفية لتبقى المحادثة الرئيسية متاحة.",
+  "agentSettings.backgroundTasks.modelTitle": "نموذج الخلفية",
+  "agentSettings.backgroundTasks.modelDescription":
+    "يُستخدم للمهام الخلفية الجديدة حتى عند إيقاف تفضيل التنفيذ في الخلفية.",
+  "agentSettings.backgroundTasks.followMain": "اتّباع المحادثة الرئيسية",
+  "agentSettings.backgroundTasks.valueDefault": "افتراضي",
+  "agentSettings.backgroundTasks.valuePrefer": "تفضيل الخلفية",
+  "agentSettings.backgroundTasks.valuePreferWithModel": "تفضيل الخلفية · {model}",
 } as const satisfies PartialTranslation<typeof source>;
