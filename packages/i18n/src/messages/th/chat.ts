@@ -111,6 +111,7 @@ export const messages = {
   "chat.awaiting.count": "{done}/{total}",
   "chat.awaiting.summary": "ได้รับคำตอบแล้ว {done} จาก {total}",
   "chat.awaiting.ended": "คำขอสิ้นสุดแล้ว",
+  "chat.awaiting.allIn": "ได้รับคำตอบครบแล้ว",
   "chat.awaiting.endedCount": "ตอบแล้ว {done} · ล้มเหลว {failed}",
   "chat.awaiting.endedSummary": "ตอบแล้ว {done} ล้มเหลว {failed}",
   "chat.awaiting.state.asked": "ถามแล้ว",
