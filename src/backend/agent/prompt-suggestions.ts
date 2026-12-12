@@ -8,7 +8,7 @@ const logger = createOpenBotLogger("prompt-suggestions");
 
 const MAX_OPEN_OFFERS = 256;
 const CODEX_SAMPLE_TIMEOUT_MS = 60_000;
-export const PROMPT_SUGGESTION_SAMPLE_PROMPT =
+const PROMPT_SUGGESTION_SAMPLE_PROMPT =
   "Predict the next message the user will send in this conversation. Reply with only that message, written as the user would type it, in under 20 words. Do not use tools. If there is no clear next step, reply with nothing.";
 
 interface PromptSuggestionOffer {
