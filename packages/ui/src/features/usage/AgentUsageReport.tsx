@@ -61,12 +61,7 @@ const UPDATED_AT_FORMAT: Intl.DateTimeFormatOptions = {
 
 function Amount(props: { value: number | null; cost?: boolean }) {
   const text = useText();
-  return (
-    <>
-      <span aria-hidden="true">{props.cost ? usageCost(props.value, text) : usageCompact(props.value, text)}</span>
-      <span class="sr-only">{props.cost ? usageExactCost(props.value, text) : usageNumber(props.value, text)}</span>
-    </>
-  );
+  return <>{props.cost ? usageCost(props.value, text) : usageCompact(props.value, text)}</>;
 }
 function BreakdownColumns(props: { label: string }) {
   const { t } = useText();
