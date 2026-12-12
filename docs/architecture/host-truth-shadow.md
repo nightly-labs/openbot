@@ -492,7 +492,7 @@ sessions, the revoke trigger) stay on D1 and reach the object through the inline
 ### Add-back cuts
 
 `TRUTH_ADD_BACK_CUTS` (`truth-add-back-cuts.ts`) lowers the main D1 queries that the object source
-adds back. It is `list` in production (from 2026-12-07), `list-store` in env.test and `off` in env.preview
+adds back. It is `list` in production (from 2026-12-07), `list-store,hosted-lifecycle` in env.test and `off` in env.preview
 of `wrangler.jsonc`. The value is `on` (all cuts), `off`, or a list of
 cut names separated by commas:
 
@@ -569,6 +569,9 @@ cut names separated by commas:
   hibernation does not read D1. Each sign-in notice clears it, and a poll of a waiting request that
   the list does not show clears it too. The cut is off in production and on in env.test. See
   [Stored empty list](extension-sign-in.md#stored-empty-list).
+- **`hosted-lifecycle`.** The hosted server activity report and the pool machine poll make fewer
+  main D1 queries. The cut is off in production and on in env.test. See
+  [Activity report and pool poll](hosted-server-d1-cuts.md#activity-report-and-pool-poll).
 
 `apps/auth-api/scripts/truth-add-back-cuts-e2e.ts` (`bun run test:truth-add-back-cuts`) runs the same
 checks with the cuts on and off. With the cuts on, a warm ticket makes no main D1 read and an open

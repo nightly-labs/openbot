@@ -9,12 +9,16 @@ import type { AuthUser } from "../src/server/types";
 export interface ProbeOptions {
   cuts: "on" | "off";
   lag?: boolean;
+  lifecycle?: boolean;
 }
 
 export type ProbeRequest =
   | { op: "route-state"; hostId: string }
   | { op: "status"; userId: string; serverId: string }
-  | { op: "register"; userId: string; hostId: string };
+  | { op: "register"; userId: string; hostId: string }
+  | { op: "activity"; serverId: string; token: string; inUse: boolean; nextRunAt?: number | null }
+  | { op: "pool"; hostId: string; token: string }
+  | { op: "row"; serverId: string };
 
 export interface D1Call {
   session: string;
@@ -90,9 +94,38 @@ async function statusResponse(service: HostedServerService, request: Extract<Pro
   return Response.json({ code: result.code }, { status: result.status ?? 500 });
 }
 
-async function run(request: ProbeRequest, env: ProbeEnv, database: D1Database, counted: D1Database, cuts: string) {
-  const hosting = new HostedServerService({ DB: database, HOSTED_SERVER_D1_CUTS: cuts });
+async function run(
+  request: ProbeRequest,
+  env: ProbeEnv,
+  database: D1Database,
+  counted: D1Database,
+  options: ProbeOptions,
+) {
+  const cuts = options.cuts;
+  const hosting = new HostedServerService({
+    DB: database,
+    HOSTED_SERVER_D1_CUTS: cuts,
+    TRUTH_ADD_BACK_CUTS: options.lifecycle ? "hosted-lifecycle" : "off",
+  });
   switch (request.op) {
+    case "activity": {
+      const report =
+        request.nextRunAt === undefined
+          ? { inUse: request.inUse }
+          : { inUse: request.inUse, nextRunAt: request.nextRunAt };
+      return outcome(hosting.reportActivity(request.token, request.serverId, report));
+    }
+    case "pool":
+      return outcome(hosting.poolAssignment(request.hostId, request.token));
+    case "row":
+      return {
+        ok: true as const,
+        value: await env.DB.prepare(
+          "SELECT desired_state, next_run_at, last_active_at, updated_at FROM hosted_servers WHERE server_id = ?",
+        )
+          .bind(request.serverId)
+          .first(),
+      };
     case "route-state":
       return outcome(hosting.routeState(request.hostId));
     case "status": {
@@ -137,7 +170,7 @@ export default {
     const body = await request.json<{ options: ProbeOptions; request: ProbeRequest }>();
     const calls: D1Call[] = [];
     const counted = countedDatabase(env.DB, calls, body.options.lag === true);
-    const result = await run(body.request, env, observedD1(counted), counted, body.options.cuts);
+    const result = await run(body.request, env, observedD1(counted), counted, body.options);
     return Response.json({ ...result, d1: calls });
   },
 };
