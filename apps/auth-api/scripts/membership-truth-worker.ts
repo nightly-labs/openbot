@@ -72,6 +72,7 @@ type ProbeOperation =
   | { op: "delete-host"; userId: string; hostId: string }
   | { op: "set-role-d1"; membershipId: string; role: RemoteMemberRole }
   | { op: "revoke-d1"; membershipId: string; revokedAt: number }
+  | { op: "add-d1"; hostId: string; userId: string; updatedAt: number }
   | { op: "object"; hostId: string }
   | { op: "flush-counts" };
 
@@ -138,6 +139,13 @@ async function run(plane: RemoteControlPlane, request: ProbeRequest, env: ProbeE
         "UPDATE remote_memberships SET status = 'revoked', removed_at = ?1, updated_at = ?1 WHERE membership_id = ?2",
       )
         .bind(request.revokedAt, request.membershipId)
+        .run();
+      return { ok: true };
+    case "add-d1":
+      await env.DB.prepare(
+        "INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at) VALUES (?1, ?2, ?3, 'member', 'active', ?4, ?4) ON CONFLICT(membership_id) DO UPDATE SET status = 'active', removed_at = NULL, updated_at = excluded.updated_at",
+      )
+        .bind(`${request.hostId}:${request.userId}`, request.hostId, request.userId, request.updatedAt)
         .run();
       return { ok: true };
     case "object":
