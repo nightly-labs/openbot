@@ -145,6 +145,7 @@ async function boot<T>(use: (threads: MessagingThreads) => Promise<T>): Promise<
   const agents = new AgentService({ store, mailbox, browser, sidebarLayout: sidebar });
   const threads = new MessagingThreads(store.database, mailbox, {
     schedule: () => {},
+    wakeProvider: () => {},
     queueChanged: () => {},
     busy: () => false,
     laneBusy: () => false,
