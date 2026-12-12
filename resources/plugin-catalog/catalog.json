@@ -309,6 +309,12 @@
       "detailSha256": "872298599d7dedfa1d31e1f83a293a6d992b54a444809546d84e98cea0668765"
     },
     {
+      "slug": "postall",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "6f5fb1d07e31dbc9f915f8b457153851f885592dab463f691707dd8602678546"
+    },
+    {
       "slug": "bulkpublish",
       "version": "1.0.0",
       "featured": false,

@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "20a3156e88cfaa65ee7e5b96b425a974487138fce5a07c803dca2b487b97ddfa",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -325,6 +325,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "872298599d7dedfa1d31e1f83a293a6d992b54a444809546d84e98cea0668765",
+    },
+    {
+      slug: "postall",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "6f5fb1d07e31dbc9f915f8b457153851f885592dab463f691707dd8602678546",
     },
     {
       slug: "bulkpublish",
@@ -3660,6 +3666,59 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://trypost.it",
     privacyPolicyUrl: "https://trypost.it/en/privacy",
     termsUrl: "https://trypost.it/en/terms",
+    skills: [],
+  },
+  postall: {
+    slug: "postall",
+    name: "PostAll",
+    tagline: "Social media scheduling",
+    description:
+      "PostAll lets agents list your connected accounts, read your recent captions so new posts sound like you, and draft, schedule, publish, reschedule and retry posts on Facebook, Instagram, Threads, TikTok, YouTube, X, LinkedIn, Bluesky and Telegram. Agents can also read each post's views, likes and comments. Sign in to your PostAll account through the browser, or paste an API key from Settings › AI apps in PostAll. New posts are drafts unless you ask for them to be scheduled, but an agent can publish when asked, so review each post before you approve it.",
+    category: "automation",
+    creatorName: "PostAll",
+    iconUrl: "https://postall.my/app-icons/icon-512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-week", text: "Which posts are scheduled for next week?" },
+      { id: "prompt-draft", text: "Write next week's posts in my usual style and save them as drafts." },
+      { id: "prompt-failed", text: "What failed yesterday and why? Retry only what failed." },
+    ],
+    apps: [
+      {
+        id: "app-postall-mcp",
+        name: "PostAll",
+        description:
+          "Accounts, drafts, scheduled posts and post stats, over PostAll's MCP server with browser sign-in or an API key.",
+        iconUrl: "https://postall.my/app-icons/icon-512.png",
+        server: {
+          name: "postall",
+          transport: "http",
+          url: "https://postall.my/api/mcp",
+          auth: [
+            { id: "postall-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "postall-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "PostAll Settings › AI apps › Create API key",
+                },
+              ],
+              docsUrl: "https://postall.my/docs/mcp",
+              docsLabel: "Get a key",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://postall.my",
+    privacyPolicyUrl: "https://postall.my/privacy",
+    termsUrl: "https://postall.my/terms",
     skills: [],
   },
   bulkpublish: {
