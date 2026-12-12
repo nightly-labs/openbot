@@ -15,6 +15,7 @@
     "./account-live-presence": "./src/account-live-presence.ts",
     "./account-access-token": "./src/account-access-token.ts",
     "./ice-diagnostics": "./src/ice-diagnostics.ts",
+    "./team-relay": "./src/team-relay.ts",
     "./remote-peer": "./src/remote-peer.ts",
     "./conditional-read": "./src/conditional-read.ts",
     "./remote-path-watch": "./src/remote-path-watch.ts",
@@ -65,6 +66,8 @@
     "typecheck": "bun ../../scripts/type-checker.ts --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@noble/ciphers": "2.4.0",
+    "@noble/curves": "catalog:",
     "@noble/ed25519": "3.2.0",
     "@noble/hashes": "catalog:",
     "@openbot/contracts": "workspace:*",
