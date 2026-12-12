@@ -17,9 +17,9 @@ export interface McpSignInChatCardProps {
 
 const SIGN_IN_CHECK_DEADLINE_MS = 8_000;
 
-function heldByAppWithoutSignIn(config: McpServerConfig): boolean {
+function heldByAppWithoutSignIn(config: McpServerConfig, saved: readonly McpServerConfig[]): boolean {
   return marketplacePlugins().some((plugin) =>
-    plugin.apps.some((app) => !app.server.auth?.length && isPluginAppConfig(config, app)),
+    plugin.apps.some((app) => !app.server.auth?.length && isPluginAppConfig(config, app, saved)),
   );
 }
 
@@ -48,10 +48,7 @@ export function McpSignInChatCard(props: McpSignInChatCardProps) {
     if (checking()) return "checking";
     return props.signedIn ? "signed-in" : "sign-in";
   };
-  const savedRow = async (serverId: string) => {
-    const rows = await conversationRuntime(view).agent.listMcpServers(serverId);
-    return rows.find((row) => row.id === props.config.id && row.transport === "http");
-  };
+  const savedRows = (serverId: string) => conversationRuntime(view).agent.listMcpServers(serverId);
   const worksWithoutSignIn = async (): Promise<boolean> => {
     const serverId = view.server?.id;
     const test = conversationRuntime(view).agent.testMcpServer;
@@ -59,8 +56,9 @@ export function McpSignInChatCard(props: McpSignInChatCardProps) {
     setChecking(true);
     try {
       return await withinDeadline(
-        savedRow(serverId).then(async (row) => {
-          if (!row?.enabled || !heldByAppWithoutSignIn(row)) return false;
+        savedRows(serverId).then(async (rows) => {
+          const row = rows.find((candidate) => candidate.id === props.config.id && candidate.transport === "http");
+          if (!row?.enabled || !heldByAppWithoutSignIn(row, rows)) return false;
           return (await test({ config: row }, serverId)).error === null;
         }),
       );
