@@ -326,6 +326,8 @@ export const messages = {
   "mobile.workflow.github.alert.readOnly":
     "OpenBot, {repository} deposundaki sorunları ve çekme isteklerini değiştiremez.",
   "mobile.workflow.github.alert.eventsOff": "GitHub henüz {repository} deposundan olay göndermiyor.",
+  "mobile.workflow.github.alert.notReceiving":
+    "OpenBot şu anda {repository} deposundan olay almıyor. Yeniden bağlanana kadar yeni olaylar çalıştırma başlatmaz.",
   "mobile.workflow.github.alert.noEvent":
     "Tetikleyici bir GitHub olayı değil. Bir depo seçin ve numarayı girdiden alın.",
   "mobile.workflow.github.alert.pullRequestOnly":
