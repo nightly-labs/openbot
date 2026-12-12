@@ -1402,6 +1402,40 @@ export class DrainScheduler {
               this.#providerTurnHolds.add(laneKey({ agentId: delivery.recipientAgentId, taskId: laneId }));
             return;
           }
+          if (
+            (error instanceof ProviderSignInError || classifyFailure(error) === "authentication") &&
+            !channelDelivery &&
+            !messagingDelivery &&
+            this.#hooks.mayFailOver(delivery.recipientAgentId)
+          ) {
+            const refusal = error instanceof Error ? error.message : String(error);
+            this.#usageLimits.failed(
+              delivery.recipientAgentId,
+              requestedModel,
+              null,
+              false,
+              true,
+              false,
+              refusal,
+              false,
+              false,
+              requestedRun,
+            );
+            if (this.#hooks.mayFailOver(delivery.recipientAgentId)) {
+              logger.warn("The provider refused the agent's sign-in before the turn. The agent moves to its backup.", {
+                agentId: delivery.recipientAgentId,
+                model: requestedModel,
+                reason: this.#hooks.redactMcp(refusal),
+              });
+              for (const item of batch)
+                yield* this.#mailbox.restoreQueued(item.delivery.id).pipe(toDeliveryStartFailed);
+              this.#mailboxSync.emitQueue(delivery.recipientAgentId);
+              if (laneId === null) this.#hooks.emitError("agent_error", error, delivery.recipientAgentId);
+              if (!this.#hooks.followUsageLimit(delivery.recipientAgentId))
+                this.#providerTurnHolds.add(laneKey({ agentId: delivery.recipientAgentId, taskId: laneId }));
+              return;
+            }
+          }
           const sessionStartTimedOut = isRequestTimeout(error, "thread/start");
           const sessionOpenTimedOut = sessionStartTimedOut || error instanceof ProviderSessionOpenTimedOutError;
           if (
