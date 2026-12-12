@@ -1,4 +1,5 @@
 import { Select, SelectContent, SelectItem, SelectPrimitive } from "@openbot/ui";
+import { createSignal } from "solid-js";
 import { useText } from "../../text";
 import type { RoutineSelectOption } from "./routine-schedule-ui";
 
@@ -17,7 +18,19 @@ interface RoutineChipSelectProps {
 export function RoutineChipSelect(props: RoutineChipSelectProps) {
   const { t } = useText();
   const selected = () => props.options.find((option) => option.value === props.value) ?? null;
-  let open = false;
+  const [open, setOpen] = createSignal(false);
+  const [openedByStrayKey, setOpenedByStrayKey] = createSignal(false);
+  const changeOpen = (next: boolean) => {
+    setOpen(next);
+    if (!next) {
+      setOpenedByStrayKey(false);
+      props.onClose?.();
+      return;
+    }
+    window.requestAnimationFrame(() =>
+      document.querySelector(".routine-chip-select-content [data-selected]")?.scrollIntoView({ block: "center" }),
+    );
+  };
   return (
     <Select<RoutineSelectOption>
       class={["routine-chip-select", { "routine-chip-select-flexible": props.flexible === true }]}
@@ -29,20 +42,19 @@ export function RoutineChipSelect(props: RoutineChipSelectProps) {
       sameWidth={false}
       placement="bottom-start"
       gutter={6}
-      onOpenChange={(next) => {
-        open = next;
-        if (!next) {
-          props.onClose?.();
-          return;
-        }
-        window.requestAnimationFrame(() =>
-          document.querySelector(".routine-chip-select-content [data-selected]")?.scrollIntoView({ block: "center" }),
-        );
-      }}
+      open={open()}
+      disallowTypeAhead={openedByStrayKey()}
+      onOpenChange={changeOpen}
       onChange={(option) => {
         if (!option || option.value === props.value) return;
+        if (!open()) {
+          queueMicrotask(() => {
+            setOpenedByStrayKey(true);
+            changeOpen(true);
+          });
+          return;
+        }
         props.onChange(option.value);
-        if (!open) props.onClose?.();
       }}
       itemComponent={(item) => <SelectItem item={item.item}>{item.item.rawValue.label}</SelectItem>}
     >
