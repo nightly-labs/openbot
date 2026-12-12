@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { translateFor } from "@openbot/i18n";
 import { chromium, type Page } from "playwright-core";
 import { argument } from "./channel-e2e-support";
 import {
@@ -14,6 +15,7 @@ import {
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = resolve(ROOT, ".openbot-build/web-agent-switch-e2e");
+const english = translateFor("en");
 const api = (argument("api") ?? "http://localhost:3100").replace(/\/$/, "");
 const browserExecutable = argument("browser-executable");
 
@@ -168,17 +170,28 @@ try {
     },
   );
 
-  await page.getByRole("button", { name: "New thread" }).click({ timeout: 10_000 });
-  await page.getByRole("textbox").last().waitFor({ state: "visible", timeout: 10_000 });
-  const sideThreadVisible = await page.getByRole("textbox").last().isVisible();
+  await page.getByRole("button", { name: english("conversation.threads.new") }).click({ timeout: 10_000 });
   await openAgent(page, "Builder");
   await page
     .getByRole("navigation", { name: "Chat list" })
     .getByRole("button", { name: /^Chief,/ })
     .first()
     .click();
-  await page.getByRole("heading", { name: /Chief/ }).first().waitFor({ state: "visible", timeout: 10_000 });
-  check("side thread stays intact across agent switch", sideThreadVisible);
+  const sideThreadTab = page
+    .getByRole("tablist", { name: english("conversation.threads.open") })
+    .getByRole("tab", { name: new RegExp(`^${literal(english("conversation.threads.new"))}`) })
+    .first();
+  await sideThreadTab.waitFor({ state: "visible", timeout: 10_000 });
+  const sideThreadSelected = (await sideThreadTab.getAttribute("aria-selected")) === "true";
+  const sideThreadComposer = page.getByRole("textbox", {
+    name: english("conversation.threads.view.newPlaceholder", { name: "Chief" }),
+  });
+  await sideThreadComposer.waitFor({ state: "visible", timeout: 10_000 });
+  const sideThreadComposerVisible = await sideThreadComposer.isVisible();
+  check("side thread stays selected across agent switch", sideThreadSelected && sideThreadComposerVisible, {
+    sideThreadSelected,
+    sideThreadComposerVisible,
+  });
 
   report.consoleErrors = consoleErrors;
   check("no console or reactivity errors after sign-in", consoleErrors.length === 0, consoleErrors);
