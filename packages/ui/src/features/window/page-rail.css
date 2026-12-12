@@ -134,20 +134,12 @@
   background: var(--openbot-badge-new);
 }
 
-.window-rail-usage-card .account-usage-refresh {
-  display: none;
-}
-
 .account-usage-popover.window-rail-usage-card {
   display: flex;
   overflow: hidden;
   flex-direction: column;
   transition: none;
   transform-origin: var(--kb-tooltip-content-transform-origin);
-}
-
-.window-rail-usage-card .account-usage-popover-header {
-  flex: none;
 }
 
 .window-rail-button.window-rail-usage {

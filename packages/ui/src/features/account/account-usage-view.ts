@@ -249,15 +249,11 @@ export function formatUsageResetIn(
   return text.t("account.usage.resetIn.minutes", { minutes });
 }
 
-export function accountUsageRowLabel(
-  row: AccountUsageProviderRow,
-  text: UsageText = currentText(),
-  loading = false,
-): string {
+export function accountUsageRowLabel(row: AccountUsageProviderRow, text: UsageText = currentText()): string {
   const { t } = text;
   if (!row.reportsUsage) return t("account.usage.row.notReported", { name: row.name });
   if (row.remainingPercent === null && row.windows.length === 0)
-    return t(loading ? "account.usage.row.loading" : "account.usage.row.unavailable", { name: row.name });
+    return t("account.usage.row.unavailable", { name: row.name });
   const parts = [row.name];
   for (const window of row.windows) {
     parts.push(t("account.usage.row.window", { window: window.label, percent: window.remainingPercent }));
