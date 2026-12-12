@@ -19,6 +19,10 @@ export class UsageReadFailed extends Error {
   }
 }
 
+export function asksForAccountVerification(error: { readonly cause: unknown }): boolean {
+  return error.cause instanceof UsageReadFailed && error.cause.reason === "accountVerification";
+}
+
 export function readFailedUsageLimit(id: string, reason: AccountUsageReadFailedReason | null): AccountUsageLimit {
   return { id, primary: null, secondary: null, readFailed: true, ...(reason ? { readFailedReason: reason } : {}) };
 }

@@ -406,7 +406,7 @@
     "test:instance-transfer": "bun scripts/instance-transfer-everything-e2e.ts && bun scripts/instance-transfer-mcp-address-e2e.ts",
     "test:discord-github-files": "bun scripts/discord-github-files-e2e.ts",
     "test:antigravity-accounts": "bun scripts/antigravity-accounts-e2e.ts",
-    "test:antigravity-usage-metering": "bun scripts/antigravity-usage-metering-e2e.ts",
+    "test:antigravity-usage-metering": "bun scripts/antigravity-usage-metering-e2e.ts && bun scripts/antigravity-usage-verify-retry-e2e.ts",
     "test:antigravity-quota-failover": "bun scripts/antigravity-quota-failover-e2e.ts",
     "test:antigravity-failing-session": "bun scripts/antigravity-failing-session-e2e.ts",
     "test:antigravity-verification-link": "bun scripts/antigravity-verification-link-e2e.ts",
