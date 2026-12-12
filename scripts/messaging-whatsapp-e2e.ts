@@ -2854,7 +2854,7 @@ try {
     return { lostId: lost.key.id ?? "" };
   })();
 
-  await boot(async ({ agents, messaging, runtime }) => {
+  await boot(async ({ agents, messaging, runtime, mailbox, database }) => {
     await step(
       "restart after a crash: the journal replays the lost message once, and not the one in the mailbox",
       async () => {
@@ -2888,11 +2888,48 @@ try {
 
     await step("status reactions: a number with the setting off gets no reaction, and its posts stay", async () => {
       assert.equal(messaging.whatsappOverview().accounts[0]?.statusReactions, true, "Reactions are not on by default.");
+      const reactionsTo = (id: string | null | undefined) =>
+        phone.sent.flatMap((sent) =>
+          "react" in sent.content && sent.content.react.key?.id === id ? [sent.content.react.text ?? ""] : [],
+        );
+      const early = message({ chat: OWNER_JID, fromMe: true, text: "a reaction before the switch" });
+      phone.current().receive([early]);
+      await until(() => phone.reactedTo(early.key.id), "the reaction before the switch");
       await runCauseEffect(messaging.setWhatsAppStatusReactions(OWNER, false));
       assert.equal(messaging.whatsappOverview().accounts[0]?.statusReactions, false);
       const quiet = message({ chat: OWNER_JID, fromMe: true, text: "no reaction, please" });
       phone.current().receive([quiet]);
       await until(() => received(agents, OWNER_JID, quiet.key.id ?? ""), "the request with reactions off");
+      const link = agents.messaging.store.linkByKey(connectionId(agents), OWNER_JID, "dm");
+      assert.ok(link, "No conversation for the owner's chat.");
+      for (let index = 1; mailbox.unresolvedMessagingDeliveries(link.linkId).length > 0; index += 1) {
+        assert.ok(index <= 10, "The owner's chat kept unfinished requests.");
+        const request = mailbox.unresolvedMessagingDeliveries(link.linkId)[0];
+        assert.ok(request);
+        await runCauseEffect(mailbox.markStarting(request.delivery.id));
+        const scope = Effect.runSync(Scope.make());
+        const turn = { agentId: link.agentId, threadId: link.threadId, turnId: `turn-reactions-off-${index}` };
+        const answer = `Answer with reactions off ${index}.`;
+        agents.messaging.event({ type: "turn-started", ...turn }, scope);
+        const snapshot = database.readConversation(link.agentId, link.threadId);
+        snapshot.messages.push({
+          id: `${turn.turnId}:answer`,
+          turnId: turn.turnId,
+          author: "assistant",
+          text: answer,
+          createdAt: new Date().toISOString(),
+          status: "completed",
+        });
+        database.persistStreamingMessage({ snapshot, messageId: `${turn.turnId}:answer`, eventType: "item.completed" });
+        await runCauseEffect(mailbox.markTerminal(request.delivery.id, "completed", null));
+        agents.messaging.event({ type: "turn-completed", ...turn, status: "completed" }, scope);
+        await until(
+          () => phone.sent.some((sent) => "text" in sent.content && sent.content.text === answer),
+          `the answer with reactions off ${index}`,
+        );
+      }
+      assert.deepEqual(reactionsTo(quiet.key.id), [], "A number with reactions off sent a reaction event.");
+      assert.deepEqual(reactionsTo(early.key.id), ["👀", ""], "The 👀 from before the switch did not go.");
       await runCauseEffect(messaging.setWhatsAppStatusReactions(OWNER, true));
       assert.equal(messaging.whatsappOverview().accounts[0]?.statusReactions, true);
       const loud = message({ chat: OWNER_JID, fromMe: true, text: "a reaction again" });
