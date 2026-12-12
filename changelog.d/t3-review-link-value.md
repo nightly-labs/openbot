@@ -10,3 +10,7 @@
 - Antigravity can find the instructions for a missing MCP tool. Claude request counts exclude duplicate and synthetic messages and include background replies.
 - A command that expired or was cancelled while the launcher started could still run. OpenBot now removes it from the queue.
 - A provider check or Pi request could wait for a background job after the main process exited. OpenBot now finishes the request after a short wait for the last output.
+
+### Security
+
+- OpenBot masks secrets in shared data and GitHub tool replies before it sends them to a model. It stops pending GitHub calls when it detects a loss of access.

@@ -17,9 +17,11 @@ import {
   CallToolResultSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
+import { GITHUB_CONNECTOR_MCP_SERVER_ID, GITHUB_CONNECTOR_MCP_SERVER_NAME } from "@openbot/contracts/ipc";
+import { redactText, registerSecretValue } from "@openbot/logging";
 import { Effect } from "effect";
 import { z } from "zod";
-import { GITHUB_TEXT_PAGES_HEADER } from "../src/backend/mcp-provider-shapes";
+import { codexMcpServers, GITHUB_TEXT_PAGES_HEADER, usableMcpServers } from "../src/backend/mcp-provider-shapes";
 import { GitHubMcpProxy } from "../src/main/github-mcp-proxy";
 import { GITHUB_PAGE_TOOL, GITHUB_RESULT_BYTES } from "../src/main/github-mcp-results";
 import { withoutElectronRuntimeFlags } from "./electron-spawn-env";
@@ -63,13 +65,17 @@ try {
   );
   const report = z
     .object({
-      status: z.literal("passed"),
+      status: z.literal("browser-complete"),
       runId: z.literal(runId),
       measurements: z.record(z.string(), measurementSchema),
     })
     .loose()
     .parse(JSON.parse(await readFile(reportPath, "utf8")));
-  const mcp = await measureGitHubProxy();
+  const mcp = await measureGitHubProxy().catch(async (error: unknown) => {
+    const failed = { ...report, status: "failed", failed: ["githubMcp"], reason: redactText(String(error)) };
+    await writeFile(reportPath, `${JSON.stringify(failed, null, 2)}\n`);
+    throw error;
+  });
   const measurements = { ...report.measurements, ...mcp };
   const failed = expectations(measurements);
   const full = { ...report, status: failed.length ? "failed" : "passed", failed, measurements };
@@ -104,6 +110,33 @@ function expectations(measurements: Record<string, Measurement>): string[] {
     .map(([name]) => name);
 }
 
+async function waitForUpstream(signal: Promise<void>, request: Promise<unknown>) {
+  await Promise.race([signal, request.then(() => assert.fail("The tool call ended before it reached GitHub."))]);
+}
+
+async function codexHeaders(url: string) {
+  const servers = await Effect.runPromise(
+    usableMcpServers([
+      {
+        id: GITHUB_CONNECTOR_MCP_SERVER_ID,
+        name: GITHUB_CONNECTOR_MCP_SERVER_NAME,
+        transport: "http",
+        enabled: true,
+        command: "",
+        args: [],
+        env: [],
+        envPassthrough: [],
+        workingDirectory: "",
+        url,
+        headers: [],
+      },
+    ]),
+  );
+  const [github] = Object.values(codexMcpServers(servers).servers);
+  assert.ok(github && "http_headers" in github);
+  return github.http_headers;
+}
+
 async function measureGitHubProxy(): Promise<Record<string, number>> {
   let token = "bench-user-token";
   const repositoryTokens = new Map<string, string>();
@@ -111,6 +144,10 @@ async function measureGitHubProxy(): Promise<Record<string, number>> {
   const release = Promise.withResolvers<void>();
   const expiring = Promise.withResolvers<void>();
   const expire = Promise.withResolvers<void>();
+  const connecting = Promise.withResolvers<void>();
+  const connectNow = Promise.withResolvers<void>();
+  let refusals = 0;
+  let rejectCall = false;
   let canRead: boolean | null = null;
   let expiredSession: "immediate" | "pending" | null = null;
   let forwardedPageHeader = false;
@@ -125,6 +162,10 @@ async function measureGitHubProxy(): Promise<Record<string, number>> {
     for await (const chunk of request) body += chunk;
     if (request.headers[GITHUB_TEXT_PAGES_HEADER]) forwardedPageHeader = true;
     const message: { method?: string } = JSON.parse(body);
+    if (message.method === "initialize" && request.headers.authorization === "Bearer connecting-installation") {
+      connecting.resolve();
+      await connectNow.promise;
+    }
     if (expiredSession && message.method === "tools/call") {
       const pending = expiredSession === "pending";
       expiredSession = null;
@@ -135,10 +176,16 @@ async function measureGitHubProxy(): Promise<Record<string, number>> {
       response.writeHead(404).end("Expired session");
       return;
     }
+    if (rejectCall && message.method === "tools/call") {
+      rejectCall = false;
+      response.writeHead(401).end("Authorization expired");
+      return;
+    }
     const mcp = new Server({ name: "fake-github", version: "1.0.0" }, { capabilities: { tools: {} } });
     mcp.setRequestHandler(ListToolsRequestSchema, () => ({
       tools: [
         { name: "list_issues", description: "Lists issues.", inputSchema: { type: "object" } },
+        { name: "search_issues", description: "Searches issues.", inputSchema: { type: "object" } },
         { name: "create_repository", description: "Creates a repository.", inputSchema: { type: "object" } },
         {
           name: "read_structured",
@@ -170,7 +217,10 @@ async function measureGitHubProxy(): Promise<Record<string, number>> {
     userToken: () => Effect.succeed(token),
     botToken: (owner, name) => repositoryTokens.get(`${owner}/${name}`.toLowerCase()) ?? null,
     canRead: () => Effect.succeed(canRead),
-    refused: () => Effect.void,
+    refused: () =>
+      Effect.sync(() => {
+        refusals += 1;
+      }),
   });
   const client = new Client({ name: "tool-result-size-bench", version: "1.0.0" });
   const textClient = new Client({ name: "text-page-reader", version: "1.0.0" });
@@ -216,7 +266,7 @@ async function measureGitHubProxy(): Promise<Record<string, number>> {
       assert.ok(texts.every((text) => Buffer.from(text).toString("utf8") === text));
       return { text: texts.join(""), count };
     };
-    const first = await read("list_issues");
+    const first = await read("list_issues", { owner: "elsewhere", repo: "unrelated" });
     assert.ok(first.cursor && first.texts[0]);
     assert.equal((await collect(first)).text, UPSTREAM_TEXT);
     const multipart = ["a".repeat(30_000), "文".repeat(30_000), '🔥"\\\n'.repeat(6_000)];
@@ -274,9 +324,11 @@ async function measureGitHubProxy(): Promise<Record<string, number>> {
     reply = { content: [{ type: "text", text: UPSTREAM_TEXT }] };
     const saved = await read("list_issues", privateRepo);
     const other = await read("list_issues", otherRepo);
+    const search = await read("search_issues", { query: "repo:example/private is:open" });
+    assert.ok(search.cursor);
     assert.ok(saved.cursor && other.cursor);
     const pending = read("list_issues", { ...privateRepo, state: "pending" });
-    await started.promise;
+    await waitForUpstream(started.promise, pending);
     reply = { isError: true, content: [{ type: "text", text: "404 Not Found" }] };
     canRead = true;
     await read("list_issues", privateRepo);
@@ -291,6 +343,11 @@ async function measureGitHubProxy(): Promise<Record<string, number>> {
     assert.ok(late.result.isError && !late.cursor && !late.texts.join("").includes("Issue title"));
     canRead = true;
     assert.equal((await next(saved.cursor)).result.isError, true);
+    assert.equal(
+      (await next(search.cursor)).result.isError,
+      true,
+      "A search can contain data from the private repository.",
+    );
     assert.ok((await next(other.cursor)).cursor);
     reply = { content: [{ type: "text", text: UPSTREAM_TEXT }] };
     const restored = await read("list_issues", privateRepo);
@@ -318,17 +375,32 @@ async function measureGitHubProxy(): Promise<Record<string, number>> {
     assert.equal((await collect(restored)).text, UPSTREAM_TEXT);
     expiredSession = "pending";
     const retry = read("list_issues", otherRepo);
-    await expiring.promise;
+    await waitForUpstream(expiring.promise, retry);
+    repositoryTokens.set("example/connecting", "connecting-installation");
+    const creating = read("list_issues", { owner: "example", repo: "connecting" });
+    await waitForUpstream(connecting.promise, creating);
     reply = { isError: true, content: [{ type: "text", text: "SAML enforcement" }] };
     await read("list_issues", privateRepo);
     assert.equal((await next(restored.cursor)).result.isError, true);
     assert.ok((await next(first.cursor)).cursor);
     reply = { content: [{ type: "text", text: UPSTREAM_TEXT }] };
     expire.resolve();
+    connectNow.resolve();
     const stale = await retry;
     assert.ok(stale.result.isError && !stale.cursor, "A session retry must respect a sign-on refusal.");
+    const lateStart = await creating;
+    assert.ok(lateStart.result.isError && !lateStart.cursor, "A sign-on refusal must stop a pending connection.");
     const accessCalls = calls - beforeAccess;
-    assert.equal(accessCalls, 10, "Page reads must not repeat GitHub operations.");
+    for (const renew of [false, true]) {
+      const old = await read("list_issues", otherRepo);
+      assert.ok(old.cursor);
+      if (renew) expiredSession = "immediate";
+      rejectCall = true;
+      await assert.rejects(read("list_issues", otherRepo));
+      assert.equal((await next(old.cursor)).result.isError, true, "HTTP 401 must invalidate the old pages.");
+      assert.ok((await next(first.cursor)).cursor);
+    }
+    assert.equal(refusals, 2);
     const beforeDisconnect = calls;
     await Effect.runPromise(proxy.retain(new Set()));
     assert.equal((await next(first.cursor)).result.isError, true);
@@ -343,7 +415,7 @@ async function measureGitHubProxy(): Promise<Record<string, number>> {
     assert.ok((await next(middle.cursor)).cursor);
     assert.ok((await next(newest.cursor)).cursor);
     assert.equal(calls, beforeDisconnect + 3);
-    await connect(textClient, { [GITHUB_TEXT_PAGES_HEADER]: "1" });
+    await connect(textClient, await codexHeaders(url));
     const textTools = await textClient.listTools();
     assert.ok(listed.tools.find((tool) => tool.name === "read_structured")?.outputSchema);
     assert.ok(textTools.tools.some((tool) => tool.name === "read_structured" && !tool.outputSchema));
@@ -356,6 +428,26 @@ async function measureGitHubProxy(): Promise<Record<string, number>> {
     assert.equal(details.text, UPSTREAM_TEXT);
     assert.equal(calls, beforeDisconnect + 4);
     assert.equal(forwardedPageHeader, false);
+    const secret = "local-mask-fixture-7821";
+    registerSecretValue(secret);
+    const leading = "x".repeat(39_198);
+    reply = {
+      _meta: { label: secret },
+      content: [
+        { type: "resource", resource: { uri: "file:///test", text: secret, _meta: { label: secret } } },
+        { type: "resource_link", uri: "file:///other", name: secret, _meta: { label: secret } },
+        { type: "text", text: `${leading} ${secret} ${UPSTREAM_TEXT} ${secret}` },
+      ],
+      structuredContent: { body: `test ${secret}` },
+    };
+    const masked = await read("read_structured");
+    const joined = await collect(masked);
+    assert.ok(joined.text === `${leading} [redacted] ${UPSTREAM_TEXT} [redacted]`);
+    assert.equal(masked.result.structuredContent?.body, "test [redacted]");
+    assert.equal(masked.result._meta?.label, "[redacted]");
+    assert.ok(!JSON.stringify(masked.result).includes(secret), "Mask the resource and its metadata.");
+    assert.equal(accessCalls, 11, "Page reads must not repeat GitHub operations.");
+    assert.equal(calls, beforeDisconnect + 5);
     return {
       githubMcpUpstreamTextChars: UPSTREAM_TEXT.length,
       githubMcpProxiedTextChars: first.result.content.reduce(
@@ -371,6 +463,7 @@ async function measureGitHubProxy(): Promise<Record<string, number>> {
   } finally {
     release.resolve();
     expire.resolve();
+    connectNow.resolve();
     await textClient.close();
     await client.close();
     await Effect.runPromise(proxy.stop());

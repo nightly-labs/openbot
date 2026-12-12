@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { CallToolResult, ContentBlock, Tool } from "@modelcontextprotocol/sdk/types.js";
-import { isString } from "@openbot/contracts/runtime-values";
+import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import { redactSecrets, toSecretSafeValue } from "@openbot/logging";
 
 export const GITHUB_PAGE_TOOL = {
   name: "openbot_read_result_page",
@@ -56,6 +57,42 @@ function tooLarge(result: CallToolResult): CallToolResult {
   );
 }
 
+function maskMetadata<T extends Pick<ContentBlock, "_meta">>(item: T) {
+  if (!item._meta) return item;
+  const metadata = toSecretSafeValue(item._meta);
+  return { ...item, _meta: isDynamicRecord(metadata) ? metadata : undefined };
+}
+
+function safeBlock(input: ContentBlock): ContentBlock {
+  const block = maskMetadata(input);
+  if (block.type === "text") return { ...block, text: redactSecrets(block.text) };
+  if (block.type === "resource") {
+    const resource = maskMetadata(block.resource);
+    const uri = redactSecrets(resource.uri);
+    return {
+      ...block,
+      resource: "text" in resource ? { ...resource, uri, text: redactSecrets(resource.text) } : { ...resource, uri },
+    };
+  }
+  if (block.type === "resource_link")
+    return {
+      ...block,
+      uri: redactSecrets(block.uri),
+      name: redactSecrets(block.name),
+      ...(block.description && { description: redactSecrets(block.description) }),
+      ...(block.title && { title: redactSecrets(block.title) }),
+    };
+  return block;
+}
+
+export function safeGitHubResult(result: CallToolResult): CallToolResult {
+  const { content, ...details } = result;
+  const masked = toSecretSafeValue(details);
+  if (!isDynamicRecord(masked) || (result.structuredContent && !isDynamicRecord(masked.structuredContent)))
+    return failed(`${outcome(result)} OpenBot could not mask the reply.`);
+  return { ...masked, content: content.map(safeBlock) };
+}
+
 function* blocks(content: ContentBlock[]) {
   for (const item of content) {
     if (item.type !== "text" || size(item) <= BLOCK_BYTES) {
@@ -89,11 +126,9 @@ export class GitHubMcpResults {
   readonly #pending = new Map<string, PendingResult>();
   #bytes = 0;
 
-  first(
-    result: CallToolResult,
-    format: "text" | "optional" | "structured",
-    access: GitHubResultAccess,
-  ): CallToolResult {
+  first(input: CallToolResult, format: "text" | "optional" | "structured", access: GitHubResultAccess): CallToolResult {
+    if (size(input) > MAX_PENDING_BYTES) return tooLarge(input);
+    const result = safeGitHubResult(input);
     const total = size(result);
     if (total <= GITHUB_RESULT_BYTES) return result;
     if (total > MAX_PENDING_BYTES) return tooLarge(result);

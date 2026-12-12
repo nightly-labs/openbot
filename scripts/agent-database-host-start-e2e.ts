@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
+import { registerSecretValue } from "@openbot/logging";
 import { Effect } from "effect";
 import { z } from "zod";
 import { handleDataTool, QUERY_PAGE_BYTES } from "../src/backend/agent/data-tools";
@@ -152,7 +153,21 @@ async function checkQueryPages(tables: AgentTables) {
   assert.ok(last);
   const schema = await run("SELECT sql FROM sqlite_master WHERE type='table' AND name=?", [last]);
   assert.deepEqual(JSON.parse(schema).rows, [[definition(last)]]);
-  return { hostBytes, reads, wideTables: shared.length };
+  const secret = "5nH2sL7m";
+  registerSecretValue(secret);
+  const prefix = "example ".repeat(300);
+  const stored = prefix + secret;
+  const write = await Effect.runPromise(tables.execute("A", "INSERT INTO wide_00 (value) VALUES (?)", [stored]));
+  assert.ok(write.ok);
+  const select = "SELECT 1 AS id, value FROM wide_00";
+  const sent = queryPage.parse(JSON.parse(await run(select, [])));
+  assert.ok(sent.rows[0]?.[1] === `${prefix}[redacted]`, "The tool must mask a saved secret after character 2,000.");
+  const saved = await Effect.runPromise(tables.query(select, []));
+  assert.ok(saved.ok && saved.value.rows[0]?.[1] === stored, "Masking a reply must not change the stored value.");
+  const expanded = queryPage.parse(JSON.parse(await run(sql, [`${secret} `.repeat(20), 0])));
+  assert.ok(expanded.truncated && expanded.returnedRows === expanded.rows.length && expanded.returnedRows > 0);
+  assert.ok(expanded.rows.every(([, value]) => value === "[redacted] ".repeat(20)));
+  return { hostBytes, reads, wideTables: shared.length, maskedRows: expanded.returnedRows };
 }
 
 function stdioHost(args: string[], readyDelayMs = 0): AgentDatabaseHostProcess {

@@ -1,4 +1,5 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import { redactSecrets } from "@openbot/logging";
 import { Effect } from "effect";
 import { z } from "zod";
 import { AGENT_DATABASE_LIMITS } from "../agent-data/agent-database-protocol";
@@ -76,12 +77,13 @@ export const handleDataTool = Effect.fn("DataTools.handle")(function* (
       const rows = yield* tables
         .query(statement.sql, parameters.value, QUERY_RESULT_BYTES)
         .pipe(Effect.mapError((cause) => new ToolOperationFailed({ cause })));
-      return rows.ok ? openBotToolResult(readResult(rows.value)) : openBotToolFailure(rows.message);
+      return rows.ok ? readResult(rows.value) : openBotToolFailure(redactSecrets(rows.message));
     }
   }
 });
 
-function tableListResult(tables: AgentTableSummary[]) {
+function tableListResult(listed: AgentTableSummary[]) {
+  const tables = listed.map((table) => ({ ...table, name: redactSecrets(table.name), sql: redactSecrets(table.sql) }));
   if (
     tables.every((table) => table.sql.length <= AGENT_DATABASE_LIMITS.maxCellChars) &&
     Buffer.byteLength(JSON.stringify({ tables })) <= QUERY_PAGE_BYTES
@@ -108,6 +110,28 @@ function pageInfo(returnedRows: number) {
 }
 
 function readResult(result: AgentDatabaseQueryResult) {
-  const returnedRows = result.rows.length;
-  return { ...result, ...(result.truncated ? pageInfo(returnedRows) : { returnedRows }) };
+  const columns = result.columns.map(redactSecrets);
+  const rows: AgentDatabaseQueryResult["rows"] = [];
+  let bytes = Buffer.byteLength(JSON.stringify({ columns, rows, truncated: false }));
+  if (bytes > QUERY_RESULT_BYTES)
+    return openBotToolFailure("The column names exceed the page size. Select fewer columns or use shorter aliases.");
+  for (const row of result.rows) {
+    const masked = row.map((cell) => (typeof cell === "string" ? redactSecrets(cell) : cell));
+    bytes += Buffer.byteLength(JSON.stringify(masked)) + (rows.length === 0 ? 0 : 1);
+    if (bytes > QUERY_RESULT_BYTES) {
+      if (!rows.length)
+        return openBotToolFailure(
+          "The first row exceeds the page size. Select fewer columns or read long text in parts with substr().",
+        );
+      break;
+    }
+    rows.push(masked);
+  }
+  const truncated = result.truncated || rows.length < result.rows.length;
+  return openBotToolResult({
+    columns,
+    rows,
+    truncated,
+    ...(truncated ? pageInfo(rows.length) : { returnedRows: rows.length }),
+  });
 }

@@ -146,7 +146,8 @@ SolidJS, provider, Cloudflare, and application code; and the account server to d
   changes nothing in it.
   The guidance the agents read ships as the managed skill `resources/managed-skills/openbot-data`,
   beside site hosting and the skill creator, so the always-on prompt only names the tools.
-  The database host counts the UTF-8 bytes of the JSON before it adds a row. `query_data` returns
+  The database host counts the UTF-8 bytes of the JSON before it adds a row. The tool masks secrets
+  and checks the size again. This does not change the stored values. `query_data` returns
   complete rows, up to 500 rows and 32,000 bytes per page, including its paging instructions.
   If `truncated` is true, keep the same unique `ORDER BY` and increase the SQL `OFFSET` by
   `returnedRows`. Each page is a new query. If the rows can change between calls, use a stable

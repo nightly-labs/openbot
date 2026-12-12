@@ -235,7 +235,7 @@ async function main(): Promise<void> {
     measurements.longSnapshotResultChars = text(await call("snapshot", { tabId: long.tab.id, image: "never" })).length;
 
     const report = {
-      status: "passed",
+      status: "browser-complete",
       runId,
       sourceSha: argument("source-sha"),
       electron: process.versions.electron,

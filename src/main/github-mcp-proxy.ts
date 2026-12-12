@@ -30,7 +30,13 @@ import {
 } from "../backend/mcp-probe";
 import { GITHUB_TEXT_PAGES_HEADER } from "../backend/mcp-provider-shapes";
 import { GitHubOperationError, githubCall, toGitHubOperationError } from "./github-effects";
-import { GITHUB_PAGE_TOOL, GITHUB_RESULT_BYTES, GitHubMcpResults, type GitHubResultAccess } from "./github-mcp-results";
+import {
+  GITHUB_PAGE_TOOL,
+  GITHUB_RESULT_BYTES,
+  GitHubMcpResults,
+  type GitHubResultAccess,
+  safeGitHubResult,
+} from "./github-mcp-results";
 
 const logger = createOpenBotLogger("github-mcp-proxy");
 
@@ -77,6 +83,7 @@ interface Upstream {
 }
 
 interface ActiveTool extends GitHubResultAccess {
+  asUser: boolean;
   revoked: boolean;
 }
 
@@ -267,21 +274,16 @@ export class GitHubMcpProxy {
       const owner = isDynamicRecord(args) && isString(args.owner) ? args.owner : null;
       const name = isDynamicRecord(args) && isString(args.repo) ? args.repo : null;
       const token = this.#toolToken(userToken, owner, name);
-      const access = { user, source: user, owner, name, revoked: false };
+      const access = { user, source: user, owner, name, asUser: token === userToken, revoked: false };
       return runCauseEffect(
         Effect.gen({ self: this }, function* () {
           const result = yield* this.#call(
             token,
-            (client) => {
-              access.source = client;
-              if (token === userToken) access.user = client;
-              this.#activeTools.add(access);
-              return client.callTool(params, undefined, requestOptions(extra.signal));
-            },
+            (client) => client.callTool(params, undefined, requestOptions(extra.signal)),
             access,
           ).pipe(
             Effect.catchIf(
-              () => access.revoked,
+              ({ cause }) => access.revoked && !isRefused(cause),
               () => Effect.succeed(null),
             ),
             Effect.catchIf(
@@ -364,8 +366,9 @@ export class GitHubMcpProxy {
     this.#invalidatePages(
       (entry) =>
         entry.user === user &&
-        entry.owner?.toLowerCase() === owner.toLowerCase() &&
-        (name === null || entry.name?.toLowerCase() === name.toLowerCase()),
+        (!entry.owner ||
+          (entry.owner.toLowerCase() === owner.toLowerCase() &&
+            (!name || !entry.name || entry.name.toLowerCase() === name.toLowerCase()))),
     );
   }
 
@@ -380,18 +383,20 @@ export class GitHubMcpProxy {
     call: (client: Client) => Promise<T>,
     active?: ActiveTool,
   ): Effect.fn.Return<T, GitHubOperationError> {
-    const client = yield* this.#upstream(token);
-    return yield* githubCall(() => call(client)).pipe(
+    const attempt = (client: Client) =>
+      githubCall(() => call(client)).pipe(
+        Effect.tapError(({ cause }) => (isRefused(cause) ? this.#drop(token, client, true) : Effect.void)),
+      );
+    const client = yield* this.#upstream(token, active);
+    return yield* attempt(client).pipe(
       Effect.catch((failure) =>
         Effect.gen({ self: this }, function* () {
           const error = failure.cause;
-          if (isRefused(error)) yield* this.#options.refused(token);
           if (!(error instanceof StreamableHTTPError && error.code === 404)) return yield* failure;
-          yield* this.#drop(token, client);
+          yield* this.#drop(token, client, false);
           if (active?.revoked) return yield* failure;
-          const replacement = yield* this.#upstream(token);
-          if (active?.revoked) return yield* failure;
-          return yield* githubCall(() => call(replacement));
+          const replacement = yield* this.#upstream(token, active);
+          return yield* attempt(replacement);
         }),
       ),
     );
@@ -400,6 +405,7 @@ export class GitHubMcpProxy {
   readonly #upstream = Effect.fn("GitHubMcpProxy.upstream")(function* (
     this: GitHubMcpProxy,
     token: string,
+    active?: ActiveTool,
   ): Effect.fn.Return<Client, GitHubOperationError> {
     let upstream = this.#upstreams.get(token);
     if (!upstream) {
@@ -411,23 +417,31 @@ export class GitHubMcpProxy {
       this.#upstreams.set(token, upstream);
     }
     const current = upstream;
-    yield* current.ready.pipe(
-      Effect.tapError((failure) =>
-        Effect.andThen(
-          this.#drop(token, current.client),
-          isRefused(failure.cause) ? this.#options.refused(token) : Effect.void,
-        ),
-      ),
-    );
+    if (active) {
+      active.source = current.client;
+      if (active.asUser) active.user = current.client;
+      this.#activeTools.add(active);
+    }
+    yield* current.ready.pipe(Effect.tapError(({ cause }) => this.#drop(token, current.client, isRefused(cause))));
+    if (active?.revoked)
+      return yield* new GitHubOperationError({ cause: new Error("GitHub access changed before the call.") });
     return current.client;
   });
 
-  readonly #drop = Effect.fn("GitHubMcpProxy.drop")(function* (this: GitHubMcpProxy, token: string, client: Client) {
+  readonly #drop = Effect.fn("GitHubMcpProxy.drop")(function* (
+    this: GitHubMcpProxy,
+    token: string,
+    client: Client,
+    refused: boolean,
+  ) {
     const upstream = this.#upstreams.get(token);
     if (upstream?.client !== client) return;
     this.#upstreams.delete(token);
-    this.#results.clear(({ user, source }) => user === client || source === client);
+    const matches = ({ user, source }: GitHubResultAccess) => user === client || source === client;
+    if (refused) this.#invalidatePages(matches);
+    else this.#results.clear(matches);
     yield* githubCall(() => client.close()).pipe(Effect.catch(() => Effect.void));
+    if (refused) yield* this.#options.refused(token);
   });
 
   #authorized(request: IncomingMessage): boolean {
@@ -516,8 +530,11 @@ function addHint(result: Awaited<ReturnType<Client["callTool"]>>, hint: string):
 
 function accessFailure(result: CallToolResult, hint: string): CallToolResult {
   addHint(result, hint);
-  if (Buffer.byteLength(JSON.stringify(result)) <= GITHUB_RESULT_BYTES) return result;
-  const guidance = { isError: true, content: result.content.slice(0, 1) };
+  if (Buffer.byteLength(JSON.stringify(result)) <= GITHUB_RESULT_BYTES) {
+    const safe = safeGitHubResult(result);
+    if (Buffer.byteLength(JSON.stringify(safe)) <= GITHUB_RESULT_BYTES) return safe;
+  }
+  const guidance = safeGitHubResult({ isError: true, content: result.content.slice(0, 1) });
   if (Buffer.byteLength(JSON.stringify(guidance)) <= GITHUB_RESULT_BYTES) return guidance;
   return {
     isError: true,
