@@ -660,6 +660,7 @@ export const messages = defineMessages("marketplace", {
   "marketplace.skills.sourceLabel": "Source",
   "marketplace.skills.source.all": "All",
   "marketplace.skills.source.verified": "Verified",
+  "marketplace.skills.recommended": "Recommended",
   "marketplace.skills.source.public": "Public",
   "marketplace.skills.source.verifiedLong": "Verified by OpenBot",
   "marketplace.skills.source.publicLong": "Reviewed by OpenBot",
