@@ -42,8 +42,10 @@ the WebRTC path.
 
 1. The client sends `team-relay-request` with its active connection ID. Signal issues one pair of
    grants per connection. It sends a different random grant to each peer on its authenticated
-   control socket. Only the grant digests stay in memory. If the last slot was taken before
-   the request arrived, Signal replies with `team-relay-unavailable`. WebRTC can still connect.
+   control socket. Only the grant digests stay in memory. If the relay is full or the host
+   disconnected before the request arrived, Signal replies with `team-relay-unavailable`.
+   This also applies to the client's previous connection ID after the host resumes. WebRTC
+   can still connect. Signal refuses requests for another client's connection.
 2. Both peers open `WSS /v1/team-relay` on the same Signal server as their control sockets.
    Each sends its grant in the first text frame within 5 seconds. Each grant works once.
    Both must arrive within 20 seconds of issue. Never put a grant in a URL or log.

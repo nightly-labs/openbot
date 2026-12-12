@@ -1055,26 +1055,22 @@ export class SignalService {
         return;
       }
       const connection = this.#connections.get(message.connectionId);
-      if (!connection || (connection.client.id !== socket.id && connection.host.id !== socket.id)) {
-        this.#fail(socket, "permission_denied", "The connection does not belong to this peer.");
-        return;
-      }
       if (message.type === "team-relay-request") {
-        const host = this.#teamRelayHost(peer, connection);
-        if (!host) {
+        const ownsConnection = connection
+          ? connection.client.id === socket.id
+          : peer.releasedConnectionId === message.connectionId;
+        if (peer.peer !== "client" || !ownsConnection) {
           this.#fail(socket, "permission_denied", "The connection does not belong to this peer.");
           return;
         }
-        if (connection.relayRequested) return;
-        const grants = this.teamRelays.issue(connection.id, () => this.#teamRelayHost(peer, connection) === host);
-        connection.relayRequested = true;
-        if (!grants) {
-          this.#send(socket, { type: "team-relay-unavailable", version: 1, connectionId: connection.id });
-          return;
+        if (connection?.relayRequested) return;
+        if (!connection || !this.#grantTeamRelay(peer, connection)) {
+          this.#send(socket, { type: "team-relay-unavailable", version: 1, connectionId: message.connectionId });
         }
-        const grant = { type: "team-relay-grant", version: 1, connectionId: connection.id } as const;
-        this.#send(connection.host, { ...grant, grant: grants.host });
-        this.#send(connection.client, { ...grant, grant: grants.client });
+        return;
+      }
+      if (!connection || (connection.client.id !== socket.id && connection.host.id !== socket.id)) {
+        this.#fail(socket, "permission_denied", "The connection does not belong to this peer.");
         return;
       }
       const target = connection.client.id === socket.id ? connection.host : connection.client;
@@ -2003,6 +1999,18 @@ export class SignalService {
     }
   }
 
+  #grantTeamRelay(client: AuthenticatedPeer, connection: ActiveConnection): boolean {
+    const host = this.#teamRelayHost(client, connection);
+    if (!host) return false;
+    connection.relayRequested = true;
+    const grants = this.teamRelays.issue(connection.id, () => this.#teamRelayHost(client, connection) === host);
+    if (!grants) return false;
+    const grant = { type: "team-relay-grant", version: 1, connectionId: connection.id } as const;
+    this.#send(connection.host, { ...grant, grant: grants.host });
+    this.#send(connection.client, { ...grant, grant: grants.client });
+    return true;
+  }
+
   #teamRelayHost(client: AuthenticatedPeer, connection: ActiveConnection): AuthenticatedPeer | null {
     if (client.peer !== "client" || !client.teamRelay || client.connectionId !== connection.id) return null;
     if (this.#connections.get(connection.id) !== connection || this.#peers.get(connection.client.id) !== client)
@@ -2883,8 +2891,8 @@ export class SignalService {
       for (const client of clients) {
         if (!host.multiplex && this.#hostConnectionCount(host.claims.hostId) > 0) return;
         const released = client.releasedConnectionId;
-        client.releasedConnectionId = null;
         if (released && !host.resumed) {
+          client.releasedConnectionId = null;
           this.#send(client.socket, { type: "disconnect", version: 1, connectionId: released });
           continue;
         }
@@ -2960,7 +2968,10 @@ export class SignalService {
     const target = connection.client.id === sourceSocketId ? connection.host : connection.client;
     this.#send(target, { type: "disconnect", version: 1, connectionId });
     const clientPeer = this.#peers.get(connection.client.id);
-    if (clientPeer) clientPeer.connectionId = null;
+    if (clientPeer) {
+      clientPeer.connectionId = null;
+      clientPeer.releasedConnectionId = null;
+    }
   }
 
   #schedulePeerExpiration(peer: AuthenticatedPeer): void {

@@ -873,6 +873,22 @@ async function teamRelayGrant(peer: Peer, connectionId: string) {
   return message.grant;
 }
 
+async function expectRelayUnavailable(client: Peer, connectionId: string) {
+  client.socket.send(JSON.stringify({ type: "team-relay-request", version: 1, connectionId }));
+  const reply = decodeSignalServerMessage(
+    JSON.parse(
+      await client.next(
+        (frame) => frame.includes('"type":"team-relay-') || frame.includes('"type":"error"'),
+        "relay refusal",
+      ),
+    ),
+  );
+  expect(
+    reply?.type === "team-relay-unavailable" && reply.connectionId === connectionId,
+    `Expected relay refusal, received ${reply?.type === "error" ? reply.code : reply?.type}.`,
+  );
+}
+
 async function joinTeamRelay(grant: string) {
   const relay = await connect(teamRelayUrl);
   relay.socket.binaryType = "arraybuffer";
@@ -1144,8 +1160,8 @@ try {
         !client.ready.capabilities?.includes(SIGNAL_TEAM_RELAY_CAPABILITY),
         "A legacy pair received the relay capability.",
       );
-      client.socket.send(JSON.stringify({ type: "team-relay-request", version: 1, connectionId }));
-      await client.next((frame) => frame.includes('"permission_denied"'), "legacy grant refused");
+      expect(connectionId !== null, "Missing connection for the legacy pair.");
+      await expectRelayUnavailable(client, connectionId);
       client.socket.send(JSON.stringify({ type: "ice-restart", version: 1, connectionId, channel: "team" }));
       await host.next((frame) => frame.includes('"ice-restart"'), "legacy ICE restart");
       expect(
@@ -1158,11 +1174,58 @@ try {
     return "Both combinations kept the WebRTC path.";
   });
 
+  for (const timing of ["before", "after"] as const) {
+    await check(`A late relay request ${timing} host resume keeps WebRTC available`, async () => {
+      const hostId = `resume-${randomUUID()}`;
+      const host = await teamRelayPeer(hostId, "host", true);
+      const client = await teamRelayPeer(hostId, "client", true);
+      const connectionId = client.ready.connectionId;
+      expect(
+        connectionId !== null && client.ready.capabilities?.includes(SIGNAL_TEAM_RELAY_CAPABILITY) === true,
+        "No relay offer.",
+      );
+      await closeOnSignal(healthPort, host, "host leaves before the relay request");
+      let replacement: Peer | undefined;
+      try {
+        if (timing === "before") await expectRelayUnavailable(client, connectionId);
+        replacement = (await helloReady(signalUrl, host.ready.resumeToken)).peer;
+        const ready = decodeSignalServerMessage(
+          JSON.parse(
+            await client.next(
+              (frame) => frame.includes('"type":"ready"') && !frame.includes(connectionId),
+              "resumed connection",
+            ),
+          ),
+        );
+        expect(ready?.type === "ready" && ready.connectionId !== null, "No new connection after host resume.");
+        const resumedId = ready.connectionId;
+        if (timing === "after") await expectRelayUnavailable(client, connectionId);
+        client.socket.send(
+          JSON.stringify({ type: "ice-restart", version: 1, connectionId: resumedId, channel: "team" }),
+        );
+        await replacement.next(
+          (frame) => frame.includes('"ice-restart"') && frame.includes(resumedId),
+          "resumed ICE restart",
+        );
+        expect(
+          !replacement.frames.some((frame) => frame.includes("team-relay-grant")),
+          "The new host got a stale grant.",
+        );
+        return "The client kept its socket. Only the new connection carried the ICE restart.";
+      } finally {
+        client.socket.close();
+        replacement?.socket.close();
+      }
+    });
+  }
+
   await check("Only the paired client can request a Team relay and each grant works once", async () => {
     const { hostId, host, client, hostData, clientData, clientGrant, request } = await teamRelayPair();
     const other = await teamRelayPeer(hostId, "client", true);
     other.socket.send(request);
     await other.next((frame) => frame.includes('"permission_denied"'), "foreign connection refused");
+    host.socket.send(request);
+    await host.next((frame) => frame.includes('"permission_denied"'), "host request refused");
     const replay = await joinTeamRelay(clientGrant);
     expect((await withDeadline(replay.closed, "grant replay")) === 1008, "Signal accepted a used grant.");
     const bytes = () => signalMetric(healthPort, "openbot_remote_team_relay_bytes_total");
