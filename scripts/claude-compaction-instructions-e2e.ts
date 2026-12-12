@@ -2,8 +2,9 @@ import { EventEmitter } from "node:events";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:http";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { AGENT_PROVIDERS, defaultProviderModel } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -185,8 +186,16 @@ await new Promise<void>((done) => api.listen(0, "127.0.0.1", done));
 
 process.env.HOME = home;
 process.env.CLAUDE_CONFIG_DIR = join(home, ".claude");
-if (process.env.OPENBOT_E2E_CLAUDE_CLI) process.env.OPENBOT_CLAUDE_PATH = process.env.OPENBOT_E2E_CLAUDE_CLI;
-else delete process.env.OPENBOT_CLAUDE_PATH;
+const sdkClaude = () =>
+  join(
+    dirname(
+      createRequire(import.meta.url).resolve(
+        `@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}/package.json`,
+      ),
+    ),
+    process.platform === "win32" ? "claude.exe" : "claude",
+  );
+process.env.OPENBOT_CLAUDE_PATH = process.env.OPENBOT_E2E_CLAUDE_CLI ?? sdkClaude();
 const address = api.address();
 process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
 process.env.ANTHROPIC_API_KEY = "sk-ant-e2e";
