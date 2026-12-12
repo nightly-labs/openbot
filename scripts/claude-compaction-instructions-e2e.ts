@@ -21,7 +21,11 @@ import {
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
 
-const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-compaction-instructions-e2e");
+const LONG_LINES = process.argv.includes("--long-lines");
+const OUT = resolve(
+  import.meta.dirname,
+  `../.openbot-build/claude-compaction-instructions-e2e${LONG_LINES ? "-long-lines" : ""}`,
+);
 const root = await mkdtemp(join(tmpdir(), "openbot-claude-compaction-instructions-"));
 const userData = join(root, "user-data");
 const home = join(root, "home");
@@ -31,9 +35,15 @@ const COMPACT_MESSAGE = "E2E-compact during this turn";
 const NEXT_MESSAGE = "E2E-next turn";
 const TOOL_STEPS = 3;
 const HOOK_CAP = 10_000;
+const INSTRUCTION_LIMIT = 32_000;
+const RULE_COUNT = LONG_LINES ? 7 : 480;
+const RULE_FILLER = LONG_LINES ? 4_500 : 30;
+const ruleStart = (index: number) => `RULE-${String(index + 1).padStart(4, "0")}-START`;
+const ruleEnd = (index: number) => `RULE-${String(index + 1).padStart(4, "0")}-END`;
 const RULES = Array.from(
-  { length: 480 },
-  (_, index) => `Rule ${String(index + 1).padStart(4, "0")}: keep rule ${index + 1} of the compaction check in mind.`,
+  { length: RULE_COUNT },
+  (_, index) =>
+    `${ruleStart(index)} ${"keep this rule of the compaction check in mind ".repeat(RULE_FILLER).slice(0, RULE_FILLER)} ${ruleEnd(index)}`,
 );
 const INSTRUCTIONS = RULES.join("\n");
 
@@ -106,7 +116,7 @@ const userTexts = (body: unknown): string[] =>
         .join("\n");
     });
 const ruleNumbers = (raw: string) =>
-  RULES.flatMap((rule, index) => (raw.includes(JSON.stringify(rule).slice(1, -1)) ? [index + 1] : []));
+  RULES.flatMap((_, index) => (raw.includes(ruleStart(index)) && raw.includes(ruleEnd(index)) ? [index + 1] : []));
 const record = (turn: string, raw: string, body: unknown) => {
   const found = ruleNumbers(raw);
   const texts = userTexts(body);
@@ -119,7 +129,7 @@ const record = (turn: string, raw: string, body: unknown) => {
     parts: [...raw.matchAll(/\[Part (\d+) of (\d+)\./gu)].map((match) => `${match[1]}/${match[2]}`),
     replyLanguageBlocks: raw.split("<openbot_reply_language>").length - 1,
     savedToFile: raw.includes("Output too large"),
-    lastUserTextHasRules: (texts.at(-1) ?? "").includes(RULES[0] ?? ""),
+    lastUserTextHasRules: (texts.at(-1) ?? "").includes(ruleStart(0)),
   });
 };
 
@@ -402,13 +412,16 @@ try {
     if (item.replyLanguageBlocks !== 1)
       fail(`Request ${index + 1} after the compaction has ${item.replyLanguageBlocks} reply-language blocks, not 1.`);
     const total = Number(item.parts[0]?.split("/")[1] ?? 0);
-    if (total < 2 || item.parts.length !== total)
+    const ordered = Array.from({ length: total }, (_, part) => `${part + 1}/${total}`);
+    if (total < 2 || JSON.stringify(item.parts) !== JSON.stringify(ordered))
       fail(`Request ${index + 1} after the compaction has the parts ${JSON.stringify(item.parts)}.`);
   }
   const next = mainRequests.find((item) => item.turn === "next");
   if (!next) fail("The next turn sent no request.");
   else if (next.lastUserTextHasRules) fail("The next turn sent the instruction file again.");
   if (INSTRUCTIONS.length <= HOOK_CAP) fail("The instruction file is not longer than the hook limit.");
+  if (INSTRUCTIONS.length > INSTRUCTION_LIMIT)
+    fail("The instruction file is longer than the limit that OpenBot reads.");
   report.passed = report.failures.length === 0;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

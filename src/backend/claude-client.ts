@@ -505,7 +505,11 @@ const CLAUDE_FAST_SERVICE_TIER = "fast";
 
 const CLAUDE_HOOK_CONTEXT_PART_CHARACTERS = 9_000;
 
-const COMPACTION_CONTEXT_HOOKS = 5;
+const CLAUDE_HOOK_CONTEXT_SHORTEST_CUT = 6_750;
+
+const COMPACTION_CONTEXT_LONGEST_TEXT = Math.ceil(INPUT_LIMITS.agentInstructionsFile * 1.2) + 2_000;
+
+const COMPACTION_CONTEXT_HOOKS = Math.ceil(COMPACTION_CONTEXT_LONGEST_TEXT / CLAUDE_HOOK_CONTEXT_SHORTEST_CUT);
 
 function claudeHookContextParts(text: string): string[] {
   if (text.length <= CLAUDE_HOOK_CONTEXT_PART_CHARACTERS) return [text];
@@ -523,8 +527,10 @@ function claudeHookContextParts(text: string): string[] {
 }
 
 function claudeHookPartEnd(text: string): number {
-  const lineEnd = text.lastIndexOf("\n", CLAUDE_HOOK_CONTEXT_PART_CHARACTERS - 1) + 1;
-  if (lineEnd > CLAUDE_HOOK_CONTEXT_PART_CHARACTERS / 2) return lineEnd;
+  for (const separator of ["\n", " "]) {
+    const cut = text.lastIndexOf(separator, CLAUDE_HOOK_CONTEXT_PART_CHARACTERS - 1) + 1;
+    if (cut >= CLAUDE_HOOK_CONTEXT_SHORTEST_CUT) return cut;
+  }
   const end = CLAUDE_HOOK_CONTEXT_PART_CHARACTERS;
   const lastCode = text.charCodeAt(end - 1);
   return lastCode >= 0xd800 && lastCode <= 0xdbff ? end - 1 : end;
