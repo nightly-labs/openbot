@@ -7805,17 +7805,21 @@ try {
       [summary(pasteStarted), summary(submitted)],
     );
     const gemini = { provider: "antigravity", accountId: CODE_ACCOUNT };
+    const geminiPeer = {
+      capabilities: [PROVIDER_ACCOUNT_CODE_CAPABILITY, ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    };
     const geminiStarted = await call("POST", start, {
       token: adaToken,
       json: { provider: "antigravity", accountId: null },
-      ...v9,
+      ...geminiPeer,
     });
     const geminiSubmitted = await call("POST", submit, {
       token: adaToken,
       json: { ...gemini, code: pasteCode },
-      ...v9,
+      ...geminiPeer,
     });
-    const geminiCancelled = await call("POST", cancel, { token: adaToken, json: gemini, ...v9 });
+    const geminiCancelled = await call("POST", cancel, { token: adaToken, json: gemini, ...geminiPeer });
     check(
       "an admin adds a Gemini account with a code: the host gets the Google link, the code and the cancel",
       isDeepStrictEqual(geminiStarted.body, {
