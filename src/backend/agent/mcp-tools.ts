@@ -329,6 +329,14 @@ const runMcpServerTool = Effect.fn("McpServerTools.handle")(function* (
         });
       if (offer === "offered") {
         yield* call.requestSignIn(config);
+        if (awaitsSignIn(servers, config))
+          return openBotToolResult({
+            status: "needs_sign_in",
+            server: describeServer(config, servers.signIns()),
+            toolCount: outcome.toolCount,
+            tools: outcome.tools,
+            ...signInNeeded(servers, config),
+          });
         return openBotToolResult({
           status: "ready",
           server: describeServer(config, servers.signIns()),
@@ -532,7 +540,10 @@ const report = Effect.fnUntraced(function* (
 });
 
 function awaitsSignIn(servers: AgentMcpServers, config: McpServerConfig): boolean {
-  return servers.signIns().some((state) => state.mcpServerId === config.id && state.needsSignIn === true);
+  return (
+    servers.signInFailure(config) !== null ||
+    servers.signIns().some((state) => state.mcpServerId === config.id && state.needsSignIn === true)
+  );
 }
 
 function mergeServer(existing: McpServerConfig | undefined, input: z.infer<typeof saveMcpServerToolSchema>) {
