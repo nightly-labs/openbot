@@ -1815,6 +1815,7 @@ export class ThreadLifecycle {
     }
     this.#store.database.deactivateProviderSessions(threadId);
     this.#failedTurnImages.delete(threadId);
+    this.#compactionLoopRestarts.delete(threadId);
     for (const session of sessions) {
       yield* this.#releaseProviderSession(session.externalSessionId);
       this.#hooks.endThreadWork(session.externalSessionId);

@@ -1327,10 +1327,11 @@ export class TurnLifecycle {
   }
 
   #markLoopRestart(agentId: string, publicThreadId: string): void {
-    const count = this.#recentLoopRestarts(agentId, publicThreadId) + 1;
+    const recent = this.#recentLoopRestarts(agentId, publicThreadId);
     const chats = this.#loopRestartChats.get(agentId) ?? new Map<string, { at: number; count: number }>();
+    const at = recent > 0 ? (chats.get(publicThreadId)?.at ?? Date.now()) : Date.now();
     chats.delete(publicThreadId);
-    chats.set(publicThreadId, { at: Date.now(), count });
+    chats.set(publicThreadId, { at, count: recent + 1 });
     if (chats.size > ENDED_TURN_LIMIT) {
       const [oldest] = chats.keys();
       if (oldest !== undefined) chats.delete(oldest);
