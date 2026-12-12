@@ -8,7 +8,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
 import { RequestTimeoutError } from "./agent-client";
-import type { SpawnTarget } from "./process-confinement";
+import { isDeniedWriteLine, type SpawnTarget, withWorkspaceOnlyHint } from "./process-confinement";
 import {
   type ProviderClientOperationError,
   providerFailure,
@@ -35,7 +35,17 @@ function piRecord(line: string): DynamicRecord | null {
 }
 
 const PI_EXTENSION_FAILURE = /^(?:Error:\s*)?(Failed to load extension\b.*)$/u;
-const PI_EXTENSION_FAILURE_DETAIL_LIMIT = 500;
+const PI_FAILURE_DETAIL_LIMIT = 500;
+
+function piExitFailure(extensionFailure: string | null, deniedWrite: string | null): string | null {
+  if (extensionFailure !== null) {
+    const text = sourceText("error.provider.piExtensionFailed", {
+      detail: extensionFailure.slice(0, PI_FAILURE_DETAIL_LIMIT),
+    });
+    return deniedWrite !== null && isDeniedWriteLine(extensionFailure) ? withWorkspaceOnlyHint(text) : text;
+  }
+  return deniedWrite === null ? null : withWorkspaceOnlyHint(deniedWrite.slice(0, PI_FAILURE_DETAIL_LIMIT));
+}
 
 export class PiProcessClosedError extends Error {}
 
@@ -50,7 +60,7 @@ export class PiRpc extends EventEmitter<{ record: [DynamicRecord]; diagnostic: [
     super();
   }
 
-  start(target: SpawnTarget, cwd: string, env: NodeJS.ProcessEnv): void {
+  start(target: SpawnTarget, cwd: string, env: NodeJS.ProcessEnv, confined: boolean): void {
     if (this.#child) throw new Error("Pi process is already running.");
     const child = spawn(target.command, target.args, {
       cwd,
@@ -66,10 +76,12 @@ export class PiRpc extends EventEmitter<{ record: [DynamicRecord]; diagnostic: [
     const decoder = new StringDecoder("utf8");
     let buffered = "";
     let extensionFailure: string | null = null;
+    let deniedWrite: string | null = null;
     const diagnostics = createDiagnosticStream({
       redact: this.redact,
       emit: (line) => {
         extensionFailure ??= PI_EXTENSION_FAILURE.exec(line.trim())?.[1] ?? null;
+        if (confined && isDeniedWriteLine(line)) deniedWrite ??= line.trim();
         this.emit("diagnostic", line);
       },
     });
@@ -92,14 +104,11 @@ export class PiRpc extends EventEmitter<{ record: [DynamicRecord]; diagnostic: [
     child.once("error", fail);
     child.once("close", (code, signal) => {
       diagnostics.flush();
+      const failure = code !== 0 && signal === null ? piExitFailure(extensionFailure, deniedWrite) : null;
       fail(
-        extensionFailure !== null && code !== 0 && signal === null
-          ? new Error(
-              sourceText("error.provider.piExtensionFailed", {
-                detail: extensionFailure.slice(0, PI_EXTENSION_FAILURE_DETAIL_LIMIT),
-              }),
-            )
-          : new PiProcessClosedError(`Pi process closed (${signal ?? code ?? "unknown"}).`),
+        failure === null
+          ? new PiProcessClosedError(`Pi process closed (${signal ?? code ?? "unknown"}).`)
+          : new Error(failure),
       );
       if (this.#child === child) this.#child = null;
     });

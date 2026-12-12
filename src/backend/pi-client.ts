@@ -657,7 +657,8 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
 
   #spawn(rpc: PiRpc, cwd: string, args: string[], environment: Record<string, string>): void {
     const target = cliSpawnTarget(this.cli.executable, ["--mode", "rpc", ...args]);
-    rpc.start(this.options.confine?.(target) ?? target, cwd, { ...this.#environment(), ...environment });
+    const confined = this.options.confine?.(target);
+    rpc.start(confined ?? target, cwd, { ...this.#environment(), ...environment }, confined !== undefined);
   }
 
   readonly #open = Effect.fn("PiAgentClient.openThread")(function* (
