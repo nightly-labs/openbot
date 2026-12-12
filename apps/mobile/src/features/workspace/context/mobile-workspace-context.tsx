@@ -376,7 +376,12 @@ import { runTeamRequest } from "@/features/workspace/model/team-request";
 import { hostAwaitsQuestion, reduceThreadWaits } from "@/features/workspace/model/thread-waits";
 import { trustedHostKeys } from "@/features/workspace/model/trusted-host-keys";
 import { appendTurnStepLine, latestThoughtId } from "@/features/workspace/model/turn-step-lines";
-import { type CachedPages, createWorkspaceCache } from "@/features/workspace/model/workspace-cache";
+import {
+  type CachedPages,
+  createWorkspaceCache,
+  WORKSPACE_CACHE_SYNC_COLLECTIONS,
+  workspaceSyncFingerprint,
+} from "@/features/workspace/model/workspace-cache";
 import {
   createAgentProjections,
   decodeAgent,
@@ -400,7 +405,7 @@ import type {
   MobileWorkspaceState,
   ServerChecks,
 } from "@/features/workspace/model/workspace-types";
-import { MobileServerSync } from "@/features/workspace/sync/server-sync";
+import { MobileServerSync, SyncConfirmRefused } from "@/features/workspace/sync/server-sync";
 import { conversationReadsOf } from "@/features/workspace/sync/synced-collections";
 import {
   createWorkspaceSyncCollections,
@@ -1021,7 +1026,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       try {
         return await client.request(method, path, decode, body, upload, onUploadProgress, largeDownload, download);
       } finally {
-        if (serverId) syncWrites.current?.noteWrite(serverId);
+        if (serverId) syncWrites.current?.noteWrite(serverId, method, path);
       }
     },
     [connectionWaits],
@@ -1150,10 +1155,11 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           TEAM_WEB_CLIENT_PROTOCOL,
         );
         if (negotiated.update === "client_update_required")
-          throw new Error(sourceText("error.remote.mobileUpdateRequired"));
-        if (negotiated.update === "host_update_required") throw new Error(sourceText("error.team.hostUpdateRequired"));
+          throw new SyncConfirmRefused(sourceText("error.remote.mobileUpdateRequired"));
+        if (negotiated.update === "host_update_required")
+          throw new SyncConfirmRefused(sourceText("error.team.hostUpdateRequired"));
         if (support.capabilities.includes(SERVER_SAFE_MODE_CAPABILITY))
-          throw new Error(sourceText("error.team.serverSafeMode"));
+          throw new SyncConfirmRefused(sourceText("error.team.serverSafeMode"));
         return support.capabilities;
       }),
   );
@@ -1339,8 +1345,13 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       const warmedAgentIds = conversationStore.warmedAgentIds();
       const warmedConversations = new Set(agents.map((agent) => agent.id).filter((id) => warmedAgentIds.has(id)));
       const warmedChannels = new Set(channelStore.warmedChannelIds(serverId));
+      const syncState = {
+        collections: serverSync.collectionVersions(serverId, WORKSPACE_CACHE_SYNC_COLLECTIONS),
+        logs: serverSync.logCheckpoints(serverId),
+      };
       const inputs = [
         [...warmedConversations, "", ...warmedChannels].join("\n"),
+        workspaceSyncFingerprint(syncState),
         agents,
         hostHiddenRef.current[serverId],
         hostColors.current[serverId],
@@ -1367,6 +1378,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
             channels: channelStore.cachedChannels(serverId),
           },
           { conversations: warmedConversations, channels: warmedChannels },
+          syncState,
         )
         .catch(() => false)
         .then((written) => {
@@ -1374,7 +1386,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         });
       trackUntilSettled(cacheWrites.current, write);
     },
-    [workspaceCache, conversationStore, channelStore],
+    [workspaceCache, conversationStore, channelStore, serverSync],
   );
   const flushServerCache = useCallback(
     (serverId: string) => {
@@ -1429,6 +1441,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           if (!cached || removedServers.current.has(id)) return;
           if (cached.capabilities) keptCapabilities.current.set(id, cached.capabilities);
           if (cached.drawer) restoreDrawerSnapshot(id, cached.drawer);
+          for (const [name, entries] of cached.syncCollections ?? []) serverSync.seedCollection(id, name, entries);
           if (cachedSummaries.current.has(id)) return;
           if (cached.hidden)
             applyHostHidden(
@@ -1454,6 +1467,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         const restore = pageRestores.current.get(id);
         pageRestores.current.delete(id);
         if (pages && !removedServers.current.has(id)) {
+          for (const [name, checkpoint] of pages.syncLogs ?? []) serverSync.seedLog(id, name, checkpoint);
           const warmedConversations = new Set(pages.warmed?.conversations ?? []);
           const warmedChannels = new Set(pages.warmed?.channels ?? []);
           for (const page of pages.conversations)
@@ -1473,6 +1487,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     conversationStore,
     channelStore,
     persistServer,
+    serverSync,
   ]);
 
   const openExchangeReads = useRef(new Map<string, { again: boolean }>());

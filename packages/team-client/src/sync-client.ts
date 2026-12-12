@@ -1,5 +1,7 @@
 import type { SyncCollectionSpec, SyncLogSpec } from "@openbot/contracts/team-protocol/sync-collections";
 import {
+  isSyncKey,
+  isSyncVersion,
   SYNC_LIMITS,
   type SyncClientMessage,
   type SyncKeyVersion,
@@ -21,6 +23,24 @@ export interface SyncLogEntry<Entity> {
   readonly entity: Entity;
 }
 
+export interface SyncCollectionEntry<Entity> {
+  readonly key: string;
+  readonly version: string;
+  readonly entity: Entity;
+}
+
+export interface SyncLogCheckpoint<Entity> {
+  readonly cursor: string;
+  readonly olderCursor: string | null;
+  readonly complete: boolean;
+  readonly rows: readonly SyncLogEntry<Entity>[];
+  readonly references: readonly (readonly [string, Entity])[];
+}
+
+export interface SyncCollectionOptions<Entity> {
+  initial?: readonly SyncCollectionEntry<Entity>[];
+}
+
 export interface SyncLogMutation<Entity, Result> {
   key: string;
   apply(current: SyncLogEntry<Entity> | undefined): SyncLogEntry<Entity> | undefined;
@@ -36,6 +56,7 @@ interface SyncHandle {
 export interface SyncCollection<Entity> extends SyncHandle {
   values(): readonly Entity[];
   get(key: string): Entity | undefined;
+  entries(): readonly SyncCollectionEntry<Entity>[];
   mutate<Result>(mutation: SyncMutation<Entity, Result>): Promise<Result>;
 }
 
@@ -56,10 +77,11 @@ export interface SyncLogLoadOptions {
   timeoutMs?: number;
 }
 
-export interface SyncLogOptions<Meta = unknown> {
+export interface SyncLogOptions<Entity = unknown, Meta = unknown> {
   limit?: number;
   maxRows?: number;
   decodeMeta?: (value: unknown) => Meta;
+  initial?: SyncLogCheckpoint<Entity>;
 }
 
 export interface SyncLog<Entity, Meta = unknown> extends SyncHandle {
@@ -70,6 +92,7 @@ export interface SyncLog<Entity, Meta = unknown> extends SyncHandle {
   olderCursor(): string | null;
   references(): ReadonlyMap<string, Entity>;
   loadOlder(limit?: number, options?: SyncLogLoadOptions): Promise<void>;
+  checkpoint(): SyncLogCheckpoint<Entity> | null;
   mutate<Result>(mutation: SyncLogMutation<Entity, Result>): Promise<Result>;
 }
 
@@ -81,11 +104,15 @@ export interface SyncClientOptions {
 }
 
 export interface SyncClient {
-  collection<Entity>(spec: SyncCollectionSpec<Entity>, param?: string | null): SyncCollection<Entity>;
+  collection<Entity>(
+    spec: SyncCollectionSpec<Entity>,
+    param?: string | null,
+    options?: SyncCollectionOptions<Entity>,
+  ): SyncCollection<Entity>;
   log<Entity, Meta = unknown>(
     spec: SyncLogSpec<Entity>,
     param: string,
-    options?: SyncLogOptions<Meta>,
+    options?: SyncLogOptions<Entity, Meta>,
   ): SyncLog<Entity, Meta>;
   has(name: string): boolean;
   release(name: string): void;
@@ -142,6 +169,48 @@ function compareEntries(left: SyncLogEntry<unknown>, right: SyncLogEntry<unknown
 
 function boundedLimit(limit: number | undefined): number {
   return Math.max(1, Math.min(SYNC_LIMITS.logRows, Math.floor(limit ?? DEFAULT_LOG_LIMIT)));
+}
+
+function isBoundedText(value: unknown, limit: number): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= limit;
+}
+
+function seededCollection<Entity>(
+  spec: SyncCollectionSpec<Entity>,
+  initial: readonly SyncCollectionEntry<Entity>[] | undefined,
+): Map<string, { version: string; entity: Entity }> {
+  const base = new Map<string, { version: string; entity: Entity }>();
+  if (!initial || initial.length > SYNC_LIMITS.haveEntries) return base;
+  try {
+    for (const entry of initial) {
+      if (!isSyncKey(entry.key) || !isSyncVersion(entry.version) || base.has(entry.key)) return new Map();
+      if (spec.key(entry.entity) !== entry.key) return new Map();
+      base.set(entry.key, { version: entry.version, entity: entry.entity });
+    }
+  } catch {
+    return new Map();
+  }
+  return base;
+}
+
+function isValidCheckpoint<Entity>(spec: SyncLogSpec<Entity>, initial: SyncLogCheckpoint<Entity>): boolean {
+  if (!isBoundedText(initial.cursor, SYNC_LIMITS.cursor)) return false;
+  if (initial.olderCursor !== null && !isBoundedText(initial.olderCursor, SYNC_LIMITS.cursor)) return false;
+  if (typeof initial.complete !== "boolean" || initial.complete !== (initial.olderCursor === null)) return false;
+  if (initial.rows.length > SYNC_LIMITS.haveEntries || initial.references.length > SYNC_LIMITS.haveEntries)
+    return false;
+  try {
+    const keys = new Set<string>();
+    for (const row of initial.rows) {
+      if (!isSyncKey(row.key) || !isBoundedText(row.order, SYNC_LIMITS.order) || keys.has(row.key)) return false;
+      if (spec.key(row.entity) !== row.key) return false;
+      keys.add(row.key);
+    }
+    for (const [key, entity] of initial.references) if (!isSyncKey(key) || spec.key(entity) !== key) return false;
+  } catch {
+    return false;
+  }
+  return true;
 }
 
 function windowRows(limit: number, maxRows: number | undefined): number | null {
@@ -264,8 +333,9 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
   function createCollection<Entity>(
     spec: SyncCollectionSpec<Entity>,
     name: string,
+    initial: readonly SyncCollectionEntry<Entity>[] | undefined,
   ): { runtime: Runtime; handle: SyncCollection<Entity> } {
-    const base = new Map<string, { version: string; entity: Entity }>();
+    const base = seededCollection(spec, initial);
     const overlays = new Overlays<Entity>();
     const listeners = new Listeners();
     let status: SyncStatus = "idle";
@@ -322,6 +392,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       status: () => status,
       values,
       get: view,
+      entries: () => [...base].map(([key, entry]) => ({ key, version: entry.version, entity: entry.entity })),
       subscribe: (listener) => listeners.add(listener),
       mutate: (mutation) =>
         withOverlay(
@@ -407,6 +478,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
     limit: number,
     maxRows: number | null,
     decodeMeta: ((value: unknown) => Meta) | undefined,
+    initial: SyncLogCheckpoint<Entity> | undefined,
   ): { runtime: Runtime; handle: SyncLog<Entity, Meta> } {
     let base = new Map<string, SyncLogEntry<Entity>>();
     let references = new Map<string, Entity>();
@@ -426,11 +498,23 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
     let loading: Promise<void> | null = null;
     let snapshot: readonly SyncLogEntry<Entity>[] | null = null;
     let referenceSnapshot: ReadonlyMap<string, Entity> | null = null;
+    if (initial && isValidCheckpoint(spec, initial)) {
+      for (const row of initial.rows) base.set(row.key, { key: row.key, order: row.order, entity: row.entity });
+      for (const [key, entity] of initial.references) references.set(key, entity);
+      cursor = initial.cursor;
+      olderCursor = initial.olderCursor;
+      complete = initial.complete;
+    }
 
     function changed(): void {
       snapshot = null;
       referenceSnapshot = null;
       listeners.notify();
+    }
+
+    function checkpoint(): SyncLogCheckpoint<Entity> | null {
+      if (status !== "synced" || cursor === null) return null;
+      return { cursor, olderCursor, complete, rows: [...base.values()], references: [...references] };
     }
 
     function referenceView(): ReadonlyMap<string, Entity> {
@@ -688,6 +772,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       olderCursor: () => olderCursor,
       references: referenceView,
       loadOlder,
+      checkpoint,
       subscribe: (listener) => listeners.add(listener),
       mutate: (mutation) =>
         withOverlay(
@@ -748,13 +833,17 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
   }
 
   return {
-    collection<Entity>(spec: SyncCollectionSpec<Entity>, param?: string | null): SyncCollection<Entity> {
-      return register(createCollection(spec, syncName(spec.name, param)));
+    collection<Entity>(
+      spec: SyncCollectionSpec<Entity>,
+      param?: string | null,
+      collectionOptions?: SyncCollectionOptions<Entity>,
+    ): SyncCollection<Entity> {
+      return register(createCollection(spec, syncName(spec.name, param), collectionOptions?.initial));
     },
     log<Entity, Meta = unknown>(
       spec: SyncLogSpec<Entity>,
       param: string,
-      logOptions?: SyncLogOptions<Meta>,
+      logOptions?: SyncLogOptions<Entity, Meta>,
     ): SyncLog<Entity, Meta> {
       const limit = boundedLimit(logOptions?.limit);
       return register(
@@ -764,6 +853,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
           limit,
           windowRows(limit, logOptions?.maxRows),
           logOptions?.decodeMeta,
+          logOptions?.initial,
         ),
       );
     },

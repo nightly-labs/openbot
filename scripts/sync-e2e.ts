@@ -56,13 +56,14 @@ import {
 import {
   decodeSyncServerMessage,
   SYNC_CAPABILITY,
+  type SyncClientMessage,
   type SyncKeyVersion,
   type SyncServerMessage,
 } from "@openbot/contracts/team-protocol/sync-v1";
 import { TEAM_OPEN_PROVIDERS_CAPABILITY } from "@openbot/contracts/team-protocol/v8";
 import { TEAM_ABSENT_CAPABILITIES_HEADER, TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import { WORKFLOWS_CAPABILITY, WORKFLOWS_ROUTES } from "@openbot/contracts/team-protocol/workflows-v1";
-import { createSyncClient, type SyncClient } from "@openbot/team-client/sync-client";
+import { createSyncClient, type SyncClient, type SyncCollectionOptions } from "@openbot/team-client/sync-client";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentService } from "../src/backend/agent-service";
@@ -996,6 +997,102 @@ try {
       await socket.close();
       client.dispose();
       return { values: channels.values().map((channel) => channel.name), shownDuringRun };
+    },
+  );
+
+  await step(
+    "seeded store: a client seeded with saved entries sends them as have, stays idle until synced, gets only the changes, and drops an invalid seed",
+    async () => {
+      const synced = (collection: { status(): string; subscribe(listener: () => void): () => void }) =>
+        new Promise<void>((resolveSynced) => {
+          if (collection.status() === "synced") return resolveSynced();
+          const stop = collection.subscribe(() => {
+            if (collection.status() !== "synced") return;
+            stop();
+            resolveSynced();
+          });
+        });
+      const seeded = async (
+        initial: SyncCollectionOptions<ReturnType<typeof CHANNELS_SYNC_COLLECTION.decode>> | undefined,
+      ) => {
+        const sent: SyncClientMessage[] = [];
+        const received: SyncServerMessage[] = [];
+        let socket: SyncSocket | null = null;
+        const client = createSyncClient({
+          send: async (message) => {
+            assert.ok(socket, "The client sent before the socket opened.");
+            sent.push(message);
+            socket.send(message);
+          },
+        });
+        const channels = client.collection(CHANNELS_SYNC_COLLECTION, null, initial);
+        return {
+          client,
+          channels,
+          sent,
+          received,
+          open: async () => {
+            socket = await openSync(memberToken, SYNC_CAPABILITIES, (message) => {
+              received.push(message);
+              client.receive(message);
+            });
+            return socket;
+          },
+        };
+      };
+      const first = await seeded(undefined);
+      const firstSocket = await first.open();
+      first.client.resubscribe();
+      await synced(first.channels);
+      const saved = first.channels.entries();
+      assert.ok(saved.length > 1, "The synced store has too few channels for this step.");
+      first.client.dispose();
+      await firstSocket.close();
+      await saveChannel(ownerToken, "channel-open", true, { name: "open-seeded", members: [] });
+
+      const second = await seeded({ initial: saved });
+      assert.equal(second.channels.status(), "idle", "A seeded store must stay idle before it subscribes.");
+      assert.equal(second.channels.entries().length, saved.length, "The store did not keep the seed.");
+      const secondSocket = await second.open();
+      second.client.resubscribe();
+      const subscribe = second.sent.find((message) => message.type === "sync-subscribe");
+      assert.ok(subscribe?.type === "sync-subscribe");
+      assert.equal(subscribe.have.length, saved.length, "The first subscribe did not send the seed as have.");
+      await synced(second.channels);
+      const upserted = second.received.flatMap((message) =>
+        message.type === "sync-changes" && message.collection === CHANNELS_SYNC_COLLECTION.name
+          ? message.upserts.map((upsert) => upsert.key)
+          : [],
+      );
+      assert.deepEqual(upserted, ["channel-open"], "The host sent more than the changed channel.");
+      assert.equal(second.channels.get("channel-open")?.name, "open-seeded");
+      const listed = await listChannels(memberToken);
+      assert.deepEqual(
+        second.channels
+          .values()
+          .map((channel) => channel.id)
+          .sort(),
+        [...listed.keys()].sort(),
+        "The seeded store does not hold the HTTP list.",
+      );
+      second.client.dispose();
+      await secondSocket.close();
+
+      const [entry] = saved;
+      assert.ok(entry);
+      const third = await seeded({
+        initial: [...saved, { key: "channel-not-this-one", version: entry.version, entity: entry.entity }],
+      });
+      assert.equal(third.channels.entries().length, 0, "An invalid seed was kept.");
+      const thirdSocket = await third.open();
+      third.client.resubscribe();
+      const fresh = third.sent.find((message) => message.type === "sync-subscribe");
+      assert.ok(fresh?.type === "sync-subscribe");
+      assert.equal(fresh.have.length, 0, "An invalid seed was sent as have.");
+      await synced(third.channels);
+      third.client.dispose();
+      await thirdSocket.close();
+      return { seeded: saved.length, upserted };
     },
   );
 
