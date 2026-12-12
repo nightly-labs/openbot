@@ -697,8 +697,12 @@ host route [`route-whatsapp-status-reactions.ts`](../../src/main/team-api/route-
 reads and sets, for each WhatsApp number, whether OpenBot puts status reactions on a message: 👀 when
 it arrives, then ✅, ❌ or 🫡 when the request ends. The setting is on by default and is kept with the
 number's connection values, so it needs no migration. `MessagingService` reads it at each reaction,
-so with the setting off a WhatsApp message gets no reaction, and the posts do not change. A removal
-still goes out, so a request that started before the setting went off loses its 👀 at its end. In a
+so with the setting off a WhatsApp message gets no reaction, and the posts do not change. With the
+setting off, and in a group that answers every message, a removal goes out only for a 👀 that this
+run of `MessagingService` added (`#receivedReactions`). So a request that started before the setting
+went off loses its 👀 at its end, and a message without a 👀 gets no reaction event: WhatsApp sends an
+empty reaction to the other person, and a menu chatbot answers it (#29272). A 👀 from before a restart
+stays when the setting is off at the end of its request. In a
 quiet chat of a personal number, a failed or stopped request then shows nothing to the other person. With both this setting and “Working on it…”
 off, only the answer shows that OpenBot read the message. A client reads this list and merges it into
 the released overview (`withWhatsAppStatusReactions`), and hides the switch while the host does not

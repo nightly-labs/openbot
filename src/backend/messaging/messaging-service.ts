@@ -218,6 +218,7 @@ export class MessagingService {
   readonly #finalFailures = new Map<string, number>();
   readonly #chains = new Map<string, Deferred.Deferred<void>>();
   readonly #recent = new Set<string>();
+  readonly #receivedReactions = new Set<string>();
   readonly #orchestratorLock = Semaphore.makeUnsafe(1);
   readonly #unsubscribe: Array<() => void> = [];
   readonly #ingress: MessagingIngress | null;
@@ -661,9 +662,32 @@ export class MessagingService {
     reaction: StatusReaction,
     on: boolean,
   ): Effect.Effect<void> {
-    if (on && this.#whatsapp?.statusReactions(live.record.connectionId) === false) return Effect.void;
-    if (on && this.#whatsapp?.everyMessageGroup(live.record.connectionId, target.platformChannelId)) return Effect.void;
-    return live.adapter.react(target, messageId, reaction, on).pipe(Effect.catch(() => Effect.void));
+    const received = reaction === "received";
+    const key = `${live.record.connectionId}:${messageId}`;
+    const removesOwnReaction = !on && received && this.#receivedReactions.has(key);
+    if (!removesOwnReaction && !this.#sendsStatusReactions(live.record.connectionId, target)) return Effect.void;
+    if (on && received) this.#rememberReceivedReaction(key);
+    const forget = Effect.sync(() => {
+      this.#receivedReactions.delete(key);
+    });
+    return live.adapter.react(target, messageId, reaction, on).pipe(
+      Effect.tap(() => (!on && received ? forget : Effect.void)),
+      Effect.catch(() => (on && received ? forget : Effect.void)),
+    );
+  }
+
+  #sendsStatusReactions(connectionId: string, target: MessageTarget): boolean {
+    return (
+      this.#whatsapp?.statusReactions(connectionId) !== false &&
+      this.#whatsapp?.everyMessageGroup(connectionId, target.platformChannelId) !== true
+    );
+  }
+
+  #rememberReceivedReaction(key: string): void {
+    this.#receivedReactions.add(key);
+    if (this.#receivedReactions.size <= RECENT_MESSAGES) return;
+    const oldest = this.#receivedReactions.values().next().value;
+    if (oldest !== undefined) this.#receivedReactions.delete(oldest);
   }
 
   #quietEnd(connectionId: string, target: MessageTarget): boolean {
