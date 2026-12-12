@@ -198,6 +198,7 @@ export const messages = {
   "provider.effort.xhigh": "Очень высокий",
   "provider.effort.max": "Максимум",
   "provider.effort.ultra": "Ультра",
+  "provider.effort.persistent": "Непрерывный",
   "provider.museKey.title": "Ключ API Meta для Muse",
   "provider.museKey.description": "Сохраните ключ API Meta на хосте или войдите через CLI Muse.",
   "provider.museKey.label": "Ключ API Meta",

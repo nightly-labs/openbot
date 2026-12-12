@@ -62,7 +62,7 @@ const FailureProperties = Schema.Struct({
   ...NotificationMetadata.fields,
   area: Schema.optional(Schema.Literal("agent")),
   reasoning_effort: Schema.optional(
-    Schema.Literals(["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"]),
+    Schema.Literals(["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra", "persistent"]),
   ),
   severity: Schema.Literals(["error", "warning"]),
   presentation: Schema.optional(Schema.Literals(["toast", "banner", "alert"])),
@@ -90,7 +90,7 @@ export const ANALYTICS_GENERATIONS = {
   desktop_host: 25,
   desktop: 15,
   web: 3,
-  mobile: 8,
+  mobile: 9,
 } as const satisfies Record<Report["surface"], number>;
 
 const FAILURE_CODES = new Set([

@@ -1073,6 +1073,13 @@ text do not change. A released peer that saves an agent with the changed level r
 level. The WebRTC host peer sends the local request and the events socket with the peer's
 capabilities, so a relayed peer gets the same levels.
 
+`reasoning-efforts-v2` (protocol 10, `team-protocol/reasoning-efforts-v2.ts`) adds `persistent`, the
+Codex Persistent mode of GPT-6.3 Astra. The host sends `persistent` only to a peer that has both
+capabilities. A peer with only `reasoning-efforts-v1` gets `ultra`, and a peer without either gets
+`max`. A client offers `persistent` only when the host lists it for the model. A workflow step does
+not offer `persistent`, so `WORKFLOW_FORMAT` does not change. A Codex turn with `persistent` can stay
+silent for up to 25 hours before the host stops it as stalled, because the mode waits up to 24 hours.
+
 ### Context usage
 
 `context-usage-v1` carries how full the context window of each agent is, so a desktop joined to a

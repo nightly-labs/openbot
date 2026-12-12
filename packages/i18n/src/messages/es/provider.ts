@@ -187,6 +187,7 @@ export const messages = {
   "provider.effort.xhigh": "Muy alto",
   "provider.effort.max": "Máximo",
   "provider.effort.ultra": "Ultra",
+  "provider.effort.persistent": "Persistente",
   "provider.museKey.title": "Clave de API de Meta para Muse",
   "provider.museKey.description":
     "Guarda una clave de API de Meta en el host o usa la CLI de Muse para iniciar sesión.",

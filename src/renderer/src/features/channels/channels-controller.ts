@@ -5,6 +5,7 @@ import {
   type ChannelPage,
   type ChannelSummary,
   closedChannelTaskSequences,
+  earlierChannelMessages,
   mergeChannelTasks,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
@@ -13,7 +14,6 @@ import { currentText } from "@openbot/ui/text";
 import { createEffect, createStore, flush, onSettled, reconcile, snapshot, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { type DesktopAnalyticsProperties, desktopAnalytics } from "../../analytics";
-import { mergeChannelPage } from "./channel-page-merge";
 
 function takeOlderWindow(target: ChannelPage, source: ChannelPage): void {
   target.olderCursor = source.olderCursor;
@@ -300,22 +300,21 @@ export function createChannelsController(env: ChannelsEnvironment) {
           if (failedCommand?.channelId === selected) failedCommand = null;
         }
         if (page && state.page?.channel.id === page.channel.id) {
-          const merged =
-            (replaceLoadedPage && state.page.channel.revision !== page.channel.revision) || page.olderCursor === null
-              ? { messages: page.messages, takeFetchedCursor: true }
-              : mergeChannelPage(state.page.messages, page.messages);
-          const kept = merged.messages.slice(0, merged.messages.length - page.messages.length);
+          const kept =
+            replaceLoadedPage && state.page.channel.revision !== page.channel.revision
+              ? []
+              : earlierChannelMessages(state.page, page);
           const held = snapshot(state.page.tasks);
           const tasks = mergeChannelTasks(page.tasks, held, kept);
           closed = closedChannelTaskSequences(page.tasks, held, kept);
-          reconcile(merged.messages, "id")(state.page.messages);
+          reconcile(kept.length ? [...kept, ...page.messages] : page.messages, "id")(state.page.messages);
           reconcile(tasks, "id")(state.page.tasks);
           Object.assign(state.page, { channel: page.channel, throughSequence: page.throughSequence });
           if (page.waits === undefined) delete state.page.waits;
           else state.page.waits = page.waits;
           if (page.startingTaskIds === undefined) delete state.page.startingTaskIds;
           else state.page.startingTaskIds = page.startingTaskIds;
-          if (merged.takeFetchedCursor) takeOlderWindow(state.page, page);
+          if (!kept.length) takeOlderWindow(state.page, page);
         } else if (withPage || !selectedExists) state.page = page;
         if (withPage || !selectedExists) state.loading = false;
         if (!failedCommand && withPage) state.error = null;

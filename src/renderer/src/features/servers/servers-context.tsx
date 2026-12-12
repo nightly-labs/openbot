@@ -16,7 +16,7 @@ import { actionToast } from "../../action-toast";
 import { FALLBACK_HOST_STATUS } from "../../app-defaults";
 import { createSimpleContext } from "../../simple-context";
 import { sameData } from "../agents/agent-runtime-snapshot";
-import { refreshEndedPlansOnFocus } from "./ServerPlanReminder";
+import { refreshEndedPlansOnFocus, refreshMissingPlanDates } from "./ServerPlanReminder";
 import {
   olderAppSide,
   remoteUpdateServer,
@@ -304,20 +304,19 @@ const Servers = createSimpleContext({
         .then(setHostStatus)
         .catch(() => undefined);
       void refreshHostedServersAvailable();
-      let signedInUserId: string | null = null;
+      let signedInUserId: string | null | undefined;
       const unsubscribeAuth = serversPort().auth.onEvent((state) => {
         if (state.status !== "signed_in" && state.status !== "signed_out") return;
         const userId = state.status === "signed_in" ? state.user.id : null;
         if (userId === signedInUserId) return;
         signedInUserId = userId;
         refreshRecovery();
+        hostedListRequest += 1;
+        setHostedServersAvailable(false);
+        setHostedServerIds(new Set<string>());
+        setPlanDeletesAtById(new Map());
+        setHostedServersLoaded(false);
         if (userId) void refreshHostedServersAvailable();
-        else {
-          setHostedServersAvailable(false);
-          setHostedServerIds(new Set<string>());
-          setPlanDeletesAtById(new Map());
-          setHostedServersLoaded(false);
-        }
       });
       const stopPlanRefresh = refreshEndedPlansOnFocus(
         () => untrack(planDeletesAtById).size > 0,
@@ -346,14 +345,7 @@ const Servers = createSimpleContext({
       return list.available;
     }
 
-    createEffect(
-      () =>
-        hostedServersLoaded() &&
-        servers().some((server) => server.hostedIssue === "plan_ended" && !planDeletesAtById().has(server.id)),
-      (dateMissing) => {
-        if (dateMissing) void refreshHostedServersAvailable();
-      },
-    );
+    refreshMissingPlanDates(servers, hostedServersLoaded, planDeletesAt, refreshHostedServersAvailable);
 
     createEffect(
       () => {

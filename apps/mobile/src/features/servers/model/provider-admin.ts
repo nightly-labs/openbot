@@ -54,6 +54,7 @@ import {
 import { isOneOf } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { ACP_REGISTRY_CAPABILITY, ACP_REGISTRY_ROUTES } from "@openbot/contracts/team-protocol/acp-registry-v1";
+import { ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-account-code-sign-in-v1";
 import { ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-code-sign-in-v1";
 import { CACHE_EXPIRY_COMPACTION_CAPABILITY } from "@openbot/contracts/team-protocol/cache-expiry-compaction-v1";
 import { CLAUDE_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/claude-api-key-v1";
@@ -534,7 +535,11 @@ export function createProviderAdmin(request: TeamApiRequest, capabilities: reado
             ? {
                 offered: (provider: AgentProviderId): boolean => {
                   const codeSignIn = agentProviderDescriptor(provider).accountCodeSignIn;
-                  return codeSignIn === "device" || (codeSignIn === "paste" && has(PROVIDERS_SIGN_IN_V3_CAPABILITY));
+                  return (
+                    codeSignIn === "device" ||
+                    (codeSignIn === "paste" && has(PROVIDERS_SIGN_IN_V3_CAPABILITY)) ||
+                    (provider === "antigravity" && has(ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN_CAPABILITY))
+                  );
                 },
                 start: (provider: AgentProviderId, accountId: string | null): Promise<ProviderAccountCodeLoginStart> =>
                   runTeamRequest(startProviderAccountCodeLogin(request, { provider, accountId })),

@@ -441,6 +441,7 @@ When a dev command or the dev app does not behave as expected, read
 | `bun run remote:up` | Build and start the self-hosted Signal, coturn, and ACME stack. |
 | `bun run remote:check` | Check the Remote API and both Docker Compose configurations. |
 | `bun run remote:check:compose` | Validate both Docker Compose configurations alone, without a running daemon. |
+| `bun run test:signal` | Check Signal and the encrypted Team relay with local services. Add `--desktop-relay` to test the desktop connection in Chrome. |
 | `bun run remote:update` | Update Signal, then drain and update the single coturn instance. |
 | `bun run dev:all` | Start the Auth API, Signal service, and single local Electron instance. |
 | `bun run dev --tunnel` | Start the same stack with two `cloudflared` quick tunnels, one to Signal and one to the local account API, and give their HTTPS addresses to Mobile Connect and to the Signal tickets. The Apple Watch direct link accepts only HTTPS, so use it to test that link locally. Install `cloudflared` first. It cannot be used with `--slack` or `--hosting=test`. The tunnels get new addresses at each start, so a phone or simulator must sign out and pair again after a restart; keep the stack running while you rebuild the app. |
@@ -515,9 +516,10 @@ When a dev command or the dev app does not behave as expected, read
 | `bun run test:storage-live` | **Online/manual:** verify isolated Codex and Claude turns in a temporary SQLite database. |
 
 Publishing never creates a second OpenBot instance. The host keeps its Team API on loopback. A hidden,
-sandboxed Electron page connects it to invited clients through WebRTC. Signal carries only connection
-setup messages. Team data uses direct DataChannels when possible and the project coturn service when
-direct ICE fails. Cloudflare stores accounts, configuration, memberships, invitations, logical session
+sandboxed Electron page connects it to invited clients through WebRTC, directly or through coturn.
+If the data channels take more than two seconds to open, supported peers also try an end-to-end
+encrypted [WebSocket relay](remote/README.md#team-relay) through Signal. Private network mode disables
+both relays. Cloudflare stores accounts, configuration, memberships, invitations, logical session
 records, and public assets. It does not carry chats, files, commands, or remote desktop media.
 
 The development runner advertises both Mobile Connect and its Signal service on the preferred private

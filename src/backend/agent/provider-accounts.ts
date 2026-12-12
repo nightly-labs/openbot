@@ -365,7 +365,15 @@ export class ProviderAccounts {
                   openSignInPage: {
                     site: "google",
                     open: openExternal,
-                    ...(onHost ? { otherDevice: sourceText("error.provider.geminiOtherDeviceAccount") } : {}),
+                    ...(onHost
+                      ? {
+                          otherDevice: sourceText(
+                            added
+                              ? "error.provider.geminiOtherDeviceAccount"
+                              : "error.provider.geminiOtherDeviceUseCode",
+                          ),
+                        }
+                      : {}),
                   },
                 }
               : {}),

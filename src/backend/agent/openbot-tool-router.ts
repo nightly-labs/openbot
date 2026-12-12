@@ -396,6 +396,10 @@ const AGENT_MEMORY_TOOLS: ReadonlySet<string> = new Set([
 
 const LISTED_DESCRIPTION_LENGTH = 300;
 
+const MARKETPLACE_APP_PLATFORMS: Readonly<Record<string, readonly string[]>> = {
+  whatsapp: ["whatsapp", "whatsapp-agent"],
+};
+
 const PIN_REFUSALS: Record<AgentPinRefusal, string> = {
   "not-found": "That message cannot be pinned: it is still streaming, it is a status line, or it was deleted.",
   limit: "This chat has 50 pins, the most it keeps. Ask the user which pin to remove, or unpin one of yours.",
@@ -3142,9 +3146,10 @@ export class OpenBotToolRouter {
           detail: { appId },
         });
       };
+      const appPlatforms = MARKETPLACE_APP_PLATFORMS[args.app] ?? [args.app];
       const enabled = this.#messaging.store
         .connections()
-        .filter((record) => record.enabled && record.lastErrorCode === null && record.platform === args.app);
+        .filter((record) => record.enabled && record.lastErrorCode === null && appPlatforms.includes(record.platform));
       const connected = enabled.filter((record) => !this.#messaging.keysUnreadable(record.connectionId));
       const connection = connected[0];
       if (connection) {

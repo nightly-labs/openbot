@@ -483,7 +483,8 @@ export const messages = {
     "这台电脑没有可用于 Google 登录的浏览器。请选择“用验证码登录”，在任意设备上打开链接，然后粘贴验证码。",
   "error.provider.geminiOtherDeviceUseCode":
     "Gemini 只能在运行它的电脑上显示登录页面。请选择“用验证码登录”，在任意设备上打开链接，然后粘贴验证码。",
-  "error.provider.geminiOtherDeviceAccount": "Gemini 只能在运行它的电脑上显示登录页面。请在那台电脑上添加此账号。",
+  "error.provider.geminiOtherDeviceAccount":
+    "Gemini 只能在运行它的电脑上显示登录页面。请选择“用验证码添加账号”，在任意设备上打开链接，然后粘贴验证码。",
   "error.provider.geminiBrowserUnavailable":
     "Gemini 无法打开登录页面。请安装浏览器和 xdg-utils，然后在这台主机的桌面会话中连接。没有桌面的服务器无法完成此登录。",
   "error.provider.geminiBrowserOpenFailed": "Gemini 无法在浏览器中打开登录页面。请检查默认浏览器，然后重新连接。",

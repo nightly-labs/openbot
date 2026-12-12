@@ -243,6 +243,7 @@ import {
   AGENT_WAITS_REQUEST_TEXT_LIMIT,
   AGENT_WAITS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-waits-v1";
+import { ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-account-code-sign-in-v1";
 import { ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-code-sign-in-v1";
 import { ATTACHMENT_PREVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import {
@@ -4344,13 +4345,13 @@ try {
         },
         startProviderAccountCodeLogin: (provider, accountId) => {
           record("startProviderAccountCodeLogin", { provider, accountId });
-          if (provider === "claude") {
+          if (provider === "claude" || provider === "antigravity") {
             codeSignInAccount = accountId ?? CODE_ACCOUNT;
             return Effect.succeed({
               accountId: codeSignInAccount,
               start: {
                 kind: "paste" as const,
-                verificationUrl: "https://claude.ai/oauth/authorize",
+                verificationUrl: provider === "claude" ? "https://claude.ai/oauth/authorize" : GOOGLE_SIGN_IN_PAGE,
                 expiresAt: clock + 900_000,
               },
             });
@@ -7802,6 +7803,37 @@ try {
         isDeepStrictEqual(submitted.body, {}) &&
         isDeepStrictEqual(callsOf("submitProviderAccountCodeLogin").at(-1), [{ ...claude, code: pasteCode }]),
       [summary(pasteStarted), summary(submitted)],
+    );
+    const gemini = { provider: "antigravity", accountId: CODE_ACCOUNT };
+    const geminiPeer = {
+      capabilities: [PROVIDER_ACCOUNT_CODE_CAPABILITY, ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    };
+    const geminiStarted = await call("POST", start, {
+      token: adaToken,
+      json: { provider: "antigravity", accountId: null },
+      ...geminiPeer,
+    });
+    const geminiSubmitted = await call("POST", submit, {
+      token: adaToken,
+      json: { ...gemini, code: pasteCode },
+      ...geminiPeer,
+    });
+    const geminiCancelled = await call("POST", cancel, { token: adaToken, json: gemini, ...geminiPeer });
+    check(
+      "an admin adds a Gemini account with a code: the host gets the Google link, the code and the cancel",
+      isDeepStrictEqual(geminiStarted.body, {
+        accountId: CODE_ACCOUNT,
+        start: { kind: "paste", verificationUrl: GOOGLE_SIGN_IN_PAGE, expiresAt: clock + 900_000 },
+      }) &&
+        isDeepStrictEqual(callsOf("startProviderAccountCodeLogin").at(-1), [
+          { provider: "antigravity", accountId: null },
+        ]) &&
+        geminiSubmitted.status === 200 &&
+        isDeepStrictEqual(callsOf("submitProviderAccountCodeLogin").at(-1), [{ ...gemini, code: pasteCode }]) &&
+        geminiCancelled.status === 200 &&
+        isDeepStrictEqual(callsOf("cancelProviderAccountSignIn").at(-1), [gemini]),
+      [summary(geminiStarted), summary(geminiSubmitted), summary(geminiCancelled)],
     );
   }
 
@@ -13518,6 +13550,12 @@ try {
       list(field(newest.body, "capabilities")).includes(ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY) &&
         older.status === 200 &&
         !list(field(older.body, "capabilities")).includes(ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY),
+      [summary(newest), summary(older)],
+    );
+    check(
+      "the host advertises antigravity-account-code-sign-in-v1 to a protocol 10 peer only",
+      list(field(newest.body, "capabilities")).includes(ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN_CAPABILITY),
       [summary(newest), summary(older)],
     );
     const v10 = {
