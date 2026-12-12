@@ -156,6 +156,22 @@ async function heldReadThread(
   return { client, thread, log: heldLog };
 }
 
+async function stopWindowlessClient(): Promise<AgentClient> {
+  const executable = join(root, "stop-windowless", "bin", "opencode");
+  await installFakeAgent(executable, "opencode-background-turn", { FAKE_RELEASE: release, FAKE_LOG: log });
+  const client = new AcpAgentClient({ executable, version: "2.2.0", source: "managed" }, 10_000, {
+    provider: "opencode",
+    flavor: OPENCODE_ACP_FLAVOR,
+    argv: ["acp"],
+    env: {},
+    signInMessage: "Sign in to the fake agent.",
+    stoppedOutputMs: 0,
+  });
+  clients.push(client);
+  client.start();
+  return client;
+}
+
 try {
   const workspace = join(root, "workspace");
   await mkdir(workspace);
@@ -347,6 +363,48 @@ try {
       .map((item) => item?.text),
     ["The background task finished: DONE."],
     "The answer after a background image job shows in the chat.",
+  );
+
+  const stopping = await stopWindowlessClient();
+  const seventh = await startThread(stopping, { cwd: workspace });
+  const seven = record(stopping, seventh);
+  const started = await runCauseEffect(
+    stopping.request(
+      "turn/start",
+      { threadId: seventh, input: [{ type: "text", text: "hold", text_elements: [] }] },
+      (value) => value,
+    ),
+  );
+  const heldTurnId = getString(getRecord(started, "turn"), "id");
+  assert.ok(heldTurnId, "The held turn has an id.");
+  await seven.until(
+    "the background command of the held turn",
+    (event) => event.turnId === heldTurnId && event.method === "item/completed" && event.item?.id === "msg_1_task",
+  );
+  await runCauseEffect(stopping.request("turn/interrupt", { threadId: seventh, turnId: heldTurnId }, (value) => value));
+  const heldEnded = await seven.until(
+    "the stopped held turn's end",
+    (event) => event.method === "turn/completed" && event.turnId === heldTurnId,
+  );
+  assert.equal(heldEnded.status, "interrupted");
+  await writeFile(join(release, `${seventh}.start`), "");
+  await writeFile(join(release, seventh), "");
+  await loadedAfterEnd(seventh);
+  assert.equal(
+    seven.events.filter((event) => event.method === "turn/started" && event.unprompted).length,
+    0,
+    "A background result after Stop does not start a turn in the stopped chat, also with no stop window.",
+  );
+  assert.ok(
+    !seven.events.some((event) => event.item?.text === "The background task finished: DONE."),
+    "A background result after Stop is not shown.",
+  );
+  const afterStop = await runTurn(stopping, seventh, { text: "ping" });
+  assert.equal(afterStop.reply, "pong", "The next message after Stop runs and shows its answer.");
+  assert.equal(
+    seven.events.filter((event) => event.method === "turn/started" && event.unprompted).length,
+    0,
+    "The next message does not bring back the hidden background result.",
   );
 
   const held = await heldReadThread("held-read", workspace, {});
