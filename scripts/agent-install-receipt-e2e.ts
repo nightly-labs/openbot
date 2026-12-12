@@ -29,8 +29,11 @@ interface ScenarioOptions {
   modifiedSkills?: boolean;
   keptRoutine?: boolean;
   renamedRoutine?: boolean;
+  listingPicture?: boolean;
   receiptAttempts?: number;
 }
+
+type AgentProfile = Pick<AgentSummary, "name" | "title" | "description" | "avatarSeed" | "avatarHue" | "avatarUrl">;
 
 interface ScenarioState {
   service: AgentMarketplaceService;
@@ -40,6 +43,7 @@ interface ScenarioState {
   skillInstalls: string[];
   skillUninstalls: string[];
   receipts: string[];
+  pictureDownloads: string[];
 }
 
 interface CaseReport {
@@ -99,6 +103,24 @@ const pausedDetail: MarketplaceAgentDetail = {
   activeRoutineCount: 0,
   routines: detail.routines.map((routine) => ({ ...routine, active: false })),
 };
+const listingProfile: AgentProfile = {
+  name: detail.name,
+  title: detail.title,
+  description: detail.description,
+  avatarSeed: detail.avatarSeed,
+  avatarHue: detail.avatarHue,
+  avatarUrl: null,
+};
+const customProfile: AgentProfile = {
+  name: "My agent",
+  title: "My role",
+  description: "My own instructions.",
+  avatarSeed: "my-face",
+  avatarHue: 215,
+  avatarUrl: "openbot-avatar://receipt-old-agent?v=custom",
+};
+const LISTING_PICTURE = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const LISTING_PICTURE_URL = "openbot-avatar://listing-picture";
 const timezone = "UTC";
 const DROPPED_SKILL_ID = "receipt-dropped-skill";
 const report: { status: "running" | "pass" | "fail"; cases: CaseReport[] } = { status: "running", cases: [] };
@@ -124,12 +146,15 @@ function summary(id: string, workspace: string, values: Partial<AgentSummary>): 
   };
 }
 
-function assertSaved(state: Pick<ScenarioState, "agents" | "routines">, agentId: string): AgentSummary {
+function assertSaved(
+  state: Pick<ScenarioState, "agents" | "routines">,
+  agentId: string,
+  profile: AgentProfile = listingProfile,
+): AgentSummary {
   const agent = state.agents.get(agentId);
   assert.ok(agent);
-  assert.equal(agent.name, detail.name);
-  assert.equal(agent.title, detail.title);
-  assert.equal(agent.description, detail.description);
+  const { name, title, description, avatarSeed, avatarHue, avatarUrl } = agent;
+  assert.deepEqual({ name, title, description, avatarSeed, avatarHue, avatarUrl }, profile);
   const source = agent.marketplaceSource;
   assert.ok(source);
   assert.equal(source.listingId, detail.id);
@@ -159,10 +184,22 @@ async function scenario(
   const skillInstalls: string[] = [];
   const skillUninstalls: string[] = [];
   const receipts: string[] = [];
+  const pictureDownloads: string[] = [];
+  const installProfile = options.listingPicture
+    ? { ...listingProfile, avatarUrl: LISTING_PICTURE_URL }
+    : listingProfile;
   let phase = "service setup";
   let receiptAttempts = 0;
-  const listing = options.keptRoutine ? pausedDetail : detail;
+  const listing = options.keptRoutine
+    ? pausedDetail
+    : options.listingPicture
+      ? { ...detail, avatarUrl: `/v1/marketplace/agents/${detail.id}/avatar?v=${detail.versionId}` }
+      : detail;
   class ReceiptAuth extends CentralAuthManager {
+    override readonly downloadAuthorized: CentralAuthManager["downloadAuthorized"] = (path) => {
+      pictureDownloads.push(path);
+      return Effect.succeed(LISTING_PICTURE);
+    };
     override requestAuthorized<T>(
       path: string,
       init: RequestInit,
@@ -180,7 +217,7 @@ async function scenario(
         const { receiptId } = decodeReceipt(init.body);
         const saved = [...agents.values()].filter((agent) => agent.marketplaceSource?.listingId === detail.id);
         assert.equal(saved.length, 1);
-        assertSaved({ agents, routines }, saved[0]?.id ?? "");
+        assertSaved({ agents, routines }, saved[0]?.id ?? "", installProfile);
         if (options.receiptDefect) return yield* Effect.die(new Error("Test receipt defect."));
         if (options.receiptInterrupt) return yield* Effect.interrupt;
         receipts.push(receiptId);
@@ -210,20 +247,14 @@ async function scenario(
         agents.set(agent.id, agent);
         return agent;
       }),
-    updateAgent: ({ agentId, ...profile }) =>
-      Effect.sync(() => {
-        const agent = agents.get(agentId);
-        assert.ok(agent);
-        const next = { ...agent, ...profile };
-        agents.set(agentId, next);
-        return next;
-      }),
     setAvatar: (agentId, image) =>
       Effect.sync(() => {
-        assert.equal(image, null);
+        if (image) assert.equal(image.mimeType, "image/png");
         const agent = agents.get(agentId);
         assert.ok(agent);
-        return agent;
+        const next = { ...agent, avatarUrl: image ? LISTING_PICTURE_URL : null };
+        agents.set(agentId, next);
+        return next;
       }),
     createRoutine: (routine) => {
       const id = randomUUID();
@@ -277,6 +308,7 @@ async function scenario(
     if (options.update) {
       const oldRoutineId = randomUUID();
       const old = summary("receipt-old-agent", workspace, {
+        ...customProfile,
         marketplaceSource: {
           listingId: detail.id,
           versionId: "receipt-listing-version-1",
@@ -303,7 +335,16 @@ async function scenario(
     }
     phase = "install";
     const result = await Effect.runPromiseExit(service.install(input));
-    const state: ScenarioState = { service, result, agents, routines, skillInstalls, skillUninstalls, receipts };
+    const state: ScenarioState = {
+      service,
+      result,
+      agents,
+      routines,
+      skillInstalls,
+      skillUninstalls,
+      receipts,
+      pictureDownloads,
+    };
     phase = "case checks";
     await check(state, input);
     phase = "receipt attempt count check";
@@ -374,7 +415,7 @@ await scenario("skill install failure", { skillFailure: true, receiptAttempts: 0
 await scenario("update sends no receipt", { update: true, receiptAttempts: 0 }, async (state, input) => {
   assert.ok(Exit.isSuccess(state.result));
   assert.equal(state.result.value.agent.id, input.agentId);
-  assertSaved(state, input.agentId ?? "");
+  assertSaved(state, input.agentId ?? "", customProfile);
   assert.equal(state.agents.size, 1);
   assert.equal(state.routines.size, detail.routines.length);
   assert.deepEqual(state.receipts, []);
@@ -384,7 +425,7 @@ await scenario(
   { update: true, modifiedSkills: true, receiptAttempts: 0 },
   async (state, input) => {
     assert.ok(Exit.isSuccess(state.result));
-    const agent = assertSaved(state, input.agentId ?? "");
+    const agent = assertSaved(state, input.agentId ?? "", customProfile);
     assert.equal(agent.marketplaceSource?.versionId, detail.versionId);
     assert.deepEqual(state.skillInstalls, []);
     assert.deepEqual(state.skillUninstalls, []);
@@ -417,11 +458,27 @@ await scenario(
   { update: true, renamedRoutine: true, receiptAttempts: 0 },
   async (state, input) => {
     assert.ok(Exit.isSuccess(state.result));
-    assertSaved(state, input.agentId ?? "");
+    assertSaved(state, input.agentId ?? "", customProfile);
     assert.equal(state.routines.size, 2);
     assert.ok([...state.routines.values()].some((routine) => routine.name === "My check" && routine.active));
   },
 );
+await scenario(
+  "update keeps the user's name, role and picture",
+  { update: true, listingPicture: true, receiptAttempts: 0 },
+  async (state, input) => {
+    assert.ok(Exit.isSuccess(state.result));
+    const agent = assertSaved(state, input.agentId ?? "", customProfile);
+    assert.equal(agent.marketplaceSource?.versionId, detail.versionId);
+    assert.deepEqual(state.pictureDownloads, []);
+  },
+);
+await scenario("install uses the listing picture", { listingPicture: true }, async (state, input) => {
+  assert.ok(Exit.isSuccess(state.result));
+  assertSaved(state, state.result.value.agent.id, { ...listingProfile, avatarUrl: LISTING_PICTURE_URL });
+  assert.equal(state.pictureDownloads.length, 1);
+  assert.deepEqual(state.receipts, [input.receiptId]);
+});
 await scenario("receipt defect", { receiptDefect: true }, async (state) => {
   assert.ok(Exit.hasDies(state.result));
   keptAfterReceiptError(state);

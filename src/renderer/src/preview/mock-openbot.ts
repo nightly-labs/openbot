@@ -2303,11 +2303,6 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         );
         const agent: ClientAgentSummary = {
           ...target,
-          name: detail.name,
-          title: detail.title,
-          description: detail.description,
-          avatarSeed: detail.avatarSeed,
-          avatarHue: detail.avatarHue,
           marketplaceSource: {
             listingId: detail.id,
             versionId: detail.versionId,
