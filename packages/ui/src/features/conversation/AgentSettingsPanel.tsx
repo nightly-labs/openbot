@@ -326,14 +326,13 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
     );
   }
 
+  const advancedMemorySwitch = createMemo(() => props.builtinMemoryEditable === true);
+
   createEffect(
     () => props.reveal,
     (reveal) => {
       if (!reveal) return;
-      const row = agentSettingLinkRow(
-        reveal.settingId,
-        untrack(() => props.builtinMemoryEditable === true),
-      );
+      const row = agentSettingLinkRow(reveal.settingId, untrack(advancedMemorySwitch));
       const pageShown = untrack(page) === row.page;
       setPage(row.page);
       if (untrack(() => props.detailOpen)) return;
