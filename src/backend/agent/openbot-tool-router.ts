@@ -556,7 +556,7 @@ export interface OpenBotToolRouterHooks {
     threadId: string,
     turnId: string,
     channelRun: boolean,
-  ): "quiet" | "shown" | "unanswered" | null;
+  ): "quiet" | "repeated" | "shown" | "unanswered" | null;
   reportRoutineFailure(agentId: string, turnId: string, reason: string, channelRun: boolean): boolean;
   requestNewChat(agentId: string): void;
   steerAgentMessage(recipientAgentId: string, deliveryId: string): Effect.Effect<AgentMessageSteer>;
@@ -2851,6 +2851,7 @@ export class OpenBotToolRouter {
         return openBotToolFailure(
           "Send your result to the teammate who asked with openbot.send_message first, then call this tool again.",
         );
+      if (outcome === "repeated") return openBotToolFailure(QUIET_REPEAT_NOTE);
       if (
         outcome === "quiet" &&
         this.#mailbox
@@ -4781,6 +4782,9 @@ type SentDelivery = QueuedMessageReceipt["deliveries"][number] & {
 };
 
 const QUIET_NOTE = "This turn ends without a message or a notification. End your turn now.";
+
+const QUIET_REPEAT_NOTE =
+  "You already ended this turn with nothing to report. Do not call this tool or any other tool again. End your turn now with no text.";
 
 const QUIET_MARKER_NOTE = `This turn ends without a message or a notification. End your turn now with only ${ROUTINE_NO_UPDATE_MARKER} as your answer: no other text.`;
 
