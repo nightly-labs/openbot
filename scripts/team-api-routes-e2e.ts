@@ -17557,6 +17557,25 @@ try {
         uploads().length === 0,
       [summary(largeExportUnsupported), summary(largeExportMember), summary(largeExport)],
     );
+    const largeBegin = () =>
+      call("POST", INSTANCE_TRANSFER_LARGE_ROUTES.exportBegin, {
+        token: adaToken,
+        json: fullCopyInput,
+        capabilities: [...fullCopyCapabilities, INSTANCE_TRANSFER_LARGE_CAPABILITY],
+      });
+    const [firstBegin, repeatedBegin] = await Promise.all([largeBegin(), largeBegin()]);
+    const joinedId = field(firstBegin.body, "exportId");
+    if (typeof joinedId === "string")
+      await partsCall(adaToken, INSTANCE_TRANSFER_CHUNKS_ROUTES.exportDone, { exportId: joinedId });
+    check(
+      "large transfers: a repeated export start from the same admin while the export is in progress waits for that export and does not start a second one",
+      firstBegin.status === 200 &&
+        repeatedBegin.status === 200 &&
+        typeof joinedId === "string" &&
+        field(repeatedBegin.body, "exportId") === joinedId &&
+        uploads().length === 0,
+      [summary(firstBegin), summary(repeatedBegin)],
+    );
     const applyInput = {
       token: "no-such-token",
       keys: [],

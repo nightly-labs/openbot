@@ -1,5 +1,6 @@
 import { type FileHandle, open } from "node:fs/promises";
 import { crc32 } from "node:zlib";
+import { sourceText } from "@openbot/i18n/source";
 import { isMissingFileError } from "../backend/file-errors";
 
 export type TransferZipEntry = { name: string; executable?: boolean } & (
@@ -246,7 +247,7 @@ function crcBytes(crc: number): Uint8Array {
 async function writeAt(handle: FileHandle, bytes: Uint8Array, position: number): Promise<void> {
   for (let written = 0; written < bytes.length; ) {
     const { bytesWritten } = await handle.write(bytes, written, bytes.length - written, position + written);
-    if (bytesWritten <= 0) throw new Error("The transfer file could not be written.");
+    if (bytesWritten <= 0) throw new Error(sourceText("error.import.transferNoSpace"));
     written += bytesWritten;
   }
 }

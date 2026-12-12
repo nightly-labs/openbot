@@ -233,7 +233,11 @@ export function instanceTransferIpcHandlers({
     }
     requireRemote(serverId);
     if (inParts(serverId))
-      return (await runCauseEffect(downloadTransferInParts(remoteServers, serverId, input, path))).warnings;
+      return (
+        await runCauseEffect(
+          downloadTransferInParts(remoteServers, serverId, input, path, large(serverId) ? "large" : "chunks"),
+        )
+      ).warnings;
     await writeFile(path, await runCauseEffect(remoteServers.downloadInstanceTransfer(serverId, input)));
     return [];
   };

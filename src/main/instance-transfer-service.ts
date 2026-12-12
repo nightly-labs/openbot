@@ -91,6 +91,7 @@ import { zipSync } from "fflate";
 import { isMissingFileError } from "../backend/file-errors";
 import { isPathInside } from "../backend/path-containment";
 import type { ImportedRoutineRun } from "../backend/routine-store";
+import { diskSpace } from "../backend/storage-usage";
 import {
   type ArchiveFile,
   type ArchiveLimits,
@@ -109,7 +110,7 @@ import {
 import type { AgentImportSkills, ChannelActor } from "./agent-import-service";
 import { validTimezone } from "./agent-marketplace-service";
 import { type ArchiveOperationError, archiveCall, archiveFailure, archiveSync } from "./archive-effects";
-import { InstanceTransferChunks } from "./instance-transfer-chunks";
+import { FREE_SPACE_MARGIN_BYTES, InstanceTransferChunks } from "./instance-transfer-chunks";
 import {
   decodeChannelFiles,
   exportChannelMessages,
@@ -2164,12 +2165,15 @@ const writeZipEffect = Effect.fn("InstanceTransfer.writeZip")(function* (
   limits: ArchiveLimits,
 ): Effect.fn.Return<number, ArchiveOperationError> {
   const part = `${path}.part`;
-  const maxBytes = limits.bytes?.limit ?? Number.POSITIVE_INFINITY;
+  const limitBytes = limits.bytes?.limit ?? Number.POSITIVE_INFINITY;
+  const { freeBytes } = yield* diskSpace(dirname(path));
+  const spaceBytes = freeBytes === null ? Number.POSITIVE_INFINITY : Math.max(0, freeBytes - FREE_SPACE_MARGIN_BYTES);
+  const refusal = spaceBytes < limitBytes ? sourceText("error.import.transferNoSpace") : limits.expandedTooLarge;
   return yield* archiveCall(async () => {
     let gone = 0;
     const handle = await open(part, "w");
     try {
-      const zip = new TransferZipWriter(handle, maxBytes, () => new Error(limits.expandedTooLarge));
+      const zip = new TransferZipWriter(handle, Math.min(limitBytes, spaceBytes), () => new Error(refusal));
       for (const entry of entries) if (!(await zip.add(entry))) gone += 1;
       await zip.finish();
     } finally {
