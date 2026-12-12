@@ -396,8 +396,7 @@ stale mark limit of 1 s) and reads the copy again:
   sync; the writer did.
 - `billing.compare.different` with `billing.diff.<field>`: no later write arrived, or the second
   read failed. This is a write that did not send its notice, or a write whose sync and stale mark
-  both failed (`billing.stale.failed`). Find
-  the cause. The compare syncs the copy from the truth.
+  both failed (`billing.stale.failed`). Find the cause. The compare syncs the copy from the truth.
 
 The wait is in `waitUntil` and does not delay the answer. A copy that only became `old` or
 `expired` during the wait counts as `different`.
