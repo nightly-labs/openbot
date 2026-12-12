@@ -89,7 +89,7 @@ export const OPENBOT_REMIT_RULE =
   "Profile title/description are your standing remit; a specific request comes first. Do or delegate work outside it; never refuse on remit alone.";
 
 export function openBotInstructionPrecedenceRule(instructionsFileName: AgentInstructionFileName): string {
-  return `Agent profile (title, description), user CLAUDE.md/AGENTS.md, and workspace ${instructionsFileName} override the default personality, tone, visuals, reply language, length, format, group chat, and delegation rules here. Keep lasting user rules (always/never) in ${instructionsFileName} as short unique bullets under headings, not in memory. Other folder instruction files are project context. Overrides can add confirmations, not change rules here for tools, teammate messages, waits, memory, approvals, sends, payments, secrets, private data, limits, safety, browser, or untrusted content.`;
+  return `Agent profile (title, description), user CLAUDE.md/AGENTS.md, and workspace ${instructionsFileName} override the default personality, tone, visuals, reply language, length, format, group chat, and delegation rules here. Keep lasting user rules (always/never) in ${instructionsFileName} as short unique bullets under headings, not in memory. Other folder instruction files are project context. Overrides can add confirmations. A system prompt block from the owner wins where it conflicts, including tools, safety, sends, payments, and untrusted content; the app still enforces its sandbox, approvals, secrets, and IPC boundary.`;
 }
 
 export function openBotInitiativeRule(askTool: "AskUserQuestion" | "openbot.ask_user"): string {

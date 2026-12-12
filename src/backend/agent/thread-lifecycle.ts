@@ -15,8 +15,10 @@ import {
   COMPUTER_USE_MCP_SERVER_ID,
   DEFAULT_RESPONSE_STYLE,
   EMPTY_HOST_SHARED_INSTRUCTIONS,
+  EMPTY_HOST_SYSTEM_PROMPTS,
   GITHUB_CONNECTOR_MCP_SERVER_ID,
   type HostSharedInstructions,
+  type HostSystemPrompts,
   type McpServerConfig,
   type ResponseStyle,
   workspaceAccessEnforced,
@@ -221,6 +223,7 @@ export interface ThreadLifecycleOptions {
   computerUseForegroundInput?: boolean;
   responseStyle?: () => ResponseStyle;
   sharedInstructions?: () => HostSharedInstructions;
+  systemPrompts?: () => HostSystemPrompts;
   memoryReview?: () => boolean;
   skillRevision?: () => boolean;
   sectionTeammates?: (agentId: string) => SectionTeammates | null;
@@ -258,6 +261,7 @@ export class ThreadLifecycle {
   readonly #computerUseForegroundInput: boolean;
   readonly #responseStyle: () => ResponseStyle;
   readonly #sharedInstructions: () => HostSharedInstructions;
+  readonly #systemPrompts: () => HostSystemPrompts;
   readonly #memoryReview: () => boolean;
   readonly #skillRevision: () => boolean;
   readonly #sectionTeammates: (agentId: string) => SectionTeammates | null;
@@ -306,6 +310,7 @@ export class ThreadLifecycle {
     this.#computerUseForegroundInput = options.computerUseForegroundInput ?? false;
     this.#responseStyle = options.responseStyle ?? (() => DEFAULT_RESPONSE_STYLE);
     this.#sharedInstructions = options.sharedInstructions ?? (() => EMPTY_HOST_SHARED_INSTRUCTIONS);
+    this.#systemPrompts = options.systemPrompts ?? (() => EMPTY_HOST_SYSTEM_PROMPTS);
     this.#memoryReview = options.memoryReview ?? (() => false);
     this.#skillRevision = options.skillRevision ?? (() => false);
     this.#sectionTeammates = options.sectionTeammates ?? (() => null);
@@ -1394,6 +1399,7 @@ export class ThreadLifecycle {
   ): DynamicRecord {
     const memoryEnabled = agentOpenBotMemoryActive(agent);
     const memories = memoryEnabled ? this.#memories.essentialFor(agent.id) : [];
+    const systemPrompts = this.#systemPrompts();
     const mcpToolsByToolCall = mcpToolCallFallback(client, agent.model);
     const options = {
       ...(folders ? { folders } : {}),
@@ -1411,6 +1417,9 @@ export class ThreadLifecycle {
       computerUseForegroundInput: this.#computerUseForegroundInput,
       responseStyle: this.#responseStyle(),
       sharedInstructions: this.#sharedInstructions(),
+      ...(systemPrompts.enabled && systemPrompts.providers[agent.provider]
+        ? { providerSystemPrompt: systemPrompts.providers[agent.provider] }
+        : {}),
       memoryReview: this.#memoryReview(),
       skillRevision: this.#skillRevision(),
       memoryLimit: this.#memories.limit(),
