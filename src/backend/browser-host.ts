@@ -277,6 +277,8 @@ const DOWNLOAD_STALL_MS = 5 * 60_000;
 const DOWNLOAD_STALLED =
   "Download stopped: the site sent no data for several minutes. No file was saved. Try again. When it stops again, the user can download it in their own web browser.";
 const MAX_DOWNLOAD_NOTES = 20;
+const UNSAFE_DOWNLOAD_NAME_CHARACTERS = /[^a-zA-Z0-9._ -]/g;
+const DOWNLOAD_NAME_HIDDEN = "Its name is not shown because it holds a saved password.";
 
 interface BrowserDownloadNote {
   tab: Pick<BrowserHostTab, "id" | "ownerThreadId" | "ownerAgentId" | "sharedThreadIds">;
@@ -4124,9 +4126,11 @@ export class BrowserHost {
         event.preventDefault();
         return;
       }
+      const keptAtStart = tab?.keptSecrets ?? [];
+      const heldSecrets = () => [...keptAtStart, ...(tab?.keptSecrets ?? [])];
       let note: BrowserDownloadNote | undefined;
       const noteDownload = (text: string) => {
-        if (!tab || tab.secret || tab.keptSecrets) return;
+        if (!tab || tab.secret) return;
         const scrubbed = redactText(tab.engine.scrubText(`Browser download in tab ${tab.id}: ${text}`));
         if (note && this.#downloadNotes.includes(note)) {
           note.text = scrubbed;
@@ -4142,8 +4146,9 @@ export class BrowserHost {
         this.#downloadNotes = [...this.#downloadNotes, added].slice(-MAX_DOWNLOAD_NOTES);
       };
       const stopped = (message: string) => {
-        if (!tab || tab.secret || tab.keptSecrets) return;
-        tab.diagnostics.add({ kind: "network", level: "error", message, ...diagnosticUrlField(item.getURL()) });
+        if (!tab || tab.secret) return;
+        if (heldSecrets().length === 0)
+          tab.diagnostics.add({ kind: "network", level: "error", message, ...diagnosticUrlField(item.getURL()) });
         noteDownload(message);
         this.#emitChanged();
       };
@@ -4159,7 +4164,7 @@ export class BrowserHost {
         stopped(DOWNLOAD_TOO_LARGE);
         return;
       }
-      const safeName = basename(item.getFilename()).replace(/[^a-zA-Z0-9._ -]/g, "_");
+      const safeName = basename(item.getFilename()).replace(UNSAFE_DOWNLOAD_NAME_CHARACTERS, "_");
       const downloadPath = uniqueDownloadPath(
         this.#downloadsRoot,
         safeName || `download-${Date.now()}`,
@@ -4168,7 +4173,12 @@ export class BrowserHost {
       this.#reservedDownloadPaths.add(downloadPath);
       item.setSavePath(downloadPath);
       this.#activeDownloads += 1;
-      noteDownload(`started. The file saves at ${downloadPath}. A later browser tool result says when it is complete.`);
+      const nameHidden = () => downloadNameHoldsSecret([item.getFilename(), safeName, downloadPath], heldSecrets());
+      noteDownload(
+        nameHidden()
+          ? `started. The file saves in ${this.#downloadsRoot}. ${DOWNLOAD_NAME_HIDDEN} A later browser tool result says when it is complete.`
+          : `started. The file saves at ${downloadPath}. A later browser tool result says when it is complete.`,
+      );
       let stallBytes = item.getReceivedBytes();
       let lastProgressAt = Date.now();
       let stallTimer: NodeJS.Timeout | undefined;
@@ -4216,9 +4226,15 @@ export class BrowserHost {
         this.#reservedDownloadPaths.delete(downloadPath);
         if (state === "interrupted") stopped("Download failed before the file was complete. Try again.");
         if (state !== "completed") return;
-        if (!tab || tab.secret || tab.keptSecrets) return;
-        const message = `Download complete: saved at ${downloadPath} (${item.getReceivedBytes()} bytes)`;
-        tab.diagnostics.add({ kind: "load", level: "info", message, ...diagnosticUrlField(item.getURL()) });
+        if (!tab || tab.secret) return;
+        const bytes = item.getReceivedBytes();
+        if (nameHidden()) {
+          noteDownload(`Download complete in ${this.#downloadsRoot} (${bytes} bytes). ${DOWNLOAD_NAME_HIDDEN}`);
+          return;
+        }
+        const message = `Download complete: saved at ${downloadPath} (${bytes} bytes)`;
+        if (heldSecrets().length === 0)
+          tab.diagnostics.add({ kind: "load", level: "info", message, ...diagnosticUrlField(item.getURL()) });
         noteDownload(`${message}.`);
       });
     });
@@ -5589,6 +5605,14 @@ function deliveredSnapshot(
   snapshot: BrowserSnapshot | ClosedTabResult | DialogTabResult | null | undefined,
 ) {
   return snapshot && "elements" in snapshot ? deliver(snapshot) : snapshot;
+}
+
+function downloadNameHoldsSecret(names: readonly string[], secrets: readonly string[]): boolean {
+  return secrets.some((secret) =>
+    [secret, encodeURIComponent(secret)]
+      .flatMap((form) => [form, form.replace(UNSAFE_DOWNLOAD_NAME_CHARACTERS, "_")])
+      .some((form) => form !== "" && names.some((name) => name.includes(form))),
+  );
 }
 
 function uniqueDownloadPath(root: string, name: string, reserved: Set<string>): string {

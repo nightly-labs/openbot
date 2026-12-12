@@ -1,5 +1,5 @@
 import { mkdir, writeFile } from "node:fs/promises";
-import { type WebContents, webContents } from "electron";
+import { type DownloadItem, type WebContents, webContents } from "electron";
 import { z } from "zod";
 import type { BrowserHost } from "../src/backend/browser-host";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -10,6 +10,12 @@ import { waitForPresentedFrame } from "./browser-smoke-frames";
 const FRAME_HOSTS = ["login.openbot.test", "login.other-site.test"];
 const FRAME_PASSWORD = "fixture-frame-password-201938";
 const HIDDEN_PASSWORD = "fixture-hidden-password-480317";
+
+const RESEND_PASSWORD = "fixture-resend-password-2207";
+const RESEND_EXPORT_NAMES = {
+  plain: "ranking.xlsx",
+  secret: `export-${RESEND_PASSWORD}.xlsx`,
+};
 
 async function runFrameScenario(browser: BrowserHost): Promise<void> {
   const report: {
@@ -462,6 +468,13 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
         { headers: { "Content-Type": "text/html" } },
       );
     if (url.pathname === "/resend-leak") resendLeaks += 1;
+    if (url.pathname === "/resend-export")
+      return new Response("ranking", {
+        headers: {
+          "Content-Type": "application/octet-stream",
+          "Content-Disposition": `attachment; filename="${url.searchParams.get("file") === "secret" ? RESEND_EXPORT_NAMES.secret : RESEND_EXPORT_NAMES.plain}"`,
+        },
+      });
     if (url.pathname === "/resend")
       return new Response(
         `<!doctype html><body>
@@ -1414,7 +1427,7 @@ async function runResendPasswordCase(browser: BrowserHost, leaks: () => number):
       ownerAgentId: "secret-agent",
       turnId: "secret-turn",
     } as const;
-    const secret = "fixture-resend-password-2207";
+    const secret = RESEND_PASSWORD;
     const password = await runCauseEffect(
       browser.prepareSecret({
         ...call,
@@ -1437,6 +1450,42 @@ async function runResendPasswordCase(browser: BrowserHost, leaks: () => number):
           true,
         ),
       );
+    const download = (file: string) =>
+      new Promise<string>((resolve) => {
+        const timer = setTimeout(() => {
+          contents.session.off("will-download", started);
+          resolve("not finished");
+        }, 30_000);
+        const started = (_event: Electron.Event, item: DownloadItem) => {
+          if (!item.getURL().endsWith(`file=${file}`)) return;
+          contents.session.off("will-download", started);
+          item.once("done", (_doneEvent, state) => {
+            clearTimeout(timer);
+            resolve(state);
+          });
+        };
+        contents.session.on("will-download", started);
+        contents.downloadURL(`https://authentication.openbot.test/resend-export?file=${file}`);
+      });
+    const downloadStates = [await download("plain"), await download("secret")];
+    const downloadResult = await runCauseEffect(
+      browser.handleDynamicTool({
+        ...call,
+        callId: "resend-downloads",
+        tool: "snapshot",
+        arguments: { tabId: tab.id },
+      }),
+    );
+    const downloadNotes = downloadResult.contentItems
+      .map((item) => (item.type === "inputText" ? item.text : ""))
+      .filter((text) => text.startsWith("Browser download in tab"));
+    const downloadNamed = downloadNotes.some(
+      (text) => text.includes("Download complete: saved at") && /ranking( \(\d+\))?\.xlsx/.test(text),
+    );
+    const downloadNameHidden = downloadNotes.some((text) =>
+      text.includes("Its name is not shown because it holds a saved password."),
+    );
+    const downloadNoteHasSecret = downloadNotes.some((text) => text.includes(secret));
     await contents.executeJavaScript(
       "location.href = '/resend-leak?password=' + encodeURIComponent(document.querySelector('#password').value)",
       true,
@@ -1477,6 +1526,10 @@ async function runResendPasswordCase(browser: BrowserHost, leaks: () => number):
         page.kept &&
         !page.attribute &&
         shownScreenshotRefused &&
+        downloadStates.every((state) => state === "completed") &&
+        downloadNamed &&
+        downloadNameHidden &&
+        !downloadNoteHasSecret &&
         !JSON.stringify(read).includes(secret) &&
         leaks() === 0 &&
         done.url.endsWith("/complete")
@@ -1487,6 +1540,11 @@ async function runResendPasswordCase(browser: BrowserHost, leaks: () => number):
       passwordKept: page.kept,
       attributeEmpty: !page.attribute,
       shownScreenshotRefused,
+      downloadStates,
+      downloadNotes: downloadNotes.length,
+      downloadNamed,
+      downloadNameHidden,
+      downloadNoteHasSecret,
       snapshotHasValue: JSON.stringify(read).includes(secret),
       leakedNavigations: leaks(),
       signedIn: done.url.endsWith("/complete"),
