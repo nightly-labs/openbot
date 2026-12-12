@@ -359,6 +359,7 @@ const PASSIVE_READ_POSTS: readonly string[] = [
 
 export const READ_POSTS: ReadonlySet<string> = new Set([
   ...PASSIVE_READ_POSTS,
+  AGENT_THREAD_UNREAD_ROUTE,
   CHANNEL_ROUTES.list,
   AGENT_ARCHIVED_THREADS_ROUTES.list,
   AGENT_THREAD_PAGES_ROUTES.readOlder,

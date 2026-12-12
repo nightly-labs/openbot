@@ -74,6 +74,10 @@ export function polledGitHubConnectorPort(actions: Omit<GitHubConnectorPort, "on
   };
 }
 
+export function unavailableGitHubConnectorPort(): GitHubConnectorPort {
+  return hostGitHubConnectorPort(() => undefined);
+}
+
 export function hostGitHubConnectorPort(serverId: () => string | undefined): GitHubConnectorPort {
   const call =
     <T>(method: (api: OpenBotDesktopApi["githubConnector"], serverId: string) => Promise<T>) =>
