@@ -900,6 +900,11 @@ The unit (`openbot.service`):
   | `main` | `cpu.weight` 100, `io.weight` 100, `memory.low` 15% of `MemoryMax` (at least 1 GiB) |
   | `agents` | `cpu.weight` 20, `io.weight` 20, `memory.max` `MemoryMax` minus the `memory.low` of `main` (at least half of `MemoryMax`), `memory.swap.max` the swap minus the `memory.low` of `main` (at least half of the swap) |
 
+  A background loop of the launcher (`follow_memory_limits`) reads the `memory.max` of the unit
+  every 60 s. When it changed, for example after `systemctl set-property openbot.service
+  MemoryMax=...`, the loop writes the three memory values again with the same formula, so the
+  agents do not keep the limit of the old `MemoryMax`. When a write fails, the next round tries again.
+
   The weights act only when the two children want more than the machine has. An idle server gives
   a build all of the CPU. At the `memory.max` of the agents, the kernel moves memory of the agents
   to the swap. When their swap is full too, the kernel's OOM killer stops the largest agent process,
