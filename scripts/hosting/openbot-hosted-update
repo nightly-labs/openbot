@@ -22,6 +22,8 @@ START_LOOP_STATUS=78
 SAFE_MODE_MARKER=$REQUESTS/server-safe-mode
 STAGE_STAMP=/run/openbot-update.staged
 STAGE_INTERVAL_MINUTES=360
+PACKAGE_REPAIR_STAMP=/run/openbot-package-repair.failed
+PACKAGE_REPAIR_INTERVAL_MINUTES=60
 RELEASE_FILES=(packages.txt optional-packages.txt openbot-hosted.apparmor openbot-boat-pre-stop "${HOSTED_FILES[@]}" "${UNITS[@]}")
 
 fail() {
@@ -120,6 +122,32 @@ install_packages() {
 
 install_optional_packages() {
   install_packages "$1" optional
+}
+
+installable_package_missing() {
+  local package
+  while read -r package; do
+    [[ -z $package || $package == \#* ]] && continue
+    if installed_package "$package" || installed_package "${package%t64}"; then continue; fi
+    if available_package "$package" || available_package "${package%t64}"; then return 0; fi
+  done <"$1"
+  return 1
+}
+
+repair_packages() {
+  local list=$1/packages.txt
+  [ -f "$list" ] && installable_package_missing "$list" || return 0
+  if [ -n "$(find "$PACKAGE_REPAIR_STAMP" -mmin "-$PACKAGE_REPAIR_INTERVAL_MINUTES" 2>/dev/null)" ]; then
+    echo "The last install of the missing packages failed. OpenBot tries again after $PACKAGE_REPAIR_INTERVAL_MINUTES minutes." >&2
+    return 1
+  fi
+  echo "A package that OpenBot needs is missing. Installing it again."
+  install_packages "$list"
+  if installable_package_missing "$list"; then
+    touch "$PACKAGE_REPAIR_STAMP"
+    return 1
+  fi
+  rm -f "$PACKAGE_REPAIR_STAMP"
 }
 
 unpack() {
@@ -468,6 +496,7 @@ trigger() {
   if command -v apparmor_parser >/dev/null && [ -d /sys/kernel/security/apparmor ]; then
     allow_sandbox_capabilities || echo "The AppArmor rule for the Claude sandbox is not installed." >&2
   fi
+  (repair_packages "$source") || echo "The missing packages that OpenBot needs are not installed." >&2
   [ -e "$UNIT_DIRECTORY/openbot-update-request.path" ] || return 0
   systemctl is-active --quiet openbot-update-request.path ||
     systemctl start --no-block openbot-update-request.path
