@@ -154,6 +154,7 @@ import {
   AGENT_MEMORY_APPS,
   AGENT_TASK_LIMIT_DEFAULT,
   type AgentBackupModelChoice,
+  type AgentBackupModels,
   type AgentDefaults,
   type AgentModelChoice,
   agentAutomationAllowed,
@@ -4960,6 +4961,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         : returnTo !== undefined || moved || input.leaveUsageLimit
           ? returnTo
           : this.#returnWithChosenSettings(previous, input);
+    const returnAfterUpdate = usageLimitReturn === undefined ? previous?.usageLimitReturn : usageLimitReturn;
+    const backupsWithoutOwnModel =
+      moved &&
+      nextChoice &&
+      !returnAfterUpdate &&
+      (move === null || move === "next-turn") &&
+      !input.leaveUsageLimit &&
+      !returnWhenListed
+        ? withoutOwnModel(input.backupModels === undefined ? previous?.backupModels : input.backupModels, nextChoice)
+        : undefined;
     const agent = yield* this.#store.updateAgent(
       {
         ...input,
@@ -4968,6 +4979,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           ? { providerAccountId: requestedAccount }
           : {}),
         ...(usageLimitReturn !== undefined ? { usageLimitReturn } : {}),
+        ...(backupsWithoutOwnModel !== undefined ? { backupModels: backupsWithoutOwnModel } : {}),
         ...(runtimeFields && (queueWhileBusy || handoverNeeded) ? { pendingRuntime: null } : {}),
         ...pin,
       },
@@ -9303,6 +9315,16 @@ const MODEL_SWITCH_TEXT = {
   "provider-error-ended": "status.agent.modelReturnedAfterError",
   "model-listed-again": "status.agent.modelReturnedWhenListed",
 } as const;
+
+function withoutOwnModel(
+  backups: AgentBackupModels | null | undefined,
+  own: AgentModelChoice,
+): AgentBackupModels | null | undefined {
+  if (!backups) return undefined;
+  const order = backups.order.filter((choice) => !sameAgentModelChoice(choice, own));
+  if (order.length === backups.order.length) return undefined;
+  return backups.automatic || order.length > 0 ? { automatic: backups.automatic, order } : null;
+}
 
 function agentModelChoice(agent: AgentSummary): AgentModelChoice {
   return {
