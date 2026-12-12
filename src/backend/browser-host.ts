@@ -436,13 +436,15 @@ export interface AgentScriptTab {
   ownerAgentId: string | null;
 }
 
+export type BrowserSecretOutcome = "submitted" | "takeover" | "address-blocked";
+
 export interface PreparedBrowserSecret {
   request: BrowserSecretRequest;
   agentScriptedOrigin: boolean;
   agentScriptTabs: AgentScriptTab[];
   vaultFillable: boolean;
   withCode: boolean;
-  submit(secret: string, vault: boolean, code?: string): Effect.Effect<"submitted" | "takeover", BrowserOperationError>;
+  submit(secret: string, vault: boolean, code?: string): Effect.Effect<BrowserSecretOutcome, BrowserOperationError>;
   cancel(): void;
 }
 
@@ -1934,7 +1936,7 @@ export class BrowserHost {
           }
         },
         submit: (secret: string, vault: boolean, code?: string) =>
-          Effect.gen({ self: this }, function* (): Effect.fn.Return<"submitted" | "takeover", BrowserOperationError> {
+          Effect.gen({ self: this }, function* (): Effect.fn.Return<BrowserSecretOutcome, BrowserOperationError> {
             if (tab.secret !== protection || protection.submitted)
               return yield* browserFailure(new Error(sourceText("error.backend.authExpired")));
             yield* browserSync(requireIsolated);
@@ -2060,7 +2062,7 @@ export class BrowserHost {
                 }),
               ),
             );
-            return !leaked && (protection.replaced || kept) ? "submitted" : "takeover";
+            return leaked ? "address-blocked" : protection.replaced || kept ? "submitted" : "takeover";
           }),
       };
     }).pipe(
