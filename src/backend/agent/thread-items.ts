@@ -156,7 +156,7 @@ function isCodexRefusedAudio(provider: AgentProvider, message: string): boolean 
 function isRejectedOpenCodeRequest(provider: AgentProvider, message: string): boolean {
   return (
     provider === "opencode" &&
-    /\bthe request contains invalid parameters\b|\bInternal error: Invalid request parameters\b|\bUpstream request failed: \[invalid_request\] the request is invalid\b|\bUpstream request failed: \[invalid_request_error\] messages\.\d+\.output_config\b|\bmessages\.\d+\.(?:tool|user)\.content\.str\b|\bUpstream request failed: \[?invalid_request_error\]? Input should be a valid string\b/i.test(
+    /\bthe request contains invalid parameters\b|\bInternal error: Invalid request parameters\b|\bUpstream request failed: \[invalid_request\] the request is invalid\b|\bUpstream request failed: \[invalid_request_error\] messages\.\d+\.output_config\b|\bmessages\.\d+\.(?:tool|user)\.content\.str\b|\bUpstream request failed: \[?invalid_request_error\]? Input should be a valid string\b|\bcannot preserve this message field across protocols\b/i.test(
       message,
     )
   );
