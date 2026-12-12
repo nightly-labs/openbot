@@ -98,7 +98,9 @@ export function createSidebarScope(props: SidebarProps) {
   let agentList: HTMLElement | undefined;
   const foldersSupported = () => props.foldersSupported === true && layoutMutable();
   const dragFolders = () =>
-    foldersSupported() ? { canNest: sectionCanNest, isInside: sectionIsInside, parent: sectionParent } : null;
+    foldersSupported()
+      ? { canNest: sectionCanNest, children: sectionChildren, isInside: sectionIsInside, parent: sectionParent }
+      : null;
 
   const dragState = createSidebarDragStateStore({ chatKind, sectionAcceptsChat });
   dragActive = () => dragState.draggingKind() !== undefined;
