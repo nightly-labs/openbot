@@ -39,6 +39,7 @@ import {
   shell,
   systemPreferences,
 } from "electron";
+import { version as developmentVersion } from "../../package.json";
 import { localTimezone } from "../backend/agent/routine-tools";
 import { replaceInvalidLinuxSystemLanguages } from "../backend/browser-policy";
 import { isDamagedDatabaseFailure } from "../backend/database/database-check-worker";
@@ -132,6 +133,7 @@ import { setLocalServerAvailable } from "./ipc/route-to-server";
 import { routineFeedIpcHandlers } from "./ipc/routine-feed-handlers";
 import { routineIpcHandlers } from "./ipc/routine-handlers";
 import { routineResultIpcHandlers } from "./ipc/routine-result-handlers";
+import { screenAskIpcHandlers } from "./ipc/screen-ask-handlers";
 import { sharedTableIpcHandlers } from "./ipc/shared-table-handlers";
 import { skillIpcHandlers } from "./ipc/skill-handlers";
 import { storageIpcHandlers } from "./ipc/storage-handlers";
@@ -917,6 +919,7 @@ function registerIpcHandlers({
   geminiLive,
   dynamicIsland,
   agentDock,
+  screenAsk,
   agentTerminals,
   cuaDriver,
   computerUsePermissionHelp,
@@ -987,6 +990,11 @@ function registerIpcHandlers({
       chatRendererIds: () => new Set(windows.getChatWindows().map((window) => window.webContents.id)),
       setXWayland: (enabled) => setAboveAppsXWayland(app.getPath("userData"), "dynamic-island", enabled),
       keepXWayland: () => keepAboveAppsXWayland(app.getPath("userData"), "dynamic-island"),
+    }),
+    ...screenAskIpcHandlers({
+      screenAsk,
+      mainRendererIds: () => agentDock.mainRendererIds,
+      dockRendererIds: () => agentDock.dockRendererIds,
     }),
     ...agentDockIpcHandlers({
       agentDock,
@@ -1969,6 +1977,12 @@ if (!hasSingleInstanceLock) {
       void requestDesktopNotificationPermission(built.notificationPreference, language.translate).catch((error) =>
         logger.warn("Unable to ask for notification permission:", toLogValue(error)),
       );
+      const askScreen = built.screenAsk.available
+        ? () => {
+            if (built.screenAsk.hasWorkspace) built.screenAsk.open();
+            else reopenMainWindow();
+          }
+        : null;
       configureApplicationMenu(
         service,
         updater,
@@ -1978,12 +1992,33 @@ if (!hasSingleInstanceLock) {
         workingAgents,
         quitGuard,
         quitFor,
+        askScreen,
       );
       backgroundTray = createBackgroundTray({
         icon: appIconColorImage ?? nativeImage.createFromPath(appIconPath),
-        menuBarIcon: loadMenuBarIcon(),
+        menuBar:
+          process.platform === "darwin"
+            ? {
+                icon: loadMenuBarIcon(),
+                version: app.isPackaged ? app.getVersion() : developmentVersion,
+                canAskScreen: () => built.screenAsk.hasWorkspace,
+                screenShortcut: () => built.screenAsk.accelerator,
+                toggle: () => {
+                  const window = windowHolder.current;
+                  if (app.isActive() && window && !window.isDestroyed() && window.isVisible() && !window.isMinimized())
+                    app.hide();
+                  else reopenMainWindow();
+                },
+                settings: () => reopenMainWindow("settings"),
+                checkForUpdates: () => {
+                  reopenMainWindow("updates");
+                  Effect.runFork(updater.checkForUpdates());
+                },
+              }
+            : null,
         translate: language.translate,
-        open: reopenMainWindow,
+        open: () => reopenMainWindow(),
+        askScreen,
         quit: () => quitFor("tray"),
         stopRemoteControl: () => {
           void runCauseEffect(host.stopRemoteControl()).catch((error) =>
@@ -1994,6 +2029,8 @@ if (!hasSingleInstanceLock) {
       });
       const tray = backgroundTray;
       tray.sync(appBehavior.keepRunningInBackground);
+      const unsubscribeScreenShortcut =
+        process.platform === "darwin" ? built.screenAsk.onShortcutChange(tray.relabel) : null;
       const unsubscribeBackgroundTray = appBehavior.subscribe(() => tray.sync(appBehavior.keepRunningInBackground));
       const showRemoteControl = (memberNames: string[]) => tray.setRemoteControl(memberNames);
       const announceRemoteControl = (memberName: string) => notifyRemoteControlStarted(language.translate, memberName);
@@ -2010,6 +2047,7 @@ if (!hasSingleInstanceLock) {
       };
       const unsubscribeComputerUse = built.cuaDriver.onComputerUseSessionsChanged(showComputerUse);
       teardown.push(0, "background tray", () => {
+        unsubscribeScreenShortcut?.();
         unsubscribeComputerUse();
         unsubscribeBackgroundTray();
         host.off("remoteControlChanged", showRemoteControl);
@@ -2026,6 +2064,7 @@ if (!hasSingleInstanceLock) {
           workingAgents,
           quitGuard,
           quitFor,
+          askScreen,
         );
         tray.relabel();
         for (const window of BrowserWindow.getAllWindows()) {
@@ -2075,6 +2114,11 @@ if (!hasSingleInstanceLock) {
         void Effect.runPromise(agentDock.reconcileWindow()).catch((error) =>
           logger.error("Unable to place the agent dock:", toLogValue(error)),
         );
+      const closeSelection = () => built.screenAsk.close();
+      screen.on("display-removed", closeSelection);
+      screen.on("display-metrics-changed", closeSelection);
+      powerMonitor.on("lock-screen", closeSelection);
+      powerMonitor.on("suspend", closeSelection);
       screen.on("display-added", reconcileAgentDock);
       screen.on("display-removed", reconcileAgentDock);
       screen.on("display-metrics-changed", reconcileAgentDock);
@@ -2283,10 +2327,14 @@ function loadMenuBarIcon(): NativeImage | null {
   return null;
 }
 
-function reopenMainWindow(): void {
+function reopenMainWindow(page?: "settings" | "updates"): void {
   void windows
     .ensureMainWindow()
-    .then(showMainWindow)
+    .then((window) => {
+      showMainWindow(window);
+      if (page === "settings") sendToRenderer(window, IPC_ENDPOINTS.app.openSettings);
+      if (page === "updates") sendToRenderer(window, IPC_ENDPOINTS.app.openUpdateSettings);
+    })
     .catch((error) => logger.error("Unable to open the main window:", toLogValue(error)));
 }
 
@@ -2343,6 +2391,7 @@ function prepareForShutdown(deadlineMs = SHUTDOWN_DEADLINE_MS): Promise<void> {
       hideWindowsForQuit();
       services?.dynamicIsland.destroy();
       services?.agentDock.destroy();
+      services?.screenAsk.destroy();
       macHapticFeedback.destroy();
       if (forcedShutdownHang) await new Promise<never>(() => {});
       await teardown.runAll();

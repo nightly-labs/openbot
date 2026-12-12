@@ -97,7 +97,7 @@ export const messages = {
   "settings.keepRunning.title": "Utrzymuj OpenBot w tle",
   "settings.keepRunning.description": "Aktywne zadania działają dalej po zamknięciu okna.",
   "settings.menuBar.title": "Pokazuj OpenBot na pasku menu",
-  "settings.menuBar.description": "Otwieraj i zamykaj OpenBot z ikony na pasku menu.",
+  "settings.menuBar.description": "Z paska menu możesz zadać pytanie o zawartość ekranu lub otworzyć OpenBot.",
   "settings.keepAwake.title": "Nie usypiaj komputera",
   "settings.keepAwake.description":
     "Rutyny działają o czasie, gdy komputer jest podłączony do zasilania. Ekran nadal może się wyłączyć.",

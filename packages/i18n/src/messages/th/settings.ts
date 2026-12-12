@@ -93,7 +93,7 @@ export const messages = {
   "settings.keepRunning.title": "ให้ OpenBot ทำงานในพื้นหลังต่อไป",
   "settings.keepRunning.description": "ให้งานที่กำลังทำงานอยู่ทำต่อหลังจากปิดหน้าต่าง",
   "settings.menuBar.title": "แสดง OpenBot ในแถบเมนู",
-  "settings.menuBar.description": "เปิดหรือออกจาก OpenBot ผ่านไอคอนในแถบเมนู",
+  "settings.menuBar.description": "ถามเกี่ยวกับหน้าจอหรือเปิด OpenBot จากแถบเมนู",
   "settings.keepAwake.title": "ไม่ให้คอมพิวเตอร์นี้เข้าสู่โหมดพัก",
   "settings.keepAwake.description": "งานประจำจะทำงานตรงเวลาขณะที่คอมพิวเตอร์เสียบไฟอยู่ หน้าจอยังคงปิดได้",
   "settings.keepAwakeOnBattery.title": "ใช้กับแบตเตอรี่ด้วย",

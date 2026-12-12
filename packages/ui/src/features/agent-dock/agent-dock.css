@@ -515,6 +515,14 @@
   text-align: center;
 }
 
+.agent-dock-screen-preview {
+  display: block;
+  max-width: min(176px, 100%);
+  max-height: 96px;
+  margin-block-end: var(--openbot-space-2);
+  border-radius: var(--openbot-radius-md);
+}
+
 .agent-dock-bubble {
   max-width: 85%;
   flex: none;

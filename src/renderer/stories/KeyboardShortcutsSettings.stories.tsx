@@ -19,6 +19,7 @@ type Story = StoryObj<typeof meta>;
 
 function ShortcutsStory(props: { environment: ShortcutEnvironment; overrides?: ShortcutOverrides }) {
   const [overrides, setOverrides] = createSignal<ShortcutOverrides>(props.overrides ?? {});
+  const [enabled, setEnabled] = createSignal(true);
   const change = (command: ShortcutCommand, key: ShortcutChord | null) =>
     setOverrides(withShortcut(overrides(), command, key));
   return (
@@ -30,6 +31,15 @@ function ShortcutsStory(props: { environment: ShortcutEnvironment; overrides?: S
         <KeyboardShortcutsSettings
           environment={props.environment}
           overrides={overrides()}
+          screenAsk={
+            props.environment.browser
+              ? undefined
+              : {
+                  enabled: enabled(),
+                  unavailable: null,
+                  onEnabledChange: setEnabled,
+                }
+          }
           onChange={change}
           onResetAll={() => setOverrides({})}
         />
@@ -54,7 +64,10 @@ export const Changed: Story = {
   render: () => (
     <ShortcutsStory
       environment={{ platform: "darwin", browser: false }}
-      overrides={{ newThread: { ctrl: false, alt: true, shift: false, meta: true, code: "KeyT" } }}
+      overrides={{
+        askScreen: { ctrl: false, alt: false, shift: true, meta: true, code: "Space" },
+        newThread: { ctrl: false, alt: true, shift: false, meta: true, code: "KeyT" },
+      }}
     />
   ),
 };

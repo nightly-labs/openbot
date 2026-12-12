@@ -58,7 +58,7 @@ export function peersOf(
   return unchanged ? previous : next;
 }
 
-function Cursor(props: {
+export function WorkflowCursor(props: {
   name: string;
   color: string;
   at: WfnPoint;
@@ -114,7 +114,7 @@ export function PeerCursors(props: {
       {(peer) => (
         <Show when={props.spots[peer.member.id]?.at}>
           {(at) => (
-            <Cursor
+            <WorkflowCursor
               name={peer.name}
               color={peer.color}
               at={at()}
@@ -142,7 +142,7 @@ export function BuilderCursor(props: {
   room: (at: WfnPoint) => WorkflowCursorRoom;
 }) {
   return (
-    <Cursor
+    <WorkflowCursor
       name={props.spot.name}
       color={props.spot.color}
       at={props.spot.at}
