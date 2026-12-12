@@ -33,6 +33,7 @@ export interface ContextUsageView {
   nativeManaged?: boolean;
   estimated?: boolean;
   sizeUnknown?: boolean;
+  afterCompaction?: boolean;
   compacting: boolean;
   lastCompaction?: { beforeTokens: number; afterTokens: number } | undefined;
   categories?: readonly { category: AgentContextCategory; tokens: number }[] | undefined;
@@ -42,8 +43,17 @@ export function contextUsageView(state: AgentContextState | undefined): ContextU
   if (!state) return undefined;
   const { usage, compaction } = state;
   if (!usage)
-    return compaction === null || compaction.status === "running"
-      ? { usedTokens: 0, windowTokens: 0, autoCompactAt: null, sizeUnknown: true, compacting: compaction !== null }
+    return compaction === null ||
+      compaction.status === "running" ||
+      (compaction.status === "completed" && compaction.beforeTokens !== undefined)
+      ? {
+          usedTokens: 0,
+          windowTokens: 0,
+          autoCompactAt: null,
+          sizeUnknown: true,
+          afterCompaction: compaction?.status === "completed",
+          compacting: compaction?.status === "running",
+        }
       : undefined;
   return {
     ...usage,
@@ -100,7 +110,10 @@ export function ContextUsageMeter(props: {
   const [compaction, setCompaction] = createSignal<
     { phase: "idle" } | { phase: "requesting" } | { phase: "refused"; message: string }
   >({ phase: "idle" });
-  const compact = () => (props.usage.sizeUnknown || props.usage.autoCompactAt !== null ? props.compact : undefined);
+  const compact = () =>
+    (props.usage.sizeUnknown && !props.usage.afterCompaction) || props.usage.autoCompactAt !== null
+      ? props.compact
+      : undefined;
   const compactError = () => {
     const current = compaction();
     return current.phase === "refused" ? current.message : null;
