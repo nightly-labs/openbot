@@ -167,6 +167,7 @@ interface HostServiceOptions {
   storage?: ForwardedApiOptions["storage"];
   libraryFolders?: ForwardedApiOptions["libraryFolders"];
   dashboard?: ForwardedApiOptions["dashboard"];
+  dashboardPages?: ForwardedApiOptions["dashboardPages"];
   machine?: ForwardedApiOptions["machine"];
   backgroundProcesses?: ForwardedApiOptions["backgroundProcesses"];
   liveVoice?: ForwardedApiOptions["liveVoice"];
@@ -546,6 +547,7 @@ export class HostService extends EventEmitter<HostEvents> {
       ...(options.storage === undefined ? {} : { storage: options.storage }),
       ...(options.libraryFolders === undefined ? {} : { libraryFolders: options.libraryFolders }),
       ...(options.dashboard === undefined ? {} : { dashboard: options.dashboard }),
+      ...(options.dashboardPages === undefined ? {} : { dashboardPages: options.dashboardPages }),
       ...(options.machine === undefined ? {} : { machine: options.machine }),
       ...(options.backgroundProcesses === undefined ? {} : { backgroundProcesses: options.backgroundProcesses }),
       ...(options.liveVoice === undefined ? {} : { liveVoice: options.liveVoice }),
@@ -1434,9 +1436,16 @@ export class HostService extends EventEmitter<HostEvents> {
     return this.#options.agents.readTask(agentId, taskId);
   }
 
-  readAgentConversationPage(agentId: string, anchor: ConversationPageAnchor = { type: "latest" }, limit = 50) {
+  readAgentConversationPage(
+    agentId: string,
+    anchor: ConversationPageAnchor = { type: "latest" },
+    limit = 50,
+    purpose: "chat" | "background" = "background",
+  ) {
     return remoteDecode(() => this.#currentAgentReaderId()).pipe(
-      Effect.flatMap((readerId) => this.#options.agents.readConversationPageFor(agentId, readerId, anchor, limit)),
+      Effect.flatMap((readerId) =>
+        this.#options.agents.readConversationPageFor(agentId, readerId, anchor, limit, undefined, purpose),
+      ),
     );
   }
 

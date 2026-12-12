@@ -4,6 +4,12 @@ import { isDynamicRecord, isOneOf, isString } from "./runtime-values";
 
 const ISSUE_FORM = "https://github.com/nightly-labs/openbot/issues/new?template=";
 
+export const FEEDBACK_CHECK_CAPABILITY = "feedback-check-v1";
+
+export function feedbackChatPath(path: string, openingChat: boolean): string {
+  return openingChat ? `${path}${path.includes("?") ? "&" : "?"}chat=1` : path;
+}
+
 export const FEEDBACK_REPOSITORY = "nightly-labs/openbot";
 
 export const FEEDBACK_KINDS = ["bug", "idea"] as const;
@@ -107,6 +113,14 @@ export const FEEDBACK_HOSTS = ["Desktop app", "Server", "Hosted server"] as cons
 export type FeedbackHost = (typeof FEEDBACK_HOSTS)[number];
 export const FEEDBACK_SURFACES = ["Desktop app", "Web app", "Phone app"] as const;
 export type FeedbackSurface = (typeof FEEDBACK_SURFACES)[number];
+export const FEEDBACK_QUESTIONS = ["steps", "frequency", "regression", "error", "recovery", "surface"] as const;
+export type FeedbackQuestion = (typeof FEEDBACK_QUESTIONS)[number];
+
+export interface FeedbackFollowUp {
+  readonly id: number;
+  readonly question: FeedbackQuestion;
+}
+
 export const FEEDBACK_FINDERS = ["user", "agent"] as const;
 export type FeedbackFinder = (typeof FEEDBACK_FINDERS)[number];
 
@@ -143,6 +157,7 @@ export interface BugReportDetails {
   readonly reproduction?: string;
   readonly area?: BugReportArea;
   readonly severity?: BugReportSeverity;
+  readonly occurrences?: number;
   readonly frequency?: BugReportFrequency;
   readonly regression?: BugReportRegression;
   readonly provider?: AgentProviderId;
@@ -162,6 +177,16 @@ function issueFormUrl(kind: FeedbackKind, title: string | undefined, query: URLS
   return `${ISSUE_FORM}${form.template}&${query.toString()}`;
 }
 
+function occurrenceCount(count: number) {
+  return count === 1 ? "1 occurrence" : `${count} occurrences`;
+}
+
+function formDescription(details: Pick<BugReportDetails, "description" | "occurrences">) {
+  return details.occurrences
+    ? [details.description, `Frequency: ${occurrenceCount(details.occurrences)}`].filter(Boolean).join("\n\n")
+    : details.description;
+}
+
 export function bugReportFormUrl(facts: FeedbackFacts, details: BugReportDetails = {}): string {
   const query = new URLSearchParams({ platform: facts.platform });
   if (facts.builtFromSource) query.set("install-source", "Built from source");
@@ -174,13 +199,17 @@ export function bugReportFormUrl(facts: FeedbackFacts, details: BugReportDetails
   if (details.severity) query.set("severity", details.severity);
   if (details.frequency) query.set("frequency", details.frequency);
   if (details.regression) query.set("regression", details.regression);
-  if (details.description) query.set("description", details.description);
+  const description = formDescription(details);
+  if (description) query.set("description", description);
   if (details.reproduction) query.set("reproduction", details.reproduction);
   return issueFormUrl("bug", details.title, query);
 }
 
 export function mobileBugReportFormUrl(
-  details: Pick<BugReportDetails, "title" | "description" | "reproduction" | "severity" | "frequency"> = {},
+  details: Pick<
+    BugReportDetails,
+    "title" | "description" | "reproduction" | "severity" | "frequency" | "occurrences"
+  > = {},
   phone?: Omit<FeedbackPhone, "log"> | null,
   server: Pick<FeedbackFacts, "version" | "host"> = {},
 ): string {
@@ -195,7 +224,8 @@ export function mobileBugReportFormUrl(
   if (server.host) query.set("server-kind", MOBILE_SERVER_KINDS[server.host]);
   if (details.severity) query.set("severity", details.severity);
   if (details.frequency) query.set("frequency", details.frequency);
-  if (details.description) query.set("description", details.description);
+  const description = formDescription(details);
+  if (description) query.set("description", description);
   if (details.reproduction) query.set("reproduction", details.reproduction);
   if (details.title) query.set("title", `${MOBILE_BUG_FORM.titlePrefix}${details.title}`);
   return `${ISSUE_FORM}${MOBILE_BUG_FORM.template}&${query.toString()}`;
@@ -230,6 +260,7 @@ export interface BugReport extends SentFacts {
   readonly kind: "bug";
   readonly area: BugReportArea | null;
   readonly severity: BugReportSeverity | null;
+  readonly occurrences?: number;
   readonly frequency: BugReportFrequency | null;
   readonly regression: BugReportRegression | null;
   readonly description: string;
@@ -289,13 +320,19 @@ function factSections(feedback: Feedback): Section[] {
   ];
 }
 
+function bugFacts(feedback: BugReport): Section[] {
+  return [
+    ["Area", feedback.area, false],
+    ["Severity", feedback.severity, false],
+    ["Frequency", feedback.occurrences ? occurrenceCount(feedback.occurrences) : feedback.frequency, false],
+    ["Did this work in an earlier version?", feedback.regression, false],
+  ];
+}
+
 function textSections(feedback: Feedback): Section[] {
   return feedback.kind === "bug"
     ? [
-        ["Area", feedback.area, false],
-        ["Severity", feedback.severity, false],
-        ["Frequency", feedback.frequency, false],
-        ["Did this work in an earlier version?", feedback.regression, false],
+        ...bugFacts(feedback),
         ["What happened?", feedback.description, true],
         ["Steps to reproduce", feedback.reproduction, false],
       ]
@@ -358,17 +395,36 @@ export function feedbackComment(feedback: Feedback): string {
   ].join("\n\n");
 }
 
-export function feedbackSearchTerms(title: string): string[] {
+const TECHNICAL_TERM = /^(?:api|mcp|ios|vpn|ssh|cli|dns|acp|tcp|udp|tls|url|cpu|gpu|pdf|sso|otp|[45]\d{2})$/u;
+
+export function feedbackTitleWords(title: string): string[] {
   const words = title
+    .normalize("NFKC")
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
-    .filter((word) => Array.from(word).length >= 4 && !SEARCH_STOP_WORDS.has(word));
-  return [...new Set(words)].sort((a, b) => b.length - a.length).slice(0, FEEDBACK_SEARCH_TERMS);
+    .filter((word) => TECHNICAL_TERM.test(word) || (word.length >= 4 && !SEARCH_STOP_WORDS.has(word)));
+  return [...new Set(words)];
 }
 
-const FEEDBACK_SEARCH_TERMS = 6;
+export function feedbackSearchTerms(title: string): string[] {
+  return feedbackTitleWords(title)
+    .sort((a, b) => Number(TECHNICAL_TERM.test(b)) - Number(TECHNICAL_TERM.test(a)) || b.length - a.length)
+    .slice(0, 6);
+}
+
+export function feedbackFingerprint(title: string): string {
+  const terms = feedbackSearchTerms(title);
+  return terms.length ? terms.sort().join(" ") : title.toLowerCase().trim();
+}
+
 const SEARCH_STOP_WORDS: ReadonlySet<string> = new Set([
   "after",
+  "feature",
+  "mobile",
+  "error",
+  "failed",
+  "fails",
+  "cannot",
   "agent",
   "agents",
   "does",
@@ -389,6 +445,7 @@ const SEARCH_STOP_WORDS: ReadonlySet<string> = new Set([
 ]);
 
 export interface SimilarFeedbackIssue {
+  readonly closed?: boolean;
   readonly number: number;
   readonly title: string;
   readonly url: string;
@@ -403,6 +460,13 @@ export function feedbackPreview(
     feedback.kind === "bug"
       ? [feedback.title, feedback.description, feedback.reproduction]
       : [feedback.title, feedback.proposal, feedback.problem];
+  if (feedback.kind === "bug") {
+    const evidence = bugFacts(feedback).flatMap(([label, value]) =>
+      value ? [`${label}${label.endsWith("?") ? "" : ":"} ${value}`] : [],
+    );
+    if (feedback.surface) evidence.unshift(`Seen in: ${feedback.surface}`);
+    if (evidence.length) parts.push(evidence.join("\n"));
+  }
   if (feedback.recentErrors.trim()) parts.push(notes.recentErrors, feedback.recentErrors.trim());
   if (feedback.sameAs !== null) parts.push(notes.sameAs(feedback.sameAs));
   return parts.filter((part) => part.trim()).join("\n\n");
@@ -489,6 +553,9 @@ export function parseFeedback(value: unknown): Feedback | null {
   const area = choice(BUG_REPORT_AREAS, value.area);
   const severity = choice(BUG_REPORT_SEVERITIES, value.severity);
   const frequency = choice(BUG_REPORT_FREQUENCIES, value.frequency);
+  const occurrences = value.occurrences;
+  if (occurrences != null && (typeof occurrences !== "number" || !Number.isSafeInteger(occurrences) || occurrences < 1))
+    return null;
   const regression = choice(BUG_REPORT_REGRESSIONS, value.regression);
   const phone = value.phone === undefined || value.phone === null ? null : parseFeedbackPhone(value.phone);
   if (
@@ -501,7 +568,17 @@ export function parseFeedback(value: unknown): Feedback | null {
     (phone === null && value.phone !== undefined && value.phone !== null)
   )
     return null;
-  return { kind: "bug", ...facts, area, severity, frequency, regression, description, reproduction, phone };
+  return {
+    kind: "bug",
+    ...facts,
+    area,
+    severity,
+    ...(occurrences != null ? { occurrences, frequency: null } : { frequency }),
+    regression,
+    description,
+    reproduction,
+    phone,
+  };
 }
 
 function isIssueNumber(value: unknown): value is number {
@@ -535,6 +612,15 @@ export function feedbackSentItemType(number: number): string {
 
 export function feedbackWithdrawnItemType(number: number): string {
   return feedbackItemType(FEEDBACK_WITHDRAWN_ITEM_TYPE_PREFIX, number);
+}
+
+export function feedbackRequest(message: ConversationMessage) {
+  if (message.author !== "system" || message.source !== "system" || message.status !== "completed") return null;
+  const match = /^feedback-request:([1-9]\d{0,15}):([1-9]\d{0,15}):([a-z]+)$/u.exec(message.itemType ?? "");
+  if (!match || !isOneOf(FEEDBACK_QUESTIONS, match[3])) return null;
+  const number = Number(match[1]);
+  const id = Number(match[2]);
+  return isIssueNumber(number) && isIssueNumber(id) ? { number, id, question: match[3] } : null;
 }
 
 export function feedbackSentIssue(message: ConversationMessage): FeedbackCardIssue | null {

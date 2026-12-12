@@ -379,6 +379,12 @@ import type {
 } from "./ipc-custom-providers";
 import type { DashboardAction, DashboardSnapshot, DashboardWindowTarget } from "./ipc-dashboard";
 import type {
+  DashboardPageAction,
+  DashboardPageList,
+  DashboardPageRead,
+  DashboardPageView,
+} from "./ipc-dashboard-pages";
+import type {
   BrowserTakeoverPage,
   DynamicIslandAction,
   DynamicIslandGeometry,
@@ -1837,7 +1843,7 @@ export const IPC_ENDPOINTS = {
     listArchivedTasks: scopedRequest<ListArchivedAgentTasksInput, ArchivedAgentTasksPage>()(
       "agent:tasks:list-archived",
     ),
-    readTask: scopedRequest<AgentTaskInput, ConversationSnapshot>()("agent:tasks:read"),
+    readTask: scopedRequest<AgentTaskInput & { openingChat?: true }, ConversationSnapshot>()("agent:tasks:read"),
     readTaskPage: scopedRequest<ReadAgentTaskPageInput, AgentTaskPage>()("agent:tasks:read-page"),
     readTaskAround: scopedRequest<ReadAgentTaskAroundInput, AgentTaskWindow>()("agent:tasks:read-around"),
     startTask: scopedRequest<StartAgentTaskInput, AgentTask>()("agent:tasks:start"),
@@ -2276,6 +2282,13 @@ export const IPC_ENDPOINTS = {
     ),
     getDashboard: scopedQuery<DashboardSnapshot | null, "required">()("storage:get-dashboard"),
     changeDashboard: scopedRequest<DashboardAction, DashboardSnapshot, "required">()("storage:change-dashboard"),
+    listDashboardPages: scopedQuery<DashboardPageList | null, "required">()("storage:list-dashboard-pages"),
+    getDashboardPage: scopedRequest<DashboardPageRead, DashboardPageView | null, "required">()(
+      "storage:get-dashboard-page",
+    ),
+    changeDashboardPages: scopedRequest<DashboardPageAction, DashboardPageList, "required">()(
+      "storage:change-dashboard-pages",
+    ),
     getRemovableRuntimes: request<undefined, RemovableRuntimes>()("storage:get-removable-runtimes"),
     removeRemovableRuntimes: request<undefined, RemovableRuntimes>()("storage:remove-removable-runtimes"),
   },

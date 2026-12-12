@@ -263,6 +263,7 @@ import {
   DEFAULT_MEDIA_APPROVAL_CREDITS,
 } from "./agent/credit-media-tools";
 import { CustomEndpoints, MODEL_REMOVED_RETURN_CAUSE, toEndpointChangeFailed } from "./agent/custom-endpoints";
+import type { AgentDashboardPages } from "./agent/dashboard-page-tools";
 import type { AgentDashboard } from "./agent/dashboard-tools";
 import { agentNamesById, displayMessageReferences, type TagReferenceSource } from "./agent/delivery-content";
 import { DeltaBuffer } from "./agent/delta-buffer";
@@ -429,6 +430,7 @@ import {
   mainThreadConversationSearch,
 } from "./conversation-search";
 import type { CrmHandle } from "./crm/crm";
+import { crmChangedEvent } from "./crm/crm-changed-event";
 import type { ProviderSession } from "./database/provider-sessions";
 import type { ServerRecapPerson } from "./database/server-recap";
 import { readServerRecapInWorker, readUsageReportInWorker } from "./database/usage-report-reader";
@@ -586,6 +588,7 @@ export interface AgentServiceOptions {
   sidebarLayout?: AgentSidebar | null;
   libraryFolders?: AgentLibraryFolders | null;
   dashboard?: AgentDashboard | null;
+  dashboardPages?: AgentDashboardPages | null;
   credentials?: ProviderClientContext;
   offProviders?: readonly AgentProvider[];
   providerAccounts?: ProviderAccountStore;
@@ -780,6 +783,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #sidebarLayout: AgentSidebar | null;
   readonly #libraryFolders: AgentLibraryFolders | null;
   readonly #dashboard: AgentDashboard | null;
+  readonly #dashboardPages: AgentDashboardPages | null;
   readonly #localSkillTools: (() => LocalSkillTools) | undefined;
   readonly #routineFlowTools: (() => RoutineFlowTools) | undefined;
   readonly #workflowTools: (() => WorkflowTools) | undefined;
@@ -825,6 +829,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       sidebarLayout = null,
       libraryFolders = null,
       dashboard = null,
+      dashboardPages = null,
       credentials = NO_PROVIDER_CREDENTIALS,
       localSkillTools,
       routineFlowTools,
@@ -872,6 +877,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#sidebarLayout = sidebarLayout;
     this.#libraryFolders = libraryFolders;
     this.#dashboard = dashboard;
+    this.#dashboardPages = dashboardPages;
     this.#profileSave = new ProfileSave(store, {
       create: (input, configure, sender) =>
         this.createAgent(
@@ -2488,6 +2494,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       sidebarLayout: this.#sidebarLayout,
       libraryFolders: this.#libraryFolders,
       dashboard: this.#dashboard,
+      dashboardPages: this.#dashboardPages,
       ...(this.#localSkillTools === undefined ? {} : { localSkillTools: this.#localSkillTools }),
       ...(this.#routineFlowTools === undefined ? {} : { routineFlowTools: this.#routineFlowTools }),
       ...(this.#workflowTools === undefined ? {} : { workflowTools: this.#workflowTools }),
@@ -3405,8 +3412,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#emit({ type: "routine-flows-changed", agentId });
   }
 
-  notifyCrmChanged(): void {
-    this.#emit({ type: "crm-changed" });
+  notifyCrmChanged(customerIds: readonly string[] | null = null): void {
+    this.#emit(crmChangedEvent(customerIds));
   }
 
   notifyEmailChanged(): void {
@@ -3443,6 +3450,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   notifyDashboardChanged(cards: number): void {
     this.#emit({ type: "dashboard-changed", cards });
+  }
+
+  notifyDashboardPagesChanged(): void {
+    this.#emit({ type: "dashboard-pages-changed" });
   }
 
   notifyWorkflowFoldersChanged(): void {
@@ -6237,6 +6248,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           this.#sidebarLayout?.removeAgent(agentId) ?? Effect.void,
           this.#libraryFolders?.removeAgent(agentId) ?? Effect.void,
           this.#dashboard?.removeAgent(agentId) ?? Effect.void,
+          this.#dashboardPages?.removeAgent(agentId) ?? Effect.void,
         ]).pipe(
           Effect.catch((failure) =>
             Effect.sync(() =>
@@ -7190,6 +7202,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#providers.markStopped();
   }).bind(this);
 
+  #checkFeedback(snapshot: ConversationSnapshot): void {
+    if (
+      !snapshot.messages.slice(-100).some((message) => message.itemType?.startsWith("feedback-sent:")) ||
+      this.#scope.state._tag === "Closed"
+    )
+      return;
+    Effect.runFork(this.#tools.checkFeedback(snapshot).pipe(Effect.forkIn(this.#scope)));
+  }
+
   readConversation(agentId: string): Effect.Effect<ConversationSnapshot, AgentLifecycleFailed> {
     return this.#reader
       .read(agentId)
@@ -7217,14 +7238,18 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     anchor?: ConversationPageAnchor,
     limit?: number,
     options?: ConversationMarkerExclusions,
+    purpose: "chat" | "background" = "background",
   ): Effect.Effect<ConversationPage, AgentLifecycleFailed> {
-    return this.#reader
-      .readPageFor(agentId, memberId, anchor, limit, options)
-      .pipe(
-        Effect.mapError(
-          (failure) => new AgentLifecycleFailed({ operation: "readConversationPageFor", cause: failure.cause }),
-        ),
-      );
+    return this.#reader.readPageFor(agentId, memberId, anchor, limit, options).pipe(
+      Effect.tap((snapshot) =>
+        purpose === "chat" && (!anchor || anchor.type === "latest")
+          ? Effect.sync(() => this.#checkFeedback(snapshot))
+          : Effect.void,
+      ),
+      Effect.mapError(
+        (failure) => new AgentLifecycleFailed({ operation: "readConversationPageFor", cause: failure.cause }),
+      ),
+    );
   }
 
   searchConversationMessages(
@@ -7638,8 +7663,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return this.#tasks.archivedPage(input.agentId, input.before);
   }
 
-  readTask(agentId: string, taskId: string): ConversationSnapshot {
-    return structuredClone(this.#tasks.read(agentId, taskId));
+  readTask(agentId: string, taskId: string, purpose: "chat" | "background" = "background"): ConversationSnapshot {
+    const snapshot = structuredClone(this.#tasks.read(agentId, taskId));
+    if (purpose === "chat") this.#checkFeedback(snapshot);
+    return snapshot;
   }
 
   readTaskPage(input: ReadAgentTaskPageInput, exclusions: ConversationMarkerExclusions = {}): AgentTaskPage {
@@ -8355,6 +8382,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const targetThreadId = task?.threadId ?? agent.threadId;
     const snapshot = this.#conversation.ensureSnapshot(agent.id, targetThreadId);
     if (!task) this.#mailboxSync.syncMailboxMessages(snapshot);
+    if (!welcome && !agentSetup && delivery.delivery.sender.kind === "user") this.#checkFeedback(snapshot);
     if (!task && !welcome)
       yield* this.#store
         .updatePreview(

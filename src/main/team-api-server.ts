@@ -282,6 +282,7 @@ import { CUSTOM_AGENTS_CAPABILITY } from "@openbot/contracts/team-protocol/custo
 import { CUSTOM_PROVIDER_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-harness-choice-v1";
 import { CUSTOM_PROVIDER_HARNESS_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
+import { DASHBOARD_PAGES_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard-pages-v1";
 import { DASHBOARD_CAPABILITY, DASHBOARD_NUMBER_FORMS_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard-v1";
 import { EMAIL_DRAFTS_CAPABILITY } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
@@ -481,6 +482,7 @@ import { AgentDuplicationFailed, duplicateAgentIntoLayout } from "../backend/age
 import { AgentMemorySelectionError } from "../backend/agent-memory-store";
 import { AgentHostLimitError } from "../backend/agent-store";
 import { AgentThreadLimitError } from "../backend/agent-tasks/agent-tasks";
+import { crmChangedCustomerIds } from "../backend/crm/crm-changed-event";
 import { runCauseEffect } from "../backend/effect-boundary";
 import { McpServerError } from "../backend/mcp-server-store";
 import { perfCount } from "../backend/perf-probe-hooks";
@@ -596,6 +598,7 @@ import { routeConversationUnreadFrom } from "./team-api/route-conversation-unrea
 import { routeCrm } from "./team-api/route-crm";
 import { routeCustomAgents } from "./team-api/route-custom-agents";
 import { dashboardAgentShown, routeDashboard } from "./team-api/route-dashboard";
+import { routeDashboardPages } from "./team-api/route-dashboard-pages";
 import { routeDirect } from "./team-api/route-direct";
 import { routeDiscordAccess } from "./team-api/route-discord-access";
 import { routeEmail } from "./team-api/route-email";
@@ -717,6 +720,7 @@ import { TeamStoreError } from "./team-store";
 import type { WatchRelayTeamApi } from "./watch-relay-commands";
 
 const EVENT_PAYLOAD_LIMIT = 256 * 1_024;
+const SLOW_SYNC_CLIENT_CLOSE_REASON = "Sync client is too slow";
 const LATEST_STATE_EVENT_TYPES: ReadonlySet<AgentEvent["type"]> = new Set([
   "browser-changed",
   "browser-control-changed",
@@ -1788,6 +1792,15 @@ export class TeamApiServer {
       )
         return;
       if (
+        (await routeDashboardPages(
+          context,
+          this.#options.dashboardPages,
+          hidden,
+          () => new Set(this.#options.agents.listAgents().map((agent) => agent.id)),
+        )) === "handled"
+      )
+        return;
+      if (
         (await routeAgentNotificationLevels(
           context,
           this.#options.agentNotificationLevels,
@@ -2088,6 +2101,7 @@ export class TeamApiServer {
       sidebarLayout: this.#options.sidebarLayout,
       libraryFolders: this.#options.libraryFolders,
       dashboard: this.#options.dashboard,
+      dashboardPages: this.#options.dashboardPages,
       duplicateAgent: (agentId, operationId) => this.#duplicateAgent(agentId, operationId),
       ...(this.#options.admin?.modelVisibility ? { visibleModels: this.#options.admin.modelVisibility } : {}),
     });
@@ -2606,7 +2620,7 @@ export class TeamApiServer {
           !connection.capabilities.has("hosted-site-event-markers") ||
           event.snapshot.messages.some((message) => !markerSupported(message.itemType, connection.capabilities)))
       ) {
-        const key = `${blockedKey}:${protocol}:${connection.capabilities.has("opencode")}:${connection.capabilities.has("routine-event-markers")}:${connection.capabilities.has("routine-run-event-markers")}:${connection.capabilities.has("hosted-site-event-markers")}:${connection.capabilities.has(SETTING_LINK_MARKERS_CAPABILITY)}:${connection.capabilities.has(ROUTINE_QUIET_ANSWERS_CAPABILITY)}:${connection.capabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_VAULT_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_LOCATION_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_HEALTH_CAPABILITY)}:${connection.capabilities.has(TEAM_NEAR_PAYMENT_CAPABILITY)}:${connection.capabilities.has(SKILL_LEARNING_CAPABILITY)}:${connection.capabilities.has(TEAM_PROMPT_DETAIL_CAPABILITY)}:${connection.capabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY)}:${connection.capabilities.has(ATTACHMENT_THUMBHASH_CAPABILITY)}:${encodingOptions.preserveSemanticTags}`;
+        const key = `${blockedKey}:${protocol}:${connection.capabilities.has("opencode")}:${connection.capabilities.has("routine-event-markers")}:${connection.capabilities.has("routine-run-event-markers")}:${connection.capabilities.has("hosted-site-event-markers")}:${connection.capabilities.has(SETTING_LINK_MARKERS_CAPABILITY)}:${connection.capabilities.has(DASHBOARD_PAGES_CAPABILITY)}:${connection.capabilities.has(ROUTINE_QUIET_ANSWERS_CAPABILITY)}:${connection.capabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_VAULT_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_LOCATION_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_HEALTH_CAPABILITY)}:${connection.capabilities.has(TEAM_NEAR_PAYMENT_CAPABILITY)}:${connection.capabilities.has(SKILL_LEARNING_CAPABILITY)}:${connection.capabilities.has(TEAM_PROMPT_DETAIL_CAPABILITY)}:${connection.capabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY)}:${connection.capabilities.has(ATTACHMENT_THUMBHASH_CAPABILITY)}:${encodingOptions.preserveSemanticTags}`;
         let filtered = filteredConversationPayloads.get(key);
         if (!filtered) {
           filtered = encodeEvent(
@@ -2936,6 +2950,8 @@ export class TeamApiServer {
         if (client.readyState === webSockets.WebSocket.OPEN) client.send(text);
       },
       viewer: () => this.#syncViewer(connection),
+      bufferedAmount: () => client.bufferedAmount,
+      close: () => client.close(1008, SLOW_SYNC_CLIENT_CLOSE_REASON),
     });
     client.on("error", () => {});
     if (connection.capabilities.has("agent-runtime-snapshots")) {
@@ -3637,7 +3653,10 @@ export class TeamApiServer {
     if (!changes.length) return;
     for (const change of changes) {
       if (change === "all") this.#sync.changedAll();
-      else this.#sync.changed(change.name, change.keys);
+      else {
+        this.#sync.changed(change.name, change.keys);
+        if (change.log) this.#sync.changedLog(change.log);
+      }
     }
   }
 
@@ -3667,10 +3686,12 @@ export class TeamApiServer {
   #signalSyncLog(event: AgentEvent): void {
     const change = syncLogChange(event);
     if (!change) return;
-    if (change.log) this.#sync.changedLog(change.log);
+    this.#sync.changedLog(change.log);
     this.#sync.changed(change.meta);
-    if (event.type === "channels-changed" && this.#channelWaitsChanged(event.channelId))
+    if (event.type === "channels-changed" && this.#channelWaitsChanged(event.channelId)) {
       this.#sync.changed(CHANNEL_PAGE_META_SYNC_COLLECTION.name);
+      this.#sync.changedLog(CHANNEL_MESSAGES_SYNC_LOG.name);
+    }
   }
 
   #channelWaitsChanged(channelId: string): boolean {
@@ -3860,6 +3881,7 @@ export class TeamApiServer {
           return this.#options.libraryFolders !== undefined;
         if (capability === DASHBOARD_CAPABILITY || capability === DASHBOARD_NUMBER_FORMS_CAPABILITY)
           return this.#options.dashboard !== undefined;
+        if (capability === DASHBOARD_PAGES_CAPABILITY) return this.#options.dashboardPages !== undefined;
         if (capability === STORAGE_CHANNEL_CAPABILITY)
           return this.#options.storage !== undefined && this.#options.channels !== undefined;
         if (capability === MACHINE_RESOURCES_CAPABILITY) return this.#options.machine !== undefined;
@@ -4165,6 +4187,10 @@ export class TeamApiServer {
         this.#sync.changed(name, keys);
         this.#sync.flush();
       },
+      syncLogChanged: (name) => {
+        this.#sync.changedLog(name);
+        this.#sync.flush();
+      },
     };
   }
 }
@@ -4226,14 +4252,14 @@ function usageEventForPeer(
   return usage === event.usage ? event : usage && { ...event, usage };
 }
 
-function agentSyncLogChange(agentId: string, log = true): { log: string | null; meta: string } {
+function agentSyncLogChange(agentId: string): { log: string; meta: string } {
   return {
-    log: log ? syncName(AGENT_MESSAGES_SYNC_LOG.name, agentId) : null,
+    log: syncName(AGENT_MESSAGES_SYNC_LOG.name, agentId),
     meta: syncName(CONVERSATION_PAGE_META_SYNC_COLLECTION.name, agentId),
   };
 }
 
-function syncLogChange(event: AgentEvent): { log: string | null; meta: string } | null {
+function syncLogChange(event: AgentEvent): { log: string; meta: string } | null {
   switch (event.type) {
     case "conversation":
       return agentSyncLogChange(event.snapshot.agentId);
@@ -4246,7 +4272,7 @@ function syncLogChange(event: AgentEvent): { log: string | null; meta: string } 
     case "turn-completed":
       return agentSyncLogChange(event.agentId);
     case "turn-started":
-      return agentSyncLogChange(event.agentId, false);
+      return agentSyncLogChange(event.agentId);
     case "channels-changed":
       return {
         log: syncName(CHANNEL_MESSAGES_SYNC_LOG.name, event.channelId),
@@ -4257,12 +4283,20 @@ function syncLogChange(event: AgentEvent): { log: string | null; meta: string } 
   }
 }
 
-type SyncChange = "all" | { name: string; keys?: readonly string[] };
+type SyncChange = "all" | { name: string; keys?: readonly string[]; log?: string };
 
-const CHANNEL_WAITS_SYNC_CHANGE: SyncChange = { name: CHANNEL_PAGE_META_SYNC_COLLECTION.name };
+const CHANNEL_WAITS_SYNC_CHANGE: SyncChange = {
+  name: CHANNEL_PAGE_META_SYNC_COLLECTION.name,
+  log: CHANNEL_MESSAGES_SYNC_LOG.name,
+};
 
 function agentRowSyncChange(agentId: string): SyncChange {
   return { name: AGENTS_SYNC_COLLECTION.name, keys: [agentId] };
+}
+
+function crmSyncChanges(customerIds: readonly string[] | null): readonly SyncChange[] {
+  if (customerIds === null) return [{ name: CRM_CUSTOMERS_SYNC_COLLECTION.name }];
+  return customerIds.length ? [{ name: CRM_CUSTOMERS_SYNC_COLLECTION.name, keys: customerIds }] : [];
 }
 
 function agentSyncShape(agents: readonly Pick<AgentSummary, "id" | "threadId" | "hiddenAt">[]): string {
@@ -4276,13 +4310,13 @@ function syncChanges(event: AgentEvent): readonly SyncChange[] {
     case "hidden-agents-changed":
       return ["all"];
     case "channels-changed":
-      return [{ name: CHANNELS_SYNC_COLLECTION.name }];
+      return [{ name: CHANNELS_SYNC_COLLECTION.name, keys: [event.channelId] }];
     case "sidebar-layout-changed":
       return [{ name: SIDEBAR_LAYOUT_SYNC_COLLECTION.name }];
     case "workflows-changed":
-      return [{ name: WORKFLOWS_SYNC_COLLECTION.name }];
+      return [{ name: WORKFLOWS_SYNC_COLLECTION.name, keys: [event.workflowId] }];
     case "crm-changed":
-      return [{ name: CRM_CUSTOMERS_SYNC_COLLECTION.name }];
+      return crmSyncChanges(crmChangedCustomerIds(event));
     case "routines-changed":
       return [{ name: `${ROUTINES_SYNC_COLLECTION.name}:${event.agentId}` }];
     case "queue-changed":
@@ -4427,6 +4461,7 @@ function eventCapability(event: AgentEvent): TeamCurrentCapability | null {
   if (event.type === "provider-accounts-changed") return PROVIDER_ACCOUNTS_EVENTS_CAPABILITY;
   if (event.type === "library-folders-changed") return LIBRARY_FOLDERS_EVENTS_CAPABILITY;
   if (event.type === "dashboard-changed") return DASHBOARD_CAPABILITY;
+  if (event.type === "dashboard-pages-changed") return DASHBOARD_PAGES_CAPABILITY;
   if (event.type === "usage-credits-changed") return USAGE_CREDITS_CAPABILITY;
   if (event.type === "openbot-credits-changed") return OPENBOT_CREDITS_EVENTS_CAPABILITY;
   if (event.type === "turn-progress") return TEAM_AGENT_ACTIVITY_CAPABILITY;

@@ -394,13 +394,28 @@ the rule because its 5 TB monthly traffic pack is too small for the China relay 
 two homes moves the host to the other home first; when both are down, the host goes between them, as
 it does between two near homes of the distance rule, because a host reports only one failed home.
 
-To revert the country rule, set `REMOTE_SIGNAL_HOME_COUNTRIES` to `""` in `apps/auth-api/wrangler.jsonc`
-and merge; CI deploys the Worker. Each host in China moves back to the distance rule at its next
-ticket, when its new home answers `/health/ready`, and its members follow. No host or database change
-is necessary. For a faster revert, set the same empty value in the Cloudflare dashboard (Workers,
-`openbot-auth-api`, Settings, Variables). The CI deploy uses `--keep-vars`, but a value in
-`wrangler.jsonc` replaces the dashboard value, so each later push to `main` puts the rule back until
-the empty value is merged.
+Production also sets `TH`, `VN`, `PH`, `HK`, `MY` and `ID` to `sg+jp`, with `sg` in
+`REMOTE_SIGNAL_SPREAD_HOMES`. On 2026-12-11, `sg` (4 cores, 6 GB) had 3,696 peers, 41% CPU steal, an
+event loop lag of up to 1.6 s and 1.5 GB of free memory, and the kernel stopped its Signal process for
+lack of memory on 2026-12-04. `jp` (6 cores, 16 GB) had 2,273 peers and 12 GB of free memory. The
+distance rule cannot move these hosts: Tokyo is more than 1000 km farther than Singapore for all of
+them except Manila and Hong Kong. The rendezvous hash moves about half of the hosts in these countries
+to `jp`, at about 40 to 70 ms more latency. The spread also applies the distance rule again to the
+other hosts of `sg`, as for a new host: a host in Pakistan or the north of India can move to `a` or
+`b`, and a host near Perth to `au`. The hosts in Singapore, the south of India and other places where
+`sg` is the only near home stay on `sg`.
+
+To revert the China rule, remove only the `CN=us+sfo` entry from `REMOTE_SIGNAL_HOME_COUNTRIES` in
+`apps/auth-api/wrangler.jsonc` and merge; CI deploys the Worker. Each host in China moves back to the
+distance rule at its next ticket, when its new home answers `/health/ready`, and its members follow.
+To revert the Southeast Asia rule, remove its six `sg+jp` entries and remove `sg` from
+`REMOTE_SIGNAL_SPREAD_HOMES`. The hosts in `TH`, `VN`, `MY` and `ID` go back to `sg` at their next
+ticket. The hosts in `PH` and `HK` that moved stay on `jp`, because `jp` is a near home for them in the
+distance rule, and the hosts that moved to `a`, `b` or `au` stay there. Do not
+set the whole variable to `""`: that removes both rules. No host or database change is necessary. For
+a faster revert, set the same new value in the Cloudflare dashboard (Workers, `openbot-auth-api`,
+Settings, Variables). The CI deploy uses `--keep-vars`, but a value in `wrangler.jsonc` replaces the
+dashboard value, so each later push to `main` puts the old value back until the new value is merged.
 
 To roll back one machine, remove it from `REMOTE_SIGNAL_HOMES`, `REMOTE_SIGNAL_HOME_LOCATIONS`,
 `REMOTE_AUTH_WEBHOOK_URLS` and `REMOTE_SIGNAL_HOME_COUNTRIES` in one deploy. A home that stays in

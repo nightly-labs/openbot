@@ -26,7 +26,9 @@ import { requestSourceIp } from "../../../server/source-ip";
 function handle({ request }: { request: Request }) {
   let remote: RemoteControlPlane | null = null;
   return handleBrowserApi(request, {
-    auth: requestAuthService(),
+    get auth() {
+      return requestAuthService();
+    },
     get remote() {
       remote ??= requestRemoteControlPlane();
       return remote;

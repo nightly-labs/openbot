@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
@@ -22,7 +22,6 @@ async function main(): Promise<void> {
   if (!cloudflareEnvironment) {
     requiredSecret("OPENPANEL_CLIENT_ID");
     requiredSecret("OPENPANEL_CLIENT_SECRET");
-    assertLandingBeam();
   }
   assertFcmServiceAccount();
   await putRequiredSecret("EMAIL_SMTP_PASSWORD");
@@ -73,16 +72,11 @@ async function main(): Promise<void> {
   await run(wranglerExecutable, ["d1", "migrations", "apply", "SIGNIN_DB", "--remote", ...environmentArgs], {
     label: "Remote sign-in D1 migrations",
   });
-  await run(bunExecutable, ["run", "build"], {
+  await run(bunExecutable, ["run", cloudflareEnvironment ? "build" : "build:account"], {
     label: "Auth API build",
     env: cloudflareEnvironment ? { CLOUDFLARE_ENV: cloudflareEnvironment } : undefined,
   });
   assertServerModuleSize();
-  if (!cloudflareEnvironment) {
-    await run(bunExecutable, [join(apiRoot, "scripts", "keep-previous-assets.ts")], {
-      label: "Earlier code files",
-    });
-  }
   if (!cloudflareEnvironment) {
     await run(wranglerExecutable, ["deploy", "--config", "wrangler.email-relay.jsonc"], {
       label: "Email relay deployment",
@@ -106,14 +100,6 @@ async function deployMainWorker(): Promise<void> {
   } finally {
     writeFileSync(builtConfigPath(apiRoot), original);
   }
-}
-
-function assertLandingBeam(): void {
-  const port = join(apiRoot, "src", "vendor", "laser-flow", "LandingLaserFlow.tsx");
-  if (existsSync(port)) return;
-  throw new Error(
-    "The home page beam is missing. Clone nightly-labs/openbot-laser-flow into apps/auth-api/src/vendor/laser-flow.",
-  );
 }
 
 function requiredSecret(name: string): string {

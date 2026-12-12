@@ -4,6 +4,7 @@ import {
   rasterImageMimeType,
 } from "@openbot/contracts/attachment-files";
 import { isAvatarMimeType } from "@openbot/contracts/avatar-images";
+import { FEEDBACK_CHECK_CAPABILITY, feedbackChatPath } from "@openbot/contracts/feedback";
 import type {
   AccountUsage,
   AgentApproval,
@@ -455,7 +456,7 @@ export interface WebWorkspaceRuntime {
   connect(host: RemoteTeamHost, options?: WebConnectOptions): Promise<string[]>;
   disconnect(): Promise<void>;
   listAgents(): Promise<ClientAgentSummary[]>;
-  conversation(agentId: string, before?: string, fromHost?: boolean): Promise<ConversationPage>;
+  conversation(agentId: string, before?: string, fromHost?: boolean, openingChat?: boolean): Promise<ConversationPage>;
   conversationAround?: (agentId: string, messageId: string, limit?: number) => Promise<ConversationPage>;
   markRead(agentId: string, throughMessageId: string | null): Promise<ConversationReadState>;
   markUnreadFrom(agentId: string, fromMessageId: string): Promise<ConversationReadState>;
@@ -1695,14 +1696,18 @@ export function createWebWorkspaceRuntime(
     async listAgents() {
       return syncedRead((state) => state.agents()) ?? readAgents();
     },
-    async conversation(id, before, fromHost) {
+    async conversation(id, before, fromHost, openingChat = false) {
       const synced = before || fromHost ? null : await syncedRead((state) => state.conversationPage(id));
       if (synced) return synced;
       if (!capabilities.includes("conversation-pagination")) {
         return decodeWebConversationSnapshot(await request("GET", TEAM_API_ROUTES.agent.conversation(id)));
       }
       const query = new URLSearchParams({ limit: "50", ...(before ? { before } : {}) });
-      return decodeWebConversationPage(await request("GET", `${TEAM_API_ROUTES.agent.conversationPage(id)}?${query}`));
+      const path = feedbackChatPath(
+        `${TEAM_API_ROUTES.agent.conversationPage(id)}?${query}`,
+        openingChat && capabilities.includes(FEEDBACK_CHECK_CAPABILITY),
+      );
+      return decodeWebConversationPage(await request("GET", path));
     },
     async conversationAround(id, messageId, limit = 50) {
       if (!capabilities.includes("conversation-pagination"))

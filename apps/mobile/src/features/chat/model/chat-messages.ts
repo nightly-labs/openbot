@@ -10,7 +10,7 @@ import {
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import { itemTypeCountsAsUnread } from "@openbot/contracts/conversation-read";
 import { coordinatorText } from "@openbot/contracts/coordinator-text";
-import { feedbackSentIssue } from "@openbot/contracts/feedback";
+import { feedbackRequest, feedbackSentIssue } from "@openbot/contracts/feedback";
 import type {
   AgentContextState,
   AgentExchangeSummary,
@@ -40,6 +40,7 @@ import {
   CONVERSATION_SUBAGENTS_ITEM_TYPE,
   channelRoutineRequest,
   channelRoutingConversationEvent,
+  DASHBOARD_PAGE_EVENT_ITEM_TYPE_PREFIX,
   hostedSiteConversationEvent,
   isAgentAnswer,
   isChannelChangeMarker,
@@ -80,6 +81,7 @@ export type ChatNoticeKind =
   | "plan-continuation"
   | "sign-in-failure"
   | "instructions-change"
+  | "feedback-request"
   | "feedback-sent"
   | "feedback-withdrawn";
 
@@ -397,8 +399,13 @@ function suggestedApp(message: ConversationMessage): string | null {
   return isMobileConnectorId(appId) || MOBILE_PLUGINS.some((plugin) => plugin.slug === appId) ? appId : null;
 }
 
-function settingLinkMessage(message: ConversationMessage): boolean {
-  return message.author === "system" && message.itemType?.startsWith(SETTING_LINK_ITEM_TYPE_PREFIX) === true;
+function desktopOnlyCard(message: ConversationMessage): boolean {
+  const itemType = message.itemType;
+  return (
+    message.author === "system" &&
+    (itemType?.startsWith(SETTING_LINK_ITEM_TYPE_PREFIX) === true ||
+      itemType?.startsWith(DASHBOARD_PAGE_EVENT_ITEM_TYPE_PREFIX) === true)
+  );
 }
 
 const ROUTINE_RUN_LABELS = {
@@ -615,6 +622,7 @@ function noticeKind(message: ConversationMessage): NoticeKind | null {
   if (signInProvider) return { notice: "sign-in-failure", problem: true, provider: signInProvider };
   if (message.author === "system" && message.itemType === AGENT_INSTRUCTIONS_CHANGE_ITEM_TYPE)
     return { notice: "instructions-change" };
+  if (feedbackRequest(message)) return { notice: "feedback-request" };
   const issue = feedbackSentIssue(message);
   if (issue) return { notice: issue.withdrawn ? "feedback-withdrawn" : "feedback-sent", url: issue.url };
   return null;
@@ -815,7 +823,7 @@ export function projectChatMessages(
       if (notice !== "hidden") result.push(notice);
       continue;
     }
-    if (settingLinkMessage(message)) continue;
+    if (desktopOnlyCard(message)) continue;
     if (message.itemType === ROUTINE_QUIET_ANSWER_ITEM_TYPE) continue;
     if (message.delivery?.status === "queued" || message.delivery?.status === "cancelled") continue;
     if (message.exchange) {
@@ -1529,7 +1537,7 @@ function projectChannelMessage(
     const appId = suggestedApp(entry.message);
     return appId ? { id: entry.id, kind: "app-suggestion", appId } : null;
   }
-  if (settingLinkMessage(entry.message)) return null;
+  if (desktopOnlyCard(entry.message)) return null;
   const routing = channelRoutingConversationEvent(entry.message);
   if (routing) return { id: entry.id, kind: "channel-routing", event: routing };
   if (

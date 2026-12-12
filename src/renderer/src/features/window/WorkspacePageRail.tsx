@@ -12,6 +12,8 @@ import { appPort } from "../../app-port";
 import { useLayout } from "../../layout";
 import { WorkflowsPage } from "../../lazy-views";
 import { usePlatform } from "../../platform";
+import { useAuth } from "../account/account-context";
+import { useAgents } from "../agents/agents-context";
 import { useCreditModels } from "../credits/credits-context";
 import { useCustomAgents } from "../custom-agents/custom-agents-context";
 import { serverHasDashboard } from "../dashboard/dashboard-access";
@@ -60,6 +62,12 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
     return info && info.platform !== "darwin" ? { variant: info.variant } : undefined;
   };
   const usageRows = usePlanLimitRows();
+  const auth = useAuth();
+  const { refreshHostAccountUsage } = useAgents();
+  async function refreshUsage() {
+    const key = auth.accountUsageTargetKey();
+    await Promise.all([refreshHostAccountUsage(), key && auth.refreshAccountUsage(key)]);
+  }
   const mediaCredits = createWorkflowMediaCredits(
     () => (windowPage.page() === "workflows" ? usage.state.serverId : null),
     desktopMediaCredits,
@@ -159,6 +167,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
       pinned={railPinned()}
       onPinChange={layout.setRailPinned}
       usageRows={usageRows()}
+      onRefreshUsage={refreshUsage}
       usagePace={{ shown: layout.usagePaceShown(), onChange: layout.setUsagePaceShown }}
       customAgentUsage={localAgentUsage()}
       serverResources={serverResources()}
