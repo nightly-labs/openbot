@@ -199,6 +199,7 @@ export const messages = {
   "provider.effort.xhigh": "مرتفع جدًا",
   "provider.effort.max": "أقصى",
   "provider.effort.ultra": "فائق",
+  "provider.effort.persistent": "مستمر",
   "provider.museKey.title": "مفتاح Meta API لـ Muse",
   "provider.museKey.description": "احفظ مفتاح Meta API على المضيف، أو استخدم Muse CLI لتسجيل الدخول.",
   "provider.museKey.label": "مفتاح Meta API",

@@ -321,6 +321,7 @@ export const messages = {
   "mobile.agent.runtime.effort.xhigh": "สูงมาก",
   "mobile.agent.runtime.effort.max": "สูงสุด",
   "mobile.agent.runtime.effort.ultra": "อัลตรา",
+  "mobile.agent.runtime.effort.persistent": "ต่อเนื่อง",
   "mobile.agent.runtime.loadingModels": "กำลังโหลดโมเดล…",
   "mobile.agent.runtime.noModels": "ไม่มีโมเดลสำหรับผู้ให้บริการนี้",
   "mobile.agent.runtime.searchModels": "ค้นหาโมเดล",

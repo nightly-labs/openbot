@@ -323,6 +323,7 @@ export const messages = {
   "mobile.agent.runtime.effort.xhigh": "גבוה מאוד",
   "mobile.agent.runtime.effort.max": "מרבי",
   "mobile.agent.runtime.effort.ultra": "אולטרה",
+  "mobile.agent.runtime.effort.persistent": "מתמשך",
   "mobile.agent.runtime.loadingModels": "טוען מודלים…",
   "mobile.agent.runtime.noModels": "אין מודלים זמינים לספק הזה.",
   "mobile.agent.runtime.searchModels": "חיפוש מודלים",

@@ -439,6 +439,7 @@
     "./team-protocol/voice-transcription-v1": "./src/team-protocol/voice-transcription-v1.ts",
     "./team-protocol/client-browser-v1": "./src/team-protocol/client-browser-v1.ts",
     "./team-protocol/reasoning-efforts-v1": "./src/team-protocol/reasoning-efforts-v1.ts",
+    "./team-protocol/reasoning-efforts-v2": "./src/team-protocol/reasoning-efforts-v2.ts",
     "./team-protocol/sidebar-folders-v1": "./src/team-protocol/sidebar-folders-v1.ts",
     "./team-protocol/conditional-read-v1": "./src/team-protocol/conditional-read-v1.ts",
     "./team-protocol/dashboard-pages-v1": "./src/team-protocol/dashboard-pages-v1.ts",

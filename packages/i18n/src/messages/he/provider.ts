@@ -181,6 +181,7 @@ export const messages = {
   "provider.effort.xhigh": "גבוה מאוד",
   "provider.effort.max": "מרבי",
   "provider.effort.ultra": "אולטרה",
+  "provider.effort.persistent": "מתמשך",
   "provider.museKey.title": "מפתח Meta API עבור Muse",
   "provider.museKey.description": "אפשר לשמור מפתח Meta API במארח, או להתחבר באמצעות ה-CLI של Muse.",
   "provider.museKey.label": "מפתח Meta API",
