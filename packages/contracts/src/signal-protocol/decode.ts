@@ -10,6 +10,7 @@ import {
   SIGNAL_GO_AWAY_WITHIN_MS_LIMIT,
   SIGNAL_PROTOCOL_VERSION,
   SIGNAL_SESSIONS_ENDED_LIMIT,
+  SIGNAL_TEAM_RELAY_GRANT_PATTERN,
   type SignalChannel,
   type SignalServerMessage,
   SLACK_DELIVERY_BODY_BYTES_LIMIT,
@@ -37,6 +38,13 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
   const version = SIGNAL_PROTOCOL_VERSION;
   const kind = value.type;
   switch (kind) {
+    case "team-relay-grant":
+      return {
+        type: kind,
+        version,
+        connectionId: identifier(value.connectionId),
+        grant: matching(value.grant, SIGNAL_TEAM_RELAY_GRANT_PATTERN),
+      };
     case "account-profile-changed":
     case "account-servers-changed":
       return { type: kind, version };

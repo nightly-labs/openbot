@@ -5,6 +5,7 @@ import {
   SIGNAL_DEFAULT_RECONNECT_GRACE_MS,
   SIGNAL_HOME_WATCH_CAPABILITY,
   SIGNAL_PROTOCOL_VERSION,
+  SIGNAL_TEAM_RELAY_CAPABILITY,
   SIGNAL_TURN_CREDENTIAL_TTL_SECONDS,
   SIGNAL_TURN_REFRESH_INTERVAL_MS,
   type SignalClientMessage,
@@ -90,6 +91,7 @@ import {
   startConditionalRead,
 } from "./conditional-read";
 import { createEd25519Identity, type Ed25519Identity, signEd25519, verifyEd25519Pem } from "./ed25519";
+import { TEAM_RELAY_DELAY_MS, TeamRelay } from "./team-relay";
 
 class CapabilitiesRequiredError extends Error {
   constructor(readonly refusal: Error) {
@@ -422,6 +424,9 @@ interface PeerState {
   signalLock: Semaphore.Semaphore;
   connectionId: string | null;
   connection: RTCPeerConnection | null;
+  relay: TeamRelay | null;
+  relayTimer: ReturnType<typeof setTimeout> | null;
+  relayRequested: boolean;
   channels: Partial<Record<ChannelKind, RTCDataChannel>>;
   decoders: Partial<Record<ChannelKind, TeamWebRtcPayloadDecoder>>;
   identity: Ed25519Identity;
@@ -775,6 +780,9 @@ export function createRemoteTeamPeer(
         if (away >= peerLostAfterMs(state) && state.authenticated) {
           resumed("replace connection");
           void runPeerEffect(closePeer(actions.current.endSession, true));
+        } else if (state.relay?.open && state.authenticated) {
+          resumed("check WebSocket");
+          probePath(state, "resume");
         } else if (canRecoverPeer(state)) {
           resumed("recover ICE");
           recoverIce(state, actions, 0);
@@ -794,8 +802,10 @@ export function createRemoteTeamPeer(
     },
     networkRestored() {
       const state = peer;
-      if (active && state && !state.closed && (state.authenticated || state.waitingForHost))
-        renewSignal(state, actions);
+      if (active && state && !state.closed && (state.authenticated || state.waitingForHost)) {
+        if (state.relay?.open) probePath(state, "network restored");
+        else renewSignal(state, actions);
+      }
       void runPeerEffect(peerCall(() => actions.current.onNetworkRestored?.())).catch(() => undefined);
     },
     eventsFailed() {
@@ -813,7 +823,7 @@ export function createRemoteTeamPeer(
       const state = peer;
       if (active && state && !state.closed) {
         if (state.authenticated) {
-          renewSignal(state, actions);
+          if (!state.relay?.open) renewSignal(state, actions);
           probePath(state, "network changed");
         } else failPeer(state, referenced(sourceText("error.remote.connectionDropped"), "network/changed"), actions);
       }
@@ -837,7 +847,8 @@ export function createRemoteTeamPeer(
   function reportRoute(state: PeerState, connection: RTCPeerConnection) {
     return Effect.fn("RemotePeer.reportRoute")(function* () {
       const pair = selectedCandidates(yield* peerCall(() => connection.getStats()));
-      if (pair) yield* notify(diagnosticCall(state, "route", iceCandidateRoute(pair.local, pair.remote)));
+      if (pair && state.connection === connection)
+        yield* notify(diagnosticCall(state, "route", iceCandidateRoute(pair.local, pair.remote)));
     })();
   }
 
@@ -882,6 +893,7 @@ export function createRemoteTeamPeer(
   }
 
   function isPeerOnline(state: PeerState): boolean {
+    if (state.relay?.open) return state.authenticated;
     return (
       state.authenticated &&
       state.connection?.connectionState === "connected" &&
@@ -1186,6 +1198,9 @@ export function createRemoteTeamPeer(
         signalLock: Semaphore.makeUnsafe(1),
         connectionId: null,
         connection: null,
+        relay: null,
+        relayTimer: null,
+        relayRequested: false,
         channels: {},
         decoders: {},
         identity,
@@ -1341,6 +1356,7 @@ export function createRemoteTeamPeer(
         type: "hello",
         version: SIGNAL_PROTOCOL_VERSION,
         peer: "client",
+        teamRelay: true,
         token: state.resumeToken ?? state.ticket,
         goAway: true,
         ...(!state.resumeToken && state.resumeFrom ? { resumeFrom: state.resumeFrom } : {}),
@@ -1354,21 +1370,30 @@ export function createRemoteTeamPeer(
       if (!isString(event.data)) return;
       const data = event.data;
       refusal = signalErrorCode(data) ?? refusal;
+      if (state.closed || peer !== state || state.socket !== socket) return;
+      let message: SignalServerMessage | null;
+      try {
+        message = decodeSignalServerMessage(JSON.parse(data));
+      } catch (error) {
+        failPeer(state, error, actions, "protocol_error");
+        return;
+      }
+      if (!message) return;
+      if (message.type === "team-relay-grant") {
+        if (message.connectionId === state.connectionId && state.relayRequested && !state.binding && !state.relay)
+          startRelay(state, actions, message);
+        return;
+      }
       void runPeerEffect(
         state.signalLock.withPermit(
-          Effect.gen(function* () {
-            if (state.closed || peer !== state || state.socket !== socket) return;
-            let message: SignalServerMessage | null;
-            try {
-              message = decodeSignalServerMessage(JSON.parse(data));
-            } catch (error) {
-              return yield* failPeerEffect(state, error, actions, "protocol_error");
-            }
-            if (message) yield* handleSignal(state, message, actions);
-          }),
+          Effect.suspend(() => (state.socket === socket ? handleSignal(state, message, actions) : Effect.void)),
         ),
       ).catch((error) => {
-        if (state.socket === socket) failPeer(state, error, actions);
+        if (state.socket !== socket) return;
+        if (message.type === "ready" || message.type === "answer" || message.type === "ice-candidate") {
+          if (state.relay?.open || tryRelayAfterRtcError(state)) return;
+        }
+        failPeer(state, error, actions);
       });
     };
     socket.onerror = () => socket.close();
@@ -1513,6 +1538,11 @@ export function createRemoteTeamPeer(
           state.waitingForHost = false;
           armConnectedTimer(state, actions);
         }
+        if (state.relay?.open) {
+          if (message.connectionId && message.connectionId !== state.connectionId)
+            failPeer(state, referenced(sourceText("error.remote.connectionDropped"), "websocket/closed"), actions);
+          return;
+        }
         const turnRefresh = message.connectionId === null;
         if (state.offerPending && Date.now() - state.preparedAt > PREPARED_CONNECTION_LIFETIME_MS)
           discardPreparedConnection(state);
@@ -1533,6 +1563,14 @@ export function createRemoteTeamPeer(
         options.signalHomes?.set(state.hostId, state.signalUrl);
         const connectionId = state.connectionId;
         state.signalReady = true;
+        if (!turnRefresh && !state.binding && message.capabilities?.includes(SIGNAL_TEAM_RELAY_CAPABILITY)) {
+          scheduleRelay(state, connectionId);
+          if (typeof RTCPeerConnection !== "function") {
+            yield* notify(diagnosticCall(state, "signal-ready"));
+            requestRelay(state);
+            return;
+          }
+        }
         const preparedConnection = state.offerPending ? state.connection : null;
         if (preparedConnection) {
           const sdp = preparedConnection.localDescription?.sdp;
@@ -1589,8 +1627,11 @@ export function createRemoteTeamPeer(
           const connection = yield* peerDecode(() => createPeerConnection(state, state.iceServers, actions));
           for (const kind of CHANNELS)
             bindChannel(state, kind, connection.createDataChannel(channelLabel(kind), { ordered: true }), actions);
+          const current = () => state.connection === connection && !state.closed;
           const offer = yield* peerCall(() => connection.createOffer());
+          if (!current()) return;
           yield* peerCall(() => connection.setLocalDescription(offer));
+          if (!current()) return;
           yield* peerDecode(() =>
             sendSignal(state, {
               type: "offer",
@@ -1612,6 +1653,7 @@ export function createRemoteTeamPeer(
         failPeer(state, referenced(sourceText("error.remote.desktopOffline"), "signal/disconnect"), actions);
         return;
       }
+      if (state.relay?.open) return;
       if (message.type !== "answer" && message.type !== "ice-candidate" && message.type !== "ice-restart") return;
       if (message.channel !== "team" || message.connectionId !== state.connectionId) return;
       if (message.type === "answer") {
@@ -1648,6 +1690,108 @@ export function createRemoteTeamPeer(
     })();
   }
 
+  function cancelRelay(state: PeerState) {
+    if (state.relayTimer !== null) clearTimeout(state.relayTimer);
+    state.relayTimer = null;
+    state.relayRequested = false;
+    state.relay?.close();
+    state.relay = null;
+  }
+
+  function scheduleRelay(state: PeerState, connectionId: string) {
+    cancelRelay(state);
+    state.relayTimer = setTimeout(() => {
+      if (state.connectionId === connectionId) requestRelay(state);
+    }, TEAM_RELAY_DELAY_MS);
+  }
+
+  function tryRelayAfterRtcError(state: PeerState): boolean {
+    if (state.binding || (state.relayTimer === null && !state.relayRequested)) return false;
+    requestRelay(state);
+    return state.relayRequested;
+  }
+
+  function requestRelay(state: PeerState) {
+    if (state.relayTimer !== null) clearTimeout(state.relayTimer);
+    state.relayTimer = null;
+    if (
+      peer !== state ||
+      state.closed ||
+      !state.connectionId ||
+      state.binding ||
+      state.relayRequested ||
+      !canSignal(state)
+    )
+      return;
+    state.relayRequested = true;
+    try {
+      sendSignal(state, {
+        type: "team-relay-request",
+        version: SIGNAL_PROTOCOL_VERSION,
+        connectionId: state.connectionId,
+      });
+    } catch {
+      state.relayRequested = false;
+    }
+  }
+
+  function startRelay(
+    state: PeerState,
+    actions: ActionsRef,
+    message: Extract<SignalServerMessage, { type: "team-relay-grant" }>,
+  ) {
+    const handled: Partial<Record<ChannelKind, Promise<void>>> = {};
+    const current = () => peer === state && !state.closed && state.connectionId === message.connectionId;
+    try {
+      state.relay = new TeamRelay({
+        role: "client",
+        signalUrl: state.signalUrl,
+        connectionId: message.connectionId,
+        grant: message.grant,
+        accept: () => current() && !state.binding,
+        connected: ({ localFingerprint, remoteFingerprint }) => {
+          const connection = state.connection;
+          state.connection = null;
+          state.channels = {};
+          state.decoders = {};
+          if (state.disconnectedTimer !== null) clearTimeout(state.disconnectedTimer);
+          if (state.turnRefreshTimer !== null) clearTimeout(state.turnRefreshTimer);
+          state.disconnectedTimer = null;
+          state.turnRefreshTimer = null;
+          connection?.close();
+          diagnose(state, "route", "websocket");
+          diagnose(state, "channels-open");
+          void runPeerEffect(
+            beginAuthentication(state, actions, {
+              clientFingerprint: localFingerprint,
+              hostFingerprint: remoteFingerprint,
+            }),
+          ).catch((error) => failPeer(state, error, actions));
+        },
+        data: (kind, data) => {
+          if (kind === "egress") throw new Error("Unexpected browser channel");
+          handled[kind] = (handled[kind] ?? Promise.resolve())
+            .then(async () => {
+              if (current() && state.relay?.open) await runPeerEffect(handleChannelData(state, kind, data, actions));
+            })
+            .catch((error) => failPeer(state, error, actions));
+        },
+        progress: (bytes) => {
+          if (bytes - (state.receivedOnPath?.bytes ?? 0) >= TRANSPORT_PROGRESS_MIN_BYTES) {
+            state.lastProgressAt = performance.now();
+            state.receivedOnPath = { pairId: "websocket", bytes };
+          }
+        },
+        lost: () => {
+          if (current())
+            failPeer(state, referenced(sourceText("error.remote.connectionDropped"), "websocket/closed"), actions);
+        },
+      });
+    } catch {
+      state.relay = null;
+    }
+  }
+
   function createPeerConnection(state: PeerState, iceServers: RTCIceServer[], actions: ActionsRef): RTCPeerConnection {
     if (typeof RTCPeerConnection !== "function")
       throw referenced(sourceText("error.remote.webrtcBlocked"), "webrtc/unavailable");
@@ -1657,8 +1801,8 @@ export function createRemoteTeamPeer(
     state.iceRestartSentAt = null;
     state.iceRestartAt = null;
     connection.onicecandidate = (event) => {
-      if (event.candidate?.candidate && state.connection === connection)
-        state.localCandidates.add(event.candidate.candidate);
+      if (state.connection !== connection) return;
+      if (event.candidate?.candidate) state.localCandidates.add(event.candidate.candidate);
       if (!event.candidate?.candidate || !state.connectionId || !canSignal(state)) return;
       sendSignal(state, {
         type: "ice-candidate",
@@ -1671,6 +1815,7 @@ export function createRemoteTeamPeer(
       });
     };
     connection.ondatachannel = (event) => {
+      if (state.connection !== connection) return;
       const kind = channelKind(event.channel.label);
       if (kind) bindChannel(state, kind, event.channel, actions);
     };
@@ -1720,7 +1865,7 @@ export function createRemoteTeamPeer(
         resyncIfNeeded(state, actions);
       }
       if (connectionState === "failed" || connectionState === "closed") {
-        failPeer(state, iceFailure(connectionState), actions);
+        if (!tryRelayAfterRtcError(state)) failPeer(state, iceFailure(connectionState), actions);
       }
     };
     return connection;
@@ -1733,17 +1878,21 @@ export function createRemoteTeamPeer(
     state.decoders[kind] = new TeamWebRtcPayloadDecoder();
     let handled = Promise.resolve();
     channel.onopen = () => {
+      if (state.channels[kind] !== channel || state.closed) return;
       if (CHANNELS.every((name) => state.channels[name]?.readyState === "open") && !state.binding) {
+        cancelRelay(state);
         diagnose(state, "channels-open");
         void runPeerEffect(beginAuthentication(state, actions)).catch((error) => failPeer(state, error, actions));
       }
     };
     channel.onmessage = (event) => {
+      if (state.channels[kind] !== channel) return;
       const data = event.data;
       handled = handled
         .then(() =>
           runPeerEffect(
             Effect.gen(function* () {
+              if (state.channels[kind] !== channel || state.closed) return;
               const decoded = yield* Effect.try({
                 try: () => {
                   if (!isString(data) && !(data instanceof ArrayBuffer)) {
@@ -1760,7 +1909,7 @@ export function createRemoteTeamPeer(
         .catch((error) => failPeer(state, error, actions));
     };
     channel.onerror = () => {
-      if (state.channels[kind] !== channel) return;
+      if (state.channels[kind] !== channel || tryRelayAfterRtcError(state)) return;
       failPeer(
         state,
         state.binding && !state.authenticated
@@ -1800,9 +1949,13 @@ export function createRemoteTeamPeer(
     })();
   }
 
-  function beginAuthentication(state: PeerState, actions: ActionsRef) {
+  function beginAuthentication(
+    state: PeerState,
+    actions: ActionsRef,
+    relayBinding?: { clientFingerprint: string; hostFingerprint: string },
+  ) {
     return Effect.fn("RemotePeer.beginAuthentication")(function* () {
-      const binding = {
+      const binding = relayBinding ?? {
         clientFingerprint: yield* peerDecode(() => descriptionFingerprint(state.connection?.localDescription ?? null)),
         hostFingerprint: yield* peerDecode(() => descriptionFingerprint(state.connection?.remoteDescription ?? null)),
       };
@@ -2589,14 +2742,16 @@ export function createRemoteTeamPeer(
 
   function sendPayload(state: PeerState, kind: ChannelKind, data: string | ArrayBuffer) {
     return Effect.fn("RemotePeer.sendPayload")(function* () {
-      const channel = state.channels[kind];
-      if (channel?.readyState !== "open")
-        return yield* new RemotePeerError({ message: sourceText("error.remote.channelNotOpen") });
-      const maximumMessageSize = state.connection?.sctp?.maxMessageSize ?? Number.POSITIVE_INFINITY;
       const deflate =
         wireSavings &&
         (kind === "rpc" || kind === "events") &&
         state.hostCapabilities.includes(FRAME_DEFLATE_CAPABILITY);
+      const relay = state.relay;
+      if (relay?.open) return yield* peerCall(() => relay.send(kind, data, deflate));
+      const channel = state.channels[kind];
+      if (channel?.readyState !== "open")
+        return yield* new RemotePeerError({ message: sourceText("error.remote.channelNotOpen") });
+      const maximumMessageSize = state.connection?.sctp?.maxMessageSize ?? Number.POSITIVE_INFINITY;
       for (const frame of yield* peerDecode(() =>
         encodeTeamWebRtcPayload(data, maximumMessageSize, undefined, { deflate }),
       )) {
@@ -2809,13 +2964,15 @@ export function createRemoteTeamPeer(
         sourceText("error.remote.signalClosed"),
         referenceFrom("signal", "close", state.lastSignalClose),
       );
-    const stage = !connection
-      ? "signal"
-      : connection.connectionState !== "connected"
-        ? "ice"
-        : !CHANNELS.every((kind) => state.channels[kind]?.readyState === "open")
-          ? "channels"
-          : "auth";
+    const stage = state.relay?.open
+      ? "auth"
+      : !connection
+        ? "signal"
+        : connection.connectionState !== "connected"
+          ? "ice"
+          : !CHANNELS.every((kind) => state.channels[kind]?.readyState === "open")
+            ? "channels"
+            : "auth";
     const signalNeverOpened = stage === "signal" && state.socket?.readyState === WebSocket.CONNECTING;
     return referenced(
       sourceText(
@@ -2872,6 +3029,7 @@ export function createRemoteTeamPeer(
       state.closed = true;
       lastTyping = null;
       typingInFlight = null;
+      cancelRelay(state);
       state.abort.abort();
       if (state.reconnectTimer !== null) clearTimeout(state.reconnectTimer);
       if (state.turnRefreshTimer !== null) clearTimeout(state.turnRefreshTimer);
