@@ -29,6 +29,7 @@ import {
   networkFailureCode,
 } from "../backend/mcp-probe";
 import { GITHUB_TEXT_PAGES_HEADER } from "../backend/mcp-provider-shapes";
+import type { GitHubFetch } from "./github-device-flow";
 import { GitHubOperationError, githubCall, toGitHubOperationError } from "./github-effects";
 import {
   GITHUB_PAGE_TOOL,
@@ -70,6 +71,7 @@ const singleSignOnHint = (owner: string) =>
 
 export interface GitHubMcpProxyOptions {
   upstreamUrl: string;
+  fetch?: GitHubFetch;
   secret: () => string;
   userToken: () => Effect.Effect<string | null, GitHubOperationError>;
   botToken: (owner: string, name: string) => string | null;
@@ -433,8 +435,12 @@ export class GitHubMcpProxy {
   ): Effect.fn.Return<Session, GitHubOperationError> {
     if (!upstream.current) {
       const client = new Client({ name: "openbot-github-proxy", version: "1.0.0" }, { capabilities: {} });
+      const upstreamFetch = this.#options.fetch;
       const transport = new StreamableHTTPClientTransport(new URL(this.#options.upstreamUrl), {
         requestInit: { headers: { Authorization: `Bearer ${token}` } },
+        ...(upstreamFetch
+          ? { fetch: (url: string | URL, init?: RequestInit) => upstreamFetch(url.toString(), init ?? {}) }
+          : {}),
       });
       upstream.current = { client, calls: 0, ready: yield* Effect.cached(connectUpstream(client, transport)) };
       upstream.clients.add(client);

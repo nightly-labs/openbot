@@ -665,6 +665,7 @@
     "test:apns-failure-log": "bun apps/auth-api/scripts/apns-failure-log-e2e.ts",
     "test:apns-provider-token": "node apps/auth-api/scripts/apns-provider-token-e2e.ts",
     "test:github-installation-tokens": "node apps/auth-api/scripts/github-installation-tokens-e2e.ts",
+    "test:github-proxy": "bun scripts/github-proxy-e2e.ts",
     "test:wear-push": "bun apps/auth-api/scripts/wear-push-e2e.ts",
     "test:host-replica-reads": "bun apps/auth-api/scripts/host-replica-reads-e2e.ts",
     "test:d1-replica-reads-all": "bun apps/auth-api/scripts/d1-replica-reads-all-e2e.ts",
