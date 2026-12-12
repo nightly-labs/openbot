@@ -52,6 +52,7 @@ jobs:
       storybook: ${{ steps.lanes.outputs.storybook }}
       schema: ${{ steps.lanes.outputs.schema }}
       surfaces: ${{ steps.lanes.outputs.surfaces }}
+      mobile_sync: ${{ steps.lanes.outputs.mobile_sync }}
       ci_runner: ${{ env.CI_RUNNER }}
       overflow_runner: ${{ steps.overflow.outputs.runner || env.CI_RUNNER }}
     steps:
@@ -117,6 +118,7 @@ jobs:
           lane storybook '^(src|apps/(auth-api|status)|\.storybook|resources|marketplace|build)/'
           lane schema '^(src/backend/|scripts/released-schema-fixtures\.ts$)'
           lane surfaces '^(apps/(browser-extension|mobile|mobile-updates|site-router|status)|remote|scripts)/'
+          lane mobile_sync '^apps/mobile/src/features/workspace/sync/'
           cat "$GITHUB_OUTPUT"
 
       - name: Choose the runner of the overflow lanes
@@ -164,7 +166,7 @@ jobs:
           REF: ${{ github.ref }}
           LANES: ${{ toJSON(steps.lanes.outputs) }}
         run: |
-          flags="$(jq -r '[.code, .docs, .desktop, .api, .remote, .storybook, .schema, .surfaces] | join(",")' <<<"$LANES")"
+          flags="$(jq -r '[.code, .docs, .desktop, .api, .remote, .storybook, .schema, .surfaces, .mobile_sync] | join(",")' <<<"$LANES")"
           tree="$(git rev-parse 'HEAD^2^{tree}')"
           declare -A lane=([check]=tree [browser]=code [tests-desktop]=code [signal-e2e]=code [team-api-routes-e2e]=code [reverse-actions-e2e]=code [provider-fakes-e2e]=code [surfaces]=code [mobile-runtime]=code [api]=code [storybook]=code)
           declare -A shards=([check]=1 [browser]=2 [tests-desktop]=1 [signal-e2e]=3 [team-api-routes-e2e]=1 [reverse-actions-e2e]=3 [provider-fakes-e2e]=2 [surfaces]=1 [mobile-runtime]=1 [api]=5 [storybook]=1)
@@ -549,7 +551,7 @@ jobs:
     # display or external service.
     name: Team API routes E2E
     needs: detect
-    if: ${{ (needs.detect.outputs.desktop == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'team-api-routes-e2e') }}
+    if: ${{ (needs.detect.outputs.desktop == 'true' || needs.detect.outputs.mobile_sync == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'team-api-routes-e2e') }}
     runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:

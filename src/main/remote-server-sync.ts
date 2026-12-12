@@ -424,20 +424,17 @@ interface RemoteSyncedPagesOptions<Row, Meta, Page> {
   build(param: string, log: SyncLog<Row>, meta: Meta): Page | null;
 }
 
-interface PageScope<Row, Page> {
+interface PageScope<Page> {
   page: Page | null;
-  log: SyncLog<Row>;
-  rewindowing: boolean;
-  changes: Set<string>;
-  synced(): boolean;
+  readonly changes: Set<string>;
   current(): Page | null;
 }
 
-interface PagedServer<Row, Page> {
+interface PagedServer<Page> {
   readonly client: SyncClient;
   readonly changed: (name: string) => void;
   readonly inlineMeta: boolean;
-  readonly scopes: Map<string, PageScope<Row, Page>>;
+  readonly scopes: Map<string, PageScope<Page>>;
 }
 
 function logEntities<Row>(log: SyncLog<Row>): Row[] {
@@ -448,7 +445,7 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
   readonly name: string;
   readonly capability: TeamCurrentCapability;
   readonly #options: RemoteSyncedPagesOptions<Row, Meta, Page>;
-  readonly #servers = new Map<string, PagedServer<Row, Page>>();
+  readonly #servers = new Map<string, PagedServer<Page>>();
   readonly #listeners = new Set<(serverId: string, param: string, page: Page) => void>();
 
   constructor(capability: TeamCurrentCapability, options: RemoteSyncedPagesOptions<Row, Meta, Page>) {
@@ -503,69 +500,45 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
     for (const param of [...server.scopes.keys()]) if (!params.has(param)) this.#release(server, param);
   }
 
-  #subscribe(serverId: string, server: PagedServer<Row, Page>, param: string): PageScope<Row, Page> {
+  #subscribe(serverId: string, server: PagedServer<Page>, param: string): PageScope<Page> {
     const meta = server.inlineMeta ? null : server.client.collection(this.#options.meta, param);
-    const openLog = (): SyncLog<Row, Meta> => {
-      const opened = server.client.log<Row, Meta>(
-        this.#options.log,
-        param,
-        meta === null
-          ? { limit: this.#options.rows, decodeMeta: this.#options.meta.decode }
-          : { limit: this.#options.rows },
-      );
-      opened.subscribe(() => {
-        if (scope.log === opened) schedule(opened.name);
-      });
-      return opened;
+    const logWindow = {
+      limit: this.#options.rows,
+      ...(this.#options.maxRows !== undefined ? { maxRows: this.#options.maxRows } : {}),
     };
-    const keepLatest = (name: string | undefined): boolean => {
-      const snapshot = scope.synced() ? (meta === null ? log.meta() : meta.get(SYNC_SNAPSHOT_KEY)) : undefined;
-      const page = snapshot === undefined ? null : this.#build(serverId, param, log, snapshot);
-      if (page === null) return false;
-      scope.page = page;
-      for (const listener of this.#listeners) listener(serverId, param, page);
-      if (name !== undefined) server.changed(name);
-      return true;
-    };
+    const log = server.client.log<Row, Meta>(
+      this.#options.log,
+      param,
+      meta === null ? { ...logWindow, decodeMeta: this.#options.meta.decode } : logWindow,
+    );
+    const synced = () => log.status() === "synced" && (meta === null || meta.status() === "synced");
     const rebuild = () => {
       const [name] = scope.changes;
       scope.changes.clear();
       if (server.scopes.get(param) !== scope || this.#servers.get(serverId) !== server) return;
-      if (this.#tooLong(log)) {
-        keepLatest(name);
-        server.client.release(log.name);
-        scope.rewindowing = scope.page !== null;
-        log = openLog();
-        scope.log = log;
-        return;
-      }
       if (log.status() === "unavailable" || meta?.status() === "unavailable") {
         scope.page = null;
-        scope.rewindowing = false;
         return;
       }
-      if (keepLatest(name)) scope.rewindowing = false;
+      const snapshot = synced() ? (meta === null ? log.meta() : meta.get(SYNC_SNAPSHOT_KEY)) : undefined;
+      const page = snapshot === undefined ? null : this.#build(serverId, param, log, snapshot);
+      if (page === null) return;
+      scope.page = page;
+      for (const listener of this.#listeners) listener(serverId, param, page);
+      if (name !== undefined) server.changed(name);
     };
     const schedule = (name: string) => {
       if (scope.changes.size === 0) queueMicrotask(rebuild);
       scope.changes.add(name);
     };
-    let log = openLog();
-    const scope: PageScope<Row, Page> = {
+    const scope: PageScope<Page> = {
       page: null,
-      log,
-      rewindowing: false,
       changes: new Set(),
-      synced: () => log.status() === "synced" && (meta === null || meta.status() === "synced"),
-      current: () =>
-        scope.synced() || (scope.rewindowing && (meta === null || meta.status() === "synced")) ? scope.page : null,
+      current: () => (synced() ? scope.page : null),
     };
+    log.subscribe(() => schedule(log.name));
     meta?.subscribe(() => schedule(meta.name));
     return scope;
-  }
-
-  #tooLong(log: SyncLog<Row>): boolean {
-    return this.#options.maxRows !== undefined && log.rows().length > this.#options.maxRows;
   }
 
   #build(serverId: string, param: string, log: SyncLog<Row>, meta: Meta): Page | null {
@@ -577,7 +550,7 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
     }
   }
 
-  #release(server: PagedServer<Row, Page>, param: string): void {
+  #release(server: PagedServer<Page>, param: string): void {
     server.scopes.delete(param);
     server.client.release(syncName(this.name, param));
     if (!server.inlineMeta) server.client.release(syncName(this.#options.meta.name, param));

@@ -67,6 +67,8 @@ const PAIR_WINDOW_MS = 2_000;
 const CONVERSATION_PAGINATION_CAPABILITY = "conversation-pagination";
 const CONVERSATION_LOG_LIMIT = 50;
 const CHANNEL_LOG_LIMIT = 100;
+const CONVERSATION_LOG_ROWS = 100;
+const CHANNEL_LOG_ROWS = 200;
 type PayloadEventType =
   | "agents-changed"
   | "hidden-agents-changed"
@@ -309,11 +311,11 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
   function watchLog<Entity, Meta>(
     spec: SyncLogSpec<Entity>,
     param: string,
-    limit: number,
+    window: { limit: number; maxRows: number },
     decodeMeta: ((value: unknown) => Meta) | undefined,
     changed: () => void,
   ): WatchedLog<Entity, Meta> {
-    const handle = client.log(spec, param, { limit, ...(decodeMeta ? { decodeMeta } : {}) });
+    const handle = client.log(spec, param, { ...window, ...(decodeMeta ? { decodeMeta } : {}) });
     let baseline: {
       rows: readonly SyncLogEntry<Entity>[];
       references: ReadonlyMap<string, Entity>;
@@ -431,7 +433,15 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
       agentId,
       queue,
       routines,
-      messages: paged ? watchLog(AGENT_MESSAGES_SYNC_LOG, agentId, CONVERSATION_LOG_LIMIT, decodeMeta, changed) : null,
+      messages: paged
+        ? watchLog(
+            AGENT_MESSAGES_SYNC_LOG,
+            agentId,
+            { limit: CONVERSATION_LOG_LIMIT, maxRows: CONVERSATION_LOG_ROWS },
+            decodeMeta,
+            changed,
+          )
+        : null,
       meta: paged && !inline ? watch(CONVERSATION_PAGE_META_SYNC_COLLECTION, agentId, changed) : null,
       lastPage: null,
     };
@@ -450,7 +460,13 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
     const decodeMeta = inline ? CHANNEL_PAGE_META_SYNC_COLLECTION.decode : undefined;
     channelScope = {
       channelId,
-      messages: watchLog(CHANNEL_MESSAGES_SYNC_LOG, channelId, CHANNEL_LOG_LIMIT, decodeMeta, changed),
+      messages: watchLog(
+        CHANNEL_MESSAGES_SYNC_LOG,
+        channelId,
+        { limit: CHANNEL_LOG_LIMIT, maxRows: CHANNEL_LOG_ROWS },
+        decodeMeta,
+        changed,
+      ),
       meta: inline ? null : watch(CHANNEL_PAGE_META_SYNC_COLLECTION, channelId, changed),
       lastPage: null,
     };
