@@ -32,6 +32,8 @@ const CLAUDE_MODEL = defaultProviderModel("claude");
 const CLAUDE = agentProviderDescriptor("claude").displayName;
 const DROPPED = sourceText("error.provider.claudeSafetyBlocked", { provider: CLAUDE });
 const KEPT = sourceText("error.provider.claudeSafetyBlockedKept", { provider: CLAUDE });
+const CHANNEL_DROPPED = sourceText("error.provider.claudeSafetyBlockedChannel", { provider: CLAUDE });
+const CHANNEL_KEPT = sourceText("error.provider.claudeSafetyBlockedChannelKept", { provider: CLAUDE });
 
 const requests: string[][] = [];
 const userTexts = (body: unknown): string[] =>
@@ -298,6 +300,59 @@ const send = async (label: string, agentId: string, text: string): Promise<Step>
   report.steps[label] = step;
   return step;
 };
+const person = { id: "local", name: "Alex" };
+const endedTasks = (channelId: string) =>
+  agents.channels.store
+    .tasks(channelId)
+    .filter((task) => task.state === "completed" || task.state === "failed" || task.state === "paused");
+const createChannel = async (name: string, agentId: string): Promise<string> => {
+  const channelId = crypto.randomUUID();
+  await runCauseEffect(
+    agents.channels.command(
+      {
+        type: "save",
+        operationId: crypto.randomUUID(),
+        channelId,
+        draft: { name, title: "", instructions: "", members: [{ agentId }], leadAgentId: agentId },
+      },
+      person,
+    ),
+  );
+  return channelId;
+};
+const sendInChannel = async (label: string, agentId: string, channelId: string, text: string): Promise<Step> => {
+  const errorsBefore = errors.length;
+  const requestsBefore = requests.length;
+  const endedBefore = endedTasks(channelId).length;
+  await runCauseEffect(
+    agents.channels.command(
+      {
+        type: "send",
+        operationId: crypto.randomUUID(),
+        channelId,
+        text,
+        recipientAgentId: agentId,
+        replyToMessageId: null,
+        attachmentDraftIds: [],
+      },
+      person,
+    ),
+  );
+  const task = await waitFor(`"${text}" to end in the channel`, () =>
+    endedTasks(channelId).length > endedBefore && idle(agentId) ? endedTasks(channelId).at(-1) : null,
+  );
+  const step: Step = {
+    text,
+    status: task.state,
+    errors: errors
+      .slice(errorsBefore)
+      .filter((error) => error.agentId === agentId)
+      .map((error) => error.message),
+    sentToClaude: requests.slice(requestsBefore).findLast((sent) => sent.some((item) => item.startsWith(text))) ?? null,
+  };
+  report.steps[label] = step;
+  return step;
+};
 const expect = (label: string, step: Step, status: string, shown: string[], withoutBlocked: boolean) => {
   if (step.status !== status) report.failures.push(`${label}: the message ended as ${step.status}, not ${status}.`);
   if (JSON.stringify(step.errors) !== JSON.stringify(shown))
@@ -367,6 +422,49 @@ try {
     await send("refused first message", first.id, `E2E-${BLOCKED} first`),
     "failed",
     [KEPT],
+    false,
+  );
+
+  const member = await runCauseEffect(
+    agents.createAgent({
+      name: "Member",
+      description: "Checks a refusal in a channel.",
+      avatarSeed: "member",
+      avatarHue: null,
+      initialMessage: "E2E-member hello",
+      provider: "claude",
+      model: CLAUDE_MODEL,
+    }),
+  );
+  await waitFor("the first turn of the channel member", () => idle(member.id));
+  const channel = await createChannel("safety channel", member.id);
+  expect(
+    "channel answer",
+    await sendInChannel("channel answer", member.id, channel, "E2E-channel hello"),
+    "completed",
+    [],
+    false,
+  );
+  expect(
+    "channel refusal",
+    await sendInChannel("channel refusal", member.id, channel, `E2E-${BLOCKED} channel`),
+    "failed",
+    [CHANNEL_DROPPED],
+    false,
+  );
+  expect(
+    "channel message after the refusal",
+    await sendInChannel("channel message after the refusal", member.id, channel, "E2E-channel after the refusal"),
+    "completed",
+    [],
+    false,
+  );
+  const newChannel = await createChannel("new safety channel", member.id);
+  expect(
+    "refused first channel message",
+    await sendInChannel("refused first channel message", member.id, newChannel, `E2E-${BLOCKED} new channel`),
+    "failed",
+    [CHANNEL_KEPT],
     false,
   );
 
