@@ -54,6 +54,7 @@ const cursorText = z.string().min(1).max(4096);
 const SEARCH_ALL_THREADS = 8;
 const SEARCH_ALL_CHARACTERS = 8_000;
 const SEARCH_SCAN_ROWS = 200;
+const SEARCH_SCAN_BUDGET = 2_000;
 const SEARCH_TERMS = /"([^"]+)"|(\S+)/gu;
 
 function searchTerms(query: string): string[] {
@@ -75,6 +76,12 @@ function searchMatch(text: string, terms: readonly string[]): number {
 }
 
 const NO_MATCH_HINT = "No message holds all the words. Search again with fewer or shorter words.";
+const SEARCH_UNFINISHED_HINT =
+  "No match yet, but the search did not reach the start of each chat. It is not finished: do not say that nothing was found.";
+const SEARCH_ALL_HINT =
+  "Send nextCursor as cursor, with the same query and after, for older messages of this chat. For a taskId in partlySearched, or a chat that history_search with no query lists, send its taskId with the same query.";
+const SEARCH_CURSOR_HINT =
+  "The search did not reach the start of this chat. Send nextCursor as cursor, with the same query and after, for older messages.";
 const taskId = id.optional();
 const searchShape = {
   taskId,
@@ -361,29 +368,48 @@ export class HistoryTools {
       throw new Error(sourceText("error.agent.historyUnavailable"));
     const after = input.after === undefined ? null : windowBound(input.after, Date.now());
     const limit = input.limit ?? 5;
-    const conversations = yield* toolStep(() => this.#conversations(agentId, after, SEARCH_ALL_THREADS));
+    const listed = yield* toolStep(() => this.#conversations(agentId, after, SEARCH_ALL_THREADS + 1));
+    const moreChats = listed.filter((conversation) => conversation.record !== null).length > SEARCH_ALL_THREADS;
+    const conversations = moreChats ? listed.slice(0, -1) : listed;
     const ordered = [
       ...conversations.filter((conversation) => conversation.threadId === currentThreadId),
       ...conversations.filter((conversation) => conversation.threadId !== currentThreadId),
     ];
     if (!ordered.some((conversation) => conversation.threadId === currentThreadId))
       ordered.unshift({ taskId: null, threadId: currentThreadId, record: null });
-    const result: { messages: HistoryEntry[]; nextCursor?: string; more: boolean; next: string } = {
+    const result: {
+      messages: HistoryEntry[];
+      nextCursor?: string;
+      more: boolean;
+      searched: number;
+      partlySearched?: string[];
+      next: string;
+    } = {
       messages: [],
-      more: conversations.filter((conversation) => conversation.record !== null).length >= SEARCH_ALL_THREADS,
-      next: "nextCursor continues this chat; a taskId searches another one further.",
+      more: moreChats,
+      searched: SEARCH_SCAN_BUDGET,
+      next: SEARCH_ALL_HINT,
     };
-    for (const conversation of ordered) {
+    let searched = 0;
+    for (const [index, conversation] of ordered.entries()) {
       if (result.messages.length === limit) {
         result.more = true;
         break;
       }
       const current = conversation.threadId === currentThreadId;
-      const read = this.#page(agentId, conversation.threadId, "history_search", {
-        query: input.query,
-        limit: limit - result.messages.length,
-        ...(input.after === undefined ? {} : { after: input.after }),
-      });
+      const reserved = SEARCH_SCAN_ROWS * (ordered.length - index - 1);
+      const scanBudget = Math.max(SEARCH_SCAN_ROWS, SEARCH_SCAN_BUDGET - searched - reserved);
+      const read = this.#page(
+        agentId,
+        conversation.threadId,
+        "history_search",
+        {
+          query: input.query,
+          limit: limit - result.messages.length,
+          ...(input.after === undefined ? {} : { after: input.after }),
+        },
+        scanBudget,
+      );
       const page = current
         ? yield* read
         : yield* read.pipe(
@@ -391,9 +417,12 @@ export class HistoryTools {
             Effect.catchDefect(() => Effect.succeed(null)),
           );
       if (page === null) continue;
+      searched += page.searched ?? 0;
       if (page.nextCursor !== null) {
         result.more = true;
         if (current) result.nextCursor = page.nextCursor;
+        else if (conversation.taskId !== null)
+          result.partlySearched = [...(result.partlySearched ?? []), conversation.taskId];
       }
       for (const message of page.messages) {
         result.messages.push(
@@ -410,7 +439,9 @@ export class HistoryTools {
         break;
       }
     }
-    if (result.messages.length === 0 && !result.more) result.next = `${NO_MATCH_HINT} ${result.next}`;
+    result.searched = searched;
+    if (result.messages.length === 0)
+      result.next = result.more ? `${SEARCH_UNFINISHED_HINT} ${result.next}` : `${NO_MATCH_HINT} ${result.next}`;
     return openBotToolResult(result);
   }).bind(this);
 
@@ -434,6 +465,7 @@ export class HistoryTools {
     threadId: string,
     tool: string,
     args: unknown,
+    scanBudget: number = SEARCH_SCAN_BUDGET,
   ) {
     const search = tool === "history_search" ? yield* toolStep(() => searchSchema.parse(args)) : null;
     const read = search ? null : yield* toolStep(() => readSchema.parse(args));
@@ -454,7 +486,7 @@ export class HistoryTools {
     const beforeMessageId = read?.before !== undefined && cursor === null ? read.before : null;
     if (cursor && (cursor.threadId !== threadId || cursor.query !== (query ?? null)))
       throw new Error(sourceText("error.agent.historyUnavailable"));
-    const scanLimit = search ? SEARCH_SCAN_ROWS : limit;
+    const scanLimit = search ? Math.min(SEARCH_SCAN_ROWS, scanBudget) : limit;
     const selection = {
       outgoing: true,
       notices: true,
@@ -487,18 +519,43 @@ export class HistoryTools {
           query: query ?? null,
         }),
       ).toString("base64url");
-    const result: { messages: HistoryEntry[]; nextCursor: string | null; order: string; next?: string } = {
+    const result: {
+      messages: HistoryEntry[];
+      nextCursor: string | null;
+      order: string;
+      searched?: number;
+      next?: string;
+    } = {
       messages: [],
       nextCursor: null,
       order: "newest-first",
-      ...(read ? { next: READ_CURSOR_HINT } : {}),
+      ...(read ? { next: READ_CURSOR_HINT } : { searched: scanBudget, next: SEARCH_CURSOR_HINT }),
     };
     const maximum = search ? 8000 : 16000;
     const sessions = read?.includeWorkSteps ? store.database.listProviderSessions(threadId) : [];
     const captures = new Map<string, Map<string, string> | null>();
     const traces = new Map<string, string | null>();
+    const rows = page.messages.slice(0, scanLimit);
     let more = page.messages.length > scanLimit;
-    for (const row of page.messages.slice(0, scanLimit)) {
+    let searched = 0;
+    for (let index = 0; ; index += 1) {
+      const last = rows.at(-1);
+      const remaining = scanBudget - rows.length;
+      if (index === rows.length && search && more && last && remaining > 0 && result.messages.length < limit) {
+        const following = yield* toolStep(() =>
+          store.database.readAgentHistory(agentId, threadId, {
+            ...selection,
+            before: last.message.id,
+            limit: remaining + 1,
+          }),
+        );
+        if (following.resetMessageId !== page.resetMessageId)
+          throw new Error(sourceText("error.agent.historyUnavailable"));
+        more = following.messages.length > remaining;
+        rows.push(...following.messages.slice(0, remaining));
+      }
+      const row = rows[index];
+      if (row === undefined) break;
       if (result.messages.length === limit) {
         more = true;
         break;
@@ -508,6 +565,7 @@ export class HistoryTools {
         more = false;
         break;
       }
+      searched += 1;
       const visual = chatVisualReply(message);
       const pageText = visual && read?.messageId ? yield* this.#options.pageText(visual.attachment.id) : null;
       const text = redact(pageText ? `${message.text}\n\n${pageText}` : message.text);
@@ -605,6 +663,7 @@ export class HistoryTools {
       }
     }
     if (!more) result.nextCursor = null;
+    if (search) result.searched = searched;
     if (result.nextCursor === null) delete result.next;
     for (const entry of result.messages) {
       const checked = yield* toolStep(() =>
@@ -621,7 +680,7 @@ export class HistoryTools {
         checked.resetMessageId !== page.resetMessageId ||
         checked.messages.length !== 1 ||
         readContent(checked.messages[0]?.message) !==
-          readContent(page.messages.find((row) => row.message.id === entry.messageId)?.message)
+          readContent(rows.find((row) => row.message.id === entry.messageId)?.message)
       )
         throw new Error(sourceText("error.agent.historyUnavailable"));
     }
