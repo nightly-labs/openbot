@@ -479,6 +479,7 @@ export const messages = {
   "connector.whatsapp.failedRefused": "رفض WhatsApp الربط. انتظر بضع دقائق، ثم أعد المحاولة.",
   "connector.whatsapp.failedBusy": "هناك عملية ربط أخرى قيد التنفيذ. انتظر حتى تنتهي، ثم أعد المحاولة.",
   "connector.whatsapp.failedUnavailable": "لا يستطيع OpenBot الوصول إلى WhatsApp. تحقق من اتصال الإنترنت.",
+  "connector.whatsapp.failedDeclined": "لم يقبل WhatsApp الاتصال من OpenBot. انتظر بضع دقائق، ثم أعد المحاولة.",
   "connector.whatsapp.tryAgain": "أعد المحاولة",
   "connector.whatsapp.agentStepTitle": "إضافة WhatsApp Orchestrator",
   "connector.whatsapp.agentStepDescription":

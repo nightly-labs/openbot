@@ -80,14 +80,22 @@ export type WhatsAppSessionState =
   | "logged_out"
   | "replaced"
   | "unreachable"
+  | "declined"
   | "stopped";
 
-export type CloseDecision = "fatal" | "replaced" | "restart" | "timeout" | "unreachable" | "retry";
+export type CloseDecision = "fatal" | "replaced" | "restart" | "timeout" | "unreachable" | "declined" | "retry";
+
+export interface WhatsAppVersionMemory {
+  read(): string | undefined;
+  remember(version: string): void;
+}
 
 const KEEP_ALIVE_MS = 25_000;
 const CONNECT_TIMEOUT_MS = 60_000;
 const QUERY_TIMEOUT_MS = 60_000;
 const VERSION_TIMEOUT_MS = 5_000;
+const VERSION_RECHECK_TIMEOUT_MS = 15_000;
+const CLIENT_DECLINED_CODE = 405;
 const BACKOFF_START_MS = 2_000;
 const BACKOFF_MAX_MS = 30_000;
 const BACKOFF_FACTOR = 1.8;
@@ -131,7 +139,7 @@ export function closeDecision(
     return "fatal";
   if (code === DisconnectReason.connectionReplaced) return "replaced";
   if (code === DisconnectReason.restartRequired) return "restart";
-  if (pairing && !codeShown) return "unreachable";
+  if (pairing && !codeShown) return code === CLIENT_DECLINED_CODE ? "declined" : "unreachable";
   if (pairing && code === DisconnectReason.timedOut) return restartedOnce ? "timeout" : "restart";
   return "retry";
 }
@@ -146,7 +154,8 @@ export interface WhatsAppSessionOptions {
   createSocket: WhatsAppSocketFactory;
   makeSignalRepository: SocketConfig["makeSignalRepository"];
   pairing?: boolean;
-  fetchVersion?: () => Promise<WAVersion | null>;
+  fetchVersion?: (timeoutMs: number) => Promise<WAVersion | null>;
+  versionMemory?: WhatsAppVersionMemory;
   now?: () => number;
   readOnly?: (jid: string) => boolean;
 }
@@ -160,7 +169,8 @@ export class WhatsAppSession {
   readonly #createSocket: WhatsAppSocketFactory;
   readonly #makeSignalRepository: SocketConfig["makeSignalRepository"];
   #pairing: boolean;
-  readonly #fetchVersion: () => Promise<WAVersion | null>;
+  readonly #fetchVersion: (timeoutMs: number) => Promise<WAVersion | null>;
+  readonly #versionMemory: WhatsAppVersionMemory | undefined;
   readonly #now: () => number;
   readonly #readOnly: (jid: string) => boolean;
   readonly #stateListeners = new Set<(state: WhatsAppSessionState) => void>();
@@ -192,6 +202,7 @@ export class WhatsAppSession {
   #retryTimer: ReturnType<typeof setTimeout> | null = null;
   #watchdog: ReturnType<typeof setInterval> | null = null;
   #version: WAVersion | null = null;
+  #versionRechecked = false;
 
   constructor(options: WhatsAppSessionOptions) {
     this.#store = options.store;
@@ -199,6 +210,7 @@ export class WhatsAppSession {
     this.#makeSignalRepository = options.makeSignalRepository;
     this.#pairing = options.pairing ?? false;
     this.#fetchVersion = options.fetchVersion ?? webVersion;
+    this.#versionMemory = options.versionMemory;
     this.#now = options.now ?? Date.now;
     this.#readOnly = options.readOnly ?? (() => false);
   }
@@ -416,6 +428,7 @@ export class WhatsAppSession {
     if (this.#socket !== socket) return;
     if (update.qr) {
       this.#codeShown = true;
+      this.#rememberVersion();
       for (const listener of this.#qrListeners) listener(update.qr);
     }
     if (update.connection === "open") {
@@ -425,6 +438,7 @@ export class WhatsAppSession {
       if (this.#store.linked) this.#historySent = true;
       this.#lastFrameAt = this.#openedAt;
       this.#startWatchdog();
+      this.#rememberVersion();
       this.#setState("open");
       for (const wake of [...this.#openWaiters]) wake();
       return;
@@ -451,9 +465,15 @@ export class WhatsAppSession {
       this.#setState("replaced");
       return;
     }
-    if (decision === "timeout" || decision === "unreachable") {
+    if (decision === "declined" && !this.#versionRechecked) {
+      this.#versionRechecked = true;
+      this.#setState("reconnecting");
+      void this.#recheckVersion();
+      return;
+    }
+    if (decision === "timeout" || decision === "unreachable" || decision === "declined") {
       this.#started = false;
-      this.#setState(decision === "timeout" ? "stopped" : "unreachable");
+      this.#setState(decision === "timeout" ? "stopped" : decision);
       return;
     }
     if (decision === "restart") {
@@ -527,12 +547,34 @@ export class WhatsAppSession {
 
   async #waVersion(): Promise<WAVersion> {
     if (this.#version) return this.#version;
-    const cached = parseVersion(this.#store.getMeta(VERSION_META));
-    const fetched = await this.#fetchVersion().catch(() => null);
+    const cached = newestVersion(
+      parseVersion(this.#store.getMeta(VERSION_META)),
+      parseVersion(this.#versionMemory?.read()),
+    );
+    const fetched = await this.#fetchVersion(VERSION_TIMEOUT_MS).catch(() => null);
     const version = fetched ?? cached ?? DEFAULT_CONNECTION_CONFIG.version;
     if (fetched) this.#store.setMeta(VERSION_META, JSON.stringify(version));
     this.#version = version;
     return version;
+  }
+
+  async #recheckVersion(): Promise<void> {
+    const declined = this.#version;
+    const fetched = await this.#fetchVersion(VERSION_RECHECK_TIMEOUT_MS).catch(() => null);
+    if (!this.#started || this.#socket) return;
+    if (!fetched || (declined && compareVersions(fetched, declined) === 0)) {
+      logger.warn("WhatsApp declined the link, and no newer WhatsApp Web version was found.");
+      this.#started = false;
+      this.#setState("declined");
+      return;
+    }
+    this.#store.setMeta(VERSION_META, JSON.stringify(fetched));
+    this.#version = fetched;
+    void this.#connect();
+  }
+
+  #rememberVersion(): void {
+    if (this.#version) this.#versionMemory?.remember(JSON.stringify(this.#version));
   }
 
   #queue<A>(jid: string, work: () => Promise<A>): Promise<A> {
@@ -690,8 +732,8 @@ function onKey<K extends WAMessageKey>(key: K, jid: string, address: string): K 
   return key.remoteJid === jid ? { ...key, remoteJid: address } : key;
 }
 
-async function webVersion(): Promise<WAVersion | null> {
-  const result = await fetchLatestWaWebVersion({ signal: AbortSignal.timeout(VERSION_TIMEOUT_MS) });
+async function webVersion(timeoutMs: number): Promise<WAVersion | null> {
+  const result = await fetchLatestWaWebVersion({ signal: AbortSignal.timeout(timeoutMs) });
   return result.isLatest ? result.version : null;
 }
 
@@ -704,6 +746,16 @@ function statusCode(error: unknown): number | undefined {
     typeof output.statusCode === "number"
     ? output.statusCode
     : undefined;
+}
+
+function compareVersions(first: WAVersion, second: WAVersion): number {
+  for (const [at, part] of first.entries()) if (part !== second[at]) return part - (second[at] ?? 0);
+  return 0;
+}
+
+function newestVersion(first: WAVersion | null, second: WAVersion | null): WAVersion | null {
+  if (!first || !second) return first ?? second;
+  return compareVersions(first, second) >= 0 ? first : second;
 }
 
 function parseVersion(text: string | undefined): WAVersion | null {

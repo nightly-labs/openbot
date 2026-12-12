@@ -32,6 +32,7 @@ const STATES: Record<WhatsAppSessionState, MessagingConnectionState | null> = {
   logged_out: "invalid_token",
   replaced: "error",
   unreachable: "reconnecting",
+  declined: "reconnecting",
   stopped: null,
 };
 

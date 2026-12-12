@@ -435,6 +435,8 @@ export const messages = {
   "connector.whatsapp.failedRefused": "WhatsApp a refusé l’association. Patientez quelques minutes, puis réessayez.",
   "connector.whatsapp.failedBusy": "Une autre association est en cours. Attendez qu’elle se termine, puis réessayez.",
   "connector.whatsapp.failedUnavailable": "OpenBot ne peut pas joindre WhatsApp. Vérifiez la connexion Internet.",
+  "connector.whatsapp.failedDeclined":
+    "WhatsApp n’a pas accepté la connexion d’OpenBot. Patientez quelques minutes, puis réessayez.",
   "connector.whatsapp.tryAgain": "Réessayer",
   "connector.whatsapp.agentStepTitle": "Ajouter le WhatsApp Orchestrator",
   "connector.whatsapp.agentStepDescription":

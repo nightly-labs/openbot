@@ -353,6 +353,7 @@ export const messages = {
   "connector.whatsapp.failedRefused": "WhatsApp ปฏิเสธการเชื่อมโยง รอสักครู่แล้วลองอีกครั้ง",
   "connector.whatsapp.failedBusy": "มีการเชื่อมโยงอื่นกำลังดำเนินการอยู่ รอให้เสร็จแล้วลองอีกครั้ง",
   "connector.whatsapp.failedUnavailable": "OpenBot เข้าถึง WhatsApp ไม่ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต",
+  "connector.whatsapp.failedDeclined": "WhatsApp ไม่ยอมรับการเชื่อมต่อจาก OpenBot รอสักครู่แล้วลองอีกครั้ง",
   "connector.whatsapp.tryAgain": "ลองอีกครั้ง",
   "connector.whatsapp.agentStepTitle": "เพิ่มผู้ประสานงาน WhatsApp",
   "connector.whatsapp.agentStepDescription":

@@ -18,6 +18,7 @@ import {
   type AnyMessageContent,
   type BaileysEventMap,
   type BinaryNode,
+  DEFAULT_CONNECTION_CONFIG,
   decryptMessageNode,
   type GroupMetadata,
   type MiscMessageGenerationOptions,
@@ -25,6 +26,7 @@ import {
   type SocketConfig,
   type UserFacingSocketConfig,
   type WAMessage,
+  type WAVersion,
 } from "@openbot/whatsapp/baileys";
 import { makeOpenBotSignalRepository } from "@openbot/whatsapp/signal-repository";
 import { gc } from "bun";
@@ -179,6 +181,10 @@ class FakeSocket implements WhatsAppSocket {
       this.close(408);
       return;
     }
+    if (this.config.version?.join(".") === this.#phone.declinedVersion) {
+      this.close(405);
+      return;
+    }
     const me = this.config.auth.creds.me;
     if (me?.id) {
       this.user = { id: me.id };
@@ -287,6 +293,8 @@ class FakePhone {
   readonly lost: Sent[] = [];
   logouts = 0;
   offline = false;
+  declinedVersion: string | null = null;
+  readonly liveVersions: Array<WAVersion | null> = [];
   onOpen: WAMessage | null = null;
   holdPairing: Promise<void> | null = null;
   pairingWaits = 0;
@@ -432,7 +440,7 @@ async function boot<T>(use: (services: Booted) => Promise<T>): Promise<T> {
     makeSignalRepository: () => {
       throw new Error("Not used by the fake socket.");
     },
-    fetchVersion: async () => null,
+    fetchVersion: async () => phone.liveVersions.shift() ?? null,
     now: () => Date.now() + clockOffset,
   });
   const messaging = new MessagingService({
@@ -596,6 +604,9 @@ try {
     assert.equal(closeDecision(408, true, false, false), "unreachable");
     assert.equal(closeDecision(428, true, false, false), "unreachable");
     assert.equal(closeDecision(515, true, false, false), "restart");
+    assert.equal(closeDecision(405, true, false, false), "declined");
+    assert.equal(closeDecision(405, true, false, true), "retry");
+    assert.equal(closeDecision(405, false, false, true), "retry");
     const delays = [0, 1, 5, 20].map((attempt) => [backoffDelay(attempt, () => 0), backoffDelay(attempt, () => 1)]);
     assert.deepEqual(delays[0], [1_500, 2_500]);
     assert.ok((delays[3]?.[1] ?? 0) <= 37_500 && (delays[3]?.[0] ?? 0) >= 22_500, "The backoff is not capped.");
@@ -639,6 +650,75 @@ try {
       assert.equal(failed.error, "unavailable");
       assert.equal(messaging.whatsappOverview().connections.length, 0, "A failed link left a connection.");
       return { error: failed.error };
+    });
+
+    await step(
+      "link with a version that WhatsApp declines: one new version check shows the QR code (#27365)",
+      async () => {
+        const bundled = DEFAULT_CONNECTION_CONFIG.version;
+        const current: WAVersion = [bundled[0], bundled[1], bundled[2] + 1];
+        phone.declinedVersion = bundled.join(".");
+        phone.liveVersions.push(null, current);
+        const before = phone.sockets.length;
+        try {
+          await runCauseEffect(
+            messaging.startWhatsAppLink(parseStartWhatsAppLinkInput({ method: "qr", ownNumber: true })),
+          );
+          const waiting = await linkState(
+            messaging,
+            (state) => state.qr !== null,
+            "a QR code after the new version check",
+          );
+          assert.equal(waiting.status, "waiting");
+          assert.deepEqual(
+            phone.sockets.slice(before).map((socket) => socket.config.version?.join(".")),
+            [bundled.join("."), current.join(".")],
+            "The link did not try the new version once after the decline.",
+          );
+          await until(
+            () =>
+              existsSync(join(whatsappRoot, "web-version.json")) &&
+              readFileSync(join(whatsappRoot, "web-version.json"), "utf8") === JSON.stringify(current),
+            "the accepted version saved for the next link",
+          );
+          return { versions: phone.sockets.slice(before).map((socket) => socket.config.version?.join(".")) };
+        } finally {
+          phone.declinedVersion = null;
+          phone.liveVersions.length = 0;
+          await runCauseEffect(messaging.cancelWhatsAppLink());
+        }
+      },
+    );
+
+    await step("link with a version that WhatsApp declines again: the link fails as declined (#27365)", async () => {
+      const bundled = DEFAULT_CONNECTION_CONFIG.version;
+      const saved: WAVersion = [bundled[0], bundled[1], bundled[2] + 1];
+      assert.equal(readFileSync(join(whatsappRoot, "web-version.json"), "utf8"), JSON.stringify(saved));
+      const declined = saved.join(".");
+      phone.declinedVersion = declined;
+      const before = phone.sockets.length;
+      const failed = await (async () => {
+        try {
+          await runCauseEffect(
+            messaging.startWhatsAppLink(
+              parseStartWhatsAppLinkInput({ method: "code", phoneNumber: OWNER, ownNumber: true }),
+            ),
+          );
+          return await linkState(messaging, (state) => state.status === "failed", "the declined link");
+        } finally {
+          phone.declinedVersion = null;
+        }
+      })();
+      assert.equal(failed.error, "declined");
+      assert.equal(failed.code, null, "A declined link showed a pairing code.");
+      assert.equal(phone.sockets.length, before + 1, "The link reconnected without a new version.");
+      assert.equal(
+        phone.sockets.at(-1)?.config.version?.join("."),
+        declined,
+        "The link did not use the saved version.",
+      );
+      assert.equal(messaging.whatsappOverview().connections.length, 0, "A declined link left a connection.");
+      return { error: failed.error, savedVersionUsed: declined };
     });
 
     await step("link by QR code: the scan pairs, WhatsApp restarts, and the number connects", async () => {
