@@ -249,6 +249,39 @@ async function create(name: string) {
   return agent;
 }
 
+async function checkDeletedPreviews() {
+  const { id: agentId } = await create("Preview");
+  const request = "Check the latest release. ".repeat(9).trim();
+  await runCauseEffect(agents.sendMessage({ agentId, text: request }, PERSON));
+  await idle(agentId);
+  const { messages } = await runCauseEffect(agents.readConversation(agentId));
+  const first = messages.find((message) => message.text === "Hello.");
+  const last = messages.findLast((message) => message.author === "assistant" && message.text === "Done.");
+  const current = messages.find((message) => message.text === request);
+  assert.ok(first && last && current);
+  const preview = () => database.listAgents().find((agent) => agent.id === agentId);
+  const remove = (messageId: string) =>
+    Effect.runPromise(agents.deleteConversationMessage({ agentId, messageId }, { memberId: null, deleteAny: true }));
+  const time = preview()?.updatedAt;
+  await remove(first.id);
+  pass("Deleting an older request keeps the latest reply in the sidebar", preview()?.preview === last.text);
+  await remove(last.id);
+  const shortened = preview()?.preview;
+  pass(
+    "The previous request replaces a deleted reply",
+    !!shortened && request.startsWith(shortened) && shortened !== request,
+  );
+  await remove(current.id);
+  pass("Deleting a long request removes its shortened preview", preview()?.preview === "Done.");
+  pass("Removing a message keeps the chat time", preview()?.updatedAt === time);
+  const previous = messages.find(
+    (message) => message.author === "assistant" && message.id !== last.id && message.text === "Done.",
+  );
+  assert.ok(previous);
+  await remove(previous.id);
+  pass("An empty chat keeps no deleted preview", preview()?.preview === "");
+}
+
 const hiddenDeliveries = (agentId: string) =>
   agents.listQueue(agentId).deliveries.filter((delivery) => delivery.sender.kind === "agent").length;
 
@@ -470,6 +503,7 @@ try {
     `${personToHelper.text} ${personChain.text}`,
   );
 
+  await checkDeletedPreviews();
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

@@ -1001,20 +1001,21 @@ const Conversation = createSimpleContext({
         const tail = merge === "latest" && page.pageInfo.hasOlder && !trimmed;
         const keepsWindow = tail && conversation.windowMode === "around";
         const apart = tail && !keepsWindow && !currentMessages.some((message) => mappedIds.has(message.id));
+        const replace = merge === "replace" || (merge === "latest" && (!page.pageInfo.hasOlder || apart));
         const kept = currentMessages.filter((message) => mappedIds.has(message.id) || !pageItemIds.has(message.id));
         conversation.messages = keepsWindow
           ? windowedSnapshotMessages(currentMessages, pageMessages, { mode: "around", capped: true }).filter(
               (message) => mappedIds.has(message.id) || !pageItemIds.has(message.id),
             )
-          : mergeConversationPage(kept, pageMessages, apart ? "replace" : merge);
+          : mergeConversationPage(kept, pageMessages, replace ? "replace" : merge);
         const first = conversation.messages[0];
         const keepsOlder = keepsWindow || (tail && first !== undefined && !mappedIds.has(first.id));
         conversation.references = {
-          ...(merge === "replace" ? {} : conversation.references),
+          ...(replace ? {} : conversation.references),
           ...pageReferences(page),
         };
         conversation.missingReferences = {
-          ...(merge === "replace" ? {} : conversation.missingReferences),
+          ...(replace ? {} : conversation.missingReferences),
           ...missingReplyOriginals(page),
         };
         if (!keepsOlder) conversation.page = page.pageInfo;

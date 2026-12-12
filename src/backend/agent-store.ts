@@ -1517,13 +1517,19 @@ export class AgentStore {
     }
   }, Effect.uninterruptible).bind(this);
 
-  clearPreview = Effect.fn("AgentStore.clearPreview")(function* (
+  replaceDeletedPreview = Effect.fn("AgentStore.replaceDeletedPreview")(function* (
     this: AgentStore,
     id: string,
-  ): Effect.fn.Return<void, StoredStateFailure> {
+    change?: { deleted: string; replacement: string },
+  ): Effect.fn.Return<boolean, StoredStateFailure> {
     try {
-      this.#requireAgent(id).preview = "";
+      const agent = this.#requireAgent(id);
+      if (change && agent.preview !== change.deleted.slice(0, AGENT_PREVIEW_MAX_LENGTH)) return false;
+      const preview = change?.replacement.slice(0, AGENT_PREVIEW_MAX_LENGTH) ?? "";
+      if (preview === agent.preview) return false;
+      agent.preview = preview;
       this.#persist("agent.preview-updated");
+      return true;
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
     }

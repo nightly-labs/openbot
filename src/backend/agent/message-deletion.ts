@@ -1,4 +1,10 @@
-import type { ConversationMessage, ConversationSnapshot, DeleteConversationMessageInput } from "@openbot/contracts/ipc";
+import {
+  type ConversationMessage,
+  type ConversationSnapshot,
+  type DeleteConversationMessageInput,
+  isAgentAnswer,
+  withDashboardPageLinkTitles,
+} from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentStore } from "../agent-store";
 import type { AgentTasks } from "../agent-tasks/agent-tasks";
@@ -6,12 +12,14 @@ import type { MailboxStore } from "../mailbox-store";
 import { type MessageDeleteAccess, MessageDeleteRefused } from "../message-delete";
 import { type StoredStateFailure, storedSync } from "../stored-state-effects";
 import type { ConversationRuntime } from "./conversation-runtime";
+import { requestPreview } from "./delivery-content";
 
 export interface MessageDeletionOptions {
   store: AgentStore;
   mailbox: MailboxStore;
   conversation: ConversationRuntime;
   tasks: AgentTasks;
+  agentsChanged: () => void;
 }
 
 const MESSAGE_DELETED_EVENT = "conversation.message-deleted";
@@ -29,12 +37,14 @@ export class MessageDeletion {
   readonly #mailbox: MailboxStore;
   readonly #conversation: ConversationRuntime;
   readonly #tasks: AgentTasks;
+  readonly #agentsChanged: () => void;
 
   constructor(options: MessageDeletionOptions) {
     this.#store = options.store;
     this.#mailbox = options.mailbox;
     this.#conversation = options.conversation;
     this.#tasks = options.tasks;
+    this.#agentsChanged = options.agentsChanged;
   }
 
   readonly delete = Effect.fn("MessageDeletion.delete")(function* (
@@ -50,7 +60,7 @@ export class MessageDeletion {
     if (this.#busy(snapshot, message)) return yield* new MessageDeleteRefused({ reason: "busy" });
     const mailbox = yield* this.#mailbox.deleteShownMessage(agentId, message.id);
     if (mailbox === "busy") return yield* new MessageDeleteRefused({ reason: "busy" });
-    yield* storedSync(() => {
+    const published = yield* storedSync(() => {
       const current = taskId ? this.#tasks.read(agentId, taskId) : this.#conversation.ensureSnapshot(agentId, threadId);
       const activeTurnId =
         current.threadId === threadId
@@ -68,7 +78,22 @@ export class MessageDeletion {
       const published = this.#conversation.forgetDeletedMessage(agentId, threadId, message.id, revision);
       if (published) this.#conversation.publishConversation(published);
       if (taskId) this.#tasks.changed(agentId);
+      return published;
     });
+    if (taskId || !published || this.#store.get(agentId)?.threadId !== threadId) return;
+    const latest = published.messages.findLast(
+      (item) =>
+        item.status === "completed" &&
+        (isAgentAnswer(item) || (item.author === "user" && item.source !== "routine" && !item.itemType)),
+    );
+    const preview = (item: ConversationMessage) =>
+      item.author === "user"
+        ? requestPreview(item.text, item.attachments ?? [], this.#store.list())
+        : withDashboardPageLinkTitles(item.text);
+    const change = published.messages.length
+      ? { deleted: preview(message), replacement: latest ? preview(latest) : "" }
+      : undefined;
+    if (yield* this.#store.replaceDeletedPreview(agentId, change)) this.#agentsChanged();
   }, Effect.uninterruptible);
 
   #target(input: DeleteConversationMessageInput): DeletionTarget | null {

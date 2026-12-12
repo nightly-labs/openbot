@@ -2389,8 +2389,10 @@ select Restore server again to continue. OpenBot registers the restored host for
 Account changes such as removal of memberships and invitations can require new invitations.
 
 The owner can select **Move to Trash** to end recovery early. Otherwise, the first start after
-30 days moves the files to the system Trash. An interrupted restore keeps the files until the
-owner finishes the restore or selects Move to Trash. A failed cleanup resumes at the next start.
+30 days checks the restore paths before it moves the files to the system Trash. A file conflict
+prevents automatic cleanup. A restore request stops automatic cleanup even if a replacement
+file blocks the first move. The owner can retry the restore or select Move to Trash.
+A failed move to the Trash resumes at the next start.
 The deletion record prevents automatic creation of another default server.
 
 ### Mobile Connect
