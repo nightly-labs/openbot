@@ -48,6 +48,7 @@ let sessionCreates = 0;
 let sessionEnds = 0;
 let signalOpens = 0;
 let ticketFailures = 0;
+let signalClosesWithoutError = false;
 const ticketSessions: string[] = [];
 const activeSessions = new Map<string, string>();
 const endedSessions: string[] = [];
@@ -103,6 +104,10 @@ const mock = Bun.serve({
   websocket: {
     open(socket) {
       signalOpens += 1;
+      if (signalClosesWithoutError) {
+        socket.close(1013, "The account service is unavailable.");
+        return;
+      }
       socket.send(
         JSON.stringify({ type: "error", version: 1, code: "host_unavailable", message: "The host is offline." }),
       );
@@ -142,6 +147,7 @@ let transientPhase: {
   tickets: number;
   ticketSessions: string[];
 } | null = null;
+let closedSignalPhase: { panelSignalOpens: number } | null = null;
 let passed = false;
 
 async function until<T>(label: string, read: () => Promise<T>, ready: (value: T) => boolean): Promise<T> {
@@ -353,6 +359,19 @@ try {
   assert.equal(freshLists, 0, `${CACHE_CYCLES} connect cycles listed ${freshLists} times, expected 0.`);
   assert.equal(expiredLists, 1, `Cycles after the end of the TTL listed ${expiredLists} times, expected 1.`);
 
+  signalClosesWithoutError = true;
+  const closedPanel = await context.newPage();
+  const closedPanelSignals = signalOpens;
+  await closedPanel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  await until(
+    "the side panel connect again after Signal closed without an error",
+    async () => signalOpens,
+    (count) => count >= closedPanelSignals + 2,
+  );
+  closedSignalPhase = { panelSignalOpens: signalOpens - closedPanelSignals };
+  await closedPanel.close();
+  signalClosesWithoutError = false;
+
   passed = true;
 } finally {
   const path = writeReport(NAME, {
@@ -361,6 +380,7 @@ try {
     transient: transientPhase,
     panel: panelPhase,
     cache: cachePhase,
+    closedSignal: closedSignalPhase,
     listRequests: lists,
     passed,
   });
