@@ -1712,6 +1712,12 @@ Hermes reads only one project context file: `.hermes.md` or `HERMES.md` before `
 reads project skills only in a git root that `skills.trusted_project_dirs` names. A turn that fails
 with an exception in Hermes ends as answer text `Error: …`, not as a failed turn. Team API
 protocols below 8 hide Hermes; protocol 8 and newer carry it as any other provider id.
+Hermes compresses its own context (`compression.enabled` is on by default), so both Hermes flavors
+set `compactsItself` and the Context popover says that the provider manages compaction (#27733).
+Hermes stops an MCP tool call after `timeouts.mcp.tool_call`, 300 s by default, and the ACP servers
+that OpenBot gives it have no per-server `timeout`. Both Hermes flavors set
+`mcpToolCallLimitMs: 300_000`, so an owner card hands over 15 s before that limit and stays open
+while the agent calls again. A lower limit that the user sets in Hermes still closes the card.
 
 OpenBot gives its Hermes agents two `agent` settings, `HERMES_AGENT_SETTINGS` in
 `src/backend/hermes-settings.ts`: `coding_context: focus` shows the skills of non-coding categories
