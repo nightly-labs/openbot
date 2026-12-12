@@ -158,7 +158,7 @@ async function run(
       return result.ok ? { ok: true as const } : result;
     }
     case "list": {
-      const headers = request.bookmark ? { [ACCOUNT_BOOKMARK_HEADER]: request.bookmark } : undefined;
+      const headers: Record<string, string> = request.bookmark ? { [ACCOUNT_BOOKMARK_HEADER]: request.bookmark } : {};
       const response = await withD1RequestSession(
         new Request("http://probe.test/v2/hosting/servers/", { method: "GET", headers }),
         counted,
