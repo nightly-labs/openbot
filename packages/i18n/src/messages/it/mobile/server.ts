@@ -1400,6 +1400,11 @@ export const messages = {
     "Quando una chat con 100K o più token di contesto è inattiva con una cache di 1 ora, l’agente compatta il contesto prima della scadenza della cache. Così il messaggio successivo non rilegge tutto il contesto senza cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Impossibile caricare l’impostazione di compattazione di questo server.",
+  "mobile.server.providers.promptSuggestions": "Suggerisci il messaggio successivo",
+  "mobile.server.providers.promptSuggestionsHint":
+    "Dopo una risposta di Claude o Codex, la casella di testo mostra un messaggio successivo suggerito. Ogni suggerimento usa una breve richiesta al modello in più.",
+  "mobile.server.providers.promptSuggestionsLoadFailed":
+    "Impossibile caricare l’impostazione dei suggerimenti di questo server.",
   "mobile.server.providers.compactWindow": "Compatta le chat a",
   "mobile.server.providers.compactWindowHint":
     "Claude Code riassume i turni più vecchi di una chat quando la chat raggiunge questa dimensione. Più basso mantiene i turni rapidi ed economici. Più alto conserva più dettagli. Un modello con una finestra più piccola compatta al proprio limite.",

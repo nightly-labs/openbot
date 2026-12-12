@@ -376,6 +376,11 @@ export const messages = defineMessages("provider", {
   "provider.settings.cacheExpiryCompactionDescription":
     "When a chat with 100K or more tokens of context is idle with a 1 hour cache, the agent compacts the context before the cache expires. Then the next message does not read the full context again with no cache.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "Could not load the compaction setting of this server.",
+  "provider.settings.suggestions": "Suggestions",
+  "provider.settings.promptSuggestions": "Suggest the next message",
+  "provider.settings.promptSuggestionsDescription":
+    "After a Claude or Codex reply, the composer shows a suggested next message. Press Tab to use it. Each suggestion uses one more short model request.",
+  "provider.settings.promptSuggestionsLoadFailed": "Could not load the suggestion setting of this server.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Use my Claude Code setup",
   "provider.settings.claudeUserSetupDescription":

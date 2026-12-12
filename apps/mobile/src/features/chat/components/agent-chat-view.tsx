@@ -18,6 +18,8 @@ import {
   useAgentError,
   useAgentFirstUnreadMessageId,
   useApprovalRequests,
+  useClearPromptSuggestion,
+  usePromptSuggestion,
   useThreadWaits,
 } from "@/features/workspace/components/use-live-workspace";
 import {
@@ -27,6 +29,7 @@ import {
 } from "@/features/workspace/context/mobile-workspace-context";
 import { openTurnActivity } from "@/features/workspace/model/agent-activity";
 import { sameAgentsApartFromMessage } from "@/features/workspace/model/directory-agents";
+import { shownPromptSuggestion } from "@/features/workspace/model/prompt-suggestions";
 import { showsOnline } from "@/features/workspace/model/server-status";
 import { hostAwaitsQuestion } from "@/features/workspace/model/thread-waits";
 import { currentText, useText } from "@/shared/lib/text";
@@ -168,6 +171,13 @@ export function MobileChatView({
     otherThread || (liveActivity?.turnId && tasks.some((task) => task.activeTurnId === liveActivity.turnId))
       ? undefined
       : liveActivity;
+  const promptSuggestion = shownPromptSuggestion(
+    usePromptSuggestion(agent.serverId, agent.id),
+    conversation,
+    Boolean(liveActivity),
+  );
+  const clearPromptSuggestion = useClearPromptSuggestion(agent.serverId, agent.id);
+  useEffect(() => clearPromptSuggestion, [clearPromptSuggestion]);
   const serverApprovals = useApprovalRequests(agent.serverId);
   const threadWaits = useThreadWaits(agent.serverId);
   const approvals = useMemo(
@@ -539,6 +549,8 @@ export function MobileChatView({
       activityAccessory={activityAccessory}
       threadMenu={threadMenu}
       contextMeter={contextMeter}
+      promptSuggestion={viewOnly ? null : promptSuggestion}
+      onPromptSuggestionUsed={clearPromptSuggestion}
       threadId={threadId}
       approvals={approvals}
       readBoundary={latest ? `${latest.id}:${latest.status}` : null}

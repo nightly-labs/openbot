@@ -163,6 +163,13 @@ export interface ProviderClaudeUserSetup {
   onChange: (enabled: boolean) => void;
 }
 
+export interface ProviderPromptSuggestions {
+  value: boolean | null;
+  pending: boolean;
+  error: string | null;
+  onChange: (enabled: boolean) => void;
+}
+
 export interface ProviderModelVisibilityControl {
   list: ProviderModelVisibility | null;
   error: string | null;
@@ -197,6 +204,7 @@ export interface ProviderSettingsPageProps extends ProviderRowHost {
   onDetailChange?: ((detail: ProviderSettingsDetail | null) => void) | undefined;
   promptCache?: ProviderPromptCache | undefined;
   claudeUserSetup?: ProviderClaudeUserSetup | undefined;
+  promptSuggestions?: ProviderPromptSuggestions | undefined;
   compactionSize?: ((provider: AgentProviderId) => ProviderCompactionSize | undefined) | undefined;
   environment?: ((provider: AgentProviderId) => ProviderEnvironmentControl | undefined) | undefined;
   modelVisibility?: ((provider: AgentProviderId) => ProviderModelVisibilityControl) | undefined;
@@ -650,6 +658,9 @@ function ProviderPage(props: PageProps) {
         </Show>
         <Show when={props.option.id === "claude" && props.claudeUserSetup}>
           {(setup) => <ClaudeUserSetupSection setup={setup()} disabled={props.disabled} />}
+        </Show>
+        <Show when={(props.option.id === "claude" || props.option.id === "codex") && props.promptSuggestions}>
+          {(suggestions) => <PromptSuggestionsSection suggestions={suggestions()} disabled={props.disabled} />}
         </Show>
         <Show when={models()}>{(control) => <ModelsSection control={control()} />}</Show>
         <Show when={isProviderEnvironmentProvider(props.option.id) && environment()}>
@@ -2151,6 +2162,44 @@ function ClaudeUserSetupSection(props: { setup: ProviderClaudeUserSetup; disable
                 aria-busy={props.setup.pending ? "true" : "false"}
                 aria-labelledby="provider-settings-claude-setup-label"
                 onChange={(enabled: boolean) => props.setup.onChange(enabled)}
+              />
+            </ItemActions>
+          </Show>
+        </Item>
+      </ItemGroup>
+    </SettingsSection>
+  );
+}
+
+function PromptSuggestionsSection(props: { suggestions: ProviderPromptSuggestions; disabled: boolean | undefined }) {
+  const { t } = useText();
+  return (
+    <SettingsSection title={t("provider.settings.suggestions")}>
+      <ItemGroup class="settings-modal-card">
+        <Item class="settings-modal-row">
+          <ItemContent>
+            <ItemTitle id="provider-settings-prompt-suggestions-label">
+              {t("provider.settings.promptSuggestions")}
+            </ItemTitle>
+            <Show
+              when={props.suggestions.error}
+              fallback={<ItemDescription>{t("provider.settings.promptSuggestionsDescription")}</ItemDescription>}
+            >
+              {(message) => (
+                <ItemDescription class="provider-settings-error" role="alert">
+                  {message()}
+                </ItemDescription>
+              )}
+            </Show>
+          </ItemContent>
+          <Show when={props.suggestions.value !== null}>
+            <ItemActions>
+              <Switch
+                checked={props.suggestions.value === true}
+                disabled={Boolean(props.disabled || props.suggestions.pending)}
+                aria-busy={props.suggestions.pending ? "true" : "false"}
+                aria-labelledby="provider-settings-prompt-suggestions-label"
+                onChange={(enabled: boolean) => props.suggestions.onChange(enabled)}
               />
             </ItemActions>
           </Show>

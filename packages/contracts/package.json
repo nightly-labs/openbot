@@ -399,6 +399,7 @@
     "./team-protocol/message-pins-v1": "./src/team-protocol/message-pins-v1.ts",
     "./team-protocol/model-switch-error-v1": "./src/team-protocol/model-switch-error-v1.ts",
     "./team-protocol/usage-limit-event-v1": "./src/team-protocol/usage-limit-event-v1.ts",
+    "./team-protocol/prompt-suggestion-v1": "./src/team-protocol/prompt-suggestion-v1.ts",
     "./team-protocol/agent-archived-threads-v1": "./src/team-protocol/agent-archived-threads-v1.ts",
     "./team-protocol/agent-queue-task-v1": "./src/team-protocol/agent-queue-task-v1.ts",
     "./team-protocol/background-processes-v1": "./src/team-protocol/background-processes-v1.ts",

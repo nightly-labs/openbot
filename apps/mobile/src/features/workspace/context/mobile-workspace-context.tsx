@@ -339,6 +339,7 @@ import {
   type PendingApproval,
   reducePendingApprovals,
 } from "@/features/workspace/model/pending-approvals";
+import { NO_PROMPT_SUGGESTIONS, reducePromptSuggestions } from "@/features/workspace/model/prompt-suggestions";
 import { type QueryScope, queryKeys } from "@/features/workspace/model/query-keys";
 import { createDownloadQueue, SMALL_DOWNLOADS_IN_FLIGHT } from "@/features/workspace/model/request-lanes";
 import {
@@ -866,6 +867,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       liveState.update("browserPermissions", (current) => withoutKeys(current, serverIds));
       liveState.update("browserHttpSignIns", (current) => withoutKeys(current, serverIds));
       liveState.update("agentErrors", (current) => withoutKeys(current, serverIds));
+      liveState.update("promptSuggestionsByServer", (current) => withoutKeys(current, serverIds));
       const kept = keptHosts.current;
       if (kept?.some((host) => serverIds.has(host.hostId)))
         keepHosts(kept.filter((host) => !serverIds.has(host.hostId)));
@@ -2295,6 +2297,11 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           return next === previous ? current : { ...current, [serverId]: next };
         });
       }
+      liveState.update("promptSuggestionsByServer", (current) => {
+        const previous = current[serverId] ?? NO_PROMPT_SUGGESTIONS;
+        const next = reducePromptSuggestions(previous, event);
+        return next === previous ? current : { ...current, [serverId]: next };
+      });
       liveState.update("contextByServer", (current) => {
         const previous = current[serverId] ?? NO_CONTEXT_STATES;
         const next = reduceContextStates(previous, event);

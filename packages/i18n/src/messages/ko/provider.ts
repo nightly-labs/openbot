@@ -356,6 +356,11 @@ export const messages = {
   "provider.settings.update": "업데이트",
   "provider.settings.downloadLabel": "{name} 다운로드",
   "provider.settings.diagnostics": "진단",
+  "provider.settings.suggestions": "제안",
+  "provider.settings.promptSuggestions": "다음 메시지 제안",
+  "provider.settings.promptSuggestionsDescription":
+    "Claude 또는 Codex가 답한 뒤 입력창에 다음 메시지 제안이 표시됩니다. Tab 키를 눌러 사용하세요. 제안마다 짧은 모델 요청이 한 번 더 사용됩니다.",
+  "provider.settings.promptSuggestionsLoadFailed": "이 서버의 제안 설정을 불러오지 못했습니다.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "내 Claude Code 설정 사용",
   "provider.settings.claudeUserSetupDescription":

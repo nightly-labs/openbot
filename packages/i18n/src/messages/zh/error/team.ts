@@ -145,6 +145,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "此连接不支持 Claude 压缩大小。",
   "error.team.contextCompactionSizesUnsupported": "此连接不支持此提供商的压缩大小。",
   "error.team.cacheExpiryCompactionUnsupported": "此连接不支持在缓存过期前压缩。",
+  "error.team.promptSuggestionsUnsupported": "此连接不支持下一条消息建议。",
   "error.team.mediaApprovalCreditsUnsupported": "此连接不支持积分审批额度。",
   "error.team.mediaApprovalCreditsInvalid": "请输入 0 到 100,000 之间的整数积分。",
   "error.team.googleAppsUsageUnsupported": "此连接不支持 Google 应用用量。",

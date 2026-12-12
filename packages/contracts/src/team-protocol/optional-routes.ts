@@ -136,6 +136,7 @@ import { PENDING_APPROVAL_CODECS } from "./pending-approval-v1";
 import { PENDING_PROMPTS_CODECS } from "./pending-prompts-v1";
 import { PHONE_FEEDBACK_CODECS } from "./phone-feedback-v1";
 import { PROMPT_CACHE_TTL_CODECS } from "./prompt-cache-ttl-v1";
+import { PROMPT_SUGGESTION_CODECS } from "./prompt-suggestion-v1";
 import { PROVIDER_ACCOUNT_CODE_CODECS } from "./provider-account-code-v1";
 import { PROVIDER_ACCOUNT_KEYS_CODECS } from "./provider-account-keys-v1";
 import { PROVIDER_ACCOUNT_MODELS_CODECS } from "./provider-account-models-v1";
@@ -323,6 +324,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...CLAUDE_COMPACT_WINDOW_CODECS,
   ...CONTEXT_COMPACTION_SIZES_CODECS,
   ...CACHE_EXPIRY_COMPACTION_CODECS,
+  ...PROMPT_SUGGESTION_CODECS,
   ...MEDIA_APPROVAL_CREDITS_CODECS,
   ...GOOGLE_APPS_USAGE_CODECS,
   ...MEDIA_APPROVAL_CHOICE_CODECS,

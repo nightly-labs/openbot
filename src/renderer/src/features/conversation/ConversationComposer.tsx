@@ -85,6 +85,7 @@ import { createComposerResize } from "./composer-resize";
 import { useConversationController } from "./conversation-controller-context";
 import { composerDraftKey } from "./conversation-keys";
 import { useConversationViewScope } from "./conversation-scope";
+import { suggestionForLatestTurn } from "./prompt-suggestions";
 import { conversationOwnerId, currentConversationTarget } from "./stores/composer-store";
 import { voiceStopNoticeText } from "./voice-status";
 
@@ -257,6 +258,29 @@ export function ConversationComposer() {
     const fix = controller.feedbackFixes()[composerDraftKey(target)];
     return fix && currentDraft().text.trim() ? { target, fix } : undefined;
   };
+  const promptSuggestion = () => {
+    const key = currentChatConversationKey();
+    if (
+      !key ||
+      channel ||
+      props.activeTurnId ||
+      !agentReady() ||
+      replyTarget() ||
+      composerAnswersPrompt() ||
+      editingDeliveryId() ||
+      voicePhase() !== "idle"
+    )
+      return null;
+    return suggestionForLatestTurn(controller.promptSuggestions[key], props.messages);
+  };
+  const dismissPromptSuggestion = () => {
+    const key = currentChatConversationKey();
+    if (key) controller.clearPromptSuggestion(key);
+  };
+  createEffect(currentChatConversationKey, (key) => {
+    if (!key) return;
+    return () => controller.clearPromptSuggestion(key);
+  });
   const awaitingVisible = () => awaitingReplies().length > 0;
   const waitItems = createMemo(() => openWaitItems(props.waits ?? [], props.queue));
   const waitsVisible = () => waitItems().length > 0 && Boolean(props.onCancelWait);
@@ -1066,6 +1090,8 @@ export function ConversationComposer() {
                       ? t("composer.placeholder.answer")
                       : messageLabel()
               }
+              suggestion={promptSuggestion()}
+              onDismissSuggestion={dismissPromptSuggestion}
               ariaLabel={channel ? t("channel.composer.label") : messageLabel()}
               focusRequest={composerFocusRequest()}
               skillPickerRequest={skillPickerRequest()}

@@ -742,6 +742,51 @@
   user-select: none;
 }
 
+.composer-editor-suggestion {
+  display: flex;
+  align-items: center;
+  gap: var(--openbot-space-2);
+  overflow: visible;
+}
+
+.composer-editor-suggestion-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.composer-editor-suggestion-key {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--openbot-space-1);
+  height: 22px;
+  margin-block: -1px;
+  border: 1px solid var(--openbot-border-strong);
+  border-radius: var(--openbot-radius-xs);
+  background: var(--openbot-bg-control);
+  padding: 0 var(--openbot-space-1-5);
+  color: var(--openbot-text-muted);
+  font: inherit;
+  font-size: var(--openbot-text-sm);
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+  transition:
+    background-color var(--openbot-duration-hover) var(--openbot-ease-out),
+    color var(--openbot-duration-hover) var(--openbot-ease-out);
+}
+
+.composer-editor-suggestion-key:hover {
+  background: var(--openbot-hover);
+  color: var(--openbot-text-primary);
+}
+
+.composer-editor-suggestion-key svg {
+  width: var(--openbot-icon-xs);
+  height: var(--openbot-icon-xs);
+}
+
 .composer-editor-root[data-size="compact"],
 .composer-editor-root[data-size="compact"] .composer-editor-surface {
   min-height: 28px;

@@ -1403,6 +1403,11 @@ export const messages = {
     "Quando um chat com 100K ou mais tokens de contexto fica ocioso com um cache de 1 hora, o agente compacta o contexto antes de o cache expirar. Assim a próxima mensagem não lê todo o contexto de novo sem cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Não foi possível carregar a configuração de compactação deste servidor.",
+  "mobile.server.providers.promptSuggestions": "Sugerir a próxima mensagem",
+  "mobile.server.providers.promptSuggestionsHint":
+    "Após uma resposta do Claude ou do Codex, a caixa de mensagem mostra uma sugestão de próxima mensagem. Cada sugestão usa mais uma solicitação curta ao modelo.",
+  "mobile.server.providers.promptSuggestionsLoadFailed":
+    "Não foi possível carregar a configuração de sugestões deste servidor.",
   "mobile.server.providers.compactWindow": "Compactar chats em",
   "mobile.server.providers.compactWindowHint":
     "O Claude Code resume os turnos antigos de um chat quando o chat atinge este tamanho. Menor mantém os turnos rápidos e baratos. Maior mantém mais detalhes. Um modelo com uma janela menor compacta no próprio limite.",
