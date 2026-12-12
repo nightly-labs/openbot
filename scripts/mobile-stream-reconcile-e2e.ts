@@ -466,6 +466,18 @@ async function refreshSavedHistory() {
   );
   leave();
   check("leaving the older message restores the new page", ids() === "incoming");
+  const previous = new MobileConversationStore(createFrames().schedule);
+  const saved = Array.from({ length: 50 }, (_, index) => ({ ...userMessage, id: String(index + 51) }));
+  previous.restore({ ...page(7, saved), pageInfo: { hasOlder: true, olderCursor: "51" } });
+  await previous.loadLatest(
+    AGENT,
+    async () => ({ ...page(8, saved.slice(-24)), pageInfo: { hasOlder: true, olderCursor: "77", olderCount: 75 } }),
+    () => true,
+  );
+  check(
+    "a shorter refresh cannot restore a deleted row from a cache without counts",
+    previous.cachedPage(AGENT)?.messages[0]?.id === "77",
+  );
 }
 
 async function run() {

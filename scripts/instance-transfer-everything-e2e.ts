@@ -187,7 +187,7 @@ function codexLog(): Array<{ method: string; params: unknown }> {
   }
 }
 
-function profile(name: string, disk?: { freeBytes: number }) {
+function profile(name: string, disk?: { freeBytes: number; dataBytes?: number }) {
   const userData = join(root, name, "user-data");
   const profileHome = join(root, name, "home");
   mkdirSync(profileHome, { recursive: true });
@@ -292,7 +292,15 @@ function profile(name: string, disk?: { freeBytes: number }) {
   });
   const transfer = new InstanceTransferService({
     agents,
-    ...(disk ? { diskSpace: () => Effect.succeed({ freeBytes: disk.freeBytes, totalBytes: disk.freeBytes }) } : {}),
+    userDataPath: userData,
+    importDisk: disk
+      ? (path) =>
+          Effect.succeed(
+            path === userData && disk.dataBytes !== undefined
+              ? { device: 1, freeBytes: disk.dataBytes }
+              : { device: 0, freeBytes: disk.freeBytes },
+          )
+      : undefined,
     skills: { library: () => library, installLocal: () => Effect.void },
     sharedSkills: {
       list: () =>
@@ -437,9 +445,18 @@ const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("he
 
 async function checkIncompleteTransfer(file: string, archive: Record<string, Uint8Array>) {
   const { zipSync } = await import("fflate");
-  const entries = Object.entries(archive).filter(([name]) => name !== INSTANCE_TRANSFER_MANIFEST);
+  const entries = Object.entries(archive);
+  const manifest = archive[INSTANCE_TRANSFER_MANIFEST];
+  assert.ok(manifest);
   const expanded = entries.reduce((sum, [, bytes]) => sum + bytes.length, 0);
-  const disk = { freeBytes: FREE_SPACE_MARGIN_BYTES + expanded };
+  const historyBytes = entries
+    .filter(([name]) => /\/(?:history\/chat-|messages-)\d/u.test(name))
+    .reduce((sum, [, bytes]) => sum + bytes.length, 0);
+  const dataBytes = entries
+    .filter(([name]) => !name.startsWith("shared/") && !/\/(?:files|workspace|skills)\//u.test(name))
+    .reduce((sum, [, bytes]) => sum + bytes.length, 0);
+  assert.ok(historyBytes > 0);
+  const disk: { freeBytes: number; dataBytes?: number } = { freeBytes: FREE_SPACE_MARGIN_BYTES };
   const host = profile("limited", disk);
   await runCauseEffect(host.agents.initialize());
   const original = host.agents.listAgents().map((agent) => agent.id);
@@ -454,7 +471,16 @@ async function checkIncompleteTransfer(file: string, archive: Record<string, Uin
       }),
     );
   };
+  const onlyManifest = join(root, "manifest-only.zip");
+  await writeFile(onlyManifest, zipSync({ [INSTANCE_TRANSFER_MANIFEST]: manifest }));
+  await assert.rejects(apply(onlyManifest), /not enough free disk space/);
+  pass("the host checks space for agent records even without files", host.identity.saved.length === 0);
+  disk.freeBytes += expanded + historyBytes;
   await assert.rejects(apply(file), /not enough free disk space/);
+  disk.freeBytes = Number.MAX_SAFE_INTEGER;
+  disk.dataBytes = FREE_SPACE_MARGIN_BYTES + dataBytes;
+  await assert.rejects(apply(file), /not enough free disk space/);
+  pass("the database disk must hold the event and the message", host.identity.saved.length === 0);
   assert.deepEqual(
     host.agents.listAgents().map((agent) => agent.id),
     original,
@@ -464,13 +490,30 @@ async function checkIncompleteTransfer(file: string, archive: Record<string, Uin
     host.identity.saved.length === 0,
   );
 
-  disk.freeBytes = Number.MAX_SAFE_INTEGER;
+  delete disk.dataBytes;
+  disk.freeBytes = FREE_SPACE_MARGIN_BYTES + expanded * 2;
   const incomplete = join(root, "missing-files.zip");
   const kept = Object.entries(archive).filter(
     ([name]) => !name.includes("/history/files/") && !(name.startsWith("channels/") && name.includes("/files/")),
   );
-  await writeFile(incomplete, zipSync(Object.fromEntries(kept)));
+  const largeFile = new Uint8Array(expanded * 2);
+  await writeFile(
+    incomplete,
+    zipSync({
+      ...Object.fromEntries(kept),
+      "shared/keep-local.txt": largeFile,
+      "shared/Transfers/old.txt": largeFile,
+    }),
+  );
+  await assert.rejects(apply(incomplete), /not enough free disk space/);
+  const localFile = join(host.store.sharedRoot, "keep-local.txt");
+  mkdirSync(host.store.sharedRoot, { recursive: true });
+  await writeFile(localFile, "local");
   const result = await apply(incomplete);
+  pass(
+    "the host excludes existing shared files and old transfer folders",
+    (await readFile(localFile, "utf8")) === "local",
+  );
   const writer = result.agents.find((agent) => agent.name === "Writer");
   const newsroom = host.agents.channels.store.list("local").find((channel) => channel.name === "Newsroom");
   assert.ok(writer && newsroom);
@@ -855,6 +898,8 @@ try {
   }
 
   const file = join(root, "transfer.zip");
+  mkdirSync(source.store.sharedRoot, { recursive: true });
+  await writeFile(join(source.store.sharedRoot, "keep-local.txt"), "source");
   const exported = await runCauseEffect(
     source.transfer.exportTo(file, {
       agentIds: [writer.id, editor.id, archivist.id, keeper.id],
@@ -986,6 +1031,10 @@ try {
     }),
   );
   report.importWarnings = result.warnings;
+  pass(
+    "the host copies a new shared file",
+    (await readFile(join(target.store.sharedRoot, "keep-local.txt"), "utf8")) === "source",
+  );
   const releasedPreview = await runCauseEffect(released.transfer.stage(file));
   pass("the preview says that the file has server preferences", releasedPreview.hasServerPreferences === true);
   const releasedResult = await runCauseEffect(

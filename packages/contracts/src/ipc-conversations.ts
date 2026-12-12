@@ -78,6 +78,7 @@ export function keepsEarlierMessages(
     return false;
   const prefix = loaded.findIndex((message) => message.id === first.id);
   if (prefix <= 0) return false;
+  if (previous.hasOlder && previous.olderCount === undefined && next.olderCount !== undefined) return false;
   return next.olderCount === undefined || next.olderCount >= (previous.olderCount ?? 0) + prefix;
 }
 
