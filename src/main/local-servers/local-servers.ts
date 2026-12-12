@@ -18,6 +18,7 @@ import {
   LOCAL_SERVER_MEMBERS_REQUEST,
   LOCAL_SERVER_OWNER_USERNAME,
   LOCAL_SERVER_READY_PREFIX,
+  LOCAL_SERVER_STARTING_LINE,
   LOCAL_SERVER_WORKING_PREFIX,
   type LocalServerCommand,
   type LocalServerMarketplaceRequest,
@@ -37,7 +38,7 @@ export class LocalServerFailure extends Schema.TaggedError<LocalServerFailure>()
 
 const { io: localIO, sync: localSync, rewrap: toLocalServerFailure } = causeHelpers(LocalServerFailure);
 
-const READY_TIMEOUT = Duration.seconds(90);
+const START_SILENCE_MS = 90_000;
 const STOP_GRACE_MS = 6_000;
 const RESTART_DELAY = Duration.seconds(5);
 const RESTART_WINDOW_MS = 10 * 60_000;
@@ -136,6 +137,22 @@ function controlPipe(child: ChildProcess, platform: NodeJS.Platform): Writable |
 
 function startFailure(): LocalServerFailure {
   return new LocalServerFailure({ cause: new Error(sourceText("error.remote.localServerNotStarted")) });
+}
+
+function awaitReadyWhileStarting(
+  ready: Deferred.Deferred<LocalServerReady, LocalServerFailure>,
+  lastProgressAt: () => number,
+): Effect.Effect<LocalServerReady, LocalServerFailure> {
+  return Effect.suspend(() => {
+    const remainingMs = lastProgressAt() + START_SILENCE_MS - Date.now();
+    if (remainingMs <= 0) return Effect.fail(startFailure());
+    return Deferred.await(ready).pipe(
+      Effect.timeoutOrElse({
+        duration: Duration.millis(remainingMs),
+        orElse: () => awaitReadyWhileStarting(ready, lastProgressAt),
+      }),
+    );
+  });
 }
 
 interface RunningChild {
@@ -252,7 +269,11 @@ export interface LocalServersOptions {
   cipher: TokenCipher;
   remoteServers: Pick<
     RemoteServerManager,
-    "setThisComputerServers" | "setRegisteredThisComputerServers" | "attachLocalServer" | "detachLocalServer"
+    | "setThisComputerServers"
+    | "setRegisteredThisComputerServers"
+    | "setLocalServerStarting"
+    | "attachLocalServer"
+    | "detachLocalServer"
   >;
   account: LocalServerAccount;
   command: { executable: string; args: readonly string[] };
@@ -700,9 +721,16 @@ export class LocalServers {
     );
     const running: RunningChild = { child, stopping: false };
     this.#running.set(entry.id, running);
+    const startingServerId = this.#registry.find(entry.id)?.serverId ?? entry.serverId;
+    if (startingServerId) this.#options.remoteServers.setLocalServerStarting(startingServerId, true);
     const ready = Deferred.makeUnsafe<LocalServerReady, LocalServerFailure>();
+    let lastProgressAt = Date.now();
     if (child.stdout)
       createInterface({ input: child.stdout }).on("line", (line) => {
+        if (line === LOCAL_SERVER_STARTING_LINE) {
+          lastProgressAt = Date.now();
+          return;
+        }
         if (line === LOCAL_SERVER_MEMBERS_REQUEST) {
           this.#readMembers(entry.id);
           return;
@@ -734,9 +762,7 @@ export class LocalServers {
     });
 
     return yield* Effect.gen({ self: this }, function* () {
-      const value = yield* Deferred.await(ready).pipe(
-        Effect.timeoutOrElse({ duration: READY_TIMEOUT, orElse: () => Effect.fail(startFailure()) }),
-      );
+      const value = yield* awaitReadyWhileStarting(ready, () => lastProgressAt);
       const pinned = yield* this.#pin(entry, value);
       this.#announce();
       const attach: LocalServerAttachInput = {
@@ -755,7 +781,17 @@ export class LocalServers {
       else this.#background(register);
       this.#background(this.#renewSession(entry, running, attach));
       return summary;
-    }).pipe(Effect.tapError(() => this.#stopChild(entry, running)));
+    }).pipe(
+      Effect.tapError(() =>
+        this.#stopChild(entry, running).pipe(
+          Effect.andThen(
+            Effect.sync(() => {
+              if (startingServerId) this.#options.remoteServers.setLocalServerStarting(startingServerId, false);
+            }),
+          ),
+        ),
+      ),
+    );
   });
 
   readonly #pin = Effect.fn("LocalServers.pin")(function* (

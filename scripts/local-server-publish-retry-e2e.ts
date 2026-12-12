@@ -104,6 +104,7 @@ function servers(root: string, account: Account): LocalServers {
     remoteServers: {
       setThisComputerServers: () => undefined,
       setRegisteredThisComputerServers: () => undefined,
+      setLocalServerStarting: () => undefined,
       attachLocalServer: (input) => Effect.succeed(summary(input.serverId)),
       detachLocalServer: () => Effect.void,
     },

@@ -154,7 +154,11 @@ import {
   setAboveAppsXWayland,
   takeXWaylandRestartMarker,
 } from "./linux-wayland-output";
-import { openLocalServerControl, takeLocalServerChildEnvironment } from "./local-server-child";
+import {
+  openLocalServerControl,
+  reportLocalServerStarting,
+  takeLocalServerChildEnvironment,
+} from "./local-server-child";
 import { MacHapticFeedback } from "./mac-haptic-feedback";
 import {
   configureApplicationMenu,
@@ -1678,6 +1682,9 @@ if (!hasSingleInstanceLock) {
       const mainWindow = windows.openMainWindow();
       recovery?.close();
 
+      const stopStartingReport = localServerChild
+        ? reportLocalServerStarting((line) => process.stdout.write(line))
+        : () => undefined;
       const built = await createApplicationServices({
         mainWindow,
         windows,
@@ -1707,7 +1714,7 @@ if (!hasSingleInstanceLock) {
         prepareForUpdateInstall: ({ staged }) =>
           prepareForUpdateInstall(staged ? SHUTDOWN_DEADLINE_MS : UPDATE_INSTALL_TIMEOUT_MS),
         quitting: () => quitStarted,
-      });
+      }).finally(stopStartingReport);
       services = built;
       windowsGpu.onSoftwareRestart({
         whenIdle: () => {

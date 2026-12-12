@@ -100,6 +100,7 @@ function servers(
     remoteServers: {
       setThisComputerServers: () => undefined,
       setRegisteredThisComputerServers: () => undefined,
+      setLocalServerStarting: () => undefined,
       attachLocalServer: attach,
       detachLocalServer: () => Effect.void,
     },
