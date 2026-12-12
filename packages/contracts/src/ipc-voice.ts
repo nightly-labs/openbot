@@ -544,7 +544,7 @@ export type SpeechLanguage = (typeof SPEECH_LANGUAGES)[number];
 export const SPEECH_SPEEDS = [0.75, 1, 1.25, 1.5, 2] as const;
 export type SpeechSpeed = (typeof SPEECH_SPEEDS)[number];
 
-export const VOICE_TURN_PAUSES = [1_500, 2_000, 3_000, 5_000] as const;
+export const VOICE_TURN_PAUSES = [500, 1_000, 1_500, 2_000, 3_000, 5_000] as const;
 export type VoiceTurnPause = (typeof VOICE_TURN_PAUSES)[number];
 
 const SPEECH_SPEED_CYCLE: readonly SpeechSpeed[] = [
@@ -580,7 +580,7 @@ export const DEFAULT_SPEECH_SETTINGS: SpeechSettings = {
   codexLive: false,
   codexLiveVoice: null,
   geminiLive: false,
-  turnPauseMs: VOICE_TURN_PAUSES[0],
+  turnPauseMs: 1_500,
 };
 
 export const CODEX_LIVE_VOICES = [
@@ -691,6 +691,8 @@ export interface SpeechInput {
   text: string;
   language: SpeechLanguage | null;
   voice?: SpeechVoice;
+  startOfVoiceReply?: boolean;
+  localOnly?: boolean;
 }
 
 export interface SpeechAudio {

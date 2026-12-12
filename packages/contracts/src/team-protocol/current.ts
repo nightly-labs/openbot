@@ -331,6 +331,7 @@ import { VAULT_V2_CAPABILITY } from "./vault-v2";
 import { VAULT_V3_CAPABILITY } from "./vault-v3";
 import { VAULT_V4_CAPABILITY } from "./vault-v4";
 import { TEAM_VIDEO_GENERATION_CAPABILITY } from "./video-generation-v1";
+import { VOICE_AGENT_PREPARE_CAPABILITY } from "./voice-agent-prepare-v1";
 import { VOICE_TRANSCRIPTION_CAPABILITY } from "./voice-transcription-v1";
 import { WATCH_RELAY_TEAM_CAPABILITY } from "./watch-relay-v1";
 import { WEBHOOK_AGENT_SECRET_CAPABILITY } from "./webhook-agent-secret-v1";
@@ -1068,6 +1069,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [FEEDBACK_CHECK_CAPABILITY, V10],
   [PROMPT_SUGGESTION_CAPABILITY, V10],
   [INSTANCE_TRANSFER_LARGE_CAPABILITY, V10],
+  [VOICE_AGENT_PREPARE_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

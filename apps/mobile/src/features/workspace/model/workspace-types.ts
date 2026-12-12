@@ -822,6 +822,7 @@ export interface MobileWorkspaceContextValue {
   loadAgentVoices: (serverId: string) => Promise<AgentVoiceEntry[]>;
   setAgentLiveVoice: (agentId: string, live: CodexLiveVoice | null, serverId: string) => Promise<AgentVoiceEntry[]>;
   startLiveVoice: (input: LiveVoiceStartRequest, serverId: string) => Promise<LiveVoiceSessionResponse>;
+  prepareVoiceAgent: (agentId: string, serverId: string) => Promise<void>;
   stopLiveVoice: (sessionId: string, serverId: string) => Promise<void>;
   canCompactContext: (serverId: string) => boolean;
   compactContext: (agentId: string, serverId: string, taskId?: string) => Promise<void>;

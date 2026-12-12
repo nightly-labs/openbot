@@ -345,10 +345,13 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
         });
         if (status.phase !== "ready") throw new Error(status.message ?? currentText().t("conversation.voice.error"));
       }
+      if (own !== generation || disposed) return;
+      if (speechModel?.modelId === SPEECH_MODEL.id) void speech.warmSpeech().catch(() => undefined);
       const [settings, model] = await Promise.all([deps.voice.getSettings(), deps.voice.prepareModel()]);
       if (own !== generation || disposed) return;
       if (model.phase !== "ready")
         throw new Error(currentText().errorMessage(model.message, currentText().t("composer.voice.prepareFailed")));
+      if (!deps.inChannel) void speech.prepareAgent(deps.agentId, deps.serverId).catch(() => undefined);
       const selected = VOICE_MODELS.find((candidate) => candidate.id === settings.modelId);
       ownServer = server?.routes.dictation === true;
       cloud = !ownServer && selected?.kind === "cloud";

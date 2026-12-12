@@ -1040,6 +1040,7 @@ export const IPC_ENDPOINTS = {
     removeSpeechModel: request<undefined, SpeechModelStatus>()("voice:remove-speech-model"),
     speak: request<SpeechInput, SpeechAudio>()("voice:speak"),
     warmSpeech: request<undefined, void>()("voice:warm-speech"),
+    prepareAgent: scopedRequest<string, void>()("voice:prepare-agent"),
     keepRecording: request<VoiceTranscriptionInput, DraftAttachment>()("voice:keep-recording"),
     speechModelStatus: event<SpeechModelStatus>()("voice:speech-model-status"),
     getServer: request<undefined, VoiceServerSettings | null>()("voice:get-server"),

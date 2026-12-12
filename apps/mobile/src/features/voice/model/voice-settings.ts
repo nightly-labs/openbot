@@ -42,7 +42,7 @@ const RECOGNITION_ENGINES: readonly RecognitionEngine[] = [
 export const isRecognitionEngine = (value: unknown): value is RecognitionEngine =>
   RECOGNITION_ENGINES.some((engine) => engine === value);
 
-export const TURN_PAUSE_LIMITS = { minimum: 1_000, maximum: 10_000, step: 500 } as const;
+export const TURN_PAUSE_LIMITS = { minimum: 500, maximum: 10_000, step: 500 } as const;
 
 export function turnPauseMs(value: number): number {
   const { minimum, maximum, step } = TURN_PAUSE_LIMITS;
