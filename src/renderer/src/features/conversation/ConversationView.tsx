@@ -104,6 +104,14 @@ export function ConversationView(props: ConversationProps) {
       if (open) setDropActive(false);
     },
   );
+  createEffect(dropActive, (active) => {
+    if (!active) return;
+    const endDrop = () => {
+      setDropActive(false);
+    };
+    window.addEventListener("pointermove", endDrop, { capture: true });
+    return () => window.removeEventListener("pointermove", endDrop, { capture: true });
+  });
   return (
     <ConversationViewScopeContext value={scope}>
       <main
