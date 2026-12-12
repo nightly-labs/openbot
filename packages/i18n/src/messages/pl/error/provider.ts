@@ -683,7 +683,7 @@ export const messages = {
     "Połączenie z Muse nie powiodło się. Wznów rozmowę, aby odzyskać jej zapisaną historię.",
   "error.provider.museChatStopped": "Muse zatrzymał się podczas tej odpowiedzi. Wyślij wiadomość ponownie.",
   "error.provider.museSessionInUse":
-    "Muse nadal trzyma ten czat otwarty z wcześniejszego uruchomienia, więc nie może go teraz kontynuować. Poczekaj minutę i wyślij wiadomość ponownie. Jeśli to nie pomoże, zamknij OpenBot i otwórz go ponownie.",
+    "Muse nadal trzyma ten czat otwarty z wcześniejszego uruchomienia, więc nie może go teraz kontynuować. Poczekaj minutę i wyślij wiadomość ponownie. Jeśli to nie pomoże, uruchom ponownie OpenBot na komputerze, na którym działa ten agent.",
   "error.provider.museUnknownSession": "Nieznana sesja Muse.",
   "error.provider.museInvalidToolResult": "Nieprawidłowy wynik narzędzia OpenBot.",
   "error.provider.museMcpRequired": "Muse musi obsługiwać serwery MCP sesji.",

@@ -810,19 +810,27 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     waitMs: number,
   ) {
     const id = yield* providerSync(() => requiredString(params, "threadId"));
-    for (let open = museSessionOpens.get(id); open; open = museSessionOpens.get(id)) yield* Deferred.await(open);
-    const opened = this.#children.get(id);
-    if (opened) return yield* opened.#openThread(params, true);
     const gate = Deferred.makeUnsafe<void>();
-    museSessionOpens.set(id, gate);
-    return yield* this.#awaitHolderExit(id).pipe(
-      Effect.andThen(this.#openOwnedThread(params, true, waitMs)),
-      Effect.ensuring(
-        Effect.suspend(() => {
-          if (museSessionOpens.get(id) === gate) museSessionOpens.delete(id);
-          return Deferred.succeed(gate, undefined);
-        }),
-      ),
+    const claim = Effect.sync(() => {
+      const earlier = museSessionOpens.get(id);
+      if (!earlier) museSessionOpens.set(id, gate);
+      return earlier;
+    });
+    const release = Effect.suspend(() => {
+      if (museSessionOpens.get(id) === gate) museSessionOpens.delete(id);
+      return Deferred.succeed(gate, undefined);
+    });
+    const open = Effect.suspend(() => {
+      const opened = this.#children.get(id);
+      return opened
+        ? opened.#openThread(params, true)
+        : this.#awaitHolderExit(id).pipe(Effect.andThen(this.#openOwnedThread(params, true, waitMs)));
+    });
+    return yield* Effect.uninterruptibleMask((restore) =>
+      Effect.gen(function* () {
+        for (let earlier = yield* claim; earlier; earlier = yield* claim) yield* restore(Deferred.await(earlier));
+        return yield* restore(open).pipe(Effect.ensuring(release));
+      }),
     );
   });
 
