@@ -743,7 +743,7 @@ const Conversation = createSimpleContext({
         applyConversation(pendingSnapshot, isAgentChatReadable(event.agentId));
       }
       const messageKey = agentMessageKey(event.agentId, event.messageId);
-      const animate = conversations[event.agentId]?.loaded === true;
+      const animate = conversations[event.agentId]?.loaded === true && isAgentChatOpen(event.agentId);
       let appended = false;
       updateConversation(event.agentId, (conversation) => {
         conversation.revision = event.revision;
@@ -861,6 +861,7 @@ const Conversation = createSimpleContext({
       const agentId = snapshot.agentId;
       if (snapshot.revision < (conversations[agentId]?.revision ?? -1)) return;
       const initialLoad = conversations[agentId]?.loaded !== true;
+      const animate = !initialLoad && isAgentChatOpen(agentId);
       const inactive = agentId !== activeAgentId();
       const windowMode = conversations[agentId]?.windowMode ?? "latest";
       const sourceMessages =
@@ -885,7 +886,7 @@ const Conversation = createSimpleContext({
         );
         const next = mappedMessages.map((mapped) => {
           const existing = previousById.get(mapped.id);
-          if (!existing) return createStoredMessage({ ...mapped, animate: !initialLoad });
+          if (!existing) return createStoredMessage({ ...mapped, animate });
           if (!agentMessagesEqual(existing, mapped))
             updateStored(existing, existing.animate === undefined ? mapped : { ...mapped, animate: existing.animate });
           return existing;
