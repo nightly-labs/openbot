@@ -241,6 +241,7 @@ import type { AgentService } from "../../backend/agent-service";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { canConfineProcesses } from "../../backend/process-confinement";
 import type { SidebarLayoutStore } from "../../backend/sidebar-layout-store";
+import type { DashboardPagesService } from "../dashboard-pages-service";
 import type { DashboardService } from "../dashboard-service";
 import type { NotificationChat } from "../desktop-notifications";
 import type { HostService } from "../host-service";
@@ -280,7 +281,6 @@ import {
 import { decodeConversationReadState } from "../remote-conversation-decoding";
 import { acceptEmpty, decodeVoid, type ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteServerManager } from "../remote-server-manager";
-import { syncedOrRequest } from "../remote-server-sync";
 import { OWNER_PIN_KEY, type SidebarPinStore } from "../sidebar-pin-store";
 import type { SkillMarketplaceService } from "../skill-marketplace-service";
 import {
@@ -384,6 +384,7 @@ export interface AgentIpcDependencies {
   sidebarLayout: SidebarLayoutStore;
   libraryFolders: Pick<LibraryFoldersService, "removeAgent">;
   dashboard: Pick<DashboardService, "removeAgent">;
+  dashboardPages: Pick<DashboardPagesService, "removeAgent">;
   sidebarPins: SidebarPinStore;
   host: HostService;
   remoteServers: RemoteServerManager;
@@ -401,6 +402,7 @@ export function agentIpcHandlers({
   sidebarLayout,
   libraryFolders,
   dashboard,
+  dashboardPages,
   sidebarPins,
   host,
   remoteServers,
@@ -698,13 +700,18 @@ export function agentIpcHandlers({
         local: () => service.listHiddenAgents(),
         remote: (serverId) => {
           if (!remoteServers.supportsCapability(serverId, AGENT_HIDDEN_CAPABILITY)) return { agents: [] };
-          const synced = remoteServers.sync.hiddenAgents.value(serverId);
-          if (synced) return synced;
           return runCauseEffect(
-            remoteServers.request(serverId, AGENT_HIDDEN_ROUTES.read, decodeHiddenAgentsFromHost, {
-              method: "POST",
-              body: {},
-            }),
+            remoteServers.sync.settledOrRequest(
+              serverId,
+              "workspace",
+              "hidden-agents",
+              () => remoteServers.sync.hiddenAgents.value(serverId),
+              () =>
+                remoteServers.request(serverId, AGENT_HIDDEN_ROUTES.read, decodeHiddenAgentsFromHost, {
+                  method: "POST",
+                  body: {},
+                }),
+            ),
           );
         },
       }),
@@ -754,8 +761,12 @@ export function agentIpcHandlers({
           runCauseEffect(
             Effect.all(
               [
-                syncedOrRequest(remoteServers.sync.agents.values(serverId), () =>
-                  remoteServers.request(serverId, TEAM_API_ROUTES.agents.all, decodeAgentSummaries),
+                remoteServers.sync.settledOrRequest(
+                  serverId,
+                  "workspace",
+                  "agents",
+                  () => remoteServers.sync.agents.values(serverId),
+                  () => remoteServers.request(serverId, TEAM_API_ROUTES.agents.all, decodeAgentSummaries),
                 ),
                 remoteServers.readAgentColors(serverId).pipe(Effect.catch(() => Effect.void)),
                 remoteServers.readChatColors(serverId).pipe(Effect.catch(() => Effect.void)),
@@ -780,17 +791,28 @@ export function agentIpcHandlers({
       listChannels: scopedQueryHandler({
         local: () => service.channels.store.list(host.channelActor().id, true),
         remote: (serverId) =>
-          remoteServers.sync.channels.values(serverId) ??
-          runCauseEffect(remoteServers.request(serverId, CHANNEL_ROUTES.list, decodeChannelSummaries)),
+          runCauseEffect(
+            remoteServers.sync.settledOrRequest(
+              serverId,
+              "channels",
+              "channels",
+              () => remoteServers.sync.channels.values(serverId),
+              () => remoteServers.request(serverId, CHANNEL_ROUTES.list, decodeChannelSummaries),
+            ),
+          ),
       }),
       readChannel: scopedHandler(parseChannelRead, {
         local: (input) => service.channels.page(input.channelId, input.beforeSequence),
         remote: (input, serverId) =>
           runCauseEffect(
-            syncedOrRequest(
-              input.beforeSequence === undefined
-                ? remoteServers.sync.latestChannelPage(serverId, input.channelId)
-                : null,
+            remoteServers.sync.settledOrRequest(
+              serverId,
+              ["channels", "messages"],
+              "channel-page",
+              () =>
+                input.beforeSequence === undefined
+                  ? remoteServers.sync.latestChannelPage(serverId, input.channelId)
+                  : null,
               () =>
                 remoteServers.request(serverId, CHANNEL_ROUTES.read, decodeChannelPage, {
                   method: "POST",
@@ -806,11 +828,9 @@ export function agentIpcHandlers({
         },
         remote: async (input, serverId) => {
           if (input.type === "read") closeChatNotifications(serverId, { channelId: input.channelId });
-          const channel = await runCauseEffect(
+          return runCauseEffect(
             remoteServers.request(serverId, CHANNEL_ROUTES.command, decodeChannel, { method: "POST", body: input }),
           );
-          remoteServers.sync.noteChannelRevision(serverId, channel.id, channel.revision);
-          return channel;
         },
       }),
       deleteChannel: scopedHandler(parseChannelId, {
@@ -883,8 +903,12 @@ export function agentIpcHandlers({
       }),
       getSidebarLayout: scopedQueryHandler({
         local: () => sidebarLayout.getSnapshot(),
-        remote: (serverId) =>
-          remoteServers.sync.sidebarLayout.value(serverId) ??
+        remote: async (serverId) =>
+          (await runCauseEffect(
+            remoteServers.sync.settled(serverId, "workspace", "sidebar-layout", () =>
+              remoteServers.sync.sidebarLayout.value(serverId),
+            ),
+          )) ??
           (remoteServers.supportsCapability(serverId, SIDEBAR_FOLDERS_CAPABILITY)
             ? remoteFolderLayout(serverId, {})
             : runCauseEffect(
@@ -911,13 +935,18 @@ export function agentIpcHandlers({
         remote: (serverId) => {
           if (!remoteServers.supportsCapability(serverId, SIDEBAR_PINS_CAPABILITY))
             throw new Error(sourceText("error.team.sidebarPinsUnsupported"));
-          const synced = remoteServers.sync.sidebarPins.value(serverId);
-          if (synced) return synced;
           return runCauseEffect(
-            remoteServers.request(serverId, SIDEBAR_PINS_ROUTES.read, decodeSidebarPinsFromHost, {
-              method: "POST",
-              body: {},
-            }),
+            remoteServers.sync.settledOrRequest(
+              serverId,
+              "workspace",
+              "sidebar-pins",
+              () => remoteServers.sync.sidebarPins.value(serverId),
+              () =>
+                remoteServers.request(serverId, SIDEBAR_PINS_ROUTES.read, decodeSidebarPinsFromHost, {
+                  method: "POST",
+                  body: {},
+                }),
+            ),
           );
         },
       }),
@@ -1197,6 +1226,7 @@ export function agentIpcHandlers({
           await runCauseEffect(sidebarLayout.removeAgent(agentId));
           await runCauseEffect(libraryFolders.removeAgent(agentId));
           await runCauseEffect(dashboard.removeAgent(agentId));
+          await runCauseEffect(dashboardPages.removeAgent(agentId));
         },
         remote: async (agentId, serverId) => {
           await runCauseEffect(
@@ -1212,10 +1242,14 @@ export function agentIpcHandlers({
         local: (parsed) => runCauseEffect(host.readAgentConversationPage(parsed.agentId, parsed.anchor, parsed.limit)),
         remote: (parsed, serverId) =>
           runCauseEffect(
-            syncedOrRequest(
-              parsed.anchor === undefined || parsed.anchor.type === "latest"
-                ? remoteServers.sync.latestConversationPage(serverId, parsed.agentId, parsed.limit)
-                : null,
+            remoteServers.sync.settledOrRequest(
+              serverId,
+              "messages",
+              "conversation-page",
+              () =>
+                parsed.anchor === undefined || parsed.anchor.type === "latest"
+                  ? remoteServers.sync.latestConversationPage(serverId, parsed.agentId, parsed.limit)
+                  : null,
               () => remoteServers.readAgentConversationPage(parsed.agentId, parsed.anchor, parsed.limit, serverId),
             ),
           ),
@@ -1384,8 +1418,15 @@ export function agentIpcHandlers({
       listQueue: scopedHandler(parseAgentId, {
         local: (agentId) => service.listQueue(agentId),
         remote: (agentId, serverId) =>
-          remoteServers.sync.queues.value(serverId, agentId) ??
-          runCauseEffect(remoteServers.request(serverId, TEAM_API_ROUTES.agent.queue(agentId), decodeQueueSnapshot)),
+          runCauseEffect(
+            remoteServers.sync.settledOrRequest(
+              serverId,
+              "messages",
+              "queue",
+              () => remoteServers.sync.queues.value(serverId, agentId),
+              () => remoteServers.request(serverId, TEAM_API_ROUTES.agent.queue(agentId), decodeQueueSnapshot),
+            ),
+          ),
       }),
       listActiveQueues: scopedHandler(parseAgentIdList, {
         local: (agentIds) => {

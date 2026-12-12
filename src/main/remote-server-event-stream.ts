@@ -41,6 +41,7 @@ import {
 import { decodeTeamProtocolV8BaseCurrentEvent } from "@openbot/contracts/team-protocol/v8-base-adapter";
 import type { WorkflowSpotControl } from "@openbot/contracts/team-protocol/workflow-presence-v1";
 import { sourceText } from "@openbot/i18n/source";
+import { REMOTE_WAKE_PROBE_TIMEOUT_MS } from "@openbot/team-client/remote-recovery";
 import { referenceFrom } from "@openbot/user-errors";
 import { Effect, Exit, Result, Scope } from "effect";
 import { RemoteProtocolError, RemoteRequestError } from "./remote-server-errors";
@@ -48,10 +49,13 @@ import { requestJson } from "./remote-server-http";
 import type { RemoteServerDirectory, StoredRemoteServerView } from "./remote-server-store";
 import { RemoteWorkflowError, remoteDecode } from "./remote-service-effects";
 
-const REMOTE_EVENT_RECONNECT_BASE_MS = 1_000;
+const REMOTE_EVENT_RECONNECT_BASE_MS = 500;
 const REMOTE_EVENT_RECONNECT_MAX_MS = 5 * 60_000;
 const REMOTE_HOST_OFFLINE_FOCUS_RETRY_MS = 60_000;
 const REMOTE_EVENT_RECONNECT_JITTER = 0.2;
+const REMOTE_EVENT_RECONNECT_FLOOR_MS = Math.round(
+  REMOTE_EVENT_RECONNECT_BASE_MS * (1 - REMOTE_EVENT_RECONNECT_JITTER),
+);
 const REMOTE_HOST_OFFLINE_RETRY_MS = 5 * 60_000;
 const REMOTE_HOST_OFFLINE_UNFOCUSED_RETRY_MS = 15 * 60_000;
 const REMOTE_HOST_RECENTLY_ONLINE_MS = 10 * 60_000;
@@ -92,7 +96,7 @@ export interface RemoteEventAgentState {
 
 export interface RemoteEventLiveTransport {
   connect(hostId: string): Effect.Effect<void, RemoteWorkflowError>;
-  retry(hostId: string): Effect.Effect<void, RemoteWorkflowError>;
+  retry(hostId: string, probeTimeoutMs?: number): Effect.Effect<void, RemoteWorkflowError>;
   isConnected(hostId: string): boolean;
   isWaitingForHost(hostId: string): boolean;
   requestRuntimeSnapshot(hostId: string): Effect.Effect<void, RemoteWorkflowError>;
@@ -497,7 +501,10 @@ export class RemoteEventStream {
       const transport = this.#transport;
       if (transport)
         yield* Effect.forkIn(
-          (checkLiveConnection ? transport.retry(serverId) : transport.connect(serverId)).pipe(
+          (checkLiveConnection
+            ? transport.retry(serverId, REMOTE_WAKE_PROBE_TIMEOUT_MS)
+            : transport.connect(serverId)
+          ).pipe(
             Effect.catch(() =>
               Effect.sync(() => {
                 if (!transport.isWaitingForHost(serverId)) this.scheduleReconnect(serverId);
@@ -558,7 +565,7 @@ export class RemoteEventStream {
     const jitter = exponentialDelay * REMOTE_EVENT_RECONNECT_JITTER * (Math.random() * 2 - 1);
     const delay = this.#startingHosts.has(serverId)
       ? HOSTED_SERVER_START_RETRY_MS
-      : Math.min(maximumDelay, Math.max(REMOTE_EVENT_RECONNECT_BASE_MS, Math.round(exponentialDelay + jitter)));
+      : Math.min(maximumDelay, Math.max(REMOTE_EVENT_RECONNECT_FLOOR_MS, Math.round(exponentialDelay + jitter)));
     const timer = setTimeout(() => {
       this.#reconnectTimers.delete(serverId);
       this.#offlineHosts.delete(serverId);

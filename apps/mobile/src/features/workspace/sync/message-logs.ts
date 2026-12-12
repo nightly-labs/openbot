@@ -6,6 +6,7 @@ import {
   type ConversationPage,
 } from "@openbot/contracts/ipc";
 import { SYNC_SNAPSHOT_KEY } from "@openbot/contracts/team-protocol/sync-collections";
+import { SYNC_LOG_META_CAPABILITY } from "@openbot/contracts/team-protocol/sync-log-meta-v1";
 import {
   AGENT_MESSAGES_SYNC_LOG,
   CHANNEL_MESSAGES_SYNC_LOG,
@@ -24,10 +25,10 @@ const CHANNEL_SYNC_LOG_LIMIT = 100;
 const CONVERSATION_SYNC_LOG_ROWS = 100;
 const CHANNEL_SYNC_LOG_ROWS = 200;
 
-type LogBinding<Entity> = SyncBinding<SyncLog<Entity>>;
+type LogBinding<Entity, Meta> = SyncBinding<SyncLog<Entity, Meta>>;
 
 interface RetainedLog<Entity, Meta, Page> {
-  log: LogBinding<Entity>;
+  log: LogBinding<Entity, Meta>;
   meta: SyncBinding<SyncCollection<Meta>>;
   count: number;
   lastPage: Page | null;
@@ -40,9 +41,9 @@ interface RetainedLog<Entity, Meta, Page> {
 interface MessageLogOptions<Entity, Meta, Page> {
   scope: SyncWriteScope;
   maxRows: number;
-  openLog(sync: MobileServerSync, serverId: string, id: string, fresh: boolean): LogBinding<Entity>;
+  openLog(sync: MobileServerSync, serverId: string, id: string, fresh: boolean): LogBinding<Entity, Meta>;
   openMeta(sync: MobileServerSync, serverId: string, id: string): SyncBinding<SyncCollection<Meta>>;
-  build(log: SyncLog<Entity>, meta: Meta): Page | null;
+  build(log: SyncLog<Entity, Meta>, meta: Meta): Page | null;
   changed(serverId: string, id: string, page: Page): void;
 }
 
@@ -102,16 +103,22 @@ class SyncedMessageLogs<Entity, Meta, Page> {
     if (!entry) return undefined;
     const log = entry.log.current();
     const meta = entry.meta.current();
-    if (!meta || meta.status() === "unavailable" || log?.status() === "unavailable" || (!log && !entry.reopening)) {
+    if (meta?.status() === "unavailable" || log?.status() === "unavailable" || (!log && !entry.reopening)) {
       entry.lastPage = null;
       entry.reopening = false;
       return undefined;
     }
     if (!log) return entry.lastPage ?? undefined;
-    if (log.status() !== "synced" || meta.status() !== "synced")
-      return entry.reopening ? (entry.lastPage ?? undefined) : undefined;
-    const snapshot = meta.get(SYNC_SNAPSHOT_KEY);
-    if (!snapshot) return undefined;
+    if (log.status() !== "synced") return entry.reopening ? (entry.lastPage ?? undefined) : undefined;
+    const inline = log.meta();
+    let snapshot: Meta | undefined;
+    if (inline !== undefined) {
+      snapshot = inline;
+    } else {
+      if (meta?.status() !== "synced") return entry.reopening ? (entry.lastPage ?? undefined) : undefined;
+      snapshot = meta.get(SYNC_SNAPSHOT_KEY);
+    }
+    if (snapshot === undefined) return undefined;
     const page = this.#options.build(log, snapshot);
     if (!page) return entry.reopening ? entry.lastPage : null;
     entry.lastPage = page;
@@ -170,9 +177,16 @@ export function createConversationLogs(
     scope: "messages",
     maxRows: CONVERSATION_SYNC_LOG_ROWS,
     openLog: (server, serverId, agentId, fresh) =>
-      server.bindLog(serverId, AGENT_MESSAGES_SYNC_LOG, agentId, { limit: CONVERSATION_SYNC_LOG_LIMIT, fresh }),
+      server.bindLog(serverId, AGENT_MESSAGES_SYNC_LOG, agentId, {
+        limit: CONVERSATION_SYNC_LOG_LIMIT,
+        fresh,
+        decodeMeta: CONVERSATION_PAGE_META_SYNC_COLLECTION.decode,
+      }),
     openMeta: (server, serverId, agentId) =>
-      server.bindCollection(serverId, CONVERSATION_PAGE_META_SYNC_COLLECTION, { param: agentId }),
+      server.bindCollection(serverId, CONVERSATION_PAGE_META_SYNC_COLLECTION, {
+        param: agentId,
+        excludes: [SYNC_LOG_META_CAPABILITY],
+      }),
     build: (log, meta) => {
       const page = conversationPageFromSync(
         log.rows().map((row) => row.entity),
@@ -200,11 +214,13 @@ export function createChannelLogs(
         limit: CHANNEL_SYNC_LOG_LIMIT,
         requires: [CHANNEL_CHATS_CAPABILITY],
         fresh,
+        decodeMeta: CHANNEL_PAGE_META_SYNC_COLLECTION.decode,
       }),
     openMeta: (server, serverId, channelId) =>
       server.bindCollection(serverId, CHANNEL_PAGE_META_SYNC_COLLECTION, {
         param: channelId,
         requires: [CHANNEL_CHATS_CAPABILITY],
+        excludes: [SYNC_LOG_META_CAPABILITY],
       }),
     build: (log, meta) =>
       channelPageFromSync(

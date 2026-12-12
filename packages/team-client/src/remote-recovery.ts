@@ -27,6 +27,7 @@ export const REMOTE_RETRY_DELAYS_MS = [500, 1_200, 2_700, 4_800] as const;
 export const REMOTE_RETRY_LIMIT = REMOTE_RETRY_DELAYS_MS.length + 1;
 export const REMOTE_RETRY_COOLDOWN_MS = 15_000;
 export const REMOTE_RETRY_COOLDOWN_MAX_MS = 5 * 60_000;
+export const REMOTE_WAKE_PROBE_TIMEOUT_MS = 3_000;
 const REMOTE_RETRY_JITTER = 0.2;
 
 function remoteCooldown(cooldowns: number): number {

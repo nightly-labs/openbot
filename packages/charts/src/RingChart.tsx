@@ -272,7 +272,12 @@ export function RingChart(props: RingChartProps) {
           </Show>
         </div>
         <Show when={(props.legend ?? true) && props.loading !== true}>
-          <ChartLegendList items={legendItems()} active={hover.active()} onActive={hover.link} />
+          <ChartLegendList
+            items={legendItems()}
+            active={hover.active()}
+            onActive={hover.link}
+            maxHeight={props.height}
+          />
         </Show>
       </div>
       <ChartDataTable

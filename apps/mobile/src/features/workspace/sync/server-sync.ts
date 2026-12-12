@@ -28,6 +28,14 @@ export interface SyncBinding<Handle> {
 export interface SyncBindingOptions {
   param?: string | null;
   requires?: readonly string[];
+  excludes?: readonly string[];
+}
+
+export interface SyncLogBindingOptions<Meta> {
+  limit?: number;
+  requires?: readonly string[];
+  decodeMeta?: (value: unknown) => Meta;
+  fresh?: boolean;
 }
 
 export interface SyncSeedEntry {
@@ -56,6 +64,7 @@ type ScopeCounts = Record<SyncWriteScope, number>;
 
 interface Binding {
   readonly requires: readonly string[];
+  readonly excludes: readonly string[];
   attach(client: SyncClient | null): void;
   entries(): readonly SyncSeedEntry[] | null;
   checkpoint(): SyncSeedLog | null;
@@ -151,35 +160,50 @@ export class MobileServerSync {
   ): SyncBinding<SyncCollection<Entity>> {
     const param = options.param ?? null;
     const name = syncName(spec.name, param);
-    return this.#bind(serverId, name, options.requires ?? [], {
-      open: (client, server) => {
-        const initial = collectionSeed(spec, server.collectionSeeds.get(name));
-        server.collectionSeeds.delete(name);
-        return client.collection(spec, param, { initial });
+    return this.#bind(
+      serverId,
+      name,
+      { requires: options.requires ?? [], excludes: options.excludes ?? [] },
+      {
+        open: (client, server) => {
+          const initial = collectionSeed(spec, server.collectionSeeds.get(name));
+          server.collectionSeeds.delete(name);
+          return client.collection(spec, param, { initial });
+        },
+        entries: (handle) =>
+          handle.status() === "unavailable"
+            ? null
+            : handle.entries().map((entry) => ({ key: entry.key, version: entry.version, value: entry.entity })),
       },
-      entries: (handle) =>
-        handle.status() === "unavailable"
-          ? null
-          : handle.entries().map((entry) => ({ key: entry.key, version: entry.version, value: entry.entity })),
-    });
+    );
   }
 
-  bindLog<Entity>(
+  bindLog<Entity, Meta = unknown>(
     serverId: string,
     spec: SyncLogSpec<Entity>,
     param: string,
-    options: { limit?: number; requires?: readonly string[]; fresh?: boolean } = {},
-  ): SyncBinding<SyncLog<Entity>> {
+    options: SyncLogBindingOptions<Meta> = {},
+  ): SyncBinding<SyncLog<Entity, Meta>> {
     const name = syncName(spec.name, param);
+    const { decodeMeta } = options;
     if (options.fresh) this.#servers.get(serverId)?.logSeeds.delete(name);
-    return this.#bind(serverId, name, options.requires ?? [], {
-      open: (client, server) => {
-        const initial = logSeed(spec, server.logSeeds.get(name));
-        server.logSeeds.delete(name);
-        return client.log(spec, param, { limit: options.limit, initial });
+    return this.#bind(
+      serverId,
+      name,
+      { requires: options.requires ?? [], excludes: [] },
+      {
+        open: (client, server) => {
+          const initial = logSeed(spec, server.logSeeds.get(name));
+          server.logSeeds.delete(name);
+          return client.log(spec, param, {
+            limit: options.limit,
+            initial,
+            ...(decodeMeta ? { decodeMeta } : {}),
+          });
+        },
+        checkpoint: (handle) => seedOfCheckpoint(handle.checkpoint()),
       },
-      checkpoint: (handle) => seedOfCheckpoint(handle.checkpoint()),
-    });
+    );
   }
 
   seedCollection(serverId: string, name: string, entries: readonly SyncSeedEntry[]): void {
@@ -408,7 +432,7 @@ export class MobileServerSync {
   #bind<Handle extends { subscribe(listener: () => void): () => void }>(
     serverId: string,
     name: string,
-    requires: readonly string[],
+    gate: { requires: readonly string[]; excludes: readonly string[] },
     readers: HandleReaders<Handle>,
   ): SyncBinding<Handle> {
     const listeners = new Set<() => void>();
@@ -421,7 +445,7 @@ export class MobileServerSync {
     };
     const server = this.#server(serverId);
     const binding: Binding = {
-      requires,
+      ...gate,
       attach(client) {
         if (client === owner) return;
         unsubscribe?.();
@@ -446,7 +470,7 @@ export class MobileServerSync {
           listeners.delete(listener);
         };
       },
-      barrier: () => owner?.barrier() ?? Promise.resolve(),
+      barrier: () => owner?.barrier().then(() => undefined) ?? Promise.resolve(),
       release: () => {
         if (released) return;
         released = true;
@@ -463,7 +487,10 @@ export class MobileServerSync {
   }
 
   #allows(server: ServerSync, binding: Binding): boolean {
-    return binding.requires.every((capability) => server.capabilities.has(capability));
+    return (
+      binding.requires.every((capability) => server.capabilities.has(capability)) &&
+      !binding.excludes.some((capability) => server.capabilities.has(capability))
+    );
   }
 
   #send(server: ServerSync, message: SyncClientMessage): Promise<void> {
