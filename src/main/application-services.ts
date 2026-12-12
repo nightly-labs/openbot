@@ -1400,15 +1400,23 @@ export async function createApplicationServices({
     shortcuts: globalShortcut,
     captureDisplay: (displayId) => screenCapturer.capture({ target: "screen", displayId }, "selection"),
     getMainWindow: windows.getMainWindow,
+    presentMainWindow: showMainWindow,
     createWindow: createScreenAskWindow,
     loadWindow: loadScreenAskRenderer,
     showInDock: (target, displayId) => agentDock.showScreenChat(target, displayId),
-    reportFailure(permission) {
+    reportFailure(reason) {
       const t = language.translate;
+      const permission = reason === "permission";
       void dialog
         .showMessageBox({
           type: "warning",
-          message: t(permission ? "agent.screenAsk.permission" : "error.agent.screenCaptureFailed"),
+          message: t(
+            permission
+              ? "agent.screenAsk.permission"
+              : reason === "send"
+                ? "chat.errorStatus.send"
+                : "error.agent.screenCaptureFailed",
+          ),
           ...(permission && {
             buttons: [t("settings.testNotification.openSettings"), t("common.cancel")],
             cancelId: 1,

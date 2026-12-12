@@ -56,7 +56,6 @@ import { appPort } from "../../app-port";
 import { useNavigation } from "../../navigation";
 import { usePlatform } from "../../platform";
 import { useTurns } from "../../turns";
-import { useAuth } from "../account/account-context";
 import { useAgentTasks } from "../agent-tasks/agent-tasks-context";
 import { agentTasksPort } from "../agent-tasks/agent-tasks-port";
 import { useAgentThreads } from "../agent-threads/agent-threads-context";
@@ -88,8 +87,6 @@ import { serverSupportsCapability } from "../servers/server-capabilities";
 import { useServers } from "../servers/servers-context";
 import { useSettings } from "../settings/settings-context";
 import { useSidebar } from "../sidebar/sidebar-context";
-import { isReaderAuthor } from "../team/reader-identity";
-import { usePresence } from "../team/team-context";
 import { agentDockPort } from "./agent-dock-port";
 import {
   type AgentDockPlacement,
@@ -100,7 +97,7 @@ import {
   setAgentDockSeats,
   useAgentDockPreference,
 } from "./agent-dock-preference";
-import { dockAgent, dockMessage } from "./agent-dock-presentation";
+import { dockAgent, dockMessage, useDockReader } from "./agent-dock-presentation";
 import { createAgentDockVoice } from "./agent-dock-voice";
 
 export function useAgentDockPlacement(): () => AgentDockPlacement | null {
@@ -222,7 +219,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
     waitedUsageLimits,
     setWaitedUsageLimits,
   } = useTurns();
-  const { readerMemberId } = usePresence();
+  const { asOwn, isOwnSender } = useDockReader();
   const threadWaits = createMemo(() => threadWaitsOf(pendingPrompts(), approvals()));
   const waitingThread = (agentId: string) =>
     waitingSideThread(
@@ -230,7 +227,6 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
       agentList().find((agent) => agent.id === agentId),
       threadWaits(),
     );
-  const auth = useAuth();
   const { activeServer } = useServers();
   const { browserTabs } = useBrowserTabs();
   const { t, errorMessage, sourceText } = useText();
@@ -338,15 +334,6 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
       .map(dockChannel),
   );
 
-  const isOwnSender = (senderId: string) => {
-    const state = auth.centralAuth();
-    return isReaderAuthor(senderId, {
-      memberId: readerMemberId(),
-      accountUserId: state.status === "signed_in" ? state.user.id : null,
-      onOwnComputer: activeServer()?.kind === "local",
-    });
-  };
-
   const [readPage, setReadPage] = createSignal<ChannelPage | null>(null);
   const channelPage = (channelId: string): ChannelPage | null => {
     const selected = channels.state.page;
@@ -394,16 +381,6 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
   );
 
   const shownChannelId = createMemo((previous?: string | null) => openChannelId() ?? previous ?? null);
-  const ownCopies = new WeakMap<AgentMessage, AgentMessage>();
-  const asOwn = (message: AgentMessage): AgentMessage => {
-    if (message.author !== "you" || !message.senderMember || !isOwnSender(message.senderMember.id)) return message;
-    const copy = ownCopies.get(message);
-    if (copy && copy.body === message.body && copy.kind === message.kind && copy.attachments === message.attachments)
-      return copy;
-    const { senderMember: _own, ...own } = message;
-    ownCopies.set(message, own);
-    return own;
-  };
   const channelMessages = createMemo((): AgentMessage[] => {
     const channelId = shownChannelId();
     const page = channelId ? channelPage(channelId) : null;

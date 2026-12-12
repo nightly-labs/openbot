@@ -114,11 +114,11 @@ export function ScreenAskSurface() {
   createEffect(
     () => {
       const current = workspace();
-      if (!current || !preview()) return;
+      if (!current || !preview() || state.sending) return;
       return {
         serverId: current.serverId,
         agentId: state.agentId,
-        text: state.sending ? "" : state.draft.slice(0, INPUT_LIMITS.messageText),
+        text: state.draft.slice(0, INPUT_LIMITS.messageText),
       };
     },
     (draft) => {
@@ -166,7 +166,8 @@ export function ScreenAskSurface() {
     const serverId = workspace()?.serverId;
     if (!serverId) return;
     try {
-      await port.openChatWindow({ agentId, serverId });
+      if (chatting() && agentId === state.agentId) await port.screenAsk.openMainChat();
+      else await port.openChatWindow({ agentId, serverId });
       close();
     } catch (error) {
       showError(errorMessage(error, t("error.backend.windowUnavailable")));
@@ -189,6 +190,7 @@ export function ScreenAskSurface() {
     const previousId = retry?.key === key && retry.marks === marks ? retry.id : undefined;
     retry = { key, id: previousId ?? crypto.randomUUID(), marks };
     try {
+      if (image) await port.screenAsk.setSending(true);
       const crop = image ? await selectedImage(canvas, selection, image.view, marks) : undefined;
       const messageId = await sendScreenQuestion(
         port.agent,
@@ -222,6 +224,7 @@ export function ScreenAskSurface() {
         setChatting(true);
       }
     } catch (error) {
+      if (image) await port.screenAsk.setSending(false).catch(() => undefined);
       showError(errorMessage(error, t("chat.errorStatus.send")));
     } finally {
       sending = false;
@@ -354,7 +357,7 @@ export function ScreenAskSurface() {
                   <strong>{agent()?.name}</strong>
                   <span title={source().serverName}>{subtitle()}</span>
                 </div>
-                <IconButton label={t("agent.dock.openWindow")} variant="ghost" onClick={() => void openChat()}>
+                <IconButton label={t("conversation.header.mainChat")} variant="ghost" onClick={() => void openChat()}>
                   <Maximize2 aria-hidden="true" />
                 </IconButton>
                 <IconButton label={t("common.close")} variant="ghost" disabled={state.sending} onClick={close}>

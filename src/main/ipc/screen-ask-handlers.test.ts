@@ -54,7 +54,9 @@ function register() {
     takeSnapshot: vi.fn(() => Effect.succeed(snapshot)),
     ready: vi.fn(),
     rememberDraft: vi.fn(),
+    setSending: vi.fn(),
     showChat: vi.fn(),
+    openMainChat: vi.fn(),
     publishReplies: vi.fn(),
   };
   const { screenAsk } = screenAskIpcHandlers({
@@ -86,13 +88,22 @@ describe("screen selection access", () => {
       expect(() => call("takeSnapshot", sender)).toThrow();
       expect(() => call("ready", sender)).toThrow();
       expect(() => call("rememberDraft", sender, { ...target, text: "question" })).toThrow();
+      expect(() => call("setSending", sender, true)).toThrow();
+      expect(() => call("openMainChat", sender)).toThrow();
       expect(() => call("showChat", sender, chat)).toThrow();
     }
     expect(controller.takeSnapshot).not.toHaveBeenCalled();
     expect(controller.ready).not.toHaveBeenCalled();
     expect(controller.showChat).not.toHaveBeenCalled();
+    expect(controller.setSending).not.toHaveBeenCalled();
+    expect(controller.openMainChat).not.toHaveBeenCalled();
     expect(await call("takeSnapshot", frame(PICKER))).toEqual(snapshot);
     call("ready", frame(PICKER));
+    expect(() => call("setSending", frame(PICKER), "false")).toThrow();
+    call("setSending", frame(PICKER), true);
+    expect(controller.setSending).toHaveBeenCalledWith(true);
+    call("openMainChat", frame(PICKER));
+    expect(controller.openMainChat).toHaveBeenCalledOnce();
     call("showChat", frame(PICKER), chat);
     expect(controller.showChat).toHaveBeenCalledWith(chat);
     controller.rendererId = OTHER;

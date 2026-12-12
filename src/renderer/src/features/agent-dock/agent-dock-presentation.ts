@@ -2,6 +2,10 @@ import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { type AgentDockAgent, type AgentDockMessage, isAttachmentSummary } from "@openbot/contracts/ipc";
 import type { AgentMessage, ComposerAgent } from "@openbot/ui/data";
 import { isDockVisualReply } from "@openbot/ui/features/agent-dock/AgentDockChat";
+import { useAuth } from "../account/account-context";
+import { useServers } from "../servers/servers-context";
+import { isReaderAuthor } from "../team/reader-identity";
+import { usePresence } from "../team/team-context";
 
 export function dockAgent(agent: ComposerAgent): AgentDockAgent {
   return {
@@ -40,4 +44,30 @@ export function dockMessage(message: AgentMessage): AgentDockMessage {
     attachments,
     ...(isDockVisualReply({ ...message, attachments }) ? { visual: true } : {}),
   };
+}
+
+export function useDockReader() {
+  const { readerMemberId } = usePresence();
+  const auth = useAuth();
+  const { activeServer } = useServers();
+  const isOwnSender = (senderId: string) => {
+    const state = auth.centralAuth();
+    return isReaderAuthor(senderId, {
+      memberId: readerMemberId(),
+      accountUserId: state.status === "signed_in" ? state.user.id : null,
+      onOwnComputer: activeServer()?.kind === "local",
+    });
+  };
+
+  const ownCopies = new WeakMap<AgentMessage, AgentMessage>();
+  const asOwn = (message: AgentMessage): AgentMessage => {
+    if (message.author !== "you" || !message.senderMember || !isOwnSender(message.senderMember.id)) return message;
+    const copy = ownCopies.get(message);
+    if (copy && copy.body === message.body && copy.kind === message.kind && copy.attachments === message.attachments)
+      return copy;
+    const { senderMember: _own, ...own } = message;
+    ownCopies.set(message, own);
+    return own;
+  };
+  return { asOwn, isOwnSender };
 }

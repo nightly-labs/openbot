@@ -35,10 +35,11 @@ interface ScreenAskOptions {
   shortcuts: Pick<GlobalShortcut, "register" | "unregister">;
   captureDisplay: (displayId: string) => Effect.Effect<ScreenCaptureImage, ScreenCaptureFailed>;
   getMainWindow: () => BrowserWindow | null;
+  presentMainWindow: (window: BrowserWindow) => void;
   createWindow: (bounds: Rectangle) => BrowserWindow;
   loadWindow: (window: BrowserWindow) => Promise<void>;
   showInDock: (target: ScreenAskTarget, displayId: number) => boolean;
-  reportFailure: (permission: boolean) => void;
+  reportFailure: (reason: "permission" | "capture" | "send") => void;
 }
 
 interface SelectionWindow {
@@ -46,6 +47,7 @@ interface SelectionWindow {
   display: Display;
   snapshot: Deferred.Deferred<ScreenAskSnapshot, Error> | null;
   claimed: boolean;
+  sending: boolean;
   abort: AbortController;
   target: ScreenAskTarget | null;
 }
@@ -155,6 +157,7 @@ export class ScreenAskWindowController {
     try {
       if (process.platform === "darwin") lock = reserveMacShortcut(accelerator);
       registered = this.#options.shortcuts.register(accelerator, () => {
+        if (this.#selection?.sending) return;
         if (this.#selection && !this.#selection.target) this.close();
         else this.open();
       });
@@ -188,7 +191,7 @@ export class ScreenAskWindowController {
       this.#start({ ...workspace, agentId: target?.agentId ?? workspace.agentId });
     } catch {
       this.close();
-      this.#options.reportFailure(false);
+      this.#options.reportFailure("capture");
     }
   }
 
@@ -202,6 +205,7 @@ export class ScreenAskWindowController {
       display,
       snapshot: Deferred.makeUnsafe<ScreenAskSnapshot, Error>(),
       claimed: false,
+      sending: false,
       abort: new AbortController(),
       target: null,
     };
@@ -216,17 +220,13 @@ export class ScreenAskWindowController {
       clearTimeout(deadline);
       if (this.#selection !== entry) return;
       this.#forget();
-      if (!shown) this.#options.reportFailure(false);
+      if (!shown) this.#options.reportFailure("capture");
     });
     window.webContents.once("render-process-gone", () => this.#fail(entry, false));
     window.on("blur", () => {
       if (this.#selection !== entry || entry.target || !window.isVisible()) return;
-      const draft = this.#draft;
-      this.close();
-      if (draft) {
-        this.#draft = draft;
-        this.#expiry = setTimeout(() => this.#clearDraft(), DRAFT_LIFETIME_MS);
-      }
+      if (entry.sending) window.hide();
+      else this.#dismiss();
     });
     const prepare = Effect.all([this.#capture(entry, workspace), Effect.tryPromise(() => loadWindow(window))], {
       concurrency: 2,
@@ -238,7 +238,7 @@ export class ScreenAskWindowController {
   #fail(entry: SelectionWindow, permission: boolean): void {
     if (this.#selection !== entry) return;
     this.close();
-    this.#options.reportFailure(permission);
+    this.#options.reportFailure(permission ? "permission" : "capture");
   }
 
   readonly #capture = Effect.fn("ScreenAsk.capture")(function* (
@@ -295,6 +295,25 @@ export class ScreenAskWindowController {
     this.#draft = null;
   }
 
+  #dismiss(): void {
+    const draft = this.#draft;
+    this.close();
+    if (draft) {
+      this.#draft = draft;
+      this.#expiry = setTimeout(() => this.#clearDraft(), DRAFT_LIFETIME_MS);
+    }
+  }
+
+  setSending(sending: boolean): void {
+    const entry = this.#selection;
+    if (!entry || entry.target || entry.snapshot || entry.sending === sending) return;
+    entry.sending = sending;
+    if (!sending && !entry.window.isVisible()) {
+      this.#dismiss();
+      this.#options.reportFailure("send");
+    }
+  }
+
   rememberDraft({ serverId, agentId, text }: ScreenAskDraft): void {
     const entry = this.#selection;
     if (!entry || entry.target || this.#workspace?.serverId !== serverId) return;
@@ -309,7 +328,7 @@ export class ScreenAskWindowController {
     if (
       !entry ||
       entry.target ||
-      !entry.window.isVisible() ||
+      (!entry.window.isVisible() && !entry.sending) ||
       workspace?.serverId !== serverId ||
       !workspace.agents.some((agent) => agent.id === agentId)
     ) {
@@ -320,6 +339,7 @@ export class ScreenAskWindowController {
       throw new Error("The selection is outside the display.");
     }
     this.#clearDraft();
+    entry.sending = false;
     const target = { serverId, agentId, messageId };
     if (
       workspace.agents.some((agent) => agent.id === agentId && agent.mainChat) &&
@@ -335,6 +355,16 @@ export class ScreenAskWindowController {
     if (!sendToRenderer(this.#options.getMainWindow(), IPC_ENDPOINTS.screenAsk.watch, target)) {
       throw new Error(sourceText("error.backend.windowTemporarilyUnavailable"));
     }
+    if (!entry.window.isVisible()) entry.window.showInactive();
+  }
+
+  openMainChat(): void {
+    const main = this.#options.getMainWindow();
+    const target = this.#selection?.target;
+    if (!target || !main || !sendToRenderer(main, IPC_ENDPOINTS.screenAsk.focusChat, target)) {
+      throw new Error(sourceText("error.backend.windowTemporarilyUnavailable"));
+    }
+    this.#options.presentMainWindow(main);
   }
 
   publishReplies(replies: ScreenAskReplies): void {

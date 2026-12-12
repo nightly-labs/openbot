@@ -2341,11 +2341,12 @@ explicitly accept it. The acceptance record stays in OpenBot's local application
 
 When you start **Ask about the screen**, the desktop app takes one picture of the display under
 the pointer. It finds highlights on your computer. The picture stays in memory while you select
-an area. If you cancel or switch to another app, OpenBot discards the picture. If the selection
-loses focus, OpenBot keeps the question text in memory for up to 60 seconds. It can restore the
+an area. If you cancel or switch to another app before you send, OpenBot discards the picture.
+If the selection loses focus, OpenBot keeps the question text in memory for up to 60 seconds. It can restore the
 text when you start a new selection for the same agent on the same server. Cancel clears the text.
 
 When you send the question, OpenBot attaches only the selected area to the agent’s main chat.
+If you switch apps after you press Send, the upload continues in the background.
 It draws all marks into the image. **Hide details** replaces the covered pixels with solid black.
 A highlight leaves the text visible. Check the selection for sensitive information before you send it.
 The host of the chat stores the attachment. The agent’s provider can receive it. On a joined server,

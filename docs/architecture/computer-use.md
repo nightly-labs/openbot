@@ -20,13 +20,15 @@ The main renderer supplies the available agents and indicates which ones show th
 When the Agent Dock can show the main chat on that display, it opens the chat. The dock uses
 the attachment preview of the current server, including when you open the chat again.
 An agent can appear in the dock for this chat without a change to the saved agents. A different
-open chat, a side thread, or an unavailable dock keeps the reply in a floating window.
+open chat, a side thread, a search result, or an unavailable dock keeps the reply in a floating
+window. **Open main chat** shows the main thread in OpenBot.
 
 The main renderer sends messages to the floating window from the first question onward. It uses
 the delivery ID that the chat stores. If the main chat shows older messages, the renderer reads
 the latest page separately. The main process checks the sender window and the chat target.
 Closing the window ends the subscription. A server change, display change, screen lock, or sleep
-closes the window and clears the draft. If the selector loses focus, the window closes immediately.
+closes the window and clears the draft. If the selector loses focus before the user presses Send,
+the window closes immediately. During a send the window hides until the upload and delivery finish.
 The main process can restore only the question text for the same server and agent for 60 seconds.
 The desktop client uses the existing message and attachment operations on a joined server.
 

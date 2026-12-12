@@ -53,7 +53,12 @@ import { withLocalHostSummary } from "./ipc/team-handlers";
 import { keepOverlayOnAllHyprlandWorkspaces } from "./linux-hyprland-overlay";
 import { desktopLayoutZoomFactor, onTilingLinuxDesktop, windowMinimumSize } from "./linux-tiling-desktop";
 import { usesX11Windows } from "./linux-wayland-output";
-import { hidePanelFromWindowSwitchers, keepPanelThroughAppHide, preventPanelActivation } from "./mac-panel-activation";
+import {
+  hidePanelFromWindowSwitchers,
+  keepPanelStationary,
+  keepPanelThroughAppHide,
+  preventPanelActivation,
+} from "./mac-panel-activation";
 import {
   createMainWindowBoundsRecorder,
   presentMainWindow,
@@ -875,6 +880,7 @@ export function createScreenAskWindow(bounds: Rectangle): BrowserWindow {
   const window = createAgentPanel(bounds, true);
   window.setAlwaysOnTop(true, process.platform === "darwin" ? "screen-saver" : "normal");
   window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+  keepPanelStationary(window);
   window.setBounds(bounds, false);
   window.webContents.setZoomFactor(1);
   return window;

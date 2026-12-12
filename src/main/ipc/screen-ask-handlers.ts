@@ -8,7 +8,16 @@ import { authorizedHandler, eventHandler, type IpcGroupHandlers } from "./define
 export interface ScreenAskIpcDependencies {
   screenAsk: Pick<
     ScreenAskWindowController,
-    "rendererId" | "configure" | "open" | "takeSnapshot" | "ready" | "rememberDraft" | "showChat" | "publishReplies"
+    | "rendererId"
+    | "configure"
+    | "open"
+    | "takeSnapshot"
+    | "ready"
+    | "rememberDraft"
+    | "setSending"
+    | "showChat"
+    | "openMainChat"
+    | "publishReplies"
   >;
   mainRendererIds: () => ReadonlySet<number>;
   dockRendererIds: () => ReadonlySet<number>;
@@ -62,6 +71,18 @@ export function screenAskIpcHandlers({
         },
         (_event, draft) => screenAsk.rememberDraft(draft),
       ),
+      setSending: authorizedHandler(
+        fromSelection,
+        (value) => {
+          if (typeof value === "boolean") return value;
+          throw new Error("Invalid screen question send state.");
+        },
+        (_event, sending) => screenAsk.setSending(sending),
+      ),
+      openMainChat: eventHandler((event) => {
+        fromSelection(event);
+        screenAsk.openMainChat();
+      }),
       showChat: authorizedHandler(
         fromSelection,
         (value) => {

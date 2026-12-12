@@ -35,12 +35,13 @@ export function ScreenAskConversation(props: {
       id,
       body: text,
       author: "you" as const,
+      senderMember: null,
       kind: "text" as const,
       attachments: [],
     })),
   ]);
   createEffect(
-    () => messages().findLast((message) => message.author === "you")?.id,
+    () => messages().findLast((message) => message.author === "you" && !message.senderMember)?.id,
     (question, previous) => {
       if (question && question !== previous) follow = true;
     },
@@ -72,10 +73,11 @@ export function ScreenAskConversation(props: {
         <div class="agent-dock-messages-content" ref={(element) => sizes.observe(element)}>
           <For each={messages()} keyed={(message) => message.id}>
             {(message) => {
-              const own = () => message().author === "you";
+              const own = () => message().author === "you" && !message().senderMember;
               const alignment = () => (own() ? ("end" as const) : ("start" as const));
               const variant = () => (own() ? ("secondary" as const) : ("muted" as const));
-              const streaming = () => !own() && working() && messages().at(-1)?.id === message().id;
+              const streaming = () =>
+                message().author === "agent" && working() && messages().at(-1)?.id === message().id;
               return (
                 <Bubble
                   align={alignment()}
@@ -84,6 +86,9 @@ export function ScreenAskConversation(props: {
                   data-error={message().kind === "error" ? "" : undefined}
                 >
                   <BubbleContent>
+                    <Show when={message().senderMember?.name}>
+                      {(name) => <span class="agent-dock-author">{name()}</span>}
+                    </Show>
                     <Show when={message().id === props.replies.messageId}>
                       <img class="agent-dock-screen-preview" alt={t("agent.screenAsk.preview")} src={props.thumbnail} />
                     </Show>
@@ -102,7 +107,7 @@ export function ScreenAskConversation(props: {
                     </div>
                     <Show when={!own() && message().attachments.length > 0}>
                       <Button variant="secondary" size="sm" onClick={() => props.onOpenChat()}>
-                        {t("agent.dock.openWindow")}
+                        {t("conversation.header.mainChat")}
                       </Button>
                     </Show>
                     <Show when={!own() && !streaming() && message().body}>
