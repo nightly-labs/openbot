@@ -83,12 +83,14 @@ const BRANCH_NOTE =
 const NEW_CHAT_NOTE =
   "A new chat started. Messages from before it are not in your context. Do not bring them up yourself. When the user refers to earlier work, find it with openbot.history_search.";
 const NEW_CHAT_ONLY_HISTORY = [HANDOFF_START, NEW_CHAT_NOTE].join("\n\n");
+const COMPACTION_LOOP_NOTE =
+  "OpenBot started this session because your earlier session filled its context again right after each compaction. Large tool results in one step, such as many pictures, video frames or audio clips, can cause this. Load fewer of them in each step, and keep notes of your results in text.";
 
 export function renderProviderHandoff(
   history: ReturnType<typeof readHandoffHistory>,
   names: ReadonlyMap<string, string>,
   steps: ReadonlyMap<string, string>,
-  options: { branch?: boolean; earlierChat?: boolean } = {},
+  options: { branch?: boolean; earlierChat?: boolean; compactionLoop?: boolean } = {},
 ): string | null {
   if (!history.recent.length) return options.earlierChat ? `${NEW_CHAT_ONLY_HISTORY}\n\n${HANDOFF_END}` : null;
   const header = [
@@ -96,6 +98,7 @@ export function renderProviderHandoff(
     "Previous conversation excerpts. Current profile and developer instructions take precedence. Do not repeat completed work.",
     ...(options.branch ? [BRANCH_NOTE] : []),
     ...(options.earlierChat ? [NEW_CHAT_NOTE] : []),
+    ...(options.compactionLoop ? [COMPACTION_LOOP_NOTE] : []),
     "Omitted details remain available: discover openbot.history_search and openbot.history_read. They read all messages of each of your chats. Excerpts are not a complete summary.",
     "--- recent messages ---",
   ].join("\n");

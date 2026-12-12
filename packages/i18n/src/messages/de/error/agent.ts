@@ -147,6 +147,8 @@ export const messages = {
     "{provider} hat den Kontext immer wieder komprimiert, und jedes Mal blieb er zu voll, um weiterzumachen. Daher hat OpenBot diesen Durchlauf angehalten. Wähle ein Modell mit einem größeren Kontextfenster. Wenn du oder der Agent geändert habt, wann {provider} komprimiert, mach diese Änderung rückgängig.",
   "error.agent.compactionLoopFreshSession":
     "{provider} hat den Kontext immer wieder komprimiert, und jedes Mal blieb er zu voll, um weiterzumachen. Daher hat OpenBot diesen Durchlauf angehalten. Deine nächste Nachricht startet in diesem Chat eine neue {provider}-Sitzung. Der Agent kann Details seiner bisherigen Arbeit vergessen, also wiederhole, was wichtig ist.",
+  "error.agent.compactionLoopRepeated":
+    "{provider} hat den Kontext nach jeder Komprimierung sofort wieder gefüllt, auch in einer neuen Sitzung. Daher hat OpenBot diesen Durchlauf angehalten. Große Ergebnisse in einem Schritt, etwa viele Bilder, Videoframes oder Audioclips, können das verursachen. Bitte den Agenten, in jedem Schritt weniger davon zu verarbeiten, oder wähle ein Modell mit einem größeren Kontextfenster.",
   "error.agent.compactionRepeatStopped":
     "{provider} musste diesen Chat in einem Durchlauf immer wieder kürzen, weil eine Datei oder ein Werkzeugergebnis nicht in das Kontextfenster des Modells passt. OpenBot hat diesen Durchlauf angehalten. Bitte den Agenten, einen kleineren Teil der Datei zu lesen, oder wähle ein Modell mit einem größeren Kontextfenster.",
   "error.agent.selectedGone": "Der gewählte Agent existiert nicht mehr.",

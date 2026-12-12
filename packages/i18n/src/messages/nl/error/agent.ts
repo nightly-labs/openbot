@@ -142,6 +142,8 @@ export const messages = {
     "{provider} heeft de context steeds opnieuw gecomprimeerd, en elke keer bleef die te vol om door te gaan. Daarom heeft OpenBot deze beurt gestopt. Kies een model met een groter contextvenster. Als jij of de agent hebt gewijzigd wanneer {provider} comprimeert, maak die wijziging dan ongedaan.",
   "error.agent.compactionLoopFreshSession":
     "{provider} heeft de context steeds opnieuw gecomprimeerd, en elke keer bleef die te vol om door te gaan. Daarom heeft OpenBot deze beurt gestopt. Je volgende bericht start een nieuwe {provider}-sessie in deze chat. De agent kan details van zijn eerdere werk vergeten, dus herhaal wat belangrijk is.",
+  "error.agent.compactionLoopRepeated":
+    "{provider} vulde de context direct na elke compressie opnieuw, ook in een nieuwe sessie. Daarom heeft OpenBot deze beurt gestopt. Grote resultaten in één stap, zoals veel afbeeldingen, videoframes of audiofragmenten, kunnen dit veroorzaken. Vraag de agent om er in elke stap minder te verwerken, of kies een model met een groter contextvenster.",
   "error.agent.compactionRepeatStopped":
     "{provider} moest deze chat in één beurt steeds opnieuw inkorten, omdat een bestand of een toolresultaat niet in het contextvenster van het model past. OpenBot heeft deze beurt gestopt. Vraag de agent een kleiner deel van het bestand te lezen, of kies een model met een groter contextvenster.",
   "error.agent.selectedGone": "De gekozen agent bestaat niet meer.",

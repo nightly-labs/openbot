@@ -113,6 +113,8 @@ export const messages = {
     "{provider} 反覆壓縮上下文，但每次壓縮後仍然太滿，無法繼續，因此 OpenBot 停止了這一輪。請選擇上下文視窗更大的模型。如果你或智慧體更改過 {provider} 的壓縮時機，請撤銷該更改。",
   "error.agent.compactionLoopFreshSession":
     "{provider} 反覆壓縮上下文，但每次壓縮後仍然太滿，無法繼續，因此 OpenBot 停止了這一輪。你的下一條訊息會在此對話中開啟新的 {provider} 會話。智慧體可能會忘記之前工作的部分細節，請重複重要的內容。",
+  "error.agent.compactionLoopRepeated":
+    "{provider} 每次壓縮後都立即再次佔滿上下文，在新會話中也是如此，因此 OpenBot 停止了這一輪。一步中的大量結果（例如許多圖片、影片幀或音訊片段）可能導致這種情況。請讓智慧體每一步少處理一些，或選擇上下文視窗更大的模型。",
   "error.agent.compactionRepeatStopped":
     "由於某個檔案或工具結果放不進模型的上下文視窗，{provider} 在一個回合中不得不反覆縮短此聊天。OpenBot 已停止此回合。請讓智慧體讀取檔案中較小的一部分，或選擇上下文視窗更大的模型。",
   "error.agent.selectedGone": "所選智慧體已不存在。",

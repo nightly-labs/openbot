@@ -129,6 +129,8 @@ export const messages = {
     "{provider}이(가) 컨텍스트를 계속 압축했지만 매번 너무 가득 차 있어 계속할 수 없어서 OpenBot이 이 턴을 중지했습니다. 더 큰 컨텍스트 창을 가진 모델을 선택하세요. 사용자나 에이전트가 {provider}의 압축 시점을 바꿨다면 그 변경을 되돌리세요.",
   "error.agent.compactionLoopFreshSession":
     "{provider}이(가) 컨텍스트를 계속 압축했지만 매번 너무 가득 차 있어 계속할 수 없어서 OpenBot이 이 턴을 중지했습니다. 다음 메시지는 이 채팅에서 새 {provider} 세션을 시작합니다. 에이전트가 이전 작업의 일부 세부 정보를 잊을 수 있으니 중요한 내용은 다시 알려 주세요.",
+  "error.agent.compactionLoopRepeated":
+    "{provider}이(가) 압축할 때마다 곧바로 컨텍스트를 다시 채웠고, 새 세션에서도 마찬가지여서 OpenBot이 이 턴을 중지했습니다. 한 단계에서 많은 이미지, 동영상 프레임, 오디오 클립 같은 큰 결과를 다루면 이런 일이 생길 수 있습니다. 각 단계에서 더 적게 다루도록 에이전트에게 요청하거나, 더 큰 컨텍스트 창을 가진 모델을 선택하세요.",
   "error.agent.compactionRepeatStopped":
     "파일 또는 도구 결과가 모델의 컨텍스트 창에 들어가지 않아 {provider}이(가) 한 턴에서 이 채팅을 계속 줄여야 했습니다. OpenBot이 이 턴을 중지했습니다. 에이전트에게 파일의 더 작은 부분을 읽도록 요청하거나, 컨텍스트 창이 더 큰 모델을 선택하세요.",
   "error.agent.selectedGone": "선택한 에이전트가 더 이상 없어요.",

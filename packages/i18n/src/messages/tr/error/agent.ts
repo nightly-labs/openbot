@@ -130,6 +130,8 @@ export const messages = {
     "{provider} bağlamı tekrar tekrar sıkıştırdı ve her seferinde devam edemeyecek kadar dolu kaldı, bu yüzden OpenBot bu turu durdurdu. Daha büyük bağlam penceresi olan bir model seçin. Siz veya ajan {provider} uygulamasının ne zaman sıkıştırdığını değiştirdiyseniz, bu değişikliği geri alın.",
   "error.agent.compactionLoopFreshSession":
     "{provider} bağlamı tekrar tekrar sıkıştırdı ve her seferinde devam edemeyecek kadar dolu kaldı, bu yüzden OpenBot bu turu durdurdu. Bir sonraki mesajınız bu sohbette yeni bir {provider} oturumu başlatır. Ajan önceki çalışmasının bazı ayrıntılarını unutabilir, bu yüzden önemli olanı tekrarlayın.",
+  "error.agent.compactionLoopRepeated":
+    "{provider} her sıkıştırmadan hemen sonra bağlamı yeniden doldurdu, yeni bir oturumda da aynısı oldu, bu yüzden OpenBot bu turu durdurdu. Tek adımda çok sayıda resim, video karesi veya ses klibi gibi büyük sonuçlar buna neden olabilir. Ajandan her adımda bunlardan daha azını işlemesini isteyin veya daha büyük bağlam penceresi olan bir model seçin.",
   "error.agent.compactionRepeatStopped":
     "{provider} bu sohbeti tek bir turda tekrar tekrar kısaltmak zorunda kaldı, çünkü bir dosya veya bir araç sonucu modelin bağlam penceresine sığmıyor. OpenBot bu turu durdurdu. Ajandan dosyanın daha küçük bir bölümünü okumasını isteyin veya daha büyük bağlam penceresi olan bir model seçin.",
   "error.agent.selectedGone": "Seçilen ajan artık yok.",

@@ -131,6 +131,8 @@ export const messages = {
     "{provider} kompaktował kontekst raz za razem i za każdym razem był on zbyt pełny, aby kontynuować, więc OpenBot zatrzymał tę turę. Wybierz model z większym oknem kontekstu. Jeśli ty lub agent zmieniliście, kiedy {provider} kompaktuje, cofnij tę zmianę.",
   "error.agent.compactionLoopFreshSession":
     "{provider} kompaktował kontekst raz za razem i za każdym razem był on zbyt pełny, aby kontynuować, więc OpenBot zatrzymał tę turę. Twoja następna wiadomość rozpocznie nową sesję {provider} w tym czacie. Agent może zapomnieć część szczegółów wcześniejszej pracy, więc powtórz to, co ważne.",
+  "error.agent.compactionLoopRepeated":
+    "{provider} zapełniał kontekst od razu po każdym kompaktowaniu, także w nowej sesji, więc OpenBot zatrzymał tę turę. Mogą to powodować duże wyniki w jednym kroku, na przykład wiele obrazów, klatek wideo lub klipów audio. Poproś agenta, aby w każdym kroku przetwarzał ich mniej, albo wybierz model z większym oknem kontekstu.",
   "error.agent.compactionRepeatStopped":
     "{provider} musiał wielokrotnie skracać ten czat w jednej turze, ponieważ plik lub wynik narzędzia nie mieści się w oknie kontekstu modelu. OpenBot zatrzymał tę turę. Poproś agenta o odczytanie mniejszej części pliku albo wybierz model z większym oknem kontekstu.",
   "error.agent.selectedGone": "Wybrany agent już nie istnieje.",

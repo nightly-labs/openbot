@@ -128,6 +128,8 @@ export const messages = defineMessages("error.agent", {
     "{provider} compacted the context again and again, and each time it stayed too full to continue, so OpenBot stopped this turn. Choose a model with a larger context window. If you or the agent changed when {provider} compacts, undo that change.",
   "error.agent.compactionLoopFreshSession":
     "{provider} compacted the context again and again, and each time it stayed too full to continue, so OpenBot stopped this turn. Your next message starts a fresh {provider} session in this chat. The agent can forget some details of its earlier work, so repeat what is important.",
+  "error.agent.compactionLoopRepeated":
+    "{provider} filled its context again right after each compaction, also in a fresh session, so OpenBot stopped this turn. Large results in one step, such as many pictures, video frames or audio clips, can cause this. Ask the agent to handle fewer of them in each step, or choose a model with a larger context window.",
   "error.agent.compactionRepeatStopped":
     "{provider} had to shorten this chat again and again in one turn, because a file or a tool result does not fit in the model's context window. OpenBot stopped this turn. Ask the agent to read a smaller part of the file, or choose a model with a larger context window.",
   "error.agent.selectedGone": "The selected agent no longer exists.",
