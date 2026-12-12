@@ -327,6 +327,7 @@
         "TRUTH_ADD_BACK_CUTS": "off",
         "TRUTH_OBJECT_RESTORE": "off",
         "EXTENSION_SIGN_IN_LIST_MODE": "off",
+        "EXTENSION_SIGN_IN_LIST_STORE": "off",
         "CATALOG_CACHE": "off",
         "SITE_UPLOAD_BATCH_READS": "off",
         "SESSION_FEED_SHARED": "off"
@@ -518,6 +519,7 @@
         "TRUTH_ADD_BACK_CUTS": "off",
         "TRUTH_OBJECT_RESTORE": "on",
         "EXTENSION_SIGN_IN_LIST_MODE": "off",
+        "EXTENSION_SIGN_IN_LIST_STORE": "on",
         "CATALOG_CACHE": "off",
         "SITE_UPLOAD_BATCH_READS": "off",
         "SESSION_FEED_SHARED": "off"

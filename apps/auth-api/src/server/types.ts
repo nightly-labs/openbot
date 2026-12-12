@@ -113,6 +113,7 @@ export interface WorkerBindings {
   SESSION_START_TICKET?: string;
   ACCOUNT_LIVE_SIGN_IN_STATE?: string;
   EXTENSION_SIGN_IN_LIST_MODE?: string;
+  EXTENSION_SIGN_IN_LIST_STORE?: string;
   SESSION_TRUTH_MODE?: string;
   SESSION_TRUTH_SOURCE?: string;
   AUTH_EVENT_PUSH?: string;
