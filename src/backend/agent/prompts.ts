@@ -150,6 +150,12 @@ function promptQuestionDetail(question: DynamicRecord): { detail?: string } {
   return detail ? { detail: detail.slice(0, INPUT_LIMITS.promptQuestion) } : {};
 }
 
+function promptOption(option: unknown): Array<{ label: string; description: string }> {
+  if (isString(option)) return [{ label: option.trim(), description: "" }];
+  if (!isRecord(option)) return [];
+  return [{ label: getString(option, "label") ?? "Option", description: getString(option, "description") ?? "" }];
+}
+
 export function promptQuestions(params: unknown): AgentPromptQuestion[] {
   return getArray(params, "questions")
     .filter(isRecord)
@@ -159,12 +165,7 @@ export function promptQuestions(params: unknown): AgentPromptQuestion[] {
       question: getString(question, "question") ?? "The agent needs more information.",
       ...promptQuestionDetail(question),
       isSecret: question.isSecret === true,
-      options: Array.isArray(question.options)
-        ? question.options.filter(isRecord).map((option) => ({
-            label: getString(option, "label") ?? "Option",
-            description: getString(option, "description") ?? "",
-          }))
-        : null,
+      options: Array.isArray(question.options) ? question.options.flatMap(promptOption) : null,
       ...(question.multiSelect === true ? { multiSelect: true } : {}),
     }));
 }
