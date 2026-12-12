@@ -492,7 +492,7 @@ sessions, the revoke trigger) stay on D1 and reach the object through the inline
 ### Add-back cuts
 
 `TRUTH_ADD_BACK_CUTS` (`truth-add-back-cuts.ts`) lowers the main D1 queries that the object source
-adds back. It is `list` in production (from 2026-12-07), `list-store` in env.test and `off` in env.preview
+adds back. It is `list` in production (from 2026-12-07), `list-store,credits` in env.test and `off` in env.preview
 of `wrangler.jsonc`. The value is `on` (all cuts), `off`, or a list of
 cut names separated by commas:
 
@@ -569,6 +569,18 @@ cut names separated by commas:
   hibernation does not read D1. Each sign-in notice clears it, and a poll of a waiting request that
   the list does not show clears it too. The cut is off in production and on in env.test. See
   [Stored empty list](extension-sign-in.md#stored-empty-list).
+- **`credits`.** A credit action that changes a balance tells AccountLive about the `credits` topic
+  (`withAccountLiveCredits` in `account-live.ts`). Without the cut, the Worker first reads `SELECT 1`
+  in a `first-primary` session of the main D1 to get a bookmark. With the cut, the Worker sends no
+  bookmark (null) and makes no main D1 read when the billing D1 truth of this isolate is settled on
+  `BILLING_DB` (`settledD1SplitTruth` in `d1-split-route.ts`): the cached truth is `billing` with the
+  60 s settled TTL, so the mode is `write`, `closed` is 0, `reverse` is 1, `hold` is null and the
+  sync is current. Then the credit rows are only in `BILLING_DB`, and a main D1 bookmark does not
+  apply to them. A credit action does not write the main D1 rows that the credits state reads
+  (`billing_subscriptions`, `licenses`, `remote_hosts`, `remote_memberships`). A null bookmark does not
+  change the bookmark of AccountLive or of the client. When the truth is `main`, has a hold, is not
+  settled, or is not in the isolate cache, the Worker reads the bookmark as before. The cut is off in
+  production and on in env.test.
 
 `apps/auth-api/scripts/truth-add-back-cuts-e2e.ts` (`bun run test:truth-add-back-cuts`) runs the same
 checks with the cuts on and off. With the cuts on, a warm ticket makes no main D1 read and an open
@@ -593,6 +605,9 @@ retry. For the other cuts, the script checks:
   read. A plan change keeps the D1 read. With HostState down, a register succeeds, sends no notice and
   reads no member list from D1, and a plan change reads the members from D1. With the cut off, both
   read the members from D1.
+- `credits`: with a settled `billing` truth, a credit change reads no main D1 bookmark, and
+  AccountLive gets the `credits` change. With the truth `main` or with a hold, the change keeps the
+  `first-primary` bookmark read. With the cut off, each credit change reads the bookmark.
 
 Each budget check fails with the cuts off. [Truth switch add-backs](truth-switch-add-backs.md) has
 the measured effect.
