@@ -2260,6 +2260,7 @@ const fakeAgents: TeamApiAgents = {
     });
   },
   listWorkspaceDirectory: unused("listWorkspaceDirectory"),
+  listLocalWorkspaceDirectory: unused("listLocalWorkspaceDirectory"),
   sendMessage: unused("sendMessage"),
   setMessageReaction: (input, sender) =>
     Effect.sync(() => {

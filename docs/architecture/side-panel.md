@@ -103,8 +103,8 @@ its user can view.
   Workspace only agent (`resolveLocalWorkspaceFile` and `listLocalWorkspaceDirectory` in
   `agent-service.ts`). A relative link still finds a file in the agent's added folders.
   "Open file externally" shows a file outside the workspace in Finder or Explorer; it does not run it.
-- An owner or admin on a joined computer opens files the same way through `/v1/workspace-files`.
-  A folder list from a joined computer (`route-workspace-directory.ts`) still shows only the workspace.
+- An owner or admin on a joined computer opens files and folders the same way, through
+  `/v1/workspace-files` and the folder list (`route-workspace-directory.ts`).
 - A read with `exactPath`, such as an inline picture that loads with no click, keeps the agent's
   limits: the workspace and the added folders, or all files with Full access.
 - Other members read only the agent's workspace (`resolveWorkspaceFile`).

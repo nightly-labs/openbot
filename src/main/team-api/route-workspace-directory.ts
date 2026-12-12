@@ -1,4 +1,5 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import { canAdministerServer } from "@openbot/contracts/ipc";
 import {
   WORKSPACE_DIRECTORY_CAPABILITY,
   WORKSPACE_DIRECTORY_ROUTES,
@@ -21,10 +22,10 @@ export function rethrowWorkspacePathError(error: unknown): never {
 
 export async function routeWorkspaceDirectory(
   context: TeamApiRequestContext,
-  agents: Pick<TeamApiAgents, "listWorkspaceDirectory" | "listAgents">,
+  agents: Pick<TeamApiAgents, "listWorkspaceDirectory" | "listLocalWorkspaceDirectory" | "listAgents">,
   hiddenAgentIds: ReadonlySet<string>,
 ): Promise<RouteOutcome> {
-  const { method, url, capabilities, request, json } = context;
+  const { method, url, capabilities, request, json, member } = context;
   if (method !== "POST" || url.pathname !== WORKSPACE_DIRECTORY_ROUTES.list) return "unmatched";
   if (!capabilities.has(WORKSPACE_DIRECTORY_CAPABILITY))
     throw new HttpError(400, sourceText("error.team.workspaceDirectoryUnsupported"));
@@ -34,7 +35,10 @@ export async function routeWorkspaceDirectory(
   if (hiddenAgentIds.has(agentId) || !agents.listAgents().some((agent) => agent.id === agentId))
     throw new HttpError(404, sourceText("error.team.agentNotFound"));
   try {
-    return json(200, await runCauseEffect(agents.listWorkspaceDirectory(agentId, path)));
+    const directory = canAdministerServer(member.role)
+      ? agents.listLocalWorkspaceDirectory(agentId, path)
+      : agents.listWorkspaceDirectory(agentId, path);
+    return json(200, await runCauseEffect(directory));
   } catch (error) {
     rethrowWorkspacePathError(error);
   }

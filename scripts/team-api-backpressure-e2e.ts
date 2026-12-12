@@ -293,6 +293,7 @@ const fakeAgents: TeamApiAgents = {
   resolveWorkspaceFile: unused("resolveWorkspaceFile"),
   resolveLocalWorkspaceFile: unused("resolveLocalWorkspaceFile"),
   listWorkspaceDirectory: unused("listWorkspaceDirectory"),
+  listLocalWorkspaceDirectory: unused("listLocalWorkspaceDirectory"),
   sendMessage: unused("sendMessage"),
   listQueue: unused("listQueue"),
   listActiveQueues: unused("listActiveQueues"),
