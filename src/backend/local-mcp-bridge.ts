@@ -257,8 +257,6 @@ export class LocalMcpBridge {
         };
       },
       close: () => {
-        for (const [child, root] of this.#childSessionRoots)
-          if (root === member.threadId) this.#childSessionRoots.delete(child);
         for (const route of routes) {
           route.members = route.members.filter((candidate) => candidate !== member);
           if (route.members.length > 0) continue;
@@ -266,6 +264,7 @@ export class LocalMcpBridge {
           if (route.shareKey !== null && route.tokens.includes(this.#shared.get(route.shareKey) ?? ""))
             this.#shared.delete(route.shareKey);
         }
+        if (!this.#hasMember(member.threadId)) this.#forgetChildSessions(member.threadId);
       },
     };
   });
@@ -278,6 +277,17 @@ export class LocalMcpBridge {
       if (this.#childSessionRoots.size <= CHILD_SESSIONS_KEPT) break;
       this.#childSessionRoots.delete(oldest);
     }
+  }
+
+  #hasMember(threadId: string): boolean {
+    for (const route of this.#routes.values())
+      if (route.members.some((candidate) => candidate.threadId === threadId)) return true;
+    return false;
+  }
+
+  #forgetChildSessions(rootSessionId: string): void {
+    for (const [child, root] of this.#childSessionRoots)
+      if (root === rootSessionId) this.#childSessionRoots.delete(child);
   }
 
   #renewToken(route: BridgeRoute, member: BridgeMember): void {

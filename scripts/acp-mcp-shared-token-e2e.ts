@@ -225,7 +225,14 @@ try {
   bridge.linkChildSession("ses-stray", "thread-elsewhere");
   assert.ok(await unnamed(rootOne, "ses-stray"), "A child of a chat on another route is refused.");
   bridge.linkChildSession("ses-child-two", "thread-root-two");
+  const recovered = await open("thread-root-two", "/agents/children");
   rootTwo.close();
+  assert.equal(
+    await whoami(rootOne, "ses-child-two"),
+    "thread-root-two",
+    "A reopened chat keeps its child sessions when the old session closes.",
+  );
+  recovered.close();
   const reopened = await open("thread-root-two", "/agents/children");
   turns.set("thread-root-two", "turn-root-two-again");
   assert.ok(await unnamed(rootOne, "ses-child-two"), "A closed chat's child sessions are forgotten.");
