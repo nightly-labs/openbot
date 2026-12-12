@@ -347,9 +347,16 @@ export class SkillMarketplaceService {
       const existing = (yield* library.list().pipe(toSkillMarketplaceFailure)).find(
         (skill) => skill.slug === archive.slug,
       );
-      const skill = existing
-        ? yield* library.reviseFromBundle(existing.id, existing.version, bundle).pipe(toSkillMarketplaceFailure)
-        : yield* library.createFromBundle(bundle).pipe(toSkillMarketplaceFailure);
+      if (existing) {
+        const stored = yield* library.bundle(existing.id, existing.version).pipe(toSkillMarketplaceFailure);
+        const same = yield* skillSync(() => sameSkillFiles(normalizedFiles(stored), normalizedFiles(bundle)));
+        if (!same)
+          return yield* new SkillMarketplaceFailure({
+            cause: new Error(sourceText("error.skill.localNameTaken")),
+          });
+        return yield* this.installLocal({ agentId: agent.id, skillId: existing.id, revision: existing.version });
+      }
+      const skill = yield* library.createFromBundle(bundle).pipe(toSkillMarketplaceFailure);
       return yield* this.installLocal({ agentId: agent.id, skillId: skill.id, revision: skill.version });
     });
   }
@@ -1251,6 +1258,16 @@ const pathExists = Effect.fn("SkillMarketplace.pathExists")((path: string) =>
 
 function sha256(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
+}
+
+function sameSkillFiles(left: Record<string, Uint8Array>, right: Record<string, Uint8Array>): boolean {
+  const names = Object.keys(left);
+  if (names.length !== Object.keys(right).length) return false;
+  return names.every((name) => {
+    const current = left[name];
+    const other = right[name];
+    return current !== undefined && other !== undefined && Buffer.from(current).equals(other);
+  });
 }
 
 function decodeSubmissions(value: unknown): SkillSubmission[] {
