@@ -681,6 +681,8 @@ export const messages = {
   "error.provider.museRequestUnsupported": "지원하지 않는 Muse 서버 요청이에요.",
   "error.provider.museConnectionFailed": "Muse 연결에 실패했어요. 대화를 재개해서 저장된 기록을 복구하세요.",
   "error.provider.museChatStopped": "이 답변 중에 Muse가 멈췄어요. 메시지를 다시 보내 주세요.",
+  "error.provider.museSessionInUse":
+    "Muse가 이전 시작에서 이 채팅을 아직 열어 두고 있어 지금은 이어갈 수 없습니다. 1분 기다린 뒤 메시지를 다시 보내세요. 그래도 안 되면 OpenBot을 종료하고 다시 여세요.",
   "error.provider.museUnknownSession": "알 수 없는 Muse 세션이에요.",
   "error.provider.museInvalidToolResult": "올바르지 않은 OpenBot 도구 결과예요.",
   "error.provider.museMcpRequired": "Muse는 세션 MCP 서버를 지원해야 해요.",
