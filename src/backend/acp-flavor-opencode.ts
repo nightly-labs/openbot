@@ -148,6 +148,17 @@ function isKeylessEndpointRefusal(error: unknown, endpoint: AcpCustomEndpoint | 
   return errorName === "provider.auth" || (errorName === "provider.quota" && status === 402);
 }
 
+function customEndpointAuthFailure(
+  endpoint: AcpCustomEndpoint,
+):
+  | "error.provider.customEndpointAccessRefused"
+  | "error.provider.customEndpointSecretUnreadable"
+  | "error.provider.customEndpointKeyMissing" {
+  if (endpoint.hasCredentials) return "error.provider.customEndpointAccessRefused";
+  if (endpoint.secretUnreadable) return "error.provider.customEndpointSecretUnreadable";
+  return "error.provider.customEndpointKeyMissing";
+}
+
 function openCodeAuthRequired(
   error: unknown,
   model: string | null,
@@ -159,13 +170,7 @@ function openCodeAuthRequired(
 ): string | null {
   if (!(error instanceof RequestError)) return null;
   if (error.code !== -32000 && !isKeylessEndpointRefusal(error, endpoint)) return null;
-  if (endpoint)
-    return sourceText(
-      endpoint.hasCredentials
-        ? "error.provider.customEndpointAccessRefused"
-        : "error.provider.customEndpointKeyMissing",
-      { provider: endpoint.name },
-    );
+  if (endpoint) return sourceText(customEndpointAuthFailure(endpoint), { provider: endpoint.name });
   if (model?.toLowerCase().startsWith("opencode/") && isFreeOpencodeModel(model, model))
     return sourceText("error.provider.opencodeFreeModelRefused");
   if (savedKey) {
