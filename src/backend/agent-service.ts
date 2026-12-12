@@ -1816,7 +1816,19 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             providerError = { causeCode, message };
           };
           return yield* this.#profileClients
-            .run(client, (cancelled) => generateTextWithoutTools(client, turnModel, prompt, cancelled, observe))
+            .run(client, (cancelled) =>
+              generateTextWithoutTools(
+                client,
+                turnModel,
+                prompt,
+                cancelled,
+                observe,
+                "text",
+                [],
+                null,
+                claudeApiSettingsFolder(selected),
+              ),
+            )
             .pipe(
               Effect.tapError((failure) => {
                 const resetsAt =
@@ -9334,6 +9346,10 @@ function logUnlistedEndpoints(
 
 function backupEffort(agent: AgentSummary, choice: AgentBackupModelChoice): AgentReasoningEffort {
   return choice.reasoningEffort ?? agent.usageLimitReturn?.reasoningEffort ?? agent.reasoningEffort;
+}
+
+function claudeApiSettingsFolder(agent: AgentSummary): string | null {
+  return agent.provider === "claude" && !workspaceAccessEnforced(agent) ? agent.workspacePath : null;
 }
 
 function workspaceOnlyUnavailable(provider: AgentProvider): boolean {
