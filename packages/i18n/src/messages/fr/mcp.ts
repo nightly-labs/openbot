@@ -30,6 +30,7 @@ export const messages = {
   "mcp.signIn.pageDescription": "Cette page est ouverte dans le navigateur de {host}. Connectez-vous ici.",
   "mcp.signIn.copyHint": "Si la page ne se charge pas, copiez le lien et ouvrez-le dans un autre navigateur.",
   "mcp.signIn.copyLink": "Copier le lien",
+  "mcp.signIn.otherDevice": "Connecté sur un autre appareil ?",
   "mcp.signIn.pasteHint":
     "Si vous vous connectez sur un autre appareil, copiez l’adresse que son navigateur affiche à la fin et collez-la ici.",
   "mcp.test.connected": { one: "Connecté · {count} outil", other: "Connecté · {count} outils" },

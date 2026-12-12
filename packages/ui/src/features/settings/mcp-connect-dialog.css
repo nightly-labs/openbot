@@ -118,7 +118,7 @@
   margin-top: 0;
 }
 
-.integration-wizard-body > :is(.mcp-sign-in-relay-open, .mcp-sign-in-copy) {
+.integration-wizard-body > :is(.mcp-sign-in-relay-open, .mcp-sign-in-copy, .mcp-sign-in-other-device) {
   justify-self: start;
 }
 
