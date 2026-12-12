@@ -48,6 +48,9 @@ const proxy = new GitHubMcpProxy({
   secret: () => SECRET,
   userToken: () => Effect.succeed("user-token"),
   botToken: () => null,
+  writeBotToken: () => Effect.succeed(null),
+  appRepository: () => false,
+  login: () => null,
   canRead: () => Effect.succeed(null),
   refused: () => Effect.void,
 });
