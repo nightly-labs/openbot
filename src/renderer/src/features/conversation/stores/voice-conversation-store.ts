@@ -19,6 +19,7 @@ import { holdSpeech, releaseSpeech, SPEECH_LEVEL_COUNT, speechReading } from "..
 import { speechPort } from "../../speech/speech-port";
 import {
   dropDictatedReply,
+  endVoiceCall,
   forgetDictatedMessage,
   noteDictatedMessage,
   onDictatedReplyEnd,
@@ -932,6 +933,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     removeDownloadListeners();
     releaseTurn();
     dropReply();
+    endVoiceCall(target);
   }
   onCleanup(dispose);
 
