@@ -7,6 +7,7 @@ import {
   agentProviderName,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   isAgentProvider,
+  type ProviderAccountPool,
   type ProviderAccountStatus,
 } from "@openbot/contracts/ipc";
 import {
@@ -37,6 +38,8 @@ export interface AccountUsageProviderRow {
   provider: AgentProviderId;
   accountId: string | null;
   name: string;
+  accountName?: string | undefined;
+  pool?: "active" | "member" | "excluded" | undefined;
   remainingPercent: number | null;
   tone: AccountUsageTone;
   windows: AccountUsageWindowRow[];
@@ -47,40 +50,47 @@ export interface AccountUsageProviderRow {
   verifyAccount: boolean;
 }
 
+interface UsageProvider {
+  id: string;
+  state: string;
+  accounts?: readonly ProviderAccountStatus[] | undefined;
+  accountPool?: ProviderAccountPool | undefined;
+}
+
 export function accountUsageProviderRows(
   usage: AccountUsage | null,
-  providers?: ReadonlyArray<{ id: string; state: string; accounts?: readonly ProviderAccountStatus[] | undefined }>,
+  providers?: readonly UsageProvider[],
   text: UsageText = currentText(),
 ): AccountUsageProviderRow[] {
-  const accountsOf = (provider: AgentProviderId) => {
-    const accounts = providers?.find((candidate) => candidate.id === provider)?.accounts ?? [];
-    return accounts.length > 1 ? accounts : [];
-  };
+  const providerInfo = (provider: AgentProviderId) => providers?.find((candidate) => candidate.id === provider);
   const rows = new Map<string, AccountUsageProviderRow>();
   for (const limit of usage?.limits ?? []) {
     if (!isAgentProvider(limit.id)) continue;
     const accountId = limit.accountId ?? null;
-    rows.set(usageRowKey(limit.id, accountId), usageRow(limit.id, accountId, accountsOf(limit.id), limit, text));
+    rows.set(usageRowKey(limit.id, accountId), usageRow(limit.id, accountId, providerInfo(limit.id), limit, text));
   }
   for (const provider of providers ?? []) {
     if (!isAgentProvider(provider.id) || provider.state !== "available" || provider.id === "opencode") continue;
-    const accounts = accountsOf(provider.id);
-    const ids = accounts.length
-      ? accounts.flatMap((account) =>
-          account.id === DEFAULT_PROVIDER_ACCOUNT_ID
-            ? [null]
-            : account.state === "connected" && !isApiKeyAccount(account.id, provider.id)
-              ? [account.id]
-              : [],
-        )
-      : [null];
+    const accounts = provider.accounts ?? [];
+    const ids =
+      accounts.length > 1
+        ? accounts.flatMap((account) =>
+            account.id === DEFAULT_PROVIDER_ACCOUNT_ID
+              ? [null]
+              : account.state === "connected" && !isApiKeyAccount(account.id, provider.id)
+                ? [account.id]
+                : [],
+          )
+        : [null];
     for (const accountId of ids) {
       if (!rows.has(usageRowKey(provider.id, accountId)))
-        rows.set(usageRowKey(provider.id, accountId), usageRow(provider.id, accountId, accounts, null, text));
+        rows.set(usageRowKey(provider.id, accountId), usageRow(provider.id, accountId, provider, null, text));
     }
   }
   const accountOrder = (row: AccountUsageProviderRow) =>
-    accountsOf(row.provider).findIndex((account) => account.id === (row.accountId ?? DEFAULT_PROVIDER_ACCOUNT_ID));
+    providerInfo(row.provider)?.accounts?.findIndex(
+      (account) => account.id === (row.accountId ?? DEFAULT_PROVIDER_ACCOUNT_ID),
+    ) ?? -1;
   return [...rows.values()].sort(
     (left, right) =>
       agentProviderDescriptor(left.provider).pickerOrder - agentProviderDescriptor(right.provider).pickerOrder ||
@@ -104,7 +114,7 @@ export interface AccountUsagePaceChoice {
 function usageRow(
   provider: AgentProviderId,
   accountId: string | null,
-  accounts: readonly ProviderAccountStatus[],
+  info: UsageProvider | undefined,
   limit: AccountUsageLimit | null,
   text: UsageText,
 ): AccountUsageProviderRow {
@@ -163,12 +173,21 @@ function usageRow(
     null,
   );
   const remainingPercent = binding?.remainingPercent ?? null;
+  const id = accountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
+  const accounts = info?.accounts ?? [];
+  const account = accounts.find((item) => item.id === id);
+  const accountName = account ? providerAccountName(text.t, accounts, id) : undefined;
+  const pool = info?.accountPool;
+  const excluded = pool && (pool.leftOut.includes(id) || account?.usesApiKey || isApiKeyAccount(id, provider));
   return {
     provider,
     accountId,
-    name: accounts.length
-      ? `${agentProviderName(provider)} · ${providerAccountName(text.t, accounts, accountId ?? DEFAULT_PROVIDER_ACCOUNT_ID)}`
-      : agentProviderName(provider),
+    accountName,
+    pool: !pool ? undefined : excluded ? "excluded" : pool.inUse === id ? "active" : "member",
+    name:
+      accounts.length > 1 && accountName
+        ? `${agentProviderName(provider)} · ${accountName}`
+        : agentProviderName(provider),
     remainingPercent,
     tone: usageTone(remainingPercent),
     windows,
@@ -230,15 +249,11 @@ export function formatUsageResetIn(
   return text.t("account.usage.resetIn.minutes", { minutes });
 }
 
-export function accountUsageRowLabel(
-  row: AccountUsageProviderRow,
-  text: UsageText = currentText(),
-  loading = false,
-): string {
+export function accountUsageRowLabel(row: AccountUsageProviderRow, text: UsageText = currentText()): string {
   const { t } = text;
   if (!row.reportsUsage) return t("account.usage.row.notReported", { name: row.name });
   if (row.remainingPercent === null && row.windows.length === 0)
-    return t(loading ? "account.usage.row.loading" : "account.usage.row.unavailable", { name: row.name });
+    return t("account.usage.row.unavailable", { name: row.name });
   const parts = [row.name];
   for (const window of row.windows) {
     parts.push(t("account.usage.row.window", { window: window.label, percent: window.remainingPercent }));
