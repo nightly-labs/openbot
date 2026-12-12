@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { serializeChatTagReference } from "@openbot/contracts/chat-tag-references";
 import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import { z } from "zod";
@@ -52,8 +53,8 @@ process.stdout.on("error", (error) => {
   throw error;
 });
 const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
-const finish = (threadId, turnId) => {
-  const item = { type: "agentMessage", id: "message-" + turnId, text: "Done.", phase: "final_answer" };
+const finish = (threadId, turnId, text = "Done.") => {
+  const item = { type: "agentMessage", id: "message-" + turnId, text, phase: "final_answer" };
   write({ method: "item/completed", params: { threadId, turnId, item } });
   write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
 };
@@ -79,6 +80,10 @@ const answer = (message) => {
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       const step = [...text.matchAll(/STEP:([a-z0-9-]+)/g)].at(-1)?.[1];
+      if (step === "quiet-preview") return finish(params.threadId, turnId, "[[no-update]]");
+      if (step === "fail-preview") {
+        return write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: turnId, status: "failed", error: { message: "Test failure" } } } });
+      }
       const call = step ? JSON.parse(readFileSync(PLAN, "utf8"))[step] : undefined;
       if (!call) return setTimeout(() => finish(params.threadId, turnId), 20);
       const id = "tool-" + turnId;
@@ -251,10 +256,12 @@ async function create(name: string) {
 
 async function checkDeletedPreviews() {
   const { id: agentId } = await create("Preview");
-  const request = "Check the latest release. ".repeat(9).trim();
+  const mentioned = await create("Mentioned");
+  const tag = serializeChatTagReference("agent", mentioned.name, mentioned.id);
+  const request = `Ask ${tag} to check the latest release. ${"Review the notes. ".repeat(11).trim()}`;
   await runCauseEffect(agents.sendMessage({ agentId, text: request }, PERSON));
   await idle(agentId);
-  const { messages } = await runCauseEffect(agents.readConversation(agentId));
+  const { messages, threadId } = await runCauseEffect(agents.readConversation(agentId));
   const first = messages.find((message) => message.text === "Hello.");
   const last = messages.findLast((message) => message.author === "assistant" && message.text === "Done.");
   const current = messages.find((message) => message.text === request);
@@ -269,10 +276,34 @@ async function checkDeletedPreviews() {
   const shortened = preview()?.preview;
   pass(
     "The previous request replaces a deleted reply",
-    !!shortened && request.startsWith(shortened) && shortened !== request,
+    !!shortened && shortened.startsWith("Ask @Mentioned") && shortened.length < request.length,
   );
+  const saved = () => database.readConversationMessages(agentId, threadId, [current.id]).length === 1;
+  database.connection.exec(`
+    CREATE TEMP TRIGGER reject_preview BEFORE INSERT ON orchestration_events
+    WHEN NEW.event_type = 'agent.preview-updated'
+    BEGIN SELECT RAISE(ABORT, 'Test preview write failure'); END
+  `);
+  try {
+    await assert.rejects(remove(current.id));
+    const retained = await runCauseEffect(agents.readConversation(agentId));
+    pass(
+      "A failed preview write keeps the message, delivery and preview",
+      saved() &&
+        retained.messages.some((item) => item.id === current.id) &&
+        !!mailbox.getDelivery(current.id) &&
+        preview()?.preview === shortened &&
+        store.get(agentId)?.preview === shortened,
+    );
+  } finally {
+    database.connection.exec("DROP TRIGGER reject_preview");
+  }
+  await runCauseEffect(store.updateAgent({ agentId: mentioned.id, name: "Renamed" }));
   await remove(current.id);
-  pass("Deleting a long request removes its shortened preview", preview()?.preview === "Done.");
+  pass(
+    "Deleting a long request removes its shortened preview after a rename",
+    !saved() && !mailbox.getDelivery(current.id) && preview()?.preview === "Done.",
+  );
   pass("Removing a message keeps the chat time", preview()?.updatedAt === time);
   const previous = messages.find(
     (message) => message.author === "assistant" && message.id !== last.id && message.text === "Done.",
@@ -280,6 +311,36 @@ async function checkDeletedPreviews() {
   assert.ok(previous);
   await remove(previous.id);
   pass("An empty chat keeps no deleted preview", preview()?.preview === "");
+  const repeat = "STEP:fail-preview";
+  const send = async (text: string) => {
+    await runCauseEffect(agents.sendMessage({ agentId, text }, PERSON));
+    await idle(agentId);
+  };
+  await send(repeat);
+  await send("Check the old result.");
+  await send(repeat);
+  const history = await runCauseEffect(agents.readConversation(agentId));
+  const attempts = history.messages.filter((item) => item.text === repeat);
+  assert.ok(attempts[0] && attempts[1]?.status === "failed" && preview()?.preview === repeat);
+  await remove(attempts[0].id);
+  pass("A repeated request that failed keeps its preview", preview()?.preview === repeat);
+  const routine = agents.createRoutine({
+    agentId,
+    name: "Check for updates",
+    instruction: "STEP:quiet-preview",
+    active: false,
+    timezone: "UTC",
+    schedule: { kind: "daily", time: "09:00" },
+  });
+  const run = await runCauseEffect(agents.testRoutine({ agentId, routineId: routine.id }));
+  assert.ok(run.deliveryId);
+  await idle(agentId);
+  await send("STEP:fail-preview after a quiet routine");
+  const after = await runCauseEffect(agents.readConversation(agentId));
+  const recent = after.messages.find((item) => item.text === "STEP:fail-preview after a quiet routine");
+  assert.ok(recent && after.messages.some((item) => item.text === "[[no-update]]"));
+  await remove(recent.id);
+  pass("A quiet routine marker stays out of the preview", preview()?.preview === repeat);
 }
 
 const hiddenDeliveries = (agentId: string) =>

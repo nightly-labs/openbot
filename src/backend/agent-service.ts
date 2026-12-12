@@ -5765,7 +5765,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       }),
     );
     yield* this.#store
-      .replaceDeletedPreview(agentId)
+      .clearPreview(agentId)
       .pipe(
         Effect.catchTag("StoredStateFailure", ({ cause }) =>
           Effect.fail(new AgentLifecycleFailed({ operation: "delete agent history", cause })),

@@ -97,7 +97,9 @@ import {
 import { backgroundWorkKey } from "../conversation/background-work-key";
 import { messagePromptRequestKey, promptRequestKey } from "../conversation/conversation-keys";
 import {
+  keepsEarlierMessages,
   mergeConversationPage,
+  mergeReplyOriginals,
   missingReplyOriginals,
   windowedSnapshotMessages,
 } from "../conversation/conversation-merge";
@@ -170,13 +172,9 @@ const EVENT_READS_INTERVAL_MS = 1_000;
 function trimToLatestPage(conversation: WebConversation): void {
   const page = conversation.page;
   if (!page) return;
-  const wasAround = conversation.around === true;
   conversation.around = false;
-  if (page.messages.length <= LATEST_PAGE_SIZE) {
-    if (wasAround) conversation.trimmed = true;
-    return;
-  }
   conversation.trimmed = true;
+  if (page.messages.length <= LATEST_PAGE_SIZE) return;
   const kept = page.messages.slice(-LATEST_PAGE_SIZE);
   const removedById = new Map(page.messages.slice(0, -LATEST_PAGE_SIZE).map((message) => [message.id, message]));
   const references: Record<string, ConversationMessage> = {};
@@ -1858,24 +1856,26 @@ export function createWebWorkspace(
             prompt.threadId !== page.threadId ||
             !resolvedRequests.has(promptRequestKey(prompt.turnId, prompt.requestId)),
         );
-        const pageIds = new Set(page.messages.map((message) => message.id));
         const tail = !older && old && !item.trimmed && page.pageInfo.hasOlder;
         const around = tail && item.around === true;
-        const keepHistory = tail && (around || old.messages.some((message) => pageIds.has(message.id)));
+        const keepHistory =
+          tail && (around || keepsEarlierMessages(old.messages, old.pageInfo, page.messages[0], page.pageInfo));
         const merge = older ? "older" : keepHistory ? "latest" : "replace";
+        const replies = mergeReplyOriginals(
+          page,
+          page.references,
+          merge === "replace" ? undefined : { references: old?.references, missingReferences: item.missingReferences },
+        );
         item.page = {
           ...page,
           messages: around
             ? windowedSnapshotMessages(old?.messages ?? [], page.messages, { mode: "around", capped: true })
             : mergeConversationPage(old?.messages ?? [], page.messages, merge),
-          references: merge === "replace" ? page.references : { ...old?.references, ...page.references },
+          references: replies.references,
           pageInfo: keepHistory ? old.pageInfo : page.pageInfo,
           revision: older && old ? old.revision : page.revision,
         };
-        item.missingReferences = {
-          ...(merge === "replace" ? {} : item.missingReferences),
-          ...missingReplyOriginals(page),
-        };
+        item.missingReferences = replies.missingReferences;
         if (!older && page.readState) draft.reads[id] = page.readState;
         if (!older && draft.selectedId === id) item.trimmed = false;
         if (!older && !around) item.around = false;

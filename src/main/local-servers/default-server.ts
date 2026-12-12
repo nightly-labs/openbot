@@ -17,6 +17,7 @@ const recoverySchema = Schema.Struct({
   accountId: Schema.String,
   serverId: Schema.NullOr(Schema.String),
   expiresAt: Schema.Number,
+  restoreRequested: Schema.optionalKey(Schema.Boolean),
   phase: Schema.Literals(["saving", "ready", "restoring", "discarding"]),
   agents: Schema.Array(agentId),
   identities: Schema.Record(Schema.String, Schema.String),
@@ -230,7 +231,7 @@ export class DefaultServer {
     this.#deleted = state;
     const recovery = state.recovery;
     if (!recovery || recovery.phase === "restoring") return;
-    const expired = (this.#options.now ?? Date.now)() >= recovery.expiresAt;
+    const expired = !recovery.restoreRequested && (this.#options.now ?? Date.now)() >= recovery.expiresAt;
     if (recovery.phase === "ready" && !expired) return;
     yield* this.#resume(state, recovery, expired).pipe(
       Effect.catch(({ cause }) => Effect.sync(() => this.#options.warn(cause))),
@@ -358,10 +359,12 @@ export class DefaultServer {
         );
         return;
       }
-      if (recovery.phase === "ready") yield* this.#save({ ...state, recovery: { ...recovery, phase: "restoring" } });
+      if (recovery.phase !== "restoring" && !recovery.restoreRequested)
+        yield* this.#save({ ...state, recovery: { ...recovery, restoreRequested: true } });
       const { moves, folders } = yield* this.#restorePlan(recovery);
       yield* remoteDecode(authorize);
-      if (recovery.phase === "saving") yield* this.#save({ ...state, recovery: { ...recovery, phase: "restoring" } });
+      if (recovery.phase !== "restoring")
+        yield* this.#save({ ...state, recovery: { ...recovery, phase: "restoring" } });
       for (const [saved, path] of moves)
         yield* remoteCall(async () => {
           if (await fileIdentity(path, true)) throw conflict();

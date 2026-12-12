@@ -1517,23 +1517,29 @@ export class AgentStore {
     }
   }, Effect.uninterruptible).bind(this);
 
-  replaceDeletedPreview = Effect.fn("AgentStore.replaceDeletedPreview")(function* (
+  clearPreview = Effect.fn("AgentStore.clearPreview")(function* (
     this: AgentStore,
     id: string,
-    change?: { deleted: string; replacement: string },
-  ): Effect.fn.Return<boolean, StoredStateFailure> {
+  ): Effect.fn.Return<void, StoredStateFailure> {
     try {
-      const agent = this.#requireAgent(id);
-      if (change && agent.preview !== change.deleted.slice(0, AGENT_PREVIEW_MAX_LENGTH)) return false;
-      const preview = change?.replacement.slice(0, AGENT_PREVIEW_MAX_LENGTH) ?? "";
-      if (preview === agent.preview) return false;
-      agent.preview = preview;
-      this.#persist("agent.preview-updated");
-      return true;
+      const apply = this.stageDeletedPreview(id, "");
+      apply?.();
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
     }
   }, Effect.uninterruptible).bind(this);
+
+  stageDeletedPreview(id: string, replacement: string, expected?: string): (() => void) | undefined {
+    const agent = this.#requireAgent(id);
+    if (expected !== undefined && agent.preview !== expected.slice(0, AGENT_PREVIEW_MAX_LENGTH)) return;
+    const preview = replacement.slice(0, AGENT_PREVIEW_MAX_LENGTH);
+    if (preview === agent.preview) return;
+    const agents = this.#state.agents.map((item) => (item === agent ? { ...agent, preview } : item));
+    this.#database.replaceAgents(`agents:agent.preview-updated:${randomUUID()}`, agents, "agent.preview-updated");
+    return () => {
+      agent.preview = preview;
+    };
+  }
 
   #readStateEffect = Effect.fn("AgentStore.readState")(function* (
     this: AgentStore,

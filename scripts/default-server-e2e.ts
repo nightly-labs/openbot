@@ -356,8 +356,29 @@ const fresh = () =>
       expiryWarnings++;
     },
   });
+const blockedArchive = fresh();
+await runCauseEffect(blockedArchive.request(standaloneActions, () => false));
+const marker = JSON.parse(await readFile(join(standalone, "openbot-default-server-deleted-v1.json"), "utf8"));
+const obstruction = join(standalone, `.openbot-recovery-${marker.recovery.id}`);
+await writeFile(obstruction, "occupied");
+const partial = fresh();
+await runCauseEffect(partial.load());
+assert.ok(partial.cleanupPending);
+assert.ok(partial.recoveryAvailable(owner.id));
+await assert.rejects(runCauseEffect(partial.recover(standaloneActions, () => false, "restore")));
+await rename(obstruction, join(standalone, "moved-obstruction"));
+now += 31 * 86400000;
+const unblocked = fresh();
+await runCauseEffect(unblocked.load());
+assert.ok(unblocked.recoveryAvailable(owner.id));
+await runCauseEffect(unblocked.recover(standaloneActions, () => false, "restore"));
+assert.equal(await readFile(standaloneDb, "utf8"), "standalone");
+assert.equal(expiryWarnings, 1);
+expiryWarnings = 0;
+const reopenedTeam = new TeamStore(join(standalone, TEAM_STORE_FILE));
+await runCauseEffect(reopenedTeam.initialize());
 const added = fresh();
-await runCauseEffect(added.request(standaloneActions, () => false));
+await runCauseEffect(added.request({ ...standaloneActions, team: reopenedTeam }, () => false));
 const archived = fresh();
 await runCauseEffect(archived.load());
 await writeFile(standaloneDb, "second database");
@@ -390,6 +411,7 @@ await writeFile(
       restoredProviderHistory: true,
       interruptedRestore: true,
       restoreConflictSurvivedExpiry: true,
+      incompleteArchiveSurvivedExpiry: true,
       replacementKeptAfterDiscard: true,
       manualDiscard: true,
       retentionDays: 30,

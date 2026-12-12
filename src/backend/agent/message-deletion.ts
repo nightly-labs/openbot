@@ -13,6 +13,7 @@ import { type MessageDeleteAccess, MessageDeleteRefused } from "../message-delet
 import { type StoredStateFailure, storedSync } from "../stored-state-effects";
 import type { ConversationRuntime } from "./conversation-runtime";
 import { requestPreview } from "./delivery-content";
+import { isNoUpdateAnswer } from "./routine-quiet-runs";
 
 export interface MessageDeletionOptions {
   store: AgentStore;
@@ -58,9 +59,7 @@ export class MessageDeletion {
     if (!access.deleteAny && !sentBy(message, access.memberId))
       return yield* new MessageDeleteRefused({ reason: "forbidden" });
     if (this.#busy(snapshot, message)) return yield* new MessageDeleteRefused({ reason: "busy" });
-    const mailbox = yield* this.#mailbox.deleteShownMessage(agentId, message.id);
-    if (mailbox === "busy") return yield* new MessageDeleteRefused({ reason: "busy" });
-    const published = yield* storedSync(() => {
+    const mailbox = yield* this.#mailbox.deleteShownMessage(agentId, message.id, () => {
       const current = taskId ? this.#tasks.read(agentId, taskId) : this.#conversation.ensureSnapshot(agentId, threadId);
       const activeTurnId =
         current.threadId === threadId
@@ -75,26 +74,38 @@ export class MessageDeletion {
         eventType: MESSAGE_DELETED_EVENT,
         detail: { messageId: message.id },
       });
-      const published = this.#conversation.forgetDeletedMessage(agentId, threadId, message.id, revision);
-      if (published) this.#conversation.publishConversation(published);
-      if (taskId) this.#tasks.changed(agentId);
-      return published;
+      const applyPreview =
+        !taskId && current.threadId === threadId && this.#store.get(agentId)?.threadId === threadId
+          ? this.#stagePreview(current, message)
+          : undefined;
+      return () => {
+        applyPreview?.();
+        const published = this.#conversation.forgetDeletedMessage(agentId, threadId, message.id, revision);
+        if (published) this.#conversation.publishConversation(published);
+        if (taskId) this.#tasks.changed(agentId);
+        if (applyPreview) this.#agentsChanged();
+      };
     });
-    if (taskId || !published || this.#store.get(agentId)?.threadId !== threadId) return;
-    const latest = published.messages.findLast(
-      (item) =>
-        item.status === "completed" &&
-        (isAgentAnswer(item) || (item.author === "user" && item.source !== "routine" && !item.itemType)),
-    );
+    if (mailbox === "busy") return yield* new MessageDeleteRefused({ reason: "busy" });
+  }, Effect.uninterruptible);
+
+  #stagePreview(current: ConversationSnapshot, message: ConversationMessage): (() => void) | undefined {
     const preview = (item: ConversationMessage) =>
       item.author === "user"
         ? requestPreview(item.text, item.attachments ?? [], this.#store.list())
         : withDashboardPageLinkTitles(item.text);
-    const change = published.messages.length
-      ? { deleted: preview(message), replacement: latest ? preview(latest) : "" }
-      : undefined;
-    if (yield* this.#store.replaceDeletedPreview(agentId, change)) this.#agentsChanged();
-  }, Effect.uninterruptible);
+    const latest = current.messages.findLast(isPreviewMessage);
+    const deletingLatest = latest?.id === message.id;
+    const next = deletingLatest
+      ? current.messages.findLast((item) => item.id !== message.id && isPreviewMessage(item))
+      : latest;
+    const empty = current.messages.length === 1 && current.messages[0]?.id === message.id;
+    return this.#store.stageDeletedPreview(
+      current.agentId,
+      next ? preview(next) : "",
+      deletingLatest || empty ? undefined : preview(message),
+    );
+  }
 
   #target(input: DeleteConversationMessageInput): DeletionTarget | null {
     const agent = this.#store.list().find((candidate) => candidate.id === input.agentId);
@@ -123,6 +134,11 @@ export class MessageDeletion {
     const delivery = this.#mailbox.getDelivery(message.id)?.delivery;
     return delivery !== undefined && isActiveStatus(delivery.status);
   }
+}
+
+function isPreviewMessage(message: ConversationMessage): boolean {
+  if (message.author === "user") return message.source !== "routine" && !message.itemType;
+  return message.status === "completed" && isAgentAnswer(message) && !isNoUpdateAnswer(message.text);
 }
 
 function isActiveStatus(status: string): boolean {
