@@ -10,6 +10,7 @@ import type { AuthUser } from "../src/server/types";
 export interface ProbeOptions {
   cuts: "on" | "off";
   lag?: boolean;
+  lifecycle?: boolean;
   listCache?: "on" | "off";
   sessionBookmark?: string;
 }
@@ -18,6 +19,9 @@ export type ProbeRequest =
   | { op: "route-state"; hostId: string }
   | { op: "status"; userId: string; serverId: string }
   | { op: "register"; userId: string; hostId: string }
+  | { op: "activity"; serverId: string; token: string; inUse: boolean; nextRunAt?: number | null }
+  | { op: "pool"; hostId: string; token: string }
+  | { op: "row"; serverId: string }
   | { op: "list"; userId: string; bookmark?: string }
   | { op: "delete"; userId: string; serverId: string; confirmName: string };
 
@@ -115,12 +119,34 @@ async function run(
   counted: D1Database,
   options: ProbeOptions,
 ) {
+  const addBacks = [
+    ...(options.listCache === "on" ? ["hosted-list"] : []),
+    ...(options.lifecycle ? ["hosted-lifecycle"] : []),
+  ];
   const hosting = new HostedServerService({
     DB: database,
     HOSTED_SERVER_D1_CUTS: options.cuts,
-    TRUTH_ADD_BACK_CUTS: options.listCache === "on" ? "hosted-list" : "off",
+    TRUTH_ADD_BACK_CUTS: addBacks.length > 0 ? addBacks.join(",") : "off",
   });
   switch (request.op) {
+    case "activity": {
+      const report =
+        request.nextRunAt === undefined
+          ? { inUse: request.inUse }
+          : { inUse: request.inUse, nextRunAt: request.nextRunAt };
+      return outcome(hosting.reportActivity(request.token, request.serverId, report));
+    }
+    case "pool":
+      return outcome(hosting.poolAssignment(request.hostId, request.token));
+    case "row":
+      return {
+        ok: true as const,
+        value: await env.DB.prepare(
+          "SELECT desired_state, next_run_at, last_active_at, updated_at FROM hosted_servers WHERE server_id = ?",
+        )
+          .bind(request.serverId)
+          .first(),
+      };
     case "route-state":
       return outcome(hosting.routeState(request.hostId));
     case "status": {

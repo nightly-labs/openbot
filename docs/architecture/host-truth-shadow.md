@@ -6,7 +6,11 @@ source (see [Object source](#object-source)), which is off in production. In the
 `compare` the object copy is only measured. The mode `read` lets the copy answer host credential
 checks; see [Read mode](#read-mode). Production went to `read` on 2026-12-05 after 2 full days with 0
 `compare.host.*` rows (2026-12-03 and 2026-12-04), and went back to `compare` on the same day: see
-[Read mode result](#read-mode-result-2026-12-05). `compare.session.*` rows do not stop a switch:
+[Read mode result](#read-mode-result-2026-12-05). Production goes to `read` again after 2 more full
+days with 0 `compare.host.*` and 0 `misordered.*` rows (2026-12-11 and 2026-12-12). The two causes of
+2026-12-05 are fixed: the read counters go to the counter sink (`TRUTH_COUNTER_SINK` `object`), and
+the local answer cache (`TRUTH_LOCAL_CACHE` `on`) answers repeated host reads in each location.
+`compare.session.*` rows do not stop a switch:
 `read` answers host credential checks only, and session checks stay on D1. The rule "HostState is a
 cache" in `apps/auth-api/AGENTS.md` stays as it is: each answer that the copy cannot prove goes to
 D1.
@@ -17,7 +21,7 @@ Code: `apps/auth-api/src/server/host-truth.ts` (Worker side) and
 
 ## Modes
 
-`HOST_TRUTH_MODE` in `apps/auth-api/wrangler.jsonc`. The value is `"compare"` in production and `"off"`
+`HOST_TRUTH_MODE` in `apps/auth-api/wrangler.jsonc`. The value is `"read"` in production and `"off"`
 in preview and test.
 
 | Mode | Behavior |
@@ -495,7 +499,7 @@ sessions, the revoke trigger) stay on D1 and reach the object through the inline
 ### Add-back cuts
 
 `TRUTH_ADD_BACK_CUTS` (`truth-add-back-cuts.ts`) lowers the main D1 queries that the object source
-adds back. It is `list,notices,list-store,hosted-list,claim,hosted-lifecycle,credits` in production (`list` from 2026-12-07, the others from 2026-12-12), `list-store,hosted-list,claim` in env.test and `off` in env.preview
+adds back. It is `list,notices,list-store,hosted-list,claim,hosted-lifecycle,credits` in production (`list` from 2026-12-07, the others from 2026-12-12), `list-store,hosted-list,claim,hosted-lifecycle` in env.test and `off` in env.preview
 of `wrangler.jsonc`. The value is `on` (all cuts), `off`, or a list of
 cut names separated by commas:
 
@@ -570,7 +574,7 @@ cut names separated by commas:
 - **`list-store`.** With `EXTENSION_SIGN_IN_LIST_MODE` `object`, AccountLive keeps an empty extension
   sign-in list in SQLite (`sign_in_list`, 1 row) for 24 h, so a list after an eviction or a
   hibernation does not read D1. Each sign-in notice clears it, and a poll of a waiting request that
-  the list does not show clears it too. The cut is off in production and on in env.test. See
+  the list does not show clears it too. The cut is on in production (from 2026-12-12) and in env.test. See
   [Stored empty list](extension-sign-in.md#stored-empty-list).
 - **`hosted-list`.** The hosted server list (`GET /v2/hosting/servers/`) keeps the servers of each
   owner in the colo Cache API for 5 s. See
@@ -585,6 +589,9 @@ cut names separated by commas:
   and the request sends it at once. When the isolate stops before the send, the lease ends after 2
   minutes and the cron sends the row, as before the cut. `bun run test:auth-event-push` checks a
   register with the cut on and off.
+- **`hosted-lifecycle`.** The hosted server activity report and the pool machine poll make fewer
+  main D1 queries. The cut is on in production (from 2026-12-12) and in env.test. See
+  [Activity report and pool poll](hosted-server-d1-cuts.md#activity-report-and-pool-poll).
 
 `apps/auth-api/scripts/truth-add-back-cuts-e2e.ts` (`bun run test:truth-add-back-cuts`) runs the same
 checks with the cuts on and off. With the cuts on, a warm ticket makes no main D1 read and an open

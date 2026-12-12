@@ -10,7 +10,8 @@ export type TruthAddBackCut =
   | "members"
   | "list-store"
   | "hosted-list"
-  | "claim";
+  | "claim"
+  | "hosted-lifecycle";
 
 const CUTS: readonly TruthAddBackCut[] = [
   "ticket",
@@ -25,6 +26,7 @@ const CUTS: readonly TruthAddBackCut[] = [
   "list-store",
   "hosted-list",
   "claim",
+  "hosted-lifecycle",
 ];
 
 export interface TruthAddBackCutBindings {
