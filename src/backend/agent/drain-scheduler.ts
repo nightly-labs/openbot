@@ -6,6 +6,7 @@ import {
   type AgentModelOption,
   type AgentSummary,
   CHANNEL_RESUME_ITEM_TYPE,
+  MAX_CHANNEL_AGENT_PARALLEL_JOBS,
 } from "@openbot/contracts/ipc";
 import { isFixedSourceText, matchingSourceKeys, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
@@ -516,12 +517,16 @@ export class DrainScheduler {
     return Math.max(1, this.#tasks.limit(agentId) - this.#runningTasks(agentId, null));
   }
 
+  #agentChannelParallelLimit(agentId: string): number {
+    return Math.min(MAX_CHANNEL_AGENT_PARALLEL_JOBS, this.channelTurnLimit(agentId));
+  }
+
   channelTurnFull(agentId: string, channelId: string): boolean {
     const channelLanes = this.#lanesOf(agentId).filter((lane) => laneChannelId(lane.taskId) !== null);
     for (const lane of channelLanes) if (!this.#mailbox.laneActive(agentId, lane.taskId)) this.#settleStaleTurn(lane);
+    const sameChannel = channelLanes.filter((lane) => laneChannelId(lane.taskId) === channelId).length;
     return (
-      channelLanes.some((lane) => laneChannelId(lane.taskId) === channelId) ||
-      channelLanes.length >= this.channelTurnLimit(agentId)
+      sameChannel >= this.#agentChannelParallelLimit(agentId) || channelLanes.length >= this.channelTurnLimit(agentId)
     );
   }
 

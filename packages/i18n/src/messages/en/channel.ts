@@ -35,6 +35,7 @@ export const messages = defineMessages("channel", {
   "channel.settings.folders.toastAdded": "Members of {channel} can now change files in {folder}",
   "channel.settings.folders.toastRemoved": "Members of {channel} can no longer change files in {folder}",
   "channel.settings.isolated": "Keep memories in this channel",
+  "channel.settings.parallelJobs": "Parallel jobs (max 4 per agent)",
   "channel.settings.isolatedDescription":
     "Agents save what they learn here as channel memories. Their other chats do not see them.",
   "channel.settings.browser": "Browser",
