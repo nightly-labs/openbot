@@ -34,6 +34,7 @@ import type { ProfileClients } from "./profile-clients";
 import { type GenerationObserver, GenerationUsageLimitError, generateTextWithoutTools } from "./profile-generation";
 import type { ProviderOperationFailed } from "./provider-runtime";
 import {
+  isSkillWriterRefusal,
   type LearnedSkillDraft,
   revisionKeepsSkill,
   type SkillLearner,
@@ -44,6 +45,7 @@ import {
 import { reviewedChat, skillSuggestionMessages, skillSuggestionSaved } from "./skill-suggestion";
 
 const logger = createOpenBotLogger("memory-review");
+const LESSON_DOES_NOT_FIT = "lesson-does-not-fit";
 
 const MEMORY_REVIEW_INTERVAL = 20;
 const MEMORY_REVIEW_IDLE_MS = 15 * 60_000;
@@ -218,7 +220,7 @@ export class MemoryReview {
     };
     const turnId = `${REVIEW_TURN_PREFIX}${randomUUID()}`;
     const line = yield* this.#learn(agent, model, suggestion, reviewedChat(messages, index), turnId, true);
-    if (!line) return false;
+    if (!line || line === LESSON_DOES_NOT_FIT) return false;
     saved();
     const conversation = yield* this.#conversation(agentId, threadId);
     if (options.turnActive(agentId, threadId)) conversation.heldLines.push(line);
@@ -440,10 +442,13 @@ export class MemoryReview {
         suggestion && skillInput?.automatic
           ? yield* this.#learn(agent, model, suggestion, excerpt, turnId, false)
           : null;
-      const lines = [
-        memoryChangesMessage(turnId, changes, options.redact),
-        learned ?? (suggestion && skillSuggestionMessage(turnId, suggestion, options.redact)),
-      ].filter((line): line is ConversationMessage => line !== null);
+      const skillLine =
+        learned === LESSON_DOES_NOT_FIT
+          ? null
+          : (learned ?? (suggestion && skillSuggestionMessage(turnId, suggestion, options.redact)));
+      const lines = [memoryChangesMessage(turnId, changes, options.redact), skillLine].filter(
+        (line): line is ConversationMessage => line !== null,
+      );
       if (options.turnActive(agentId, threadId)) conversation.heldLines.push(...lines);
       else for (const line of lines) yield* Effect.try(() => options.appendSystemMessage(agentId, threadId, line));
     },
@@ -490,7 +495,7 @@ export class MemoryReview {
     excerpt: readonly ConversationMessage[],
     turnId: string,
     userAsked: boolean,
-  ): Effect.Effect<ConversationMessage | null> {
+  ): Effect.Effect<ConversationMessage | typeof LESSON_DOES_NOT_FIT | null> {
     const options = this.#options;
     const learner = options.skillLearner;
     if (!learner) return Effect.succeed(null);
@@ -515,6 +520,7 @@ export class MemoryReview {
         suggestion,
         excerpt.map((message) => redactedMessage(message, options.redact)),
         shown,
+        !userAsked,
       );
       const client = yield* Effect.try(() => options.createProfileClient(agent));
       const answer = yield* options.profileClients.run(client, (cancelled) =>
@@ -526,9 +532,12 @@ export class MemoryReview {
           options.usageObserver(agent, model),
         ),
       );
-      const written = yield* Schema.decodeUnknownEffect(SkillWriterResult)(
-        yield* Effect.try(() => extractJsonObject(answer)),
-      );
+      const json = yield* Effect.try(() => extractJsonObject(answer));
+      if (current && !userAsked && isSkillWriterRefusal(json)) {
+        logger.info("The skill writer found that the lesson does not fit the skill, so the review saves nothing.");
+        return LESSON_DOES_NOT_FIT;
+      }
+      const written = yield* Schema.decodeUnknownEffect(SkillWriterResult)(json);
       if (current && !revisionKeepsSkill(current, written.instructions))
         return yield* Effect.fail(
           new Error("The revision drops text or letters of the skill, so the review does not save it."),

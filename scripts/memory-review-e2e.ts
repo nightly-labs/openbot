@@ -1210,6 +1210,33 @@ try {
     return { questions: suggestionLines(fallback.id).length };
   });
 
+  await check("automatic: a lesson that does not fit the skill saves nothing and asks nothing", async () => {
+    const scoped = await createAgent("Scoped");
+    const saves = learned.length;
+    const count = reviews().length;
+    writer({ fits: false });
+    control({
+      operations: [{ type: "add", text: "The user writes one-pagers.", inclusion: "searchable" }],
+      skill: {
+        action: "update",
+        signal: "correction",
+        skillId: LOCAL_SKILL_ID,
+        name: "Notes",
+        message: "Keep the one-pager under 200 words.",
+      },
+    });
+    await chat(scoped.id, 2, "Scoped one-pager");
+    await reviewed(count + 1);
+    await waitFor("the memory line of the review", () => memoryLines(scoped.id)[0]);
+    const prompt = writers().at(-1) ?? "";
+    assert.ok(prompt.includes('{"fits":false}'), "The writer can say that the lesson does not fit.");
+    assert.equal(learnedLines(scoped.id).length, 0, "No saved skill shows.");
+    assert.equal(suggestionLines(scoped.id).length, 0, "No question shows.");
+    assert.equal(learned.length, saves, "Nothing was saved.");
+    control({ operations: [] });
+    return { writerCharacters: prompt.length };
+  });
+
   await check(
     "automatic: a revision that drops text or letters, or a skill too long to rewrite, asks the user",
     async () => {
