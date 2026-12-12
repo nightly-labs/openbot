@@ -159,6 +159,19 @@ export function collectProviderUsage(
     });
     return;
   }
+  if (session.provider === "devin") {
+    usage.record({
+      agentId: agent.id,
+      sessionId: session.id,
+      turnId,
+      provider: session.provider,
+      model,
+      counterId: `${session.id}:devin:${getString(params, "promptId") ?? turnId}`,
+      baseline: false,
+      tokens: acpTokens(value),
+    });
+    return;
+  }
   const sessionCost = session.provider === "pi" || isKeyOnlyProvider(session.provider);
   const reportedCost = sessionCost && isDynamicRecord(params) ? cost(params.cost) : null;
   usage.record({
