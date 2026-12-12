@@ -40,6 +40,26 @@ const DEFAULT_PREFERENCE: StoredAppearancePreference = {
   themeChosen: false,
 };
 
+const SIMPLE_LIGHT_PALETTE: AppThemePalette = {
+  id: "simple-light",
+  name: "Simple light",
+  scheme: "light",
+  colors: {
+    canvas: "#ffffff",
+    frame: "#f8f8f8",
+    sidebar: "#f8f8f8",
+    surface: "#e5e5e5",
+    text: "#2d2d2d",
+    textMuted: "#616161",
+    border: "#c4c4c4",
+    accent: "#005fb8",
+    accentForeground: "#ffffff",
+    success: "#2ea043",
+    warning: "#9a5a00",
+    danger: "#c5000b",
+  },
+};
+
 const readAppearancePreference = Effect.fn("AppearancePreference.read")(function* (path: string) {
   const read = yield* Effect.result(
     readPreferenceFile(path, (parsed): StoredAppearancePreference => {
@@ -99,13 +119,16 @@ export class AppearanceService {
   }
 
   get preference(): AppAppearancePreference {
+    const palettes = this.#palettes.some((item) => item.id === SIMPLE_LIGHT_PALETTE.id)
+      ? this.#palettes
+      : [...this.#palettes, SIMPLE_LIGHT_PALETTE];
     const wanted = this.#preference.palette;
-    const palette = this.#palettes.some((item) => item.id === wanted) ? wanted : null;
+    const palette = palettes.some((item) => item.id === wanted) ? wanted : null;
     return {
       appearance: this.#preference.appearance,
       transparentWindow: this.#supportsTransparentWindow && this.#preference.transparentWindow,
       palette,
-      palettes: this.#palettes.map((item) => ({ ...item, colors: { ...item.colors } })),
+      palettes: palettes.map((item) => ({ ...item, colors: { ...item.colors } })),
       chatBackgroundLight: this.#preference.chatBackgroundLight,
       chatBackgroundDark: this.#preference.chatBackgroundDark,
       interfaceFont: this.#preference.interfaceFont,
