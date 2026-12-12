@@ -492,7 +492,7 @@ sessions, the revoke trigger) stay on D1 and reach the object through the inline
 ### Add-back cuts
 
 `TRUTH_ADD_BACK_CUTS` (`truth-add-back-cuts.ts`) lowers the main D1 queries that the object source
-adds back. It is `list` in production (from 2026-12-07), `list-store,hosted-lifecycle` in env.test and `off` in env.preview
+adds back. It is `list` in production (from 2026-12-07), `list-store,hosted-list,claim,hosted-lifecycle` in env.test and `off` in env.preview
 of `wrangler.jsonc`. The value is `on` (all cuts), `off`, or a list of
 cut names separated by commas:
 
@@ -569,6 +569,19 @@ cut names separated by commas:
   hibernation does not read D1. Each sign-in notice clears it, and a poll of a waiting request that
   the list does not show clears it too. The cut is off in production and on in env.test. See
   [Stored empty list](extension-sign-in.md#stored-empty-list).
+- **`hosted-list`.** The hosted server list (`GET /v2/hosting/servers/`) keeps the servers of each
+  owner in the colo Cache API for 5 s. See
+  [Hosted server list cache](hosted-server-d1-cuts.md#hosted-server-list-cache).
+- **`claim`.** This cut lowers the primary statements of the `remote_auth_events` delivery
+  (`remote-control-plane.ts`). A flush (`#flushAuthEvents`) that has no leased event and no unleased
+  row does not claim. Before the cut, each such flush ran one claim `UPDATE` on the primary. A host
+  register made one such flush after the flush of the member notice. Due rows and rows with an
+  expired lease stay for the `*/1` cron, as before. Also, a host register gets its
+  `remote-auth-changed` row back from its batch (`INSERT ... RETURNING`), so the delivery does not
+  read the row again by event ID. The row is still in the same batch as the `auth_epoch` increase,
+  and the request sends it at once. When the isolate stops before the send, the lease ends after 2
+  minutes and the cron sends the row, as before the cut. `bun run test:auth-event-push` checks a
+  register with the cut on and off.
 - **`hosted-lifecycle`.** The hosted server activity report and the pool machine poll make fewer
   main D1 queries. The cut is off in production and on in env.test. See
   [Activity report and pool poll](hosted-server-d1-cuts.md#activity-report-and-pool-poll).

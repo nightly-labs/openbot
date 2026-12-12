@@ -277,6 +277,14 @@ export class OpenBotDatabase {
     return this.#agentHistory.turnTrace(threadId, turnId);
   }
 
+  findLastConversationMessage(
+    agentId: string,
+    threadId: string | null,
+    matches: (message: ConversationMessage) => boolean,
+  ): ConversationMessage | undefined {
+    return this.#conversations.findLastConversationMessage(agentId, threadId, matches);
+  }
+
   readConversationMessages(
     agentId: string,
     threadId: string | null,

@@ -531,6 +531,11 @@ split, first restore the previous account Worker, then remove the new route assi
 `/app`, `/app-preview`, `/join`, `/pricing`, `/guides` and `/health/live` after a change.
 
 `bun run api:deploy` deploys the account service only. It needs the public site Worker in production.
+Before each account deployment, Wrangler builds the objects Worker locally. The deployment script
+checks the tag of the active version. It skips the upload when a single version serves all requests
+and the tag matches the bundle, configuration, migrations and secrets. If the tag is missing or the
+check fails, the script deploys the objects Worker. In both cases, the account Worker binds to it.
+
 The service applies limits per email, per IP, per challenge, and per resend.
 
 Before a site or browser app deployment, CI runs `scripts/keep-previous-assets.ts`. It keeps

@@ -3,7 +3,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
+import { serializeChatTagReference } from "@openbot/contracts/chat-tag-references";
+import { AGENT_PROVIDERS, CONVERSATION_SNAPSHOT_MESSAGE_LIMIT, type ConversationMessage } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import { z } from "zod";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -52,8 +53,8 @@ process.stdout.on("error", (error) => {
   throw error;
 });
 const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
-const finish = (threadId, turnId) => {
-  const item = { type: "agentMessage", id: "message-" + turnId, text: "Done.", phase: "final_answer" };
+const finish = (threadId, turnId, text = "Done.") => {
+  const item = { type: "agentMessage", id: "message-" + turnId, text, phase: "final_answer" };
   write({ method: "item/completed", params: { threadId, turnId, item } });
   write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
 };
@@ -79,6 +80,10 @@ const answer = (message) => {
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       const step = [...text.matchAll(/STEP:([a-z0-9-]+)/g)].at(-1)?.[1];
+      if (step === "quiet-preview") return finish(params.threadId, turnId, "[[no-update]]");
+      if (step === "fail-preview") {
+        return write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: turnId, status: "failed", error: { message: "Test failure" } } } });
+      }
       const call = step ? JSON.parse(readFileSync(PLAN, "utf8"))[step] : undefined;
       if (!call) return setTimeout(() => finish(params.threadId, turnId), 20);
       const id = "tool-" + turnId;
@@ -247,6 +252,143 @@ async function create(name: string) {
   );
   await idle(agent.id);
   return agent;
+}
+
+async function checkPreviewOutsideSnapshot() {
+  const { id: agentId } = await runCauseEffect(
+    store.createAgent({ name: "Reporter", description: "Writes reports.", avatarSeed: "reporter", avatarHue: null }),
+  );
+  const threadId = store.ensureThreadIdNow(agentId);
+  const request = "Check the last two reports.";
+  const answer = "Both reports are complete.";
+  const count = CONVERSATION_SNAPSHOT_MESSAGE_LIMIT * 2;
+  const message = (index: number, author: ConversationMessage["author"], text: string): ConversationMessage => ({
+    id: `report-${index}`,
+    author,
+    text,
+    createdAt: new Date(index * 1000).toISOString(),
+    status: "completed",
+  });
+  const reply = message(count + 1, "assistant", answer);
+  database.persistConversationChanges({
+    agentId,
+    threadId,
+    activeTurnId: null,
+    changedMessages: [
+      message(0, "user", request),
+      ...Array.from({ length: count }, (_, index) => ({
+        ...message(index + 1, "assistant", "Checking the report."),
+        itemType: "commentary",
+      })),
+      reply,
+    ],
+    eventType: "conversation.updated",
+  });
+  await runCauseEffect(store.updatePreview(agentId, answer));
+  const recent = database.readConversationPage(
+    agentId,
+    threadId,
+    { type: "latest" },
+    CONVERSATION_SNAPSHOT_MESSAGE_LIMIT,
+  );
+  assert.ok(recent.pageInfo.hasOlder && recent.messages.every((item) => item.text !== request));
+  await Effect.runPromise(
+    agents.deleteConversationMessage({ agentId, messageId: reply.id }, { memberId: null, deleteAny: true }),
+  );
+  pass(
+    "A request outside the recent chat pages replaces the deleted reply",
+    database.listAgents().find((agent) => agent.id === agentId)?.preview === request &&
+      store.get(agentId)?.preview === request,
+  );
+}
+
+async function checkDeletedPreviews() {
+  const { id: agentId } = await create("Preview");
+  const mentioned = await create("Mentioned");
+  const tag = serializeChatTagReference("agent", mentioned.name, mentioned.id);
+  const request = `Ask ${tag} to check the latest release. ${"Review the notes. ".repeat(11).trim()}`;
+  await runCauseEffect(agents.sendMessage({ agentId, text: request }, PERSON));
+  await idle(agentId);
+  const { messages, threadId } = await runCauseEffect(agents.readConversation(agentId));
+  const first = messages.find((message) => message.text === "Hello.");
+  const last = messages.findLast((message) => message.author === "assistant" && message.text === "Done.");
+  const current = messages.find((message) => message.text === request);
+  assert.ok(first && last && current);
+  const preview = () => database.listAgents().find((agent) => agent.id === agentId);
+  const remove = (messageId: string) =>
+    Effect.runPromise(agents.deleteConversationMessage({ agentId, messageId }, { memberId: null, deleteAny: true }));
+  const time = preview()?.updatedAt;
+  await remove(first.id);
+  pass("Deleting an older request keeps the latest reply in the sidebar", preview()?.preview === last.text);
+  await remove(last.id);
+  const shortened = preview()?.preview;
+  pass(
+    "The previous request replaces a deleted reply",
+    !!shortened && shortened.startsWith("Ask @Mentioned") && shortened.length < request.length,
+  );
+  const saved = () => database.readConversationMessages(agentId, threadId, [current.id]).length === 1;
+  database.connection.exec(`
+    CREATE TEMP TRIGGER reject_preview BEFORE INSERT ON orchestration_events
+    WHEN NEW.event_type = 'agent.preview-updated'
+    BEGIN SELECT RAISE(ABORT, 'Test preview write failure'); END
+  `);
+  try {
+    await assert.rejects(remove(current.id));
+    const retained = await runCauseEffect(agents.readConversation(agentId));
+    pass(
+      "A failed preview write keeps the message, delivery and preview",
+      saved() &&
+        retained.messages.some((item) => item.id === current.id) &&
+        !!mailbox.getDelivery(current.id) &&
+        preview()?.preview === shortened &&
+        store.get(agentId)?.preview === shortened,
+    );
+  } finally {
+    database.connection.exec("DROP TRIGGER reject_preview");
+  }
+  await runCauseEffect(store.updateAgent({ agentId: mentioned.id, name: "Renamed" }));
+  await remove(current.id);
+  pass(
+    "Deleting a long request removes its shortened preview after a rename",
+    !saved() && !mailbox.getDelivery(current.id) && preview()?.preview === "Done.",
+  );
+  pass("Removing a message keeps the chat time", preview()?.updatedAt === time);
+  const previous = messages.find(
+    (message) => message.author === "assistant" && message.id !== last.id && message.text === "Done.",
+  );
+  assert.ok(previous);
+  await remove(previous.id);
+  pass("An empty chat keeps no deleted preview", preview()?.preview === "");
+  const repeat = "STEP:fail-preview";
+  const send = async (text: string) => {
+    await runCauseEffect(agents.sendMessage({ agentId, text }, PERSON));
+    await idle(agentId);
+  };
+  await send(repeat);
+  await send("Check the old result.");
+  await send(repeat);
+  const history = await runCauseEffect(agents.readConversation(agentId));
+  const attempts = history.messages.filter((item) => item.text === repeat);
+  assert.ok(attempts[0] && attempts[1]?.status === "failed" && preview()?.preview === repeat);
+  await remove(attempts[0].id);
+  pass("A repeated request that failed keeps its preview", preview()?.preview === repeat);
+  const routine = agents.createRoutine({
+    agentId,
+    name: "Check for updates",
+    instruction: "STEP:quiet-preview",
+    active: false,
+    timezone: "UTC",
+    schedule: { kind: "daily", time: "09:00" },
+  });
+  const run = await runCauseEffect(agents.testRoutine({ agentId, routineId: routine.id }));
+  assert.ok(run.deliveryId);
+  await idle(agentId);
+  await send("STEP:fail-preview after a quiet routine");
+  const after = await runCauseEffect(agents.readConversation(agentId));
+  const recent = after.messages.find((item) => item.text === "STEP:fail-preview after a quiet routine");
+  assert.ok(recent && after.messages.some((item) => item.text === "[[no-update]]"));
+  await remove(recent.id);
+  pass("A quiet routine marker stays out of the preview", preview()?.preview === repeat);
 }
 
 const hiddenDeliveries = (agentId: string) =>
@@ -470,6 +612,8 @@ try {
     `${personToHelper.text} ${personChain.text}`,
   );
 
+  await checkDeletedPreviews();
+  await checkPreviewOutsideSnapshot();
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

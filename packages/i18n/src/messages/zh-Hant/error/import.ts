@@ -62,6 +62,10 @@ export const messages = {
   "error.import.transferEmpty": "該檔案不包含任何助手和設定。",
   "error.import.transferTooLarge":
     "傳輸檔案必須小於 2 GB，且不超過 50,000 個檔案。請關閉工作區檔案，或匯出更少的助手。",
+  "error.import.transferOverLimit":
+    "傳輸檔案必須小於 64 GB，且不超過 500,000 個檔案。請關閉工作區檔案，或匯出更少的助手。",
+  "error.import.transferHostUpdate":
+    "此伺服器只接受小於 2 GB 且不超過 50,000 個檔案的傳輸檔案。請更新伺服器以傳送更大的檔案。",
   "error.import.transferAgentInvalid": "檔案中的助手 {number} 無效，因此已跳過。",
   "error.import.transferSettingsInvalid": "檔案中的應用設定無效，因此沒有匯入。",
   "error.import.transferModelMissing":

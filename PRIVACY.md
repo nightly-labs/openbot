@@ -13,8 +13,9 @@ for the server.
 When you delete the default local server, OpenBot keeps its database, chats, messaging credentials,
 provider history and managed agent folders on this computer for 30 days. In **Your settings → General**,
 the owner can restore the server or move the files to the system Trash sooner. Otherwise OpenBot
-moves the files to the system Trash on the first start after 30 days. If a restore stops partway, OpenBot keeps
-the files until you finish the restore or move them to the Trash. The system controls when
+moves the files to the system Trash on the first start after 30 days. OpenBot pauses this step
+if a file conflict prevents recovery. If you start a restore, OpenBot keeps the files until you
+finish the restore or move them to the Trash. The system controls when
 it empties the Trash.
 
 The optional browser client at `/app` connects to the computer that runs OpenBot. Conversation

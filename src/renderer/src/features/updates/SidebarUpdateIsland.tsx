@@ -4,7 +4,7 @@ import { AccountUpdateIsland } from "@openbot/ui/features/account/AccountUpdateI
 import { useText } from "@openbot/ui/text";
 import { createEffect, createSignal } from "solid-js";
 import { actionToast } from "../../action-toast";
-import { beam } from "../../theme-sweep";
+import { beam, prepareBeam } from "../../theme-sweep";
 import { useUpdates } from "./updates-context";
 
 const RESTART_HOLD_MS = 600;
@@ -24,6 +24,17 @@ export function SidebarUpdateIsland() {
       setUpdateError(null);
       toast.dismiss(UPDATE_FAILED_TOAST_ID);
       if (phase !== "available" && phase !== "downloading") downloadRingShown = false;
+    },
+  );
+
+  createEffect(
+    () => {
+      const current = updates.status();
+      if (current.managedByHost || (current.phase !== "available" && current.phase !== "ready")) return;
+      return { button: actionButton(), phase: current.phase };
+    },
+    (action) => {
+      if (action?.button) return prepareBeam(action.button, action.phase === "ready" ? "out" : "in");
     },
   );
 
