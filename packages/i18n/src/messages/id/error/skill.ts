@@ -1,0 +1,78 @@
+import type { PartialTranslation } from "../../../message";
+import type { messages as source } from "../../en/error/skill";
+
+export const messages = {
+  "error.skill.symlinks": "Paket skill tidak boleh berisi tautan simbolik.",
+  "error.skill.expandedTooLarge": "Skill yang diekstrak harus berukuran di bawah 10 MB.",
+  "error.skill.irregularEntry": "Paket skill hanya boleh berisi file dan folder biasa.",
+  "error.skill.packageTooLarge": "Paket skill harus berukuran di bawah 10 MB.",
+  "error.skill.missingSkillFile": "Paket skill harus berisi SKILL.md di root-nya.",
+  "error.skill.frontmatterMissing": "SKILL.md harus diawali dengan frontmatter YAML.",
+  "error.skill.metadataInvalid": "Metadata SKILL.md tidak valid.",
+  "error.skill.nameAndDescriptionRequired": "SKILL.md memerlukan nama dan deskripsi yang valid.",
+  "error.skill.zipInvalid": "ZIP yang dipilih tidak valid.",
+  "error.skill.fileCountInvalid": "Jumlah file dalam paket skill tidak valid.",
+  "error.skill.slugInvalid": "Nama skill tidak dapat membentuk slug yang valid.",
+  "error.skill.tooManyFiles": "Skill dapat berisi maksimal {limit} file.",
+  "error.skill.unsafeFile": "Paket skill berisi file yang tidak aman: {name}",
+  "error.skill.markdownTooLarge": "SKILL.md lebih besar dari 256 KB.",
+  "error.skill.markdownUnreadable": "SKILL.md tidak dapat dibaca.",
+  "error.skill.frontmatterInvalid": "Frontmatter SKILL.md bukan YAML yang valid.",
+  "error.skill.descriptionLength": "SKILL.md memerlukan deskripsi sepanjang 1 hingga {limit} karakter.",
+  "error.skill.nameMismatch": 'SKILL.md memerlukan "name: {slug}", sama dengan nama foldernya.',
+  "error.skill.draftExpired": "Paket skill yang dipilih sudah kedaluwarsa. Pilih lagi.",
+  "error.skill.localHasNoVersion": "Skill lokal tidak memiliki versi yang dipublikasikan.",
+  "error.skill.publishLocalFirst": "Publikasikan skill lokal secara terpisah sebelum memublikasikan agen ini.",
+  "error.skill.bundleMismatch": "Skill yang diunduh tidak cocok dengan catatan katalognya yang bertanda tangan.",
+  "error.skill.metadataMismatch": "Metadata skill yang diunduh tidak cocok dengan katalog.",
+  "error.skill.folderTaken": "Skill terinstal lainnya sudah menggunakan nama folder ini.",
+  "error.skill.replaceModified": "Skill ini memiliki perubahan lokal. Konfirmasi penggantian untuk melanjutkan.",
+  "error.skill.removeModified": "Skill ini memiliki perubahan lokal. Konfirmasi penghapusan untuk menghapusnya.",
+  "error.skill.notFound": "Skill tidak ditemukan.",
+  "error.skill.disableModified":
+    "Skill ini memiliki perubahan lokal. Simpan atau selaraskan kedua salinan penyedia sebelum menonaktifkannya.",
+  "error.skill.disableNeedsRepair": "Skill ini perlu diperbaiki sebelum dapat dinonaktifkan.",
+  "error.skill.enableNeedsRepair": "Skill ini perlu diperbaiki sebelum dapat diaktifkan.",
+  "error.skill.providerFolderOccupied":
+    "Folder penyedia untuk skill ini sudah terisi. Pindahkan atau selaraskan file-nya sebelum mengaktifkannya.",
+  "error.skill.chooseLocalAgent": "Pilih agen lokal terlebih dahulu.",
+  "error.skill.localLibraryUnavailable": "Pustaka skill lokal tidak tersedia.",
+  "error.skill.lockInvalid": "Catatan skill terinstal tidak valid. Catatan tersebut dibiarkan tanpa perubahan.",
+  "error.skill.installPathSymlink": "Path instalasi skill tidak boleh berisi tautan simbolik.",
+  "error.skill.duplicateSlug": 'Ada dua skill bernama "{slug}". Ganti nama salah satunya sebelum memublikasikan.',
+  "error.skill.publishNeedsRepair": "{name} memiliki perubahan lokal atau perlu diperbaiki sebelum dipublikasikan.",
+  "error.skill.publishUntracked":
+    "{name} diinstal sebelum ada pelacakan versi persis. Perbarui atau perbaiki skill ini sebelum memublikasikan.",
+  "error.skill.tooManySkills": "Agen dapat memiliki hingga {limit} skill.",
+  "error.skill.ownSkillExists":
+    "Agen ini sudah memiliki skill sendiri bernama {slug}. Minta agen untuk mengganti nama atau menghapus skill tersebut, lalu tambahkan skill ini lagi.",
+  "error.skill.managedSlug": "OpenBot memberi setiap agen skill {slug} miliknya sendiri. Beri skill ini nama lain.",
+  "error.skill.templateMarkdownTooLarge": "{name}: SKILL.md lebih besar dari 64 KB. Persingkat sebelum memublikasikan.",
+  "error.skill.localNoRevisions": "Skill lokal tidak memiliki revisi yang dipublikasikan.",
+  "error.skill.localNotFound": "Skill lokal ini tidak ada. Periksa ID-nya di daftar skill lokal.",
+  "error.skill.localRevisionNotFound":
+    "Skill lokal ini tidak memiliki revisi {revision}. Revisi terbarunya adalah {latest}.",
+  "error.skill.localRevisionAhead":
+    "Revisi {revision} skill ini belum ada. Revisi terbarunya adalah {latest}. Setel expectedRevision ke {latest}.",
+  "error.skill.localRevisionChanged":
+    "Skill ini berubah setelah revisi {revision}. Revisi terbarunya adalah {latest}. Baca skill ini sebelum merevisinya.",
+  "error.skill.localNameTaken": "Skill lokal dengan nama ini sudah ada. Revisi skill tersebut.",
+  "error.skill.localNameClash":
+    'Nama ini dan skill lokal "{name}" sama-sama menjadi "{slug}". Untuk mengubah skill tersebut, revisi skill itu. Untuk menambahkan skill baru, ubah huruf Latin atau angka dalam nama ini.',
+  "error.skill.localKeepName": "Jangan ubah nama skill saat merevisinya.",
+  "error.skill.localRelativeFolder": "Gunakan folder skill relatif di dalam ruang kerja agen saat ini.",
+  "error.skill.localSourceOutside": "Sumber skill harus berada di dalam ruang kerja agen.",
+  "error.skill.localSourceNotFolder": "Sumber skill harus berupa folder.",
+  "error.skill.localMissingSkillFile": "Folder skill memerlukan SKILL.md di root-nya.",
+  "error.skill.pathSymlink": "Path skill tidak boleh berisi tautan simbolik.",
+  "error.skill.folderNotRead": "{provider} tidak membaca {folder}. Salin folder ini ke {target}.",
+  "error.skill.githubLinkInvalid": "Tempel tautan ke repositori atau folder GitHub.",
+  "error.skill.githubNotFound": "OpenBot tidak dapat membuka {repository}. Repositori ini privat atau tidak ada.",
+  "error.skill.githubNoSkills": "Tidak ada SKILL.md di {folder}.",
+  "error.skill.githubUnavailable": "OpenBot tidak dapat membaca GitHub saat ini. Coba lagi nanti.",
+  "error.skill.githubRateLimited":
+    "GitHub membatasi seberapa sering OpenBot dapat membacanya tanpa akun. Coba lagi dalam satu jam.",
+  "error.skill.githubTooLarge": "OpenBot tidak dapat membaca semua file {repository}. Repositori terlalu besar.",
+  "error.skill.githubHostTooOld": "Perbarui server ini untuk menambahkan skill dari GitHub.",
+  "error.skill.publishGithub": "{name} berasal dari GitHub. Anda hanya dapat memublikasikan skill yang Anda buat.",
+} as const satisfies PartialTranslation<typeof source>;

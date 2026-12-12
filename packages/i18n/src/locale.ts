@@ -8,6 +8,7 @@ export const TRANSLATED_LOCALES = [
   "es",
   "fr",
   "he",
+  "id",
   "it",
   "ja",
   "ko",
@@ -40,6 +41,8 @@ function systemTranslatedLocale(systemLocale: string): TranslatedLocale {
   const language = subtags[0] ?? "";
   if (language === "zh") return chineseScript(subtags);
   if (language === "yue") return subtags.includes("hans") ? "zh" : "zh-Hant";
+  // Java and older Android report Indonesian with the legacy tag "in".
+  if (language === "in") return "id";
   return isTranslatedLocale(language) ? language : "en";
 }
 

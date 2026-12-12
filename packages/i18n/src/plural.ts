@@ -34,6 +34,7 @@ const BUILT_IN_RULES: Readonly<Record<string, PluralRule>> = {
     if (absolute === 1) return "one";
     return absolute !== 0 && Number.isInteger(absolute) && absolute % 1_000_000 === 0 ? "many" : "other";
   },
+  id: () => "other",
   ja: () => "other",
   ko: () => "other",
   th: () => "other",

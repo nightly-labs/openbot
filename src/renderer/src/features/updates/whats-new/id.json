@@ -1,0 +1,144 @@
+[
+  {
+    "version": "0.88.0",
+    "date": "2026-12-10",
+    "notices": ["Perbarui server yang diikuti ke 0.88.0 untuk menggunakan fitur server yang baru."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Chat dengan pembuat alur kerja di samping kanvas alur kerja. Ia tahu langkah mana yang Anda pilih dan menampilkan setiap langkah yang diubahnya.",
+          "Bicara dengan agen mana pun lewat suara Gemini Live. Aktifkan di Pengaturan > Suara, lalu tambahkan kunci API Gemini Anda.",
+          "Halaman Penggunaan menampilkan berapa banyak yang dihemat paket ChatGPT, Claude, Gemini, dan Grok Anda dibandingkan harga API.",
+          "Hapus akun Anda di Pengaturan > Profil. Anda dapat membatalkan penghapusan selama 30 hari."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": ["Jika domain alamat email Anda salah ketik, formulir masuk menampilkan alamat yang sudah diperbaiki."]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Chat yang panjang tidak lagi menjadi lambat setelah Anda menggulir jauh ke atas lalu kembali ke bawah.",
+          "Jika OpenBot dimulai ulang atau crash saat agen mengerjakan pesan Anda, agen kini melanjutkannya."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.87.0",
+    "date": "2026-12-08",
+    "notices": ["Perbarui server yang diikuti ke 0.87.0 untuk menggunakan fitur server yang baru."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Tambahkan Gmail, Google Drive, Docs, Sheets, Slides, dan Calendar dari Marketplace. Masuk dengan akun Google Anda; Anda tidak perlu menyiapkan Google Cloud.",
+          "Buka Your Year with OpenBot dari kartu di sidebar untuk melihat rangkuman singkat tahun Anda di sebuah server, lalu bagikan sebagai gambar atau video.",
+          "Utas baru kini mendapat judul singkat dari model agen."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agen kini mencoba menyelesaikan CAPTCHA sendiri sebelum meminta Anda mengambil alih browser.",
+          "Nama file yang panjang kini dipotong di tengah, sehingga jenis file tetap terlihat."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Pesan yang Anda kirim ke agen Claude yang sedang sibuk tidak lagi menghentikan tugasnya.",
+          "Kartu pertanyaan dari agen tidak lagi tertutup sendiri setelah 10 menit."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.86.1",
+    "date": "2026-12-08",
+    "notices": ["Perbarui server yang diikuti ke 0.86.1 untuk menghubungkan agen WhatsApp di sana."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Hubungkan hingga 5 agen WhatsApp dengan kunci API-nya di Marketplace › Aplikasi › WhatsApp, lalu pilih agen OpenBot yang menjawab masing-masing."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Menautkan nomor WhatsApp sebagai perangkat kini menjadi cara lama. Nomor yang sudah ditautkan tetap berfungsi."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": ["Agen dapat kembali memeriksa status rekan timnya saat pesan dalam antrean rusak."]
+      }
+    ]
+  },
+  {
+    "version": "0.86.0",
+    "date": "2026-12-07",
+    "notices": ["Perbarui server yang diikuti ke 0.86.0 untuk menggunakan fitur server yang baru."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Tambahkan akun Codex, Claude, atau Gemini dengan kunci API di Pengaturan.",
+          "Sematkan agen atau kanal di bagian atas foldernya di sidebar.",
+          "Rutinitas terjadwal dapat menjalankan skrip pemeriksaan dan melewati panggilan model jika tidak ada yang perlu dikerjakan."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Rutinitas yang jatuh tempo saat OpenBot dimulai ulang untuk pembaruan kini berjalan setelah dimulai ulang.",
+          "Transfer Server kini mempertahankan folder bertingkat beserta kanal di dalamnya."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.85.0",
+    "date": "2026-12-05",
+    "notices": [
+      "Perbarui juga setiap server yang diikuti ke versi ini. Kartu permintaan, kartu coba lagi untuk penyedia Claude yang sibuk, video yang lebih cepat di chat, dan banyak perbaikan di bawah hanya berfungsi di server jika server memiliki versi ini."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Saat penyedia Claude sibuk, chat menampilkan kapan OpenBot mencoba lagi. Saat OpenBot berhenti mencoba, sebuah kartu memungkinkan Anda mencoba lagi giliran yang sama, atau mencobanya dengan model lain dari agen tersebut.",
+          "Menu tray atau bilah menu menampilkan setiap agen yang menggunakan Kontrol Komputer, dengan item untuk menghentikannya. Hanya Kontrol Komputer yang berhenti: agen, gilirannya, dan chat-nya tetap ada.",
+          "Penampil gambar memiliki desain baru. Geser ke samping di trackpad untuk mengganti foto, tarik ke bawah untuk menutup penampil, dan klik dua kali foto untuk memperbesar.",
+          "Laporan penggunaan menampilkan tingkat cache hit prompt, untuk semua penggunaan serta untuk setiap model dan agen.",
+          "Di Windows, Pengaturan › Perilaku aplikasi memiliki tombol \"Gunakan kartu grafis\". Nonaktifkan jika Dynamic Island atau dok agen menampilkan bintik hitam, lalu mulai ulang OpenBot."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Saat agen mengajukan pertanyaan, meminta persetujuan, atau membutuhkan Anda di browsernya, permintaan itu kini ditampilkan dalam satu kartu di atas kotak pesan. Tekan 1–9 untuk memilih jawaban dan Enter untuk mengirim.",
+          "Agen mengklik, mengetik, dan membuka halaman lebih cepat di browser OpenBot dan di Chrome Anda. Saat agen membaca halaman yang sama lagi, ia hanya mendapat bagian yang berubah, sehingga menggunakan lebih sedikit token.",
+          "Di server yang diikuti, video dalam chat mulai diputar sebelum seluruh file selesai diunduh.",
+          "Setiap agen yang menggunakan Kontrol Komputer secara bersamaan mendapat bingkai jendela dan kursornya sendiri."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Jika giliran agen gagal sebelum ia menulis balasan, chat kini menyimpan baris yang menjelaskan penyebabnya.",
+          "Server dengan banyak agen tidak lagi berhenti merespons selama beberapa detik saat membuka chat, mengirim pembaruan chat, atau memilih giliran berikutnya. Pencarian pesan yang lama tidak lagi menghentikan aplikasi.",
+          "Pesan yang Anda kirim saat agen mengerjakan permintaan dari agen lain kini menunggu di antrean dan mendapat balasannya sendiri.",
+          "Agen OpenCode, atau agen lain yang berjalan melalui ACP, tidak lagi mengulangi langkah yang sama ratusan kali. OpenBot menghentikan giliran setelah 8 langkah yang identik.",
+          "Di server yang diikuti, file yang Anda lampirkan ke pesan tetap terlampir saat server dimulai ulang.",
+          "Di Windows, mouse tidak lagi tersendat saat agen menggunakan aplikasi di komputer Anda.",
+          "Balasan Claude yang panjang kini ditampilkan sebagai satu balasan utuh. Sebelumnya, balasan bisa terpotong menjadi dua bagian di tengah kata.",
+          "Perintah agen ChatGPT (Codex) kembali memercayai sertifikat root komputer Anda, misalnya di balik jaringan perusahaan."
+        ]
+      }
+    ]
+  }
+]
