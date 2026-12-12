@@ -10,6 +10,7 @@ import {
   customAgentFlavor,
   DEFAULT_ACP_FLAVOR,
   GROK_ACP_FLAVOR,
+  HERMES_ACP_FLAVOR,
   MISTRAL_ACP_FLAVOR,
 } from "../src/backend/acp-flavor";
 import { ANTIGRAVITY_ACP_FLAVOR } from "../src/backend/acp-flavor-antigravity";
@@ -41,6 +42,7 @@ interface Report {
   answerAfterCancel?: { status: string | null; reply: string; error: string | null };
   confirmedCancel?: { status: string | null; error: string | null; elapsedMs: number };
   toolAfterCancel?: { status: string | null; error: string | null };
+  hermesStallNotice?: { notice: string; status: string | null; reply: string; error: string | null }[];
   retry?: { status: string | null; reply: string; elapsedMs: number };
   retryForever?: { status: string | null; error: string | null; elapsedMs: number };
   rateLimitRetry?: { status: string | null; reply: string; elapsedMs: number; progress: string[] };
@@ -104,7 +106,7 @@ const report: Report = { passed: false };
 const clients: AgentClient[] = [];
 
 async function open(
-  provider: "opencode" | "antigravity" | "cline" | "grok" | "mistral",
+  provider: "opencode" | "antigravity" | "cline" | "grok" | "mistral" | "hermes",
   flavor: AcpFlavor,
   log: string,
   env: Readonly<Record<string, string>> = {},
@@ -253,6 +255,21 @@ try {
     sourceText("error.agent.turnStalled", { provider: "OpenCode" }),
     "A stalled turn with only a tool update after the cancel names the stall.",
   );
+
+  const hermes = await open("hermes", HERMES_ACP_FLAVOR, join(root, "hermes.jsonl"));
+  report.hermesStallNotice = [];
+  for (const notice of ["notice-after-cancel", "translated-notice-after-cancel"]) {
+    const hermesThread = await startThread(hermes, { cwd: workspace });
+    const noticed = await runTurn(hermes, hermesThread, { text: notice, timeoutMs: STALL_MS * 10 });
+    report.hermesStallNotice.push({ notice, status: noticed.status, reply: noticed.reply, error: noticed.error });
+    assert.equal(noticed.status, "failed", "A Hermes stop notice after a stall cancel does not complete the turn.");
+    assert.equal(noticed.reply, "", "A Hermes stop notice after a stall cancel is not shown as the answer.");
+    assert.equal(
+      noticed.error,
+      sourceText("error.agent.turnStalled", { provider: "Hermes" }),
+      "A Hermes stop notice after a stall cancel leaves only the stall message.",
+    );
+  }
 
   const retrying = await open(
     "opencode",
