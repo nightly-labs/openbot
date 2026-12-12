@@ -664,12 +664,16 @@ export class MessagingService {
   ): Effect.Effect<void> {
     const received = reaction === "received";
     const key = `${live.record.connectionId}:${messageId}`;
-    const removesOwnReaction = !on && received && this.#receivedReactions.delete(key);
+    const removesOwnReaction = !on && received && this.#receivedReactions.has(key);
     if (!removesOwnReaction && !this.#sendsStatusReactions(live.record.connectionId, target)) return Effect.void;
-    const sent = live.adapter.react(target, messageId, reaction, on);
-    return (
-      on && received ? sent.pipe(Effect.tap(() => Effect.sync(() => this.#rememberReceivedReaction(key)))) : sent
-    ).pipe(Effect.catch(() => Effect.void));
+    if (on && received) this.#rememberReceivedReaction(key);
+    const forget = Effect.sync(() => {
+      this.#receivedReactions.delete(key);
+    });
+    return live.adapter.react(target, messageId, reaction, on).pipe(
+      Effect.tap(() => (!on && received ? forget : Effect.void)),
+      Effect.catch(() => (on && received ? forget : Effect.void)),
+    );
   }
 
   #sendsStatusReactions(connectionId: string, target: MessageTarget): boolean {
