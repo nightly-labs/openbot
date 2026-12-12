@@ -75,6 +75,7 @@ import {
   SNAPSHOT_NAVIGATED_MESSAGE,
   type SnapshotReadResult,
 } from "./browser-cdp";
+import { CardValueScrub } from "./browser-cdp-snapshot";
 import { refuseCookieBanners, stopCookieBanners } from "./browser-consent";
 import { BrowserControlSessions } from "./browser-control-sessions";
 import { browserViewCursor } from "./browser-cursor";
@@ -398,7 +399,15 @@ const USES_BACKGROUND_WINDOW =
   process.platform === "darwin" || process.platform === "win32" || process.platform === "linux";
 
 const SHOWS_VIEWS_IN_BACKGROUND = process.platform === "linux";
+const SECURE_SUBMIT_ALERT_LIMIT = 3;
 const PAGE_ALERT_ACCEPTED = "The page showed an alert. OpenBot pressed OK so the app stays usable. Alert text: ";
+
+function alertTextWithoutSecrets(alerts: readonly string[], secrets: readonly string[]): string | undefined {
+  if (alerts.length === 0) return undefined;
+  const scrub = new CardValueScrub();
+  for (const value of secrets) scrub.addDocumentSecret(value, false);
+  return alerts.map((text) => scrub.text(text)).join("\n");
+}
 
 function createBackgroundWindow(): BaseWindow {
   const window = new BaseWindow({
@@ -443,6 +452,7 @@ export interface PreparedBrowserSecret {
   vaultFillable: boolean;
   withCode: boolean;
   submit(secret: string, vault: boolean, code?: string): Effect.Effect<"submitted" | "takeover", BrowserOperationError>;
+  pageAlert(): string | undefined;
   cancel(): void;
 }
 
@@ -1859,7 +1869,9 @@ export class BrowserHost {
                 : `Invalid authentication targets: use one field target for the whole code, or ${args.digits} digit field targets.`,
         ),
       );
-    const protection = { origin: url.origin, submitted: false, replaced: false, running: false };
+    const pageAlerts: string[] = [];
+    const protection = { origin: url.origin, submitted: false, replaced: false, running: false, pageAlerts };
+    let pageAlert: string | undefined;
     tab.secret = protection;
     this.#elementNotes.secretChanged(tab);
     stopCookieBanners(tab.contents);
@@ -1925,6 +1937,7 @@ export class BrowserHost {
               : (args.method === "authenticator" || withCode) && kind.oneTimeCode,
           ),
         withCode,
+        pageAlert: () => pageAlert,
         cancel: () => {
           if (tab.secret === protection && !protection.submitted) {
             tab.secret = undefined;
@@ -1955,6 +1968,7 @@ export class BrowserHost {
                   : [secret, ...(filledCode === undefined ? [] : spread(filledCode, codeFields))];
             const secrets = filledCode === undefined ? [secret] : [secret, filledCode];
             const keepPassword = args.method === "password" && entry.keepsPassword;
+            for (const value of secrets) entry.hide(value, false);
             protection.submitted = true;
             this.#invalidateViews(tab);
             protection.running = true;
@@ -2043,6 +2057,7 @@ export class BrowserHost {
                 Effect.sync(() => {
                   contents.off("will-frame-navigate", blockLeak);
                   protection.running = false;
+                  pageAlert = alertTextWithoutSecrets(protection.pageAlerts, secrets);
                   tab.diagnostics.clearDiagnostics();
                   if (protection.replaced) {
                     tab.contents.navigationHistory.clear();
@@ -4224,10 +4239,10 @@ export class BrowserHost {
     });
   }
 
-  #agentRunsTab(tab: BrowserHostTab): boolean {
+  #agentRunsTab(tab: BrowserHostTab, duringSecureSubmit = false): boolean {
     return (
       (tab.ownerThreadId !== null || tab.ownerAgentId !== null) &&
-      !tab.secret &&
+      (duringSecureSubmit ? tab.secret?.running === true : !tab.secret) &&
       !this.#takeoverTabIds.has(tab.id) &&
       !this.#userControlTabIds.has(tab.id)
     );
@@ -4265,7 +4280,13 @@ export class BrowserHost {
     const contents = tab.contents;
     const changed = () => this.#emitChanged();
     tab.engine.acceptPageAlerts((message) => {
-      if (tab.closing || !this.#agentRunsTab(tab)) return false;
+      if (tab.closing) return false;
+      if (tab.secret && this.#agentRunsTab(tab, true)) {
+        tab.secret.pageAlerts.push(message);
+        if (tab.secret.pageAlerts.length > SECURE_SUBMIT_ALERT_LIMIT) tab.secret.pageAlerts.shift();
+        return true;
+      }
+      if (!this.#agentRunsTab(tab)) return false;
       tab.diagnostics.add({ kind: "console", level: "warning", message: `${PAGE_ALERT_ACCEPTED}${message}` });
       return true;
     });
