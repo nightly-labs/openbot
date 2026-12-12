@@ -3353,7 +3353,15 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       this.#flavor.sdkHarness?.answerIsFailure.test(turn.text) === true;
     if (!this.#flavor.wakesAfterPromptEnds || !this.#steersByPrompt || turn.stopped || turn.quietNoUpdate || failed)
       return "";
-    return runningCommandIds(turn).join("\n");
+    return [...turn.toolItems.values()]
+      .filter(
+        (item) =>
+          item.toolKind === "execute" &&
+          item.status === "in_progress" &&
+          !(isRecord(item.arguments) && item.arguments.IsDaemon === true),
+      )
+      .map((item) => item.id)
+      .join("\n");
   }
 
   readonly #settleQuietTurn = Effect.fn("AcpAgentClient.settleQuietTurn")(function* (
@@ -3374,9 +3382,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         turn.replyActivityAt = Date.now();
         continue;
       }
-      if (turn.task) yield* Fiber.interrupt(turn.task);
-      if (thread.activeTurn !== turn || turn.completing) return;
+      const task = turn.task;
       yield* this.#completeTurn(thread, turn, "completed", null);
+      if (task) yield* Fiber.interrupt(task);
       return;
     }
   });
@@ -3841,7 +3849,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     } else if (active && ++active.modelRetries === 1) {
       active.lastActivityAt = Date.now();
     }
-    if (active && !reportsCommandProgress(active, update)) active.replyActivityAt = Date.now();
+    if (active && showsReplyWork(active, update)) active.replyActivityAt = Date.now();
     if (update.sessionUpdate === "config_option_update") {
       thread.configOptions = update.configOptions;
       this.#publishSessionSettings(thread);
@@ -5191,11 +5199,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       status === "completed" &&
       !turn.stopped &&
       [...turn.toolItems.values()].some((item) => item.status === "in_progress");
-    const heldCommands = !workRuns
-      ? []
-      : turn.quietNoUpdate
-        ? runningCommandIds(turn)
-        : this.#backgroundCommands(turn).split("\n").filter(Boolean);
+    const heldCommands = workRuns ? this.#backgroundCommands(turn).split("\n").filter(Boolean) : [];
     if (turn.stopped) thread.workHold?.commands.clear();
     const commands = thread.wakesAfterCommands && status === "completed" ? this.#backgroundCommands(turn) : "";
     const commandWake = commands !== "" && !(turn.wake && commands === this.#selfWakes.get(thread)?.commands);
@@ -5799,9 +5803,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (!isDynamicToolResult(result))
       return yield* providerFailure(new Error("OpenBot returned an invalid dynamic tool result."));
     if (turn?.id === params.turnId && params.tool === ROUTINE_NO_UPDATE_TOOL) {
-      const settles = !turn.quietNoUpdate && this.#flavor.promptOpenForBackgroundTasks === true;
-      turn.quietNoUpdate = endsQuiet(result);
       const thread = this.#threads.get(params.threadId);
+      const settles =
+        !turn.quietNoUpdate && this.#flavor.promptOpenForBackgroundTasks === true && thread?.keepsHistory === false;
+      turn.quietNoUpdate = endsQuiet(result);
       if (settles && turn.quietNoUpdate && thread)
         yield* Effect.forkIn(this.#settleQuietTurn(thread, turn), this.#scope);
     }
@@ -6070,23 +6075,12 @@ function callsNoUpdateTool(thread: AcpThread, title: string | null | undefined):
   );
 }
 
-function runningCommandIds(turn: AcpTurn): string[] {
-  return [...turn.toolItems.entries()]
-    .filter(
-      ([, item]) =>
-        item.toolKind === "execute" &&
-        item.status === "in_progress" &&
-        !(isRecord(item.arguments) && item.arguments.IsDaemon === true),
-    )
-    .map(([id]) => id);
-}
-
-function reportsCommandProgress(turn: AcpTurn, update: SessionUpdate): boolean {
+function showsReplyWork(turn: AcpTurn, update: SessionUpdate): boolean {
+  if (update.sessionUpdate === "tool_call_update") return turn.toolItems.get(update.toolCallId)?.toolKind !== "execute";
   return (
-    update.sessionUpdate === "tool_call_update" &&
-    update.status !== "completed" &&
-    update.status !== "failed" &&
-    turn.toolItems.get(update.toolCallId)?.toolKind === "execute"
+    update.sessionUpdate === "agent_message_chunk" ||
+    update.sessionUpdate === "agent_thought_chunk" ||
+    update.sessionUpdate === "tool_call"
   );
 }
 

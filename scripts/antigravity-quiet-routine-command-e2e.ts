@@ -76,6 +76,7 @@ async function prompt(message) {
     say("[[no-update]]");
   } else say("I started the job.");
   while (!fs.existsSync(path.join(FINISH_DIR, mode)) && !cancelled.has(sessionId)) {
+    log({ event: "progress", mode });
     update({ sessionUpdate: "tool_call_update", toolCallId, status: "in_progress", content: [{ type: "content", content: { type: "text", text: "working" } }] });
     await new Promise((done) => setTimeout(done, 1000));
   }
@@ -302,7 +303,14 @@ try {
   await waitFor("the answered turn to start its command", () =>
     events().then((entries) => entries.some((entry) => entry.event === "prompt" && entry.mode === "CMD-ANSWER")),
   );
-  await new Promise((done) => setTimeout(done, 45_000));
+  await waitFor(
+    "the answered turn's command to run past the quiet settle window",
+    () =>
+      events().then(
+        (entries) => entries.filter((entry) => entry.event === "progress" && entry.mode === "CMD-ANSWER").length >= 40,
+      ),
+    90_000,
+  );
   const runningAfterSettleWindow = deliveryStatus(answered) === "running";
   await writeFile(join(finishDir, "CMD-ANSWER"), "");
   await waitFor("the answered turn after its command", () => ended(answered), 30_000);
