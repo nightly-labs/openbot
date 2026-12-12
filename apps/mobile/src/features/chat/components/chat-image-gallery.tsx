@@ -31,6 +31,7 @@ import {
   dragPose,
   frontSlot,
   shouldThrow,
+  stackCardHoldsPicture,
   stackDepth,
   stackPose,
   throwProgress,
@@ -267,8 +268,16 @@ function StackCard({
   retries: Map<number, () => boolean>;
 }) {
   const muted = useThemeColor("muted");
-  const { localUri, uri, dimensions, query } = useAttachmentFile(serverId, attachment, true, false, true);
+  const [held, setHeld] = useState(() => stackCardHoldsPicture(stackDepth(slot, motion.position.get(), count), count));
+  useAnimatedReaction(
+    () => stackCardHoldsPicture(stackDepth(slot, motion.position.get(), count), count),
+    (next, previous) => {
+      if (next !== previous) scheduleOnRN(setHeld, next);
+    },
+  );
+  const { localUri, uri, dimensions, query } = useAttachmentFile(serverId, attachment, held, false, true);
   const [loaded, setLoaded] = useState(false);
+  if (!held && loaded) setLoaded(false);
   const [imageFailed, setImageFailed] = useState(false);
   const source = useChatImageSource(isViewableImage(attachment) ? attachment.id : null, FRAME_RADIUS);
   const failed = Boolean(query.error) || imageFailed;
@@ -315,7 +324,7 @@ function StackCard({
           height: CARD_HEIGHT,
           borderRadius: FRAME_RADIUS,
           borderCurve: "continuous",
-          boxShadow: "0 4px 16px rgba(0, 0, 0, 0.22)",
+          boxShadow: held ? "0 4px 16px rgba(0, 0, 0, 0.22)" : undefined,
         },
         poseStyle,
       ]}
@@ -330,7 +339,7 @@ function StackCard({
           <View className="items-center justify-center" style={FILL}>
             <ImageOff size={22} color={String(muted)} />
           </View>
-        ) : (
+        ) : held ? (
           <>
             <Skeleton isLoading={!loaded} className="rounded-none" style={FILL} />
             {shownUpload !== undefined && uri ? (
@@ -363,7 +372,7 @@ function StackCard({
               />
             </Animated.View>
           </>
-        )}
+        ) : null}
       </Animated.View>
     </Animated.View>
   );
