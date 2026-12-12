@@ -76,6 +76,13 @@ import {
   hostedArchiveKeys,
   type StoredArchive,
 } from "./hosted-archive-restore";
+import {
+  cachedHostedList,
+  forgetHostedList,
+  type HostedListCache,
+  hostedListCache,
+  rememberHostedList,
+} from "./hosted-list-cache";
 import { createHostedPoolAlert, type HostedPoolAlert } from "./hosted-pool-alert";
 import {
   clientBookmarkD1,
@@ -83,6 +90,7 @@ import {
   primaryD1,
   replicaD1,
   replicaShowsClientWrites,
+  requestBookmarkD1,
   requestRechecksOnPrimary,
 } from "./observed-d1";
 import type { RemoteFailure } from "./remote-control-plane";
@@ -163,6 +171,7 @@ export type HostedServerBindings = Pick<
   | "B2_WORKER_KEY_ID_EU"
   | "B2_WORKER_APPLICATION_KEY_EU"
   | "HOSTED_SERVER_D1_CUTS"
+  | "TRUTH_ADD_BACK_CUTS"
 >;
 
 export class HostedServerServiceError extends Schema.TaggedError<HostedServerServiceError>()(
@@ -306,6 +315,7 @@ class HostedServerDependencies extends Context.Service<
     flushSessionRevocations: () => Effect.Effect<void>;
     d1Cuts: boolean;
     absence: HostedAbsenceCache | null;
+    listCache: HostedListCache | null;
   }
 >()("auth-api/HostedServerService/Dependencies") {}
 
@@ -366,6 +376,7 @@ export class HostedServerService {
       flushSessionRevocations: options.flushSessionRevocations ?? (() => Effect.void),
       d1Cuts: hostedServerD1Cuts(bindings),
       absence: hostedAbsenceCache(bindings),
+      listCache: hostedListCache(bindings),
     });
   }
 
@@ -395,24 +406,40 @@ export class HostedServerService {
       user: AuthUser,
     ): Effect.fn.Return<HostedServerList, HostedFailure, HostedServerDependencies> {
       const dependencies = yield* HostedServerDependencies;
-      const rows = yield* hostedCall(() =>
-        dependencies.database
-          .prepare(
-            `SELECT ${ROW_COLUMNS} FROM hosted_servers
-         WHERE owner_user_id = ? AND desired_state != 'deleted' ORDER BY created_at`,
-          )
-          .bind(user.id)
-          .all<HostedServerRow>(),
-      );
+      const now = dependencies.now();
+      const cache = dependencies.listCache;
+      const cached = yield* cachedHostedList(cache, user.id, clientBookmarkD1(dependencies.database), now);
+      const servers = cached ?? (yield* this.#readList(user.id));
+      if (!cached) yield* rememberHostedList(cache, user.id, servers, requestBookmarkD1(dependencies.database), now);
       return {
         available: this.isAvailableFor(user),
         lifecycleAvailable: true,
-        servers: rows.results.map(summary),
+        servers,
         maxServers: MAX_SERVERS_PER_ACCOUNT,
       };
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
+
+  readonly #readList = Effect.fn("HostedServerService.readList")(function* (ownerId: string) {
+    const dependencies = yield* HostedServerDependencies;
+    const rows = yield* hostedCall(() =>
+      dependencies.database
+        .prepare(
+          `SELECT ${ROW_COLUMNS} FROM hosted_servers
+         WHERE owner_user_id = ? AND desired_state != 'deleted' ORDER BY created_at`,
+        )
+        .bind(ownerId)
+        .all<HostedServerRow>(),
+    );
+    return rows.results.map(summary);
+  });
+
+  #forgetList(user: AuthUser): Effect.Effect<void, never, HostedServerDependencies> {
+    return HostedServerDependencies.use((dependencies) =>
+      forgetHostedList(dependencies.listCache, user.id, dependencies.now()),
+    );
+  }
 
   readonly create = Effect.fn("HostedServerService.create")(
     function* (
@@ -539,7 +566,7 @@ export class HostedServerService {
       }
       return yield* this.#checkout(yield* this.#requireRow(serverId), user, billing, returnTo, order);
     },
-    (operation) => operation.pipe(Effect.provide(this.#layer)),
+    (operation, user) => operation.pipe(Effect.ensuring(this.#forgetList(user)), Effect.provide(this.#layer)),
   ).bind(this);
 
   readonly checkout = Effect.fn("HostedServerService.checkout")(
@@ -569,7 +596,7 @@ export class HostedServerService {
         resumed ? "previous" : undefined,
       );
     },
-    (operation) => operation.pipe(Effect.provide(this.#layer)),
+    (operation, user) => operation.pipe(Effect.ensuring(this.#forgetList(user)), Effect.provide(this.#layer)),
   ).bind(this);
 
   readonly onSubscriptionSynced = Effect.fn("HostedServerService.onSubscriptionSynced")(
@@ -686,7 +713,7 @@ export class HostedServerService {
         if (stored.meta.changes !== 1) return yield* lifecycleFailure();
       }).pipe(Effect.ensuring(this.#releaseLifecycle(serverId, token).pipe(Effect.orDie)));
     },
-    (operation) => operation.pipe(Effect.provide(this.#layer)),
+    (operation, user) => operation.pipe(Effect.ensuring(this.#forgetList(user)), Effect.provide(this.#layer)),
   ).bind(this);
 
   readonly #claimLifecycle = Effect.fn("HostedServerService.claimLifecycle")(function* (
@@ -870,7 +897,7 @@ export class HostedServerService {
       if (row.desired_state === "deleted") return yield* this.#deleteNow(user, serverId, confirmName);
       yield* this.lifecycle(user, serverId, { serverId, action: "delete", timing: "now", confirmName });
     },
-    (operation) => operation.pipe(Effect.provide(this.#layer)),
+    (operation, user) => operation.pipe(Effect.ensuring(this.#forgetList(user)), Effect.provide(this.#layer)),
   ).bind(this);
 
   readonly #deleteNow = Effect.fn("HostedServerService.deleteNow")(
@@ -966,7 +993,7 @@ export class HostedServerService {
       }
       return summary(yield* this.#requireRow(serverId));
     },
-    (operation) => operation.pipe(Effect.provide(this.#layer)),
+    (operation, user) => operation.pipe(Effect.ensuring(this.#forgetList(user)), Effect.provide(this.#layer)),
   ).bind(this);
 
   readonly restart = Effect.fn("HostedServerService.restart")(
@@ -1030,7 +1057,7 @@ export class HostedServerService {
       );
       return summary(yield* this.#requireRow(serverId));
     },
-    (operation) => operation.pipe(Effect.provide(this.#layer)),
+    (operation, user) => operation.pipe(Effect.ensuring(this.#forgetList(user)), Effect.provide(this.#layer)),
   ).bind(this);
 
   readonly routeState = Effect.fn("HostedServerService.routeState")(

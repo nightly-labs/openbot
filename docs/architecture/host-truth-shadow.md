@@ -492,8 +492,8 @@ sessions, the revoke trigger) stay on D1 and reach the object through the inline
 ### Add-back cuts
 
 `TRUTH_ADD_BACK_CUTS` (`truth-add-back-cuts.ts`) lowers the main D1 queries that the object source
-adds back. It is `list` in production (from 2026-12-07) and `off` in each test environment of
-`wrangler.jsonc`. The value is `on`, `off`, or a list of
+adds back. It is `list` in production (from 2026-12-07), `off` in `env.preview` and `hosted-list` in
+`env.test` of `wrangler.jsonc`. The value is `on`, `off`, or a list of
 cut names separated by commas:
 
 - **`ticket`.** With the object source and `TICKET_TRUTH_MODE` `read`, a session ticket asks the
@@ -564,6 +564,9 @@ cut names separated by commas:
   bookmark, so a request that was just made shows at once and an answered request goes away. When
   AccountLive has no bookmark (a new or evicted object), the read uses the request replica session,
   as with the mode off. `apps/auth-api/scripts/extension-sign-in-list-e2e.ts` checks it.
+- **`hosted-list`.** The hosted server list (`GET /v2/hosting/servers/`) keeps the servers of each
+  owner in the colo Cache API for 5 s. See
+  [Hosted server list cache](hosted-server-d1-cuts.md#hosted-server-list-cache).
 
 `apps/auth-api/scripts/truth-add-back-cuts-e2e.ts` (`bun run test:truth-add-back-cuts`) runs the same
 checks with the cuts on and off. With the cuts on, a warm ticket makes no main D1 read and an open

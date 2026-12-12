@@ -14,6 +14,11 @@ const ENTRY = join(APP, "scripts", "hosted-server-d1-cuts-worker.ts");
 const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
 const OWNER = "owner";
 const OTHER = "other";
+const LISTER = "lister";
+const LISTED = ["hs-list-a", "hs-list-b"];
+const REPLICA_BOOKMARK = "00000005-00000000";
+const NEWER_BOOKMARK = "00000009-00000000";
+const OLDER_BOOKMARK = "00000003-00000000";
 
 interface ProbeFields {
   code?: string;
@@ -24,7 +29,7 @@ interface ProbeFields {
 interface ProbeResult {
   ok: boolean;
   status?: number;
-  value?: string | ProbeFields | null;
+  value?: string | string[] | ProbeFields | null;
   code?: string;
   d1: D1Call[];
 }
@@ -42,7 +47,7 @@ function hostedRow(serverId: string, owner: string, desired: string, observed: s
 
 function seedSql(): string {
   return [
-    ...[OWNER, OTHER].map(
+    ...[OWNER, OTHER, LISTER].map(
       (id) =>
         `INSERT INTO users(id, identity_key, email, name, created_at, updated_at) VALUES (${quote(id)}, ${quote(`email:${id}@example.test`)}, ${quote(`${id}@example.test`)}, ${quote(id)}, 1, 1);`,
     ),
@@ -51,6 +56,9 @@ function seedSql(): string {
     hostedRow("hs-ended", OWNER, "stopped", "stopped"),
     hostedRow("hs-deleted", OWNER, "deleted", "stopped"),
     hostedRow("hs-other", OTHER, "running", "running"),
+    hostedRow("hs-list-a", LISTER, "running", "running"),
+    hostedRow("hs-list-b", LISTER, "idle", "running"),
+    hostedRow("hs-list-gone", LISTER, "deleted", "stopped"),
   ].join("\n");
 }
 
@@ -146,7 +154,18 @@ const routeState = (hostId: string): ProbeRequest => ({ op: "route-state", hostI
 const status = (userId: string, serverId: string): ProbeRequest => ({ op: "status", userId, serverId });
 const register = (userId: string, hostId: string): ProbeRequest => ({ op: "register", userId, hostId });
 const fields = (result: ProbeResult): ProbeFields =>
-  result.value && typeof result.value === "object" ? result.value : {};
+  result.value && typeof result.value === "object" && !Array.isArray(result.value) ? result.value : {};
+const list = (userId: string, bookmark?: string): ProbeRequest => ({
+  op: "list",
+  userId,
+  ...(bookmark ? { bookmark } : {}),
+});
+const LIST_ON: ProbeOptions = { cuts: "on", listCache: "on", sessionBookmark: REPLICA_BOOKMARK };
+const LIST_OFF: ProbeOptions = { cuts: "on", listCache: "off", sessionBookmark: REPLICA_BOOKMARK };
+const listed = (result: ProbeResult, expected: readonly string[]) =>
+  result.status === 200 &&
+  Array.isArray(result.value) &&
+  JSON.stringify([...result.value].sort()) === JSON.stringify([...expected].sort());
 
 async function routeStateCuts(probe: Probe) {
   const offFirst = await probe(OFF, routeState("self-a"));
@@ -312,17 +331,90 @@ async function sameMixReads(probe: Probe) {
   return reads;
 }
 
+async function listCache(probe: Probe) {
+  const offFirst = await probe(LIST_OFF, list(LISTER));
+  const offSecond = await probe(LIST_OFF, list(LISTER));
+  check(
+    "list off: each server list reads hosted_servers",
+    listed(offFirst, LISTED) &&
+      listed(offSecond, LISTED) &&
+      hostedReads(offFirst).length === 1 &&
+      hostedReads(offSecond).length === 1,
+    { first: summary(offFirst), second: summary(offSecond) },
+  );
+  const onFirst = await probe(LIST_ON, list(LISTER));
+  const onSecond = await probe(LIST_ON, list(LISTER));
+  check(
+    "list on: a repeated server list makes 0 D1 queries and gives the same servers as off",
+    listed(onFirst, LISTED) &&
+      listed(onSecond, LISTED) &&
+      hostedReads(onFirst).length === 1 &&
+      onSecond.d1.length === 0,
+    { first: summary(onFirst), second: summary(onSecond) },
+  );
+  const newer = await probe(LIST_ON, list(LISTER, NEWER_BOOKMARK));
+  check(
+    `list on: a client bookmark that is newer than the cached read (${REPLICA_BOOKMARK}) reads D1`,
+    listed(newer, LISTED) && hostedReads(newer).length === 1,
+    summary(newer),
+  );
+  const older = await probe(LIST_ON, list(LISTER, OLDER_BOOKMARK));
+  check(
+    "list on: a client bookmark that is older than the cached read uses the cache",
+    listed(older, LISTED) && older.d1.length === 0,
+    summary(older),
+  );
+  const other = await probe(LIST_ON, list(OTHER));
+  check(
+    "list on: a different account does not get the cached list of the first account",
+    listed(other, ["hs-other"]) && hostedReads(other).length === 1,
+    summary(other),
+  );
+  const refused = await probe(LIST_ON, {
+    op: "delete",
+    userId: LISTER,
+    serverId: "hs-list-a",
+    confirmName: "wrong-name",
+  });
+  const afterAction = await probe(LIST_ON, list(LISTER));
+  check(
+    "list on: a server action of the account removes its cached list, and the next list reads D1",
+    refused.status === 400 &&
+      fields(refused).code === "hosted_server_confirm_mismatch" &&
+      listed(afterAction, LISTED) &&
+      hostedReads(afterAction).length === 1,
+    { action: summary(refused), list: summary(afterAction) },
+  );
+  const reads = { off: 0, on: 0 };
+  for (const [mode, options] of [
+    ["off", LIST_OFF],
+    ["on", LIST_ON],
+  ] as const) {
+    if (mode === "on")
+      await probe(options, { op: "delete", userId: LISTER, serverId: "hs-list-b", confirmName: "wrong-name" });
+    for (let index = 0; index < 5; index += 1) reads[mode] += hostedReads(await probe(options, list(LISTER))).length;
+  }
+  check(
+    "list on: 5 server lists in a row read hosted_servers 1 time, off reads 5 times",
+    reads.on === 1 && reads.off === 5,
+    reads,
+  );
+  return reads;
+}
+
 await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
 const worker = await startProbe();
 let failure: unknown = null;
 let hostedServerReads: unknown = null;
+let listReads: unknown = null;
 try {
   const probe = caller(worker);
   await routeStateCuts(probe);
   await statusCuts(probe);
   await reservationCuts(probe);
   hostedServerReads = await sameMixReads(probe);
+  listReads = await listCache(probe);
 } catch (error) {
   failure = error;
 } finally {
@@ -333,6 +425,7 @@ const report = {
   passed,
   ...(failure === null ? {} : { failure: failure instanceof Error ? failure.stack : String(failure) }),
   hostedServerReads,
+  listReads,
   steps,
 };
 await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);

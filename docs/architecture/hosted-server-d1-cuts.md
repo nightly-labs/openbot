@@ -69,7 +69,41 @@ runs.
   throttle of `last_active_at` conflicts with the 7-minute resize and the 15-minute idle rules.
 - Cursor in the pool cron: the tick is about 14 q/min and already has `LIMIT 20`. A cursor lowers
   rows read, not queries.
-- A cache of the list: each tick state change would need a purge.
+- A long cache of the list: a tick, a webhook or an operator changes the state of a server and does
+  not purge the list. The [list cache](#hosted-server-list-cache) keeps the list for 5 s only.
+
+## Hosted server list cache
+
+The `hosted-list` member of `TRUTH_ADD_BACK_CUTS` (see
+[Add-back cuts](host-truth-shadow.md#add-back-cuts)) keeps the answer of `list`
+(`GET /v2/hosting/servers/`) in the Cache API. The production Worker has 128 text bindings, which is
+the limit, so this cut has no var of its own. Production (`list`) and `env.preview` (`off`) do not
+have the cut. `env.test` has it. Code: `apps/auth-api/src/server/hosted-list-cache.ts`.
+
+- **Entry.** The key is `owner:<userId>` (cache `hosted-list`). The value is the server summaries
+  and the D1 bookmark of the read. The life of an entry is 5 s, in one location.
+- **Bookmark rule.** A request whose client bookmark is newer than the bookmark of the entry does not
+  use the entry. It reads D1. So a client that wrote in another location sees its write.
+- **Purge.** Create, checkout, lifecycle (cancel, keep, delete), delete, wake and restart purge the
+  entry of the user in the same location when they end, also when they fail.
+- **Not cached.** `available` is calculated on each request. Billing, start, stop, wake, ownership,
+  status and route paths do not read this cache.
+- **Worst stale time.** 5 s in one location. Only a change that the user did not make in this
+  location is late: a tick, a webhook, an operator, or another member or location. A write of the
+  user shows at once (purge or bookmark rule).
+- **Failure.** A Cache API failure is a miss, and the read asks D1, as without the cut.
+
+Measured cause (2026-12-11, 13:50 to 14:50 UTC): the list query ran about 2,461 times each minute on
+a replica. About 2,253 of these came from 2 desktop clients (OpenBot 0.87 and 0.88) that send
+`GET /v2/hosting/servers/` in a loop. All other users made about 250 each minute. With the cut, a
+client in a loop makes at most 12 list reads each minute in one location. Expected saving at that
+peak: about 2,200 replica queries each minute.
+
+The E2E `bun run test:hosted-server-d1-cuts` checks the list with the cut on and off: off reads D1 on
+each list, on reads D1 1 time for 5 lists, a newer client bookmark reads D1, another account does not
+get the entry, and a server action purges the entry.
+
+Rollback: remove `hosted-list` from `TRUTH_ADD_BACK_CUTS`.
 
 ## Expected saving
 
