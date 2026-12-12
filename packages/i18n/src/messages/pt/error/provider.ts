@@ -540,6 +540,10 @@ export const messages = {
   "error.provider.acpSignInStopped": "O login parou antes de terminar.",
   "error.provider.geminiNoBrowserUseCode":
     "Este computador não tem um navegador para o login do Google. Escolha “Entrar com código”, abra o link em qualquer dispositivo e cole o código.",
+  "error.provider.geminiOtherDeviceUseCode":
+    "O Gemini só pode mostrar a página de login no computador que o executa. Escolha “Entrar com código”, abra o link em qualquer dispositivo e cole o código.",
+  "error.provider.geminiOtherDeviceAccount":
+    "O Gemini só pode mostrar a página de login no computador que o executa. Adicione esta conta nesse computador.",
   "error.provider.geminiBrowserUnavailable":
     "O Gemini não conseguiu abrir a página de login. Instale um navegador e o xdg-utils, depois conecte a partir de uma sessão de área de trabalho neste computador anfitrião. Um servidor sem área de trabalho não consegue concluir este login.",
   "error.provider.geminiBrowserOpenFailed":
@@ -684,6 +688,7 @@ export const messages = {
   "error.provider.museRequestUnsupported": "Requisição de servidor Muse não suportada.",
   "error.provider.museConnectionFailed":
     "A conexão com o Muse falhou. Retome a conversa para recuperar o histórico salvo.",
+  "error.provider.museChatStopped": "O Muse parou durante esta resposta. Envie sua mensagem novamente.",
   "error.provider.museUnknownSession": "Sessão Muse desconhecida.",
   "error.provider.museInvalidToolResult": "Resultado de ferramenta do OpenBot inválido.",
   "error.provider.museMcpRequired": "O Muse precisa suportar servidores MCP de sessão.",

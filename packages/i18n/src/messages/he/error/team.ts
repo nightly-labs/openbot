@@ -149,6 +149,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "החיבור הזה לא תומך בגודל הכיווץ של Claude.",
   "error.team.contextCompactionSizesUnsupported": "החיבור הזה לא תומך בגודל הכיווץ של הספק הזה.",
   "error.team.cacheExpiryCompactionUnsupported": "החיבור הזה לא תומך בכיווץ לפני שהמטמון פג.",
+  "error.team.promptSuggestionsUnsupported": "החיבור הזה לא תומך בהצעות להודעה הבאה.",
   "error.team.mediaApprovalCreditsUnsupported": "החיבור הזה לא תומך בסף אישור הקרדיטים.",
   "error.team.mediaApprovalCreditsInvalid": "יש להזין מספר שלם של קרדיטים בין 0 ל־100,000.",
   "error.team.googleAppsUsageUnsupported": "החיבור הזה לא תומך בשימוש באפליקציות של Google.",

@@ -1496,6 +1496,10 @@ export const messages = {
     "Gdy czat z kontekstem 100K lub więcej tokenów jest nieaktywny z pamięcią podręczną na 1 godzinę, agent kompaktuje kontekst przed jej wygaśnięciem. Wtedy następna wiadomość nie czyta całego kontekstu ponownie bez pamięci podręcznej.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Nie udało się wczytać ustawienia kompaktowania tego serwera.",
+  "mobile.server.providers.promptSuggestions": "Sugeruj następną wiadomość",
+  "mobile.server.providers.promptSuggestionsHint":
+    "Po odpowiedzi Claude lub Codex pole wiadomości pokazuje sugerowaną następną wiadomość. Każda sugestia zużywa jedno dodatkowe krótkie zapytanie do modelu.",
+  "mobile.server.providers.promptSuggestionsLoadFailed": "Nie udało się wczytać ustawienia sugestii tego serwera.",
   "mobile.server.providers.compactWindow": "Kompaktuj czaty przy",
   "mobile.server.providers.compactWindowHint":
     "Claude Code streszcza starsze tury czatu, gdy czat osiągnie ten rozmiar. Mniej to szybsze i tańsze tury. Więcej zachowuje więcej szczegółów. Model z mniejszym oknem kompaktuje przy własnym limicie.",

@@ -162,6 +162,7 @@ import {
   getHostModelVisibility,
   getHostPersonality,
   getHostPromptCacheTtl,
+  getHostPromptSuggestions,
   getHostProviderEnvironment,
   getHostReleaseStatus,
   getHostRemoteChatContent,
@@ -185,6 +186,7 @@ import {
   setHostModelVisibility,
   setHostPersonality,
   setHostPromptCacheTtl,
+  setHostPromptSuggestions,
   setHostProviderEnvironment,
   setHostRemoteChatContent,
   setHostSharedInstructions,
@@ -355,6 +357,7 @@ import {
   createAgentMessageDeleteAccess,
   readerCanDeleteMessage,
 } from "../conversation/message-delete-access";
+import { createPromptSuggestionTracker } from "../conversation/prompt-suggestions";
 import { webEventRoutinesApi } from "../conversation/routine-webhooks-api";
 import { absentSentMessageIds } from "../conversation/stores/pending-send-store";
 import { trackUsageLimitShown, usageLimitAskFrom } from "../conversation/usage-limit-ask";
@@ -422,6 +425,7 @@ import type { HostContextCompactionSizesCalls } from "../settings/provider-conte
 import type { HostProviderEnvironmentCalls } from "../settings/provider-environment";
 import type { HostModelVisibilityCalls } from "../settings/provider-model-visibility";
 import type { HostPromptCacheTtlCalls } from "../settings/provider-prompt-cache";
+import type { HostPromptSuggestionsCalls } from "../settings/provider-prompt-suggestions";
 import { createCommunityCardVisibility } from "../sidebar/community-card";
 import { createSidebarAlertCards, SidebarAlertCards } from "../sidebar/SidebarAlertCards";
 import { ServerUpgradeOffer } from "../sidebar/server-upgrade-offer";
@@ -2217,6 +2221,14 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         setHostCacheExpiryCompaction(hostRequest(serverId), enabled).pipe(Effect.mapError((error) => error.cause)),
       ),
   };
+  const hostPromptSuggestionsCalls: HostPromptSuggestionsCalls = {
+    getPromptSuggestions: async (serverId) =>
+      runTeamEffect(getHostPromptSuggestions(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
+    setPromptSuggestions: async (enabled, serverId) =>
+      runTeamEffect(
+        setHostPromptSuggestions(hostRequest(serverId), enabled).pipe(Effect.mapError((error) => error.cause)),
+      ),
+  };
   const hostClaudeUserSetupCalls: HostClaudeUserSetupCalls = {
     getClaudeUserSetup: (serverId) =>
       hostRequest(serverId)("POST", CLAUDE_USER_SETUP_ROUTES.settings, decodeClaudeUserSetupResponse, {}),
@@ -2537,9 +2549,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const errorBanners = createTurnErrorBanners();
   const isMainThread = (agentId: string, threadId: string) =>
     workspace.state.agents.some((agent) => agent.id === agentId && agent.threadId === threadId);
+  const trackPromptSuggestion = createPromptSuggestionTracker(controller);
   onCleanup(
     workspace.onHostEvent((event) => {
       const serverId = server()?.id;
+      if (serverId) trackPromptSuggestion(event, serverId, isMainThread);
       if (event.type === "turn-started") {
         if (serverId && isMainThread(event.agentId, event.threadId))
           errorBanners.noteTurnStarted(composerDraftKey({ agentId: event.agentId, serverId }));
@@ -4385,6 +4399,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         browsingMemory={{ calls: hostBrowsingMemoryCalls }}
                         hostPromptCacheTtl={{ calls: hostPromptCacheTtlCalls }}
                         claudeUserSetup={{ calls: hostClaudeUserSetupCalls }}
+                        promptSuggestions={{ calls: hostPromptSuggestionsCalls }}
                         compactionSizes={{ calls: hostContextCompactionSizesCalls }}
                         providerEnvironment={{ calls: hostProviderEnvironmentCalls }}
                         hostModelVisibility={{ calls: hostModelVisibilityCalls }}

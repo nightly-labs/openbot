@@ -159,6 +159,8 @@ export interface ChatComposerProps {
   voiceAvatar?: ReactNode;
   voicePalette?: VoicePalette;
   contextMeter?: ComposerContextMeter;
+  promptSuggestion?: string | null;
+  onPromptSuggestionUsed?: () => void;
 }
 
 const NO_FILES: ChatAttachments["items"] = [];
@@ -230,6 +232,8 @@ export const ChatComposer = memo(function ChatComposer({
   voiceAvatar,
   voicePalette,
   contextMeter,
+  promptSuggestion = null,
+  onPromptSuggestionUsed,
 }: ChatComposerProps) {
   const { t, format, sourceText } = useText();
   const still = useSharedValue(0);
@@ -282,6 +286,8 @@ export const ChatComposer = memo(function ChatComposer({
   const dictationPresence = dictation?.presence ?? still;
   const dictationMic = Boolean(dictation?.available);
   const micSlack = dictationMic ? (CONTROL_SIZE + CONTROL_GAP) / 2 : 0;
+  const shownSuggestion =
+    promptSuggestion && !draft && files.length === 0 && !disabled && !voiceOpen && !dictating ? promptSuggestion : null;
   const focusedReplyVersion = useRef(0);
   useEffect(() => {
     if (isFocused && !disabled && replyTarget && focusedReplyVersion.current !== replyFocusVersion) {
@@ -397,7 +403,7 @@ export const ChatComposer = memo(function ChatComposer({
   const [placeholderWidth, setPlaceholderWidth] = useState(0);
   const placeholderText = dictating
     ? t("mobile.chat.voice.listening")
-    : (placeholder ?? t("mobile.chat.composer.ask", { name: agentName }));
+    : (shownSuggestion ?? placeholder ?? t("mobile.chat.composer.ask", { name: agentName }));
   const cardWidth = barWidth - BAR_INSET * 2;
   const restHeight = restingComposerHeight(fontScale);
   const restControlOffset = (TOOLBAR_HEIGHT - restHeight) / 2;
@@ -709,6 +715,7 @@ export const ChatComposer = memo(function ChatComposer({
       sendGate.focus();
       return false;
     }
+    onPromptSuggestionUsed?.();
     if (fieldFocused) input?.blur();
     return accepted;
   }
@@ -1036,6 +1043,11 @@ export const ChatComposer = memo(function ChatComposer({
                       ref={inputRef}
                       nativeID="chat-composer-input"
                       accessibilityLabel={t("mobile.chat.composer.messageAgent", { name: agentName })}
+                      accessibilityHint={
+                        shownSuggestion
+                          ? t("mobile.chat.composer.suggestionHint", { text: shownSuggestion })
+                          : undefined
+                      }
                       accessibilityState={{ disabled: disabled || voiceOpen || dictationBusy || sendingDictation }}
                       accessibilityElementsHidden={voiceOpen}
                       importantForAccessibility={voiceOpen ? "no-hide-descendants" : "auto"}
@@ -1075,6 +1087,16 @@ export const ChatComposer = memo(function ChatComposer({
                           return;
                         }
                         sendGate.edit();
+                        if (shownSuggestion && text === " " && !latestTextRef.current) {
+                          const position = mentionDraft(shownSuggestion).text.length;
+                          latestTextRef.current = shownSuggestion;
+                          onChangeDraft(shownSuggestion);
+                          setField((current) => typedComposerField(current, text));
+                          setCursor(position);
+                          pendingCursor.current = position;
+                          void haptics.selection();
+                          return;
+                        }
                         const pasted = attachments ? largePastedText(latestTextRef.current, text) : null;
                         if (pasted && attachments) {
                           latestTextRef.current = text;
@@ -1148,14 +1170,28 @@ export const ChatComposer = memo(function ChatComposer({
                     ]}
                   >
                     <LayoutAnimationConfig skipEntering skipExiting>
-                      <Animated.View key={placeholderText} entering={PLACEHOLDER_IN} exiting={PLACEHOLDER_OUT}>
+                      <Animated.View
+                        key={placeholderText}
+                        entering={PLACEHOLDER_IN}
+                        exiting={PLACEHOLDER_OUT}
+                        style={{ flexDirection: "row", alignItems: "center", maxWidth: "100%" }}
+                      >
                         <NativeText
                           numberOfLines={1}
                           className="font-sans"
-                          style={{ color: String(muted), fontSize: 16, lineHeight: 22 }}
+                          style={{ flexShrink: 1, color: String(muted), fontSize: 16, lineHeight: 22 }}
                         >
                           {placeholderText}
                         </NativeText>
+                        {shownSuggestion && focused ? (
+                          <NativeText
+                            numberOfLines={1}
+                            className="font-sans"
+                            style={{ flexShrink: 0, marginStart: 8, color: String(muted), fontSize: 13, opacity: 0.7 }}
+                          >
+                            {t("mobile.chat.composer.suggestionUse")}
+                          </NativeText>
+                        ) : null}
                       </Animated.View>
                     </LayoutAnimationConfig>
                   </Animated.View>

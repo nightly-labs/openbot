@@ -149,6 +149,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "การเชื่อมต่อนี้ไม่รองรับขนาดการบีบอัดของ Claude",
   "error.team.contextCompactionSizesUnsupported": "การเชื่อมต่อนี้ไม่รองรับขนาดการบีบอัดของผู้ให้บริการนี้",
   "error.team.cacheExpiryCompactionUnsupported": "การเชื่อมต่อนี้ไม่รองรับการบีบอัดก่อนแคชหมดอายุ",
+  "error.team.promptSuggestionsUnsupported": "การเชื่อมต่อนี้ไม่รองรับการแนะนำข้อความถัดไป",
   "error.team.mediaApprovalCreditsUnsupported": "การเชื่อมต่อนี้ไม่รองรับขีดจำกัดการอนุมัติเครดิต",
   "error.team.mediaApprovalCreditsInvalid": "ป้อนจำนวนเครดิตเป็นจำนวนเต็มตั้งแต่ 0 ถึง 100,000",
   "error.team.googleAppsUsageUnsupported": "การเชื่อมต่อนี้ไม่รองรับการใช้งานแอป Google",

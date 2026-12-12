@@ -156,6 +156,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "Это подключение не поддерживает размер сжатия Claude.",
   "error.team.contextCompactionSizesUnsupported": "Это подключение не поддерживает размер сжатия для этого провайдера.",
   "error.team.cacheExpiryCompactionUnsupported": "Это подключение не поддерживает сжатие до истечения кэша.",
+  "error.team.promptSuggestionsUnsupported": "Это подключение не поддерживает подсказки следующего сообщения.",
   "error.team.mediaApprovalCreditsUnsupported": "Это подключение не поддерживает порог подтверждения кредитов.",
   "error.team.mediaApprovalCreditsInvalid": "Введите целое число кредитов от 0 до 100 000.",
   "error.team.googleAppsUsageUnsupported": "Это подключение не поддерживает использование приложений Google.",

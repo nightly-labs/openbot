@@ -1401,6 +1401,11 @@ export const messages = {
     "Quand une discussion avec 100K jetons de contexte ou plus est inactive avec un cache d’1 heure, l’agent compacte le contexte avant l’expiration du cache. Le message suivant ne relit alors pas tout le contexte sans cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Impossible de charger le réglage de compactage de ce serveur.",
+  "mobile.server.providers.promptSuggestions": "Suggérer le message suivant",
+  "mobile.server.providers.promptSuggestionsHint":
+    "Après une réponse de Claude ou Codex, la zone de saisie propose un message suivant. Chaque suggestion utilise une courte requête de modèle en plus.",
+  "mobile.server.providers.promptSuggestionsLoadFailed":
+    "Impossible de charger le réglage des suggestions de ce serveur.",
   "mobile.server.providers.compactWindow": "Compacter les chats à",
   "mobile.server.providers.compactWindowHint":
     "Claude Code résume les anciens tours d’un chat quand le chat atteint cette taille. Plus bas garde des tours rapides et économiques. Plus haut garde plus de détails. Un modèle avec une fenêtre plus petite compacte à sa propre limite.",

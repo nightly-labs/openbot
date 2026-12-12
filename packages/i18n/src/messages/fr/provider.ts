@@ -327,6 +327,11 @@ export const messages = {
   "provider.settings.cacheExpiryCompactionDescription":
     "Quand une discussion avec 100K jetons de contexte ou plus est inactive avec un cache d’1 heure, l’agent compacte le contexte avant l’expiration du cache. Le message suivant ne relit alors pas tout le contexte sans cache.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "Impossible de charger le réglage de compactage de ce serveur.",
+  "provider.settings.suggestions": "Suggestions",
+  "provider.settings.promptSuggestions": "Suggérer le message suivant",
+  "provider.settings.promptSuggestionsDescription":
+    "Après une réponse de Claude ou Codex, la zone de saisie propose un message suivant. Appuyez sur Tab pour l’utiliser. Chaque suggestion utilise une courte requête de modèle en plus.",
+  "provider.settings.promptSuggestionsLoadFailed": "Impossible de charger le réglage des suggestions de ce serveur.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Utiliser ma configuration Claude Code",
   "provider.settings.claudeUserSetupDescription":

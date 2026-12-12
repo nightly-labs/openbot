@@ -562,6 +562,11 @@ import {
   withPromptQuestionDetails,
 } from "@openbot/contracts/team-protocol/prompt-detail-v1";
 import {
+  PROMPT_SUGGESTION_CAPABILITY,
+  PROMPT_SUGGESTION_CODECS,
+  PROMPT_SUGGESTION_ROUTES,
+} from "@openbot/contracts/team-protocol/prompt-suggestion-v1";
+import {
   PROVIDER_ACCOUNT_CODE_CAPABILITY,
   PROVIDER_ACCOUNT_CODE_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-account-code-v1";
@@ -862,6 +867,10 @@ import { NearMemberSigning } from "../src/main/near-wallet-service";
 import { NotificationRulesStore } from "../src/main/notification-rules-store";
 import type { PasswordManagerDriver } from "../src/main/password-managers/driver";
 import { PasswordManagersService } from "../src/main/password-managers/password-managers-service";
+import {
+  createPromptSuggestionsPreferenceStore,
+  promptSuggestionsControl,
+} from "../src/main/prompt-suggestions-preference-store";
 import { ProviderAccountsHost } from "../src/main/provider-accounts-host";
 import { ProviderCredentialStore } from "../src/main/provider-credential-store";
 import {
@@ -4033,6 +4042,9 @@ try {
       ),
       cacheExpiryCompaction: cacheExpiryCompactionControl(
         createCacheExpiryCompactionPreferenceStore(join(root, "cache-expiry-compaction.json")),
+      ),
+      promptSuggestions: promptSuggestionsControl(
+        createPromptSuggestionsPreferenceStore(join(root, "prompt-suggestions.json")),
       ),
       claudeCompactWindow,
       contextCompactionSizes,
@@ -13755,6 +13767,56 @@ try {
       member.status === 403 &&
         memberRead.status === 403 &&
         errorIs(noCapability, 400, sourceText("error.team.cacheExpiryCompactionUnsupported")) &&
+        isDeepStrictEqual(unchanged.body, { enabled: false }) &&
+        isDeepStrictEqual(on.body, { enabled: true }),
+      [summary(member), summary(memberRead), summary(noCapability), summary(on)],
+    );
+  }
+
+  {
+    const setup = { token: adaToken, protocol: TEAM_PROTOCOL_V10, capabilities: [PROMPT_SUGGESTION_CAPABILITY] };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, {
+      protocol: TEAM_PROTOCOL_V10,
+      headers: teamCapabilityHeaders(TEAM_PROTOCOL_V10, TEAM_CURRENT_CAPABILITIES),
+    });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const before = await call("POST", PROMPT_SUGGESTION_ROUTES.settings, { ...setup, json: {} });
+    const off = await call("POST", PROMPT_SUGGESTION_ROUTES.update, { ...setup, json: { enabled: false } });
+    const after = await call("POST", PROMPT_SUGGESTION_ROUTES.settings, { ...setup, json: {} });
+    const saved = parseJson(readFileSync(join(root, "prompt-suggestions.json"), "utf8"));
+    check(
+      "the host advertises prompt-suggestion-v1 to a protocol 10 peer only, next message suggestions are on by default, and an admin turns them off, which the host saves",
+      decodeTeamProtocolSupportExpanded(compatibility.body).capabilities.includes(PROMPT_SUGGESTION_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(PROMPT_SUGGESTION_CAPABILITY) &&
+        isDeepStrictEqual(before.body, { enabled: true }) &&
+        isDeepStrictEqual(off.body, { enabled: false }) &&
+        isDeepStrictEqual(after.body, { enabled: false }) &&
+        PROMPT_SUGGESTION_CODECS.get(PROMPT_SUGGESTION_ROUTES.update)?.response(200, off.body) !== undefined &&
+        isDeepStrictEqual(saved, { version: 1, enabled: false }),
+      [summary(compatibility), summary(before), summary(off), summary(after)],
+    );
+    const member = await call("POST", PROMPT_SUGGESTION_ROUTES.update, {
+      ...setup,
+      token: bobToken,
+      json: { enabled: true },
+    });
+    const memberRead = await call("POST", PROMPT_SUGGESTION_ROUTES.settings, {
+      ...setup,
+      token: bobToken,
+      json: {},
+    });
+    const noCapability = await call("POST", PROMPT_SUGGESTION_ROUTES.update, {
+      token: adaToken,
+      protocol: TEAM_PROTOCOL_V10,
+      json: { enabled: true },
+    });
+    const unchanged = await call("POST", PROMPT_SUGGESTION_ROUTES.settings, { ...setup, json: {} });
+    const on = await call("POST", PROMPT_SUGGESTION_ROUTES.update, { ...setup, json: { enabled: true } });
+    check(
+      "a member cannot read or set the suggestion switch (403), a client without prompt-suggestion-v1 gets 400, and neither changes it",
+      member.status === 403 &&
+        memberRead.status === 403 &&
+        errorIs(noCapability, 400, sourceText("error.team.promptSuggestionsUnsupported")) &&
         isDeepStrictEqual(unchanged.body, { enabled: false }) &&
         isDeepStrictEqual(on.body, { enabled: true }),
       [summary(member), summary(memberRead), summary(noCapability), summary(on)],

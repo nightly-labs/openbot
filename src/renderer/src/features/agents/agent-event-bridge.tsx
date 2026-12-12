@@ -43,6 +43,7 @@ import { useConversation } from "../conversation/conversation-context";
 import { useConversationController } from "../conversation/conversation-controller-context";
 import { agentConversationKey, composerDraftKey, promptRequestKey } from "../conversation/conversation-keys";
 import { latestIncomingConversationMessage } from "../conversation/conversation-read-state";
+import { createPromptSuggestionTracker } from "../conversation/prompt-suggestions";
 import { noteSocialFollowReplyCompleted } from "../conversation/social-follow-prompt";
 import { appendTurnStepLine } from "../conversation/turn-step-lines";
 import { serverCanManageMcp } from "../servers/server-capabilities";
@@ -116,7 +117,9 @@ export function AgentEventBridge() {
     applyOwnAgentLevels,
     hostAccountsChanged,
   } = useAgents();
-  const { setConversationErrors, setConversationErrorRuns } = useConversationController();
+  const conversationController = useConversationController();
+  const { setConversationErrors, setConversationErrorRuns } = conversationController;
+  const trackPromptSuggestion = createPromptSuggestionTracker(conversationController);
   const { setUiErrors } = useUiErrors();
   const agentTasks = useAgentTasks();
   const {
@@ -192,6 +195,7 @@ export function AgentEventBridge() {
     ) {
       flushConversationDeltas();
     }
+    trackPromptSuggestion(event, activeServerId(), isMainThread);
     switch (event.type) {
       case "status":
         applyAgentStatus(event.status);

@@ -348,6 +348,7 @@ import {
   TEAM_PROMPT_DETAIL_CAPABILITY,
   withPromptQuestionDetails,
 } from "@openbot/contracts/team-protocol/prompt-detail-v1";
+import { PROMPT_SUGGESTION_CAPABILITY } from "@openbot/contracts/team-protocol/prompt-suggestion-v1";
 import { PROVIDER_ACCOUNT_CODE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-code-v1";
 import {
   PROVIDER_ACCOUNT_API_KEYS_CAPABILITY,
@@ -648,6 +649,7 @@ import { routePendingApproval } from "./team-api/route-pending-approval";
 import { routePendingPrompts } from "./team-api/route-pending-prompts";
 import { routePhoneFeedback } from "./team-api/route-phone-feedback";
 import { routePromptCacheTtl } from "./team-api/route-prompt-cache-ttl";
+import { routePromptSuggestions } from "./team-api/route-prompt-suggestions";
 import {
   routeLiveVoiceAccount,
   routeProviderAccountCode,
@@ -1868,6 +1870,7 @@ export class TeamApiServer {
       if ((await routeClaudeCompactWindow(context, this.#options.admin)) === "handled") return;
       if ((await routeContextCompactionSizes(context, this.#options.admin)) === "handled") return;
       if ((await routeCacheExpiryCompaction(context, this.#options.admin)) === "handled") return;
+      if ((await routePromptSuggestions(context, this.#options.admin)) === "handled") return;
       if ((await routeMediaApprovalCredits(context, this.#options.admin)) === "handled") return;
       if ((await routeGoogleAppsUsage(context, this.#options.admin)) === "handled") return;
       if ((await routeProviderEnvironment(context, this.#options.admin)) === "handled") return;
@@ -4001,6 +4004,7 @@ export class TeamApiServer {
           return this.#options.admin?.contextCompactionSizes !== undefined;
         if (capability === CACHE_EXPIRY_COMPACTION_CAPABILITY)
           return this.#options.admin?.cacheExpiryCompaction !== undefined;
+        if (capability === PROMPT_SUGGESTION_CAPABILITY) return this.#options.admin?.promptSuggestions !== undefined;
         if (capability === MEDIA_APPROVAL_CREDITS_CAPABILITY)
           return this.#options.admin?.mediaApprovalCredits !== undefined;
         if (capability === GOOGLE_APPS_USAGE_CAPABILITY) return this.#options.admin?.googleAppsUsage !== undefined;
@@ -4427,6 +4431,7 @@ function eventCapability(event: AgentEvent): TeamCurrentCapability | null {
   if (event.type === "message-pins-changed") return MESSAGE_PINS_CAPABILITY;
   if (event.type === "model-switch-error") return MODEL_SWITCH_ERROR_CAPABILITY;
   if (event.type === "usage-limit-reached") return USAGE_LIMIT_EVENT_CAPABILITY;
+  if (event.type === "prompt-suggestion") return PROMPT_SUGGESTION_CAPABILITY;
   if (event.type === "hidden-agents-changed") return AGENT_HIDDEN_CAPABILITY;
   if (event.type === "agent-colors-changed") return AGENT_COLORS_CAPABILITY;
   if (event.type === "agent-voices-changed") return AGENT_VOICES_CAPABILITY;

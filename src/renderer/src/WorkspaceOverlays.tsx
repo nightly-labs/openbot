@@ -1046,6 +1046,7 @@ function ServerSettings() {
           browsingMemory={{}}
           hostPromptCacheTtl={{}}
           claudeUserSetup={{}}
+          promptSuggestions={{}}
           compactionSizes={{}}
           providerEnvironment={{}}
           hostModelVisibility={{}}

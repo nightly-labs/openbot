@@ -334,6 +334,12 @@ export const messages = {
     "Quando una chat con 100K o più token di contesto è inattiva con una cache di 1 ora, l’agente compatta il contesto prima della scadenza della cache. Così il messaggio successivo non rilegge tutto il contesto senza cache.",
   "provider.settings.cacheExpiryCompactionLoadFailed":
     "Impossibile caricare l’impostazione di compattazione di questo server.",
+  "provider.settings.suggestions": "Suggerimenti",
+  "provider.settings.promptSuggestions": "Suggerisci il messaggio successivo",
+  "provider.settings.promptSuggestionsDescription":
+    "Dopo una risposta di Claude o Codex, la casella di testo mostra un messaggio successivo suggerito. Premi Tab per usarlo. Ogni suggerimento usa una breve richiesta al modello in più.",
+  "provider.settings.promptSuggestionsLoadFailed":
+    "Impossibile caricare l’impostazione dei suggerimenti di questo server.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Usa la mia configurazione di Claude Code",
   "provider.settings.claudeUserSetupDescription":

@@ -59,7 +59,7 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
   onLoggedOut?: () => void;
   logoutOnly?: boolean;
   signOutMethod?: AcpExtensionMethod | undefined;
-  openSignInPage?: { site: SignInPageSite; open: (url: string) => Promise<void> };
+  openSignInPage?: { site: SignInPageSite; open: (url: string) => Promise<void>; otherDevice?: string };
   privateTemp?: ProviderTempOptions | undefined;
   launchProcess?: ProcessLaunch | undefined;
   onSignInUrl?: (url: string) => void;
@@ -138,23 +138,31 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
                 : "error.provider.geminiBrowserOpenFailed",
           ),
         );
+      let pagesRead = 0;
+      const openPage = (page: string) => {
+        registerSecretValue(page);
+        void Promise.resolve()
+          .then(() => {
+            if (!settled) return signInPage?.open(page);
+          })
+          .catch(browserFailed);
+      };
       const readSignInPage = () => {
         if (settled || opened || !opener || !signInPage) return;
         void readFile(join(opener, OPENER_PAGE), "utf8").then(
           (text) => {
-            const end = text.indexOf("\n");
-            if (settled || opened || end < 0) return;
-            const url = URL.parse(text.slice(0, end).trim());
+            const line = text.split("\n").slice(0, -1)[pagesRead];
+            if (settled || opened || line === undefined) return;
+            pagesRead += 1;
+            const url = URL.parse(line.trim());
+            if (url && pagesRead === 1 && signInPage.site === "google" && isGoogleLocalSignInPage(url)) {
+              if (signInPage.otherDevice) return signInFailed(signInPage.otherDevice);
+              return openPage(url.toString());
+            }
             if (!url || !SIGN_IN_PAGES[signInPage.site](url) || url.username || url.password) return browserFailed();
             opened = true;
-            const page = SIGN_IN_PAGE_LINKS[signInPage.site](url);
             registerSecretValue(url.toString());
-            registerSecretValue(page);
-            void Promise.resolve()
-              .then(() => {
-                if (!settled) return signInPage.open(page);
-              })
-              .catch(browserFailed);
+            openPage(SIGN_IN_PAGE_LINKS[signInPage.site](url));
           },
           () => undefined,
         );
@@ -289,6 +297,20 @@ const OPENER_POLL_MS = 250;
 const OPENER_PAGE = "page";
 
 const GOOGLE_SIGN_IN_PATHS = new Set(["/o/oauth2/auth", "/o/oauth2/v2/auth"]);
+
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+export function isGoogleLocalSignInPage(url: URL): boolean {
+  return (
+    url.protocol === "http:" &&
+    LOOPBACK_HOSTS.has(url.hostname) &&
+    url.port !== "" &&
+    url.pathname === "/onboarding" &&
+    url.searchParams.has("acpOnboarding") &&
+    !url.username &&
+    !url.password
+  );
+}
 
 export type SignInPageSite = "google" | "devin";
 

@@ -492,7 +492,7 @@ sessions, the revoke trigger) stay on D1 and reach the object through the inline
 ### Add-back cuts
 
 `TRUTH_ADD_BACK_CUTS` (`truth-add-back-cuts.ts`) lowers the main D1 queries that the object source
-adds back. It is `list` in production (from 2026-12-07), `list-store,claim` in env.test and `off` in env.preview
+adds back. It is `list` in production (from 2026-12-07), `list-store,hosted-list,claim` in env.test and `off` in env.preview
 of `wrangler.jsonc`. The value is `on` (all cuts), `off`, or a list of
 cut names separated by commas:
 
@@ -569,6 +569,9 @@ cut names separated by commas:
   hibernation does not read D1. Each sign-in notice clears it, and a poll of a waiting request that
   the list does not show clears it too. The cut is off in production and on in env.test. See
   [Stored empty list](extension-sign-in.md#stored-empty-list).
+- **`hosted-list`.** The hosted server list (`GET /v2/hosting/servers/`) keeps the servers of each
+  owner in the colo Cache API for 5 s. See
+  [Hosted server list cache](hosted-server-d1-cuts.md#hosted-server-list-cache).
 - **`claim`.** This cut lowers the primary statements of the `remote_auth_events` delivery
   (`remote-control-plane.ts`). A flush (`#flushAuthEvents`) that has no leased event and no unleased
   row does not claim. Before the cut, each such flush ran one claim `UPDATE` on the primary. A host

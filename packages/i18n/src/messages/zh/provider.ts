@@ -360,6 +360,11 @@ export const messages = {
   "provider.settings.cacheExpiryCompactionDescription":
     "当上下文达到 10 万个令牌或更多的聊天在 1 小时缓存下处于空闲状态时，智能体会在缓存过期前压缩上下文。这样下一条消息就不会在没有缓存的情况下重新读取完整上下文。",
   "provider.settings.cacheExpiryCompactionLoadFailed": "无法加载此服务器的压缩设置。",
+  "provider.settings.suggestions": "建议",
+  "provider.settings.promptSuggestions": "建议下一条消息",
+  "provider.settings.promptSuggestionsDescription":
+    "Claude 或 Codex 回复后，输入框会显示建议的下一条消息。按 Tab 键即可使用。每条建议会多使用一次简短的模型请求。",
+  "provider.settings.promptSuggestionsLoadFailed": "无法加载此服务器的建议设置。",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "使用我的 Claude Code 配置",
   "provider.settings.claudeUserSetupDescription":

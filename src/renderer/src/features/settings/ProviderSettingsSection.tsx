@@ -60,6 +60,7 @@ import {
   type ProviderPromptCache,
   type ProviderSettingsDetail,
   ProviderSettingsPage,
+  type ProviderSwitchSetting,
 } from "@openbot/ui/features/settings/ProviderSettingsPage";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
@@ -77,6 +78,7 @@ import { createProviderEnvironment, type ProviderEnvironmentSource } from "./pro
 import { createHostDefaultProvider, type HostDefaultProviderSource } from "./provider-host-default";
 import { createProviderModelVisibility, type ProviderModelVisibilitySource } from "./provider-model-visibility";
 import { createProviderPromptCache, type ProviderPromptCacheSource } from "./provider-prompt-cache";
+import { createProviderPromptSuggestions, type ProviderPromptSuggestionsSource } from "./provider-prompt-suggestions";
 import { createSettingsGeneralStore, type SettingsGeneralStore } from "./stores/general-store";
 
 interface DefaultProviderSettings extends Pick<AppSetupState, "preferredProvider" | "preferredModel"> {
@@ -118,6 +120,7 @@ interface ProviderSettingsSectionProps {
   onDetailChange?: ((detail: ProviderSettingsDetail | null) => void) | undefined;
   promptCache?: ProviderPromptCache | undefined;
   claudeUserSetup?: ProviderClaudeUserSetup | undefined;
+  promptSuggestions?: ProviderSwitchSetting | undefined;
   compactionSize?: ((provider: AgentProviderId) => ProviderCompactionSize | undefined) | undefined;
   environment?: ((provider: AgentProviderId) => ProviderEnvironmentControl | undefined) | undefined;
   modelVisibility?: ((provider: AgentProviderId) => ProviderModelVisibilityControl) | undefined;
@@ -296,6 +299,7 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
         onDetailChange={props.onDetailChange}
         promptCache={props.promptCache}
         claudeUserSetup={props.claudeUserSetup}
+        promptSuggestions={props.promptSuggestions}
         compactionSize={props.compactionSize}
         environment={props.environment}
         modelVisibility={props.modelVisibility}
@@ -547,6 +551,7 @@ export function HostProviderSettingsPanel(
     onDetailChange?: ((detail: ProviderSettingsDetail | null) => void) | undefined;
     promptCache?: ProviderPromptCacheSource | undefined;
     claudeUserSetup?: ProviderClaudeUserSetupSource | undefined;
+    promptSuggestions?: ProviderPromptSuggestionsSource | undefined;
     compactionSizes?: ProviderContextCompactionSizesSource | undefined;
     providerEnvironment?: ProviderEnvironmentSource | undefined;
     modelVisibility?: ProviderModelVisibilitySource | undefined;
@@ -564,6 +569,10 @@ export function HostProviderSettingsPanel(
   );
   const claudeUserSetup = createProviderClaudeUserSetup(
     () => props.claudeUserSetup,
+    () => props.agentStatus,
+  );
+  const promptSuggestions = createProviderPromptSuggestions(
+    () => props.promptSuggestions,
     () => props.agentStatus,
   );
   const compactionSize = createProviderContextCompactionSizes(
@@ -648,6 +657,7 @@ export function HostProviderSettingsPanel(
         onDetailChange={props.onDetailChange}
         promptCache={promptCache()}
         claudeUserSetup={claudeUserSetup()}
+        promptSuggestions={promptSuggestions()}
         compactionSize={compactionSize()}
         environment={environment()}
         modelVisibility={modelVisibility()}

@@ -47,7 +47,12 @@ import {
   messagePromptRequestKey,
   promptRequestKey,
 } from "./conversation-keys";
-import { mergeConversationPage, missingReplyOriginals, windowedSnapshotMessages } from "./conversation-merge";
+import {
+  keepsEarlierMessages,
+  mergeConversationPage,
+  mergeReplyOriginals,
+  windowedSnapshotMessages,
+} from "./conversation-merge";
 import { conversationPort } from "./conversation-port";
 import {
   decideAgentAutoRead,
@@ -963,8 +968,9 @@ const Conversation = createSimpleContext({
         .map((message) => createStoredMessage({ ...message, animate: false }));
       updateConversation(page.agentId, (current) => {
         current.messages = mergeConversationPage(current.messages, older, "older");
-        current.references = { ...current.references, ...pageReferences(page) };
-        current.missingReferences = { ...current.missingReferences, ...missingReplyOriginals(page) };
+        const replies = mergeReplyOriginals(page, pageReferences(page), current);
+        current.references = replies.references;
+        current.missingReferences = replies.missingReferences;
         current.page = page.pageInfo;
       });
     }
@@ -1000,23 +1006,19 @@ const Conversation = createSimpleContext({
         const trimmed = lacksOlderCursor(conversation.page);
         const tail = merge === "latest" && page.pageInfo.hasOlder && !trimmed;
         const keepsWindow = tail && conversation.windowMode === "around";
-        const apart = tail && !keepsWindow && !currentMessages.some((message) => mappedIds.has(message.id));
+        const keepsOlder =
+          tail &&
+          (keepsWindow || keepsEarlierMessages(currentMessages, conversation.page, pageMessages[0], page.pageInfo));
+        const replace = merge === "replace" || (merge === "latest" && !keepsOlder);
         const kept = currentMessages.filter((message) => mappedIds.has(message.id) || !pageItemIds.has(message.id));
         conversation.messages = keepsWindow
           ? windowedSnapshotMessages(currentMessages, pageMessages, { mode: "around", capped: true }).filter(
               (message) => mappedIds.has(message.id) || !pageItemIds.has(message.id),
             )
-          : mergeConversationPage(kept, pageMessages, apart ? "replace" : merge);
-        const first = conversation.messages[0];
-        const keepsOlder = keepsWindow || (tail && first !== undefined && !mappedIds.has(first.id));
-        conversation.references = {
-          ...(merge === "replace" ? {} : conversation.references),
-          ...pageReferences(page),
-        };
-        conversation.missingReferences = {
-          ...(merge === "replace" ? {} : conversation.missingReferences),
-          ...missingReplyOriginals(page),
-        };
+          : mergeConversationPage(kept, pageMessages, replace ? "replace" : merge);
+        const replies = mergeReplyOriginals(page, pageReferences(page), replace ? undefined : conversation);
+        conversation.references = replies.references;
+        conversation.missingReferences = replies.missingReferences;
         if (!keepsOlder) conversation.page = page.pageInfo;
         if (windowMode && !keepsWindow) conversation.windowMode = windowMode;
         conversation.revision = page.revision;

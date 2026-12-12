@@ -333,6 +333,11 @@ export const messages = {
   "provider.settings.cacheExpiryCompactionDescription":
     "100K veya daha fazla token bağlamı olan bir sohbet 1 saatlik önbellekle boşta olduğunda, ajan önbelleğin süresi dolmadan bağlamı sıkıştırır. Böylece sonraki mesaj tüm bağlamı önbelleksiz yeniden okumaz.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "Bu sunucunun sıkıştırma ayarı yüklenemedi.",
+  "provider.settings.suggestions": "Öneriler",
+  "provider.settings.promptSuggestions": "Sonraki mesajı öner",
+  "provider.settings.promptSuggestionsDescription":
+    "Claude veya Codex yanıtından sonra mesaj kutusu önerilen bir sonraki mesajı gösterir. Kullanmak için Tab tuşuna basın. Her öneri bir kısa model isteği daha kullanır.",
+  "provider.settings.promptSuggestionsLoadFailed": "Bu sunucunun öneri ayarı yüklenemedi.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Kendi Claude Code kurulumumu kullan",
   "provider.settings.claudeUserSetupDescription":

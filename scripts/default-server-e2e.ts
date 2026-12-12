@@ -258,14 +258,28 @@ assert.equal(recovered.recoveryAvailable(), true);
 permitted = false;
 await assert.rejects(runCauseEffect(recovered.recoverDefault("restore")), /agents/u);
 permitted = true;
-await writeFile(databasePath, "replacement");
+const replacement = new OpenBotDatabase(userData);
+await runCauseEffect(replacement.initialize());
+replacement.close();
+const replacementBytes = await readFile(databasePath);
 await assert.rejects(runCauseEffect(recovered.recoverDefault("restore")), /restore/u);
-assert.equal(await readFile(databasePath, "utf8"), "replacement");
+now += 31 * 86400000;
+const conflict = desktop();
+await runCauseEffect(conflict.load());
+assert.ok(conflict.recoveryAvailable(owner.id));
+assert.equal(moved.size, 0);
+assert.deepEqual(await readFile(databasePath), replacementBytes);
 assert.ok(!existsSync(workspaceFile));
-await rename(databasePath, join(root, "replacement"));
+for (const suffix of ["", "-wal", "-shm"]) {
+  const path = databasePath + suffix;
+  if (existsSync(path)) await rename(path, join(root, `replacement${suffix}`));
+}
+const cleared = desktop();
+await runCauseEffect(cleared.load());
+assert.ok(cleared.recoveryAvailable(owner.id));
 let checks = 0;
 const interrupted = { ...actions, busy: () => ++checks === 3 };
-await assert.rejects(runCauseEffect(third.recover(interrupted, () => false, "restore")), /agents/u);
+await assert.rejects(runCauseEffect(cleared.recover(interrupted, () => false, "restore")), /agents/u);
 assert.ok(existsSync(workspaceFile));
 const resume = desktop();
 await runCauseEffect(resume.load());
@@ -327,21 +341,52 @@ const offlineTeam = new TeamStore(join(standalone, TEAM_STORE_FILE));
 await runCauseEffect(offlineTeam.initialize());
 const standaloneActions = { ...actions, team: offlineTeam, agents: () => [] };
 let trashUnavailable = true;
+let expiryWarnings = 0;
 const fresh = () =>
   new DefaultServer({
     home,
     userData: standalone,
+    now: () => now,
     serverFiles: [],
     trash: async (path) => {
       if (trashUnavailable) throw new Error("Trash unavailable");
       await rename(path, join(trash, "discarded"));
     },
-    warn: () => assert.fail("Unexpected failure"),
+    warn: () => {
+      expiryWarnings++;
+    },
   });
+const blockedArchive = fresh();
+await runCauseEffect(blockedArchive.request(standaloneActions, () => false));
+const marker = JSON.parse(await readFile(join(standalone, "openbot-default-server-deleted-v1.json"), "utf8"));
+const obstruction = join(standalone, `.openbot-recovery-${marker.recovery.id}`);
+await writeFile(obstruction, "occupied");
+const partial = fresh();
+await runCauseEffect(partial.load());
+assert.ok(partial.cleanupPending);
+assert.ok(partial.recoveryAvailable(owner.id));
+await assert.rejects(runCauseEffect(partial.recover(standaloneActions, () => false, "restore")));
+await rename(obstruction, join(standalone, "moved-obstruction"));
+now += 31 * 86400000;
+const unblocked = fresh();
+await runCauseEffect(unblocked.load());
+assert.ok(unblocked.recoveryAvailable(owner.id));
+await runCauseEffect(unblocked.recover(standaloneActions, () => false, "restore"));
+assert.equal(await readFile(standaloneDb, "utf8"), "standalone");
+assert.equal(expiryWarnings, 1);
+expiryWarnings = 0;
+const reopenedTeam = new TeamStore(join(standalone, TEAM_STORE_FILE));
+await runCauseEffect(reopenedTeam.initialize());
 const added = fresh();
-await runCauseEffect(added.request(standaloneActions, () => false));
+await runCauseEffect(added.request({ ...standaloneActions, team: reopenedTeam }, () => false));
+const archived = fresh();
+await runCauseEffect(archived.load());
+await writeFile(standaloneDb, "second database");
+now += 30 * 86400000;
 const removed = fresh();
 await runCauseEffect(removed.load());
+assert.equal(expiryWarnings, 1);
+assert.equal(removed.cleanupPending, false);
 assert.ok(removed.recoveryAvailable(owner.id));
 await assert.rejects(runCauseEffect(removed.recover(standaloneActions, () => false, "discard")), /try again/u);
 assert.equal(removed.recoveryAvailable(owner.id), false);
@@ -350,6 +395,8 @@ trashUnavailable = false;
 const discarded = fresh();
 await runCauseEffect(discarded.load());
 assert.equal(await readFile(join(trash, "discarded"), "utf8"), "standalone");
+assert.equal(await readFile(standaloneDb, "utf8"), "second database");
+assert.equal(expiryWarnings, 1);
 assert.equal(discarded.deleted, true);
 assert.equal(discarded.recoveryAvailable(owner.id), false);
 await assert.rejects(runCauseEffect(discarded.recover(standaloneActions, () => false, "restore")));
@@ -363,6 +410,9 @@ await writeFile(
       restoredMessagingCredentials: true,
       restoredProviderHistory: true,
       interruptedRestore: true,
+      restoreConflictSurvivedExpiry: true,
+      incompleteArchiveSurvivedExpiry: true,
+      replacementKeptAfterDiscard: true,
       manualDiscard: true,
       retentionDays: 30,
       restarts,

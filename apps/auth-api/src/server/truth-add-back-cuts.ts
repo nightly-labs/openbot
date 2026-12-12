@@ -9,6 +9,7 @@ export type TruthAddBackCut =
   | "list"
   | "members"
   | "list-store"
+  | "hosted-list"
   | "claim";
 
 const CUTS: readonly TruthAddBackCut[] = [
@@ -22,6 +23,7 @@ const CUTS: readonly TruthAddBackCut[] = [
   "list",
   "members",
   "list-store",
+  "hosted-list",
   "claim",
 ];
 

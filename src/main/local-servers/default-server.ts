@@ -17,6 +17,7 @@ const recoverySchema = Schema.Struct({
   accountId: Schema.String,
   serverId: Schema.NullOr(Schema.String),
   expiresAt: Schema.Number,
+  restoreRequested: Schema.optionalKey(Schema.Boolean),
   phase: Schema.Literals(["saving", "ready", "restoring", "discarding"]),
   agents: Schema.Array(agentId),
   identities: Schema.Record(Schema.String, Schema.String),
@@ -230,12 +231,25 @@ export class DefaultServer {
     this.#deleted = state;
     const recovery = state.recovery;
     if (!recovery || recovery.phase === "restoring") return;
-    const expired = (this.#options.now ?? Date.now)() >= recovery.expiresAt;
+    const expired = !recovery.restoreRequested && (this.#options.now ?? Date.now)() >= recovery.expiresAt;
     if (recovery.phase === "ready" && !expired) return;
-    const discard = recovery.phase === "discarding" || expired;
-    yield* this.#collect(state, recovery, discard).pipe(
+    yield* this.#resume(state, recovery, expired).pipe(
       Effect.catch(({ cause }) => Effect.sync(() => this.#options.warn(cause))),
     );
+  });
+
+  readonly #resume = Effect.fn("DefaultServer.resume")(function* (
+    this: DefaultServer,
+    state: Deletion,
+    recovery: Recovery,
+    expired: boolean,
+  ) {
+    if (recovery.phase === "discarding") return yield* this.#collect(state, recovery, true);
+    if (recovery.phase === "saving") yield* this.#collect(state, recovery, false);
+    const ready = this.#deleted?.recovery;
+    if (!expired || ready?.phase !== "ready") return;
+    yield* this.#restorePlan(ready);
+    yield* this.#collect(state, ready, true);
   });
 
   readonly #collect = Effect.fn("DefaultServer.collect")(function* (
@@ -291,6 +305,34 @@ export class DefaultServer {
     for (const folder of folders) yield* remoteCall(() => rmdir(folder)).pipe(Effect.ignore);
   });
 
+  readonly #restorePlan = Effect.fn("DefaultServer.restorePlan")(function* (this: DefaultServer, recovery: Recovery) {
+    const files = yield* remoteCall(() => this.#files(recovery.agents));
+    const moves = new Map<string, string>();
+    const folders = new Set<string>();
+    yield* remoteCall(async () => {
+      for (const [key, identity] of Object.entries(recovery.identities)) {
+        const path = files.get(key);
+        if (!path) throw conflict();
+        const saved = recoveryPath(path, recovery);
+        const folder = dirname(saved);
+        folders.add(folder);
+        const existing = await fileIdentity(path, true);
+        const archived = (await fileIdentity(folder, true)) && (await fileIdentity(saved, true));
+        if (!archived && existing === identity) continue;
+        if (existing || archived !== identity) throw conflict();
+        moves.set(saved, path);
+      }
+      for (const [key, path] of files)
+        if (
+          (key.startsWith("openbot.db") || key === TEAM_STORE_FILE || key === LEGACY_TEAM_STORE_FILE) &&
+          !recovery.identities[key] &&
+          (await fileIdentity(path, true))
+        )
+          throw conflict();
+    });
+    return { moves, folders };
+  });
+
   readonly recover = Effect.fn("DefaultServer.recover")(
     function* (
       this: DefaultServer,
@@ -317,32 +359,12 @@ export class DefaultServer {
         );
         return;
       }
-      const files = yield* remoteCall(() => this.#files(recovery.agents));
-      const moves = new Map<string, string>();
-      const folders = new Set<string>();
-      yield* remoteCall(async () => {
-        for (const [key, identity] of Object.entries(recovery.identities)) {
-          const path = files.get(key);
-          if (!path) throw conflict();
-          const saved = recoveryPath(path, recovery);
-          const folder = dirname(saved);
-          folders.add(folder);
-          const existing = await fileIdentity(path, true);
-          const archived = (await fileIdentity(folder, true)) && (await fileIdentity(saved, true));
-          if (!archived && existing === identity) continue;
-          if (existing || archived !== identity) throw conflict();
-          moves.set(saved, path);
-        }
-        for (const [key, path] of files)
-          if (
-            (key.startsWith("openbot.db") || key === TEAM_STORE_FILE || key === LEGACY_TEAM_STORE_FILE) &&
-            !recovery.identities[key] &&
-            (await fileIdentity(path, true))
-          )
-            throw conflict();
-      });
+      if (recovery.phase !== "restoring" && !recovery.restoreRequested)
+        yield* this.#save({ ...state, recovery: { ...recovery, restoreRequested: true } });
+      const { moves, folders } = yield* this.#restorePlan(recovery);
       yield* remoteDecode(authorize);
-      yield* this.#save({ ...state, recovery: { ...recovery, phase: "restoring" } });
+      if (recovery.phase !== "restoring")
+        yield* this.#save({ ...state, recovery: { ...recovery, phase: "restoring" } });
       for (const [saved, path] of moves)
         yield* remoteCall(async () => {
           if (await fileIdentity(path, true)) throw conflict();

@@ -1288,6 +1288,10 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionHint":
     "当上下文达到 10 万个令牌或更多的聊天在 1 小时缓存下处于空闲状态时，智能体会在缓存过期前压缩上下文。这样下一条消息就不会在没有缓存的情况下重新读取完整上下文。",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "无法加载此服务器的压缩设置。",
+  "mobile.server.providers.promptSuggestions": "建议下一条消息",
+  "mobile.server.providers.promptSuggestionsHint":
+    "Claude 或 Codex 回复后，输入框会显示建议的下一条消息。每条建议会多使用一次简短的模型请求。",
+  "mobile.server.providers.promptSuggestionsLoadFailed": "无法加载此服务器的建议设置。",
   "mobile.server.providers.compactWindow": "压缩聊天的大小",
   "mobile.server.providers.compactWindowHint":
     "当聊天达到此大小时，Claude Code 会总结较早的轮次。较低可使轮次更快、更便宜。较高会保留更多细节。窗口较小的模型会在其自身上限处压缩。",

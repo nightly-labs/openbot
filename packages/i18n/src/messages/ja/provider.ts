@@ -325,6 +325,11 @@ export const messages = {
   "provider.settings.cacheExpiryCompactionDescription":
     "10 万トークン以上のコンテキストを持つチャットが 1 時間のキャッシュでアイドル状態のとき、エージェントはキャッシュの期限切れ前にコンテキストを圧縮します。これにより、次のメッセージはキャッシュなしでコンテキスト全体を読み直しません。",
   "provider.settings.cacheExpiryCompactionLoadFailed": "このサーバーの圧縮設定を読み込めませんでした。",
+  "provider.settings.suggestions": "提案",
+  "provider.settings.promptSuggestions": "次のメッセージを提案",
+  "provider.settings.promptSuggestionsDescription":
+    "Claude または Codex の返信の後、入力欄に次のメッセージの候補が表示されます。Tab キーで使えます。提案ごとに短いモデルリクエストが 1 回増えます。",
+  "provider.settings.promptSuggestionsLoadFailed": "このサーバーの提案設定を読み込めませんでした。",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "自分の Claude Code 設定を使う",
   "provider.settings.claudeUserSetupDescription":

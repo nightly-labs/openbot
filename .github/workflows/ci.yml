@@ -113,7 +113,7 @@ jobs:
             echo "docs=false" >> "$GITHUB_OUTPUT"
           fi
           lane_unless desktop '^(apps/(auth-api|landing|web|browser-extension|mobile|mobile-updates|site-router|status)|docker|remote)/'
-          lane api '^(apps/(auth-api|landing|web|site-router)|src/renderer|resources|marketplace)/|^scripts/cloudflare-|^(apps/mobile/)?CHANGELOG\.md$'
+          lane api '^(apps/(auth-api|landing|web|site-router)|src/renderer|resources|marketplace)/|^scripts/(cloudflare-|auth-api-objects-worker\.ts$|deploy-auth-api\.ts$)|^(apps/mobile/)?CHANGELOG\.md$'
           lane remote '^(remote|scripts)/|^src/main/(team-webrtc-host-gateway|host-live-connection)\.ts$'
           lane storybook '^(src|apps/(auth-api|status)|\.storybook|resources|marketplace|build)/'
           lane schema '^(src/backend/|scripts/released-schema-fixtures\.ts$)'
@@ -771,6 +771,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun scripts/default-server-e2e.ts
 
+      - name: Run the chat history compaction E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun scripts/thread-event-compaction-e2e.ts
+
       - name: Run the server mute and unmute E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:server-mute
@@ -1341,6 +1345,7 @@ jobs:
             .openbot-build/sign-in-relay-replay-e2e/
             .openbot-build/mcp-member-access-e2e/
             .openbot-build/default-server-e2e/report.json
+            .openbot-build/thread-event-compaction-e2e/report.json
             .openbot-build/server-mute-e2e/
             .openbot-build/desktop-notifications-e2e/
             .openbot-build/push-notification-away-e2e/
@@ -2212,6 +2217,7 @@ jobs:
           node --import tsx apps/auth-api/scripts/cloudflare-frontends-e2e.ts --preview
           bun run --cwd apps/auth-api build:account
           bun scripts/auth-api-server-size.ts
+          bun scripts/cloudflare-objects-e2e.ts
           bun run --cwd apps/auth-api build:landing
           bun run --cwd apps/auth-api build:web
           node --import tsx apps/auth-api/scripts/cloudflare-frontends-e2e.ts

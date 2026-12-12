@@ -226,6 +226,7 @@ import {
   type PasswordManagerStatus,
   type PromptCacheTtl,
   type PromptCacheTtlSetting,
+  type PromptSuggestionsSetting,
   type ProviderAccountCodeLoginStart,
   type ProviderAccountCodeLoginStatus,
   type ProviderCodeLoginStart,
@@ -423,6 +424,10 @@ import { NOTIFICATION_RULES_ROUTES } from "@openbot/contracts/team-protocol/noti
 import { ONEPASSWORD_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/onepassword-connector-v1";
 import { PASSWORD_MANAGERS_ROUTES } from "@openbot/contracts/team-protocol/password-managers-v1";
 import { PROMPT_CACHE_TTL_ROUTES } from "@openbot/contracts/team-protocol/prompt-cache-ttl-v1";
+import {
+  decodePromptSuggestionsResponse,
+  PROMPT_SUGGESTION_ROUTES,
+} from "@openbot/contracts/team-protocol/prompt-suggestion-v1";
 import { PROVIDER_ACCOUNT_CODE_ROUTES } from "@openbot/contracts/team-protocol/provider-account-code-v1";
 import { PROVIDER_ACCOUNT_KEYS_ROUTES } from "@openbot/contracts/team-protocol/provider-account-keys-v1";
 import { PROVIDER_ACCOUNT_MODELS_ROUTES } from "@openbot/contracts/team-protocol/provider-account-models-v1";
@@ -1225,6 +1230,21 @@ export function setHostCacheExpiryCompaction(
 ): Effect.Effect<CacheExpiryCompactionSetting, TeamAdminRequestError> {
   return adminCall(() =>
     request("POST", CACHE_EXPIRY_COMPACTION_ROUTES.update, decodeCacheExpiryCompactionResponse, { enabled }),
+  );
+}
+
+export function getHostPromptSuggestions(
+  request: TeamApiRequest,
+): Effect.Effect<PromptSuggestionsSetting, TeamAdminRequestError> {
+  return adminCall(() => request("POST", PROMPT_SUGGESTION_ROUTES.settings, decodePromptSuggestionsResponse, {}));
+}
+
+export function setHostPromptSuggestions(
+  request: TeamApiRequest,
+  enabled: boolean,
+): Effect.Effect<PromptSuggestionsSetting, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", PROMPT_SUGGESTION_ROUTES.update, decodePromptSuggestionsResponse, { enabled }),
   );
 }
 
