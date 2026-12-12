@@ -10,6 +10,7 @@ import {
   type AgentProviderId,
   type ConnectProviderAccountInput,
   type ConnectProviderAccountKeyInput,
+  hostOnlySignInPage,
   isProviderAccountId,
   isProviderAccountPoolStrategy,
   MAX_PROVIDER_ACCOUNTS,
@@ -61,7 +62,8 @@ export function providerIpcHandlers({
         provider,
         async (value) => {
           const url = new URL(value);
-          if (url.protocol !== "https:") throw new Error(sourceText("error.provider.httpsSignInLinkOnly"));
+          if (url.protocol !== "https:" && !hostOnlySignInPage(url.toString()))
+            throw new Error(sourceText("error.provider.httpsSignInLinkOnly"));
           signInPages.opened(provider, url.toString());
           await openLink(url.toString());
         },
@@ -140,7 +142,8 @@ export function providerIpcHandlers({
         runCauseEffect(
           service.connectProviderAccount(provider, accountId, async (value) => {
             const url = new URL(value);
-            if (url.protocol !== "https:") throw new Error(sourceText("error.provider.httpsSignInLinkOnly"));
+            if (url.protocol !== "https:" && !hostOnlySignInPage(url.toString()))
+              throw new Error(sourceText("error.provider.httpsSignInLinkOnly"));
             await openLink(url.toString());
           }),
         ),

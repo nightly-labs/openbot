@@ -26,6 +26,8 @@ process.stdin.on("data", (chunk) => {
     if (mode === "silent") continue;
     if (message.method === "initialize")
       write({ id: message.id, result: { protocolVersion: 1, authMethods: [{ id: "oauth-personal", name: "Google" }], agentCapabilities: {} } });
+    else if (message.method === "authenticate" && mode === "onboarding")
+      require("node:child_process").spawn("open", ["http://127.0.0.1:61293/onboarding?login=true&acpOnboarding=1"], { stdio: "ignore" });
     else if (message.method === "authenticate" && mode === "no-browser")
       write({ id: message.id, error: { code: -32603, message: "No browser is available here (no graphical display is available to open a browser). Run \`agy acp --login\` in a terminal on this machine, then retry; or use a Gemini API key." } });
   }
@@ -38,6 +40,8 @@ const CASES = [
   { mode: "no-browser", expected: sourceText("error.provider.geminiNoBrowserUseCode") },
   { mode: "waits", expected: sourceText("error.provider.acpSignInTimedOut") },
 ] as const;
+
+const ONBOARDING_PAGE = "http://127.0.0.1:61293/onboarding?login=true&acpOnboarding=1";
 
 interface CaseReport {
   mode: string;
@@ -76,6 +80,27 @@ try {
     report.cases.push({ mode: entry.mode, error, passed: error === entry.expected });
     assert.equal(error, entry.expected, `${entry.mode}: the sign-in names its stage`);
   }
+  const opened: string[] = [];
+  const exit = await Effect.runPromiseExit(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const login = yield* startAcpAuthentication({
+          executable: process.execPath,
+          argv: [fake, "onboarding"],
+          env: {},
+          methodId: "oauth-personal",
+          timeoutMs: TIMEOUT_MS,
+          openSignInPage: { site: "google", open: async (page) => void opened.push(page) },
+        });
+        yield* login.done;
+      }),
+    ),
+  );
+  assert.deepEqual(opened, [ONBOARDING_PAGE], "the Antigravity onboarding page opens in the browser");
+  assert.ok(
+    exit._tag === "Failure" && exit.cause.toString().includes(sourceText("error.provider.acpSignInTimedOut")),
+    "the onboarding sign-in waits for the browser instead of failing",
+  );
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

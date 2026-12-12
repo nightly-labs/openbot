@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { createInterface } from "node:readline";
+import { hostOnlySignInPage } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, registerSecretValue } from "@openbot/logging";
@@ -296,8 +297,18 @@ export function devinSignInPageRelayed(): boolean {
   return process.platform === "linux";
 }
 
+const ANTIGRAVITY_ONBOARDING_PATH = "/onboarding";
+
+function googleSignInPage(url: URL): boolean {
+  return url.origin === "https://accounts.google.com" && GOOGLE_SIGN_IN_PATHS.has(url.pathname);
+}
+
+function antigravityOnboardingPage(url: URL): boolean {
+  return hostOnlySignInPage(url.toString()) && url.port !== "" && url.pathname === ANTIGRAVITY_ONBOARDING_PATH;
+}
+
 const SIGN_IN_PAGES: Record<SignInPageSite, (url: URL) => boolean> = {
-  google: (url) => url.origin === "https://accounts.google.com" && GOOGLE_SIGN_IN_PATHS.has(url.pathname),
+  google: (url) => googleSignInPage(url) || antigravityOnboardingPage(url),
   devin: (url) => url.origin === "https://app.devin.ai",
 };
 
@@ -314,7 +325,7 @@ function withGoogleAccountChooser(url: URL): string {
 }
 
 const SIGN_IN_PAGE_LINKS: Record<SignInPageSite, (url: URL) => string> = {
-  google: withGoogleAccountChooser,
+  google: (url) => (googleSignInPage(url) ? withGoogleAccountChooser(url) : url.toString()),
   devin: (url) => url.toString(),
 };
 
