@@ -445,6 +445,29 @@ WebRTC, the host reads the protocol of an `http.request` from the capability mar
 with no marker comes from a release before v0.7.0, and the host refuses it with status 426 and
 `client_update_required`, as the HTTP gate refuses a request with no protocol header.
 
+Two optional capabilities make the WebRTC traffic smaller. The client sends each of them only when
+the host declares it, and mobile sends neither.
+
+- `capability-session-v1` (`capability-session-v1.ts`): the client sends its full `capabilities`
+  and `absent` lists in one request, then omits them on the next requests of the same connection.
+  The host keeps the last full list of the peer and applies it to a request with no list. A list in
+  a request always wins. A request with `absent` and no `capabilities` gets `protocol_error`. When
+  the host has no list for a peer that declared `capability-session-v1`, it answers 428 with
+  `capabilities_required`. When it has no list at all, it keeps the released 426
+  `client_update_required` answer. The client sends the request again with the full list after
+  either answer. A request that has a body transfer, and a compatibility read, always carry the
+  list. The client forgets that the host has its list when it connects and when it disconnects.
+- `frame-deflate-v1` (`frame-deflate-v1.ts`): frame type 3 is raw deflate of the JSON text, with
+  the same 17-byte header. A peer compresses a frame on the `rpc` and `events` channels only when
+  the other peer declared the capability, the JSON is 1024 bytes or more, and the result is smaller.
+  The receiver inflates it with a bound of 2 MiB. A malformed or larger frame is a protocol error.
+
+The host sends no file bytes inline in binary frames (`inline-file-binary-v1` is not used): deflate
+removes most of the base64 overhead of an inline file. The direct WebSocket of `/v1/events`
+negotiates permessage-deflate (`src/main/team-api/websocket-compression.ts`: messages of 1024 bytes
+or more, level 3, 10 parallel jobs). `scripts/wire-bwr-bench.ts` measures the saved bytes and writes
+`.openbot-build/wire-bwr-bench/report.json`.
+
 ### Server safe mode
 
 A server that stopped its start loop (see [hosted servers](../hosted-servers.md#start-loop)) keeps a
@@ -796,10 +819,20 @@ back yet: the message id, the agent it went to, and its state (`queued`, `starti
 thread shows them as "Waiting for replies", as the agent's own chat does. A member who can send the
 agent a message can use it: a visible agent (else 404) and `chat` on it (else 403). The released
 `agent-tasks-changed` event has no requests, so a client reads the list again when a thread becomes
-idle (a turn can have sent a request), when a thread with requests changes its state (an answer or a
-note for a failed request starts the thread), and on each event while a request is `queued` (it can
-start or be cancelled with no change of the thread's state). `src/main/team-api/route-agent-thread-requests.ts` owns it. Without the
+idle (a turn can have sent a request), and on each event while a thread has requests (an answer can
+come while the thread runs, with no change of its state). The client keeps at most one read of the
+list in flight for each agent and one read after it. When an event comes during a read, the client
+still keeps the requests from the newest read. `src/main/team-api/route-agent-thread-requests.ts` owns it. Without the
 capability a thread shows no requests.
+
+The optional `agent-thread-requests-events-v1` capability (protocol 10 only) adds the
+`agent-thread-requests-changed` event (`requests`: the same `agentId` and `threads` as the list above). The
+host sends it each time the open requests of an agent change, also when a request starts in a running turn
+and when the last one is answered (then `threads` is empty). A client that gets it shows the requests at
+once and stops the reads of the list on each event. When a read of the list started before the newest
+event, the client keeps the requests of the event. The event goes only to a socket that declares the
+capability, and only for an agent on which the member has `chat` (as the list route). `AgentTasks.requestsChanged` sends it. A host
+without the capability does not send it, and the client uses the reads above.
 
 The optional `agent-usage-limit-v1` capability (protocol 9 only) adds `POST /v1/agent-usage-limit/list`
 (empty body) and `POST /v1/agent-usage-limit/switch` (`agentId`, `provider`, `model`,

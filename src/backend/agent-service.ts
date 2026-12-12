@@ -263,6 +263,7 @@ import {
   DEFAULT_MEDIA_APPROVAL_CREDITS,
 } from "./agent/credit-media-tools";
 import { CustomEndpoints, MODEL_REMOVED_RETURN_CAUSE, toEndpointChangeFailed } from "./agent/custom-endpoints";
+import type { AgentDashboardPages } from "./agent/dashboard-page-tools";
 import type { AgentDashboard } from "./agent/dashboard-tools";
 import { agentNamesById, displayMessageReferences, type TagReferenceSource } from "./agent/delivery-content";
 import { DeltaBuffer } from "./agent/delta-buffer";
@@ -586,6 +587,7 @@ export interface AgentServiceOptions {
   sidebarLayout?: AgentSidebar | null;
   libraryFolders?: AgentLibraryFolders | null;
   dashboard?: AgentDashboard | null;
+  dashboardPages?: AgentDashboardPages | null;
   credentials?: ProviderClientContext;
   offProviders?: readonly AgentProvider[];
   providerAccounts?: ProviderAccountStore;
@@ -780,6 +782,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #sidebarLayout: AgentSidebar | null;
   readonly #libraryFolders: AgentLibraryFolders | null;
   readonly #dashboard: AgentDashboard | null;
+  readonly #dashboardPages: AgentDashboardPages | null;
   readonly #localSkillTools: (() => LocalSkillTools) | undefined;
   readonly #routineFlowTools: (() => RoutineFlowTools) | undefined;
   readonly #workflowTools: (() => WorkflowTools) | undefined;
@@ -825,6 +828,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       sidebarLayout = null,
       libraryFolders = null,
       dashboard = null,
+      dashboardPages = null,
       credentials = NO_PROVIDER_CREDENTIALS,
       localSkillTools,
       routineFlowTools,
@@ -872,6 +876,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#sidebarLayout = sidebarLayout;
     this.#libraryFolders = libraryFolders;
     this.#dashboard = dashboard;
+    this.#dashboardPages = dashboardPages;
     this.#profileSave = new ProfileSave(store, {
       create: (input, configure, sender) =>
         this.createAgent(
@@ -1623,7 +1628,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           (this.#tasks.oneTurnAtATime(agentId) ? this.channels.queueHold(agentId) : null) ??
           this.#providerRestartHold(agentId) ??
           this.#signInHold(agentId),
-        threadRequestsChanged: (agentId) => this.#tasks.changed(agentId),
+        threadRequestsChanged: (agentId) => this.#tasks.requestsChanged(agentId),
       },
     });
     this.#reader = new ConversationReader({
@@ -2488,6 +2493,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       sidebarLayout: this.#sidebarLayout,
       libraryFolders: this.#libraryFolders,
       dashboard: this.#dashboard,
+      dashboardPages: this.#dashboardPages,
       ...(this.#localSkillTools === undefined ? {} : { localSkillTools: this.#localSkillTools }),
       ...(this.#routineFlowTools === undefined ? {} : { routineFlowTools: this.#routineFlowTools }),
       ...(this.#workflowTools === undefined ? {} : { workflowTools: this.#workflowTools }),
@@ -3443,6 +3449,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   notifyDashboardChanged(cards: number): void {
     this.#emit({ type: "dashboard-changed", cards });
+  }
+
+  notifyDashboardPagesChanged(): void {
+    this.#emit({ type: "dashboard-pages-changed" });
   }
 
   notifyWorkflowFoldersChanged(): void {
@@ -6237,6 +6247,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           this.#sidebarLayout?.removeAgent(agentId) ?? Effect.void,
           this.#libraryFolders?.removeAgent(agentId) ?? Effect.void,
           this.#dashboard?.removeAgent(agentId) ?? Effect.void,
+          this.#dashboardPages?.removeAgent(agentId) ?? Effect.void,
         ]).pipe(
           Effect.catch((failure) =>
             Effect.sync(() =>

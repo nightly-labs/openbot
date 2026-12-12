@@ -6218,7 +6218,7 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     name: "Meta Ads",
     tagline: "Facebook and Instagram ad campaigns",
     description:
-      "Meta Ads lets agents read campaign, ad set, and ad performance and draft changes to campaigns in the ad accounts the user can manage. Each user signs in to their own Meta account through the browser.",
+      "If Facebook shows “App inactive”, your account cannot connect through this sign-in app. Ask your server administrator if your organization has an approved Meta app. With access, agents can read campaign, ad set and ad results and draft changes to campaigns in the ad accounts you manage.",
     category: "data-analytics",
     creatorName: "Meta",
     version: "1.0.0",

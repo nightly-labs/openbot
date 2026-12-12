@@ -27,6 +27,7 @@ import {
 import type { TeamProtocolSupportV9 } from "@openbot/contracts/team-protocol/v9";
 import { hasTeamProtocolV10Lists, TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import { sourceText } from "@openbot/i18n/source";
+import { type ConditionalReadCache, conditionalReadCacheFor } from "@openbot/team-client/conditional-read";
 import { Deferred, Effect, Option, Result } from "effect";
 import { decodeRemoteDesktopCapabilities } from "./remote-device-decoding";
 import type { ResponseDecoder } from "./remote-host-decoding";
@@ -118,6 +119,8 @@ export class RemoteServerClient {
   readonly #connections: RemoteConnectionSink;
   readonly #transport: RemoteHostRequestTransport | null;
   readonly #compatibilityRequests = new Map<string, Deferred.Deferred<ServerCompatibility, RemoteWorkflowError>>();
+  readonly #hostProtocols = new Map<string, number>();
+  readonly #conditionalReads = new Map<string, ConditionalReadCache>();
 
   constructor(options: RemoteServerClientOptions) {
     this.#appVersion = options.appVersion;
@@ -150,6 +153,7 @@ export class RemoteServerClient {
         token: this.#servers.token(server),
         agentCreateModel: this.supportsAgentCreateModel(path, init, compatibility.capabilities),
         ...this.requestProtocol(compatibility),
+        conditionalReads: conditionalReadCacheFor(this.#conditionalReads, server.id),
       }).pipe(
         Effect.mapError(
           (failure) =>
@@ -378,7 +382,19 @@ export class RemoteServerClient {
     apiUrl: string,
   ): Effect.fn.Return<ServerCompatibility, RemoteWorkflowError> {
     if (!this.#appVersion) return assumedCompatibility(this.#appVersion);
-    const host = yield* this.#readCompatibilityEffect(apiUrl, 7, TEAM_BOOTSTRAP_CAPABILITIES);
+    const remembered = this.#hostProtocols.get(apiUrl);
+    if (remembered !== undefined) {
+      const guessed = yield* this.#readCompatibilityEffect(apiUrl, remembered, teamCapabilitiesForProtocol(remembered));
+      const negotiated = highestCommonTeamProtocol(LOCAL_TEAM_PROTOCOL, guessed.support.protocol);
+      if (negotiated !== null && negotiated > 7) {
+        this.#hostProtocols.set(apiUrl, negotiated);
+        if (negotiated === remembered && (negotiated < TEAM_PROTOCOL_V10 || guessed.lists))
+          return negotiatedCompatibility(this.#appVersion, guessed.support, negotiated);
+        return yield* this.#readCurrentCompatibility(apiUrl, guessed.support, negotiated);
+      }
+      this.#hostProtocols.delete(apiUrl);
+    }
+    const { support: host } = yield* this.#readCompatibilityEffect(apiUrl, 7, TEAM_BOOTSTRAP_CAPABILITIES);
     const negotiatedProtocol = highestCommonTeamProtocol(LOCAL_TEAM_PROTOCOL, host.protocol);
     if (negotiatedProtocol === null) {
       if (teamProtocolUpdateDirection(LOCAL_TEAM_PROTOCOL, host.protocol) === "client_update_required") {
@@ -391,6 +407,16 @@ export class RemoteServerClient {
       });
     }
     if (negotiatedProtocol <= 7) return negotiatedCompatibility(this.#appVersion, host, negotiatedProtocol);
+    this.#hostProtocols.set(apiUrl, negotiatedProtocol);
+    return yield* this.#readCurrentCompatibility(apiUrl, host, negotiatedProtocol);
+  }).bind(this);
+
+  readonly #readCurrentCompatibility = Effect.fn("RemoteClient.readCurrentCompatibility")(function* (
+    this: RemoteServerClient,
+    apiUrl: string,
+    host: TeamProtocolSupportV9,
+    negotiatedProtocol: number,
+  ): Effect.fn.Return<ServerCompatibility, RemoteWorkflowError> {
     const current = yield* this.#readCompatibilityEffect(
       apiUrl,
       negotiatedProtocol,
@@ -398,7 +424,7 @@ export class RemoteServerClient {
     );
     return negotiatedCompatibility(
       this.#appVersion,
-      { ...host, capabilities: current.capabilities },
+      { ...host, capabilities: current.support.capabilities },
       negotiatedProtocol,
     );
   }).bind(this);
@@ -408,9 +434,9 @@ export class RemoteServerClient {
     apiUrl: string,
     protocol: number,
     capabilities: readonly TeamCurrentCapability[],
-  ): Effect.fn.Return<TeamProtocolSupportV9, RemoteWorkflowError> {
+  ): Effect.fn.Return<{ support: TeamProtocolSupportV9; lists: boolean }, RemoteWorkflowError> {
     const attempt4 = yield* Effect.gen({ self: this }, function* () {
-      return yield* requestJson(apiUrl, TEAM_API_ROUTES.compatibility, decodeTeamProtocolSupportExpanded, {
+      return yield* requestJson(apiUrl, TEAM_API_ROUTES.compatibility, decodeCompatibilityAnswer, {
         protocol,
         capabilities,
       }).pipe(
@@ -540,10 +566,13 @@ export class RemoteServerClient {
 
   forget(serverId: string): void {
     this.#compatibilityRequests.delete(serverId);
+    this.#conditionalReads.delete(serverId);
   }
 
   clear(): void {
     this.#compatibilityRequests.clear();
+    this.#hostProtocols.clear();
+    this.#conditionalReads.clear();
   }
 
   readonly #negotiateWebRtcCompatibilityEffect = Effect.fn("RemoteClient.negotiateWebRtcCompatibility")(function* (
@@ -591,6 +620,10 @@ export class RemoteServerClient {
     if (!this.#transport) throw new Error(sourceText("error.remote.webRtcUnavailable"));
     return this.#transport;
   }
+}
+
+function decodeCompatibilityAnswer(value: unknown): { support: TeamProtocolSupportV9; lists: boolean } {
+  return { support: decodeTeamProtocolSupportExpanded(value), lists: hasTeamProtocolV10Lists(value) };
 }
 
 function decodeOrProtocolError<T>(

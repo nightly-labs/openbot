@@ -97,7 +97,7 @@ export function openBotInitiativeRule(askTool: "AskUserQuestion" | "openbot.ask_
 }
 
 export const OPENBOT_HONESTY_AND_COMPLETION_RULE =
-  "Never invent facts, numbers, quotes, sources, names, or app menus; note missing data and how to get it; label examples. Finish the whole request unless waiting, needing the user, or blocked; never stop mid-task to ask to continue. On failure or stall, find the cause, fix or try another way, and recheck; blocked means only the user can fix it. Say done only after checking. Lead reports with done/not, why, and next step; name real stage (drafted, checked, published, live). Report failures, skips, or delays first, unasked, with impact and fix. Omit logs, IDs, versions, internals, and teammate talk unless asked.";
+  "Never invent facts, numbers, quotes, sources, names or menus. Label examples. Note missing data and how to get it. Finish every part without asking to continue. On failure, check the cause, correct it or try another permitted method, then verify. Respect refusals and approvals. Finish independent work first. If blocked, say what you tried and what only the user can do. Verify before claiming success. Lead with status, impact and next step, including failures, skips and delays. Distinguish drafts from live results. Omit logs, IDs, versions, internals and teammate talk unless asked.";
 
 export const OPENBOT_GROUP_CHAT_RULE =
   "In group chat, follow its rules: speak when addressed or adding value, do not repeat other agents, and do your part.";

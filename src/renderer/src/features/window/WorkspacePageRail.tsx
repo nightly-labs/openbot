@@ -1,6 +1,7 @@
 import { isUpdateActivePhase } from "@openbot/contracts/ipc";
 import { AGENT_TASKS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
+import { MACHINE_RESOURCES_CAPABILITY } from "@openbot/contracts/team-protocol/machine-resources-v1";
 import { creditsRailWallet } from "@openbot/ui/features/credits/credits-store";
 import { RailMoveCreditsDialog } from "@openbot/ui/features/credits/MoveCreditsDialog";
 import { ServerMenu } from "@openbot/ui/features/servers/ServerMenu";
@@ -37,6 +38,7 @@ import { createWorkflowMediaCredits } from "../workflows/workflow-media-credits"
 import { desktopMediaCredits } from "../workflows/workflows-port";
 import { useWrapped } from "../wrapped/wrapped-context";
 import { RailHelpMenu } from "./RailHelpMenu";
+import { createRailServerResources } from "./rail-server-resources";
 import { useWindowPage } from "./window-page-context";
 
 export function WorkspacePageRail(props: { hidden: boolean }) {
@@ -62,6 +64,17 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
     () => (windowPage.page() === "workflows" ? usage.state.serverId : null),
     desktopMediaCredits,
   );
+  const serverResources = createRailServerResources({
+    target: () => {
+      const server = activeServer();
+      return serverCanAdminister(server, MACHINE_RESOURCES_CAPABILITY) &&
+        (server.kind === "local" || server.state === "online")
+        ? server.id
+        : null;
+    },
+    title: () => activeServer()?.name ?? text.t("sidebar.topbar.localServer"),
+    read: (serverId) => window.openbot.storage.getMachineMetrics(serverId),
+  });
   const { customAgentUsage } = useCustomAgents();
   const localAgentUsage = () => (activeServer()?.kind === "local" ? customAgentUsage() : []);
   const updateNotice = () => {
@@ -148,6 +161,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
       usageRows={usageRows()}
       usagePace={{ shown: layout.usagePaceShown(), onChange: layout.setUsagePaceShown }}
       customAgentUsage={localAgentUsage()}
+      serverResources={serverResources()}
       mediaCredits={mediaCredits()}
       creditModels={creditModels()}
       onMediaCredits={(provider) => {

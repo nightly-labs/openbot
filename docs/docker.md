@@ -514,6 +514,39 @@ environment of OpenBot, so they can read these values.
     --source-ref refs/tags/v<version>
   ```
 
+### User namespace check
+
+At its start, the container checks that it can make a user namespace for the Electron sandbox. When
+it cannot, the container stops, and `docker logs` shows the error of `unshare` and the causes that
+can give that error:
+
+| Error | Possible cause |
+| --- | --- |
+| `Operation not permitted` | The container does not have `seccomp.json`, or the host sets `kernel.unprivileged_userns_clone` to 0. |
+| `Permission denied` | An AppArmor policy of the host or of Docker refuses the user namespace. |
+| `write failed /proc/self/uid_map` | The host restricts unprivileged user namespaces, for example with `kernel.apparmor_restrict_unprivileged_userns`. |
+| `No space left on device` | The host sets `user.max_user_namespaces` to 0. |
+
+To find the cause, run these commands on the host. They change nothing. The third command starts a
+temporary container that stops at once. The last command shows the AppArmor profile that refused the
+user namespace.
+
+```sh
+sudo docker version --format '{{.Server.Version}}'
+sysctl user.max_user_namespaces kernel.unprivileged_userns_clone kernel.apparmor_restrict_unprivileged_userns
+sudo docker run --rm --security-opt seccomp=seccomp.json --entrypoint unshare ghcr.io/nightly-labs/openbot:<version> --user --map-root-user true
+sudo journalctl -k | grep 'apparmor="DENIED"' | grep -i userns
+```
+
+Do not use `seccomp=unconfined`, `--privileged` or `--no-sandbox` to pass the check.
+
+Not confirmed: on umbrelOS 2.0.1 (Debian 13, Docker 28.5.0), users report `Permission denied`, and
+one report has the kernel line `apparmor="DENIED" operation="userns_create" profile="docker-default"`
+(#14843, #21460, #28732). A possible reason: before Docker 29.5, the `docker-default` profile has no
+`abi` line, so the AppArmor parser of Debian 13 can compile it with user namespace mediation. Docker
+29.5 and newer adds `abi <abi/3.0>` to that profile when the host has that ABI file. A host with a
+newer Docker was not tested.
+
 ## How it works
 
 The release workflow (`.github/workflows/release.yml`) builds the image on a runner of each
@@ -559,7 +592,7 @@ does not use systemd.
 - Not tested: a sign-in with `openbot login` in a container, remote use of a container from the app,
   Podman, Kubernetes, rootless Docker, and hosts that restrict user namespaces with AppArmor, such as
   Ubuntu 23.10 or newer. On such a host, the container can need an AppArmor profile that permits
-  `userns`.
+  `userns`. See [User namespace check](#user-namespace-check).
 - Host networking: users report that it makes the connection fast on a local network and on a
   Tailscale tailnet. This was not tested here. On a public Ubuntu 24.04 VPS with Docker 29, the
   bridge network connected in 2.0 to 2.6 s and host networking in 2.0 to 2.4 s.

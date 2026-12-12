@@ -230,11 +230,21 @@ before any change when the port is missing. Never copy the file into this reposi
 
 ## Email delivery
 
-Resend SMTP (`smtp.resend.com`, user name `resend`, an API key as the password) is the primary
-delivery method in production, with the `openbot.run` domain verified in Resend. It replaced Private
-Email SMTP on 2026-12-08, when Private Email refused SMTP sign-in for all four mailboxes while IMAP
-still worked. The SMTP user name does not have to be an email address. The overflow mailboxes are off
-(empty user names): they use the primary host.
+Production sends email in this order:
+
+1. Amazon SES SMTP (`email-smtp.us-east-1.amazonaws.com`) is the primary delivery method. The
+   `openbot.run` identity is verified in SES in `us-east-1`. The user name is the access key ID of
+   the IAM user that can only send as that identity, and the password is the SES SMTP password
+   made from its secret key. The quota is 50,000 messages a day and 14 a second. SES replaced Resend
+   SMTP on 2026-12-11, and Resend replaced Private Email SMTP on 2026-12-08.
+2. The Private Email backup mailboxes (`mail.privateemail.com`) send after any SES refusal that
+   another sender would not also get.
+3. Cloudflare Email Service (`EMAIL_FALLBACK`) sends when all SMTP mailboxes refuse.
+
+`EMAIL_SMTP_HOST` names the primary host and, after a comma, the host of the backup mailboxes
+(`email-smtp.us-east-1.amazonaws.com,mail.privateemail.com`). With one host, the backup mailboxes
+use the primary host, as the preview and test Workers do. The SMTP user name does not have to be an
+email address.
 
 Local development sends no email at all. Generated local defaults blank all five SMTP
 variables, which is what turns delivery off - `wrangler.jsonc` sets four of them
@@ -245,10 +255,10 @@ because `AUTH_EXPOSE_DEVELOPMENT_CODE` returns its code in the API response. To
 exercise real delivery locally, put a full set in the ignored `.dev.vars` file:
 
 ```dotenv
-EMAIL_SMTP_HOST=smtp.resend.com
+EMAIL_SMTP_HOST=email-smtp.us-east-1.amazonaws.com
 EMAIL_SMTP_PORT=465
-EMAIL_SMTP_USERNAME=resend
-EMAIL_SMTP_PASSWORD=<RESEND_API_KEY>
+EMAIL_SMTP_USERNAME=<SES_ACCESS_KEY_ID>
+EMAIL_SMTP_PASSWORD=<SES_SMTP_PASSWORD>
 EMAIL_FROM=no_reply@openbot.run
 EMAIL_REPLY_TO=hello@openbot.run
 EMAIL_LICENSE_REPLY_TO=licenses@openbot.run
@@ -257,7 +267,7 @@ EMAIL_LICENSE_REPLY_TO=licenses@openbot.run
 Sign-in codes, invitations and welcome emails go from `EMAIL_FROM`, the `no_reply@openbot.run`
 mailbox, with `EMAIL_REPLY_TO` in `Reply-To`, so a reply goes to the team's inbox. An empty
 `EMAIL_REPLY_TO` uses `EMAIL_FROM` and adds no `Reply-To`. `EMAIL_SMTP_PASSWORD` is the password of
-the `EMAIL_SMTP_USERNAME` account (the Resend API key). The CI deploy reads it from the `EMAIL_SMTP_PASSWORD` secret of the
+the `EMAIL_SMTP_USERNAME` account (the SES SMTP password). The CI deploy reads it from the `EMAIL_SMTP_PASSWORD` secret of the
 `cloudflare-production` GitHub Environment, not from `.env.production`: when the mailbox changes,
 change both, at the time of the merge.
 
@@ -267,19 +277,21 @@ make it an alias of the `EMAIL_SMTP_USERNAME` mailbox. An empty value uses `EMAI
 does. A reply goes to `EMAIL_LICENSE_REPLY_TO` (`licenses@openbot.run` in production), or to the
 license sender when it is empty.
 
-When the `no_reply@openbot.run` mailbox reaches its sender limit (500 messages an hour), the email goes
-again from the overflow mailbox `EMAIL_SMTP_OVERFLOW_2_USERNAME` (`signin@openbot.run` in production),
-with that address as the sender. Its password is the `EMAIL_SMTP_OVERFLOW_2_PASSWORD` secret, in the
+When SES refuses a message (a sender limit, a refused sign-in, or a refusal of the sender or the
+message), the email goes again from the backup mailbox `EMAIL_SMTP_OVERFLOW_2_USERNAME`
+(`signin@openbot.run` in production), with that address as the sender. It does not go again after
+`smtp_delivery_unknown`, an invalid input, or a refused recipient. Its password is the `EMAIL_SMTP_OVERFLOW_2_PASSWORD` secret, in the
 same places as `EMAIL_SMTP_PASSWORD`; it is optional, and without it this mailbox is off.
-When that mailbox also reaches its limit, the email goes from the overflow mailbox
+When that mailbox also refuses (each Private Email mailbox sends 500 messages an hour), the email goes from the backup mailbox
 `EMAIL_SMTP_OVERFLOW_3_USERNAME` (`sign@openbot.run` in production), with the
-`EMAIL_SMTP_OVERFLOW_3_PASSWORD` secret, set in the same way. After that, the email goes from the overflow mailbox
+`EMAIL_SMTP_OVERFLOW_3_PASSWORD` secret, set in the same way. After that, the email goes from the backup mailbox
 `EMAIL_SMTP_OVERFLOW_USERNAME` (`hello@openbot.run` in production), with the
-`EMAIL_SMTP_OVERFLOW_PASSWORD` secret, set in the same way. When all mailboxes reach their limit, Cloudflare Email Service sends the email from
+`EMAIL_SMTP_OVERFLOW_PASSWORD` secret, set in the same way. When all mailboxes refuse, Cloudflare Email Service sends the email from
 `EMAIL_FROM` (`EMAIL_FALLBACK`). Cloudflare also has a daily quota: past it, the binding refuses with
 `E_DAILY_LIMIT_EXCEEDED`.
 
-`bun run env:set:smtp` encrypts the app password into `.env.production` only.
+`bun run env:set:smtp` reads the SES SMTP password from standard input and encrypts it into
+`.env.production` only.
 
 ### Bounces and spam reports
 
@@ -304,6 +316,29 @@ before.
 To add the webhook, create it in Resend with the three events, then set the secret with
 `bunx wrangler secret put RESEND_WEBHOOK_SECRET` and encrypt it into `.env.production`. The CI
 deploy keeps the current value when the GitHub secret is not set.
+
+Amazon SES sends its events through the SNS topic in the `SES_EVENTS_TOPIC_ARN` var to
+`/v1/email/ses/webhook`. The route uses the same suppression list and event count as Resend:
+
+- It accepts only messages from that topic, with SNS signature version 2. It loads the signing
+  certificate only from `https://sns.<topic region>.amazonaws.com/<name>.pem`, keeps the key in
+  memory, and refuses a message older than 1 hour. It stores each SNS message ID once
+  (`sns_<MessageId>`).
+- A signed subscription confirmation opens the `SubscribeURL` only when it goes to the same SNS
+  host and topic.
+- `Send` counts as a send, a `Permanent` bounce suppresses the address for 30 days, and a
+  `Complaint` suppresses it with no end. A transient bounce is not counted, because SES does not
+  count it in its bounce rate. The route reads configuration set events (`eventType`) and identity
+  notifications (`notificationType`).
+- Without the var, the route refuses all messages with `503 webhook_unavailable`.
+
+To connect SES in the region of the identity:
+
+1. Make the SNS topic `openbot-ses-events` and set its `SignatureVersion` attribute to `2`.
+2. Subscribe `https://openbot.run/v1/email/ses/webhook` to it over HTTPS with raw message delivery
+   off. The deployed route confirms the subscription.
+3. Make a configuration set with an SNS event destination for `SEND`, `BOUNCE` and `COMPLAINT` to
+   that topic, and make it the default configuration set of the `openbot.run` identity.
 
 Production does not open the SMTP socket itself. From some Cloudflare locations, such as FSD, a
 socket to the mail host fails at once (#4578). The production Worker sends each email through the
@@ -427,11 +462,11 @@ Do not enable `AUTH_EXPOSE_DEVELOPMENT_CODE` in production.
 When the provider itself refuses a message with a sender limit, the Worker
 answers 429 `email_delivery_rate_limited` instead of 502, for a sign-in code and
 for a team invitation. The message is never sent in that case, so the app can
-ask again later. Namecheap Private Email allows 500 messages an hour for each
-mailbox, and every sign-in code and invitation spends that same quota.
+ask again later. SES allows 50,000 messages a day and 14 a second, and Namecheap
+Private Email allows 500 messages an hour for each backup mailbox.
 
 Production has a fallback: the `EMAIL_FALLBACK` `send_email` binding of Cloudflare Email Service.
-When SMTP surely did not send a message (a sender limit, a refusal of the sender or the message, or
+When no SMTP mailbox surely sent a message (a sender limit, a refusal of the sender or the message, or
 a connection that stopped before `DATA`), the Worker sends the same message through Cloudflare. It
 does not fall back after `smtp_delivery_unknown`, an invalid input or configuration, or a refused
 recipient. The fallback uses only the time left in the 25-second delivery budget of a sign-in code,
@@ -439,13 +474,9 @@ and it does not start with less than 2 seconds left, as after three SMTP timeout
 Cloudflare also fails, the answer stays the SMTP failure, so a sender limit keeps its 429. Each
 fallback sends an `email_fallback_sent` analytics event with `reason` `smtp_refused`.
 
-A new sign-in code for an email that got a code less than 10 minutes before goes the other way, so
-that a code that one mail service lost goes through the other one. The Worker sends it through
-Cloudflare first (`email_fallback_sent` with `reason` `resend`). When Cloudflare refuses or fails,
-for example with `E_DAILY_LIMIT_EXCEEDED`, the Worker sends it through the SMTP mailboxes, in the
-time left in the same 25-second budget. It does not use SMTP after a Cloudflare timeout, because
-Cloudflare can already have sent the message. Without the binding, a new code goes through SMTP as
-the first one. Before the first deploy with the binding,
+A new sign-in code for an email that got a code less than 10 minutes before goes in the same order
+as the first code: SES, then the Private Email backup mailboxes, then Cloudflare. Until 2026-12-11,
+a new code went through Cloudflare first (`reason` `resend`). Before the first deploy with the binding,
 onboard `openbot.run` in the Cloudflare dashboard under Email Sending, and keep
 `allowed_sender_addresses` equal to `EMAIL_FROM` and `EMAIL_LICENSE_FROM`. The preview and test
 Workers have no fallback.
