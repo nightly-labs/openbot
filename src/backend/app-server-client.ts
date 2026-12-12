@@ -684,8 +684,10 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       )
         this.#checkLinuxSandbox(params.threadId, turn.id, params.cwd);
     } else if (method === "thread/resume") this.#turnContext.set(params.threadId, params, true);
-    else if (method === "thread/archive" || method === "thread/delete") this.#turnContext.forget(params.threadId);
-    else if (method === "thread/revert") this.#turnContext.resend(params.threadId);
+    else if (method === "thread/archive" || method === "thread/delete") {
+      this.#turnContext.forget(params.threadId);
+      this.#persistentThreads.delete(params.threadId);
+    } else if (method === "thread/revert") this.#turnContext.resend(params.threadId);
   }
 
   #observeTurnContext(method: string, params: unknown): void {
