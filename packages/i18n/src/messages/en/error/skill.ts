@@ -72,5 +72,8 @@ export const messages = defineMessages("error.skill", {
     "GitHub limits how often OpenBot can read it without an account. Try again in one hour.",
   "error.skill.githubTooLarge": "OpenBot cannot read all files of {repository}. The repository is too large.",
   "error.skill.githubHostTooOld": "Update this server to add skills from GitHub.",
+  "error.skill.skillmdUnavailable": "OpenBot cannot use SkillMD now. Check the connection and try again.",
+  "error.skill.skillmdBadResponse": "SkillMD sent an answer that OpenBot cannot read.",
+  "error.skill.skillmdNotVerified": "This skill is not verified. OpenBot installs verified SkillMD skills only.",
   "error.skill.publishGithub": "{name} comes from GitHub. You can publish only the skills that you made.",
 });

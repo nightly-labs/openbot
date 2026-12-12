@@ -77,5 +77,9 @@ export const messages = {
   "error.skill.githubTooLarge":
     "O OpenBot não consegue ler todos os arquivos de {repository}. O repositório é grande demais.",
   "error.skill.githubHostTooOld": "Atualize este servidor para adicionar habilidades do GitHub.",
+  "error.skill.skillmdUnavailable": "O OpenBot não consegue usar o SkillMD agora. Verifique a conexão e tente de novo.",
+  "error.skill.skillmdBadResponse": "O SkillMD enviou uma resposta que o OpenBot não consegue ler.",
+  "error.skill.skillmdNotVerified":
+    "Esta habilidade não é verificada. O OpenBot instala apenas habilidades verificadas do SkillMD.",
   "error.skill.publishGithub": "{name} vem do GitHub. Você só pode publicar as habilidades que criou.",
 } as const satisfies PartialTranslation<typeof source>;

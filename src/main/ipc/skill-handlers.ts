@@ -7,8 +7,10 @@ import type { PluginCatalogService } from "../plugin-catalog-service";
 import type { SkillMarketplaceService } from "../skill-marketplace-service";
 import {
   parseInstallSkill,
+  parseInstallSkillmd,
   parseMarketplaceSkillQuery,
   parseSetEnabledSkill,
+  parseSkillmdSearch,
   parseSubmitSkill,
   parseUninstallSkill,
   requireSkillId,
@@ -68,6 +70,12 @@ export function skillIpcHandlers({
       submit: payloadHandler(parseSubmitSkill, (submission) => runCauseEffect(skills.submit(submission))),
       listInstalled: payloadHandler(stringPayload("agentId"), (agentId) =>
         runCauseEffect(skills.listInstalled(agentId)),
+      ),
+      skillmdSearch: payloadHandler(nullishPayload(parseSkillmdSearch), (query) =>
+        runCauseEffect(skills.searchSkillmd(query)),
+      ),
+      skillmdInstall: payloadHandler(parseInstallSkillmd, (installation) =>
+        runCauseEffect(skills.installSkillmd(installation)),
       ),
       install: payloadHandler(parseInstallSkill, (installation) => runCauseEffect(skills.install(installation))),
       uninstall: payloadHandler(parseUninstallSkill, (removal) => runCauseEffect(skills.uninstall(removal))),

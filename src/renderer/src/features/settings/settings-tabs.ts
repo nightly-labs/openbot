@@ -285,6 +285,10 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
         titleKey: "settings.experimental.systemPrompts.title",
         descriptionKey: "settings.experimental.systemPrompts.description",
       },
+      {
+        titleKey: "settings.experimental.marketplaceV2.title",
+        descriptionKey: "settings.experimental.marketplaceV2.description",
+      },
     ],
   },
   {
