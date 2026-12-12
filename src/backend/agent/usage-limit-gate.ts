@@ -1,5 +1,10 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type { AccountUsage, AgentEvent, AgentRuntimeSnapshot } from "@openbot/contracts/ipc";
+import {
+  type AccountUsage,
+  type AgentEvent,
+  type AgentRuntimeSnapshot,
+  isFreeOpencodeModel,
+} from "@openbot/contracts/ipc";
 import { Effect, Exit, Schema, Scope } from "effect";
 import type { AgentProvider } from "../agent-client";
 import type { AgentStore } from "../agent-store";
@@ -147,7 +152,23 @@ export class UsageLimitGate {
 
   isLimited(limit: UsageLimitKey): boolean {
     const key = limitKey(limit.provider, limit.accountId, limit.model);
-    return this.#limits.has(key) || this.#returnHolds.get(key)?.spent === true;
+    return this.#limits.has(key) || this.#returnHolds.get(key)?.spent === true || this.#freeLimitReached(limit);
+  }
+
+  #freeLimitReached(limit: UsageLimitKey): boolean {
+    return this.#sharedFreeLimit(limit) !== undefined || this.#sharedFreeFailure(limit) !== undefined;
+  }
+
+  #sharedFreeLimit(limit: UsageLimitKey): UsageLimit | undefined {
+    return sharesFreeLimit(limit)
+      ? [...this.#limits.values()].find((other) => sharesLimitWith(limit, other))
+      : undefined;
+  }
+
+  #sharedFreeFailure(limit: UsageLimitKey): ProviderFailure | undefined {
+    return sharesFreeLimit(limit)
+      ? [...this.#failures.values()].find((failure) => failure.usageLimit && sharesLimitWith(limit, failure))
+      : undefined;
   }
 
   returnPending(limit: UsageLimitKey): boolean {
@@ -200,8 +221,8 @@ export class UsageLimitGate {
     const now = Date.now();
     const ends = backups.flatMap((limit) => {
       const key = limitKey(limit.provider, limit.accountId, limit.model);
-      const reached = this.#limits.get(key);
-      const failure = this.#failures.get(key);
+      const reached = this.#limits.get(key) ?? this.#sharedFreeLimit(limit);
+      const failure = this.#failures.get(key) ?? this.#sharedFreeFailure(limit);
       const refusal = this.#refusedAccount(limit);
       if (!reached && !failure && !refusal) return [];
       const endsAt = Math.max(
@@ -665,6 +686,14 @@ export class UsageLimitGate {
           agent.model === limit.model,
       );
   }
+}
+
+function sharesFreeLimit({ provider, model }: UsageLimitKey): boolean {
+  return provider === "opencode" && model.startsWith("opencode/") && isFreeOpencodeModel(model, model);
+}
+
+function sharesLimitWith(limit: UsageLimitKey, other: UsageLimitKey): boolean {
+  return other.accountId === limit.accountId && sharesFreeLimit(other);
 }
 
 function limitKey(provider: AgentProvider, accountId: string | null, model: string): string {

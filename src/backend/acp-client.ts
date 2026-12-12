@@ -5220,6 +5220,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         ) ??
         detail;
       const causeCode = turn.failureCause ?? acpFailureCause(error, this.#flavor, message, answer, endpoint);
+      const resettingLimit = causeCode === "usage_limit" ? (this.#flavor.resettingLimit?.(error) ?? null) : null;
       this.emit("notification", {
         method: "error",
         params: {
@@ -5227,6 +5228,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           turnId: turn.id,
           message,
           causeCode,
+          ...(resettingLimit ? { limitResetDelayMs: resettingLimit.resetDelayMs } : {}),
           ...(turn.stoppedByOpenBot ? { stoppedBy: "openbot" } : {}),
           ...(turn.accountLink ? { link: turn.accountLink } : {}),
           ...(turn.needsFreshSession ? { freshSession: true } : {}),

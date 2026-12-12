@@ -518,6 +518,7 @@ export class TurnLifecycle {
   readonly #deliveryStarts = new Map<string, DeliveryStart>();
   readonly #turnTimings = new Map<string, TurnTiming>();
   readonly #limitedTurns = new Map<string, number | null>();
+  readonly #shownLimitWaits = new Set<string>();
   readonly #failoverTurns = new Map<string, HeldProviderError>();
   readonly #compactionFailures = new Map<string, HeldProviderError & { stalled?: true; loop?: true; exited?: true }>();
   readonly #compactionDeadlines = new Map<string, NodeJS.Timeout>();
@@ -821,6 +822,7 @@ export class TurnLifecycle {
     this.#capacityNotices.clear();
     this.#retryNotices.clear();
     this.#limitedTurns.clear();
+    this.#shownLimitWaits.clear();
     this.#unreadReports.clear();
     this.#selfStartedOrigins.clear();
     this.#lastResults.clear();
@@ -2587,6 +2589,44 @@ export class TurnLifecycle {
           if (backupReadyAt !== null) this.#limitedTurns.set(errorTurnId, backupReadyAt);
         }
         if (
+          notification.method === "error" &&
+          causeCode === "usage_limit" &&
+          isRecord(params) &&
+          "limitResetDelayMs" in params &&
+          agentId &&
+          errorTurnId !== null &&
+          this.#runningTurns.has(errorTurnId) &&
+          !this.#limitedTurns.has(errorTurnId) &&
+          !this.#mayHoldError(agentId, errorTurnId, causeCode)
+        ) {
+          const delayMs = typeof params.limitResetDelayMs === "number" ? params.limitResetDelayMs : null;
+          this.#limitedTurns.set(errorTurnId, delayMs === null ? null : Math.ceil((Date.now() + delayMs) / 1_000));
+          const ownLane =
+            !threadId ||
+            (this.#taskForThread(agentId, threadId) === null &&
+              this.#conversation.channelForThread(this.#conversation.publicThreadId(agentId, threadId)) === null);
+          if (ownLane && !this.#shownLimitWaits.has(agentId)) {
+            this.#shownLimitWaits.add(agentId);
+            const model = this.#hooks.turnModel(agentId, errorTurnId);
+            const blockedBackups = this.#hooks.blockedBackups(agentId);
+            if (blockedBackups)
+              logger.warn("A usage limit stopped an agent, and no backup model can take over.", {
+                agentId,
+                provider: source.provider,
+                model,
+                reason: blockedBackups,
+                message: this.#hooks.redactMcp(message),
+              });
+            this.#hooks.emitError(
+              "agent_error",
+              blockedBackups ? sourceText(BLOCKED_BACKUPS_TEXT[blockedBackups]) : shownMessage,
+              agentId,
+              { causeCode, provider: source.provider, model, turnId: errorTurnId, severity: "error" },
+              accountLink(params),
+            );
+          }
+        }
+        if (
           error?.codexErrorInfo === "usageLimitExceeded" ||
           (isUsageLimitDiagnostic(message) &&
             ((source.provider !== "antigravity" &&
@@ -3581,6 +3621,7 @@ export class TurnLifecycle {
         this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...compactionFailure.context });
       else if (compactionFailure && status === "failed" && !failover)
         this.#showFailoverError(agentId, threadId, compactionFailure);
+      if (!limited) this.#shownLimitWaits.delete(agentId);
       if (limited) yield* this.#usageLimits.reached(agentId, resetsAt, model, run);
       else if (status === "completed") yield* this.#usageLimits.completed(agentId, model, run);
       let requeued = repeatable && channelTurn;

@@ -99,6 +99,7 @@ export interface AcpFlavor {
     answer: string,
   ): string;
   failureCause?(error: unknown, answer: string, endpoint: AcpCustomEndpoint | null): CauseCode | null;
+  resettingLimit?(error: unknown): { resetDelayMs: number | null } | null;
   failureReport?: RegExp;
   emptyAnswerFailure?(
     turn: { reasoned: boolean; answered: boolean; showedPlanOrCompaction: boolean },
