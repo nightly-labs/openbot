@@ -1,5 +1,5 @@
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
-import { Effect, Schema } from "effect";
+import { Clock, Effect, Schema } from "effect";
 import { readLimitedBody } from "../backend/limited-body";
 import type { CustomProviderConfig } from "../backend/opencode-config";
 
@@ -51,6 +51,7 @@ export type ReasoningProbe = (
 export const ollamaModelCapabilities = Effect.fn("ModelReasoningProbe.capabilities")(function* (
   target: Pick<CustomProviderConfig, "baseUrl" | "apiKey" | "headers">,
   models: readonly string[],
+  deadline = Number.POSITIVE_INFINITY,
 ): Effect.fn.Return<ReadonlyMap<string, readonly string[]> | null, ReasoningUnknown> {
   const root = ollamaRoot(target.baseUrl);
   if (root === null) return null;
@@ -59,18 +60,25 @@ export const ollamaModelCapabilities = Effect.fn("ModelReasoningProbe.capabiliti
   if (target.apiKey) headers.set("Authorization", `Bearer ${target.apiKey}`);
   const version = yield* readJson(`${root}/api/version`, headers, null);
   if (!isString(version.version)) return null;
-  const found = yield* Effect.forEach(
+  const found = new Map<string, readonly string[]>();
+  const shows = Effect.forEach(
     models,
     (model) =>
       readJson(`${root}/api/show`, headers, JSON.stringify({ model })).pipe(
-        Effect.map((shown) =>
-          Array.isArray(shown.capabilities) ? [[model, shown.capabilities.filter(isString)] as const] : [],
+        Effect.tap((shown) =>
+          Effect.sync(() => {
+            if (Array.isArray(shown.capabilities)) found.set(model, shown.capabilities.filter(isString));
+          }),
         ),
-        Effect.catch(() => Effect.succeed([])),
+        Effect.catch(() => Effect.void),
       ),
-    { concurrency: SHOW_CONCURRENCY },
+    { concurrency: SHOW_CONCURRENCY, discard: true },
   );
-  return new Map(found.flat());
+  const left = deadline - (yield* Clock.currentTimeMillis);
+  yield* Number.isFinite(left)
+    ? shows.pipe(Effect.timeoutOrElse({ duration: Math.max(0, left), orElse: () => Effect.void }))
+    : shows;
+  return found;
 });
 
 const probeModelsWithoutReasoning: ReasoningProbe = Effect.fn("ModelReasoningProbe.probe")(function* (target, models) {

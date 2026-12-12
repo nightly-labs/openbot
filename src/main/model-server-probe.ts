@@ -81,7 +81,7 @@ export const probeModels = Effect.fn("ModelServerProbe.probe")(function* (
   const unavailable = () =>
     new ModelServerUnavailable({ message: sourceText("error.provider.discoveryUnreachable", { host }) });
   const startedAt = yield* Clock.currentTimeMillis;
-  return yield* Effect.acquireUseRelease(
+  const models = yield* Effect.acquireUseRelease(
     Effect.sync(() => new AbortController()),
     (controller) =>
       Effect.gen(function* () {
@@ -110,12 +110,7 @@ export const probeModels = Effect.fn("ModelServerProbe.probe")(function* (
             () => new InvalidModelList({ message: sourceText("error.provider.discoveryInvalid", { host }) }),
           ),
         );
-        const elapsed = (yield* Clock.currentTimeMillis) - startedAt;
-        return yield* withOllamaInputs(
-          target,
-          parseModelList(envelope.data),
-          timeoutMs - elapsed - OLLAMA_SHOW_MARGIN_MS,
-        );
+        return parseModelList(envelope.data);
       }).pipe(
         Effect.timeoutOrElse({
           duration: timeoutMs,
@@ -125,6 +120,7 @@ export const probeModels = Effect.fn("ModelServerProbe.probe")(function* (
       ),
     (controller) => Effect.sync(() => controller.abort()),
   );
+  return yield* withOllamaInputs(target, models, startedAt + timeoutMs);
 });
 
 function ollamaInputs(capabilities: readonly string[]): CustomProviderInputKind[] {
@@ -134,12 +130,13 @@ function ollamaInputs(capabilities: readonly string[]): CustomProviderInputKind[
 const withOllamaInputs = Effect.fn("ModelServerProbe.ollamaInputs")(function* (
   target: ModelServerTarget,
   models: DetectedModel[],
-  budgetMs: number,
+  deadline: number,
 ) {
   const unknown = models.filter((model) => model.inputs === undefined).map(({ id }) => id);
-  if (unknown.length === 0 || budgetMs <= 0) return models;
-  const found = yield* ollamaModelCapabilities(target, unknown).pipe(
-    Effect.timeoutOrElse({ duration: budgetMs, orElse: () => Effect.succeed(null) }),
+  const left = deadline - (yield* Clock.currentTimeMillis);
+  if (unknown.length === 0 || left <= OLLAMA_SHOW_MARGIN_MS) return models;
+  const found = yield* ollamaModelCapabilities(target, unknown, deadline - OLLAMA_SHOW_MARGIN_MS).pipe(
+    Effect.timeoutOrElse({ duration: left, orElse: () => Effect.succeed(null) }),
     Effect.orElseSucceed(() => null),
   );
   if (found === null) return models;

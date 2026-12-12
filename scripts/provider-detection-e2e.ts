@@ -68,7 +68,7 @@ async function fakeServer(models: (string | ListedModel)[], redirectTo?: string)
 async function fakeOllama(
   listed: ListedModel[],
   capabilities: Record<string, string[] | null>,
-  hangShow = false,
+  hangingModels: readonly string[] = [],
 ): Promise<FakeServer> {
   const seen: Seen[] = [];
   const server: Server = createServer((request: IncomingMessage, response) => {
@@ -84,13 +84,13 @@ async function fakeOllama(
       return;
     }
     if (request.url === "/api/show" && request.method === "POST") {
-      if (hangShow) return;
       let body = "";
       request.on("data", (chunk: Buffer) => {
         body += chunk.toString("utf8");
       });
       request.on("end", () => {
         const asked = String(JSON.parse(body).model);
+        if (hangingModels.includes(asked)) return;
         const found = Object.hasOwn(capabilities, asked) ? capabilities[asked] : undefined;
         if (found === undefined) {
           response.writeHead(404, { "content-type": "application/json" }).end('{"error":"model not found"}');
@@ -218,10 +218,10 @@ try {
     ["llama-3.1-8b", "qwen2.5-coder"],
   );
   assert.ok(!found.some((server) => server.baseUrl === redirecting.baseUrl), "A redirect is not a server.");
-  assert.equal(
-    primary.seen.filter((entry) => entry.path === "/v1/models").length,
-    1,
-    "The redirect target gets only the direct request.",
+  assert.deepEqual(
+    primary.seen.map((entry) => entry.path),
+    ["/v1/models", "/api/version"],
+    "The redirect target gets only the direct requests.",
   );
   assert.ok(
     primary.seen.every((entry) => entry.authorization === null),
@@ -459,7 +459,14 @@ try {
       "listed-text:latest": ["completion", "vision"],
     },
   );
-  const hanging = await fakeOllama([{ id: "gpt-oss:latest", object: "model" }], {}, true);
+  const hanging = await fakeOllama(
+    [
+      { id: "gpt-oss:latest", object: "model" },
+      { id: "slow:latest", object: "model" },
+    ],
+    { "gpt-oss:latest": ["completion"], "slow:latest": ["completion", "vision"] },
+    ["slow:latest"],
+  );
   servers.push(ollama, hanging);
   const ollamaModels = await Effect.runPromise(
     detection.discoverModels({ baseUrl: ollama.baseUrl, apiKey: null, headers: [] }),
@@ -482,8 +489,12 @@ try {
     probeModels({ baseUrl: hanging.baseUrl, apiKey: null, headers: [] }, 1_000),
   );
   report.ollamaShowHangMs = Date.now() - hangStarted;
-  assert.deepEqual(hangingModels, [{ id: "gpt-oss:latest" }], "A slow /api/show keeps the model list.");
-  assert.ok(report.ollamaShowHangMs < 1_000, "A slow /api/show stays inside the discovery timeout.");
+  assert.deepEqual(
+    hangingModels,
+    [{ id: "gpt-oss:latest", inputs: [] }, { id: "slow:latest" }],
+    "A slow /api/show keeps the model list and the answers that came in time.",
+  );
+  assert.ok(report.ollamaShowHangMs < 1_500, "A slow /api/show ends at the discovery timeout.");
 
   const before = primary.seen.length;
   await runCauseEffect(settings.set({ ...settings.get(), enabled: false }));
