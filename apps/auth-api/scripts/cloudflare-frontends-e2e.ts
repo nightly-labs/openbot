@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import {
+  isNewerMobileVersion,
+  MOBILE_CHANGELOG_PATH,
+  parseMobileReleaseNotes,
+} from "@openbot/contracts/mobile-features";
 import { createTestHarness } from "wrangler";
+import { parseChangelog } from "../src/lib/changelog";
 import { CONTENT_COLLECTIONS } from "../src/lib/content";
 import { articlePath } from "../src/lib/content-collection";
 
@@ -91,6 +97,30 @@ try {
   }
   const live = await account.fetch("https://api.openbot.run/health/live");
   assert.deepEqual(JSON.parse(await check(live, "/health/live", 200)), { service: "openbot-auth-api", status: "ok" });
+  const mobile = parseChangelog(await readFile(join(root, "apps/mobile/CHANGELOG.md"), "utf8"), { stores: true });
+  for (const platform of ["ios", "android"]) {
+    const available = mobile.flatMap((release) => {
+      const date = release.stores.find((store) => store.store === platform)?.date;
+      return date ? [{ version: release.version, date }] : [];
+    });
+    const previous = available[1];
+    assert.ok(previous);
+    for (const after of ["", previous.version]) {
+      const path = `${MOBILE_CHANGELOG_PATH}?platform=${platform}${after ? `&after=${after}` : ""}`;
+      const response = await account.fetch(`https://api.openbot.run${path}`);
+      const releases = parseMobileReleaseNotes(JSON.parse(await check(response, path, 200)));
+      assert.ok(releases);
+      const expected = available.filter(({ version }) => !after || isNewerMobileVersion(version, after));
+      assert.deepEqual(
+        releases.map(({ version, date }) => ({ version, date })),
+        expected.slice(0, 10),
+      );
+      if (!after) assert.ok(releases.some((release) => release.groups.some((group) => group.items.length > 0)));
+    }
+  }
+  const unsupported = `${MOBILE_CHANGELOG_PATH}?platform=desktop`;
+  const empty = await account.fetch(`https://api.openbot.run${unsupported}`);
+  assert.deepEqual(JSON.parse(await check(empty, unsupported, 200)), { releases: [] });
   const session = await account.fetch("https://openbot.run/api/browser/session");
   assert.equal(session.headers.get("content-type")?.includes("application/json"), true);
   await check(session, "/api/browser/session", 401);
@@ -116,6 +146,9 @@ try {
   await check(missingArtifact, "/artifacts/invalid_label", 404);
   await check(await account.fetch("https://openbot.run/near/sign"), "/near/sign", 404);
   const publicSite = site.getWorker("openbot-landing");
+  for (const path of ["/changelog", "/changelog?platform=mobile"]) {
+    await check(await publicSite.fetch(`https://openbot.run${path}`), path, 200);
+  }
   await check(await publicSite.fetch("https://openbot.run/app-preview"), "/app-preview", 200);
   await check(await publicSite.fetch("https://openbot.run/health/live"), "/health/live", 404);
 } finally {
