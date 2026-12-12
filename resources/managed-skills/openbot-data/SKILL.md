@@ -36,7 +36,7 @@ The database is your own tool, not something the user asked for. Do the work qui
 - Name a table for what it holds, such as `people` or `invoices`, because every agent sees it.
 - Give each table a primary key and a `UNIQUE` natural key, then write with `INSERT ... ON CONFLICT DO UPDATE`. A task that runs twice then updates a row instead of adding a duplicate.
 - Write many rows in one call with one multi-row statement: `INSERT INTO people (name, email) VALUES (?, ?), (?, ?)`. Do not send one call per row.
-- End an exploratory `SELECT` with `LIMIT`. A result stops at 500 rows and reports that it was truncated.
+- End an exploratory `SELECT` with `LIMIT`. A result stops at 500 rows or 256 KB, and a text value stops at 32,000 characters. The result then says so and tells you how to read the rest with `substr()`.
 - Transactions, `ATTACH`, `PRAGMA`, `VACUUM`, and extensions are unavailable. Use `list_tables` instead of `PRAGMA`.
 - Everything together holds at most 256 MB. Keep large files on disk and keep their paths in a table.
 
