@@ -13,6 +13,9 @@ messaging in one desktop app.
 
 OpenBot is ready for production use. A new release ships almost every day.
 
+**[Download the desktop app](https://github.com/nightly-labs/openbot/releases/latest)** ·
+**[Run OpenBot on your own server](docs/self-hosted-server.md#install-from-the-app)**
+
 > [!WARNING]
 > Agents run with `danger-full-access` and `approvalPolicy: never`. They can read and modify files,
 > run commands, use the network, and control the embedded browser without per-action confirmations

@@ -30,6 +30,7 @@ import {
   TEAM_WEBRTC_CLIENT_PROTOCOL,
   type TeamProtocolSupportV1,
   type TeamProtocolV2AuthFrame,
+  type TeamProtocolV2CompatibilityRequest,
   type TeamProtocolV2Json,
   teamCapabilitiesForProtocol,
   teamCapabilitiesVisibleToProtocol,
@@ -473,6 +474,10 @@ interface PeerState {
   hostCapabilities: readonly string[];
   capabilityListAcknowledged: string | null;
   hostProtocolRead?: Deferred.Deferred<void>;
+  inlineCompatibilityProtocol: number | undefined | null;
+  inlineCompatibility: { status: number; body: TeamProtocolV2Json } | null;
+  earlyEvents: string[] | null;
+  earlyEventCharacters: number;
   iceRestarts: number;
   iceRestartSentAt: number | null;
   iceRestartAt: number | null;
@@ -485,6 +490,8 @@ interface PeerState {
 
 const CHANNELS: ChannelKind[] = ["rpc", "events", "files", "desktop"];
 const DISCONNECT_GRACE_MS = 15_000;
+const EARLY_EVENT_FRAME_LIMIT = 1_024;
+const EARLY_EVENT_CHARACTER_LIMIT = 8 * 1024 * 1024;
 const CHANNEL_DRAIN_IDLE_MS = 60_000;
 const ICE_RESTART_DELAY_MS = 2_000;
 const ICE_RESTART_PROBE_MS = 6_000;
@@ -1228,6 +1235,10 @@ export function createRemoteTeamPeer(
         remoteCandidates: new Set(),
         hostProtocol: hostProtocols.get(hostId),
         hostCapabilities: saved?.sessionId === bootstrap.sessionId ? saved.hostCapabilities : [],
+        inlineCompatibilityProtocol: null,
+        inlineCompatibility: null,
+        earlyEvents: null,
+        earlyEventCharacters: 0,
         capabilityListAcknowledged: null,
         iceRestarts: 0,
         iceRestartSentAt: null,
@@ -1845,6 +1856,7 @@ export function createRemoteTeamPeer(
         return;
       }
       if (!isString(data)) return;
+      if (kind === "events" && holdEarlyEvent(state, data)) return;
       if (kind === "rpc" && !state.authenticated) {
         yield* handleAuthenticationFrameEffect(state, yield* peerDecode(() => decodeTeamProtocolV2AuthFrame(data)));
         return;
@@ -1952,6 +1964,12 @@ export function createRemoteTeamPeer(
         return;
       }
       if (kind !== "events") return;
+      yield* handleEventFrame(state, data);
+    })();
+  }
+
+  function handleEventFrame(state: PeerState, data: string) {
+    return Effect.fn("RemotePeer.handleEventFrame")(function* () {
       const frame = yield* peerDecode(() => decodeTeamProtocolV2EventFrame(data));
       if (frame.type === "event-reset") {
         diagnose(state, "event-reset", `after ${state.lastEventSequence}, next ${frame.nextSequence}`);
@@ -2040,18 +2058,7 @@ export function createRemoteTeamPeer(
         if (!valid)
           return yield* new RemotePeerError({ message: sourceText("error.remote.desktopIdentityNotVerified") });
         state.hostNonce = frame.hostNonce;
-        yield* sendPayload(
-          state,
-          "rpc",
-          yield* peerDecode(() =>
-            encodeTeamProtocolV2Frame({
-              version: 2,
-              type: "auth-complete",
-              clientNonce: state.clientNonce,
-              hostNonce: frame.hostNonce,
-            }),
-          ),
-        );
+        yield* sendPayload(state, "rpc", yield* peerDecode(() => encodeAuthenticationCompletion(state)));
         return;
       }
       if (
@@ -2061,6 +2068,8 @@ export function createRemoteTeamPeer(
       ) {
         return yield* new RemotePeerError({ message: "The desktop returned an invalid authentication confirmation." });
       }
+      if (frame.compatibility?.status === 200 && state.inlineCompatibilityProtocol !== null)
+        yield* applyInlineCompatibility(state, frame.compatibility.body);
       state.authenticated = true;
       sessionDroppedForRefusedTicket = null;
       yield* notify(diagnosticCall(state, "authenticated"));
@@ -2074,7 +2083,105 @@ export function createRemoteTeamPeer(
           lostAfterMs: peerLostAfterMs(state),
         }),
       );
+      yield* replayEarlyEvents(state);
     })();
+  }
+
+  function encodeAuthenticationCompletion(state: PeerState): string {
+    const completion = {
+      version: 2,
+      type: "auth-complete",
+      clientNonce: state.clientNonce,
+      hostNonce: state.hostNonce ?? "",
+    } as const;
+    const protocol =
+      state.hostProtocol !== undefined && state.hostProtocol >= TEAM_PROTOCOL_V10 ? state.hostProtocol : undefined;
+    const compatibilityRequest: TeamProtocolV2CompatibilityRequest = {
+      ...teamCapabilityLists(protocol, capabilitiesForRequest(state, protocol, true)),
+      ...(options.clientKind ? { client: options.clientKind } : {}),
+    };
+    try {
+      const encoded = encodeTeamProtocolV2Frame({ ...completion, compatibilityRequest });
+      state.inlineCompatibilityProtocol = protocol;
+      state.earlyEvents = [];
+      state.earlyEventCharacters = 0;
+      return encoded;
+    } catch {
+      return encodeTeamProtocolV2Frame(completion);
+    }
+  }
+
+  function applyInlineCompatibility(state: PeerState, body: TeamProtocolV2Json) {
+    return Effect.fn("RemotePeer.applyInlineCompatibility")(function* () {
+      const host = yield* peerDecode(() => decodeTeamProtocolSupportExpanded(body));
+      state.hostProtocol = teamWebRtcClientProtocol(host.protocol, clientProtocol).protocol ?? host.protocol.maximum;
+      state.hostCapabilities = teamCapabilitiesVisibleToProtocol(host.capabilities, state.hostProtocol);
+      hostProtocols.set(state.hostId, state.hostProtocol);
+      state.inlineCompatibility = {
+        status: 200,
+        body: yield* peerDecode(() =>
+          withWireBlockExtensions(
+            state,
+            decodeTeamProtocolV10WebRtcHttpResponse(
+              "GET",
+              TEAM_API_ROUTES.compatibility,
+              200,
+              body,
+              state.hostCapabilities.includes(QUEUE_WELCOME_CAPABILITY),
+            ),
+            body,
+          ),
+        ),
+      };
+    })();
+  }
+
+  function replayEarlyEvents(state: PeerState): Effect.Effect<void, RemotePeerError, RemotePeerIO> {
+    return Effect.fn("RemotePeer.replayEarlyEvents")(function* () {
+      for (let data = takeEarlyEvent(state); data !== undefined; data = takeEarlyEvent(state)) {
+        if (state.closed || peer !== state) return;
+        yield* handleEventFrame(state, data).pipe(Effect.mapError(peerError));
+      }
+      state.earlyEvents = null;
+      state.earlyEventCharacters = 0;
+    })();
+  }
+
+  function takeInlineCompatibility(state: PeerState) {
+    const response = state.inlineCompatibility;
+    if (!response) return null;
+    state.inlineCompatibility = null;
+    if (
+      !state.fullSnapshotRequested &&
+      teamCapabilitiesForProtocol(state.inlineCompatibilityProtocol) !== TEAM_BOOTSTRAP_CAPABILITIES
+    ) {
+      state.fullSnapshotRequested = true;
+      void runPeerEffect(sendEventControl(state, { type: "runtime-snapshot-request" })).catch(() => {
+        state.fullSnapshotRequested = false;
+      });
+    }
+    return response;
+  }
+
+  function capabilitiesForRequest(
+    state: PeerState,
+    capabilityProtocol: number | undefined,
+    checksConnection: boolean,
+  ): readonly string[] {
+    const baseCapabilities = teamCapabilitiesForProtocol(capabilityProtocol);
+    return [
+      ...baseCapabilities.filter(
+        (capability) =>
+          (options.conditionalReads || capability !== CONDITIONAL_READ_CAPABILITY) &&
+          (wireSavings || !WIRE_SAVINGS_CAPABILITIES.has(capability)) &&
+          (checksConnection ||
+            state.hostCapabilities.includes(FILE_REQUEST_ID_CAPABILITY) ||
+            capability !== FILE_REQUEST_ID_CAPABILITY),
+      ),
+      ...(options.syncOnlyReload && capabilityProtocol !== undefined && capabilityProtocol >= TEAM_PROTOCOL_V10
+        ? [SYNC_ONLY_RELOAD_CAPABILITY]
+        : []),
+    ];
   }
 
   function requestEffect(
@@ -2095,6 +2202,8 @@ export function createRemoteTeamPeer(
         return yield* new RemotePeerError({ message: sourceText("error.remote.selectedServerOffline") });
       }
       const checksConnection = method === "GET" && path === TEAM_API_ROUTES.compatibility;
+      const inlineCompatibility = checksConnection ? takeInlineCompatibility(state) : null;
+      if (inlineCompatibility) return inlineCompatibility;
       const protocolRead = checksConnection ? Deferred.makeUnsafe<void>() : null;
       if (protocolRead) state.hostProtocolRead = protocolRead;
       else if (state.hostProtocol === undefined && state.hostProtocolRead)
@@ -2140,19 +2249,7 @@ export function createRemoteTeamPeer(
             ? state.hostProtocol
             : undefined;
         const baseCapabilities = teamCapabilitiesForProtocol(capabilityProtocol);
-        const protocolCapabilities = [
-          ...baseCapabilities.filter(
-            (capability) =>
-              (options.conditionalReads || capability !== CONDITIONAL_READ_CAPABILITY) &&
-              (wireSavings || !WIRE_SAVINGS_CAPABILITIES.has(capability)) &&
-              (checksConnection ||
-                state.hostCapabilities.includes(FILE_REQUEST_ID_CAPABILITY) ||
-                capability !== FILE_REQUEST_ID_CAPABILITY),
-          ),
-          ...(options.syncOnlyReload && capabilityProtocol !== undefined && capabilityProtocol >= TEAM_PROTOCOL_V10
-            ? [SYNC_ONLY_RELOAD_CAPABILITY]
-            : []),
-        ];
+        const protocolCapabilities = capabilitiesForRequest(state, capabilityProtocol, checksConnection);
         const conditional =
           options.conditionalReads && !upload
             ? startConditionalRead(
@@ -2316,6 +2413,7 @@ export function createRemoteTeamPeer(
   function probePath(state: PeerState, reason: string): void {
     if (state.probingPath || state.closed || peer !== state || !isPeerOnline(state)) return;
     state.probingPath = true;
+    state.inlineCompatibility = null;
     diagnose(state, "path-check", reason);
     void runPeerEffect(requestEffect("GET", TEAM_API_ROUTES.compatibility, null))
       .catch(() => undefined)
@@ -2942,4 +3040,20 @@ function withWireBlockExtensions<T>(state: PeerState, decoded: T, wire: unknown)
 function withWireSideRouteExtensions<T>(state: PeerState, decoded: T, wire: unknown): T {
   if (sendsBlockExtensions(state)) addPromptQuestionDetails(decoded, wire);
   return withWireAttachmentDimensions(decoded, wire);
+}
+
+function takeEarlyEvent(state: PeerState): string | undefined {
+  const data = state.earlyEvents?.shift();
+  if (data !== undefined) state.earlyEventCharacters -= data.length;
+  return data;
+}
+
+function holdEarlyEvent(state: PeerState, data: string): boolean {
+  const early = state.earlyEvents;
+  if (!early) return false;
+  if (early.length >= EARLY_EVENT_FRAME_LIMIT || state.earlyEventCharacters + data.length > EARLY_EVENT_CHARACTER_LIMIT)
+    return false;
+  early.push(data);
+  state.earlyEventCharacters += data.length;
+  return true;
 }

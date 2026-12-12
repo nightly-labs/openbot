@@ -430,6 +430,7 @@ import {
   mainThreadConversationSearch,
 } from "./conversation-search";
 import type { CrmHandle } from "./crm/crm";
+import { crmChangedEvent } from "./crm/crm-changed-event";
 import type { ProviderSession } from "./database/provider-sessions";
 import type { ServerRecapPerson } from "./database/server-recap";
 import { readServerRecapInWorker, readUsageReportInWorker } from "./database/usage-report-reader";
@@ -3411,8 +3412,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#emit({ type: "routine-flows-changed", agentId });
   }
 
-  notifyCrmChanged(): void {
-    this.#emit({ type: "crm-changed" });
+  notifyCrmChanged(customerIds: readonly string[] | null = null): void {
+    this.#emit(crmChangedEvent(customerIds));
   }
 
   notifyEmailChanged(): void {

@@ -600,6 +600,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:sync-log
 
+      - name: Run the mobile server sync E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:mobile-server-sync
+
       - name: Run the conditional reads E2E test
         if: ${{ !cancelled() }}
         run: bun run test:conditional-read
@@ -615,6 +619,10 @@ jobs:
       - name: Run the joined-server sync over WebRTC E2E test
         if: ${{ !cancelled() }}
         run: bun run test:remote-sync-webrtc
+
+      - name: Run the sync handshake latency E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:sync-handshake-latency
 
       - name: Run the account activity reporter E2E test
         if: ${{ !cancelled() }}
@@ -664,6 +672,7 @@ jobs:
             .openbot-build/watch-relay-host-e2e/
             .openbot-build/live-activity-send-window-e2e/
             .openbot-build/sync/
+            .openbot-build/mobile-server-sync-e2e/
             .openbot-build/conditional-read-bwr-e2e/
             .openbot-build/remote-server-sync-e2e/
             .openbot-build/remote-server-sync-webrtc-e2e/
@@ -724,6 +733,10 @@ jobs:
       - name: Run the Team WebRTC wire parity E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:team-webrtc-wire-parity
+
+      - name: Run the fast sync connect E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        run: bun run test:fast-sync-connect
 
       - name: Run the remote viewer proxy E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
@@ -1314,6 +1327,7 @@ jobs:
             .openbot-build/team-api-backpressure-e2e/
             .openbot-build/team-protocol-v10-e2e/
             .openbot-build/team-webrtc-wire-parity-e2e/
+            .openbot-build/fast-sync-connect-e2e/
             .openbot-build/remote-viewer-proxy-e2e/
             .openbot-build/server-safe-mode-e2e/
             .openbot-build/team-session-revoke-e2e/

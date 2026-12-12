@@ -377,6 +377,7 @@
     "./team-protocol/sync-v1": "./src/team-protocol/sync-v1.ts",
     "./team-protocol/sync-collections": "./src/team-protocol/sync-collections.ts",
     "./team-protocol/sync-logs": "./src/team-protocol/sync-logs.ts",
+    "./team-protocol/sync-log-meta-v1": "./src/team-protocol/sync-log-meta-v1.ts",
     "./team-protocol/host-turn-limits-v1": "./src/team-protocol/host-turn-limits-v1.ts",
     "./team-protocol/host-agent-limit-v1": "./src/team-protocol/host-agent-limit-v1.ts",
     "./team-protocol/attention-queue-v1": "./src/team-protocol/attention-queue-v1.ts",

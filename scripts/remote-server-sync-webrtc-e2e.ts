@@ -321,6 +321,18 @@ class ClientLoopbackBridge extends TeamWebRtcBridge {
     this.link.fromClient(hostId, channel, data, deflate);
 }
 
+function stripInlineAuthComplete(data: string | ArrayBuffer): string | ArrayBuffer {
+  if (!isString(data)) return data;
+  try {
+    const parsed = JSON.parse(data);
+    if (!isDynamicRecord(parsed) || parsed.type !== "auth-complete" || !("compatibilityRequest" in parsed)) return data;
+    const { compatibilityRequest: _, sync: __, ...legacy } = parsed;
+    return JSON.stringify(legacy);
+  } catch {
+    return data;
+  }
+}
+
 class LoopbackLink {
   readonly counts: LinkCounts = {
     dials: 0,
@@ -418,6 +430,11 @@ class LoopbackLink {
       this.injectedCapabilitiesRequired += 1;
       const refusal = capabilityListRefusal(request.requestId, injected);
       return Effect.sync(() => queueMicrotask(() => this.client.emit("data", this.hostId, "rpc", refusal)));
+    }
+    if (channel === "rpc" && this.probeHostWithoutCapabilities) {
+      const legacyAuth = stripInlineAuthComplete(data);
+      if (legacyAuth !== data)
+        return Effect.sync(() => queueMicrotask(() => this.host.emit("data", peerId, channel, legacyAuth)));
     }
     if (request?.carriesCapabilities === true && this.probeHostWithoutCapabilities) {
       this.probeHostWithoutCapabilities = false;

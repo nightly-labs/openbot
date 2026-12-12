@@ -9,6 +9,7 @@ import type { TeamProtocolV1JsonValue } from "@openbot/contracts/team-protocol/v
 import type { SyncCollection } from "@openbot/team-client/sync-client";
 import { decodeAgent, type MobileConversationRead, type RemoteAgent } from "../model/workspace-records";
 import type { MobileServerSync, SyncBinding } from "./server-sync";
+import type { SyncWriteScope } from "./write-scopes";
 
 export interface MobileConversationReadEntry extends MobileConversationRead {
   agentId: string;
@@ -63,6 +64,7 @@ export function conversationReadsOf(
 
 export interface SharedSyncCollectionOptions<Entity> {
   requires?: readonly string[];
+  scope?: SyncWriteScope;
   changed(serverId: string, param: string | null, handle: SyncCollection<Entity>): void;
 }
 
@@ -130,7 +132,7 @@ export class SharedSyncCollection<Entity> {
   ): Promise<Value> {
     const binding = this.#retained.get(retainedId(serverId, param))?.binding;
     if (binding && syncedHandle(binding.current())) {
-      await this.#sync.settle(serverId);
+      await this.#sync.settle(serverId, this.#options.scope ?? "workspace");
       const handle = syncedHandle(binding.current());
       const value = handle ? derive(handle) : undefined;
       if (value !== undefined) return value;
