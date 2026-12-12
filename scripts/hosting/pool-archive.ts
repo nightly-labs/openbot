@@ -27,6 +27,9 @@ export interface UploadedPart {
 }
 
 export const PARALLEL_PARTS = 4;
+export const PART_RETRIES = 12;
+export const SLOW_PART_BYTES_PER_SECOND = 500_000;
+export const SLOW_PART_SECONDS = 30;
 
 export const archiveScript = (machineHosting: string) => `
 set -euo pipefail
@@ -40,7 +43,7 @@ set -euo pipefail
 number=$1 file=$2 url=$3
 size=$(stat -c %s "$file")
 md5=$(md5sum "$file" | cut -c1-32)
-etag=$(curl -fsS --retry 5 --retry-all-errors -T "$file" -D - -o /dev/null "$url" | tr -d '\\r"' | sed -n 's/^[Ee][Tt][Aa][Gg]: *//p')
+etag=$(curl -fsS --retry ${PART_RETRIES} --retry-delay 2 --retry-all-errors --speed-limit ${SLOW_PART_BYTES_PER_SECOND} --speed-time ${SLOW_PART_SECONDS} -T "$file" -D - -o /dev/null "$url" | tr -d '\\r"' | sed -n 's/^[Ee][Tt][Aa][Gg]: *//p')
 rm -f "$file"
 echo "part $number $size $md5 $etag" >"$SENT/$number"
 SEND

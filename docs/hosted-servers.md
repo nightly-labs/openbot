@@ -2408,8 +2408,11 @@ restored or due archive is deleted.
    operator key, and sends the machine only the `age` recipient and a presigned URL for each 100 MiB
    part. The machine runs `move-from-boat.sh export - | age -r <recipient>`, cuts the result into parts,
    and uploads each part with `curl`, 4 parts at a time (`PARALLEL_PARTS`). The machine keeps at most 5
-   parts (500 MiB) on its disk. One part at a time from a US machine to B2 EU Central was about 0.5 MB/s
-   (2026-12-11), so a 3 GB archive took more than 1 hour. The data does not go through the operator's
+   parts (500 MiB) on its disk. From a US machine to B2 EU Central, about half of the connections go at
+   5–20 MB/s and the other half stay at about 100 KB/s, over IPv4 and IPv6 (measured 2026-12-12). So
+   `curl` stops a part that sends less than 500 KB/s for 30 s (`SLOW_PART_BYTES_PER_SECOND`,
+   `SLOW_PART_SECONDS`) and sends it again on a new connection, up to 12 times (`PART_RETRIES`). Before
+   this, one 3 GB archive needed more than 6 hours. The data does not go through the operator's
    computer, and the machine gets no B2 key.
    Before the upload, `sync` aborts each incomplete multipart upload in the bucket that started more than
    6 hours ago (`UPLOAD_URL_SECONDS`). Its part URLs expired, so it cannot complete. A stopped `sync`
