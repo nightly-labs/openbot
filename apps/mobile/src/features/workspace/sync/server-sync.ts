@@ -20,6 +20,13 @@ export interface SyncBinding<Handle> {
 export interface SyncBindingOptions {
   param?: string | null;
   requires?: readonly string[];
+  excludes?: readonly string[];
+}
+
+export interface SyncLogBindingOptions<Meta> {
+  limit?: number;
+  requires?: readonly string[];
+  decodeMeta?: (value: unknown) => Meta;
 }
 
 type SendSync = (message: SyncClientMessage) => void;
@@ -28,6 +35,7 @@ export type ConfirmSync = (serverId: string) => Promise<readonly string[]>;
 
 interface Binding {
   readonly requires: readonly string[];
+  readonly excludes: readonly string[];
   attach(client: SyncClient | null): void;
 }
 
@@ -59,19 +67,26 @@ export class MobileServerSync {
     options: SyncBindingOptions = {},
   ): SyncBinding<SyncCollection<Entity>> {
     const param = options.param ?? null;
-    return this.#bind(serverId, syncName(spec.name, param), options.requires ?? [], (client) =>
-      client.collection(spec, param),
+    return this.#bind(
+      serverId,
+      syncName(spec.name, param),
+      { requires: options.requires ?? [], excludes: options.excludes ?? [] },
+      (client) => client.collection(spec, param),
     );
   }
 
-  bindLog<Entity>(
+  bindLog<Entity, Meta = unknown>(
     serverId: string,
     spec: SyncLogSpec<Entity>,
     param: string,
-    options: { limit?: number; requires?: readonly string[] } = {},
-  ): SyncBinding<SyncLog<Entity>> {
-    return this.#bind(serverId, syncName(spec.name, param), options.requires ?? [], (client) =>
-      client.log(spec, param, { limit: options.limit }),
+    options: SyncLogBindingOptions<Meta> = {},
+  ): SyncBinding<SyncLog<Entity, Meta>> {
+    const { decodeMeta } = options;
+    return this.#bind(
+      serverId,
+      syncName(spec.name, param),
+      { requires: options.requires ?? [], excludes: [] },
+      (client) => client.log(spec, param, { limit: options.limit, ...(decodeMeta ? { decodeMeta } : {}) }),
     );
   }
 
@@ -230,7 +245,7 @@ export class MobileServerSync {
   #bind<Handle extends { subscribe(listener: () => void): () => void }>(
     serverId: string,
     name: string,
-    requires: readonly string[],
+    gate: { requires: readonly string[]; excludes: readonly string[] },
     open: (client: SyncClient) => Handle,
   ): SyncBinding<Handle> {
     const listeners = new Set<() => void>();
@@ -242,7 +257,7 @@ export class MobileServerSync {
       for (const listener of [...listeners]) listener();
     };
     const binding: Binding = {
-      requires,
+      ...gate,
       attach(client) {
         if (client === owner) return;
         unsubscribe?.();
@@ -281,7 +296,10 @@ export class MobileServerSync {
   }
 
   #allows(server: ServerSync, binding: Binding): boolean {
-    return binding.requires.every((capability) => server.capabilities.has(capability));
+    return (
+      binding.requires.every((capability) => server.capabilities.has(capability)) &&
+      !binding.excludes.some((capability) => server.capabilities.has(capability))
+    );
   }
 
   #send(server: ServerSync, message: SyncClientMessage): Promise<void> {

@@ -51,6 +51,7 @@ import {
   SIDEBAR_PINS_SYNC_COLLECTION,
   WORKFLOWS_SYNC_COLLECTION,
 } from "@openbot/contracts/team-protocol/sync-collections";
+import { SYNC_LOG_META_CAPABILITY } from "@openbot/contracts/team-protocol/sync-log-meta-v1";
 import {
   AGENT_MESSAGES_SYNC_LOG,
   CHANNEL_MESSAGES_SYNC_LOG,
@@ -168,6 +169,7 @@ plugin({
 const realFetch = globalThis.fetch;
 const httpCalls = new Map<string, number>();
 const legacyPorts = new Set<string>();
+const noLogMetaPorts = new Set<string>();
 
 function callKey(port: string | number, method: string, path: string): string {
   return `${port} ${method} ${path}`;
@@ -177,11 +179,11 @@ function httpCallCount(port: string | number, method: string, path: string): num
   return httpCalls.get(callKey(port, method, path)) ?? 0;
 }
 
-async function withoutSync(response: Response): Promise<Response> {
+async function withoutCapability(response: Response, removed: string): Promise<Response> {
   const body = await response.json();
   const capabilities = isDynamicRecord(body) && Array.isArray(body.capabilities) ? body.capabilities : null;
   assert.ok(isDynamicRecord(body) && capabilities, "The compatibility answer has no capability list.");
-  const stripped = { ...body, capabilities: capabilities.filter((capability) => capability !== SYNC_CAPABILITY) };
+  const stripped = { ...body, capabilities: capabilities.filter((capability) => capability !== removed) };
   return new Response(JSON.stringify(stripped), {
     status: response.status,
     headers: { "content-type": "application/json" },
@@ -195,9 +197,10 @@ globalThis.fetch = Object.assign(
     const call = callKey(url.port, method, url.pathname);
     httpCalls.set(call, (httpCalls.get(call) ?? 0) + 1);
     const response = await realFetch(input, init);
-    return url.pathname === TEAM_API_ROUTES.compatibility && legacyPorts.has(url.port)
-      ? withoutSync(response)
-      : response;
+    if (url.pathname !== TEAM_API_ROUTES.compatibility) return response;
+    if (legacyPorts.has(url.port)) return withoutCapability(response, SYNC_CAPABILITY);
+    if (noLogMetaPorts.has(url.port)) return withoutCapability(response, SYNC_LOG_META_CAPABILITY);
+    return response;
   },
   { preconnect: realFetch.preconnect },
 );
@@ -1615,6 +1618,85 @@ try {
       const retryHttpReads = httpCallCount(proxyKey, workflowList.method, workflowList.path) - retryBefore;
       assert.equal(retryHttpReads, 0, "The retry read after an answered barrier used HTTP.");
       return { httpReads, retryBarrier: true, retryHttpReads };
+    },
+  );
+
+  const collectionMessages = (messages: readonly SyncServerMessage[], collection: string) =>
+    messages.filter(
+      (message) =>
+        (message.type === "sync-changes" || message.type === "sync-unavailable") && message.collection === collection,
+    ).length;
+  const inlineMetaMessages = (messages: readonly SyncServerMessage[], log: string) =>
+    messages.filter((message) => message.type === "sync-log-changes" && message.log === log && message.meta).length;
+
+  await step(
+    "sync-log-meta-v1: the desktop subscribes to the message logs only and takes the page meta from them",
+    async () => {
+      assert.equal(manager.supportsCapability(serverId, SYNC_LOG_META_CAPABILITY), true);
+      const conversation = await syncedEqualsHttp(manager, serverId, conversationRead);
+      const channel = await syncedEqualsHttp(manager, serverId, channelRead);
+      const metaCollectionMessages = {
+        conversation: collectionMessages(received, conversationMeta),
+        channel: collectionMessages(received, channelMeta),
+      };
+      assert.deepEqual(
+        metaCollectionMessages,
+        { conversation: 0, channel: 0 },
+        "The desktop subscribed to a page meta collection.",
+      );
+      const inlineMeta = {
+        conversation: inlineMetaMessages(received, conversationRead.name),
+        channel: inlineMetaMessages(received, channelRead.name),
+      };
+      assert.ok(inlineMeta.conversation > 0, "The agent log sent no meta.");
+      assert.ok(inlineMeta.channel > 0, "The channel log sent no meta.");
+      return {
+        metaCollectionMessages,
+        inlineMeta,
+        messagesShown: { conversation: conversation.messages.length, channel: channel.messages.length },
+      };
+    },
+  );
+
+  await step(
+    "sync-log-meta-v1: with a host that does not advertise it, the desktop subscribes to the page meta collections",
+    async () => {
+      const hostKey = String(hostPort);
+      noLogMetaPorts.add(hostKey);
+      const fallback = await joinedManager("remote-servers-no-log-meta.json", hostPort, token);
+      const fallbackReceived = recordSync(fallback);
+      await until(fallback, () => (fallback.supportsCapability(serverId, SYNC_CAPABILITY) ? true : null));
+      assert.equal(fallback.supportsCapability(serverId, SYNC_LOG_META_CAPABILITY), false);
+      await readThroughSync(conversationRead, fallback, serverId);
+      await readThroughSync(channelRead, fallback, serverId);
+      const conversation = await syncedEqualsHttp(fallback, serverId, conversationRead);
+      const channel = await syncedEqualsHttp(fallback, serverId, channelRead);
+      const metaCollectionMessages = {
+        conversation: collectionMessages(fallbackReceived, conversationMeta),
+        channel: collectionMessages(fallbackReceived, channelMeta),
+      };
+      assert.ok(metaCollectionMessages.conversation > 0, "The desktop did not subscribe to the conversation meta.");
+      assert.ok(metaCollectionMessages.channel > 0, "The desktop did not subscribe to the channel meta.");
+      const answer = conversationMessage("sync-no-log-meta", "assistant", "Written for the fallback.");
+      writeAgentMessages([answer]);
+      const changed = await until(fallback, () => {
+        const page = conversationRead.synced(fallback, serverId);
+        return page?.messages.at(-1)?.id === answer.id ? page : null;
+      });
+      const httpPage = await readOverHttp(conversationRead, fallback, serverId);
+      assert.deepStrictEqual(
+        changed.messages.slice(-httpPage.messages.length),
+        httpPage.messages,
+        "The fallback page messages differ from HTTP.",
+      );
+      assert.equal(changed.activeTurnId, httpPage.activeTurnId);
+      await runCauseEffect(fallback.stop());
+      noLogMetaPorts.delete(hostKey);
+      return {
+        metaCollectionMessages,
+        messagesShown: { conversation: conversation.messages.length, channel: channel.messages.length },
+        changedNewestSameAsHttp: true,
+      };
     },
   );
 

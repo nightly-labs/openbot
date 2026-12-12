@@ -3653,7 +3653,10 @@ export class TeamApiServer {
     if (!changes.length) return;
     for (const change of changes) {
       if (change === "all") this.#sync.changedAll();
-      else this.#sync.changed(change.name, change.keys);
+      else {
+        this.#sync.changed(change.name, change.keys);
+        if (change.log) this.#sync.changedLog(change.log);
+      }
     }
   }
 
@@ -3683,10 +3686,12 @@ export class TeamApiServer {
   #signalSyncLog(event: AgentEvent): void {
     const change = syncLogChange(event);
     if (!change) return;
-    if (change.log) this.#sync.changedLog(change.log);
+    this.#sync.changedLog(change.log);
     this.#sync.changed(change.meta);
-    if (event.type === "channels-changed" && this.#channelWaitsChanged(event.channelId))
+    if (event.type === "channels-changed" && this.#channelWaitsChanged(event.channelId)) {
       this.#sync.changed(CHANNEL_PAGE_META_SYNC_COLLECTION.name);
+      this.#sync.changedLog(CHANNEL_MESSAGES_SYNC_LOG.name);
+    }
   }
 
   #channelWaitsChanged(channelId: string): boolean {
@@ -4182,6 +4187,10 @@ export class TeamApiServer {
         this.#sync.changed(name, keys);
         this.#sync.flush();
       },
+      syncLogChanged: (name) => {
+        this.#sync.changedLog(name);
+        this.#sync.flush();
+      },
     };
   }
 }
@@ -4243,14 +4252,14 @@ function usageEventForPeer(
   return usage === event.usage ? event : usage && { ...event, usage };
 }
 
-function agentSyncLogChange(agentId: string, log = true): { log: string | null; meta: string } {
+function agentSyncLogChange(agentId: string): { log: string; meta: string } {
   return {
-    log: log ? syncName(AGENT_MESSAGES_SYNC_LOG.name, agentId) : null,
+    log: syncName(AGENT_MESSAGES_SYNC_LOG.name, agentId),
     meta: syncName(CONVERSATION_PAGE_META_SYNC_COLLECTION.name, agentId),
   };
 }
 
-function syncLogChange(event: AgentEvent): { log: string | null; meta: string } | null {
+function syncLogChange(event: AgentEvent): { log: string; meta: string } | null {
   switch (event.type) {
     case "conversation":
       return agentSyncLogChange(event.snapshot.agentId);
@@ -4263,7 +4272,7 @@ function syncLogChange(event: AgentEvent): { log: string | null; meta: string } 
     case "turn-completed":
       return agentSyncLogChange(event.agentId);
     case "turn-started":
-      return agentSyncLogChange(event.agentId, false);
+      return agentSyncLogChange(event.agentId);
     case "channels-changed":
       return {
         log: syncName(CHANNEL_MESSAGES_SYNC_LOG.name, event.channelId),
@@ -4274,9 +4283,12 @@ function syncLogChange(event: AgentEvent): { log: string | null; meta: string } 
   }
 }
 
-type SyncChange = "all" | { name: string; keys?: readonly string[] };
+type SyncChange = "all" | { name: string; keys?: readonly string[]; log?: string };
 
-const CHANNEL_WAITS_SYNC_CHANGE: SyncChange = { name: CHANNEL_PAGE_META_SYNC_COLLECTION.name };
+const CHANNEL_WAITS_SYNC_CHANGE: SyncChange = {
+  name: CHANNEL_PAGE_META_SYNC_COLLECTION.name,
+  log: CHANNEL_MESSAGES_SYNC_LOG.name,
+};
 
 function agentRowSyncChange(agentId: string): SyncChange {
   return { name: AGENTS_SYNC_COLLECTION.name, keys: [agentId] };

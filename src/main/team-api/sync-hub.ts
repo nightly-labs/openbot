@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import {
   isSyncKey,
   parseSyncName,
@@ -50,9 +51,11 @@ export interface SyncLogPage {
 export interface SyncHostLog<Viewer> {
   readonly name: string;
   readonly shared?: boolean;
+  readonly sharedMeta?: boolean;
   latest(viewer: Viewer, param: string, limit: number): MaybePromise<SyncLogWindow | null>;
   since(viewer: Viewer, param: string, cursor: string): MaybePromise<SyncLogDiff | "reset" | null>;
   older(viewer: Viewer, param: string, before: string, limit: number): MaybePromise<SyncLogPage | null>;
+  meta?(viewer: Viewer, param: string): MaybePromise<unknown>;
 }
 
 export interface SyncHubViewer<Viewer> {
@@ -91,7 +94,15 @@ interface LogSubscription {
   readonly param: string;
   readonly limit: number;
   cursor: string | null;
+  metaVersion: string | null;
   pending: boolean;
+}
+
+interface LogMeta {
+  readonly value: unknown;
+  readonly version: string;
+  readonly bytes: number;
+  readonly json: string;
 }
 
 interface ClientState<Viewer> {
@@ -128,10 +139,18 @@ interface ReadCache {
   readonly windows: Map<string, MaybePromise<SyncLogWindow | null>>;
   readonly changes: Map<string, readonly Outgoing[]>;
   readonly logChanges: WeakMap<SyncLogDiff, Map<string, readonly Outgoing[]>>;
+  readonly metas: Map<string, MaybePromise<LogMeta | null>>;
 }
 
 function readCache(): ReadCache {
-  return { views: new Map(), diffs: new Map(), windows: new Map(), changes: new Map(), logChanges: new WeakMap() };
+  return {
+    views: new Map(),
+    diffs: new Map(),
+    windows: new Map(),
+    changes: new Map(),
+    logChanges: new WeakMap(),
+    metas: new Map(),
+  };
 }
 
 type ViewerOf<Viewer> = () => SyncHubViewer<Viewer>;
@@ -547,6 +566,7 @@ export class SyncHub<Viewer, Client> {
       param: target.param,
       limit: message.limit,
       cursor: null,
+      metaVersion: null,
       pending: false,
     };
     state.logs.set(name, subscription);
@@ -563,8 +583,17 @@ export class SyncHub<Viewer, Client> {
           if (!this.#live(state, subscription)) return;
           if (result === "reset") return this.#reset(state, subscription, log, cache, viewer);
           if (!result) return this.#unavailable(state, name);
-          subscription.cursor = result.cursor;
-          this.#send(state, sharedLogChanges(cache, name, result));
+          return then(this.#readMeta(log, subscription, viewer, cache), (meta) => {
+            if (!this.#live(state, subscription)) return;
+            subscription.cursor = result.cursor;
+            subscription.metaVersion = meta?.version ?? null;
+            this.#send(
+              state,
+              meta
+                ? logChunks(name, result.rows, result.deletes, result.cursor, false, null, result.references, meta)
+                : sharedLogChanges(cache, name, result),
+            );
+          });
         });
       }),
     );
@@ -584,11 +613,24 @@ export class SyncHub<Viewer, Client> {
     return then(latest, (window) => {
       if (!this.#live(state, subscription)) return;
       if (!window) return this.#unavailable(state, subscription.name);
-      subscription.cursor = window.cursor;
-      this.#send(
-        state,
-        logChunks(subscription.name, window.rows, [], window.cursor, true, window.olderCursor, window.references),
-      );
+      return then(this.#readMeta(log, subscription, viewer, cache), (meta) => {
+        if (!this.#live(state, subscription)) return;
+        subscription.cursor = window.cursor;
+        subscription.metaVersion = meta?.version ?? null;
+        this.#send(
+          state,
+          logChunks(
+            subscription.name,
+            window.rows,
+            [],
+            window.cursor,
+            true,
+            window.olderCursor,
+            window.references,
+            meta,
+          ),
+        );
+      });
     });
   }
 
@@ -611,11 +653,43 @@ export class SyncHub<Viewer, Client> {
         if (!this.#live(state, subscription) || subscription.cursor !== cursor) return;
         if (!result) return this.#unavailable(state, subscription.name);
         if (result === "reset") return this.#reset(state, subscription, log, cache, viewer);
-        if (result.cursor === cursor && result.rows.length === 0 && result.deletes.length === 0) return;
-        subscription.cursor = result.cursor;
-        this.#send(state, sharedLogChanges(cache, subscription.name, result));
+        return then(this.#readMeta(log, subscription, viewer, cache), (meta) => {
+          if (!this.#live(state, subscription) || subscription.cursor !== cursor) return;
+          const changedMeta = meta !== null && meta.version !== subscription.metaVersion ? meta : null;
+          if (result.cursor === cursor && result.rows.length === 0 && result.deletes.length === 0 && !changedMeta)
+            return;
+          subscription.cursor = result.cursor;
+          if (!changedMeta) return this.#send(state, sharedLogChanges(cache, subscription.name, result));
+          subscription.metaVersion = changedMeta.version;
+          this.#send(
+            state,
+            logChunks(
+              subscription.name,
+              result.rows,
+              result.deletes,
+              result.cursor,
+              false,
+              null,
+              result.references,
+              changedMeta,
+            ),
+          );
+        });
       });
     });
+  }
+
+  #readMeta(
+    log: SyncHostLog<Viewer>,
+    subscription: LogSubscription,
+    viewer: SyncHubViewer<Viewer>,
+    cache: ReadCache | null,
+  ): MaybePromise<LogMeta | null> {
+    const readMeta = log.meta;
+    if (!readMeta) return null;
+    const read = () => then(readMeta.call(log, viewer.value, subscription.param), logMeta);
+    if (!cache) return read();
+    return cached(cache.metas, `meta\n${subscription.name}\n${cacheViewerKey(viewer, log.sharedMeta)}`, read);
   }
 
   #older(state: ClientState<Viewer>, message: Extract<SyncClientMessage, { type: "sync-log-older" }>): void {
@@ -796,7 +870,7 @@ function readRows(entries: Iterable<readonly [string, unknown]>, full: boolean):
   return view;
 }
 
-function chunked<Item>(items: readonly Item[], size: (item: Item) => number): Item[][] {
+function chunked<Item>(items: readonly Item[], size: (item: Item) => number, trailingBytes = 0): Item[][] {
   let current: Item[] = [];
   const chunks: Item[][] = [current];
   let bytes = 0;
@@ -813,6 +887,7 @@ function chunked<Item>(items: readonly Item[], size: (item: Item) => number): It
     current.push(item);
     bytes += itemBytes;
   }
+  if (trailingBytes > 0 && current.length > 0 && bytes + trailingBytes > SYNC_LIMITS.chunkBytes) chunks.push([]);
   return chunks;
 }
 
@@ -929,8 +1004,13 @@ function logChunks(
   reset: boolean,
   olderCursor: string | null,
   references?: readonly SyncLogReference[],
+  meta: LogMeta | null = null,
 ): Outgoing[] {
-  const groups = chunked(logItems(rows, deletes, references), logItemBytes);
+  const groups = chunked(
+    logItems(rows, deletes, references),
+    logItemBytes,
+    meta ? meta.bytes + LOG_META_OVERHEAD_BYTES : 0,
+  );
   const head = `{"type":"sync-log-changes","log":${JSON.stringify(log)},"rows":`;
   const cursorJson = JSON.stringify(cursor);
   const olderJson = JSON.stringify(olderCursor);
@@ -938,6 +1018,7 @@ function logChunks(
     const group = logGroup(items);
     const first = index === 0 && reset;
     const synced = index === groups.length - 1;
+    const chunkMeta = synced ? meta : null;
     return {
       message: {
         type: "sync-log-changes",
@@ -949,10 +1030,22 @@ function logChunks(
         olderCursor,
         synced,
         ...(group.references ? { references: group.references } : {}),
+        ...(chunkMeta ? { meta: chunkMeta.value } : {}),
       },
-      text: `${head}${group.rowsText},"deletes":${JSON.stringify(group.deletes)},"cursor":${cursorJson},"reset":${first},"olderCursor":${olderJson},"synced":${synced}${group.referencesText}}`,
+      text: `${head}${group.rowsText},"deletes":${JSON.stringify(group.deletes)},"cursor":${cursorJson},"reset":${first},"olderCursor":${olderJson},"synced":${synced}${group.referencesText}${chunkMeta ? `,"meta":${chunkMeta.json}` : ""}}`,
     };
   });
+}
+
+const LOG_META_OVERHEAD_BYTES = 16;
+
+function logMeta(value: unknown): LogMeta | null {
+  if (value === undefined) return null;
+  if (!isDynamicRecord(value)) throw new Error("Sync log meta is not a record.");
+  const json = JSON.stringify(value);
+  const bytes = Buffer.byteLength(json);
+  if (bytes > SYNC_LIMITS.metaBytes) throw new Error("Sync log meta is too large.");
+  return { value, version: syncVersion(json), bytes, json };
 }
 
 function pageChunks(log: string, id: string, page: SyncLogPage): Outgoing[] {

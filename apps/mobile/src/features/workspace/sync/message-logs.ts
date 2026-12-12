@@ -6,6 +6,7 @@ import {
   type ConversationPage,
 } from "@openbot/contracts/ipc";
 import { SYNC_SNAPSHOT_KEY } from "@openbot/contracts/team-protocol/sync-collections";
+import { SYNC_LOG_META_CAPABILITY } from "@openbot/contracts/team-protocol/sync-log-meta-v1";
 import {
   AGENT_MESSAGES_SYNC_LOG,
   CHANNEL_MESSAGES_SYNC_LOG,
@@ -22,7 +23,7 @@ const CONVERSATION_SYNC_LOG_LIMIT = 50;
 const CHANNEL_SYNC_LOG_LIMIT = 100;
 
 interface LogBindings<Entity, Meta> {
-  log: SyncBinding<SyncLog<Entity>>;
+  log: SyncBinding<SyncLog<Entity, Meta>>;
   meta: SyncBinding<SyncCollection<Meta>>;
 }
 
@@ -33,7 +34,7 @@ interface RetainedLog<Entity, Meta> extends LogBindings<Entity, Meta> {
 
 interface MessageLogOptions<Entity, Meta, Page> {
   open(sync: MobileServerSync, serverId: string, id: string): LogBindings<Entity, Meta>;
-  build(log: SyncLog<Entity>, meta: Meta): Page | null;
+  build(log: SyncLog<Entity, Meta>, meta: Meta): Page | null;
   changed(serverId: string, id: string, page: Page): void;
 }
 
@@ -90,8 +91,11 @@ class SyncedMessageLogs<Entity, Meta, Page> {
   page(serverId: string, id: string): Page | null | undefined {
     const entry = this.#retained.get(retainedId(serverId, id));
     const log = entry?.log.current();
+    if (log?.status() !== "synced") return undefined;
+    const inline = log.meta();
+    if (inline !== undefined) return this.#options.build(log, inline);
     const meta = entry?.meta.current();
-    if (log?.status() !== "synced" || meta?.status() !== "synced") return undefined;
+    if (meta?.status() !== "synced") return undefined;
     const snapshot = meta.get(SYNC_SNAPSHOT_KEY);
     return snapshot ? this.#options.build(log, snapshot) : undefined;
   }
@@ -123,8 +127,14 @@ export function createConversationLogs(
 ): ConversationLogs {
   return new SyncedMessageLogs(sync, {
     open: (server, serverId, agentId) => ({
-      log: server.bindLog(serverId, AGENT_MESSAGES_SYNC_LOG, agentId, { limit: CONVERSATION_SYNC_LOG_LIMIT }),
-      meta: server.bindCollection(serverId, CONVERSATION_PAGE_META_SYNC_COLLECTION, { param: agentId }),
+      log: server.bindLog(serverId, AGENT_MESSAGES_SYNC_LOG, agentId, {
+        limit: CONVERSATION_SYNC_LOG_LIMIT,
+        decodeMeta: CONVERSATION_PAGE_META_SYNC_COLLECTION.decode,
+      }),
+      meta: server.bindCollection(serverId, CONVERSATION_PAGE_META_SYNC_COLLECTION, {
+        param: agentId,
+        excludes: [SYNC_LOG_META_CAPABILITY],
+      }),
     }),
     build: (log, meta) => {
       const page = conversationPageFromSync(
@@ -150,10 +160,12 @@ export function createChannelLogs(
       log: server.bindLog(serverId, CHANNEL_MESSAGES_SYNC_LOG, channelId, {
         limit: CHANNEL_SYNC_LOG_LIMIT,
         requires: [CHANNEL_CHATS_CAPABILITY],
+        decodeMeta: CHANNEL_PAGE_META_SYNC_COLLECTION.decode,
       }),
       meta: server.bindCollection(serverId, CHANNEL_PAGE_META_SYNC_COLLECTION, {
         param: channelId,
         requires: [CHANNEL_CHATS_CAPABILITY],
+        excludes: [SYNC_LOG_META_CAPABILITY],
       }),
     }),
     build: (log, meta) =>

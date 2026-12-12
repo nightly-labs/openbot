@@ -56,13 +56,15 @@ export interface SyncLogLoadOptions {
   timeoutMs?: number;
 }
 
-export interface SyncLogOptions {
+export interface SyncLogOptions<Meta = unknown> {
   limit?: number;
   maxRows?: number;
+  decodeMeta?: (value: unknown) => Meta;
 }
 
-export interface SyncLog<Entity> extends SyncHandle {
+export interface SyncLog<Entity, Meta = unknown> extends SyncHandle {
   rows(): readonly SyncLogEntry<Entity>[];
+  meta(): Meta | undefined;
   get(key: string): SyncLogEntry<Entity> | undefined;
   hasOlder(): boolean;
   olderCursor(): string | null;
@@ -80,7 +82,11 @@ export interface SyncClientOptions {
 
 export interface SyncClient {
   collection<Entity>(spec: SyncCollectionSpec<Entity>, param?: string | null): SyncCollection<Entity>;
-  log<Entity>(spec: SyncLogSpec<Entity>, param: string, options?: SyncLogOptions): SyncLog<Entity>;
+  log<Entity, Meta = unknown>(
+    spec: SyncLogSpec<Entity>,
+    param: string,
+    options?: SyncLogOptions<Meta>,
+  ): SyncLog<Entity, Meta>;
   has(name: string): boolean;
   release(name: string): void;
   receive(message: SyncServerMessage): void;
@@ -108,12 +114,13 @@ interface PendingCollectionBatch<Entity> {
   readonly deletes: Set<string>;
 }
 
-interface PendingLogBatch<Entity> {
+interface PendingLogBatch<Entity, Meta> {
   readonly reset: boolean;
   readonly olderCursor: string | null;
   readonly rows: Map<string, SyncLogEntry<Entity>>;
   readonly deletes: Set<string>;
   readonly references: Map<string, Entity>;
+  meta: { value: Meta } | null;
   cursor: string;
 }
 
@@ -394,12 +401,13 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
     return { runtime, handle };
   }
 
-  function createLog<Entity>(
+  function createLog<Entity, Meta>(
     spec: SyncLogSpec<Entity>,
     name: string,
     limit: number,
     maxRows: number | null,
-  ): { runtime: Runtime; handle: SyncLog<Entity> } {
+    decodeMeta: ((value: unknown) => Meta) | undefined,
+  ): { runtime: Runtime; handle: SyncLog<Entity, Meta> } {
     let base = new Map<string, SyncLogEntry<Entity>>();
     let references = new Map<string, Entity>();
     const overlays = new Overlays<SyncLogEntry<Entity>>();
@@ -408,12 +416,13 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
     let status: SyncStatus = "idle";
     let broken = false;
     let cursor: string | null = null;
+    let meta: Meta | undefined;
     let olderCursor: string | null = null;
     let complete = false;
     let awaitingReset = false;
     let hasLoadedOlder = false;
     let rewindowing = false;
-    let pending: PendingLogBatch<Entity> | null = null;
+    let pending: PendingLogBatch<Entity, Meta> | null = null;
     let loading: Promise<void> | null = null;
     let snapshot: readonly SyncLogEntry<Entity>[] | null = null;
     let referenceSnapshot: ReadonlyMap<string, Entity> | null = null;
@@ -500,6 +509,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       base.clear();
       references.clear();
       cursor = null;
+      meta = undefined;
       dropPages("closed");
       sendQuietly({ type: "sync-unsubscribe", collection: name });
       changed();
@@ -572,10 +582,11 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
     }
 
     function addToBatch(
-      batch: PendingLogBatch<Entity>,
+      batch: PendingLogBatch<Entity, Meta>,
       message: Extract<SyncServerMessage, { type: "sync-log-changes" }>,
       decoded: readonly SyncLogEntry<Entity>[],
       decodedReferences: readonly (readonly [string, Entity])[],
+      decodedMeta: { value: Meta } | null,
     ): void {
       for (const key of message.deletes) {
         batch.rows.delete(key);
@@ -587,12 +598,14 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
         if (batch.references.has(entry.key)) batch.references.set(entry.key, entry.entity);
       }
       for (const [key, entity] of decodedReferences) batch.references.set(key, entity);
+      if (decodedMeta) batch.meta = decodedMeta;
       batch.cursor = message.cursor;
     }
 
-    function commitReset(batch: PendingLogBatch<Entity>): void {
+    function commitReset(batch: PendingLogBatch<Entity, Meta>): void {
       base = new Map(batch.rows);
       references = new Map(batch.references);
+      meta = batch.meta ? batch.meta.value : undefined;
       olderCursor = batch.olderCursor;
       complete = batch.olderCursor === null;
       hasLoadedOlder = false;
@@ -600,7 +613,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       dropPages("reset");
     }
 
-    function commitDiff(batch: PendingLogBatch<Entity>): void {
+    function commitDiff(batch: PendingLogBatch<Entity, Meta>): void {
       for (const key of batch.deletes) {
         base.delete(key);
         references.delete(key);
@@ -611,6 +624,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
         if (oldest === null || base.has(entry.key) || entry.order >= oldest) base.set(entry.key, entry);
       }
       for (const [key, entity] of batch.references) references.set(key, entity);
+      if (batch.meta) meta = batch.meta.value;
     }
 
     function rewindowIfLong(): void {
@@ -629,9 +643,11 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       }
       let decoded: SyncLogEntry<Entity>[];
       let decodedReferences: (readonly [string, Entity])[];
+      let decodedMeta: { value: Meta } | null = null;
       try {
         decoded = decodeRows(message.rows);
         decodedReferences = decodeReferences(message.references);
+        if (decodeMeta && message.meta !== undefined) decodedMeta = { value: decodeMeta(message.meta) };
       } catch (error) {
         fail(error);
         return;
@@ -643,10 +659,11 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
         rows: new Map(),
         deletes: new Set(),
         references: new Map(),
+        meta: null,
         cursor: message.cursor,
       };
       const batch = pending;
-      addToBatch(batch, message, decoded, decodedReferences);
+      addToBatch(batch, message, decoded, decodedReferences, decodedMeta);
       if (batch.rows.size + batch.deletes.size + batch.references.size > SYNC_LIMITS.haveEntries) {
         fail(new Error("Sync log change batch is too large."));
         return;
@@ -661,10 +678,11 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       if (!batch.reset) rewindowIfLong();
     }
 
-    const handle: SyncLog<Entity> = {
+    const handle: SyncLog<Entity, Meta> = {
       name,
       status: () => status,
       rows,
+      meta: () => meta,
       get: view,
       hasOlder: () => status === "synced" && olderCursor !== null && !complete,
       olderCursor: () => olderCursor,
@@ -701,6 +719,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
         base.clear();
         references.clear();
         cursor = null;
+        meta = undefined;
         dropPages("offline");
         changed();
       },
@@ -732,9 +751,21 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
     collection<Entity>(spec: SyncCollectionSpec<Entity>, param?: string | null): SyncCollection<Entity> {
       return register(createCollection(spec, syncName(spec.name, param)));
     },
-    log<Entity>(spec: SyncLogSpec<Entity>, param: string, logOptions?: SyncLogOptions): SyncLog<Entity> {
+    log<Entity, Meta = unknown>(
+      spec: SyncLogSpec<Entity>,
+      param: string,
+      logOptions?: SyncLogOptions<Meta>,
+    ): SyncLog<Entity, Meta> {
       const limit = boundedLimit(logOptions?.limit);
-      return register(createLog(spec, syncName(spec.name, param), limit, windowRows(limit, logOptions?.maxRows)));
+      return register(
+        createLog(
+          spec,
+          syncName(spec.name, param),
+          limit,
+          windowRows(limit, logOptions?.maxRows),
+          logOptions?.decodeMeta,
+        ),
+      );
     },
     has: (name) => runtimes.has(name),
     release(name: string): void {
