@@ -45,6 +45,7 @@ const DEFAULT_COMPARE_SAMPLE = 10;
 const READ_CALL_LIMIT = "1 second";
 const SYNC_CALL_LIMIT = "2 seconds";
 const STALE_CALL_LIMIT = "1 second";
+const RACE_RECHECK = "4 seconds";
 const FALLBACK_WINDOW_MS = 60_000;
 const FALLBACK_BUDGET = 600;
 const CHANGE_MEMO_LIMIT = 10_000;
@@ -242,6 +243,11 @@ export function installBillingCopyNotice(
   });
 }
 
+function laterWrite(again: BillingCopyRead, readAt: number): boolean {
+  if (again.state === "stale" || again.state === "changed") return true;
+  return again.state === "valid" && again.readAt !== null && again.readAt > readAt;
+}
+
 const compareCopy = Effect.fn("BillingCopy.compare")(function* (
   bindings: BillingCopyBindings,
   namespace: DurableObjectNamespace<AccountLive>,
@@ -268,6 +274,20 @@ const compareCopy = Effect.fn("BillingCopy.compare")(function* (
   if (answer.readAt > truth.value.readAt) return yield* countLater(bindings, now, "billing.compare.newer");
   const fields = differentFields(answer.wallet, truth.value.wallet);
   if (fields.length === 0) return yield* countLater(bindings, now, "billing.compare.same");
+  yield* Effect.sleep(RACE_RECHECK);
+  const recheckAt = Date.now();
+  const again = yield* objectCall(
+    () =>
+      copyObject(namespace, userId).billingCopyRead({
+        now: recheckAt,
+        maxAgeMs: BILLING_COPY_MAX_AGE_MS,
+        changedAt: changes.get(userId) ?? null,
+      }),
+    READ_CALL_LIMIT,
+  ).pipe(Effect.option);
+  if (Option.isSome(again) && laterWrite(again.value, answer.readAt)) {
+    return yield* countLater(bindings, recheckAt, "billing.compare.different.race");
+  }
   yield* countNow(bindings, now, ["billing.compare.different", ...fields.map((field) => `billing.diff.${field}`)]);
   yield* syncCopy(bindings, namespace, userId, truth.value).pipe(Effect.ignore);
 });
