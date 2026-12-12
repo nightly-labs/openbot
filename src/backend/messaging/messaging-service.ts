@@ -1485,12 +1485,7 @@ export class MessagingService {
         : null;
     const whatsappDirect = live.record.platform === "whatsapp" && message.isDirect;
     const pending = whatsappDirect
-      ? (store
-          .pings(live.record.connectionId, message.platformChannelId, message.threadKey)
-          .find(
-            (candidate) =>
-              candidate.userId === message.authorId && (!existing || candidate.createdAt > existing.updatedAt),
-          ) ?? null)
+      ? store.pingAfterLink(live.record.connectionId, message.platformChannelId, message.threadKey, message.authorId)
       : null;
     if (message.requiresLink && (pings.length ? !ping : !existing)) return;
     const dedupKey = `${live.record.connectionId}:${message.dedupKey}`;
@@ -1704,12 +1699,12 @@ export class MessagingService {
             yield* this.#react(live, message.target, message.platformMessageId, "failed", true);
             return;
           }
-          if (whatsappDirect && usedPing && !result.merged)
+          if (whatsappDirect && usedPing)
             yield* this.#threads.forgetPing(
               live.record.connectionId,
               message.platformChannelId,
               message.threadKey,
-              usedPing.userId,
+              usedPing,
             );
           if (!result.merged) this.#targets.set(key, message.target);
           yield* this.#react(live, message.target, message.platformMessageId, "received", true);

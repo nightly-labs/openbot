@@ -789,6 +789,9 @@ try {
         await promptFor(jid, message({ chat: jid, text: "Hello, I saw your offer." }));
         const question = "Which day suits you for a call?";
         await postAs(agents, sales.id, `+${ASKED_LEAD}`, question);
+        const held = agents.messaging.store.linkByKey(connectionId(agents), jid, "dm");
+        assert.ok(held, "No conversation for the lead.");
+        agents.messaging.store.touch(held.linkId);
         const answer = await promptFor(jid, message({ chat: jid, text: "Tuesday." }));
         assert.ok(answer.includes(teammatePost(question)), "The conversation lost the teammate's question.");
         const later = await promptFor(jid, message({ chat: jid, text: "And bring the price list." }));
