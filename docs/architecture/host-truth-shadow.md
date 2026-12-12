@@ -685,7 +685,7 @@ prefix `membership.`:
   - `extra.new`: the primary row was removed less than 60 s ago. In `compare`, the writer syncs the
     object in `waitUntil`, so a role check soon after a removal can come before the sync.
   - `extra`: all other cases, which include a row that the primary does not have.
-  - `missing.lag`: the primary row is not active, or is the same as the object. The request read a
+  - `missing.lag`: the primary row is not active. The request read a
     replica that was late, and the object is correct.
   - `missing.new`: the primary row is active and changed less than 60 s ago. In `compare`, the
     writer syncs the object in `waitUntil`. In `read`, a membership change syncs the object before

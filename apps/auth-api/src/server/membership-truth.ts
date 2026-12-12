@@ -175,10 +175,9 @@ function extraKind(reply: ObjectReply, row: PrimaryMembership | null | undefined
   return now - row.updated_at < NEW_ROW_MS ? "extra.new" : "extra";
 }
 
-function missingKind(reply: ObjectReply, row: PrimaryMembership | null | undefined, now: number): CompareKind {
+function missingKind(row: PrimaryMembership | null | undefined, now: number): CompareKind {
   if (row === undefined) return "missing";
   if (row?.status !== "active") return "missing.lag";
-  if (compareKind(reply, { membership_id: row.membership_id, role: row.role }) !== "missing") return "missing.lag";
   return now - row.updated_at < NEW_ROW_MS ? "missing.new" : "missing";
 }
 
@@ -210,7 +209,7 @@ export function membershipTruth(
           const kind = compareKind(reply, expected);
           if (kind !== "extra" && kind !== "missing") return Effect.succeed(kind);
           return primaryMembership(bindings.DB, hostId, userId).pipe(
-            Effect.map((row) => (kind === "extra" ? extraKind(reply, row, now) : missingKind(reply, row, now))),
+            Effect.map((row) => (kind === "extra" ? extraKind(reply, row, now) : missingKind(row, now))),
           );
         }),
         Effect.flatMap((kind) => count(`compare.${kind}`, now)),
