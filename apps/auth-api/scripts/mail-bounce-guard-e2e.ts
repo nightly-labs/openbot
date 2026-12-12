@@ -171,7 +171,7 @@ try {
       send: (message, options) =>
         Effect.sync(() => {
           sent.push(message.email);
-          repeatRoutes.push(options?.repeatToday ?? false);
+          repeatRoutes.push(options?.repeat ?? false);
         }),
     },
     now: () => clock,
@@ -181,7 +181,7 @@ try {
     const before = sent.length;
     const result = await outcome(auth.startEmailSignIn(email, nextSourceIp()));
     const delivered = sent.length > before;
-    return { result, delivered, repeatToday: delivered ? repeatRoutes.at(-1) : undefined };
+    return { result, delivered, repeat: delivered ? repeatRoutes.at(-1) : undefined };
   };
   const countRows = async (sql: string, ...values: unknown[]) =>
     (
@@ -610,7 +610,7 @@ try {
     clock += 16 * 60_000;
     const attemptResult = await signIn(capped);
     capResults.push(attemptResult.result);
-    capRoutes.push(attemptResult.repeatToday);
+    capRoutes.push(attemptResult.repeat);
   }
   check(
     "sign-in sends 10 codes to one address in one UTC day",
@@ -636,7 +636,7 @@ try {
   clock = Math.ceil(clock / DAY_MS) * DAY_MS + 60_000;
   const nextDay = await signIn(capped);
   check("the cap starts again on the next UTC day", nextDay.result.accepted && nextDay.delivered, nextDay.result);
-  check("the first code of the next UTC day is not a repeat", nextDay.repeatToday === false, nextDay);
+  check("the first code of the next UTC day is not a repeat", nextDay.repeat === false, nextDay);
   const capHash = await Effect.runPromise(addressHash(capped));
   check(
     "the daily count is stored per address hash and day",
@@ -661,12 +661,23 @@ try {
       )) === 0,
     failedSend,
   );
-  clock += 2 * 60_000;
+  clock += 11 * 60_000;
   const afterFailedSend = await signIn(failing);
   check(
-    "a code after a failed send is not a repeat",
-    afterFailedSend.result.accepted && afterFailedSend.repeatToday === false,
+    "a failed send does not make a later code of the day a repeat",
+    afterFailedSend.result.accepted && afterFailedSend.repeat === false,
     afterFailedSend,
+  );
+
+  const midnight = (Math.floor(clock / DAY_MS) + 2) * DAY_MS;
+  clock = midnight - 3 * 60_000;
+  const beforeMidnight = await signIn("midnight@gmail.com");
+  clock = midnight + 2 * 60_000;
+  const afterMidnight = await signIn("midnight@gmail.com");
+  check(
+    "a code 5 minutes after the last one is a repeat, also after midnight UTC",
+    beforeMidnight.repeat === false && afterMidnight.result.accepted && afterMidnight.repeat === true,
+    { beforeMidnight, afterMidnight },
   );
 
   await database.prepare("ALTER TABLE mail_suppressions RENAME TO mail_suppressions_offline").run();

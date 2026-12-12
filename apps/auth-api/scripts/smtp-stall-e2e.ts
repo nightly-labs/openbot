@@ -230,7 +230,7 @@ async function runFallbackCase(
   code = "ABCD-EFGH",
   replyTo?: string,
   overflowMailboxes: 0 | 1 | 2 | 3 = 0,
-  options: { withoutBinding?: boolean; backupHost?: string; repeatToday?: boolean } = {},
+  options: { withoutBinding?: boolean; backupHost?: string; repeat?: boolean } = {},
 ): Promise<FallbackCaseReport & { sent: EmailMessageBuilder[] }> {
   const relay = await startRelay(behaviors);
   const handler = createEmailRelayHandler(relay.connector);
@@ -270,7 +270,7 @@ async function runFallbackCase(
       Effect.result(
         delivery.send(
           { email: "user@example.com", code, expiresAt: Date.now() + 10 * 60_000 },
-          { repeatToday: options.repeatToday ?? false },
+          { repeat: options.repeat ?? false },
         ),
       ),
     );
@@ -666,7 +666,7 @@ try {
     "ABCD-EFGH",
     undefined,
     3,
-    { repeatToday: true, backupHost: BACKUP_HOST },
+    { repeat: true, backupHost: BACKUP_HOST },
   );
   report.cases.push(repeatFirst);
   assert.equal(repeatFirst.result, "sent");
@@ -681,7 +681,7 @@ try {
     "ABCD-EFGH",
     undefined,
     3,
-    { repeatToday: true, backupHost: BACKUP_HOST },
+    { repeat: true, backupHost: BACKUP_HOST },
   );
   report.cases.push(repeatRefused);
   assert.equal(repeatRefused.result, "sent");
@@ -697,7 +697,7 @@ try {
     "ABCD-EFGH",
     undefined,
     3,
-    { repeatToday: true, backupHost: BACKUP_HOST },
+    { repeat: true, backupHost: BACKUP_HOST },
   );
   report.cases.push(repeatBackup);
   assert.equal(repeatBackup.result, "sent");
@@ -715,7 +715,7 @@ try {
     "ABCD-EFGH",
     undefined,
     0,
-    { repeatToday: true },
+    { repeat: true },
   );
   report.cases.push(repeatUncoded);
   assert.equal(repeatUncoded.result, "sent");
@@ -729,7 +729,7 @@ try {
     "ABCD-EFGH",
     undefined,
     0,
-    { repeatToday: true },
+    { repeat: true },
   );
   report.cases.push(repeatSilent);
   assert.equal(repeatSilent.result, "email_delivery_unknown");
@@ -744,7 +744,7 @@ try {
     "ABCD-EFGH",
     undefined,
     0,
-    { repeatToday: true },
+    { repeat: true },
   );
   report.cases.push(repeatBudget);
   assert.equal(repeatBudget.result, "email_delivery_unknown");
@@ -761,7 +761,7 @@ try {
     "ABCD-EFGH",
     undefined,
     0,
-    { repeatToday: true, withoutBinding: true },
+    { repeat: true, withoutBinding: true },
   );
   report.cases.push(repeatWithoutBinding);
   assert.equal(repeatWithoutBinding.result, "sent");

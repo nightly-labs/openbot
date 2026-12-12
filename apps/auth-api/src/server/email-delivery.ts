@@ -72,7 +72,7 @@ export function createEmailCodeDelivery(
   if (senders) {
     return {
       send: (message, options) =>
-        options?.repeatToday && senders.fallback
+        options?.repeat && senders.fallback
           ? deliverThroughCloudflareFirst(
               analytics,
               "sign_in_code",
@@ -211,12 +211,10 @@ const deliverThroughCloudflareFirst = Effect.fn("EmailDelivery.cloudflareFirst")
   );
   if (Result.isSuccess(cloudflare)) return;
   if (AMBIGUOUS_DELIVERY_ERRORS.has(cloudflare.failure.message)) return yield* cloudflare.failure;
-  const remainingMs = EMAIL_CODE_DELIVERY_BUDGET_MS - (Date.now() - startedAt);
-  if (remainingMs < MIN_SEND_MS) return yield* cloudflare.failure;
   console.warn("Email delivery falls back to SMTP after a Cloudflare failure:", { kind });
   return yield* withinBudget(
     sendThroughMailboxes(analytics, kind, smtpMailboxes(senders), message, startedAt),
-    remainingMs,
+    EMAIL_CODE_DELIVERY_BUDGET_MS - (Date.now() - startedAt),
   );
 });
 
