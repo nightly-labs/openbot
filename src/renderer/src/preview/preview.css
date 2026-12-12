@@ -50,7 +50,9 @@
     align-items: center;
     justify-content: center;
     gap: var(--openbot-space-1-5);
+    margin-inline-end: 0;
     padding: var(--openbot-space-2) var(--openbot-space-3);
+    scrollbar-width: none;
   }
 
   .openbot-playground-root .agent-list-content,
