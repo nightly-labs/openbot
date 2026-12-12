@@ -9,6 +9,7 @@ import {
   type AcpFlavor,
   customAgentFlavor,
   DEFAULT_ACP_FLAVOR,
+  DEVIN_ACP_FLAVOR,
   GROK_ACP_FLAVOR,
   MISTRAL_ACP_FLAVOR,
 } from "../src/backend/acp-flavor";
@@ -321,6 +322,13 @@ try {
     "The turn went on after the first retry's limit.",
   );
 
+  for (const devinFlavor of [DEVIN_ACP_FLAVOR, customAgentFlavor("devin")]) {
+    assert.equal(
+      devinFlavor.turnStallMs,
+      12 * 60_000,
+      "Devin waits 12 minutes for a model that thinks or writes a long step without updates.",
+    );
+  }
   assert.ok(
     (MISTRAL_ACP_FLAVOR.turnStallMs ?? 0) > 12 * 60_000,
     "Mistral waits longer than Vibe's own 12 minutes for a first answer.",
