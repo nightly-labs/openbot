@@ -6,7 +6,11 @@ source (see [Object source](#object-source)), which is off in production. In the
 `compare` the object copy is only measured. The mode `read` lets the copy answer host credential
 checks; see [Read mode](#read-mode). Production went to `read` on 2026-12-05 after 2 full days with 0
 `compare.host.*` rows (2026-12-03 and 2026-12-04), and went back to `compare` on the same day: see
-[Read mode result](#read-mode-result-2026-12-05). `compare.session.*` rows do not stop a switch:
+[Read mode result](#read-mode-result-2026-12-05). Production goes to `read` again after 2 more full
+days with 0 `compare.host.*` and 0 `misordered.*` rows (2026-12-11 and 2026-12-12). The two causes of
+2026-12-05 are fixed: the read counters go to the counter sink (`TRUTH_COUNTER_SINK` `object`), and
+the local answer cache (`TRUTH_LOCAL_CACHE` `on`) answers repeated host reads in each location.
+`compare.session.*` rows do not stop a switch:
 `read` answers host credential checks only, and session checks stay on D1. The rule "HostState is a
 cache" in `apps/auth-api/AGENTS.md` stays as it is: each answer that the copy cannot prove goes to
 D1.

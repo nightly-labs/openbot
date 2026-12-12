@@ -79,7 +79,7 @@
     "APNS_TEAM_ID": "8A47NKRZSJ",
     "APNS_TOPIC": "run.openbot.mobile",
     "HOST_STATE_MODE": "read",
-    "HOST_TRUTH_MODE": "compare",
+    "HOST_TRUTH_MODE": "read",
     "HOST_TRUTH_SOURCE": "d1",
     "HOST_TRUTH_SAMPLE": "100",
     "HOST_TRUTH_SWEEP": "200",
