@@ -849,6 +849,17 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
   opencode: { ...CUSTOM_ACP_FLAVOR, openCodeExecute: true },
 };
 
+export function customAgentLaunch(command: string, args: readonly string[]) {
+  const flavor = customAgentFlavor(command);
+  if (flavor !== CUSTOM_AGENT_FLAVORS["kiro-cli"] || !args.includes("acp")) {
+    return { args, concurrentTurns: false };
+  }
+  const index = args.findIndex((arg) => arg === "--agent-engine" || arg.startsWith("--agent-engine="));
+  if (index < 0) return { args: [...args, "--agent-engine=v3"], concurrentTurns: true };
+  const engine = args[index] === "--agent-engine" ? args[index + 1] : args[index]?.slice("--agent-engine=".length);
+  return { args, concurrentTurns: engine === "v3" };
+}
+
 export function customAgentFlavor(command: string): AcpFlavor {
   const name = win32
     .basename(command)
