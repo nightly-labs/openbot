@@ -49,7 +49,10 @@ process.stdout.on("error", (error) => {
 });
 const log = (entry) => appendFileSync(LOG, JSON.stringify(entry) + "\\n");
 const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
-const managed = () => JSON.parse(readFileSync(POLICY, "utf8")).managed;
+const policyState = () => JSON.parse(readFileSync(POLICY, "utf8"));
+const managed = () => policyState().managed;
+const ownThreads = new Set();
+const lostThreads = new Set();
 const refusal = (policy) => {
   if (!managed() || !policy) return null;
   if (policy.type === "dangerFullAccess") return ${JSON.stringify(FULL_ACCESS_REFUSAL)};
@@ -68,9 +71,12 @@ const answer = (message) => {
     case "config/batchWrite": return write({ id: message.id, result: {} });
     case "thread/start":
     case "thread/resume": {
+      if (message.method === "thread/resume" && lostThreads.has(params.threadId))
+        return write({ id: message.id, error: { code: -32600, message: "no rollout found for thread id " + params.threadId } });
       const sandboxConfig = (params.config || {}).sandbox_workspace_write ?? null;
       log({ method: message.method, sandbox: params.sandbox ?? null, networkAccess: sandboxConfig ? sandboxConfig.network_access : null });
-      const id = message.method === "thread/start" ? "thread-" + (++threads) : params.threadId;
+      const id = message.method === "thread/start" ? "thread-" + process.pid + "-" + (++threads) : params.threadId;
+      if (message.method === "thread/start") ownThreads.add(id);
       return write({ id: message.id, result: { thread: { id, turns: [] } } });
     }
     case "thread/unsubscribe": return write({ id: message.id, result: { status: "Unsubscribed" } });
@@ -79,10 +85,15 @@ const answer = (message) => {
     case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "turn/start": {
       const policy = params.sandboxPolicy ?? null;
+      if (policyState().loseOldThreads && !ownThreads.has(params.threadId)) {
+        lostThreads.add(params.threadId);
+        log({ method: "turn/start", threadId: params.threadId, clientUserMessageId: params.clientUserMessageId ?? null, networkAccess: policy && "networkAccess" in policy ? policy.networkAccess : null, lost: true });
+        return write({ id: message.id, error: { code: -32600, message: "thread not found: " + params.threadId } });
+      }
       const refused = refusal(policy);
       log({ method: "turn/start", threadId: params.threadId, clientUserMessageId: params.clientUserMessageId ?? null, policyType: policy ? policy.type : null, networkAccess: policy && "networkAccess" in policy ? policy.networkAccess : null, refused });
       if (refused) return write({ id: message.id, error: { code: -32600, message: refused } });
-      const turnId = "turn-" + (++turns);
+      const turnId = "turn-" + process.pid + "-" + (++turns);
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       return setTimeout(() => {
@@ -123,6 +134,7 @@ interface RequestLog {
   policyType?: string | null;
   networkAccess: boolean | null;
   refused?: string | null;
+  lost?: boolean;
 }
 
 const unused = () => Effect.die(new Error("Not used by this check."));
@@ -182,7 +194,8 @@ function pass(name: string, condition: boolean, detail?: string) {
   assert.ok(condition, detail ? `${name}: ${detail}` : name);
 }
 
-const setManagedPolicy = (managed: boolean) => writeFileSync(policyPath, JSON.stringify({ managed }));
+const setManagedPolicy = (managed: boolean, loseOldThreads = false) =>
+  writeFileSync(policyPath, JSON.stringify({ managed, loseOldThreads }));
 
 await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
 setManagedPolicy(false);
@@ -317,6 +330,25 @@ try {
       report.errorEvents.slice(eventsBefore).some((entry) => entry.message === POLICY_TEXT) &&
       report.errorEvents.every((entry) => !entry.message.includes("managed requirements")),
     JSON.stringify({ fullAccess, events: report.errorEvents.slice(eventsBefore) }),
+  );
+
+  await runCauseEffect(agents.restartProvider("codex"));
+  setManagedPolicy(true, true);
+  const recovered = await runCase("lost thread after a Codex restart", agent.id);
+  const [lost, refusedAgain, retried] = turnStarts(recovered.requests);
+  pass(
+    "After a Codex restart, a start on a new thread after a lost one also falls back once without network access",
+    recovered.status === "completed" &&
+      turnStarts(recovered.requests).length === 3 &&
+      lost?.lost === true &&
+      refusedAgain?.networkAccess === true &&
+      refusedAgain?.refused === NETWORK_REFUSAL &&
+      refusedAgain?.threadId !== lost?.threadId &&
+      retried?.networkAccess === false &&
+      retried?.refused === null &&
+      retried?.threadId === refusedAgain?.threadId &&
+      retried?.clientUserMessageId === lost?.clientUserMessageId,
+    JSON.stringify(recovered),
   );
 
   report.passed = true;

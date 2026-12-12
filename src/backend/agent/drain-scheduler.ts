@@ -1238,24 +1238,29 @@ export class DrainScheduler {
             .pipe(toDeliveryStartFailed);
         });
       this.#hooks.turnRestarting(delivery.id);
-      const firstStart = yield* Effect.result(startTurn(threadId));
+      const startTurnWithinPolicy = (providerThreadId: string) =>
+        Effect.gen({ self: this }, function* () {
+          const start = yield* Effect.result(startTurn(providerThreadId));
+          if (Result.isSuccess(start)) return start.success;
+          if (
+            client.provider !== "codex" ||
+            !workspaceAccessEnforced(agent) ||
+            !this.#threads.codexNetworkAccess(client) ||
+            !isCodexPolicyNetworkRefusal(start.failure.cause)
+          )
+            return yield* start.failure;
+          const response = yield* startTurn(providerThreadId, false);
+          this.#threads.turnOffCodexNetwork(client);
+          logger.warn(
+            "Codex refused network access in the workspace sandbox; turns of this Codex process run without it.",
+            { agentId: agent.id },
+          );
+          return response;
+        });
+      const firstStart = yield* Effect.result(startTurnWithinPolicy(threadId));
       let response: Effect.Success<ReturnType<typeof startTurn>>;
       if (Result.isSuccess(firstStart)) response = firstStart.success;
-      else if (
-        client.provider === "codex" &&
-        workspaceAccessEnforced(agent) &&
-        this.#threads.codexNetworkAccess(client) &&
-        isCodexPolicyNetworkRefusal(firstStart.failure.cause)
-      ) {
-        response = yield* startTurn(threadId, false);
-        this.#threads.turnOffCodexNetwork(client);
-        logger.warn(
-          "Codex refused network access in the workspace sandbox; turns of this Codex process run without it.",
-          {
-            agentId: agent.id,
-          },
-        );
-      } else {
+      else {
         if (!routineThreadId && isCodexCompactionRefusal(firstStart.failure.cause)) {
           for (const item of batch) yield* this.#mailbox.restoreQueued(item.delivery.id).pipe(toDeliveryStartFailed);
           this.#compaction.holdForRefusal(agent.id, threadId, client);
@@ -1271,7 +1276,7 @@ export class DrainScheduler {
         threadId = yield* this.#threads.ensureThread(agent, client, execution?.threadId).pipe(toDeliveryStartFailed);
         if (threadId !== unavailableThreadId)
           this.#hooks.clearStopNote(unavailableThreadId, sentStopNotes.get(unavailableThreadId));
-        response = yield* startTurn(threadId);
+        response = yield* startTurnWithinPolicy(threadId);
         if (threadId === unavailableThreadId) {
           this.#threads.logRecovery(agent.id, client.provider, "resumed");
         }
