@@ -150,6 +150,7 @@ import { Route as V1BrowserExtensionXRulesRouteImport } from './routes/v1/browse
 import { Route as V1ExtensionSignInPollRouteImport } from './routes/v1/extension-sign-in/poll'
 import { Route as V1ExtensionSignInSnoozeRouteImport } from './routes/v1/extension-sign-in/snooze'
 import { Route as V1ExtensionSignInStartRouteImport } from './routes/v1/extension-sign-in/start'
+import { Route as V1FeedbackFollowUpRouteImport } from './routes/v1/feedback/follow-up'
 import { Route as V1FeedbackSimilarRouteImport } from './routes/v1/feedback/similar'
 import { Route as V1FeedbackWithdrawRouteImport } from './routes/v1/feedback/withdraw'
 import { Route as V1GithubInstallationTokensRouteImport } from './routes/v1/github/installation-tokens'
@@ -1038,6 +1039,11 @@ const V1ExtensionSignInStartRoute = V1ExtensionSignInStartRouteImport.update({
   id: '/v1/extension-sign-in/start',
   path: '/v1/extension-sign-in/start',
   getParentRoute: () => rootRouteImport,
+} as any)
+const V1FeedbackFollowUpRoute = V1FeedbackFollowUpRouteImport.update({
+  id: '/follow-up',
+  path: '/follow-up',
+  getParentRoute: () => V1FeedbackRoute,
 } as any)
 const V1FeedbackSimilarRoute = V1FeedbackSimilarRouteImport.update({
   id: '/similar',
@@ -2173,6 +2179,7 @@ export interface FileRoutesByFullPath {
   '/v1/extension-sign-in/poll': typeof V1ExtensionSignInPollRoute
   '/v1/extension-sign-in/snooze': typeof V1ExtensionSignInSnoozeRoute
   '/v1/extension-sign-in/start': typeof V1ExtensionSignInStartRoute
+  '/v1/feedback/follow-up': typeof V1FeedbackFollowUpRoute
   '/v1/feedback/similar': typeof V1FeedbackSimilarRoute
   '/v1/feedback/withdraw': typeof V1FeedbackWithdrawRoute
   '/v1/github/installation-tokens': typeof V1GithubInstallationTokensRoute
@@ -2494,6 +2501,7 @@ export interface FileRoutesByTo {
   '/v1/extension-sign-in/poll': typeof V1ExtensionSignInPollRoute
   '/v1/extension-sign-in/snooze': typeof V1ExtensionSignInSnoozeRoute
   '/v1/extension-sign-in/start': typeof V1ExtensionSignInStartRoute
+  '/v1/feedback/follow-up': typeof V1FeedbackFollowUpRoute
   '/v1/feedback/similar': typeof V1FeedbackSimilarRoute
   '/v1/feedback/withdraw': typeof V1FeedbackWithdrawRoute
   '/v1/github/installation-tokens': typeof V1GithubInstallationTokensRoute
@@ -2820,6 +2828,7 @@ export interface FileRoutesById {
   '/v1/extension-sign-in/poll': typeof V1ExtensionSignInPollRoute
   '/v1/extension-sign-in/snooze': typeof V1ExtensionSignInSnoozeRoute
   '/v1/extension-sign-in/start': typeof V1ExtensionSignInStartRoute
+  '/v1/feedback/follow-up': typeof V1FeedbackFollowUpRoute
   '/v1/feedback/similar': typeof V1FeedbackSimilarRoute
   '/v1/feedback/withdraw': typeof V1FeedbackWithdrawRoute
   '/v1/github/installation-tokens': typeof V1GithubInstallationTokensRoute
@@ -3143,6 +3152,7 @@ export interface FileRouteTypes {
     | '/v1/extension-sign-in/poll'
     | '/v1/extension-sign-in/snooze'
     | '/v1/extension-sign-in/start'
+    | '/v1/feedback/follow-up'
     | '/v1/feedback/similar'
     | '/v1/feedback/withdraw'
     | '/v1/github/installation-tokens'
@@ -3464,6 +3474,7 @@ export interface FileRouteTypes {
     | '/v1/extension-sign-in/poll'
     | '/v1/extension-sign-in/snooze'
     | '/v1/extension-sign-in/start'
+    | '/v1/feedback/follow-up'
     | '/v1/feedback/similar'
     | '/v1/feedback/withdraw'
     | '/v1/github/installation-tokens'
@@ -3789,6 +3800,7 @@ export interface FileRouteTypes {
     | '/v1/extension-sign-in/poll'
     | '/v1/extension-sign-in/snooze'
     | '/v1/extension-sign-in/start'
+    | '/v1/feedback/follow-up'
     | '/v1/feedback/similar'
     | '/v1/feedback/withdraw'
     | '/v1/github/installation-tokens'
@@ -5183,6 +5195,13 @@ declare module '@tanstack/solid-router' {
       fullPath: '/v1/extension-sign-in/start'
       preLoaderRoute: typeof V1ExtensionSignInStartRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/v1/feedback/follow-up': {
+      id: '/v1/feedback/follow-up'
+      path: '/follow-up'
+      fullPath: '/v1/feedback/follow-up'
+      preLoaderRoute: typeof V1FeedbackFollowUpRouteImport
+      parentRoute: typeof V1FeedbackRoute
     }
     '/v1/feedback/similar': {
       id: '/v1/feedback/similar'
@@ -6624,11 +6643,13 @@ const TeamsRouteChildren: TeamsRouteChildren = {
 const TeamsRouteWithChildren = TeamsRoute._addFileChildren(TeamsRouteChildren)
 
 interface V1FeedbackRouteChildren {
+  V1FeedbackFollowUpRoute: typeof V1FeedbackFollowUpRoute
   V1FeedbackSimilarRoute: typeof V1FeedbackSimilarRoute
   V1FeedbackWithdrawRoute: typeof V1FeedbackWithdrawRoute
 }
 
 const V1FeedbackRouteChildren: V1FeedbackRouteChildren = {
+  V1FeedbackFollowUpRoute: V1FeedbackFollowUpRoute,
   V1FeedbackSimilarRoute: V1FeedbackSimilarRoute,
   V1FeedbackWithdrawRoute: V1FeedbackWithdrawRoute,
 }

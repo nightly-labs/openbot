@@ -10,7 +10,7 @@ import {
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import { itemTypeCountsAsUnread } from "@openbot/contracts/conversation-read";
 import { coordinatorText } from "@openbot/contracts/coordinator-text";
-import { feedbackSentIssue } from "@openbot/contracts/feedback";
+import { feedbackRequest, feedbackSentIssue } from "@openbot/contracts/feedback";
 import type {
   AgentContextState,
   AgentExchangeSummary,
@@ -81,6 +81,7 @@ export type ChatNoticeKind =
   | "plan-continuation"
   | "sign-in-failure"
   | "instructions-change"
+  | "feedback-request"
   | "feedback-sent"
   | "feedback-withdrawn";
 
@@ -621,6 +622,7 @@ function noticeKind(message: ConversationMessage): NoticeKind | null {
   if (signInProvider) return { notice: "sign-in-failure", problem: true, provider: signInProvider };
   if (message.author === "system" && message.itemType === AGENT_INSTRUCTIONS_CHANGE_ITEM_TYPE)
     return { notice: "instructions-change" };
+  if (feedbackRequest(message)) return { notice: "feedback-request" };
   const issue = feedbackSentIssue(message);
   if (issue) return { notice: issue.withdrawn ? "feedback-withdrawn" : "feedback-sent", url: issue.url };
   return null;

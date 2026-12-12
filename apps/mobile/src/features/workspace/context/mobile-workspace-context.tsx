@@ -1,3 +1,4 @@
+import { FEEDBACK_CHECK_CAPABILITY, feedbackChatPath } from "@openbot/contracts/feedback";
 import {
   type AgentPendingRuntime,
   type AvatarColor,
@@ -1535,7 +1536,13 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     [liveState],
   );
   const loadConversation = useCallback(
-    async (agentId: string, serverId = activeServerIdRef.current, refresh = false, attach = false) => {
+    async (
+      agentId: string,
+      serverId = activeServerIdRef.current,
+      refresh = false,
+      attach = false,
+      openingChat = false,
+    ) => {
       const generation = loadGeneration.current;
       const page = await conversationStore.loadLatest(
         agentId,
@@ -1543,7 +1550,12 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           (serverId ? await syncCollections.conversationLogs.read(serverId, agentId) : null) ??
           request(
             "GET",
-            `${TEAM_API_ROUTES.agent.conversationPage(agentId)}?limit=${latestPageSize(agentId)}`,
+            feedbackChatPath(
+              `${TEAM_API_ROUTES.agent.conversationPage(agentId)}?limit=${latestPageSize(agentId)}`,
+              openingChat &&
+                !!serverId &&
+                hasCapability(serverCapabilities.current, serverId, FEEDBACK_CHECK_CAPABILITY),
+            ),
             decodeConversationPage,
             undefined,
             serverId,
@@ -3103,7 +3115,8 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       interruptTurn: (agentId, turnId, serverId) =>
         runTeamRequest(interruptAgentTurn(teamApi(serverId), agentId, turnId)),
       retryTurn: (serverId, input) => runTeamRequest(retryAgentTurn(teamApi(serverId), input)),
-      loadConversation,
+      loadConversation: (agentId, serverId, openingChat) =>
+        loadConversation(agentId, serverId, false, false, openingChat),
       loadConversationAround,
       loadLatestMessages,
       loadOlderMessages,

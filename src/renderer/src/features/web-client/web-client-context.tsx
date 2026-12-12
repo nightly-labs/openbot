@@ -1778,7 +1778,7 @@ export function createWebWorkspace(
       });
   }
 
-  async function load(id: string, older = false) {
+  async function load(id: string, older = false, openingChat = false) {
     const current = generation;
     const previous = state.conversations[id];
     if (older && previous?.trimmed) {
@@ -1789,7 +1789,7 @@ export function createWebWorkspace(
     if (older && !before) return;
     conversationReads.set(id, (conversationReads.get(id) ?? 0) + 1);
     try {
-      const page = await runtime.conversation(id, before);
+      const page = await runtime.conversation(id, before, false, openingChat);
       if (disposed || current !== generation) return;
       if (page.agentId !== id) throw new Error(currentText().t("webClient.error.otherConversation"));
       setState((draft) => {
@@ -2023,7 +2023,7 @@ export function createWebWorkspace(
       if (current === generation && !quietFailure(id)) report(error);
     });
   }
-  async function select(id: string) {
+  async function select(id: string, openingChat = false) {
     const current = generation;
     selectedId = id;
     if (partialQueues.has(id)) loadQueue(id);
@@ -2046,7 +2046,7 @@ export function createWebWorkspace(
       draft.conversations[id].error = null;
     });
     try {
-      await load(id);
+      await load(id, false, openingChat);
     } catch (error) {
       if (disposed || current !== generation) return;
       report(error);
@@ -2512,7 +2512,7 @@ export function createWebWorkspace(
     useHere,
     joinInvite,
     connect,
-    select,
+    select: (id: string) => select(id, document.visibilityState === "visible"),
     refresh,
     send,
     cancelQueued: (deliveryId: string, recipientAgentId?: string) =>

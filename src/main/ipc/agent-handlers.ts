@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { FEEDBACK_CHECK_CAPABILITY, feedbackChatPath } from "@openbot/contracts/feedback";
 import {
   type AgentTaskInput,
   agentVoiceUpdateOf,
@@ -309,6 +310,7 @@ import {
   parsePasteMessageLink,
   parsePromptResponse,
   parseQueueEdit,
+  parseReadAgentTask,
   parseReadAgentTaskAround,
   parseReadAgentTaskPage,
   parseReadConversationPage,
@@ -1239,7 +1241,15 @@ export function agentIpcHandlers({
         remote: (agentId, serverId) => runCauseEffect(remoteServers.readAgentConversation(agentId, serverId)),
       }),
       readConversationPage: scopedHandler(parseReadConversationPage, {
-        local: (parsed) => runCauseEffect(host.readAgentConversationPage(parsed.agentId, parsed.anchor, parsed.limit)),
+        local: (parsed) =>
+          runCauseEffect(
+            host.readAgentConversationPage(
+              parsed.agentId,
+              parsed.anchor,
+              parsed.limit,
+              parsed.openingChat ? "chat" : "background",
+            ),
+          ),
         remote: (parsed, serverId) =>
           runCauseEffect(
             remoteServers.sync.settledOrRequest(
@@ -1250,7 +1260,14 @@ export function agentIpcHandlers({
                 parsed.anchor === undefined || parsed.anchor.type === "latest"
                   ? remoteServers.sync.latestConversationPage(serverId, parsed.agentId, parsed.limit)
                   : null,
-              () => remoteServers.readAgentConversationPage(parsed.agentId, parsed.anchor, parsed.limit, serverId),
+              () =>
+                remoteServers.readAgentConversationPage(
+                  parsed.agentId,
+                  parsed.anchor,
+                  parsed.limit,
+                  serverId,
+                  parsed.openingChat,
+                ),
             ),
           ),
       }),
@@ -1545,10 +1562,18 @@ export function agentIpcHandlers({
           );
         },
       }),
-      readTask: scopedHandler(parseAgentTask, {
-        local: (parsed) => service.readTask(parsed.agentId, parsed.taskId),
+      readTask: scopedHandler(parseReadAgentTask, {
+        local: (parsed) => service.readTask(parsed.agentId, parsed.taskId, parsed.openingChat ? "chat" : "background"),
         remote: (parsed, serverId) =>
-          remoteTaskRequest(serverId, AGENT_TASKS_ROUTES.read, decodeRemoteTaskConversation, agentTaskBody(parsed)),
+          remoteTaskRequest(
+            serverId,
+            feedbackChatPath(
+              AGENT_TASKS_ROUTES.read,
+              parsed.openingChat === true && remoteServers.supportsCapability(serverId, FEEDBACK_CHECK_CAPABILITY),
+            ),
+            decodeRemoteTaskConversation,
+            agentTaskBody(parsed),
+          ),
       }),
       listArchivedTasks: scopedHandler(parseListArchivedAgentTasks, {
         local: (input) => service.listArchivedTasks(input),
