@@ -870,6 +870,9 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     }
     const effort = getString(params, "effort") ?? getString(params, "reasoningEffort");
     if (effort) yield* thread.rpc.request({ type: "set_thinking_level", level: effort === "none" ? "off" : effort });
+    if (!model && !effort) return;
+    const { reasoningEffort: _replaced, ...saved } = isRecord(thread.params) ? thread.params : {};
+    thread.params = { ...saved, ...(model ? { model } : {}), ...(effort ? { effort } : {}) };
   });
 
   readonly #modelReadsImages = Effect.fn("PiAgentClient.modelReadsImages")(function* (thread: PiThread) {
