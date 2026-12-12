@@ -56,6 +56,7 @@ export default function ChatFilesPanel(props: {
         canPreviewAttachment(file) ? props.onPreviewFile(file) : void storage.fileAction(file, "open", showInChat)
       }
       onFileAction={(file, action) => storage.fileAction(file, action, showInChat)}
+      fileTransfer={storage.fileTransfer}
       workspaceAgents={props.workspaceAgents}
       onOpenWorkspace={props.onOpenWorkspace}
       resizer={props.resizer}
