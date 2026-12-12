@@ -320,4 +320,8 @@
     animation-iteration-count: 1;
     transition-duration: 0.01ms;
   }
+
+  [data-popper-positioner] {
+    transition: none;
+  }
 }
