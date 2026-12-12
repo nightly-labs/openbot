@@ -43,6 +43,7 @@ export interface RemoteServerPatch {
   name?: string;
   username?: string;
   role?: TeamRole;
+  memberId?: string;
   encryptedToken?: string;
   logoVersion?: string | null;
   appearance?: ServerAppearance | null;

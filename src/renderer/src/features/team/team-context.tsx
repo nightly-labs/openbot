@@ -29,10 +29,13 @@ const Presence = createSimpleContext({
 
     const { activeServer } = useServers();
     const readerMemberId = createMemo((): string | null => {
+      const server = activeServer();
+      if (server?.memberId) return server.memberId;
       const matched = currentTeamMember()?.id;
       if (matched) return matched;
-      if (!activeServer()?.thisComputer) return null;
-      return teamPresence().members.find((member) => member.role === "owner")?.id ?? null;
+      const owner = teamPresence().members.find((member) => member.role === "owner");
+      if (server?.thisComputer) return owner?.id ?? null;
+      return server?.role === "owner" && owner && !owner.email ? owner.id : null;
     });
 
     onSettled(() => teamPort().servers.onPresence((snapshot) => flush(() => setTeamPresence(snapshot))));
