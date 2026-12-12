@@ -2337,7 +2337,7 @@ export class MailboxStore {
     if (!next) return [];
     const messages = this.#messagesById();
     const first = this.#requireMessage(next.messageId, messages);
-    if (!isChatMessageFromPerson(first)) return [];
+    if (!isChatMessageFromPerson(first) || isSlashCommandText(first.text)) return [];
     const lane = this.#laneOf(next, messages);
     const queued = this.#queuedFor(next.recipientAgentId).filter(
       (candidate) => this.#laneOf(candidate, messages) === lane && !this.#isHeldReply(candidate, messages),
@@ -2351,6 +2351,7 @@ export class MailboxStore {
         !this.#mayStart(candidate) ||
         candidate.resumeAfterUsageLimit?.turnId !== next.resumeAfterUsageLimit?.turnId ||
         !isChatMessageFromPerson(message) ||
+        isSlashCommandText(message.text) ||
         message.senderMember?.id !== first.senderMember?.id
       )
         break;
@@ -5233,6 +5234,12 @@ function isChatMessageFromPerson(message: StoredMessage): boolean {
     message.messaging === undefined &&
     message.messagingReturn === undefined
   );
+}
+
+const SLASH_COMMAND = /^\/[^\s/]+(?:\s|$)/u;
+
+export function isSlashCommandText(text: string): boolean {
+  return SLASH_COMMAND.test(text);
 }
 
 function isAnswer(

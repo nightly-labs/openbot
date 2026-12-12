@@ -19,7 +19,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { redactSecrets, redactText } from "@openbot/logging";
 import { wokenWaitsPromptText } from "../agent-waits/agent-waits";
 import { homeSkillRoot, homeSkillTagSlug } from "../home-skills";
-import type { DeliveryContext } from "../mailbox-store";
+import { type DeliveryContext, isSlashCommandText } from "../mailbox-store";
 import { QUIET_ANSWER } from "../messaging/messaging-prompt";
 import { deliveryObservations } from "./feedback-observations";
 import type { LiveVoiceRelayed } from "./live-voice";
@@ -446,6 +446,8 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
     tags: fromTeammate ? undefined : sources.tags,
   });
   let text = sources.executionText ?? (displayText || "The user shared attached local files.");
+  if (delivery.sender.kind === "user" && isSlashCommandText(text))
+    return promptItems(withAttachedFiles(text, managedAttachments), managedAttachments);
   if (delivery.sender.kind === "user" && delivery.replyToMessageId) {
     const referenced = snapshot.messages.find((message) => message.id === delivery.replyToMessageId);
     text = [
@@ -653,9 +655,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
     agentNames.get(delivery.recipientAgentId) ?? "Agent",
   );
   if (skillSuggestion) text = `${skillSuggestion}${CURRENT_MESSAGE_SEPARATOR}${text}`;
-  if (managedAttachments.length) {
-    text += `${ATTACHED_FILES_HEADER}${managedAttachments.map((item) => `- ${item.name}: ${item.path}`).join("\n")}`;
-  }
+  text = withAttachedFiles(text, managedAttachments);
   if (context.resumeAfterUsageLimit) {
     const continuationState = context.resumeAfterUsageLimit;
     const progress = redactSecrets(
@@ -713,6 +713,15 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
   if (delivery.sender.kind === "user" && sources.fromChrome) text = `${FROM_CHROME_NOTE}\n\n${text}`;
   if (delivery.sender.kind === "user" && sources.closedQuestions?.length)
     text = `${closedQuestionsNote(sources.closedQuestions)}\n\n${text}`;
+  return promptItems(text, managedAttachments);
+}
+
+function withAttachedFiles(text: string, managedAttachments: DeliveryContext["managedAttachments"]): string {
+  if (!managedAttachments.length) return text;
+  return `${text}${ATTACHED_FILES_HEADER}${managedAttachments.map((item) => `- ${item.name}: ${item.path}`).join("\n")}`;
+}
+
+function promptItems(text: string, managedAttachments: DeliveryContext["managedAttachments"]): DeliveryInputItem[] {
   return [
     { type: "text", text },
     ...managedAttachments.map(
