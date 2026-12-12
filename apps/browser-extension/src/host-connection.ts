@@ -47,8 +47,10 @@ export interface HostConnectionEvents {
   event: (event: RemoteTeamEvent) => void;
   sync?: (message: SyncServerMessage) => void;
   state: (update: RemoteTeamConnectionUpdate) => void;
-  sessionEnded: () => void;
+  sessionEnded: (cause: HostSessionEnd) => void;
 }
+
+export type HostSessionEnd = "refused" | "revoked";
 
 export interface HostConnection {
   listHosts: () => Promise<RemoteTeamHost[]>;
@@ -101,7 +103,7 @@ export async function createHostConnection(
         try {
           return await bootstrap(hostId, clientPublicKey, sessionId);
         } catch (error) {
-          if (isRefusedSession(error)) events.sessionEnded();
+          if (isRefusedSession(error)) events.sessionEnded("refused");
           throw error;
         }
       },
@@ -110,7 +112,7 @@ export async function createHostConnection(
         return keepSession ? Promise.resolve() : runTeamEffect(directory.endSession(sessionId));
       },
       onConnectionUpdate: async (update) => {
-        if (update.code === "session_revoked") events.sessionEnded();
+        if (update.code === "session_revoked") events.sessionEnded("revoked");
         events.state(update);
       },
       onTeamEvent: async (_hostId, event) => events.event(event),

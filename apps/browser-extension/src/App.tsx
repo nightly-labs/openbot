@@ -36,7 +36,7 @@ import {
   takeChatToOpen,
 } from "./extension-storage";
 import { HomeScreen } from "./HomeScreen";
-import { createHostConnection, type HostConnection } from "./host-connection";
+import { createHostConnection, type HostConnection, type HostSessionEnd } from "./host-connection";
 import { hostProblem } from "./host-connection-error";
 import { NewAgentScreen } from "./NewAgentScreen";
 import { NewChannelScreen, NewFolderScreen } from "./NewChatItemScreens";
@@ -179,6 +179,15 @@ export function App() {
     if (current) await endSession(current.token);
   }
 
+  async function accountStillSignedIn(): Promise<boolean> {
+    const current = session();
+    if (!current) return false;
+    const user = await readAccount(current.token).catch(() => undefined);
+    if (user !== null) return true;
+    if (session() === current) await signOut("session_ended");
+    return false;
+  }
+
   return (
     <main class="ext-app">
       <Show
@@ -206,7 +215,7 @@ export function App() {
           <ServerView
             session={current}
             onSignOut={() => void signOut("user")}
-            onSessionEnded={() => void signOut("session_ended")}
+            accountStillSignedIn={accountStillSignedIn}
           />
         )}
       </Show>
@@ -232,7 +241,11 @@ async function reportPanelWindow(port: chrome.runtime.Port): Promise<void> {
   if (id !== undefined) port.postMessage(`${PANEL_WINDOW_MESSAGE}${id}`);
 }
 
-function ServerView(props: { session: ExtensionSession; onSignOut: () => void; onSessionEnded: () => void }) {
+function ServerView(props: {
+  session: ExtensionSession;
+  onSignOut: () => void;
+  accountStillSignedIn: () => Promise<boolean>;
+}) {
   const { t } = useText();
   const [view, setView] = createStore<ServerState>({
     hosts: [],
@@ -249,6 +262,7 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
   let attempt = 0;
   let openedAs: "chosen" | "fallback" = "chosen";
   let browserLink: ClientBrowserLink | null = null;
+  let relisting = false;
   const [presence, setPresence] = createSignal<ClientBrowserPresence>({ sharing: false, tabs: [] });
   const [canShare, setCanShare] = createSignal(false);
   const connectStep = createSlowStep();
@@ -379,14 +393,30 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
           void workspace()?.reloadChat();
           browserLink?.refresh();
         },
-        sessionEnded: props.onSessionEnded,
+        sessionEnded: (cause) => void hostSessionEnded(cause),
       });
       await listServers(connection);
     } catch (error) {
-      setView((draft) => {
-        draft.status = "failed";
-        draft.message = error instanceof Error ? error.message : t("extension.connection.requestFailed");
-      });
+      showListFailure(error);
+    }
+  }
+
+  function showListFailure(error: unknown) {
+    setView((draft) => {
+      draft.status = "failed";
+      draft.message = error instanceof Error ? error.message : t("extension.connection.requestFailed");
+    });
+  }
+
+  async function hostSessionEnded(cause: HostSessionEnd) {
+    if (!(await props.accountStillSignedIn()) || cause !== "revoked" || relisting || !connection) return;
+    relisting = true;
+    try {
+      await listServers(connection);
+    } catch (error) {
+      showListFailure(error);
+    } finally {
+      relisting = false;
     }
   }
 

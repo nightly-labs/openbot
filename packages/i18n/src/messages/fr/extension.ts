@@ -2,6 +2,13 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/extension";
 
 export const messages = {
+  "extension.signIn.title": "Se connecter à OpenBot",
+  "extension.signIn.withWeb": "Se connecter avec openbot.run",
+  "extension.signIn.waiting": "Terminez dans la fenêtre openbot.run…",
+  "extension.signIn.withCode": "Utiliser plutôt un code par e-mail",
+  "extension.signIn.cancelled": "La connexion a été annulée.",
+  "extension.signIn.failed": "Échec de la connexion.",
+  "extension.signIn.sessionFailed": "Impossible de vérifier cette session.",
   "extension.signIn.unreachable":
     "OpenBot ne peut pas se connecter à {host} depuis ce navigateur. Vérifiez que l'extension peut accéder à {host} dans ses paramètres d'accès aux sites, et qu'aucun pare-feu, VPN ou règle d'entreprise ne le bloque. Puis réessayez.",
   "extension.signIn.accessOff": "Chrome bloque OpenBot",
@@ -12,6 +19,8 @@ export const messages = {
   "extension.signIn.tipIt": "Demandez à votre service informatique d'autoriser {host}.",
   "extension.signIn.tipFirewall": "Autorisez Chrome dans votre pare-feu.",
   "extension.signIn.connected": "Connecté à OpenBot",
+  "extension.signIn.companyUnsupported":
+    "Cet e-mail se connecte via votre entreprise. Revenez en arrière et utilisez « Se connecter avec openbot.run ».",
   "extension.home.settings": "Réglages",
   "extension.browser.shareTabs": "Partager les onglets du navigateur",
   "extension.browser.shareTabsDescription":

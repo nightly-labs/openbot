@@ -2,6 +2,13 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/extension";
 
 export const messages = {
+  "extension.signIn.title": "OpenBot'ta oturum açın",
+  "extension.signIn.withWeb": "openbot.run ile oturum açın",
+  "extension.signIn.waiting": "openbot.run penceresinde tamamlayın…",
+  "extension.signIn.withCode": "Bunun yerine e-posta kodu kullanın",
+  "extension.signIn.cancelled": "Oturum açma iptal edildi.",
+  "extension.signIn.failed": "Oturum açılamadı.",
+  "extension.signIn.sessionFailed": "Bu oturum denetlenemedi.",
   "extension.signIn.unreachable":
     "OpenBot bu tarayıcıdan {host} adresine bağlanamıyor. Uzantının Site erişimi ayarlarında {host} adresine erişebildiğinden ve hiçbir güvenlik duvarı, VPN veya şirket politikasının bunu engellemediğinden emin olun. Sonra tekrar deneyin.",
   "extension.signIn.accessOff": "Chrome OpenBot'u engelliyor",
@@ -12,6 +19,8 @@ export const messages = {
   "extension.signIn.tipIt": "BT ekibinden {host} için izin isteyin.",
   "extension.signIn.tipFirewall": "Güvenlik duvarınızda Chrome'a izin verin.",
   "extension.signIn.connected": "OpenBot'a bağlanıldı",
+  "extension.signIn.companyUnsupported":
+    "Bu e-posta şirketiniz üzerinden oturum açar. Geri dönün ve “openbot.run ile oturum açın” seçeneğini kullanın.",
   "extension.home.settings": "Ayarlar",
   "extension.browser.shareTabs": "Tarayıcı sekmelerini paylaş",
   "extension.browser.shareTabsDescription":

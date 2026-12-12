@@ -3,6 +3,13 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/extension";
 
 export const messages = {
+  "extension.signIn.title": "登入到 OpenBot",
+  "extension.signIn.withWeb": "使用 openbot.run 登入",
+  "extension.signIn.waiting": "在 openbot.run 視窗中完成…",
+  "extension.signIn.withCode": "改用電子郵件驗證碼",
+  "extension.signIn.cancelled": "登入已取消。",
+  "extension.signIn.failed": "登入失敗。",
+  "extension.signIn.sessionFailed": "無法檢查此會話。",
   "extension.signIn.unreachable":
     "OpenBot 無法從此瀏覽器連線到 {host}。請確認擴充功能的網站存取權限設定允許訪問 {host}，並且沒有防火牆、VPN 或公司策略阻止它。然後重試。",
   "extension.signIn.accessOff": "Chrome 阻止了 OpenBot",
@@ -13,6 +20,7 @@ export const messages = {
   "extension.signIn.tipIt": "請讓 IT 部門允許 {host}。",
   "extension.signIn.tipFirewall": "請在防火牆中允許 Chrome。",
   "extension.signIn.connected": "已連線到 OpenBot",
+  "extension.signIn.companyUnsupported": "此電子郵件透過你的公司登入。返回並使用「使用 openbot.run 登入」。",
   "extension.home.settings": "設定",
   "extension.browser.shareTabs": "共享瀏覽器分頁",
   "extension.browser.shareTabsDescription":

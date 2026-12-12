@@ -2,6 +2,13 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/extension";
 
 export const messages = {
+  "extension.signIn.title": "Zaloguj się do OpenBot",
+  "extension.signIn.withWeb": "Zaloguj się przez openbot.run",
+  "extension.signIn.waiting": "Dokończ w oknie openbot.run…",
+  "extension.signIn.withCode": "Użyj kodu z e-maila",
+  "extension.signIn.cancelled": "Logowanie zostało anulowane.",
+  "extension.signIn.failed": "Logowanie nie powiodło się.",
+  "extension.signIn.sessionFailed": "Nie można sprawdzić tej sesji.",
   "extension.signIn.unreachable":
     "OpenBot nie może połączyć się z {host} z tej przeglądarki. Sprawdź, czy rozszerzenie ma dostęp do {host} w ustawieniach dostępu do witryn i czy nie blokuje go zapora, VPN ani zasady firmy. Potem spróbuj ponownie.",
   "extension.signIn.accessOff": "Chrome blokuje OpenBot",
@@ -12,6 +19,8 @@ export const messages = {
   "extension.signIn.tipIt": "Poproś dział IT o zezwolenie na {host}.",
   "extension.signIn.tipFirewall": "Przepuść Chrome przez zaporę.",
   "extension.signIn.connected": "Połączono z OpenBot",
+  "extension.signIn.companyUnsupported":
+    "Ten adres e-mail loguje się przez twoją firmę. Wróć i użyj „Zaloguj się przez openbot.run”.",
   "extension.home.settings": "Ustawienia",
   "extension.browser.shareTabs": "Udostępniaj karty przeglądarki",
   "extension.browser.shareTabsDescription":

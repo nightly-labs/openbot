@@ -2,6 +2,13 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/extension";
 
 export const messages = {
+  "extension.signIn.title": "OpenBot にサインイン",
+  "extension.signIn.withWeb": "openbot.run でサインイン",
+  "extension.signIn.waiting": "openbot.run のウィンドウで完了してください…",
+  "extension.signIn.withCode": "代わりにメールのコードを使う",
+  "extension.signIn.cancelled": "サインインはキャンセルされました。",
+  "extension.signIn.failed": "サインインに失敗しました。",
+  "extension.signIn.sessionFailed": "このセッションを確認できませんでした。",
   "extension.signIn.unreachable":
     "このブラウザから OpenBot が {host} に接続できません。拡張機能の「サイトへのアクセス」設定で {host} へのアクセスが許可されていること、ファイアウォール、VPN、会社のポリシーでブロックされていないことを確認してから、もう一度お試しください。",
   "extension.signIn.accessOff": "Chrome が OpenBot をブロックしています",
@@ -12,6 +19,8 @@ export const messages = {
   "extension.signIn.tipIt": "IT 部門に {host} の許可を依頼してください。",
   "extension.signIn.tipFirewall": "ファイアウォールで Chrome を許可してください。",
   "extension.signIn.connected": "OpenBot に接続しました",
+  "extension.signIn.companyUnsupported":
+    "このメールアドレスは会社経由でサインインします。戻って「openbot.run でサインイン」を使ってください。",
   "extension.home.settings": "設定",
   "extension.browser.shareTabs": "ブラウザのタブを共有",
   "extension.browser.shareTabsDescription":
