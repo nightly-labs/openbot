@@ -147,7 +147,7 @@ const LEGACY_AVATAR_COLORS = [
 
 const NEW_AGENT_PREVIEW = "No messages yet";
 const AGENT_PREVIEW_MAX_LENGTH = 180;
-const DEFAULT_AGENT_MODEL: AgentModelId = "gpt-6-luna";
+const DEFAULT_AGENT_MODEL: AgentModelId = "gpt-6.3-astra";
 export const DEFAULT_AGENT_PROVIDER: AgentProviderId = "codex";
 const DEFAULT_REASONING_EFFORT: AgentReasoningEffort = "low";
 

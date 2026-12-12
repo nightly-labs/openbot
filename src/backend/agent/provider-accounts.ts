@@ -1337,7 +1337,9 @@ function signInCause(error: unknown): ProviderSignInError | null {
 }
 
 export function defaultUsageModel(provider: AgentProviderId): string | undefined {
-  return provider === "codex" ? undefined : agentProviderDescriptor(provider).defaultModel || undefined;
+  return provider === "codex" || provider === "antigravity"
+    ? undefined
+    : agentProviderDescriptor(provider).defaultModel || undefined;
 }
 
 function removalKey(provider: AgentProviderId, accountId: string): string {

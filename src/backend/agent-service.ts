@@ -3974,6 +3974,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       if (this.#profileClients.busy()) return yield* failed(sourceText("error.workflow.modelBusy"));
       const models = this.#endpoints.available().filter((model) => model.provider === provider);
       const model =
+        lightModel(provider, models) ??
         models.find((candidate) => candidate.id === agentProviderDescriptor(provider).defaultModel) ??
         this.#offeredStartingModel(provider, models);
       if (!model) return yield* failed(sourceText("error.provider.noModel"));
@@ -7422,7 +7423,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   #sideCodexModel(): AgentModelOption | undefined {
     const models = this.#endpoints.available().filter((model) => model.provider === "codex");
     const model =
-      models.find((candidate) => candidate.id === agentProviderDescriptor("codex").defaultModel) ?? models[0];
+      lightModel("codex", models) ??
+      models.find((candidate) => candidate.id === agentProviderDescriptor("codex").defaultModel) ??
+      models[0];
     if (!model) return undefined;
     return model.supportedReasoningEfforts.includes("low") ? { ...model, defaultReasoningEffort: "low" } : model;
   }
