@@ -274,8 +274,16 @@ export function createChannelsController(env: ChannelsEnvironment) {
       const selectedExists =
         selected !== null && (channels ?? state.channels).some((channel) => channel.id === selected);
       const page = selectedExists && pageRead ? await pageRead : null;
-      if (disposed || account !== env.scopeKey() || id !== refreshId || selected !== state.selectedId) return;
+      if (disposed || account !== env.scopeKey() || id !== refreshId) return;
       if (channels) env.onList?.(channels, account);
+      if (selected !== state.selectedId) {
+        if (channels)
+          setState((state) => {
+            reconcile(channels, "id")(state.channels);
+            state.listed = true;
+          });
+        return;
+      }
       let closed: number[] = [];
       const readNow = selected !== null && selected === visitRead && env.canMarkRead();
       const listed =
