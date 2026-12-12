@@ -120,6 +120,13 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
               description={i18n.t("settings.showAgentSteps.description")}
             />
             <SwitchField
+              data-settings-row="settings.showFileChanges.title"
+              checked={props.value.showFileChanges}
+              onChange={(checked) => props.onUpdateSetting("showFileChanges", checked)}
+              label={i18n.t("settings.showFileChanges.title")}
+              description={i18n.t("settings.showFileChanges.description")}
+            />
+            <SwitchField
               data-settings-row="settings.compactMessageActions.title"
               checked={props.value.compactMessageActions}
               onChange={(checked) => props.onUpdateSetting("compactMessageActions", checked)}

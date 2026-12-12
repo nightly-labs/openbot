@@ -132,6 +132,8 @@ export const messages = {
   "settings.showAgentSteps.title": "แสดงขั้นตอนของเอเจนต์",
   "settings.showAgentSteps.description":
     "เปิดการคิด ขั้นตอนเครื่องมือ และการเปลี่ยนแปลงความจำของแต่ละรอบไว้ตั้งแต่แรกบนอุปกรณ์และเบราว์เซอร์นี้",
+  "settings.showFileChanges.title": "แสดงการเปลี่ยนแปลงไฟล์",
+  "settings.showFileChanges.description": "แสดงไฟล์ที่เอเจนต์สร้างหรือแก้ไขด้วย Write และ Edit พร้อมความแตกต่าง แม้จะย่อขั้นตอนไว้",
   "settings.compactMessageActions.title": "การดำเนินการข้อความแบบกะทัดรัด",
   "settings.compactMessageActions.description":
     "แสดง “แสดงความรู้สึก” “ตอบกลับ” และ “เพิ่มเติม” ข้างข้อความ และแสดงเวลาระหว่างข้อความ เมื่อปิดไว้ การดำเนินการทั้งหมดและเวลาจะแสดงใต้แต่ละข้อความ",

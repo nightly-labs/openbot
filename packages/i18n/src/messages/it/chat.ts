@@ -39,6 +39,7 @@ export const messages = {
   "chat.steps.hide": "Nascondi passaggi",
   "chat.steps.showError": "Mostra errore",
   "chat.steps.hideError": "Nascondi errore",
+  "chat.steps.diff": "Modifiche al file",
   "chat.steps.list": "Passaggi dell'agente",
   "chat.steps.count": { one: "{count} passaggio", other: "{count} passaggi" },
   "chat.steps.failed": { one: "{count} non riuscito", other: "{count} non riusciti" },

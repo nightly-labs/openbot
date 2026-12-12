@@ -138,6 +138,9 @@ export const messages = {
   "settings.showAgentSteps.title": "عرض خطوات الوكيل",
   "settings.showAgentSteps.description":
     "فتح التفكير وخطوات الأدوات وتغييرات الذاكرة لكل دور افتراضيًا على هذا الجهاز والمتصفح.",
+  "settings.showFileChanges.title": "إظهار تغييرات الملفات",
+  "settings.showFileChanges.description":
+    "إظهار الملفات التي ينشئها الوكيل أو يعدّلها باستخدام Write وEdit، مع الفروق، حتى عندما تكون الخطوات مطوية.",
   "settings.compactMessageActions.title": "إجراءات رسائل مختصرة",
   "settings.compactMessageActions.description":
     "يعرض التفاعل والرد والمزيد بجانب الرسالة، والوقت بين الرسائل. عند إيقافه تظهر كل الإجراءات والوقت تحت كل رسالة.",

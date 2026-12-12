@@ -138,6 +138,9 @@ export const messages = {
   "settings.showAgentSteps.title": "הצגת צעדי הסוכן",
   "settings.showAgentSteps.description":
     "פתיחת החשיבה, צעדי הכלים ושינויי הזיכרון של כל תור כברירת מחדל במכשיר ובדפדפן הזה.",
+  "settings.showFileChanges.title": "הצגת שינויי קבצים",
+  "settings.showFileChanges.description":
+    "הצגת קבצים שסוכן יוצר או עורך באמצעות Write ו-Edit, כולל ההבדלים, גם כאשר השלבים מכווצים.",
   "settings.compactMessageActions.title": "פעולות הודעה קומפקטיות",
   "settings.compactMessageActions.description":
     "הצגת תגובה, מענה ועוד לצד הודעה, ואת השעה בין הודעות. כשההגדרה כבויה, כל הפעולות והשעה מוצגות מתחת לכל הודעה.",

@@ -144,6 +144,9 @@ export const messages = {
   "settings.showAgentSteps.title": "Mostrar etapas do agente",
   "settings.showAgentSteps.description":
     "Abre por padrão o raciocínio, as etapas de ferramentas e as mudanças de memória de cada turno neste dispositivo e navegador.",
+  "settings.showFileChanges.title": "Mostrar alterações de arquivos",
+  "settings.showFileChanges.description":
+    "Mostra os arquivos que um agente cria ou edita com Write e Edit, com as diferenças, mesmo com as etapas recolhidas.",
   "settings.compactMessageActions.title": "Ações de mensagem compactas",
   "settings.compactMessageActions.description":
     "Mostra Reagir, Responder e Mais ao lado de uma mensagem, e a hora entre as mensagens. Desativado, todas as ações e a hora aparecem abaixo de cada mensagem.",

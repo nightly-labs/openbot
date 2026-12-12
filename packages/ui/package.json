@@ -141,6 +141,8 @@
     "./features/conversation/AgentMemoriesEmpty": "./src/features/conversation/AgentMemoriesEmpty.tsx",
     "./features/conversation/AgentMemoriesView": "./src/features/conversation/AgentMemoriesView.tsx",
     "./features/conversation/AgentSteps": "./src/features/conversation/AgentSteps.tsx",
+    "./features/conversation/diff-split": "./src/features/conversation/diff-split.ts",
+    "./features/conversation/file-change-preference": "./src/features/conversation/file-change-preference.ts",
     "./features/conversation/AgentTasks": "./src/features/conversation/AgentTasks.tsx",
     "./features/conversation/BrowserSecretCard": "./src/features/conversation/BrowserSecretCard.tsx",
     "./features/conversation/BrowserTakeoverPreview": "./src/features/conversation/BrowserTakeoverPreview.tsx",

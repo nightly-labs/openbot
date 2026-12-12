@@ -5,12 +5,20 @@ import { isDynamicRecord, isNumber, isOneOf } from "./runtime-values";
 export const CONVERSATION_TRACE_STEP_KINDS = ["reasoning", "tool", "message"] as const;
 export type ConversationTraceStepKind = (typeof CONVERSATION_TRACE_STEP_KINDS)[number];
 
+export interface ConversationFileChange {
+  path: string;
+  patch: string;
+  added: number;
+  removed: number;
+}
+
 export interface ConversationTraceStep {
   id: string;
   kind: ConversationTraceStepKind;
   text?: string | undefined;
   command?: string | undefined;
   recipientAgentIds?: string[] | undefined;
+  fileChange?: ConversationFileChange | undefined;
   startedAt: string;
   endedAt: string | null;
   failed?: true | undefined;
@@ -28,6 +36,8 @@ export interface ConversationTurnTrace {
 
 export const CONVERSATION_TRACE_STEP_LIMIT = 500;
 export const CONVERSATION_TRACE_TEXT_LIMIT = 500;
+export const CONVERSATION_FILE_CHANGE_PATH_LIMIT = 1024;
+export const CONVERSATION_FILE_CHANGE_PATCH_LIMIT = 8000;
 const TIME_LIMIT = 160;
 
 export function isConversationTurnTrace(value: unknown): value is ConversationTurnTrace {
@@ -56,9 +66,20 @@ function isConversationTraceStep(value: unknown): value is ConversationTraceStep
       (Array.isArray(value.recipientAgentIds) &&
         value.recipientAgentIds.length <= INPUT_LIMITS.messageRecipients &&
         value.recipientAgentIds.every(isIdentifier))) &&
+    (value.fileChange === undefined || isConversationFileChange(value.fileChange)) &&
     isBoundedString(value.startedAt, TIME_LIMIT) &&
     isNullableBoundedString(value.endedAt, TIME_LIMIT) &&
     (value.failed === undefined || value.failed === true)
+  );
+}
+
+export function isConversationFileChange(value: unknown): value is ConversationFileChange {
+  return (
+    isDynamicRecord(value) &&
+    isBoundedString(value.path, CONVERSATION_FILE_CHANGE_PATH_LIMIT) &&
+    isBoundedString(value.patch, CONVERSATION_FILE_CHANGE_PATCH_LIMIT) &&
+    isCount(value.added) &&
+    isCount(value.removed)
   );
 }
 

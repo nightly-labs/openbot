@@ -141,6 +141,9 @@ export const messages = {
   "settings.showAgentSteps.title": "Показывать шаги агента",
   "settings.showAgentSteps.description":
     "По умолчанию раскрывать размышления, шаги инструментов и изменения памяти в каждом ходе на этом устройстве и в этом браузере.",
+  "settings.showFileChanges.title": "Показывать изменения файлов",
+  "settings.showFileChanges.description":
+    "Показывать файлы, которые агент создаёт или изменяет с помощью Write и Edit, вместе с различиями, даже когда шаги свёрнуты.",
   "settings.compactMessageActions.title": "Компактные действия с сообщениями",
   "settings.compactMessageActions.description":
     "Показывает «Реакция», «Ответить» и «Ещё» рядом с сообщением, а время — между сообщениями. Если выключено, все действия и время показываются под каждым сообщением.",

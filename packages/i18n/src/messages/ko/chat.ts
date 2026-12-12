@@ -36,6 +36,7 @@ export const messages = {
   "chat.steps.hide": "단계 숨기기",
   "chat.steps.showError": "오류 보기",
   "chat.steps.hideError": "오류 숨기기",
+  "chat.steps.diff": "파일 변경 사항",
   "chat.steps.list": "에이전트 단계",
   "chat.steps.count": { other: "{count}단계" },
   "chat.steps.failed": { other: "{count}개 실패" },

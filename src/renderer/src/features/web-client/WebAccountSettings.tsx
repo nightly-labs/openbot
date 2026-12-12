@@ -21,6 +21,7 @@ import {
   UserRound,
 } from "@openbot/ui";
 import { documentColorScheme } from "@openbot/ui/document-color-scheme";
+import { setShowFileChanges, useShowFileChanges } from "@openbot/ui/features/conversation/file-change-preference";
 import { ReferralPanel } from "@openbot/ui/features/referral/ReferralPanel";
 import { createReferralStore, type ReferralCalls } from "@openbot/ui/features/referral/referral-store";
 import { AppearanceSelect } from "@openbot/ui/features/settings/AppearanceSelect";
@@ -131,6 +132,7 @@ export default function WebAccountSettings(props: WebAccountSettingsProps) {
   const sendShortcutMode = useSendShortcutMode();
   const layout = useLayout();
   const showAgentSteps = useShowAgentSteps();
+  const showFileChanges = useShowFileChanges();
   const compactMessageActions = useCompactMessageActions();
   const bubbleStyle = useChatBubbleStyle();
   const chatBackground = useWebChatBackground();
@@ -305,6 +307,12 @@ export default function WebAccountSettings(props: WebAccountSettingsProps) {
                 onChange={(checked) => setShowAgentSteps(checked)}
                 label={t("settings.showAgentSteps.title")}
                 description={t("settings.showAgentSteps.description")}
+              />
+              <SwitchField
+                checked={showFileChanges()}
+                onChange={(checked) => setShowFileChanges(checked)}
+                label={t("settings.showFileChanges.title")}
+                description={t("settings.showFileChanges.description")}
               />
               <SwitchField
                 checked={compactMessageActions()}

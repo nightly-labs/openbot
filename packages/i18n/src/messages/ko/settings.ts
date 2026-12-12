@@ -140,6 +140,9 @@ export const messages = {
   "settings.showAgentSteps.title": "에이전트 단계 표시",
   "settings.showAgentSteps.description":
     "이 기기와 브라우저에서 각 턴의 생각, 도구 단계, 메모리 변경을 기본으로 펼쳐서 보여줘요.",
+  "settings.showFileChanges.title": "파일 변경 사항 표시",
+  "settings.showFileChanges.description":
+    "에이전트가 Write 및 Edit로 만들거나 편집한 파일을 차이점과 함께 표시합니다. 단계가 접혀 있어도 표시됩니다.",
   "settings.compactMessageActions.title": "간단한 메시지 작업",
   "settings.compactMessageActions.description":
     "메시지 옆에 반응, 답장, 더 보기를 표시하고 메시지 사이에 시간을 표시합니다. 끄면 모든 작업과 시간이 각 메시지 아래에 표시됩니다.",
