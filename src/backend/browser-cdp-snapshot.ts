@@ -1059,7 +1059,7 @@ const HIDDEN_SECURITY_CODE = "•••";
 export class CardValueScrub {
   readonly #numbers = new Map<string, { pattern: RegExp; replacement: string }>();
   #documentValues = new Map<string, RegExp>();
-  #documentSecretShown = false;
+  #shownDocumentSecrets = new Set<string>();
 
   add(number: string, securityCode: string): void {
     const digits = number.replace(/[^0-9]/gu, "");
@@ -1074,9 +1074,9 @@ export class CardValueScrub {
   }
 
   addDocumentSecret(secret: string, shown: boolean): void {
-    this.#documentSecretShown ||= shown;
     const forms = [secret, encodeURIComponent(secret), new URLSearchParams({ v: secret }).toString().slice(2)];
     for (const value of new Set(forms)) {
+      if (shown && value) this.#shownDocumentSecrets.add(value);
       if (!value || this.#documentValues.has(value)) continue;
       const escaped = value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
       const pattern = /^[0-9]+$/u.test(value)
@@ -1090,11 +1090,15 @@ export class CardValueScrub {
 
   endDocument(): void {
     this.#documentValues = new Map();
-    this.#documentSecretShown = false;
+    this.#shownDocumentSecrets = new Set();
   }
 
   get documentSecretShown(): boolean {
-    return this.#documentSecretShown;
+    return this.#shownDocumentSecrets.size > 0;
+  }
+
+  get shownDocumentSecrets(): readonly string[] {
+    return [...this.#shownDocumentSecrets];
   }
 
   get active(): boolean {
