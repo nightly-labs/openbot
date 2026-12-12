@@ -93,6 +93,7 @@ export const messages = {
     "เอเจนต์ X ของคุณจะไม่ได้รับการตอบกลับนี้ เพราะตอนนี้ส่วนขยายใช้เซิร์ฟเวอร์ของคุณไม่ได้ คลิกไอคอน OpenBot เพื่อดูสาเหตุ",
   "extension.x.message.empty": "อ่านโพสต์นี้จาก X",
   "extension.x.message.answering": "โพสต์ที่ฉันตอบบน X:",
+  "extension.x.message.unread": "OpenBot อ่านโพสต์ที่ฉันตอบบน X ไม่ได้",
   "extension.x.message.before": "ก่อนหน้านี้ในบทสนทนา:",
   "extension.x.message.after": "ผู้เขียนเขียนต่อ:",
   "extension.x.message.article": "บทความ:",
