@@ -542,6 +542,28 @@ export function openCodeMcpServers(configs: readonly McpServerConfig[]): McpServ
   return configs.filter((config) => config.enabled && !isReservedMcpServerName(config.name));
 }
 
+export function grokDeferredMcpServers(configs: readonly McpServerConfig[]): McpServerConfig[] {
+  return configs.filter(
+    (config) => config.enabled && config.id !== COMPUTER_USE_MCP_SERVER_ID && !isReservedMcpServerName(config.name),
+  );
+}
+
+export function grokDeferredMcpServerNames(
+  configs: readonly McpServerConfig[],
+  nameOf: (config: McpServerConfig) => string = (config) => grokMcpServerName(providerMcpServerName(config.name)),
+): string[] {
+  const configured = new Set(configs.filter((config) => config.enabled).map((config) => config.name));
+  const names: string[] = [];
+  const seen = new Set<string>();
+  for (const config of grokDeferredMcpServers(configs)) {
+    const name = nameOf(config);
+    if (seen.has(name) || (name !== config.name && (configured.has(name) || isReservedMcpServerName(name)))) continue;
+    seen.add(name);
+    names.push(name);
+  }
+  return names;
+}
+
 export function codexMcpServers(
   servers: readonly UsableMcpServer[],
   own: CodexOwnTransports = {},
