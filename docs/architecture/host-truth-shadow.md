@@ -310,8 +310,8 @@ lane round is deferred or runs past its time limit. 1 counter upsert for each st
 ## Ticket truth
 
 Step 5.3, part 3. `TICKET_TRUTH_MODE` (`off`, `compare`, `read`) lets the session ticket and the
-session start get their answer from the objects, with no D1 query. It is `off` in production,
-`env.preview` and `env.test`. It works only when `HOST_TRUTH_MODE` and `SESSION_TRUTH_MODE` are each
+session start get their answer from the objects, with no D1 query. It is `read` in production
+(from 2026-12-12, `compare` before) and `off` in `env.preview` and `env.test`. It works only when `HOST_TRUTH_MODE` and `SESSION_TRUTH_MODE` are each
 `shadow`, `compare` or `read`, because these keep the copies current. Code:
 `apps/auth-api/src/server/ticket-truth.ts`. E2E: `apps/auth-api/scripts/ticket-truth-e2e.ts`
 (`bun run test:ticket-truth`).
@@ -342,7 +342,7 @@ The Worker uses the object answer only when each of these is true:
 5. The D1 bookmark of the client is not used to refuse the object answer. A D1 bookmark is for
    the full database, so each write to any row makes it newer than the copy bookmark, which changes
    only when the host syncs. Each mode counts a newer client bookmark (`<route>.newer`). Before
-   2026-12-13, `read` sent these requests to D1, so about half of all tickets and starts would have
+   2026-12-12, `read` sent these requests to D1, so about half of all tickets and starts would have
    read D1. On 2026-12-12, `compare` gave `ticket.newer` 9,170 with `ticket.compare.same` 8,060,
    `missing` 16, `extra` 0 and no `diff.*`, and `start.newer` 344 with `start.compare.same` 304,
    `extra` 0 and no `diff.*`. The rules above protect a client from its own writes: revoking writes
