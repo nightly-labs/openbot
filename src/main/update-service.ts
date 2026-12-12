@@ -711,6 +711,12 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       this.#downloadedVersion = null;
       this.#downloadedFile = null;
       this.#markAvailable(version);
+      if (Result.isSuccess(found))
+        yield* updateIO(() => rm(file.path, { force: true })).pipe(
+          Effect.catch(({ cause }) =>
+            Effect.sync(() => logUpdateFailure(`The damaged update ${version} was not deleted.`, cause)),
+          ),
+        );
       yield* Effect.forkIn(this.downloadUpdate(), this.#workScope, { startImmediately: true });
       return true;
     });
