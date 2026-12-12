@@ -232,8 +232,15 @@ agent can give to the user. With no key it answers 503, and the desktop keeps th
 - MCP: `src/main/github-mcp-proxy.ts` is a loopback MCP server with a secret bearer. It forwards to
   `api.githubcopilot.com/mcp/` with one upstream client for each token, because GitHub binds an MCP
   session to its token. A tool call with `owner` and `repo` arguments uses that repository's bot
-  token. The port and the secret stay in the encrypted record, so a resumed Codex session keeps its
-  URL and header.
+  token. A write tool (a tool whose listed annotations do not have `readOnlyHint: true`) with no
+  valid bot token waits up to 10 seconds for one shared renewal when the renewal is due or running.
+  For a repository that had a bot token in the last successful renewal, it also renews inside the
+  15-minute retry interval, at most once a minute. A failed renewal of this kind keeps the planned
+  retry time and the bot tokens that have not expired. A tool that is not in the cached list makes
+  the proxy read the tool list once; when that read fails, the tool counts as a write. When the write still runs with the user token on such a repository, the
+  result tells the agent that GitHub shows the user as the author, so the agent tells the user. A
+  write is never sent again under another token. The port and the secret stay in the encrypted
+  record, so a resumed Codex session keeps its URL and header.
 - `gh` has one token for each host, so it acts as the user.
 
 A pull request that an agent opens with a bot token has `openbotgit[bot]` as its author, so the user
