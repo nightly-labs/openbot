@@ -152,6 +152,7 @@ import { fileChangePaths, shellReadPaths, shellWorkFolders, ThreadFileHistory } 
 import {
   isCodexContextOverflow,
   isCodexLiveSearchFallback,
+  isLostSessionRefusal,
   isNonActionableCodexWarning,
   isToolItem,
   openBotTool,
@@ -3345,6 +3346,21 @@ export class TurnLifecycle {
               severity: "warning",
             },
           );
+        yield* this.#retryRefusedTurn(agentId, threadId, turnId, snapshot, deliveries);
+        return;
+      }
+      const [onlyRefusedDelivery] = deliveries;
+      const channelRunsInNewSession =
+        refused &&
+        !running.produced &&
+        deliveries.length === 1 &&
+        onlyRefusedDelivery !== undefined &&
+        !this.#refusedRetries.has(onlyRefusedDelivery.delivery.id) &&
+        reportedError !== undefined &&
+        isLostSessionRefusal(running.client.provider, reportedError) &&
+        this.#channelTask(snapshot.threadId, deliveries) &&
+        (yield* this.#hooks.keepChannelDelivery(onlyRefusedDelivery.delivery.id));
+      if (channelRunsInNewSession) {
         yield* this.#retryRefusedTurn(agentId, threadId, turnId, snapshot, deliveries);
         return;
       }
