@@ -548,7 +548,8 @@ function createRingRipple(direction: RingDirection, x: number, y: number): RingR
     }),
   );
   const split = splitChannels("red", "green", "blue", "split", "red");
-  filter.append(neutral, map, field, ...moves, ...split, onSource("split", "page"));
+  const page = svgElement("feComposite", { in: "split", in2: "SourceGraphic", operator: "atop" });
+  filter.append(neutral, map, field, ...moves, ...split, page);
   element.append(filter);
   const sign = direction === "out" ? -1 : 1;
   const reach = ringReach(direction);
@@ -631,6 +632,9 @@ export function beam(element: Element, direction: RingDirection): Promise<void> 
   const endRadius = (corner / height + 2 * BEHIND * BEAM_SPREAD) / 0.86;
   band.setCircle(x, y, BEAM_SPREAD);
   const ripple = createRingRipple(direction, x, y);
+  const glass = document.documentElement.hasAttribute("data-openbot-window-glass");
+  const body = document.body.style;
+  const previousFilter = [body.getPropertyValue("filter"), body.getPropertyPriority("filter")] as const;
 
   let frame = 0;
   let end = () => {};
@@ -641,6 +645,7 @@ export function beam(element: Element, direction: RingDirection): Promise<void> 
   const stop = () => {
     cancelAnimationFrame(frame);
     window.clearTimeout(deadline);
+    if (glass) body.setProperty("filter", ...previousFilter);
     ripple.element.remove();
     band.dispose();
     if (stopBeam === stop) stopBeam = undefined;
@@ -661,7 +666,9 @@ export function beam(element: Element, direction: RingDirection): Promise<void> 
     if (progress < 1) frame = requestAnimationFrame(tick);
     else stop();
   };
-  band.canvas.style.backdropFilter = `url("#${RING_RIPPLE_ID}")`;
+  const filter = `url("#${RING_RIPPLE_ID}")`;
+  if (glass) body.setProperty("filter", filter);
+  else band.canvas.style.backdropFilter = filter;
   document.documentElement.append(ripple.element, band.canvas);
   frame = requestAnimationFrame(tick);
   deadline = window.setTimeout(stop, BEAM_DEADLINE_MS);
