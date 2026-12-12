@@ -5,6 +5,7 @@ import type { Readable } from "node:stream";
 import type { AgentSummary } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Deferred, Effect, Exit, Schema, Semaphore } from "effect";
+import { isDamagedDatabaseCode } from "../backend/database/database-check-worker";
 import { CentralAuthOperationError } from "./central-auth-effects";
 import { decodeRemoteMembers, type RemoteMemberRecord } from "./central-auth-records";
 import type { HostService } from "./host-service";
@@ -21,6 +22,19 @@ const LOCAL_SERVER_MARKETPLACE_REQUEST_PREFIX = "OPENBOT_LOCAL_SERVER_REQUEST ma
 const LOCAL_SERVER_MARKETPLACE_TIMEOUT_MS = 60_000;
 
 export const LOCAL_SERVER_CONTROL_FD = 3;
+export const LOCAL_SERVER_DAMAGED_DATABASE_EXIT_CODE = 65;
+const MAX_FAILURE_CAUSE_DEPTH = 8;
+
+export function isDamagedDatabaseFailure(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < MAX_FAILURE_CAUSE_DEPTH && current instanceof Error; depth += 1) {
+    if (current.message === sourceText("error.backend.databaseIntegrity")) return true;
+    if ("errcode" in current && typeof current.errcode === "number" && isDamagedDatabaseCode(current.errcode))
+      return true;
+    current = current.cause;
+  }
+  return false;
+}
 
 export function openLocalServerControl(
   platform: NodeJS.Platform,

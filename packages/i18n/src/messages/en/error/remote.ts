@@ -231,6 +231,8 @@ export const messages = defineMessages("error.remote", {
   "error.remote.serverNotLoaded": "OpenBot could not load the server. Try again.",
   "error.remote.localServerNotStarted":
     "The server on this computer did not start. Try again. If it does not start, restart OpenBot on this computer.",
+  "error.remote.localServerDatabaseDamaged":
+    "The data of this server is damaged, so the server cannot start. OpenBot did not change or delete the data. Your other servers still work. Choose Help > Report a problem to get help.",
   "error.remote.localServerNotFound": "This server is not on this computer.",
   "error.remote.localServerAccountRemovalFailed":
     "The server is deleted on its computer, but the account still lists it. Delete it again to remove it from the account.",
