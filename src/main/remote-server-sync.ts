@@ -502,7 +502,10 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
 
   #subscribe(serverId: string, server: PagedServer<Page>, param: string): PageScope<Page> {
     const meta = server.inlineMeta ? null : server.client.collection(this.#options.meta, param);
-    const logWindow = { limit: this.#options.rows, maxRows: this.#options.maxRows };
+    const logWindow = {
+      limit: this.#options.rows,
+      ...(this.#options.maxRows !== undefined ? { maxRows: this.#options.maxRows } : {}),
+    };
     const log = server.client.log<Row, Meta>(
       this.#options.log,
       param,

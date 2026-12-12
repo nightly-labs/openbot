@@ -118,7 +118,7 @@ jobs:
           lane storybook '^(src|apps/(auth-api|status)|\.storybook|resources|marketplace|build)/'
           lane schema '^(src/backend/|scripts/released-schema-fixtures\.ts$)'
           lane surfaces '^(apps/(browser-extension|mobile|mobile-updates|site-router|status)|remote|scripts)/'
-          lane mobile_sync '^apps/mobile/src/features/workspace/sync/|^scripts/mobile-server-sync-e2e\.ts$'
+          lane mobile_sync '^apps/mobile/src/features/workspace/sync/'
           cat "$GITHUB_OUTPUT"
 
       - name: Choose the runner of the overflow lanes
