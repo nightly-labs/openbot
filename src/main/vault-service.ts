@@ -719,6 +719,11 @@ export class VaultService {
         contacts: record.contacts.map(({ agents: _agents, ...contact }) => ({ ...contact })),
       };
     },
+    hiddenFromAgent: (agentId) => {
+      if (this.#status !== "ready") return 0;
+      const { logins, cards, contacts } = this.#store.read();
+      return [...logins, ...cards, ...contacts].filter((item) => !vaultItemAllows(item, agentId)).length;
+    },
     cardSecret: (cardId, agentId): VaultCardSecret | null => {
       if (this.#status !== "ready") return null;
       const card = this.#forAgent(this.#store.read(), agentId).cards.find((item) => item.id === cardId);
