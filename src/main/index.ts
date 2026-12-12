@@ -41,6 +41,7 @@ import {
 } from "electron";
 import { localTimezone } from "../backend/agent/routine-tools";
 import { replaceInvalidLinuxSystemLanguages } from "../backend/browser-policy";
+import { isDamagedDatabaseFailure } from "../backend/database/database-check-worker";
 import { setDiskRestoreProbe } from "../backend/disk-restore";
 import { runCauseEffect } from "../backend/effect-boundary";
 import { LATEST_SCHEMA_VERSION, NewerDatabaseError } from "../backend/openbot-database-schema";
@@ -127,6 +128,7 @@ import { providerAdminIpcHandlers } from "./ipc/provider-admin-handlers";
 import { providerDetectionIpcHandlers } from "./ipc/provider-detection-handlers";
 import { providerIpcHandlers } from "./ipc/provider-handlers";
 import { referralIpcHandlers } from "./ipc/referral-handlers";
+import { setLocalServerAvailable } from "./ipc/route-to-server";
 import { routineFeedIpcHandlers } from "./ipc/routine-feed-handlers";
 import { routineIpcHandlers } from "./ipc/routine-handlers";
 import { routineResultIpcHandlers } from "./ipc/routine-result-handlers";
@@ -858,6 +860,7 @@ function registerIpcHandlers({
   promptCacheTtl,
   claudeUserSetup,
   cacheExpiryCompaction,
+  promptSuggestions,
   mediaApprovalCredits,
   googleAppsUsage,
   creditAsks,
@@ -920,6 +923,7 @@ function registerIpcHandlers({
   storageUsage,
   libraryFoldersService,
   dashboardService,
+  dashboardPagesService,
   workflowFoldersService,
   workflowFiles,
   machineAlerts,
@@ -935,6 +939,7 @@ function registerIpcHandlers({
   const getDialogParent = () =>
     windows.getSecondaryWindows().find((window) => window.isFocused()) ?? windowHolder.current;
 
+  setLocalServerAvailable(() => !localServers?.defaultServerDeleted);
   registerIpcGroups({
     ...appIpcHandlers({
       service,
@@ -1023,7 +1028,13 @@ function registerIpcHandlers({
       geminiLive,
       forwardGeminiLiveEvent,
     }),
-    ...accountIpcHandlers({ centralAuth, host, refreshServers: () => remoteServers.requestDirectoryRefresh() }),
+    ...accountIpcHandlers({
+      centralAuth,
+      host,
+      selectedMobileHost: () =>
+        remoteServers.mobileConnectHost() ?? (localServers?.defaultServerDeleted ? null : undefined),
+      refreshServers: () => remoteServers.requestDirectoryRefresh(),
+    }),
     ...skillIpcHandlers({ skills, pluginCatalog, getMainWindow: getDialogParent, translate: language.translate }),
     ...agentFolderIpcHandlers({
       folders: agentFolders,
@@ -1171,6 +1182,7 @@ function registerIpcHandlers({
       promptCacheTtl,
       claudeUserSetup,
       cacheExpiryCompaction,
+      promptSuggestions,
       mediaApprovalCredits,
       googleAppsUsage,
       contextCompactionSizes,
@@ -1225,6 +1237,7 @@ function registerIpcHandlers({
       storage: storageUsage,
       libraryFolders: libraryFoldersService,
       dashboard: dashboardService,
+      dashboardPages: dashboardPagesService,
       machine: machineAlerts,
       providerRuntimes,
       mailbox,
@@ -1239,6 +1252,7 @@ function registerIpcHandlers({
       sidebarLayout,
       libraryFolders: libraryFoldersService,
       dashboard: dashboardService,
+      dashboardPages: dashboardPagesService,
       sidebarPins,
       host,
       remoteServers,
@@ -1322,14 +1336,12 @@ async function recoverFromStartLoop(): Promise<
     return { halt: haltServerStart("start_failed") };
   }
   logger.warn(`OpenBot ${summary.appVersion} is in a start loop. Showing the recovery window.`);
-  const databaseSchemaVersion = readDatabaseSchemaVersion(app.getPath("userData"));
-  const previousRelease = compatiblePreviousRelease({
-    summary,
-    databaseSchemaVersion,
-    appSchemaVersion: LATEST_SCHEMA_VERSION,
-  });
+  const databaseSchemaVersion = summary.damagedDatabase ? null : readDatabaseSchemaVersion(app.getPath("userData"));
+  const previousRelease = summary.damagedDatabase
+    ? null
+    : compatiblePreviousRelease({ summary, databaseSchemaVersion, appSchemaVersion: LATEST_SCHEMA_VERSION });
   logger.info(
-    `Recovery window: database schema ${databaseSchemaVersion ?? "unknown"}, last good version ${summary.lastGoodVersion ?? "none"} (schema ${summary.lastGoodSchemaVersion ?? "unknown"}), offered release: ${previousRelease ?? "latest"}.`,
+    `Recovery window: ${summary.damagedDatabase ? "damaged database, " : ""}database schema ${databaseSchemaVersion ?? "unknown"}, last good version ${summary.lastGoodVersion ?? "none"} (schema ${summary.lastGoodSchemaVersion ?? "unknown"}), offered release: ${previousRelease ?? "latest"}.`,
   );
   const locale = resolveLocale("system", app.getLocale());
   const recovery = openStartRecoveryWindow({
@@ -1704,9 +1716,18 @@ if (!hasSingleInstanceLock) {
         forwardAccountCreditsChanged: () => forwardAgentEvent(LOCAL_SERVER_ID, { type: "openbot-credits-changed" }),
         prepareForUpdateInstall: ({ staged }) =>
           prepareForUpdateInstall(staged ? SHUTDOWN_DEADLINE_MS : UPDATE_INSTALL_TIMEOUT_MS),
+        restartAfterServerDeletion: () => {
+          if (app.isPackaged) relaunchApp(app, process.argv.slice(1));
+          app.quit();
+        },
         quitting: () => quitStarted,
       });
       services = built;
+      if (built.localServers?.cleanupPending)
+        void dialog.showMessageBox({
+          type: "warning",
+          message: built.language.translate("error.remote.localServerCleanupPending"),
+        });
       windowsGpu.onSoftwareRestart({
         whenIdle: () => {
           const pending = built.updater.getStatus().idleRestart;
@@ -2181,7 +2202,8 @@ if (!hasSingleInstanceLock) {
       }
       const message = (error instanceof Error ? error.message : String(error)).replace(/[^\P{Cc}\n\t]/gu, "�");
       logger.error("OpenBot failed to start:", toLogValue(error));
-      if (!(error instanceof NewerDatabaseError)) startAttempts?.failed("error");
+      const damagedDatabase = isDamagedDatabaseFailure(error);
+      if (!(error instanceof NewerDatabaseError)) startAttempts?.failed("error", damagedDatabase);
       if (serverStartGuard) {
         const reason = startHaltReason(error);
         if (reason !== "newer_database" && !startAttempts?.failureLimitReached) {
@@ -2215,7 +2237,9 @@ if (!hasSingleInstanceLock) {
         }
         dialog.showErrorBox(
           translate("startup.failedTitle"),
-          translate("startup.failedBody", { message: localizeSourceText(message, locale) }),
+          damagedDatabase
+            ? translate("startup.damagedDataBody")
+            : translate("startup.failedBody", { message: localizeSourceText(message, locale) }),
         );
       }
       app.quit();

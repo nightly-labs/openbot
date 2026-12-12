@@ -95,6 +95,11 @@ try {
     "Each message moves its own leading thinking block.",
   );
   assert.deepEqual(
+    await answers("parts"),
+    { answers: ["Done."], thoughts: ["**Step one**\n\n**Step two**\n\n**Step three**"] },
+    "Each reasoning part starts a new paragraph of the same thought.",
+  );
+  assert.deepEqual(
     await answers("unclosed"),
     { answers: ["<think>Never closed."], thoughts: [] },
     "An unclosed thinking block stays in the answer.",

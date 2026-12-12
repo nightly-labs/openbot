@@ -19,7 +19,7 @@ import {
   readSharingEnabled,
   useStorageArea,
 } from "./extension-storage";
-import { canRetryConnection, createHostConnection, type HostConnection, isRefusedSession } from "./host-connection";
+import { createHostConnection, type HostConnection, isRefusedSession } from "./host-connection";
 import { createReconnectLoop } from "./reconnect-loop";
 import { xSend, xServerFailed, xStatus } from "./x-agent";
 import {
@@ -92,7 +92,6 @@ const reconnects = createReconnectLoop({
     await current.connection.connect(current.host);
     if (target === current) connected();
   },
-  retryable: canRetryConnection,
   fail: () => dropTarget(),
 });
 

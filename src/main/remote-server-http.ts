@@ -1,6 +1,11 @@
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { addAttachmentDimensions } from "@openbot/contracts/team-protocol/attachment-dimensions-v1";
 import { TEAM_CLIENT_KIND_HEADER } from "@openbot/contracts/team-protocol/client-kind-v1";
+import {
+  CONDITIONAL_READ_NOT_MODIFIED,
+  conditionalReadEntityTag,
+  conditionalReadRevisionFromEntityTag,
+} from "@openbot/contracts/team-protocol/conditional-read-v1";
 import { type TeamCurrentCapability, teamCapabilityHeaders } from "@openbot/contracts/team-protocol/current";
 import { teamHttpCodec } from "@openbot/contracts/team-protocol/http-codecs";
 import {
@@ -13,6 +18,11 @@ import { TEAM_APP_VERSION_HEADER, TEAM_PROTOCOL_VERSION_HEADER } from "@openbot/
 import { decodeTeamProtocolV1CurrentHttpResponse } from "@openbot/contracts/team-protocol/v1-adapter";
 import { decodeTeamProtocolV2Json, type TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import { sourceText } from "@openbot/i18n/source";
+import {
+  type ConditionalReadCache,
+  conditionalReadBody,
+  startConditionalRead,
+} from "@openbot/team-client/conditional-read";
 import { startRemoteRequest } from "@openbot/team-client/sync-profile";
 import { Effect, Result, Schema } from "effect";
 import type { ResponseDecoder } from "./remote-host-decoding";
@@ -31,6 +41,7 @@ export interface RemoteJsonRequestOptions {
   preserveSemanticTags?: boolean | undefined;
   agentCreateModel?: boolean | undefined;
   timeoutMs?: number | undefined;
+  conditionalReads?: ConditionalReadCache | undefined;
 }
 
 export const requestJson = Effect.fn("RemoteHttp.requestJson")(function* <T>(
@@ -65,6 +76,8 @@ export const requestJson = Effect.fn("RemoteHttp.requestJson")(function* <T>(
               : { preserveSemanticTags: options.preserveSemanticTags }),
             ...(options.agentCreateModel === undefined ? {} : { agentCreateModel: options.agentCreateModel }),
           });
+  const conditional = startConditionalRead(options.conditionalReads, method, path, body ?? "");
+  const held = conditional?.held;
   const profile = yield* Effect.acquireRelease(
     Effect.sync(() => startRemoteRequest(method, path, body ?? "", "http")),
     (profile, exit) => Effect.sync(() => profile?.end(exit)),
@@ -81,6 +94,7 @@ export const requestJson = Effect.fn("RemoteHttp.requestJson")(function* <T>(
         ...(options.protocol ? { [TEAM_PROTOCOL_VERSION_HEADER]: String(options.protocol) } : {}),
         ...(options.appVersion ? { [TEAM_APP_VERSION_HEADER]: options.appVersion } : {}),
         ...(options.capabilities ? teamCapabilityHeaders(options.protocol, options.capabilities) : {}),
+        ...(held === undefined ? {} : { "If-None-Match": conditionalReadEntityTag(held.revision) }),
       },
       ...(body === undefined ? {} : { body }),
     },
@@ -92,8 +106,14 @@ export const requestJson = Effect.fn("RemoteHttp.requestJson")(function* <T>(
         Effect.match({ onFailure: () => 0, onSuccess: (buffer) => buffer.byteLength }),
       ),
     );
-  let value: unknown;
-  if (response.status !== 204) {
+  const unchanged =
+    response.status === CONDITIONAL_READ_NOT_MODIFIED && held !== undefined ? conditionalReadBody(held) : undefined;
+  if (response.status === CONDITIONAL_READ_NOT_MODIFIED && unchanged === undefined)
+    return yield* Effect.fail(new RemoteProtocolError("protocol_error", sourceText("error.remote.invalidData"), null));
+  const status = unchanged === undefined ? response.status : 200;
+  const ok = unchanged !== undefined || response.ok;
+  let value: unknown = unchanged;
+  if (unchanged === undefined && response.status !== 204) {
     const decoded = yield* Effect.result(
       Effect.tryPromise({
         try: () => response.json(),
@@ -106,6 +126,14 @@ export const requestJson = Effect.fn("RemoteHttp.requestJson")(function* <T>(
     if (Result.isFailure(decoded)) {
       if (response.ok) return yield* Effect.fail(decoded.failure);
     } else value = decoded.success;
+    if (conditional && response.status === 200) {
+      const raw = value;
+      const revision = conditionalReadRevisionFromEntityTag(response.headers.get("etag"));
+      const stored = revision === null ? null : Result.try(() => decodeTeamProtocolV2Json(raw));
+      if (revision !== null && stored && Result.isSuccess(stored))
+        conditional.cache.store(conditional.key, revision, stored.success);
+      else conditional.cache.forget(conditional.key);
+    }
   }
   if (value !== undefined) {
     const input = value;
@@ -114,7 +142,7 @@ export const requestJson = Effect.fn("RemoteHttp.requestJson")(function* <T>(
         decodeRemoteBody(
           method,
           path,
-          response.status,
+          status,
           input,
           options.protocol,
           options.capabilities,
@@ -125,13 +153,13 @@ export const requestJson = Effect.fn("RemoteHttp.requestJson")(function* <T>(
         new RemoteProtocolError("protocol_error", sourceText("error.remote.unsafeData"), null, { cause }),
     });
   }
-  if (!response.ok) {
+  if (!ok) {
     const message =
       isDynamicRecord(value) && isString(value.error)
         ? value.error
-        : sourceText("error.remote.requestFailedStatus", { status: response.status });
+        : sourceText("error.remote.requestFailedStatus", { status });
     const code = isDynamicRecord(value) && isString(value.code) ? value.code : null;
-    return yield* Effect.fail(new RemoteRequestError(response.status, message, code));
+    return yield* Effect.fail(new RemoteRequestError(status, message, code));
   }
   return yield* Effect.try({
     try: () => decoder(value),

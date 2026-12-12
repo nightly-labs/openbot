@@ -293,6 +293,11 @@ const Conversation = createSimpleContext({
             {
               agentId,
               anchor: { type: "latest" },
+              ...(explicitlyOpenedAgentChatId() === agentId &&
+              document.visibilityState === "visible" &&
+              next.openRevision !== previous?.openRevision
+                ? { openingChat: true }
+                : {}),
               limit: untrack(() => latestPageSize(agentId, server?.kind === "remote")),
             },
             serverId,

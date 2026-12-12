@@ -64,7 +64,9 @@
   padding-inline-end: var(--openbot-space-1-5);
 }
 
-.conversation-heading-group:has(.agent-threads-header[data-fold]) .conversation-title h1 {
+.conversation-heading-group:has(.agent-threads-header[data-fold])
+  .conversation-title
+  h1:where(.conversation-title-heading) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -279,6 +281,14 @@
   flex: 0 0 auto;
   border-radius: var(--openbot-radius-sm);
   color: var(--openbot-text-muted);
+}
+
+.agent-threads-tabs-area + .agent-threads-icon-button {
+  margin-inline-start: var(--openbot-space-1);
+}
+
+.agent-threads-header > .agent-threads-tabs-area + .agent-threads-icon-button {
+  margin-inline-start: 1px;
 }
 
 .agent-threads-switcher.ui-button {
@@ -554,6 +564,23 @@
 
 .agent-threads-tabs[data-dragging] .agent-threads-tab-icon:has(.agent-threads-state) {
   opacity: 1;
+}
+
+[data-single] .agent-threads-tab .agent-threads-tab-close {
+  background: transparent;
+  pointer-events: none;
+}
+
+[data-single] .agent-threads-tab .agent-threads-tab-icon {
+  opacity: 0.7;
+}
+
+[data-single] .agent-threads-tab .agent-threads-tab-icon:has(.agent-threads-state) {
+  opacity: 1;
+}
+
+[data-single] .agent-threads-tab .agent-threads-tab-x {
+  display: none;
 }
 
 .agent-threads-header[data-drop-target] {

@@ -95,10 +95,83 @@ The same capability sends the `dashboard-changed` event with the number of cards
 deleted agent loses its cards. A host without the capability reads as null, and a change is refused
 before any request. The instance transfer does not carry the cards.
 
+A number card (`stat`) can also have a `change` (text, direction and tone), a `trend` (2 to 60
+values, drawn as a line) or a `progress` (value, max, and the `bar` or `ring` shape), and a `numbers`
+card shows 2 to 4 values with labels side by side. Older clients refuse unknown keys, so the host
+sends these forms only to a client that has the optional `dashboard-number-forms-v1` capability. To
+other clients, `dashboardSnapshotWithPlainNumbers` (`ipc-dashboard.ts`) changes each card to a plain
+value and caption. The saved file has version 2 since these forms, so an older app keeps the file and
+does not set it aside as damaged. A refresh command gives a number form as one JSON object with
+`number` or `numbers`. The value text of the desktop card scales with the card size.
+
+The optional `dashboard-pages-v1` capability (`team-protocol/dashboard-pages-v1.ts`, protocol 10 only)
+adds Dashboard pages: Markdown or HTML reports that agents keep. `POST /v1/dashboard/pages` lists the pages
+without their Markdown, `POST /v1/dashboard/pages/read` gives one page (`{ page: null }` when the member
+cannot see it), and `POST /v1/dashboard/pages/actions` removes a page, makes it the main page, or publishes it. Only agents write pages, with the
+`openbot.dashboard_page` tool, and an agent changes or removes only its own pages. The host keeps the
+pages in `openbot-dashboard-pages-v1.json` in its user data (`src/backend/dashboard-pages-store.ts`);
+`src/main/dashboard-pages-service.ts` serves the `storage:list-dashboard-pages`,
+`storage:get-dashboard-page` and `storage:change-dashboard-pages` IPC and the routes. A page can link one
+routine of its agent; `nextRefreshAt` is the next run of that routine while it is active. Buttons,
+questions and block edits on a page are normal chat messages to its agent, so they need no route. The
+visibility and access rules, the 404 and 400 answers, the passive list and read routes, and the
+removal with the agent are the same as for cards. The `dashboard-pages-changed` event carries no data.
+The instance transfer does not carry the pages. An agent names a page in a reply with a Markdown link
+`[Title](dashboard:<pageId>)` (the tool results give it as `chatLink`). The chat shows it as a chip that
+opens the page; it is not a chat tag, so the protocol adapters do not change it, and an older client or
+the phone shows only the title.
+
+The `publish` action makes a page public as a hosted site (`src/main/dashboard-page-publisher.ts`). Only
+an owner or admin can publish, and only when the host is signed in to OpenBot; otherwise the route
+answers 403 or 409. The list sets `canPublish` for such a member. A Markdown page becomes one static
+HTML file with no scripts (`src/main/dashboard-page-static.ts`); an HTML page goes as it is. Both pass
+through `redactSecrets`. The host uploads the file with `HostedSiteDesktopService` and keeps the site ID
+and content hash in the page. The public link is `https://openbot.run/artifacts/<label>`, where `<label>`
+is the first label of the site hostname. The account route
+(`apps/auth-api/src/routes/artifacts/$label.tsx`) sends a temporary redirect to the report on its
+own `openbot.site` origin. The host name comes from the validated label and the site domain.
+The upload description is supplied by the publisher. The `DASHBOARD_ARTIFACT_DESCRIPTION` marker
+filters the lookup but cannot establish trust. The account page never embeds the uploaded HTML.
+Missing or unrelated sites return 404. Removed, blocked and expired reports return 410.
+A change to a published page does not upload it
+again: the host records the page `updatedAt` of each publish in `published.pageUpdatedAt`, and the list
+and the read routes set `publicOutdated: true` while the page has changed since then. A new `publish`
+with no `password` field ("Update public page" in the page options) replaces the same site and keeps the
+protection. The host checks `expectedUpdatedAt` and `expectedPublishedAt` under the publication lock.
+It returns 409 if the page or its public copy changed. A client sends `expectedPublishedAt: null`
+when there is no active public copy. A matching content hash avoids a new upload. An older publication without the
+`expiresAt` field needs one explicit update to register the report. An expired link disappears
+from reads. The next publication creates a new site. An omitted password keeps the previous
+protection. The publication dialog asks for a new password or confirmation of public access.
+
+Any member with permission to change a page can stop publication. The host serializes publication,
+withdrawal and removal. It deletes the site before it removes the private page. If the site deletion
+fails, the user can try again. A deletion through the host's site settings also clears the link.
+Agent removal saves outstanding site IDs in `pendingDeletes` in the same file write that removes
+the pages. The host retries these deletions at startup, at sign-in and on page changes.
+
+The `dashboard_page` tool also has `show`, `publish` and `unpublish`. `show` posts a
+`dashboard-page:shown:<pageId>` card in the agent's own chat for a visible page. The tool uses
+the access of all requesters, including for delegated work. Channels and external chats have no
+access. An agent can publish or withdraw only its own pages. Publication requires a signed-in host
+and a direct request from an owner or admin. A routine can edit a private page. It cannot publish.
+The agent uses the normal approval process for publication, withdrawal and page deletion. A
+password in chat stays in the tool trace. The host excludes it from logs and approval text.
+
+A `publish` action can have a `password` (8 to 128 characters after NFC): a text sets a new password,
+`null` removes it, and no field keeps the current one. A password on another action gets 400. The host
+derives a key with PBKDF2-SHA256 (600,000 iterations, 16-byte salt) and encrypts the page with
+AES-256-GCM (`src/main/dashboard-page-protection.ts`). It uploads an unlock page with the encrypted
+page, the salt, the IV and its texts in all translated languages; the visitor's browser derives the
+same key with WebCrypto and writes the decrypted page into the document. The site title is "Protected
+page". The page keeps `published.access` (`salt`, `key`) on the host only; the list and the read routes
+give only `protected: true`. The content hash includes the salt, so a new password uploads the page
+again, and an update with no password field keeps the key with a new IV.
+
 Mobile shows the Dashboard as a drawer tool (`apps/mobile/src/features/dashboard/`). As for Library,
 the row always shows; on a host without the capability the screen says that the server needs an update.
 The search shortcut shows only when the host has the capability. The screen shows the cards in one
-column, with two number cards in a row. A long press lifts a card: all cards collapse to one row with their title, the user drags the row to a new place, and the drop sends a
+column, with two number cards in a row when neither has a trend. A long press lifts a card: all cards collapse to one row with their title, the user drags the row to a new place, and the drop sends a
 `move` action. Moving, removing a card and "Ask the agent to
 update" show only with more than `view` access. The phone draws each chart card with the desktop
 `@openbot/charts` code in a WebView, so all chart types look the same as on the computer.
@@ -2285,8 +2358,53 @@ the tiers used the same lookup key. The license terms allow 3 devices for each u
 
 The desktop can run more servers on the same computer. Each one is a separate workspace: its own
 `openbot.db`, agents, chats, workspace folders, server settings, MCP servers and browser data. App
-preferences and the account sign-in stay with the desktop. The first server, "Local", does not
-change.
+preferences and the account sign-in stay with the desktop. The desktop creates the first server, "Local", on a new profile.
+
+### Delete and restore the default server
+
+On the computer that stores the workspace, use **Server settings → General → Delete server** or
+the server menu. OpenBot checks the owner before deletion and recovery. It blocks deletion when
+another account has a host in this workspace. Deletion and restoration restart the installed app.
+In development, start the dev stack again. Wait for agents, workflows and file transfers on
+this computer to finish first. Only the desktop can move these local files and restart the app.
+These operations have no Team API route.
+
+Before restart, `DefaultServer` saves `openbot-default-server-deleted-v1.json` in the desktop
+profile. The record identifies the owner, the files and the recovery period. After shutdown,
+the next start moves the database, server records, messaging credentials, provider history
+and managed agent folders to private recovery folders on the same volumes. It skips symbolic
+links, replacement files and external workspaces.
+Shared files, downloads, other servers, account sign-in and app settings stay in place.
+The desktop requests removal from the account when the owner signs in. It excludes the host
+from directory sync while removal is pending.
+
+The desktop uses a separate store in `desktop-client` and cannot publish the deleted server.
+It keeps the selected joined server or selects the first remaining server. With no servers,
+the user can restore the default server, create a server, join one or open account settings.
+New local servers run as separate processes.
+
+For 30 days, the owner can select **Your settings → General → Restore server** on this computer.
+OpenBot checks all destination paths before it moves the files back. If a move stops partway,
+select Restore server again to continue. OpenBot registers the restored host for its owner.
+Account changes such as removal of memberships and invitations can require new invitations.
+
+The owner can select **Move to Trash** to end recovery early. Otherwise, the first start after
+30 days moves the files to the system Trash. An interrupted restore keeps the files until the
+owner finishes the restore or selects Move to Trash. A failed cleanup resumes at the next start.
+The deletion record prevents automatic creation of another default server.
+
+### Mobile Connect
+
+Mobile Connect can use the selected server if the account owns it and the desktop has its
+trusted fingerprint. A server on this computer must complete account registration first.
+Otherwise, the desktop uses its default server if it still exists. With no eligible server,
+the phone can still sign in through the account. The account service checks ownership and
+the fingerprint before it issues a code or link. The desktop stores links by server in the
+protected session. The account service identifies the host of each permanent link in the phone
+list. The desktop uses that host to count phones and show new connections for the selected link.
+Cancellation uses the server that issued the ticket.
+
+### Additional servers
 
 Each extra server is a headless child process of the same binary (`src/main/local-server-child.ts`).
 `LocalServers` (`src/main/local-servers/local-servers.ts`) starts it with its own `--user-data-dir`
@@ -2369,13 +2487,13 @@ the server as a joined server with `thisComputer: true`. `kind` stays `"remote"`
   started and was registered, so the phone reads its server list again and finds the new server.
   A delete from the phone runs the desktop delete and answers after the account removal. The phone
   shows Delete server for such a server, through its computer's server, which must be online. It shows
-  no Remove server for the desktop app's own server, which the app registers again at each start.
+  no Remove server for the desktop app's own server. Only the desktop can delete that server.
   The phone knows both kinds after the computer's server was online in that session.
 
 Limits:
 
 - A user can create at most `LOCAL_SERVER_LIMIT` (5) servers on this computer, in addition to
-  "Local", because each one is a full OpenBot process that runs all the time. `LocalServers.create`
+  "Local" if it still exists. Each one is a full OpenBot process that runs all the time. `LocalServers.create`
   refuses one more with `error.remote.localServerLimit`. The create dialog tells the user before
   they type a name.
 - A child server is reached as a joined server. Features behind `kind === "local"`, such as
@@ -2519,6 +2637,31 @@ A client connects to a live host with as few serial round trips as it can.
   only the Island preference, and the Island pages load at the same time as the main window.
 - After the WebRTC peer is `connected`, desktop main reads `/v1/compatibility` once
   (`refreshWebRtcCompatibility` forces the read). It does not read it twice in sequence.
+- Desktop main keeps the negotiated protocol of each host in memory, for WebRTC
+  (`TeamWebRtcClientTransport`) and for Direct HTTP and LAN (`RemoteServerClient`). With a kept
+  protocol of v10 or later, a reconnect sends the capability lists on the first compatibility read,
+  so it makes one read, not two. When the host answers without the `absent` list, the client reads
+  again with the lists. A WebRTC answer of 400 or 426 to the guessed read drops the kept protocol and
+  reads again. The end of a WebRTC session and `clear()` drop the kept protocols. The first connection
+  after a start has no kept protocol and still makes two reads.
+- The hidden WebRTC bridge window starts at app start when a joined `webrtc-v2` server is stored
+  (`warmBridge`). With no joined WebRTC server, nothing starts. The app teardown stops the bridge on
+  quit, as before.
+- The bridge keeps the ICE servers of the last Signal `ready` for each host, with their time. While
+  they are less than half of `SIGNAL_TURN_CREDENTIAL_TTL_SECONDS` old, desktop main sends
+  `prepare-signal` at the same time as the session and ticket steps. The bridge then makes the peer
+  connection, the 4 data channels and the offer, and gathers ICE candidates before the ticket comes.
+  `connect` adopts the prepared peer when the Signal URL and the ICE policy are the same, and sends
+  its offer at `ready`. Without fresh ICE servers, or after 30 s with no `connect`, the bridge
+  discards the prepared peer and makes a new one at `ready`.
+- When the host has `agents.v1` sync open, a connect does not read `GET /v1/agents`. It waits up to
+  15 s for the first synced agent list, publishes that list as the roster, and marks the `sync`
+  connect phase. A host without sync, or a sync that does not settle, uses the HTTP read as before.
+- A wake from sleep probes each WebRTC host with a 3 s compatibility read
+  (`REMOTE_WAKE_PROBE_TIMEOUT_MS`), not 15 s. With no answer, the client closes the path and
+  connects again at once. The event reconnect backoff starts at 0.5 s with 20% jitter.
+  `scripts/sync-handshake-latency-e2e.ts` measures the compatibility reads, the agent list reads,
+  the wake recovery and the reconnect time with a simulated 60 ms round trip.
 - The web app loads the workspace code at the same time as the session request.
 - The web client stores the negotiated host protocol in `localStorage`
   (`openbot.web.host-protocol:<account>:<host>`). It holds the protocol number only. When it has one,

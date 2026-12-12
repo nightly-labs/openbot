@@ -58,6 +58,7 @@ import { createSettingsUpdatesStore } from "@openbot/ui/features/settings/stores
 import { createEffect, createSignal, Show, untrack } from "solid-js";
 import { useI18n } from "../../i18n-context";
 import { ComputerUseSetup } from "../computer-use/ComputerUseSetup";
+import { DefaultServerRecovery } from "../servers/DefaultServerRecovery";
 import type { CodexLiveAccess } from "../speech/codex-live-access";
 import type { LiveVoiceAccountChoice } from "./LiveVoiceAccountRow";
 import { licenseContactUs, trackLicenseEvent } from "./license-analytics";
@@ -152,7 +153,16 @@ export function SettingsModal(props: SettingsModalProps) {
     () => props.activeServer,
     (stats) => renderProfileShareImage(props.account, stats),
   );
-  const mobileConnect = createSettingsMobileConnectStore(props, () => activeTab() === "mobile-connect");
+  const pairingServer = () =>
+    props.servers?.find((server) => server.mobileConnectAvailable) ??
+    props.servers?.find((server) => server.kind === "local");
+  const canPairPhone = () => !props.servers || !!pairingServer();
+  const pairingKey = () => JSON.stringify([props.account.id, props.activeServer?.id, pairingServer()?.id]);
+  const pairingDescription = () => {
+    const server = pairingServer();
+    if (server) return i18n.t("server.local.pairingHost", { name: server.name });
+    return props.servers ? i18n.t("server.local.pairingUnavailable") : undefined;
+  };
   const updates = createSettingsUpdatesStore(props);
   const billing = createBillingStore(
     () => props.billingApi,
@@ -316,6 +326,9 @@ export function SettingsModal(props: SettingsModalProps) {
       >
         <Tabs.Content value="general" class="settings-modal-tab-panel" data-tab="general">
           {preferencesLoadError()}
+          <Show when={props.servers && !props.servers.some((server) => server.kind === "local")}>
+            <DefaultServerRecovery />
+          </Show>
           <SettingsGeneralTab
             part="general"
             value={props.value}
@@ -473,16 +486,26 @@ export function SettingsModal(props: SettingsModalProps) {
         </Tabs.Content>
 
         <Tabs.Content value="mobile-connect" class="settings-modal-tab-panel" data-tab="mobile-connect">
-          <SettingsMobileConnectTab
-            store={mobileConnect}
-            canCreateTicket={Boolean(props.onCreateMobileConnect)}
-            canCancelTicket={Boolean(props.onCancelMobileConnect)}
-            canManageLink={Boolean(props.onCreateMobileConnectLink && props.onRevokeMobileConnectLink)}
-            canRevokeDevice={Boolean(props.onRevokeMobileConnectedDevice)}
-            canSetRoute={Boolean(props.onSetRemoteNetworkRoute)}
-            installRequest={props.open ? props.mobileInstallRequest : null}
-            onInstallRequestHandled={props.onMobileInstallRequestHandled}
-          />
+          <Show when={pairingKey()} keyed>
+            {(_key) => {
+              const mobileConnect = createSettingsMobileConnectStore(props, () => activeTab() === "mobile-connect");
+              return (
+                <SettingsMobileConnectTab
+                  store={mobileConnect}
+                  pairingDescription={pairingDescription()}
+                  canCreateTicket={canPairPhone() && Boolean(props.onCreateMobileConnect)}
+                  canCancelTicket={Boolean(props.onCancelMobileConnect)}
+                  canManageLink={
+                    canPairPhone() && Boolean(props.onCreateMobileConnectLink && props.onRevokeMobileConnectLink)
+                  }
+                  canRevokeDevice={Boolean(props.onRevokeMobileConnectedDevice)}
+                  canSetRoute={Boolean(props.onSetRemoteNetworkRoute)}
+                  installRequest={props.open ? props.mobileInstallRequest : null}
+                  onInstallRequestHandled={props.onMobileInstallRequestHandled}
+                />
+              );
+            }}
+          </Show>
         </Tabs.Content>
 
         <Tabs.Content value="updates" class="settings-modal-tab-panel" data-tab="updates">

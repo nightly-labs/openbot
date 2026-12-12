@@ -261,7 +261,7 @@ export const messages = {
   "error.backend.routineIntervalTooShort":
     "Routinenintervalle müssen mindestens {minutes} Minuten betragen. Verwende {minutes} Minuten oder mehr oder einen täglichen, wöchentlichen oder cron-Zeitplan.",
   "error.backend.routineIntervalTooShortFixed":
-    "Routinenintervalle müssen mindestens {minutes} Minuten betragen. Verwende {minutes} Minuten oder mehr oder eine feste Uhrzeit.",
+    "Routine-Intervalle müssen mindestens {minutes} Minuten betragen. Verwende {minutes} Minuten oder mehr oder eine feste Uhrzeit.",
   "error.backend.routineCronTooOften":
     "Benutzerdefinierte Zeitpläne dürfen höchstens alle {minutes} Minuten ausgeführt werden.",
   "error.backend.routineAnchorInvalid": "Der Startpunkt des Routinenintervalls ist ungültig.",
@@ -383,7 +383,7 @@ export const messages = {
   "error.backend.mcpSignInRefused": "Die Anmeldeseite hat den Zugriff abgelehnt. Melde dich erneut an.",
   "error.backend.mcpSignInResponseTimedOut": "Die Antwort auf die Anmeldung kam nicht rechtzeitig an.",
   "error.backend.mcpSignInMetadataUnreadable":
-    "OpenBot konnte die Anmeldeinformationen dieses Servers nicht lesen. Prüfe die Serveradresse und versuche es erneut.",
+    "OpenBot konnte die Anmeldeinformationen dieses Servers nicht lesen. Prüfe die Serveradresse und versuche es noch einmal.",
   "error.backend.mcpSignInAnswerUnreadable":
     "Der Anmeldeserver hat eine Antwort gesendet, die OpenBot nicht lesen kann. Wenn der Dienst dir einen API-Schlüssel oder ein Token gibt, füge ihn in den Einstellungen dieses Servers hinzu und teste die Verbindung erneut.",
   "error.backend.mcpServerExited":
@@ -468,6 +468,11 @@ export const messages = {
   "error.backend.dashboardContent": "Titel oder Inhalt der Karte ist leer oder zu lang.",
   "error.backend.dashboardRefresh":
     "Die automatische Aktualisierung braucht einen Befehl und ein Intervall von 10 Sekunden bis 1 Tag.",
+  "error.backend.dashboardPageLimit": "Das Dashboard kann nur {limit} Seiten enthalten.",
+  "error.backend.dashboardPageGone": "Die Seite existiert nicht oder wurde bereits entfernt.",
+  "error.backend.dashboardPagePublishUnavailable": "Melde dich bei OpenBot an, um eine Seite zu veröffentlichen.",
+  "error.backend.dashboardPageContent":
+    "Titel oder Text der Seite ist leer oder zu lang, oder ihre Quellen oder Routine sind ungültig.",
   "error.backend.workflowFolderLimit": "Ein Server kann bis zu {limit} Workflow-Ordner haben.",
   "error.backend.workflowFolderPlacementLimit": "In den Ordnern sind zu viele Workflows.",
   "error.backend.sectionNameDuplicate": "Abschnittsnamen müssen eindeutig sein.",
@@ -639,4 +644,5 @@ export const messages = {
     "OpenBot konnte https://{domain} nicht erreichen. Prüfe den DNS-Eintrag und das TLS-Zertifikat und versuche es erneut.",
   "error.backend.webhookDomainNotForwarded":
     "{domain} sendet Webhook-Anfragen nicht unverändert an hooks.openbot.run. Prüfe den Proxy und versuche es erneut.",
+  "error.backend.dashboardPageChanged": "Die Dashboard-Seite hat sich geändert. Prüfe sie und versuche es erneut.",
 } as const satisfies PartialTranslation<typeof source>;

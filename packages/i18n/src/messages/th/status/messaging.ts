@@ -7,6 +7,7 @@ export const messages = {
   "status.messaging.busy": "มีคำขอรออยู่มากเกินไป ลองอีกครั้งภายหลัง",
   "status.messaging.requestRefused": "ข้อความจาก {name} ไปไม่ถึงเอเจนต์ เพราะมีคำขอรออยู่มากเกินไป ส่งอีกครั้งเมื่อเอเจนต์ว่าง",
   "status.messaging.failed": "OpenBot ไม่สามารถทำคำขอนี้ให้เสร็จได้ ดูรายละเอียดได้ที่โฮสต์ OpenBot",
+  "status.messaging.stalled": "เอเจนต์ไม่มีความคืบหน้าเป็นเวลานาน OpenBot จึงยุติคำขอนี้ ส่งข้อความอีกครั้ง",
   "status.messaging.noAnswer": "OpenBot ทำงานเสร็จโดยไม่มีคำตอบที่เป็นข้อความ",
   "status.messaging.noAgent": "ยังไม่มีเอเจนต์ที่ตอบที่นี่ได้ เพิ่ม Slack Orchestrator ใน OpenBot",
   "status.messaging.delegated": "เพื่อนร่วมทีมกำลังดำเนินการ คำตอบจะมาที่นี่",

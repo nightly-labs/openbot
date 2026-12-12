@@ -111,6 +111,12 @@ export function parseChatMarkdownDocument(body: string): TokensList {
   return parseChatMarkdown(body);
 }
 
+export function parseChatMarkdownFragment(body: string, links: TokensList["links"]): TokensList {
+  const lexer = new markdown.Lexer(markdown.defaults);
+  Object.assign(lexer.tokens.links, links);
+  return lexer.lex(body);
+}
+
 const MAX_STREAMING_BODIES = 8;
 const REPARSED_BLOCKS = 2;
 const ENDED_BY_BLANK_LINE = new Set(["paragraph", "heading", "hr", "table", "blockquote", "html", "code", "blockMath"]);

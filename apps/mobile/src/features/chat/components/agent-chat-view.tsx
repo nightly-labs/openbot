@@ -18,6 +18,8 @@ import {
   useAgentError,
   useAgentFirstUnreadMessageId,
   useApprovalRequests,
+  useClearPromptSuggestion,
+  usePromptSuggestion,
   useThreadWaits,
 } from "@/features/workspace/components/use-live-workspace";
 import {
@@ -27,9 +29,11 @@ import {
 } from "@/features/workspace/context/mobile-workspace-context";
 import { openTurnActivity } from "@/features/workspace/model/agent-activity";
 import { sameAgentsApartFromMessage } from "@/features/workspace/model/directory-agents";
+import { shownPromptSuggestion } from "@/features/workspace/model/prompt-suggestions";
 import { showsOnline } from "@/features/workspace/model/server-status";
 import { hostAwaitsQuestion } from "@/features/workspace/model/thread-waits";
 import { currentText, useText } from "@/shared/lib/text";
+import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import {
   chatRowIndex,
   keptIdSet,
@@ -84,6 +88,9 @@ export function MobileChatView({
     return showsOnline(item) && current.canMarkUnreadFrom(agent.serverId);
   });
   const isFocused = useIsFocused();
+  const foreground = useAppForeground();
+  const viewingChat = useRef(false);
+  viewingChat.current = isFocused && foreground;
   const firstUnreadMessageId = useAgentFirstUnreadMessageId(agent.id);
   const respondToPrompt = useCallback(
     (agentId: string, input: RespondToPromptInput) => workspace().respondToPrompt(agentId, input),
@@ -164,6 +171,13 @@ export function MobileChatView({
     otherThread || (liveActivity?.turnId && tasks.some((task) => task.activeTurnId === liveActivity.turnId))
       ? undefined
       : liveActivity;
+  const promptSuggestion = shownPromptSuggestion(
+    usePromptSuggestion(agent.serverId, agent.id),
+    conversation,
+    Boolean(liveActivity),
+  );
+  const clearPromptSuggestion = useClearPromptSuggestion(agent.serverId, agent.id);
+  useEffect(() => clearPromptSuggestion, [clearPromptSuggestion]);
   const serverApprovals = useApprovalRequests(agent.serverId);
   const threadWaits = useThreadWaits(agent.serverId);
   const approvals = useMemo(
@@ -248,7 +262,7 @@ export function MobileChatView({
       const kept = Boolean(conversationStore.get(agent.id));
       if (kept) setCatchingUp(true);
       try {
-        await loadConversation(agent.id, agent.serverId);
+        await loadConversation(agent.id, agent.serverId, viewingChat.current);
       } finally {
         if (kept && request.current === id) setCatchingUp(false);
       }
@@ -401,20 +415,27 @@ export function MobileChatView({
           );
     return lastUnreadLineIds.current;
   }, [unreadLineMessageId, conversation?.messages]);
+  const openPrompts = messages.filter(
+    (message) =>
+      message.kind === "question" &&
+      !message.prompt.resolution &&
+      ((Boolean(conversation?.activeTurnId) && message.turnId === conversation?.activeTurnId) ||
+        hostAwaitsQuestion(threadWaits, agent.id, message.turnId, message.prompt.requestId)),
+  );
+  const openPromptKey = JSON.stringify(openPrompts.map((message) => message.id));
+  const openPromptIds = useMemo(() => new Set<string>(JSON.parse(openPromptKey)), [openPromptKey]);
+  const newestPrompt = openPrompts.at(-1);
+  const [promptSelection, setPromptSelection] = useState<{ promptId: string; newestId: string | undefined } | null>(
+    null,
+  );
+  const selectPrompt = useCallback(
+    (promptId: string) => setPromptSelection({ promptId, newestId: newestPrompt?.id }),
+    [newestPrompt?.id],
+  );
   const activePrompt =
-    messages.find(
-      (message) =>
-        message.kind === "question" &&
-        !message.prompt.resolution &&
-        hostAwaitsQuestion(threadWaits, agent.id, message.turnId, message.prompt.requestId),
-    ) ??
-    messages.findLast(
-      (message) =>
-        message.kind === "question" &&
-        !message.prompt.resolution &&
-        Boolean(conversation?.activeTurnId) &&
-        message.turnId === conversation?.activeTurnId,
-    );
+    openPrompts.find(
+      (message) => message.id === promptSelection?.promptId && promptSelection.newestId === newestPrompt?.id,
+    ) ?? newestPrompt;
   const viewOnly = useAgentViewOnly(agent.serverId, agent.id);
   const messageDelete = useMessageDelete(agent.serverId, { kind: "agent", agentId: agent.id });
   const channelKey = useMemo(
@@ -523,9 +544,13 @@ export function MobileChatView({
       unreadLineMessageIds={unreadLineMessageIds}
       sendToChannel={sendToChannel}
       questionForm={questionForm}
+      onSelectQuestion={selectPrompt}
+      selectableQuestionIds={openPromptIds}
       activityAccessory={activityAccessory}
       threadMenu={threadMenu}
       contextMeter={contextMeter}
+      promptSuggestion={viewOnly ? null : promptSuggestion}
+      onPromptSuggestionUsed={clearPromptSuggestion}
       threadId={threadId}
       approvals={approvals}
       readBoundary={latest ? `${latest.id}:${latest.status}` : null}

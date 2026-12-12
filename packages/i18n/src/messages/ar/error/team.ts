@@ -95,6 +95,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "المجلدات داخل المجلدات غير مدعومة في هذا الاتصال.",
   "error.team.libraryFoldersUnsupported": "مجلدات المكتبة غير مدعومة في هذا الاتصال.",
   "error.team.dashboardUnsupported": "لوحة المعلومات غير مدعومة في هذا الاتصال.",
+  "error.team.dashboardPagesUnsupported": "صفحات لوحة المعلومات غير مدعومة في هذا الاتصال.",
   "error.team.workflowFoldersUnsupported": "لا يدعم هذا الاتصال مجلدات مسارات العمل.",
   "error.team.agentNotificationLevelsUnsupported":
     "لا يمكن لهذا الخادم حفظ مستوى الإشعارات الخاص بك لكل وكيل. حدّث OpenBot على الحاسوب الذي يشغّله.",
@@ -148,6 +149,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "هذا الاتصال لا يدعم حجم ضغط Claude.",
   "error.team.contextCompactionSizesUnsupported": "هذا الاتصال لا يدعم حجم الضغط لهذا المزود.",
   "error.team.cacheExpiryCompactionUnsupported": "هذا الاتصال لا يدعم الضغط قبل انتهاء ذاكرة التخزين المؤقت.",
+  "error.team.promptSuggestionsUnsupported": "هذا الاتصال لا يدعم اقتراحات الرسالة التالية.",
   "error.team.mediaApprovalCreditsUnsupported": "هذا الاتصال لا يدعم حد الموافقة على الأرصدة.",
   "error.team.mediaApprovalCreditsInvalid": "أدخل عددًا صحيحًا من الأرصدة من 0 إلى 100,000.",
   "error.team.googleAppsUsageUnsupported": "هذا الاتصال لا يدعم استخدام تطبيقات Google.",

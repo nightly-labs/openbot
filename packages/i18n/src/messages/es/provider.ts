@@ -328,6 +328,11 @@ export const messages = {
   "provider.settings.cacheExpiryCompactionDescription":
     "Cuando un chat con 100K o más tokens de contexto está inactivo con una caché de 1 hora, el agente compacta el contexto antes de que caduque la caché. Así el siguiente mensaje no vuelve a leer todo el contexto sin caché.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "No se pudo cargar el ajuste de compactación de este servidor.",
+  "provider.settings.suggestions": "Sugerencias",
+  "provider.settings.promptSuggestions": "Sugerir el siguiente mensaje",
+  "provider.settings.promptSuggestionsDescription":
+    "Tras una respuesta de Claude o Codex, el cuadro de mensaje muestra una sugerencia para el siguiente mensaje. Pulsa Tab para usarla. Cada sugerencia usa una solicitud corta más al modelo.",
+  "provider.settings.promptSuggestionsLoadFailed": "No se pudo cargar el ajuste de sugerencias de este servidor.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Usar mi configuración de Claude Code",
   "provider.settings.claudeUserSetupDescription":

@@ -13,8 +13,8 @@ There are two cadences:
   carries all the changes of its host in 5 min, and the object copies stay warm.
 - **Event (upper bound).** Each event pays one copy, and each host list misses the object copy.
 
-`TRUTH_ADD_BACK_CUTS` (see [Add-back cuts](host-truth-shadow.md#add-back-cuts)) has nine cuts:
-`ticket`, `flush`, `notices`, `start`, `owner`, `batch`, `activity`, `list` and `members`. "ticket + flush" is
+`TRUTH_ADD_BACK_CUTS` (see [Add-back cuts](host-truth-shadow.md#add-back-cuts)) has ten cuts:
+`ticket`, `flush`, `notices`, `start`, `owner`, `batch`, `activity`, `list`, `members` and `list-store`. "ticket + flush" is
 the state of PR #24473. "All cuts" is the value `ticket,flush,notices,start,owner,batch,activity,list,members`,
 with `AUTH_EVENT_PUSH` `on`, which the `notices` and `members` cuts need.
 

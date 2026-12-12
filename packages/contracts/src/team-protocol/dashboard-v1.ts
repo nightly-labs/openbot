@@ -2,6 +2,7 @@ import {
   type DashboardAction,
   type DashboardCard,
   type DashboardCardBody,
+  type DashboardStatBody,
   decodeDashboardSnapshot,
   parseDashboardAction,
 } from "../ipc-dashboard";
@@ -10,6 +11,7 @@ import { type AdminDecoder, adminRoute, empty, type OptionalRouteCodec } from ".
 import type { TeamProtocolV2Json } from "./webrtc-framing";
 
 export const DASHBOARD_CAPABILITY = "dashboard-v1";
+export const DASHBOARD_NUMBER_FORMS_CAPABILITY = "dashboard-number-forms-v1";
 export const DASHBOARD_ROUTES = {
   read: "/v1/dashboard",
   actions: "/v1/dashboard/actions",
@@ -24,14 +26,25 @@ export function dashboardEvent(value: unknown): DashboardEvent | null {
   return { type: "dashboard-changed", cards };
 }
 
+function statJson(body: DashboardStatBody): TeamProtocolV2Json {
+  const json: { [key: string]: TeamProtocolV2Json } = { kind: body.kind, value: body.value };
+  if (body.caption !== undefined) json.caption = body.caption;
+  if (body.change !== undefined)
+    json.change = { text: body.change.text, direction: body.change.direction, tone: body.change.tone };
+  if (body.trend !== undefined) json.trend = [...body.trend];
+  if (body.progress !== undefined)
+    json.progress = { value: body.progress.value, max: body.progress.max, shape: body.progress.shape };
+  return json;
+}
+
 function bodyJson(body: DashboardCardBody): TeamProtocolV2Json {
   switch (body.kind) {
     case "chart":
       return { kind: body.kind, source: body.source };
     case "stat":
-      return body.caption === undefined
-        ? { kind: body.kind, value: body.value }
-        : { kind: body.kind, value: body.value, caption: body.caption };
+      return statJson(body);
+    case "numbers":
+      return { kind: body.kind, items: body.items.map((item) => ({ value: item.value, label: item.label })) };
     case "text":
       return { kind: body.kind, text: body.text };
   }

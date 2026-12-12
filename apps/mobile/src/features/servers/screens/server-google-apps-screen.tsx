@@ -3,8 +3,11 @@ import {
   GOOGLE_APPS_DEFAULT_LIMIT,
   GOOGLE_APPS_LIMIT_MAX,
   GOOGLE_APPS_SEARCH_CALLS,
+  GOOGLE_APPS_TIER_CHANGE_MONTH,
   type GoogleApp,
   type GoogleAppsUsage,
+  googleAppsMonthStart,
+  googleAppsTierChanged,
   isGoogleAppsLimit,
 } from "@openbot/contracts/google-apps-usage";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
@@ -43,6 +46,7 @@ const APP_ROWS: Record<GoogleApp, { label: MobileTextKey; icon: LucideIcon }> = 
   drive: { label: "mobile.server.googleApps.app.drive", icon: HardDrive },
 };
 const DAY_FORMAT: Intl.DateTimeFormatOptions = { month: "long", day: "numeric", timeZone: "UTC" };
+const DATE_FORMAT: Intl.DateTimeFormatOptions = { ...DAY_FORMAT, year: "numeric" };
 
 type Text = Pick<MobileText, "t" | "format">;
 
@@ -298,8 +302,13 @@ function LimitSection({
 
 function AppsSection({ usage }: { usage: GoogleAppsUsage }) {
   const text = useText();
+  const footer = googleAppsTierChanged(usage.month)
+    ? undefined
+    : text.t("mobile.server.googleApps.tierNotice", {
+        date: text.format.date(googleAppsMonthStart(GOOGLE_APPS_TIER_CHANGE_MONTH), DATE_FORMAT),
+      });
   return (
-    <SettingsSection title={text.t("mobile.server.googleApps.appsSection")}>
+    <SettingsSection title={text.t("mobile.server.googleApps.appsSection")} footer={footer}>
       {GOOGLE_APPS.map((app) => (
         <SettingsRow
           key={app}
