@@ -118,7 +118,6 @@ export const messages = {
   "server.local.deleteConfirmDescription": "OpenBot จะหยุดเซิร์ฟเวอร์และย้ายเอเจนต์ แชท และไฟล์ไปที่ถังขยะ",
   "server.local.deleteDefaultDescription":
     "OpenBot จะเริ่มใหม่และเก็บฐานข้อมูล แชต และโฟลเดอร์ของเอเจนต์ไว้ 30 วัน จากนั้นจะย้ายไปที่ถังขยะของระบบ ไฟล์ที่แชร์ รายการดาวน์โหลด และเซิร์ฟเวอร์อื่นจะยังอยู่ที่เดิม",
-  "server.local.cleanupPending": "OpenBot ย้ายไฟล์เซิร์ฟเวอร์บางไฟล์ไม่ได้ จะลองอีกครั้งเมื่อเริ่มครั้งถัดไป",
   "server.local.pairingHost": "Mobile Connect ใช้ {name}",
   "server.local.pairingUnavailable": "เลือกเซิร์ฟเวอร์ที่คุณเป็นเจ้าของเพื่อจับคู่โทรศัพท์ หรือลงชื่อเข้าใช้บนโทรศัพท์",
   "server.local.deletedDefault": "เซิร์ฟเวอร์ในเครื่องที่ลบแล้ว",

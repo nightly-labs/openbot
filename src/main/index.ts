@@ -1712,7 +1712,7 @@ if (!hasSingleInstanceLock) {
         prepareForUpdateInstall: ({ staged }) =>
           prepareForUpdateInstall(staged ? SHUTDOWN_DEADLINE_MS : UPDATE_INSTALL_TIMEOUT_MS),
         restartAfterServerDeletion: () => {
-          relaunchApp(app, process.argv.slice(1));
+          if (app.isPackaged) relaunchApp(app, process.argv.slice(1));
           app.quit();
         },
         quitting: () => quitStarted,
@@ -1721,7 +1721,7 @@ if (!hasSingleInstanceLock) {
       if (built.localServers?.cleanupPending)
         void dialog.showMessageBox({
           type: "warning",
-          message: built.language.translate("server.local.cleanupPending"),
+          message: built.language.translate("error.remote.localServerCleanupPending"),
         });
       windowsGpu.onSoftwareRestart({
         whenIdle: () => {

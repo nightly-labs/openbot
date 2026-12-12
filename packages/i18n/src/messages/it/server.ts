@@ -129,7 +129,6 @@ export const messages = {
   "server.local.deleteConfirmDescription": "OpenBot arresta il server e sposta i suoi agenti, chat e file nel cestino.",
   "server.local.deleteDefaultDescription":
     "OpenBot si riavvia. Conserva il database, le chat e le cartelle degli agenti per 30 giorni, poi li sposta nel cestino del sistema. I file condivisi, i download e gli altri server restano al loro posto.",
-  "server.local.cleanupPending": "OpenBot non ha potuto spostare tutti i file del server. Riproverà al prossimo avvio.",
   "server.local.pairingHost": "Mobile Connect usa {name}.",
   "server.local.pairingUnavailable":
     "Seleziona un server di tua proprietà per abbinare un telefono oppure accedi dal telefono.",

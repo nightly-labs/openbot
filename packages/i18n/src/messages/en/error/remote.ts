@@ -235,8 +235,10 @@ export const messages = defineMessages("error.remote", {
     "Some server files are missing or have changed. OpenBot cannot restore the server safely.",
   "error.remote.localServerShared":
     "Another account uses this local workspace. OpenBot cannot delete it from this account.",
+  "error.remote.localServerCleanupPending":
+    "OpenBot could not move all server files. It will try again the next time it starts.",
   "error.remote.localServerBusy":
-    "Wait for the agents on this computer to finish, or stop them before you delete the server.",
+    "Wait for agents, workflows and file transfers on this computer to finish. Then try again.",
   "error.remote.localServerNotFound": "This server is not on this computer.",
   "error.remote.localServerAccountRemovalFailed":
     "The server is deleted on its computer, but the account still lists it. Delete it again to remove it from the account.",

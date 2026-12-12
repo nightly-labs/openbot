@@ -143,6 +143,9 @@ export class DefaultServer {
       "agent-duplications",
       "agent-profile-creations",
       "agent-api-keys",
+      "provider-handoffs",
+      "provider-toolsets",
+      "provider-work-steps",
       TEAM_STORE_FILE,
       LEGACY_TEAM_STORE_FILE,
       `${TEAM_STORE_FILE}.assets`,
@@ -305,7 +308,13 @@ export class DefaultServer {
       yield* remoteDecode(authorize);
       if (!state || !recovery) return yield* new RemoteWorkflowError({ cause: conflict() });
       if (operation === "discard") {
-        yield* this.#collect(state, recovery, true);
+        yield* this.#collect(state, recovery, true).pipe(
+          Effect.mapError((error) =>
+            this.#deleted?.recovery?.phase === "discarding"
+              ? new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.localServerCleanupPending")) })
+              : error,
+          ),
+        );
         return;
       }
       const files = yield* remoteCall(() => this.#files(recovery.agents));

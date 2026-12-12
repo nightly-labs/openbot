@@ -312,7 +312,11 @@ export function WorkspaceShell(props: {
   const savedWorkspaceShown = () =>
     remote() && !scope.connection.synced && scope.connection.hasContent && connectionPhase() === "loading";
   const noServers = () => serversLoaded() && !serversLoadFailed() && servers().length === 0;
-  const emptyWorkspace = () => noServers() && windowPage.page() !== "pricing" && windowPage.page() !== "settings";
+  const emptyWorkspace = () =>
+    noServers() &&
+    windowPage.page() !== "pricing" &&
+    windowPage.page() !== "settings" &&
+    windowPage.page() !== "credits";
   const connectionShown = () =>
     !noServers() &&
     (!serversLoaded() || !scope.connection.synced || (remote() && !scope.loaded())) &&

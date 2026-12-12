@@ -247,8 +247,10 @@ export const messages = {
     "Certains fichiers du serveur manquent ou ont changé. OpenBot ne peut pas restaurer le serveur en toute sécurité.",
   "error.remote.localServerShared":
     "Un autre compte utilise cet espace de travail local. OpenBot ne peut pas le supprimer depuis ce compte.",
+  "error.remote.localServerCleanupPending":
+    "OpenBot n’a pas pu déplacer tous les fichiers du serveur. Il réessaiera au prochain démarrage.",
   "error.remote.localServerBusy":
-    "Avant de supprimer le serveur, attendez que les agents de cet ordinateur aient terminé ou arrêtez-les.",
+    "Attendez la fin des tâches des agents, des flux de travail et des transferts de fichiers sur cet ordinateur. Puis réessayez.",
   "error.remote.localServerAccountRemovalFailed":
     "Le serveur est supprimé sur son ordinateur, mais le compte l’affiche encore. Supprimez-le à nouveau pour le retirer du compte.",
 } as const satisfies PartialTranslation<typeof source>;

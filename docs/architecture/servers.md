@@ -2300,14 +2300,16 @@ preferences and the account sign-in stay with the desktop. The desktop creates t
 
 On the computer that stores the workspace, use **Server settings → General → Delete server** or
 the server menu. OpenBot checks the owner before deletion and recovery. It blocks deletion when
-another account has a host in this workspace. Deletion and restoration restart the app. Wait for
-agents on this computer to finish first. Only the desktop can move these local files and restart
-the app. These operations have no Team API route.
+another account has a host in this workspace. Deletion and restoration restart the installed app.
+In development, start the dev stack again. Wait for agents, workflows and file transfers on
+this computer to finish first. Only the desktop can move these local files and restart the app.
+These operations have no Team API route.
 
 Before restart, `DefaultServer` saves `openbot-default-server-deleted-v1.json` in the desktop
 profile. The record identifies the owner, the files and the recovery period. After shutdown,
-the next start moves the database, server records and managed agent folders to private recovery
-folders on the same volumes. It skips symbolic links, replacement files and external workspaces.
+the next start moves the database, server records, messaging credentials, provider history
+and managed agent folders to private recovery folders on the same volumes. It skips symbolic
+links, replacement files and external workspaces.
 Shared files, downloads, other servers, account sign-in and app settings stay in place.
 The desktop requests removal from the account when the owner signs in. It excludes the host
 from directory sync while removal is pending.
@@ -2334,7 +2336,9 @@ trusted fingerprint. A server on this computer must complete account registratio
 Otherwise, the desktop uses its default server if it still exists. With no eligible server,
 the phone can still sign in through the account. The account service checks ownership and
 the fingerprint before it issues a code or link. The desktop stores links by server in the
-protected session. Cancellation uses the server that issued the ticket.
+protected session. The account service identifies the host of each permanent link in the phone
+list. The desktop uses that host to count phones and show new connections for the selected link.
+Cancellation uses the server that issued the ticket.
 
 ### Additional servers
 

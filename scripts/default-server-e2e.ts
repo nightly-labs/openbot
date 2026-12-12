@@ -12,6 +12,7 @@ import { routeToServer, setLocalServerAvailable } from "../src/main/ipc/route-to
 import { DefaultServer } from "../src/main/local-servers/default-server";
 import { LOCAL_SERVERS_FILE } from "../src/main/local-servers/local-server-registry";
 import { LocalServers } from "../src/main/local-servers/local-servers";
+import { MessagingCredentialStore } from "../src/main/messaging-credential-store";
 import { RemoteServerManager } from "../src/main/remote-server-manager";
 import { RemoteServerStore } from "../src/main/remote-server-store";
 import { RemoteWorkflowError } from "../src/main/remote-service-effects";
@@ -53,6 +54,10 @@ await symlink(childData, link, "junction");
 const replaced = join(userData, "mailbox.json");
 await writeFile(replaced, "old");
 const databasePath = join(userData, "openbot.db");
+const credentialsFile = "openbot-messaging-credentials-v1.json";
+const history = join(userData, "provider-handoffs", "conversation.txt");
+await mkdir(join(userData, "provider-handoffs"));
+await writeFile(history, "conversation");
 let now = Date.now();
 let failDatabaseTrash = true;
 let failures = 0;
@@ -62,7 +67,7 @@ function desktop() {
     home,
     now: () => now,
     userData,
-    serverFiles: [],
+    serverFiles: [credentialsFile],
     trash: async (path) => {
       if (basename(path) === "openbot.db" && failDatabaseTrash) throw new Error("Trash unavailable");
       const target = join(trash, String(moved.size));
@@ -76,6 +81,9 @@ function desktop() {
 }
 const file = join(userData, "servers.json");
 const cipher = { encrypt: (value: string) => Buffer.from(value), decrypt: (value: Buffer) => value.toString() };
+const credentials = new MessagingCredentialStore(join(userData, credentialsFile), cipher);
+await runCauseEffect(credentials.load());
+await runCauseEffect(credentials.set("chat", { token: "fixture" }));
 const account = { createTeamAuthTicket: () => Effect.die("Unexpected ticket"), getEmail: () => "test@example.invalid" };
 function manager(state: DefaultServer) {
   return new RemoteServerManager(file, cipher, account, { defaultServerDeleted: state.deleted });
@@ -158,6 +166,8 @@ assert.equal(first.cleanupPending, false);
 assert.equal(failures, 0);
 assert.equal(moved.size, 0);
 assert.ok(!existsSync(databasePath));
+assert.ok(!existsSync(history));
+assert.ok(!existsSync(join(userData, credentialsFile)));
 assert.equal(await readFile(replaced, "utf8"), "new");
 assert.ok(!existsSync(workspaceFile));
 assert.equal(await readFile(shared, "utf8"), "shared");
@@ -264,6 +274,10 @@ assert.ok(!restored.shouldRegister(other.id, published.serverId));
 await runCauseEffect(restored.registered(published.serverId));
 assert.equal(await readFile(workspaceFile, "utf8"), "agent file");
 assert.equal(await readFile(shared, "utf8"), "shared");
+const restoredCredentials = new MessagingCredentialStore(join(userData, credentialsFile), cipher);
+await runCauseEffect(restoredCredentials.load());
+assert.equal(restoredCredentials.status("chat"), "saved");
+assert.equal(await readFile(history, "utf8"), "conversation");
 const verification = spawnSync(process.execPath, [import.meta.filename, "verify", basename(root), agent.id], {
   encoding: "utf8",
 });
@@ -290,7 +304,8 @@ const retried = desktop();
 await runCauseEffect(retried.load());
 assert.equal(retried.cleanupPending, false);
 assert.equal(retried.recoveryAvailable(owner.id), false);
-assert.ok([...moved.keys()].some((path) => basename(path) === "openbot.db"));
+for (const name of ["openbot.db", credentialsFile, "provider-handoffs"])
+  assert.ok([...moved.keys()].some((path) => basename(path) === name));
 assert.equal(await readFile(join(childData, "openbot.db"), "utf8"), "child");
 assert.equal(await readFile(shared, "utf8"), "shared");
 const standalone = join(root, "standalone");
@@ -300,12 +315,16 @@ await writeFile(standaloneDb, "standalone");
 const offlineTeam = new TeamStore(join(standalone, TEAM_STORE_FILE));
 await runCauseEffect(offlineTeam.initialize());
 const standaloneActions = { ...actions, team: offlineTeam, agents: () => [] };
+let trashUnavailable = true;
 const fresh = () =>
   new DefaultServer({
     home,
     userData: standalone,
     serverFiles: [],
-    trash: (path) => rename(path, join(trash, "discarded")),
+    trash: async (path) => {
+      if (trashUnavailable) throw new Error("Trash unavailable");
+      await rename(path, join(trash, "discarded"));
+    },
     warn: () => assert.fail("Unexpected failure"),
   });
 const added = fresh();
@@ -313,10 +332,13 @@ await runCauseEffect(added.request(standaloneActions, () => false));
 const removed = fresh();
 await runCauseEffect(removed.load());
 assert.ok(removed.recoveryAvailable(owner.id));
-await runCauseEffect(removed.recover(standaloneActions, () => false, "discard"));
-assert.equal(await readFile(join(trash, "discarded"), "utf8"), "standalone");
+await assert.rejects(runCauseEffect(removed.recover(standaloneActions, () => false, "discard")), /try again/u);
+assert.equal(removed.recoveryAvailable(owner.id), false);
+assert.equal(removed.cleanupPending, true);
+trashUnavailable = false;
 const discarded = fresh();
 await runCauseEffect(discarded.load());
+assert.equal(await readFile(join(trash, "discarded"), "utf8"), "standalone");
 assert.equal(discarded.deleted, true);
 assert.equal(discarded.recoveryAvailable(owner.id), false);
 await assert.rejects(runCauseEffect(discarded.recover(standaloneActions, () => false, "restore")));
@@ -326,6 +348,8 @@ await writeFile(
     {
       passed: true,
       restoredAgent: true,
+      restoredMessagingCredentials: true,
+      restoredProviderHistory: true,
       interruptedRestore: true,
       manualDiscard: true,
       retentionDays: 30,

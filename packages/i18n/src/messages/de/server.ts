@@ -132,8 +132,6 @@ export const messages = {
     "OpenBot stoppt den Server und verschiebt seine Agenten, Chats und Dateien in den Papierkorb.",
   "server.local.deleteDefaultDescription":
     "OpenBot startet neu. Nach 30 Tagen verschiebt es die Datenbank, Chats und Agentenordner in den Papierkorb des Systems. Geteilte Dateien, Downloads und andere Server bleiben erhalten.",
-  "server.local.cleanupPending":
-    "OpenBot konnte nicht alle Serverdateien verschieben und versucht es beim nächsten Start erneut.",
   "server.local.pairingHost": "Mobile Connect verwendet {name}.",
   "server.local.pairingUnavailable":
     "Wähle zum Koppeln einen eigenen Server aus oder melde dich auf deinem Telefon an.",

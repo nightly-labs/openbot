@@ -124,7 +124,6 @@ export const messages = {
   "server.local.deleteConfirmDescription": "OpenBot עוצר את השרת ומעביר את הסוכנים, הצ'אטים והקבצים שלו לפח.",
   "server.local.deleteDefaultDescription":
     "OpenBot יופעל מחדש. מסד הנתונים, הצ׳אטים ותיקיות הסוכנים יישמרו למשך 30 יום ואז יועברו לסל המיחזור של המערכת. קבצים משותפים, הורדות ושרתים אחרים יישארו במקומם.",
-  "server.local.cleanupPending": "לא ניתן היה להעביר את כל קובצי השרת. OpenBot ינסה שוב בהפעלה הבאה.",
   "server.local.pairingHost": "Mobile Connect משתמש בשרת {name}.",
   "server.local.pairingUnavailable": "כדי לצמד טלפון, יש לבחור שרת בבעלותך או להיכנס לחשבון בטלפון.",
   "server.local.deletedDefault": "שרת מקומי שנמחק",

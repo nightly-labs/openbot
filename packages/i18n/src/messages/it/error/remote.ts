@@ -243,8 +243,10 @@ export const messages = {
     "Alcuni file del server mancano o sono stati modificati. OpenBot non può ripristinare il server in sicurezza.",
   "error.remote.localServerShared":
     "Un altro account usa questo spazio di lavoro locale. OpenBot non può eliminarlo da questo account.",
+  "error.remote.localServerCleanupPending":
+    "OpenBot non ha potuto spostare tutti i file del server. Riproverà al prossimo avvio.",
   "error.remote.localServerBusy":
-    "Prima di eliminare il server, attendi che gli agenti su questo computer finiscano o arrestali.",
+    "Attendi che gli agenti, i flussi di lavoro e i trasferimenti di file su questo computer terminino. Poi riprova.",
   "error.remote.localServerAccountRemovalFailed":
     "Il server è eliminato sul suo computer, ma l’account lo elenca ancora. Eliminalo di nuovo per rimuoverlo dall’account.",
 } as const satisfies PartialTranslation<typeof source>;

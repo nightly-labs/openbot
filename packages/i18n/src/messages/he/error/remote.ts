@@ -227,7 +227,9 @@ export const messages = {
     "השרת במחשב הזה לא הופעל. יש לנסות שוב. אם הוא לא מופעל, יש להפעיל מחדש את OpenBot במחשב הזה.",
   "error.remote.restoreConflict": "חלק מקובצי השרת חסרים או השתנו. אין אפשרות לשחזר את השרת בבטחה.",
   "error.remote.localServerShared": "חשבון אחר משתמש בסביבת העבודה המקומית הזו. אין אפשרות למחוק אותה מהחשבון הזה.",
-  "error.remote.localServerBusy": "לפני מחיקת השרת יש להמתין לסיום פעולת הסוכנים במחשב זה או לעצור אותם.",
+  "error.remote.localServerCleanupPending": "לא ניתן היה להעביר את כל קובצי השרת. OpenBot ינסה שוב בהפעלה הבאה.",
+  "error.remote.localServerBusy":
+    "יש להמתין לסיום פעולות הסוכנים, תהליכי העבודה והעברות הקבצים במחשב זה. לאחר מכן יש לנסות שוב.",
   "error.remote.localServerNotFound": "השרת הזה אינו במחשב הזה.",
   "error.remote.localServerAccountRemovalFailed":
     "השרת נמחק במחשב שלו, אבל החשבון עדיין מציג אותו. יש למחוק אותו שוב כדי להסיר אותו מהחשבון.",

@@ -106,7 +106,8 @@ const Servers = createSimpleContext({
     );
 
     function activeServerSupportsCapability(capability: TeamCurrentCapability): boolean {
-      return serverSupportsCapability(activeServer(), capability);
+      const server = activeServer();
+      return !!server && serverSupportsCapability(server, capability);
     }
 
     createEffect(

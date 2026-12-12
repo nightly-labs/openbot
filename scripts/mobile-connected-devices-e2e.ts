@@ -239,7 +239,33 @@ try {
       desktop.getMobileConnectLink(joined)?.url === joinedLink.url &&
         desktop.getMobileConnectLink(local)?.url === localLink.url,
     );
+    for (const link of [joinedLink, localLink]) {
+      const response = await fetch(`${apiUrl}/v1/mobile-auth/redeem`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ticket: parseMobileConnectUrl(link.url)?.ticket,
+          deviceId: randomUUID(),
+          deviceName: "Phone",
+          platform: "ios",
+        }),
+      });
+      if (!response.ok) throw new Error(`The phone could not use a link (${response.status}).`);
+    }
+    const linked = await runCauseEffect(desktop.listMobileConnectedDevices(joined.hostId));
+    check(
+      "each phone identifies its own permanent link",
+      linked.length === 2 &&
+        [local, joined].every((host) =>
+          linked.some((device) => device.via === "link" && device.connectLinkHostId === host.hostId),
+        ),
+    );
     await runCauseEffect(desktop.revokeMobileConnectLink(joined));
+    const remaining = await runCauseEffect(desktop.listMobileConnectedDevices(local.hostId));
+    check(
+      "revoking a link disconnects only its phone",
+      remaining.length === 1 && remaining[0]?.connectLinkHostId === local.hostId,
+    );
     check(
       "revoking a link preserves the other server link",
       !desktop.getMobileConnectLink(joined) && desktop.getMobileConnectLink(local)?.url === localLink.url,

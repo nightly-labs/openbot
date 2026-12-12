@@ -127,7 +127,6 @@ export const messages = defineMessages("server", {
     "OpenBot stops the server and moves its agents, chats and files to the trash.",
   "server.local.deleteDefaultDescription":
     "OpenBot restarts. It keeps the database, chats and agent folders for 30 days, then moves them to the system Trash. Shared files, downloads and other servers stay in place.",
-  "server.local.cleanupPending": "OpenBot could not move all server files. It will try again the next time it starts.",
   "server.local.pairingHost": "Mobile Connect uses {name}.",
   "server.local.pairingUnavailable": "Select a server you own to pair a phone, or sign in on your phone.",
   "server.local.deletedDefault": "Deleted local server",

@@ -134,8 +134,6 @@ export const messages = {
   "server.local.deleteConfirmDescription": "OpenBot zatrzyma serwer i przeniesie jego agentów, czaty i pliki do kosza.",
   "server.local.deleteDefaultDescription":
     "OpenBot uruchomi się ponownie. Zachowa bazę danych, czaty i foldery agentów przez 30 dni, a potem przeniesie je do kosza systemowego. Pliki udostępnione, pobrane pliki i inne serwery pozostaną na miejscu.",
-  "server.local.cleanupPending":
-    "Nie udało się przenieść wszystkich plików serwera. OpenBot spróbuje ponownie przy następnym uruchomieniu.",
   "server.local.pairingHost": "Mobile Connect korzysta z serwera {name}.",
   "server.local.pairingUnavailable":
     "Aby sparować telefon, wybierz serwer, którego jesteś właścicielem, lub zaloguj się na telefonie.",

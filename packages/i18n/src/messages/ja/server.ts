@@ -128,7 +128,6 @@ export const messages = {
     "OpenBot はサーバーを停止し、エージェント、チャット、ファイルをゴミ箱に移動します。",
   "server.local.deleteDefaultDescription":
     "OpenBot は再起動します。データベース、チャット、エージェントのフォルダは 30 日間保管した後、システムのゴミ箱に移動します。共有ファイル、ダウンロード、他のサーバーはそのまま残ります。",
-  "server.local.cleanupPending": "一部のサーバーファイルを移動できませんでした。次回の起動時に再試行します。",
   "server.local.pairingHost": "Mobile Connect は {name} を使用します。",
   "server.local.pairingUnavailable":
     "自分が所有するサーバーを選択してスマートフォンをペアリングするか、スマートフォンでサインインしてください。",

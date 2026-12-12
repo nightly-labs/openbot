@@ -245,8 +245,10 @@ export const messages = {
     "Sommige serverbestanden ontbreken of zijn gewijzigd. OpenBot kan de server niet veilig herstellen.",
   "error.remote.localServerShared":
     "Een ander account gebruikt deze lokale werkruimte. OpenBot kan deze niet vanuit dit account verwijderen.",
+  "error.remote.localServerCleanupPending":
+    "OpenBot kon niet alle serverbestanden verplaatsen en probeert het bij de volgende start opnieuw.",
   "error.remote.localServerBusy":
-    "Wacht tot de agenten op deze computer klaar zijn of stop ze voordat je de server verwijdert.",
+    "Wacht tot de agents, workflows en bestandsoverdrachten op deze computer klaar zijn. Probeer het dan opnieuw.",
   "error.remote.localServerAccountRemovalFailed":
     "De server is op zijn computer verwijderd, maar het account toont hem nog. Verwijder hem opnieuw om hem uit het account te halen.",
 } as const satisfies PartialTranslation<typeof source>;

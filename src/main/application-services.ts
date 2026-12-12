@@ -935,6 +935,7 @@ function computerUseCapability(state: ComputerUseState): CapabilityState {
 }
 
 interface MessagingServicesContext {
+  workspaceData: string;
   teardown: TeardownRegistry;
   secretCipher: SecretStorageCipher;
   centralAuth: CentralAuthManager;
@@ -956,6 +957,7 @@ function resolveSessionProxy(url: string): Effect.Effect<string> {
 }
 
 async function createMessagingServices({
+  workspaceData,
   teardown,
   secretCipher,
   centralAuth,
@@ -967,7 +969,7 @@ async function createMessagingServices({
   openLink,
 }: MessagingServicesContext): Promise<{ messaging: MessagingService; signalIngress: SignalIngress }> {
   const messagingCredentials = new MessagingCredentialStore(
-    join(app.getPath("userData"), MESSAGING_CREDENTIAL_FILE),
+    join(workspaceData, MESSAGING_CREDENTIAL_FILE),
     secretCipher,
   );
   const messagingCredentialLoadError = await Effect.runPromise(messagingCredentials.load());
@@ -993,7 +995,7 @@ async function createMessagingServices({
     issueIngressTickets: (hostId, routes, ingressHome) =>
       centralAuth.issueIngressTickets(hostId, routes, ingressHome).pipe(toRemoteWorkflowError),
     issueGitHubRoute,
-    queueKey: () => loadIngressQueueKey(join(app.getPath("userData"), INGRESS_QUEUE_KEY_FILE), secretCipher),
+    queueKey: () => loadIngressQueueKey(join(workspaceData, INGRESS_QUEUE_KEY_FILE), secretCipher),
     resolveProxy: resolveSessionProxy,
   });
   teardown.push(TEARDOWN_ORDER.signalIngress, "the Signal ingress socket", () =>
@@ -1001,7 +1003,7 @@ async function createMessagingServices({
   );
   const developmentSlackCallbackPort = app.isPackaged ? 0 : Number(process.env.OPENBOT_DEV_SLACK_CALLBACK_PORT ?? 0);
   const whatsapp = new WhatsAppRuntime({
-    root: join(app.getPath("userData"), "whatsapp"),
+    root: join(workspaceData, "whatsapp"),
     createSocket: (config) => makeWASocket(config),
     makeSignalRepository: makeOpenBotSignalRepository,
   });
@@ -1032,8 +1034,8 @@ async function createMessagingServices({
       whatsAppDriver({ runtime: whatsapp }),
       whatsAppAgentDriver({ runtime: whatsappAgent }),
     ],
-    downloadsRoot: join(app.getPath("userData"), "messaging-downloads"),
-    statusPath: join(app.getPath("userData"), "openbot-messaging-status-v1.json"),
+    downloadsRoot: join(workspaceData, "messaging-downloads"),
+    statusPath: join(workspaceData, "openbot-messaging-status-v1.json"),
     ingress: signalIngress,
     whatsapp,
     whatsappAgent,
@@ -1451,6 +1453,11 @@ export async function createApplicationServices({
             SERVER_AUDIT_FILE,
             AGENT_ACCESS_FILE,
             ROUTINE_FEED_FILE,
+            MESSAGING_CREDENTIAL_FILE,
+            INGRESS_QUEUE_KEY_FILE,
+            "whatsapp",
+            "messaging-downloads",
+            "openbot-messaging-status-v1.json",
           ],
           trash: (path) => shell.trashItem(path),
           warn: (cause) => logger.warn("Could not finish the default server file operation.", toLogValue(cause)),
@@ -3063,6 +3070,7 @@ export async function createApplicationServices({
     (path) => centralAuth.resolveApiUrl(path),
   );
   const { messaging, signalIngress } = await createMessagingServices({
+    workspaceData,
     teardown,
     secretCipher,
     centralAuth,
@@ -3293,7 +3301,7 @@ export async function createApplicationServices({
     githubRelay.stop();
     await Effect.runPromise(eventsRuntime.stop());
   });
-  if (developmentRemoteRole) {
+  if (developmentRemoteRole && !defaultServerDeleted) {
     await runCauseEffect(
       applyDevelopmentRemoteAccount({
         role: developmentRemoteRole,
@@ -4597,7 +4605,10 @@ export async function createApplicationServices({
               team: teamStore,
               user: () => centralAuth.getSignedInUser(),
               agents: () => store.list(),
-              busy: () => service.hasRunningTurn(),
+              busy: () =>
+                service.workBeforeRestart().length > 0 ||
+                workflowRuntime.working() ||
+                remoteServers.hasActiveTransfers(),
             },
             restartApp: restartAfterServerDeletion,
           },
@@ -4662,7 +4673,7 @@ export async function createApplicationServices({
   await runCauseEffect(remoteServers.initialize());
   performance.mark("openbot:services.remote-servers");
   criticalActionTargets = { agents: service, host, remoteServers };
-  if (developmentRemoteRole) {
+  if (developmentRemoteRole && !defaultServerDeleted) {
     await runCauseEffect(remoteServers.awaitHostDirectory());
     await runCauseEffect(
       startDevelopmentRemoteRole({

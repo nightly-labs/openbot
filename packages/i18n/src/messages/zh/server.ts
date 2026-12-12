@@ -119,7 +119,6 @@ export const messages = {
   "server.local.deleteConfirmDescription": "OpenBot 会停止该服务器，并将其助手、对话和文件移到回收站。",
   "server.local.deleteDefaultDescription":
     "OpenBot 将重新启动。数据库、聊天和智能体文件夹将保留 30 天，随后移至系统回收站。共享文件、下载内容和其他服务器保持不变。",
-  "server.local.cleanupPending": "OpenBot 未能移动所有服务器文件。下次启动时将重试。",
   "server.local.pairingHost": "Mobile Connect 使用 {name}。",
   "server.local.pairingUnavailable": "请选择你拥有的服务器来配对手机，或直接在手机上登录。",
   "server.local.deletedDefault": "已删除的本地服务器",

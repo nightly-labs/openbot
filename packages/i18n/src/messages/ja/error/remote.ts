@@ -246,8 +246,10 @@ export const messages = {
     "一部のサーバーファイルが存在しないか、変更されています。OpenBot はサーバーを安全に復元できません。",
   "error.remote.localServerShared":
     "別のアカウントがこのローカルワークスペースを使用しています。このアカウントからは削除できません。",
+  "error.remote.localServerCleanupPending":
+    "一部のサーバーファイルを移動できませんでした。次回の起動時に再試行します。",
   "error.remote.localServerBusy":
-    "このコンピューターのエージェントが終了するのを待つか、停止してからサーバーを削除してください。",
+    "このコンピューターのエージェントの処理、ワークフロー、ファイル転送が完了してから、もう一度お試しください。",
   "error.remote.localServerAccountRemovalFailed":
     "サーバーはそのコンピュータで削除されましたが、アカウントにはまだ表示されています。アカウントから外すには、もう一度削除してください。",
 } as const satisfies PartialTranslation<typeof source>;

@@ -122,8 +122,6 @@ export const messages = {
     "OpenBot stopt de server en verplaatst de agents, chats en bestanden ervan naar de prullenbak.",
   "server.local.deleteDefaultDescription":
     "OpenBot start opnieuw op. Na 30 dagen verplaatst OpenBot de database, chats en agentmappen naar de prullenbak van het systeem. Gedeelde bestanden, downloads en andere servers blijven staan.",
-  "server.local.cleanupPending":
-    "OpenBot kon niet alle serverbestanden verplaatsen en probeert het bij de volgende start opnieuw.",
   "server.local.pairingHost": "Mobile Connect gebruikt {name}.",
   "server.local.pairingUnavailable":
     "Selecteer een eigen server om een telefoon te koppelen of meld je aan op je telefoon.",

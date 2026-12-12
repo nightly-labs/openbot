@@ -133,8 +133,6 @@ export const messages = {
   "server.local.deleteConfirmDescription": "OpenBot остановит сервер и переместит его агентов, чаты и файлы в корзину.",
   "server.local.deleteDefaultDescription":
     "OpenBot перезапустится. Через 30 дней он переместит базу данных, чаты и папки агентов в системную корзину. Общие файлы, загрузки и другие серверы останутся на месте.",
-  "server.local.cleanupPending":
-    "Не удалось переместить все файлы сервера. OpenBot повторит попытку при следующем запуске.",
   "server.local.pairingHost": "Mobile Connect использует сервер {name}.",
   "server.local.pairingUnavailable":
     "Чтобы подключить телефон, выберите свой сервер или войдите в аккаунт на телефоне.",

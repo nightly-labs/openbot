@@ -131,8 +131,6 @@ export const messages = {
     "O OpenBot para o servidor e move os agentes, chats e arquivos dele para a lixeira.",
   "server.local.deleteDefaultDescription":
     "O OpenBot reinicia. Ele mantém o banco de dados, as conversas e as pastas dos agentes por 30 dias e depois os envia para a lixeira do sistema. Os arquivos compartilhados, os downloads e os outros servidores permanecem no lugar.",
-  "server.local.cleanupPending":
-    "O OpenBot não conseguiu mover todos os arquivos do servidor. Ele tentará de novo na próxima inicialização.",
   "server.local.pairingHost": "O Mobile Connect usa {name}.",
   "server.local.pairingUnavailable":
     "Selecione um servidor seu para parear um celular ou entre na sua conta pelo celular.",

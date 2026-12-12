@@ -130,7 +130,6 @@ export const messages = {
   "server.local.deleteConfirmDescription": "يوقف OpenBot الخادم وينقل وكلاءه ودردشاته وملفاته إلى سلة المهملات.",
   "server.local.deleteDefaultDescription":
     "يُعاد تشغيل OpenBot. يحتفظ بقاعدة البيانات والمحادثات ومجلدات الوكلاء لمدة 30 يومًا ثم ينقلها إلى سلة مهملات النظام. تبقى الملفات المشتركة والتنزيلات والخوادم الأخرى في مكانها.",
-  "server.local.cleanupPending": "تعذّر على OpenBot نقل جميع ملفات الخادم. سيعيد المحاولة عند التشغيل التالي.",
   "server.local.pairingHost": "يستخدم Mobile Connect الخادم {name}.",
   "server.local.pairingUnavailable": "اختر خادمًا تملكه لإقران هاتف أو سجّل الدخول من هاتفك.",
   "server.local.deletedDefault": "الخادم المحلي المحذوف",

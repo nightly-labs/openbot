@@ -123,7 +123,6 @@ export const messages = {
   "server.local.deleteConfirmDescription": "OpenBot이 서버를 중지하고 에이전트, 채팅, 파일을 휴지통으로 옮겨요.",
   "server.local.deleteDefaultDescription":
     "OpenBot이 다시 시작됩니다. 데이터베이스, 채팅, 에이전트 폴더를 30일간 보관한 후 시스템 휴지통으로 옮깁니다. 공유 파일, 다운로드 및 다른 서버는 그대로 유지됩니다.",
-  "server.local.cleanupPending": "일부 서버 파일을 이동하지 못했습니다. 다음 시작 시 다시 시도합니다.",
   "server.local.pairingHost": "Mobile Connect는 {name} 서버를 사용합니다.",
   "server.local.pairingUnavailable": "소유한 서버를 선택하여 휴대폰을 페어링하거나 휴대폰에서 로그인하세요.",
   "server.local.deletedDefault": "삭제된 로컬 서버",

@@ -132,8 +132,6 @@ export const messages = {
     "OpenBot arrête le serveur et place ses agents, discussions et fichiers dans la corbeille.",
   "server.local.deleteDefaultDescription":
     "OpenBot redémarre. Il conserve la base de données, les discussions et les dossiers des agents pendant 30 jours, puis les place dans la corbeille du système. Les fichiers partagés, les téléchargements et les autres serveurs restent en place.",
-  "server.local.cleanupPending":
-    "OpenBot n’a pas pu déplacer tous les fichiers du serveur. Il réessaiera au prochain démarrage.",
   "server.local.pairingHost": "Mobile Connect utilise {name}.",
   "server.local.pairingUnavailable":
     "Choisissez un serveur qui vous appartient pour associer un téléphone ou connectez-vous sur votre téléphone.",

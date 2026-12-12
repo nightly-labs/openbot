@@ -24,6 +24,7 @@ export function DefaultServerRecovery(props: { compact?: boolean }) {
   const label = () => (discard() ? t("server.local.discard") : t("server.local.restore"));
   const description = () => (discard() ? t("server.local.discardDescription") : t("server.local.restoreDescription"));
   function close() {
+    if (discard() && error()) refreshRecovery();
     setOperation(null);
     setError(null);
   }
