@@ -1744,6 +1744,23 @@ export class TurnLifecycle {
     });
   }
 
+  #keepsChannelTaskForBackup(
+    agentId: string,
+    turnId: string,
+    deliveries: readonly DeliveryContext[],
+    causeCode: CauseCode | undefined,
+  ): Effect.Effect<boolean> {
+    const [only] = deliveries;
+    if (
+      deliveries.length !== 1 ||
+      only?.channelId === undefined ||
+      causeCode === "empty_answer" ||
+      this.#answeredInTurn(agentId, turnId, only.delivery)
+    )
+      return Effect.succeed(false);
+    return this.#hooks.keepChannelDelivery(only.delivery.id);
+  }
+
   #answeredInTurn(agentId: string, turnId: string, delivery: QueueDelivery): boolean {
     return (
       delivery.sender.kind === "agent" &&
@@ -3412,9 +3429,10 @@ export class TurnLifecycle {
         (mayRunAgain || mayContinue) &&
         failedKey !== null &&
         deliveries.length > 0 &&
-        !channelTask &&
         deliveries.every(({ delivery }) => !this.#failoverRetries.get(delivery.id)?.has(failedKey)) &&
-        backupTakes();
+        backupTakes() &&
+        (!channelTask ||
+          (yield* this.#keepsChannelTaskForBackup(agentId, turnId, deliveries, failover?.context.causeCode)));
       const answeredDeliveries = movesToBackup
         ? deliveries.filter(({ delivery }) => this.#answeredInTurn(agentId, turnId, delivery))
         : [];
