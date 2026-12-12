@@ -150,7 +150,9 @@ const turn = (message) => {
       ? "QUIET-HANG"
       : text.includes("quiet-teammate-loop")
         ? "QUIET-LOOP"
-        : "QUIET-NOTE";
+        : text.includes("quiet-teammate-spent")
+          ? "QUIET-SPENT"
+          : "QUIET-NOTE";
     callTool(message, "send_message", { recipientAgentIds: [worker], text: note + " The build is live.", expectsReply: false }, () => {
       finish(message, "Sent.");
       active = null;
@@ -172,6 +174,17 @@ const turn = (message) => {
         }, ${BACKGROUND_END_MS});
       }),
     );
+    return;
+  }
+  if (text.includes("QUIET-SPENT")) {
+    begin(message, "");
+    let left = 4;
+    const call = () => callTool(message, "routine_no_update", {}, () => {
+      left -= 1;
+      if (left > 0) call();
+      else log({ event: "spent-silent" });
+    });
+    call();
     return;
   }
   if (text.includes("QUIET-LOOP")) {
@@ -519,6 +532,45 @@ try {
     "The refusals come right after the first quiet call.",
   );
   assert.ok(loopResults.length < 20, "The loop ends after a few calls.");
+  rmSync(workerReady, { force: true });
+  const spentWorker = await runCauseEffect(
+    agents.createAgent({
+      name: "Spent worker",
+      description: "Waits for a background subagent, then stops after the refusals.",
+      avatarSeed: "quiet-spent-worker",
+      avatarHue: null,
+      initialMessage: "quiet-worker",
+      provider: "claude",
+      model: CLAUDE_MODEL,
+    }),
+  );
+  writeFileSync(workerIdFile, spentWorker.id);
+  await waitFor("the spent worker to start its background subagent", () => existsSync(workerReady));
+  await waitFor("the spent worker's first turn to end", () =>
+    deliveries(spentWorker.id).every((delivery) => delivery.status === "completed"),
+  );
+  await runCauseEffect(
+    agents.createAgent({
+      name: "Spent teammate",
+      description: "Sends the spent worker an update.",
+      avatarSeed: "quiet-spent-teammate",
+      avatarHue: null,
+      initialMessage: "quiet-teammate-spent",
+      provider: "claude",
+      model: CLAUDE_MODEL,
+    }),
+  );
+  const spentPid = (
+    await waitFor("the spent worker to use up its refusals", () =>
+      events().find((entry) => entry.event === "spent-silent"),
+    )
+  ).pid;
+  await new Promise((done) => setTimeout(done, QUIET_END_AFTER_WORK_MS + 5_000));
+  report.events = events();
+  assert.ok(
+    !report.events.some((entry) => entry.event === "interrupt" && entry.pid === spentPid),
+    "OpenBot does not stop a turn that stops calling after its refusals while background work runs.",
+  );
   report.passed = true;
 } catch (error) {
   report.events = events();
