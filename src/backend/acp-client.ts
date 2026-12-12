@@ -287,6 +287,8 @@ const stoppedSessionPrompts = new Map<string, StoppedSessionPrompts>();
 
 const ACP_WORK_HOLD_QUIET_RELEASE_MS = 10 * 60_000;
 
+const ACP_QUIET_TURN_SETTLE_MS = 30_000;
+
 const ACP_BACKGROUND_TURN_QUIET_MS = 15_000;
 
 interface ShownTail {
@@ -376,6 +378,7 @@ interface AcpTurn {
   readonly steerLock: Semaphore.Semaphore;
   readonly unreadSteers: Map<string, boolean>;
   lastActivityAt: number;
+  replyActivityAt: number;
   modelRetries: number;
   answered: boolean;
   answer: Deferred.Deferred<void>;
@@ -2964,6 +2967,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       steerLock: Semaphore.makeUnsafe(1),
       unreadSteers: new Map(),
       lastActivityAt: Date.now(),
+      replyActivityAt: Date.now(),
       modelRetries: 0,
       answered: false,
       answer: Deferred.makeUnsafe(),
@@ -3349,15 +3353,43 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       this.#flavor.sdkHarness?.answerIsFailure.test(turn.text) === true;
     if (!this.#flavor.wakesAfterPromptEnds || !this.#steersByPrompt || turn.stopped || turn.quietNoUpdate || failed)
       return "";
-    return [...turn.toolItems.values()]
-      .filter(
-        (item) =>
-          item.toolKind === "execute" &&
-          item.status === "in_progress" &&
-          !(isRecord(item.arguments) && item.arguments.IsDaemon === true),
-      )
-      .map((item) => item.id)
-      .join("\n");
+    return runningCommandIds(turn).join("\n");
+  }
+
+  readonly #settleQuietTurn = Effect.fn("AcpAgentClient.settleQuietTurn")(function* (
+    this: AcpAgentClient,
+    thread: AcpThread,
+    turn: AcpTurn,
+  ) {
+    turn.replyActivityAt = Date.now();
+    for (;;) {
+      const quietFor = Date.now() - turn.replyActivityAt;
+      if (quietFor < ACP_QUIET_TURN_SETTLE_MS) {
+        yield* Effect.sleep(ACP_QUIET_TURN_SETTLE_MS - quietFor);
+        continue;
+      }
+      if (thread.activeTurn !== turn || turn.completing || turn.stopped || !turn.quietNoUpdate) return;
+      if (turn.toolItems.size === 0 || turn.providerError !== null || turn.failureCause !== null) return;
+      if (!this.#heldOnlyByCommands(turn)) {
+        turn.replyActivityAt = Date.now();
+        continue;
+      }
+      if (turn.task) yield* Fiber.interrupt(turn.task);
+      if (thread.activeTurn !== turn || turn.completing) return;
+      yield* this.#completeTurn(thread, turn, "completed", null);
+      return;
+    }
+  });
+
+  #heldOnlyByCommands(turn: AcpTurn): boolean {
+    return (
+      turn.waitingOnUser === 0 &&
+      turn.openbotToolCalls === 0 &&
+      !turn.compacting &&
+      !turn.awaitingCommands &&
+      turn.steerReplies.length === 0 &&
+      [...turn.toolItems.values()].every((item) => item.toolKind === "execute" && item.status === "in_progress")
+    );
   }
 
   readonly #awaitSessionChange = Effect.fn("AcpAgentClient.awaitSessionChange")(function* (
@@ -3809,6 +3841,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     } else if (active && ++active.modelRetries === 1) {
       active.lastActivityAt = Date.now();
     }
+    if (active && !reportsCommandProgress(active, update)) active.replyActivityAt = Date.now();
     if (update.sessionUpdate === "config_option_update") {
       thread.configOptions = update.configOptions;
       this.#publishSessionSettings(thread);
@@ -5158,7 +5191,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       status === "completed" &&
       !turn.stopped &&
       [...turn.toolItems.values()].some((item) => item.status === "in_progress");
-    const heldCommands = workRuns ? this.#backgroundCommands(turn).split("\n").filter(Boolean) : [];
+    const heldCommands = !workRuns
+      ? []
+      : turn.quietNoUpdate
+        ? runningCommandIds(turn)
+        : this.#backgroundCommands(turn).split("\n").filter(Boolean);
     if (turn.stopped) thread.workHold?.commands.clear();
     const commands = thread.wakesAfterCommands && status === "completed" ? this.#backgroundCommands(turn) : "";
     const commandWake = commands !== "" && !(turn.wake && commands === this.#selfWakes.get(thread)?.commands);
@@ -5761,7 +5798,13 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       );
     if (!isDynamicToolResult(result))
       return yield* providerFailure(new Error("OpenBot returned an invalid dynamic tool result."));
-    if (turn?.id === params.turnId && params.tool === ROUTINE_NO_UPDATE_TOOL) turn.quietNoUpdate = endsQuiet(result);
+    if (turn?.id === params.turnId && params.tool === ROUTINE_NO_UPDATE_TOOL) {
+      const settles = !turn.quietNoUpdate && this.#flavor.promptOpenForBackgroundTasks === true;
+      turn.quietNoUpdate = endsQuiet(result);
+      const thread = this.#threads.get(params.threadId);
+      if (settles && turn.quietNoUpdate && thread)
+        yield* Effect.forkIn(this.#settleQuietTurn(thread, turn), this.#scope);
+    }
     return yield* providerSync(() => result);
   });
 
@@ -6024,6 +6067,26 @@ function callsNoUpdateTool(thread: AcpThread, title: string | null | undefined):
       namespace.tools.some((tool) => tool.name === ROUTINE_NO_UPDATE_TOOL) &&
       title != null &&
       namesBridgeTool(title, namespace.name, ROUTINE_NO_UPDATE_TOOL),
+  );
+}
+
+function runningCommandIds(turn: AcpTurn): string[] {
+  return [...turn.toolItems.entries()]
+    .filter(
+      ([, item]) =>
+        item.toolKind === "execute" &&
+        item.status === "in_progress" &&
+        !(isRecord(item.arguments) && item.arguments.IsDaemon === true),
+    )
+    .map(([id]) => id);
+}
+
+function reportsCommandProgress(turn: AcpTurn, update: SessionUpdate): boolean {
+  return (
+    update.sessionUpdate === "tool_call_update" &&
+    update.status !== "completed" &&
+    update.status !== "failed" &&
+    turn.toolItems.get(update.toolCallId)?.toolKind === "execute"
   );
 }
 
