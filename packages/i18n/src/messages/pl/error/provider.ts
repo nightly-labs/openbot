@@ -533,7 +533,7 @@ export const messages = {
   "error.provider.geminiOtherDeviceUseCode":
     "Gemini może pokazać stronę logowania tylko na komputerze, na którym działa. Wybierz „Zaloguj się kodem”, otwórz link na dowolnym urządzeniu, a potem wklej kod.",
   "error.provider.geminiOtherDeviceAccount":
-    "Gemini może pokazać stronę logowania tylko na komputerze, na którym działa. Dodaj to konto na tamtym komputerze.",
+    "Gemini może pokazać stronę logowania tylko na komputerze, na którym działa. Wybierz „Dodaj konto kodem”, otwórz link na dowolnym urządzeniu, a potem wklej kod.",
   "error.provider.geminiBrowserUnavailable":
     "Gemini nie otworzył strony logowania. Zainstaluj przeglądarkę i xdg-utils, a potem połącz się z sesji pulpitu na tym hoście. Serwer bez pulpitu nie może ukończyć tego logowania.",
   "error.provider.geminiBrowserOpenFailed":

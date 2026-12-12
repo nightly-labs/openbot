@@ -118,6 +118,70 @@ Not confirmed. The 12-04 peak measure has no per-host repeat data.
 
 The total is probably much less than the ~300 q/min target.
 
+## Activity report and pool poll
+
+The `hosted-lifecycle` member of `TRUTH_ADD_BACK_CUTS` (see
+[Add-back cuts](host-truth-shadow.md#add-back-cuts)) changes two more paths. The production Worker
+has 128 text bindings, so this cut uses the existing variable. Production does not have the cut.
+`env.test` has it. Code: `reportActivity` and `poolAssignment` in `hosted-server-service.ts`. Test:
+`bun run test:hosted-server-d1-cuts`.
+
+| Path | Cut off | Cut on |
+| --- | --- | --- |
+| `POST /v2/hosting/servers/:id/activity` | a primary `SELECT` of the full row, then an `UPDATE` | one `UPDATE ... RETURNING` that has the session check and the change check in its `WHERE` |
+| `POST /v2/hosting/pool/assignment` | a replica read of `operator_hosts`, then a replica read of the claimed server | one replica read of `operator_hosts` with an `EXISTS` for the claim |
+
+### Activity report
+
+The `UPDATE` has the same session check as the old `SELECT`: the server is not `deleted`, and its
+`auth_session_id` is the sign-in of the token, not revoked and not expired. It changes a row only
+when the report has use and the server is `running`, or when the new `next_run_at` is different.
+`RETURNING` gives the columns that the lease extension reads. When the `UPDATE` changes no row, the
+old path runs: it reads the row, gives 404 when there is no row, and stops when there is no change.
+
+Why it is safe:
+
+- The `UPDATE` does not change `desired_state`. It sets `last_active_at` only when `desired_state`
+  is `running`, as before. So a report can not wake an idle server, and can not keep a `stopped`
+  or `deleted` server active. A stop and a delete take effect as before.
+- A revoked or expired session, a deleted server and an unknown server change no row and get 404
+  from the old path.
+- The `next_run_at` value has the same rules: a report with no `nextRunAt` keeps the stored value,
+  and a time that is not in the future, or more than 400 days ahead, is stored as null.
+- Billing does not read these columns.
+
+A report with no change costs 2 statements, not 1. The host sends a report only for new use or a
+new routine time (`src/main/hosted-server-activity.ts`), so this is rare.
+
+### Pool poll
+
+The poll asks the replica for the machine and for a claim in one query. When the token matches and
+the replica shows no claim, the answer is `waiting`, as before. When the replica shows a claim, the
+Worker reads the claim from the primary, as before. When the token does not match on the replica,
+the old primary read of `operator_hosts` and the old replica claim read run. The `seen_at` write
+does not change.
+
+Why it is safe: the old path also gave `waiting` when the replica showed no claim. A claim is used
+only after the primary read and the claim hash check.
+
+### Expected saving
+
+Measured on 2026-12-11 13:50-14:50Z (weekday peak):
+
+- Activity: 43 reports a minute with status 204. Almost each report writes. The cut removes the
+  `SELECT` (45.8 q/min on the primary). The `UPDATE` (51.5 q/min) stays.
+- Pool: 157 polls a minute from about 26 pool machines (one poll each 10 s). The replica reads run
+  with `first-unconstrained`, and about 20 % of them run on the primary: the claim read of a poll
+  with no claim shows 35.8 q/min on the primary and 139.5 q/min on replicas. The cut removes this
+  read: about 36 q/min on the primary and 140 q/min on replicas.
+
+Total: about 80 q/min on the primary. The activity part grows with the hosted servers in use. The
+pool part grows with the number of pool machines.
+
+### Rollback of the cut
+
+Remove `hosted-lifecycle` from `TRUTH_ADD_BACK_CUTS` and deploy. The cut keeps no state.
+
 ## Rollback
 
 Set `HOSTED_SERVER_D1_CUTS` to `off` and deploy. Old cache entries end in 60 s and are not read

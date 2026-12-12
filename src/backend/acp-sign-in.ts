@@ -36,6 +36,10 @@ function serverText(error: unknown): string | null {
 
 const AGY_NO_BROWSER = "No browser is available here";
 
+const AGY_BROWSER_OPEN_FAILED = /couldn't open a web browser/iu;
+
+const AGY_GOOGLE_SIGN_IN_METHOD = "oauth-personal";
+
 export const NETWORK_FAILURE_TEXT =
   /\blookup [\w-]+(?:\.[\w-]+)+\.? on \S+: |\bdial (?:tcp|udp)[46]?\b|\bconnect: (?:connection refused|connection timed out|network is unreachable|no route to host)\b|\bi\/o timeout\b|\bno such host\b|\bserver misbehaving\b|\berror sending request for url\b|\bdns error\b|\btcp connect error\b|\bgetaddrinfo\b|\bfetch failed\b|\b(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH)\b/iu;
 
@@ -207,7 +211,12 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
             return fail(
               new ProviderSignInError({ message: sourceText("error.provider.acpSignOutFailedReason", { reason }) }),
             );
-          if (!options.logoutOnly && text?.includes(AGY_NO_BROWSER))
+          if (
+            !options.logoutOnly &&
+            text &&
+            (text.includes(AGY_NO_BROWSER) ||
+              (options.methodId === AGY_GOOGLE_SIGN_IN_METHOD && AGY_BROWSER_OPEN_FAILED.test(text)))
+          )
             return signInFailed(sourceText("error.provider.geminiNoBrowserUseCode"));
           if (!options.logoutOnly && text && NETWORK_FAILURE_TEXT.test(text)) {
             logger.warn("An ACP sign-in could not reach the provider's service.", { reason });
