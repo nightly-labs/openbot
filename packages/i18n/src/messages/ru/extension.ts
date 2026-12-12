@@ -29,4 +29,6 @@ export const messages = {
   "extension.signIn.expiredTitle": "Срок запроса истёк",
   "extension.signIn.expiredBody": "Никто не ответил за 5 минут. Никто не вошёл.",
   "extension.signIn.rateLimited": "Слишком много запросов на вход. Повторите через {minutes} мин.",
+  "extension.signIn.appHint":
+    "Запрос получают только приложения OpenBot с введённой почтой. В OpenBot проверьте почту в разделе Настройки → Профиль. Если запросы на вход там отложены, нажмите «Включить снова».",
 } as const satisfies PartialTranslation<typeof source>;

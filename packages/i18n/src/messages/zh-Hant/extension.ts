@@ -30,4 +30,6 @@ export const messages = {
   "extension.signIn.expiredTitle": "請求已過期",
   "extension.signIn.expiredBody": "5 分鐘內無人回應。沒有人登入。",
   "extension.signIn.rateLimited": "登入請求過多。請在 {minutes} 分鐘後重試。",
+  "extension.signIn.appHint":
+    "只有使用你輸入的電子郵件的 OpenBot 應用會收到請求。請在 OpenBot 的「設定 → 個人資料」中檢查電子郵件。如果那裡的登入請求已暫停，請點選「重新開啟」。",
 } as const satisfies PartialTranslation<typeof source>;
