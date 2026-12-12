@@ -358,6 +358,7 @@ const WHEEL_PAN_SPEED = 0.5;
 const PINCH_ZOOM_RATE = 0.007;
 const WHEEL_ZOOM_RATE = 0.002;
 const WHEEL_ZOOM_MAX = Math.log(ZOOM_STEP);
+const WHEEL_GESTURE_GAP = 150;
 const FOLLOW_ZONE = 0.25;
 const FOLLOW_EASE = 180;
 const BUILD_START = 240;
@@ -532,6 +533,39 @@ const NO_DRAG = [
   "[role=tab]",
   ".ui-seek-slider",
 ].join(", ");
+
+const SCROLL_OVERFLOW = new Set(["auto", "scroll"]);
+
+function scrollsToward(element: HTMLElement, dx: number, dy: number) {
+  const roomY = element.scrollHeight - element.clientHeight;
+  const roomX = element.scrollWidth - element.clientWidth;
+  const alongY = dy !== 0 && roomY > 1;
+  const alongX = dx !== 0 && roomX > 1;
+  if (!alongY && !alongX) return false;
+  const style = getComputedStyle(element);
+  if (
+    alongY &&
+    SCROLL_OVERFLOW.has(style.overflowY) &&
+    (dy > 0 ? element.scrollTop < roomY - 1 : element.scrollTop > 1)
+  )
+    return true;
+  if (!alongX || !SCROLL_OVERFLOW.has(style.overflowX)) return false;
+  const [min, max] = style.direction === "rtl" ? [-roomX, 0] : [0, roomX];
+  return dx > 0 ? element.scrollLeft < max - 1 : element.scrollLeft > min + 1;
+}
+
+function scrollsInNode(target: EventTarget | null, dx: number, dy: number) {
+  if (!(target instanceof Element)) return false;
+  const node = target.closest("[data-node-id]");
+  for (
+    let element: Element | null = target;
+    node && element && node.contains(element);
+    element = element.parentElement
+  ) {
+    if (element instanceof HTMLElement && scrollsToward(element, dx, dy)) return true;
+  }
+  return false;
+}
 
 function CanvasNodeView(props: { node: CanvasItem; trigger: WorkflowTriggerState | undefined }) {
   const node = untrack(() => props.node);
@@ -2972,6 +3006,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       | undefined;
     let space = false;
     let typeInto: (TypingField & { id: string }) | undefined;
+    let wheelGesture = { scrolls: false, until: 0 };
     const onResize = new ResizeObserver(() => {
       setViewSize(view());
       if (!cameraMoved) fitView(false);
@@ -2987,6 +3022,14 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
         event.target.closest(event.ctrlKey ? "[data-wfn-portal]" : "textarea, .wfn-name-field, [data-wfn-portal]")
       )
         return;
+      if (!event.ctrlKey && !event.metaKey) {
+        const scrolls =
+          event.timeStamp < wheelGesture.until
+            ? wheelGesture.scrolls
+            : scrollsInNode(event.target, event.deltaX, event.deltaY);
+        wheelGesture = { scrolls, until: event.timeStamp + WHEEL_GESTURE_GAP };
+        if (scrolls) return;
+      }
       event.preventDefault();
       const unit =
         event.deltaMode === WheelEvent.DOM_DELTA_LINE
