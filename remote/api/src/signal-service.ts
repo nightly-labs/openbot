@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { googleAppsCharged } from "@openbot/contracts/google-apps-usage";
+import { googleAppsTierChanged } from "@openbot/contracts/google-apps-usage";
 import type { DiscordDelivery } from "@openbot/contracts/signal-protocol/discord-api";
 import { DISCORD_ROUTE_GUILDS_LIMIT, type DiscordRouteGuild } from "@openbot/contracts/signal-protocol/discord-route";
 import {
@@ -1314,7 +1314,7 @@ export class SignalService {
     if (known !== undefined || this.#googleMcpUnits.size < MAXIMUM_GOOGLE_MCP_ACCOUNTS)
       this.#googleMcpUnits.set(key, unitsToday);
     const grewOverLimit =
-      googleAppsCharged(day.slice(0, 7)) && known !== undefined && known >= dailyUnits && usage.units > known;
+      googleAppsTierChanged(day.slice(0, 7)) && known !== undefined && known >= dailyUnits && usage.units > known;
     return { dailyUnits, unitsToday, overLimit: grewOverLimit };
   }
 

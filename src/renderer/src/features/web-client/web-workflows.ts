@@ -526,6 +526,7 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
       return keptPicture(fileId, file, mimeType, null);
     },
     githubSupported,
+    githubManageSupported: () => githubSupported() && options.admin(),
     mediaSupported: () => has(WORKFLOWS_MEDIA_CAPABILITY),
     clipsSupported,
     mediaAccountSupported: () => has(WORKFLOWS_MEDIA_CAPABILITY) && has(WORKFLOWS_MEDIA_ACCOUNT_CAPABILITY),

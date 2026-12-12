@@ -2,10 +2,10 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/provider";
 
 export const messages = {
-  "status.provider.downloadStopped": "Download interrotto. Riprova.",
-  "status.provider.downloadFailed": "Download non riuscito. Riprova.",
+  "status.provider.downloadStopped": "Il download si è fermato. Riprova.",
+  "status.provider.downloadFailed": "Il download è fallito. Riprova.",
   "status.provider.updateWaiting": "L'aggiornamento parte quando finisce il turno in corso.",
-  "status.provider.confirmContinue": "Continua",
+  "status.provider.confirmContinue": "Prosegui",
   "status.provider.confirmCancel": "Annulla",
   "status.provider.retryUnreachable":
     "{provider} non riesce a connettersi al suo server. Tentativo {attempt} di {maxAttempts}.",

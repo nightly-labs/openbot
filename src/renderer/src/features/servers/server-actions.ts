@@ -160,7 +160,9 @@ export function useServerActions() {
   }
 
   function onThisComputer(serverId: string): boolean {
-    return servers().some((server) => server.id === serverId && server.thisComputer === true);
+    return servers().some(
+      (server) => server.id === serverId && (server.kind === "local" || server.thisComputer === true),
+    );
   }
 
   const callbacks = {

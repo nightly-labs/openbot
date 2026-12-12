@@ -2541,6 +2541,10 @@ export const messages = {
   "mobile.server.dashboard.moveUp": "نقل لأعلى",
   "mobile.server.dashboard.moveDown": "نقل لأسفل",
   "mobile.server.dashboard.chartUnavailable": "لا يمكن عرض الرسم البياني.",
+  "mobile.server.dashboard.up": "ارتفاع",
+  "mobile.server.dashboard.down": "انخفاض",
+  "mobile.server.dashboard.flat": "بلا تغيير",
+  "mobile.server.dashboard.trend": "الاتجاه",
   "mobile.server.dashboard.autoUpdate": "يتحدّث تلقائيًا",
   "mobile.server.dashboard.autoUpdateFailed": "فشل آخر تحديث تلقائي",
   "mobile.server.dashboard.source": "{agent} · «{request}»",
@@ -2576,6 +2580,8 @@ export const messages = {
   "mobile.server.googleApps.stoppedCredits": "توقفت استدعاءات تطبيقات Google. لم يبقَ للخادم أي رصيد.",
   "mobile.server.googleApps.pricing":
     "تتشارك كل تطبيقات Google على هذا الخادم {free} استدعاء مجانيًا كل شهر. بعد ذلك، رصيد واحد = {perCredit} استدعاء. يُحسب البحث {search} استدعاءات.",
+  "mobile.server.googleApps.tierNotice":
+    "تغيّر Google سياستها لهذه التطبيقات في {date}. في ذلك التاريخ، يمكن أن تتغيّر الاستدعاءات المجانية والأسعار.",
   "mobile.server.googleApps.usageSection": "هذا الشهر",
   "mobile.server.googleApps.freeCalls": "الاستدعاءات المجانية",
   "mobile.server.googleApps.ofFree": "{used} من {free}",

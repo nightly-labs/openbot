@@ -319,7 +319,7 @@ export function MessageBody(props: {
   onOpenSharedFile?: ((path: string, asWritten?: string) => void) | undefined;
   onOpenWorkspaceFile?: ((path: string, asWritten?: string) => void) | undefined;
   onOpenQuote?: ((messageId: string, text: string) => void) | undefined;
-  onOpenTag?: ((kind: "tab" | "thread", id: string) => void) | undefined;
+  onOpenTag?: ((kind: "tab" | "thread" | "dashboard", id: string) => void) | undefined;
   onDownload?: ((attachment: AttachmentSummary) => void) | undefined;
   mediaSource?: AttachmentMediaSource | undefined;
   imageCopies?: ImageCopies | undefined;

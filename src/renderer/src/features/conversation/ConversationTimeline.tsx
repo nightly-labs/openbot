@@ -94,6 +94,7 @@ import { conversationPort } from "./conversation-port";
 import { isIncomingAgentMessage } from "./conversation-read-state";
 import { conversationRuntime } from "./conversation-runtime";
 import { useConversationViewScope } from "./conversation-scope";
+import { ConversationDashboardPageCard, dashboardPageMarker } from "./DashboardPageChatCard";
 import { GoogleAppsStopChatCard } from "./GoogleAppsStopChatCard";
 import { MarketplaceSuggestionChatCard, marketplaceSuggestionKnown } from "./MarketplaceSuggestionChatCard";
 import { McpSignInChatCard } from "./McpSignInChatCard";
@@ -1177,35 +1178,49 @@ export function ConversationTimeline() {
                                                           <Show
                                                             when={settingLinkMarker(marker())}
                                                             fallback={
-                                                              <ChatActionMarker
-                                                                onOpenSkill={changeMarkerActions.onOpenSkill}
-                                                                marker={marker()}
-                                                                agents={props.agents}
-                                                                announce={arrives}
-                                                                routineAvailable={routineMarkerAvailable(
-                                                                  marker(),
-                                                                  availableRoutineIds(),
+                                                              <Show
+                                                                when={dashboardPageMarker(marker())}
+                                                                fallback={
+                                                                  <ChatActionMarker
+                                                                    onOpenSkill={changeMarkerActions.onOpenSkill}
+                                                                    marker={marker()}
+                                                                    agents={props.agents}
+                                                                    announce={arrives}
+                                                                    routineAvailable={routineMarkerAvailable(
+                                                                      marker(),
+                                                                      availableRoutineIds(),
+                                                                    )}
+                                                                    onSelectAgent={props.onSelectAgent}
+                                                                    onOpenRoutine={openRoutineSettings}
+                                                                    openRoutineThread={openRoutineThread}
+                                                                    routineRunFailure={routineRunFailure}
+                                                                    onOpenHostedSite={(url) =>
+                                                                      void openExternalMessageUrl(url)
+                                                                    }
+                                                                    onOpenLink={(url) =>
+                                                                      void openExternalMessageUrl(url)
+                                                                    }
+                                                                    onWithdrawFeedback={withdrawFeedback()}
+                                                                    onRequestFeedbackChange={requestFeedbackChange()}
+                                                                    onToggleRoutineRun={toggleRoutineRun}
+                                                                    onToggleAgentMessage={toggleAgentMessage}
+                                                                    agentMessageText={agentMessageText}
+                                                                    instructions={changeMarkerActions.instructions}
+                                                                    onOpenInstructions={
+                                                                      changeMarkerActions.onOpenInstructions
+                                                                    }
+                                                                    onSignInProvider={signInAction(message())}
+                                                                    onKeepWorking={keepWorkingAction(message())}
+                                                                  />
+                                                                }
+                                                              >
+                                                                {(page) => (
+                                                                  <ConversationDashboardPageCard
+                                                                    marker={page()}
+                                                                    onOpenDashboardPage={props.onOpenDashboardPage}
+                                                                  />
                                                                 )}
-                                                                onSelectAgent={props.onSelectAgent}
-                                                                onOpenRoutine={openRoutineSettings}
-                                                                openRoutineThread={openRoutineThread}
-                                                                routineRunFailure={routineRunFailure}
-                                                                onOpenHostedSite={(url) =>
-                                                                  void openExternalMessageUrl(url)
-                                                                }
-                                                                onOpenLink={(url) => void openExternalMessageUrl(url)}
-                                                                onWithdrawFeedback={withdrawFeedback()}
-                                                                onRequestFeedbackChange={requestFeedbackChange()}
-                                                                onToggleRoutineRun={toggleRoutineRun}
-                                                                onToggleAgentMessage={toggleAgentMessage}
-                                                                agentMessageText={agentMessageText}
-                                                                instructions={changeMarkerActions.instructions}
-                                                                onOpenInstructions={
-                                                                  changeMarkerActions.onOpenInstructions
-                                                                }
-                                                                onSignInProvider={signInAction(message())}
-                                                                onKeepWorking={keepWorkingAction(message())}
-                                                              />
+                                                              </Show>
                                                             }
                                                           >
                                                             {(link) => (

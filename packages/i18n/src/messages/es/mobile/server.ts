@@ -1988,6 +1988,10 @@ export const messages = {
   "mobile.server.dashboard.moveUp": "Subir",
   "mobile.server.dashboard.moveDown": "Bajar",
   "mobile.server.dashboard.chartUnavailable": "No se puede mostrar el gráfico.",
+  "mobile.server.dashboard.up": "Sube",
+  "mobile.server.dashboard.down": "Baja",
+  "mobile.server.dashboard.flat": "Sin cambios",
+  "mobile.server.dashboard.trend": "Tendencia",
   "mobile.server.dashboard.autoUpdate": "Se actualiza automáticamente",
   "mobile.server.dashboard.autoUpdateFailed": "La última actualización automática falló",
   "mobile.server.dashboard.source": "{agent} · «{request}»",
@@ -2012,6 +2016,8 @@ export const messages = {
     "Las llamadas a las apps de Google se detuvieron. Al servidor no le quedan créditos.",
   "mobile.server.googleApps.pricing":
     "Todas las apps de Google de este servidor comparten {free} llamadas gratis al mes. Después, 1 crédito = {perCredit} llamadas. Una búsqueda cuenta como {search} llamadas.",
+  "mobile.server.googleApps.tierNotice":
+    "Google cambia su política para estas apps el {date}. Desde esa fecha, las llamadas gratuitas y los precios pueden cambiar.",
   "mobile.server.googleApps.usageSection": "Este mes",
   "mobile.server.googleApps.freeCalls": "Llamadas gratis",
   "mobile.server.googleApps.ofFree": "{used} de {free}",

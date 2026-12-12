@@ -199,6 +199,7 @@ export function serverSupportsCapability(
       capability === "agent-voices-v1" ||
       capability === "host-update-early-access-v1" ||
       capability === "dashboard-v1" ||
+      capability === "dashboard-pages-v1" ||
       capability === "provider-accounts-events-v1") &&
     server?.kind === "remote"
   ) {

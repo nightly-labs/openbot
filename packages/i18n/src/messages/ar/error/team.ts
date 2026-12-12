@@ -95,6 +95,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "المجلدات داخل المجلدات غير مدعومة في هذا الاتصال.",
   "error.team.libraryFoldersUnsupported": "مجلدات المكتبة غير مدعومة في هذا الاتصال.",
   "error.team.dashboardUnsupported": "لوحة المعلومات غير مدعومة في هذا الاتصال.",
+  "error.team.dashboardPagesUnsupported": "صفحات لوحة المعلومات غير مدعومة في هذا الاتصال.",
   "error.team.workflowFoldersUnsupported": "لا يدعم هذا الاتصال مجلدات مسارات العمل.",
   "error.team.agentNotificationLevelsUnsupported":
     "لا يمكن لهذا الخادم حفظ مستوى الإشعارات الخاص بك لكل وكيل. حدّث OpenBot على الحاسوب الذي يشغّله.",

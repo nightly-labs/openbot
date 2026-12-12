@@ -10,6 +10,13 @@ product analytics answer. An ownership transfer keeps the server, the email that
 and the two accounts, also after it ends, so that a server plan of the earlier owner still counts
 for the server.
 
+When you delete the default local server, OpenBot keeps its database, chats, messaging credentials,
+provider history and managed agent folders on this computer for 30 days. In **Your settings → General**,
+the owner can restore the server or move the files to the system Trash sooner. Otherwise OpenBot
+moves the files to the system Trash on the first start after 30 days. If a restore stops partway, OpenBot keeps
+the files until you finish the restore or move them to the Trash. The system controls when
+it empties the Trash.
+
 The optional browser client at `/app` connects to the computer that runs OpenBot. Conversation
 and attachment data travel through the existing encrypted host connection, not through the
 account Worker. The browser keeps chat pages, drafts, search results, and file previews in memory;
@@ -23,6 +30,27 @@ connection. A hosted site belongs to the server that published it. When the comp
 OpenBot is a registered server, its site requests to the account Worker also send that server's id and
 machine token. The account Worker already holds both, and uses them only to find the server and its
 plan's site limit.
+A Dashboard page stays on the host. Members with access to the agent can read it. An owner or
+admin can publish a copy or ask the agent to publish its own page in a direct OpenBot chat. The
+host removes known secret formats and uploads one HTML file to the account Worker. Anyone with
+the public link or the site address can open an unprotected copy. The `openbot.run/artifacts/`
+link redirects visitors to the report on its own `openbot.site` address. The redirect asks search
+engines to exclude it. A visitor's browser can contact other sites to load images
+or scripts that the report uses.
+
+Edits stay private until an owner or admin updates the public copy. Changing or removing a password
+also uploads the current page. A site expires 30 days after its last upload. When a member stops
+publication or removes the page, the host deletes the site first. If you remove an agent while the
+host is offline, its public sites can stay online. The host keeps their site IDs and tries to
+delete the sites again at startup or sign-in.
+
+For a password-protected page, the host derives a key from the password with PBKDF2-SHA256. It
+encrypts the page with AES-256-GCM and uploads the encrypted content and an unlock page. The site
+title is "Protected page". If you add a password later, the address can still contain words from
+the original title. The visitor's browser decrypts the page. The host keeps the key and salt for
+later updates. The publication form does not send the password to the account Worker. If you give
+the password to an agent in chat, the chat and the model provider also receive it.
+
 A Grok Bot export that a member imports into a joined server, from the desktop app or the browser, goes
 to the computer that runs that server through the same encrypted host connection, not through the
 account Worker. The host keeps the file only until the import ends, is cancelled, or expires.
@@ -1042,7 +1070,7 @@ removes the connection. Deleting an account removes its provider links and SCIM 
 ## Email delivery and infrastructure providers
 
 OpenBot sends sign-in, team invitation, and welcome messages from `no_reply@openbot.run` through the
-configured SMTP provider. A reply goes to `hello@openbot.run`. The provider receives the recipient address and the message content. A sign-in message contains the
+configured SMTP provider (Amazon SES, in the `us-east-1` region of Amazon Web Services). A reply goes to `hello@openbot.run`. The provider receives the recipient address and the message content. A sign-in message contains the
 one-time code and its expiration time. A team invitation can contain the inviter address, team name,
 role, and invite URL. When the first cloud server plan of an account starts, a welcome message goes
 to the account address. It contains the plan name and the server name. License messages go to the
@@ -1056,12 +1084,12 @@ the license tier, the number of users, and whether it ended after a failed payme
 the mail client shows images. The image address is the same in every message and identifies no
 recipient.
 
-When the SMTP provider surely did not send a message, for example because its hourly sending limit
-is spent, Cloudflare Email Service sends the same message instead. When you ask for a new sign-in
-code less than 10 minutes after the last one, Cloudflare Email Service sends the new code first, and
-the SMTP provider sends it only when Cloudflare surely did not send it. Cloudflare then receives the same
-recipient address and message content as the SMTP provider. OpenBot does not use the other service
-after an unconfirmed send, so you do not get the same message twice.
+When the SMTP provider surely did not send a message, for example because its sending limit is
+spent, the OpenBot mailboxes at Namecheap Private Email send the same message instead, from their own
+address (such as `signin@openbot.run`). When they also surely did not send it, Cloudflare Email
+Service sends it. A new sign-in code goes through the services in the same order.
+Each service that sends receives the same recipient address and message content. OpenBot does not
+use the next service after an unconfirmed send, so you do not get the same message twice.
 
 Before it sends a sign-in code or a team invitation, the account service
 checks that the domain of the recipient address can receive mail. For a domain that is not a common
@@ -1071,7 +1099,8 @@ records of the domain. The query has only the domain, not the address. The servi
 for up to one hour, and for 5 minutes when the domain cannot receive mail. It does not store it in a
 database.
 
-The SMTP provider (Resend) tells the account service, through a signed webhook, when a message was
+The SMTP provider (Amazon SES through Amazon SNS, and Resend for messages that it sent until
+2026-12-11) tells the account service, through a signed webhook, when a message was
 sent, when it bounced and when the recipient marked it as spam. The account service keeps the event
 ID, the kind of event and its time for 8 days, to count the bounce and spam rates of the last 24
 hours. When a message bounced for good or was marked as spam, the service keeps a keyed hash (HMAC)
@@ -1277,9 +1306,10 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
 - The 1Password connection (Marketplace > 1Password) is kept in
   `~/Library/Application Support/OpenBot/openbot-onepassword-connector-v1.json`, encrypted by the
   operating system's secret storage. It holds the service account token and the account ID only.
-  OpenBot keeps the list of logins (titles and web addresses) in memory, never on disk. A password
-  or a one-time code is read from 1Password when the browser fills it, goes only to that page, and
-  is never sent to an agent, a provider, a log or a team member. The token and each filled value
+  OpenBot keeps the list of logins (titles and web addresses) in memory, never on disk. Before
+  asking you to take over a browser tab, OpenBot can check 1Password for a login for that site.
+  Only the browser fills a password or a one-time code on the matching page. OpenBot never sends
+  either value to an agent, a provider, a log or a team member. The token and each filled value
   are redacted from logs, exports and diagnostics. An owner or admin of a joined server can paste a
   service account token for that server in Marketplace › Apps › 1Password. The token goes once, over the
   encrypted connection, to the server, which keeps it in the same file on its own disk. The
@@ -1771,16 +1801,19 @@ Network traffic can also occur when:
   the right token to each call;
 - the user approves a bug report or a feature idea that an agent wrote. Before the card, OpenBot
   sends the title to the central account service (`api.openbot.run`) with the account session, and the
-  service gives the open issues of the OpenBot GitHub App with similar titles, from GitHub search. The service does not store or log the title. The
-  agent can then add the report to one of them as a comment. OpenBot shows the title and
+  service searches GitHub for similar titles in issues from the OpenBot GitHub App. It checks open
+  issues and issues marked complete in the last 30 days. The service does not store or log the title. The
+  agent can then propose a comment on an open issue. OpenBot shows the title and
   the agent's text first (what happened and the steps, or what the user wants and why). It then sends the text to the central account
   service with the account session: that text, the agent's choice of the form's
-  area and severity, or of the request type, when it gives them, where the user saw the problem when
-  the agent gives it, the OpenBot version, the operating system and processor architecture, whether
+  area, severity, frequency or occurrence count and whether the feature worked before, or the request type, when known,
+  where the user saw the problem, the OpenBot version, the operating system and processor architecture, whether
   the agent runs in the desktop app, on a server or on a hosted server, and the agent's provider, CLI
-  version, model and reasoning effort. It also sends up to 5 error lines of the chat from the last
-  hour: the errors of failed tools other than shell commands, and of OpenBot tools. The card shows the
-  errors. OpenBot removes known secrets from the text and the errors before it shows them. A bug
+  version, model and reasoning effort. In a user chat, the agent can get counts of delayed or
+  failed deliveries and failed replies from the last hour. A bug report can include up to 5 lines
+  from that hour. These can contain counts for the affected area and related tool errors, including
+  the number of failures and whether a later call succeeded. They exclude shell commands.
+  The card shows the errors. OpenBot removes known secrets from the text and the errors before it shows them. A bug
   report about the phone app also has the phone's system, app version, device, network with the name
   of its VPN, and support log lines,
   which the phone adds when the user sends the report there (see
@@ -1790,14 +1823,19 @@ Network traffic can also occur when:
   `nightly-labs/openbot` repository on GitHub, as the OpenBot GitHub App, so the issue does not show
   the account. The service does not store or log the text. It adds a hidden owner mark to the end of
   the text: a random value and a keyed hash of that value and the account ID. The mark does not name
-  the account, and the service stores nothing for it. When the user removes the report (Fix or remove on the
+  the account, and the service stores nothing for it. When the user opens or uses the original
+  chat, OpenBot can send the issue number with the account session to check for a question.
+  It checks recent reports for up to 14 days. The service verifies the owner mark on the issue
+  or a comment. For a request from a GitHub organization member or owner, it returns only a
+  comment ID and a question category. OpenBot shows a standard question in the chat. Each
+  reply to GitHub needs separate approval. When the user removes the report (Fix or remove on the
   thank-you card, or the agent's `withdraw_feedback` after the user approves), OpenBot sends the issue
   number with the account session. The service checks the mark, then deletes a comment, or moves an
   issue with its edit history to a private repository that only the OpenBot team can read. For the limit of a few issues each minute and
   10 each day, it counts the issues of each account; D1 keeps the account ID, the UTC day and the
   count, and deletes the earlier days of an account when the account sends again, or when the account
-  is deleted. When the user is not signed in or the send fails, OpenBot gives a link to the GitHub
-  form with the same text instead, and nothing goes to the account service. For a report about the
+  is deleted. For a new issue, when the user is not signed in or the send fails, OpenBot gives a link to the GitHub
+  form with the same text instead. Opening the link does not send the form. For a report about the
   phone app, the link is to the form for the phone app, with the phone's system, app version and
   device when the phone sent them, and never with log lines;
 - the user connects Link in Server settings › Vault. OpenBot asks `login.link.com` for a sign-in

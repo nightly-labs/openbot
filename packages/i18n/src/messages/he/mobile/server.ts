@@ -2275,6 +2275,10 @@ export const messages = {
   "mobile.server.dashboard.moveUp": "הזזה למעלה",
   "mobile.server.dashboard.moveDown": "הזזה למטה",
   "mobile.server.dashboard.chartUnavailable": "לא ניתן להציג את התרשים.",
+  "mobile.server.dashboard.up": "עלייה",
+  "mobile.server.dashboard.down": "ירידה",
+  "mobile.server.dashboard.flat": "ללא שינוי",
+  "mobile.server.dashboard.trend": "מגמה",
   "mobile.server.dashboard.autoUpdate": "מתעדכן אוטומטית",
   "mobile.server.dashboard.autoUpdateFailed": "העדכון האוטומטי האחרון נכשל",
   "mobile.server.dashboard.source": "{agent} · „{request}”",
@@ -2297,6 +2301,8 @@ export const messages = {
   "mobile.server.googleApps.stoppedCredits": "הקריאות לאפליקציות Google נעצרו. לשרת לא נשארו קרדיטים.",
   "mobile.server.googleApps.pricing":
     "כל אפליקציות Google בשרת הזה חולקות {free} קריאות חינם בחודש. אחר כך, קרדיט אחד = {perCredit} קריאות. חיפוש נספר כ-{search} קריאות.",
+  "mobile.server.googleApps.tierNotice":
+    "Google משנה את המדיניות שלה לאפליקציות האלה ב-{date}. מתאריך זה, הקריאות החינמיות והמחירים עשויים להשתנות.",
   "mobile.server.googleApps.usageSection": "החודש",
   "mobile.server.googleApps.freeCalls": "קריאות חינם",
   "mobile.server.googleApps.ofFree": "{used} מתוך {free}",

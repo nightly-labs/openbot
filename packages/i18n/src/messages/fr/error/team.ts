@@ -111,6 +111,7 @@ export const messages = {
   "error.team.libraryFoldersUnsupported":
     "Les dossiers de la Bibliothèque ne sont pas pris en charge par cette connexion.",
   "error.team.dashboardUnsupported": "Cette connexion ne prend pas en charge le Tableau de bord.",
+  "error.team.dashboardPagesUnsupported": "Cette connexion ne prend pas en charge les pages du Tableau de bord.",
   "error.team.workflowFoldersUnsupported": "Cette connexion ne prend pas en charge les dossiers de workflows.",
   "error.team.agentNotificationLevelsUnsupported":
     "Ce serveur ne peut pas garder votre propre niveau de notifications pour chaque agent. Mettez à jour OpenBot sur l’ordinateur qui l’exécute.",

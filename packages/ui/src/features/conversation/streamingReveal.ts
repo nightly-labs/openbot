@@ -12,7 +12,8 @@ export function useStreamingReveal(): Accessor<StreamingRevealChunk[]> | null {
 }
 
 const MIN_CHARACTERS_PER_SECOND = 120;
-const STREAMING_WORD = /\s*(?:(?:#{1,6}|[-+*>]|\d+[.)])\s+)?\S+\s+/uy;
+const STREAMING_WORD =
+  /\s*(?:(?:#{1,6}|[-+*>]|\d+[.)])\s+)?(?:[^\s[]*\[[^\]\n]*\](?:\([^)\s]*(?:\s+"[^"\n]*")?\)|(?!\())\S*|(?![^\s[]*\[[^\]\n]{0,200}(?:\](?:\([^)\n]{0,400}(?:\)\S*)?|\S*))?$)\S+)\s+/uy;
 
 export function nextStreamingReveal(input: {
   shownLength: number;

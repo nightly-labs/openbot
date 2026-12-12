@@ -2166,6 +2166,10 @@ export const messages = {
   "mobile.server.dashboard.moveUp": "Przenieś w górę",
   "mobile.server.dashboard.moveDown": "Przenieś w dół",
   "mobile.server.dashboard.chartUnavailable": "Nie można pokazać wykresu.",
+  "mobile.server.dashboard.up": "Wzrost",
+  "mobile.server.dashboard.down": "Spadek",
+  "mobile.server.dashboard.flat": "Bez zmian",
+  "mobile.server.dashboard.trend": "Trend",
   "mobile.server.dashboard.autoUpdate": "Aktualizuje się automatycznie",
   "mobile.server.dashboard.autoUpdateFailed": "Ostatnia automatyczna aktualizacja się nie powiodła",
   "mobile.server.dashboard.source": "{agent} · „{request}”",
@@ -2200,6 +2204,8 @@ export const messages = {
     "Wywołania aplikacji Google zostały zatrzymane. Serwerowi skończyły się kredyty.",
   "mobile.server.googleApps.pricing":
     "Wszystkie aplikacje Google na tym serwerze dzielą {free} darmowych wywołań miesięcznie. Potem 1 kredyt = {perCredit} wywołań. Wyszukiwanie liczy się jako {search} wywołań.",
+  "mobile.server.googleApps.tierNotice":
+    "Google zmienia zasady dla tych aplikacji {date}. Od tego dnia darmowe wywołania i ceny mogą się zmienić.",
   "mobile.server.googleApps.usageSection": "Ten miesiąc",
   "mobile.server.googleApps.freeCalls": "Darmowe wywołania",
   "mobile.server.googleApps.ofFree": "{used} z {free}",

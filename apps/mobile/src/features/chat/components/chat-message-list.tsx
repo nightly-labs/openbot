@@ -182,9 +182,6 @@ const HANDLE_MARGIN = 24;
 type ThinkingRow = Extract<ChatMessage, { kind: "thinking" }>;
 type MessageRowMessage = Exclude<ChatMessage, ThinkingRow> | ChatMarkerGroup;
 type VisibleMessage = MessageRowMessage | ThinkingRow;
-const NO_ROWS: VisibleMessage[] = [];
-const OPENING_ROWS = 6;
-const OPENING_ROWS_TO_USER = 12;
 const ROW_STYLE = { paddingBottom: CHAT_ROW_GAP };
 const LIST_PADDING = 16;
 const ANCHOR_SHOWN_SHARE = 0.25;
@@ -215,6 +212,7 @@ function rowType(message: VisibleMessage, routineGroups: RoutineGroupsState): st
 }
 const ESTIMATED_ROW_SIZE = 150;
 const DRAW_SCREENS = 1;
+const OPENING_DRAW_SCREENS = 0.1;
 const ADAPTIVE_RENDER = { enterVelocity: 1.5, exitVelocity: 0.5 };
 const KEEP_VISIBLE_POSITION = { data: true, size: true };
 const FOLLOW_END = { animated: false, on: { dataChange: true, itemLayout: true, footerLayout: true, layout: true } };
@@ -268,7 +266,6 @@ interface ChatMessageListProps {
   swipeGesture?: ChatSwipeGesture;
   pullShift?: SharedValue<number>;
   pullGesture?: PanGesture;
-  rowsShown: boolean;
   accessibilityHidden?: boolean;
   activity?: MobileAgentActivity;
   activities?: MobileAgentActivity[];
@@ -288,6 +285,7 @@ interface ChatMessageListProps {
   onKeepWorking?: () => void;
   questionForm?: QuestionPromptController;
   onSelectQuestion?: (messageId: string) => void;
+  selectableQuestionIds?: ReadonlySet<string>;
   activityAccessory?: ReactNode;
   approvals?: readonly PendingApproval[];
   browserRequests?: readonly BrowserTakeoverRequest[];
@@ -372,6 +370,7 @@ interface MessageRowShared {
   sendChannels: readonly { id: string; name: string }[];
   canSelectText: boolean;
   canSelectQuestion: boolean;
+  selectableQuestionIds: ReadonlySet<string> | undefined;
   listWidth: number;
   fileAgentId: string | undefined;
   turnAttachments: (turnId: string, speakerId: string | undefined) => AttachmentSummary[];
@@ -705,7 +704,11 @@ const MessageRow = memo(function MessageRow({
   const fileAgentId = message.kind !== "message" ? undefined : message.speaker ? speaker?.id : shared.fileAgentId;
   const fileBody = message.kind === "message" ? message.body : "";
   const finishedBody = message.kind !== "message" || !isStreamingReply(message);
-  const tableOutside = useMemo(() => chatMarkdownHasTable(fileBody, finishedBody), [fileBody, finishedBody]);
+  const looseTables = message.kind === "message";
+  const tableOutside = useMemo(
+    () => chatMarkdownHasTable(fileBody, finishedBody, looseTables),
+    [fileBody, finishedBody, looseTables],
+  );
   const openFile = shared.openFile;
   const turnAttachments = shared.turnAttachments;
   const chatAttachments = shared.chatAttachments;
@@ -791,6 +794,7 @@ const MessageRow = memo(function MessageRow({
     animationEnabled: animate,
     align: message.kind === "message" && message.author === "user" ? ("end" as const) : ("start" as const),
     literalWordStars: message.kind === "message" && message.author === "user",
+    looseTables,
     remoteContent: shared.remoteContent,
   };
   const bubbleFor = useCallback(
@@ -890,7 +894,11 @@ const MessageRow = memo(function MessageRow({
         uiBlock={message.uiBlock}
         controller={questionForm}
         canSend={canAnswer}
-        onActivate={shared.canSelectQuestion ? () => actions.selectQuestion(message.id) : undefined}
+        onActivate={
+          shared.canSelectQuestion && (shared.selectableQuestionIds?.has(message.id) ?? true)
+            ? () => actions.selectQuestion(message.id)
+            : undefined
+        }
       />
     ) : (
       <Animated.View
@@ -1460,13 +1468,6 @@ const LIST_HEADER = <ChatListHeader />;
 const LIST_FOOTER = <ChatListFooter />;
 const LIST_STYLE = { flex: 1 } as const;
 
-function openingRows(rows: VisibleMessage[]): VisibleMessage[] {
-  const start = Math.max(0, rows.length - OPENING_ROWS);
-  const user = rows.findLastIndex((message) => message.kind === "message" && message.author === "user");
-  const from = user >= 0 && user >= rows.length - OPENING_ROWS_TO_USER ? Math.min(start, user) : start;
-  return from === 0 ? rows : rows.slice(from);
-}
-
 function messageCopyText(message: ChatBubbleMessage): string {
   const attachmentNames = new Map((message.attachments ?? []).map((attachment) => [attachment.id, attachment.name]));
   return expandAttachmentReferences(expandChatTagReferences(message.body), (reference) =>
@@ -1644,7 +1645,6 @@ export const ChatMessageList = memo(function ChatMessageList({
   upload,
   outboxStatuses,
   target,
-  rowsShown,
   accessibilityHidden = false,
   activity,
   activities,
@@ -1664,6 +1664,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   onKeepWorking,
   questionForm,
   onSelectQuestion,
+  selectableQuestionIds,
   activityAccessory,
   approvals = NO_APPROVALS,
   browserRequests = NO_BROWSER_REQUESTS,
@@ -1865,17 +1866,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   );
   const visibleMessages: VisibleMessage[] = listView.rows;
   const { dayLabels, images } = listView;
-  const [openingShown, setOpeningShown] = useState(false);
-  useEffect(() => {
-    if (rowsShown || openingShown) return;
-    const frame = requestAnimationFrame(() => setOpeningShown(true));
-    return () => cancelAnimationFrame(frame);
-  }, [rowsShown, openingShown]);
-  const startsAtEnd = motion.startsAtEnd;
-  const rows = useMemo(
-    () => (rowsShown ? visibleMessages : openingShown && startsAtEnd ? openingRows(visibleMessages) : NO_ROWS),
-    [rowsShown, openingShown, startsAtEnd, visibleMessages],
-  );
+  const rows = visibleMessages;
   const tailIndex = rows.findLastIndex((message) => message.kind === "message" && message.author === "user");
   const focusIndex = !focusMessageId
     ? -1
@@ -1887,7 +1878,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   const canLoadOlder = online && hasOlder && !olderLoading;
   useFoldScrollAnchor(motion.listRef);
   const [placedFocus, setPlacedFocus] = useState<string | null>(null);
-  const focusId = historyState === "ready" && rowsShown && focusIndex >= 0 ? (rows[focusIndex]?.id ?? null) : null;
+  const focusId = historyState === "ready" && focusIndex >= 0 ? (rows[focusIndex]?.id ?? null) : null;
   const focusHandlers = useLatest({ openAt: motion.openAt, onFocusPlaced });
   const [highlightedRowId, setHighlightedRowId] = useState<string | null>(null);
   const [highlightShown] = useState(() => new Set<string>());
@@ -1900,8 +1891,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       focusHandlers.current.onFocusPlaced?.();
     });
   }, [focusId, focusIndex, focusUnread, motion.listPlaced, placedFocus, focusHandlers]);
-  const unreadRowMissing =
-    focusUnread && Boolean(focusMessageId) && historyState === "ready" && rowsShown && focusIndex < 0;
+  const unreadRowMissing = focusUnread && Boolean(focusMessageId) && historyState === "ready" && focusIndex < 0;
   const shownWithoutUnread = focusUnread && motion.historyVisible && placedFocus === null;
   useEffect(() => {
     if (unreadRowMissing || shownWithoutUnread) focusHandlers.current.onFocusPlaced?.();
@@ -2061,6 +2051,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       sendChannels: shownSendChannels,
       canSelectText,
       canSelectQuestion,
+      selectableQuestionIds,
       listWidth,
       fileAgentId: target.kind === "agent" ? target.id : undefined,
       turnAttachments,
@@ -2100,6 +2091,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       shownSendChannels,
       canSelectText,
       canSelectQuestion,
+      selectableQuestionIds,
       listWidth,
       target.id,
       turnAttachments,
@@ -2119,7 +2111,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   const { responseStyle, responseVisible } = motion;
   const promptController = questionForm?.messageId ? questionForm : undefined;
   const responseIds = useMemo(() => new Set(rows.slice(tailIndex + 1).map((row) => row.id)), [rows, tailIndex]);
-  const firstUserId = rowsShown && tailIndex === 0 && !hasOlder ? (rows[0]?.id ?? null) : null;
+  const firstUserId = tailIndex === 0 && !hasOlder ? (rows[0]?.id ?? null) : null;
   const openBranchSource = useLatest(onOpenBranchSource);
   const canOpenBranchSource = Boolean(onOpenBranchSource);
   const dividerRowId = useMemo(() => {
@@ -2401,7 +2393,7 @@ export const ChatMessageList = memo(function ChatMessageList({
     [insets.left, insets.right, header],
   );
   const dataKey = `${conversationKey}:${motion.latestGeneration}`;
-  const drawDistance = Math.round(screen.height * DRAW_SCREENS);
+  const drawDistance = Math.round(screen.height * (historyVisible ? DRAW_SCREENS : OPENING_DRAW_SCREENS));
   const {
     listRef,
     startsAtEnd: listStartsAtEnd,

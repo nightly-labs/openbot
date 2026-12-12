@@ -1,5 +1,6 @@
 import type { MobileTextKey, MobileTranslate } from "@openbot/i18n/mobile";
 import type { ExpoSpeechRecognitionErrorCode } from "expo-speech-recognition";
+import { isIOS } from "@/shared/lib/platform";
 import { localeName } from "./language-names";
 
 export type DictationPhase = "idle" | "starting" | "listening" | "stopping";
@@ -125,7 +126,10 @@ export function dictationNotice(code: ExpoSpeechRecognitionErrorCode): Dictation
     case "service-not-allowed":
       return { title: "mobile.chat.dictation.unavailable", message: "mobile.chat.dictation.serviceUnavailable" };
     case "network":
-      return { title: "mobile.chat.dictation.stopped", message: "mobile.chat.dictation.networkNeeded" };
+      return {
+        title: "mobile.chat.dictation.stopped",
+        message: isIOS ? "mobile.chat.dictation.failed" : "mobile.chat.dictation.networkNeeded",
+      };
     case "busy":
       return { title: "mobile.chat.dictation.stopped", message: "mobile.chat.dictation.busy" };
     case "audio-capture":
@@ -136,7 +140,7 @@ export function dictationNotice(code: ExpoSpeechRecognitionErrorCode): Dictation
 }
 
 export function retriesWithSystemService(code: ExpoSpeechRecognitionErrorCode): boolean {
-  return ["audio-capture", "service-not-allowed", "client", "unknown"].includes(code);
+  return ["audio-capture", "service-not-allowed", "client", "unknown"].includes(code) || (isIOS && code === "network");
 }
 
 export interface ComposerControlsInput {

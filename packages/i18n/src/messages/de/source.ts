@@ -31,6 +31,7 @@ import { messages as statusHost } from "./status/host";
 import { messages as statusMessaging } from "./status/messaging";
 import { messages as statusProvider } from "./status/provider";
 import { messages as statusRemote } from "./status/remote";
+import { messages as statusSite } from "./status/site";
 import { messages as statusUpdate } from "./status/update";
 
 export const source = {
@@ -68,4 +69,5 @@ export const source = {
   ...statusProvider,
   ...statusComputerUse,
   ...statusUpdate,
+  ...statusSite,
 } as const;

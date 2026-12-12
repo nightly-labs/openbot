@@ -222,7 +222,10 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
   const promoCards = createMemo(() => [
     ...(wrapped.promoShown() ? [wrappedPromoCard] : []),
     ...(chromeExtensionCardShown() ? [chromeExtensionCard] : []),
-    ...(mobileAppDismissed() ? [] : [mobileAppPromoCard]),
+    ...(!mobileAppDismissed() &&
+    serverActions.allServers().some((server) => server.kind === "local" || server.mobileConnectAvailable)
+      ? [mobileAppPromoCard]
+      : []),
   ]);
   const communityCard = createCommunityCardVisibility();
   const alertCards = createSidebarAlertCards(activeServer);

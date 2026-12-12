@@ -172,7 +172,7 @@ interface WorkflowRemoteServers {
   ): Effect.Effect<T, RemoteWorkflowError>;
   downloadAttachment(attachmentId: string, serverId: string): Effect.Effect<{ bytes: Uint8Array }, RemoteWorkflowError>;
   setWorkflowSpot(serverId: string, input: WorkflowSpotInput): Effect.Effect<void>;
-  readonly sync: Pick<RemoteServerSync, "workflows">;
+  readonly sync: Pick<RemoteServerSync, "workflows" | "settled">;
 }
 
 interface WorkflowSpotHost {
@@ -260,10 +260,11 @@ export function workflowIpcHandlers({
         remote: (serverId) => {
           if (!remoteServers.supportsCapability(serverId, WORKFLOWS_CAPABILITY))
             throw new Error(sourceText("error.workflow.serverTooOld"));
-          return (
-            remoteServers.sync.workflows.values(serverId) ??
-            remote(serverId, WORKFLOWS_ROUTES.list, decodeRemoteWorkflowList, {})
-          );
+          return runCauseEffect(
+            remoteServers.sync.settled(serverId, "workflows", "workflows", () =>
+              remoteServers.sync.workflows.values(serverId),
+            ),
+          ).then((synced) => synced ?? remote(serverId, WORKFLOWS_ROUTES.list, decodeRemoteWorkflowList, {}));
         },
       }),
       get: scopedHandler(parseWorkflowId, {

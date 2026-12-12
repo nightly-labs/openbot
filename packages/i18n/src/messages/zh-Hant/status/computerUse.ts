@@ -3,14 +3,14 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/computerUse";
 
 export const messages = {
-  "status.computerUse.driverNotStarted": "Computer Use 驅動未能啟動。{reason}",
-  "status.computerUse.driverStoppedBeforeAnswer": "Computer Use 驅動在響應之前就停止了。",
-  "status.computerUse.driverNoAnswer": "Computer Use 驅動沒有響應。{reason}",
-  "status.computerUse.driverStopped": "Computer Use 驅動已停止。",
-  "status.computerUse.unsupported": "Computer Use 可在 macOS、Windows 和 Linux 上使用。",
-  "status.computerUse.driverMissing": "該版本的 OpenBot 不包含 Computer Use 驅動。",
+  "status.computerUse.driverNotStarted": "Computer Use 驅動程式未能啟動。{reason}",
+  "status.computerUse.driverStoppedBeforeAnswer": "Computer Use 驅動程式在回覆之前就停止了。",
+  "status.computerUse.driverNoAnswer": "Computer Use 驅動程式沒有響應。{reason}",
+  "status.computerUse.driverStopped": "Computer Use 驅動程式已停止。",
+  "status.computerUse.unsupported": "Computer Use 適用於 macOS、Windows 和 Linux。",
+  "status.computerUse.driverMissing": "此 OpenBot 建置不含 Computer Use 驅動程式。",
   "status.computerUse.inputRefused":
     "在此桌面上，OpenBot 無法在其他應用中輸入或點選。對於網站上的任務，請讓智慧體使用 OpenBot 瀏覽器。",
-  "status.computerUse.progressActing": "正在操作這台電腦上的應用…",
-  "status.computerUse.progressDeciding": "正在決定應用中的下一步…",
+  "status.computerUse.progressActing": "正在這台電腦上使用應用…",
+  "status.computerUse.progressDeciding": "正在決定在應用中的下一步…",
 } as const satisfies PartialTranslation<typeof source>;
