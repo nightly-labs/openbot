@@ -836,6 +836,8 @@ export const messages = {
   "settings.voice.pause.description":
     "In een spraakgesprek verstuurt OpenBot je woorden als je zo lang niet spreekt. Kies een langere pauze als je langzaam spreekt of stopt om na te denken. Codex live spraak vindt het einde zelf.",
   "settings.voice.pause.seconds": "{seconds} s",
+  "settings.voice.pause.custom": "Aangepast",
+  "settings.voice.pause.range": "Voer een waarde van {min} tot {max} seconden in.",
   "settings.voice.loadFailed": "Kan de spraakmodellen niet lezen.",
   "settings.voice.saveFailed": "Kan de spraakinstelling niet opslaan. Probeer het opnieuw.",
   "settings.voice.downloadFailed": "Kan de download niet starten. Probeer het opnieuw.",

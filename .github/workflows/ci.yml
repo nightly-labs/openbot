@@ -939,6 +939,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun scripts/thinking-step-long-text-e2e.ts
 
+      - name: Run the GPT live voice E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun scripts/live-voice-context-request-e2e.ts
+
       - name: Run the subagent status and failure alert E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:subagent-status
@@ -1401,6 +1405,7 @@ jobs:
             .openbot-build/memory-changes-e2e/
             .openbot-build/codex-subagent-steps-e2e/
             .openbot-build/thinking-step-long-text-e2e/
+            .openbot-build/live-voice-context-request-e2e/
             .openbot-build/subagent-status-e2e/
             .openbot-build/codex-hung-app-server-e2e/
             .openbot-build/codex-midturn-compaction-e2e/

@@ -728,6 +728,13 @@ const LIVE_VOICE_CALL_LIMIT = 4000;
 const LIVE_VOICE_LINE_LIMIT = 1000;
 
 function liveVoicePrompt({ request, heard }: LiveVoiceRelayed): string {
+  if (heard.length === 1 && heard[0]?.role === "user" && heard[0].text === request)
+    return [
+      "This message comes from a live voice call. Do the work as usual and follow your instructions.",
+      "The voice reads your short answer aloud and summarizes long answers. Unless the user asks for detail, answer directly in one or two short spoken sentences without lists, links or code.",
+      "--- user's words ---",
+      request,
+    ].join("\n");
   const call: string[] = [];
   let length = 0;
   for (const line of heard.toReversed()) {

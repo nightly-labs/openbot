@@ -853,6 +853,8 @@ export const messages = {
   "settings.voice.pause.description":
     "Dans une conversation vocale, OpenBot envoie vos mots quand vous arrêtez de parler pendant cette durée. Choisissez une pause plus longue si vous parlez lentement ou vous arrêtez pour réfléchir. La voix en direct Codex détecte la fin elle-même.",
   "settings.voice.pause.seconds": "{seconds} s",
+  "settings.voice.pause.custom": "Personnalisée",
+  "settings.voice.pause.range": "Saisissez une durée de {min} à {max} secondes.",
   "settings.voice.loadFailed": "Impossible de lire les modèles vocaux.",
   "settings.voice.saveFailed": "Impossible d’enregistrer le réglage vocal. Réessayez.",
   "settings.voice.downloadFailed": "Impossible de lancer le téléchargement. Réessayez.",

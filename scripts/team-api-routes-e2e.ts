@@ -716,6 +716,10 @@ import { VAULT_V2_CAPABILITY, VAULT_V2_ROUTES } from "@openbot/contracts/team-pr
 import { VAULT_V3_CAPABILITY, VAULT_V3_ROUTES } from "@openbot/contracts/team-protocol/vault-v3";
 import { VAULT_V4_CAPABILITY, VAULT_V4_ROUTES } from "@openbot/contracts/team-protocol/vault-v4";
 import {
+  VOICE_AGENT_PREPARE_CAPABILITY,
+  VOICE_AGENT_PREPARE_ROUTE,
+} from "@openbot/contracts/team-protocol/voice-agent-prepare-v1";
+import {
   VOICE_TRANSCRIPTION_CAPABILITY,
   VOICE_TRANSCRIPTION_ROUTES,
 } from "@openbot/contracts/team-protocol/voice-transcription-v1";
@@ -3290,6 +3294,7 @@ const liveVoiceListeners = new Set<(event: VoiceLiveEvent, memberId: string | nu
 let liveVoiceStarts = 0;
 let liveVoiceStopped: (() => void) | null = null;
 const liveVoice: TeamApiLiveVoice = {
+  prepareVoiceAgent: (agentId) => Effect.sync(() => record("prepareVoiceAgent", agentId)),
   startLiveVoice: (input, voice, owner) => {
     record("startLiveVoice", input, voice, owner?.memberId ?? null, owner?.sender?.id ?? null);
     if (input.sdp === "offer-without-sign-in")
@@ -19051,6 +19056,7 @@ try {
     const capabilities = [LIVE_VOICE_CAPABILITY];
     const v9 = { capabilities, protocol: TEAM_PROTOCOL_V9 };
     const starts = () => callsOf("startLiveVoice").length;
+    const current = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
     const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: 8 });
     check(
@@ -19060,6 +19066,22 @@ try {
       [summary(compatibility), list(field(older.body, "capabilities")).length],
     );
     const start = { agentId: "agent-ada", sdp: "offer-1", voice: "maple" };
+    check(
+      "only protocol 10 clients can prepare a voice agent on the host",
+      list(field(current.body, "capabilities")).includes(VOICE_AGENT_PREPARE_CAPABILITY) &&
+        !list(field(compatibility.body, "capabilities")).includes(VOICE_AGENT_PREPARE_CAPABILITY),
+      summary(current),
+    );
+    const prepare = (agentId: string, capabilities: string[] = [VOICE_AGENT_PREPARE_CAPABILITY]) =>
+      call("POST", VOICE_AGENT_PREPARE_ROUTE, {
+        token: bobToken,
+        protocol: TEAM_PROTOCOL_V10,
+        capabilities,
+        json: { agentId },
+      });
+    const unadvertised = await prepare(start.agentId, []);
+    const missing = await prepare("agent-gone");
+    const invalid = await prepare("");
     const unsupported = await call("POST", LIVE_VOICE_ROUTES.start, { token: bobToken, json: start });
     check(
       "a start without live-voice-v1 gets 400 liveVoiceUnsupported and starts no voice",
@@ -19083,8 +19105,21 @@ try {
       json: { ...start, agentId: "agent-gone" },
     });
     accessLevels = { revision: 12, everyone: { "agent-ada": "view" }, roles: [] };
+    const denied = await prepare(start.agentId);
     const viewer = await call("POST", LIVE_VOICE_ROUTES.start, { token: bobToken, ...v9, json: start });
     accessLevels = { revision: 13, everyone: {}, roles: [] };
+    const prepared = await prepare(start.agentId);
+    check(
+      "only a member with chat access and the voice preparation capability can load a chat without a call",
+      unadvertised.status === 400 &&
+        missing.status === 404 &&
+        invalid.status === 400 &&
+        denied.status === 403 &&
+        prepared.status === 200 &&
+        isDeepStrictEqual(callsOf("prepareVoiceAgent"), [[start.agentId]]) &&
+        starts() === 0,
+      [unadvertised, missing, invalid, denied, prepared].map(summary),
+    );
     const noEvents = await call("POST", LIVE_VOICE_ROUTES.start, { token: bobToken, ...v9, json: start });
     check(
       "a voice outside the contract, a hidden or missing agent, a member who can only view, or a session with no event connection starts no voice",

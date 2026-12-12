@@ -873,6 +873,8 @@ export const messages = {
   "settings.voice.pause.description":
     "في المحادثة الصوتية، يرسل OpenBot كلماتك عندما تتوقف عن الكلام لهذه المدة. اختر توقفًا أطول إذا كنت تتكلم ببطء أو تتوقف للتفكير. صوت Codex المباشر يحدد النهاية بنفسه.",
   "settings.voice.pause.seconds": "{seconds} ث",
+  "settings.voice.pause.custom": "مخصّص",
+  "settings.voice.pause.range": "أدخل مدة من {min} إلى {max} ثوانٍ.",
   "settings.voice.loadFailed": "تعذّرت قراءة نماذج الصوت.",
   "settings.voice.saveFailed": "تعذّر حفظ إعداد الصوت. حاول مرة أخرى.",
   "settings.voice.downloadFailed": "تعذّر بدء التنزيل. حاول مرة أخرى.",
