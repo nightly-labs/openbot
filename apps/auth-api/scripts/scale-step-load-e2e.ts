@@ -437,7 +437,7 @@ async function issueAccessTokens(stack: Stack, seed: Seed): Promise<void> {
     throw new Error(`${missing} synthetic users got no access token. Statuses: ${JSON.stringify(statuses)}.`);
 }
 
-async function warmSessionState(stack: Stack, seed: Seed): Promise<void> {
+async function warmFirstUseState(stack: Stack, seed: Seed): Promise<void> {
   const statuses: Record<string, number> = {};
   for (let start = 0; start < seed.users.length; start += 50) {
     const samples = await Promise.all(
@@ -446,8 +446,16 @@ async function warmSessionState(stack: Stack, seed: Seed): Promise<void> {
         return [
           httpRequest(stack, "me", "/v1/me", { headers }),
           httpRequest(stack, "hosts", "/v2/remote/hosts/", { headers }),
+          httpRequest(stack, "credits", "/v1/me/credits", { headers }),
+          sendRequest(stack, "sessionTicket", { ...seed, users: [user] }),
         ];
       }),
+    );
+    for (const sample of samples) statuses[String(sample.status)] = (statuses[String(sample.status)] ?? 0) + 1;
+  }
+  for (let start = 0; start < seed.hosts.length; start += 50) {
+    const samples = await Promise.all(
+      seed.hosts.slice(start, start + 50).map((host) => sendRequest(stack, "hostTicket", { ...seed, hosts: [host] })),
     );
     for (const sample of samples) statuses[String(sample.status)] = (statuses[String(sample.status)] ?? 0) + 1;
   }
@@ -516,7 +524,7 @@ async function runProfile(
   const stack = await startStack(WORK, label, vars, ratelimits, sql);
   try {
     await issueAccessTokens(stack, seed);
-    await warmSessionState(stack, seed);
+    await warmFirstUseState(stack, seed);
     const steps: StepResult[] = [];
     for (const rps of options.steps) {
       const step = await runStep(stack, seed, rps, options.stepSeconds);

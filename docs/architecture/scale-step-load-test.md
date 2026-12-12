@@ -57,8 +57,10 @@ error log: then the counts are not valid.
    Worker error log.
 3. **Seed.** Both migration folders are applied to a new local state. The seed has synthetic users,
    sessions, hosts, memberships and remote sessions with the prefix `scale-<run>-`. The script gets
-   an access token for each user. Then it sends `GET /v1/me` and `GET /v2/remote/hosts/` once for each
-   user, so the session truth objects are filled as in production, and waits until the counts stop
+   an access token for each user. Then it sends `GET /v1/me`, `GET /v2/remote/hosts/`,
+   `GET /v1/me/credits` and one session ticket once for each user, and one host ticket once for each
+   host. So the session truth objects, the `HostState` copies and the welcome credit grant of each
+   user are done before the steps, as in production. Then the script waits until the counts stop
    changing. Each step resets the counters first.
 4. **Ramp.** Each step sends requests at a fixed rate, open loop. Each request picks a route from the
    weights below. After each step, the script waits until the counts stop changing, then takes them.
@@ -107,6 +109,11 @@ So a candidate that moves a primary read into a `first-unconstrained` session sa
 primary query, not 1. A candidate that removes a replica read saves 0.4 of a primary query.
 Bookmark reads keep their own role: the share is not applied to them.
 
+The default stays 0.4. In the per-query data of the 2026-12-11 peak hour
+(`d1QueriesAdaptiveGroups` by query and role), about 13 % of the reads of the query texts that ran
+on both roles ran on the primary (2,053 of 16,074 q/min). The runs with the 2026-12-11 baseline use
+`--replica-primary-share=0.13`.
+
 ### Projection
 
 The production weekday peak is 17,760 req/min, 4,039 main-D1 primary q/min and 19,372 main-D1 q/min
@@ -148,8 +155,8 @@ construction. A candidate passes only when it removes enough queries from the co
 
 ### Run with the 2026-12-11 baseline
 
-Local run of 2026-12-12 on `main` at `75886bf4c8` with this change, default options (steps 10, 20
-and 40 rps of 15 s, 200 users, share 0.4), 1,050 requests for each profile, 0 error responses and 0
+Local run of 2026-12-12 on `main` at `75886bf4c8` with this change, steps 10, 20 and 40 rps of 15 s,
+200 users, `--replica-primary-share=0.13`, 1,050 requests for each profile, 0 error responses and 0
 Worker error logs in each run. Run A: the `candidate` profile is the `wrangler.jsonc` vars of that
 day (`MEMBERSHIP_TRUTH_MODE` `compare`, `BILLING_OBJECT_MODE` `compare`). Run B: run A plus
 `HOST_TRUTH_MODE`, `TICKET_TRUTH_MODE` and `MEMBERSHIP_TRUTH_MODE` `read`, `HOST_TRUTH_SOURCE` and
@@ -157,31 +164,50 @@ day (`MEMBERSHIP_TRUTH_MODE` `compare`, `BILLING_OBJECT_MODE` `compare`). Run B:
 
 | Value | Run | Covered q/min (`peak`) | Covered q/min (`candidate`) | Remainder q/min | Projected q/min at 10x | Limit | Result |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Main D1 primary, share 0.4 | A | 4,277 | 4,006 | 0 | 40,056 | 11,500 | fail |
-| Main D1 primary, share 0.4 | B | 4,266 | 4,526 | 0 | 45,264 | 11,500 | fail |
-| Main D1 primary, session label only | A | 1,808 | 1,598 | 2,231 | 38,287 | 11,500 | fail (info) |
-| Main D1 primary, session label only | B | 1,790 | 1,980 | 2,249 | 42,288 | 11,500 | fail (info) |
-| Main D1 all roles | A | 8,264 | 7,976 | 11,108 | 190,837 | 22,000 | fail |
-| Main D1 all roles | B | 8,279 | 8,441 | 11,093 | 195,339 | 22,000 | fail |
-| Billing D1 primary, share 0.4 | A | 132 | 554 | 0 | 5,544 | 11,500 | pass |
-| Billing D1 primary, share 0.4 | B | 137 | 577 | 0 | 5,765 | 11,500 | pass |
+| Main D1 primary, share 0.13 | A | 719 | 709 | 3,320 | 40,289 | 11,500 | fail |
+| Main D1 primary, share 0.13 | B | 730 | 426 | 3,309 | 37,351 | 11,500 | fail |
+| Main D1 primary, session label only | A | 53 | 38 | 3,986 | 40,232 | 11,500 | fail (info) |
+| Main D1 primary, session label only | B | 45 | 8 | 3,994 | 40,021 | 11,500 | fail (info) |
+| Main D1 all roles | A | 5,179 | 5,209 | 14,193 | 194,015 | 22,000 | fail |
+| Main D1 all roles | B | 5,320 | 3,229 | 14,052 | 172,814 | 22,000 | fail |
+| Billing D1 primary, share 0.13 | A | 114 | 184 | 0 | 1,843 | 11,500 | pass |
+| Billing D1 primary, share 0.13 | B | 120 | 156 | 0 | 1,562 | 11,500 | pass |
 
-With share 0.4, the covered primary q/min of the `peak` profile (4,277) is more than the measured
-primary (4,039). So the remainder is 0, and the projection is only 10 × the covered routes. In the
-per-query data of the same hour, 13 % of the reads that ran on both roles ran on the primary, not
-40 %. With share 0.13, the remainder is about 1,430 primary q/min, and the projection at 10x is
-about 38,100 (run A) and 42,500 (run B) primary q/min. Both are more than 3 times the limit.
+Main D1 primary queries for each 1k requests (session label), `candidate` profile:
 
-The `credits` route gives most of the covered primary queries: about 3.1 to 3.5 primary and 5.3 to
-5.6 replica queries for each request. The synthetic users get a welcome grant (`credit_grants`,
-`credit_ledger` and `credit_welcome_inboxes` writes) at their first `credits` request. In the
-production data of the same hour these tables are not in the main-D1 query list (the groups above
-8 q/min, 93 % of the primary). So the covered primary is too high, and the remainder is too low.
+| Route | Run A | Run B |
+| --- | ---: | ---: |
+| issue | 0 | 0 |
+| sessionTicket | 9.7 | 0 |
+| hosts | 4.8 | 0 |
+| credits | 0 | 0 |
+| live | 0 | 16.1 |
+| hostTicket | 24.4 | 0 |
+| me | 0 | 0 |
+| creditsActivity | 0 | 0 |
 
-In run B, `sessionTicket` makes 111 primary queries for each 1k requests (run A: 3), `hostTicket`
-makes 1,000 replica reads for each 1k requests (run A: 0), and the object calls are 2.4 times more
-(8,393 against 3,432 q/min). So the planned switches do not lower the covered main-D1 queries in this
-test.
+The covered routes send only about 18 % of the measured main-D1 primary queries (719 of 4,039 q/min
+with share 0.13). So the projection at 10x is almost 10 × the remainder. Run B removes about 280
+covered primary q/min and 2,000 covered q/min for all roles, but adds 4,455 Durable Object calls a
+minute (6,941 against 2,486). With 0 queries on all eight routes, the remainder at 10x is about
+33,000 primary q/min, 2.9 times the limit. The crons, queues and the routes outside the mix must
+change before a candidate can pass.
+
+With share 0.4, the remainder is about 1,900 q/min and the projection at 10x is 40,394 (run A) and
+31,805 (run B) primary q/min.
+
+In run B, `sessionTicket` makes no D1 query, and `hostTicket` makes 1 replica read of `remote_hosts`
+for each request.
+
+#### Before the warm-up
+
+The first run of the 2026-12-11 baseline did not warm the `credits` route or the tickets. The
+`credits` route then gave about 3.5 primary and 5.6 replica queries for each request: the welcome
+grant of each synthetic user (`credit_grants`, `credit_ledger` and `credit_welcome_inboxes` writes)
+at the first request. These tables are not in the production query list of the peak hour. In run B,
+the first ticket of each host ran `HostState.syncTruth` (29, 5 and 0 primary queries in the three
+steps). With share 0.4, that run gave 40,056 (run A) and 45,264 (run B) primary q/min at 10x and a
+remainder of 0, because the covered `peak` value (4,277) was more than the measured primary.
 
 ### Run with the replica share
 
@@ -284,7 +310,8 @@ change before a candidate can pass.
   corrects the primary criteria with one fixed share for all routes. Not confirmed: the share of 0.4
   comes from the 2026-12-02 production role data only, and the real share can change with the
   load, the region of the client and replica lag. The per-route tables show the session labels.
-- Synthetic billing users have no credit rows and no Stripe customer.
+- Synthetic billing users have no Stripe customer. Their credit rows come from the welcome grant in
+  the warm-up.
 - The remainder comes from the 2026-12-11 production peak. `WEIGHTS` and `TAIL_EVENTS` are still
   from the tail sample of 2026-12-03, so the route shares are not of the same hour. When you measure
   a new peak, update `WEIGHTS`, `TAIL_EVENTS`, `PRODUCTION_PEAK` and `PEAK_VARS` in the script
