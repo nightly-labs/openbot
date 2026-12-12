@@ -98,7 +98,7 @@
     "SIGNIN_D1_MODE": "write",
     "SIGNIN_D1_MAIN_READS": "off",
     "SESSION_TRUTH_MODE": "read",
-    "SESSION_TRUTH_SOURCE": "d1",
+    "SESSION_TRUTH_SOURCE": "object",
     "ACTIVITY_TRUTH_MODE": "object",
     "AUTH_EVENT_PUSH": "on",
     "SESSION_DIRECTORY_FILL": "on",
