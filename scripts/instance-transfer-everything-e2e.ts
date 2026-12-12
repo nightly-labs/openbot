@@ -293,14 +293,16 @@ function profile(name: string, disk?: { freeBytes: number; dataBytes?: number })
   const transfer = new InstanceTransferService({
     agents,
     userDataPath: userData,
-    importDisk: disk
-      ? (path) =>
-          Effect.succeed(
-            path === userData && disk.dataBytes !== undefined
-              ? { device: 1, freeBytes: disk.dataBytes }
-              : { device: 0, freeBytes: disk.freeBytes },
-          )
-      : undefined,
+    ...(disk
+      ? {
+          importDisk: (path: string) =>
+            Effect.succeed(
+              path === userData && disk.dataBytes !== undefined
+                ? { device: 1, freeBytes: disk.dataBytes }
+                : { device: 0, freeBytes: disk.freeBytes },
+            ),
+        }
+      : {}),
     skills: { library: () => library, installLocal: () => Effect.void },
     sharedSkills: {
       list: () =>
