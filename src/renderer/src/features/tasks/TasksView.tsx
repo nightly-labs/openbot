@@ -14,6 +14,7 @@ import type {
   ConversationSnapshot,
   DraftAttachment,
   ResponseStyle,
+  ServerSummary,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import { plainTaskTitle, taskApproval } from "@openbot/team-client/agent-tasks";
@@ -55,8 +56,11 @@ import { usePlatform } from "../../platform";
 import { readAgentSelection, writeAgentSelection } from "../agents/agent-selection";
 import { rowAttachments } from "../conversation/composer-draft";
 import { latestVisibleAgentMessageId } from "../conversation/conversation-read-state";
+import type { ConversationRuntime } from "../conversation/conversation-runtime";
 import { classicThreadRows, naturalThreadRows } from "../conversation/narration-rows";
 import { importPastedFiles, type PastePreview, pastePreviewTracker } from "../conversation/stores/composer-actions";
+import { createMcpServersStore } from "../conversation/stores/mcp-servers-store";
+import { createSkillsStore } from "../conversation/stores/skills-store";
 import { createThreadQuestionCard } from "../conversation/ThreadQuestionCard";
 import { createTurnSteps } from "../conversation/turn-steps";
 import { createTurnStreamHold } from "../conversation/turn-stream-hold";
@@ -96,6 +100,8 @@ export type TasksVoiceAdapter = TasksVoice & {
 
 interface TasksViewProps {
   serverId: string;
+  server?: ServerSummary | undefined;
+  runtime?: ConversationRuntime | undefined;
   hostName: string;
   failureText?: ((error: string) => string) | undefined;
   onBack?: (() => void) | undefined;
@@ -717,6 +723,26 @@ export function TasksView(props: TasksViewProps) {
       return current && !current.id.startsWith("pending:") ? current : null;
     };
     const owner = () => agentOf(task()?.agentId ?? "");
+    const composerScope = {
+      get agent() {
+        return owner();
+      },
+      get server() {
+        return props.server;
+      },
+      get runtime() {
+        return props.runtime;
+      },
+      get activeTurnId() {
+        return hosted()?.activeTurnId;
+      },
+      messages: [],
+    };
+    const { installedSkills, installedSkillsLoadFailed } = createSkillsStore({
+      props: composerScope,
+      settingsOpen: () => false,
+    });
+    const { mcpServers } = createMcpServersStore({ props: composerScope });
     const messages = createProjection<AgentMessage[]>(
       () => {
         const conversation = state.conversations[taskId];
@@ -815,6 +841,9 @@ export function TasksView(props: TasksViewProps) {
               responseStyle={props.responseStyle}
               agents={props.agents}
               messages={shownMessages()}
+              skills={installedSkills()}
+              skillsLoadFailed={installedSkillsLoadFailed()}
+              mcpServers={mcpServers()}
               draft={state.drafts[taskId] ?? ""}
               draftAttachments={filesOf(taskId)}
               rowAttachments={rowFilesOf(taskId)}
