@@ -68,6 +68,17 @@ function compactionWindowFor(contextWindow: number, size: number | null): number
   return size === null ? contextWindow : Math.min(contextWindow, Math.ceil(size / CONTEXT_COMPACTION_THRESHOLD));
 }
 
+const tokenCount = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+
+function ineffectiveCompactionText(budget: ThreadContextBudget, percent: number): string {
+  if (budget.compactionWindow >= budget.contextWindow)
+    return sourceText("error.backend.contextCompactionIneffective", { percent: String(percent) });
+  return sourceText("error.backend.contextCompactionIneffectiveSize", {
+    used: tokenCount.format(budget.usedTokens),
+    size: tokenCount.format(budget.compactionWindow * CONTEXT_COMPACTION_THRESHOLD),
+  });
+}
+
 function stopped(budget: ThreadContextBudget): boolean {
   return (
     budget.ineffectiveCompactions >= INEFFECTIVE_COMPACTION_LIMIT || budget.failedCompactions >= FAILED_COMPACTION_LIMIT
@@ -547,11 +558,7 @@ export class ContextCompaction {
       ineffectiveCompactions: budget.ineffectiveCompactions,
     });
     if (budget.ineffectiveCompactions === INEFFECTIVE_COMPACTION_LIMIT)
-      this.#emitError(
-        "context_compaction_ineffective",
-        sourceText("error.backend.contextCompactionIneffective", { percent: String(percent) }),
-        agentId,
-      );
+      this.#emitError("context_compaction_ineffective", ineffectiveCompactionText(budget, percent), agentId);
   }
 
   #countFailure(threadId: string, agentId: string): void {
