@@ -252,7 +252,8 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
   },
   "credits.explainer": {
     title: "What are credits?",
-    place: "OpenBot > Credits (the credits button in the narrow bar on the left, or Help > What are credits?)",
+    place:
+      "On a computer: OpenBot > Credits (the credits button in the narrow bar on the left, or Help > What are credits?). On the phone app: Settings > Credits, or the credit balance in the server menu; See credit packs there opens the packs when the phone can sell them.",
     about:
       "A short explainer of OpenBot credits: they pay for pictures, videos and voices that agents make, chats do not use them, each media model has its own price, and packs of credits can be bought.",
     words: "credits credit tokens token price prices cost costs pay balance buy pack packs media picture video free",
