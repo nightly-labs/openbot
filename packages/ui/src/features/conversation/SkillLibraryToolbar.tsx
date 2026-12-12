@@ -2,7 +2,13 @@ import { Button, SlidingTabs } from "@openbot/ui";
 import { Show } from "solid-js";
 import { useText } from "../../text";
 
-export function SkillLibraryToolbar(props: { canCreate: boolean; onCreate: () => void; localTab?: boolean }) {
+export function SkillLibraryToolbar(props: {
+  canCreate: boolean;
+  onCreate: () => void;
+  localTab?: boolean;
+  canAddFromMarketplace: boolean;
+  onAddFromMarketplace: () => void;
+}) {
   const { t } = useText();
   return (
     <div class="agent-skills-toolbar">
@@ -13,9 +19,14 @@ export function SkillLibraryToolbar(props: { canCreate: boolean; onCreate: () =>
         </Show>
         <SlidingTabs.Trigger value="enabled">{t("skill.toolbar.enabled")}</SlidingTabs.Trigger>
       </SlidingTabs.List>
-      <Button size="sm" disabled={!props.canCreate} onClick={props.onCreate}>
-        {t("skill.toolbar.create")}
-      </Button>
+      <div class="agent-skills-toolbar-actions">
+        <Button size="sm" disabled={!props.canAddFromMarketplace} onClick={props.onAddFromMarketplace}>
+          {t("skill.addFromMarketplace")}
+        </Button>
+        <Button size="sm" disabled={!props.canCreate} onClick={props.onCreate}>
+          {t("skill.toolbar.create")}
+        </Button>
+      </div>
     </div>
   );
 }
