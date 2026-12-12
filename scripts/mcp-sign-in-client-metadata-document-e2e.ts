@@ -480,7 +480,7 @@ async function main(): Promise<void> {
     const noDocument = await runCase("registration-refused-no-document", true, "access", false);
     check(
       noDocument,
-      noDocument.attempts[0]?.error?.startsWith("The sign-in server does not accept OpenBot as an app yet.") ?? false,
+      noDocument.attempts[0]?.error === sourceText("error.backend.mcpSignInAppNeeded"),
       `the sign-in said: ${noDocument.attempts[0]?.error}`,
     );
     check(noDocument, noDocument.pageClientIds.length === 0, `the pages named ${noDocument.pageClientIds.join()}`);

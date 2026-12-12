@@ -24,6 +24,7 @@ import {
   asksForSignInApp,
   type McpServerTools,
   type SettledTest,
+  takeSignInAppNeed,
   takesKeyOnly,
   useMcpRuns,
 } from "./mcp-server-tools";
@@ -50,11 +51,12 @@ interface ControlsState {
 export function McpServerControls(props: { tools: McpServerTools; id: string }) {
   const { t, errorMessage } = useText();
   const runs = useMcpRuns(() => props.tools);
+  const signInAppNeed = takeSignInAppNeed(props.id);
   const [state, setState] = createStore<ControlsState>({
     busy: null,
     error: "",
-    test: null,
-    signInAppShown: false,
+    test: signInAppNeed ?? null,
+    signInAppShown: signInAppNeed !== undefined,
     signInAppSaved: false,
   });
   let run = 0;
