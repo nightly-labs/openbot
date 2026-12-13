@@ -1318,13 +1318,11 @@ try {
       };
       const shown = cards();
       const limited = answerOf(
-        await fill(
-          "Authentication field did not keep the value. The field kept 8 characters. It accepts at most 8 characters.",
-        ),
+        await fill("Authentication field did not keep the value. The field accepts at most 8 characters."),
       );
       assert.equal(limited.success, false, "the failed fill was reported as done");
       const text = JSON.stringify(limited);
-      assert.match(text, /The field kept 8 characters\. It accepts at most 8 characters\./u);
+      assert.match(text, /The field accepts at most 8 characters\./u);
       assert.match(text, /save_vault_item/u);
       assert.match(text, /request_takeover/u);
       assert.ok(!text.includes(VAULT_SECRET), "the saved password reached the agent");
@@ -1333,6 +1331,7 @@ try {
       assert.deepEqual(ended, [TAB], "the protected tab was not released for a reload");
       const filtered = answerOf(await fill("Authentication field did not keep the value."));
       assert.equal(filtered.success, false);
+      assert.doesNotMatch(JSON.stringify(filtered), /\d+ characters/u, "a field with no limit gave a count");
       assert.equal(cards(), shown, "a field with no limit sent the page to the user");
       const moved = fill("Authentication target changed.");
       let answered = false;

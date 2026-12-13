@@ -13,7 +13,7 @@ export const browserCall = <A>(operation: (signal: AbortSignal) => Promise<A>) =
 export const browserSync = <A>(operation: () => A) => Effect.try({ try: operation, catch: browserFailure });
 
 const KEPT_VALUE_FAILURE = "Authentication field did not keep the value.";
-const KEPT_VALUE_DETAIL = / The field kept \d+ characters\.(?: It accepts at most \d+ characters\.)?/u;
+const KEPT_VALUE_DETAIL = / The field accepts at most \d+ characters\./u;
 
 const SECURE_INPUT_FAILURES = [
   "Authentication page changed.",
@@ -27,12 +27,10 @@ const SECURE_INPUT_FAILURES = [
 const characterCount = (value: unknown) =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
 
-export function keptValueFailure(kept: unknown, maxLength: unknown): string {
-  const keptCount = characterCount(kept);
+export function keptValueFailure(kept: unknown, maxLength: unknown, typed: number): string {
   const limit = characterCount(maxLength);
-  if (keptCount === undefined) return KEPT_VALUE_FAILURE;
-  const accepts = limit === undefined ? "" : ` It accepts at most ${limit} characters.`;
-  return `${KEPT_VALUE_FAILURE} The field kept ${keptCount} characters.${accepts}`;
+  const cutAtLimit = limit !== undefined && characterCount(kept) === limit && limit < typed;
+  return cutAtLimit ? `${KEPT_VALUE_FAILURE} The field accepts at most ${limit} characters.` : KEPT_VALUE_FAILURE;
 }
 
 export function isKeptValueFailure(reason: string | undefined): boolean {

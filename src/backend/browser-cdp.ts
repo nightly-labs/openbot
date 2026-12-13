@@ -737,8 +737,8 @@ export class BrowserCdpEngine {
                     return yield* browserFailure(
                       new Error(
                         vault && isDynamicRecord(kept)
-                          ? keptValueFailure(kept.kept, kept.maxLength)
-                          : keptValueFailure(undefined, undefined),
+                          ? keptValueFailure(kept.kept, kept.maxLength, text.length)
+                          : keptValueFailure(undefined, undefined, text.length),
                       ),
                     );
                 }).pipe(
