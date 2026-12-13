@@ -94,7 +94,7 @@
     "APPS_D1_MODE": "write",
     "APPS_D1_BACKFILL_ROWS": "2000",
     "BILLING_OBJECT_MODE": "compare",
-    "BILLING_OBJECT_COMPARE_SAMPLE": "10",
+    "BILLING_OBJECT_COMPARE_SAMPLE": "1",
     "SIGNIN_D1_MODE": "write",
     "SIGNIN_D1_MAIN_READS": "off",
     "SESSION_TRUTH_MODE": "read",
