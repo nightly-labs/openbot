@@ -2797,13 +2797,11 @@ export class TurnLifecycle {
     if (!this.#runningTurns.has(turnId)) return;
     const snapshot = this.#conversation.ensureSnapshot(agentId, this.#conversation.publicThreadId(agentId, threadId));
     const lastItemId = this.#lastTurnItems.get(turnId);
-    const answers = this.#turnAnswers(snapshot, turnId).filter(
-      (message) => isCutAnswer(message) || (message.id === lastItemId && isReplyAnswer(message)),
+    const answer = this.#turnAnswers(snapshot, turnId).find(
+      (message) => message.id === lastItemId && (isReplyAnswer(message) || isCutAnswer(message)),
     );
-    if (answers.length === 0) return;
-    const retried = this.#retriedAnswers.get(turnId) ?? new Set<string>();
-    for (const answer of answers) retried.add(answer.id);
-    this.#retriedAnswers.set(turnId, retried);
+    if (!answer) return;
+    this.#retriedAnswers.set(turnId, (this.#retriedAnswers.get(turnId) ?? new Set<string>()).add(answer.id));
   }
 
   #dropRetriedAnswers(agentId: string, snapshot: ConversationSnapshot, turnId: string, replacementId: string): void {
