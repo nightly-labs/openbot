@@ -365,6 +365,8 @@ export const messages = {
   "mobile.chat.markdown.openBrowserTab": "显示浏览器标签页 {name}",
   "mobile.chat.markdown.openFile": "打开文件 {name}",
   "mobile.chat.markdown.openFileFailed": "无法打开文件",
+  "mobile.chat.markdown.dashboardPage": "仪表板页面 {name}",
+  "mobile.chat.markdown.dashboardPageOnComputer": "在电脑上的 OpenBot 中打开此页面。",
   "mobile.chat.markdown.folderLink": "此链接指向文件夹。手机只能打开文件。请让助手提供文件夹中某个文件的链接。",
   "mobile.chat.message.reply": "回复",
   "mobile.chat.message.branch": "从这里分支",

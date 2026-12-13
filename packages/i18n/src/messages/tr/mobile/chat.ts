@@ -377,6 +377,8 @@ export const messages = {
   "mobile.chat.markdown.openBrowserTab": "{name} tarayıcı sekmesini göster",
   "mobile.chat.markdown.openFile": "{name} dosyasını aç",
   "mobile.chat.markdown.openFileFailed": "Dosya açılamadı",
+  "mobile.chat.markdown.dashboardPage": "{name} pano sayfası",
+  "mobile.chat.markdown.dashboardPageOnComputer": "Bu sayfayı bilgisayarınızdaki OpenBot'ta açın.",
   "mobile.chat.markdown.folderLink":
     "Bu bağlantı bir klasörü gösteriyor. Telefon yalnızca dosyaları açabilir. Ajandan klasördeki bir dosyanın bağlantısını isteyin.",
   "mobile.chat.message.reply": "Cevapla",
