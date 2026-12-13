@@ -89,9 +89,20 @@ export function siteToolString(value: unknown, field: string, limit: number): st
   return value.trim();
 }
 
-export function routineToolSchedule(value: unknown): RoutineSchedule {
-  if (!isRoutineSchedule(value)) {
-    const detail = routineScheduleProblem(value);
+export type RoutineToolTimezonePlace = "beside-schedule" | "saved-on-routine";
+
+type RoutineScheduleParse = ReturnType<typeof routineScheduleZodSchema.safeParse>;
+
+const MISPLACED_TIMEZONE_HINT: Record<RoutineToolTimezonePlace, string> = {
+  "beside-schedule": "Give timezone as its own argument next to schedule, not inside schedule.",
+  "saved-on-routine":
+    "This tool has no timezone argument: the routine keeps its saved timezone, so give the time in that timezone.",
+};
+
+export function routineToolSchedule(value: unknown, timezonePlace: RoutineToolTimezonePlace): RoutineSchedule {
+  const parsed = routineScheduleZodSchema.safeParse(value);
+  if (!isRoutineSchedule(value) || hasUnknownScheduleKeys(parsed)) {
+    const detail = routineScheduleProblem(parsed, timezonePlace);
     if (detail === null) throw new RoutineInputError(sourceText("error.backend.routineScheduleInvalid"));
     throw new RoutineInputError(sourceText("error.agent.routineScheduleArgumentsInvalid", { detail }));
   }
@@ -112,8 +123,20 @@ export function routineToolSchedule(value: unknown): RoutineSchedule {
   return structuredClone(value);
 }
 
-function routineScheduleProblem(value: unknown): string | null {
-  const parsed = routineScheduleZodSchema.safeParse(value);
+function hasUnknownScheduleKeys(parsed: RoutineScheduleParse): boolean {
+  return !parsed.success && parsed.error.issues.some((issue) => issue.code === "unrecognized_keys");
+}
+
+function hasTimezoneInsideSchedule(parsed: RoutineScheduleParse): boolean {
+  return (
+    !parsed.success &&
+    parsed.error.issues.some(
+      (issue) => issue.code === "unrecognized_keys" && issue.path.length === 0 && issue.keys.includes("timezone"),
+    )
+  );
+}
+
+function routineScheduleProblem(parsed: RoutineScheduleParse, timezonePlace: RoutineToolTimezonePlace): string | null {
   const problems = parsed.success
     ? // The schema checks the format of these values; `isRoutineSchedule` also checks that they exist.
       parsed.data.kind === "interval"
@@ -124,7 +147,8 @@ function routineScheduleProblem(value: unknown): string | null {
     : parsed.error.issues.map((issue) => `${["schedule", ...issue.path.map(String)].join(".")}: ${issue.message}`);
   if (problems.length === 0) return null;
   const detail = `${problems.join("; ")}.`;
-  return detail.length > 600 ? `${detail.slice(0, 597)}...` : detail;
+  const shortDetail = detail.length > 600 ? `${detail.slice(0, 597)}...` : detail;
+  return hasTimezoneInsideSchedule(parsed) ? `${shortDetail} ${MISPLACED_TIMEZONE_HINT[timezonePlace]}` : shortDetail;
 }
 
 function intervalMinutes(amount: number, unit: "minutes" | "hours" | "days"): number {

@@ -142,7 +142,10 @@ interface ChannelToolArgs {
   routineId?: string;
   name?: string;
   instruction?: string;
-  schedule?: { kind: "daily"; time: string } | { kind: "once"; date: string; time: string };
+  schedule?:
+    | { kind: "daily"; time: string }
+    | { kind: "daily"; time: string; timezone: string }
+    | { kind: "once"; date: string; time: string };
   active?: boolean;
 }
 
@@ -422,6 +425,25 @@ try {
     schedule: { kind: "daily", time: "10:00" },
   });
   pass("A duplicate routine name is a tool failure", !duplicate.success && duplicate.text.includes("already exists"));
+  const misplaced = await callTool("misplaced timezone", channelId, lead.id, "channel_create_routine", {
+    name: "Late standup",
+    instruction: "Again.",
+    schedule: { kind: "daily", time: "10:00", timezone: "Europe/Warsaw" },
+  });
+  pass(
+    "A timezone inside the schedule is a tool failure that says where it goes",
+    !misplaced.success && misplaced.text.includes("next to schedule"),
+    misplaced.text,
+  );
+  const misplacedUpdate = await callTool("misplaced timezone update", channelId, lead.id, "channel_update_routine", {
+    routineId: routine.id,
+    schedule: { kind: "daily", time: "10:00", timezone: "Europe/Warsaw" },
+  });
+  pass(
+    "An update with a timezone inside the schedule says that the saved timezone stays",
+    !misplacedUpdate.success && misplacedUpdate.text.includes("keeps its saved timezone"),
+    misplacedUpdate.text,
+  );
   const listed = await callTool("list routines", channelId, lead.id, "channel_list_routines", {});
   pass("The list has the routine", listed.success && listed.text.includes(routine.id), listed.text);
   const paused = await callTool("pause routine", channelId, lead.id, "channel_update_routine", {

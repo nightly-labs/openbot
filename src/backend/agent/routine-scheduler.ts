@@ -769,7 +769,7 @@ export class RoutineScheduler implements RoutineDueSource {
           ),
           active,
           timezone,
-          schedule: routineToolSchedule(args.schedule),
+          schedule: routineToolSchedule(args.schedule, "beside-schedule"),
           ...routineToolPolicies(args),
           ...routineToolRunPlace(args),
           ...routineToolCreatedCheckScript(args),
@@ -901,7 +901,7 @@ export class RoutineScheduler implements RoutineDueSource {
         hasUpdate = true;
       }
       if (args.schedule !== undefined) {
-        input.schedule = routineToolSchedule(args.schedule);
+        input.schedule = routineToolSchedule(args.schedule, "saved-on-routine");
         hasUpdate = true;
       }
       if (!hasUpdate) throw new RoutineInputError("At least one routine update is required.");

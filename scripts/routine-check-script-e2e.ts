@@ -340,6 +340,73 @@ async function refusePathNames(): Promise<CaseDetails> {
   }
 }
 
+async function refuseMisplacedScheduleKeys(): Promise<CaseDetails> {
+  const fixture = await openFixture();
+  try {
+    const call = async (tool: string, args: DynamicToolCallParams["arguments"]) => {
+      const result = await runCauseEffect(
+        fixture.scheduler.handleTool(
+          {
+            threadId: "check-script-thread",
+            turnId: "check-script-turn",
+            callId: "check-script-call",
+            namespace: null,
+            tool,
+            arguments: args,
+          },
+          fixture.agentId,
+          () => false,
+        ),
+      );
+      return { success: result?.success === true, text: JSON.stringify(result) };
+    };
+    const reminder = { name: "Reminder", instruction: "Remind the user to send the report." };
+    const inside = await call("create_routine", {
+      ...reminder,
+      schedule: { kind: "once", date: "2099-01-01", time: "09:00", timezone: "UTC" },
+    });
+    assert.equal(inside.success, false, "A timezone inside the schedule is refused.");
+    assert.ok(inside.text.includes("next to schedule"), "The error tells the agent where the timezone goes.");
+    assert.equal(fixture.scheduler.list(fixture.agentId).length, 0, "No routine was created.");
+    const nested = await call("create_routine", {
+      ...reminder,
+      schedule: {
+        kind: "advanced",
+        months: [1],
+        days: { kind: "every-day", tz: "UTC" },
+        time: { kind: "at-time", time: "09:00" },
+      },
+    });
+    assert.equal(nested.success, false, "An unknown key in a nested schedule object is refused.");
+    assert.ok(nested.text.includes("schedule.days"), "The error names the nested object.");
+    const beside = await call("create_routine", {
+      ...reminder,
+      timezone: "UTC",
+      schedule: { kind: "once", date: "2099-01-01", time: "09:00" },
+    });
+    assert.equal(beside.success, true, beside.text);
+    const [created] = fixture.scheduler.list(fixture.agentId);
+    assert.ok(created, "The routine was created.");
+    assert.equal(created.timezone, "UTC");
+    assert.equal(created.trigger.nextRunAt, "2099-01-01T09:00:00.000Z", "The run time uses the given timezone.");
+    const update = await call("update_routine", {
+      routineId: created.id,
+      schedule: { kind: "once", date: "2099-01-02", time: "09:00", timezone: "Europe/Warsaw" },
+    });
+    assert.equal(update.success, false, "update_routine refuses a timezone inside the schedule.");
+    assert.ok(update.text.includes("keeps its saved timezone"), "The error says that the saved timezone stays.");
+    assert.equal(currentRoutine(fixture, created.id).trigger.nextRunAt, "2099-01-01T09:00:00.000Z");
+    return {
+      outcome: "woke",
+      runStatus: "none",
+      scriptRuns: fixture.scriptRuns,
+      note: "Misplaced schedule keys are refused.",
+    };
+  } finally {
+    fixture.close();
+  }
+}
+
 async function agentToolSetsAndRemoves(): Promise<CaseDetails> {
   const fixture = await openFixture();
   try {
@@ -588,6 +655,7 @@ const CASES: [string, () => Promise<CaseDetails>][] = [
   ["a missing script wakes the agent", wakeOnMissingScript],
   ["a link out of the scripts folder wakes the agent", wakeOnLinkOutOfFolder],
   ["path names are refused", refusePathNames],
+  ["schedule keys in the wrong place are refused", refuseMisplacedScheduleKeys],
   ["the agent tool sets and removes the script", agentToolSetsAndRemoves],
   ["another agent cannot set a check script", otherAgentCannotSetScript],
   ["a slow script does not hold other routines", slowScriptDoesNotHoldOtherRoutines],
