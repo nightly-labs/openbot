@@ -3,6 +3,7 @@ import type { AccountLive } from "./account-live-object";
 import { type ActivityKind, activityTruthMode } from "./activity-truth";
 import { primaryD1 } from "./observed-d1";
 import { currentRequestContinent } from "./request-continent";
+import { SESSION_CHANGES_STALE_MS } from "./session-cache";
 import { fillSessionDirectory, type SessionTokenKind } from "./session-directory";
 import { laterUtcDay, SESSION_ACTIVITY_UPDATE_INTERVAL_MS, SESSION_IDLE_TIMEOUT_MS } from "./session-policy";
 import {
@@ -576,7 +577,7 @@ function sameUser(row: ReadCheckRow, user: SessionTruthUser): boolean {
 }
 
 function readDifference(row: ReadCheckRow | null, session: SessionTruthValid, now: number): string | null {
-  const settled = now - SESSION_TRUTH_SETTLE_MS;
+  const settled = now - Math.max(SESSION_TRUTH_SETTLE_MS, SESSION_CHANGES_STALE_MS);
   if (!row) return "read.missing";
   if (row.revoked_at !== null) return row.revoked_at <= settled ? "read.revoked" : null;
   if (row.expires_at <= now) return "read.expired";
