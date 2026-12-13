@@ -36,6 +36,7 @@ interface Report {
   providerLock?: { error: string | null };
   slowPlugins?: StartReport;
   stuckPlugins?: StartReport;
+  blockedLocalService?: StartReport;
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-opencode-service-failure-e2e-"));
@@ -56,6 +57,7 @@ async function startWithActivationFailures(
   requestTimeoutMs: number,
   activationDelayMs: number,
   settled: (row: { state: string; message: string | null } | undefined) => boolean,
+  activationError?: "server-unavailable",
 ): Promise<StartReport> {
   const folder = join(root, name);
   const log = join(folder, "fake.jsonl");
@@ -64,6 +66,7 @@ async function startWithActivationFailures(
     FAKE_LOG: log,
     FAKE_OPENCODE_ACTIVATION_FAILURES: String(activationFailures),
     FAKE_OPENCODE_ACTIVATION_DELAY_MS: String(activationDelayMs),
+    ...(activationError ? { FAKE_OPENCODE_ACTIVATION_ERROR: activationError } : {}),
   });
   const store = new AgentStore(
     join(folder, "profile"),
@@ -226,6 +229,20 @@ try {
   );
   assert.equal(report.stuckPlugins.starts, 1, "The model list is asked again inside the same start.");
   assert.ok(report.stuckPlugins.activationFailures > 1, "The start asks again before it gives up.");
+
+  report.blockedLocalService = await startWithActivationFailures(
+    "blocked-local-service",
+    -1,
+    6_000,
+    0,
+    (row) => row?.state === "error",
+    "server-unavailable",
+  );
+  assert.equal(
+    report.blockedLocalService.message,
+    sourceText("error.provider.opencodeLocalServiceBlocked"),
+    "A start where OpenCode cannot reach its own local service says what can block it.",
+  );
   report.passed = true;
 } finally {
   await stopClients(clients);
