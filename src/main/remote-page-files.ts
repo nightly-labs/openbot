@@ -1,39 +1,22 @@
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
+import { PAGE_ASSET_EXTENSIONS } from "./file-preview-pages";
 
 const PAGE_FILE_EXTENSIONS: ReadonlySet<string> = new Set([
-  ".aac",
-  ".avif",
-  ".css",
-  ".flac",
-  ".gif",
+  ...PAGE_ASSET_EXTENSIONS,
   ".ico",
-  ".jpeg",
-  ".jpg",
   ".js",
   ".json",
-  ".m4a",
-  ".m4v",
   ".mjs",
-  ".mp3",
-  ".mp4",
-  ".oga",
-  ".ogg",
-  ".ogv",
-  ".opus",
   ".otf",
-  ".png",
-  ".svg",
   ".ttf",
-  ".wav",
-  ".webm",
-  ".webp",
   ".woff",
   ".woff2",
 ]);
 const PAGE_FILE_LIMIT = 64;
 const PAGE_BYTES_LIMIT = 50 * 1024 * 1024;
 const PAGE_DOWNLOAD_SLOTS = 4;
+const PAGE_FILE_BYTES_LIMIT = PAGE_BYTES_LIMIT / PAGE_DOWNLOAD_SLOTS;
 const PAGE_REUSE_MS = 30_000;
 const HTML_REFERENCE = /\b(?:src|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/giu;
 const CSS_REFERENCE = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^\s"')]+))\s*\)|@import\s+(?:"([^"]*)"|'([^']*)')/giu;
@@ -117,7 +100,7 @@ export async function writeRemotePage(
   };
   const worker = async (): Promise<void> => {
     for (let path = next(); path !== undefined && total < PAGE_BYTES_LIMIT; path = next()) {
-      const bytes = await download(path, PAGE_BYTES_LIMIT - total).catch(() => null);
+      const bytes = await download(path, Math.min(PAGE_FILE_BYTES_LIMIT, PAGE_BYTES_LIMIT - total)).catch(() => null);
       if (!bytes || total + bytes.byteLength > PAGE_BYTES_LIMIT) continue;
       total += bytes.byteLength;
       if (!(await writePageFile(join(folder, ...path.split("/")), bytes))) continue;
