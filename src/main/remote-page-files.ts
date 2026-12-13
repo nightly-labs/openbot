@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
 
 const PAGE_FILE_EXTENSIONS: ReadonlySet<string> = new Set([
@@ -34,6 +34,7 @@ const PAGE_FILE_EXTENSIONS: ReadonlySet<string> = new Set([
 const PAGE_FILE_LIMIT = 64;
 const PAGE_BYTES_LIMIT = 50 * 1024 * 1024;
 const PAGE_DOWNLOAD_SLOTS = 4;
+const PAGE_REUSE_MS = 30_000;
 const HTML_REFERENCE = /\b(?:src|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/giu;
 const CSS_REFERENCE = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^\s"')]+))\s*\)|@import\s+(?:"([^"]*)"|'([^']*)')/giu;
 
@@ -73,8 +74,10 @@ function references(bytes: Uint8Array, pattern: RegExp, from: string, extensions
 }
 
 export async function isRemotePageCurrent(pagePath: string, bytes: Uint8Array): Promise<boolean> {
-  const cached = await readFile(pagePath).catch(() => null);
-  return cached !== null && Buffer.from(bytes).equals(cached);
+  const cached = await Promise.all([stat(pagePath), readFile(pagePath)]).catch(() => null);
+  if (!cached) return false;
+  const [info, saved] = cached;
+  return Date.now() - info.mtimeMs < PAGE_REUSE_MS && Buffer.from(bytes).equals(saved);
 }
 
 async function writePageFile(target: string, bytes: Uint8Array): Promise<boolean> {
