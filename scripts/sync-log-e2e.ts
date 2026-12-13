@@ -914,6 +914,34 @@ try {
     },
   );
 
+  await step(
+    "reset: more than 100 changed channel messages since the cursor give the latest window, not an error",
+    async () => {
+      await saveChannel(ownerToken, "channel-bulk", [visibleAgent.id]);
+      const bulkLog = syncName(CHANNEL_MESSAGES_SYNC_LOG.name, "channel-bulk");
+      const first = await subscribeLog(live, bulkLog, 10);
+      live.send({ type: "sync-unsubscribe", collection: bulkLog });
+      await live.barrier();
+      captureChannelMessages(
+        "channel-bulk",
+        Array.from({ length: PAGE_OVERFLOW_CHANGES }, (_, index) => ({
+          id: `cb${index + 1}`,
+          body: `Channel overflow ${index}.`,
+        })),
+      );
+      const window = await subscribeLog(live, bulkLog, 10, first.cursor);
+      assert.equal(window.reset, true, "A channel diff of more than 100 messages was not a reset.");
+      await live.barrier();
+      assert.deepEqual(live.take(unavailableOf(bulkLog)), [], "The channel log became unavailable.");
+      const failures = hostWarnings.filter((line) => line.includes("Team sync could not read a collection"));
+      assert.deepEqual(failures, [], "The host could not read the channel log.");
+      const http = await channelPage(memberToken, "channel-bulk");
+      sameAsHttp(CHANNEL_MESSAGES_SYNC_LOG, window.rows, http.messages.slice(-window.rows.length));
+      live.send({ type: "sync-unsubscribe", collection: bulkLog });
+      return { changed: PAGE_OVERFLOW_CHANGES, rows: window.rows.length };
+    },
+  );
+
   await step("reset: more than 1000 changed rows since the cursor give the latest window", async () => {
     const bulkLog = syncName(AGENT_MESSAGES_SYNC_LOG.name, bulkAgent.id);
     const first = await subscribeLog(live, bulkLog, 10);

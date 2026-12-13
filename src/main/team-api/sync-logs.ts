@@ -425,6 +425,7 @@ function channelMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncVi
         const item = stored.get(messageId);
         return item && shownChannelMessage(item, viewer.hiddenAgentIds, settingLinks(viewer)) ? [item] : [];
       });
+      if (messages.length > CHANNEL_PAGE_LIMIT) return "reset";
       const rows = channelRows(sources, viewer, {
         channel: peerChannel(channels.store.get(channelId)),
         tasks: [],
