@@ -642,7 +642,11 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
   function browserTabWithAddress(address: string): BrowserTab | undefined {
     if (!browserInteractionAvailable()) return;
     const url = canonicalBrowserUrl(browserAddressUrl(address.trim()));
-    return browserTabs().find((tab) => !closingBrowserTabIds.has(tab.id) && canonicalBrowserUrl(tab.url) === url);
+    const reusable = (tab: BrowserTab) =>
+      !closingBrowserTabIds.has(tab.id) && !browserControlForTab(tab) && canonicalBrowserUrl(tab.url) === url;
+    const active = activeBrowserTab();
+    if (active && reusable(active)) return active;
+    return browserTabs().find(reusable);
   }
 
   function showBrowserTabOf(agent: Pick<AgentProfile, "id" | "threadId">, tabId: string) {
