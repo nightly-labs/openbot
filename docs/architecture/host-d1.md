@@ -1,10 +1,11 @@
 # Host D1
 
-Status: the database exists and is empty. The Worker has the copy setting `HOST_D1_MODE` (see
-[Dual write](#dual-write)). It is `off` in every environment, so the capture on the main D1 stays off
-and nothing reads or writes `HOST_DB`. Each request has a D1 session for `HOST_DB` with its own
-bookmark (see [Bookmarks for each database](#bookmarks-for-each-database)), but no request statement
-uses it yet. The main D1 (`openbot-auth`, binding `DB`) stays the only
+Status: production selects the mode `shadow` with the member `host-d1-shadow` of
+`TRUTH_ADD_BACK_CUTS` (see [Mode](#mode)). After the deploy, the cron turns the capture on the main
+D1 on, backfills `openbot-hosts` and copies the captured changes to it. No request reads `HOST_DB`.
+`env.test` and `env.preview` set `HOST_D1_MODE` to `off`. Each request has a D1 session for
+`HOST_DB` with its own bookmark (see [Bookmarks for each database](#bookmarks-for-each-database)),
+but no request statement uses it yet. The main D1 (`openbot-auth`, binding `DB`) stays the only
 source of truth for the host tables.
 
 The account service will move the host, membership, session, chat route and hosted server tables
@@ -123,7 +124,7 @@ that `0103_apps_d1_capture.sql` has. The `closed` column is there for them. The 
 
 `apps/auth-api/src/server/host-d1-tables.ts` gives the shared engine the prefix `host`, the 23 tables
 with their columns and primary keys, and the columns that the compare sums (`HOST_D1`). Only the
-engine sets `enabled` to 1, and only when `HOST_D1_MODE` is not `off` (see [Dual write](#dual-write)).
+engine sets `enabled` to 1, and only when the host D1 mode is not `off` (see [Mode](#mode)).
 
 ### Writes that other triggers and foreign keys make
 
@@ -161,13 +162,32 @@ migrations to a local main D1 and a local `openbot-hosts`, and writes
 - A revoke of an `auth_sessions` row records the `remote_sessions` change.
 - The engine with the prefix `host` in mode `off` turns the capture off, clears the outbox and makes
   0 calls to `HOST_DB`.
-- `tickHostD1` with `HOST_D1_MODE` `write`, `read`, `compare` or an unknown value runs as `off`, and
-  `shadow` with no `HOST_DB` runs as `off`.
-- `tickHostD1` in mode `shadow`, with `HOST_D1_BACKFILL_ROWS` 3, turns the capture on and backfills
-  all 23 tables over more than one cron run. Then each table on `HOST_DB` has the same rows as on the
-  main D1, and the truth stays `main`.
+- These settings run as `off`: the cron turns the capture off, the request path keeps the main D1
+  handle, and nothing calls `HOST_DB`:
+  - `HOST_D1_MODE` `write`, `read` or an unknown value.
+  - `TRUTH_ADD_BACK_CUTS` with `host-d1-write`, `host-d1-read`, `on`, both `host-d1-shadow` and
+    `host-d1-compare`, or the production value without `host-d1-shadow`.
+  - `HOST_D1_MODE` `off` with the production `TRUTH_ADD_BACK_CUTS`, and `HOST_D1_MODE` `read` with
+    `host-d1-compare`.
+  - `shadow` with no `HOST_DB`.
+- `truthAddBackCuts` gives the same 16 cuts for the production `TRUTH_ADD_BACK_CUTS` (read from
+  `wrangler.jsonc`) with and without `host-d1-shadow`.
+- `HOST_D1_MODE` takes precedence over `TRUTH_ADD_BACK_CUTS`. An empty `HOST_D1_MODE` uses
+  `TRUTH_ADD_BACK_CUTS`.
+- The production `TRUTH_ADD_BACK_CUTS` selects `shadow`, and the request path keeps the main D1
+  handle. With `HOST_D1_BACKFILL_ROWS` 3, `tickHostD1` turns the capture on and backfills all 23
+  tables over more than one cron run. Then each table on `HOST_DB` has the same rows as on the main
+  D1, and the truth stays `main`.
 - After the backfill, an insert, an update and a delete on the main D1 go to `HOST_DB` in the next
   run, and the outbox is empty.
+- `host-d1-compare` selects `compare`. The request path gets the same sampled handle for each
+  request in one isolate. With `HOST_D1_COMPARE_SAMPLE` 1, a read of only host tables goes into
+  `host_d1_compare_pending`, and a join with `users` does not.
+- In `compare`, the next cron run compares the queued reads and finds 0 differences. After a change
+  of one row on `HOST_DB` only, it finds 1 difference and keeps it in `host_d1_compare_differences`.
+  The request path still reads the main D1 row, and the truth stays `main`.
+- `checkHostD1` (`api:host-d1:check`) on the local databases shows truth `main`, the capture on, 23
+  tables backfilled, `settled` true, and `same` false with 1 difference.
 - Mode `off` after `shadow` turns the capture off. A later write gives 0 change rows, and the run
   makes 0 calls to `HOST_DB`.
 
@@ -217,25 +237,48 @@ The changed checks that no E2E path reaches are in [Not confirmed](#not-confirme
 
 ### Mode
 
-`HOST_D1_MODE` (`hostD1Mode` in `apps/auth-api/src/server/host-d1.ts`) uses the parser of the other
-split databases (`d1SplitMode`). In this step it has 2 values:
+`hostD1Mode` in `apps/auth-api/src/server/host-d1.ts` selects the mode in this order:
+
+1. `HOST_D1_MODE`, when it is set and not empty. `env.test` and `env.preview` set it to `off`.
+2. Else the member `host-d1-shadow` or `host-d1-compare` of `TRUTH_ADD_BACK_CUTS`
+   (`truthAddBackHostD1Mode` in `truth-add-back-cuts.ts`). When the list has both members, the mode
+   is `off`.
+3. Else `off`.
+
+With no `HOST_DB` binding, the mode is `off`. The value goes through the parser of the other split
+databases (`d1SplitMode`), and the host split accepts only these values:
 
 | Value | Effect |
 | --- | --- |
 | `off` (default) | The cron turns the capture off and clears the outbox. Nothing reads or writes `HOST_DB`. |
-| `shadow` | The cron turns the capture on, backfills `HOST_DB` and copies the captured changes to it. Nothing reads `HOST_DB`. The truth stays `main`. |
+| `shadow` | The cron turns the capture on, backfills `HOST_DB` and copies the captured changes to it. No request reads `HOST_DB`. The truth stays `main`. |
+| `compare` | As `shadow`. Also, the request path queues some reads of host tables, and the cron runs them on both databases and compares the rows (see [Compare](#compare)). Requests read only the main D1. The truth stays `main`. |
 
-All other values (`compare`, `read`, `write` and unknown values) run as `off`. With no `HOST_DB`
-binding, the mode is `off`. The shared engine moves the truth to the split database in mode `write`,
-and the host code cannot read `HOST_DB` yet. Later steps add these modes.
+`read`, `write` and unknown values run as `off`. The shared engine moves the truth to the split
+database in mode `write`, and the host code cannot use `HOST_DB` yet. Later steps add these modes.
 
-`env.preview` and `env.test` in `apps/auth-api/wrangler.jsonc` set `HOST_D1_MODE` to `off`.
-Production does not set it, and an unset value is `off`. Production already has 77 text variables
-and 51 secrets, which is 128, the text binding limit (#24682, `scripts/auth-api-text-bindings.ts`).
-Before production can set `shadow`, a later step must make space for one text binding.
+#### Why `TRUTH_ADD_BACK_CUTS`
 
-`HOST_D1_BACKFILL_ROWS` is the number of rows for each table in each backfill run. The default is
-400, as for Apps D1. No environment sets it.
+Production has 77 text variables and 51 secrets, which is 128, the text binding limit (#24682,
+`scripts/auth-api-text-bindings.ts`). A new variable, for example `HOST_D1_MODE`, makes each
+production deploy fail (Cloudflare code 10055). CI deploys with `--keep-vars`, so a variable that is
+removed from `wrangler.jsonc` stays on the live Worker and does not free a binding. A delete of a
+live variable needs the developer's approval.
+
+So production selects the mode with an existing variable. `TRUTH_ADD_BACK_CUTS` already turns on
+the main D1 load cuts one by one, and the host split is also a main D1 load cut. Its parser
+(`truthAddBackCuts`) keeps only the known cut names, so a `host-d1-*` member has no other effect.
+The value `on` turns on all cuts but selects no host mode, so `on` cannot start a backfill.
+`HOST_D1_MODE` stays the first choice, so the test and preview Workers stay `off`, and a later step
+can use `HOST_D1_MODE` in production when a text binding is free.
+
+Rollback: remove `host-d1-shadow` from `TRUTH_ADD_BACK_CUTS` and deploy. The next cron run turns the
+capture off and clears the outbox. `HOST_DB` keeps its copy. The next `shadow` starts a new epoch,
+wipes the copy and backfills again.
+
+`HOST_D1_BACKFILL_ROWS` is the number of rows that one cron run backfills, for all tables together.
+The default is 400, as for Apps D1. `HOST_D1_COMPARE_SAMPLE` is the sample rate of
+[Compare](#compare). The default is 100. No environment sets them.
 
 ### Cron
 
@@ -245,11 +288,79 @@ shared engine (`tickD1Split` in `d1-split-copy.ts`) with `HOST_D1`:
 - In mode `off`, the engine reads the `host_d1_capture` row (one query on the main D1 primary in each
   run). If the capture is on, it turns it off and clears `host_d1_changes`. It makes no call to
   `HOST_DB`.
-- In mode `shadow`, the engine takes the copy lease. It turns the capture on with a new epoch, then
-  wipes and backfills each table on `HOST_DB` (up to `HOST_D1_BACKFILL_ROWS` rows for each table in
-  each run). It copies the changes from `host_d1_changes` in batches of up to 200 rows, up to 5
-  batches in each run. It writes `HOST_DB` with `bypass` 1, so the cascade triggers do not fire. A
-  failure goes to `copy_failures`, `last_failure_at` and `last_failure` of the gate, as for Apps D1.
+- In modes `shadow` and `compare`, the engine takes the copy lease. It turns the capture on with a
+  new epoch, then wipes and backfills each table on `HOST_DB` (up to `HOST_D1_BACKFILL_ROWS` rows in
+  each run). Before and after the backfill step, it copies the changes from `host_d1_changes` in
+  batches of up to 200 rows, up to 5 batches. It writes `HOST_DB` with `bypass` 1, so the cascade
+  triggers do not fire. A failure goes to `copy_failures`, `last_failure_at` and `last_failure` of
+  the gate, as for Apps D1.
+- In mode `compare`, after the backfill is done, the engine also compares up to 25 queued reads, up
+  to 5 times in each run. It copies the changes again before each of these compare rounds.
+
+### Compare
+
+In mode `compare`, `handleFetch` in `worker-handler.ts` replaces `bindings.DB` with a sampled handle
+(`hostD1Main`). The handle reads the main D1 as before. After a read with `first`, `all` or `raw`, it
+queues 1 in `HOST_D1_COMPARE_SAMPLE` reads in `host_d1_compare_pending` on `HOST_DB` (`d1SplitMain`,
+as for Apps D1). It queues only a read where each table is a host table (`hostD1QueryTables`), so a
+join with `users` or a session table is not compared. The queue holds up to 500 reads. The insert
+runs in `waitUntil`, and a failed insert does not fail the request.
+
+Each isolate keeps one sampled handle for each main D1 handle. So the per-isolate caches that use
+the D1 handle as a key (for example the session activity writes in `d1-auth-repository.ts`) keep
+their entries from one request to the next.
+
+The cron runs each queued read on the main D1 primary and on `HOST_DB`, and compares the rows. It
+adds the result to `host_d1_compare_counts` (`same`, `different`, `unsettled` or `failed`, for each
+day and table). When the rows are not the same and `host_d1_changes` has a change for one of the
+tables, it tries again in the next run, up to 5 times, then counts `unsettled`. It keeps the last
+100 differences, with the SQL and the parameters, in `host_d1_compare_differences`.
+
+The Durable Objects and the cron get the D1 binding directly, so their reads are not compared. In
+modes `off` and `shadow`, `hostD1Main` gives `bindings.DB` back with no change.
+
+Production does not set `compare` in this step. Set `host-d1-compare` in place of
+`host-d1-shadow` when `api:host-d1:check` shows `settled: true`.
+
+### Check
+
+`bun run api:host-d1:check` (`apps/auth-api/scripts/host-d1-check.ts`; add `--env test` for the test
+Worker) writes `.openbot-build/host-d1-check/report.json`. It runs only read-only SQL through
+`wrangler d1 execute`:
+
+- On the main D1: the `host_d1_capture` row (by its key), and `max` and `min` of `change_id` in
+  `host_d1_changes` (from the primary key). It reads no host table.
+- On `HOST_DB`: `host_d1_state`, the size of `host_d1_compare_pending`, `host_d1_backfill`, the
+  `host_d1_compare_counts` of the last 7 days, and the last 20 rows of `host_d1_compare_differences`
+  without the parameters, so the report has no user values.
+
+The report shows `truth`, `capture`, `settled` (all 23 tables backfilled in the current epoch, and
+`synced_at` less than 5 minutes old) and `same` (`null` with no compare, `false` when a compare found
+a difference or failed). With `same: false`, the exit code is 1.
+
+The Apps D1 check also compares the row counts and sums of each table on both databases. The host
+check does not, because that reads all rows of the host tables on the main D1 primary.
+
+### Main D1 load
+
+The cron runs once each minute. The table gives the statements on the main D1 primary in one run. A
+batch counts as one statement for each statement in it.
+
+| Mode | Statements each minute |
+| --- | --- |
+| `off` | 1: the gate read. |
+| `shadow`, no backfill | 4 to about 8: 2 gate reads, 2 outbox reads, and when changes wait, 1 row read for each changed table and 1 outbox delete. |
+| `shadow`, backfill | The number above, plus 1 page read (by `rowid`) for each table that the run copies, up to 23. All pages together have up to 400 rows. |
+| `shadow`, upper bound | About 280: 2 gate reads, the enable, 10 drain rounds of up to 25 statements (only when more than 200 changes wait in each round), and 23 page reads. |
+| `compare` | The `shadow` number, plus 2 statements for each compared read (the read and an outbox count), up to 250. 4 more drain calls add 4 outbox reads when no change waits, and up to 500 in the worst case. |
+
+The production primary refuses queries at about 23,000 statements a minute (see
+`apps/auth-api/AGENTS.md`). The `shadow` upper bound is about 1.2% of it, and the `compare` upper
+bound is about 4.5%. The change reads use the primary key.
+
+A backfill copies up to 400 rows each minute, so it takes about (host rows / 400) minutes. For
+example, 400,000 rows take about 17 hours. This step did not count the production host rows (see
+[Not confirmed](#not-confirmed)). The change drain runs during the backfill too.
 
 ## Bookmarks for each database
 
@@ -326,23 +437,29 @@ that lags. The two databases give bookmarks in different ranges. It writes
 
 Each step is a separate PR. Each production switch needs the developer's approval.
 
-1. Capture on the main D1: done, see [Capture on the main D1](#capture-on-the-main-d1). The capture
-   stays off.
+1. Capture on the main D1: done, see [Capture on the main D1](#capture-on-the-main-d1). The mode
+   `shadow` turns it on.
 2. Dual write: done, see [Dual write](#dual-write) and
-   [`meta.changes` with the capture on](#metachanges-with-the-capture-on). The mode is `off` in every
-   environment.
-3. Bookmarks for each database: done, see
+   [`meta.changes` with the capture on](#metachanges-with-the-capture-on).
+3. Modes `shadow` and `compare`: done, see [Mode](#mode), [Compare](#compare) and [Check](#check).
+   Production runs `shadow`.
+4. Bookmarks for each database: done, see
    [Bookmarks for each database](#bookmarks-for-each-database). No statement uses the `HOST_DB`
    session yet.
-4. Statement moves: change the statements that join host tables with tables that stay on the main
+5. Statement moves: change the statements that join host tables with tables that stay on the main
    D1 (sessions, users, billing), so each statement reads one database.
-5. Modes `shadow`, `compare`, `read` and `write`, as in [Apps D1](apps-d1.md#modes). The next mode
-   starts only after 7 days with 0 compare differences.
+6. Modes `read` and `write`, as in [Apps D1](apps-d1.md#modes). The next mode starts only after 1
+   day with 0 compare differences (developer decision, 2026-12-12).
 
 ## Not confirmed
 
+- The number of host rows in production, and so the time of the first backfill. This step did not
+  query a production D1.
+- The numbers in [Main D1 load](#main-d1-load) come from the engine code and the local E2E test,
+  not from a production measurement.
+- The Durable Object reads of host tables are not compared (see [Compare](#compare)).
 - The `HOST_DB` session was tested only with the local D1 adapter of the E2E test, not with a real
-  D1 replica of `openbot-hosts`. Nothing reads `HOST_DB` in production after step 3.
+  D1 replica of `openbot-hosts`. No request reads `HOST_DB` in production.
 
 - The 70% read share and its parts (51% and 19%) come from the brief of this step. This step did
   not query a production D1.

@@ -70,7 +70,7 @@ function wranglerArgs(target: D1SplitCheckTarget, binding: string, sql: string):
   ];
 }
 
-async function execute(
+export async function execute(
   name: string,
   target: D1SplitCheckTarget,
   binding: string,
