@@ -54,6 +54,7 @@ const scheduler = new RoutineScheduler({
       hasRoutine: () => true,
       requireKnownAgent: () => {},
       isSideThread: () => false,
+      isWaitThread: () => false,
     },
   }),
   timezone: () => "UTC",

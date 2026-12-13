@@ -73,6 +73,7 @@ function startRuntime(
       hasRoutine: () => true,
       requireKnownAgent: () => {},
       isSideThread: () => false,
+      isWaitThread: () => false,
     },
   });
   const routines = new RoutineScheduler({

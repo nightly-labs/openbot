@@ -167,6 +167,7 @@ async function openFixture(root: string): Promise<Fixture> {
         hasRoutine: () => true,
         requireKnownAgent: () => {},
         isSideThread: () => false,
+        isWaitThread: () => false,
       },
     });
     const scheduler = new RoutineScheduler({
