@@ -11,7 +11,7 @@ import {
   type RevokeBatchRow,
 } from "./auth-event-push";
 import { sha256 } from "./crypto";
-import { primaryD1, replicaD1 } from "./observed-d1";
+import { d1Wrote, primaryD1, replicaD1 } from "./observed-d1";
 import type { CachedSession, SessionCache, SessionCacheKey, SessionCacheSubject } from "./session-cache";
 import {
   rememberSessionTokenOwner,
@@ -1109,7 +1109,7 @@ export class D1AuthRepository implements AuthRepository {
             .bind(input.createdAt, input.userId, input.host.hostId, input.linkHash, input.linkHash),
         ]),
       );
-      return inserted?.meta.changes === 1;
+      return d1Wrote(inserted);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -1209,7 +1209,7 @@ export class D1AuthRepository implements AuthRepository {
         ]),
       );
       yield* this.#truthChanged([binding.user_id], input.now);
-      if (created?.meta.changes !== 1 || registered?.meta.changes !== 1 || used?.meta.changes !== 1) return null;
+      if (created?.meta.changes !== 1 || registered?.meta.changes !== 1 || !d1Wrote(used)) return null;
       return yield* this.#mobileSessionResult(input, binding);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),

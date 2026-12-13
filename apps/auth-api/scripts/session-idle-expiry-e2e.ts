@@ -75,6 +75,8 @@ const proxy = await getPlatformProxy<{ DB: D1Database }>({
 
 try {
   const database = proxy.env.DB;
+  if (process.env.HOST_D1_CAPTURE === "on")
+    await database.prepare("UPDATE host_d1_capture SET enabled = 1 WHERE id = 1").run();
   await database
     .prepare("INSERT INTO users(id, identity_key, email, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
     .bind(USER_ID, `e2e:${USER_ID}`, "idle@example.test", "Idle", NOW - 200 * DAY_MS, NOW - 200 * DAY_MS)
@@ -158,6 +160,25 @@ try {
       active ? redeemed !== null : redeemed === null,
     );
   }
+
+  const replaced = await Effect.runPromise(
+    repository.replaceMobileConnectLink({
+      linkHash: "link-replaced",
+      desktopSessionToken: SESSIONS[1].token,
+      userId: USER_ID,
+      host: { hostId: HOST_ID, fingerprint: hash(DEVICE_KEY) },
+      createdAt: NOW,
+    }),
+  );
+  const openLinks = await database
+    .prepare("SELECT link_hash FROM mobile_connect_links WHERE user_id = ? AND revoked_at IS NULL")
+    .bind(USER_ID)
+    .all<{ link_hash: string }>();
+  check(
+    "a new connect link of an active desktop session is stored and closes the older links",
+    replaced && JSON.stringify(openLinks.results.map((link) => link.link_hash)) === JSON.stringify(["link-replaced"]),
+    { replaced, open: openLinks.results },
+  );
 
   const refreshed = await database
     .prepare("SELECT last_used_at FROM auth_sessions WHERE id = ?")

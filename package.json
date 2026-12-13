@@ -690,6 +690,7 @@
     "test:billing-d1-dual-write": "bun apps/auth-api/scripts/billing-d1-dual-write-e2e.ts --no-build",
     "test:apps-d1-dual-write": "bun apps/auth-api/scripts/apps-d1-dual-write-e2e.ts --no-build",
     "test:host-d1-capture": "bun apps/auth-api/scripts/host-d1-capture-e2e.ts",
+    "test:host-d1-capture-writes": "bun apps/auth-api/scripts/host-d1-capture-writes-e2e.ts",
     "test:activity-truth": "bun apps/auth-api/scripts/activity-truth-e2e.ts --no-build",
     "test:billing-object": "bun apps/auth-api/scripts/billing-object-e2e.ts --no-build",
     "test:session-truth-shadow": "bun apps/auth-api/scripts/session-truth-shadow-e2e.ts --no-build",

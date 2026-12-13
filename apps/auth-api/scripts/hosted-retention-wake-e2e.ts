@@ -10,7 +10,14 @@ import { sqliteD1 } from "./sqlite-d1";
 const ROOT = resolve(import.meta.dirname, "../../..");
 const OUT = join(ROOT, ".openbot-build", "hosted-retention-wake-e2e");
 const MIGRATIONS = join(ROOT, "apps", "auth-api", "migrations");
-const OWNER = { id: "owner", email: "owner@example.test" };
+const OWNER = {
+  id: "owner",
+  email: "owner@example.test",
+  name: null,
+  avatarUrl: null,
+  analyticsEnabled: null,
+  chatColor: null,
+};
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
@@ -249,6 +256,19 @@ async function run() {
   );
   await tick(routineAt + 10 * MINUTE);
   check("the next slot does not start the deleted sandbox", resumes("gone") === 1, calls);
+
+  const restartAt = routineAt + 11 * MINUTE;
+  clock.now = restartAt;
+  server("restarted", "running", restartAt);
+  database.prepare("UPDATE hosted_servers SET observed_state = 'running' WHERE server_id = 'restarted'").run();
+  running.add("bx_restarted");
+  await Effect.runPromise(service.restart(OWNER, "restarted"));
+  await Promise.all(work.splice(0));
+  check(
+    "a restart of a running server stops its sandbox once",
+    stops("restarted") === 1 && row("restarted")?.desired_state === "running",
+    { calls, row: row("restarted") },
+  );
   database.close();
 }
 

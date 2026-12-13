@@ -9,6 +9,7 @@ import { sourceText } from "@openbot/i18n/source-english";
 import { Effect } from "effect";
 import { BillingError, type BillingOperationError, billingCall } from "./billing-errors";
 import type { BillingReturnTarget, BillingService } from "./billing-service";
+import { d1Wrote } from "./observed-d1";
 import type { AuthUser } from "./types";
 
 export interface CustomServerOfferRow {
@@ -111,7 +112,7 @@ export class CustomServerOffers {
         .bind(session.sessionId, this.#now(), hostId, previous)
         .run(),
     );
-    if (stored.meta.changes !== 1) {
+    if (!d1Wrote(stored)) {
       yield* billing.closeCheckout(session.sessionId).pipe(Effect.ignore);
       return yield* new BillingError(409, "custom_server_conflict", sourceText("error.billing.checkoutUnavailable"));
     }
