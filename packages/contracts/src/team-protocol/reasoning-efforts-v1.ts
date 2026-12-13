@@ -1,4 +1,5 @@
 import { type AgentReasoningEffort, isReasoningEffort, legacyReasoningEffort } from "../ipc-agent-identity";
+import { copyJsonValue } from "../json-value";
 
 export const TEAM_REASONING_EFFORTS_CAPABILITY = "reasoning-efforts-v1";
 
@@ -19,7 +20,7 @@ const EFFORT_FIELDS = new Set(["reasoningEffort", "defaultReasoningEffort", "sup
 
 export function withLegacyReasoningEfforts<T>(value: T): T | JsonValue {
   if (!hasNewReasoningEffort(value, "")) return value;
-  const json: JsonValue = JSON.parse(JSON.stringify(value));
+  const json: JsonValue = copyJsonValue(value);
   return legacyEfforts(json);
 }
 

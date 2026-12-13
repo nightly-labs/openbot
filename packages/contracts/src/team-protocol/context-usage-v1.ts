@@ -1,4 +1,5 @@
 import { isIdentifier } from "../ipc-bounded-values";
+import { copyJsonArray } from "../json-value";
 import { isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "../runtime-values";
 import type { TeamProtocolV8BaseJsonObject, TeamProtocolV8BaseJsonValue } from "./v8-base";
 
@@ -101,7 +102,7 @@ function isV1ContextState(state: TeamProtocolV8BaseJsonValue): boolean {
 
 function v1ContextStates(states: unknown, sending: boolean): TeamProtocolV8BaseJsonValue {
   if (!Array.isArray(states)) throw new Error("Invalid context states.");
-  const json: TeamProtocolV8BaseJsonValue[] = JSON.parse(JSON.stringify(states));
+  const json: TeamProtocolV8BaseJsonValue[] = copyJsonArray(states);
   const projected = json.map((state) => {
     if (!isJsonObject(state)) return state;
     const picked = pickKeys(state, STATE_KEYS);

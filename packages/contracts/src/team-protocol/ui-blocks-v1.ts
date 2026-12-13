@@ -1,4 +1,5 @@
-import { isDynamicRecord, isString } from "../runtime-values";
+import { parseJsonValue } from "../json-value";
+import { isDynamicRecord, isString, isValueArray } from "../runtime-values";
 import { normalizeConversationUiBlock, type UiBlockState } from "../ui-blocks";
 import type { TeamProtocolV7BaseJsonObject, TeamProtocolV7BaseJsonValue } from "./v7-base";
 
@@ -15,7 +16,7 @@ export function withConversationUiBlocks(
   source: unknown,
 ): TeamProtocolV7BaseJsonValue {
   if (!isDynamicRecord(projected) || !isDynamicRecord(source)) return projected;
-  const fromMessages = Array.isArray(source.messages) ? source.messages : [];
+  const fromMessages = isValueArray(source.messages) ? source.messages : [];
   const fromReferences = isDynamicRecord(source.references) ? Object.values(source.references) : [];
   const candidates: Array<{ id: string; block: TeamProtocolV7BaseJsonValue; size: number }> = [];
   for (const message of [...[...fromMessages].reverse(), ...fromReferences]) {
@@ -24,7 +25,7 @@ export function withConversationUiBlocks(
     if (!normalized) throw new Error("Invalid conversation UI block.");
     const { vault: _vault, apiKey: _apiKey, location: _location, health: _health, ...v1Block } = normalized;
     const json = JSON.stringify({ ...v1Block, state: v1State(v1Block.state) });
-    if (isString(message.id)) candidates.push({ id: message.id, block: JSON.parse(json), size: json.length });
+    if (isString(message.id)) candidates.push({ id: message.id, block: parseJsonValue(json), size: json.length });
   }
   if (candidates.length === 0) return projected;
   const blocks = new Map<string, TeamProtocolV7BaseJsonValue>();
