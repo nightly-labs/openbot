@@ -5050,6 +5050,7 @@ export async function createApplicationServices({
         rosterLoaded: rosterLoaded.pipe(Effect.andThen(host.limitEarlierMemberMcpServers())),
         beforeProviderStart: Fiber.join(computerUseWarmUp).pipe(Effect.asVoid),
       });
+      if (quitting()) return;
       yield* eventsRuntime.start();
       yield* automation.sync();
       yield* routineFlowRuntime.sweep();

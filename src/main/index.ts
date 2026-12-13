@@ -1720,7 +1720,7 @@ if (!hasSingleInstanceLock) {
           if (app.isPackaged) relaunchApp(app, process.argv.slice(1));
           app.quit();
         },
-        quitting: () => quitStarted,
+        quitting: () => quitStarted || shutdownStarted,
       });
       services = built;
       if (built.localServers?.cleanupPending)
@@ -1836,6 +1836,8 @@ if (!hasSingleInstanceLock) {
       };
       teardown.push(0, "event service listeners", () => {
         service.off("event", onAgentEvent);
+        remoteServers.off("agent", forwardAgentEvent);
+        remoteServers.off("changed", forwardServers);
         built.centralAuth.off("changed", refreshWebhookRoutes);
         host.off("changed", onHostChanged);
       });
@@ -1894,9 +1896,7 @@ if (!hasSingleInstanceLock) {
       remoteServers.on("changed", forwardRemoteChatContentOfOlderServers);
       forwardOwnerTransferReloads(remoteServers, built.centralAuth, forwardOwnerTransfersChanged);
       built.centralAuth.on("extensionSignInRequestsChanged", forwardExtensionSignInRequestsChanged);
-      remoteServers.on("agent", (serverId, event, bufferedLive) => {
-        forwardAgentEvent(serverId, event, bufferedLive);
-      });
+      remoteServers.on("agent", forwardAgentEvent);
       remoteServers.on("receivedRuntimeSnapshot", withdrawSettledNotifications);
       remoteServers.on("presence", forwardTeamPresence);
       remoteServers.on("syncChanged", forwardSyncChanged);

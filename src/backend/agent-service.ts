@@ -6362,9 +6362,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     yield* this.#boot.backfillMessageSearch().pipe(Effect.forkIn(this.#scope));
     if (options.rosterLoaded) yield* options.rosterLoaded;
     if (options.beforeProviderStart) yield* options.beforeProviderStart;
-    yield* this.#providers
-      .start()
-      .pipe(Effect.mapError((error) => new AgentLifecycleFailed({ operation: "start providers", cause: error.cause })));
+    if (this.#stopping) return;
+    const starting = yield* this.#providers.start().pipe(
+      Effect.mapError((error) => new AgentLifecycleFailed({ operation: "start providers", cause: error.cause })),
+      Effect.forkIn(this.#scope, { startImmediately: true }),
+    );
+    const started = yield* Fiber.await(starting);
+    if (this.#stopping) return;
+    yield* started;
     yield* lifecycleStep("publish queues", () => {
       for (const agent of this.#store.list()) this.#mailboxSync.emitQueue(agent.id);
     });
