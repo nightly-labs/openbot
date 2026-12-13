@@ -8,7 +8,7 @@ import { customAgentRestartKey } from "@openbot/ui/features/custom-providers/Cus
 import {
   type CustomProviderEndpoint,
   customProviderUpdate,
-  type DiscoveredModel,
+  type FoundModels,
   type ModelDiscovery,
 } from "@openbot/ui/features/custom-providers/custom-provider-form";
 import { currentText } from "@openbot/ui/text";
@@ -32,7 +32,7 @@ interface CustomProviderHostOptions {
   onSaved?: (value: SaveCustomProviderInput) => void;
   onRemoved?: (id: string) => void;
   onUpdated?: (input: UpdateCustomProviderInput) => void;
-  discoverModels?: () => ((endpoint: CustomProviderEndpoint) => Promise<readonly DiscoveredModel[]>) | undefined;
+  discoverModels?: () => ((endpoint: CustomProviderEndpoint) => Promise<FoundModels>) | undefined;
 }
 
 export function createCustomProviderHostState(options: CustomProviderHostOptions) {
@@ -60,15 +60,15 @@ export function createCustomProviderHostState(options: CustomProviderHostOptions
   }
 
   async function findModels(
-    discoverModels: (endpoint: CustomProviderEndpoint) => Promise<readonly DiscoveredModel[]>,
+    discoverModels: (endpoint: CustomProviderEndpoint) => Promise<FoundModels>,
     endpoint: CustomProviderEndpoint,
   ): Promise<void> {
     const request = ++discoveryRequest;
     setDiscovery({ status: "loading" });
     const saved = state.editing;
     try {
-      const models = await discoverModels(saved ? { ...endpoint, savedProviderId: saved.id } : endpoint);
-      if (request === discoveryRequest) setDiscovery({ status: "found", models });
+      const found = await discoverModels(saved ? { ...endpoint, savedProviderId: saved.id } : endpoint);
+      if (request === discoveryRequest) setDiscovery({ status: "found", ...found });
     } catch (error) {
       if (request !== discoveryRequest) return;
       const text = currentText();

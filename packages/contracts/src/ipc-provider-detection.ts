@@ -64,6 +64,7 @@ export interface DiscoverModelsInput {
 }
 
 export interface DiscoverModelsResult {
+  baseUrl?: string;
   models: DetectedModel[];
 }
 
@@ -97,7 +98,11 @@ export function isDetectedModelServer(value: unknown): value is DetectedModelSer
 }
 
 export function isDiscoverModelsResult(value: unknown): value is DiscoverModelsResult {
-  return isDynamicRecord(value) && isDetectedModels(value.models);
+  return (
+    isDynamicRecord(value) &&
+    (value.baseUrl === undefined || isBoundedString(value.baseUrl, CUSTOM_PROVIDER_LIMITS.baseUrl)) &&
+    isDetectedModels(value.models)
+  );
 }
 
 function isEntryList(value: unknown, limit: number): value is string[] {
