@@ -31,7 +31,7 @@ interface InitialSetupProps extends SetupProviderProps {
   onJoinRemote: (input: JoinServerInput, provider: AgentProviderId) => Promise<void>;
   onLogout?: () => Promise<void>;
   onClose?: () => void;
-  onBack?: () => void;
+  onBack?: (() => void) | undefined;
 }
 
 type SetupRoute = "local" | "remote";
