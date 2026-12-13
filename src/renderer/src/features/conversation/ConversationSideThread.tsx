@@ -86,16 +86,11 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
   const thread = (): SideThread | undefined => view.threads?.side.thread(props.threadId);
   const item = () => view.threads?.side.tabs.find((tab) => tab.id === props.threadId);
   const awaiting = createMemo(() => threadAwaitingReplies(thread()?.task, view.agents, view.agentWaits));
-  const messages = createProjection<AgentMessage[]>(
-    () => {
-      const messages = thread()?.conversation?.messages.filter(
-        (message) => message.questionPrompt?.resolution !== null,
-      );
-      return messages ? toAgentMessages(messages, view.agent?.id) : [];
-    },
-    [],
-    { key: "id" },
-  );
+  const convertedMessages = createMemo(() => {
+    const messages = thread()?.conversation?.messages.filter((message) => message.questionPrompt?.resolution !== null);
+    return messages ? toAgentMessages(messages, view.agent?.id) : [];
+  });
+  const messages = createProjection<AgentMessage[]>(() => convertedMessages(), [], { key: "id" });
   const streamHeld = createTurnStreamHold(() => thread()?.task.activeTurnId);
   const shownMessages = createMemo(() =>
     view.responseStyle === "natural"
