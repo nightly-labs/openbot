@@ -33,7 +33,6 @@ export const messages = {
   "app.provider.restartFailed": "{name} 重新啟動失敗",
   "app.provider.included": "OpenBot 已包含 {name}。",
   "app.clipboard.copyFailed": "文字複製失敗。",
-  "app.voice.tooLong": "語音錄製最長為 10 分鐘。",
   "app.avatar.type": "請選取 PNG、JPEG、GIF 或 WebP 格式的圖片。",
   "app.avatar.size": "請選取不超過 10 MB 的圖片。",
   "app.avatar.processingUnavailable": "無法處理圖片。",
