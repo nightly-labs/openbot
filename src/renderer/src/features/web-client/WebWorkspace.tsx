@@ -4534,9 +4534,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         await workspace.approve({ requestId: approval.requestId, decision });
                         return true;
                       }}
-                      onRead={(input, messageId) =>
-                        agentThreads()?.tasks.markTaskRead(input.agentId, input.taskId, messageId)
-                      }
+                      taskReadHandler={agentThreads()?.tasks.taskReadHandler}
                       waitsForAnswer={(task) =>
                         workspace.state.prompts.some(
                           (prompt) => prompt.agentId === task.agentId && prompt.threadId === task.threadId,

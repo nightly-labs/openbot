@@ -906,10 +906,6 @@ export function createAgentTasks(options: AgentTasksOptions) {
     };
   }
 
-  function markTaskRead(agentId: string, taskId: string, throughMessageId: string): void {
-    taskReadHandler(agentId, taskId)?.(throughMessageId);
-  }
-
   async function taskMessages(agentId: string, taskId: string): Promise<ConversationSnapshot["messages"]> {
     const loaded = state.history[taskId]?.hasNewer ? undefined : state.conversations[taskId];
     return loaded?.messages ?? (await port().readTask({ agentId, taskId })).messages;
@@ -976,7 +972,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
     await Promise.all(
       unread.map(async (task) => {
         const latestMessageId = (await taskMessages(agentId, task.id)).at(-1)?.id;
-        if (latestMessageId && scopeIsCurrent()) markTaskRead(agentId, task.id, latestMessageId);
+        if (latestMessageId && scopeIsCurrent()) taskReadHandler(agentId, task.id)?.(latestMessageId);
       }),
     );
   }
@@ -1050,7 +1046,6 @@ export function createAgentTasks(options: AgentTasksOptions) {
     deleteTask,
     canDeleteMessage,
     deleteTaskMessage,
-    markTaskRead,
     taskReadHandler,
     markAllTasksRead,
     taskHasMessage,
