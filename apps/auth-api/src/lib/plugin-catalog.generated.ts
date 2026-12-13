@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "ea29275737c4e5e1067a5665b13eb8be32951fdc687634518c271e4881c9ebf7",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1471,6 +1471,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "5db8cf7186ddda2403808210e5f7238cd47e601b71ca4829657938e075fd4b0f",
+    },
+    {
+      slug: "tonica",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "b0a3bd1676f8ab6292b7f772b40621c279c2bfd8ce8dc2c31cfaf2b1ecf7134b",
     },
     {
       slug: "tradingview",
@@ -10441,6 +10447,44 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.tinyfish.ai",
     privacyPolicyUrl: "https://www.tinyfish.ai/privacy-policy",
     termsUrl: "https://www.tinyfish.ai/terms",
+    skills: [],
+  },
+  tonica: {
+    slug: "tonica",
+    name: "Tonica",
+    tagline: "Salon and clinic scheduling",
+    description:
+      "Tonica lets agents view schedules, find free slots, create and reschedule appointments, look up client profiles, review revenue summaries, and update services, hours, and booking pages in the signed-in business account. Each user signs in to their own Tonica account through the browser.",
+    category: "productivity",
+    creatorName: "Tonica",
+    iconUrl: "https://gettonica.com/brand/tonica-pro-icon-1024.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-today", text: "Show me today's appointments and any pending booking requests in Tonica." },
+      { id: "prompt-free-slots", text: "When is the next free slot for a haircut tomorrow afternoon?" },
+      {
+        id: "prompt-summary",
+        text: "Summarize this week's revenue, occupancy, and new clients compared with last week.",
+      },
+    ],
+    apps: [
+      {
+        id: "app-tonica-mcp",
+        name: "Tonica",
+        description:
+          "Appointments, free slots, clients, services, revenue reports, and booking pages, over Tonica's MCP server with browser sign-in.",
+        iconUrl: "https://gettonica.com/brand/tonica-pro-icon-1024.png",
+        server: {
+          name: "tonica",
+          transport: "http",
+          url: "https://gettonica.com/mcp",
+          auth: [{ id: "tonica-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://gettonica.com/en/pro",
+    privacyPolicyUrl: "https://gettonica.com/en/privacy",
+    termsUrl: "https://gettonica.com/en/pro/terms",
     skills: [],
   },
   tradingview: {

@@ -1455,6 +1455,12 @@
       "detailSha256": "5db8cf7186ddda2403808210e5f7238cd47e601b71ca4829657938e075fd4b0f"
     },
     {
+      "slug": "tonica",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "b0a3bd1676f8ab6292b7f772b40621c279c2bfd8ce8dc2c31cfaf2b1ecf7134b"
+    },
+    {
       "slug": "tradingview",
       "version": "1.0.0",
       "featured": false,
