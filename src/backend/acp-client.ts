@@ -661,6 +661,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return this.options.provider;
   }
   readonly mcpToolsFixedAtStart = (): boolean => this.#flavor.mcpToolsFixedAtStart === true;
+  readonly threadOpen = (externalThreadId: string): boolean => this.#threads.has(externalThreadId);
   readonly carriedSessionId = (sessionId: string): Effect.Effect<string | null, ProviderClientOperationError> =>
     this.options.carriedSessionId?.(sessionId) ?? Effect.succeed(null);
   readonly quietAnswerMarker = (): boolean => this.#flavor.quietAnswerMarker === true;

@@ -347,12 +347,18 @@ async function send(agentId: string, text: string, taskId?: string): Promise<str
   return deliveryId;
 }
 
+const turnEvent = (type: "turn-started" | "turn-completed", turnId: string) =>
+  current.events.some((event) => event.type === type && event.turnId === turnId);
+
 function settled(deliveryId: string, timeoutMs?: number) {
   return waitFor(
     `delivery ${deliveryId} to end`,
     () => {
-      const value = current.mailbox.getDelivery(deliveryId)?.delivery.status;
-      return ended(value) ? value : null;
+      const delivery = current.mailbox.getDelivery(deliveryId)?.delivery;
+      if (!ended(delivery?.status)) return null;
+      const turnId = delivery?.turnId;
+      const turnOpen = turnId && turnEvent("turn-started", turnId) && !turnEvent("turn-completed", turnId);
+      return turnOpen ? null : delivery?.status;
     },
     timeoutMs,
   );
@@ -1885,6 +1891,91 @@ try {
     );
     return { turns: turns.length, checks: ran.length };
   });
+
+  await check(
+    "a slow finish check shows the request as done while it runs, and a gap starts the work again",
+    async () => {
+      const agent = await createAgent("Prompt");
+      const slowMs = 3_000;
+      const shownDone = (deliveryId: string) =>
+        current.service.listQueue(agent.id).deliveries.find((delivery) => delivery.id === deliveryId)?.status ===
+          "completed" &&
+        !current.service.getRuntimeSnapshot().activeTurns.some((turn) => turn.agentId === agent.id) &&
+        current.events.some(
+          (event) =>
+            event.type === "runtime-snapshot" && !event.snapshot.activeTurns.some((turn) => turn.agentId === agent.id),
+        );
+
+      let mark = loggedTurns().length;
+      let checks = loggedChecks().length;
+      const gap = await send(
+        agent.id,
+        `Fix a.ts and b.ts. ${verdicts(
+          { verdict: "continue", missing: "Fix b.ts.", delayMs: slowMs },
+          { verdict: "done" },
+        )} ${plan(
+          { steps: [], commands: ["fix a.ts"], answer: "I fixed a.ts." },
+          { steps: [], commands: ["fix b.ts"], answer: "I fixed b.ts.", delayMs: 1_500 },
+        )}`,
+      );
+      await waitFor("the first slow check", () => loggedChecks().length > checks);
+      const checkStarted = Date.now();
+      assert.equal(turnsSince(mark).length, 1, "Only the first turn ran.");
+      assert.ok(shownDone(gap), "The request shows as done while the check runs.");
+      assert.ok(
+        current.service.workingAgents().some((working) => working.id === agent.id),
+        "The agent stays busy for restarts and settings while the check runs.",
+      );
+      const refusedDelete = await Effect.runPromise(
+        Effect.flip(
+          current.service.deleteConversationMessage(
+            { agentId: agent.id, messageId: gap },
+            { memberId: null, deleteAny: true },
+          ),
+        ),
+      );
+      assert.equal(
+        refusedDelete._tag === "MessageDeleteRefused" ? refusedDelete.reason : refusedDelete._tag,
+        "busy",
+        "The request cannot be deleted while the check runs.",
+      );
+      await waitFor("the continuation turn", () => turnsSince(mark).length === 2);
+      assert.ok(Date.now() - checkStarted >= slowMs - 500, "The continuation waits for the check.");
+      await waitFor(
+        "the request shows as working again during the continuation",
+        () =>
+          current.service.listQueue(agent.id).deliveries.find((delivery) => delivery.id === gap)?.status === "running",
+      );
+      assert.equal(await settled(gap), "completed");
+      assert.deepEqual(
+        turnsSince(mark).map((turn) => turn.note),
+        [false, true],
+        "One continuation turn runs.",
+      );
+      assert.ok(turnsSince(mark)[1]?.text.includes("Fix b.ts."), "The note names the gap.");
+
+      mark = loggedTurns().length;
+      checks = loggedChecks().length;
+      const done = await send(
+        agent.id,
+        `Fix c.ts. ${verdicts({ verdict: "done", delayMs: slowMs })} ${plan({
+          steps: [],
+          commands: ["fix c.ts"],
+          answer: "I fixed c.ts.",
+        })}`,
+      );
+      await waitFor("the second slow check", () => loggedChecks().length > checks);
+      assert.ok(shownDone(done), "The request shows as done while the check runs.");
+      assert.equal(await settled(done), "completed");
+      assert.equal(turnsSince(mark).length, 1, "No continuation turn runs after a done verdict.");
+      assert.equal(
+        current.service.listQueue(agent.id).deliveries.find((delivery) => delivery.id === done)?.status,
+        "completed",
+      );
+      assert.equal(continuationLines(agent.id).length, 0, "No finish check line shows.");
+      return { slowMs };
+    },
+  );
 
   await check("the finish check keeps a long list request going while each turn makes progress", async () => {
     const agent = await createAgent("Persistent");
