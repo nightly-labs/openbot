@@ -296,6 +296,7 @@ export class MessagingThreads {
   readonly #lastOrigins = new Map<string, MessagingOrigin>();
   readonly #stopsBeforeStart = new Set<string>();
   readonly #finishedTurns = new Set<string>();
+  readonly #turnPosts = new Map<string, { connectionId: string; platformChannelId: string }[]>();
   readonly #progress = new Map<string, { id: string; texts: Set<string> }>();
   readonly #guided = new Map<string, { sessionId: string; memories: string }>();
   readonly #prepared = new Map<
@@ -517,10 +518,25 @@ export class MessagingThreads {
         text: ping.text,
       });
     if ("error" in answer) return openBotToolFailure(answer.error);
+    if (call.tool === "messaging_post" && "posted" in answer && this.store.linkForThread(turn.threadId))
+      this.#rememberTurnPost(turn.turnId, record.connectionId, call.place);
     if (!("posted" in answer) || !answer.ping) return openBotToolResult(answer);
     const { ping: _sentPing, ...result } = answer;
     return openBotToolResult(result);
   });
+
+  turnPosts(turnId: string): readonly { connectionId: string; platformChannelId: string }[] {
+    return this.#turnPosts.get(turnId) ?? [];
+  }
+
+  #rememberTurnPost(turnId: string, connectionId: string, platformChannelId: string): void {
+    const posts = this.#turnPosts.get(turnId) ?? [];
+    this.#turnPosts.delete(turnId);
+    this.#turnPosts.set(turnId, [...posts, { connectionId, platformChannelId }]);
+    if (this.#turnPosts.size <= FINISHED_TURN_LIMIT) return;
+    const [oldest] = this.#turnPosts.keys();
+    if (oldest !== undefined) this.#turnPosts.delete(oldest);
+  }
 
   readonly recordPings = Effect.fn("MessagingThreads.recordPings")(function* (
     this: MessagingThreads,

@@ -671,6 +671,19 @@ export class MessagingService {
     return Effect.isSuccess(live.adapter.react(target, messageId, reaction, true));
   }
 
+  #postedInTurn(activity: MessagingActivity, target: MessageTarget): boolean {
+    if (activity.type !== "finished" || !activity.turnId) return false;
+    const { connectionId } = activity.link;
+    const adapter = this.#live.get(connectionId)?.adapter;
+    return this.#threads
+      .turnPosts(activity.turnId)
+      .some(
+        (post) =>
+          post.connectionId === connectionId &&
+          (adapter?.placeId?.(post.platformChannelId) ?? post.platformChannelId) === target.platformChannelId,
+      );
+  }
+
   #quietEnd(connectionId: string, target: MessageTarget): boolean {
     return this.#whatsapp?.postsAsOwner(connectionId, target.platformChannelId) === true;
   }
@@ -2207,7 +2220,8 @@ export class MessagingService {
       this.#quietEnd(activity.link.connectionId, target),
       this.#withoutNotice(activity.link.connectionId, target),
       live !== undefined,
-      this.#threads.store.connection(activity.link.connectionId)?.platform === "whatsapp",
+      this.#threads.store.connection(activity.link.connectionId)?.platform === "whatsapp" &&
+        !this.#postedInTurn(activity, target),
     );
     if (final.answer && live?.record.platform === "slack") {
       const botUserId = live.identity?.botUserId;
