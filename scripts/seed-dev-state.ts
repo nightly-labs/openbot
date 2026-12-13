@@ -1346,12 +1346,6 @@ async function seedLaunchRoom(
   store.update(created, { messages, tasks }, "dev-seed:channel-launch-room:transcript");
   store.markRead(channelId, LOCAL_MEMBER_ID, 6, "dev-seed:channel-launch-room:read");
 
-  const standupRun = routines.createRun(standup, standup.trigger.id, "scheduled", clock.at(26 * HOUR));
-  routines.attachRequest(standupRun.id, requestStandup);
-  routines.updateRunStatus(standupRun.id, "succeeded");
-  const blockedRun = routines.createRun(standup, null, "test", clock.at(4 * HOUR));
-  routines.updateRunStatus(blockedRun.id, "failed", "Every member was busy when the routine fired.");
-
   const memories = new ChannelMemoryStore(store.database);
   memories.createManual(channelId, "Name the owner and the evidence for every release claim.");
   memories.createManual(channelId, "Use Europe/Warsaw when presenting launch dates and times.");
