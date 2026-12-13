@@ -10,13 +10,14 @@ import {
   type ProviderRuntimesDesktopApi,
   type ServerSummary,
 } from "@openbot/contracts/ipc";
-import { matchingSourceKeys } from "@openbot/i18n";
+import { matchingSourceKeys, sourceTextValues } from "@openbot/i18n";
 import {
   type ProviderUpdate,
   providerUpdateAvailable,
   providerUpdatesToAnnounce,
 } from "@openbot/ui/features/provider-updates/provider-update";
 import { currentText } from "@openbot/ui/text";
+import { normalizeMessage } from "@openbot/user-errors/reference";
 import { createEffect, createSignal, flush, onSettled } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
 import { FALLBACK_PROVIDER_RUNTIMES } from "../../app-defaults";
@@ -68,6 +69,11 @@ const DOWNLOAD_FAILURE_CODES: Readonly<Record<string, string>> = {
 function downloadFailureCode(message: string | null): string {
   const key = message === null ? undefined : matchingSourceKeys(message)[0];
   return (key && DOWNLOAD_FAILURE_CODES[key]) ?? "runtime_download_failed";
+}
+
+function checkFailedOnlyForOthers(error: unknown, provider: AgentProviderId): boolean {
+  const names = sourceTextValues(normalizeMessage(error), "error.provider.releaseCheckFailed")?.names;
+  return names !== undefined && !names.split(", ").includes(agentProviderName(provider));
 }
 
 export function hostConnection(server: ServerSummary | undefined): number | undefined {
@@ -162,6 +168,10 @@ export function createProviderRuntimeStore(
       const update = providerUpdate(provider);
       if (providerUpdateAvailable(update.runtime, update.availableVersion)) {
         showProviderUpdateToast(update, () => void startProviderUpdate(provider));
+        return;
+      }
+      if (checkFailedOnlyForOthers(error, provider)) {
+        reportProviderUpdateToast(update, () => {});
         return;
       }
       const { t, errorMessage } = currentText();

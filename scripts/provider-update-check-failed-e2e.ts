@@ -3,7 +3,9 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { type AgentProviderId, agentProviderName, type ProviderRuntimeSnapshot } from "@openbot/contracts/ipc";
+import { sourceTextValues } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
+import { normalizeMessage } from "@openbot/user-errors/reference";
 import lockValue from "../native-runtime.lock.json";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { ProviderRuntimeManager, runtimeTarget } from "../src/main/provider-runtime-manager";
@@ -106,6 +108,14 @@ try {
     "a manual check names the provider in use whose newest version it could not get",
   );
   assert.equal(report.codexRateLimited.statusBeforeError, true, "the status of the other providers goes out first");
+  const ipcError = new Error(
+    `Error invoking remote method 'providerRuntimes:check': Error: ${report.codexRateLimited.error}`,
+  );
+  assert.equal(
+    sourceTextValues(normalizeMessage(ipcError), "error.provider.releaseCheckFailed")?.names,
+    agentProviderName("codex"),
+    "the renderer reads which providers the check could not get",
+  );
 
   const codexOff = await openManager("codex-off", ["grok"], () => "rate-limited");
   report.codexOff = await check(codexOff);
