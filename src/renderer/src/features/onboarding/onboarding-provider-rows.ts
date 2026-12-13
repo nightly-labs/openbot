@@ -45,7 +45,7 @@ export function onboardingProviderRows(
   const hidden = plans.filter((option) => !listedIds.has(option.id));
   const free = options.filter((option) => option.id === FREE_PROVIDER);
   return {
-    listed: includeFree ? [...listedPlans, ...free] : listedPlans,
+    listed: includeFree ? [...free, ...listedPlans] : listedPlans,
     hidden: [
       ...owned.filter((option) => !listedIds.has(option.id)),
       ...hidden.filter((option) => !has(option) && !option.freeModels),

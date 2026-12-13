@@ -36,6 +36,13 @@ export const messages = {
   "onboarding.setup.chooseProvider": "제공자 선택",
   "onboarding.setup.providerList": "{providers}, {last}",
   "onboarding.setup.providerSeparator": ", ",
+  "onboarding.provider.freeName": "OpenBot Free",
+  "onboarding.provider.chatGPTPlan": "ChatGPT Plus 또는 Pro 요금제",
+  "onboarding.provider.claudePlan": "Claude Pro 또는 Max 요금제",
+  "onboarding.provider.installing": "설치 중…",
+  "onboarding.provider.waiting": "로그인 대기 중",
+  "onboarding.provider.useCode": "코드 사용",
+  "onboarding.provider.rowAction": "{name} — {action}",
   "onboarding.provider.freeModels": "계정 없이 쓰는 무료 모델",
   "onboarding.provider.googlePlan": "Google AI Pro 또는 Ultra 요금제",
   "onboarding.provider.cursorPlan": "Cursor 요금제 또는 API 키",
@@ -111,6 +118,6 @@ export const messages = {
   "onboarding.server.description":
     "OpenBot에는 AI 구독이 포함돼 있지 않아요. 에이전트를 만들기 전에 이 서버에 사용할 제공자를 연결해 주세요.",
   "onboarding.server.label": "이 서버의 AI 제공자 선택",
-  "onboarding.server.hint": "로그인 정보는 서버에 보관돼요. 에이전트별 제공자는 나중에 바꿀 수 있어요.",
+  "onboarding.server.hint": "로그인 정보는 이 서버에 유지됩니다.",
   "onboarding.server.continue": "계속",
 } as const satisfies PartialTranslation<typeof source>;
