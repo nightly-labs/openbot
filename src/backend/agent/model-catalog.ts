@@ -74,7 +74,7 @@ export class ModelCatalog {
     provider: AgentProvider,
     client: AgentClient,
     catalog: ProviderModelCatalog,
-    running: AgentClient | undefined = client,
+    running: AgentClient | undefined,
   ) {
     if (!catalog.source) return false;
     const result = yield* Effect.result(catalog.source(client, providerCheckTimeoutMs(5_000)));
@@ -203,7 +203,7 @@ export class ModelCatalog {
           const startedAt = performance.now();
           return yield* Effect.gen({ self: this }, function* () {
             const [{ models: sorted, listed }, sourceChanged] = yield* Effect.all(
-              [this.read(client, catalog), this.#readSource(provider, client, catalog)],
+              [this.read(client, catalog), this.#readSource(provider, client, catalog, client)],
               { concurrency: "unbounded" },
             );
             logger.info("A provider listed its models.", {

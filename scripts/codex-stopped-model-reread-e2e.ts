@@ -62,7 +62,10 @@ const answer = (message) => {
       return slowList() ? setTimeout(list, 3000) : list();
     }
     case "plugin/list": return write({ id: message.id, result: { marketplaces: [] } });
-    case "config/read": return write({ id: message.id, result: { config: { mcp_servers: {} }, layers: [] } });
+    case "config/read": {
+      const catalog = fs.existsSync(path.join(process.env.CODEX_HOME, "fake-catalog-source")) ? { model_catalog_json: path.join(process.env.CODEX_HOME, "fake-models.json") } : {};
+      return write({ id: message.id, result: { config: { mcp_servers: {}, ...catalog }, layers: [] } });
+    }
     case "config/batchWrite": return write({ id: message.id, result: {} });
     default: return write({ id: message.id, error: { code: -32601, message: "Method not found: " + message.method } });
   }
@@ -92,6 +95,7 @@ interface Report {
   stoppedForIdleness?: boolean;
   afterStoppedRead?: string[];
   stayedStopped?: boolean;
+  sourceAfterStoppedRead?: string | null;
   statusEventsAfterRead?: number;
   processStarts?: number;
   shortProcessExited?: boolean;
@@ -182,9 +186,12 @@ try {
   if (mainPid !== undefined) await waitFor(() => !running(mainPid), "the exit of the stopped Codex process");
   const eventsAtStop = statusEvents;
 
+  writeFileSync(join(codexHome, "fake-catalog-source"), "");
   writeFileSync(modelsPath, JSON.stringify([FIRST_MODEL, ADDED_MODEL]));
   await waitFor(() => codexModels().includes(ADDED_MODEL), "the added model in the stopped Codex list");
   report.afterStoppedRead = codexModels();
+  report.sourceAfterStoppedRead =
+    providers.status().providers?.find((row) => row.id === "codex")?.modelSource?.kind ?? null;
   report.stayedStopped = providers.currentClient("codex") === null && providers.wakesAfterIdleStop("codex");
   report.statusEventsAfterRead = statusEvents - eventsAtStop;
   const shortPid = starts()[1];
@@ -214,6 +221,7 @@ try {
     report.stoppedForIdleness === true &&
     report.afterStoppedRead.includes(FIRST_MODEL) &&
     report.stayedStopped === true &&
+    report.sourceAfterStoppedRead === "catalog" &&
     report.statusEventsAfterRead > 0 &&
     report.processStarts >= 2 &&
     report.shortProcessExited === true;
