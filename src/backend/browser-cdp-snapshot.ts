@@ -877,8 +877,11 @@ const collectActionableNodesEffect = Effect.fn("Browser.collectActionableNodes")
       capture.sessionId,
     );
     const descriptors = Array.isArray(properties.result) ? properties.result.filter(isRecord) : [];
-    const overlayCount = descriptors.find((descriptor) => stringValue(descriptor.name) === "overlayCount");
-    overlayFirst = (numberValue(recordValue(overlayCount?.value)?.value) ?? 0) > 0;
+    const listedNumber = (name: string) =>
+      numberValue(recordValue(descriptors.find((descriptor) => stringValue(descriptor.name) === name)?.value)?.value) ??
+      0;
+    const overlayStart = listedNumber("overlayStart");
+    const overlayEnd = overlayStart + listedNumber("overlayCount");
     objectIds.push(
       ...descriptors
         .filter((descriptor) => /^\d+$/.test(stringValue(descriptor.name)))
@@ -929,6 +932,9 @@ const collectActionableNodesEffect = Effect.fn("Browser.collectActionableNodes")
         ),
         { concurrency: "unbounded" },
       );
+      overlayFirst ||= resolved.some(
+        (candidate, index) => candidate !== null && offset + index >= overlayStart && offset + index < overlayEnd,
+      );
       results.push(...resolved.filter((candidate) => candidate !== null).slice(0, limit - results.length));
       yield* browserSync(() => assertBeforeDeadline(deadline));
     }
@@ -971,8 +977,12 @@ function actionableNodesExpression(limit: number, rule: HiddenSubtreeRule): stri
       if (!semantic && !roles.has(explicitRole)) return false;
       return node.getClientRects().length > 0;
     };
+    const isShown = node => node.getClientRects().length > 0 &&
+      !node.closest(${JSON.stringify(rule === "strict" ? '[inert], [aria-hidden="true"]' : "[inert]")}) &&
+      (typeof node.checkVisibility !== 'function' || node.checkVisibility({ visibilityProperty: true, opacityProperty: ${rule === "strict"} }));
     const limit = ${Math.max(0, limit)};
     const overlay = [];
+    const overlayOutside = [];
     const hiddenFilter = ${skipHiddenSubtrees(rule)};
     const filter = { acceptNode: node => seenRoots.has(node) ? NodeFilter.FILTER_REJECT : hiddenFilter.acceptNode(node) };
     const focusedFirst = [];
@@ -997,33 +1007,40 @@ function actionableNodesExpression(limit: number, rule: HiddenSubtreeRule): stri
     };
     let focused = document.activeElement;
     while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
-    walk((${openOverlayRootsFunction()})(focused), node => overlay.push(node));
-    if (focused && focused !== document.body && !overlay.includes(focused) && isCandidate(focused)) focusedFirst.push(focused);
+    walk((${openOverlayRootsFunction()})(focused, isShown), node => {
+      if (isInView(node)) overlay.push(node);
+      else if (overlayOutside.length < limit) overlayOutside.push(node);
+    });
+    const inOverlay = node => overlay.includes(node) || overlayOutside.includes(node);
+    if (focused && focused !== document.body && !inOverlay(focused) && isCandidate(focused) && isInView(focused) && isShown(focused))
+      focusedFirst.push(focused);
     walk(roots, node => {
       if (node === focusedFirst[0]) return;
       if (isInView(node)) inView.push(node);
       else if (outside.length < limit) outside.push(node);
     });
-    const listedNodes = [...focusedFirst, ...overlay, ...inView, ...outside].slice(0, limit);
-    listedNodes.overlayCount = Math.min(overlay.length, limit);
+    const listedNodes = [...focusedFirst, ...overlay, ...inView, ...overlayOutside, ...outside].slice(0, limit);
+    listedNodes.overlayStart = focusedFirst.length;
+    listedNodes.overlayCount = overlay.length;
     return listedNodes;
   })()`;
 }
 
 function openOverlayRootsFunction(): string {
-  return `(focused => {
+  return `((focused, isShown) => {
     const popupRoles = ['menu', 'listbox', 'dialog', 'alertdialog', 'tree', 'grid'];
     const focusRoles = ['menu', 'dialog', 'alertdialog'];
     const roleOf = node => (node.getAttribute('role') || '').trim().split(/\\s+/)[0].toLowerCase();
     const isPopup = (node, roles) => roles.includes(roleOf(node)) || (node.localName === 'dialog' && node.open) ||
       node.getAttribute('aria-modal') === 'true' || node.hasAttribute('popover');
-    const isShown = node => node.getClientRects().length > 0 &&
-      (typeof node.checkVisibility !== 'function' || node.checkVisibility({ visibilityProperty: true }));
+    const opensPopup = control => roleOf(control) === 'combobox' ||
+      !['', 'false'].includes((control.getAttribute('aria-haspopup') || '').trim().toLowerCase());
     const found = [];
     for (let node = focused; node && node !== document.body; node = node.parentElement ?? node.getRootNode().host) {
       if (node.nodeType === 1 && isPopup(node, focusRoles)) { found.push(node); break; }
     }
     for (const control of document.querySelectorAll('[aria-expanded="true"][aria-controls], [aria-expanded="true"][aria-owns]')) {
+      if (!opensPopup(control)) continue;
       const ids = ((control.getAttribute('aria-controls') || '') + ' ' + (control.getAttribute('aria-owns') || '')).trim().split(/\\s+/);
       for (const id of ids) {
         const target = id ? control.getRootNode().getElementById?.(id) : null;
