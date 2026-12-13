@@ -22,6 +22,7 @@ const decodeAgents = guardedListDecoder(isClientAgentSummary, "agents");
 
 interface ConnectionEvents {
   expired(): void;
+  revoked(): void;
   offline(): void;
   resync(): void;
   event(event: RemoteTeamEvent): void;
@@ -32,6 +33,7 @@ export class PanelError extends Error {}
 export function connectServer(directory: RemoteTeamDirectoryClient, host: RemoteTeamHost, events: ConnectionEvents) {
   let ready = false;
   let connecting = false;
+  let closing = false;
   let paginated = false;
   const peer = createRemoteTeamPeer(
     {
@@ -44,9 +46,9 @@ export function connectServer(directory: RemoteTeamDirectoryClient, host: Remote
             throw error;
           }
         },
-        endSession: (id) => runTeamEffect(directory.endSession(id)),
+        endSession: (id) => (closing ? Promise.resolve() : runTeamEffect(directory.endSession(id))),
         async onConnectionUpdate(update) {
-          if (update.code === "session_revoked") events.expired();
+          if (update.code === "session_revoked") events.revoked();
           else if (ready && update.state === "offline") {
             ready = false;
             events.offline();
@@ -128,6 +130,7 @@ export function connectServer(directory: RemoteTeamDirectoryClient, host: Remote
       if (!isQueuedMessageReceipt(receipt)) throw new PanelError(t("webClient.error.deliveryUnconfirmed"));
     },
     async close(): Promise<void> {
+      closing = true;
       ready = false;
       await peer.dispose();
     },

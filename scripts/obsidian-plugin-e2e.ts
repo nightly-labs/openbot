@@ -135,30 +135,47 @@ async function testPanel(page: Page, account: ReturnType<typeof developmentAccou
   }
   await chooseAgent();
   completed.push("Sign in to a local service and choose an agent");
+  const duplicate = async () => {
+    await page.evaluate(
+      'app.workspace.duplicateLeaf(app.workspace.getLeavesOfType("openbot-chat")[0], "split").then(() => undefined)',
+    );
+    await button(english("account.menu.signOut")).nth(1).waitFor();
+  };
+  await duplicate();
+  await page.evaluate("app.workspace.getLeavesOfType('openbot-chat')[1].detach()");
+  await button(english("account.menu.signOut")).nth(1).waitFor({ state: "detached" });
   await button(english("extension.obsidian.attachNote")).click();
   await page.getByText(english("extension.obsidian.note", { name: "Example.md" }), { exact: true }).click();
   const preview = await page.getByText(/\[redacted\]/u).innerText();
   assert.ok(preview.includes(excluded) && !preview.includes("test-private-value") && !preview.includes(sampleToken));
   await button(english("common.remove")).click();
-  completed.push("Preview and remove a redacted note");
+  completed.push("Close a split, then preview and remove a redacted note in the other panel");
   await button(english("extension.obsidian.attachNote")).click();
   await button(english("extension.obsidian.attachSelection")).click();
   await page.getByText(english("extension.obsidian.noSelection")).waitFor();
   assert.equal(await button(english("common.remove")).count(), 0, "The full note is still attached.");
   completed.push("Clear the full note when a selection is empty");
+  await button(english("extension.obsidian.attachNote")).click();
+  await button(english("common.remove")).waitFor();
+  const askAboutSelection = (spaceOnly: boolean) =>
+    page.evaluate(
+      `(() => {
+        const leaf = app.workspace.getMostRecentLeaf();
+        app.workspace.setActiveLeaf(leaf, { focus: true });
+        const editor = leaf.view.editor;
+        editor.focus();
+        const text = editor.getLine(0);
+        const start = ${spaceOnly} ? text.indexOf(" ") : 0;
+        editor.setSelection({ line: 0, ch: start }, { line: 0, ch: ${spaceOnly} ? start + 1 : text.length });
+        return app.commands.executeCommandById("openbot:ask-about-selection");
+      })()`,
+    );
+  assert.equal(await askAboutSelection(true), true);
+  await button(english("common.remove")).waitFor({ state: "detached" });
+  completed.push("Clear a previous note when the editor command selects only a space");
   await page.evaluate('app.workspace.detachLeavesOfType("openbot-chat")');
   await editor.waitFor({ state: "detached" });
-  const opened = await page.evaluate(
-    `(() => {
-      const leaf = app.workspace.getMostRecentLeaf();
-      app.workspace.setActiveLeaf(leaf, { focus: true });
-      const editor = leaf.view.editor;
-      editor.focus();
-      editor.setSelection({ line: 0, ch: 0 }, { line: 0, ch: editor.getLine(0).length });
-      return app.commands.executeCommandById("openbot:ask-about-selection");
-    })()`,
-  );
-  assert.equal(opened, true);
+  assert.equal(await askAboutSelection(false), true);
   await chooseAgent();
   await page.getByText(english("extension.obsidian.selection", { name: "Example.md" }), { exact: true }).click();
   const selection = await page.getByText(`${selected} [redacted]`, { exact: true }).innerText();
@@ -171,16 +188,18 @@ async function testPanel(page: Page, account: ReturnType<typeof developmentAccou
   assert.ok(delivered.includes(`Obsidian check ${run}`) && delivered.includes(`${selected} [redacted]`));
   assert.ok(!delivered.includes(excluded) && !delivered.includes(sampleToken));
   completed.push("Read the message back from the server with only the selection");
-  await button(english("account.menu.signOut")).click();
-  await emailField.waitFor();
-  assert.equal(await address.inputValue(), account.url);
+  await duplicate();
+  await button(english("account.menu.signOut")).first().click();
+  await emailField.nth(1).waitFor();
+  assert.equal(await address.first().inputValue(), account.url);
+  assert.equal(await address.nth(1).inputValue(), account.url);
   assert.ok(await page.evaluate('!app.secretStorage.getSecret("openbot-session-v1")'));
   const timeout = AbortSignal.timeout(15_000);
   assert.ok(
     await Promise.race([account.revoked, once(timeout, "abort").then(() => false)]),
     "The account service did not revoke the session.",
   );
-  completed.push("Clear and revoke the session");
+  completed.push("Sign out both panels and revoke the session");
 }
 
 execFileSync("bun", ["run", "build"], { cwd: plugin, stdio: "inherit" });

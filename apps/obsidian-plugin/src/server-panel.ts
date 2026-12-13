@@ -52,7 +52,7 @@ export class ServerPanel {
     void this.listHosts();
   }
 
-  attach(note: NoteContext): void {
+  attach(note: NoteContext | null): void {
     if (this.chat) this.chat.attach(note);
     else this.pendingNote = note;
   }
@@ -124,6 +124,11 @@ export class ServerPanel {
       expired: () => {
         if (connection === this.connection) this.signOut();
       },
+      revoked: () => {
+        if (connection !== this.connection) return;
+        void this.disconnect();
+        void this.listHosts();
+      },
       offline: () => {
         if (connection !== this.connection) return;
         this.chat?.updateSend();
@@ -159,13 +164,12 @@ export class ServerPanel {
   }
 
   private async loadAgents(connection: Connection, refresh = false): Promise<void> {
+    if (refresh) void this.chat?.refresh();
     const request = ++this.agentRequest;
     try {
       const agents = await connection.agents();
       if (connection !== this.connection || !connection.ready || request !== this.agentRequest) return;
-      const chat = this.chat;
       this.showAgents(agents);
-      if (refresh && chat === this.chat) void chat?.refresh();
     } catch {
       if (connection === this.connection && connection.ready && request === this.agentRequest)
         this.failure(t("webClient.error.requestFailed"), () => void this.loadAgents(connection, true));

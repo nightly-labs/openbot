@@ -1,5 +1,12 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type { ClientAgentSummary, ConversationMessage, ConversationSnapshot } from "@openbot/contracts/ipc";
+import {
+  type ClientAgentSummary,
+  type ConversationMessage,
+  type ConversationSnapshot,
+  isNoAnswerNotice,
+  isTurnFailureNotice,
+  signInFailureProvider,
+} from "@openbot/contracts/ipc";
 import { redactSecrets } from "@openbot/logging";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 import type { RemoteTeamEvent } from "@openbot/team-client/remote-peer";
@@ -12,13 +19,18 @@ import { t } from "./text";
 const ANSWERS = new Set([undefined, "agentMessage", "final_answer", "agent_attachment", "image_generation"]);
 
 function messageRow(list: HTMLElement, message: ConversationMessage, agent: string): HTMLElement | null {
+  if (message.author === "system") {
+    if (!isNoAnswerNotice(message) && !isTurnFailureNotice(message) && !signInFailureProvider(message)) return null;
+    return list.createDiv({ cls: "openbot-message openbot-error", text: message.text, attr: { dir: "auto" } });
+  }
   const user = message.author === "user";
-  if (!user && (message.author === "system" || !ANSWERS.has(message.itemType))) return null;
+  if (!user && !ANSWERS.has(message.itemType)) return null;
   const text = user ? message.text : cleanAgentMessageText(message.text);
   if (!text && !message.attachments?.length) return null;
   const row = list.createDiv({ cls: user ? "openbot-message openbot-user" : "openbot-message" });
   const heading = row.createDiv({ cls: "openbot-row" });
-  heading.createEl("strong", { text: user ? (message.senderMember?.name ?? t("chat.message.you")) : agent });
+  const sender = user ? (message.routine?.name ?? message.senderMember?.name ?? t("chat.message.you")) : agent;
+  heading.createEl("strong", { text: sender });
   const body = row.createDiv({ cls: "openbot-text", text, attr: { dir: "auto" } });
   if (text)
     iconButton(heading, "copy", t("chat.menu.copy"), () => {
@@ -44,6 +56,7 @@ export class Chat {
   private attempt: { id: string; text: string } | null = null;
   private loading = false;
   private reload = false;
+  private readonly pendingDeltas: Extract<RemoteTeamEvent, { type: "conversation-delta" }>[] = [];
   private closed = false;
   private readonly bodies = new Map<string, HTMLElement>();
 
@@ -103,6 +116,7 @@ export class Chat {
     this.attempt = null;
     this.note = null;
     this.snapshot = null;
+    this.pendingDeltas.length = 0;
     this.bodies.clear();
   }
 
@@ -114,7 +128,6 @@ export class Chat {
 
   attach(note: NoteContext | null): void {
     if (this.closed || this.controls.disabled) return;
-    if (this.note || note) this.attempt = null;
     this.note = note ? redactNote(note) : null;
     this.error.empty();
     this.context.empty();
@@ -192,6 +205,7 @@ export class Chat {
       this.updateSend();
     } catch {
       if (this.closed) return;
+      this.pendingDeltas.length = 0;
       this.activity.empty();
       this.activity.createSpan({ text: t("app.errorStatus.messageLoad") });
       this.activity.createEl("button", { text: t("common.retry") }).onclick = () => void this.refresh();
@@ -200,6 +214,8 @@ export class Chat {
       if (this.reload) {
         this.reload = false;
         void this.refresh();
+      } else {
+        for (const delta of this.pendingDeltas.splice(0)) this.event(delta);
       }
     }
   }
@@ -226,6 +242,10 @@ export class Chat {
     }
     if (event.type === "turn-started" && event.agentId === id) this.activity.setText(t("agent.dock.working"));
     if (event.type !== "conversation-delta" || event.agentId !== id) return;
+    if (this.loading) {
+      this.pendingDeltas.push(event);
+      return;
+    }
     const chat = this.snapshot;
     if (!chat || (chat.threadId && chat.threadId !== event.threadId)) {
       void this.refresh();

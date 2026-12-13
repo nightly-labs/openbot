@@ -1,4 +1,4 @@
-import { ItemView, Notice, Plugin } from "obsidian";
+import { ItemView, Notice, Plugin, type WorkspaceLeaf } from "obsidian";
 import { protectSession, revokeSession, type Session, savedSession, saveSession } from "./account";
 import { type NoteContext, noteContext } from "./note";
 import { ServerPanel } from "./server-panel";
@@ -9,8 +9,13 @@ const VIEW = "openbot-chat";
 const ICON = "messages-square";
 
 export default class OpenBotPlugin extends Plugin {
+  session: Session | null = null;
+
   override onload(): void {
-    this.registerView(VIEW, (leaf) => new OpenBotView(leaf));
+    this.session = savedSession(this.app);
+    protectSession(this.session);
+    this.register(() => protectSession(null));
+    this.registerView(VIEW, (leaf) => new OpenBotView(leaf, this));
     this.addRibbonIcon(ICON, this.manifest.name, () => void this.open());
     this.addCommand({ id: "open-chat", name: t("extension.obsidian.open"), callback: () => void this.open() });
     this.addCommand({
@@ -18,24 +23,39 @@ export default class OpenBotPlugin extends Plugin {
       name: t("extension.obsidian.ask"),
       editorCheckCallback: (checking, editor, view) => {
         if (view.file?.extension.toLowerCase() !== "md" || !editor.somethingSelected()) return false;
-        if (!checking) {
-          const note = noteContext(view.file.name, editor.getSelection(), true);
-          if (note) void this.open(note);
-        }
+        if (!checking) void this.open(noteContext(view.file.name, editor.getSelection(), true));
         return true;
       },
     });
   }
 
-  private async open(note?: NoteContext): Promise<void> {
+  changeSession(session: Session | null): void {
+    const previous = this.session;
+    saveSession(this.app, session);
+    this.session = session;
+    protectSession(session);
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW)) {
+      if (leaf.view instanceof OpenBotView) leaf.view.showSession(session, previous?.apiUrl);
+    }
+    if (previous) void revokeSession(previous).catch(() => new Notice(t("account.menu.signOutFailed")));
+  }
+
+  private async open(note?: NoteContext | null): Promise<void> {
     const leaf = await this.app.workspace.ensureSideLeaf(VIEW, "right", { active: true });
-    if (leaf.view instanceof OpenBotView && note) leaf.view.attach(note);
+    if (leaf.view instanceof OpenBotView && note !== undefined) leaf.view.attach(note);
   }
 }
 
 class OpenBotView extends ItemView {
   private panel: ServerPanel | null = null;
   private pendingNote: NoteContext | null = null;
+
+  constructor(
+    leaf: WorkspaceLeaf,
+    private readonly plugin: OpenBotPlugin,
+  ) {
+    super(leaf);
+  }
 
   override getViewType(): string {
     return VIEW;
@@ -60,51 +80,32 @@ class OpenBotView extends ItemView {
     this.registerDomEvent(this.contentEl.doc, "visibilitychange", () => {
       if (!this.contentEl.doc.hidden) this.panel?.resume();
     });
-    const session = savedSession(this.app);
-    if (session) this.signedIn(session);
-    else this.signIn();
+    this.showSession(this.plugin.session);
   }
 
   protected override async onClose(): Promise<void> {
     this.pendingNote = null;
     this.contentEl.empty();
-    protectSession(null);
     const panel = this.panel;
     this.panel = null;
     await panel?.close();
   }
 
-  attach(note: NoteContext): void {
+  attach(note: NoteContext | null): void {
     if (this.panel) this.panel.attach(note);
     else this.pendingNote = note;
   }
 
-  private signIn(service?: string): void {
+  showSession(session: Session | null, service?: string): void {
+    void this.panel?.close();
+    this.panel = null;
     this.contentEl.empty();
-    protectSession(null);
-    showSignIn(
-      this.app,
-      this.contentEl,
-      (session) => {
-        saveSession(this.app, session);
-        this.signedIn(session);
-      },
-      service,
-    );
-  }
-
-  private signedIn(session: Session): void {
-    this.contentEl.empty();
-    protectSession(session);
-    this.panel = new ServerPanel(this.app, this.contentEl, session, () => {
-      const panel = this.panel;
-      this.panel = null;
+    if (!session) {
       this.pendingNote = null;
-      saveSession(this.app, null);
-      this.signIn(session.apiUrl);
-      void panel?.close();
-      void revokeSession(session).catch(() => new Notice(t("account.menu.signOutFailed")));
-    });
+      showSignIn(this.app, this.contentEl, (next) => this.plugin.changeSession(next), service);
+      return;
+    }
+    this.panel = new ServerPanel(this.app, this.contentEl, session, () => this.plugin.changeSession(null));
     if (this.pendingNote) this.panel.attach(this.pendingNote);
     this.pendingNote = null;
   }
