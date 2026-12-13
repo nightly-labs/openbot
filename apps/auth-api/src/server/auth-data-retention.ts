@@ -1,4 +1,5 @@
 import { Context, Effect, Layer, Schema } from "effect";
+import { HOST_D1_TABLES } from "./host-d1-tables";
 import { mailBounceSuppressionCutoff, mailRecipientDayCutoff } from "./mail-guard";
 import { REMOTE_AUTH_EVENT_DELIVERED, REMOTE_AUTH_EVENT_RETENTION_MS } from "./remote-control-plane";
 import { SESSION_CHANGES_RETENTION_MS } from "./session-cache";
@@ -110,6 +111,8 @@ function authRetentionDelete(operation: AuthRetentionOperation): string {
 
 const SESSION_USER_TABLES: ReadonlySet<string> = new Set(["auth_sessions", "watch_sessions"]);
 
+const HOST_TABLES: ReadonlySet<string> = new Set(HOST_D1_TABLES.map((table) => table.name));
+
 export type SessionUsersPruned = (userIds: readonly string[]) => Effect.Effect<void>;
 
 class AuthRetentionDatabase extends Context.Service<AuthRetentionDatabase, D1Database>()(
@@ -163,7 +166,15 @@ const pruneSessionChunk = Effect.fn("AuthRetention.pruneSessionChunk")(function*
   });
   const removed = results[statements.length];
   if (sessionUsers && removed) for (const row of removed.results) sessionUsers.add(row.user_id);
-  return removed?.meta.changes ?? 0;
+  return removed?.results.length ?? 0;
+});
+
+const pruneChunk = Effect.fn("AuthRetention.pruneChunk")(function* (statement: D1PreparedStatement, hostRows: boolean) {
+  const result = yield* Effect.tryPromise({
+    try: () => (hostRows ? statement.all() : statement.run()),
+    catch: () => new AuthRetentionError({ message: "Account data retention failed." }),
+  });
+  return hostRows ? result.results.length : (result.meta.changes ?? 0);
 });
 
 const pruneOperation = Effect.fn("AuthRetention.pruneOperation")(function* (
@@ -172,15 +183,15 @@ const pruneOperation = Effect.fn("AuthRetention.pruneOperation")(function* (
 ) {
   const database = operation.billing ? yield* AuthRetentionBillingDatabase : yield* AuthRetentionDatabase;
   const sessionRows = SESSION_USER_TABLES.has(operation.table);
-  const statement = database.prepare(authRetentionDelete(operation));
+  const hostRows = HOST_TABLES.has(operation.table);
+  const statement = database.prepare(
+    hostRows ? `${authRetentionDelete(operation)} RETURNING 1` : authRetentionDelete(operation),
+  );
   let deleted = 0;
   for (let chunk = 0; chunk < AUTH_RETENTION_CHUNKS_PER_OPERATION; chunk += 1) {
     const changes = sessionRows
       ? yield* pruneSessionChunk(database, operation, sessionUsers)
-      : ((yield* Effect.tryPromise({
-          try: () => statement.bind(...operation.parameters, AUTH_RETENTION_CHUNK).run(),
-          catch: () => new AuthRetentionError({ message: "Account data retention failed." }),
-        })).meta.changes ?? 0);
+      : yield* pruneChunk(statement.bind(...operation.parameters, AUTH_RETENTION_CHUNK), hostRows);
     deleted += changes;
     if (changes < AUTH_RETENTION_CHUNK) break;
   }
