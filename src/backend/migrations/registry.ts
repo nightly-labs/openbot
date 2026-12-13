@@ -71,7 +71,7 @@ import { migration as migration0077 } from "./0077-agent-thread-workflow";
 import { migration as migration0078 } from "./0078-thread-file-history";
 import { migration as migration0079 } from "./0079-email-workflows";
 import { migration as migration0080 } from "./0080-channel-task-contexts";
-import { migration as migration0081 } from "./0081-restore-thread-file-history";
+import { migration as migration0081 } from "./0081-repair-schema-history";
 import type { OpenBotMigration } from "./migration";
 
 /** Every migration, in order. A new migration is a new file with the next version, added at the end. */
