@@ -23,7 +23,8 @@ const holdMarker = join(root, "holding");
 const claudeExecutable = join(root, "claude");
 const CLAUDE_MODEL = defaultProviderModel("claude");
 const OLD_CLI = process.argv.includes("--old-cli");
-const MODE = OLD_CLI ? "old-cli" : "cancel-queued";
+const OPENBOT_STOP = process.argv.includes("--openbot-stop");
+const MODE = OPENBOT_STOP ? "openbot-stop" : OLD_CLI ? "old-cli" : "cancel-queued";
 const cliLog = join(root, "cli-events.jsonl");
 const STEERED_MESSAGE = "Use the new picture instead.";
 const STEER_ANSWER = "Rendering again with the new picture.";
@@ -241,7 +242,7 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
 
 const report: {
   mode: string;
-  steerDeliveryId?: string;
+  steerDeliveryId?: string | undefined;
   cliEvents?: unknown[];
   steerAnswers?: number;
   afterStopAnswered?: boolean;
@@ -298,6 +299,7 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 await writeFile(claudeExecutable, STAND_IN_CLAUDE, { mode: 0o755 });
 const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
+const standIns: ClaudeStandIn[] = [];
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
 const agents = new AgentService({
   store,
@@ -306,7 +308,11 @@ const agents = new AgentService({
   preferredProvider: "claude",
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "claude"),
   busyMessageMode: () => "steer",
-  clientFactory: (_provider, cli) => new ClaudeStandIn(cli),
+  clientFactory: (_provider, cli) => {
+    const standIn = new ClaudeStandIn(cli);
+    standIns.push(standIn);
+    return standIn;
+  },
 });
 const shownTexts = (agentId: string, threadId: string) =>
   database.readConversationPage(agentId, threadId, { type: "latest" }, 100).messages.map((message) => message.text);
@@ -333,25 +339,45 @@ try {
   const receipt = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: STEERED_MESSAGE }));
   report.steerDeliveryId = receipt.deliveries[0]?.id;
   await waitFor("the message to wait in the Claude queue", () => cliEvents().some((entry) => entry.event === "queued"));
-  await runCauseEffect(agents.interrupt(agent.id, heldTurnId));
+  if (OPENBOT_STOP) {
+    const session = store.database.activeProviderSession(threadId, "claude")?.externalSessionId;
+    const standIn = standIns.at(-1);
+    assert.ok(standIn && session, "The Claude session runs.");
+    await runCauseEffect(
+      standIn.request("turn/interrupt", { threadId: session, turnId: heldTurnId }, (value: unknown) => value),
+    );
+  } else await runCauseEffect(agents.interrupt(agent.id, heldTurnId));
   const drained = await waitFor("the stand-in to end the stopped turn", () =>
     cliEvents().find((entry) => entry.event === "drained"),
   );
   await waitFor("the agent to be idle after Stop", () => idle(agent.id));
   report.cliEvents = cliEvents();
   report.steerAnswers = shownTexts(agent.id, threadId).filter((text) => text === STEER_ANSWER).length;
-  assert.equal(drained.ran, 0, "No queued message runs after Stop.");
-  assert.equal(report.steerAnswers, 0, "The chat shows no new work after Stop.");
-  assert.ok(
-    OLD_CLI
-      ? cliEvents().some((entry) => entry.event === "cancel_async_message" && entry.cancelled)
-      : cliEvents().some((entry) => entry.event === "interrupt" && entry.cancelQueued),
-    OLD_CLI ? "Stop cancels the queued message before the interrupt." : "Stop asks the CLI to cancel queued messages.",
-  );
-  await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: AFTER_STOP_MESSAGE }));
-  await waitFor("the next message to get its answer", () => shownTexts(agent.id, threadId).includes(AFTER_STOP_ANSWER));
-  report.afterStopAnswered = true;
-  report.passed = true;
+  if (OPENBOT_STOP) {
+    assert.equal(drained.ran, 1, "A stop that OpenBot sends by itself keeps the queued message.");
+    assert.ok(
+      cliEvents().some((entry) => entry.event === "interrupt" && !entry.cancelQueued),
+      "A stop that OpenBot sends by itself does not cancel queued messages.",
+    );
+    report.passed = true;
+  } else {
+    assert.equal(drained.ran, 0, "No queued message runs after Stop.");
+    assert.equal(report.steerAnswers, 0, "The chat shows no new work after Stop.");
+    assert.ok(
+      OLD_CLI
+        ? cliEvents().some((entry) => entry.event === "cancel_async_message" && entry.cancelled)
+        : cliEvents().some((entry) => entry.event === "interrupt" && entry.cancelQueued),
+      OLD_CLI
+        ? "Stop cancels the queued message before the interrupt."
+        : "Stop asks the CLI to cancel queued messages.",
+    );
+    await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: AFTER_STOP_MESSAGE }));
+    await waitFor("the next message to get its answer", () =>
+      shownTexts(agent.id, threadId).includes(AFTER_STOP_ANSWER),
+    );
+    report.afterStopAnswered = true;
+    report.passed = true;
+  }
 } catch (error) {
   report.cliEvents = cliEvents();
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
