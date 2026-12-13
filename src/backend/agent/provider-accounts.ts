@@ -142,6 +142,7 @@ export class ProviderAccounts {
   readonly #removing = new Set<string>();
   readonly #signIns = new Map<string, Fiber.Fiber<string | null>>();
   readonly #added = new Set<string>();
+  readonly #refusedAdds = new Set<string>();
   readonly #codeResults = new Map<string, { error: string | null }>();
   readonly #codeSignIns = new Set<string>();
   readonly #pasteLogins = new Map<string, CliCodeLogin>();
@@ -307,6 +308,7 @@ export class ProviderAccounts {
       yield* this.#host.stopAgentClients(provider, account.id);
     }
     yield* this.#interrupt(account.id);
+    this.#refusedAdds.delete(account.id);
     if (added) this.#added.add(account.id);
     else {
       this.#forgetUsage(account.id);
@@ -425,7 +427,7 @@ export class ProviderAccounts {
               if (added) {
                 yield* this.#signOut(account).pipe(Effect.ignore);
                 if (googleAccountRefused(provider, message)) {
-                  yield* this.#removeRefusedAccounts(provider, account.id);
+                  yield* this.#keepOnlyRefusedAdd(provider, account.id);
                   this.#setState(account.id, { state: "error", message });
                   return;
                 }
@@ -1313,6 +1315,7 @@ export class ProviderAccounts {
   }
 
   #forget(accountId: string): void {
+    this.#refusedAdds.delete(accountId);
     this.#states.delete(accountId);
     this.#codeResults.delete(accountId);
     this.#forgetUsage(accountId);
@@ -1350,22 +1353,11 @@ export class ProviderAccounts {
     return shortenDiagnostic(this.#host.redact(text)) || providerLabel(provider);
   }
 
-  #removeRefusedAccounts(provider: AgentProviderId, kept: string): Effect.Effect<void> {
-    const refused = this.#store.list(provider).filter((other) => {
-      const state = this.#states.get(other.id);
-      return (
-        other.id !== kept &&
-        state?.state === "error" &&
-        !state.email &&
-        googleAccountRefused(provider, state.message ?? "")
-      );
-    });
-    return Effect.forEach(
-      refused,
-      (other) =>
-        this.#store.remove(other).pipe(Effect.ignore, Effect.andThen(Effect.sync(() => this.#forget(other.id)))),
-      { discard: true },
-    );
+  #keepOnlyRefusedAdd(provider: AgentProviderId, kept: string): Effect.Effect<void> {
+    const earlier = this.#store.list(provider).filter((other) => other.id !== kept && this.#refusedAdds.has(other.id));
+    return Effect.forEach(earlier, (other) => this.remove(provider, other.id).pipe(Effect.ignore), {
+      discard: true,
+    }).pipe(Effect.andThen(Effect.sync(() => this.#refusedAdds.add(kept))));
   }
 
   #signInFailure(provider: AgentProviderId, error: unknown): string {
