@@ -172,6 +172,7 @@ try {
   await failedNotice(page).getByRole("button", { name: "Try again", exact: true }).click();
   await page.getByRole("main", { name: `Workflow canvas: ${brokenTitle}`, exact: true }).waitFor({ timeout: WAIT_MS });
   const openedAfterRepair = (await failedNotice(page).count()) === 0;
+  const rememberedAfterRepair = await rememberedLastWorkflows(page);
 
   await page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: "Agents", exact: true }).click();
   await page.getByRole("main", { name: /^Workflow canvas: / }).waitFor({ state: "detached", timeout: WAIT_MS });
@@ -187,6 +188,7 @@ try {
     rememberedAfterTab,
     repaired,
     openedAfterRepair,
+    rememberedAfterRepair,
     noticeAfterOpen,
     leftWorkflows,
     halted,
@@ -203,6 +205,7 @@ try {
   assert.ok(!rememberedAfterTab.includes(brokenId), "The failed workflow became the last opened workflow again.");
   assert.equal(repaired, 1, "The trigger row of the broken workflow was not repaired.");
   assert.ok(openedAfterRepair, "Try again did not open the repaired workflow.");
+  assert.ok(rememberedAfterRepair.includes(brokenId), "The repaired workflow did not become the last opened workflow.");
   assert.ok(leftWorkflows, "The window did not leave the Workflows page.");
   assert.deepEqual(halted, [], "The renderer stopped its updates.");
 } finally {
