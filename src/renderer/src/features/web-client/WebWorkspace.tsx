@@ -4552,6 +4552,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         setMobilePane("conversation");
                         void select(task.agentId);
                       }}
+                      onDelete={
+                        agentThreads()?.tasks.editable()
+                          ? (task) => void agentThreads()?.tabs.remove(task.agentId, task.id, task)
+                          : undefined
+                      }
+                      hiddenTaskIds={() => agentThreads()?.tabs.hidden() ?? new Set<string>()}
                       sendShortcut={deviceSendShortcut()}
                     />
                   </Loading>

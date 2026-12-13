@@ -1,6 +1,6 @@
 import type { AgentTask } from "@openbot/contracts/ipc";
 import { isAgentTaskActive } from "@openbot/team-client/agent-tasks";
-import { Archive, ArchiveRestore, Button, MessageSquare, X } from "@openbot/ui";
+import { Archive, ArchiveRestore, Button, MessageSquare, Trash2, X } from "@openbot/ui";
 import { AgentTaskMark, type AgentTaskWait } from "@openbot/ui/features/conversation/AgentTasks";
 import { UiBlockCard } from "@openbot/ui/features/conversation/ui-blocks/UiBlockCard";
 import { useText } from "@openbot/ui/text";
@@ -13,6 +13,7 @@ interface TaskPanelProps {
   wait?: AgentTaskWait;
   onArchive: () => void;
   onRestore: () => void;
+  onDelete?: (() => void) | undefined;
   onOpenInChat?: (() => void) | undefined;
   onClose: () => void;
   children: JSX.Element;
@@ -55,6 +56,21 @@ export function TaskPanel(props: TaskPanelProps) {
                 >
                   <ArchiveRestore class="browser-toolbar-icon" aria-hidden="true" />
                 </Button>
+              </Show>
+              <Show when={props.onDelete}>
+                {(remove) => (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    class="browser-toolbar-button"
+                    aria-label={t("common.delete")}
+                    title={t("common.delete")}
+                    disabled={isAgentTaskActive(task())}
+                    onClick={() => remove()()}
+                  >
+                    <Trash2 class="browser-toolbar-icon" aria-hidden="true" />
+                  </Button>
+                )}
               </Show>
               <Show when={props.onOpenInChat}>
                 {(open) => (
