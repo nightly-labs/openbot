@@ -1,5 +1,6 @@
 import type { AgentModelId, AgentProviderId } from "@openbot/contracts/ipc";
 import { Button, ErrorReference, IconButton, X } from "@openbot/ui";
+import { SwapLabel } from "@openbot/ui/components/SwapLabel";
 import { useText } from "@openbot/ui/text";
 import { createSignal, createUniqueId, onSettled, Show } from "solid-js";
 import { listenForEscape } from "./onboarding-escape";
@@ -19,6 +20,20 @@ export function ServerOnboarding(props: ServerOnboardingProps) {
   const providers = createSetupProviders(props.setup);
   const next = createSetupNext(providers);
   const reasonId = createUniqueId();
+
+  const busy = () => {
+    const option = next.selectedOption();
+    const phase = option?.runtimeStatus?.phase;
+    return phase === "downloading" || phase === "finishing" || option?.connectionState === "connecting";
+  };
+  const actionLabel = () => {
+    const option = next.selectedOption();
+    if (!option || busy() || providers.selectedProviderConnected()) return t("onboarding.server.continue");
+    const phase = option.runtimeStatus?.phase;
+    if (phase === "not-downloaded") return t("provider.aria.download", { name: option.name });
+    if (phase === "download-error" || option.state === "error") return t("provider.aria.retry", { name: option.name });
+    return t("provider.aria.connect", { name: option.name });
+  };
 
   onSettled(() => listenForEscape(() => props.onClose));
 
@@ -72,14 +87,15 @@ export function ServerOnboarding(props: ServerOnboardingProps) {
             type="button"
             variant="default"
             class="onboarding-next"
+            disabled={busy() || !next.selectedOption()}
             aria-describedby={next.blockedReason() ? reasonId : undefined}
             onClick={continueToAgent}
           >
-            {providers.selectedProviderConnected() ? t("onboarding.server.continue") : t("onboarding.action.connect")}
+            <SwapLabel text={actionLabel()} />
           </Button>
           <Show when={next.blockedReason()}>
             {(reason) => (
-              <p class="onboarding-next-reason" id={reasonId}>
+              <p class="sr-only" id={reasonId}>
                 {reason()}
               </p>
             )}

@@ -7,6 +7,12 @@ import { hostSetupProviderProps } from "../src/features/onboarding/host-setup-pr
 import { ServerOnboarding } from "../src/features/onboarding/ServerOnboarding";
 import type { HostProviderSettings } from "../src/features/settings/ProviderSettingsSection";
 import { STORY_AGENT_STATUS } from "./fixtures";
+import {
+  FakeProviderDownloads,
+  lazyProviderAgentStatus,
+  lazyProviders,
+  MockedOnboardingApi,
+} from "./onboarding-fixture";
 import { createFakeConnection } from "./provider-connection-fixture";
 
 const newHostStatus: AgentStatus = {
@@ -31,9 +37,11 @@ const connectedHostStatus: AgentStatus = {
 
 const ready = (version: string): ProviderRuntimeStatus => ({ phase: "ready", progress: 100, message: null, version });
 
-function host(agentStatus: AgentStatus): HostProviderSettings {
+function host(agentStatus: () => AgentStatus): HostProviderSettings {
   return {
-    agentStatus,
+    get agentStatus() {
+      return agentStatus();
+    },
     providerRuntimeStatuses: {
       codex: ready("0.149.1"),
       claude: ready("2.1.263"),
@@ -57,7 +65,7 @@ function Story(props: {
     <div style={{ height: "100vh" }}>
       <ServerOnboarding
         serverName="Ada’s server"
-        setup={hostSetupProviderProps(host(props.agentStatus))}
+        setup={hostSetupProviderProps(host(() => props.agentStatus))}
         onContinue={props.onContinue}
         onClose={props.onClose}
       />
@@ -75,6 +83,32 @@ const meta = {
 
 export default meta;
 type StoryEntry = StoryObj<typeof meta>;
+
+const freeInstalled: AgentStatus = {
+  ...lazyProviderAgentStatus,
+  providers: lazyProviders.map((option) =>
+    option.id === "opencode" ? { ...option, state: "sign-in-required", version: "1.18.27" } : option,
+  ),
+};
+
+export const ProviderSetup: StoryEntry = {
+  render: (args) => (
+    <MockedOnboardingApi>
+      <FakeProviderDownloads
+        initialAgentStatus={freeInstalled}
+        failGrokOnce
+        render={(settings) => (
+          <ServerOnboarding
+            serverName="OpenBot"
+            setup={hostSetupProviderProps(settings)}
+            onContinue={args.onContinue}
+            onClose={args.onClose}
+          />
+        )}
+      />
+    </MockedOnboardingApi>
+  ),
+};
 
 export const NothingConnected: StoryEntry = {};
 

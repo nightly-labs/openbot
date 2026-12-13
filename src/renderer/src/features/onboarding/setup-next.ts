@@ -74,5 +74,5 @@ export function createSetupNext(providers: SetupProviders) {
     connect();
   }
 
-  return { blockedReason, connectSelected };
+  return { selectedOption, blockedReason, connectSelected };
 }
