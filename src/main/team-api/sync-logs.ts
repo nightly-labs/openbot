@@ -66,6 +66,7 @@ interface ThreadRowOrder {
 
 const MAX_SYNC_LOG_CHANGES = 1_000;
 const CHANNEL_PAGE_LIMIT = 100;
+const CONVERSATION_PAGE_LIMIT = 100;
 const ORDER_NUMBER_BIAS = 2 ** 52;
 const ORDER_NUMBER_WIDTH = 11;
 const ORDER_TIME_WIDTH = 24;
@@ -291,6 +292,7 @@ function agentMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncView
         messages.push(message);
         orders.set(message.id, threadRowOrder(change));
       }
+      if (messages.length > CONVERSATION_PAGE_LIMIT) return "reset";
       const { rows, references } = agentRows(
         sources,
         viewer,
