@@ -22,6 +22,7 @@ import { RoutineWebhookSecretField } from "../conversation/RoutineWebhookEndpoin
 import { AnswerAction, AnswerProblems } from "./workflow-answer-parts";
 import { useBoard } from "./workflow-board";
 import { DISCORD_TRIGGER_DEFAULTS, DiscordIcon, DiscordTriggerRows } from "./workflow-discord-parts";
+import { EmailIcon, EmailTriggerRows, emailTriggerDefaults } from "./workflow-email-parts";
 import { GITHUB_TRIGGER_DEFAULTS, GitHubIcon, GitHubTriggerRows, useGitHubTriggerReady } from "./workflow-github-parts";
 import { knownTimeZone, localTimeZone, newTriggerSchedule, stableJson } from "./workflow-history";
 import { type Choice, NodeShell, NodeToolbar, oneOf, useField, useLocked, useStepRun } from "./workflow-node-parts";
@@ -29,7 +30,16 @@ import { PlaceRow, SettingRow, SettingRows, SettingsFoot, StaticRow } from "./wo
 import { SLACK_TRIGGER_DEFAULTS, SlackIcon, SlackTriggerRows } from "./workflow-slack-parts";
 import { TELEGRAM_TRIGGER_DEFAULTS, TelegramIcon, TelegramTriggerRows } from "./workflow-telegram-parts";
 
-type TriggerType = "schedule" | "manual" | "webhook" | "message" | "github" | "discord" | "telegram" | "slack";
+type TriggerType =
+  | "schedule"
+  | "manual"
+  | "webhook"
+  | "message"
+  | "github"
+  | "discord"
+  | "telegram"
+  | "slack"
+  | "email";
 
 const TRIGGERS = (t: AppTranslate): readonly Choice<TriggerType>[] => [
   {
@@ -52,6 +62,7 @@ const TRIGGERS = (t: AppTranslate): readonly Choice<TriggerType>[] => [
   { value: "discord", label: t("workflow.trigger.type.discord"), icon: () => <DiscordIcon /> },
   { value: "telegram", label: t("workflow.trigger.type.telegram"), icon: () => <TelegramIcon /> },
   { value: "slack", label: t("workflow.trigger.type.slack"), icon: () => <SlackIcon /> },
+  { value: "email", label: t("workflow.trigger.type.email"), icon: () => <EmailIcon /> },
 ];
 
 const TRIGGER_TYPES: readonly TriggerType[] = [
@@ -63,9 +74,10 @@ const TRIGGER_TYPES: readonly TriggerType[] = [
   "discord",
   "telegram",
   "slack",
+  "email",
 ];
 
-const HOST_TYPES: readonly TriggerType[] = ["github", "discord", "telegram", "slack"];
+const HOST_TYPES: readonly TriggerType[] = ["github", "discord", "telegram", "slack", "email"];
 
 const TRIGGER_DEFAULTS: Partial<Record<TriggerType, Record<string, string>>> = {
   github: GITHUB_TRIGGER_DEFAULTS,
@@ -91,7 +103,7 @@ export function TriggerNode(props: {
     oneOf(TRIGGER_TYPES),
   );
   const chooseTrigger = (value: TriggerType) => {
-    const defaults = TRIGGER_DEFAULTS[value];
+    const defaults = value === "email" ? emailTriggerDefaults(board.catalogs().email ?? []) : TRIGGER_DEFAULTS[value];
     const fromOther = trigger() !== value && HOST_TYPES.includes(trigger());
     if (!defaults || (board.field(props.id, "event") !== undefined && !fromOther)) return setTrigger(value);
     board.setFields(props.id, { trigger: value, ...defaults });
@@ -266,6 +278,9 @@ export function TriggerNode(props: {
         </Show>
         <Show when={trigger() === "slack"}>
           <SlackTriggerRows id={props.id} locked={locked()} />
+        </Show>
+        <Show when={trigger() === "email"}>
+          <EmailTriggerRows id={props.id} locked={locked()} />
         </Show>
       </SettingRows>
     </NodeShell>

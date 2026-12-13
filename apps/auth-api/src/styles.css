@@ -4570,85 +4570,247 @@ svg[data-icon="arrow-right"]:dir(rtl) {
   }
 }
 
-.landing-network {
-  overflow: hidden;
+html:has(.landing-machine:target) {
+  scroll-behavior: auto;
 }
 
-.landing-network-stage {
-  --landing-network-top: 30%;
-  position: relative;
-  height: clamp(620px, calc(100svh - 24px), 920px);
-  margin-top: clamp(64px, 8vw, 120px);
+.landing-machine {
+  scroll-margin-top: calc(24px - clamp(96px, 10vw, 144px));
 }
 
-.landing-network-canvas {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  --landing-network-mask:
-    linear-gradient(
-      to bottom,
-      transparent var(--landing-network-top),
-      var(--openbot-mask-solid) calc(var(--landing-network-top) + 96px),
-      var(--openbot-mask-solid) calc(100% - 120px),
-      transparent
-    ),
-    radial-gradient(ellipse 72% 78% at 50% 55%, var(--openbot-mask-solid) 60%, transparent 100%);
-  -webkit-mask-image: var(--landing-network-mask);
-  -webkit-mask-composite: source-in;
-  mask-image: var(--landing-network-mask);
-  mask-composite: intersect;
-}
-
-.landing-network-heading {
-  position: relative;
+.landing-machine .machine-heading {
   margin-inline: auto;
-  padding: 0 clamp(20px, 4vw, 48px);
+  max-width: 1000px;
   text-align: center;
 }
 
-.landing-network-heading .landing-network-description {
+.landing-machine .machine-heading p {
   margin-inline: auto;
+  max-width: 630px;
+  text-wrap: balance;
 }
 
-.landing-network[data-playing="false"] :is(.landing-network-word, .landing-network-description) {
-  opacity: 0;
+.machine-case {
+  width: min(100%, 1100px);
+  margin: clamp(32px, 4vw, 56px) auto 0;
+  container-type: inline-size;
 }
 
-.landing-network[data-playing="true"] .landing-network-word {
-  animation: landing-network-word 640ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  animation-delay: calc(var(--landing-network-word) * 90ms);
+.machine-case[data-ready="false"] {
+  padding-bottom: 58px;
 }
 
-.landing-network[data-playing="true"] .landing-network-description {
-  animation: landing-download-reveal 720ms cubic-bezier(0.22, 1, 0.36, 1) 560ms backwards;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .landing-network[data-playing="true"] :is(.landing-network-word, .landing-network-description) {
-    animation: none;
-  }
-}
-
-@keyframes landing-network-word {
-  from {
-    opacity: 0;
-    color: var(--openbot-text-muted);
-    filter: blur(var(--reveal-blur));
-  }
-
-  55% {
-    color: var(--openbot-text-muted);
-  }
-}
-
-.landing-network-marks {
-  position: absolute;
-  width: 0;
-  height: 0;
+.machine-stage {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 16 / 9;
+  border-radius: 2.5% / 4.45%;
   overflow: hidden;
+  background: var(--landing-card-fill);
+  box-shadow:
+    0 0 0 1px var(--landing-card-border-hover),
+    0 18px 48px -16px rgb(0 0 0 / 40%);
+}
+
+.machine-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.machine-hit,
+.machine-dial {
+  position: absolute;
+  border-radius: 1.5cqw;
+}
+
+.machine-hit {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: box-shadow 140ms ease;
+}
+
+.machine-hit:focus-visible,
+.machine-dial:has(input:focus-visible)::after {
+  outline: 3px solid var(--openbot-logo-production);
+  outline-offset: -5px;
+  box-shadow: inset 0 0 0 6px var(--openbot-bg-canvas);
+}
+
+.machine-hit:where(:not(.machine-plug, .machine-routine)):hover {
+  box-shadow: inset 0 0 18px rgb(255 255 255 / 24%);
+}
+
+.machine-dial,
+.machine-time,
+.machine-hit.machine-task,
+.machine-patch {
+  position: absolute;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.machine-dial:has(input:focus-visible)::after {
+  content: "";
+  position: absolute;
+  inset: -4%;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.machine-dial:active,
+.machine-patch:active {
+  cursor: grabbing;
+}
+
+.machine-time input,
+.machine-dial input {
+  direction: ltr;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.machine-hit.machine-task {
+  border-radius: 0.5cqw;
+}
+
+.machine-hit.machine-routine {
+  touch-action: pan-y;
+}
+
+.machine-task[data-row="0"]::before,
+.machine-task[data-row="2"]::after,
+.machine-routine::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+}
+
+.machine-task[data-row="0"]::before {
+  bottom: 100%;
+  height: 24%;
+}
+
+.machine-task[data-row="2"]::after {
+  top: 100%;
+  height: 44%;
+}
+
+.machine-routine::after {
+  top: 314%;
+  height: 108%;
+}
+
+.machine-hit.machine-task:hover {
+  background: rgb(114 69 175 / 10%);
+  box-shadow: inset 0 0 0 1px rgb(75 30 112 / 10%);
+}
+
+.machine-time {
+  border-radius: 1cqw;
+  cursor: ns-resize;
+}
+
+.machine-time:has(input:focus-visible) {
+  outline: 3px solid var(--openbot-logo-production);
+  outline-offset: -3px;
+}
+
+.machine-patch .machine-plug {
+  top: 34.06%;
+  width: 20%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  cursor: inherit;
+}
+
+.machine-toolbar,
+.machine-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.machine-toolbar {
+  position: relative;
+  justify-content: space-between;
+  padding: 16px 3px 0;
+  color: var(--openbot-text-secondary);
+}
+
+.machine-status {
+  min-width: 0;
+  font-size: clamp(13px, 1.2vw, 15px);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.machine-agent {
+  font-weight: 600;
+  color: var(--openbot-text-primary);
+}
+
+.machine-controls {
+  flex-shrink: 0;
+}
+
+.machine-icon {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+}
+
+.machine-controls button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--landing-card-fill);
+  color: var(--openbot-text-primary);
+  border: 1px solid var(--landing-card-border);
+  cursor: pointer;
+}
+
+.machine-controls button:hover {
+  background: var(--landing-card-border-hover);
+}
+
+.machine-controls button:active {
+  transform: translateY(2px);
+}
+
+@container (width < 690px) {
+  .machine-stage {
+    aspect-ratio: 1040 / 1720;
+    border-radius: 4.5% / 2.72%;
+  }
+
+  .machine-hit,
+  .machine-dial {
+    border-radius: 3cqw;
+  }
+
+  .machine-routine::after {
+    display: none;
+  }
+
+  .machine-status {
+    min-height: 2lh;
+    align-content: center;
+  }
 }
 
 .landing-teams {

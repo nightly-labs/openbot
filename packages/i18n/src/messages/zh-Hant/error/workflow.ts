@@ -68,6 +68,15 @@ export const messages = {
     "此輸出作用於啟動本次執行的 Slack 訊息。請從 Slack 提及啟動執行，或選擇「在頻道中發布」。",
   "error.workflow.telegramNoMessage":
     "此輸出作用於啟動本次執行的 Telegram 訊息。請從 Telegram 提及啟動執行，或選擇「在聊天中發布」。",
+  "error.workflow.emailNoMessage":
+    "此輸出會回覆啟動本次執行的郵件。請從此電子郵件中的新郵件啟動執行，或選擇「新郵件」。",
+  "error.workflow.emailNoRecipient": "請在收件人中新增地址。",
+  "error.workflow.emailNoSubject": "請為郵件新增主題。",
+  "error.workflow.emailMailboxGone": "此輸出的電子郵件已移除，請重新選擇電子郵件。",
+  "error.workflow.emailOff": "OpenBot 現在無法連線電子郵件。請在「郵件」中檢查該電子郵件，然後重試。",
+  "error.workflow.emailRefused": "郵件伺服器拒絕了這封郵件。請檢查地址和郵件大小。",
+  "error.workflow.emailUncertain": "郵件在傳送途中中斷，可能已經發出。重試前請先檢視「已傳送」資料夾。",
+  "error.workflow.emailDisabled": "此伺服器上的郵件已關閉。所有者或管理員可以在伺服器設定中開啟它。",
   "error.workflow.outputConnectionOff": "該輸出的訊息連線已關閉或已移除，請重新選擇位置。",
   "error.workflow.outputNotRunning": "該訊息連線目前未執行，請在它執行時重試。",
   "error.workflow.outputRefused": "該位置拒絕了發布，請確認 OpenBot 可以在該處發布。",

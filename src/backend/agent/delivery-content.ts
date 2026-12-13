@@ -15,12 +15,14 @@ import type {
   WorkflowRunSource,
 } from "@openbot/contracts/ipc";
 import { isEmailAddress, ROUTINE_MISSED_COUNT_LIMIT } from "@openbot/contracts/ipc";
+import type { ClientComputerInfo } from "@openbot/contracts/team-protocol/client-computer-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { redactSecrets, redactText } from "@openbot/logging";
 import { wokenWaitsPromptText } from "../agent-waits/agent-waits";
 import { homeSkillRoot, homeSkillTagSlug } from "../home-skills";
 import type { DeliveryContext } from "../mailbox-store";
 import { QUIET_ANSWER } from "../messaging/messaging-prompt";
+import { userComputerTurnNote } from "./client-computer-tools";
 import { deliveryObservations } from "./feedback-observations";
 import type { LiveVoiceRelayed } from "./live-voice";
 import {
@@ -110,6 +112,7 @@ const WORKFLOW_RUN_KINDS: Record<WorkflowRunSource, string> = {
   discord: "Discord message run",
   telegram: "Telegram message run",
   slack: "Slack message run",
+  email: "new email run",
 };
 
 export type DeliveryInputItem =
@@ -132,6 +135,7 @@ export interface DeliveryPromptSources {
   answeredRoutine?: AnsweredRoutine | null;
   liveVoice?: LiveVoiceRelayed | null;
   fromChrome?: boolean;
+  sharedComputers?: readonly ClientComputerInfo[];
   sender?: ConversationMessageSender | undefined;
   closedQuestions?: readonly string[];
   steerFramedAsUser?: boolean;
@@ -711,6 +715,8 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
     }
   }
   if (delivery.sender.kind === "user" && sources.fromChrome) text = `${FROM_CHROME_NOTE}\n\n${text}`;
+  if (delivery.sender.kind === "user" && sources.sharedComputers?.length)
+    text = `${userComputerTurnNote(sources.sharedComputers)}\n\n${text}`;
   if (delivery.sender.kind === "user" && sources.closedQuestions?.length)
     text = `${closedQuestionsNote(sources.closedQuestions)}\n\n${text}`;
   return [

@@ -118,6 +118,9 @@ export const messages = {
     "Bu sunucu Codex canlı sesi desteklemiyor. Sunucuyu çalıştıran bilgisayardaki OpenBot'u güncelleyin.",
   "error.team.geminiLiveVoiceUnsupported":
     "Bu sunucu Gemini canlı sesi desteklemiyor. Sunucuyu çalıştıran bilgisayardaki OpenBot'u güncelleyin.",
+  "error.team.clientComputerUnsupported":
+    "Bu sunucu paylaşılan bilgisayarları desteklemiyor. Sunucuyu çalıştıran bilgisayardaki OpenBot'u güncelleyin.",
+  "error.team.clientComputerCommandUnknown": "Ajan artık bilgisayarınızdaki bu işlemi beklemiyor.",
   "error.team.routineFlowsUnsupported":
     "Bu sunucu rutin akışlarını desteklemiyor. Sunucuyu çalıştıran bilgisayardaki OpenBot'u güncelleyin.",
   "error.team.routineCanvasTooLarge":

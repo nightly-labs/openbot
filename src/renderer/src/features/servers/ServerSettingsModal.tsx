@@ -92,6 +92,7 @@ import { createServerAgentsSection, type ServerAgentDefaultsOptions } from "./Se
 import { createServerAuditSection, type ServerAuditOptions } from "./ServerAuditSection";
 import type { ServerBrowsingMemoryOptions } from "./ServerBrowsingMemorySetting";
 import { type CompanySignInCalls, createServerCompanySignInSection } from "./ServerCompanySignInSection";
+import type { ServerComputerAccessOptions } from "./ServerComputerAccessSetting";
 import { ServerCrmSetting } from "./ServerCrmSetting";
 import { ServerDecisionModelsSetting } from "./ServerDecisionModelsSetting";
 import { ServerDesktopPanel } from "./ServerDesktopPanel";
@@ -190,6 +191,7 @@ export interface ServerSettingsModalProps {
   agentDefaults?: ServerAgentDefaultsOptions | undefined;
   routineFeed?: ServerRoutineFeedOptions | undefined;
   browserProfiles?: ServerBrowserProfilesOptions | undefined;
+  computerAccess?: ServerComputerAccessOptions | undefined;
   vault?: ServerVaultOptions | undefined;
   crm?: CrmHost | undefined;
   email?: EmailHost | undefined;
@@ -262,6 +264,7 @@ const SECTION_ROWS: Partial<Record<Section, readonly AppTextKey[]>> = {
     "server.settings.name",
     "server.settings.logo",
     "server.settings.remoteChatContent",
+    "server.settings.email",
     "server.settings.hostKeyTitle",
     "server.settings.leaveTitle",
     "server.settings.removeTitle",
@@ -295,11 +298,7 @@ const SECTION_ROWS: Partial<Record<Section, readonly AppTextKey[]>> = {
   providers: ["provider.settings.accounts", "provider.account.add"],
   storage: ["settings.backgroundProcesses.title"],
   "google-apps": ["settings.googleApps.limit.title", "settings.googleApps.balance.title"],
-  experimental: [
-    "server.settings.decisionModels.title",
-    "server.settings.experimentalCrm",
-    "server.settings.experimentalEmail",
-  ],
+  experimental: ["server.settings.decisionModels.title", "server.settings.experimentalCrm"],
 };
 
 const NAV_SECTIONS: ReadonlyArray<{ value: Section; icon: typeof Settings; group?: AppTextKey }> = [
@@ -444,7 +443,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
   function decisionModelsAvailable(): boolean {
     return actionsAvailable() && serverCanAdminister(props.server, HOST_DECISION_MODELS_CAPABILITY);
   }
-  const experimentalAvailable = () => Boolean(crmHost() || emailHost() || decisionModelsAvailable());
+  const experimentalAvailable = () => Boolean(crmHost() || decisionModelsAvailable());
   function googleAppsOptions(): ServerGoogleAppsOptions | undefined {
     const options = props.googleApps;
     if (!options || !actionsAvailable() || !serverCanAdminister(props.server, GOOGLE_APPS_USAGE_CAPABILITY))
@@ -869,7 +868,24 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
         }
       >
         <Tabs.Content value="general" class="settings-modal-tab-panel server-settings-panel" data-tab="general">
-          <general.Panel />
+          <general.Panel
+            features={
+              <Show when={emailHost()}>
+                {(email) => (
+                  <SettingsSection title={t("server.settings.email")}>
+                    <ItemGroup class="settings-modal-card">
+                      <ServerEmailSetting
+                        host={email()}
+                        disabled={Boolean(busy())}
+                        defaultMailbox={serverHasEmailMultiAccount(props.server)}
+                        run={run}
+                      />
+                    </ItemGroup>
+                  </SettingsSection>
+                )}
+              </Show>
+            }
+          />
         </Tabs.Content>
         <Show when={memory.available()}>
           <Tabs.Content value="memory" class="settings-modal-tab-panel server-settings-panel" data-tab="memory">
@@ -1094,16 +1110,6 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
               <ItemGroup class="settings-modal-card">
                 <Show when={crmHost()}>
                   {(crm) => <ServerCrmSetting host={crm()} disabled={Boolean(busy())} run={run} />}
-                </Show>
-                <Show when={emailHost()}>
-                  {(email) => (
-                    <ServerEmailSetting
-                      host={email()}
-                      disabled={Boolean(busy())}
-                      defaultMailbox={serverHasEmailMultiAccount(props.server)}
-                      run={run}
-                    />
-                  )}
                 </Show>
               </ItemGroup>
             </SettingsSection>
