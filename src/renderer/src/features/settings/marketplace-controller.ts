@@ -125,6 +125,7 @@ export interface MarketplaceControllerProps {
   pluginHostName?: string | undefined;
   pluginSignInRelay?: boolean | undefined;
   pluginHostView?: { runtime: BrowserViewRuntime; clipboard: boolean } | undefined;
+  pluginSignInOnServer?: boolean | undefined;
   pluginAccounts?: boolean | undefined;
   pluginAccess?: boolean | undefined;
   hostServerId?: string | undefined;
@@ -1222,6 +1223,17 @@ export function createMarketplaceController(
     await relay.open(current.url, serverId);
   }
 
+  async function openSignInRelayOnServer(): Promise<void> {
+    const relay = signInRelay();
+    const current = relayed();
+    const serverId = props.pluginServerId;
+    if (!relay?.toServer || !current || !serverId) throw new Error(t("error.mcp.relayEnded"));
+    await relay.toServer(current.url, serverId);
+  }
+
+  const signInOnServer = () =>
+    signInRelay()?.toServer && props.pluginHostView && props.pluginSignInOnServer ? openSignInRelayOnServer : undefined;
+
   async function pasteSignInRelay(address: string): Promise<void> {
     const relay = signInRelay();
     const current = relayed();
@@ -1358,6 +1370,7 @@ export function createMarketplaceController(
         },
         open: (url: string) => relay.open(url, mcpServerId()),
         paste: (url: string, address: string) => relay.paste(url, address, mcpServerId()),
+        toServer: signInOnServer(),
       };
     },
     get hostTab() {
@@ -1932,6 +1945,7 @@ export function createMarketplaceController(
       return current && view ? { runtime: view.runtime, tabId: current.tabId, clipboard: view.clipboard } : null;
     },
     openSignInRelay,
+    signInOnServer,
     pasteSignInRelay,
     cancelSignIn,
     copySignInLink: () => (calls().copySignInLink ? copySignInLink : undefined),

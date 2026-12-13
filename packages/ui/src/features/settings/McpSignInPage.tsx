@@ -90,6 +90,7 @@ export interface McpSignInRelaySource {
 
 export interface McpSignInRelayActions {
   onOpen: () => void | Promise<void>;
+  onOpenOnServer?: (() => Promise<void>) | undefined;
   onPaste: (address: string) => Promise<void>;
 }
 
@@ -107,15 +108,15 @@ export function relayDescriptionKey(page: McpSignInRelaySource) {
 }
 
 export function McpSignInRelayControls(
-  props: Pick<McpSignInRelayActions, "onPaste"> &
+  props: Pick<McpSignInRelayActions, "onPaste" | "onOpenOnServer"> &
     Partial<Pick<McpSignInRelayActions, "onOpen">> & { page: McpSignInRelaySource },
 ) {
   const { t, errorMessage } = useText();
   const [error, setError] = createSignal<string | null>(null);
-  const openPage = async () => {
+  const run = async (action: (() => void | Promise<void>) | undefined) => {
     setError(null);
     try {
-      await props.onOpen?.();
+      await action?.();
     } catch (cause) {
       setError(errorMessage(cause, t("error.mcp.relayEnded")));
     }
@@ -124,11 +125,18 @@ export function McpSignInRelayControls(
     <>
       <Show when={props.onOpen}>
         <div class="mcp-sign-in-relay-open">
-          <Button type="button" onClick={() => void openPage()}>
+          <Button type="button" onClick={() => void run(props.onOpen)}>
             {t("mcp.signIn.relayOpen")}
           </Button>
           <Show when={props.page.url}>
             {(url) => <CopyButton value={url()} label={t("mcp.signIn.relayCopy")} iconOnly size="icon" />}
+          </Show>
+          <Show when={props.onOpenOnServer}>
+            {(openOnServer) => (
+              <Button type="button" variant="outline" onClick={() => void run(openOnServer())}>
+                {t("mcp.signIn.relayOpenOnServer")}
+              </Button>
+            )}
           </Show>
         </div>
       </Show>
@@ -210,7 +218,12 @@ export function McpSignInRelayDialog(props: McpSignInRelayDialogProps) {
       description={t(relayDescriptionKey(props.page), { page: props.page.authorizeHost, host: props.hostName })}
       footer={<CancelSignIn cancelling={cancelling()} onCancel={cancel} />}
     >
-      <McpSignInRelayControls page={props.page} onOpen={props.onOpen} onPaste={props.onPaste} />
+      <McpSignInRelayControls
+        page={props.page}
+        onOpen={props.onOpen}
+        onOpenOnServer={props.onOpenOnServer}
+        onPaste={props.onPaste}
+      />
       <McpSignInPageNote hostName={props.hostName} />
     </WizardDialog>
   );

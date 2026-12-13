@@ -178,13 +178,20 @@ export function mcpServerIpcHandlers({
   }
 
   const remotePages = new Map<string, string | null>();
+  const movedToServer = new Set<string>();
 
   const signInRemotely = Effect.fn("Mcp.signInRemotely")(function* (serverId: string, input: TestMcpServerInput) {
     const key = remotePageKey(serverId, input.config.url);
     if (remoteServers.supportsCapability(serverId, SIGN_IN_RELAY_CAPABILITY)) {
       const relayed = yield* relay
-        .run(key, hostOnlyRelayRemote(relayRemote(serverId, input)))
-        .pipe(Effect.catchTag("McpHostOnlySignInPage", () => Effect.succeed(null)));
+        .run(
+          key,
+          hostOnlyRelayRemote(relayRemote(serverId, input), () => movedToServer.has(key)),
+        )
+        .pipe(
+          Effect.catchTag("McpHostOnlySignInPage", () => Effect.succeed(null)),
+          Effect.ensuring(Effect.sync(() => movedToServer.delete(key))),
+        );
       if (relayed !== null) return relayed;
       const server = remoteServers.list().find((summary) => summary.id === serverId);
       if (!canAdministerServer(server?.role))
@@ -312,6 +319,16 @@ export function mcpServerIpcHandlers({
         },
         remote: (parsed, serverId) => relay.open(remotePageKey(serverId, parsed.url)),
       }),
+      openMcpSignInOnServer: scopedHandler(parseCancelMcpSignIn, {
+        local: () => {
+          throw new Error(sourceText("error.mcp.relayEnded"));
+        },
+        remote: (parsed, serverId) => {
+          const key = remotePageKey(serverId, parsed.url);
+          if (!relay.page(key)) throw new Error(sourceText("error.mcp.relayEnded"));
+          movedToServer.add(key);
+        },
+      }),
       completeMcpSignInRelay: scopedHandler(parseCompleteMcpSignInRelay, {
         local: (parsed) => {
           const outcome = service.receiveMcpSignInAddress(parsed);
@@ -384,7 +401,10 @@ const REMOTE_SIGN_IN_POLL = Duration.seconds(1);
 
 class McpHostOnlySignInPage extends Schema.TaggedError<McpHostOnlySignInPage>()("McpHostOnlySignInPage", {}) {}
 
-function hostOnlyRelayRemote<E>(remote: SignInRelayRemote<E>): SignInRelayRemote<E | McpHostOnlySignInPage> {
+function hostOnlyRelayRemote<E>(
+  remote: SignInRelayRemote<E>,
+  movedToServer: () => boolean,
+): SignInRelayRemote<E | McpHostOnlySignInPage> {
   return {
     ...remote,
     status: (flowId) =>
@@ -392,7 +412,9 @@ function hostOnlyRelayRemote<E>(remote: SignInRelayRemote<E>): SignInRelayRemote
         .status(flowId)
         .pipe(
           Effect.flatMap((status) =>
-            status.result === null && status.authorizeUrl !== null && hostOnlySignInPage(status.authorizeUrl)
+            status.result === null &&
+            status.authorizeUrl !== null &&
+            (movedToServer() || hostOnlySignInPage(status.authorizeUrl))
               ? Effect.fail(new McpHostOnlySignInPage())
               : Effect.succeed(status),
           ),

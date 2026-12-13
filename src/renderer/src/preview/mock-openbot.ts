@@ -2799,6 +2799,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       mcpSignInPage: async () => null,
       mcpSignInRelay: async () => null,
       openMcpSignInRelay: async () => undefined,
+      openMcpSignInOnServer: async () => undefined,
       completeMcpSignInRelay: async () => undefined,
       cancelMcpSignIn: async () => {
         cancelPendingMcpSignIn?.();

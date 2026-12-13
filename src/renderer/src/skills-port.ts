@@ -27,6 +27,7 @@ export interface SkillsPort {
     | "mcpSignInApp"
     | "mcpSignInPage"
     | "mcpSignInRelay"
+    | "openMcpSignInOnServer"
     | "openMcpSignInRelay"
     | "onEvent"
     | "readGithubSkills"
