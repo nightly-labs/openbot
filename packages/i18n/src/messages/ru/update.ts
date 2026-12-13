@@ -25,6 +25,8 @@ export const messages = {
   "update.provider.failed": "Обновить {name} не удалось",
   "update.provider.settingUp": "Идёт настройка",
   "update.provider.failedRetry": "Не удалось обновить. Повторите попытку.",
+  "update.provider.checkFailed": "Не удалось проверить обновления",
+  "update.provider.checkFailedRetry": "Повторите попытку позже.",
   "update.provider.unknownVersion": "версия неизвестна",
   "update.provider.remoteHost": "CLI провайдеров обновляются на компьютере, где они работают.",
   "update.provider.unavailable": "Обновления провайдеров сейчас недоступны.",

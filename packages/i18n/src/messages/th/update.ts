@@ -24,6 +24,8 @@ export const messages = {
   "update.provider.failed": "อัปเดต {name} ไม่สำเร็จ",
   "update.provider.settingUp": "กำลังตั้งค่า",
   "update.provider.failedRetry": "อัปเดตไม่สำเร็จ ลองอีกครั้ง",
+  "update.provider.checkFailed": "ตรวจหาอัปเดตไม่ได้",
+  "update.provider.checkFailedRetry": "ลองอีกครั้งภายหลัง",
   "update.provider.unknownVersion": "ไม่ทราบเวอร์ชัน",
   "update.provider.remoteHost": "การอัปเดต CLI ของผู้ให้บริการจะทำงานบนคอมพิวเตอร์ที่โฮสต์ CLI นั้น",
   "update.provider.unavailable": "การอัปเดตผู้ให้บริการใช้งานไม่ได้",

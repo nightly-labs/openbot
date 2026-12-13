@@ -72,6 +72,7 @@ export const messages = {
   "error.provider.bunLicenseChecksum": "Bun 許可證的校驗和不匹配。",
   "error.provider.bunxDamaged": "Bun 包管理器執行程式缺失或已損壞。",
   "error.provider.releaseSourcesUnreachable": "OpenBot 無法連線供應商的發布來源。請檢查網路連線後重試。",
+  "error.provider.releaseCheckFailed": "OpenBot 無法檢查 {names} 的更新。請稍後重試。",
   "error.provider.runtimesUnsupported": "此平台不支援供應商執行環境。",
   "error.provider.closing": "OpenBot 即將關閉。",
   "error.provider.removeWhileOn": "請先關閉供應商，再移除其下載。",

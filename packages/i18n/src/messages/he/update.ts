@@ -24,6 +24,8 @@ export const messages = {
   "update.provider.failed": "העדכון של {name} נכשל",
   "update.provider.settingUp": "בהגדרה",
   "update.provider.failedRetry": "העדכון נכשל. אפשר לנסות שוב.",
+  "update.provider.checkFailed": "לא ניתן לבדוק אם יש עדכונים",
+  "update.provider.checkFailedRetry": "אפשר לנסות שוב מאוחר יותר.",
   "update.provider.unknownVersion": "גרסה לא ידועה",
   "update.provider.remoteHost": "עדכוני CLI של ספקים רצים במחשב שמארח אותם.",
   "update.provider.unavailable": "עדכוני ספקים אינם זמינים.",

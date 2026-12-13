@@ -82,6 +82,8 @@ export const messages = {
   "error.provider.bunxDamaged": "Bun パッケージマネージャーの実行ツールが見つからないか、破損しています。",
   "error.provider.releaseSourcesUnreachable":
     "OpenBot はプロバイダーのリリース元に接続できませんでした。接続を確認して、もう一度お試しください。",
+  "error.provider.releaseCheckFailed":
+    "OpenBot は {names} のアップデートを確認できませんでした。しばらくしてからもう一度お試しください。",
   "error.provider.runtimesUnsupported": "このプラットフォームではプロバイダーのランタイムを使用できません。",
   "error.provider.closing": "OpenBot を終了しています。",
   "error.provider.removeWhileOn": "ダウンロードを削除する前に、プロバイダーをオフにしてください。",

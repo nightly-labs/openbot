@@ -25,6 +25,8 @@ export const messages = {
   "update.provider.failed": "{name} güncellenemedi",
   "update.provider.settingUp": "Kuruluyor",
   "update.provider.failedRetry": "Güncelleme başarısız oldu. Tekrar deneyin.",
+  "update.provider.checkFailed": "Güncellemeler denetlenemedi",
+  "update.provider.checkFailedRetry": "Daha sonra yeniden deneyin.",
   "update.provider.unknownVersion": "sürüm bilinmiyor",
   "update.provider.remoteHost": "Sağlayıcı CLI güncellemelerini, onları barındıran bilgisayar çalıştırır.",
   "update.provider.unavailable": "Sağlayıcı güncellemeleri mevcut değil.",

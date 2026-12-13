@@ -80,6 +80,8 @@ export const messages = {
   "error.provider.bunxDamaged": "El ejecutor del gestor de paquetes de Bun falta o está dañado.",
   "error.provider.releaseSourcesUnreachable":
     "OpenBot no pudo acceder a las fuentes de versiones del proveedor. Comprueba la conexión e inténtalo de nuevo.",
+  "error.provider.releaseCheckFailed":
+    "OpenBot no pudo buscar actualizaciones de {names}. Inténtalo de nuevo más tarde.",
   "error.provider.runtimesUnsupported":
     "Los entornos de ejecución de proveedores no están disponibles en esta plataforma.",
   "error.provider.closing": "OpenBot se está cerrando.",

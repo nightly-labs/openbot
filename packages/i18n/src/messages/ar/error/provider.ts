@@ -73,6 +73,7 @@ export const messages = {
   "error.provider.bunxDamaged": "مشغّل مدير حزم Bun مفقود أو تالف.",
   "error.provider.releaseSourcesUnreachable":
     "تعذّر على OpenBot الوصول إلى مصادر إصدارات المزوّد. تحقق من الاتصال وأعد المحاولة.",
+  "error.provider.releaseCheckFailed": "تعذّر على OpenBot التحقق من تحديثات {names}. حاول مرة أخرى لاحقًا.",
   "error.provider.runtimesUnsupported": "بيئات تشغيل المزوّدين غير متاحة على هذا النظام.",
   "error.provider.closing": "يجري إغلاق OpenBot.",
   "error.provider.removeWhileOn": "أوقف المزوّد قبل إزالة تنزيله.",

@@ -151,7 +151,20 @@ export function createProviderRuntimeStore(
     if (!source) throw new Error(currentText().t("update.provider.unavailable"));
     failed.delete(provider);
     showProviderUpdateToast({ ...providerUpdate(provider), checking: true }, () => {});
-    applyFrom(source, await source.checkForUpdates());
+    let snapshot: ProviderRuntimeSnapshot;
+    try {
+      snapshot = await source.checkForUpdates();
+    } catch (error) {
+      if (disposed || source !== api()) return;
+      refreshProviderRuntimes(source);
+      const { t, errorMessage } = currentText();
+      reportProviderUpdateToast(
+        { ...providerUpdate(provider), checkFailed: errorMessage(error, t("update.provider.checkFailedRetry")) },
+        () => void startProviderUpdate(provider),
+      );
+      return;
+    }
+    applyFrom(source, snapshot);
     if (disposed || source !== api()) return;
     const update = providerUpdate(provider);
     if (providerUpdateAvailable(update.runtime, update.availableVersion)) {

@@ -79,6 +79,7 @@ export const messages = {
   "error.provider.bunxDamaged": "Bun 패키지 관리자 실행기가 없거나 손상되었어요.",
   "error.provider.releaseSourcesUnreachable":
     "OpenBot이 제공자 릴리스 소스에 연결할 수 없었어요. 연결을 확인한 후 다시 시도해 주세요.",
+  "error.provider.releaseCheckFailed": "OpenBot이 {names} 업데이트를 확인할 수 없었어요. 나중에 다시 시도해 주세요.",
   "error.provider.runtimesUnsupported": "이 플랫폼에서는 제공자 런타임을 사용할 수 없어요.",
   "error.provider.closing": "OpenBot이 종료되는 중이에요.",
   "error.provider.removeWhileOn": "다운로드를 삭제하기 전에 제공자를 끄세요.",

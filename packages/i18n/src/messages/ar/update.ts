@@ -24,6 +24,8 @@ export const messages = {
   "update.provider.failed": "فشل تحديث {name}",
   "update.provider.settingUp": "جارٍ الإعداد",
   "update.provider.failedRetry": "فشل التحديث. حاول مرة أخرى.",
+  "update.provider.checkFailed": "تعذّر البحث عن تحديثات",
+  "update.provider.checkFailedRetry": "حاول مرة أخرى لاحقًا.",
   "update.provider.unknownVersion": "إصدار غير معروف",
   "update.provider.remoteHost": "تعمل تحديثات CLI للمزوّد على الحاسوب الذي يستضيفها.",
   "update.provider.unavailable": "تحديثات المزوّد غير متاحة.",

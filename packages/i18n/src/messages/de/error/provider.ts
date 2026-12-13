@@ -81,6 +81,8 @@ export const messages = {
   "error.provider.bunxDamaged": "Das Ausführungsprogramm des Bun-Paketmanagers fehlt oder ist beschädigt.",
   "error.provider.releaseSourcesUnreachable":
     "OpenBot konnte die Versionsquellen des Anbieters nicht erreichen. Prüfe die Verbindung und versuche es erneut.",
+  "error.provider.releaseCheckFailed":
+    "OpenBot konnte nicht nach Updates für {names} suchen. Versuche es später erneut.",
   "error.provider.runtimesUnsupported": "Anbieterlaufzeiten sind auf dieser Plattform nicht verfügbar.",
   "error.provider.closing": "OpenBot wird geschlossen.",
   "error.provider.removeWhileOn": "Schalte den Anbieter aus, bevor du seinen Download entfernst.",

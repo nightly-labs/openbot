@@ -25,6 +25,8 @@ export const messages = {
   "update.provider.failed": "Échec de la mise à jour de {name}",
   "update.provider.settingUp": "Configuration",
   "update.provider.failedRetry": "La mise à jour a échoué. Réessayez.",
+  "update.provider.checkFailed": "Impossible de rechercher des mises à jour",
+  "update.provider.checkFailedRetry": "Réessayez plus tard.",
   "update.provider.unknownVersion": "version inconnue",
   "update.provider.remoteHost":
     "Les mises à jour de la CLI d’un fournisseur s’exécutent sur l’ordinateur qui l’héberge.",

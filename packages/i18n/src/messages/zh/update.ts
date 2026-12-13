@@ -25,6 +25,8 @@ export const messages = {
   "update.provider.failed": "{name} 未能更新",
   "update.provider.settingUp": "正在设置",
   "update.provider.failedRetry": "更新失败。请重试。",
+  "update.provider.checkFailed": "无法检查更新",
+  "update.provider.checkFailedRetry": "请稍后重试。",
   "update.provider.unknownVersion": "版本未知",
   "update.provider.remoteHost": "服务商 CLI 的更新在承载它们的电脑上运行。",
   "update.provider.unavailable": "暂时无法更新服务商。",

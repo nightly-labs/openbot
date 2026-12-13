@@ -24,6 +24,8 @@ export const messages = defineMessages("update", {
   "update.provider.failed": "{name} update failed",
   "update.provider.settingUp": "Setting up",
   "update.provider.failedRetry": "The update failed. Try again.",
+  "update.provider.checkFailed": "Could not check for updates",
+  "update.provider.checkFailedRetry": "Try again later.",
   "update.provider.unknownVersion": "unknown version",
   "update.provider.remoteHost": "Provider CLI updates run on the computer that hosts them.",
   "update.provider.unavailable": "Provider updates are unavailable.",
