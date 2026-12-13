@@ -15,6 +15,7 @@ const userData = join(root, "user-data");
 const home = join(root, "home");
 const fakeCodex = join(root, "codex");
 const fakeLog = join(root, "codex.jsonl");
+const requirementsFile = join(root, "requirements.json");
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -31,16 +32,18 @@ const { LibraryFoldersStore } = await import("../src/backend/library-folders-sto
 
 const CASE_MARK = "APP-CASE";
 const NOTICE_CODE = "mcp_app_auto_review";
+const REQUIRED_NOTICE_CODE = "codex_auto_review_required";
 const REFUSAL =
   'Finances and Health tools are unavailable in Full Access mode while automatic approval review is disabled. Switch to "Approve for me" mode, then retry.';
 
 const FAKE_CODEX = `#!/usr/bin/env node
-const { appendFileSync } = require("node:fs");
+const { appendFileSync, existsSync, readFileSync } = require("node:fs");
 if (process.argv.includes("--version")) {
   process.stdout.write("codex-cli 0.160.1\\n");
   process.exit(0);
 }
 const LOG = ${JSON.stringify(fakeLog)};
+const REQUIREMENTS = ${JSON.stringify(requirementsFile)};
 const REFUSAL = ${JSON.stringify(REFUSAL)};
 const CASES = {
   "refusal-result": { server: "codex_apps", status: "failed", result: { content: [{ type: "text", text: REFUSAL }] } },
@@ -75,6 +78,9 @@ const answer = (message) => {
     case "plugin/list": return write({ id: message.id, result: { marketplaces: [] } });
     case "config/read": return write({ id: message.id, result: config });
     case "config/batchWrite": return write({ id: message.id, result: {} });
+    case "configRequirements/read":
+      if (!existsSync(REQUIREMENTS)) return write({ id: message.id, error: { code: -32601, message: "Method not found: " + message.method } });
+      return write({ id: message.id, result: { requirements: JSON.parse(readFileSync(REQUIREMENTS, "utf8")) } });
     case "thread/start": return write({ id: message.id, result: { thread: { id: "thread-" + (++threads), turns: [] } } });
     case "thread/resume": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "thread/unsubscribe": return write({ id: message.id, result: { status: "Unsubscribed" } });
@@ -293,6 +299,39 @@ try {
     JSON.stringify(lastTurn),
   );
   pass("A Workspace only agent gets no notice", workspace.length === 0, JSON.stringify(workspace));
+
+  await writeFile(requirementsFile, JSON.stringify({ allowedApprovalsReviewers: ["auto_review"] }));
+  const requestsBefore = requestLogs().length;
+  const errorsBefore = errors.length;
+  const managed = await runCauseEffect(
+    agents.createAgent({
+      name: "Auditor",
+      description: "Auditor checks the books.",
+      avatarSeed: "auditor",
+      avatarHue: null,
+      initialMessage: "Hello.",
+    }),
+  );
+  await idle(managed.id);
+  await runCase("other-failure", managed.id, "managed");
+  await runCauseEffect(agents.restartProvider("codex"));
+  await runCase("other-failure", managed.id, "managed after restart");
+  const managedRequests = requestLogs().slice(requestsBefore);
+  const methods = new Set(managedRequests.map((entry) => entry.method));
+  pass(
+    "A workspace that requires AutoReview gets auto_review on thread start, resume and turn start",
+    ["thread/start", "thread/resume", "turn/start"].every((method) => methods.has(method)) &&
+      managedRequests.every((entry) => entry.approvalsReviewer === "auto_review"),
+    JSON.stringify(managedRequests),
+  );
+  const required = errors
+    .slice(errorsBefore)
+    .filter((entry) => entry.code === REQUIRED_NOTICE_CODE && entry.agentId === managed.id);
+  pass(
+    "The agent gets one notice that the workspace requires automatic review",
+    required.length === 1 && required[0]?.message === sourceText("error.backend.codexAutoReviewRequired"),
+    JSON.stringify(required),
+  );
 
   report.passed = true;
 } catch (error) {
