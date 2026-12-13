@@ -1,11 +1,3 @@
-import { localTimezone } from "./routine-tools";
-
-let effectiveTimezone: () => string = localTimezone;
-
-export function setLocalClockTimezone(timezone: () => string): void {
-  effectiveTimezone = timezone;
-}
-
 export function localClock(date: Date, timeZone: string): string | null {
   let parts: Intl.DateTimeFormatPart[];
   try {
@@ -25,8 +17,4 @@ export function localClock(date: Date, timeZone: string): string | null {
   }
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((one) => one.type === type)?.value ?? "";
   return `${part("weekday")}, ${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")} in ${timeZone} (${part("timeZoneName")})`;
-}
-
-export function localClockNow(): string | null {
-  return localClock(new Date(), effectiveTimezone());
 }

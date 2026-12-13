@@ -266,10 +266,10 @@ async function run(release: "before" | "after"): Promise<void> {
     !agents
       .listQueue(agentId)
       .deliveries.some((delivery) => ["queued", "starting", "running"].includes(delivery.status));
-  const turn = async (agentId: string, name: string, text: string | null) => {
+  const turn = async (agentId: string, name: string, text: string | null, senderTimezone?: string) => {
     const before = logged().length;
     if (text !== null) {
-      const receipt = await runCauseEffect(agents.sendMessage({ agentId, text }));
+      const receipt = await runCauseEffect(agents.sendMessage({ agentId, text }, undefined, senderTimezone));
       const deliveryId = receipt.deliveries[0]?.id;
       assert.ok(deliveryId, `${name}: no delivery`);
       const status = await waitFor(`${name} to end`, () => {
@@ -329,6 +329,8 @@ async function run(release: "before" | "after"): Promise<void> {
       same.localTime?.includes(" in America/Los_Angeles ("),
       `${release}: each turn reads the current time zone`,
     );
+    const member = await turn(agent.id, "turn from a client in another time zone", "Say a word.", "Asia/Tokyo");
+    assert.ok(member.localTime?.includes(" in Asia/Tokyo ("), `${release}: a client time zone replaces the server one`);
     await runCauseEffect(agents.refreshAgentRuntime(agent.id));
     const refreshed = await turn(agent.id, "turn after a runtime refresh", "Say one more word.");
     assert.ok(refreshed.resumed, `${release}: the turn after the refresh resumes the session`);

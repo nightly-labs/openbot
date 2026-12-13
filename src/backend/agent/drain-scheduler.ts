@@ -1223,6 +1223,10 @@ export class DrainScheduler {
                 ...this.#threads.writeAreasParam(agent, client),
                 input: inputForThread(providerThreadId),
                 ...stopNoteFor(providerThreadId),
+                openBotTimezone:
+                  delivery.sender.kind === "routine"
+                    ? this.#routines.timezoneForDelivery(delivery.id)
+                    : this.#routines.deliveryTimezone(delivery.id).timezone,
                 cwd,
                 runtimeWorkspaceRoots,
                 approvalPolicy: this.#threads.approvalPolicy(agent),
