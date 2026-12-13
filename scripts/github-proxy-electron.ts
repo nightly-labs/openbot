@@ -40,6 +40,8 @@ void main().catch(async (error) => {
 });
 
 async function main(): Promise<void> {
+  app.commandLine.appendSwitch("disable-component-update");
+  app.commandLine.appendSwitch("disable-background-networking");
   app.setPath("userData", join(fixtureRoot, "profile"));
   await app.whenReady();
   await new Promise<void>((resolve) => proxy.listen(0, "127.0.0.1", resolve));
