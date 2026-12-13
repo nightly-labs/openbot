@@ -84,7 +84,7 @@ to approve, with secrets redacted. The lead (`messageSummary` in `packages/team-
 sentences of the message, without code blocks, tables, headings or mail headers, with tool names as
 words and redaction marks as `•••`. A reply that is only an HTML page or only an `html` code block
 shows the page title, else its headings, else its visible text, without styles and scripts
-(`replyPreview`); secrets are redacted after this step. The Live Activity shows the same lead. Otherwise it is the fixed desktop text, such as "Finished working.".
+(`replyPreview`); secrets are redacted after this step. The Live Activity shows the same lead, without this HTML step. Otherwise it is the fixed desktop text, such as "Finished working.".
 
 Channels are an exception. The desktop and the web client notify an agent reply in a channel from
 the channel list (`channelReplyNotifications`), because the channel service consumes the

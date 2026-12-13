@@ -1,11 +1,15 @@
 import { chatPreviewKind } from "@openbot/contracts/chat-preview";
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
+import { cleanAgentMessageText } from "./agent-message-text";
 
 const HTML_READ_LIMIT = 20_000;
-const HTML_DOCUMENT_START = /^\s*<(?:!doctype\s+html|html|head|body|style|script|title|meta)(?=[\s/>])/iu;
+const DOCUMENT_START = /^\s*<(?:!doctype\s+html|html|head|body)(?=[\s/>])/iu;
+const CLOSED_BLOCK_START = /^\s*<(style|script|title)\b[^>]*>[\s\S]*?<\/\1\s*>/iu;
+const LAST_WORD = /[\s<>][^\s<>]*$/u;
 const FENCE_OPENING = /^\s{0,3}(`{3,}(?!.*`)|~{3,})\s*(\S*)/u;
 const TITLE = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/iu;
 const COMMENT = /<!--[\s\S]*?(?:-->|(?![\s\S]))/gu;
+const NOT_TITLE_BLOCK = /<(svg|style|script|template|noscript)\b[\s\S]*?(?:<\/\1\s*>|(?![\s\S]))/giu;
 const HIDDEN_BLOCK = /<(head|style|script|template|noscript)\b[\s\S]*?(?:<\/\1\s*>|(?![\s\S]))/giu;
 const HEADING = /<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]\s*>/giu;
 const TAG = /<\/?[a-z!][^>]*>?/giu;
@@ -17,20 +21,42 @@ const NAMED_ENTITIES = new Map([
   ["quot", '"'],
   ["apos", "'"],
   ["nbsp", " "],
+  ["ndash", "–"],
+  ["mdash", "—"],
+  ["lsquo", "‘"],
+  ["rsquo", "’"],
+  ["ldquo", "“"],
+  ["rdquo", "”"],
+  ["laquo", "«"],
+  ["raquo", "»"],
+  ["hellip", "…"],
+  ["middot", "·"],
+  ["bull", "•"],
+  ["copy", "©"],
+  ["reg", "®"],
+  ["trade", "™"],
+  ["euro", "€"],
 ]);
 
 export function htmlReplyText(reply: string): string | null {
-  const source = htmlSource(reply.slice(0, HTML_READ_LIMIT));
+  const source = htmlSource(wholeWords(cleanAgentMessageText(reply)));
   if (source === null) return null;
-  const title = readable(TITLE.exec(source)?.[1] ?? "");
+  const withoutComments = source.replace(COMMENT, " ");
+  const title = readable(TITLE.exec(withoutComments.replace(NOT_TITLE_BLOCK, " "))?.[1] ?? "");
   if (title) return title;
-  const body = source.replace(COMMENT, " ").replace(HIDDEN_BLOCK, " ");
+  const body = withoutComments.replace(HIDDEN_BLOCK, " ");
   const headings = Array.from(body.matchAll(HEADING), (match) => readable(match[1] ?? "")).filter(Boolean);
   return headings.length ? headings.join(". ") : readable(body);
 }
 
+function wholeWords(reply: string): string {
+  if (reply.length <= HTML_READ_LIMIT) return reply;
+  const start = reply.slice(0, HTML_READ_LIMIT);
+  return start.slice(0, Math.max(start.search(LAST_WORD), 0));
+}
+
 function htmlSource(reply: string): string | null {
-  return HTML_DOCUMENT_START.test(reply) ? reply : onlyHtmlFence(reply);
+  return DOCUMENT_START.test(reply) || CLOSED_BLOCK_START.test(reply) ? reply : onlyHtmlFence(reply);
 }
 
 function onlyHtmlFence(reply: string): string | null {
@@ -44,7 +70,7 @@ function onlyHtmlFence(reply: string): string | null {
       else outside.push(line);
       continue;
     }
-    if (!line.trim().startsWith(fence.marker)) {
+    if (!closesFence(line, fence.marker)) {
       fence.lines.push(line);
       continue;
     }
@@ -54,6 +80,11 @@ function onlyHtmlFence(reply: string): string | null {
   if (fence?.html) html ??= fence.lines.join("\n");
   if (html === null || markdownPreviewText(outside.join("\n"))) return null;
   return html;
+}
+
+function closesFence(line: string, marker: string): boolean {
+  const trimmed = line.trim();
+  return trimmed.length >= marker.length && trimmed === (marker[0] ?? "").repeat(trimmed.length);
 }
 
 function readable(html: string): string {

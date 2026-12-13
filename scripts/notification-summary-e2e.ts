@@ -81,7 +81,7 @@ const REPLIES = [
     text: [
       "```html",
       "<!DOCTYPE html>",
-      "<html><head><title>Q&amp;A night &#8211; Friday</title><style>body { background: #000; }</style></head>",
+      "<html><head><title>Q&amp;A night &ndash; Friday</title><style>body { background: #000; }</style></head>",
       "<body><h1>Join us</h1></body></html>",
       "```",
     ].join("\n"),
@@ -110,6 +110,25 @@ const REPLIES = [
     name: "an HTML page hides a key in a script and an encoded key in its text",
     text: `<html><body><script>const key = "sk-live-4f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c";</script><p>Run ${SECRET_COMMAND.replace("'", "&#39;")} now.</p></body></html>`,
     expected: "Run curl -H 'Authorization: •••' https://api.example.com now.",
+  },
+  {
+    name: "an HTML page skips a picture title and a commented title",
+    text: "<!DOCTYPE html><html><body><svg><title>Logo</title></svg><!-- <title>old</title> --><h1>Team lunch</h1></body></html>",
+    expected: "Team lunch",
+  },
+  {
+    name: "an HTML page cut inside a key shows no part of the key",
+    text: (() => {
+      const start = "<html><head><style>";
+      const end = "</style></head><body><p>";
+      return `${start}${"a".repeat(19_990 - start.length - end.length)}${end}sk-live-4f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c</p></body></html>`;
+    })(),
+    expected: "Finished working.",
+  },
+  {
+    name: "a sentence that starts with a script tag stays a sentence",
+    text: "<script> tags are blocked by CSP here. I moved the code to app.js.",
+    expected: "tags are blocked by CSP here. I moved the code to app.js.",
   },
   {
     name: "a reply with only other code keeps its first code line",
