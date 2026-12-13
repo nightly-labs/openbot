@@ -166,7 +166,7 @@ function isRefusedOpenCodeInput(provider: AgentProvider, message: string): boole
   return provider === "opencode" && /\bInternal error: Invalid input\s*$/.test(message);
 }
 
-export function isRejectedAntigravityRequest(provider: AgentProvider, message: string): boolean {
+function isRejectedAntigravityRequest(provider: AgentProvider, message: string): boolean {
   return provider === "antigravity" && GEMINI_INVALID_ARGUMENT.test(message);
 }
 

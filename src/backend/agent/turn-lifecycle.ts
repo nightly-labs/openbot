@@ -154,7 +154,6 @@ import {
   isCodexContextOverflow,
   isCodexLiveSearchFallback,
   isNonActionableCodexWarning,
-  isRejectedAntigravityRequest,
   isToolItem,
   openBotTool,
   refusedSessionFailure,
@@ -3370,14 +3369,19 @@ export class TurnLifecycle {
         yield* this.#retryRefusedTurn(agentId, threadId, turnId, snapshot, deliveries);
         return;
       }
+      const answeredBeforeRefusal = runsAgainAfterRefusal
+        ? deliveries.filter(({ delivery }) => this.#answeredInTurn(agentId, turnId, delivery))
+        : [];
       let continuesAfterRefusal =
         runsAgainAfterRefusal &&
+        answeredBeforeRefusal.length < deliveries.length &&
         !limited &&
         failover === undefined &&
         compactionFailure === undefined &&
         reportedError !== undefined &&
-        ((isImageCountDiagnostic(reportedError) && !imageLimitRepeated) ||
-          isRejectedAntigravityRequest(running.client.provider, reportedError));
+        (isImageCountDiagnostic(reportedError)
+          ? !imageLimitRepeated
+          : refusedFailure === sourceText("error.provider.antigravitySessionRejected"));
       this.#noteImageLimit(imageLimitChat, status, reportedError);
       const channelTurn = !taskTurn && this.#conversation.isExecutionThread(snapshot.threadId);
       const laneTaskId = taskTurn ? this.#taskForThread(agentId, threadId) : null;
@@ -3534,7 +3538,15 @@ export class TurnLifecycle {
         return;
       }
       if (continuesAfterRefusal) {
-        yield* this.#retryRefusedTurn(agentId, threadId, turnId, snapshot, deliveries, yield* continuedWork);
+        yield* this.#closeAnswered(snapshot, answeredBeforeRefusal);
+        yield* this.#retryRefusedTurn(
+          agentId,
+          threadId,
+          turnId,
+          snapshot,
+          deliveries.filter((context) => !answeredBeforeRefusal.includes(context)),
+          yield* continuedWork,
+        );
         return;
       }
       if (requeue) {

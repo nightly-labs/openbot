@@ -266,7 +266,8 @@ try {
     "The refused answer ran one time, then the request continued.",
   );
   const chattyNext = chatty.prompts[1]?.sessionId;
-  assert.ok(chattyNext && chattyNext !== next, "It continued on a new session.");
+  assert.equal(chatty.prompts[0]?.sessionId, next, "The refusal came on the current session.");
+  assert.ok(chattyNext && ![first, second, next].includes(chattyNext), "It continued on a new session.");
   const chattyHandoff = prompts().find((prompt) => prompt.sessionId === chattyNext)?.text ?? "";
   assert.ok(chattyHandoff.includes("Do not repeat completed actions."), "The new session gets the continuation note.");
 
