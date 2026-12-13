@@ -54,6 +54,10 @@ export function AppAccessGate() {
   const [requiredUpdateDismissed, setRequiredUpdateDismissed] = createSignal(false);
   const [joinChosen, setJoinChosen] = createSignal(false);
   const backToFirstRun = () => (setup.pendingInviteUrl().trim() ? undefined : () => setJoinChosen(false));
+  const signOutFromSetup = () => {
+    setJoinChosen(false);
+    return auth.logoutCentralAccount();
+  };
   const updateRequired = () => updates.status().requiredVersion !== undefined && !requiredUpdateDismissed();
   const languageLoaded = createMemo<boolean>((was) => was === true || i18n.ready());
   const started = () => setup.setupLoaded() && platform.appInfo() !== null && languageLoaded();
@@ -194,7 +198,7 @@ export function AppAccessGate() {
                           onSave={setup.saveSetup}
                           onPreviewInvite={setup.previewInvite}
                           onJoinRemote={joinRemoteDuringSetup}
-                          onLogout={auth.logoutCentralAccount}
+                          onLogout={signOutFromSetup}
                           onBack={backToFirstRun()}
                         />
                       </Loading>
