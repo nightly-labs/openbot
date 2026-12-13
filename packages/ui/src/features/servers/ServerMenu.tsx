@@ -19,7 +19,7 @@ import { SwapLabel } from "@openbot/ui/components/SwapLabel";
 import { createEffect, createSignal, For, Show, untrack } from "solid-js";
 import { useText } from "../../text";
 import { CreditAmount, CreditIcon } from "../credits/CreditIcon";
-import type { CreditsMenu } from "../credits/credits-store";
+import { type CreditsMenu, creditsRailWallet } from "../credits/credits-store";
 import { type WrappedEntryProps, WrappedMenuCard } from "../wrapped/WrappedEntry";
 import { type ServerActionCallbacks, ServerActionItems } from "./ServerActionItems";
 import {
@@ -134,25 +134,30 @@ export function ServerMenu(props: ServerMenuProps) {
     return state?.available ? state : null;
   };
   const walletId = (server: ServerSummary) => (server.kind === "local" ? props.credits?.localServerId : server.id);
+  const activeWallet = () => creditsRailWallet(credits(), activeServer() ?? null, props.credits?.localServerId);
   const serverWallet = (server: ServerSummary) => {
     const id = walletId(server);
-    return id ? (credits()?.servers.find((wallet) => wallet.serverId === id) ?? null) : null;
+    if (!id || id === activeWallet()?.serverId) return null;
+    return credits()?.servers.find((wallet) => wallet.serverId === id) ?? null;
   };
   function openCredits(serverId: string | null): void {
     props.credits?.onOpen(serverId);
   }
   const creditsCard = () => (
-    <Show when={credits()}>
-      {(state) => (
+    <Show when={activeWallet()}>
+      {(wallet) => (
         <CreditsCard
-          label={t("billing.credits.yours")}
-          buyLabel={t("billing.credits.buy")}
-          balance={state().balance}
-          onOpen={() => openCredits(null)}
+          label={wallet().name ?? t("billing.credits.yours")}
+          buyLabel={walletBuyLabel(wallet().name)}
+          balance={wallet().balance}
+          onOpen={() => openCredits(wallet().serverId)}
         />
       )}
     </Show>
   );
+  function walletBuyLabel(name: string | null): string {
+    return name === null ? t("billing.credits.buy") : t("billing.credits.buyFor", { name });
+  }
   const wrappedCard = () => (
     <Show when={props.wrapped}>
       {(wrapped) => <WrappedMenuCard year={wrapped().year} onOpen={() => wrapped().onOpen()} />}
