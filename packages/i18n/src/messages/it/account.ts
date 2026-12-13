@@ -3,7 +3,6 @@ import type { messages as source } from "../en/account";
 
 export const messages = {
   "account.menu.billing": "Pagamenti",
-  "account.menu.sendFeedback": "Invia feedback",
   "account.menu.signOut": "Disconnettiti",
   "account.menu.signingOut": "Disconnessione in corso…",
   "account.menu.updateFailed": "Aggiornamento di OpenBot non riuscito.",

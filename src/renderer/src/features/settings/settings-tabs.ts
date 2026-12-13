@@ -4,7 +4,6 @@ import {
   Bell,
   CircleArrowDown,
   CreditCard,
-  Gift,
   Keyboard,
   Mic,
   MousePointer2,
@@ -31,7 +30,6 @@ export type SettingsTab =
   | "computer-use"
   | "profile"
   | "billing"
-  | "referral"
   | "mobile-connect"
   | "updates"
   | "hosted-servers";
@@ -167,14 +165,6 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
     titleKey: "settings.tab.billing.title",
     descriptionKey: "settings.tab.billing.description",
     icon: CreditCard,
-    group: "settings.sections.group.account",
-    rows: [],
-  },
-  {
-    value: "referral",
-    titleKey: "settings.tab.referral.title",
-    descriptionKey: "settings.tab.referral.description",
-    icon: Gift,
     group: "settings.sections.group.account",
     rows: [],
   },

@@ -81,11 +81,6 @@ const agent = await page.evaluate(async (id) => {
 
 try {
   await page.bringToFront();
-  const whatsNew = page.getByRole("dialog", { name: english("update.whatsNew.title") });
-  if (await whatsNew.isVisible()) {
-    await whatsNew.getByRole("button", { name: english("update.whatsNew.done") }).click();
-    await whatsNew.waitFor({ state: "detached", timeout: UI_WAIT_MS });
-  }
   await cdp.send("Emulation.setDeviceMetricsOverride", {
     width: 1200,
     height: 700,

@@ -33,13 +33,11 @@ import { useServerSettings } from "../servers/server-settings";
 import { useServers } from "../servers/servers-context";
 import { useSettings } from "../settings/settings-context";
 import { useUpdates } from "../updates/updates-context";
-import { useWhatsNew } from "../updates/whats-new-context";
 import { usePlanLimitRows } from "../usage/plan-limit-rows";
 import { useUsage } from "../usage/usage-context";
 import { createWorkflowMediaCredits } from "../workflows/workflow-media-credits";
 import { desktopMediaCredits } from "../workflows/workflows-port";
 import { useWrapped } from "../wrapped/wrapped-context";
-import { RailHelpMenu } from "./RailHelpMenu";
 import { createRailServerResources } from "./rail-server-resources";
 import { useWindowPage } from "./window-page-context";
 
@@ -52,7 +50,6 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
   const creditModels = useCreditModels();
   const updates = useUpdates();
   const layout = useLayout();
-  const whatsNew = useWhatsNew();
   const { activeServer } = useServers();
   const platform = usePlatform();
   const serverActions = useServerActions();
@@ -246,14 +243,6 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
             )}
           </Show>
         </>
-      }
-      help={
-        <RailHelpMenu
-          version={whatsNew.state.version}
-          onOpenWhatsNew={whatsNew.reopen}
-          onOpenLink={(destination) => void appPort().openExternal(destination)}
-          onOpenUrl={appPort().openUrl}
-        />
       }
     />
   );

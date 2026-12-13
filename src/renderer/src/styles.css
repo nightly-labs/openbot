@@ -113,12 +113,8 @@
 @import "@openbot/ui/features/vault/vault.css";
 @import "@openbot/ui/features/agents/agent-template.css";
 @import "@openbot/ui/features/agents/agent-delete-undo-toast.css";
-@import "@openbot/ui/features/github-star/github-star-toast.css";
-@import "@openbot/ui/features/social-follow/social-follow-toast.css";
-@import "@openbot/ui/features/updates/whats-new.css";
 @import "@openbot/ui/features/updates/update-required.css";
 @import "@openbot/ui/features/billing/billing.css";
-@import "@openbot/ui/features/referral/referral.css";
 @import "@openbot/ui/features/crm/crm.css";
 @import "@openbot/ui/features/dashboard/dashboard.css";
 @import "@openbot/ui/features/email/email.css";

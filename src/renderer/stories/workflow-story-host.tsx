@@ -9,7 +9,6 @@ import {
 } from "@openbot/contracts/ipc";
 import { accountUsageProviderRows } from "@openbot/ui/features/account/account-usage-view";
 import { Sidebar } from "@openbot/ui/features/sidebar/Sidebar";
-import { HelpMenu } from "@openbot/ui/features/updates/HelpMenu";
 import { PageRail, type PageRailPage } from "@openbot/ui/features/window/PageRail";
 import { WorkflowCanvas } from "@openbot/ui/features/workflows/WorkflowCanvas";
 import {
@@ -235,18 +234,6 @@ export function WorkflowAppWindow(props: { children: JSX.Element }) {
         onUsage={() => setPage("usage")}
         onMarketplace={fn()}
         onSettings={() => setPage("settings")}
-        help={
-          <HelpMenu
-            news={[]}
-            triggerClass="window-rail-button"
-            onOpenWhatsNew={fn()}
-            onOpenChangelog={fn()}
-            onOpenGuides={fn()}
-            onOpenDiscord={fn()}
-            onReportProblem={fn()}
-            onSendFeedback={fn()}
-          />
-        }
       />
       <div
         class="app-frame app-frame-edge app-frame-platform-darwin"

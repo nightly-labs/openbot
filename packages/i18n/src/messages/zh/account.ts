@@ -3,7 +3,6 @@ import type { messages as source } from "../en/account";
 
 export const messages = {
   "account.menu.billing": "账单",
-  "account.menu.sendFeedback": "提交反馈",
   "account.menu.signOut": "退出登录",
   "account.menu.signingOut": "正在退出登录…",
   "account.menu.updateFailed": "OpenBot 更新失败。",

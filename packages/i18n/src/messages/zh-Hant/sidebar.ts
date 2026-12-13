@@ -201,9 +201,4 @@ export const messages = {
   "sidebar.machine.alertTo": "警報將傳送給 {name}",
   "sidebar.machine.details": "檢視詳情",
   "sidebar.machine.dismiss": "隱藏，直到下次警報",
-  "sidebar.community.title": "搬把椅子，坐下聊聊。",
-  "sidebar.community.body": "AI 的未來裡有你的一席之地。歡迎在 Discord 和 X 上加入社群。",
-  "sidebar.community.joinDiscord": "來 Discord 社群",
-  "sidebar.community.followX": "在 X 上關注 OpenBot 官方帳號",
-  "sidebar.community.dismiss": "不再顯示社群邀請",
 } as const satisfies PartialTranslation<typeof source>;

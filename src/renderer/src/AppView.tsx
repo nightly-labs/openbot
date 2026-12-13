@@ -14,7 +14,6 @@ import { useServerSelection } from "./features/servers/server-selection";
 import { useServers } from "./features/servers/servers-context";
 import { useSettings } from "./features/settings/settings-context";
 import { useUpdates } from "./features/updates/updates-context";
-import { WhatsNewOverlay } from "./features/updates/WhatsNewOverlay";
 import { QuitShortcutHint } from "./features/window/QuitShortcutHint";
 import { startsAfterRestart } from "./features/window/restarted-start";
 import { useI18n } from "./i18n-context";
@@ -197,15 +196,6 @@ export function AppAccessGate() {
           )}
         </Show>
       </Show>
-      <WhatsNewOverlay
-        ready={
-          !platform.secondaryWindow &&
-          !updateRequired() &&
-          !splashShown() &&
-          !!auth.visibleSignedInAccount() &&
-          (setup.setupState()?.completed === true || !scope.connection.hasContent)
-        }
-      />
       <QuitShortcutHint />
       <Show when={splashShown()}>
         <AppLoadingScreen

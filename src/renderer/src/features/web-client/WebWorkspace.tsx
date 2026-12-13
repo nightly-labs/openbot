@@ -245,7 +245,6 @@ import { type HiddenServer, ServerRail } from "@openbot/ui/features/servers/Serv
 import type { SettingsPagePlacement } from "@openbot/ui/features/settings/SettingsDialogShell";
 import { createSettingsHostedServersStore } from "@openbot/ui/features/settings/stores/hosted-servers-store";
 import { Sidebar } from "@openbot/ui/features/sidebar/Sidebar";
-import { SidebarCommunityCard } from "@openbot/ui/features/sidebar/SidebarCommunityCard";
 import { SidebarPromoDeck } from "@openbot/ui/features/sidebar/SidebarPromoDeck";
 import { sidebarAgentOrder } from "@openbot/ui/features/sidebar/sidebar-agent-order";
 import {
@@ -427,14 +426,12 @@ import type { HostProviderEnvironmentCalls } from "../settings/provider-environm
 import type { HostModelVisibilityCalls } from "../settings/provider-model-visibility";
 import type { HostPromptCacheTtlCalls } from "../settings/provider-prompt-cache";
 import type { HostPromptSuggestionsCalls } from "../settings/provider-prompt-suggestions";
-import { createCommunityCardVisibility } from "../sidebar/community-card";
 import { createSidebarAlertCards, SidebarAlertCards } from "../sidebar/SidebarAlertCards";
 import { ServerUpgradeOffer } from "../sidebar/server-upgrade-offer";
 import { isReaderAuthor } from "../team/reader-identity";
 import type { ServerVaultOptions } from "../vault/ServerVaultPanel";
 import { createNearWalletStore } from "../vault/stores/near-wallet-store";
 import { createVaultStore } from "../vault/stores/vault-store";
-import { RailHelpMenu } from "../window/RailHelpMenu";
 import { createRailServerResources } from "../window/rail-server-resources";
 import {
   openFirstSettingsSection,
@@ -465,7 +462,6 @@ import {
   createWebBillingCalls,
   createWebCreditsCalls,
   createWebLicenseCalls,
-  createWebReferralCalls,
   readCreditCatalog,
   type WebAppStart,
 } from "./web-billing";
@@ -491,7 +487,7 @@ import { createWebNotificationSettings } from "./web-notification-settings";
 import { requestWebNotificationPermission } from "./web-notifications";
 import { webOnePasswordConnectorPort } from "./web-onepassword-connector";
 import { webPasswordManagersPort } from "./web-password-managers";
-import { createWebProviderSettings, openWebDestination } from "./web-provider-admin";
+import { createWebProviderSettings } from "./web-provider-admin";
 import type { WebAdminRuntime } from "./web-runtime";
 import { webScheduleSource } from "./web-schedule";
 import { createWebServerSettings } from "./web-server-settings";
@@ -1056,7 +1052,6 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       hiddenAgentIds: hiddenAgentIds(),
     }),
   );
-  const communityCard = createCommunityCardVisibility();
   const [messageFocusRequest, setMessageFocusRequest] = createSignal<{
     agentId: string;
     messageId: string;
@@ -1767,7 +1762,6 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const billing = createBillingStore(() => billingCalls, billingOpen);
   const licenseCalls = createWebLicenseCalls(props.accountFetch);
   const license = createLicenseStore(() => licenseCalls, billingOpen, trackLicenseEvent);
-  const referralCalls = createWebReferralCalls(props.accountFetch);
   const creditsCalls = createWebCreditsCalls(props.accountFetch);
   const creditModels = useCreditModels();
   const credits = createCreditsStore(
@@ -3626,14 +3620,6 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   </Show>
                 </>
               }
-              help={
-                <RailHelpMenu
-                  version={null}
-                  onOpenWhatsNew={() => void openWebDestination("changelog")}
-                  onOpenLink={(destination) => void openWebDestination(destination)}
-                  onOpenUrl={openWebLink}
-                />
-              }
             />
             <WorkspaceFrame
               class="web-app-frame"
@@ -4137,13 +4123,6 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                               />
                             )}
                           </Show>
-                          <Show when={!alertCards.shown() && !wrapped.promoShown() && !communityCard.dismissed()}>
-                            <SidebarCommunityCard
-                              onJoinDiscord={() => void openWebDestination("discord")}
-                              onFollowX={() => void openWebDestination("x")}
-                              onDismiss={communityCard.dismiss}
-                            />
-                          </Show>
                         </>
                       }
                       emptyAction={
@@ -4287,7 +4266,6 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         appearance={props.appearance}
                         onChangeAppearance={props.onChangeAppearance}
                         onOpenBilling={() => setBillingOpen(true)}
-                        referral={referralCalls}
                         onSignOut={signOut}
                         notifications={notificationSettings}
                         notificationFocusRequest={notificationFocusRequest()}

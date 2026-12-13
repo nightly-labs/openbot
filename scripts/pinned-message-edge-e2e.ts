@@ -89,11 +89,6 @@ async function openAgent(): Promise<void> {
 let branchId: string | null = null;
 try {
   await page.bringToFront();
-  const whatsNew = page.getByRole("dialog", { name: english("update.whatsNew.title") });
-  if (await whatsNew.isVisible()) {
-    await whatsNew.getByRole("button", { name: english("update.whatsNew.done") }).click();
-    await whatsNew.waitFor({ state: "detached", timeout: UI_WAIT_MS });
-  }
   await openAgent();
 
   const branch = await page.evaluate((input) => window.openbot.agent.branchTask(input), {

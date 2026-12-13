@@ -101,11 +101,6 @@ async function measure(): Promise<void> {
 
   try {
     await page.bringToFront();
-    const whatsNew = page.getByRole("dialog", { name: english("update.whatsNew.title") });
-    if (await whatsNew.isVisible()) {
-      await whatsNew.getByRole("button", { name: english("update.whatsNew.done") }).click();
-      await whatsNew.waitFor({ state: "detached", timeout: UI_WAIT_MS });
-    }
     await page.evaluate(
       async ({ agentId, taskId, ids }) => {
         const snapshot = await window.openbot.agent.listPinnedMessages(agentId);

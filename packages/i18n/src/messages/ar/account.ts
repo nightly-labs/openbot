@@ -3,7 +3,6 @@ import type { messages as source } from "../en/account";
 
 export const messages = {
   "account.menu.billing": "الفوترة",
-  "account.menu.sendFeedback": "إرسال ملاحظات",
   "account.menu.signOut": "تسجيل الخروج",
   "account.menu.signingOut": "جارٍ تسجيل الخروج…",
   "account.menu.updateFailed": "تعذّر تحديث OpenBot.",

@@ -44,7 +44,6 @@ import { useConversationController } from "../conversation/conversation-controll
 import { agentConversationKey, composerDraftKey, promptRequestKey } from "../conversation/conversation-keys";
 import { latestIncomingConversationMessage } from "../conversation/conversation-read-state";
 import { createPromptSuggestionTracker } from "../conversation/prompt-suggestions";
-import { noteSocialFollowReplyCompleted } from "../conversation/social-follow-prompt";
 import { appendTurnStepLine } from "../conversation/turn-step-lines";
 import { serverCanManageMcp } from "../servers/server-capabilities";
 import { useServers } from "../servers/servers-context";
@@ -417,7 +416,6 @@ export function AgentEventBridge() {
           if (!event.quiet) markReplyCompleted(event.agentId);
           if (soundLevel(event.agentId) === "all" && !platform.secondaryWindow)
             playCompletionSoundForAgentEvent(event, agentList());
-          if (!platform.secondaryWindow && !event.quiet && !event.continues) noteSocialFollowReplyCompleted();
         }
         return;
       }

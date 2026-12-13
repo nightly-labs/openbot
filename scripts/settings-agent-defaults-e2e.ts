@@ -74,14 +74,6 @@ function agentsPanel() {
   return page.getByRole("tabpanel", { name: t("server.settings.agentDefaultsTitle"), exact: true });
 }
 
-async function closeWhatsNew(): Promise<void> {
-  const dialog = page.getByRole("dialog", { name: t("update.whatsNew.title") });
-  if (await dialog.isVisible()) {
-    await dialog.getByRole("button", { name: t("update.whatsNew.done"), exact: true }).click();
-    await dialog.waitFor({ state: "hidden" });
-  }
-}
-
 async function openAgentsTab(): Promise<void> {
   if (!(await settingsTitle().isVisible()))
     await page
@@ -138,7 +130,6 @@ const originalDefaults = await savedDefaults();
 const originalSteer = await savedOn("busyMessageMode");
 const steps: Array<{ setting: string; action: string; responseMs: number }> = [];
 try {
-  await closeWhatsNew();
   await openAgentsTab();
   for (const setting of SETTINGS) {
     const open = agentsPanel().getByRole("button", {

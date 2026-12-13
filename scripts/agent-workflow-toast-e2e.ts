@@ -37,11 +37,6 @@ const shot = async (label: string) => {
 
 try {
   await page.bringToFront();
-  const whatsNew = page.getByRole("dialog", { name: english("update.whatsNew.title") });
-  if (await whatsNew.isVisible()) {
-    await whatsNew.getByRole("button", { name: english("update.whatsNew.done") }).click();
-    await whatsNew.waitFor({ state: "detached", timeout: UI_WAIT_MS });
-  }
 
   const server = await page.evaluate(async () => (await window.openbot.servers.list()).find((entry) => entry.active));
   assert.ok(server, "No active server.");

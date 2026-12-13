@@ -52,30 +52,7 @@ export const messages = {
   "update.idleRestart.cancelFailed": "Yeniden başlatmadan vazgeçilemedi.",
   "update.idleRestart.requestFailed": "Yeniden başlatma planlanamadı.",
   "update.idleRestart.failedTitle": "OpenBot yeniden başlamadı",
-  "update.whatsNew.title": "OpenBot'ta yenilikler",
-  "update.whatsNew.description": "OpenBot'un bu sürümüyle gelen yenilikler ve değişiklikler.",
-  "update.whatsNew.version": "{version} sürümü",
-  "update.whatsNew.updatedFrom": "{from} sürümünden {to} sürümüne yükseltildi",
-  "update.whatsNew.group.added": "Yenilikler",
-  "update.whatsNew.group.changed": "İyileştirmeler",
-  "update.whatsNew.group.fixed": "Düzeltmeler",
-  "update.whatsNew.notices": "Güncellemenin ardından yapmanız gerekenler",
-  "update.whatsNew.showFixes": {
-    one: "Düzeltmeyi göster ({count})",
-    other: "Düzeltmeleri göster ({count})",
-  },
-  "update.whatsNew.hideFixes": "Düzeltmeleri daralt",
-  "update.whatsNew.loading": "Sürüm notları getiriliyor…",
-  "update.whatsNew.failed.title": "Sürüm notları alınamadı",
-  "update.whatsNew.failed.body":
-    "Çevrimiçi olduğunuzdan emin olun ve yeniden deneyin. Tam değişiklik günlüğü de tüm değişiklikleri gösterir.",
-  "update.whatsNew.empty.title": "Bu sürüm yeni özellik içermiyor",
-  "update.whatsNew.empty.body":
-    "Bu sürümde burada gösterilecek not yok. Tam değişiklik günlüğü tüm değişiklikleri gösterir.",
-  "update.whatsNew.changelog": "Tam değişiklik günlüğü",
 
-  "update.whatsNew.changelogFailed": "OpenBot sürüm günlüğünü açamadı.",
-  "update.whatsNew.done": "Tamam",
   "update.required.title": "Güncelleme gerekli",
   "update.required.description":
     "OpenBot {version} artık desteklenmiyor. Devam etmek için {minimum} veya daha yeni bir sürüme güncelleyin.",

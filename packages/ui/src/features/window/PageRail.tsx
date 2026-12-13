@@ -336,7 +336,7 @@ export const PAGE_RAIL_PINNABLE_PAGES = [
 ] as const satisfies readonly PageRailPage[];
 export type PageRailPinnablePage = (typeof PAGE_RAIL_PINNABLE_PAGES)[number];
 
-export const PAGE_RAIL_HIDEABLE_ITEMS = ["credits", "marketplace", "help", "serverResources"] as const;
+export const PAGE_RAIL_HIDEABLE_ITEMS = ["credits", "marketplace", "serverResources"] as const;
 export type PageRailHideableItem = (typeof PAGE_RAIL_HIDEABLE_ITEMS)[number];
 export const PAGE_RAIL_HIDDEN_BY_DEFAULT: ReadonlySet<PageRailHideableItem> = new Set(["serverResources"]);
 
@@ -381,7 +381,6 @@ export interface PageRailProps {
   onHiddenChange?: ((item: PageRailHideableItem, hidden: boolean) => void) | undefined;
   onSettings: (button: HTMLElement) => void;
   settingsNotice?: string | undefined;
-  help: JSX.Element;
   server?: JSX.Element;
   serverResources?: RailServerResourcesData | null | undefined;
   logo?: { variant: AppLogoVariant; href?: string | undefined } | undefined;
@@ -654,7 +653,6 @@ export function PageRail(props: PageRailProps) {
   const hideableItems = () => [
     ...(props.onCredits ? [{ id: "credits" as const, label: t("app.rail.credits") }] : []),
     ...(props.onMarketplace ? [{ id: "marketplace" as const, label: t("app.rail.marketplace") }] : []),
-    { id: "help" as const, label: t("app.help.label") },
   ];
   return (
     <ContextMenu.Root modal={false}>
@@ -771,7 +769,6 @@ export function PageRail(props: PageRailProps) {
                 </RailButton>
               )}
             </Show>
-            <Show when={shown("help")}>{props.help}</Show>
             <RailButton
               label={
                 props.settingsNotice

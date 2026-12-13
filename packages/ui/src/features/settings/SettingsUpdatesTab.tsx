@@ -27,7 +27,6 @@ import type { SettingsUpdatesStore } from "./stores/updates-store";
 
 interface SettingsUpdatesTabProps {
   store: SettingsUpdatesStore;
-  onOpenWhatsNew?: (() => void) | undefined;
   value: GeneralSettingsValue;
   onUpdateSetting: <Key extends keyof GeneralSettingsValue>(key: Key, value: GeneralSettingsValue[Key]) => void;
 }
@@ -135,11 +134,6 @@ export function SettingsUpdatesTab(props: SettingsUpdatesTabProps) {
             </Alert>
           );
         }}
-      </Show>
-      <Show when={props.onOpenWhatsNew}>
-        <Button type="button" variant="outline" size="sm" onClick={() => props.onOpenWhatsNew?.()}>
-          {t("update.whatsNew.title")}
-        </Button>
       </Show>
       <ItemGroup class="settings-modal-card">
         <Item class="settings-modal-row settings-modal-update-row">

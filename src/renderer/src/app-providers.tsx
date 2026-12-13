@@ -48,7 +48,6 @@ import { SidebarProvider } from "./features/sidebar/sidebar-context";
 import { PresenceProvider } from "./features/team/team-context";
 import { notifyTeamTyping } from "./features/team/team-typing";
 import { UpdatesProvider } from "./features/updates/updates-context";
-import { WhatsNewProvider } from "./features/updates/whats-new-context";
 import { UsageProvider } from "./features/usage/usage-context";
 import { WindowPageProvider } from "./features/window/window-page-context";
 import { WrappedProvider } from "./features/wrapped/wrapped-context";
@@ -88,50 +87,48 @@ export function AppProviders(props: ParentProps<AppProps>): JSX.Element {
       <I18nProvider>
         <AuthProvider>
           <SetupProvider>
-            <WhatsNewProvider>
-              <SettingsProvider>
-                <LayoutProvider>
-                  <UpdatesProvider>
-                    <CustomProvidersProvider>
-                      <ServersProvider>
-                        <CustomAgentsProvider>
-                          <ProviderDetectionProvider>
-                            <DynamicIslandProvider>
-                              <ServerSettingsProvider>
-                                <RemoteDesktopProvider>
-                                  <ServerSwitchProvider>
-                                    <AnsweredPromptsProvider>
-                                      <UiErrorsProvider>
-                                        <UsageProvider>
-                                          <CreditModelsProvider models={creditModels}>
-                                            <WindowPageProvider>
-                                              <AgentReadTrackingProvider>
-                                                <Show when={!secondaryWindow}>
-                                                  <AppBootstrap />
-                                                </Show>
-                                                <ChatChartProvider>
-                                                  <ServerScopeBoundary stableConversation={stableConversation}>
-                                                    {props.children}
-                                                  </ServerScopeBoundary>
-                                                </ChatChartProvider>
-                                              </AgentReadTrackingProvider>
-                                            </WindowPageProvider>
-                                          </CreditModelsProvider>
-                                        </UsageProvider>
-                                      </UiErrorsProvider>
-                                    </AnsweredPromptsProvider>
-                                  </ServerSwitchProvider>
-                                </RemoteDesktopProvider>
-                              </ServerSettingsProvider>
-                            </DynamicIslandProvider>
-                          </ProviderDetectionProvider>
-                        </CustomAgentsProvider>
-                      </ServersProvider>
-                    </CustomProvidersProvider>
-                  </UpdatesProvider>
-                </LayoutProvider>
-              </SettingsProvider>
-            </WhatsNewProvider>
+            <SettingsProvider>
+              <LayoutProvider>
+                <UpdatesProvider>
+                  <CustomProvidersProvider>
+                    <ServersProvider>
+                      <CustomAgentsProvider>
+                        <ProviderDetectionProvider>
+                          <DynamicIslandProvider>
+                            <ServerSettingsProvider>
+                              <RemoteDesktopProvider>
+                                <ServerSwitchProvider>
+                                  <AnsweredPromptsProvider>
+                                    <UiErrorsProvider>
+                                      <UsageProvider>
+                                        <CreditModelsProvider models={creditModels}>
+                                          <WindowPageProvider>
+                                            <AgentReadTrackingProvider>
+                                              <Show when={!secondaryWindow}>
+                                                <AppBootstrap />
+                                              </Show>
+                                              <ChatChartProvider>
+                                                <ServerScopeBoundary stableConversation={stableConversation}>
+                                                  {props.children}
+                                                </ServerScopeBoundary>
+                                              </ChatChartProvider>
+                                            </AgentReadTrackingProvider>
+                                          </WindowPageProvider>
+                                        </CreditModelsProvider>
+                                      </UsageProvider>
+                                    </UiErrorsProvider>
+                                  </AnsweredPromptsProvider>
+                                </ServerSwitchProvider>
+                              </RemoteDesktopProvider>
+                            </ServerSettingsProvider>
+                          </DynamicIslandProvider>
+                        </ProviderDetectionProvider>
+                      </CustomAgentsProvider>
+                    </ServersProvider>
+                  </CustomProvidersProvider>
+                </UpdatesProvider>
+              </LayoutProvider>
+            </SettingsProvider>
           </SetupProvider>
         </AuthProvider>
       </I18nProvider>

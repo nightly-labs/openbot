@@ -305,9 +305,4 @@ export const messages = {
   "sidebar.machine.alertTo": "يذهب التنبيه إلى {name}",
   "sidebar.machine.details": "عرض التفاصيل",
   "sidebar.machine.dismiss": "إخفاء حتى التنبيه التالي",
-  "sidebar.community.title": "انضم إلينا.",
-  "sidebar.community.body": "هناك مكان لك في مستقبل الذكاء الاصطناعي. انضم إلى المجتمع على Discord وX.",
-  "sidebar.community.joinDiscord": "الانضمام إلى Discord",
-  "sidebar.community.followX": "متابعة OpenBot على X",
-  "sidebar.community.dismiss": "إغلاق دعوة المجتمع",
 } as const satisfies PartialTranslation<typeof source>;

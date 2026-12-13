@@ -80,7 +80,6 @@ import { endpointWaitAgentNames } from "./features/settings/stores/general-store
 import { useSidebar } from "./features/sidebar/sidebar-context";
 import { codexLiveAccess as codexLiveAccessOf } from "./features/speech/codex-live-access";
 import { useUpdates } from "./features/updates/updates-context";
-import { useWhatsNew } from "./features/updates/whats-new-context";
 import { usePlanLimitRows } from "./features/usage/plan-limit-rows";
 import { serverNearWalletApi } from "./features/vault/near-wallet-port";
 import { createLinkAccountStore } from "./features/vault/stores/link-account-store";
@@ -1124,7 +1123,6 @@ function AppSettings(props: AccountProps) {
     cancel: auth.cancelAccountDeletion,
   };
   const updates = useUpdates();
-  const whatsNew = useWhatsNew();
   const { servers, activeServer, setAddServerOpen, setServerMuted, setServerNotificationLevel } = useServers();
   const { agentStatus, agentList, userHiddenAgentIds } = useAgents();
   const { sidebarLayout, pinnedSidebarItems, folderPinnedSidebarItems } = useSidebar();
@@ -1192,14 +1190,6 @@ function AppSettings(props: AccountProps) {
         agentDock={agentDockSettings()}
         updateStatus={updates.status()}
         onUpdateAction={updates.runAction}
-        onOpenWhatsNew={
-          whatsNew.state.version
-            ? () => {
-                setAppSettingsOpen(false);
-                whatsNew.reopen();
-              }
-            : undefined
-        }
         onCancelScheduledRestart={updates.cancelScheduledRestart}
         onRestartWhenIdle={updates.restartWhenIdle}
         onCancelIdleRestart={updates.cancelIdleRestart}
@@ -1224,7 +1214,6 @@ function AppSettings(props: AccountProps) {
         extensionSignIn={EXTENSION_SIGN_IN_SNOOZE_CALLS}
         extensionSignInReloadKey={extensionSignInChanges()}
         billingApi={appPort().billing}
-        referralApi={appPort().referral}
         licenseApi={appPort().license}
         creditsApi={appPort().credits}
         onCreditsChange={windowPage.adoptCredits}

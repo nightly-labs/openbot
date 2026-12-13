@@ -53,30 +53,7 @@ export const messages = {
   "update.idleRestart.cancelFailed": "Non è stato possibile annullare il riavvio.",
   "update.idleRestart.requestFailed": "Impossibile pianificare il riavvio.",
   "update.idleRestart.failedTitle": "OpenBot non è stato riavviato",
-  "update.whatsNew.title": "Cosa c’è di nuovo in OpenBot",
-  "update.whatsNew.description": "Le funzioni e le modifiche introdotte con questa versione di OpenBot.",
-  "update.whatsNew.version": "Versione {version}",
-  "update.whatsNew.updatedFrom": "Aggiornato dalla {from} alla {to}",
-  "update.whatsNew.group.added": "Nuove funzioni",
-  "update.whatsNew.group.changed": "Migliorie",
-  "update.whatsNew.group.fixed": "Bug risolti",
-  "update.whatsNew.notices": "Da fare dopo l’aggiornamento",
-  "update.whatsNew.showFixes": {
-    one: "Vedi {count} correzione",
-    other: "Vedi {count} correzioni",
-  },
-  "update.whatsNew.hideFixes": "Nascondi correzioni",
-  "update.whatsNew.loading": "Caricamento delle note di rilascio in corso…",
-  "update.whatsNew.failed.title": "Non è stato possibile caricare le note di rilascio",
-  "update.whatsNew.failed.body":
-    "Verifica di essere online e riprova. Il changelog completo mostra comunque tutte le modifiche.",
-  "update.whatsNew.empty.title": "Questa versione non introduce nuove funzioni",
-  "update.whatsNew.empty.body":
-    "Questa versione non ha note da mostrare qui. Per tutte le modifiche consulta il changelog completo.",
-  "update.whatsNew.changelog": "Elenco completo delle modifiche",
 
-  "update.whatsNew.changelogFailed": "OpenBot non è riuscito ad aprire il changelog.",
-  "update.whatsNew.done": "Va bene",
   "update.required.title": "Aggiornamento richiesto",
   "update.required.description":
     "OpenBot {version} non è più supportato. Aggiorna alla versione {minimum} o successiva per continuare.",

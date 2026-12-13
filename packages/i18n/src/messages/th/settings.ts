@@ -403,8 +403,6 @@ export const messages = {
   "settings.tab.updates.description": "ให้ OpenBot บนคอมพิวเตอร์นี้เป็นเวอร์ชันล่าสุดเสมอ",
   "settings.tab.billing.title": "การเรียกเก็บเงิน",
   "settings.tab.billing.description": "ไลเซนส์ แพ็กเกจเซิร์ฟเวอร์ วิธีการชำระเงิน และใบแจ้งหนี้",
-  "settings.tab.referral.title": "เชิญเพื่อน",
-  "settings.tab.referral.description": "ลิงก์คำเชิญ เครดิต และเพื่อนที่เข้าร่วมของคุณ",
   "settings.tab.hostedServers.title": "เซิร์ฟเวอร์โฮสต์",
   "settings.tab.hostedServers.description": "สร้างเซิร์ฟเวอร์ OpenBot ที่ทำงานได้แม้คอมพิวเตอร์นี้ปิดอยู่",
   "settings.tab.appearance.description": "เลือกธีม สี ภาษา และฟอนต์",

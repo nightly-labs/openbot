@@ -95,11 +95,6 @@ try {
   assert.equal(without.results.length, 0, "A search without side threads finds a side-thread message.");
   assert.equal(report.bridgeSearch.taskId, task.id, "The result does not name its side thread.");
 
-  const whatsNew = page.getByRole("dialog", { name: english("update.whatsNew.title") });
-  if (await whatsNew.isVisible()) {
-    await whatsNew.getByRole("button", { name: english("update.whatsNew.done") }).click();
-    await whatsNew.waitFor({ state: "detached", timeout: UI_WAIT_MS });
-  }
   await page
     .getByRole("navigation", { name: english("sidebar.nav.label") })
     .getByRole("button", { name: new RegExp(`^${literal(agent.name)}[,.]`) })

@@ -184,9 +184,4 @@ export const messages = {
   "sidebar.machine.alertTo": "การแจ้งเตือนส่งถึง {name}",
   "sidebar.machine.details": "ดูรายละเอียด",
   "sidebar.machine.dismiss": "ซ่อนจนกว่าจะมีการแจ้งเตือนครั้งถัดไป",
-  "sidebar.community.title": "มานั่งด้วยกันสิ",
-  "sidebar.community.body": "อนาคตของ AI มีที่สำหรับคุณ เข้าร่วมชุมชนบน Discord และ X",
-  "sidebar.community.joinDiscord": "เข้าร่วม Discord",
-  "sidebar.community.followX": "ติดตาม OpenBot บน X",
-  "sidebar.community.dismiss": "ปิดคำเชิญเข้าร่วมชุมชน",
 } as const satisfies PartialTranslation<typeof source>;

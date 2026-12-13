@@ -4,7 +4,6 @@ import { accountUsageProviderRows } from "@openbot/ui/features/account/account-u
 import { creditsRailWallet } from "@openbot/ui/features/credits/credits-store";
 import { RailMoveCreditsDialog } from "@openbot/ui/features/credits/MoveCreditsDialog";
 import { ServerMenu } from "@openbot/ui/features/servers/ServerMenu";
-import { HelpMenu } from "@openbot/ui/features/updates/HelpMenu";
 import {
   type CustomAgentUsageRailRow,
   type MediaCreditsRailRow,
@@ -254,18 +253,6 @@ function RailPreview(props: {
               onSetMuted={fn()}
               onOpenNotificationSettings={fn()}
               onOpenSettings={fn()}
-            />
-          }
-          help={
-            <HelpMenu
-              news={[]}
-              triggerClass="window-rail-button"
-              onOpenWhatsNew={fn()}
-              onOpenChangelog={fn()}
-              onOpenGuides={fn()}
-              onOpenDiscord={fn()}
-              onReportProblem={fn()}
-              onSendFeedback={fn()}
             />
           }
         />

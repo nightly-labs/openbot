@@ -105,11 +105,6 @@ const agentInNeedsYou = () =>
 
 try {
   await page.bringToFront();
-  const whatsNew = page.getByRole("dialog", { name: english("update.whatsNew.title") });
-  if (await whatsNew.isVisible()) {
-    await whatsNew.getByRole("button", { name: english("update.whatsNew.done") }).click();
-    await whatsNew.waitFor({ state: "detached", timeout: UI_WAIT_MS });
-  }
   await page.evaluate((id) => window.openbot.agent.updateAgent({ agentId: id, access: "workspace" }), agentId);
   await page.evaluate(() => {
     window.parallelApprovalE2e = [];
