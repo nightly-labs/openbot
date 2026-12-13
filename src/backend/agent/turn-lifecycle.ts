@@ -169,6 +169,7 @@ import {
   toolUsage,
   toThreadItem,
 } from "./thread-items";
+import type { SessionStart } from "./thread-lifecycle";
 import { type ToolOutcome, TurnTraces, traceMessage } from "./turn-traces";
 import { collectProviderUsage } from "./usage-collection";
 import { type RunAccount, USAGE_LIMIT_METHOD, type UsageLimitGate } from "./usage-limit-gate";
@@ -386,12 +387,14 @@ export interface TurnHooks {
 export interface DeliveryStart {
   pickedAt: number;
   providerStartMs: number | null;
+  session: SessionStart | null;
 }
 
 export interface TurnTiming {
   queueWaitMs: number | null;
   startMs: number | null;
   providerStartMs: number | null;
+  session: SessionStart | null;
   firstOutputMs: number | null;
   contextTokens: number | null;
   contextWindowTokens: number | null;
@@ -745,6 +748,7 @@ export class TurnLifecycle {
       queueWaitMs: start === null || running.sentAt === null ? null : Math.max(0, start.pickedAt - running.sentAt),
       startMs: start === null ? null : Math.max(0, running.startedAt - start.pickedAt),
       providerStartMs: start?.providerStartMs ?? null,
+      session: start?.session ?? null,
       firstOutputMs: running.firstOutputAt === null ? null : running.firstOutputAt - running.startedAt,
     });
   }
@@ -3226,7 +3230,13 @@ export class TurnLifecycle {
       this.#completingTurns.add(turnId);
       this.#keepStopNote(agentId, threadId, turnId, status);
       const toolOutcomes = this.#traces.toolOutcomes(turnId);
-      const trace = this.#finishTrace(agentId, turnId, status, running?.sentAt ?? null);
+      const trace = this.#finishTrace(
+        agentId,
+        turnId,
+        status,
+        running?.sentAt ?? null,
+        running?.start?.session ?? null,
+      );
       this.#showFinishedReplies(this.#replyMask.finishTurn(turnId));
       const noUpdateSteps = this.#noUpdateSteps.get(turnId);
       this.#noUpdateSteps.delete(turnId);
@@ -4121,7 +4131,13 @@ export class TurnLifecycle {
     this.#clearQuietEnd(turnId);
     this.#markEnded(turnId);
     this.#instructions.dropTurn(agentId, turnId);
-    const trace = this.#finishTrace(agentId, turnId, terminal, running?.sentAt ?? null);
+    const trace = this.#finishTrace(
+      agentId,
+      turnId,
+      terminal,
+      running?.sentAt ?? null,
+      running?.start?.session ?? null,
+    );
     this.#showFinishedReplies(this.#replyMask.finishTurn(turnId));
     this.#noUpdateSteps.delete(turnId);
     const deliveries = yield* turnStep(() => this.#mailbox.findDeliveriesByTurn(agentId, turnId)).pipe(
@@ -4995,7 +5011,13 @@ export class TurnLifecycle {
       this.#traces.observe(turnId, item.id, item.phase === "commentary" ? "reasoning" : "message", { completed });
   }
 
-  #finishTrace(agentId: string, turnId: string, status: string, sentAt: number | null): ConversationTurnTrace | null {
+  #finishTrace(
+    agentId: string,
+    turnId: string,
+    status: string,
+    sentAt: number | null,
+    session: SessionStart | null,
+  ): ConversationTurnTrace | null {
     const end = new Date();
     const finished = this.#traces.take(turnId, end.toISOString());
     if (!finished) return null;
@@ -5010,6 +5032,7 @@ export class TurnLifecycle {
     turnMetrics.info("Turn", {
       ...metrics,
       platform: process.platform,
+      session,
       elapsedMs: sentAt === null ? null : Math.max(metrics.turnMs, end.getTime() - sentAt),
       status: status === "completed" || status === "interrupted" ? status : "failed",
       modelRequests: metrics.provider === "codex" ? (usage?.codexRequests ?? null) : metrics.modelRequests,

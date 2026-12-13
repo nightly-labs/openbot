@@ -871,6 +871,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   #cliApiKey = false;
   #accountRead = false;
   readonly readHistory: ReadProviderHistory;
+  readonly threadOpen = (externalThreadId: string): boolean => this.#threads.has(externalThreadId);
   readonly #threads = new IdleThreadPool<ThreadRuntime, ThreadConfig>({
     scope: () => this.#scope,
     releaseAfterMs: CLAUDE_THREAD_IDLE_RELEASE_MS,
