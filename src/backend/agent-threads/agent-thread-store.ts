@@ -467,6 +467,12 @@ export class AgentThreadStore {
   }
 
   setOutcome(taskId: string, outcome: AgentTaskOutcome): void {
+    if (outcome !== "completed") {
+      this.#database.connection
+        .prepare(`UPDATE projection_agent_threads SET outcome = ? WHERE ${BY_TASK_ID}`)
+        .run(outcome, taskId, taskId);
+      return;
+    }
     this.#database.connection
       .prepare(`UPDATE projection_agent_threads SET outcome = ?, updated_at = ? WHERE ${BY_TASK_ID}`)
       .run(outcome, new Date().toISOString(), taskId, taskId);
