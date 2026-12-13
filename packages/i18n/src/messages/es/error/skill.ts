@@ -52,6 +52,10 @@ export const messages = {
   "error.skill.localNotFound": "Esta habilidad local no existe. Comprueba su ID en la lista de habilidades locales.",
   "error.skill.localRevisionNotFound":
     "Esta habilidad local no tiene la revisión {revision}. Su última revisión es {latest}.",
+  "error.skill.localRevisionAhead":
+    "La revisión {revision} de esta habilidad aún no existe. Su última revisión es {latest}. Pon {latest} en expectedRevision.",
+  "error.skill.localRevisionChanged":
+    "Esta habilidad cambió después de la revisión {revision}. Su última revisión es {latest}. Léela antes de modificarla.",
   "error.skill.localNameTaken": "Ya existe una habilidad local con este nombre. Modifícala en su lugar.",
   "error.skill.localNameClash":
     'Este nombre y la habilidad local "{name}" se convierten en "{slug}". Para cambiar esa habilidad, modifícala. Para añadir una habilidad nueva, cambia las letras latinas o los dígitos de este nombre.',

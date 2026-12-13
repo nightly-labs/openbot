@@ -271,6 +271,7 @@ const PLATFORM_MARKS: Record<MessagingPlatform, (props: { class?: string }) => J
   discord: DiscordMark,
   telegram: TelegramMark,
   whatsapp: WhatsAppMark,
+  "whatsapp-agent": WhatsAppMark,
 };
 
 const channelKey = (channelId: string) => JSON.stringify([channelId]);

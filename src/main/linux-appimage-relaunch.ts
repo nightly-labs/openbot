@@ -6,11 +6,16 @@ import { runsFromOwnMount } from "./linux-appimage-crashpad";
 
 const logger = createOpenBotLogger("linux-appimage-relaunch");
 
+const CLOSE_INHERITED_DESCRIPTORS =
+  'for fd in $(cd /proc/self/fd && echo *); do case $fd in *[!0-9]*|[012]) ;; *) eval "exec $fd>&-" ;; esac; done';
+
 const START_AFTER_PARENT_EXIT = [
-  'for fd in $(cd /proc/self/fd && echo *); do case $fd in *[!0-9]*|[012]) ;; *) eval "exec $fd>&-" ;; esac; done',
+  CLOSE_INHERITED_DESCRIPTORS,
   'while read -r _ _ _ parent _ </proc/self/stat && [ "$parent" = "$1" ]; do sleep 0.1; done',
   'shift; exec "$@"',
 ].join("\n");
+
+const START_NOW = [CLOSE_INHERITED_DESCRIPTORS, 'exec "$@"'].join("\n");
 
 function withoutMountEntries(environment: NodeJS.ProcessEnv, mount: string): NodeJS.ProcessEnv {
   const inMount = (entry: string) => entry === mount || entry.startsWith(`${mount}/`);
@@ -25,10 +30,36 @@ function withoutMountEntries(environment: NodeJS.ProcessEnv, mount: string): Nod
   return cleaned;
 }
 
+function ownAppImageMount(): string | null {
+  const mount = dirname(process.execPath);
+  if (process.platform !== "linux" || !process.env.APPIMAGE?.trim() || !runsFromOwnMount(mount)) return null;
+  return mount;
+}
+
+interface AppImageStart {
+  command: string;
+  args: string[];
+  env: NodeJS.ProcessEnv | undefined;
+}
+
+export function startOutsideOwnMount(
+  command: string,
+  args: string[],
+  env: NodeJS.ProcessEnv | undefined,
+): AppImageStart {
+  const mount = ownAppImageMount();
+  if (!mount) return { command, args, env };
+  return {
+    command: "bash",
+    args: ["-p", "-c", START_NOW, "bash", command, ...args],
+    env: withoutMountEntries(env ?? process.env, mount),
+  };
+}
+
 export function relaunchApp(app: Pick<App, "relaunch">, args: string[]): void {
   const appImage = process.env.APPIMAGE?.trim();
-  const mount = dirname(process.execPath);
-  if (process.platform !== "linux" || !appImage || !runsFromOwnMount(mount)) {
+  const mount = ownAppImageMount();
+  if (!appImage || !mount) {
     app.relaunch({ args });
     return;
   }

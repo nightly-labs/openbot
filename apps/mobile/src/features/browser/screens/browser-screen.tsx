@@ -27,6 +27,7 @@ import Animated, { type CSSTransitionProperties, cubicBezier, FadeIn, FadeOut } 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useUniwind } from "uniwind";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { ChatGlassButton, ChatGlassIconButton } from "@/features/chat/components/chat-glass-icon-button";
 import {
   useAgentBrowserTab,
@@ -264,9 +265,8 @@ function BrowserView({
     let text = "";
     try {
       text = await Clipboard.getStringAsync();
-    } catch {
-      void haptics.notification("error");
-      setNotice(t("mobile.browser.notice.pasteFailed"));
+    } catch (error) {
+      showFailureAlert(error, "browser", t("mobile.browser.notice.pasteFailed"));
       return;
     }
     if (!text) {
@@ -288,8 +288,8 @@ function BrowserView({
       await Clipboard.setStringAsync(text);
       void haptics.notification("success");
       setNotice(t("mobile.browser.notice.copied"));
-    } catch {
-      fail(t("mobile.browser.notice.copyFailed"));
+    } catch (error) {
+      showFailureAlert(error, "browser", t("mobile.browser.notice.copyFailed"));
     }
   };
 
@@ -308,8 +308,8 @@ function BrowserView({
       void haptics.notification("success");
       setNotice(t("mobile.browser.notice.copied"));
       return text;
-    } catch {
-      fail(t("mobile.browser.notice.copyFailed"));
+    } catch (error) {
+      showFailureAlert(error, "browser", t("mobile.browser.notice.copyFailed"));
       return null;
     }
   };
@@ -317,16 +317,16 @@ function BrowserView({
   const navigate = (direction: "back" | "forward") => {
     if (!tab) return;
     void haptics.impact("soft");
-    void controlBrowserTab(agent.serverId, { type: "navigate", tabId: tab.id, direction }).catch(() =>
-      fail(t("mobile.browser.notice.navigateFailed")),
+    void controlBrowserTab(agent.serverId, { type: "navigate", tabId: tab.id, direction }).catch((error: unknown) =>
+      showFailureAlert(error, "browser", t("mobile.browser.notice.navigateFailed")),
     );
   };
 
   const reload = () => {
     if (!tab) return;
     void haptics.impact("soft");
-    void controlBrowserTab(agent.serverId, { type: "reload", tabId: tab.id }).catch(() =>
-      fail(t("mobile.browser.notice.navigateFailed")),
+    void controlBrowserTab(agent.serverId, { type: "reload", tabId: tab.id }).catch((error: unknown) =>
+      showFailureAlert(error, "browser", t("mobile.browser.notice.navigateFailed")),
     );
   };
 
@@ -336,8 +336,8 @@ function BrowserView({
       return;
     }
     void haptics.impact("soft");
-    void controlBrowserTab(agent.serverId, { type: "load", tabId: tab.id, url }).catch(() =>
-      fail(t("mobile.browser.notice.navigateFailed")),
+    void controlBrowserTab(agent.serverId, { type: "load", tabId: tab.id, url }).catch((error: unknown) =>
+      showFailureAlert(error, "browser", t("mobile.browser.notice.navigateFailed")),
     );
   };
 
@@ -353,7 +353,9 @@ function BrowserView({
       });
       if (opened) onChooseTab(opened.id);
     } catch (error) {
-      fail(errorMessage(error, t("mobile.browser.notice.openTabFailed")));
+      const title = t("mobile.browser.notice.openTabFailed");
+      const reason = errorMessage(error, title);
+      showFailureAlert(error, "browser", title, reason === title ? undefined : reason);
     } finally {
       setOpeningTab(false);
     }
@@ -365,8 +367,8 @@ function BrowserView({
     try {
       await controlBrowserTab(agent.serverId, { type: "close", tabId: closedId });
       if (closedId === tab?.id) onChooseTab(next?.id);
-    } catch {
-      fail(t("mobile.browser.notice.closeTabFailed"));
+    } catch (error) {
+      showFailureAlert(error, "browser", t("mobile.browser.notice.closeTabFailed"));
     }
   };
 
@@ -427,9 +429,8 @@ function BrowserView({
       await respondToBrowserTakeover(agent.serverId, { requestId: takeover.requestId, decision: "complete" });
       void haptics.notification("success");
       closeBrowser();
-    } catch {
-      void haptics.notification("error");
-      setNotice(t("mobile.browser.notice.handBackFailed"));
+    } catch (error) {
+      showFailureAlert(error, "browser", t("mobile.browser.notice.handBackFailed"));
     }
   };
 

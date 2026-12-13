@@ -235,6 +235,7 @@ try {
       signedInProviders: () => [],
     },
     sharedRoot: join(root, "shared"),
+    userDataPath: root,
     appVersion: "e2e",
     timezone: () => "UTC",
   });

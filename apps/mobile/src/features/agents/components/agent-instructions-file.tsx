@@ -1,7 +1,8 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { AgentInstructionsFile } from "@openbot/contracts/ipc";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Typography } from "heroui-native";
+import { Typography } from "heroui-native";
+import FileText from "lucide-react-native/icons/file-text";
 import { useRef, useState } from "react";
 import { InstructionsLimit, instructionsTooLong } from "@/features/agents/components/instructions-limit";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
@@ -10,6 +11,7 @@ import { queryKeys } from "@/features/workspace/model/query-keys";
 import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
+import { LoadFailedView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
@@ -32,7 +34,7 @@ export function AgentInstructionsFileEditor({ agent, available }: { agent: Mobil
   const [edited, setEdited] = useState<string | undefined>();
   const [base, setBase] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ message: string; cause?: unknown } | null>(null);
   const pending = useRef(false);
   const savedText = file.data?.text ?? "";
   const text = edited ?? savedText;
@@ -53,7 +55,7 @@ export function AgentInstructionsFileEditor({ agent, available }: { agent: Mobil
     if (!file.data || !dirty || tooLong || pending.current) return;
     pending.current = true;
     setSaving(true);
-    setError(null);
+    setFailure(null);
     const expected = base ?? file.data.text;
     try {
       const next = await workspace.saveAgentInstructions({ agentId: agent.id, text, expected }, agent.serverId);
@@ -68,8 +70,8 @@ export function AgentInstructionsFileEditor({ agent, available }: { agent: Mobil
       const current = latest?.text ?? null;
       if (current !== null && current !== expected) {
         setBase(current);
-        setError(t("mobile.agent.instructionsFile.changed"));
-      } else setError(errorMessage(cause, t("mobile.agent.instructionsFile.saveFailed")));
+        setFailure({ message: t("mobile.agent.instructionsFile.changed") });
+      } else setFailure({ message: errorMessage(cause, t("mobile.agent.instructionsFile.saveFailed")), cause });
     } finally {
       pending.current = false;
       setSaving(false);
@@ -78,14 +80,13 @@ export function AgentInstructionsFileEditor({ agent, available }: { agent: Mobil
 
   if (file.isError && !file.data)
     return (
-      <>
-        <Typography.Paragraph accessibilityRole="alert" className="text-danger-text">
-          {errorMessage(file.error, t("mobile.agent.instructionsFile.readFailed"))}
-        </Typography.Paragraph>
-        <Button variant="ghost" onPress={() => void file.refetch()}>
-          <Button.Label>{t("common.retry")}</Button.Label>
-        </Button>
-      </>
+      <LoadFailedView
+        icon={FileText}
+        title={t("mobile.agent.instructionsFile.readFailed")}
+        error={file.error}
+        retrying={file.isFetching}
+        onRetry={() => void file.refetch()}
+      />
     );
   if (!file.data)
     return available ? <Typography.Paragraph>{t("mobile.agent.instructionsFile.loading")}</Typography.Paragraph> : null;
@@ -103,14 +104,14 @@ export function AgentInstructionsFileEditor({ agent, available }: { agent: Mobil
         onChangeText={(value) => {
           if (base === undefined) setBase(savedText);
           setEdited(value);
-          setError(null);
+          setFailure(null);
         }}
       />
       <InstructionsLimit text={text} limit={LIMIT} />
       <Typography.Paragraph type="body-xs" className="px-1 text-text-secondary">
         {t("mobile.agent.instructionsFile.footer")}
       </Typography.Paragraph>
-      <SaveError error={error} />
+      <SaveError error={failure?.message ?? null} cause={failure?.cause} />
       <SheetSaveAction dirty={dirty} canSave={available && !tooLong} pending={saving} onSave={() => void save()} />
     </>
   );

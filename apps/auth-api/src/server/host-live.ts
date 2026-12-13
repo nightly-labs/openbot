@@ -17,7 +17,6 @@ const ACTIVE_MEMBERS = "SELECT user_id FROM remote_memberships WHERE host_id = ?
 
 export interface HostLiveBindings {
   readonly HOST_STATE?: DurableObjectNamespace<HostState>;
-  readonly HOST_LIVE_MODE?: string;
   readonly HOST_LIVE_PUSH?: string;
 }
 
@@ -30,7 +29,7 @@ export interface HostPresenceBindings extends AccountLiveBindings {
 }
 
 export function hostLiveNamespace(bindings: HostLiveBindings): DurableObjectNamespace<HostState> | null {
-  return bindings.HOST_LIVE_MODE?.trim() === "on" && bindings.HOST_STATE ? bindings.HOST_STATE : null;
+  return bindings.HOST_STATE ?? null;
 }
 
 export function hostLivePushOn(bindings: HostLiveBindings): boolean {

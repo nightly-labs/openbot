@@ -698,3 +698,7 @@ export const OwnerTransferIncoming: Story = {
     </>
   ),
 };
+
+export const Personality: Story = {
+  args: { initialSection: "personality", hostPersonality: {}, hostSharedInstructions: {} },
+};

@@ -2,6 +2,16 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/extension";
 
 export const messages = {
+  "extension.signIn.unreachable":
+    "이 브라우저에서 OpenBot이 {host}에 연결할 수 없습니다. 확장 프로그램의 사이트 액세스 설정에서 {host}에 액세스할 수 있는지, 방화벽, VPN 또는 회사 정책이 차단하지 않는지 확인한 후 다시 시도하세요.",
+  "extension.signIn.accessOff": "Chrome이 OpenBot을 차단함",
+  "extension.signIn.accessOffDetail": "{host} 액세스가 꺼져 있습니다.",
+  "extension.signIn.allow": "허용",
+  "extension.signIn.cannotReach": "OpenBot에 연결할 수 없음",
+  "extension.signIn.tipVpn": "VPN 또는 프록시를 끄세요.",
+  "extension.signIn.tipIt": "IT 팀에 {host} 허용을 요청하세요.",
+  "extension.signIn.tipFirewall": "방화벽에서 Chrome을 허용하세요.",
+  "extension.signIn.connected": "OpenBot에 연결됨",
   "extension.home.settings": "설정",
   "extension.browser.shareTabs": "브라우저 탭 공유",
   "extension.browser.shareTabsDescription":

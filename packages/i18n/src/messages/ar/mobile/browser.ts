@@ -61,6 +61,7 @@ export const messages = {
   "mobile.browser.notice.navigateFailed": "لم تستجب الصفحة. أعد المحاولة.",
   "mobile.browser.notice.openTabFailed": "تعذّر فتح علامة تبويب جديدة.",
   "mobile.browser.notice.closeTabFailed": "تعذّر إغلاق علامة التبويب.",
+  "mobile.browser.notice.copyLinkFailed": "تعذّر نسخ الرابط.",
   "mobile.browser.help.title": "استخدام المتصفح",
   "mobile.browser.help.movingAround": "التنقّل",
   "mobile.browser.help.scroll.title": "التمرير",

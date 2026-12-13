@@ -49,6 +49,7 @@ type MockEmailFolder = Omit<EmailFolder, "unread" | "total" | "icon"> & { icon?:
 export interface MockEmailSeed {
   enabled?: boolean;
   accounts?: EmailAccount[];
+  defaultAccountId?: string;
   folders?: MockEmailFolder[];
   tags?: EmailTag[];
   rules?: EmailRule[];
@@ -519,6 +520,41 @@ const DEMO_CARD: EmailSignatureCard = {
   links: [{ label: "Schedule a meeting", url: "https://example.com/meet" }],
 };
 
+const JOBS = "jobs";
+
+export function mockEmailTwoAccounts(now = Date.now()): MockEmailSeed {
+  const demo = mockEmailDemo(now);
+  const base = demo.accounts?.[0];
+  if (!base) return demo;
+  const account: EmailAccount = {
+    ...base,
+    id: JOBS,
+    address: ME_JOBS.address,
+    name: "Northwind Jobs",
+    hue: 240,
+    aliases: [],
+    catchAll: false,
+  };
+  const folders = (demo.folders ?? []).map((entry) => ({ ...entry, accountId: JOBS }));
+  const messages = (demo.messages ?? []).map((message) =>
+    message.accountId === NORTHWIND && message.threadId === "priya-portfolio"
+      ? { ...message, accountId: JOBS, unread: message.outgoing ? message.unread : true }
+      : message,
+  );
+  return {
+    ...demo,
+    defaultAccountId: base.id,
+    accounts: [...(demo.accounts ?? []), account],
+    folders: [...(demo.folders ?? []), ...folders],
+    messages,
+  };
+}
+
+export function mockEmailWithoutNames(now = Date.now()): MockEmailSeed {
+  const seed = mockEmailTwoAccounts(now);
+  return { ...seed, accounts: (seed.accounts ?? []).map((account) => ({ ...account, name: "" })) };
+}
+
 export function mockEmailDemo(now = Date.now()): MockEmailSeed {
   return {
     enabled: true,
@@ -599,6 +635,7 @@ export function mockEmail(
 ): OpenBotDesktopApi["email"] {
   let enabled = seed.enabled ?? false;
   let accounts: EmailAccount[] = structuredClone(seed.accounts ?? []);
+  let defaultAccountId = seed.defaultAccountId ?? accounts[0]?.id ?? null;
   let folders: MockEmailFolder[] = structuredClone(seed.folders ?? []);
   let tags: EmailTag[] = structuredClone(seed.tags ?? []);
   let rules: EmailRule[] = structuredClone(seed.rules ?? []);
@@ -654,6 +691,7 @@ export function mockEmail(
 
   const overview = () => ({
     accounts: structuredClone(accounts),
+    defaultAccountId,
     folders: folders.map((entry) => {
       const inFolder = messages.filter(
         (message) => message.accountId === entry.accountId && message.ref.folderPath === entry.path,
@@ -707,6 +745,10 @@ export function mockEmail(
 
   const applyChange = (change: EmailChange): EmailApplyResult => {
     switch (change.kind) {
+      case "default-account":
+        if (change.accountId !== null && !findAccount(change.accountId)) return failure("missing");
+        defaultAccountId = change.accountId;
+        return done(change.accountId);
       case "flags": {
         const selected = matching(change.accountId, change.refs);
         if (selected.length === 0) return failure("missing");

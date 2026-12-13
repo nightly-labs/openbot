@@ -17,6 +17,8 @@ const SIGNAL_HOME_PLACES: Readonly<Record<string, MobileTextKey>> = {
   au: "mobile.server.settings.signalHomePlaceSydney",
   sg: "mobile.server.settings.signalHomePlaceSingapore",
   sfo: "mobile.server.settings.signalHomePlaceSanJose2",
+  jp: "mobile.server.settings.signalHomePlaceTokyo",
+  br: "mobile.server.settings.signalHomePlaceSaoPaulo",
 };
 
 export function signalHomePlaceKey(id: string): MobileTextKey | undefined {

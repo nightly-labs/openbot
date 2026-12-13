@@ -56,6 +56,7 @@ const signalMessageTypeSchema = z.enum([
   "ice-candidate",
   "ice-restart",
   "turn-refresh",
+  "team-relay-request",
   "disconnect",
   "slack-delivery-result",
   "webhook-delivery-result",
@@ -159,6 +160,7 @@ const signalClientMessageSchema = z.discriminatedUnion("type", [
       peer: z.enum(["host", "client", "ingress"]),
       token: z.string().min(1).max(INGRESS_RESUME_TOKEN_LENGTH_LIMIT),
       multiplex: z.boolean().optional(),
+      teamRelay: z.boolean().optional(),
       waitForHost: z.boolean().optional(),
       slackRoute: z.string().min(1).max(8_192).optional(),
       discordRoute: z.string().min(1).max(8_192).optional(),
@@ -199,6 +201,11 @@ const signalClientMessageSchema = z.discriminatedUnion("type", [
     version: z.literal(1),
     connectionId: identifierSchema,
     channel: channelSchema,
+  }),
+  z.object({
+    type: z.literal("team-relay-request"),
+    version: z.literal(1),
+    connectionId: identifierSchema,
   }),
   z.object({
     type: z.literal("turn-refresh"),

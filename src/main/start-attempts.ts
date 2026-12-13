@@ -18,6 +18,7 @@ const StartAttemptsRecord = Schema.Struct({
   lastGoodVersion: Schema.NullOr(Schema.String),
   lastGoodSchemaVersion: Schema.optionalKey(Schema.NullOr(Schema.Int)),
   loopVersion: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  damagedDatabase: Schema.optionalKey(Schema.Boolean),
   attempt: Schema.NullOr(
     Schema.Struct({
       startedAt: Schema.Finite,
@@ -56,6 +57,7 @@ export interface StartAttemptsSummary {
   lastGoodVersion: string | null;
   lastGoodSchemaVersion: number | null;
   loopVersion: string | null;
+  damagedDatabase: boolean;
   previousOutcome: PreviousStartOutcome;
 }
 
@@ -106,6 +108,7 @@ export class StartAttempts {
         lastGoodSchemaVersion: previous?.lastGoodSchemaVersion ?? null,
         loopVersion:
           previous && previousFailures >= START_FAILURE_LIMIT ? previous.appVersion : (previous?.loopVersion ?? null),
+        damagedDatabase: sameVersion && previousOutcome !== "crashed" && previous?.damagedDatabase === true,
         attempt: { startedAt: options.now, state: "starting", failure: null, osShutdown: false },
       },
       sameVersion || !previous ? previousOutcome : "other_version",
@@ -131,14 +134,15 @@ export class StartAttempts {
       lastGoodVersion: this.#record.lastGoodVersion,
       lastGoodSchemaVersion: this.#record.lastGoodSchemaVersion ?? null,
       loopVersion: this.#record.loopVersion ?? null,
+      damagedDatabase: this.#record.damagedDatabase ?? false,
       previousOutcome: this.#previousOutcome,
     };
   }
 
-  failed(failure: Exclude<StartFailure, "crash">): void {
+  failed(failure: Exclude<StartFailure, "crash">, damagedDatabase = false): void {
     const attempt = this.#record.attempt;
     if (attempt?.state !== "starting") return;
-    this.#update({ attempt: { ...attempt, state: "failed", failure } });
+    this.#update({ attempt: { ...attempt, state: "failed", failure }, damagedDatabase });
   }
 
   quitting(): void {
@@ -162,6 +166,7 @@ export class StartAttempts {
       lastGoodVersion: this.#record.appVersion,
       lastGoodSchemaVersion: this.#schemaVersion,
       loopVersion: loopVersion && !isNewerRelease(loopVersion, this.#record.appVersion) ? null : loopVersion,
+      damagedDatabase: false,
       attempt: null,
     });
   }
@@ -203,6 +208,18 @@ export function takeForcedStartFailure(environment: NodeJS.ProcessEnv, isPackage
   delete environment.OPENBOT_E2E_FORCE_START_FAILURE;
   if (isPackaged) return null;
   return value === "crash" || value === "hang" ? value : null;
+}
+
+export function takeSkippedDatabaseHostCheck(environment: NodeJS.ProcessEnv, isPackaged: boolean): boolean {
+  const value = environment.OPENBOT_E2E_SKIP_DATABASE_HOST_CHECK;
+  delete environment.OPENBOT_E2E_SKIP_DATABASE_HOST_CHECK;
+  return !isPackaged && value === "1";
+}
+
+export function takeForcedShutdownHang(environment: NodeJS.ProcessEnv, isPackaged: boolean): boolean {
+  const value = environment.OPENBOT_E2E_HANG_SHUTDOWN;
+  delete environment.OPENBOT_E2E_HANG_SHUTDOWN;
+  return !isPackaged && value === "1";
 }
 
 type ForcedRendererStop = "first-load" | "recovery";

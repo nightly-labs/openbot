@@ -14,6 +14,7 @@ import type { HostMemory } from "../src/backend/host-memory";
 import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/queue-edit-hold-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-queue-edit-hold-"));
@@ -192,6 +193,7 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
 
 const memory: HostMemory = {
   level: () => "ok",
+  recentShortage: () => false,
   turnLimit: () => 8,
   reserveTurn: () => () => {},
   subscribe: () => () => {},
@@ -231,8 +233,7 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 
 function turnTexts(): string[] {
   if (!existsSync(processLog)) return [];
-  return readFileSync(processLog, "utf8")
-    .split("\n")
+  return completeLines(readFileSync(processLog, "utf8"))
     .filter(Boolean)
     .map((line) => {
       const entry = JSON.parse(line);

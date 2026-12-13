@@ -31,7 +31,7 @@ export function useProviderModels(serverId: string, provider: AgentProviderId | 
   const queryKey = queryKeys.providerModels(queryScope, serverId, provider ?? "");
   const keys = useRef(queryKey);
   keys.current = queryKey;
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; cause: unknown } | null>(null);
   const list = useQuery({
     queryKey,
     retry: false,
@@ -62,7 +62,7 @@ export function useProviderModels(serverId: string, provider: AgentProviderId | 
     } catch (cause) {
       save.queued = null;
       failed = true;
-      setError(errorMessage(cause, t("mobile.server.providers.modelsFailed")));
+      setError({ text: errorMessage(cause, t("mobile.server.providers.modelsFailed")), cause });
     } finally {
       save.saving = false;
       saves.delete(JSON.stringify(key));
@@ -93,5 +93,5 @@ export function useProviderModels(serverId: string, provider: AgentProviderId | 
     void flush();
   }, [flush, queryClient]);
 
-  return { available: Boolean(models), list, error, change, reset };
+  return { available: Boolean(models), list, error: error?.text ?? null, failure: error?.cause, change, reset };
 }

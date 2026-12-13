@@ -26,6 +26,8 @@ final class WatchSession: NSObject, ObservableObject {
   static let answerTimeout: TimeInterval = 25
   static let offlineGrace: TimeInterval = 4
   static let backgroundLimit: TimeInterval = 10
+  static let launchDeliveryLimit: TimeInterval = 15
+  static let launchWindow: TimeInterval = 60
   static let avatarBatch = WatchMerge.agentLimit
   static let avatarLoadLimit: TimeInterval = 10
   static let backgroundRefreshInterval: TimeInterval = 15 * 60
@@ -55,6 +57,7 @@ final class WatchSession: NSObject, ObservableObject {
 
   private let session: WCSession? = WCSession.isSupported() ? WCSession.default : nil
   private let defaults = UserDefaults(suiteName: watchAppGroup) ?? .standard
+  private let launchedAt = Date()
   private var refreshing = false
   private var registeringWidgetPush = false
   private var feedbackTask: Task<Void, Never>?
@@ -218,12 +221,22 @@ final class WatchSession: NSObject, ObservableObject {
   }
 
   func finishBackgroundDelivery() async {
-    let deadline = Date().addingTimeInterval(Self.backgroundLimit)
+    let deadline = deliveryDeadline(from: Date())
     while Date() < deadline, let session, session.activationState != .activated || session.hasContentPending {
-      try? await Task.sleep(nanoseconds: 200_000_000)
+      if (try? await Task.sleep(nanoseconds: 200_000_000)) == nil { break }
     }
     await Task.yield()
     WidgetReload.flush()
+  }
+
+  private func deliveryDeadline(from start: Date) -> Date {
+    let normal = start.addingTimeInterval(Self.backgroundLimit)
+    guard start.timeIntervalSince(launchedAt) < Self.launchWindow else { return normal }
+    return min(normal, launchedAt.addingTimeInterval(Self.launchDeliveryLimit))
+  }
+
+  private var inForeground: Bool {
+    WKApplication.shared().applicationState != .background
   }
 
   func runWhileActive() async {
@@ -251,12 +264,27 @@ final class WatchSession: NSObject, ObservableObject {
   }
 
   func backgroundRefresh() async {
-    defer {
-      WidgetReload.flush()
-      scheduleBackgroundRefresh()
+    if usableCredentials != nil, snapshot != nil {
+      let work = Task { await refresh(phoneAllowed: false) }
+      await wait(for: work, atMost: Self.backgroundLimit)
     }
-    guard usableCredentials != nil, snapshot != nil else { return }
-    await refresh(phoneAllowed: false)
+    WidgetReload.flush()
+    scheduleBackgroundRefresh()
+  }
+
+  private func wait(for work: Task<Void, Never>, atMost limit: TimeInterval) async {
+    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+      let once = ResumeOnce(continuation)
+      let timer = Task {
+        try? await Task.sleep(nanoseconds: UInt64(limit * 1_000_000_000))
+        once.resume(())
+      }
+      Task {
+        await work.value
+        timer.cancel()
+        once.resume(())
+      }
+    }
   }
 
   func scheduleBackgroundRefresh() {
@@ -690,7 +718,7 @@ extension WatchSession: WCSessionDelegate {
       self.activated = activationState == .activated
       self.linkChanged(reachable: reachable, needsUnlock: needsUnlock)
       if let json { self.apply(json: json, fresh: false, origin: .phone) }
-      if reachable { await self.refresh() }
+      if reachable, self.inForeground { await self.refresh() }
     }
   }
 
@@ -699,7 +727,7 @@ extension WatchSession: WCSessionDelegate {
     let needsUnlock = session.iOSDeviceNeedsUnlockAfterRebootForReachability
     Task { @MainActor in
       self.linkChanged(reachable: reachable, needsUnlock: needsUnlock)
-      if reachable { await self.refresh() }
+      if reachable, self.inForeground { await self.refresh() }
     }
   }
 
@@ -714,19 +742,19 @@ extension WatchSession: WCSessionDelegate {
   }
 }
 
-private final class ResumeOnce: @unchecked Sendable {
+private final class ResumeOnce<Value>: @unchecked Sendable {
   private let lock = NSLock()
-  private var continuation: CheckedContinuation<WatchResult, Never>?
+  private var continuation: CheckedContinuation<Value, Never>?
 
-  init(_ continuation: CheckedContinuation<WatchResult, Never>) {
+  init(_ continuation: CheckedContinuation<Value, Never>) {
     self.continuation = continuation
   }
 
-  func resume(_ result: WatchResult) {
+  func resume(_ value: Value) {
     lock.lock()
     let pending = continuation
     continuation = nil
     lock.unlock()
-    pending?.resume(returning: result)
+    pending?.resume(returning: value)
   }
 }

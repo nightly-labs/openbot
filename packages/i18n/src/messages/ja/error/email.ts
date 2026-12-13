@@ -18,6 +18,7 @@ export const messages = {
   "error.email.server": "メールサーバーがリクエストを拒否しました。後でもう一度お試しください。",
   "error.email.keywords": "このメールサーバーはメッセージにタグを保持できません。",
   "error.email.duplicate": "これはすでに存在します。",
+  "error.email.limit": "このサーバーはメールボックスの上限に達しています。追加する前に1つ削除してください。",
   "error.email.missing": "これはもう存在しません。メールを再読み込みしてください。",
   "error.email.tooLarge": "ファイルが大きすぎます。ファイルの数を減らすか、小さいファイルを送信してください。",
   "error.email.filesGone": "添付したファイルはサーバーにもうありません。削除してから、もう一度添付してください。",

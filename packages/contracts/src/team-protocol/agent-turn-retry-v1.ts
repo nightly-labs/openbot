@@ -2,6 +2,7 @@ import { isAgentModelChoice } from "../ipc-agents";
 import { isTurnRetryOffer } from "../ipc-turn-retry";
 import { isDynamicRecord } from "../runtime-values";
 import { type AdminDecoder, adminRoute, fields, identifier, type OptionalRouteCodec } from "./admin-wire";
+import { teamRoutePathname } from "./route-pathname";
 import type { TeamProtocolV8BaseJsonValue } from "./v8-base";
 
 export const AGENT_TURN_RETRY_CAPABILITY = "agent-turn-retry-v1";
@@ -19,7 +20,7 @@ export function withAgentTurnRetry(
 }
 
 export function isAgentTurnRetryRoute(path: string): boolean {
-  return /^\/v1\/agents\/[^/]+\/retry-turn(?:\/model)?$/u.test(new URL(path, "http://openbot.invalid").pathname);
+  return /^\/v1\/agents\/[^/]+\/retry-turn(?:\/model)?$/u.test(teamRoutePathname(path));
 }
 
 const model: AdminDecoder = (value) => {

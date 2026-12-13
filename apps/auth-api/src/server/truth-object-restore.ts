@@ -63,6 +63,17 @@ function objectCall<A>(call: () => Promise<A>) {
   });
 }
 
+const pointAtTime = Effect.fn("TruthObjectRestore.pointAtTime")(function* (object: RestorableObject, at: number) {
+  const point = yield* objectCall(() => object.restorePoint(at)).pipe(Effect.option);
+  if (Option.isSome(point)) return point.value;
+  yield* objectCall(() => object.restorePoint(null));
+  return yield* new TruthObjectRestoreError({ code: "invalid_time" });
+});
+
+function restorePoint(object: RestorableObject, at: number | null) {
+  return at === null ? objectCall(() => object.restorePoint(null)) : pointAtTime(object, at);
+}
+
 export const truthObjectRestore = Effect.fn("TruthObjectRestore.run")(function* (
   bindings: Pick<WorkerBindings, "ACCOUNT_LIVE" | "HOST_STATE">,
   request: TruthObjectRestoreRequest,
@@ -74,11 +85,10 @@ export const truthObjectRestore = Effect.fn("TruthObjectRestore.run")(function* 
   const first = stub();
   if (!first) return yield* new TruthObjectRestoreError({ code: "object_unavailable" });
   if (request.action === "inspect") {
-    const point = yield* objectCall(() => first.restorePoint(at.value));
+    const point = yield* restorePoint(first, at.value);
     return { action: "inspect", bookmark: point.bookmark, state: point.state } satisfies TruthObjectRestoreResult;
   }
-  const target =
-    request.bookmark ?? (at.value === null ? null : (yield* objectCall(() => first.restorePoint(at.value))).bookmark);
+  const target = request.bookmark ?? (at.value === null ? null : (yield* pointAtTime(first, at.value)).bookmark);
   if (target === null) return yield* new TruthObjectRestoreError({ code: "invalid_time" });
   const before = yield* objectCall(() => first.restorePoint(null));
   const undo = yield* objectCall(() => first.restoreTo(target));

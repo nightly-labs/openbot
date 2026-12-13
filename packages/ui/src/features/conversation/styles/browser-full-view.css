@@ -141,6 +141,25 @@ body[data-browser-full-view] .app-frame {
   overflow: hidden;
 }
 
+.browser-page-elsewhere {
+  display: grid;
+  height: 100%;
+  place-content: center;
+  gap: var(--openbot-space-3);
+}
+
+.browser-page-elsewhere > span {
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  text-align: center;
+}
+
+.browser-page-elsewhere .browser-preview-card {
+  width: 360px;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
 .browser-teach-bar[data-recording] {
   background: linear-gradient(to top, color-mix(in srgb, var(--openbot-danger) 16%, transparent), transparent);
   box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--openbot-danger) 45%, transparent);

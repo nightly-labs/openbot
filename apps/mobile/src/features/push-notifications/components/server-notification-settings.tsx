@@ -11,6 +11,7 @@ import {
   usePushNotificationPreference,
 } from "@/features/settings/model/push-notifications";
 import { haptics } from "@/shared/lib/haptics";
+import type { SaveFailure } from "@/shared/lib/save-failure";
 import { currentText, type MobileText, useText } from "@/shared/lib/text";
 
 export const NOTIFICATION_LEVEL_KEYS = {
@@ -47,7 +48,7 @@ export function ServerMuteRow({
   serverId: string;
   enabled: boolean;
   label?: string;
-  onError: (message: string | null) => void;
+  onError: (failure: SaveFailure | null) => void;
 }) {
   const { t, format } = useText();
   const { theme } = useUniwind();
@@ -61,8 +62,8 @@ export function ServerMuteRow({
     void haptics.selection();
     void saveServerNotificationSetting(serverId, {
       mute: choice === "off" ? null : { until: choice === "forever" ? null : Date.now() + Number(choice) },
-    }).catch(() => {
-      onError(currentText().t("mobile.settings.saveFailed"));
+    }).catch((cause: unknown) => {
+      onError({ message: currentText().t("mobile.settings.saveFailed"), cause });
       void haptics.notification("error");
     });
   }

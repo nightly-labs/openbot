@@ -8,6 +8,7 @@ import ChevronRight from "lucide-react-native/icons/chevron-right";
 import X from "lucide-react-native/icons/x";
 import { View } from "react-native";
 import { useChatCardSurface } from "@/features/chat/components/chat-bubble-fill";
+import { ChatHealthRequest } from "@/features/chat/components/chat-health-request";
 import { ChatLocationRequest } from "@/features/chat/components/chat-location-request";
 import {
   answeredSelect,
@@ -23,8 +24,9 @@ import {
 } from "@/features/chat/components/chat-ui-block-cards";
 import { ChatVaultRequest } from "@/features/chat/components/chat-vault-request";
 import type { QuestionPromptController } from "@/features/chat/components/use-question-prompt";
+import { healthRequestOf } from "@/features/chat/model/health-request";
 import { isLocationRequest } from "@/features/chat/model/location-request";
-import { promptAnswerLabel } from "@/features/chat/model/question-prompt";
+import { answeredPromptResolution, promptAnswerLabel } from "@/features/chat/model/question-prompt";
 import { vaultRequestOf } from "@/features/chat/model/vault-request";
 import { useRemoteChatContent } from "@/features/servers/model/use-remote-chat-content";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
@@ -60,6 +62,19 @@ export function ChatQuestionPrompt({
         prompt={prompt}
         uiBlock={uiBlock}
         request={vaultRequest}
+        controller={controller}
+        canSend={canSend}
+        onActivate={onActivate}
+      />
+    );
+  const healthRequest = healthRequestOf(uiBlock);
+  if (healthRequest && uiBlock)
+    return (
+      <ChatHealthRequest
+        serverId={serverId}
+        prompt={prompt}
+        uiBlock={uiBlock}
+        request={healthRequest}
         controller={controller}
         canSend={canSend}
         onActivate={onActivate}
@@ -160,16 +175,37 @@ export function ChatQuestionPrompt({
     );
   if (choice)
     return <ChatChoicePrompt spec={choice} controller={controller} canSend={canSend} remoteContent={remoteContent} />;
-  const { question, index, disabled, setIndex, answer, submit, replyInChat, setReplyInChat, picked, togglePick } =
-    controller;
+  const {
+    question,
+    index,
+    answers,
+    disabled,
+    setIndex,
+    answer,
+    submit,
+    replyInChat,
+    setReplyInChat,
+    picked,
+    togglePick,
+  } = controller;
 
   const described = question.options?.filter((option) => option.description) ?? [];
   const pageTitle = formTitleOf(uiBlock, question.question);
+  const givenResolution = answeredPromptResolution(prompt.questions, answers);
+  const givenQuestions = prompt.questions.slice(0, index).filter((item) => Object.hasOwn(answers, item.id));
 
   return (
     <View className="w-full gap-2.5" accessibilityLabel={t("mobile.chat.question.form")}>
       <View className={`max-w-[92%] self-start gap-1 rounded-[20px] ${card.fillClass} px-4 py-3`} style={card.style}>
         {pageTitle ? <QuestionText question={pageTitle} variant="title" remoteContent={remoteContent} /> : null}
+        {givenQuestions.map((item) => (
+          <View key={item.id} className="gap-0.5 pb-1">
+            <QuestionText question={item.question} variant="secondary" remoteContent={remoteContent} />
+            <Typography type="body-sm" weight="medium">
+              {promptAnswerLabel(item, givenResolution, t)}
+            </Typography>
+          </View>
+        ))}
         <QuestionText
           question={question.question}
           variant={pageTitle ? "body" : "title"}

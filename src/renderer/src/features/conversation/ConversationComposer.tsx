@@ -24,7 +24,7 @@ import {
   queueHoldWorker,
   routineRunsTurn,
   savedCustomModelId,
-  VOICE_MODELS,
+  whisperModelBytes,
 } from "@openbot/contracts/ipc";
 import {
   TEAM_ANY_FILE_ATTACHMENTS_CAPABILITY,
@@ -63,11 +63,6 @@ import {
   contextUsageView,
 } from "@openbot/ui/features/conversation/ContextUsage";
 import { type OpenWaitItem, OpenWaits } from "@openbot/ui/features/conversation/OpenWaits";
-import {
-  countOpenRequests,
-  RequestsInbox,
-  type RequestsInboxExit,
-} from "@openbot/ui/features/conversation/requests/RequestsInbox";
 import { SpeakingBar } from "@openbot/ui/features/conversation/SpeakingBar";
 import { ComposerVoiceControls } from "@openbot/ui/features/conversation/VoiceRecordingMorph";
 import { useText } from "@openbot/ui/text";
@@ -77,6 +72,7 @@ import { reportErrorBanner, reportNotification } from "../../error-reports";
 import { deviceSendShortcut, sendShortcutAriaKey, sendShortcutHintKey } from "../../send-shortcut-preference";
 import { readableAgentError } from "../agents/agent-error-text";
 import { customProviderRestartMessage } from "../custom-providers/custom-provider-restart";
+import { screenAskForChat } from "../screen-ask/screen-ask-preference";
 import { speechReading } from "../speech/speech-playback";
 import { stopSpokenReply } from "../speech/speech-replies";
 import { ConversationBrowserTabNotice } from "./ConversationBrowserTabNotice";
@@ -85,6 +81,7 @@ import { createComposerResize } from "./composer-resize";
 import { useConversationController } from "./conversation-controller-context";
 import { composerDraftKey } from "./conversation-keys";
 import { useConversationViewScope } from "./conversation-scope";
+import { suggestionForLatestTurn } from "./prompt-suggestions";
 import { conversationOwnerId, currentConversationTarget } from "./stores/composer-store";
 import { voiceStopNoticeText } from "./voice-status";
 
@@ -148,10 +145,6 @@ export function ConversationComposer() {
     reorderPresentedQueue,
     replyTarget,
     setComposerFocusRequest,
-    requestsInboxBody,
-    setRequestsInboxBody,
-    requestsInboxFocusRequest,
-    setRequestsInboxFocusRequest,
     setAttachmentPickerElement,
     setShowComposerActions,
     showComposerActions,
@@ -161,6 +154,7 @@ export function ConversationComposer() {
     submitComposer,
     steerComposer,
     composerAnswersPrompt,
+    composerAnswerStep,
     submitting,
     rowDraftAttachments,
     currentPastePreviews,
@@ -205,6 +199,7 @@ export function ConversationComposer() {
   const [skillPickerRequest, setSkillPickerRequest] = createSignal(0);
   const pickSkill = () => (channel ? undefined : () => setSkillPickerRequest((current) => current + 1));
   const teachTask = () => (channel || !canTeachBrowserTask() ? undefined : () => void openBrowserTeach());
+  const askScreen = () => (channel ? undefined : screenAskForChat(props.server?.id, props.agent?.id));
   const askSideQuestion = () => {
     if (channel || !sideQuestionAvailable()) return undefined;
     return () => {
@@ -256,6 +251,29 @@ export function ConversationComposer() {
     const fix = controller.feedbackFixes()[composerDraftKey(target)];
     return fix && currentDraft().text.trim() ? { target, fix } : undefined;
   };
+  const promptSuggestion = () => {
+    const key = currentChatConversationKey();
+    if (
+      !key ||
+      channel ||
+      props.activeTurnId ||
+      !agentReady() ||
+      replyTarget() ||
+      composerAnswersPrompt() ||
+      editingDeliveryId() ||
+      voicePhase() !== "idle"
+    )
+      return null;
+    return suggestionForLatestTurn(controller.promptSuggestions[key], props.messages);
+  };
+  const dismissPromptSuggestion = () => {
+    const key = currentChatConversationKey();
+    if (key) controller.clearPromptSuggestion(key);
+  };
+  createEffect(currentChatConversationKey, (key) => {
+    if (!key) return;
+    return () => controller.clearPromptSuggestion(key);
+  });
   const awaitingVisible = () => awaitingReplies().length > 0;
   const waitItems = createMemo(() => openWaitItems(props.waits ?? [], props.queue));
   const waitsVisible = () => waitItems().length > 0 && Boolean(props.onCancelWait);
@@ -577,7 +595,10 @@ export function ConversationComposer() {
   const sendLabel = () => {
     if (editingDeliveryId()) return t("composer.send.saveQueued");
     if (voicePhase() === "recording") return t("composer.send.voice");
-    return composerAnswersPrompt() ? t("composer.send.answer") : t("composer.send.message");
+    const step = composerAnswerStep();
+    if (!step) return t("composer.send.message");
+    if (step.total === 1) return t("composer.send.answer");
+    return step.current < step.total ? t("composer.send.nextQuestion") : t("composer.send.answers");
   };
   const sendKeyShortcuts = () =>
     voicePhase() === "recording" ? undefined : sendShortcutAriaKey(deviceSendShortcut(props.platform));
@@ -616,35 +637,6 @@ export function ConversationComposer() {
       onSend={sendFromButton}
     />
   );
-  const [openRequests, setOpenRequests] = createSignal(0);
-  const [requestsTakeFocus, setRequestsTakeFocus] = createSignal(false);
-  const [requestsArrivalFocus, setRequestsArrivalFocus] = createSignal(0);
-  createEffect(currentChatConversationKey, () => {
-    setRequestsTakeFocus(true);
-  });
-  createEffect(composerHasContent, (content) => {
-    if (content) setRequestsTakeFocus(false);
-  });
-  createEffect(
-    () => requestsTakeFocus() && openRequests() > 0 && !composerHasContent() && !sideThreadOpen() && !usesTouchLayout(),
-    (ready) => {
-      if (!ready) return;
-      const take = () => {
-        if (!focusIsFreeForRequests()) return;
-        setRequestsTakeFocus(false);
-        setRequestsArrivalFocus((current) => current + 1);
-      };
-      const keepComposer = () => setRequestsTakeFocus(false);
-      const frame = requestAnimationFrame(take);
-      document.addEventListener("focusin", take);
-      document.addEventListener("pointerdown", keepComposer, true);
-      return () => {
-        cancelAnimationFrame(frame);
-        document.removeEventListener("focusin", take);
-        document.removeEventListener("pointerdown", keepComposer, true);
-      };
-    },
-  );
   return (
     <Show
       when={!channel?.readOnly()}
@@ -677,25 +669,6 @@ export function ConversationComposer() {
       </Show>
     );
   }
-  function focusRequestsInbox(): boolean {
-    const body = requestsInboxBody();
-    if (!body || countOpenRequests(body) === 0) return false;
-    setRequestsInboxFocusRequest((current) => current + 1);
-    return true;
-  }
-  function focusIsFreeForRequests(): boolean {
-    const active = document.activeElement;
-    return !active || active === document.body || active.closest(".composer-wrap") !== null;
-  }
-  function leaveRequestsInbox(exit: RequestsInboxExit): void {
-    setRequestsTakeFocus(exit === "answered");
-    setComposerFocusRequest((current) => current + 1);
-  }
-  function typeIntoComposer(text: string): void {
-    setRequestsTakeFocus(false);
-    updateCurrentDraft({ text });
-    setComposerFocusRequest((current) => current + 1);
-  }
   function ComposerBody() {
     return (
       <div class={["composer-wrap", { "conversation-covered": sideThreadOpen() }]} inert={sideThreadOpen()}>
@@ -711,17 +684,6 @@ export function ConversationComposer() {
           )}
         </Show>
         <div class="composer-stack">
-          <RequestsInbox
-            agentName={channel ? undefined : props.agent?.name}
-            focusRequest={requestsInboxFocusRequest()}
-            arrivalFocusRequest={requestsArrivalFocus()}
-            onLeave={leaveRequestsInbox}
-            onType={typeIntoComposer}
-            onCountChange={setOpenRequests}
-            bodyRef={(element, attached) =>
-              setRequestsInboxBody((current) => (attached ? element : current === element ? undefined : current))
-            }
-          />
           <ComposerStackCard when={awaitingVisible() && awaitingReplies()}>
             {(items) => (
               <AwaitingReplies
@@ -1062,6 +1024,8 @@ export function ConversationComposer() {
                       ? t("composer.placeholder.answer")
                       : messageLabel()
               }
+              suggestion={promptSuggestion()}
+              onDismissSuggestion={dismissPromptSuggestion}
               ariaLabel={channel ? t("channel.composer.label") : messageLabel()}
               focusRequest={composerFocusRequest()}
               skillPickerRequest={skillPickerRequest()}
@@ -1077,7 +1041,6 @@ export function ConversationComposer() {
               }}
               onSubmit={submitComposer}
               onSteer={steerOnTab()}
-              onArrowUpWhenEmpty={focusRequestsInbox}
               sendShortcut={deviceSendShortcut(props.platform)}
               dictation={{ text: voiceLiveText(), final: voicePhase() === "transcribing" }}
               onPasteFiles={(files, selection, text) => pasteFiles(files, selection, undefined, text)}
@@ -1118,6 +1081,7 @@ export function ConversationComposer() {
               }
               attachDisabled={attachmentBusy()}
               onAttach={openAttachmentPicker}
+              onAskScreen={askScreen()}
               onPickSkill={pickSkill()}
               onTeach={teachTask()}
               onSideQuestion={askSideQuestion()}
@@ -1153,7 +1117,7 @@ export function ConversationComposer() {
                   levels={voiceLevels()}
                   elapsedSeconds={voiceElapsedSeconds()}
                   modelProgress={voiceModelProgress()}
-                  blocked={!(props.agent || channel) || !agentReady() || threadVoiceBusy()}
+                  blocked={!(props.agent || channel) || !agentReady() || threadVoiceBusy() || voiceConversationOpen()}
                   onStart={() => void startVoiceRecording()}
                   onCancel={cancelVoiceRecording}
                   onFinish={stopVoiceRecording}
@@ -1189,13 +1153,6 @@ function openWaitItems(waits: readonly AgentWait[], queue: QueueSnapshot | undef
 const QueuePanel = lazy(() =>
   import("@openbot/ui/features/conversation/QueuePanel").then((module) => ({ default: module.QueuePanel })),
 );
-
-function whisperModelBytes(): number {
-  return (
-    VOICE_MODELS.flatMap((model) => (model.kind === "local" && model.id === "whisper-turbo" ? [model.bytes] : []))[0] ??
-    0
-  );
-}
 
 function opencodeModelName(option: ClientAgentModelOption): string {
   return splitServiceName("opencode", option.name).name;

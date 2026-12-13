@@ -13,6 +13,7 @@ import {
   withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import { perfMarks } from "@/features/screen-metrics/perf-marks";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { isAndroid } from "@/shared/lib/platform";
 import { chatContentIsVisible } from "../model/chat-layout";
@@ -22,6 +23,11 @@ const FOCUS_GAP = 12;
 const FOCUS_PLACE_ATTEMPTS = 6;
 const FOCUS_PLACE_TOLERANCE = 1;
 
+function keyboardObstruction(dismissed: boolean, height: number, keyboardOffset: number): number {
+  "worklet";
+  return dismissed ? 0 : Math.max(0, height - keyboardOffset);
+}
+
 function afterLayout(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 }
@@ -29,6 +35,8 @@ const ANDROID_PLACE_FRAMES = 2;
 const ANDROID_PLACE_TIMEOUT_MS = 250;
 const OPENING_FOLLOW_MS = 600;
 const LANDED_DISTANCE = 2;
+const LEAVE_END_DELAY_MS = 250;
+const AT_END_SLACK = 16;
 const LANDING_FALLBACK_MS = 1000;
 const SEND_SETTLE_FALLBACK_MS = 1000;
 const ARRIVAL_MEASURE_FRAMES = 30;
@@ -150,9 +158,21 @@ export function useChatMotion(
   current.current = { lastUserId };
 
   const finishFirstMessage = useCallback(() => setResponseVisible(true), []);
+  const leaveLatestTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const leaveEndTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const updateAtLatest = useCallback((visible: boolean) => {
-    atLatestNow.current = visible;
-    setAtLatest(visible);
+    if (leaveLatestTimer.current !== null) clearTimeout(leaveLatestTimer.current);
+    leaveLatestTimer.current = null;
+    if (visible) {
+      atLatestNow.current = true;
+      setAtLatest(true);
+      return;
+    }
+    leaveLatestTimer.current = setTimeout(() => {
+      leaveLatestTimer.current = null;
+      atLatestNow.current = false;
+      setAtLatest(false);
+    }, LEAVE_END_DELAY_MS);
   }, []);
   const reveal = useCallback(() => {
     if (shown.current) return;
@@ -160,13 +180,40 @@ export function useChatMotion(
     revealed.set(true);
     setHistoryVisible(true);
   }, [revealed]);
-  const onListReady = useCallback((withRows: boolean) => setPlacedWithRows(withRows), []);
+  const onListReady = useCallback((withRows: boolean) => {
+    perfMarks.stage(withRows ? "list-ready" : "list-empty");
+    setPlacedWithRows(withRows);
+  }, []);
+  useEffect(() => perfMarks.stage("mounted"), []);
+  useEffect(() => {
+    if (ready) perfMarks.stage("ready");
+  }, [ready]);
+  useEffect(() => {
+    if (hasRows) perfMarks.stage("has-rows");
+  }, [hasRows]);
   const onEndSpaceChange = useCallback((size: number) => endSpace.set(size), [endSpace]);
   const updateAtScrollEnd = useCallback((atEnd: boolean) => {
-    atScrollEndNow.current = atEnd;
-    setAtScrollEnd(atEnd);
-    if (atEnd && landedSend.current === landingSend.current) setSendLanding(false);
+    if (leaveEndTimer.current !== null) clearTimeout(leaveEndTimer.current);
+    leaveEndTimer.current = null;
+    if (!atEnd) {
+      leaveEndTimer.current = setTimeout(() => {
+        leaveEndTimer.current = null;
+        atScrollEndNow.current = false;
+        setAtScrollEnd(false);
+      }, LEAVE_END_DELAY_MS);
+      return;
+    }
+    atScrollEndNow.current = true;
+    setAtScrollEnd(true);
+    if (landedSend.current === landingSend.current) setSendLanding(false);
   }, []);
+  useEffect(
+    () => () => {
+      if (leaveLatestTimer.current !== null) clearTimeout(leaveLatestTimer.current);
+      if (leaveEndTimer.current !== null) clearTimeout(leaveEndTimer.current);
+    },
+    [],
+  );
 
   useLayoutEffect(() => {
     if (holdOpening) heldOpening.current = true;
@@ -181,6 +228,7 @@ export function useChatMotion(
       reveal();
       return;
     }
+    perfMarks.stage("landing");
     const started = Date.now();
     const landed = () => {
       const state = listRef.current?.getState();
@@ -197,6 +245,9 @@ export function useChatMotion(
     });
     return () => cancelAnimationFrame(frame);
   }, [listPlaced, ready, holdOpening, hasRows, reveal]);
+  useEffect(() => {
+    if (historyVisible && hasRows) perfMarks.historyShown();
+  }, [historyVisible, hasRows]);
   useEffect(() => {
     if (!sendSettling) return;
     const timer = setTimeout(() => setSendSettling(false), SEND_SETTLE_FALLBACK_MS);
@@ -326,7 +377,7 @@ export function useChatMotion(
         content.get(),
         viewport.get(),
         scrollOffset.get(),
-        composerHeight.get() + Math.max(0, keyboardHeight.get() - keyboardOffset),
+        composerHeight.get() + keyboardObstruction(keyboardDismissed.get(), keyboardHeight.get(), keyboardOffset),
       ),
     (visible, previous) => {
       if (visible !== previous) scheduleOnRN(updateAtLatest, visible);
@@ -339,7 +390,11 @@ export function useChatMotion(
         content.get(),
         viewport.get(),
         scrollOffset.get(),
-        Math.max(endSpace.get(), composerHeight.get() + Math.max(0, keyboardHeight.get() - keyboardOffset)),
+        Math.max(
+          endSpace.get(),
+          composerHeight.get() + keyboardObstruction(keyboardDismissed.get(), keyboardHeight.get(), keyboardOffset),
+        ),
+        AT_END_SLACK,
       ),
     (atEnd, previous) => {
       if (atEnd !== previous) scheduleOnRN(updateAtScrollEnd, atEnd);

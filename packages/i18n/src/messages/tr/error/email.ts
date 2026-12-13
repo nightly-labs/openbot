@@ -18,6 +18,8 @@ export const messages = {
   "error.email.server": "Posta sunucusu isteği reddetti. Daha sonra tekrar deneyin.",
   "error.email.keywords": "Bu posta sunucusu iletilerde etiket tutamıyor.",
   "error.email.duplicate": "Bu zaten var.",
+  "error.email.limit":
+    "Bu sunucuda en fazla posta kutusu sayısına ulaşıldı. Başka bir tane eklemeden önce birini kaldırın.",
   "error.email.missing": "Bu artık yok. E-postaları yeniden yükleyin.",
   "error.email.tooLarge": "Dosyalar çok büyük. Daha az veya daha küçük dosya gönderin.",
   "error.email.filesGone": "Eklenen dosyalar artık sunucuda değil. Onları kaldırıp yeniden ekleyin.",

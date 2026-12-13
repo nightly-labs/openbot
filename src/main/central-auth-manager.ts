@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { type AccountDeletionStatus, parseAccountDeletionStatus } from "@openbot/contracts/account-deletion";
 import { ACCOUNT_LIVE_PATH } from "@openbot/contracts/account-live";
 import { companySignInErrorKey } from "@openbot/contracts/company-sign-in";
 import { CREDIT_MEDIA_HOST_HEADER, CREDIT_MEDIA_HOST_TOKEN_HEADER } from "@openbot/contracts/credit-media";
@@ -77,6 +78,7 @@ import {
 } from "@openbot/contracts/signal-protocol/ticket";
 import { WATCH_TICKET_AUDIENCE, type WatchTicketClaims } from "@openbot/contracts/signal-protocol/watch-relay";
 import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
+import { normalizeEmailAddress } from "@openbot/contracts/validation";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { AccountAccessTokens, isAccountAccessTokenExpired } from "@openbot/team-client/account-access-token";
@@ -186,6 +188,7 @@ const RESEND_FALLBACK_DELAY_MS = 60_000;
 const DEFINITIVE_EMAIL_CODE_REQUEST_FAILURES = new Set([
   "email_delivery_failed",
   "email_delivery_rate_limited",
+  "email_undeliverable",
   "idempotency_conflict",
   "idempotency_key_completed",
   "invalid_email",
@@ -213,6 +216,12 @@ export interface RemoteHostTicketHome {
 export interface RemoteSignalHomeEntry {
   readonly id: string;
   readonly url: string;
+}
+
+function decodeAccountDeletionStatus(value: unknown): AccountDeletionStatus {
+  const status = parseAccountDeletionStatus(value);
+  if (!status) throw new Error(sourceText("error.auth.invalidAccountDeletion"));
+  return status;
 }
 
 function decodeRemoteSignalHomes(value: unknown): RemoteSignalHomeEntry[] {
@@ -260,7 +269,8 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
   readonly #listedTransfers = new ListedOwnerTransfers();
   #listedTransfersToken: string | null = null;
   #liveHostList: (() => Effect.Effect<unknown>) | null = null;
-  #mobileConnectLink: StoredMobileConnectLink | null = null;
+  #mobileConnectLinks = new Map<string, StoredMobileConnectLink>();
+  #mobileTicket: { host: MobileConnectHostBinding; session: string | null } | null = null;
   #sessionWrites = Semaphore.makeUnsafe(1);
   #sessionAccountId: string | null = null;
   #remoteTicketJwks: Effect.Effect<
@@ -471,6 +481,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       this: CentralAuthManager,
       host: MobileConnectHostBinding,
     ): Effect.fn.Return<MobileConnectTicket, CentralAuthOperationError, CentralAuthTransport> {
+      const session = this.#sessionToken;
       const requestedAt = Date.now();
       const result = yield* this.#authorizedRequestEffect(
         "/v1/mobile-auth/ticket",
@@ -488,6 +499,11 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
           cause: new Error("The account service returned an invalid Mobile Connect ticket."),
         });
       }
+      if (session !== this.#sessionToken)
+        return yield* new CentralAuthOperationError({
+          cause: new Error(sourceText("error.auth.accountChangedDuringRegister")),
+        });
+      this.#mobileTicket = { host, session };
       return {
         qrData: createMobileConnectUrl({ apiUrl: this.#options.mobileConnectApiUrl, ticket: result.ticket, host }),
         expiresAt,
@@ -501,18 +517,21 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       this: CentralAuthManager,
       host: MobileConnectHostBinding | null,
     ): Effect.fn.Return<void, CentralAuthOperationError, CentralAuthTransport> {
-      if (!host) return;
+      const ticket = this.#mobileTicket;
+      const binding = ticket && ticket.session === this.#sessionToken ? ticket.host : host;
+      if (!binding) return;
       yield* this.#authorizedRequestEffect(
-        `/v1/mobile-auth/ticket?host=${encodeURIComponent(host.hostId)}`,
+        `/v1/mobile-auth/ticket?host=${encodeURIComponent(binding.hostId)}`,
         { method: "DELETE" },
         () => undefined,
       );
+      if (this.#mobileTicket === ticket) this.#mobileTicket = null;
     },
     (operation) => this.#owned(operation),
   ).bind(this);
 
   getMobileConnectLink(host: MobileConnectHostBinding | null): MobileConnectLink | null {
-    const stored = this.#mobileConnectLink;
+    const stored = host && this.#mobileConnectLinks.get(host.hostId);
     if (
       !stored ||
       !host ||
@@ -545,10 +564,12 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
         });
       }
       const stored = { host, token: result.link, createdAt: result.createdAt };
-      if (this.#sessionToken === sessionToken) {
-        this.#mobileConnectLink = stored;
-        yield* this.#writeStoredSession();
-      }
+      if (this.#sessionToken !== sessionToken)
+        return yield* new CentralAuthOperationError({
+          cause: new Error(sourceText("error.auth.accountChangedDuringRegister")),
+        });
+      this.#mobileConnectLinks.set(host.hostId, stored);
+      yield* this.#writeStoredSession();
       return this.#mobileConnectLinkView(stored);
     },
     (operation) => this.#owned(operation),
@@ -559,15 +580,15 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       this: CentralAuthManager,
       host: MobileConnectHostBinding | null,
     ): Effect.fn.Return<void, CentralAuthOperationError, CentralAuthTransport> {
-      const hostId = this.#mobileConnectLink?.host.hostId ?? host?.hostId;
+      const hostId = host?.hostId;
       if (!hostId) return;
+      const links = this.#mobileConnectLinks;
       yield* this.#authorizedRequestEffect(
         `/v1/mobile-auth/link?host=${encodeURIComponent(hostId)}`,
         { method: "DELETE" },
         () => undefined,
       );
-      if (this.#mobileConnectLink?.host.hostId !== hostId) return;
-      this.#mobileConnectLink = null;
+      if (this.#mobileConnectLinks !== links || !links.delete(hostId)) return;
       yield* this.#writeStoredSession();
     },
     (operation) => this.#owned(operation),
@@ -637,6 +658,16 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
         { method: "DELETE" },
         () => undefined,
       );
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  readonly accountDeletion = Effect.fn("CentralAuth.accountDeletion")(
+    function* (
+      this: CentralAuthManager,
+      method: "GET" | "POST" | "DELETE",
+    ): Effect.fn.Return<AccountDeletionStatus, CentralAuthOperationError, CentralAuthTransport> {
+      return yield* this.#authorizedRequestEffect("/v1/me/deletion", { method }, decodeAccountDeletionStatus);
     },
     (operation) => this.#owned(operation),
   ).bind(this);
@@ -2164,7 +2195,8 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
           this.#teamHostTokens.clear();
         }
         this.#sessionToken = session.sessionToken;
-        this.#mobileConnectLink = null;
+        this.#mobileConnectLinks = new Map();
+        this.#mobileTicket = null;
         sessionApplied = true;
         yield* this.#writeStoredSession();
         return this.#setState({
@@ -2490,17 +2522,18 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       const machineToken = this.#teamHostTokens.get(hostKey);
       const previousHostTokens = new Map(this.#teamHostTokens);
       const previousToken = this.#sessionToken;
-      const previousMobileConnectLink = this.#mobileConnectLink;
+      const previousMobileConnectLinks = this.#mobileConnectLinks;
       this.#teamHostTokens.clear();
       if (machineToken) this.#teamHostTokens.set(hostKey, machineToken);
       this.#sessionToken = session.sessionToken;
-      this.#mobileConnectLink = null;
+      this.#mobileConnectLinks = new Map();
+      this.#mobileTicket = null;
       const stored = yield* this.#writeStoredSession({ required: true }).pipe(Effect.result);
       if (Result.isFailure(stored)) {
         this.#teamHostTokens.clear();
         for (const [key, token] of previousHostTokens) this.#teamHostTokens.set(key, token);
         this.#sessionToken = previousToken;
-        this.#mobileConnectLink = previousMobileConnectLink;
+        this.#mobileConnectLinks = previousMobileConnectLinks;
         return yield* new CentralAuthOperationError({ cause: stored.failure.cause });
       }
       if (previousToken && previousToken !== session.sessionToken) this.#accessTokens.forget(previousToken);
@@ -2519,13 +2552,14 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       this.#teamHostTokens.clear();
     }
     const previousToken = this.#sessionToken;
-    const previousMobileConnectLink = this.#mobileConnectLink;
+    const previousMobileConnectLinks = this.#mobileConnectLinks;
     this.#sessionToken = session.sessionToken;
-    this.#mobileConnectLink = null;
+    this.#mobileConnectLinks = new Map();
+    this.#mobileTicket = null;
     const stored = yield* this.#writeStoredSession({ required: true }).pipe(Effect.result);
     if (Result.isFailure(stored)) {
       this.#sessionToken = previousToken;
-      this.#mobileConnectLink = previousMobileConnectLink;
+      this.#mobileConnectLinks = previousMobileConnectLinks;
       return yield* new CentralAuthOperationError({ cause: stored.failure.cause });
     }
     if (previousToken && previousToken !== session.sessionToken) this.#accessTokens.forget(previousToken);
@@ -2885,7 +2919,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
         version: 2,
         sessionToken,
         teamHostTokens: Object.fromEntries(this.#teamHostTokens),
-        ...(this.#mobileConnectLink ? { mobileConnectLink: this.#mobileConnectLink } : {}),
+        ...(this.#mobileConnectLinks.size ? { mobileConnectLinks: [...this.#mobileConnectLinks.values()] } : {}),
         ...(user ? { user } : {}),
       });
       const encrypted = yield* authDecode(() => this.#options.encrypt(value).toString("base64"));
@@ -2948,7 +2982,8 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     this.#sessionUser = null;
     this.#sessionAccountId = null;
     this.#teamHostTokens.clear();
-    this.#mobileConnectLink = null;
+    this.#mobileConnectLinks = new Map();
+    this.#mobileTicket = null;
     this.#listedTransfers.clear();
     this.#listedTransfersToken = null;
   }
@@ -2959,7 +2994,8 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     if (!value.trimStart().startsWith("{")) {
       this.#sessionToken = value;
       this.#teamHostTokens.clear();
-      this.#mobileConnectLink = null;
+      this.#mobileConnectLinks = new Map();
+      this.#mobileTicket = null;
       return;
     }
     const stored = JSON.parse(value);
@@ -2975,7 +3011,13 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
         }
       }
     }
-    this.#mobileConnectLink = restoreMobileConnectLink(stored.mobileConnectLink);
+    this.#mobileConnectLinks = new Map();
+    for (const value of Array.isArray(stored.mobileConnectLinks)
+      ? stored.mobileConnectLinks
+      : [stored.mobileConnectLink]) {
+      const link = restoreMobileConnectLink(value);
+      if (link) this.#mobileConnectLinks.set(link.host.hostId, link);
+    }
     try {
       const user = decodeCentralAuthUser(stored.user);
       this.#sessionUser = { token: stored.sessionToken, user };
@@ -3087,9 +3129,17 @@ class AuthApiError extends Schema.TaggedError<AuthApiError>()("AuthApiError", {
   message: Schema.String,
   retryAfterSeconds: Schema.optional(Schema.Number),
   reference: Schema.NullOr(Schema.String),
+  suggestion: Schema.optional(Schema.String),
 }) {
-  constructor(status: number, code: string, message: string, retryAfterSeconds?: number, reference?: string | null) {
-    super({ status, code, message, retryAfterSeconds, reference: reference ?? null });
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    retryAfterSeconds?: number,
+    reference?: string | null,
+    suggestion?: string,
+  ) {
+    super({ status, code, message, retryAfterSeconds, reference: reference ?? null, suggestion });
   }
 
   static readonly fromResponseEffect = Effect.fn("CentralAuth.decodeError")(function* (response: Response) {
@@ -3107,6 +3157,7 @@ class AuthApiError extends Schema.TaggedError<AuthApiError>()("AuthApiError", {
         value.error.message,
         retryAfterSeconds,
         safeReference(value.error.reference),
+        safeEmailSuggestion(value.error.suggestion),
       );
     }
     return new AuthApiError(
@@ -3164,11 +3215,16 @@ function centralAuthIssue(error: unknown, fallbackCode: string, fallbackMessage:
   return { code: fallbackCode, message: errorMessage(error, fallbackMessage) };
 }
 
+function safeEmailSuggestion(value: unknown): string | undefined {
+  return isString(value) ? (normalizeEmailAddress(value) ?? undefined) : undefined;
+}
+
 function authApiIssue(error: AuthApiError): CentralAuthIssue {
   const reference = error.reference ?? referenceFrom("auth", "http", error.status, error.code);
   return {
     code: error.code,
     message: error.message,
+    ...(error.suggestion === undefined ? {} : { suggestion: error.suggestion }),
     ...(error.retryAfterSeconds === undefined ? {} : { retryAfterSeconds: error.retryAfterSeconds }),
     ...(reference === null ? {} : { reference }),
   };

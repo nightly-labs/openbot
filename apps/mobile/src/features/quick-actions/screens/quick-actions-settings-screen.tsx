@@ -1,9 +1,9 @@
 import type { MobileTextKey } from "@openbot/i18n/mobile";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useUniwind } from "uniwind";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { SettingsSwitch } from "@/features/settings/components/settings-controls";
-import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import {
   loadQuickActionChoice,
@@ -27,21 +27,18 @@ export function QuickActionsSettingsScreen() {
   const { t } = useText();
   const { theme } = useUniwind();
   const kinds = useQuickActionChoice((state) => state.kinds);
-  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     loadQuickActionChoice();
   }, []);
   const full = (kinds?.length ?? 0) >= QUICK_ACTION_LIMIT;
   function save(kind: QuickActionKind, enabled: boolean) {
-    setError(null);
-    void saveQuickActionKind(kind, enabled).catch(() => {
-      setError(t("mobile.settings.saveFailed"));
-      void haptics.notification("error");
+    void saveQuickActionKind(kind, enabled).catch((error: unknown) => {
+      showFailureAlert(error, "settings", t("mobile.settings.saveFailed"));
     });
   }
   return (
     <SettingsContent>
-      <SettingsSection footer={error ?? t("mobile.settings.quickActions.footer", { count: QUICK_ACTION_LIMIT })}>
+      <SettingsSection footer={t("mobile.settings.quickActions.footer", { count: QUICK_ACTION_LIMIT })}>
         {QUICK_ACTION_KINDS.map((kind) => {
           const on = kinds?.includes(kind) ?? false;
           return (

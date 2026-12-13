@@ -50,6 +50,7 @@ export const messages = defineMessages("mobile.marketplace", {
   "mobile.marketplace.loadMore": "Load more",
   "mobile.marketplace.installFailed": "The install did not complete.",
   "mobile.marketplace.listing.notFound": "This listing is not in the Marketplace now.",
+  "mobile.marketplace.listing.loadFailed": "Could not load this listing.",
   "mobile.marketplace.listing.creator": "By {name}",
   "mobile.marketplace.facts.installs": "Installs",
   "mobile.marketplace.facts.category": "Category",
@@ -63,8 +64,6 @@ export const messages = defineMessages("mobile.marketplace", {
   "mobile.marketplace.facts.accessNone": "No sign-in",
   "mobile.marketplace.facts.accessMac": "Mac only",
   "mobile.marketplace.permission.admin": "Only owners and admins can install from the Marketplace.",
-  "mobile.marketplace.permission.unavailable":
-    "This server is offline, or its OpenBot is too old for this. Update OpenBot on the computer that runs it.",
   "mobile.marketplace.error.agentUnsupported": "Update OpenBot on the server to add agents from the Marketplace.",
   "mobile.marketplace.error.agentUpdateUnsupported":
     "Update OpenBot on the server to update agents from the Marketplace.",
@@ -84,6 +83,7 @@ export const messages = defineMessages("mobile.marketplace", {
   "mobile.marketplace.skill.add": "Add skill",
   "mobile.marketplace.skill.adding": "Adding skill",
   "mobile.marketplace.skill.chooseAgents": "Choose agents",
+  "mobile.marketplace.skill.loadFailed": "Could not load the skill.",
   "mobile.marketplace.skill.addNamed": "Add {name} to",
   "mobile.marketplace.skill.addToHint": "Select the agents that get this skill.",
   "mobile.marketplace.skill.hasIt": "Added",

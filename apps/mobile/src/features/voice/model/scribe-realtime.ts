@@ -34,6 +34,7 @@ export class ScribeRealtimeSession {
 
   constructor(options: {
     token: string;
+    language: string | null;
     onText: (text: string) => void;
     onFailure: (failure: ScribeFailure) => void;
   }) {
@@ -43,6 +44,7 @@ export class ScribeRealtimeSession {
     url.searchParams.set("model_id", "scribe_v2_realtime");
     url.searchParams.set("audio_format", "pcm_16000");
     url.searchParams.set("commit_strategy", "vad");
+    if (options.language) url.searchParams.set("language_code", options.language);
     url.searchParams.set("token", options.token);
     this.#socket = new WebSocket(url.toString());
     this.#socket.onmessage = (event) => {

@@ -28,6 +28,16 @@ export const messages = {
   "error.marketplace.secretInInstructions": "นำข้อมูลลับหรืออีเมลออกจากคำสั่งก่อนเผยแพร่",
   "error.marketplace.secretInRoutine": "นำข้อมูลลับหรืออีเมลออกจากงานประจำ “{name}” ก่อนเผยแพร่",
   "error.marketplace.secretInSkill": "นำข้อมูลลับหรืออีเมลออกจากสกิล “{name}” ก่อนเผยแพร่",
+  "error.marketplace.savedSecretInName":
+    "คำในชื่อเป็นหรือมีรหัสผ่านหรือข้อมูลลับอื่นที่ OpenBot เก็บไว้ เปลี่ยนคำนั้นหรือข้อมูลลับนั้น แล้วเผยแพร่อีกครั้ง",
+  "error.marketplace.savedSecretInTitle":
+    "คำในหัวข้อเป็นหรือมีรหัสผ่านหรือข้อมูลลับอื่นที่ OpenBot เก็บไว้ เปลี่ยนคำนั้นหรือข้อมูลลับนั้น แล้วเผยแพร่อีกครั้ง",
+  "error.marketplace.savedSecretInInstructions":
+    "คำในคำสั่งเป็นหรือมีรหัสผ่านหรือข้อมูลลับอื่นที่ OpenBot เก็บไว้ เปลี่ยนคำนั้นหรือข้อมูลลับนั้น แล้วเผยแพร่อีกครั้ง",
+  "error.marketplace.savedSecretInRoutine":
+    "คำในงานประจำ “{name}”เป็นหรือมีรหัสผ่านหรือข้อมูลลับอื่นที่ OpenBot เก็บไว้ เปลี่ยนคำนั้นหรือข้อมูลลับนั้น แล้วเผยแพร่อีกครั้ง",
+  "error.marketplace.savedSecretInSkill":
+    "คำในสกิล “{name}”เป็นหรือมีรหัสผ่านหรือข้อมูลลับอื่นที่ OpenBot เก็บไว้ เปลี่ยนคำนั้นหรือข้อมูลลับนั้น แล้วเผยแพร่อีกครั้ง",
   "error.marketplace.catalogLoadFailed": "โหลดมาร์เก็ตเพลสไม่สำเร็จ ลองอีกครั้ง",
   "error.marketplace.templateUnreadable": "ไม่สามารถอ่านเอเจนต์ที่แชร์นี้ได้ เจ้าของอาจนำออกแล้ว",
 } as const satisfies PartialTranslation<typeof source>;

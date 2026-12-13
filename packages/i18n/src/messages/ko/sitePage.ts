@@ -35,7 +35,7 @@ export const messages = {
   "sitePage.connect.failure.exchange": "{name}에서 연결을 확인하지 않았어요. 다시 시도해 주세요.",
   "sitePage.connect.failure.enterprise": "조직 전체가 아니라 Slack 워크스페이스 하나를 연결해 주세요.",
   "sitePage.connect.failure.takenSlack":
-    "다른 OpenBot 서버가 이미 이 Slack 워크스페이스에 응답하고 있어요. 해당 서버에서 연결을 해제한 다음 다시 시도해 주세요.",
+    "다른 OpenBot 서버가 이미 이 Slack 워크스페이스에 응답하고 있어요. 해당 서버에서 연결을 해제하거나 Slack 관리자에게 워크스페이스에서 OpenBot 앱을 제거해 달라고 요청하세요. 그런 다음 다시 시도해 주세요.",
   "sitePage.connect.failure.takenDiscord":
     "다른 OpenBot 서버가 이미 이 Discord 서버에 응답하고 있어요. 해당 서버에서 연결을 해제한 다음 다시 시도해 주세요.",
   "sitePage.connect.failure.unavailable": "지금은 OpenBot이 {name}에 연결할 수 없어요. 나중에 다시 시도해 주세요.",
@@ -106,6 +106,11 @@ export const messages = {
   "sitePage.report.sentTitle": "신고를 보냈어요",
   "sitePage.report.sentBody": "감사합니다. 신고를 받았어요.",
   "sitePage.report.home": "홈 페이지로 이동",
+  "sitePage.artifact.unavailablePageTitle": "아티팩트를 사용할 수 없음 — OpenBot",
+  "sitePage.artifact.unavailableTitle": "이 아티팩트를 사용할 수 없습니다",
+  "sitePage.artifact.goneBody": "소유자가 삭제했거나, 만료되었거나, OpenBot이 차단했습니다.",
+  "sitePage.artifact.missingBody": "링크가 올바르지 않습니다. 소유자에게 새 링크를 요청하세요.",
+  "sitePage.artifact.home": "홈 페이지로 이동",
   "sitePage.pricing.title": "OpenBot 요금",
   "sitePage.pricing.description": "호스팅 서버와 팀용 라이선스. 내 컴퓨터에서 개인용으로 사용하면 OpenBot은 무료예요.",
   "sitePage.pricing.imageAlt": "“Small team. Bright ideas.” 유리 돔 안에 있는 OpenBot 에이전트 세 명",

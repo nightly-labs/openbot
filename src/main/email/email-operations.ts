@@ -52,6 +52,7 @@ export interface EmailOperations {
   settings(): Effect.Effect<EmailSettings, EmailError>;
   setSettings(input: EmailSettings): Effect.Effect<EmailSettings, EmailError>;
   overview(): Effect.Effect<EmailOverview, EmailError>;
+  defaultAccountId(): string | null;
   detect(input: EmailDetectInput): Effect.Effect<EmailDetectResult, EmailError>;
   addAccount(input: EmailAccountInput): Effect.Effect<EmailAccountResult, EmailError>;
   updateAccount(patch: EmailAccountPatch): Effect.Effect<EmailAccountResult, EmailError>;

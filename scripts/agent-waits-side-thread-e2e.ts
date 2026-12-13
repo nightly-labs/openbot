@@ -126,6 +126,10 @@ const scheduler = new RoutineScheduler({
     waitThread: (agentId, taskId) => tasks.waitThread(agentId, taskId),
     queueHold: () => null,
     routineDeleted: () => Effect.void,
+    checkScriptSkips: () => Effect.succeed(false),
+    forkRun: (run) => {
+      Effect.runFork(run);
+    },
   },
 });
 

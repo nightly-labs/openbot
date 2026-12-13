@@ -11,12 +11,17 @@ export const messages = {
     "{provider} no puede conectarse a su servidor. Reintento {attempt} de {maxAttempts}.",
   "status.provider.retryServerError":
     "El servidor de {provider} está ocupado o tiene un error. Reintento {attempt} de {maxAttempts}.",
+  "status.provider.retryUnreachableAgain": "{provider} no puede conectarse a su servidor y lo intenta de nuevo.",
+  "status.provider.retryServerErrorAgain":
+    "El servidor de {provider} está ocupado o tiene un error. {provider} lo intenta de nuevo.",
   "status.provider.modelRetryUnreachable":
     "{provider} no puede conectarse al proveedor del modelo. Lo intenta de nuevo: intento {attempt}.",
   "status.provider.modelRetryServerError":
     "El proveedor del modelo está ocupado o tiene un error. {provider} lo intenta de nuevo: intento {attempt}.",
   "status.provider.modelRetryOutOfMemory":
     "El servidor del modelo se quedó sin memoria para este chat. {provider} lo intenta de nuevo: intento {attempt}. Un chat nuevo necesita menos memoria.",
+  "status.provider.modelRetryRateLimited":
+    "El proveedor del modelo limita el número de solicitudes. {provider} lo intenta de nuevo: intento {attempt}.",
   "status.provider.endpointRetryNotFound":
     "OpenBot no encuentra {host}, la dirección de «{provider}». Lo intenta de nuevo: intento {attempt}.",
   "status.provider.endpointRetryRefused":

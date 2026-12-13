@@ -55,10 +55,10 @@ function withNoMemorySite(before: Contents): Contents {
   };
 }
 
-function withChatRunPlace(tables: Contents): Contents {
+function withLaterRoutineColumns(tables: Contents): Contents {
   const routines = tables.projection_agent_routines;
   return routines
-    ? { ...tables, projection_agent_routines: routines.map((row) => ({ ...row, run_in: "chat" })) }
+    ? { ...tables, projection_agent_routines: routines.map((row) => ({ ...row, run_in: "chat", check_script: null })) }
     : tables;
 }
 
@@ -76,7 +76,7 @@ describe("agent wait migration", () => {
       const before = contents(db);
       migrateOpenBotDatabase(db);
       expect(contents(db)).toEqual({
-        ...withNoMemorySite(withChatRunPlace(before)),
+        ...withNoMemorySite(withLaterRoutineColumns(before)),
         agent_waits: [],
         projection_messaging_memories: [],
         routine_result_deliveries: [],
@@ -107,12 +107,13 @@ describe("agent wait migration", () => {
         projection_messaging_history: [],
         ...CRM_TABLES_AFTER_MIGRATION,
         ...THREAD_EVENT_COMPACTION_TABLES_AFTER_MIGRATION,
+        thread_file_history: [],
         projection_pinned_thread_messages: [],
         sync_message_changes: [],
 
         projection_mailbox_idempotency: [],
       });
-      expect(db.prepare("SELECT MAX(version) AS version FROM schema_migrations").get()).toEqual({ version: 74 });
+      expect(db.prepare("SELECT MAX(version) AS version FROM schema_migrations").get()).toEqual({ version: 78 });
       expect(db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
       expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
       expect(db.prepare("PRAGMA integrity_check").get()).toEqual({ integrity_check: "ok" });
@@ -132,7 +133,7 @@ describe("agent wait migration", () => {
     db.exec("DROP TRIGGER fail_marker");
     migrateOpenBotDatabase(db);
     expect(contents(db)).toEqual({
-      ...withNoMemorySite(withChatRunPlace(before)),
+      ...withNoMemorySite(withLaterRoutineColumns(before)),
       agent_waits: [],
       projection_messaging_memories: [],
       routine_result_deliveries: [],
@@ -163,6 +164,7 @@ describe("agent wait migration", () => {
       projection_messaging_history: [],
       ...CRM_TABLES_AFTER_MIGRATION,
       ...THREAD_EVENT_COMPACTION_TABLES_AFTER_MIGRATION,
+      thread_file_history: [],
       projection_pinned_thread_messages: [],
       sync_message_changes: [],
 
@@ -173,9 +175,9 @@ describe("agent wait migration", () => {
   it("rejects newer and incomplete migration histories before it creates the table", () => {
     const db = databaseAtWithSeed(33);
     const before = contents(db);
-    db.exec("INSERT INTO schema_migrations VALUES(75,'now')");
+    db.exec("INSERT INTO schema_migrations VALUES(79,'now')");
     expect(() => migrateOpenBotDatabase(db)).toThrow("newer than this application supports");
-    db.exec("DELETE FROM schema_migrations WHERE version=75; DELETE FROM schema_migrations WHERE version=20");
+    db.exec("DELETE FROM schema_migrations WHERE version= 79; DELETE FROM schema_migrations WHERE version=20");
     expect(() => migrateOpenBotDatabase(db)).toThrow("missing version 20");
     expect(contents(db)).toEqual(before);
     expect(waitTables(db)).toEqual([]);

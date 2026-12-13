@@ -9,9 +9,17 @@ import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createSignal, Match, onCleanup, Show, Switch } from "solid-js";
 import { APP_SIGN_IN_NUMBER, AppSignInFailed, type AppSignInResult, AppSignInWaiting } from "./AppSignInCard";
-import { endSession, SignInIssue, signInOutcome, signInWithWeb } from "./account";
+import {
+  type ConnectionBlock,
+  endSession,
+  requestAccountApiAccess,
+  SignInIssue,
+  signInOutcome,
+  signInWithWeb,
+} from "./account";
 import { type SignInMethod, track } from "./analytics";
 import { startAppSignIn, waitForAppApproval } from "./app-sign-in";
+import { ConnectedNotice, ConnectionNotice } from "./ConnectionNotice";
 import type { ExtensionSession } from "./extension-storage";
 
 const PRODUCT_NAME = "OpenBot";
@@ -19,6 +27,8 @@ const MINUTE_SECONDS = 60;
 
 interface SignInScreenProps {
   login: CentralAuthState;
+  connectionBlock: ConnectionBlock | null;
+  apiHost: string;
   onRetry: () => Promise<void>;
   onRequestEmailCode: (email: string) => Promise<void>;
   onVerifyEmailCode: (challengeId: string, code: string, referralCode?: string) => Promise<void>;
@@ -27,6 +37,11 @@ interface SignInScreenProps {
 }
 
 type Step = "start" | "waiting" | AppSignInResult | "approved";
+
+interface BlockedStep {
+  block: ConnectionBlock;
+  retry: () => Promise<void>;
+}
 
 interface SentRequest {
   email: string;
@@ -64,7 +79,10 @@ export function SignInScreen(props: SignInScreenProps) {
   const { t, sourceText } = useText();
   const [withCode, setWithCode] = createSignal(false);
   const [busy, setBusy] = createSignal<"web" | "app" | null>(null);
-  const [issue, setIssue] = createSignal<string | null>(null);
+  const [ownIssue, setIssue] = createSignal<string | null | undefined>(undefined);
+  const [ownBlocked, setBlocked] = createSignal<BlockedStep | null | undefined>(undefined);
+  const [fixing, setFixing] = createSignal(false);
+  const [connected, setConnected] = createSignal(false);
   const [email, setEmail] = createSignal("");
   const [step, setStep] = createSignal<Step>("start");
   const [sent, setSent] = createSignal<SentRequest | null>(null);
@@ -86,14 +104,61 @@ export function SignInScreen(props: SignInScreenProps) {
     return error instanceof Error ? error.message : t("extension.signIn.failed");
   }
 
+  const issue = () => {
+    const own = ownIssue();
+    if (own !== undefined) return own;
+    return props.login.status === "error" ? sourceText(props.login.issue.message) : null;
+  };
+
+  const blocked = (): BlockedStep | null => {
+    const own = ownBlocked();
+    if (own !== undefined) return own;
+    return props.login.status === "error" && props.connectionBlock
+      ? { block: props.connectionBlock, retry: props.onRetry }
+      : null;
+  };
+
+  function clearIssue() {
+    setIssue(null);
+    setBlocked(null);
+    setConnected(false);
+  }
+
+  function showFailure(error: unknown, retry: () => Promise<void>) {
+    const block = error instanceof SignInIssue ? error.block : null;
+    setIssue(block ? null : issueText(error));
+    setBlocked(block ? { block, retry } : null);
+  }
+
+  async function fixConnection(step: BlockedStep) {
+    setFixing(true);
+    try {
+      if (step.block === "access" && !(await requestAccountApiAccess())) return;
+      const startup = step.retry === props.onRetry;
+      if (startup) {
+        setIssue(undefined);
+        setBlocked(undefined);
+      }
+      await step.retry();
+      setConnected(startup && blocked() === null && issue() === null);
+    } finally {
+      setFixing(false);
+    }
+  }
+
+  async function retryWithAccess() {
+    await requestAccountApiAccess();
+    await props.onRetry();
+  }
+
   async function signIn() {
     setBusy("web");
-    setIssue(null);
+    clearIssue();
     try {
       await props.onSignedIn(await signInWithWeb(), "web");
     } catch (error) {
       void track("account_sign_in_completed", { method: "web", ...signInOutcome(error) });
-      setIssue(issueText(error));
+      showFailure(error, signIn);
     } finally {
       setBusy(null);
     }
@@ -106,7 +171,7 @@ export function SignInScreen(props: SignInScreenProps) {
     const current = new AbortController();
     attempt = current;
     setBusy("app");
-    setIssue(null);
+    clearIssue();
     try {
       const request = await startAppSignIn(address);
       setBusy(null);
@@ -128,7 +193,7 @@ export function SignInScreen(props: SignInScreenProps) {
       setBusy(null);
       if (current.signal.aborted) return;
       void track("account_sign_in_completed", { method: "app", ...signInOutcome(error) });
-      setIssue(issueText(error));
+      showFailure(error, sendToApps);
       setStep("start");
     }
   }
@@ -177,7 +242,24 @@ export function SignInScreen(props: SignInScreenProps) {
             void sendToApps();
           }}
         >
-          <Show when={issue()}>
+          <Show
+            when={blocked()}
+            fallback={
+              <Show when={connected()}>
+                <ConnectedNotice />
+              </Show>
+            }
+          >
+            {(step) => (
+              <ConnectionNotice
+                block={step().block}
+                host={props.apiHost}
+                busy={fixing() || busy() !== null}
+                onFix={() => void fixConnection(step())}
+              />
+            )}
+          </Show>
+          <Show when={!blocked() && issue()}>
             {(text) => (
               <p class="account-login-error" role="alert">
                 {text()}
@@ -248,7 +330,7 @@ export function SignInScreen(props: SignInScreenProps) {
           <AccountLogin
             variant={variant}
             state={props.login}
-            onRetry={props.onRetry}
+            onRetry={retryWithAccess}
             onRequestEmailCode={props.onRequestEmailCode}
             onVerifyEmailCode={props.onVerifyEmailCode}
             onReset={props.onReset}

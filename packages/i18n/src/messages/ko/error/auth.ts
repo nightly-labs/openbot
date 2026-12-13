@@ -20,7 +20,9 @@ export const messages = {
   "error.auth.serviceStatus": "계정 서비스에서 오류({status})가 발생했어요. 나중에 다시 시도해 주세요.",
   "error.auth.invalidHostedServer": "계정 서비스가 올바르지 않은 호스팅 서버를 반환했어요.",
   "error.auth.invalidServerClaim": "계정 서비스가 올바르지 않은 서버 코드를 반환했어요.",
+  "error.auth.invalidAccountDeletion": "계정 서비스가 올바르지 않은 계정 삭제 상태를 반환했어요.",
   "error.auth.codeNotSent": "OpenBot이 로그인 코드를 보내지 못했어요.",
+  "error.auth.emailUndeliverable": "이 주소로 보낸 이메일이 반송되었어요. 주소를 확인하거나 다른 이메일을 사용하세요.",
   "error.auth.deliveryTimeout":
     "OpenBot이 전송 여부를 제때 확인하지 못했어요. 코드가 도착할 수도 있으니, 다시 보내기 전에 전송 여부를 확인해 주세요.",
   "error.auth.deliveryInterrupted":

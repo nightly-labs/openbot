@@ -7,6 +7,7 @@ import type { AgentClient } from "../src/backend/agent-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { type AppServerNotification, getString, isRecord } from "../src/backend/protocol";
 import { requireProviderDriver } from "../src/backend/provider-drivers";
+import { completeLines } from "./complete-lines";
 
 const out = resolve(import.meta.dirname, "../.openbot-build/acp-audio-input-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-acp-audio-"));
@@ -76,8 +77,7 @@ const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
 async function promptLog(path: string): Promise<Block[][]> {
   const content = await readFile(path, "utf8").catch(() => "");
-  return content
-    .split("\n")
+  return completeLines(content)
     .filter(Boolean)
     .map((line) => JSON.parse(line))
     .filter((entry) => entry.event === "prompt")
@@ -88,7 +88,7 @@ async function childPids(paths: string[]): Promise<number[]> {
   const pids: number[] = [];
   for (const path of paths) {
     const content = await readFile(path, "utf8").catch(() => "");
-    for (const line of content.split("\n").filter(Boolean)) {
+    for (const line of completeLines(content).filter(Boolean)) {
       const entry = JSON.parse(line);
       if (entry.event === "start") pids.push(entry.pid);
     }

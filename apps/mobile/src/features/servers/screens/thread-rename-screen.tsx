@@ -44,6 +44,7 @@ export function ThreadRenameScreen() {
   const [saving, setSaving] = useState(false);
   const [finished, setFinished] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorCause, setErrorCause] = useState<unknown>();
   const pending = useRef(false);
   const trimmed = title.trim();
   const dirty = trimmed !== initialTitle.trim();
@@ -74,6 +75,7 @@ export function ThreadRenameScreen() {
     } catch (cause) {
       void haptics.notification("error");
       setError(errorMessage(cause, t("mobile.chat.threads.error.rename")));
+      setErrorCause(cause);
       pending.current = false;
       setSaving(false);
     }
@@ -117,7 +119,7 @@ export function ThreadRenameScreen() {
       {!available && !list.isPending ? (
         <Typography.Paragraph className="text-muted">{t("mobile.chat.threads.renameUnavailable")}</Typography.Paragraph>
       ) : null}
-      <SaveError error={error} />
+      <SaveError error={error} cause={errorCause} />
     </SheetScrollView>
   );
 }

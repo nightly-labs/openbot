@@ -25,6 +25,7 @@ interface TransferPreferences {
   hiddenWorks?: boolean;
   notificationLevel?: ServerNotificationLevel;
   pinned?: boolean;
+  folderPinned?: boolean;
   autoApprove?: boolean;
   apiKeyNames?: string[];
   folderCount?: number;
@@ -37,6 +38,8 @@ export interface TransferPreferencePort {
   setNotificationLevel(agentId: string, level: ServerNotificationLevel): Effect.Effect<unknown, unknown>;
   pinned(agentId: string): boolean;
   pin(agentId: string): Effect.Effect<unknown, unknown>;
+  folderPinned(agentId: string): boolean;
+  folderPin(agentId: string): Effect.Effect<unknown, unknown>;
   autoApproves(agentId: string): boolean;
   setAutoApprove(agentId: string, autoApprove: boolean): Effect.Effect<unknown, unknown>;
   apiKeyNames(agentId: string): Effect.Effect<string[], unknown>;
@@ -66,6 +69,7 @@ export const readPreferences = Effect.fn("InstanceTransfer.readPreferences")(fun
     ...(agent.hiddenAt ? { hidden: true, hiddenWorks: true } : {}),
     ...(level ? { notificationLevel: level } : {}),
     ...(port.pinned(agent.id) ? { pinned: true } : {}),
+    ...(port.folderPinned(agent.id) ? { folderPinned: true } : {}),
     autoApprove: port.autoApproves(agent.id),
     ...(apiKeyNames.length > 0 ? { apiKeyNames: apiKeyNames.slice(0, API_KEY_NAMES) } : {}),
     ...(agent.additionalFolders?.length ? { folderCount: agent.additionalFolders.length } : {}),
@@ -112,6 +116,7 @@ export const applyPreferences = Effect.fn("InstanceTransfer.applyPreferences")(f
     if (isServerNotificationLevel(value.notificationLevel))
       yield* step(port.setNotificationLevel(agent.id, value.notificationLevel));
     if (value.pinned === true) yield* step(port.pin(agent.id));
+    if (value.folderPinned === true) yield* step(port.folderPin(agent.id));
   }
   if (port && value.autoApprove === false && port.autoApproves(agent.id))
     yield* step(port.setAutoApprove(agent.id, false));

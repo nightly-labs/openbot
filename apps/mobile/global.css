@@ -58,6 +58,12 @@
   .button__label--variant-primary {
     color: var(--color-action-foreground);
   }
+
+  .button__label--variant-secondary {
+    color: var(--color-default-foreground);
+    font-family: var(--font-semibold);
+    font-weight: 600;
+  }
 }
 
 @layer theme {

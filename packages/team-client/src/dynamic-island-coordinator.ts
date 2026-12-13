@@ -29,11 +29,15 @@ type ServerRuntime = DynamicIslandPresentationInput & {
   dismissedFailures: Map<string, string>;
   rawMessageBodies: Map<string, string>;
   receivedRuntimeSnapshot: boolean;
+  attentionComplete: boolean;
   planSteps: AgentRuntimePlanStep[];
 };
 
+const NO_QUIET_AGENTS: ReadonlySet<string> = new Set();
+
 export class DynamicIslandCoordinator {
   readonly #servers = new Map<string, ServerRuntime>();
+  readonly #quietAgentIds = new Map<string, ReadonlySet<string>>();
   readonly #text: () => DynamicIslandText;
 
   constructor(text: () => DynamicIslandText) {
@@ -75,6 +79,7 @@ export class DynamicIslandCoordinator {
       else resolvedPrompts.delete(agentId);
     }
     const dismissedFailures = previous?.dismissedFailures ?? new Map();
+    const hiddenAgentIds = input.hiddenAgentIds ?? previous?.hiddenAgentIds;
     for (const [agentId, turnId] of dismissedFailures) {
       if (input.failedTurns[agentId] !== turnId) dismissedFailures.delete(agentId);
     }
@@ -107,6 +112,7 @@ export class DynamicIslandCoordinator {
     }
     this.#servers.set(input.serverId, {
       ...input,
+      ...(hiddenAgentIds ? { hiddenAgentIds } : {}),
       activeTurns: { ...input.activeTurns },
       queues: { ...input.queues },
       unreadReplies: { ...input.unreadReplies },
@@ -125,6 +131,7 @@ export class DynamicIslandCoordinator {
       dismissedFailures,
       rawMessageBodies,
       receivedRuntimeSnapshot: previous?.receivedRuntimeSnapshot ?? false,
+      attentionComplete: previous?.attentionComplete ?? false,
       planSteps: previous?.planSteps ?? [],
     });
   }
@@ -139,13 +146,22 @@ export class DynamicIslandCoordinator {
 
   mutedAgentIds(serverId: string): ReadonlySet<string> {
     const agents = this.#servers.get(serverId)?.agents ?? [];
-    return new Set(agents.filter((agent) => !agent.notifications).map((agent) => agent.id));
+    const quiet = this.#quietAgentIds.get(serverId);
+    return new Set(agents.filter((agent) => !agent.notifications || quiet?.has(agent.id)).map((agent) => agent.id));
+  }
+
+  setQuietAgentIds(serverId: string, agentIds: ReadonlySet<string>): void {
+    if (agentIds.size === 0) this.#quietAgentIds.delete(serverId);
+    else this.#quietAgentIds.set(serverId, agentIds);
   }
 
   retainServers(serverIds: readonly string[]): void {
     const retained = new Set(serverIds);
     for (const serverId of this.#servers.keys()) {
       if (!retained.has(serverId)) this.#servers.delete(serverId);
+    }
+    for (const serverId of this.#quietAgentIds.keys()) {
+      if (!retained.has(serverId)) this.#quietAgentIds.delete(serverId);
     }
   }
 
@@ -280,6 +296,16 @@ export class DynamicIslandCoordinator {
     }
   }
 
+  requestClosed(action: Extract<DynamicIslandAction, { type: "answer-prompt" | "respond-approval" }>): boolean {
+    const runtime = this.#servers.get(action.serverId);
+    if (!runtime?.attentionComplete) return false;
+    const pending =
+      action.type === "answer-prompt"
+        ? runtime.pendingPrompts[action.agentId]
+        : runtime.pendingApprovals[action.agentId];
+    return pending === undefined;
+  }
+
   resolveAction(action: DynamicIslandAction): void {
     if (action.type === "open-app") return;
     const runtime = this.#servers.get(action.serverId);
@@ -349,7 +375,11 @@ export class DynamicIslandCoordinator {
     const ordered = serverOrder.flatMap((serverId) => {
       const stored = this.#servers.get(serverId);
       if (!stored) return [];
-      const runtime = { ...stored, failedTurns: undismissedFailures(stored) };
+      const runtime = {
+        ...stored,
+        failedTurns: undismissedFailures(stored),
+        quietAgentIds: this.#quietAgentIds.get(serverId) ?? NO_QUIET_AGENTS,
+      };
       attentionCount += countDynamicIslandAttention(runtime, text);
       return [createDynamicIslandPresentation(runtime, text)];
     });
@@ -380,6 +410,7 @@ export class DynamicIslandCoordinator {
       dismissedFailures: new Map(),
       rawMessageBodies: new Map(),
       receivedRuntimeSnapshot: false,
+      attentionComplete: false,
       planSteps: [],
     };
     this.#servers.set(serverId, runtime);
@@ -501,6 +532,7 @@ export class DynamicIslandCoordinator {
     const nextRuntime = this.#runtime(serverId);
     nextRuntime.incomingMessageAnchors = incomingMessageAnchors;
     nextRuntime.receivedRuntimeSnapshot = true;
+    nextRuntime.attentionComplete = snapshot.attentionComplete;
   }
 }
 

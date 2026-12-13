@@ -117,6 +117,29 @@ export function createMarketplaceNavigation(): MarketplaceNavigation {
   };
 }
 
+export function connectorOpensSetup(app: MarketplaceApp): boolean {
+  return app.kind === "connector" && (app.connector === "slack" || app.connector === "discord");
+}
+
+export function openAppSetup(nav: MarketplaceNavigation, id: string): void {
+  const view: MarketplaceView = { kind: "app", id, setup: true };
+  const top = nav.state.stack.at(-1);
+  if (top?.kind === "app" && top.id === id)
+    nav.set((draft) => {
+      draft.stack = [...draft.stack.slice(0, -1), view];
+      draft.missingApp = null;
+      draft.missingListing = null;
+    });
+  else nav.go(view);
+}
+
+export function consumeAppSetup(nav: MarketplaceNavigation, id: string): void {
+  nav.set((draft) => {
+    const top = draft.stack.at(-1);
+    if (top?.kind === "app" && top.id === id && top.setup) top.setup = false;
+  });
+}
+
 export function isMarketplaceTab(value: string): value is MarketplaceTab {
   return value === "apps" || value === "agents" || value === "skills";
 }

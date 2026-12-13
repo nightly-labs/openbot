@@ -14,6 +14,7 @@ import { Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useState } from "react";
 import { Linking } from "react-native";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import {
   agentContents,
   confirmDuplicateNames,
@@ -25,7 +26,7 @@ import {
   useReleaseOnClose,
 } from "@/features/servers/components/import-parts";
 import { type PickedZip, pickZipFile } from "@/features/servers/model/transfer-file";
-import { IMPORT_SOURCE_NAMES } from "@/features/servers/screens/server-import-screen";
+import { IMPORT_SOURCE_NAMES, ImportUnavailablePage } from "@/features/servers/screens/server-import-screen";
 import {
   SettingsContent,
   SettingsNote,
@@ -48,20 +49,13 @@ export function ServerImportGuideScreen() {
   const { checkAgentExport, stageAgentImport, applyAgentImport, discardAgentImport } = useMobileWorkspaceActions();
   const [phase, setPhase] = useState<Phase>("guide");
   const [progress, setProgress] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<AgentImportPreview | null>(null);
   const [result, setResult] = useState<RemoteAgentImportResult | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
-  const [linkError, setLinkError] = useState<string | null>(null);
 
   const closed = useReleaseOnClose(preview?.token ?? null, discardAgentImport, serverId);
 
-  if (!canImportAgents(serverId))
-    return (
-      <SettingsContent>
-        <SettingsNote>{t("mobile.server.import.unavailable")}</SettingsNote>
-      </SettingsContent>
-    );
+  if (!canImportAgents(serverId)) return <ImportUnavailablePage serverId={serverId} />;
 
   const name = IMPORT_SOURCE_NAMES[source];
   const hermes = source === "hermes-agent";
@@ -76,7 +70,6 @@ export function ServerImportGuideScreen() {
   async function choose() {
     const open = preview;
     setPhase("reading");
-    setError(null);
     setProgress(null);
     let file: PickedZip | null = null;
     try {
@@ -85,8 +78,12 @@ export function ServerImportGuideScreen() {
     } catch (caught) {
       file?.release();
       setPhase(open ? "review" : "guide");
-      setError(errorMessage(caught, t("mobile.server.import.readFailed")));
-      void haptics.notification("error");
+      showFailureAlert(
+        caught,
+        "team",
+        t("mobile.server.import.readFailed"),
+        errorMessage(caught, t("mobile.server.drawer.actionFailed")),
+      );
       return;
     }
     if (!file) {
@@ -111,8 +108,12 @@ export function ServerImportGuideScreen() {
       if (closed.current) return;
       setPreview(null);
       setPhase("guide");
-      setError(errorMessage(caught, t("mobile.server.import.readFailed")));
-      void haptics.notification("error");
+      showFailureAlert(
+        caught,
+        "team",
+        t("mobile.server.import.readFailed"),
+        errorMessage(caught, t("mobile.server.drawer.actionFailed")),
+      );
     } finally {
       file.release();
       setProgress(null);
@@ -122,7 +123,6 @@ export function ServerImportGuideScreen() {
   async function apply(keys: string[], channelKeys: string[]) {
     if (!preview) return;
     setPhase("importing");
-    setError(null);
     try {
       const done = await applyAgentImport({ token: preview.token, keys, channelKeys }, serverId);
       setPreview(null);
@@ -132,8 +132,12 @@ export function ServerImportGuideScreen() {
     } catch (caught) {
       setPreview(null);
       setPhase("guide");
-      setError(errorMessage(caught, t("mobile.server.import.applyFailed")));
-      void haptics.notification("error");
+      showFailureAlert(
+        caught,
+        "team",
+        t("mobile.server.import.applyFailed"),
+        errorMessage(caught, t("mobile.server.drawer.actionFailed")),
+      );
     }
   }
 
@@ -158,7 +162,6 @@ export function ServerImportGuideScreen() {
           reading={phase === "reading"}
           importing={phase === "importing"}
           progress={progress}
-          error={error}
           onChoose={() => void choose()}
           onImport={(keys, channelKeys) => void apply(keys, channelKeys)}
         />
@@ -187,16 +190,12 @@ export function ServerImportGuideScreen() {
           </SettingsRow>
         </SettingsSection>
       ) : (
-        <SettingsSection
-          title={t("mobile.server.import.grokStep1")}
-          footer={linkError ?? t("mobile.server.import.agentNote")}
-        >
+        <SettingsSection title={t("mobile.server.import.grokStep1")} footer={t("mobile.server.import.agentNote")}>
           <SettingsRow
             supportingText={t("mobile.server.import.agentMeta")}
             onPress={() => {
-              setLinkError(null);
-              void Linking.openURL(GROK_BOT_EXPORT_URL).catch(() =>
-                setLinkError(currentText().t("mobile.server.import.openAgentFailed")),
+              void Linking.openURL(GROK_BOT_EXPORT_URL).catch((caught: unknown) =>
+                showFailureAlert(caught, "other", currentText().t("mobile.server.import.openAgentFailed")),
               );
             }}
           >
@@ -217,7 +216,7 @@ export function ServerImportGuideScreen() {
           <Typography.Paragraph selectable>{prompt}</Typography.Paragraph>
         </SettingsRow>
       </SettingsSection>
-      <SettingsSection title={t("mobile.server.import.step3")} footer={error ?? t("mobile.server.import.chooseNote")}>
+      <SettingsSection title={t("mobile.server.import.step3")} footer={t("mobile.server.import.chooseNote")}>
         <SettingsRow disclosure={false} disabled={busy} onPress={() => void choose()}>
           <Typography.Paragraph className="text-accent">
             {phase !== "reading"
@@ -246,7 +245,6 @@ function ImportReview({
   reading,
   importing,
   progress,
-  error,
   onChoose,
   onImport,
 }: {
@@ -255,7 +253,6 @@ function ImportReview({
   reading: boolean;
   importing: boolean;
   progress: number | null;
-  error: string | null;
   onChoose: () => void;
   onImport: (keys: string[], channelKeys: string[]) => void;
 }) {
@@ -315,10 +312,7 @@ function ImportReview({
         pendingLabel={t("mobile.server.import.importing")}
         onSave={confirmAndStart}
       />
-      <SettingsSection
-        title={t("mobile.server.import.reviewTitle", { source: sourceName })}
-        footer={error ?? importLabel}
-      >
+      <SettingsSection title={t("mobile.server.import.reviewTitle", { source: sourceName })} footer={importLabel}>
         <SettingsRow disclosure={false} supportingText={caption}>
           <Typography.Paragraph>{importCount(t, "agent", preview.agents.length)}</Typography.Paragraph>
         </SettingsRow>

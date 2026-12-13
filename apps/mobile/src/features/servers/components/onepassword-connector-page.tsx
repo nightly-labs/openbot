@@ -3,7 +3,6 @@ import { ONEPASSWORD_CONNECTOR_TOKEN_LIMIT } from "@openbot/contracts/team-proto
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Typography } from "heroui-native";
 import { useState } from "react";
-import { Alert } from "react-native";
 import { ConnectorError, ConnectorHeader, ConnectorLoading } from "@/features/servers/components/connector-header";
 import { useConnectorAction } from "@/features/servers/model/use-server-connectors";
 import {
@@ -15,6 +14,7 @@ import {
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileServer } from "@/features/workspace/model/workspace-types";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 
 const STATUS_KEYS = {
@@ -48,7 +48,7 @@ export function OnePasswordConnectorPage({
         if (connected) setToken("");
       });
   const disconnect = () =>
-    Alert.alert(
+    showConfirmSheet(
       t("mobile.server.connectors.onePassword.disconnectTitle"),
       t("mobile.server.connectors.onePassword.disconnectBody", { host }),
       [
@@ -77,7 +77,7 @@ export function OnePasswordConnectorPage({
         status={t(STATUS_KEYS[status.state])}
         description={t("mobile.server.connectors.onePassword.description", { host })}
       />
-      <ConnectorError message={failure} />
+      <ConnectorError message={failure} cause={action.error ?? (status.error ? undefined : query.error)} />
       {status.state === "connected" ? (
         <>
           <SettingsSection

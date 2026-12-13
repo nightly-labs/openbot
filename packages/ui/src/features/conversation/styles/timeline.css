@@ -7,6 +7,11 @@
   padding: 8px 12px var(--openbot-space-6);
 }
 
+:root[data-openbot-draws-on-cpu] .conversation-scroll {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
 .virtual-chat-list {
   position: relative;
   width: 100%;

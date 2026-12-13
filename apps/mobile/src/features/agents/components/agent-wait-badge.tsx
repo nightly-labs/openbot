@@ -38,10 +38,15 @@ export function agentListStateLabel(
   label: string,
   waitReason: MobileAgentWaitReason | undefined,
   unreadCount: number,
+  unreadInThreads = false,
 ): string {
   if (waitReason) return t("mobile.agent.list.withState", { label, state: t(AGENT_WAIT_STATE[waitReason]) });
-  if (unreadCount > 0)
-    return t("mobile.agent.list.withState", { label, state: t("mobile.agent.list.unread", { count: unreadCount }) });
+  if (unreadCount > 0) {
+    const state = t(unreadInThreads ? "mobile.agent.list.unreadThreads" : "mobile.agent.list.unread", {
+      count: unreadCount,
+    });
+    return t("mobile.agent.list.withState", { label, state });
+  }
   return label;
 }
 

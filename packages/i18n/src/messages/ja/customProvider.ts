@@ -7,7 +7,6 @@ export const messages = {
     "このサーバーにエージェントをインストールします。ランタイムを削除しても、エージェントの設定、認証情報、会話は残ります。",
   "customProvider.registry.search": "レジストリを検索",
   "customProvider.registry.empty": "この検索に一致するエージェントはありません。",
-  "customProvider.registry.agentId": "カスタムエージェント ID",
   "customProvider.registry.install": "インストール",
   "customProvider.registry.update": "アップデート",
   "customProvider.registry.remove": "ランタイムを削除",

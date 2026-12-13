@@ -55,6 +55,7 @@ export const messages = {
   "mobile.browser.notice.navigateFailed": "La page n’a pas répondu. Réessayez.",
   "mobile.browser.notice.openTabFailed": "Impossible d’ouvrir un nouvel onglet.",
   "mobile.browser.notice.closeTabFailed": "Impossible de fermer l’onglet.",
+  "mobile.browser.notice.copyLinkFailed": "Impossible de copier le lien.",
   "mobile.browser.help.title": "Utiliser le navigateur",
   "mobile.browser.help.movingAround": "Se déplacer",
   "mobile.browser.help.scroll.title": "Faire défiler",

@@ -1,10 +1,10 @@
 {
-  "version": "0.84.0",
+  "version": "0.88.0",
   "highlights": [
-    "Update each joined server to this version too, so that the Dashboard, the new notification settings and Early access work there.",
-    "Ask an agent to put charts, numbers and notes on the new Dashboard page, and let cards update by themselves at no cost.",
-    "Choose which notifications you get on all your servers, with exceptions for a server, an agent or a channel.",
-    "Turn on Early access in Settings to get each release before most computers get it.",
-    "Chats with many code blocks and long group chats open much faster, with no freeze."
+    "Update your joined server to 0.88.0 to use the new server features.",
+    "Chat with the workflow builder next to the workflow canvas, and see each step that it changes.",
+    "Talk to any agent with Gemini Live voice: turn it on in Settings > Voice and add your Gemini API key.",
+    "The Usage page shows how much your ChatGPT, Claude, Gemini and Grok plans save compared with API prices.",
+    "A long chat no longer gets slow after you scroll far up and back down."
   ]
 }

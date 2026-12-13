@@ -85,7 +85,7 @@ export interface MessagingReceiveInput {
 }
 
 export type MessagingReceiveResult =
-  | { status: "queued"; link: MessagingLink; deliveryId: string; waiting: boolean }
+  | { status: "queued"; link: MessagingLink; deliveryId: string; waiting: boolean; merged?: true }
   | { status: "duplicate" }
   | { status: "busy"; link: MessagingLink };
 
@@ -241,6 +241,7 @@ export interface MessagingThreadsHooks {
 const logger = createOpenBotLogger("messaging-threads");
 const AGENT_QUEUE_LIMIT = 20;
 const AUTHOR_QUEUE_LIMIT = 2;
+const EMPTY_MESSAGE_TEXT = "(The message has no text.)";
 const CONTEXT_TIMEOUT_MS = 5_000;
 const HISTORY_TIMEOUT_MS = 15_000;
 const HISTORY_NO_ANSWER = "The platform did not answer, or it limits reads now. Try again in a minute.";
@@ -276,6 +277,7 @@ export const PLATFORM_NAMES: Record<MessagingPlatform, string> = {
   discord: "Discord",
   telegram: "Telegram",
   whatsapp: "WhatsApp",
+  "whatsapp-agent": "WhatsApp",
 };
 
 export class MessagingThreads {
@@ -307,6 +309,7 @@ export class MessagingThreads {
       ) => Effect.Effect<MessagingPromptContext, MessagingOperationFailed>)
     | null = null;
   #ownerPosts: ((link: MessagingLink) => boolean) | null = null;
+  #everyMessage: ((link: MessagingLink) => boolean) | null = null;
   #historySource:
     | ((
         link: MessagingLink,
@@ -347,6 +350,10 @@ export class MessagingThreads {
 
   setOwnerPostSource(source: ((link: MessagingLink) => boolean) | null): void {
     this.#ownerPosts = source;
+  }
+
+  setEveryMessageSource(source: ((link: MessagingLink) => boolean) | null): void {
+    this.#everyMessage = source;
   }
 
   setHistorySource(
@@ -683,14 +690,24 @@ export class MessagingThreads {
     const byAuthor = pending.filter(
       (context) => this.#mailbox.messagingOrigin(context.delivery.id)?.authorId === input.origin.authorId,
     );
-    if (pending.length >= AGENT_QUEUE_LIMIT || byAuthor.length >= AUTHOR_QUEUE_LIMIT) return { status: "busy", link };
+    if (pending.length >= AGENT_QUEUE_LIMIT || byAuthor.length >= AUTHOR_QUEUE_LIMIT) {
+      const merged = yield* this.#mergeIntoWaiting(agentId, link, input, byAuthor);
+      if (merged) return merged;
+      yield* threadsStep(() =>
+        this.noteUndelivered(
+          link.linkId,
+          sourceText("status.messaging.requestRefused", { name: input.origin.authorName }),
+        ),
+      ).pipe(Effect.catch(() => Effect.sync(() => logger.warn("A refused messaging request was not noted."))));
+      return { status: "busy", link };
+    }
     const waiting = this.#hooks.busy(agentId, link.linkId);
     const receipt = yield* this.#mailbox
       .enqueue({
         sender: { kind: "user" },
         messaging: { ...input.origin, linkId: link.linkId },
         recipientAgentIds: [agentId],
-        text: input.text || "(The message has no text.)",
+        text: input.text || EMPTY_MESSAGE_TEXT,
         sourcePaths: input.sourcePaths,
         idempotencyKey: input.idempotencyKey,
       })
@@ -703,6 +720,45 @@ export class MessagingThreads {
     yield* threadsStep(() => this.store.touch(link.linkId));
     this.#hooks.schedule(agentId);
     return { status: "queued", link, deliveryId, waiting };
+  });
+
+  readonly #mergeIntoWaiting = Effect.fn("MessagingThreads.mergeIntoWaiting")(function* (
+    this: MessagingThreads,
+    agentId: string,
+    link: MessagingLink,
+    input: MessagingReceiveInput,
+    byAuthor: readonly DeliveryContext[],
+  ): Effect.fn.Return<MessagingReceiveResult | null, MessagingThreadFailed> {
+    const target = byAuthor.findLast(
+      (context) =>
+        context.delivery.status === "queued" &&
+        this.#mailbox.messagingOrigin(context.delivery.id)?.linkId === link.linkId,
+    );
+    if (!target) return null;
+    const quote = input.origin.replyTo;
+    const added = [
+      quote ? `(In reply to ${quote.authorName}: ${quote.text.slice(0, REPLY_CHARACTERS)})` : "",
+      input.text,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    const merged = yield* this.#mailbox
+      .mergeIntoQueuedMessaging({
+        agentId,
+        deliveryId: target.delivery.id,
+        joinText: (current) =>
+          [current === EMPTY_MESSAGE_TEXT ? "" : current, added].filter(Boolean).join("\n\n") || EMPTY_MESSAGE_TEXT,
+        sourcePaths: input.sourcePaths,
+        idempotencyKey: input.idempotencyKey,
+        platformMessageId: input.origin.platformMessageId,
+        mentioned: input.origin.mentioned === true,
+      })
+      .pipe(toMessagingThreadFailed);
+    if (!merged) return null;
+    yield* threadsStep(() => this.store.touch(link.linkId));
+    this.#hooks.queueChanged(agentId);
+    this.#hooks.schedule(agentId);
+    return { status: "queued", link, deliveryId: target.delivery.id, waiting: false, merged: true };
   });
 
   threadForDelivery(deliveryId: string): string | null {
@@ -735,12 +791,15 @@ export class MessagingThreads {
       platform: connection?.platform ?? "slack",
       workspaceName: prompt.workspaceName ?? connection?.workspaceName ?? null,
       isDirect: link.isDirect,
-      fromOwner: connection?.platform === "whatsapp" && link.isDirect && origin.authorId === connection.workspaceId,
+      fromOwner:
+        connection?.platform === "whatsapp-agent" ||
+        (connection?.platform === "whatsapp" && link.isDirect && origin.authorId === connection.workspaceId),
       postsAsOwner: this.#ownerPosts?.(link) === true,
       place: prompt.place,
       authorName: origin.authorName,
       authorId: origin.authorId,
       mentioned: origin.mentioned === true,
+      everyMessage: !link.isDirect && this.#everyMessage?.(link) === true,
       text: context.delivery.text,
       context: prompt.messages,
       replyTo: origin.replyTo ?? null,

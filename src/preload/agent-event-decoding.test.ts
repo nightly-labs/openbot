@@ -138,6 +138,7 @@ function withThreadContexts(threadContextStates: unknown[]) {
 describe("decodeScopedAgentEvent", () => {
   it.each([
     ["an event", delta],
+    ["a commentary delta", { ...delta, event: { ...delta.event, itemType: "commentary" } }],
     [
       "a buffered live event",
       { serverId: "server-1", event: { type: "queue-invalidated", agentId: "agent-1" }, bufferedLive: true },
@@ -205,6 +206,7 @@ describe("decodeScopedAgentEvent", () => {
       { serverId: "local", event: { type: "workflows-changed", workflowId: "workflow-1", agentId: 7 } },
     ],
     ["an error with a link that is not a text", { ...accountError, event: { ...accountError.event, link: 7 } }],
+    ["a delta with an itemType that is not a text", { ...delta, event: { ...delta.event, itemType: 7 } }],
     ["a bufferedLive that is not a boolean", { ...delta, bufferedLive: "yes" }],
     ["a memory change of an unknown action", withMemoryChange({ memoryId: "memory-1", action: "pinned", text: "x" })],
     [

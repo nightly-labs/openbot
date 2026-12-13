@@ -1,8 +1,10 @@
 import type { EmailPerson, EmailTag } from "@openbot/contracts/ipc";
 import {
+  AtSign,
   buttonVariants,
   Check,
   ContextMenu,
+  Copy,
   DropdownMenu,
   Ellipsis,
   Folder,
@@ -124,6 +126,46 @@ export function SideMenu(props: { label: string; menu: JSX.Element; children: JS
       <ContextMenu.Portal>
         <ContextMenu.Content class={props.menuClass} aria-label={props.label}>
           {props.menu}
+        </ContextMenu.Content>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
+  );
+}
+
+function selectionIn(element: Element): string {
+  const selection = window.getSelection();
+  if (!selection || selection.isCollapsed || !selection.containsNode(element, true)) return "";
+  return selection.toString().trim();
+}
+
+export function EmailAddressMenu(props: { address: string; children: JSX.Element }) {
+  const { t } = useText();
+  const [selected, setSelected] = createSignal("");
+  return (
+    <ContextMenu.Root modal={false}>
+      <ContextMenu.Trigger
+        as="span"
+        class="email-address-menu"
+        onContextMenu={(event: MouseEvent & { currentTarget: HTMLElement }) =>
+          setSelected(selectionIn(event.currentTarget))
+        }
+      >
+        {props.children}
+      </ContextMenu.Trigger>
+      <ContextMenu.Portal>
+        <ContextMenu.Content aria-label={props.address}>
+          <Show when={selected()}>
+            {(text) => (
+              <ContextMenu.Item onSelect={() => void navigator.clipboard.writeText(text())}>
+                <Copy aria-hidden="true" />
+                {t("common.copy")}
+              </ContextMenu.Item>
+            )}
+          </Show>
+          <ContextMenu.Item onSelect={() => void navigator.clipboard.writeText(props.address)}>
+            <AtSign aria-hidden="true" />
+            {t("email.action.copyAddress")}
+          </ContextMenu.Item>
         </ContextMenu.Content>
       </ContextMenu.Portal>
     </ContextMenu.Root>

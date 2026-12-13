@@ -208,8 +208,6 @@ async function startProbe(): Promise<Unstable_DevWorker> {
         },
       ],
       vars: {
-        ACCOUNT_LIVE_MODE: "on",
-        HOST_LIVE_MODE: "on",
         REMOTE_SIGNAL_URL: SIGNAL_URL,
         ...(await ticketVars()),
         ...(await apnsVars()),
@@ -504,7 +502,10 @@ async function livePushChecks() {
 }
 
 try {
-  check("mode off answers 404", (await upgradeStatus(hostUrl, { ...hostHeaders(), "x-probe-live": "off" })) === 404);
+  check(
+    "no binding answers 404",
+    (await upgradeStatus(hostUrl, { ...hostHeaders(), "x-probe-live": "unbound" })) === 404,
+  );
   check("no machine token answers 401", (await upgradeStatus(hostUrl, {})) === 401);
   check(
     "bad machine token answers 401",

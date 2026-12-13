@@ -34,7 +34,7 @@ import {
   TriangleAlert,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
+import { createMemo, createSignal, For, Match, onSettled, Show, Switch, untrack } from "solid-js";
 import { ProviderAccountRenameField } from "../../components/ProviderAccountList";
 import { type ConnectorDetail, ConnectorDetailPanel, connectorDescription } from "../connectors/ConnectorDetailPanel";
 import type { ConnectorId } from "../connectors/connectors";
@@ -56,7 +56,7 @@ import {
   pluginAppSetup,
   pluginNeedsMac,
 } from "./marketplace-model";
-import { type MarketplaceScope, serverAddress } from "./marketplace-view";
+import { consumeAppSetup, type MarketplaceScope, serverAddress } from "./marketplace-view";
 import { PluginIcon } from "./PluginIcon";
 
 type PluginApp = Extract<MarketplaceApp, { kind: "plugin" }>;
@@ -792,6 +792,10 @@ export function MarketplaceAppPage(props: { scope: MarketplaceScope; id: string;
     const current = app();
     return current?.kind === "x" ? current : undefined;
   };
+  onSettled(() => {
+    if (untrack(() => props.setup === true && connector()?.controller.ready() === true))
+      consumeAppSetup(props.scope.nav, props.id);
+  });
   return (
     <div class="marketplace-view marketplace-app-page">
       <Switch
@@ -808,6 +812,7 @@ export function MarketplaceAppPage(props: { scope: MarketplaceScope; id: string;
             <Show when={current().controller.ready()}>
               <ConnectorDetailPanel
                 detail={current().controller.detail}
+                setup={props.setup === true}
                 tagline={current().app.tagline}
                 details={
                   <ConnectorInformation scope={props.scope} app={current().app} detail={current().controller.detail} />

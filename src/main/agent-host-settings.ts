@@ -1,9 +1,13 @@
 import {
+  AGENT_MEMORY_APP_NAMES,
   type AgentBackupModelSettings,
   type AgentBuiltinMemorySettings,
   type AgentFastModel,
   type AgentFastModeSettings,
   type AgentHostSettings,
+  type AgentMemoryApp,
+  type AgentMemorySource,
+  type AgentMemorySourceSettings,
   type AgentNewChatSettings,
   type AgentPlanCardSettings,
   type AgentSpeedSettings,
@@ -13,14 +17,19 @@ import {
   agentAutomationAllowed,
   agentComputerUseEnabled,
   agentFastModeSettings,
-  agentMemoryEnabled,
+  agentMemoryAppOwnsUrl,
+  agentMemoryAppServerId,
+  agentMemoryChoice,
   agentNewChatAllowed,
+  agentOpenBotMemoryActive,
   agentQuickAcknowledgementEnabled,
   agentSpeed,
+  isAgentMemoryApp,
   type UpdateAgentBackupModelsInput,
   type UpdateAgentBuiltinMemoryInput,
   type UpdateAgentFastModeInput,
   type UpdateAgentHostSettingsInput,
+  type UpdateAgentMemorySourceInput,
   type UpdateAgentNewChatInput,
   type UpdateAgentPlanCardInput,
   type UpdateAgentSpeedInput,
@@ -33,11 +42,18 @@ import { causeHelpers } from "../backend/effect-boundary";
 import { AgentNotFoundError } from "./agent-admin-settings";
 import type { AgentDefaultsPreferenceStore } from "./agent-defaults-preference-store";
 import type { BusyMessageModePreferenceStore } from "./busy-message-mode-preference-store";
+import type { McpAccessControl } from "./mcp-access-store";
+
+export class MemorySourceAccountError extends Error {}
 
 export interface AgentHostSettingsDependencies {
-  agents: Pick<AgentService, "listAgents" | "listModels" | "updateAgent">;
+  agents: Pick<
+    AgentService,
+    "listAgents" | "listModels" | "updateAgent" | "listMcpServers" | "listMcpSignIns" | "removeMcpServer"
+  >;
   busyMessageMode: Pick<BusyMessageModePreferenceStore, "get">;
   agentDefaults: Pick<AgentDefaultsPreferenceStore, "get">;
+  mcpAccess: Pick<McpAccessControl, "get" | "set" | "revision">;
 }
 
 export interface AgentHostSettingsService {
@@ -57,6 +73,10 @@ export interface AgentHostSettingsService {
   updateBuiltinMemory(
     input: UpdateAgentBuiltinMemoryInput,
   ): Effect.Effect<AgentBuiltinMemorySettings, AgentHostSettingsFailure>;
+  readMemorySource(agentId: string): AgentMemorySourceSettings;
+  updateMemorySource(
+    input: UpdateAgentMemorySourceInput,
+  ): Effect.Effect<AgentMemorySourceSettings, AgentHostSettingsFailure>;
   readFastMode(agentId: string): AgentFastModeSettings;
   updateFastMode(input: UpdateAgentFastModeInput): Effect.Effect<AgentFastModeSettings, AgentHostSettingsFailure>;
   listFastModels(): AgentFastModel[];
@@ -70,6 +90,7 @@ export function createAgentHostSettings({
   agents,
   busyMessageMode,
   agentDefaults,
+  mcpAccess,
 }: AgentHostSettingsDependencies): AgentHostSettingsService {
   function requireAgent(agentId: string): AgentSummary {
     const agent = agents.listAgents().find((candidate) => candidate.id === agentId);
@@ -150,7 +171,9 @@ export function createAgentHostSettings({
     const agent = yield* agents.updateAgent({ agentId, quickAcknowledgement }).pipe(toAgentHostSettingsFailure);
     return planCard(agent);
   });
-  const builtinMemory = (agent: AgentSummary): AgentBuiltinMemorySettings => ({ memory: agentMemoryEnabled(agent) });
+  const builtinMemory = (agent: AgentSummary): AgentBuiltinMemorySettings => ({
+    memory: agentOpenBotMemoryActive(agent),
+  });
   const updateBuiltinMemory = Effect.fn("AgentHostSettings.updateBuiltinMemory")(function* ({
     agentId,
     memory,
@@ -159,8 +182,84 @@ export function createAgentHostSettings({
       try: () => requireAgent(agentId),
       catch: (cause) => new AgentHostSettingsFailure({ cause }),
     });
-    const agent = yield* agents.updateAgent({ agentId, memory }).pipe(toAgentHostSettingsFailure);
+    const before = requireAgent(agentId).memorySource;
+    const agent = yield* agents.updateAgent({ agentId, memory, memorySource: null }).pipe(toAgentHostSettingsFailure);
+    yield* removeOldMemoryApp(agentId, before, null);
     return builtinMemory(agent);
+  });
+  const memorySource = (agent: AgentSummary): AgentMemorySourceSettings => {
+    const memory = agentMemoryChoice(agent);
+    const source = agent.memorySource;
+    if (!source || !isAgentMemoryApp(memory)) return { memory, account: null };
+    const config = agents.listMcpServers().find((candidate) => candidate.id === source.mcpServerId);
+    const signedIn = agents
+      .listMcpSignIns()
+      .some((state) => state.mcpServerId === source.mcpServerId && state.signedIn);
+    return {
+      memory,
+      account: {
+        mcpServerId: source.mcpServerId,
+        name: (config?.name ?? AGENT_MEMORY_APP_NAMES[source.app]).slice(0, 200),
+        signedIn: config?.enabled === true && signedIn,
+      },
+    };
+  };
+  function requireMemoryApp(agentId: string, app: AgentMemoryApp, mcpServerId: string | undefined): string {
+    const config = agents.listMcpServers().find((candidate) => candidate.id === mcpServerId);
+    const signedIn = agents.listMcpSignIns().some((state) => state.mcpServerId === mcpServerId && state.signedIn);
+    if (
+      config?.transport !== "http" ||
+      config.id !== agentMemoryAppServerId(app, agentId) ||
+      !agentMemoryAppOwnsUrl(app, config.url) ||
+      !signedIn
+    )
+      throw new MemorySourceAccountError(sourceText("error.agent.memorySourceAccount"));
+    return config.id;
+  }
+  const removeOldMemoryApp = Effect.fn("AgentHostSettings.removeOldMemoryApp")(function* (
+    agentId: string,
+    source: AgentMemorySource | undefined,
+    keep: string | null,
+  ) {
+    if (!source || source.mcpServerId === keep || source.mcpServerId !== agentMemoryAppServerId(source.app, agentId))
+      return;
+    yield* agents.removeMcpServer({ mcpServerId: source.mcpServerId }).pipe(Effect.ignore);
+  });
+  const keepAppFromAgents = Effect.fn("AgentHostSettings.keepMemoryAppFromAgents")(function* (mcpServerId: string) {
+    const access = mcpAccess.get(mcpServerId);
+    if (access.agents !== null && access.agents.length === 0) return;
+    const existing = new Set(agents.listMcpServers().map((config) => config.id));
+    yield* mcpAccess
+      .set({ revision: mcpAccess.revision(), mcpServerId, access: { ...access, agents: [] } }, existing)
+      .pipe(Effect.mapError((cause) => new AgentHostSettingsFailure({ cause })));
+  });
+  const updateMemorySource = Effect.fn("AgentHostSettings.updateMemorySource")(function* ({
+    agentId,
+    memory,
+    mcpServerId,
+  }: UpdateAgentMemorySourceInput) {
+    yield* Effect.try({
+      try: () => requireAgent(agentId),
+      catch: (cause) => new AgentHostSettingsFailure({ cause }),
+    });
+    const before = requireAgent(agentId).memorySource;
+    if (!isAgentMemoryApp(memory)) {
+      const agent = yield* agents
+        .updateAgent({ agentId, memory: memory === "openbot", memorySource: null })
+        .pipe(toAgentHostSettingsFailure);
+      yield* removeOldMemoryApp(agentId, before, null);
+      return memorySource(agent);
+    }
+    const id = yield* Effect.try({
+      try: () => requireMemoryApp(agentId, memory, mcpServerId),
+      catch: (cause) => new AgentHostSettingsFailure({ cause }),
+    });
+    yield* keepAppFromAgents(id);
+    const agent = yield* agents
+      .updateAgent({ agentId, memory: true, memorySource: { app: memory, mcpServerId: id } })
+      .pipe(toAgentHostSettingsFailure);
+    yield* removeOldMemoryApp(agentId, before, id);
+    return memorySource(agent);
   });
   const fastMode = (agent: AgentSummary): AgentFastModeSettings => ({ fastMode: agent.fastMode ?? null });
   const writeFastMode = Effect.fn("AgentHostSettings.writeFastMode")(function* (
@@ -203,6 +302,8 @@ export function createAgentHostSettings({
     updatePlanCard: (input) => updatePlanCard(input).pipe(Effect.uninterruptible),
     readBuiltinMemory: (agentId) => builtinMemory(requireAgent(agentId)),
     updateBuiltinMemory: (input) => updateBuiltinMemory(input).pipe(Effect.uninterruptible),
+    readMemorySource: (agentId) => memorySource(requireAgent(agentId)),
+    updateMemorySource: (input) => updateMemorySource(input).pipe(Effect.uninterruptible),
     readFastMode: (agentId) => fastMode(requireAgent(agentId)),
     updateFastMode: (input) => updateFastMode(input).pipe(Effect.uninterruptible),
     listFastModels: () =>

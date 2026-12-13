@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { z } from "zod";
+import { hostingCopy, MACHINE_HOSTING } from "./pool-machine";
 
 const logger = createOpenBotLogger("pool-move-e2e");
 const ROOT = resolve(import.meta.dirname, "../..");
@@ -19,6 +20,9 @@ const ADDRESS_PATTERN = /^\d{1,3}(\.\d{1,3}){3}$/u;
 const VPS_PATTERN = /^\d{1,20}$/u;
 const MARKER = "/home/user/pool-move-e2e.txt";
 const SECRETS_PROBE = readFileSync(join(import.meta.dirname, "pool-move-secrets.sh"), "utf8");
+const USER_STATE = readFileSync(join(import.meta.dirname, "pool-move-user-state.sh"), "utf8");
+const FUSE_MOUNT = "/home/user/pool-move-e2e-mount";
+const LOCAL_MOUNT = "/home/user/pool-move-e2e-local";
 
 const stateSchema = z.object({
   token: z.string(),
@@ -195,6 +199,24 @@ function secrets(address: string): string[] {
 }
 
 const lineOf = (lines: string[], name: string) => lines.find((line) => line.startsWith(`${name} `)) ?? `${name} -`;
+const fieldOf = (lines: string[], name: string) => lineOf(lines, name).slice(name.length + 1);
+
+function userState(address: string): string[] {
+  return ssh(address, "bash -s probe", USER_STATE).split("\n");
+}
+
+function checkWithLocalMount(address: string): string[] {
+  return ssh(
+    address,
+    "bash -s",
+    `${hostingCopy()}
+install -d -o user -g user ${LOCAL_MOUNT}
+mount -t tmpfs -o size=1m tmpfs ${LOCAL_MOUNT}
+trap 'umount ${LOCAL_MOUNT}; rmdir ${LOCAL_MOUNT}' EXIT
+bash ${MACHINE_HOSTING}/move-from-boat.sh packages 2>/dev/null
+`,
+  ).split("\n");
+}
 
 function save(state: State) {
   writeFileSync(STATE, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
@@ -234,6 +256,31 @@ async function start() {
     before,
   );
   save({ ...state, secrets: before });
+  ssh(address, `bash -s seed ${state.marker}`, USER_STATE);
+  const seeded = userState(address);
+  record(
+    "start",
+    "the user runs an rclone FUSE mount that root cannot read, a program from an @reboot job, /tmp files and two caches",
+    fieldOf(seeded, "mount") === "fuse.rclone" &&
+      fieldOf(seeded, "remote") === state.marker &&
+      fieldOf(seeded, "root-reads") === "no" &&
+      fieldOf(seeded, "tmp") === state.marker &&
+      fieldOf(seeded, "tmp-dir") === state.marker &&
+      fieldOf(seeded, "cache-kept") === state.marker &&
+      fieldOf(seeded, "cache-dropped") === "present" &&
+      fieldOf(seeded, "crontab") === "1" &&
+      Number(fieldOf(seeded, "loop")) >= 1,
+    seeded,
+  );
+  const checked = checkWithLocalMount(address);
+  record(
+    "start",
+    "the check before the downtime names a mount with local data and lets the FUSE mount pass",
+    checked.includes(`mount=${LOCAL_MOUNT} tmpfs`) &&
+      checked.includes(`remote=${FUSE_MOUNT} fuse.rclone`) &&
+      !checked.some((line) => line.startsWith(`mount=${FUSE_MOUNT}`)),
+    checked.filter((line) => /^(mount|remote)=/u.test(line)),
+  );
 }
 
 async function order(from: string): Promise<State> {
@@ -396,11 +443,10 @@ async function verify() {
   );
   record("verify", "the server runs on the VPS02 test machine and the move is over", true, moved);
   const archives = d1(
-    `SELECT count(*) AS n FROM hosted_server_archives
-     WHERE server_id = ${quote(state.serverId)} AND restored_at IS NULL AND deleted_at IS NULL`,
+    `SELECT count(*) AS n FROM hosted_server_archives WHERE server_id = ${quote(state.serverId)}`,
     z.object({ n: z.number() }),
   )[0]?.n;
-  record("verify", "the archive is marked restored, so the next sync deletes it", archives === 0, { archives });
+  record("verify", "the move copied the server directly, with no archive in B2", archives === 0, { archives });
   const marker = ssh(address, `cat ${MARKER}`);
   const active = ssh(address, "systemctl is-active openbot.service || true");
   record("verify", "the marker file moved with the server", marker === state.marker, { file: MARKER });
@@ -427,6 +473,73 @@ async function verify() {
     lineOf(after, "record-decrypts") === lineOf(state.secrets, "record-decrypts") &&
       /^record-decrypts [0-9a-f]{64}$/u.test(lineOf(after, "record-decrypts")),
     { before: lineOf(state.secrets, "record-decrypts"), after: lineOf(after, "record-decrypts") },
+  );
+  const userAfter = await waitFor(
+    "the @reboot job mounts the FUSE folder again",
+    () => {
+      const lines = userState(address);
+      return fieldOf(lines, "mount") === "fuse.rclone" ? lines : null;
+    },
+    5 * 60_000,
+  );
+  record(
+    "verify",
+    "the @reboot job ran once on the new machine and mounted the FUSE folder again",
+    fieldOf(userAfter, "remote") === state.marker && fieldOf(userAfter, "boots") === "2",
+    userAfter,
+  );
+  record(
+    "verify",
+    "the program of the user got SIGTERM before the archive, so its last write moved",
+    fieldOf(userAfter, "flushed") === "1",
+    { flushed: fieldOf(userAfter, "flushed") },
+  );
+  record(
+    "verify",
+    "the program that the @reboot job started still runs after the restore service ended",
+    Number(fieldOf(userAfter, "loop")) >= 1 &&
+      ssh(address, "systemctl is-active openbot-pool-wait || true") !== "active",
+    { loop: fieldOf(userAfter, "loop") },
+  );
+  record(
+    "verify",
+    "the /tmp file and the /tmp folder moved",
+    fieldOf(userAfter, "tmp") === state.marker && fieldOf(userAfter, "tmp-dir") === state.marker,
+    { tmp: fieldOf(userAfter, "tmp"), dir: fieldOf(userAfter, "tmp-dir") },
+  );
+  record(
+    "verify",
+    "the rclone cache moved and the other cache did not",
+    fieldOf(userAfter, "cache-kept") === state.marker && fieldOf(userAfter, "cache-dropped") === "absent",
+    { kept: fieldOf(userAfter, "cache-kept"), dropped: fieldOf(userAfter, "cache-dropped") },
+  );
+  record("verify", "the crontab with the @reboot line moved", fieldOf(userAfter, "crontab") === "1", {
+    crontab: fieldOf(userAfter, "crontab"),
+  });
+  const report = new Map(
+    fieldOf(userAfter, "report")
+      .split(";")
+      .flatMap((line) => {
+        const match = /^([a-z_]+)=(.*)$/u.exec(line);
+        return match?.[1] && match[2] !== undefined ? [[match[1], match[2].split(" ")]] : [];
+      }),
+  );
+  const [expected, extracted] = report.get("members") ?? [];
+  const [restored, listed, present = "0"] = report.get("tmp") ?? [];
+  const [crontabBefore, crontabAfter] = report.get("crontab") ?? [];
+  record(
+    "verify",
+    "the move report counts the same files outside /tmp in the archive and on the new machine, each /tmp entry, the same crontab and each @reboot job started",
+    expected !== undefined &&
+      Number(expected) > 0 &&
+      extracted === expected &&
+      Number(restored) + Number(present) === Number(listed) &&
+      Number(restored) >= 2 &&
+      crontabBefore !== undefined &&
+      /^[0-9a-f]{64}$/u.test(crontabBefore) &&
+      crontabAfter === crontabBefore &&
+      (report.get("reboot_jobs") ?? []).join(" ") === "1 0",
+    Object.fromEntries(report),
   );
 }
 

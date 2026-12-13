@@ -11,6 +11,9 @@ export const messages = defineMessages("email", {
   "email.side.moveUp": "Move up",
   "email.side.moveDown": "Move down",
   "email.side.moved": "Moved to position {position} of {total}.",
+  "email.accounts.label": "Mailbox account, {account}",
+  "email.accounts.add": "Add account",
+  "email.accounts.defaultTag": "Default",
   "email.list.resize": "Resize thread list",
   "email.list.label": "Threads",
   "email.list.empty": "No mail",
@@ -28,6 +31,8 @@ export const messages = defineMessages("email", {
   "email.place.tag": "Tag",
 
   "email.scope.label": "{place}, {scope}",
+  "email.scope.isDefault": "Default mailbox",
+  "email.scope.useDefault": "Use {address} as default mailbox",
   "email.scope.remove": "Remove {address}",
   "email.scope.removed": "Removed {address}",
   "email.scope.removedHint": "The mail stays on the mail server.",
@@ -72,6 +77,7 @@ export const messages = defineMessages("email", {
   "email.row.count": { one: "{count} message", other: "{count} messages" },
   "email.row.actions": "Actions for {subject}",
 
+  "email.action.copyAddress": "Copy email address",
   "email.action.markRead": "Mark as read",
   "email.action.markAllRead": "Mark all as read",
   "email.action.markUnread": "Mark as unread",

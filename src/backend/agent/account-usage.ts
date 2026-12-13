@@ -3,11 +3,25 @@ import {
   type AccountUsage,
   type AccountUsageGroup,
   type AccountUsageLimit,
+  type AccountUsageReadFailedReason,
   type AccountUsageWindow,
   MAX_USAGE_GROUPS,
 } from "@openbot/contracts/ipc";
 import { isNumber } from "@openbot/contracts/runtime-values";
 import type { AccountRateLimitGroupResult, AccountRateLimitResult, AccountRateLimitsReadResult } from "../protocol";
+
+export class UsageReadFailed extends Error {
+  readonly reason: AccountUsageReadFailedReason | null;
+
+  constructor(message: string, reason: AccountUsageReadFailedReason | null) {
+    super(message);
+    this.reason = reason;
+  }
+}
+
+export function readFailedUsageLimit(id: string, reason: AccountUsageReadFailedReason | null): AccountUsageLimit {
+  return { id, primary: null, secondary: null, readFailed: true, ...(reason ? { readFailedReason: reason } : {}) };
+}
 
 export function normalizeAccountUsage(rateLimits: AccountRateLimitsReadResult | null, model?: string): AccountUsage {
   const entries = rateLimits?.rateLimitsByLimitId

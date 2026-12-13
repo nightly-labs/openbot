@@ -187,6 +187,7 @@ export interface AgentDockChat {
   prompt: AgentDockPrompt | null;
   takeover: AgentDockTakeover | null;
   usageLimit: AgentDockUsageLimit | null;
+  files?: boolean;
 }
 
 export interface AgentDockResult {
@@ -244,6 +245,7 @@ export interface AgentDockPresentation {
   edge: AgentDockEdge;
   autoHide: boolean;
   edgeStrip: boolean;
+  canAskScreen?: boolean;
   sizePercent: number;
   offsets: AgentDockOffset[];
   seats: AgentDockSeat[];
@@ -265,11 +267,19 @@ export type AgentDockAction =
       seat: AgentDockSeatRef;
       taskId?: string;
       text: string;
+      attachmentDraftIds?: string[];
       clientMessageId: string;
     }
   | { type: "open-thread"; serverId: string; agentId: string; threadId: string; started?: boolean }
   | { type: "new-thread"; serverId: string; agentId: string }
-  | { type: "start-thread"; serverId: string; agentId: string; text: string; clientMessageId: string }
+  | {
+      type: "start-thread";
+      serverId: string;
+      agentId: string;
+      text: string;
+      attachmentDraftIds?: string[];
+      clientMessageId: string;
+    }
   | { type: "open-agent"; serverId: string; agentId: string }
   | { type: "open-browser-takeover"; serverId: string; agentId: string; tabId: string }
   | { type: "open-channel"; serverId: string; channelId: string }
@@ -335,12 +345,13 @@ export function isAgentDockPresentation(value: unknown): value is AgentDockPrese
     (value.edge === "left" || value.edge === "right") &&
     isBoolean(value.autoHide) &&
     isBoolean(value.edgeStrip) &&
+    (value.canAskScreen === undefined || isBoolean(value.canAskScreen)) &&
     integerInRange(value.sizePercent, AGENT_DOCK_SIZE_LIMITS.min, AGENT_DOCK_SIZE_LIMITS.max) &&
     isList(value.offsets, AGENT_DOCK_LIMITS.displays, isAgentDockOffset) &&
     isList(value.seats, AGENT_DOCK_LIMITS.seats, isSeat) &&
-    isList(value.available, INPUT_LIMITS.hostAgents, isAgent) &&
+    isList(value.available, INPUT_LIMITS.hostAgents, isAgentDockAgent) &&
     isList(value.availableChannels, AGENT_DOCK_LIMITS.channels, isChannel) &&
-    isList(value.agents, INPUT_LIMITS.hostAgents, isAgent) &&
+    isList(value.agents, INPUT_LIMITS.hostAgents, isAgentDockAgent) &&
     isList(value.chats, AGENT_DOCK_LIMITS.seats, isChat) &&
     isList(value.results, AGENT_DOCK_LIMITS.results, isResult)
   );
@@ -374,6 +385,7 @@ export function isAgentDockAction(value: unknown): value is AgentDockAction {
         isIdentifier(value.agentId) &&
         isBoundedString(value.text, INPUT_LIMITS.messageText) &&
         value.text.trim().length > 0 &&
+        isAttachmentDraftIds(value.attachmentDraftIds) &&
         isIdentifier(value.clientMessageId)
       );
     case "open-browser-takeover":
@@ -415,6 +427,7 @@ export function isAgentDockAction(value: unknown): value is AgentDockAction {
         (value.taskId === undefined || (value.seat.kind === "agent" && isIdentifier(value.taskId))) &&
         isBoundedString(value.text, INPUT_LIMITS.messageText) &&
         value.text.trim().length > 0 &&
+        isAttachmentDraftIds(value.attachmentDraftIds) &&
         isIdentifier(value.clientMessageId)
       );
     default:
@@ -506,7 +519,7 @@ export function isAgentDockDisplayInfoList(value: unknown): value is AgentDockDi
   );
 }
 
-function isAgent(value: unknown): value is AgentDockAgent {
+export function isAgentDockAgent(value: unknown): value is AgentDockAgent {
   return (
     isDynamicRecord(value) &&
     isIdentifier(value.id) &&
@@ -540,7 +553,7 @@ function isSeatRef(value: unknown): value is AgentDockSeatRef {
 function isSeat(value: unknown): value is AgentDockSeat {
   if (!isDynamicRecord(value) || !(value.state === null || isSeatState(value.state)) || !isBoolean(value.temporary))
     return false;
-  if (value.kind === "agent") return isAgent(value.agent) && isOneOf(AGENT_DOCK_MOODS, value.mood);
+  if (value.kind === "agent") return isAgentDockAgent(value.agent) && isOneOf(AGENT_DOCK_MOODS, value.mood);
   return value.kind === "channel" && isChannel(value.channel);
 }
 
@@ -572,13 +585,14 @@ function isChat(value: unknown): value is AgentDockChat {
     isSeatRef(value.seat) &&
     (value.thread === undefined || value.thread === null || isThread(value.thread)) &&
     (value.threads === undefined || value.threads === null || isThreadChoices(value.threads)) &&
-    isList(value.messages, AGENT_DOCK_LIMITS.messages, isMessage) &&
+    isList(value.messages, AGENT_DOCK_LIMITS.messages, isAgentDockMessage) &&
     isBoolean(value.working) &&
     (value.wait === null || isOneOf(AGENT_DOCK_WAIT_REASONS, value.wait)) &&
     (value.approval === null || isApproval(value.approval)) &&
     (value.prompt === null || isPrompt(value.prompt)) &&
     (value.takeover === null || isTakeover(value.takeover)) &&
-    (value.usageLimit === null || isUsageLimit(value.usageLimit))
+    (value.usageLimit === null || isUsageLimit(value.usageLimit)) &&
+    (value.files === undefined || isBoolean(value.files))
   );
 }
 
@@ -689,7 +703,7 @@ function isBackupModel(value: unknown): value is AgentDockBackupModel {
   );
 }
 
-function isMessage(value: unknown): value is AgentDockMessage {
+export function isAgentDockMessage(value: unknown): value is AgentDockMessage {
   return (
     isDynamicRecord(value) &&
     isIdentifier(value.id) &&
@@ -721,4 +735,8 @@ function isCount(value: unknown): value is number {
 
 function isList<T>(value: unknown, maximum: number, isItem: (item: unknown) => item is T): value is T[] {
   return Array.isArray(value) && value.length <= maximum && value.every(isItem);
+}
+
+function isAttachmentDraftIds(value: unknown): value is string[] | undefined {
+  return value === undefined || isList(value, INPUT_LIMITS.attachments, isIdentifier);
 }

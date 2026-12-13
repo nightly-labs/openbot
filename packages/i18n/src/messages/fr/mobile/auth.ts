@@ -18,15 +18,10 @@ export const messages = {
   "mobile.auth.scanner.keepCentered": "Gardez le code QR au centre du cadre.",
   "mobile.auth.scanner.connectFallback": "OpenBot n’a pas pu connecter ce téléphone.",
   "mobile.auth.scanner.cameraFailed": "Impossible de démarrer l’appareil photo. Réessayez.",
-  "mobile.auth.camera.title": "Accès à l’appareil photo requis",
   "mobile.auth.camera.pairingReason":
     "OpenBot utilise l’appareil photo uniquement pour scanner le code QR à usage unique affiché dans l’app de bureau.",
   "mobile.auth.camera.invitationReason":
     "OpenBot utilise l’appareil photo uniquement pour scanner le code QR de l’invitation.",
-  "mobile.auth.camera.blocked":
-    "L’accès à l’appareil photo est bloqué. Activez-le pour OpenBot dans les réglages de l’appareil, puis revenez ici pour scanner le code.",
-  "mobile.auth.camera.allow": "Autoriser l’appareil photo",
-  "mobile.auth.camera.openSettings": "Ouvrir les réglages",
   "mobile.auth.signIn.title": "Vos agents, partout.",
   "mobile.auth.signIn.subtitle": "Connectez-vous à OpenBot sur votre ordinateur.",
   "mobile.auth.signIn.helpTitle": "Où est le code QR ?",
@@ -65,6 +60,9 @@ export const messages = {
   "mobile.auth.email.companyWaiting": "En attente de la connexion d’entreprise…",
   "mobile.auth.email.developmentCode": "Code de développement : {code}",
   "mobile.auth.email.error.invalidEmail": "Saisissez une adresse e-mail valide.",
+  "mobile.auth.email.suggestion": "Vouliez-vous dire {email} ?",
+  "mobile.auth.email.error.undeliverable":
+    "Les e-mails envoyés à cette adresse sont rejetés. Vérifiez l’adresse ou utilisez une autre adresse e-mail.",
   "mobile.auth.email.error.wait": "Patientez avant de demander un autre code.",
   "mobile.auth.email.error.deliveryUnconfirmed":
     "OpenBot n’a pas pu confirmer l’envoi du code. Vérifiez la remise avant d’envoyer un autre code.",
@@ -74,6 +72,8 @@ export const messages = {
   "mobile.auth.email.error.tooManyAttempts": "Trop de codes incorrects. Envoyez un nouveau code.",
   "mobile.auth.email.error.verifyFailed": "OpenBot n’a pas pu vérifier le code. Réessayez.",
   "mobile.auth.error.sessionEnded": "Votre session a pris fin. Reconnectez-vous.",
+  "mobile.auth.sessionEnded.title": "Vous êtes déconnecté",
+  "mobile.auth.sessionEnded.signIn": "Se connecter",
   "mobile.auth.error.connectionInProgress": "Une autre connexion est en cours. Attendez qu’elle se termine.",
   "mobile.auth.error.invalidCode": "Ce n’est pas un code OpenBot Mobile Connect valide.",
   "mobile.auth.error.codeOutdated": "Générez un nouveau code Mobile Connect dans une app de bureau à jour.",

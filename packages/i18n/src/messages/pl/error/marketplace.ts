@@ -66,6 +66,16 @@ export const messages = {
   "error.marketplace.secretInInstructions": "Przed publikacją usuń sekret lub adres e-mail z instrukcji.",
   "error.marketplace.secretInRoutine": "Przed publikacją usuń sekret lub adres e-mail z rutyny „{name}”.",
   "error.marketplace.secretInSkill": "Przed publikacją usuń sekret lub adres e-mail z umiejętności „{name}”.",
+  "error.marketplace.savedSecretInName":
+    "Słowo w nazwie jest hasłem lub innym sekretem, który przechowuje OpenBot, albo go zawiera. Zmień to słowo lub ten sekret, a potem opublikuj ponownie.",
+  "error.marketplace.savedSecretInTitle":
+    "Słowo w tytule jest hasłem lub innym sekretem, który przechowuje OpenBot, albo go zawiera. Zmień to słowo lub ten sekret, a potem opublikuj ponownie.",
+  "error.marketplace.savedSecretInInstructions":
+    "Słowo w instrukcjach jest hasłem lub innym sekretem, który przechowuje OpenBot, albo go zawiera. Zmień to słowo lub ten sekret, a potem opublikuj ponownie.",
+  "error.marketplace.savedSecretInRoutine":
+    "Słowo w rutynie „{name}” jest hasłem lub innym sekretem, który przechowuje OpenBot, albo go zawiera. Zmień to słowo lub ten sekret, a potem opublikuj ponownie.",
+  "error.marketplace.savedSecretInSkill":
+    "Słowo w umiejętności „{name}” jest hasłem lub innym sekretem, który przechowuje OpenBot, albo go zawiera. Zmień to słowo lub ten sekret, a potem opublikuj ponownie.",
   "error.marketplace.catalogLoadFailed": "Nie udało się wczytać Marketplace. Spróbuj ponownie.",
   "error.marketplace.templateUnreadable":
     "Nie udało się odczytać tego udostępnionego agenta. Właściciel mógł go usunąć.",

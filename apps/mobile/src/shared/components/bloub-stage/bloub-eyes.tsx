@@ -60,6 +60,12 @@ function poseFor(mood: BloubMood, side: -1 | 1): EyePose {
       return side < 0
         ? { x: 0, y: 32, rotate: 0, scaleX: 1, scaleY: 0.3 }
         : { x: 0, y: 26, rotate: -6, scaleX: 1, scaleY: 0.3 };
+    case "sorry":
+      return { x: 0, y: 24, rotate: side < 0 ? 4 : -24, scaleX: 1, scaleY: 0.62 };
+    case "puzzled":
+      return side < 0
+        ? { x: 0, y: 4, rotate: -6, scaleX: 1, scaleY: 0.82 }
+        : { x: 0, y: 10, rotate: 4, scaleX: 1, scaleY: 0.74 };
     case "frame":
     case "found":
       return { x: 66 * side, y: 5, rotate: 0, scaleX: 0.09, scaleY: 1.56 };

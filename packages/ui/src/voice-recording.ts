@@ -1,5 +1,4 @@
 import { VOICE_AUDIO_LIMITS } from "@openbot/contracts/ipc";
-import { currentText } from "./text";
 
 export function appendVoiceTranscript(draft: string, transcript: string): string {
   const text = transcript.trim();
@@ -9,7 +8,11 @@ export function appendVoiceTranscript(draft: string, transcript: string): string
 }
 
 export async function recordingToWav(recording: Blob): Promise<Uint8Array> {
-  return encodePcmWav(await recordingToSamples(recording), VOICE_AUDIO_LIMITS.sampleRate);
+  return samplesToWav(await recordingToSamples(recording));
+}
+
+export function samplesToWav(samples: Float32Array): Uint8Array {
+  return encodePcmWav(samples, VOICE_AUDIO_LIMITS.sampleRate);
 }
 
 export async function recordingToSamples(recording: Blob): Promise<Float32Array> {
@@ -18,10 +21,7 @@ export async function recordingToSamples(recording: Blob): Promise<Float32Array>
     const decoded = await context.decodeAudioData(await recording.arrayBuffer());
     const mono = mixToMono(decoded);
     const resampled = resample(mono, decoded.sampleRate, VOICE_AUDIO_LIMITS.sampleRate);
-    if (resampled.length > VOICE_AUDIO_LIMITS.sampleRate * VOICE_AUDIO_LIMITS.maximumSeconds) {
-      throw new Error(currentText().t("app.voice.tooLong"));
-    }
-    return resampled;
+    return resampled.subarray(0, VOICE_AUDIO_LIMITS.sampleRate * VOICE_AUDIO_LIMITS.maximumSeconds);
   } finally {
     await context.close();
   }

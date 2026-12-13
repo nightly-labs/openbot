@@ -44,6 +44,7 @@ import { saveTextSize, useTextSize } from "@/features/settings/model/text-size";
 import { saveFullVisualPreference, useFullVisualPreference } from "@/features/settings/model/visual-preview";
 import { PauseSlider } from "@/features/voice/components/pause-slider";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 const PRESET_LABELS = {
@@ -111,11 +112,12 @@ export function AppearanceSettingsScreen() {
 function ThemeSection() {
   const { t } = useText();
   const { value, ready } = useAppearance();
-  const [error, setError] = useState<string | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   return (
     <SettingsSection
       title={t("mobile.settings.appearance.theme")}
-      footer={error || t("mobile.settings.appearance.footer")}
+      failure={failure}
+      footer={t("mobile.settings.appearance.footer")}
     >
       <SettingsPictureChoice<Appearance>
         label={t("mobile.settings.appearance.theme")}
@@ -133,11 +135,8 @@ function ThemeSection() {
           picture: (play: number) => <ThemePicture mode={mode} play={play} />,
         }))}
         onChange={(next) => {
-          setError(null);
-          void saveAppearance(next).catch(() => {
-            setError(t("mobile.settings.appearance.saveFailed"));
-            void haptics.notification("error");
-          });
+          clear();
+          void saveAppearance(next).catch((cause: unknown) => fail(cause, t("mobile.settings.appearance.saveFailed")));
         }}
       />
     </SettingsSection>
@@ -147,19 +146,17 @@ function ThemeSection() {
 function MessageColorSection({ dark }: { dark: boolean }) {
   const { t } = useText();
   const messageColor = useMessageColor();
-  const [messageColorError, setMessageColorError] = useState<string | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const changeMessageColor = (change: Partial<MessageColorValue>, { haptic = true } = {}) => {
-    setMessageColorError(null);
+    clear();
     if (haptic) void haptics.selection();
-    void saveMessageColor(change).catch(() => {
-      setMessageColorError(t("mobile.settings.saveFailed"));
-      void haptics.notification("error");
-    });
+    void saveMessageColor(change).catch(fail);
   };
   return (
     <SettingsSection
       title={t("mobile.settings.appearance.messageColor")}
-      footer={messageColorError ?? t("mobile.settings.appearance.messageColorFooter")}
+      failure={failure}
+      footer={t("mobile.settings.appearance.messageColorFooter")}
     >
       <SettingsPictureChoice<MessageColorMode>
         label={t("mobile.settings.appearance.messageColor")}
@@ -253,14 +250,11 @@ function ChatBackgroundSection({ dark }: { dark: boolean }) {
   const backdropShown = useChatBackdrop((state) => state.ready && state.choice !== "none");
   const ready = useChatBackground((state) => state.ready) && !backdropShown;
   const themeBackground = String(useThemeColor("background"));
-  const [error, setError] = useState<string | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const change = (color: AvatarColor | null) => {
-    setError(null);
+    clear();
     void haptics.selection();
-    void saveChatBackground(scheme, color).catch(() => {
-      setError(t("mobile.settings.saveFailed"));
-      void haptics.notification("error");
-    });
+    void saveChatBackground(scheme, color).catch(fail);
   };
   const choices: { id: string; label: string; value: AvatarColor | null; swatch: string }[] = [
     {
@@ -279,11 +273,11 @@ function ChatBackgroundSection({ dark }: { dark: boolean }) {
   return (
     <SettingsSection
       title={t("mobile.settings.appearance.chatBackground")}
+      failure={failure}
       footer={
-        error ??
-        (backdropShown
+        backdropShown
           ? t("mobile.settings.appearance.chatBackgroundBackdropFooter")
-          : t("mobile.settings.appearance.chatBackgroundFooter"))
+          : t("mobile.settings.appearance.chatBackgroundFooter")
       }
     >
       <View
@@ -330,9 +324,9 @@ function ChatBackgroundSection({ dark }: { dark: boolean }) {
 function RoutineCollapseSection({ dark }: { dark: boolean }) {
   const { t } = useText();
   const preference = useRoutineCollapsePreference();
-  const [error, setError] = useState<string | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   return (
-    <SettingsSection footer={error ?? t("mobile.settings.appearance.collapseRoutinesFooter")}>
+    <SettingsSection failure={failure} footer={t("mobile.settings.appearance.collapseRoutinesFooter")}>
       <SettingsRow>
         <SettingsSwitch
           value={preference.enabled}
@@ -340,11 +334,8 @@ function RoutineCollapseSection({ dark }: { dark: boolean }) {
           label={t("mobile.settings.appearance.collapseRoutines")}
           dark={dark}
           onValueChange={(enabled) => {
-            setError(null);
-            void saveRoutineCollapsePreference(enabled).catch(() => {
-              setError(t("mobile.settings.saveFailed"));
-              void haptics.notification("error");
-            });
+            clear();
+            void saveRoutineCollapsePreference(enabled).catch(fail);
           }}
         />
       </SettingsRow>
@@ -354,7 +345,7 @@ function RoutineCollapseSection({ dark }: { dark: boolean }) {
 
 function ChatDetailsSection({ dark }: { dark: boolean }) {
   const { t } = useText();
-  const [error, setError] = useState<string | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const details = [
     {
       label: t("mobile.settings.appearance.showThinking"),
@@ -375,7 +366,8 @@ function ChatDetailsSection({ dark }: { dark: boolean }) {
   return (
     <SettingsSection
       title={t("mobile.settings.appearance.replyDetails")}
-      footer={error ?? t("mobile.settings.appearance.replyDetailsFooter")}
+      failure={failure}
+      footer={t("mobile.settings.appearance.replyDetailsFooter")}
     >
       {details.map(({ label, state, save }) => (
         <SettingsRow key={label}>
@@ -385,11 +377,8 @@ function ChatDetailsSection({ dark }: { dark: boolean }) {
             label={label}
             dark={dark}
             onValueChange={(enabled) => {
-              setError(null);
-              void save(enabled).catch(() => {
-                setError(t("mobile.settings.saveFailed"));
-                void haptics.notification("error");
-              });
+              clear();
+              void save(enabled).catch(fail);
             }}
           />
         </SettingsRow>
@@ -401,9 +390,9 @@ function ChatDetailsSection({ dark }: { dark: boolean }) {
 function FullVisualSection({ dark }: { dark: boolean }) {
   const { t } = useText();
   const preference = useFullVisualPreference();
-  const [error, setError] = useState<string | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   return (
-    <SettingsSection footer={error ?? t("mobile.settings.appearance.fullVisualsFooter")}>
+    <SettingsSection failure={failure} footer={t("mobile.settings.appearance.fullVisualsFooter")}>
       <SettingsRow>
         <SettingsSwitch
           value={preference.enabled}
@@ -411,11 +400,8 @@ function FullVisualSection({ dark }: { dark: boolean }) {
           label={t("mobile.settings.appearance.fullVisuals")}
           dark={dark}
           onValueChange={(enabled) => {
-            setError(null);
-            void saveFullVisualPreference(enabled).catch(() => {
-              setError(t("mobile.settings.saveFailed"));
-              void haptics.notification("error");
-            });
+            clear();
+            void saveFullVisualPreference(enabled).catch(fail);
           }}
         />
       </SettingsRow>
@@ -427,7 +413,7 @@ function TextSizeSection() {
   const { t, format } = useText();
   const ready = useTextSize((state) => state.ready);
   const saved = useTextSize((state) => state.percent);
-  const [error, setError] = useState<string | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const [dragged, setDragged] = useState<AppInterfaceSize | null>(null);
   const shown = dragged ?? saved;
   const lastStep = useRef(shown);
@@ -435,7 +421,7 @@ function TextSizeSection() {
     APP_INTERFACE_SIZES[Math.min(APP_INTERFACE_SIZES.length - 1, Math.max(0, Math.round(index)))] ?? saved;
   const label = t("mobile.settings.appearance.textSize");
   return (
-    <SettingsSection footer={error ?? t("mobile.settings.appearance.textSizeFooter")}>
+    <SettingsSection failure={failure} footer={t("mobile.settings.appearance.textSizeFooter")}>
       <View className="gap-3 px-4 py-3">
         <View className="flex-row items-center justify-between">
           <Typography.Paragraph>{label}</Typography.Paragraph>
@@ -460,11 +446,8 @@ function TextSizeSection() {
             lastStep.current = next;
             setDragged(null);
             if (next === saved) return;
-            setError(null);
-            void saveTextSize(next).catch(() => {
-              setError(t("mobile.settings.saveFailed"));
-              void haptics.notification("error");
-            });
+            clear();
+            void saveTextSize(next).catch(fail);
           }}
         />
       </View>

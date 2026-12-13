@@ -115,10 +115,21 @@ function syncWidgetCorners(dir: string, agents: readonly AvatarFileAgent[]): voi
   for (const entry of folder.list()) if (!named.has(entry.name)) entry.delete();
 }
 
+const shownPictures = new Map<string, WidgetPicture>();
+let syncedPictures: { key: string; at: number } | null = null;
+const RESYNC_MS = 60_000;
+
 export function syncWidgetPictures(dir: string, agents: readonly AvatarFileAgent[]): void {
+  if (!dir) return;
+  const names = agents.map((agent) => agentAvatarFile(agent, WIDGET_PICTURE_PIXELS).name);
+  const key = `${dir}\u0000${names.join("|")}`;
+  const now = Date.now();
+  if (syncedPictures?.key === key && now - syncedPictures.at < RESYNC_MS) return;
+  syncedPictures = { key, at: now };
+  shownPictures.clear();
   const folder = pictureFolder(dir);
   if (!folder) return;
-  const named = new Set(agents.map((agent) => agentAvatarFile(agent, WIDGET_PICTURE_PIXELS).name));
+  const named = new Set(names);
   try {
     syncAvatarFolder(folder, named, agents, WIDGET_PICTURE_PIXELS, "Widget avatar");
     syncWidgetCorners(dir, agents);
@@ -128,20 +139,27 @@ export function syncWidgetPictures(dir: string, agents: readonly AvatarFileAgent
 }
 
 export function widgetPicture(dir: string, agent: AvatarFileAgent): WidgetPicture | null {
-  const folder = pictureFolder(dir);
-  if (!folder) return null;
+  if (!dir) return null;
   const name = agentAvatarFile(agent, WIDGET_PICTURE_PIXELS).name;
-  if (!new File(folder, name).exists) return null;
+  const key = `${dir}\u0000${name}`;
+  const known = shownPictures.get(key);
+  if (known) return known;
+  const folder = pictureFolder(dir);
+  if (!folder || !new File(folder, name).exists) return null;
   const photo = hasPhoto(agent);
   const corners = cornerFolder(dir);
   const corner =
     !photo && corners && new File(corners, cornerName(agent)).exists
       ? `${WIDGET_CORNER_FOLDER}/${cornerName(agent)}`
       : "";
-  return { file: `${WIDGET_PICTURE_FOLDER}/${name}`, photo, corner };
+  const picture = { file: `${WIDGET_PICTURE_FOLDER}/${name}`, photo, corner };
+  if (photo || corner || !corners) shownPictures.set(key, picture);
+  return picture;
 }
 
 export function removeWidgetPictures(dir: string): void {
+  shownPictures.clear();
+  syncedPictures = null;
   try {
     for (const folder of [pictureFolder(dir), cornerFolder(dir)]) if (folder?.exists) folder.delete();
   } catch (error) {

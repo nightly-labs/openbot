@@ -12,6 +12,9 @@ export const messages = {
   "email.side.moveUp": "Nach oben",
   "email.side.moveDown": "Nach unten",
   "email.side.moved": "An Position {position} von {total} verschoben.",
+  "email.accounts.label": "Postfachkonto, {account}",
+  "email.accounts.add": "Konto hinzufügen",
+  "email.accounts.defaultTag": "Standard",
   "email.list.resize": "Größe der Verlaufsliste ändern",
   "email.list.label": "Verläufe",
   "email.list.empty": "Keine E-Mails",
@@ -29,6 +32,8 @@ export const messages = {
   "email.place.tag": "Tag",
 
   "email.scope.label": "{place}, {scope}",
+  "email.scope.isDefault": "Standardpostfach",
+  "email.scope.useDefault": "{address} als Standardpostfach verwenden",
   "email.scope.remove": "{address} entfernen",
   "email.scope.removed": "{address} entfernt",
   "email.scope.removedHint": "Die E-Mails bleiben auf dem Mailserver.",
@@ -73,6 +78,7 @@ export const messages = {
   "email.row.count": { one: "{count} Nachricht", other: "{count} Nachrichten" },
   "email.row.actions": "Aktionen für {subject}",
 
+  "email.action.copyAddress": "E-Mail-Adresse kopieren",
   "email.action.markRead": "Als gelesen markieren",
   "email.action.markAllRead": "Alle als gelesen markieren",
   "email.action.markUnread": "Als ungelesen markieren",

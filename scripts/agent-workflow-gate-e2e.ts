@@ -8,6 +8,7 @@ import { Effect } from "effect";
 import { z } from "zod";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { WorkflowsHandle } from "../src/backend/workflows/workflows";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-workflow-gate-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-workflow-gate-"));
@@ -187,8 +188,7 @@ function toolLogs(): ToolLog[] {
   } catch {
     return [];
   }
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 }

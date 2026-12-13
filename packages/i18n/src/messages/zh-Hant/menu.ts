@@ -3,13 +3,14 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/menu";
 
 export const messages = {
-  "menu.stopAllAgents": "停止所有助手",
-  "menu.checkForUpdates": "檢查更新…",
+  "menu.stopAllAgents": "停止所有智慧體",
+  "menu.checkForUpdates": "檢查是否有更新…",
   "menu.preferences": "設定…",
-  "menu.actualSize": "實際大小",
+  "menu.actualSize": "原始大小",
   "menu.zoomIn": "放大",
   "menu.zoomOut": "縮小",
   "menu.closeDeveloperTools": "關閉開發者工具",
+  "menu.copyEmailAddress": "複製電子郵件地址",
   "menu.copyLink": "複製連結",
   "menu.copyImage": "複製圖片",
   "menu.quit": "退出 OpenBot",
@@ -22,6 +23,7 @@ export const messages = {
     "退出 OpenBot 後，智慧體會停止。請讓它繼續執行，以便它們完成工作。要再次顯示視窗，請開啟 OpenBot。",
   "menu.closeKeepRunning": "繼續執行",
   "menu.trayOpen": "開啟 OpenBot",
+  "menu.trayToggle": "顯示或隱藏 OpenBot",
   "menu.trayQuit": "退出 OpenBot",
   "menu.trayTooltip": "OpenBot",
   "menu.trayComputerUse": "Computer Use",

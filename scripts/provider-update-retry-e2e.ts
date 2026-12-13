@@ -1,7 +1,8 @@
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { chmod, mkdtemp, rm } from "node:fs/promises";
+import { appendFile, chmod, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ProviderRuntimeSnapshot } from "@openbot/contracts/ipc";
@@ -9,7 +10,7 @@ import { Effect } from "effect";
 import lockValue from "../native-runtime.lock.json";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { ProviderRuntimeFailure } from "../src/main/provider-runtime-effects";
-import { ProviderRuntimeManager } from "../src/main/provider-runtime-manager";
+import { ProviderRuntimeManager, type ProviderRuntimeManagerOptions } from "../src/main/provider-runtime-manager";
 import { parseAgentRuntimeLock } from "./agent-runtime-lock";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/provider-update-retry-e2e");
@@ -36,8 +37,10 @@ interface Retry {
 interface Report {
   passed: boolean;
   withOlderCopy?: { failedTry: FailedTry; retry: Retry };
+  damagedOlderCopy?: { failedTry: FailedTry; retry: Retry };
   onlyCopy?: { failedTry: FailedTry; retry: Retry };
   cancelledWait?: { phase: string; version: string | null; installKept: boolean };
+  movedPin?: { fallback: string | null; afterDownloadFailure: string | null; afterChange: string | null };
   error?: string;
 }
 
@@ -88,16 +91,19 @@ const fetchImpl = async (input: string | URL | Request): Promise<Response> => {
   return new Response("not found", { status: 404 });
 };
 
-async function runScenario(name: string, olderVersion: string | null) {
+async function runScenario(name: string, olderCopy: "usable" | "damaged" | null) {
   const store = join(root, name, "store");
   const downloads = join(root, name, "downloads");
   mkdirSync(store, { recursive: true });
   mkdirSync(downloads, { recursive: true });
-  if (olderVersion) {
+  if (olderCopy) {
+    const olderVersion = "0.1.0";
     const olderBin = join(store, "codex", "linux-x64", olderVersion, "bin");
     mkdirSync(olderBin, { recursive: true });
     writeFileSync(join(olderBin, "codex"), `#!/bin/sh\necho "codex-cli ${olderVersion}"\n`);
     await chmod(join(olderBin, "codex"), 0o755);
+    if (olderCopy === "damaged")
+      writeFileSync(join(store, "codex", "linux-x64", `.${olderVersion}.verified.json`), "{}");
   }
   archiveRequests = 0;
   let starts = 0;
@@ -210,13 +216,77 @@ async function runCancelledWait() {
   }
 }
 
+async function runMovedPin() {
+  const options: ProviderRuntimeManagerOptions = {
+    root: join(root, "moved-pin", "store"),
+    downloadRoot: join(root, "moved-pin", "downloads"),
+    platform: "linux",
+    architecture: "x64",
+    availableDiskBytes: async () => Number.MAX_SAFE_INTEGER,
+  };
+  const previous = new ProviderRuntimeManager({ ...options, lock, fetchImpl });
+  let executable: string | null;
+  try {
+    await runCauseEffect(previous.initialize());
+    await runCauseEffect(previous.downloadAndWait("codex"));
+    executable = previous.executablePath("codex");
+  } finally {
+    await runCauseEffect(previous.stop());
+  }
+  assert.ok(executable);
+
+  const nextVersion = "999.1.0";
+  const nextLock = { ...lock, codex: { ...lock.codex, version: nextVersion, tag: `rust-v${nextVersion}` } };
+  const openNext = () =>
+    new ProviderRuntimeManager({
+      ...options,
+      lock: nextLock,
+      fetchImpl: async () => new Response(null, { status: 404 }),
+    });
+  const next = openNext();
+  let fallback: string | null;
+  let afterDownloadFailure: string | null;
+  try {
+    await runCauseEffect(next.initialize());
+    fallback = next.getStatus().providers.codex.version;
+    assert.equal(fallback, VERSION);
+    assert.equal(next.executablePath("codex"), executable);
+    await assert.rejects(runCauseEffect(next.downloadAndWait("codex")));
+    afterDownloadFailure = next.getStatus().providers.codex.version;
+    assert.equal(afterDownloadFailure, VERSION);
+    assert.equal(next.executablePath("codex"), executable);
+  } finally {
+    await runCauseEffect(next.stop());
+  }
+
+  await appendFile(executable, "\n");
+  const reopened = openNext();
+  try {
+    await runCauseEffect(reopened.initialize());
+    const afterChange = reopened.getStatus().providers.codex.version;
+    assert.equal(afterChange, null);
+    assert.notEqual(reopened.executablePath("codex"), executable);
+    assert.ok(existsSync(executable));
+    return { fallback, afterDownloadFailure, afterChange };
+  } finally {
+    await runCauseEffect(reopened.stop());
+  }
+}
+
 try {
-  const withOlderCopy = await runScenario("with-older-copy", "0.1.0");
+  const withOlderCopy = await runScenario("with-older-copy", "usable");
   report.withOlderCopy = withOlderCopy;
   const onlyCopy = await runScenario("only-copy", null);
   report.onlyCopy = onlyCopy;
+  const damagedOlderCopy = await runScenario("damaged-older-copy", "damaged");
+  report.damagedOlderCopy = damagedOlderCopy;
+  assert.equal(damagedOlderCopy.failedTry.version, null);
+  assert.ok(damagedOlderCopy.failedTry.installKept);
+  assert.equal(damagedOlderCopy.retry.version, VERSION);
+  assert.equal(damagedOlderCopy.retry.archiveRequests, 1);
   const cancelledWait = await runCancelledWait();
   report.cancelledWait = cancelledWait;
+  report.movedPin = await runMovedPin();
 
   report.passed =
     withOlderCopy.failedTry.version === "0.1.0" &&

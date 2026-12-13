@@ -83,12 +83,10 @@ export function ProviderAccountList(props: ProviderAccountListProps) {
                 .join(" · ");
             const state = (): ProviderAccountState =>
               Object.hasOwn(ACCOUNT_STATE_TEXT, account().state) ? account().state : "error";
-            const signInOffered = () =>
-              !own() &&
-              !isProviderKeyAccount(props.provider, account().id) &&
-              (state() === "signed-out" || state() === "error");
-            const connecting = () =>
-              !own() && !isProviderKeyAccount(props.provider, account().id) && state() === "connecting";
+            const keyAccount = () =>
+              isProviderKeyAccount(props.provider, account().id) || (!own() && account().usesApiKey === true);
+            const signInOffered = () => !own() && !keyAccount() && (state() === "signed-out" || state() === "error");
+            const connecting = () => !own() && !keyAccount() && state() === "connecting";
             return (
               <li class="provider-picker-account">
                 <span class="provider-picker-account-copy">

@@ -48,6 +48,10 @@ export const messages = {
   "error.skill.localNoRevisions": "لا توجد مراجعات منشورة للمهارة المحلية.",
   "error.skill.localNotFound": "هذه المهارة المحلية غير موجودة. تحقّق من معرّفها في قائمة المهارات المحلية.",
   "error.skill.localRevisionNotFound": "لا توجد للمهارة المحلية المراجعة {revision}. أحدث مراجعة لها هي {latest}.",
+  "error.skill.localRevisionAhead":
+    "المراجعة {revision} لهذه المهارة غير موجودة بعد. أحدث مراجعة لها هي {latest}. اضبط expectedRevision على {latest}.",
+  "error.skill.localRevisionChanged":
+    "تغيّرت هذه المهارة بعد المراجعة {revision}. أحدث مراجعة لها هي {latest}. اقرأها قبل أن تراجعها.",
   "error.skill.localNameTaken": "توجد مهارة محلية بهذا الاسم بالفعل. راجعها بدلًا من ذلك.",
   "error.skill.localNameClash":
     "يصبح هذا الاسم واسم المهارة المحلية «{name}» كلاهما «{slug}». لتغيير تلك المهارة، راجعها. لإضافة مهارة جديدة، غيّر الحروف اللاتينية أو الأرقام في هذا الاسم.",

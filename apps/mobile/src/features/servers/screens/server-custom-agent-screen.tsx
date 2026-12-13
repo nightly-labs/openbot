@@ -4,9 +4,13 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import Trash2 from "lucide-react-native/icons/trash";
 import { useEffect, useRef, useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { useUniwind } from "uniwind";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { ListField, PairField } from "@/features/servers/components/repeatable-fields";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
+import { ServerUnavailableView } from "@/features/servers/components/server-unavailable-view";
 import {
   CUSTOM_AGENT_ID_LIMIT,
   type CustomAgentDraft,
@@ -28,10 +32,12 @@ import {
 } from "@/features/settings/components/settings-content";
 import { SettingsPicker } from "@/features/settings/components/settings-controls";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { haptics } from "@/shared/lib/haptics";
-import { useText } from "@/shared/lib/text";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
+import { currentText, useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
 
 const AGENT_ID_PLACEHOLDER = "my-agent";
@@ -44,25 +50,38 @@ const OTHER_PRESET = "";
 type CustomAgents = NonNullable<ProviderAdmin["customAgents"]>;
 
 export function ServerCustomAgentScreen() {
-  const { t, errorMessage } = useText();
+  const { t } = useText();
   const { serverId, customAgentId } = useLocalSearchParams<{ serverId: string; customAgentId?: string }>();
   const { available, admin } = useProviderAdmin(serverId);
   const custom = useServerCustomAgents(serverId, admin);
   const saved = customAgentId ? custom.list.data?.find((agent) => agent.id === customAgentId) : undefined;
-  if (!available || !admin?.customAgents || (customAgentId && !saved))
+  if (!available)
+    return <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canManageProviders(serverId)} />;
+  if (!admin?.customAgents)
     return (
       <SettingsContent>
-        <SettingsNote>
-          {!available
-            ? t("mobile.server.providers.unavailable")
-            : !admin?.customAgents
-              ? t("mobile.server.customAgents.unsupported")
-              : custom.list.isError
-                ? errorMessage(custom.list.error, t("mobile.server.customAgents.loadFailed"))
-                : custom.list.isPending
-                  ? t("mobile.server.customAgents.loading")
-                  : t("mobile.server.customAgents.gone")}
-        </SettingsNote>
+        <ServerUnavailableView
+          serverId={serverId}
+          cause="update"
+          message={t("mobile.server.customAgents.unsupported")}
+        />
+      </SettingsContent>
+    );
+  if (customAgentId && !saved)
+    return (
+      <SettingsContent>
+        {custom.list.isError ? (
+          <ServerLoadFailedView
+            title={t("mobile.server.customAgents.loadFailed")}
+            error={custom.list.error}
+            retrying={custom.list.isFetching}
+            onRetry={() => void custom.list.refetch()}
+          />
+        ) : (
+          <SettingsNote>
+            {t(custom.list.isPending ? "mobile.server.customAgents.loading" : "mobile.server.customAgents.gone")}
+          </SettingsNote>
+        )}
       </SettingsContent>
     );
   return (
@@ -92,7 +111,7 @@ function CustomAgentForm({
   const [draft, setDraft] = useState<CustomAgentDraft>(() => customAgentDraft(saved));
   const [preset, setPreset] = useState(OTHER_PRESET);
   const [pending, setPending] = useState<"save" | "remove" | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; cause: unknown } | null>(null);
   const locked = useRef(false);
   const [leaving, setLeaving] = useState(false);
   const nextList = useRef<CustomAgentSummary[] | null>(null);
@@ -111,7 +130,7 @@ function CustomAgentForm({
   const dirty = customAgentDraftChanged(draft, saved);
   const busy = pending !== null;
 
-  useDiscardGuard((dirty || busy) && !leaving, { busy: () => busy, warn: true });
+  useDiscardGuard((dirty || busy) && !leaving, { busy: () => busy });
 
   async function run(kind: "save" | "remove", operation: () => Promise<CustomAgentSummary[]>) {
     if (locked.current) return;
@@ -123,13 +142,17 @@ function CustomAgentForm({
       void haptics.notification("success");
       setLeaving(true);
     } catch (cause) {
-      setError(
-        errorMessage(
+      if (kind === "save") {
+        setError({ text: errorMessage(cause, t("mobile.server.customAgents.saveFailed")), cause });
+      } else {
+        const failed = currentText();
+        showFailureAlert(
           cause,
-          t(kind === "save" ? "mobile.server.customAgents.saveFailed" : "mobile.server.customAgents.removeFailed"),
-        ),
-      );
-      void haptics.notification("error");
+          "provider",
+          failed.t("mobile.server.customAgents.removeFailedTitle"),
+          failed.errorMessage(cause, failed.t("mobile.server.customAgents.removeFailed")),
+        );
+      }
     } finally {
       locked.current = false;
       setPending(null);
@@ -158,11 +181,6 @@ function CustomAgentForm({
         onSave={() => void run("save", async () => (await agents.save(customAgentInput(draft, saved))).agents)}
       />
       <SettingsNote>{t("mobile.server.customAgents.trust")}</SettingsNote>
-      {error ? (
-        <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="px-4 text-danger-text">
-          {error}
-        </Typography.Paragraph>
-      ) : null}
       {saved ? null : (
         <SettingsSection footer={t("mobile.server.customAgents.presetHint")}>
           <SettingsRow
@@ -271,6 +289,7 @@ function CustomAgentForm({
         hint={errors.usagePrompt ?? t("mobile.server.customAgents.usagePromptHint")}
         onChangeText={(usagePrompt) => edit({ usagePrompt })}
       />
+      <SaveError error={error?.text ?? null} cause={error?.cause} className="px-4" />
       {saved ? (
         <SettingsSection>
           <SettingsRow
@@ -278,7 +297,7 @@ function CustomAgentForm({
             disabled={busy}
             leading={<RowIcon icon={Trash2} tone="danger" />}
             onPress={() =>
-              Alert.alert(
+              showConfirmSheet(
                 t("mobile.server.customAgents.removeTitle", { name: saved.name }),
                 t("mobile.server.customAgents.removeBody"),
                 [

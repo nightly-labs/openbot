@@ -291,6 +291,11 @@
   --wfn-port: color-mix(in srgb, var(--openbot-text-primary) 10%, var(--window-solid-canvas));
 }
 
+:root[data-openbot-window-glass] .app-window .wfn-composer {
+  --wfn-composer-surface: var(--wfn-glass);
+  backdrop-filter: var(--wfn-glass-blur);
+}
+
 :root[data-openbot-window-glass][data-openbot-color-scheme="light"] .app-window .wfn-stage {
   --wfn-card: var(--window-solid-surface);
   --wfn-field: var(--window-solid-control-hover);

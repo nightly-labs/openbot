@@ -8,6 +8,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
+import { useServerUnavailableCause } from "@/features/servers/model/server-unavailable-cause";
 import {
   useMobileWorkspaceActions,
   useMobileWorkspaceSelector,
@@ -79,6 +80,7 @@ export function useBrowserProxyState() {
 
 export function useServerBrowserProxies(serverId: string) {
   const available = useMobileWorkspaceSelector((workspace) => workspace.canManageBrowserProxies(serverId));
+  const unavailable = useServerUnavailableCause(serverId, (checks) => checks.canManageBrowserProxies(serverId));
   const actions = useMobileWorkspaceActions();
   const queryScope = useQueryScope();
   const queryClient = useQueryClient();
@@ -100,6 +102,7 @@ export function useServerBrowserProxies(serverId: string) {
 
   return {
     available,
+    unavailable,
     query,
     list: query.data,
     async save(input: SaveBrowserProxyInput): Promise<BrowserProxySummary> {

@@ -1,9 +1,9 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { Option, Schema } from "effect";
+import { freePort } from "./local-ports";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const OUT = join(ROOT, ".openbot-build", "billing-object");
@@ -311,24 +311,6 @@ const decodeCounters = Schema.decodeUnknownSync(
 const decodeTenths = Schema.decodeUnknownSync(Schema.Array(Schema.Struct({ tenths: Schema.Number })));
 const decodeJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json));
 
-const PORTS_BELOW_EPHEMERAL = { first: 20_000, count: 10_000, tries: 50 };
-
-async function canListen(port: number): Promise<boolean> {
-  return await new Promise((resolveFree) => {
-    const server = createServer();
-    server.once("error", () => resolveFree(false));
-    server.listen(port, "127.0.0.1", () => server.close(() => resolveFree(true)));
-  });
-}
-
-async function freePort(taken: readonly number[] = []): Promise<number> {
-  for (let attempt = 0; attempt < PORTS_BELOW_EPHEMERAL.tries; attempt += 1) {
-    const port = PORTS_BELOW_EPHEMERAL.first + Math.floor(Math.random() * PORTS_BELOW_EPHEMERAL.count);
-    if (!taken.includes(port) && (await canListen(port))) return port;
-  }
-  throw new Error("No free port below the ephemeral port range.");
-}
-
 async function run(command: string, args: readonly string[], cwd: string): Promise<string> {
   const child = spawn(command, args, {
     cwd,
@@ -572,6 +554,21 @@ async function counters(worker: Worker): Promise<Record<string, number>> {
   return Object.fromEntries(rows.map((row) => [row.kind, row.count]));
 }
 
+async function waitForCount(
+  worker: Worker,
+  before: Record<string, number>,
+  kind: string,
+): Promise<Record<string, number>> {
+  const deadline = Date.now() + STATE_WAIT_MS;
+  let added: Record<string, number> = {};
+  while ((added[kind] ?? 0) === 0 && Date.now() < deadline) {
+    await settle(worker);
+    await flushCounts(worker);
+    added = grown(before, await counters(worker));
+  }
+  return added;
+}
+
 function grown(before: Record<string, number>, after: Record<string, number>): Record<string, number> {
   const delta: Record<string, number> = {};
   for (const [kind, count] of Object.entries(after)) {
@@ -762,14 +759,14 @@ async function phaseCompare(worker: Worker, owner: Owner): Promise<number> {
   const differs = await measure(worker, "compare: read with a copy that differs", [owner.userId], async () =>
     credits(worker, owner.token),
   );
-  const direct = grown(atOnce, await counters(worker));
   const repaired = await waitForCopy(
     worker,
     owner.userId,
     (state) => state.copy !== null && truth !== null && state.copy.balance_tenths === truth,
   );
+  const direct = grown(atOnce, await counters(worker));
   check(
-    "compare: a copy that differs does not change the answer, counts the difference at once, and the sync repairs it",
+    "compare: a copy that differs does not change the answer, counts the difference after the recheck, and the sync repairs it",
     balanceOf(differs.value) === truth &&
       (direct["billing.compare.different"] ?? 0) >= 1 &&
       (direct["billing.diff.balance_tenths"] ?? 0) >= 1 &&
@@ -777,6 +774,32 @@ async function phaseCompare(worker: Worker, owner: Owner): Promise<number> {
       truth !== null &&
       repaired.copy.balance_tenths === truth,
     { balance: balanceOf(differs.value), counted: direct, copy: copyJson(repaired) },
+  );
+  await inject(worker, owner.userId, "UPDATE billing_copy SET balance_tenths = balance_tenths + 70 WHERE slot = 1");
+  const beforeRace = await counters(worker);
+  const racing = await measure(
+    worker,
+    "compare: read with a copy that differs while a write is in flight",
+    [owner.userId],
+    async () => credits(worker, owner.token),
+  );
+  await inject(worker, owner.userId, `UPDATE billing_copy SET stale_at = ${Date.now()} WHERE slot = 1`);
+  const race = await waitForCount(worker, beforeRace, "billing.compare.different.race");
+  const healed = await credits(worker, owner.token);
+  const fresh = await waitForCopy(
+    worker,
+    owner.userId,
+    (state) => state.copy !== null && state.copy.stale_at === null && state.copy.balance_tenths === truth,
+  );
+  check(
+    "compare: a difference that a later write marks within the recheck counts as different.race, not different",
+    balanceOf(racing.value) === truth &&
+      balanceOf(healed) === truth &&
+      (race["billing.compare.different.race"] ?? 0) >= 1 &&
+      (race["billing.compare.different"] ?? 0) === 0 &&
+      fresh.copy !== null &&
+      fresh.copy.stale_at === null,
+    { counted: race, copy: copyJson(fresh) },
   );
   await flushCounts(worker);
   const added = grown(before, await counters(worker));

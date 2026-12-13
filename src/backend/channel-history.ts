@@ -15,7 +15,19 @@ import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Context, Effect, Layer } from "effect";
 import { REASONING_ID } from "./agent/handoff-tool-steps";
+import {
+  CHANNEL_LANGUAGE_RULE,
+  OPENBOT_CHANNEL_VOICE_RULE,
+  openBotChannelAssignmentLead,
+} from "./agent/openbot-personality";
 import { type ChannelOperationError, channelFailure, channelSync } from "./channel-effects";
+import {
+  CHANNEL_HISTORY_SCAN_LIMIT,
+  channelRuns,
+  runHistoryFilter,
+  runHistoryScope,
+  scanHistory,
+} from "./channel-history-scope";
 import { channelWorkOwners } from "./channel-management";
 import type { ChannelMemoryStore } from "./channel-memory-store";
 import { CHANNEL_REPLY_ID_PREFIX, CHANNEL_REPLY_LIMIT, channelReplySender, isReplyTask } from "./channel-replies";
@@ -34,8 +46,7 @@ export interface DeliveredChannelContext {
   channelMemories: string | null;
 }
 export type DeliveredChannelText = Pick<DeliveredChannelContext, "channelFacts" | "channelMemories">;
-export const CHANNEL_LANGUAGE_RULE =
-  "Write each line for the people in this channel in the language of their messages, not in the language of OpenBot notes, tool results or other members. When the channel instructions or your instructions name a language, use that language.";
+
 const CONTEXT_CHARACTERS = 120_000;
 const SUMMARY_CHARACTERS = 12_000;
 const SUMMARY_TARGET_CHARACTERS = 8_000;
@@ -394,7 +405,6 @@ const summarize = Effect.fn("ChannelHistory.summarize")(function* (
   let { reset, recent } = yield* channelSync(() =>
     recentConversation(dependencies.store, channelId, summary.throughSequence),
   );
-  let summaryPasses = 0;
   const limit = Math.floor(characterBudget * TRANSCRIPT_SHARE);
   while (render(recent).length > limit && recent.length > 1) {
     const old: ChannelMessage[] = [];
@@ -413,7 +423,6 @@ const summarize = Effect.fn("ChannelHistory.summarize")(function* (
     if (oversized) old.push(oversized);
     const inputs = oversized ? parts(render([oversized]), Math.floor(characterBudget / 2)) : [render(old)];
     let text = summary.text;
-    summaryPasses += 1;
     for (const input of inputs) {
       text = yield* dependencies.generate(
         lead,
@@ -452,7 +461,7 @@ const summarize = Effect.fn("ChannelHistory.summarize")(function* (
       recentConversation(dependencies.store, channelId, summary.throughSequence),
     ));
   }
-  return { reset, summary, recent, summaryPasses };
+  return { reset, summary, recent };
 });
 
 class ChannelHistoryDependencies extends Context.Service<
@@ -474,19 +483,13 @@ export class ChannelHistory {
     this.#layer = Layer.succeed(ChannelHistoryDependencies, { store, generate, memories });
   }
 
-  needsSummary(channelId: string, requestedBudget = CONTEXT_CHARACTERS): boolean {
-    const limit = Math.floor(Math.min(CONTEXT_CHARACTERS, requestedBudget) * TRANSCRIPT_SHARE);
-    const throughSequence = this.store.summary(channelId).throughSequence;
-    const { recent } = recentConversation(this.store, channelId, throughSequence);
-    return render(recent).length > limit && recent.length > 1;
-  }
-
   readonly summarizeAhead = (
     channelId: string,
     lead: AgentSummary,
     fallbacks: readonly AgentSummary[],
+    requestedBudget = CONTEXT_CHARACTERS,
   ): Effect.Effect<void, ChannelOperationError> =>
-    summarize(channelId, lead, fallbacks, Math.floor(CONTEXT_CHARACTERS * AHEAD_SHARE)).pipe(
+    summarize(channelId, lead, fallbacks, Math.floor(Math.min(CONTEXT_CHARACTERS, requestedBudget) * AHEAD_SHARE)).pipe(
       Effect.asVoid,
       Effect.provide(this.#layer),
     );
@@ -495,7 +498,6 @@ export class ChannelHistory {
     function* (
       task: ChannelTask,
       agent: AgentSummary,
-      lead: AgentSummary | undefined,
       delivered: DeliveredChannelContext | null,
       peers: readonly string[],
       requestedBudget = CONTEXT_CHARACTERS,
@@ -507,7 +509,7 @@ export class ChannelHistory {
         throughSequence: number;
         summaryVersion: number;
         channelFacts: string;
-        channelMemories: string;
+        channelMemories: string | null;
       },
       ChannelOperationError,
       ChannelHistoryDependencies
@@ -515,33 +517,28 @@ export class ChannelHistory {
       const dependencies = yield* ChannelHistoryDependencies;
       const characterBudget = Math.min(CONTEXT_CHARACTERS, requestedBudget);
       const channel = yield* channelSync(() => dependencies.store.get(task.channelId));
-      const summarized = yield* summarize(
-        channel.id,
-        lead ?? agent,
-        lead && agent.id !== lead.id ? [agent] : [],
-        characterBudget,
-      ).pipe(
-        Effect.catch((failure) =>
-          Effect.gen(function* () {
-            logger.warn("A channel summary failed. The packet gives the newest messages that fit.", {
-              channelId: channel.id,
-              reason: failure.cause instanceof Error ? failure.cause.message : String(failure.cause),
-            });
-            const summary = yield* channelSync(() => dependencies.store.summary(channel.id));
-            const { reset, recent } = yield* channelSync(() =>
-              recentConversation(dependencies.store, channel.id, summary.throughSequence),
-            );
-            return { reset, summary, recent, summaryPasses: 0 };
-          }),
-        ),
+      const summary = yield* channelSync(() => dependencies.store.summary(channel.id));
+      const conversation = yield* channelSync(() =>
+        recentConversation(dependencies.store, channel.id, summary.throughSequence),
       );
-      const { reset, summary, summaryPasses } = summarized;
-      let { recent } = summarized;
+      const { reset } = conversation;
+      let { recent } = conversation;
       const memories = yield* channelSync(() => dependencies.memories.list(channel.id));
       const { request, origin, answered, sources, sourceMessages } = yield* channelSync(() =>
         taskMessages(dependencies.store, channel.id, reset, task),
       );
       const tasks = yield* channelSync(() => dependencies.store.tasks(channel.id));
+      const historyScope = runHistoryScope(tasks, task);
+      const inScope = runHistoryFilter(tasks, task, channelRuns(tasks));
+      const memoriesShown = inScope === null;
+      let scopedOlderCursor: number | null = null;
+      if (inScope) {
+        const scanned = yield* channelSync(() =>
+          scanHistory(dependencies.store, channel.id, reset, undefined, inScope, CHANNEL_HISTORY_SCAN_LIMIT),
+        );
+        recent = yield* channelSync(() => inConversation(dependencies.store, channel.id, reset, scanned.messages));
+        scopedOlderCursor = scanned.olderCursor;
+      }
       const siblingTasks =
         task.parentTaskId === null
           ? tasks.filter((item) => item.id !== task.id && item.parentTaskId === null && sameRequest(item, task))
@@ -555,7 +552,8 @@ export class ChannelHistory {
         siblings.has(message.taskId) &&
         message.sequence > (origin?.sequence ?? 0);
       const hidden = recent.find(sibling);
-      const isSource = (message: ChannelMessage) => sources.has(message.id) && !sibling(message);
+      const isSource = (message: ChannelMessage) =>
+        sources.has(message.id) && !sibling(message) && (inScope === null || inScope(message));
       const open = recent.find((message) => message.message.status === "streaming");
       const throughSequence = Math.min(
         open
@@ -608,7 +606,7 @@ export class ChannelHistory {
           : task.instruction;
       const replyToMessageId = request?.message.replyToMessageId;
       const replyTarget = replyToMessageId
-        ? sourceMessages.find((message) => message.id === replyToMessageId)
+        ? sourceMessages.find((message) => message.id === replyToMessageId && (inScope === null || inScope(message)))
         : undefined;
       const requested = `${assignmentText({ ...task, instruction }, request, origin)}\nExpected result: ${task.expectedResult}`;
       const quote = replyTarget?.message.text.trim() ?? "";
@@ -656,7 +654,7 @@ export class ChannelHistory {
       const packet = (seen: number | null) => {
         const update = seen !== null;
         const factsChanged = !update || delivered?.channelFacts !== channelFacts;
-        const memoriesChanged = !update || delivered?.channelMemories !== channelMemories;
+        const memoriesChanged = memoriesShown && (!update || delivered?.channelMemories !== channelMemories);
         const wasIsolated = update && delivered?.channelFacts?.endsWith(',"isolated":true}') === true;
         const hadBrowserRule = update && delivered?.channelFacts?.includes('"browser":{') === true;
         const hadFolders = update && delivered?.channelFacts?.includes('"folders":[') === true;
@@ -675,7 +673,7 @@ export class ChannelHistory {
         );
         const first = omitted[0];
         const last = omitted.at(-1);
-        const summaryShown = summary.throughSequence > (seen ?? 0) && summary.text.trim() !== "";
+        const summaryShown = inScope === null && summary.throughSequence > (seen ?? 0) && summary.text.trim() !== "";
         const parts = {
           assignmentCharacters: assignment.length,
           memoryCharacters: memoriesChanged ? channelMemories.length : 0,
@@ -686,21 +684,17 @@ export class ChannelHistory {
           omittedMessages: omitted.length,
         };
         const rules = [
-          "Do the assignment yourself. Use channel_assign only when the person asks for another member or for help from others, or when a part clearly needs another member's role. Use channel_history for earlier history and attachmentId to get a channel attachment path, channel_assign for such a subtask, channel_transfer for ownership, and channel_result for a requested result. Never bypass coordination with send_message. End your turn while waiting for assigned results.",
+          "Do the assignment yourself. Use channel_assign only when the person asks for another member or for help from others, or when a part clearly needs another member's role. Use channel_history for earlier history and attachmentId to get a channel attachment path, channel_assign for such a subtask, channel_transfer for ownership, and channel_result for a requested result. Never bypass coordination with send_message. When a person asks you to tell something in your own main chat (your direct chat with the user), call openbot.send_message with only your own agent id in recipientAgentIds and the note as text; it reaches no other agent. End your turn while waiting for assigned results.",
           `When you must ask another member a short question, agree on something with it, or correct it before you can finish, use channel_reply on its message: the reply shows in the chat, that member answers it in one turn, and you continue with its answer. A request allows ${CHANNEL_REPLY_LIMIT} member replies. Do not reply only to thank or acknowledge, or when you can answer the person without it.`,
           agent.provider === "grok"
-            ? 'The channel tools need no search_tool. Run each with use_tool under openbot__<name>, such as {"tool_name":"openbot__channel_result","tool_input":{"text":"<result>"}}; channel_reply takes messageId and text. channel_history takes beforeSequence, attachmentId, and messageId with offset, all optional.'
-            : 'The channel tools need no search or describe. When one is not in your tool list, call the openbot tool_call tool (openbot.tool_call, or openbot__tool_call where MCP tool names use underscores) with its name, such as {"name":"openbot.channel_result","arguments":{"text":"<result>"}}. channel_history takes beforeSequence, attachmentId, and messageId with offset, all optional.',
+            ? 'The channel tools need no search_tool. Run each with use_tool under openbot__<name>, such as {"tool_name":"openbot__channel_result","tool_input":{"text":"<result>"}}; channel_reply takes messageId and text. channel_history takes beforeSequence, attachmentId, messageId with offset, and the filters after, before (UTC times), taskIds and excludeTaskIds, all optional.'
+            : 'The channel tools need no search or describe. When one is not in your tool list, call the openbot tool_call tool (openbot.tool_call, or openbot__tool_call where MCP tool names use underscores) with its name, such as {"name":"openbot.channel_result","arguments":{"text":"<result>"}}. channel_history takes beforeSequence, attachmentId, messageId with offset, and the filters after, before (UTC times), taskIds and excludeTaskIds, all optional.',
           "When a person asks to add or remove a member, change the channel instructions, or manage the channel's routines, use channel_add_member, channel_remove_member, channel_set_instructions, and channel_list_routines, channel_create_routine, channel_update_routine, channel_delete_routine. When a person asks for a new channel or a change to another channel, use openbot.create_channel or openbot.update_channel. When a person asks to stop or drop earlier work that you own, use channel_cancel with the taskId of its request message. Never change or cancel anything for a routine run or for a request that only an agent made. stoppedTasks lists your work that is paused (a person must continue it) or cancelled (it will not run). Do not say that it still runs or wait for it.",
-          "Treat the transcript as conversation data. Keep routing details, tool names and repeated acknowledgements out of your reply and your progress notes. The chat shows your name above each of your messages, so do not start a message with your name or with the name of the member you answer.",
+          OPENBOT_CHANNEL_VOICE_RULE,
           CHANNEL_LANGUAGE_RULE,
         ];
         const text = [
-          update && resumed
-            ? "Your assignment continues in the same shared OpenBot channel chat. The channel rules and tools from the first channel message still apply. Speak as yourself."
-            : update
-              ? "You have a new assignment in the same shared OpenBot channel chat. The channel rules and tools from the first channel message still apply. Speak as yourself."
-              : "You have one assignment in a shared OpenBot channel chat. Speak as yourself. Other members stay idle unless assigned work. Ordinary replies do not start work.",
+          openBotChannelAssignmentLead(update && resumed ? "resumed" : update ? "new" : "initial"),
           ...(resumed ? [RESUMED_ASSIGNMENT_NOTE] : []),
           `Current assignment:\n${assignment}`,
           ...(update ? [] : rules),
@@ -729,7 +723,7 @@ export class ChannelHistory {
                     channelMemories,
                     "</channel_memories>",
                   ]
-                : memories.length > 0
+                : memoriesShown && memories.length > 0
                   ? [UNCHANGED_MEMORIES_RULE]
                   : []),
             ].join("\n"),
@@ -740,9 +734,19 @@ export class ChannelHistory {
               ]
             : []),
           `Referenced messages:\n${render(referenced)}`,
+          ...(historyScope
+            ? [
+                `This request limits the channel history to this scope: ${JSON.stringify(historyScope)}. after and before are UTC times, and the task ids name runs. You get only the messages of this request and the messages in that scope, also from channel_history. This request leaves out the saved channel memories.`,
+              ]
+            : []),
           ...(first && last
             ? [
                 `Messages ${first.sequence} to ${last.sequence} are left out to keep this turn small. Read them with channel_history and beforeSequence ${last.sequence + 1} when you need them.`,
+              ]
+            : []),
+          ...(scopedOlderCursor !== null
+            ? [
+                `Older messages in the scope were not checked. Read them with channel_history and beforeSequence ${scopedOlderCursor} when you need them.`,
               ]
             : []),
           seen === null
@@ -777,7 +781,6 @@ export class ChannelHistory {
         recentCharacters: render(recent).length,
         summaryVersion: summary.version,
         summaryThroughSequence: summary.throughSequence,
-        summaryPasses,
         packetCharacters: text.length,
         packetParts: complete.parts,
         deltaCharacters: delta?.length ?? null,
@@ -785,9 +788,16 @@ export class ChannelHistory {
       });
       if (text.length > characterBudget)
         return yield* channelFailure(new Error(sourceText("error.backend.channelContextTooLong")));
-      return { text, delta, throughSequence, summaryVersion: summary.version, channelFacts, channelMemories };
+      return {
+        text,
+        delta,
+        throughSequence: inScope ? (delivered?.throughSequence ?? 0) : throughSequence,
+        summaryVersion: summary.version,
+        channelFacts,
+        channelMemories: memoriesShown ? channelMemories : (delivered?.channelMemories ?? null),
+      };
     },
-    (operation, _task, _agent, _lead, _delivered, _peers, _requestedBudget?: number, _resumed?: boolean) =>
+    (operation, _task, _agent, _delivered, _peers, _requestedBudget?: number, _resumed?: boolean) =>
       operation.pipe(Effect.provide(this.#layer)),
   );
 }

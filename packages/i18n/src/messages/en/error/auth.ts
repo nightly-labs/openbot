@@ -19,7 +19,9 @@ export const messages = defineMessages("error.auth", {
   "error.auth.serviceStatus": "The account service returned an error ({status}). Try again later.",
   "error.auth.invalidHostedServer": "The account service returned an invalid hosted server.",
   "error.auth.invalidServerClaim": "The account service returned an invalid server claim.",
+  "error.auth.invalidAccountDeletion": "The account service returned an invalid account deletion status.",
   "error.auth.codeNotSent": "OpenBot could not send the sign-in code.",
+  "error.auth.emailUndeliverable": "Email to this address bounced. Check the address or use another email.",
   "error.auth.deliveryTimeout":
     "OpenBot could not confirm delivery in time. The code may still arrive; check delivery before sending again.",
   "error.auth.deliveryInterrupted":

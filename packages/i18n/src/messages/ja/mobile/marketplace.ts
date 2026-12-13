@@ -51,6 +51,7 @@ export const messages = {
   "mobile.marketplace.loadMore": "さらに読み込む",
   "mobile.marketplace.installFailed": "インストールが完了しませんでした。",
   "mobile.marketplace.listing.notFound": "この項目は現在マーケットプレイスにありません。",
+  "mobile.marketplace.listing.loadFailed": "この項目を読み込めませんでした。",
   "mobile.marketplace.listing.creator": "作成者: {name}",
   "mobile.marketplace.facts.installs": "インストール数",
   "mobile.marketplace.facts.category": "カテゴリー",
@@ -64,8 +65,6 @@ export const messages = {
   "mobile.marketplace.facts.accessNone": "サインイン不要",
   "mobile.marketplace.facts.accessMac": "Mac のみ",
   "mobile.marketplace.permission.admin": "マーケットプレイスからインストールできるのはオーナーと管理者のみです。",
-  "mobile.marketplace.permission.unavailable":
-    "このサーバーはオフラインか、OpenBot が古すぎます。サーバーを実行しているコンピューターで OpenBot をアップデートしてください。",
   "mobile.marketplace.error.agentUnsupported":
     "マーケットプレイスからエージェントを追加するには、サーバーの OpenBot をアップデートしてください。",
   "mobile.marketplace.error.agentUpdateUnsupported":
@@ -87,6 +86,7 @@ export const messages = {
   "mobile.marketplace.skill.add": "スキルを追加",
   "mobile.marketplace.skill.adding": "スキルを追加中",
   "mobile.marketplace.skill.chooseAgents": "エージェントを選択",
+  "mobile.marketplace.skill.loadFailed": "スキルを読み込めませんでした。",
   "mobile.marketplace.skill.addNamed": "{name} の追加先",
   "mobile.marketplace.skill.addToHint": "このスキルを使うエージェントを選択してください。",
   "mobile.marketplace.skill.hasIt": "追加済み",

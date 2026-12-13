@@ -1,3 +1,4 @@
+import { expandAttachmentReferences } from "@openbot/contracts/attachment-references";
 import { chatVisualReply } from "@openbot/contracts/chat-visual";
 import type {
   AgentApproval,
@@ -6,8 +7,10 @@ import type {
   AgentDockTakeover,
   AgentDockUsageLimit,
   BrowserTab,
+  DraftAttachment,
   LocalBrowserSecretResponse,
 } from "@openbot/contracts/ipc";
+import { SCREEN_ASK_FILE } from "@openbot/contracts/ipc";
 import {
   AppWindow,
   ArrowUp,
@@ -22,9 +25,11 @@ import {
   Pin,
   PinOff,
   Plus,
+  Scan,
   X,
 } from "@openbot/ui";
-import { createMemo, For, onCleanup, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { createScrollFades } from "../../components/createScrollFades";
 import { QuestionPromptBubble } from "../../components/QuestionPromptBubble";
 import { TypingDots } from "../../components/TypingDots";
@@ -34,11 +39,12 @@ import { AgentAvatar } from "../agents/AgentAvatar";
 import { ChannelAvatar } from "../channels/ChannelAvatar";
 import { chatBubbleColor } from "../conversation/BackdropBubbles";
 import { UsageLimitAskCard } from "../conversation/BackupModels";
-import { ComposerEditor } from "../conversation/ComposerEditor";
+import { ComposerEditor, type ComposerPasteResult, type ComposerSelection } from "../conversation/ComposerEditor";
 import { ApprovalCard, BrowserTakeoverCard } from "../conversation/ConversationPrompts";
 import { createComposerRowsResize } from "../conversation/createComposerRowsResize";
 import { MarkdownMessageText } from "../conversation/MarkdownMessageText";
 import type { MediaApprovalControls } from "../conversation/MediaApprovalCard";
+import type { SendShortcut } from "../conversation/send-shortcut";
 import { DRAFT_THREAD_ID } from "../conversation/threads/thread-types";
 import { ComposerVoiceControls, type VoicePhase } from "../conversation/VoiceRecordingMorph";
 import { SidebarWaitIcon } from "../sidebar/SidebarAgentIndicator";
@@ -127,6 +133,31 @@ function isOwn(message: AgentMessage): boolean {
   return message.author === "you" && !message.senderMember;
 }
 
+function screenPreview(message: AgentMessage) {
+  if (message.author !== "you" || message.attachments?.length !== 1) return;
+  const file = message.attachments[0];
+  if (!file || file.name !== SCREEN_ASK_FILE || file.kind !== "image" || file.mimeType !== "image/png") return;
+  const url = file.previewUrl;
+  if (!url || !/^openbot-(?:remote-)?attachment:\/\/[^/?#]+\/[^/?#]+$/.test(url)) return;
+  return `${url}?preview=1`;
+}
+
+function AgentDockSelection(props: { url: string; onOpen: () => void }) {
+  const { t } = useText();
+  const [unavailable, setUnavailable] = createSignal(false);
+  return (
+    <Show when={!unavailable()} fallback={<AgentDockFileRow names={[SCREEN_ASK_FILE]} onOpen={props.onOpen} />}>
+      <img
+        class="agent-dock-screen-preview"
+        alt={t("agent.screenAsk.preview")}
+        src={props.url}
+        loading="lazy"
+        onError={() => setUnavailable(true)}
+      />
+    </Show>
+  );
+}
+
 function AgentDockFileRow(props: { names: readonly string[]; onOpen: () => void }) {
   const { t, format } = useText();
   const label = () => format.list(props.names);
@@ -148,13 +179,23 @@ function AgentDockFileRow(props: { names: readonly string[]; onOpen: () => void 
 export function pendingMessageDelivered(pending: AgentDockPendingMessage, messages: readonly AgentMessage[]): boolean {
   if (pending.messageId !== null && messages.some((message) => message.id === pending.messageId)) return true;
   const start = pending.after === null ? 0 : messages.findIndex((message) => message.id === pending.after) + 1;
-  return messages.slice(start).some((message) => isOwn(message) && message.body.trim() === pending.text);
+  const text = expandAttachmentReferences(pending.text);
+  return messages
+    .slice(start)
+    .some((message) => isOwn(message) && expandAttachmentReferences(message.body.trim()) === text);
 }
 
 export function AgentDockChat(props: {
   seat: AgentDockSeat;
   chat: AgentDockChatModel;
   draft: string;
+  attachments: DraftAttachment[];
+  onPasteFiles: (
+    files: File[],
+    selection: ComposerSelection,
+    text?: string,
+  ) => Promise<ComposerPasteResult | undefined>;
+  onDropFiles: (files: File[]) => void;
   pending: readonly AgentDockPendingMessage[];
   error: string | null;
   sending: boolean;
@@ -168,6 +209,7 @@ export function AgentDockChat(props: {
   onAdd: () => void;
   onOpenInMain: () => void;
   onOpenTakeover: (takeover: AgentDockTakeover) => void;
+  onAskScreen?: (() => void) | undefined;
   onOpenWindow?: (() => void) | undefined;
   onOpenThread?: ((id: string) => void) | undefined;
   onNewThread?: (() => void) | undefined;
@@ -200,6 +242,7 @@ export function AgentDockChat(props: {
     const onNew = props.onNewThread;
     return choices && onOpen && onNew ? { choices, onOpen, onNew } : undefined;
   };
+  const chatId = () => (props.seat.kind === "agent" ? props.seat.agent.id : props.seat.channel.id);
   const composerPlaceholder = () => {
     if (props.chat.threads?.activeId === DRAFT_THREAD_ID)
       return t("conversation.threads.view.newPlaceholder", { name: name() });
@@ -243,9 +286,6 @@ export function AgentDockChat(props: {
   };
   const answering = () => Boolean(approval() || prompt() || takeover() || usageLimit());
   const waitReason = () => (answering() ? null : props.chat.wait);
-  const voicePhase = (): VoicePhase => props.voice?.phase ?? "idle";
-  const recording = () => voicePhase() === "recording";
-  const transcribing = () => voicePhase() === "transcribing";
   const respond = (current: AgentApproval, decision: "accept" | "decline") =>
     props.answers ? props.answers.approval(current, decision) : Promise.resolve(false);
   const answerPrompt = (current: AgentDockPrompt, answers: Record<string, string[]>) =>
@@ -273,10 +313,6 @@ export function AgentDockChat(props: {
     props.answers ? props.answers.usageLimitSend(current, option, remember) : Promise.resolve();
   const usageLimitModel = (current: AgentDockUsageLimit) => current.model ?? undefined;
   const usageLimitAgent = (current: AgentDockUsageLimit) => current.agentName ?? undefined;
-  function submit(): void {
-    if (recording()) props.voice?.onSend();
-    else if (!transcribing()) props.onSend();
-  }
 
   let thumb: HTMLDivElement | undefined;
   let holdEnd = true;
@@ -330,30 +366,11 @@ export function AgentDockChat(props: {
     if (performance.now() - inputAt < SCROLL_INPUT_MS) showThumb();
   }
 
-  function sendButton() {
-    const label = () => (recording() ? t("composer.send.voice") : t("agent.dock.send"));
-    return (
-      <Button
-        type="submit"
-        variant="ghost"
-        class="voice-button"
-        aria-label={label()}
-        title={label()}
-        disabled={!recording() && (props.sending || transcribing() || !props.draft.trim())}
-      >
-        <ArrowUp aria-hidden="true" />
-      </Button>
-    );
-  }
-
   const sizes = new ResizeObserver(() => {
     keepAtEnd();
     fades.measure();
     placeThumb();
   });
-  const draftRows = createComposerRowsResize(() =>
-    props.seat.kind === "agent" ? props.seat.agent.id : props.seat.channel.id,
-  );
   onCleanup(() => {
     sizes.disconnect();
     clearTimeout(hideTimer);
@@ -416,6 +433,14 @@ export function AgentDockChat(props: {
                 <Maximize2 aria-hidden="true" />
                 {t("agent.dock.openInMain")}
               </DropdownMenu.Item>
+              <Show when={props.onAskScreen}>
+                {(ask) => (
+                  <DropdownMenu.Item onSelectAfterClose={() => ask()()}>
+                    <Scan aria-hidden="true" />
+                    {t("agent.screenAsk.title")}
+                  </DropdownMenu.Item>
+                )}
+              </Show>
               <Show when={props.onOpenWindow}>
                 {(open) => (
                   <DropdownMenu.Item onSelectAfterClose={() => open()()}>
@@ -489,6 +514,9 @@ export function AgentDockChat(props: {
                       data-error={message.kind === "error" ? "" : undefined}
                     >
                       <BubbleContent>
+                        <Show when={screenPreview(message)}>
+                          {(url) => <AgentDockSelection url={url()} onOpen={() => props.onOpenInMain()} />}
+                        </Show>
                         <Show when={author(message)}>
                           {(shown) => <span class="agent-dock-author">{shown()}</span>}
                         </Show>
@@ -538,7 +566,7 @@ export function AgentDockChat(props: {
                 {(message) => (
                   <Bubble align="end" variant="secondary" class="agent-dock-bubble" data-pending="">
                     <BubbleContent>
-                      <p class="agent-dock-text">{message.text}</p>
+                      <p class="agent-dock-text">{expandAttachmentReferences(message.text)}</p>
                     </BubbleContent>
                   </Bubble>
                 )}
@@ -653,51 +681,130 @@ export function AgentDockChat(props: {
 
       <Show when={props.error}>{(error) => <p class="agent-dock-error">{error()}</p>}</Show>
 
-      <div class="composer-wrap agent-dock-composer-wrap">
-        <form
-          ref={draftRows.form}
-          class="composer agent-dock-composer"
-          data-compact=""
-          data-small=""
-          onSubmit={(event: SubmitEvent) => {
-            event.preventDefault();
-            submit();
-          }}
-        >
-          <div class="composer-input-label" ref={draftRows.label}>
-            <ComposerEditor
-              agentId={undefined}
-              agents={props.agents}
-              value={props.draft}
-              placeholder={composerPlaceholder()}
-              ariaLabel={composerPlaceholder()}
-              disabled={transcribing()}
-              focusRequest={props.focusRequest}
-              dictation={{ text: props.voice?.liveText ?? "", final: transcribing() }}
-              onValueChange={(value) => props.onDraftChange(value)}
-              onSubmit={submit}
-            />
-          </div>
-          <div class="composer-primary-actions">
-            <Show when={props.voice} fallback={sendButton()}>
-              {(voice) => (
-                <ComposerVoiceControls
-                  phase={voice().phase}
-                  levels={voice().levels}
-                  elapsedSeconds={voice().elapsedSeconds}
-                  modelProgress={voice().modelProgress}
-                  blocked={voice().blocked}
-                  onStart={() => voice().onStart()}
-                  onCancel={() => voice().onCancel()}
-                  onFinish={() => voice().onFinish()}
-                  onSend={submit}
-                  send={sendButton()}
-                />
-              )}
-            </Show>
-          </div>
-        </form>
-      </div>
+      <AgentDockComposer
+        chatId={chatId()}
+        agents={props.agents}
+        draft={props.draft}
+        placeholder={composerPlaceholder()}
+        focusRequest={props.focusRequest}
+        attachments={props.attachments}
+        sending={props.sending}
+        voice={props.voice}
+        onPasteFiles={props.onPasteFiles}
+        onDropFiles={props.onDropFiles}
+        onDraftChange={props.onDraftChange}
+        onSend={props.onSend}
+      />
+    </div>
+  );
+}
+
+export function AgentDockComposer(props: {
+  actions?: JSX.Element;
+  chatId: string;
+  agents: ComposerAgent[];
+  draft: string;
+  placeholder: string;
+  focusRequest: number;
+  sending: boolean;
+  disabled?: boolean;
+  sendShortcut?: SendShortcut;
+  voice?: AgentDockChatVoice | undefined;
+  attachments?: DraftAttachment[];
+  onPasteFiles?: (
+    files: File[],
+    selection: ComposerSelection,
+    text?: string,
+  ) => Promise<ComposerPasteResult | undefined>;
+  onDropFiles?: (files: File[]) => void;
+  onDraftChange: (value: string) => void;
+  onSend: () => void;
+}) {
+  const { t } = useText();
+  const draftRows = createComposerRowsResize(() => props.chatId);
+  const voicePhase = (): VoicePhase => props.voice?.phase ?? "idle";
+  const recording = () => voicePhase() === "recording";
+  const transcribing = () => voicePhase() === "transcribing";
+  const disabled = () => props.disabled || transcribing();
+  function submit(): void {
+    if (recording()) props.voice?.onSend();
+    else if (!transcribing()) props.onSend();
+  }
+  function sendButton() {
+    const label = () => (recording() ? t("composer.send.voice") : t("agent.dock.send"));
+    return (
+      <Button
+        type="submit"
+        variant="ghost"
+        class="voice-button"
+        aria-label={label()}
+        title={label()}
+        disabled={!recording() && (props.sending || transcribing() || !props.draft.trim())}
+      >
+        <ArrowUp aria-hidden="true" />
+      </Button>
+    );
+  }
+
+  return (
+    <div class="composer-wrap agent-dock-composer-wrap">
+      <form
+        ref={draftRows.form}
+        class="composer agent-dock-composer"
+        data-compact=""
+        data-small=""
+        onSubmit={(event: SubmitEvent) => {
+          event.preventDefault();
+          submit();
+        }}
+        onDragOver={(event: DragEvent) => {
+          if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
+        }}
+        onDrop={(event: DragEvent) => {
+          const files = [...(event.dataTransfer?.files ?? [])];
+          if (files.length === 0) return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (!transcribing()) props.onDropFiles?.(files);
+        }}
+      >
+        <div class="composer-input-label" ref={draftRows.label}>
+          <ComposerEditor
+            agentId={undefined}
+            agents={props.agents}
+            value={props.draft}
+            placeholder={props.placeholder}
+            ariaLabel={props.placeholder}
+            disabled={disabled()}
+            sendShortcut={props.sendShortcut}
+            focusRequest={props.focusRequest}
+            dictation={{ text: props.voice?.liveText ?? "", final: transcribing() }}
+            attachments={props.attachments}
+            onValueChange={(value) => props.onDraftChange(value)}
+            onSubmit={submit}
+            onPasteFiles={props.onPasteFiles}
+          />
+        </div>
+        <div class="composer-primary-actions">
+          <Show when={voicePhase() === "idle"}>{props.actions}</Show>
+          <Show when={props.voice} fallback={sendButton()}>
+            {(voice) => (
+              <ComposerVoiceControls
+                phase={voice().phase}
+                levels={voice().levels}
+                elapsedSeconds={voice().elapsedSeconds}
+                modelProgress={voice().modelProgress}
+                blocked={voice().blocked}
+                onStart={() => voice().onStart()}
+                onCancel={() => voice().onCancel()}
+                onFinish={() => voice().onFinish()}
+                onSend={submit}
+                send={sendButton()}
+              />
+            )}
+          </Show>
+        </div>
+      </form>
     </div>
   );
 }

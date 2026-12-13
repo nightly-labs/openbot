@@ -530,7 +530,8 @@ function eventPropertyValuesAreValid(name: SalesAnalyticsEventName, properties: 
       continue;
     }
     if (key === "users") return false;
-    if (key === "product" && !isOneOf(BILLING_PRODUCTS, value)) return false;
+    if (key === "product" && !isOneOf(BILLING_PRODUCTS, value) && !(name === "revenue" && value === "credits"))
+      return false;
     if (key === "direction" && !isOneOf(PLAN_CHANGE_DIRECTIONS, value)) return false;
     if (key === "entry_point" && !isOneOf(HOSTED_SERVER_ENTRY_POINTS, value)) return false;
     if (key === "action" && !isOneOf(actions, value)) return false;

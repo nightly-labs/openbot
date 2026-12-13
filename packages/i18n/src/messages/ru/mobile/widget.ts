@@ -26,4 +26,11 @@ export const messages = {
   "mobile.widget.locked.detail": "Откройте OpenBot и разблокируйте его, чтобы увидеть агентов.",
   "mobile.widget.signedOut.title": "Войдите в OpenBot",
   "mobile.widget.signedOut.detail": "Войдите, чтобы видеть здесь своих агентов.",
+  "mobile.widget.actions.ask": "Спросить: {name}",
+  "mobile.widget.actions.choose.title": "Выберите агента для команд",
+  "mobile.widget.actions.choose.detail": "Выберите его в OpenBot: Настройки > Быстрые команды.",
+  "mobile.widget.actions.camera": "Сделать фото",
+  "mobile.widget.actions.photos": "Добавить фото",
+  "mobile.widget.actions.dictate": "Диктовать",
+  "mobile.widget.actions.voice": "Начать голосовой разговор",
 } as const satisfies PartialTranslation<typeof source>;

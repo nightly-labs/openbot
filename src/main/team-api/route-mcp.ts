@@ -1,4 +1,4 @@
-import { MCP_SERVERS_CAPABILITY } from "@openbot/contracts/ipc";
+import { isAgentMemoryAppServerId, MCP_SERVERS_CAPABILITY } from "@openbot/contracts/ipc";
 import {
   MCP_FROZEN_SERVERS_LIST_LIMIT,
   MCP_MANY_SERVERS_CAPABILITY,
@@ -63,10 +63,14 @@ export async function routeMcpServers(
     const rows = mcpServers.listMcpServers();
     const before = new Set(rows.map((server) => server.id));
     if (before.has(input.config.id)) requireOwnMcpServer(access, input.config.id);
+    else if (access && isAgentMemoryAppServerId(input.config.id))
+      throw new HttpError(403, sourceText("error.team.adminRequired"));
     if (input.config.transport === "http") requireVisibleMcpAddress(access, rows, input.config.url);
     requireMcpListFits(capabilities, before.size + (before.has(input.config.id) ? 0 : 1));
     const scope = access && !before.has(input.config.id) ? newServerScope : undefined;
     const config = restoreMaskedMcpSecrets(input.config, rows);
+    if (newServerScope && !before.has(config.id) && isAgentMemoryAppServerId(config.id))
+      await runCauseEffect(newServerScope.limit(config.id, []));
     toolRuntimes?.startToolRuntimes();
     const saved = await runCauseEffect(
       mcpServers.saveMcpServer({ config: scope ? { ...config, enabled: false } : config }),

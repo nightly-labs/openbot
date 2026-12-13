@@ -67,6 +67,7 @@ export interface CreditMediaGateway {
   ) => Effect.Effect<CreditMediaJob, CreditMediaGatewayFailed>;
   job: (jobId: string) => Effect.Effect<CreditMediaJob, CreditMediaGatewayFailed>;
   output: (jobId: string, index: number) => Effect.Effect<Uint8Array, CreditMediaGatewayFailed>;
+  personal?: CreditMediaGateway;
 }
 
 export interface CreditMediaRequest {
@@ -243,8 +244,12 @@ export class CreditMediaWorkflows {
   #listed: Listed | null = null;
   readonly #unsent = new Set<string>();
 
+  readonly own: CreditMediaWorkflows | null;
+
   constructor(options: CreditMediaWorkflowsOptions) {
     this.#options = options;
+    const personal = options.gateway.personal;
+    this.own = personal ? new CreditMediaWorkflows({ ...options, gateway: personal }) : null;
   }
 
   #now(): number {

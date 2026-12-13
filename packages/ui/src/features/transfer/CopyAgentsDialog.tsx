@@ -9,11 +9,13 @@ import {
   ConfirmDialog,
   Dialog,
   Input,
+  ItemGroup,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SwitchField,
 } from "@openbot/ui";
 import { createEffect, createMemo, createSignal, createUniqueId, For, Show, untrack } from "solid-js";
 import { useText } from "../../text";
@@ -51,6 +53,8 @@ export interface CopyAgentsDialogProps {
   progress?: TransferUploadState | null | undefined;
   result: InstanceTransferResult | null;
   error: string | null;
+  includeFiles: boolean;
+  onIncludeFilesChange: (includeFiles: boolean) => void;
   onCopy: (agentIds: string[]) => void;
   onOpenServer?: (() => void) | undefined;
   onClose: () => void;
@@ -235,6 +239,18 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
                   </Show>
                 </section>
               </div>
+              <Show when={!done()}>
+                <ItemGroup class="settings-modal-card">
+                  <SwitchField
+                    class="settings-modal-row"
+                    checked={props.includeFiles}
+                    disabled={busy()}
+                    onChange={(on: boolean) => props.onIncludeFilesChange(on)}
+                    label={t("settings.transfer.part.files")}
+                    description={t("settings.transfer.part.filesDescription")}
+                  />
+                </ItemGroup>
+              </Show>
               <Show when={props.loadError}>
                 {(message) => <TransferAlert title={t("settings.transfer.copy.loadFailed")} description={message()} />}
               </Show>
@@ -242,7 +258,18 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
                 {(message) => <TransferAlert title={t("settings.transfer.copy.failed")} description={message()} />}
               </Show>
               <Show when={uploading()}>{(progress) => <TransferUploadProgress progress={progress()} />}</Show>
-              <Show when={doneResult()} fallback={<NotMoved text="settings.transfer.copy.notCopied" />}>
+              <Show
+                when={doneResult()}
+                fallback={
+                  <NotMoved
+                    text={
+                      props.includeFiles
+                        ? "settings.transfer.copy.notCopied"
+                        : "settings.transfer.copy.notCopiedNoFiles"
+                    }
+                  />
+                }
+              >
                 {(result) => <CopyResult result={result()} server={to()?.name ?? ""} />}
               </Show>
             </div>

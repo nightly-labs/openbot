@@ -2,6 +2,14 @@ import assert from "node:assert/strict";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
+  encodeHealthReadAnswer,
+  encodeHealthWriteAnswer,
+  type HealthReadAnswer,
+  type HealthReadRequest,
+  type HealthWriteRequest,
+  type UiBlockHealthRequest,
+} from "@openbot/contracts/health";
+import {
   type AgentEvent,
   type ConversationMessage,
   type ConversationNearPayment,
@@ -25,6 +33,11 @@ import {
   TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY,
   withUiBlockAutoAnswers,
 } from "@openbot/contracts/team-protocol/ui-block-auto-answer-v1";
+import {
+  addUiBlockHealthRequests,
+  TEAM_UI_BLOCK_HEALTH_CAPABILITY,
+  withUiBlockHealthRequests,
+} from "@openbot/contracts/team-protocol/ui-block-health-v1";
 import {
   addUiBlockLocationRequests,
   encodeSharedLocationAnswer,
@@ -64,7 +77,7 @@ import {
 import { Effect } from "effect";
 import { AttentionRegistry, type PromptResponder } from "../src/backend/agent/attention-registry";
 import { ForbiddenAttentionAnswer } from "../src/backend/agent/inactive-attention-request";
-import { locationFormSpec } from "../src/backend/agent/prompts";
+import { healthFormSpec, locationFormSpec } from "../src/backend/agent/prompts";
 import { CodexAppServerClient } from "../src/backend/app-server-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { RequestId } from "../src/backend/protocol";
@@ -90,6 +103,10 @@ interface AgentAnswer {
   accuracyMeters?: number | null;
   capturedAt?: string;
   place?: string;
+  timeZone?: string;
+  data?: { steps?: unknown; heartRate?: { latest?: unknown }; sleep?: { values?: unknown[] }; workouts?: unknown };
+  noData?: string[];
+  entries?: { type: string; status: string }[];
 }
 
 class RecordingClient extends CodexAppServerClient {
@@ -194,6 +211,54 @@ function askLocation(turnId: string) {
   return { id, message };
 }
 
+const HEALTH_READ: HealthReadRequest = {
+  action: "read",
+  types: ["steps", "heartRate", "sleep", "workouts", "heartRateVariability"],
+  start: "2026-12-01T00:00:00.000Z",
+  end: "2026-12-03T00:00:00.000Z",
+  interval: "day",
+};
+
+const PHONE_HEALTH: HealthReadAnswer = {
+  timeZone: "Europe/Warsaw",
+  buckets: ["2026-12-01", "2026-12-02", "2026-12-03"],
+  totals: { steps: [8417, null, 12093] },
+  ranges: { heartRate: [[71.4, 52, 148], [69.8, 50, 131], null] },
+  latest: { heartRate: [64.2, "2026-12-02T21:14:00.000Z"] },
+  sleep: [[431, 455, 19, 248, 77, 106], null, [402, 420, 15, 230, 70, 102]],
+  workouts: [["running", "2026-12-02T06:31:00.000Z", 42, 389, 7215]],
+};
+
+const HEALTH_WRITE: HealthWriteRequest = {
+  action: "write",
+  entries: [
+    { type: "weight", value: 72.4, start: "2026-12-03T06:45:00.000Z" },
+    { type: "water", value: 500, start: "2026-12-03T07:00:00.000Z" },
+    {
+      type: "workouts",
+      activity: "cycling",
+      start: "2026-12-02T16:00:00.000Z",
+      end: "2026-12-02T17:05:00.000Z",
+      energyKcal: 610,
+      distanceMeters: 24300,
+    },
+  ],
+};
+
+function askHealth(turnId: string, health: UiBlockHealthRequest) {
+  const spec = healthFormSpec("To see how you slept and moved this week", health);
+  assert(spec, "the health card spec is invalid");
+  const id = nextRequest++;
+  registry.surfaceUiBlock(
+    client,
+    { id, method: "item/tool/call", params: { threadId: THREAD, turnId } },
+    { blockId: `block-${id}`, spec, health },
+  );
+  const message = snapshot.messages.find((candidate) => candidate.id === `question-prompt:${turnId}:${id}`);
+  assert.deepEqual(message?.uiBlock?.health, health, "the health request was not stored");
+  return { id, message };
+}
+
 function storedText(): string {
   return JSON.stringify({ snapshot, events });
 }
@@ -276,7 +341,7 @@ const hasUiBlock = (json: string) => json.includes('"uiBlock"');
 function onV1Wire(block: ConversationUiBlock | undefined): ConversationUiBlock | undefined {
   if (!block) return block;
   const { autoAnswer: _autoAnswer, ...state } = block.state;
-  const { location: _location, ...wireBlock } = block;
+  const { location: _location, health: _health, ...wireBlock } = block;
   return { ...wireBlock, state };
 }
 
@@ -513,6 +578,80 @@ try {
     assert.equal(value?.status, "declined");
     assert.equal(message?.uiBlock?.state.status, "closed");
     assert.equal(message?.uiBlock?.state.outcome, undefined);
+  });
+
+  await step("a phone's Apple Health summary reaches the agent once and is never stored", async () => {
+    const { id, message } = askHealth("turn-health-1", HEALTH_READ);
+    await answer(id, { health: [encodeHealthReadAnswer(PHONE_HEALTH)] }, MEMBER);
+    const value = client.answers.get(id)?.value;
+    assert.equal(client.answers.get(id)?.success, true);
+    assert.equal(value?.status, "shared");
+    assert.equal(value?.timeZone, "Europe/Warsaw");
+    assert.deepEqual(value?.data?.steps, {
+      unit: "count",
+      values: [
+        { date: "2026-12-01", sum: 8417 },
+        { date: "2026-12-03", sum: 12093 },
+      ],
+    });
+    assert.deepEqual(value?.data?.heartRate?.latest, { value: 64.2, at: "2026-12-02T21:14:00.000Z" });
+    assert.deepEqual(value?.data?.sleep?.values?.[0], {
+      date: "2026-12-01",
+      asleep: 431,
+      inBed: 455,
+      awake: 19,
+      core: 248,
+      deep: 77,
+      rem: 106,
+    });
+    assert.deepEqual(value?.data?.workouts, {
+      list: [
+        {
+          activity: "running",
+          start: "2026-12-02T06:31:00.000Z",
+          minutes: 42,
+          energyKcal: 389,
+          distanceMeters: 7215,
+        },
+      ],
+    });
+    assert.deepEqual(value?.noData, ["heartRateVariability"]);
+    assert.equal(message?.uiBlock?.state.status, "answered");
+    assert.equal(message?.uiBlock?.state.outcome, "Health data shared");
+    const stored = storedText();
+    for (const secret of ["8417", "12093", "Europe/Warsaw", "7215", "64.2"])
+      assert.ok(!stored.includes(secret), `the health value ${secret} is in the stored conversation`);
+    return message?.uiBlock?.state;
+  });
+
+  await step("saved Apple Health entries reach the agent with a status for each entry", async () => {
+    const { id, message } = askHealth("turn-health-2", HEALTH_WRITE);
+    await answer(id, { health: [encodeHealthWriteAnswer({ results: ["saved", "denied", "saved"] })] }, MEMBER);
+    const value = client.answers.get(id)?.value;
+    assert.equal(value?.status, "saved");
+    assert.deepEqual(value?.entries, [
+      { type: "weight", status: "saved" },
+      { type: "water", status: "denied" },
+      { type: "workouts", status: "saved" },
+    ]);
+    assert.equal(message?.uiBlock?.state.outcome, "Saved to Apple Health");
+  });
+
+  await step("an answer typed on a computer saves nothing in Apple Health", async () => {
+    const { id, message } = askHealth("turn-health-3", HEALTH_WRITE);
+    await answer(id, { health: ["I weighed 72 kg"] });
+    const value = client.answers.get(id)?.value;
+    assert.equal(value?.status, "notSaved");
+    assert.equal(value?.text, "I weighed 72 kg");
+    assert.equal(message?.uiBlock?.state.outcome, undefined);
+    assert.ok(!storedText().includes("I weighed 72 kg"), "the typed answer is in the stored conversation");
+  });
+
+  await step("Don't share declines the Apple Health card", async () => {
+    const { id, message } = askHealth("turn-health-4", HEALTH_READ);
+    await answer(id, {}, MEMBER);
+    assert.equal(client.answers.get(id)?.value?.status, "declined");
+    assert.equal(message?.uiBlock?.state.status, "closed");
   });
 
   await step("a chat message closes the block, and the card says why (#7678)", async () => {
@@ -813,6 +952,75 @@ try {
     const encodedPlain = encodeTeamProtocolV7CurrentHttpResponse("GET", PAGE_PATH, 200, vaultPage, { uiBlocks: true });
     assert.equal(withUiBlockLocationRequests(encodedPlain, vaultPage), encodedPlain);
     return { bytes: encoded.length };
+  });
+
+  const healthPage = page([
+    { ...formMessage, id: "health-1", uiBlock: { ...formMessage.uiBlock, health: HEALTH_WRITE } },
+  ]);
+  const unknownPage = page([
+    { ...formMessage, id: "health-2", uiBlock: { ...formMessage.uiBlock, health: HEALTH_READ } },
+  ]);
+
+  await step("ui-block-health-v1: a protocol 10 capability only", () => {
+    assert.ok(TEAM_CURRENT_CAPABILITIES.includes(TEAM_UI_BLOCK_HEALTH_CAPABILITY));
+    assert.ok(!teamCapabilitiesForProtocol(9).includes(TEAM_UI_BLOCK_HEALTH_CAPABILITY));
+    assert.ok(teamCapabilitiesForProtocol(10).includes(TEAM_UI_BLOCK_HEALTH_CAPABILITY));
+  });
+
+  await step("ui-blocks-v1 without ui-block-health-v1: the health request stays off the wire", () => {
+    const encoded = encodeTeamProtocolV7CurrentHttpResponse("GET", PAGE_PATH, 200, healthPage, { uiBlocks: true });
+    assert.ok(hasUiBlock(encoded) && !encoded.includes('"health"'));
+    const event = encodeTeamProtocolV7BaseCurrentEvent(
+      { type: "conversation-page", page: healthPage },
+      { uiBlocks: true },
+    );
+    assert.ok(event && hasUiBlock(event) && !event.includes('"health"'));
+  });
+
+  await step("ui-block-health-v1: page and event carry the health request", () => {
+    const encoded = withUiBlockHealthRequests(
+      encodeTeamProtocolV7CurrentHttpResponse("GET", PAGE_PATH, 200, healthPage, { uiBlocks: true }),
+      healthPage,
+    );
+    const wire = JSON.parse(encoded);
+    const decoded = decodeTeamProtocolV7CurrentHttpResponse("GET", PAGE_PATH, 200, wire);
+    assert(decoded && typeof decoded === "object" && !Array.isArray(decoded));
+    addUiBlockHealthRequests(decoded, wire);
+    const [message] = Array.isArray(decoded.messages) ? decoded.messages : [];
+    assert.ok(isConversationMessage(message));
+    assert.deepEqual(message.uiBlock?.health, HEALTH_WRITE);
+
+    const plain = encodeTeamProtocolV7BaseCurrentEvent(
+      { type: "conversation-page", page: healthPage },
+      { uiBlocks: true },
+    );
+    assert.ok(plain);
+    const event = JSON.parse(withUiBlockHealthRequests(plain, { type: "conversation-page", page: healthPage }));
+    const read = decodeTeamProtocolV7BaseCurrentEvent(event);
+    assert(read.kind === "known" && read.event.type === "conversation-page");
+    addUiBlockHealthRequests(read.event, event);
+    assert.deepEqual(read.event.page.messages[0]?.uiBlock?.health, HEALTH_WRITE);
+    const encodedPlain = encodeTeamProtocolV7CurrentHttpResponse("GET", PAGE_PATH, 200, vaultPage, { uiBlocks: true });
+    assert.equal(withUiBlockHealthRequests(encodedPlain, vaultPage), encodedPlain);
+    return { bytes: encoded.length };
+  });
+
+  await step("ui-block-health-v1: a request this app does not know keeps the card as a plain form", () => {
+    const newer = { ...HEALTH_READ, types: ["steps", "bloodGlucose"] };
+    const wire = JSON.parse(
+      withUiBlockHealthRequests(
+        encodeTeamProtocolV7CurrentHttpResponse("GET", PAGE_PATH, 200, unknownPage, { uiBlocks: true }),
+        unknownPage,
+      ),
+    );
+    wire.messages[0].uiBlock.health = newer;
+    const decoded = decodeTeamProtocolV7CurrentHttpResponse("GET", PAGE_PATH, 200, wire);
+    assert(decoded && typeof decoded === "object" && !Array.isArray(decoded));
+    addUiBlockHealthRequests(decoded, wire);
+    const [message] = Array.isArray(decoded.messages) ? decoded.messages : [];
+    assert.ok(isConversationMessage(message));
+    assert.equal(message.uiBlock?.spec.type, "form");
+    assert.equal(message.uiBlock?.health, undefined);
   });
 
   await step("ui-block-vault-v1: a body without a Vault request keeps its bytes", () => {

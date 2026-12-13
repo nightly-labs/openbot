@@ -98,6 +98,8 @@ export const messages = defineMessages("error.connector", {
     "Could not install the Bitwarden CLI on this server. Check its network connection, then connect again.",
   "error.connector.bitwardenCliCannotStart":
     "The Bitwarden CLI did not start on this server. Connect again. If it still does not start, choose Help > Report a problem.",
+  "error.connector.bitwardenCliOutdated":
+    "Bitwarden refused the Bitwarden CLI on this server because it is too old. Update OpenBot on this server, then connect again. If you installed bw on this server yourself, update it too.",
   "error.connector.bitwardenFileUnreadable": "The Bitwarden connection file is unreadable.",
   "error.connector.passwordManagerUnknown": "OpenBot does not know this password manager.",
   "error.connector.passwordManagerMethod": "This password manager cannot connect this way.",

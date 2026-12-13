@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { EXPECTED_SCHEMA_FINGERPRINT } from "@muse-code/sdk";
 import type { McpServerConfig } from "@openbot/contracts/ipc";
 import type { AgentClient } from "../src/backend/agent-client";
@@ -41,12 +42,16 @@ const appSource = (tools: unknown[]) => `const fs = require("node:fs");
 const readline = require("node:readline");
 fs.appendFileSync(process.env.APP_LOG, process.env.APP_NAME + "\\n");
 const send = (entry) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...entry }) + "\\n");
+const delay = Number(process.env.APP_DELAY_MS || 0);
 readline.createInterface({ input: process.stdin }).on("line", (line) => {
   const message = JSON.parse(line);
-  if (message.method === "initialize") return send({ id: message.id, result: {
+  if (message.method === "initialize") return setTimeout(() => send({ id: message.id, result: {
     protocolVersion: message.params.protocolVersion, capabilities: { tools: {} },
-    serverInfo: { name: process.env.APP_NAME, version: "1" } } });
-  if (message.method === "tools/list") return send({ id: message.id, result: { tools: ${JSON.stringify(tools)} } });
+    serverInfo: { name: process.env.APP_NAME, version: "1" } } }), delay);
+  if (message.method === "tools/list") {
+    fs.appendFileSync(process.env.APP_LOG, process.env.APP_NAME + " listed\\n");
+    return send({ id: message.id, result: { tools: ${JSON.stringify(tools)} } });
+  }
   if (message.id !== undefined) send({ id: message.id, error: { code: -32601, message: "unsupported" } });
 });
 `;
@@ -97,6 +102,37 @@ const PLAIN_REF_TOOLS = [
   },
 ];
 
+const ANCHOR_TOOLS = [
+  {
+    name: "build_tree",
+    inputSchema: {
+      type: "object",
+      properties: { root: { $ref: "#TreeNode" } },
+      $defs: {
+        TreeNode: {
+          $anchor: "TreeNode",
+          type: "object",
+          properties: { children: { type: "array", items: { $ref: "#TreeNode" } } },
+        },
+      },
+    },
+  },
+];
+
+const ID_TOOLS = [
+  {
+    name: "build_list",
+    inputSchema: {
+      $id: "https://example.test/list.json",
+      type: "object",
+      properties: { head: { $ref: "https://example.test/list.json#/$defs/Cell" } },
+      $defs: { Cell: { type: "object", properties: { next: { $ref: "list.json#/$defs/Cell" } } } },
+    },
+  },
+];
+
+const SLOW_APP_DELAY_MS = 17_000;
+
 interface Report {
   passed: boolean;
   sessions: { method: string; servers: string[] }[];
@@ -104,9 +140,18 @@ interface Report {
   appStarts: string[];
   firstStartMs: number;
   secondStartMs: number;
+  thirdStartMs: number;
 }
 
-const report: Report = { passed: false, sessions: [], drops: [], appStarts: [], firstStartMs: 0, secondStartMs: 0 };
+const report: Report = {
+  passed: false,
+  sessions: [],
+  drops: [],
+  appStarts: [],
+  firstStartMs: 0,
+  secondStartMs: 0,
+  thirdStartMs: 0,
+};
 const root = await mkdtemp(join(tmpdir(), "openbot-muse-recursive-schema-e2e-"));
 const clients: AgentClient[] = [];
 
@@ -120,7 +165,12 @@ try {
   await mkdir(home);
   await writeFile(executable, museFixture);
   await chmod(executable, 0o700);
-  const app = async (id: string, tools: unknown[] | null, workingDirectory = ""): Promise<McpServerConfig> => {
+  const app = async (
+    id: string,
+    tools: unknown[] | null,
+    workingDirectory = "",
+    delayMs = 0,
+  ): Promise<McpServerConfig> => {
     const file = join(root, `${id}.cjs`);
     await writeFile(file, tools ? appSource(tools) : "setInterval(() => {}, 1000);\n");
     return {
@@ -133,6 +183,7 @@ try {
       env: [
         { key: "APP_LOG", value: appLog },
         { key: "APP_NAME", value: id },
+        { key: "APP_DELAY_MS", value: String(delayMs) },
       ],
       envPassthrough: [],
       workingDirectory,
@@ -146,6 +197,9 @@ try {
     await app("notion", PLAIN_REF_TOOLS),
     await app("silent", null),
     await app("worker", RECURSIVE_TOOLS, workspace),
+    await app("anchor", ANCHOR_TOOLS),
+    await app("resource", ID_TOOLS),
+    await app("slow", RECURSIVE_TOOLS, "", SLOW_APP_DELAY_MS),
   ];
   const client = new MuseAgentClient(
     { executable, version: "fixture" },
@@ -174,39 +228,60 @@ try {
   startedAt = Date.now();
   await startThread(client, params);
   report.secondStartMs = Date.now() - startedAt;
+  while (!(await readFile(appLog, "utf8")).includes("slow listed\n")) await setTimeout(100);
+  startedAt = Date.now();
+  await startThread(client, params);
+  report.thirdStartMs = Date.now() - startedAt;
   await runCauseEffect(client.stop());
 
   report.sessions = await readJsonl<{ method: string; servers: string[] }>(sessionLog);
-  report.appStarts = (await readFile(appLog, "utf8")).split("\n").filter(Boolean).sort();
+  report.appStarts = (await readFile(appLog, "utf8"))
+    .split("\n")
+    .filter((line) => line && !line.endsWith(" listed"))
+    .sort();
   for (const session of report.sessions) {
     assert.ok(!session.servers.includes("elevenlabs"), "A $defs loop keeps the app away from Muse.");
     assert.ok(!session.servers.includes("apify"), "A path loop keeps the app away from Muse.");
+    assert.ok(!session.servers.includes("anchor"), "An $anchor loop keeps the app away from Muse.");
+    assert.ok(!session.servers.includes("resource"), "An $id loop keeps the app away from Muse.");
+    assert.ok(!session.servers.includes("slow"), "A slow app with a loop never reaches Muse.");
     assert.ok(session.servers.includes("notion"), "An app with refs and no loop goes to Muse.");
-    assert.ok(session.servers.includes("silent"), "An app that does not answer the check goes to Muse.");
+    assert.ok(!session.servers.includes("silent"), "An app whose check still runs waits for a later session.");
     assert.ok(!session.servers.includes("worker"), "An app with a working directory stays away from Muse.");
   }
-  assert.equal(report.sessions.length, 3, "All sessions start.");
-  for (const drops of report.drops) {
+  assert.equal(report.sessions.length, 4, "All sessions start.");
+  const loopTools = [
+    ["anchor", "build_tree"],
+    ["apify", "send_request"],
+    ["elevenlabs", "agents_create_procedure"],
+    ["resource", "build_list"],
+  ];
+  report.drops.forEach((drops, index) => {
     const unsupported = drops.filter((drop) => drop.reason === "unsupported_schema");
+    const pending = drops.filter((drop) => drop.reason === "schema_check_pending").map((drop) => drop.name);
+    const last = index === report.drops.length - 1;
     assert.deepEqual(
       unsupported.map((drop) => [drop.name, drop.detail]).sort(),
-      [
-        ["apify", "send_request"],
-        ["elevenlabs", "agents_create_procedure"],
-      ],
+      last ? [...loopTools, ["slow", "agents_create_procedure"]].sort() : loopTools,
       "Each session reports the left-out apps with the tool that has the loop.",
+    );
+    assert.deepEqual(
+      pending.sort(),
+      last ? ["silent"] : ["silent", "slow"],
+      "An app that has not answered yet is held back and named.",
     );
     assert.ok(
       drops.some((drop) => drop.name === "worker" && drop.reason === "working_directory_unsupported"),
       "An app that Muse refuses for another reason keeps that reason.",
     );
-  }
+  });
   assert.deepEqual(
     report.appStarts,
-    ["apify", "elevenlabs", "notion"],
-    "Sessions that open at the same time share one check of each app.",
+    ["anchor", "apify", "elevenlabs", "notion", "resource", "slow"],
+    "Sessions share one check of each app, and a running check is not started again.",
   );
-  assert.ok(report.secondStartMs < 5_000, "The second session reuses the checked results.");
+  assert.ok(report.secondStartMs < 5_000, "A later session does not wait again for a running check.");
+  assert.ok(report.thirdStartMs < 5_000, "A session after the slow check uses its result.");
   report.passed = true;
 } finally {
   await stopClients(clients);

@@ -5,6 +5,7 @@ import type {
   RemoteNetworkRoute,
   RemoteNetworkRouteState,
 } from "@openbot/contracts/ipc";
+import { parseMobileConnectUrl } from "@openbot/contracts/mobile-connect";
 import { createEffect, createMemo, createSignal, createStore, onCleanup, untrack } from "solid-js";
 import { currentText } from "../../../text";
 
@@ -389,13 +390,22 @@ export function createSettingsMobileConnectStore(props: MobileConnectStoreProps,
     }, MOBILE_CONNECT_SUCCESS_FEEDBACK_MS);
   }
 
+  const linkHostId = createMemo(() => {
+    const link = panels.link.link;
+    return link ? parseMobileConnectUrl(link.url)?.host?.hostId : undefined;
+  });
+
+  function usesCurrentLink(device: MobileConnectedDevice): boolean {
+    return device.via === "link" && device.connectLinkHostId === linkHostId();
+  }
+
   function newlyConnectedLinkDevice(devices: MobileConnectedDevice[]): MobileConnectedDevice | null {
     const { revealed, revealedAt, successDeviceName } = panels.link;
     if (!revealed || revealedAt === null || successDeviceName) return null;
     return (
       devices.find(
         (device) =>
-          device.via === "link" &&
+          usesCurrentLink(device) &&
           !linkBaselineSessionIds.has(device.sessionId) &&
           device.connectedAt >= revealedAt - 5_000,
       ) ?? null
@@ -562,6 +572,7 @@ export function createSettingsMobileConnectStore(props: MobileConnectStoreProps,
       setPanels((state) => {
         state.link.confirm = confirm;
       }),
+    linkedPhoneCount: () => panels.devices.devices.filter(usesCurrentLink).length,
     toggleLinkRevealed: () => (panels.link.revealed ? hideLink() : showLink()),
     state: panels,
   };

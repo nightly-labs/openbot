@@ -122,6 +122,18 @@ export const messages = {
   "server.local.limitReached": "אפשר להחזיק לכל היותר {limit} שרתים במחשב הזה. יש למחוק אחד כדי ליצור אחר.",
   "server.local.deleteConfirmTitle": "למחוק את {name}?",
   "server.local.deleteConfirmDescription": "OpenBot עוצר את השרת ומעביר את הסוכנים, הצ'אטים והקבצים שלו לפח.",
+  "server.local.deleteDefaultDescription":
+    "OpenBot יופעל מחדש. מסד הנתונים, הצ׳אטים ותיקיות הסוכנים יישמרו למשך 30 יום ואז יועברו לסל המיחזור של המערכת. קבצים משותפים, הורדות ושרתים אחרים יישארו במקומם.",
+  "server.local.pairingHost": "Mobile Connect משתמש בשרת {name}.",
+  "server.local.pairingUnavailable": "כדי לצמד טלפון, יש לבחור שרת בבעלותך או להיכנס לחשבון בטלפון.",
+  "server.local.deletedDefault": "שרת מקומי שנמחק",
+  "server.local.retention": "אפשר לשחזר את השרת במשך 30 יום ממועד המחיקה.",
+  "server.local.restore": "שחזור השרת",
+  "server.local.restoreDescription":
+    "OpenBot ישחזר את הקבצים המקומיים ויופעל מחדש. ייתכן שיהיה צורך להזמין את החברים שוב.",
+  "server.local.discard": "העברה לסל המיחזור",
+  "server.local.discardDescription":
+    "OpenBot יעביר את הקבצים לסל המיחזור של המערכת כעת. לאחר מכן לא יהיה אפשר לשחזר שרת זה ב־OpenBot.",
   "server.local.deleting": "מוחק שרת…",
   "server.local.deletedTitle": "{name} נמחק",
   "server.install.title": "שרת חדש במחשב אחר",
@@ -372,6 +384,10 @@ export const messages = {
   "server.settings.experimentalEmail": "דואר",
   "server.settings.experimentalEmailDescription":
     "הצג את דף הדואר לכל החברים, ובדוק אם יש דואר חדש בתיבות. כשמכבים אותו, החשבונות נשארים.",
+  "server.settings.experimentalEmailDefault": "תיבת דואר ברירת מחדל",
+  "server.settings.experimentalEmailDefaultDescription":
+    "דף האימייל נפתח בתיבה זו. אפליקציות מגרסה קודמת מציגות רק את התיבה הזו.",
+  "server.settings.experimentalMailboxEmpty": "חבר תיבת דואר תחילה.",
   "server.settings.agentDefaultsTitle": "ברירות מחדל של סוכנים",
   "server.settings.threadsCard": "שרשורים ואזור זמן",
   "server.settings.creditsCard": "קרדיטים",
@@ -470,6 +486,8 @@ export const messages = {
   "server.settings.signalHomePlaceSanJose2": "סן חוזה 2",
   "server.settings.signalHomePlaceSydney": "סידני",
   "server.settings.signalHomePlaceSingapore": "סינגפור",
+  "server.settings.signalHomePlaceTokyo": "טוקיו",
+  "server.settings.signalHomePlaceSaoPaulo": "סאו פאולו",
   "server.settings.voiceModel.section": "זיהוי דיבור",
   "server.settings.voiceModel.description":
     "הסוכנים בשרת הזה משתמשים במודל הזה כדי לתמלל את הקול של סרטונים שאין להם כתוביות.",
@@ -860,6 +878,16 @@ export const messages = {
     "טבעי: הסוכנים שולחים עדכונים קצרים בזמן העבודה, והצ'אט מציג אותם. קלאסי: הסוכנים עונים פעם אחת, כשהם מסיימים.",
   "server.settings.responseStyleNatural": "טבעי",
   "server.settings.responseStyleClassic": "קלאסי",
+  "server.settings.customBehavior": "התנהגות מותאמת",
+  "server.settings.customBehaviorDescription":
+    "ספרו לכל סוכן עליכם ואיך להתנהג. הסוכנים משתמשים בטקסטים האלה גם בצ׳אטים של כל חבר בשרת הזה.",
+  "server.settings.aboutUser": "עליי",
+  "server.settings.aboutUserResize": "שינוי גודל של עליי",
+  "server.settings.aboutUserPlaceholder": "השם שלך, העבודה שלך ומה שהסוכנים צריכים לדעת עליך.",
+  "server.settings.sharedRules": "כללים לכל סוכן",
+  "server.settings.sharedRulesResize": "שינוי גודל של הכללים",
+  "server.settings.sharedRulesPlaceholder": "לדוגמה: לכתוב באנגלית בריטית. לשאול לפני שליחת אימייל.",
+  "server.settings.sharedInstructionsLoadFailed": "לא ניתן לטעון את עליי ואת הכללים.",
   "server.settings.personalityLoadFailed": "לא ניתן לטעון את אישיות השרת.",
   "server.ownerTransfer.title": "בעלות",
   "server.ownerTransfer.ownerTitle": "השרת הזה בבעלותך",

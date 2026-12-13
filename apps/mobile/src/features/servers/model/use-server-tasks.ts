@@ -7,7 +7,7 @@ import {
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
-import type { MobileAgent } from "@/features/workspace/model/workspace-types";
+import type { MobileAgent, MobileWorkspaceContextValue } from "@/features/workspace/model/workspace-types";
 
 export interface ServerTasks {
   agents: MobileAgent[];
@@ -18,7 +18,26 @@ export interface ServerTasks {
   retry: (() => void) | null;
 }
 
-export function useServerTasks(serverId: string, options: { agentId?: string; enabled?: boolean } = {}): ServerTasks {
+export type ServerTaskLists = Omit<ServerTasks, "agents">;
+
+const NO_AGENT_IDS: readonly string[] = [];
+
+function serverAgentsOf(
+  current: MobileWorkspaceContextValue,
+  serverId: string,
+  agentId: string | undefined,
+): MobileAgent[] {
+  const hiddenIds =
+    current.activeServer.id === serverId ? new Set(current.hiddenAgents.map((agent) => agent.id)) : null;
+  return current.agents.filter(
+    (agent) => agent.serverId === serverId && !hiddenIds?.has(agent.id) && (!agentId || agent.id === agentId),
+  );
+}
+
+export function useServerTaskLists(
+  serverId: string,
+  options: { agentId?: string; enabled?: boolean } = {},
+): ServerTaskLists {
   const { agentId, enabled = true } = options;
   const queryScope = useQueryScope();
   const { loadAgentTasks } = useMobileWorkspaceActions();
@@ -26,28 +45,23 @@ export function useServerTasks(serverId: string, options: { agentId?: string; en
     current.servers.some((server) => server.id === serverId && server.state === "online"),
   );
   const supported = useMobileWorkspaceSelector((current) => current.canUseTasks(serverId));
-  const agents = useMobileWorkspaceSelector((current) => current.agents);
-  const hiddenAgents = useMobileWorkspaceSelector((current) =>
-    current.activeServer.id === serverId ? current.hiddenAgents : null,
+  const agentIdsKey = useMobileWorkspaceSelector((current) =>
+    serverAgentsOf(current, serverId, agentId)
+      .map((agent) => agent.id)
+      .join("\n"),
   );
-  const serverAgents = useMemo(() => {
-    const hiddenIds = hiddenAgents ? new Set(hiddenAgents.map((agent) => agent.id)) : null;
-    return agents.filter(
-      (agent) => agent.serverId === serverId && !hiddenIds?.has(agent.id) && (!agentId || agent.id === agentId),
-    );
-  }, [agents, hiddenAgents, serverId, agentId]);
+  const agentIds = useMemo(() => (agentIdsKey ? agentIdsKey.split("\n") : NO_AGENT_IDS), [agentIdsKey]);
   const lists = useQueries({
-    queries: serverAgents.map((agent) => ({
-      queryKey: queryKeys.agentTasks(queryScope, serverId, agent.id),
+    queries: agentIds.map((id) => ({
+      queryKey: queryKeys.agentTasks(queryScope, serverId, id),
       enabled: enabled && online && supported,
       retry: false,
-      queryFn: () => loadAgentTasks(agent.id, serverId),
+      queryFn: () => loadAgentTasks(id, serverId),
     })),
   });
-  const known = new Set(serverAgents.map((agent) => agent.id));
+  const known = new Set(agentIds);
   const failed = lists.filter((list) => list.isError);
   return {
-    agents: serverAgents,
     tasks: lists.flatMap((list) => list.data?.tasks ?? []).filter((task) => known.has(task.agentId)),
     online,
     supported,
@@ -59,4 +73,14 @@ export function useServerTasks(serverId: string, options: { agentId?: string; en
           }
         : null,
   };
+}
+
+function sameAgents(previous: readonly MobileAgent[], next: readonly MobileAgent[]): boolean {
+  return previous.length === next.length && previous.every((agent, index) => agent === next[index]);
+}
+
+export function useServerTasks(serverId: string, options: { agentId?: string; enabled?: boolean } = {}): ServerTasks {
+  const { agentId } = options;
+  const serverAgents = useMobileWorkspaceSelector((current) => serverAgentsOf(current, serverId, agentId), sameAgents);
+  return { agents: serverAgents, ...useServerTaskLists(serverId, options) };
 }

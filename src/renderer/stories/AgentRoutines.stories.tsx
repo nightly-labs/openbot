@@ -318,6 +318,16 @@ export const ResultDestination: Story = {
   ),
 };
 
+export const CheckScript: Story = {
+  render: () => (
+    <RoutinesStory
+      localHost
+      routines={[{ ...morningBrief, checkScript: "check-new-mail.sh" }, weeklyPlanning]}
+      runs={[storyRun("run-today", "succeeded", "scheduled", 0)]}
+    />
+  ),
+};
+
 export const WebhookRoutine: Story = {
   render: () => <WebhookRoutineStory />,
 };

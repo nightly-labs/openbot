@@ -91,6 +91,7 @@ const HOSTS: Record<string, { owner: string; members: string[] }> = {
   "h-delete": { owner: "owner", members: ["member"] },
   "h-broken": { owner: "owner", members: ["member"] },
   "h-compare": { owner: "owner", members: ["member"] },
+  "h-compare-cut": { owner: "owner", members: ["member"] },
   "h-leaver": { owner: "leaver", members: ["member"] },
   "h-old": { owner: "owner", members: ["member"] },
 };
@@ -583,6 +584,29 @@ try {
       compareFlow.every(({ result }) => truthReads(result).length === 0) &&
       differenceKinds(normal.counts).length === 0,
     { results: compareFlow.map(({ result, written }) => ({ ok: result.ok, code: result.code, written })) },
+  );
+
+  const filledCut = await call("compare", {
+    op: "ticket",
+    hostId: "h-compare-cut",
+    token: hostToken("h-compare-cut"),
+  });
+  const cutRotation = await call(
+    "compare",
+    {
+      op: "rotate",
+      hostId: "h-compare-cut",
+      token: hostToken("h-compare-cut"),
+      user: OWNER,
+      ownerMembershipId: "h-compare-cut:owner",
+    },
+    { dropBackground: true },
+  );
+  const cutCopy = await truth("h-compare-cut");
+  check(
+    "flag compare: a credential write updates the copy before the answer, also when the background work is lost",
+    filledCut.ok === true && cutRotation.ok === true && cutCopy.equal === true,
+    { filled: filledCut.code, rotation: cutRotation.code, copy: cutCopy },
   );
 
   await call("compare", {

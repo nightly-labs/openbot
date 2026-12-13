@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { BUILT_IN_PROVIDER_DRIVERS, NO_PROVIDER_CREDENTIALS } from "../src/backend/provider-drivers";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-stored-sign-in-e2e");
 const REPORT = join(OUT, "report.json");
@@ -41,8 +42,7 @@ function authStatusStarts(): number {
   } catch {
     return 0;
   }
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter(Boolean)
     .filter((line) => JSON.parse(line).args[0] === "auth").length;
 }

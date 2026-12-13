@@ -5,6 +5,7 @@ import { Effect, Schema } from "effect";
 import { decodeBase64Url, encodeBase64Url, hmacSha256, importHmacSha256Key } from "./crypto";
 import type { RemoteFailure } from "./remote-control-plane";
 import { authEventStatement } from "./remote-control-plane";
+import { purgeSignalRoutes, routeCacheKey, type SignalRouteCache, signalRouteCache } from "./signal-route-cache";
 import type { AuthUser, WorkerBindings } from "./types";
 
 const STATE_TTL_MS = 10 * 60_000;
@@ -59,11 +60,18 @@ export class SlackAppService {
   readonly #now: () => number;
   readonly #developmentOrigin: string | null;
   readonly #flushAuthEvents: () => Effect.Effect<void, RemoteFailure>;
+  readonly #routeCache: SignalRouteCache | null;
 
   constructor(
     bindings: Pick<
       WorkerBindings,
-      "DB" | "SLACK_CLIENT_ID" | "SLACK_CLIENT_SECRET" | "SLACK_STATE_SECRET" | "SLACK_DEV_PUBLIC_ORIGIN"
+      | "DB"
+      | "SLACK_CLIENT_ID"
+      | "SLACK_CLIENT_SECRET"
+      | "SLACK_STATE_SECRET"
+      | "SLACK_DEV_PUBLIC_ORIGIN"
+      | "SIGNAL_ROUTE_CACHE"
+      | "SIGNAL_ROUTE_CACHE_TTL_S"
     >,
     options: { fetch?: Fetch; now?: () => number; flushAuthEvents?: () => Effect.Effect<void, RemoteFailure> } = {},
   ) {
@@ -81,6 +89,7 @@ export class SlackAppService {
     this.#now = options.now ?? Date.now;
     this.#developmentOrigin = bindings.SLACK_DEV_PUBLIC_ORIGIN?.trim() || null;
     this.#flushAuthEvents = options.flushAuthEvents ?? (() => Effect.void);
+    this.#routeCache = signalRouteCache(bindings);
   }
 
   redirectUri(requestUrl: string): string {
@@ -187,6 +196,12 @@ export class SlackAppService {
         ),
       ]),
     );
+    if (linked?.meta.changes)
+      yield* purgeSignalRoutes(
+        this.#routeCache,
+        [routeCacheKey({ platform: "slack", appId: grant.app_id, teamId: team.id })],
+        this.#now(),
+      );
     yield* this.#flushAuthEvents().pipe(
       Effect.mapError((error) => (error instanceof SlackAppError ? error : new SlackOperationError({}))),
     );

@@ -6,6 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { SkillCategory } from "@openbot/contracts/ipc";
 import { zipSync } from "fflate";
+import { readAppsD1Truth, requireAppsD1TruthOnMain } from "./apps-d1-truth";
 
 interface SeedSkill {
   slug: string;
@@ -355,6 +356,10 @@ skills.push(
 );
 
 async function main(): Promise<void> {
+  requireAppsD1TruthOnMain(
+    readAppsD1Truth({ wrangler, cwd: authApiRoot, location: "--local" }),
+    "The marketplace skill seed",
+  );
   const staging = await mkdtemp(join(tmpdir(), "openbot-skill-seed-"));
   try {
     const records = [];

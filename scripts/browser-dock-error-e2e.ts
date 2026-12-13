@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { chromium, type Page } from "playwright-core";
+
+const OUT = resolve(import.meta.dirname, "../.openbot-build/browser-dock-error-e2e");
+const storybook = process.argv.find((arg) => arg.startsWith("--storybook="))?.slice("--storybook=".length);
+const browserExecutable = process.argv
+  .find((arg) => arg.startsWith("--browser-executable="))
+  ?.slice("--browser-executable=".length);
+assert.ok(storybook, "Pass --storybook=<url> with the URL that `bun run storybook` reports.");
+
+const STORY_ID = "conversation-browserdock--notes-not-sent";
+const HELD = "Chief cannot take messages now. Go back to the chat to see why.";
+
+interface Report {
+  cases: string[];
+  error?: string;
+  passed: boolean;
+}
+
+const report: Report = { cases: [], passed: false };
+
+async function openStory(page: Page, args?: string): Promise<void> {
+  const query = args === undefined ? "" : `&args=${args}`;
+  await page.goto(`${storybook}/iframe.html?id=${STORY_ID}&viewMode=story${query}`);
+  await page.getByRole("textbox", { name: /^Message to / }).waitFor({ timeout: 180_000 });
+}
+
+async function noteTexts(page: Page): Promise<string[]> {
+  const notes = page.getByRole("list", { name: "Notes on page elements" }).getByRole("listitem");
+  await notes.first().waitFor();
+  return (await notes.allInnerTexts()).map((text) => text.replace(/^\d+\s*/u, "").trim());
+}
+
+mkdirSync(OUT, { recursive: true });
+const browser = await chromium.launch(
+  browserExecutable ? { executablePath: resolve(browserExecutable), args: ["--no-sandbox"] } : { channel: "chrome" },
+);
+try {
+  const page = await browser.newPage({ viewport: { width: 1100, height: 720 } });
+  await openStory(page);
+
+  const alert = page.getByRole("alert");
+  await alert.waitFor();
+  assert.equal((await alert.textContent())?.trim(), HELD);
+  assert.deepEqual(await noteTexts(page), ["Make this button larger", "The price here is wrong"]);
+  const send = page.getByRole("button", { name: "Send message" });
+  assert.ok(await send.isEnabled(), "Send must stay clickable while the box shows why the notes did not go.");
+  await page.screenshot({ path: resolve(OUT, "held.png") });
+  report.cases.push("The box shows why the notes did not go, keeps both notes, and keeps Send clickable.");
+
+  await openStory(page, "error:!null");
+  assert.deepEqual(await noteTexts(page), ["Make this button larger", "The price here is wrong"]);
+  assert.equal(await alert.count(), 0, "The box must show no error line when there is no reason.");
+  report.cases.push("With no reason, the box shows the notes and no error line.");
+
+  report.passed = true;
+} catch (error) {
+  report.error = error instanceof Error ? error.message : String(error);
+  throw error;
+} finally {
+  writeFileSync(resolve(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+  process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+  await browser.close();
+}

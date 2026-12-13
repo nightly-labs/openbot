@@ -17,12 +17,14 @@ import UsersRound from "lucide-react-native/icons/users-round";
 import { useState } from "react";
 import { useUniwind } from "uniwind";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
-import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
+import { HostSettingSection } from "@/features/servers/components/host-setting-section";
+import { SettingsRow } from "@/features/settings/components/settings-content";
 import { SettingsPicker } from "@/features/settings/components/settings-controls";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { haptics } from "@/shared/lib/haptics";
+import type { SaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 type TurnLimitChoice = "default" | HostTurnLimit;
@@ -66,7 +68,9 @@ interface LimitRowProps<Choice extends string | number> {
   icon: LucideIcon;
   title: string;
   description: string;
-  error: string | null;
+  failure: SaveFailure | null;
+  query: { isError: boolean; error: unknown; isFetching: boolean; refetch: () => Promise<unknown> } | null;
+  loadFailed: string;
   value: Choice | undefined;
   choices: readonly Choice[];
   label: (choice: Choice) => string;
@@ -74,11 +78,18 @@ interface LimitRowProps<Choice extends string | number> {
   onChange: (choice: Choice) => void;
 }
 
+const NO_QUERY = { isError: false, error: null, isFetching: false, refetch: () => Promise.resolve() };
+
 function LimitRow<Choice extends string | number>(props: LimitRowProps<Choice>) {
   const { theme } = useUniwind();
   const { value } = props;
   return (
-    <SettingsSection footer={props.error ?? props.description}>
+    <HostSettingSection
+      footer={props.description}
+      failure={props.failure}
+      query={props.query ?? NO_QUERY}
+      loadFailed={props.loadFailed}
+    >
       <SettingsRow
         leading={<RowIcon icon={props.icon} />}
         disclosure={false}
@@ -100,7 +111,7 @@ function LimitRow<Choice extends string | number>(props: LimitRowProps<Choice>) 
       >
         <Typography.Paragraph>{props.title}</Typography.Paragraph>
       </SettingsRow>
-    </SettingsSection>
+    </HostSettingSection>
   );
 }
 
@@ -117,7 +128,7 @@ export function ServerTurnLimitsRows({ serverId }: { serverId: string }) {
     queryFn: () => loadServerTurnLimits(serverId),
   });
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<{ field: keyof HostTurnLimitsInput; text: string } | null>(null);
+  const [saveError, setSaveError] = useState<{ field: keyof HostTurnLimitsInput; failure: SaveFailure } | null>(null);
   const current = query.data;
 
   function save(limits: HostTurnLimits, field: keyof HostTurnLimitsInput, change: Partial<HostTurnLimitsInput>) {
@@ -138,13 +149,15 @@ export function ServerTurnLimitsRows({ serverId }: { serverId: string }) {
       })
       .catch((cause: unknown) => {
         void haptics.notification("error");
-        setSaveError({ field, text: errorMessage(cause, t("mobile.server.settings.turnLimitsSaveFailed")) });
+        setSaveError({
+          field,
+          failure: { message: errorMessage(cause, t("mobile.server.settings.turnLimitsSaveFailed")), cause },
+        });
       })
       .finally(() => setSaving(false));
   }
 
-  const loadError = query.isError ? errorMessage(query.error, t("mobile.server.settings.turnLimitsLoadFailed")) : null;
-  const errorOf = (field: keyof HostTurnLimitsInput) => (saveError?.field === field ? saveError.text : null);
+  const failureOf = (field: keyof HostTurnLimitsInput) => (saveError?.field === field ? saveError.failure : null);
   const turnLimitLabel = (choice: TurnLimitChoice) => {
     if (choice === "unlimited") return t("mobile.server.settings.turnLimitUnlimited");
     if (choice !== "default") return format.number(choice);
@@ -163,7 +176,9 @@ export function ServerTurnLimitsRows({ serverId }: { serverId: string }) {
         icon={Gauge}
         title={t("mobile.server.settings.turnLimit")}
         description={t("mobile.server.settings.turnLimitDescription")}
-        error={errorOf("turnLimit") ?? loadError}
+        failure={failureOf("turnLimit")}
+        query={query}
+        loadFailed={t("mobile.server.settings.turnLimitsLoadFailed")}
         value={current ? (current.turnLimit ?? "default") : undefined}
         choices={TURN_LIMIT_CHOICES}
         label={turnLimitLabel}
@@ -176,7 +191,9 @@ export function ServerTurnLimitsRows({ serverId }: { serverId: string }) {
         icon={Layers}
         title={t("mobile.server.settings.agentTaskLimit")}
         description={t("mobile.server.settings.agentTaskLimitDescription")}
-        error={errorOf("agentTaskLimit")}
+        failure={failureOf("agentTaskLimit")}
+        query={null}
+        loadFailed={t("mobile.server.settings.turnLimitsLoadFailed")}
         value={current ? (current.agentTaskLimit ?? "default") : undefined}
         choices={AGENT_TASK_LIMIT_CHOICES}
         label={agentTaskLimitLabel}
@@ -202,14 +219,14 @@ export function ServerAgentLimitRow({ serverId }: { serverId: string }) {
     queryFn: () => loadServerAgentLimit(serverId),
   });
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<SaveFailure | null>(null);
   const current = query.data;
 
   function save(settings: HostAgentLimit, limit: number | null) {
     if (saving || settings.limit === limit) return;
     void haptics.selection();
     setSaving(true);
-    setSaveError(null);
+    setFailure(null);
     setServerAgentLimit({ limit }, serverId)
       .then(async (saved) => {
         await queryClient.cancelQueries({ queryKey, exact: true });
@@ -218,12 +235,11 @@ export function ServerAgentLimitRow({ serverId }: { serverId: string }) {
       })
       .catch((cause: unknown) => {
         void haptics.notification("error");
-        setSaveError(errorMessage(cause, t("mobile.server.settings.agentLimitSaveFailed")));
+        setFailure({ message: errorMessage(cause, t("mobile.server.settings.agentLimitSaveFailed")), cause });
       })
       .finally(() => setSaving(false));
   }
 
-  const loadError = query.isError ? errorMessage(query.error, t("mobile.server.settings.agentLimitLoadFailed")) : null;
   const label = (choice: AgentLimitChoice) =>
     choice === "default"
       ? t("mobile.server.settings.agentLimitDefault", { count: current?.defaultLimit ?? 0 })
@@ -238,7 +254,9 @@ export function ServerAgentLimitRow({ serverId }: { serverId: string }) {
       icon={UsersRound}
       title={t("mobile.server.settings.agentLimit")}
       description={description()}
-      error={saveError ?? loadError}
+      failure={failure}
+      query={query}
+      loadFailed={t("mobile.server.settings.agentLimitLoadFailed")}
       value={current ? (current.limit ?? "default") : undefined}
       choices={AGENT_LIMIT_CHOICES}
       label={label}

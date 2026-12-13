@@ -11,6 +11,7 @@ import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { Effect, Result, Schema } from "effect";
 import { unzipSync } from "fflate";
 import { parse as parseYaml } from "yaml";
+import { cachedCatalogAnswer, listCacheKey, marketplaceCache, purgeCatalog } from "./marketplace-cache";
 import {
   decodeMarketplaceCursor,
   encodeMarketplaceCursor,
@@ -79,7 +80,16 @@ interface SkillArchivePreview {
 }
 
 export class SkillMarketplace {
-  constructor(private readonly bindings: Pick<WorkerBindings, "DB" | "SKILLS">) {}
+  private readonly cache: ReturnType<typeof marketplaceCache>;
+  private readonly catalogBindings: Pick<WorkerBindings, "DB" | "SKILLS" | "CATALOG_CACHE">;
+
+  constructor(
+    private readonly bindings: Pick<WorkerBindings, "DB" | "SKILLS" | "CATALOG_CACHE">,
+    catalog: D1Database | null = null,
+  ) {
+    this.cache = marketplaceCache(bindings);
+    this.catalogBindings = catalog ? { ...bindings, DB: catalog } : bindings;
+  }
 
   list(input: {
     query?: string | undefined;
@@ -129,7 +139,7 @@ export class SkillMarketplace {
               skills.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
        FROM marketplace_skills skills
        JOIN marketplace_skill_versions versions ON ${clauses.join(" AND ")}
-       JOIN users ON users.id = skills.owner_user_id
+       JOIN apps_user_profiles users ON users.user_id = skills.owner_user_id
        ORDER BY ${order.orderBy}
        LIMIT ?`,
           )
@@ -144,7 +154,9 @@ export class SkillMarketplace {
           nextCursor: rows.length > limit && last ? order.nextCursor(last) : null,
         };
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.catalogBindings)), (read) =>
+      cachedCatalogAnswer(this.cache, "skills", listCacheKey(input), read),
+    );
   }
 
   get(skillId: string) {
@@ -166,7 +178,7 @@ export class SkillMarketplace {
           cardUrl: row.card_key ? `/v1/skills/${row.id}/card?v=${row.version_id}` : null,
         };
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.catalogBindings)));
   }
 
   getBySlug(slug: string) {
@@ -187,7 +199,9 @@ export class SkillMarketplace {
           cardUrl: row.card_key ? `/v1/skills/${row.id}/card?v=${row.version_id}` : null,
         };
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.catalogBindings)), (read) =>
+      cachedCatalogAnswer(this.cache, "skills", `page:${slug}`, read),
+    );
   }
 
   summariesByIds(skillIds: readonly string[]) {
@@ -203,7 +217,7 @@ export class SkillMarketplace {
               skills.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
        FROM marketplace_skills skills
        JOIN marketplace_skill_versions versions ON versions.id = skills.approved_version_id
-       JOIN users ON users.id = skills.owner_user_id
+       JOIN apps_user_profiles users ON users.user_id = skills.owner_user_id
        WHERE skills.id IN (${skillIds.map(() => "?").join(", ")})`,
           )
             .bind(...skillIds)
@@ -213,7 +227,9 @@ export class SkillMarketplace {
         const found = skillIds.flatMap((id) => rows.get(id) ?? []);
         return yield* marketplaceDecode(() => found.map(publicSummary));
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.catalogBindings)), (read) =>
+      cachedCatalogAnswer(this.cache, "skills", `summaries:${JSON.stringify(skillIds)}`, read),
+    );
   }
 
   private approvedIdBySlug(slug: string) {
@@ -231,7 +247,7 @@ export class SkillMarketplace {
           );
         return row.id;
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.catalogBindings)));
   }
 
   card(skillId: string, conditions?: Headers) {
@@ -253,7 +269,7 @@ export class SkillMarketplace {
           );
         return object;
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.catalogBindings)));
   }
 
   setCard(versionId: string, card: Uint8Array) {
@@ -286,7 +302,10 @@ export class SkillMarketplace {
             .run(),
         );
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(
+      Effect.provide(MarketplaceStorage.layer(this.bindings)),
+      Effect.ensuring(purgeCatalog(this.cache, "skills")),
+    );
   }
 
   getVersion(skillId: string, versionId: string) {
@@ -319,17 +338,20 @@ export class SkillMarketplace {
 
         const result = yield* marketplaceCall(() =>
           bindings.DB.prepare(
-            "UPDATE marketplace_skills SET show_creator_avatar = ? WHERE id = ? AND owner_user_id = ?",
+            "UPDATE marketplace_skills SET show_creator_avatar = ? WHERE id = ? AND owner_user_id = ? RETURNING 1 AS changed",
           )
             .bind(show ? 1 : 0, listingId, userId)
-            .run(),
+            .all(),
         );
-        if (!result.meta.changes)
+        if (!result.results.length)
           return yield* Effect.fail(
             marketplaceError(new SkillMarketplaceError(404, "skill_not_found", "The owned skill was not found.")),
           );
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(
+      Effect.provide(MarketplaceStorage.layer(this.bindings)),
+      Effect.ensuring(purgeCatalog(this.cache, "skills")),
+    );
   }
 
   mine(userId: string) {
@@ -525,7 +547,10 @@ export class SkillMarketplace {
         };
         return yield* marketplaceDecode(() => submission(submitted));
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(
+      Effect.provide(MarketplaceStorage.layer(this.bindings)),
+      Effect.ensuring(purgeCatalog(this.cache, "skills")),
+    );
   }
 
   content(skillId: string) {
@@ -603,12 +628,12 @@ export class SkillMarketplace {
           );
         const inserted = yield* marketplaceCall(() =>
           bindings.DB.prepare(
-            "INSERT OR IGNORE INTO marketplace_skill_install_receipts(receipt_id, skill_id, user_id, created_at) VALUES (?, ?, ?, ?)",
+            "INSERT OR IGNORE INTO marketplace_skill_install_receipts(receipt_id, skill_id, user_id, created_at) VALUES (?, ?, ?, ?) RETURNING 1 AS changed",
           )
             .bind(receiptId, skillId, userId, Date.now())
-            .run(),
+            .all(),
         );
-        if (inserted.meta.changes === 1) {
+        if (inserted.results.length === 1) {
           yield* marketplaceCall(() =>
             bindings.DB.prepare("UPDATE marketplace_skills SET installs = installs + 1 WHERE id = ?")
               .bind(skillId)
@@ -673,7 +698,10 @@ export class SkillMarketplace {
           );
         }
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(
+      Effect.provide(MarketplaceStorage.layer(this.bindings)),
+      Effect.ensuring(purgeCatalog(this.cache, "skills")),
+    );
   }
 
   pending() {
@@ -702,17 +730,20 @@ export class SkillMarketplace {
 
         const result = yield* marketplaceCall(() =>
           bindings.DB.prepare(
-            "UPDATE marketplace_skills SET featured = ? WHERE id = ? AND approved_version_id IS NOT NULL",
+            "UPDATE marketplace_skills SET featured = ? WHERE id = ? AND approved_version_id IS NOT NULL RETURNING 1 AS changed",
           )
             .bind(featured ? 1 : 0, skillId)
-            .run(),
+            .all(),
         );
-        if (result.meta.changes !== 1)
+        if (result.results.length !== 1)
           return yield* Effect.fail(
             marketplaceError(new SkillMarketplaceError(404, "skill_not_found", "The skill was not found.")),
           );
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(
+      Effect.provide(MarketplaceStorage.layer(this.bindings)),
+      Effect.ensuring(purgeCatalog(this.cache, "skills")),
+    );
   }
 
   setVerified(skillId: string, verified: boolean) {
@@ -722,17 +753,20 @@ export class SkillMarketplace {
 
         const result = yield* marketplaceCall(() =>
           bindings.DB.prepare(
-            "UPDATE marketplace_skills SET verified = ? WHERE id = ? AND approved_version_id IS NOT NULL",
+            "UPDATE marketplace_skills SET verified = ? WHERE id = ? AND approved_version_id IS NOT NULL RETURNING 1 AS changed",
           )
             .bind(verified ? 1 : 0, skillId)
-            .run(),
+            .all(),
         );
-        if (result.meta.changes !== 1)
+        if (result.results.length !== 1)
           return yield* Effect.fail(
             marketplaceError(new SkillMarketplaceError(404, "skill_not_found", "The skill was not found.")),
           );
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(
+      Effect.provide(MarketplaceStorage.layer(this.bindings)),
+      Effect.ensuring(purgeCatalog(this.cache, "skills")),
+    );
   }
 
   private bundlePreviewEffect(bundleKey: string) {
@@ -766,7 +800,7 @@ export class SkillMarketplace {
               skills.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
        FROM marketplace_skills skills
        JOIN marketplace_skill_versions versions ON versions.id = skills.approved_version_id
-       JOIN users ON users.id = skills.owner_user_id
+       JOIN apps_user_profiles users ON users.user_id = skills.owner_user_id
        WHERE skills.id = ?`,
           )
             .bind(skillId)
@@ -792,7 +826,7 @@ export class SkillMarketplace {
               versions.files_json, versions.icon_key, skills.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
        FROM marketplace_skills skills
        JOIN marketplace_skill_versions versions ON versions.skill_id = skills.id
-       JOIN users ON users.id = skills.owner_user_id
+       JOIN apps_user_profiles users ON users.user_id = skills.owner_user_id
        WHERE skills.id = ? AND versions.id = ? AND versions.status = 'approved'`,
           )
             .bind(skillId, versionId)

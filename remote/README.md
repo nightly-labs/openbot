@@ -1,8 +1,8 @@
 # OpenBot Remote
 
-This directory holds our own control plane for WebRTC connections. The Remote API relays SDP and ICE.
-Team files, chats, commands and video never pass through the Remote API or Cloudflare. The exceptions
-are the OpenBot Slack app, the OpenBot Discord bot and the OpenBot Telegram bot: see
+The Remote API relays SDP and ICE for WebRTC connections. It can also pass encrypted Team data
+between a client and its host on [separate WebSockets](#team-relay). The account service does
+not receive this traffic. For the chat services, see
 [Slack requests](#slack-requests), [Discord](#discord) and [Telegram updates](#telegram-updates).
 
 ## Flow
@@ -15,7 +15,7 @@ are the OpenBot Slack app, the OpenBot Discord bot and the OpenBot Telegram bot:
 6. Chromium sets up WebRTC. The Team API uses the `rpc`, `events` and `files` channels.
 7. ICE picks either a direct `p2p` path or `relay` through this coturn. Cloudflare is never on the data path.
 
-Signal has no database. It stores no tokens, SDP, ICE, file names or message contents. Room and presence
+Signal has no database. It writes no tokens, SDP, ICE, file names or message contents to disk. Room and presence
 data exist only in process memory. The one exception is the queue of a hosted server that sleeps (see
 [Sleeping hosted servers](#sleeping-hosted-servers)): Signal keeps a Slack, Discord or Telegram event
 for it in memory, sealed to the host's key so that Signal cannot read it, for at most 10 minutes.
@@ -31,6 +31,47 @@ Ending a session and changing access both write a revocation event to a durable 
 to deliver it to Signal immediately. If Signal is unreachable, the Worker retries the delivery from cron. An
 ordinary reconnect still does not ask Cloudflare. Ended and expired sessions are removed after the 10-minute
 validation window.
+
+## Team relay
+
+The host and client each set `teamRelay: true` in the Signal hello. A host in private network
+mode omits this field. Signal offers `team-relay-v1` in the client's `ready` message only if
+both peers support it and the process has room. Signal also sets `teamRelay` on the host's
+`peer-ready` message so the host can wait for the relay if WebRTC setup fails. Older peers keep
+the WebRTC path.
+
+1. The client sends `team-relay-request` with its active connection ID. Signal issues one pair of
+   grants per connection. It sends a different random grant to each peer on its authenticated
+   control socket. Only the grant digests stay in memory. If the relay is full or the host
+   disconnected before the request arrived, Signal replies with `team-relay-unavailable`.
+   This also applies to the client's previous connection ID after the host resumes. WebRTC
+   can still connect. Signal refuses requests for another client's connection.
+2. Both peers open `WSS /v1/team-relay` on the same Signal server as their control sockets.
+   Each sends its grant in the first text frame within 5 seconds. Each grant works once.
+   Both must arrive within 20 seconds of issue. Never put a grant in a URL or log.
+3. Signal sends `ready` to both sockets. The peers exchange public keys. They bind the keys
+   to Team authentication and encrypt Team data end to end. Signal forwards binary frames
+   of 1 to 32,768 bytes. It can see the size and time of a frame. It keeps no frame history.
+4. A closed data socket, invalid frame or full send buffer closes both data sockets.
+   Loss, replacement or revocation of a control connection also cancels unused grants and
+   closes the pair. A new Signal connection needs new grants.
+
+One process accepts up to 4,096 pairs and 1,024 data sockets that have not yet sent a grant.
+`REMOTE_MAX_CONNECTIONS_PER_IP` also limits these waiting sockets per address. The data and
+control sockets have separate 1 MiB send buffers. Bun sends WebSocket pings on idle connections.
+Route both paths to the same process. Grants do not transfer to a new process during an update.
+The metrics endpoint reports reserved and connected pairs together in `openbot_remote_team_relay_pairs`.
+`openbot_remote_team_relay_bytes_total` counts binary bytes forwarded in both directions.
+
+Run `bun run test:signal` from the repository root to check grants, encryption and revocation.
+With Chrome installed, add `--desktop-relay` to check desktop connections with working, blocked,
+failed and stalled WebRTC. The report is in `.openbot-build/signal-security-e2e/report.json`.
+
+For a gradual release, update Signal first, then the hosts, then the clients. Check the number of
+relay pairs, network traffic and available sockets on each Signal server. On a phone in the affected
+region, check the first connection and a change from Wi-Fi to mobile data. Compare connection
+failures and time to the first successful connection for the same app version and network.
+The relay cannot help a device that cannot reach Signal or a host that is offline.
 
 ## Slack requests
 
@@ -152,6 +193,21 @@ and posts a document to `/v1/telegram/uploads/<token>`. These tokens are signed,
 minutes, and an upload token works once. Signal does not store or log an update or a file, except
 for the sealed queue of a hosted server that sleeps.
 
+## Google token requests
+
+Google's MCP servers (Gmail, Drive, Docs, Sheets, Slides, Calendar) need a sign-in app with a client secret.
+OpenBot has one, and only Signal has its secret. `GOOGLE_OAUTH_CLIENTS` is a comma-separated list of
+`<client ID>:<client secret>`, because the production and development apps share Signal. A malformed
+value turns off only this route, which then answers 503.
+
+A host posts JSON to `/v1/google/oauth/token` with its remote host ticket as the bearer: a code
+exchange (`authorization_code`, with the PKCE verifier and a `http://127.0.0.1:<port>/mcp-auth`
+redirect) or a refresh (`refresh_token`). Signal checks the ticket, allows 30 requests a minute for
+each host, adds the client secret, and returns Google's status and body with `Cache-Control:
+no-store`. It does not store or log the request, the code, a token or Google's answer. The MCP
+traffic goes from the host to Google directly. `GOOGLE_OAUTH_TOKEN_URL` replaces Google's token
+endpoint for a test.
+
 ## Sleeping hosted servers
 
 All messaging platforms share one path (`src/ingress-queue.ts`). For an event whose route has no
@@ -211,7 +267,7 @@ Also set `worker_shutdown_timeout` at the top level of `/etc/nginx/nginx.conf`. 
 workers until their last WebSocket closes, and each old generation keeps about 200 MB for each worker.
 On a 6 GB home, 3 old generations filled the memory, and the kernel stopped Signal (sg, 2026-12-04
 06:24 UTC). Give each home a different value, so that the old sockets of all homes do not close in the
-same minute: sg `30m`, au `40m`, us `50m`, signal2 `60m`, sfo `70m`, signal1 `90m`. The value applies only to
+same minute: sg `30m`, au `40m`, us `50m`, signal2 `60m`, sfo `70m`, jp `80m`, signal1 `90m`, br `100m`. The value applies only to
 workers that start after it: the reload that adds it keeps the workers of the old configuration until
 you stop them with `kill -TERM <pid>` (only processes that show `nginx: worker process is shutting
 down`).
@@ -224,6 +280,13 @@ the source addresses `127.0.0.2` to `127.0.0.5` (`split_clients` and `proxy_bind
 `X-Forwarded-For` (`REMOTE_TRUST_PROXY=true`), not from the source address. On a single home, the
 Docker proxy opens a second hop from one address to the container, and `proxy_bind` does not change
 that hop. Count both hops with `ss -tanH state established '( dport = :8081 )' | wc -l`.
+
+A home with the stream router on 443 (see [TURN on port 443](#turn-on-port-443)) has one more hop, from
+the stream server to `127.0.0.1:8444`. `nginx/openbot-remote-stream.conf` spreads that hop over the
+same 4 addresses (`$openbot_stream_source`). Count it with
+`ss -tanH state established '( dport = :8444 )' | wc -l`. On 2026-12-09, signal2 had about 26,500
+connections on this hop and 22,500 on the hop to Signal, near the limit of the default range. All 8
+homes now use both `proxy_bind` hops and the port range below.
 
 When a hop is near the limit, make the port range larger in `/etc/sysctl.d/90-openbot-signal.conf`.
 Keep the start above the fixed ports of the machine, and reserve each TCP port that a service on the
@@ -413,11 +476,16 @@ Signal gives one port for all its relays, so set 443 only when the machine of ea
 
    ```nginx
    listen 127.0.0.1:8444 ssl proxy_protocol;
-   set_real_ip_from 127.0.0.1;
+   set_real_ip_from 127.0.0.0/8;
    real_ip_header proxy_protocol;
    ```
 
-   nginx then gives the client address in `$remote_addr` and `X-Forwarded-For` as before.
+   nginx then gives the client address in `$remote_addr` and `X-Forwarded-For` as before. Trust all
+   of `127.0.0.0/8`, not only `127.0.0.1`: the stream server connects from `127.0.0.2` to `127.0.0.5`
+   (`proxy_bind`). With `set_real_ip_from 127.0.0.1`, nginx refuses the PROXY protocol address from
+   these sources, and each client then has a loopback address, which breaks the per-address limits.
+   Change every server on `8444` before you reload the stream configuration, also the servers of
+   other sites on the machine.
    An in-place package upgrade of nginx with the stream module can leave nginx stopped, and
    `Restart=on-failure` does not start it again after a clean stop. Add
    `/etc/systemd/system/nginx.service.d/restart.conf` with `[Service]`, `Restart=always` and

@@ -345,6 +345,12 @@ function reconcileClaudeHistoryMessages(
   const replacements = new Map<string, ConversationMessage>();
   const omitted = new Set<string>();
   const appended: ConversationMessage[] = [];
+  const omitNarrationShownLive = (turnId: string, narration: readonly ConversationMessage[]) => {
+    if (!storedNarrationTurns.has(turnId)) return;
+    for (const part of narration) {
+      if (!storedMessages.has(part.id)) omitted.add(part.id);
+    }
+  };
   for (const [turnId, parts] of importedReasoning) {
     const existing = storedReasoning.get(turnId);
     if (existing) {
@@ -372,6 +378,7 @@ function reconcileClaudeHistoryMessages(
         replacements.set(part.id, { ...existing, ...part, itemType: "commentary" });
       }
       if (aggregate && answer.text) appended.push({ ...answer, text });
+      else omitNarrationShownLive(turnId, narration);
       continue;
     }
     if (!answer.text || !(aggregate || text.startsWith(answer.text))) continue;
@@ -380,17 +387,12 @@ function reconcileClaudeHistoryMessages(
     if (!first || !last) continue;
     replacements.set(first.id, { ...answer, text, status: last.status });
     for (const part of parts.slice(1)) omitted.add(part.id);
-    if (!storedNarrationTurns.has(turnId)) continue;
-    for (const part of narration) {
-      if (!storedMessages.has(part.id)) omitted.add(part.id);
-    }
+    omitNarrationShownLive(turnId, narration);
   }
   for (const [turnId, narration] of importedNarration) {
     if (turns.has(turnId)) continue;
     if (storedNarrationTurns.has(turnId)) {
-      for (const part of narration) {
-        if (!storedMessages.has(part.id)) omitted.add(part.id);
-      }
+      omitNarrationShownLive(turnId, narration);
       continue;
     }
     const answer = storedMessages.get(`${turnId}:assistant`);

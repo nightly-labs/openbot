@@ -4,6 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
+import { redactPostText } from "@openbot/logging";
 import { Effect } from "effect";
 import { AgentStore } from "../src/backend/agent-store";
 import { claudeHistoryReader } from "../src/backend/claude-history";
@@ -132,6 +133,7 @@ async function run(): Promise<void> {
           cwd: "/tmp/resume-project",
           findDelivery: () => null,
           findMessageDelivery: () => null,
+          redactModelText: redactPostText,
           quietRoutineDelivery: () => false,
         }),
       );

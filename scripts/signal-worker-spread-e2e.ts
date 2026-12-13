@@ -69,6 +69,8 @@ const accountUrl = `http://127.0.0.1:${shimPort}`;
 interface SignalPlanChange {
   signalHomes: string;
   signalSpreadHomes: string;
+  signalHomeCountries?: string;
+  signalRebalanceHomes?: string;
 }
 
 const control = async (path: string, body: Host | SignalPlanChange) => {
@@ -76,8 +78,13 @@ const control = async (path: string, body: Host | SignalPlanChange) => {
   if (!response.ok) throw new Error(`${path} answered ${response.status}.`);
 };
 
-const setPlan = (homes: readonly WorkerId[], spread: string) =>
-  control("/__signal-plan", { signalHomes: homeList(homes), signalSpreadHomes: spread });
+const setPlan = (homes: readonly WorkerId[], spread: string, countries = "", rebalance = "") =>
+  control("/__signal-plan", {
+    signalHomes: homeList(homes),
+    signalSpreadHomes: spread,
+    signalHomeCountries: countries,
+    signalRebalanceHomes: rebalance,
+  });
 
 interface Host {
   hostId: string;
@@ -94,12 +101,20 @@ async function seedHosts(prefix: string): Promise<Host[]> {
   return hosts;
 }
 
-async function place(hosts: readonly Host[]): Promise<Map<string, WorkerId | "unknown">> {
+interface TicketPlace {
+  country?: string;
+  failedSignalUrl?: string;
+}
+
+async function place(
+  hosts: readonly Host[],
+  ticketPlace: TicketPlace = {},
+): Promise<Map<string, WorkerId | "unknown">> {
   const homes = new Map<string, WorkerId | "unknown">();
   for (const host of hosts) {
     const response = await fetch(`${accountUrl}/v2/remote/hosts/${host.hostId}/ticket`, {
       method: "POST",
-      body: JSON.stringify({ machineToken: host.machineToken, signalHome: true }),
+      body: JSON.stringify({ machineToken: host.machineToken, signalHome: true, ...ticketPlace }),
     });
     const text = await response.text();
     if (!response.ok) throw new Error(`The ticket for ${host.hostId} answered ${response.status}: ${text}`);
@@ -192,6 +207,71 @@ async function run() {
   const off = await place([...old, ...fresh]);
   const before = new Map([...spread, ...freshHomes]);
   check("Setting off again keeps each host on its home", moved(before, off).length === 0, counts(off));
+
+  await rebalanceDrain();
+}
+
+const onlyOn = (homes: ReadonlyMap<string, string>, id: WorkerId) => [...homes.values()].every((home) => home === id);
+const noneOn = (homes: ReadonlyMap<string, string>, id: WorkerId) => [...homes.values()].every((home) => home !== id);
+
+async function rebalanceDrain() {
+  const countries = "JP=us3,SG=us";
+  const jp = { country: "JP" };
+  const sg = { country: "SG" };
+  const drainOfUs = { failedSignalUrl: homeUrl("us") };
+  await setPlan(["us"], "");
+  const nearHosts = await seedHosts("rebalance-sg");
+  const farHosts = await seedHosts("rebalance-jp");
+  const plainDrainHosts = await seedHosts("rebalance-plain");
+  const downHosts = await seedHosts("rebalance-down");
+  await place([...nearHosts, ...plainDrainHosts, ...downHosts], sg);
+  await place(farHosts, jp);
+
+  await setPlan(WORKER_IDS, "", countries);
+  const plainDrain = await place(plainDrainHosts, { ...sg, ...drainOfUs });
+  rounds.drainWithoutRebalance = counts(plainDrain);
+  check(
+    "Without rebalance, a drain of us moves each of its hosts off us",
+    noneOn(plainDrain, "us"),
+    rounds.drainWithoutRebalance,
+  );
+
+  await setPlan(WORKER_IDS, "", countries, "us");
+  const nearDrain = await place(nearHosts, { ...sg, ...drainOfUs });
+  rounds.rebalanceNear = counts(nearDrain);
+  check(
+    "With rebalance on us, a drain keeps the hosts for which us is near on us",
+    onlyOn(nearDrain, "us"),
+    rounds.rebalanceNear,
+  );
+  const farDrain = await place(farHosts, { ...jp, ...drainOfUs });
+  rounds.rebalanceFar = counts(farDrain);
+  check(
+    "With rebalance on us, a drain moves the far hosts to their near home",
+    onlyOn(farDrain, "us3"),
+    rounds.rebalanceFar,
+  );
+  const nearAgain = await place(nearHosts, sg);
+  check("After the rebalance, the next ticket keeps the hosts of us on us", onlyOn(nearAgain, "us"), counts(nearAgain));
+
+  answering.set("us", false);
+  const downDrain = await place(downHosts, { ...sg, ...drainOfUs });
+  rounds.rebalanceHomeDown = counts(downDrain);
+  answering.set("us", true);
+  check(
+    "With rebalance on us, a drain moves the hosts off us when us does not answer /health/ready",
+    noneOn(downDrain, "us"),
+    rounds.rebalanceHomeDown,
+  );
+
+  const otherFailure = await place(farHosts, { ...jp, failedSignalUrl: homeUrl("us3") });
+  rounds.rebalanceOtherHomeFailed = counts(otherFailure);
+  check(
+    "Rebalance on us does not keep hosts on another home that failed",
+    noneOn(otherFailure, "us3"),
+    rounds.rebalanceOtherHomeFailed,
+  );
+  await setPlan(WORKER_IDS, "");
 }
 
 let failure: string | null = null;

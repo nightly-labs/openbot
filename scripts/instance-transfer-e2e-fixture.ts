@@ -1,5 +1,7 @@
 import { dirname, join } from "node:path";
+import { GOOGLE_APPS_DEFAULT_LIMIT, NO_GOOGLE_APP_CALLS } from "@openbot/contracts/google-apps-usage";
 import {
+  type ContextCompactionSize,
   DEFAULT_AGENT_DEFAULTS,
   DEFAULT_MACHINE_ALERT_SETTINGS,
   DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING,
@@ -157,6 +159,7 @@ export function emptyInstanceTransferService(
   const serverPreferences: InstanceTransferOptions["serverPreferences"] = {
     timezone: preference<string | null>("timezone", "Europe/Warsaw"),
     personality: preference("personality", { responseStyle: "natural" as const }),
+    sharedInstructions: preference("sharedInstructions", { enabled: false, aboutUser: "", rules: "" }),
     busyMessageMode: preference("busyMessageMode", { mode: "queue" as const }),
     agentDefaults: preference("agentDefaults", DEFAULT_AGENT_DEFAULTS),
     memoryLimit: preference("memoryLimit", { limit: 128 as const }),
@@ -167,11 +170,19 @@ export function emptyInstanceTransferService(
     browsingMemory: preference("browsingMemory", { enabled: true }),
     claudeUserSetup: preference("claudeUserSetup", false),
     cacheExpiryCompaction: preference("cacheExpiryCompaction", true),
+    promptSuggestions: preference("promptSuggestions", true),
     mediaApprovalCredits: preference("mediaApprovalCredits", DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING),
     claudeCompactWindow: preference<number | null>("claudeCompactWindow", null),
+    contextCompactionSizes: preference<ContextCompactionSize[]>("contextCompactionSizes", []),
     machineAlerts: preference("machineAlerts", DEFAULT_MACHINE_ALERT_SETTINGS),
     modelVisibility: preference<{ provider: string; hidden: string[] }[]>("modelVisibility", []),
     turnLimits: preference<HostTurnLimitsInput>("turnLimits", { turnLimit: null, agentTaskLimit: null }),
+    googleAppsUsage: preference("googleAppsUsage", {
+      month: "2026-12",
+      calls: NO_GOOGLE_APP_CALLS,
+      paidCredits: 0,
+      limitCredits: GOOGLE_APPS_DEFAULT_LIMIT,
+    }),
   };
   const options: InstanceTransferOptions = {
     uploadDirectory,
@@ -179,6 +190,7 @@ export function emptyInstanceTransferService(
     serverPreferences,
     channelActor: () => ({ id: "local", name: "You" }),
     sharedRoot: join(dirname(uploadDirectory), "shared"),
+    userDataPath: dirname(uploadDirectory),
     appVersion: "e2e",
     agents,
     skills,

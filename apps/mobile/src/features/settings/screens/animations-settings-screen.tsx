@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useUniwind } from "uniwind";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { SettingsSwitch } from "@/features/settings/components/settings-controls";
@@ -6,8 +5,8 @@ import { SettingsPictureChoice } from "@/features/settings/components/settings-p
 import { MotionPicture } from "@/features/settings/components/settings-pictures";
 import { type MotionPreference, useMotionPreferences } from "@/features/settings/model/motion";
 import { saveMotionPreference } from "@/features/settings/model/motion-storage";
-import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 export function AnimationsSettingsScreen() {
@@ -15,13 +14,10 @@ export function AnimationsSettingsScreen() {
   const { theme } = useUniwind();
   const preferences = useMotionPreferences();
   const reduced = useReducedMotion();
-  const [error, setError] = useState<string | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   function save(name: MotionPreference, enabled: boolean) {
-    setError(null);
-    void saveMotionPreference(name, enabled).catch(() => {
-      setError(t("mobile.settings.saveFailed"));
-      void haptics.notification("error");
-    });
+    clear();
+    void saveMotionPreference(name, enabled).catch(fail);
   }
   const animations: {
     name: Exclude<MotionPreference, "allAnimations" | "composerResize">;
@@ -46,7 +42,7 @@ export function AnimationsSettingsScreen() {
   ];
   return (
     <SettingsContent>
-      <SettingsSection footer={error ?? t("mobile.settings.animations.motionFooter")}>
+      <SettingsSection failure={failure} footer={t("mobile.settings.animations.motionFooter")}>
         <SettingsPictureChoice<boolean>
           label={t("mobile.settings.animations.title")}
           value={preferences.allAnimations}

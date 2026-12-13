@@ -16,6 +16,7 @@ export const messages = defineMessages("error.email", {
   "error.email.server": "The mail server refused the request. Try again later.",
   "error.email.keywords": "This mail server cannot keep tags on messages.",
   "error.email.duplicate": "This already exists.",
+  "error.email.limit": "This server has the maximum number of mailboxes. Remove one before you add another.",
   "error.email.missing": "This no longer exists. Load the mail again.",
   "error.email.tooLarge": "The files are too large. Send fewer files or smaller files.",
   "error.email.filesGone": "The attached files are no longer on the server. Remove them and attach them again.",

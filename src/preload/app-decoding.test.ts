@@ -1,4 +1,5 @@
 import type {
+  AccountDeletionStatus,
   AccountSession,
   AppAppearancePreference,
   AppInfo,
@@ -13,6 +14,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import { describe, expect, it } from "vitest";
 import {
+  decodeAccountDeletionStatus,
   decodeAccountSessions,
   decodeAnalyticsPreference,
   decodeAppAppearancePreference,
@@ -342,12 +344,29 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
     decodeCentralAuthState,
     { status: "error", issue: { code: "offline", message: "No network." } } satisfies CentralAuthState,
   ],
+  [
+    "account error with an email suggestion",
+    decodeCentralAuthState,
+    {
+      status: "error",
+      issue: { code: "invalid_email", message: "Enter a valid email address.", suggestion: "ada@gmail.com" },
+    } satisfies CentralAuthState,
+  ],
   ["Mobile Connect ticket", decodeMobileConnectTicket, { qrData: "openbot://mobile-connect", expiresAt: 1 }],
   [
     "connected devices",
     decodeMobileConnectedDevices,
     [
       { sessionId: "session-1", name: "Phone", platform: "ios", connectedAt: 1, lastActiveAt: 2, via: "link" },
+      {
+        sessionId: "session-2",
+        name: "Phone",
+        platform: "ios",
+        connectedAt: 1,
+        lastActiveAt: 2,
+        via: "link",
+        connectLinkHostId: "studio",
+      },
     ] satisfies MobileConnectedDevice[],
   ],
   [
@@ -356,6 +375,16 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
     [
       { sessionId: "session-1", name: "Mac", kind: "desktop", current: true, connectedAt: 1, lastActiveAt: 2 },
     ] satisfies AccountSession[],
+  ],
+  [
+    "an account deletion that is not scheduled",
+    decodeAccountDeletionStatus,
+    { scheduledAt: null, blockers: { paidPlans: 1, sharedServers: 0 } } satisfies AccountDeletionStatus,
+  ],
+  [
+    "a scheduled account deletion",
+    decodeAccountDeletionStatus,
+    { scheduledAt: 1_800_000_000_000, blockers: { paidPlans: 0, sharedServers: 0 } } satisfies AccountDeletionStatus,
   ],
   ["update status", decodeUpdateStatus, updateStatus],
   ["host-managed update status", decodeUpdateStatus, { ...updateStatus, managedByHost: true } satisfies UpdateStatus],
@@ -597,6 +626,21 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
   ["signed in without a user", decodeCentralAuthState, { status: "signed_in" }],
   ["code sent with a text expiry", decodeCentralAuthState, { ...codeSent, expiresAt: "soon" }],
   ["Mobile Connect ticket without data", decodeMobileConnectTicket, { expiresAt: 1 }],
+  [
+    "an invalid phone link host",
+    decodeMobileConnectedDevices,
+    [
+      {
+        sessionId: "s",
+        name: "n",
+        platform: "ios",
+        connectedAt: 1,
+        lastActiveAt: 2,
+        via: "link",
+        connectLinkHostId: false,
+      },
+    ],
+  ],
   ["a device on an unknown platform", decodeMobileConnectedDevices, [{ sessionId: "s", name: "n", platform: "tv" }]],
   ["account sessions that are not a list", decodeAccountSessions, { sessionId: "s" }],
   ["update status in an unknown phase", decodeUpdateStatus, { ...updateStatus, phase: "done" }],
@@ -626,6 +670,17 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
   ["a custom agent with a two-line usage prompt", decodeCustomAgents, [{ ...customAgent, usagePrompt: "/usage\nrm" }]],
   ["custom agent usage of an invalid id", decodeCustomAgentUsage, [{ id: "Not An Id", text: "42%" }]],
   ["custom agent usage with no text", decodeCustomAgentUsage, [{ id: "devin", text: null }]],
+  ["an account deletion with no blockers", decodeAccountDeletionStatus, { scheduledAt: null }],
+  [
+    "an account deletion with a negative blocker count",
+    decodeAccountDeletionStatus,
+    { scheduledAt: null, blockers: { paidPlans: -1, sharedServers: 0 } },
+  ],
+  [
+    "an account deletion with a text date",
+    decodeAccountDeletionStatus,
+    { scheduledAt: "2027-01-07", blockers: { paidPlans: 0, sharedServers: 0 } },
+  ],
   [
     "an account analytics answer that is not a yes or a no",
     decodeCentralAuthState,

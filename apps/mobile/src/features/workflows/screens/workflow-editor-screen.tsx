@@ -6,7 +6,7 @@ import Ellipsis from "lucide-react-native/icons/ellipsis";
 import Plus from "lucide-react-native/icons/plus";
 import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Keyboard, Pressable, View } from "react-native";
+import { Keyboard, Pressable, View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import {
@@ -20,6 +20,7 @@ import { WorkflowFlowView } from "@/features/workflows/components/workflow-flow-
 import { WorkflowEditorHeader } from "@/features/workflows/components/workflow-header-actions";
 import { WorkflowKindTile } from "@/features/workflows/components/workflow-kind-tile";
 import { FlowRowNote, rowIndent } from "@/features/workflows/components/workflow-steps-list";
+import { failureReason } from "@/features/workflows/model/failure-reason";
 import { useWorkflowCommands } from "@/features/workflows/model/use-workflow-commands";
 import {
   openAddStep,
@@ -49,9 +50,12 @@ import {
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { type MenuComponentRef, MenuView } from "@/shared/components/menu-view";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
+import { LoadFailedView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
@@ -229,7 +233,7 @@ export function WorkflowEditorScreen() {
   const changed = draft ? draftChanged(draft) : false;
   const problems = draft ? draftProblems(draft, serverAgents, t) : null;
   const firstProblem = problems?.first ?? null;
-  useDiscardGuard(!savedId && changed, { warn: true });
+  useDiscardGuard(!savedId && changed);
   useFocusEffect(useCallback(() => () => Keyboard.dismiss(), []));
 
   const finish = (id: string) => {
@@ -279,8 +283,7 @@ export function WorkflowEditorScreen() {
   };
 
   const askAboutConflict = (saved: WorkflowDetail) => {
-    void haptics.notification("warning");
-    Alert.alert(t("mobile.workflow.conflict.title"), t("mobile.workflow.conflict.body"), [
+    showConfirmSheet(t("mobile.workflow.conflict.title"), t("mobile.workflow.conflict.body"), [
       { text: t("mobile.workflow.conflict.keepMine"), onPress: () => void save(saved.revision) },
       {
         text: t("mobile.workflow.conflict.loadSaved"),
@@ -320,11 +323,17 @@ export function WorkflowEditorScreen() {
       <SettingsContent>
         {screenTitle}
         {header(false)}
-        <SettingsNote>
-          {detail.isError
-            ? errorMessage(detail.error, t("mobile.workflow.detail.loadFailed"))
-            : t("mobile.workflow.list.loading")}
-        </SettingsNote>
+        {detail.isError ? (
+          <LoadFailedView
+            title={t("mobile.workflow.detail.loadFailed")}
+            message={failureReason({ errorMessage }, detail.error, t("mobile.workflow.detail.loadFailed"))}
+            error={detail.error}
+            retrying={detail.isFetching}
+            onRetry={() => void detail.refetch()}
+          />
+        ) : (
+          <SettingsNote>{t("mobile.workflow.list.loading")}</SettingsNote>
+        )}
       </SettingsContent>
     );
 
@@ -367,11 +376,11 @@ export function WorkflowEditorScreen() {
         editable={!saving && editable}
         onChangeText={setTitle}
       />
-      {saveError ? (
-        <Typography.Paragraph className="px-4 text-danger-text" style={typeScale.caption}>
-          {errorMessage(saveError, t("mobile.workflow.editor.saveFailed"))}
-        </Typography.Paragraph>
-      ) : null}
+      <SaveError
+        error={saveError ? errorMessage(saveError, t("mobile.workflow.editor.saveFailed")) : null}
+        cause={saveError ?? undefined}
+        className="px-4"
+      />
       {firstProblem && problemShown ? (
         <SettingsSection>
           <SettingsRow

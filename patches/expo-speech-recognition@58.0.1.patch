@@ -1,0 +1,55 @@
+diff --git a/ios/ExpoSpeechRecognizer.swift b/ios/ExpoSpeechRecognizer.swift
+index b27842501f72e1a5a9382636397cbef30d5a2b30..fab49823ab7c91c0f9d043af838592e3ac676f01 100644
+--- a/ios/ExpoSpeechRecognizer.swift
++++ b/ios/ExpoSpeechRecognizer.swift
+@@ -1,5 +1,6 @@
+ import AVFoundation
+ import Accelerate
++import ExpoModulesCore
+ import Foundation
+ import Speech
+ import UIKit
+@@ -357,7 +358,7 @@ actor ExpoSpeechRecognizer: ObservableObject {
+ 
+     let mixerNode = AVAudioMixerNode()
+     audioEngine.attach(mixerNode)
+-    audioEngine.connect(inputNode, to: mixerNode, format: audioFormat)
++    try Self.connectInput(inputNode, to: mixerNode, in: audioEngine, format: audioFormat)
+ 
+     // Configure voice processing if enabled
+     if options.iosVoiceProcessingEnabled == true {
+@@ -632,6 +633,21 @@ actor ExpoSpeechRecognizer: ObservableObject {
+     try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
+   }
+ 
++  private static func connectInput(
++    _ inputNode: AVAudioInputNode,
++    to mixerNode: AVAudioMixerNode,
++    in engine: AVAudioEngine,
++    format: AVAudioFormat
++  ) throws {
++    do {
++      try EXUtilities.catchException {
++        engine.connect(inputNode, to: mixerNode, format: format)
++      }
++    } catch {
++      throw RecognizerError.audioInputBusy
++    }
++  }
++
+   private static func audioInputIsBusy(_ recordingFormat: AVAudioFormat) -> Bool {
+     guard recordingFormat.sampleRate == 0 || recordingFormat.channelCount == 0 else {
+       return false
+@@ -810,7 +826,11 @@ actor ExpoSpeechRecognizer: ObservableObject {
+ 
+     let mixerNode = AVAudioMixerNode()
+     newEngine.attach(mixerNode)
+-    newEngine.connect(inputNode, to: mixerNode, format: audioFormat)
++    do {
++      try Self.connectInput(inputNode, to: mixerNode, in: newEngine, format: audioFormat)
++    } catch {
++      return false
++    }
+ 
+     do {
+       try Self.prepareEngine(

@@ -6,9 +6,11 @@ import {
   type DictationKeyProvider,
   ELEVENLABS_SPEECH_VOICES,
   ELEVENLABS_VOICE_MODEL_ID,
+  GEMINI_LIVE_PROVIDER_NAME,
   isElevenLabsSpeechVoice,
   isSpeechVoice,
   isVoiceModelId,
+  isVoiceTurnPause,
   isXaiSpeechVoice,
   modelLanguage,
   SPEECH_MODEL,
@@ -20,24 +22,30 @@ import {
   type SpeechVoice,
   VOICE_KEY_PROVIDER_NAMES,
   VOICE_MODELS,
+  VOICE_TURN_PAUSE_LIMITS,
   VOICE_TURN_PAUSES,
   type VoiceLanguage,
   type VoiceModelId,
   type VoiceModelInfo,
   WHISPER_LANGUAGES,
+  whisperModelBytes,
   XAI_SPEECH_VOICES,
 } from "@openbot/contracts/ipc";
 import { shortVoiceServerModel, voiceServerHost } from "@openbot/contracts/voice-server";
 import type { AppTextKey } from "@openbot/i18n";
 import {
   Button,
+  buttonVariants,
+  Input,
   Item,
   ItemActions,
   ItemContent,
   ItemDescription,
   ItemGroup,
   ItemTitle,
+  Pencil,
   Play,
+  Popover,
   Select,
   SelectContent,
   SelectItem,
@@ -49,7 +57,7 @@ import {
 } from "@openbot/ui";
 import { TalkKeyRecorder } from "@openbot/ui/features/settings/TalkKeyRecorder";
 import { useText } from "@openbot/ui/text";
-import { createMemo, createStore, Show } from "solid-js";
+import { createMemo, createSignal, createStore, Show } from "solid-js";
 import { setVoiceTalkKey, useVoiceTalkKey } from "../conversation/voice-talk-key";
 import type { CodexLiveAccess } from "../speech/codex-live-access";
 import { type LiveVoiceAccountChoice, LiveVoiceAccountRow } from "./LiveVoiceAccountRow";
@@ -74,7 +82,6 @@ const VOICE_OPTIONS: Record<"local" | SpeechKeyProvider, string[]> = {
 };
 
 const FIXED_LANGUAGE: Partial<Record<VoiceModelInfo["id"], { language: VoiceLanguage; description: AppTextKey }>> = {
-  "parakeet-tdt-0.6b-v3": { language: AUTOMATIC_VOICE_LANGUAGE, description: "settings.voice.language.modelDetects" },
   "parakeet-ultra": { language: AUTOMATIC_VOICE_LANGUAGE, description: "settings.voice.language.findsItself" },
   "qwen3-asr-0.6b": { language: AUTOMATIC_VOICE_LANGUAGE, description: "settings.voice.language.findsItself" },
   "sense-voice-small": { language: AUTOMATIC_VOICE_LANGUAGE, description: "settings.voice.language.findsItself" },
@@ -94,6 +101,120 @@ function flagFor(language: VoiceLanguage): string {
 }
 
 type LiveVoiceChoice = CodexLiveVoice | "automatic";
+
+function pauseMilliseconds(input: string, digits: ReadonlyMap<string, string>): number | null {
+  const seconds = input
+    .trim()
+    .replace(/./gu, (character) => digits.get(character) ?? character)
+    .replace(/[,٫]/u, ".");
+  if (!/^(?:\d+(?:\.\d{0,3})?|\.\d{1,3})$/u.test(seconds)) return null;
+  const ms = Math.round(Number(seconds) * 1_000);
+  return isVoiceTurnPause(ms) ? ms : null;
+}
+
+function VoicePauseControl(props: {
+  value: number | undefined;
+  mount: HTMLElement | undefined;
+  onChange: (ms: number) => void;
+}) {
+  const { t, format } = useText();
+  const [draft, setDraft] = createSignal<string | null>(null);
+  const preset = () => VOICE_TURN_PAUSES.find((ms) => ms === props.value);
+  const seconds = (ms: number) => format.number(ms / 1_000);
+  const label = (ms: number) => t("settings.voice.pause.seconds", { seconds: seconds(ms) });
+  const custom = () => props.value !== undefined && preset() === undefined;
+  const triggerText = () =>
+    custom() && props.value !== undefined ? label(props.value) : t("settings.voice.pause.custom");
+  const digits = createMemo(() => {
+    const map = new Map<string, string>();
+    for (let digit = 0; digit < 10; digit++) {
+      map.set(format.number(digit), String(digit));
+      map.set(String.fromCharCode(0x660 + digit), String(digit));
+    }
+    return map;
+  });
+  const parsed = createMemo(() => pauseMilliseconds(draft() ?? "", digits()));
+  let input: HTMLInputElement | undefined;
+
+  function save() {
+    const ms = parsed();
+    if (ms === null) return;
+    setDraft(null);
+    if (ms !== props.value) props.onChange(ms);
+  }
+
+  return (
+    <ItemActions class="voice-pause-actions">
+      <ChoiceSegments
+        label={t("settings.voice.pause.title")}
+        value={preset() ?? null}
+        disabled={props.value === undefined}
+        options={VOICE_TURN_PAUSES.map((ms) => ({ value: ms, label: label(ms) }))}
+        onChange={props.onChange}
+      />
+      <Popover.Root
+        modal
+        open={draft() !== null}
+        onOpenChange={(open) => setDraft(open && props.value !== undefined ? seconds(props.value) : null)}
+        placement="bottom-end"
+        gutter={6}
+      >
+        <Popover.Trigger
+          class={buttonVariants({ variant: "outline", size: "sm" })}
+          disabled={props.value === undefined}
+        >
+          {triggerText()}
+          <Show when={custom()}>
+            <Pencil aria-hidden="true" />
+          </Show>
+        </Popover.Trigger>
+        <Popover.Portal mount={props.mount ?? document.body}>
+          <Popover.Content
+            class="ui-popover-menu-surface voice-pause-popover"
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+              input?.focus({ preventScroll: true });
+              input?.select();
+            }}
+          >
+            <Popover.Title class="voice-pause-title">{t("settings.voice.pause.title")}</Popover.Title>
+            <Input
+              ref={(element) => {
+                input = element;
+              }}
+              type="text"
+              inputmode="decimal"
+              size="sm"
+              aria-label={t("settings.voice.pause.title")}
+              value={draft() ?? ""}
+              invalid={parsed() === null}
+              onValueChange={setDraft}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || event.isComposing) return;
+                event.preventDefault();
+                save();
+              }}
+            />
+            <Popover.Description class="voice-pause-range">
+              {t("settings.voice.pause.range", {
+                min: seconds(VOICE_TURN_PAUSE_LIMITS.minimum),
+                max: seconds(VOICE_TURN_PAUSE_LIMITS.maximum),
+              })}
+            </Popover.Description>
+            <div class="voice-pause-buttons">
+              <Button type="button" size="sm" variant="ghost" onClick={() => setDraft(null)}>
+                {t("common.cancel")}
+              </Button>
+              <Button type="button" size="sm" disabled={parsed() === null} onClick={save}>
+                {t("common.save")}
+              </Button>
+            </div>
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
+    </ItemActions>
+  );
+}
 
 interface SettingsVoiceTabProps {
   store: SettingsVoiceStore;
@@ -134,8 +255,10 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
     const model = activeModel();
     return model && !model.supportsLanguage && !serverDictates() ? FIXED_LANGUAGE[model.id] : undefined;
   };
+  const parakeetFindsLanguage = () => !serverDictates() && settings()?.modelId === "parakeet-tdt-0.6b-v3";
   const modelLanguages = createMemo(() => (serverDictates() ? undefined : activeModel()?.languages));
   const shownLanguage = (): VoiceLanguage | null => {
+    if (parakeetFindsLanguage()) return AUTOMATIC_VOICE_LANGUAGE;
     const fixed = fixedLanguage();
     if (fixed) return fixed.language;
     const model = activeModel();
@@ -144,11 +267,18 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
     return model && !serverDictates() ? modelLanguage(model, saved) : saved;
   };
   const languageDescription = (): string => {
+    if (parakeetFindsLanguage())
+      return t("settings.voice.language.parakeetChoose", { size: format.fileSize(whisperModelBytes()) });
     const fixed = fixedLanguage();
     if (fixed) return t(fixed.description);
     return t(modelLanguages() ? "settings.voice.language.modelLanguages" : "settings.voice.language.description");
   };
-  const languageLocked = () => !settings() || (!serverDictates() && activeModel()?.supportsLanguage === false);
+  const languageLocked = () =>
+    !settings() || (!serverDictates() && activeModel()?.supportsLanguage === false && !parakeetFindsLanguage());
+  const chooseLanguage = (language: VoiceLanguage) => {
+    if (parakeetFindsLanguage()) props.store.useModelForLanguage("whisper-turbo", language);
+    else props.store.setLanguage(language);
+  };
   const languageName = (language: VoiceLanguage) =>
     language === AUTOMATIC_VOICE_LANGUAGE ? t("settings.voice.language.automatic") : t(VOICE_LANGUAGE_NAME[language]);
   const languageOptions = createMemo((): VoiceLanguage[] => {
@@ -421,7 +551,7 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
                 class="settings-modal-select"
                 options={languageOptions()}
                 value={shownLanguage()}
-                onChange={(next) => next && next !== shownLanguage() && props.store.setLanguage(next)}
+                onChange={(next) => next && next !== shownLanguage() && chooseLanguage(next)}
                 disabled={languageLocked()}
                 placement="bottom-end"
                 itemComponent={(selectProps) => (
@@ -442,7 +572,7 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
           <Show when={cloudProvider()} keyed>
             {(provider) => (
               <VoiceKeyRow
-                provider={provider}
+                providerName={VOICE_KEY_PROVIDER_NAMES[provider]}
                 saved={cloudKeySaved()}
                 onSave={(key) => saveCloudKey(provider, key)}
                 onRemove={() => removeCloudKey(provider)}
@@ -524,7 +654,7 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
           <Show when={speechCloud()?.provider} keyed>
             {(provider) => (
               <VoiceKeyRow
-                provider={provider}
+                providerName={VOICE_KEY_PROVIDER_NAMES[provider]}
                 saved={speechKeySaved(provider)}
                 onSave={(key) => props.store.saveSpeechApiKey(provider, key)}
                 onRemove={() => void props.store.removeSpeechApiKey(provider)}
@@ -536,23 +666,16 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
 
       <SettingsSection title={t("settings.voice.talk.section")}>
         <ItemGroup class="settings-modal-card">
-          <Item data-settings-row="settings.voice.pause.title" class="settings-modal-row">
+          <Item data-settings-row="settings.voice.pause.title" class="settings-modal-row voice-pause-row">
             <ItemContent>
               <ItemTitle>{t("settings.voice.pause.title")}</ItemTitle>
               <ItemDescription>{t("settings.voice.pause.description")}</ItemDescription>
             </ItemContent>
-            <ItemActions>
-              <ChoiceSegments
-                label={t("settings.voice.pause.title")}
-                value={speech().settings?.turnPauseMs ?? null}
-                disabled={!speech().settings}
-                options={VOICE_TURN_PAUSES.map((pause) => ({
-                  value: pause,
-                  label: t("settings.voice.pause.seconds", { seconds: format.number(pause / 1_000) }),
-                }))}
-                onChange={(pause) => props.store.setTurnPause(pause)}
-              />
-            </ItemActions>
+            <VoicePauseControl
+              value={speech().settings?.turnPauseMs}
+              mount={props.selectMount}
+              onChange={props.store.setTurnPause}
+            />
           </Item>
           <Item data-settings-row="settings.voice.talkKey.title" class="settings-modal-row">
             <ItemContent>
@@ -599,6 +722,7 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
             <Item class="settings-modal-row">
               <ItemContent>
                 <ItemTitle>{t("settings.voice.speech.voice.title")}</ItemTitle>
+                <ItemDescription>{t("settings.voice.speech.voice.description")}</ItemDescription>
               </ItemContent>
               <ItemActions>
                 <Select<LiveVoiceChoice>
@@ -633,6 +757,22 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
                 />
               )}
             </Show>
+          </Show>
+          <SwitchField
+            data-settings-row="settings.voice.geminiLive.title"
+            checked={speech().settings?.geminiLive ?? false}
+            disabled={!speech().settings}
+            onChange={(checked) => props.store.setGeminiLive(checked)}
+            label={t("settings.voice.geminiLive.title")}
+            description={t("settings.voice.geminiLive.description")}
+          />
+          <Show when={speech().settings?.geminiLive}>
+            <VoiceKeyRow
+              providerName={GEMINI_LIVE_PROVIDER_NAME}
+              saved={props.store.state.geminiLiveKey}
+              onSave={(key) => props.store.saveGeminiLiveKey(key)}
+              onRemove={() => void props.store.removeGeminiLiveKey()}
+            />
           </Show>
         </ItemGroup>
       </SettingsSection>

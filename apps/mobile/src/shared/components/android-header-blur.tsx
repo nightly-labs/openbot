@@ -73,7 +73,7 @@ export function AndroidHeaderBlur({
   const maskProps = useAnimatedProps(() => ({ opacity: shown.get() }));
   const { belowBar, full } = BLUR_SHAPES[shape];
   return (
-    <MaskedView
+    <View
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
@@ -81,31 +81,35 @@ export function AndroidHeaderBlur({
         { position: "absolute", top: 0, left: 0, right: 0 },
         height === undefined ? { bottom: -belowBar } : { height: height + belowBar },
       ]}
-      maskElement={
-        <Svg height="100%" width={maskWidth}>
-          <Defs>
-            <LinearGradient id="android-header-mask" x1="0" x2="0" y1="0" y2="1">
-              {maskStops(full).map(({ offset, opacity }) => (
-                <Stop key={offset} offset={offset} stopColor="#000000" stopOpacity={opacity} />
-              ))}
-            </LinearGradient>
-          </Defs>
-          <AnimatedRect fill="url(#android-header-mask)" height="100%" width={maskWidth} animatedProps={maskProps} />
-        </Svg>
-      }
     >
-      <BlurView
-        blurTarget={target}
-        blurMethod="dimezisBlurViewSdk31Plus"
-        intensity={BLUR_INTENSITY}
-        tint={theme === "dark" ? "dark" : "light"}
+      <MaskedView
         style={StyleSheet.absoluteFill}
-      />
-      <View
-        className={surface === "sheet" ? "bg-sheet" : "bg-background"}
-        style={[StyleSheet.absoluteFill, { opacity: SURFACE_OPACITY }]}
-      />
-    </MaskedView>
+        maskElement={
+          <Svg height="100%" width={maskWidth}>
+            <Defs>
+              <LinearGradient id="android-header-mask" x1="0" x2="0" y1="0" y2="1">
+                {maskStops(full).map(({ offset, opacity }) => (
+                  <Stop key={offset} offset={offset} stopColor="#000000" stopOpacity={opacity} />
+                ))}
+              </LinearGradient>
+            </Defs>
+            <AnimatedRect fill="url(#android-header-mask)" height="100%" width={maskWidth} animatedProps={maskProps} />
+          </Svg>
+        }
+      >
+        <BlurView
+          blurTarget={target}
+          blurMethod="dimezisBlurViewSdk31Plus"
+          intensity={BLUR_INTENSITY}
+          tint={theme === "dark" ? "dark" : "light"}
+          style={StyleSheet.absoluteFill}
+        />
+        <View
+          className={surface === "sheet" ? "bg-sheet" : "bg-background"}
+          style={[StyleSheet.absoluteFill, { opacity: SURFACE_OPACITY }]}
+        />
+      </MaskedView>
+    </View>
   );
 }
 

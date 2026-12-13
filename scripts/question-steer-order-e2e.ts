@@ -24,6 +24,7 @@ import {
   withListedPrompts,
 } from "../src/renderer/src/features/agents/agent-runtime-snapshot";
 import { messagePromptRequestKey, promptRequestKey } from "../src/renderer/src/features/conversation/conversation-keys";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/question-steer-order-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-question-steer-order-"));
@@ -270,10 +271,7 @@ async function waitFor<T>(
 
 const standInEvents = () =>
   existsSync(standInLog)
-    ? readFileSync(standInLog, "utf8")
-        .trim()
-        .split("\n")
-        .map((line) => String(JSON.parse(line).event))
+    ? completeLines(readFileSync(standInLog, "utf8")).map((line) => String(JSON.parse(line).event))
     : [];
 
 await writeFile(claudeExecutable, STAND_IN_CLAUDE, { mode: 0o755 });

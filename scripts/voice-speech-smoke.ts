@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { fork } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -7,9 +8,11 @@ import {
   type SpeechAudio,
   type SpeechLanguage,
   type SpeechVoice,
+  VOICE_TURN_PAUSES,
 } from "@openbot/contracts/ipc";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
+import { parseSpeechInput, parseSpeechSettings } from "../src/main/ipc/voice-inputs";
 import { SpeechPreferenceStore } from "../src/main/speech-preference-store";
 import { VoiceApiKeyStore } from "../src/main/voice-api-key-store";
 import { SUPERTONIC_MODEL_DIRECTORY } from "../src/main/voice-model-service";
@@ -24,7 +27,20 @@ const ELECTRON = resolve("node_modules/electron/dist/Electron.app/Contents/MacOS
 
 const logger = createOpenBotLogger("voice-speech-smoke");
 
-const SAMPLES: readonly { name: string; language: SpeechLanguage; voice: SpeechVoice; text: string }[] = [
+const SAMPLES: readonly {
+  name: string;
+  language: SpeechLanguage;
+  voice: SpeechVoice;
+  text: string;
+  startOfVoiceReply?: boolean;
+}[] = [
+  {
+    name: "voice-reply-en-f1",
+    language: "en",
+    voice: "F1",
+    text: "Friday morning.",
+    startOfVoiceReply: true,
+  },
   {
     name: "en-f1",
     language: "en",
@@ -102,18 +118,23 @@ function wav({ pcm, sampleRate }: SpeechAudio): Uint8Array {
   return file;
 }
 
-function peak({ pcm }: SpeechAudio): number {
+function levels({ pcm, sampleRate }: SpeechAudio) {
   const view = new DataView(pcm.buffer, pcm.byteOffset, pcm.byteLength);
   let loudest = 0;
-  for (let offset = 0; offset + 1 < pcm.byteLength; offset += 2)
-    loudest = Math.max(loudest, Math.abs(view.getInt16(offset, true)));
-  return loudest / 32_768;
+  let onsetMs: number | undefined;
+  for (let offset = 0; offset + 1 < pcm.byteLength; offset += 2) {
+    const level = Math.abs(view.getInt16(offset, true)) / 32_768;
+    loudest = Math.max(loudest, level);
+    if (level >= 0.005) onsetMs ??= Math.round((offset * 500) / sampleRate);
+  }
+  return { loudest, onsetMs };
 }
 
 async function main(): Promise<void> {
   await mkdir(OUTPUT, { recursive: true });
   const preferencesDirectory = await mkdtemp(join(tmpdir(), "openbot-speech-smoke-"));
-  const preferences = new SpeechPreferenceStore(join(preferencesDirectory, "speech-preference.json"));
+  const preferencesPath = join(preferencesDirectory, "speech-preference.json");
+  const preferences = new SpeechPreferenceStore(preferencesPath);
   const speech = new VoiceSpeechService({
     resourcesRoot: RESOURCES_ROOT,
     modelDirectory: join(RESOURCES_ROOT, SUPERTONIC_MODEL_DIRECTORY),
@@ -126,10 +147,25 @@ async function main(): Promise<void> {
   });
   const results: unknown[] = [];
   try {
+    const defaultPauseMs = preferences.get().turnPauseMs;
+    if (defaultPauseMs !== 1_500) throw new Error("The default pause changed.");
+    const savedPauses: number[] = [];
+    for (const turnPauseMs of [99, 750.5, 10_001, Number.NaN, Number.POSITIVE_INFINITY, "750"]) {
+      assert.throws(() => parseSpeechSettings({ ...DEFAULT_SPEECH_SETTINGS, turnPauseMs }));
+    }
+    for (const turnPauseMs of [100, 750, 1_234, 10_000, ...VOICE_TURN_PAUSES]) {
+      await Effect.runPromise(speech.setSettings(parseSpeechSettings({ ...DEFAULT_SPEECH_SETTINGS, turnPauseMs })));
+      const restored = new SpeechPreferenceStore(preferencesPath);
+      await Effect.runPromise(restored.load());
+      const saved = restored.get().turnPauseMs;
+      if (saved !== turnPauseMs) throw new Error(`The saved pause changed from ${turnPauseMs} to ${saved} ms.`);
+      savedPauses.push(saved);
+    }
     const downloadStartedAt = Date.now();
     const status = await Effect.runPromise(speech.downloadModel());
     if (status.phase !== "ready") throw new Error(`The model is not ready: ${status.phase} ${status.message ?? ""}`);
     const downloadMs = Date.now() - downloadStartedAt;
+    await Effect.runPromise(speech.warm());
     for (const sample of SAMPLES) {
       await Effect.runPromise(
         speech.setSettings({
@@ -142,19 +178,28 @@ async function main(): Promise<void> {
         }),
       );
       const startedAt = Date.now();
-      const audio = await Effect.runPromise(speech.speak({ text: sample.text, language: sample.language }));
+      const input = parseSpeechInput({
+        text: sample.text,
+        language: sample.language,
+        startOfVoiceReply: sample.startOfVoiceReply,
+        localOnly: sample.startOfVoiceReply,
+      });
+      const audio = await Effect.runPromise(speech.speak(input));
       const synthesisMs = Date.now() - startedAt;
       const seconds = audio.pcm.byteLength / 2 / audio.sampleRate;
-      const loudest = peak(audio);
-      if (seconds < 1 || loudest < 0.05) throw new Error(`${sample.name} is silent or too short.`);
+      const { loudest, onsetMs } = levels(audio);
+      if (seconds < 1 || loudest < 0.05 || onsetMs === undefined)
+        throw new Error(`${sample.name} is silent or too short.`);
+      if (sample.startOfVoiceReply && (onsetMs < 20 || onsetMs > 80))
+        throw new Error(`${sample.name} needs a short pause before speech. Got ${onsetMs}ms.`);
       const file = join(OUTPUT, `${sample.name}.wav`);
       await writeFile(file, wav(audio));
-      results.push({ ...sample, file, sampleRate: audio.sampleRate, seconds, peak: loudest, synthesisMs });
+      results.push({ ...sample, file, sampleRate: audio.sampleRate, seconds, peak: loudest, synthesisMs, onsetMs });
       logger.info(`${sample.name}: ${seconds.toFixed(1)}s of audio in ${synthesisMs}ms.`);
     }
     await writeFile(
       join(OUTPUT, "report.json"),
-      `${JSON.stringify({ ok: true, at: new Date().toISOString(), downloadMs, results }, null, 2)}\n`,
+      `${JSON.stringify({ ok: true, at: new Date().toISOString(), defaultPauseMs, savedPauses, downloadMs, results }, null, 2)}\n`,
     );
     logger.info(`Report: ${join(OUTPUT, "report.json")}`);
   } finally {

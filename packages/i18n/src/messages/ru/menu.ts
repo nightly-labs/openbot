@@ -2,14 +2,15 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/menu";
 
 export const messages = {
-  "menu.stopAllAgents": "Остановить всех агентов",
-  "menu.checkForUpdates": "Проверить обновления…",
+  "menu.stopAllAgents": "Остановить работу всех агентов",
+  "menu.checkForUpdates": "Искать обновления…",
   "menu.preferences": "Настройки…",
   "menu.actualSize": "Фактический размер",
   "menu.zoomIn": "Увеличить",
   "menu.zoomOut": "Уменьшить",
   "menu.closeDeveloperTools": "Закрыть инструменты разработчика",
-  "menu.copyLink": "Скопировать ссылку",
+  "menu.copyEmailAddress": "Скопировать адрес",
+  "menu.copyLink": "Копировать ссылку",
   "menu.copyImage": "Скопировать изображение",
   "menu.quit": "Выйти из OpenBot",
   "menu.quitConfirmTitle": "Выйти из OpenBot?",
@@ -26,6 +27,7 @@ export const messages = {
     "Если выйти из OpenBot, агенты остановятся. Оставьте OpenBot работать, чтобы они закончили. Чтобы снова показать окно, откройте OpenBot.",
   "menu.closeKeepRunning": "Не выходить",
   "menu.trayOpen": "Открыть OpenBot",
+  "menu.trayToggle": "Показать или скрыть OpenBot",
   "menu.trayQuit": "Выйти из OpenBot",
   "menu.trayTooltip": "OpenBot",
   "menu.trayComputerUse": "Управление компьютером",

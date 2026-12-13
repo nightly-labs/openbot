@@ -154,7 +154,6 @@ async function startProbe(): Promise<Unstable_DevWorker> {
         simple: { limit: 100_000, period: 60 },
       })),
       vars: {
-        ACCOUNT_LIVE_MODE: "on",
         ACCOUNT_LIVE_TICKETS: "on",
         ACCOUNT_LIVE_HOSTS: "on",
         REMOTE_SIGNAL_URL: SIGNAL_URL,
@@ -324,7 +323,10 @@ async function open(url: string, headers: Record<string, string>): Promise<LiveC
 }
 
 try {
-  check("mode off answers 404", (await upgradeStatus(liveUrl, { ...bearer("alice"), "x-probe-live": "off" })) === 404);
+  check(
+    "no binding answers 404",
+    (await upgradeStatus(liveUrl, { ...bearer("alice"), "x-probe-live": "unbound" })) === 404,
+  );
   check("no credential answers 401", (await upgradeStatus(liveUrl, {})) === 401);
   check(
     "bad credential answers 401",
@@ -478,7 +480,7 @@ try {
   const signInState = await open(liveUrl, signInHeaders);
   const signInStateMessage = await signInState.next();
   check(
-    "sign-in state on lists the sign-in-requests feature",
+    "the object list cache enables the sign-in-requests feature by default",
     typeof signInStateMessage === "object" &&
       signInStateMessage.type === "state" &&
       signInStateMessage.features?.join(",") === "tickets,hosts,sign-in-requests",
@@ -726,7 +728,7 @@ try {
   const hostsOff = await open(liveUrl, { ...bearer("bob"), "x-probe-live": "hosts-off" });
   const hostsOffState = await hostsOff.next();
   check(
-    "hosts off lists only the tickets feature",
+    "with the object list cache, explicit hosts and sign-in state off leave only the tickets feature",
     typeof hostsOffState === "object" &&
       hostsOffState.type === "state" &&
       hostsOffState.features?.join(",") === "tickets",

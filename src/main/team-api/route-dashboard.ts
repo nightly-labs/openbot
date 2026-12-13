@@ -1,11 +1,17 @@
 import {
   canAdministerServer,
   type DashboardCard,
+  type DashboardSnapshot,
+  dashboardSnapshotWithPlainNumbers,
   parseDashboardAction,
   type TeamRole,
   withoutDashboardAgents,
 } from "@openbot/contracts/ipc";
-import { DASHBOARD_CAPABILITY, DASHBOARD_ROUTES } from "@openbot/contracts/team-protocol/dashboard-v1";
+import {
+  DASHBOARD_CAPABILITY,
+  DASHBOARD_NUMBER_FORMS_CAPABILITY,
+  DASHBOARD_ROUTES,
+} from "@openbot/contracts/team-protocol/dashboard-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { DashboardChangeRefused } from "../../backend/dashboard-store";
 import { runCauseEffect } from "../../backend/effect-boundary";
@@ -48,13 +54,17 @@ export async function routeDashboard(
     throw new HttpError(400, sourceText("error.team.dashboardUnsupported"));
   const body = await readJson(request);
   const shown = dashboardAgentShown(member.role, hiddenAgentIds, agentIds);
-  if (url.pathname === DASHBOARD_ROUTES.read) return json(200, withoutDashboardAgents(dashboard.snapshot(), shown));
+  const visible = (snapshot: DashboardSnapshot) => {
+    const cards = withoutDashboardAgents(snapshot, shown);
+    return capabilities.has(DASHBOARD_NUMBER_FORMS_CAPABILITY) ? cards : dashboardSnapshotWithPlainNumbers(cards);
+  };
+  if (url.pathname === DASHBOARD_ROUTES.read) return json(200, visible(dashboard.snapshot()));
   const action = parseDashboardAction(body);
   try {
     const snapshot = await runCauseEffect(
       dashboard.change(action, (cards) => requireCardAccess(context, cards, shown)),
     );
-    return json(200, withoutDashboardAgents(snapshot, shown));
+    return json(200, visible(snapshot));
   } catch (error) {
     if (error instanceof DashboardChangeRefused)
       throw new HttpError(error.reason === "unknown-card" ? 404 : 400, error.message);

@@ -103,17 +103,24 @@ object WatchMerge {
     known.firstNotNullOfOrNull { same(it, agent)?.updatedAt }
 
   fun withinLimit(agents: List<WatchAgent>): List<WatchAgent> {
-    val room = maxOf(0, AGENT_LIMIT - agents.count { it.state == WatchAgentState.Waiting })
-    var others = 0
-    val kept =
-      agents.filter { agent ->
-        if (agent.state == WatchAgentState.Waiting) {
-          true
-        } else {
-          others += 1
-          others <= room
-        }
+    val kept = agents.filter { it.state == WatchAgentState.Waiting }.mapTo(mutableSetOf<AgentKey>()) { it.key }
+    val queues =
+      agents
+        .filter { it.state != WatchAgentState.Waiting }
+        .groupBy { it.serverId }
+        .values
+        .toList()
+    var room = maxOf(0, AGENT_LIMIT - kept.size)
+    var index = 0
+    while (room > 0 && queues.any { index < it.size }) {
+      for (queue in queues) {
+        if (room == 0) break
+        val agent = queue.getOrNull(index) ?: continue
+        kept.add(agent.key)
+        room -= 1
       }
-    return kept.take(AGENT_LIMIT)
+      index += 1
+    }
+    return agents.filter { it.key in kept }.take(AGENT_LIMIT)
   }
 }

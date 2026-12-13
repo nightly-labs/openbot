@@ -67,6 +67,7 @@ export function isToggleDevToolsShortcut(input: BrowserShortcutInput): boolean {
 export type ChatEditAction = "undo" | "redo" | "cut" | "copy" | "paste" | "pasteAndMatchStyle" | "delete" | "selectAll";
 
 export type ChatContextMenuItem =
+  | { kind: "copy-email"; address: string }
   | { kind: "copy-link" }
   | { kind: "copy-image" }
   | { kind: "separator" }
@@ -93,12 +94,59 @@ export interface ChatContextMenuParams {
   pasteAndMatchStyle: boolean;
 }
 
+const ANGLE_ADDRESS = /<([^<>]+)>/u;
+
+function addressList(value: string): string[] {
+  const parts: string[] = [];
+  let current = "";
+  let quoted = false;
+  let angled = false;
+  for (const character of value) {
+    if (character === '"') quoted = !quoted;
+    else if (!quoted && character === "<") angled = true;
+    else if (!quoted && character === ">") angled = false;
+    if (character === "," && !quoted && !angled) {
+      parts.push(current);
+      current = "";
+    } else current += character;
+  }
+  parts.push(current);
+  return parts.map((part) => (ANGLE_ADDRESS.exec(part)?.[1] ?? part).trim()).filter(Boolean);
+}
+
+function decoded(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+function mailtoAddress(link: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(link);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "mailto:") return null;
+  const toFields = url.search
+    .slice(1)
+    .split("&")
+    .filter((pair) => pair.toLowerCase().startsWith("to="))
+    .map((pair) => decoded(pair.slice(3)));
+  const addresses = [decoded(url.pathname), ...toFields].flatMap(addressList);
+  return addresses.length > 0 ? addresses.join(", ") : null;
+}
+
 export function chatContextMenuItems(params: ChatContextMenuParams): ChatContextMenuItem[] {
   const items: ChatContextMenuItem[] = [];
   const separate = () => {
     if (items.length > 0) items.push({ kind: "separator" });
   };
   const edit = (action: ChatEditAction, enabled: boolean) => items.push({ kind: "edit", action, enabled });
+  const address = mailtoAddress(params.linkURL);
+  if (address) items.push({ kind: "copy-email", address });
   if (params.linkURL) items.push({ kind: "copy-link" });
   if (params.mediaType === "image" && params.hasImageContents) items.push({ kind: "copy-image" });
   const flags = params.editFlags;

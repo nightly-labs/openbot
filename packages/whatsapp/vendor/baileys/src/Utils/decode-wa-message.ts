@@ -134,6 +134,35 @@ export const extractAddressingContext = (stanza: BinaryNode) => {
 	}
 }
 
+// OPENBOT PATCH: upstream unwrapDeviceSentMessage (793d884, cf1b1ed). Our phone puts the messageContextInfo beside
+// deviceSentMessage, so keep it on the unwrapped message; an inner value wins. It holds the link of an HD copy.
+const unwrapDeviceSentMessage = (msg: proto.IMessage): proto.IMessage => {
+	const inner = msg.deviceSentMessage?.message
+	if (!inner) {
+		return msg
+	}
+
+	const outerContext = msg.messageContextInfo
+	if (!outerContext) {
+		return inner
+	}
+
+	const innerContext = inner.messageContextInfo
+	const context: proto.IMessageContextInfo = {
+		...outerContext,
+		...Object.fromEntries(
+			Object.entries(innerContext ?? {}).filter(([, value]) => value !== null && value !== undefined)
+		)
+	}
+	if (!innerContext?.threadId?.length && outerContext.threadId?.length) {
+		context.threadId = outerContext.threadId
+	}
+
+	inner.messageContextInfo = context
+
+	return inner
+}
+
 /**
  * Decode the received node as a message.
  * @note this will only parse the message, not decrypt it
@@ -341,7 +370,8 @@ export const decryptMessageNode = (
 						let msg: proto.IMessage = proto.Message.decode(
 							e2eType !== 'plaintext' ? unpadRandomMax16(msgBuffer) : msgBuffer
 						)
-						msg = msg.deviceSentMessage?.message || msg
+						// OPENBOT PATCH: keeps the messageContextInfo of a deviceSentMessage (see unwrapDeviceSentMessage).
+						msg = unwrapDeviceSentMessage(msg)
 						if (msg.senderKeyDistributionMessage) {
 							//eslint-disable-next-line max-depth
 							try {

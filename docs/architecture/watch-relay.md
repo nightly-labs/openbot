@@ -239,7 +239,7 @@ app, and it works when the phone app is closed.
   app, and the release build uses the signing of the phone app, because the Data Layer connects only
   apps with the same package and signature. The version code is `100_000_000` plus the version code
   of the phone app ([versionCode ranges](../../apps/mobile/README.md#github-actions-google-play-release)). The EAS profile `wear-production` builds the AAB, and the Fastlane lane `wear`
-  uploads it to `wear:qa` (internal) or `wear:alpha`. `com.google.android.wearable.standalone` is
+  uploads it to `wear:internal` (internal) or `wear:alpha`. `com.google.android.wearable.standalone` is
   `false`, because the watch pairs only through the Android app.
 - Phone side: the Android part of the native module `OpenBotWatch`
   (`apps/mobile/modules/watch/android`) has the same JavaScript API as the iOS part.

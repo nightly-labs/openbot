@@ -229,7 +229,7 @@ on the entry: one event can name many hosts.
 1. The home tries its own sockets and the other slot (handoff) first.
 2. When no socket holds the route, it asks `POST /v2/remote/route-wake` with `wake: false`. A new
    account service adds `home: {id, url}`: the home of the ingress socket. It is the entry
-   (`id: null`), or the host's own home when `SIGNAL_INGRESS_HOME_MODE` puts the ingress socket there
+   (`id: null`), or the host's own home when the ingress socket is there
    ([Ingress socket on the host home](#ingress-socket-on-the-host-home)). Signal keeps the answer
    for 30 s and waits at most 1.5 s for it. The lookups have a rate limit for each sending address
    and one for all addresses. The local path uses the same cached answer, so it asks again only to
@@ -269,15 +269,12 @@ new process resumes it. Discord deliveries that the old process holds go to the 
 
 ## Ingress socket on the host home
 
-The Worker variable `SIGNAL_INGRESS_HOME_MODE` sets where the desktop ingress socket connects. It is
-`on` in the production `vars` of `apps/auth-api/wrangler.jsonc`. The preview and test Workers do not
-set it, so their default is `off`.
-
-| Value | Ingress tickets | `home` in route-wake |
-| --- | --- | --- |
-| absent, `off` or any other value | The entry, no `signal` claim, as before. The Worker does not read or write `ingress_signal_home`. | The entry |
-| `on` | The host's home (`remote_hosts.signal_home`) with its `signal` claim and URL, when the desktop asks for it | The stored `ingress_signal_home`, or the entry |
-| `drain` | The entry, no claim. A new request clears `ingress_signal_home`. | The stored `ingress_signal_home`, or the entry |
+The Worker gives a desktop that asks for it an ingress ticket for the host's home
+(`remote_hosts.signal_home`) with its `signal` claim and URL, and `/v2/remote/route-wake` answers the
+stored `ingress_signal_home`, or the entry. The Worker variable `SIGNAL_INGRESS_HOME_MODE` turned
+this on in production on 2026-11-30. Since 2026-12-06 the code always takes that value, and the
+variable, its `off` value and its `drain` value are gone. A Worker with an empty
+`REMOTE_SIGNAL_HOMES` (preview, test) always answers the entry.
 
 The desktop sends `ingressHome` in `POST /v2/remote/hosts/<id>/ingress-tickets`:
 

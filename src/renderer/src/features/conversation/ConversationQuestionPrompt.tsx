@@ -14,7 +14,13 @@ export function ConversationQuestionPrompt(props: {
   registerComposerAnswer?: ((answer: QuestionPromptComposerAnswer) => () => void) | undefined;
   onUnsavedKeyChange?: ((save: (() => Promise<boolean>) | undefined) => void) | undefined;
 }) {
-  const { props: view, openExternalMessageUrl, keepUnsentPromptAnswer } = useConversationViewScope();
+  const {
+    props: view,
+    openExternalMessageUrl,
+    keepUnsentPromptAnswer,
+    keepTypedPromptAnswers,
+    typedPromptAnswersOfOpenPrompt,
+  } = useConversationViewScope();
   let cachedPrompt: { key: string; prompt: NonNullable<ConversationProps["prompt"]> } | null = null;
   const promptKey = (prompt: NonNullable<ConversationProps["prompt"]>) =>
     JSON.stringify([prompt.turnId, String(prompt.requestId)]);
@@ -43,6 +49,9 @@ export function ConversationQuestionPrompt(props: {
         };
         const presentResolution = () =>
           view.onPromptResolutionPresented?.(entry.prompt.agentId, entry.prompt.turnId, entry.prompt.requestId);
+        const keepDrafts = (drafts: Record<string, string> | undefined) => {
+          if (keyedPrompt() === entry) keepTypedPromptAnswers(drafts);
+        };
         return (
           <Loading>
             <Show
@@ -52,6 +61,8 @@ export function ConversationQuestionPrompt(props: {
                   questions={shownQuestions()}
                   elementRef={(element) => props.elementRef?.(element)}
                   registerComposerAnswer={props.registerComposerAnswer}
+                  drafts={typedPromptAnswersOfOpenPrompt()}
+                  onDraftsChange={keepDrafts}
                   sendShortcut={deviceSendShortcut(view.platform)}
                   onSubmit={answer}
                   onResolutionPresented={presentResolution}

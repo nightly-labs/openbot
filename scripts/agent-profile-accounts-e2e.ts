@@ -300,12 +300,14 @@ async function callTool(
   );
   const deliveryId = receipt.deliveries[0]?.id;
   assert.ok(deliveryId, `${name}: no delivery`);
-  const turnId = await waitFor(`${name} turn`, () => mailbox.getDelivery(deliveryId)?.delivery.turnId);
-  const entry = await waitFor(`${name} tool result`, () => toolLogs().find((log) => log.turnId === turnId));
-  await waitFor(`${name} turn end`, () => {
-    const status = mailbox.getDelivery(deliveryId)?.delivery.status;
-    return status === "completed" || status === "failed" || status === "interrupted";
+  const turnId = await waitFor(`${name} turn end`, () => {
+    const delivery = mailbox.getDelivery(deliveryId)?.delivery;
+    const ended =
+      delivery?.status === "completed" || delivery?.status === "failed" || delivery?.status === "interrupted";
+    if (ended && !delivery.turnId) throw new Error(`${name}: the delivery ended as ${delivery.status} without a turn.`);
+    return ended && delivery.turnId;
   });
+  const entry = await waitFor(`${name} tool result`, () => toolLogs().find((log) => log.turnId === turnId));
   const text = entry.result?.contentItems.map((item) => item.text).join("\n") ?? "";
   report.calls.push({ name, turnId: entry.turnId, success: entry.result?.success ?? null, text });
   let body: ProfileToolBody | null = null;
@@ -836,10 +838,42 @@ try {
         .join(",") === `${MODEL}@default,${OTHER_MODEL}@${second.id}`,
     keptOutgoing.text,
   );
+  const queuedEffort = storedAgent(busy.id).pendingRuntime?.reasoningEffort;
+  const modelWhileQueued = await callTool(
+    "change the model while an account change waits",
+    coordinator.id,
+    "update_profile",
+    {
+      agentId: busy.id,
+      provider: "codex",
+      model: EXTRA_MODELS[0],
+    },
+  );
+  const mergedQueue = storedAgent(busy.id).pendingRuntime;
+  const mergedModel = agents
+    .listModels()
+    .find((option) => option.provider === "codex" && option.id === EXTRA_MODELS[0]);
+  const expectedEffort =
+    queuedEffort && mergedModel?.supportedReasoningEfforts.includes(queuedEffort)
+      ? queuedEffort
+      : mergedModel?.defaultReasoningEffort;
+  pass(
+    "A model change while an account change waits joins the waiting change and keeps its account",
+    modelWhileQueued.success &&
+      mergedQueue?.providerAccountId === second.id &&
+      mergedQueue.model === EXTRA_MODELS[0] &&
+      mergedQueue.reasoningEffort === expectedEffort &&
+      storedAgent(busy.id).model === MODEL &&
+      storedAgent(busy.id).providerAccountId === undefined,
+    `${modelWhileQueued.text} ${JSON.stringify(mergedQueue)}`,
+  );
   writeFileSync(releaseFile, "");
   await waitFor(
     "the queued account change",
-    () => storedAgent(busy.id).providerAccountId === second.id && !storedAgent(busy.id).pendingRuntime,
+    () =>
+      storedAgent(busy.id).providerAccountId === second.id &&
+      storedAgent(busy.id).model === EXTRA_MODELS[0] &&
+      !storedAgent(busy.id).pendingRuntime,
   );
   pass(
     "The backup models stay after the queued account change",

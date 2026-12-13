@@ -29,20 +29,34 @@ function androidWatchFolder(): Directory {
   return new Directory(Paths.document, ANDROID_WATCH_FOLDER);
 }
 
+const watchFolders = new Map<string, Directory | null>();
+
 function watchFolder(name: string): Directory | null {
-  return Platform.OS === "android" ? new Directory(androidWatchFolder(), name) : appGroupDirectory(name);
+  const known = watchFolders.get(name);
+  if (known !== undefined) return known;
+  const folder = Platform.OS === "android" ? new Directory(androidWatchFolder(), name) : appGroupDirectory(name);
+  watchFolders.set(name, folder);
+  return folder;
 }
 
 function pictureName(agent: AvatarFileAgent, mood: AvatarMood): string {
   return agentAvatarFile(agent, WATCH_PICTURE_PIXELS, mood).name;
 }
 
+const foundPictures = new Map<string, File>();
+let syncedAgentPictures: { key: string; at: number } | null = null;
+const RESYNC_MS = 60_000;
+
 export function watchPictureFile(name: string): File | null {
+  const known = foundPictures.get(name);
+  if (known) return known;
   for (const folderName of [WATCH_PICTURE_FOLDER, WATCH_SERVER_PICTURE_FOLDER]) {
     const folder = watchFolder(folderName);
     if (!folder) continue;
     const file = new File(folder, name);
-    if (file.exists) return file;
+    if (!file.exists) continue;
+    foundPictures.set(name, file);
+    return file;
   }
   return null;
 }
@@ -63,9 +77,15 @@ export function watchFaces(agent: AvatarFileAgent): WatchFaces | undefined {
 }
 
 export function syncWatchPictures(agents: readonly AvatarFileAgent[]): void {
+  const names = agents.flatMap((agent) => WATCH_MOODS.map((mood) => pictureName(agent, mood)));
+  const key = names.join("|");
+  const now = Date.now();
+  if (syncedAgentPictures?.key === key && now - syncedAgentPictures.at < RESYNC_MS) return;
+  syncedAgentPictures = { key, at: now };
+  foundPictures.clear();
   const folder = watchFolder(WATCH_PICTURE_FOLDER);
   if (!folder) return;
-  const named = new Set(agents.flatMap((agent) => WATCH_MOODS.map((mood) => pictureName(agent, mood))));
+  const named = new Set(names);
   syncAvatarFolder(folder, named, agents, WATCH_PICTURE_PIXELS, "Watch avatar", WATCH_MOODS);
 }
 
@@ -164,6 +184,7 @@ export async function syncWatchServerPictures(
   if (!folder) return false;
   const named = new Set(servers.map(serverPictureName));
   wantedServerPictures = named;
+  foundPictures.clear();
   try {
     folder.create({ intermediates: true, idempotent: true });
     for (const entry of folder.list()) if (!named.has(entry.name)) entry.delete();
@@ -176,6 +197,8 @@ export async function syncWatchServerPictures(
 }
 
 export function resetWatchServerPictures(): void {
+  foundPictures.clear();
+  syncedAgentPictures = null;
   wantedServerPictures = new Set();
   failedServerPictures.clear();
   try {

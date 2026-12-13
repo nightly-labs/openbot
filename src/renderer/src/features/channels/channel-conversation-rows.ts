@@ -145,8 +145,11 @@ export function channelWorkers(
 ): ChannelWorker[] {
   const ids = new Set<string>();
   const active = new Set<string>();
+  const starting = new Set(page.startingTaskIds);
   for (const task of page.tasks) {
     if (task.state === "running" && task.ownerAgentId) ids.add(task.ownerAgentId);
+    if (starting.has(task.id) && task.ownerAgentId && !pausedAgentIds.has(task.ownerAgentId))
+      ids.add(task.ownerAgentId);
     if (task.state === "queued" || task.state === "running" || task.state === "waiting") active.add(task.id);
   }
   for (const entry of page.messages)

@@ -37,11 +37,12 @@ import {
   telegramOrchestrator,
 } from "../settings/TelegramIntegrationPanel";
 import {
-  WhatsAppIntegrationPanel,
-  type WhatsAppIntegrationPanelProps,
-  whatsappIntegrationState,
-  whatsappOrchestrator,
-} from "../settings/WhatsAppIntegrationPanel";
+  WhatsAppConnectorPanel,
+  type WhatsAppConnectorPanelProps,
+  whatsappAgentAnswerers,
+  whatsappAgentState,
+} from "../settings/WhatsAppAgentPanel";
+import { whatsappIntegrationState, whatsappOrchestrator } from "../settings/WhatsAppIntegrationPanel";
 
 export type ConnectorDetail =
   | { id: "github"; props: GitHubConnectorPanelProps }
@@ -50,7 +51,7 @@ export type ConnectorDetail =
   | { id: "protonpass"; props: ProtonPassConnectorPanelProps }
   | { id: "slack" | "discord"; props: SlackIntegrationPanelProps }
   | { id: "telegram"; props: TelegramIntegrationPanelProps }
-  | { id: "whatsapp"; props: WhatsAppIntegrationPanelProps };
+  | { id: "whatsapp"; props: WhatsAppConnectorPanelProps };
 
 export interface ConnectorSummary {
   status: IntegrationStatus;
@@ -184,6 +185,23 @@ export function connectorSummary(detail: ConnectorDetail, t: TextValue["t"]): Co
       };
     }
     case "whatsapp": {
+      const setup = detail.props.agentSetup;
+      if (setup && (setup.connections.length > 0 || detail.props.connections.length === 0)) {
+        if (messagingStateUnknown(setup)) return unknownSummary(t);
+        const state = whatsappAgentState(setup.connections, setup.loadError);
+        const count = setup.connections.length;
+        return {
+          status: state.status,
+          statusLabel: t(state.label),
+          summary:
+            state.attention > 0
+              ? t("connector.whatsappAgent.attentionTitle", { count: state.attention })
+              : count === 0
+                ? t("connector.whatsappAgent.description")
+                : t("connector.whatsappAgent.summary", { count }),
+          agents: whatsappAgentAnswerers(setup.connections, setup.agents),
+        };
+      }
       if (messagingStateUnknown(detail.props)) return unknownSummary(t);
       const { connections, agents } = detail.props;
       const state = whatsappIntegrationState(connections, agents);
@@ -230,11 +248,13 @@ export function connectorDescription(detail: ConnectorDetail, t: TextValue["t"])
     case "telegram":
       return t("connector.telegram.description");
     case "whatsapp":
-      return t("connector.whatsapp.description");
+      return detail.props.agentSetup ? t("connector.whatsappAgent.description") : t("connector.whatsapp.description");
   }
 }
 
-export function ConnectorDetailPanel(props: { detail: ConnectorDetail } & IntegrationPageSlots) {
+export function ConnectorDetailPanel(
+  props: { detail: ConnectorDetail; setup?: boolean | undefined } & IntegrationPageSlots,
+) {
   const github = () => (props.detail.id === "github" ? props.detail : undefined);
   const onePassword = () => (props.detail.id === "onepassword" ? props.detail : undefined);
   const bitwarden = () => (props.detail.id === "bitwarden" ? props.detail : undefined);
@@ -289,6 +309,7 @@ export function ConnectorDetailPanel(props: { detail: ConnectorDetail } & Integr
           <SlackIntegrationPanel
             {...detail().props}
             platform={detail().id}
+            setup={props.setup}
             tagline={props.tagline}
             intro={props.intro}
             details={props.details}
@@ -307,7 +328,7 @@ export function ConnectorDetailPanel(props: { detail: ConnectorDetail } & Integr
       </Match>
       <Match when={whatsapp()}>
         {(detail) => (
-          <WhatsAppIntegrationPanel
+          <WhatsAppConnectorPanel
             {...detail().props}
             tagline={props.tagline}
             intro={props.intro}

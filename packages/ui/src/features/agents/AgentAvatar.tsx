@@ -94,6 +94,7 @@ interface AgentAvatarProps {
   workingFaces?: boolean;
   activity?: AgentStepActivity | null | undefined;
   eyeScale?: number;
+  paused?: boolean;
   class?: string;
   style?: Record<string, string>;
 }
@@ -139,6 +140,7 @@ export function AgentAvatar(props: AgentAvatarProps) {
           workingFaces={props.workingFaces === true}
           activity={props.activity ?? null}
           eyeScale={props.eyeScale}
+          paused={props.paused === true}
           class={className()}
           style={props.style}
         />
@@ -176,6 +178,7 @@ function GeneratedAvatar(props: {
   workingFaces: boolean;
   activity: AgentStepActivity | null;
   eyeScale?: number | undefined;
+  paused: boolean;
   class: string;
   style?: Record<string, string> | undefined;
 }) {
@@ -246,10 +249,11 @@ function GeneratedAvatar(props: {
     return amount ? { ...props.style, "--agent-avatar-breathe": amount } : props.style;
   };
   const animated = () =>
-    (props.followPointer && documentFocused() && onScreen()) ||
-    (plushMood().busy && ambientMotion()) ||
-    (!STATIC_MOTIONS.has(props.motion) && documentFocused()) ||
-    interacting();
+    !props.paused &&
+    ((props.followPointer && documentFocused() && onScreen()) ||
+      (plushMood().busy && ambientMotion()) ||
+      (!STATIC_MOTIONS.has(props.motion) && documentFocused()) ||
+      interacting());
   const frameRate = () =>
     interacting() || props.followPointer || !STATIC_MOTIONS.has(props.motion) ? AVATAR_FPS : BACKGROUND_AVATAR_FPS;
 

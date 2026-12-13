@@ -40,7 +40,6 @@ export const messages = {
   "mobile.search.loading": "Zoeken…",
   "mobile.search.failedTitle": "Kan niet alle resultaten laden",
   "mobile.search.errorBody": "Controleer de verbinding met deze computer en probeer opnieuw.",
-  "mobile.search.retry": "Probeer opnieuw",
   "mobile.search.showMore": "Toon meer berichten",
   "mobile.search.showMoreFiles": "Toon meer bestanden",
   "mobile.search.youWrote": "Jij: {text}",

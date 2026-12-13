@@ -6,6 +6,7 @@ import { translateFor } from "@openbot/i18n";
 import { createOpenBotLogger } from "@openbot/logging";
 import { chromium, type Page } from "playwright-core";
 import { argument, WAIT_MS } from "./channel-e2e-support";
+import { completeLines } from "./complete-lines";
 import { type FakeCodexCorpus, writeFakeCodex } from "./dev-automation/bench-fake-codex";
 import type { MetricValues } from "./dev-automation/bench-stats";
 import { assertMutationAllowed, connectToDevApp } from "./dev-automation/cdp-client";
@@ -83,7 +84,7 @@ async function poll<T>(what: string, read: () => Promise<T | null> | T | null): 
 function fakeTurns(): FakeTurn[] {
   const text = existsSync(FAKE_LOG) ? readFileSync(FAKE_LOG, "utf8") : "";
   const turns: FakeTurn[] = [];
-  for (const line of text.split("\n")) {
+  for (const line of completeLines(text)) {
     if (!line.trim()) continue;
     const entry = JSON.parse(line);
     if (!isDynamicRecord(entry) || !isString(entry.turnEnded)) continue;

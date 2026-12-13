@@ -26,4 +26,11 @@ export const messages = {
   "mobile.widget.locked.detail": "エージェントを表示するには OpenBot を開いてロックを解除してください。",
   "mobile.widget.signedOut.title": "OpenBot にサインイン",
   "mobile.widget.signedOut.detail": "サインインするとここにエージェントが表示されます。",
+  "mobile.widget.actions.ask": "{name}に質問",
+  "mobile.widget.actions.choose.title": "ショートカット用のエージェントを選んでください",
+  "mobile.widget.actions.choose.detail": "OpenBot の設定 > ショートカットで選択してください。",
+  "mobile.widget.actions.camera": "写真を撮る",
+  "mobile.widget.actions.photos": "写真を追加",
+  "mobile.widget.actions.dictate": "音声入力",
+  "mobile.widget.actions.voice": "音声会話を開始",
 } as const satisfies PartialTranslation<typeof source>;

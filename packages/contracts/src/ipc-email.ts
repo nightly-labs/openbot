@@ -9,7 +9,7 @@ export const EMAIL_LIMITS = {
   host: 253,
   username: 320,
   password: 1_024,
-  accounts: 1,
+  accounts: 10,
   aliases: 50,
   folders: 1_000,
   folderPath: 1_000,
@@ -75,6 +75,7 @@ export const EMAIL_ERROR_CODES = [
   "server",
   "keywords",
   "duplicate",
+  "limit",
   "missing",
   "too-large",
   "files-gone",
@@ -170,6 +171,7 @@ export interface EmailSyncStatus {
 
 export interface EmailOverview {
   accounts: EmailAccount[];
+  defaultAccountId?: string | null;
   folders: EmailFolder[];
   tags: EmailTag[];
   rules: EmailRule[];
@@ -338,7 +340,8 @@ export type EmailChange =
   | { kind: "tag-order"; tagIds: string[] }
   | { kind: "folder-order"; accountId: string; paths: string[] }
   | { kind: "rule-set"; accountId: string; address: string; folderPath: string | null }
-  | { kind: "domain-rule-set"; accountId: string; domain: string; folderPath: string | null };
+  | { kind: "domain-rule-set"; accountId: string; domain: string; folderPath: string | null }
+  | { kind: "default-account"; accountId: string | null };
 
 export type EmailChangeKind = EmailChange["kind"];
 
@@ -788,6 +791,7 @@ export function isEmailOverview(value: unknown): value is EmailOverview {
   return (
     isDynamicRecord(value) &&
     isListOf(value.accounts, EMAIL_LIMITS.accounts, isEmailAccount) &&
+    isOptional(value.defaultAccountId, (entry) => isNullable(entry, isIdentifier)) &&
     isListOf(value.folders, EMAIL_LIMITS.folders * EMAIL_LIMITS.accounts, isEmailFolder) &&
     isListOf(value.tags, EMAIL_LIMITS.tags, isEmailTag) &&
     isListOf(value.rules, EMAIL_LIMITS.rules, isEmailRule) &&
@@ -1066,6 +1070,7 @@ const CHANGE_KEYS: Record<EmailChangeKind, readonly string[]> = {
   "folder-order": ["accountId", "paths"],
   "rule-set": ["accountId", "address", "folderPath"],
   "domain-rule-set": ["accountId", "domain", "folderPath"],
+  "default-account": ["accountId"],
 };
 
 const CHANGE_KINDS: readonly EmailChangeKind[] = [
@@ -1086,6 +1091,7 @@ const CHANGE_KINDS: readonly EmailChangeKind[] = [
   "folder-order",
   "rule-set",
   "domain-rule-set",
+  "default-account",
 ];
 
 function isFolderName(value: unknown): value is string {
@@ -1139,6 +1145,8 @@ function isChangeBody(value: DynamicRecord, kind: EmailChangeKind): boolean {
       );
     case "domain-rule-set":
       return isIdentifier(value.accountId) && isEmailDomain(value.domain) && isNullable(value.folderPath, isFolderPath);
+    case "default-account":
+      return "accountId" in value && isNullable(value.accountId, isIdentifier);
   }
 }
 

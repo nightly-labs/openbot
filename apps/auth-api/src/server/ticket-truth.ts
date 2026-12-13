@@ -26,6 +26,7 @@ export interface TicketTruthBindings extends TruthCounterBindings {
   readonly TICKET_TRUTH_MODE?: string | undefined;
   readonly TICKET_TRUTH_SAMPLE?: string | undefined;
   readonly TICKET_TRUTH_READ_WAIT_MS?: string | undefined;
+  readonly SESSION_FEED_SHARED?: string | undefined;
 }
 
 type TicketTruthAccount = { authSessionHash: string } | { authSessionId: string; userId: string };
@@ -274,7 +275,7 @@ export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthO
   if (!TRUTH_MODES.has(bindings.HOST_TRUTH_MODE?.trim() ?? "")) return null;
   if (!TRUTH_MODES.has(bindings.SESSION_TRUTH_MODE?.trim() ?? "")) return null;
   const database = bindings.DB;
-  const changes = new SessionCache(database);
+  const changes = new SessionCache(database, bindings.SESSION_FEED_SHARED);
   const sample = positive(bindings.TICKET_TRUTH_SAMPLE, DEFAULT_SAMPLE, Number.MAX_SAFE_INTEGER);
   const random = options.random ?? Math.random;
   const count = (kind: string, now: number) => options.schedule(countLater(bindings, database, now, kind));
@@ -291,6 +292,9 @@ export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthO
   const miss = (place: string, reason: string, now: number) => {
     count(`${place}.fallback.${reason}`, now);
     return null;
+  };
+  const countNewer = (place: string, copyBookmark: string | null, now: number) => {
+    if (newerThanCopy(clientBookmarkD1(database), copyBookmark)) count(`${place}.newer`, now);
   };
 
   const session = Effect.fn("TicketTruth.session")(function* ({ account, sessionId, bound, now }: TicketSessionInput) {
@@ -322,7 +326,7 @@ export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthO
       repair("changed", entry.hostId, entry.userId, host.state, owner.state, now);
       return miss("ticket", "changed", now);
     }
-    if (newerThanCopy(clientBookmarkD1(database), host.bookmark)) return miss("ticket", "bookmark", now);
+    countNewer("ticket", host.bookmark, now);
     count("ticket.valid", now);
     return {
       userId: entry.userId,
@@ -372,7 +376,7 @@ export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthO
       repair("changed", hostId, userId, host.state, owner.state, now);
       return miss("start", "changed", now);
     }
-    if (newerThanCopy(clientBookmarkD1(database), host.bookmark)) return miss("start", "bookmark", now);
+    countNewer("start", host.bookmark, now);
     count("start.valid", now);
     return { sessionId: only.session_id, expiresAt: only.expires_at } satisfies TicketTruthStart;
   });

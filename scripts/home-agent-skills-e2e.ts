@@ -317,9 +317,10 @@ try {
       homeSkillsOption ? { homeSkills: homeSkillsOption } : {},
     );
   const withSkills = instructions(listed);
-  assert.ok(withSkills.includes(`- zeta-skill: Answers with zeta. (${join(homeSkills, "zeta-skill", "SKILL.md")})`));
+  assert.ok(withSkills.includes(`read its ${join(homeSkills, "<name>", "SKILL.md")} first`));
+  assert.ok(withSkills.includes("\n- zeta-skill: Answers with zeta."));
   const withoutSkills = instructions();
-  assert.ok(!withoutSkills.includes("~/.agents/skills"), "No list without home skills.");
+  assert.ok(!withoutSkills.includes("your CLI does not load them"), "No list without home skills.");
   report.checks.instructions = "antigravity block present";
 
   const chat = await runCauseEffect(listHomeFolderSkills(new Set(["linked-skill"])));

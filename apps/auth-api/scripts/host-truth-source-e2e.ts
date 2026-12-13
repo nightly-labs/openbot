@@ -122,10 +122,10 @@ async function startProbe(vars: Record<string, string>) {
           { name: "FAST_HOST_STATE", class_name: "FastOutboxHostState" },
           { name: "SWITCH_HOST_STATE", class_name: "SwitchHostState" },
           { name: "DOWN_HOST_STATE", class_name: "DownHostState" },
-          { name: "ACCOUNT_LIVE", class_name: "MeasuredAccountLive" },
+          { name: "ACCOUNT_LIVE", class_name: "ProbeAccountLive" },
         ],
       },
-      migrations: [{ tag: "host-truth-source-v1", new_sqlite_classes: [...OBJECT_CLASSES, "MeasuredAccountLive"] }],
+      migrations: [{ tag: "host-truth-source-v1", new_sqlite_classes: [...OBJECT_CLASSES, "ProbeAccountLive"] }],
       vars: { ...vars, HOST_TRUTH_SOURCE: "object" },
     }),
   );

@@ -13,6 +13,7 @@ import {
   modelDisplayName,
   OPENCODE_FREE_MODEL_FALLBACKS,
   PREFERRED_MODEL_ORDER,
+  thinkingVariantsFirst,
 } from "./provider-models";
 import { isProviderTimeout } from "./provider-status";
 import { providerLabel } from "./thread-items";
@@ -150,11 +151,40 @@ export class ModelCatalog {
         ...catalog.modelFields?.(server),
       });
     }
+    const keyModels = catalog.keyModels
+      ? yield* catalog.keyModels(client, providerCheckTimeoutMs(5_000)).pipe(
+          Effect.catch(() =>
+            Effect.sync(() => {
+              logger.warn("A provider did not list the models of its API key.", { provider: client.provider });
+              return [];
+            }),
+          ),
+        )
+      : [];
+    for (const keyModel of keyModels) {
+      if (serverModels.has(keyModel.id)) continue;
+      const fallback = MODEL_METADATA_FALLBACKS.find(
+        (candidate) => candidate.provider === client.provider && candidate.id === keyModel.id,
+      );
+      models.push({
+        provider: client.provider,
+        id: keyModel.id,
+        name: modelDisplayName(fallback?.name || keyModel.name),
+        description: fallback?.description ?? `${providerLabel(client.provider)} model that the API key can use.`,
+        defaultReasoningEffort: fallback?.defaultReasoningEffort ?? "medium",
+        supportedReasoningEfforts:
+          fallback?.supportedReasoningEfforts ?? (keyModel.reasoning ? ["low", "medium", "high"] : ["medium"]),
+        ...(keyModel.reasoning ? {} : { reasoningEffortConfigurable: false }),
+      });
+    }
     const rank = PREFERRED_MODEL_ORDER.get(client.provider) ?? (() => 0);
     const sorted = catalog.ownOrder
       ? models
       : [...models].sort((left, right) => rank(left) - rank(right) || compareModelVersions(left, right));
-    return { models: withPublicIds(sorted), listed: serverModels.size };
+    return {
+      models: withPublicIds(catalog.thinkingVariantFirst ? thinkingVariantsFirst(sorted) : sorted),
+      listed: serverModels.size,
+    };
   });
 
   readonly refresh = Effect.fn("ModelCatalog.refresh")(function* (this: ModelCatalog) {

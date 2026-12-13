@@ -34,12 +34,15 @@ import {
 import { type EmailSyncStatus, isEmailSyncStatusList } from "./ipc-email";
 import { type HiddenAgent, isHiddenAgentsSnapshot } from "./ipc-hidden-agents";
 import { isNotificationRules, type NotificationRules } from "./ipc-notification-rules";
+import { PROMPT_SUGGESTION_MAX_LENGTH } from "./ipc-prompt-suggestions";
 import { isQueueSnapshot, type QueueSnapshot } from "./ipc-queue";
 import { isSidebarLayoutSnapshot, type SidebarLayoutSnapshot } from "./ipc-sidebar-layout";
 import { isSidebarPinsSnapshot, type SidebarPin } from "./ipc-sidebar-pins";
 import type { ServerNotificationLevel } from "./ipc-team-host";
 import { isTurnRetryOffer, isTurnRetryWait, type TurnRetryOffer, type TurnRetryWait } from "./ipc-turn-retry";
 import { isBoolean, isDynamicRecord, isNumber, isString } from "./runtime-values";
+import { isAgentThreadRequestsWithinLimits } from "./team-protocol/agent-thread-requests-events-v1";
+import type { AgentThreadRequests } from "./team-protocol/agent-thread-requests-v1";
 import { isModelSwitchErrorEvent, type ModelSwitchErrorEvent } from "./team-protocol/model-switch-error-v1";
 import { isProviderAccountsReload, type ProviderAccountsReload } from "./team-protocol/provider-accounts-events-v1";
 import { isWorkflowSpotEvent, type WorkflowSpotEvent } from "./team-protocol/workflow-presence-v1";
@@ -87,7 +90,7 @@ export type AgentEvent =
   | { type: "routines-changed"; agentId: string }
   | { type: "skills-changed"; agentId: string }
   | { type: "routine-flows-changed"; agentId: string }
-  | { type: "workflows-changed"; workflowId: string; agentId?: string }
+  | { type: "workflows-changed"; workflowId: string; agentId?: string; fromSync?: true }
   | WorkflowSpotEvent
   | { type: "crm-changed" }
   | { type: "email-changed" }
@@ -100,6 +103,7 @@ export type AgentEvent =
   | { type: "provider-accounts-changed"; parts: ProviderAccountsReload }
   | { type: "library-folders-changed" }
   | { type: "dashboard-changed"; cards: number }
+  | { type: "dashboard-pages-changed" }
   | { type: "workflow-folders-changed" }
   | { type: "usage-credits-changed" }
   | { type: "openbot-credits-changed" }
@@ -118,7 +122,7 @@ export type AgentEvent =
       agents: AgentNotificationLevelEntry[];
     }
   | { type: "notification-rules-changed"; rules: NotificationRules }
-  | { type: "sidebar-pins-changed"; items: SidebarPin[]; updatedAt: string | null }
+  | { type: "sidebar-pins-changed"; items: SidebarPin[]; folderItems?: SidebarPin[]; updatedAt: string | null }
   | { type: "agent-access-changed"; revision: number }
   | { type: "conversation"; snapshot: ConversationSnapshot }
   | { type: "conversation-invalidated"; agentId: string; revision: number }
@@ -132,12 +136,14 @@ export type AgentEvent =
       delta: string;
       createdAt: string;
       revision: number;
+      itemType?: string;
     }
   | { type: "queue-invalidated"; agentId: string }
   | { type: "queue-changed"; snapshot: QueueSnapshot }
   | { type: "waits-changed"; snapshot: AgentWaitsSnapshot }
   | { type: "agent-tasks-changed"; snapshot: AgentTasksSnapshot }
   | { type: "agent-thread-reads-changed"; agentId: string }
+  | { type: "agent-thread-requests-changed"; requests: AgentThreadRequests }
   | { type: "agent-task-conversation"; taskId: string; snapshot: ConversationSnapshot }
   | {
       type: "agent-task-conversation-delta";
@@ -149,6 +155,7 @@ export type AgentEvent =
       delta: string;
       createdAt: string;
       revision: number;
+      itemType?: string;
     }
   | {
       type: "turn-progress";
@@ -163,6 +170,7 @@ export type AgentEvent =
     }
   | { type: "turn-started"; agentId: string; threadId: string; turnId: string; origin?: AgentTurnOrigin }
   | AgentTurnCompletedEvent
+  | { type: "prompt-suggestion"; agentId: string; threadId: string; turnId: string; text: string }
   | { type: "thread-turn-completed"; taskId: string; routine: boolean; turn: AgentTurnCompletedEvent }
   | {
       type: "prompt";
@@ -261,6 +269,7 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
     case "dashboard-changed":
       return isNumber(value.cards) && Number.isSafeInteger(value.cards) && value.cards >= 0;
     case "crm-changed":
+    case "dashboard-pages-changed":
     case "email-changed":
     case "email-templates-changed":
     case "vault-changed":
@@ -292,7 +301,7 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
     case "notification-rules-changed":
       return isNotificationRules(value.rules);
     case "sidebar-pins-changed":
-      return isSidebarPinsSnapshot({ items: value.items, updatedAt: value.updatedAt });
+      return isSidebarPinsSnapshot({ items: value.items, folderItems: value.folderItems, updatedAt: value.updatedAt });
     case "agent-access-changed":
       return isNumber(value.revision) && Number.isSafeInteger(value.revision) && value.revision >= 0;
     case "conversation":
@@ -329,7 +338,8 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
         isString(value.messageId) &&
         isString(value.delta) &&
         isString(value.createdAt) &&
-        isNumber(value.revision)
+        isNumber(value.revision) &&
+        (value.itemType === undefined || isBoundedString(value.itemType, INPUT_LIMITS.identifier))
       );
     case "queue-invalidated":
       return isIdentifier(value.agentId);
@@ -341,6 +351,8 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
       return isAgentTasksSnapshot(value.snapshot);
     case "agent-thread-reads-changed":
       return isIdentifier(value.agentId);
+    case "agent-thread-requests-changed":
+      return isAgentThreadRequestsWithinLimits(value.requests);
     case "agent-task-conversation":
       return isIdentifier(value.taskId) && isConversationSnapshot(value.snapshot);
     case "agent-task-conversation-delta":
@@ -352,7 +364,8 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
         isString(value.messageId) &&
         isString(value.delta) &&
         isString(value.createdAt) &&
-        isNumber(value.revision)
+        isNumber(value.revision) &&
+        (value.itemType === undefined || isBoundedString(value.itemType, INPUT_LIMITS.identifier))
       );
     case "turn-progress":
       return (
@@ -475,6 +488,14 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
       );
     case "model-switch-error":
       return isModelSwitchErrorEvent(value);
+    case "prompt-suggestion":
+      return (
+        isString(value.agentId) &&
+        isString(value.threadId) &&
+        isString(value.turnId) &&
+        isBoundedString(value.text, PROMPT_SUGGESTION_MAX_LENGTH) &&
+        value.text.trim().length > 0
+      );
     case "usage-limit-reached":
       return (
         isIdentifier(value.agentId) &&

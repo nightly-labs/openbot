@@ -1,11 +1,11 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { formatCreditCode } from "@openbot/contracts/credits";
 import { Schema } from "effect";
+import { freePort } from "./local-ports";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const OUT = join(ROOT, ".openbot-build", "billing-d1-split");
@@ -20,6 +20,7 @@ const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 const PROBE_MODULE = "billing-split-probe.js";
 const GATEWAY_MODULE = "billing-split-gateway.js";
 const PROBE_PATH = "/__billing-split/counts";
+const SQL_PATH = "/__billing-split/sql";
 const SCHEDULED_CRON = "*/5 * * * *";
 const SCHEDULED_PATH = "/__billing-split/scheduled";
 const JOB_CHARGED = "00000000-0000-4000-8000-00000000c0de";
@@ -113,6 +114,12 @@ export default {
       counts = empty();
       return Response.json(result);
     }
+    if (new URL(request.url).pathname === "${SQL_PATH}") {
+      await settle();
+      const statements = await request.json();
+      const results = await env.DB.batch(statements.map((sql) => env.DB.prepare(sql)));
+      return Response.json(results.map((result) => result.results ?? []));
+    }
     if (new URL(request.url).pathname === "${SCHEDULED_PATH}") {
       counts.requests += 1;
       const cron = new URL(request.url).searchParams.get("cron") ?? "";
@@ -184,9 +191,6 @@ interface Build {
 interface Worker {
   process: ChildProcess;
   origin: string;
-  config: string;
-  state: string;
-  app: string;
 }
 
 const CountsSchema = Schema.Struct({
@@ -209,10 +213,8 @@ const decodeMe = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Struct({ 
 type Json = Schema.Json;
 type JsonObject = Schema.JsonObject;
 
-const decodeRows = Schema.decodeUnknownSync(
-  Schema.fromJsonString(
-    Schema.Array(Schema.Struct({ results: Schema.Array(Schema.Record(Schema.String, Schema.Json)) })),
-  ),
+const decodeSqlResults = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Array(Schema.Array(Schema.Record(Schema.String, Schema.Json)))),
 );
 const decodeJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json));
 const decodeHolds = Schema.decodeUnknownSync(
@@ -221,19 +223,6 @@ const decodeHolds = Schema.decodeUnknownSync(
 const decodeWallets = Schema.decodeUnknownSync(
   Schema.Array(Schema.Struct({ wallet: Schema.String, ledger_tenths: Schema.Number })),
 );
-
-async function freePort(): Promise<number> {
-  return await new Promise((resolvePort, reject) => {
-    const server = createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      server.close(() =>
-        typeof address === "object" && address ? resolvePort(address.port) : reject(new Error("No port.")),
-      );
-    });
-  });
-}
 
 async function run(
   command: string,
@@ -325,7 +314,7 @@ async function prepareConfigs(app: string, vars: Record<string, string>) {
 
 async function startWorker(app: string, config: string, gatewayConfig: string, state: string): Promise<Worker> {
   const port = await freePort();
-  const inspectorPort = await freePort();
+  const inspectorPort = await freePort([port]);
   const child = spawn(
     "bunx",
     [
@@ -367,7 +356,7 @@ async function startWorker(app: string, config: string, gatewayConfig: string, s
       (response) => response.status === 401,
       () => false,
     );
-    if (ready) return { process: child, origin, config, state, app };
+    if (ready) return { process: child, origin };
     await new Promise((done) => setTimeout(done, 250));
   }
   child.kill("SIGTERM");
@@ -385,18 +374,15 @@ async function takeCounts(worker: Worker): Promise<Counts> {
   return decodeCounts(await (await fetch(`${worker.origin}${PROBE_PATH}`)).text());
 }
 
-async function d1(worker: Worker, args: readonly string[]): Promise<string> {
-  return await run(
-    "bunx",
-    ["wrangler", "d1", "execute", "DB", "--local", "--persist-to", worker.state, "--config", worker.config, ...args],
-    worker.app,
-    { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" },
-  );
+async function sql(worker: Worker, statements: readonly string[]): Promise<readonly (readonly JsonObject[])[]> {
+  const response = await fetch(`${worker.origin}${SQL_PATH}`, { method: "POST", body: JSON.stringify(statements) });
+  const text = await response.text();
+  if (!response.ok) throw new Error(`${SQL_PATH} answered ${response.status}: ${text.slice(0, 400)}`);
+  return decodeSqlResults(text);
 }
 
-async function query(worker: Worker, sql: string): Promise<readonly JsonObject[]> {
-  const output = await d1(worker, ["--json", "--command", sql]);
-  return decodeRows(output.slice(output.indexOf("["))).flatMap((entry) => entry.results);
+async function query(worker: Worker, statement: string): Promise<readonly JsonObject[]> {
+  return (await sql(worker, [statement]))[0] ?? [];
 }
 
 interface Step {
@@ -460,7 +446,7 @@ async function hexSha256(text: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-async function seedSql(owner: string, member: string, now: number): Promise<string> {
+async function seedSql(owner: string, member: string, now: number): Promise<readonly string[]> {
   const old = now - 9 * DAY_MS;
   const image = {
     aspects: ["1:1"],
@@ -475,22 +461,22 @@ async function seedSql(owner: string, member: string, now: number): Promise<stri
     maxCount: 4,
     promptRequired: true,
   };
-  return `
-INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at)
-VALUES ('billing-split-member', '${HOST_ID}', '${member}', 'member', 'active', ${now}, ${now});
-INSERT INTO credit_ledger(entry_id, user_id, server_id, amount_tenths, kind, actor_user_id, reference, created_at)
+  return [
+    `INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at)
+VALUES ('billing-split-member', '${HOST_ID}', '${member}', 'member', 'active', ${now}, ${now})`,
+    `INSERT INTO credit_ledger(entry_id, user_id, server_id, amount_tenths, kind, actor_user_id, reference, created_at)
 VALUES ('seed:owner:1', '${owner}', NULL, 5000, 'grant', NULL, 'seed', ${old}),
        ('seed:owner:2', '${owner}', NULL, -400, 'expiry', NULL, 'seed', ${old + DAY_MS}),
        ('seed:member:1', '${member}', NULL, 300, 'grant', NULL, 'seed', ${old}),
-       ('seed:server:1', NULL, '${HOST_ID}', 2000, 'grant', NULL, 'seed', ${old + 3_600_000});
-INSERT INTO credit_codes(code_id, code_hash, credits_tenths, max_redemptions, grant_days, expires_at, note, campaign, created_at)
+       ('seed:server:1', NULL, '${HOST_ID}', 2000, 'grant', NULL, 'seed', ${old + 3_600_000})`,
+    `INSERT INTO credit_codes(code_id, code_hash, credits_tenths, max_redemptions, grant_days, expires_at, note, campaign, created_at)
 VALUES ('billing-split-personal', '${await hexSha256(PERSONAL_CODE)}', 250, 5, 30, NULL, 'split personal', 'split', ${now}),
-       ('billing-split-server', '${await hexSha256(SERVER_CODE)}', 120, 5, 30, NULL, 'split server', 'split', ${now});
-INSERT INTO credit_media_models(model_id, upstream_id, kind, name, maker, variant, position, enabled, specs, upstream_params, updated_at)
-VALUES ('image-one', 'up-image-1', 'image', 'Image One', 'Maker', NULL, 1, 1, '${JSON.stringify(image)}', '{}', 1);
-INSERT INTO credit_media_prices(model_id, resolution, unit, credits, silent_credits, updated_at)
-VALUES ('image-one', '', 'item', 1.5, NULL, 1);
-`;
+       ('billing-split-server', '${await hexSha256(SERVER_CODE)}', 120, 5, 30, NULL, 'split server', 'split', ${now})`,
+    `INSERT INTO credit_media_models(model_id, upstream_id, kind, name, maker, variant, position, enabled, specs, upstream_params, updated_at)
+VALUES ('image-one', 'up-image-1', 'image', 'Image One', 'Maker', NULL, 1, 1, '${JSON.stringify(image)}', '{}', 1)`,
+    `INSERT INTO credit_media_prices(model_id, resolution, unit, credits, silent_credits, updated_at)
+VALUES ('image-one', '', 'item', 1.5, NULL, 1)`,
+  ];
 }
 
 function mediaForm(jobId: string, prompt: string): FormData {
@@ -546,9 +532,7 @@ async function scenario(build: Build) {
         json: { hostId: HOST_ID, name: "Billing split host", ownerMembershipId: "billing-split-owner" },
       });
       if (registered.status !== 201) throw new Error(`Host registration answered ${registered.status}.`);
-      const seedFile = join(OUT, `seed-${build.label}.sql`);
-      await writeFile(seedFile, await seedSql(owner.userId, member.userId, Date.now()));
-      await d1(worker, ["--file", seedFile]);
+      await sql(worker, await seedSql(owner.userId, member.userId, Date.now()));
       const names = new Map([
         [owner.userId, "<owner>"],
         [member.userId, "<member>"],
@@ -617,8 +601,8 @@ async function scenario(build: Build) {
       const cronCounts = await takeCounts(worker);
       const afterFold = await step("GET /v1/me/credits (owner, after cron)", "/v1/me/credits", ownerAuth);
       await step("GET /v1/me/credits (member, after cron)", "/v1/me/credits", memberAuth);
-      const rows = async (sql: string): Promise<Json> =>
-        (await query(worker, sql))
+      const rows = async (statement: string): Promise<Json> =>
+        (await query(worker, statement))
           .map((row) => normalized(row, names))
           .toSorted((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
       const data = [

@@ -52,7 +52,17 @@ interface AgentAnalyticsProperties {
   server_kind: ServerKind;
 }
 
-const CREDITS_CARD_ACTIONS = ["buy", "enable", "continue", "skip", "mute", "unmute", "allow", "set_default"] as const;
+const CREDITS_CARD_ACTIONS = [
+  "buy",
+  "own",
+  "enable",
+  "continue",
+  "skip",
+  "mute",
+  "unmute",
+  "allow",
+  "set_default",
+] as const;
 type CreditsCardAnalyticsAction = (typeof CREDITS_CARD_ACTIONS)[number];
 
 const WORKFLOW_ACTIONS = [
@@ -511,6 +521,7 @@ const SAFE_FAILURE_CODES = new Set([
   "email_delivery_failed",
   "email_delivery_not_configured",
   "email_delivery_rate_limited",
+  "email_undeliverable",
   "email_sign_in_failed",
   "email_sign_in_start_failed",
   "identity_save_failed",

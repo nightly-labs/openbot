@@ -34,6 +34,7 @@ import {
 } from "./browser-card-fill";
 import {
   buttonMask,
+  dispatchKeyedText,
   dispatchMouseClick,
   dispatchPointerMove,
   dispatchShortcut,
@@ -58,6 +59,7 @@ import {
   MAX_TARGET_CANDIDATES,
   pageContainsText,
   type SemanticMatch,
+  SNAPSHOT_ELEMENTS_INCOMPLETE_NOTE,
   type SnapshotTarget,
   semanticAxMatches,
   type TargetCandidateText,
@@ -97,7 +99,12 @@ import {
   fillFieldsFailure,
   fillPreparedFields,
 } from "./browser-fill-fields";
-import { describeBrowserTarget, stopLoadingAndWait, waitForLoading } from "./browser-navigation";
+import {
+  describeBrowserTarget,
+  isCommittedNavigationTimeout,
+  stopLoadingAndWait,
+  waitForLoading,
+} from "./browser-navigation";
 import { BrowserPageRequests } from "./browser-page-requests";
 import { guardedPress } from "./browser-press-guard";
 import { createFramePacer } from "./browser-screencast-pacing";
@@ -114,6 +121,7 @@ const WAIT_TIMEOUT_MS = 30_000;
 const BROWSER_LOCATION_DEFAULT_ACCURACY = 50;
 const PAGE_ANSWER_WAIT_MS = 2_000;
 const PAGE_ANSWER_RETRY_MS = 100;
+const SNAPSHOT_CONTROL_RESERVE_MS = 2_500;
 const MAX_RESULT_BYTES = 64 * 1024;
 const DOCUMENT_ID_PROPERTY = "__openbot_browser_document_id__";
 const MAX_SNAPSHOT_FRAMES = 12;
@@ -432,6 +440,7 @@ export class BrowserCdpEngine {
   #readyDocument = -1;
   #committedDocument = 0;
   #settleTimedOutDocument = -1;
+  #readyWaitTimedOutDocument = -1;
   #emptyWaitedDocument = -1;
   readonly #cardScrub: CardValueScrub;
   readonly #pageRequests: BrowserPageRequests;
@@ -680,15 +689,18 @@ export class BrowserCdpEngine {
                   yield* writeHidden(send, node, text);
                   continue;
                 }
+                const kind = nodes.kinds[index];
+                const keyed = kind?.password === true && !kind.oneTimeCode;
                 yield* send("DOM.focus", { backendNodeId: node.backendNodeId }, node.sessionId);
                 yield* this.#callOnNode(
                   send,
                   node.backendNodeId,
-                  `function(origin) {
+                  `function(origin, keyed) {
                 if (!this.isConnected || this.ownerDocument !== document || location.origin !== origin || this.disabled || this.readOnly) throw new Error('Authentication target changed.');
                 this.select();
+                if (keyed) {${COUNT_TYPED_KEYS}}
               }`,
-                  [nodes.origin],
+                  [nodes.origin, keyed],
                   node.sessionId,
                   node.contextId,
                 );
@@ -696,7 +708,44 @@ export class BrowserCdpEngine {
                   return yield* browserFailure(new Error("Authentication page changed."));
                 const text = values[index];
                 if (text === undefined) return yield* browserFailure(new Error("Authentication target changed."));
-                yield* send("Input.insertText", { text }, node.sessionId);
+                if (!keyed) {
+                  yield* send("Input.insertText", { text }, node.sessionId);
+                  continue;
+                }
+                const chain = yield* this.#focusChain(send, node.backendNodeId, node.sessionId);
+                const holdsFocus = Effect.gen({ self: this }, function* () {
+                  if (generation !== this.#documentGeneration)
+                    return yield* browserFailure(new Error("Authentication page changed."));
+                  yield* this.#requireFocus(send, chain, "Authentication target changed.");
+                });
+                yield* holdsFocus;
+                yield* Effect.gen({ self: this }, function* () {
+                  yield* dispatchKeyedText(send, text, node.sessionId, {
+                    ...this.#typedKeyChecks(send, node.backendNodeId, 1, node.sessionId, node.contextId),
+                    beforeNext: () => holdsFocus,
+                  });
+                  const kept = yield* this.#callOnNode(
+                    send,
+                    node.backendNodeId,
+                    `function(text) { return this.value === text; }`,
+                    [text],
+                    node.sessionId,
+                    node.contextId,
+                  );
+                  if (kept !== true)
+                    return yield* browserFailure(new Error("Authentication field did not keep the value."));
+                }).pipe(
+                  Effect.tapError(() =>
+                    this.#callOnNode(
+                      send,
+                      node.backendNodeId,
+                      `function() { this.value = ''; }`,
+                      [],
+                      node.sessionId,
+                      node.contextId,
+                    ).pipe(Effect.ignore),
+                  ),
+                );
               }
               if (submission === "on_input" || generation !== this.#documentGeneration) return;
               const { button } = nodes;
@@ -1038,12 +1087,13 @@ export class BrowserCdpEngine {
     });
     contents.debugger.on("detach", () => {
       this.#clearDebuggerSessions();
-      this.#restoreLocation();
+      this.#restoreEmulation();
     });
   }
 
-  #restoreLocation(): void {
-    if (!this.#location || this.#disposed || this.#closing || this.#contents.isDestroyed()) return;
+  #restoreEmulation(): void {
+    if (!this.#location && !this.#environment) return;
+    if (this.#disposed || this.#closing || this.#contents.isDestroyed()) return;
     Effect.runFork(this.#leaseEffect(() => Effect.void, false).pipe(Effect.ignore));
   }
 
@@ -1061,10 +1111,12 @@ export class BrowserCdpEngine {
       Effect.gen({ self: this }, function* () {
         let navigationGeneration = this.#navigationGeneration;
         const documentGeneration = this.#documentGeneration;
+        const controlDeadline =
+          context.deadline - Math.min(SNAPSHOT_CONTROL_RESERVE_MS, (context.deadline - Date.now()) / 4);
         const collect = () =>
           Effect.all(
             [
-              collectBoundedSnapshot(send, this.#snapshotTargets(), context.revision, true),
+              collectBoundedSnapshot(send, this.#snapshotTargets(), context.revision, true, undefined, controlDeadline),
               collectFocus(send).pipe(Effect.catch(() => Effect.succeed(null))),
             ],
             { concurrency: "unbounded" },
@@ -1091,6 +1143,7 @@ export class BrowserCdpEngine {
         );
         if (
           challenge === null &&
+          !parsed.controlsIncomplete &&
           (busyWait || emptyWait) &&
           settleBudget > 0 &&
           navigationGeneration === this.#navigationGeneration
@@ -1099,7 +1152,10 @@ export class BrowserCdpEngine {
           const settled = yield* waitForSettle(send, emptyWait, settleBudget);
           if (!settled && busyWait) this.#settleTimedOutDocument = documentGeneration;
           if (documentGeneration === this.#documentGeneration) navigationGeneration = this.#navigationGeneration;
-          if (navigationGeneration === this.#navigationGeneration) [parsed, focus] = yield* collect();
+          if (navigationGeneration === this.#navigationGeneration) {
+            const [settledParsed, settledFocus] = yield* collect();
+            if (!settledParsed.controlsIncomplete) [parsed, focus] = [settledParsed, settledFocus];
+          }
         }
         if (navigationGeneration !== this.#navigationGeneration) {
           return yield* browserFailure(new Error(SNAPSHOT_NAVIGATED_MESSAGE));
@@ -1115,6 +1171,7 @@ export class BrowserCdpEngine {
           text: parsed.text,
           elements: parsed.elements,
           truncated: parsed.truncated,
+          ...(parsed.controlsIncomplete ? { elementsNote: SNAPSHOT_ELEMENTS_INCOMPLETE_NOTE } : {}),
           focus,
           diagnostics: context.diagnostics,
           actions: context.actions,
@@ -1142,7 +1199,8 @@ export class BrowserCdpEngine {
           parsed.hasRoot &&
           !snapshot.loading &&
           /^https?:/u.test(snapshot.url);
-        const lowCoverage = (parsed.elements.length < 3 && parsed.text.length > 200) || emptyPage;
+        const lowCoverage =
+          !parsed.controlsIncomplete && ((parsed.elements.length < 3 && parsed.text.length > 200) || emptyPage);
         const recommendImage = parsed.hasVisualSurface || parsed.hasFrame || lowCoverage;
         const imageReason = parsed.hasVisualSurface
           ? "canvas-or-video"
@@ -1251,23 +1309,7 @@ export class BrowserCdpEngine {
             | "error.backend.browserTypingFocusMoved"
             | "error.backend.browserTypingFocusMovedWhileTyping"
             | "error.backend.browserTypingSubmitSkipped",
-        ) =>
-          Effect.forEach(
-            chain,
-            (link) =>
-              Effect.gen({ self: this }, function* () {
-                const focused = yield* this.#callOnNode(
-                  send,
-                  link.backendNodeId,
-                  HOLDS_FOCUS_FUNCTION,
-                  [],
-                  link.sessionId,
-                  link.contextId,
-                ).pipe(Effect.catch(() => Effect.succeed(false)));
-                if (focused !== true) return yield* browserFailure(new Error(sourceText(key)));
-              }),
-            { discard: true },
-          );
+        ) => this.#requireFocus(send, chain, sourceText(key));
         yield* browserSync(() => assertBeforeDeadline(deadline));
         onDispatch?.();
         yield* send("DOM.focus", { backendNodeId: resolved.backendNodeId }, resolved.sessionId);
@@ -1304,15 +1346,11 @@ export class BrowserCdpEngine {
         }
         yield* checkFocus("error.backend.browserTypingFocusMoved");
         yield* browserSync(() => assertBeforeDeadline(deadline));
-        const keyArrived = this.#callOnNode(
+        const keyChecks = this.#typedKeyChecks(
           send,
           resolved.backendNodeId,
-          TYPED_KEY_ARRIVED_FUNCTION,
-          [useEndKey === true ? 2 : 1],
+          useEndKey === true ? 2 : 1,
           resolved.sessionId,
-        ).pipe(
-          Effect.map((arrived) => arrived !== false),
-          Effect.catch(() => Effect.succeed(true)),
         );
         const multiline = /[\n\r]/.test(text);
         const pasted =
@@ -1325,14 +1363,7 @@ export class BrowserCdpEngine {
         }
         if (!pasted)
           yield* dispatchText(send, text, resolved.sessionId, {
-            keyArrived,
-            saveText: this.#callOnNode(
-              send,
-              resolved.backendNodeId,
-              SAVE_TYPED_TEXT_FUNCTION,
-              [],
-              resolved.sessionId,
-            ).pipe(Effect.asVoid),
+            ...keyChecks,
             beforeNext: (typed, total) =>
               browserSync(() => assertTypingProgressBeforeDeadline(deadline, typed, total)).pipe(
                 Effect.andThen(checkFocus("error.backend.browserTypingFocusMovedWhileTyping")),
@@ -2638,9 +2669,9 @@ export class BrowserCdpEngine {
       this.#viewDialogWatches -= 1;
     };
     let sequence = 0;
-    const pacer = createFramePacer<Omit<BrowserScreencastFrame, "sequence">>((frame) => {
+    const pacer = createFramePacer<{ data: string; width: number; height: number }>(({ data, width, height }) => {
       sequence += 1;
-      onFrame({ ...frame, sequence });
+      onFrame({ image: Buffer.from(data, "base64"), width, height, sequence });
     });
     const listener = (_event: unknown, method: string, params?: DynamicRecord | unknown, sessionId?: string): void => {
       if (method !== "Page.screencastFrame" || !isDynamicRecord(params)) return;
@@ -2652,7 +2683,7 @@ export class BrowserCdpEngine {
         .catch(() => undefined);
       if (!data) return;
       pacer.offer({
-        image: Buffer.from(data, "base64"),
+        data,
         width: Math.max(1, Math.round(numberValue(metadata?.deviceWidth))),
         height: Math.max(1, Math.round(numberValue(metadata?.deviceHeight))),
       });
@@ -3028,6 +3059,50 @@ export class BrowserCdpEngine {
     return yield* browserFailure(new Error(sourceText("error.backend.browserTypingFocusMoved")));
   });
 
+  readonly #requireFocus = Effect.fn("BrowserCdp.requireFocus")(function* (
+    this: BrowserCdpEngine,
+    send: SendCommand,
+    chain: ReadonlyArray<{ backendNodeId: number; sessionId: string | undefined; contextId: number }>,
+    message: string,
+  ) {
+    for (const link of chain) {
+      const focused = yield* this.#callOnNode(
+        send,
+        link.backendNodeId,
+        HOLDS_FOCUS_FUNCTION,
+        [],
+        link.sessionId,
+        link.contextId,
+      ).pipe(Effect.catch(() => Effect.succeed(false)));
+      if (focused !== true) return yield* browserFailure(new Error(message));
+    }
+  });
+
+  #typedKeyChecks(
+    send: SendCommand,
+    backendNodeId: number,
+    expectedKeys: number,
+    sessionId: string | undefined,
+    contextId?: number,
+  ) {
+    return {
+      keyArrived: this.#callOnNode(
+        send,
+        backendNodeId,
+        TYPED_KEY_ARRIVED_FUNCTION,
+        [expectedKeys],
+        sessionId,
+        contextId,
+      ).pipe(
+        Effect.map((arrived) => arrived !== false),
+        Effect.catch(() => Effect.succeed(true)),
+      ),
+      saveText: this.#callOnNode(send, backendNodeId, SAVE_TYPED_TEXT_FUNCTION, [], sessionId, contextId).pipe(
+        Effect.asVoid,
+      ),
+    };
+  }
+
   releaseViewButton(): void {
     this.#viewButton = null;
   }
@@ -3050,7 +3125,7 @@ export class BrowserCdpEngine {
             const result = yield* send("Page.navigate", { url });
             const errorText = stringValue(result.errorText);
             if (errorText) return yield* browserFailure(new Error(`Navigation failed: ${errorText}`));
-            yield* waitForLoading(this.#contents, WAIT_TIMEOUT_MS);
+            yield* this.#waitForLoadingKeepingCommittedDocument(WAIT_TIMEOUT_MS);
           }).pipe(
             Effect.ensuring(
               Effect.gen({ self: this }, function* () {
@@ -3265,12 +3340,21 @@ export class BrowserCdpEngine {
 
   #waitForDocumentReady(deadline: number): Effect.Effect<void, BrowserOperationError> {
     return Effect.gen({ self: this }, function* () {
-      if (this.#documentReady()) return;
+      if (this.#documentReady() || this.#readyWaitTimedOutDocument === this.#documentGeneration) return;
+      const documentGeneration = this.#documentGeneration;
       const ready = yield* waitForDocumentSignal(this.#contents, Math.max(1, deadline - Date.now()), () =>
         this.#documentReady(),
       );
-      if (!ready) yield* waitForLoading(this.#contents, 1);
+      if (ready) return;
+      this.#readyWaitTimedOutDocument = documentGeneration;
+      yield* this.#waitForLoadingKeepingCommittedDocument(1);
     });
+  }
+
+  #waitForLoadingKeepingCommittedDocument(timeoutMs: number): Effect.Effect<void, BrowserOperationError> {
+    return waitForLoading(this.#contents, timeoutMs, () => this.#committedDocument === this.#documentGeneration).pipe(
+      Effect.catchIf(isCommittedNavigationTimeout, () => Effect.void),
+    );
   }
 
   #waitForQuietRequests(since: number, deadline: number): Effect.Effect<void> {

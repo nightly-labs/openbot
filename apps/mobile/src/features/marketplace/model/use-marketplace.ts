@@ -118,6 +118,7 @@ export function useMarketplaceCatalog({
     search,
     pending,
     failed: (agents.isError && !agents.data) || (skills.isError && !skills.data) || mcpServers.isError,
+    retrying: agents.isFetching || skills.isFetching || mcpServers.isFetching,
     refetch: () => Promise.all([agents.refetch(), skills.refetch(), mcpServers.isError ? mcpServers.refetch() : null]),
     hasMore: agentsMore || skillsMore,
     loadingMore: agents.isFetchingNextPage || skills.isFetchingNextPage,

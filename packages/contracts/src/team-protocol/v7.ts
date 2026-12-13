@@ -1,5 +1,6 @@
 import { isDynamicRecord, isString } from "../runtime-values";
 import { isUuidV4 } from "../validation";
+import { teamRoutePathname } from "./route-pathname";
 import { TEAM_LOCAL_PROVIDERS_CAPABILITY } from "./v5";
 import {
   decodeTeamProtocolV7BaseHttpRequest,
@@ -60,10 +61,10 @@ export function decodeTeamProtocolV7HttpResponse(
 }
 
 function duplicateRoute(method: string, path: string): boolean {
-  const pathname = new URL(path, "http://openbot.invalid").pathname;
+  const pathname = teamRoutePathname(path);
   return method === "POST" && /^\/v1\/agents\/[^/]+\/duplicate$/u.test(pathname);
 }
 
 function agentPath(path: string): string {
-  return new URL(path, "http://openbot.invalid").pathname.replace(/\/duplicate$/u, "");
+  return teamRoutePathname(path).replace(/\/duplicate$/u, "");
 }

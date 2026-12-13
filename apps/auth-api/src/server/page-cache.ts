@@ -2,7 +2,23 @@ import { serverRequestLocale } from "../lib/request-locale-headers";
 import { siteUrlForPage } from "../lib/site-metadata";
 
 const PAGE_CACHE_NAME = "site-pages";
-const SHARED_PAGES = new Set(["/", "/app", "/app-preview"]);
+const SHARED_PAGES = new Set([
+  "/",
+  "/app",
+  "/app-preview",
+  "/brand",
+  "/changelog",
+  "/compare",
+  "/contact",
+  "/download",
+  "/guides",
+  "/news",
+  "/providers",
+  "/teams",
+]);
+const SHARED_PAGE_FAMILIES = /^\/(compare|download|guides|news|plugins|providers)\/[^/]+$/u;
+const LOCALIZED_SHARED_PAGES = /^\/[a-z]{2}\/(contact|teams)$/u;
+const PAGE_QUERY_KEYS: Readonly<Record<string, readonly string[]>> = { "/": ["ref"], "/changelog": ["platform"] };
 const KEY_PREFIX = "/__openbot-page-cache";
 const STORED_CACHE_CONTROL = "public, max-age=3600";
 const ORIGINAL_CACHE_CONTROL = "X-OpenBot-Page-Cache-Control";
@@ -15,10 +31,12 @@ export function sharedPageCache(
   context: Pick<ExecutionContext, "waitUntil"> | undefined,
 ) {
   if (!context || typeof caches === "undefined") return null;
-  const key = sharedPageKey(request, versionId);
-  if (!key) return null;
+  const page = sharedPage(request, versionId);
+  if (!page) return null;
+  const { key, render } = page;
   const cache = caches.open(PAGE_CACHE_NAME);
   return {
+    render,
     cached: async () => {
       const stored = await cache.then((pages) => pages.match(key)).catch(() => undefined);
       return stored ? servedPage(stored) : undefined;
@@ -30,13 +48,28 @@ export function sharedPageCache(
   };
 }
 
-function sharedPageKey(request: Request, versionId: string | undefined): Request | null {
+function sharedPage(request: Request, versionId: string | undefined): { key: Request; render: Request } | null {
   if (request.method !== "GET" || !versionId || request.headers.has("Authorization")) return null;
   const url = new URL(request.url);
-  if (!SHARED_PAGES.has(url.pathname) || url.search !== "") return null;
+  if (!isSharedPage(url.pathname) || readsQuery(url)) return null;
   const locale = serverRequestLocale(request.headers.get("Cookie"), request.headers.get("Accept-Language"));
   const site = encodeURIComponent(siteUrlForPage(url));
-  return new Request(new URL(`${KEY_PREFIX}/${encodeURIComponent(versionId)}/${site}/${locale}${url.pathname}`, url));
+  const key = new Request(
+    new URL(`${KEY_PREFIX}/${encodeURIComponent(versionId)}/${site}/${locale}${url.pathname}`, url),
+  );
+  if (url.search === "") return { key, render: request };
+  const clean = new URL(url);
+  clean.search = "";
+  return { key, render: new Request(clean, request) };
+}
+
+function isSharedPage(path: string): boolean {
+  return SHARED_PAGES.has(path) || SHARED_PAGE_FAMILIES.test(path) || LOCALIZED_SHARED_PAGES.test(path);
+}
+
+function readsQuery(url: URL): boolean {
+  const keys = PAGE_QUERY_KEYS[url.pathname] ?? [];
+  return keys.some((key) => url.searchParams.has(key));
 }
 
 function storablePage(response: Response): Response | null {

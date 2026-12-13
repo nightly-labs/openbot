@@ -19,6 +19,7 @@ export const messages = {
   "mobile.link.unavailable.title": "사용할 수 없는 링크",
   "mobile.link.unavailable.description":
     "이 링크가 올바르지 않거나, 더 이상 사용할 수 없거나, 모바일에서 지원되지 않아요.",
+  "mobile.link.unavailable.home": "홈으로",
   "mobile.link.template.signInTitle": "로그인하여 이 에이전트 추가",
   "mobile.link.template.signInDescription":
     "컴퓨터의 OpenBot에서 QR 코드를 스캔하세요. 그런 다음 에이전트를 추가하기 전에 확인할 수 있어요.",

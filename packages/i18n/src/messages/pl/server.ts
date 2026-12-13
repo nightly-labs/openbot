@@ -132,6 +132,19 @@ export const messages = {
     "Na tym komputerze możesz mieć najwyżej {limit} serwerów. Skasuj jeden, aby utworzyć kolejny.",
   "server.local.deleteConfirmTitle": "Skasować: {name}?",
   "server.local.deleteConfirmDescription": "OpenBot zatrzyma serwer i przeniesie jego agentów, czaty i pliki do kosza.",
+  "server.local.deleteDefaultDescription":
+    "OpenBot uruchomi się ponownie. Zachowa bazę danych, czaty i foldery agentów przez 30 dni, a potem przeniesie je do kosza systemowego. Pliki udostępnione, pobrane pliki i inne serwery pozostaną na miejscu.",
+  "server.local.pairingHost": "Mobile Connect korzysta z serwera {name}.",
+  "server.local.pairingUnavailable":
+    "Aby sparować telefon, wybierz serwer, którego jesteś właścicielem, lub zaloguj się na telefonie.",
+  "server.local.deletedDefault": "Usunięty serwer lokalny",
+  "server.local.retention": "Serwer możesz przywrócić przez 30 dni od usunięcia.",
+  "server.local.restore": "Przywróć serwer",
+  "server.local.restoreDescription":
+    "OpenBot przywróci pliki lokalne i uruchomi się ponownie. Może być konieczne ponowne zaproszenie członków.",
+  "server.local.discard": "Przenieś do kosza",
+  "server.local.discardDescription":
+    "OpenBot przeniesie teraz pliki do kosza systemowego. Nie będzie można przywrócić tego serwera w OpenBot.",
   "server.local.deleting": "Kasowanie serwera…",
   "server.local.deletedTitle": "Skasowano: {name}",
   "server.install.title": "Nowy serwer na innym komputerze",
@@ -373,6 +386,10 @@ export const messages = {
   "server.settings.experimentalEmail": "Poczta",
   "server.settings.experimentalEmailDescription":
     "Pokaż stronę Poczta wszystkim członkom i sprawdzaj nowe wiadomości w skrzynkach. Po wyłączeniu konta zostają.",
+  "server.settings.experimentalEmailDefault": "Domyślna skrzynka",
+  "server.settings.experimentalEmailDefaultDescription":
+    "Strona poczty otwiera się na tej skrzynce. Aplikacje z wcześniejszej wersji pokazują tylko tę skrzynkę.",
+  "server.settings.experimentalMailboxEmpty": "Najpierw połącz skrzynkę.",
   "server.settings.agentDefaultsTitle": "Ustawienia domyślne agentów",
   "server.settings.threadsCard": "Wątki i strefa czasowa",
   "server.settings.creditsCard": "Kredyty",
@@ -434,6 +451,8 @@ export const messages = {
   "server.settings.signalHomePlaceSanJose2": "San Jose 2",
   "server.settings.signalHomePlaceSydney": "Sydney",
   "server.settings.signalHomePlaceSingapore": "Singapur",
+  "server.settings.signalHomePlaceTokyo": "Tokio",
+  "server.settings.signalHomePlaceSaoPaulo": "São Paulo",
   "server.settings.voiceModel.section": "Rozpoznawanie mowy",
   "server.settings.voiceModel.description":
     "Agenci na tym serwerze używają tego modelu, aby transkrybować dźwięk filmów bez napisów.",
@@ -830,6 +849,16 @@ export const messages = {
     "Naturalny: agenci wysyłają krótkie aktualizacje podczas pracy, a czat je pokazuje. Klasyczny: agenci odpowiadają raz, gdy skończą.",
   "server.settings.responseStyleNatural": "Naturalny",
   "server.settings.responseStyleClassic": "Klasyczny",
+  "server.settings.customBehavior": "Własne zachowanie",
+  "server.settings.customBehaviorDescription":
+    "Powiedz każdemu agentowi o sobie i o tym, jak ma się zachowywać. Agenci używają tych tekstów też w czatach każdego członka tego serwera.",
+  "server.settings.aboutUser": "O mnie",
+  "server.settings.aboutUserResize": "Zmień rozmiar pola O mnie",
+  "server.settings.aboutUserPlaceholder": "Twoje imię, praca i to, co agenci muszą o Tobie wiedzieć.",
+  "server.settings.sharedRules": "Zasady dla każdego agenta",
+  "server.settings.sharedRulesResize": "Zmień rozmiar zasad",
+  "server.settings.sharedRulesPlaceholder": "Na przykład: pisz po brytyjsku. Zapytaj, zanim wyślesz e-mail.",
+  "server.settings.sharedInstructionsLoadFailed": "Nie udało się wczytać pola O mnie i zasad.",
   "server.settings.personalityLoadFailed": "Nie udało się wczytać osobowości serwera.",
   "server.ownerTransfer.title": "Własność",
   "server.ownerTransfer.ownerTitle": "Jesteś właścicielem tego serwera",

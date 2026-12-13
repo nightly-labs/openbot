@@ -30,7 +30,10 @@ import {
 } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
 import { LIVE_VOICE_ACCOUNT_CAPABILITY } from "@openbot/contracts/team-protocol/live-voice-account-v1";
 import { PROVIDER_ACCOUNT_CODE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-code-v1";
-import { PROVIDER_ACCOUNT_KEYS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-keys-v1";
+import {
+  PROVIDER_ACCOUNT_API_KEYS_CAPABILITY,
+  PROVIDER_ACCOUNT_KEYS_CAPABILITY,
+} from "@openbot/contracts/team-protocol/provider-account-keys-v1";
 import { PROVIDER_ACCOUNT_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-models-v1";
 import { PROVIDER_ACCOUNT_POOL_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-models-v1";
 import { PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-strategy-v1";
@@ -143,6 +146,7 @@ import { remoteProviderRuntimes } from "../provider-updates/remote-provider-runt
 import { remoteAdminServer, serverCanAdminister, serverSupportsCapability } from "../servers/server-capabilities";
 import type { HostProviderSettings } from "../settings/ProviderSettingsSection";
 import { hostProviderKeyApi } from "../settings/provider-key-api";
+import { endpointWaitAgentNames } from "../settings/stores/general-store";
 import { webProviderRelay } from "./web-provider-relay";
 
 const CODE_LOGIN_POLL_MS = 3000;
@@ -684,12 +688,14 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
             connectWithCode: async (provider: AgentProviderId, accountId: string | null) =>
               connection.connectAccountWithCode(provider, accountId),
             pasteCodeSignIn: serverSupportsCapability(options.server(), "providers-v3"),
+            antigravityCodeSignIn: serverSupportsCapability(options.server(), "antigravity-account-code-sign-in-v1"),
           }
         : {}),
       ...(remoteAdminServer(options.server(), PROVIDER_ACCOUNT_KEYS_CAPABILITY)?.id === id
         ? {
             connectKey: (provider: AgentProviderId, accountId: string | null, key: string) =>
               changed(admin.connectAccountKey({ provider, accountId, key }, id)),
+            apiKeyAccounts: remoteAdminServer(options.server(), PROVIDER_ACCOUNT_API_KEYS_CAPABILITY)?.id === id,
           }
         : {}),
     };
@@ -798,6 +804,9 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
             .map((agent) => agent.name),
         ]),
       );
+    },
+    get providerEndpointWaits() {
+      return endpointWaitAgentNames(status(), options.agents());
     },
     get providerAccountUsers() {
       const host = hostAccounts.host();

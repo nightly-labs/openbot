@@ -1,5 +1,6 @@
 export interface ObjectRestoreState {
   readonly tables: Record<string, number>;
+  readonly tableDigests: Record<string, string>;
   readonly digest: string;
   readonly alarm: number | null;
 }
@@ -23,20 +24,35 @@ function hex(bytes: ArrayBuffer): string {
   return [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+async function sha256(lines: readonly string[]): Promise<string> {
+  return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(lines.join("\n"))));
+}
+
+function tableRows(storage: DurableObjectStorage): [string, string[]][] {
+  return storage.sql
+    .exec<{ name: string }>(USER_TABLES)
+    .toArray()
+    .map(({ name }) => [
+      name,
+      storage.sql
+        .exec(`SELECT * FROM ${quotedName(name)}`)
+        .toArray()
+        .map((row) => JSON.stringify(row))
+        .sort(),
+    ]);
+}
+
 async function objectRestoreState(storage: DurableObjectStorage): Promise<ObjectRestoreState> {
+  const read = tableRows(storage);
+  const alarm = await storage.getAlarm();
   const tables: Record<string, number> = {};
-  const lines: string[] = [];
-  for (const { name } of storage.sql.exec<{ name: string }>(USER_TABLES).toArray()) {
-    const rows = storage.sql
-      .exec(`SELECT * FROM ${quotedName(name)}`)
-      .toArray()
-      .map((row) => JSON.stringify(row))
-      .sort();
+  const tableDigests: Record<string, string> = {};
+  for (const [name, rows] of read) {
     tables[name] = rows.length;
-    lines.push(name, ...rows);
+    tableDigests[name] = await sha256(rows);
   }
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(lines.join("\n")));
-  return { tables, digest: hex(digest), alarm: await storage.getAlarm() };
+  const digest = await sha256(read.flatMap(([name, rows]) => [name, ...rows]));
+  return { tables, tableDigests, digest, alarm };
 }
 
 export async function objectRestorePoint(

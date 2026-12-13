@@ -1,6 +1,6 @@
 import { homedir } from "node:os";
 import { basename } from "node:path";
-import { isString } from "@openbot/contracts/runtime-values";
+import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
 import { bridgedToolName, getArray, getRecord, getString, isRecord, type ThreadItem } from "../protocol";
@@ -63,7 +63,7 @@ function codexActionLabel(item: ThreadItem): string | null {
   }
 }
 
-function shellCommand(item: ThreadItem): string | null {
+export function shellCommand(item: DynamicRecord): string | null {
   const command = getString(item, "command");
   if (command) return command;
   if (getString(item, "toolKind") !== "execute") return null;

@@ -8,6 +8,7 @@ import { resolvePiCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { type AppServerNotification, getRecord, getString } from "../src/backend/protocol";
 import { requireProviderDriver } from "../src/backend/provider-drivers";
+import { completeLines } from "./complete-lines";
 import { stopClients } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/pi-prompt-settings-bench");
@@ -179,7 +180,7 @@ async function wrapper(folder: string, extra: string[], bridge?: BridgeChange): 
 }
 
 async function readMeasures(file: string): Promise<RequestReport[]> {
-  const lines = (await readFile(file, "utf8").catch(() => "")).split("\n").filter(Boolean);
+  const lines = completeLines(await readFile(file, "utf8").catch(() => "")).filter(Boolean);
   const requests: RequestReport[] = [];
   for (const line of lines) {
     const record = JSON.parse(line);

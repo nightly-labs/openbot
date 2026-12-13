@@ -154,6 +154,26 @@ export function settleQuietChannelTurn(snapshot: ConversationSnapshot, turnId: s
   return true;
 }
 
+export function isNoUpdateMarkerText(message: ConversationMessage): boolean {
+  if (message.author !== "assistant" || !isTextAnswer(message)) return false;
+  const text = message.text.trim();
+  return message.status === "streaming" ? text !== "" && mayBecomeNoUpdateAnswer(text) : isNoUpdateAnswer(text);
+}
+
+export function dropNoUpdateAnswers(snapshot: ConversationSnapshot, turnId: string): boolean {
+  const ownAnswer = (message: ConversationMessage) => message.author === "assistant" && message.turnId === turnId;
+  const before = snapshot.messages.length;
+  for (let index = snapshot.messages.length - 1; index >= 0; index -= 1) {
+    const message = snapshot.messages[index];
+    if (message && ownAnswer(message) && isTextAnswer(message) && isNoUpdateAnswer(message.text))
+      snapshot.messages.splice(index, 1);
+  }
+  return (
+    snapshot.messages.length < before &&
+    !snapshot.messages.some((message) => ownAnswer(message) && !isWorkNote(message) && carriesContent(message))
+  );
+}
+
 export function writesNoAnswer(snapshot: ConversationSnapshot, turnId: string): boolean {
   return snapshot.messages.every(
     (message) =>

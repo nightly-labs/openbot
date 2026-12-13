@@ -7,7 +7,6 @@ export const messages = {
     "이 서버에 에이전트를 설치해요. 런타임을 제거해도 에이전트 설정, 자격 증명, 대화는 유지돼요.",
   "customProvider.registry.search": "레지스트리 검색",
   "customProvider.registry.empty": "검색과 일치하는 에이전트가 없어요.",
-  "customProvider.registry.agentId": "사용자 지정 에이전트 ID",
   "customProvider.registry.install": "설치",
   "customProvider.registry.update": "업데이트",
   "customProvider.registry.remove": "런타임 제거",

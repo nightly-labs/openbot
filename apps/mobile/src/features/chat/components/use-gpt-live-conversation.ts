@@ -7,16 +7,16 @@ import {
 } from "@openbot/contracts/team-protocol/live-voice-v1";
 import { matchingSourceKeys } from "@openbot/i18n/source";
 import { useEffect, useRef, useState } from "react";
-import { Alert } from "react-native";
 import { type SharedValue, useSharedValue, withTiming } from "react-native-reanimated";
 import type { MediaStream, MediaStreamTrack, RTCPeerConnection } from "react-native-webrtc";
 import { scheduleOnRN } from "react-native-worklets";
-import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { showFailureAlert, showWarningAlert } from "@/features/analytics/failure-reports";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { liveVoiceWebRtc } from "@/features/voice/model/live-voice-webrtc";
 import { speechNative } from "@/features/voice/model/speech-native";
 import { subscribeLiveVoiceEvents } from "@/features/workspace/model/live-voice-events";
 import { haptics } from "@/shared/lib/haptics";
+import { showPermissionSheet } from "@/shared/lib/state-feedback";
 import { currentText } from "@/shared/lib/text";
 import { gptLiveCaption, gptLiveLevel, gptLiveTurn } from "../model/gpt-live-conversation";
 import type { LiveConversationPhase } from "../model/live-conversation";
@@ -217,7 +217,6 @@ function createController({
   function failWithAlert(title: string, caption: string, detail: string, error: unknown): void {
     fail(caption);
     if (detail === caption) return;
-    void haptics.notification("error");
     showFailureAlert(error, "voice", title, detail);
   }
 
@@ -229,11 +228,11 @@ function createController({
     setState(() => CLOSED);
     codexMissing(input().serverId);
     const text = currentText();
-    Alert.alert(
+    showWarningAlert(
+      "voice",
       text.t("mobile.chat.liveVoice.gptCodexMissingTitle"),
       text.t("mobile.chat.liveVoice.gptCodexMissing"),
-      [{ text: text.t("common.continue"), onPress: () => input().onPhoneVoice() }],
-      { cancelable: false },
+      [{ text: text.t("common.continue"), style: "cancel", onPress: () => input().onPhoneVoice() }],
     );
   }
 
@@ -317,6 +316,7 @@ function createController({
         failure_code: denied ? "permission_denied" : "operation_failed",
       });
       fail(currentText().t(denied ? "mobile.chat.liveVoice.gptMicrophoneOff" : "mobile.chat.liveVoice.gptFailed"));
+      if (denied) showPermissionSheet("microphone");
       return;
     }
     if (own !== generation) {

@@ -43,6 +43,16 @@ export const messages = {
     "公開する前に、ルーティン「{name}」からシークレットまたはメールアドレスを削除してください。",
   "error.marketplace.secretInSkill":
     "公開する前に、スキル「{name}」からシークレットまたはメールアドレスを削除してください。",
+  "error.marketplace.savedSecretInName":
+    "名前の単語が、OpenBot が保持しているパスワードなどのシークレットと同じか、それを含んでいます。その単語かシークレットを変更してから、もう一度公開してください。",
+  "error.marketplace.savedSecretInTitle":
+    "タイトルの単語が、OpenBot が保持しているパスワードなどのシークレットと同じか、それを含んでいます。その単語かシークレットを変更してから、もう一度公開してください。",
+  "error.marketplace.savedSecretInInstructions":
+    "指示の単語が、OpenBot が保持しているパスワードなどのシークレットと同じか、それを含んでいます。その単語かシークレットを変更してから、もう一度公開してください。",
+  "error.marketplace.savedSecretInRoutine":
+    "ルーティン「{name}」の単語が、OpenBot が保持しているパスワードなどのシークレットと同じか、それを含んでいます。その単語かシークレットを変更してから、もう一度公開してください。",
+  "error.marketplace.savedSecretInSkill":
+    "スキル「{name}」の単語が、OpenBot が保持しているパスワードなどのシークレットと同じか、それを含んでいます。その単語かシークレットを変更してから、もう一度公開してください。",
   "error.marketplace.catalogLoadFailed": "マーケットプレイスを読み込めませんでした。もう一度お試しください。",
   "error.marketplace.templateUnreadable":
     "この共有エージェントを読み取れませんでした。所有者が削除した可能性があります。",

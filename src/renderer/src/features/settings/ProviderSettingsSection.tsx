@@ -52,14 +52,15 @@ import {
   type ProviderKeyApi,
 } from "@openbot/ui/features/settings/OpenCodeKeyDialog";
 import {
-  type ProviderClaudeCompactWindow,
   type ProviderClaudeUserSetup,
+  type ProviderCompactionSize,
   type ProviderDefaultChoice,
   type ProviderEnvironmentControl,
   type ProviderModelVisibilityControl,
   type ProviderPromptCache,
   type ProviderSettingsDetail,
   ProviderSettingsPage,
+  type ProviderSwitchSetting,
 } from "@openbot/ui/features/settings/ProviderSettingsPage";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
@@ -68,15 +69,16 @@ import { ProviderSignInDialogs } from "../../components/ProviderSignInDialogs";
 import type { ProviderConnectionApi } from "../../components/provider-connection-api";
 import { useLayout } from "../../layout";
 import { createCustomProviderHostState } from "../custom-providers/custom-provider-host-state";
-import {
-  createProviderClaudeCompactWindow,
-  type ProviderClaudeCompactWindowSource,
-} from "./provider-claude-compact-window";
 import { createProviderClaudeUserSetup, type ProviderClaudeUserSetupSource } from "./provider-claude-user-setup";
+import {
+  createProviderContextCompactionSizes,
+  type ProviderContextCompactionSizesSource,
+} from "./provider-context-compaction-sizes";
 import { createProviderEnvironment, type ProviderEnvironmentSource } from "./provider-environment";
 import { createHostDefaultProvider, type HostDefaultProviderSource } from "./provider-host-default";
 import { createProviderModelVisibility, type ProviderModelVisibilitySource } from "./provider-model-visibility";
 import { createProviderPromptCache, type ProviderPromptCacheSource } from "./provider-prompt-cache";
+import { createProviderPromptSuggestions, type ProviderPromptSuggestionsSource } from "./provider-prompt-suggestions";
 import { createSettingsGeneralStore, type SettingsGeneralStore } from "./stores/general-store";
 
 interface DefaultProviderSettings extends Pick<AppSetupState, "preferredProvider" | "preferredModel"> {
@@ -118,7 +120,8 @@ interface ProviderSettingsSectionProps {
   onDetailChange?: ((detail: ProviderSettingsDetail | null) => void) | undefined;
   promptCache?: ProviderPromptCache | undefined;
   claudeUserSetup?: ProviderClaudeUserSetup | undefined;
-  claudeCompactWindow?: ProviderClaudeCompactWindow | undefined;
+  promptSuggestions?: ProviderSwitchSetting | undefined;
+  compactionSize?: ((provider: AgentProviderId) => ProviderCompactionSize | undefined) | undefined;
   environment?: ((provider: AgentProviderId) => ProviderEnvironmentControl | undefined) | undefined;
   modelVisibility?: ((provider: AgentProviderId) => ProviderModelVisibilityControl) | undefined;
 }
@@ -296,7 +299,8 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
         onDetailChange={props.onDetailChange}
         promptCache={props.promptCache}
         claudeUserSetup={props.claudeUserSetup}
-        claudeCompactWindow={props.claudeCompactWindow}
+        promptSuggestions={props.promptSuggestions}
+        compactionSize={props.compactionSize}
         environment={props.environment}
         modelVisibility={props.modelVisibility}
         footer={
@@ -318,7 +322,15 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
               )}
             </Show>
             <Show when={props.acpRegistry} keyed>
-              {(api) => <AcpRegistrySettings api={api} />}
+              {(api) => (
+                <AcpRegistrySettings
+                  api={api}
+                  takenAgentIds={[
+                    ...(props.takenAgentIds ?? []),
+                    ...(props.customAgents?.agents.map((agent) => agent.id) ?? []),
+                  ]}
+                />
+              )}
             </Show>
             <Show when={props.customAgents}>{(api) => <CustomAgentSettings api={api()} />}</Show>
             {props.detectionSettings}
@@ -504,6 +516,7 @@ export interface HostProviderSettings {
   onChooseInstalledCli?: ((provider: ManagedProviderId, installed: boolean) => void | Promise<void>) | undefined;
   offProviders?: readonly AgentProviderId[] | undefined;
   providerUsers?: Partial<Record<AgentProviderId, readonly string[]>> | undefined;
+  providerEndpointWaits?: Partial<Record<AgentProviderId, readonly string[]>> | undefined;
   providerAccountUsers?: Partial<Record<AgentProviderId, Readonly<Record<string, readonly string[]>>>> | undefined;
   accountActions?: ProviderAccountActions | undefined;
   onSetProviderOn?: ((provider: AgentProviderId, on: boolean) => void | Promise<void>) | undefined;
@@ -538,7 +551,8 @@ export function HostProviderSettingsPanel(
     onDetailChange?: ((detail: ProviderSettingsDetail | null) => void) | undefined;
     promptCache?: ProviderPromptCacheSource | undefined;
     claudeUserSetup?: ProviderClaudeUserSetupSource | undefined;
-    claudeCompactWindow?: ProviderClaudeCompactWindowSource | undefined;
+    promptSuggestions?: ProviderPromptSuggestionsSource | undefined;
+    compactionSizes?: ProviderContextCompactionSizesSource | undefined;
     providerEnvironment?: ProviderEnvironmentSource | undefined;
     modelVisibility?: ProviderModelVisibilitySource | undefined;
     hostDefaultProvider?: HostDefaultProviderSource | undefined;
@@ -557,8 +571,12 @@ export function HostProviderSettingsPanel(
     () => props.claudeUserSetup,
     () => props.agentStatus,
   );
-  const claudeCompactWindow = createProviderClaudeCompactWindow(
-    () => props.claudeCompactWindow,
+  const promptSuggestions = createProviderPromptSuggestions(
+    () => props.promptSuggestions,
+    () => props.agentStatus,
+  );
+  const compactionSize = createProviderContextCompactionSizes(
+    () => props.compactionSizes,
     () => props.agentStatus,
   );
   const environment = createProviderEnvironment(
@@ -595,6 +613,9 @@ export function HostProviderSettingsPanel(
     },
     get providerUsers() {
       return props.providerUsers;
+    },
+    get providerEndpointWaits() {
+      return props.providerEndpointWaits;
     },
     get providerAccountUsers() {
       return props.providerAccountUsers;
@@ -636,7 +657,8 @@ export function HostProviderSettingsPanel(
         onDetailChange={props.onDetailChange}
         promptCache={promptCache()}
         claudeUserSetup={claudeUserSetup()}
-        claudeCompactWindow={claudeCompactWindow()}
+        promptSuggestions={promptSuggestions()}
+        compactionSize={compactionSize()}
         environment={environment()}
         modelVisibility={modelVisibility()}
         detectionSettings={

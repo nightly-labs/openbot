@@ -35,8 +35,19 @@ const meta = {
       cancel: async () => undefined,
       remove: async () => undefined,
     },
+    takenAgentIds: ["python-example"],
   },
 } satisfies Meta<typeof AcpRegistrySettings>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const SearchAndUpdate: Story = {};
+export const InstallFailed: Story = {
+  args: {
+    api: {
+      ...meta.args.api,
+      install: async () => {
+        throw new Error("Install Node.js (npm) on the host before you install this agent.");
+      },
+    },
+  },
+};

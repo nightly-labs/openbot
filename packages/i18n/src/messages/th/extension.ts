@@ -9,6 +9,16 @@ export const messages = {
   "extension.signIn.cancelled": "ยกเลิกการลงชื่อเข้าใช้แล้ว",
   "extension.signIn.failed": "ลงชื่อเข้าใช้ไม่สำเร็จ",
   "extension.signIn.sessionFailed": "ไม่สามารถตรวจสอบเซสชันนี้ได้",
+  "extension.signIn.unreachable":
+    "OpenBot เชื่อมต่อกับ {host} จากเบราว์เซอร์นี้ไม่ได้ ตรวจสอบว่าส่วนขยายเข้าถึง {host} ได้ในการตั้งค่าการเข้าถึงเว็บไซต์ และไม่มีไฟร์วอลล์ VPN หรือนโยบายของบริษัทบล็อกไว้ แล้วลองอีกครั้ง",
+  "extension.signIn.accessOff": "Chrome บล็อก OpenBot",
+  "extension.signIn.accessOffDetail": "การเข้าถึง {host} ปิดอยู่",
+  "extension.signIn.allow": "อนุญาต",
+  "extension.signIn.cannotReach": "เชื่อมต่อ OpenBot ไม่ได้",
+  "extension.signIn.tipVpn": "ปิด VPN หรือพร็อกซี",
+  "extension.signIn.tipIt": "ขอให้ฝ่ายไอทีอนุญาต {host}",
+  "extension.signIn.tipFirewall": "อนุญาต Chrome ในไฟร์วอลล์",
+  "extension.signIn.connected": "เชื่อมต่อกับ OpenBot แล้ว",
   "extension.signIn.companyUnsupported": "อีเมลนี้ลงชื่อเข้าใช้ผ่านบริษัทของคุณ ย้อนกลับแล้วใช้ ลงชื่อเข้าใช้ด้วย openbot.run",
   "extension.connection.connecting": "กำลังเชื่อมต่อกับ {server}…",
   "extension.connection.offline": "{server} ออฟไลน์",
@@ -76,6 +86,11 @@ export const messages = {
   "extension.x.droppedBody": "เซิร์ฟเวอร์ของคุณออฟไลน์นานเกินไป ส่งโพสต์ไปยังเอเจนต์ X ของคุณอีกครั้งจาก X",
   "extension.x.signedOut": "ลงชื่อเข้าใช้ส่วนขยาย OpenBot ก่อน",
   "extension.x.noAgent": "ติดตั้งเอเจนต์ X จากมาร์เก็ตเพลสบนเซิร์ฟเวอร์ของคุณก่อน",
+  "extension.x.blocked.signedOut": "เอเจนต์ X ของคุณจะไม่ได้รับการตอบกลับนี้ คลิกไอคอน OpenBot ในแถบเครื่องมือ Chrome แล้วลงชื่อเข้าใช้",
+  "extension.x.blocked.noAgent":
+    "เอเจนต์ X ของคุณจะไม่ได้รับการตอบกลับนี้ เซิร์ฟเวอร์ที่ส่วนขยายใช้ไม่มีเอเจนต์ X คลิกไอคอน OpenBot แล้วเลือกเซิร์ฟเวอร์ที่มีเอเจนต์ X หรือเพิ่มเอเจนต์ X จากมาร์เก็ตเพลส",
+  "extension.x.blocked.offline":
+    "เอเจนต์ X ของคุณจะไม่ได้รับการตอบกลับนี้ เพราะตอนนี้ส่วนขยายใช้เซิร์ฟเวอร์ของคุณไม่ได้ คลิกไอคอน OpenBot เพื่อดูสาเหตุ",
   "extension.x.message.empty": "อ่านโพสต์นี้จาก X",
   "extension.x.message.answering": "โพสต์ที่ฉันตอบบน X:",
   "extension.x.message.before": "ก่อนหน้านี้ในบทสนทนา:",

@@ -28,12 +28,12 @@ import {
 } from "@openbot/team-client/live-activity-props";
 import { encodeLiveActivityBytes } from "@openbot/team-client/live-activity-seal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { useLiveActivitiesPreference } from "@/features/settings/model/live-activities";
 import {
   effectiveServerNotificationSetting,
+  mutedAgentIds,
   useSyncedNotificationLevels,
 } from "@/features/settings/model/notification-levels";
 import {
@@ -45,6 +45,7 @@ import type { LiveWorkspaceStore } from "@/features/workspace/model/live-workspa
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
 import { isAndroid } from "@/shared/lib/platform";
 import { usePushEnvironment } from "@/shared/lib/push-environment";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentLocale, currentText } from "@/shared/lib/text";
 import { agentLiveActivity } from "./agent-live-activity";
 import type { AgentLiveActivityNative } from "./agent-live-activity.types";
@@ -52,9 +53,12 @@ import {
   emptyLiveActivityDismissals,
   type LiveActivityDismissals,
   type LiveActivityFailure,
+  type LiveActivityUnread,
   loadLiveActivityDismissals,
   sameLiveActivityFailure,
   saveLiveActivityDismissals,
+  stillDismissedUnread,
+  unreadAllDismissed,
 } from "./model/live-activity-dismissals";
 import { useLiveActivityHost } from "./model/live-activity-host";
 import { liveActivityHostKeys, loadLiveActivitySecret, resetLiveActivitySecret } from "./model/live-activity-keys";
@@ -72,9 +76,13 @@ const STALE_AFTER_BACKGROUND_MS = 5 * 60 * 1000;
 const PUBLISH_DELAY_MS = 1000;
 const BACKGROUND_PUBLISH_INTERVAL_MS = 1000;
 const BLOUBS_PER_PAUSE = 4;
+const AVATAR_PRUNE_DELAY_MS = 60_000;
 const AWAY_COLOR_MOOD: LiveActivityMood = "idle";
 const MAX_TIMER_MS = 2_147_483_647;
 const PUSH_ROUTES = isAndroid ? ANDROID_LIVE_ACTIVITY_PUSH_ROUTES : LIVE_ACTIVITY_PUSH_ROUTES;
+const REQUEST_MODES: ReadonlySet<string> = new Set(["question", "approval", "takeover"]);
+
+type ConfirmingEvent = "any" | "runtime-snapshot";
 
 type BloubAgent = Pick<DynamicIslandAgentIdentity, "avatarSeed" | "avatarHue" | "avatarColor">;
 
@@ -118,6 +126,9 @@ export function useLiveActivity({
   secretRef.current = secret;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const received = useRef(false);
+  const unconfirmed = useRef(new Map<string, ConfirmingEvent>());
+  const [waitingServers, setWaitingServers] = useState<ReadonlyMap<string, ConfirmingEvent>>(() => new Map());
+  const showUnconfirmed = useCallback(() => setWaitingServers(new Map(unconfirmed.current)), []);
   const serverIds = useMemo(() => servers.map((server) => server.id), [servers]);
   const serverOrder = useRef<string[]>([]);
   serverOrder.current = activeServerId
@@ -156,6 +167,7 @@ export function useLiveActivity({
 
   const dismissals = useRef<LiveActivityDismissals | null>(null);
   const shownFailures = useRef(new WeakMap<AgentLiveActivityProps, LiveActivityFailure>());
+  const shownUnread = useRef(new WeakMap<AgentLiveActivityProps, LiveActivityUnread[]>());
   const savedDismissals = useCallback(() => {
     dismissals.current ??= loadLiveActivityDismissals();
     return dismissals.current;
@@ -190,23 +202,31 @@ export function useLiveActivity({
           const pushServer = pushServerRef.current;
           const otherServerPushes = !foregroundRef.current && pushServer !== null && pushServer !== failure?.serverId;
           const shown = failure && startedAt !== null && !otherServerPushes ? { failure, startedAt } : null;
+          const unread = props ? shownUnread.current.get(props) : undefined;
+          const shownUnreadNow = unread && startedAt !== null ? { unread, startedAt } : null;
           const saved = savedDismissals();
-          if (JSON.stringify(shown) === JSON.stringify(saved.shown)) return;
-          updateDismissals({ ...saved, shown });
+          if (JSON.stringify([shown, shownUnreadNow]) === JSON.stringify([saved.shown, saved.shownUnread])) return;
+          updateDismissals({ ...saved, shown, shownUnread: shownUnreadNow });
         },
         dismissed: (startedAt) => {
           if (disposed.current) return;
           const saved = savedDismissals();
+          const swipedAt = (shownAt: number) =>
+            (startedAt === null || startedAt === shownAt) && Date.now() - shownAt < RESTART_AFTER_MS;
           const shown = saved.shown;
-          const swiped =
-            shown !== null &&
-            (startedAt === null || startedAt === shown.startedAt) &&
-            Date.now() - shown.startedAt < RESTART_AFTER_MS;
-          if (swiped) {
-            const known = saved.dismissed.some((failure) => sameLiveActivityFailure(failure, shown.failure));
-            updateDismissals({ shown: null, dismissed: known ? saved.dismissed : [...saved.dismissed, shown.failure] });
-            hideDismissedFailures();
+          const swiped = shown !== null && swipedAt(shown.startedAt);
+          const unread = saved.shownUnread;
+          const swipedUnread = unread !== null && swipedAt(unread.startedAt);
+          if (swiped || swipedUnread) {
+            const known = swiped && saved.dismissed.some((failure) => sameLiveActivityFailure(failure, shown.failure));
+            updateDismissals({
+              shown: swiped ? null : saved.shown,
+              dismissed: swiped && !known ? [...saved.dismissed, shown.failure] : saved.dismissed,
+              shownUnread: swipedUnread ? null : saved.shownUnread,
+              dismissedUnread: swipedUnread ? unread.unread : saved.dismissedUnread,
+            });
           }
+          if (swiped) hideDismissedFailures();
           void Promise.resolve().then(() => publishRef.current());
         },
       });
@@ -216,10 +236,21 @@ export function useLiveActivity({
   );
 
   const keptAvatars = useRef(0);
+  const drawingAvatars = useRef(0);
+  const avatarsListed = useRef(false);
   const keepAvatars = useCallback(() => {
+    if (!avatarsListed.current || drawingAvatars.current > 0) return;
     keptAvatars.current = avatars.current.size;
     live?.native.removeAvatars(new Set([...avatars.current.values()].filter((file) => file !== null)));
   }, [live]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      avatarsListed.current = true;
+      keepAvatars();
+    }, AVATAR_PRUNE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [keepAvatars]);
 
   const publishRef = useRef<() => void>(() => undefined);
   const drawBloub = useCallback(
@@ -228,11 +259,13 @@ export function useLiveActivity({
       const color = agent.avatarColor ?? null;
       const file = liveActivityBloubFile(agent.avatarSeed, agent.avatarHue, mood, color);
       if (avatars.current.has(file)) return;
-      if (live.native.hasAvatar(file)) {
+      avatars.current.set(file, null);
+      if (await live.native.hasAvatar(file)) {
+        if (disposed.current) return;
         avatars.current.set(file, file);
+        publishRef.current();
         return;
       }
-      avatars.current.set(file, null);
       let written: string | null = null;
       try {
         const dataUrl = await live.native.renderBloub(agent.avatarSeed, agent.avatarHue, mood, color);
@@ -287,30 +320,49 @@ export function useLiveActivity({
       if (!force && hostOwnsShownActivity()) return;
       const shownOrder = serverOrder.current.filter((serverId) => !hiddenServers.has(serverId));
       const presentation = live.coordinator.presentation(shownOrder);
-      const { unreadAgentIds, unreadCounts } = liveState.get();
+      if (REQUEST_MODES.has(presentation.mode) && unconfirmed.current.has(presentation.serverId)) return;
+      const { unreadAgentIds, unreadCounts, firstUnreadMessageIds } = liveState.get();
       const unread = new Set(unreadAgentIds);
       const servers = new Set(shownOrder);
+      const unreadAgents = agentsRef.current
+        .filter(
+          (agent) =>
+            unread.has(agent.id) &&
+            servers.has(agent.serverId) &&
+            !live.coordinator.mutedAgentIds(agent.serverId).has(agent.id),
+        )
+        .map((agent) => ({
+          id: agent.id,
+          serverId: agent.serverId,
+          name: agent.name,
+          avatarSeed: agent.avatarSeed,
+          avatarHue: agent.avatarHue,
+          avatarUrl: agent.avatarUrl ?? null,
+          count: Math.max(1, unreadCounts[agent.id] ?? 1),
+        }));
+      const unreadNow = unreadAgents.map((agent) => ({
+        serverId: agent.serverId,
+        agentId: agent.id,
+        count: agent.count,
+        firstMessageId: firstUnreadMessageIds[agent.id] ?? null,
+      }));
+      const activitySync = syncFor(live.native);
+      const savedSwipes = savedDismissals();
+      const dismissedUnread = stillDismissedUnread(savedSwipes.dismissedUnread, unreadNow);
+      if (JSON.stringify(dismissedUnread) !== JSON.stringify(savedSwipes.dismissedUnread)) {
+        updateDismissals({ ...savedSwipes, dismissedUnread });
+      }
+      const cardShown = live.native.starter.getInstances().some((activity) => activity.isActive());
+      if (presentation.mode === "message" && !cardShown && unreadAllDismissed(dismissedUnread, unreadNow)) {
+        void activitySync.show(null);
+        return;
+      }
       const props = liveActivityView(presentation, {
         t: currentText().t,
         agentColor: (agent) =>
           avatarHeadColor(agent.avatarSeed, agent.avatarHue, agentAvatarColor(presentation.serverId, agent)),
         avatar,
-        unreadAgents: agentsRef.current
-          .filter(
-            (agent) =>
-              unread.has(agent.id) &&
-              servers.has(agent.serverId) &&
-              !live.coordinator.mutedAgentIds(agent.serverId).has(agent.id),
-          )
-          .map((agent) => ({
-            id: agent.id,
-            serverId: agent.serverId,
-            name: agent.name,
-            avatarSeed: agent.avatarSeed,
-            avatarHue: agent.avatarHue,
-            avatarUrl: agent.avatarUrl ?? null,
-            count: Math.max(1, unreadCounts[agent.id] ?? 1),
-          })),
+        unreadAgents,
         actionKey: liveActivityHostKeys(phoneSecret, presentation.serverId).keys.action,
         threadId: live.coordinator.requestThreadId(presentation) ?? workingThread(),
         redact: redactText,
@@ -332,7 +384,8 @@ export function useLiveActivity({
           turnId: presentation.item.turnId,
         });
       }
-      void syncFor(live.native).show(fitted, foregroundRef.current ? undefined : staleDate.current);
+      if (fitted && presentation.mode === "message") shownUnread.current.set(fitted, unreadNow);
+      void activitySync.show(fitted, foregroundRef.current ? undefined : staleDate.current);
 
       function hostOwnsShownActivity(): boolean {
         if (!isAndroid || foregroundRef.current || !live) return false;
@@ -365,7 +418,7 @@ export function useLiveActivity({
         return bloubFile(colored, mood);
       }
     },
-    [live, liveState, syncFor, bloubFile, drawAwayFace, keepAvatars],
+    [live, liveState, syncFor, bloubFile, drawAwayFace, keepAvatars, savedDismissals, updateDismissals],
   );
   publishRef.current = () => {
     if (!foregroundRef.current) publish();
@@ -403,14 +456,42 @@ export function useLiveActivity({
 
   const applyTeamEvent = useCallback(
     (serverId: string, event: AgentEvent | TeamRealtimeEvent) => {
-      if (!live || !isAgentEvent(event)) return;
+      if (!live) return;
+      const waiting = unconfirmed.current.get(serverId);
+      const confirms = waiting === "any" || (waiting !== undefined && event.type === waiting);
+      if (confirms) {
+        unconfirmed.current.delete(serverId);
+        showUnconfirmed();
+      }
+      if (!isAgentEvent(event)) {
+        if (confirms) schedule();
+        return;
+      }
       received.current = true;
       live.coordinator.applyEvent({ serverId, event }, serverId);
       hideDismissedFailures();
       schedule();
     },
-    [live, schedule, hideDismissedFailures],
+    [live, schedule, hideDismissedFailures, showUnconfirmed],
   );
+
+  const serverStates = useRef(new Map<string, MobileServer["state"]>());
+  useEffect(() => {
+    const previous = serverStates.current;
+    serverStates.current = new Map(servers.map((server) => [server.id, server.state]));
+    let changed = false;
+    for (const serverId of unconfirmed.current.keys()) {
+      if (serverStates.current.has(serverId)) continue;
+      unconfirmed.current.delete(serverId);
+      changed = true;
+    }
+    for (const server of servers) {
+      if (server.state === "online" || previous.get(server.id) !== "online") continue;
+      unconfirmed.current.set(server.id, "runtime-snapshot");
+      changed = true;
+    }
+    if (changed) showUnconfirmed();
+  }, [servers, showUnconfirmed]);
 
   const acknowledging = useRef(new Set<string>());
   useEffect(() => {
@@ -488,7 +569,11 @@ export function useLiveActivity({
     let shown = liveState.get();
     return liveState.subscribe(() => {
       const next = liveState.get();
-      if (next.unreadAgentIds === shown.unreadAgentIds && next.unreadCounts === shown.unreadCounts) return;
+      const unchanged =
+        next.unreadAgentIds === shown.unreadAgentIds &&
+        next.unreadCounts === shown.unreadCounts &&
+        next.firstUnreadMessageIds === shown.firstUnreadMessageIds;
+      if (unchanged) return;
       shown = next;
       applyUnread();
     });
@@ -500,10 +585,16 @@ export function useLiveActivity({
     if (!live || !request || !foreground || !resumed) return;
     const { action, command } = request;
     const server = servers.find((candidate) => candidate.id === action.serverId);
-    if (server && server.state !== "online") return;
+    if (server && (server.state !== "online" || waitingServers.get(server.id) === "runtime-snapshot")) return;
     setRequest(null);
     if (!server) return;
-    const perform = () =>
+    const closed = () =>
+      (action.type === "respond-approval" || action.type === "answer-prompt") &&
+      !unconfirmed.current.has(action.serverId) &&
+      live.coordinator.requestClosed(action);
+    if (closed()) return;
+    const perform = () => {
+      if (closed()) return;
       void performAction(action, post).then(
         () => {
           if (disposed.current) return;
@@ -517,6 +608,7 @@ export function useLiveActivity({
           showFailureAlert(error, "other", t(title), errorMessage(error, t(fallback)));
         },
       );
+    };
     if (action.type !== "respond-approval" || action.decision !== "accept") {
       perform();
       return;
@@ -531,11 +623,11 @@ export function useLiveActivity({
       );
       return;
     }
-    Alert.alert(t("mobile.liveActivity.confirm.title"), command, [
+    showConfirmSheet(t("mobile.liveActivity.confirm.title"), command, [
       { text: t("mobile.liveActivity.confirm.cancel"), style: "cancel" },
       { text: t("mobile.liveActivity.confirm.approve"), onPress: perform },
     ]);
-  }, [live, request, servers, post, schedule, foreground, resumed]);
+  }, [live, request, servers, waitingServers, post, schedule, foreground, resumed]);
 
   const [enabled, setEnabled] = useState(() => {
     const preference = useLiveActivitiesPreference.getState();
@@ -551,6 +643,19 @@ export function useLiveActivity({
       }),
     [publish],
   );
+
+  useEffect(() => {
+    if (!live) return;
+    const apply = () => {
+      const synced = useSyncedNotificationLevels.getState().servers;
+      for (const serverId of serverIds) live.coordinator.setQuietAgentIds(serverId, mutedAgentIds(synced[serverId]));
+      publish();
+    };
+    apply();
+    return useSyncedNotificationLevels.subscribe((state, previous) => {
+      if (state.servers !== previous.servers) apply();
+    });
+  }, [live, serverIds, publish]);
 
   useEffect(() => {
     let muteEnd: ReturnType<typeof setTimeout> | null = null;
@@ -596,9 +701,15 @@ export function useLiveActivity({
 
   useEffect(() => {
     staleDate.current = foreground ? undefined : new Date(Date.now() + STALE_AFTER_BACKGROUND_MS);
-    if (foreground) sync.current?.forget();
+    if (foreground) {
+      for (const serverId of serverOrder.current) {
+        if (!unconfirmed.current.has(serverId)) unconfirmed.current.set(serverId, "any");
+      }
+      showUnconfirmed();
+      sync.current?.forget();
+    }
     publish(!foreground);
-  }, [foreground, publish]);
+  }, [foreground, publish, showUnconfirmed]);
 
   const pushServerId =
     live &&
@@ -673,17 +784,23 @@ export function useLiveActivity({
     const serverAgents = agentsRef.current.filter((agent) => agent.serverId === pushServerId);
     void (async () => {
       let drawn = 0;
-      for (const agent of serverAgents) {
-        if (agent.avatarUrl) loadPhotoRef.current(pushServerId, agent.id, agent.avatarUrl);
-        else drawAwayFace(agent);
-        for (const mood of LIVE_ACTIVITY_MOODS) {
-          if (avatars.current.has(liveActivityBloubFile(agent.avatarSeed, agent.avatarHue, mood))) continue;
-          await drawBloub({ avatarSeed: agent.avatarSeed, avatarHue: agent.avatarHue }, mood);
-          drawn += 1;
-          if (drawn % BLOUBS_PER_PAUSE === 0) await new Promise((resolve) => setTimeout(resolve, 0));
-          if (cancelled) return;
+      drawingAvatars.current += 1;
+      try {
+        for (const agent of serverAgents) {
+          if (agent.avatarUrl) loadPhotoRef.current(pushServerId, agent.id, agent.avatarUrl);
+          else drawAwayFace(agent);
+          for (const mood of LIVE_ACTIVITY_MOODS) {
+            if (avatars.current.has(liveActivityBloubFile(agent.avatarSeed, agent.avatarHue, mood))) continue;
+            await drawBloub({ avatarSeed: agent.avatarSeed, avatarHue: agent.avatarHue }, mood);
+            drawn += 1;
+            if (drawn % BLOUBS_PER_PAUSE === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+            if (cancelled) return;
+          }
         }
+      } finally {
+        drawingAvatars.current -= 1;
       }
+      avatarsListed.current = true;
       keepAvatars();
       const common: AndroidLiveActivityPushRegistration = {
         serverId: pushServerId,

@@ -4,6 +4,7 @@ import { usePreventRemove } from "expo-router/react-navigation";
 import { Spinner, Typography } from "heroui-native";
 import Check from "lucide-react-native/icons/check";
 import { useEffect, useRef, useState } from "react";
+import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { AvatarThumbnail } from "@/features/agents/components/bloub-avatar";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
@@ -14,9 +15,12 @@ import {
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 import { loadMarketplaceSkill } from "../api/marketplace-catalog";
 import { useMarketplaceInstalled } from "../model/use-marketplace";
@@ -40,7 +44,7 @@ export function MarketplaceSkillAgentsScreen() {
   const holders = new Set(installed.skillAgentIds(skillId));
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const accent = String(useCSSVariable("--openbot-accent-text"));
   const lock = useRef(false);
   const [leaving, setLeaving] = useState(false);
@@ -64,7 +68,7 @@ export function MarketplaceSkillAgentsScreen() {
     if (lock.current || chosen.size === 0 || !detail) return;
     lock.current = true;
     setPending(true);
-    setError(null);
+    clear();
     const added: string[] = [];
     try {
       await mobileAnalytics.operation("marketplace_action", { entity: "skill", action: "install" }, async () => {
@@ -77,8 +81,7 @@ export function MarketplaceSkillAgentsScreen() {
       setPending(false);
       setLeaving(true);
     } catch (cause) {
-      void haptics.notification("error");
-      setError(errorMessage(cause, t("mobile.marketplace.installFailed")));
+      fail(cause, errorMessage(cause, t("mobile.marketplace.installFailed")));
       setChosen((current) => new Set([...current].filter((agentId) => !added.includes(agentId))));
       lock.current = false;
       setPending(false);
@@ -106,11 +109,16 @@ export function MarketplaceSkillAgentsScreen() {
         onSave={() => void install()}
       />
       {skill.isPending ? <Spinner className="mt-10 self-center" /> : null}
-      {error ? (
-        <Typography.Paragraph accessibilityRole="alert" className="px-4 text-danger-text">
-          {error}
-        </Typography.Paragraph>
+      {skill.isError ? (
+        <View className="px-4">
+          <RetryLine
+            message={t("mobile.marketplace.skill.loadFailed")}
+            retrying={skill.isFetching}
+            onRetry={() => void skill.refetch()}
+          />
+        </View>
       ) : null}
+      <SaveError failure={failure} className="px-4" />
       {installed.agents.length === 0 ? (
         <SettingsNote>{t("mobile.marketplace.skill.noServerAgents")}</SettingsNote>
       ) : (

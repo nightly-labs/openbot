@@ -162,10 +162,10 @@ export class DetachedBrowserWindow {
   }
 
   destroy(): void {
-    const mainContents = this.#options.mainWindow.webContents;
-    if (!mainContents.isDestroyed()) {
-      mainContents.off("did-start-navigation", this.#mainPageNavigating);
-      mainContents.off("render-process-gone", this.#mainPageGone);
+    const { mainWindow } = this.#options;
+    if (!mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
+      mainWindow.webContents.off("did-start-navigation", this.#mainPageNavigating);
+      mainWindow.webContents.off("render-process-gone", this.#mainPageGone);
     }
     this.#mainPageGone();
   }

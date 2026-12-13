@@ -13,6 +13,7 @@ import {
   type WorkflowNode,
 } from "@openbot/contracts/ipc";
 import { Typography } from "heroui-native";
+import { View } from "react-native";
 import { useUniwind } from "uniwind";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { SettingsPicker } from "@/features/settings/components/settings-controls";
@@ -29,6 +30,7 @@ import {
 } from "@/features/workflows/model/workflow-steps";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
 
 interface Choice {
@@ -49,6 +51,8 @@ export function useChatAccess(draft: Pick<WorkflowDraft, "serverId" | "mode"> | 
     supported,
     options,
     failed: admin && supported && chats.isError,
+    retrying: chats.isFetching,
+    retry: () => void chats.refetch(),
     editable: options !== undefined && draft !== null && draft.mode !== "read-only",
   };
 }
@@ -57,7 +61,12 @@ function ChatNote({ access, hostOnly }: { access: ReturnType<typeof useChatAcces
   const { t } = useText();
   if (!access.supported) return <SettingsNote>{hostOnly}</SettingsNote>;
   if (!access.admin) return <SettingsNote>{t("mobile.workflow.chats.adminOnly")}</SettingsNote>;
-  if (access.failed) return <SettingsNote>{t("mobile.workflow.chats.loadFailed")}</SettingsNote>;
+  if (access.failed)
+    return (
+      <View className="px-4">
+        <RetryLine message={t("mobile.workflow.chats.loadFailed")} retrying={access.retrying} onRetry={access.retry} />
+      </View>
+    );
   return null;
 }
 

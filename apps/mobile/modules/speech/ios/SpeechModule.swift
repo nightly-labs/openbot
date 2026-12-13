@@ -48,6 +48,22 @@ private struct SpeechPart {
   let sampleRate: Double
 }
 
+private let replyGainLimit = powf(10, 7 / 20)
+private let replyPeakLimit = powf(10, -1 / 20)
+private let nearSilentPeak: Float = 0.01
+
+private func withReplyGain(_ samples: [Float]) -> [Float] {
+  var peak: Float = 0
+  for sample in samples {
+    guard sample.isFinite else { return samples }
+    peak = max(peak, abs(sample))
+  }
+  guard peak >= nearSilentPeak else { return samples }
+  let gain = min(replyGainLimit, replyPeakLimit / peak)
+  guard gain > 1 else { return samples }
+  return samples.map { $0 * gain }
+}
+
 private struct ScheduledPart {
   let token: Int
   let part: SpeechPart
@@ -1161,6 +1177,7 @@ private final class AudioHold {
   private let node = AVAudioPlayerNode()
   private let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)
   private var silence: AVAudioPCMBuffer?
+  private var connected = false
   private(set) var active = false
   private var suspended = false
   let queue = DispatchQueue(label: "run.openbot.speech.hold")
@@ -1180,7 +1197,6 @@ private final class AudioHold {
   init() {
     engine.attach(node)
     if let format {
-      engine.connect(node, to: engine.mainMixerNode, format: format)
       let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 44_100)
       if let buffer, let channel = buffer.floatChannelData?[0] {
         buffer.frameLength = buffer.frameCapacity
@@ -1199,6 +1215,10 @@ private final class AudioHold {
     guard active, !suspended, let silence else { return }
     try? activateCallSession("hold", [.defaultToSpeaker, .allowBluetoothHFP, .allowBluetoothA2DP]) { session in
       session.category != .playAndRecord || sessionMixingIsWrong(session)
+    }
+    if !connected {
+      engine.connect(node, to: engine.mainMixerNode, format: silence.format)
+      connected = true
     }
     if !engine.isRunning {
       voiceAudioLog.notice("Audio hold engine starts")
@@ -1614,7 +1634,7 @@ public class SpeechModule: Module {
           self.sendEvent("onSpeechError", ["id": id, "code": "inference-failed"])
           return
         }
-        self.enqueue(SpeechPart(id: id, samples: audio.samples, sampleRate: audio.sampleRate), generation: own)
+        self.enqueue(SpeechPart(id: id, samples: withReplyGain(audio.samples), sampleRate: audio.sampleRate), generation: own)
       }
     }
 

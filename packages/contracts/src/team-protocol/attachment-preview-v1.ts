@@ -1,4 +1,5 @@
 import { type AdminDecoder, adminRoute, type OptionalRouteCodec } from "./admin-wire";
+import { teamRoutePathname } from "./route-pathname";
 
 export const ATTACHMENT_PREVIEW_CAPABILITY = "attachment-preview-v1";
 
@@ -11,7 +12,7 @@ export const ATTACHMENT_PREVIEW_SOURCE_PIXELS = 40_000_000;
 export const ATTACHMENT_PREVIEW_SOURCE_TYPES: ReadonlySet<string> = new Set(["image/jpeg", "image/png"]);
 
 export function isAttachmentPreviewRoute(path: string): boolean {
-  return /^\/v1\/attachments\/[^/]+\/preview$/u.test(new URL(path, "http://openbot.invalid").pathname);
+  return /^\/v1\/attachments\/[^/]+\/preview$/u.test(teamRoutePathname(path));
 }
 
 const noBody: AdminDecoder = (value) => {

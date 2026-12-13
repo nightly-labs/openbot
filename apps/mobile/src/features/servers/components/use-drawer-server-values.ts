@@ -5,7 +5,7 @@ import { useEffect, useMemo } from "react";
 import { lastUsageDays } from "@/features/agents/components/usage-range-picker";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { useServerThreadReads } from "@/features/chat/components/use-agent-thread-reads";
-import { useServerTasks } from "@/features/servers/model/use-server-tasks";
+import { useServerTaskLists } from "@/features/servers/model/use-server-tasks";
 import {
   useMobileWorkspaceActions,
   useMobileWorkspaceSelector,
@@ -59,7 +59,7 @@ export function useDrawerServerValues(server: MobileServer | undefined, open: bo
   const start = Math.floor(Date.now() / HOUR) * HOUR;
   const from = new Date(start).toISOString();
   const to = new Date(start + ROUTINE_LOOKAHEAD_DAYS * DAY).toISOString();
-  const serverTasks = useServerTasks(serverId, { enabled });
+  const serverTasks = useServerTaskLists(serverId, { enabled });
   const {
     reads: threadReads,
     ready: threadReadsReady,

@@ -23,6 +23,11 @@ export function providerModelValueAfterProvider(model: string): string {
   return `${model.slice(0, start)}${providerModelValue(model.slice(start))}`;
 }
 
+export function listedModelValue(id: string): string {
+  const model = providerModelValueAfterProvider(id);
+  return model !== id && encodedAfterProvider(model) === id ? model : id;
+}
+
 export function isEncodedModelOf(id: string, value: string): boolean {
   const start = id.lastIndexOf("/") + 1;
   if (!id.startsWith(ENCODED_MODEL, start)) return false;

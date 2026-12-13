@@ -55,6 +55,19 @@ function CostLine(props: { hold: CreditsHold }) {
   return <WithAmounts text={text()} cost={props.hold.cost} balance={props.hold.balance ?? 0} />;
 }
 
+function OwnLine(props: { cost: number; own: number }) {
+  const { t } = useText();
+  return (
+    <span class="credits-hold-own">
+      <WithAmounts
+        text={t("prompt.creditsHold.ownUse", { cost: COST_MARK, balance: BALANCE_MARK })}
+        cost={props.cost}
+        balance={props.own}
+      />
+    </span>
+  );
+}
+
 export function CreditsHoldCard(props: { approval: AgentApproval; hold: CreditsHold; controls: CreditsHoldControls }) {
   const { t, errorMessage } = useText();
   const [hold, setHold] = createSignal(untrack(() => props.hold));
@@ -112,6 +125,10 @@ export function CreditsHoldCard(props: { approval: AgentApproval; hold: CreditsH
   );
 
   const serverWide = () => hold().canEnable;
+  const own = () => {
+    const current = hold();
+    return current.reason === "balance" ? current.own : undefined;
+  };
 
   const answer = async (action: "skip" | "mute") => {
     if (phase() !== "held") return;
@@ -143,7 +160,13 @@ export function CreditsHoldCard(props: { approval: AgentApproval; hold: CreditsH
   const subtitle = (): JSX.Element => {
     const current = hold();
     if (phase() === "thanks") return t("prompt.creditsHold.ready");
-    if (current.reason === "balance") return <CostLine hold={current} />;
+    if (current.reason === "balance")
+      return (
+        <>
+          <CostLine hold={current} />
+          <Show when={own()}>{(credits) => <OwnLine cost={current.cost} own={credits()} />}</Show>
+        </>
+      );
     return current.canEnable ? t("prompt.creditsHold.agentsOffAdmin") : t("prompt.creditsHold.agentsOffMember");
   };
 
@@ -190,8 +213,13 @@ export function CreditsHoldCard(props: { approval: AgentApproval; hold: CreditsH
           >
             {t("prompt.creditsHold.skip")}
           </Button>
-          <Show when={hold().reason === "balance"}>
+          <Show when={hold().reason === "balance" && own() === undefined}>
             <CreditsBuyButton size="sm" label={t("app.rail.creditsBuy")} onBuy={() => props.controls.buy()} />
+          </Show>
+          <Show when={own() !== undefined}>
+            <Button size="sm" type="button" disabled={phase() !== "held"} onClick={() => thankThen("own")}>
+              {t("prompt.creditsHold.useOwn")}
+            </Button>
           </Show>
           <Show when={hold().reason === "agentsOff" && hold().canEnable}>
             <Button size="sm" type="button" disabled={phase() !== "held"} onClick={() => thankThen("enable")}>

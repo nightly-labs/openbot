@@ -1,15 +1,17 @@
 import type { SharedTable } from "@openbot/contracts/ipc";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Typography } from "heroui-native";
+import { Typography } from "heroui-native";
+import Table2 from "lucide-react-native/icons/table-2";
 import { useState } from "react";
-import { Alert, View } from "react-native";
 import { RowDeleteButton } from "@/features/agents/components/agent-files";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { type MobileAgent, useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { LoadFailedView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 
 export function AgentSharedTables({ agent, available }: { agent: MobileAgent; available: boolean }) {
@@ -25,16 +27,17 @@ export function AgentSharedTables({ agent, available }: { agent: MobileAgent; av
     gcTime: 0,
   });
 
-  if (!available) return <Typography.Paragraph>{t("mobile.agent.tables.reconnect")}</Typography.Paragraph>;
+  if (!available) return null;
   if (tables.isPending) return <Typography.Paragraph>{t("mobile.agent.tables.loading")}</Typography.Paragraph>;
   if (tables.isError)
     return (
-      <View className="gap-2">
-        <Typography.Paragraph accessibilityRole="alert">{t("mobile.agent.tables.failed")}</Typography.Paragraph>
-        <Button variant="ghost" onPress={() => void tables.refetch()}>
-          <Button.Label>{t("mobile.agent.tables.retry")}</Button.Label>
-        </Button>
-      </View>
+      <LoadFailedView
+        icon={Table2}
+        title={t("mobile.agent.tables.failed")}
+        error={tables.error}
+        retrying={tables.isFetching}
+        onRetry={() => void tables.refetch()}
+      />
     );
   return (
     <>
@@ -81,7 +84,7 @@ function SharedTableRow({
       : t("mobile.agent.tables.records", { count: table.rowCount });
 
   function confirmDelete() {
-    Alert.alert(t("mobile.agent.tables.deleteTitle", { name: table.name }), t("mobile.agent.tables.deleteBody"), [
+    showConfirmSheet(t("mobile.agent.tables.deleteTitle", { name: table.name }), t("mobile.agent.tables.deleteBody"), [
       { text: t("mobile.agent.tables.keep"), style: "cancel" },
       {
         text: t("common.delete"),
@@ -93,7 +96,6 @@ function SharedTableRow({
               void haptics.notification("success");
             })
             .catch((cause: unknown) => {
-              void haptics.notification("error");
               const text = currentText();
               showFailureAlert(
                 cause,

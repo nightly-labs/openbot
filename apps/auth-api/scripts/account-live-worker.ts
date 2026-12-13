@@ -19,7 +19,7 @@ export { MeasuredAccountLive };
 
 export class SignInStateAccountLive extends MeasuredAccountLive {
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
-    super(ctx, { ...env, ACCOUNT_LIVE_SIGN_IN_STATE: "on" });
+    super(ctx, { ...env, EXTENSION_SIGN_IN_LIST_MODE: "object" });
   }
 }
 
@@ -31,7 +31,12 @@ export class TicketsOffAccountLive extends AccountLive {
 
 export class HostsOffAccountLive extends AccountLive {
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
-    super(ctx, { ...env, ACCOUNT_LIVE_HOSTS: "off" });
+    super(ctx, {
+      ...env,
+      ACCOUNT_LIVE_HOSTS: "off",
+      EXTENSION_SIGN_IN_LIST_MODE: "object",
+      ACCOUNT_LIVE_SIGN_IN_STATE: "off",
+    });
   }
 }
 
@@ -177,7 +182,10 @@ export default {
     }
     if (url.pathname === "/v2/remote/hosts/" && request.method === "GET") return hostList.fetch(request, env);
     const mode = request.headers.get("x-probe-live");
-    if (mode === "off") return accountLiveResponse(request, { ...env, ACCOUNT_LIVE_MODE: "off" });
+    if (mode === "unbound") {
+      const { ACCOUNT_LIVE: _unbound, ...unbound } = env;
+      return accountLiveResponse(request, unbound);
+    }
     if (mode === "tickets-off")
       return accountLiveResponse(request, { ...env, ACCOUNT_LIVE: env.ACCOUNT_LIVE_TICKETS_OFF });
     if (mode === "hosts-off") return accountLiveResponse(request, { ...env, ACCOUNT_LIVE: env.ACCOUNT_LIVE_HOSTS_OFF });

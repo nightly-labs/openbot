@@ -8,7 +8,7 @@ import { changesSchedule, type ScheduleSource } from "../schedule/schedule-port"
 import type { WebWorkspace } from "./web-client-context";
 
 export function webScheduleSource(
-  workspace: Pick<WebWorkspace, "state" | "runtime" | "onHostEvent">,
+  workspace: Pick<WebWorkspace, "state" | "runtime" | "onHostEvent" | "onHostResync">,
   hostRequest: (serverId?: string) => TeamApiRequest,
 ): ScheduleSource {
   const call = <A>(operation: () => Promise<A>) =>
@@ -55,10 +55,17 @@ export function webScheduleSource(
           Effect.mapError((error) => error.cause),
         ),
       ),
-    onStale: (serverId, stale) =>
-      workspace.onHostEvent((event) => {
-        if (workspace.state.host?.hostId !== serverId) return;
-        if (event.type === "runtime-snapshot" || changesSchedule(event)) stale();
-      }),
+    onStale(serverId, stale) {
+      const stopEvents = workspace.onHostEvent((event) => {
+        if (workspace.state.host?.hostId === serverId && changesSchedule(event)) stale();
+      });
+      const stopResync = workspace.onHostResync(() => {
+        if (workspace.state.host?.hostId === serverId) stale();
+      });
+      return () => {
+        stopEvents();
+        stopResync();
+      };
+    },
   };
 }

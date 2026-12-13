@@ -9,6 +9,7 @@ import type { AgentClient } from "../src/backend/agent-client";
 import { resolveAntigravityCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { NO_PROVIDER_CREDENTIALS, requireProviderDriver } from "../src/backend/provider-drivers";
+import { completeLines } from "./complete-lines";
 import { runTurn, startThread, stopClients } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/antigravity-session-files-e2e");
@@ -106,8 +107,7 @@ const sessionFiles = (sessionId: string) => [
 
 async function readLog(): Promise<LogEntry[]> {
   const text = await readFile(logPath, "utf8").catch(() => "");
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 }

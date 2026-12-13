@@ -36,7 +36,7 @@ import {
   creditAuditTrace,
   upstreamDetail,
 } from "./credit-audit";
-import { CreditGrants, welcomeTenthsSql } from "./credit-grants";
+import { CreditGrants, serverOwnerStatement, welcomeTenthsSql } from "./credit-grants";
 import {
   availableTenthsSql,
   type CreditHold,
@@ -60,6 +60,7 @@ import {
   type MediaGatewayJob,
   type MediaGatewayModel,
 } from "./media-gateway";
+import { replicaFirstRow } from "./token-owner-reads";
 
 type Failure = BillingError | BillingOperationError;
 
@@ -83,6 +84,7 @@ export interface CreditMediaServiceOptions {
   gateway: MediaGateway | null;
   now: () => number;
   analytics?: AccountAnalytics;
+  replicaOwnerReads?: boolean;
 }
 
 interface ModelRow {
@@ -320,6 +322,7 @@ export class CreditMediaService {
   readonly #spending: CreditSpending;
   readonly #audit: CreditAudit;
   readonly #grants: CreditGrants;
+  readonly #replicaOwnerReads: boolean;
 
   constructor(options: CreditMediaServiceOptions) {
     this.#database = options.database;
@@ -337,7 +340,9 @@ export class CreditMediaService {
       billing: options.billing,
       now: options.now,
       ...(options.analytics ? { analytics: options.analytics } : {}),
+      replicaOwnerReads: options.replicaOwnerReads === true,
     });
+    this.#replicaOwnerReads = options.replicaOwnerReads === true;
   }
 
   #audited<A>(
@@ -404,12 +409,19 @@ export class CreditMediaService {
   }
 
   #serverOwner(serverId: string): Effect.Effect<string | null, Failure> {
-    return billingCall(() =>
-      this.#database
-        .prepare("SELECT owner_user_id FROM remote_hosts WHERE host_id = ?1")
-        .bind(serverId)
-        .first<{ owner_user_id: string }>(),
-    ).pipe(Effect.map((row) => row?.owner_user_id ?? null));
+    return billingCall(() => serverOwnerStatement(this.#database, serverId).first<{ owner_user_id: string }>()).pipe(
+      Effect.map((row) => row?.owner_user_id ?? null),
+    );
+  }
+
+  #displayServerOwner(serverId: string): Effect.Effect<string | null, Failure> {
+    if (!this.#replicaOwnerReads) return this.#serverOwner(serverId);
+    return replicaFirstRow<{ owner_user_id: string }>(this.#database, (database) =>
+      serverOwnerStatement(database, serverId),
+    ).pipe(
+      Effect.mapError(() => new BillingOperationError({})),
+      Effect.map((row) => row?.owner_user_id ?? null),
+    );
   }
 
   #gatewayOrFail(): Effect.Effect<MediaGateway, BillingError> {
@@ -444,7 +456,7 @@ export class CreditMediaService {
     yield* this.#issueWelcome(payer);
     const column = payer.wallet === "personal" ? "user_id" : "server_id";
     const id = payer.wallet === "personal" ? payer.userId : payer.serverId;
-    const owner = payer.wallet === "server" ? yield* this.#serverOwner(payer.serverId) : null;
+    const owner = payer.wallet === "server" ? yield* this.#displayServerOwner(payer.serverId) : null;
     if (owner) yield* this.#issueWelcome({ wallet: "personal", userId: owner });
     const row = yield* billingCall(() =>
       this.#billing

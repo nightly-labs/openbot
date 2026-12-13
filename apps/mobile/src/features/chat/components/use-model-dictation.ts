@@ -3,9 +3,8 @@ import { base64ToBytes } from "@openbot/team-client/base64";
 import { referenceFrom } from "@openbot/user-errors";
 import { CodedError } from "expo";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Linking } from "react-native";
 import { useSharedValue, withTiming } from "react-native-reanimated";
-import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { reportMobileNotification, showFailureAlert } from "@/features/analytics/failure-reports";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { AUTOMATIC_DICTATION_LANGUAGE, useDictationLanguage } from "@/features/settings/model/dictation-language";
 import { ElevenLabsError, scribeToken } from "@/features/voice/model/elevenlabs";
@@ -17,6 +16,7 @@ import { transcribeWithVoiceServer, useVoiceServer, VoiceServerError } from "@/f
 import { readElevenLabsKey, useVoiceSettings } from "@/features/voice/model/voice-settings";
 import { haptics } from "@/shared/lib/haptics";
 import { speechRecognition } from "@/shared/lib/speech-recognition";
+import { showPermissionSheet } from "@/shared/lib/state-feedback";
 import { currentText } from "@/shared/lib/text";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import {
@@ -107,7 +107,6 @@ interface CaptureSession {
 }
 
 function showVoiceServerNotice(error: VoiceServerError): void {
-  void haptics.notification("error");
   const text = currentText();
   showFailureAlert(
     error,
@@ -128,26 +127,30 @@ function joinRecording(chunks: readonly string[]): Uint8Array {
   return pcm;
 }
 
+const LEGACY_LANGUAGE_CODES: Readonly<Record<string, string>> = { iw: "he", nb: "no", cmn: "zh" };
+
 function voiceServerLanguage(): string | null {
   const chosen = useDictationLanguage.getState().value;
-  return chosen === AUTOMATIC_DICTATION_LANGUAGE ? null : (chosen.split(/[-_]/)[0]?.toLowerCase() ?? null);
+  if (chosen === AUTOMATIC_DICTATION_LANGUAGE) return null;
+  const language = chosen.split(/[-_]/)[0]?.toLowerCase();
+  return language ? (LEGACY_LANGUAGE_CODES[language] ?? language) : null;
+}
+
+const SCRIBE_LANGUAGE_CODES: Readonly<Record<string, string>> = { jw: "jv" };
+
+function scribeLanguage(): string | null {
+  const language = voiceServerLanguage();
+  return language ? (SCRIBE_LANGUAGE_CODES[language] ?? language) : null;
 }
 
 export function showNotice(notice: DictationNotice, error?: unknown): void {
-  void haptics.notification("error");
   const { t } = currentText();
-  showFailureAlert(
-    error,
-    "voice",
-    t(notice.title),
-    t(notice.message),
-    notice.openSettings
-      ? [
-          { text: t("common.cancel"), style: "cancel" },
-          { text: t("mobile.chat.dictation.openSettings"), onPress: () => void Linking.openSettings() },
-        ]
-      : undefined,
-  );
+  if (notice.openSettings) {
+    reportMobileNotification(error, "voice", "alert");
+    showPermissionSheet("microphone", t(notice.message));
+    return;
+  }
+  showFailureAlert(error, "voice", t(notice.title), t(notice.message));
 }
 
 export function trackTurn(
@@ -192,6 +195,10 @@ function captureMode(engine: ModelRecognition): "transcribe" | "stream" | "speec
 }
 
 let owner: symbol | null = null;
+
+export function modelDictationRunning(): boolean {
+  return owner !== null;
+}
 
 export function useModelDictation({
   engine,
@@ -412,6 +419,7 @@ export function useModelDictation({
             if (!stillCurrent()) return;
             current.scribe = new ScribeRealtimeSession({
               token,
+              language: scribeLanguage(),
               onText: (text) => {
                 if (session.current === current) showText(current, text);
               },

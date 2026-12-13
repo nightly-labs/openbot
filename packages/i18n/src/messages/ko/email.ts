@@ -12,6 +12,9 @@ export const messages = {
   "email.side.moveUp": "위로 이동",
   "email.side.moveDown": "아래로 이동",
   "email.side.moved": "{total}개 중 {position}번째로 이동했습니다.",
+  "email.accounts.label": "사서함 계정, {account}",
+  "email.accounts.add": "계정 추가",
+  "email.accounts.defaultTag": "기본",
   "email.list.resize": "스레드 목록 크기 조정",
   "email.list.label": "스레드",
   "email.list.empty": "메일 없음",
@@ -29,6 +32,8 @@ export const messages = {
   "email.place.tag": "태그",
 
   "email.scope.label": "{place}, {scope}",
+  "email.scope.isDefault": "기본 사서함",
+  "email.scope.useDefault": "{address}을(를) 기본 사서함으로 사용",
   "email.scope.remove": "{address} 제거",
   "email.scope.removed": "{address} 제거됨",
   "email.scope.removedHint": "메일은 메일 서버에 그대로 남아 있어요.",
@@ -73,6 +78,7 @@ export const messages = {
   "email.row.count": { other: "메시지 {count}개" },
   "email.row.actions": "{subject} 작업",
 
+  "email.action.copyAddress": "이메일 주소 복사",
   "email.action.markRead": "읽음으로 표시",
   "email.action.markAllRead": "모두 읽음으로 표시",
   "email.action.markUnread": "읽지 않음으로 표시",

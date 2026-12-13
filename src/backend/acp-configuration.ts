@@ -606,7 +606,7 @@ export class AcpConfiguration {
 
 const METHOD_NOT_FOUND = -32601;
 
-function isMethodNotFound(error: unknown): boolean {
+export function isMethodNotFound(error: unknown): boolean {
   return error instanceof RequestError && error.code === METHOD_NOT_FOUND;
 }
 

@@ -1,7 +1,8 @@
 # Session truth load test
 
 Result of the 10x load test of `SESSION_TRUTH_MODE` `read` on the test account Worker, 2026-12-03.
-See [Session truth copy](session-truth.md#read) for the read path.
+See [Session truth copy](session-truth.md#read) for the read path. The local 10x step test that runs
+after each production switch is in [Scale step load test](scale-step-load-test.md).
 
 ## Result
 

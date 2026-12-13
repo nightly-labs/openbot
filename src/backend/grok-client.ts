@@ -8,6 +8,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { parse as parseToml } from "smol-toml";
 import { AcpAgentClient, type AcpHistoryPersistence } from "./acp-client";
+import { isMethodNotFound } from "./acp-configuration";
 import { GROK_ACP_FLAVOR } from "./acp-flavor";
 import type { ImageFitter } from "./agent/image-reader";
 import type { GrokCliInfo } from "./cli";
@@ -108,7 +109,15 @@ export class GrokAgentClient extends AcpAgentClient {
       readAccount: (connection) =>
         providerCall(() => connection.extMethod("_x.ai/auth/info", {})).pipe(Effect.map(grokAccount)),
       readRateLimits: (connection) =>
-        providerCall(() => connection.extMethod("_x.ai/billing", {})).pipe(Effect.map(grokRateLimits)),
+        providerCall(() => connection.extMethod("_x.ai/auth/info", {})).pipe(
+          Effect.map(isGrokTeamAccount),
+          Effect.catch((failure) => (isMethodNotFound(failure.cause) ? Effect.succeed(false) : Effect.fail(failure))),
+          Effect.flatMap((team) =>
+            team
+              ? Effect.succeed(teamManagedRateLimits())
+              : providerCall(() => connection.extMethod("_x.ai/billing", {})).pipe(Effect.map(grokRateLimits)),
+          ),
+        ),
       steer,
     });
   }
@@ -239,6 +248,14 @@ const steer = Effect.fn("Grok.steer")(function* (
 function grokAccount(value: unknown): { email: string | null } {
   const email = getString(value, "email");
   return { email: email && email.length <= INPUT_LIMITS.email ? email : null };
+}
+
+function isGrokTeamAccount(value: unknown): boolean {
+  return Boolean(getString(value, "teamName")?.trim());
+}
+
+function teamManagedRateLimits(): AccountRateLimitsReadResult {
+  return { rateLimits: null, rateLimitsByLimitId: null };
 }
 
 function grokRateLimits(value: unknown): AccountRateLimitsReadResult {

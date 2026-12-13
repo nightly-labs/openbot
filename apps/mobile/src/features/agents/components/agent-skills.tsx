@@ -7,8 +7,8 @@ import { StackActions } from "expo-router/react-navigation";
 import { Typography } from "heroui-native";
 import Plus from "lucide-react-native/icons/plus";
 import { useEffect, useRef, useState } from "react";
-import { Alert } from "react-native";
 import { useUniwind } from "uniwind";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { requestComposerFocus, requestComposerText } from "@/features/chat/model/composer-requests";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { type MobileAgent, useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
@@ -17,6 +17,7 @@ import { AppSwitch } from "@/shared/components/app-switch";
 import { haptics } from "@/shared/lib/haptics";
 import { useNativeLabelFont } from "@/shared/lib/native-label-font";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 
 const CHAT_ROUTE = "chat/[agentId]";
@@ -84,21 +85,19 @@ export function AgentSkills({
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [removing, setRemoving] = useState<ReadonlySet<string>>(new Set());
   const [updating, setUpdating] = useState<ReadonlySet<string>>(new Set());
-  const [error, setError] = useState<string | null>(null);
 
   function updateSkills(change: (list: InstalledSkill[]) => InstalledSkill[]) {
     queryClient.setQueryData<InstalledSkill[] | null>(queryKey, (list) => list && change(list));
   }
 
   function run(skill: InstalledSkill, send: () => Promise<void>, failure: string, onFailure?: () => void) {
-    setError(null);
     setBusy((current) => new Set(current).add(skill.skillId));
     send()
       .then(() => void haptics.notification("success"))
       .catch((cause: unknown) => {
-        void haptics.notification("error");
         onFailure?.();
-        setError(currentText().errorMessage(cause, failure));
+        const text = currentText();
+        showFailureAlert(cause, "agent", failure, text.errorMessage(cause, text.t("mobile.agent.menu.actionFailed")));
       })
       .finally(() => setBusy((current) => withoutItem(current, skill.skillId)));
   }
@@ -148,7 +147,7 @@ export function AgentSkills({
 
   function confirmUninstall(skill: InstalledSkill) {
     const { t } = currentText();
-    Alert.alert(
+    showConfirmSheet(
       t("mobile.agent.skill.uninstallTitle", { name: skill.name }),
       t(skill.state === "modified" ? "mobile.agent.skill.uninstallModifiedBody" : "mobile.agent.skill.uninstallBody"),
       [
@@ -185,7 +184,7 @@ export function AgentSkills({
       return;
     }
     const { t } = currentText();
-    Alert.alert(
+    showConfirmSheet(
       t("mobile.agent.skill.replaceTitle", { name: skill.name }),
       t("mobile.agent.skill.replaceBody", { version: skill.availableVersion }),
       [
@@ -227,11 +226,6 @@ export function AgentSkills({
             </SettingsRow>
           ) : null}
         </SettingsSection>
-      ) : null}
-      {error ? (
-        <Typography.Paragraph accessibilityRole="alert" className="px-4 text-danger-text">
-          {error}
-        </Typography.Paragraph>
       ) : null}
     </>
   );

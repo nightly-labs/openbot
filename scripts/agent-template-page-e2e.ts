@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import { isAgentTemplateSnapshot } from "@openbot/contracts/ipc";
 import { createOpenBotLogger } from "@openbot/logging";
 import { chromium } from "playwright-core";
+import { readAppsD1Truth, requireAppsD1TruthOnMain } from "./apps-d1-truth";
 import { resolvePackageBin } from "./package-bin";
 
 const logger = createOpenBotLogger("agent-template-page-e2e");
@@ -75,6 +76,10 @@ function waitForSite(child: ChildProcess, address: string): Promise<void> {
 }
 
 await d1("migrations", "apply");
+requireAppsD1TruthOnMain(
+  readAppsD1Truth({ wrangler, cwd: SITE, location: "--local", env: { ...process.env, CI: "1" } }),
+  "The agent template page E2E",
+);
 const now = Date.now();
 await d1(
   "execute",

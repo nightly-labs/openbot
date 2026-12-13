@@ -1,11 +1,11 @@
 import type { AppFormat } from "@openbot/i18n/mobile";
 import { Typography } from "heroui-native";
 import { useEffect, useRef } from "react";
-import { Alert } from "react-native";
 import { useUniwind } from "uniwind";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { type MobileText, useText } from "@/shared/lib/text";
 
 export type ImportCountKind = "agent" | "channel" | "skill" | "routine" | "memory" | "file";
@@ -107,7 +107,7 @@ export function confirmDuplicateNames(
     start();
     return;
   }
-  Alert.alert(
+  showConfirmSheet(
     t("mobile.server.import.duplicatesTitle"),
     t("mobile.server.import.duplicatesBody", { names: duplicates.map((agent) => agent.name).join(", ") }),
     [

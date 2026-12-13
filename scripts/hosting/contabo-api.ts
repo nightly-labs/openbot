@@ -12,6 +12,8 @@ const IMAGE_NAMES = ["ubuntu-26.04", "ubuntu-24.04"];
 export const CONTABO_REGION = "EU";
 export const CONTABO_POOL_NAME = /^pool-[0-9a-f]{12}$/u;
 export const contaboPoolName = () => `pool-${randomBytes(6).toString("hex")}`;
+export const CONTABO_OWNER_NAME = /^[A-Za-z0-9-]+ [0-9a-f]{8}$/u;
+export const contaboDisplayName = (reference: string) => reference.replace(/[^A-Za-z0-9 -]/gu, "-");
 export const CONTABO_PERIOD_MONTHS = 12;
 export const CONTABO_LOCATION_OF_REGION: Readonly<Record<string, string>> = { EU: "CEU-01" };
 export const CONTABO_PRODUCT_OF_PLAN: Readonly<Record<BillingPlanId, string>> = {
@@ -36,6 +38,8 @@ const dataSchema = <Item extends z.ZodTypeAny>(item: Item) => z.object({ data: z
 const secretSchema = z.object({ secretId: z.number().int(), name: z.string() });
 const imageSchema = z.object({ imageId: z.string(), name: z.string() });
 const tokenSchema = z.object({ access_token: z.string().min(1), expires_in: z.number().positive() });
+const refusalSchema = z.object({ message: z.union([z.string(), z.array(z.string())]) });
+const REFUSAL_REASON_MAX = 300;
 
 export interface ContaboCredentials {
   clientId: string;
@@ -127,7 +131,13 @@ export class ContaboApi {
   }
 
   async setDisplayName(id: string, displayName: string) {
-    await this.#json("PATCH", `/compute/instances/${id}`, { displayName });
+    const response = await this.#call("PATCH", `/compute/instances/${id}`, { displayName });
+    if (response.ok) return;
+    const refusal = refusalSchema.safeParse(await response.json().catch(() => null));
+    const reason = refusal.success ? [refusal.data.message].flat().join("; ").slice(0, REFUSAL_REASON_MAX) : "";
+    throw new Error(
+      `Contabo refused the display name of instance ${id}: ${response.status}${reason ? ` · ${reason}` : ""}`,
+    );
   }
 
   async reinstall(id: string, imageId: string, sshKeys: number[]) {

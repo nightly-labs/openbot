@@ -15,7 +15,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { keepPreviousData, type UseQueryResult, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { Button, Typography } from "heroui-native";
+import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import Check from "lucide-react-native/icons/check";
 import CornerLeftUp from "lucide-react-native/icons/corner-left-up";
@@ -27,9 +27,9 @@ import Plus from "lucide-react-native/icons/plus";
 import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import X from "lucide-react-native/icons/x";
 import { useEffect, useState } from "react";
-import { Alert, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { PERMISSION_LABEL, useAgentAdminSettings } from "@/features/agents/components/agent-access-fields";
-import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { showFailureAlert, showWarningAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
@@ -42,7 +42,9 @@ import {
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
+import { LoadFailedView, RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 
@@ -125,7 +127,6 @@ export function AgentFoldersRow({
 }
 
 export function alertFolderFailure(cause: unknown, operation: Parameters<typeof showFailureAlert>[1] = "agent") {
-  void haptics.notification("error");
   const text = currentText();
   showFailureAlert(
     cause,
@@ -173,12 +174,13 @@ export function AgentFolders({
   if (query.isPending) return <Typography.Paragraph>{t("mobile.agent.folders.loading")}</Typography.Paragraph>;
   if (query.isError)
     return (
-      <View className="gap-2">
-        <Typography.Paragraph accessibilityRole="alert">{t("mobile.agent.folders.readFailed")}</Typography.Paragraph>
-        <Button variant="ghost" onPress={() => void query.refetch()}>
-          <Button.Label>{t("mobile.agent.folders.retry")}</Button.Label>
-        </Button>
-      </View>
+      <LoadFailedView
+        icon={Folder}
+        title={t("mobile.agent.folders.readFailed")}
+        error={query.error}
+        retrying={query.isFetching}
+        onRetry={() => void query.refetch()}
+      />
     );
   const list = query.data;
   const names = { workspace: t("mobile.agent.folders.workspace"), shared: t("mobile.agent.folders.shared") };
@@ -199,7 +201,7 @@ export function AgentFolders({
 
   function confirmRemove(path: string) {
     const folder = agentFolderName(path);
-    Alert.alert(
+    showConfirmSheet(
       t("mobile.agent.folders.removeTitle", { folder }),
       t("mobile.agent.folders.removeBody", { agent: agent.name, folder }),
       [
@@ -215,7 +217,7 @@ export function AgentFolders({
 
   function confirmInclude(path: string) {
     const folder = agentFolderName(path);
-    Alert.alert(
+    showConfirmSheet(
       t("mobile.agent.folders.includeTitle", { folder }),
       t("mobile.agent.folders.includeBody", { agent: agent.name, folder }),
       [
@@ -445,8 +447,8 @@ export function AgentFolderBrowser({ agent, available }: { agent: MobileAgent; a
       await queryClient.cancelQueries({ queryKey: foldersKey, exact: true });
       queryClient.setQueryData(foldersKey, list);
       if (refusal) {
-        void haptics.notification("warning");
-        Alert.alert(
+        showWarningAlert(
+          "agent",
           t(mode === "exclude" ? "mobile.agent.folders.notExcludedTitle" : "mobile.agent.folders.notAddedTitle"),
           refusal,
         );
@@ -555,14 +557,11 @@ export function FolderBrowserListing({
       ) : null}
       {query.isPending ? <Typography.Paragraph>{t("mobile.agent.folders.loading")}</Typography.Paragraph> : null}
       {query.isError ? (
-        <View className="gap-2">
-          <Typography.Paragraph accessibilityRole="alert">
-            {t("mobile.agent.folders.browseFailed")}
-          </Typography.Paragraph>
-          <Button variant="ghost" onPress={() => void query.refetch()}>
-            <Button.Label>{t("mobile.agent.folders.retry")}</Button.Label>
-          </Button>
-        </View>
+        <RetryLine
+          message={t("mobile.agent.folders.browseFailed")}
+          retrying={query.isFetching}
+          onRetry={() => void query.refetch()}
+        />
       ) : null}
       {typed.target !== null ? (
         <SheetFormField

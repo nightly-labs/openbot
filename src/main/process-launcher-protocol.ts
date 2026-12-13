@@ -12,6 +12,7 @@ export type ProcessLauncherRequest =
     }
   | { readonly kind: "stdin"; readonly id: number; readonly data: Uint8Array }
   | { readonly kind: "stdin-end"; readonly id: number }
+  | { readonly kind: "release-output"; readonly id: number }
   | { readonly kind: "kill"; readonly id: number; readonly signal: NodeJS.Signals };
 
 export type ProcessLauncherEvent =
@@ -27,13 +28,13 @@ export type ProcessLauncherEvent =
       readonly spawnFailed: boolean;
     }
   | {
-      readonly kind: "exit";
+      readonly kind: "exit" | "close";
       readonly id: number;
       readonly code: number | null;
       readonly signal: NodeJS.Signals | null;
     };
 
-const REQUEST_KINDS: ReadonlySet<unknown> = new Set(["spawn", "stdin", "stdin-end", "kill"]);
+const REQUEST_KINDS: ReadonlySet<unknown> = new Set(["spawn", "stdin", "stdin-end", "release-output", "kill"]);
 
 export function isProcessLauncherRequest(value: unknown): value is ProcessLauncherRequest {
   return (

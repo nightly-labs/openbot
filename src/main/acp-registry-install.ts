@@ -63,7 +63,9 @@ const packageCommand = Effect.fn("AcpRegistry.packageCommand")(function* (
   const executable = yield* resolveAgentCommand(command).pipe(toProviderRuntimeFailure);
   if (!executable)
     return yield* new ProviderRuntimeFailure({
-      cause: new Error(sourceText("error.provider.registryPrerequisite", { tool: command })),
+      cause: new Error(
+        sourceText("error.provider.registryPrerequisite", { tool: command === "npm" ? "Node.js (npm)" : command }),
+      ),
     });
   yield* runRegistryInstaller(executable, args, cwd, { ...(launchPath ? { PATH: launchPath } : {}), ...env });
 });

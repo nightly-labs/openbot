@@ -32,6 +32,8 @@ const SIGNAL_HOME_PLACES: Readonly<Record<string, AppTextKey>> = {
   au: "server.settings.signalHomePlaceSydney",
   sg: "server.settings.signalHomePlaceSingapore",
   sfo: "server.settings.signalHomePlaceSanJose2",
+  jp: "server.settings.signalHomePlaceTokyo",
+  br: "server.settings.signalHomePlaceSaoPaulo",
 };
 
 const lastSettings = new Map<string, HostSignalHomeSettings>();

@@ -317,6 +317,7 @@ const fakeAgents: TeamApiAgents = {
   getUsage: unused("getUsage"),
   getAnalytics: unused("getAnalytics"),
   getHostAnalytics: unused("getHostAnalytics"),
+  getServerRecap: unused("getServerRecap"),
   listModels: unused("listModels"),
   listAgents: () => {
     counters.listAgents += 1;

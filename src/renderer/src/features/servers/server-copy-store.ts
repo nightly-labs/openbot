@@ -23,11 +23,13 @@ interface ServerCopyState {
   progress: TransferUploadState | null;
   result: InstanceTransferResult | null;
   error: string | null;
+  includeFiles: boolean;
 }
 
 interface RunningCopy {
   fromId: string;
   toId: string;
+  includeFiles: boolean;
   result: Promise<InstanceTransferResult>;
 }
 
@@ -50,6 +52,7 @@ export function createServerCopyStore(
     progress: null,
     result: null,
     error: null,
+    includeFiles: running?.includeFiles ?? true,
   });
   let copyingTo: string | null = running?.toId ?? null;
   let disposed = false;
@@ -158,8 +161,15 @@ export function createServerCopyStore(
 
   if (running) followCopy(running);
 
+  function setIncludeFiles(includeFiles: boolean): void {
+    setState((draft) => {
+      draft.includeFiles = includeFiles;
+    });
+  }
+
   function copy(agentIds: string[]): void {
     const toId = state.toId;
+    const includeFiles = state.includeFiles;
     if (!toId || agentIds.length === 0) return;
     copyingTo = toId;
     setState((draft) => {
@@ -167,7 +177,12 @@ export function createServerCopyStore(
       draft.progress = null;
       draft.error = null;
     });
-    const copying = { fromId: state.fromId, toId, result: calls.copy({ fromServerId: state.fromId, agentIds }, toId) };
+    const copying = {
+      fromId: state.fromId,
+      toId,
+      includeFiles,
+      result: calls.copy({ fromServerId: state.fromId, agentIds, includeFiles }, toId),
+    };
     runningCopies.set(serverId, copying);
     void copying.result.then(
       () => desktopAnalytics.track("server_transfer_action", { action: "copy", result: "succeeded" }),
@@ -181,7 +196,7 @@ export function createServerCopyStore(
     followCopy(copying);
   }
 
-  return { state, loadError, setFrom, setTo, copy };
+  return { state, loadError, setFrom, setTo, setIncludeFiles, copy };
 }
 
 function message(error: unknown, fallback: "settings.transfer.copy.loadFailed" | "settings.transfer.copy.failed") {

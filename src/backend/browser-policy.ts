@@ -28,7 +28,7 @@ export function browserRequestHeaders(
   const headers = { ...requestHeaders };
   const userAgent = Object.entries(headers).find(([name]) => name.toLowerCase() === "user-agent");
   if (userAgent) {
-    setRequestHeader(headers, "User-Agent", browserRequestUserAgent(url, userAgent[1], process.versions.electron));
+    setRequestHeader(headers, "User-Agent", browserRequestUserAgent(url, userAgent[1], app.getVersion()));
   }
   const target = URL.parse(url);
   if (

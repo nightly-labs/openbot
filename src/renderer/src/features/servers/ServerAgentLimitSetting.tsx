@@ -14,6 +14,7 @@ import {
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createSignal, Show, untrack } from "solid-js";
+import { ServerSettingPendingControl, ServerSettingPendingLine } from "./ServerSettingPendingControl";
 
 export type HostAgentLimitCalls = Pick<OpenBotDesktopApi["hostAdmin"], "getAgentLimit" | "setAgentLimit">;
 
@@ -100,6 +101,12 @@ export function ServerAgentLimitSetting(
     choice === "default"
       ? t("server.settings.agentLimitDefault", { count: settings()?.defaultLimit ?? 0 })
       : format.number(Number(choice));
+  const description = () => {
+    const error = loadError();
+    if (error !== null) return error;
+    const current = settings();
+    return current ? t("server.settings.agentLimitDescription", { count: current.agentCount }) : null;
+  };
   const allowsLargeLists = (current: HostAgentLimit) =>
     (current.limit ?? current.defaultLimit) > AGENT_LIST_LIMIT_WITHOUT_LARGE_LISTS;
 
@@ -107,9 +114,9 @@ export function ServerAgentLimitSetting(
     <Item>
       <ItemContent>
         <ItemTitle id="server-settings-agent-limit-label">{t("server.settings.agentLimit")}</ItemTitle>
-        <ItemDescription>
-          {loadError() ?? t("server.settings.agentLimitDescription", { count: settings()?.agentCount ?? 0 })}
-        </ItemDescription>
+        <Show when={description()} fallback={<ServerSettingPendingLine />}>
+          {(text) => <ItemDescription>{text()}</ItemDescription>}
+        </Show>
         <Show when={settings()}>
           {(current) => (
             <Show when={allowsLargeLists(current())}>
@@ -120,7 +127,14 @@ export function ServerAgentLimitSetting(
           )}
         </Show>
       </ItemContent>
-      <Show when={settings()}>
+      <Show
+        when={settings()}
+        fallback={
+          <Show when={loadError() === null}>
+            <ServerSettingPendingControl />
+          </Show>
+        }
+      >
         {(current) => (
           <ItemActions>
             <Select<AgentLimitChoice>

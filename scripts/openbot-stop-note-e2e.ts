@@ -7,6 +7,7 @@ import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { getArray } from "../src/backend/protocol";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/openbot-stop-note-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-stop-note-"));
@@ -137,7 +138,7 @@ function decodePrompt(line: string): Prompt {
 
 function prompts(): Prompt[] {
   if (!existsSync(promptLog)) return [];
-  return readFileSync(promptLog, "utf8").split("\n").filter(Boolean).map(decodePrompt);
+  return completeLines(readFileSync(promptLog, "utf8")).filter(Boolean).map(decodePrompt);
 }
 
 function promptFor(marker: string): Prompt | undefined {

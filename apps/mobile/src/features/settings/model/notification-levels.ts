@@ -13,15 +13,17 @@ export const useSyncedNotificationLevels = create<{
 
 const NO_AGENT_IDS: ReadonlySet<string> = new Set();
 
+export function mutedAgentIds(levels: AgentNotificationLevelsSnapshot | undefined): ReadonlySet<string> {
+  if (!levels) return NO_AGENT_IDS;
+  const muted = [...agentNotificationLevelMap(levels)].flatMap(([agentId, level]) =>
+    level === "nothing" ? [agentId] : [],
+  );
+  return muted.length === 0 ? NO_AGENT_IDS : new Set(muted);
+}
+
 export function useMutedAgentIds(serverId: string): ReadonlySet<string> {
   const levels = useSyncedNotificationLevels((state) => state.servers[serverId]);
-  return useMemo(() => {
-    if (!levels) return NO_AGENT_IDS;
-    const muted = [...agentNotificationLevelMap(levels)].flatMap(([agentId, level]) =>
-      level === "nothing" ? [agentId] : [],
-    );
-    return muted.length === 0 ? NO_AGENT_IDS : new Set(muted);
-  }, [levels]);
+  return useMemo(() => mutedAgentIds(levels), [levels]);
 }
 
 let epoch = 0;

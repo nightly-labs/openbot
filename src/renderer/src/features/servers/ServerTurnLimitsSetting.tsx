@@ -20,6 +20,7 @@ import {
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createSignal, onSettled, Show, untrack } from "solid-js";
+import { ServerSettingPendingControl } from "./ServerSettingPendingControl";
 
 export type HostTurnLimitsCalls = Pick<OpenBotDesktopApi["hostAdmin"], "getTurnLimits" | "setTurnLimits">;
 
@@ -158,7 +159,14 @@ export function ServerTurnLimitsSetting(
           <ItemTitle id="server-settings-turn-limit-label">{t("server.settings.turnLimit")}</ItemTitle>
           <ItemDescription>{loadError() ?? t("server.settings.turnLimitDescription")}</ItemDescription>
         </ItemContent>
-        <Show when={settings()}>
+        <Show
+          when={settings()}
+          fallback={
+            <Show when={loadError() === null}>
+              <ServerSettingPendingControl />
+            </Show>
+          }
+        >
           {(current) => (
             <ItemActions>
               <Select<TurnLimitChoice>
@@ -183,37 +191,39 @@ export function ServerTurnLimitsSetting(
           )}
         </Show>
       </Item>
-      <Show when={settings()}>
-        {(current) => (
-          <Item>
-            <ItemContent>
-              <ItemTitle id="server-settings-agent-task-limit-label">{t("server.settings.agentTaskLimit")}</ItemTitle>
-              <ItemDescription>{t("server.settings.agentTaskLimitDescription")}</ItemDescription>
-            </ItemContent>
-            <ItemActions>
-              <Select<LimitChoice>
-                class="settings-modal-select"
-                options={AGENT_TASK_LIMIT_CHOICES}
-                value={agentTaskLimitChoice(current().agentTaskLimit)}
-                disabled={props.disabled || !loaded()}
-                placement="bottom-end"
-                onChange={(next) => {
-                  if (next) save({ agentTaskLimit: agentTaskLimitOf(next) });
-                }}
-                itemComponent={(item) => (
-                  <SelectItem item={item.item}>{agentTaskLimitLabel(item.item.rawValue)}</SelectItem>
-                )}
-              >
-                <SelectTrigger size="sm" aria-labelledby="server-settings-agent-task-limit-label">
-                  <SelectValue<LimitChoice>>
-                    {() => agentTaskLimitLabel(agentTaskLimitChoice(current().agentTaskLimit))}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent mount={props.menuMount} />
-              </Select>
-            </ItemActions>
-          </Item>
-        )}
+      <Show when={settings() || loadError() === null}>
+        <Item>
+          <ItemContent>
+            <ItemTitle id="server-settings-agent-task-limit-label">{t("server.settings.agentTaskLimit")}</ItemTitle>
+            <ItemDescription>{t("server.settings.agentTaskLimitDescription")}</ItemDescription>
+          </ItemContent>
+          <Show when={settings()} fallback={<ServerSettingPendingControl />}>
+            {(current) => (
+              <ItemActions>
+                <Select<LimitChoice>
+                  class="settings-modal-select"
+                  options={AGENT_TASK_LIMIT_CHOICES}
+                  value={agentTaskLimitChoice(current().agentTaskLimit)}
+                  disabled={props.disabled || !loaded()}
+                  placement="bottom-end"
+                  onChange={(next) => {
+                    if (next) save({ agentTaskLimit: agentTaskLimitOf(next) });
+                  }}
+                  itemComponent={(item) => (
+                    <SelectItem item={item.item}>{agentTaskLimitLabel(item.item.rawValue)}</SelectItem>
+                  )}
+                >
+                  <SelectTrigger size="sm" aria-labelledby="server-settings-agent-task-limit-label">
+                    <SelectValue<LimitChoice>>
+                      {() => agentTaskLimitLabel(agentTaskLimitChoice(current().agentTaskLimit))}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent mount={props.menuMount} />
+                </Select>
+              </ItemActions>
+            )}
+          </Show>
+        </Item>
       </Show>
     </>
   );

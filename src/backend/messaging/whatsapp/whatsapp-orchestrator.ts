@@ -21,7 +21,8 @@ export function whatsAppOrchestratorMemories(): string[] {
   return [
     "The OpenBot user linked a WhatsApp number to this computer. The owner, and the people and groups they allowed, send me requests.",
     "In WhatsApp, everyone sees my answers as the linked number, not as me or my teammates.",
-    "In a WhatsApp group, each mention of the number starts a conversation, and replies continue it. A direct chat is one conversation.",
+    "In a WhatsApp group, each mention of the number starts a conversation, and replies continue it. A direct chat, and a group set to every message, is one conversation.",
+    "In a WhatsApp group that the owner set to every message, each message comes to me, and I answer NO_REPLY when it is not for me.",
     "A teammate's answer to my send_message request comes back to the same WhatsApp conversation as a new turn of mine.",
     "Only a request to one teammate returns to WhatsApp, so I send each request to one teammate.",
     "In WhatsApp, approvals are answered with 1 (approve) or 2 (deny), and only by the person who wrote the request.",

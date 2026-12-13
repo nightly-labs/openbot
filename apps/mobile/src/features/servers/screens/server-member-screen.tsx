@@ -1,8 +1,11 @@
 import { runTeamEffect } from "@openbot/team-client";
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import { Alert, View } from "react-native";
+import { useState } from "react";
+import { View } from "react-native";
 import { useUniwind } from "uniwind";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
 import { SERVER_ROLE_LABEL_KEYS } from "@/features/servers/model/server-role";
 import { useServerMembers } from "@/features/servers/model/use-server-members";
 import { memberRoleNames, useServerRoles } from "@/features/servers/model/use-server-roles";
@@ -14,8 +17,10 @@ import {
 } from "@/features/settings/components/settings-content";
 import { SettingsPicker } from "@/features/settings/components/settings-controls";
 import { ProfileAvatar } from "@/shared/components/profile-avatar";
+import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
-import { useText } from "@/shared/lib/text";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
+import { currentText, useText } from "@/shared/lib/text";
 
 const DATE_FORMAT = { year: "numeric", month: "short", day: "numeric" } as const;
 const EXPIRY_FORMAT = { month: "short", day: "numeric", hour: "numeric", minute: "numeric" } as const;
@@ -30,28 +35,59 @@ export function ServerMemberScreen() {
   }>();
   const { server, teamDirectory, canManage, members, invites, action, perform } = useServerMembers(serverId);
   const roles = useServerRoles(serverId);
+  const [roleFailure, setRoleFailure] = useState<unknown>();
   const member = membershipId
     ? members.data?.find((candidate) => candidate.membershipId === membershipId && candidate.status === "active")
     : undefined;
   const invite = inviteId ? invites.data?.find((candidate) => candidate.inviteId === inviteId) : undefined;
-  const loading = membershipId ? members.isPending : invites.isPending;
+  const listQuery = membershipId ? members : invites;
+  if (server && !(member || invite) && listQuery.isError)
+    return (
+      <SettingsContent>
+        <ServerLoadFailedView
+          title={t(
+            membershipId ? "mobile.server.members.loadFailedTitle" : "mobile.server.members.invitesLoadFailedTitle",
+          )}
+          error={listQuery.error}
+          retrying={listQuery.isFetching}
+          onRetry={() => void listQuery.refetch()}
+        />
+      </SettingsContent>
+    );
   if (!server || !(member || invite))
     return (
       <SettingsContent>
         <SettingsNote>
           {!server
             ? t("mobile.server.unavailable")
-            : loading && !(members.isError || invites.isError)
+            : listQuery.isPending
               ? t("mobile.server.members.loading")
               : t(membershipId ? "mobile.server.members.gone" : "mobile.server.members.inviteGone")}
         </SettingsNote>
       </SettingsContent>
     );
-  const error = action.error ? (
-    <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="-mt-4 px-4 text-danger-text">
-      {errorMessage(action.error, t("mobile.server.members.updateFailed"))}
-    </Typography.Paragraph>
-  ) : null;
+  const reportFailure = (operation: () => Promise<void>, title: string) => {
+    let failure: unknown;
+    return perform(
+      () =>
+        operation().catch((cause: unknown) => {
+          failure = cause;
+          throw cause;
+        }),
+      { failureSheet: true },
+    ).then((done) => {
+      if (!done && failure !== undefined) {
+        const text = currentText();
+        showFailureAlert(
+          failure,
+          "team",
+          title,
+          text.errorMessage(failure, text.t("mobile.server.members.updateFailed")),
+        );
+      }
+      return done;
+    });
+  };
 
   if (member) {
     const name = member.name || member.email;
@@ -91,7 +127,15 @@ export function ServerMemberScreen() {
                   onChange={(value) => {
                     if (value === memberRole) return;
                     void haptics.selection();
-                    void perform(() => runTeamEffect(teamDirectory.updateMember(serverId, member.membershipId, value)));
+                    setRoleFailure(undefined);
+                    void perform(() =>
+                      runTeamEffect(teamDirectory.updateMember(serverId, member.membershipId, value)).catch(
+                        (cause: unknown) => {
+                          setRoleFailure(cause);
+                          throw cause;
+                        },
+                      ),
+                    );
                   }}
                 />
               ) : (
@@ -116,7 +160,11 @@ export function ServerMemberScreen() {
             </SettingsRow>
           ) : null}
         </SettingsSection>
-        {error}
+        <SaveError
+          error={roleFailure === undefined ? null : errorMessage(roleFailure, t("mobile.server.members.updateFailed"))}
+          cause={roleFailure}
+          className="-mt-4 px-4"
+        />
         {manageable && memberRole === "member" && roles.available ? (
           <SettingsSection footer={t("mobile.server.roles.memberHint")}>
             <SettingsRow
@@ -146,7 +194,7 @@ export function ServerMemberScreen() {
               disclosure={false}
               disabled={action.isPending}
               onPress={() =>
-                Alert.alert(
+                showConfirmSheet(
                   t("mobile.server.members.removeTitle", { name }),
                   t("mobile.server.members.removeBody", { server: server.name }),
                   [
@@ -155,11 +203,12 @@ export function ServerMemberScreen() {
                       text: t("mobile.server.members.remove"),
                       style: "destructive",
                       onPress: () =>
-                        void perform(() => runTeamEffect(teamDirectory.leaveHost(serverId, member.membershipId))).then(
-                          (removed) => {
-                            if (removed) router.back();
-                          },
-                        ),
+                        void reportFailure(
+                          () => runTeamEffect(teamDirectory.leaveHost(serverId, member.membershipId)),
+                          currentText().t("mobile.server.members.removeFailedTitle", { name }),
+                        ).then((removed) => {
+                          if (removed) router.back();
+                        }),
                     },
                   ],
                 )
@@ -202,20 +251,22 @@ export function ServerMemberScreen() {
           <Typography.Paragraph>{t("mobile.server.members.expires")}</Typography.Paragraph>
         </SettingsRow>
       </SettingsSection>
-      {error}
       {canManage ? (
         <SettingsSection>
           <SettingsRow
             disclosure={false}
             disabled={action.isPending}
             onPress={() =>
-              Alert.alert(t("mobile.server.members.revokeTitle"), t("mobile.server.members.revokeBody"), [
+              showConfirmSheet(t("mobile.server.members.revokeTitle"), t("mobile.server.members.revokeBody"), [
                 { text: t("common.cancel"), style: "cancel" },
                 {
                   text: t("mobile.server.members.revoke"),
                   style: "destructive",
                   onPress: () =>
-                    void perform(() => runTeamEffect(teamDirectory.revokeInvite(invite.inviteId))).then((revoked) => {
+                    void reportFailure(
+                      () => runTeamEffect(teamDirectory.revokeInvite(invite.inviteId)),
+                      currentText().t("mobile.server.members.revokeFailedTitle"),
+                    ).then((revoked) => {
                       if (revoked) router.back();
                     }),
                 },

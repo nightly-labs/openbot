@@ -159,25 +159,29 @@ export async function takeIncomingShare(): Promise<IncomingShare> {
   const payloads = sharedPayloads();
   const sources = await sourceFiles(payloads);
   const images = await linkedImages(payloads);
-  clearShare();
-  const root = new Directory(Paths.cache, SHARE_FOLDER);
-  if (root.exists) root.delete();
-  const folder = new Directory(root, Crypto.randomUUID());
-  folder.create({ intermediates: true });
   const files: SharedFile[] = [];
-  for (const source of sources) {
-    try {
-      files.push(await moveInto(folder, source));
-    } catch {
-      files.push({ uri: source.uri, name: source.name, size: null });
-    }
-  }
   const replacedLinks = new Set<string>();
-  for (const image of images) {
-    try {
-      files.push(await download(folder, image));
-      replacedLinks.add(image.link);
-    } catch {}
+  let folder: Directory;
+  try {
+    const root = new Directory(Paths.cache, SHARE_FOLDER);
+    if (root.exists) root.delete();
+    folder = new Directory(root, Crypto.randomUUID());
+    folder.create({ intermediates: true });
+    for (const source of sources) {
+      try {
+        files.push(await moveInto(folder, source));
+      } catch {
+        files.push({ uri: source.uri, name: source.name, size: null });
+      }
+    }
+    for (const image of images) {
+      try {
+        files.push(await download(folder, image));
+        replacedLinks.add(image.link);
+      } catch {}
+    }
+  } finally {
+    clearShare();
   }
   const text = [
     ...new Set(

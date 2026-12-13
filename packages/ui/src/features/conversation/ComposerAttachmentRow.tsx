@@ -1,5 +1,5 @@
 import type { DraftAttachment } from "@openbot/contracts/ipc";
-import { Button, CircleAlert, ImageRemoveButton, RadialProgress, RotateCcw, Spinner } from "@openbot/ui";
+import { Button, CircleAlert, FileNameText, ImageRemoveButton, RadialProgress, RotateCcw, Spinner } from "@openbot/ui";
 import { createSignal, For, Show } from "solid-js";
 import { useText } from "../../text";
 import { fileBadge } from "./AttachmentCards";
@@ -75,7 +75,9 @@ export function ComposerAttachmentRow(props: {
                 </Show>
                 <Show when={chip() === "file"}>
                   <span class="composer-attachment-copy">
-                    <strong title={attachment.name}>{attachment.name}</strong>
+                    <strong title={attachment.name}>
+                      <FileNameText name={attachment.name} />
+                    </strong>
                     <small>{format.fileSize(attachment.size)}</small>
                   </span>
                 </Show>
@@ -157,7 +159,9 @@ function ComposerUploadChip(props: {
         </Show>
       </span>
       <span class="composer-attachment-copy">
-        <strong title={props.upload.name}>{props.upload.name}</strong>
+        <strong title={props.upload.name}>
+          <FileNameText name={props.upload.name} />
+        </strong>
         <small title={detail()}>{detail()}</small>
       </span>
       <Show when={failed() && props.onRetry}>

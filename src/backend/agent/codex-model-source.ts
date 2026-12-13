@@ -67,6 +67,16 @@ function codexRoutesToOpenai(config: unknown): boolean {
   return url?.protocol === "https:" && OPENAI_HOSTS.has(url.hostname);
 }
 
+const OPENAI_API_ADDRESS = "https://api.openai.com/v1";
+
+export function codexOpenaiModelsUrl(config: unknown): string | null {
+  const providerId = getString(config, "model_provider")?.trim() || OPENAI_PROVIDER_ID;
+  if (providerId !== OPENAI_PROVIDER_ID) return null;
+  const baseUrl = (getString(config, "openai_base_url")?.trim() || OPENAI_API_ADDRESS).replace(/\/+$/, "");
+  const url = URL.parse(`${baseUrl}/models`);
+  return url && (url.protocol === "https:" || url.protocol === "http:") ? url.href : null;
+}
+
 export const readCodexRoutesToOpenai = Effect.fn("Agent.readCodexRoutesToOpenai")(function* (
   client: AgentClient,
   timeoutMs: number,

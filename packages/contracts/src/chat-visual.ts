@@ -362,9 +362,9 @@ const BASE_STYLE = [
 ].join("");
 
 const STORAGE_STAND_IN_QUOTA = 5 * 1_024 * 1_024;
-const BOOTSTRAP = `(()=>{
+export const CHAT_VISUAL_STORAGE_STAND_IN = `(()=>{
 for(const name of ["localStorage","sessionStorage"]){
-try{window[name];continue;}catch{}
+try{if(window[name])continue;}catch{}
 const items=new Map();
 let used=0;
 const write=(key,value)=>{
@@ -394,6 +394,9 @@ getOwnPropertyDescriptor:(target,key)=>own(key)&&items.has(key)?{value:items.get
 });
 try{Object.defineProperty(window,name,{configurable:true,enumerable:true,get:()=>storage});}catch{}
 }
+})();`;
+const BOOTSTRAP = `(()=>{
+${CHAT_VISUAL_STORAGE_STAND_IN}
 const parentWindow=window.parent,root=document.documentElement,marker="#${CHAT_VISUAL_THEME_FRAGMENT}";
 const baseSheet=document.getElementById("openbot-visual-base")?.sheet;
 let themeRule;

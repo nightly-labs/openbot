@@ -65,6 +65,10 @@ export const messages = {
   "error.import.transferEmpty": "لا يحتوي الملف على وكلاء ولا إعدادات.",
   "error.import.transferTooLarge":
     "يجب أن يكون ملف النقل أقل من 2 GB وأقل من 50,000 ملف. أوقف ملفات مساحة العمل، أو صدّر عددًا أقل من الوكلاء.",
+  "error.import.transferOverLimit":
+    "يجب أن يكون ملف النقل أقل من 64 GB وأقل من 500,000 ملف. أوقف ملفات مساحة العمل، أو صدّر عددًا أقل من الوكلاء.",
+  "error.import.transferHostUpdate":
+    "يقبل هذا الخادم ملفات نقل أقل من 2 GB وأقل من 50,000 ملف. حدّث الخادم لإرسال ملف أكبر.",
   "error.import.transferAgentInvalid": "الوكيل {number} في الملف غير صالح، لذا يُتخطى.",
   "error.import.transferSettingsInvalid": "إعدادات التطبيق في الملف غير صالحة، لذا لا تُستورد.",
   "error.import.transferModelMissing":

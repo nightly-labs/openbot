@@ -12,6 +12,9 @@ export const messages = {
   "email.side.moveUp": "ย้ายขึ้น",
   "email.side.moveDown": "ย้ายลง",
   "email.side.moved": "ย้ายไปที่ตำแหน่ง {position} จาก {total} แล้ว",
+  "email.accounts.label": "บัญชีกล่องจดหมาย {account}",
+  "email.accounts.add": "เพิ่มบัญชี",
+  "email.accounts.defaultTag": "ค่าเริ่มต้น",
   "email.list.resize": "ปรับขนาดรายการเธรด",
   "email.list.label": "เธรด",
   "email.list.empty": "ไม่มีอีเมล",
@@ -29,6 +32,8 @@ export const messages = {
   "email.place.tag": "แท็ก",
 
   "email.scope.label": "{place}, {scope}",
+  "email.scope.isDefault": "กล่องจดหมายเริ่มต้น",
+  "email.scope.useDefault": "ใช้ {address} เป็นกล่องจดหมายเริ่มต้น",
   "email.scope.remove": "นำ {address} ออก",
   "email.scope.removed": "นำ {address} ออกแล้ว",
   "email.scope.removedHint": "อีเมลยังอยู่บนเซิร์ฟเวอร์อีเมล",
@@ -72,6 +77,7 @@ export const messages = {
   "email.row.count": { other: "{count} ข้อความ" },
   "email.row.actions": "การดำเนินการสำหรับ {subject}",
 
+  "email.action.copyAddress": "คัดลอกที่อยู่อีเมล",
   "email.action.markRead": "ทำเครื่องหมายว่าอ่านแล้ว",
   "email.action.markAllRead": "ทำเครื่องหมายทั้งหมดว่าอ่านแล้ว",
   "email.action.markUnread": "ทำเครื่องหมายว่ายังไม่ได้อ่าน",

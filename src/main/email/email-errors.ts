@@ -22,6 +22,7 @@ const ERROR_KEYS = {
   server: "error.email.server",
   keywords: "error.email.keywords",
   duplicate: "error.email.duplicate",
+  limit: "error.email.limit",
   missing: "error.email.missing",
   "too-large": "error.email.tooLarge",
   "files-gone": "error.email.filesGone",

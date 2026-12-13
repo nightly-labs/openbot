@@ -188,7 +188,7 @@ export function createStorageUsage(target: () => StorageTarget | null, calls: ()
     if (action === "retry") return refresh(true);
     if (action === "show-in-chat") return handlers.onShowInChat(file);
     try {
-      await calls().storage.openFile({ fileId: file.id, action }, current.serverId);
+      await calls().storage.openFile({ fileId: file.id, action, size: file.size }, current.serverId);
     } catch (error) {
       const text = currentText();
       actionToast.error(text.t("files.storage.openFailed", { name: file.name }), {

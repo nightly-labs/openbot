@@ -7,6 +7,7 @@ import {
 import { PROVIDER_ACCOUNT_POOL_ROUTES } from "./provider-account-pool-v1";
 import { PROVIDER_ACCOUNT_ID, PROVIDER_ACCOUNTS_ROUTES, providerAccountWire } from "./provider-accounts-v1";
 import { PROVIDER_USAGE_RESET_ROUTES } from "./provider-usage-reset-v1";
+import { teamRoutePathname } from "./route-pathname";
 
 export const PROVIDER_MANY_ACCOUNTS_CAPABILITY = "provider-many-accounts-v1";
 export const PROVIDER_MANY_ACCOUNTS_LIMIT = 20;
@@ -22,7 +23,7 @@ export interface ProviderAccountListCodec {
 }
 
 function pathname(path: string): string {
-  return new URL(path, "http://openbot.invalid").pathname;
+  return teamRoutePathname(path);
 }
 
 export function providerAccountListCodec(accountLimit: number): ProviderAccountListCodec {

@@ -40,7 +40,9 @@ and state which default you set aside. Do not argue by citing this file.
   only as a whole token, not inside a word, an email address or a domain, and not labeled passwords
   that are not saved. Decided by the developer on 2026-11-22. The agent's instruction file, when
   OpenBot sends it to the model, uses the same rule. Decided by the developer on 2026-11-26. The reply
-  and thinking text of a Pi agent in the chat also uses it. Decided by the developer on 2026-11-26.
+  and thinking text of a Pi agent in the chat also uses it. Decided by the developer on 2026-11-26. The
+  reply and thinking text of every other agent in the chat also uses it. Decided by the developer on
+  2026-12-05.
 - **Keep PolyForm Noncommercial 1.0.0.** Do not add incompatible dependencies or relicense files.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md#security-sensitive-changes) when a change touches the trust
@@ -69,6 +71,11 @@ adding a module or moving ownership between workspaces.
   older than 24 hours. The extension deletes the previews older than 24 hours when it stores a new
   one, so a preview stays longer only while no reply arrives and the app stays closed. Sign-out,
   session expiry and server removal delete them.
+  The iPhone share extension keeps the names of the servers, agents and channels, the agent pictures
+  and the servers' public keys in the App Group (`apps/mobile/src/features/share/model/share-extension.ts`),
+  so it can send a share without the app. Sign-out and session expiry delete them, and server
+  removal removes the data of that server. The channel names were decided by the developer on
+  2026-12-08.
   The paired Apple Watch keeps a copy of the agents, their states and the requests they wait on, and
   of the channels with the start of their last message (`apps/mobile/src/features/watch/`), also with
   the app lock on. It gets them from the iPhone app or

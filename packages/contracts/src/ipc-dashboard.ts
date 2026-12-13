@@ -10,6 +10,10 @@ export const DASHBOARD_LIMITS = {
   text: 2_000,
   statValue: 40,
   statCaption: 120,
+  statChange: 40,
+  trendPoints: 60,
+  numberItems: 4,
+  numberLabel: 40,
   columns: 4,
   rows: 4,
   refreshCommand: 4_000,
@@ -32,9 +36,49 @@ export interface DashboardCardRefresh {
   failure?: DashboardRefreshFailure;
 }
 
+export const DASHBOARD_CHANGE_DIRECTIONS = ["up", "down", "flat"] as const;
+export const DASHBOARD_CHANGE_TONES = ["good", "bad", "neutral"] as const;
+export const DASHBOARD_PROGRESS_SHAPES = ["bar", "ring"] as const;
+
+export type DashboardChangeDirection = (typeof DASHBOARD_CHANGE_DIRECTIONS)[number];
+export type DashboardChangeTone = (typeof DASHBOARD_CHANGE_TONES)[number];
+export type DashboardProgressShape = (typeof DASHBOARD_PROGRESS_SHAPES)[number];
+
+export interface DashboardStatChange {
+  text: string;
+  direction: DashboardChangeDirection;
+  tone: DashboardChangeTone;
+}
+
+export interface DashboardStatProgress {
+  value: number;
+  max: number;
+  shape: DashboardProgressShape;
+}
+
+export interface DashboardNumberItem {
+  value: string;
+  label: string;
+}
+
+export interface DashboardStatBody {
+  kind: "stat";
+  value: string;
+  caption?: string;
+  change?: DashboardStatChange;
+  trend?: number[];
+  progress?: DashboardStatProgress;
+}
+
+export interface DashboardNumbersBody {
+  kind: "numbers";
+  items: DashboardNumberItem[];
+}
+
 export type DashboardCardBody =
   | { kind: "chart"; source: string }
-  | { kind: "stat"; value: string; caption?: string }
+  | DashboardStatBody
+  | DashboardNumbersBody
   | { kind: "text"; text: string };
 
 export type DashboardCardKind = DashboardCardBody["kind"];
@@ -143,6 +187,24 @@ export function dashboardChartType(body: DashboardCardBody): ChatChartType | nul
   return parseChatChart(body.source)?.type ?? null;
 }
 
+export function dashboardProgressShare(progress: DashboardStatProgress): number {
+  return Math.min(1, Math.max(0, progress.value / progress.max));
+}
+
+export function dashboardTrendPoints(
+  values: readonly number[],
+  width: number,
+  height: number,
+): readonly { x: number; y: number }[] {
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const step = values.length > 1 ? width / (values.length - 1) : 0;
+  return values.map((value, index) => ({
+    x: index * step,
+    y: high === low ? height / 2 : height - ((value - low) / (high - low)) * height,
+  }));
+}
+
 function chartFits(type: ChatChartType, cols: number, rows: number): boolean {
   switch (type) {
     case "pie":
@@ -172,17 +234,26 @@ function inGrid(cols: number, rows: number): boolean {
 
 export function dashboardSizeFits(body: DashboardCardBody, cols: number, rows: number): boolean {
   if (!inGrid(cols, rows)) return false;
+  if (body.kind === "numbers") return cols >= 2 || rows >= 2;
   const type = dashboardChartType(body);
   return type === null ? true : chartFits(type, cols, rows);
 }
 
-export function dashboardNearestSize(body: DashboardCardBody, cols: number, rows: number): DashboardGridSize | null {
+function gridSizesFrom(cols: number, rows: number, wideFirst: boolean): DashboardGridSize[] {
+  const sizes: DashboardGridSize[] = [];
   for (let width = Math.max(1, cols); width <= DASHBOARD_LIMITS.columns; width += 1) {
     for (let height = Math.max(1, rows); height <= DASHBOARD_LIMITS.rows; height += 1) {
-      if (dashboardSizeFits(body, width, height)) return { cols: width, rows: height };
+      sizes.push({ cols: width, rows: height });
     }
   }
-  return null;
+  return wideFirst ? sizes.sort((left, right) => left.rows - right.rows || left.cols - right.cols) : sizes;
+}
+
+export function dashboardNearestSize(body: DashboardCardBody, cols: number, rows: number): DashboardGridSize | null {
+  return (
+    gridSizesFrom(cols, rows, body.kind === "numbers").find((size) => dashboardSizeFits(body, size.cols, size.rows)) ??
+    null
+  );
 }
 
 export interface DashboardGridSize {
@@ -191,15 +262,16 @@ export interface DashboardGridSize {
 }
 
 const STAT_SIZE: DashboardGridSize = { cols: 1, rows: 1 };
-const TEXT_SIZE: DashboardGridSize = { cols: 2, rows: 1 };
+const WIDE_SIZE: DashboardGridSize = { cols: 2, rows: 1 };
 const CHART_SIZE: DashboardGridSize = { cols: 2, rows: 2 };
 
 function defaultSize(body: DashboardCardBody): DashboardGridSize {
   switch (body.kind) {
     case "stat":
-      return STAT_SIZE;
+      return body.trend ? WIDE_SIZE : STAT_SIZE;
+    case "numbers":
     case "text":
-      return TEXT_SIZE;
+      return WIDE_SIZE;
     case "chart":
       return dashboardNearestSize(body, CHART_SIZE.cols, CHART_SIZE.rows) ?? CHART_SIZE;
   }
@@ -211,6 +283,49 @@ function cleanText(value: string, limit: number): string {
   return trimmed;
 }
 
+function cleanChange(change: DashboardStatChange): DashboardStatChange {
+  return {
+    text: cleanText(change.text, DASHBOARD_LIMITS.statChange),
+    direction: change.direction,
+    tone: change.tone,
+  };
+}
+
+function cleanTrend(trend: readonly number[]): number[] {
+  if (trend.length < 2 || trend.length > DASHBOARD_LIMITS.trendPoints || !trend.every(Number.isFinite))
+    refuse("content");
+  return [...trend];
+}
+
+function cleanProgress(progress: DashboardStatProgress): DashboardStatProgress {
+  if (!Number.isFinite(progress.value) || !Number.isFinite(progress.max) || progress.value < 0 || progress.max <= 0)
+    refuse("content");
+  return { value: progress.value, max: progress.max, shape: progress.shape };
+}
+
+function cleanStat(body: DashboardStatBody): DashboardStatBody {
+  if (body.trend && body.progress) refuse("content");
+  const stat: DashboardStatBody = { kind: "stat", value: cleanText(body.value, DASHBOARD_LIMITS.statValue) };
+  const caption = body.caption?.trim();
+  if (caption && caption.length > DASHBOARD_LIMITS.statCaption) refuse("content");
+  if (caption) stat.caption = caption;
+  if (body.change) stat.change = cleanChange(body.change);
+  if (body.trend) stat.trend = cleanTrend(body.trend);
+  if (body.progress) stat.progress = cleanProgress(body.progress);
+  return stat;
+}
+
+function cleanNumbers(body: DashboardNumbersBody): DashboardNumbersBody {
+  if (body.items.length < 2 || body.items.length > DASHBOARD_LIMITS.numberItems) refuse("content");
+  return {
+    kind: "numbers",
+    items: body.items.map((item) => ({
+      value: cleanText(item.value, DASHBOARD_LIMITS.statValue),
+      label: cleanText(item.label, DASHBOARD_LIMITS.numberLabel),
+    })),
+  };
+}
+
 function cleanBody(body: DashboardCardBody): DashboardCardBody {
   switch (body.kind) {
     case "chart": {
@@ -219,12 +334,10 @@ function cleanBody(body: DashboardCardBody): DashboardCardBody {
       if (!parseChatChart(source)) refuse("chart");
       return { kind: "chart", source };
     }
-    case "stat": {
-      const value = cleanText(body.value, DASHBOARD_LIMITS.statValue);
-      const caption = body.caption?.trim();
-      if (caption && caption.length > DASHBOARD_LIMITS.statCaption) refuse("content");
-      return caption ? { kind: "stat", value, caption } : { kind: "stat", value };
-    }
+    case "stat":
+      return cleanStat(body);
+    case "numbers":
+      return cleanNumbers(body);
     case "text":
       return { kind: "text", text: cleanText(body.text, DASHBOARD_LIMITS.text) };
   }
@@ -257,14 +370,7 @@ function patchedRefresh(card: DashboardCard, plan: DashboardRefreshPlan | null |
 }
 
 function sameBody(left: DashboardCardBody, right: DashboardCardBody): boolean {
-  switch (left.kind) {
-    case "chart":
-      return right.kind === "chart" && left.source === right.source;
-    case "stat":
-      return right.kind === "stat" && left.value === right.value && left.caption === right.caption;
-    case "text":
-      return right.kind === "text" && left.text === right.text;
-  }
+  return JSON.stringify(left) === JSON.stringify(right);
 }
 
 function refreshTarget(snapshot: DashboardSnapshot, change: DashboardRefreshChange): DashboardCard | null {
@@ -389,6 +495,55 @@ export function withoutDashboardAgents(
   return cards.length === snapshot.cards.length ? snapshot : { revision: snapshot.revision, cards };
 }
 
+function shortened(text: string, limit: number): string {
+  return text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
+}
+
+function plainCaption(parts: readonly (string | undefined)[]): string | undefined {
+  const shown = parts.filter((part): part is string => part !== undefined && part.length > 0);
+  return shown.length === 0 ? undefined : shortened(shown.join(" · "), DASHBOARD_LIMITS.statCaption);
+}
+
+const PLAIN_CHANGE_MARKS: Readonly<Record<DashboardChangeDirection, string>> = { up: "↑", down: "↓", flat: "→" };
+
+function plainChange(change: DashboardStatChange | undefined): string | undefined {
+  return change === undefined ? undefined : `${PLAIN_CHANGE_MARKS[change.direction]} ${change.text}`;
+}
+
+function plainNumberBody(body: DashboardCardBody): DashboardCardBody {
+  switch (body.kind) {
+    case "stat": {
+      if (!body.change && !body.trend && !body.progress) return body;
+      const caption = plainCaption([plainChange(body.change), body.caption]);
+      return caption === undefined ? { kind: "stat", value: body.value } : { kind: "stat", value: body.value, caption };
+    }
+    case "numbers": {
+      const [first, ...rest] = body.items;
+      if (!first) return body;
+      const caption = plainCaption([first.label, ...rest.map((item) => `${item.value} ${item.label}`)]);
+      return caption === undefined
+        ? { kind: "stat", value: first.value }
+        : { kind: "stat", value: first.value, caption };
+    }
+    default:
+      return body;
+  }
+}
+
+export function dashboardSnapshotUsesNumberForms(snapshot: DashboardSnapshot): boolean {
+  return snapshot.cards.some((card) => plainNumberBody(card.body) !== card.body);
+}
+
+export function dashboardSnapshotWithPlainNumbers(snapshot: DashboardSnapshot): DashboardSnapshot {
+  return {
+    revision: snapshot.revision,
+    cards: snapshot.cards.map((card) => {
+      const body = plainNumberBody(card.body);
+      return body === card.body ? card : { ...card, body };
+    }),
+  };
+}
+
 function cardView(card: DashboardCard): DashboardCard {
   if (card.refresh?.command === undefined) return card;
   const refresh: DashboardCardRefresh = { everySeconds: card.refresh.everySeconds };
@@ -424,6 +579,73 @@ function exact(value: unknown, names: readonly string[], label: string): Dynamic
   return value;
 }
 
+function oneOf<const Value extends string>(value: unknown, values: readonly Value[], label: string): Value {
+  return values.find((candidate) => candidate === value) ?? invalid(label);
+}
+
+function finite(value: unknown, label: string): number {
+  if (!isNumber(value) || !Number.isFinite(value)) invalid(label);
+  return value;
+}
+
+function decodeChange(value: unknown): DashboardStatChange {
+  const input = exact(value, ["text", "direction", "tone"], "dashboard number change");
+  return {
+    text: boundedText(input.text, DASHBOARD_LIMITS.statChange, "dashboard number change"),
+    direction: oneOf(input.direction, DASHBOARD_CHANGE_DIRECTIONS, "dashboard number change direction"),
+    tone: oneOf(input.tone, DASHBOARD_CHANGE_TONES, "dashboard number change tone"),
+  };
+}
+
+function decodeTrend(value: unknown): number[] {
+  if (!Array.isArray(value) || value.length < 2 || value.length > DASHBOARD_LIMITS.trendPoints)
+    invalid("dashboard number trend");
+  return value.map((point) => finite(point, "dashboard number trend"));
+}
+
+function decodeProgress(value: unknown): DashboardStatProgress {
+  const input = exact(value, ["value", "max", "shape"], "dashboard number progress");
+  const progress = {
+    value: finite(input.value, "dashboard number progress"),
+    max: finite(input.max, "dashboard number progress"),
+    shape: oneOf(input.shape, DASHBOARD_PROGRESS_SHAPES, "dashboard number progress shape"),
+  };
+  if (progress.value < 0 || progress.max <= 0) invalid("dashboard number progress");
+  return progress;
+}
+
+function decodeStat(value: unknown): DashboardStatBody {
+  const input = exact(value, ["kind", "value", "caption", "change", "trend", "progress"], "dashboard number");
+  const body: DashboardStatBody = {
+    kind: "stat",
+    value: boundedText(input.value, DASHBOARD_LIMITS.statValue, "dashboard number"),
+  };
+  if (input.caption !== undefined)
+    body.caption = boundedText(input.caption, DASHBOARD_LIMITS.statCaption, "dashboard number caption");
+  if (input.change !== undefined) body.change = decodeChange(input.change);
+  if (input.trend !== undefined) body.trend = decodeTrend(input.trend);
+  if (input.progress !== undefined) body.progress = decodeProgress(input.progress);
+  if (body.trend && body.progress) invalid("dashboard number");
+  return body;
+}
+
+function decodeNumbers(value: unknown): DashboardNumbersBody {
+  const input = exact(value, ["kind", "items"], "dashboard numbers");
+  const items = input.items;
+  if (!Array.isArray(items) || items.length < 2 || items.length > DASHBOARD_LIMITS.numberItems)
+    invalid("dashboard numbers");
+  return {
+    kind: "numbers",
+    items: items.map((item) => {
+      const entry = exact(item, ["value", "label"], "dashboard numbers");
+      return {
+        value: boundedText(entry.value, DASHBOARD_LIMITS.statValue, "dashboard numbers"),
+        label: boundedText(entry.label, DASHBOARD_LIMITS.numberLabel, "dashboard numbers"),
+      };
+    }),
+  };
+}
+
 export function decodeDashboardCardBody(value: unknown): DashboardCardBody {
   if (!isDynamicRecord(value)) invalid("dashboard card content");
   switch (value.kind) {
@@ -431,16 +653,10 @@ export function decodeDashboardCardBody(value: unknown): DashboardCardBody {
       const input = exact(value, ["kind", "source"], "dashboard chart");
       return { kind: "chart", source: boundedText(input.source, DASHBOARD_LIMITS.chartSource, "dashboard chart") };
     }
-    case "stat": {
-      const input = exact(value, ["kind", "value", "caption"], "dashboard number");
-      const body: DashboardCardBody = {
-        kind: "stat",
-        value: boundedText(input.value, DASHBOARD_LIMITS.statValue, "dashboard number"),
-      };
-      if (input.caption !== undefined)
-        body.caption = boundedText(input.caption, DASHBOARD_LIMITS.statCaption, "dashboard number caption");
-      return body;
-    }
+    case "stat":
+      return decodeStat(value);
+    case "numbers":
+      return decodeNumbers(value);
     case "text": {
       const input = exact(value, ["kind", "text"], "dashboard text");
       return { kind: "text", text: boundedText(input.text, DASHBOARD_LIMITS.text, "dashboard text") };

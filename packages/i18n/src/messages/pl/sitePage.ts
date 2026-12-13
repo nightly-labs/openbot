@@ -36,7 +36,7 @@ export const messages = {
   "sitePage.connect.failure.exchange": "{name} nie potwierdził połączenia. Spróbuj ponownie.",
   "sitePage.connect.failure.enterprise": "Połącz jeden obszar roboczy Slack, a nie całą organizację.",
   "sitePage.connect.failure.takenSlack":
-    "Inny serwer OpenBot już odpowiada w tym obszarze roboczym Slack. Odłącz go na tamtym serwerze, a potem spróbuj ponownie.",
+    "Inny serwer OpenBot już odpowiada w tym obszarze roboczym Slack. Odłącz go na tamtym serwerze albo poproś administratora Slack o usunięcie aplikacji OpenBot z obszaru roboczego. Potem spróbuj ponownie.",
   "sitePage.connect.failure.takenDiscord":
     "Inny serwer OpenBot już odpowiada na tym serwerze Discord. Odłącz go na tamtym serwerze, a potem spróbuj ponownie.",
   "sitePage.connect.failure.unavailable": "OpenBot nie może teraz połączyć się z {name}. Spróbuj później.",
@@ -107,6 +107,11 @@ export const messages = {
   "sitePage.report.sentTitle": "Zgłoszenie wysłane",
   "sitePage.report.sentBody": "Dziękujemy. Otrzymaliśmy Twoje zgłoszenie.",
   "sitePage.report.home": "Przejdź do strony głównej",
+  "sitePage.artifact.unavailablePageTitle": "Artefakt niedostępny — OpenBot",
+  "sitePage.artifact.unavailableTitle": "Ten artefakt jest niedostępny",
+  "sitePage.artifact.goneBody": "Właściciel go usunął, wygasł lub OpenBot go zablokował.",
+  "sitePage.artifact.missingBody": "Link jest nieprawidłowy. Poproś właściciela o nowy link.",
+  "sitePage.artifact.home": "Przejdź do strony głównej",
   "sitePage.pricing.title": "Cennik OpenBot",
   "sitePage.pricing.description":
     "Hostowane serwery i licencja dla zespołów. OpenBot jest darmowy do użytku osobistego na własnym komputerze.",

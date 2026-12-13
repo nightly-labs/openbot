@@ -133,6 +133,7 @@ export interface AgentMcpServers {
     config: McpServerConfig,
     name: string,
     args: McpToolArguments,
+    agentId?: string,
   ): Effect.Effect<{ result: McpToolCallResult } | { error: string }, ToolOperationFailed>;
 }
 
@@ -219,8 +220,8 @@ export function mcpServersFromGateway(
     redact: (text) => gateway.redact(text),
     forAgent,
     allowsAgent,
-    callTool: (config, name, args) =>
-      prepared(config).pipe(Effect.andThen(gateway.callTool(config, name, args).pipe(toToolFailure))),
+    callTool: (config, name, args, agentId) =>
+      prepared(config).pipe(Effect.andThen(gateway.callTool(config, name, args, agentId).pipe(toToolFailure))),
   };
 }
 
@@ -517,6 +518,12 @@ const report = Effect.fnUntraced(function* (
       status: "needs_sign_in",
       server,
       ...signInNeeded(servers, saved),
+      ...(server.transport === "http" && server.signedIn
+        ? {
+            observation:
+              "The saved connection is signed in, but this probe still needs authorization. Check for expired access or missing permissions before reporting a fault.",
+          }
+        : {}),
     });
   }
   const error = servers.redact(outcome.error);

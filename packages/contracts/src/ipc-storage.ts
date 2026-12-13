@@ -125,6 +125,7 @@ export interface ClearStorageInput {
 export interface OpenStoredFileInput {
   fileId: string;
   action: "open" | "reveal" | "download" | "save";
+  size?: number;
 }
 
 export interface RemovableRuntimes {
@@ -201,7 +202,11 @@ export function parseClearStorageInput(value: unknown): ClearStorageInput {
 export function parseOpenStoredFileInput(value: unknown): OpenStoredFileInput {
   const input = record(value, "file request");
   if (!isOneOf(["open", "reveal", "download", "save"] as const, input.action)) invalid("file action");
-  return { fileId: identifier(input.fileId, "file"), action: input.action };
+  return {
+    fileId: identifier(input.fileId, "file"),
+    action: input.action,
+    ...(input.size === undefined ? {} : { size: byteCount(input.size, "file size") }),
+  };
 }
 
 export function parseOpenStorageLocationInput(value: unknown): OpenStorageLocationInput {

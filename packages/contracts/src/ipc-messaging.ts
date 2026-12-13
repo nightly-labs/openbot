@@ -4,7 +4,7 @@ import { isBoundedString, isIdentifier, isNullableBoundedString } from "./ipc-bo
 import { isBoolean, isDynamicRecord, isOneOf } from "./runtime-values";
 import { TELEGRAM_ROUTE_CHATS_LIMIT } from "./signal-protocol/telegram-route";
 
-export const MESSAGING_PLATFORMS = ["slack", "discord", "telegram", "whatsapp"] as const;
+export const MESSAGING_PLATFORMS = ["slack", "discord", "telegram", "whatsapp", "whatsapp-agent"] as const;
 export type MessagingPlatform = (typeof MESSAGING_PLATFORMS)[number];
 export const CONNECTOR_MESSAGING_PLATFORMS = ["slack", "discord", "telegram"] as const;
 export type ConnectorMessagingPlatform = (typeof CONNECTOR_MESSAGING_PLATFORMS)[number];
@@ -259,6 +259,7 @@ export interface WhatsAppSender {
   kind: "contact" | "group";
   name: string;
   readOnly?: boolean;
+  everyMessage?: boolean;
 }
 
 export interface WhatsAppPairingRequest {
@@ -353,7 +354,58 @@ export interface WhatsAppReadOnlyList {
   numbers: { workspaceId: string; readOnly: string[] }[];
 }
 
+export interface SetWhatsAppGroupEveryMessageInput {
+  workspaceId: string;
+  groupId: string;
+  everyMessage: boolean;
+}
+
+export interface WhatsAppEveryMessageList {
+  numbers: { workspaceId: string; everyMessage: string[] }[];
+}
+
 export type AddWhatsAppOrchestratorInput = Omit<AddMessagingOrchestratorInput, "workspaceId">;
+
+export type WhatsAppAgentOverview = MessagingOverview;
+
+export const WHATSAPP_AGENT_LIMIT = 5;
+
+export interface ConnectWhatsAppAgentInput {
+  token: string;
+  agentId: string;
+  replaceWorkspaceId: string | null;
+}
+
+export interface WhatsAppAgentWorkspaceInput {
+  workspaceId: string;
+}
+
+export interface ConnectWhatsAppAgentResult {
+  workspaceId: string;
+}
+
+const WHATSAPP_AGENT_TOKEN = /^[\x21-\x7e]{16,2048}$/u;
+
+export function parseWhatsAppAgentToken(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const token = value.trim();
+  return WHATSAPP_AGENT_TOKEN.test(token) ? token : null;
+}
+
+export function isWhatsAppAgentOverview(value: unknown): value is WhatsAppAgentOverview {
+  return (
+    isMessagingOverview(value) && value.connections.every((connection) => connection.platform === "whatsapp-agent")
+  );
+}
+
+export function decodeHostWhatsAppAgentOverview(value: unknown): WhatsAppAgentOverview {
+  if (!isWhatsAppAgentOverview(value)) throw new Error("Invalid WhatsApp response.");
+  return value;
+}
+
+export function isConnectWhatsAppAgentResult(value: unknown): value is ConnectWhatsAppAgentResult {
+  return isDynamicRecord(value) && isIdentifier(value.workspaceId);
+}
 
 const WHATSAPP_NUMBER = /^[0-9]{5,20}$/u;
 const WHATSAPP_GROUP = /^[0-9-]{5,64}@g\.us$/u;
@@ -368,7 +420,8 @@ export function isWhatsAppSender(value: unknown): value is WhatsAppSender {
       ? WHATSAPP_NUMBER.test(value.id)
       : value.kind === "group" && WHATSAPP_GROUP.test(value.id)) &&
     isBoundedString(value.name, MESSAGING_LIMITS.name) &&
-    (value.readOnly === undefined || isBoolean(value.readOnly))
+    (value.readOnly === undefined || isBoolean(value.readOnly)) &&
+    (value.everyMessage === undefined || isBoolean(value.everyMessage))
   );
 }
 
@@ -511,6 +564,44 @@ export function withWhatsAppReadOnly(
         ? {
             ...account,
             allowedSenders: account.allowedSenders.map((sender) => ({ ...sender, readOnly: readOnly.has(sender.id) })),
+          }
+        : account;
+    }),
+  };
+}
+
+export function isWhatsAppEveryMessageList(value: unknown): value is WhatsAppEveryMessageList {
+  return (
+    isDynamicRecord(value) &&
+    Array.isArray(value.numbers) &&
+    value.numbers.length <= MESSAGING_LIMITS.connections &&
+    value.numbers.every(
+      (entry: unknown) =>
+        isDynamicRecord(entry) &&
+        isIdentifier(entry.workspaceId) &&
+        Array.isArray(entry.everyMessage) &&
+        entry.everyMessage.length <= MESSAGING_LIMITS.allowedSenders &&
+        entry.everyMessage.every((id: unknown) => isBoundedString(id, 128)),
+    )
+  );
+}
+
+export function withWhatsAppEveryMessage(
+  overview: WhatsAppOverview,
+  settings: WhatsAppEveryMessageList | null,
+): WhatsAppOverview {
+  if (!settings) return overview;
+  const values = new Map(settings.numbers.map((entry) => [entry.workspaceId, new Set(entry.everyMessage)]));
+  return {
+    ...overview,
+    accounts: overview.accounts.map((account) => {
+      const everyMessage = values.get(account.workspaceId);
+      return everyMessage
+        ? {
+            ...account,
+            allowedSenders: account.allowedSenders.map((sender) =>
+              sender.kind === "group" ? { ...sender, everyMessage: everyMessage.has(sender.id) } : sender,
+            ),
           }
         : account;
     }),

@@ -16,7 +16,7 @@ serveFakeAcpAgent({
   "session/prompt": (request, peer) =>
     peer.fail(request, {
       code: -32603,
-      message: "Internal error: Internal service failure",
+      message: process.env.FAKE_OPENCODE_ERROR_MESSAGE ?? "Internal error: Internal service failure",
       data: { errorName: process.env.FAKE_OPENCODE_ERROR_NAME ?? "UnknownError" },
     }),
 });

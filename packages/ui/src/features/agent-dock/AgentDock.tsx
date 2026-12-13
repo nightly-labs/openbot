@@ -1,4 +1,6 @@
-import type { ChannelIcon, ChannelMember } from "@openbot/contracts/ipc";
+import { attachmentReferenceIds, serializeAttachmentReference } from "@openbot/contracts/attachment-references";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import type { ChannelIcon, ChannelMember, DraftAttachment } from "@openbot/contracts/ipc";
 import {
   AppWindow,
   ContextMenu,
@@ -8,6 +10,7 @@ import {
   Maximize2,
   PanelRight,
   Plus,
+  Scan,
   Search,
   Settings,
 } from "@openbot/ui";
@@ -46,6 +49,12 @@ import { useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import { ChannelAvatar } from "../channels/ChannelAvatar";
+import {
+  type ComposerPasteResult,
+  type ComposerSelection,
+  insertAtSelection,
+  insertPastedText,
+} from "../conversation/ComposerEditor";
 import type { VoicePhase } from "../conversation/VoiceRecordingMorph";
 import { SidebarAgentIndicator, SidebarPinnedAvatar } from "../sidebar/SidebarAgentIndicator";
 import type { SidebarAgentState } from "../sidebar/sidebar-types";
@@ -148,6 +157,12 @@ function seatName(seat: AgentDockSeat): string {
 
 export type AgentDockSendResult = { messageId: string } | { error: string };
 
+export interface AgentDockFiles {
+  accepts: (seat: AgentDockSeatRef) => boolean;
+  import: (files: readonly File[], attached: number) => Promise<DraftAttachment[]>;
+  discard: (attachments: readonly DraftAttachment[]) => void;
+}
+
 export interface AgentDockVoiceTarget {
   seatKey: string;
   draft: () => string;
@@ -187,8 +202,10 @@ export interface AgentDockProps {
   onOpenChange?: ((seat: AgentDockSeatRef | null) => void) | undefined;
   onAdd: (seat: AgentDockSeatRef) => void;
   onRemove: (seat: AgentDockSeatRef) => void;
-  onSend: (seat: AgentDockSeatRef, text: string) => Promise<AgentDockSendResult>;
+  onSend: (seat: AgentDockSeatRef, text: string, attachmentDraftIds: string[]) => Promise<AgentDockSendResult>;
+  files?: AgentDockFiles | undefined;
   onOpenInMain: (seat: AgentDockSeatRef) => void;
+  onAskScreen?: ((agentId: string) => void) | undefined;
   onOpenWindow?: ((agentId: string) => void) | undefined;
   onOpenThread?: ((seat: AgentDockSeatRef, id: string) => void) | undefined;
   onNewThread?: ((seat: AgentDockSeatRef) => void) | undefined;
@@ -200,6 +217,7 @@ export interface AgentDockProps {
   onHide?: (() => void) | undefined;
   onMove?: ((seat: AgentDockSeatRef, before: AgentDockSeatRef | null) => Promise<void> | void) | undefined;
   closeRequest?: number | undefined;
+  openRequest?: AgentDockSeatRef | null | undefined;
   blurRequest?: number | undefined;
   side?: "left" | "right" | undefined;
   tucked?: boolean | undefined;
@@ -215,6 +233,7 @@ interface DockState {
   open: string | null;
   shown: string | null;
   drafts: Record<string, string>;
+  attachments: Record<string, DraftAttachment[]>;
   pending: Record<string, AgentDockPendingMessage[]>;
   errors: Record<string, string | null>;
   sending: Record<string, boolean>;
@@ -286,7 +305,7 @@ const SEAT_DRAG_START = 4;
 const SEAT_DRAG_SCROLL = 0.25;
 
 export function AgentDock(props: AgentDockProps) {
-  const { t } = useText();
+  const { t, errorMessage } = useText();
   const filterId = `agent-dock-goo-${createUniqueId()}`;
   const initialSeats = untrack(() => props.seats.map((seat) => agentDockSeatKey(seatRef(seat))));
   const [state, setState] = createStore<DockState>({
@@ -294,6 +313,7 @@ export function AgentDock(props: AgentDockProps) {
     open: null,
     shown: null,
     drafts: {},
+    attachments: {},
     pending: {},
     errors: {},
     sending: {},
@@ -796,7 +816,7 @@ export function AgentDock(props: AgentDockProps) {
             setState((draft) => {
               draft.drafts[id] = text;
             }),
-          send: (text) => void send(id, text),
+          send: () => void send(id),
           showError: (message) =>
             setState((draft) => {
               draft.errors[id] = message;
@@ -811,6 +831,16 @@ export function AgentDock(props: AgentDockProps) {
       onCancel: () => voice.onCancel(),
       onFinish: () => voice.onFinish(),
       onSend: () => voice.onSend(),
+    };
+  }
+
+  function askScreenFor(id: string): (() => void) | undefined {
+    const ask = props.onAskScreen;
+    const seat = refOfKey(id);
+    if (!ask || seat.kind !== "agent") return undefined;
+    return () => {
+      if (state.open === id && !state.pinned) closeChat(false);
+      ask(seat.id);
     };
   }
 
@@ -1057,20 +1087,116 @@ export function AgentDock(props: AgentDockProps) {
       }),
   );
 
-  async function send(id = state.open, draft?: string) {
-    if (!id || state.sending[id]) return;
-    const text = (draft ?? state.drafts[id] ?? "").trim();
+  createEffect(
+    () => {
+      const request = props.openRequest;
+      return request && state.seats.includes(agentDockSeatKey(request)) ? request : null;
+    },
+    (request) => {
+      if (request) untrack(() => openChat(agentDockSeatKey(request)));
+    },
+  );
+
+  const imports = new Map<string, Set<Promise<unknown>>>();
+  const importing = new Map<string, number>();
+  onCleanup(() => {
+    for (const attachments of Object.values(state.attachments))
+      if (attachments.length) props.files?.discard(attachments);
+  });
+
+  async function importsEnded(id: string): Promise<void> {
+    for (;;) {
+      const running = imports.get(id);
+      if (!running?.size) return;
+      await Promise.allSettled([...running]);
+    }
+  }
+
+  function showError(id: string, message: string): void {
+    setState((draft) => {
+      draft.errors[id] = message;
+    });
+  }
+
+  function attachedCount(id: string): number {
+    const referenced = attachmentReferenceIds(state.drafts[id] ?? "");
+    const kept = (state.attachments[id] ?? []).filter((attachment) => referenced.has(attachment.id)).length;
+    return kept + (importing.get(id) ?? 0);
+  }
+
+  async function attachFiles(
+    id: string,
+    files: readonly File[],
+    selection?: ComposerSelection,
+    text?: string,
+  ): Promise<ComposerPasteResult | undefined> {
+    const seat = refOfKey(id);
+    const before = state.drafts[id] ?? "";
+    const at = selection ? { before, selection } : undefined;
+    const fallback = () => {
+      if (text === undefined) return undefined;
+      const result = insertPastedText(state.drafts[id] ?? "", text, at);
+      if (result)
+        setState((draft) => {
+          draft.drafts[id] = result.value;
+        });
+      return result;
+    };
+    const port = props.files;
+    if (!port?.accepts(seat)) {
+      if (text === undefined) showError(id, t("conversation.threads.error.files"));
+      return fallback();
+    }
+    const running = port.import(files, attachedCount(id));
+    const tracked = imports.get(id) ?? new Set();
+    imports.set(id, tracked.add(running));
+    importing.set(id, (importing.get(id) ?? 0) + files.length);
+    try {
+      const imported = await running;
+      if (imported.length === 0) return fallback();
+      const references = imported.map((attachment) => serializeAttachmentReference(attachment.name, attachment.id));
+      const result = insertAtSelection(state.drafts[id] ?? "", references.join(" "), at);
+      if (result.value.length > INPUT_LIMITS.messageText) {
+        port.discard(imported);
+        showError(id, t("error.agent.messageTooLong"));
+        return fallback();
+      }
+      setState((draft) => {
+        draft.drafts[id] = result.value;
+        draft.attachments[id] = [...(draft.attachments[id] ?? []), ...imported];
+      });
+      return result;
+    } catch (error) {
+      showError(id, errorMessage(error, t("composer.upload.failed")));
+      return fallback();
+    } finally {
+      tracked.delete(running);
+      importing.set(id, (importing.get(id) ?? 0) - files.length);
+    }
+  }
+
+  async function send(id = state.open) {
+    if (!id) return;
+    await importsEnded(id);
+    if (state.sending[id]) return;
+    const text = (state.drafts[id] ?? "").trim();
     if (!text) return;
     const key = ++pendingKey;
     const seat = refOfKey(id);
     const after = props.chat(seat).messages.at(-1)?.id ?? null;
+    const referenced = attachmentReferenceIds(text);
+    const attachments = [...(state.attachments[id] ?? [])];
+    const attachmentDraftIds = attachments
+      .filter((attachment) => referenced.has(attachment.id))
+      .map((attachment) => attachment.id);
     setState((draft) => {
       draft.drafts[id] = "";
+      draft.attachments[id] = [];
       draft.errors[id] = null;
       draft.sending[id] = true;
       draft.pending[id] = [...(draft.pending[id] ?? []), { key, text, messageId: null, after }];
     });
-    const result = await props.onSend(seat, text);
+    const result = await props.onSend(seat, text, attachmentDraftIds);
     setState((draft) => {
       draft.sending[id] = false;
       const pending = draft.pending[id] ?? [];
@@ -1078,12 +1204,17 @@ export function AgentDock(props: AgentDockProps) {
       if ("error" in result) {
         if (index >= 0) pending.splice(index, 1);
         draft.errors[id] = result.error;
-        if (!draft.drafts[id]) draft.drafts[id] = text;
+        const typed = draft.drafts[id];
+        draft.drafts[id] = typed ? `${text}\n${typed}` : text;
+        draft.attachments[id] = [...attachments, ...(draft.attachments[id] ?? [])];
         return;
       }
       const sent = pending[index];
       if (sent) sent.messageId = result.messageId;
     });
+    if ("error" in result) return;
+    const unsent = attachments.filter((attachment) => !referenced.has(attachment.id));
+    if (unsent.length > 0) props.files?.discard(unsent);
   }
 
   const shownSeat = () => (state.shown ? seatFor(state.shown) : undefined);
@@ -1301,6 +1432,14 @@ export function AgentDock(props: AgentDockProps) {
                                 <Maximize2 aria-hidden="true" />
                                 {t("agent.dock.openInMain")}
                               </ContextMenu.Item>
+                              <Show when={askScreenFor(id)}>
+                                {(ask) => (
+                                  <ContextMenu.Item onSelectAfterClose={() => ask()()}>
+                                    <Scan aria-hidden="true" />
+                                    {t("agent.screenAsk.title")}
+                                  </ContextMenu.Item>
+                                )}
+                              </Show>
                               <Show when={seat().kind === "agent" ? props.onOpenWindow : undefined}>
                                 {(open) => (
                                   <ContextMenu.Item
@@ -1489,6 +1628,9 @@ export function AgentDock(props: AgentDockProps) {
                     seat={seat()}
                     chat={props.chat(refOfKey(id))}
                     draft={state.drafts[id] ?? ""}
+                    attachments={state.attachments[id] ?? []}
+                    onPasteFiles={(files, selection, text) => attachFiles(id, files, selection, text)}
+                    onDropFiles={(files) => void attachFiles(id, files)}
                     pending={state.pending[id] ?? []}
                     error={state.errors[id] ?? null}
                     sending={state.sending[id] ?? false}
@@ -1521,6 +1663,7 @@ export function AgentDock(props: AgentDockProps) {
                       if (openTakeover) openTakeover(takeover);
                       else props.onOpenInMain(refOfKey(id));
                     }}
+                    onAskScreen={askScreenFor(id)}
                     onOpenWindow={openWindowFor(id)}
                     onOpenThread={
                       props.onOpenThread ? (threadId) => props.onOpenThread?.(refOfKey(id), threadId) : undefined

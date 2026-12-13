@@ -1,10 +1,10 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { watchTicketProofMessage } from "@openbot/contracts/signal-protocol/watch-relay";
 import { Schema } from "effect";
+import { freePort } from "./local-ports";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const OUT = join(ROOT, ".openbot-build", "activity-truth");
@@ -249,6 +249,11 @@ export default {
       counts = emptyCounts();
       return Response.json(result);
     }
+    if (url.pathname === "${PROBE_PREFIX}/sql") {
+      const queries = await request.json();
+      const results = await env.DB.batch(queries.map((query) => env.DB.prepare(query)));
+      return Response.json(results.flatMap((result) => result.results ?? []));
+    }
     if (url.pathname === "${PROBE_PREFIX}/changes") {
       const body = await request.json();
       await breakChanges(body.on);
@@ -291,9 +296,6 @@ function stageVars(stage: Stage): Record<string, string> {
 interface Worker {
   process: ChildProcess;
   origin: string;
-  config: string;
-  state: string;
-  app: string;
   stage: Stage;
   output: () => string;
 }
@@ -337,9 +339,7 @@ const decodeWatch = Schema.decodeUnknownSync(
   Schema.Struct({ watchSessionId: Schema.NonEmptyString, token: Schema.NonEmptyString }),
 );
 const decodeRows = Schema.decodeUnknownSync(
-  Schema.fromJsonString(
-    Schema.Array(Schema.Struct({ results: Schema.Array(Schema.Record(Schema.String, Schema.Json)) })),
-  ),
+  Schema.fromJsonString(Schema.Array(Schema.Record(Schema.String, Schema.Json))),
 );
 const decodeJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json));
 const decodeFound = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Struct({ found: Schema.Boolean })));
@@ -358,24 +358,6 @@ const decodeDevices = Schema.decodeUnknownSync(
   }),
 );
 type Json = Schema.Json;
-
-const PORTS_BELOW_EPHEMERAL = { first: 20_000, count: 10_000, tries: 50 };
-
-async function canListen(port: number): Promise<boolean> {
-  return await new Promise((resolveFree) => {
-    const server = createServer();
-    server.once("error", () => resolveFree(false));
-    server.listen(port, "127.0.0.1", () => server.close(() => resolveFree(true)));
-  });
-}
-
-async function freePort(taken: readonly number[] = []): Promise<number> {
-  for (let attempt = 0; attempt < PORTS_BELOW_EPHEMERAL.tries; attempt += 1) {
-    const port = PORTS_BELOW_EPHEMERAL.first + Math.floor(Math.random() * PORTS_BELOW_EPHEMERAL.count);
-    if (!taken.includes(port) && (await canListen(port))) return port;
-  }
-  throw new Error("No free port below the ephemeral port range.");
-}
 
 async function run(command: string, args: readonly string[], cwd: string): Promise<string> {
   const child = spawn(command, args, {
@@ -493,7 +475,7 @@ async function startWorker(app: string, config: string, state: string, stage: St
       (response) => response.status === 401,
       () => false,
     );
-    if (ready) return { process: child, origin, config, state, app, stage, output: () => output };
+    if (ready) return { process: child, origin, stage, output: () => output };
     await new Promise((done) => setTimeout(done, 250));
   }
   child.kill("SIGTERM");
@@ -508,26 +490,13 @@ async function stopWorker(worker: Worker): Promise<void> {
   await exited;
 }
 
-async function d1(worker: Worker, sql: string): Promise<readonly Record<string, Json>[]> {
-  const output = await run(
-    "bunx",
-    [
-      "wrangler",
-      "d1",
-      "execute",
-      "DB",
-      "--local",
-      "--persist-to",
-      worker.state,
-      "--config",
-      worker.config,
-      "--json",
-      "--command",
-      sql,
-    ],
-    worker.app,
-  );
-  return decodedText("wrangler d1 execute", jsonArrayIn(output), decodeRows).flatMap((entry) => entry.results);
+async function d1(worker: Worker, queries: readonly string[]): Promise<readonly Record<string, Json>[]> {
+  const response = await fetch(`${worker.origin}${PROBE_PREFIX}/sql`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(queries),
+  });
+  return decodedText(`sql probe ${response.status}`, await response.text(), decodeRows);
 }
 
 async function request(
@@ -554,12 +523,6 @@ function parsedBody(text: string): Json {
   } catch {
     return text.slice(0, 200);
   }
-}
-
-function jsonArrayIn(output: string): string {
-  const start = output.search(/^\[/m);
-  const end = output.lastIndexOf("\n]");
-  return start === -1 || end < start ? output : output.slice(start, end + 2);
 }
 
 function decodedText<T>(source: string, text: string, decode: (text: string) => T): T {
@@ -610,7 +573,10 @@ async function ageCachedAnswer(worker: Worker, key: string, ms: number): Promise
 }
 
 async function startEmail(worker: Worker, email: string) {
-  await d1(worker, "UPDATE email_login_challenges SET created_at = created_at - 120000; DELETE FROM auth_rate_limits");
+  await d1(worker, [
+    "UPDATE email_login_challenges SET created_at = created_at - 120000",
+    "DELETE FROM auth_rate_limits",
+  ]);
   const response = await request(worker, "/v1/auth/email/start", { method: "POST", json: { email } });
   if (response.status !== 200) throw new Error(`The email sign-in did not start: ${JSON.stringify(response)}`);
   return decodeEmailStarted(response.body);
@@ -700,7 +666,7 @@ async function watchTicket(worker: Worker, watch: { watchSessionId: string; toke
 
 async function sessionIdOf(worker: Worker, token: string): Promise<string> {
   const [row] = decodeIds(
-    await d1(worker, `SELECT id FROM auth_sessions WHERE token_hash = '${await tokenHashOf(token)}'`),
+    await d1(worker, [`SELECT id FROM auth_sessions WHERE token_hash = '${await tokenHashOf(token)}'`]),
   );
   if (!row) throw new Error("The session of a token is missing.");
   return row.id;
@@ -709,17 +675,16 @@ async function sessionIdOf(worker: Worker, token: string): Promise<string> {
 async function startRemoteSession(worker: Worker, userId: string, token: string): Promise<string> {
   const now = Date.now();
   const sessionId = `activity-remote-${crypto.randomUUID()}`;
-  await d1(
-    worker,
+  await d1(worker, [
     `INSERT OR IGNORE INTO users(id, identity_key, email, created_at, updated_at)
-       VALUES ('activity-owner', 'email:activity-owner', 'activity-owner@example.test', 1, 1);
-     INSERT OR IGNORE INTO remote_hosts(host_id, owner_user_id, name, auth_epoch, created_at, updated_at)
-       VALUES ('activity-host', 'activity-owner', 'Host', 1, 1, 1);
-     INSERT OR IGNORE INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at)
-       VALUES ('activity-membership', 'activity-host', '${userId}', 'member', 'active', 1, 1);
-     INSERT INTO remote_sessions(session_id, host_id, user_id, membership_id, started_at, expires_at, auth_session_hash)
-       VALUES ('${sessionId}', 'activity-host', '${userId}', 'activity-membership', ${now}, ${now + DAY_MS}, '${await tokenHashOf(token)}')`,
-  );
+       VALUES ('activity-owner', 'email:activity-owner', 'activity-owner@example.test', 1, 1)`,
+    `INSERT OR IGNORE INTO remote_hosts(host_id, owner_user_id, name, auth_epoch, created_at, updated_at)
+       VALUES ('activity-host', 'activity-owner', 'Host', 1, 1, 1)`,
+    `INSERT OR IGNORE INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at)
+       VALUES ('activity-membership-${userId}', 'activity-host', '${userId}', 'member', 'active', 1, 1)`,
+    `INSERT INTO remote_sessions(session_id, host_id, user_id, membership_id, started_at, expires_at, auth_session_hash)
+       VALUES ('${sessionId}', 'activity-host', '${userId}', 'activity-membership-${userId}', ${now}, ${now + DAY_MS}, '${await tokenHashOf(token)}')`,
+  ]);
   return sessionId;
 }
 
@@ -795,11 +760,10 @@ function usedAt(state: ObjectState, kind: string, id: string): number | null {
 async function d1LastUsed(worker: Worker, authIds: readonly string[], watchIds: readonly string[] = []) {
   const quoted = (ids: readonly string[]) => ids.map((id) => `'${id}'`).join(", ") || "''";
   const rows = decodeLastUsed(
-    await d1(
-      worker,
+    await d1(worker, [
       `SELECT id, last_used_at FROM auth_sessions WHERE id IN (${quoted(authIds)})
        UNION ALL SELECT watch_session_id AS id, last_used_at FROM watch_sessions WHERE watch_session_id IN (${quoted(watchIds)})`,
-    ),
+    ]),
   );
   return Object.fromEntries(rows.map((row) => [row.id, row.last_used_at]));
 }
@@ -813,11 +777,10 @@ async function age(
   const auth = sessions.auth ?? [];
   const watch = sessions.watch ?? [];
   const quoted = (ids: readonly string[]) => ids.map((id) => `'${id}'`).join(", ") || "''";
-  await d1(
-    worker,
-    `UPDATE auth_sessions SET last_used_at = ${at} WHERE id IN (${quoted(auth)});
-     UPDATE watch_sessions SET last_used_at = ${at} WHERE watch_session_id IN (${quoted(watch)})`,
-  );
+  await d1(worker, [
+    `UPDATE auth_sessions SET last_used_at = ${at} WHERE id IN (${quoted(auth)})`,
+    `UPDATE watch_sessions SET last_used_at = ${at} WHERE watch_session_id IN (${quoted(watch)})`,
+  ]);
   for (const [kind, ids] of [
     ["auth", auth],
     ["watch", watch],
@@ -1041,22 +1004,22 @@ async function phaseObject(worker: Worker, users: Users) {
     { queued: gap.activity.map((row) => ({ ...row })), d1: secondD1, alarm: gap.alarm },
   );
 
-  const down = await signIn(worker, "activity-a@example.test");
+  const down = await signIn(worker, "activity-d@example.test");
   const downId = await sessionIdOf(worker, down.token);
-  const downRemote = await startRemoteSession(worker, users.userId, down.token);
+  const downRemote = await startRemoteSession(worker, down.userId, down.token);
   await settle(worker);
-  await age(worker, users.userId, { auth: [downId] }, old);
-  await objectState(worker, users.userId, { op: "down", on: true });
+  await age(worker, down.userId, { auth: [downId] }, old);
+  await objectState(worker, down.userId, { op: "down", on: true });
   const outage = await measure(worker, "object down: remote tickets with the D1 session source", [], 2, async () => [
     (await remoteTicket(worker, down.token, downRemote)).status,
     (await remoteTicket(worker, down.token, downRemote)).status,
   ]);
-  await objectState(worker, users.userId, { op: "down", on: false });
-  const missed = usedAt(await objectState(worker, users.userId), "auth", downId);
-  const recovered = await measure(worker, "object up again: remote ticket", [users.userId], 1, async () =>
+  await objectState(worker, down.userId, { op: "down", on: false });
+  const missed = usedAt(await objectState(worker, down.userId), "auth", downId);
+  const recovered = await measure(worker, "object up again: remote ticket", [down.userId], 1, async () =>
     remoteTicket(worker, down.token, downRemote),
   );
-  const healed = usedAt(await objectState(worker, users.userId), "auth", downId);
+  const healed = usedAt(await objectState(worker, down.userId), "auth", downId);
   check(
     "object down (D1 session source): the request answers 200, with 0 D1 last_used_at writes",
     outage.value.every((status) => status === 200) && outage.action.lastUsedWrites === 0 && missed === old,

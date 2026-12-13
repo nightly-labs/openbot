@@ -4,7 +4,6 @@ import * as Clipboard from "expo-clipboard";
 import { router } from "expo-router";
 import { openBrowserAsync } from "expo-web-browser";
 import { Typography } from "heroui-native";
-import { Alert } from "react-native";
 import { ConnectorError, ConnectorHeader, ConnectorLoading } from "@/features/servers/components/connector-header";
 import { TrailingValue } from "@/features/servers/components/trailing-value";
 import { platformPage } from "@/features/servers/model/connectors";
@@ -12,6 +11,7 @@ import { useConnectorAction, useGitHubRepositories } from "@/features/servers/mo
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import type { GitHubConnectorRoute, MobileServer } from "@/features/workspace/model/workspace-types";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 
 const STATUS_KEYS = {
@@ -53,7 +53,7 @@ export function GitHubConnectorPage({
     });
   const login = status.login ?? "";
   const disconnect = () =>
-    Alert.alert(
+    showConfirmSheet(
       t("mobile.server.connectors.github.disconnectTitle"),
       t("mobile.server.connectors.github.disconnectBody", { login, host }),
       [
@@ -85,7 +85,7 @@ export function GitHubConnectorPage({
         attention={status.state === "expired"}
         description={t("mobile.server.connectors.github.description", { host })}
       />
-      <ConnectorError message={failure} />
+      <ConnectorError message={failure} cause={action.error ?? (status.error ? undefined : query.error)} />
       {status.state === "disconnected" ? (
         <SettingsSection footer={status.available ? undefined : t("mobile.server.connectors.github.unavailable")}>
           <SettingsRow disclosure={false} disabled={action.busy || !status.available} onPress={connect}>

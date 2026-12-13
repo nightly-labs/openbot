@@ -14,6 +14,7 @@ import type { ClaudeCliInfo } from "../src/backend/cli";
 import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/welcome-answer-order-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-welcome-answer-order-"));
@@ -27,6 +28,9 @@ const QUESTION = "Hi, I plan your days. Where do we start?";
 const ANSWER = "Plan my week around three long walks.";
 const REPLY = "Here is a week with three long walks.";
 const SHOWN_ORDER = [`Question: ${QUESTION}`, ANSWER, REPLY];
+const SLOW_WELCOME = "Greet the user slowly.";
+const PARTIAL_GREETING = "Hello, I am your new";
+const FIRST_TASK = "List my open tasks.";
 
 process.env.HOME = home;
 process.env.OPENBOT_CLAUDE_PATH = claudeExecutable;
@@ -70,6 +74,7 @@ const start = (message) =>
     event: { type: "message_start", message: { id: "msg_" + message.uuid, type: "message", role: "assistant", content: [] } } }));
 let question = null;
 let welcomed = false;
+let slowWelcome = false;
 let buffer = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (chunk) => {
@@ -83,6 +88,13 @@ process.stdin.on("data", (chunk) => {
     const message = JSON.parse(line);
     if (message.type === "control_request") {
       write({ type: "control_response", response: { subtype: "success", request_id: message.request_id, response: {} } });
+      if (message.request?.subtype === "interrupt" && slowWelcome) {
+        slowWelcome = false;
+        log("interrupt");
+        write(frame({ type: "result", subtype: "error_during_execution", is_error: true, uuid: randomUUID(),
+          terminal_reason: "aborted_streaming", errors: ["Request was aborted."], duration_ms: 1, duration_api_ms: 1,
+          num_turns: 1, total_cost_usd: 0, usage: { input_tokens: 1, output_tokens: 1 }, permission_denials: [] }));
+      }
     } else if (message.type === "control_response" && question && message.response?.request_id === question) {
       log("question-result");
       question = null;
@@ -97,6 +109,13 @@ process.stdin.on("data", (chunk) => {
         continue;
       }
       welcomed = true;
+      if (line.includes(${JSON.stringify(SLOW_WELCOME)})) {
+        slowWelcome = true;
+        log("slow-welcome");
+        start(message);
+        assistant([{ type: "text", text: ${JSON.stringify(PARTIAL_GREETING)} }], { user_message_uuid: message.uuid });
+        continue;
+      }
       log("welcome");
       start(message);
       const toolUseId = "toolu_" + randomUUID().replaceAll("-", "");
@@ -186,6 +205,11 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
 
 const report: {
   standInEvents?: string[];
+  skippedWelcome?: {
+    standInEvents: string[];
+    shownLive: string[];
+    shownStored: string[];
+  };
   questionTurnId?: string;
   answer?: { id: string; author: string; turnId: string | null };
   shownLive?: string[];
@@ -233,10 +257,7 @@ async function waitFor<T>(
 
 const standInEvents = () =>
   existsSync(standInLog)
-    ? readFileSync(standInLog, "utf8")
-        .trim()
-        .split("\n")
-        .map((line) => String(JSON.parse(line).event))
+    ? completeLines(readFileSync(standInLog, "utf8")).map((line) => String(JSON.parse(line).event))
     : [];
 
 await writeFile(claudeExecutable, STAND_IN_CLAUDE, { mode: 0o755 });
@@ -320,6 +341,55 @@ try {
   );
   report.shownRemoteSort = remote.flatMap((message) => checked(message.text) ?? []);
   assert.deepEqual(report.shownRemoteSort, SHOWN_ORDER, "A client without the setup message keeps the same order.");
+
+  const eventsBefore = standInEvents().length;
+  const quick = await runCauseEffect(
+    agents.createAgent(
+      {
+        name: "Quick sender",
+        description: "Gets a message during its welcome turn.",
+        avatarSeed: "welcome-skip",
+        avatarHue: null,
+        initialMessage: SLOW_WELCOME,
+        provider: "claude",
+        model: CLAUDE_MODEL,
+      },
+      undefined,
+      undefined,
+      undefined,
+      true,
+    ),
+  );
+  const quickThreadId = store.list().find((item) => item.id === quick.id)?.threadId;
+  assert.ok(quickThreadId, "The second agent has a chat thread.");
+  const quickLive = () => runCauseEffect(agents.readConversation(quick.id));
+  await waitFor(
+    "the running welcome turn",
+    async () => standInEvents().slice(eventsBefore).includes("slow-welcome") && (await quickLive()).activeTurnId,
+  );
+  await runCauseEffect(agents.sendMessage({ agentId: quick.id, text: FIRST_TASK, attachmentDraftIds: [] }));
+  await waitFor(
+    "the answer to the first message",
+    async () =>
+      (await quickLive()).messages.some((message) => message.author === "assistant" && message.text === "Extra.") &&
+      !(await quickLive()).activeTurnId,
+  );
+  const quickShown = (messages: readonly { text: string; itemType?: string | undefined }[]) =>
+    messages.filter((message) => message.itemType !== AGENT_WELCOME_ITEM_TYPE).map((message) => message.text);
+  const quickStored = database.readConversationPage(quick.id, quickThreadId, { type: "latest" }, 100).messages;
+  const skipped = {
+    standInEvents: standInEvents().slice(eventsBefore),
+    shownLive: quickShown((await quickLive()).messages),
+    shownStored: quickShown(quickStored),
+  };
+  report.skippedWelcome = skipped;
+  assert.deepEqual(
+    skipped.standInEvents,
+    ["slow-welcome", "interrupt", "extra-user-message"],
+    "The message stops the welcome turn, then runs its own turn.",
+  );
+  assert.deepEqual(skipped.shownLive, [FIRST_TASK, "Extra."], "The live chat shows no greeting.");
+  assert.deepEqual(skipped.shownStored, [FIRST_TASK, "Extra."], "The stored page shows no greeting.");
   report.passed = true;
 } catch (error) {
   report.standInEvents ??= standInEvents();

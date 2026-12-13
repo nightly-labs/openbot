@@ -112,7 +112,7 @@ const clineArtifactSchema = z.object({
   asset: z.string().regex(/^cli-(?:darwin-arm64|darwin-x64|linux-x64|linux-arm64|windows-x64)-\d+\.\d+\.\d+\.tgz$/u),
   assetSha256: sha256Schema,
   binarySha256: sha256Schema,
-  bootstrapSha256: sha256Schema,
+  noticesSha256: sha256Schema,
   downloadBytes: z.number().int().positive(),
   installedBytes: z.number().int().positive(),
   executable: z.enum(["cline", "cline.exe"]),

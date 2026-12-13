@@ -23,6 +23,7 @@ import {
   INSTANCE_TRANSFER_FULL_COPY_CAPABILITY,
   INSTANCE_TRANSFER_FULL_COPY_ROUTES,
 } from "@openbot/contracts/team-protocol/instance-transfer-full-copy-v1";
+import { INSTANCE_TRANSFER_LARGE_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-large-v1";
 import {
   INSTANCE_TRANSFER_CAPABILITY,
   INSTANCE_TRANSFER_REMOTE_BYTES,
@@ -35,7 +36,11 @@ import { app, type BrowserWindow, dialog, type OpenDialogOptions, type SaveDialo
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { InstanceTransferService } from "../instance-transfer-service";
 import { decodeAgentSummaries } from "../remote-agent-decoding";
-import { downloadTransferInParts, uploadTransferInParts } from "../remote-instance-transfer-chunks";
+import {
+  downloadTransferInParts,
+  type TransferExportRoute,
+  uploadTransferInParts,
+} from "../remote-instance-transfer-chunks";
 import { AGENT_IMPORT_UPLOAD_TIMEOUT_MS, type RemoteServerManager } from "../remote-server-manager";
 import { agentRequest } from "./agent-inputs";
 import { handler, type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
@@ -108,15 +113,19 @@ export function instanceTransferIpcHandlers({
   };
 
   const inParts = (serverId: string) => remoteServers.supportsCapability(serverId, INSTANCE_TRANSFER_CHUNKS_CAPABILITY);
+  const large = (serverId: string) => remoteServers.supportsCapability(serverId, INSTANCE_TRANSFER_LARGE_CAPABILITY);
+  const exportRoute = (serverId: string): TransferExportRoute => {
+    if (large(serverId)) return "large";
+    return remoteServers.supportsCapability(serverId, INSTANCE_TRANSFER_FULL_COPY_CAPABILITY) ? "fullCopy" : "chunks";
+  };
 
   const exportRemote = async (input: ExportInstanceInput, serverId: string): Promise<InstanceExportResult> => {
     requireRemote(serverId);
     const path = await chooseDestination();
     if (!path) return { saved: false, fileName: null, warnings: [] };
     if (inParts(serverId)) {
-      const fullCopy = remoteServers.supportsCapability(serverId, INSTANCE_TRANSFER_FULL_COPY_CAPABILITY);
       const { warnings } = await runCauseEffect(
-        downloadTransferInParts(remoteServers, serverId, input, path, fullCopy),
+        downloadTransferInParts(remoteServers, serverId, input, path, exportRoute(serverId)),
       );
       lastExport = path;
       return { saved: true, fileName: basename(path), warnings };
@@ -153,8 +162,12 @@ export function instanceTransferIpcHandlers({
     const upload = {
       file,
       preview: runCauseEffect(
-        uploadTransferInParts(remoteServers, serverId, path, (sent, total) =>
-          reportUploadProgress({ serverId, sent, total }),
+        uploadTransferInParts(
+          remoteServers,
+          serverId,
+          path,
+          (sent, total) => reportUploadProgress({ serverId, sent, total }),
+          large(serverId),
         ),
       ),
     };
@@ -205,8 +218,13 @@ export function instanceTransferIpcHandlers({
     );
   };
 
-  const exportTo = async (serverId: string, agentIds: string[], path: string): Promise<string[]> => {
-    const input: ExportInstanceInput = { agentIds, includeFiles: true, includeSettings: true };
+  const exportTo = async (
+    serverId: string,
+    agentIds: string[],
+    includeFiles: boolean,
+    path: string,
+  ): Promise<string[]> => {
+    const input: ExportInstanceInput = { agentIds, includeFiles, includeSettings: true };
     if (serverId === LOCAL_SERVER_ID) {
       const prepared = await runCauseEffect(
         instanceTransfer.prepareExport(input, undefined, undefined, { sharedSkills: false }),
@@ -215,7 +233,11 @@ export function instanceTransferIpcHandlers({
     }
     requireRemote(serverId);
     if (inParts(serverId))
-      return (await runCauseEffect(downloadTransferInParts(remoteServers, serverId, input, path))).warnings;
+      return (
+        await runCauseEffect(
+          downloadTransferInParts(remoteServers, serverId, input, path, large(serverId) ? "large" : "chunks"),
+        )
+      ).warnings;
     await writeFile(path, await runCauseEffect(remoteServers.downloadInstanceTransfer(serverId, input)));
     return [];
   };
@@ -230,7 +252,7 @@ export function instanceTransferIpcHandlers({
     });
 
   const copy = async (
-    { fromServerId, agentIds }: CopyInstanceAgentsInput,
+    { fromServerId, agentIds, includeFiles = true }: CopyInstanceAgentsInput,
     serverId: string,
   ): Promise<InstanceTransferResult> => {
     if (fromServerId === serverId) throw new Error("Invalid copy request: the servers are the same.");
@@ -238,7 +260,9 @@ export function instanceTransferIpcHandlers({
     try {
       const path = join(directory, "agents.zip");
       const sharedSkills = sourceText("error.import.transferSharedSkillsSkipped");
-      const exportWarnings = (await exportTo(fromServerId, agentIds, path)).filter((text) => text !== sharedSkills);
+      const exportWarnings = (await exportTo(fromServerId, agentIds, includeFiles, path)).filter(
+        (text) => text !== sharedSkills,
+      );
       await runCauseEffect(instanceTransfer.keepCopiedSettings(path));
       const preview = await stageAt(serverId, path);
       const input: ApplyInstanceTransferInput = {
@@ -260,7 +284,12 @@ export function instanceTransferIpcHandlers({
   const runningCopies = new Map<string, Promise<InstanceTransferResult>>();
 
   const copyOnce = (input: CopyInstanceAgentsInput, serverId: string): Promise<InstanceTransferResult> => {
-    const key = JSON.stringify([serverId, input.fromServerId, [...input.agentIds].sort()]);
+    const key = JSON.stringify([
+      serverId,
+      input.fromServerId,
+      [...input.agentIds].sort(),
+      input.includeFiles !== false,
+    ]);
     const running = runningCopies.get(key);
     if (running) return running;
     const result = copy(input, serverId);

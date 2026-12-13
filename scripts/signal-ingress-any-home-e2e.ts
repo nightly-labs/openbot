@@ -29,6 +29,8 @@ const ROUTE_DEAD_HOME = "route-dead-home";
 const ROUTE_STOPPED_HOME = "route-stopped-home";
 const ROUTE_NOT_HELD = "route-not-held";
 const ROUTE_WORKER = "route-worker";
+const ROUTE_TWIN = "route-twin";
+const ROUTE_TWIN_RELINKED = "route-twin-relinked";
 const WORKER_ID = "a-2";
 const DISCORD_APPLICATION_ID = "123456789012345678";
 const DISCORD_BOT_TOKEN = `${randomBytes(18).toString("base64url")}.${randomBytes(6).toString("base64url")}.${randomBytes(27).toString("base64url")}`;
@@ -306,6 +308,11 @@ async function waitForEntryState(home: Home, isEntry: boolean) {
   await until(
     async () => {
       if (home.child.exitCode !== null) throw new Error(`Signal ${home.id} exited with code ${home.child.exitCode}.`);
+      const ready = await fetch(`http://127.0.0.1:${home.healthPort}/health/ready`).then(
+        (response) => response.ok,
+        () => false,
+      );
+      if (!ready) return false;
       const text = await metrics(home).catch(() => "");
       return metric(text, `openbot_remote_signal_entry{signal="${home.id}"}`) === (isEntry ? 1 : 0);
     },
@@ -437,6 +444,22 @@ async function post(home: Home, routeId: string, body: string, headers: Record<s
   };
 }
 
+async function revokeWebhookRoute(home: Home, routeId: string, through: number) {
+  const body = JSON.stringify({ type: "webhook-route-revoked", routeId, through });
+  const timestamp = String(Math.floor(Date.now() / 1_000));
+  const response = await fetch(`http://127.0.0.1:${home.signalPort}/internal/auth-events`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "OpenBot-Timestamp": timestamp,
+      "OpenBot-Signature": hmac(AUTH_WEBHOOK_SECRET, `${timestamp}.${body}`),
+    },
+    body,
+  });
+  await response.arrayBuffer();
+  return response.status;
+}
+
 mkdirSync(OUT, { recursive: true });
 
 const [aSignal, aHealth, bSignal, bHealth, controlPlanePort, deadPort, workerSignal, workerHealth] = await Promise.all([
@@ -515,24 +538,32 @@ routeHomes.set(ROUTE_NOT_HELD, homeAAnswer);
 let host: IngressHost | null = null;
 const workerHosts: IngressHost[] = [];
 
-async function ingressHello(routes: string[], signal?: string) {
+async function ingressHello(routes: string[], signal?: string, linkedAt: Record<string, number> = {}) {
   return JSON.stringify({
     type: "hello",
     version: 1,
     peer: "ingress",
     token: await hostTicket(signal),
     webhookRoute: await sign(
-      { hid: HOST_ID, routes: routes.map((id) => ({ id, linkedAt: 1_000 })) },
+      { hid: HOST_ID, routes: routes.map((id) => ({ id, linkedAt: linkedAt[id] ?? 1_000 })) },
       WEBHOOK_ROUTE_AUDIENCE,
     ),
     webhookFormats: [STANDARD_WEBHOOKS_FORMAT],
   });
 }
 
-async function openReadyHost(url: string, routes: string[], signal?: string): Promise<IngressHost> {
-  const opened = openIngressHost(url, await ingressHello(routes, signal));
+async function openReadyHost(
+  url: string,
+  routes: string[],
+  signal?: string,
+  linkedAt: Record<string, number> = {},
+): Promise<IngressHost> {
+  const opened = openIngressHost(url, await ingressHello(routes, signal, linkedAt));
   await Promise.race([
     opened.ready,
+    opened.closed.then(({ code, reason }) => {
+      throw new Error(`The ingress host was closed before ready: ${code} "${reason}".`);
+    }),
     new Promise((_, reject) => setTimeout(() => reject(new Error("The ingress host got no ready.")), WAIT_MS)),
   ]);
   return opened;
@@ -760,6 +791,67 @@ try {
       "wake for the route that is not held",
     );
     return `503 in ${result.milliseconds} ms and a wake call, as before`;
+  });
+
+  const twinUrl = `ws://127.0.0.1:${aSignal}/v1/signal`;
+  const idleCopy = await openReadyHost(twinUrl, [ROUTE_TWIN]);
+  const olderCopy = await openReadyHost(twinUrl, [ROUTE_TWIN, ROUTE_TWIN_RELINKED]);
+  const relinkRevoked = await revokeWebhookRoute(homeA, ROUTE_TWIN_RELINKED, 1_000);
+  const newerCopy = await openReadyHost(twinUrl, [ROUTE_TWIN, ROUTE_TWIN_RELINKED], undefined, {
+    [ROUTE_TWIN_RELINKED]: 2_000,
+  });
+  workerHosts.push(idleCopy, olderCopy, newerCopy);
+
+  await check("A copy of a host that does not hold a webhook route quits, and the holder keeps the route", async () => {
+    expect(relinkRevoked === 204, `revoke status ${relinkRevoked}`);
+    idleCopy.socket.close();
+    await idleCopy.closed;
+    const body = webhookBody("twin-newer");
+    const deliveryId = "msg_twin_newer";
+    const result = await post(homeA, ROUTE_TWIN, body, standardHeaders(deliveryId, body));
+    expect(result.status === 200, `status ${result.status}`);
+    expect(
+      newerCopy.deliveries.some((delivery) => delivery.deliveryId === deliveryId && delivery.verified),
+      "The newest copy did not get the delivery.",
+    );
+    expect(
+      !olderCopy.deliveries.some((delivery) => delivery.deliveryId === deliveryId),
+      "The older copy got the delivery.",
+    );
+    return "three copies of one host; the oldest copy quit; the newest copy that connected last got the webhook";
+  });
+
+  await check(
+    "When the copy that holds a webhook route quits, the other live copy gets the route at once",
+    async () => {
+      newerCopy.socket.close();
+      await newerCopy.closed;
+      let attempts = 0;
+      await until(async () => {
+        attempts += 1;
+        const body = webhookBody(`twin-older-${attempts}`);
+        const result = await post(homeA, ROUTE_TWIN, body, standardHeaders(`msg_twin_older_${attempts}`, body));
+        return result.status === 200;
+      }, "the older copy takes the webhook route");
+      const deliveryId = `msg_twin_older_${attempts}`;
+      expect(
+        olderCopy.deliveries.some((delivery) => delivery.deliveryId === deliveryId && delivery.verified),
+        "The older copy did not get the delivery.",
+      );
+      return `the newest copy quit; the older copy got webhook ${deliveryId} with a verified signature, with no reconnect`;
+    },
+  );
+
+  await check("A copy with a revoked link of a webhook route does not take the route", async () => {
+    const body = webhookBody("twin-relinked");
+    const deliveryId = "msg_twin_relinked";
+    const result = await post(homeA, ROUTE_TWIN_RELINKED, body, standardHeaders(deliveryId, body));
+    expect(result.status === 503, `status ${result.status}`);
+    expect(
+      !olderCopy.deliveries.some((delivery) => delivery.deliveryId === deliveryId),
+      "The older copy got a delivery for a link that was revoked.",
+    );
+    return "the route was revoked through 1000 and linked again at 2000 on the newest copy; after it quit, the copy with link 1000 got nothing and the sender got 503";
   });
 
   await check("When the target home is stopped, b answers 503 at once and no hang", async () => {

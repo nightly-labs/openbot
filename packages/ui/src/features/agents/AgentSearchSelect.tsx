@@ -2,7 +2,7 @@ import { buttonVariants, ChevronDown } from "@openbot/ui";
 import { SwapLabel, type SwapMotion } from "@openbot/ui/components/SwapLabel";
 import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
 import { useText } from "@openbot/ui/text";
-import { For, untrack } from "solid-js";
+import { For, Show, untrack } from "solid-js";
 import { AgentPicker, type AgentPickerAgent } from "./AgentPicker";
 
 export type AgentSearchSelectAgent = AgentPickerAgent;
@@ -21,12 +21,15 @@ export function AgentSearchSelect(props: {
   agents: readonly AgentSearchSelectAgent[];
   agentId: string;
   label: string;
+  caption?: string | undefined;
   variant?: "ghost" | "outline";
   class?: string;
+  menuClass?: string | undefined;
   onChange: (agentId: string) => void;
 }) {
   const { t } = useText();
   const agent = () => agentOf(props.agents, props.agentId);
+  const name = () => <SwapLabel text={agent()?.name ?? props.agentId} motion={AGENT_SWAP} />;
   let shownId = untrack(() => props.agentId);
   return (
     <AgentPicker
@@ -35,6 +38,7 @@ export function AgentSearchSelect(props: {
       onChange={props.onChange}
       label={t("conversation.tasks.page.agents")}
       triggerLabel={props.label}
+      menuClass={props.menuClass}
       triggerClass={[buttonVariants({ variant: props.variant ?? "ghost", size: "sm" }), "tasks-page-agent", props.class]
         .filter(Boolean)
         .join(" ")}
@@ -50,7 +54,14 @@ export function AgentSearchSelect(props: {
           );
         }}
       </For>
-      <SwapLabel text={agent()?.name ?? props.agentId} motion={AGENT_SWAP} />
+      <Show when={props.caption} fallback={name()}>
+        {(caption) => (
+          <span class="tasks-page-agent-copy">
+            {name()}
+            <small>{caption()}</small>
+          </span>
+        )}
+      </Show>
       <ChevronDown class="tasks-page-agent-chevron" aria-hidden="true" />
     </AgentPicker>
   );

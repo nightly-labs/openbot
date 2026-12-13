@@ -23,7 +23,7 @@ import {
   encodeAccountLivePresence,
   encodeAccountLiveTicketReply,
 } from "@openbot/contracts/account-live";
-import { EXTENSION_SIGN_IN_TTL_MS } from "@openbot/contracts/extension-sign-in";
+import { EXTENSION_SIGN_IN_TTL_MS, type ExtensionSignInRequests } from "@openbot/contracts/extension-sign-in";
 import { Effect, Option, Schema } from "effect";
 import {
   ACCOUNT_LIVE_ACCOUNT_HEADER,
@@ -31,11 +31,13 @@ import {
   accountLiveHostsOn,
   accountLiveSignInStateOn,
   accountLiveTicketsOn,
+  type SignInListRead,
 } from "./account-live";
 import {
   ACTIVITY_COPY_GAP_MS,
   ACTIVITY_COPY_ROWS,
   type ActivityKind,
+  type ActivityRow,
   activityTruthMode,
   copyActivity,
 } from "./activity-truth";
@@ -49,6 +51,8 @@ import {
 import { D1AuthRepository } from "./d1-auth-repository";
 import { withD1ReplicaReads } from "./d1-request-session";
 import { runApiEffect } from "./effect-runtime";
+import { hostCopySinkName } from "./host-copy-sink-shard";
+import { HostListCopy, type HostListCopyReply } from "./host-list-copy";
 import { outboxRetriesSpent, outboxRetryAt } from "./host-truth-outbox";
 import { OBJECT_RESTORE_RESTART, type ObjectRestorePoint, objectRestorePoint } from "./object-restore-point";
 import { RemoteControlPlane, RemoteControlPlaneError, type SignedInAccount } from "./remote-control-plane";
@@ -65,12 +69,15 @@ import {
   type SessionTruthTouch,
   type SessionTruthWatchRead,
 } from "./session-truth-store";
-import { requireWorkerBindings, type WorkerBindings } from "./types";
+import { truthAddBackCuts } from "./truth-add-back-cuts";
+import { type AuthUser, requireWorkerBindings, type WorkerBindings } from "./types";
 
 const ACCOUNT_LIVE_SOCKET_MAX_AGE_MS = 24 * 60 * 60_000;
 const ACCOUNT_LIVE_TICKETS_IN_FLIGHT = 8;
 const SESSION_TRUTH_PRUNE_EVERY_MS = 24 * 60 * 60_000;
 const ACCOUNT_LIVE_HOSTS_IN_FLIGHT = 4;
+const SIGN_IN_LIST_FRESH_MS = 60_000;
+const SIGN_IN_LIST_STORED_MS = 24 * 60 * 60_000;
 
 const AccountLiveAccountSchema = Schema.Union([
   Schema.Struct({ authSessionHash: Schema.String, browser: Schema.Boolean }),
@@ -98,6 +105,13 @@ const SIGN_IN_NOTICE_SCHEMA =
 const SIGN_IN_NOTICE_AT = "SELECT at FROM sign_in_notice WHERE slot = 1";
 const SIGN_IN_NOTICE_SET = `INSERT INTO sign_in_notice(slot, at) VALUES (1, ?)
 ON CONFLICT(slot) DO UPDATE SET at = excluded.at`;
+const SIGN_IN_LIST_EXISTS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sign_in_list'";
+const SIGN_IN_LIST_SCHEMA =
+  "CREATE TABLE IF NOT EXISTS sign_in_list (slot INTEGER PRIMARY KEY CHECK (slot = 1), empty_at INTEGER, bookmark TEXT)";
+const SIGN_IN_LIST_ROW = "SELECT empty_at, bookmark FROM sign_in_list WHERE slot = 1";
+const SIGN_IN_LIST_SET = `INSERT INTO sign_in_list(slot, empty_at, bookmark) VALUES (1, ?, ?)
+ON CONFLICT(slot) DO UPDATE SET empty_at = excluded.empty_at, bookmark = excluded.bookmark`;
+const EMPTY_SIGN_IN_LIST: ExtensionSignInRequests = { requests: [], snoozedUntil: null };
 
 const decodeSocketInfo = Schema.decodeUnknownOption(
   Schema.Struct({
@@ -159,6 +173,17 @@ function accountExpired(account: AccountLiveAccount | undefined): account is und
   return !account || ("until" in account && account.until <= Date.now());
 }
 
+function currentSignInList(listed: ExtensionSignInRequests, now: number): ExtensionSignInRequests {
+  return {
+    requests: listed.requests.filter((request) => request.expiresAt > now),
+    snoozedUntil: listed.snoozedUntil !== null && listed.snoozedUntil > now ? listed.snoozedUntil : null,
+  };
+}
+
+function emptySignInList(listed: ExtensionSignInRequests): boolean {
+  return listed.requests.length === 0 && listed.snoozedUntil === null;
+}
+
 function sendSafely(socket: WebSocket, message: string): void {
   try {
     socket.send(message);
@@ -182,6 +207,11 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   #truth: SessionTruthStore | null = null;
   #billingCopy: BillingCopyStore | null = null;
   #signInNoticeAt: number | null | undefined;
+  readonly #signInListEpoch = crypto.randomUUID();
+  #signInListChanges = 0;
+  #signInListed: { readonly at: number; readonly listed: ExtensionSignInRequests } | null = null;
+  #signInListBookmark: string | null = null;
+  #signInStore: { readonly emptyAt: number | null } | null | undefined;
   #pruneArmed = false;
   #pruneAt: number | null | undefined;
   #copyFailures = 0;
@@ -189,6 +219,12 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   #copiedAt: number | null = null;
   #copying: Promise<void> | null = null;
   readonly #madeAt = Date.now();
+  readonly #hostListCopy = new HostListCopy({
+    read: (user, bookmark) =>
+      withD1ReplicaReads(this.env.DB, newerAccountBookmark(this.#bookmark, bookmark), () =>
+        runApiEffect(this.#remoteControlPlane().listHostsWithTransfers(user)),
+      ).then((listed) => ({ body: listed.value, bookmark: listed.bookmark })),
+  });
 
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
     super(ctx, env);
@@ -344,8 +380,13 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     closeSocket(socket, 1011, "");
   }
 
+  hostList(user: AuthUser, bookmark: string | null): Promise<HostListCopyReply> {
+    return this.#hostListCopy.list(user, bookmark, Date.now());
+  }
+
   changed(topics: readonly AccountLiveTopic[], bookmark: string | null): number {
     this.#bookmark = newerAccountBookmark(this.#bookmark, bookmark);
+    if (topics.includes("servers") || topics.includes("profile")) this.#hostListCopy.clear();
     if (!this.#schema) {
       this.ctx.storage.sql.exec(SCHEMA);
       this.#schema = true;
@@ -391,7 +432,12 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     this.ctx.abort(OBJECT_RESTORE_RESTART);
   }
 
-  signInRequests(): number {
+  signInRequests(bookmark: string | null = null): number {
+    this.#signInListChanges += 1;
+    this.#signInListed = null;
+    const stored = this.#signInStored();
+    this.#signInListBookmark = newerAccountBookmark(this.#signInListBookmark, bookmark);
+    if (stored) this.#storeSignInList(null);
     if (accountLiveSignInStateOn(this.env)) this.#noteSignInRequest(Date.now());
     let sent = 0;
     for (const socket of this.ctx.getWebSockets()) {
@@ -401,6 +447,62 @@ export class AccountLive extends DurableObject<WorkerBindings> {
       } catch {}
     }
     return sent;
+  }
+
+  signInList(now: number, store = false): SignInListRead {
+    const cached = this.#signInListed;
+    const fresh = cached !== null && now >= cached.at && now - cached.at < SIGN_IN_LIST_FRESH_MS;
+    const stored = store && !fresh && this.#signInStoredEmpty(now);
+    return {
+      version: this.#signInListVersion(),
+      listed: fresh ? currentSignInList(cached.listed, now) : stored ? EMPTY_SIGN_IN_LIST : null,
+      bookmark: this.#signInListBookmark,
+    };
+  }
+
+  signInListed(version: string, listed: ExtensionSignInRequests, now: number, store = false): boolean {
+    if (version !== this.#signInListVersion()) return false;
+    this.#signInListed = { at: now, listed };
+    if (!store) return true;
+    if (emptySignInList(listed)) this.#storeSignInList(now);
+    else if (typeof this.#signInStored()?.emptyAt === "number") this.#storeSignInList(null);
+    return true;
+  }
+
+  signInPending(id: string, bookmark: string | null, now: number): boolean {
+    const listed = this.signInList(now, true).listed;
+    if (listed === null || listed.requests.some((request) => request.id === id)) return false;
+    this.signInRequests(bookmark);
+    return true;
+  }
+
+  #signInStoredEmpty(now: number): boolean {
+    const at = this.#signInStored()?.emptyAt;
+    return typeof at === "number" && now >= at && now - at < SIGN_IN_LIST_STORED_MS;
+  }
+
+  #signInStored(): { readonly emptyAt: number | null } | null {
+    if (this.#signInStore === undefined) {
+      const sql = this.ctx.storage.sql;
+      const exists = sql.exec(SIGN_IN_LIST_EXISTS).toArray().length > 0;
+      const [row] = exists
+        ? sql.exec<{ empty_at: number | null; bookmark: string | null }>(SIGN_IN_LIST_ROW).toArray()
+        : [];
+      this.#signInListBookmark = newerAccountBookmark(this.#signInListBookmark, row?.bookmark ?? null);
+      this.#signInStore = exists ? { emptyAt: row?.empty_at ?? null } : null;
+    }
+    return this.#signInStore;
+  }
+
+  #storeSignInList(emptyAt: number | null): void {
+    const sql = this.ctx.storage.sql;
+    if (!this.#signInStored()) sql.exec(SIGN_IN_LIST_SCHEMA);
+    sql.exec(SIGN_IN_LIST_SET, emptyAt, this.#signInListBookmark);
+    this.#signInStore = { emptyAt };
+  }
+
+  #signInListVersion(): string {
+    return `${this.#signInListEpoch}:${this.#signInListChanges}`;
   }
 
   #signInWaiting(now: number): boolean {
@@ -436,8 +538,8 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     return touch;
   }
 
-  sessionTruthRead(sessionId: string, now: number): SessionTruthRead {
-    return this.#sessionTruth().read(sessionId, now);
+  sessionTruthRead(sessionId: string, now: number): SessionTruthRead & { readonly ageMs: number } {
+    return { ...this.#sessionTruth().read(sessionId, now), ageMs: Date.now() - this.#madeAt };
   }
 
   sessionTruthWatchRead(tokenHash: string, now: number): SessionTruthWatchRead {
@@ -484,7 +586,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     const rows = this.#sessionTruth().activityRows(ACTIVITY_COPY_ROWS);
     if (rows.length === 0) return;
     const startedAt = Date.now();
-    if (!(await copyActivity(this.env.DB, rows))) {
+    if (!(await this.#copyActivityRows(rows))) {
       this.#copyFailures = outboxRetriesSpent(this.#copyFailures) ? 1 : this.#copyFailures + 1;
       this.#copyRetryAt = outboxRetryAt(Date.now(), this.#copyFailures);
       console.error("Activity copy failed.");
@@ -494,6 +596,19 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     this.#copyRetryAt = null;
     this.#copiedAt = startedAt;
     this.#sessionTruth().activityCopied(rows);
+  }
+
+  async #copyActivityRows(rows: readonly ActivityRow[]): Promise<boolean> {
+    const sinks = this.env.HOST_COPY_SINK;
+    const shardKey = rows[0]?.id;
+    if (sinks && shardKey && truthAddBackCuts(this.env).has("activity")) {
+      try {
+        return await sinks.get(sinks.idFromName(hostCopySinkName(shardKey))).activity(rows);
+      } catch {
+        console.error("Activity copy sink call failed.");
+      }
+    }
+    return await copyActivity(this.env.DB, rows);
   }
 
   async #armPrune(): Promise<void> {
