@@ -108,6 +108,7 @@ import {
   claudeWakeTurnId,
   isClaudeNoResponsePlaceholder,
 } from "./claude-history";
+import { hadClaudePlanSignIn, rememberClaudePlanSignIn } from "./claude-plan-sign-in";
 import { readClaudeStoredSignIn } from "./claude-stored-sign-in";
 import {
   CLAUDE_WORKSPACE_MANAGED_SETTINGS,
@@ -1644,7 +1645,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   ): Effect.fn.Return<AccountReadResult, ProviderClientOperationError> {
     const timeoutMs = Math.max(requestTimeoutMs, AUTH_STATUS_TIMEOUT_MS);
     let status = yield* this.#readAuthStatusEffect(false, timeoutMs);
-    const onApiKey = status.loggedIn !== true && Boolean(this.#fallbackApiKey?.());
+    if (this.#fallbackApiKey && isClaudePlanSignIn(status))
+      yield* rememberClaudePlanSignIn(this.#stateDirectory, this.#claudeFolder());
+    const onApiKey = status.loggedIn !== true && Boolean(this.#fallbackApiKey?.()) && !(yield* this.#hadPlanSignIn());
     if (onApiKey) status = yield* this.#readAuthStatusEffect(true, timeoutMs);
     this.#onApiKey = onApiKey && status.loggedIn === true;
     this.#accountRead = true;
@@ -1680,10 +1683,18 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     return !(isDynamicRecord(settings.env) && settings.env.ANTHROPIC_BASE_URL);
   });
 
-  #decideApiKey(): void {
+  readonly #decideApiKey = Effect.fn("ClaudeAgentClient.decideApiKey")(function* (this: ClaudeAgentClient) {
     if (this.#accountRead || !this.#fallbackApiKey?.()) return;
-    const last = lastAuthStatuses.get(this.#environment(false).CLAUDE_CONFIG_DIR ?? "");
-    if (last) this.#onApiKey = last.loggedIn !== true;
+    const last = lastAuthStatuses.get(this.#claudeFolder());
+    if (last) this.#onApiKey = last.loggedIn !== true && !(yield* this.#hadPlanSignIn());
+  });
+
+  #claudeFolder(): string {
+    return this.#environment(false).CLAUDE_CONFIG_DIR ?? "";
+  }
+
+  #hadPlanSignIn(): Effect.Effect<boolean> {
+    return hadClaudePlanSignIn(this.#stateDirectory, this.#claudeFolder());
   }
 
   readonly #readAuthStatusEffect = Effect.fn("ClaudeAgentClient.readAuthStatus")(function* (
@@ -1916,7 +1927,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   ): Effect.fn.Return<void, ProviderClientOperationError> {
     if (resume && this.#missingSessions.has(threadId))
       return yield* providerFailure(new MissingClaudeSessionError(threadId));
-    this.#decideApiKey();
+    yield* this.#decideApiKey();
     const input = new AsyncMessageQueue();
     const appliedEffort = this.#resolveEffort(config.model, config.effort);
     const canUseTool: CanUseTool = (toolName, toolInput, options) =>
@@ -4611,6 +4622,10 @@ function threadConfigKey({ writeAreas: _, ...config }: ThreadConfig, withModel: 
 function textEnds(text: string): string {
   const half = Math.floor(INPUT_LIMITS.messageText / 2);
   return text.length <= INPUT_LIMITS.messageText ? text : `${text.slice(0, half)}\n…\n${text.slice(-half)}`;
+}
+
+function isClaudePlanSignIn(status: DynamicRecord): boolean {
+  return status.loggedIn === true && status.authMethod === "claude.ai";
 }
 
 function parseAuthStatus(stdout: unknown): DynamicRecord | null {

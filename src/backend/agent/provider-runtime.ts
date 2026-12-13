@@ -59,6 +59,7 @@ import {
   unsupportedKernelReason,
 } from "./../agent-client";
 import { CodexAppServerClient } from "./../app-server-client";
+import { forgetClaudePlanSignIns } from "../claude-plan-sign-in";
 import {
   type AgentCliInfo,
   type BundledProviderExecutables,
@@ -2237,6 +2238,7 @@ export class ProviderRuntime implements ProviderPort {
         yield* codex ? this.#codexLogin.cancel(null) : this.#cancelCliLogin(provider);
         const disposals = this.#disposals;
         yield* accounts.signOutDefault(provider).pipe(toProviderOperationFailed);
+        if (provider === "claude") yield* forgetClaudePlanSignIns(this.#credentials.providerStateDirectory);
         this.#firstSignInFailureRechecked.add(provider);
         this.#forgetUsage(provider);
         yield* this.#endSignedOutClient(provider, disposals);

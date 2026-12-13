@@ -7,6 +7,7 @@ import { CLAUDE_API_KEY_ACCOUNT_ID } from "@openbot/contracts/team-protocol/clau
 import { Effect } from "effect";
 import { ProviderAccountStore } from "../src/backend/agent/provider-account-store";
 import { ProviderAccounts, type ProviderAccountsHost } from "../src/backend/agent/provider-accounts";
+import { forgetClaudePlanSignIns } from "../src/backend/claude-plan-sign-in";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { CLAUDE_API_KEY_ACCOUNT_TYPE } from "../src/backend/protocol";
 import { BUILT_IN_PROVIDER_DRIVERS, NO_PROVIDER_CREDENTIALS } from "../src/backend/provider-drivers";
@@ -74,9 +75,13 @@ interface CaseResult {
 async function runCase(
   name: string,
   apiKey: string | null,
-  options: { accountEnvironment?: Readonly<Record<string, string>>; signedOut?: boolean } = {},
+  options: {
+    accountEnvironment?: Readonly<Record<string, string>>;
+    signedOut?: boolean;
+    providerStateDirectory?: string;
+  } = {},
 ): Promise<CaseResult> {
-  const { accountEnvironment, signedOut = false } = options;
+  const { accountEnvironment, signedOut = false, providerStateDirectory } = options;
   if (signedOut) process.env.FAKE_CLAUDE_SIGNED_OUT = "1";
   else delete process.env.FAKE_CLAUDE_SIGNED_OUT;
   const before = readLog().length;
@@ -84,6 +89,7 @@ async function runCase(
     ...NO_PROVIDER_CREDENTIALS,
     apiKey: (provider) => (provider === "claude" ? apiKey : null),
     ...(accountEnvironment ? { accountEnvironment } : {}),
+    ...(providerStateDirectory ? { providerStateDirectory } : {}),
   });
   client.start();
   try {
@@ -168,6 +174,30 @@ try {
   assert.ok(
     keyOnly.starts.filter((entry) => entry.args[0] !== "auth").every((entry) => entry.key === "saved"),
     "SDK process with no login did not get the key",
+  );
+
+  const providerStateDirectory = join(root, "provider-state");
+  const remembered = await runCase("plan-remembered", KEY, { providerStateDirectory });
+  report.cases.push(remembered);
+  assert.deepEqual(remembered.account, plan.account, "the plan sign-in was not read");
+  const lostPlan = await runCase("lost-plan-sign-in", KEY, { signedOut: true, providerStateDirectory });
+  report.cases.push(lostPlan);
+  assert.deepEqual(
+    lostPlan.account,
+    { account: null, requiresOpenaiAuth: false },
+    "a lost plan sign-in moved the default account to the saved key",
+  );
+  assert.ok(
+    lostPlan.starts.every((entry) => entry.key === "absent"),
+    "a Claude process got the saved key after a lost plan sign-in",
+  );
+  await runCauseEffect(forgetClaudePlanSignIns(providerStateDirectory));
+  const signedOutOnPurpose = await runCase("signed-out-on-purpose", KEY, { signedOut: true, providerStateDirectory });
+  report.cases.push(signedOutOnPurpose);
+  assert.deepEqual(signedOutOnPurpose.account, keyOnly.account, "a sign-out on purpose did not move to the key");
+  assert.ok(
+    signedOutOnPurpose.starts.filter((entry) => entry.args[0] !== "auth").every((entry) => entry.key === "saved"),
+    "a Claude process did not get the key after a sign-out on purpose",
   );
 
   const none = await runCase("no-key", null);
