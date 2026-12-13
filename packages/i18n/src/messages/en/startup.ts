@@ -4,6 +4,8 @@ export const messages = defineMessages("startup", {
   "startup.failedTitle": "OpenBot couldn’t start",
   "startup.failedBody":
     "{message}\n\nYour local data was not reset or overwritten. See the troubleshooting guide for recovery steps.",
+  "startup.damagedDataBody":
+    "The OpenBot data on this computer is damaged, and OpenBot cannot open it. Your local data was not reset or overwritten.\n\nDo not delete the OpenBot data folder. Make a copy of it before you try again. If OpenBot does not open after several tries, it shows a recovery window. There you can export the diagnostics and send the file with your report.",
   "startup.archiveChangedTitle": "OpenBot files were changed",
   "startup.archiveChangedBody":
     "Another program changed the OpenBot file app.asar. OpenBot runs now, but it will not open after you quit it.\n\nTo repair OpenBot, install it again. Your local data stays.",
@@ -34,6 +36,8 @@ export const messages = defineMessages("startup", {
     "Try again, or install the last version that opened. To get help, export the diagnostics and send the file with your report.",
   "startup.recoveryHintLatest":
     "OpenBot found no earlier version that can open your data. Try again, or install the latest version. To get help, export the diagnostics and send the file with your report.",
+  "startup.recoveryHintDamagedData":
+    "The OpenBot data on this computer is damaged. Another version of OpenBot cannot open it. Do not delete the data folder: open it and make a copy. Then export the diagnostics and send the file with your report.",
   "startup.recoveryRetry": "Try again",
   "startup.recoveryPreviousVersion": "Download previous version",
   "startup.recoveryLatestVersion": "Download latest version",

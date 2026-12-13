@@ -83,6 +83,8 @@ function seedSql(): string {
       (session) =>
         `INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at, revoked_at) VALUES (${quote(session.id)}, ${quote(session.userId)}, ${quote(tokenHash(sessionToken(session.id)))}, ${FAR_FUTURE}, 1, ${now}, NULL);`,
     ),
+    `INSERT INTO hosted_servers(server_id, owner_user_id, name, size, plan, billing_interval, currency, desired_state, observed_state, auth_session_id, idempotency_key, created_at, updated_at)
+     VALUES (${quote(HOST_ID)}, 'alice', 'Hosted server', 'small', 'starter', 'month', 'eur', 'running', 'running', 'auth-alice', 'activity', 1, 1);`,
     `INSERT INTO remote_hosts(host_id, owner_user_id, name, machine_token_hash, device_public_key, auth_epoch, created_at, updated_at) VALUES (${quote(HOST_ID)}, 'alice', ${quote(HOST_ID)}, ${quote(tokenHash("host-revoke-machine-token"))}, 'host-revoke-device-key', 1, 1, 1);`,
     ...USERS.map(
       (userId) =>
@@ -144,7 +146,6 @@ async function startWorker(): Promise<Unstable_DevWorker> {
       vars: {
         ACCOUNT_LIVE_TICKETS: "on",
         SESSION_TRUTH_MODE: "read",
-        ACCESS_TOKEN_LIFETIME_MINUTES: String(LIFETIME_MINUTES),
         REMOTE_SIGNAL_URL: SIGNAL_URL,
         ...(await ticketVars()),
         SITE_REPORT_HASH_SECRET: "access-token-revoke-e2e-secret-not-for-production",
@@ -306,6 +307,16 @@ async function ticketRouteStatus(credential: string, remoteSessionId: string): P
   return response.status;
 }
 
+async function activityStatus(credential: string): Promise<number> {
+  const response = await worker.fetch(`${origin}/v2/hosting/servers/${HOST_ID}/activity`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${credential}`, "content-type": "application/json" },
+    body: JSON.stringify({ inUse: true, nextRunAt: null }),
+  });
+  await response.arrayBuffer();
+  return response.status;
+}
+
 async function open(credential: string): Promise<LiveClient> {
   const client = await liveClient(liveUrl, credential);
   opened.push(client);
@@ -336,16 +347,26 @@ const isSignInRequired = (reply: LiveMessage | string) =>
 try {
   await runMinuteJob();
   const lifetimes = await Promise.all(
-    [null, "", "9", "10", "30", "31", "15.5", "abc", " 30 "].map(async (minutes) => ({
+    [null, "", "9", "10", "17", "30", "31", "15.5", "abc", " 30 "].map(async (minutes) => ({
       minutes,
-      lifetimeMs: (await probe({ op: "lifetime", minutes })).lifetimeMs,
+      ...(await probe({ op: "lifetime", minutes })),
     })),
   );
   const expectedLifetime = (minutes: string | null) =>
-    minutes?.trim() === "10" ? 600_000 : minutes?.trim() === "30" ? 1_800_000 : DEFAULT_LIFETIME_MS;
+    minutes?.trim() === "30" ? 1_800_000 : minutes === "17" ? 1_020_000 : DEFAULT_LIFETIME_MS;
   check(
-    "ACCESS_TOKEN_LIFETIME_MINUTES accepts whole minutes 10..30, and unset or other values give 10 min",
-    lifetimes.every((entry) => entry.lifetimeMs === expectedLifetime(entry.minutes)),
+    "without read mode or AccountLive, the default is 10 min and whole minutes from 10 to 30 override it",
+    lifetimes.every(
+      ({ minutes, lifetimeMs, withoutLiveMs }) =>
+        lifetimeMs === expectedLifetime(minutes) && withoutLiveMs === expectedLifetime(minutes),
+    ),
+    lifetimes,
+  );
+  check(
+    "with both safeguards, only an unset value selects the 30 min default and invalid values give 10 min",
+    lifetimes.every(
+      ({ minutes, readLifetimeMs }) => readLifetimeMs === (minutes === null ? LIFETIME_MS : expectedLifetime(minutes)),
+    ),
     lifetimes,
   );
 
@@ -355,7 +376,7 @@ try {
   const carolAccess = await issue("auth-carol");
   const issuedLifetime = aliceAccess.expiresAt - aliceAccess.requestedAt;
   check(
-    "the Worker issues a 30 min access token with ACCESS_TOKEN_LIFETIME_MINUTES=30",
+    "the Worker uses 30 min when AccountLive checks sessions in read mode",
     Math.abs(issuedLifetime - LIFETIME_MS) <= CLOCK_SLACK_MS && aliceAccess.accessToken.startsWith("oba1."),
     { issuedLifetime },
   );
@@ -375,6 +396,16 @@ try {
     isTicket(await liveTicket(aliceAccessSocket, remoteSession("auth-alice"))),
   );
 
+  const activity = {
+    access: await activityStatus(aliceAccess.accessToken),
+    otherSession: await activityStatus(sessionToken("auth-alice-2")),
+    hostSession: await activityStatus(sessionToken("auth-alice")),
+  };
+  check(
+    "only the hosted server's own session can report activity",
+    activity.access === 401 && activity.otherSession === 404 && activity.hostSession === 204,
+    activity,
+  );
   const logoutAt = Date.now();
   const logout = await worker.fetch(`${origin}/v1/auth/logout`, {
     method: "POST",
@@ -385,6 +416,8 @@ try {
   const meAfterLogout = await meStatus(aliceAccess.accessToken);
   timings.signOutMeRefusedMs = Date.now() - logoutAt;
   check("after sign-out /v1/me refuses the old access token at once", meAfterLogout === 401, meAfterLogout);
+  const activityAfterLogout = await activityStatus(sessionToken("auth-alice"));
+  check("sign-out stops activity reports from that session", activityAfterLogout === 404, activityAfterLogout);
   const ticketAfterLogout = await ticketRouteStatus(aliceAccess.accessToken, remoteSession("auth-alice"));
   check("after sign-out the ticket route refuses the old access token", ticketAfterLogout === 401, ticketAfterLogout);
   const upgradeAfterLogout = await upgradeStatus(liveUrl, aliceAccess.accessToken);

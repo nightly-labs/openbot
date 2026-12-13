@@ -122,6 +122,18 @@ export const messages = {
   "server.local.limitReached": "אפשר להחזיק לכל היותר {limit} שרתים במחשב הזה. יש למחוק אחד כדי ליצור אחר.",
   "server.local.deleteConfirmTitle": "למחוק את {name}?",
   "server.local.deleteConfirmDescription": "OpenBot עוצר את השרת ומעביר את הסוכנים, הצ'אטים והקבצים שלו לפח.",
+  "server.local.deleteDefaultDescription":
+    "OpenBot יופעל מחדש. מסד הנתונים, הצ׳אטים ותיקיות הסוכנים יישמרו למשך 30 יום ואז יועברו לסל המיחזור של המערכת. קבצים משותפים, הורדות ושרתים אחרים יישארו במקומם.",
+  "server.local.pairingHost": "Mobile Connect משתמש בשרת {name}.",
+  "server.local.pairingUnavailable": "כדי לצמד טלפון, יש לבחור שרת בבעלותך או להיכנס לחשבון בטלפון.",
+  "server.local.deletedDefault": "שרת מקומי שנמחק",
+  "server.local.retention": "אפשר לשחזר את השרת במשך 30 יום ממועד המחיקה.",
+  "server.local.restore": "שחזור השרת",
+  "server.local.restoreDescription":
+    "OpenBot ישחזר את הקבצים המקומיים ויופעל מחדש. ייתכן שיהיה צורך להזמין את החברים שוב.",
+  "server.local.discard": "העברה לסל המיחזור",
+  "server.local.discardDescription":
+    "OpenBot יעביר את הקבצים לסל המיחזור של המערכת כעת. לאחר מכן לא יהיה אפשר לשחזר שרת זה ב־OpenBot.",
   "server.local.deleting": "מוחק שרת…",
   "server.local.deletedTitle": "{name} נמחק",
   "server.install.title": "שרת חדש במחשב אחר",

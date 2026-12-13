@@ -18,6 +18,7 @@ interface ViewRun {
   framesReceived: number;
   closed: { code: number; reason: string } | null;
   dispatched: BrowserViewportInput[];
+  receivedSequences?: number[];
 }
 
 interface Report {
@@ -30,8 +31,14 @@ interface Report {
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-async function runView(options: { ack: boolean; holdFirstInput: boolean; frames?: number }): Promise<ViewRun> {
+async function runView(options: {
+  ack: boolean;
+  holdFirstInput: boolean;
+  checkRepeats?: boolean;
+  frames?: number;
+}): Promise<ViewRun> {
   const release = Deferred.makeUnsafe<void>();
+  const firstInput = Promise.withResolvers<void>();
   const dispatched: BrowserViewportInput[] = [];
   let emit: ((frame: BrowserScreencastFrame) => void) | null = null;
   const gateway = new BrowserViewGateway({
@@ -45,6 +52,7 @@ async function runView(options: { ack: boolean; holdFirstInput: boolean; frames?
       dispatchViewInput: (_tabId, input) =>
         Effect.suspend(() => {
           dispatched.push(input);
+          firstInput.resolve();
           return dispatched.length === 1 && options.holdFirstInput ? Deferred.await(release) : Effect.void;
         }),
       copyViewSelection: () => Effect.succeed(null),
@@ -64,6 +72,7 @@ async function runView(options: { ack: boolean; holdFirstInput: boolean; frames?
   ]);
   client.binaryType = "arraybuffer";
   const run: ViewRun = { framesSent: 0, framesReceived: 0, closed: null, dispatched };
+  if (options.checkRepeats) run.receivedSequences = [];
   let lastSequence = 0;
   let firstFrame: () => void = () => undefined;
   const firstFrameArrived = new Promise<void>((done) => {
@@ -71,20 +80,22 @@ async function runView(options: { ack: boolean; holdFirstInput: boolean; frames?
   });
   let ending = false;
   client.addEventListener("close", (event) => {
+    firstInput.resolve();
     if (!ending) run.closed = { code: event.code, reason: event.reason };
   });
   client.addEventListener("message", (event) => {
     if (!(event.data instanceof ArrayBuffer)) return;
     lastSequence = new DataView(event.data).getUint32(4);
     run.framesReceived += 1;
+    if (lastSequence <= 6) run.receivedSequences?.push(lastSequence);
     firstFrame();
     if (options.ack) client.send(JSON.stringify({ type: "ack", sequence: lastSequence }));
   });
   await new Promise<void>((done) => client.addEventListener("open", () => done()));
   while (!emit) await pause(1);
-  const sendFrame = (width: number) => {
+  const sendFrame = (width: number, imageId = options.ack ? run.framesSent + 1 : 1) => {
     run.framesSent += 1;
-    emit?.({ sequence: run.framesSent, width, height: 100, image: new Uint8Array(16) });
+    emit?.({ sequence: run.framesSent, width, height: 100, image: new Uint8Array(16).fill(imageId) });
   };
 
   sendFrame(100);
@@ -102,6 +113,21 @@ async function runView(options: { ack: boolean; holdFirstInput: boolean; frames?
       modifiers: 0,
     }),
   );
+  if (options.checkRepeats) {
+    const inputDeadline = setTimeout(firstInput.resolve, 5_000);
+    await firstInput.promise;
+    clearTimeout(inputDeadline);
+    if (dispatched.length === 0) {
+      client.close();
+      server.close();
+      throw new Error("The first input did not reach the page.");
+    }
+    sendFrame(100, 1);
+    sendFrame(100, 1);
+    sendFrame(200, 1);
+    sendFrame(200, 2);
+    sendFrame(100, 1);
+  }
   for (let index = 0; index < (options.frames ?? FRAMES_WHILE_INPUT_WAITS) && !run.closed; index += 1) {
     sendFrame(200);
     await pause(FRAME_SPACING_MS);
@@ -124,7 +150,12 @@ async function runView(options: { ack: boolean; holdFirstInput: boolean; frames?
 
 const report: Report = { passed: false };
 try {
-  report.slowInputWithAcks = await runView({ ack: true, holdFirstInput: true });
+  report.slowInputWithAcks = await runView({ ack: true, holdFirstInput: true, checkRepeats: true });
+  assert.deepEqual(
+    report.slowInputWithAcks.receivedSequences,
+    [1, 4, 5, 6],
+    "The host skips repeats of a drawn frame and sends a new size or new image.",
+  );
   assert.equal(report.slowInputWithAcks.closed, null, "A viewer that acknowledges each frame keeps its view open.");
   assert.ok(
     report.slowInputWithAcks.framesReceived > 200,
@@ -145,9 +176,9 @@ try {
     "A view whose input never reaches the page closes when its frame list is full.",
   );
   assert.equal(
-    report.hungInputWithAcks.framesSent,
+    report.hungInputWithAcks.framesReceived,
     REMEMBERED_FRAME_LIMIT + 1,
-    "The frame list stops at its limit while an input waits for the page.",
+    "The viewer receives the frame that exceeds the limit and no later frames.",
   );
 
   report.passed = true;

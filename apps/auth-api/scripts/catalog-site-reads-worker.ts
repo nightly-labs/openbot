@@ -1,6 +1,8 @@
+import { DASHBOARD_ARTIFACT_DESCRIPTION } from "@openbot/contracts/artifact-links";
 import { Effect } from "effect";
 import { zipSync } from "fflate";
 import { AgentMarketplace } from "../src/server/agent-marketplace";
+import { assetKey } from "../src/server/hosted-site-records";
 import { HostedSiteService } from "../src/server/hosted-site-service";
 import { SkillMarketplace } from "../src/server/skill-marketplace";
 import type { AuthUser } from "../src/server/types";
@@ -27,6 +29,8 @@ export interface SeedIds {
 export type ProbeRequest =
   | { op: "seed-skill"; name: string; description?: string }
   | { op: "seed-agent"; name: string }
+  | { op: "publish-report"; body: string }
+  | { op: "artifact"; label: string }
   | { op: "skills-list" }
   | { op: "skills-search"; query: string }
   | { op: "skills-get"; skillId: string }
@@ -195,6 +199,46 @@ async function run(env: ProbeEnv, database: D1Database, options: ProbeOptions, r
           return { agentId: submitted.agentId };
         }),
       );
+    case "publish-report":
+      return outcome(
+        Effect.gen(function* () {
+          const scope = { kind: "account", userId: "report-owner" } as const;
+          const file = {
+            path: "index.html",
+            size: new TextEncoder().encode(request.body).byteLength,
+            mimeType: "text/html",
+          };
+          const { uploadId } = yield* sites.createUpload(
+            scope,
+            {
+              title: "Weekly report",
+              description: DASHBOARD_ARTIFACT_DESCRIPTION,
+              framework: "vanilla",
+              spaFallback: false,
+              siteId: null,
+              files: [file],
+            },
+            "report-upload",
+          );
+          yield* sites.uploadFile(scope.userId, uploadId, file.path, uploadRequest(request.body, file.mimeType));
+          const site = yield* sites.activate(scope.userId, uploadId, "report-activate");
+          const label = site.hostname.split(".")[0] ?? "";
+          const live = yield* sites.page(label);
+          const stored = yield* Effect.promise(async () =>
+            (await env.SITES.get(assetKey(site.id, uploadId, file.path)))?.text(),
+          );
+          yield* sites.delete(scope, site.id, "report-delete");
+          const stopped = yield* sites.page(label);
+          return (
+            live.state === "active" &&
+            live.url === `https://${site.hostname}/` &&
+            stored === request.body &&
+            stopped.state === "gone"
+          );
+        }),
+      );
+    case "artifact":
+      return outcome(sites.page(request.label));
     case "skills-list":
       return listOutcome(skills.list({}), (value) => value.skills);
     case "skills-search":

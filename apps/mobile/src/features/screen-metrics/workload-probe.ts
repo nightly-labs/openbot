@@ -10,6 +10,10 @@ const FRAME_BUDGET_MS = 1000 / 60;
 
 type TeamEventSink = (serverId: string, event: RemoteTeamEvent) => void;
 
+export type ControlHandler = (args: unknown[]) => Promise<string>;
+
+const registeredCalls = new Map<string, ControlHandler>();
+
 type AgentReader = () => readonly MobileAgent[];
 
 interface StormOptions {
@@ -247,6 +251,10 @@ function createWorkloadProbe() {
       firstListAt = Date.now();
       if (CONTROL_URL) void followControl(CONTROL_URL, probe, probe.info);
     },
+    dispatch,
+    registerCalls: (calls: Record<string, ControlHandler>) => {
+      for (const [name, handler] of Object.entries(calls)) registeredCalls.set(name, handler);
+    },
     receiveTeamEvents: (sink: TeamEventSink, agents: AgentReader) => {
       sinks.add(sink);
       readAgents = agents;
@@ -266,7 +274,8 @@ interface WorkloadProbe {
 type ControlCall =
   | { method: "info" }
   | { method: "frames"; windowMs: number }
-  | { method: "storm"; options: StormOptions };
+  | { method: "storm"; options: StormOptions }
+  | { method: "registered"; handler: ControlHandler; args: unknown[] };
 
 interface ControlCommand {
   id: number;
@@ -287,7 +296,10 @@ function isStormOptions(value: unknown): value is StormOptions {
 }
 
 function controlCall(method: unknown, args: unknown): ControlCall | null {
-  const [first] = Array.isArray(args) ? args : [];
+  const list: unknown[] = Array.isArray(args) ? args : [];
+  const [first] = list;
+  const handler = typeof method === "string" ? registeredCalls.get(method) : undefined;
+  if (handler) return { method: "registered", handler, args: list };
   if (method === "info") return { method };
   if (method === "frames" && typeof first === "number") return { method, windowMs: first };
   if (method === "storm" && isStormOptions(first)) return { method, options: first };
@@ -310,6 +322,7 @@ async function runControlCall(probe: WorkloadProbe, call: ControlCall): Promise<
   try {
     if (call.method === "info") return probe.info();
     if (call.method === "frames") return await probe.frames(call.windowMs);
+    if (call.method === "registered") return await call.handler(call.args);
     return await probe.storm(call.options);
   } catch (error) {
     return JSON.stringify({ error: String(error) });

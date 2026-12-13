@@ -199,6 +199,7 @@ export const messages = {
   "provider.effort.xhigh": "مرتفع جدًا",
   "provider.effort.max": "أقصى",
   "provider.effort.ultra": "فائق",
+  "provider.effort.persistent": "مستمر",
   "provider.museKey.title": "مفتاح Meta API لـ Muse",
   "provider.museKey.description": "احفظ مفتاح Meta API على المضيف، أو استخدم Muse CLI لتسجيل الدخول.",
   "provider.museKey.label": "مفتاح Meta API",
@@ -412,6 +413,11 @@ export const messages = {
   "provider.settings.cacheExpiryCompactionDescription":
     "عندما تكون محادثة ذات سياق من 100 ألف رمز أو أكثر خاملة مع ذاكرة تخزين مؤقت لمدة ساعة، يضغط الوكيل السياق قبل انتهاء ذاكرة التخزين المؤقت. عندها لا تقرأ الرسالة التالية السياق الكامل مرة أخرى بدون ذاكرة تخزين مؤقت.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "تعذّر تحميل إعداد الضغط لهذا الخادم.",
+  "provider.settings.suggestions": "الاقتراحات",
+  "provider.settings.promptSuggestions": "اقتراح الرسالة التالية",
+  "provider.settings.promptSuggestionsDescription":
+    "بعد رد من Claude أو Codex، يعرض مربع الكتابة رسالة تالية مقترحة. اضغط Tab لاستخدامها. كل اقتراح يستخدم طلبًا قصيرًا إضافيًا للنموذج.",
+  "provider.settings.promptSuggestionsLoadFailed": "تعذر تحميل إعداد الاقتراحات لهذا الخادم.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "استخدام إعداد Claude Code الخاص بي",
   "provider.settings.claudeUserSetupDescription":

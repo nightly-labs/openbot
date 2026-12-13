@@ -10,7 +10,7 @@ import {
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import { itemTypeCountsAsUnread } from "@openbot/contracts/conversation-read";
 import { coordinatorText } from "@openbot/contracts/coordinator-text";
-import { feedbackSentIssue } from "@openbot/contracts/feedback";
+import { feedbackRequest, feedbackSentIssue } from "@openbot/contracts/feedback";
 import type {
   AgentContextState,
   AgentExchangeSummary,
@@ -40,6 +40,7 @@ import {
   CONVERSATION_SUBAGENTS_ITEM_TYPE,
   channelRoutineRequest,
   channelRoutingConversationEvent,
+  DASHBOARD_PAGE_EVENT_ITEM_TYPE_PREFIX,
   hostedSiteConversationEvent,
   isAgentAnswer,
   isChannelChangeMarker,
@@ -62,6 +63,7 @@ import {
 } from "@openbot/contracts/ipc";
 import type { ConversationUiBlock } from "@openbot/contracts/ui-blocks";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
+import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 import { MOBILE_PLUGINS } from "../../marketplace/model/plugin-catalog.generated";
 import { isMobileConnectorId } from "../../servers/model/connectors";
 import { thinkingRowId } from "./turn-thinking";
@@ -79,6 +81,7 @@ export type ChatNoticeKind =
   | "plan-continuation"
   | "sign-in-failure"
   | "instructions-change"
+  | "feedback-request"
   | "feedback-sent"
   | "feedback-withdrawn";
 
@@ -379,7 +382,7 @@ function progressBubble(id: string, message: ConversationMessage): Extract<ChatM
     id,
     kind: "message",
     author: "agent",
-    body: message.text,
+    body: cleanAgentMessageText(message.text),
     streaming: false,
     status: message.status,
     createdAt: message.createdAt,
@@ -396,8 +399,13 @@ function suggestedApp(message: ConversationMessage): string | null {
   return isMobileConnectorId(appId) || MOBILE_PLUGINS.some((plugin) => plugin.slug === appId) ? appId : null;
 }
 
-function settingLinkMessage(message: ConversationMessage): boolean {
-  return message.author === "system" && message.itemType?.startsWith(SETTING_LINK_ITEM_TYPE_PREFIX) === true;
+function desktopOnlyCard(message: ConversationMessage): boolean {
+  const itemType = message.itemType;
+  return (
+    message.author === "system" &&
+    (itemType?.startsWith(SETTING_LINK_ITEM_TYPE_PREFIX) === true ||
+      itemType?.startsWith(DASHBOARD_PAGE_EVENT_ITEM_TYPE_PREFIX) === true)
+  );
 }
 
 const ROUTINE_RUN_LABELS = {
@@ -493,7 +501,7 @@ function quietAnswersByRun(messages: readonly ConversationMessage[]): ReadonlyMa
     const runId = runByTurn.get(message.turnId);
     if (!runId || !message.text.trim()) continue;
     const run = answers.get(runId) ?? [];
-    run.push({ id: message.id, body: message.text });
+    run.push({ id: message.id, body: cleanAgentMessageText(message.text) });
     answers.set(runId, run);
   }
   return answers;
@@ -614,6 +622,7 @@ function noticeKind(message: ConversationMessage): NoticeKind | null {
   if (signInProvider) return { notice: "sign-in-failure", problem: true, provider: signInProvider };
   if (message.author === "system" && message.itemType === AGENT_INSTRUCTIONS_CHANGE_ITEM_TYPE)
     return { notice: "instructions-change" };
+  if (feedbackRequest(message)) return { notice: "feedback-request" };
   const issue = feedbackSentIssue(message);
   if (issue) return { notice: issue.withdrawn ? "feedback-withdrawn" : "feedback-sent", url: issue.url };
   return null;
@@ -814,7 +823,7 @@ export function projectChatMessages(
       if (notice !== "hidden") result.push(notice);
       continue;
     }
-    if (settingLinkMessage(message)) continue;
+    if (desktopOnlyCard(message)) continue;
     if (message.itemType === ROUTINE_QUIET_ANSWER_ITEM_TYPE) continue;
     if (message.delivery?.status === "queued" || message.delivery?.status === "cancelled") continue;
     if (message.exchange) {
@@ -872,7 +881,7 @@ export function projectChatMessages(
         shownUpdate(message, progressUpdates, progressUpdates?.provider(undefined), shownNotes(key));
       thinking.steps.push({
         id: message.id,
-        text: message.text,
+        text: cleanAgentMessageText(message.text),
         createdAt: message.createdAt,
         ...(update ? { progress: true as const } : {}),
       });
@@ -898,6 +907,10 @@ interface Reader {
   account: string | null;
 }
 
+function messageBody(message: ConversationMessage): string {
+  return message.author === "user" ? message.text : cleanAgentMessageText(message.text);
+}
+
 function projectBubble(message: ConversationMessage, reader: Reader, replaced: boolean): ChatMessage {
   const cached = projectedBubbles.get(message);
   if (cached?.readerKey === reader.key && cached.replaced === replaced) return cached.bubble;
@@ -912,7 +925,7 @@ function projectBubble(message: ConversationMessage, reader: Reader, replaced: b
       ...(message.turnId ? { turnId: message.turnId } : {}),
       ...(otherMember ? { sender } : {}),
       ...(ownSender ? { mine: true } : {}),
-      body: message.exchange ? "" : message.text,
+      body: message.exchange ? "" : messageBody(message),
       streaming: message.status === "streaming",
       status: message.status,
       attachments: message.attachments,
@@ -1524,7 +1537,7 @@ function projectChannelMessage(
     const appId = suggestedApp(entry.message);
     return appId ? { id: entry.id, kind: "app-suggestion", appId } : null;
   }
-  if (settingLinkMessage(entry.message)) return null;
+  if (desktopOnlyCard(entry.message)) return null;
   const routing = channelRoutingConversationEvent(entry.message);
   if (routing) return { id: entry.id, kind: "channel-routing", event: routing };
   if (

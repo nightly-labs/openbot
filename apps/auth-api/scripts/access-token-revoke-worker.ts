@@ -1,6 +1,7 @@
 import "../src/routes/v1/auth/access-token";
 import "../src/routes/v1/auth/logout";
 import "../src/routes/v1/me";
+import "../src/routes/v2/hosting/servers/$serverId/activity";
 import "../src/routes/v2/remote/sessions/$sessionId/ticket";
 import { accessTokenLifetimeMs } from "../src/server/access-tokens";
 import { accountLiveResponse } from "../src/server/account-live-route";
@@ -19,6 +20,7 @@ interface ProbeRoute {
   readonly method: string;
   readonly path: string;
   readonly pattern: RegExp;
+  readonly param?: "serverId" | "sessionId";
 }
 
 interface ProbeBindings extends WorkerBindings {
@@ -34,6 +36,8 @@ export interface RevokeProbeResult {
   ok: true;
   pushRowsWritten?: number;
   lifetimeMs?: number;
+  withoutLiveMs?: number;
+  readLifetimeMs?: number;
 }
 
 const ROUTES: readonly ProbeRoute[] = [
@@ -42,8 +46,15 @@ const ROUTES: readonly ProbeRoute[] = [
   { method: "GET", path: "/v1/me", pattern: /^\/v1\/me$/u },
   {
     method: "POST",
+    path: "/v2/hosting/servers/$serverId/activity",
+    pattern: /^\/v2\/hosting\/servers\/([^/]+)\/activity$/u,
+    param: "serverId",
+  },
+  {
+    method: "POST",
     path: "/v2/remote/sessions/$sessionId/ticket",
     pattern: /^\/v2\/remote\/sessions\/([^/]+)\/ticket$/u,
+    param: "sessionId",
   },
 ];
 
@@ -54,7 +65,8 @@ function routeResponse(request: Request): Response | Promise<Response> {
     if (!match || route.method !== request.method) continue;
     const handler = shimRouteHandler(route.method, route.path);
     if (!handler) throw new Error(`No handler for ${route.method} ${route.path}.`);
-    return handler({ request, params: { sessionId: decodeURIComponent(match[1] ?? "") } });
+    const params = route.param ? { [route.param]: decodeURIComponent(match[1] ?? "") } : {};
+    return handler({ request, params });
   }
   return new Response(null, { status: 404 });
 }
@@ -97,7 +109,13 @@ function snapshot(
 
 async function probe(request: RevokeProbeRequest, env: ProbeBindings): Promise<RevokeProbeResult> {
   if (request.op === "lifetime") {
-    return { ok: true, lifetimeMs: accessTokenLifetimeMs(request.minutes ?? undefined) };
+    const setting = request.minutes === null ? {} : { ACCESS_TOKEN_LIFETIME_MINUTES: request.minutes };
+    return {
+      ok: true,
+      lifetimeMs: accessTokenLifetimeMs({ ...setting, SESSION_TRUTH_MODE: "off", ACCOUNT_LIVE: env.ACCOUNT_LIVE }),
+      withoutLiveMs: accessTokenLifetimeMs({ ...setting, SESSION_TRUTH_MODE: "read" }),
+      readLifetimeMs: accessTokenLifetimeMs({ ...setting, SESSION_TRUTH_MODE: "read", ACCOUNT_LIVE: env.ACCOUNT_LIVE }),
+    };
   }
   if (request.op === "foreign-revoke") {
     await env.DB.prepare("UPDATE auth_sessions SET revoked_at = ? WHERE id = ?")

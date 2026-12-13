@@ -19,6 +19,8 @@ declare namespace chrome {
   export namespace sidePanel {
     function setPanelBehavior(behavior: { openPanelOnActionClick: boolean }): Promise<void>;
     function open(options: { tabId: number } | { windowId: number }): Promise<void>;
+    function setOptions(options: { tabId?: number; enabled?: boolean; path?: string }): Promise<void>;
+    function getOptions(options: { tabId?: number }): Promise<{ enabled?: boolean; path?: string }>;
   }
   export namespace runtime {
     const id: string;
@@ -81,11 +83,36 @@ declare namespace chrome {
   }
   export namespace action {
     function setBadgeText(details: { text: string }): Promise<void>;
+    const onClicked: { addListener(listener: (tab: tabs.Tab) => void): void };
   }
   export namespace windows {
     const WINDOW_ID_CURRENT: number;
-    function getLastFocused(): Promise<{ id?: number; focused: boolean }>;
-    function getCurrent(): Promise<{ id?: number }>;
+    const WINDOW_ID_NONE: number;
+    type WindowType = "normal" | "popup" | "panel" | "app" | "devtools";
+    interface Window {
+      id?: number;
+      focused: boolean;
+      type: WindowType;
+      tabs?: tabs.Tab[];
+    }
+    interface Filter {
+      windowTypes: WindowType[];
+    }
+    function get(windowId: number, filter?: Filter): Promise<Window>;
+    function getAll(options?: Partial<Filter> & { populate?: boolean }): Promise<Window[]>;
+    function getLastFocused(filter?: Filter): Promise<Window>;
+    function getCurrent(): Promise<Window>;
+    function create(options: {
+      url: string;
+      type: "normal" | "popup";
+      focused?: boolean;
+      width?: number;
+      height?: number;
+    }): Promise<Window | undefined>;
+    function update(windowId: number, properties: { focused?: boolean }): Promise<Window>;
+    const onCreated: { addListener(listener: (window: Window) => void, filter?: Filter): void };
+    const onRemoved: { addListener(listener: (windowId: number) => void, filter?: Filter): void };
+    const onFocusChanged: { addListener(listener: (windowId: number) => void, filter?: Filter): void };
   }
   export namespace offscreen {
     function createDocument(details: { url: string; reasons: string[]; justification: string }): Promise<void>;
@@ -146,6 +173,10 @@ declare namespace chrome {
       removeListener(listener: (tabId: number) => void): void;
     };
     const onActivated: { addListener(listener: (info: { tabId: number; windowId: number }) => void): void };
+    const onCreated: { addListener(listener: (tab: Tab) => void): void };
+    const onAttached: {
+      addListener(listener: (tabId: number, info: { newWindowId: number; newPosition: number }) => void): void;
+    };
   }
   export namespace scripting {
     function executeScript(injection: { target: { tabId: number }; files: string[] }): Promise<unknown[]>;

@@ -68,6 +68,7 @@ import type { ClientBrowserHub } from "../client-browser-hub";
 import type { ContextCompactionSizesControl } from "../context-compaction-sizes-preference-store";
 import type { CustomAgentChanges } from "../custom-agent-changes";
 import type { PeerCustomProviderChanges } from "../custom-provider-changes";
+import type { DashboardPagesService } from "../dashboard-pages-service";
 import type { DashboardService } from "../dashboard-service";
 import type { EmailOperations } from "../email/email-operations";
 import type { GitHubConnectorService } from "../github-connector-service";
@@ -99,6 +100,7 @@ import type { OnePasswordConnectorService } from "../onepassword-connector-servi
 import type { PasswordManagersService } from "../password-managers/password-managers-service";
 import type { PreferenceFileFailure } from "../preference-file";
 import type { PromptCacheTtlPreferenceStore } from "../prompt-cache-ttl-preference-store";
+import type { PromptSuggestionsControl } from "../prompt-suggestions-preference-store";
 import type { ProviderAccountsHost } from "../provider-accounts-host";
 import type { ProviderCredentialStore } from "../provider-credential-store";
 import type { ProviderDetection } from "../provider-detection";
@@ -338,6 +340,10 @@ export type TeamApiLibraryFolders = Pick<
   "snapshot" | "change" | "removeAgent" | "removeFiles" | "workflowFiles"
 >;
 export type TeamApiDashboard = Pick<DashboardService, "snapshot" | "cardCount" | "change" | "removeAgent">;
+export type TeamApiDashboardPages = Pick<
+  DashboardPagesService,
+  "list" | "read" | "change" | "removeAgent" | "canPublish"
+>;
 export type TeamApiWorkflowFolders = Pick<WorkflowFoldersService, "read" | "change">;
 export type TeamApiMachine = Pick<
   MachineAlertMonitor,
@@ -570,6 +576,7 @@ export interface TeamApiAdmin {
   promptCacheTtl?: Pick<PromptCacheTtlPreferenceStore, "get" | "set">;
   claudeUserSetup?: ClaudeUserSetupControl;
   cacheExpiryCompaction?: CacheExpiryCompactionControl;
+  promptSuggestions?: PromptSuggestionsControl;
   mediaApprovalCredits?: MediaApprovalCreditsControl;
   googleAppsUsage?: GoogleAppsUsageControl;
   creditAsks?: Pick<CreditAsksControl, "setMuted" | "mutedFor">;
@@ -726,7 +733,7 @@ export type TeamApiNearWallet = Pick<
   | "receiveSignature"
 >;
 
-export type TeamApiLiveVoice = Pick<AgentService, "startLiveVoice" | "stopLiveVoice"> & {
+export type TeamApiLiveVoice = Pick<AgentService, "prepareVoiceAgent" | "startLiveVoice" | "stopLiveVoice"> & {
   subscribe(listener: (event: VoiceLiveEvent, memberId: string | null) => void): () => void;
 };
 
@@ -771,6 +778,7 @@ export interface TeamApiOptions {
   storage?: TeamApiStorage;
   libraryFolders?: TeamApiLibraryFolders;
   dashboard?: TeamApiDashboard;
+  dashboardPages?: TeamApiDashboardPages;
   workflowFolders?: TeamApiWorkflowFolders;
   machine?: TeamApiMachine;
   backgroundProcesses?: TeamApiBackgroundProcesses;

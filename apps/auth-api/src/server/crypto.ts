@@ -69,6 +69,14 @@ export function decodeBase64Url(value: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
 }
 
+export function base64Bytes(value: string): Uint8Array<ArrayBuffer> | null {
+  try {
+    return Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
+  } catch {
+    return null;
+  }
+}
+
 export function hexToBytes(value: string): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(value.length / 2);
   for (let index = 0; index < bytes.length; index += 1) {

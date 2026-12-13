@@ -12,6 +12,7 @@ export interface SpeechPort {
     | "onSpeechModelStatus"
     | "speak"
     | "warmSpeech"
+    | "prepareAgent"
     | "keepRecording"
     | "getServer"
     | "onServerSettings"

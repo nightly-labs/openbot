@@ -92,6 +92,7 @@ import {
   decodeCodexAccountReadResult,
   decodeRateLimitResetCreditConsumeResult,
   decodeRecordResponse,
+  getRecord,
   getString,
 } from "./../protocol";
 import { ProviderSignInError } from "../provider-client-effects";
@@ -144,6 +145,7 @@ import {
   isNodeProcessWarningDiagnostic,
   isPiWarningDiagnostic,
   isRustLogBelowErrorDiagnostic,
+  isStructuredLogBelowErrorDiagnostic,
   isTelemetryExportDiagnostic,
   isToolCallDiagnostic,
   isUsageLimitDiagnostic,
@@ -428,6 +430,7 @@ export class ProviderRuntime implements ProviderPort {
   readonly #redactMcp: (text: string) => string;
   readonly #reportMcpSignIn: ((provider: AgentProvider, server: string, signInText: string) => void) | null;
   readonly #recordMcpStartFailure: ((config: McpServerConfig) => void) | null;
+  readonly #mcpAwaitsSignIn: ((config: McpServerConfig) => boolean) | null;
   readonly #configRevisions = new WeakMap<AgentClient, number>();
   readonly #cli = new Map<AgentProvider, AgentCliInfo>();
   readonly #cliSources = new Map<AgentProvider, Pick<AgentCliInfo, "source" | "incomplete">>();
@@ -495,6 +498,7 @@ export class ProviderRuntime implements ProviderPort {
   readonly #startWaitsForUser = new Set<AgentProvider>();
   readonly #slowStarts = new Map<AgentProvider, number>();
   readonly #activatedAt = new Map<AgentProvider, number>();
+  readonly #servedTurn = new WeakSet<AgentClient>();
   readonly #restartTimers = new Map<AgentProvider, NodeJS.Timeout>();
   readonly #exitRecovery = new Set<AgentProvider>();
   #disposals = 0;
@@ -533,6 +537,7 @@ export class ProviderRuntime implements ProviderPort {
     redactMcp: (text: string) => string;
     reportMcpSignIn?: (provider: AgentProvider, server: string, signInText: string) => void;
     recordMcpStartFailure?: (config: McpServerConfig) => void;
+    mcpAwaitsSignIn?: (config: McpServerConfig) => boolean;
     accounts?: ProviderAccountStore;
     idleRelease?: ProviderIdleRelease;
   }) {
@@ -556,6 +561,7 @@ export class ProviderRuntime implements ProviderPort {
     this.#redactMcp = options.redactMcp;
     this.#reportMcpSignIn = options.reportMcpSignIn ?? null;
     this.#recordMcpStartFailure = options.recordMcpStartFailure ?? null;
+    this.#mcpAwaitsSignIn = options.mcpAwaitsSignIn ?? null;
     this.#codexLogin = new CodexLoginFlow({
       bundledExecutable: () => this.#bundledExecutables.codex,
       installedChosen: () => this.#installedChosen.has("codex") || this.#installedFallback.has("codex"),
@@ -1943,7 +1949,13 @@ export class ProviderRuntime implements ProviderPort {
               privateTemp: temp && { ...temp, provider: providerLabel(provider) },
               launchProcess: this.#credentials.launchProcess,
               ...(provider === "antigravity" && googleSignInByOpenBot(onHost)
-                ? { openSignInPage: { site: "google", open: openExternal } }
+                ? {
+                    openSignInPage: {
+                      site: "google",
+                      open: openExternal,
+                      ...(onHost ? { otherDevice: sourceText("error.provider.geminiOtherDeviceUseCode") } : {}),
+                    },
+                  }
                 : {}),
               ...(provider === "devin" && onHost && devinSignInPageRelayed()
                 ? { openSignInPage: { site: "devin", open: openExternal } }
@@ -4376,6 +4388,7 @@ export class ProviderRuntime implements ProviderPort {
       if (
         isGlogBelowErrorDiagnostic(message) ||
         isRustLogBelowErrorDiagnostic(message) ||
+        isStructuredLogBelowErrorDiagnostic(redacted) ||
         isNodeProcessWarningDiagnostic(message) ||
         ((client.provider === "pi" || isKeyOnlyProvider(client.provider)) && isPiWarningDiagnostic(message))
       ) {
@@ -4389,6 +4402,11 @@ export class ProviderRuntime implements ProviderPort {
       this.#emitProviderError(client.provider, "diagnostic", message.replace(LOG_TIMESTAMP_PREFIX, ""));
     });
     client.on("notification", (notification) => {
+      if (
+        notification.method === "turn/completed" &&
+        getString(getRecord(notification.params, "turn"), "status") === "completed"
+      )
+        this.#servedTurn.add(client);
       if (notification.method === "configWarning") this.#reportConfigWarning(client, notification.params);
       if (notification.method === "mcpServer/startupStatus/updated") {
         this.#reportMcpStartupStatus(client, notification.params);
@@ -4439,7 +4457,10 @@ export class ProviderRuntime implements ProviderPort {
     if (config?.id === COMPUTER_USE_MCP_SERVER_ID) this.#reportComputerUseFailure(client.provider);
     if (!config || !server) return;
     this.#recordMcpStartFailure?.(config);
-    const signIn = getString(params, "failureReason") === "reauthenticationRequired" || isMcpSignInDiagnostic(message);
+    const signIn =
+      getString(params, "failureReason") === "reauthenticationRequired" ||
+      isMcpSignInDiagnostic(message) ||
+      this.#mcpAwaitsSignIn?.(config) === true;
     this.#reportMcpServerFailure(client.provider, server, message, signIn);
   }
 
@@ -4465,8 +4486,9 @@ export class ProviderRuntime implements ProviderPort {
     this.#exitRecovery.add(client.provider);
     this.#emitProviderError(client.provider, "exited", error);
     const ranFor = Date.now() - (this.#activatedAt.get(client.provider) ?? 0);
-    if (ranFor >= STABLE_RUN_MS) this.#startFailures.delete(client.provider);
-    const startStopped = ranFor < STABLE_RUN_MS && this.#countStartFailure(client.provider, error.message);
+    const startedWell = ranFor >= STABLE_RUN_MS || this.#servedTurn.has(client);
+    if (startedWell) this.#startFailures.delete(client.provider);
+    const startStopped = !startedWell && this.#countStartFailure(client.provider, error.message);
     const attempts = this.#restartAttempts.get(client.provider) ?? 0;
     const stopped = startStopped || attempts >= 3;
     const providers = updateProviderStatus(this.#status.providers, client.provider, {

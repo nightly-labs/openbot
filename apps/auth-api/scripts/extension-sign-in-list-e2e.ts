@@ -12,8 +12,10 @@ const PROBE_WORKER = join(APP, "scripts", "extension-sign-in-list-worker.ts");
 const MIGRATIONS = join(APP, "migrations");
 const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
 const OUT = join(ROOT, ".openbot-build", "extension-sign-in-list");
-const USERS = ["legacy", "alice", "bob", "carol", "dave", "erin"] as const;
+const USERS = ["legacy", "alice", "bob", "carol", "dave", "erin", "frank", "grace", "hank", "ivan"] as const;
 const FRESH_MS = 60_000;
+const LATER_MS = 10 * 60_000;
+const STORED_MS = 24 * 60 * 60_000;
 const BEFORE_EXPIRY_MS = 20_000;
 const AFTER_EXPIRY_MS = 10_000;
 const RATE_LIMITERS = [
@@ -113,6 +115,14 @@ async function list(mode: ListMode, userId: string, offsetMs = 0, bookmark: stri
   const result = await probe({ op: "list", mode, userId, offsetMs, bookmark });
   const value = result.listed;
   return { queries: result.queries, ids: value?.requests.map((request) => request.id) ?? [], value, result };
+}
+
+async function rowsWritten(userId: string): Promise<number> {
+  return (await probe({ op: "writes", userId })).rowsWritten ?? -1;
+}
+
+async function evict(userId: string): Promise<boolean> {
+  return (await probe({ op: "evict", userId })).evicted === true;
 }
 
 async function start(mode: ListMode, userId: string, notice = true) {
@@ -396,6 +406,189 @@ try {
       reads(erinShown.result, 0, 1) &&
       erinShown.result.sessions[0] === erinStarted.bookmark,
     erinShown,
+  );
+
+  const ivanCold = await list("object", "ivan");
+  const ivanWarm = await list("object", "ivan");
+  const ivanEvicted = await evict("ivan");
+  const ivanAfterEvict = await list("object", "ivan");
+  check(
+    "object: an eviction loses the list, and the next list reads D1 again",
+    ivanCold.queries === 1 && ivanWarm.queries === 0 && ivanEvicted && ivanAfterEvict.queries === 1,
+    { ivanCold, ivanWarm, ivanEvicted, ivanAfterEvict },
+  );
+  const ivanLater = await list("object", "ivan", LATER_MS);
+  check("object: a list 10 min later reads D1 again", ivanLater.queries === 1, ivanLater);
+
+  const frankCold = await list("store", "frank");
+  check(
+    "store: the first list reads a replica once",
+    reads(frankCold.result, 0, 1) && frankCold.ids.length === 0,
+    frankCold,
+  );
+  const frankFirstRows = await rowsWritten("frank");
+  check("store: the first empty list writes 3 object rows (table and 1 row)", frankFirstRows === 3, frankFirstRows);
+  const frankLater = await list("store", "frank", LATER_MS);
+  const frankLate = await list("store", "frank", STORED_MS - FRESH_MS);
+  check(
+    "store: the empty list 10 min and 23 h later reads D1 0 times",
+    frankLater.queries === 0 && frankLater.ids.length === 0 && frankLate.queries === 0 && frankLate.ids.length === 0,
+    { frankLater, frankLate },
+  );
+  const frankHitRows = await rowsWritten("frank");
+  check("store: a list from the stored list writes 0 object rows", frankHitRows === frankFirstRows, frankHitRows);
+  const frankEvicted = await evict("frank");
+  const frankAfterEvict = await list("store", "frank", LATER_MS);
+  check(
+    "store: the empty list stays after an eviction (0 D1 reads)",
+    frankEvicted && frankAfterEvict.queries === 0 && frankAfterEvict.ids.length === 0,
+    { frankEvicted, frankAfterEvict },
+  );
+  const frankAfterEvictRows = await rowsWritten("frank");
+  check("store: a list after an eviction writes 0 object rows", frankAfterEvictRows === 0, frankAfterEvictRows);
+
+  const frankApproved = await start("store", "frank");
+  const frankApprovedId = await newestId("frank");
+  const frankNoticeRows = await rowsWritten("frank");
+  check("store: a notice writes 1 object row", frankNoticeRows === 1, frankNoticeRows);
+  const frankShown = await list("store", "frank");
+  check(
+    "store: a new request shows at once after create, with 0 primary reads",
+    sameIds(frankShown.ids, [frankApprovedId]) && reads(frankShown.result, 0, 1),
+    frankShown,
+  );
+  check(
+    "store: the miss read starts at the bookmark of the create",
+    frankShown.result.sessions[0] === frankApproved.bookmark,
+    { create: frankApproved.bookmark, sessions: frankShown.result.sessions },
+  );
+  const frankShownRows = await rowsWritten("frank");
+  check("store: a list with a request writes 0 object rows", frankShownRows === frankNoticeRows, frankShownRows);
+  const frankPendingEvicted = await evict("frank");
+  const frankPendingAfterEvict = await list("store", "frank");
+  check(
+    "store: a list with a request is not kept after an eviction",
+    frankPendingEvicted &&
+      frankPendingAfterEvict.queries === 1 &&
+      sameIds(frankPendingAfterEvict.ids, [frankApprovedId]),
+    frankPendingAfterEvict,
+  );
+  check(
+    "store: after an eviction the miss read starts at the stored notice bookmark",
+    frankPendingAfterEvict.result.sessions[0] === frankApproved.bookmark,
+    { create: frankApproved.bookmark, sessions: frankPendingAfterEvict.result.sessions },
+  );
+  const frankAnswer = await probe({
+    op: "answer",
+    mode: "store",
+    offsetMs: 0,
+    userId: "frank",
+    id: frankApprovedId,
+    number: frankApproved.number,
+  });
+  check(
+    "store: the list right after approve has no request",
+    frankAnswer.answered?.status === "approved" && frankAnswer.listedAfter?.requests.length === 0,
+    frankAnswer,
+  );
+  const frankAfterApprove = await list("store", "frank", LATER_MS);
+  check(
+    "store: after approve the empty list 10 min later reads D1 0 times",
+    frankAfterApprove.queries === 0 && frankAfterApprove.ids.length === 0,
+    frankAfterApprove,
+  );
+
+  const frankLost = await start("store", "frank", false);
+  const frankLostId = await newestId("frank");
+  const frankHidden = await list("store", "frank");
+  check(
+    "store: a lost notice keeps the old empty list until the next poll",
+    frankHidden.queries === 0 && frankHidden.ids.length === 0,
+    frankHidden,
+  );
+  const frankPolled = await probe({ op: "poll", mode: "store", offsetMs: 0, pollToken: frankLost.pollToken });
+  check("store: the poll of the request is pending", frankPolled.polled?.status === "pending", frankPolled);
+  const frankRepaired = await list("store", "frank");
+  check(
+    "store: after the poll the request shows",
+    frankRepaired.queries === 1 && sameIds(frankRepaired.ids, [frankLostId]),
+    frankRepaired,
+  );
+  const frankPollRows = await rowsWritten("frank");
+  await probe({ op: "poll", mode: "store", offsetMs: 0, pollToken: frankLost.pollToken });
+  const frankPolledAgain = await list("store", "frank");
+  check(
+    "store: a poll does not clear a list that shows the request",
+    frankPolledAgain.queries === 0 && sameIds(frankPolledAgain.ids, [frankLostId]),
+    frankPolledAgain,
+  );
+  const frankPollAgainRows = await rowsWritten("frank");
+  check("store: that poll writes 0 object rows", frankPollAgainRows === frankPollRows, {
+    frankPollRows,
+    frankPollAgainRows,
+  });
+  const frankLostDeny = await probe({
+    op: "deny",
+    mode: "store",
+    offsetMs: 0,
+    userId: "frank",
+    id: frankLostId,
+    snooze: null,
+  });
+  check("store: the list right after deny has no request", frankLostDeny.listedAfter?.requests.length === 0, {
+    frankLostDeny,
+  });
+  const frankMaxAge = await list("store", "frank", STORED_MS + FRESH_MS);
+  check(
+    "store: after 24 h the empty list reads D1 again",
+    frankMaxAge.queries === 1 && frankMaxAge.ids.length === 0,
+    frankMaxAge,
+  );
+
+  await start("store", "grace");
+  const graceId = await newestId("grace");
+  await list("store", "grace");
+  const graceSnooze = await probe({
+    op: "deny",
+    mode: "store",
+    offsetMs: 0,
+    userId: "grace",
+    id: graceId,
+    snooze: "1h",
+  });
+  const graceSnoozedUntil = graceSnooze.denied?.snoozedUntil ?? null;
+  check(
+    "store: the list right after a snooze shows the snooze",
+    graceSnoozedUntil !== null && graceSnooze.listedAfter?.snoozedUntil === graceSnoozedUntil,
+    graceSnooze,
+  );
+  const graceSnoozedLater = await list("store", "grace", 2 * FRESH_MS);
+  check(
+    "store: a snoozed list is kept only for the cache time",
+    graceSnoozedLater.queries === 1 && graceSnoozedLater.value?.snoozedUntil === graceSnoozedUntil,
+    graceSnoozedLater,
+  );
+  const graceUnsnooze = await probe({ op: "unsnooze", mode: "store", offsetMs: 0, userId: "grace" });
+  check(
+    "store: the list right after unsnooze has no snooze",
+    graceUnsnooze.listedAfter?.snoozedUntil === null,
+    graceUnsnooze,
+  );
+  const graceLater = await list("store", "grace", LATER_MS);
+  check(
+    "store: after unsnooze the empty list 10 min later reads D1 0 times",
+    graceLater.queries === 0 && graceLater.value?.snoozedUntil === null,
+    graceLater,
+  );
+
+  const hankCold = await list("object", "hank");
+  const hankLost = await start("object", "hank", false);
+  await probe({ op: "poll", mode: "object", offsetMs: 0, pollToken: hankLost.pollToken });
+  const hankHidden = await list("object", "hank");
+  check(
+    "object: without the store a poll does not change the list",
+    hankCold.queries === 1 && hankHidden.queries === 0 && hankHidden.ids.length === 0,
+    hankHidden,
   );
 
   const stale = await probe({ op: "stale-remember", userId: "legacy" });

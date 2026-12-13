@@ -2,21 +2,21 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/voice";
 
 export const messages = {
-  "error.voice.downloadFailed": "Ses modeli indirilemedi. Tekrar deneyin.",
+  "error.voice.downloadFailed": "Ses modeli indirilemedi. Yeniden deneyin.",
   "error.voice.downloadUnreachable":
     "OpenBot, ses modelini indirmek için huggingface.co adresine bağlanamadı. İnternet bağlantısını ve proxy ayarlarını kontrol edin, sonra tekrar deneyin.",
   "error.voice.downloadDiskSpace": "Ses modeli için yeterli boş disk alanı yok. Yer açın, sonra tekrar deneyin.",
   "error.voice.downloadDamaged": "İndirilen ses modeli bozuk. Tekrar deneyin.",
   "error.voice.downloadUnavailable": "huggingface.co şu anda ses modelini gönderemiyor. Daha sonra tekrar deneyin.",
-  "error.voice.downloadStopped": "Ses modeli indirmesi durduruldu.",
+  "error.voice.downloadStopped": "Ses modelinin indirilmesi durduruldu.",
   "error.voice.removeBusy": "Ses dökümü bitene kadar bekleyin, sonra modeli kaldırın.",
   "error.voice.removeFailed": "Ses modeli kaldırılamadı. Tekrar deneyin.",
-  "error.voice.runtimeUnavailable": "Yerel ses dökümü bu platformda kullanılamıyor.",
-  "error.voice.modelUnavailable": "Ses modeli kullanılamıyor.",
-  "error.voice.transcriptionTimedOut": "Ses dökümü zaman aşımına uğradı.",
+  "error.voice.runtimeUnavailable": "Yerel ses yazıya dökme bu platformda kullanılamıyor.",
+  "error.voice.modelUnavailable": "Ses modeli şu anda kullanılamıyor.",
+  "error.voice.transcriptionTimedOut": "Ses yazıya dökme zaman aşımına uğradı.",
   "error.voice.prepareRequired":
-    "Yerel ses dökümü kullanılamıyor. `bun run voice:prepare` komutunu çalıştırın ve OpenBot'u yeniden başlatın.",
-  "error.voice.transcriptionFailed": "OpenBot bu kaydın dökümünü çıkaramadı.",
+    "Yerel ses yazıya dökme kullanılamıyor. `bun run voice:prepare` komutunu çalıştırıp OpenBot'u yeniden başlatın.",
+  "error.voice.transcriptionFailed": "OpenBot bu kaydı yazıya dökemedi.",
   "error.voice.videoModelMissing": "Ayarlar → Ses bölümünde kayıtlar için bir konuşma tanıma modeli ayarlanmamış.",
   "error.voice.videoModelMissingServer":
     "Bu sunucuda bir konuşma tanıma modeli ayarlanmamış. Bir sahip veya yönetici, sunucu ayarlarındaki Konuşma tanıma bölümünden bir model ayarlayabilir.",

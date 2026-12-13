@@ -1,9 +1,9 @@
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import { authRetentionOperations, authRetentionSelect } from "../src/server/auth-data-retention";
+import { RECORD_DELIVERY_EVENT_SQL } from "../src/server/mail-delivery-record";
 import { COUNT_SIGN_IN_CODE_SQL, SUPPRESS_SQL, SUPPRESSION_SQL } from "../src/server/mail-guard";
 import { MAIL_DELIVERY_COUNTS_SQL } from "../src/server/mail-reputation-alert";
-import { RECORD_DELIVERY_EVENT_SQL } from "../src/server/resend-webhook";
 import { migratedDatabase, migration } from "./sqlite-d1";
 
 const databases: DatabaseSync[] = [];

@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { createServer as createNetServer } from "node:net";
 import { resolve } from "node:path";
-import { googleAppsCharged, googleAppsMonth } from "@openbot/contracts/google-apps-usage";
+import { googleAppsMonth, googleAppsTierChanged } from "@openbot/contracts/google-apps-usage";
 import {
   GOOGLE_APPS_RECEIPT_AUDIENCE,
   GOOGLE_MCP_DAILY_UNITS_HEADER,
@@ -352,7 +352,7 @@ try {
       async () => {
         const calls = googleCalls.length;
         const day = googleMcpDay(new Date());
-        const charged = googleAppsCharged(day.slice(0, 7));
+        const charged = googleAppsTierChanged(day.slice(0, 7));
         const post = async (account: string, limit: number, units: number) =>
           fetch(`http://127.0.0.1:${signalPort}${GOOGLE_OAUTH_TOKEN_PATH}`, {
             method: "POST",
@@ -420,7 +420,7 @@ try {
       async () => {
         const calls = googleCalls.length;
         const month = googleAppsMonth(new Date());
-        const charged = googleAppsCharged(month);
+        const charged = googleAppsTierChanged(month);
         const refusal = charged ? "429 monthly_limit" : "200";
         const post = async (apps: unknown) =>
           fetch(`http://127.0.0.1:${signalPort}${GOOGLE_OAUTH_TOKEN_PATH}`, {
@@ -436,18 +436,18 @@ try {
         const paidTwo = await appsReceipt({ paid: 2 });
         const results = {
           earlierMonth: await outcome({ month: "2027-03", calls: 100_000 }),
-          free: await outcome({ month, calls: 500 }),
-          overFree: await outcome({ month, calls: 501 }),
-          paid: await outcome({ month, calls: 600, receipt: paidTwo }),
-          overPaid: await outcome({ month, calls: 601, receipt: paidTwo }),
-          otherHost: await outcome({ month, calls: 600, receipt: await appsReceipt({ hid: "host-other", paid: 2 }) }),
-          otherMonth: await outcome({ month, calls: 600, receipt: await appsReceipt({ month: "2020-01", paid: 2 }) }),
+          free: await outcome({ month, calls: 5000 }),
+          overFree: await outcome({ month, calls: 5001 }),
+          paid: await outcome({ month, calls: 5100, receipt: paidTwo }),
+          overPaid: await outcome({ month, calls: 5101, receipt: paidTwo }),
+          otherHost: await outcome({ month, calls: 5100, receipt: await appsReceipt({ hid: "host-other", paid: 2 }) }),
+          otherMonth: await outcome({ month, calls: 5100, receipt: await appsReceipt({ month: "2020-01", paid: 2 }) }),
           ticketAudience: await outcome({
             month,
-            calls: 600,
+            calls: 5100,
             receipt: await appsReceipt({ paid: 2 }, { audience: REMOTE_TICKET_AUDIENCE }),
           }),
-          expired: await outcome({ month, calls: 600, receipt: await appsReceipt({ paid: 2 }, { expiresIn: -60 }) }),
+          expired: await outcome({ month, calls: 5100, receipt: await appsReceipt({ paid: 2 }, { expiresIn: -60 }) }),
           badMonth: await outcome({ month: "2026-13", calls: 1 }),
           extraKey: await outcome({ month, calls: 1, account: "someone@gmail.com" }),
         };
@@ -476,7 +476,7 @@ try {
 
     await check("The host sends the month count and the receipt, and a refusal gets the monthly sentence", async () => {
       const month = googleAppsMonth(new Date());
-      const charged = googleAppsCharged(month);
+      const charged = googleAppsTierChanged(month);
       const refresh = async (report: ReturnType<GoogleAppsMeter["report"]>) => {
         const pages: string[] = [];
         const metered = oauthWith(new Map(), withTicket, pages);
@@ -493,10 +493,10 @@ try {
         }
       };
       const calls = googleCalls.length;
-      const paid = await refresh({ month, calls: 550, receipt: await appsReceipt({ paid: 1 }) });
+      const paid = await refresh({ month, calls: 5050, receipt: await appsReceipt({ paid: 1 }) });
       expect(paid === "token", `with a receipt: ${paid}`);
       expect(googleCalls.length === calls + 1, "Google got no code exchange with a receipt.");
-      const refused = await refresh({ month, calls: 501 });
+      const refused = await refresh({ month, calls: 5001 });
       expect(
         charged ? refused.includes(sourceText("error.backend.googleAppsMonthlyLimit")) : refused === "token",
         `over the free calls in ${month}: ${refused}`,
@@ -505,7 +505,7 @@ try {
         googleCalls.length === calls + (charged ? 1 : 2),
         "Google got a code exchange over the free calls, or none in a free month.",
       );
-      return `${month}: 550 calls with 1 paid credit: ${paid}; 501 calls with no receipt: ${refused}`;
+      return `${month}: 5050 calls with 1 paid credit: ${paid}; 5001 calls with no receipt: ${refused}`;
     });
 
     await check("A Signal that does not know the use report still gives tokens", async () => {

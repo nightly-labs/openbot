@@ -175,7 +175,7 @@ export const handleSetBrowserProfileTool = Effect.fn("SetBrowserProfileTool.hand
       moved,
       failed: results.length - moved,
       results: [...results, ...unchanged],
-      next: "The moved agents start with no open tabs. A new profile has no sign-ins: the user signs in once in it, and request_takeover can hand them the page.",
+      next: "The moved agents start with no open tabs. A new profile has no sign-ins. On the sign-in page, check list_logins for a saved account first.",
     });
   },
   Effect.catchDefect((cause) => Effect.fail(new ToolOperationFailed({ cause }))),

@@ -36,7 +36,7 @@ interface CrmRemoteServers {
     decoder: ResponseDecoder<T>,
     init?: RemoteRequestInit,
   ): Effect.Effect<T, RemoteWorkflowError>;
-  readonly sync: Pick<RemoteServerSync, "crmCustomerPage">;
+  readonly sync: Pick<RemoteServerSync, "crmCustomerPage" | "settled">;
 }
 
 interface CrmIpcDependencies {
@@ -63,10 +63,11 @@ export function crmIpcHandlers({ crm, remoteServers }: CrmIpcDependencies): Pick
         remote: (input, serverId) => {
           if (!remoteServers.supportsCapability(serverId, CRM_CAPABILITY))
             throw new Error(sourceText("error.crm.serverTooOld"));
-          return (
-            remoteServers.sync.crmCustomerPage(serverId, input) ??
-            remote(serverId, CRM_ROUTES.customers, decodeRemoteCrmCustomerPage, input)
-          );
+          return runCauseEffect(
+            remoteServers.sync.settled(serverId, "crm", "crm-customers", () =>
+              remoteServers.sync.crmCustomerPage(serverId, input),
+            ),
+          ).then((synced) => synced ?? remote(serverId, CRM_ROUTES.customers, decodeRemoteCrmCustomerPage, input));
         },
       }),
       payments: scopedHandler(parseCrmPaymentPage, {

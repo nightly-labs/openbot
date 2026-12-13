@@ -51,6 +51,7 @@ const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const { HISTORY_IMPORTED_EVENT } = await import("../src/backend/agent-history-transfer");
 const { InstanceTransferService } = await import("../src/main/instance-transfer-service");
+const { FREE_SPACE_MARGIN_BYTES } = await import("../src/main/instance-transfer-chunks");
 type MemberPreferences<Id> = import("../src/main/instance-transfer-service").MemberPreferences<Id>;
 const { INSTANCE_TRANSFER_MANIFEST } = await import("../src/main/instance-transfer-manifest");
 const { LocalSkillLibrary } = await import("../src/main/local-skill-library");
@@ -186,7 +187,7 @@ function codexLog(): Array<{ method: string; params: unknown }> {
   }
 }
 
-function profile(name: string) {
+function profile(name: string, disk?: { freeBytes: number; dataBytes?: number }) {
   const userData = join(root, name, "user-data");
   const profileHome = join(root, name, "home");
   mkdirSync(profileHome, { recursive: true });
@@ -241,6 +242,7 @@ function profile(name: string) {
     browsingMemory: { enabled: boolean };
     claudeUserSetup: boolean;
     cacheExpiryCompaction: boolean;
+    promptSuggestions: boolean;
     mediaApprovalCredits: MediaApprovalCreditsSetting;
     claudeCompactWindow: number | null;
     contextCompactionSizes: ContextCompactionSize[];
@@ -262,6 +264,7 @@ function profile(name: string) {
     browsingMemory: { enabled: true },
     claudeUserSetup: false,
     cacheExpiryCompaction: true,
+    promptSuggestions: true,
     mediaApprovalCredits: DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING,
     claudeCompactWindow: null,
     contextCompactionSizes: [],
@@ -289,6 +292,17 @@ function profile(name: string) {
   });
   const transfer = new InstanceTransferService({
     agents,
+    userDataPath: userData,
+    ...(disk
+      ? {
+          importDisk: (path: string) =>
+            Effect.succeed(
+              path === userData && disk.dataBytes !== undefined
+                ? { device: 1, freeBytes: disk.dataBytes }
+                : { device: 0, freeBytes: disk.freeBytes },
+            ),
+        }
+      : {}),
     skills: { library: () => library, installLocal: () => Effect.void },
     sharedSkills: {
       list: () =>
@@ -333,6 +347,7 @@ function profile(name: string) {
       browsingMemory: preference("browsingMemory"),
       claudeUserSetup: preference("claudeUserSetup"),
       cacheExpiryCompaction: preference("cacheExpiryCompaction"),
+      promptSuggestions: preference("promptSuggestions"),
       mediaApprovalCredits: preference("mediaApprovalCredits"),
       claudeCompactWindow: preference("claudeCompactWindow"),
       contextCompactionSizes: preference("contextCompactionSizes"),
@@ -429,6 +444,98 @@ function idle(agents: InstanceType<typeof AgentService>, agentId: string) {
 }
 
 const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+
+async function checkIncompleteTransfer(file: string, archive: Record<string, Uint8Array>) {
+  const { zipSync } = await import("fflate");
+  const entries = Object.entries(archive);
+  const manifest = archive[INSTANCE_TRANSFER_MANIFEST];
+  assert.ok(manifest);
+  const expanded = entries.reduce((sum, [, bytes]) => sum + bytes.length, 0);
+  const historyBytes = entries
+    .filter(([name]) => /\/(?:history\/chat-|messages-)\d/u.test(name))
+    .reduce((sum, [, bytes]) => sum + bytes.length, 0);
+  const dataBytes = entries
+    .filter(([name]) => !name.startsWith("shared/") && !/\/(?:files|workspace|skills)\//u.test(name))
+    .reduce((sum, [, bytes]) => sum + bytes.length, 0);
+  assert.ok(historyBytes > 0);
+  const disk: { freeBytes: number; dataBytes?: number } = { freeBytes: FREE_SPACE_MARGIN_BYTES };
+  const host = profile("limited", disk);
+  await runCauseEffect(host.agents.initialize());
+  const original = host.agents.listAgents().map((agent) => agent.id);
+  const apply = async (path: string) => {
+    const preview = await runCauseEffect(host.transfer.stage(path));
+    return runCauseEffect(
+      host.transfer.apply({
+        token: preview.token,
+        keys: preview.agents.map((agent) => agent.key),
+        includeSettings: true,
+        includeServerPreferences: true,
+      }),
+    );
+  };
+  const onlyManifest = join(root, "manifest-only.zip");
+  await writeFile(onlyManifest, zipSync({ [INSTANCE_TRANSFER_MANIFEST]: manifest }));
+  await assert.rejects(apply(onlyManifest), /not enough free disk space/);
+  pass("the host checks space for agent records even without files", host.identity.saved.length === 0);
+  disk.freeBytes += expanded + historyBytes;
+  await assert.rejects(apply(file), /not enough free disk space/);
+  disk.freeBytes = Number.MAX_SAFE_INTEGER;
+  disk.dataBytes = FREE_SPACE_MARGIN_BYTES + dataBytes;
+  await assert.rejects(apply(file), /not enough free disk space/);
+  pass("the database disk must hold the event and the message", host.identity.saved.length === 0);
+  assert.deepEqual(
+    host.agents.listAgents().map((agent) => agent.id),
+    original,
+  );
+  pass(
+    "the host checks temporary space before it creates agents or changes settings",
+    host.identity.saved.length === 0,
+  );
+
+  delete disk.dataBytes;
+  disk.freeBytes = FREE_SPACE_MARGIN_BYTES + expanded * 2;
+  const incomplete = join(root, "missing-files.zip");
+  const kept = Object.entries(archive).filter(
+    ([name]) => !name.includes("/history/files/") && !(name.startsWith("channels/") && name.includes("/files/")),
+  );
+  const largeFile = new Uint8Array(expanded * 2);
+  await writeFile(
+    incomplete,
+    zipSync({
+      ...Object.fromEntries(kept),
+      "shared/keep-local.txt": largeFile,
+      "shared/Transfers/old.txt": largeFile,
+    }),
+  );
+  await assert.rejects(apply(incomplete), /not enough free disk space/);
+  const localFile = join(host.store.sharedRoot, "keep-local.txt");
+  mkdirSync(host.store.sharedRoot, { recursive: true });
+  await writeFile(localFile, "local");
+  const result = await apply(incomplete);
+  pass(
+    "the host excludes existing shared files and old transfer folders",
+    (await readFile(localFile, "utf8")) === "local",
+  );
+  const writer = result.agents.find((agent) => agent.name === "Writer");
+  const newsroom = host.agents.channels.store.list("local").find((channel) => channel.name === "Newsroom");
+  assert.ok(writer && newsroom);
+  const note = host.agents
+    .readTransferHistory(writer.id)
+    .flatMap((thread) => thread.messages)
+    .find((message) => message.text === `Remember: ${HISTORY_MARK}.`);
+  const layout = host.agents.channels.store
+    .messages(newsroom.id)
+    .find((entry) => entry.message.text === "Plan the front page.");
+  pass(
+    "the chat keeps the text and reports the missing file",
+    Boolean(note && !note.attachments?.length) && result.warnings.some((warning) => warning.includes("shelf-note.txt")),
+  );
+  pass(
+    "the channel keeps the text and reports the missing file",
+    Boolean(layout && !layout.message.attachments?.length) &&
+      result.warnings.some((warning) => warning.includes("front-page-layout.txt")),
+  );
+}
 
 try {
   await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
@@ -702,6 +809,7 @@ try {
     browsingMemory: { enabled: false },
     claudeUserSetup: true,
     cacheExpiryCompaction: false,
+    promptSuggestions: false,
     mediaApprovalCredits: {
       agents: false,
       askWhenBlocked: false,
@@ -792,6 +900,8 @@ try {
   }
 
   const file = join(root, "transfer.zip");
+  mkdirSync(source.store.sharedRoot, { recursive: true });
+  await writeFile(join(source.store.sharedRoot, "keep-local.txt"), "source");
   const exported = await runCauseEffect(
     source.transfer.exportTo(file, {
       agentIds: [writer.id, editor.id, archivist.id, keeper.id],
@@ -907,6 +1017,7 @@ try {
     !Object.keys(archive).some((name) => name.toLowerCase().startsWith("shared/transfers/")),
   );
 
+  await checkIncompleteTransfer(file, archive);
   const preview = await runCauseEffect(target.transfer.stage(file));
   pass("preview offers each agent", preview.agents.length === 4);
   const published: { channelId: string; revision: number }[] = [];
@@ -922,6 +1033,10 @@ try {
     }),
   );
   report.importWarnings = result.warnings;
+  pass(
+    "the host copies a new shared file",
+    (await readFile(join(target.store.sharedRoot, "keep-local.txt"), "utf8")) === "source",
+  );
   const releasedPreview = await runCauseEffect(released.transfer.stage(file));
   pass("the preview says that the file has server preferences", releasedPreview.hasServerPreferences === true);
   const releasedResult = await runCauseEffect(

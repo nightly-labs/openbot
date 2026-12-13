@@ -28,6 +28,10 @@ import {
   LIVE_VOICE_CAPABILITY,
   LIVE_VOICE_ROUTES,
 } from "@openbot/contracts/team-protocol/live-voice-v1";
+import {
+  VOICE_AGENT_PREPARE_CAPABILITY,
+  VOICE_AGENT_PREPARE_ROUTE,
+} from "@openbot/contracts/team-protocol/voice-agent-prepare-v1";
 import { sourceText } from "@openbot/i18n/source";
 import type { WebContents } from "electron";
 import type { AgentService } from "../../backend/agent-service";
@@ -40,7 +44,7 @@ import { voiceLiveEventFromWire } from "../team-api/route-live-voice";
 import type { VoiceServerService } from "../voice-server-service";
 import type { VoiceSpeechService } from "../voice-speech-service";
 import type { VoiceTranscriptionService } from "../voice-transcription-service";
-import { agentRequest } from "./agent-inputs";
+import { agentRequest, parseAgentId } from "./agent-inputs";
 import { eventPayloadHandler, handler, type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
 import { routeToServer } from "./route-to-server";
 import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
@@ -69,7 +73,7 @@ export interface VoiceIpcDependencies {
   voice: VoiceTranscriptionService;
   speech: VoiceSpeechService;
   server: VoiceServerService;
-  service: Pick<AgentService, "prepareVoiceRecording" | "startLiveVoice" | "stopLiveVoice">;
+  service: Pick<AgentService, "prepareVoiceAgent" | "prepareVoiceRecording" | "startLiveVoice" | "stopLiveVoice">;
   remoteServers: Pick<RemoteServerManager, "request" | "supportsCapability" | "on">;
   forwardLiveEvent(event: VoiceLiveEvent): void;
   geminiLive: TeamApiGeminiLiveVoice;
@@ -228,12 +232,24 @@ export function voiceIpcHandlers({
         (): Promise<SpeechModelStatus> => runCauseEffect(speech.cancelModelDownload()),
       ),
       removeSpeechModel: handler((): Promise<SpeechModelStatus> => runCauseEffect(speech.removeModel())),
-      speak: payloadHandler(
-        parseSpeechInput,
-        (input): Promise<SpeechAudio> =>
-          runCauseEffect(server.speaks() ? server.speak(input.text) : speech.speak(input)),
-      ),
+      speak: payloadHandler(parseSpeechInput, (input): Promise<SpeechAudio> => {
+        if (!server.speaks()) return runCauseEffect(speech.speak(input));
+        if (input.localOnly) throw new Error(sourceText("error.voice.speech.failed"));
+        return runCauseEffect(server.speak(input.text));
+      }),
       warmSpeech: handler((): Promise<void> => (server.speaks() ? Promise.resolve() : runCauseEffect(speech.warm()))),
+      prepareAgent: scopedHandler(parseAgentId, {
+        local: (agentId) => runCauseEffect(service.prepareVoiceAgent(agentId)),
+        remote: async (agentId, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, VOICE_AGENT_PREPARE_CAPABILITY)) return;
+          await runCauseEffect(
+            remoteServers.request(serverId, VOICE_AGENT_PREPARE_ROUTE, acceptEmpty, {
+              method: "POST",
+              body: { agentId },
+            }),
+          );
+        },
+      }),
       keepRecording: payloadHandler(parseVoiceRecording, async ({ audio }): Promise<DraftAttachment> => {
         const [draft] = await runCauseEffect(service.prepareVoiceRecording(audio));
         if (!draft) throw new Error(sourceText("error.voice.recordingNotKept"));
