@@ -604,6 +604,36 @@ cut names separated by commas:
   change the bookmark of AccountLive or of the client. When the truth is `main`, has a hold, is not
   settled, or is not in the isolate cache, the Worker reads the bookmark as before. The cut is on in
   production (from 2026-12-12) and in env.test.
+- **`ingress`.** This cut moves the reads of a host ingress ticket (`issueIngressTickets` in
+  `remote-control-plane.ts`, `POST /v2/remote/hosts/$id/ingress-tickets`) off the primary. A POST
+  request reads the primary. Thus, before the cut, each ticket read the home row (`SELECT signal_home,
+  ingress_signal_home FROM remote_hosts`) and the route batch on the primary. With the cut:
+  - The home row (`#ingressHomeRow`) comes from the session at the client bookmark. When the host
+    sends no bookmark, the home row comes from a replica session (`first-unconstrained`). When that
+    session has no row, the Worker reads the primary. The home row is not an auth check. A replica
+    home that is less than 1 s old is the same risk that the colo cache of the homes
+    (`SIGNAL_ROUTE_CACHE_TTL_S`) and `ingressHome` accept now: one ticket can use the old home, and
+    the Worker can write `ingress_signal_home` one more time.
+  - The route batch runs in the session at the client bookmark when the host sends
+    `X-OpenBot-D1-Bookmark`. That session shows all the writes that the host saw before. Thus, a route
+    that the host registered is in the ticket. The desktop host sends the bookmark that it got from
+    its last account request. When the host sends no bookmark, the route batch stays on the primary.
+    The reason is the webhook route: after a host registers a webhook route
+    (`host-events-service.ts`), it calls `WebhookRelay.refresh()` at once. This reconnects the ingress
+    socket and asks for a new ticket less than 1 s after the primary write. The host does not ask
+    for a ticket on a timer, and Signal resumes the ingress socket with the routes of the old ticket.
+    Thus, a replica that does not have the new route yet keeps the route out of the ticket until the
+    next reconnect, and Signal sends 503 for that route. A replica read without a bookmark is not
+    safe for this case.
+  - The webhook query compares `account_id` with the `owner_user_id` of the authenticated host, not
+    with a subquery on `remote_hosts`. The ticket signs the same value as `userId`. Thus, the owner
+    guard uses no replica data. The host authentication (`authenticateHost`) does not change.
+  - A route that is removed less than 1 s before the ticket can be in a ticket from the session. A
+    primary read can also occur just before a remove, so this is not a new risk. Signal removes a
+    webhook route that has a `linkedAt` before the revoke (`#webhookRouteFloor`). Signal adds a new
+    Telegram chat to the ingress socket directly (`linkTelegramChat`), so the ticket does not have to
+    show a new chat.
+  - The cut is off in production, in env.test and in env.preview.
 
 `apps/auth-api/scripts/truth-add-back-cuts-e2e.ts` (`bun run test:truth-add-back-cuts`) runs the same
 checks with the cuts on and off. With the cuts on, a warm ticket makes no main D1 read and an open
@@ -631,6 +661,12 @@ retry. For the other cuts, the script checks:
 - `credits`: with a settled `billing` truth, a credit change reads no main D1 bookmark, and
   AccountLive gets the `credits` change. With the truth `main` or with a hold, the change keeps the
   `first-primary` bookmark read. With the cut off, each credit change reads the bookmark.
+- `ingress`: with a client bookmark, a ticket reads the home row and the webhook routes from no
+  primary session. Without a bookmark, a ticket reads the home row from no primary session, and the
+  routes come from the primary. Each ticket has only the routes of the host owner and no revoked
+  route. When the replica session has no home row, the ticket reads the primary and keeps the stored
+  home. A wrong machine token gets no ticket. With the cut off, the two checks of the primary reads
+  fail.
 
 Each budget check fails with the cuts off. [Truth switch add-backs](truth-switch-add-backs.md) has
 the measured effect.
