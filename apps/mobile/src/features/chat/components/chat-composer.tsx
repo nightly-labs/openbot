@@ -279,7 +279,7 @@ export const ChatComposer = memo(function ChatComposer({
   const inputRef = useRef<TextInputInstance>(null);
   const isFocused = useIsFocused();
   const latestTextRef = useRef(draft);
-  const [sendGate] = useState(createComposerSendGate);
+  const [sendGate] = useState(() => createComposerSendGate(isIOS));
   const voiceOpen = voice?.open ?? false;
   const dictating = dictation?.active ?? false;
   const dictationBusy = dictation?.busy ?? false;
@@ -379,6 +379,10 @@ export const ChatComposer = memo(function ChatComposer({
   useLayoutEffect(() => {
     if (fieldClears) inputRef.current?.clear();
   }, [fieldClears]);
+  function clearSentTextLeftInField(fieldText: string): void {
+    if (!isIOS || !fieldText || latestTextRef.current) return;
+    setField((current) => ({ ...current, clears: current.clears + 1 }));
+  }
   const fieldBlank = syncedField.blank;
   useLayoutEffect(() => {
     if (fieldBlank) setField(shownComposerField);
@@ -1081,7 +1085,10 @@ export const ChatComposer = memo(function ChatComposer({
                       }}
                       onBlur={() => setFocused(false)}
                       onChangeText={(text) => {
-                        if (sendGate.ignoresFieldText()) return;
+                        if (sendGate.ignoresFieldText()) {
+                          clearSentTextLeftInField(text);
+                          return;
+                        }
                         if (dictationBusy) {
                           if (dictating) finishDictation();
                           return;
@@ -1131,7 +1138,10 @@ export const ChatComposer = memo(function ChatComposer({
                           void sendAndCloseField(editMentionDraft(latestTextRef.current, nativeEvent.text));
                       }}
                       onEndEditing={({ nativeEvent: { text } }) => {
-                        if (sendGate.endEditing()) return;
+                        if (sendGate.endEditing()) {
+                          clearSentTextLeftInField(text);
+                          return;
+                        }
                         latestTextRef.current = editMentionDraft(latestTextRef.current, text);
                       }}
                     >

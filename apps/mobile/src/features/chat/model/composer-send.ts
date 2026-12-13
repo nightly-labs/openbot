@@ -1,10 +1,12 @@
-export function createComposerSendGate() {
+export function createComposerSendGate(holdsClosedField: boolean) {
   let submitted = false;
   let closing = false;
+  let closedAfterSend = false;
   return {
     focus() {
       submitted = false;
       closing = false;
+      closedAfterSend = false;
     },
     edit() {
       submitted = false;
@@ -19,11 +21,12 @@ export function createComposerSendGate() {
       return true;
     },
     ignoresFieldText(): boolean {
-      return closing;
+      return closing || closedAfterSend;
     },
     endEditing(): boolean {
       const sentDraft = closing;
       closing = false;
+      closedAfterSend = sentDraft && holdsClosedField;
       return sentDraft;
     },
   };
